@@ -12,7 +12,7 @@ use super::mesher::{mesh, Density};
 use super::quad::{Mesh, Shape};
 use super::shapes::*;
 use super::stress::{field, Field};
-use super::study::{range, REFINE};
+use super::study::{range, REFINE, WIDEN};
 use super::system::{solve, Answer};
 use super::v3::*;
 use super::*;
@@ -201,6 +201,7 @@ fn convergence_has_the_order_of_the_method_and_the_estimate_follows_the_true_err
         let error = (off / all).sqrt();
         line(&format!("energy error, estimate against true, {n} cells a side"), error, f.error);
         assert!((0.3..3.0).contains(&(f.error / error)), "estimate {} true {error}", f.error);
+        assert!(WIDEN * f.error >= error, "estimate {} true {error}", f.error);
         if let Some((u0, e0, f0)) = old {
             assert!(u0 / u > 5.5, "displacement error {u0} to {u}");
             assert!(e0 / error > 3.0, "energy error {e0} to {error}");
@@ -235,7 +236,7 @@ fn drop_of_end(r: &Report, l: f64) -> f64 {
 
 /// Beam theory: w = P l^3 / (3 E I) + 6 P l / (5 G A), close for Poisson's ratio 0, where the
 /// clamp does not hinder any cross strain. Allowed: 0.1 %. The range speaks of the mesh, not of
-/// the beam formula: the range of coarser meshes has to hold the answer of finer ones.
+/// the beam formula: the range of meshes twice and three times as coarse has to hold the answer of the fine one.
 #[test]
 fn cantilever_without_cross_strain_is_a_beam_with_shear() {
     let (e, i, a) = (69e3, 216.0, 72.0);
@@ -248,10 +249,10 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
         let off = line(&format!("cantilever {l} mm, nu 0, deflection"), want, r.deflection.value);
         assert!(off < 1e-3, "{want}: {:?}", r.deflection);
         let fine = r.deflection.value;
-        for h in [4.5, 6.0] {
+        for (h, wide) in [(6.0, 0.01), (9.0, 0.02)] {
             let c = cantilever(l, 0.0, h).deflection;
             assert!(c.settled && c.lo <= fine && fine <= c.hi, "{fine} at {h} mm: {c:?}");
-            assert!(c.hi - c.lo < 0.01 * fine, "a range that says nothing: {c:?}");
+            assert!(c.hi - c.lo < wide * fine, "a range that says nothing: {c:?}");
         }
     }
 }
@@ -271,7 +272,6 @@ fn free_tension_stretches_and_thins_by_hookes_law() {
         Hold { face: face([l / 2.0, 0.0, h / 2.0]), axes: [false, true, false] },
         Hold { face: face([l / 2.0, w / 2.0, 0.0]), axes: [false, false, true] },
     ];
-    t.meshes = 2;
     let r = study(&t, &mut Ctl::default()).expect("an answer");
     let far = |k: usize, at: f64| {
         let side = r.mesh.x.iter().zip(&r.u).filter(move |(x, _)| x[k] > at - 1e-9);
@@ -292,6 +292,70 @@ fn free_tension_stretches_and_thins_by_hookes_law() {
         assert!((main / s - 1.0).abs() < 1e-6, "{main}");
     }
     assert!(line("free tension, stress", s, r.stress.value) < 1e-6);
+    within("free tension", &r, (s / e * l.hypot(nu * w).hypot(nu * h), s));
+}
+
+/// The ranges hold the exact largest movement and equivalent stress.
+fn within(case: &str, r: &Report, exact: (f64, f64)) {
+    for (what, r, want) in [("movement", r.deflection, exact.0), ("stress", r.stress, exact.1)] {
+        line(&format!("{case}, {what}, low end"), want, r.lo);
+        line(&format!("{case}, {what}, high end"), want, r.hi);
+        assert!(r.lo <= want && want <= r.hi, "{case}, {what}: {want} is not in {r:?}");
+    }
+}
+
+/// Coulomb's torsion as in `round_bar_twists_as_in_theory`: the rim moves by T l r / (G J), its
+/// equivalent stress is sqrt(3) T r / J.
+#[test]
+fn ranges_hold_the_exact_answer_of_a_twisted_round_bar() {
+    let b = prism(&circle(5.0, 48), None, 40.0);
+    let at = [0.0, 0.0, 40.0];
+    let moment = [0.0, 0.0, 1e4];
+    let j = PI * 625.0 / 2.0;
+    let exact = (1e4 * 40.0 * 5.0 / (200e3 / 2.6 * j), 3f64.sqrt() * 1e4 * 5.0 / j);
+    for h in [3.0, 4.0, 5.0, 6.0] {
+        let load = Load::Wrench { face: b.face_at(at).0, at, force: [0.0; 3], moment };
+        let mut t = part(&b, 200e3, 0.3, [0.0; 3], vec![load]);
+        t.h = Some(h);
+        let r = study(&t, &mut Ctl::default()).expect("an answer");
+        within(&format!("twisted bar, {h} mm"), &r, exact);
+    }
+}
+
+/// Lame's thick tube between two smooth planes, a quarter of it on its planes of symmetry. With
+/// A = p a^2 / (b^2 - a^2), C = A b^2: radial A - C / r^2, hoop A + C / r^2, along 2 nu A, and the
+/// radius a grows by (1 + nu) / E ((1 - 2 nu) A a + C / a).
+#[test]
+fn ranges_hold_the_exact_answer_of_a_tube_under_pressure() {
+    let (e, nu, p, a, b, h): (f64, f64, f64, f64, f64, f64) = (200e3, 0.3, 100.0, 10.0, 20.0, 10.0);
+    let arc = |r: f64, i: usize| {
+        let w = PI / 2.0 * i as f64 / 12.0;
+        [r * w.cos(), r * w.sin()]
+    };
+    let ring: Outline =
+        (0..=12).map(|i| arc(b, i)).chain((0..=12).rev().map(|i| arc(a, i))).collect();
+    let body = prism(&ring, None, h);
+    let face = |p: P3| body.face_at(p).0;
+    let (mid, slant) = (h / 2.0, 0.5f64.sqrt());
+    let inner = face([a * slant, a * slant, mid]);
+    let hold = [([15.0, 0.0, mid], 1), ([0.0, 15.0, mid], 0)];
+    let ends = [0.0, h].map(|z| ([15.0 * slant, 15.0 * slant, z], 2));
+    let (k, c) = (p * a * a / (b * b - a * a), p * a * a / (b * b - a * a) * b * b);
+    let grow = (1.0 + nu) / e * ((1.0 - 2.0 * nu) * k * a + c / a);
+    let (sr, sh, sz) = (k - c / (a * a), k + c / (a * a), 2.0 * nu * k);
+    let vm = (0.5 * ((sr - sh).powi(2) + (sh - sz).powi(2) + (sz - sr).powi(2))).sqrt();
+    for size in [4.0, 5.0, 6.0] {
+        let load = Load::Pressure { face: inner, value: p };
+        let mut t = part(&body, e, nu, [15.0, 0.0, mid], vec![load]);
+        t.hold = hold
+            .iter()
+            .chain(&ends)
+            .map(|&(at, axis)| Hold { face: face(at), axes: [0, 1, 2].map(|k| k == axis) })
+            .collect();
+        t.h = Some(size);
+        let r = study(&t, &mut Ctl::default()).expect("an answer");
+        within(&format!("quarter of a tube, {size} mm"), &r, (grow, vm));
+    }
 }
 
 /// Slender beam theory: 0.0966 mm, 16.67 MPa at the clamp, 1.728 times the deflection at 1.2

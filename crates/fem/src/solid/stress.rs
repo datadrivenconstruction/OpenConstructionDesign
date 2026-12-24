@@ -15,6 +15,9 @@ pub struct Field {
     pub s: Vec<S6>,
     /// Equivalent stress (von Mises) at every node.
     pub vm: Vec<f64>,
+    /// How far the cells around a node lie from the smoothed stress there: root mean square of
+    /// the equivalent stress of the difference.
+    pub jump: Vec<f64>,
     /// Estimated share of the error in the energy norm, 0 to 1.
     pub error: f64,
     /// Strain energy.
@@ -95,8 +98,7 @@ pub fn field(m: &Mesh, mat: Elastic, u: &[P3], threads: usize) -> Field {
     let far = -GAUSS_FAR / (GAUSS_NEAR - GAUSS_FAR);
     let mut s = vec![[0.0; 6]; m.x.len()];
     let mut weight = vec![0.0; m.x.len()];
-    for (t, l) in m.t.iter().zip(&raw) {
-        let v: f64 = l.w.iter().sum();
+    let nodal = |l: &Local| {
         let mut at = [[0.0; 6]; 10];
         for i in 0..4 {
             for c in 0..6 {
@@ -106,12 +108,25 @@ pub fn field(m: &Mesh, mat: Elastic, u: &[P3], threads: usize) -> Field {
         for (k, (i, j)) in EDGE.into_iter().enumerate() {
             at[4 + k] = [0, 1, 2, 3, 4, 5].map(|c| (at[i][c] + at[j][c]) / 2.0);
         }
-        for (&n, a) in t.iter().zip(at) {
+        at
+    };
+    for (t, l) in m.t.iter().zip(&raw) {
+        let v: f64 = l.w.iter().sum();
+        for (&n, a) in t.iter().zip(nodal(l)) {
             weight[n] += v;
             (0..6).for_each(|c| s[n][c] += v * a[c]);
         }
     }
     s.iter_mut().zip(&weight).for_each(|(s, w)| s.iter_mut().for_each(|x| *x /= w));
+    let mut jump = vec![0.0; m.x.len()];
+    for (t, l) in m.t.iter().zip(&raw) {
+        let v: f64 = l.w.iter().sum();
+        for (&n, a) in t.iter().zip(nodal(l)) {
+            let d = [0, 1, 2, 3, 4, 5].map(|c| a[c] - s[n][c]);
+            jump[n] += v * equivalent(&d).powi(2);
+        }
+    }
+    jump.iter_mut().zip(&weight).for_each(|(j, w)| *j = (*j / w).sqrt());
     let energy = |s: &S6| {
         let tr = s[0] + s[1] + s[2];
         let sq = s[0] * s[0] + s[1] * s[1] + s[2] * s[2];
@@ -130,5 +145,5 @@ pub fn field(m: &Mesh, mat: Elastic, u: &[P3], threads: usize) -> Field {
         }
     }
     let error = if all > 0.0 { (off / (off + all)).sqrt() } else { 0.0 };
-    Field { vm: s.iter().map(equivalent).collect(), s, error, energy: all / 2.0 }
+    Field { vm: s.iter().map(equivalent).collect(), s, jump, error, energy: all / 2.0 }
 }

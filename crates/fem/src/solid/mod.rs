@@ -38,7 +38,7 @@ mod verify;
 
 pub use body::{Body, BodyFault};
 pub use load::{Hold, Load};
-pub use study::{study, Range, Report, Task};
+pub use study::{study, Range, Report, Task, WIDEN};
 
 use v3::P3;
 

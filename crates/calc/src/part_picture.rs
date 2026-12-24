@@ -115,7 +115,7 @@ pub fn svg(a: &Answer) -> String {
         52.0,
         "",
         &format!(
-            "Largest movement {} mm, drawn {grow} times larger; thin lines: shape without load",
+            "Largest movement {} mm (estimate, no guarantee), drawn {grow} times larger; thin lines: no load",
             range(&r.deflection, 1e3)
         ),
     );

@@ -63,8 +63,11 @@ fn every_output_carries_the_note_and_the_range() {
     let first = NOTE.split(". ").next().expect("a sentence");
     assert!(text.starts_with(NOTE) && text.contains("between") && text.contains("no result"));
     assert_eq!(r.to_json()["note"], NOTE);
+    assert!(text.contains(&range_note()) && range_note().contains("not a guarantee"));
+    assert!(range_note().contains(&ddc_fem::solid::WIDEN.to_string()));
+    assert_eq!(r.to_json()["range_note"], range_note());
     let svg = r.picture();
-    for word in [first, "Equivalent stress", "MPa", "times larger", "engineer"] {
+    for word in [first, "Equivalent stress", "MPa", "times larger", "no guarantee", "engineer"] {
         assert!(svg.contains(word), "{word} is not in the picture");
     }
     assert!(svg.starts_with("<svg") && svg.ends_with("</svg>\n") && !svg.contains("NaN"));

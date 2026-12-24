@@ -6,7 +6,7 @@
 
 use ddc_fem::solid::v3::{bounds, dist, dot, mul, P3};
 use ddc_fem::solid::{
-    study, Body, BodyFault, Ctl, Hold, Limits, Load, Range, Report, SolidError, Task,
+    study, Body, BodyFault, Ctl, Hold, Limits, Load, Range, Report, SolidError, Task, WIDEN,
 };
 use ddc_geom::mesh::Mesh;
 use ddc_model::{check_material_values, material_values_from_json, MatKey, MatSet, Model};
@@ -353,9 +353,18 @@ fn n4(x: f64) -> String {
     format!("{x:.digits$}")
 }
 
+/// What the ranges are, for every output.
+pub fn range_note() -> String {
+    format!(
+        "The ranges are an estimate of the error of the mesh, not a guarantee: the change between \
+         meshes or {WIDEN} times the estimated error, whichever is larger. The factor comes from \
+         cases with an exact solution. Errors of loads, supports and material are not in them."
+    )
+}
+
 fn words(r: &Range, k: f64, unit: &str) -> String {
     let [lo, v, hi] = [r.lo, r.value, r.hi].map(|x| n4(x * k));
-    let open = if r.settled { "" } else { ", NOT SETTLED: finer meshes still change it" };
+    let open = if r.settled { "" } else { ", NOT SETTLED: finer meshes may still change it" };
     format!("{v}{unit} (between {lo} and {hi}{open})")
 }
 
@@ -431,6 +440,7 @@ impl Answer {
         o.push(format!("Largest movement: {}", words(&r.deflection, 1e3, " mm")));
         o.push(format!("Largest equivalent stress: {}", words(&r.stress, 1e-6, " MPa")));
         o.push(format!("Yield stress over that stress: {}", words(&r.safety, 1.0, "")));
+        o.push(range_note());
         let edge: Vec<String> =
             r.levels.iter().filter_map(|l| l.edge_stress).map(|e| n4(e.0 * 1e-6)).collect();
         if !edge.is_empty() {
@@ -490,6 +500,8 @@ impl Answer {
             .collect();
         json!({
             "note": NOTE,
+            "range_note": range_note(),
+            "range_factor": WIDEN,
             "experimental": true,
             "element": format!("{}:{}", self.ask.kind, self.ask.id),
             "material": {

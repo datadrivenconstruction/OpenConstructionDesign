@@ -17,6 +17,11 @@ use super::{Ctl, Elastic, Limits, Phase, SolidError};
 pub const REFINE: f64 = 0.7;
 /// Safety factor on the difference between the last two meshes.
 const CAUTION: f64 = 1.25;
+/// Factor on both error estimates of one mesh. Largest true error over estimate in the cases of
+/// `verify.rs` with an exact solution: 1.50 for the energy, 1.28 for the stress at its peak.
+pub const WIDEN: f64 = 1.6;
+/// Smallest share that a range is wide: rounding and the end of the iteration.
+const ROUND: f64 = 1e-6;
 
 pub struct Task<'a> {
     pub body: &'a Body,
@@ -59,6 +64,8 @@ pub struct Level {
     pub edge_stress: Option<(f64, P3)>,
     /// Estimated error in the energy norm, 0 to 1.
     pub error: f64,
+    /// Largest jump of stress between cells beside the largest stress, as a share of it.
+    pub near: f64,
     pub energy: f64,
     pub steps: usize,
     pub memory: usize,
@@ -100,7 +107,8 @@ pub struct Report {
 pub fn range(v: &[f64], least: f64) -> Range {
     let n = v.len();
     let value = v[n - 1];
-    let mut settled = n > 1;
+    // two meshes give a change but no trend
+    let mut settled = n > 2;
     let mut off = least * value.abs();
     if n > 1 {
         let last = (v[n - 1] - v[n - 2]).abs();
@@ -208,19 +216,24 @@ fn one(
     ctl.step(Phase::Stress, 0, 1)?;
     let f = field(&m, mat, &a.u, t.limits.threads);
     let mut stress: (f64, P3) = (0.0, m.x[0]);
+    let mut top = 0;
     let mut edge: Option<(f64, P3)> = None;
-    for (&v, &x) in f.vm.iter().zip(&m.x) {
+    let blinded = |x: P3| lines.iter().any(|&l| to_segment(x, l) < blind);
+    for (i, (&v, &x)) in f.vm.iter().zip(&m.x).enumerate() {
         if v <= stress.0.min(edge.map_or(0.0, |e| e.0)) {
             continue;
         }
-        if lines.iter().any(|&l| to_segment(x, l) < blind) {
+        if blinded(x) {
             if edge.is_none_or(|e| v > e.0) {
                 edge = Some((v, x));
             }
         } else if v > stress.0 {
             stress = (v, x);
+            top = i;
         }
     }
+    let beside = m.t.iter().filter(|t| t.contains(&top)).flatten();
+    let near = beside.filter(|&&v| !blinded(m.x[v])).map(|&v| f.jump[v]).fold(0.0, f64::max);
     let (lo, hi) = bounds(&m.x);
     let c = lerp(lo, hi, 0.5);
     let (force, moment) = resultant(&m.x, &load, c);
@@ -237,6 +250,7 @@ fn one(
         stress_at: stress.1,
         edge_stress: edge,
         error: f.error,
+        near: if stress.0 > 0.0 { near / stress.0 } else { 0.0 },
         energy: f.energy,
         steps: a.steps,
         memory: a.memory,
@@ -280,11 +294,13 @@ pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
     let Some(s) = last else {
         return Err(SolidError::Value("number of meshes"));
     };
-    let error = s.level.error;
+    let error = WIDEN * s.level.error;
+    let peak = WIDEN * s.level.near;
     let all = |f: fn(&Level) -> f64| levels.iter().map(f).collect::<Vec<f64>>();
-    // the energy error bounds the deflection by its square and the stress by itself, on average
-    let deflection = range(&all(|l| l.deflection), error * error);
-    let stress = range(&all(|l| l.stress), error);
+    // the energy error bounds the deflection by its square and the stress by itself, on average;
+    // at one point only the jumps between the cells there tell the error of the stress
+    let deflection = range(&all(|l| l.deflection), ROUND.max(error * error));
+    let stress = range(&all(|l| l.stress), ROUND.max(error).max(peak));
     let ratio = |s: f64| {
         if s > 0.0 {
             yield_stress / s
