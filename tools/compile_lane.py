@@ -185,6 +185,15 @@ def compose(main, rows, run):
     return bad
 
 
+def shared_base(main, rows, run):
+    """The newest commit all the branches hold and main does not (an unfinished train they start from), or None."""
+    code, out = run(["git", "merge-base", "--octopus", *(r["sha"] for r in rows)])
+    base = out.strip()
+    if code or not base or base in {r["sha"] for r in rows} or not run(["git", "merge-base", "--is-ancestor", base, main])[0]:
+        return None
+    return base
+
+
 def merge(main, text, run=sh):
     st = {"main": main, "in": [], "out": [], "red": {}, "notes": []}
     for r in parse_list(text):
@@ -340,15 +349,24 @@ def blame(st, log, run=sh, out=print, clock=time.monotonic):
         unplaced += [show(i) for i in items]
         return
     st["notes"] += [f"red once, green when run again alone: {show(i)}" for i in items if i not in still]
-    # what main alone turns red belongs to no branch; the search below then starts from a green main
-    compose(main, [], run)
-    old = probe([i for i in items if i in still], run)
+    # what is red without the branches belongs to none of them; the search below then starts from a green state
+    base = shared_base(main, rows, run)
+    old = None
+    if base and not compose(main, [{"sha": base}], run):
+        old = probe([i for i in items if i in still], run)
+    if old is None:
+        base = None
+        compose(main, [], run)
+        old = probe([i for i in items if i in still], run)
     if old is None:
         unplaced += [show(i) for i in items if i in still]
         compose(main, rows, run)
         return
-    out(f"main alone: {len(old)} of {len(still)} red")
-    st["notes"] += [f"red on main without any branch: {show(i)}" for i in items if i in old]
+    out(f"{'main with the shared base ' + base[:8] if base else 'main alone'}: {len(old)} of {len(still)} red")
+    if base and old:
+        st["base"] = [base, [show(i) for i in items if i in old]]
+    else:
+        st["notes"] += [f"red on main without any branch: {show(i)}" for i in items if i in old]
     todo = [(0, len(rows), [i for i in items if i in still and i not in old])]
     while todo:
         lo, hi, its = todo.pop()
@@ -376,10 +394,12 @@ def blame(st, log, run=sh, out=print, clock=time.monotonic):
 
 def verdicts(st):
     """Report lines; a branch is GREEN only when no red is left without a name."""
-    lines = []
+    # reds of the shared base keep the batch red: they would land with the first of the branches
+    base, theirs = st.get("base") or (None, [])
+    lines = [f"RED BASE {base[:8]}, shared by all the branches", *("    " + x for x in theirs)] if base else []
     for r in st["in"]:
         red = st["red"].get(r["branch"])
-        v = "RED" if red else "UNCLEAR" if st.get("unplaced") else "GREEN"
+        v = "RED" if red else "UNCLEAR" if st.get("unplaced") else "GREEN BUT FOR ITS BASE" if base else "GREEN"
         lines += [f"{v} {r['branch']} {r['sha'][:8]}", *("    " + x for x in red or ())]
     lines += [f"RED {b}: left out, {why}" for b, why in st["out"]]
     lines += [f"NOT PLACED {x}" for x in st.get("unplaced", [])] + [f"NOTE {x}" for x in st["notes"]]

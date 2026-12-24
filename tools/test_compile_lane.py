@@ -183,6 +183,19 @@ class Batch(unittest.TestCase):
         self.assertEqual(st["red"], {})
         self.assertIn("NOTE red on main without any branch: ddc-geom old", lines)
 
+    def test_reds_of_a_base_the_branches_share_are_named_once_and_keep_the_batch_red(self):
+        main = self.main
+        self.commit("train", {"crates/geom/tr.t": "test tr\nred tr\n"})
+        self.main = self.git("rev-parse", "HEAD").strip()
+        text = self.many(4, {3: "red t3\n"})
+        self.main = main
+        st, lines = self.batch(text, self.log("ddc-geom", "tr", "t3"))
+        self.assertEqual(st["red"], {"b3": ["ddc-geom t3"]})
+        self.assertEqual(st["base"][1], ["ddc-geom tr"])
+        self.assertEqual(st["unplaced"], [])
+        self.assertIn("RED BASE", lines[0])
+        self.assertTrue(any(x.startswith("GREEN BUT FOR ITS BASE b1") for x in lines))
+
     def test_a_test_red_only_once_is_noted(self):
         st, lines = self.batch(self.many(3, {}), self.log("ddc-geom", "t2"))
         self.assertIn("NOTE red once, green when run again alone: ddc-geom t2", lines)

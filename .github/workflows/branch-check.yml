@@ -680,7 +680,7 @@ jobs:
       - name: verdict
         shell: bash
         run: |
-          if [ -n "$BATCH" ] && ! python -c "import json, sys; s = json.load(open('batch.json', encoding='utf-8')); sys.exit(bool(s['out'] or s['red'] or s.get('unplaced')))"; then echo "not every branch of the batch is green, see batch.txt"; exit 1; fi
+          if [ -n "$BATCH" ] && ! python -c "import json, sys; s = json.load(open('batch.json', encoding='utf-8')); sys.exit(bool(s['out'] or s['red'] or s.get('base') or s.get('unplaced')))"; then echo "not every branch of the batch is green, see batch.txt"; exit 1; fi
           if [ -s failures.txt ] || [ -s build_errors.txt ] || grep -qE '^\[[^]]+\] exit [1-9]' check.log; then echo "failed tests or build errors, see the failures artifact"; exit 1; fi
 
   # the side without the fix against the branch: only tests that ran green with the fix count
