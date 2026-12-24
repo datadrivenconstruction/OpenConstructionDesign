@@ -102,6 +102,7 @@ pub fn recent_bar(
     }
     if fade <= 0.0 || ids.is_empty() {
         app.sbar.recent.rect = None;
+        ctx.data_mut(|d| d.remove::<egui::Rect>(bar_now_id()));
         return;
     }
     let repeat = frecency::with(|u| u.last_repeatable(&app.sh.reg).map(String::from));
@@ -194,7 +195,15 @@ pub fn recent_bar(
                 });
         });
     app.sbar.recent.rect = Some(out.response.rect);
-    ctx.data_mut(|d| d.insert_temp(size_id, out.response.rect));
+    ctx.data_mut(|d| {
+        d.insert_temp(size_id, out.response.rect);
+        d.insert_temp(bar_now_id(), out.response.rect);
+    });
+}
+
+/// Where the strip of recent commands stands while it is shown: the canvas notes keep above it.
+pub(crate) fn bar_now_id() -> egui::Id {
+    egui::Id::new("ddc.quick.bar.now")
 }
 
 /// Width `paint_keycaps` takes for `keys`.

@@ -297,7 +297,13 @@ pub fn show(
             let keys = (crate::nav_scheme::current() != crate::nav_scheme::Scheme::Classic)
                 .then(|| v.nav.t("v3d.hint.nav_keys").to_owned());
             let hint_id = id.with("v3d_hint");
-            let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
+            let mut base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
+            // the recent strip steps up over whatever stands under it: the hint goes above the strip
+            if let Some(r) = ctx.data(|d| d.get_temp::<egui::Rect>(crate::quick::overlay::bar_now_id())) {
+                if rect.intersects(r) {
+                    base = base.min(r.top() - space::XS);
+                }
+            }
             // the one-line size is kept here: an area not drawn for a pass forgets its own
             let size_id = hint_id.with(("size", text.as_str()));
             let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));

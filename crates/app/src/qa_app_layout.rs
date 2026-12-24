@@ -908,3 +908,32 @@ fn properties_follow_the_open_sheet() {
         }
     });
 }
+
+/// The 3D navigation hint and the strip of recent commands never lie on each other.
+#[test]
+fn qa_3d_hint_keeps_above_the_recent_strip() {
+    isolate();
+    ddc_ui::frecency::note("view.zoom_fit");
+    let mut bad = vec![];
+    for lang in [Lang::En, Lang::De, Lang::Ru, Lang::Ar] {
+        for screen in [(1280.0, 800.0), (1366.0, 900.0), (1920.0, 1080.0)] {
+            let mut app: EditorApp = app_in(lang);
+            app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(8.0, 0.0), 0.0)]);
+            let (ctx, mut th) = driven_ctx();
+            step(&mut app, &ctx, &mut th, screen, vec![]);
+            app.run("view.3d");
+            for _ in 0..6 {
+                app.sbar.recent.hold = true;
+                step(&mut app, &ctx, &mut th, screen, vec![]);
+            }
+            let hint = ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new("layout.v3d_hint"))).flatten();
+            let strip = ctx.data(|d| d.get_temp::<egui::Rect>(crate::quick::overlay::bar_now_id()));
+            match (hint, strip) {
+                (Some(h), Some(s)) if h.intersects(s) => bad.push(format!("{lang:?} {screen:?}: hint {h:?} on strip {s:?}")),
+                (Some(_), Some(_)) => {}
+                (h, s) => bad.push(format!("{lang:?} {screen:?}: hint {h:?} strip {s:?} not both drawn")),
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
