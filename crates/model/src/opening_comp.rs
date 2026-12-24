@@ -223,20 +223,25 @@ pub(crate) fn write_swing(db: &Connection, opening: i64, s: Swing) -> Result<(us
 }
 
 impl Model {
-    /// Filled openings whose component on `level` shows them in plan: no generic opening symbol
-    /// in any drawing. Only a swinging door whose family has neither symbols nor joints keeps it.
-    pub fn own_symbol_openings(&self, level: i64) -> Result<HashSet<i64>, Error> {
+    /// Filled openings their component shows in plan: no generic opening symbol in any drawing.
+    /// A window, or a door that swings, keeps it if its family has neither symbols nor joints.
+    pub fn own_symbol_openings(&self) -> Result<HashSet<i64>, Error> {
         let mut st = self.db.prepare_cached(
             "SELECT l.opening, f.def FROM opening_comp l JOIN comp c ON c.id=l.comp \
              JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
-             WHERE c.level=?1 AND c.host_ceiling IS NULL",
+             WHERE c.host_ceiling IS NULL",
         )?;
-        let rows: Vec<(i64, String)> = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let rows: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
         let mut out = HashSet::new();
         for (opening, def) in rows {
             let f = crate::components::parsed(def)?;
             let swings = matches!(f.ifc.1.as_str(), "" | "DOOR" | "NOTDEFINED" | "USERDEFINED") || f.ifc.1.contains("SWING");
-            if !(f.category.name() == "door" && f.symbols.is_empty() && !f.has_joints() && swings) {
+            let generic = match f.category.name() {
+                "window" => true,
+                "door" => swings,
+                _ => false,
+            };
+            if !(generic && f.symbols.is_empty() && !f.has_joints()) {
                 out.insert(opening);
             }
         }

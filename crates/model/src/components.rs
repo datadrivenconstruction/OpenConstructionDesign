@@ -1877,14 +1877,20 @@ impl Model {
 
     /// Plan symbols of a level's components (except ceiling ones, which belong to the ceiling plan).
     pub fn components_plan(&self, level: i64, lod: Lod) -> Result<Vec<ViewPrim>, Error> {
+        self.components_plan_with(level, lod, &[])
+    }
+
+    /// The level's components and the components `also` of other levels.
+    pub(crate) fn components_plan_with(&self, level: i64, lod: Lod, also: &[i64]) -> Result<Vec<ViewPrim>, Error> {
+        let also = also.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
         let mut cache = Cache::default();
         let mut lines: HashMap<(i64, String), Option<Arc<Vec<(ddc_geom::V2, ddc_geom::V2)>>>> =
             HashMap::new();
         let rows: Vec<(i64, i64, String, Placement)> = {
-            let mut st = self.db.prepare_cached(
+            let mut st = self.db.prepare_cached(&format!(
                 "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
-                 JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL ORDER BY c.id",
-            )?;
+                 JOIN comp_qty q ON q.comp=c.id WHERE (c.level=?1 OR c.id IN ({also})) AND c.host_ceiling IS NULL ORDER BY c.id"
+            ))?;
             let v = st
                 .query_map([level], |r| {
                     Ok((
@@ -1942,6 +1948,11 @@ impl Model {
     /// Cut fills of a level's components at `cut_height` above the level: every visible body of
     /// a component cut on its own, with that body's material, outlines with arcs recovered.
     pub fn components_cut(&self, level: i64, lod: Lod, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
+        self.components_cut_with(level, lod, cut_height, &[])
+    }
+
+    pub(crate) fn components_cut_with(&self, level: i64, lod: Lod, cut_height: f64, also: &[i64]) -> Result<Vec<ViewPrim>, Error> {
+        let also = also.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
         let elev: f64 = self
             .db
             .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
@@ -1951,10 +1962,10 @@ impl Model {
         let mut cache = Cache::default();
         let mut built: HashMap<(i64, String), Option<Arc<Built>>> = HashMap::new();
         let rows: Vec<(i64, i64, String, Placement)> = {
-            let mut st = self.db.prepare_cached(
+            let mut st = self.db.prepare_cached(&format!(
                 "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
-                 JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL AND q.z0 <= ?2 AND q.z1 >= ?2 ORDER BY c.id",
-            )?;
+                 JOIN comp_qty q ON q.comp=c.id WHERE (c.level=?1 OR c.id IN ({also})) AND c.host_ceiling IS NULL AND q.z0 <= ?2 AND q.z1 >= ?2 ORDER BY c.id"
+            ))?;
             let v = st
                 .query_map(params![level, z], |r| {
                     Ok((

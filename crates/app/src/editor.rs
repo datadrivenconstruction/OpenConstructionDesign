@@ -860,7 +860,7 @@ impl Editor {
         drop(st);
         self.fills = filled.iter().map(|(o, c)| (*c, *o)).collect();
         self.opening_filled = filled;
-        self.own_symbol = self.model.own_symbol_openings(self.level)?;
+        self.own_symbol = self.model.own_symbol_openings()?;
         self.detail = opening_fill::rules(&self.model);
         // the drawing type is an index: keep it on the same type if the list shifted
         let cur = self.types.get(self.current_type).map(|t| t.id);
