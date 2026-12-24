@@ -58,6 +58,7 @@ fn an_edit_while_playing_leaves_the_part_where_the_model_has_it() {
 
 fn props_frame(ctx: &egui::Context, ed: &mut Editor, in_3d: bool) {
     let screen = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 700.0));
+    ctx.set_fonts(ddc_ui::theme::font_definitions());
     let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
         egui::CentralPanel::default().show(ctx, |ui| {
             if in_3d {
@@ -137,6 +138,7 @@ fn joint_frame_time() {
     println!("JOINT doors=400 check_one_door_ms={:.1}", ms(at));
 
     let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
     let clip = Rect::from_min_size(Pos2::ZERO, vec2(1366.0, 768.0));
     let mut time = 0.0;
     let mut frame = |ed: &mut Editor| {

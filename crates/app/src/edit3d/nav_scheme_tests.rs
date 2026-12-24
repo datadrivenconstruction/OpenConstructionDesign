@@ -647,8 +647,8 @@ fn a_selected_component_dragged_by_the_left_button_moves_in_one_step() {
     let id = r.ed.model.add_component(&ddc_model::CompSpec::at(r.ed.level, ctype, 3.0, 2.0)).unwrap();
     r.ed.reload().unwrap();
     r.with_scene();
-    // on the table top: a ray to a point under it may pass beside the legs
-    let at = r.screen(3.0, 2.0, 0.74);
+    // on the table top (a ray under it may pass beside the legs), off the middle: the height arrow ends there
+    let at = r.screen(3.45, 2.2, 0.74);
     let n = drag_selected(&mut r, at, egui::vec2(90.0, 0.0));
     assert_eq!(n, 1);
     let (x, y) = comp_xy(&r, id);

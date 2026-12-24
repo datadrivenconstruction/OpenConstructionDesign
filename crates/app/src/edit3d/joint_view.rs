@@ -175,8 +175,8 @@ fn screen_bounds(view: &Viewport, scene: &Scene, ed: &Editor, key: &ddc_model::E
     Some(out)
 }
 
-const DOOR: &str = "ddcf 4\nfamily Swing door\ncategory door\nhost wall\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\nextrude Cut void rect(0, -200mm, 900mm, 200mm) z(0, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n";
-const PANEL: &str = "ddcf 4\nfamily Sliding panel\nextrude Panel rect(0, 0, 900mm, 40mm) z(0, 2000mm)\nextrude Track rect(0, 0, 1600mm, 40mm) z(2000mm, 2050mm)\njoint Pull slide moves(Panel) dir(x) range(0, 700mm)\n";
+const DOOR: &str = "ddcf 4\nfamily Swing door\ncategory door\nhost wall\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\nextrude Cut void rect(0, -200mm, 900mm, 200mm) z(0, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\ntype \"Standard\"\n";
+const PANEL: &str = "ddcf 4\nfamily Sliding panel\nextrude Panel rect(0, 0, 900mm, 40mm) z(0, 2000mm)\nextrude Track rect(0, 0, 1600mm, 40mm) z(2000mm, 2050mm)\njoint Pull slide moves(Panel) dir(x) range(0, 700mm)\ntype \"Standard\"\n";
 
 /// `ui-shot` step `joint-demo`: `family door|slide` opens a demo family in 3D, `model door|slide`
 /// places it (with a post in the door's way) and selects it, `hold family|model SHARE` shows it

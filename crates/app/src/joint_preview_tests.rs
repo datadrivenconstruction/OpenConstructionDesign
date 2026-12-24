@@ -205,7 +205,7 @@ fn delete_with_the_knob_focused_does_not_reach_the_part() {
             v.frame(vec![]);
         }
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
-        let family = ed.model.load_family("family Rod\nextrude Rod circle(0, 0, 2mm) z(0, 2000mm)\n").unwrap();
+        let family = ed.model.load_family("family Rod\nextrude Rod circle(0, 0, 2mm) z(0, 2000mm)\ntype \"Standard\"\n").unwrap();
         let ctype = ed.model.comp_types(family).unwrap()[0].0;
         let id = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ctype, 1.0, 1.0)).unwrap();
         ed.revision += 1;
@@ -274,6 +274,7 @@ fn a_click_on_the_moved_body_is_on_the_part() {
 fn rows_frame(ctx: &egui::Context, jp: &mut JointPreview, events: Vec<Event>) {
     let screen = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 600.0));
     let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+    ctx.set_fonts(ddc_ui::theme::font_definitions());
     let _ = ctx.run(input, |ctx| {
         egui::CentralPanel::default().show(ctx, |ui| {
             jp.rows(ui, Units::Metric, false);
