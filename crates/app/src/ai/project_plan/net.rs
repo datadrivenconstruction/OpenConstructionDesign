@@ -7,11 +7,15 @@
 use super::same::{self, One, P3};
 use super::*;
 use ddc_model::{MepBuild, RunSpec, SysRef};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
 /// How near an end of a run is the connector it serves, m.
 const AT_PORT: f64 = 0.01;
+
+/// Devices worth reading all connectors of the model for at once.
+const MANY: usize = 32;
 
 pub(super) struct Net {
     /// Slots of the runs and of the circuits.
@@ -34,6 +38,10 @@ fn cell(p: P3) -> [i64; 3] {
 fn ports_of(cx: &CompileCx<'_>, sy: &mut Sync, links: &[(i64, String, SysRef)]) -> Result<Ports, PlanError> {
     let m = &cx.ed.model;
     let mut out = Ports::new();
+    if links.iter().filter(|l| !sy.ports.contains_key(&l.0)).count() > MANY {
+        // read together and kept by the model; one that cannot be read is passed over below
+        let _ = m.component_ports(None);
+    }
     for (comp, name, sys) in links {
         if !sy.ports.contains_key(comp) {
             let sql = "SELECT t.family FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.id=?1";
@@ -50,25 +58,92 @@ fn ports_of(cx: &CompileCx<'_>, sy: &mut Sync, links: &[(i64, String, SysRef)]) 
     Ok(out)
 }
 
-/// The class and the key of a planned run, see [`Rec::what`].
-fn what_of(sy: &Sync, ports: Option<&Ports>, sys: SysRef, name: &str, s: &RunSpec) -> (u64, Option<u64>) {
-    let storey = sy.storeys.get(&s.level).map_or("", String::as_str);
-    let class = fnv(&format!("{name}|{storey}|{}", s.section.domain.name()));
-    let mut serves: BTreeSet<&str> = BTreeSet::new();
-    for e in s.points.first().into_iter().chain(s.points.last()) {
-        let c = cell(*e);
-        for k in 0..27i64 {
-            let near = [c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1];
-            for (key, at) in ports.and_then(|p| p.get(&(sys, near))).into_iter().flatten() {
-                let d = (at.0 - e.0).powi(2) + (at.1 - e.1).powi(2) + (at.2 - e.2).powi(2);
-                if d < AT_PORT * AT_PORT {
-                    serves.insert(key.as_str());
-                }
+fn near(a: P3, b: P3) -> bool {
+    (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) + (a.2 - b.2).powi(2) < AT_PORT * AT_PORT
+}
+
+/// The cell of a place and those around it.
+fn around(p: P3) -> impl Iterator<Item = [i64; 3]> {
+    let c = cell(p);
+    (0..27i64).map(move |k| [c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1])
+}
+
+/// The connectors of a system at a place.
+fn at_place(ports: &Ports, sys: SysRef, p: P3) -> impl Iterator<Item = &str> {
+    around(p).filter_map(move |c| ports.get(&(sys, c))).flatten().filter(move |x| near(x.1, p)).map(|x| x.0.as_str())
+}
+
+/// Ends of runs of one system at one place.
+struct Joint<'a> {
+    at: P3,
+    /// Run and end.
+    ends: Vec<(usize, usize)>,
+    port: Option<&'a str>,
+}
+
+/// The nearest connector on each side of every run: the runs to it and its name. Unlike the
+/// connectors at its ends it names a run between two branches, and it stays when all moves.
+fn sides_of<'a>(runs: &[(SysRef, RunSpec)], ports: &'a Ports) -> Vec<[Option<(u32, &'a str)>; 2]> {
+    let mut joints: Vec<Joint> = vec![];
+    let mut by: HashMap<(SysRef, [i64; 3]), Vec<usize>> = HashMap::new();
+    let mut of: Vec<Option<[usize; 2]>> = Vec::with_capacity(runs.len());
+    for (k, (sys, s)) in runs.iter().enumerate() {
+        let (Some(a), Some(b)) = (s.points.first(), s.points.last()) else {
+            of.push(None);
+            continue;
+        };
+        of.push(Some([(0, *a), (1, *b)].map(|(end, p)| {
+            let found = around(p).filter_map(|c| by.get(&(*sys, c))).flatten().copied().find(|&j| near(joints[j].at, p));
+            let j = found.unwrap_or_else(|| {
+                by.entry((*sys, cell(p))).or_default().push(joints.len());
+                joints.push(Joint { at: p, ends: vec![], port: at_place(ports, *sys, p).min() });
+                joints.len() - 1
+            });
+            joints[j].ends.push((k, end));
+            j
+        })));
+    }
+    // from every connector outwards, the nearest first: what leaving run `k` by its end `e` meets
+    let mut out: Vec<[Option<(u32, &str)>; 2]> = vec![[None; 2]; runs.len()];
+    let mut next = BinaryHeap::new();
+    for j in &joints {
+        if let Some(port) = j.port {
+            next.extend(j.ends.iter().map(|&(k, e)| Reverse((0, port, k, e))));
+        }
+    }
+    while let Some(Reverse((far, port, k, e))) = next.pop() {
+        if out[k][e].is_some() {
+            continue;
+        }
+        out[k][e] = Some((far, port));
+        let Some(j) = of[k] else { continue };
+        for &(r, t) in &joints[j[1 - e]].ends {
+            if r != k && out[r][t].is_none() {
+                next.push(Reverse((far + 1, port, r, t)));
             }
         }
     }
+    out
+}
+
+/// What a planned run is. `sides`: see [`sides_of`].
+fn what_of(sy: &Sync, ports: Option<&Ports>, sys: SysRef, name: &str, s: &RunSpec, sides: [Option<(u32, &str)>; 2]) -> What {
+    let storey = sy.storeys.get(&s.level).map_or("", String::as_str);
+    let class = fnv(&format!("{name}|{storey}|{}", s.section.domain.name()));
+    let mut serves: BTreeSet<&str> = BTreeSet::new();
+    if let Some(ports) = ports {
+        for e in s.points.first().into_iter().chain(s.points.last()) {
+            serves.extend(at_place(ports, sys, *e));
+        }
+    }
     let key = serves.into_iter().collect::<Vec<_>>().join(",");
-    (class, (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}"))))
+    let mut sides = sides.map(|s| s.map_or_else(|| "open".to_string(), |(far, port)| format!("{far} {port}")));
+    sides.sort_unstable();
+    What {
+        class,
+        key: (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}"))),
+        sides: (sides[0] != "open" || sides[1] != "open").then(|| fnv(&format!("{class:x}|{}|{}", sides[0], sides[1]))),
+    }
 }
 
 /// A stored run in the plan: its place there, its slot and its record.
@@ -277,23 +352,29 @@ pub(super) fn sync(
         .map(|r| r.id)
         .collect();
     let specs: Vec<RunSpec> = build.runs.iter().map(|r| r.1.stored()).collect();
-    // the connectors are read on a revision of the network alone: a first build does not wait for them
-    let revised = sy.prev.recs.range(at.clone()).next().is_some();
-    let ports = if revised && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0))) {
+    // read at the first build too: the next revision knows the runs by them
+    let ports = if !build.links.is_empty() && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0))) {
         cx.ed.model.settle_derived()?;
         cx.ed.model.hold_derived();
         Some(ports_of(&*cx, sy, &build.links)?)
     } else {
         None
     };
-    let whats: Vec<Option<(u64, Option<u64>)>> = specs
+    let sides = match &ports {
+        Some(p) => sides_of(&build.runs, p),
+        None => vec![[None; 2]; specs.len()],
+    };
+    let whats: Vec<Option<What>> = specs
         .iter()
         .zip(&build.runs)
-        .map(|(s, r)| Some(what_of(&*sy, ports.as_ref(), r.0, &name_of(r.0), s)))
+        .zip(sides)
+        .map(|((s, r), sides)| Some(what_of(&*sy, ports.as_ref(), r.0, &name_of(r.0), s, sides)))
         .collect();
     for (rel, j) in &kept {
         if let Some(r) = sy.recs.get_mut(rel) {
-            r.what = whats[*j];
+            let was = r.what.filter(|w| ports.is_none() && whats[*j].is_some_and(|n| n.class == w.class));
+            // connectors not read now are the ones known before
+            r.what = was.or(whats[*j]);
         }
     }
 
@@ -312,20 +393,21 @@ pub(super) fn sync(
         };
         for (i, (_, r)) in left.iter().enumerate() {
             // a record of an earlier program does not say what its run is
-            let Some((class, key)) = r.what else { continue };
+            let Some(w) = r.what else { continue };
             let Ok(s) = cx.ed.model.mep_run(r.id) else { continue };
-            old.push(One { class, key, points: framed(&*cx, &s) });
+            old.push(One { what: w, points: framed(&*cx, &s) });
             known.push(i);
         }
         for &j in &open {
-            let (class, key) = whats[j].unwrap_or_default();
-            new.push(One { class, key, points: framed(&*cx, &specs[j]) });
+            new.push(One { what: whats[j].unwrap_or_default(), points: framed(&*cx, &specs[j]) });
         }
     }
     let of: Vec<Option<usize>> = if old.is_empty() {
         vec![None; open.len()]
     } else {
-        let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
+        // `gone` holds the runs changed by hand here: they stay too
+        let stay = kept.iter().filter_map(|(_, j)| whats[*j]).chain(gone.iter().filter_map(|(_, r)| r.what));
+        let busy: HashSet<u64> = stay.flat_map(|w| [w.key, w.sides]).flatten().collect();
         same::pair(&old, &new, &busy)
     };
     let to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
@@ -380,9 +462,9 @@ pub(super) fn sync(
     }
     let mut links = build.links.clone();
     if whole.is_none() {
-        // components that stood before keep the links they have
+        // components that stood before keep the links they have, but for one that is another now
         let stood: HashSet<i64> =
-            sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
+            sy.prev.recs.values().filter(|r| r.table == "comp" && !sy.other.contains(&r.id)).map(|r| r.id).collect();
         links.retain(|l| !stood.contains(&l.0));
     }
     let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };

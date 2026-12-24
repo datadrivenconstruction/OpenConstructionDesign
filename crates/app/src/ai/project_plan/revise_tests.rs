@@ -57,6 +57,7 @@ fn try_step(
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
         given: BTreeSet::new(),
+        other: BTreeSet::new(),
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
     };
@@ -741,4 +742,153 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     assert_eq!(recs.get(&kept_rel).map(|r| r.id), Some(kept), "{skips:?}");
     let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
     assert_eq!(skips, vec![named]);
+}
+
+/// A house brought to `spec` as one item; what was left out and why.
+fn house_of(ed: &mut Editor, spec: J) -> Vec<Skip> {
+    let op = PlanOp::Project(ProjectOp { input: spec, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| {
+        compile_one(cx, &op).map_err(|e| e.0).unwrap();
+        std::mem::take(&mut cx.skips)
+    })
+}
+
+fn two_floors(height: f64) -> J {
+    json!({"typology": "house", "floors": 2, "services": true, "floor_height": height})
+}
+
+/// Family, key and system of every connection of the stored devices.
+fn connections(ed: &Editor) -> Vec<(String, String, Option<String>)> {
+    let m = &ed.model;
+    let names: HashMap<i64, String> = m.mep_systems().unwrap().into_iter().map(|s| (s.id, s.name)).collect();
+    let mut out = vec![];
+    for r in load(m, "P1").unwrap().recs.values().filter(|r| r.table == "comp") {
+        let sql = "SELECT f.name FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE c.id=?1";
+        let family: String = m.sql().query_row(sql, [r.id], |x| x.get(0)).unwrap();
+        for p in m.component_ports(Some(r.id)).unwrap_or_default() {
+            let link = m.mep_port_links(None).unwrap().into_iter().find(|l| l.comp == r.id && l.connector == p.name);
+            let system = link.and_then(|l| l.system).and_then(|s| names.get(&s).cloned());
+            out.push((family.clone(), p.name, system));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Every run of the house is the run it was, with all that a person put on it.
+#[test]
+fn a_higher_storey_keeps_every_run_and_what_a_person_put_on_it() {
+    let mut ed = editor();
+    house_of(&mut ed, two_floors(3.0));
+    let runs = ed.model.mep_runs(None).unwrap();
+    assert!(runs.len() > 10, "{}", runs.len());
+    for id in &runs {
+        note(&mut ed, *id, &format!("run {id}"));
+    }
+    ed.model.set_param_lock(&[("mep_run", runs[0], "Note")]).unwrap();
+    let was: Vec<(i64, i64)> = runs.iter().map(|id| (*id, ed.model.mep_run(*id).unwrap().system)).collect();
+    let skips = house_of(&mut ed, two_floors(3.3));
+    let gone: Vec<String> = skips.iter().filter(|s| s.cat == "mep_run").map(|s| s.why.clone()).collect();
+    assert!(gone.is_empty(), "{gone:?}");
+    for (id, system) in was {
+        assert_eq!(ed.model.mep_run(id).unwrap().system, system, "run {id}");
+        let props = ed.model.props("mep_run", id).unwrap();
+        assert!(format!("{props:?}").contains(&format!("\"run {id}\"")), "run {id}: {props:?}");
+    }
+    assert!(ed.model.param_locked("mep_run", runs[0], "Note").unwrap());
+    let recs = load(&ed.model, "P1").unwrap().recs;
+    let mut now: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    now.sort_unstable();
+    assert_eq!(now, ed.model.mep_runs(None).unwrap(), "one record for every run");
+}
+
+/// The higher storey has room for other furniture, which moves the devices after it in the list.
+#[test]
+fn a_higher_storey_keeps_every_outlet_with_its_tag_and_its_system() {
+    let (mut ed, mut fresh) = (editor(), editor());
+    house_of(&mut ed, two_floors(3.0));
+    let outlets = |ed: &Editor| -> Vec<(i64, String)> {
+        let sql = "SELECT p.ref, CAST(p.value AS TEXT) FROM prop p WHERE p.kind='comp' AND p.key=?1 \
+                   AND (p.value LIKE '%/fx-supply%' OR p.value LIKE '%/fx-exhaust%') ORDER BY p.ref";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        let rows = st.query_map([ddc_model::KEY_PROP], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let out = rows.collect::<Result<Vec<_>, _>>().unwrap();
+        out
+    };
+    let was = outlets(&ed);
+    assert!(was.len() > 4, "{was:?}");
+    let host = was[was.len() - 1].0;
+    let level = ed.model.component(host).unwrap().level;
+    ed.model.tag_element(level, ddc_model::TagHost::Comp(host), false).unwrap();
+    house_of(&mut ed, two_floors(3.3));
+    assert_eq!(outlets(&ed), was);
+    let level = ed.model.component(host).unwrap().level;
+    assert!(ed.model.tags(level).unwrap().iter().any(|t| t.spec.host == ddc_model::TagHost::Comp(host)));
+    house_of(&mut fresh, two_floors(3.3));
+    assert_eq!(connections(&ed), connections(&fresh), "connected as in a house built so");
+}
+
+#[test]
+fn a_duct_sized_by_hand_stays_as_it_is_when_the_storey_grows() {
+    let mut ed = editor();
+    house_of(&mut ed, two_floors(3.0));
+    let round = |s: &RunSpec| matches!(s.section.shape, MepShape::Round { .. }) && s.section.domain == MepDomain::Duct;
+    let id = ed.model.mep_runs(None).unwrap().into_iter().find(|id| round(&ed.model.mep_run(*id).unwrap())).unwrap();
+    let mut spec = ed.model.mep_run(id).unwrap();
+    let MepShape::Round { d } = spec.section.shape else { unreachable!() };
+    spec.section.shape = MepShape::Round { d: d + 0.05 };
+    ed.model.update_mep_run(id, &spec).unwrap();
+    let by_hand = ed.model.mep_run(id).unwrap();
+    let skips = house_of(&mut ed, two_floors(3.3));
+    assert_eq!(ed.model.mep_run(id).unwrap(), by_hand);
+    assert!(skips.iter().any(|s| s.id == id && s.why.contains("changed by hand")), "{:?}", skips.iter().map(|s| &s.why).collect::<Vec<_>>());
+}
+
+#[test]
+fn the_runs_of_a_network_the_plan_drops_are_deleted() {
+    let mut ed = editor();
+    let l = ed.level;
+    let (a, b) = (duct(l, 0.2, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5)), duct(l, 0.2, (0.0, 4.0, 2.5), (5.0, 4.0, 2.5)));
+    let both = MepBuild {
+        systems: vec![("Stays".into(), SystemKind::SupplyAir), ("Goes".into(), SystemKind::SupplyAir)],
+        runs: vec![(SysRef::New(0), a.clone()), (SysRef::New(1), b)],
+        ..MepBuild::default()
+    };
+    let (mut was, _) = sync_net(&mut ed, &Recs::new(), both);
+    // named by its connectors as in a project with devices
+    for (r, k) in was.values_mut().zip(1..) {
+        r.what = r.what.map(|w| What { sides: Some(k), ..w });
+    }
+    let (now, _) = sync_net(&mut ed, &was, net("Stays", &[a]));
+    assert_eq!(ids(&now), [ids(&was)[0]]);
+    assert_eq!(ed.model.mep_runs(None).unwrap(), ids(&now));
+}
+
+/// Records as 2.1.0 wrote them: the devices are known by their keys, the runs by their place alone.
+#[test]
+fn a_house_stored_by_an_earlier_program_is_revised_and_named() {
+    let mut ed = editor();
+    house_of(&mut ed, two_floors(3.0));
+    let stored = load(&ed.model, "P1").unwrap();
+    for (b, text) in &stored.blocks {
+        let old: String = text
+            .lines()
+            .map(|l| {
+                let run = l.split(' ').nth(1) == Some("mep_run");
+                l.split(' ').take(if run { 6 } else { 5 }).collect::<Vec<_>>().join(" ") + "\n"
+            })
+            .collect();
+        ed.model.set_prop(RECIPE, 0, &format!("P1|b{b}"), Some((Value::Text(old), ""))).unwrap();
+    }
+    let was = connections(&ed).len();
+    house_of(&mut ed, two_floors(3.3));
+    let recs = load(&ed.model, "P1").unwrap().recs;
+    let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    runs.sort_unstable();
+    assert_eq!(runs, ed.model.mep_runs(None).unwrap(), "one record for every run");
+    assert!(recs.values().any(|r| r.what.is_some_and(|w| w.sides.is_some())));
+    assert!(connections(&ed).len() >= was);
+    // from here on every run is known
+    house_of(&mut ed, two_floors(3.0));
+    assert_eq!(ed.model.mep_runs(None).unwrap(), runs);
 }

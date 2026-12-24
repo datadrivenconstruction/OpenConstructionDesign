@@ -30,6 +30,7 @@ use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dc_plan;
+mod devices;
 mod net;
 pub(super) use net::REPLACED;
 mod same;
@@ -239,8 +240,18 @@ pub struct Rec {
     pub id: i64,
     pub intent: u64,
     pub row: u64,
-    /// Of a run: hashes of its system and storey, and of the connectors its ends serve.
-    pub what: Option<(u64, Option<u64>)>,
+    pub what: Option<What>,
+}
+
+/// What a recorded element is, as hashes: it stays when its place and its slot change.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct What {
+    /// Of a run its system, storey and domain; of a device its key.
+    pub class: u64,
+    /// The connectors the ends of a run serve.
+    pub key: Option<u64>,
+    /// The nearest connector on each side of a run, and how many runs away it is.
+    pub sides: Option<u64>,
 }
 
 impl Rec {
@@ -249,9 +260,14 @@ impl Rec {
             "{rel} {} {} {:016x} {:016x}",
             self.table, self.id, self.intent, self.row
         );
-        if let Some((class, key)) = self.what {
-            line += &format!(" {class:016x}");
-            line += &key.map_or(String::new(), |k| format!(" {k:016x}"));
+        if let Some(w) = self.what {
+            line += &format!(" {:016x}", w.class);
+            match (w.key, w.sides) {
+                (None, None) => {}
+                (Some(k), None) => line += &format!(" {k:016x}"),
+                (None, Some(s)) => line += &format!(" - {s:016x}"),
+                (Some(k), Some(s)) => line += &format!(" {k:016x} {s:016x}"),
+            }
         }
         line
     }
@@ -264,7 +280,7 @@ impl Rec {
         let intent = u64::from_str_radix(p.next()?, 16).ok()?;
         let row = u64::from_str_radix(p.next()?, 16).ok()?;
         let mut hash = || p.next().and_then(|k| u64::from_str_radix(k, 16).ok());
-        let what = hash().map(|class| (class, hash()));
+        let what = hash().map(|class| What { class, key: hash(), sides: hash() });
         Some((
             rel,
             Rec {
@@ -802,6 +818,8 @@ struct Sync {
     door_fires: BTreeMap<u32, u32>,
     /// Runs that are an element of this step: kept, written over or built.
     given: BTreeSet<i64>,
+    /// Devices that are another one in this plan: their connections are the plan's.
+    other: BTreeSet<i64>,
     /// Connectors of the components the networks link: key, name and place, see `net`.
     ports: BTreeMap<i64, Vec<(String, String, same::P3)>>,
     /// The storey of each level of the plan.
@@ -2611,6 +2629,11 @@ fn write_values(
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
         }
     }
+    for (rel, r) in sy.recs.iter_mut().filter(|(_, r)| r.table == "comp") {
+        if let Some(k) = keys.get(rel) {
+            r.what = Some(What { class: fnv(k), ..What::default() });
+        }
+    }
     sets.extend(recipe_props(sy, pid, head));
     push(cx, out, ModelStep::Props(sets))?;
     Ok(())
@@ -2643,6 +2666,7 @@ pub fn compile(
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
         given: BTreeSet::new(),
+        other: BTreeSet::new(),
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
     };
@@ -2697,6 +2721,8 @@ pub fn compile(
     if spec.site.terrain.is_some() {
         asked.insert(slots::TERRAIN);
     }
+    let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
+    devices::follow(&cx.ed.model, &mut sy, p, &keys)?;
     delete_gone(cx, out, &mut sy, &asked)?;
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
@@ -2909,7 +2935,6 @@ pub fn compile(
         "splines": spline_recs,
         "shell": shell_head,
     });
-    let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
     write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)
 }
 

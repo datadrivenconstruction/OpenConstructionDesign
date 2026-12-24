@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Which of the stored runs a revision would replace is which of the planned ones it would
-//! build. Keys that differ never pair, a place is shared where at least half of each route runs
+//! build. The connectors on both sides of a run name it wherever it is; without that name, keys
+//! that differ never pair, a place is shared where at least half of each route runs
 //! on the other, and whatever leaves a doubt pairs nothing.
 
+use super::What;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// How far apart two segments of one place are, m.
@@ -22,10 +24,7 @@ pub(super) type P3 = (f64, f64, f64);
 /// One run of either side, its points in the frame of its level.
 #[derive(Clone, Debug)]
 pub(super) struct One {
-    /// System, storey and domain.
-    pub class: u64,
-    /// The connectors its ends serve; none when it serves none.
-    pub key: Option<u64>,
+    pub what: What,
     pub points: Vec<P3>,
 }
 
@@ -93,7 +92,7 @@ fn places(old: &[One], new: &[One]) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
     let mut grid: HashMap<Cell, Vec<(usize, usize)>> = HashMap::new();
     for (i, o) in old.iter().enumerate() {
         for (k, w) in o.points.windows(2).enumerate() {
-            for c in cells(o.class, (w[0], w[1])) {
+            for c in cells(o.what.class, (w[0], w[1])) {
                 grid.entry(c).or_default().push((i, k));
             }
         }
@@ -106,7 +105,7 @@ fn places(old: &[One], new: &[One]) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
         for w in n.points.windows(2) {
             // in order: the sum of the lengths is the same on every run
             let mut seen: BTreeSet<(usize, usize)> = BTreeSet::new();
-            for c in cells(n.class, (w[0], w[1])) {
+            for c in cells(n.what.class, (w[0], w[1])) {
                 for k in 0..27i64 {
                     let near = (c.0, c.1 + k % 3 - 1, c.2 + k / 3 % 3 - 1, c.3 + k / 9 - 1);
                     seen.extend(grid.get(&near).into_iter().flatten().copied());
@@ -119,7 +118,7 @@ fn places(old: &[One], new: &[One]) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
         }
         let now = route(&n.points);
         for (i, l) in on {
-            let differ = old[i].key.zip(n.key).is_some_and(|(a, b)| a != b);
+            let differ = old[i].what.key.zip(n.what.key).is_some_and(|(a, b)| a != b);
             if l > 0.0 && l >= SHARE * was[i] && l >= SHARE * now && !differ {
                 of_old[i].push(j);
                 of_new[j].push(i);
@@ -130,10 +129,10 @@ fn places(old: &[One], new: &[One]) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
 }
 
 /// The place of every key one run alone has; none where several have it.
-fn alone(side: &[One]) -> HashMap<u64, Option<usize>> {
+fn alone(side: &[One], key: fn(&What) -> Option<u64>) -> HashMap<u64, Option<usize>> {
     let mut m: HashMap<u64, Option<usize>> = HashMap::new();
     for (i, o) in side.iter().enumerate() {
-        if let Some(k) = o.key {
+        if let Some(k) = key(&o.what) {
             m.entry(k).and_modify(|x| *x = None).or_insert(Some(i));
         }
     }
@@ -149,8 +148,26 @@ fn stays(a: &[P3], b: &[P3]) -> bool {
 
 /// The stored run of every planned one. `busy`: keys of runs that stay as they are.
 pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<usize>> {
+    let (was, now) = (alone(old, |w| w.sides), alone(new, |w| w.sides));
+    let named = |(j, n): (usize, &One)| {
+        let k = n.what.sides.filter(|k| !busy.contains(k) && now.get(k) == Some(&Some(j)))?;
+        was.get(&k).copied().flatten().filter(|&i| old[i].what.class == n.what.class)
+    };
+    let mut of: Vec<Option<usize>> = new.iter().enumerate().map(named).collect();
+    let done: HashSet<usize> = of.iter().flatten().copied().collect();
+    let left: Vec<usize> = (0..old.len()).filter(|i| !done.contains(i)).collect();
+    let open: Vec<usize> = (0..new.len()).filter(|&j| of[j].is_none()).collect();
+    let pick = |side: &[One], of: &[usize]| -> Vec<One> { of.iter().map(|&i| side[i].clone()).collect() };
+    for (j, i) in open.iter().zip(by_place(&pick(old, &left), &pick(new, &open), busy)) {
+        of[*j] = i.map(|i| left[i]);
+    }
+    of
+}
+
+/// The same for runs without a name of their own.
+fn by_place(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<usize>> {
     let (of_old, of_new) = places(old, new);
-    let (was, now) = (alone(old), alone(new));
+    let (was, now) = (alone(old, |w| w.key), alone(new, |w| w.key));
     let mut of: Vec<Option<usize>> = vec![None; new.len()];
     // stored runs more than one reason names
     let mut doubt: HashSet<usize> = HashSet::new();
@@ -161,13 +178,13 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
                 of[j] = Some(i);
             }
         }
-        let key = n.key.filter(|k| !busy.contains(k) && now.get(k) == Some(&Some(j)));
+        let key = n.what.key.filter(|k| !busy.contains(k) && now.get(k) == Some(&Some(j)));
         let Some(i) = key.and_then(|k| was.get(&k).copied().flatten()) else { continue };
         let agree = (of_new[j].is_empty() || of_new[j].contains(&i)) && (of_old[i].is_empty() || of_old[i].contains(&j));
         if !agree {
             doubt.insert(i);
             of[j] = None;
-        } else if old[i].class == n.class && (of_new[j].contains(&i) || stays(&old[i].points, &n.points)) {
+        } else if old[i].what.class == n.what.class && (of_new[j].contains(&i) || stays(&old[i].points, &n.points)) {
             of[j] = Some(i);
         }
     }
@@ -183,7 +200,7 @@ mod tests {
     use super::*;
 
     fn run(key: Option<u64>, points: &[P3]) -> One {
-        One { class: 1, key, points: points.to_vec() }
+        One { what: What { class: 1, key, sides: None }, points: points.to_vec() }
     }
 
     fn of(old: &[One], new: &[One]) -> Vec<Option<usize>> {
@@ -222,7 +239,8 @@ mod tests {
 
     #[test]
     fn another_class_never_pairs() {
-        let other = One { class: 2, ..run(Some(10), &A) };
+        let mut other = run(Some(10), &A);
+        other.what.class = 2;
         assert_eq!(of(&[run(Some(10), &A)], &[other]), [None]);
     }
 
@@ -245,6 +263,19 @@ mod tests {
         assert_eq!(of(&[run(Some(10), &A)], &[run(None, &A), near]), [None, None]);
     }
 
+    #[test]
+    fn a_run_between_the_same_connectors_is_the_same_run_wherever_it_is() {
+        let on = |sides: u64, points: &[P3]| One { what: What { class: 1, key: None, sides: Some(sides) }, points: points.to_vec() };
+        const FAR: [P3; 2] = [(9.0, 9.0, 3.0), (9.0, 14.0, 3.0)];
+        // each stands where the other one stood
+        assert_eq!(of(&[on(1, &A), on(2, &B)], &[on(1, &B), on(2, &A)]), [Some(0), Some(1)]);
+        assert_eq!(of(&[on(1, &A)], &[on(1, &FAR)]), [Some(0)]);
+        assert_eq!(of(&[on(1, &A)], &[on(1, &FAR), on(1, &B)]), [None, None], "twice");
+        assert_eq!(pair(&[on(1, &A)], &[on(1, &FAR)], &HashSet::from([1])), [None], "a standing run has it");
+        // a branch more between them: the place decides
+        assert_eq!(of(&[on(1, &A)], &[on(3, &A)]), [Some(0)]);
+    }
+
     /// The runs of a tower, 250 to a storey on 100 storeys, all a little longer.
     #[test]
     fn a_tower_of_runs_is_paired_without_a_walk_over_all_pairs() {
@@ -252,7 +283,7 @@ mod tests {
             let one = |n: usize| {
                 let (k, i) = (n / 250, n % 250);
                 let (x, y, z) = ((i % 25) as f64 * 3.0, (i / 25) as f64 * 3.0, k as f64 * 3.0);
-                One { class: 7, key: None, points: vec![(x, y, z), (x + l, y, z)] }
+                One { what: What { class: 7, ..What::default() }, points: vec![(x, y, z), (x + l, y, z)] }
             };
             (0..25_000).map(one).collect()
         };
