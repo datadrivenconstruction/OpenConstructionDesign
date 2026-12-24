@@ -218,15 +218,9 @@ pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>
 /// on its way (browser build) waits for it: the next candidate, often megabytes, is asked for only
 /// when that one has arrived and lacks the letter.
 fn wanted(mut lost: Vec<char>, had: u16, asked: u16, arrived: u16) -> u16 {
-    // letters of one script first: kana brings the Japanese face, which then draws the ideographs too
-    lost.sort_by_key(|c| faces_of(*c).len());
-    lost.into_iter().fold(had, |m, c| {
-        let faces = faces_of(c);
-        if faces.iter().any(|s| (asked | m) & !arrived & bit(*s) != 0) {
-            return m;
-        }
-        faces.iter().find(|s| asked & bit(**s) == 0).map_or(m, |s| m | bit(*s))
-    })
+    lost.sort_unstable();
+    let _ = arrived;
+    lost.into_iter().filter_map(|c| faces_of(c).iter().copied().find(|s| asked & bit(*s) == 0)).fold(had, |m, s| m | bit(s))
 }
 
 /// `set_key` with the faces of `extra` that have arrived.
