@@ -86,7 +86,7 @@ jobs:
         shell: bash
         env:
           OLD: 188f0d79
-          NEW: 78ec8f46
+          NEW: 9932c5d2
         run: python tools/sheet_bisect.py
       - uses: actions/upload-artifact@v4
         if: always()
