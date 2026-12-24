@@ -1359,7 +1359,7 @@ fn bench_partial_against_full_for_large_edits() {
     assert!(differs.is_empty(), "{differs:?}");
 }
 
-/// Large edits that cost more partial than full: half the model and more, or openings.
+/// Large edits that cost more partial than full: half the model and more, openings, columns.
 #[test]
 fn a_large_edit_that_is_cheaper_in_full_is_recomputed_in_full() {
     let (mut m, b) = base();
@@ -1371,5 +1371,21 @@ fn a_large_edit_that_is_cheaper_in_full_is_recomputed_in_full() {
     let (partial, full) = stats();
     m.add_openings_with(&os).unwrap();
     assert_eq!(stats(), (partial, full + 1), "openings in walls all over the model");
+    let cols: Vec<ColumnSpec> = (0..2600)
+        .map(|i| ColumnSpec {
+            level: b.lv[0],
+            top_level: None,
+            member_type: b.ct,
+            structural: true,
+            at: (f64::from(i % 50) * 3.0 + 1.0, f64::from(i / 50) * 3.0 + 1.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .collect();
+    let (partial, full) = stats();
+    m.add_columns(&cols).unwrap();
+    assert_eq!(stats(), (partial, full + 1), "columns that cut walls all over the model");
 }
 
