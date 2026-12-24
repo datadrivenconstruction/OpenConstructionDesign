@@ -658,6 +658,8 @@ struct MainSet {
     mesh: wgpu::RenderPipeline,
     glass: wgpu::RenderPipeline,
     lines: wgpu::RenderPipeline,
+    /// `lines` for a software adapter (`fs_line_soft`).
+    lines_soft: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
     /// x-ray faces: blended at the style's coverage, no depth write, so what is behind shows evenly
     xray: wgpu::RenderPipeline,
@@ -1044,14 +1046,15 @@ impl MainSet {
         let ps = Self::descs(layout, module, samples, format, feat);
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
-        let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
-            built.try_into().unwrap_or_else(|_| unreachable!("six descriptors"));
+        let [mesh, glass, lines, ground, xray, xray_lines, lines_soft]: [wgpu::RenderPipeline; 7] =
+            built.try_into().unwrap_or_else(|_| unreachable!("seven descriptors"));
         Self {
             samples,
             format,
             mesh,
             glass,
             lines,
+            lines_soft,
             ground,
             xray,
             xray_lines,
@@ -1063,14 +1066,14 @@ impl MainSet {
         }
     }
 
-    /// mesh, glass, lines, ground, x-ray faces, x-ray edges
+    /// mesh, glass, lines, ground, x-ray faces, x-ray edges, software lines
     fn descs<'a>(
         layout: &'a wgpu::PipelineLayout,
         module: &'a wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
         feat: Feat,
-    ) -> [P<'a>; 6] {
+    ) -> [P<'a>; 7] {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
         let less = wgpu::CompareFunction::Greater;
@@ -1102,7 +1105,7 @@ impl MainSet {
                 none,
             ),
             mp(
-                ("vs_line", Some("fs_line")),
+                ("vs", Some("fs_line")),
                 true,
                 wgpu::PrimitiveTopology::LineList,
                 blend,
@@ -1125,6 +1128,14 @@ impl MainSet {
                 wgpu::PrimitiveTopology::LineList,
                 blend,
                 (false, wgpu::CompareFunction::Always),
+                none,
+            ),
+            mp(
+                ("vs_line_soft", Some("fs_line_soft")),
+                true,
+                wgpu::PrimitiveTopology::LineList,
+                blend,
+                (false, less_eq),
                 none,
             ),
         ]
@@ -1162,6 +1173,8 @@ pub struct Renderer {
     limits: Limits,
     /// Software rasteriser: no extra per-pixel passes.
     cpu: bool,
+    /// Draw the edge lines with `fs_line_soft`.
+    pub(crate) soft_lines: bool,
     health: Health,
     /// Budgets of the next frames; `None` derives them from `FrameUniforms::quality`.
     fx: Option<FrameFx>,
@@ -1499,6 +1512,7 @@ impl Renderer {
                     ground: next(),
                     xray: next(),
                     xray_lines: next(),
+                    lines_soft: next(),
                     ghost: None,
                     ghost_failed: false,
                     real: None,
@@ -1568,6 +1582,7 @@ impl Renderer {
             looks: None,
             limits,
             cpu: false,
+            soft_lines: false,
             health,
             fx: None,
             shadow_map: None,
@@ -1860,6 +1875,7 @@ impl Renderer {
     pub fn set_adapter(&mut self, info: &wgpu::AdapterInfo) {
         let class = crate::perf::GpuClass::of(info.device_type);
         self.cpu = class == crate::perf::GpuClass::Cpu;
+        self.soft_lines = self.cpu;
         self.accum_cap = self.cpu.then_some(crate::accum::ACCUM_FRAMES_CPU);
         self.chunks.set_gpu_class(class);
         // GL takes flat values from the last vertex of a triangle, the others — from the first
@@ -2815,7 +2831,8 @@ impl Renderer {
             pass.set_bind_group(2, &self.tex.bg, &[]);
         }
         work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
-        pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
+        let lines = if self.soft_lines { &pipes.lines_soft } else { &pipes.lines };
+        pass.set_pipeline(if xray { &pipes.xray_lines } else { lines });
         // the drawing aids stay out of a picture
         work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
         self.points.draw(&mut pass, key.samples, key.format());
