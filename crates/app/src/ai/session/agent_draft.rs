@@ -403,6 +403,7 @@ impl Core {
             Some(h) => self.hot_ok(&h, actor),
             None => false,
         };
+        let s_rep = ddc_model::perf::span("p.replay");
         let ready = if kept {
             Ok(())
         } else {
@@ -442,6 +443,7 @@ impl Core {
                     .map_err(AiError::from)
                 })
         };
+        drop(s_rep);
         if ready.is_ok() {
             // replayed from the base: the steps describe the copy again, as after `replan`
             self.broken = false;
@@ -464,6 +466,7 @@ impl Core {
                 d.view = None;
                 if !self.plan.items.is_empty() {
                     let began = Instant::now();
+                    let _card = ddc_model::perf::span("p.card");
                     let v = match self.build_view(true) {
                         Ok(v) => v,
                         Err(e) => {
@@ -500,6 +503,7 @@ impl Core {
             self.restore_chat_plan(chat);
         }
         if picture {
+            let _send = ddc_model::perf::span("p.send");
             self.send_drafts();
         }
         out
@@ -512,6 +516,7 @@ impl Core {
         args: &J,
         actor: &str,
     ) -> ToolOutcome {
+        let _w = ddc_model::perf::span("p.write");
         let res = self.on_draft(actor, true, |c| {
             let before = c.plan.next_item;
             let cancel = c.stop.clone();
@@ -521,7 +526,9 @@ impl Core {
                 actor,
                 lang: c.lang,
             };
+            let s_tool = ddc_model::perf::span("p.tool");
             let out = c.call_tool(spec.name, args, &cx, true);
+            drop(s_tool);
             let ids: Vec<u32> = c
                 .plan
                 .items
@@ -539,6 +546,7 @@ impl Core {
     }
 
     fn queued(&self, actor: &str, ids: &[u32], out: ToolOutcome, receipt: Option<J>) -> ToolOutcome {
+        let _q = ddc_model::perf::span("p.reply");
         let number = self.number_of(actor).unwrap_or(0);
         let ops = self.drafts.open.get(actor).map_or(0, |d| d.plan.items.len());
         let text = reply(&[
