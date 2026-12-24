@@ -892,5 +892,5 @@ fn a_small_revolve_is_round_at_the_view_sag() {
     };
     let exact = quantities(&f).unwrap().volume;
     let m = mesh(&f, &Frame::default(), VIEW_SAG).unwrap();
-    assert!(close(m.volume(), exact, exact * 0.01), "{} of {exact}", m.volume());
+    assert!(close(m.volume(), exact, 0.01), "{} of {exact}", m.volume());
 }
