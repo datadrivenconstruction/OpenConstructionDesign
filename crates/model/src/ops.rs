@@ -445,7 +445,6 @@ impl Model {
         crate::mep::clash_begin(&tx)?;
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
         drop(pre);
-        let linked = crate::boundary_link::before_op(&tx, kind)?;
         let body = crate::perf::span("model.op.body");
         let (out, element, inv) = f(&tx)?;
         drop(body);
@@ -489,11 +488,7 @@ impl Model {
         let inv = crate::groups::after_op(&tx, inv)?;
         // outline edges linked to walls follow them in the same step
         let touch = crate::changes::touch_of(&self.tracker);
-        let edits = crate::boundary_link::Edits {
-            rows: crate::changes::tx_rows(&self.tracker, start, &crate::boundary_link::WATCH),
-            before: linked,
-        };
-        let inv = crate::boundary_link::after_op(&tx, &touch, &edits, inv)?;
+        let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
