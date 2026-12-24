@@ -2023,7 +2023,7 @@ impl EditorApp {
             }
             Some(Tab::View(id)) => self.open_view(id),
             Some(Tab::Close(id)) => self.close_view(id),
-            Some(Tab::Rename(id)) => self.row_rename(crate::shell::browser_rows::Target::View(id)),
+            Some(Tab::Rename(id)) => self.row_rename(super::tree_ux::Target::View(id)),
             Some(Tab::CloseSet(kind, anchor)) => {
                 let order: Vec<i64> = titles.iter().map(|v| v.0).collect();
                 let set = tab_strip::close_set(kind, &order, anchor);
