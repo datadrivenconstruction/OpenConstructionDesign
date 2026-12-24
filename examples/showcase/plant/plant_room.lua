@@ -11,9 +11,9 @@ local RD = param("room_d", "8 m", {min = "8 m", max = "10 m"})
 local RH = param("room_h", "4.2 m", {min = "4 m", max = "5 m"})
 local seam = param("seam_spacing", "1100 mm", {min = "400 mm", max = "2000 mm"})
 local buf_r = param("buffer_radius", "550 mm", {min = "450 mm", max = "560 mm"})
--- the script engine stops after 200 000 executed lines, so the room is built in six runs
+-- the script engine stops after 200 000 executed lines, so the room is built in seven runs
 local plan = param("plan", 0, {min = 0, max = 1}) == 1 -- 1: without ceiling, trays and the extended floor, for the drawing
-local stage = param("stage", 1, {min = 1, max = 6}) -- 1 room and equipment, 2 source pipes, 3 heating pipes, 4 pump sets, 5 headers, 6 supports
+local stage = param("stage", 1, {min = 1, max = 8}) -- 1 room and equipment, 2 source pipes, 3 heating pipes, 4 pump sets, 5 headers, 6 supports, 7 second pump set pipes, 8 pumps
 local bolts_on = param("bolts", 1, {min = 0, max = 1})
 
 -- nominal size: pipe radius, insulated radius, flange radius, bolt circle radius, bolts, bolt radius
@@ -44,6 +44,9 @@ local MOTOR = mat("Paint motor", "#56636d", 0.4, 0.25)
 local BLACK = mat("Paint black", "#1d1e20", 0.75, 0.0)
 local GALV = mat("Coating galvanised", "#a9aeb2", 0.45, 0.6)
 local BOLT = mat("Coating bolt", "#81878d", 0.35, 0.8)
+local COPPER = mat("Paint copper", "#e0a24a", 0.35, 0.3)
+local LAMIN = mat("Coating lamination", "#9aa1a7", 0.5, 0.5)
+local INK_W = mat("Paint drawing", "#333333", 0.8, 0.0)
 local GASKET = mat("Paint gasket", "#4f8a6c", 0.7, 0.0)
 local BRASS = mat("Coating brass", "#b08f4c", 0.35, 0.8)
 local WHEEL = mat("Paint red", "#9a2f24", 0.4, 0.1)
@@ -82,18 +85,102 @@ local function snap(p)
   local function r(x) return math.floor(x * 1e6 + 0.5) / 1e6 end
   return vec3(r(p.x), r(p.y), r(p.z))
 end
-local function rev(prof, a, b, m, name) part(name or "part", revolve_axis(prof, snap(a), snap(b)), m) end
--- cylinder, or a tube when ri is given
-local ROUND = {}
+-- turned parts are built as many-sided prisms: the engine's own circles have too few sides for a close-up
+local SIDES, ROUND = 96, {}
 local function round64(r)
   local key = math.floor(r * 10000 + 0.5)
   if not ROUND[key] then
     local p = {}
-    for i = 0, 63 do p[#p + 1] = {r * math.cos(i * math.pi / 32), r * math.sin(i * math.pi / 32)} end
+    for i = 0, SIDES - 1 do p[#p + 1] = {r * math.cos(i * 2 * math.pi / SIDES), r * math.sin(i * 2 * math.pi / SIDES)} end
     ROUND[key] = profile.polygon(p)
   end
   return ROUND[key]
 end
+local SECTOR = {}
+local function sector(ri, ro, a0, a1)
+  local key = string.format("%.4f %.4f %.4f %.4f", ri, ro, a0, a1)
+  if not SECTOR[key] then
+    local n = math.max(1, math.ceil((a1 - a0) / (2 * math.pi) * SIDES - 0.001))
+    local p = {}
+    for i = 0, n do local t = a0 + (a1 - a0) * i / n p[#p + 1] = {ro * math.cos(t), ro * math.sin(t)} end
+    if ri < 0.0005 then p[#p + 1] = {0, 0} else
+      for i = n, 0, -1 do local t = a0 + (a1 - a0) * i / n p[#p + 1] = {ri * math.cos(t), ri * math.sin(t)} end
+    end
+    SECTOR[key] = profile.polygon(p)
+  end
+  return SECTOR[key]
+end
+-- the frame an extruded profile takes along an axis (x, y of the section)
+local function frame(u)
+  if u.z > 0.5 then return X, Y elseif u.z < -0.5 then return X, Y * -1
+  elseif u.x > 0.5 then return Y, Z elseif u.x < -0.5 then return Y * -1, Z
+  elseif u.y > 0.5 then return X * -1, Z end
+  return X, Z
+end
+-- the solid of revolution of an (r, z) outline, cut into thin bands; arc = {from, to} for an opened part
+local function lathe(prof, a, b, m, name, arc)
+  local u = (b - a):unit()
+  local zs, rmax = {}, 0
+  for _, q in ipairs(prof) do zs[#zs + 1] = q[2] rmax = math.max(rmax, q[1]) end
+  if not arc and (rmax < 0.105 or math.max(math.abs(u.x), math.abs(u.y), math.abs(u.z)) < 0.999999) then
+    return part(name, revolve_axis(prof, a, b), m)
+  end
+  table.sort(zs)
+  local function cross(z)
+    local rs = {}
+    for i = 1, #prof do
+      local p, q = prof[i], prof[i % #prof + 1]
+      if (p[2] - z) * (q[2] - z) < 0 then rs[#rs + 1] = p[1] + (q[1] - p[1]) * (z - p[2]) / (q[2] - p[2]) end
+    end
+    table.sort(rs)
+    return rs
+  end
+  local bands = {}
+  for k = 1, #zs - 1 do
+    local z0, z1 = zs[k], zs[k + 1]
+    if z1 - z0 > 0.0002 then
+      local lo, hi = cross(z0 + 1e-5), cross(z1 - 1e-5)
+      bands[#bands + 1] = {z0, z1, lo, hi}
+    end
+  end
+  -- the drawing variant wants one outline, not the slices of a taper
+  if plan and not arc and math.abs(a.z - b.z) > 0.006 and math.abs(a.x - b.x) + math.abs(a.y - b.y) < 1e-6 then
+    part(name, extrude(round64(rmax), V(a.x, a.y, math.min(a.z, b.z)), V(a.x, a.y, math.max(a.z, b.z))), m)
+    return
+  end
+  for _, q in ipairs(bands) do
+    local z0, z1, lo, hi = q[1], q[2], q[3], q[4]
+    local dr = 0
+    if #lo == #hi then for i = 1, #lo do dr = math.max(dr, math.abs(hi[i] - lo[i])) end end
+    -- bands may overlap, so the steps of a taper can be finer than the shortest part
+    local n = math.max(1, math.min(24, math.ceil(dr / (rmax < 0.3 and 0.0018 or 0.004))))
+    for s = 0, n - 1 do
+      local t0, t1 = z0 + (z1 - z0) * s / n, z0 + (z1 - z0) * (s + 1) / n
+      local rs = cross((t0 + t1) / 2)
+      -- no part is shorter than 5 mm: a thin lip is thickened into its neighbour
+      if t1 - t0 < 0.0053 then
+        local mid = math.max(zs[1] + 0.00265, math.min(zs[#zs] - 0.00265, (t0 + t1) / 2))
+        t0, t1 = mid - 0.00265, mid + 0.00265
+      end
+      for k = 1, #rs - 1, 2 do
+        local ri, ro = rs[k], rs[k + 1]
+        if ri < 0.01 then ri = 0 ro = math.max(ro, 0.012) end
+        if ro - ri > 0.0008 then
+          if arc then
+            part(name, extrude(sector(ri, ro, arc[1], arc[2]), a + u * t0, a + u * t1), m)
+          elseif ri < 0.0005 then
+            part(name, extrude(round64(ro), a + u * t0, a + u * t1), m)
+          else
+            part(name, extrude(sector(ri, ro, 0, math.pi), a + u * t0, a + u * t1), m)
+            part(name, extrude(sector(ri, ro, math.pi, 2 * math.pi), a + u * t0, a + u * t1), m)
+          end
+        end
+      end
+    end
+  end
+end
+local function rev(prof, a, b, m, name) lathe(prof, snap(a), snap(b), m, name or "part") end
+-- cylinder, or a tube when ri is given
 -- (a band over a pipe is solid: its inside is never seen)
 local function cyl(a, b, r, m, name, ri, hollow)
   if not hollow then ri = nil end
@@ -102,13 +189,17 @@ local function cyl(a, b, r, m, name, ri, hollow)
   local L = len3(b - a)
   r = math.max(r, MIN / 2)
   ri = ri or 0
-  if ri == 0 and r >= 0.04 then return part(name or "part", extrude(round64(r), a, b), m) end
   local u = (b - a):unit()
-  if math.max(math.abs(u.x), math.abs(u.y), math.abs(u.z)) < 0.999999 then
-    -- a skew axis goes in as an extrusion
-    return part(name or "part", extrude(ri > 0 and profile.ring(r, ri) or profile.circle(r), a, b), m)
+  local skew = math.max(math.abs(u.x), math.abs(u.y), math.abs(u.z)) < 0.999999
+  if ri == 0 then
+    if r >= 0.025 or skew then return part(name or "part", extrude(round64(r), a, b), m) end
+  elseif not skew then
+    part(name or "part", extrude(sector(ri, r, 0, math.pi), a, b), m)
+    return part(name or "part", extrude(sector(ri, r, math.pi, 2 * math.pi), a, b), m)
+  else
+    return part(name or "part", extrude(profile.ring(r, ri), a, b), m)
   end
-  rev({{ri, 0}, {r, 0}, {r, L}, {ri, L}}, a, b, m, name)
+  part(name or "part", revolve_axis({{0, 0}, {r, 0}, {r, L}, {0, L}}, snap(a), snap(b)), m)
 end
 local function box(x0, y0, z0, x1, y1, z1, m, name)
   local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -145,7 +236,7 @@ end
 -- torus segment: ring radius R, tube radius r, about axis n through c, from radial s over angle
 local function torus(c, n, R, r, s, angle, m, name, sides)
   local p, N = {}, sides or 20
-  if N == 36 then N = 64 end
+  if N == 36 then N = 72 end
   m = m .. ";bent=hot" -- bends and rings are formed parts, not bent rolled stock
   for i = 0, N - 1 do
     local t = i * 2 * math.pi / N
@@ -218,8 +309,11 @@ end
 local function flange(c, u, dn, m, back)
   local d = DN[dn]
   local t = 0.022
-  rev({{0, 0}, {d.f - 0.003, 0}, {d.f, 0.003}, {d.f, t - 0.003}, {d.f - 0.003, t},
-       {d.r + 0.014, t}, {d.r + 0.002, t + 0.035}, {0, t + 0.035}}, c, c - u, m or STEEL, "flange")
+  m = m or STEEL
+  cyl(c - u * t, c, d.f, m, "flange")
+  for i = 0, 3 do
+    cyl(c - u * (t + 0.035 * i / 4), c - u * (t + 0.035 * (i + 1) / 4), d.r + 0.014 - 0.003 * i, m, "flange hub")
+  end
 end
 -- a flanged joint centred on c: two flanges, gasket, bolts
 local function joint(c, u, dn, m)
@@ -382,8 +476,8 @@ function DRAW.flex(c, u, dn) -- twin-sphere rubber expansion joint with limit ro
   local a = c - u * (L / 2)
   flange(a + u * 0.022, u, dn, GALV)
   flange(a + u * (L - 0.022), u * -1, dn, GALV)
-  flange(a - u * 0.003, u * -1, dn)
-  flange(a + u * (L + 0.003), u, dn)
+  flange(a - u * 0.003, u, dn)
+  flange(a + u * (L + 0.003), u * -1, dn)
   boltring(a + u * 0.022, u, d.k, d.n, d.b, 0.047)
   boltring(a + u * (L - 0.022), u * -1, d.k, d.n, d.b, 0.047)
   local r0, r1 = d.r + 0.008, d.r + 0.040
@@ -410,6 +504,34 @@ function DRAW.flex(c, u, dn) -- twin-sphere rubber expansion joint with limit ro
   local _ = e2
 end
 function DRAW.plain() end
+
+-- flat plan symbols stand in for fittings in the drawing variant
+local function symbol(c, u, kind)
+  if math.abs(u.z) > 0.5 then return end
+  local v = Z:cross(u):unit()
+  local function tri(a, b, d)
+    local function q(k) return {k.x, k.y} end
+    part("valve symbol", extrude(profile.polygon({q(a), q(b), q(d)}), V(c.x, c.y, c.z + 0.12), V(c.x, c.y, c.z + 0.13)), INK_W)
+  end
+  local l, w = u * 0.15, v * 0.11
+  if kind == "bfv" or kind == "gate" then
+    tri(l + w, l - w, u * 0.008)
+    tri((l + w) * -1, u * -0.008, (l - w) * -1)
+    if kind == "gate" then
+      bar(c + Z * 0.125, c + v * 0.19 + Z * 0.125, 0.014, 0.008, INK_W, "valve symbol")
+      bar(c + v * 0.19 - u * 0.06 + Z * 0.125, c + v * 0.19 + u * 0.06 + Z * 0.125, 0.014, 0.008, INK_W, "valve symbol")
+    else
+      cyl(c + Z * 0.115, c + Z * 0.135, 0.035, INK_W, "valve symbol")
+    end
+  elseif kind == "check" then
+    tri(l * -1 + w, l * -1 - w, u * 0.11)
+    bar(c + u * 0.125 - w + Z * 0.125, c + u * 0.125 + w + Z * 0.125, 0.016, 0.008, INK_W, "valve symbol")
+  elseif kind == "strainer" then
+    tri(l * -1 + w * 0.7, l * -1 - w * 0.7, l)
+  elseif kind == "flex" then
+    for _, k in ipairs{-1, 0, 1} do cyl(c + u * (k * 0.06) - v * 0.11 + Z * 0.125, c + u * (k * 0.06) + v * 0.11 + Z * 0.125, 0.009, INK_W, "valve symbol") end
+  end
+end
 
 -- pipes ------------------------------------------------------------------------------
 local function band(p, u, R, col, w)
@@ -541,11 +663,11 @@ local function pipe(o)
       cyl(a + u * math.max(cur, from - stub), a + u * from, d.r, STEEL, "bare stub")
       cur, capped = to + stub, true
       cyl(a + u * to, a + u * math.min(cur, s1), d.r, STEEL, "bare stub")
-      DRAW[f[3]](a + u * at, u, o.dn, f[4])
+      if plan then symbol(a + u * at, u, f[3]) else DRAW[f[3]](a + u * at, u, o.dn, f[4]) end
     end
     clad_run(a, u, cur, s1, d, o.band, capped, false)
     for _, t in ipairs(o.taps or {}) do
-      if t[1] == i then
+      if t[1] == i and not plan then
         local at = t[2] < 0 and L + t[2] or t[2]
         local p = a + u * at + t[4] * (d.c - 0.004)
         cyl(a + u * at + t[4] * d.r, p + t[4] * 0.012, 0.03, ALUD, "tap collar")
@@ -640,18 +762,32 @@ local function rev_cut(prof, a, b, m, name, cut)
   if not cut then return rev(prof, a, b, m, name) end
   local u = (b - a):unit()
   -- keep everything but the quadrant between +z and +x
-  local x0 = Z:cross(u)
-  if x0:length() < 1e-6 then x0 = X end
-  x0 = x0:unit()
-  local function turned(s, angle, mm)
-    local phi = math.atan(x0:cross(s):dot(u), x0:dot(s))
-    part(name or "part", transform(revolve_axis(prof, O, u, angle), translate(a) * rot(u, phi)), mm)
-  end
-  local s0, s1 = Z, X
-  if u:dot(s0:cross(s1)) < 0 then s0, s1 = X, Z end
-  turned(s1, math.rad(270), m)
-  turned(s1, math.rad(0.6), SECT)
-  turned(s0 * math.cos(math.rad(0.6)) + u:cross(s0) * -math.sin(math.rad(0.6)), math.rad(0.6), SECT)
+  local ex, ey = frame(u)
+  local az, ax = math.atan(Z:dot(ey), Z:dot(ex)), math.atan(X:dot(ey), X:dot(ex))
+  local from, to = ax, az
+  if math.abs((ax - az) % (2 * math.pi) - math.pi / 2) < 0.1 then from, to = ax, az else from, to = az, ax end
+  if to <= from then to = to + 2 * math.pi end
+  lathe(prof, a, b, m, name, {from, to})
+  local d = math.rad(0.7)
+  lathe(prof, a, b, SECT, "section face", {to, to + d})
+  lathe(prof, a, b, SECT, "section face", {from - d, from})
+end
+
+-- motor cutaway: the sector facing the viewer (MLO..MHI degrees from +x towards +z) is taken out
+local MLO, MHI = -38, 92
+local function radial(deg) return V(math.cos(math.rad(deg)), 0, math.sin(math.rad(deg))) end
+local function removed(e) local t = math.deg(math.atan(e.z, e.x)) return t > MLO and t < MHI end
+local function rev_motor(prof, a, b, m, name, cut)
+  if not cut then return rev(prof, a, b, m, name) end
+  local ex, ey = frame((b - a):unit())
+  local function ang(deg) local e = radial(deg) return math.atan(e:dot(ey), e:dot(ex)) end
+  local from, to, mid = ang(MHI), ang(MLO), ang((MHI + MLO + 360) / 2)
+  if (mid - from) % (2 * math.pi) > (to - from) % (2 * math.pi) then from, to = to, from end
+  if to <= from then to = to + 2 * math.pi end
+  lathe(prof, a, b, m, name, {from, to})
+  local d = math.rad(0.7)
+  lathe(prof, a, b, SECT, "section face", {to, to + d})
+  lathe(prof, a, b, SECT, "section face", {from - d, from})
 end
 
 local function pump_base(x, y0)
@@ -685,6 +821,18 @@ local function pump(x, y0, cut)
   local function P(y, z) return V(x, y0 + y, ZA + (z or 0)) end
   local ax = P(-0.45)
   local function r(prof, ya, yb, m, name) rev_cut(prof, P(ya), P(yb), m, name, cut) end
+  local function rm(prof, ya, yb, m, name) rev_motor(prof, P(ya), P(yb), m, name, cut) end
+  local function bearing(yb, ri, ro, mo)
+    local mid = (ri + ro) / 2
+    mo({{ri, 0}, {ri + 0.007, 0}, {ri + 0.007, 0.026}, {ri, 0.026}}, yb, yb + 0.026, BOLT, "inner race")
+    mo({{ro - 0.007, 0}, {ro, 0}, {ro, 0.026}, {ro - 0.007, 0.026}}, yb, yb + 0.026, BOLT, "outer race")
+    local ball = (ro - ri - 0.012) / 2
+    for k = 0, 11 do
+      local t = k * math.pi / 6
+      local q = P(yb + 0.013) + V(math.cos(t), 0, math.sin(t)) * mid
+      cyl(q - Y * ball, q + Y * ball, ball, GALV, "bearing ball")
+    end
+  end
   -- suction neck and flange
   r({{0.062, 0}, {0.11, 0}, {0.11, 0.022}, {0.080, 0.024}, {0.074, 0.09}, {0.062, 0.09}}, -0.45, -0.36, CAST, "suction nozzle")
   -- volute casing: a hollow shell of the sectional outline, then the cover
@@ -692,7 +840,7 @@ local function pump(x, y0, cut)
      {0.168, 0.105}, {0.186, 0.078}, {0.192, 0.055}, {0.180, 0.030}, {0.160, 0.018}, {0.062, 0.018}},
     -0.36, -0.255, CAST, "volute casing")
   r({{0.030, 0}, {0.200, 0}, {0.200, 0.026}, {0.085, 0.034}, {0.030, 0.034}}, -0.255, -0.221, CAST, "casing cover")
-  boltring(P(-0.221), Y, 0.178, 10, 0.008, 0.035, true, cut and function(d) return d.x < 0 or d.z < 0 end)
+  boltring(P(-0.2276), Y, 0.178, 10, 0.008, 0.029, true, cut and function(d) return d.x < 0 or d.z < 0 end)
   -- foot under the volute
   box(x - 0.11, y0 - 0.33, 0.30, x + 0.11, y0 - 0.27, 0.315, CAST, "casing foot")
   box(x - 0.025, y0 - 0.33, 0.315, x + 0.025, y0 - 0.27, ZA - 0.20, CAST, "casing foot web")
@@ -710,17 +858,25 @@ local function pump(x, y0, cut)
     r({{0.030, 0}, {0.150, 0}, {0.150, 0.008}, {0.030, 0.012}}, -0.275, -0.263, BRASS, "back shroud")
     r({{0.064, 0}, {0.150, 0.022}, {0.150, 0.030}, {0.058, 0.010}}, -0.320, -0.290, BRASS, "front shroud")
     for k = 0, 6 do
-      local prev
-      for i = 0, 6 do
-        local rr = 0.055 + (0.148 - 0.055) * i / 6
-        local t = k * 2 * math.pi / 7 + (i / 6) ^ 1.1 * 1.35
-        local p = P(-0.283, rr * math.sin(t))
-        p = V(x + rr * math.cos(t), p.y, p.z)
-        if prev and not (p.x > x + 0.004 and p.z > ZA + 0.004) then
-          bar(prev, p, 0.008, 0.026, BRASS, "vane")
+      local run = {}
+      local function flush()
+        if #run > 2 then
+          local pts = {}
+          for n = 1, #run do pts[#pts + 1] = {-(run[n].c + run[n].dc), run[n].s + run[n].ds} end
+          for n = #run, 1, -1 do pts[#pts + 1] = {-(run[n].c - run[n].dc), run[n].s - run[n].ds} end
+          part("vane", extrude(profile.polygon(pts), P(-0.299), P(-0.270)), BRASS)
         end
-        prev = p
+        run = {}
       end
+      for i = 0, 32 do
+        local rr = 0.052 + (0.146 - 0.052) * i / 32
+        local t = k * 2 * math.pi / 7 + (i / 32) ^ 1.1 * 1.35
+        local c, sn = rr * math.cos(t), rr * math.sin(t)
+        if c > 0.004 and sn > 0.004 then flush() else
+          run[#run + 1] = {c = c, s = sn, dc = -0.0042 * math.sin(t + 0.5), ds = 0.0042 * math.cos(t + 0.5)}
+        end
+      end
+      flush()
     end
     r({{0.0, 0}, {0.020, 0}, {0.040, 0.030}, {0.040, 0.050}, {0.0, 0.050}}, -0.325, -0.265, BRASS, "impeller hub")
     hex(P(-0.337), Y, 0.018, 0.012, BOLT)
@@ -747,31 +903,63 @@ local function pump(x, y0, cut)
   box(x - 0.02, y0 - 0.14, 0.30, x + 0.02, y0 - 0.06, ZA - 0.066, CAST, "bracket foot")
   box(x - 0.08, y0 - 0.15, 0.30, x + 0.08, y0 - 0.05, 0.315, CAST, "bracket sole")
   cyl(P(-0.02), P(0.02), 0.021, GALV, "shaft end")
-  cyl(P(0.015), P(0.055), 0.048, BOLT, "coupling half")
-  cyl(P(0.060), P(0.10), 0.048, BOLT, "coupling half")
-  cyl(P(0.055), P(0.060), 0.045, BLACK, "coupling insert")
-  cyl(P(-0.02), P(0.14), 0.082, GALV, "coupling guard", 0.079)
-  for i = 1, 5 do ring(P(-0.015 + i * 0.026), Y, 0.083, 0.0022, BOLT, "guard rib", 20) end
+  cyl(P(0.015), P(0.052), 0.052, BOLT, "coupling half")
+  cyl(P(0.066), P(0.10), 0.052, BOLT, "coupling half")
+  cyl(P(0.052), P(0.066), 0.030, BLACK, "coupling insert")
+  for k = 0, 5 do
+    local e = radial(k * 60 + 15)
+    cyl(P(0.052) + e * 0.040, P(0.066) + e * 0.040, 0.0095, BLACK, "coupling jaw")
+    hex(P(0.015) + e * 0.038, Y * -1, 0.0075, 0.006, GALV)
+  end
+  if cut then
+    rm({{0.079, 0}, {0.083, 0}, {0.083, 0.16}, {0.079, 0.16}}, -0.02, 0.14, GALV, "coupling guard")
+    for i = 1, 5 do torus(P(-0.015 + i * 0.026), Y, 0.083, 0.0024, radial(MLO), math.rad(360 - (MHI - MLO)), BOLT, "guard rib", 10) end
+  else
+    cyl(P(-0.02), P(0.14), 0.082, GALV, "coupling guard", 0.079)
+    for i = 1, 5 do ring(P(-0.015 + i * 0.026), Y, 0.083, 0.0022, BOLT, "guard rib", 20) end
+  end
   box(x - 0.006, y0 + 0.02, 0.30, x + 0.006, y0 + 0.10, ZA - 0.078, GALV, "guard stay")
   -- motor: end shields, finned frame, terminal box, fan cowl
-  r({{cut and 0.022 or 0, 0}, {0.125, 0}, {0.125, 0.03}, {cut and 0.022 or 0, 0.045}}, 0.135, 0.18, MOTOR, "drive end shield")
-  r({{cut and 0.095 or 0, 0}, {0.112, 0}, {0.112, 0.27}, {cut and 0.095 or 0, 0.27}}, 0.18, 0.45, MOTOR, "motor frame")
+  rm({{cut and 0.052 or 0, 0}, {0.125, 0}, {0.125, 0.03}, {cut and 0.052 or 0, 0.045}}, 0.135, 0.18, MOTOR, "drive end shield")
+  rm({{cut and 0.095 or 0, 0}, {0.112, 0}, {0.112, 0.27}, {cut and 0.095 or 0, 0.27}}, 0.18, 0.45, MOTOR, "motor frame")
   for i = 0, 31 do
     local t = (i + 0.5) * 2 * math.pi / 32
     local e = V(math.cos(t), 0, math.sin(t))
-    local skip = (math.sin(t) > 0.86) or (cut and math.cos(t) > 0 and math.sin(t) > 0)
+    local skip = (math.sin(t) > 0.86) or (cut and removed(e))
     if not skip then bar(P(0.19) + e * 0.122, P(0.44) + e * 0.122, 0.022 * math.abs(e.z) + 0.005 * math.abs(e.x), 0.022 * math.abs(e.x) + 0.005 * math.abs(e.z), MOTOR, "cooling fin") end
   end
   if cut then
-    r({{0.060, 0}, {0.095, 0}, {0.095, 0.20}, {0.060, 0.20}}, 0.215, 0.415, STEEL, "stator laminations")
-    for _, ya in ipairs{0.19, 0.415} do
-      r({{0.062, 0}, {0.090, 0}, {0.090, 0.025}, {0.062, 0.025}}, ya, ya + 0.025, BRASS, "stator winding")
+    -- stator sectioned with its windings; rotor and shaft stay whole, as on a drawing
+    for k = 0, 15 do
+      local ya = 0.215 + k * 0.0126
+      rm({{0.064, 0}, {0.0945, 0}, {0.0945, 0.0108}, {0.064, 0.0108}}, ya, ya + 0.0108, LAMIN, "stator lamination")
+      rev({{0.020, 0}, {0.056, 0}, {0.056, 0.0108}, {0.020, 0.0108}}, P(ya), P(ya + 0.0108), LAMIN, "rotor lamination")
     end
-    r({{0.021, 0}, {0.054, 0}, {0.057, 0.005}, {0.057, 0.195}, {0.054, 0.20}, {0.021, 0.20}}, 0.215, 0.415, GALV, "rotor")
+    for k = 0, 23 do
+      local e = radial(k * 15 + 7.5)
+      cyl(P(0.212) + e * 0.056, P(0.420) + e * 0.056, 0.0038, GALV, "rotor bar")
+      if not removed(e) then cyl(P(0.19) + e * 0.074, P(0.44) + e * 0.074, 0.0062, COPPER, "winding coil") end
+    end
+    for _, ya in ipairs{0.189, 0.201, 0.429, 0.441} do
+      for _, rr in ipairs{0.070, 0.083} do
+        torus(P(ya), Y, rr, 0.0062, radial(MLO), math.rad(360 - (MHI - MLO)), COPPER, "end winding", 20)
+      end
+    end
+    for _, ya in ipairs{0.202, 0.419} do
+      rev({{0.020, 0}, {0.050, 0}, {0.050, 0.012}, {0.020, 0.012}}, P(ya), P(ya + 0.012), BOLT, "rotor end ring")
+    end
+    bearing(0.150, 0.021, 0.052, rm)
+    bearing(0.462, 0.021, 0.052, rm)
+    cyl(P(0.505), P(0.545), 0.036, BLACK, "fan hub")
+    for k = 0, 7 do
+      local e = radial(k * 45 + 10)
+      bar(P(0.525) + e * 0.030, P(0.525) + e * 0.100, 0.006, 0.006, BLACK, "fan blade")
+      bar(P(0.513) + e * 0.070, P(0.537) + e * 0.070, 0.024, 0.006, BLACK, "fan blade")
+    end
     cyl(P(0.10), P(0.54), 0.021, BOLT, "motor shaft")
   end
-  r({{cut and 0.022 or 0, 0}, {0.125, 0}, {0.125, 0.03}, {cut and 0.022 or 0, 0.045}}, 0.45, 0.495, MOTOR, "non drive shield")
-  r({{0.105, 0}, {0.125, 0}, {0.130, 0.02}, {0.130, 0.10}, {0.105, 0.12}, {0.104, 0.115}, {0.124, 0.098}, {0.124, 0.02}},
+  rm({{cut and 0.052 or 0, 0}, {0.125, 0}, {0.125, 0.03}, {cut and 0.052 or 0, 0.045}}, 0.45, 0.495, MOTOR, "non drive shield")
+  rm({{0.105, 0}, {0.125, 0}, {0.130, 0.02}, {0.130, 0.10}, {0.105, 0.12}, {0.104, 0.115}, {0.124, 0.098}, {0.124, 0.02}},
     0.495, 0.615, STEEL, "fan cowl")
   for i = 1, 4 do ring(P(0.612), Y, i * 0.024, 0.003, STEEL, "cowl grille", 18) end
   for i = 0, 2 do
@@ -798,7 +986,9 @@ end
 
 -- ====================================================================== scene 1: cutaway
 if scene == 1 then
-  box(-1.4, -1.6, -0.2, 1.4, 1.7, 0, FLOOR, "floor")
+  box(-3.0, -5.0, -0.2, 5.0, 2.8, 0, FLOOR, "floor")
+  box(-3.3, -5.0, 0, -3.0, 2.8, 3.4, WALL, "wall")
+  box(-3.3, 2.8, 0, 5.0, 3.1, 3.4, WALL, "wall")
   pump(0, 0, true)
   -- short suction and discharge spools with their flanged joints
   cyl(V(0, -0.45, ZA), V(0, -0.47, ZA), 0.11, STEEL, "counter flange", 0.062, true)
@@ -938,8 +1128,6 @@ local function buffer(x)
   end
   p[#p] = {0, (BZ1 - BZ0) + 0.40}
   rev(p, c + Z * BZ0, c + Z * (BZ1 + 0.40), ALU, "vessel cladding")
-  part("vessel cladding", transform(revolve_axis(p, c + Z * BZ0, c + Z * (BZ1 + 0.40)),
-    translate(c) * rot_z(deg(5)) * translate(c * -1)), ALU)
   for _, z in ipairs{BZ0 + 0.20, BZ0 + 0.87, BZ0 + 1.55, BZ1 + 0.20} do
     cyl(c + Z * (z - 0.012), c + Z * (z + 0.012), buf_r + 0.004, ALUD, "cladding band", buf_r - 0.003)
     local q = V(x + buf_r * math.cos(-1.2), BY + buf_r * math.sin(-1.2), z)
@@ -992,8 +1180,6 @@ local function exp_vessel(x, y, r, h)
   p[#p] = {0, h}
   local z0 = 0.30
   rev(p, V(x, y, z0), V(x, y, z0 + h), VESSEL, "expansion vessel")
-  part("expansion vessel", transform(revolve_axis(p, V(x, y, z0), V(x, y, z0 + h)),
-    translate(V(x, y, 0)) * rot_z(deg(5)) * translate(V(-x, -y, 0))), VESSEL)
   cyl(V(x, y, z0 + h / 2 - 0.012), V(x, y, z0 + h / 2 + 0.012), r + 0.008, BOLT, "vessel seam", r - 0.002)
   for i = 0, 2 do
     local t = math.rad(30 + i * 120)
@@ -1023,7 +1209,7 @@ do
   frame(PX1 - 0.065, PX1, "pressure plate")
   local x = PX0 + 0.068
   local i = 0
-  while x < PX1 - 0.095 do
+  while x < PX1 - 0.095 and not plan do
     local out = (i % 2) * 0.006
     box(x, yc - w / 2 + 0.055 - out, 0.34 - out, x + 0.0065, yc + w / 2 - 0.055 + out, 1.66 + out, GALV, "heat plate")
     box(x + 0.0065, yc - w / 2 + 0.064, 0.349, x + 0.0105, yc + w / 2 - 0.064, 1.651, BLACK, "plate gasket")
@@ -1164,7 +1350,7 @@ end -- stage 3
 -- pump sets ------------------------------------------------------------------------------
 local function pump_set(xs, y0, sy, band_col, dz)
   for i, x in ipairs(xs) do
-    if stage == 1 then pump(x, y0, false) elseif stage == 4 then
+    if stage == 8 then pump(x, y0, false) elseif stage == (band_col == BRN and 4 or 7) then
     local suction = y0 - 0.45
     pipe{pts = {V(x, sy, ZA), V(x, suction - 0.003, ZA)}, dn = 100, name = "suction",
          fit = {{1, 0.25, "bfv", Z}, {1, -0.14, "flex"}, {1, 0.48, "strainer", Z * -1}}}
@@ -1282,7 +1468,7 @@ local function tray(a, b, w)
     if 0.04 + i * 0.25 < L then bar(p - s * (w / 2), p + s * (w / 2), 0.04, 0.008, GALV, "rung") end
   end
   for i = 0, 3 do
-    local o = s * (-w / 2 + 0.06 + i * 0.045) + Z * 0.018
+    local o = s * (-w / 2 + 0.06 + i * 0.045) + Z * 0.016
     cyl(a + o, b + o, 0.012, BLACK, "cable")
   end
 end
@@ -1353,14 +1539,14 @@ local function tag(c, n, text, h)
 end
 for i, x in ipairs(P1) do tag(V(x, P1Y - 0.40, 0.228), FR, i == 1 and "P-01A" or "P-01B", 0.062) end
 for i, x in ipairs(P2) do tag(V(x, P2Y - 0.40, 0.228), FR, i == 1 and "P-02A" or "P-02B", 0.062) end
-tag(V(2.02, HPY0 - 0.008, 1.62), FR, "HP-01", 0.085)
-tag(V(3.92, HPY0 - 0.008, 1.62), FR, "HP-02", 0.085)
-tag(V(B1X, BY - buf_r - 0.004, 1.45), FR, "B-01", 0.09)
-tag(V(B2X, BY - buf_r - 0.004, 1.45), FR, "B-02", 0.09)
-tag(V(5.75, 1.9 - 0.27 - 0.004, 0.62), FR, "EV-01", 0.055)
-tag(V(8.55, 6.65 - 0.30 - 0.004, 0.70), FR, "EV-02", 0.055)
-tag(V(2.20, 3.0 - 0.045, 1.728), FR, "HX-01", 0.045)
-tag(V(0.428, 4.75, 1.92), X, "CP-01", 0.07)
+tag(V(2.02, HPY0 - 0.006, 1.62), FR, "HP-01", 0.085)
+tag(V(3.92, HPY0 - 0.006, 1.62), FR, "HP-02", 0.085)
+tag(V(B1X, BY - buf_r + 0.001, 1.45), FR, "B-01", 0.09)
+tag(V(B2X, BY - buf_r + 0.001, 1.45), FR, "B-02", 0.09)
+tag(V(5.75, 1.9 - 0.27 + 0.001, 0.62), FR, "EV-01", 0.055)
+tag(V(8.55, 6.65 - 0.30 + 0.001, 0.70), FR, "EV-02", 0.055)
+tag(V(2.20, 3.0 - 0.04, 1.728), FR, "HX-01", 0.045)
+tag(V(0.425, 4.75, 1.92), X, "CP-01", 0.07)
 
 -- ventilation duct along the back wall ------------------------------------------------------
 do
