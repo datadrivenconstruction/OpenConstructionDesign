@@ -1699,6 +1699,12 @@ impl EditorApp {
             }
         }
         // the caches of a cached picture come from a worker; the picture stays meanwhile
+        if std::mem::take(&mut self.view.nav.rebuild) {
+            let behind = self.paged.as_mut().and_then(|p| p.warm.as_mut());
+            if let Some(w) = self.warm.as_mut().or(behind) {
+                w.rebuild();
+            }
+        }
         let mut again = false;
         if ready.is_none() && self.warm.is_some() && self.host_base.is_some() {
             use crate::open::viewcache::Warmed;
@@ -1716,6 +1722,8 @@ impl EditorApp {
                 Warmed::Compose { .. } => (full, parts_arrived) = (true, true),
             }
         }
+        let behind = self.paged.as_ref().and_then(|p| p.warm.as_ref());
+        self.view.nav.stale = (self.warm.as_ref().or(behind)).and_then(crate::open::viewcache::Warm::stale);
         // a large model: its storeys come from a worker, the last picture stays meanwhile
         let storeys = full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished();
         if self.paged.is_none() && ready.is_none() && !cached_wait && storeys {

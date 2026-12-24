@@ -5059,5 +5059,7 @@
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
 "xlsx_scope.cat_stairs": "801d7859",
-"xlsx_scope.none": "44cde2d9"
+"xlsx_scope.none": "44cde2d9",
+"v3d.stale.line": "4dc7d69f",
+"v3d.stale.rebuild": "21b07862"
 }

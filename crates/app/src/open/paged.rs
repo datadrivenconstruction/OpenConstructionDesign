@@ -43,7 +43,7 @@ enum Key {
 
 pub struct Paged {
     /// The composed model is being built behind the picture.
-    warm: Option<Warm>,
+    pub(crate) warm: Option<Warm>,
     /// The composed model: edits are the difference from it, drawn over the pages.
     base: Option<Scene>,
     overlay: Overlay,

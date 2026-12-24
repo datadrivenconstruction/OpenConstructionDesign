@@ -162,6 +162,10 @@ impl Feed {
         self.stale = self.on;
     }
 
+    pub fn owes_reload(&self) -> bool {
+        self.stale
+    }
+
     pub fn loading(&self) -> bool {
         self.rx.is_some()
     }
@@ -789,6 +793,27 @@ mod tests {
         let (s, t) = scene3d::compose(&mut ed);
         assert_eq!(mesh_parts(&s, &t), 1, "a snapshot draws the mesh itself");
         assert!(ed.big.instanced_meshes.contains(&a));
+    }
+
+    #[test]
+    fn an_adopted_cache_keeps_the_instances_of_its_build() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        mesh_row(&mut ed, lv, 0.0);
+        ed.model.mesh_cache_build(&mut |_, _| true).unwrap();
+        ed.reload().unwrap();
+        let mut built = Cache::default();
+        built.inst.enable();
+        let (s, _) = compose_with(&mut ed, &mut built);
+        let mut window = Cache::default();
+        window.inst.enable();
+        window.adopt(built, ed.model.change_head());
+        let (s2, _) = compose_with(&mut ed, &mut window);
+        let placed = |s: &ddc_render::Scene| -> usize {
+            s.instanced.iter().filter(|g| g.key & KEY_BIT != 0).map(|g| g.inst.len()).sum()
+        };
+        assert!(placed(&s) > 0);
+        assert_eq!(placed(&s2), placed(&s), "the instances are gone after the adopt");
     }
 
     #[test]
