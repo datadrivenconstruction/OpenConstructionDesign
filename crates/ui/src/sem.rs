@@ -222,7 +222,7 @@ pub mod layout {
     pub const PROP_KEY_MIN: f32 = 88.0;
     pub const PROP_KEY_MAX: f32 = 220.0;
     /// Tool panel beside the canvas: no more than a sliver wider than the compact Properties dock.
-    pub const DIALOG_HUD: f32 = 270.0;
+    pub const DIALOG_HUD: f32 = 268.0;
     pub const DIALOG_CONFIRM: f32 = 400.0;
     pub const DIALOG_FORM: f32 = 460.0;
     pub const DIALOG_TOOL: f32 = 560.0;
