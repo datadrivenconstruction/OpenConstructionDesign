@@ -204,3 +204,98 @@ fn a_railing_along_an_arc_is_built_curved_everywhere() {
         assert!(along.is_some_and(|n| n > 8), "{tool}: the path goes out along the arc, {along:?}");
     }
 }
+
+/// The drawn 8 x 4 m test plan at 100 px/m with a metre of paper round it, and its reading.
+fn drawn_house() -> (Vec<u8>, J) {
+    let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let drawn = SynthPlan {
+        walls: vec![
+            w((0.0, 0.0), (8.0, 0.0), 0.3),
+            w((8.0, 0.0), (8.0, 4.0), 0.3),
+            w((8.0, 4.0), (0.0, 4.0), 0.3),
+            w((0.0, 4.0), (0.0, 0.0), 0.3),
+            w((4.0, 0.0), (4.0, 4.0), 0.12),
+        ],
+        openings: vec![o(4, 1.5, 0.9, true), o(0, 5.25, 1.5, false)],
+    };
+    let (img, _) = drawn.render(100.0, 1.0, WallStyle::Filled);
+    let reading = json!({
+        "walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3], [4, 0, 4, 4, 0.12]],
+        "doors": [[4, 1.95, 0.9]],
+        "windows": [[6, 0, 1.5]],
+    });
+    (img.to_png().unwrap(), reading)
+}
+
+fn drafted(picture: Vec<u8>, extra: J) -> (PureRun, J) {
+    let mut r = with_picture(&Editor::new_in_memory().unwrap(), "drawn.png", picture);
+    let mut args = json!({"title": "Plan", "id": 1});
+    for (k, v) in extra.as_object().unwrap() {
+        args[k.as_str()] = v.clone();
+    }
+    let reply = call(&mut r, "plan_from_image", args);
+    (r, reply)
+}
+
+/// `width_m` of the call is the drawn plan's, 8.3 m of ink, not the 10.3 m picture's.
+#[test]
+fn a_scale_of_the_person_wins_over_the_walls() {
+    let (picture, reading) = drawn_house();
+    let (mut r, reply) = drafted(picture, json!({"plan": reading, "width_m": 8.3}));
+    let placed = r.core_mut().placed.clone();
+    let (lo, hi) = placed[0].underlay.bbox().unwrap();
+    assert!((hi.0 - lo.0 - 10.3).abs() < 0.1, "{:?} {reply}", (lo, hi));
+}
+
+fn seeing(picture: Vec<u8>, ed: &Editor, sees: bool) -> PureRun {
+    let mut r = with_picture(ed, "drawn.png", picture);
+    r.core_mut().images = sees;
+    r.core_mut().allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    r
+}
+
+fn blue(png: &[u8]) -> usize {
+    let (_, _, rgba) = crate::mat_tex::decode_image(png).unwrap();
+    rgba.chunks_exact(4).filter(|p| p[..3] == [0, 90, 255]).count()
+}
+
+/// A model that sees gets our plan in blue over the picture, from the draft and later from the
+/// check on the built model; one that does not is told nothing was looked at.
+#[test]
+fn the_overlay_comes_to_a_model_that_sees_and_is_said_missing_to_one_that_does_not() {
+    let (picture, reading) = drawn_house();
+    let call_plan = json!({"title": "Plan", "id": 1, "plan": reading});
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut r = seeing(picture.clone(), &ed, true);
+    let o = r.call("plan_from_image", &call_plan);
+    assert!(!o.is_error, "{}", o.text);
+    assert!(!o.images.is_empty() && o.text.contains("look_before_done"), "{}", o.text);
+    for i in &o.images {
+        assert!(i.width <= 900 && i.height <= 900 && blue(&i.bytes) > 500, "{}x{}", i.width, i.height);
+    }
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+
+    let later = json!({"id": 1, "width_m": 10.3, "compare": true});
+    let o = seeing(picture.clone(), &ed, true).call("place_underlay", &later);
+    assert!(!o.is_error && !o.images.is_empty() && o.text.contains("tiles"), "{}", o.text);
+
+    let o = seeing(picture, &ed, false).call("place_underlay", &later);
+    assert!(!o.is_error && o.images.is_empty() && o.text.contains("not made by eye"), "{}", o.text);
+}
+
+/// A reading a quarter longer one way than the picture shows: no scale is taken from it.
+#[test]
+fn walls_that_disagree_ask_for_a_dimension_instead_of_a_scale() {
+    let (picture, mut reading) = drawn_house();
+    for w in reading["walls"].as_array_mut().unwrap() {
+        for k in [1, 3] {
+            w[k] = json!(w[k].as_f64().unwrap() * 1.25);
+        }
+    }
+    reading["doors"] = json!([]);
+    let (mut r, reply) = drafted(picture, json!({"plan": reading}));
+    let text = reply.to_string();
+    assert!(text.contains("scale uncertain") && text.contains("printed dimension"), "{text}");
+    assert!(r.core_mut().placed.is_empty(), "{text}");
+}
