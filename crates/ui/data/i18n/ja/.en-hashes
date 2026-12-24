@@ -3569,5 +3569,7 @@
 "api.cmd.site_context": "1d5892a9",
 "api.cmd.convert_coordinates": "adbed0c9",
 "fam.name.fire_water_entry": "29011cf0",
-"palette.did_you_mean": "d44c8c2a"
+"palette.did_you_mean": "d44c8c2a",
+"v3d.stale.rebuild": "21b07862",
+"v3d.stale.line": "4dc7d69f"
 }

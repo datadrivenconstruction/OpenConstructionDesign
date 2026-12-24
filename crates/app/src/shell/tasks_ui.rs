@@ -257,7 +257,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         crate::web_files::pump(app);
     }
     app.ed.index_step();
-    if app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
+    let paging = app.paged.as_ref().is_some_and(|p| p.loading());
+    let view_file = app.view_write.view().is_some() || app.opening.as_ref().is_some_and(|o| o.view().is_some());
+    // the frame that starts the warm build has to come; its end wakes the window itself
+    let warm = app.warm.as_ref().is_some_and(|w| w.asked() || w.view().is_some());
+    if paging || view_file || warm || app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
         ctx.request_repaint_after(Duration::from_millis(50));
     }
     if app.ed.heavy.is_some() {

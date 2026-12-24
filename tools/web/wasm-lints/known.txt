@@ -57,6 +57,4 @@
 1 crates/render/src/chunk_build.rs std::sync::Condvar::wait
 1 crates/render/src/chunk_build.rs std::thread::JoinHandle::join
 1 crates/render/src/chunks.rs std::thread::Scope::spawn
-1 crates/render/src/city/pool.rs std::sync::Condvar::wait
-1 crates/render/src/city/pool.rs std::thread::JoinHandle::join
 1 crates/render/src/renderer.rs std::thread::Scope::spawn
