@@ -2652,7 +2652,7 @@ impl Family {
                 b.notes.push(x);
             }
         }
-        self.finish_motion(r, true, &mut b)?;
+        self.finish_motion(r, lod, &mut b)?;
         Ok(b)
     }
 

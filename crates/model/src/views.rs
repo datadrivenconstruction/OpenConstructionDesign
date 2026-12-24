@@ -507,7 +507,7 @@ impl Model {
             sets.push((load_walls_at(db, l, e, tol, Some(z - e))?, z - e));
         }
         let mut prims = vec![];
-        let own_symbol = self.own_symbol_openings()?;
+        let own_symbol = self.own_symbol_openings(crate::view_gfx::plan_lod(db, spec.level)?)?;
         // openings this plan cuts in walls of lower levels: their components are drawn here too
         let mut below: Vec<i64> = vec![];
         // an area plan: the rooms filled by their DIN 277 category, under everything else
@@ -749,12 +749,13 @@ impl Model {
                     }
                     _ => {}
                 }
-                // wall left under the sill is seen from above: its faces run on across the opening,
-                // whatever fills it (a generic window has them among its own three lines)
+                // wall left under the sill is seen from above: its faces run on across the opening as
+                // wall lines, whatever fills it (a generic window has them among its own three)
                 let generic_window = o.kind == "window" && !own_symbol.contains(&o.id);
                 if o.sill > 1e-9 && o.kind != "void" && !generic_window {
                     for f in [right, left] {
-                        prims.push(ViewPrim::WindowLine { opening: o.id, a: off(o.along, f), b: off(o.along + o.width, f) });
+                        let (a, b) = (off(o.along, f), off(o.along + o.width, f));
+                        prims.push(ViewPrim::Edge { table: "wall", element: w.id, class: LineClass::Projection, a, b });
                     }
                 }
             }

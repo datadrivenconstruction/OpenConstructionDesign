@@ -737,7 +737,8 @@ fn patched(
             .iter()
             .flat_map(|(t, ids)| ids.iter().map(move |i| (*t, *i)))
     };
-    if keys().all(|k| patch.get(&k) == prev.elems.get(&k)) {
+    // a component just put into an opening takes that opening's graphics, which the patch cannot show
+    if !dirty.contains_key("comp") && keys().all(|k| patch.get(&k) == prev.elems.get(&k)) {
         return Ok(prev.clone());
     }
     let mut next = (**prev).clone();
@@ -746,6 +747,9 @@ fn patched(
     }
     next.elems.extend(patch);
     follow_fills(&m.db, &mut next.elems)?;
+    if next.elems == prev.elems {
+        return Ok(prev.clone());
+    }
     next.any_hidden = next.elems.values().any(|e| e.hidden);
     Ok(Arc::new(next))
 }

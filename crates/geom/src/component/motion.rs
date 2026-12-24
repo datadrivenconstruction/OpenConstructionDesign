@@ -278,9 +278,9 @@ fn number(e: &Expr, r: &Resolved, d: expr::Dim, what: &str) -> Result<f64, Famil
 }
 
 impl Family {
-    /// Whether the family or a family nested in it draws a symbol in plan.
-    pub fn has_plan_symbols(&self) -> bool {
-        self.symbols.iter().any(|s| s.vis & super::PLAN != 0) || self.ext.children.iter().any(|c| c.has_plan_symbols())
+    /// Whether the family or a family nested in it draws a symbol in a plan of detail `lod`.
+    pub fn has_plan_symbols(&self, lod: super::Lod) -> bool {
+        self.symbols.iter().any(|s| s.vis & super::PLAN != 0 && s.vis & lod.bit() != 0) || self.ext.children.iter().any(|c| c.has_plan_symbols(lod))
     }
 
     /// Whether the family or a family nested in it has joints.
@@ -420,13 +420,13 @@ impl Family {
     }
 
     /// Applies the positions a person set (`joint:` values in `r`) to the built bodies and, for
-    /// a family without drawn symbols, adds the movement to its plan lines.
-    pub(super) fn finish_motion(&self, r: &Resolved, lod_plan: bool, b: &mut Built) -> Result<(), FamilyError> {
+    /// a family without symbols drawn at `lod`, adds the movement to its plan lines.
+    pub(super) fn finish_motion(&self, r: &Resolved, lod: super::Lod, b: &mut Built) -> Result<(), FamilyError> {
         if !self.has_joints() {
             return Ok(());
         }
         let m = self.motion(r)?;
-        if lod_plan && !self.symbols.iter().any(|s| s.vis & super::PLAN != 0) {
+        if !self.symbols.iter().any(|s| s.vis & super::PLAN != 0 && s.vis & lod.bit() != 0) {
             let mut lines = std::mem::take(&mut b.plan);
             m.plan_symbol(b, &mut lines);
             b.plan = lines;
