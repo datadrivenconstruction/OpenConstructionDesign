@@ -1722,6 +1722,36 @@ mod tests {
         [i.rgba[k], i.rgba[k + 1], i.rgba[k + 2]]
     }
 
+    /// The flat styles draw a face of a painted layer in its colour, not the class colour.
+    #[test]
+    fn a_painted_layer_shows_in_every_flat_style() {
+        use crate::style::VisualStyle;
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (mut s, cam) = facing_quad();
+        let mut face = (*s.meshes[0]).clone();
+        face.tag = with_layer(0, 0);
+        s = Scene::new(vec![face]);
+        for style in [VisualStyle::Shaded, VisualStyle::ShadedEdges, VisualStyle::Consistent, VisualStyle::XRay] {
+            let mut seen = vec![];
+            for paint in [None, Some([200, 20, 20])] {
+                let layer = TexLayer::look("concrete", [128, 128, 128], 1.0, 0.8, 0.0).unwrap();
+                publish(TextureSet { layers: vec![layer], faces: vec![None], paint: vec![paint] });
+                let look = Look { style, quality: Quality::Off, ..Look::default() };
+                let img = render_rgba(&s, &cam, (96, 64), &look);
+                publish(TextureSet::default());
+                let img = match img {
+                    Ok(i) => i,
+                    Err(e) => return gpu_skipped(&e),
+                };
+                // off the grid lines through the middle
+                let [r, g, b] = px(&img, 55, 24);
+                seen.push(i32::from(r) - i32::from(g.max(b)));
+            }
+            assert!(seen[0] < 30 && seen[1] > 60, "{style:?}: redness without and with paint {seen:?}");
+        }
+    }
+
     #[test]
     fn xray_face_is_even_not_dithered() {
         let (s, cam) = facing_quad();
