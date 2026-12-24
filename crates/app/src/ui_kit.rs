@@ -1630,6 +1630,8 @@ mod tests {
             .unwrap()
             .keys()
             .filter(|k| k.matches('.').count() == 1 && !k.ends_with("_tip"))
+            // the panel's note is a sentence under the rows, never a key cell: it has its own check
+            .filter(|k| *k != "render_pro.tip")
             .cloned()
             .collect();
         assert!(keys.iter().any(|k| k == "render_pro.vertical"));
@@ -1646,9 +1648,76 @@ mod tests {
                 let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
                 assert_eq!(log.len(), keys.len());
                 for (t, r, _, elided) in log {
-                    assert!(!elided && r.width() <= w + 0.5, "{}: {t} cut at {w}", lang.code());
+                    // a word wider than the column gives the label the whole row
+                    let long = t.split_whitespace().any(|word| key_natural_w(ui, word) > w);
+                    let room = if long { w + GAP + WIDGET_W } else { w };
+                    assert!(!elided && r.width() <= room + 0.5, "{}: {t} cut at {room}", lang.code());
+                    let whole = t.split_whitespace().flat_map(unbroken).all(|piece| key_natural_w(ui, &piece) <= w + GAP + WIDGET_W);
+                    assert!(whole, "{}: {t} breaks inside a word", lang.code());
                 }
             });
+        }
+    }
+
+    /// What egui's line breaking keeps together in one word: all of it, except beside Chinese
+    /// characters and kana, where a line may end unless the next sign may not start one.
+    fn unbroken(word: &str) -> Vec<String> {
+        let cjk = |c: char| matches!(c, '\u{4E00}'..='\u{9FFF}' | '\u{3400}'..='\u{4DBF}' | '\u{2B740}'..='\u{2B81F}' | '\u{3040}'..='\u{30FF}');
+        let not_first = |c: char| ")]｝〕〉》」』】〙〗〟'\"｠»ヽヾーァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゕゖㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ々〻‐゠–〜?!‼⁇⁈⁉・、:;,。.".contains(c);
+        let mut out = vec![String::new()];
+        let mut chars = word.chars().peekable();
+        while let Some(c) = chars.next() {
+            out.last_mut().unwrap().push(c);
+            let Some(&next) = chars.peek() else { break };
+            let after = cjk(c) && !not_first(next);
+            let before = !cjk(c) && c != '-' && !c.is_ascii_punctuation() && cjk(next);
+            if after || before {
+                out.push(String::new());
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn unbroken_pieces_follow_the_line_breaking_of_egui() {
+        assert_eq!(unbroken("Autoexposure"), ["Autoexposure"]);
+        assert_eq!(unbroken("自動露出"), ["自", "動", "露", "出"]);
+        assert_eq!(unbroken("シャドー"), ["シャ", "ドー"]);
+        assert_eq!(unbroken("EV値"), ["EV", "値"]);
+    }
+
+    /// The note under the render settings is a sentence: in every language it wraps inside the
+    /// compact panel and is never elided.
+    #[test]
+    fn the_render_settings_note_wraps_whole_in_every_language() {
+        fn find(s: &egui::Shape, text: &str, out: &mut Vec<std::sync::Arc<egui::Galley>>) {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => out.push(t.galley.clone()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| find(s, text, out)),
+                _ => {}
+            }
+        }
+        let width = crate::shell::fold::PROPS_COMPACT_W - 2.0 * ddc_ui::theme::space::MD;
+        for &lang in ddc_ui::i18n::Lang::ALL {
+            let tip = crate::tr_locale(lang.code(), "render_pro.tip", &[]);
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut found = vec![];
+            crate::with_test_locale(lang, || {
+                for _ in 0..3 {
+                    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 4000.0));
+                    let out = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            ui.allocate_ui(egui::vec2(width, 3900.0), |ui| crate::render_panel::panel(ui, &mut ed, ddc_model::ViewKey::ThreeD));
+                        });
+                    });
+                    found.clear();
+                    out.shapes.iter().for_each(|c| find(&c.shape, &tip, &mut found));
+                }
+            });
+            let note = found.first().unwrap_or_else(|| panic!("{}: the note is not drawn: {tip}", lang.code()));
+            assert!(!note.elided && note.rows.len() > 1 && note.size().x <= width + 0.5, "{}: {} rows, {} of {width} wide, elided {}: {tip}", lang.code(), note.rows.len(), note.size().x, note.elided);
         }
     }
 
@@ -1684,6 +1753,30 @@ mod tests {
         let next = next.expect("next field drawn");
         assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
         assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line: {sr:?} {next:?}");
+    }
+
+    /// A single word wider than the key column cannot wrap: it takes the row and its field goes below.
+    #[test]
+    fn a_word_wider_than_the_column_takes_its_own_row() {
+        let word = crate::tr_lang(true, "render_pro.auto_exposure", &[]);
+        let mut seen = None;
+        with_shown_ui(|ui| {
+            ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+            assert!(key_natural_w(ui, &word) > key_col_w(0.0), "the test word must not fit the column");
+            let mut v = 1.0;
+            props_at(ui, "word_test", key_col_w(0.0), |ui| {
+                wrapping_keys(|| {
+                    kv_field(ui, egui::Id::new("word"), &word, &mut v, NumKind::Plain { decimals: 1, step: 1.0 }, 0.0, 10.0, "m");
+                });
+            });
+            let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+            seen = Some((log, probed(ui.ctx(), &word)));
+        });
+        let (log, field) = seen.expect("drawn");
+        let (_, label, rows, elided) = log.iter().find(|r| r.0 == word).cloned().expect("label drawn");
+        assert!(!elided && rows == 1, "elided {elided}, rows {rows}");
+        let field = field.expect("field drawn");
+        assert!(field.top() >= label.bottom() - 0.5, "field {field:?} beside {label:?}");
     }
 
     /// In the 240 pt panel of a small screen the key, value and unit still fit side by side.
