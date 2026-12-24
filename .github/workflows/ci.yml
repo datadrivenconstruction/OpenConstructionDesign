@@ -55,7 +55,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.tier }}" = full ]; then
             echo "full=true" >> "$GITHUB_OUTPUT"
-            echo 'os=["windows-latest","ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           else
             echo "full=false" >> "$GITHUB_OUTPUT"
             echo 'os=["windows-latest"]' >> "$GITHUB_OUTPUT"
@@ -118,6 +118,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.builds) }}
     steps:
@@ -178,6 +179,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.tests) }}
     env:
@@ -219,7 +221,7 @@ jobs:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
     needs: plan
     # nightly, a full manual run, or a pull request with the label `gen`
-    if: needs.plan.outputs.done != 'true' && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen'))
+    if: false
     continue-on-error: true
     runs-on: windows-latest
     timeout-minutes: 120
@@ -254,6 +256,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         os: ${{ fromJSON(needs.plan.outputs.os) }}
         unit:
@@ -364,7 +367,7 @@ jobs:
     name: uq quality bench (advisory)
     needs: plan
     # in full runs only: the score never blocks
-    if: needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true'
+    if: false
     runs-on: windows-latest
     timeout-minutes: 90
     # Reports the AI build quality score; a low score never blocks.

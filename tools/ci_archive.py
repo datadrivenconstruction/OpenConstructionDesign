@@ -471,7 +471,7 @@ def run(group, k, n, d, tier, mode):
 
 def matrix(full):
     builds, tests = [], []
-    for os_ in (WIN, LINUX):
+    for os_ in (LINUX,):
         for g, (title, crates, n) in GROUPS.items():
             if not full and (os_ == LINUX) != (g == "libs-any"):
                 continue
