@@ -240,3 +240,122 @@ fn software_lines_match_the_exact_ones() {
         assert!(off * 20 <= lines, "{name}: {off} of {lines} line pixels differ");
     }
 }
+
+/// Probe, never merged: where the software lines go and where the line pass spends its time.
+#[test]
+fn probe_edge_diag() {
+    let out = std::path::PathBuf::from(std::env::var_os("DDC_PROBE_OUT").expect("DDC_PROBE_OUT"));
+    std::fs::create_dir_all(&out).unwrap();
+    let quad = |element, p: [[f32; 3]; 4]| SceneMesh { element, tag: 0, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+    let slabs = (0..24).map(|k| {
+        let (x, y) = ((k % 4) as f32 * 4.0 - 8.0, (k / 4) as f32 * 8.0 - 8.0);
+        quad(k + 1, [[x, y, 0.], [x + 4., y, 0.], [x + 4., y + 8., 0.], [x, y + 8., 0.]])
+    });
+    let grazing = Scene::new(slabs.collect());
+    let low = OrbitCamera { target: Vec3::new(0., 8., 0.), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.02, distance: 17.0, ..Default::default() };
+    let (bs, bcam) = box_on_plate();
+
+    const WANT: &str = "if (want <= 0.0) { discard; }";
+    const HIDE: &str = "if (want < d && i.clip.z >= d) { discard; }";
+    const RET: &str = "return color;";
+    let off = |a: &str| format!("{a}=>");
+    let pictures: Vec<(&str, bool, String)> = vec![
+        ("exact", false, String::new()),
+        ("soft", true, String::new()),
+        ("soft_nolift", true, "LINE_LIFT: f32 = 1.25=>LINE_LIFT: f32 = 1.0".into()),
+        ("soft_nohide", true, off(HIDE)),
+        ("soft_nodiscard", true, format!("{}@@{}", off(HIDE), off(WANT))),
+        ("soft_flags", true, format!("{}@@{}@@{RET}=>return vec4<f32>(f32(want < d), f32(i.clip.z >= d), f32(want <= 0.0), 1.0);", off(HIDE), off(WANT))),
+        ("soft_depth", true, format!("{}@@{}@@{RET}=>let zt = max(i.clip.z / LINE_LIFT, 1e-9); return vec4<f32>(d / zt * 0.5, want / zt * 0.5, 0.0, 1.0);", off(HIDE), off(WANT))),
+    ];
+    for (scene, s, cam, size) in [("grazing", &grazing, &low, (640u32, 400u32)), ("box", &bs, &bcam, (160, 100))] {
+        let mut exact = vec![];
+        let mut bare = vec![];
+        for (name, soft, patch) in &pictures {
+            std::env::set_var("DDC_PROBE", patch);
+            let mut v = Views::new(s, 1, size).expect("adapter");
+            v.r.redraw_at_rest = true;
+            let mut pic = |lines: bool| {
+                v.r.soft_lines = *soft;
+                v.fx = Some(fx(lines, lines));
+                v.frame(std::slice::from_ref(cam));
+                v.frame(std::slice::from_ref(cam)).remove(0)
+            };
+            if bare.is_empty() {
+                bare = pic(false);
+                std::fs::write(out.join(format!("{scene}_bare.rgba")), &bare).unwrap();
+            }
+            let p = pic(true);
+            if exact.is_empty() {
+                exact = p.clone();
+            }
+            std::fs::write(out.join(format!("{scene}_{name}.rgba")), &p).unwrap();
+            eprintln!("PROBE {scene} {name}: {} px of lines, {} differ from exact", changed(&bare, &p), changed(&exact, &p));
+        }
+    }
+
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let vp = cam.view_proj(2.0);
+    let (mut edges, mut short, mut total) = (0u64, 0u64, 0.0f64);
+    for m in &s.meshes {
+        for [a, b] in crate::feature_edges::compute(m, crate::feature_edges::CREASE_COS) {
+            let at = |p: [f32; 3]| vp * Vec3::from(p).extend(1.0);
+            let (a, b) = (at(a), at(b));
+            if a.w <= 0.0 || b.w <= 0.0 {
+                continue;
+            }
+            let len = ((a.truncate().truncate() / a.w - b.truncate().truncate() / b.w) * glam::Vec2::new(128.0, 64.0)).length();
+            edges += 1;
+            short += u64::from(len < 1.0);
+            total += f64::from(len);
+        }
+    }
+    eprintln!("PROBE lines: {edges} edges ({} instanced groups apart), {short} shorter than a pixel, {total:.0} px of line in all", s.instanced.len());
+
+    let discard = "var o: LineOut;=>var o: LineOut; if (i.clip.x >= 0.0) { discard; return o; }";
+    let early = |k: &str| {
+        format!("o.color = line_ink(i);=>{{ let at = vec2<i32>(i.clip.xy); if (textureLoad(depth_tex, at, 0).x > i.clip.z * {k} && textureLoad(id_tex, at, 0).x != i.elem) {{ discard; return o; }} }} o.color = line_ink(i);")
+    };
+    let timed: Vec<(&str, bool, bool, bool, String)> = vec![
+        ("base", false, false, false, String::new()),
+        ("screen_only", false, true, false, String::new()),
+        ("exact", true, true, false, String::new()),
+        ("vertex_only", true, true, false, discard.into()),
+        ("no_line_depth", true, true, false, "o.depth = line_depth(i, i.clip.z, px);=>o.depth = i.clip.z;".into()),
+        ("no_ink", true, true, false, "o.color = line_ink(i);=>o.color = vec4<f32>(0.0, 0.0, 0.0, 0.6);".into()),
+        ("early_return_1.02", true, true, false, early("1.02")),
+        ("early_return_1.0002", true, true, false, early("1.0002")),
+        ("soft", true, true, true, String::new()),
+    ];
+    let mut ms = vec![f64::MAX; timed.len()];
+    let mut full = vec![];
+    for round in 0..3 {
+        for (n, (name, lines, id, soft, patch)) in timed.iter().enumerate() {
+            std::env::set_var("DDC_PROBE", patch);
+            let mut v = Views::new(&s, 1, (256, 128)).expect("adapter");
+            v.r.redraw_at_rest = true;
+            v.r.soft_lines = *soft;
+            v.fx = Some(fx(*lines, *id));
+            v.frame(std::slice::from_ref(&cam));
+            let mut p = v.frame(std::slice::from_ref(&cam)).remove(0);
+            let t = Instant::now();
+            for _ in 0..4 {
+                p = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 250.0);
+            if round == 0 {
+                if *name == "exact" {
+                    full = p.clone();
+                }
+                std::fs::write(out.join(format!("synth_{name}.rgba")), &p).unwrap();
+                if !full.is_empty() {
+                    eprintln!("PROBE synth {name}: {} px differ from exact, {} line draws", changed(&full, &p), v.r.work().lines);
+                }
+            }
+            eprintln!("PROBE time round {round} {name}: {:.0} ms", ms[n]);
+        }
+    }
+    std::env::remove_var("DDC_PROBE");
+}
