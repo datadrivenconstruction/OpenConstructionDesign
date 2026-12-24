@@ -222,3 +222,19 @@ fn a_room_name_does_not_move_onto_its_neighbour() {
     });
     assert_eq!(on.collect::<Vec<_>>(), [(1, (10.3, 4.0)), (2, (11.8, 4.0))]);
 }
+
+#[test]
+fn a_match_line_does_not_run_through_a_family_door() {
+    let door = |a: P, b: P| ViewPrim::Edge { table: "comp", element: 7, class: crate::LineClass::Projection, a, b };
+    let prims = vec![wall(1, [0.0, 0.0, 60.0, 0.3]), door((28.0, 0.0), (28.0, 0.9)), door((28.0, 0.15), (31.0, 0.15))];
+    let d = PlanView { prims, bbox: [0.0, 0.0, 60.0, 12.0] };
+    let cut = |filled: &[(i64, &'static str)]| {
+        let filled = filled.iter().copied().collect();
+        split_filled(&d, &filled, ALL, 2, 1, (40.0, 20.0), 1.0, 0.1).unwrap()[0].own[2]
+    };
+    // any other component may be crossed
+    let free = cut(&[]);
+    assert!(free > 28.0 && free < 31.0, "{free}");
+    let kept = cut(&[(7, "door")]);
+    assert!(kept <= 28.0 + 1e-6 || kept >= 31.0 - 1e-6, "{kept}");
+}

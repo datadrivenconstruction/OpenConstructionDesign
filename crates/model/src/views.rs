@@ -507,6 +507,9 @@ impl Model {
             sets.push((load_walls_at(db, l, e, tol, Some(z - e))?, z - e));
         }
         let mut prims = vec![];
+        let own_symbol = self.own_symbol_openings(crate::view_gfx::plan_lod(db, spec.level)?)?;
+        // openings this plan cuts in walls of lower levels: their components are drawn here too
+        let mut below: Vec<i64> = vec![];
         // an area plan: the rooms filled by their DIN 277 category, under everything else
         if self.is_area_plan(spec.level)? {
             for r in self.area_rooms(Some(spec.level))? {
@@ -703,7 +706,7 @@ impl Model {
                     None => w.at(t, f),
                 };
                 match o.kind.as_str() {
-                    "door" => {
+                    "door" if !own_symbol.contains(&o.id) => {
                         let (th, tf) = if o.hinge {
                             (o.along + o.width, o.along)
                         } else {
@@ -735,7 +738,7 @@ impl Model {
                             a1,
                         });
                     }
-                    "window" => {
+                    "window" if !own_symbol.contains(&o.id) => {
                         for f in [right, (right + left) / 2.0, left] {
                             prims.push(ViewPrim::WindowLine {
                                 opening: o.id,
@@ -746,9 +749,20 @@ impl Model {
                     }
                     _ => {}
                 }
+                // wall left under the sill is seen from above: its faces run on across the opening as
+                // wall lines, whatever fills it (a generic window has them among its own three)
+                let generic_window = o.kind == "window" && !own_symbol.contains(&o.id);
+                if o.sill > 1e-9 && o.kind != "void" && !generic_window {
+                    for f in [right, left] {
+                        let (a, b) = (off(o.along, f), off(o.along + o.width, f));
+                        prims.push(ViewPrim::Edge { table: "wall", element: w.id, class: LineClass::Projection, a, b });
+                    }
+                }
             }
             if own {
                 ops_all.extend(cut.into_iter().map(|o| (i, o)));
+            } else {
+                below.extend(cut.iter().map(|o| o.id));
             }
         }
         let walls = &sets[0].0 .0;
@@ -814,8 +828,13 @@ impl Model {
         prims.extend(self.stairs_plan(spec.level, spec.cut_height)?);
         prims.extend(self.stairs_arriving(spec.level, spec.cut_height)?);
         prims.extend(self.ramps_plan(spec.level, spec.cut_height)?);
-        prims.extend(self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?);
-        prims.extend(self.components_cut(spec.level, crate::view_gfx::plan_lod(db, spec.level)?, spec.cut_height)?);
+        let mut fills = vec![];
+        for o in below {
+            fills.extend(self.opening_component(o)?);
+        }
+        let lod = crate::view_gfx::plan_lod(db, spec.level)?;
+        prims.extend(self.components_plan_with(spec.level, lod, &fills)?);
+        prims.extend(self.components_cut_with(spec.level, lod, spec.cut_height, &fills)?);
         prims.extend(self.mep_plan_lines(spec.level)?);
         prims.extend(crate::solids::plan_prims(db, spec.level, spec.cut_height)?);
         prims.extend(self.mesh_plan_prims(spec.level, spec.cut_height)?);

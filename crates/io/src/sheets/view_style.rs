@@ -36,6 +36,8 @@ pub struct ViewStyle {
     denom: f64,
     /// On a drawing of the building: its site elements, drawn with the services as a background.
     site: Option<HashSet<(&'static str, i64)>>,
+    /// Components that fill an opening, with its category.
+    fills: HashMap<i64, &'static str>,
 }
 
 /// Ink of the background of a building drawing.
@@ -92,6 +94,18 @@ fn dots_fit(rs: &[Vec<[f64; 2]>], step: f64) -> bool {
 }
 
 impl ViewStyle {
+    /// `prim_class`, with a component filling an opening classed as that door or window.
+    fn class_of(&self, p: &ViewPrim) -> Option<(&'static str, Band)> {
+        let (cat, band) = prim_class(p)?;
+        let fill = match p {
+            ViewPrim::Edge { table: "comp", element, .. } | ViewPrim::SectionCut { table: "comp", element, .. } => {
+                self.fills.get(element)
+            }
+            _ => None,
+        };
+        Some((fill.copied().unwrap_or(cat), band))
+    }
+
     pub fn of(m: &Model, v: &ViewRef) -> Result<ViewStyle, Error> {
         let key = match *v {
             ViewRef::Plan { level, .. } => ViewKey::Plan(level),
@@ -109,6 +123,7 @@ impl ViewStyle {
             look: m.drawq_look(key)?,
             denom: 100.0,
             site: None,
+            fills: m.filled_categories()?,
         })
     }
 
@@ -241,7 +256,7 @@ impl ViewStyle {
         thin: bool,
         wt: &Weights,
     ) {
-        let Some((cat, band)) = prim_class(p) else {
+        let Some((cat, band)) = self.class_of(p) else {
             return;
         };
         if !self.look.styles.contains_key(cat) {
@@ -318,7 +333,7 @@ impl ViewStyle {
     ) {
         let over = e.map(|e| e.over).unwrap_or_default();
         let thin = self.paint.thin_lines;
-        let styled = prim_class(p).is_some_and(|(c, _)| self.look.styles.contains_key(c));
+        let styled = self.class_of(p).is_some_and(|(c, _)| self.look.styles.contains_key(c));
         if over.is_empty() && !thin && !styled {
             return;
         }
@@ -395,6 +410,7 @@ mod tests {
             look,
             denom: 100.0,
             site: None,
+            fills: HashMap::new(),
         }
     }
 

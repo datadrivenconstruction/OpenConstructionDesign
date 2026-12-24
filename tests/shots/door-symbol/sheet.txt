@@ -1,0 +1,9 @@
+size 1600x1100
+scale 1
+scene door_symbol
+frames 6
+shot plan.png
+open-sheet 1
+wait 3
+frames 8
+shot sheet.png

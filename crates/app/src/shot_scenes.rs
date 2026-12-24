@@ -94,6 +94,30 @@ fn door_flip(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// A plan sheet of one wall: family swing door, family sliding door, family window, plain door.
+fn door_symbol(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::{OpeningSpec, SheetDef, Swing, ViewRef, ViewportDef};
+    let e = |x: ddc_model::Error| x.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let wt = m.add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).map_err(e)?;
+    let wall = m
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (10.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .map_err(e)?;
+    for (name, x) in [("Single Swing Door", 1.2), ("Sliding Door", 3.8), ("Casement Window 1 Light", 6.4)] {
+        let f = m.load_library_family(name).map_err(e)?;
+        let ctype = m.comp_types(f).map_err(e)?[0].0;
+        m.add_opening_component(wall, ctype, x, Swing::default()).map_err(e)?;
+    }
+    m.add_opening(wall, &OpeningSpec { along: 8.2, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }).map_err(e)?;
+    let mut def = SheetDef::new("A-01", "Plan");
+    def.paper = "A4".into();
+    let sheet = m.add_sheet(&def).map_err(e)?;
+    let view = ViewRef::Plan { level, cut: 1.2 };
+    m.add_viewport(&ViewportDef { sheet, view, scale: 50.0, center: (148.0, 110.0), crop: None, title: "Plan".into() }).map_err(e)?;
+    ed.reload().map_err(e)
+}
+
 fn t(key: &str) -> String {
     crate::tr(key, &[])
 }
@@ -1163,6 +1187,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "street" => street(ed)?,
         "wall_finish" => wall_finish(ed)?,
         "door_flip" => door_flip(ed)?,
+        "door_symbol" => door_symbol(ed)?,
         "welds" => welds(ed)?,
         "hosted_rails" => hosted_rails(ed, false)?,
         "hosted_rails_edited" => hosted_rails(ed, true)?,

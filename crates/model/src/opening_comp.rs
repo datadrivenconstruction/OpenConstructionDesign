@@ -7,8 +7,9 @@
 //! [`Model::migrate_openings_to_components`] converts their doors and windows when asked.
 
 use ddc_geom::component::gen::{door, window, DoorKind, WindowKind};
-use ddc_geom::component::{Category, Family, Hosting, Value};
+use ddc_geom::component::{Category, Family, Hosting, Lod, Value};
 use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::{HashMap, HashSet};
 
 use crate::components::{
     check_instances, checked, family_in, family_into, insert, type_into, type_of, CompHost, CompSpec,
@@ -219,6 +220,45 @@ pub(crate) fn write_swing(db: &Connection, opening: i64, s: Swing) -> Result<(us
     let inv = Inv::default().restore(db, "comp", "id", comp)?;
     turn_fill(db, comp, hinge != s.hinge, side != s.side)?;
     Ok((n, inv))
+}
+
+impl Model {
+    /// Components that fill a door or window opening, with that category.
+    pub fn filled_categories(&self) -> Result<HashMap<i64, &'static str>, Error> {
+        let mut st = self.db.prepare_cached("SELECT l.comp, o.kind FROM opening_comp l JOIN opening o ON o.id=l.opening")?;
+        let rows: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let cat = |k: &str| match k {
+            "door" => Some("door"),
+            "window" => Some("window"),
+            _ => None,
+        };
+        Ok(rows.into_iter().filter_map(|(c, k)| Some((c, cat(&k)?))).collect())
+    }
+
+    /// Filled openings their component shows in a plan of detail `lod`: no generic opening symbol.
+    /// A window, or a door that swings, keeps it if its family has no joints and no symbol there.
+    pub fn own_symbol_openings(&self, lod: Lod) -> Result<HashSet<i64>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT l.opening, f.def FROM opening_comp l JOIN comp c ON c.id=l.comp \
+             JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
+             WHERE c.host_ceiling IS NULL",
+        )?;
+        let rows: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let mut out = HashSet::new();
+        for (opening, def) in rows {
+            let f = crate::components::parsed(def)?;
+            let swings = matches!(f.ifc.1.as_str(), "" | "DOOR" | "NOTDEFINED" | "USERDEFINED") || f.ifc.1.contains("SWING");
+            let generic = match f.category.name() {
+                "window" => true,
+                "door" => swings,
+                _ => false,
+            };
+            if !(generic && !f.has_plan_symbols(lod) && !f.has_joints()) {
+                out.insert(opening);
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// Inserts the opening row, its component and their link (inside an operation); the opening
@@ -677,6 +717,13 @@ mod tests {
         (m, w)
     }
 
+    /// Wall lines of a plan running exactly across opening `id` of the wall along x.
+    fn sill_faces(m: &Model, prims: &[crate::ViewPrim], id: i64) -> usize {
+        let (along, width, ..) = opening(m, id);
+        let ends = |a: f64, b: f64| (a.min(b) - along).abs() < 1e-9 && (a.max(b) - along - width).abs() < 1e-9;
+        prims.iter().filter(|p| matches!(p, crate::ViewPrim::Edge { table: "wall", a, b, .. } if ends(a.0, b.0))).count()
+    }
+
     fn opening(m: &Model, id: i64) -> (f64, f64, f64, f64, String) {
         m.sql()
             .query_row(
@@ -931,5 +978,184 @@ mod tests {
             m.add_component(&loose).unwrap();
         });
         assert_eq!(n, 3, "a component looks at the three openings of its wall");
+    }
+
+    #[test]
+    fn a_family_door_is_drawn_by_its_own_plan_symbol_not_a_generic_arc() {
+        let (mut m, short) = model();
+        let (level, wall_type): (i64, i64) =
+            m.sql().query_row("SELECT level, wtype FROM wall WHERE id=?1", [short], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let w = m
+            .add_wall(&WallSpec { a: (0.0, 5.0), b: (30.0, 5.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        // no symbol lines and no joints: only the IFC operation says how the leaf moves
+        let bare = |name: &str, ifc: &str| {
+            format!("ddcf 4\nfamily {name}\ncategory door\nhost wall\n{ifc}param Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-450mm, -20mm, 450mm, 20mm) z(0, Height)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\ntype \"Standard\"\n")
+        };
+        let mut put = |m: &mut Model, f: i64, x: f64| {
+            let t = m.comp_types(f).unwrap()[0].0;
+            m.add_opening_component(w, t, x, Swing::default()).unwrap().0
+        };
+        for (k, name) in ["Single Swing Door", "Pocket Door", "Sliding Door"].into_iter().enumerate() {
+            let f = m.load_library_family(name).unwrap();
+            put(&mut m, f, 3.0 + 4.0 * k as f64);
+        }
+        let f = m.load_family(&bare("Bare Sliding", "ifc IfcDoor SLIDING_TO_LEFT\n")).unwrap();
+        put(&mut m, f, 15.0);
+        let f = m.load_family(&bare("Bare Swing", "")).unwrap();
+        let swings = put(&mut m, f, 18.0);
+        let plain = m
+            .add_opening(w, &OpeningSpec { along: 22.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() })
+            .unwrap();
+        let prims = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+        let mut arcs: Vec<i64> =
+            prims.iter().filter_map(|p| match p { crate::ViewPrim::DoorSwing { opening, .. } => Some(*opening), _ => None }).collect();
+        let mut leaves: Vec<i64> =
+            prims.iter().filter_map(|p| match p { crate::ViewPrim::DoorLeaf { opening, .. } => Some(*opening), _ => None }).collect();
+        arcs.sort();
+        leaves.sort();
+        assert_eq!(arcs, [swings, plain]);
+        assert_eq!(leaves, [swings, plain]);
+    }
+
+    #[test]
+    fn a_family_window_is_drawn_by_its_own_plan_symbol_not_generic_lines() {
+        let (mut m, w) = model();
+        let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        let mut put = |m: &mut Model, f: i64, x: f64| {
+            let t = m.comp_types(f).unwrap()[0].0;
+            m.add_opening_component(w, t, x, Swing::default()).unwrap().0
+        };
+        let f = m.load_library_family("Casement Window 1 Light").unwrap();
+        let casement = put(&mut m, f, 1.5);
+        let bare = "ddcf 4\nfamily Bare Window\ncategory window\nhost wall\nparam Width length type 900mm\nparam Height length type 1200mm\nextrude Pane rect(-450mm, -20mm, 450mm, 20mm) z(900mm, 900mm + Height)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(900mm, 900mm + Height)\ntype \"Standard\"\n";
+        let f = m.load_family(bare).unwrap();
+        let unsymbolled = put(&mut m, f, 4.0);
+        let plain = m
+            .add_opening(w, &OpeningSpec { along: 6.0, width: 0.9, sill: 0.9, height: 1.2, kind: "window".into() })
+            .unwrap();
+        let prims = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+        let mut lines: Vec<i64> =
+            prims.iter().filter_map(|p| match p { crate::ViewPrim::WindowLine { opening, .. } => Some(*opening), _ => None }).collect();
+        lines.sort();
+        assert!(!lines.contains(&casement));
+        assert_eq!(lines, [unsymbolled, unsymbolled, unsymbolled, plain, plain, plain]);
+    }
+
+    /// An upper plan that cuts an opening of a taller wall from below shows the family there too.
+    #[test]
+    fn an_upper_plan_shows_the_family_symbol_of_an_opening_it_cuts() {
+        let (mut m, w) = model();
+        let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        let upper = m.add_level("Mezzanine", 0.5).unwrap();
+        let mut comps = vec![];
+        for (name, x) in [("Single Swing Door", 1.5), ("Casement Window 1 Light", 4.0)] {
+            let f = m.load_library_family(name).unwrap();
+            let t = m.comp_types(f).unwrap()[0].0;
+            comps.push(m.add_opening_component(w, t, x, Swing::default()).unwrap().1);
+        }
+        let plan = |m: &Model, level: i64| m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+        let symbol = |prims: &[crate::ViewPrim], id: i64| -> Vec<((f64, f64), (f64, f64))> {
+            prims
+                .iter()
+                .filter_map(|p| match p { crate::ViewPrim::Edge { table: "comp", element, a, b, .. } if *element == id => Some((*a, *b)), _ => None })
+                .collect()
+        };
+        let (low, high) = (plan(&m, level), plan(&m, upper));
+        let window = comps[1];
+        for c in comps {
+            assert!(!symbol(&low, c).is_empty());
+            assert_eq!(symbol(&high, c), symbol(&low, c));
+        }
+        assert!(!high.iter().any(|p| matches!(p, crate::ViewPrim::DoorSwing { .. })));
+        // the window's sill wall, both faces, on either plan
+        let window = m.sql().query_row("SELECT opening FROM opening_comp WHERE comp=?1", [window], |r| r.get(0)).unwrap();
+        assert_eq!((sill_faces(&m, &low, window), sill_faces(&m, &high, window)), (2, 2));
+        // drawn only: the upper level owns no component
+        assert!(m.components_plan(upper, ddc_geom::component::Lod::Medium).unwrap().is_empty());
+    }
+
+    #[test]
+    fn wall_under_a_sill_keeps_its_faces_and_a_body_hidden_in_plan_is_not_cut() {
+        let (mut m, w) = model();
+        let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        let mut put = |m: &mut Model, f: i64, x: f64| {
+            let t = m.comp_types(f).unwrap()[0].0;
+            m.add_opening_component(w, t, x, Swing::default()).unwrap()
+        };
+        let f = m.load_library_family("Casement Window 1 Light").unwrap();
+        let (sill_window, _) = put(&mut m, f, 1.5);
+        let floor = "ddcf 4\nfamily Floor Window\ncategory window\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Pane rect(-450mm, -20mm, 450mm, 20mm) z(0, Height)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\nsymbol line(-450mm, 0, 450mm, 0)\ntype \"Standard\"\n";
+        let f = m.load_family(floor).unwrap();
+        let (floor_window, _) = put(&mut m, f, 4.0);
+        // the leaf is left to the symbol: only the jamb is cut
+        let door = "ddcf 4\nfamily Jamb Door\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-400mm, -20mm, 450mm, 20mm) z(0, Height) show(3d, elev)\nextrude Jamb rect(-450mm, -50mm, -400mm, 50mm) z(0, Height)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\nsymbol line(-450mm, 0, -450mm, 900mm)\ntype \"Standard\"\n";
+        let f = m.load_family(door).unwrap();
+        let (door_opening, door) = put(&mut m, f, 6.0);
+        let prims = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+        assert!(!prims.iter().any(|p| matches!(p, crate::ViewPrim::WindowLine { .. })));
+        let faces = |prims: &[crate::ViewPrim]| [sill_window, floor_window, door_opening].map(|o| sill_faces(&m, prims, o));
+        assert_eq!(faces(&prims), [2, 0, 0]);
+        let cuts = prims.iter().filter(|p| matches!(p, crate::ViewPrim::SectionCut { table: "comp", element, .. } if *element == door)).count();
+        assert_eq!(cuts, 1);
+        // they are lines of the wall: hiding windows leaves them
+        m.set_view_category_visible(crate::ViewKey::Plan(level), "window", false).unwrap();
+        let prims = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+        assert_eq!(sill_faces(&m, &prims, sill_window), 2);
+    }
+
+    #[test]
+    fn a_family_door_is_shown_and_hidden_with_the_doors_not_the_components() {
+        let (mut m, w) = model();
+        let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        let f = m.load_library_family("Single Swing Door").unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        let (_, c) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        let v = crate::ViewKey::Plan(level);
+        let drawn = |m: &Model| {
+            let prims = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+            prims.iter().any(|p| matches!(p, crate::ViewPrim::Edge { table: "comp", element, .. } if *element == c))
+        };
+        // warm the view graphics, so that each change below is patched into them
+        assert!(drawn(&m));
+        m.set_view_category_visible(v, "comp", false).unwrap();
+        assert!(drawn(&m));
+        m.set_view_category_visible(v, "door", false).unwrap();
+        assert!(!drawn(&m));
+        assert!(m.view_paint(v).unwrap().hidden("comp", c));
+    }
+
+    #[test]
+    fn symbols_of_another_detail_level_do_not_leave_an_opening_empty() {
+        let (mut m, w) = model();
+        let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        let fine = "ddcf 4\nfamily Fine Door\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-450mm, -20mm, 450mm, 20mm) z(0, Height) show(3d, elev)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\nsymbol line(-450mm, 0, -450mm, 900mm) show(fine)\ntype \"Standard\"\n";
+        let f = m.load_family(fine).unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        let (o, _) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        for (lod, own) in [(Lod::Coarse, false), (Lod::Medium, false), (Lod::Fine, true)] {
+            assert_eq!(m.own_symbol_openings(lod).unwrap().contains(&o), own, "{lod:?}");
+        }
+        // the plan's own detail is medium: the generic symbol stands in
+        let prims = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+        assert!(prims.iter().any(|p| matches!(p, crate::ViewPrim::DoorSwing { opening, .. } if *opening == o)));
+    }
+
+    /// Filling an opening writes no row of it, yet the component takes its graphics at once.
+    #[test]
+    fn a_component_put_into_a_hidden_door_is_hidden_at_once() {
+        let (mut m, w) = model();
+        let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        let f = m.load_library_family("Single Swing Door").unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        let (kind, width, height, sill) = sizes(&m, t).unwrap();
+        let o = OpeningSpec { along: 1.0, width, sill, height, kind: kind.into() };
+        let a = m.add_opening(w, &o).unwrap();
+        let v = crate::ViewKey::Plan(level);
+        m.set_view_category_visible(v, "door", false).unwrap();
+        assert!(m.view_paint(v).unwrap().hidden("opening", a));
+        let c = m.add_component(&fill_spec(level, t, w, &o)).unwrap();
+        assert_eq!(m.opening_component(a).unwrap(), Some(c));
+        assert!(m.view_paint(v).unwrap().hidden("comp", c));
     }
 }
