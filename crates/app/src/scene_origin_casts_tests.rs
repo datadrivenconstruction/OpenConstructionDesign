@@ -30,7 +30,7 @@ const LEFT: &[(&str, usize)] = &[
     ("clip_tools.rs", 1),
     ("demo.rs", 1),
     ("drawing/pics.rs", 1),
-    ("edit3d/create.rs", 6),
+    ("edit3d/create.rs", 1),
     ("edit3d/detail3d.rs", 1),
     ("edit3d/exact.rs", 2),
     ("edit3d/grips.rs", 3),

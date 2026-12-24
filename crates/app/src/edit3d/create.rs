@@ -11,6 +11,7 @@ use ddc_render::glam::Vec3;
 
 use super::plane::WorkPlane;
 use crate::editor::Editor;
+use crate::scene_origin::SceneOrigin;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -57,6 +58,8 @@ pub struct Ctx {
     pub close_tol: f32,
     /// Levels: (id, elevation from the active level), ascending.
     pub levels: Vec<(i64, f64)>,
+    /// Clicks are scene points; elements are written in world coordinates.
+    pub origin: SceneOrigin,
 }
 
 impl Ctx {
@@ -73,6 +76,7 @@ impl Ctx {
             height: ed.height,
             close_tol: CLOSE_TOL,
             levels,
+            origin: ed.scene_origin(),
         }
     }
 
@@ -98,8 +102,10 @@ fn flat(wp: &WorkPlane) -> Result<f64, Error> {
     }
 }
 
-fn xy(p: Vec3) -> (f64, f64) {
-    (p.x as f64, p.y as f64)
+/// World x, y of a scene point.
+fn xy(o: SceneOrigin, p: Vec3) -> (f64, f64) {
+    let w = o.to_world(p);
+    (w[0], w[1])
 }
 
 /// Outline closing: a click closer than `tol` to the first point.
@@ -131,7 +137,12 @@ impl Create {
             self.aim = Default::default();
             return cur;
         };
-        let xy2 = |v: Vec3| v2(v.x as f64, v.y as f64);
+        // the walls are in world coordinates, the cursor and the points in the scene's
+        let origin = ed.scene_origin();
+        let xy2 = |v: Vec3| {
+            let (x, y) = xy(origin, v);
+            v2(x, y)
+        };
         let pts: Vec<V2> = self.pts.iter().map(|&v| xy2(v)).collect();
         if self.kind == Kind::Floor && pts.len() >= 3 {
             let tol =
@@ -157,7 +168,7 @@ impl Create {
         match pulled {
             Some((p, axis, step)) => {
                 self.aim = crate::angle_aid::Aim { axis, step };
-                Vec3::new(p.x as f32, p.y as f32, cur.z)
+                origin.at(p.x, p.y, cur.z)
             }
             None => cur,
         }
@@ -175,7 +186,7 @@ impl Create {
                     top_level: None,
                     member_type: 0,
                     structural: true,
-                    at: xy(p),
+                    at: xy(c.origin, p),
                     base_offset: z,
                     top_offset: z + c.height,
                     rotation: 0.0,
@@ -194,8 +205,8 @@ impl Create {
                 // chain: the end becomes the start of the next wall
                 self.pts = vec![p];
                 Ok(Step::Done(New::Wall(WallSpec {
-                    a: xy(a),
-                    b: xy(p),
+                    a: xy(c.origin, a),
+                    b: xy(c.origin, p),
                     level,
                     base_offset: z,
                     height: c.height,
@@ -219,8 +230,14 @@ impl Create {
                     top_level: None,
                     level,
                     member_type: 0,
-                    a: (a.x as f64, a.y as f64, a.z as f64 - e),
-                    b: (p.x as f64, p.y as f64, p.z as f64 - e),
+                    a: {
+                        let (x, y) = xy(c.origin, a);
+                        (x, y, f64::from(a.z) - e)
+                    },
+                    b: {
+                        let (x, y) = xy(c.origin, p);
+                        (x, y, f64::from(p.z) - e)
+                    },
                     bulge: 0.0,
                     yjust: Just::Center,
                     zjust: Just::Center,
@@ -264,7 +281,7 @@ impl Create {
         if self.pts.len() < 3 {
             return Err(bad("e3d.err.floor_points"));
         }
-        let outer: Vec<(f64, f64)> = self.pts.iter().map(|&p| xy(p)).collect();
+        let outer: Vec<(f64, f64)> = self.pts.iter().map(|&p| xy(c.origin, p)).collect();
         self.pts.clear();
         Ok(Step::Done(New::Slab(SlabSpec {
             level,
@@ -341,6 +358,7 @@ mod tests {
 
     fn ctx() -> Ctx {
         Ctx {
+            origin: Default::default(),
             level: 1,
             wall_type: 7,
             height: 3.0,
@@ -492,5 +510,21 @@ mod tests {
         );
         ed.redo();
         assert_eq!(cols(&ed), 1);
+    }
+
+    /// The same clicks in the scene of a model 500 km from zero write the same elements, moved by
+    /// the origin.
+    #[test]
+    fn clicks_in_a_far_scene_write_world_coordinates() {
+        let far = SceneOrigin { x: 500_000.0, y: 5_800_000.0, z: 0.0 };
+        let cx = Ctx { origin: far, ..ctx() };
+        let wp = WorkPlane::level(1, 0.0);
+        let mut w = Create::new(Kind::Wall);
+        w.click(&cx, &wp, Vec3::new(1.0, 2.0, 0.0)).unwrap();
+        let Step::Done(New::Wall(s)) = w.click(&cx, &wp, Vec3::new(5.0, 2.0, 0.0)).unwrap() else { panic!() };
+        assert_eq!((s.a, s.b), ((500_001.0, 5_800_002.0), (500_005.0, 5_800_002.0)));
+        let mut col = Create::new(Kind::Column);
+        let Step::Done(New::Column(s)) = col.click(&cx, &wp, Vec3::new(1.0, 2.0, 0.0)).unwrap() else { panic!() };
+        assert_eq!(s.at, (500_001.0, 5_800_002.0));
     }
 }
