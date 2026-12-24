@@ -158,6 +158,8 @@ impl Model {
                 db.execute_batch("VACUUM")?;
                 rep
             };
+            // the sum copied from this project no longer fits what was left out
+            file::stamp_checksum(&work)?;
             std::fs::rename(&work, dst)?;
             Ok(rep)
         })();

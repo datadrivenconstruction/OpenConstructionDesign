@@ -186,7 +186,7 @@ impl Session {
                         if let Some(m) = &self.moved {
                             note = format!("{m}. {note}");
                         }
-                        ToolOutcome::ok(json!({"state": "applied", "saved_to": out, "note": note}).to_string())
+                        served::data(json!({"state": "applied", "saved_to": out, "note": note}))
                     }
                 }
             }
@@ -196,7 +196,7 @@ impl Session {
                     (true, _) => "applied",
                     _ => "open",
                 };
-                ToolOutcome::ok(json!({"queued": self.live.queued(), "file": out, "not_saved": self.held, "last": {"state": state}}).to_string())
+                served::data(json!({"queued": self.live.queued(), "file": out, "not_saved": self.held, "last": {"state": state}}))
             }
             "changeset_begin" | "changeset_commit" | "changeset_abort" | "discard_draft" | "ops_dry_run" | "ops_propose"
             | "journal_read" | "plan_status" => ToolOutcome::error(format!(

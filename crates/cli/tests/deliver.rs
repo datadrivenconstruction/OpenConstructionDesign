@@ -22,12 +22,21 @@ fn listing(d: &Path) -> BTreeSet<String> {
     std::fs::read_dir(d).map(|r| r.map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
 }
 
+/// Two levels and four walls: something for the pictures to show.
+fn walled(d: &Path, out: &str) {
+    let script = d.join("walls.lua");
+    let walls = "wall{a = vec3(0, 0, 0), b = vec3(5, 0, 0), height = 3}\nwall{a = vec3(5, 0, 0), b = vec3(5, 4, 0), height = 3}\n";
+    std::fs::write(&script, walls).unwrap();
+    let (o, c) = ddc(&["run", "--new", &script.to_string_lossy(), "--out", out, "--levels", "2"]);
+    assert_eq!(c, 0, "{o}");
+    std::fs::remove_file(script).unwrap();
+}
+
 #[test]
 fn one_project_and_the_named_exports_and_nothing_else() {
     let d = tmp("one");
     let work = d.join("work build 3.ddc").to_string_lossy().into_owned();
-    let (o, c) = ddc(&["new", &work, "--levels", "2", "--quiet"]);
-    assert_eq!(c, 0, "{o}");
+    walled(&d, &work);
     let to = d.join("result");
     let to_s = to.to_string_lossy().into_owned();
     let (o, c) = ddc(&["deliver", &work, "--to", &to_s, "--name", "house", "--export", "ifc", "--export", "pdf"]);
