@@ -1962,7 +1962,7 @@ impl PlanView {
                         ed.selection.clear();
                         self.dims.id = None;
                         self.tag_sel.ids.clear();
-                        self.tag_sel.drag = Some(crate::tools::tag_hand::TagDrag::Label(room, w, w));
+                        self.tag_sel.drag = Some(crate::modify_tools::tag_hand::TagDrag::Label(room, w, w));
                     }
                 }
             }
