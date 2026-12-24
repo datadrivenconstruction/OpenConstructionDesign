@@ -29,5 +29,13 @@
  "versions.why.no_file": "Niciun fișier salvat încă: versiunile se păstrează de la prima salvare",
  "versions.why.opened_read_only": "Proiectul este deschis doar pentru citire",
  "versions.why.read_only": "Dosarul {folder} este doar pentru citire: nu pot fi păstrate versiuni acolo. Salvați proiectul într-un dosar în care puteți scrie",
- "versions.why.unsaved": "Salvați mai întâi modificările sau renunțați la ele"
+ "versions.why.unsaved": "Salvați mai întâi modificările sau renunțați la ele",
+ "versions.hint.keep_named": "Păstrează proiectul salvat ca versiune cu nume; rărirea nu o elimină niciodată",
+ "versions.hint.named": "{name} de {author}: {message}. Bifați pentru comparare",
+ "versions.keep_named": "Păstrează versiune cu nume",
+ "versions.message_hint": "Ce s-a schimbat (opțional)",
+ "versions.name_failed": "Versiunea cu nume nu a fost păstrată: {e}",
+ "versions.name_hint": "Numele versiunii",
+ "versions.named": "Versiunea „{name}” a fost păstrată",
+ "versions.why.no_name": "Scrieți mai întâi un nume"
 }

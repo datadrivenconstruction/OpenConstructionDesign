@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Aplicar correção",
  "clash_list.err.tol": "Tolerância: informe um comprimento (0 ou mais), ex.: 50 ou 2 in",
  "clash_list.sleeve_no_host": "A luva precisa de uma parede ou laje no par",
- "clash_list.err.gap": "Folga: informe um comprimento (0 ou mais), ex.: 50 ou 2 in"
+ "clash_list.err.gap": "Folga: informe um comprimento (0 ou mais), ex.: 50 ou 2 in",
+ "clash_list.fix_all": "Corrigir todos como este",
+ "clash_list.fix_all_apply": "Corrigir {n}",
+ "clash_list.fix_all_done": "Corrigidos {fixed} de {found} atravessamentos num só passo",
+ "clash_list.fix_all_hint": "A correção escolhida para cada atravessamento do mesmo sistema através do mesmo tipo de elemento; vê primeiro a contagem e um só anular reverte tudo",
+ "clash_list.fix_all_none": "Nada para corrigir neste grupo",
+ "clash_list.fix_all_preview": "É possível corrigir {fixable} de {found} atravessamentos; {skipped} ficam"
 }

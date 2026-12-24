@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "การแก้ไขแผ่นแบบ",
  "api.cmd.write_documents": "ข้อความของเอกสารโครงการ",
  "ai.tool.edit_sheets": "การแก้ไขแผ่นแบบ",
- "ai.tool.write_documents": "ข้อความของเอกสารโครงการ"
+ "ai.tool.write_documents": "ข้อความของเอกสารโครงการ",
+ "doctext.col.paper": "ขนาดกระดาษ",
+ "doctext.pack": "ชุดเทมเพลต",
+ "doctext.pack.apply": "นำไปใช้",
+ "doctext.pack.done": "นำชุดเทมเพลตไปใช้แล้ว: {name}",
+ "doctext.pack.failed": "ไม่ได้นำชุดเทมเพลตไปใช้: {error}",
+ "doctext.pack.hint": "ตั้งชื่อเอกสารและข้อความบทสำหรับประเทศนั้น ข้อความของคุณเองคงเดิม",
+ "doctext.pack.none": "เลือกชุดเทมเพลต",
+ "doctext.sec.register": "แบบ"
 }

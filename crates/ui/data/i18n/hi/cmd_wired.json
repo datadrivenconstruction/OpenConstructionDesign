@@ -216,9 +216,10 @@
  "whereis.view.filters": "व्यू फ़िल्टर",
  "whereis.arch.solid_extrusion": "ठोस आकार",
  "whereis.arch.skylight": "रूफ़ विंडो",
- "whereis.arch.roof": "हिप रूफ़, गेबल रूफ़, शेड रूफ़",
+ "whereis.arch.roof": "हिप छत, गेबल छत, शेड छत, रूपरेखा से छत, छत की रूपरेखा",
  "whereis.help.whats_new": "रिलीज़ नोट्स",
  "whereis.app.tips": "संकेत",
  "whereis.app.messages": "सूचनाएँ, संदेश लॉग",
- "cmd.app.messages": "संदेश"
+ "cmd.app.messages": "संदेश",
+ "whereis.help.licenses": "संस्करण, परिचय, बिल्ड, प्रोग्राम जानकारी"
 }

@@ -72,5 +72,16 @@
  "links.changed": "Dosya değişti.",
  "links.changed_toast": "Bağlı “{name}” dosyası değişti. Hazır olduğunda Bağlantılar bölümünden yeniden yükleyin.",
  "links.later": "Daha sonra",
- "merge.by_key": "Ortak geçmiş yok: öğeler GlobalId ile eşleştirilir, silmeler algılanmaz."
+ "merge.by_key": "Ortak geçmiş yok: öğeler GlobalId ile eşleştirilir, silmeler algılanmaz.",
+ "diff.ghosts": "3B'de hayaletler",
+ "diff.ghosts_failed": "Hayaletler oluşturulamadı: {e}",
+ "diff.ghosts_working": "Hayaletler oluşturuluyor…",
+ "diff.hint.ghosts": "Eklenen ve değişen elemanları renkli kabuklar, kaldırılanları kesikli hayaletler olarak gösterir; neyin gösterileceğini yukarıdaki türler belirler",
+ "diff.hint.report": "Değişen her alanı ve malzemeye göre miktar ve maliyet değişikliklerini XLSX veya PDF olarak kaydedin",
+ "diff.report": "Rapor…",
+ "diff.report_failed": "Karşılaştırma kaydedilmedi: {e}",
+ "diff.report_file": "sürüm karşılaştırması",
+ "diff.report_model": "açık model",
+ "diff.report_saved": "Karşılaştırma kaydedildi: {file}",
+ "diff.report_working": "{file} yazılıyor…"
 }

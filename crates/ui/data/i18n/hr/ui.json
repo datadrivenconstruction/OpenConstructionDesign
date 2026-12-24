@@ -196,5 +196,6 @@
   "few": "# upozorenja",
   "other": "# upozorenja"
  },
- "hint.section.next": "Presjek: odaberite kraj linije, pogled gleda lijevo od nje · Space preokreni pogled · Esc odbaci točku"
+ "hint.section.next": "Presjek: odaberite kraj linije, pogled gleda lijevo od nje · Space preokreni pogled · Esc odbaci točku",
+ "palette.did_you_mean": "Jeste li mislili na…"
 }

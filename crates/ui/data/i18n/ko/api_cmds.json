@@ -106,6 +106,11 @@
  "api.cmd.export_pdf": "시트를 내보내기 폴더의 PDF로 인쇄",
  "api.cmd.export_xlsx": ".xlsx 파일 작성: 통합 문서, 산출 또는 일람표",
  "api.cmd.save_project": "열려 있는 프로젝트 저장",
-  "api.cmd.list_clashes": "간섭 검사와 그룹 목록",
-  "api.cmd.review_clashes": "간섭 상태, 담당자, 의견 설정"
+ "api.cmd.list_clashes": "간섭 검사와 그룹 목록",
+ "api.cmd.review_clashes": "간섭 상태, 담당자, 의견 설정",
+ "api.cmd.convert_coordinates": "국가 격자와 높이를 포함해 좌표계 간 위치 변환",
+ "api.cmd.journal_read": "편집 기록: 누가, 언제, 무엇을",
+ "api.cmd.run_modal_analysis": "모드 해석 실행",
+ "api.cmd.save_version": "이름 있는 버전 보관",
+ "api.cmd.site_context": "대지 주변 정보: 인접 건물과 지도 데이터, 거리, 일조 및 그림자 시간"
 }

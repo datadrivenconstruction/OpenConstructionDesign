@@ -3,5 +3,11 @@
  "fam_swap.tip": "Familie met onderdelen vervangen: het element houdt host en plaats, het type volgt op naam of maat. Eén ongedaan-stap.",
  "fam_swap.none_tip": "Geen andere familie van deze categorie geladen of in de bibliotheek",
  "fam_swap.lib": "bibliotheek",
- "fam_swap.none": "dit element heeft geen familie om te vervangen"
+ "fam_swap.none": "dit element heeft geen familie om te vervangen",
+ "fam_swap.nest_new": "nog niet genest",
+ "fam_swap.nest_none_tip": "Er is geen ander onderdeel van deze categorie genest, geladen of ingebouwd",
+ "fam_swap.nest_own": "{target} (dit element)",
+ "fam_swap.nest_reset": "Terug naar het onderdeel van het type",
+ "fam_swap.nest_row": "Onderdeel {name}",
+ "fam_swap.nest_tip": "Dit geneste onderdeel alleen op dit element wisselen: het type en de andere elementen blijven. Eén stap voor ongedaan maken."
 }

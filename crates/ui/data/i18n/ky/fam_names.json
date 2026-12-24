@@ -170,5 +170,6 @@
  "fam.type.span": "пролет",
  "fam.name.heat_generator": "Жылуулук генератору",
  "fam.name.cooling_cassette": "Муздатуу кассетасы",
- "fam.name.water_entry": "Суу кириши"
+ "fam.name.water_entry": "Суу кириши",
+ "fam.name.fire_water_entry": "Өрт суусунун киришүүсү"
 }

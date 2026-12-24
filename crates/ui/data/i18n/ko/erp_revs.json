@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "평면과 3D에서 요소를 상태별 색으로 표시합니다. 뷰 초기화를 누르면 색이 사라집니다.",
  "erp_revs.title": "개정",
  "erp_revs.untold": "이 개정의 차이를 알 수 없습니다.",
- "erp_revs.without": "이 개정에는 ERP상 차이가 없습니다."
+ "erp_revs.without": "이 개정에는 ERP상 차이가 없습니다.",
+ "erp_revs.cost.col.cost": "Δ 비용",
+ "erp_revs.cost.col.position": "내역 항목",
+ "erp_revs.cost.hint": "가격은 ERP에서 가져오며 모델에 저장하지 않습니다.",
+ "erp_revs.cost.line": "{name}: 수량 {qty} {unit}, 단가 {rate}",
+ "erp_revs.cost.no_estimate": "이 프로젝트는 아직 ERP에 견적이 없습니다.",
+ "erp_revs.cost.no_price": "가격 없음",
+ "erp_revs.cost.no_route": "이 ERP는 개정이 견적에 미치는 영향을 알려 주지 않습니다.",
+ "erp_revs.cost.none": "이 개정은 견적의 어떤 항목도 바꾸지 않습니다.",
+ "erp_revs.cost.not_here": "이 항목의 요소는 이 모델에 없습니다.",
+ "erp_revs.cost.show_tip": "항목의 요소를 선택하고 화면에 표시합니다.",
+ "erp_revs.cost.title": "ERP의 견적",
+ "erp_revs.cost.total": "견적 {now} → {after}({delta})",
+ "erp_revs.cost.unpriced": "ERP에 가격이 없는 항목: {n}개.",
+ "erp_revs.cost.variant": "개정 {n}: {after}(현재 대비 {delta})"
 }

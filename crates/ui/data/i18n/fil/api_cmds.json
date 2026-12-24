@@ -107,5 +107,10 @@
  "api.cmd.export_xlsx": "Sumulat ng .xlsx file: workbook, estimate o iskedyul",
  "api.cmd.save_project": "I-save ang bukas na proyekto",
   "api.cmd.list_clashes": "Ilista ang mga pagsusuri at grupo ng banggaan",
-  "api.cmd.review_clashes": "Itakda ang status, tao at komento ng banggaan"
+  "api.cmd.review_clashes": "Itakda ang status, tao at komento ng banggaan",
+ "api.cmd.convert_coordinates": "I-convert ang posisyon sa pagitan ng mga coordinate system, kasama ang pambansang grid at taas",
+ "api.cmd.journal_read": "Talaan ng pag-edit: sino, kailan, ano",
+ "api.cmd.run_modal_analysis": "Patakbuhin ang modal analysis",
+ "api.cmd.save_version": "Itago ang pinangalanang bersiyon",
+ "api.cmd.site_context": "Konteksto ng site: mga kapitbahay at datos ng mapa, layo sa mga ito, oras ng araw at anino"
 }

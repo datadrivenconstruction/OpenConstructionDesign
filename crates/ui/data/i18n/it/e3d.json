@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Copertura 3D",
  "e3d.grip.mep_stretch": "Trascina per allungare o accorciare il tratto lungo il suo ultimo segmento. Digita un numero per la lunghezza del segmento.",
  "e3d.grip.mep_vertex": "Trascina per spostare questo punto. Ctrl lo solleva, un numero imposta la distanza.",
- "e3d.grip.mep_move": "Trascina per spostare l'intero tratto."
+ "e3d.grip.mep_move": "Trascina per spostare l'intero tratto.",
+ "e3d.snap.cloud": "Punto di scansione",
+ "e3d.snap.cloudface": "Faccia di scansione"
 }

@@ -216,9 +216,10 @@
  "whereis.view.filters": "ভিউ ফিল্টার",
  "whereis.arch.solid_extrusion": "সলিড ফর্ম",
  "whereis.arch.skylight": "ছাদের জানালা",
- "whereis.arch.roof": "হিপ ছাদ, গেবল ছাদ, শেড ছাদ",
+ "whereis.arch.roof": "হিপ ছাদ, গেবল ছাদ, শেড ছাদ, রূপরেখা থেকে ছাদ, ছাদের রূপরেখা",
  "whereis.help.whats_new": "রিলিজ নোট",
  "whereis.app.tips": "টিপস",
  "whereis.app.messages": "বিজ্ঞপ্তি, বার্তা লগ",
- "cmd.app.messages": "বার্তা"
+ "cmd.app.messages": "বার্তা",
+ "whereis.help.licenses": "সংস্করণ, পরিচিতি, বিল্ড, প্রোগ্রামের তথ্য"
 }

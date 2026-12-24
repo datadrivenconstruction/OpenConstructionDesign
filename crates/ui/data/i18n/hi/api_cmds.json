@@ -106,6 +106,11 @@
  "api.cmd.export_pdf": "शीट को निर्यात फ़ोल्डर में PDF में प्रिंट करें",
  "api.cmd.export_xlsx": ".xlsx फ़ाइल लिखें: वर्कबुक, अनुमान या शेड्यूल",
  "api.cmd.save_project": "खुला प्रोजेक्ट सहेजें",
-  "api.cmd.list_clashes": "टकराव जाँच और समूहों की सूची",
-  "api.cmd.review_clashes": "टकराव की स्थिति, ज़िम्मेदार और टिप्पणी तय करें"
+ "api.cmd.list_clashes": "टकराव जाँच और समूहों की सूची",
+ "api.cmd.review_clashes": "टकराव की स्थिति, ज़िम्मेदार और टिप्पणी तय करें",
+ "api.cmd.convert_coordinates": "राष्ट्रीय ग्रिड और ऊँचाइयों सहित निर्देशांक प्रणालियों के बीच स्थिति बदलें",
+ "api.cmd.journal_read": "संपादन लॉग: कौन, कब, क्या",
+ "api.cmd.run_modal_analysis": "मोडल विश्लेषण चलाएँ",
+ "api.cmd.save_version": "नामित संस्करण रखें",
+ "api.cmd.site_context": "साइट संदर्भ: पड़ोसी और मानचित्र डेटा, उनसे दूरी, धूप और छाया के घंटे"
 }

@@ -170,5 +170,6 @@
  "fam.type.span": "rozpětí",
  "fam.name.heat_generator": "Zdroj tepla",
  "fam.name.cooling_cassette": "Chladicí kazeta",
- "fam.name.water_entry": "Vodovodní přípojka"
+ "fam.name.water_entry": "Vodovodní přípojka",
+ "fam.name.fire_water_entry": "Přívod požární vody"
 }

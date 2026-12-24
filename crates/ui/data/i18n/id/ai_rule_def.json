@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "Tangga tiba tanpa lantai: lantai terdekat berjarak {0} m",
  "ai.check.wall_in_opening": "Sebuah dinding berakhir di dalam {0}",
  "ai.check.grid_clear": "Grid {0} tidak melewati dinding atau kolom mana pun",
- "ai.check.grid_not_checked": "Grid tidak diperiksa: proyek berisi mesh impor"
+ "ai.check.grid_not_checked": "Grid tidak diperiksa: proyek berisi mesh impor",
+ "ai.check.clash_touch": "Bersentuhan: {a} dan {b} (panjang kontak, tanpa tumpang tindih)"
 }

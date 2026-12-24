@@ -193,5 +193,6 @@
   "one": "# ostrzeżenie",
   "other": "Ostrzeżenia: #"
  },
- "hint.section.next": "Przekrój: wskaż koniec linii, widok patrzy na lewo od niej · Spacja odwróć widok · Esc odrzuć punkt"
+ "hint.section.next": "Przekrój: wskaż koniec linii, widok patrzy na lewo od niej · Spacja odwróć widok · Esc odrzuć punkt",
+ "palette.did_you_mean": "Czy chodziło o…"
 }

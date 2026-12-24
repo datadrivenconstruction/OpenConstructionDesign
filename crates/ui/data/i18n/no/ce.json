@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "I rør, massiv vegg",
  "ce.laying.clipped": "Festet, åpen",
  "ce.laying.tray": "Kabelbru, i luft",
- "ce.laying.ground": "I grunnen"
+ "ce.laying.ground": "I grunnen",
+ "ce.assume.closed_tray": "Regnet som lukket kabelbro: de mindre og tryggere strømmene.",
+ "ce.assume.soil": "Lagt direkte i tørr grunn. Temperaturen her er grunnens.",
+ "ce.resize": "Kursen har {old} mm², beregningen gir {new} mm². Ingenting endres før du bruker det.",
+ "ce.source.model": "Strømmene beregnes med programmets egen termiske modell og må bekreftes av en elektroingeniør; det er ikke et bevis etter IEC eller DIN. Egne verdier er valgfrie. Ikke dekket: rør i varmeisolasjon, direkte sol og overharmoniske; der tåler kabelen mindre.",
+ "ce.standard": "Kabelstrømmer",
+ "ce.standard.model": "Egen termisk modell"
 }

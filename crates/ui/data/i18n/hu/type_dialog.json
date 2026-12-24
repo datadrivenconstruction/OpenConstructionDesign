@@ -162,7 +162,7 @@
  "type_dialog.warn.cat.plate": "Lemezek",
  "type_dialog.warn.cat.footing": "Önálló alapok",
  "type_dialog.warn.cat.strip_footing": "Sávalapok",
- "type_dialog.warn.cat.raft": "Lemezalapok",
+ "type_dialog.warn.cat.raft": "Alaplemezek",
  "type_dialog.warn.cat.stair": "Lépcsők",
  "type_dialog.warn.cat.ramp": "Rámpák",
  "type_dialog.warn.cat.railing": "Korlátok",

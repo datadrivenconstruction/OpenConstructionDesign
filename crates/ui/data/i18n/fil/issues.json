@@ -74,5 +74,19 @@
  "issues.sort.modified": "Huling pagbabago",
  "issues.filter.overdue": "Lampas na lang",
  "issues.filter.anyone": "Sinuman",
- "tool.remark": "Pagbabago ng isyu"
+ "tool.remark": "Pagbabago ng isyu",
+ "issues.filter.markups": "Mga markup",
+ "issues.mark.count": "Mga markup ({n})",
+ "issues.mark.draw": "Iguhit ang markup na ito sa bukas na sheet; kung may napiling isyu, sasama ito roon",
+ "issues.mark.draw_view": "Iguhit ang markup na ito: mag-click ng mga punto sa plano, seksyon, drafting view o 3D view; kung may napiling isyu, sasama ito roon",
+ "issues.mark.kind.arrow": "Palaso",
+ "issues.mark.kind.cloud": "Ulap",
+ "issues.mark.kind.dim_check": "Pagsusuri ng sukat",
+ "issues.mark.kind.freehand": "Malayang guhit",
+ "issues.mark.kind.stamp": "Tatak",
+ "issues.mark.kind.text": "Teksto",
+ "issues.mark.need_text": "I-type muna ang teksto ng markup",
+ "issues.mark.only": "May markup",
+ "issues.mark.text": "Teksto ng markup",
+ "markup.view.hint": "Markup: mag-click ng mga punto sa plano, seksyon, drafting view o 3D; Enter o double click para ilagay, Esc para kanselahin"
 }

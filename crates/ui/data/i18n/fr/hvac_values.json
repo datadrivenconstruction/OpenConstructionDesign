@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Lu dans la source",
  "hvac_values.status.user": "Saisi dans ce projet",
  "hvac_values.symbols": "Les symboles des dessins sont ceux du programme.",
- "hvac_values.title": "Valeurs de calcul"
+ "hvac_values.title": "Valeurs de calcul",
+ "hvac_values.not_verified_note": "Non vérifié auprès de la source officielle. Consultez la réglementation locale."
 }

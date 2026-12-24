@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Qog'oz",
  "sheets.cloud.hint": "Tahrir bulut belgisi: ko‘rinish ustida o‘zgarish atrofidagi nuqtalarni bosing, Enter joylaydi, Esc bekor qiladi",
  "sheets.cloud.few": "Bulutga kamida 3 nuqta kerak",
- "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang"
+ "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang",
+ "sheets.redline.few": "Bu belgilashga ko'proq nuqta kerak",
+ "sheets.redline.hint": "Belgilash: varaqda nuqtalarni bosing, Enter yoki ikki marta bosish joylashtiradi, Esc bekor qiladi",
+ "sheets.redline.need_text": "Avval muammolar oynasida belgilash matnini kiriting"
 }

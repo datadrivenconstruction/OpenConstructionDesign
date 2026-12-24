@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Načteno ze zdroje",
  "hvac_values.status.user": "Zadáno v tomto projektu",
  "hvac_values.symbols": "Značky na výkresech jsou vlastní značky programu.",
- "hvac_values.title": "Návrhové hodnoty"
+ "hvac_values.title": "Návrhové hodnoty",
+ "hvac_values.not_verified_note": "Neověřeno podle oficiálního zdroje. Zkontrolujte místní předpisy."
 }

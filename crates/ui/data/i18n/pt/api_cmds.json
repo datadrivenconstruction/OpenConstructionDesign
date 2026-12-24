@@ -106,6 +106,11 @@
  "api.cmd.export_pdf": "Imprimir as folhas num PDF na pasta de exportação",
  "api.cmd.export_xlsx": "Escrever um ficheiro .xlsx: livro, orçamento ou mapa",
  "api.cmd.save_project": "Guardar o projeto aberto",
-  "api.cmd.list_clashes": "Listar testes e grupos de colisões",
-  "api.cmd.review_clashes": "Estado, responsável e comentário de colisões"
+ "api.cmd.list_clashes": "Listar testes e grupos de colisões",
+ "api.cmd.review_clashes": "Estado, responsável e comentário de colisões",
+ "api.cmd.convert_coordinates": "Converter uma posição entre sistemas de coordenadas, com grelhas nacionais e alturas",
+ "api.cmd.journal_read": "Registo de edições: quem, quando, o quê",
+ "api.cmd.run_modal_analysis": "Executar análise modal",
+ "api.cmd.save_version": "Guardar uma versão com nome",
+ "api.cmd.site_context": "Contexto do local: vizinhos e dados cartográficos, distâncias, horas de sol e sombra"
 }

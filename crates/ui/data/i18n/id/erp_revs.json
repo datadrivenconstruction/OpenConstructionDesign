@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Memberi warna elemen menurut status di denah dan 3D. Atur ulang tampilan menghapus warnanya.",
  "erp_revs.title": "Revisi",
  "erp_revs.untold": "Perbedaan revisi ini tidak diketahui.",
- "erp_revs.without": "ERP tidak memiliki perbedaan untuk revisi ini."
+ "erp_revs.without": "ERP tidak memiliki perbedaan untuk revisi ini.",
+ "erp_revs.cost.col.cost": "Δ biaya",
+ "erp_revs.cost.col.position": "Pos pekerjaan",
+ "erp_revs.cost.hint": "Harga berasal dari ERP dan tidak disimpan dalam model.",
+ "erp_revs.cost.line": "{name}: kuantitas {qty} {unit}, harga satuan {rate}",
+ "erp_revs.cost.no_estimate": "Proyek belum memiliki estimasi di ERP.",
+ "erp_revs.cost.no_price": "tanpa harga",
+ "erp_revs.cost.no_route": "ERP ini tidak memberi tahu dampak revisi terhadap estimasi.",
+ "erp_revs.cost.none": "Revisi ini tidak mengubah pos mana pun dalam estimasi.",
+ "erp_revs.cost.not_here": "Elemen pos ini tidak ada dalam model ini.",
+ "erp_revs.cost.show_tip": "Memilih elemen pos tersebut dan menampilkannya.",
+ "erp_revs.cost.title": "Estimasi di ERP",
+ "erp_revs.cost.total": "Estimasi {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Pos tanpa harga di ERP: {n}.",
+ "erp_revs.cost.variant": "Revisi {n}: {after} ({delta} terhadap yang ini)"
 }

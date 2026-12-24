@@ -17,5 +17,6 @@
  "railing.select_host": "Odaberi nosivi element",
  "railing.edge_gone": "Ograde ostavljene na mjestu jer njihova ruba više nema: {n}",
  "railing.length": "Duljina",
- "stair.deleted_with": "s {n} vezanih ograda"
+ "stair.deleted_with": "s {n} vezanih ograda",
+ "stair.plan_up": "GORE"
 }

@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Papir",
  "sheets.cloud.hint": "Revizijski oblak: kliknite točke oko promjene iznad pogleda, Enter ga postavlja, Esc odustaje",
  "sheets.cloud.few": "Oblak treba barem 3 točke",
- "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list"
+ "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list",
+ "sheets.redline.few": "Ova oznaka treba više točaka",
+ "sheets.redline.hint": "Oznaka: klikajte točke na listu, Enter ili dvoklik je postavlja, Esc odustaje",
+ "sheets.redline.need_text": "Najprije upišite tekst oznake u prozoru problema"
 }

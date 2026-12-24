@@ -79,5 +79,9 @@
  "features.joint.revolute": "Pöördliides",
  "features.joint.slider": "Libisti",
  "features.joint.cylindrical": "Silindriline",
- "features.joint.ball": "Kuul"
+ "features.joint.ball": "Kuul",
+ "features.arg.n": "Serva number (0 = pikim)",
+ "features.arg.r0": "Raadius alguses",
+ "features.arg.r1": "Raadius lõpus",
+ "features.kind.fillet_var": "Muutuv ümardus"
 }

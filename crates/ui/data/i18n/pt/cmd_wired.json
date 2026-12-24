@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Notas de versão",
  "whereis.app.tips": "Sugestões",
  "whereis.app.messages": "Notificações, Registo de mensagens",
- "cmd.app.messages": "Mensagens"
+ "cmd.app.messages": "Mensagens",
+ "whereis.help.licenses": "Versão, Acerca, Build, Informações do programa"
 }

@@ -72,5 +72,16 @@
  "links.changed": "O arquivo foi alterado.",
  "links.changed_toast": "O arquivo vinculado \"{name}\" foi alterado. Recarregue-o em Vínculos quando quiser.",
  "links.later": "Depois",
- "merge.by_key": "Sem histórico comum: os elementos são associados pelo GlobalId e as eliminações não são detetadas."
+ "merge.by_key": "Sem histórico comum: os elementos são associados pelo GlobalId e as eliminações não são detetadas.",
+ "diff.ghosts": "Fantasmas em 3D",
+ "diff.ghosts_failed": "Não foi possível construir os fantasmas: {e}",
+ "diff.ghosts_working": "A construir os fantasmas…",
+ "diff.hint.ghosts": "Mostrar os elementos adicionados e alterados como invólucros coloridos e os removidos como fantasmas a tracejado; as categorias acima escolhem o que é mostrado",
+ "diff.hint.report": "Guardar cada campo alterado e as variações de quantidade e custo por material como XLSX ou PDF",
+ "diff.report": "Relatório…",
+ "diff.report_failed": "A comparação não foi guardada: {e}",
+ "diff.report_file": "comparação de versões",
+ "diff.report_model": "o modelo aberto",
+ "diff.report_saved": "Comparação guardada: {file}",
+ "diff.report_working": "A escrever {file}…"
 }

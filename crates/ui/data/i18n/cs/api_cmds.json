@@ -107,5 +107,10 @@
  "api.cmd.export_xlsx": "Zapíše soubor .xlsx: sešit, rozpočet nebo výkaz",
  "api.cmd.save_project": "Uloží otevřený projekt",
   "api.cmd.list_clashes": "Seznam kontrol a skupin kolizí",
-  "api.cmd.review_clashes": "Stav, řešitel a komentář kolizí"
+  "api.cmd.review_clashes": "Stav, řešitel a komentář kolizí",
+ "api.cmd.convert_coordinates": "Převést polohu mezi souřadnicovými systémy s národními mřížkami a výškami",
+ "api.cmd.journal_read": "Deník úprav: kdo, kdy, co",
+ "api.cmd.run_modal_analysis": "Spustit modální analýzu",
+ "api.cmd.save_version": "Uchovat pojmenovanou verzi",
+ "api.cmd.site_context": "Okolí pozemku: sousedé a mapová data, vzdálenost k nim, hodiny slunce a stínu"
 }

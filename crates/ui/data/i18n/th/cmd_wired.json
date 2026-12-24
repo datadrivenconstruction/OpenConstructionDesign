@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "บันทึกการเปลี่ยนแปลง",
  "whereis.app.tips": "คำแนะนำ",
  "whereis.app.messages": "การแจ้งเตือน บันทึกข้อความ",
- "cmd.app.messages": "ข้อความ"
+ "cmd.app.messages": "ข้อความ",
+ "whereis.help.licenses": "เวอร์ชัน, เกี่ยวกับ, บิลด์, ข้อมูลโปรแกรม"
 }

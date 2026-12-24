@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Variantes"
+ "ribbon.split_tip": "Variantes",
+ "ribbon.pin": "Ajouter à la barre d'accès rapide",
+ "ribbon.pin_full": "La barre d'accès rapide est pleine ({max} commandes). Retirez-en d'abord une.",
+ "ribbon.types.door": "Types de portes",
+ "ribbon.types.none": "Aucun type dans ce projet pour l'instant",
+ "ribbon.types.wall": "Types de murs",
+ "ribbon.types.window": "Types de fenêtres",
+ "ribbon.unpin": "Retirer de la barre d'accès rapide"
 }

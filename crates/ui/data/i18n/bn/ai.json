@@ -378,5 +378,7 @@
  "ai.simple.local_none": "পোর্ট 11434 বা 1234-এ কোনো সার্ভার পাওয়া যায়নি। Ollama বা LM Studio চালু করে আবার খুঁজুন।",
  "ai.simple.local_no_models": "{server} চলছে কিন্তু এখনো কোনো মডেল নেই। {server}-এ একটি মডেল ডাউনলোড করে আবার খুঁজুন।",
  "ai.tool.plan_rooms": "ফ্লোর প্ল্যান সাজানো হচ্ছে",
- "ai.tool.place_underlay": "পরিকল্পনার নিচে স্ক্যান"
+ "ai.tool.place_underlay": "পরিকল্পনার নিচে স্ক্যান",
+ "ai.settings.preset.vendor_sub": "ঠিকানা বসানো হয়েছে। আপনার কী পেস্ট করুন; মডেল তালিকা সরবরাহকারীর কাছ থেকে আসে।",
+ "ai.tool.underlay_on_sheets": "শিটে আন্ডারলে"
 }

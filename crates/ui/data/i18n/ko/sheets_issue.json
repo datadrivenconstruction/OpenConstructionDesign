@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "용지",
  "sheets.cloud.hint": "개정 구름: 뷰 위에서 변경 부분 둘레의 점을 클릭, Enter로 배치, Esc로 취소",
  "sheets.cloud.few": "구름에는 점이 3개 이상 필요합니다",
- "sheets.cloud.no_view": "시트에 배치된 뷰 위에서 구름을 시작하세요"
+ "sheets.cloud.no_view": "시트에 배치된 뷰 위에서 구름을 시작하세요",
+ "sheets.redline.few": "이 마크업에는 점이 더 필요합니다",
+ "sheets.redline.hint": "마크업: 시트에서 점을 클릭하세요. Enter 또는 더블클릭으로 배치, Esc로 취소",
+ "sheets.redline.need_text": "먼저 이슈 창에 마크업 문구를 입력하세요"
 }

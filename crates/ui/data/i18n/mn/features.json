@@ -79,5 +79,9 @@
  "features.joint.revolute": "Эргэх",
  "features.joint.slider": "Слайдер",
  "features.joint.cylindrical": "Цилиндр",
- "features.joint.ball": "Бөмбөлөг"
+ "features.joint.ball": "Бөмбөлөг",
+ "features.arg.n": "Ирмэгийн дугаар (0 = хамгийн урт)",
+ "features.arg.r0": "Эхний радиус",
+ "features.arg.r1": "Төгсгөлийн радиус",
+ "features.kind.fillet_var": "Хувьсах бөөрөнхийлөлт"
 }

@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "המדרגות מגיעות למקום בלי רצפה: הרצפה הקרובה במרחק {0} מ׳",
  "ai.check.wall_in_opening": "קיר מסתיים בתוך {0}",
  "ai.check.grid_clear": "ציר {0} אינו עובר באף קיר או עמוד",
- "ai.check.grid_not_checked": "הצירים לא נבדקו: בפרויקט יש רשתות מיובאות"
+ "ai.check.grid_not_checked": "הצירים לא נבדקו: בפרויקט יש רשתות מיובאות",
+ "ai.check.clash_touch": "מגע: {a} ו-{b} (אורך מגע, ללא חפיפה)"
 }

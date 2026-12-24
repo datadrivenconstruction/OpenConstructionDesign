@@ -17,5 +17,6 @@
  "railing.select_host": "בחירת המארח",
  "railing.edge_gone": "מעקות שנשארו במקומם כי השפה שלהם כבר לא קיימת: {n}",
  "railing.length": "אורך",
- "stair.deleted_with": "עם {n} מעקות מחוברים"
+ "stair.deleted_with": "עם {n} מעקות מחוברים",
+ "stair.plan_up": "למעלה"
 }

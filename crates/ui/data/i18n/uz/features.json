@@ -79,5 +79,9 @@
  "features.joint.revolute": "Aylanuvchi",
  "features.joint.slider": "Sirpanuvchi",
  "features.joint.cylindrical": "Silindrik",
- "features.joint.ball": "Sharnir"
+ "features.joint.ball": "Sharnir",
+ "features.arg.n": "Qirra raqami (0 = eng uzuni)",
+ "features.arg.r0": "Boshidagi radius",
+ "features.arg.r1": "Oxiridagi radius",
+ "features.kind.fillet_var": "O'zgaruvchan yumaloqlash"
 }

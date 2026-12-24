@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Khổ giấy",
  "sheets.cloud.hint": "Đám mây sửa đổi: nhấp các điểm quanh thay đổi trên một khung nhìn, Enter đặt, Esc hủy",
  "sheets.cloud.few": "Đám mây cần ít nhất 3 điểm",
- "sheets.cloud.no_view": "Bắt đầu đám mây trên một khung nhìn đặt trên bản vẽ"
+ "sheets.cloud.no_view": "Bắt đầu đám mây trên một khung nhìn đặt trên bản vẽ",
+ "sheets.redline.few": "Đánh dấu này cần thêm điểm",
+ "sheets.redline.hint": "Đánh dấu: nhấp các điểm trên tờ bản vẽ, Enter hoặc nhấp đúp để đặt, Esc để hủy",
+ "sheets.redline.need_text": "Hãy nhập nội dung đánh dấu trong cửa sổ vấn đề trước"
 }

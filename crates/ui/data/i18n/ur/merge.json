@@ -72,5 +72,16 @@
  "links.changed": "فائل تبدیل ہو گئی ہے۔",
  "links.changed_toast": "منسلک فائل “{name}” تبدیل ہو گئی ہے۔ تیار ہونے پر Links میں دوبارہ لوڈ کریں۔",
  "links.later": "بعد میں",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "3D میں سائے",
+ "diff.ghosts_failed": "سائے نہیں بن سکے: {e}",
+ "diff.ghosts_working": "سائے بن رہے ہیں…",
+ "diff.hint.ghosts": "شامل اور تبدیل شدہ عناصر کو رنگین خول کے طور پر اور ہٹائے گئے کو نقطہ دار سایوں کے طور پر دکھائیں؛ اوپر کی اقسام طے کرتی ہیں کہ کیا دکھے",
+ "diff.hint.report": "ہر بدلا ہوا خانہ اور مٹیریل کے لحاظ سے مقدار اور لاگت کی تبدیلیاں XLSX یا PDF کے طور پر محفوظ کریں",
+ "diff.report": "رپورٹ…",
+ "diff.report_failed": "موازنہ محفوظ نہیں ہوا: {e}",
+ "diff.report_file": "ورژن کا موازنہ",
+ "diff.report_model": "کھلا ماڈل",
+ "diff.report_saved": "موازنہ محفوظ ہو گیا: {file}",
+ "diff.report_working": "{file} لکھی جا رہی ہے…"
 }

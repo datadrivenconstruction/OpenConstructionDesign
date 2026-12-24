@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML রপ্তানি…",
+ "cmd.data.export_gbxml.desc": "শক্তি বিশ্লেষণ মডেল gbXML 7.03 ফাইল হিসেবে সংরক্ষণ করে: কক্ষ থেকে স্পেস, প্রতিবেশীসহ পৃষ্ঠ, জানালা ও দরজা, স্তর ও U-মানসহ গঠন।",
+ "cmd.data.export_idf": "IDF রপ্তানি…",
+ "cmd.data.export_idf.desc": "শক্তি বিশ্লেষণ মডেল EnergyPlus 24.2 ইনপুট ফাইল (IDF) হিসেবে সংরক্ষণ করে: কক্ষ থেকে জোন, প্রতিবেশীসহ পৃষ্ঠ, জানালা ও দরজা, স্তরসহ গঠন।",
+ "energy.cancelled": "শক্তি মডেল রপ্তানি বাতিল, কোনো ফাইল লেখা হয়নি",
+ "energy.failed": "শক্তি মডেল রপ্তানি ব্যর্থ: {error}",
+ "energy.saved": "শক্তি মডেল সংরক্ষিত: {path} ({what})",
+ "energy.saved_notes": "শক্তি মডেল সংরক্ষিত: {path} ({what}); {n}টি মন্তব্য, প্রথমটি: {first}",
+ "energy.stage.build": "শক্তি মডেল তৈরি হচ্ছে",
+ "fmenu.export.gbxml": "gbXML শক্তি মডেল (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus শক্তি মডেল (.idf)",
+ "api.cmd.export_energy": "শক্তি মডেল gbXML বা EnergyPlus-এ রপ্তানি"
+}

@@ -170,5 +170,6 @@
  "fam.type.span": "raspon",
  "fam.name.heat_generator": "Generator topline",
  "fam.name.cooling_cassette": "Rashladna kaseta",
- "fam.name.water_entry": "Vodovodni ulaz"
+ "fam.name.water_entry": "Vodovodni ulaz",
+ "fam.name.fire_water_entry": "Priključak požarne vode"
 }

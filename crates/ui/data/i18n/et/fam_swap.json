@@ -3,5 +3,11 @@
  "fam_swap.tip": "Asenda perekond koos osadega: element säilitab hosti ja asukoha, tüüp valitakse nime või suuruse järgi. Üks tagasivõtmise samm.",
  "fam_swap.none_tip": "Selle kategooria teist perekonda pole laaditud ega teegis",
  "fam_swap.lib": "teek",
- "fam_swap.none": "sellel elemendil pole asendatavat perekonda"
+ "fam_swap.none": "sellel elemendil pole asendatavat perekonda",
+ "fam_swap.nest_new": "pole veel pesastatud",
+ "fam_swap.nest_none_tip": "Ühtegi teist selle kategooria detaili pole pesastatud, laaditud ega sisseehitatud",
+ "fam_swap.nest_own": "{target} (see element)",
+ "fam_swap.nest_reset": "Tagasi tüübi detaili juurde",
+ "fam_swap.nest_row": "Detail {name}",
+ "fam_swap.nest_tip": "Vaheta see pesastatud detail ainult sellel elemendil: tüüp ja teised elemendid jäävad. Üks tagasivõtmise samm."
 }

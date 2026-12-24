@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Quvurda, yaxlit devor",
  "ce.laying.clipped": "Qisqichlarda, ochiq",
  "ce.laying.tray": "Kabel lotogida, havoda",
- "ce.laying.ground": "Yerda"
+ "ce.laying.ground": "Yerda",
+ "ce.assume.closed_tray": "Yopiq lotok sifatida hisoblandi: kichikroq, xavfsizroq toklar.",
+ "ce.assume.soil": "To'g'ridan-to'g'ri quruq gruntga yotqizilgan. Bu yerdagi harorat gruntniki.",
+ "ce.resize": "Zanjirda {old} mm² bor, hisob {new} mm² beradi. Qo'llamaguningizcha hech narsa o'zgarmaydi.",
+ "ce.source.model": "Toklarni dasturning o'z issiqlik modeli hisoblaydi va ularni elektr muhandisi tasdiqlashi kerak; bu IEC yoki DIN bo'yicha dalil emas. O'z qiymatlaringiz ixtiyoriy. Qamrab olinmagan: issiqlik izolyatsiyasidagi quvurlar, to'g'ridan-to'g'ri quyosh va garmonikalar; u yerda kabel kamroq o'tkazadi.",
+ "ce.standard": "Kabel toklari",
+ "ce.standard.model": "O'z issiqlik modeli"
 }

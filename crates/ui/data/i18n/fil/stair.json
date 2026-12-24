@@ -17,5 +17,6 @@
  "railing.select_host": "Piliin ang kinakabitan",
  "railing.edge_gone": "Mga riles na naiwan sa puwesto dahil wala na ang gilid nila: {n}",
  "railing.length": "Haba",
- "stair.deleted_with": "kasama ang {n} na nakakabit na railing"
+ "stair.deleted_with": "kasama ang {n} na nakakabit na railing",
+ "stair.plan_up": "PAAKYAT"
 }

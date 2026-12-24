@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Редактиране на листовете",
  "api.cmd.write_documents": "Текстове на проектните документи",
  "ai.tool.edit_sheets": "Редактиране на листовете",
- "ai.tool.write_documents": "Текстове на проектните документи"
+ "ai.tool.write_documents": "Текстове на проектните документи",
+ "doctext.col.paper": "Формат",
+ "doctext.pack": "Пакет шаблони",
+ "doctext.pack.apply": "Приложи",
+ "doctext.pack.done": "Пакетът шаблони е приложен: {name}",
+ "doctext.pack.failed": "Пакетът шаблони не е приложен: {error}",
+ "doctext.pack.hint": "Задава заглавията на документите и текстовете на главите за държавата; вашите собствени текстове остават",
+ "doctext.pack.none": "Изберете пакет шаблони",
+ "doctext.sec.register": "Чертежи"
 }

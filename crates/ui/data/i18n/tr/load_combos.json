@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "yetkili mühendis kontrolü",
+ "combo.report.label": "Yük kombinasyonu",
+ "combo.report.rule": "kural {rule}",
+ "combo.state.accidental": "Kaza",
+ "combo.state.seismic": "Deprem",
+ "combo.state.sls_char": "Kullanılabilirlik, karakteristik",
+ "combo.state.sls_freq": "Kullanılabilirlik, sık",
+ "combo.state.sls_qp": "Kullanılabilirlik, yarı kalıcı",
+ "combo.state.uls": "Taşıma gücü sınır durumu"
+}

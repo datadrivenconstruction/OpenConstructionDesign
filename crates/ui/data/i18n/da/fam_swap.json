@@ -3,5 +3,11 @@
  "fam_swap.tip": "Erstat familien med dens dele: elementet beholder vært og placering, typen følger navn eller størrelse. Ét fortryd-trin.",
  "fam_swap.none_tip": "Ingen anden familie i denne kategori er indlæst eller i biblioteket",
  "fam_swap.lib": "bibliotek",
- "fam_swap.none": "dette element har ingen familie at erstatte"
+ "fam_swap.none": "dette element har ingen familie at erstatte",
+ "fam_swap.nest_new": "endnu ikke indlejret",
+ "fam_swap.nest_none_tip": "Ingen anden del i denne kategori er indlejret, indlæst eller indbygget",
+ "fam_swap.nest_own": "{target} (dette element)",
+ "fam_swap.nest_reset": "Tilbage til typens del",
+ "fam_swap.nest_row": "Del {name}",
+ "fam_swap.nest_tip": "Skift denne indlejrede del kun på dette element: typen og de øvrige elementer forbliver. Ét fortrydelsestrin."
 }

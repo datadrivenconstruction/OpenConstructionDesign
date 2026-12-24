@@ -79,5 +79,9 @@
  "features.joint.revolute": "Περιστροφική",
  "features.joint.slider": "Ολισθητής",
  "features.joint.cylindrical": "Κυλινδρική",
- "features.joint.ball": "Σφαιρική"
+ "features.joint.ball": "Σφαιρική",
+ "features.arg.n": "Αριθμός ακμής (0 = η μακρύτερη)",
+ "features.arg.r0": "Ακτίνα στην αρχή",
+ "features.arg.r1": "Ακτίνα στο τέλος",
+ "features.kind.fillet_var": "Μεταβλητή στρογγύλευση"
 }

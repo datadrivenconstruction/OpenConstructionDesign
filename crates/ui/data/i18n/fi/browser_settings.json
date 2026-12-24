@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Ulkoseinä",
  "wall_ext.interior": "Sisäseinä",
  "wall_ext.auto": "Automaattinen",
- "wall_ext.auto_is": "Automaattinen ({side})"
+ "wall_ext.auto_is": "Automaattinen ({side})",
+ "settings.density.touch": "Kosketus"
 }

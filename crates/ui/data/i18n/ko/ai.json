@@ -378,5 +378,7 @@
  "ai.simple.local_none": "포트 11434 또는 1234에서 서버를 찾지 못했습니다. Ollama 또는 LM Studio를 실행한 뒤 다시 검색하세요.",
  "ai.simple.local_no_models": "{server}은(는) 실행 중이지만 모델이 아직 없습니다. {server}에서 모델을 내려받은 뒤 다시 검색하세요.",
  "ai.tool.plan_rooms": "평면도 배치 중",
- "ai.tool.place_underlay": "평면도 아래 스캔"
+ "ai.tool.place_underlay": "평면도 아래 스캔",
+ "ai.settings.preset.vendor_sub": "주소가 입력되었습니다. 키를 붙여넣으세요. 모델 목록은 공급자에서 가져옵니다.",
+ "ai.tool.underlay_on_sheets": "시트의 언더레이"
 }

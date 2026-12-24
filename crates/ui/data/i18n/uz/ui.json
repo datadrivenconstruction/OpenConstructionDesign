@@ -193,5 +193,6 @@
   "one": "# ta ogohlantirish",
   "other": "# ta ogohlantirish"
  },
- "hint.section.next": "Kesim: chiziq oxirini tanlang, ko'rinish uning chap tomoniga qaraydi · Space ko'rinishni ag'darish · Esc nuqtani tashlash"
+ "hint.section.next": "Kesim: chiziq oxirini tanlang, ko'rinish uning chap tomoniga qaraydi · Space ko'rinishni ag'darish · Esc nuqtani tashlash",
+ "palette.did_you_mean": "Balki shuni nazarda tutgandirsiz…"
 }

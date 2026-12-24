@@ -29,5 +29,13 @@
  "versions.why.no_file": "Salvestatud faili pole veel: versioonid hoitakse esimesest salvestusest alates",
  "versions.why.opened_read_only": "Projekt on avatud ainult lugemiseks",
  "versions.why.read_only": "Kaust {folder} on ainult lugemiseks: sinna ei saa versioone hoida. Salvesta projekt kausta, kuhu saad kirjutada",
- "versions.why.unsaved": "Salvesta või loobu kõigepealt muudatustest"
+ "versions.why.unsaved": "Salvesta või loobu kõigepealt muudatustest",
+ "versions.hint.keep_named": "Säilita salvestatud projekt nimega versioonina; harvendamine ei eemalda seda kunagi",
+ "versions.hint.named": "{name}, autor {author}: {message}. Võrdlemiseks märkige",
+ "versions.keep_named": "Säilita nimega versioon",
+ "versions.message_hint": "Mis muutus (valikuline)",
+ "versions.name_failed": "Nimega versiooni ei säilitatud: {e}",
+ "versions.name_hint": "Versiooni nimi",
+ "versions.named": "Versioon „{name}“ säilitatud",
+ "versions.why.no_name": "Sisestage kõigepealt nimi"
 }

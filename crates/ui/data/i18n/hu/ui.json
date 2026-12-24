@@ -193,5 +193,6 @@
   "one": "# figyelmeztetés",
   "other": "# figyelmeztetés"
  },
- "hint.section.next": "Metszet: válassza ki a vonal végpontját, a nézet tőle balra néz · Szóköz nézet átfordítása · Esc pont elvetése"
+ "hint.section.next": "Metszet: válassza ki a vonal végpontját, a nézet tőle balra néz · Szóköz nézet átfordítása · Esc pont elvetése",
+ "palette.did_you_mean": "Erre gondolt…"
 }

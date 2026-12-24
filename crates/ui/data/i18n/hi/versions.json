@@ -29,5 +29,13 @@
  "versions.why.no_file": "अभी तक कोई सहेजी फ़ाइल नहीं: पहली सेव से संस्करण रखे जाते हैं",
  "versions.why.opened_read_only": "प्रोजेक्ट केवल-पढ़ने के मोड में खुला है",
  "versions.why.read_only": "फ़ोल्डर {folder} केवल-पढ़ने योग्य है: वहाँ कोई संस्करण नहीं रखा जा सकता। प्रोजेक्ट ऐसे फ़ोल्डर में सहेजें जहाँ लिख सकें",
- "versions.why.unsaved": "पहले अपने बदलाव सहेजें या हटाएँ"
+ "versions.why.unsaved": "पहले अपने बदलाव सहेजें या हटाएँ",
+ "versions.hint.keep_named": "सहेजे गए प्रोजेक्ट को नामित संस्करण के रूप में रखें; छँटाई इसे कभी नहीं हटाती",
+ "versions.hint.named": "{name}, लेखक {author}: {message}। तुलना के लिए टिक करें",
+ "versions.keep_named": "नामित संस्करण रखें",
+ "versions.message_hint": "क्या बदला (वैकल्पिक)",
+ "versions.name_failed": "नामित संस्करण नहीं रखा गया: {e}",
+ "versions.name_hint": "संस्करण का नाम",
+ "versions.named": "संस्करण “{name}” रखा गया",
+ "versions.why.no_name": "पहले नाम लिखें"
 }

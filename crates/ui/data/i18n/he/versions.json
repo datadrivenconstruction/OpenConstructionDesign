@@ -29,5 +29,13 @@
  "versions.why.no_file": "עדיין אין קובץ שמור: הגרסאות נשמרות מהשמירה הראשונה",
  "versions.why.opened_read_only": "הפרויקט פתוח לקריאה בלבד",
  "versions.why.read_only": "התיקייה {folder} לקריאה בלבד: לא ניתן לשמור בה גרסאות. שמור את הפרויקט בתיקייה שניתן לכתוב אליה",
- "versions.why.unsaved": "שמור או בטל את השינויים שלך תחילה"
+ "versions.why.unsaved": "שמור או בטל את השינויים שלך תחילה",
+ "versions.hint.keep_named": "שמור את הפרויקט השמור כגרסה בעלת שם; דילול לעולם לא מסיר אותה",
+ "versions.hint.named": "{name} מאת {author}: {message}. סמן להשוואה",
+ "versions.keep_named": "שמור גרסה בעלת שם",
+ "versions.message_hint": "מה השתנה (לא חובה)",
+ "versions.name_failed": "הגרסה בעלת השם לא נשמרה: {e}",
+ "versions.name_hint": "שם הגרסה",
+ "versions.named": "הגרסה “{name}” נשמרה",
+ "versions.why.no_name": "הקלד קודם שם"
 }

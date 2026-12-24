@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Editarea planșelor",
  "api.cmd.write_documents": "Textele documentelor proiectului",
  "ai.tool.edit_sheets": "Editarea planșelor",
- "ai.tool.write_documents": "Textele documentelor proiectului"
+ "ai.tool.write_documents": "Textele documentelor proiectului",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Pachet de șabloane",
+ "doctext.pack.apply": "Aplică",
+ "doctext.pack.done": "Pachet de șabloane aplicat: {name}",
+ "doctext.pack.failed": "Pachetul de șabloane nu a fost aplicat: {error}",
+ "doctext.pack.hint": "Stabilește titlurile documentelor și textele capitolelor pentru țară; textele proprii rămân",
+ "doctext.pack.none": "Alegeți un pachet de șabloane",
+ "doctext.sec.register": "Planșe"
 }

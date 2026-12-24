@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "kontrolleres af en kvalificeret ingeniør",
+ "combo.report.label": "Lastkombination",
+ "combo.report.rule": "regel {rule}",
+ "combo.state.accidental": "Ulykkeslast",
+ "combo.state.seismic": "Seismisk",
+ "combo.state.sls_char": "Anvendelsesgrænse, karakteristisk",
+ "combo.state.sls_freq": "Anvendelsesgrænse, hyppig",
+ "combo.state.sls_qp": "Anvendelsesgrænse, kvasipermanent",
+ "combo.state.uls": "Brudgrænsetilstand"
+}

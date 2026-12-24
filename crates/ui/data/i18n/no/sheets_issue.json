@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Papir",
  "sheets.cloud.hint": "Revisjonssky: klikk punkter rundt endringen over en visning, Enter plasserer den, Esc avbryter",
  "sheets.cloud.few": "En sky trenger minst 3 punkter",
- "sheets.cloud.no_view": "Start skyen over en visning plassert på arket"
+ "sheets.cloud.no_view": "Start skyen over en visning plassert på arket",
+ "sheets.redline.few": "Denne markeringen trenger flere punkter",
+ "sheets.redline.hint": "Markering: klikk punkter på arket, Enter eller dobbeltklikk plasserer den, Esc avbryter",
+ "sheets.redline.need_text": "Skriv markeringsteksten i saksvinduet først"
 }

@@ -72,5 +72,16 @@
  "links.changed": "Файл өзгерді.",
  "links.changed_toast": "«{name}» байланған файлы өзгерді. Дайын болғанда Сілтемелерден қайта жүктеңіз.",
  "links.later": "Кейінірек",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "3D-дегі елестер",
+ "diff.ghosts_failed": "Елестерді құру мүмкін болмады: {e}",
+ "diff.ghosts_working": "Елестер құрылуда…",
+ "diff.hint.ghosts": "Қосылған және өзгерген элементтерді боялған қабықшалар, ал жойылғандарын үзік сызықты елестер ретінде көрсету; не көрсетілетінін жоғарыдағы түрлер анықтайды",
+ "diff.hint.report": "Өзгерген барлық өрісті және материал бойынша көлем мен құн өзгерістерін XLSX немесе PDF ретінде сақтау",
+ "diff.report": "Есеп…",
+ "diff.report_failed": "Салыстыру сақталмады: {e}",
+ "diff.report_file": "нұсқаларды салыстыру",
+ "diff.report_model": "ашық модель",
+ "diff.report_saved": "Салыстыру сақталды: {file}",
+ "diff.report_working": "{file} жазылуда…"
 }

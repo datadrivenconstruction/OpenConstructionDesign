@@ -106,6 +106,11 @@
  "api.cmd.export_pdf": "Drukuje arkusze do pliku PDF w folderze eksportu",
  "api.cmd.export_xlsx": "Zapisuje plik .xlsx: skoroszyt, kosztorys lub zestawienie",
  "api.cmd.save_project": "Zapisuje otwarty projekt",
-  "api.cmd.list_clashes": "Lista testów i grup kolizji",
-  "api.cmd.review_clashes": "Status, odpowiedzialny i komentarz kolizji"
+ "api.cmd.list_clashes": "Lista testów i grup kolizji",
+ "api.cmd.review_clashes": "Status, odpowiedzialny i komentarz kolizji",
+ "api.cmd.convert_coordinates": "Przelicz położenie między układami współrzędnych, z siatkami krajowymi i wysokościami",
+ "api.cmd.journal_read": "Dziennik edycji: kto, kiedy, co",
+ "api.cmd.run_modal_analysis": "Uruchom analizę modalną",
+ "api.cmd.save_version": "Zachowaj nazwaną wersję",
+ "api.cmd.site_context": "Otoczenie działki: sąsiedzi i dane mapowe, odległość do nich, godziny słońca i cienia"
 }

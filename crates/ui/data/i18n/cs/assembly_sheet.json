@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Montážní výkres výběru",
+ "cmd.view.assembly_sheet.desc": "Vytvoří jeden list pro vybrané prvky: půdorys, pohledy, řez, celkové kóty, seznam dílů a razítko, v největším měřítku, které se vejde.",
+ "asm.col.part": "Díl",
+ "asm.done": "Montážní výkres {number} vytvořen.",
+ "asm.iso": "3D pohled",
+ "asm.mixed": "prvků: {n}",
+ "asm.none": "Nejprve vyberte prvky.",
+ "asm.parts": "Seznam dílů",
+ "asm.sheet": "Sestava: {what}"
+}

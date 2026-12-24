@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "{line} chizig'i yo'q",
  "curtain_edit.cwe.not_adjacent": "Katakchalar qo'shni emas",
  "curtain_edit.cwe.no_cell": "{cell} katakcha yo'q",
- "curtain_edit.cwe.door_bottom": "Eshik paneli devorning pastki qismiga yetishi kerak"
+ "curtain_edit.cwe.door_bottom": "Eshik paneli devorning pastki qismiga yetishi kerak",
+ "curtain_edit.cw.frame_default": "Standart (alyuminiy)",
+ "curtain_edit.cw.frame_material": "Ramka materiali",
+ "curtain_edit.cw.frame_material_hint": "Tik ustunlar, rigellar va ramka materiali; Standart alyuminiyni ko'rsatadi"
 }

@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML exporteren…",
+ "cmd.data.export_gbxml.desc": "Slaat het energieanalysemodel op als gbXML 7.03-bestand: ruimten uit de vertrekken, vlakken met hun buren, ramen en deuren, opbouwen met lagen en U-waarden.",
+ "cmd.data.export_idf": "IDF exporteren…",
+ "cmd.data.export_idf.desc": "Slaat het energieanalysemodel op als EnergyPlus 24.2-invoerbestand (IDF): zones uit de ruimtes, vlakken met hun buren, ramen en deuren, opbouwen met lagen.",
+ "energy.cancelled": "Export van het energiemodel geannuleerd, er is geen bestand geschreven",
+ "energy.failed": "Export van het energiemodel mislukt: {error}",
+ "energy.saved": "Energiemodel opgeslagen: {path} ({what})",
+ "energy.saved_notes": "Energiemodel opgeslagen: {path} ({what}); {n} opmerkingen, eerste: {first}",
+ "energy.stage.build": "Energiemodel opbouwen",
+ "fmenu.export.gbxml": "gbXML-energiemodel (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus-energiemodel (.idf)",
+ "api.cmd.export_energy": "Het energiemodel exporteren naar gbXML of EnergyPlus"
+}

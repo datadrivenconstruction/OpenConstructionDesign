@@ -3,5 +3,11 @@
  "fam_swap.tip": "A család cseréje alkatrészeivel: az elem megtartja gazdáját és helyét, a típus név vagy méret szerint igazodik. Egy visszavonási lépés.",
  "fam_swap.none_tip": "Nincs más ilyen kategóriájú család betöltve vagy a könyvtárban",
  "fam_swap.lib": "könyvtár",
- "fam_swap.none": "ennek az elemnek nincs cserélhető családja"
+ "fam_swap.none": "ennek az elemnek nincs cserélhető családja",
+ "fam_swap.nest_new": "még nincs beágyazva",
+ "fam_swap.nest_none_tip": "Ebben a kategóriában nincs más beágyazott, betöltött vagy beépített alkatrész",
+ "fam_swap.nest_own": "{target} (ez az elem)",
+ "fam_swap.nest_reset": "Vissza a típus alkatrészére",
+ "fam_swap.nest_row": "{name} alkatrész",
+ "fam_swap.nest_tip": "Ennek a beágyazott alkatrésznek a cseréje csak ezen az elemen: a típusa és a többi elem megmarad. Egy visszavonási lépés."
 }

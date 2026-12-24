@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "kontrollib pädev insener",
+ "combo.report.label": "Koormuskombinatsioon",
+ "combo.report.rule": "reegel {rule}",
+ "combo.state.accidental": "Erakorraline",
+ "combo.state.seismic": "Seismiline",
+ "combo.state.sls_char": "Kasutuspiirseisund, normatiivne",
+ "combo.state.sls_freq": "Kasutuspiirseisund, tavaline",
+ "combo.state.sls_qp": "Kasutuspiirseisund, tõenäoline",
+ "combo.state.uls": "Kandepiirseisund"
+}

@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Valiku koosteleht",
+ "cmd.view.assembly_sheet.desc": "Teeb valitud elementidest ühe lehe: plaan, vaated, lõige, gabariitmõõdud, detailide loend ja kirjanurk suurimas sobivas mõõtkavas.",
+ "asm.col.part": "Detail",
+ "asm.done": "Koosteleht {number} tehtud.",
+ "asm.iso": "3D-vaade",
+ "asm.mixed": "{n} elementi",
+ "asm.none": "Valige kõigepealt elemendid.",
+ "asm.parts": "Detailide loend",
+ "asm.sheet": "Koost: {what}"
+}

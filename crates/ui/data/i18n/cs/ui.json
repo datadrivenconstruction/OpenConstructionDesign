@@ -196,5 +196,6 @@
   "few": "# varování",
   "other": "# varování"
  },
- "hint.section.next": "Řez: vyberte konec čáry, pohled se dívá vlevo od ní · Mezerník otočit pohled · Esc zahodit bod"
+ "hint.section.next": "Řez: vyberte konec čáry, pohled se dívá vlevo od ní · Mezerník otočit pohled · Esc zahodit bod",
+ "palette.did_you_mean": "Měli jste na mysli…"
 }

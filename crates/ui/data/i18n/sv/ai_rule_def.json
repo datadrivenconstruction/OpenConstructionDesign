@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "Trappan slutar utan golv: närmaste golv är {0} m bort",
  "ai.check.wall_in_opening": "En vägg slutar inne i {0}",
  "ai.check.grid_clear": "Stomlinje {0} går utanför alla väggar och pelare",
- "ai.check.grid_not_checked": "Stomlinjer inte kontrollerade: projektet innehåller importerade nät"
+ "ai.check.grid_not_checked": "Stomlinjer inte kontrollerade: projektet innehåller importerade nät",
+ "ai.check.clash_touch": "Kontakt: {a} och {b} (kontaktlängd, ingen överlappning)"
 }

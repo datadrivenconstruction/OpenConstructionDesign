@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Ilapat ang ayos",
  "clash_list.err.tol": "Tolerance: maglagay ng haba (0 o higit pa), halimbawa 50 o 2 in",
  "clash_list.sleeve_no_host": "Kailangan ng sleeve ng pader o slab sa pares",
- "clash_list.err.gap": "Gap: maglagay ng haba (0 o higit pa), halimbawa 50 o 2 in"
+ "clash_list.err.gap": "Gap: maglagay ng haba (0 o higit pa), halimbawa 50 o 2 in",
+ "clash_list.fix_all": "Ayusin lahat ng ganito",
+ "clash_list.fix_all_apply": "Ayusin ang {n}",
+ "clash_list.fix_all_done": "Naayos ang {fixed} sa {found} tawiran sa isang hakbang",
+ "clash_list.fix_all_hint": "Ang napiling ayos para sa bawat tawiran ng parehong system sa parehong uri ng elemento; makikita muna ang bilang, at isang undo ang magbabalik sa lahat",
+ "clash_list.fix_all_none": "Walang aayusin sa pangkat na ito",
+ "clash_list.fix_all_preview": "{fixable} sa {found} tawiran ang maaayos, {skipped} ang mananatili"
 }

@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Papír",
  "sheets.cloud.hint": "Revizní mrak: klikejte body kolem změny nad pohledem, Enter jej umístí, Esc zruší",
  "sheets.cloud.few": "Mrak potřebuje alespoň 3 body",
- "sheets.cloud.no_view": "Začněte mrak nad pohledem umístěným na listu"
+ "sheets.cloud.no_view": "Začněte mrak nad pohledem umístěným na listu",
+ "sheets.redline.few": "Tento zákres potřebuje více bodů",
+ "sheets.redline.hint": "Zákres: klikejte na body na listu, Enter nebo dvojklik jej umístí, Esc zruší",
+ "sheets.redline.need_text": "Nejprve napište text zákresu v okně problémů"
 }

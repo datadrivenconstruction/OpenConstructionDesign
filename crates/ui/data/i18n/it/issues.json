@@ -74,5 +74,19 @@
  "issues.sort.modified": "Ultima modifica",
  "issues.filter.overdue": "Solo scadute",
  "issues.filter.anyone": "Chiunque",
- "tool.remark": "Modifica segnalazione"
+ "tool.remark": "Modifica segnalazione",
+ "issues.filter.markups": "Annotazioni di revisione",
+ "issues.mark.count": "Annotazioni ({n})",
+ "issues.mark.draw": "Disegna questa annotazione sulla tavola aperta; se è scelta una segnalazione, viene unita a essa",
+ "issues.mark.draw_view": "Disegna questa annotazione: fai clic sui punti in una pianta, una sezione, una vista di disegno o la vista 3D; se è scelta una segnalazione, viene unita a essa",
+ "issues.mark.kind.arrow": "Freccia",
+ "issues.mark.kind.cloud": "Nuvola",
+ "issues.mark.kind.dim_check": "Verifica quota",
+ "issues.mark.kind.freehand": "Mano libera",
+ "issues.mark.kind.stamp": "Timbro",
+ "issues.mark.kind.text": "Testo",
+ "issues.mark.need_text": "Prima digita il testo dell'annotazione",
+ "issues.mark.only": "Con annotazioni",
+ "issues.mark.text": "Testo dell'annotazione",
+ "markup.view.hint": "Annotazione: fai clic sui punti in una pianta, una sezione, una vista di disegno o in 3D; Invio o doppio clic la posiziona, Esc annulla"
 }

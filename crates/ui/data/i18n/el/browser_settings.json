@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Εξωτερική",
  "wall_ext.interior": "Εσωτερική",
  "wall_ext.auto": "Αυτόματη",
- "wall_ext.auto_is": "Αυτόματη ({side})"
+ "wall_ext.auto_is": "Αυτόματη ({side})",
+ "settings.density.touch": "Αφής"
 }

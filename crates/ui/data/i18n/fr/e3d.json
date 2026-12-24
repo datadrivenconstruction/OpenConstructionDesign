@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Toiture 3D",
  "e3d.grip.mep_stretch": "Faites glisser pour allonger ou raccourcir le tracé sur son dernier segment. Saisissez un nombre pour la longueur du segment.",
  "e3d.grip.mep_vertex": "Faites glisser pour déplacer ce point. Ctrl le détache, un nombre fixe la distance.",
- "e3d.grip.mep_move": "Faites glisser pour déplacer tout le tracé."
+ "e3d.grip.mep_move": "Faites glisser pour déplacer tout le tracé.",
+ "e3d.snap.cloud": "Point du relevé",
+ "e3d.snap.cloudface": "Face du relevé"
 }

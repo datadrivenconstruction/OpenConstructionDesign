@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Warianty"
+ "ribbon.split_tip": "Warianty",
+ "ribbon.pin": "Dodaj do paska szybkiego dostępu",
+ "ribbon.pin_full": "Pasek szybkiego dostępu jest pełny ({max} poleceń). Najpierw usuń jedno.",
+ "ribbon.types.door": "Typy drzwi",
+ "ribbon.types.none": "W tym projekcie nie ma jeszcze typów",
+ "ribbon.types.wall": "Typy ścian",
+ "ribbon.types.window": "Typy okien",
+ "ribbon.unpin": "Usuń z paska szybkiego dostępu"
 }

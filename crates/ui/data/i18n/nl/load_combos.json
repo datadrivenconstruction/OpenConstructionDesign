@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "te controleren door een bevoegde ingenieur",
+ "combo.report.label": "Belastingcombinatie",
+ "combo.report.rule": "regel {rule}",
+ "combo.state.accidental": "Buitengewoon",
+ "combo.state.seismic": "Seismisch",
+ "combo.state.sls_char": "Gebruiksgrens, karakteristiek",
+ "combo.state.sls_freq": "Gebruiksgrens, frequent",
+ "combo.state.sls_qp": "Gebruiksgrens, quasi-blijvend",
+ "combo.state.uls": "Uiterste grenstoestand"
+}

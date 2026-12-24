@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "Няма линия {line}",
  "curtain_edit.cwe.not_adjacent": "Клетките не са съседни",
  "curtain_edit.cwe.no_cell": "Няма клетка {cell}",
- "curtain_edit.cwe.door_bottom": "Панелът на врата трябва да стига до долния край на стената"
+ "curtain_edit.cwe.door_bottom": "Панелът на врата трябва да стига до долния край на стената",
+ "curtain_edit.cw.frame_default": "По подразбиране (алуминий)",
+ "curtain_edit.cw.frame_material": "Материал на рамката",
+ "curtain_edit.cw.frame_material_hint": "Материал на стойките, ригелите и рамката; по подразбиране се показва алуминий"
 }

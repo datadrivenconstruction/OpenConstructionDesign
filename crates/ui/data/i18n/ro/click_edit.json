@@ -40,5 +40,7 @@
  "click.tip.mixed": "Cele {n} selectate au valori diferite. O valoare scrisă aici se scrie la toate; un câmp gol nu schimbă nimic.",
  "click.tip.one": "Scrieți o valoare: modelul o arată pe măsură ce scrieți. Enter sau Tab o păstrează ca un singur pas de anulare, Esc o anulează.",
  "click.tip.type": "Alt tip pentru toate cele {n} selectate, ca un singur pas de anulare.",
- "click.type": "Tip"
+ "click.type": "Tip",
+ "click.f.host": "Gazdă",
+ "click.f.location": "Linie de poziționare"
 }

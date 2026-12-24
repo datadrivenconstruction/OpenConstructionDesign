@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Rever e aplicar",
+ "ai.kept.apply_tip": "Abre o rascunho na janela de fusão: vê todas as alterações e eventuais conflitos com edições feitas entretanto, e aplica-o num só passo de anulação.",
+ "ai.kept.cut_applied.cost": "O turno parou no limite de custo. Em «Fazer logo», a parte concluída do rascunho é aplicada; aumente o limite e prima Continuar daqui para construir o resto.",
+ "ai.kept.cut_applied.other": "O turno parou num limite. Em «Fazer logo», a parte concluída do rascunho é aplicada; prima Continuar daqui para construir o resto.",
+ "ai.kept.cut_applied.tokens": "O turno parou no limite de tokens. Em «Fazer logo», a parte concluída do rascunho é aplicada; prima Continuar daqui para construir o resto.",
+ "ai.kept.cut_applied.tool_calls": "O turno parou no limite de chamadas de ferramentas. Em «Fazer logo», a parte concluída do rascunho é aplicada; prima Continuar daqui para construir o resto.",
+ "ai.kept.cut_applied.wall": "O turno parou no limite de tempo. Em «Fazer logo», a parte concluída do rascunho é aplicada; prima Continuar daqui para construir o resto.",
+ "ai.kept.discard": "Descartar",
+ "ai.kept.discard_tip": "Move o rascunho para a pasta _archive junto ao projeto. Nada é eliminado.",
+ "ai.kept.discarded": "O rascunho guardado foi movido para a pasta _archive junto ao projeto.",
+ "ai.kept.merge_opened": "O rascunho guardado está aberto na janela de fusão: verifique-o aí e aplique-o num só passo de anulação.",
+ "ai.kept.not_applied": "Não foi aplicado antes de o projeto ser fechado.",
+ "ai.kept.request": "Pedido: {text}",
+ "ai.kept.stopped": "O seu turno parou em {what}.",
+ "ai.kept.title": "Um rascunho de uma sessão anterior foi guardado com o projeto: {items} itens, {elements} alterações. {why}",
+ "ai.plan.omitted_why": "De {total} elementos, a pré-visualização desenha no máximo {max}; a moldura assinala onde estão os outros. Estão no rascunho e são construídos ao Aplicar. Não desenhados: {kinds}."
+}

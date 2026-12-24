@@ -3,5 +3,11 @@
  "fam_swap.tip": "Palitan ang pamilya kasama ang mga bahagi nito: nananatili ang host at puwesto ng elemento, sinusunod ng uri ang pangalan o laki. Isang hakbang ng undo.",
  "fam_swap.none_tip": "Walang ibang pamilya ng kategoryang ito na naka-load o nasa library",
  "fam_swap.lib": "library",
- "fam_swap.none": "walang pamilyang mapapalitan ang elementong ito"
+ "fam_swap.none": "walang pamilyang mapapalitan ang elementong ito",
+ "fam_swap.nest_new": "hindi pa naka-nest",
+ "fam_swap.nest_none_tip": "Walang ibang piyesa sa kategoryang ito na naka-nest, naka-load o built-in",
+ "fam_swap.nest_own": "{target} (ang elementong ito)",
+ "fam_swap.nest_reset": "Ibalik sa piyesa ng uri",
+ "fam_swap.nest_row": "Piyesa {name}",
+ "fam_swap.nest_tip": "Palitan ang naka-nest na piyesa sa elementong ito lang: mananatili ang uri at ibang elemento. Isang hakbang ng undo."
 }

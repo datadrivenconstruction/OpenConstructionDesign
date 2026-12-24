@@ -107,5 +107,10 @@
  "api.cmd.export_xlsx": "Kirjuta .xlsx-fail: töövihik, hinnang või loend",
  "api.cmd.save_project": "Salvesta avatud projekt",
   "api.cmd.list_clashes": "Põrkekontrollid ja rühmad",
-  "api.cmd.review_clashes": "Põrgete olek, vastutaja ja kommentaar"
+  "api.cmd.review_clashes": "Põrgete olek, vastutaja ja kommentaar",
+ "api.cmd.convert_coordinates": "Teisendage asukoht koordinaatsüsteemide vahel riiklike võrkude ja kõrgustega",
+ "api.cmd.journal_read": "Muudatuste logi: kes, millal, mida",
+ "api.cmd.run_modal_analysis": "Käivita modaalanalüüs",
+ "api.cmd.save_version": "Säilitage nimega versioon",
+ "api.cmd.site_context": "Krundi kontekst: naabrid ja kaardiandmed, kaugused, päikese- ja varjutunnid"
 }

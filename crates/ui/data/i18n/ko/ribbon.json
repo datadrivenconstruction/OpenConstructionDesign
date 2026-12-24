@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "변형"
+ "ribbon.split_tip": "변형",
+ "ribbon.pin": "빠른 실행 도구 모음에 추가",
+ "ribbon.pin_full": "빠른 실행 도구 모음이 가득 찼습니다(명령 {max}개). 먼저 하나를 제거하세요.",
+ "ribbon.types.door": "문 유형",
+ "ribbon.types.none": "이 프로젝트에는 아직 유형이 없습니다",
+ "ribbon.types.wall": "벽 유형",
+ "ribbon.types.window": "창 유형",
+ "ribbon.unpin": "빠른 실행 도구 모음에서 제거"
 }

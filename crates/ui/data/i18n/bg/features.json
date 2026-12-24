@@ -79,5 +79,9 @@
  "features.joint.revolute": "Въртяща",
  "features.joint.slider": "Плъзгаща",
  "features.joint.cylindrical": "Цилиндрична",
- "features.joint.ball": "Сферична"
+ "features.joint.ball": "Сферична",
+ "features.arg.n": "Номер на ръб (0 = най-дългият)",
+ "features.arg.r0": "Радиус в началото",
+ "features.arg.r1": "Радиус в края",
+ "features.kind.fillet_var": "Променливо закръгление"
 }

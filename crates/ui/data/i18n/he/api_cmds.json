@@ -106,6 +106,11 @@
  "api.cmd.export_pdf": "הדפסת הגיליונות ל-PDF בתיקיית הייצוא",
  "api.cmd.export_xlsx": "כתיבת קובץ .xlsx: חוברת עבודה, אומדן או טבלה",
  "api.cmd.save_project": "שמירת הפרויקט הפתוח",
-  "api.cmd.list_clashes": "רשימת בדיקות וקבוצות התנגשות",
-  "api.cmd.review_clashes": "קביעת מצב, אחראי והערה להתנגשויות"
+ "api.cmd.list_clashes": "רשימת בדיקות וקבוצות התנגשות",
+ "api.cmd.review_clashes": "קביעת מצב, אחראי והערה להתנגשויות",
+ "api.cmd.convert_coordinates": "המר מיקום בין מערכות קואורדינטות, כולל רשתות לאומיות וגבהים",
+ "api.cmd.journal_read": "יומן עריכה: מי, מתי, מה",
+ "api.cmd.run_modal_analysis": "הרץ ניתוח מודאלי",
+ "api.cmd.save_version": "שמור גרסה בעלת שם",
+ "api.cmd.site_context": "הקשר האתר: שכנים ונתוני מפה, המרחק אליהם, שעות שמש וצל"
 }

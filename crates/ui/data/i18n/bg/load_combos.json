@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "проверка от правоспособен инженер",
+ "combo.report.label": "Комбинация от натоварвания",
+ "combo.report.rule": "правило {rule}",
+ "combo.state.accidental": "Извънредна",
+ "combo.state.seismic": "Сеизмична",
+ "combo.state.sls_char": "Експлоатационна годност, характеристична",
+ "combo.state.sls_freq": "Експлоатационна годност, честа",
+ "combo.state.sls_qp": "Експлоатационна годност, квазипостоянна",
+ "combo.state.uls": "Крайно гранично състояние"
+}

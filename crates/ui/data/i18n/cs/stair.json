@@ -17,5 +17,6 @@
  "railing.select_host": "Vybrat nosný prvek",
  "railing.edge_gone": "Zábradlí ponechaná na místě, jejich hrana už neexistuje: {n}",
  "railing.length": "Délka",
- "stair.deleted_with": "s {n} nesenými zábradlími"
+ "stair.deleted_with": "s {n} nesenými zábradlími",
+ "stair.plan_up": "NAHORU"
 }

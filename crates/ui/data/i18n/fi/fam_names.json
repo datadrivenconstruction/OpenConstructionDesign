@@ -170,5 +170,6 @@
  "fam.type.span": "jänneväli",
  "fam.name.heat_generator": "Lämmönkehitin",
  "fam.name.cooling_cassette": "Jäähdytyskasetti",
- "fam.name.water_entry": "Veden syöttö"
+ "fam.name.water_entry": "Veden syöttö",
+ "fam.name.fire_water_entry": "Sammutusveden liittymä"
 }

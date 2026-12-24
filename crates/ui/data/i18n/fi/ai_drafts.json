@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Tarkista ja ota käyttöön",
+ "ai.kept.apply_tip": "Avaa luonnoksen yhdistämisikkunaan: näet jokaisen muutoksen ja mahdolliset ristiriidat myöhempien muokkausten kanssa ja otat sen käyttöön yhtenä kumoamisvaiheena.",
+ "ai.kept.cut_applied.cost": "Vuoro pysähtyi kustannusrajaan. ”Tee vain” -tilassa luonnoksen valmis osa otetaan käyttöön; nosta rajaa ja jatka rakentamista painamalla Jatka tästä.",
+ "ai.kept.cut_applied.other": "Vuoro pysähtyi rajaan. ”Tee vain” -tilassa luonnoksen valmis osa otetaan käyttöön; jatka rakentamista painamalla Jatka tästä.",
+ "ai.kept.cut_applied.tokens": "Vuoro pysähtyi tokenirajaan. ”Tee vain” -tilassa luonnoksen valmis osa otetaan käyttöön; jatka rakentamista painamalla Jatka tästä.",
+ "ai.kept.cut_applied.tool_calls": "Vuoro pysähtyi työkalukutsujen rajaan. ”Tee vain” -tilassa luonnoksen valmis osa otetaan käyttöön; jatka rakentamista painamalla Jatka tästä.",
+ "ai.kept.cut_applied.wall": "Vuoro pysähtyi aikarajaan. ”Tee vain” -tilassa luonnoksen valmis osa otetaan käyttöön; jatka rakentamista painamalla Jatka tästä.",
+ "ai.kept.discard": "Hylkää",
+ "ai.kept.discard_tip": "Siirtää luonnoksen projektin viereiseen _archive-kansioon. Mitään ei poisteta.",
+ "ai.kept.discarded": "Säilytetty luonnos siirrettiin projektin viereiseen _archive-kansioon.",
+ "ai.kept.merge_opened": "Säilytetty luonnos on auki yhdistämisikkunassa: tarkista se siellä ja ota käyttöön yhtenä kumoamisvaiheena.",
+ "ai.kept.not_applied": "Sitä ei otettu käyttöön ennen projektin sulkemista.",
+ "ai.kept.request": "Pyyntö: {text}",
+ "ai.kept.stopped": "Sen vuoro pysähtyi kohdassa {what}.",
+ "ai.kept.title": "Aiemman istunnon luonnos säilytettiin projektin mukana: {items} kohdetta, {elements} muutosta. {why}",
+ "ai.plan.omitted_why": "{total} elementistä esikatselu piirtää enintään {max}; kehys näyttää, missä muut ovat. Ne ovat luonnoksessa ja rakennetaan, kun otat sen käyttöön. Ei piirretty: {kinds}."
+}

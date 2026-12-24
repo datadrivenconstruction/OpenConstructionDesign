@@ -40,5 +40,7 @@
  "click.tip.mixed": "Odabrani elementi ({n}) imaju različite vrijednosti. Vrijednost upisana ovdje upisuje se u sve njih; prazno polje ništa ne mijenja.",
  "click.tip.one": "Upišite vrijednost: model je prikazuje dok tipkate. Enter ili Tab je zadržava kao jedan korak poništavanja, Esc je poništava.",
  "click.tip.type": "Drugi tip za svih {n} odabranih, kao jedan korak poništavanja.",
- "click.type": "Tip"
+ "click.type": "Tip",
+ "click.f.host": "Domaćin",
+ "click.f.location": "Linija postavljanja"
 }

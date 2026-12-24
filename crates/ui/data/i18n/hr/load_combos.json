@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "provjera ovlaštenog inženjera",
+ "combo.report.label": "Kombinacija opterećenja",
+ "combo.report.rule": "pravilo {rule}",
+ "combo.state.accidental": "Izvanredna",
+ "combo.state.seismic": "Potresna",
+ "combo.state.sls_char": "Uporabljivost, karakteristična",
+ "combo.state.sls_freq": "Uporabljivost, česta",
+ "combo.state.sls_qp": "Uporabljivost, nazovistalna",
+ "combo.state.uls": "Granično stanje nosivosti"
+}

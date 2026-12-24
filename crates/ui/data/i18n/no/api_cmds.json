@@ -106,6 +106,11 @@
  "api.cmd.export_pdf": "Skriv ut arkene til en PDF i eksportmappen",
  "api.cmd.export_xlsx": "Skriv en .xlsx-fil: arbeidsbok, overslag eller liste",
  "api.cmd.save_project": "Lagre det åpne prosjektet",
-  "api.cmd.list_clashes": "Vis kollisjonstester og grupper",
-  "api.cmd.review_clashes": "Sett status, ansvarlig og kommentar"
+ "api.cmd.list_clashes": "Vis kollisjonstester og grupper",
+ "api.cmd.review_clashes": "Sett status, ansvarlig og kommentar",
+ "api.cmd.convert_coordinates": "Regn om en posisjon mellom koordinatsystemer, med nasjonale rutenett og høyder",
+ "api.cmd.journal_read": "Endringslogg: hvem, når, hva",
+ "api.cmd.run_modal_analysis": "Kjør modalanalyse",
+ "api.cmd.save_version": "Behold en navngitt versjon",
+ "api.cmd.site_context": "Tomtekontekst: naboer og kartdata, avstander, sol- og skyggetimer"
 }
