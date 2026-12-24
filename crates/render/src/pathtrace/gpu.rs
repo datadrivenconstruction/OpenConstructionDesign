@@ -354,6 +354,7 @@ mod tests {
     }
 
     /// The still frames the model where the normal view draws it, in perspective and parallel.
+    /// The control: the same measure turns red for a still with another lens or aimed beside.
     #[test]
     fn framing_matches_the_normal_view() {
         use crate::headless::{render_rgba, Look};
@@ -367,23 +368,38 @@ mod tests {
             let look = Look { quality: crate::Quality::Off, ..Look::default() };
             let full = render_rgba(&scene, &cam, (w, h), &look).unwrap();
             let none = render_rgba(&crate::Scene::new(vec![]), &cam, (w, h), &look).unwrap();
-            let f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, crate::pathtrace::Sky::uniform(1.0));
-            let (mut both, mut either, mut seen) = (0, 0, [0, 0]);
-            for y in 0..h {
-                for x in 0..w {
-                    let sx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
-                    let sy = 1.0 - (y as f32 + 0.5) / h as f32 * 2.0;
-                    let d = (Vec3::from(f.fwd) + Vec3::from(f.right) * sx + Vec3::from(f.up) * sy).normalize();
-                    let traced = sc.closest(Vec3::from(f.eye), d, f32::INFINITY).is_some();
-                    let i = (y * w + x) as usize * 4;
-                    let drawn = full.rgba[i..i + 3] != none.rgba[i..i + 3];
-                    seen = [seen[0] + usize::from(traced), seen[1] + usize::from(drawn)];
-                    both += usize::from(traced && drawn);
-                    either += usize::from(traced || drawn);
+            // model pixels of both pictures, and of either
+            let agree = |pt: &PtCamera| {
+                let f = Frame::new(pt, w, h, 1, crate::pathtrace::Sky::uniform(1.0));
+                let (mut both, mut either) = (0, 0);
+                for y in 0..h {
+                    for x in 0..w {
+                        let sx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
+                        let sy = 1.0 - (y as f32 + 0.5) / h as f32 * 2.0;
+                        let d = (Vec3::from(f.fwd) + Vec3::from(f.right) * sx + Vec3::from(f.up) * sy).normalize();
+                        let traced = sc.closest(Vec3::from(f.eye), d, f32::INFINITY).is_some();
+                        let i = (y * w + x) as usize * 4;
+                        let drawn = full.rgba[i..i + 3] != none.rgba[i..i + 3];
+                        both += usize::from(traced && drawn);
+                        either += usize::from(traced || drawn);
+                    }
                 }
-            }
+                (both, either)
+            };
+            let right = PtCamera::from_orbit(&cam);
+            let (both, either) = agree(&right);
             assert!(either > 100, "ortho {ortho}: only {either} model pixels");
-            assert!(both * 100 > either * 80, "ortho {ortho}: {both} of {either} model pixels agree, traced and drawn {seen:?}");
+            assert!(both * 100 > either * 80, "ortho {ortho}: {both} of {either} model pixels agree");
+            let side = (right.target - right.eye).cross(right.up).normalize() * 0.5;
+            let wrong = [
+                ("lens", PtCamera { fov_y: right.fov_y * 1.3, ..right }),
+                ("aim", PtCamera { eye: right.eye + side, target: right.target + side, ..right }),
+            ];
+            for (name, pt) in wrong {
+                let (both, either) = agree(&pt);
+                let _ = std::io::Write::write_fmt(&mut std::io::stdout(), format_args!("CONTROL {name}, ortho {ortho}: {both} of {either}\n"));
+                assert!(both * 100 <= either * 80, "ortho {ortho}: a wrong {name} still passes, {both} of {either}");
+            }
         }
     }
 
