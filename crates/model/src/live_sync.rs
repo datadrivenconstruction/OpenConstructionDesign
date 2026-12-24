@@ -236,6 +236,12 @@ pub(super) struct Sync {
     pub broken: Option<String>,
 }
 
+impl Sync {
+    pub(super) fn new(on: bool, id: Identity) -> Sync {
+        Sync { on, id, ..Sync::default() }
+    }
+}
+
 impl Peer {
     /// Whether ordinary edits travel in this session.
     pub fn shares_edits(&self) -> bool {

@@ -165,7 +165,7 @@ impl Peer {
             undo_sent: Vec::new(),
             welcomed: false,
             lost_link: false,
-            sync: sync::Sync { on: id.is_some(), id: i, ..Default::default() },
+            sync: sync::Sync::new(id.is_some(), i),
             url: url.into(),
             token: token.into(),
         };
