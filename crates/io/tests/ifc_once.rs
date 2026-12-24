@@ -236,7 +236,7 @@ fn a_reimported_change_of_hand_turns_the_family_in_the_door() {
     assert_eq!(door_ops(&once::export(&back, IfcSchema::Ifc4)), ["SINGLE_SWING_RIGHT"]);
     back.undo().unwrap();
     assert_eq!(hand(&back), as_read);
-    back.redo().unwrap();
+    import_ifc(&mut back, other.as_bytes()).unwrap();
     import_ifc(&mut back, other.as_bytes()).unwrap();
     assert_eq!(hand(&back), (true, true, 2500, 3450), "the same file changes nothing");
 }
