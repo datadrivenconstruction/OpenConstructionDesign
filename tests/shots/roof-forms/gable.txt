@@ -1,4 +1,4 @@
-# a house under a gable roof: walls with windows and joined corners, for before/after pictures of the wall tops
+# a house under a gable roof: walls drawn taller than the roof, with windows and joined corners, for before/after pictures of the wall tops
 size 1200x850
 ai-demo file:tests/shots/roof-forms/gable.json
 ai-apply

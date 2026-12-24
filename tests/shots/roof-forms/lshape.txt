@@ -1,4 +1,4 @@
-# an L-shaped house under a roof with two gables: walls with windows and joined corners, for before/after pictures of the wall tops
+# an L-shaped house under a roof with two gables: walls drawn taller than the roof, with windows and joined corners, for before/after pictures of the wall tops
 size 1200x850
 ai-demo file:tests/shots/roof-forms/lshape.json
 ai-apply
