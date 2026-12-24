@@ -2259,6 +2259,60 @@ fn sync_ducts(
     net::sync(cx, out, sy, net::Net { at, circuits: 0..0, build, what: "ducts", whole: None })
 }
 
+/// The devices water, power or fire protection serves: those that stand, by the component each
+/// is, and those a revision does not bring back, by the component each was.
+type Served = (BTreeMap<project::DeviceAt, i64>, BTreeMap<project::DeviceAt, Option<i64>>);
+
+fn served_devices(cx: &CompileCx<'_>, sy: &Sync, p: &GProject) -> Result<Served, PlanError> {
+    let (sv, fire) = (&p.services, &p.fire);
+    let mut all: BTreeSet<project::DeviceAt> = sv.links.iter().map(|l| (l.storey, l.fixture)).collect();
+    all.extend(sv.circuits.iter().flat_map(|c| c.devices.iter().map(|d| (d.0, d.1)).chain([c.board])));
+    let heads = fire.links.iter().chain(fire.standpipes.iter().flat_map(|s| &s.links));
+    all.extend(heads.map(|l| (l.storey, l.fixture)));
+    let (mut placed, mut gone) = (BTreeMap::new(), BTreeMap::new());
+    for d in all {
+        let rel = slots::fixture_base(slots::storey_block(d.0, p.basements.len())) + d.1 as u32;
+        if let Some(&id) = cx.slots.get(&(sy.slot0 + rel)) {
+            placed.insert(d, id);
+            continue;
+        }
+        // its wall was deleted by hand: the device may stand all the same
+        let was = sy.recs.get(&rel);
+        match was {
+            Some(r) if row_hash(&cx.ed.model, &r.table, r.id)?.is_some() => {
+                placed.insert(d, r.id);
+            }
+            // a first build places every device: there the lookup refuses
+            None if sy.prev.recs.is_empty() => {}
+            _ => {
+                gone.insert(d, was.map(|r| r.id));
+            }
+        }
+    }
+    Ok((placed, gone))
+}
+
+/// Says with each device that is not brought back what is left out along with it.
+fn name_unserved(
+    cx: &mut CompileCx<'_>,
+    gone: &BTreeMap<project::DeviceAt, Option<i64>>,
+    w: &project::WithoutDevices,
+) {
+    let capped = if w.capped.is_empty() { "" } else { " (some could only be capped there)" };
+    for (at, id) in gone {
+        let Some(id) = *id else { continue };
+        let mut more = format!("no pipe or cable is built to it{capped}");
+        let circuits: Vec<&str> = w.circuits.iter().filter(|c| c.0 == *at).map(|c| c.1.as_str()).collect();
+        if !circuits.is_empty() {
+            more.push_str(&format!("; circuits left out: {}", circuits.join(", ")));
+        }
+        match cx.skips.iter_mut().find(|s| s.cat == "comp" && s.id == id) {
+            Some(s) => s.why.push_str(&format!("; {more}")),
+            None => skip(cx, "comp", id, &format!("not brought back: {more}")),
+        }
+    }
+}
+
 /// Water and drainage, then power and circuits: two network builds, so a change to one
 /// keeps the other's references.
 fn sync_services(
@@ -2270,8 +2324,13 @@ fn sync_services(
 ) -> Result<(), PlanError> {
     use ddc_gen::project::{CircuitUse, GRun, SvcSys};
     use ddc_model::{CircuitDevice, CircuitKind, CircuitSpec, MepBuild, RunSpec, SysRef};
+    let (placed, gone) = served_devices(cx, sy, p)?;
+    let without = (!gone.is_empty()).then(|| project::without_devices(p, &gone.keys().copied().collect()));
+    if let Some(w) = &without {
+        name_unserved(cx, &gone, w);
+    }
+    let p = without.as_ref().map_or(p, |w| &w.project);
     let sv = &p.services;
-    let slot0 = sy.slot0;
     let base = elevation_of(cx, levels[0])?;
     let name = |i: usize| -> Result<String, PlanError> {
         sv.names
@@ -2279,9 +2338,8 @@ fn sync_services(
             .cloned()
             .ok_or_else(|| PlanError(format!("the services name no system {i}")))
     };
-    let comp = |cx: &CompileCx<'_>, storey: usize, fixture: usize| -> Result<i64, PlanError> {
-        let rel = slots::fixture_base(slots::storey_block(storey, p.basements.len())) + fixture as u32;
-        cx.slots.get(&(slot0 + rel)).copied().ok_or_else(|| {
+    let comp = |storey: usize, fixture: usize| -> Result<i64, PlanError> {
+        placed.get(&(storey, fixture)).copied().ok_or_else(|| {
             PlanError(format!("service fixture {fixture} of storey {storey} was not placed"))
         })
     };
@@ -2309,7 +2367,7 @@ fn sync_services(
         build.runs.push((widx(r.sys), run_spec(r)?));
     }
     for l in sv.links.iter().filter(|l| l.sys != SvcSys::Power) {
-        let c = comp(cx, l.storey, l.fixture)?;
+        let c = comp(l.storey, l.fixture)?;
         build.links.push((c, l.connector.to_string(), widx(l.sys)));
     }
     sync_mep(cx, out, sy, [slots::WATER, slots::CIRCUITS], build)?;
@@ -2319,7 +2377,7 @@ fn sync_services(
         build.runs.push((SysRef::New(0), run_spec(r)?));
     }
     for l in sv.links.iter().filter(|l| l.sys == SvcSys::Power) {
-        let c = comp(cx, l.storey, l.fixture)?;
+        let c = comp(l.storey, l.fixture)?;
         build.links.push((c, l.connector.to_string(), SysRef::New(0)));
     }
     let standard = cx.ed.model.elec_standard()?;
@@ -2335,13 +2393,13 @@ fn sync_services(
             .iter()
             .map(|d| {
                 Ok(CircuitDevice {
-                    comp: comp(cx, d.0, d.1)?,
+                    comp: comp(d.0, d.1)?,
                     connector: d.2.to_string(),
                     load: None,
                 })
             })
             .collect::<Result<Vec<_>, PlanError>>()?;
-        let mut spec = CircuitSpec::new(comp(cx, c.board.0, c.board.1)?, kind, devices);
+        let mut spec = CircuitSpec::new(comp(c.board.0, c.board.1)?, kind, devices);
         spec.name = c.name.clone();
         spec.number = c.number;
         if c.poles == 3 {
@@ -2386,7 +2444,7 @@ fn sync_services(
         build.runs.push((SysRef::New(0), run_spec(&r.run)?));
     }
     for l in &fire.links {
-        let c = comp(cx, l.storey, l.fixture)?;
+        let c = comp(l.storey, l.fixture)?;
         build.links.push((c, l.connector.to_string(), SysRef::New(0)));
     }
     sync_mep(cx, out, sy, [slots::SPRINKLER, slots::CIRCUITS], build)?;
@@ -2399,7 +2457,7 @@ fn sync_services(
             build.runs.push((SysRef::New(i), run_spec(&r.run)?));
         }
         for l in &sp.links {
-            let c = comp(cx, l.storey, l.fixture)?;
+            let c = comp(l.storey, l.fixture)?;
             build.links.push((c, l.connector.to_string(), SysRef::New(i)));
         }
     }

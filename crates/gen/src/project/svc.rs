@@ -26,7 +26,7 @@ pub(crate) fn slab() -> f64 {
 }
 /// Model joint tolerance and connector tolerance.
 pub(crate) const TOL: f64 = 1e-3;
-const PORT_TOL: f64 = 5e-3;
+pub(crate) const PORT_TOL: f64 = 5e-3;
 /// Least gap between two runs, or a run and anything else, m.
 pub(crate) fn gap() -> f64 {
     rule("services.gap")
