@@ -8624,3 +8624,37 @@ fn render_labels_never_break_inside_a_word() {
         }
     }
 }
+
+/// The view rows of Properties read whole in German, in the compact panel and the usual one.
+#[test]
+fn view_labels_are_whole_in_german() {
+    for panel in [crate::shell::fold::PROPS_COMPACT_W, crate::ui_kit::PROPS_W] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ctx = font_ctx();
+        let mut texts = vec![];
+        crate::with_test_locale(Lang::De, || {
+            for _ in 0..3 {
+                let out = ctx.run(Default::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.set_max_width(panel - 2.0 * ddc_ui::theme::space::MD);
+                        let shown = crate::view_props::Shown { px_per_m: Some(50.0), section_box: false };
+                        crate::view_props::panel(ui, &mut ed, ddc_model::ViewKey::ThreeD, &shown);
+                    });
+                });
+                texts = out.shapes;
+            }
+        });
+        let want = crate::tr_in(Lang::De, "view_props.template", &[]);
+        let whole = |s: &egui::Shape| matches!(s, egui::Shape::Text(t) if t.galley.text() == want && !t.galley.elided);
+        let mut all = vec![];
+        texts.iter().for_each(|c| flat(&c.shape, &mut all));
+        assert!(all.iter().any(|s| whole(s)), "panel {panel}: no whole {want:?}");
+    }
+}
+
+fn flat<'a>(s: &'a egui::Shape, out: &mut Vec<&'a egui::Shape>) {
+    match s {
+        egui::Shape::Vec(v) => v.iter().for_each(|s| flat(s, out)),
+        s => out.push(s),
+    }
+}

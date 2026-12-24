@@ -179,98 +179,101 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
     let mut patch = Patch::default();
     let mut act = None;
     let th = ddc_ui::theme::of(ui.ctx());
-    ui_kit::props(ui, "view_props", |ui| {
-        if let Some(s) = p.scale {
-            let mut list: Vec<f64> = SCALES.to_vec();
-            if !list.iter().any(|x| (x - s).abs() < 1e-9) {
-                list.push(s);
-                list.sort_by(f64::total_cmp);
-            }
-            let labels: Vec<String> = list.iter().map(|x| format!("1:{}", x.round() as u64)).collect();
-            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-            let mut i = list.iter().position(|x| (x - s).abs() < 1e-9).unwrap_or(0);
-            let r = ui_kit::kv_dropdown(ui, &tr("view_props.scale"), "view_props.scale", &mut i, &refs);
-            r.on_hover_text(tr("view_props.scale_tip"));
-            if (list[i] - s).abs() > 1e-9 {
-                patch.scale = Some(list[i]);
-            }
-            if let Some(px) = shown.px_per_m {
-                ui_kit::kv(ui, &tr("view_props.zoom"), format!("{} %", zoom_pct(s, px)));
-            }
-        }
-        let detail_name = |d: DetailLevel| tr(&format!("view_gfx.detail.{}", d.key()));
-        if lock(TemplateField::Detail) {
-            ui_kit::kv(ui, &tr("view_props.detail"), tmpl(detail_name(p.detail)));
-        } else {
-            let labels: Vec<String> = DetailLevel::ALL.iter().map(|d| detail_name(*d)).collect();
-            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-            let mut i = DetailLevel::ALL.iter().position(|d| *d == p.detail).unwrap_or(1);
-            ui_kit::kv_dropdown(ui, &tr("view_props.detail"), "view_props.detail", &mut i, &refs);
-            if DetailLevel::ALL[i] != p.detail {
-                patch.detail = Some(DetailLevel::ALL[i]);
-            }
-        }
-        if let Some(r) = p.range {
-            let un = crate::units::unit_label(u);
-            let rows = [("view_props.cut", r.cut, 0), ("view_range.bottom", r.bottom, 1), ("view_range.depth", r.depth, 2)];
-            for (k, val, n) in rows {
-                if lock(TemplateField::ViewRange) {
-                    ui_kit::kv(ui, &tr(k), tmpl(crate::units::display_length(val, u)));
-                    continue;
+    // long labels wrap instead of being cut
+    ui_kit::wrapping_keys(|| {
+        ui_kit::props(ui, "view_props", |ui| {
+            if let Some(s) = p.scale {
+                let mut list: Vec<f64> = SCALES.to_vec();
+                if !list.iter().any(|x| (x - s).abs() < 1e-9) {
+                    list.push(s);
+                    list.sort_by(f64::total_cmp);
                 }
-                let mut x = val;
-                let salt = egui::Id::new(("view_props.range", v, n));
-                let (lo, hi) = if n == 2 { (0.0, 100.0) } else { (-100.0, 100.0) };
-                if ui_kit::kv_field(ui, salt, &tr(k), &mut x, ui_kit::NumKind::Len(u), lo, hi, un) {
-                    match n {
-                        0 => patch.cut = Some(x),
-                        1 => patch.bottom = Some(x),
-                        _ => patch.depth = Some(x),
+                let labels: Vec<String> = list.iter().map(|x| format!("1:{}", x.round() as u64)).collect();
+                let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+                let mut i = list.iter().position(|x| (x - s).abs() < 1e-9).unwrap_or(0);
+                let r = ui_kit::kv_dropdown(ui, &tr("view_props.scale"), "view_props.scale", &mut i, &refs);
+                r.on_hover_text(tr("view_props.scale_tip"));
+                if (list[i] - s).abs() > 1e-9 {
+                    patch.scale = Some(list[i]);
+                }
+                if let Some(px) = shown.px_per_m {
+                    ui_kit::kv(ui, &tr("view_props.zoom"), format!("{} %", zoom_pct(s, px)));
+                }
+            }
+            let detail_name = |d: DetailLevel| tr(&format!("view_gfx.detail.{}", d.key()));
+            if lock(TemplateField::Detail) {
+                ui_kit::kv(ui, &tr("view_props.detail"), tmpl(detail_name(p.detail)));
+            } else {
+                let labels: Vec<String> = DetailLevel::ALL.iter().map(|d| detail_name(*d)).collect();
+                let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+                let mut i = DetailLevel::ALL.iter().position(|d| *d == p.detail).unwrap_or(1);
+                ui_kit::kv_dropdown(ui, &tr("view_props.detail"), "view_props.detail", &mut i, &refs);
+                if DetailLevel::ALL[i] != p.detail {
+                    patch.detail = Some(DetailLevel::ALL[i]);
+                }
+            }
+            if let Some(r) = p.range {
+                let un = crate::units::unit_label(u);
+                let rows = [("view_props.cut", r.cut, 0), ("view_range.bottom", r.bottom, 1), ("view_range.depth", r.depth, 2)];
+                for (k, val, n) in rows {
+                    if lock(TemplateField::ViewRange) {
+                        ui_kit::kv(ui, &tr(k), tmpl(crate::units::display_length(val, u)));
+                        continue;
+                    }
+                    let mut x = val;
+                    let salt = egui::Id::new(("view_props.range", v, n));
+                    let (lo, hi) = if n == 2 { (0.0, 100.0) } else { (-100.0, 100.0) };
+                    if ui_kit::kv_field(ui, salt, &tr(k), &mut x, ui_kit::NumKind::Len(u), lo, hi, un) {
+                        match n {
+                            0 => patch.cut = Some(x),
+                            1 => patch.bottom = Some(x),
+                            _ => patch.depth = Some(x),
+                        }
                     }
                 }
             }
-        }
-        match (&p.section, v) {
-            (Some(s), _) => {
-                let mut on = s.far_clip;
-                let label = tr("view_props.far_clip");
-                let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ddc_ui::widgets::checkbox(ui, &th, &mut on, &label));
-                r.on_hover_text(tr("view_props.far_clip_tip"));
-                if on != s.far_clip {
-                    patch.far_clip = Some(on);
+            match (&p.section, v) {
+                (Some(s), _) => {
+                    let mut on = s.far_clip;
+                    let label = tr("view_props.far_clip");
+                    let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ddc_ui::widgets::checkbox(ui, &th, &mut on, &label));
+                    r.on_hover_text(tr("view_props.far_clip_tip"));
+                    if on != s.far_clip {
+                        patch.far_clip = Some(on);
+                    }
+                    let mut d = s.depth;
+                    let salt = egui::Id::new(("view_props.far_depth", v));
+                    let un = crate::units::unit_label(u);
+                    if ui_kit::kv_field(ui, salt, &tr("view_props.far_depth"), &mut d, ui_kit::NumKind::Len(u), 0.1, 1000.0, un) {
+                        patch.far_depth = Some(d);
+                    }
                 }
-                let mut d = s.depth;
-                let salt = egui::Id::new(("view_props.far_depth", v));
-                let un = crate::units::unit_label(u);
-                if ui_kit::kv_field(ui, salt, &tr("view_props.far_depth"), &mut d, ui_kit::NumKind::Len(u), 0.1, 1000.0, un) {
-                    patch.far_depth = Some(d);
+                (None, ViewKey::ThreeD) => {
+                    let mut on = shown.section_box;
+                    let label = tr("view_props.section_box_label");
+                    let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ddc_ui::widgets::checkbox(ui, &th, &mut on, &label));
+                    r.on_hover_text(tr("view_props.section_box_tip"));
+                    if on != shown.section_box {
+                        act = Some(Act::SectionBox);
+                    }
+                }
+                _ => {
+                    let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.label(tr("view_props.crop_none")));
+                    r.on_hover_text(tr("view_props.crop_plan_tip"));
                 }
             }
-            (None, ViewKey::ThreeD) => {
-                let mut on = shown.section_box;
-                let label = tr("view_props.section_box_label");
-                let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ddc_ui::widgets::checkbox(ui, &th, &mut on, &label));
-                r.on_hover_text(tr("view_props.section_box_tip"));
-                if on != shown.section_box {
-                    act = Some(Act::SectionBox);
-                }
+            let templates = ed.model.view_templates().unwrap_or_default();
+            let mut labels = vec![tr("view_props.template_none")];
+            labels.extend(templates.iter().map(|t| t.name.clone()));
+            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            let mut i = p.template.and_then(|id| templates.iter().position(|t| t.id == id)).map_or(0, |k| k + 1);
+            let r = ui_kit::kv_dropdown(ui, &tr("view_props.template"), "view_props.template", &mut i, &refs);
+            r.on_hover_text(tr("view_props.template_tip"));
+            let picked = (i > 0).then(|| templates[i - 1].id);
+            if picked != p.template {
+                patch.template = Some(picked);
             }
-            _ => {
-                let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.label(tr("view_props.crop_none")));
-                r.on_hover_text(tr("view_props.crop_plan_tip"));
-            }
-        }
-        let templates = ed.model.view_templates().unwrap_or_default();
-        let mut labels = vec![tr("view_props.template_none")];
-        labels.extend(templates.iter().map(|t| t.name.clone()));
-        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        let mut i = p.template.and_then(|id| templates.iter().position(|t| t.id == id)).map_or(0, |k| k + 1);
-        let r = ui_kit::kv_dropdown(ui, &tr("view_props.template"), "view_props.template", &mut i, &refs);
-        r.on_hover_text(tr("view_props.template_tip"));
-        let picked = (i > 0).then(|| templates[i - 1].id);
-        if picked != p.template {
-            patch.template = Some(picked);
-        }
+        });
     });
     let (label, desc) = (tr("view_props.fit_label"), tr("cmd.view.zoom_fit.desc"));
     let fit = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&desc, "ZF, Ctrl+0");
