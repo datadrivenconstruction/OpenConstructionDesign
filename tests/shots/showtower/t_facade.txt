@@ -8,7 +8,7 @@ run view.gfx_quality
 run ui.clean_screen
 frames 6
 sky evening
-render reset preset=final sun=235/22 focal=75 vertical=on softness=2 ao_strength=1.3 haze_distance=0 ssr=on
+render reset preset=final sun=235/22 focal=75 vertical=on softness=2 ao_strength=1.3 ssr=on
 cam -68,-92,24 -12,-12,28
-frames 60
+frames 40
 shot facade.png

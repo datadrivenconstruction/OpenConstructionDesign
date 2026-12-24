@@ -8,7 +8,7 @@ run view.gfx_quality
 run ui.clean_screen
 frames 6
 sky overcast
-render reset preset=final focal=28 vertical=off ao_strength=1.3 haze_distance=0 ev=0.3 ssr=on
+render reset preset=final focal=28 vertical=off ao_strength=1.3 ev=0.3 ssr=on
 cam -31,-31,1.7 -12,-10,34
-frames 60
+frames 40
 shot worm.png

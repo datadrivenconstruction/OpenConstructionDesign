@@ -8,7 +8,7 @@ run view.gfx_quality
 run ui.clean_screen
 frames 6
 sky morning
-render reset preset=final sun=215/28 focal=32 vertical=on softness=2 ao_strength=1.2 haze_distance=0 ssr=on
+render reset preset=final sun=215/28 focal=32 vertical=on softness=2 ao_strength=1.2 ssr=on
 cam -36,-58,5 -2,-14,9
-frames 60
+frames 40
 shot entrance.png
