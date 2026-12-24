@@ -79,27 +79,17 @@ fn walk(j: &mut J) {
             let unit = o.get("unit").and_then(J::as_str).map(str::to_owned);
             if let Some(unit) = unit {
                 let is_len = len(0.0, &unit).is_some();
-                let new_unit = if is_len {
-                    len(0.0, &unit).map(|(_, u)| u)
-                } else {
-                    angle(0.0, &unit).map(|(_, u)| u)
-                };
-                if let Some(new_unit) = new_unit {
-                    // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)
-                    for k in ["v", "x", "y", "z"] {
-                        let Some(x) = o.get(k).and_then(J::as_f64) else {
-                            continue;
-                        };
-                        let q = if is_len {
-                            len(x, &unit)
-                        } else {
-                            angle(x, &unit)
-                        };
-                        if let Some((q, _)) = q {
-                            o.insert(k.into(), J::from(q));
-                        }
+                // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)
+                for k in ["v", "x", "y", "z"] {
+                    let Some(x) = o.get(k).and_then(J::as_f64) else {
+                        continue;
+                    };
+                    // the unit is the one this value moved to: a radian value may go to degrees
+                    let q = if is_len { len(x, &unit) } else { angle(x, &unit) };
+                    if let Some((q, new_unit)) = q {
+                        o.insert(k.into(), J::from(q));
+                        o.insert("unit".into(), J::from(new_unit));
                     }
-                    o.insert("unit".into(), J::from(new_unit));
                 }
             }
             o.values_mut().for_each(walk);
@@ -147,6 +137,17 @@ mod tests {
         assert_eq!(j["w"]["v"], 150.0);
         assert_eq!(j["count"], 3.000_000_04);
         assert_eq!(j["dir"]["x"], 0.700_000_04);
+    }
+
+    #[test]
+    fn a_radian_value_keeps_its_angle() {
+        for deg in [1.0, 20.0, 30.0, 90.0, 360.0, -45.0] {
+            let r = f64::to_radians(deg);
+            let mut j = serde_json::to_value(crate::Angle::rad(r)).unwrap();
+            walk(&mut j);
+            let a: crate::Angle = serde_json::from_value(j).unwrap();
+            assert!((a.to_rad() - r).abs() < 1e-9, "{deg}: {a:?}");
+        }
     }
 
     #[test]

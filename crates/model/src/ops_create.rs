@@ -12,7 +12,7 @@ use rusqlite::Connection;
 use super::set::{flag_of, len, opt_len, positive_len};
 use super::{along_host, at_point, bad_value, el_name, level_row, resolve_as, unsupported, Fail, Run, EPS};
 use crate::{
-    ColumnSpec, CompHost, CompSpec, DoorWindowTypeSpec, MepDomain, MepSection, MepShape, Model, OpeningSpec, RoofKind,
+    ColumnSpec, CompHost, CompSpec, DoorWindowTypeSpec, LayerSpec, MepDomain, MepSection, MepShape, Model, OpeningSpec, RoofKind,
     RoofSpec, RoomSpec, RunSpec, SlabSpec, Swing,
 };
 
@@ -201,7 +201,7 @@ fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
     };
     let slab_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
-        None => first_row(&m.db, "slab_type", "slab type")?,
+        None => default_slab_type(m)?,
     };
     let id = m.add_slab(&SlabSpec { level: lv, slab_type, offset: offset.to_m(), outer, holes })?;
     run.made(slot, Cat::Slab, id);
@@ -357,7 +357,7 @@ fn roof_spec(m: &mut Model, run: &mut Run, el: &NewEl) -> Result<RoofSpec, Fail>
     }
     let slab_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
-        None => first_row(&m.db, "slab_type", "slab type")?,
+        None => default_slab_type(m)?,
     };
     let spec = RoofSpec {
         level: lv,
@@ -422,6 +422,15 @@ fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
     let id = m.add_column(&spec)?;
     run.made(slot, Cat::Column, id);
     Ok(())
+}
+
+/// The oldest slab type; a model without one gets a plain concrete slab to build with.
+fn default_slab_type(m: &mut Model) -> Result<i64, Fail> {
+    let id: Option<i64> = m.db.query_row("SELECT min(id) FROM slab_type", [], |r| r.get(0))?;
+    match id {
+        Some(id) => Ok(id),
+        None => Ok(m.add_slab_type("Slab 200", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }])?),
+    }
 }
 
 /// Default type when the op names none: the oldest row of the table.
