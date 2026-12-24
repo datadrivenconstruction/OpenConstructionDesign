@@ -8,6 +8,8 @@ pub mod check;
 mod rpc;
 mod server;
 pub mod stdio;
+// a blocking TCP client: the browser has neither sockets nor sleep
+#[cfg(not(target_arch = "wasm32"))]
 pub mod test_client;
 pub mod tools;
 mod wire;
