@@ -474,7 +474,7 @@ fn hint_wrapped(
         return None;
     }
     let font = ddc_ui::theme::of(ctx).font(ddc_ui::theme::Role::Body);
-    let size_of = |t: &str| ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::WHITE).size());
+    let size_of = |t: &str| ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size());
     let text = ddc_ui::rtl::display_wrapped(logical, rtl, room - 2.0 * edge, |t| size_of(t).x);
     let size = size_of(&text) + egui::Vec2::splat(2.0 * edge);
     let corner = egui::pos2(view.right() - space::SM, bottom);
