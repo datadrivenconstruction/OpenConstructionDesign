@@ -16,8 +16,8 @@
 @group(0) @binding(3) var leaf_tex: texture_2d_array<f32>;
 @group(0) @binding(4) var leaf_smp: sampler;
 
-// packed vertex: 16 bits per axis from the offset of its body and the number of its normal;
-// element, tag, offset, high bits of wide bodies and normals are in the table of the run (`vpack.rs`), chunk origin and
+// packed vertex: 16 bits per axis inside the cluster of its body and the number of its normal;
+// element, tag, cluster and normals are in the table of the run (`vpack.rs`), chunk origin and
 // step in the placement row; the normal is an octahedron, for a triangle that of the provoking
 // vertex (flat)
 struct VIn {
@@ -78,17 +78,10 @@ fn read_vertex(vid: u32, q: vec4<u32>) -> Vx {
         r += 1u;
     }
     let rec = vt(head.x + r * 2u);
-    let off = vt(head.x + r * 2u + 1u);
+    let off = vt(head.x + r * 2u + 1u).xyz;
     let n = vt(head.y + q.w / 4u)[q.w % 4u];
     let s = vec2<i32>(i32(n << 16u) >> 16u, i32(n) >> 16u);
-    var pos = off.xyz + q.xyz * rec.w;
-    // a body too wide for 16 bits: the high 5 bits per axis, one half word a vertex (`vpack.rs`)
-    if (rec.w == 0u) {
-        let h = off.w + vid;
-        let high = vt(h / 8u)[(h / 2u) % 4u] >> ((h % 2u) * 16u);
-        pos = q.xyz | ((vec3<u32>(high, high >> 5u, high >> 10u) & vec3<u32>(31u)) << vec3<u32>(16u));
-    }
-    let p = vec3<f32>(pos);
+    let p = vec3<f32>(off + (q.xyz << vec3<u32>(rec.w)));
     return Vx(p, max(vec2<f32>(s) / 32767.0, vec2<f32>(-1.0)), rec.y, rec.z);
 }
 
