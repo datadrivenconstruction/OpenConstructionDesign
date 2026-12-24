@@ -721,3 +721,24 @@ fn a_new_opening_goes_into_a_hand_wall_only_where_it_fits() {
     assert!(recs.contains_key(&900_002), "{skips:?}");
     assert!(skips.iter().any(|s| s.starts_with(&format!("wall {wall}: ")) && s.contains("left out")), "{skips:?}");
 }
+
+#[test]
+fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
+    let mut ed = editor();
+    house(&mut ed, 3.0);
+    let prev = load(&ed.model, "P1").unwrap().recs;
+    let on = |id: i64| ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
+    let openings: Vec<(u32, i64, i64)> = prev.iter().filter(|(_, r)| r.table == "opening").map(|(rel, r)| (*rel, r.id, on(r.id))).collect();
+    let (kept_rel, kept, wall) = openings[0];
+    let &(gone_rel, gone, _) = openings.iter().find(|o| o.2 != wall).unwrap();
+    let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| *rel != kept_rel && *rel != gone_rel).collect();
+    let (recs, skips) = step(&mut ed, &prev, |cx, sy| {
+        sy.held.insert(wall);
+        delete_gone(cx, &mut vec![], sy, &asked)
+    });
+    let exists = |id: i64| ed.model.sql().query_row("SELECT count(*) FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!((exists(kept), exists(gone)), (1, 0), "{skips:?}");
+    assert_eq!(recs.get(&kept_rel).map(|r| r.id), Some(kept), "{skips:?}");
+    let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
+    assert_eq!(skips, vec![named]);
+}
