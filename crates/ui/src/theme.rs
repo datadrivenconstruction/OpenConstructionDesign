@@ -151,6 +151,17 @@ impl UiFont {
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|f| f.key() == s)
     }
+    /// The face that draws when this one is chosen: DDC Sans until the files of the other are here.
+    pub fn drawn(self) -> Self {
+        if self == Self::Plex && !plex_here() { Self::Sans } else { self }
+    }
+    /// The user chose this face: files that could not be fetched before are asked for again.
+    pub fn chosen(self) {
+        #[cfg(feature = "external-assets")]
+        if self == Self::Plex {
+            PLEX_FILES.iter().for_each(|f| crate::assets::retry(&crate::assets::font_path(f)));
+        }
+    }
 }
 
 const SANS: [&[u8]; 3] = [
@@ -169,12 +180,24 @@ fn plex() -> Option<[&'static [u8]; 3]> {
     ])
 }
 
+#[cfg(feature = "external-assets")]
+const PLEX_FILES: [&str; 3] = ["IBMPlexSans-Regular.ttf", "IBMPlexSans-Medium.ttf", "IBMPlexSans-SemiBold.ttf"];
+
 /// Browser build: bundle files, asked for when the face is chosen; `None` until all three are here.
 #[cfg(feature = "external-assets")]
 fn plex() -> Option<[&'static [u8]; 3]> {
-    let [r, m, sb] = ["IBMPlexSans-Regular.ttf", "IBMPlexSans-Medium.ttf", "IBMPlexSans-SemiBold.ttf"]
-        .map(|f| crate::assets::get(&crate::assets::font_path(f)));
+    let [r, m, sb] = PLEX_FILES.map(|f| crate::assets::get(&crate::assets::font_path(f)));
     Some([r?, m?, sb?])
+}
+
+/// Whether [`plex`] has its files; asks for nothing.
+#[cfg(feature = "external-assets")]
+fn plex_here() -> bool {
+    PLEX_FILES.iter().all(|f| crate::assets::has(&crate::assets::font_path(f)))
+}
+#[cfg(not(feature = "external-assets"))]
+fn plex_here() -> bool {
+    true
 }
 
 /// Regular, medium and semibold of the system face, read once; None off Windows or when a

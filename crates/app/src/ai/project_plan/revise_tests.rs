@@ -501,6 +501,24 @@ fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
     assert_eq!(runs, m.mep_runs(None).unwrap(), "one record for every run");
 }
 
+/// The stair of a new top storey is added while the cover of the old stair head is still at its
+/// old height: the project moves that cover and opens its slabs itself.
+#[test]
+fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
+    let shafts = |floors: &[u32]| {
+        let mut ed = editor();
+        for n in floors {
+            let input = json!({"typology": "apartment_section", "floors": n});
+            let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+            compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+        }
+        let q = "SELECT count(*) FROM prop WHERE kind='stair_well' AND key='stair'";
+        let wells: i64 = ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap();
+        (ed.model.shaft_ids().unwrap().len(), wells)
+    };
+    assert_eq!(shafts(&[9, 10]), shafts(&[10]));
+}
+
 /// One item as the draft runs it; its steps.
 fn item(ed: &mut Editor, floors: u32, height: f64) -> Vec<ModelStep> {
     let input = json!({"typology": "house", "floors": floors, "services": true, "floor_height": height});

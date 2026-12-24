@@ -26,6 +26,9 @@ pub enum NewResolved {
     Ceiling(CeilingSpec),
     Roof(RoofSpec),
     Stair(StairSpec),
+    /// A stair of a generated project and the project's slabs: it has shafts of its own in them,
+    /// and while it is being revised they may still stand at their old heights.
+    ProjectStair(StairSpec, Vec<i64>),
     Mep(RunSpec),
     /// The wall and the height of its solid first row, 0 for none.
     Curtain(CurtainSpec, f64),
@@ -328,6 +331,11 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             let _ = m.cut_stair_well(id, 0.05);
             Ok(id)
         }
+        NewResolved::ProjectStair(s, own) => {
+            let id = m.add_stair(s)?;
+            let _ = m.cut_stair_well_but(id, 0.05, own);
+            Ok(id)
+        }
         NewResolved::Mep(s) => m.add_mep_run(s),
         NewResolved::Curtain(s, spandrel) => {
             let ids = m.add_curtain_walls(std::slice::from_ref(s))?;
@@ -537,7 +545,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             .collect::<Result<_, _>>()?,
         ModelStep::Update { id, elem } => {
             match &**elem {
-                NewResolved::Stair(s) => m.update_stair(*id, s)?,
+                NewResolved::Stair(s) | NewResolved::ProjectStair(s, _) => m.update_stair(*id, s)?,
                 NewResolved::Shaft(s) => m.update_shaft(*id, s)?,
                 NewResolved::Grid(s) => m.update_grid(*id, s)?,
                 NewResolved::Railing(s) => m.update_railing(*id, s)?,
@@ -619,7 +627,7 @@ pub fn created_keys(s: &ModelStep) -> Vec<ElKey> {
             NewResolved::Room(_) => "room",
             NewResolved::Ceiling(_) => "ceiling",
             NewResolved::Roof(_) => "roof",
-            NewResolved::Stair(_) => "stair",
+            NewResolved::Stair(_) | NewResolved::ProjectStair(..) => "stair",
             NewResolved::Mep(_) => "mep_run",
             NewResolved::Curtain(..) => "curtain_wall",
             NewResolved::Shaft(_) => "shaft",
@@ -1058,6 +1066,23 @@ mod tests {
         let now = m.shaft_ids().unwrap();
         assert_eq!(now.len(), 1);
         assert!(m.shaft_ring(now[0]).unwrap().iter().all(|p| p.0 > 4.0));
+    }
+
+    /// A project opens its own slabs, a slab drawn by hand over its stair is opened for it.
+    #[test]
+    fn a_project_stair_cuts_only_the_slabs_the_project_did_not_make() {
+        use ddc_model::{LayerSpec, SlabSpec, StairSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let l1 = m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let t = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+        let slab = m.add_slab(&SlabSpec { level: l2, slab_type: t, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+        let spec = StairSpec::straight(l1, l2, (1.0, 1.0), 0.0);
+        add_one(&mut m, &NewResolved::ProjectStair(spec.clone(), vec![slab])).unwrap();
+        assert!(m.shaft_ids().unwrap().is_empty(), "the project's own slab");
+        add_one(&mut m, &NewResolved::ProjectStair(spec, vec![])).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 1, "a slab of someone else");
     }
 
     fn box_form(w: f64, z0: f64, z1: f64) -> serde_json::Value {

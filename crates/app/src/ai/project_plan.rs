@@ -11,7 +11,7 @@ use super::gen_import;
 use super::modify_plan::ToolStep;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
 use super::plan::{
-    compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
+    compile_create_in, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
 };
 use super::rel_value::Skip;
 use ddc_gen::project::assembly::{self, Assembly, Use, WallUse};
@@ -1020,7 +1020,9 @@ fn flush(
         return Ok(());
     };
     let elems: Vec<NewElem> = run.iter().map(|w| w.elem.clone()).collect();
-    compile_create(cx, sy.slot0 + first.rel, &elems, out)?;
+    let slabs: Vec<i64> =
+        sy.prev.recs.values().chain(sy.recs.values()).filter(|r| r.table == "slab").map(|r| r.id).collect();
+    compile_create_in(cx, sy.slot0 + first.rel, &elems, Some(&slabs), out)?;
     for w in run.drain(..) {
         let id = cx.slots.get(&(sy.slot0 + w.rel)).copied().unwrap_or(0);
         let intent = fnv(&format!("{:?}", w.elem));
