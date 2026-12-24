@@ -658,7 +658,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, pats: &mut PatternLib, hats: &mu
     let mut st = STATE.with(|s| std::mem::take(&mut *s.borrow_mut()));
     let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.set_width(LIST_W);
             if let Some(p) = list(ui, &th, ru, &st, pats, hats) {
                 if p != st.pick {
@@ -672,7 +672,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, pats: &mut PatternLib, hats: &mu
             ru,
             gen: st.gen,
         };
-        ui.vertical(|ui| match st.pick.clone() {
+        crate::ui_kit::column(ui, |ui| match st.pick.clone() {
             Pick::None => kit::empty_note(ui, t(ru, "draw_quality.lib.pick"), Some(t(ru, "draw_quality.lib.pick.hint").as_str())),
             Pick::Pattern(_) | Pick::NewPattern => pattern_form(ui, &cx, ed, &mut st, pats),
             Pick::Hatch(_) | Pick::NewHatch => hatch_form(ui, &cx, ed, &mut st, hats),

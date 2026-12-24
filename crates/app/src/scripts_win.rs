@@ -327,7 +327,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let (mut open, mut close, mut acts) = (true, false, vec![]);
     {
         let c = &a.sh.cat;
-        Dialog::new("view_cmds.scripts", c.t("cmd.mgr.scripts"), DialogSize::Tool)
+        Dialog::new("view_cmds.scripts", c.t("cmd.mgr.scripts"), DialogSize::Tool).left_to_right("code")
             .open(&mut open)
             .show(ctx, |ui| body(ui, c, &st, &scripts, &mut acts, &mut close));
     }

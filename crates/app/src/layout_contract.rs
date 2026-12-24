@@ -8694,3 +8694,192 @@ fn load_counts_take_the_plural_of_their_language() {
         }
     }
 }
+
+/// Where `t` was painted, as written or reordered for a right-to-left reader.
+fn painted(p: &Probe, t: &str) -> egui::Rect {
+    let shown = ddc_ui::rtl::display(t);
+    let found = p.spans.iter().find(|s| s.0 == t || s.0 == *shown);
+    found
+        .unwrap_or_else(|| panic!("{t:?} is not drawn: {:?}", p.text))
+        .1
+}
+
+fn sample_window(lang: Lang, keep: bool) -> Probe {
+    crate::with_test_locale(lang, || {
+        probe("t.mirror", |ctx| {
+            let mut open = true;
+            let d =
+                crate::ui_kit::Dialog::new("t.mirror", "Title", crate::ui_kit::DialogSize::Tool);
+            let d = if keep { d.left_to_right("test") } else { d };
+            d.open(&mut open).show(ctx, |ui| {
+                ui.label("body");
+                crate::ui_kit::dialog_footer(ui, |ui| {
+                    let _ = ui.button("first");
+                    let _ = ui.button("second");
+                });
+            });
+        })
+    })
+}
+
+/// A dialog takes its direction from the language by itself. Left to right is as it always was:
+/// title and rows at the left, cross and primary action at the right.
+#[test]
+fn a_dialog_turns_with_the_language_and_only_then() {
+    let near = 32.0;
+    for (lang, keep, turned) in [
+        (Lang::En, false, false),
+        (Lang::Ar, false, true),
+        (Lang::Ar, true, false),
+    ] {
+        let p = sample_window(lang, keep);
+        let w = p.inner.expect("the window");
+        let cross = named(&p, crate::ui_kit::CROSS)
+            .expect("the close cross")
+            .rect;
+        for t in ["Title", "body"] {
+            let r = painted(&p, t);
+            let gap = if turned {
+                w.right() - r.right()
+            } else {
+                r.left() - w.left()
+            };
+            assert!(
+                (-1.0..near).contains(&gap),
+                "{lang:?} {keep}: {t} {r:?} in {w:?}"
+            );
+        }
+        assert_eq!(
+            cross.center().x < w.center().x,
+            turned,
+            "{lang:?} {keep}: cross {cross:?}"
+        );
+        let (first, second) = (painted(&p, "first"), painted(&p, "second"));
+        assert_eq!(
+            first.center().x < second.center().x,
+            turned,
+            "{lang:?} {keep}: footer"
+        );
+    }
+}
+
+/// Right to left, the labels of the windows people fill in stand on the right.
+#[test]
+fn right_to_left_windows_have_their_labels_on_the_right() {
+    let cat = Catalog::new(Lang::Ar);
+    let at_right = |p: &Probe, what: &str, r: egui::Rect| {
+        let w = p.inner.expect("the window");
+        assert!(
+            w.right() - r.right() < 48.0,
+            "{what}: {r:?} is not at the right of {w:?}"
+        );
+    };
+    crate::with_test_locale(Lang::Ar, || {
+        let mut app = app_in(Lang::Ar);
+        crate::units_win::open(&app.ed);
+        let p = probe("units_win", |ctx| crate::units_win::frame(&mut app, ctx));
+        at_right(&p, "units", painted(&p, &cat.t("settings.units")));
+
+        let mut app = app_in(Lang::Ar);
+        crate::country_values::open_for_layout(&mut app, "de", 0);
+        let p = probe("country.values", |ctx| {
+            crate::country_values::window(&mut app, ctx)
+        });
+        at_right(
+            &p,
+            "country values",
+            painted(&p, &cat.t("hvac_values.country_label")),
+        );
+
+        let mut ed = Editor::new_in_memory_in(Lang::Ar).unwrap();
+        let mut toasts = ddc_ui::notify::Toasts::default();
+        crate::params_ui::open_window();
+        let p = probe("project_parameters", |ctx| {
+            crate::params_ui::window(ctx, &mut ed, &mut toasts, false)
+        });
+        at_right(
+            &p,
+            "parameters",
+            painted(&p, &cat.t("params_list.list_title")),
+        );
+
+        let mut ed = Editor::new_in_memory_in(Lang::Ar).unwrap();
+        crate::loads_ui::demo(&mut ed, "window").unwrap();
+        let p = probe("loads.cases", |ctx| {
+            crate::loads_ui::window(ctx, &cat, &mut ed)
+        });
+        let name = named(&p, &cat.t("struct_loads.name"))
+            .expect("a case name")
+            .rect;
+        let delete = named(&p, &cat.t("struct_loads.delete_case"))
+            .expect("its delete button")
+            .rect;
+        assert!(
+            delete.right() <= name.left(),
+            "loads: {delete:?} is not left of {name:?}"
+        );
+        at_right(&p, "loads", name);
+    });
+}
+
+/// egui lays a grid out from the direction of its lines: right to left its first row would be
+/// drawn off the screen.
+#[test]
+fn right_to_left_grids_stay_inside_their_window() {
+    use crate::ui_kit::GridExt as _;
+    let p = crate::with_test_locale(Lang::Ar, || {
+        probe("t.mirror_grid", |ctx| {
+            let d = crate::ui_kit::Dialog::new("t.mirror_grid", "Title", crate::ui_kit::DialogSize::Tool);
+            d.show(ctx, |ui| {
+                egui::Grid::new("t.grid").num_columns(2).show_sided(ui, "t.grid", |ui| {
+                    for row in [["a1", "a2"], ["b1", "b2"]] {
+                        for cell in row {
+                            ui.label(cell);
+                        }
+                        ui.end_row();
+                    }
+                });
+            });
+        })
+    });
+    let w = p.inner.expect("the window");
+    for t in ["a1", "a2", "b1", "b2"] {
+        let r = painted(&p, t);
+        assert!(w.expand(1.0).contains_rect(r), "{t} {r:?} outside {w:?}");
+    }
+    let edge = painted(&p, "a2").right();
+    assert!(w.right() - edge < 48.0, "the grid ends at {edge}, not at the right of {w:?}");
+}
+
+/// In a form read right to left the name stands right of its value, and the names end in line.
+#[test]
+fn a_right_to_left_form_has_its_names_on_the_right() {
+    use crate::ui_kit::{form_row, GridExt as _};
+    for (lang, turned) in [(Lang::En, false), (Lang::Ar, true)] {
+        let p = crate::with_test_locale(lang, || {
+            probe("t.mirror_form", |ctx| {
+                let d = crate::ui_kit::Dialog::new("t.mirror_form", "Title", crate::ui_kit::DialogSize::Tool);
+                d.show(ctx, |ui| {
+                    egui::Grid::new("t.form").num_columns(2).show_form(ui, "t.form", |ui| {
+                        for (key, value) in [("a long name", "v1"), ("short", "v2")] {
+                            form_row(ui, |ui, name| {
+                                ui.label(if name { key } else { value });
+                            });
+                        }
+                    });
+                });
+            })
+        });
+        let w = p.inner.expect("the window");
+        let (long, short) = (painted(&p, "a long name"), painted(&p, "short"));
+        for (name, value) in [(long, painted(&p, "v1")), (short, painted(&p, "v2"))] {
+            assert_eq!(value.right() <= name.left(), turned, "{lang:?}: {name:?} {value:?}");
+        }
+        if turned {
+            assert!((long.right() - short.right()).abs() < 1.0, "{long:?} {short:?}");
+            assert!(w.right() - long.right() < 48.0, "{long:?} in {w:?}");
+        } else {
+            assert!((long.left() - short.left()).abs() < 1.0, "{long:?} {short:?}");
+        }
+    }
+}

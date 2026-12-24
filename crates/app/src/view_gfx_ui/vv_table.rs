@@ -8,6 +8,7 @@
 //! later. A zero-height first grid row carries the header texts, so a column is never narrower
 //! than its title. Text comes from an explicit language, never from the global one.
 
+use crate::ui_kit::GridExt as _;
 use ddc_ui::sem::{space, stroke};
 use ddc_ui::theme::{self, Role};
 use ddc_ui::widgets::{text::paint_in, Button};
@@ -164,7 +165,7 @@ pub(super) fn show(
                 .max_col_width(cap)
                 .num_columns(n)
                 .striped(true)
-                .show(ui, |ui| {
+                .show_sided(ui, (id, "grid"), |ui| {
                     for w in &widths {
                         ui.allocate_space(egui::vec2(*w, 0.0));
                     }

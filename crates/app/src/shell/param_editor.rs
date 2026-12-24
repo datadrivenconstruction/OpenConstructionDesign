@@ -3,6 +3,7 @@
 //! Component parameter editor: a table of Parameter · Type · Type/Instance ·
 //! Value · Formula, plus a "Type sizes" tab (columns are types). Formulas are checked by the same
 //! expression engine that builds families; an error shows a red cell, a cycle blocks OK.
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use crate::units::{display_length, fmt_fixed, Units};
 use ddc_geom::component::expr::{self, Expr, Op, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
@@ -667,7 +668,7 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
         .num_columns(5)
         .spacing([10.0, 6.0])
         .min_row_height(26.0)
-        .show(ui, |ui| {
+        .show_sided(ui, "c.params", |ui| {
             header(
                 ui,
                 th,
@@ -748,7 +749,7 @@ fn sizes_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft) {
         .spacing([10.0, 6.0])
         .min_row_height(26.0)
         .striped(true)
-        .show(ui, |ui| {
+        .show_sided(ui, "c.sizes", |ui| {
             ui.label(
                 RichText::new(t("pe.parameter_2"))
                     .font(th.font(Role::Label))

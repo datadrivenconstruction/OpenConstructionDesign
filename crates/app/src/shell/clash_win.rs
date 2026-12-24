@@ -4,6 +4,7 @@
 //! a threaded check with progress; a table of pairs grouped with statuses and comments (stored
 //! in the project); "Show" — plan and 3D with isolation and highlight; quick fixes; report.
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use crate::units::{self, Units};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
@@ -1136,7 +1137,7 @@ impl EditorApp {
                         egui::Grid::new(("clash-cats", i))
                             .num_columns(ncol)
                             .min_col_width(colw)
-                            .show(ui, |ui| {
+                            .show_sided(ui, ("clash-cats", i), |ui| {
                                 let all = s.cats.iter().all(|c| *c);
                                 let any = s.cats.iter().any(|c| *c);
                                 let mut v = all;
