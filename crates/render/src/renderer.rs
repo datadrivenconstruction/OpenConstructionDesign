@@ -1304,7 +1304,15 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{body}").into()),
             })
         };
-        let shader = module("ddc-mesh", include_str!("mesh.wgsl"));
+        let mut mesh_src = include_str!("mesh.wgsl").to_string();
+        if let Ok(v) = std::env::var("DDC_PROBE") {
+            for pair in v.split("@@").filter(|p| !p.is_empty()) {
+                let (a, b) = pair.split_once("=>").unwrap();
+                assert!(mesh_src.contains(a), "probe anchor {a}");
+                mesh_src = mesh_src.replace(a, b);
+            }
+        }
+        let shader = module("ddc-mesh", &mesh_src);
         let post = module("ddc-post", include_str!("post.wgsl"));
         let frag = wgpu::ShaderStages::FRAGMENT;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {

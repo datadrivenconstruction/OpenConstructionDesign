@@ -184,3 +184,55 @@ fn frame_with_edges_costs_a_bounded_ratio() {
     eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
     assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
 }
+
+#[test]
+fn probe_edges_variants() {
+    const INK: &str = "o.color = line_ink(i);";
+    const DEPTH: &str = "o.depth = line_depth(i, px);";
+    let early = |k: &str| format!("{INK}=>{{ let at = vec2<i32>(i.clip.xy); if (textureLoad(depth_tex, at, 0).x > i.clip.z * {k} && textureLoad(id_tex, at, 0).x != i.elem) {{ discard; }} }} {INK}");
+    let nofd = "@builtin(frag_depth) depth: f32,=>@location(1) depth: f32,";
+    let variants: Vec<(&str, bool, bool, String)> = vec![
+        ("full", true, true, String::new()),
+        ("base", false, false, String::new()),
+        ("lines_only", true, false, String::new()),
+        ("screen_only", false, true, String::new()),
+        ("discard_at_once", true, true, format!("{INK}=>if (i.clip.x >= 0.0) {{ discard; }} {INK}")),
+        ("no_line_depth", true, true, format!("{DEPTH}=>o.depth = i.clip.z;")),
+        ("no_ink", true, true, format!("{INK}=>o.color = vec4<f32>(0.0, 0.0, 0.0, 0.6);")),
+        ("depth_first", true, true, format!("{INK}=>@@{DEPTH}=>{DEPTH} if (o.depth <= 0.0) {{ discard; }} {INK}")),
+        ("early_1.02", true, true, early("1.02")),
+        ("early_1.002", true, true, early("1.002")),
+        ("early_1.0002", true, true, early("1.0002")),
+        ("no_frag_depth", true, true, nofd.to_string()),
+        ("no_frag_depth_early", true, true, format!("{}@@{nofd}", early("1.002"))),
+    ];
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let (bs, bcam) = box_on_plate();
+    let mut ms = vec![f64::MAX; variants.len()];
+    let mut pics: Vec<(Vec<u8>, Vec<u8>)> = vec![];
+    for round in 0..3 {
+        for (n, (name, lines, id, patch)) in variants.iter().enumerate() {
+            std::env::set_var("DDC_PROBE", patch);
+            let mut v = Views::new(&s, 1, (256, 128)).expect("adapter");
+            v.r.redraw_at_rest = true;
+            v.fx = Some(fx(*lines, *id));
+            let mut pic = v.frame(std::slice::from_ref(&cam)).remove(0);
+            v.frame(std::slice::from_ref(&cam));
+            let t = Instant::now();
+            for _ in 0..4 {
+                pic = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 250.0);
+            if round == 0 {
+                pics.push((pic, shot(&bs, &bcam, fx(*lines, *id)).expect("box")));
+            }
+            eprintln!("PROBE round {round} {name}: {:.0} ms so far", ms[n]);
+        }
+    }
+    std::env::remove_var("DDC_PROBE");
+    for (n, v) in variants.iter().enumerate() {
+        eprintln!("PROBE RESULT {}: {:.0} ms; differs from full: 10k {} px, box {} px", v.0, ms[n], changed(&pics[0].0, &pics[n].0), changed(&pics[0].1, &pics[n].1));
+    }
+}
