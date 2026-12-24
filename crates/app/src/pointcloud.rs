@@ -6,6 +6,8 @@
 //! [`frame_for`] every frame; it reselects octree nodes only when the camera, the section box or
 //! a setting changed enough to matter.
 
+use crate::scene_origin::SceneOrigin;
+use ddc_render::glam::Vec3;
 use std::sync::{Arc, Mutex};
 
 use ddc_io::pointcloud::{Aabb, Cloud, ColorMode, Format, Octree, PointCloudRef};
@@ -61,7 +63,8 @@ struct Shared {
     /// The clouds before each change the assistant made, oldest first (`ai_undo`, `ai_reset`).
     ai_before: Vec<Before>,
     /// Project z of the 3D scene's zero: the current level's elevation.
-    z0: f64,
+    /// The scene origin of the 3D view.
+    origin: SceneOrigin,
     /// Model (`Editor::project_id`) the clouds belong to.
     bound: Option<u64>,
     /// References as the model stores them (sorted JSON); `None` before the first bind.
@@ -191,9 +194,9 @@ pub fn ai_forget() {
 #[derive(Clone, Copy, PartialEq)]
 struct Key {
     rev: u64,
-    eye: [f32; 3],
-    clip: Option<([f32; 3], [f32; 3])>,
-    z0: u64,
+    eye: [f64; 3],
+    clip: Option<([f64; 3], [f64; 3])>,
+    origin: [u64; 3],
 }
 
 #[cfg(not(test))]
@@ -234,24 +237,32 @@ fn with<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
     SHARED.with(|c| f(c.borrow_mut().get_or_insert_with(init)))
 }
 
-/// Clouds keep project z; the 3D scene is built from the current level (z 0 at its elevation).
-/// The 3D view sets this every frame from the editor's elevation.
-pub fn set_scene_z0(z: f64) {
-    with(|s| s.z0 = z);
+/// Clouds keep project coordinates; the 3D scene is drawn about its origin. The 3D view sets this
+/// every frame from the editor's.
+pub fn set_scene_origin(o: SceneOrigin) {
+    with(|s| s.origin = o);
 }
 
-pub fn scene_z0() -> f64 {
-    with(|s| s.z0)
+/// The level elevation alone, for tests of models near zero.
+#[cfg(test)]
+pub fn set_scene_z0(z: f64) {
+    set_scene_origin(SceneOrigin::level(z));
+}
+
+pub fn scene_origin() -> SceneOrigin {
+    with(|s| s.origin)
 }
 
 /// A point of the 3D scene in project coordinates.
 pub fn scene_to_abs(p: [f64; 3]) -> [f64; 3] {
-    [p[0], p[1], p[2] + scene_z0()]
+    let o = scene_origin();
+    [p[0] + o.x, p[1] + o.y, p[2] + o.z]
 }
 
 /// A project point in the 3D scene's coordinates.
 pub fn abs_to_scene(p: [f64; 3]) -> [f64; 3] {
-    [p[0], p[1], p[2] - scene_z0()]
+    let o = scene_origin();
+    [p[0] - o.x, p[1] - o.y, p[2] - o.z]
 }
 
 /// The referenced clouds.
@@ -578,13 +589,13 @@ pub fn after_show_3d(
 
 /// Box around the project-space box `b` in cloud-local space (exact without rotation; the GPU
 /// clips each point in project space anyway).
-fn local_box(r: &PointCloudRef, origin: [f64; 3], b: ([f32; 3], [f32; 3])) -> Aabb {
+fn local_box(r: &PointCloudRef, origin: [f64; 3], b: ([f64; 3], [f64; 3])) -> Aabb {
     let mut out: Option<Aabb> = None;
     for k in 0..8 {
         let p = [
-            if k & 1 == 0 { b.0[0] } else { b.1[0] } as f64,
-            if k & 2 == 0 { b.0[1] } else { b.1[1] } as f64,
-            if k & 4 == 0 { b.0[2] } else { b.1[2] } as f64,
+            if k & 1 == 0 { b.0[0] } else { b.1[0] },
+            if k & 2 == 0 { b.0[1] } else { b.1[1] },
+            if k & 4 == 0 { b.0[2] } else { b.1[2] },
         ];
         let l = to_local(r, origin, p);
         let o = out.get_or_insert(Aabb { min: l, max: l });
@@ -648,6 +659,20 @@ pub fn select_colored(
     budget: usize,
     heat: Option<&Heat>,
 ) -> Vec<PointVertex> {
+    let wide = |p: [f32; 3]| p.map(f64::from);
+    let clip = clip.map(|(a, b)| (wide(a), wide(b)));
+    select_about(clouds, wide(eye), clip, budget, heat, SceneOrigin::default())
+}
+
+/// `eye` and `clip` in project coordinates; the points come about `origin`.
+fn select_about(
+    clouds: &[Entry],
+    eye: [f64; 3],
+    clip: Option<([f64; 3], [f64; 3])>,
+    budget: usize,
+    heat: Option<&Heat>,
+    origin: SceneOrigin,
+) -> Vec<PointVertex> {
     let vis: Vec<&Entry> = clouds
         .iter()
         .filter(|e| e.r.visible && !e.data.cloud.is_empty())
@@ -658,7 +683,7 @@ pub fn select_colored(
         let (r, d) = (&e.r, &e.data);
         let share = (budget as f64 * d.cloud.len() as f64 / total.max(1) as f64) as usize;
         let o = d.cloud.origin;
-        let eye_l = to_local(r, o, [eye[0] as f64, eye[1] as f64, eye[2] as f64]);
+        let eye_l = to_local(r, o, eye);
         let clip_l = clip.map(|b| local_box(r, o, b));
         let sel = d.tree.select_clipped(&d.cloud.pos, eye_l, share, clip_l.as_ref());
         let dev = heat.and_then(|h| h.of(&e.data).map(|v| (v, h.tol, h.max)));
@@ -671,7 +696,7 @@ pub fn select_colored(
                 None => color_of(d, r.color, i as usize),
             };
             out.push(PointVertex {
-                pos: [w[0] as f32, w[1] as f32, w[2] as f32],
+                pos: origin.to_scene(w).to_array(),
                 size_px: r.point_px.clamp(1.0, 16.0),
                 rgba: [cr, cg, cb, 255],
             });
@@ -695,24 +720,20 @@ pub fn frame_for(eye: [f32; 3], clip: Option<([f32; 3], [f32; 3])>) -> Option<Po
             .map(|n| n.bounds.max[0] - n.bounds.min[0])
             .fold(1.0f32, f32::max);
         // eye and box come in scene coordinates; points are selected in project ones
-        let dz = s.z0 as f32;
-        let up = |p: [f32; 3]| [p[0], p[1], p[2] + dz];
+        let origin = s.origin;
+        let up = |p: [f32; 3]| origin.to_world(Vec3::from_array(p));
         let (eye, clip) = (up(eye), clip.map(|(a, b)| (up(a), up(b))));
-        let z0 = s.z0.to_bits();
         if let Some((k, f)) = &s.cache {
             let moved = (0..3)
                 .map(|a| (k.eye[a] - eye[a]).powi(2))
-                .sum::<f32>()
+                .sum::<f64>()
                 .sqrt();
-            if k.rev == s.rev && k.clip == clip && k.z0 == z0 && moved < reach * 0.02 {
+            if k.rev == s.rev && k.clip == clip && k.origin == origin.key() && moved < f64::from(reach) * 0.02 {
                 return Some(f.clone());
             }
         }
         s.frames += 1;
-        let mut pts = select_colored(&s.clouds, eye, clip, s.budget, s.heat.as_deref());
-        for p in &mut pts {
-            p.pos[2] -= dz;
-        }
+        let pts = select_about(&s.clouds, eye, clip, s.budget, s.heat.as_deref(), origin);
         let f = PointFrame {
             rev: s.frames,
             points: pts.into(),
@@ -722,7 +743,7 @@ pub fn frame_for(eye: [f32; 3], clip: Option<([f32; 3], [f32; 3])>) -> Option<Po
                 rev: s.rev,
                 eye,
                 clip,
-                z0,
+                origin: origin.key(),
             },
             f.clone(),
         ));
@@ -1677,6 +1698,33 @@ mod tests {
         assert_eq!(classify(std::path::Path::new("scan.rcs")), Pick::Closed);
         assert_eq!(classify(std::path::Path::new("scan.e57")), Pick::Read);
         assert_eq!(classify(std::path::Path::new("x.docx")), Pick::Unknown);
+    }
+
+    /// A scan and a model 500 km from zero, drawn about the origin, give the same frame as at zero.
+    #[test]
+    fn a_far_scan_about_its_origin_draws_as_a_near_one() {
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let frame = |at: [f64; 2]| {
+            let mut s = Shared {
+                budget: 100_000,
+                origin: SceneOrigin { x: at[0], y: at[1], z: 3.0 },
+                ..Default::default()
+            };
+            let mut e = entry(500, false);
+            e.r.offset = [at[0], at[1], 0.0];
+            s.clouds.push(e);
+            let prev = SHARED.with(|c| c.borrow_mut().replace(s));
+            let f = frame_for([105.0, 205.0, 10.0], None).unwrap();
+            let p = scene_to_abs([100.0, 200.0, -3.0]);
+            SHARED.with(|c| *c.borrow_mut() = prev);
+            assert_eq!(p, [at[0] + 100.0, at[1] + 200.0, 0.0]);
+            f.points.iter().map(|p| p.pos).collect::<Vec<_>>()
+        };
+        let (near, far) = (frame([0.0, 0.0]), frame([500_000.0, 5_800_000.0]));
+        assert_eq!(near.len(), 500);
+        for (n, f) in near.iter().zip(&far) {
+            assert!((0..3).all(|k| (n[k] - f[k]).abs() < 1e-4), "{n:?} became {f:?}");
+        }
     }
 
     #[test]

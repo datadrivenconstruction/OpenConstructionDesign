@@ -867,7 +867,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
     rebase(&mut app.view, origin);
     focus::refresh(app);
     game_cut(app);
-    crate::pointcloud::set_scene_z0(origin.z);
+    crate::pointcloud::set_scene_origin(origin);
     for a in std::mem::take(&mut app.view.nav.pending) {
         saved::apply(app, a);
     }
