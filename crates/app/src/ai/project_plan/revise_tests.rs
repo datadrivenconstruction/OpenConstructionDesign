@@ -50,6 +50,7 @@ fn try_step(
         prev: Stored { recs: prev.clone(), ..Stored::default() },
         recs: BTreeMap::new(),
         held: BTreeSet::new(),
+        follow: BTreeSet::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),
@@ -743,4 +744,65 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     assert_eq!(recs.get(&kept_rel).map(|r| r.id), Some(kept), "{skips:?}");
     let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
     assert_eq!(skips, vec![named]);
+}
+
+/// A house of two storeys, `width` metres wide: its steps and what was kept as changed by hand.
+fn wide(ed: &mut Editor, width: f64) -> (Vec<ModelStep>, Vec<(String, i64)>) {
+    let input = json!({"typology": "house", "floors": 2, "services": false, "footprint": {"width": width, "depth": 10}});
+    let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| {
+        let steps = compile_one(cx, &op).map_err(|e| e.0).unwrap_or_else(|e| panic!("{width}: {e}"));
+        let kept = cx.skips.iter().filter(|s| s.why.contains("by hand")).map(|s| (s.cat.clone(), s.id)).collect();
+        (steps, kept)
+    })
+}
+
+/// Slot, id and outer corners of every floor of the project, and how many of its edges follow walls.
+fn floors_of(ed: &Editor) -> Vec<(u32, i64, Vec<(f64, f64)>, usize)> {
+    let recs = load(&ed.model, "P1").unwrap().recs;
+    recs.iter()
+        .filter(|(_, r)| r.table == "slab")
+        .map(|(rel, r)| {
+            let links = ed.model.boundary_links(ddc_model::SketchHost::Slab(r.id)).unwrap();
+            let bound = links.iter().filter(|e| e.state == ddc_model::LinkState::Linked).count();
+            (*rel, r.id, ed.model.slab_rings(r.id).unwrap().remove(0), bound)
+        })
+        .collect()
+}
+
+/// A wider house moves its walls; the floors bound to them end as designed and none is taken for
+/// a hand edit.
+#[test]
+fn floors_taken_along_by_revised_walls_end_as_designed() {
+    let mut ed = editor();
+    let first = wide(&mut editor(), 12.0).0;
+    applied(&mut ed, first);
+    assert!(floors_of(&ed).iter().any(|f| f.3 > 0), "no floor of the house is bound to its walls");
+    let was = floors_of(&ed);
+    let (_, kept) = wide(&mut ed, 13.0);
+    assert!(kept.is_empty(), "{kept:?}");
+    let mut fresh = editor();
+    let steps = wide(&mut editor(), 13.0).0;
+    applied(&mut fresh, steps);
+    let (now, want) = (floors_of(&ed), floors_of(&fresh));
+    assert_eq!(now.iter().map(|f| f.0).collect::<Vec<_>>(), want.iter().map(|f| f.0).collect::<Vec<_>>());
+    for (n, w) in now.iter().zip(&want) {
+        let same = n.2.len() == w.2.len() && n.2.iter().zip(&w.2).all(|(p, q)| (p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6);
+        assert!(same, "floor {}: {:?}, designed {:?}", n.1, n.2, w.2);
+    }
+    assert!(was.iter().zip(&now).any(|(a, b)| a.2 != b.2), "the revision changed no floor");
+}
+
+/// A bound floor moved by hand is kept by the revision that moves its walls, and is named.
+#[test]
+fn a_bound_floor_moved_by_hand_is_kept_and_named() {
+    let mut ed = editor();
+    let first = wide(&mut editor(), 12.0).0;
+    applied(&mut ed, first);
+    let id = floors_of(&ed).iter().find(|f| f.3 > 0).expect("a floor bound to walls").1;
+    ed.model.move_elements(&[ddc_model::Target::Slab(id)], (0.0, 60.0)).unwrap();
+    let put = ed.model.slab_rings(id).unwrap();
+    let (_, kept) = wide(&mut ed, 13.0);
+    assert!(kept.contains(&("slab".to_string(), id)), "{kept:?}");
+    assert_eq!(ed.model.slab_rings(id).unwrap(), put);
 }

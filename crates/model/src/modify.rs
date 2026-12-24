@@ -227,6 +227,39 @@ impl Xf {
             k: 1.0,
         })
     }
+    fn curve(&self, c: &mut ddc_geom::sketch::SketchCurve) {
+        use ddc_geom::sketch::SketchCurve as C;
+        let at = |p: &mut ddc_geom::math::V2| {
+            let q = self.p((p.x, p.y));
+            (p.x, p.y) = q;
+        };
+        let turn = |a: f64| {
+            let d = self.v((a.cos(), a.sin()));
+            d.1.atan2(d.0)
+        };
+        let flip = if self.mirrored() { -1.0 } else { 1.0 };
+        match c {
+            C::Line { a, b } => {
+                at(a);
+                at(b);
+            }
+            C::Arc { c, r, a0, sweep } => {
+                at(c);
+                *r *= self.k;
+                *a0 = turn(*a0);
+                *sweep *= flip;
+            }
+            C::Ellipse { c, rx, ry, rot, t0, sweep } => {
+                at(c);
+                *rx *= self.k;
+                *ry *= self.k;
+                *rot = turn(*rot);
+                *t0 *= flip;
+                *sweep *= flip;
+            }
+            C::Spline { ctrl } => ctrl.iter_mut().for_each(at),
+        }
+    }
     pub(crate) fn mirrored(&self) -> bool {
         self.m[0][0] * self.m[1][1] - self.m[0][1] * self.m[1][0] < 0.0
     }
@@ -943,6 +976,9 @@ pub(crate) fn apply(
             Target::Railing(_) => Target::Railing(id),
             Target::Anno(_) => Target::Anno(id),
         };
+        if matches!(nt, Target::Slab(_) | Target::Roof(_) | Target::Ceiling(_) | Target::Shaft(_)) {
+            sketch_along(db, s, nt, (id0, copy), &xf)?;
+        }
         if let Target::Mass(m) = nt {
             // the form history knows a shift only; hosted elements follow it in this batch
             if xf.m != [[1.0, 0.0], [0.0, 1.0]] {
@@ -1024,6 +1060,42 @@ fn mirrorable(db: &Connection, table: &str, id: i64, flip_u: bool) -> Result<(),
             "{table} {id}: mirror of an asymmetric measured section is not supported"
         )))
     }
+}
+
+/// The host's sketch goes where the host goes, so «Edit boundary» opens at the new place.
+fn sketch_along(db: &Connection, s: &mut Snapshots, t: Target, (from, copy): (i64, bool), xf: &Xf) -> Result<(), Error> {
+    crate::sketch::ensure(db)?;
+    let (kind, id) = table_of(t);
+    if xf.mirrored() && matches!(kind, "slab" | "ceiling") {
+        // the host is not turned yet: ring sizes are read before the links are renumbered
+        let rings: Vec<usize> = {
+            let mut st = db.prepare(&format!("SELECT count(*) FROM {kind}_vertex WHERE {kind}=?1 GROUP BY ring ORDER BY ring"))?;
+            let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        if !copy {
+            let inv = crate::boundary_link::reverse_edges(db, crate::ops::Inv::default(), kind, id, &rings)?;
+            s.push(inv);
+        }
+    }
+    let text: Option<String> = db
+        .query_row("SELECT data FROM sketch WHERE host_kind=?1 AND host=?2", params![kind, from], |r| r.get(0))
+        .optional()?;
+    let Some(text) = text else { return Ok(()) };
+    if copy {
+        s.watermark(db, "sketch")?;
+    } else {
+        s.save(db, "sketch", "host", id)?;
+    }
+    let mut sk = crate::sketch::parse_sketch(&text)?;
+    for c in &mut sk.curves {
+        xf.curve(c);
+    }
+    db.execute(
+        "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES (?1, ?2, ?3)",
+        params![kind, id, crate::sketch::sketch_text(&sk)],
+    )?;
+    Ok(())
 }
 
 fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Error> {
