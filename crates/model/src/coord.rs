@@ -437,7 +437,9 @@ pub fn coord_find(
             let (one, two) = (std::slice::from_ref(&x.body), std::slice::from_ref(&y.body));
             let (lo, hi, gap, overlap) = match clash_deep(one, two, contact, 1).first() {
                 Some(h) => {
-                    if (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
+                    // a thin body passes `clash_deep` by touching: the tolerance is asked of the overlap itself
+                    let shallow = |k: usize| r.tolerance > CONTACT && h.max[k] - h.min[k] <= r.tolerance;
+                    if (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under || shallow(k)) {
                         continue;
                     }
                     (h.min, h.max, 0.0, true)

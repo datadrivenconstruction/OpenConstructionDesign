@@ -68,10 +68,10 @@ CREATE TABLE IF NOT EXISTS solid_base (
     PRIMARY KEY (kind, ref, pos)
 );
 CREATE TRIGGER IF NOT EXISTS solid_edged_ins AFTER INSERT ON solid
-WHEN json_extract(NEW.def,'$.kind')='edged'
+WHEN CASE WHEN json_valid(NEW.def) THEN json_extract(NEW.def,'$.kind') END='edged'
 BEGIN UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66; END;
 CREATE TRIGGER IF NOT EXISTS solid_edged_upd AFTER UPDATE OF def ON solid
-WHEN json_extract(NEW.def,'$.kind')='edged'
+WHEN CASE WHEN json_valid(NEW.def) THEN json_extract(NEW.def,'$.kind') END='edged'
 BEGIN UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66; END;
 ";
 
