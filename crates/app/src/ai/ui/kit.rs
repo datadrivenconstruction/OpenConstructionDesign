@@ -414,6 +414,11 @@ impl<'a> Dialog<'a> {
         self
     }
 
+    pub fn left_to_right(mut self, why: &'static str) -> Self {
+        self.0 = self.0.left_to_right(why);
+        self
+    }
+
     pub fn show(self, ctx: &egui::Context, add: impl FnOnce(&mut Ui)) {
         let _ = self.0.show(ctx, add);
     }
