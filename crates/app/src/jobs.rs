@@ -223,11 +223,54 @@ pub struct Job<T> {
     stepper: Option<(Stepper<T>, std::sync::mpsc::Sender<Result<T, String>>)>,
     /// Browser: a job polled once a frame, whether its card was drawn, and where its result goes.
     #[cfg(target_arch = "wasm32")]
-    local: Option<(bool, LocalFuture<T>, std::sync::mpsc::Sender<Result<T, String>>)>,
+    local: Option<(bool, parked::Parked, std::sync::mpsc::Sender<Result<T, String>>)>,
 }
 
 /// Work that gives the thread back between its steps.
 pub type LocalFuture<T> = std::pin::Pin<Box<dyn std::future::Future<Output = Result<T, String>>>>;
+
+/// Browser: the future of a job stays in a thread local, so that the job can sit in a `static`.
+#[cfg(target_arch = "wasm32")]
+mod parked {
+    use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
+
+    /// One poll; true once the result is sent.
+    type Step = Box<dyn FnMut() -> bool>;
+
+    thread_local! {
+        static STEPS: RefCell<HashMap<u64, Step>> = RefCell::new(HashMap::new());
+        static NEXT: Cell<u64> = const { Cell::new(0) };
+    }
+
+    /// Owns a parked step: dropping it drops the future.
+    pub struct Parked(u64);
+
+    impl Parked {
+        pub fn new(step: Step) -> Parked {
+            let id = NEXT.with(|n| n.replace(n.get() + 1));
+            STEPS.with(|s| s.borrow_mut().insert(id, step));
+            Parked(id)
+        }
+
+        pub fn poll(&self) -> bool {
+            // taken out for the call: the work may start a job of its own
+            let Some(mut step) = STEPS.with(|s| s.borrow_mut().remove(&self.0)) else { return false };
+            let done = step();
+            if !done {
+                STEPS.with(|s| s.borrow_mut().insert(self.0, step));
+            }
+            done
+        }
+    }
+
+    impl Drop for Parked {
+        fn drop(&mut self) {
+            let step = STEPS.with(|s| s.borrow_mut().remove(&self.0));
+            drop(step);
+        }
+    }
+}
 
 impl<T: Send + 'static> Job<T> {
     /// Runs `work` on a new thread. `work` checks `ctl.is_cancelled()` at its own pace.
@@ -320,7 +363,10 @@ impl<T: Send + 'static> Job<T> {
         #[cfg(target_arch = "wasm32")]
         {
             let (mut job, tx) = Self::outside(title);
-            job.local = Some((false, make(job.ctl.clone()), tx));
+            let mut work = make(job.ctl.clone());
+            let done = tx.clone();
+            let step = move || ddc_io::sheets::poll(work.as_mut()).map(|r| done.send(r)).is_some();
+            job.local = Some((false, parked::Parked::new(Box::new(step)), tx));
             job
         }
     }
@@ -640,12 +686,10 @@ impl<T> Job<T> {
             }
         }
         #[cfg(target_arch = "wasm32")]
-        if let Some((shown, mut work, tx)) = self.local.take() {
+        if let Some((shown, work, tx)) = self.local.take() {
             if self.ctl.is_cancelled() {
                 let _ = tx.send(Err(CANCELLED.to_string()));
-            } else if let Some(r) = shown.then(|| ddc_io::sheets::poll(work.as_mut())).flatten() {
-                let _ = tx.send(r);
-            } else {
+            } else if !(shown && work.poll()) {
                 self.local = Some((true, work, tx));
             }
         }
