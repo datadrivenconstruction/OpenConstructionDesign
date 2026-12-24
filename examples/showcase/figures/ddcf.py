@@ -43,7 +43,7 @@ def family(name, parts, palette, category='entourage'):
         # the renderer takes a material that starts with "Foliage" as leaves (cards, soft light)
         label = f'{m} {name}' if m.startswith('Foliage') else f'{name} {m}'
         s.append(f'param M{i} material type "{label} #{palette[m]}"')
-    s.append('type "Default"')
+    s.append(f'type "{name}"')
     for i, (m, chunks) in enumerate(by.items()):
         off = np.cumsum([0] + [len(c[0]) for c in chunks])
         V = np.concatenate([c[0] for c in chunks])
