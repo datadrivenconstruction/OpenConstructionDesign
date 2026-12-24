@@ -846,6 +846,7 @@ impl EditorApp {
             section_box: self.view.section_box.is_some(),
         };
         let mut view_act = None;
+        let mut view_below = false;
         let spot = self.place(Which::Props).spot;
         let float = spot == Spot::Float;
         let mut moved: Option<dock_place::Moved> = None;
@@ -946,6 +947,8 @@ impl EditorApp {
         if ed.selection.is_empty() {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
                 Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
+                // on an empty model the start action comes first: under the view rows it falls below the panel
+                None if !props_empty_has_model_ui(ui, ed) => view_below = true,
                 None => {
                     view_act = crate::view_props::panel(ui, ed, view_key, &shown);
                     crate::render_panel::panel(ui, ed, view_key);
@@ -1263,6 +1266,10 @@ impl EditorApp {
                 ed.set_mode(Mode::Polyline);
                 ed.tool.picked = true;
             }
+        }
+        if view_below {
+            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+            crate::render_panel::panel(ui, ed, view_key);
         }
         if export {
             self.xlsx_export();
