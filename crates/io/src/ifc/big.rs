@@ -5,6 +5,7 @@
 //! A cancelled or failed job leaves the model untouched: nothing is written before the
 //! plan is complete, and the commit is a single transaction (rolled back on error).
 
+use ddc_model::source::file::{FileStamp, Stat};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -125,13 +126,20 @@ fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
-    // edited while it was read: a hash no file has (an empty one would be adopted), so the
-    // watcher sees the file as changed
-    if let Some(f) = pl.file.as_mut().filter(|f| Some(f.stamp.stat) != before) {
-        f.stamp.hash = format!("moved:{}:{}", f.stamp.stat.mtime, path.display());
+    if let (Some(f), Some(b)) = (pl.file.as_mut(), before) {
+        keep_as_read(&mut f.stamp, b, path);
     }
     crate::ifc::laps::mark("hash");
     Ok(pl)
+}
+
+/// A file edited while it was read keeps the stat from before the read (the watcher hashes it
+/// again) and a hash no file has (an empty one would be adopted): it reads as changed.
+fn keep_as_read(s: &mut FileStamp, before: Stat, path: &Path) {
+    if s.stat != before {
+        s.stat = before;
+        s.hash = format!("moved:{}:{}", before.mtime, path.display());
+    }
 }
 
 /// Bytes of mesh geometry allowed in memory between planner and spool writer: the model's
@@ -452,6 +460,24 @@ mod tests {
         import_ifc_path_ctl(&mut m, &file, &ctl).unwrap();
         assert!(!ctl.out_of_memory() && count(&m, "mesh") > before);
         let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_file_edited_while_it_was_read_reads_as_changed() {
+        use ddc_model::source::file::{judge, needs_hash, SourceFile, Verdict};
+        let before = Stat { size: 10, mtime: 1_000 };
+        let after = Stat { size: 12, mtime: 2_000 };
+        let mut s = FileStamp { hash: "new".into(), stat: after };
+        keep_as_read(&mut s, before, Path::new("a.ifc"));
+        let stored = SourceFile {
+            content_hash: s.hash,
+            size: s.stat.size,
+            mtime: s.stat.mtime,
+            imported_at: 5,
+            ..Default::default()
+        };
+        assert!(needs_hash(&stored, &after));
+        assert_eq!(judge(&stored, "new", after.mtime), Verdict::Changed);
     }
 
     #[test]
