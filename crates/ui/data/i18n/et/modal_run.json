@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Koostab hoonest arvutusmudeli, võtab massi varraste tihedustest, plaatidest ja alaliste koormuste juhtudest, leiab esimesed omavõnkevormid ja salvestab arvutuse. Võnkevormid kuvatakse seejärel aknas Projekteerimisväärtused ja 3D-s.",
+ "modal.err.no_mass": "Konstruktsioonil puudub mass: määrake varraste materjalidele tihedus."
+}

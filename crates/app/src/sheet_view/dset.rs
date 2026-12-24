@@ -308,6 +308,24 @@ pub fn audit_tables(ed: &Editor, ids: &[i64]) -> Result<Vec<io::Finding>, String
     with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::audit_tables(&ed.model, ids, ctx)).map_err(|e| e.0)
 }
 
+/// What is wrong on the sheets just made: the tables, and where the paper or the scale was
+/// asked for (`forced`) whether every view lies inside its frame.
+pub fn audit_made(ed: &Editor, ids: &[i64], forced: bool, lang: Lang) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = audit_tables(ed, ids)?.iter().map(|f| finding_words(f, lang)).collect();
+    // a set made again keeps the axes it finds: say those the building has left
+    let names = io::loose_axes(&ed.model).map_err(|e| e.0)?;
+    if !names.is_empty() {
+        let f = io::Finding { code: "axis_loose", sheet: String::new(), at: String::new(), count: names.len(), names };
+        out.push(finding_words(&f, lang));
+    }
+    if forced {
+        let views: Vec<i64> = ids.iter().copied().filter(|&id| ed.model.viewports(id).is_ok_and(|v| !v.is_empty())).collect();
+        let r = with_ctx_in(ed, lang, None, None, None, |ctx| io::check_set(&ed.model, &views, ctx)).map_err(|e| e.0)?;
+        out.extend(r.warnings);
+    }
+    Ok(out)
+}
+
 /// A finding of the self-check in words.
 pub fn finding_words(f: &io::Finding, lang: Lang) -> String {
     f.words(&|k: &str| msg_in(lang, k, &[]))
@@ -383,7 +401,7 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
     let ui = app.sh.cat.lang;
     let ru = ui == Lang::Ru;
     let base = app.ed.model.change_head();
-    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()) };
+    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()), forced: o.scale.is_some() || o.paper.is_some() };
     let axes = o.axes;
     crate::export_job::start_copy(
         app,
@@ -414,6 +432,8 @@ struct Added {
     marks: usize,
     rooms: usize,
     axes: usize,
+    /// The paper or the scale was asked for, so it may not hold the views.
+    forced: bool,
 }
 
 fn write_planned(
@@ -466,8 +486,8 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
     }
     app.sh.toasts.push(Level::Info, m, None);
     let lang = app.sh.cat.lang;
-    let wrong = match audit_tables(&app.ed, ids) {
-        Ok(v) => v.iter().map(|f| finding_words(f, lang)).collect::<Vec<_>>().join("\n"),
+    let wrong = match audit_made(&app.ed, ids, added.forced, lang) {
+        Ok(v) => v.join("\n"),
         Err(e) => e,
     };
     if !wrong.is_empty() {

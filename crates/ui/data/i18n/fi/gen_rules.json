@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Suurin etäisyys suuttimesta seinään, ennen kuin nurkka jää kattamatta.",
  "gen.rule.fire.head_wall_min.title": "Sprinkleri seinään, vähintään",
  "gen.rule.fire.head_wall_min.desc": "Pienin etäisyys suuttimesta seinään, jotta suihku ei esty.",
+ "gen.rule.fire.head_gain_min.title": "Tiheämmän sprinkleriverkon hyöty",
+ "gen.rule.fire.head_gain_min.desc": "Osuus huoneesta, jonka tiheämmän verkon on katettava enemmän korvatakseen parhaan, kun jokin kohta jää kattamatta.",
  "gen.rule.fire.head_drop.title": "Sprinklerin lasku",
  "gen.rule.fire.head_drop.desc": "Riippuvan suuttimen etäisyys laatan alapinnan alapuolella.",
  "gen.rule.fire.density.title": "Sprinklerin tiheys",

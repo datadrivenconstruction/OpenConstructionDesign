@@ -875,6 +875,9 @@ impl BridgeUi {
         with_session(|s| {
             if let Some(u) = s.as_mut() {
                 u.set_gesture(gesture);
+                if bridge.has_calls() {
+                    u.set_agent_pictures(app.prefs.ai_pictures.clone());
+                }
                 bridge.pump(u, &app.ed, Some(view));
             }
         });

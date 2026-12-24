@@ -645,7 +645,7 @@ fn print_state(d: crate::sheet_view::PrintDone, t: &Target, ru: bool) -> State {
     }
     let n = d.files.to_string();
     let head = crate::tr_lang(ru, "deliver.done.print", &[("n", &n)]);
-    let note = if d.clean {
+    let note = if d.clean && d.unfilled.is_empty() {
         head
     } else {
         format!("{head}\n{}", d.report)

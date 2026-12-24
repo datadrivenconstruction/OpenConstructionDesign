@@ -74,5 +74,11 @@
  "clash.gone": "non trovato nell'ultima verifica",
  "clash.err.tolerance": "Tolleranza: inserisci un numero di mm, 0 o più",
  "clash.err.gap": "Distanza: inserisci un numero di mm, 0 o più",
- "clash.stale": "Il modello è cambiato durante la verifica: risultato scartato, esegui di nuovo la verifica."
+ "clash.stale": "Il modello è cambiato durante la verifica: risultato scartato, esegui di nuovo la verifica.",
+ "clash.motion.label": "Movimento non verificato",
+ "clash.motion.not_run": "il controllo interferenze copre solo la posizione disegnata",
+ "clash.motion.unbounded": "la formula non limita la corsa",
+ "clash.motion.run": "Verifica movimento",
+ "clash.motion.blocked": "Movimento bloccato",
+ "clash.motion.busy": "Verifica del movimento in corso"
 }

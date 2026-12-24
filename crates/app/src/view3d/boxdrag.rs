@@ -6,50 +6,19 @@
 //! egui so they can be tested without a window.
 
 use crate::viewport::Viewport;
+pub use ddc_view::section::{
+    about_z, lower, moved, ray_axis_param, ray_line_param, snap_value, turned_point, Face, FACES,
+    MIN_SIZE,
+};
+use ddc_view::section::keep_in_place;
 use ddc_render::glam::Vec3;
-use ddc_render::{Aabb, OrbitCamera, Ray, Scene};
+use ddc_render::{Aabb, OrbitCamera, Scene};
 use egui::{self, Key, Modifiers, Pos2, Rect, Sense, Vec2};
 
-/// Minimum box size along any axis, m.
-pub const MIN_SIZE: f32 = 0.05;
 /// Snap radius to model bounds, screen px.
 pub const SNAP_PX: f32 = 8.0;
 /// One arrow-key step of a section box face, metres.
 pub const NUDGE_M: f32 = 0.1;
-
-/// Box face: axis 0..3 and the upper (max) face flag.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Face {
-    pub axis: usize,
-    pub hi: bool,
-}
-
-pub const FACES: [Face; 6] = [
-    Face { axis: 0, hi: false },
-    Face { axis: 0, hi: true },
-    Face { axis: 1, hi: false },
-    Face { axis: 1, hi: true },
-    Face { axis: 2, hi: false },
-    Face { axis: 2, hi: true },
-];
-
-impl Face {
-    /// Face coordinate along its axis.
-    pub fn value(self, b: &Aabb) -> f32 {
-        if self.hi {
-            b.max[self.axis]
-        } else {
-            b.min[self.axis]
-        }
-    }
-
-    /// Face centre in model space.
-    pub fn center(self, b: &Aabb) -> Vec3 {
-        let mut p = (b.min + b.max) * 0.5;
-        p[self.axis] = self.value(b);
-        p
-    }
-}
 
 /// On-screen handle: face, centre and the screen-space vector of one metre along the face axis.
 #[derive(Clone, Copy, Debug)]
@@ -67,28 +36,6 @@ fn to_screen(cam: &OrbitCamera, rect: Rect, aspect: f32, p: Vec3) -> Option<Pos2
             rect.min.y + (1.0 - n.y) * 0.5 * rect.height(),
         )
     })
-}
-
-/// `v` turned about Z by `turn` radians.
-pub fn about_z(v: Vec3, turn: f32) -> Vec3 {
-    let (s, c) = turn.sin_cos();
-    Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z)
-}
-
-/// Where the point `p` of the box stands when the box is turned about its centre.
-pub fn turned_point(b: &Aabb, turn: f32, p: Vec3) -> Vec3 {
-    let c = (b.min + b.max) * 0.5;
-    c + about_z(p - c, turn)
-}
-
-/// The box after a face of the turned `start` moved: the centre shifts along the turned axis, so
-/// the other faces stay where they were.
-fn keep_in_place(start: &Aabb, mut now: Aabb, turn: f32) -> Aabb {
-    let dc = (now.min + now.max) * 0.5 - (start.min + start.max) * 0.5;
-    let shift = about_z(dc, turn) - dc;
-    now.min += shift;
-    now.max += shift;
-    now
 }
 
 /// Handles visible in the frame (faces behind the camera are skipped).
@@ -151,56 +98,6 @@ pub fn face_drag(axis_px: Vec2, delta_px: Vec2) -> f32 {
     delta_px.dot(axis_px) / len2
 }
 
-/// Parameter (m) of the axis point `origin + t * e_axis` nearest to the cursor ray. None if the ray
-/// is almost parallel to the axis.
-pub fn ray_axis_param(ray: &Ray, origin: Vec3, axis: usize) -> Option<f32> {
-    let mut u = Vec3::ZERO;
-    u[axis] = 1.0;
-    ray_line_param(ray, origin, u)
-}
-
-/// The same along any unit direction `u`.
-pub fn ray_line_param(ray: &Ray, origin: Vec3, u: Vec3) -> Option<f32> {
-    let w0 = origin - ray.origin;
-    let b = u.dot(ray.dir);
-    let c = ray.dir.dot(ray.dir);
-    let (d, e) = (u.dot(w0), ray.dir.dot(w0));
-    let denom = c - b * b;
-    if denom < 1e-6 * c.max(1e-12) {
-        return None;
-    }
-    let t = (b * e - c * d) / denom;
-    t.is_finite().then_some(t)
-}
-
-/// Snap a value to the nearest target within `tol` metres.
-pub fn snap_value(v: f32, targets: &[f32], tol: f32) -> f32 {
-    targets
-        .iter()
-        .copied()
-        .filter(|t| (t - v).abs() <= tol)
-        .min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()))
-        .unwrap_or(v)
-}
-
-/// Box after moving face `face` by `delta` from `start`. A face never gets closer than `MIN_SIZE`
-/// to the opposite one; `both` moves both opposite faces (size is preserved).
-pub fn moved(start: &Aabb, face: Face, delta: f32, both: bool, targets: &[f32], tol: f32) -> Aabb {
-    let mut b = *start;
-    let v = snap_value(face.value(start) + delta, targets, tol);
-    let a = face.axis;
-    if both {
-        let d = v - face.value(start);
-        b.min[a] += d;
-        b.max[a] += d;
-    } else if face.hi {
-        b.max[a] = v.max(b.min[a] + MIN_SIZE);
-    } else {
-        b.min[a] = v.min(b.max[a] - MIN_SIZE);
-    }
-    b
-}
-
 #[derive(Clone, Copy, Debug)]
 struct Drag {
     face: Face,
@@ -224,12 +121,6 @@ impl PartialEq for CutState {
         (self.section_box, self.plane, self.level_view, self.free, self.turn)
             == (o.section_box, o.plane, o.level_view, o.free, o.turn)
     }
-}
-
-/// Moves a scene box down by `dz` (the scene's level elevation went up by it).
-pub fn lower(b: &mut Aabb, dz: f32) {
-    b.min.z -= dz;
-    b.max.z -= dz;
 }
 
 impl CutState {
@@ -540,6 +431,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ddc_render::Ray;
 
     fn unit_box() -> Aabb {
         Aabb {

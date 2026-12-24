@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Muodostaa laskentamallin rakennuksesta, ottaa massan sauvojen tiheyksistä, laatoista ja pysyvien kuormien kuormitustapauksista, ratkaisee ensimmäiset ominaismuodot ja tallentaa laskennan. Ominaismuodot näkyvät sen jälkeen Suunnitteluarvot-ikkunassa ja 3D:ssä.",
+ "modal.err.no_mass": "Rakenteella ei ole massaa: anna sauvojen materiaaleille tiheys."
+}

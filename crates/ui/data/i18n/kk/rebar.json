@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "элементтің еркін ұшы",
  "rebar.an.issue.short": "элемент тым қысқа",
  "rebar.an.issue.close_nodes": "түйіндер жақын, бірақ біріктірілмеген",
- "rebar.an.issue.unsupported": "тіреуге жол жоқ"
+ "rebar.an.issue.unsupported": "тіреуге жол жоқ",
+ "rebar.host.pile": "Қада",
+ "rebar.host.raft": "Плиталы іргетас",
+ "rebar.host.strip_footing": "Жолақты іргетас"
 }

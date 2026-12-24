@@ -101,6 +101,7 @@
  "dset.audit.outside": "Fuera del marco: {names}",
  "dset.audit.overlap": "Se superponen: {names}",
  "dset.audit.stamp_empty": "Vacío en el cajetín: {names}",
+ "dset.audit.axis_loose": "Ejes que no están sobre ningún muro ni pilar: {names}",
  "dset.audit.build": "Avisos del dibujo: {names}",
  "dset.warn.rooms_max": "Las plantas ampliadas muestran {n} locales húmedos; quedan fuera {rest} más de otros tamaños, el límite de un juego",
  "dset.title.foundation": "{level}: planta de cimentación",

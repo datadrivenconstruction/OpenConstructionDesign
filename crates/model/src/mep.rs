@@ -34,6 +34,10 @@ fn p3(p: V3) -> (f64, f64, f64) {
     (p.x, p.y, p.z)
 }
 
+/// Property of a run whose listed ends ("start", "end") meet others with no fitting between them;
+/// present on every run of such a joint, empty where only another run ends on its side.
+pub const OPEN_JOINT: &str = "DDC_Mep.OpenJoint";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunSpec {
     pub system: i64,
@@ -954,6 +958,38 @@ impl Model {
             .iter()
             .map(|&i| read_run(&self.db, i))
             .collect::<Result<_, _>>()?;
+        self.network_of(ids, specs, ports)
+    }
+
+    /// Systems whose network cannot be built (no room for a fitting, too many branches), with
+    /// the reason: such a file exports no IFC and draws no services.
+    pub fn mep_unbuildable(&self) -> Result<Vec<String>, Error> {
+        let whole = match self.network_now() {
+            Ok(_) => return Ok(vec![]),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(e) => e,
+        };
+        let mut out = vec![];
+        for s in self.mep_systems()? {
+            match self.mep_network(Some(s.id)) {
+                Ok(_) => {}
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => out.push(format!("system {}: {e}", s.name)),
+            }
+        }
+        if out.is_empty() {
+            out.push(whole.to_string());
+        }
+        Ok(out)
+    }
+
+    /// The network of the runs `ids` (in id order) as `specs` describe them, stored or not.
+    pub(crate) fn network_of(
+        &self,
+        ids: Vec<i64>,
+        specs: Vec<RunSpec>,
+        ports: &[WorldPort],
+    ) -> Result<MepNetwork, Error> {
         // consecutive coinciding points give zero-length segments: the direction is NaN in all fittings
         let mut pts: Vec<Vec<V3>> = specs.iter().map(|s| dedup_pts(s.pts())).collect();
         // ends one over the other in plan are one joint: a slope drops the end of the first run,
@@ -998,13 +1034,26 @@ impl Model {
                 }
             }
         }
+        // runs that meet with an open joint: no node, tap or fitting between them
+        let mut st = self.db.prepare_cached("SELECT ref, CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND key=?1")?;
+        let open: HashMap<i64, String> = st
+            .query_map([OPEN_JOINT], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let apart = |run: i64, tag: u8| {
+            let end = match tag {
+                0 => "start",
+                1 => "end",
+                _ => return false,
+            };
+            open.get(&run).is_some_and(|v| v.split(',').any(|x| x == end))
+        };
         // taps: an end of one run at the middle of another in the same system; candidates are
         // ends from grid cells along the run (order j, end as in a full scan)
         let mut splits: Vec<Vec<(usize, V3)>> = vec![vec![]; ids.len()];
         let ends = EndGrid::new(&pts);
         for (i, pi) in pts.iter().enumerate() {
             for (j, end) in ends.near(pi) {
-                if i == j || specs[i].system != specs[j].system {
+                if i == j || specs[i].system != specs[j].system || (apart(ids[j], end) && open.contains_key(&ids[i])) {
                     continue;
                 }
                 let pj = &pts[j];
@@ -1088,7 +1137,11 @@ impl Model {
                 };
                 let (kx, ky, kz) = key(p);
                 let mut found = None;
+                let alone = apart(edges[ei].run, edges[ei].end_tag[end]);
                 'f: for dx in -1..=1 {
+                    if alone {
+                        break;
+                    }
                     for dy in -1..=1 {
                         for dz in -1..=1 {
                             for &n in grid.get(&(kx + dx, ky + dy, kz + dz)).into_iter().flatten() {
@@ -1103,9 +1156,11 @@ impl Model {
                 let n = found.unwrap_or_else(|| {
                     node_pts.push(p);
                     arms.push(vec![]);
-                    grid.entry((kx, ky, kz))
-                        .or_default()
-                        .push(node_pts.len() - 1);
+                    if !alone {
+                        grid.entry((kx, ky, kz))
+                            .or_default()
+                            .push(node_pts.len() - 1);
+                    }
                     node_pts.len() - 1
                 });
                 edges[ei].nodes[end] = n;
@@ -1936,6 +1991,7 @@ pub use cable::{
     cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, CurrentSource, Laying, LoadType,
     Standard, RuleFinding, MODEL_NOTE as CABLE_MODEL_NOTE, Sized as CableSized,
 };
+pub use autoroute::{Blocks as MepBlocks, Exit as MepExit, Stand as MepStand};
 pub use autoroute::{LayoutPart, NetReq, Planned, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
 pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};

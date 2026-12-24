@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Kat aralığı kilidi",
  "modify_ops.con.top_to_level": "Üst kota",
  "modify_ops.op.pick_offset": "Bir duvar, bir çizgi elemanı veya bir döşeme seçin",
+ "modify_ops.line.follow": "Aks oraya taşınamaz: {what} bozulurdu. Hiçbir şey değişmedi.",
  "modify_ops.line.not_line": "Bu elemanın kesilebilecek bir çizgisi yok",
  "modify_ops.line.hosted": "Ana elemanını izler ({what}): önce ana elemanı değiştirin veya ayırın",
  "modify_ops.line.steel": "Çelik bağlantı {what} buna bağlı: önce bağlantıyı silin",

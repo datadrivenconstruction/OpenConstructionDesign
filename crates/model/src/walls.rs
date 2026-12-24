@@ -142,6 +142,17 @@ impl Model {
         if name.trim().is_empty() || !elevation.is_finite() {
             return invalid("level needs a name and a finite elevation");
         }
+        let welled = self.welled_rises()?;
+        // with a well to cut anew it is all or nothing: a rolled back transaction leaves no step
+        // to redo; inside an open one its owner rolls back
+        if !welled.is_empty() && self.db.is_autocommit() {
+            return self.atomic("level_edit", |m| m.write_level(id, name, elevation, &welled));
+        }
+        self.write_level(id, name, elevation, &welled)
+    }
+
+    fn write_level(&mut self, id: i64, name: &str, elevation: f64, welled: &[(i64, f64)]) -> Result<(), Error> {
+        let start = self.op_top()?;
         self.op("level_edit", |db| {
             if !exists(db, "level", id)? {
                 return invalid("no such level");
@@ -170,14 +181,18 @@ impl Model {
                     Value::Real(old_z),
                 ],
             );
+            let before = crate::level_follow::elevations(db)?;
             db.execute(
                 "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
                 params![id, name, elevation],
             )?;
             let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
             let inv = crate::structure::follow_levels(db, inv)?;
+            let inv = crate::level_follow::follow(db, &before, inv)?;
             Ok(((), id, inv))
-        })
+        })?;
+        self.recut_wells(welled)?;
+        crate::ops::merge_ops(&mut self.db, "level_edit", start)
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {
@@ -940,7 +955,15 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 "UPDATE comp SET host_wall=?2, x=x-?3 WHERE host_wall=?1 AND x>=?3",
                 params![id, new, t],
             )?;
-            Ok((new, inv.delete("wall", "id", new)))
+            let len = if bulge == 0.0 {
+                (bx - ax).hypot(by - ay)
+            } else {
+                ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default())
+                    .map_err(|e| split_geom(format!("{e:?}")))?
+                    .length()
+            };
+            let loads = crate::floor_loads::split(db, "wall", id, new, t, len)?;
+            Ok((new, inv.delete("wall", "id", new).then(loads)))
         }
     }
 }

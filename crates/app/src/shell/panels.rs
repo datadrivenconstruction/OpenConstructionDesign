@@ -848,6 +848,10 @@ impl EditorApp {
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
         let compact = self.chrome.dock.props_compact && !float;
         super::dock_ui::head(ui, |ui| {
+            if compact {
+                // the narrow head: less air between its parts, so "ERP" keeps its whole word
+                ui.spacing_mut().item_spacing.x = ddc_ui::theme::space::XXS;
+            }
             let help_tip = format!("{}  ·  F1", c.t("help.panel_btn"));
             if !float {
                 let title = th.rich(Role::PanelHeader, &c.t("props.title"));
@@ -1227,7 +1231,9 @@ impl EditorApp {
         crate::value_src_ui::bulk_bar(ui, &mut self.ed, ru);
         crate::params_ui::props(ui, &mut self.ed, ru);
         crate::fam_params_ui::props(ui, &mut self.ed, ru);
+        crate::edit3d::joint_view::props(ui, &mut self.ed);
         crate::scope_ui::props(ui, &mut self.ed, ru);
+        crate::loads_ui::props(ui, &self.sh.cat, &mut self.ed);
         // whole-model totals only when nothing is selected: a selection shows its own figures
         if self.ed.selection.is_empty() {
             ui.add_space(8.0);
@@ -1619,6 +1625,8 @@ impl EditorApp {
         self.view.nav.gfx_hidden.clone_from(&vis.gfx.nav_hidden);
         crate::ai::preview::note_3d();
         crate::ai::preview::hide_into(&mut vis);
+        self.view.e3.comp_dims.hide_into(&mut vis);
+        crate::edit3d::joint_view::hide_into(&self.ed, &mut vis);
         let vkey = vis.key();
         let prev =
             crate::mass_tools::preview_rev(&self.ed).wrapping_add(crate::ai::preview::rev() << 32);
@@ -1647,6 +1655,7 @@ impl EditorApp {
             }
         }
         if full || relink || self.scene_prev != prev {
+            let _span = crate::shot_timing::span("meshes");
             // base scene before 3D view decorations (box fills, styles): shape previews
             // are layered on it, not on the `view3d` result
             let (mut meshes, inst) = if full || relink {
@@ -1659,10 +1668,11 @@ impl EditorApp {
                     Some(sc) => sc,
                     None => {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
-                        let (sc, ext) = crate::edit3d::scene3d::compose_with(
-                            &mut self.ed,
-                            &mut self.view.e3.cache,
-                        );
+                        let cached = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
+                        let (sc, ext) = match cached {
+                            Some((_, sc, ext)) => (sc, ext),
+                            None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
+                        };
                         self.scene_shown = None;
                         self.clash.dirty3d = false;
                         let _span = ddc_model::perf::span("frame3d.paint");

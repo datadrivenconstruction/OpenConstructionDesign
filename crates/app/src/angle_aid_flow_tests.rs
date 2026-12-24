@@ -339,6 +339,77 @@ fn a_pulled_wall_end_keeps_its_direction() {
     }
 }
 
+/// A corner end pulled by its grip takes the wall across with it, in one undo step.
+#[test]
+fn a_corner_end_pulled_along_its_line_keeps_the_corner() {
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    let id = ed.walls[0].id;
+    let other = ed.walls[1].id;
+    let u0 = ed.undo_len();
+    let g = grab(&mut ed, id, crate::grips::Role::End(1));
+    let to = g.pos + v2(0.5, 0.0);
+    ed.handle(Event::Move(to));
+    // the preview draws the neighbour where it is going, without writing it
+    let shown = ed.grip.active.as_ref().expect("dragging").preview.clone();
+    assert!(shown.len() == 2 && (shown[1][0] - to).len() < 1e-6, "{shown:?}");
+    assert!((wall_ends(&ed, other).0 - g.pos).len() < 1e-9, "written during the drag");
+    ed.handle(Event::Release(to));
+    let (end, start) = (wall_ends(&ed, id).1, wall_ends(&ed, other).0);
+    assert!((end - to).len() < 1e-6 && (start - end).len() < 1e-9, "{end:?} {start:?}");
+    assert_eq!(ed.undo_len(), u0 + 1, "one undo step");
+}
+
+/// A pinned neighbour stays and the status line says so.
+#[test]
+fn a_pinned_neighbour_stays_and_the_status_names_it() {
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    let id = ed.walls[0].id;
+    let other = ed.walls[1].id;
+    ed.model.pin(&[("wall", other)]).unwrap();
+    let g = grab(&mut ed, id, crate::grips::Role::End(1));
+    let to = g.pos + v2(0.5, 0.0);
+    ed.handle(Event::Move(to));
+    ed.handle(Event::Release(to));
+    assert!((wall_ends(&ed, id).1 - to).len() < 1e-6);
+    assert!((wall_ends(&ed, other).0 - g.pos).len() < 1e-9);
+    let want = crate::tr("edit_status.corner.pinned", &[("id", other.to_string().as_str())]);
+    assert!(ed.status.as_deref().is_some_and(|s| s.contains(&want)), "{:?}", ed.status);
+}
+
+/// A typed length runs along the axis: the wall keeps its direction and the corner follows.
+#[test]
+fn a_typed_length_lengthens_along_the_axis_and_keeps_the_corner() {
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    let id = ed.walls[0].id;
+    let other = ed.walls[1].id;
+    let g = grab(&mut ed, id, crate::grips::Role::End(1));
+    let dims = crate::grips::dims(&ed.model, &g, g.pos).unwrap();
+    let d = dims.into_iter().find(|d| (d.value - 4.0).abs() < 1e-6).expect("the length dimension");
+    let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| crate::grips::apply_value(m, &g, &d, 5.5)));
+    ed.run_op(op).unwrap();
+    let (a, b) = wall_ends(&ed, id);
+    assert!((a - v2(0.0, 0.0)).len() < 1e-9 && (b - v2(5.5, 0.0)).len() < 1e-6, "{a:?} {b:?}");
+    assert!((wall_ends(&ed, other).0 - b).len() < 1e-9);
+}
+
+/// The 3D end grip carries the corner as the plan grip does.
+#[test]
+fn the_3d_end_grip_keeps_the_corner() {
+    use crate::edit3d::grips::{apply, grips_of, Role3};
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    let id = ed.walls[0].id;
+    let other = ed.walls[1].id;
+    let target = crate::edit3d::pick::Target { cat: crate::edit3d::pick::Cat::Wall, id, sub: 0 };
+    let g = grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(0.0), target)
+        .into_iter()
+        .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
+        .expect("the end grip");
+    let to = g.pos + ddc_render::glam::Vec3::new(0.5, 0.0, 0.0);
+    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, to)))).unwrap();
+    let (end, start) = (wall_ends(&ed, id).1, wall_ends(&ed, other).0);
+    assert!((end - v2(4.5, 0.0)).len() < 1e-6 && (start - end).len() < 1e-9, "{end:?} {start:?}");
+}
+
 /// Far from its own direction the end takes the step or the axis; the lock always projects.
 #[test]
 fn a_pulled_end_takes_steps_and_the_lock_projects() {
@@ -558,7 +629,7 @@ fn a_3d_wall_end_drag_keeps_the_walls_direction() {
         let mut ed = editor_with(&[((0.0, 0.0), (b.x, b.y))]);
         let id = ed.walls[0].id;
         let z = ed.elevation;
-        let g = grips_of(&ed.model, z, Target::new(Cat::Wall, id))
+        let g = grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(z), Target::new(Cat::Wall, id))
             .into_iter()
             .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
             .expect("end grip");
@@ -570,7 +641,7 @@ fn a_3d_wall_end_drag_keeps_the_walls_direction() {
             let p = crate::edit3d::grip_to(&g, &ray, None, false, 0.0, false).expect("on the plane");
             let mut hold = crate::angle_aid::Aim::default();
             let at = crate::edit3d::aim_grip(&ed, &g, p, m * 8.0, &mut hold, None, 0.0);
-            apply(&mut ed.model, z, &g, at).unwrap();
+            apply(&mut ed.model, crate::scene_origin::SceneOrigin::level(z), &g, at).unwrap();
             let w = crate::edit3d::grips::wall_spec(&ed.model, id).unwrap();
             let d = v2(w.b.0 - w.a.0, w.b.1 - w.a.1);
             assert!(cross(d, dir(23.0)).abs() < 1e-4 * d.len(), "{name} across {across_px} px: turned to {d:?}");

@@ -6,11 +6,16 @@ use egui::{InnerResponse, Response, Sense, Ui};
 
 /// [`Ui::add_enabled_ui`] that says `off_why.<key>` while `on` is false.
 pub(crate) fn gate<R>(ui: &mut Ui, on: bool, key: &str, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    gate_text(ui, on, || crate::tr(&format!("off_why.{key}"), &[]), add)
+}
+
+/// [`gate`] with a reason built at the call.
+pub(crate) fn gate_text<R>(ui: &mut Ui, on: bool, why: impl FnOnce() -> String, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
     let out = ui.add_enabled_ui(on, add);
     if !on {
         // the scope itself is not greyed, so it takes no disabled tooltip of its own
         let at = ui.interact(out.response.rect, out.response.id.with("off_why"), Sense::hover());
-        let why = crate::tr(&format!("off_why.{key}"), &[]);
+        let why = why();
         at.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, false, &why));
         at.on_hover_text(why);
     }

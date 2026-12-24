@@ -21,6 +21,7 @@ pub struct AiArgs {
     pub prompt: String,
     pub project: Option<PathBuf>,
     pub out: Option<PathBuf>,
+    pub force: bool,
     /// A profile file (the JSON of one connection), or the id or name of a stored one.
     pub profile: String,
     pub budget_usd: Option<f64>,
@@ -49,10 +50,11 @@ pub struct AiArgs {
 pub const USAGE: &str = "\
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
       [--budget-usd <N>] [--project-cap-usd <N>] [--max-tokens <N>] [--max-time-s <N>] [--ai-unlimited]
-      [--auto-continue <N>] [--apply] [--apply-partial] [--allow-large] [--timeout-s <N>]
+      [--auto-continue <N>] [--apply] [--force] [--apply-partial] [--allow-large] [--timeout-s <N>]
       [--accept-family] [--accept-unasked] [--ask-level just_do|balanced|ask_more]
       The editor's assistant without the window. The plan is printed; with --apply it is applied
-      as one undo step and the project saved to --out (the input is never overwritten).
+      as one undo step and the project saved to --out (the input is never overwritten; an
+      existing --out is kept unless --force).
       --profile: a connection file (as in ai_profiles.json) or a stored connection
       (ddc ai-profile list). The key: DDC_AI_KEY, else the system key store.
       --budget-usd stops the run when its cost at the connection prices reaches N.
@@ -79,7 +81,7 @@ pub const USAGE: &str = "\
 
 /// `rest` is what follows `ai`; gives the command, `--json` and `--quiet`.
 pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
-    let (mut json, mut quiet) = (false, false);
+    let (mut json, mut quiet, mut force) = (false, false, false);
     let mut a = AiArgs {
         timeout_s: 1800,
         ..AiArgs::default()
@@ -91,6 +93,7 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
         match w.as_str() {
             "--json" => json = true,
             "--quiet" | "-q" => quiet = true,
+            "--force" | "--overwrite" => force = true,
             "--project" => a.project = Some(value(it, "--project")?.into()),
             "--out" | "-o" => a.out = Some(value(it, "--out")?.into()),
             "--profile" => a.profile = value(it, "--profile")?,
@@ -143,6 +146,12 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
     if a.project.is_some() && a.project == a.out {
         return Err("--out must differ from --project".into());
     }
+    // before the run: a paid answer must not end on a file that is replaced or cannot be written
+    if let Some(o) = a.out.as_deref().filter(|_| a.apply || a.accept_family) {
+        crate::export::check_new(o, &[], force)?;
+        crate::serve::can_write(o)?;
+    }
+    a.force = force;
     Ok((a, json, quiet))
 }
 
@@ -361,7 +370,7 @@ pub fn report_json(a: &AiArgs, r: &Report, code: i32) -> serde_json::Value {
         "cost_stop": r.cost_stop.map(|s| json!({"spent": s.spent, "cap": s.cap, "estimate": s.estimate, "raise_to": s.raise_to})),
         "ask_level": r.ask_level.key(), "waits": r.waits,
         "over_budget": r.over_budget, "limit": r.limit, "partial_held": r.held_partial, "applied": r.applied.is_some(),
-        "out": a.out.as_ref().filter(|_| r.changed()).map(|p| p.to_string_lossy().into_owned()),
+        "out": r.saved_to.as_ref().or(a.out.as_ref().filter(|_| r.changed())).map(|p| p.to_string_lossy().into_owned()),
         "error": r.failed.as_deref().map(ddc_ai::secret::scrub_known),
     })
 }
@@ -410,7 +419,7 @@ pub fn run(a: &AiArgs, json_out: bool, quiet: bool) -> (String, i32) {
         a.project.as_deref(),
         a.out.as_deref().filter(|_| a.apply || a.accept_family),
         &req,
-        headless::Extras { accept_family: a.accept_family, accept_unasked: a.accept_unasked, ask_level: a.ask_level },
+        headless::Extras { accept_family: a.accept_family, accept_unasked: a.accept_unasked, ask_level: a.ask_level, keep_existing: !a.force },
         a.project_cap_usd,
     );
     let code = exit_of(&r, a.apply);
@@ -614,6 +623,8 @@ mod tests {
         assert!(t.contains("5.50") && t.contains("5.00") && t.contains("0.80") && t.contains("--project-cap-usd 10.00"), "{t}");
         assert!(t.contains("nothing was sent"), "{t}");
         assert_eq!(report_json(&a, &r, 3)["cost_stop"]["raise_to"], 10.0);
+        let diverted = Report { saved_to: Some("out.new-1.ddc".into()), ..Report::default() };
+        assert_eq!(report_json(&a, &diverted, 1)["out"], "out.new-1.ddc");
     }
 
     #[test]

@@ -132,3 +132,26 @@ fn the_rest_outline_is_dark_on_the_light_theme_and_light_on_the_dark() {
     assert!(luma(dark.color) - luma(crate::overlay::pal(true).paper) > 0.5);
 }
 
+#[test]
+fn the_window_says_in_every_language_what_a_modal_run_leaves_out() {
+    use ddc_model::RunNote;
+    use ddc_ui::i18n::{Catalog, Lang};
+    let note = |key: &'static str, t, names: &[&str]| RunNote { key, t, names: names.iter().map(|s| s.to_string()).collect() };
+    let all = [
+        note("calc.modal.old_mass", None, &[]),
+        note("calc.suspect_lost", Some(12.34), &[]),
+        note("calc.suspect_balance", None, &[]),
+        note("calc.no_density", None, &["Zz9", "Zz8"]),
+        note("calc.modal.mass_basis", Some(12.34), &[]),
+    ];
+    let en = notes_text(&Catalog::new(Lang::En), &all);
+    let files: Vec<String> = all.iter().map(RunNote::english).collect();
+    assert_eq!(en, files, "the text of files and of the assistant is the English one");
+    for &l in Lang::ALL {
+        let got = notes_text(&Catalog::new(l), &all);
+        for (g, e) in got.iter().zip(&en) {
+            assert!(!g.contains("calc.") && !g.contains('{') && (l.code().starts_with("en") || g != e), "{}: {g}", l.code());
+        }
+        assert!(got[1].contains("12.3") && got[4].contains("12.3") && got[3].contains("Zz9, Zz8"), "{}", l.code());
+    }
+}

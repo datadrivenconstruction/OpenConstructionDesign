@@ -7,14 +7,15 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use ddc_model::{DimRef, Model, Side, TagCat, TagHost, ViewPrim, ViewRef, DSET_FIELD};
+use ddc_model::views_axes::{building_turn, turned};
+use ddc_model::{DimRef, Model, TagCat, TagHost, ViewPrim, ViewRef, DSET_FIELD};
 
 use super::dset_blocks::{opening_types, BLOCKS, OPENING_TYPES, TOTAL};
 use super::set::{view_drawing, Ctx};
 use super::SheetError;
 
 /// Kinds of finding and the command that fixes each, the worst first.
-pub const FINDINGS: [(&str, &str); 18] = [
+pub const FINDINGS: [(&str, &str); 19] = [
     ("no_sheets", "create_drawing_set"),
     ("empty_sheet", "create_drawing_set"),
     ("empty_view", "place_viewport"),
@@ -32,11 +33,14 @@ pub const FINDINGS: [(&str, &str); 18] = [
     ("outside", "place_viewport"),
     ("overlap", "place_viewport"),
     ("stamp_empty", "create_drawing_set"),
+    ("axis_loose", "update_elements"),
     ("build", "render_sheet"),
 ];
 
 /// Names listed in one finding; the count says how many there are in all.
 const NAMED: usize = 12;
+type P = (f64, f64);
+
 /// An opening edge and a dimension end are the same place, m.
 const SAME: f64 = 0.02;
 /// Project fields a title block has to show.
@@ -84,6 +88,8 @@ pub struct AuditReport {
     pub rooms: usize,
     pub openings: usize,
     pub findings: Vec<Finding>,
+    /// «sheet: what» is printed empty or unresolved.
+    pub unfilled: Vec<String>,
 }
 
 fn me(e: ddc_model::Error) -> SheetError {
@@ -166,18 +172,17 @@ fn rooms(m: &Model, level: i64) -> Result<Vec<(i64, String, String)>, SheetError
 /// Openings a plan's dimensions reach: both jambs at ends of dimensions along the wall, or a
 /// model dimension attached to them.
 fn dimensioned(m: &Model, level: i64, prims: &[ViewPrim], all: &[Opening]) -> Result<HashSet<i64>, SheetError> {
-    let (mut xs, mut ys) = (vec![], vec![]);
+    // the ends of every dimension and the way it measures; None: both ways
+    let mut reach: Vec<(P, Option<P>)> = vec![];
     let mut out = HashSet::new();
     for p in prims {
         match p {
-            ViewPrim::Dim { side, a, b, .. } => match side {
-                Side::West | Side::East => ys.extend([a.1, b.1]),
-                _ => xs.extend([a.0, b.0]),
-            },
-            ViewPrim::Measure { a, b, .. } => {
-                xs.extend([a.0, b.0]);
-                ys.extend([a.1, b.1]);
+            ViewPrim::Dim { a, b, .. } => {
+                let l = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
+                let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
+                reach.extend([(*a, Some(u)), (*b, Some(u))]);
             }
+            ViewPrim::Measure { a, b, .. } => reach.extend([(*a, None), (*b, None)]),
             _ => {}
         }
     }
@@ -190,14 +195,71 @@ fn dimensioned(m: &Model, level: i64, prims: &[ViewPrim], all: &[Opening]) -> Re
     }
     for o in all {
         let [a, b] = o.ends;
-        let has = |v: &[f64], t: f64| v.iter().any(|x| (x - t).abs() < SAME);
-        let along_x = (b.0 - a.0).abs() >= (b.1 - a.1).abs();
-        let on = match along_x {
-            true => has(&xs, a.0) && has(&xs, b.0),
-            false => has(&ys, a.1) && has(&ys, b.1),
+        let l = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
+        let v = ((b.0 - a.0) / l, (b.1 - a.1) / l);
+        let has = |t: P| {
+            reach.iter().any(|(q, u)| {
+                u.is_none_or(|u| (u.0 * v.1 - u.1 * v.0).abs() < 1e-3) && ((q.0 - t.0) * v.0 + (q.1 - t.1) * v.1).abs() < SAME
+            })
         };
-        if on {
+        if has(a) && has(b) {
             out.insert(o.id);
+        }
+    }
+    Ok(out)
+}
+
+/// How far a wall line or a column may stand from an axis and still be what it marks, m.
+const WALL_OFF: f64 = 0.5;
+const COLUMN_OFF: f64 = 1.0;
+
+/// Axes along the sides of the building that no wall, curtain wall or beam runs on and no column stands at: the
+/// building has moved out from under them and the sheets still show them.
+pub fn loose_axes(m: &Model) -> Result<Vec<String>, SheetError> {
+    // straight runs as [ax, ay, bx, by, bulge]
+    let rows = |q: &str| -> Result<Vec<[f64; 5]>, SheetError> {
+        let mut st = m.sql().prepare(q).map_err(sql)?;
+        let v = st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])).map_err(sql)?;
+        v.collect::<Result<_, _>>().map_err(sql)
+    };
+    let mut runs = vec![];
+    for table in ["wall", "curtain_wall", "beam"] {
+        runs.extend(rows(&format!("SELECT ax, ay, bx, by, bulge FROM {table}"))?);
+    }
+    let mut posts = rows("SELECT x, y, x, y, 0.0 FROM col")?;
+    if runs.is_empty() && posts.is_empty() {
+        return Ok(vec![]);
+    }
+    // a turned building is checked along its own sides
+    let walls = rows("SELECT ax, ay, bx, by, bulge FROM wall WHERE bulge = 0")?;
+    let turn = building_turn(walls.iter().map(|w| ((w[0], w[1]), (w[2], w[3]))));
+    for r in runs.iter_mut().chain(&mut posts) {
+        let (a, b) = (turned((r[0], r[1]), -turn), turned((r[2], r[3]), -turn));
+        (r[0], r[1], r[2], r[3]) = (a.0, a.1, b.0, b.1);
+    }
+    let mut out = vec![];
+    for g in m.grids().map_err(me)? {
+        let (a, b) = (turned(g.spec.a, -turn), turned(g.spec.b, -turn));
+        // the coordinate that stays the same along the axis
+        let k = match () {
+            _ if g.spec.bulge != 0.0 => continue,
+            _ if (a.0 - b.0).abs() < 0.01 => 0,
+            _ if (a.1 - b.1).abs() < 0.01 => 1,
+            _ => continue,
+        };
+        let at = [a.0, a.1][k];
+        let near = |v: f64, by: f64| (v - at).abs() <= by;
+        // a straight run lies along the axis; an arc holds it where it ends on it or bulges to it
+        let holds = |r: &[f64; 5]| {
+            let [ax, ay, bx, by, bulge] = *r;
+            if bulge == 0.0 {
+                return near(r[k], WALL_OFF) && near(r[k + 2], WALL_OFF);
+            }
+            let crown = [(ax + bx) / 2.0 + (by - ay) * bulge / 2.0, (ay + by) / 2.0 - (bx - ax) * bulge / 2.0];
+            [r[k], r[k + 2], crown[k]].into_iter().any(|v| near(v, WALL_OFF))
+        };
+        if !runs.iter().any(holds) && !posts.iter().any(|c| near(c[k], COLUMN_OFF)) {
+            out.push(g.name);
         }
     }
     Ok(out)
@@ -278,6 +340,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         }
         let one = super::check_set(m, &[id], &cx)?;
         drawn.outside.extend(one.outside);
+        rep.unfilled.extend(one.unfilled);
         drawn.overlaps.extend(one.overlaps);
         drawn.warnings.extend(one.warnings);
         let s = m.sheet(id).map_err(me)?;
@@ -436,6 +499,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
     }
     book.put("stamp_empty", "", "", blank.into_iter().map(|f| (ctx.text)(&format!("data_export.info.{f}"))).collect());
     layout(&mut book, &drawn);
+    book.put("axis_loose", "", "", loose_axes(m)?);
     let rank = |c: &str| FINDINGS.iter().position(|f| f.0 == c).unwrap_or(usize::MAX);
     rep.findings = book.findings;
     rep.findings.sort_by_key(|f| rank(f.code));

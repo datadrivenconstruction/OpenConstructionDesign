@@ -4,7 +4,7 @@ use std::path::Path;
 /// The statement that starts on `lines[0]`, as far as a reason may follow it.
 fn explained(lines: &[&str]) -> bool {
     lines.iter().take(14).any(|l| {
-        ["why_off(", "why_text(", "why_hover(", "off_why::gate("].iter().any(|w| l.contains(w))
+        ["why_off(", "why_text(", "why_hover(", "off_why::gate(", "off_why::gate_text("].iter().any(|w| l.contains(w))
     })
 }
 

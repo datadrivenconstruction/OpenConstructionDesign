@@ -32,5 +32,16 @@
  "fam.val.literal_material": "ボディのマテリアルが固定されています",
  "fam.val.literal_material.hint": "仕上げを変更できるよう、ボディにマテリアルパラメータを設定してください。",
  "fam.val.small_body_coarse": "小さなボディが粗い詳細レベルで表示されています",
- "fam.val.small_body_coarse.hint": "小さなボディは、より細かい詳細レベルでのみ表示してください。"
+ "fam.val.small_body_coarse.hint": "小さなボディは、より細かい詳細レベルでのみ表示してください。",
+ "fam.val.rule_broken": "ファミリのルールが満たされていません",
+ "fam.val.rule_broken.hint": "示されたパラメータを変更するか、要件が変わった場合はルールを変更してください。",
+ "fam.val.rule_unmeasured": "ファミリのルールを確認できませんでした",
+ "fam.val.rule_unmeasured.hint": "示されたボディを表示するか、形状を単純にしてください。",
+ "fam.val.rule_pending": "ルールを確認しています",
+ "ai.check.family_rule": "ファミリ {0}: {1}",
+ "fam.val.rule_placed": "ルールに反する配置済みインスタンス: {n}",
+ "fam.val.rule_progress": "ファミリのルール: {total} 件中 {done} 件、{s} 秒",
+ "fam.val.rule_placed_unchecked": "ルール未確認の配置済みインスタンス: {n}",
+ "fam.val.rule_sampled": "壁と重なりはサンプル点で確認します。点の間の小さな欠陥は見逃す可能性があります",
+ "ai.issue.rules_unchecked": "{0} ファミリのルール未確認。run_checks で確認できます"
 }

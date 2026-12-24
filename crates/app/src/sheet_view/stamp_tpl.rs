@@ -480,7 +480,7 @@ fn export(d: &mut TplEditor, ru: bool) {
     else {
         return;
     };
-    d.note = Some(match ddc_model::fs::write(&path, d.tpl.to_file()) {
+    d.note = Some(match ddc_io::fsutil::replace_durably_bytes(&path, d.tpl.to_file().as_ref()) {
         Ok(()) => (
             false,
             msg(

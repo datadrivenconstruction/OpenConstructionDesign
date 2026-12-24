@@ -6,8 +6,9 @@
 use std::f64::consts::PI;
 
 use ddc_ops::{GeoOp, LatticeHost, LatticeKind, LatticePattern, Len, LenUnit, Profile, P2, P3};
-use mlua::{Lua, MetaMethod, Table, UserData, UserDataMethods, Value};
+use mlua::{FromLuaMulti, Lua, MetaMethod, Table, UserData, UserDataMethods, Value};
 
+use crate::args::method;
 use crate::blocks::{block, lerp, turn, v, v3_of, Curve, Em, Opts};
 use crate::values::{err, FormV, GroupH, LResult, Shape, V3, UP};
 
@@ -88,8 +89,12 @@ impl Surf {
 
 impl UserData for Surf {
     fn add_methods<M: UserDataMethods<Self>>(m: &mut M) {
-        m.add_method("at", |_, s, (u, w): (f64, f64)| Ok(s.at(u, w)));
-        m.add_meta_method(MetaMethod::Call, |_, s, (u, w): (f64, f64)| Ok(s.at(u, w)));
+        method(m, "at", 2, |_, s, (u, w): (f64, f64)| Ok(s.at(u, w)));
+        m.add_meta_method(MetaMethod::Call, |lua, s, args: mlua::MultiValue| {
+            crate::args::check_count("surface", 2, &args)?;
+            let (u, w) = <(f64, f64)>::from_lua_multi(args, lua)?;
+            Ok(s.at(u, w))
+        });
         m.add_meta_method(MetaMethod::ToString, |_, _, ()| Ok("surface".to_string()));
         crate::geo_curve::surf_methods(m);
     }

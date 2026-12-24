@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Exploded view spread",
+ "fsheet.noface": "{at}: no face or hole of that name",
+ "fsheet.front": "Front view",
+ "fsheet.side": "Side view",
+ "fsheet.top": "Top view",
+ "fsheet.iso": "Isometric view",
+ "fsheet.exploded": "Exploded view",
+ "fsheet.parts": "Parts list",
+ "fsheet.part": "Part",
+ "fsheet.size": "Size",
+ "fsheet.holes": "Holes",
+ "fsheet.depth": "Depth",
+ "fsheet.through": "through",
+ "fsheet.tolerances": "Tolerances",
+ "fsheet.general": "General tolerance {t}",
+ "fsheet.worst": "Worst case",
+ "fsheet.statistical": "Statistical",
+ "fsheet.free": "{part} is free: {axes}",
+ "fsheet.repeats": "Mate {mate} repeats {earlier}"
+}

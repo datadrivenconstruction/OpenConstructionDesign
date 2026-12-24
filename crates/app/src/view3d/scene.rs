@@ -14,6 +14,9 @@ use crate::shell::EditorApp;
 use crate::ui_kit::Tokens;
 use crate::RenderState;
 use ddc_render::caps::{self, Budget, Plane};
+use ddc_view::visible;
+use ddc_view::fill::{self, body, element_of, gap_for, item_box, met, planes, FACES};
+pub(crate) use ddc_view::fill::Item;
 use ddc_render::cutlines::CutLine;
 use ddc_render::glam::Vec3;
 use ddc_render::renderer::with_cat;
@@ -21,7 +24,7 @@ use ddc_render::scene::mesh_box;
 use ddc_render::style::cap_tag;
 #[cfg(feature = "gui")]
 use ddc_render::Renderer;
-use ddc_render::{Aabb, Clip, HalfSpace, Inst, Instanced, Scene, SceneMesh, VisualStyle};
+use ddc_render::{Aabb, Clip, HalfSpace, Scene, SceneMesh, VisualStyle};
 use ddc_render::{TAG_DOOR, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_SLAB, TAG_WINDOW};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -44,15 +47,6 @@ pub(crate) struct CapsKey {
 /// Fills with a source index (a base-scene mesh or `meshes.len()` + group).
 type Caps = Vec<(usize, Arc<SceneMesh>)>;
 
-/// A body to cut: a base-scene mesh, or placement `inst` of the group `src - meshes.len()`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub(crate) struct Item {
-    src: u32,
-    inst: u32,
-}
-
-const NO_INST: u32 = u32::MAX;
-
 #[derive(Clone, Copy)]
 struct Work {
     item: Item,
@@ -61,9 +55,6 @@ struct Work {
     /// The widest gap of a contour that is closed.
     gap: f64,
 }
-
-/// Faces of the cut: six of the box, then the plane at any angle.
-const FACES: usize = 7;
 
 impl CapsKey {
     fn of(cut: &Clip, gen: u64, poche: [[u8; 3]; 7]) -> Self {
@@ -110,20 +101,6 @@ impl CapsKey {
     /// Where the cut stands, without what it is painted with.
     fn place(&self) -> ([u32; 6], u32, Option<[u32; 4]>) {
         (self.b.map(f32::to_bits), self.turn, self.plane)
-    }
-
-    /// The half-space behind each face.
-    fn half_spaces(&self) -> [Option<HalfSpace>; FACES] {
-        let cut = self.cut();
-        let mut all = cut.half_spaces();
-        let mut out = [None; FACES];
-        if cut.bx.is_some() {
-            for o in out.iter_mut().take(6) {
-                *o = all.next();
-            }
-        }
-        out[6] = all.next();
-        out
     }
 }
 
@@ -509,12 +486,6 @@ impl Paint {
     }
 }
 
-/// Meshes without fill: lines, datums, see-through shells and rooms.
-fn cappable(m: &SceneMesh) -> bool {
-    let t = m.tag;
-    t & 0x8000_0000 == 0 && !ddc_render::scene::is_datum(t) && t & 0x2000_0000 == 0
-}
-
 /// Scene for the viewport: base meshes as the same `Arc`s (no copies), except those hidden by the view;
 /// fills carry the category of their source; instances are the same list if nothing is
 /// hidden.
@@ -529,12 +500,9 @@ pub fn build(
     let mut meshes = Vec::with_capacity(n + caps.len());
     let mut boxes = Vec::with_capacity(n + caps.len());
     let mut out_cats = Vec::with_capacity(n + caps.len() + base.instanced.len());
-    for (i, (m, b)) in base.meshes.iter().zip(base.boxes()).enumerate() {
-        if hidden(m.element) {
-            continue;
-        }
+    for (i, m, b) in visible::meshes(base, |e| !hidden(e)) {
         meshes.push(Arc::clone(m));
-        boxes.push(*b);
+        boxes.push(b);
         out_cats.push(cat(i));
     }
     for (src, c) in caps {
@@ -547,23 +515,10 @@ pub fn build(
     }
     let mut inst = Vec::with_capacity(base.instanced.len());
     for (g, grp) in base.instanced.iter().enumerate() {
-        let keep: Vec<Inst> = grp
-            .inst
-            .iter()
-            .filter(|i| !hidden(i.element))
-            .copied()
-            .collect();
-        if keep.is_empty() {
+        let Some(shown) = visible::group(grp, |e| !hidden(e)) else {
             continue;
-        }
-        inst.push(if keep.len() == grp.inst.len() {
-            grp.clone()
-        } else {
-            Instanced {
-                inst: Arc::new(keep),
-                ..grp.clone()
-            }
-        });
+        };
+        inst.push(shown);
         out_cats.push(cat(n + g));
     }
     Scene::from_parts(meshes, boxes)
@@ -592,137 +547,6 @@ fn same_place(a: &Aabb, b: &Aabb) -> bool {
     let apart = ((a.min + a.max) - (b.min + b.max)).length() * 0.5;
     let near = ddc_render::nav::intersect(a, b).is_some() || apart <= 0.5 * da.max(db);
     near && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
-}
-
-/// The widest contour gap closed, m: a ten-thousandth of the model, 0.1 mm to 1 cm.
-fn gap_for(b: &Aabb) -> f64 {
-    (f64::from((b.max - b.min).length()) * 1e-4).clamp(1e-4, 0.01)
-}
-
-/// The plane of each face. An upright box keeps its exact axis planes; the normals of the others
-/// stay bit-equal while only the distance moves, so their fills can ride along a drag.
-fn planes(k: &CapsKey) -> [Option<Plane>; FACES] {
-    let turned = f32::from_bits(k.turn) != 0.0;
-    let hs = k.half_spaces();
-    std::array::from_fn(|i| {
-        let h = hs[i]?;
-        if i < 6 && !turned {
-            return Some(Plane::axis(i / 2, k.b[i / 2 + 3 * (i % 2)]));
-        }
-        // a box face looks along its axis on both sides, as the upright ones do
-        let s = if i < 6 && i % 2 == 0 { -1.0 } else { 1.0 };
-        Some(Plane {
-            normal: [h.n.x, h.n.y, h.n.z].map(|v| f64::from(v) * s),
-            // rounded: moving one face of a turned box must not jitter the others
-            dist: (f64::from(h.d) * s * 1e5).round() / 1e5,
-        })
-    })
-}
-
-/// The part of a fill kept by all of `others`; `None`: nothing is.
-fn clip_to(m: &SceneMesh, others: &[HalfSpace]) -> Option<SceneMesh> {
-    let mut out = SceneMesh {
-        element: m.element,
-        tag: m.tag,
-        positions: vec![],
-        triangles: vec![],
-    };
-    for t in &m.triangles {
-        let mut poly: Vec<Vec3> = t.map(|i| Vec3::from(m.positions[i as usize])).to_vec();
-        for h in others {
-            poly = h.cut(&poly);
-            if poly.is_empty() {
-                break;
-            }
-        }
-        for i in 1..poly.len().saturating_sub(1) {
-            let base = out.positions.len() as u32;
-            out.positions
-                .extend([poly[0], poly[i], poly[i + 1]].map(|p| p.to_array()));
-            out.triangles.push([base, base + 1, base + 2]);
-        }
-    }
-    (!out.triangles.is_empty()).then_some(out)
-}
-
-fn item_box(base: &Scene, i: Item) -> Option<Aabb> {
-    if i.inst == NO_INST {
-        return base.boxes().get(i.src as usize).copied();
-    }
-    let g = base
-        .instanced
-        .get((i.src as usize).checked_sub(base.meshes.len())?)?;
-    Some(g.world_bounds(g.inst.get(i.inst as usize)?))
-}
-
-fn element_of(base: &Scene, i: Item) -> Option<u32> {
-    if i.inst == NO_INST {
-        return base.meshes.get(i.src as usize).map(|m| m.element);
-    }
-    let g = base
-        .instanced
-        .get((i.src as usize).checked_sub(base.meshes.len())?)?;
-    Some(g.inst.get(i.inst as usize)?.element)
-}
-
-/// Calls `f` for every body the plane meets within the cut: (item, element, tag).
-fn met(base: &Scene, plane: &Plane, region: &Clip, mut f: impl FnMut(Item, u32, u32)) {
-    let n = base.meshes.len();
-    for (i, (m, mb)) in base.meshes.iter().zip(base.boxes()).enumerate() {
-        if cappable(m) && plane.meets(mb) && region.may_show(mb) {
-            f(
-                Item {
-                    src: i as u32,
-                    inst: NO_INST,
-                },
-                m.element,
-                m.tag,
-            );
-        }
-    }
-    for (g, grp) in base
-        .instanced
-        .iter()
-        .enumerate()
-        .filter(|(_, g)| cappable(&g.proto))
-    {
-        for (k, inst) in grp.inst.iter().enumerate() {
-            let wb = grp.world_bounds(inst);
-            if plane.meets(&wb) && region.may_show(&wb) {
-                f(
-                    Item {
-                        src: (n + g) as u32,
-                        inst: k as u32,
-                    },
-                    inst.element,
-                    grp.proto.tag,
-                );
-            }
-        }
-    }
-}
-
-/// The mesh of a body in world coordinates.
-fn body(base: &Scene, i: Item) -> Option<Arc<SceneMesh>> {
-    if i.inst == NO_INST {
-        return base.meshes.get(i.src as usize).cloned();
-    }
-    let grp = base
-        .instanced
-        .get((i.src as usize).checked_sub(base.meshes.len())?)?;
-    let inst = grp.inst.get(i.inst as usize)?;
-    // a mirrored placement flips the winding: the nonzero winding rule tolerates it
-    Some(Arc::new(SceneMesh {
-        element: inst.element,
-        tag: grp.proto.tag,
-        positions: grp
-            .proto
-            .positions
-            .iter()
-            .map(|p| inst.m.transform_point3(Vec3::from(*p)).into())
-            .collect(),
-        triangles: grp.proto.triangles.clone(),
-    }))
 }
 
 /// Terrain and flat sheets are open by nature: nothing to report about them.
@@ -860,9 +684,8 @@ fn place(d: &mut Deco, k: CapsKey) {
     cut_bits[6] = turn;
     cut_bits[7..].copy_from_slice(&plane.unwrap_or_default());
     let region = k.cut();
-    let faces = k.half_spaces();
-    let upright = region.turn == 0.0 && region.plane.is_none();
-    for (i, (slot, want)) in d.slots.iter().zip(planes(&k)).enumerate() {
+    let faces = fill::faces(&region);
+    for (i, (slot, want)) in d.slots.iter().zip(planes(&region)).enumerate() {
         let (Some(face), Some(want)) = (slot.shown.as_ref(), want) else {
             continue;
         };
@@ -911,30 +734,13 @@ fn place(d: &mut Deco, k: CapsKey) {
                 })
             };
             // where the box itself ends the fill, the fill and its contour end there
-            let inside = if upright {
-                region.holds(&bb)
-            } else {
-                others.iter().all(|h| {
-                    (0..8).all(|c| {
-                        h.keeps(Vec3::new(
-                            if c & 1 == 0 { bb.min.x } else { bb.max.x },
-                            if c & 2 == 0 { bb.min.y } else { bb.max.y },
-                            if c & 4 == 0 { bb.min.z } else { bb.max.z },
-                        ))
-                    })
-                })
-            };
+            let inside = fill::untrimmed(&bb, &region, &others);
             let m = if inside {
                 Some(m)
             } else {
                 let key = (Arc::as_ptr(&m) as usize, cut_bits);
                 let (source, part) = d.clipped.remove(&key).unwrap_or_else(|| {
-                    let part = if upright {
-                        caps::clip_to_box(&m, &k.b)
-                    } else {
-                        clip_to(&m, &others)
-                    }
-                    .map(Arc::new);
+                    let part = fill::trim(&m, &region, &others).map(Arc::new);
                     (m, part)
                 });
                 kept.insert(key, (source, part.clone()));
@@ -1020,7 +826,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         return;
     };
     let gap = base.bounds.map_or(0.0, |b| gap_for(&b));
-    let want = planes(&k);
+    let want = planes(&k.cut());
     let region = k.cut();
     let mut targets = want;
     for (i, (slot, w)) in slots.iter_mut().zip(want).enumerate() {

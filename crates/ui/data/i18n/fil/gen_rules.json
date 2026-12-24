@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Pinakamalaking layo mula sa head hanggang dingding bago maiwang hindi sakop ang kanto.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler sa dingding, pinakamalapit",
  "gen.rule.fire.head_wall_min.desc": "Pinakamaliit na layo mula sa head hanggang dingding para hindi harangan ang spray.",
+ "gen.rule.fire.head_gain_min.title": "Pakinabang ng mas siksik na grid ng sprinkler",
+ "gen.rule.fire.head_gain_min.desc": "Bahagi ng silid na dapat madagdag sa sakop ng mas siksik na grid para palitan ang pinakamahusay, kapag may naiiwang bahaging hindi sakop.",
  "gen.rule.fire.head_drop.title": "Drop ng sprinkler",
  "gen.rule.fire.head_drop.desc": "Layo ng pendent head sa ilalim ng soffit ng slab.",
  "gen.rule.fire.density.title": "Density ng sprinkler",

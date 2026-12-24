@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Construit le modèle analytique à partir du bâtiment, tire la masse des masses volumiques des barres, des dalles et des cas de charges permanentes, trouve les premiers modes propres et enregistre le calcul. Les déformées modales s'affichent ensuite dans la fenêtre Valeurs de calcul et en 3D.",
+ "modal.err.no_mass": "La structure n'a pas de masse : donnez une masse volumique aux matériaux des barres."
+}

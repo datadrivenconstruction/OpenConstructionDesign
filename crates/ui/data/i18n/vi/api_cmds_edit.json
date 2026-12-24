@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Đám mây hiệu chỉnh",
  "api.cmd.place_viewport": "Di chuyển, đổi tỷ lệ hoặc căn giữa một hình chiếu trên bản vẽ",
  "api.cmd.check_drawings": "Kiểm tra bản vẽ theo mô hình",
- "api.cmd.dimension_view": "Kích thước chiều cao và chiều rộng trên mặt cắt hoặc mặt đứng"
+ "api.cmd.dimension_view": "Kích thước chiều cao và chiều rộng trên mặt cắt hoặc mặt đứng",
+ "api.cmd.set_loads": "Gán hoặc xóa tải trọng trên cấu kiện",
+ "api.cmd.set_display_units": "Đặt đơn vị hiển thị: hệ mét hoặc hệ Anh (foot-inch)"
 }

@@ -94,13 +94,19 @@ const WHOLE_LINES: usize = 120;
 const WALL: Duration = Duration::from_secs(300);
 
 const RULES: &str = "You write one building component family as plain text in the language below. \
-Reply with the family text only: no explanation, no code fence. Sizes carry units. Give it parameters for what \
+Reply with the family text only, no code fence. Sizes carry units. Give parameters for what \
 should vary and at least one type. Every visible body has mat(...) with a material from the list, spelled the \
-same. Bodies touch each other, nothing floats. Keep it short.\n\n";
+same. Bodies touch, nothing floats. Keep it short.\n\n";
 
-/// The reference without the part about tools.
-fn reference() -> &'static str {
-    DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..])
+/// The reference without the part about tools; features and rules shrink to one line, as the
+/// request is held to its token budget.
+fn reference() -> String {
+    const SHORT: &str = "Also `hole H cuts(B) at(x,y,z) dir(-z) d(D) through`, `rule wall all >= 1mm`.\n\n";
+    let all = DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..]);
+    match (all.find("Features (keep"), all.find("## Reference planes")) {
+        (Some(a), Some(b)) if a < b => format!("{}{SHORT}{}", &all[..a], &all[b..]),
+        _ => all.to_string(),
+    }
 }
 
 fn names(list: &[String]) -> String {

@@ -14,7 +14,7 @@ use ddc_ai::CallCx;
 use ddc_geom::math::{v2, V2};
 use ddc_geom::sketch::{Sketch, SketchCurve};
 use ddc_model::{
-    AnalyticalAdj, AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
+    AnalyticalAdj, AnnoBatchItem, TextAlign, TextStyle, AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
     FootingSpec, FootingStep, Just, Model, OpeningHost, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
     StripFootingSpec, TagHost, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope,
@@ -46,7 +46,7 @@ const KINDS: &[(&str, &[&str])] = &[
         "anno",
         &[
             "kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "cross", "mark",
-            "def", "to", "elbow", "rotation", "flip", "head",
+            "def", "to", "elbow", "rotation", "flip", "head", "align", "height_mm",
         ],
     ),
     ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
@@ -98,7 +98,7 @@ pub fn fields(word: &str) -> Option<J> {
         ],
         "anno" => &[
             "kind text|leader|line|region|cloud|detail|spot_elev|spot_coord (text), drawn in the plan of the level",
-            "text: at [x,y], text", "leader: text at [x,y], to [x,y] the tip, elbow [x,y] optional", "line: points [[x,y],...], closed",
+            "text: at [x,y], text, rotation degrees (0), align left|center|right, height_mm on the sheet (2.5)", "leader: text at [x,y], to [x,y] the tip, elbow [x,y] optional", "line: points [[x,y],...], closed",
             "region: ring, holes, fill solid|mask|hatch (hatch), gray 0-255 (180), deg (45), step_mm (2), cross (false), boundary (true)",
             "cloud: ring, mark",
             "detail: def (detail component name or id, default the first), at [x,y]; a fixed one: rotation degrees (0); a stretched or repeated one: to [x,y], its end; flip",
@@ -438,7 +438,17 @@ fn note(at: (f64, f64), text: &str) -> TextNote {
 fn anno(m: &Model, o: &J) -> Result<AnnoShape, Error> {
     let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
     Ok(match word(o, "kind", "text")? {
-        "text" => AnnoShape::Text(note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default())),
+        "text" => {
+            let mut n = note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default());
+            n.rot_deg = o["rotation"].as_f64().unwrap_or(0.0);
+            n.align = match word(o, "align", "left")? {
+                "left" => TextAlign::Left,
+                "center" => TextAlign::Center,
+                "right" => TextAlign::Right,
+                w => return Err(unknown("align", w, "left, center, right")),
+            };
+            AnnoShape::Text(n)
+        }
         "leader" => {
             let mut n = note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default());
             let elbow = if o["elbow"].is_null() { None } else { Some(p2(&o["elbow"], "elbow").map_err(Error::Invalid)?) };
@@ -788,7 +798,16 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
         }
         "anno" => {
             let shape = anno(m, o)?;
-            crate::annot_text::put(m, AnnoView::Plan(level), &shape, None, None)
+            match o["height_mm"].as_f64() {
+                Some(height_mm) => {
+                    let name = format!("drawing {height_mm:.2}");
+                    let text = Some(TextStyle { name, height_mm, ..TextStyle::default() });
+                    let item = AnnoBatchItem { shape, text, line: None };
+                    let ids = m.add_annos_batch(AnnoView::Plan(level), &[item])?;
+                    ids.first().copied().ok_or_else(|| bad("no text was made".into()))
+                }
+                None => crate::annot_text::put(m, AnnoView::Plan(level), &shape, None, None),
+            }
         }
         "analytical_adj" => axis(m, o),
         "dim" if o["kind"] == "tag" => {

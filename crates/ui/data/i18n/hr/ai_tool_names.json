@@ -1,3 +1,6 @@
 {
- "ai.tool.self_check": "Provjeravam slike rezultata"
+ "ai.tool.self_check": "Provjeravam slike rezultata",
+ "ai.tool.set_loads": "Postavljanje opterećenja",
+ "ai.tool.list_loads": "Čitanje opterećenja",
+ "ai.tool.set_display_units": "Postavljanje jedinica prikaza"
 }

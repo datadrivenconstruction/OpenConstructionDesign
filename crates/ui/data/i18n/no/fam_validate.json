@@ -32,5 +32,16 @@
  "fam.val.literal_material": "En kropp har fast materiale",
  "fam.val.literal_material.hint": "Gi kroppen en materialparameter, slik at overflaten kan endres.",
  "fam.val.small_body_coarse": "En liten kropp vises på grov detaljnivå",
- "fam.val.small_body_coarse.hint": "Vis små kropper bare på finere detaljnivåer."
+ "fam.val.small_body_coarse.hint": "Vis små kropper bare på finere detaljnivåer.",
+ "fam.val.rule_broken": "En regel for familien er ikke oppfylt",
+ "fam.val.rule_broken.hint": "Endre en nevnt parameter, eller regelen hvis behovet er endret.",
+ "fam.val.rule_unmeasured": "En regel for familien kunne ikke kontrolleres",
+ "fam.val.rule_unmeasured.hint": "Vis legemet som er nevnt, eller gjør det enklere.",
+ "fam.val.rule_pending": "Reglene kontrolleres",
+ "ai.check.family_rule": "Familie {0}: {1}",
+ "fam.val.rule_placed": "Plasserte forekomster som bryter reglene: {n}",
+ "fam.val.rule_progress": "Familieregler: {done} av {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Plasserte forekomster med ukontrollerte regler: {n}",
+ "fam.val.rule_sampled": "Vegger og overlapp kontrolleres i stikkprøvepunkter; en mindre feil mellom dem kan bli oversett",
+ "ai.issue.rules_unchecked": "{0} ikke kontrollert mot familieregler; det gjør run_checks"
 }

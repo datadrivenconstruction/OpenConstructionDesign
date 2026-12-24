@@ -440,6 +440,13 @@ fn place(profiles: &[Vec<V2>], path: &[V3]) -> Vec<Vec<V3>> {
         .collect()
 }
 
+/// The points of a cross section of a straight sweep, in the profile coordinates [`sweep`]
+/// reads: the sweep of the result along `axis` is the prism of `ring`.
+pub fn sweep_coords(ring: &[V3], axis: [V3; 2]) -> Vec<V2> {
+    let (_, n, b) = frames(&axis)[0];
+    ring.iter().map(|p| v2((*p - axis[0]).dot(n), (*p - axis[0]).dot(b))).collect()
+}
+
 fn path_ok(path: &[V3]) -> bool {
     path.len() >= 2 && path.windows(2).all(|w| (w[1] - w[0]).len() > 1e-9)
 }

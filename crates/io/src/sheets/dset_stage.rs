@@ -14,7 +14,7 @@ use std::rc::Rc;
 use super::*;
 use crate::sheets::LengthUnits;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
-use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALE};
+use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALES};
 
 /// Disciplines a set can have sheets of.
 pub const DISCIPLINES: [&str; 3] = ["architecture", "structure", "services"];
@@ -89,6 +89,13 @@ const ROOM_MM: f64 = 190.0;
 const ROOM_EDGE: f64 = 0.5;
 /// Half the side of a junction, m: three stand side by side on A3.
 const JOINT: f64 = 0.58;
+/// A footing is shown this far beyond its wall at most, m.
+const FOOT: f64 = 0.4;
+/// Room of a detail left of the wall for its level mark, for the ground, and right of it for the
+/// names of the layers, paper mm.
+const LEVEL_ROOM: f64 = 25.0;
+const GROUND_ROOM: f64 = 42.0;
+const NAME_ROOM: f64 = 57.0;
 /// Enlarged rooms of a set: one of each kind and size, this many at most.
 const ROOMS_MAX: usize = 12;
 /// Room kinds with fixtures and tiling to set out.
@@ -755,6 +762,18 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
         return Ok(vec![]);
     };
     walls.retain(|b| b[0] < left + JOINT);
+    // the wall alone, without a partition close to it
+    walls.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let right = walls.iter().fold(left, |r, b| if b[0] <= r + 1e-3 { r.max(b[2]) } else { r });
+    // the footing under it, a wide one only near the wall
+    let foot = sec.draw.prims.iter().fold([left, right], |f, p| match p {
+        ViewPrim::SectionCut { table, rings, .. } if table.contains("footing") => {
+            let mut b = NOWHERE;
+            rings.iter().for_each(|q| grow(&mut b, [q.0, q.1]));
+            if b[0] < right && b[2] > left { [f[0].min(b[0].max(left - FOOT)), f[1].max(b[2].min(right + FOOT))] } else { f }
+        }
+        _ => f,
+    });
     let low = walls.iter().map(|b| b[1]).fold(f64::INFINITY, f64::min);
     let top = walls.iter().map(|b| b[3]).fold(f64::NEG_INFINITY, f64::max);
     let mut at = vec![("base", low)];
@@ -763,28 +782,44 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
         at.push(("floor", l.2));
     }
     at.push(("top", top));
-    let x = left + JOINT * 0.6;
-    let (mut items, mut scales) = (vec![], vec![]);
-    for (what, z) in at {
-        let mut draw = sec.draw.clone();
-        let crop = [x - JOINT, z - JOINT, x + JOINT, z + JOINT];
-        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text, lay.ctx.units)?;
-        draw.bbox = crop;
-        items.push(Item {
-            view: sec.view,
-            title: lay.text(&format!("dset.title.detail_{what}")),
-            draw,
-            crop: Some(Crop::Own(crop)),
-            part: None,
-            seen: Default::default(),
-            shows: vec![],
-            marks: PlanMarks::default(),
-            redrawn: false,
-            again: None,
-        });
-        scales.push(DETAIL_SCALE);
+    // the larger scale where it takes no more sheets, the part it shows then a little narrower
+    let mut best: Option<(bool, Vec<ViewSheet>)> = None;
+    for scale in DETAIL_SCALES {
+        let mm = scale / 1000.0;
+        let (mut items, mut scales) = (vec![], vec![]);
+        for (what, z) in &at {
+            let mut draw = sec.draw.clone();
+            // beside the wall a level mark and the names; at the base the ground and the whole footing too
+            let (a, b) = if *what == "base" { (foot[0].min(left - 0.4 * GROUND_ROOM * mm) - 0.6 * GROUND_ROOM * mm, foot[1]) } else { (left - LEVEL_ROOM * mm, right) };
+            let crop = [a.min(left - LEVEL_ROOM * mm), z - JOINT, b + NAME_ROOM * mm, z + JOINT];
+            show(m, &Content::Detail, &ViewRef::View(0), Some(crop), scale, &mut draw, lay.ctx.text, lay.ctx.units)?;
+            draw.bbox = crop;
+            items.push(Item {
+                view: sec.view,
+                title: lay.text(&format!("dset.title.detail_{what}")),
+                draw,
+                crop: Some(Crop::Own(crop)),
+                part: None,
+                seen: Default::default(),
+                shows: vec![],
+                marks: PlanMarks::default(),
+                redrawn: false,
+                again: None,
+            });
+            scales.push(scale);
+        }
+        let v = part_sheets(lay, &items, &scales, "details", &Content::Detail)?;
+        // a scale the paper has no room for comes back changed: its notes would not fit it
+        let kept = v.iter().flat_map(|s| &s.viewports).all(|p| (p.scale - scale).abs() < 1e-9);
+        if best.as_ref().is_none_or(|b| kept && (!b.0 || v.len() < b.1.len())) {
+            best = Some((kept, v));
+        }
+        // one sheet at the larger scale cannot be beaten: the details are not laid out again
+        if best.as_ref().is_some_and(|b| b.0 && b.1.len() <= 1) {
+            break;
+        }
     }
-    part_sheets(lay, &items, &scales, "details", &Content::Detail)
+    Ok(best.map(|b| b.1).unwrap_or_default())
 }
 
 fn opening_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {

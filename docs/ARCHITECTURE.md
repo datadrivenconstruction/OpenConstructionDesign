@@ -18,6 +18,7 @@ Each crate's `lib.rs` opens with a module map; read it before the code.
 | `crates/io` | `ddc-io` | Import and export: IFC (STEP reader/writer), `.dwg` and `.dxf` readers, PDF and SVG writers, XLSX round-trip, BCF, glTF, STEP, STL, OBJ, 3MF, terrain sources, revision packages, and the host for external bridge processes. |
 | `crates/bridge-proto` | `ddc-bridge-proto` | Dependency-free codec of the bridge protocol: framed, versioned, neutral building data on a bridge process's stdout. |
 | `crates/render` | `ddc-render` | wgpu viewport renderer: scene chunks with culling and instancing, camera and navigation, GPU picking, visual styles, section caps, adaptive quality, offscreen rendering. No UI dependency. |
+| `crates/view` | `ddc-view` | Viewer core for hosts other than the editor: the scene source interface (parts, element ids, properties, boxes, cancel, memory budget). No UI toolkit, no model. See [VIEWER.md](VIEWER.md). |
 | `crates/ui` | `ddc-ui` | Application shell kit on egui: design tokens and themes, icons, command registry, fuzzy command palette, ribbon, status bars, notifications, keymap, localisation. |
 | `crates/app` | `ddc-app` | The editor: tools and interaction sessions, plan/section/3D/sheet views, panels, file handling, the AI assistant integration, scripts window. Binary `ddc-app`; feature `gui` (default) brings the window and GPU. |
 | `crates/ai` | `ddc-ai` | Assistant core without UI or live-model access: provider profiles and wire protocols, conversation loop with limits and cancellation, tool catalog, egress policy, key storage, MCP server. |
@@ -30,7 +31,7 @@ Each crate's `lib.rs` opens with a module map; read it before the code.
 
 Dependency direction (simplified): `fem`, `solver`, `ops`, `bridge-proto`, `ui` have no
 internal dependencies; `geom` → `fem`, `solver`; `model` → `geom`, `ops`, `solver`;
-`io` → `model`, `geom`, `ops`, `bridge-proto`; `render` → `geom`; `ai` → `model`, `ops`,
+`io` → `model`, `geom`, `ops`, `bridge-proto`; `render` → `geom`; `view` → `render` (without its GPU part); `ai` → `model`, `ops`,
 `gen`, `script`; `app` sits on top of all of them; `cli` uses `model`, `io`, `script` and the
 windowless part of `app`.
 

@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "수정 구름",
  "api.cmd.place_viewport": "시트에서 뷰 이동, 축척 변경 또는 가운데 배치",
  "api.cmd.check_drawings": "도면을 모델과 대조 확인",
- "api.cmd.dimension_view": "단면도나 입면도에 높이와 너비 치수"
+ "api.cmd.dimension_view": "단면도나 입면도에 높이와 너비 치수",
+ "api.cmd.set_loads": "요소의 하중 설정 또는 제거",
+ "api.cmd.set_display_units": "표시 단위 설정: 미터법 또는 야드파운드법(피트-인치)"
 }

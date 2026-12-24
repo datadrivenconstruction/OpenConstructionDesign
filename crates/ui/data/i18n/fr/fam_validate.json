@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Un corps a un matériau fixe",
  "fam.val.literal_material.hint": "Donnez au corps un paramètre de matériau pour pouvoir changer le revêtement.",
  "fam.val.small_body_coarse": "Un petit corps est affiché à un niveau grossier",
- "fam.val.small_body_coarse.hint": "N'affichez les petits corps qu'aux niveaux de détail plus fins."
+ "fam.val.small_body_coarse.hint": "N'affichez les petits corps qu'aux niveaux de détail plus fins.",
+ "fam.val.rule_broken": "Une règle de la famille n'est pas respectée",
+ "fam.val.rule_broken.hint": "Modifiez un paramètre cité, ou la règle si le besoin a changé.",
+ "fam.val.rule_unmeasured": "Une règle de la famille n'a pas pu être vérifiée",
+ "fam.val.rule_unmeasured.hint": "Affichez le corps cité ou simplifiez-le.",
+ "fam.val.rule_pending": "Vérification des règles en cours",
+ "ai.check.family_rule": "Famille {0}: {1}",
+ "fam.val.rule_placed": "Occurrences placées qui enfreignent les règles: {n}",
+ "fam.val.rule_progress": "Règles des familles : {done} sur {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Occurrences placées aux règles non vérifiées: {n}",
+ "fam.val.rule_sampled": "Les parois et les chevauchements sont vérifiés en des points d'échantillonnage ; un défaut plus petit entre eux peut échapper",
+ "ai.issue.rules_unchecked": "{0} non vérifiés selon les règles de famille ; run_checks le fait"
 }

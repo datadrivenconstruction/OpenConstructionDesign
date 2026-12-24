@@ -272,14 +272,31 @@ fn sample_turn(noise: f32) -> f32 {
     return fract(noise + u.post.z * 0.618034);
 }
 
-// Distance haze towards the horizon colour; density 0 (plan, ortho) leaves `c` untouched.
-fn haze(c: vec3<f32>, dist: f32) -> vec3<f32> {
+// Haze towards the horizon colour: by distance (density sky[1].w) and as a ground mist that thins
+// with height (sky[0].w: share per metre at ground level, sky[2].w: height it thins over).
+// Both 0 (plan, ortho) leave `c` untouched.
+fn haze(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
+    var res = c;
     let k = u.sky[1].w;
-    if (k <= 0.0) { return c; }
-    // starts well beyond the camera distance, so the model itself keeps its colours
-    let x = max(dist / max(u.eye.w * 10.0, 1.0) - 0.3, 0.0);
-    let f = 1.0 - exp(-x * x * 3.0 * k);
-    return mix(c, u.sky[1].xyz, clamp(f, 0.0, 0.5));
+    if (k > 0.0) {
+        // starts well beyond the camera distance, so the model itself keeps its colours
+        let x = max(dist / max(u.eye.w * 10.0, 1.0) - 0.3, 0.0);
+        let f = 1.0 - exp(-x * x * 3.0 * k);
+        res = mix(res, u.sky[1].xyz, clamp(f, 0.0, 0.5));
+    }
+    // above 1 the view's distance haze also counts metres, so it reaches the model itself
+    if (u.live.z > 0.0) { res = mix(res, u.sky[1].xyz, min(1.0 - exp(-u.live.z * dist), 0.85)); }
+    let sigma = u.sky[0].w;
+    if (sigma > 0.0) {
+        // exponential fog integrated along the ray from the eye, in closed form
+        let h = max(u.sky[2].w, 0.1);
+        let a = max(u.eye.z - u.view.w, 0.0) / h;
+        let b = max(z - u.view.w, 0.0) / h;
+        var mean = exp(-a);
+        if (abs(b - a) > 1e-3) { mean = (exp(-a) - exp(-b)) / (b - a); }
+        res = mix(res, u.sky[1].xyz, min(1.0 - exp(-sigma * dist * mean), 0.85));
+    }
+    return res;
 }
 
 // Lattice hash for value noise: integer cell coordinates, odd multipliers, then a public-domain

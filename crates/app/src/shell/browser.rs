@@ -358,7 +358,7 @@ fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
             "glb" | "step" | "stp" => ddc_io::family_export::file_bytes(&def, &ext, None),
             _ => Ok(def.as_bytes().to_vec()),
         };
-        a.ed.status = Some(match bytes.and_then(|b| ddc_model::fs::write(&p, &b).map_err(|e| e.to_string())) {
+        a.ed.status = Some(match bytes.and_then(|b| ddc_io::fsutil::replace_durably_bytes(&p, &b)) {
             Ok(()) => a.sh.cat.tf("complib.card.saved", &[("file", &p.display().to_string())]),
             Err(e) => e,
         });

@@ -101,5 +101,9 @@
  "api.cmd.restore_version": "Be om å gjenopprette en lagret versjon",
  "api.cmd.plan_rooms": "Planløsninger fra en romliste, med nøkkeltall",
  "api.cmd.layout_services": "Planlegg installasjonene i hele bygget",
- "api.cmd.place_underlay": "Plasser et vedlagt bilde eller en skannet PDF-side under planen i kjent målestokk"
+ "api.cmd.place_underlay": "Plasser et vedlagt bilde eller en skannet PDF-side under planen i kjent målestokk",
+ "api.cmd.list_loads": "Vis laster på elementer",
+ "api.cmd.export_pdf": "Skriv ut arkene til en PDF i eksportmappen",
+ "api.cmd.export_xlsx": "Skriv en .xlsx-fil: arbeidsbok, overslag eller liste",
+ "api.cmd.save_project": "Lagre det åpne prosjektet"
 }

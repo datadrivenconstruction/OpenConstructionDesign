@@ -303,6 +303,10 @@ pub struct EditorApp {
     scene_links: u64,
     /// Host scene before link groups: changing the link set does not rebuild the host.
     host_base: Option<crate::links_ui::HostBase>,
+    /// The scene read from the view file at start, for the first 3D frame.
+    pub(crate) opening: Option<crate::open::viewcache::Opening>,
+    /// Waits for the view file to be written when the program ends.
+    _view_write: crate::open::viewcache::Writing,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
@@ -484,6 +488,9 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
     r.set_adapter(&rs.adapter.get_info());
+    // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
+    let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
+    r.set_placement_cull(&rs.device, down);
     rs.renderer.write().callback_resources.insert(r);
 }
 
@@ -534,7 +541,10 @@ impl EditorApp {
         crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
-        let (scene, e3_ext) = crate::edit3d::scene3d::compose_with(&mut ed, &mut e3.cache);
+        let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
+        let (scene, e3_ext) = (first.scene, first.targets);
+        // the first 3D frame takes a cached scene as it is instead of composing it again
+        let opening = first.cached.then(|| (crate::open::viewcache::stamp(&ed), scene.clone(), e3_ext.clone()));
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -544,6 +554,8 @@ impl EditorApp {
         let keys2 = ddc_ui::shortcuts2::Keymap::load(&sh.reg, crate::gfx::data_dir().as_deref());
         let mut app = Self {
             keys2,
+            opening,
+            _view_write: first.writing,
             seq: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -1473,6 +1485,7 @@ impl EditorApp {
         crate::drafting_view::window(self, ctx);
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);
         crate::scope_ui::window(ctx, &mut self.ed, ru);
+        crate::loads_ui::window(ctx, &self.sh.cat, &mut self.ed);
         crate::view_gfx_ui::frame(self, ctx);
         // the canvas scale chip opens the view's properties: they show with nothing selected
         if crate::view_props::take_open(ctx) {
@@ -2104,6 +2117,22 @@ pub(crate) fn import_formats(rvt: bool, dwg: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn a_kept_present_path_builds_no_culling_for_the_window_or_ai_pictures() {
+        use ddc_render::Renderer;
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let _one = crate::ai::render_off::one_picture();
+        let culls = || rs.renderer.read().callback_resources.get::<Renderer>().is_some_and(Renderer::placement_culling);
+        crate::gfx::keep_present_path(true);
+        let _app = EditorApp::new(Editor::new_in_memory().unwrap(), Some(&rs), "offscreen".into());
+        let kept = culls();
+        crate::gfx::keep_present_path(false);
+        assert!(!kept, "culling pipelines were built in a safe start");
+        install_renderer(&rs, &ddc_render::Scene::new(vec![]));
+        assert!(culls() || std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0"));
+    }
 
     fn app() -> EditorApp {
         EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())

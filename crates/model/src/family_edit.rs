@@ -133,6 +133,8 @@ impl Model {
             f.build_check(&r, Lod::Medium).map_err(|e| crate::components::def_err(def, e))?;
         }
         let existing = self.family_id(&f.name)?;
+        let before = existing.map(|id| self.family_def(id)).transpose()?;
+        crate::components::refuse_unknown_marks(&f, before.as_deref())?;
         let kind = if existing.is_some() {
             "comp_family_edit"
         } else {

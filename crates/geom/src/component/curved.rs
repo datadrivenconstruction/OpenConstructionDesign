@@ -240,10 +240,10 @@ fn bulge_arc(a: V3, e: V3, b: f64, up: V3) -> Option<Piece> {
 }
 
 /// Legs of a polyline with every corner bent on an arc of centre-line radius `rad`. A leg
-/// takes at most half of either leg; a radius that does not fit is cut to what does, and the
-/// largest radius that fits is said.
+/// takes at most half of either leg, or with `whole` all of an end leg of an open path; a
+/// radius that does not fit is cut to what does, and the largest radius that fits is said.
 /// A closed path (no repeated last point) starts behind the arc of its first corner.
-fn bend_pieces(pts: &[V3], rad: f64, closed: bool) -> (Vec<Piece>, Option<f64>) {
+fn bend_pieces(pts: &[V3], rad: f64, closed: bool, whole: bool) -> (Vec<Piece>, Option<f64>) {
     let n = pts.len();
     let turn = |i: usize| -> Option<f64> {
         if rad <= 0.0 || (!closed && (i == 0 || i == n - 1)) {
@@ -253,8 +253,9 @@ fn bend_pieces(pts: &[V3], rad: f64, closed: bool) -> (Vec<Piece>, Option<f64>) 
         let phi = (v - a).normalized().dot((b - v).normalized()).clamp(-1.0, 1.0).acos();
         (phi >= 1e-6 && phi <= PI - 1e-6).then_some(phi)
     };
-    let half_leg = |i: usize, j: usize| (pts[j] - pts[i]).len() / 2.0;
-    let avail = |i: usize| half_leg(i, (i + n - 1) % n).min(half_leg(i, (i + 1) % n));
+    // the length of leg i-j that the corner at i may use
+    let room = |i: usize, j: usize| (pts[j] - pts[i]).len() * if whole && turn(j).is_none() { 1.0 } else { 0.5 };
+    let avail = |i: usize| room(i, (i + n - 1) % n).min(room(i, (i + 1) % n));
     let largest = (0..n).filter_map(|i| turn(i).map(|phi| avail(i) / (phi / 2.0).tan())).fold(f64::MAX, f64::min);
     let cut = (rad > largest * (1.0 + 1e-9)).then_some(largest);
     let corner = |i: usize| -> Option<(V3, Piece, V3)> {
@@ -306,7 +307,7 @@ pub(super) fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
         return pts;
     }
     let mut out = vec![pts[0]];
-    for p in bend_pieces(&pts, rad, false).0 {
+    for p in bend_pieces(&pts, rad, false, false).0 {
         let k = match p {
             Piece::Arc { th, .. } => ((segs as f64 * th / TAU).ceil() as usize).max(2),
             _ => 1,
@@ -930,12 +931,20 @@ fn pieces_of(
                             format!("bend radius must be 0 or more, got {rad}"),
                         ));
                     }
-                    let (pieces, cut) = bend_pieces(&pts, rad, closed);
+                    let (pieces, cut) = bend_pieces(&pts, rad, closed, more.whole);
                     if let Some(max) = cut {
                         // rounded down, so that the radius named is accepted
                         let max = (max * 1e5 + 1e-6).floor() / 100.0;
                         let asked = (rad * 1e5).round() / 100.0;
-                        super::note(name, format!("bend radius round({asked}mm) {}: the largest possible is {max}mm", super::super::BEND_UNFIT));
+                        // never silent about the other rule, when it would allow more
+                        let other = bend_pieces(&pts, rad, closed, true).1;
+                        let longer = if other.is_none_or(|m| m * 1e5 > max * 100.0 + 1.0) && !more.whole {
+                            let to = other.map_or(asked, |m| (m * 1e5 + 1e-6).floor() / 100.0);
+                            format!("; round({to}mm, whole) bends over the whole end leg")
+                        } else {
+                            String::new()
+                        };
+                        super::note(name, format!("bend radius round({asked}mm) {}: the largest possible is {max}mm{longer}", super::super::BEND_UNFIT));
                     }
                     pieces
                 } else {

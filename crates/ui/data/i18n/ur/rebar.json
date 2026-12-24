@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "ممبر کا آزاد سرا",
  "rebar.an.issue.short": "ممبر بہت چھوٹا ہے",
  "rebar.an.issue.close_nodes": "نوڈز قریب ہیں مگر ملائے نہیں گئے",
- "rebar.an.issue.unsupported": "کسی سپورٹ تک راستہ نہیں"
+ "rebar.an.issue.unsupported": "کسی سپورٹ تک راستہ نہیں",
+ "rebar.host.pile": "پائل",
+ "rebar.host.raft": "رافٹ فاؤنڈیشن",
+ "rebar.host.strip_footing": "پٹی بنیاد"
 }

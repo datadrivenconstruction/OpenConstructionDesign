@@ -307,6 +307,9 @@ impl EditorApp {
             );
             self.sh.toasts.push(Level::Warning, msg, None);
         }
+        if tell {
+            crate::project_ui::offer_repair(self);
+        }
     }
 
     /// The check of `key`: in place, or for a large model from a worker (`None` until it is done).

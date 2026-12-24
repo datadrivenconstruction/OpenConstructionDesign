@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Oblak revizije",
  "api.cmd.place_viewport": "Pomakni, promijeni mjerilo ili centriraj pogled na listu",
  "api.cmd.check_drawings": "Provjeri nacrte prema modelu",
- "api.cmd.dimension_view": "Visinske i širinske kote na presjeku ili pročelju"
+ "api.cmd.dimension_view": "Visinske i širinske kote na presjeku ili pročelju",
+ "api.cmd.set_loads": "Postavi ili ukloni opterećenja elemenata",
+ "api.cmd.set_display_units": "Postavi jedinice prikaza: metričke ili imperijalne (stope-inči)"
 }

@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "विस्फोटित दृश्य का फैलाव",
+ "fsheet.noface": "{at}: इस नाम का कोई फलक या छेद नहीं",
+ "fsheet.front": "सामने का दृश्य",
+ "fsheet.side": "पार्श्व दृश्य",
+ "fsheet.top": "ऊपरी दृश्य",
+ "fsheet.iso": "आइसोमेट्रिक दृश्य",
+ "fsheet.exploded": "विस्तारित दृश्य",
+ "fsheet.parts": "पुर्ज़ों की सूची",
+ "fsheet.part": "पुर्ज़ा",
+ "fsheet.size": "आकार",
+ "fsheet.holes": "छेद",
+ "fsheet.depth": "गहराई",
+ "fsheet.through": "आर-पार",
+ "fsheet.tolerances": "टॉलरेंस",
+ "fsheet.general": "सामान्य टॉलरेंस {t}",
+ "fsheet.worst": "सबसे खराब स्थिति",
+ "fsheet.statistical": "सांख्यिकीय",
+ "fsheet.free": "{part} मुक्त है: {axes}",
+ "fsheet.repeats": "मेट {mate}, {earlier} को दोहराता है"
+}

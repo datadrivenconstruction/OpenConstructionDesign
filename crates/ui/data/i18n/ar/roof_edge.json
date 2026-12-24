@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "المقطع صالح",
  "roof_edge.pe.invalid": "المقطع متقاطع مع نفسه أو صغير جداً أو يحتوي على أقل من 3 نقاط",
  "roof_edge.pe.bad_number": "الإحداثي أو الانحناء ليس رقماً",
- "roof_edge.pe.no_name": "أدخل اسم المقطع",
- "roof_edge.preset_same": "السقف بهذا الشكل بالفعل"
+ "roof_edge.pe.no_name": "أدخل اسم المقطع"
 }

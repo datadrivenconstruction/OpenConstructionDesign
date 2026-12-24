@@ -24,6 +24,7 @@
  "measure.keep": "الاحتفاظ بالسلسلة",
  "measure.copied": "تم النسخ: {value}",
  "measure.hint.3d": "انقر للقياس · اضغط Q مطولاً: قيمة سريعة · Tab: الالتقاط التالي · Del: حذف · Esc: إلغاء",
+ "measure.hint.next": "انقر النقطة أو الوجه التالي · Esc: إلغاء الاختيار",
  "measure.point": "إحداثيات النقطة",
  "measure.radius": "نصف القطر والقطر",
  "measure.level_zero": "فوق المنسوب صفر",
@@ -32,6 +33,7 @@
  "measure.no_volume": "الجسم لا يحصر أي حجم",
  "measure.overlap": "قد تُحسب الأجزاء المتداخلة مرتين",
  "measure.zoom": "تكبير إلى",
+ "measure.zoom_elsewhere": "افتح العرض الذي أُجري فيه هذا القياس",
  "measure.copy_table": "نسخ كجدول",
  "measure.list_empty": "لا توجد قياسات محفوظة بعد"
 }

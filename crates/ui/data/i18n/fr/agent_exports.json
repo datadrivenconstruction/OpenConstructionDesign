@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Export des feuilles en PDF",
+ "ai.tool.export_xlsx": "Export d'un fichier XLSX",
+ "ai.tool.save_project": "Proposition d'enregistrer le projet",
+ "ai.save_project.offer": "Enregistrer le projet {file} ?",
+ "ai.save_project.note": "Le fichier sur le disque est remplacé, avec vos propres modifications non enregistrées.",
+ "ai.save_project.save": "Enregistrer le projet",
+ "ai.save_project.sent": "Enregistrement lancé"
+}

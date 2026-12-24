@@ -107,6 +107,7 @@ pub struct Settings {
     save_error: Option<String>,
     local_only: bool,
     snapshots: bool,
+    pictures: crate::ai::picture_consent::Answers,
     auto_snap: bool,
     critic: bool,
     refine: bool,
@@ -1649,6 +1650,22 @@ fn limit_field(
     });
 }
 
+/// Who may get pictures of the model: every address or agent answered for, and the connections.
+/// Kept in the editor's settings; unticking takes the consent back.
+fn pictures(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let mut keys: std::collections::BTreeMap<String, bool> = s.pictures.keys().map(|k| (k.clone(), false)).collect();
+    keys.extend(s.draft.iter().filter_map(connect::picture_key));
+    for (key, local) in keys {
+        let mut on = crate::ai::picture_consent::allowed(&s.pictures, &key, local);
+        if kit::checkbox(ui, th, &mut on, &key).changed() {
+            s.pictures.insert(key.clone(), on);
+            acts.push(Action::Pictures { key, allow: on });
+        }
+    }
+    kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+}
+
 fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat, m) = (cx.th, cx.cat, &cx.ed.model);
     if kit::checkbox(ui, th, &mut s.local_only, &cat.t("ai.settings.local_only")).changed() {
@@ -1659,6 +1676,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         set_flag(m, "egress.snapshots", s.snapshots, acts);
     }
     kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
+    pictures(ui, s, cx, acts);
     // the everyday choices stay in view, the fine tuning is one click away
     egui::CollapsingHeader::new(
         egui::RichText::new(cat.t("ai.settings.advanced"))
@@ -1875,6 +1893,7 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec
         st.settings.load(&st.profiles, sel, &cx.ed.model);
     }
     st.settings.poll();
+    st.settings.pictures = st.pictures_known.clone();
     let (th, cat) = (cx.th, cx.cat);
     let title = cat.t("cmd.ai.settings");
     let s = &mut st.settings;

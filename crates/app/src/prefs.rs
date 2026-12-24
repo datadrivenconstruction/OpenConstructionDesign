@@ -157,6 +157,9 @@ pub struct Prefs {
     pub ai_limits: std::collections::BTreeMap<String, u64>,
     /// The mode a project without its own choice takes (`ddc_ai::limits::Reach::key`); empty: normal.
     pub ai_reach: String,
+    /// Whether a provider address or external agent may get pictures of the model
+    /// (`ai::picture_consent`). Stored as `ai.pictures.<key>=0|1`.
+    pub ai_pictures: crate::ai::picture_consent::Answers,
     /// How much the assistant asks before it acts; a project may override it (`ai::ask_level`).
     pub ai_ask_level: crate::ai::ask_level::AskLevel,
     /// Where to save; `None` keeps settings in memory only (screenshots, tests).
@@ -288,6 +291,7 @@ impl Default for Prefs {
             erp_hello_closed: false,
             ai_limits: Default::default(),
             ai_reach: String::new(),
+            ai_pictures: Default::default(),
             ai_ask_level: Default::default(),
             path: None,
             write_fail: WriteFail::default(),
@@ -405,6 +409,9 @@ impl Prefs {
                     }
                 }
                 "ai.ask_level" => p.ai_ask_level = crate::ai::ask_level::AskLevel::parse(v).unwrap_or_default(),
+                k if k.starts_with("ai.pictures.") && (v == "0" || v == "1") => {
+                    p.ai_pictures.insert(k["ai.pictures.".len()..].to_string(), v == "1");
+                }
                 k if k.starts_with("ai.limit.") => {
                     let key = &k["ai.limit.".len()..];
                     if let (Some(l), Ok(n)) = (ddc_ai::limits::find(key), v.parse::<u64>()) {
@@ -599,6 +606,7 @@ impl Prefs {
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
 ", self.ai_reach) })
           + &format!("ai.ask_level={}\n", self.ai_ask_level.key())
+          + &self.ai_pictures.iter().map(|(k, v)| format!("ai.pictures.{k}={}\n", u8::from(*v))).collect::<String>()
           + &self.ai_limits.iter().map(|(k, v)| format!("ai.limit.{k}={v}\n")).collect::<String>()
           + &self.fold.text()
           + &self.map.text()
@@ -720,6 +728,7 @@ fn prefs_round_trip_and_clamp() {
         ai_quick_profile: "p3".into(),
         ai_generator_tools: true,
         ai_reach: "large".into(),
+        ai_pictures: [("https://a.test".to_string(), true), ("mcp:agent".to_string(), false)].into(),
         ai_ask_level: crate::ai::ask_level::AskLevel::AskMore,
         area_decimals: 1,
         volume_decimals: 4,

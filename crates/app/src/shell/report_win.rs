@@ -320,7 +320,7 @@ pub fn write_bundle(root: &Path, b: &Bundle) -> Result<PathBuf, String> {
     let res = (|| {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         for (name, bytes) in &b.files {
-            std::fs::write(dir.join(name), bytes).map_err(|e| format!("{name}: {e}"))?;
+            ddc_io::fsutil::replace_durably_bytes(&dir.join(name), bytes.as_ref()).map_err(|e| format!("{name}: {e}"))?;
         }
         Ok(())
     })();

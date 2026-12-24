@@ -108,6 +108,7 @@ pub fn document(file: &str, l: &Loaded) -> Value {
         "warnings": l.warnings,
         "warnings_total": l.warnings.len(),
         "rooms_open": open_rooms(&l.model),
+        "network_faults": l.model.mep_unbuildable().unwrap_or_default(),
     })
 }
 
@@ -130,6 +131,7 @@ pub fn verify_text(v: &Value) -> String {
     match s("status").as_str() {
         "ok" => "  verify: ok, the content matches the checksum of the last save\n".into(),
         "no_checksum" => "  verify: integrity ok; no checksum (saved by an earlier release)\n".into(),
+        "unbuildable" => format!("  verify: BROKEN, a service network cannot be built: {}\n", s("message")),
         "mismatch" => format!("  verify: MISMATCH, the content changed after the last save (checksum {}, content {})\n", s("stored"), s("actual")),
         _ => format!("  verify: DAMAGED, {}\n", s("message")),
     }
@@ -178,6 +180,9 @@ pub fn text(d: &Value) -> String {
         }
     }
     s += &format!("  warnings: {}\n", d["warnings_total"]);
+    for w in d["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        s += &format!("    {w}\n");
+    }
     if d["verify"].is_object() {
         s += &verify_text(&d["verify"]);
     }

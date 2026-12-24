@@ -34,6 +34,7 @@ mod matdef;
 mod mep;
 mod opening_fill;
 mod panel_system;
+pub(crate) mod phasing;
 mod post;
 mod projinfo;
 mod provenance;
@@ -124,6 +125,12 @@ struct Ctx {
     qto_names_on: HashMap<u32, HashSet<String>>,
     /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
     type_sets_on_type: HashSet<(String, i64)>,
+    /// Class of each product entity of a model row.
+    class_of: HashMap<u32, String>,
+    /// Source class → elements written as a proxy instead.
+    proxied: BTreeMap<String, usize>,
+    /// Attributes the imported elements came with, by (table, row).
+    attrs: HashMap<(String, i64), phasing::Attrs>,
 }
 
 impl Ctx {
@@ -133,10 +140,11 @@ impl Ctx {
     fn point2(&mut self, x: f64, y: f64) -> u32 {
         self.s.add("IFCCARTESIANPOINT", &[reals(&[x, y])])
     }
+    /// Axis and RefDirection are given together or not at all (the schema's rule); left out,
+    /// they are +z and +x.
     fn axis3(&mut self, p: u32, x_dir: Option<u32>) -> u32 {
-        let xd = x_dir.map_or(NONE.to_string(), r);
-        self.s
-            .add("IFCAXIS2PLACEMENT3D", &[r(p), r(self.dir_z), xd])
+        let (z, x) = x_dir.map_or((NONE.to_string(), NONE.to_string()), |x| (r(self.dir_z), r(x)));
+        self.s.add("IFCAXIS2PLACEMENT3D", &[r(p), z, x])
     }
     fn placement(&mut self, rel: Option<u32>, axis: u32) -> u32 {
         let rel = rel.map_or(NONE.to_string(), r);
@@ -168,6 +176,7 @@ impl Ctx {
         };
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
         a.extend_from_slice(rest);
+        phasing::restore_attrs(self, name, kind, id, &mut a);
         let ent = self.s.add(name, &a);
         if name == "IFCELEMENTQUANTITY" {
             self.qto_name.insert(ent, label.to_string());
@@ -193,6 +202,7 @@ impl Ctx {
             && !matches!(name, "IFCPROPERTYSET" | "IFCELEMENTQUANTITY");
         // grid rows are axes, the IfcGrid is per level: no 1:1 link
         if let Some(k) = guids::ext_kind(kind).filter(|k| product && *k != "grid") {
+            self.class_of.insert(ent, name.to_string());
             self.prod.entry((k.to_string(), id)).or_insert(ent);
         }
         ent
@@ -469,6 +479,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         qto_names_on: HashMap::new(),
         type_sets_on_type: HashSet::new(),
         fill_of: BTreeMap::new(),
+        class_of: HashMap::new(),
+        proxied: BTreeMap::new(),
+        attrs: phasing::attrs(model)?,
     };
 
     // --- context, units, project
@@ -1534,7 +1547,12 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         }
     }
     lap.to("ifc.post.userprops");
-    userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext)?;
+    let marks = phasing::marks(&mut c, model)?;
+    userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext, &marks)?;
+    phasing::write(&mut c, &marks);
+    for (class, n) in std::mem::take(&mut c.proxied) {
+        c.g.warnings.push(format!("{n} {class}: written as IfcBuildingElementProxy, not as their own class"));
+    }
     provenance::write(&mut c, model);
     lap.to("ifc.end");
     Ok((c.s, c.g))
@@ -1681,7 +1699,16 @@ fn components(
         let name = format!("{}:{}", w.fname, w.tname);
         let ent = if let Some(f) = &fill {
             c.fill_of.insert(w.id, f.opening);
-            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: pre };
+            // the operation its joints show, as on the type
+            let moving = (fam.category.name() == "door" && matches!(pre.as_str(), "" | "DOOR" | "NOTDEFINED"))
+                .then(|| fam.door_operation(&res))
+                .flatten()
+                .map(|op| match op {
+                    "SLIDING_TO_LEFT" if w.wmirror != 0 => "SLIDING_TO_RIGHT",
+                    "SLIDING_TO_RIGHT" if w.wmirror != 0 => "SLIDING_TO_LEFT",
+                    op => op,
+                });
+            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: moving.unwrap_or(pre) };
             f.write(c, pds, g.units, Some(&look))
         } else {
             let p = c.point3(wx, wy, wz);

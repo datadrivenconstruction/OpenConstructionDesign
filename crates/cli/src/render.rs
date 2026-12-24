@@ -142,7 +142,7 @@ fn work(a: &Args) -> Result<(PathBuf, Made), String> {
         Some(level) => plan(a, level)?,
         None => solid(a)?,
     };
-    std::fs::write(&out, &made.png).map_err(|e| format!("{}: {e}", out.display()))?;
+    ddc_io::fsutil::replace_durably_bytes(&out, &made.png).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok((out, made))
 }
 

@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Рознесення в розібраному вигляді",
+ "fsheet.noface": "{at}: немає грані чи отвору з такою назвою",
+ "fsheet.front": "Вид спереду",
+ "fsheet.side": "Вид збоку",
+ "fsheet.top": "Вид зверху",
+ "fsheet.iso": "Ізометрія",
+ "fsheet.exploded": "Рознесений вигляд",
+ "fsheet.parts": "Перелік деталей",
+ "fsheet.part": "Деталь",
+ "fsheet.size": "Розмір",
+ "fsheet.holes": "Отвори",
+ "fsheet.depth": "Глибина",
+ "fsheet.through": "наскрізний",
+ "fsheet.tolerances": "Допуски",
+ "fsheet.general": "Загальний допуск {t}",
+ "fsheet.worst": "Найгірший випадок",
+ "fsheet.statistical": "Статистично",
+ "fsheet.free": "{part} не закріплена: {axes}",
+ "fsheet.repeats": "Спряження {mate} повторює {earlier}"
+}

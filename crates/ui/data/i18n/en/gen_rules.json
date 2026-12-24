@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Greatest distance from a head to a wall before a corner is left uncovered.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler to wall, least",
  "gen.rule.fire.head_wall_min.desc": "Least distance from a head to a wall so the spray is not blocked.",
+ "gen.rule.fire.head_gain_min.title": "Gain of a denser sprinkler grid",
+ "gen.rule.fire.head_gain_min.desc": "Share of the room a denser head grid must cover more to replace the best one, when it leaves a spot open.",
  "gen.rule.fire.head_drop.title": "Sprinkler drop",
  "gen.rule.fire.head_drop.desc": "Distance of a pendent head below the slab soffit.",
  "gen.rule.fire.density.title": "Sprinkler density",

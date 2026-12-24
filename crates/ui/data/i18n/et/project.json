@@ -44,5 +44,19 @@
  "project.orphans.title": "Töökoopia jäeti alles",
  "project.orphans.body": "Pärast krahhi ei õnnestunud sinu muudatuste töökoopiat automaatsalvestuse hetktõmmiseks teisendada, näiteks seetõttu, et ketas on täis. Midagi ei kustutatud: koopia asub kaustas „{folder}“. See on projektifail: kopeeri see mujale laiendiga .ddc ja ava.",
  "project.orphans.stranded_title": "Osa töökoopiast tõsteti kõrvale",
- "project.orphans.stranded_body": "Töökoopiat ei õnnestunud täielikult kõrvale tõsta, seega on osa sellest salvestatud eraldi. Midagi ei kustutatud. Põhifail .ddc jääb töökausta; need failid kuuluvad sellele ja sisaldavad selle viimaseid muudatusi (ära kustuta neid):\n{paths}\nAlles jäetud töökoopiad asuvad kaustas:\n{folder}"
+ "project.orphans.stranded_body": "Töökoopiat ei õnnestunud täielikult kõrvale tõsta, seega on osa sellest salvestatud eraldi. Midagi ei kustutatud. Põhifail .ddc jääb töökausta; need failid kuuluvad sellele ja sisaldavad selle viimaseid muudatusi (ära kustuta neid):\n{paths}\nAlles jäetud töökoopiad asuvad kaustas:\n{folder}",
+ "project.repair.title": "Projektis on rikutud arve",
+ "project.repair.button": "Salvesta parandatud koopia…",
+ "project.repair.found": "Need elemendid sisaldavad lõpmatut arvu või väärtust, mis pole arv: {list}.",
+ "project.repair.plan": "Koopia salvestatakse ilma nendeta ja nende juurde kuuluvata, tühja tagasivõtmise ajalooga. Algfaili ei muudeta.",
+ "project.repair.manual": "Automaatselt parandada ei saa: {list}.",
+ "project.repair.more": "ja veel {count}",
+ "project.repair.name": "{name} (parandatud)",
+ "project.repair.done": "Parandatud koopia salvestati nimega {name}. Välja jäeti: {list}.",
+ "project.repair.failed.title": "Parandatud koopiat ei salvestatud",
+ "project.repair.failed.body": "Koopiat ei kirjutatud: {detail}. Algfaili ei muudeta.",
+ "project.repair.saved_file": "Koopia tehakse salvestatud failist; salvestamata muudatusi selles pole.",
+ "project.repair.also": "Koos nendega eemaldati: {list}.",
+ "project.repair.checking": "Rikutud arvude otsimine…",
+ "project.repair.unchecked": "JSON- ja tekstiväljadel olevaid arve ning tühje valikulisi välju ei kontrollita."
 }

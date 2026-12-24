@@ -27,5 +27,8 @@
  "ai.check.rule.zoning_coverage": "Rule {1}: the ground floor covers {3} of the plot, at most {4} is allowed",
  "ai.check.rule.zoning_far": "Rule {1}: floor-area ratio {3}, at most {4} is allowed",
  "ai.check.rule.zoning_height": "Rule {1}: the building is {3} m high above ground, at most {4} m is allowed",
- "ai.check.rule.zoning_setback": "Rule {1}: {3} m from the plot boundary, at least {4} m is required"
+ "ai.check.rule.zoning_setback": "Rule {1}: {3} m from the plot boundary, at least {4} m is required",
+ "ai.check.motion_skipped": "Motion not checked: {a}; the clash check covers the drawn position only",
+ "ai.check.motion_unbounded": "Motion not checked: {a}; its formula gives no bound on the travel",
+ "ai.check.motion_blocked": "Movement blocked: {a} × {b}"
 }

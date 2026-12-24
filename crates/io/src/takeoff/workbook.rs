@@ -209,6 +209,7 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
         ws.set_column_width(0, 16).map_err(err)?;
     }
 
-    crate::fsutil::save_book(&mut wb, path).map_err(err)?;
+    crate::fsutil::replace_durably(path, |p| crate::fsutil::save_book(&mut wb, p).map_err(|e| e.to_string()))
+        .map_err(err)?;
     Ok(est)
 }

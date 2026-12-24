@@ -137,7 +137,7 @@ pub fn export(app: &mut EditorApp, set: &PenSet, ru: bool) {
         .save_file_then(app, move |app, path| {
             let Some(p) = path else { return };
             let shown = p.display().to_string();
-            match ddc_model::fs::write(&p, text) {
+            match ddc_io::fsutil::replace_durably_bytes(&p, text.as_ref()) {
                 Ok(()) => app.sh.toasts.push(Level::Info, msg(ru, "pens.exported", &[("path", &shown)]), None),
                 Err(e) => {
                     let e = e.to_string();

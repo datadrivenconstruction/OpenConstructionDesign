@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Стена {id}: изрез: {e}",
  "edit_status.diag.cut_empty": "Стена {id}: изрезът остави празно тяло, показано без изрез",
  "edit_status.diag.piece": "Стена {id}: слой {l}, част {k}: {e}",
- "edit_status.diag.filler": "Запълване на фуга: {e}"
+ "edit_status.diag.filler": "Запълване на фуга: {e}",
+ "edit_status.corner.pinned": "Стена #{id} е фиксирана: остана на място и ъгълът е отворен",
+ "edit_status.corner.join_off": "Стена #{id} не може да се свърже тук: остана на място и ъгълът е отворен",
+ "edit_status.corner.no_room": "Стена #{id} би прерязала вграден елемент или би изчезнала: остана на място и ъгълът е отворен",
+ "edit_status.corner.pinned_hosted": "Стена #{id} носи фиксиран елемент: остана на място и ъгълът е отворен"
 }

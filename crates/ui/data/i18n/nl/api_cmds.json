@@ -101,5 +101,9 @@
  "api.cmd.restore_version": "Vragen om een bewaarde versie te herstellen",
  "api.cmd.plan_rooms": "Plattegronden uit een ruimtelijst, met hun cijfers",
  "api.cmd.layout_services": "Installaties van het hele gebouw plannen",
- "api.cmd.place_underlay": "Een bijgevoegde afbeelding of gescande PDF-pagina op bekende schaal onder de plattegrond leggen"
+ "api.cmd.place_underlay": "Een bijgevoegde afbeelding of gescande PDF-pagina op bekende schaal onder de plattegrond leggen",
+ "api.cmd.list_loads": "Belastingen op elementen weergeven",
+ "api.cmd.export_pdf": "De bladen afdrukken naar een PDF in de exportmap",
+ "api.cmd.export_xlsx": "Een .xlsx-bestand schrijven: werkmap, raming of lijst",
+ "api.cmd.save_project": "Het geopende project opslaan"
 }

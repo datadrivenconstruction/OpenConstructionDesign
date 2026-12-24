@@ -14,6 +14,8 @@
  "job.redo_reimport": "un import mare nu se păstrează pentru refacere: importați din nou fișierul",
  "job.cancel": "Anulare",
  "job.cancelled": "Anulat, modelul nu s-a schimbat",
+ "job.memory.stopped": "Import oprit: memoria liberă era pe terminate. Proiectul a rămas neschimbat. Închideți alte programe și încercați din nou.",
+ "job.memory.need": "Importul nu a pornit: are nevoie de circa {need} MB de memorie liberă, sunt liberi {free} MB. Proiectul nu s-a schimbat. Închideți alte programe și încercați din nou.",
  "job.failed": "Eșuat",
  "job.retry": "Reîncearcă",
  "job.state.failed": "Eșuat",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "se verifică tipurile",
  "ai.stage.family_connectors": "se verifică conectorii",
  "ai.stage.family_tests": "se rulează testele",
- "ai.stage.family_limits": "se încearcă limitele"
+ "ai.stage.family_limits": "se încearcă limitele",
+ "job.title.repair": "Se salvează o copie reparată"
 }

@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use ddc_model::{
-    MaterialTexture, TextureSource, BUILTIN_TEXTURES, TEXTURE_EMBED_MAX, TEXTURE_SCALE_MAX,
+    MaterialTexture, SurfaceMap, TextureSource, BUILTIN_TEXTURES, TEXTURE_EMBED_MAX, TEXTURE_SCALE_MAX,
     TEXTURE_SCALE_MIN,
 };
 use ddc_render::texture::{self, TexLayer};
@@ -38,6 +38,8 @@ struct St {
     path: String,
     embed: bool,
     error: Option<String>,
+    /// Which surface maps the material has.
+    maps: [bool; 2],
     thumbs: HashMap<String, egui::TextureHandle>,
     preview: Option<egui::TextureHandle>,
 }
@@ -51,6 +53,7 @@ enum Act {
     Numbers(f64, f64),
     Set(MaterialTexture, Option<Vec<u8>>),
     Clear,
+    Map(SurfaceMap, Option<Vec<u8>>),
 }
 
 fn load(st: &mut St, ed: &Editor, material: &str) {
@@ -71,6 +74,7 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
     }
     st.preview = None;
     st.error = None;
+    st.maps = SurfaceMap::ALL.map(|m| ed.model.material_map(material, m).ok().flatten().is_some());
     // the preview image of the current slot
     if let (Some(tex), Some(row)) = (&st.slot, row) {
         let layer = match &tex.source {
@@ -158,6 +162,7 @@ fn apply_act(ed: &mut Editor, material: &str, act: Act) -> bool {
     let name = material.to_string();
     match act {
         Act::Clear => run(ed, move |m| m.set_material_texture(&name, None)),
+        Act::Map(map, img) => run(ed, move |m| m.set_material_map(&name, map, img.clone())),
         Act::Numbers(s, r) => run(ed, move |m| m.set_material_texture_numbers(&name, s, r)),
         Act::Set(tex, img) => run(ed, move |m| {
             m.set_material_texture(&name, Some((tex.clone(), img.clone())))
@@ -264,6 +269,11 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
             act = Some(Act::Numbers(st.scale, st.rot));
         }
     }
+    if st.slot.is_some() {
+        if let Some(a) = map_rows(ui, st) {
+            act = Some(a);
+        }
+    }
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
     let file_l = t("mat_texture.tex.image_file");
@@ -309,6 +319,35 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
     ui.weak(t("texture_hint.tex.hint"));
     if let Some(e) = &st.error {
         kit::error_note(ui, e);
+    }
+    act
+}
+
+/// The two optional surface maps: choose a picture file, or take the map off.
+fn map_rows(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
+    let mut act = None;
+    for (i, map) in SurfaceMap::ALL.into_iter().enumerate() {
+        let (key, pick) = match map {
+            SurfaceMap::Normal => ("mat_texture.tex.normal_map", "ui:map_normal"),
+            SurfaceMap::Rough => ("mat_texture.tex.rough_map", "ui:map_rough"),
+        };
+        ui.horizontal(|ui| {
+            ui.label(t(key)).on_hover_text(t("mat_texture.tex.map_tip"));
+            let chosen = kit::secondary_button(ui, t("mat_texture.tex.browse")).clicked();
+            if chosen || crate::file_pick::ready(pick) {
+                let file = crate::file_pick::Dlg::new().add_filter("PNG, JPEG", &["png", "jpg", "jpeg"]).pick_file_for(pick);
+                if let Some(p) = file {
+                    match ddc_model::fs::read(&p) {
+                        Ok(b) if b.len() > TEXTURE_EMBED_MAX => st.error = Some(t("mat_texture.tex.too_big")),
+                        Ok(b) if crate::mat_tex::decode_image(&b).is_some() => act = Some(Act::Map(map, Some(b))),
+                        _ => st.error = Some(t("mat_texture.tex.bad_image")),
+                    }
+                }
+            }
+            if st.maps[i] && kit::secondary_button(ui, t("mat_texture.tex.map_remove")).clicked() {
+                act = Some(Act::Map(map, None));
+            }
+        });
     }
     act
 }

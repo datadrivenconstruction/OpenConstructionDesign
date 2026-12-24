@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Hindi kasya sa dingding ang bukas: {0}",
  "ai.issue.opening_overlap": "Nagsasapaw ang bukas sa bukas {0}",
  "ai.issue.wall_warning": "Dingding: {0}",
+ "ai.issue.loose_end": "{0}: may dulong wala nang pinapatungan",
+ "ai.issue.not_followed": "Nasa inilipat na grid ang {0} at hindi ito sumunod",
  "ai.issue.cut_warning": "Putol: {0}",
  "ai.issue.room_open": "Hindi sarado ang kuwarto",
  "ai.issue.material_unknown": "Walang materyales na pinangalang “{0}” sa proyekto: magdaragdag ang Apply ng bago na may default na katangian",

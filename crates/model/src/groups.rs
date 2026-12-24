@@ -118,7 +118,8 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
             ref INTEGER NOT NULL, key INTEGER NOT NULL, PRIMARY KEY(kind, ref));
          CREATE INDEX IF NOT EXISTS group_member_inst ON group_member(inst);
          CREATE TABLE IF NOT EXISTS el_pin(kind TEXT NOT NULL, ref INTEGER NOT NULL,
-            PRIMARY KEY(kind, ref));",
+            PRIMARY KEY(kind, ref));
+         CREATE TABLE IF NOT EXISTS group_load_base(inst INTEGER PRIMARY KEY, loads TEXT NOT NULL);",
     )?;
     // turn of an instance against its definition: flip (mirror) first, then rotate, about (x, y)
     for (c, def) in [("rot", "REAL NOT NULL DEFAULT 0"), ("mirror", "INTEGER NOT NULL DEFAULT 0")] {
@@ -566,7 +567,15 @@ fn drop_values(db: &Connection, inst: i64, inv: Inv) -> Result<Inv, Error> {
         &[Value::Integer(inst)],
     )?;
     db.execute("DELETE FROM pparam_val WHERE kind='group_inst' AND ref=?1", [inst])?;
+    let inv = inv.restore(db, "group_load_base", "inst", inst)?;
+    db.execute("DELETE FROM group_load_base WHERE inst=?1", [inst])?;
     Ok(inv)
+}
+
+/// The edited instance is the source: it has what it carries.
+fn receive_source(db: &Connection, s: &mut Snapshots, inst: i64) -> Result<(), Error> {
+    let members: Vec<(String, i64)> = members_of(db, inst)?.into_iter().map(|m| (m.0, m.1)).collect();
+    crate::floor_loads::receive(db, s, inst, &members)
 }
 
 fn members_of(db: &Connection, inst: i64) -> Result<Vec<(String, i64, i64)>, Error> {
@@ -624,6 +633,7 @@ pub(crate) fn snapshot_instances(
 /// New instances for the snapshot's instances; another model also receives the definition.
 pub(crate) fn paste_instances(
     db: &Connection,
+    snaps: &mut Snapshots,
     clip: &Clip,
     p: &Paster,
     o: &PasteOpts,
@@ -656,9 +666,11 @@ pub(crate) fn paste_instances(
         let mut member = db.prepare_cached(
             "INSERT OR IGNORE INTO group_member(inst,kind,ref,key) VALUES (?1,?2,?3,?4)",
         )?;
-        for (k, r, key) in new {
+        for (k, r, key) in &new {
             member.execute(params![inst, k, r, key])?;
         }
+        let members: Vec<(String, i64)> = new.iter().map(|m| (m.0.to_string(), m.1)).collect();
+        crate::floor_loads::receive(db, snaps, inst, &members)?;
     }
     Ok(())
 }
@@ -791,13 +803,16 @@ impl Model {
                     params![inst, k, id],
                 )?;
             }
+            let base = crate::floor_loads::read(db, |t, i| members.iter().any(|m| m.0 == t && m.1 == i))?;
+            crate::floor_loads::write_base(db, inst, &base)?;
             let inv = Inv::default()
                 .sql(
                     "DELETE FROM group_member WHERE inst=?1",
                     vec![Value::Integer(inst)],
                 )
                 .delete("group_inst", "id", inst)
-                .delete("el_group", "id", grp);
+                .delete("el_group", "id", grp)
+                .delete("group_load_base", "inst", inst);
             Ok(((grp, inst), grp, inv))
         })
     }
@@ -839,6 +854,9 @@ impl Model {
         self.batch_in("wall_group_place", &tables, |db, s| {
             let mut p = Paster::new(db, &def, &o)?;
             p.run(s)?;
+            s.watermark(db, "load")?;
+            let loads = crate::floor_loads::of_group(db, group, &def.loads)?;
+            crate::floor_loads::insert(db, &loads, &p.pairs())?;
             db.execute(
                 "INSERT INTO group_inst(grp,level,x,y,rot,mirror) VALUES (?1,?2,?3,?4,?5,?6)",
                 params![group, level, x, y, rot, mirror as i64],
@@ -851,6 +869,8 @@ impl Model {
             if rot != 0.0 || mirror {
                 turn_instance(db, s, inst, &Xf::about((x, y), rot, mirror))?;
             }
+            let placed: Vec<(String, i64)> = members_of(db, inst)?.into_iter().map(|m| (m.0, m.1)).collect();
+            crate::floor_loads::receive(db, s, inst, &placed)?;
             crate::constraints::verify(db)?;
             Ok(inst)
         })
@@ -903,7 +923,7 @@ impl Model {
         inst: i64,
         add: &[(&str, i64)],
         remove: &[(&str, i64)],
-    ) -> Result<(), Error> {
+    ) -> Result<crate::floor_loads::LoadSync, Error> {
         let group: i64 =
             self.db
                 .query_row("SELECT grp FROM group_inst WHERE id=?1", [inst], |r| r.get(0))?;
@@ -944,7 +964,7 @@ impl Model {
         add: &[(&str, i64)],
         remove: &[(&str, i64)],
         turned: &[Turned],
-    ) -> Result<(), Error> {
+    ) -> Result<crate::floor_loads::LoadSync, Error> {
         let (group, old_text): (i64, String) = self.db.query_row(
             "SELECT g.id,g.def FROM group_inst i JOIN el_group g ON g.id=i.grp WHERE i.id=?1",
             [inst],
@@ -1059,9 +1079,24 @@ impl Model {
                     _ => removed.push((k, r)),
                 }
             }
-            plans.push((other, level, d, keep, omit));
+            // what this copy last received; for one made before that was kept, the old definition
+            let base = match crate::floor_loads::base_of(&self.db, other)? {
+                Some(b) => b,
+                None => live
+                    .iter()
+                    .flat_map(|(k, r, key)| {
+                        old_def.loads.iter().filter(move |l| &l.0 == k && l.1 == *key).map(move |l| {
+                            let mut l = l.clone();
+                            l.1 = *r;
+                            l
+                        })
+                    })
+                    .collect(),
+            };
+            plans.push((other, level, d, keep, omit, base));
         }
         let tables = clip::write_tables(&self.db)?;
+        let mut sync = crate::floor_loads::LoadSync::default();
         self.compound("wall_group_edit", |m| {
             m.batch_in("wall_group_edit", &tables, |db, s| {
                 s.save(db, "el_group", "id", group)?;
@@ -1087,7 +1122,7 @@ impl Model {
                     let own: Vec<(String, i64)> = own_items.clone();
                     crate::modify::turn_members(db, s, &own, &t.xf())?;
                 }
-                for (other, level, d, keep, omit) in &plans {
+                for (other, level, d, keep, omit, base) in &plans {
                     let o = PasteOpts {
                         dx: d.0,
                         dy: d.1,
@@ -1103,6 +1138,14 @@ impl Model {
                     p.run(s)?;
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
+                    let members: Vec<crate::floor_loads::SyncMember> = members_of(db, *other)?
+                        .into_iter()
+                        .map(|(k, r, key)| {
+                            let new = !keep.iter().any(|x| x.0 == k && x.2 == r);
+                            (k, r, key, new)
+                        })
+                        .collect();
+                    crate::floor_loads::follow(db, s, *other, &members, base, &def.loads, &mut sync)?;
                     s.save(db, "group_inst", "id", *other)?;
                     db.execute(
                         "UPDATE group_inst SET x=?2,y=?3 WHERE id=?1",
@@ -1113,6 +1156,7 @@ impl Model {
                         turn_instance(db, s, *other, &Xf::about(at, t.rot, t.mirror))?;
                     }
                 }
+                receive_source(db, s, inst)?;
                 crate::constraints::verify(db)?;
                 Ok(())
             })?;
@@ -1121,7 +1165,8 @@ impl Model {
                 m.delete_items("wall_group_edit", &list)?;
             }
             Ok(())
-        })
+        })?;
+        Ok(sync)
     }
 
     pub fn groups(&self) -> Result<Vec<GroupInfo>, Error> {

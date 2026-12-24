@@ -282,7 +282,7 @@ fn save_office(app: &mut EditorApp) {
         .set_file_name("country-values.json")
         .save_file_then(app, move |app, path| {
             let Some(p) = path else { return };
-            app.country_values.msg = ddc_model::fs::write(&p, text).err().map(|e| e.to_string());
+            app.country_values.msg = ddc_io::fsutil::replace_durably_bytes(&p, text.as_ref()).err();
         });
 }
 

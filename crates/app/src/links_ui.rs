@@ -9,6 +9,7 @@
 //! `max_loads()` in parallel; the link cache is the `<project>.links` folder next to the project (`cache`).
 
 use crate::off_why::Why as _;
+use crate::scene_origin::SceneOrigin;
 use crate::ui_kit as kit;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -30,6 +31,7 @@ pub mod bench;
 mod bodies;
 pub mod cache;
 mod clash;
+pub mod coord;
 mod derive;
 pub mod load;
 pub mod source;
@@ -50,7 +52,7 @@ pub fn max_loads() -> usize {
 }
 
 /// Source placement: the link position and the host level elevation (f64 bits).
-type PlaceKey = (Transform, u64);
+type PlaceKey = (Transform, [u64; 3]);
 
 /// Links up to this many triangles are cut for the plan on the UI thread (well under 16 ms).
 const INLINE_PLAN_TRIS: usize = 20_000;
@@ -87,16 +89,16 @@ impl Loaded {
         }
     }
 
-    /// 3D groups of link `id` at placement `xf` from elevation `z0`; recomputation is matrices only.
-    fn groups(&self, id: i64, xf: &Transform, z0: f64) -> Arc<Vec<ddc_render::Instanced>> {
-        let k = (*xf, z0.to_bits());
+    /// 3D groups of link `id` at placement `xf` in the scene of `o`; recomputation is matrices only.
+    fn groups(&self, id: i64, xf: &Transform, o: SceneOrigin) -> Arc<Vec<ddc_render::Instanced>> {
+        let k = (*xf, o.key());
         let mut p = self.placed.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((pk, g)) = p.as_ref() {
             if *pk == k {
                 return g.clone();
             }
         }
-        let g = Arc::new(source::place(&self.data.source, id, xf, z0));
+        let g = Arc::new(source::place(&self.data.source, id, xf, o));
         *p = Some((k, g.clone()));
         g
     }
@@ -136,6 +138,8 @@ pub struct State {
     cache_dir: Option<PathBuf>,
     /// Links whose source hash is recomputed on the next load.
     rehash: HashSet<i64>,
+    /// The coordination checks window.
+    pub coord: coord::window::Win,
 }
 
 impl State {
@@ -229,6 +233,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         }
     }
     sync(&mut st, a, ctx);
+    let cache = st.cache_dir.clone();
+    coord::window::frame(a, &mut st.coord, cache, ctx);
     watch::tick(&mut st.watch, &st.list, a, ctx);
     a.links = st;
     if std::mem::take(&mut a.links.arrived) {
@@ -459,7 +465,7 @@ pub fn groups(st: &State, ed: &Editor) -> Vec<ddc_render::Instanced> {
     let mut out = vec![];
     for l in links.iter().filter(|l| l.visible) {
         if let Some(ld) = st.loaded.get(&l.id) {
-            out.extend(ld.groups(l.id, &l.xf, ed.elevation).iter().cloned());
+            out.extend(ld.groups(l.id, &l.xf, ed.scene_origin()).iter().cloned());
         }
     }
     out
@@ -862,6 +868,9 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                         });
                     });
                     st.edit.insert(l.id, (l.xf, draft));
+                }
+                if kit::secondary_button(ui, t("links.coord.title")).clicked() {
+                    st.coord.open = true;
                 }
                 if let Some((lid, found)) = &st.clash {
                     ui.separator();

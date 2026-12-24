@@ -7,7 +7,7 @@
 use super::kit;
 use super::Action;
 use crate::ai::plan::PlanView;
-use ddc_model::checks::{after_build, CheckScope, Finding};
+use ddc_model::checks::{after_build, family_rules_touched, CheckScope, Finding, AFTER_CHANGE_BUDGET};
 use ddc_model::{ElKey, Model, RowKind};
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Theme};
@@ -86,9 +86,13 @@ pub fn run(m: &Model, op_seq: i64, touched: Vec<ElKey>) -> Option<Report> {
     if touched.is_empty() {
         return None;
     }
-    Some(match after_build(m, &CheckScope::Elements(touched), LIMIT) {
-        Ok(found) => Report { op_seq, found, failed: false },
-        Err(_) => Report { op_seq, found: vec![], failed: true },
+    let family = family_rules_touched(m, &touched, AFTER_CHANGE_BUDGET);
+    Some(match (after_build(m, &CheckScope::Elements(touched), LIMIT), family) {
+        (Ok(mut found), Ok(family)) => {
+            found.extend(family);
+            Report { op_seq, found, failed: false }
+        }
+        _ => Report { op_seq, found: vec![], failed: true },
     })
 }
 
@@ -126,6 +130,10 @@ pub fn view(
     kit::say(ui, th, &cat.plural("ai_after.found", r.count() as u64), Role::BodyStrong, "text.primary")
         .on_hover_text(tip);
     let units = crate::units::active_units();
+    // no group: each sentence names its family and rule
+    for f in r.found.iter().filter(|f| f.rule == "family_rules").take(ROWS_PER_GROUP) {
+        super::checks::row(ui, th, cat, units, f, acts, hot);
+    }
     for (g, idx) in groups(&r.found) {
         let n = idx.iter().filter(|&&i| !r.found[i].elements.is_empty()).count();
         let head = cat.tf("ai_after.group", &[("what", &cat.t(g.key())), ("n", &n.to_string())]);

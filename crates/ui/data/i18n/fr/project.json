@@ -44,5 +44,19 @@
  "project.orphans.title": "Une copie de travail a été conservée",
  "project.orphans.body": "Après le plantage, une copie de travail de vos modifications n'a pas pu être transformée en instantané de sauvegarde automatique, par exemple parce que le disque est plein. Rien n'a été supprimé : la copie se trouve dans « {folder} ». C'est un fichier de projet : copiez-le ailleurs avec l'extension .ddc et ouvrez-le.",
  "project.orphans.stranded_title": "Une partie de la copie de travail a été déplacée à part",
- "project.orphans.stranded_body": "Une copie de travail n'a pas pu être entièrement mise de côté : une partie est donc stockée séparément. Rien n'a été supprimé. Le fichier .ddc principal reste dans le dossier de travail ; ces fichiers lui appartiennent et contiennent ses dernières modifications (ne les supprimez pas) :\n{paths}\nLes copies de travail conservées se trouvent dans :\n{folder}"
+ "project.orphans.stranded_body": "Une copie de travail n'a pas pu être entièrement mise de côté : une partie est donc stockée séparément. Rien n'a été supprimé. Le fichier .ddc principal reste dans le dossier de travail ; ces fichiers lui appartiennent et contiennent ses dernières modifications (ne les supprimez pas) :\n{paths}\nLes copies de travail conservées se trouvent dans :\n{folder}",
+ "project.repair.title": "Nombres endommagés dans le projet",
+ "project.repair.button": "Enregistrer une copie réparée…",
+ "project.repair.found": "Ces éléments contiennent un nombre infini ou une valeur qui n’est pas un nombre : {list}.",
+ "project.repair.plan": "La copie est enregistrée sans eux ni ce qui leur appartient, avec un historique d’annulation vide. Le fichier d’origine n’est pas modifié.",
+ "project.repair.manual": "Réparation automatique impossible : {list}.",
+ "project.repair.more": "et {count} de plus",
+ "project.repair.name": "{name} (réparé)",
+ "project.repair.done": "Copie réparée enregistrée sous {name}. Écartés : {list}.",
+ "project.repair.failed.title": "Copie réparée non enregistrée",
+ "project.repair.failed.body": "Aucune copie n’a été écrite : {detail}. Le fichier d’origine n’est pas modifié.",
+ "project.repair.saved_file": "La copie est faite à partir du fichier enregistré ; les modifications non enregistrées n’y figurent pas.",
+ "project.repair.also": "Supprimé avec eux : {list}.",
+ "project.repair.checking": "Recherche des nombres endommagés…",
+ "project.repair.unchecked": "Les nombres contenus dans des champs JSON ou texte et les champs facultatifs vides ne sont pas vérifiés."
 }

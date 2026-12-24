@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Nuvem de revisão",
  "api.cmd.place_viewport": "Mover, reescalar ou centrar uma vista numa folha",
  "api.cmd.check_drawings": "Verificar os desenhos com o modelo",
- "api.cmd.dimension_view": "Cotas de altura e largura num corte ou alçado"
+ "api.cmd.dimension_view": "Cotas de altura e largura num corte ou alçado",
+ "api.cmd.set_loads": "Definir ou remover cargas em elementos",
+ "api.cmd.set_display_units": "Definir as unidades de apresentação: métricas ou imperiais (pés-polegadas)"
 }

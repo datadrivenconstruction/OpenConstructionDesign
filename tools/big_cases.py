@@ -2,11 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Generated IFC4 files for the cases open models do not give (tools/big_bench.py).
 
-  python tools/big_cases.py services-1m|services-10m|furniture-100k|building|building-5000km OUT.ifc
+  python tools/big_cases.py CASE OUT.ifc    (the cases are the keys of CASES)
 
 services: pipes, ducts and bends as unique tessellated round bodies of about 1 or 10 million
 triangles. furniture: 100 000 placements of 50 bodies, shifted, turned, tilted and mirrored.
 building: walls, floors and furniture of six storeys, at the origin or 5 000 km away from it.
+mixed: 20 or 200 MB of walls with openings, floors, faceted and mapped bodies, pipes, properties.
 The same case gives the same bytes every time.
 """
 import math
@@ -43,6 +44,7 @@ class Step:
         self.f, self.n, self.g = f, 0, 0
         self.triangles = 0
         self.products = 0
+        self.bytes = 0
         f.write("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');\n"
                 "FILE_NAME('bench.ifc','2026-01-01T00:00:00',(''),(''),'','','');\n"
                 "FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n")
@@ -67,7 +69,9 @@ class Step:
 
     def add(self, text):
         self.n += 1
-        self.f.write(f"#{self.n}={text};\n")
+        line = f"#{self.n}={text};\n"
+        self.bytes += len(line)
+        self.f.write(line)
         return self.n
 
     def gid(self):
@@ -100,12 +104,18 @@ class Step:
         idx = ",".join(f"({a + 1},{b + 1},{c + 1})" for a, b, c in tris)
         return self.add(f"IFCTRIANGULATEDFACESET(#{pts},$,.T.,({idx}),$)")
 
-    def product(self, cls, name, storey, items, kind="Tessellation", at=(0.0, 0.0, 0.0), z=None, x=None, tail="$,$"):
+    def product(self, cls, name, storey, items, kind="Tessellation", at=(0.0, 0.0, 0.0), z=None, x=None, tail="$,$",
+                axis=None):
         _, rel, held = self.storeys[storey]
         pl = self.place(at, z, x, rel)
         refs = ",".join(f"#{i}" for i in items)
         rep = self.add(f"IFCSHAPEREPRESENTATION(#{self.context},'Body','{kind}',({refs}))")
-        shape = self.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))")
+        reps = f"#{rep}"
+        if axis is not None:
+            ends = ",".join(f"#{self.point(p)}" for p in axis)
+            line = self.add(f"IFCPOLYLINE(({ends}))")
+            reps = f"#{self.add(f"""IFCSHAPEREPRESENTATION(#{self.context},'Axis','Curve2D',(#{line}))""")},{reps}"
+        shape = self.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,({reps}))")
         e = self.add(f"{cls}({self.gid()},$,'{name}',$,$,#{pl},#{shape},{tail})")
         held.append(e)
         value = self.add(f"IFCPROPERTYSINGLEVALUE('Mark',$,IFCLABEL('m{self.products}'),$)")
@@ -261,6 +271,85 @@ def building(step, rooms_x=20, rooms_y=12):
                     k += 1
 
 
+def placed_box(step, width, depth, height):
+    """An extruded rectangle with its corner at the local origin."""
+    at = step.add(f"IFCCARTESIANPOINT(({num(width / 2)},{num(depth / 2)}))")
+    pl = step.add(f"IFCAXIS2PLACEMENT2D(#{at},$)")
+    profile = step.add(f"IFCRECTANGLEPROFILEDEF(.AREA.,$,#{pl},{num(width)},{num(depth)})")
+    up = step.direction((0.0, 0.0, 1.0))
+    return step.add(f"IFCEXTRUDEDAREASOLID(#{profile},#{step.axis()},#{up},{num(height)})")
+
+
+def brep(step, points, tris):
+    """A faceted boundary representation: one loop and one face per triangle."""
+    ids = [step.point(p) for p in points]
+    faces = []
+    for a, b, c in tris:
+        loop = step.add(f"IFCPOLYLOOP((#{ids[a]},#{ids[b]},#{ids[c]}))")
+        bound = step.add(f"IFCFACEOUTERBOUND(#{loop},.T.)")
+        faces.append(f"#{step.add(f'IFCFACE((#{bound}))')}")
+    shell = step.add(f"IFCCLOSEDSHELL(({','.join(faces)}))")
+    return step.add(f"IFCFACETEDBREP(#{shell})")
+
+
+def properties(step, element, k):
+    values = []
+    for name, value in (("Reference", f"IFCIDENTIFIER('R{k % 97}')"), ("Phase", "IFCLABEL('New')"),
+                        ("LoadBearing", "IFCBOOLEAN(.F.)"), ("Length", f"IFCLENGTHMEASURE({num(1 + k % 13)})"),
+                        ("Note", f"IFCTEXT('item {k} of the set')"), ("Count", f"IFCINTEGER({k % 7})")):
+        values.append(f"#{step.add(f'IFCPROPERTYSINGLEVALUE({chr(39)}{name}{chr(39)},$,{value},$)')}")
+    pset = step.add(f"IFCPROPERTYSET({step.gid()},$,'Pset_Data',$,({','.join(values)}))")
+    step.add(f"IFCRELDEFINESBYPROPERTIES({step.gid()},$,$,$,(#{element}),#{pset})")
+
+
+def mixed(step, target):
+    """Bays of a building until the file has `target` bytes: a wall with a window in an opening,
+    a faceted part, a piece of furniture from a shared body, a pipe, now and then a floor; every
+    element has its own properties. Faceted parts carry most of the bytes, as in exported files."""
+    maps, plain, mirror = furniture_maps(step, 40)
+    k = 0
+    walls = []
+    while step.bytes < target:
+        s = k % len(step.storeys)
+        i = k // len(step.storeys)
+        x, y = (i % 40) * 6.0, (i // 40) * 5.0
+        # one bay long, so the walls of a row meet end to end
+        wall = step.product("IFCWALL", f"wall {k}", s, [placed_box(step, 6.0, 0.2, 3.2)], kind="SweptSolid",
+                            at=(x, y, 0.0), axis=((0.0, 0.1), (6.0, 0.1)))
+        walls.append(wall)
+        properties(step, wall, k)
+        wall_place = step.storeys[s][1]
+        hole = placed_box(step, 1.2, 0.2, 1.4)
+        rep = step.add(f"IFCSHAPEREPRESENTATION(#{step.context},'Body','SweptSolid',(#{hole}))")
+        shape = step.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))")
+        pl = step.place((x + 1.0, y, 0.9), rel=wall_place)
+        opening = step.add(f"IFCOPENINGELEMENT({step.gid()},$,'o {k}',$,$,#{pl},#{shape},$,.OPENING.)")
+        step.add(f"IFCRELVOIDSELEMENT({step.gid()},$,$,$,#{wall},#{opening})")
+        window = step.product("IFCWINDOW", f"window {k}", s, [placed_box(step, 1.2, 0.08, 1.4)], kind="SweptSolid",
+                              at=(x + 1.0, y + 0.06, 0.9), tail="$,1.4,1.2,$,$,$")
+        step.add(f"IFCRELFILLSELEMENT({step.gid()},$,$,$,#{opening},#{window})")
+        mesh = cylinder(0.1 + (k % 9) * 0.01 + k * 1e-7, 0.5 + (k % 5) * 0.1, sides=32)
+        part = step.product("IFCBUILDINGELEMENTPROXY", f"part {k}", s, [brep(step, *mesh)], kind="Brep",
+                            at=(x + 1.0, y + 2.0, 0.0), tail="$,$")
+        properties(step, part, k + 1)
+        furnish(step, maps, plain, mirror, k, s, (x + 3.0, y + 1.5, 0.0))
+        pipe = cylinder(0.02 + (k % 4) * 0.02 + k * 1e-7, 3.0 + (k % 100) * 1e-3, sides=16)
+        run = step.product("IFCPIPESEGMENT", f"pipe {k}", s, [step.faces(*pipe)], at=(x, y + 3.0, 2.7))
+        properties(step, run, k + 2)
+        step.triangles += len(mesh[1]) + len(pipe[1])
+        if k % 20 == 0:
+            floor = step.product("IFCSLAB", f"floor {k}", s, [placed_box(step, 6.0, 5.0, 0.25)], kind="SweptSolid",
+                                 at=(x, y, -0.25), tail="$,.FLOOR.")
+            properties(step, floor, k)
+        k += 1
+    material = step.add("IFCMATERIAL('Block',$,$)")
+    layer = step.add(f"IFCMATERIALLAYER(#{material},0.2,$,$,$,$,$)")
+    layers = step.add(f"IFCMATERIALLAYERSET((#{layer}),'W200',$)")
+    usage = step.add(f"IFCMATERIALLAYERSETUSAGE(#{layers},.AXIS2.,.POSITIVE.,-0.1,$)")
+    refs = ",".join(f"#{w}" for w in walls)
+    step.add(f"IFCRELASSOCIATESMATERIAL({step.gid()},$,$,$,({refs}),#{usage})")
+
+
 # name -> (storeys, site origin, builder)
 CASES = {
     "services-1m": (1, (0.0, 0.0, 0.0), lambda s: services(s, 1_000_000)),
@@ -268,6 +357,8 @@ CASES = {
     "furniture-100k": (1, (0.0, 0.0, 0.0), lambda s: furniture(s, 100_000)),
     "building": (6, (0.0, 0.0, 0.0), building),
     "building-5000km": (6, FAR, building),
+    "mixed-200m": (8, (0.0, 0.0, 0.0), lambda s: mixed(s, 200_000_000)),
+    "mixed-20m": (8, (0.0, 0.0, 0.0), lambda s: mixed(s, 20_000_000)),
 }
 
 

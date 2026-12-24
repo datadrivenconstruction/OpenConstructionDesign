@@ -94,10 +94,11 @@ class Client(Tools):
 
     @classmethod
     def serve(cls, project: str | os.PathLike[str] | None = None, *, out: str | os.PathLike[str] | None = None,
-              ddc: str | None = None, timeout: float = 180.0) -> "Client":
+              ddc: str | None = None, timeout: float = 180.0, force: bool = False) -> "Client":
         """Starts `ddc tool serve` (no window) on `project` and connects. `close()` stops it and,
-        with `out`, saves every queued write there as one undo step (OcdError if that fails)."""
-        srv = Server(project, out=out, ddc=ddc)
+        with `out`, saves every queued write there as one undo step (OcdError if that fails).
+        An `out` that exists is refused unless `force`."""
+        srv = Server(project, out=out, ddc=ddc, force=force)
         try:
             c = cls(srv.port, srv.token, timeout=timeout)
         except BaseException:
@@ -155,13 +156,15 @@ class Server:
     """A headless `ddc tool serve` child process; it ends when we close its stdin."""
 
     def __init__(self, project: str | os.PathLike[str] | None = None, *, out: str | os.PathLike[str] | None = None,
-                 ddc: str | None = None, start_timeout: float = 120.0):
+                 ddc: str | None = None, start_timeout: float = 120.0, force: bool = False):
         self.token = _wire_token()
         cmd = [find_ddc(ddc), "tool", "serve", "--port", "0"]
         if project is not None:
             cmd += ["--project", os.fspath(project)]
         if out is not None:
             cmd += ["--out", os.fspath(out)]
+        if force:
+            cmd += ["--force"]
         env = {**os.environ, "DDC_MCP_TOKEN": self.token}
         # stderr goes to a file: a pipe nobody reads would stall a chatty server
         self._log = tempfile.TemporaryFile()

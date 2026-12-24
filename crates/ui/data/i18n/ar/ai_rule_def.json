@@ -33,5 +33,13 @@
  "ai.check.off_level_above": "{0} عند {1} م يقع عند أعلى مستواه {2} أو فوقه ({3} م)",
  "ai.check.off_level_below": "{0} يقع أسفل مستواه {2} بمقدار {1} م",
  "ai.check.shaft_cuts_nothing": "الفتحة الرأسية من {0} لا تقطع أي بلاطة أو سقف معلق أو سقف",
- "ai.check.stair_outside_shaft": "الدرج يخرج {0} م خارج {1}"
+ "ai.check.stair_outside_shaft": "الدرج يخرج {0} م خارج {1}",
+ "ai.check.motion_skipped": "لم تُفحص الحركة: {a}؛ فحص التعارضات يشمل الوضع المرسوم فقط",
+ "ai.check.motion_unbounded": "لم تُفحص الحركة: {a}؛ صيغته لا تحدّ مسار الحركة",
+ "ai.check.motion_blocked": "الحركة معاقة: {a} × {b}",
+ "ai.check.room_above_storey": "ارتفاع الغرفة {0} م في طابق ارتفاعه {1} م",
+ "ai.check.stair_no_arrival": "يصل الدرج إلى موضع بلا أرضية: أقرب أرضية على بعد {0} م",
+ "ai.check.wall_in_opening": "جدار ينتهي داخل {0}",
+ "ai.check.grid_clear": "المحور {0} لا يمر بأي جدار أو عمود",
+ "ai.check.grid_not_checked": "لم تُفحص المحاور: المشروع يحتوي على مجسمات مستوردة"
 }

@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Zaključavanje razmaka razina",
  "modify_ops.con.top_to_level": "Vrh do razine",
  "modify_ops.op.pick_offset": "Odaberite zid, linijski element ili ploču",
+ "modify_ops.line.follow": "Os se ne može pomaknuti onamo: pokvario bi se {what}. Ništa nije promijenjeno.",
  "modify_ops.line.not_line": "Ovaj element nema liniju koja se može rezati",
  "modify_ops.line.hosted": "Slijedi svog domaćina ({what}): prvo promijenite domaćina ili ga odvojite",
  "modify_ops.line.steel": "Čelični spoj {what} spaja ga: prvo obrišite spoj",

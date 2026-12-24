@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "ผนัง {id}: การตัด: {e}",
  "edit_status.diag.cut_empty": "ผนัง {id}: การตัดทำให้ตัวผนังว่าง แสดงโดยไม่มีการตัด",
  "edit_status.diag.piece": "ผนัง {id}: ชั้น {l} ชิ้น {k}: {e}",
- "edit_status.diag.filler": "วัสดุอุดรอยต่อ: {e}"
+ "edit_status.diag.filler": "วัสดุอุดรอยต่อ: {e}",
+ "edit_status.corner.pinned": "ผนัง #{id} ถูกตรึง: ยังอยู่ที่เดิมและมุมเปิดอยู่",
+ "edit_status.corner.join_off": "ผนัง #{id} ไม่อนุญาตให้ต่อที่นี่: ยังอยู่ที่เดิมและมุมเปิดอยู่",
+ "edit_status.corner.no_room": "ผนัง #{id} จะตัดชิ้นส่วนที่ฝังอยู่หรือหายไป: ยังอยู่ที่เดิมและมุมเปิดอยู่",
+ "edit_status.corner.pinned_hosted": "ผนัง #{id} มีชิ้นส่วนที่ถูกตรึง: ยังอยู่ที่เดิมและมุมเปิดอยู่"
 }

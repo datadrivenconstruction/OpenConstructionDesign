@@ -44,5 +44,19 @@
  "project.orphans.title": "En arbejdskopi blev bevaret",
  "project.orphans.body": "Efter nedbruddet kunne en arbejdskopi af dine redigeringer ikke omdannes til et autogemt øjebliksbillede, for eksempel fordi disken er fuld. Intet blev slettet: kopien ligger i „{folder}“. Den er en projektfil: kopiér den et andet sted med filtypen .ddc og åbn den.",
  "project.orphans.stranded_title": "En del af en arbejdskopi blev flyttet væk",
- "project.orphans.stranded_body": "En arbejdskopi kunne ikke flyttes helt til side, så en del af den er gemt separat. Intet blev slettet. Hovedfilen .ddc bliver i arbejdsmappen; disse filer hører til den og indeholder dens seneste ændringer (slet dem ikke):\\n{paths}\\nDe bevarede arbejdskopier ligger i:\\n{folder}"
+ "project.orphans.stranded_body": "En arbejdskopi kunne ikke flyttes helt til side, så en del af den er gemt separat. Intet blev slettet. Hovedfilen .ddc bliver i arbejdsmappen; disse filer hører til den og indeholder dens seneste ændringer (slet dem ikke):\\n{paths}\\nDe bevarede arbejdskopier ligger i:\\n{folder}",
+ "project.repair.title": "Beskadigede tal i projektet",
+ "project.repair.button": "Gem en repareret kopi…",
+ "project.repair.found": "Disse elementer indeholder et uendeligt tal eller en værdi, der ikke er et tal: {list}.",
+ "project.repair.plan": "Kopien gemmes uden dem og det, der hører til dem, med tom fortrydelseshistorik. Den oprindelige fil ændres ikke.",
+ "project.repair.manual": "Kan ikke repareres automatisk: {list}.",
+ "project.repair.more": "og {count} mere",
+ "project.repair.name": "{name} (repareret)",
+ "project.repair.done": "Repareret kopi gemt som {name}. Udeladt: {list}.",
+ "project.repair.failed.title": "Repareret kopi blev ikke gemt",
+ "project.repair.failed.body": "Ingen kopi blev skrevet: {detail}. Den oprindelige fil ændres ikke.",
+ "project.repair.saved_file": "Kopien laves ud fra den gemte fil; ikke-gemte ændringer er ikke med.",
+ "project.repair.also": "Fjernet sammen med dem: {list}.",
+ "project.repair.checking": "Søger efter beskadigede tal…",
+ "project.repair.unchecked": "Tal i JSON- eller tekstfelter og tomme valgfrie felter kontrolleres ikke."
 }

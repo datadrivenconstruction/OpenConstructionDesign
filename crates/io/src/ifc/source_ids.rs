@@ -17,7 +17,7 @@ pub fn export_ifc_source_guids(model: &Model) -> Result<String, String> {
 }
 
 pub fn write_ifc_source_guids(model: &Model, path: &Path) -> Result<(), String> {
-    ddc_model::fs::write(path, export_ifc_source_guids(model)?).map_err(|e| e.to_string())
+    crate::fsutil::replace_durably_bytes(path, export_ifc_source_guids(model)?.as_ref())
 }
 
 #[cfg(test)]
