@@ -53,15 +53,19 @@ class BundleManifest(unittest.TestCase):
             (ui / "data/i18n" / code).mkdir(parents=True)
             for name, body in frags.items():
                 (ui / "data/i18n" / code / name).write_text(json.dumps(body), encoding="utf-8")
+        for code in ("en", "de"):
+            (ui / "data/help" / code).mkdir(parents=True)
+            (ui / "data/help" / code / "walls.md").write_text(f"# {code} wäll\n", encoding="utf-8")
         (ui / "assets/fonts/i18n").mkdir(parents=True)
         for f in ["NotoSansSC.ttf", "NotoEmoji.ttf"]:
             (ui / "assets/fonts/i18n" / f).write_bytes(b"ttf")
-        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "fonts/NotoSansSC.ttf"])
+        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "help/de.json", "fonts/NotoSansSC.ttf"])
+        self.assertEqual(json.loads((self.dist / "help/de.json").read_text(encoding="utf-8")), {"walls.md": "# de wäll\n"})
         self.assertEqual(json.loads((self.dist / "i18n/de.json").read_text(encoding="utf-8")), {"k": "b", "x": "1"})
         doc = self.write()
         load = {f["path"]: f.get("load") for f in doc["files"]}
-        self.assertEqual((load["i18n/de.json"], load["fonts/NotoSansSC.ttf"], load["ddc_web_editor_bg.wasm"]),
-                         ("on_demand", "on_demand", None))
+        self.assertEqual((load["i18n/de.json"], load["help/de.json"], load["fonts/NotoSansSC.ttf"],
+                          load["ddc_web_editor_bg.wasm"]), ("on_demand", "on_demand", "on_demand", None))
 
     def test_every_locale_is_compiled_into_the_browser_build_or_in_the_bundle(self):
         ui = Path(__file__).resolve().parents[1] / "crates/ui"
