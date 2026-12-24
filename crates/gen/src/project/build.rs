@@ -1838,36 +1838,36 @@ fn ring_centre(r: &[(f64, f64)]) -> (f64, f64) {
 
 /// One double-loaded bar at the origin, the plan kind chosen by the brief.
 pub(super) fn build_bar(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    bar(spec, true, 2)
+    bar(spec, true, 2, false)
 }
 
 /// A bar without ventilation, for a composition that ventilates the whole.
 pub(super) fn build_bar_dry(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    bar(spec, false, 2)
+    bar(spec, false, 2, false)
 }
 
 /// A bar with its core stair and at most `ends` end stairs, for wings whose joined floor
-/// shares the stairs.
-pub(super) fn build_bar_ends(spec: &ProjectSpec, ends: usize) -> Result<GProject, GenError> {
-    bar(spec, true, ends)
+/// shares the stairs. `east`: a single end stair stands at the east end, not the west one.
+pub(super) fn build_bar_ends(spec: &ProjectSpec, ends: usize, east: bool) -> Result<GProject, GenError> {
+    bar(spec, true, ends, east)
 }
 
 /// A dry bar with its core stair alone, for a stepped block whose parts share that stair.
 pub(super) fn build_bar_one_stair(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    bar(spec, false, 0)
+    bar(spec, false, 0, false)
 }
 
 /// `ends`: the end stairs the bar may take.
-fn bar(spec: &ProjectSpec, vent: bool, ends: usize) -> Result<GProject, GenError> {
+fn bar(spec: &ProjectSpec, vent: bool, ends: usize, east: bool) -> Result<GProject, GenError> {
     if spec.hall_depth.is_some() {
         return if ends > 0 && spec.has_stair() {
-            with_ends(spec, PlanKind::Deep, vent, ends)
+            with_ends(spec, PlanKind::Deep, vent, ends, east)
         } else {
             build_plan(spec, PlanKind::Deep, vent, 0)
         };
     }
     let core = if ends > 0 && spec.has_stair() {
-        with_ends(spec, PlanKind::Core, vent, ends)
+        with_ends(spec, PlanKind::Core, vent, ends, east)
     } else {
         build_plan(spec, PlanKind::Core, vent, 0)
     };
@@ -1889,7 +1889,7 @@ fn bar(spec: &ProjectSpec, vent: bool, ends: usize) -> Result<GProject, GenError
 /// width, exit spacing, travel or dead ends (`egress.stairs_max` in all); stairs still too
 /// narrow then widen up to the stair width rule's range. A variant that does not fit keeps
 /// the last that did, and the reply says why (`fire.head_issues`).
-fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize) -> Result<GProject, GenError> {
+fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize, east: bool) -> Result<GProject, GenError> {
     let mut p = build_plan(spec, plan, false, 0)?;
     let mut ends = 0;
     let most = (rule("egress.stairs_max") as usize).min(1 + cap);
@@ -1897,7 +1897,8 @@ fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize) -> Resu
         if 1 + e > most || !super::fire::stairs_short(spec, &p) {
             break;
         }
-        match build_plan(spec, plan, false, e) {
+        let at = if east && e == 1 { EAST } else { e };
+        match build_plan(spec, plan, false, at) {
             Ok(q) => {
                 p = q;
                 ends = e;
@@ -1913,7 +1914,7 @@ fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize) -> Resu
         let cap = super::rules::def(id).map_or(spec.stair_width, |d| d.max);
         let wide = ProjectSpec { stair_width: need, ..spec.clone() };
         if wide.stair_width <= cap && wide.stair_width > spec.stair_width {
-            match build_plan(&wide, plan, false, ends) {
+            match build_plan(&wide, plan, false, if east && ends == 1 { EAST } else { ends }) {
                 Ok(q) => p = GProject { fire: p.fire, ..q },
                 Err(x) => p.fire.head_issues.push(format!("stairs {need:.2} m wide do not fit, they keep {:.2} m: {x}", spec.stair_width)),
             }
@@ -1925,7 +1926,10 @@ fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize) -> Resu
     Ok(p)
 }
 
-/// `ends`: end stairs of a core plan, 1 at the west end, 2 at both.
+/// `ends` of `build_plan`: one end stair, at the east end.
+const EAST: usize = 3;
+
+/// `ends`: end stairs of a core plan, 1 at the west end, 2 at both, or `EAST`.
 fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Result<GProject, GenError> {
     let narrow = plan == PlanKind::Narrow;
     let (mut ds, mut c) = (mm(spec.band_depth), mm(spec.corridor));
@@ -1971,7 +1975,8 @@ fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Re
     } else if spec.lift && !narrow {
         core = core.max(lift_room_for(spec, ds));
     }
-    let end = |i: usize| if plan != PlanKind::Narrow && ends > i { end_room } else { 0 };
+    let has = |i: usize| if ends == EAST { i == 1 } else { ends > i };
+    let end = |i: usize| if plan != PlanKind::Narrow && has(i) { end_room } else { 0 };
     let progs = programs(spec, ds, plan, hall, spec.width.map_or(Mm::MAX, |w| mm(w) - core - end(0) - end(1)))?;
     let f = frame(spec, &progs, core, (ds, c), strip, bay, (end(0), end(1)))?;
     let have = match f.bay {

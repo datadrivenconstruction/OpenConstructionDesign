@@ -392,7 +392,8 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
         return Err(printed(hint::map_error(&e, src, g.line)));
     }
     let declared: Vec<&str> = b.params.iter().map(|p| p.name.as_str()).collect();
-    if let Some(k) = b.params_in.keys().find(|k| !declared.contains(&k.as_str())) {
+    let unknown = b.params_in.keys().find(|k| !declared.contains(&k.as_str()));
+    if let Some(k) = unknown.filter(|_| !opts.shared_params) {
         return Err(printed(ScriptError {
             kind: ErrorKind::Param,
             line: 1,

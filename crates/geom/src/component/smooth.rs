@@ -336,7 +336,16 @@ impl Loft {
         // a rounded end edge of the inner outline takes material from the hole side: it grows
         let hole = self.interp(&self.holes, z);
         let hole = offset(&hole, &per_edge(&self.hole_weights, hole.len(), -1.0, 0.0)).ok_or_else(big)?;
-        if !hole.iter().all(|q| poly::contains(std::slice::from_ref(&outer), *q)) {
+        // every corner inside is not enough: a notch of the outline can cross an edge between them
+        let edge = |r: &[V2], i: usize| (r[i], r[(i + 1) % r.len()]);
+        let crosses = (0..hole.len()).any(|i| {
+            let (a, b) = edge(&hole, i);
+            (0..outer.len()).any(|j| {
+                let (c, d) = edge(&outer, j);
+                crate::predicates::segments_meet(a, b, c, d)
+            })
+        });
+        if crosses || !hole.iter().all(|q| poly::contains(std::slice::from_ref(&outer), *q)) {
             return Err(big());
         }
         Ok((outer, hole))

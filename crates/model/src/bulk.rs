@@ -385,6 +385,7 @@ impl Model {
                     }
                     Edit::Level { id, name, elevation } => {
                         inv = snap(db, inv, &mut seen, "level", "id", *id)?;
+                        let before = crate::level_follow::elevations(db)?;
                         let n = exec(
                             db,
                             "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
@@ -393,6 +394,7 @@ impl Model {
                         .map_err(|e| taken(e, "level", name))?;
                         changed(n, "level", *id)?;
                         inv = inv.then(crate::constraints::propagate_levels(db, *id)?);
+                        inv = crate::level_follow::follow(db, &before, inv)?;
                     }
                     Edit::NewLevel { name, elevation } => {
                         exec(
@@ -585,6 +587,7 @@ impl Model {
                     Edit::Room { id, spec: r } => {
                         crate::rooms::check(db, r)?;
                         inv = snap(db, inv, &mut seen, "room", "id", *id)?;
+                        inv = crate::level_follow::mark_typed(db, *id, r.height, inv)?;
                         let n = exec(
                             db,
                             "UPDATE room SET level=?2,name=?3,number=?4,px=?5,py=?6,height=?7                              WHERE id=?1",
@@ -699,6 +702,7 @@ impl Model {
                     Edit::DeleteBeam(id) => {
                         inv = snap(db, inv, &mut seen, "beam", "id", *id)?;
                         changed(db.execute("DELETE FROM beam WHERE id=?1", [id])?, "beam", *id)?;
+                        inv = crate::recipe::unlink(db, "beam", *id, inv)?;
                     }
                     Edit::Roof { id, offset, overhang, fascia } => {
                         if ![*offset, *overhang, *fascia].iter().all(|v| v.is_finite())

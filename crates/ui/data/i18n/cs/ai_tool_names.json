@@ -1,3 +1,6 @@
 {
- "ai.tool.self_check": "Kontroluji obrázky výsledku"
+ "ai.tool.self_check": "Kontroluji obrázky výsledku",
+ "ai.tool.set_loads": "Nastavuji zatížení",
+ "ai.tool.list_loads": "Čtu zatížení",
+ "ai.tool.set_display_units": "Nastavení zobrazovaných jednotek"
 }

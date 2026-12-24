@@ -13,6 +13,7 @@
  "measure.keep": "Manter a cadeia",
  "measure.copied": "Copiado: {value}",
  "measure.hint.3d": "Clique para medir · segure Q: valor rápido · Tab: próximo snap · Del: excluir · Esc: cancelar",
+ "measure.hint.next": "Clique no próximo ponto ou face · Esc: cancelar a seleção",
  "measure.point": "Coordenadas do ponto",
  "measure.radius": "Raio e diâmetro",
  "measure.level_zero": "acima do nível zero",
@@ -21,6 +22,7 @@
  "measure.no_volume": "O corpo não encerra nenhum volume",
  "measure.overlap": "as partes sobrepostas podem ser contadas duas vezes",
  "measure.zoom": "Aproximar",
+ "measure.zoom_elsewhere": "Abra a vista em que a medição foi feita",
  "measure.copy_table": "Copiar como tabela",
  "measure.list_empty": "Ainda não há medições salvas"
 }

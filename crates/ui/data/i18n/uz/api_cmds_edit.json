@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Qayta ko'rib chiqish buluti",
  "api.cmd.place_viewport": "Varaqdagi ko'rinishni ko'chirish, masshtabini o'zgartirish yoki markazlash",
  "api.cmd.check_drawings": "Chizmalarni model bilan solishtirib tekshirish",
- "api.cmd.dimension_view": "Qirqim yoki fasadda balandlik va kenglik o'lchamlari"
+ "api.cmd.dimension_view": "Qirqim yoki fasadda balandlik va kenglik o'lchamlari",
+ "api.cmd.set_loads": "Elementlarga yuk belgilash yoki olib tashlash",
+ "api.cmd.set_display_units": "Koʻrsatish birliklarini oʻrnatish: metrik yoki imperial (fut-dyuym)"
 }

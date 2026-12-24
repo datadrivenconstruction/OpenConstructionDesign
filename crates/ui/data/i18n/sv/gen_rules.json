@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Största avstånd från ett huvud till en vägg innan ett hörn lämnas obevakat.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler till vägg, minst",
  "gen.rule.fire.head_wall_min.desc": "Minsta avstånd från ett huvud till en vägg så att sprayen inte blockeras.",
+ "gen.rule.fire.head_gain_min.title": "Vinst med tätare sprinklernät",
+ "gen.rule.fire.head_gain_min.desc": "Andel av rummet som ett tätare nät måste täcka mer för att ersätta det bästa, när en plats lämnas otäckt.",
  "gen.rule.fire.head_drop.title": "Sprinklerns nedstick",
  "gen.rule.fire.head_drop.desc": "Avstånd från ett hängande huvud under bjälklagets undersida.",
  "gen.rule.fire.density.title": "Sprinklertäthet",

@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Revisiewolk",
  "api.cmd.place_viewport": "Een aanzicht op een blad verplaatsen, herschalen of centreren",
  "api.cmd.check_drawings": "Tekeningen controleren met het model",
- "api.cmd.dimension_view": "Hoogte- en breedtematen op een doorsnede of gevelaanzicht"
+ "api.cmd.dimension_view": "Hoogte- en breedtematen op een doorsnede of gevelaanzicht",
+ "api.cmd.set_loads": "Belastingen op elementen instellen of verwijderen",
+ "api.cmd.set_display_units": "De weergave-eenheden instellen: metrisch of imperiaal (voet-inch)"
 }

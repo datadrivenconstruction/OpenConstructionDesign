@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "隅が未カバーとならないためのヘッドから壁までの最大距離。",
  "gen.rule.fire.head_wall_min.title": "スプリンクラーから壁まで(最小)",
  "gen.rule.fire.head_wall_min.desc": "散水が妨げられないためのヘッドから壁までの最小距離。",
+ "gen.rule.fire.head_gain_min.title": "密なスプリンクラー配置の効果",
+ "gen.rule.fire.head_gain_min.desc": "未防護の箇所が残る場合に、最良の配置を置き換えるため密な配置が追加で覆う必要のある室の割合。",
  "gen.rule.fire.head_drop.title": "スプリンクラー垂下",
  "gen.rule.fire.head_drop.desc": "スラブ下面から下向きヘッドまでの距離。",
  "gen.rule.fire.density.title": "スプリンクラー密度",

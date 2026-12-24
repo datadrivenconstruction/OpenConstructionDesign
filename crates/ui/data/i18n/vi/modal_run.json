@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Dựng mô hình tính toán từ công trình, lấy khối lượng từ khối lượng riêng của các cấu kiện thanh, các sàn và các trường hợp tĩnh tải, tìm các dạng dao động riêng đầu tiên và lưu kết quả. Sau đó các dạng dao động hiển thị trong cửa sổ Giá trị thiết kế và trong 3D.",
+ "modal.err.no_mass": "Kết cấu không có khối lượng: hãy gán khối lượng riêng cho vật liệu của cấu kiện."
+}

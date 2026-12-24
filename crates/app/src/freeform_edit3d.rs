@@ -6,6 +6,7 @@
 //! surface normal, Alt drags its weight; each drop is one undoable model edit. The exact
 //! patch and its boundary feed the curve and surface snaps.
 
+use crate::scene_origin::SceneOrigin;
 use std::sync::Arc;
 
 use crate::edit3d::exact::{self, ExactProvider, Shape3};
@@ -50,7 +51,7 @@ impl SceneProvider for Freeforms {
                 // a patch that does not tessellate stays out of the scene, the model keeps it
                 let fm = ed.model.freeform_mesh(id).ok()?;
                 let mut q = Part::new(Target::new(Cat::Ext(CAT), id), ddc_render::TAG_PANEL);
-                q.pos = fm.mesh.positions.iter().map(|p| g(*p) - Vec3::new(0.0, 0.0, z0)).collect();
+                q.pos = fm.mesh.positions.iter().map(|p| ed.plan_origin.at(p.x, p.y, p.z as f32 - z0)).collect();
                 q.tris = fm.mesh.triangles.clone();
                 Some(q)
             })
@@ -64,6 +65,11 @@ impl SceneProvider for Freeforms {
     fn main_table(&self) -> Option<&'static str> {
         Some("freeform")
     }
+}
+
+/// A model point, its z already a scene height, in the scene.
+fn at(o: SceneOrigin, v: V3) -> Vec3 {
+    o.at(v.x, v.y, v.z as f32)
 }
 
 /// Elevation of `level` relative to the active level `z0`.
@@ -84,16 +90,16 @@ impl Provider for FreeformGrips {
         t.cat == Cat::Ext(CAT)
     }
 
-    fn grips(&self, m: &Model, z0: f64, t: Target) -> Result<Vec<Grip3>, Error> {
+    fn grips(&self, m: &Model, o: SceneOrigin, t: Target) -> Result<Vec<Grip3>, Error> {
         let s = m.freeform(t.id)?;
-        let dz = level_dz(m, s.level, z0)?;
+        let dz = level_dz(m, s.level, o.z)?;
         let nv = s.surface.nv();
         Ok(s.surface
             .ctrl()
             .iter()
             .enumerate()
             .map(|(k, p)| {
-                let pos = g(*p + v3(0.0, 0.0, dz));
+                let pos = at(o, *p + v3(0.0, 0.0, dz));
                 Grip3 {
                     target: t,
                     role: Role3::Ext((k / nv) as u32 * GRID + (k % nv) as u32),
@@ -105,7 +111,7 @@ impl Provider for FreeformGrips {
             .collect())
     }
 
-    fn apply(&self, m: &mut Model, z0: f64, gr: &Grip3, to: Vec3) -> Result<(), Error> {
+    fn apply(&self, m: &mut Model, o: SceneOrigin, gr: &Grip3, to: Vec3) -> Result<(), Error> {
         let Role3::Ext(code) = gr.role else {
             return Err(Error::Invalid("foreign grip".into()));
         };
@@ -114,14 +120,15 @@ impl Provider for FreeformGrips {
             return m.set_freeform_weight(gr.target.id, i, j, gr.value(to) as f64);
         }
         let s = m.freeform(gr.target.id)?;
-        let dz = level_dz(m, s.level, z0)?;
-        let p = v3(to.x as f64, to.y as f64, to.z as f64 - dz);
+        let dz = level_dz(m, s.level, o.z)?;
+        let w = o.to_world(to);
+        let p = v3(w[0], w[1], to.z as f64 - dz);
         m.move_freeform_point(gr.target.id, i, j, p)
     }
 
     /// Shift: move along the surface normal at the point's Greville parameters.
     /// Alt: drag its weight along that normal (1 m = 1 unit; the typed value is the weight).
-    fn variant(&self, m: &Model, _z0: f64, gr: &Grip3, alt: bool, shift: bool) -> Option<Grip3> {
+    fn variant(&self, m: &Model, _o: SceneOrigin, gr: &Grip3, alt: bool, shift: bool) -> Option<Grip3> {
         let Role3::Ext(code) = gr.role else {
             return None;
         };
@@ -146,12 +153,12 @@ impl Provider for FreeformGrips {
 
     /// The control polygon row and column through the moved point; for a weight drag the
     /// two iso curves of the reweighted patch through the point's Greville parameters.
-    fn preview(&self, m: &Model, z0: f64, gr: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+    fn preview(&self, m: &Model, o: SceneOrigin, gr: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
         let Role3::Ext(code) = gr.role else {
             return Ok(vec![vec![gr.pos, to]]);
         };
         let s = m.freeform(gr.target.id)?;
-        let dz = level_dz(m, s.level, z0)?;
+        let dz = level_dz(m, s.level, o.z)?;
         let (i, j, weight) = decode(code);
         if weight {
             let w = gr.value(to) as f64;
@@ -160,19 +167,19 @@ impl Provider for FreeformGrips {
             let iso = |c: Result<ddc_geom::nurbs::Curve, _>| -> Vec<Vec3> {
                 let Ok(c) = c else { return vec![] };
                 let (a, b) = c.domain();
-                (0..=32).map(|k| g(c.point(a + (b - a) * k as f64 / 32.0) + v3(0.0, 0.0, dz))).collect()
+                (0..=32).map(|k| at(o, c.point(a + (b - a) * k as f64 / 32.0) + v3(0.0, 0.0, dz))).collect()
             };
             return Ok(vec![iso(sw.iso_u(gu[i])), iso(sw.iso_v(gv[j])), vec![gr.pos, to]]);
         }
         let (nu, nv) = (s.surface.nu(), s.surface.nv());
-        let at = |a: usize, b: usize| {
+        let point = |a: usize, b: usize| {
             if (a, b) == (i, j) {
                 to
             } else {
-                g(s.surface.ctrl()[a * nv + b] + v3(0.0, 0.0, dz))
+                at(o, s.surface.ctrl()[a * nv + b] + v3(0.0, 0.0, dz))
             }
         };
-        Ok(vec![(0..nv).map(|b| at(i, b)).collect(), (0..nu).map(|a| at(a, j)).collect()])
+        Ok(vec![(0..nv).map(|b| point(i, b)).collect(), (0..nu).map(|a| point(a, j)).collect()])
     }
 }
 

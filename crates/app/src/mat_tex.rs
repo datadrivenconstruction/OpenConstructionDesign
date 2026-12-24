@@ -181,6 +181,7 @@ impl LookTex {
             rotation_deg: 0.0,
             roughness: self.roughness,
             metallic: self.metallic,
+            maps: None,
         }
     }
 }
@@ -236,9 +237,9 @@ fn file_stamp(p: &str) -> String {
 
 fn row_key(r: &MaterialTextureRow, image: &str) -> String {
     let stamp = match &r.tex.source {
-        TextureSource::File(p) => file_stamp(p),
-        TextureSource::Embedded => image.to_string(),
-        TextureSource::Builtin(_) => String::new(),
+        // `image` also stamps the surface maps
+        TextureSource::File(p) => file_stamp(p) + image,
+        TextureSource::Embedded | TextureSource::Builtin(_) => image.to_string(),
     };
     format!(
         "{}|{:?}|{}|{}|{stamp}",
@@ -346,6 +347,10 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
             .and_then(decode_image)
             .and_then(|(w, h, d)| TexLayer::from_image(w, h, &d, scale, rot, 0.7)),
     };
+    let layer = layer.map(|mut l| {
+        l.maps = maps_of(ed, &r.material);
+        l
+    });
     IMAGES.with(|c| {
         let mut c = c.borrow_mut();
         // a long session editing scales must not keep every old image
@@ -357,6 +362,17 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
     layer
 }
 
+/// The material's relief and roughness pictures, packed for the renderer.
+fn maps_of(ed: &Editor, material: &str) -> Option<std::sync::Arc<Vec<u8>>> {
+    let [n, r] = ddc_model::SurfaceMap::ALL.map(|map| {
+        ed.model.material_map(material, map).ok().flatten().as_deref().and_then(decode_image)
+    });
+    fn src(p: &Option<(u32, u32, Vec<u8>)>) -> Option<(u32, u32, &[u8])> {
+        p.as_ref().map(|(w, h, d)| (*w, *h, d.as_slice()))
+    }
+    texture::surface_maps(src(&n), src(&r))
+}
+
 /// Layer without pixels: keeps its index in the set until the images are wanted.
 fn placeholder(r: &MaterialTextureRow) -> TexLayer {
     TexLayer {
@@ -366,6 +382,7 @@ fn placeholder(r: &MaterialTextureRow) -> TexLayer {
         rotation_deg: r.tex.rotation_deg as f32,
         roughness: 0.7,
         metallic: 0.0,
+        maps: None,
     }
 }
 

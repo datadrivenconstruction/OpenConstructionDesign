@@ -262,7 +262,10 @@ fn script_rows(
             m.recipe_add(&rec, &parts)?;
         }
         Some(id) => {
-            m.recipe_update(id, &item.params_json, &item.hash, version, &item.gone, &parts, &item.refit)?
+            m.recipe_update(id, &item.params_json, &item.hash, version, &item.gone, &parts, &item.refit)?;
+            if m.recipe(id)?.is_some_and(|r| r.script != item.script) {
+                m.recipe_set_script(id, &item.script)?;
+            }
         }
     }
     Ok(r.created

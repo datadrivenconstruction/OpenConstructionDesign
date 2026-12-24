@@ -9,8 +9,8 @@
     "generate_project", "revise_project", "drop_item", "replan_items", "show_elements"
   ],
   "groups": [
-    {"name": "modify", "about": "read and set any parameter, move, copy, rotate, mirror, set material, undo and redo a step",
-     "tools": ["move_elements", "copy_elements", "rotate_elements", "mirror_elements", "set_material", "elem_describe", "elem_set", "history_recent", "undo_step", "redo_step"]},
+    {"name": "modify", "about": "read and set any parameter, move, copy, rotate, mirror, set material, loads on elements, undo and redo a step",
+     "tools": ["move_elements", "copy_elements", "rotate_elements", "mirror_elements", "set_material", "elem_describe", "elem_set", "history_recent", "undo_step", "redo_step", "set_loads", "list_loads"]},
     {"name": "shape", "about": "scale, array, pin, demolish, join, repeat a storey, flip, wall offset and split, levels, grids, rooms, footings",
      "tools": ["scale_elements", "array_elements", "offset_wall", "split_wall", "pin_elements", "demolish_elements", "flip_openings", "join_elements", "repeat_storey", "join_geometry",
                "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "room_loads", "create_grids"]},

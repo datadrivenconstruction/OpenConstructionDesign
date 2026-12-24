@@ -14,6 +14,8 @@
  "job.redo_reimport": "velik uvoz se ne čuva za ponovi: uvezite datoteku ponovno",
  "job.cancel": "Odustani",
  "job.cancelled": "Otkazano, model nepromijenjen",
+ "job.memory.stopped": "Uvoz je zaustavljen: slobodne memorije bilo je premalo. Projekt je nepromijenjen. Zatvorite druge programe i pokušajte ponovno.",
+ "job.memory.need": "Uvoz nije pokrenut: potrebno je oko {need} MB slobodne memorije, slobodno je {free} MB. Projekt nije promijenjen. Zatvorite druge programe i pokušajte ponovno.",
  "job.failed": "Neuspjelo",
  "job.retry": "Pokušaj ponovno",
  "job.state.failed": "Neuspjelo",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "provjera tipova",
  "ai.stage.family_connectors": "provjera priključaka",
  "ai.stage.family_tests": "izvođenje testova",
- "ai.stage.family_limits": "isprobavanje granica"
+ "ai.stage.family_limits": "isprobavanje granica",
+ "job.title.repair": "Spremanje popravljene kopije"
 }

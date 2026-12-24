@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Vergrendeling verdiepingsafstand",
  "modify_ops.con.top_to_level": "Bovenkant aan verdieping",
  "modify_ops.op.pick_offset": "Kies een wand, een lijnelement of een vloer",
+ "modify_ops.line.follow": "De stramienlijn kan niet daarheen: {what} zou kapotgaan. Er is niets gewijzigd.",
  "modify_ops.line.not_line": "Dit element heeft geen lijn die kan worden gesneden",
  "modify_ops.line.hosted": "Het volgt zijn host ({what}): wijzig de host of maak hem eerst los",
  "modify_ops.line.steel": "Stalen verbinding {what} verbindt het: verwijder eerst de verbinding",

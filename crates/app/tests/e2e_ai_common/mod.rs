@@ -82,6 +82,7 @@ pub fn live_hash(m: &Model) -> u64 {
 pub fn start(ed: &mut Editor, c: SessionCfg) -> UiSession {
     // these scenarios drive the generator tools, which the chat offers only when asked for
     let _on = ddc_ai::toolset::generator_tools_scope(true);
+    ddc_app::ai::tool_progress::tell_times();
     let view = view_of(ed);
     let mut s = UiSession::start(ed, c, view).unwrap();
     assert!(s.wait_idle(ed, WAIT), "the session did not open");
@@ -216,7 +217,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
         let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
     }
     // the phases are there only when the test turned perf on
-    assert!(took, "the worker did not take the Apply in {take_ms} ms: {}; {}", s.idle_report(), phases());
+    assert!(took, "the worker did not take the Apply in {take_ms} ms: {}; {}", s.idle_report(), all_phases());
     assert_copy_is_live(s, ed);
 
     let applied = live_hash(&ed.model);
@@ -290,15 +291,12 @@ pub fn apply_agent_and_check(s: &mut UiSession, ed: &mut Editor, actor: &str) ->
     seq
 }
 
-/// The recorded phases of an Apply and of the worker taking it; reading them clears them.
-pub fn phases() -> String {
-    let mut out: Vec<String> = ddc_model::perf::take()
-        .iter()
-        .filter(|p| p.name.starts_with("worker.") || p.name.starts_with("apply.") || p.name == "ai.rows.listed")
-        .map(|p| format!("{} {:.0} ms x{}", p.name, p.ms, p.calls))
-        .collect();
-    out.sort();
-    out.join(", ")
+/// Every recorded phase of at least 0.1 s, the longest first; reading them clears them.
+pub fn all_phases() -> String {
+    let mut v = ddc_model::perf::take();
+    v.retain(|p| p.ms >= 100.0);
+    v.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+    v.iter().map(|p| format!("{} {:.0} ms x{}", p.name, p.ms, p.calls)).collect::<Vec<_>>().join(", ")
 }
 
 /// Resident and peak memory of this process in MB (Linux: /proc; elsewhere `None`), and the
@@ -315,7 +313,7 @@ pub fn memory_mb() -> Option<(u64, u64, Option<u64>)> {
     Some((kb("VmRSS:")? >> 10, kb("VmHWM:")? >> 10, cg))
 }
 
-fn say(line: &str) {
+pub fn say(line: &str) {
     // past the test's output capture, like the Apply times
     let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
 }

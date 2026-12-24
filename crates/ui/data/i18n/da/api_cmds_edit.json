@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Revisionssky",
  "api.cmd.place_viewport": "Flyt, skaler eller centrer en visning på et ark",
  "api.cmd.check_drawings": "Kontrollér tegningerne mod modellen",
- "api.cmd.dimension_view": "Højde- og breddemål på et snit eller en facade"
+ "api.cmd.dimension_view": "Højde- og breddemål på et snit eller en facade",
+ "api.cmd.set_loads": "Sæt eller fjern laster på elementer",
+ "api.cmd.set_display_units": "Angiv visningsenheder: metriske eller britiske (fod-tommer)"
 }

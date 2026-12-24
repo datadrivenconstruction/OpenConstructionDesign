@@ -101,6 +101,7 @@
  "dset.audit.outside": "도곽 밖: {names}",
  "dset.audit.overlap": "서로 겹침: {names}",
  "dset.audit.stamp_empty": "타이틀 블록이 비어 있음: {names}",
+ "dset.audit.axis_loose": "벽이나 기둥에 놓이지 않은 그리드: {names}",
  "dset.audit.build": "도면 메모: {names}",
  "dset.warn.rooms_max": "확대 평면도에 습식 공간 {n}개 표시, 크기가 다른 {rest}개는 제외됨 (한 세트의 한도)",
  "dset.title.foundation": "{level} 기초 평면도",

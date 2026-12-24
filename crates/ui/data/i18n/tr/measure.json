@@ -24,6 +24,7 @@
  "measure.keep": "Zinciri sakla",
  "measure.copied": "Kopyalandı: {value}",
  "measure.hint.3d": "Ölçmek için tıklayın · Q basılı: hızlı değer · Tab: sonraki yakalama · Del: sil · Esc: iptal",
+ "measure.hint.next": "Sonraki noktaya veya yüze tıklayın · Esc: seçimi iptal et",
  "measure.point": "Nokta koordinatları",
  "measure.radius": "Yarıçap ve çap",
  "measure.level_zero": "sıfır kotunun üstünde",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Cisim hiçbir hacim kapatmıyor",
  "measure.overlap": "üst üste binen parçalar iki kez sayılmış olabilir",
  "measure.zoom": "Yakınlaştır",
+ "measure.zoom_elsewhere": "Ölçümün yapıldığı görünümü açın",
  "measure.copy_table": "Tablo olarak kopyala",
  "measure.list_empty": "Henüz kayıtlı ölçüm yok"
 }

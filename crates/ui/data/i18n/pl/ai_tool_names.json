@@ -1,3 +1,6 @@
 {
- "ai.tool.self_check": "Sprawdzam obrazy wyniku"
+ "ai.tool.self_check": "Sprawdzam obrazy wyniku",
+ "ai.tool.set_loads": "Ustawianie obciążeń",
+ "ai.tool.list_loads": "Odczyt obciążeń",
+ "ai.tool.set_display_units": "Ustawianie jednostek wyświetlania"
 }

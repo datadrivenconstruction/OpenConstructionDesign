@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Opbygger beregningsmodellen ud fra bygningen, henter massen fra stængernes densiteter, dækkene og de permanente lasttilfælde, finder de første egensvingningsformer og gemmer beregningen. Svingningsformerne vises derefter i vinduet Dimensionerende værdier og i 3D.",
+ "modal.err.no_mass": "Konstruktionen har ingen masse: angiv en densitet for stængernes materialer."
+}

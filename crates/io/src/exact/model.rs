@@ -75,8 +75,10 @@ pub fn add_solids(m: &Model, set: &mut MeshSet) -> Result<(), String> {
     let levels: HashMap<i64, String> = m.level_list().map_err(err)?.into_iter().map(|l| (l.0, l.1)).collect();
     let mat = set.materials.len();
     let mut used = false;
+    // a set, not a scan of the parts: the parts grow by one with every solid
+    let have: std::collections::HashSet<String> = set.parts.iter().map(|p| p.key.clone()).collect();
     for (id, s) in m.solids(None).map_err(err)? {
-        if s.void || set.parts.iter().any(|p| p.key == format!("solid:{id}")) {
+        if s.void || have.contains(&format!("solid:{id}")) {
             continue;
         }
         let mesh = m.solid_mesh(id).map_err(err)?;
@@ -105,9 +107,10 @@ fn add_freeforms(m: &Model, set: &mut MeshSet) -> Result<(), String> {
     let levels: HashMap<i64, String> = m.level_list().map_err(err)?.into_iter().map(|l| (l.0, l.1)).collect();
     let mat = set.materials.len();
     let mut used = false;
+    let have: std::collections::HashSet<String> = set.parts.iter().map(|p| p.key.clone()).collect();
     for (id, s) in m.freeforms(None).map_err(err)? {
         let key = format!("freeform:{id}");
-        if set.parts.iter().any(|p| p.key == key) {
+        if have.contains(&key) {
             continue;
         }
         let mesh = m.freeform_mesh(id).map_err(err)?.mesh;

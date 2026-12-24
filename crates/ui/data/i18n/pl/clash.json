@@ -74,5 +74,11 @@
  "clash.gone": "nie znaleziono w ostatnim sprawdzeniu",
  "clash.err.tolerance": "Tolerancja: wpisz liczbę mm, 0 lub więcej",
  "clash.err.gap": "Odstęp: wpisz liczbę mm, 0 lub więcej",
- "clash.stale": "Model zmienił się podczas sprawdzania: wynik odrzucono, uruchom sprawdzenie ponownie."
+ "clash.stale": "Model zmienił się podczas sprawdzania: wynik odrzucono, uruchom sprawdzenie ponownie.",
+ "clash.motion.label": "Ruch niesprawdzony",
+ "clash.motion.not_run": "kontrola kolizji obejmuje tylko narysowane położenie",
+ "clash.motion.unbounded": "formuła nie ogranicza toru ruchu",
+ "clash.motion.run": "Sprawdź ruch",
+ "clash.motion.blocked": "Ruch zablokowany",
+ "clash.motion.busy": "Trwa sprawdzanie ruchu"
 }

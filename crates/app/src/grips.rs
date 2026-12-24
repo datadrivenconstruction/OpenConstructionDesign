@@ -1261,6 +1261,22 @@ pub fn delete_vertex(m: &mut Model, kind: Kind, id: i64, i: usize) -> Result<(),
     }
 }
 
+/// The outline of a pending change and, for a wall end, the walls that follow it.
+pub(crate) fn preview_of(m: &Model, c: &Change) -> Vec<Vec<V2>> {
+    let mut out = outline(c);
+    // a flip writes the same axis turned round: nothing follows it
+    if let Change::Wall(id, a, b) = c {
+        if wall_axis(m, *id).ok() == Some((*b, *a)) {
+            return out;
+        }
+        // a refusal shows on release; the pulled wall is drawn either way
+        if let Ok(axes) = m.reshape_preview(*id, p2(*a), p2(*b)) {
+            out.extend(axes.iter().skip(1).map(|&(_, a, b)| vec![v2(a.0, a.1), v2(b.0, b.1)]));
+        }
+    }
+    out
+}
+
 /// Writes the change as one model operation (wall constraints are solved inside it).
 pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
     match c {
@@ -1268,7 +1284,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
             if wall_axis(m, *id)? == (*b, *a) {
                 return m.flip_wall(*id);
             }
-            m.set_wall_axis(*id, p2(*a), p2(*b))
+            m.reshape_wall(*id, p2(*a), p2(*b)).map(drop)
         }
         Change::Slab(id, ring, holes) => {
             let o: Vec<(f64, f64)> = ring.iter().map(|&p| p2(p)).collect();
@@ -1780,14 +1796,21 @@ thread_local! {
     static WARNINGS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Model warnings of the grip edit just run on this thread, for the status line.
+pub(crate) fn take_warnings() -> Option<String> {
+    let w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    (!w.is_empty()).then(|| w.join("; "))
+}
+
 fn commit(ed: &mut crate::editor::Editor, g: Grip, f: crate::editor::OpFn) {
-    WARNINGS.with(|c| c.borrow_mut().clear());
+    take_warnings();
+    let levels = ed.model.level_elevations().unwrap_or_default();
     match ed.run_op(f) {
         Ok(()) => {
-            let w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
-            if !w.is_empty() {
-                ed.status = Some(w.join("; "));
+            if let Some(w) = take_warnings() {
+                ed.status = Some(w);
             }
+            ed.say_left_behind(&levels);
             set_last(ed, &g);
         }
         Err(e) => crate::constraints_ui::show(ed, &e),
@@ -2256,7 +2279,7 @@ fn drag_to(ed: &mut crate::editor::Editor) -> bool {
         (to, ed.grip.axis, ed.grip.step) = (p, ax, h);
     }
     let (preview, error) = match compute(&ed.model, &g, to) {
-        Ok(c) => (outline(&c), None),
+        Ok(c) => (preview_of(&ed.model, &c), None),
         Err(e) => (vec![], Some(e.to_string())),
     };
     let d = dims_ed(ed, &g, to).unwrap_or_default();

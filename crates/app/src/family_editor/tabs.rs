@@ -282,6 +282,11 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f
     let kinds: Vec<String> = f.params.iter().map(|p| kind_text(cat, p.kind)).collect();
     let scopes = [cat.t("fe.scope.type"), cat.t("fe.scope.instance")];
     let shown: Vec<String> = f.params.iter().map(|p| param_shown(s, f, p)).collect();
+    // the value under the finger, marked until it is released
+    let shown: Vec<String> = match s.view3d.dims.preview() {
+        Some((name, v)) => f.params.iter().zip(shown).map(|(p, t)| if p.name == name { format!("{} ({})", value_text(p.kind, &Value::Num(v)), crate::tr("fe.drag.preview", &[])) } else { t }).collect(),
+        None => shown,
+    };
     let mut sort = None;
     let out = Table::new("g11.fe.params", &cols, f.params.len())
         .max_height(240.0)

@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} baris tidak ditulis: belum memiliki bentuk IFC.",
  "deliver.err.folder": "Folder {dir} tidak dapat dibuat:",
  "deliver.err.no_sheets": "Proyek tidak punya lembar untuk dicetak. Aktifkan set gambar lalu jalankan lagi.",
+ "deliver.err.empty_over_full": "Tidak ada yang disimpan: model kosong, dan file sudah memuat konten. File tidak diubah.",
  "deliver.toast.done": "File siap di {dir}",
  "deliver.toast.failed": "Sebagian file tidak tertulis",
  "deliver.toast.show": "Tampilkan",
  "deliver.job.ifc": "Menulis file IFC",
  "deliver.card.after": "Setelah Terapkan, tulis file ini",
- "deliver.card.folder": "ke {dir}"
+ "deliver.card.folder": "ke {dir}",
+ "deliver.busy": "Berkas tidak ditulis: penyerahan lain masih berjalan. Buka Berkas > Serahkan setelah selesai.",
+ "deliver.busy_apply": "Tidak diterapkan: penyerahan lain masih berjalan. Terapkan lagi setelah selesai.",
+ "deliver.card.exists": "{name} sudah ada: dipertahankan, berkas baru mendapat nama yang kosong",
+ "deliver.card.replace": "Ganti {name}",
+ "deliver.done.undo_keeps": "Urungkan tidak menghapus berkas ini."
 }

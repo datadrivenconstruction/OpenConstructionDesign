@@ -74,5 +74,11 @@
  "clash.gone": "nu a fost găsit în ultima rulare",
  "clash.err.tolerance": "Toleranță: introduceți un număr de mm, 0 sau mai mult",
  "clash.err.gap": "Interval: introduceți un număr de mm, 0 sau mai mult",
- "clash.stale": "Modelul s-a modificat în timpul verificării: rezultatul a fost respins, rulați din nou verificarea."
+ "clash.stale": "Modelul s-a modificat în timpul verificării: rezultatul a fost respins, rulați din nou verificarea.",
+ "clash.motion.label": "Mișcare neverificată",
+ "clash.motion.not_run": "verificarea coliziunilor acoperă doar poziția desenată",
+ "clash.motion.unbounded": "formula nu limitează cursa",
+ "clash.motion.run": "Verifică mișcarea",
+ "clash.motion.blocked": "Mișcare blocată",
+ "clash.motion.busy": "Verificarea mișcării este în curs"
 }

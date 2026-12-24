@@ -101,5 +101,9 @@
  "api.cmd.restore_version": "Poproś o przywrócenie zachowanej wersji",
  "api.cmd.plan_rooms": "Rzuty kondygnacji z listy pomieszczeń, ze wskaźnikami",
  "api.cmd.layout_services": "Zaplanuj instalacje całego budynku",
- "api.cmd.place_underlay": "Umieść załączony obraz lub zeskanowaną stronę PDF pod rzutem w znanej skali"
+ "api.cmd.place_underlay": "Umieść załączony obraz lub zeskanowaną stronę PDF pod rzutem w znanej skali",
+ "api.cmd.list_loads": "Lista obciążeń elementów",
+ "api.cmd.export_pdf": "Drukuje arkusze do pliku PDF w folderze eksportu",
+ "api.cmd.export_xlsx": "Zapisuje plik .xlsx: skoroszyt, kosztorys lub zestawienie",
+ "api.cmd.save_project": "Zapisuje otwarty projekt"
 }

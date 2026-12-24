@@ -148,7 +148,9 @@ fn write_copy_as(db: &Connection, dst: &Path, stamp: bool) -> Result<(), Error> 
             let out = Connection::open(&tmp)?;
             // a stamp added here lies elsewhere in its page than one the source had: copy once
             // more, so that the same project gives the same bytes either way
-            let added = crate::finite::stamp_writer(&out)?;
+            // a file no model ever reached (a crash during an Open) has no table to mark
+            let tables: i64 = out.query_row("SELECT count(*) FROM sqlite_schema WHERE name = 'meta'", [], |r| r.get(0))?;
+            let added = tables > 0 && crate::finite::stamp_writer(&out)?;
             if added {
                 let a = again.to_str().ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
                 out.execute("VACUUM INTO ?1", [a])?;

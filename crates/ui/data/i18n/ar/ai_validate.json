@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "الفتحة لا تتسع في الجدار: {0}",
  "ai.issue.opening_overlap": "الفتحة تتداخل مع الفتحة {0}",
  "ai.issue.wall_warning": "جدار: {0}",
+ "ai.issue.loose_end": "{0}: أحد الطرفين لم يعد مستندًا إلى شيء",
+ "ai.issue.not_followed": "{0} كان على المحور المنقول ولم يتبعه",
  "ai.issue.cut_warning": "قطع: {0}",
  "ai.issue.room_open": "الغرفة غير مغلقة",
  "ai.issue.material_unknown": "لا توجد مادة باسم \"{0}\" في المشروع: التطبيق سيضيف واحدة جديدة بخصائص افتراضية",

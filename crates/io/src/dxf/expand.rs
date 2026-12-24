@@ -640,6 +640,11 @@ fn insert(st: &mut St, ins: &Insert, parent: &Aff, ctx: Option<&Ctx>) {
     let key = ins.block.to_uppercase();
     let Some(&blk) = st.blocks.get(&key) else {
         st.out.report.missing_blocks += 1;
+        // attributes are placed on their own: they are read without the block
+        let inner = Ctx::of(&common);
+        for a in &ins.attribs {
+            attrib(st, a, parent, &inner);
+        }
         return;
     };
     if st.stack.contains(&key) {

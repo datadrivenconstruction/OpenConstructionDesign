@@ -19,7 +19,7 @@ One registry per concern; other modules plug in without touching shared files.
      positions in the scene frame (x, y model metres; z minus `ed.elevation`);
   3. `scene3d::register(Arc::new(MyProvider))`, called from `scene3d::connect` (the list the app
      and link loads share). The same `key` replaces a built-in provider.
-- Use `Part::push(mesh, ed.elevation)` for model meshes with absolute z.
+- Use `Part::push(mesh, ed.scene_origin())` for model meshes with absolute z.
 
 **Grips**: `grips::Provider` (`owns`, `grips`, `apply`, optional `preview`, `bodies`),
 `grips::register(Arc<dyn Provider>)` (idempotent by `Provider::key`); extras are asked

@@ -24,6 +24,7 @@
  "measure.keep": "保留测量链",
  "measure.copied": "已复制：{value}",
  "measure.hint.3d": "单击测量 · 按住 Q：快速数值 · Tab：下一个捕捉点 · Del：删除 · Esc：取消",
+ "measure.hint.next": "单击下一个点或面 · Esc：取消所选",
  "measure.point": "点坐标",
  "measure.radius": "半径和直径",
  "measure.level_zero": "高于零标高",
@@ -32,6 +33,7 @@
  "measure.no_volume": "该实体未围成体积",
  "measure.overlap": "重叠部分可能计算了两次",
  "measure.zoom": "缩放到此",
+ "measure.zoom_elsewhere": "请打开进行此测量的视图",
  "measure.copy_table": "复制为表格",
  "measure.list_empty": "尚无保存的测量"
 }

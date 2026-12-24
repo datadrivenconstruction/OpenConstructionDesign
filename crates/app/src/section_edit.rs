@@ -117,7 +117,7 @@ pub fn grips_in(ed: &Editor, f: &Frame) -> Vec<(Grip3, V2)> {
     let Some(t) = Target::from_sel(*s) else {
         return vec![];
     };
-    let all = grips::grips_of(&ed.model, f.z0, t);
+    let all = grips::grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(f.z0), t);
     let mut out: Vec<(Grip3, V2)> = all
         .iter()
         .filter(|g| in_plane(f, g, &all))
@@ -234,7 +234,7 @@ impl SectionEdit {
                     return;
                 }
                 let g = g.clone();
-                ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| grips::apply(m, z0, &g, to))))
+                ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| grips::apply(m, crate::scene_origin::SceneOrigin::level(z0), &g, to))))
             }
             What::Body(ts) => {
                 let x = Xform::Move(d.body_shift());
@@ -297,7 +297,7 @@ impl SectionEdit {
         let (at, text, col) = match &d.what {
             What::Grip(g) => {
                 let to = d.grip_to(ed, g);
-                let shown = grips::preview(&ed.model, f.z0, g, to);
+                let shown = grips::preview(&ed.model, crate::scene_origin::SceneOrigin::level(f.z0), g, to);
                 let col = if shown.is_ok() { ov.preview } else { ov.error };
                 for l in shown.unwrap_or_default() {
                     let pts: Vec<Pos2> = l.iter().map(|q| to_s(f.project(*q))).collect();

@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "دیوار {id}: برش: {e}",
  "edit_status.diag.cut_empty": "دیوار {id}: برش بدنهٔ خالی گذاشت و بدون برش نشان داده شد",
  "edit_status.diag.piece": "دیوار {id}: لایه {l}، قطعه {k}: {e}",
- "edit_status.diag.filler": "پرکنندهٔ اتصال: {e}"
+ "edit_status.diag.filler": "پرکنندهٔ اتصال: {e}",
+ "edit_status.corner.pinned": "دیوار #{id} سنجاق شده است: سر جای خود ماند و گوشه باز است",
+ "edit_status.corner.join_off": "دیوار #{id} اجازهٔ اتصال در اینجا را ندارد: سر جای خود ماند و گوشه باز است",
+ "edit_status.corner.no_room": "دیوار #{id} جزء میزبانی‌شده را می‌برید یا حذف می‌شد: سر جای خود ماند و گوشه باز است",
+ "edit_status.corner.pinned_hosted": "دیوار #{id} جزء سنجاق‌شده دارد: سر جای خود ماند و گوشه باز است"
 }

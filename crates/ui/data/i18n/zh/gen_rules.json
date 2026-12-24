@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "喷头到墙的最大距离，超过则转角处会无法覆盖。",
  "gen.rule.fire.head_wall_min.title": "喷头距墙最小距离",
  "gen.rule.fire.head_wall_min.desc": "喷头到墙的最小距离，以免喷水被阻挡。",
+ "gen.rule.fire.head_gain_min.title": "加密喷头布置的增益",
+ "gen.rule.fire.head_gain_min.desc": "仍有未覆盖处时，加密布置须多覆盖房间的比例，才替换当前最优布置。",
  "gen.rule.fire.head_drop.title": "喷头下垂距离",
  "gen.rule.fire.head_drop.desc": "下垂型喷头低于楼板底面的距离。",
  "gen.rule.fire.density.title": "喷水强度",

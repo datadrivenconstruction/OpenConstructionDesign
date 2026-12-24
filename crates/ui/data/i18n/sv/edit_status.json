@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Vägg {id}: urtag: {e}",
  "edit_status.diag.cut_empty": "Vägg {id}: urtaget lämnade en tom kropp, visas utan urtag",
  "edit_status.diag.piece": "Vägg {id}: skikt {l}, del {k}: {e}",
- "edit_status.diag.filler": "Fogfyllning: {e}"
+ "edit_status.diag.filler": "Fogfyllning: {e}",
+ "edit_status.corner.pinned": "Vägg #{id} är fastlåst: den står kvar och hörnet är öppet",
+ "edit_status.corner.join_off": "Vägg #{id} får inte anslutas här: den står kvar och hörnet är öppet",
+ "edit_status.corner.no_room": "Vägg #{id} skulle skära ett inbyggt element eller försvinna: den står kvar och hörnet är öppet",
+ "edit_status.corner.pinned_hosted": "Vägg #{id} har ett fastlåst element: den står kvar och hörnet är öppet"
 }

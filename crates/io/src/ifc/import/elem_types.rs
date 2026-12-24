@@ -85,7 +85,7 @@ mod tests {
              #4=IFCSTAIRTYPE('2aB_$9zZ0aB_$9zZ0aB_$9',$,'Second',$,$,$,$,$,$,.NOTDEFINED.);\nENDSEC;\nEND-ISO-10303-21;\n"
         );
         let f = StepFile::parse(text.as_bytes()).unwrap();
-        let elems = [PElem { kind: "stair", index: 0, guid: g.into(), props: vec![], parts: vec![] }];
+        let elems = [PElem { kind: "stair", index: 0, guid: g.into(), props: vec![], parts: vec![], mark: None }];
         for _ in 0..64 {
             let typed: HashMap<u32, u32> = [(1, 3), (2, 4)].into();
             let names: Vec<String> = collect(&f, &typed, &elems).into_iter().map(|t| t.name).collect();

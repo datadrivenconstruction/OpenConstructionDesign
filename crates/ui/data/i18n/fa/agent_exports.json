@@ -1,0 +1,9 @@
+{
+ "ai.save_project.note": "پرونده روی دیسک جایگزین می‌شود، از جمله تغییرات ذخیره‌نشده خودتان.",
+ "ai.save_project.offer": "پروژه {file} ذخیره شود؟",
+ "ai.save_project.save": "ذخیره پروژه",
+ "ai.save_project.sent": "ذخیره آغاز شد",
+ "ai.tool.export_pdf": "در حال خروجی گرفتن از برگه‌ها به PDF",
+ "ai.tool.export_xlsx": "در حال خروجی گرفتن فایل XLSX",
+ "ai.tool.save_project": "پیشنهاد ذخیره پروژه"
+}

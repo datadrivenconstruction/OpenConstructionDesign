@@ -74,5 +74,11 @@
  "clash.gone": "ei löytynyt viimeisimmästä ajosta",
  "clash.err.tolerance": "Toleranssi: anna luku mm, 0 tai enemmän",
  "clash.err.gap": "Väli: anna luku mm, 0 tai enemmän",
- "clash.stale": "Malli muuttui tarkistuksen aikana: tulos hylätty, suorita tarkistus uudelleen."
+ "clash.stale": "Malli muuttui tarkistuksen aikana: tulos hylätty, suorita tarkistus uudelleen.",
+ "clash.motion.label": "Liikettä ei tarkistettu",
+ "clash.motion.not_run": "törmäystarkistus kattaa vain piirretyn asennon",
+ "clash.motion.unbounded": "kaava ei rajaa liikerataa",
+ "clash.motion.run": "Tarkista liike",
+ "clash.motion.blocked": "Liike estynyt",
+ "clash.motion.busy": "Liiketarkistus on käynnissä"
 }

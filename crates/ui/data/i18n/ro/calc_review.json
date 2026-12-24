@@ -15,5 +15,11 @@
  "calc.review.kind.structural": "Analiză structurală",
  "calc.review.kind.heating": "Sarcini de încălzire și răcire",
  "calc.review.report.checked": "Verificat de",
- "calc.review.report.changed": "Modificat după verificarea făcută de"
+ "calc.review.report.changed": "Modificat după verificarea făcută de",
+ "calc.no_density": "Densitate nesetată: {names}. Greutatea proprie a acestor materiale nu este luată în calcul în acest rezultat.",
+ "calc.modal.mass_basis": "În masă: greutatea proprie a stâlpilor, grinzilor și planșeelor și încărcările permanente. În afara masei: încărcările variabile, pereții și {m} t de planșee și încărcări care nu reazemă pe cadru.",
+ "calc.modal.old_mass": "Neactual: acest rezultat modal provine dintr-o versiune anterioară și îi lipsește greutatea proprie a planșeelor. Perioadele și forțele seismice pot fi prea mici. Rulați din nou analiza modală și cereți unui inginer să verifice rezultatul.",
+ "calc.suspect_lost": "Verificați acest rezultat: {m} t de plăci și încărcări nu au găsit reazem și lipsesc din el.",
+ "calc.suspect_balance": "Verificați acest rezultat: încărcările și reacțiunile nu sunt în echilibru.",
+ "calc.suspect_edges": "Verificați acest rezultat: plăcile {names} descarcă integral sau în cea mai mare parte pe grinzile de margine sau pe pereți. Ceilalți stâlpi de sub ele primesc o încărcare prea mică: nu îi dimensionați cu el."
 }

@@ -19,7 +19,7 @@ pub fn refusal_text(key: &str) -> &'static str {
         "modal.err.no_members" => "the building has no load-bearing column, beam or brace",
         "modal.err.no_section" => "a member has no section or material: give it a type",
         "modal.err.unstable" => "the frame is not supported or is unstable: add footings or supports (place_footings)",
-        "modal.err.no_mass" => "the model has no mass: give the materials a density or add permanent loads",
+        "modal.err.no_mass" => "the model has no mass: give the materials a density",
         _ => "the modal run failed",
     }
 }
@@ -37,6 +37,7 @@ fn mode_arg(a: &J) -> Result<usize, String> {
 
 fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = mode_arg(a)?;
+    c.ed.model.set_load_filters(super::modify_plan::load_filters(&c.ed));
     let g = crate::modal_run::ensure(&c.ed.model).map_err(|(key, why)| format!("{}: {why}", refusal_text(key)))?;
     let (n, _) = crate::modal_run::count_and_period(&g.stats);
     if mode > n {
@@ -45,6 +46,15 @@ fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
     let run = Box::new(crate::modal_run::carry(&c.ed.model, g.id)?);
     c.send(FromWorker::View(ViewCmd::ModalRun { mode: mode - 1, run }));
     let mut o = Out::new(c.max_chars);
+    if let Some(r) = c.ed.model.calc_run(g.id).map_err(|e| e.to_string())? {
+        let notes: Vec<String> = r.notes().iter().map(ddc_model::RunNote::english).collect();
+        o.put_own("run_status", &J::from(r.status));
+        o.put_own("result_notes", &J::from(notes.join(" ")));
+    }
+    let filtered = c.ed.model.filter_loads_acting();
+    if filtered > 0 {
+        o.put_own("filter_loads", &J::from(super::struct_tools::filter_note(filtered)));
+    }
     let j = crate::modal_run::result_json(&g.stats, mode);
     if let Some(m) = j.as_object() {
         for (k, v) in m {

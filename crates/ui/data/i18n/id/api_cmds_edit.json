@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Awan revisi",
  "api.cmd.place_viewport": "Pindahkan, ubah skala, atau tengahkan tampilan pada lembar",
  "api.cmd.check_drawings": "Periksa gambar terhadap model",
- "api.cmd.dimension_view": "Dimensi tinggi dan lebar pada potongan atau tampak"
+ "api.cmd.dimension_view": "Dimensi tinggi dan lebar pada potongan atau tampak",
+ "api.cmd.set_loads": "Tetapkan atau hapus beban pada elemen",
+ "api.cmd.set_display_units": "Atur satuan tampilan: metrik atau imperial (kaki-inci)"
 }

@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "构件端部自由",
  "rebar.an.issue.short": "构件过短",
  "rebar.an.issue.close_nodes": "节点距离很近但未合并",
- "rebar.an.issue.unsupported": "无通往支座的路径"
+ "rebar.an.issue.unsupported": "无通往支座的路径",
+ "rebar.host.pile": "桩",
+ "rebar.host.raft": "筏板基础",
+ "rebar.host.strip_footing": "条形基础"
 }

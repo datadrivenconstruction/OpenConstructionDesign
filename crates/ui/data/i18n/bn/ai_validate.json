@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "ওপেনিং দেওয়ালে ধরে না: {0}",
  "ai.issue.opening_overlap": "ওপেনিং {0}-এর সঙ্গে ওভারল্যাপ করছে",
  "ai.issue.wall_warning": "দেওয়াল: {0}",
+ "ai.issue.loose_end": "{0}: একটি প্রান্ত আর কিছুর উপর ঠেকে নেই",
+ "ai.issue.not_followed": "{0} সরানো গ্রিড লাইনের উপর ছিল, সঙ্গে সরেনি",
  "ai.issue.cut_warning": "কাট: {0}",
  "ai.issue.room_open": "রুম বন্ধ নয়",
  "ai.issue.material_unknown": "প্রকল্পে \"{0}\" নামের কোনো উপকরণ নেই: প্রয়োগ করলে ডিফল্ট বৈশিষ্ট্যসহ একটি নতুন যোগ হবে",

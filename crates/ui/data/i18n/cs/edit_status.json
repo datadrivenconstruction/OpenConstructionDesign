@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Stěna {id}: řez: {e}",
  "edit_status.diag.cut_empty": "Stěna {id}: řez zanechal prázdné těleso, zobrazeno bez řezu",
  "edit_status.diag.piece": "Stěna {id}: vrstva {l}, díl {k}: {e}",
- "edit_status.diag.filler": "Výplň spoje: {e}"
+ "edit_status.diag.filler": "Výplň spoje: {e}",
+ "edit_status.corner.pinned": "Stěna #{id} je připnutá: zůstala na místě a roh je otevřený",
+ "edit_status.corner.join_off": "Stěna #{id} se zde nesmí napojit: zůstala na místě a roh je otevřený",
+ "edit_status.corner.no_room": "Stěna #{id} by prořízla vložený prvek nebo by zmizela: zůstala na místě a roh je otevřený",
+ "edit_status.corner.pinned_hosted": "Stěna #{id} nese připnutý prvek: zůstala na místě a roh je otevřený"
 }

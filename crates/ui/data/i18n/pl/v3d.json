@@ -85,7 +85,7 @@
  "cmd.view.section_flip": "Odwróć stronę cięcia",
  "v3d.cut.offset": "Odsunięcie",
  "v3d.msg.no_plane": "Najpierw włącz płaszczyznę przekroju.",
- "cmd.view.section_face": "Przekrój na ścianie bryły",
+ "cmd.view.section_face": "Przekrój na licu",
  "v3d.cut.angle": "Kąt",
  "v3d.cut.turn": "Obrót prostopadłościanu",
  "v3d.cut.pick_hint": "Kliknij lico, aby tam przeciąć. Esc anuluje.",

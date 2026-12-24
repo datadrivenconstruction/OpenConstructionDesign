@@ -44,5 +44,19 @@
  "project.orphans.title": "Pracovní kopie byla ponechána",
  "project.orphans.body": "Po pádu programu nebylo možné pracovní kopii vašich úprav převést na snímek automatického uložení, například kvůli plnému disku. Nic nebylo smazáno: kopie je ve složce „{folder}“. Je to soubor projektu: zkopírujte jej jinam s příponou .ddc a otevřete jej.",
  "project.orphans.stranded_title": "Část pracovní kopie byla odsunuta stranou",
- "project.orphans.stranded_body": "Pracovní kopii se nepodařilo úplně odsunout stranou, proto je její část uložena odděleně. Nic nebylo smazáno. Hlavní soubor .ddc zůstává v pracovní složce; tyto soubory k němu patří a obsahují jeho nejnovější změny (nemažte je):\n{paths}\nPonechané pracovní kopie jsou ve složce:\n{folder}"
+ "project.orphans.stranded_body": "Pracovní kopii se nepodařilo úplně odsunout stranou, proto je její část uložena odděleně. Nic nebylo smazáno. Hlavní soubor .ddc zůstává v pracovní složce; tyto soubory k němu patří a obsahují jeho nejnovější změny (nemažte je):\n{paths}\nPonechané pracovní kopie jsou ve složce:\n{folder}",
+ "project.repair.title": "Poškozená čísla v projektu",
+ "project.repair.button": "Uložit opravenou kopii…",
+ "project.repair.found": "Tyto prvky obsahují nekonečné číslo nebo hodnotu, která není číslo: {list}.",
+ "project.repair.plan": "Kopie se uloží bez nich a bez toho, co k nim patří, s prázdnou historií vrácení zpět. Původní soubor se nezmění.",
+ "project.repair.manual": "Nelze opravit automaticky: {list}.",
+ "project.repair.more": "a další: {count}",
+ "project.repair.name": "{name} (opraveno)",
+ "project.repair.done": "Opravená kopie uložena jako {name}. Vynecháno: {list}.",
+ "project.repair.failed.title": "Opravená kopie nebyla uložena",
+ "project.repair.failed.body": "Žádná kopie nebyla zapsána: {detail}. Původní soubor se nezmění.",
+ "project.repair.saved_file": "Kopie vzniká z uloženého souboru; neuložené změny v ní nejsou.",
+ "project.repair.also": "Spolu s nimi odstraněno: {list}.",
+ "project.repair.checking": "Hledání poškozených čísel…",
+ "project.repair.unchecked": "Čísla uvnitř polí JSON a textových polí ani prázdná nepovinná pole se nekontrolují."
 }

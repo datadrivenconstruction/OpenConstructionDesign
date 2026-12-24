@@ -1,3 +1,6 @@
 {
- "ai.tool.self_check": "Kontrollin tulemuse pilte"
+ "ai.tool.self_check": "Kontrollin tulemuse pilte",
+ "ai.tool.set_loads": "Koormuste määramine",
+ "ai.tool.list_loads": "Koormuste lugemine",
+ "ai.tool.set_display_units": "Kuvaühikute määramine"
 }

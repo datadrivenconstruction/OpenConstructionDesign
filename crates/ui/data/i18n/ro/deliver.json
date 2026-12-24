@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} rânduri nu au fost scrise: nu au încă o formă IFC.",
  "deliver.err.folder": "Nu se poate crea dosarul {dir}:",
  "deliver.err.no_sheets": "Proiectul nu are planșe de tipărit. Activează setul de desene și rulează din nou.",
+ "deliver.err.empty_over_full": "Nu s-a salvat nimic: modelul este gol, iar fișierul conține deja conținut. Fișierul nu a fost atins.",
  "deliver.toast.done": "Fișierele sunt gata în {dir}",
  "deliver.toast.failed": "Unele fișiere nu au fost scrise",
  "deliver.toast.show": "Arată",
  "deliver.job.ifc": "Se scrie fișierul IFC",
  "deliver.card.after": "După Aplică, scrie aceste fișiere",
- "deliver.card.folder": "în {dir}"
+ "deliver.card.folder": "în {dir}",
+ "deliver.busy": "Fișierele nu au fost scrise: o altă predare este încă în curs. Deschideți Fișier > Predare când se termină.",
+ "deliver.busy_apply": "Neaplicat: o altă predare este încă în curs. Aplicați din nou când se termină.",
+ "deliver.card.exists": "{name} există: este păstrat, fișierul nou primește un nume liber",
+ "deliver.card.replace": "Înlocuiește {name}",
+ "deliver.done.undo_keeps": "Anularea nu șterge aceste fișiere."
 }

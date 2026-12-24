@@ -9,6 +9,7 @@
 //! Stair and railing keep their 3D categories (`Cat::Stair`,
 //! `Cat::Railing`); grid and reference plane use `Cat::Ext(code)`.
 
+use crate::scene_origin::SceneOrigin;
 use crate::edit3d::pick::{Cat, Target};
 use crate::edit3d::scene3d::Part;
 use crate::editor::structx::code_of;
@@ -17,7 +18,6 @@ use crate::geom_props::{Effect, Row, Unit};
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol, V2};
 use ddc_model::{Error, Model, ViewKey};
-use ddc_render::glam::Vec3;
 
 type P = (f64, f64);
 
@@ -134,7 +134,7 @@ const WIDTH: f64 = 0.06;
 const LIFT: (f64, f64) = (0.01, 0.05);
 
 /// A thin box along every segment of the line.
-fn ribbon(target: Target, tag: u32, line: &[P]) -> Part {
+fn ribbon(o: SceneOrigin, target: Target, tag: u32, line: &[P]) -> Part {
     let mut p = Part::new(target, tag);
     for w in line.windows(2) {
         let (a, b) = (v2(w[0].0, w[0].1), v2(w[1].0, w[1].1));
@@ -147,7 +147,7 @@ fn ribbon(target: Target, tag: u32, line: &[P]) -> Part {
         let base = p.pos.len() as u32;
         for z in [LIFT.0, LIFT.1] {
             for q in [a - n, b - n, b + n, a + n] {
-                p.pos.push(Vec3::new(q.x as f32, q.y as f32, z as f32));
+                p.pos.push(o.at(q.x, q.y, z as f32));
             }
         }
         // bottom, top and four sides
@@ -180,7 +180,7 @@ pub fn grids3d(ed: &Editor, level: i64) -> Vec<Part> {
         .iter()
         .map(|g| {
             let line = grid_line(g.spec.a, g.spec.b, g.spec.bulge);
-            ribbon(Target::new(Cat::Ext(code), g.id), TAG_GRID, &line)
+            ribbon(ed.plan_origin, Target::new(Cat::Ext(code), g.id), TAG_GRID, &line)
         })
         .collect()
 }
@@ -197,7 +197,7 @@ pub fn ref_planes3d(ed: &Editor, level: i64) -> Vec<Part> {
         .ref_planes()
         .unwrap_or_default()
         .into_iter()
-        .map(|(id, a, b)| ribbon(Target::new(Cat::Ext(code), id), TAG_REF_PLANE, &[a, b]))
+        .map(|(id, a, b)| ribbon(ed.plan_origin, Target::new(Cat::Ext(code), id), TAG_REF_PLANE, &[a, b]))
         .collect()
 }
 

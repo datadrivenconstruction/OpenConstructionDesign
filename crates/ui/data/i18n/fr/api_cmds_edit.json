@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "Nuage de révision",
  "api.cmd.place_viewport": "Déplacer, mettre à l'échelle ou centrer une vue sur une feuille",
  "api.cmd.check_drawings": "Vérifier les plans par rapport au modèle",
- "api.cmd.dimension_view": "Cotes de hauteur et de largeur sur une coupe ou une façade"
+ "api.cmd.dimension_view": "Cotes de hauteur et de largeur sur une coupe ou une façade",
+ "api.cmd.set_loads": "Définir ou supprimer les charges des éléments",
+ "api.cmd.set_display_units": "Définir les unités d'affichage : métriques ou impériales (pieds-pouces)"
 }

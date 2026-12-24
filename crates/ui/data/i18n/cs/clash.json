@@ -74,5 +74,11 @@
  "clash.gone": "v posledním běhu nenalezeno",
  "clash.err.tolerance": "Tolerance: zadejte číslo v mm, 0 nebo více",
  "clash.err.gap": "Mezera: zadejte číslo v mm, 0 nebo více",
- "clash.stale": "Model se během kontroly změnil: výsledek zahozen, spusťte kontrolu znovu."
+ "clash.stale": "Model se během kontroly změnil: výsledek zahozen, spusťte kontrolu znovu.",
+ "clash.motion.label": "Pohyb nezkontrolován",
+ "clash.motion.not_run": "kontrola kolizí zahrnuje jen nakreslenou polohu",
+ "clash.motion.unbounded": "vzorec neomezuje dráhu pohybu",
+ "clash.motion.run": "Zkontrolovat pohyb",
+ "clash.motion.blocked": "Pohyb blokován",
+ "clash.motion.busy": "Probíhá kontrola pohybu"
 }

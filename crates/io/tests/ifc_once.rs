@@ -155,6 +155,26 @@ fn a_family_door_stands_in_the_file_where_the_model_shows_it() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+#[test]
+fn a_mirrored_sliding_door_slides_the_other_way_in_the_file() {
+    let mut b = Lot::new();
+    let wall = b.wall();
+    let fam = b
+        .m
+        .load_family("ddcf 4\nfamily Slider\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(0, 0, Width, 40mm) z(10mm, Height)\nextrude Cut void rect(0, -200mm, Width, 200mm) z(0, Height)\njoint Pull slide moves(Leaf) dir(x) range(0, 700mm)\n")
+        .unwrap();
+    let t = b.m.comp_types(fam).unwrap()[0].0;
+    // the two hinge sides: one of the two placements is the mirror of the other
+    b.m.add_opening_component(wall, t, 1.0, swing(0)).unwrap();
+    b.m.add_opening_component(wall, t, 3.0, swing(2)).unwrap();
+    let text = once::export(&b.m, IfcSchema::Ifc4);
+    let f = StepFile::parse(text.as_bytes()).unwrap();
+    let mut ops: Vec<&str> =
+        f.iter().filter(|x| x.1 == "IFCDOOR").filter_map(|x| f.args(x.0)[11].as_enum()).collect();
+    ops.sort_unstable();
+    assert_eq!(ops, ["SLIDING_TO_LEFT", "SLIDING_TO_RIGHT"]);
+}
+
 fn one<'a>(f: &'a StepFile, class: &str) -> (u32, &'a [Value]) {
     let v: Vec<u32> = f.iter().filter(|x| x.1 == class).map(|x| x.0).collect();
     assert_eq!(v.len(), 1, "{class}");

@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Lahtivõtte hajutus",
+ "fsheet.noface": "{at}: sellise nimega pinda ega ava pole",
+ "fsheet.front": "Eestvaade",
+ "fsheet.side": "Külgvaade",
+ "fsheet.top": "Pealtvaade",
+ "fsheet.iso": "Isomeetriline vaade",
+ "fsheet.exploded": "Lahtivõetud vaade",
+ "fsheet.parts": "Osade loetelu",
+ "fsheet.part": "Osa",
+ "fsheet.size": "Mõõt",
+ "fsheet.holes": "Avad",
+ "fsheet.depth": "Sügavus",
+ "fsheet.through": "läbiv",
+ "fsheet.tolerances": "Tolerantsid",
+ "fsheet.general": "Üldtolerants {t}",
+ "fsheet.worst": "Halvim juht",
+ "fsheet.statistical": "Statistiline",
+ "fsheet.free": "{part} on vaba: {axes}",
+ "fsheet.repeats": "Seos {mate} kordab {earlier}"
+}

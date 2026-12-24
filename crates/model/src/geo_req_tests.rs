@@ -30,6 +30,7 @@ fn meta(level: Option<i64>) -> GeoMeta {
         material: "concrete".into(),
         void: false,
         ifc: None,
+        frame: None,
     }
 }
 

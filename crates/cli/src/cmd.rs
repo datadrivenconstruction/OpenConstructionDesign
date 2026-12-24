@@ -119,7 +119,7 @@ fn human(job: &Job, r: &JobResult) -> String {
             let cmd = st.name.split(':').next().unwrap_or("open");
             s += &format!("  hint: {}\n", crate::hint_for(cmd));
         }
-        for w in st.warnings.iter().filter(|_| st.name.starts_with("export:")) {
+        for w in &st.warnings {
             s += &format!("       warning: {w}\n");
         }
     }
@@ -154,7 +154,7 @@ pub fn open(job: &Job, json_out: bool, quiet: bool) -> (String, i32) {
 /// `info`: the info document (`--json`) or its text.
 pub fn info(file: &Path, verify: bool, json_out: bool, quiet: bool) -> (String, i32) {
     // read-only and before the load: the file as it lies on disk
-    let checked = verify.then(|| info::verify(file));
+    let mut checked = verify.then(|| info::verify(file));
     let job = Job {
         id: None,
         file: file.into(),
@@ -164,6 +164,13 @@ pub fn info(file: &Path, verify: bool, json_out: bool, quiet: bool) -> (String, 
         bad: None,
     };
     let r = run_job(&job, &[file], quiet);
+    // an intact file may still hold a route with no geometry
+    let fault = r.info.as_ref().and_then(|d| d["network_faults"][0].as_str().map(str::to_string));
+    if let (Some(v), Some(why)) = (&mut checked, fault) {
+        if v["status"] == "ok" || v["status"] == "no_checksum" {
+            *v = json!({"status": "unbuildable", "message": why});
+        }
+    }
     let code = match &checked {
         Some(v) if v["status"] != "ok" && v["status"] != "no_checksum" => EXIT_FAILED,
         _ => EXIT_OK,

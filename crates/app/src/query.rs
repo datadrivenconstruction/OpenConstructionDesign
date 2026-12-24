@@ -1054,6 +1054,34 @@ enum Pred {
     Not(Box<Pred>),
 }
 
+/// A reference written as a filter term, `wall:8`: that element, not a field named `wall`.
+/// `text` is the filter as typed: `room=101` stays a field.
+pub fn ref_terms(e: Expr, text: &str) -> Expr {
+    let each = |v: Vec<Expr>| v.into_iter().map(|x| ref_terms(x, text)).collect();
+    match e {
+        Expr::And(v) => Expr::And(each(v)),
+        Expr::Or(v) => Expr::Or(each(v)),
+        Expr::Not(x) => Expr::Not(Box::new(ref_terms(*x, text))),
+        Expr::Cmp { key, op: Op::Eq, val } => match cat_word(&key) {
+            Some(c) if val.parse::<i64>().is_ok() && text.contains(&format!("{key}:{val}")) => {
+                Expr::And(vec![Expr::Cat(c), Expr::Text(format!("#{val}"))])
+            }
+            _ => Expr::Cmp { key, op: Op::Eq, val },
+        },
+        e => e,
+    }
+}
+
+/// `#8` alone names an element of every category that has that id: the refs to choose from.
+pub fn ambiguous_id(text: &str, hits: &[(&str, i64)]) -> Option<String> {
+    let id = text.trim().strip_prefix('#')?;
+    let one_cat = hits.windows(2).all(|w| w[0].0 == w[1].0);
+    (id.parse::<i64>().is_ok() && !one_cat).then(|| {
+        let refs: Vec<String> = hits.iter().map(|h| format!("{}:{}", h.0, h.1)).collect();
+        format!("#{id} is ambiguous: {}; ask for one, such as {}", refs.join(", "), refs[0])
+    })
+}
+
 /// Compiled query: `Filter::new(expr, env).test(row)`.
 pub struct Filter<'a> {
     p: Pred,

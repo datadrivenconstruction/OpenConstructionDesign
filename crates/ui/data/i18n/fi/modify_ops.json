@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Tasovälin lukitus",
  "modify_ops.con.top_to_level": "Yläpää tasoon",
  "modify_ops.op.pick_offset": "Valitse seinä, viivaelementti tai laatta",
+ "modify_ops.line.follow": "Moduulilinjaa ei voi siirtää sinne: {what} rikkoutuisi. Mitään ei muutettu.",
  "modify_ops.line.not_line": "Tätä elementtiä ei voi leikata viivana",
  "modify_ops.line.hosted": "Se seuraa isäntäänsä ({what}): vaihda isäntä tai irrota se ensin",
  "modify_ops.line.steel": "Teräsliitos {what} liittää sen: poista liitos ensin",

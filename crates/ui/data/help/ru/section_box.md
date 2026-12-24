@@ -1,7 +1,7 @@
 # Секущий бокс
 @tags секущий бокс, обрезка, внутри, section box, clip
 @context view.section_box
-@commands view.section_box view.3d mod.isolate
+@commands view.section_box view.section_plane view.section_face view.section_flip view.3d mod.isolate
 @see views_3d big_files navigation_3d
 
 Секущий бокс обрезает 3D-вид прямоугольным объёмом: видно только то, что внутри. Это лучший способ заглянуть в здание и разгрузить тяжёлую сцену.
@@ -14,6 +14,7 @@
 5. Повторный вызов выключает бокс и возвращает всю модель.
 6. Чтобы показать один уровень, подведите верхнюю и нижнюю грани к его уровню.
 7. Бокс по выбранным элементам: [[cmd:view.section_box_fit]]; заливка разреза на гранях: [[cmd:view.section_caps]]; 3D-вид одного уровня: [[cmd:view.level_3d]].
+8. Одна плоскость сечения вместо бокса: [[cmd:view.section_plane]] для плоскости вдоль оси, [[cmd:view.section_face]] и щелчок для плоскости по грани (Esc отменяет). Тяните стрелку, чтобы сдвинуть, плоскость по грани поворачивается ручкой, [[cmd:view.section_flip]] показывает другую сторону. Убирается на её панели; сохранённый вид её помнит.
 
 ## keys
 - `BX`: секущий бокс вкл. / выкл.

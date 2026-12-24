@@ -168,6 +168,8 @@ pub struct Report {
     /// panel (`None`: no plan); `--apply` is that Apply here.
     pub ask_level: crate::ai::ask_level::AskLevel,
     pub waits: Option<bool>,
+    /// Where the result went when not to `out`.
+    pub saved_to: Option<std::path::PathBuf>,
 }
 
 /// What a person grants besides the Apply.
@@ -179,6 +181,8 @@ pub struct Extras {
     pub accept_unasked: bool,
     /// How much the assistant asks (`--ask-level`); `None`: the project's, else balanced.
     pub ask_level: Option<crate::ai::ask_level::AskLevel>,
+    /// An `out` that appeared during the run is kept; the result goes to a file beside it.
+    pub keep_existing: bool,
 }
 
 /// Opens a copy of `project` (never the file itself), runs `req` on it and, when the plan was
@@ -213,11 +217,30 @@ pub fn run_project_cap(
     }
     let mut r = run_with(&mut ed, req, extras);
     if let (Some(out), true) = (out, r.changed()) {
-        if let Err(e) = ed.save_project_as(out) {
-            r.failed = Some(format!("{}: {e:?}", out.display()));
+        let to = if extras.keep_existing && out.exists() { free_beside(out) } else { out.to_path_buf() };
+        match ed.save_project_as(&to) {
+            Err(e) => r.failed = Some(format!("{}: {e:?}", to.display())),
+            Ok(()) if to != out => {
+                r.saved_to = Some(to.clone());
+                r.failed = Some(format!(
+                    "{} appeared during the run and is kept (--force replaces it); the result is saved in {}",
+                    out.display(),
+                    to.display()
+                ))
+            }
+            Ok(()) => {}
         }
     }
     r
+}
+
+/// `<stem>.new-<process>.ddc` beside `out`, the first such name nothing has.
+fn free_beside(out: &Path) -> std::path::PathBuf {
+    let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project".into());
+    let pid = ddc_model::process_id();
+    let mut names = std::iter::once(format!("{stem}.new-{pid}.ddc")).chain((2u32..).map(|n| format!("{stem}.new-{pid}-{n}.ddc")));
+    let free = names.find(|n| !out.with_file_name(n).exists()).expect("the numbers do not run out");
+    out.with_file_name(free)
 }
 
 impl Report {
@@ -507,6 +530,9 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
     };
     let o = run.call(name, args);
     let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
+    if run.take_offer() && !r.is_error {
+        r.text = not_written(&r.text);
+    }
     let ask = run.take_history_ask().filter(|_| !r.is_error);
     if let Some(ask) = ask {
         use crate::ai::history;
@@ -541,8 +567,9 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
             }
         }
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        match apply_and_save(&mut ed, &run, out) {
-            Ok(()) => r.saved = true,
+        match apply_and_save(&mut ed, &run, run.compiled(), out) {
+            // the next call opens the saved file: give the refs it knows
+            Ok(()) => (r.saved, r.text) = (true, run.real_refs(&r.text)),
             Err(e) => {
                 r.text = e;
                 r.is_error = true;
@@ -624,8 +651,12 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun, out: &Path) -> Result<(), String> {
-    let compiled = run.compiled();
+fn apply_and_save(
+    ed: &mut Editor,
+    run: &crate::ai::session::pure_exec::PureRun,
+    compiled: crate::ai::plan::CompiledPlan,
+    out: &Path,
+) -> Result<(), String> {
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
     store_placed(ed, &run.placed())?;
@@ -642,6 +673,15 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
     };
     crate::ai::session::audit_write(&ed.model, &e);
     ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
+}
+
+/// An answer that offered a file, said as it is without a window.
+fn not_written(text: &str) -> String {
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(text) else { return text.to_string() };
+    let key = if v.get("export").is_some() { "export" } else { "status" };
+    v[key] = "not written".into();
+    v["note"] = "no file is written here: the person picks the file in the editor window; export from there".into();
+    v.to_string()
 }
 
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
@@ -670,18 +710,41 @@ impl LiveProject {
         };
         let o = run.call(name, args);
         if run.take_history_ask().is_some() && !o.is_error {
-            return ddc_ai::ToolOutcome::error("history tools take a step back on a file: run them with ddc tool, not in ddc tool serve");
+            return ddc_ai::ToolOutcome::error("history tools take a step back on a saved file: run them with ddc tool, not in ddc tool serve; a queued change is taken back with drop_item and its item number");
+        }
+        let mut o = o;
+        if run.take_offer() && !o.is_error {
+            o.text = not_written(&o.text);
         }
         o
     }
 
-    /// Applies the queue to the project and saves it to `out`. False: nothing was queued.
-    pub fn finish(mut self, out: &Path) -> Result<bool, String> {
-        let Some(run) = self.run.as_ref() else { return Ok(false) };
-        if run.items() == 0 {
-            return Ok(false);
+    /// The queue applied to a copy of the project, saved to `out` through a temporary file.
+    /// The session goes on: it can be called again.
+    pub fn save_copy(&self, out: &Path) -> Result<(), String> {
+        static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let run = self.run.as_ref().ok_or("the project session is closed")?;
+        if self.ed.model.plan_stale(run.compiled().base_head) {
+            return Err("apply: the project changed under the queued work".to_string());
         }
-        apply_and_save(&mut self.ed, run, out).map(|_| true)
+        let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let copy = ddc_model::temp_dir().join(format!("ddc_serve_{}_{n}.ddc", ddc_model::process_id()));
+        let _ = std::fs::remove_file(&copy);
+        let done = self
+            .ed
+            .model
+            .snapshot_to(&copy)
+            .map_err(|e| format!("snapshot: {e}"))
+            .and_then(|()| {
+                let mut ed = open(None)?;
+                ed.open_project(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+                // the copy counts its changes afresh: the plan is of its content, by another count
+                let mut compiled = run.compiled();
+                compiled.base_head = ed.model.change_head();
+                apply_and_save(&mut ed, run, compiled, out)
+            });
+        let _ = std::fs::remove_file(&copy);
+        done
     }
 }
 
@@ -727,6 +790,9 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
         let before = run.items();
         let o = run.call(name, args);
         let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items().saturating_sub(before), saved: false };
+        if run.take_offer() && !r.is_error {
+            r.text = not_written(&r.text);
+        }
         if run.take_history_ask().is_some() && !r.is_error {
             r.is_error = true;
             r.text = "history tools take a step back on a file: run them alone, not in a batch".to_string();
@@ -741,8 +807,11 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
                 rep.error = Some(format!("call {} failed: nothing was applied or saved", n + 1));
             }
         }
-        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, out) {
-            Ok(()) => rep.saved = true,
+        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, run.compiled(), out) {
+            Ok(()) => {
+                rep.saved = true;
+                rep.calls.iter_mut().for_each(|c| c.text = run.real_refs(&c.text));
+            }
             Err(e) => rep.error = Some(e),
         },
         (Some(out), None) if !run.placed().is_empty() => {

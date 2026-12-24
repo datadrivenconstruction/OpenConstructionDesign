@@ -1,3 +1,6 @@
 {
- "ai.tool.self_check": "Tarkistan tuloksen kuvia"
+ "ai.tool.self_check": "Tarkistan tuloksen kuvia",
+ "ai.tool.set_loads": "Asetetaan kuormia",
+ "ai.tool.list_loads": "Luetaan kuormia",
+ "ai.tool.set_display_units": "Asetetaan näyttöyksiköt"
 }

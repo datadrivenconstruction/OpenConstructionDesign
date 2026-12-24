@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Tanada qat'iy material bor",
  "fam.val.literal_material.hint": "Tanaga material parametri bering, shunda pardozni o'zgartirish mumkin bo'ladi.",
  "fam.val.small_body_coarse": "Kichik tana qo'pol darajada ko'rsatiladi",
- "fam.val.small_body_coarse.hint": "Kichik tanalarni faqat nozikroq detal darajalarida ko'rsating."
+ "fam.val.small_body_coarse.hint": "Kichik tanalarni faqat nozikroq detal darajalarida ko'rsating.",
+ "fam.val.rule_broken": "Oilaning bir qoidasi bajarilmayapti",
+ "fam.val.rule_broken.hint": "Ko'rsatilgan parametrni yoki ehtiyoj o'zgargan bo'lsa qoidani o'zgartiring.",
+ "fam.val.rule_unmeasured": "Oilaning bir qoidasini tekshirib bo'lmadi",
+ "fam.val.rule_unmeasured.hint": "Ko'rsatilgan jismni ko'rsating yoki soddalashtiring.",
+ "fam.val.rule_pending": "Qoidalar tekshirilmoqda",
+ "ai.check.family_rule": "Oila {0}: {1}",
+ "fam.val.rule_placed": "Qoidalarni buzuvchi joylashtirilgan nusxalar: {n}",
+ "fam.val.rule_progress": "Oila qoidalari: {done}/{total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Qoidalari tekshirilmagan joylashtirilgan nusxalar: {n}",
+ "fam.val.rule_sampled": "Devorlar va ustma-ust tushishlar tanlangan nuqtalarda tekshiriladi; ular orasidagi kichik nuqson o'tib ketishi mumkin",
+ "ai.issue.rules_unchecked": "{0} oila qoidalari bo'yicha tekshirilmagan; buni run_checks bajaradi"
 }

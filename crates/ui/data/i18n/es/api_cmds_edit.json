@@ -81,5 +81,6 @@
  "api.cmd.brace_frame": "Arriostramiento, muros de cortante o un núcleo para una estructura",
  "api.cmd.size_foundations": "Cimentación bajo pilares y muros según carga y suelo",
  "api.cmd.connect_frame": "Uniones en todos los extremos de una estructura",
- "api.cmd.reinforce_members": "Armadura de todos los elementos de hormigón"
+ "api.cmd.reinforce_members": "Armadura de todos los elementos de hormigón",
+ "api.cmd.set_loads": "Asignar o quitar cargas en elementos"
 }

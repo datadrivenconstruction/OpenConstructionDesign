@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Jarak tampilan urai",
+ "fsheet.noface": "{at}: tidak ada bidang atau lubang bernama itu",
+ "fsheet.front": "Tampak depan",
+ "fsheet.side": "Tampak samping",
+ "fsheet.top": "Tampak atas",
+ "fsheet.iso": "Tampak isometrik",
+ "fsheet.exploded": "Tampak urai",
+ "fsheet.parts": "Daftar komponen",
+ "fsheet.part": "Komponen",
+ "fsheet.size": "Ukuran",
+ "fsheet.holes": "Lubang",
+ "fsheet.depth": "Kedalaman",
+ "fsheet.through": "tembus",
+ "fsheet.tolerances": "Toleransi",
+ "fsheet.general": "Toleransi umum {t}",
+ "fsheet.worst": "Kasus terburuk",
+ "fsheet.statistical": "Statistik",
+ "fsheet.free": "{part} bebas: {axes}",
+ "fsheet.repeats": "Kait {mate} mengulang {earlier}"
+}

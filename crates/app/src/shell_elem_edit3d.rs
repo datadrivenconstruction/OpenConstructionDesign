@@ -3,6 +3,7 @@
 //! Roofs and slabs on freeform surfaces in 3D: one part per element (all its layers),
 //! picking the element. Rebuilt whenever the element or its host changes.
 
+use crate::scene_origin::SceneOrigin;
 use std::sync::Arc;
 
 use crate::edit3d::pick::{Cat, Target};
@@ -10,7 +11,6 @@ use crate::edit3d::scene3d::{self, Part, SceneProvider, TAG_ROOF};
 use crate::editor::Editor;
 use ddc_geom::mesh::Mesh;
 use ddc_model::ShellKind;
-use ddc_render::glam::Vec3;
 
 /// Pick category: `Cat::Ext(CAT)`, the target id is the shell element id.
 pub const CAT: u16 = crate::scene_ids::EXT_SURFACE_SHELL;
@@ -23,14 +23,14 @@ fn tag(kind: ShellKind) -> u32 {
 }
 
 /// All layer meshes as one part, lowered by the active level elevation `z0`.
-fn part(id: i64, tag: u32, ms: &[Mesh], z0: f32) -> Option<Part> {
+fn part(id: i64, tag: u32, ms: &[Mesh], o: SceneOrigin, z0: f32) -> Option<Part> {
     if ms.is_empty() {
         return None;
     }
     let mut q = Part::new(Target::new(Cat::Ext(CAT), id), tag);
     for m in ms {
         let base = q.pos.len() as u32;
-        q.pos.extend(m.positions.iter().map(|p| Vec3::new(p.x as f32, p.y as f32, p.z as f32 - z0)));
+        q.pos.extend(m.positions.iter().map(|p| o.at(p.x, p.y, p.z as f32 - z0)));
         q.tris.extend(m.triangles.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
     }
     Some(q)
@@ -54,7 +54,7 @@ impl SceneProvider for SurfaceShells {
             let Ok(m) = ed.model.shell_elem_mesh(id) else {
                 continue;
             };
-            out.extend(part(id, tag(s.kind), &m.layers, z0));
+            out.extend(part(id, tag(s.kind), &m.layers, ed.plan_origin, z0));
         }
         out
     }
@@ -80,12 +80,12 @@ mod tests {
     #[test]
     fn layers_make_one_part_per_element() {
         let a = Mesh { positions: vec![ddc_geom::v3(0.0, 0.0, 3.0); 3], triangles: vec![[0, 1, 2]], face_of: vec![0] };
-        let p = part(4, tag(ShellKind::Slab), &[a.clone(), a], 3.0).unwrap();
+        let p = part(4, tag(ShellKind::Slab), &[a.clone(), a], crate::scene_origin::SceneOrigin::default(), 3.0).unwrap();
         assert_eq!(p.target, Target::new(Cat::Ext(CAT), 4));
         assert_eq!((p.pos.len(), p.tris), (6, vec![[0, 1, 2], [3, 4, 5]]));
         assert!(p.pos.iter().all(|v| v.z == 0.0));
         assert_eq!(p.tag, ddc_render::TAG_SLAB);
         assert_eq!(tag(ShellKind::Roof), TAG_ROOF);
-        assert!(part(4, TAG_ROOF, &[], 0.0).is_none());
+        assert!(part(4, TAG_ROOF, &[], crate::scene_origin::SceneOrigin::default(), 0.0).is_none());
     }
 }

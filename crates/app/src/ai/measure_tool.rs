@@ -16,6 +16,7 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_dist;
 use ddc_geom::{v3, V3};
 use serde_json::{json, Value as J};
+use std::rc::Rc;
 
 pub const EXACT: &str = "exact";
 pub const BBOX: &str = "bbox";
@@ -45,7 +46,7 @@ fn arr3(v: &J) -> Option<[f64; 3]> {
     Some(o)
 }
 
-fn resolve(c: &Core, v: &J, space: &mut Option<Space>) -> Result<Tgt, String> {
+fn resolve(c: &Core, v: &J, space: &mut Option<Rc<Space>>) -> Result<Tgt, String> {
     if let Some(p) = arr3(v) {
         return Ok(Tgt::Point(p));
     }
@@ -65,7 +66,7 @@ fn resolve(c: &Core, v: &J, space: &mut Option<Space>) -> Result<Tgt, String> {
     let cat = super::sets::norm_cat(&r.cat)
         .ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
     if space.is_none() {
-        *space = Some(qspatial::space_of(&c.ed)?);
+        *space = Some(qspatial::space_shared(&c.ed)?);
     }
     let el = space
         .as_ref()
@@ -179,6 +180,52 @@ fn clearance(c: &Core, a: &Tgt, b: &Tgt) -> Result<Meas, String> {
     Ok(Meas { value: box_gap(&ba, &bb), unit: "m", source: BBOX, at: None })
 }
 
+/// The two points the number of a distance or clearance lies between: the reference points,
+/// or the closest points of the solids (of the boxes where there is no solid).
+fn ends(c: &Core, kind: &str, a: &Tgt, b: &Tgt) -> Result<[[f64; 3]; 2], String> {
+    if kind == "distance" {
+        return Ok([point_of(c, a)?.0, point_of(c, b)?.0]);
+    }
+    let mesh = |t: &Tgt| match t {
+        Tgt::Solid { id, .. } => c.ed.model.solid_mesh(*id).ok(),
+        _ => None,
+    };
+    match (a, b, mesh(a), mesh(b)) {
+        (_, _, Some(x), Some(y)) => {
+            if let Some(r) = mesh_dist::mesh_distance(&x, &y) {
+                return Ok([[r.a.x, r.a.y, r.a.z], [r.b.x, r.b.y, r.b.z]]);
+            }
+        }
+        (_, Tgt::Point(p), Some(x), _) => {
+            if let Some((_, q)) = point_to_mesh(*p, &x) {
+                return Ok([q, *p]);
+            }
+        }
+        (Tgt::Point(p), _, _, Some(y)) => {
+            if let Some((_, q)) = point_to_mesh(*p, &y) {
+                return Ok([*p, q]);
+            }
+        }
+        _ => {}
+    }
+    Ok(box_ends(&bounds(c, a)?, &bounds(c, b)?))
+}
+
+fn box_ends(a: &([f64; 3], [f64; 3]), b: &([f64; 3], [f64; 3])) -> [[f64; 3]; 2] {
+    let mut ends = [[0.0; 3]; 2];
+    for k in 0..3 {
+        let (lo, hi) = (a.0[k].max(b.0[k]), a.1[k].min(b.1[k]));
+        (ends[0][k], ends[1][k]) = if lo <= hi {
+            ((lo + hi) / 2.0, (lo + hi) / 2.0)
+        } else if a.1[k] < b.0[k] {
+            (a.1[k], b.0[k])
+        } else {
+            (a.0[k], b.1[k])
+        };
+    }
+    ends
+}
+
 fn floor_of(c: &Core, t: &Tgt) -> f64 {
     let levels = c.ed.levels();
     let level = match t {
@@ -290,6 +337,10 @@ pub fn measure(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(p) = m.at {
         o.put("at", &json!(p.map(round4)));
     }
+    if let (Some(tb), "distance" | "clearance") = (&tb, kind) {
+        let ends = ends(c, kind, &ta, tb)?;
+        o.put("points", &json!(ends.map(|p| p.map(round4))));
+    }
     c.audit("measure", None, Some(format!("{kind} {} {}", m.source, round4(m.value))), "ok");
     c.note_measured(m.value, m.source);
     Ok(o.finish().into())
@@ -335,26 +386,25 @@ pub fn list_rows(m: &ddc_model::Model) -> Result<Vec<J>, String> {
 /// The answer of `measure_eval`: a saved measurement by id, or a kind over points. Both go
 /// through the model's evaluator, so the number is the one the person sees in 3D.
 pub fn eval_json(m: &ddc_model::Model, a: &J) -> Result<J, String> {
-    use ddc_model::{MeasureAnchor, MeasureKind, MeasureSpec, ViewKey};
+    use ddc_model::{MeasureKind, MeasureSpec, ViewKey};
     if let Some(id) = a.get("measure_id").and_then(J::as_i64) {
         let i = m
             .measure_info(id)
             .map_err(|_| format!("no measurement {id}; measure_list shows them"))?;
-        return Ok(row_json(&i));
+        let mut o = row_json(&i);
+        o["points"] = json!(i.points.iter().map(|p| p.map(r4)).collect::<Vec<_>>());
+        return Ok(o);
     }
     let kind = a
         .get("kind")
         .and_then(J::as_str)
         .and_then(MeasureKind::parse)
         .ok_or("give measure_id, or kind with anchors")?;
-    let pts: Vec<[f64; 3]> = a
-        .get("anchors")
-        .and_then(J::as_array)
-        .ok_or("anchors is required with kind")?
-        .iter()
-        .map(|p| arr3(p).ok_or("each point is [x, y, z] in metres"))
-        .collect::<Result<_, _>>()?;
-    let anchors: Vec<MeasureAnchor> = pts.iter().map(|p| MeasureAnchor::Point(*p)).collect();
+    let list = a.get("anchors").and_then(J::as_array).ok_or("anchors is required with kind")?;
+    let mut anchors = Vec::with_capacity(list.len());
+    for (i, v) in list.iter().enumerate() {
+        anchors.push(super::form_cmds::pin_of(m, v).map_err(|e| format!("anchors[{i}]: {e}"))?);
+    }
     let spec = MeasureSpec {
         kind,
         view: ViewKey::ThreeD,
@@ -363,6 +413,10 @@ pub fn eval_json(m: &ddc_model::Model, a: &J) -> Result<J, String> {
     };
     let (v, state, reason) = m.eval_measure_spec(&spec).parts();
     let mut o = json!({"kind": kind.code(), "unit": kind.unit(), "state": state});
+    if v.is_some() {
+        let pts = m.measure_spec_points(&spec).map_err(|e| e.to_string())?;
+        o["points"] = json!(pts.iter().map(|p| p.map(r4)).collect::<Vec<_>>());
+    }
     match v {
         Some(v) => o["value"] = json!(r4(v)),
         None => o["reason"] = json!(reason),

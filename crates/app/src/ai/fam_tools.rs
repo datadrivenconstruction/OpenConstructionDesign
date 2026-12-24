@@ -208,6 +208,63 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(o.is_error && o.text.contains("largest possible is 50mm"), "{}", o.text);
     }
 
+    #[test]
+    fn a_refused_definition_says_how_the_outline_is_written() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_signature");
+        let mut define = |name: &str, form: J| {
+            run.call("define_family", &json!({"title": name, "family": {"name": name, "category": "generic", "host": "none", "forms": [form]}}))
+        };
+        let o = define("AiShort", json!({"name": "Tube", "extrude": {"ring": [0, 0, "50mm"]}, "z": [0, "1m"]}));
+        assert!(o.is_error && o.text.contains("ring(cx, cy, R, r)") && !o.text.contains("internal"), "{}", o.text);
+        let o = define("AiSwapped", json!({"name": "Nut", "extrude": {"ngon": ["6", 0, 0, "10mm"]}, "z": [0, "5mm"]}));
+        assert!(o.is_error && o.text.contains("ngon(cx, cy, across, n)") && !o.text.contains("internal"), "{}", o.text);
+        // a side count is a plain number
+        let o = define("AiHex", json!({"name": "Nut", "extrude": {"ngon": [0, 0, "10mm", 6]}, "z": [0, "5mm"]}));
+        assert!(!o.is_error, "{}", o.text);
+    }
+
+    #[test]
+    fn a_family_whose_own_rule_is_broken_is_not_defined() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_rules");
+        let family = |d: &str| {
+            json!({"name": "Bush", "category": "generic", "host": "none", "rules": [format!("{d} < 100mm")],
+                "forms": [{"name": "Plate", "extrude": {"rect": [0, 0, d, "20mm"]}, "z": [0, "1m"]}]})
+        };
+        let o = run.call("define_family", &json!({"title": "Too wide", "family": family("150mm")}));
+        assert!(o.is_error && o.text.contains("150mm < 100mm") && !o.text.contains("internal"), "{}", o.text);
+        let o = run.call("define_family", &json!({"title": "Fits", "family": family("50mm")}));
+        assert!(!o.is_error, "{}", o.text);
+    }
+
+    #[test]
+    fn a_saved_family_is_replaced_only_when_asked() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.model.load_family("family Peg\ncategory generic\nextrude Body circle(0, 0, 5mm) z(0, 50mm)\n").unwrap();
+        ed.reload().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_replace");
+        let family = |replace: bool| {
+            json!({"name": "Peg", "category": "generic", "host": "none", "replace": replace,
+                "forms": [{"name": "Body", "extrude": {"circle": [0, 0, "8mm"]}, "z": [0, "50mm"]}]})
+        };
+        let o = run.call("define_family", &json!({"title": "Peg", "family": family(false)}));
+        assert!(o.is_error && o.text.contains("replace"), "{}", o.text);
+        let o = run.call("define_family", &json!({"title": "Peg", "family": family(true)}));
+        assert!(!o.is_error, "{}", o.text);
+    }
+
+    #[test]
+    fn a_void_inside_one_body_cuts_only_that_body() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_inside");
+        let o = run.call("define_family", &json!({"title": "Nut", "family": {"name": "Nut on rod", "category": "generic", "host": "none",
+            "forms": [{"name": "Rod", "extrude": {"circle": [0, 0, "5mm"]}, "z": [0, "100mm"]},
+                {"name": "Nut", "extrude": {"circle": [0, 0, "10mm"]}, "z": ["40mm", "60mm"]},
+                {"name": "Bore", "void": true, "inside": "Nut", "extrude": {"circle": [0, 0, "6mm"]}, "z": ["40mm", "60mm"]}]}}));
+        assert!(!o.is_error && o.text.contains("cuts Nut only"), "{}", o.text);
+    }
+
     /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
     #[test]
     fn a_long_draft_refusal_reaches_the_chat_whole() {

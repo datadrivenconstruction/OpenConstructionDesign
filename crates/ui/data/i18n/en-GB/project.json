@@ -44,5 +44,19 @@
  "project.orphans.title": "A working copy was kept",
  "project.orphans.body": "After the crash, a working copy of your edits could not be turned into an autosave snapshot, for example because the disk is full. Nothing was deleted: the copy is in “{folder}”. It is a project file: copy it elsewhere with the .ddc extension and open it.",
  "project.orphans.stranded_title": "Part of a working copy was moved apart",
- "project.orphans.stranded_body": "A working copy could not be fully moved aside, so part of it is stored separately. Nothing was deleted. The main .ddc file stays in the work folder; these files belong to it and hold its latest changes (do not delete them):\n{paths}\nThe kept working copies are in:\n{folder}"
+ "project.orphans.stranded_body": "A working copy could not be fully moved aside, so part of it is stored separately. Nothing was deleted. The main .ddc file stays in the work folder; these files belong to it and hold its latest changes (do not delete them):\n{paths}\nThe kept working copies are in:\n{folder}",
+ "project.repair.title": "Damaged numbers in the project",
+ "project.repair.button": "Save a repaired copy…",
+ "project.repair.found": "These elements hold a number that is infinite or not a number: {list}.",
+ "project.repair.plan": "The copy is saved without them and what belongs to them, with an empty undo history. The original file is not changed.",
+ "project.repair.manual": "Cannot be repaired automatically: {list}.",
+ "project.repair.more": "and {count} more",
+ "project.repair.name": "{name} (repaired)",
+ "project.repair.done": "Repaired copy saved as {name}. Left out: {list}.",
+ "project.repair.failed.title": "Repaired copy not saved",
+ "project.repair.failed.body": "No copy was written: {detail}. The original file is not changed.",
+ "project.repair.saved_file": "The copy is made from the file as saved; unsaved changes are not in it.",
+ "project.repair.also": "Removed together with them: {list}.",
+ "project.repair.checking": "Looking for damaged numbers…",
+ "project.repair.unchecked": "Numbers inside JSON or text fields and empty optional fields are not checked."
 }

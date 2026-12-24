@@ -4,6 +4,7 @@
 //! so an old model full of warnings still gets an honest verdict for this change.
 
 use super::plan::{ElemDiff, PlanItem, QtyDelta};
+use super::rows::sql_rows;
 use crate::editor::Editor;
 use ddc_ai::catalog::Tier;
 use ddc_model::checks::{CheckRule, CheckScope, Finding};
@@ -132,6 +133,10 @@ pub struct Baseline {
     pub materials: Vec<MaterialQty>,
     /// (room, room it duplicates) before the plan: only new pairs are told.
     pub room_dups: Vec<(i64, i64)>,
+    /// Beam ends (beam, 0 or 1) that had something under or beside them, in plan.
+    held: HashSet<(i64, u8)>,
+    /// Sketched outlines and paths that stood on a grid line.
+    on_grid: Vec<OnGrid>,
     /// Material names the project had before the plan.
     pub material_names: Vec<String>,
     /// Overlapping opening pairs (lower id first) that already exist in the base model, with the
@@ -174,8 +179,116 @@ impl Baseline {
             totals: m.model_totals()?,
             materials: m.material_totals(None)?,
             room_dups: m.room_duplicates()?,
+            held: held_ends(m).0,
+            on_grid: standing_on_grids(m),
             material_names: super::materials::names(m),
         })
+    }
+}
+
+type Seg = ((f64, f64), (f64, f64));
+
+fn to_segment(p: (f64, f64), s: Seg) -> f64 {
+    let (dx, dy) = (s.1 .0 - s.0 .0, s.1 .1 - s.0 .1);
+    let t = (((p.0 - s.0 .0) * dx + (p.1 - s.0 .1) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+    (p.0 - s.0 .0 - dx * t).hypot(p.1 - s.0 .1 - dy * t)
+}
+
+/// Beam ends that rest on a column, a wall or another beam, judged in plan, and all beams.
+fn held_ends(m: &Model) -> (HashSet<(i64, u8)>, HashSet<i64>) {
+    let seg = |r: &rusqlite::Row<'_>| -> rusqlite::Result<(i64, Seg, f64)> { Ok((r.get::<_, i64>(0)?, ((r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?)), r.get::<_, f64>(5)?)) };
+    let beams: Vec<(i64, Seg, f64)> = sql_rows(m, "SELECT id,ax,ay,bx,by,0.3 FROM beam", seg);
+    let walls: Vec<(i64, Seg, f64)> = sql_rows(
+        m,
+        "SELECT id,ax,ay,bx,by,0.15+(SELECT total(thickness)/2 FROM wall_type_layer l WHERE l.wtype=wall.wtype) FROM wall",
+        seg,
+    );
+    let cols: Vec<(f64, f64)> = sql_rows(m, "SELECT x,y FROM col", |r| Ok((r.get(0)?, r.get(1)?)));
+    let mut held = HashSet::new();
+    for (id, axis, _) in &beams {
+        for (end, p) in [(0u8, axis.0), (1u8, axis.1)] {
+            let on_column = cols.iter().any(|c| (c.0 - p.0).hypot(c.1 - p.1) <= 0.3);
+            let on_wall = walls.iter().any(|w| to_segment(p, w.1) <= w.2);
+            let on_beam = beams.iter().any(|b| b.0 != *id && to_segment(p, b.1) <= b.2);
+            if on_column || on_wall || on_beam {
+                held.insert((*id, end));
+            }
+        }
+    }
+    (held, beams.iter().map(|b| b.0).collect())
+}
+
+#[derive(Clone, Debug)]
+struct OnGrid {
+    table: &'static str,
+    id: i64,
+    grid: i64,
+    line: Seg,
+    pts: Vec<(f64, f64)>,
+}
+
+/// Outlines and paths that nothing moves with a grid: free railings, shafts, holes of slabs.
+const SKETCHED: [(&str, &str); 3] = [
+    ("railing", "SELECT railing,x,y FROM railing_vertex WHERE railing IN (SELECT id FROM railing WHERE stair IS NULL) ORDER BY railing,idx"),
+    ("shaft", "SELECT shaft,x,y FROM shaft_vertex ORDER BY shaft,idx"),
+    ("slab", "SELECT slab,x,y FROM slab_vertex WHERE ring>0 ORDER BY slab,ring,idx"),
+];
+
+fn sketched(m: &Model) -> Vec<(&'static str, i64, Vec<(f64, f64)>)> {
+    let hosted: HashSet<i64> = sql_rows(m, "SELECT railing FROM railing_host", |r| r.get(0)).into_iter().collect();
+    let mut out: Vec<(&'static str, i64, Vec<(f64, f64)>)> = vec![];
+    for (table, sql) in SKETCHED {
+        for (id, x, y) in sql_rows(m, sql, |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?))) {
+            if table == "railing" && hosted.contains(&id) {
+                continue;
+            }
+            match out.last_mut() {
+                Some(l) if l.0 == table && l.1 == id => l.2.push((x, y)),
+                _ => out.push((table, id, vec![(x, y)])),
+            }
+        }
+    }
+    out
+}
+
+fn grid_lines(m: &Model) -> HashMap<i64, Seg> {
+    sql_rows(m, "SELECT id,ax,ay,bx,by FROM grid", |r| {
+        Ok((r.get::<_, i64>(0)?, ((r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))
+    })
+    .into_iter()
+    .collect()
+}
+
+fn standing_on_grids(m: &Model) -> Vec<OnGrid> {
+    let grids = grid_lines(m);
+    let mut out = vec![];
+    for (table, id, pts) in sketched(m) {
+        let on = grids.iter().find(|g| pts.iter().any(|p| to_segment(*p, *g.1) < 1e-4));
+        if let Some((&grid, &line)) = on {
+            out.push(OnGrid { table, id, grid, line, pts });
+        }
+    }
+    out
+}
+
+/// What the plan left hanging: a beam end that lost its support, and what stood on a grid line
+/// that moved and stayed behind.
+fn loose_issues(m: &Model, base: &Baseline, out: &mut Vec<PlanIssue>) {
+    let name = |table: &str, id: i64| format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), table));
+    let (now, beams) = held_ends(m);
+    let mut lost: Vec<i64> = base.held.iter().filter(|e| beams.contains(&e.0) && !now.contains(*e)).map(|e| e.0).collect();
+    lost.sort_unstable();
+    lost.dedup();
+    for id in lost {
+        out.push(issue(IssueLevel::Warn, None, Some(("beam".to_string(), id)), "ai.issue.loose_end", vec![name("beam", id)]));
+    }
+    let grids = grid_lines(m);
+    let after = sketched(m);
+    for was in &base.on_grid {
+        let moved = grids.get(&was.grid).is_some_and(|l| *l != was.line);
+        if moved && after.iter().any(|a| a.0 == was.table && a.1 == was.id && a.2 == was.pts) {
+            out.push(issue(IssueLevel::Warn, None, Some((was.table.to_string(), was.id)), "ai.issue.not_followed", vec![name(was.table, was.id)]));
+        }
     }
 }
 
@@ -454,6 +567,7 @@ pub fn validate(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssu
         new_warnings(now, &base.cut_warn, "ai.issue.cut_warning", &mut out);
     }
     room_issues(m, base, diff, &mut out);
+    loose_issues(m, base, &mut out);
     out
 }
 
@@ -526,6 +640,11 @@ impl RuleFindings {
             self.more += self.kept.len() - MAX_RULE_FINDINGS;
             self.kept.truncate(MAX_RULE_FINDINGS);
         }
+    }
+
+    /// Findings made outside the rule registry; they come first, so that the cap keeps them.
+    pub fn extend(&mut self, found: Vec<Finding>) {
+        self.kept.splice(0..0, found);
     }
 
     pub fn finish(self) -> Vec<PlanIssue> {
@@ -1478,4 +1597,49 @@ mod tests {
         assert_eq!(mass_of(&[(3, 3)]), None, "a tiny model can be cleared");
     }
 
+
+    #[test]
+    fn a_beam_that_loses_its_support_and_a_railing_left_behind_are_named() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let mt = m.add_member_type("C", &ddc_model::MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let cols: Vec<_> = [(0.0, 0.0), (4.0, 0.0)]
+            .map(|at| ddc_model::ColumnSpec {
+                level: lv,
+                top_level: None,
+                member_type: mt,
+                structural: true,
+                at,
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .into();
+        let cols = m.add_columns(&cols).unwrap();
+        let beam = m
+            .add_beam(&ddc_model::BeamSpec {
+                top_level: None,
+                level: lv,
+                member_type: mt,
+                a: (0.0, 0.0, 3.0),
+                b: (4.0, 0.0, 3.0),
+                bulge: 0.0,
+                yjust: ddc_model::Just::Center,
+                zjust: ddc_model::Just::Center,
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: ddc_model::BeamJoin::Auto,
+                join_end: ddc_model::BeamJoin::Auto,
+            })
+            .unwrap();
+        let base = Baseline::capture(&m).unwrap();
+        let mut out = vec![];
+        loose_issues(&m, &base, &mut out);
+        assert!(out.is_empty(), "{out:?}");
+        m.move_elements(&[ddc_model::Target::Column(cols[1])], (1.0, 0.0)).unwrap();
+        loose_issues(&m, &base, &mut out);
+        assert_eq!(out.iter().map(|i| (i.text_key, i.el.clone())).collect::<Vec<_>>(), [("ai.issue.loose_end", Some(("beam".to_string(), beam)))]);
+    }
 }

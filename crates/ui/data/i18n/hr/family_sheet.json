@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Razmak u rastavljenom prikazu",
+ "fsheet.noface": "{at}: nema plohe ni rupe s tim nazivom",
+ "fsheet.front": "Pogled sprijeda",
+ "fsheet.side": "Pogled sa strane",
+ "fsheet.top": "Pogled odozgo",
+ "fsheet.iso": "Izometrijski pogled",
+ "fsheet.exploded": "Rastavljeni prikaz",
+ "fsheet.parts": "Popis dijelova",
+ "fsheet.part": "Dio",
+ "fsheet.size": "Veličina",
+ "fsheet.holes": "Provrti",
+ "fsheet.depth": "Dubina",
+ "fsheet.through": "prolazni",
+ "fsheet.tolerances": "Tolerancije",
+ "fsheet.general": "Opća tolerancija {t}",
+ "fsheet.worst": "Najgori slučaj",
+ "fsheet.statistical": "Statistički",
+ "fsheet.free": "{part} je slobodan: {axes}",
+ "fsheet.repeats": "Veza {mate} ponavlja {earlier}"
+}

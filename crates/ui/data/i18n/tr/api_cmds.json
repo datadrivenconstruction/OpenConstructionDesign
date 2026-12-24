@@ -101,5 +101,9 @@
  "api.cmd.restore_version": "Saklanan bir sürümü geri yükleme isteği",
  "api.cmd.plan_rooms": "Oda listesinden kat planları, sayılarıyla",
  "api.cmd.layout_services": "Tüm binanın tesisatını planla",
- "api.cmd.place_underlay": "Ekli bir resmi veya taranmış PDF sayfasını bilinen bir ölçekte planın altına yerleştir"
+ "api.cmd.place_underlay": "Ekli bir resmi veya taranmış PDF sayfasını bilinen bir ölçekte planın altına yerleştir",
+ "api.cmd.list_loads": "Elemanlardaki yükleri listele",
+ "api.cmd.export_pdf": "Paftaları dışa aktarma klasöründe bir PDF'ye yazdır",
+ "api.cmd.export_xlsx": "Bir .xlsx dosyası yaz: çalışma kitabı, maliyet tahmini veya çizelge",
+ "api.cmd.save_project": "Açık projeyi kaydet"
 }
