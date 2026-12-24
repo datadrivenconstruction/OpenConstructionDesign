@@ -1,6 +1,7 @@
 -- Long-span steel hall: welded and bolted trusses on rolled columns, purlins, bracing, crane runway,
 -- sandwich cladding, glazed gable, and its joints. Geometry demonstration only, not a structural design.
---   ddc run --new steel_hall.lua --out hall.ddc --allow-many --param scene=1
+--   ddc run --new examples/showcase/steel/steel_hall.lua --out hall.ddc
+-- other scenes: --param scene=2 (3, 4)
 -- scene: 1 hall, 2 truss node on trestles, 3 column base with the foundation cut open,
 --        4 the node laid flat for its drawing: ddc tool --batch drawing.json --project d.ddc --out drawing.ddc
 
@@ -271,7 +272,7 @@ local function webend(wp, d, od, t, s0, lod)
       if lod > 0 then bolt(at, Y, TG + TS, 0.020, lod, s * 40 + v * 90) end
     end
   end
-  return P(s0 + L, 0)
+  return P(s0 + L - 0.002, 0) -- the tube laps into the slotted piece
 end
 
 -- gusset on a chord: wp on the chord axis, `along` the chord direction, `into` towards the webs,
@@ -311,6 +312,7 @@ local function web(a, b, od, t, sa, sb, lod)
 end
 
 local S_DIAG, S_POST = 0.52, 0.40
+local TCH = 0.089 -- top chord half depth, gussets 1 mm into the welded face
 
 -- ------------------------------------------------------------------ roof truss
 local xf = span / 2 - 0.245 -- column inner face
@@ -403,16 +405,16 @@ local function truss(y, lod)
     if i ~= half then
       local s = P[i].x < 0 and 1 or -1
       local along = unit(V(1, 0, s * slope))
-      gusset(P[i].t, along, unit(V(s * slope, 0, -1)), 0.090, att[i], lod)
+      gusset(P[i].t, along, unit(V(s * slope, 0, -1)), TCH, att[i], lod)
     else
-      gusset(P[i].t - Z * 0.004, X, Z * -1, 0.090, att[i], lod)
+      gusset(P[i].t - Z * 0.004, X, Z * -1, TCH, att[i], lod)
     end
   end
   -- corner gussets on the end plates
   for _, i in ipairs{0, panels} do
     local s = i == 0 and 1 or -1
     local into = unit(V(s * slope, 0, -1))
-    if #att[i] > 0 then gusset(P[i].t, unit(V(1, 0, s * slope)), into, 0.090, att[i], lod) end
+    if #att[i] > 0 then gusset(P[i].t, unit(V(1, 0, s * slope)), into, TCH, att[i], lod) end
     if #atb[i] > 0 then gusset(P[i].b, X, Z, 0.080, atb[i], lod) end
   end
   for _, s in ipairs{-1, 1} do
@@ -572,9 +574,9 @@ local function crane()
         -- corbel welded to the column flange
         local a, b = V(s * xf, y, rail_z - 0.18), V(s * (xf - 0.62), y, rail_z - 0.18)
         bar("crane corbel HEB 360", HEB360, a, b, Y, Z, PAINT)
+        plate_("corbel haunch", {V(s * xf, y, rail_z - 0.36), V(s * (xf - 0.45), y, rail_z - 0.36),
+          V(s * xf, y, rail_z - 0.78)}, Y, 0.015, PAINT)
         for _, sy in ipairs{-1, 1} do
-          plate_("corbel haunch", {V(s * xf, y + sy * 0.008, rail_z - 0.36), V(s * (xf - 0.45), y + sy * 0.008, rail_z - 0.36),
-            V(s * xf, y + sy * 0.008, rail_z - 0.78)}, Y, 0.015, PAINT)
           weld(V(s * xf, y + sy * 0.15, rail_z), V(s * xf, y - sy * 0.15, rail_z), V(-s, 0, 0), Z, 0.009)
         end
       end
@@ -640,7 +642,7 @@ local function purlins()
   repeated("purlins", bays, V(0, bay, 0), function()
     for _, l in ipairs(lines) do
       local c = l.top + l.up * 0.100
-      bar("purlin IPE 200", IPE200, c + Y * 0.008, c + Y * (bay - 0.008), l.u, l.up, PAINT)
+      bar("purlin IPE 200", IPE200, c, c + Y * bay, l.u, l.up, PAINT)
     end
   end)
   local function cleats(bolted)
@@ -906,8 +908,8 @@ local function mezzanine()
       local y = i * bay / 4
       emit("guard post", extrude(profile.rect(0.04, 0.04), V(xb + 0.11, y, z + 0.26), V(xb + 0.11, y, z + 1.36)), PAINT)
     end
-    for _, h in ipairs{0.80, 1.36} do
-      emit("guard rail", extrude(profile.circle(0.024), V(xb + 0.11, 0, z + h), V(xb + 0.11, 2 * bay, z + h)), GALV)
+    for _, r in ipairs{{0.80, 0.043}, {1.383, 0}} do -- mid rail beside the posts, top rail on them
+      emit("guard rail", extrude(profile.circle(0.024), V(xb + 0.11 + r[2], 0, z + r[1]), V(xb + 0.11 + r[2], 2 * bay, z + r[1])), GALV)
     end
   end)
 end
