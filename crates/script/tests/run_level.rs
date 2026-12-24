@@ -103,10 +103,14 @@ fn revolve_axis_builds_a_solid_with_its_volume() {
 
 #[test]
 fn a_short_inclined_revolve_axis_keeps_its_direction() {
-    let r = run("part('w', revolve_axis({{0.004, 0}, {0.01, 0}, {0.01, 0.002}, {0.004, 0.002}}, vec3(0, 0, 0), vec3(0.004, 0.007, 0.004)), 'steel')");
-    let json = serde_json::to_value(&r.env).unwrap();
-    let form = &json["groups"][0]["ops"][0]["form"];
-    let d = |k: &str| form["axis_b"][k].as_f64().unwrap() - form["axis_a"][k].as_f64().unwrap();
-    let len = (d("x").powi(2) + d("y").powi(2) + d("z").powi(2)).sqrt();
-    assert!(len >= 0.999, "{form}");
+    let r = run("part('w', revolve_axis({{0.004, 0}, {0.01, 0}, {0.01, 0.002}, {0.004, 0.002}}, vec3(0, 0, 0), vec3(0.004, 0.007, 0.004)), 'steel')", 1);
+    let axis = r.env.groups.iter().flat_map(|g| g.ops.iter()).find_map(|op| match op {
+        ddc_ops::Op::Geometry(ddc_ops::GeoOp::Solid { form: ddc_ops::Form::Revolve { axis_a, axis_b, .. }, .. }) => {
+            Some((axis_a.to_m(), axis_b.to_m()))
+        }
+        _ => None,
+    });
+    let (a, b) = axis.expect("a revolve");
+    let len = (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
+    assert!(len >= 0.999, "{len}");
 }
