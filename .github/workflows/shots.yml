@@ -198,11 +198,25 @@ jobs:
           python "$RUNNER_TEMP/side_by_side.py" shots shots/twin shots/pairs
       - name: frame time per option
         if: always() && inputs.timing != ''
-        timeout-minutes: 30
+        timeout-minutes: 45
         shell: bash
+        env:
+          TWIN: ${{ inputs.twin }}
         run: |
-          cargo test --release -p ddc-render --locked frame_cost_per_option -- --ignored --nocapture > timing.log 2>&1 || true
-          grep -E 'frame_cost|^error|panicked' timing.log | tee shots/timing.txt
+          got=$(git rev-parse HEAD); trap 'git checkout -q -f "$got"' EXIT
+          mkdir -p shots
+          one() {
+            cargo test --release -p ddc-render --locked frame_cost_per_option -- --ignored --nocapture > timing.log 2>&1 || true
+            cargo test --release -p ddc-render --locked frame_with_edges_costs -- --nocapture >> timing.log 2>&1 || true
+            grep -E 'frame_cost|with edges|^error|panicked' timing.log | sed "s/^/$1: /" | tee -a shots/timing.txt
+          }
+          # the twin on the same machine, turn about, so that the two can be compared
+          [ -z "$TWIN" ] || git fetch --depth 1 origin "$TWIN"
+          [ -z "$TWIN" ] || twin=$(git rev-parse FETCH_HEAD)
+          for round in 1 2; do
+            git checkout -q -f "$got"; one branch
+            [ -z "$TWIN" ] || { git checkout -q -f "$twin"; one twin; }
+          done
           cat shots/timing.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
