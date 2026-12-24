@@ -257,11 +257,34 @@ mod tests {
         p.services.water.iter().chain(&p.services.elec).chain(fire).collect()
     }
 
+    /// The faults a cut would leave, with the runs near them before and after.
+    fn why_uncut(p: &GProject, gone: &BTreeSet<DeviceAt>, uncut: &[SvcSys]) -> Vec<String> {
+        let mut out = vec![];
+        for &sys in uncut {
+            let was: Vec<&GRun> = runs(p).into_iter().filter(|r| r.sys == sys).collect();
+            let of = |dead: bool| -> Vec<V3> {
+                let at = links(p).into_iter().filter(|l| l.0 == sys && gone.contains(&l.1) == dead);
+                at.filter_map(|(_, d, c)| svc::port_world(p, d.0, d.1, c)).map(|c| v3(c.at.0, c.at.1, c.at.2)).collect()
+            };
+            let (lost, live) = (of(true), of(false));
+            let cut = pruned(&was, &lost, &live);
+            let now: Vec<&GRun> = cut.iter().map(|c| &c.1).collect();
+            out.push(format!("lost {lost:?}"));
+            for (q, f) in svc::net_faults_at(&now, &live) {
+                let near = |r: &&&GRun| r.points.iter().any(|x| (v3(x.0, x.1, x.2) - q).len() < 0.6);
+                out.push(format!("{f} at {q:?}"));
+                out.extend(was.iter().filter(near).map(|r| format!("was {:?} {:?}", r.points, r.caps)));
+                out.extend(now.iter().filter(near).map(|r| format!("now {:?} {:?}", r.points, r.caps)));
+            }
+        }
+        out
+    }
+
     /// No run ends where a device of `gone` stood, unless it goes on there, and every other
     /// device has its runs as before.
     fn check(p: &GProject, gone: &BTreeSet<DeviceAt>) -> WithoutDevices {
         let w = without_devices(p, gone);
-        assert!(w.uncut.is_empty(), "{gone:?}: {:?} not cut back", w.uncut);
+        assert!(w.uncut.is_empty(), "{gone:?}: {:?} not cut back, {:#?}", w.uncut, why_uncut(p, gone, &w.uncut));
         for (sys, d, c) in links(p) {
             let Some(c) = svc::port_world(p, d.0, d.1, c).map(|c| v3(c.at.0, c.at.1, c.at.2)) else { continue };
             let ends = |p: &GProject| -> usize {

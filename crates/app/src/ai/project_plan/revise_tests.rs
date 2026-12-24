@@ -269,7 +269,9 @@ fn a_house_with_a_storey_more_moves_no_note_to_another_run() {
     let place = |ed: &Editor, id: i64| {
         let s = ed.model.mep_run(id).unwrap();
         let sys = ed.model.mep_systems().unwrap().into_iter().find(|x| x.id == s.system).unwrap().name;
-        (sys, s.level)
+        // the roof level is a new one above the added storey: its runs go up with it
+        let top: i64 = ed.model.sql().query_row("SELECT id FROM level ORDER BY elevation DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+        (sys, (s.level != top).then_some(s.level))
     };
     set(&mut ed, 2);
     let mut was = vec![];
@@ -834,9 +836,22 @@ fn a_higher_storey_keeps_every_run_and_what_a_person_put_on_it() {
     }
     ed.model.set_param_lock(&[("mep_run", runs[0], "Note")]).unwrap();
     let was: Vec<(i64, i64)> = runs.iter().map(|id| (*id, ed.model.mep_run(*id).unwrap().system)).collect();
+    let as_text = |ed: &Editor| -> BTreeMap<i64, String> {
+        let names: HashMap<i64, String> = ed.model.mep_systems().unwrap().into_iter().map(|s| (s.id, s.name)).collect();
+        let of = |id: i64| {
+            let s = ed.model.mep_run(id).unwrap();
+            let at: Vec<String> = s.points.iter().map(|p| format!("{:.2} {:.2} {:.2}", p.0, p.1, p.2)).collect();
+            (id, format!("{} on {}: {}", names[&s.system], s.level, at.join(", ")))
+        };
+        ed.model.mep_runs(None).unwrap().into_iter().map(of).collect()
+    };
+    let before = as_text(&ed);
     let skips = house_of(&mut ed, two_floors(3.3));
-    let gone: Vec<String> = skips.iter().filter(|s| s.cat == "mep_run").map(|s| s.why.clone()).collect();
-    assert!(gone.is_empty(), "{gone:?}");
+    let after = as_text(&ed);
+    let gone: Vec<&String> = before.iter().filter(|r| !after.contains_key(r.0)).map(|r| r.1).collect();
+    let made: Vec<&String> = after.iter().filter(|r| !before.contains_key(r.0)).map(|r| r.1).collect();
+    assert!(gone.is_empty(), "of {} runs\ngone {gone:#?}\nnew {made:#?}", before.len());
+    assert!(skips.iter().all(|s| s.cat != "mep_run"));
     for (id, system) in was {
         assert_eq!(ed.model.mep_run(id).unwrap().system, system, "run {id}");
         let props = ed.model.props("mep_run", id).unwrap();
@@ -1011,6 +1026,21 @@ fn a_house_stored_by_an_earlier_program_is_revised_and_named() {
     assert_eq!(ed.model.mep_runs(None).unwrap(), runs);
 }
 
+/// A wider house: its devices and runs go on, with one record for every run.
+#[test]
+fn a_house_made_wider_is_revised_with_its_runs() {
+    for services in [false, true] {
+        let mut ed = editor();
+        let wide = |w: f64| json!({"typology": "house", "floors": 2, "services": services, "footprint": {"width": w, "depth": 10}});
+        house_of(&mut ed, wide(12.0));
+        house_of(&mut ed, wide(14.0));
+        let recs = load(&ed.model, "P1").unwrap().recs;
+        let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+        runs.sort_unstable();
+        assert_eq!(runs, ed.model.mep_runs(None).unwrap(), "services {services}");
+    }
+}
+
 /// The house of two storeys with services at `height`: what was left out, or the refusal.
 fn served(ed: &mut Editor, height: f64) -> Result<Vec<Skip>, String> {
     let op = PlanOp::Project(ProjectOp { input: two_floors(height), level: ed.level, slot0: 0, pid: "P1".into() });
@@ -1068,10 +1098,10 @@ fn fed(ed: &Editor) -> usize {
     ports.iter().filter(|p| p.domain != MepDomain::Duct && ends.iter().any(|e| apart(p.at, *e) < 6e-3)).count()
 }
 
-/// Of those, the ones where a device of `stood` was, up to three storeys of 0.3 m more below it.
+/// Of those, the ones at a place of `stood`.
 fn there_ports(ed: &Editor, stood: &[P3]) -> usize {
     let ends: Vec<P3> = run_ends(ed).into_iter().map(|e| e.1).collect();
-    let at = |q: P3| stood.iter().any(|s| (0..4).any(|k| apart((s.0, s.1, s.2 + 0.3 * f64::from(k)), q) < 6e-3));
+    let at = |q: P3| stood.iter().any(|s| apart(*s, q) < 6e-3);
     let ports = ed.model.component_ports(None).unwrap();
     ports
         .iter()
@@ -1088,7 +1118,6 @@ fn deleted_stay_away(pick: impl Fn(&Editor) -> Vec<i64>) -> (Editor, Vec<Skip>) 
     served(&mut whole, 3.0).unwrap();
     let gone = pick(&ed);
     assert!(!gone.is_empty(), "the house has no such device");
-    let stood: Vec<P3> = gone.iter().flat_map(|&id| ed.model.component_ports(Some(id)).unwrap()).map(|p| p.at).collect();
     for &id in &gone {
         ed.model.delete_component(id).unwrap();
     }
@@ -1099,9 +1128,10 @@ fn deleted_stay_away(pick: impl Fn(&Editor) -> Vec<i64>) -> (Editor, Vec<Skip>) 
         assert_eq!(named, 1, "device {id}: {skips:?}");
     }
     assert_eq!(count(&ed, "comp"), count(&whole, "comp") - gone.len() as i64);
-    // a device goes up with the storeys below it, one on a ceiling with its own storey too
+    // where the same devices of the untouched house are now
+    let stood: Vec<P3> = gone.iter().flat_map(|&id| whole.model.component_ports(Some(id)).unwrap()).map(|p| p.at).collect();
     let there = |ed: &Editor| {
-        let at = |q: P3| stood.iter().any(|s| (0..4).any(|k| apart((s.0, s.1, s.2 + 0.3 * f64::from(k)), q) < 6e-3));
+        let at = |q: P3| stood.iter().any(|s| apart(*s, q) < 6e-3);
         run_ends(ed).into_iter().filter(|e| at(e.1)).count()
     };
     assert!(there(&whole) > 0, "the untouched house has no run to compare with");
