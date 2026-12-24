@@ -58,7 +58,7 @@
  "ids.edit.load_tip": "Төслийн IDS-ийн хуулбарыг засах",
  "ids.edit.new": "Шинэ IDS",
  "ids.edit.new_tip": "Хоосон тодорхойлолтын багц эхлүүлэх",
- "ids.edit.none": "Шинэ IDS эхлүүлэх эсвэл ачаалсныг засах.",
+ "ids.edit.none": "Шинэ IDS эхлүүлэх эсвэл ачаалсныг засна уу.",
  "ids.edit.remove": "Хасах",
  "ids.edit.remove_tip": "Энэ тодорхойлолтыг хасах",
  "ids.edit.req_attribute": "атрибут шаардлагатай",

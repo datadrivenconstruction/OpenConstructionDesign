@@ -400,7 +400,7 @@
  "country.field.seismic.s": "Markfaktor S",
  "country.field.seismic.sd1": "Dimensionerande acceleration SD1",
  "country.field.seismic.sds": "Dimensionerande acceleration SDS",
- "country.field.seismic.soil": "Grundtyp",
+ "country.field.seismic.soil": "Marktyp",
  "country.field.seismic.spectrum": "Seismiskt spektrum",
  "country.field.seismic.tb": "Hörnperiod TB",
  "country.field.seismic.tc": "Hörnperiod TC",

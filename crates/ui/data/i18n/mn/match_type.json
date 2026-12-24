@@ -17,5 +17,5 @@
  "match_type.done_skipped": "Төрөл хэрэглэгдлээ: {n}, алгасав (бэхэлсэн эсвэл шилэн хана): {skipped}",
  "match_type.failed": "Төрөл өөрчлөгдсөнгүй: {err}",
  "match_type.kind.comp": "бүрдэл",
- "match_type.refuse.family": "Өөр гэр бүл: бүрдэл зөвхөн өөрийн гэр бүлийн төрлийг авна"
+ "match_type.refuse.family": "Өөр бүл: бүрдэл зөвхөн өөрийн бүлийн төрлийг авна"
 }
