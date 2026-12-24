@@ -99,6 +99,8 @@ struct Session {
     saved: bool,
     /// Why the queued work is not in `out`.
     held: Option<String>,
+    /// Why the work moved to another file than the one said at the start.
+    moved: Option<String>,
 }
 
 impl Session {
@@ -160,7 +162,9 @@ impl Session {
         let dir = self.out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
         let stem = self.out.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned());
         let new = free_name(dir, &format!("{stem}-agent"));
-        eprintln!("ddc mcp stdio: {} is left as it is ({why}); saving to {}", self.out.display(), new.display());
+        let said = format!("{} is left as it is ({why}); saving to {}", self.out.display(), new.display());
+        eprintln!("ddc mcp stdio: {said}");
+        self.moved = Some(said);
         (self.out, self.before, self.seen) = (new, None, None);
     }
 
@@ -170,12 +174,17 @@ impl Session {
             "project_info" => self.tool("get_context", args),
             "request_apply" | "save_project" => {
                 self.save();
+                let out = self.out.to_string_lossy().into_owned();
                 match &self.held {
                     Some(e) => ToolOutcome::error(e.clone()),
                     None if !self.saved => ToolOutcome::error("nothing to save yet: no change was made"),
-                    None => ToolOutcome::ok(
-                        json!({"state": "applied", "saved_to": out, "note": "no window: no Apply click; the input file is unchanged. Open the saved file in the editor to look at it"}).to_string(),
-                    ),
+                    None => {
+                        let mut note = "no window: no Apply click; the input file is unchanged. Open the saved file in the editor to look at it".to_string();
+                        if let Some(m) = &self.moved {
+                            note = format!("{m}. {note}");
+                        }
+                        ToolOutcome::ok(json!({"state": "applied", "saved_to": out, "note": note}).to_string())
+                    }
                 }
             }
             "draft_status" => {
@@ -266,7 +275,7 @@ fn serve(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>, rx: mp
     // a project that cannot be opened or written is told to the agent, call by call
     let mut session = crate::serve::can_write(&out)
         .and_then(|()| LiveProject::open(project.as_deref()))
-        .map(|live| Session { live, out: out.clone(), seen: before.as_ref().and_then(|_| stamp(&out)), before, fresh: 0, last: Instant::now(), saved: false, held: None });
+        .map(|live| Session { live, out: out.clone(), seen: before.as_ref().and_then(|_| stamp(&out)), before, fresh: 0, last: Instant::now(), saved: false, held: None, moved: None });
     match &session {
         Ok(_) => eprintln!("ddc mcp stdio: ready in {:.1} s, saving to {}", started.elapsed().as_secs_f64(), out.display()),
         Err(e) => eprintln!("ddc mcp stdio: {e}"),
