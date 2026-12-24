@@ -1137,6 +1137,8 @@ pub struct Renderer {
     failed_samples: Vec<(u32, wgpu::TextureFormat)>,
     /// The last `ensure_set` found its programs still being linked (browser only).
     linking: bool,
+    /// Keeps the picture while a model arrives on a slow card.
+    kept: crate::kept::KeptPicture,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
@@ -1547,6 +1549,7 @@ impl Renderer {
             sets: warm_sets,
             failed_samples: vec![],
             linking: false,
+            kept: Default::default(),
             shader,
             main_layout,
             real_layout,
@@ -1724,6 +1727,7 @@ impl Renderer {
     /// Every view draws its next frame again (new scene, look or textures).
     fn unrest(&mut self) {
         self.rest_key = None;
+        self.kept.forget();
         for v in self.parked.values_mut() {
             v.rest_key = None;
         }
@@ -1737,6 +1741,14 @@ impl Renderer {
     /// The view `prepare` drew last.
     pub fn current_view(&self) -> u32 {
         self.view
+    }
+
+    /// A test's browser on a card that is slow or not.
+    #[cfg(test)]
+    pub(crate) fn arrive_piece_by_piece(&mut self, slow: bool) {
+        self.chunks.one_piece_a_frame();
+        // decided here, not by how busy the test machine is
+        self.kept.forced = Some(slow);
     }
 
     /// Frames drawn so far, all views together; a resting view adds none.
@@ -2437,8 +2449,9 @@ impl Renderer {
                 return;
             }
         };
+        let mut fresh = false;
         if let Some(f) = self.frame.as_mut().filter(|f| f.fresh) {
-            f.fresh = false;
+            (f.fresh, fresh) = (false, true);
             init_resolve_target(enc, &f.color);
         }
         let size = key.size;
@@ -2624,6 +2637,25 @@ impl Renderer {
         self.oit_view.on = oit;
         let points_new = self.points.rev() != self.points_drawn;
         self.points_drawn = self.points.rev();
+        let only_uploads = !fresh
+            && !points_new
+            && !oit_new
+            && !self.redraw_at_rest
+            && self.rest_key.as_ref().is_some_and(|k| (&k.0, k.1, k.2, k.4) == (&rest.0, rest.1, rest.2, rest.4));
+        let arriving = crate::kept::Frame {
+            building: self.chunks.arriving(),
+            only_uploads,
+            quarter: self.chunks.quarter_built(),
+        };
+        self.chunks.kept = self.kept.keep(started, arriving);
+        if self.chunks.kept {
+            // `rest_key` stays that of the picture on screen, so the last pieces are drawn
+            let mut stats = self.chunks.frame_stats();
+            stats.cpu_ms = started.elapsed().as_secs_f32() * 1000.0;
+            self.kept.done(started.elapsed());
+            crate::perf::publish(stats);
+            return;
+        }
         let same = self.rest_key.as_ref() == Some(&rest) && !points_new && !oit_new;
         self.rest_key = Some(rest);
         // a full idle frame is already on screen: the same passes over the whole model would give the same pixels
@@ -2636,6 +2668,7 @@ impl Renderer {
             && self.chunks.frame_stats().pending == 0;
         self.accum_max = if key.hdr { fx.accum.min(self.accum_cap.unwrap_or(u32::MAX)).max(1) } else { 1 };
         let Some(sample) = self.accum.step(stable, self.accum_max) else {
+            self.kept.done(started.elapsed());
             let mut stats = self.chunks.frame_stats();
             stats.cpu_ms = started.elapsed().as_secs_f32() * 1000.0;
             crate::perf::publish(stats);
@@ -2861,6 +2894,7 @@ impl Renderer {
         self.work = work;
         let mut stats = self.chunks.frame_stats();
         stats.cpu_ms = started.elapsed().as_secs_f32() * 1000.0;
+        self.kept.done(started.elapsed());
         crate::perf::publish(stats);
     }
 

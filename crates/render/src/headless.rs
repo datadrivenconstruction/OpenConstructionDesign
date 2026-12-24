@@ -599,6 +599,48 @@ mod tests {
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
     mod edges_tests;
 
+    /// Frames without any input until the model is complete: on a slow card far fewer of them draw
+    /// the 3D picture, and the last picture is the same as when every frame draws.
+    #[test]
+    fn a_slow_card_draws_the_arriving_model_in_few_passes() {
+        let boxes = Scene::new(
+            (0..24)
+                .map(|e| {
+                    let at = Vec3::new(e as f32 * 40.0, 0.0, 0.0);
+                    crate::chunks::box_mesh(&Aabb { min: at, max: at + Vec3::splat(20.0) }, e, 0)
+                })
+                .collect(),
+        );
+        let cam = OrbitCamera {
+            target: Vec3::new(470.0, 10.0, 10.0),
+            pitch: 1.2,
+            distance: 1500.0,
+            scene_radius: 600.0,
+            ..Default::default()
+        };
+        let run = |slow: bool| {
+            let mut v = crate::test_env::gpu_or_skip(Views::new(&Scene::new(vec![]), 1, (256, 256)))?;
+            v.r.arrive_piece_by_piece(slow);
+            v.r.set_scene(&v.device, &boxes);
+            let before = v.r.redraws();
+            let mut picture = vec![];
+            let mut after = 0;
+            for frame in 0.. {
+                assert!(frame < 300, "the build never ends");
+                picture = v.frame(std::slice::from_ref(&cam)).remove(0);
+                // two more frames with an empty queue
+                after += usize::from(v.r.chunks.frame_stats().pending == 0);
+                if after == 3 {
+                    break;
+                }
+            }
+            Some((v.r.redraws() - before, picture))
+        };
+        let (Some((kept, end_kept)), Some((every, end_every))) = (run(true), run(false)) else { return };
+        assert!(kept + 8 < every, "3D passes: kept {kept}, every frame {every}");
+        assert!(end_kept == end_every, "the end picture was not drawn");
+    }
+
     /// In the browser a frame that meets a program still being linked stops short of the build
     /// queue; it has to ask for the next one itself or the model stays unfinished.
     #[test]

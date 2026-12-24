@@ -1275,6 +1275,9 @@ pub struct Stats {
     pub triangles_drawn: usize,
 }
 
+/// Build time of a frame whose 3D picture is kept.
+const KEPT_BUDGET: web_time::Duration = web_time::Duration::from_millis(100);
+
 #[cfg(feature = "gpu")]
 pub struct Chunks {
     list: Vec<Chunk>,
@@ -1296,6 +1299,10 @@ pub struct Chunks {
     jobs: usize,
     /// Start and build time of the last pump that left work pending.
     busy: Option<(web_time::Instant, web_time::Duration)>,
+    /// No complete picture of this model yet: a zoom or an edit later is no first build.
+    first_build: bool,
+    /// The picture is being kept, so a frame here is mostly build.
+    pub(crate) kept: bool,
     workers: Option<Workers>,
     residency: Residency,
     motion: Motion,
@@ -1349,6 +1356,8 @@ impl Default for Chunks {
             ready: VecDeque::new(),
             jobs: 0,
             busy: None,
+            first_build: true,
+            kept: false,
             workers: None,
             residency: Residency::new(cfg.gpu_budget),
             motion: Motion::default(),
@@ -1557,6 +1566,24 @@ impl Chunks {
     pub fn total_triangles(&self) -> u64 {
         self.total_tris
     }
+    /// The first build of a model is running inside the frames (the browser).
+    pub(crate) fn arriving(&self) -> bool {
+        self.first_build && self.frame.pending > 0 && self.workers.as_ref().is_some_and(|w| w.is_inline())
+    }
+
+    /// At least a quarter of the model's triangles are on the GPU.
+    pub(crate) fn quarter_built(&self) -> bool {
+        let on: u64 = self.list.iter().filter(|c| c.gpu.is_some()).map(|c| c.triangles as u64).sum();
+        on * 4 >= self.total_tris
+    }
+
+    /// The browser's build, one piece uploaded a frame.
+    #[cfg(test)]
+    pub(crate) fn one_piece_a_frame(&mut self) {
+        (self.cfg.sync_tris, self.cfg.upload_per_frame) = (0, 1);
+        self.workers = Some(Workers::inline());
+    }
+
     /// The model is above the threshold: budgets and simplifications apply while moving.
     pub fn is_big(&self) -> bool {
         self.big
@@ -1699,6 +1726,7 @@ impl Chunks {
     /// new content is built in place, a lot — in the background between frames (`pump`).
     pub fn sync(&mut self, device: &wgpu::Device, scene: &Scene) {
         let mut old: HashMap<u64, Chunk> = self.list.drain(..).map(|c| (c.key, c)).collect();
+        let had: HashSet<u64> = old.keys().copied().collect();
         let mut st = Stats::default();
         let mut changed = false;
         let fps = self.fps.refresh(scene);
@@ -1864,6 +1892,8 @@ impl Chunks {
             keep
         });
         self.list = list;
+        // nothing of what was there stayed: another model, not an edit
+        self.first_build |= !self.list.iter().any(|c| had.contains(&c.key));
         self.by_key = self
             .list
             .iter()
@@ -2452,6 +2482,8 @@ impl Chunks {
         }
         let since = web_time::Instant::now();
         let budget = crate::chunk_build::inline_budget(self.busy.map(|(t, built)| (since.duration_since(t), built)));
+        // every kept frame still costs the card a little: fewer of them, each building more
+        let budget = if self.kept { budget.max(KEPT_BUDGET) } else { budget };
         let mut batch: Vec<ProtoJob> = vec![];
         let mut batch_tris = 0usize;
         for w in wanted {
@@ -2572,6 +2604,9 @@ impl Chunks {
         let pending = self.jobs + self.ready.len() + deferred;
         self.frame.pending = pending;
         self.busy = (pending > 0).then(|| (since, since.elapsed()));
+        if pending == 0 && self.list.iter().any(|c| c.gpu.is_some()) {
+            self.first_build = false;
+        }
         self.frame.denied = self.denied.len();
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;
