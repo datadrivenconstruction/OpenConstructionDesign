@@ -699,7 +699,7 @@ impl Plan {
                 "steel_conn" => p.conns.extend(ids),
                 "level" => {
                     for &id in ids {
-                        if !new_empty_level(db, idx, id)? {
+                        if !new_empty_level(db, idx, id)? || id > 0 {
                             return Ok(None);
                         }
                         p.new_levels.push(id);

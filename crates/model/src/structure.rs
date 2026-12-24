@@ -1003,7 +1003,8 @@ pub(crate) fn apply(
                     ]
                 },
             );
-            for k in index.near(wb, (*z0, *z1)) {
+            let _ = &index;
+            for k in 0..plans.len() {
                 let (_, (pieces, ratio, bb, zr)) = plans[k];
                 #[cfg(test)]
                 PAIRS.with(|c| c.set(c.get() + 1));
