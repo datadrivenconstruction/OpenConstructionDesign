@@ -12,6 +12,7 @@ local gap = param("gap", "8 mm", {min = "3 mm", max = "20 mm"})
 
 local X0, X1, Y0, Y1 = 1.0, 16.0, -0.8, 8.0 -- upper box, outer faces
 local UF, CLAD_LO, CLAD_HI = 3.2, 2.74, 6.56
+local flat = view == "detail" -- the slice laid flat: plan x = house y, plan y = height
 
 -- materials ----------------------------------------------------------------------------------
 local M = {
@@ -36,6 +37,7 @@ local M = {
 -- clipping -----------------------------------------------------------------------------------
 local clip = {x0 = -99, x1 = 99, y0 = -99, y1 = 99, z0 = -99, z1 = 99}
 if view == "section" then clip.y0 = section_y end
+if view == "plan" then clip.z0, clip.z1 = -0.06, 2.6 end -- the ground storey alone
 local joint = view == "joint" or view == "detail"
 if joint then
   clip = {x0 = 5.0, x1 = 5.9, y0 = -1.0, y1 = 0.45, z0 = 4.95, z1 = 6.75}
@@ -44,6 +46,12 @@ end
 -- in the exploded joint each wall layer stops a step earlier than the one outside it
 local peel = {}
 local function peeled(layer) return view == "joint" and peel[layer] or clip.x1 end
+
+-- the flat slice is 1.5 m thick so the plan cut goes through it
+local function lie(y, z) return vec3(y, z, 0) end
+local function slab_of(name, mat, pts, top)
+  part(name, extrude(profile.polygon(pts), vec3(0, 0, 0), vec3(0, 0, top or 1.5)), mat)
+end
 
 local function inside(x0, y0, z0, x1, y1, z1)
   x0, x1 = math.max(x0, clip.x0), math.min(x1, clip.x1)
@@ -56,6 +64,9 @@ end
 local function box(name, mat, x0, y0, z0, x1, y1, z1)
   x0, y0, z0, x1, y1, z1 = inside(x0, y0, z0, x1, y1, z1)
   if not x0 then return end
+  if flat then
+    return slab_of(name, mat, {{y0, z0}, {y1, z0}, {y1, z1}, {y0, z1}})
+  end
   -- extrude along the longest side: a sheet may be thinner than the shortest part
   local dx, dy, dz = x1 - x0, y1 - y0, z1 - z0
   local cx, cy, cz = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2
@@ -79,6 +90,7 @@ end
 local function rod(name, mat, a, b, r, ri)
   local m = (a + b) * 0.5
   if not seen(m.x, m.y, m.z) then return end
+  if flat then a, b = lie(a.y, a.z) + vec3(0, 0, 0.75), lie(b.y, b.z) + vec3(0, 0, 0.75) end
   part(name, extrude(ri and profile.ring(r, ri) or profile.circle(r), a, b), mat)
 end
 
@@ -89,10 +101,15 @@ local function prism_x(name, mat, x0, x1, pts)
   local ys = 0
   for _, p in ipairs(pts) do ys = ys + p[1] / #pts end
   if ys < clip.y0 or ys > clip.y1 then return end
+  local zs = 0
+  for _, p in ipairs(pts) do zs = zs + p[2] / #pts end
+  if zs < clip.z0 or zs > clip.z1 then return end
+  if flat then return slab_of(name, mat, pts) end
   part(name, extrude(profile.polygon(pts), vec3(x0, 0, 0), vec3(x1, 0, 0)), mat)
 end
 
 local function prism_z(name, mat, z0, z1, pts)
+  if flat then return end
   if not seen(pts[1][1], pts[1][2], (z0 + z1) / 2) then return end
   part(name, extrude(profile.polygon(pts), vec3(0, 0, z0), vec3(0, 0, z1)), mat)
 end
@@ -101,6 +118,9 @@ end
 local function prism_y(name, mat, y0, y1, pts)
   y0, y1 = math.max(y0, clip.y0), math.min(y1, clip.y1)
   if y1 - y0 < 5e-4 or pts[1][1] < clip.x0 or pts[1][1] > clip.x1 then return end
+  local zs = 0
+  for _, p in ipairs(pts) do zs = zs + p[2] / #pts end
+  if zs < clip.z0 or zs > clip.z1 then return end
   local q = {}
   for i, p in ipairs(pts) do q[i] = {-p[1], p[2]} end
   part(name, extrude(profile.polygon(q), vec3(0, y0, 0), vec3(0, y1, 0)), mat)
@@ -545,7 +565,7 @@ local function base()
     local yb = math.min(y + 0.18, 7.7)
     local xa = 0.3
     for _, xb in ipairs({1.9 + (row % 3) * 0.8, 6.0 + (row % 4) * 0.6, 9.7 + (row % 5) * 0.4, 12.7}) do
-      box("oak board", row % 2 == 0 and M.oak or M.oak2, xa, y, -0.02, xb - 0.002, yb - 0.002, 0)
+      if view ~= "plan" then box("oak board", row % 2 == 0 and M.oak or M.oak2, xa, y, -0.02, xb - 0.002, yb - 0.002, 0) end
       xa = xb
     end
     y, row = y + 0.18, row + 1
@@ -638,8 +658,8 @@ local function terrace()
   local jx = {}
   while x < x1 - 0.05 do
     jx[#jx + 1] = x
-    box("deck joist 45x145", M.batten, x, y0 + 0.04, -0.2, x + 0.045, y1, -0.055)
-    for _, y in ipairs({y0 + 0.3, -1.7, y1 - 0.3}) do
+    if view ~= "plan" then box("deck joist 45x145", M.batten, x, y0 + 0.04, -0.2, x + 0.045, y1, -0.055) end
+    for _, y in ipairs(view == "plan" and {} or {y0 + 0.3, -1.7, y1 - 0.3}) do
       rod("pedestal base", M.black, vec3(x + 0.022, y, -0.36), vec3(x + 0.022, y, -0.345), 0.09)
       rod("pedestal thread", M.black, vec3(x + 0.022, y, -0.345), vec3(x + 0.022, y, -0.215), 0.022)
       rod("pedestal head", M.black, vec3(x + 0.022, y, -0.215), vec3(x + 0.022, y, -0.2), 0.065)
@@ -650,7 +670,7 @@ local function terrace()
   while y < y1 - 0.05 do
     local w = math.min(0.14, y1 - y)
     box("deck board", i % 3 == 1 and M.larch3 or M.deck, x0, y, -0.055, x1, y + w, -0.027)
-    for _, j in ipairs(jx) do
+    for _, j in ipairs(view == "plan" and {} or jx) do
       for _, dy in ipairs({0.028, w - 0.028}) do
         rod("deck screw", M.inox, vec3(j + 0.022, y + dy, -0.04), vec3(j + 0.022, y + dy, -0.0262), 0.0045)
       end
@@ -926,6 +946,7 @@ else
     window("W", holes.W[1], 1)
   end
   if on(2) then upper_floor() roof() end
-  if on(3) then base() sliding_doors() stairs() ground() end
+  if on(3) then base() sliding_doors() stairs()
+    if view ~= "plan" then ground() end end
   if on(4) then kitchen() living() upstairs() terrace() end
 end
