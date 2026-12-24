@@ -2203,5 +2203,6 @@ fn compile_hands(
     if edits.is_empty() {
         return Ok(());
     }
-    push(cx, out, ModelStep::Edits(edits))
+    push(cx, out, ModelStep::Edits(edits))?;
+    Ok(())
 }
