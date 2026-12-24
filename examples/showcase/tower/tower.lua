@@ -210,6 +210,7 @@ local function terrace(k, z, a0, b0, cx0, a1, b1, cx1)
   local low = stations(superellipse(a0, b0, cx0, 0), module_w)
   local function upper(x, y) return within(a1, b1, cx1, 0.4, x, y) end
   -- decking, glass balustrade and planters on the part of the lower roof the upper floors leave
+  plate_ring("terrace roof slab", a0, b0, cx0, -0.16, z + 0.135, 0.3, M.slab)
   local rail = stations(superellipse(a0, b0, cx0, -0.25), 1.5)
   for i = 1, #rail do
     local p, q = rail[i], rail[i % #rail + 1]
@@ -704,8 +705,8 @@ local function plan()
       box("stair tread", x0 + 1.55, -3.6 + i * 0.28, (9 - i) * 0.17, x0 + 2.9, -3.6 + (i + 1) * 0.28, (10 - i) * 0.17, M.slab)
     end
   end
-  room{at = V(-6.4, -2, 0), name = "Stair A", number = "05"}
-  room{at = V(6.4, -2, 0), name = "Stair B", number = "06"}
+  room{at = V(-6.4, -3.95, 0), name = "Stair A", number = "05"}
+  room{at = V(6.4, -3.95, 0), name = "Stair B", number = "06"}
   room{at = V(-3.2, -2, 0), name = "Toilets", number = "07"}
   room{at = V(3.2, -2, 0), name = "Toilets", number = "08"}
   room{at = V(0, -2, 0), name = "Risers", number = "09"}
@@ -741,6 +742,26 @@ local function plan()
     end
   end
   for _, x in ipairs{-13, -8, -3, 2, 7, 11.5} do desks(x, -11.3); desks(x, 9.3) end
+  for _, x in ipairs{-13.8, 10.5} do
+    for _, y in ipairs{-2.2, 1.0} do desks(x, y) end
+  end
+  -- meeting tables with chairs
+  for _, x in ipairs{-18, 18} do
+    for _, y in ipairs{-3.6, 3.6} do
+      box("meeting table", x - 0.6, y - 1.2, 0.71, x + 0.6, y + 1.2, 0.74, M.timber)
+      for _, dy in ipairs{-0.8, 0, 0.8} do
+        for _, dx in ipairs{-1.05, 0.65} do box("chair", x + dx, y + dy - 0.2, 0.42, x + dx + 0.4, y + dy + 0.2, 0.48, M.dsteel) end
+      end
+    end
+  end
+  -- lift cars in their shafts, crossed as drawn on plans
+  for i = 0, 2 do
+    local x0, x1, y0, y1 = -4.5 + i * 1.52, -3.2 + i * 1.52, 2.6, 4.2
+    box("lift car", x0, y0, 0, x1, y0 + 0.05, 1.0, M.dsteel); box("lift car", x0, y1 - 0.05, 0, x1, y1, 1.0, M.dsteel)
+    box("lift car", x0, y0, 0, x0 + 0.05, y1, 1.0, M.dsteel); box("lift car", x1 - 0.05, y0, 0, x1, y1, 1.0, M.dsteel)
+    rod("car diagonal", V(x0, y0, 0.5), V(x1, y1, 0.5), 0.012, M.dsteel)
+    rod("car diagonal", V(x0, y1, 0.5), V(x1, y0, 0.5), 0.012, M.dsteel)
+  end
 end
 
 if view == "joint" then joint()
