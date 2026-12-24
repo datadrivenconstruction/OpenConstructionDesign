@@ -120,6 +120,9 @@ fn export_path(folder: &Path, stem: &str, ext: &str, asked: Option<&str>) -> Res
 
 fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) -> Result<ToolOutcome, String> {
     ddc_ai::mcp::tools::validate(name, args)?;
+    if !args["sheets"].is_null() {
+        return Err("choosing sheets needs the editor window; without sheets every sheet is printed".into());
+    }
     let asked = args["file"].as_str();
     let asked_ext = asked.and_then(|f| Path::new(f).extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
     let (fmt, ext) = match name {

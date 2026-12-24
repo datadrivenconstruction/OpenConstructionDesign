@@ -262,7 +262,13 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         let o = match served::answer(&live, &call.name, &call.args, &mut files) {
             Some(o) => o,
             None => match crate::tool::check(&call.name, &call.args) {
-                Ok(()) => live.invoke(&call.name, &call.args),
+                Ok(()) => {
+                    let mut o = live.invoke(&call.name, &call.args);
+                    if o.is_error {
+                        o.text = served::for_client(&call.name, &o.text);
+                    }
+                    o
+                }
                 Err(e) => ToolOutcome::error(served::for_client(&call.name, &e)),
             },
         };

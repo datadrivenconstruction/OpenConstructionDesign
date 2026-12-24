@@ -105,8 +105,8 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     // saved while serving; the input is not touched
     let (err, text) = s.text("save_project", json!({}));
     assert!(!err && out.is_file(), "{text}");
-    for name in ["export_ifc", "export_ifc", "export_pdf"] {
-        let (err, text) = s.text(name, json!({}));
+    for (name, file) in [("export_ifc", "house.ifc"), ("export_ifc", "house.ifc"), ("export_pdf", "house.pdf")] {
+        let (err, text) = s.text(name, json!({"file": file}));
         assert!(!err, "{name}: {text}");
     }
     for f in ["house.ifc", "house-2.ifc", "house.pdf"] {
