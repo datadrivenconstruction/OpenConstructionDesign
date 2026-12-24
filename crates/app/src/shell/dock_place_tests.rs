@@ -375,3 +375,30 @@ fn the_tip_card_and_the_hint_strip_stay_off_the_model() {
         }
     }
 }
+
+/// The recent commands stand above the 3D mouse hint, in every language and window size.
+#[test]
+fn the_recent_commands_never_lie_on_the_mouse_hint() {
+    use ddc_ui::i18n::Lang;
+    for lang in [Lang::En, Lang::Ru, Lang::De, Lang::Ar] {
+        for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+            a.run("view.3d");
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 2);
+            // the strip shows for a few seconds after a use it has not seen yet
+            ddc_ui::frecency::note("view.style_realistic");
+            run(&mut a, &ctx, w, h, 10);
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let hint = hint.flatten().expect("the mouse hint is drawn");
+            let bar = a.sbar.recent.rect().expect("the recent commands are drawn");
+            assert!(!bar.intersects(hint), "{lang:?} {w}x{h}: recent commands {bar:?} on the hint {hint:?}");
+        }
+    }
+    crate::set_ui_lang(Lang::En);
+}

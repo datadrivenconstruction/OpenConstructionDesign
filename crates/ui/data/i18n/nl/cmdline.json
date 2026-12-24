@@ -1,5 +1,5 @@
 {
- "cmdl.mode_cmd": "Opdr",
+ "cmdl.mode_cmd": "Opdracht",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Opdrachten of de AI-assistent (Ctrl+J)",
  "cmdl.hint": "Opdracht of alias (WA, DO, MV, RO, ?), punt #x;y, @dx;dy, d<hoek. Ctrl+J: vraag de AI-assistent",
