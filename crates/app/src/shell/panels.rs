@@ -1660,12 +1660,13 @@ impl EditorApp {
         // the pages stay as they are, a view only picture for good: nothing composes on the window
         let view_of = |s: crate::open::viewcache::Stamp| (s.1, s.2, s.3, s.4);
         if let Some(p) = &mut self.paged {
+            use crate::open::paged::Came;
             let came = p.warm_step(&mut self.ed, &mut self.view.e3.cache);
             full |= came.is_some();
-            p.stale |= came == Some(true) || (p.exact() && p.stamp.0 != stamp.0);
+            p.stale |= came == Some(Came::Moved) || (p.exact() && p.stamp.0 != stamp.0);
             p.stamp.0 = stamp.0;
             let other_model = p.stamp.5 != stamp.5;
-            if other_model || (p.exact() && view_of(p.stamp) != view_of(stamp)) {
+            if other_model || came == Some(Came::Other) || (p.exact() && view_of(p.stamp) != view_of(stamp)) {
                 self.paged = None;
                 full = true;
             } else if !p.exact() {

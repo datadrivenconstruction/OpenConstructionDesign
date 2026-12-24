@@ -41,6 +41,17 @@ enum Key {
     Body(Target),
 }
 
+/// What a frame of the build behind the pages brought in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Came {
+    /// The composed model, as the pages show it.
+    Same,
+    /// The same, and the model has moved since: what changed is still to be composed.
+    Moved,
+    /// A later state than the pages show: they cannot carry it, the scene is composed whole.
+    Other,
+}
+
 pub struct Paged {
     /// The composed model is being built behind the picture.
     pub(crate) warm: Option<Warm>,
@@ -145,17 +156,20 @@ impl Paged {
         self.base.is_some()
     }
 
-    /// One frame of the build behind the picture; `Some(true)`: it came in and the model has
-    /// moved since, so what changed is still to be composed.
-    pub fn warm_step(&mut self, ed: &mut Editor, cache: &mut Cache) -> Option<bool> {
-        self.warm.as_ref()?;
-        let (scene, targets, moved) = match viewcache::warm(&mut self.warm, ed, cache, false) {
-            Warmed::Show { scene, targets } => (scene, targets, false),
-            Warmed::Compose { scene, targets } => (scene, targets, true),
+    /// One frame of the build behind the picture.
+    pub fn warm_step(&mut self, ed: &mut Editor, cache: &mut Cache) -> Option<Came> {
+        // edits are found as the difference from the base, so it must be the state of the pages
+        let other = self.warm.as_ref()?.other_state();
+        let (scene, targets, came) = match viewcache::warm(&mut self.warm, ed, cache, false) {
+            Warmed::Show { scene, targets } => (scene, targets, Came::Same),
+            Warmed::Compose { scene, targets } => (scene, targets, Came::Moved),
             _ => return None,
         };
+        if other {
+            return Some(Came::Other);
+        }
         self.adopt(ed, scene, targets);
-        Some(moved)
+        Some(came)
     }
 
     /// From here the pages answer in the numbers of the composed model.
@@ -196,6 +210,10 @@ impl Paged {
         let source: Arc<dyn SceneSource> =
             Arc::new(Renumbered::new(self.source.clone(), map, gone));
         if let Ok(parts) = source.parts() {
+            // the old loader's answers are lost with it: ask again, after a Cancel too, since
+            // what stays resident has the old numbers
+            self.pager.cancel();
+            self.stopped = false;
             self.pager.set_parts(parts);
             self.loader = Loader::new(source.clone(), BUDGET);
             self.source = source;
@@ -330,6 +348,50 @@ impl Paged {
 mod tests {
     use super::*;
     use ddc_render::SceneMesh;
+
+    /// Pages of two triangles, their loads asked for and not taken; then the composed model comes.
+    fn adopted(name: &str, stopped: bool) {
+        let tri = |element, x: f32| SceneMesh {
+            element,
+            tag: 0,
+            positions: vec![[x, 0.0, 0.0], [x + 1.0, 0.0, 0.0], [x, 1.0, 1.0]],
+            triangles: vec![[0, 1, 2]],
+        };
+        let scene = Scene::new(vec![tri(1, 0.0), tri(2, 100.0)]);
+        let path = std::env::temp_dir().join(format!("ddc-{name}-{}.view", std::process::id()));
+        std::fs::write(&path, ddc_render::viewfile::encode_extra(&scene, 7, &[0; 4])).expect("write");
+        let stamp = (0, 0, 0, false, false, 0);
+        let (mut p, first, _) = Paged::open(&path, 7, stamp, 0).expect("open");
+        assert!(p.pager.busy(), "nothing left to lose");
+        p.warm = None;
+        if stopped {
+            p.cancel();
+        }
+        p.adopt(&Editor::new_in_memory().expect("editor"), Scene::default(), Vec::new());
+        let mut cam = OrbitCamera::default();
+        cam.fit(&first.bounds.expect("bounds"), 2.4);
+        let mut last = first;
+        for _ in 0..500 {
+            last = p.step(&cam, &[(1, 3)], &Clip::default(), false).unwrap_or(last);
+            if !p.pager.busy() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!((p.pager.busy(), p.simplified()), (false, 0), "parts stuck");
+        assert_eq!(last.meshes.len(), 2);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn paged_parts_asked_before_the_model_came_still_arrive() {
+        adopted("paged-pending", false);
+    }
+
+    #[test]
+    fn paged_the_model_after_a_cancel_loads_the_parts_again() {
+        adopted("paged-stopped", true);
+    }
 
     #[test]
     fn a_view_file_pages_in_and_can_be_stopped() {

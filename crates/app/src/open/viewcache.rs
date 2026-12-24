@@ -717,6 +717,11 @@ impl Warm {
         self.building.as_ref().and_then(|b| b.task.view(MODEL_STAGES))
     }
 
+    /// The build under way composes another state of the model than the picture shows.
+    pub(crate) fn other_state(&self) -> bool {
+        self.building.as_ref().is_some_and(|b| b.head != self.head)
+    }
+
     pub fn cancel(&self) {
         if let Some(b) = &self.building {
             b.task.watch.ctl.cancel();
@@ -1280,6 +1285,59 @@ mod tests {
         assert!(crate::shell::panels::edit_walls(&mut c.ed, &walls[..1], None, Some(4.0)));
         frame(&mut c);
         assert!(c.warm.is_none() && !c.view.e3.cache.rebuilt.is_empty(), "the edit waits for the build");
+    }
+
+    #[test]
+    fn viewcache_a_paged_opening_shows_the_edit_after_a_cancelled_build() {
+        use crate::elem::big_model::{storey, types};
+        use crate::shell::EditorApp;
+        let d = tmp("paged-cancel");
+        let file = d.join("rooms.ddc");
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let ty = types(&mut m);
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let walls = storey(&mut m, lv, ty, 3, 2);
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.open_project(&file).unwrap();
+        let mut a = EditorApp::new(ed, None, "t".into());
+        a.view3d = true;
+        let frame = |a: &mut EditorApp| a.prepare_3d(None, &crate::ui_kit::light());
+        let top = |a: &EditorApp| {
+            let of = |m: &&std::sync::Arc<SceneMesh>| a.ed.sel_of_element(m.element) == Some(Sel::Wall(walls[0]));
+            a.scene.meshes.iter().filter(of).flat_map(|m| m.positions.iter().map(|p| p[2])).fold(f32::MIN, f32::max)
+        };
+        frame(&mut a);
+        let before = top(&a);
+        assert!(before > 0.0 && before < 3.9, "{before}");
+        // the same picture as a view file, opened in pages
+        let (scene, targets) = scene3d::compose_with(&mut a.ed, &mut Default::default());
+        let extra = put_extra(&targets, &scene_sels(&a.ed, &scene));
+        let view = d.join("paged.view");
+        std::fs::write(&view, ddc_render::viewfile::encode_extra(&scene, 7, &extra)).unwrap();
+        a.ed.bg = true;
+        a.ed.compose_delay = Duration::from_millis(500);
+        let head = a.ed.model.change_head();
+        let (paged, _, sels) =
+            crate::open::paged::Paged::open(&view, 7, stamp(&a.ed), head).expect("paged");
+        a.ed.big.cached = sels;
+        a.paged = Some(Box::new(paged));
+        frame(&mut a);
+        let running = |a: &EditorApp| {
+            a.paged.as_ref().and_then(|p| p.warm.as_ref()).is_some_and(|w| w.view().is_some())
+        };
+        assert!(running(&a), "no build behind the pages");
+        assert!(crate::shell::panels::edit_walls(&mut a.ed, &walls[..1], None, Some(4.0)));
+        a.paged.as_ref().and_then(|p| p.warm.as_ref()).expect("build").cancel();
+        let start = Instant::now();
+        while a.paged.as_ref().is_some_and(|p| p.warm.is_some()) {
+            assert!(start.elapsed() < Duration::from_secs(120), "the build never came");
+            std::thread::sleep(Duration::from_millis(10));
+            frame(&mut a);
+        }
+        frame(&mut a);
+        assert!((top(&a) - before) > 0.5, "the wall is drawn at its old place: {} {before}", top(&a));
     }
 
     #[test]
