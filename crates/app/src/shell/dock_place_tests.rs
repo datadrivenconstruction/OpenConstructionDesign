@@ -402,3 +402,35 @@ fn the_recent_commands_never_lie_on_the_mouse_hint() {
     }
     crate::set_ui_lang(Lang::En);
 }
+
+/// The 3D mouse hint gives way to the card of the selection, in every language and window size.
+#[test]
+fn the_mouse_hint_never_lies_on_the_selection_card() {
+    use ddc_ui::i18n::Lang;
+    for lang in [Lang::En, Lang::Ru, Lang::De] {
+        for (w, h) in [(1280.0, 800.0), (1920.0, 1080.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            a.welcome_closed = true;
+            a.chrome.onboard.quiet = true;
+            ddc_io::sheets::dset_fixture::build_unmarked_into(&mut a.ed.model, 2).unwrap();
+            a.ed.reload().unwrap();
+            a.plan.fit(&a.ed);
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 2);
+            crate::loads_ui::demo(&mut a.ed, "").unwrap();
+            a.run("view.3d");
+            a.run("view.zoom_fit");
+            run(&mut a, &ctx, w, h, 12);
+            let card = a.quick.hud.rect.expect("the card of the selection is drawn");
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            if let Some(hint) = hint.flatten() {
+                assert!(!hint.intersects(card), "{lang:?} {w}x{h}: hint {hint:?} on the card {card:?}");
+            }
+        }
+    }
+    crate::set_ui_lang(Lang::En);
+}
