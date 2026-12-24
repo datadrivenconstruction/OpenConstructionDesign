@@ -2382,8 +2382,16 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         *by_rule.entry(f.rule).or_default() += 1;
     }
     let list: Vec<J> = found.iter().take(MAX_FINDINGS).map(lc::Finding::json).collect();
+    let drawn = super::as_drawn::fields(&c.ed.model, level, a)?;
     let mut o = out(c);
     o.put("units", &json!({"length": "m"}));
+    for (key, value) in &drawn {
+        if let Some(rows) = value.as_array() {
+            o.list(key, rows);
+        } else {
+            o.put(key, value);
+        }
+    }
     o.put("total", &json!(found.len()));
     o.put("by_rule", &json!(by_rule));
     o.list("findings", &list);

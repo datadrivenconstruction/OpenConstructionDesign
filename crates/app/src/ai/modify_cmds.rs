@@ -157,12 +157,52 @@ pub(super) fn name_arg(a: &J, k: &str) -> Result<Option<String>, String> {
 }
 
 pub fn flip_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if !a["each"].is_null() || !a["hinge"].is_null() || !a["opens_into"].is_null() {
+        return set_hands(c, a, cx);
+    }
     let hand = match a["flip"].as_str() {
         Some("hand") => true,
         Some("facing") => false,
-        _ => return Err(bad("flip", "needs hand or facing")),
+        _ => return Err(bad("flip", "needs hand or facing, or give hinge / opens_into")),
     };
-    add(c, a, cx, ModifyAct::Flip { hand })
+    let done = add(c, a, cx, ModifyAct::Flip { hand })?;
+    let ids = hand_rows(c, &[target_of(c, &a["target"]).map_err(|e| bad("target", &e))?]);
+    Ok(super::hand::with_hands(done, &super::hand::lines(&c.ed.model, &ids)))
+}
+
+/// `flip_openings` by words: one hinge / opens_into for the target, or one per entry of `each`.
+fn set_hands(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if !a["flip"].is_null() {
+        return Err(bad("flip", "toggles; leave it out when hinge, opens_into or each say what is wanted"));
+    }
+    let ask = |o: &J, path: &str| super::hand::Hand::of(o).map_err(|e| bad(path, &e))?.ok_or_else(|| bad(path, "needs hinge or opens_into"));
+    let mut asks = vec![];
+    if let Some(list) = a["each"].as_array() {
+        for (i, o) in list.iter().enumerate() {
+            let t = target_of(c, &serde_json::json!({ "refs": [o["ref"]] })).map_err(|e| bad("each", &e))?;
+            asks.push((t, ask(o, &format!("each[{i}]"))?));
+        }
+    } else {
+        asks.push((target_of(c, &a["target"]).map_err(|e| bad("target", &e))?, ask(a, "hinge")?));
+    }
+    let targets: Vec<Targets> = asks.iter().map(|x| x.0.clone()).collect();
+    let done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Hand(asks)))?;
+    let ids = hand_rows(c, &targets);
+    Ok(super::hand::with_hands(done, &super::hand::lines(&c.ed.model, &ids)))
+}
+
+/// The openings behind the references of `targets`, with whether each is a door.
+fn hand_rows(c: &Core, targets: &[Targets]) -> Vec<(i64, bool)> {
+    let refs = targets.iter().flat_map(|t| match t {
+        Targets::Refs(r) => r.clone(),
+        _ => vec![],
+    });
+    let all = super::hand::openings(&c.ed.model);
+    refs.filter_map(|r| match r.id {
+        super::plan::IdOrNew::Id(id) => all.iter().find(|o| o.0 == id).map(|o| (o.0, o.2)),
+        super::plan::IdOrNew::New(s) => c.plan.slots.get(&s).and_then(|id| all.iter().find(|o| o.0 == *id)).map(|o| (o.0, o.2)),
+    })
+    .collect()
 }
 
 /// `distribute_openings`: copies of a door or window along its wall at equal spacing between

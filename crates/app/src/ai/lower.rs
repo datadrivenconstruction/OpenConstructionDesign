@@ -107,6 +107,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::PlaceRooms { .. } => return Err("automatic rooms have no v1 form yet".into()),
         ToolAct::AuthorScene(_) => return Err("an authored scene has no v1 form yet".into()),
         ToolAct::CreateRoom(_) => return Err("a room build has no v1 form yet".into()),
+        ToolAct::Hand(_) => return Err("a door hand given in words has no v1 form yet".into()),
         ToolAct::FootingsUnderColumns { .. } => {
             return Err("footings under columns have no v1 form yet".into())
         }

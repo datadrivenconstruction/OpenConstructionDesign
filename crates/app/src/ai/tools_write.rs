@@ -761,7 +761,7 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
 fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
     Some(match cat {
         "wall" => &["a", "b", "base_offset", "height", "wall_type", "bulge"],
-        "door" | "window" => &["wall", "along", "centre", "center", "width", "height", "sill"],
+        "door" | "window" => &["wall", "along", "centre", "center", "width", "height", "sill", "hinge", "opens_into"],
         "floor" => &["slab_type", "offset", "outer", "holes"],
         "room" => &["point", "name", "number", "height", "kind"],
         "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
@@ -848,6 +848,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             }
         }
         "door" | "window" => {
+            super::hand::Hand::of(o)?;
             // a library type gives the sizes the item leaves out
             let (w, h, sill) = match o["type"].as_str() {
                 Some(t) => {
@@ -1069,11 +1070,14 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     if let Ok(table) = plan::type_table(word) {
         return super::create_more::create_types(c, a, table, cx);
     }
+    let mut a = a.clone();
+    super::arc_points::expand(&mut a)?;
+    let word = a["cat"].as_str().ok_or("cat must be text")?.to_string();
+    let word = word.as_str();
     if let Some(table) = super::elem_create::kind(word) {
-        return super::elem_create::create(c, a, table, cx);
+        return super::elem_create::create(c, &a, table, cx);
     }
     // a vault's arcs (the barrel tool's arc) are the roof's arcs field, set on the new roof
-    let mut a = a.clone();
     let mut arcs = vec![];
     if norm_cat(word) == Some("roof") {
         for (i, it) in a["items"].as_array_mut().into_iter().flatten().enumerate() {
@@ -1083,13 +1087,15 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
         }
     }
     let a = &a;
+    let before = super::hand::openings(&c.ed.model);
     let (slot0, added, placed, notes) = create_fitted(c, a, cx)?;
+    give_hands(c, a, cx, norm_cat(word).unwrap_or(word), slot0, added.id)?;
     for (i, v) in arcs {
         let set = json!({"title": title_of(a), "ref": format!("roof:n{}", slot0 + i), "name": "arcs", "value": v.to_string()});
         super::elem_tools::elem_set(c, &set, cx).map_err(|e| format!("vault arcs: {e}"))?;
     }
     let n = placed["items"].as_array().map_or(0, Vec::len) as u32;
-    let done = reply(c, &added);
+    let done = super::hand::report_new(&c.ed.model, &before, reply(c, &added));
     let done = super::field_check::warn(done, norm_cat(word).unwrap_or(word), a);
     let done = read_back(c, done, &placed, slot0..slot0 + n);
     let table = match norm_cat(word) {
@@ -1107,6 +1113,32 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     let made: Vec<(String, i64)> =
         (slot0..slot0 + n).filter_map(|s| c.plan.slots.get(&s).map(|id| (table.to_string(), *id))).collect();
     Ok(with_warnings(done, &placement_warnings(&c.ed.model, made)))
+}
+
+/// `hinge` and `opens_into` of door and window items, set on the new openings; words that do
+/// not fit take the openings back.
+fn give_hands(c: &mut Core, a: &J, cx: &CallCx<'_>, cat: &str, slot0: u32, created: u32) -> Result<(), String> {
+    if !matches!(cat, "door" | "window") {
+        return Ok(());
+    }
+    let mut asks = vec![];
+    for (i, item) in a["items"].as_array().into_iter().flatten().enumerate() {
+        if let Some(h) = super::hand::Hand::of(item)? {
+            let one = super::plan::ElRef { cat: cat.into(), id: super::plan::IdOrNew::New(slot0 + i as u32) };
+            asks.push((Targets::Refs(vec![one]), h));
+        }
+    }
+    if asks.is_empty() {
+        return Ok(());
+    }
+    let op = PlanOp::Tool(super::modify_plan::ToolAct::Hand(asks));
+    if let Err(e) = c.add_item(title_of(a), why_of(a), op, cx.actor) {
+        c.plan.items.retain(|i| i.id != created);
+        c.plan.slot_owner.retain(|_, owner| *owner != created);
+        c.replan().map_err(|e| e.to_string())?;
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// Placement findings on new elements, one English line each: a stair running out of its

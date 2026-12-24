@@ -232,6 +232,10 @@ mod create_rest_tests;
 mod create_leader_tests;
 
 #[cfg(test)]
+#[path = "drawing_words_tests.rs"]
+mod drawing_words_tests;
+
+#[cfg(test)]
 #[path = "create_dim_tests.rs"]
 mod create_dim_tests;
 
