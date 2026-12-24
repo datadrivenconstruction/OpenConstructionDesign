@@ -78,19 +78,28 @@ fn walk(j: &mut J) {
         J::Object(o) => {
             let unit = o.get("unit").and_then(J::as_str).map(str::to_owned);
             if let Some(unit) = unit {
-                // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)
-                let put: Vec<(&str, f64, &'static str)> = ["v", "x", "y", "z"]
-                    .into_iter()
-                    .filter_map(|k| {
-                        let x = o.get(k)?.as_f64()?;
-                        let (q, u) = len(x, &unit).or_else(|| angle(x, &unit))?;
-                        Some((k, q, u))
-                    })
-                    .collect();
-                // the unit moves only with a number: `unit` alone (a parameter's) stays as given
-                for (k, q, u) in put {
-                    o.insert(k.into(), J::from(q));
-                    o.insert("unit".into(), J::from(u));
+                let is_len = len(0.0, &unit).is_some();
+                let new_unit = if is_len {
+                    len(0.0, &unit).map(|(_, u)| u)
+                } else {
+                    angle(0.0, &unit).map(|(_, u)| u)
+                };
+                if let Some(new_unit) = new_unit {
+                    // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)
+                    for k in ["v", "x", "y", "z"] {
+                        let Some(x) = o.get(k).and_then(J::as_f64) else {
+                            continue;
+                        };
+                        let q = if is_len {
+                            len(x, &unit)
+                        } else {
+                            angle(x, &unit)
+                        };
+                        if let Some((q, _)) = q {
+                            o.insert(k.into(), J::from(q));
+                        }
+                    }
+                    o.insert("unit".into(), J::from(new_unit));
                 }
             }
             o.values_mut().for_each(walk);
