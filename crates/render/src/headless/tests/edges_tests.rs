@@ -211,3 +211,113 @@ fn edges_left_out_on_a_software_adapter_change_no_pixel() {
         assert_eq!(n, 0, "at {k} of the fit distance");
     }
 }
+
+thread_local! {
+    /// Probe: (dark theme, section cut) of the frames of `Views`.
+    pub(super) static LOOK: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
+}
+
+/// A box, or with `sides` > 4 a prism, of size `size` about the origin.
+fn prism(size: Vec3, sides: usize) -> SceneMesh {
+    let h = size * 0.5;
+    let stretch = if sides == 4 { std::f32::consts::SQRT_2 } else { 1.0 };
+    let mut positions = vec![];
+    for z in [-h.z, h.z] {
+        for k in 0..sides {
+            let a = (k as f32 + 0.5) / sides as f32 * std::f32::consts::TAU;
+            positions.push([a.cos() * h.x * stretch, a.sin() * h.y * stretch, z]);
+        }
+    }
+    let n = sides as u32;
+    let mut triangles = vec![];
+    for k in 0..n {
+        let j = (k + 1) % n;
+        triangles.push([k, j, n + j]);
+        triangles.push([k, n + j, n + k]);
+    }
+    for k in 1..n - 1 {
+        triangles.push([0, k + 1, k]);
+        triangles.push([n, n + k, n + k + 1]);
+    }
+    SceneMesh { element: 0, tag: 0, positions, triangles }
+}
+
+/// Probe, never merged: small repeated parts standing free against the background, with every
+/// edge line and with the software adapter's limit.
+#[test]
+fn probe_edge_parts() {
+    use crate::chunks::{Inst, Instanced, PROBE_PRIMS, SOFT_INST_EDGE_PX};
+    use std::sync::atomic::Ordering::Relaxed;
+    let out = std::path::PathBuf::from(std::env::var_os("DDC_PROBE_OUT").expect("DDC_PROBE_OUT"));
+    std::fs::create_dir_all(&out).unwrap();
+    let mut element = 0;
+    let mut group = |key: u64, mesh: SceneMesh, at: &[Vec3]| {
+        let inst = at.iter().map(|p| {
+            element += 1;
+            Inst { m: glam::Mat4::from_translation(*p), element }
+        });
+        Instanced::new(key, std::sync::Arc::new(mesh), inst.collect())
+    };
+    // rows run 200 m away from the camera: parts cross the limit along the depth
+    let (mut posts, mut rails, mut bolts, mut lamps) = (vec![], vec![], vec![], vec![]);
+    for row in 0..5 {
+        let x = row as f32 * 6.0 - 12.0;
+        for k in 0..160 {
+            let y = k as f32 * 1.25 - 100.0;
+            posts.push(Vec3::new(x, y, 6.55));
+            rails.push(Vec3::new(x, y + 0.625, 7.12));
+            for b in 0..4 {
+                bolts.push(Vec3::new(x + 0.08, y + b as f32 * 0.3, 6.03));
+            }
+            if k % 3 == 0 {
+                lamps.push(Vec3::new(x + 2.0, y, 11.0));
+            }
+        }
+    }
+    let groups = vec![
+        group(1, prism(Vec3::new(0.06, 0.06, 1.1), 4), &posts),
+        group(2, prism(Vec3::new(0.05, 1.25, 0.04), 4), &rails),
+        group(3, prism(Vec3::new(0.05, 0.05, 0.04), 6), &bolts),
+        group(4, prism(Vec3::new(0.6, 0.18, 0.09), 4), &lamps),
+    ];
+    let s = Scene::new(vec![]).with_instanced(groups);
+    let Ok(mut v) = Views::new(&s, 1, (1600, 900)) else { panic!("no picture") };
+    v.r.redraw_at_rest = true;
+    v.fx = Some(fx(true, true));
+    for dark in [false, true] {
+        for cut in [false, true] {
+            for distance in [14.0f32, 90.0, 420.0] {
+                LOOK.set((dark, cut));
+                let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 8.0), yaw: -std::f32::consts::FRAC_PI_2 + 0.25, pitch: 0.06, distance, ..Default::default() };
+                let mut frame = |px: f32| {
+                    v.r.chunks.inst_edge_px = px;
+                    for _ in 0..2 {
+                        v.frame(std::slice::from_ref(&cam));
+                    }
+                    PROBE_PRIMS.store(0, Relaxed);
+                    let p = v.frame(std::slice::from_ref(&cam)).remove(0);
+                    (p, PROBE_PRIMS.load(Relaxed))
+                };
+                let (all, n_all) = frame(0.0);
+                let (again, _) = frame(0.0);
+                let (few, n_few) = frame(SOFT_INST_EDGE_PX);
+                let delta = |a: &[u8], b: &[u8]| {
+                    a.chunks(4).zip(b.chunks(4)).map(|(x, y)| (0..3).map(|c| x[c].abs_diff(y[c])).max().unwrap()).collect::<Vec<u8>>()
+                };
+                let d = delta(&all, &few);
+                let n = d.iter().filter(|v| **v > 0).count();
+                let over8 = d.iter().filter(|v| **v > 8).count();
+                let name = format!("{}_{}_{}", if dark { "dark" } else { "white" }, if cut { "cut" } else { "whole" }, distance);
+                eprintln!(
+                    "PROBE parts {name}: lines {n_all} -> {n_few}; {n} px differ, greatest {} levels, {over8} by more than 8; control {} px",
+                    d.iter().max().unwrap(),
+                    delta(&all, &again).iter().filter(|v| **v > 0).count()
+                );
+                std::fs::write(out.join(format!("{name}_all.rgba")), &all).unwrap();
+                if n > 0 {
+                    std::fs::write(out.join(format!("{name}_few.rgba")), &few).unwrap();
+                }
+            }
+        }
+    }
+}

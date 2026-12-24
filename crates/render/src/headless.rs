@@ -684,6 +684,11 @@ mod tests {
                 if let Some(p) = self.sky {
                     u = u.with_sky_preset(p).with_painted_sky(true);
                 }
+                let (dark, cut) = edges_tests::LOOK.get();
+                u = if dark { u.with_sky([46, 50, 58], [24, 26, 30]) } else { u.with_sky([232, 238, 246], [255, 255, 255]) };
+                if cut {
+                    u = u.with_clip(Some(Aabb { min: Vec3::new(-500.0, -500.0, -10.0), max: Vec3::new(3.0, 500.0, 500.0) }));
+                }
                 let mut enc = self.device.create_command_encoder(&Default::default());
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
@@ -709,7 +714,7 @@ mod tests {
                             view: cv,
                             resolve_target: None,
                             ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                load: wgpu::LoadOp::Clear(if edges_tests::LOOK.get().0 { wgpu::Color { r: 0.013, g: 0.015, b: 0.019, a: 1.0 } } else { wgpu::Color::WHITE }),
                                 store: wgpu::StoreOp::Store,
                             },
                         })],

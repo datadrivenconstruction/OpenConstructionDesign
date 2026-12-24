@@ -2755,6 +2755,7 @@ impl Chunks {
                 }
                 (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
                     pass.set_vertex_buffer(1, b.slice(..));
+                    PROBE_PRIMS.fetch_add(u64::from(l.lines.count / 2) * u64::from(*k), std::sync::atomic::Ordering::Relaxed);
                     n += l.lines.draw(pass, 0..*k);
                 }
                 _ => {}
@@ -3402,3 +3403,5 @@ mod crease_tests {
         assert!(is_crease(&[side_a, Vec3::Z, cap_a, cap_b]), "a real corner beside the joint");
     }
 }
+
+pub static PROBE_PRIMS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
