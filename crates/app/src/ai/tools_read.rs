@@ -245,12 +245,13 @@ fn list_levels(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(o.finish().into())
 }
 
-/// Stored gravity loads element by element, with who set each and the tonnes per load case.
+
 /// Two decimals, as the load cases window and the write card say it.
 fn tonnes(force: f64) -> J {
     fmt::num((force / 9806.65 * 100.0).round() / 100.0)
 }
 
+/// Stored gravity loads element by element, with who set each and the tonnes per load case.
 fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let wanted: Option<Vec<(String, i64)>> = a["elements"].as_array().map(|refs| {
         refs.iter()
