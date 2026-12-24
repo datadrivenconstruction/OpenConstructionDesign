@@ -259,9 +259,12 @@ impl Viewport {
 
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
     pub fn show(&mut self, ui: &mut egui::Ui, scene: &Scene) -> Option<Option<u32>> {
-        if self.boxed.begin_frame() {
-            ui.ctx().request_repaint();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let why: Vec<String> = ui.ctx().repaint_causes().iter().map(|c| c.to_string()).collect();
+            web_sys::console::log_1(&format!("why: {}", why.join("; ")).into());
         }
+        self.boxed.begin_frame();
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
         let screen = ui.ctx().screen_rect();
@@ -504,7 +507,9 @@ impl Viewport {
         self.nav.deco.wake = Some(ui.ctx().clone());
         // and so does the renderer's queue; set here, not by the host: the browser has no `main`
         let waker = ui.ctx().clone();
-        ddc_render::perf::set_waker(move || waker.request_repaint());
+        ddc_render::perf::set_waker(move || {
+            let _ = &waker;
+        });
         let stats = ddc_render::perf::published();
         let input = jumped || resp.dragged() || ui.input(|i| !i.events.is_empty());
         let wants = crate::view3d::settle::Wants {
@@ -517,6 +522,8 @@ impl Viewport {
             .settle
             .next(now, input, scene.serial(), progress, wants)
         {
+            #[cfg(target_arch = "wasm32")]
+            web_sys::console::log_1(&format!("why: settle after {d:?}").into());
             ui.ctx().request_repaint_after(d);
         }
         crate::video_badge::note_canvas(ui.ctx(), rect);
@@ -932,8 +939,6 @@ fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
     let at = rect.left_bottom() + Vec2::new(10.0, -10.0);
     let font = ddc_ui::theme::of(ui.ctx()).font(ddc_ui::theme::Role::CanvasLabel);
     ui.painter_at(rect).text(at, egui::Align2::LEFT_BOTTOM, text, font, ui.visuals().weak_text_color());
-    // the frame that empties the queue asks for nothing: one more takes the line away
-    ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
 }
 
 #[cfg(test)]
