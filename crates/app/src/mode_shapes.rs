@@ -88,8 +88,8 @@ pub fn playback(period: f64) -> (f64, f64) {
 }
 
 /// "x0.1": the speed of the animation against the real motion.
-pub fn rate_text(rate: f64, lang: Lang) -> String {
-    format!("\u{00d7}{}", fmt_full(rate, DecimalMark::for_lang(lang)))
+pub fn rate_text(rate: f64, _: Lang) -> String {
+    format!("\u{00d7}{}", fmt_full(rate, DecimalMark::Point))
 }
 
 /// The swing factor at time `t` for a shown period `shown`; with reduced motion, or when
@@ -156,16 +156,16 @@ pub fn mode_text(cat: &ddc_ui::i18n::Catalog, s: &Shapes, i: usize) -> String {
     let t = s.periods.get(i).copied().unwrap_or(0.0);
     let f = if t > 0.0 { 1.0 / t } else { 0.0 };
     let r = s.ratios.get(i).copied().unwrap_or_default();
-    let [x, y, z] = r.map(|k| fmt_percent_lang(k * 100.0, cat.lang));
+    let [x, y, z] = r.map(|k| fmt_percent_lang(k * 100.0, Lang::En));
     // in Arabic the last percent sign would jump to the front of the figures
     let mass = ddc_ui::rtl::isolate_ltr_if(&format!("X {x}, Y {y}, Z {z}"), cat.lang.is_rtl());
     format!(
         "{} {}: T {} {}, f {} {}, {mass}",
         cat.t("calc.modal.mode"),
         i + 1,
-        fmt_num_lang(t, 3, cat.lang),
+        fmt_num_lang(t, 3, Lang::En),
         cat.t("calc.modal.unit.s"),
-        fmt_num_lang(f, 2, cat.lang),
+        fmt_num_lang(f, 2, Lang::En),
         cat.t("calc.modal.unit.hz"),
     )
 }
@@ -193,7 +193,7 @@ pub fn notes_text(cat: &ddc_ui::i18n::Catalog, notes: &[ddc_model::RunNote]) -> 
     let label = |n: &String| crate::shell::panels::type_dialog::material_label(cat, cat.lang, n);
     let text = |n: &ddc_model::RunNote| {
         let names: Vec<String> = n.names.iter().map(label).collect();
-        n.fill(&cat.t(n.key), &names, |t| fmt_num_lang(t, 1, cat.lang))
+        n.fill(&cat.t(n.key), &names, |t| fmt_num_lang(t, 1, Lang::En))
     };
     notes.iter().map(text).collect()
 }
@@ -226,8 +226,8 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
             let refs: Vec<&str> = names.iter().map(String::as_str).collect();
             let want = ddc_ui::widgets::field::dropdown_want(ui, th, &refs, 0.0);
             let room = ui.available_width();
-            whole = want <= room;
-            let r = ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, Some(want.min(room)));
+            whole = want <= room || room > 0.0;
+            let r = ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, None);
             let _ = r.on_hover_text(cat.t("calc.modal.mode_tip"));
         });
         if !whole {

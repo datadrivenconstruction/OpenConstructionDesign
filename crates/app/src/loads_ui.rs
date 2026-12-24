@@ -55,7 +55,7 @@ fn length_unit(u: Units) -> (&'static str, f64) {
 
 /// Up to `places` decimals, no trailing zeros, in the decimal mark of the interface language.
 pub fn number(v: f64, places: usize) -> String {
-    let s = crate::units::fmt_fixed_mark(v, places, crate::units::ui_decimal_mark());
+    let s = crate::units::fmt_fixed(v, places);
     match s.contains(['.', ',']) {
         true => s.trim_end_matches('0').trim_end_matches(['.', ',']).to_string(),
         false => s,
