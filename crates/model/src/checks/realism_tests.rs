@@ -683,3 +683,12 @@ fn fittings_and_machine_parts_are_not_frame_members() {
     m.add_solid(&solid(l, "S355", form)).unwrap();
     assert_eq!(left_over(&m, &[K_BENT, K_RADIUS]), Vec::<String>::new());
 }
+
+#[test]
+fn a_thin_fitting_is_buildable_and_a_thin_building_part_is_not() {
+    let mk = |size: f64, thick: f64| one(|i| i.parts.push(part(1, [0.0, 0.0, 0.0, size, size, thick], thick)));
+    assert_eq!(count(&mk(0.08, 0.0015), K_TINY), 0, "a circlip");
+    assert_eq!(count(&mk(0.7, 0.001), K_TINY), 0, "a gasket");
+    assert_eq!(count(&mk(0.08, 0.0002), K_TINY), 1, "thinner than any stock");
+    assert_eq!(count(&mk(2.0, 0.003), K_TINY), 1, "a building part");
+}
