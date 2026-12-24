@@ -490,13 +490,28 @@ fn scoped_title(ed: &Editor, c: Cat, scope: &schedule::Scope, lang: Lang) -> Str
     }
 }
 
+/// The levels of a placed key that names none. Components list the building: in one level's list
+/// a furnished upper floor printed as a bare header.
+fn placed_default(ed: &Editor, c: Cat) -> schedule::Scope {
+    match c {
+        Cat::Components => schedule::Scope::Building,
+        _ => schedule::Scope::unsaid(ed, c),
+    }
+}
+
 /// A category schedule as printed, and the one it is printed from.
 fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)> {
     let (base, scope) = schedule::split_scope(key);
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
-    let scope = scope.unwrap_or_else(|| schedule::Scope::unsaid(ed, c));
+    let bare = scope.is_none();
+    let mut scope = scope.unwrap_or_else(|| placed_default(ed, c));
     let mut tb = schedule::build_scope(ed, c, lang, &scope);
+    // the level open (level 1 in a batch export) must not leave a placed table without rows
+    if bare && tb.rows.is_empty() && c.of_level() {
+        scope = schedule::Scope::Building;
+        tb = schedule::build_scope(ed, c, lang, &scope);
+    }
     on_paper(&mut tb);
     let t = io::Table {
         title: scoped_title(ed, c, &scope, lang),
@@ -1035,7 +1050,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
     }
     let (base, scope) = schedule::split_scope(key);
     if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base) {
-        let scope = scope.unwrap_or_else(|| schedule::Scope::unsaid(ed, c));
+        let scope = scope.unwrap_or_else(|| placed_default(ed, c));
         return scoped_title(ed, c, &scope, crate::flag_lang(ru));
     }
     let list = msg(ru, "sheets.item.sheet_list", &[]);
@@ -2396,7 +2411,7 @@ fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
     let lang = crate::flag_lang(ru);
     let (scope, words) = match Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) {
         Some(c) => {
-            let s = scope.unwrap_or_else(|| Scope::unsaid(ed, c));
+            let s = scope.unwrap_or_else(|| placed_default(ed, c));
             let words = s.words(ed, lang);
             (s, words)
         }

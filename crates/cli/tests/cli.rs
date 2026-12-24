@@ -1439,3 +1439,53 @@ fn material_pictures_are_set_and_listed_without_the_window() {
     assert_ne!(ddc(&["material", s(&ddc_file), "--tone-size", "5"]).status.code(), Some(0), "no name");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// The binary's own path to every sheet file: a placed schedule must arrive with its rows, and a
+/// "components" key that names no level (projects made before keys did) lists all levels.
+#[cfg(feature = "ai")]
+#[test]
+fn sheet_files_of_the_binary_carry_the_rows_of_a_placed_schedule() {
+    use ddc_io::attach::{extract, Kind};
+    let d = tmp("sheet-tables");
+    let mut m = Model::open(":memory:").unwrap();
+    let ground = m.add_level("L0", 0.0).unwrap();
+    let upper = m.add_level("L1", 3.0).unwrap();
+    for (name, level) in [("LowUnit", ground), ("TallUnit", upper)] {
+        let def = format!(
+            "family {name}\ncategory furniture\nhost none\ntype \"P\"\n\
+             extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm)\n"
+        );
+        let fam = m.load_family(&def).unwrap();
+        let ct = m.comp_types(fam).unwrap()[0].0;
+        m.add_component(&ddc_model::CompSpec::at(level, ct, 1.0, 1.0)).unwrap();
+    }
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-901", "Furniture")).unwrap();
+    let place = ddc_model::SchedulePlace { sheet, schedule: "components".into(), pos: (20.0, 250.0) };
+    m.add_schedule_place(&place).unwrap();
+    let project = d.join("p.ddc");
+    m.save_project_to(&project, &mut |_, _| Ok(())).unwrap();
+    let (pdf, svg, dwg) = (d.join("a.pdf"), d.join("a.svg"), d.join("a.dwg"));
+    let o = ddc(&["open", s(&project), "--export", "pdf", s(&pdf), "--export", "svg", s(&svg), "--export", "dwg", s(&dwg)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+
+    let in_pdf = extract(Kind::Pdf, &std::fs::read(&pdf).unwrap()).unwrap().pages.join("\n");
+    let in_svg = std::fs::read_to_string(&svg).unwrap();
+    let doc = ddc_io::dwg::read_bytes(&std::fs::read(&dwg).unwrap()).unwrap();
+    let in_dwg: Vec<String> = doc
+        .blocks
+        .iter()
+        .flat_map(|b| &b.entities)
+        .chain(&doc.entities)
+        .filter_map(|e| match e {
+            ddc_io::dxf::Entity::Text(t) => Some(ddc_io::dxf::text::decode_unicode(&t.text)),
+            _ => None,
+        })
+        .collect();
+    let in_dwg = in_dwg.join("\n");
+    for (file, text) in [("pdf", &in_pdf), ("svg", &in_svg), ("dwg", &in_dwg)] {
+        for row in ["LowUnit", "TallUnit"] {
+            assert!(text.contains(row), "{file}: no row of {row} in {text}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
