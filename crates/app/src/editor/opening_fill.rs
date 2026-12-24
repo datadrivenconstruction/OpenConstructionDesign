@@ -30,7 +30,7 @@ pub fn finish_rgb(material: &str) -> Option<[u8; 3]> {
     } else if has(&["cladding", "\u{43e}\u{431}\u{43b}\u{438}\u{446}\u{43e}\u{432}"]) {
         [0x6e, 0x73, 0x7a]
     } else if has(&["roofing", "membrane", "\u{43a}\u{440}\u{43e}\u{432}\u{43b}", "\u{43c}\u{435}\u{43c}\u{431}\u{440}\u{430}\u{43d}"]) {
-        [0x5c, 0x5f, 0x64]
+        [0x8a, 0x8e, 0x95]
     } else if has(&["timber", "wood", "\u{434}\u{435}\u{440}\u{435}\u{432}"]) {
         [0xa8, 0x7c, 0x55]
     } else {
@@ -222,5 +222,16 @@ mod tests {
         b.along = 3.5;
         let (t2, p2) = opening_type(&wall(), &b, &r).unwrap();
         assert!(std::sync::Arc::ptr_eq(&first, &cache::opening(&t2, &p2, Lod::Fine, &r)));
+    }
+
+    /// A finish colour is shaded and tone mapped: below this it reads as black in shadow.
+    #[test]
+    fn default_finish_colours_read_in_shade() {
+        let lin = |c: u8| (f64::from(c) / 255.0).powf(2.2);
+        for m in ["roofing", "membrane", "render", "brick", "cladding", "timber"] {
+            let [r, g, b] = finish_rgb(m).unwrap();
+            let y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+            assert!(y > 0.15, "{m}: {y:.3}");
+        }
     }
 }

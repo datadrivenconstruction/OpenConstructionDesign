@@ -16,6 +16,7 @@ struct U {
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
     cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27); below 0: a ghost of that opacity
     room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w share (0 outdoors); per pane (centre, area), (normal, 0)
+    paint: array<vec4<u32>, 16>, // flat-style colour + 1 of each texture layer, four a row
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
     post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky, 4 reflections, 8 reflections read the frame before; y: bloom share, z: accumulation sample, w: sun radius
     csm: array<mat4x4<f32>, 3>, // sun cascades near to far (`cascades.rs`)

@@ -205,6 +205,13 @@ listens on `127.0.0.1:47621` only, with a token you can revoke in one click.
 An agent works on a draft and asks you to apply it. `/mcp?tools=core` offers a short list of ten
 tools that reaches all the others. More: [AI assistant](docs/user/ai-assistant.md).
 
+**Editor closed:** the client starts `ddc` itself; `ddc guide` prints the steps for the agent.
+
+```json
+{ "mcpServers": { "ddc": {
+    "command": "ddc", "args": ["mcp", "stdio", "--compact", "--out", "house.ddc"] } } }
+```
+
 **No window:** make four walls with the same tools. Save this as `walls.json`:
 
 ```json

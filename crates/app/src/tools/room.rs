@@ -14,7 +14,7 @@ use ddc_model::{Error, Model, RoomSpec};
 use ddc_ui::i18n::Catalog;
 use egui::{self, Color32, Pos2, Stroke};
 
-fn numbers(m: &Model, level: i64) -> Result<Vec<String>, Error> {
+pub(crate) fn numbers(m: &Model, level: i64) -> Result<Vec<String>, Error> {
     let used: Vec<String> = m
         .sql()
         .prepare("SELECT number FROM room WHERE level=?1")?
@@ -24,7 +24,7 @@ fn numbers(m: &Model, level: i64) -> Result<Vec<String>, Error> {
 }
 
 /// First free positive integer among `used`, counting up from `used.len() + 1`.
-fn next_free(used: &[String]) -> String {
+pub(crate) fn next_free(used: &[String]) -> String {
     let mut n = used.len() + 1;
     while used.iter().any(|u| u.trim() == n.to_string()) {
         n += 1;

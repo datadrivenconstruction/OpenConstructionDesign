@@ -786,7 +786,13 @@ fn refuse_unknown_fields(cat: &str, o: &J) -> Result<(), String> {
     let mut all: Vec<&str> = known.to_vec();
     all.extend(["level", "type"]);
     if let Some(k) = m.keys().find(|k| !all.contains(&k.as_str())) {
-        let near = ddc_ai::schema::closest_name(k, &all).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
+        let near = match ddc_ai::schema::closest_name(k, &all) {
+            _ if super::tools_read::is_edit_field(cat, k) => {
+                format!("{k} is set after creation: update_elements {{\"title\": \"Set {k}\", \"target\": {{\"refs\": [\"{cat}:ID\"]}}, \"set\": {{\"{k}\": value}}}}; ")
+            }
+            Some(n) => format!("did you mean {n}? "),
+            None => String::new(),
+        };
         return Err(format!(
             "unknown field {} for a {cat}: {near}{cat} takes {} (describe_category {cat})",
             fmt::clip(k, 40),
@@ -969,19 +975,21 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             let top_level = level_of(c, o, "top_level", dl)?;
             let origin = p2(&o["origin"], "origin")?;
             let angle = f(o, "angle", 0.0)?.to_radians();
-            if o["shape"].is_null() {
+            let plain = ["shape", "width", "max_riser", "landing", "top_offset"].iter().all(|k| o[*k].is_null());
+            if plain {
                 NewElem::Stair { level, top_level, origin, angle }
             } else {
+                let (width, max_riser, landing) = stair_sizes(&c.ed.model, (level, top_level, origin, angle), o)?;
                 NewElem::GenStair {
                     level,
                     top_level,
                     top_offset: f(o, "top_offset", 0.0)?,
                     origin,
                     angle,
-                    shape: stair_shape(o)?,
-                    width: f(o, "width", 1.2)?,
-                    max_riser: f(o, "max_riser", 0.18)?,
-                    landing: f(o, "landing", 1.2)?,
+                    shape: if o["shape"].is_null() { ddc_model::StairShape::Straight } else { stair_shape(o)? },
+                    width,
+                    max_riser,
+                    landing,
                 }
             }
         }
@@ -1195,7 +1203,7 @@ fn place_fitted(
                 o["level"] = a["level"].clone();
             }
             let one = || -> Result<_, String> { Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?)) };
-            one().map_err(|e| if list.len() > 1 { of_item(i, &e) } else { e })
+            one().map_err(|e| as_invalid(if list.len() > 1 { of_item(i, &e) } else { e }))
         })
         .collect::<Result<Vec<_>, String>>()?
         .into_iter()
@@ -1225,6 +1233,25 @@ fn place_fitted(
     let lib = if lib.iter().any(Option::is_some) { lib } else { vec![] };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib }, cx.actor)?;
     Ok((slot0, added_of(added, created), placed, notes))
+}
+
+/// Width, riser and landing of a stair: what is left out is what the project's country gives.
+fn stair_sizes(
+    m: &ddc_model::Model,
+    (level, top, origin, angle): (i64, i64, (f64, f64), f64),
+    o: &J,
+) -> Result<(f64, f64, f64), String> {
+    let d = m.country_stair(level, top, origin, angle);
+    Ok((f(o, "width", d.width)?, f(o, "max_riser", d.max_riser)?, f(o, "landing", d.landing)?))
+}
+
+/// An item that could not be read is `invalid_args`, unless the text already names a code or refusal.
+fn as_invalid(e: String) -> String {
+    let coded = e.split_once(": ").is_some_and(|(head, _)| ErrorCode::parse(head).is_some());
+    if coded || e.starts_with(ddc_ai::refusal::WIRE_PREFIX) {
+        return e;
+    }
+    CmdError::wire(ErrorCode::InvalidArgs, e)
 }
 
 /// `e` with the item it is about, after its code if it names one.
@@ -3199,5 +3226,50 @@ mod tests {
         let note = v["note"].as_str().unwrap_or_default();
         assert!(note.contains("Save") && !note.contains("Apply to"), "{note}");
         assert_ne!(v["note"], json!(crate::ai::session::AWAITING_APPLY));
+    }
+}
+
+#[cfg(test)]
+mod described_fields_tests {
+    /// What `describe_category` lists for creating is what `create_elements` takes.
+    #[test]
+    fn every_described_create_field_is_accepted() {
+        let cats = ["wall", "door", "window", "floor", "room", "column", "beam", "comp", "ceiling", "roof", "stair", "mep", "curtain"];
+        for cat in cats {
+            let described = super::super::tools_read::category_fields(cat).unwrap();
+            for line in described["create"].as_array().unwrap() {
+                let name = line.as_str().unwrap().split([' ', ':', ',']).next().unwrap();
+                let item = serde_json::json!({ name: 1 });
+                assert!(super::refuse_unknown_fields(cat, &item).is_ok(), "{cat}: {name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_code_the_item_names_stays_in_front() {
+        assert_eq!(super::as_invalid("not_found: no level".into()), "not_found: no level");
+        assert_eq!(super::as_invalid("width: not a number".into()), "invalid_args: width: not a number");
+    }
+
+    /// A word inside a note of an edit list is not a field of the element.
+    #[test]
+    fn edit_fields_are_the_listed_ones() {
+        use super::super::tools_read::is_edit_field;
+        assert!(is_edit_field("stair", "width"));
+        assert!(is_edit_field("door", "sill"));
+        assert!(is_edit_field("mep", "link_end"), "the second field of \"x and y\"");
+        assert!(!is_edit_field("roof", "width"));
+        assert!(!is_edit_field("floor", "x"));
+    }
+
+    #[test]
+    fn a_stair_given_only_its_width_keeps_the_countrys_riser() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        assert!(m.set_project_country("at").unwrap());
+        m.set_country_value("stair.riser_max", Some(ddc_model::country_profile::Val::Num(0.16))).unwrap();
+        let d = m.country_stair(1, 2, (0.0, 0.0), 0.0);
+        assert!(d.max_riser < 0.18, "{}", d.max_riser);
+        let (w, riser, _) = super::stair_sizes(&m, (1, 2, (0.0, 0.0), 0.0), &serde_json::json!({"width": 1.0})).unwrap();
+        assert_eq!((w, riser), (1.0, d.max_riser));
     }
 }

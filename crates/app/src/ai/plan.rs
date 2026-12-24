@@ -2645,7 +2645,14 @@ pub(super) fn resolve_group(
             } => rooms.push(RoomSpec {
                 level: *level,
                 name: name.clone(),
-                number: number.clone(),
+                number: match number.trim() {
+                    "" => {
+                        let mut used = crate::tools::room::numbers(&cx.ed.model, *level).map_err(|e| PlanError(e.to_string()))?;
+                        used.extend(rooms.iter().filter(|r: &&RoomSpec| r.level == *level).map(|r| r.number.clone()));
+                        crate::tools::room::next_free(&used)
+                    }
+                    _ => number.clone(),
+                },
                 point: *point,
                 height: *height,
             }),
