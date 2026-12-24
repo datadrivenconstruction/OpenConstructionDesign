@@ -371,6 +371,17 @@ fn two_stated_pairs_that_meet_at_one_point_stay_two_pairs() {
     assert_eq!(count_ends_at_point(&cut), 2, "two connections at the point as before");
     m.undo().unwrap();
 
+    // pulled 5 cm off by hand: no connection any more, the other pair is as it was
+    let north = *runs.iter().find(|r| m.mep_run(**r).unwrap().points.iter().any(|p| p.1 > 1.0)).unwrap();
+    let mut spec = m.mep_run(north).unwrap();
+    spec.points.iter_mut().for_each(|p| p.1 += 0.05);
+    m.update_mep_run(north, &spec).unwrap();
+    let off = stated_pairs(&export(&m));
+    assert_eq!(off.len(), 1, "{off:?}");
+    assert!(stated.contains(&off[0]), "{off:?}");
+    m.undo().unwrap();
+    assert_eq!(stated_pairs(&export(&m)), stated);
+
     // a partner that is gone leaves no connection, least of all one to another pipe
     m.delete_mep_run(west).unwrap();
     let left = stated_pairs(&export(&m));

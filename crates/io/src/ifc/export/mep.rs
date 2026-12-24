@@ -742,10 +742,9 @@ pub(super) fn finish(
 type RunEnd = (i64, u8);
 
 /// Pairs of run ends an imported file connects with no fitting between them, as it states them.
-/// An end whose partner is gone or was moved away is in no pair.
+/// An end whose partner is gone or was moved away is in no pair: they meet as when imported.
 fn open_links(model: &Model) -> Result<Vec<(RunEnd, RunEnd)>, String> {
-    // the reader takes a port up to 5 cm from the end it is at
-    const MEET: f64 = 0.1;
+    const MEET: f64 = 1e-3;
     let e = |x: rusqlite::Error| x.to_string();
     let mut st = model
         .sql()
