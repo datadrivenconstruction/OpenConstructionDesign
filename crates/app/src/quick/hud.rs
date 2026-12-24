@@ -1185,6 +1185,7 @@ mod tests {
             .iter()
             .filter(|f| match f.edit {
                 Some(_) => !typed.contains(&f.key.trim_start_matches("quick.hud.")),
+                None if typed.contains(&f.key.trim_start_matches("quick.hud.")) => false,
                 None => !drawn(&a.sh.cat.t(f.key)),
             })
             .map(|f| f.key)

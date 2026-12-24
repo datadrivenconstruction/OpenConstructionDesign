@@ -61,37 +61,64 @@ fn texts(shape: &egui::Shape, out: &mut Vec<String>) {
     }
 }
 
+/// The raw words drawn with `table` selected, in Russian; `planted` is painted over the app as
+/// a label that leaked would be.
+fn raw_over(table: &str, sel: Sel, planted: Option<&str>) -> Vec<String> {
+    let mut bad = vec![];
+    crate::with_test_locale(Lang::Ru, || {
+        let mut fx = fixture();
+        fx.ed.set_mode(crate::wall_tool::Mode::Select);
+        fx.ed.selection = vec![sel];
+        let mut app = EditorApp::new(fx.ed, None, "test".into());
+        app.prefs.start_screen = false;
+        app.prefs.onboarded = true;
+        app.prefs.props_open = true;
+        app.prefs.ctx_bar = "full".into();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        for i in 0..8u32 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0))),
+                time: Some(1.0 + f64::from(i) * 0.1),
+                ..Default::default()
+            };
+            let out = ctx.run(input, |c| {
+                app.ui(c, None);
+                if let Some(word) = planted {
+                    egui::Area::new(egui::Id::new("planted")).show(c, |ui| ui.label(word));
+                }
+            });
+            if i == 7 {
+                let mut seen = vec![];
+                out.shapes.iter().for_each(|c| texts(&c.shape, &mut seen));
+                bad.extend(seen.into_iter().filter(|t| raw(t)).map(|t| format!("{table}: {t}")));
+            }
+        }
+    });
+    bad
+}
+
 #[test]
 fn nothing_drawn_over_a_selected_element_is_a_raw_word() {
     let kinds: Vec<(String, i64)> = fixture().ids.iter().map(|(t, id)| (t.to_string(), *id)).collect();
     let mut bad = vec![];
+    let mut drawn = vec![];
     for (table, id) in kinds {
         let Some(sel) = crate::clip_tools::sel_of(&table, id) else { continue };
-        crate::with_test_locale(Lang::Ru, || {
-            let mut fx = fixture();
-            fx.ed.set_mode(crate::wall_tool::Mode::Select);
-            fx.ed.selection = vec![sel];
-            let mut app = EditorApp::new(fx.ed, None, "test".into());
-            app.prefs.start_screen = false;
-            app.prefs.onboarded = true;
-            app.prefs.props_open = true;
-            app.prefs.ctx_bar = "full".into();
-            let ctx = egui::Context::default();
-            ddc_ui::theme::install_fonts(&ctx);
-            let mut seen = vec![];
-            for i in 0..8u32 {
-                let input = egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0))),
-                    time: Some(1.0 + f64::from(i) * 0.1),
-                    ..Default::default()
-                };
-                let out = ctx.run(input, |c| app.ui(c, None));
-                if i == 7 {
-                    out.shapes.iter().for_each(|c| texts(&c.shape, &mut seen));
-                }
-            }
-            bad.extend(seen.into_iter().filter(|t| raw(t)).map(|t| format!("{table}: {t}")));
-        });
+        bad.extend(raw_over(&table, sel, None));
+        drawn.push(table);
     }
+    assert!(["wall", "grid"].iter().all(|k| drawn.iter().any(|t| t == k)), "not drawn: {drawn:?}");
     assert!(bad.is_empty(), "raw words on screen: {bad:?}");
+}
+
+/// The check above is able to fail: a table name or an API word on screen is reported.
+#[test]
+fn a_planted_raw_word_is_reported() {
+    let fx = fixture();
+    for (table, word) in [("grid", "grid"), ("wall", "center")] {
+        let sel = crate::clip_tools::sel_of(table, fx.ids[table]).unwrap();
+        let bad = raw_over(table, sel, Some(word));
+        assert!(bad.contains(&format!("{table}: {word}")), "{word} planted, {bad:?}");
+    }
 }

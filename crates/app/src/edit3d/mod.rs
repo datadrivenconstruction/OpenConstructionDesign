@@ -1495,12 +1495,8 @@ impl Edit3d {
                             self.body = Some(BodyDrag { press: p, live: false });
                             self.typing = None;
                         }
-                        // a drag from an element that is not selected neither selects nor moves;
-                        // with Ctrl or Shift it frames from there
-                        None if hit.is_none() || mods.ctrl || mods.shift || self.tool == Tool::Box => {
-                            self.drag = Some(Drag3::Box { from: p })
-                        }
-                        None => {}
+                        // from an element that is not selected the drag frames as from empty space
+                        None => self.drag = Some(Drag3::Box { from: p }),
                     }
                 }
             }

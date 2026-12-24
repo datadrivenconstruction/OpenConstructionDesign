@@ -66,6 +66,9 @@ pub fn field_id(name: &str) -> egui::Id {
 }
 
 fn label_of(name: &str) -> String {
+    if name == ce::LENGTH {
+        return tr("quick.hud.length", &[]);
+    }
     tr(&format!("click.f.{name}"), &[])
 }
 
@@ -138,6 +141,9 @@ impl Bar {
 /// Steps for `name` typed as `text` over the selection, or why the text is refused.
 fn steps_for(app: &EditorApp, bar: &Bar, f: &Field, text: &str) -> Result<Vec<crate::ai::modify_plan::ToolStep>, String> {
     let v = ce::to_si(f.kind, text, app.ed.tool.units)?;
+    if f.name == ce::LENGTH && !ddc_model::num_text::parse_stored(&v).is_some_and(|v| v > 1e-6) {
+        return Err(tr("click.err.number", &[]));
+    }
     Ok(ce::set_steps(&app.ed.model, &bar.items, f.name, &v))
 }
 
@@ -653,20 +659,22 @@ impl EditorApp {
             ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                 ui.spacing_mut().item_spacing.x = k::INSET;
                 ui.add_space(k::INSET);
-                self.click_extras(ui);
+                self.click_extras(ui, bar.fields.iter().any(|f| f.name == ce::LENGTH));
             });
         }
     }
 
     /// Measures that are only read (length, area, thickness), the locks of selected walls and the
     /// menu with every command of the selection.
-    fn click_extras(&mut self, ui: &mut egui::Ui) {
+    fn click_extras(&mut self, ui: &mut egui::Ui, typed_length: bool) {
         let th = self.sh.theme.clone();
         let u = self.ed.tool.units;
         if let Some(h) = crate::quick::hud::build(&self.ed) {
             let various = self.sh.cat.t("quick.various");
             // a room's name has its own field
-            for f in h.fields.iter().filter(|f| f.edit.is_none() && f.key != "quick.hud.name") {
+            for f in h.fields.iter().filter(|f| {
+                f.edit.is_none() && f.key != "quick.hud.name" && !(typed_length && f.key == "quick.hud.length")
+            }) {
                 let label = self.sh.cat.t(f.key);
                 ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
                 let value = crate::quick::hud::text(&f.val, u, false, &various);

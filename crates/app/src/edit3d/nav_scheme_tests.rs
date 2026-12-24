@@ -692,9 +692,10 @@ fn a_left_drag_with_a_3d_tool_armed_never_orbits() {
     }
 }
 
-/// A left drag that starts on an element which is not selected neither selects nor moves it.
+/// A left drag that starts on an element which is not selected frames as one from empty space
+/// does: it moves nothing and leaves the camera alone.
 #[test]
-fn a_drag_from_an_unselected_element_changes_nothing() {
+fn a_drag_from_an_unselected_element_frames_and_moves_nothing() {
     let mut r = Rig::new(Scheme::Pro);
     r.ed.set_mode(crate::wall_tool::Mode::Rect);
     r.ed.handle(crate::wall_tool::Event::Press(ddc_geom::v2(-20.0, 2.0)));
@@ -722,11 +723,12 @@ fn a_drag_from_an_unselected_element_changes_nothing() {
     r.frame(vec![Rig::btn(on, PointerButton::Primary, true, Modifiers::NONE)]);
     for k in 1..=4 {
         r.frame(vec![Event::PointerMoved(on + egui::vec2(60.0, 40.0) * k as f32)]);
-        assert!(r.view.e3.drag.is_none(), "a drag from an unselected element started a gesture");
+        assert!(matches!(r.view.e3.drag, Some(Drag3::Box { .. })), "no selection frame from an element");
     }
     r.frame(vec![Rig::btn(on + egui::vec2(240.0, 160.0), PointerButton::Primary, false, Modifiers::NONE)]);
     r.frame(vec![]);
-    assert!(r.ed.selection.is_empty(), "the drag selected {:?}", r.ed.selection);
+    assert!(r.view.e3.drag.is_none(), "the frame ends on release");
+    r.ed.selection.clear();
     assert_eq!((ends(&r.ed), r.cam(), r.ed.undo_len()), (before, cam, undo));
     // the same point clicked does select: the drag did start on the element
     r.frame(vec![Event::PointerMoved(on)]);
