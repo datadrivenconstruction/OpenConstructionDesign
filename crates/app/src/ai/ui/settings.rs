@@ -151,11 +151,7 @@ fn url_field_id() -> egui::Id {
 
 /// A number in the UI's format: the point of the stored form becomes the UI's decimal mark.
 pub(super) fn amount_text(v: f64, mark: DecimalMark) -> String {
-    let s = v.to_string();
-    match mark {
-        DecimalMark::Comma => s.replace('.', ","),
-        DecimalMark::Point => s,
-    }
+    units::fmt_full(v, mark)
 }
 
 /// Only this computer is asked without a button: nothing goes over the network.

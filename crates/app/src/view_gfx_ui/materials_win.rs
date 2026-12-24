@@ -13,6 +13,7 @@ use egui::{self, Stroke};
 use super::{color_of, opt_color, paint_hatch, run, t};
 use crate::editor::Editor;
 use crate::ui_kit;
+use crate::units::{fmt_full, parse_locale_number, ui_decimal_mark, DecimalMark};
 
 /// Swatch hatch spacing, px.
 const SWATCH_HATCH: f32 = 4.0;
@@ -50,6 +51,8 @@ fn list_label(name: &str, all: &[&Material]) -> String {
 #[derive(Default)]
 struct Draft {
     orig: String,
+    /// The decimal mark the number texts are written in.
+    mark: Option<DecimalMark>,
     name: String,
     color: Option<u32>,
     hatch: String,
@@ -217,8 +220,9 @@ fn hatch_options(current: &str, lib: &[String]) -> Vec<(String, String)> {
     out
 }
 
+/// A stored number in the decimal mark of the interface language, as [`parse_num`] reads it back.
 pub(super) fn num_text(v: Option<f64>) -> String {
-    v.map_or(String::new(), |x| x.to_string())
+    v.map_or(String::new(), |x| fmt_full(x, ui_decimal_mark()))
 }
 
 /// Empty — unset; a comma is accepted as the decimal separator.
@@ -227,7 +231,7 @@ pub(super) fn parse_num(s: &str) -> Result<Option<f64>, ()> {
     if s.is_empty() {
         return Ok(None);
     }
-    crate::units::parse_locale_number(s, crate::units::ui_decimal_mark())
+    parse_locale_number(s, ui_decimal_mark())
         .ok()
         .filter(|x| x.is_finite() && *x >= 0.0)
         .map(Some)
@@ -238,6 +242,7 @@ impl Draft {
     fn of(m: &Material) -> Self {
         Draft {
             orig: m.spec.name.clone(),
+            mark: Some(ui_decimal_mark()),
             name: m.spec.name.clone(),
             color: m.spec.color,
             hatch: m.spec.hatch.clone(),
@@ -248,6 +253,19 @@ impl Draft {
             error: None,
             pending: None,
             conflict: false,
+        }
+    }
+
+    /// After a change of the interface language the number texts follow its decimal mark.
+    fn follow_mark(&mut self) {
+        let now = ui_decimal_mark();
+        let Some(old) = self.mark.replace(now).filter(|m| *m != now) else {
+            return;
+        };
+        for text in [&mut self.density, &mut self.conductivity, &mut self.specific_heat] {
+            if let Ok(v) = parse_locale_number(text, old) {
+                *text = num_text(Some(v));
+            }
         }
     }
 
@@ -815,6 +833,9 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
 
 pub(super) fn window(ctx: &egui::Context, ed: &mut Editor) {
     let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    if let Some(d) = st.draft.as_mut() {
+        d.follow_mark();
+    }
     // a closed window may still hold card edits: the close question compares them to the model
     if st.rev != Some(ed.cache_key()) && (st.open || st.draft.is_some()) {
         sync(&mut st, ed);
@@ -995,6 +1016,22 @@ mod tests {
         assert_eq!(parse_num(""), Ok(None));
         assert!(parse_num("abc").is_err());
         assert!(parse_num("-1").is_err());
+    }
+
+    #[test]
+    fn card_numbers_follow_the_language_and_keep_their_value() {
+        crate::units::set_ui_decimal_mark(DecimalMark::Comma);
+        let spec = MaterialSpec { conductivity: Some(0.035), ..ddc_model::material_defaults("concrete") };
+        let list = [Material { id: 1, spec: spec.clone() }];
+        let mut d = Draft::of(&list[0]);
+        assert_eq!(d.conductivity, "0,035");
+        assert_eq!(d.spec().unwrap().conductivity, Some(0.035));
+        d.density = "2350,5".into();
+        crate::units::set_ui_decimal_mark(DecimalMark::Point);
+        d.follow_mark();
+        assert_eq!((d.conductivity.as_str(), d.density.as_str()), ("0.035", "2350.5"));
+        d.density = num_text(spec.density);
+        assert!(!d.changed(&list), "a change of language is no edit");
     }
 
     #[test]
