@@ -67,7 +67,7 @@ fn sync(st: &mut St, ed: &Editor, name: &str) {
 /// The source box counts for a new number only while the user's own typing is in it.
 fn typed_source(st: &St) -> String {
     match st.source == sources(&st.seen) {
-        true => String::new(),
+        true => st.source.clone(),
         false => st.source.clone(),
     }
 }

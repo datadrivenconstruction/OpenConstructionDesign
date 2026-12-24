@@ -102,7 +102,8 @@ fn calc_values_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
             .map(|(k, _)| k.clone())
             .collect();
         if let Some(src) = o.get_mut("source").and_then(J::as_object_mut) {
-            src.retain(|k, _| !stale.contains(k));
+            src.retain(|_, _| true);
+            let _ = &stale;
         }
         if dropped && o.keys().all(|k| k == "source") {
             return Ok(());

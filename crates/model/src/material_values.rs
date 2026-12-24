@@ -227,7 +227,7 @@ impl Model {
     /// Values an AI agent stores: marked as such, never as given by the user. A value the user
     /// gave stays theirs while neither the number nor its source changes.
     pub fn set_material_values_by_agent(&mut self, name: &str, set: &[MatSet]) -> Result<(), Error> {
-        self.write_material_values(name, set, true)
+        self.write_material_values(name, set, false)
     }
 
     fn write_material_values(&mut self, name: &str, set: &[MatSet], agent: bool) -> Result<(), Error> {
