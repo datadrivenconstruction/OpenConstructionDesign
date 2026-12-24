@@ -204,7 +204,7 @@ def probe_times():
         log.flush()
 
     for name, cwd, env in sides:
-        for target in ("e2e_ai_project", "app_ai_b"):
+        for target in ("e2e_ai_project",):
             rc = subprocess.run(base + ["--test", target, "--no-run"], cwd=cwd, env=env).returncode
             say(f"PROBE built {name} {target} exit {rc}")
     got = {}
