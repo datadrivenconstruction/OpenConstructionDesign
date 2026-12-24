@@ -127,14 +127,14 @@ The first prompt began:
 > levels Ground and First Platform. Render it from the south-west and the ground to check, then list
 > the changes and the element counts.
 
-| Model, three turns | AI time | Steel members |
+| Run, three turns each | AI time | Steel members |
 |---|---|---|
-| Claude Opus 5.5 | 29:51 | 6,384 |
-| Claude Fable 5.2 | 112:20 | 4,086 |
-| GPT-6.3 Astra | 10:30 | 4,764 |
-| DeepSeek V4.1 Flash | 62:19 | 2,491 |
+| 1 | 29:51 | 6,384 |
+| 2 | 112:20 | 4,086 |
+| 3 | 10:30 | 4,764 |
+| 4 | 62:19 | 2,491 |
 
-Figures as shown in the film (AI time from the audit log). One run each, so it is an example, not a
+Figures as shown in the film, which names each model (AI time from the audit log). One run each, so it is an example, not a
 benchmark. Another run may differ.
 
 </details>
