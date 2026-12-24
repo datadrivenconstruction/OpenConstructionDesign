@@ -1822,6 +1822,13 @@ fn subtract(body: &Mb, tf: &Tf, hits: &[&Mb], work: &mut memo::Work) -> Option<(
         over = done.is_none();
         done
     });
+    // a kept result may have cost more than this build has left (worked out ahead, or by another
+    // build): it is given up and charged like one that stopped there, whatever the core count
+    let made = made.filter(|m| {
+        let fits = left.is_none_or(|l| m.work <= l);
+        over |= !fits;
+        fits
+    });
     let out = made.as_ref().and_then(|m| m.mesh.as_ref().ok()).map_or(0, |m| m.triangles.len());
     crate::cancel::charge(made.as_ref().map_or(CUT_WORK_MAX, |m| m.work) + out);
     let Some(made) = made else {
@@ -2794,5 +2801,42 @@ mod meet_tests {
         assert!(!meet(&circle(10.0, 100_000), &circle(5.0, 100_000)));
         assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
         assert!(meet(&circle(10.0, 1000), &circle(10.0, 1000)));
+    }
+}
+
+#[cfg(test)]
+mod cut_tests {
+    use super::*;
+
+    fn cube(a: [f64; 3], b: [f64; 3]) -> Mb {
+        let pos = (0..8).map(|i| v3(if i & 1 == 0 { a[0] } else { b[0] }, if i & 2 == 0 { a[1] } else { b[1] }, if i & 4 == 0 { a[2] } else { b[2] })).collect();
+        let tris = vec![[0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5]];
+        Mb { pos, tris }
+    }
+
+    /// Whether a cut with no work left is refused and charged as one that was given up.
+    fn given_up(body: &Mb, hole: &Mb) -> (bool, bool) {
+        let meter = crate::cancel::Token::new().metered(CUT_WORK_MAX as u64 - 1);
+        let mut work = memo::Work::default();
+        work.pay(0, CUT_WORK_MAX - 1, CUT_WORK_MAX);
+        let got = crate::cancel::scope(&meter, || subtract(body, &Tf::ID, &[hole], &mut work));
+        (got.is_none(), meter.over_work())
+    }
+
+    #[test]
+    fn a_cut_over_what_is_left_is_charged_the_same_however_it_was_worked_out() {
+        let hole = cube([0.0213, 0.0231, -0.01], [0.0447, 0.0519, 0.03]);
+        let body = |w: f64| cube([0.0, 0.0, 0.0], [w, 0.0791, 0.0173]);
+        // worked out here, on one thread
+        assert_eq!(given_up(&body(0.0871), &hole), (true, true));
+        // kept by an earlier cut with the whole cap
+        let b = body(0.0872);
+        assert!(subtract(&b, &Tf::ID, &[&hole], &mut memo::Work::default()).is_some());
+        assert_eq!(given_up(&b, &hole), (true, true));
+        // worked out ahead on the spare threads
+        let (b, c) = (body(0.0873), body(0.0874));
+        cut_ahead([(&b, &Tf::ID, vec![&hole]), (&c, &Tf::ID, vec![&hole])].into_iter());
+        assert_eq!(given_up(&b, &hole), (true, true));
+        assert_eq!(given_up(&c, &hole), (true, true));
     }
 }

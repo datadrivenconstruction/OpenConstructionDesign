@@ -145,8 +145,10 @@ pub(super) fn warm<J: Sync>(jobs: &[(u128, J)], make: impl Fn(&J) -> Option<Kept
             }
         };
         std::thread::scope(|s| {
-            for _ in 0..=lease.count() {
-                s.spawn(|| crate::cancel::adopt(token.as_ref(), work));
+            let hs: Vec<_> = (0..=lease.count()).map(|_| s.spawn(|| crate::cancel::adopt(token.as_ref(), work))).collect();
+            // a worker's panic reaches the caller with its own message
+            for h in hs {
+                h.join().unwrap_or_else(|p| std::panic::resume_unwind(p));
             }
         });
         MADE.with(|m| m.set(m.get() + done.into_inner()));
