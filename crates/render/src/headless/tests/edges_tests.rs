@@ -184,12 +184,12 @@ fn probe_edges_cost() {
     let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
     let mut cam = OrbitCamera::default();
     cam.fit(&s.bounds.unwrap(), 2.0);
-    for variant in ["", "noshade", "flat", "noshade,flat", "drop"] {
+    for variant in ["", "flat", "one", "nobehind", "unroll"] {
         std::env::set_var("DDC_PROBE", variant);
         let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
         v.r.redraw_at_rest = true;
-        for samples in [4, 1] {
-            for (lines, id) in [(false, false), (true, false), (false, true), (true, true)] {
+        for samples in [4] {
+            for (lines, id) in [(false, false), (true, true)] {
                 if !variant.is_empty() && !(lines && id) {
                     continue;
                 }

@@ -1203,14 +1203,29 @@ impl Renderer {
             // probe, never merged
             let mut body = body.to_string();
             let v = std::env::var("DDC_PROBE").unwrap_or_default();
-            if v.contains("noshade") {
-                body = body.replace("o.color = shade(i);", "o.color = vec4<f32>(0.0, 0.0, 0.0, 0.5);");
-            }
             if v.contains("flat") {
                 body = body.replace("o.depth = line_depth(i, px);", "o.depth = min(i.clip.z * 1.00001, 1.0);");
             }
-            if v.contains("drop") {
-                body = body.replace("o.depth = line_depth(i, px);", "if (i.clip.x >= 0.0) { discard; } o.depth = line_depth(i, px);");
+            if v.contains("one") {
+                body = body.replace("k < 9", "k < 1");
+            }
+            if v.contains("nobehind") {
+                body = body.replace("under = under || behind_plane(sq, i.world, tol, px);", "");
+            }
+            if v.contains("unroll") {
+                if let Some(a) = body.find("for (var k = 0; k < 9; k = k + 1) {") {
+                    let open = a + body[a..].find('{').unwrap() + 1;
+                    let end = a + body[a..].find("let at = clamp(ip").unwrap();
+                    let close = body[..end].rfind('}').unwrap();
+                    let inner = body[open..close].to_string();
+                    let all: String = (0..9)
+                        .map(|k| {
+                            let at = format!("vec2<i32>({}, {})", k % 3 - 1, k / 3 - 1);
+                            format!("{{{}}}\n", inner.replace("vec2<i32>(k % 3 - 1, k / 3 - 1)", &at))
+                        })
+                        .collect();
+                    body.replace_range(a..=close, &all);
+                }
             }
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(label),
