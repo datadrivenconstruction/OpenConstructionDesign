@@ -241,9 +241,9 @@ fn a_placed_schedule_lists_the_levels_of_its_scope_and_says_which() {
     assert_eq!(rows(&e, &format!("walls~{second}")), 3);
     assert!(title(&e, &format!("walls~{second}")).ends_with("(Second)"));
     assert_eq!(rows(&e, &format!("walls~{ground}+{second}")), 4);
-    // placed before there was a scope: the level on screen, as it showed, and it says so
-    assert_eq!(rows(&e, "walls"), 2);
-    assert!(title(&e, "walls").ends_with("(First)"), "{}", title(&e, "walls"));
+    // placed before there was a scope: the level the project opens on, not the one on screen
+    assert_eq!(rows(&e, "walls"), 1);
+    assert!(!title(&e, "walls").ends_with("(First)"), "{}", title(&e, "walls"));
     assert_eq!(split_scope("walls~all"), ("walls", Some(Scope::Building)));
     // a new placement is offered for the whole building, curtain walls included
     let offered: Vec<String> = sheet_view::place_items(&e, false)
@@ -361,21 +361,50 @@ fn every_category_schedule_the_editor_places_names_its_levels() {
         assert!(places(&e, s).contains(&want), "{want}");
     }
 }
-
-/// A bare key whose open level holds nothing lists the building, and every name of it says so.
-#[test]
-fn a_bare_schedule_of_an_empty_level_lists_the_building_and_says_so() {
+/// A level holding one component, one above holding two walls.
+fn walls_above_furniture() -> (Editor, i64, i64) {
     let mut e = Editor::new_in_memory().unwrap();
     let ground = e.level;
     let upper = e.model.add_level("Upper", 3.0).unwrap();
-    let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(?1,1,0,0,4,0,0,3,0)";
-    e.model.sql().execute(q, [upper]).unwrap();
+    let def = "family Stool\ncategory furniture\nhost none\ntype \"P\"\n\
+               extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm)\n";
+    let fam = e.model.load_family(def).unwrap();
+    let ct = e.model.comp_types(fam).unwrap()[0].0;
+    e.model.add_component(&ddc_model::CompSpec::at(ground, ct, 1.0, 1.0)).unwrap();
+    let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(?1,1,0,?2,4,?2,0,3,0)";
+    for y in [0.0, 1.0] {
+        e.model.sql().execute(q, [upper as f64, y]).unwrap();
+    }
     e.reload().unwrap();
-    assert_eq!(e.level, ground);
+    (e, ground, upper)
+}
+
+/// A bare key with nothing on the level a project opens on lists the building and says so.
+#[test]
+fn a_bare_schedule_of_an_empty_level_lists_the_building_and_says_so() {
+    let (e, ..) = walls_above_furniture();
     let t = sheet_view::schedule_table(&e, "walls").unwrap();
-    assert_eq!(t.rows.len(), 1);
+    assert_eq!(t.rows.len(), 2);
     let all = crate::schedule::Scope::Building.words(&e, Lang::En);
     assert!(t.title.ends_with(&format!("({all})")), "{}", t.title);
     let name = sheet_view::item_title(&e, "walls", false);
     assert!(name.ends_with(&format!("({all})")), "{name}");
+}
+
+/// The sheet does not follow the level the person has open.
+#[test]
+fn switching_the_open_level_leaves_a_bare_schedule_unchanged() {
+    let (mut e, ground, upper) = walls_above_furniture();
+    let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(?1,1,0,5,4,5,0,3,0)";
+    e.model.sql().execute(q, [ground]).unwrap();
+    e.reload().unwrap();
+    let seen = |e: &Editor| {
+        let t = sheet_view::schedule_table(e, "walls").unwrap();
+        (t.title, t.rows, sheet_view::item_title(e, "walls", false))
+    };
+    let on_ground = seen(&e);
+    assert_eq!(on_ground.1.len(), 1);
+    e.level = upper;
+    e.reload().unwrap();
+    assert_eq!(seen(&e), on_ground);
 }

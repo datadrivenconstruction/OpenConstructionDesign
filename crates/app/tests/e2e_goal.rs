@@ -282,6 +282,7 @@ fn check_drawings(
                 Some(base) => (base, true),
                 None => (k, false),
             };
+            let k = k.trim_end_matches("~all");
             let len = || schedule_table(ed, k).map_or(0, |x| x.rows.len());
             let n = match range {
                 // the total line stands after the last row of the model

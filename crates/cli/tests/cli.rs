@@ -1519,3 +1519,38 @@ fn an_old_saved_components_view_prints_the_elements_of_an_upper_level() {
     assert!(text.contains("TallUnit"), "no row of the upper level in {text}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+/// An old project's bare "walls": the binary writes the rows the app shows, whatever level the
+/// person opens there.
+#[cfg(feature = "ai")]
+#[test]
+fn the_app_and_the_binary_list_the_same_level_for_a_bare_key() {
+    let d = tmp("bare-level");
+    let mut m = Model::open(":memory:").unwrap();
+    let levels = [("L0", -3.0), ("L1", 0.0), ("L2", 3.0)].map(|(n, z)| m.add_level(n, z).unwrap());
+    // a basement, the ground floor and one above: the project opens on the ground floor
+    for (level, kind) in levels.into_iter().zip(["CellarKind", "GroundKind", "UpperKind"]) {
+        let wt = m.add_wall_type(kind, &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
+        let w = WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        m.add_wall(&w).unwrap();
+    }
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-601", "Walls")).unwrap();
+    let place = ddc_model::SchedulePlace { sheet, schedule: "walls".into(), pos: (20.0, 250.0) };
+    m.add_schedule_place(&place).unwrap();
+    let project = d.join("old.ddc");
+    m.save_project_to(&project, &mut |_, _| Ok(())).unwrap();
+    let svg = d.join("old.svg");
+    let o = ddc(&["open", s(&project), "--export", "svg", s(&svg)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let written = std::fs::read_to_string(&svg).unwrap();
+
+    let copy = Model::open(s(&project)).unwrap();
+    let ed = ddc_app::editor::Editor::over(copy).unwrap();
+    let shown = ddc_app::sheet_view::schedule_table(&ed, "walls").unwrap();
+    let cells = shown.rows.concat().join(" ");
+    for (kind, here) in [("CellarKind", false), ("GroundKind", true), ("UpperKind", false)] {
+        assert_eq!(cells.contains(kind), here, "app: {cells}");
+        assert_eq!(written.contains(kind), here, "ddc: {kind}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}

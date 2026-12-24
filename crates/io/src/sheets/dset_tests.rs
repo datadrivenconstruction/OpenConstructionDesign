@@ -67,7 +67,7 @@ pub(super) fn schedule(key: &str, n: usize) -> Table {
 /// Model schedules as the editor gives them: one row an element.
 fn tables(made: &Made) -> impl Fn(&str) -> Option<Table> {
     let (r, d, w) = (made.rooms, made.doors, made.windows);
-    move |k: &str| match k {
+    move |k: &str| match k.trim_end_matches("~all") {
         "rooms" => Some(schedule(k, r)),
         "doors" => Some(schedule(k, d)),
         "windows" => Some(schedule(k, w)),
@@ -292,6 +292,7 @@ fn three_storey_set_is_complete_and_clean() {
     for &id in &r.ids {
         for (_, p) in r.m.schedule_places(id).unwrap() {
             let (k, range) = page_key(&p.schedule);
+            let k = k.trim_end_matches("~all");
             let n = match range {
                 Some(x) => x.len(),
                 None => sched(k).map(|t| t.rows.len()).unwrap_or(0),
