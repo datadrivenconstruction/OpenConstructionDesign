@@ -278,6 +278,11 @@ fn number(e: &Expr, r: &Resolved, d: expr::Dim, what: &str) -> Result<f64, Famil
 }
 
 impl Family {
+    /// Whether the family or a family nested in it draws a symbol in plan.
+    pub fn has_plan_symbols(&self) -> bool {
+        self.symbols.iter().any(|s| s.vis & super::PLAN != 0) || self.ext.children.iter().any(|c| c.has_plan_symbols())
+    }
+
     /// Whether the family or a family nested in it has joints.
     pub fn has_joints(&self) -> bool {
         !self.ext.joints.is_empty() || self.ext.children.iter().any(|c| c.has_joints())
@@ -421,7 +426,7 @@ impl Family {
             return Ok(());
         }
         let m = self.motion(r)?;
-        if lod_plan && self.symbols.is_empty() {
+        if lod_plan && !self.symbols.iter().any(|s| s.vis & super::PLAN != 0) {
             let mut lines = std::mem::take(&mut b.plan);
             m.plan_symbol(b, &mut lines);
             b.plan = lines;

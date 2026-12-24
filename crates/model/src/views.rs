@@ -749,6 +749,14 @@ impl Model {
                     }
                     _ => {}
                 }
+                // wall left under the sill is seen from above: its faces run on across the opening,
+                // whatever fills it (a generic window has them among its own three lines)
+                let generic_window = o.kind == "window" && !own_symbol.contains(&o.id);
+                if o.sill > 1e-9 && o.kind != "void" && !generic_window {
+                    for f in [right, left] {
+                        prims.push(ViewPrim::WindowLine { opening: o.id, a: off(o.along, f), b: off(o.along + o.width, f) });
+                    }
+                }
             }
             if own {
                 ops_all.extend(cut.into_iter().map(|o| (i, o)));

@@ -616,6 +616,24 @@ fn hide_hosted(
     Ok(())
 }
 
+/// A component filling an opening is that door or window: it takes the opening's graphics, not
+/// those of components.
+fn follow_fills(db: &Connection, elems: &mut Elems) -> Result<(), Error> {
+    if !table_exists(db, "opening_comp")? {
+        return Ok(());
+    }
+    let mut st = db.prepare_cached("SELECT opening, comp FROM opening_comp")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+    for x in rows {
+        let (opening, comp) = x?;
+        match elems.get(&("opening", opening)).copied() {
+            Some(e) => elems.insert(("comp", comp), e),
+            None => elems.remove(&("comp", comp)),
+        };
+    }
+    Ok(())
+}
+
 pub(super) fn full(m: &Model, v: ViewKey) -> Result<ViewPaint, Error> {
     let g = state(&m.db, v)?.effective;
     let mut elems = Elems::new();
@@ -633,6 +651,7 @@ pub(super) fn full(m: &Model, v: ViewKey) -> Result<ViewPaint, Error> {
             &mut elems,
         )?;
     }
+    follow_fills(&m.db, &mut elems)?;
     let hidden_cats = GFX_CATEGORIES
         .iter()
         .map(|c| c.0)
@@ -726,6 +745,7 @@ fn patched(
         next.elems.remove(&k);
     }
     next.elems.extend(patch);
+    follow_fills(&m.db, &mut next.elems)?;
     next.any_hidden = next.elems.values().any(|e| e.hidden);
     Ok(Arc::new(next))
 }

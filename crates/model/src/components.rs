@@ -2334,7 +2334,8 @@ fn part_cuts(b: &Built, p: &Placement, z: f64, id: i64) -> Vec<ViewPrim> {
     const CHORD: f64 = 2e-5;
     let mut out = vec![];
     for (i, part) in b.parts.iter().enumerate() {
-        if part.void || !part.visible {
+        // a body the family hides in plan is not cut there: its symbol shows it
+        if part.void || !part.visible || !part.plan {
             continue;
         }
         let mut sub = Mesh::default();
