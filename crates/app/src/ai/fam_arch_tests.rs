@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! An arched window opening and an arched entrance beam, built through the AI tools only.
+
+use crate::ai::headless::{self, Request};
+use crate::editor::Editor;
+use ddc_ai::fake::{Script, ScriptedProvider};
+use ddc_model::WallSpec;
+use serde_json::{json, Value as J};
+use web_time::Duration;
+
+fn tool(name: &str, args: J) -> Vec<Script> {
+    vec![Script::Tool { name: name.into(), args }]
+}
+
+fn define(family: J) -> Vec<Script> {
+    tool("define_family", json!({"title": "Family", "why": "asked for", "family": family}))
+}
+
+fn place(cat: &str, item: J) -> Vec<Script> {
+    tool("create_elements", json!({"title": "Place", "why": "asked for", "cat": cat, "items": [item]}))
+}
+
+fn run(ed: &mut Editor, mut steps: Vec<Vec<Script>>) {
+    steps.push(vec![Script::Text("done".into())]);
+    let req = Request {
+        prompt: "an arched window and an arched entrance beam".into(),
+        provider: ScriptedProvider::new(steps),
+        profile: ddc_ai::fake::profile(),
+        budget: None,
+        apply: true,
+        allow_large: false,
+        turn_timeout: Duration::from_secs(120),
+        max_tokens: None,
+        max_time_s: None,
+        unlimited: false,
+        auto_continue: 0,
+        apply_partial: false,
+    };
+    let r = headless::run(ed, &req);
+    assert!(r.failed.is_none() && r.applied.is_some(), "{r:?}");
+}
+
+fn volume(ed: &Editor, table: &str, id: i64) -> f64 {
+    let sql = format!("SELECT sum(volume) FROM {table}_qty WHERE {table}={id}");
+    crate::ai::rows::sql_rows(&ed.model, &sql, |r| r.get::<_, f64>(0))[0]
+}
+
+/// The guide's arched window: the outline of its void is the hole in the wall.
+#[test]
+fn an_arched_window_cuts_an_arched_hole() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    let wall = WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let wall = ed.model.add_wall(&wall).unwrap();
+    ed.reload().unwrap();
+    let solid = volume(&ed, "wall", wall);
+    let family = json!({"name": "Arched Window", "category": "window", "host": "wall", "unit": "mm",
+        "params": [{"name": "Width", "type": "length", "default": 1000},
+            {"name": "Height", "type": "length", "default": 1500},
+            {"name": "Sill", "type": "length", "default": 900}],
+        "forms": [{"name": "Opening", "void": true, "dir": "y", "z": [-300, 300],
+                "extrude": {"poly": [[-500, 0], [500, 0], [500, 1000], {"arc": [180, 0, 1000]}]}},
+            {"name": "Sill board", "extrude": {"rect": [-500, -100, 500, 100]}, "z": [0, 40], "mat": "Wood"}],
+        "types": [{"name": "Std", "values": {}}]});
+    run(&mut ed, vec![define(family), place("window", json!({"wall": wall, "along": 2.5, "type": "Arched Window/Std"}))]);
+    // 1 m x 1 m plus a half disc of radius 0.5
+    let area = 1.0 + std::f64::consts::PI * 0.125;
+    let thickness = solid / (5.0 * 3.0);
+    let cut = solid - volume(&ed, "wall", wall);
+    assert!((cut / thickness - area).abs() < 0.02, "cut face area {} of {area}", cut / thickness);
+}
+
+/// An arched beam over a porch is a family too: a side outline with two arcs, extruded across.
+#[test]
+fn an_arched_entrance_beam_is_a_family() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let family = json!({"name": "Arched Beam", "category": "structural", "unit": "mm",
+        "forms": [{"name": "Beam", "dir": "y", "z": [-100, 100], "mat": "Wood",
+            "extrude": {"poly": [[-1500, 0], {"via": [0, 500, 1500, 0]}, [1500, 250], {"via": [0, 750, -1500, 250]}]}}],
+        "types": [{"name": "Std", "values": {}}]});
+    run(&mut ed, vec![define(family), place("comp", json!({"type": "Arched Beam/Std", "at": [2.0, 0.0, 2.2]}))]);
+    let beam = ed.model.components(None).unwrap()[0];
+    // two equal arcs 250 apart over a span of 3 m, 200 deep
+    let v = volume(&ed, "comp", beam);
+    assert!((v - 0.15).abs() < 0.003, "{v} m3");
+}

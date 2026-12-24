@@ -167,3 +167,7 @@ pub(super) fn existing_type(c: &Core, fields: &J, name: &str) -> Result<Option<S
 #[cfg(test)]
 #[path = "fam_inst_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "fam_arch_tests.rs"]
+mod arch_tests;
