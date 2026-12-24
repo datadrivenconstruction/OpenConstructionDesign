@@ -944,6 +944,8 @@ pub fn generate_px(key: &str, px: u32) -> Option<Vec<u8>> {
         "water" => water,
         "steel_plate" => steel_plate,
         "rubber" => rubber,
+        // paint and plastic: the colour alone; not offered as a built-in to pick
+        "smooth" => |_, _| [1.0; 3],
         _ => return None,
     };
     #[cfg(test)]
@@ -1031,6 +1033,7 @@ fn structure(key: &str, u: f32, v: f32) -> Option<f32> {
             let (fx, fy) = (gx - gx.floor() - 0.5, gy - gy.floor() - 0.5);
             0.3 + 0.7 * (1.0 - (fx * fx + fy * fy).sqrt() * 3.2).max(0.0)
         }
+        "smooth" => 1.0,
         // a pane bends what it reflects in long waves, not by the grain of its tint
         "glass" => 0.76 + 0.32 * (fbm(u, v, 2, 2, 61) - 0.5),
         _ => return None,
@@ -1335,6 +1338,12 @@ mod tests {
         for k in ["stone", "gravel", "soil", "asphalt", "plaster", "roof_tile", "insulation", "water", "steel_plate", "rubber"] {
             assert!(builtin_info(k).is_some(), "{k}");
         }
+    }
+
+    #[test]
+    fn the_smooth_layer_is_its_colour_with_a_level_height() {
+        let l = TexLayer::look("smooth", [40, 90, 150], 1.0, 0.5, 0.0).unwrap();
+        assert!(l.rgba.chunks(4).all(|p| p == [40, 90, 150, 255]));
     }
 
     #[test]

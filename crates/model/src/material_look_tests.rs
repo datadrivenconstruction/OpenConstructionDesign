@@ -427,3 +427,10 @@ fn ifc_style_material_names_find_their_pattern() {
     assert!(look_of("Unspecified").is_none());
     assert!(look_of("").is_none());
 }
+
+#[test]
+fn painted_steel_shows_the_coat_in_the_colour_of_steel() {
+    let r = crate::material_look::resolve("Painted steel", None).unwrap();
+    assert_eq!((r.look.key, r.metallic), ("paint", 0.0));
+    assert_eq!(r.rgb, crate::material_look::resolve("Steel", None).unwrap().rgb);
+}

@@ -156,7 +156,8 @@ impl LookTex {
     pub fn of(r: &ddc_model::material_look::Resolved) -> LookTex {
         let c = r.rgb;
         LookTex {
-            texture: r.look.texture,
+            // paint and plastic draw as one tone: the model keeps their library texture key
+            texture: if matches!(r.look.key, "paint" | "plastic") { "smooth" } else { r.look.texture },
             rgb: [(c >> 16) as u8, (c >> 8) as u8, c as u8],
             tile_m: r.look.tile_m,
             roughness: r.roughness,

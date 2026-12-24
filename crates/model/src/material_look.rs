@@ -281,6 +281,9 @@ pub struct Resolved {
 pub fn resolve(name: &str, row_color: Option<u32>) -> Option<Resolved> {
     let paint = paint_colour(name);
     let look = look_of(name).or_else(|| (row_color.or(paint).is_some()).then_some(look_by_key("paint")?))?;
+    // "painted steel" keeps the metal's colour but shows the coat: no brushed streaks
+    let coated = look.metallic > 0.0 && name.to_lowercase().contains("painted");
+    let (look, base) = (if coated { look_by_key("paint")? } else { look }, look.rgb);
     let (mut metallic, mut roughness) = (look.metallic, look.roughness);
     let rgb = match (row_color, paint) {
         (Some(c), _) => c,
@@ -292,7 +295,7 @@ pub fn resolve(name: &str, row_color: Option<u32>) -> Option<Resolved> {
             }
             c
         }
-        (None, None) => look.rgb,
+        (None, None) => base,
     };
     Some(Resolved { look, rgb, metallic, roughness, opacity: None, ior: None })
 }

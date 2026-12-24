@@ -718,7 +718,8 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         }
         base = col;
         if (part) { base = mix(plain, base, 0.4); }
-        base = base * drift;
+        // a full height (only the smooth layer) takes no drift of tone: paint is one tone
+        base = base * select(drift, 1.0, height > 0.999);
         // the alpha of a layer is its height: recesses (joints, laps) sit darker and rougher
         base = base * mix(1.0, mix(0.72, 1.06, smoothstep(0.0, 0.7, height)), u.fx.w * (1.0 - (select(0.0, 0.6, part))));
         // a water layer carries 32 above its roughness and metallic
