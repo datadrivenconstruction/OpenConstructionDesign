@@ -4,6 +4,7 @@
 
 use super::tests_modes::Shell;
 use super::{connect, demo, with, Action};
+use crate::ai::ask_level::AskLevel;
 use crate::ai::session::with_session;
 use crate::editor::Sel;
 use crate::wall_tool::{Event, Mode};
@@ -111,6 +112,16 @@ fn height(sh: &Shell, id: i64) -> f64 {
 
 #[test]
 fn what_is_typed_changes_the_selection_is_one_undo_and_lifts_the_limit() {
+    typed_change(AskLevel::AskMore);
+}
+
+/// The default level applies a small change by itself: the limit goes with it just the same.
+#[test]
+fn a_change_applied_by_itself_is_one_undo_and_lifts_the_limit() {
+    typed_change(AskLevel::Balanced);
+}
+
+fn typed_change(level: AskLevel) {
     let (mut sh, id) = window();
     let before = height(&sh, id);
     let set = json!({"title": "Higher", "target": {"refs": [format!("wall:{id}")]}, "set": {"height": before + 0.4}});
@@ -128,41 +139,47 @@ fn what_is_typed_changes_the_selection_is_one_undo_and_lifts_the_limit() {
     with(|st| {
         st.session_host = host.clone();
         st.once_host = host;
+        // after the panel's own first-frame setup, which reads the saved level
+        st.ask_user = level;
     });
     sh.settle();
     sh.app.ed.selection = vec![Sel::Wall(id)];
     super::edit_words_open(&mut sh.app, egui::pos2(500.0, 300.0));
     sh.settle();
     sh.pass(vec![egui::Event::Text("higher".into())]);
+    let top = sh.app.ed.model.op_top().unwrap();
     sh.pass(vec![key(egui::Key::Enter)]);
     assert!(!open(), "sent");
     assert_eq!(with(|st| st.scope.clone()), Some(vec![("wall".to_string(), id)]));
-    let planned = || with_session(|s| s.as_ref().is_some_and(|u| !u.is_busy() && u.plan().is_some_and(|p| !p.items.is_empty())));
-    let end = Instant::now() + Duration::from_secs(60);
-    while !planned() && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(10));
-        sh.pass(vec![]);
+    if level == AskLevel::Balanced {
+        until(&mut sh, "not applied", |sh| (height(sh, id) - before - 0.4).abs() < 1e-9);
+    } else {
+        let planned = || with_session(|s| s.as_ref().is_some_and(|u| !u.is_busy() && u.plan().is_some_and(|p| !p.items.is_empty())));
+        let end = Instant::now() + Duration::from_secs(60);
+        while !planned() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(10));
+            sh.pass(vec![]);
+        }
+        // what the model was answered says why nothing was drafted
+        let state = with_session(|s| s.as_ref().map(|u| (u.is_busy(), u.plan().map(|p| p.items.len()))));
+        let now = height(&sh, id);
+        let log = with(|st| format!("{:?} {:?}", st.error, st.scope));
+        let asked = provider.requests().len();
+        assert!(planned(), "no plan item: busy and items {state:?}, height {before} -> {now}, {asked} requests, {log}");
+        let chip = Catalog::new(Lang::En).t("ai.sel_edit.only").replace("{only}", "");
+        let p = sh.settle();
+        assert!(p.text.iter().any(|t| t.contains(chip.trim())), "the limit is shown");
+        with_session(|s| {
+            let u = s.as_mut().unwrap();
+            u.review(Some(u.plan_rev()));
+        });
+        until(&mut sh, "not ready to apply", |_| with_session(|s| s.as_ref().is_some_and(|u| u.can_apply())));
+        with(|st| {
+            st.shown_rev = with_session(|s| s.as_ref().map_or(0, |u| u.plan_rev()));
+            st.run(&mut sh.app, Action::Apply);
+        });
+        until(&mut sh, "not applied", |sh| (height(sh, id) - before - 0.4).abs() < 1e-9);
     }
-    // what the model was answered says why nothing was drafted
-    let state = with_session(|s| s.as_ref().map(|u| (u.is_busy(), u.plan().map(|p| p.items.len()))));
-    let now = height(&sh, id);
-    let log = with(|st| format!("{:?} {:?}", st.error, st.scope));
-    let asked = provider.requests().len();
-    assert!(planned(), "no plan item: busy and items {state:?}, height {before} -> {now}, {asked} requests, {log}");
-    let chip = Catalog::new(Lang::En).t("ai.sel_edit.only").replace("{only}", "");
-    let p = sh.settle();
-    assert!(p.text.iter().any(|t| t.contains(chip.trim())), "the limit is shown");
-    let top = sh.app.ed.model.op_top().unwrap();
-    with_session(|s| {
-        let u = s.as_mut().unwrap();
-        u.review(Some(u.plan_rev()));
-    });
-    until(&mut sh, "not ready to apply", |_| with_session(|s| s.as_ref().is_some_and(|u| u.can_apply())));
-    with(|st| {
-        st.shown_rev = with_session(|s| s.as_ref().map_or(0, |u| u.plan_rev()));
-        st.run(&mut sh.app, Action::Apply);
-    });
-    until(&mut sh, "not applied", |sh| (height(sh, id) - before - 0.4).abs() < 1e-9);
     until(&mut sh, "the limit stayed", |_| with(|st| st.scope.is_none()));
     assert!(sh.app.run("edit.undo"));
     sh.settle();

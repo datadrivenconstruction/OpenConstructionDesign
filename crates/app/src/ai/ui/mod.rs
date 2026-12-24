@@ -1770,6 +1770,8 @@ impl PanelUi {
                 self.log.push(Entry::Note(logic::cut_applied_key(what)));
                 self.chat_dirty = true;
             }
+            // applied before the words field can see the plan: the limit is done with all the same
+            self.scope_had_plan = self.scope.is_some();
             self.apply(app);
         }
     }
