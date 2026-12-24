@@ -698,6 +698,36 @@ mod tests {
         rm(&p);
     }
 
+    #[test]
+    fn a_project_from_an_older_version_copies_once_per_autosave() {
+        let (p, work) = (saved("oldstamp", 0), tmp("oldstamp-open"));
+        let opened = |p: &Path| {
+            let m = open_copy_of(p, &work).expect("opens");
+            (m.change_head(), m.sql().total_changes(), m)
+        };
+        let (head, changes, m) = opened(&p);
+        drop(m);
+        Connection::open(&p)
+            .unwrap()
+            .execute("UPDATE meta SET value = 'ddc 0.0.1' WHERE key = ?1", [super::WRITER_KEY])
+            .unwrap();
+        let before = std::fs::read(&p).unwrap();
+        let older = opened(&p);
+        assert_eq!((older.0, older.1), (head, changes), "not marked as changed");
+        assert_eq!(std::fs::read(&p).unwrap(), before, "the user's file is untouched");
+        // an autosave copies a second time exactly when this has something to write
+        for n in 0..2 {
+            assert!(!super::stamp_writer(older.2.sql()).unwrap(), "autosave {n}");
+            older.2.autosave_as(&p, 3).unwrap();
+        }
+        let snap = older.2.autosave_as(&p, 1).unwrap();
+        assert_eq!(super::meta(&Connection::open(&snap).unwrap(), super::WRITER_KEY), Some(super::writer()));
+        let _ = std::fs::remove_file(snap);
+        drop(older);
+        rm(&work);
+        rm(&p);
+    }
+
     /// The states the temporary file of a save goes through, in the order of `stamp_checksum`.
     #[test]
     fn a_crash_between_the_steps_of_a_save_leaves_a_file_that_opens() {
