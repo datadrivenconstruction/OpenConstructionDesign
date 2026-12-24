@@ -733,8 +733,63 @@ impl Looks {
 }
 
 #[cfg(feature = "gpu")]
+/// What the model programs are compiled for. A richer set draws the same pixels as a leaner one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct Feat {
+    cut: bool,
+    ghosts: bool,
+    /// `SUN_MAPS` of common.wgsl.
+    sun: u8,
+}
+
+#[cfg(all(test, feature = "gpu"))]
+thread_local! {
+    /// The full programs whatever the view needs, to compare pictures.
+    pub(crate) static FULL_PROGRAMS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(feature = "gpu")]
+impl Feat {
+    const FULL: Self = Self { cut: true, ghosts: true, sun: 2 };
+
+    fn of(u: &FrameUniforms, fx: &FrameFx, drawn_cascades: f32) -> Self {
+        #[cfg(test)]
+        if FULL_PROGRAMS.get() {
+            return Self::FULL;
+        }
+        let sun = if !(fx.shadows && fx.shadow_px > 0) {
+            0
+        } else if fx.cascades > 1 || drawn_cascades > 1.5 {
+            2
+        } else {
+            1
+        };
+        Self { cut: u.is_cut(), ghosts: u.has_ghosts(), sun }
+    }
+
+    fn covers(self, need: Self) -> bool {
+        (self.cut || !need.cut) && (self.ghosts || !need.ghosts) && self.sun >= need.sun
+    }
+
+    fn constants(self) -> [(&'static str, f64); 3] {
+        let b = |v: bool| f64::from(u8::from(v));
+        [("HAS_CUT", b(self.cut)), ("HAS_GHOSTS", b(self.ghosts)), ("SUN_MAPS", f64::from(self.sun))]
+    }
+}
+
+/// The programs of one `Feat` while another is in use.
+#[cfg(feature = "gpu")]
+struct Geo {
+    shadow: wgpu::RenderPipeline,
+    prepass: wgpu::RenderPipeline,
+    ground: wgpu::RenderPipeline,
+    sets: Vec<MainSet>,
+}
+
+#[cfg(feature = "gpu")]
 #[derive(Clone, Copy)]
 struct P<'a> {
+    feat: Feat,
     layout: &'a wgpu::PipelineLayout,
     module: &'a wgpu::ShaderModule,
     entry: (&'a str, Option<&'a str>),
@@ -765,19 +820,21 @@ fn build_pipeline(device: &wgpu::Device, p: P) -> wgpu::RenderPipeline {
         blend,
         write_mask: wgpu::ColorWrites::ALL,
     })];
+    let constants = p.feat.constants();
+    let options = wgpu::PipelineCompilationOptions { constants: &constants, ..Default::default() };
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(p.entry.0),
         layout: Some(p.layout),
         vertex: wgpu::VertexState {
             module: p.module,
             entry_point: Some(p.entry.0),
-            compilation_options: Default::default(),
+            compilation_options: options.clone(),
             buffers: if p.mesh { &mesh_buffers } else { &[] },
         },
         fragment: p.entry.1.map(|e| wgpu::FragmentState {
             module: p.module,
             entry_point: Some(e),
-            compilation_options: Default::default(),
+            compilation_options: options.clone(),
             targets: if p.color.is_some() { &targets } else { &[] },
         }),
         primitive: wgpu::PrimitiveState {
@@ -861,6 +918,71 @@ pub(crate) fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: imp
 }
 
 #[cfg(feature = "gpu")]
+/// The realistic faces and, for the HDR frame, their glass.
+fn real_pipelines(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    module: &wgpu::ShaderModule,
+    samples: u32,
+    format: wgpu::TextureFormat,
+    feat: Feat,
+) -> (wgpu::RenderPipeline, Option<wgpu::RenderPipeline>) {
+    let faces = P {
+        feat,
+        layout,
+        module,
+        entry: ("vs_real", Some("fs_real")),
+        mesh: true,
+        topology: wgpu::PrimitiveTopology::TriangleList,
+        color: Some((format, None)),
+        depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
+        bias: Default::default(),
+        samples,
+    };
+    // blended, no depth write, as the shared glass pipeline
+    let glass = (format == HDR).then(|| P {
+        entry: ("vs", Some("fs_glass_real")),
+        color: Some((format, Some(wgpu::BlendState::ALPHA_BLENDING))),
+        depth: Some((DEPTH, false, wgpu::CompareFunction::Greater)),
+        bias: Default::default(),
+        ..faces
+    });
+    (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
+}
+
+#[cfg(feature = "gpu")]
+/// Sun shadow, pre-pass and the pre-pass of the ground.
+fn depth_programs<'a>(layout: &'a wgpu::PipelineLayout, shader: &'a wgpu::ShaderModule, feat: Feat) -> [P<'a>; 3] {
+    let tri = wgpu::PrimitiveTopology::TriangleList;
+    // reversed depth: nearer is greater
+    let less = wgpu::CompareFunction::Greater;
+    let shadow = P {
+        feat,
+        layout,
+        module: shader,
+        entry: ("vs_light", Some("fs_clip")),
+        mesh: true,
+        topology: tri,
+        color: None,
+        depth: Some((DEPTH, true, less)),
+        // true depths: the lookup allows for the slope of the face being lit (`sun_light_at`)
+        bias: Default::default(),
+        samples: 1,
+    };
+    let prepass = P {
+        entry: ("vs", Some("fs_seen")),
+        color: Some((SEEN, None)),
+        ..shadow
+    };
+    let ground = P {
+        entry: ("vs_ground", Some("fs_seen_ground")),
+        mesh: false,
+        ..prepass
+    };
+    [shadow, prepass, ground]
+}
+
+#[cfg(feature = "gpu")]
 /// Pipeline layouts of the accumulation path.
 struct HdrLayouts<'a> {
     resolve: &'a wgpu::PipelineLayout,
@@ -893,6 +1015,7 @@ fn hdr_pipelines(device: &wgpu::Device, post: &wgpu::ShaderModule, l: HdrLayouts
         operation: BlendOperation::Add,
     };
     let full = |layout, entry, color| P {
+        feat: Feat::FULL,
         layout,
         module: post,
         entry: ("vs_full", Some(entry)),
@@ -936,8 +1059,9 @@ impl MainSet {
         module: &wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
+        feat: Feat,
     ) -> Self {
-        let ps = Self::descs(layout, module, samples, format);
+        let ps = Self::descs(layout, module, samples, format, feat);
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
@@ -965,6 +1089,7 @@ impl MainSet {
         module: &'a wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
+        feat: Feat,
     ) -> [P<'a>; 6] {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
@@ -973,6 +1098,7 @@ impl MainSet {
         let blend = Some(wgpu::BlendState::ALPHA_BLENDING);
         let none = wgpu::DepthBiasState::default();
         let mp = |entry, mesh, topology, color, depth: (bool, wgpu::CompareFunction), bias| P {
+            feat,
             layout,
             module,
             entry,
@@ -1067,6 +1193,10 @@ pub struct Renderer {
     fx: Option<FrameFx>,
     /// Lives apart from `Frame`: a scale step must not redraw the shadow map.
     shadow_map: Option<(u32, wgpu::TextureView)>,
+    /// What `shadow_pipeline`, the pre-pass and `sets` are compiled for.
+    feat: Feat,
+    spare: std::collections::HashMap<Feat, Geo>,
+    refused: std::collections::HashSet<Feat>,
     shadow_pipeline: wgpu::RenderPipeline,
     prepass_pipeline: wgpu::RenderPipeline,
     prepass_ground: wgpu::RenderPipeline,
@@ -1361,37 +1491,11 @@ impl Renderer {
         let bloom0_layout = pl(&[&frame_bgl, &layouts.bloom0]);
         let present_layout = pl(&[&frame_bgl, &layouts.present]);
         let tri = wgpu::PrimitiveTopology::TriangleList;
-        // reversed depth: nearer is greater
-        let less = wgpu::CompareFunction::Greater;
-        let shadow_p = P {
-            layout: &depth_only,
-            module: &shader,
-            entry: ("vs_light", Some("fs_clip")),
-            mesh: true,
-            topology: tri,
-            color: None,
-            depth: Some((DEPTH, true, less)),
-            // true depths: the lookup allows for the slope of the face being lit (`sun_light_at`)
-            bias: Default::default(),
-            samples: 1,
-        };
-        let prepass_p = P {
-            layout: &depth_only,
-            module: &shader,
-            entry: ("vs", Some("fs_seen")),
-            mesh: true,
-            topology: tri,
-            color: Some((SEEN, None)),
-            depth: Some((DEPTH, true, less)),
-            bias: Default::default(),
-            samples: 1,
-        };
-        let ground_p = P {
-            entry: ("vs_ground", Some("fs_seen_ground")),
-            mesh: false,
-            ..prepass_p
-        };
+        // the standard view: nothing cut, no ghosts; cascades where the adapter is likely to use them
+        let start = Feat { cut: false, ghosts: false, sun: if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 } };
+        let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &shader, start);
         let ssao_p = P {
+            feat: Feat::FULL,
             layout: &ssao_layout,
             module: &post,
             entry: ("vs_full", Some("fs_ssao")),
@@ -1403,6 +1507,7 @@ impl Renderer {
             samples: 1,
         };
         let comp_p = P {
+            feat: Feat::FULL,
             layout: &comp_layout,
             module: &post,
             entry: ("vs_full", Some("fs_composite")),
@@ -1420,7 +1525,7 @@ impl Renderer {
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
         for s in WARM_SAMPLES {
-            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME));
+            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME, start));
         }
         let mut warm_sets = vec![];
         let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, composite_pipeline);
@@ -1516,6 +1621,9 @@ impl Renderer {
             health,
             fx: None,
             shadow_map: None,
+            feat: start,
+            spare: Default::default(),
+            refused: Default::default(),
             shadow_pipeline,
             prepass_pipeline,
             prepass_ground,
@@ -1996,9 +2104,10 @@ impl Renderer {
         if self.failed_samples.contains(&(samples, format)) {
             return None;
         }
-        let built = crate::prelink::staged(&format!("set {samples} {format:?}"), || {
+        let feat = self.feat;
+        let built = crate::prelink::staged(&format!("set {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader, samples, format)
+                MainSet::build(device, &self.main_layout, &self.shader, samples, format, feat)
             })
         });
         let Some((set, ok)) = built else {
@@ -2013,13 +2122,77 @@ impl Renderer {
         Some(self.sets.len() - 1)
     }
 
+    /// Puts the programs for `need` in use. `false`: none that can draw this view are linked yet.
+    fn ensure_feat(&mut self, device: &wgpu::Device, need: Feat) -> bool {
+        if self.feat == need {
+            return true;
+        }
+        let covers = self.feat.covers(need);
+        if !self.spare.contains_key(&need) {
+            // a leaner set is only a gain: never built in the middle of a drag
+            // nor, on a real card, for the shadow level alone: the start would pay a second link
+            let sun_only = self.feat.cut == need.cut && self.feat.ghosts == need.ghosts && !self.cpu;
+            if self.refused.contains(&need) || (covers && (sun_only || self.chunks.moving())) {
+                return covers;
+            }
+            let built = crate::prelink::staged(&format!("programs {need:?}"), || {
+                scoped(device, wgpu::ErrorFilter::Validation, || self.build_geo(device, need))
+            });
+            let Some((geo, ok)) = built else {
+                self.unrest();
+                return covers;
+            };
+            if !ok {
+                self.refused.insert(need);
+                return covers;
+            }
+            self.spare.insert(need, geo);
+        }
+        let Some(mut geo) = self.spare.remove(&need) else {
+            return covers;
+        };
+        std::mem::swap(&mut self.shadow_pipeline, &mut geo.shadow);
+        std::mem::swap(&mut self.prepass_pipeline, &mut geo.prepass);
+        std::mem::swap(&mut self.prepass_ground, &mut geo.ground);
+        std::mem::swap(&mut self.sets, &mut geo.sets);
+        self.spare.insert(std::mem::replace(&mut self.feat, need), geo);
+        true
+    }
+
+    /// Every program in use now, compiled for `feat`.
+    fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
+        let depth_only = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[&self.frame_bgl],
+            push_constant_ranges: &[],
+        });
+        let ps = depth_programs(&depth_only, &self.shader, feat);
+        let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
+        let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
+            built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
+        let sets = self
+            .sets
+            .iter()
+            .map(|old| {
+                let mut set = MainSet::build(device, &self.main_layout, &self.shader, old.samples, old.format, feat);
+                if let (Some(_), Some((_, module))) = (&old.real, &self.real_module) {
+                    let (faces, glass) = real_pipelines(device, &self.real_layout, module, old.samples, old.format, feat);
+                    (set.real, set.real_glass, set.looks) = (Some(faces), glass, old.looks);
+                }
+                set
+            })
+            .collect();
+        Geo { shadow, prepass, ground, sets }
+    }
+
     /// The ghost pipeline of a set; without it ghost categories are simply not drawn.
     fn ensure_ghost(&mut self, device: &wgpu::Device, set: usize) -> bool {
         if self.sets[set].ghost.is_none() && !self.sets[set].ghost_failed {
             let (samples, format) = (self.sets[set].samples, self.sets[set].format);
-            let built = crate::prelink::staged(&format!("ghost {samples} {format:?}"), || {
+            let built = crate::prelink::staged(&format!("ghost {samples} {format:?} {:?}", self.feat), || {
                 scoped(device, wgpu::ErrorFilter::Validation, || {
                     let faces = P {
+                        feat: self.feat,
                         layout: &self.main_layout,
                         module: &self.shader,
                         entry: ("vs_ghost", Some("fs_ghost")),
@@ -2079,28 +2252,10 @@ impl Renderer {
         let Some((_, module)) = &self.real_module else {
             return false;
         };
-        let built = crate::prelink::staged(&format!("real {samples} {format:?}"), || {
+        let feat = self.feat;
+        let built = crate::prelink::staged(&format!("real {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                let faces = P {
-                    layout: &self.real_layout,
-                    module,
-                    entry: ("vs_real", Some("fs_real")),
-                    mesh: true,
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    color: Some((format, None)),
-                    depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
-                    bias: Default::default(),
-                    samples,
-                };
-                // the HDR frame's glass: blended, no depth write, as the shared glass pipeline
-                let glass = (format == HDR).then(|| P {
-                    entry: ("vs", Some("fs_glass_real")),
-                    color: Some((format, Some(wgpu::BlendState::ALPHA_BLENDING))),
-                    depth: Some((DEPTH, false, wgpu::CompareFunction::Greater)),
-                    bias: Default::default(),
-                    ..faces
-                });
-                (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
+                real_pipelines(device, &self.real_layout, module, samples, format, feat)
             })
         });
         // shaded until the programs are linked
@@ -2308,6 +2463,10 @@ impl Renderer {
         let mut tries = 0;
         let key = loop {
             fx = self.limits.apply(asked);
+            let drawn = self.shadow_key.map_or(0.0, |k| k.csm_far[3]);
+            if !self.ensure_feat(device, Feat::of(u, &fx, drawn)) {
+                return;
+            }
             self.linking = false;
             if self.ensure_set(device, fx.samples, fmt).is_none() {
                 if self.linking {
