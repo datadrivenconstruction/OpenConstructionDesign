@@ -1667,8 +1667,20 @@ impl Roof {
                         let sign = if cells.lower { 1.0 } else { -1.0 };
                         piece = clip_by(&piece, |p| {
                             let p = v2(p.x, p.y);
-                            sign * (cells.z(h, p) - cells.z(k, p))
+                            let d = sign * (cells.z(h, p) - cells.z(k, p));
+                            // two planes tie along a hip, a triangle edge: rounding noise
+                            // there would invent points on it
+                            if d.abs() < 1e-9 {
+                                0.0
+                            } else {
+                                d
+                            }
                         });
+                    }
+                    // the tie line itself is no piece
+                    let flat: Vec<V2> = piece.iter().map(|p| v2(p.x, p.y)).collect();
+                    if flat.len() < 3 || poly::area(&flat).abs() < 1e-9 {
+                        continue;
                     }
                     let mut ring: Vec<u32> = vec![];
                     for p in piece {
