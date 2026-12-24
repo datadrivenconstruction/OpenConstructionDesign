@@ -330,10 +330,10 @@ impl Model {
         for &(shaft, _) in wells {
             let sql = "SELECT value FROM prop WHERE kind='stair_well' AND ref=?1 AND key='outline'";
             let cut: Option<f64> = self.db.query_row(sql, [shaft], |r| r.get(0)).optional()?;
-            if let Some(cut) = cut {
-                if (cut - outline_mark(&self.db, shaft, stair)?).abs() > 1e-6 {
-                    return Ok(true);
-                }
+            // no mark: cut before marks were kept, so a hand's edit cannot be told apart
+            let Some(cut) = cut else { return Ok(true) };
+            if (cut - outline_mark(&self.db, shaft, stair)?).abs() > 1e-6 {
+                return Ok(true);
             }
         }
         Ok(false)

@@ -54,6 +54,33 @@ fn gables_and_rooms_follow_a_lower_storey() {
     assert!(back.0.iter().zip(&before.0).all(|(a, b)| (a - b).abs() < 1e-9) && back.1 == before.1, "{back:?} {before:?}");
 }
 
+fn height(m: &Model, room: i64) -> f64 {
+    m.sql().query_row("SELECT height FROM room WHERE id=?1", [room], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn a_height_typed_by_hand_stays_though_it_equals_the_storey() {
+    let (mut m, l2, top, _, room) = house();
+    let spec = |h| RoomSpec { level: l2, name: "R".into(), number: "1".into(), point: (4.0, 3.0), height: h };
+    m.update_room(room, &spec(2.5)).unwrap();
+    m.update_room(room, &spec(3.0)).unwrap();
+    m.update_level(top, "Roof", 5.6).unwrap();
+    assert!((height(&m, room) - 3.0).abs() < 1e-9, "{}", height(&m, room));
+}
+
+#[test]
+fn a_room_from_before_the_marks_is_left_and_named() {
+    let (mut m, l2, top, _, room) = house();
+    m.sql().execute("UPDATE meta SET value=?1 WHERE key='rooms_unmarked'", [room]).unwrap();
+    let before = m.level_elevations().unwrap();
+    m.update_level(top, "Roof", 6.4).unwrap();
+    assert!((height(&m, room) - 3.0).abs() < 1e-9);
+    assert!(m.storey_leftovers(&before).unwrap().iter().any(|x| (x.0, x.1) == ("room", room)));
+    let fresh = m.add_room(&RoomSpec { level: l2, name: "N".into(), number: "2".into(), point: (2.0, 2.0), height: 3.4 }).unwrap();
+    m.update_level(top, "Roof", 6.0).unwrap();
+    assert!((height(&m, fresh) - 3.0).abs() < 1e-9, "a room made since follows");
+}
+
 #[test]
 fn a_room_with_its_own_height_is_left_alone() {
     let (mut m, _, top, _, room) = house();

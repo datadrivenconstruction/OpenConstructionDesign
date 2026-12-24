@@ -1378,7 +1378,8 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         _ => return Err("members must be a list".into()),
     };
     let mut sheet = None;
-    let items: Vec<NewElem> = if refs.is_empty() {
+    let refs_named = !refs.is_empty();
+    let mut items: Vec<NewElem> = if refs.is_empty() {
         let level = match &a["level"] {
             J::Null => None,
             _ => Some(level_of(c, a, "level", 0)?),
@@ -1485,6 +1486,11 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             }
         }
     }
+    // a repeated call with named members must not stack a second part on the same ones
+    let skipped = if refs_named { skip_placed(c, &mut items)? } else { 0 };
+    if items.is_empty() {
+        return Err(format!("all {skipped} parts named are already there (same members, same type): nothing was placed"));
+    }
     let mut asked: Vec<J> = items
         .iter()
         .filter_map(|e| match e {
@@ -1511,6 +1517,10 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             placed.slots.len()
         )));
     }
+    if skipped > 0 {
+        o.put("skipped", &json!(skipped));
+        o.put("skipped_why", &json!("already there: same members, same type"));
+    }
     let created: Vec<String> = placed.slots.iter().map(|s| format!("steel_conn:n{s}")).collect();
     o.put("created", &J::from(created));
     o.put("status", &json!("not_checked"));
@@ -1521,6 +1531,37 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let call = json!({"cat": "steel_conn", "items": asked});
     // the parts are whole: the end of the call's time must not take them back
     Ok(ddc_geom::cancel::shielded(|| read_back(c, o.finish().into(), &call, placed.slots)))
+}
+
+/// Drops the connections the draft already has with the same members and type; how many.
+fn skip_placed(c: &Core, items: &mut Vec<NewElem>) -> Result<usize, String> {
+    let mut have: std::collections::HashSet<(String, Vec<(String, i64)>)> = c
+        .ed
+        .model
+        .steel_conns()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(_, mut s)| {
+            s.members.sort();
+            (s.kind.key().to_string(), s.members)
+        })
+        .collect();
+    let all = items.len();
+    items.retain(|e| {
+        let NewElem::SteelConn { kind, members, .. } = e else { return true };
+        let ids: Option<Vec<(String, i64)>> = members
+            .iter()
+            .map(|r| match r.id {
+                plan::IdOrNew::Id(id) => Some((r.cat.clone(), id)),
+                plan::IdOrNew::New(n) => c.plan.slots.get(&n).map(|&id| (r.cat.clone(), id)),
+            })
+            .collect();
+        ids.is_none_or(|mut v| {
+            v.sort();
+            have.insert((kind.clone(), v))
+        })
+    });
+    Ok(all - items.len())
 }
 
 /// One parameter of `p` as text (mm for lengths), None when unset or the materials.

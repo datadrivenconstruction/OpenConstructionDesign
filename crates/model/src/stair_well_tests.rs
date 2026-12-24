@@ -227,6 +227,16 @@ fn a_well_moved_with_its_stair_is_still_cut_anew() {
 }
 
 #[test]
+fn a_well_with_no_outline_mark_is_kept() {
+    let (mut m, l1, l2, _) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    let well = m.cut_stair_well(stair, 0.0).unwrap()[0];
+    m.sql().execute("DELETE FROM prop WHERE kind='stair_well' AND key='outline'", []).unwrap();
+    m.update_level(l2, "L2", 3.9).unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+}
+
+#[test]
 fn a_well_edited_by_hand_is_kept_and_named() {
     let (mut m, l1, l2, slab) = building(3.0);
     let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();

@@ -518,6 +518,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::ai_option::migrate(&tx)?;
     crate::mass::bool_link::migrate(&tx)?;
     crate::groups::migrate_locks(&tx)?;
+    crate::level_follow::migrate(&tx)?;
     crate::calc_store::migrate(&tx)?;
     crate::topics::migrate(&tx)?;
     crate::value_src::migrate(&tx)?;
