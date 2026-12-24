@@ -3154,6 +3154,55 @@ mod tests {
     }
 
     #[test]
+    fn another_executor_model_without_prices_gets_no_sum() {
+        let used = Usage { input_tokens: 1_000_000, output_tokens: 1_000_000, ..Usage::default() };
+        let p = ScriptedProvider::with_usage(vec![vec![tool("get_context", json!({}))], vec![text("ok")]], used);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(1.0);
+        pf.price_out_per_mtok = Some(2.0);
+        pf.executor = Some(crate::profile::Executor { model: "small".to_string(), ..Default::default() });
+        let limits = Limits { max_turn_tokens: u64::MAX, ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        let steps = &c.journal().steps;
+        assert_eq!((steps[0].cost, steps[1].cost, steps[1].tokens_out), (Some(3.0), None, 1_000_000));
+    }
+
+    #[test]
+    fn a_request_whose_answer_would_not_fit_the_money_cap_is_not_sent() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(0.0);
+        pf.price_out_per_mtok = Some(1000.0);
+        let limits = Limits { max_cost: Some(0.001), ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::LimitHit("cost")));
+        assert!(p.requests().is_empty());
+    }
+
+    #[test]
+    fn the_answer_length_asked_for_stays_under_the_money_cap() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(0.0);
+        pf.price_out_per_mtok = Some(1000.0);
+        let limits = Limits { max_cost: Some(1.0), ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        assert_eq!(p.requests()[0].max_output_tokens, 1000);
+    }
+
+    #[test]
+    fn a_step_whose_new_results_would_pass_the_token_limit_is_not_sent() {
+        let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
+        let p = ScriptedProvider::with_usage(calls_forever(3), used);
+        let mut c = conv(&p, Limits { max_turn_tokens: 2500, ..Limits::default() });
+        let mut host = Host { reply: "x".repeat(9000), ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::LimitHit("tokens")));
+        assert_eq!(p.requests().len(), 1);
+    }
+
+    #[test]
     fn the_last_step_under_the_token_limit_goes_to_the_answer() {
         let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
         let p = ScriptedProvider::with_usage(vec![vec![tool("get_context", json!({}))], vec![text("done so far")]], used);
