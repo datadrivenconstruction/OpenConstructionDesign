@@ -10,7 +10,7 @@ import threading
 import time
 
 V210 = "cc89bfbf6"
-REPAIR = "49bfd71f"
+REPAIR = "f29d1517"
 TESTS = [("H11", "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"),
          ("H01", "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle")]
 # the job ends at 120 min, checkout and setup come first
@@ -112,10 +112,12 @@ def table(label, out):
 
 
 def build(tree, name, say):
-    """Builds the test binary of one tree in the shared target directory and keeps a copy."""
+    """Builds the test binary of one tree in its own target directory and keeps a copy."""
     began = time.time()
+    # its own target directory: a shared one mixes the crates of the trees
+    env = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath(f"../probe-target-{name}"))
     p = subprocess.run(["cargo", "test", "--release", "-p", "ddc-app", "--locked", "--test", "app_ai_b", "--no-run",
-                        "--message-format=json"], cwd=tree, stdout=subprocess.PIPE)
+                        "--message-format=json"], cwd=tree, env=env, stdout=subprocess.PIPE)
     exe = None
     for line in p.stdout.splitlines():
         m = json.loads(line) if line.startswith(b"{") else {}
@@ -155,8 +157,6 @@ def timed(exe, test, tree, say, log, left):
 
 def run():
     start = time.time()
-    # one target directory for the three trees: the dependencies build once
-    os.environ.setdefault("CARGO_TARGET_DIR", os.path.abspath("target"))
     log = open("check.log", "ab")
 
     def say(text):
@@ -168,23 +168,25 @@ def run():
         return BUDGET - (time.time() - start)
 
     subprocess.run(["git", "fetch", "origin", V210, "fix/red211-conn-rows"], check=False)
-    tables, run_s = [], 600
+    trees, exes = {}, {}
     for name, tree, rev in [("v2.1.0", "../probe-base", V210), ("cand7", ".", None), ("repair", "../probe-fix", REPAIR)]:
-        if left() < run_s + 900:
-            say(f"PROBE skipped {name}: {left():.0f} s left")
-            continue
         if rev:
             subprocess.run(["git", "worktree", "add", "-f", "--detach", tree, rev], check=True)
         patch(tree)
-        exe = build(tree, name, say)
-        if not exe:
-            continue
-        for label, test in TESTS:
-            if left() < run_s:
+        trees[name], exes[name] = tree, build(tree, name, say)
+        if not exes[name]:
+            say(f"PROBE STOPPED: {name} did not build, so nothing is timed")
+            return 1
+    order = ["v2.1.0", "cand7", "repair", "v2.1.0-again"]
+    run_s = 600
+    for label, test in TESTS:
+        for name in order:
+            side = name.removesuffix("-again")
+            if left() < run_s * 1.2:
                 say(f"PROBE skipped {label} {name}: {left():.0f} s left")
                 continue
             began = time.time()
-            out = timed(exe, test, tree, say, log, left())
+            out = timed(exes[side], test, trees[side], say, log, left())
             run_s = time.time() - began
             say(f"PROBE release end {label} {name} after {run_s:.0f} s")
             for line in re.findall(rb"PROBE (?:connect|phase|sync|settle|fp|add_steel)[^\r\n]*", out):
@@ -193,10 +195,7 @@ def run():
             rows = table(f"release {label} {name}", out)
             rows.append(f"release {label} {name} steel_conn.sync ms: {sync[-1].decode() if sync else 'none'}")
             for row in rows:
-                tables.append("PROBE table " + row)
-                say(tables[-1])
-    for row in tables:
-        say(row)
+                say("PROBE table " + row)
     return 1
 
 
