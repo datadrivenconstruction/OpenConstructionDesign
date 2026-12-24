@@ -46,14 +46,22 @@ impl BodyDrag {
         r: f64,
         free: bool,
     ) {
-        let (down, multi, esc, ctrl) = ui.input(|i| {
+        let (down, multi, esc, ctrl, lost) = ui.input(|i| {
             (
                 i.pointer.primary_down(),
                 i.multi_touch().is_some(),
                 i.key_pressed(egui::Key::Escape),
                 i.modifiers.command,
+                i.events.iter().any(ends_the_press),
             )
         });
+        if lost {
+            if matches!(self, BodyDrag::Moving(_)) {
+                modify::stop(ed);
+            }
+            *self = BodyDrag::Idle;
+            return;
+        }
         let released = resp.drag_stopped_by(PointerButton::Primary);
         let pos = resp.interact_pointer_pos();
         // Ctrl+drag keeps its meaning; a grip or a hosted opening took the press
@@ -119,6 +127,19 @@ impl BodyDrag {
             *self = BodyDrag::Idle;
         }
     }
+}
+
+/// The system took the pointer away: no release follows, though the button still counts as down.
+fn ends_the_press(e: &egui::Event) -> bool {
+    use egui::{Event, TouchPhase};
+    matches!(
+        e,
+        Event::WindowFocused(false)
+            | Event::Touch {
+                phase: TouchPhase::Cancel,
+                ..
+            }
+    )
 }
 
 /// The selected element a click at `p` would pick.
