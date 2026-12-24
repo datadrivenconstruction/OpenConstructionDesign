@@ -507,6 +507,11 @@ fn the_bounds_of_large_meshes_are_read_without_their_blobs() {
     let pages = pages_fetched(&ed);
     assert_eq!(bounds, [[500_000.0, 5_800_000.0], [500_002.0, 5_800_000.0]]);
     assert!(pages < 300, "{pages} pages");
+    // the counter does see a blob that is loaded
+    let mut st = ed.model.sql().prepare("SELECT substr(positions, 1, 16) FROM mesh").unwrap();
+    assert_eq!(st.query_map([], |r| r.get::<_, Vec<u8>>(0)).unwrap().count(), 3);
+    let whole = pages_fetched(&ed);
+    assert!(whole > 1000, "{whole} pages");
 }
 
 #[test]
