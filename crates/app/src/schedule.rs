@@ -1660,6 +1660,16 @@ pub fn edit_text(v: &Val, k: Kind, u: Units) -> String {
     }
 }
 
+/// The text a cell opens with for editing: `edit_text`, a number without its group marks.
+pub fn cell_start_text(v: &Val, k: Kind, u: Units) -> String {
+    let t = edit_text(v, k, u);
+    match v {
+        // `edit_text` groups with a common space, the fields with a no-break one
+        Val::N(_) => crate::units::plain_digits(&t.replace(' ', "\u{a0}")).replace('\u{a0}', " "),
+        Val::T(_) => t,
+    }
+}
+
 /// A four-wall room for other modules' tests.
 #[cfg(test)]
 pub(crate) fn test_room(e: &mut Editor) {
@@ -1924,6 +1934,24 @@ mod tests {
                     let back = typed_num(t.trim(), mark).unwrap_or_else(|e| panic!("{t:?} {e:?}"));
                     assert!((back - 1234.5).abs() < 1.0, "{t:?} read as {back}");
                 }
+            });
+        }
+    }
+
+    #[test]
+    fn a_cell_opens_for_editing_without_group_marks() {
+        use crate::units::{set_ui_decimal_mark, DecimalMark};
+        for (mark, ru) in [(DecimalMark::Comma, true), (DecimalMark::Point, false)] {
+            set_ui_decimal_mark(mark);
+            crate::with_test_lang(ru, || {
+                let start = |v: Val, k| cell_start_text(&v, k, Units::Metric);
+                assert_eq!(start(Val::N(1.2), Kind::Len), "1200");
+                assert_eq!(start(Val::N(12000.0), Kind::Int), "12000");
+                let area = start(Val::N(1234.5), Kind::Area);
+                assert!(area.starts_with("1234"), "{area}");
+                // a name is no number
+                assert_eq!(start(Val::T("1 200".into()), Kind::Text), "1 200");
+                assert_eq!(start(Val::T("1,200".into()), Kind::Text), "1,200");
             });
         }
     }
