@@ -1,0 +1,19 @@
+# post width=1600
+size 2560x1440
+open timber_exploded.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky off
+cam 9.4,-0.9,6.3 3.6,3.6,4.55
+render reset preset=final focal=70 vertical=off auto=on ao_radius=0.5 ao_strength=1.4 sun=235/45 softness=3 edges=on
+frames 80
+shot exploded-a.png
+cam 11.0,1.0,5.4 3.6,3.6,4.55
+render reset preset=final focal=75 vertical=off auto=on ao_radius=0.5 ao_strength=1.4 sun=210/45 softness=3 edges=on
+frames 80
+shot exploded-b.png
