@@ -92,12 +92,12 @@ touched. The server listens on `127.0.0.1` only.
 <tr><td width="118" valign="top"><b>You type</b></td><td><i>Prepare the door package: number the rooms level by level, mark every door and window, set a 30 minute fire rating on the doors into the stair rooms, and put a door schedule on a new A3 sheet with the Level 2 plan beside it.</i> (shortened, full text below)</td></tr>
 <tr><td width="118" valign="top"><b>The agent does</b></td><td>80 tool calls: it reads the model, numbers the rooms, tags doors and windows, sets the ratings, builds the schedule and lays out the sheet.</td></tr>
 <tr><td width="118" valign="top"><b>Time</b></td><td><b>149 s</b> on the first try, from starting the agent to its last word. The project was already loaded.</td></tr>
-<tr><td width="118" valign="top"><b>You get</b></td><td>Marks and ratings in the model, and sheet <b>A-10 Door schedule</b>.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>Marks and ratings in the model, and sheet <b>A-10 Door schedule</b>, shown below as the editor opens it.</td></tr>
 </table>
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-dark.webp"><img src="docs/images/readme/agents/mcp.webp" alt="The run on one card: how the agent connects, the shortened request, the tools it called, the time, and the Level 2 plan with numbered rooms, doors and windows" width="100%"></picture></p>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-sheet-dark.webp"><img src="docs/images/readme/agents/mcp-sheet.webp" alt="The sheet the agent made: Level 2 plan with marks and dimensions, and beside it the door schedule with fire ratings" width="100%"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-sheet-dark.webp"><img src="docs/images/readme/agents/mcp-sheet.webp" alt="The sheet the agent made, opened in the editor: Level 2 plan with marks and dimensions, and beside it the door schedule with fire ratings" width="100%"></picture></p>
 
 <details>
 <summary><b>The full request</b></summary>
