@@ -86,7 +86,7 @@ jobs:
           mkdir -p shots
           args=()
           for d in "$RUNNER_TEMP"/bundles/{v210,cand5,lean} $(jq -r '.[].tag' tools/web/ab_probes.json | sed "s|^|$RUNNER_TEMP/bundles/|"); do
-            [ -f "$d/index.html" ] && args+=("$(basename "$d")=$d")
+            [ -f "$d/manifest.json" ] && args+=("$(basename "$d")=$d")
           done
           python3 -u tools/web/ab_3d.py 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
