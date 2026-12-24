@@ -419,7 +419,7 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
                 card.set(done as u64);
             });
             // the copy is thrown away: no transaction around the tags
-            let planned = Counted(tell, Box::pin(tag_and_plan(&mut ed.model, &o, lang, &tables, units)));
+            let planned = Counted(io::Counter::new(tell), Box::pin(tag_and_plan(&mut ed.model, &o, lang, &tables, units)));
             planned.await.map_err(|e| err_text(ru, &e))
             };
             Box::pin(Paced(Box::pin(work)))
@@ -941,22 +941,26 @@ pub(super) fn dset_window(
 }
 
 /// The planner's count of views, heard on each poll.
-struct Counted<F>(io::Tell, std::pin::Pin<Box<F>>);
+struct Counted<F>(io::Counter, std::pin::Pin<Box<F>>);
 
 impl<F: std::future::Future> std::future::Future for Counted<F> {
     type Output = F::Output;
     fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<F::Output> {
-        let tell = self.0.clone();
-        io::counting(tell, || self.1.as_mut().poll(cx))
+        let Counted(count, work) = &mut *self;
+        count.within(|| work.as_mut().poll(cx))
     }
 }
 
-/// Gives the frame back once a poll has run [`crate::web_files::FRAME_BUDGET`].
+/// In the browser, gives the frame back once a poll has run [`crate::web_files::FRAME_BUDGET`].
 struct Paced<F>(std::pin::Pin<Box<F>>);
 
 impl<F: std::future::Future> std::future::Future for Paced<F> {
     type Output = F::Output;
     fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<F::Output> {
+        // a desktop job has a thread of its own: no stage is cut and run again there
+        if cfg!(not(target_arch = "wasm32")) {
+            return self.0.as_mut().poll(cx);
+        }
         let t0 = web_time::Instant::now();
         let over: io::Over = std::rc::Rc::new(move |attempt: u32| t0.elapsed() >= crate::web_files::FRAME_BUDGET * (1 << attempt.min(16)));
         io::paced(over, || self.0.as_mut().poll(cx))
