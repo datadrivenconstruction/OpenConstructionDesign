@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "Piante da un elenco di locali, con i loro dati",
  "api.cmd.layout_services": "Pianifica gli impianti dell'intero edificio",
  "api.cmd.place_underlay": "Posiziona un'immagine allegata o una pagina PDF scansionata sotto la pianta in scala nota",
- "api.cmd.list_loads": "Elenca i carichi sugli elementi"
+ "api.cmd.list_loads": "Elenca i carichi sugli elementi",
+ "api.cmd.export_pdf": "Stampa le tavole in un PDF nella cartella di esportazione",
+ "api.cmd.export_xlsx": "Scrive un file .xlsx: cartella di lavoro, computo o tabella",
+ "api.cmd.save_project": "Salva il progetto aperto"
 }

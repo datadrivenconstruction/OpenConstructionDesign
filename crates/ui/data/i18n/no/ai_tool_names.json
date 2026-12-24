@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Kontrollerer bilder av resultatet",
  "ai.tool.set_loads": "Setter laster",
- "ai.tool.list_loads": "Leser laster"
+ "ai.tool.list_loads": "Leser laster",
+ "ai.tool.set_display_units": "Angir visningsenheter"
 }

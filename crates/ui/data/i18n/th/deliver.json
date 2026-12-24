@@ -47,5 +47,10 @@
  "deliver.toast.show": "แสดง",
  "deliver.job.ifc": "กำลังเขียนไฟล์ IFC",
  "deliver.card.after": "หลังใช้ จะเขียนไฟล์เหล่านี้",
- "deliver.card.folder": "ไปยัง {dir}"
+ "deliver.card.folder": "ไปยัง {dir}",
+ "deliver.busy": "ยังไม่ได้เขียนไฟล์: การส่งมอบอีกรายการยังทำงานอยู่ เมื่อเสร็จแล้วให้เปิด ไฟล์ > ส่งมอบ",
+ "deliver.busy_apply": "ยังไม่ได้นำไปใช้: การส่งมอบอีกรายการยังทำงานอยู่ เมื่อเสร็จแล้วให้นำไปใช้อีกครั้ง",
+ "deliver.card.exists": "มี {name} อยู่แล้ว: จะเก็บไว้ ไฟล์ใหม่จะได้ชื่อที่ว่าง",
+ "deliver.card.replace": "แทนที่ {name}",
+ "deliver.done.undo_keeps": "การเลิกทำไม่ลบไฟล์เหล่านี้"
 }

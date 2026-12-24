@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Az eredmény képeinek ellenőrzése",
  "ai.tool.set_loads": "Terhek megadása",
- "ai.tool.list_loads": "Terhek olvasása"
+ "ai.tool.list_loads": "Terhek olvasása",
+ "ai.tool.set_display_units": "Megjelenítési egységek beállítása"
 }

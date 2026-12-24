@@ -8,5 +8,7 @@
  "ai.assumed.skipped": "Elementi saltati perché hanno già le armature: {n}. Il dimensionamento di una versione precedente può essere insufficiente: eliminare le vecchie armature ed eseguire di nuovo.",
  "ai.assumed.small": "Attenzione: alcuni elementi o plinti sono troppo piccoli per il loro carico; li indicano le note della risposta.",
  "ai.assumed.founded": "Pilastri e pareti saltati perché hanno già le fondazioni: {n}. Il dimensionamento di una versione precedente può essere insufficiente: eliminare le vecchie fondazioni ed eseguire di nuovo.",
- "ai.assumed.lost": "Attenzione: il carico di un solaio o di una copertura non ha trovato appoggio e non è in nessuna di queste dimensioni; lo indicano le note della risposta."
+ "ai.assumed.lost": "Attenzione: il carico di un solaio o di una copertura non ha trovato appoggio e non è in nessuna di queste dimensioni; lo indicano le note della risposta.",
+ "ai.assumed.prelim_wind": "Vento {v} kN/m² come indicato. Senza carichi sismici né di carroponte. Preliminare, deve verificare un ingegnere.",
+ "ai.assumed.prelim_wind_walls": "È stato indicato un vento di {v} kN/m², ma sono state create solo pareti di taglio, e le pareti non sono verificate per il vento. Senza carichi sismici né di carroponte. Preliminare, deve verificare un ingegnere."
 }

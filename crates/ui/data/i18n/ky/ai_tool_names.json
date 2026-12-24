@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Жыйынтыктын сүрөттөрү текшерилүүдө",
  "ai.tool.set_loads": "Жүктөр коюлууда",
- "ai.tool.list_loads": "Жүктөр окулууда"
+ "ai.tool.list_loads": "Жүктөр окулууда",
+ "ai.tool.set_display_units": "Көрсөтүү бирдиктери орнотулууда"
 }

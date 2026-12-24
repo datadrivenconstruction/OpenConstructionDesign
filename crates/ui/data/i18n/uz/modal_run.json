@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Binodan hisoblash modelini quradi, massani sterjenlar zichligi, plitalar va doimiy yuklanish holatlaridan oladi, dastlabki xususiy shakllarni topadi va hisobni saqlaydi. Soʻng tebranish shakllari Loyihaviy qiymatlar oynasida va 3D da koʻrinadi.",
+ "modal.err.no_mass": "Konstruksiyada massa yoʻq: sterjen materiallariga zichlik bering."
+}

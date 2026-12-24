@@ -25,7 +25,7 @@
  "links.clash.running": "正在检查碰撞……",
  "links.clash.count": "碰撞",
  "links.clash.none": "无碰撞",
- "links.clash.scope": "已检查的链接构件:{n},包含链接中的所有类别",
+ "links.clash.scope": "已检查的链接构件：{n}，包含链接中的所有类别",
  "links.clash.limit": "仅列出前 {n} 处碰撞",
  "links.clash.pick": "选择模型构件",
  "links.clash.failed": "碰撞检查失败",

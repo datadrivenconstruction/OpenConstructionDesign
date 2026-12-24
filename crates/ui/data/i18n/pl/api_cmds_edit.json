@@ -63,5 +63,6 @@
  "api.cmd.place_viewport": "Przesuń, przeskaluj lub wyśrodkuj widok na arkuszu",
  "api.cmd.check_drawings": "Sprawdź rysunki względem modelu",
  "api.cmd.dimension_view": "Wymiary wysokości i szerokości na przekroju lub elewacji",
- "api.cmd.set_loads": "Ustaw lub usuń obciążenia elementów"
+ "api.cmd.set_loads": "Ustaw lub usuń obciążenia elementów",
+ "api.cmd.set_display_units": "Ustawia jednostki wyświetlania: metryczne lub imperialne (stopy-cale)"
 }

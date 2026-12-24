@@ -193,5 +193,6 @@
   "one": "# advertencia",
   "other": "# advertencias"
  },
- "hint.section.next": "Sección: elija el final de la línea, la vista mira a su izquierda · Espacio invertir vista · Esc descartar el punto"
+ "hint.section.next": "Sección: elija el final de la línea, la vista mira a su izquierda · Espacio invertir vista · Esc descartar el punto",
+ "palette.did_you_mean": "Quizás quiso decir…"
 }

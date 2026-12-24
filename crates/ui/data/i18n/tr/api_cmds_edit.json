@@ -63,5 +63,6 @@
  "api.cmd.place_viewport": "Paftadaki bir görünüşü taşı, ölçeklendir veya ortala",
  "api.cmd.check_drawings": "Çizimleri modele göre denetle",
  "api.cmd.dimension_view": "Kesit veya görünüşte yükseklik ve genişlik ölçüleri",
- "api.cmd.set_loads": "Elemanlara yük tanımla veya kaldır"
+ "api.cmd.set_loads": "Elemanlara yük tanımla veya kaldır",
+ "api.cmd.set_display_units": "Görüntüleme birimlerini ayarla: metrik veya emperyal (fit-inç)"
 }

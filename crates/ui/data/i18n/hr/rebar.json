@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "slobodan kraj štapa",
  "rebar.an.issue.short": "štap je prekratak",
  "rebar.an.issue.close_nodes": "čvorovi su blizu, ali nisu spojeni",
- "rebar.an.issue.unsupported": "nema putanje do oslonca"
+ "rebar.an.issue.unsupported": "nema putanje do oslonca",
+ "rebar.host.pile": "Pilot",
+ "rebar.host.raft": "Temeljna ploča",
+ "rebar.host.strip_footing": "Trakasti temelj"
 }

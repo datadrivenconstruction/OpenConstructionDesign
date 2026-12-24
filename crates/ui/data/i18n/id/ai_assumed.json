@@ -8,5 +8,7 @@
  "ai.assumed.skipped": "Elemen dilewati karena sudah bertulangan: {n}. Ukuran dari versi lama mungkin terlalu lemah: hapus tulangan lama lalu jalankan lagi.",
  "ai.assumed.small": "Peringatan: sebagian elemen atau fondasi terlalu kecil untuk bebannya; catatan jawaban menyebutkannya.",
  "ai.assumed.founded": "Kolom dan dinding dilewati karena sudah berfondasi: {n}. Ukuran dari versi lama mungkin terlalu kecil: hapus fondasi lama lalu jalankan lagi.",
- "ai.assumed.lost": "Peringatan: beban sebuah lantai atau atap tidak menemukan tumpuan dan tidak masuk dalam ukuran mana pun; catatan jawaban menyebutkannya."
+ "ai.assumed.lost": "Peringatan: beban sebuah lantai atau atap tidak menemukan tumpuan dan tidak masuk dalam ukuran mana pun; catatan jawaban menyebutkannya.",
+ "ai.assumed.prelim_wind": "Angin {v} kN/m² sesuai yang diberikan. Tanpa beban gempa atau keran. Masih awal, harus diperiksa insinyur.",
+ "ai.assumed.prelim_wind_walls": "Angin {v} kN/m² diberikan, tetapi hanya dinding geser yang dibuat, dan dinding tidak diperiksa terhadap angin. Tanpa beban gempa atau keran. Masih awal, harus diperiksa insinyur."
 }

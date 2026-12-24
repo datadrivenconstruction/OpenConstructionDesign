@@ -63,5 +63,6 @@
  "api.cmd.place_viewport": "Flytta, skala om eller centrera en vy på ett ark",
  "api.cmd.check_drawings": "Kontrollera ritningarna mot modellen",
  "api.cmd.dimension_view": "Höjd- och breddmått på en sektion eller fasad",
- "api.cmd.set_loads": "Ange eller ta bort laster på element"
+ "api.cmd.set_loads": "Ange eller ta bort laster på element",
+ "api.cmd.set_display_units": "Ange visningsenheter: metriska eller brittiska (fot-tum)"
 }

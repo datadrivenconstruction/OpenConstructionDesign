@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "Půdorysy ze seznamu místností s jejich ukazateli",
  "api.cmd.layout_services": "Navrhnout rozvody celé budovy",
  "api.cmd.place_underlay": "Umístit přiložený obrázek nebo naskenovanou stránku PDF pod půdorys ve známém měřítku",
- "api.cmd.list_loads": "Vypsat zatížení prvků"
+ "api.cmd.list_loads": "Vypsat zatížení prvků",
+ "api.cmd.export_pdf": "Vytiskne listy do PDF ve složce exportu",
+ "api.cmd.export_xlsx": "Zapíše soubor .xlsx: sešit, rozpočet nebo výkaz",
+ "api.cmd.save_project": "Uloží otevřený projekt"
 }

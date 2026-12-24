@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Έλεγχος εικόνων του αποτελέσματος",
  "ai.tool.set_loads": "Ορισμός φορτίων",
- "ai.tool.list_loads": "Ανάγνωση φορτίων"
+ "ai.tool.list_loads": "Ανάγνωση φορτίων",
+ "ai.tool.set_display_units": "Ορισμός μονάδων εμφάνισης"
 }

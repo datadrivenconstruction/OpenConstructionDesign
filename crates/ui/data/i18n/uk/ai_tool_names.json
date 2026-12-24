@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Перевіряю зображення результату",
  "ai.tool.set_loads": "Задаю навантаження",
- "ai.tool.list_loads": "Читаю навантаження"
+ "ai.tool.list_loads": "Читаю навантаження",
+ "ai.tool.set_display_units": "Задаю одиниці відображення"
 }

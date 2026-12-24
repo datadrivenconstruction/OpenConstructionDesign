@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "Xonalar roʻyxatidan qavat rejalari, koʻrsatkichlari bilan",
  "api.cmd.layout_services": "Butun binoning muhandislik tizimlarini rejalash",
  "api.cmd.place_underlay": "Biriktirilgan rasm yoki skanerlangan PDF sahifani maʼlum masshtabda reja ostiga joylash",
- "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati"
+ "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati",
+ "api.cmd.export_pdf": "Varaqlarni eksport jildidagi PDF ga chop etish",
+ "api.cmd.export_xlsx": ".xlsx faylini yozish: ish kitobi, smeta yoki jadval",
+ "api.cmd.save_project": "Ochiq loyihani saqlash"
 }

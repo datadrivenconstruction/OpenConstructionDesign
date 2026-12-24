@@ -47,5 +47,10 @@
  "deliver.toast.show": "보기",
  "deliver.job.ifc": "IFC 파일 쓰는 중",
  "deliver.card.after": "적용 후 다음 파일 쓰기",
- "deliver.card.folder": "{dir}에"
+ "deliver.card.folder": "{dir}에",
+ "deliver.busy": "파일이 작성되지 않았습니다: 다른 전달이 아직 실행 중입니다. 끝나면 파일 > 전달을 여세요.",
+ "deliver.busy_apply": "적용되지 않았습니다: 다른 전달이 아직 실행 중입니다. 끝나면 다시 적용하세요.",
+ "deliver.card.exists": "{name}이(가) 이미 있습니다: 그대로 두고 새 파일에는 사용하지 않는 이름을 붙입니다",
+ "deliver.card.replace": "{name} 바꾸기",
+ "deliver.done.undo_keeps": "실행 취소는 이 파일들을 삭제하지 않습니다."
 }

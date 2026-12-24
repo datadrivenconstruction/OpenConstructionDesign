@@ -1,0 +1,9 @@
+{
+ "ai.save_project.note": "Дисктеги файл, анын ичинде өзүңүздүн сакталбаган өзгөртүүлөрүңүз алмаштырылат.",
+ "ai.save_project.offer": "{file} долбоору сакталсынбы?",
+ "ai.save_project.save": "Долбоорду сактоо",
+ "ai.save_project.sent": "Сактоо башталды",
+ "ai.tool.export_pdf": "Барактар PDF форматына экспорттолууда",
+ "ai.tool.export_xlsx": "XLSX файлы экспорттолууда",
+ "ai.tool.save_project": "Долбоорду сактоо сунушталууда"
+}

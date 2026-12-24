@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "vaba elemendi ots",
  "rebar.an.issue.short": "element on liiga lühike",
  "rebar.an.issue.close_nodes": "sõlmed on lähestikku, kuid ühendamata",
- "rebar.an.issue.unsupported": "toeni viivat teed pole"
+ "rebar.an.issue.unsupported": "toeni viivat teed pole",
+ "rebar.host.pile": "Vai",
+ "rebar.host.raft": "Vundamendiplaat",
+ "rebar.host.strip_footing": "Lintvundament"
 }

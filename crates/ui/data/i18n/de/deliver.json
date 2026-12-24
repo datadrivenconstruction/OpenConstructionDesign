@@ -49,5 +49,8 @@
  "deliver.card.after": "Nach Anwenden diese Dateien schreiben",
  "deliver.card.folder": "nach {dir}",
   "deliver.card.exists": "{name} ist schon vorhanden: es bleibt, die neue Datei erhält einen freien Namen",
-  "deliver.card.replace": "{name} ersetzen"
+  "deliver.card.replace": "{name} ersetzen",
+ "deliver.busy": "Dateien nicht geschrieben: Eine andere Übergabe läuft noch. Öffnen Sie Datei > Ausliefern, wenn sie beendet ist.",
+ "deliver.busy_apply": "Nicht angewendet: Eine andere Übergabe läuft noch. Erneut anwenden, wenn sie beendet ist.",
+ "deliver.done.undo_keeps": "Rückgängig löscht diese Dateien nicht."
 }

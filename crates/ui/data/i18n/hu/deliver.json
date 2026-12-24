@@ -47,5 +47,10 @@
  "deliver.toast.show": "Megjelenítés",
  "deliver.job.ifc": "IFC-fájl írása",
  "deliver.card.after": "Alkalmazás után írja ezeket a fájlokat",
- "deliver.card.folder": "ide: {dir}"
+ "deliver.card.folder": "ide: {dir}",
+ "deliver.busy": "A fájlok nem íródtak ki: egy másik átadás még folyamatban van. Ha véget ért, nyissa meg a Fájl > Átadás menüpontot.",
+ "deliver.busy_apply": "Nem lett alkalmazva: egy másik átadás még folyamatban van. Ha véget ért, alkalmazza újra.",
+ "deliver.card.exists": "A(z) {name} már létezik: megmarad, az új fájl szabad nevet kap",
+ "deliver.card.replace": "{name} cseréje",
+ "deliver.done.undo_keeps": "A visszavonás nem törli ezeket a fájlokat."
 }

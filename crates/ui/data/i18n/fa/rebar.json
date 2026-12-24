@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "انتهای آزاد عضو",
  "rebar.an.issue.short": "عضو خیلی کوتاه است",
  "rebar.an.issue.close_nodes": "گره‌ها نزدیک‌اند اما ادغام نشده‌اند",
- "rebar.an.issue.unsupported": "مسیری به تکیه‌گاه نیست"
+ "rebar.an.issue.unsupported": "مسیری به تکیه‌گاه نیست",
+ "rebar.host.pile": "شمع",
+ "rebar.host.raft": "دال پی",
+ "rebar.host.strip_footing": "پی نواری"
 }

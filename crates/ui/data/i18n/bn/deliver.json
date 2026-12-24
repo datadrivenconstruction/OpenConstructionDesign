@@ -47,5 +47,10 @@
  "deliver.toast.show": "দেখান",
  "deliver.job.ifc": "IFC ফাইল লেখা হচ্ছে",
  "deliver.card.after": "প্রয়োগের পর এই ফাইলগুলো লিখুন",
- "deliver.card.folder": "{dir}-এ"
+ "deliver.card.folder": "{dir}-এ",
+ "deliver.busy": "ফাইল লেখা হয়নি: আরেকটি সরবরাহ এখনও চলছে। শেষ হলে ফাইল > সরবরাহ খুলুন।",
+ "deliver.busy_apply": "প্রয়োগ হয়নি: আরেকটি সরবরাহ এখনও চলছে। শেষ হলে আবার প্রয়োগ করুন।",
+ "deliver.card.exists": "{name} আছে: এটি রাখা হবে, নতুন ফাইল একটি খালি নাম পাবে",
+ "deliver.card.replace": "{name} প্রতিস্থাপন করুন",
+ "deliver.done.undo_keeps": "পূর্বাবস্থায় ফেরালে এই ফাইলগুলো মুছে যায় না।"
 }

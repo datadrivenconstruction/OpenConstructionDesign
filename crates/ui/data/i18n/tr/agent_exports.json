@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Paftalar PDF olarak dışa aktarılıyor",
+ "ai.tool.export_xlsx": "XLSX dosyası dışa aktarılıyor",
+ "ai.tool.save_project": "Projeyi kaydetme öneriliyor",
+ "ai.save_project.offer": "{file} projesi kaydedilsin mi?",
+ "ai.save_project.note": "Diskteki dosyanın yerine yazılır; kaydedilmemiş kendi değişiklikleriniz de dahil.",
+ "ai.save_project.save": "Projeyi kaydet",
+ "ai.save_project.sent": "Kaydetme başladı"
+}

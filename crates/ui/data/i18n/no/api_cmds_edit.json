@@ -63,5 +63,6 @@
  "api.cmd.place_viewport": "Flytt, skaler eller sentrer en visning på et ark",
  "api.cmd.check_drawings": "Kontroller tegningene mot modellen",
  "api.cmd.dimension_view": "Høyde- og breddemål på et snitt eller en fasade",
- "api.cmd.set_loads": "Sett eller fjern laster på elementer"
+ "api.cmd.set_loads": "Sett eller fjern laster på elementer",
+ "api.cmd.set_display_units": "Angi visningsenheter: metriske eller britiske (fot-tommer)"
 }

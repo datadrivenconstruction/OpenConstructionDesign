@@ -35,5 +35,5 @@
  "ai.check.stair_outside_shaft": "L'escalier passe à {0} m en dehors de {1}",
  "ai.check.motion_skipped": "Mouvement non vérifié : {a} ; la détection de conflits ne couvre que la position dessinée",
  "ai.check.motion_unbounded": "Mouvement non vérifié : {a} ; sa formule ne borne pas la course",
- "ai.check.motion_blocked": "Mouvement bloqué: {a} × {b}"
+ "ai.check.motion_blocked": "Mouvement bloqué : {a} × {b}"
 }

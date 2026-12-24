@@ -47,5 +47,10 @@
  "deliver.toast.show": "Visa",
  "deliver.job.ifc": "Skriver IFC-filen",
  "deliver.card.after": "Efter Tillämpa, skriv dessa filer",
- "deliver.card.folder": "till {dir}"
+ "deliver.card.folder": "till {dir}",
+ "deliver.busy": "Filerna skrevs inte: en annan leverans pågår fortfarande. Öppna Arkiv > Leverera när den är klar.",
+ "deliver.busy_apply": "Inte tillämpat: en annan leverans pågår fortfarande. Tillämpa igen när den är klar.",
+ "deliver.card.exists": "{name} finns redan: den behålls, den nya filen får ett ledigt namn",
+ "deliver.card.replace": "Ersätt {name}",
+ "deliver.done.undo_keeps": "Ångra tar inte bort dessa filer."
 }
