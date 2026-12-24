@@ -111,9 +111,17 @@ def table(label, out):
     return rows
 
 
+def touch(tree):
+    """The trees share one target directory: only a newer mtime makes cargo rebuild this one."""
+    for root, _, files in os.walk(os.path.join(tree, "crates")):
+        for f in files:
+            os.utime(os.path.join(root, f))
+
+
 def build(tree, name, say):
     """Builds the test binary of one tree in the shared target directory and keeps a copy."""
     began = time.time()
+    touch(tree)
     p = subprocess.run(["cargo", "test", "-p", "ddc-app", "--locked", "--test", "app_ai_b", "--no-run",
                         "--message-format=json"], cwd=tree, stdout=subprocess.PIPE)
     exe = None
