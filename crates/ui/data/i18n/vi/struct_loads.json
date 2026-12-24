@@ -25,9 +25,13 @@
  "struct_loads.name": "Tên",
  "struct_loads.delete_case": "Xóa trường hợp và các tải của nó",
  "struct_loads.show": "Hiện giá trị tải",
- "struct_loads.bare": "{n} sàn chưa được nhập tải.",
+ "struct_loads.bare": {
+  "other": "# sàn chưa được nhập tải."
+ },
  "struct_loads.select": "Chọn các sàn này",
- "struct_loads.unread": "{n} tải của dự án này không được đưa vào tính toán.",
+ "struct_loads.unread": {
+  "other": "# tải của dự án này không được đưa vào tính toán."
+ },
  "struct_loads.err_case": "Nhập tên cho trường hợp tải.",
  "struct_loads.err_number": "Nhập số lớn hơn 0.",
  "struct_loads.err_position": "Nhập khoảng cách từ điểm đầu, từ 0 trở lên.",

@@ -53,11 +53,11 @@ fn length_unit(u: Units) -> (&'static str, f64) {
     }
 }
 
-/// Up to `places` decimals, no trailing zeros.
+/// Up to `places` decimals, no trailing zeros, in the decimal mark of the interface language.
 pub fn number(v: f64, places: usize) -> String {
-    let s = format!("{v:.places$}");
-    match s.contains('.') {
-        true => s.trim_end_matches('0').trim_end_matches('.').to_string(),
+    let s = crate::units::fmt_fixed_mark(v, places, crate::units::ui_decimal_mark());
+    match s.contains(['.', ',']) {
+        true => s.trim_end_matches('0').trim_end_matches(['.', ',']).to_string(),
         false => s,
     }
 }
@@ -614,6 +614,10 @@ struct Cases {
     error: Option<String>,
 }
 
+const CASE_NAME_W: f32 = 160.0;
+/// Room of the category, total and delete columns with their spacing.
+const CASE_REST_W: f32 = 220.0;
+
 /// The list of load cases with their totals, and what carries no load.
 pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
     let mut st = CASES.with(|c| std::mem::take(&mut *c.borrow_mut()));
@@ -655,9 +659,12 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
             .num_columns(4)
             .striped(true)
             .show(ui, |ui| {
+                // the name takes what the other three columns leave
+                let wide = (ui.available_width() - CASE_REST_W).max(CASE_NAME_W);
                 for c in cases.iter() {
                     let name = st.names.entry(c.id).or_insert_with(|| c.name.clone());
-                    let r = ui.add(egui::TextEdit::singleline(name).desired_width(150.0));
+                    let field = egui::TextEdit::singleline(name).desired_width(wide);
+                    let r = ui.add(field.min_size(egui::vec2(wide, 0.0)));
                     r.widget_info(|| {
                         egui::WidgetInfo::labeled(
                             egui::WidgetType::TextEdit,
@@ -682,7 +689,8 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                     }
                     let total = sum.get(&c.name).copied().unwrap_or(0.0);
                     ui.label(format!("{}\u{a0}{mass_unit}", number(total / mass, 2)));
-                    if ui_kit::secondary_button(ui, cat.t("struct_loads.delete_case")).clicked() {
+                    let tip = cat.t("struct_loads.delete_case");
+                    if ddc_ui::widgets::glyph_button(ui, "delete", true, &tip).clicked() {
                         let id = c.id;
                         let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
                             m.delete_load_case(id, "manual").map(|_| ())
@@ -708,13 +716,13 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
         if unread > 0 {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                cat.tf("struct_loads.unread", &[("n", &unread.to_string())]),
+                cat.plural("struct_loads.unread", unread as u64),
             );
         }
         if !bare.is_empty() {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                cat.tf("struct_loads.bare", &[("n", &bare.len().to_string())]),
+                cat.plural("struct_loads.bare", bare.len() as u64),
             );
             // only what the shown level has: a selection nobody can see would mislead
             let here: Vec<Sel> = ed
@@ -984,6 +992,19 @@ mod tests {
         // two 6 x 6 m slabs at 3 and 2 kN/m2: 180 kN
         assert_eq!(totals(&differ)["Live"], 180_000.0);
         assert_eq!(labels(&differ, Units::Metric)[&("slab".to_string(), 1)], "3\u{a0}kN/m\u{b2}");
+    }
+
+    /// "1.234" in a German field was read back as 1234.
+    #[test]
+    fn struct_loads_numbers_take_the_decimal_mark_of_the_language() {
+        use crate::units::{set_ui_decimal_mark, DecimalMark};
+        for (mark, text) in [(DecimalMark::Point, "1.234"), (DecimalMark::Comma, "1,234")] {
+            set_ui_decimal_mark(mark);
+            assert_eq!(number(1.234, 3), text);
+            assert_eq!(parse_number(&number(1.234, 3)), Some(1.234));
+            assert_eq!(number(3.0, 2), "3");
+        }
+        set_ui_decimal_mark(DecimalMark::Point);
     }
 
     #[test]

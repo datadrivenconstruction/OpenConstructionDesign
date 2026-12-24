@@ -25,9 +25,15 @@
  "struct_loads.name": "Nimi",
  "struct_loads.delete_case": "Kustuta juht ja selle koormused",
  "struct_loads.show": "Näita koormuste väärtusi",
- "struct_loads.bare": "{n} plaadil pole sisestatud koormust.",
+ "struct_loads.bare": {
+  "one": "# plaadil pole sisestatud koormust.",
+  "other": "# plaadil pole sisestatud koormust."
+ },
  "struct_loads.select": "Vali need",
- "struct_loads.unread": "{n} projekti koormust ei võeta arvutusse.",
+ "struct_loads.unread": {
+  "one": "# projekti koormust ei võeta arvutusse.",
+  "other": "# projekti koormust ei võeta arvutusse."
+ },
  "struct_loads.err_case": "Sisestage koormusjuhu nimi.",
  "struct_loads.err_number": "Sisestage 0-st suurem arv.",
  "struct_loads.err_position": "Sisestage kaugus algusest, 0 või rohkem.",

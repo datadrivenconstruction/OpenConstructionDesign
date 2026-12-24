@@ -25,9 +25,13 @@
  "struct_loads.name": "名前",
  "struct_loads.delete_case": "ケースとその荷重を削除",
  "struct_loads.show": "荷重値を表示",
- "struct_loads.bare": "{n} 枚のスラブに荷重が入力されていません。",
+ "struct_loads.bare": {
+  "other": "# 枚のスラブに荷重が入力されていません。"
+ },
  "struct_loads.select": "それらを選択",
- "struct_loads.unread": "このプロジェクトの {n} 件の荷重は計算に反映されません。",
+ "struct_loads.unread": {
+  "other": "このプロジェクトの # 件の荷重は計算に反映されません。"
+ },
  "struct_loads.err_case": "荷重ケースの名前を入力してください。",
  "struct_loads.err_number": "0 より大きい数値を入力してください。",
  "struct_loads.err_position": "始点からの距離を 0 以上で入力してください。",

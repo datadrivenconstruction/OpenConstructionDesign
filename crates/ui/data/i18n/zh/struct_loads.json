@@ -25,9 +25,13 @@
  "struct_loads.name": "名称",
  "struct_loads.delete_case": "删除工况及其荷载",
  "struct_loads.show": "显示荷载值",
- "struct_loads.bare": "{n} 块楼板未输入荷载。",
+ "struct_loads.bare": {
+  "other": "# 块楼板未输入荷载。"
+ },
  "struct_loads.select": "选中它们",
- "struct_loads.unread": "本项目有 {n} 个荷载未计入计算。",
+ "struct_loads.unread": {
+  "other": "本项目有 # 个荷载未计入计算。"
+ },
  "struct_loads.err_case": "请输入荷载工况名称。",
  "struct_loads.err_number": "请输入大于 0 的数。",
  "struct_loads.err_position": "请输入距起点的距离，0 或更大。",
