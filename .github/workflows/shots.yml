@@ -62,7 +62,7 @@ jobs:
   probe:
     if: ${{ inputs.probe }}
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 300
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -74,23 +74,20 @@ jobs:
         timeout-minutes: 5
         with:
           ref: ${{ inputs.branch }}
+          fetch-depth: 0
       - name: toolchain
         timeout-minutes: 10
         shell: bash
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
       - uses: mozilla-actions/sccache-action@v0.0.9
         timeout-minutes: 5
-      - name: build
-        timeout-minutes: 60
+      - name: sheets
+        timeout-minutes: 280
         shell: bash
-        run: |
-          cargo build --release -p ddc-app -p ddc-cli --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::did not build"; exit 1; }
-      - name: probe
-        timeout-minutes: 60
-        shell: pwsh
         env:
-          PROBE_NAME: ${{ inputs.name }}
-        run: ./tools/shot_probe/probe.ps1
+          OLD: 188f0d79
+          NEW: 78ec8f46
+        run: python tools/sheet_bisect.py
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 5
