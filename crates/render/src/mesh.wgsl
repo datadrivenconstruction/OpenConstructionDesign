@@ -82,11 +82,15 @@ fn read_vertex(vid: u32, q: vec4<u32>) -> Vx {
     let n = vt(head.y + q.w / 4u)[q.w % 4u];
     let s = vec2<i32>(i32(n << 16u) >> 16u, i32(n) >> 16u);
     var pos = off.xyz + q.xyz * rec.w;
-    // a body too wide for 16 bits: the high 5 bits per axis, one half word a vertex (`vpack.rs`)
-    if (rec.w == 0u) {
-        let h = off.w + vid;
-        let high = vt(h / 8u)[(h / 2u) % 4u] >> ((h % 2u) * 16u);
-        pos = q.xyz | ((vec3<u32>(high, high >> 5u, high >> 10u) & vec3<u32>(31u)) << vec3<u32>(16u));
+    // a body too wide for 16 bits: the high bits per axis, packed one vertex after another (`vpack.rs`)
+    if ((rec.w & 0x80000000u) != 0u) {
+        let n = vec3<u32>(rec.w, rec.w >> 4u, rec.w >> 8u) & vec3<u32>(15u);
+        let bit = off.w + vid * (n.x + n.y + n.z);
+        let w = bit / 32u;
+        let s = bit % 32u;
+        let high = (vt(w / 4u)[w % 4u] >> s) | ((vt((w + 1u) / 4u)[(w + 1u) % 4u] << (31u - s)) << 1u);
+        let h = vec3<u32>(high, high >> n.x, high >> (n.x + n.y)) & ((vec3<u32>(1u) << n) - 1u);
+        pos = off.xyz + (q.xyz | (h << vec3<u32>(16u)));
     }
     let p = vec3<f32>(pos);
     return Vx(p, max(vec2<f32>(s) / 32767.0, vec2<f32>(-1.0)), rec.y, rec.z);

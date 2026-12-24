@@ -3,8 +3,9 @@
 //! Compressed chunk vertices, 8 bytes: position, 16 bits per axis from the offset of its body,
 //! and a 16-bit number of its normal. What repeats (element, tag, offset, distinct normals) is in a
 //! small table per index run, read by the vertex shader. Every position is a point of the chunk grid
-//! of 21 bits per axis; a body wider than 16 bits keeps the high bits in the table too (2 B a
-//! vertex), never a coarser grid: rounding would open joints and make thin layers flicker. Vertices are shared: u16 indices in runs of up to 65,536 vertices
+//! of 21 bits per axis; a body wider than 16 bits keeps the high bits in the table too (at most
+//! 15 bits a vertex), never a coarser grid: rounding would open joints and make thin layers flicker.
+//! Vertices are shared: u16 indices in runs of up to 65,536 vertices
 //! (glass: u32, its order is re-sorted). The face normal is taken from the provoking vertex.
 
 #[cfg(feature = "gpu")]
@@ -24,7 +25,7 @@ const NONE: u32 = u32::MAX;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
 pub struct GpuVertex {
     /// Position from the body's offset in the table, in its multiplier; in a body too large for
-    /// that, the low 16 bits of each axis (the high bits are in the table).
+    /// that, the low 16 bits of that distance (the high bits are in the table).
     pub q: [u16; 3],
     /// Number of the normal in the table of the run.
     pub n: u16,
@@ -43,16 +44,53 @@ pub struct Vert {
 
 /// How the positions of a body are stored: every one decodes to its own point of the chunk grid,
 /// so a corner two bodies share stays one point. `q = off + v * mult`; `mult == 0`: the body is too
-/// wide for 16 bits, the table holds the high bits of every vertex (2 B each) and `off` is zero.
+/// wide for 16 bits, `q = off + (v | high << 16)` and the table holds `high`, packed to the bits the
+/// body needs (`bits` per axis, at most 5, and none for an axis narrower than 16 bits).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Frame {
     off: [u32; 3],
     mult: u32,
+    bits: [u32; 3],
 }
 
-/// The high bits of one vertex, 5 per axis.
-fn high_bits(q: [u32; 3]) -> u16 {
-    (q[0] >> 16 | (q[1] >> 16) << 5 | (q[2] >> 16) << 10) as u16
+/// The table record word of a wide body: this flag and its bits per axis.
+const WIDE: u32 = 1 << 31;
+
+impl Frame {
+    fn wide(lo: [u32; 3], hi: [u32; 3]) -> Self {
+        let bits = [0, 1, 2].map(|k| u32::BITS - ((hi[k] - lo[k]) >> 16).leading_zeros());
+        Self { off: lo, mult: 0, bits }
+    }
+
+    fn code(&self) -> u32 {
+        if self.mult == 0 {
+            WIDE | self.bits[0] | self.bits[1] << 4 | self.bits[2] << 8
+        } else {
+            self.mult
+        }
+    }
+}
+
+/// Values of up to 32 bits, one after another.
+#[derive(Default)]
+struct Bits {
+    words: Vec<u32>,
+    len: u32,
+}
+
+impl Bits {
+    fn push(&mut self, v: u32, n: u32) {
+        if n == 0 {
+            return;
+        }
+        let (at, s) = ((self.len / 32) as usize, self.len % 32);
+        self.words.resize((self.len + n).div_ceil(32) as usize, 0);
+        self.words[at] |= v << s;
+        if s + n > 32 {
+            self.words[at + 1] |= v >> (32 - s);
+        }
+        self.len += n;
+    }
 }
 
 fn gcd(a: u32, b: u32) -> u32 {
@@ -254,10 +292,15 @@ impl Stream {
         let v = self.v[id as usize];
         let o = t[norms + v.n as usize];
         Vert {
-            q: if rec[3] == 0 {
-                let h = rec[7].wrapping_add(local) as usize;
-                let high = t[h / 2] >> ((h % 2) * 16);
-                [0, 1, 2].map(|a| u32::from(v.q[a]) | ((high >> (5 * a)) & 31) << 16)
+            q: if rec[3] & WIDE != 0 {
+                let n = [0, 4, 8].map(|s| (rec[3] >> s) & 15);
+                let bit = rec[7].wrapping_add(local.wrapping_mul(n[0] + n[1] + n[2]));
+                let (w, s) = ((bit / 32) as usize, bit % 32);
+                let high = (t[w] >> s) | ((t[w + 1] << (31 - s)) << 1);
+                [0, 1, 2].map(|a| {
+                    let h = (high >> n[..a].iter().sum::<u32>()) & ((1 << n[a]) - 1);
+                    rec[4 + a] + (u32::from(v.q[a]) | h << 16)
+                })
             } else {
                 [0, 1, 2].map(|a| rec[4 + a] + u32::from(v.q[a]) * rec[3])
             },
@@ -331,7 +374,7 @@ impl Welder {
         }
         let frame = |(e, (lo, hi)): (u32, ([u32; 3], [u32; 3]))| {
             let mult = steps.get(&e).copied().unwrap_or(1);
-            let frame = if fits(lo, hi, mult) { Frame { off: lo, mult } } else { Frame { off: [0; 3], mult: 0 } };
+            let frame = if fits(lo, hi, mult) { Frame { off: lo, mult, bits: [0; 3] } } else { Frame::wide(lo, hi) };
             (e, frame)
         };
         Self {
@@ -508,7 +551,7 @@ impl Welder {
             let mut records: Vec<u32> = vec![];
             let mut firsts: Vec<u32> = vec![];
             // high bits of the vertices of wide bodies, and the records that point into them
-            let mut high: Vec<u16> = vec![];
+            let mut high = Bits::default();
             let mut wide_records: Vec<(usize, u32)> = vec![];
             let mut prev = None;
             for (new, &old) in order.iter().enumerate() {
@@ -518,20 +561,23 @@ impl Welder {
                     prev = Some((v.element, v.tag));
                     firsts.push(new as u32);
                     if f.mult == 0 {
-                        wide_records.push((records.len() + 7, (high.len() as u32).wrapping_sub(new as u32)));
+                        let width: u32 = f.bits.iter().sum();
+                        wide_records.push((records.len() + 7, high.len.wrapping_sub((new as u32).wrapping_mul(width))));
                     }
-                    records.extend([new as u32, v.element, v.tag, f.mult, f.off[0], f.off[1], f.off[2], 0]);
+                    records.extend([new as u32, v.element, v.tag, f.code(), f.off[0], f.off[1], f.off[2], 0]);
                 }
                 let n = if coarse { v.n.map(round) } else { v.n };
                 let ni = *palette.entry(n).or_insert_with(|| {
                     normals.push(u32::from(n[0] as u16) | u32::from(n[1] as u16) << 16);
                     (normals.len() - 1) as u16
                 });
+                let rel = [0, 1, 2].map(|a| (v.q[a] - f.off[a]) / f.mult.max(1));
                 if f.mult == 0 {
-                    high.push(high_bits(v.q));
+                    let h = (0..3).fold((0, 0), |(h, at), a| (h | (rel[a] >> 16) << at, at + f.bits[a])).0;
+                    high.push(h, f.bits.iter().sum());
                 }
                 out[base + new] = GpuVertex {
-                    q: [0, 1, 2].map(|a| ((v.q[a] - f.off[a]) / f.mult.max(1)) as u16),
+                    q: rel.map(|r| r as u16),
                     n: ni,
                 };
             }
@@ -548,14 +594,18 @@ impl Welder {
                 t.push(r as u32);
             }
             t.resize(recs_at * 4, 0);
-            // half words counted from the start of the table
+            // bits counted from the start of the table
             let high_at = (norms_at * 4 + normals.len()) as u32;
             for (at, from) in wide_records {
-                records[at] = (high_at * 2).wrapping_add(from);
+                records[at] = (high_at * 32).wrapping_add(from);
             }
             t.extend(records);
             t.extend(normals);
-            t.extend(high.chunks(2).map(|p| u32::from(p[0]) | u32::from(*p.get(1).unwrap_or(&0)) << 16));
+            if !high.words.is_empty() {
+                // the shader always reads two words
+                t.extend(high.words);
+                t.push(0);
+            }
             t.resize(t.len().div_ceil(4) * 4, 0);
             tables.push(t);
         }

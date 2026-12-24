@@ -880,6 +880,53 @@ mod tests {
         assert_eq!(grey, 0, "pixels of the wall show through the layer");
     }
 
+    /// Numbers, not a limit: a frame of a fine sheet on a tiny target (so the vertex stage is what
+    /// costs), as many small bodies and as one wide body, written past the output capture.
+    #[test]
+    fn vertex_stage_time_of_small_and_of_wide_bodies() {
+        let sheet = |parts: bool| {
+            let (n, patch) = (640u32, 16.0f32 / 640.0);
+            let mut meshes: Vec<SceneMesh> = vec![];
+            for (pj, pi) in (0..40).flat_map(|j| (0..40).map(move |i| (j, i))) {
+                let mut m = SceneMesh { element: if parts { 1 + pj * 40 + pi } else { 1 }, tag: crate::scene::tag_rgb([150, 150, 150], false), ..Default::default() };
+                let side = n / 40;
+                for j in 0..=side {
+                    for i in 0..=side {
+                        let (x, y) = ((pi * side + i) as f32 * patch, (pj * side + j) as f32 * patch);
+                        m.positions.push([x, y, (x * 1.3).sin() * (y * 0.9).cos()]);
+                    }
+                }
+                for j in 0..side {
+                    for i in 0..side {
+                        let a = j * (side + 1) + i;
+                        m.triangles.extend([[a, a + 1, a + side + 2], [a, a + side + 2, a + side + 1]]);
+                    }
+                }
+                meshes.push(m);
+            }
+            meshes
+        };
+        for (name, parts) in [("small bodies", true), ("one wide body", false)] {
+            let s = Scene::new(sheet(parts));
+            let cam = OrbitCamera { target: Vec3::new(8.0, 8.0, 0.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 1.2, distance: 30.0, scene_radius: 12.0, ..Default::default() };
+            let mut v = match Views::new(&s, 1, (16, 16)) {
+                Ok(v) => v,
+                Err(e) => return gpu_skipped(&e),
+            };
+            v.frame(std::slice::from_ref(&cam));
+            let mut ms: Vec<f64> = (0..15)
+                .map(|_| {
+                    let t = web_time::Instant::now();
+                    v.frame(std::slice::from_ref(&cam));
+                    t.elapsed().as_secs_f64() * 1e3
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            use std::io::Write;
+            let _ = std::io::stderr().write_all(format!("VERTEXTIME {name}: 819200 tri, median {:.0} ms a frame\n", ms[7]).as_bytes());
+        }
+    }
+
     /// Many boxes seen through narrow gaps, 1x and 4x: culled and unculled agree at rest and in the
     /// first frame after the camera jumps.
     #[test]
