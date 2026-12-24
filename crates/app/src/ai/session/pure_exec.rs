@@ -236,6 +236,10 @@ mod create_leader_tests;
 mod drawing_words_tests;
 
 #[cfg(test)]
+#[path = "plan_compare_tests.rs"]
+mod plan_compare_tests;
+
+#[cfg(test)]
 #[path = "create_dim_tests.rs"]
 mod create_dim_tests;
 

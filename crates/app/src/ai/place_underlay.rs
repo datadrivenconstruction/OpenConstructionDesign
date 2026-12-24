@@ -108,26 +108,49 @@ pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
         v => super::render_req::resolve_level(v, &c.ed.levels())?,
     };
     let rot = a["rotation"].as_f64().filter(|r| r.is_finite()).unwrap_or(0.0);
-    let (anchor_px, at) = match &a["anchor"] {
+    let compare = a["compare"].as_bool().unwrap_or(false);
+    let read = if compare { super::plan_compare::read_picture(c, &bytes, m) } else { Err(String::new()) };
+    let (anchor_px, mut at) = match &a["anchor"] {
         J::Null => ((0.0, f64::from(h)), (0.0, 0.0)),
         v => (
             pair(v, "px")?.ok_or("anchor needs px: [x, y] in picture pixels")?,
             pair(v, "at")?.ok_or("anchor needs at: [x, y] in metres")?,
         ),
     };
+    // a comparison without an anchor finds where the picture's walls lie on ours
+    if compare && a["anchor"].is_null() {
+        let walls = super::plan_compare::model_walls(c, level)?;
+        if let Some(s) = read.as_ref().ok().and_then(|r| super::plan_compare::shift_between(&r.walls, &walls, 0.3)) {
+            at = s;
+        }
+    }
+    let shift = (at.0 - anchor_px.0 * m, at.1 - (f64::from(h) - anchor_px.1) * m);
     let name = if f.kind == Kind::Pdf { format!("{} p{page}", f.name) } else { f.name.clone() };
     let u = raster_underlay(&name, bytes, corners((w, h), m, rot, anchor_px, at));
     let placed = Arc::new(Placed { name: name.clone(), level, underlay: u });
     c.placed.retain(|p| p.name != name || p.level != level);
     c.placed.push(placed.clone());
-    c.send(FromWorker::View(ViewCmd::PlaceUnderlay(placed)));
+    c.send(FromWorker::View(ViewCmd::PlaceUnderlay(placed.clone())));
     let mut o = super::fmt::Out::new(c.max_chars);
     o.put("underlay", &json!(name));
     o.put("level", &json!(level));
     o.put("picture_px", &json!([w, h]));
     o.put("size_m", &json!([(f64::from(w) * m * 1000.0).round() / 1000.0, (f64::from(h) * m * 1000.0).round() / 1000.0]));
-    o.put("note", &json!("render_plan with underlay true shows the plan over it"));
-    Ok(o.finish().into())
+    if !compare {
+        o.put("note", &json!("render_plan with underlay true shows the plan over it"));
+        return Ok(o.finish().into());
+    }
+    let report = super::plan_compare::compare(c, level, &a["plan"], read.ok(), shift, a["tolerance"].as_f64())?;
+    let image = super::plan_compare::picture(c, &placed, m, &report)?;
+    o.put("difference_count", &json!(report.differences.len()));
+    o.list("differences", &report.rows());
+    if !report.not_compared.is_empty() {
+        o.put("not_compared", &json!(report.not_compared));
+    }
+    let acc = super::verify_view::access(c)?;
+    let (images, facts) = super::verify_view::deliver(acc, image)?;
+    o.put("view", &facts);
+    Ok(Done { reply: o.finish(), images })
 }
 
 #[cfg(test)]

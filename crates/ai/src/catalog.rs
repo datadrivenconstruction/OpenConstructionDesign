@@ -1345,6 +1345,9 @@ fn place_underlay() -> Schema {
             ("at", desc("Where that pixel goes, [x, y] in metres; the picture turns about it", arr_max(num(), 2))),
         ])))),
         ("rotation", opt(desc("Degrees counterclockwise about the anchor; default 0", num()))),
+        ("compare", opt(desc("Also compare the level with the picture", bool_()))),
+        ("plan", opt(desc("With compare: your reading of the picture in metres", plan_reading()))),
+        ("tolerance", opt(desc("With compare: metres a wall or opening may be off; default 0.15", num()))),
     ])
 }
 
@@ -2058,16 +2061,19 @@ fn underlay_detail() -> Schema {
 
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
-const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. It does not read door hands, furniture, stairs, railings or terraces: after it, set the hands (flip_openings each with hinge and opens_into), add the rest yourself and compare with check_layout inventory and expect. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
+const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. In plan give each door its hinge and opens_into, each room its printed area, and the furniture, stairs and curved railings drawn, each with a confidence. Doors it is not sure of come back in check: ask the person. Then compare with place_underlay compare. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
 
 fn plan_reading() -> Schema {
     let list = |what, item| opt(desc(what, arr_max(item, 400)));
     let chains = || opt(arr_max(arr_max(num(), 100), 8));
     obj(vec![
         ("walls", desc("[x0, y0, x1, y1, thickness] along wall axes; a wall runs on through its openings", arr_max(arr_max(num(), 5), 400))),
-        ("doors", list("[x, y, width]: centre on the wall axis", arr_max(num(), 3))),
+        ("doors", list("[x, y, width, hinge, opens_into, confidence]: centre on the wall axis; hinge the north, south, east or west jamb; opens_into a room name or side", arr_max(one_of(vec![num(), str_max(100)]), 6))),
         ("windows", list("[x, y, width]: centre on the wall axis", arr_max(num(), 3))),
-        ("rooms", list("[name, x, y]", arr_max(one_of(vec![str_max(100), num()]), 3))),
+        ("rooms", list("[name, x, y, area_m2, confidence]", arr_max(one_of(vec![str_max(100), num()]), 5))),
+        ("furniture", list("[family, x, y, rotation_deg, confidence, type]", arr_max(one_of(vec![str_max(100), num()]), 6))),
+        ("stairs", list("[x0, y0, x1, y1, width, confidence], from the bottom of the flight up", arr_max(num(), 6))),
+        ("railings", list("{path: [[x, y] or {arc: [x, y]}, ...], confidence}", map())),
         ("dims", opt(desc("Printed dimension chains between wall axes that start at the origin, each a list of mm", obj(vec![("x", chains()), ("y", chains())])))),
     ])
 }
@@ -3522,7 +3528,7 @@ static CATALOG: &[ToolSpec] = &[
     read("reset_view", "Bring back the view as it was before the show, isolate, color and 3D view tools.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Move the person's 3D camera (look, from), cut by a section, or fit. The model is not changed; reset_view undoes it.", set_3d_view).as_kind(Kind::View).at_version(2),
     read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
-    read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.", place_underlay).as_kind(Kind::View),
+    read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it. compare true returns our plan over the picture with the differences marked and listed: against plan (your reading of the picture, as for plan_from_image), else against the walls, doors and windows read from the picture.", place_underlay).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     // point clouds: references beside the model; the model is not changed
     read("pointcloud_list", "Point clouds (scans): index, file, points, visibility, placement with pivot, color; floor and ceiling heights found; plan slice state. RCP/RCS: export E57.", no_args).as_kind(Kind::View),
