@@ -661,7 +661,7 @@ impl EditorApp {
         let bp = super::bar_place::BarPrefs::parse(&self.prefs.ctx_bar);
         let floor = crate::keep_clear::floor(ctx, bounds);
         let above_row = Rect::from_min_max(bounds.min, pos2(bounds.max.x, floor.max(bounds.min.y)));
-        if floor - bounds.top() > 3.0 * h && (clear(above_row) || !clear(bounds)) {
+        if floor - bounds.top() > 3.0 * h && (bp.pin.is_some() || clear(above_row) || !clear(bounds)) {
             bounds.max.y = floor;
         }
         let w_key = bar_id.with("w");
