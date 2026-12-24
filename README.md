@@ -54,7 +54,7 @@ Press **Ctrl+J** and say what you need. The answer is a draft in your model, not
 <tr><td width="118" valign="top"><b>You get</b></td><td>Desks, chairs and storage units in the model, which you can move and edit by hand. <code>ddc check</code>: no new errors or warnings.</td></tr>
 </table>
 
-<p align="center"><img src="docs/images/readme/agents/editor.webp" alt="The run on one card: the request, the time, and three parts of one screenshot: the Level 2 plan with 12 new components in green, the draft banner with Apply and Reject, and the plan card of the assistant" width="100%"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/editor-dark.webp"><img src="docs/images/readme/agents/editor.webp" alt="The run on one card: the request, the time, and three parts of one screenshot: the Level 2 plan with 12 new components in green, the draft banner with Apply and Reject, and the plan card of the assistant" width="100%"></picture></p>
 
 Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assistant.md).
 
