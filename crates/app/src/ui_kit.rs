@@ -1689,6 +1689,30 @@ mod tests {
         assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line: {sr:?} {next:?}");
     }
 
+    /// A single word wider than the key column cannot wrap: it takes the row and its field goes below.
+    #[test]
+    fn a_word_wider_than_the_column_takes_its_own_row() {
+        let word = crate::tr_lang(true, "render_pro.auto_exposure", &[]);
+        let mut seen = None;
+        with_shown_ui(|ui| {
+            ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+            assert!(key_natural_w(ui, &word) > key_col_w(0.0), "the test word must not fit the column");
+            let mut v = 1.0;
+            props_at(ui, "word_test", key_col_w(0.0), |ui| {
+                wrapping_keys(|| {
+                    kv_field(ui, egui::Id::new("word"), &word, &mut v, NumKind::Plain { decimals: 1, step: 1.0 }, 0.0, 10.0, "m");
+                });
+            });
+            let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+            seen = Some((log, probed(ui.ctx(), &word)));
+        });
+        let (log, field) = seen.expect("drawn");
+        let (_, label, rows, elided) = log.iter().find(|r| r.0 == word).cloned().expect("label drawn");
+        assert!(!elided && rows == 1, "elided {elided}, rows {rows}");
+        let field = field.expect("field drawn");
+        assert!(field.top() >= label.bottom() - 0.5, "field {field:?} beside {label:?}");
+    }
+
     /// In the 240 pt panel of a small screen the key, value and unit still fit side by side.
     #[test]
     fn the_key_column_gives_way_in_the_narrow_panel() {
