@@ -71,7 +71,7 @@ jobs:
         run: |
           B="$RUNNER_TEMP/bundles"
           gh run download 51203226404 -R "$GITHUB_REPOSITORY" -n web-editor-bundle -D "$B/v210"
-          gh run download 51494702229 -R "$GITHUB_REPOSITORY" -n bundle-fix -D "$B/fix"
+          gh run download 51504423812 -R "$GITHUB_REPOSITORY" -n bundle-pace1 -D "$B/two"
           for tag in $(jq -r '.[].tag' tools/web/ab_probes.json); do
             gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "bundle-$tag" -D "$B/$tag" || echo "no bundle for $tag"
           done
@@ -84,7 +84,7 @@ jobs:
           nproc
           mkdir -p shots
           args=()
-          for d in "$RUNNER_TEMP"/bundles/{v210,fix} $(jq -r '.[].tag' tools/web/ab_probes.json | sed "s|^|$RUNNER_TEMP/bundles/|"); do
+          for d in "$RUNNER_TEMP"/bundles/{v210,two} $(jq -r '.[].tag' tools/web/ab_probes.json | sed "s|^|$RUNNER_TEMP/bundles/|"); do
             [ -f "$d/manifest.json" ] && args+=("$(basename "$d")=$d")
           done
           python3 -u tools/web/ab_3d.py 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"

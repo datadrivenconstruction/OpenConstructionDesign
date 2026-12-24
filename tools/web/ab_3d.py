@@ -22,8 +22,8 @@ COUNT = r"""(() => {
   reset(); window.__reset = reset;
   const raf = window.requestAnimationFrame.bind(window);
   let prev = 0;
-  window.__gap = 0;
-  const beat = t => { if (prev) window.__gap = Math.max(window.__gap, t - prev); prev = t; raf(beat); };
+  window.__gaps = [];
+  const beat = t => { if (prev) window.__gaps.push([t - prev, tick]); prev = t; raf(beat); };
   raf(beat);
   window.requestAnimationFrame = f => raf(t => { tick++; return f(t); });
   const wrap = (name, fn) => { const o = G[name]; G[name] = function (...a) { return fn.call(this, o, a); }; };
@@ -80,7 +80,7 @@ def one(play, path, shot):
         before = p.ev("JSON.stringify([window.__c.linked, window.__c.link_ms])")
         p.ev("window.__reset()")
         why.clear()
-        p.ev("window.__gap = 0")
+        p.ev("window.__gaps = []")
         f0 = p.screen()["frame"]
         t0 = time.time()
         p.key("Control+3")
@@ -111,7 +111,10 @@ def one(play, path, shot):
                 p.g.screenshot(path=shot.replace(".png", "-complete.png"), timeout=600_000)
                 complete = time.time() - t0
         print(f"at the shot: {line or 'no Building line'}", flush=True)
-        gap = p.ev("window.__gap")
+        gaps = sorted(p.ev("(() => { const drawn = new Set(Object.keys(window.__c.frames).map(Number));"
+                           " const top = new Map(); for (const [d, t] of window.__gaps) if (drawn.has(t)) top.set(t, Math.max(d, top.get(t) || 0));"
+                           " return [...top.values()]; })()")) or [0]
+        gap, gap95 = gaps[-1], gaps[min(len(gaps) - 1, int(0.95 * len(gaps)))]
         c = p.ev("window.__c")
         p.g.wait_for_timeout(1000)
         before_idle = len(p.ev("window.__c.frames"))
@@ -123,7 +126,7 @@ def one(play, path, shot):
             "load_s": load, "first_frame_s": first, "settled_s": settled, "shot_s": read, "total_s": settled + read,
             "complete_at_shot": 0 if line else 1, "complete_s": complete if line else settled + read,
             "last_frame_tris": frames[-1][1],
-            "longest_gap_ms": gap, "idle_frames_5s": idle,
+            "longest_gap_ms": gap, "p95_gap_ms": gap95, "idle_frames_5s": idle,
             "editor_frames": editor, "drawn_frames": len(frames), "draws": c["draws"], "triangles": int(c["tris"]),
             "passes": c["passes"], "programs_at_load": linked0, "programs_at_3d": c["linked"] - linked0,
             "link_ms_load": ms0, "link_ms_3d": c["link_ms"] - ms0, "shader_bytes": c["shader_bytes"],
