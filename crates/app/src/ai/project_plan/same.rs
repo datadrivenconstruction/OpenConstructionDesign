@@ -168,10 +168,32 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
     let left: Vec<usize> = (0..old.len()).filter(|i| !done.contains(i)).collect();
     let open: Vec<usize> = (0..new.len()).filter(|&j| of[j].is_none()).collect();
     let pick = |side: &[One], of: &[usize]| -> Vec<One> { of.iter().map(|&i| side[i].clone()).collect() };
-    for (j, i) in open.iter().zip(by_place(&pick(old, &left), &pick(new, &open), busy)) {
+    let (old, new) = (pick(old, &left), pick(new, &open));
+    let mut found = by_place(&old, &new, busy);
+    lifted(&old, &new, busy, &mut found);
+    for (j, i) in open.iter().zip(found) {
         of[*j] = i.map(|i| left[i]);
     }
     of
+}
+
+fn height(p: &[P3]) -> f64 {
+    p.iter().map(|q| q.2).sum::<f64>() / p.len().max(1) as f64
+}
+
+/// Under a higher ceiling a run is in its place in plan alone. Only runs nothing else speaks for.
+fn lifted(old: &[One], new: &[One], busy: &HashSet<u64>, of: &mut [Option<usize>]) {
+    let (of_old, of_new) = places(old, new);
+    let done: HashSet<usize> = of.iter().flatten().copied().collect();
+    let left: Vec<usize> = (0..old.len()).filter(|i| of_old[*i].is_empty() && !done.contains(i)).collect();
+    let open: Vec<usize> = (0..new.len()).filter(|&j| of_new[j].is_empty() && of[j].is_none()).collect();
+    let flat = |side: &[One], of: &[usize]| -> Vec<One> {
+        of.iter().map(|&i| One { what: side[i].what, points: side[i].points.iter().map(|p| (p.0, p.1, 0.0)).collect() }).collect()
+    };
+    for (&j, i) in open.iter().zip(by_place(&flat(old, &left), &flat(new, &open), busy)) {
+        let near = |i: &usize| (height(&old[*i].points) - height(&new[j].points)).abs() <= STAYS;
+        of[j] = i.map(|i| left[i]).filter(near);
+    }
 }
 
 /// The same for runs without a name of their own.
@@ -284,6 +306,17 @@ mod tests {
         assert_eq!(pair(&[on(2, &A)], &[on(2, &FAR)], &HashSet::from([2])), [None], "a standing run has it");
         // a branch more between them: the place decides
         assert_eq!(of(&[on(2, &A)], &[on(6, &A)]), [Some(0)]);
+    }
+
+    #[test]
+    fn a_run_under_a_higher_ceiling_is_the_same_run() {
+        let up = |r: &[P3], h: f64| run(None, &r.iter().map(|p| (p.0, p.1, p.2 + h)).collect::<Vec<_>>());
+        assert_eq!(of(&[run(None, &A), run(None, &B)], &[up(&B, 0.3), up(&A, 0.3)]), [Some(1), Some(0)]);
+        assert_eq!(of(&[run(None, &A)], &[up(&A, 1.5)]), [None], "too far up");
+        // one above the other: which of them went up is not known
+        assert_eq!(of(&[run(None, &A), up(&A, 0.5)], &[up(&A, 0.8)]), [None]);
+        // the place taken by one that did not move is no reason for another
+        assert_eq!(of(&[run(None, &A)], &[run(None, &A), up(&A, 0.3)]), [Some(0), None]);
     }
 
     /// From one connector to an open end, the first run cut in two: the names move on by one.
