@@ -193,10 +193,10 @@ def probe_times():
     import time
     env_base = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target"))
     subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-base", "6e551e7f"], check=True)
-    subprocess.run(["git", "fetch", "origin", "fix/red211-follow-time5"], check=True)
-    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-mid", "f1218e30"], check=True)
+    subprocess.run(["git", "fetch", "origin", "fix/red211-follow-ids"], check=True)
+    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-mid", "5838e652"], check=True)
     env_mid = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-mid-target"))
-    sides = [("v2.1.0", "../probe-base", env_base), ("325a0a49", "../probe-mid", env_mid), ("new", ".", dict(os.environ))]
+    sides = [("v2.1.0", "../probe-base", env_base), ("5838e652", "../probe-mid", env_mid), ("new", ".", dict(os.environ))]
     for _, tree, _ in sides:
         probe_apply(tree)
         probe_floors(tree)
