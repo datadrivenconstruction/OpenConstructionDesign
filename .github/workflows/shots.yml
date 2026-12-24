@@ -15,7 +15,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download -R microsoft/DirectXShaderCompiler -p 'dxc_*.zip' -O dxc.zip
-          unzip -q dxc.zip -d dxc
+          7z x -y dxc.zip -odxc > /dev/null
           ls -l dxc/bin/x64
           gh release view -R microsoft/DirectXShaderCompiler --json tagName
       - name: build
