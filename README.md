@@ -204,7 +204,7 @@ The first prompt began:
 <p align="center"><img src="docs/images/readme/story/eiffel-orbit.webp" alt="Clip from the film: an orbit around the steel Eiffel Tower model built by one of the AI models, then a close view of a base shoe" width="720"></p>
 
 <details>
-<summary><b>The full first prompt and the results of all four runs</b></summary>
+<summary><b>The full first prompt</b></summary>
 <br>
 
 > Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
@@ -217,16 +217,6 @@ The first prompt began:
 > Eiffel paint; no lofted solids, keep this turn under 6,000 elements so the editor stays fast. Add
 > levels Ground and First Platform. Render it from the south-west and the ground to check, then list
 > the changes and the element counts.
-
-| Model, three turns | AI time | Steel members |
-|---|---|---|
-| Claude Opus 5.5 | 29:51 | 6,384 |
-| Claude Fable 5.2 | 112:20 | 4,086 |
-| GPT-6.3 Astra | 10:30 | 4,764 |
-| DeepSeek V4.1 Flash | 62:19 | 2,491 |
-
-Figures as shown in the film (AI time from the audit log). One run each, so it is an example, not a
-benchmark. Another run may differ.
 
 </details>
 
