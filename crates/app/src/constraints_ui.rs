@@ -434,7 +434,7 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     if kinds.is_empty() {
         return;
     }
-    let max_w = rect.width() - 2.0 * ddc_ui::theme::space::MD;
+    let max_w = (rect.width() - 2.0 * ddc_ui::theme::space::MD).max(0.0);
     let size = ui.ctx().memory(|m| m.area_rect(egui::Id::new(BAR))).map_or(egui::Vec2::ZERO, |r| r.size());
     // the context bar over the selection stays readable: this bar takes another free place
     let avoid = ui.ctx().memory(|m| {

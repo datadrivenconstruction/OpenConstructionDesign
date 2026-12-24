@@ -509,7 +509,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
     let tools_w = tools_width(ask.is_some(), space::SM);
     let fixed = frame_w + w(&head) + sp + ddc_ui::theme::control::HIT_MIN + tools_w;
     let more_w = w("\u{2026}") + 2.0 * sp;
-    let avail = canvas.width() - 2.0 * EDGE;
+    let avail = (canvas.width() - 2.0 * EDGE).max(0.0);
     let (keep_type, keep_n) = fit(avail, fixed, type_w, &field_w, more_w);
     let hidden: Vec<String> = h
         .wall_type
