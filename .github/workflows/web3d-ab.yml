@@ -103,9 +103,10 @@ jobs:
           args=()
           for tag in $(jq -r '.[].tag' tools/web/ab_probes.json); do
             d="$RUNNER_TEMP/bundles/$tag"
+            [ -f "$d/bundle/manifest.json" ] && d="$d/bundle"
             [ -f "$d/manifest.json" ] && args+=("$tag=$d")
           done
-          echo "${args[@]}"
+          echo "${args[@]}"; [ "${#args[@]}" -ge 2 ] || { echo "bundles missing"; exit 1; }
           python3 -u tools/web/ab_3d.py --phases 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
