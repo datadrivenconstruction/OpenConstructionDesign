@@ -35,7 +35,7 @@ furniture, rooms without a door, stairs that lead nowhere. `ddc info work.ddc` n
 
 ## 4. Check
 
-    ddc check work.ddc
+    ddc check work.ddc --pictures
 
 No findings means only that these rules found nothing. Never report the work as correct
 without having looked at the pictures, and say what you did not verify.

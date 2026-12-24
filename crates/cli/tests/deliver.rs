@@ -36,6 +36,13 @@ fn one_project_and_the_named_exports_and_nothing_else() {
     assert_eq!(listing(&to), want);
     let last = o.lines().rfind(|l| !l.trim().is_empty()).unwrap();
     assert!(last.ends_with("house.ddc") && Path::new(last).is_absolute(), "{o}");
+    // the pictures to look at: both levels and 3D, none of them in the result folder
+    #[cfg(feature = "ai")]
+    {
+        let pictures: Vec<&Path> = o.lines().map(str::trim).filter(|l| l.ends_with(".png")).map(Path::new).collect();
+        assert_eq!(pictures.len(), 4, "{o}");
+        assert!(pictures.iter().all(|p| p.is_file() && !p.starts_with(&to)), "{o}");
+    }
     let (info, c) = ddc(&["info", last, "--verify"]);
     assert_eq!(c, 0, "{info}");
 

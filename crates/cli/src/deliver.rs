@@ -16,7 +16,8 @@ pub const USAGE: &str = "ddc deliver <project> --to <folder> [--name <name>] [--
 Hands the finished work over: <folder>/<name>.ddc and one file for each --export (pdf, ifc,
 dwg, xlsx, estimate, cobie, step, gbxml, ...), nothing else. They are made in a temporary folder
 first: when one fails, nothing is put into <folder>. A model without sheets gets a plan sheet per
-level in the drawing exports. --name defaults to the input's name. An existing file is kept unless
+level in the drawing exports.
+It then draws 3D and every plan into a temporary folder and lists those pictures to look at. --name defaults to the input's name. An existing file is kept unless
 --force. --open then starts the editor (ddc-app beside this program, or DDC_APP) on the
 project. The last line printed is the path of the project file: give it to the person.
 Exit 0 delivered, 1 delivered but not opened, 2 nothing delivered.
@@ -209,7 +210,10 @@ pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
         .map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned())
         .collect();
     if json_out {
+        let (pictures, not_drawn) = crate::check::look(&project);
         let v = json!({
+            "pictures": pictures.iter().map(|f| f.to_string_lossy()).collect::<Vec<_>>(),
+            "not_drawn": not_drawn,
             "schema": LOG_SCHEMA, "command": "deliver", "exit": code,
             "project": project.to_string_lossy(),
             "files": d.files.iter().map(|f| f.to_string_lossy()).collect::<Vec<_>>(),
@@ -219,6 +223,7 @@ pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
         });
         return (v.to_string(), code);
     }
+    let (pictures, not_drawn) = crate::check::look(&project);
     let mut text = String::new();
     for w in &d.warnings {
         text += &format!("warning: {w}\n");
@@ -233,6 +238,15 @@ pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
         Some(Ok(())) => text += "opened in the editor\n",
         Some(Err(e)) => text += &format!("not opened: {e}\n"),
         None => {}
+    }
+    if !pictures.is_empty() {
+        text += "open these pictures and look before you call the work right:\n";
+        for p in &pictures {
+            text += &format!("  {}\n", p.display());
+        }
+    }
+    for e in &not_drawn {
+        text += &format!("not drawn: {e}\n");
     }
     text += &format!("project:\n{}\n", project.display());
     (text, code)

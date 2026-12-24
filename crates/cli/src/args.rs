@@ -170,6 +170,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut exports = vec![];
     let (mut out, mut level, mut allow_many) = (None, None, false);
     let mut motion = false;
+    let mut pictures = false;
     let mut max_ops = None;
     let (mut brief, mut force, mut allow_unreviewed) = (None, false, false);
     let (mut in_place, mut verify) = (false, false);
@@ -211,6 +212,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--fail-on" => fail_on = crate::check::FailOn::parse(&it.next().ok_or("--fail-on needs error, warning or never")?.to_string_lossy())?,
             "--allow-many" => allow_many = true,
             "--motion" => motion = true,
+            "--pictures" => pictures = true,
             "--max-ops" => {
                 let hard = ddc_script::OPS_HARD;
                 let v = it.next().ok_or(format!("--max-ops needs a number from 1 to {hard}"))?.to_string_lossy().into_owned();
@@ -309,7 +311,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         "check" => {
             no_export()?;
-            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on, motion })
+            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on, motion, pictures })
         }
         "ifc-diff" => {
             no_export()?;
