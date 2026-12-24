@@ -1414,7 +1414,7 @@ fn drop_plane(cat: &Catalog, s: &mut Session, name: &str, v: f64) {
 }
 
 fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: &mut Vec<Action>) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let tip = cat.t("profile_sketch.doc_undo_tip");
         let r = ui
             .add_enabled_ui(s.doc.can_undo(), |ui| {

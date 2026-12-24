@@ -4,13 +4,16 @@
 //! family editor, as STEP, glTF or an IFC type; each choice says what the file holds.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
+use ddc_geom::component::{Family, Value};
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::Button;
 use egui::RichText;
 
 use crate::editor::family_swap::comp_of;
 use crate::editor::{Editor, Sel};
+use crate::jobs::Progress;
 use crate::shell::EditorApp;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,6 +26,8 @@ pub(crate) struct Subject {
 thread_local! {
     static OPEN: RefCell<Option<Subject>> = const { RefCell::new(None) };
 }
+
+const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.kernel", "save.stage.write"];
 
 /// (button label key or plain format name, what the file holds, extension)
 const FORMATS: [(Option<&str>, &str, &str); 3] = [
@@ -46,7 +51,26 @@ fn subject(ed: &Editor) -> Option<Subject> {
     let q = "SELECT f.id, f.name, t.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=?1";
     let (id, name, ty): (i64, String, String) =
         m.sql().query_row(q, [ctype], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok()?;
-    Some(Subject { def: m.family_def(id).ok()?, name, ty: Some(ty) })
+    let def = with_type(&m.family_def(id).ok()?, &ty, &m.comp_type_values(ctype).ok()?)?;
+    Some(Subject { def, name, ty: Some(ty) })
+}
+
+/// `def` with type `name` holding the project's values: a type made or edited in the project
+/// lives in the model, not in the family text.
+fn with_type(def: &str, name: &str, values: &[(String, Value)]) -> Option<String> {
+    let text = Family::parse(def).ok()?.assignments_text(values);
+    let named = |line: &str| {
+        line.trim_start().strip_prefix("type ").is_some_and(|rest| {
+            let rest = rest.trim_start();
+            match rest.strip_prefix('"') {
+                Some(q) => q.split_once('"').is_some_and(|x| x.0 == name),
+                None => rest.split_whitespace().next() == Some(name),
+            }
+        })
+    };
+    let mut out: String = def.lines().filter(|l| !named(l)).flat_map(|l| [l, "\n"]).collect();
+    out.push_str(&format!("type \"{name}\" {text}\n"));
+    Some(out)
 }
 
 pub(crate) fn open(s: Subject) {
@@ -82,11 +106,21 @@ fn save(app: &mut EditorApp, s: Subject, ext: &'static str) {
         if p.extension().is_none() {
             p.set_extension(ext);
         }
-        let done = bytes(&s, ext)
-            .and_then(|b| ddc_io::fsutil::replace_durably_bytes(&p, &b).map_err(|e| e.to_string()));
-        a.ed.status = Some(match done {
-            Ok(()) => a.sh.cat.tf("complib.card.saved", &[("file", &p.display().to_string())]),
-            Err(e) => e,
+        let file = p.file_name().map(|n| n.to_string_lossy().into_owned());
+        let shown = p.display().to_string();
+        // exact STEP bodies take seconds: off the UI thread, with the progress card and Cancel
+        let work = move |_: &mut Editor, c: &Arc<Progress>| {
+            let b = bytes(&s, ext)?;
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.to_string());
+            }
+            ddc_io::fsutil::replace_durably_bytes(&p, &b).map_err(|e| e.to_string())
+        };
+        crate::export_job::start_copy(a, "cmd.comp.family_export", STAGES, file, work, move |a, r| {
+            a.ed.status = Some(match r {
+                Ok(()) => a.sh.cat.tf("complib.card.saved", &[("file", &shown)]),
+                Err(e) => e,
+            });
         });
     });
 }
@@ -164,6 +198,25 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert_eq!((s.name.as_str(), s.ty.as_deref()), ("Desk", Some("Wide")));
         assert!(bytes(&s, "step").unwrap().starts_with(b"ISO-10303-21;"));
         assert!(bytes(&s, "glb").unwrap().starts_with(b"glTF"));
+    }
+
+    #[test]
+    fn a_type_edited_or_made_in_the_project_exports_with_the_project_values() {
+        let mut ed = desk_selected();
+        let fid = ed.model.family_id("Desk").unwrap().unwrap();
+        let wide = ed.model.comp_type_id(fid, "Wide").unwrap().unwrap();
+        let width = |v| vec![("Width".to_string(), Value::Num(v))];
+        ed.model.set_comp_type_values(wide, &width(2.4)).unwrap();
+        let s = subject(&ed).unwrap();
+        assert!(s.def.contains("Width=2.4m") && !s.def.contains("1800"), "{}", s.def);
+        let made = ed.model.add_comp_type(fid, "Project made", &width(1.5)).unwrap();
+        let level = ed.model.add_level("Upper level", 12.0).unwrap();
+        let comp = ed.model.add_component(&ddc_model::CompSpec::at(level, made, 3.0, 1.0)).unwrap();
+        ed.selection = vec![Sel::Comp(comp)];
+        let s = subject(&ed).unwrap();
+        assert!(bytes(&s, "step").unwrap().starts_with(b"ISO-10303-21;"));
+        let ifc = String::from_utf8(bytes(&s, "ifc").unwrap()).unwrap();
+        assert!(ifc.contains("'Project made'") && !ifc.contains("'Wide'"));
     }
 
     #[test]
