@@ -7,7 +7,7 @@
 //! One target per pass because WebGL2 has no per-target blend states. Where the device refuses
 //! the targets or pipelines (GL without float targets) `ensure` says no and the ordered glass of
 //! the main pass stays.
-use super::{build_pipeline, guarded, scoped, sound, target, P, DEPTH};
+use super::{build_pipeline, guarded, scoped, sound, target, Feat, P, DEPTH};
 
 const ACCUM: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const REVEAL: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
@@ -144,6 +144,7 @@ impl Oit {
                         drop(target(&dev, "ddc-oit-probe", (4, 4), f, samples, wgpu::TextureUsages::RENDER_ATTACHMENT));
                     }
                     let pane = |entry, color, blend| P {
+                        feat: Feat::FULL,
                         layout: &main,
                         module: &mesh,
                         entry: ("vs", Some(entry)),
@@ -158,6 +159,7 @@ impl Oit {
                     let accum = pane("fs_oit_accum", ACCUM, blend(wgpu::BlendFactor::One, wgpu::BlendFactor::One));
                     let reveal = pane("fs_oit_reveal", REVEAL, blend(wgpu::BlendFactor::Zero, wgpu::BlendFactor::OneMinusSrc));
                     let resolve = P {
+                        feat: Feat::FULL,
                         layout: &over,
                         module: &merge,
                         entry: ("vs_oit", Some("fs_oit_resolve")),

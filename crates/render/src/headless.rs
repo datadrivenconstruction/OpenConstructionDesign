@@ -129,7 +129,7 @@ async fn run_async(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new(
+    let mut renderer = Renderer::new_on(
         &device,
         Targets {
             color: color_format,
@@ -137,8 +137,8 @@ async fn run_async(
             samples: 1,
         },
         scene,
+        &adapter.get_info(),
     );
-    renderer.set_adapter(&adapter.get_info());
     renderer.set_selection(std::sync::Arc::from(set.to_vec()));
     if let Some(n) = cascades {
         renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(quality) }));
@@ -448,7 +448,7 @@ fn render_bytes_on(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new(
+    let mut renderer = Renderer::new_on(
         device,
         Targets {
             color: color_format,
@@ -456,8 +456,8 @@ fn render_bytes_on(
             samples: 1,
         },
         scene,
+        info,
     );
-    renderer.set_adapter(info);
     // a picture converges fully, on a software rasteriser too
     renderer.accum_cap = None;
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
@@ -666,7 +666,7 @@ mod tests {
                         (c, cv, dv)
                     })
                     .collect();
-                let mut r = Renderer::new(
+                let mut r = Renderer::new_on(
                     &device,
                     Targets {
                         color: wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -674,8 +674,8 @@ mod tests {
                         samples: 1,
                     },
                     scene,
+                    &adapter.get_info(),
                 );
-                r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
                 Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, cut: (None, 0.0, None), cats: None, together: false, tweak: |u| u, _soft: soft })
             })
@@ -3317,6 +3317,34 @@ mod tests {
         let a = render_rgba(&with, &cam, (96, 96), &Look::default()).unwrap();
         let b = render_rgba(&without, &cam, (96, 96), &Look::default()).unwrap();
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
+    }
+
+    /// The lean programs of a view draw what the full ones draw.
+    #[test]
+    fn lean_programs_draw_the_same_pixels() {
+        let scene = Scene::new(vec![
+            block(1, [150, 160, 130], [-6.0, -6.0, -0.2], [6.0, 6.0, 0.0]),
+            block(2, [180, 90, 60], [-2.0, -1.0, 0.0], [0.0, 1.0, 2.4]),
+            block(3, [90, 120, 170], [0.8, -0.6, 0.0], [2.0, 0.6, 1.2]),
+        ]);
+        let cam = OrbitCamera { target: glam::Vec3::new(0.0, 0.0, 0.8), distance: 11.0, scene_radius: 8.0, ..Default::default() };
+        let mut ghost = [1.0; 16];
+        ghost[0] = -0.3;
+        let views = [
+            ("plain", None, None),
+            ("cut", Some([-6.0, -6.0, -1.0, 6.0, 6.0, 1.0]), None),
+            ("ghost", None, Some(ghost)),
+        ];
+        for quality in [Quality::Off, Quality::Medium] {
+            for (name, clip, cats) in views {
+                let look = Look { clip, cats, quality, ..Look::default() };
+                let Some(lean) = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look)) else { return };
+                crate::renderer::FULL_PROGRAMS.set(true);
+                let full = render_rgba(&scene, &cam, (240, 160), &look);
+                crate::renderer::FULL_PROGRAMS.set(false);
+                assert!(lean.rgba == full.unwrap().rgba, "{name} {quality:?}");
+            }
+        }
     }
 
     fn block(element: u32, rgb: [u8; 3], a: [f32; 3], b: [f32; 3]) -> SceneMesh {

@@ -461,7 +461,7 @@ pub struct EditorApp {
 #[cfg(feature = "gui")]
 pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
     let samples = rs_samples(rs);
-    let mut r = Renderer::new(
+    let mut r = Renderer::new_on(
         &rs.device,
         Targets {
             color: rs.target_format,
@@ -469,6 +469,7 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
             samples,
         },
         scene,
+        &rs.adapter.get_info(),
     );
     let four = [
         wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -487,7 +488,6 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         &rs.device,
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
-    r.set_adapter(&rs.adapter.get_info());
     // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
     let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
     r.set_placement_cull(&rs.device, down);
