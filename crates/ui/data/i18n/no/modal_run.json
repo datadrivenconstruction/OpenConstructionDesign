@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Bygger beregningsmodellen fra bygningen, henter massen fra stavenes tettheter, dekkene og de permanente lasttilfellene, finner de første egenformene og lagrer beregningen. Svingeformene vises deretter i vinduet Dimensjonerende verdier og i 3D.",
+ "modal.err.no_mass": "Konstruksjonen har ingen masse: angi en tetthet for stavenes materialer."
+}

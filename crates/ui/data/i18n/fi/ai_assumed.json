@@ -8,5 +8,7 @@
  "ai.assumed.skipped": "Ohitetut osat, koska niissä on jo raudoitus: {n}. Vanhemman version mitoitus voi olla liian heikko: poista vanha raudoitus ja aja uudelleen.",
  "ai.assumed.small": "Varoitus: jotkin osat tai anturat ovat kuormalleen liian pieniä; vastauksen huomautukset nimeävät ne.",
  "ai.assumed.founded": "Ohitetut pilarit ja seinät, koska niillä on jo perustukset: {n}. Vanhemman version mitoitus voi olla liian pieni: poista vanhat perustukset ja aja uudelleen.",
- "ai.assumed.lost": "Varoitus: laatan tai katon kuorma ei löytänyt tukea eikä ole missään näistä mitoista; vastauksen huomautukset nimeävät sen."
+ "ai.assumed.lost": "Varoitus: laatan tai katon kuorma ei löytänyt tukea eikä ole missään näistä mitoista; vastauksen huomautukset nimeävät sen.",
+ "ai.assumed.prelim_wind": "Tuuli {v} kN/m² annetun mukaisesti. Ei maanjäristys- eikä nosturikuormia. Alustava, insinöörin on tarkistettava.",
+ "ai.assumed.prelim_wind_walls": "Tuuli {v} kN/m² annettiin, mutta vain jäykistäviä seiniä luotiin, eikä seiniä tarkisteta tuulelle. Ei maanjäristys- eikä nosturikuormia. Alustava, insinöörin on tarkistettava."
 }

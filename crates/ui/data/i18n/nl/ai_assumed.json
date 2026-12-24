@@ -8,5 +8,7 @@
  "ai.assumed.skipped": "Overgeslagen elementen omdat ze al wapening hebben: {n}. De dimensionering van een oudere versie kan te zwak zijn: verwijder de oude wapening en voer opnieuw uit.",
  "ai.assumed.small": "Waarschuwing: sommige onderdelen of funderingen zijn te klein voor hun belasting; de opmerkingen van het antwoord noemen ze.",
  "ai.assumed.founded": "Overgeslagen kolommen en wanden omdat ze al een fundering hebben: {n}. De dimensionering van een oudere versie kan te klein zijn: verwijder de oude funderingen en voer opnieuw uit.",
- "ai.assumed.lost": "Waarschuwing: de belasting van een vloer of dak vond geen steun en zit in geen van deze afmetingen; de opmerkingen van het antwoord noemen het."
+ "ai.assumed.lost": "Waarschuwing: de belasting van een vloer of dak vond geen steun en zit in geen van deze afmetingen; de opmerkingen van het antwoord noemen het.",
+ "ai.assumed.prelim_wind": "Wind {v} kN/m² zoals opgegeven. Zonder aardbevings- en kraanbelastingen. Voorlopig, een constructeur moet dit controleren.",
+ "ai.assumed.prelim_wind_walls": "Er is wind {v} kN/m² opgegeven, maar er zijn alleen stabiliteitswanden gemaakt, en wanden worden niet op wind getoetst. Zonder aardbevings- en kraanbelastingen. Voorlopig, een constructeur moet dit controleren."
 }

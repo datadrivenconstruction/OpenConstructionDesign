@@ -8,5 +8,7 @@
  "ai.assumed.skipped": "Mga elementong nilaktawan dahil may bakal na: {n}. Maaaring mahina ang sizing ng mas lumang bersyon: burahin ang lumang reinforcement at patakbuhin muli.",
  "ai.assumed.small": "Babala: may mga miyembro o footing na maliit para sa karga nila; pinapangalanan sila ng mga tala ng sagot.",
  "ai.assumed.founded": "Mga haligi at pader na nilaktawan dahil may pundasyon na: {n}. Maaaring maliit ang sizing ng mas lumang bersyon: burahin ang lumang pundasyon at patakbuhin muli.",
- "ai.assumed.lost": "Babala: ang karga ng isang sahig o bubong ay walang nakitang suporta at wala sa alinman sa mga sukat na ito; pinapangalanan ito ng mga tala ng sagot."
+ "ai.assumed.lost": "Babala: ang karga ng isang sahig o bubong ay walang nakitang suporta at wala sa alinman sa mga sukat na ito; pinapangalanan ito ng mga tala ng sagot.",
+ "ai.assumed.prelim_wind": "Hangin {v} kN/m² ayon sa ibinigay. Walang karga ng lindol o crane. Paunang resulta, kailangang suriin ng inhinyero.",
+ "ai.assumed.prelim_wind_walls": "Ibinigay ang hangin na {v} kN/m², pero mga shear wall lang ang ginawa, at hindi sinusuri ang mga pader para sa hangin. Walang karga ng lindol o crane. Paunang resulta, kailangang suriin ng inhinyero."
 }

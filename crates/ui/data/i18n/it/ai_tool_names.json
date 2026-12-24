@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Controllo le immagini del risultato",
  "ai.tool.set_loads": "Impostazione dei carichi",
- "ai.tool.list_loads": "Lettura dei carichi"
+ "ai.tool.list_loads": "Lettura dei carichi",
+ "ai.tool.set_display_units": "Impostazione delle unità di visualizzazione"
 }

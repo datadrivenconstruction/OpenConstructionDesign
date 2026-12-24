@@ -63,5 +63,6 @@
  "api.cmd.place_viewport": "Přesunout, změnit měřítko nebo vystředit pohled na výkresu",
  "api.cmd.check_drawings": "Zkontrolovat výkresy podle modelu",
  "api.cmd.dimension_view": "Výškové a šířkové kóty v řezu nebo pohledu",
- "api.cmd.set_loads": "Nastavit nebo odebrat zatížení prvků"
+ "api.cmd.set_loads": "Nastavit nebo odebrat zatížení prvků",
+ "api.cmd.set_display_units": "Nastaví zobrazované jednotky: metrické nebo imperiální (stopy-palce)"
 }

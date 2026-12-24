@@ -48,5 +48,10 @@
  "deliver.toast.show": "Ko'rsatish",
  "deliver.job.ifc": "IFC faylini yozish",
  "deliver.card.after": "Qo'llagandan keyin bu fayllarni yozing",
- "deliver.card.folder": "{dir} papkasiga"
+ "deliver.card.folder": "{dir} papkasiga",
+ "deliver.busy": "Fayllar yozilmadi: boshqa topshirish hali davom etmoqda. U tugagach, Fayl > Topshirish boʻlimini oching.",
+ "deliver.busy_apply": "Qoʻllanmadi: boshqa topshirish hali davom etmoqda. U tugagach, qayta qoʻllang.",
+ "deliver.card.exists": "{name} mavjud: u saqlab qolinadi, yangi faylga boʻsh nom beriladi",
+ "deliver.card.replace": "{name} faylini almashtirish",
+ "deliver.done.undo_keeps": "Bekor qilish bu fayllarni oʻchirmaydi."
 }

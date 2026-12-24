@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "Plantegninger ud fra en rumliste, med nøgletal",
  "api.cmd.layout_services": "Planlæg installationerne i hele bygningen",
  "api.cmd.place_underlay": "Placer et vedhæftet billede eller en scannet PDF-side under planen i en kendt målestok",
- "api.cmd.list_loads": "Vis laster på elementer"
+ "api.cmd.list_loads": "Vis laster på elementer",
+ "api.cmd.export_pdf": "Udskriv arkene til en PDF i eksportmappen",
+ "api.cmd.export_xlsx": "Skriv en .xlsx-fil: projektmappe, overslag eller liste",
+ "api.cmd.save_project": "Gem det åbne projekt"
 }

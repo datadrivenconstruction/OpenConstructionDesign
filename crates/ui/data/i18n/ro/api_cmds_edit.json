@@ -63,5 +63,6 @@
  "api.cmd.place_viewport": "Mută, rescalează sau centrează o vedere pe o planșă",
  "api.cmd.check_drawings": "Verifică planșele față de model",
  "api.cmd.dimension_view": "Cote de înălțime și lățime pe o secțiune sau fațadă",
- "api.cmd.set_loads": "Setează sau elimină încărcările de pe elemente"
+ "api.cmd.set_loads": "Setează sau elimină încărcările de pe elemente",
+ "api.cmd.set_display_units": "Setează unitățile de afișare: metrice sau imperiale (picioare-inch)"
 }

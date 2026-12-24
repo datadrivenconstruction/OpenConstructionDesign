@@ -3512,5 +3512,15 @@
 "ai.assumed.skipped": "4bf70cb1",
 "ai.assumed.small": "98390bfa",
 "ai.assumed.founded": "eeb810e8",
-"ai.assumed.lost": "b1963e44"
+"ai.assumed.lost": "b1963e44",
+ "ai.assumed.prelim_wind_walls": "b8ab40f8",
+ "deliver.busy": "9333582e",
+ "deliver.busy_apply": "1266b450",
+ "deliver.done.undo_keeps": "5333b5fe",
+ "deliver.card.exists": "53998b9e",
+ "deliver.card.replace": "8bfbcc25",
+ "api.cmd.site_context": "1d5892a9",
+ "api.cmd.convert_coordinates": "adbed0c9",
+ "fam.name.fire_water_entry": "29011cf0",
+ "palette.did_you_mean": "d44c8c2a"
 }

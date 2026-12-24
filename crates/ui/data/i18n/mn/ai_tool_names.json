@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Үр дүнгийн зургийг шалгаж байна",
  "ai.tool.set_loads": "Ачаалал тохируулж байна",
- "ai.tool.list_loads": "Ачаалал уншиж байна"
+ "ai.tool.list_loads": "Ачаалал уншиж байна",
+ "ai.tool.set_display_units": "Харуулах нэгжийг тохируулж байна"
 }

@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "vrij staafeinde",
  "rebar.an.issue.short": "staaf is te kort",
  "rebar.an.issue.close_nodes": "knooppunten liggen dicht bij elkaar maar zijn niet samengevoegd",
- "rebar.an.issue.unsupported": "geen verbinding naar een steunpunt"
+ "rebar.an.issue.unsupported": "geen verbinding naar een steunpunt",
+ "rebar.host.pile": "Paal",
+ "rebar.host.raft": "Funderingsplaat",
+ "rebar.host.strip_footing": "Strookfundering"
 }

@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "پروفیل معتبر است",
  "roof_edge.pe.invalid": "پروفیل خودتقاطعی دارد، خیلی کوچک است یا کمتر از 3 نقطه دارد",
  "roof_edge.pe.bad_number": "مختصات یا برآمدگی عدد نیست",
- "roof_edge.pe.no_name": "نام پروفیل را وارد کنید",
- "roof_edge.preset_same": "بام از قبل همین شکل را دارد"
+ "roof_edge.pe.no_name": "نام پروفیل را وارد کنید"
 }

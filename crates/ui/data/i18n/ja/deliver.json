@@ -50,5 +50,8 @@
  "deliver.card.after": "適用後にこれらのファイルを書き込む",
  "deliver.card.folder": "{dir} へ",
   "deliver.card.exists": "{name} は既にあります。そのまま残し、新しいファイルには未使用の名前を付けます",
-  "deliver.card.replace": "{name} を置き換える"
+  "deliver.card.replace": "{name} を置き換える",
+ "deliver.busy": "ファイルは書き込まれていません: 別の納品がまだ実行中です。終了後に ファイル > 納品 を開いてください。",
+ "deliver.busy_apply": "適用されていません: 別の納品がまだ実行中です。終了後にもう一度適用してください。",
+ "deliver.done.undo_keeps": "元に戻すではこれらのファイルは削除されません。"
 }

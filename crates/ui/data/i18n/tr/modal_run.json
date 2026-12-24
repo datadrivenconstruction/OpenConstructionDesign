@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Binadan analiz modelini kurar, kütleyi eleman yoğunluklarından, döşemelerden ve kalıcı yük durumlarından alır, ilk doğal modları bulur ve hesabı saklar. Mod şekilleri daha sonra Tasarım değerleri penceresinde ve 3B'de görünür.",
+ "modal.err.no_mass": "Taşıyıcı sistemin kütlesi yok: eleman malzemelerine yoğunluk verin."
+}

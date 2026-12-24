@@ -356,7 +356,7 @@
  "ai.ask.best": "Recomendado",
  "ai.err.limit_repeat": "O modelo de IA repetiu uma chamada recusada, por isso o turno foi interrompido. Nada mais foi feito: altere o pedido ou o modelo, ou corrija o que bloqueia a chamada.",
  "ai.export.path": "Ficheiro: {path}",
- "ai.export.replaces": "Substitui o arquivo existente: {path}",
+ "ai.export.replaces": "Substitui o ficheiro existente: {path}",
  "ai.state.no_profile.kept": "A sua pergunta foi guardada. Será enviada assim que o assistente de IA estiver ligado.",
  "ai.tool.check_layout": "A verificar portas e circulação",
  "ai.tool.render_sheet": "A gerar uma folha de desenho",

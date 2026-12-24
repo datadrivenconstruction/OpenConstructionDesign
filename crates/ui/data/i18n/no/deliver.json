@@ -48,5 +48,10 @@
  "deliver.toast.show": "Vis",
  "deliver.job.ifc": "Skriver IFC-filen",
  "deliver.card.after": "Etter Bruk skrives disse filene",
- "deliver.card.folder": "til {dir}"
+ "deliver.card.folder": "til {dir}",
+ "deliver.busy": "Filer ikke skrevet: en annen leveranse pågår fortsatt. Åpne Fil > Lever når den er ferdig.",
+ "deliver.busy_apply": "Ikke brukt: en annen leveranse pågår fortsatt. Bruk på nytt når den er ferdig.",
+ "deliver.card.exists": "{name} finnes: den beholdes, den nye filen får et ledig navn",
+ "deliver.card.replace": "Erstatt {name}",
+ "deliver.done.undo_keeps": "Angre sletter ikke disse filene."
 }

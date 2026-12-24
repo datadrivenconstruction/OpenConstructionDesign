@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "کمروں کی فہرست سے منزل کے نقشے، اعداد کے ساتھ",
  "api.cmd.layout_services": "پوری عمارت کی خدمات کی منصوبہ بندی",
  "api.cmd.place_underlay": "منسلک تصویر یا اسکین شدہ PDF صفحہ معلوم پیمانے پر نقشے کے نیچے رکھیں",
- "api.cmd.list_loads": "عناصر کے بوجھ کی فہرست"
+ "api.cmd.list_loads": "عناصر کے بوجھ کی فہرست",
+ "api.cmd.export_pdf": "شیٹیں ایکسپورٹ فولڈر میں PDF میں پرنٹ کریں",
+ "api.cmd.export_xlsx": ".xlsx فائل لکھیں: ورک بک، تخمینہ یا شیڈول",
+ "api.cmd.save_project": "کھلا ہوا پروجیکٹ محفوظ کریں"
 }

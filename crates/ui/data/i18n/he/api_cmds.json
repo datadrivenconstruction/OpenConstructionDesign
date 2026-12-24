@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "תוכניות קומה מרשימת חדרים, עם הנתונים שלהן",
  "api.cmd.layout_services": "תכנון המערכות של הבניין כולו",
  "api.cmd.place_underlay": "הצבת תמונה מצורפת או עמוד PDF סרוק מתחת לתוכנית בקנה מידה ידוע",
- "api.cmd.list_loads": "רשימת העומסים על רכיבים"
+ "api.cmd.list_loads": "רשימת העומסים על רכיבים",
+ "api.cmd.export_pdf": "הדפסת הגיליונות ל-PDF בתיקיית הייצוא",
+ "api.cmd.export_xlsx": "כתיבת קובץ .xlsx: חוברת עבודה, אומדן או טבלה",
+ "api.cmd.save_project": "שמירת הפרויקט הפתוח"
 }

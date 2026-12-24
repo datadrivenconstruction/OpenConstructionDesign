@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Natija rasmlari tekshirilmoqda",
  "ai.tool.set_loads": "Yuklar belgilanmoqda",
- "ai.tool.list_loads": "Yuklar oʻqilmoqda"
+ "ai.tool.list_loads": "Yuklar oʻqilmoqda",
+ "ai.tool.set_display_units": "Koʻrsatish birliklari oʻrnatilmoqda"
 }

@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Crea il modello analitico dall'edificio, ricava la massa dalle densità delle membrature, dai solai e dai casi di carico permanenti, trova i primi modi propri e salva il calcolo. Le forme modali compaiono poi nella finestra Valori di progetto e in 3D.",
+ "modal.err.no_mass": "La struttura non ha massa: assegna una densità ai materiali delle membrature."
+}

@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Biên dạng hợp lệ",
  "roof_edge.pe.invalid": "Biên dạng tự cắt, quá nhỏ hoặc có ít hơn 3 điểm",
  "roof_edge.pe.bad_number": "Tọa độ hoặc độ phồng không phải là số",
- "roof_edge.pe.no_name": "Nhập tên biên dạng",
- "roof_edge.preset_same": "Mái đã có hình dạng này"
+ "roof_edge.pe.no_name": "Nhập tên biên dạng"
 }
