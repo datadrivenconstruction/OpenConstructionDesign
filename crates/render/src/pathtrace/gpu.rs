@@ -397,20 +397,34 @@ mod tests {
         let fill = [180u8, 90, 60];
         let dir = std::env::temp_dir().join("ddc_still_pairs");
         std::fs::create_dir_all(&dir).unwrap();
-        for cut in [false, true] {
+        let mut inside = crate::OrbitCamera { target: Vec3::new(0.0, 0.0, 1.3), distance: 1.3, pitch: 0.05, scene_radius: 6.0, ..Default::default() };
+        let quarter = std::f32::consts::FRAC_PI_2;
+        inside.yaw = (0..4).map(|k| k as f32 * quarter).max_by(|a, b| {
+            let y = |yaw| crate::OrbitCamera { yaw, ..inside.clone() }.eye().y;
+            y(*a).total_cmp(&y(*b))
+        }).unwrap();
+        let outside = cam.clone();
+        for (view, cut, night) in [("whole", false, false), ("cut", true, false), ("inside", false, false), ("night", false, true)] {
+            let cam = if view == "inside" { inside.clone() } else { outside.clone() };
+            let sun = night.then_some(crate::sun::SunAt { latitude: 48.0, day: 172, hour: 0.5 });
             let meshes = crate::pathtrace::tests::house(cut.then_some((boxed[5], crate::style::cap_tag(fill))));
             let scene = crate::Scene::new(meshes);
             let clip = cut.then_some(boxed);
-            let look = Look { clip, ..Look::default() };
+            let look = Look { clip, sun, ..Look::default() };
             let normal = render_rgba(&scene, &cam, (w, h), &look).unwrap().rgba;
             let u = crate::FrameUniforms::new(&cam, w as f32 / h as f32, None)
                 .with_clip(clip.map(|b| crate::Aabb { min: Vec3::new(b[0], b[1], b[2]), max: Vec3::new(b[3], b[4], b[5]) }));
+            let u = match sun { Some(at) => u.with_sun(at), None => u };
             let sc = PtScene::build_cut(&scene, Some(Cut::of(&u))).unwrap();
             let l = Vec3::new(u.light_dir[0], u.light_dir[1], u.light_dir[2]);
-            let f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, crate::pathtrace::Sky::clear(-l));
+            let mut sky = crate::pathtrace::Sky::clear(if night { Vec3::Z } else { -l });
+            if night {
+                (sky.sun, sky.glow, sky.sky) = (0.0, 0.0, sky.sky * 0.15);
+            }
+            let f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, sky);
             let fine = run_scene(&sc, f, 96).1;
             for (name, p) in [("normal", &normal), ("fine", &fine)] {
-                let name = format!("{name}_{}", if cut { "cut" } else { "whole" });
+                let name = format!("{name}_{view}");
                 std::fs::write(dir.join(format!("{name}_{w}x{h}.rgba")), p).unwrap();
                 let hex: String = p.chunks(4).flat_map(|c| [c[0], c[1], c[2]]).map(|b| format!("{b:02x}")).collect();
                 println!("PICTURE {name} {w}x{h} {hex}");
