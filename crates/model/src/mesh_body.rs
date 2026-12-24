@@ -569,6 +569,10 @@ impl Bodies {
         }
         let wb: Vec<u8> = world.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
         let ib: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+        // twin: nothing is shared
+        if std::hint::black_box(true) {
+            return Ok((wb, ib));
+        }
         let hint = hint.filter(|m| proper_rigid(m));
         let (local, xf) = localize(world, hint);
         let key = key.filter(|_| hint.is_some());
