@@ -1693,6 +1693,11 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         let (en, ru) = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building);
         let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
         preset.scope = opts.scope.clone();
+        // recipe columns exist only where a listed component has a recipe, and `lay` skips an unknown one
+        if which == crate::schedule::Cat::Components && opts.scope != crate::schedule::Scope::Building {
+            let (en, ru) = crate::schedule::build_pair(&c.ed, which, &opts.scope);
+            super::sched_tool::preset_of(&en, &ru, a)?;
+        }
         let ord = preset.lay(&en, c.ed.tool.units).ord;
         in_model = ord.len();
         total = match &opts.scope {
