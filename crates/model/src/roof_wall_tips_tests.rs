@@ -7,6 +7,7 @@ use crate::{LayerSpec, Model, RoofKind, RoofSpec, WallSpec};
 use ddc_geom::cut::cut_walls;
 use ddc_geom::layered::{join, layer_footprints, Layer, Opening, Strip};
 use ddc_geom::math::{v2, Tol};
+use ddc_geom::sketch::{Sketch, SketchCurve};
 
 const T: f64 = 0.4;
 /// Gable ends at x = 12 and y = 11.
@@ -37,8 +38,15 @@ fn house(slope: f64, overhang: f64) -> (Model, i64, Vec<i64>) {
 fn wall_bodies_under_a_cross_gable_roof_do_not_pierce_it() {
     let mut bad = vec![];
     for slope in [22.0, 35.0, 45.0, 52.0] {
-        for overhang in [0.0, 0.3, 0.8] {
-            let (m, roof, walls) = house(slope, overhang);
+        for (overhang, dormer) in [(0.0, false), (0.3, false), (0.8, false), (0.0, true), (0.3, true), (0.8, true)] {
+            let (mut m, roof, walls) = house(slope, overhang);
+            if dormer {
+                // over the eave wall, reaching past it where the roof overhangs
+                let y = if overhang > 0.0 { -0.25 } else { 0.02 };
+                let p = [v2(3.5, y), v2(4.5, y), v2(4.5, 1.2), v2(3.5, 1.2)];
+                let ring = Sketch { curves: (0..4).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect() };
+                m.add_host_opening(crate::OpeningHost::Roof(roof), &ring, true).unwrap();
+            }
             let g = m.roof_geometry(roof).unwrap();
             let strips: Vec<Strip> = (0..PLAN.len())
                 .map(|i| {
@@ -72,12 +80,12 @@ fn wall_bodies_under_a_cross_gable_roof_do_not_pierce_it() {
                     }
                 }
                 if own > 1e-6 || over > 0.02 {
-                    bad.push((slope, overhang, i, own, over));
+                    bad.push((slope, overhang, dormer, i, own, over));
                 }
             }
         }
     }
-    assert!(bad.is_empty(), "(slope, overhang, wall, above its top, above the roof): {bad:?}");
+    assert!(bad.is_empty(), "(slope, overhang, dormer, wall, above its top, above the roof): {bad:?}");
 }
 
 #[test]
