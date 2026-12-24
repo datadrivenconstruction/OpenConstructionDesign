@@ -813,7 +813,8 @@ fn build_threads(device: &wgpu::Device, ps: &[P]) -> Vec<wgpu::RenderPipeline> {
 }
 
 #[cfg(feature = "gpu")]
-/// [`scoped`] for what may run on a job's thread: there a rejection goes to the device's handler.
+/// [`scoped`] for what may run on a job's thread. Scopes are the device's, so a job pushes none: its
+/// rejection goes to the handler or to a scope the window has open; [`sound`] still finds it.
 pub(crate) fn guarded<T>(device: &wgpu::Device, job: bool, f: impl FnOnce() -> T) -> (T, bool) {
     if job && cfg!(not(target_arch = "wasm32")) {
         (f(), true)

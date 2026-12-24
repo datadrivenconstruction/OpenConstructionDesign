@@ -267,7 +267,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         }
     }
     let overlay = overlay || super::tasks_list::is_open(ctx);
-    if !running(app) || overlay || ctx.memory(|m| m.focused().is_some()) {
+    // the card of programs built in the background leaves Esc to the tool in hand; its button cancels
+    let quiet = current(app).is_some_and(|v| v.title == "web_files.look");
+    if !running(app) || quiet || overlay || ctx.memory(|m| m.focused().is_some()) {
         return false;
     }
     let esc = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));

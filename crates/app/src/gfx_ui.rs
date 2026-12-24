@@ -452,6 +452,44 @@ struct Warm {
     /// Frames still asked for: the view starts and takes up its programs while it is drawn.
     frames: u8,
     card: bool,
+    /// The card was cancelled and the style put back; said once, not at every frame.
+    cancelled: bool,
+}
+
+/// What [`warm_up`] does about its card in this frame.
+#[derive(Debug, PartialEq)]
+enum Card {
+    Leave,
+    Put,
+    /// The person cancelled: draw the shaded style.
+    Shade,
+}
+
+impl Warm {
+    /// `busy`: a card (this one or another) is on screen.
+    fn card(&mut self, waiting: bool, busy: bool, look: (VisualStyle, bool)) -> Card {
+        if !waiting {
+            (self.card, self.cancelled) = (false, false);
+        } else if !busy {
+            // another style chosen after a cancel is a new wish: its programs get a card again
+            if self.cancelled && self.look != Some(look) {
+                (self.card, self.cancelled) = (false, false);
+            }
+            if !self.card {
+                self.card = true;
+                return Card::Put;
+            }
+            if !self.cancelled {
+                self.cancelled = true;
+                if look.0 == VisualStyle::Realistic {
+                    // the style put back here is not the person's choice
+                    self.look = Some((VisualStyle::Shaded, look.1));
+                    return Card::Shade;
+                }
+            }
+        }
+        Card::Leave
+    }
 }
 
 thread_local! {
@@ -467,19 +505,20 @@ pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
     }
     let mut w = WARM.get();
     let waiting = ddc_render::prelink::waiting().is_some();
-    let look = Some((a.view.nav.style, a.view3d));
-    if waiting || w.look != look {
-        (w.look, w.frames) = (look, 4);
+    let look = (a.view.nav.style, a.view3d);
+    if waiting || w.look != Some(look) {
+        w.frames = 4;
+    }
+    let act = w.card(waiting, crate::web_files::saving(), look);
+    if act != Card::Shade {
+        w.look = Some(look);
     }
     if w.frames > 0 {
         w.frames -= 1;
         ctx.request_repaint();
     }
-    if !waiting {
-        w.card = false;
-    } else if !crate::web_files::saving() {
-        if !w.card {
-            w.card = true;
+    match act {
+        Card::Put => {
             let wait: crate::web_files::Step = Box::new(|_, ctl| {
                 let now = ddc_render::prelink::waiting();
                 if now.is_none() {
@@ -495,11 +534,35 @@ pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
                 Ok(now.is_none())
             });
             crate::web_files::run_steps(a, LOOK[0], LOOK, String::new(), vec![wait], Box::new(|_, _| {}));
-        } else if a.view.nav.style == VisualStyle::Realistic {
-            a.view.nav.style = VisualStyle::Shaded;
         }
+        Card::Shade => a.view.nav.style = VisualStyle::Shaded,
+        Card::Leave => {}
     }
     WARM.set(w);
+}
+
+#[cfg(test)]
+mod warm_tests {
+    use super::{Card, Warm};
+    use super::VisualStyle::{Realistic, Shaded};
+
+    #[test]
+    fn a_cancelled_card_shades_once_and_a_new_choice_stays() {
+        let mut w = Warm::default();
+        let mut turn = |busy, style| {
+            let act = w.card(true, busy, (style, true));
+            if act != Card::Shade {
+                w.look = Some((style, true));
+            }
+            act
+        };
+        assert_eq!(turn(false, Realistic), Card::Put);
+        assert_eq!(turn(true, Realistic), Card::Leave);
+        assert_eq!(turn(false, Realistic), Card::Shade, "closed while waiting: cancelled");
+        assert_eq!(turn(false, Shaded), Card::Leave);
+        assert_eq!(turn(false, Realistic), Card::Put, "chosen again: shown, not snapped back");
+        assert_eq!(turn(true, Realistic), Card::Leave);
+    }
 }
 
 /// A style chosen on the command line stays over the one saved in the project.
