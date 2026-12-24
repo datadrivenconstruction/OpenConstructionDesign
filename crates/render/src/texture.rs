@@ -327,7 +327,9 @@ impl TextureSet {
             let (s, c) = l.rotation_deg.to_radians().sin_cos();
             // the shader ripples water: 32 above the packed surface marks its layers
             let wet = if l.pattern.as_ref().is_some_and(|p| p.0 == "water") { 32.0 } else { 0.0 };
-            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic) + wet];
+            // and 64 above it the one-tone layer of paint and plastic, which takes no drift of tone
+            let flat = if l.pattern.as_ref().is_some_and(|p| p.0 == "smooth") { 64.0 } else { 0.0 };
+            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic) + wet + flat];
         }
         for (i, c) in self.faces.iter().take(MAX_LAYERS.min(self.layers.len())).enumerate() {
             if let Some([r, g, b]) = *c {
@@ -1344,6 +1346,10 @@ mod tests {
     fn the_smooth_layer_is_its_colour_with_a_level_height() {
         let l = TexLayer::look("smooth", [40, 90, 150], 1.0, 0.5, 0.0).unwrap();
         assert!(l.rgba.chunks(4).all(|p| p == [40, 90, 150, 255]));
+        // only this layer is marked: a roof tile reaches full height too and keeps its drift
+        let tile = TexLayer::builtin("roof_tile", None, 0.0).unwrap();
+        let p = TextureSet { layers: vec![l, tile], faces: vec![] }.params();
+        assert!(p[0][3] >= 64.0 && p[1][3] < 32.0);
     }
 
     #[test]

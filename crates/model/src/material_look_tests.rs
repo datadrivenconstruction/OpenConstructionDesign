@@ -433,4 +433,6 @@ fn painted_steel_shows_the_coat_in_the_colour_of_steel() {
     let r = crate::material_look::resolve("Painted steel", None).unwrap();
     assert_eq!((r.look.key, r.metallic), ("paint", 0.0));
     assert_eq!(r.rgb, crate::material_look::resolve("Steel", None).unwrap().rgb);
+    let bare = crate::material_look::resolve("Unpainted steel", None).unwrap();
+    assert_eq!((bare.look.key, bare.metallic > 0.0), ("steel", true));
 }

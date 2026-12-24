@@ -721,14 +721,16 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         }
         base = col;
         if (part) { base = mix(plain, base, 0.4); }
-        // a full height (only the smooth layer) takes no drift of tone: paint is one tone
-        base = base * select(drift, 1.0, height > 0.999);
+        // paint and plastic are marked 64 above the packed surface: one tone, no drift
+        let one_tone = par.w >= 64.0;
+        let surf = par.w - select(0.0, 64.0, one_tone);
+        base = base * select(drift, 1.0, one_tone);
         // the alpha of a layer is its height: recesses (joints, laps) sit darker and rougher
         base = base * mix(1.0, mix(0.72, 1.06, smoothstep(0.0, 0.7, height)), u.fx.w * (1.0 - (select(0.0, 0.6, part))));
         // a water layer carries 32 above its roughness and metallic
-        let flag = select(0.0, 32.0, par.w >= 32.0);
+        let flag = select(0.0, 32.0, surf >= 32.0);
         wet = wet || flag > 0.0;
-        let sf = tex_surface(par.w - flag);
+        let sf = tex_surface(surf - flag);
         rough = clamp(sf.x + 0.3 * (0.5 - height) * u.fx.w, 0.0, 1.0);
         metal = sf.y;
         if (mapped >= 0.0) { rough = mapped; }
