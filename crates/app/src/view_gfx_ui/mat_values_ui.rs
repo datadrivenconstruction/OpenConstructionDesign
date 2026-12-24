@@ -255,6 +255,8 @@ mod tests {
         assert_eq!((v.si, v.given, v.source.as_str()), (Some(235e6), true, "certificate 7"));
         st.source = "certificate 8".into();
         commit_source(&mut ed, &mut st);
+        sync(&mut st, &ed, "Zz Steel");
+        assert_eq!(st.source, "certificate 8");
         ed.undo();
         sync(&mut st, &ed, "Zz Steel");
         assert_eq!((st.text[2].as_str(), st.source.as_str()), ("235", "certificate 7"));
