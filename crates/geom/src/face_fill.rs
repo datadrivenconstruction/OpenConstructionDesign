@@ -97,7 +97,6 @@ pub fn fill_loops(pos: &[V3], loops: &[Vec<u32>]) -> Option<Vec<[u32; 3]>> {
     // exact cover: no folded triangle and the signed sum equals the region
     let eps = 1e-9 * ext * ext;
     let mut got = 0.0;
-    turn_flat(pos, &mut out);
     for t in &out {
         let [a, b, c] = t.map(|i| proj(pos[i as usize]));
         let s = (b - a).cross(c - a) * 0.5;
@@ -116,6 +115,7 @@ const FLAT: f64 = 1e-6;
 /// the line becomes a corner of both new ones. The fill bridges points in a row (the sill of a
 /// window and a point of the wall's edge) with flat triangles; a drawing that skips those sees one
 /// face at the long side and draws it as an open edge. A flat triangle on the outline stays.
+#[allow(dead_code)]
 fn turn_flat(pos: &[V3], tris: &mut [[u32; 3]]) {
     // the longest side and the height above it
     let shape = |t: &[u32; 3]| {

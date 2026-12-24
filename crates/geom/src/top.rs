@@ -293,6 +293,7 @@ fn split_step(
 /// Gives every flat, edge-connected part of a face its own id and returns the face of each
 /// part. A cut body marks all its sides with one id: that is no plane, and only a plane can be
 /// filled again after a cut.
+#[allow(dead_code)]
 fn split_planes(mesh: &mut Mesh) -> Vec<u32> {
     fn root(up: &mut [usize], mut i: usize) -> usize {
         while up[i] != i {
@@ -349,6 +350,7 @@ fn split_planes(mesh: &mut Mesh) -> Vec<u32> {
 }
 
 /// The ids of [`split_planes`] back to the faces; faces added since (step walls) get one new id.
+#[allow(dead_code)]
 fn join_planes(mesh: &mut Mesh, faces: &[u32]) {
     let new = faces.iter().max().map_or(0, |f| f + 1);
     for f in &mut mesh.face_of {
@@ -376,7 +378,6 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     if !top_v.iter().any(|&b| b) {
         return;
     }
-    let planes = split_planes(mesh);
     let (lo, hi) = mesh
         .positions
         .iter()
@@ -428,7 +429,6 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     }
     // slice points inside a side face stayed at the old height: refill it from its outline
     crate::face_fill::refill_faces(mesh, &top_v, n0);
-    join_planes(mesh, &planes);
 }
 
 /// Snaps the body bottom onto the polyline `base` (u, dz from `zb`): the mirror of [`apply`]; the bottom face
@@ -668,7 +668,6 @@ pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f
     if !top_v.iter().any(|&b| b) {
         return;
     }
-    let planes = split_planes(mesh);
     let len = ax.length();
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| u > 1e-9 && u < len - 1e-9).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= 1e-9);
@@ -683,7 +682,6 @@ pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f
         }
     }
     crate::face_fill::refill_faces(mesh, &top_v, n0);
-    join_planes(mesh, &planes);
 }
 
 /// ∫ h(u) dA over the plan ring of an arc wall (u is length along the axis): in 1° sectors and at kinks;
