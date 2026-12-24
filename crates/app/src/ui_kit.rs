@@ -134,7 +134,7 @@ pub fn top_bar(ctx: &egui::Context, t: &Tokens, add: impl FnOnce(&mut egui::Ui))
 /// Properties: no narrower than `PROPS_MIN_W` (labels and numbers do not wrap); the user's width
 /// is stored by the egui panel and in settings (`Prefs::props_width`).
 pub const PROPS_MIN_W: f32 = 280.0;
-pub const PROPS_W: f32 = 300.0;
+pub const PROPS_W: f32 = 280.0;
 
 pub fn side_panel(
     ctx: &egui::Context,
@@ -330,8 +330,9 @@ fn cell_h<R>(
 fn key_col_w(avail: f32) -> f32 {
     use ddc_ui::theme::layout::{PROP_KEY_MAX, PROP_KEY_MIN};
     let room = avail - VAL_W - UNIT_W - 2.0 * GAP;
-    // the narrow panel of a small screen: the key gives way, or the values leave the window
-    let floor = if room >= PROP_KEY_MIN - 40.0 { room.min(PROP_KEY_MIN) } else { PROP_KEY_MIN };
+    // the narrow panel of a small screen: the key gives way, or the values leave the window;
+    // no width at all (nothing laid out yet) keeps the least key
+    let floor = if avail > 0.0 { PROP_KEY_MIN - 40.0 } else { PROP_KEY_MIN };
     room.clamp(floor, PROP_KEY_MAX)
 }
 

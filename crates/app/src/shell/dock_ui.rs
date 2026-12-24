@@ -9,8 +9,9 @@ use ddc_ui::notify::Level;
 use egui::{self, panel::Side};
 
 pub const RAIL_W: f32 = fold::RAIL_W;
-/// With Properties at 300 this leaves the drawing over half of a 1920x1080 window.
-pub const BROWSER_W: f32 = 248.0;
+/// Default browser width: its captions fit, and with `PROPS_W` the canvas keeps over half of a
+/// 1920 x 1080 window.
+pub const BROWSER_W: f32 = 268.0;
 pub const BROWSER_MIN_W: f32 = 240.0;
 pub const PANEL_HEAD_H: f32 = 40.0;
 
