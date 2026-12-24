@@ -13,7 +13,6 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 use crate::ops::Inv;
 use crate::{Error, Issue, Model};
 
-/// Element tables that have phases.
 /// Property of an element whose imported file stated no status: none is written on export until
 /// the element's phases are set here.
 pub const STATUS_NOT_GIVEN: &str = "DDC_Phasing.StatusNotGiven";
@@ -22,6 +21,12 @@ pub const STATUS_NOT_GIVEN: &str = "DDC_Phasing.StatusNotGiven";
 /// so that a re-import tells a change in the file from a change made here.
 pub const FILE_STATED: &str = "DDC_Phasing.FileStated";
 
+/// Property the import keeps for itself: not the element's own data, never shown or edited.
+pub fn is_import_note(key: &str) -> bool {
+    key == STATUS_NOT_GIVEN || key == FILE_STATED
+}
+
+/// Element tables that have phases.
 pub const PHASED: [&str; 28] = [
     "ramp",
     "wall",

@@ -1898,7 +1898,7 @@ impl Edit3d {
                 .picks
                 .points(&ed.model)
                 .into_iter()
-                .filter_map(|q| cam.to_screen(Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32)))
+                .filter_map(|q| cam.to_screen(ed.scene_origin().to_scene(q)))
                 .collect();
             crate::tools::measure::paint_picks(&painter, &picks, pointer, &crate::ui_kit::from_theme(&ddc_ui::theme::of(ui.ctx())));
         }
@@ -1955,7 +1955,7 @@ impl Edit3d {
             }
             tm::list(ui.ctx(), ed, "3d", &views);
             if let Some(q) = tm::take_zoom(ui.ctx(), "3d") {
-                view.camera.target = Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32);
+                view.camera.target = ed.scene_origin().to_scene(q);
             }
         }
         if self.drag.is_some() || self.tool != Tool::Select {

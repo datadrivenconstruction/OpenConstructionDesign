@@ -40,7 +40,7 @@ const LEFT: &[(&str, usize)] = &[
     ("edit3d/measure_tool.rs", 1),
     ("edit3d/mep_draw.rs", 1),
     ("edit3d/mirror_array.rs", 7),
-    ("edit3d/mod.rs", 5),
+    ("edit3d/mod.rs", 4),
     ("edit3d/pick.rs", 1),
     ("edit3d/plan_route.rs", 2),
     ("edit3d/plane.rs", 5),

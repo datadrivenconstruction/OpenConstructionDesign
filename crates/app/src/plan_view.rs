@@ -2042,8 +2042,12 @@ impl PlanView {
         // the frame clock: snap dwell and session timers see time only as `Tick`
         if ed.tool_armed() {
             let ms = ui.input(|i| (i.time * 1000.0) as u64);
+            let was = ed.tool.dwelling();
             ed.input(crate::interact::Input::Tick(ms));
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            // a rest that has run out waits for the mouse, not for the clock
+            if was || ed.tool.dwelling() {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            }
         }
         for e in evs.1 {
             match e {

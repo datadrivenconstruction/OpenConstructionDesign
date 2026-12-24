@@ -31,6 +31,8 @@ mod save_fail;
 mod web_save;
 mod old_figures;
 pub(crate) use old_figures::is_recalc;
+#[cfg(test)]
+pub(crate) use old_figures::layout_figures;
 pub use save_fail::{cause_text, save_fail_view, FailView};
 use save_fail::{Again, SaveFail};
 
