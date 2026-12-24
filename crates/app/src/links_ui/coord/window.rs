@@ -144,6 +144,10 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
     let stop = Arc::new(AtomicBool::new(false));
     let at = Arc::new(Mutex::new(Progress::default()));
     let (halt, seen, name) = (stop.clone(), at.clone(), test.name.clone());
+    let failed = tx.clone();
+    let lost = move |why| {
+        let _ = failed.send(Err(why));
+    };
     let work = move || {
         let run = || -> Result<_, String> {
             let host = Model::from_bytes(&bytes).map_err(|e| e.to_string())?;
@@ -166,7 +170,7 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
         };
         let _ = tx.send(run());
     };
-    match std::thread::Builder::new().spawn(work) {
+    match crate::jobs::spawn_guarded("coordination", work, lost) {
         Ok(_) => {
             w.msg.clear();
             w.job = Some(Job { test: name, rx, stop, at, since: Instant::now() });
@@ -252,10 +256,16 @@ fn show(a: &mut EditorApp, w: &mut Win, i: usize) {
         vec![(ddc_geom::v2(c.lo[0] - e, c.lo[1] - e), ddc_geom::v2(c.hi[0] + e, c.hi[1] + e), 2)];
 }
 
-fn mm_field(ui: &mut egui::Ui, label: &str, v: &mut f64) {
+fn mm_field(ui: &mut egui::Ui, lang: ddc_ui::i18n::Lang, label: &str, v: &mut f64) {
+    let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal(|ui| {
         let l = ui.label(label);
-        ui.add(egui::DragValue::new(v).range(0.0..=5000.0).speed(1.0)).labelled_by(l.id);
+        let field = widgets::NumberField::new(label, v, widgets::NumberFormat::for_lang(lang));
+        field
+            .labelled_by(l.id, label)
+            .decimals(1)
+            .range(0.0, 5000.0)
+            .show(ui, &th);
     });
 }
 
@@ -267,10 +277,17 @@ fn sources(a: &EditorApp) -> Vec<(String, String)> {
     out
 }
 
-fn rules_editor(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>) {
+/// Returns the Cancel button, shown while there is a draft.
+fn rules_editor(
+    ui: &mut egui::Ui,
+    a: &EditorApp,
+    w: &mut Win,
+    cmds: &mut Vec<Cmd>,
+) -> Option<egui::Response> {
     let t = |k: &str| a.sh.cat.t(k);
-    let Some(d) = &mut w.draft else { return };
-    ui.group(|ui| {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let d = w.draft.as_mut()?;
+    let group = ui.group(|ui| {
         ui.horizontal(|ui| {
             let l = ui.label(t("links.coord.name"));
             ui.text_edit_singleline(&mut d.name).labelled_by(l.id);
@@ -281,7 +298,7 @@ fn rules_editor(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cm
                 ui.strong(t(label));
                 for (key, name) in &all {
                     let mut on = set.sources.is_empty() || set.sources.contains(key);
-                    if ui.checkbox(&mut on, name).changed() {
+                    if widgets::checkbox(ui, &th, &mut on, name).changed() {
                         if set.sources.is_empty() {
                             set.sources = all.iter().map(|s| s.0.clone()).collect();
                         }
@@ -293,18 +310,45 @@ fn rules_editor(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cm
                 }
             });
         }
-        mm_field(ui, &t("clash.tolerance"), &mut w.tolerance_mm);
-        mm_field(ui, &format!("{}, mm", t("clash.clearance")), &mut w.clearance_mm);
-        ui.checkbox(&mut d.rules.within_source, t("links.coord.within"));
+        mm_field(
+            ui,
+            a.sh.cat.lang,
+            &t("clash.tolerance"),
+            &mut w.tolerance_mm,
+        );
+        mm_field(
+            ui,
+            a.sh.cat.lang,
+            &format!("{}, mm", t("clash.clearance")),
+            &mut w.clearance_mm,
+        );
+        widgets::checkbox(
+            ui,
+            &th,
+            &mut d.rules.within_source,
+            &t("links.coord.within"),
+        );
         let ok = !d.name.trim().is_empty();
-        if crate::off_why::gate(ui, ok, "name", |ui| kit::secondary_button(ui, t("clash.save"))).inner.clicked() {
-            let mut test = d.clone();
-            test.name = test.name.trim().to_string();
-            test.rules.tolerance = w.tolerance_mm / 1000.0;
-            test.rules.clearance = w.clearance_mm / 1000.0;
-            cmds.push(Cmd::SaveTest(test));
-        }
+        ui.horizontal(|ui| {
+            if crate::off_why::gate(ui, ok, "name", |ui| kit::secondary_button(ui, t("clash.save")))
+                .inner
+                .clicked()
+            {
+                let mut test = d.clone();
+                test.name = test.name.trim().to_string();
+                test.rules.tolerance = w.tolerance_mm / 1000.0;
+                test.rules.clearance = w.clearance_mm / 1000.0;
+                cmds.push(Cmd::SaveTest(test));
+            }
+            kit::secondary_button(ui, t("job.cancel"))
+        })
+        .inner
     });
+    let cancel = group.inner;
+    if cancel.clicked() {
+        w.draft = None;
+    }
+    Some(cancel)
 }
 
 fn edit(w: &mut Win, test: CoordTest) {
@@ -460,7 +504,12 @@ fn who_why(ui: &mut egui::Ui, labels: [String; 2], values: [&mut String; 2]) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let width = labels
         .iter()
-        .map(|l| ui.painter().layout_no_wrap(l.clone(), font.clone(), egui::Color32::WHITE).size().x)
+        .map(|l| {
+            ui.painter()
+                .layout_no_wrap(l.clone(), font.clone(), ui.visuals().text_color())
+                .size()
+                .x
+        })
         .fold(0.0, f32::max)
         .ceil();
     for (label, value) in labels.into_iter().zip(values) {
@@ -473,29 +522,40 @@ fn who_why(ui: &mut egui::Ui, labels: [String; 2], values: [&mut String; 2]) {
                 })
                 .inner;
             let rest = ui.available_width();
-            ui.add(egui::TextEdit::singleline(value).desired_width(rest)).labelled_by(l.id);
+            ui.add(egui::TextEdit::singleline(value).desired_width(rest))
+                .labelled_by(l.id);
         });
     }
 }
 
-fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds: &mut Vec<Cmd>) -> Ask {
+fn body(
+    ui: &mut egui::Ui,
+    a: &EditorApp,
+    w: &mut Win,
+    tests: &[CoordTest],
+    cmds: &mut Vec<Cmd>,
+) -> Ask {
     let t = |k: &str| a.sh.cat.t(k);
     let th = ddc_ui::theme::of(ui.ctx());
     let mut ask = Ask::default();
     ui.horizontal_wrapped(|ui| {
-        egui::ComboBox::from_id_salt("coord.test").selected_text(w.test.clone()).show_ui(ui, |ui| {
-            for test in tests {
-                if ui.selectable_label(w.test == test.name, &test.name).clicked() {
-                    w.test = test.name.clone();
-                    w.draft = None;
-                    w.sel = None;
-                    w.rev = None;
-                }
-            }
-        });
+        let names: Vec<&str> = tests.iter().map(|x| x.name.as_str()).collect();
+        let mut at = names
+            .iter()
+            .position(|n| *n == w.test)
+            .unwrap_or(usize::MAX);
+        if widgets::dropdown(ui, &th, "coord.test", &mut at, &names, None).changed() {
+            w.test = names[at].to_string();
+            w.draft = None;
+            w.sel = None;
+            w.rev = None;
+        }
         let saved = tests.iter().find(|x| x.name == w.test);
         if kit::secondary_button(ui, t("links.coord.new")).clicked() {
-            let mut test = CoordTest { name: format!("{} {}", t("links.coord.new"), tests.len() + 1), ..CoordTest::default() };
+            let mut test = CoordTest {
+                name: format!("{} {}", t("links.coord.new"), tests.len() + 1),
+                ..CoordTest::default()
+            };
             test.rules.tolerance = 0.001;
             edit(w, test);
         }
@@ -520,11 +580,20 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
     models(ui, a, w, cmds, &mut ask.links);
     rules_editor(ui, a, w, cmds);
     if let Some(job) = &w.job {
-        let p = job.at.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let p = job
+            .at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let (phase, fraction) = if p.total == 0 {
-            (a.sh.cat.tf("links.coord.reading", &[("name", &p.reading)]), None)
+            (
+                a.sh.cat.tf("links.coord.reading", &[("name", &p.reading)]),
+                None,
+            )
         } else {
-            (format!("{} {} / {}", t("clash.running"), p.done, p.total), Some(p.done as f32 / p.total as f32))
+            (
+                format!("{} {} / {}", t("clash.running"), p.done, p.total),
+                Some(p.done as f32 / p.total as f32),
+            )
         };
         let label = format!("{phase} \u{b7} {} s", job.since.elapsed().as_secs());
         widgets::progress(ui, &th, fraction, &label);
@@ -536,7 +605,10 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
         kit::error_note(ui, &w.msg);
     }
     if !w.failed.is_empty() {
-        kit::error_note(ui, &a.sh.cat.tf("links.coord.not_read", &[("list", &w.failed)]));
+        kit::error_note(
+            ui,
+            &a.sh.cat.tf("links.coord.not_read", &[("list", &w.failed)]),
+        );
     }
     if tests.is_empty() {
         return ask;
@@ -545,19 +617,47 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
     let before = (w.filter, w.by);
     ui.horizontal_wrapped(|ui| {
         let live = w.all.iter().filter(|c| c.live()).count();
-        ui.selectable_value(&mut w.filter, None, format!("{} {live}", t("clash.filter_all")));
-        for s in [CoordStatus::New, CoordStatus::Open, CoordStatus::Accepted, CoordStatus::Fixed, CoordStatus::Check] {
-            let n = w.all.iter().filter(|c| c.status == s).count();
-            ui.selectable_value(&mut w.filter, Some(s), format!("{} {n}", t(status_key(s))));
+        let kinds = [
+            CoordStatus::New,
+            CoordStatus::Open,
+            CoordStatus::Accepted,
+            CoordStatus::Fixed,
+            CoordStatus::Check,
+        ];
+        let mut names = vec![format!("{} {live}", t("clash.filter_all"))];
+        for k in kinds {
+            names.push(format!(
+                "{} {}",
+                t(status_key(k)),
+                w.all.iter().filter(|c| c.status == k).count()
+            ));
+        }
+        let items: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut at = w
+            .filter
+            .and_then(|f| kinds.iter().position(|k| *k == f))
+            .map_or(0, |i| i + 1);
+        if widgets::dropdown(ui, &th, "coord.filter", &mut at, &items, None).changed() {
+            w.filter = at.checked_sub(1).map(|i| kinds[i]);
+        }
+        // the counts stay readable while the list is closed
+        for count in &items[1..] {
+            widgets::badge(ui, &th, count, widgets::Tone::Neutral);
         }
     });
     ui.horizontal_wrapped(|ui| {
         ui.label(t("links.coord.group_by"));
         let mut by = w.by.unwrap_or(GroupBy::Element);
-        for (v, key) in
-            [(GroupBy::Element, "links.coord.element"), (GroupBy::Level, "clash.level"), (GroupBy::System, "links.coord.system")]
-        {
-            ui.selectable_value(&mut by, v, t(key));
+        let kinds = [GroupBy::Element, GroupBy::Level, GroupBy::System];
+        let names = [
+            t("links.coord.element"),
+            t("clash.level"),
+            t("links.coord.system"),
+        ];
+        let items: Vec<&str> = names.iter().map(String::as_str).collect();
+        let at = kinds.iter().position(|k| *k == by).unwrap_or(0);
+        if let Some(i) = widgets::segmented(ui, &th, &items, at) {
+            by = kinds[i];
         }
         w.by = Some(by);
     });
@@ -569,7 +669,12 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
         return ask;
     }
     let typing = ui.ctx().wants_keyboard_input();
-    let (up, down) = ui.input(|i| (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown)));
+    let (up, down) = ui.input(|i| {
+        (
+            i.key_pressed(egui::Key::ArrowUp),
+            i.key_pressed(egui::Key::ArrowDown),
+        )
+    });
     ui.horizontal(|ui| {
         if kit::secondary_button(ui, t("links.coord.prev")).clicked() || up && !typing {
             ask.show = step(&w.groups, w.sel, false);
@@ -577,13 +682,24 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
         if kit::secondary_button(ui, t("links.coord.next")).clicked() || down && !typing {
             ask.show = step(&w.groups, w.sel, true);
         }
-        let order: Vec<usize> = w.groups.iter().flat_map(|g| g.items.iter().copied()).collect();
-        let at = w.sel.and_then(|s| order.iter().position(|&i| i == s)).map_or(0, |p| p + 1);
+        let order: Vec<usize> = w
+            .groups
+            .iter()
+            .flat_map(|g| g.items.iter().copied())
+            .collect();
+        let at = w
+            .sel
+            .and_then(|s| order.iter().position(|&i| i == s))
+            .map_or(0, |p| p + 1);
         ui.weak(format!("{at} / {}", order.len()));
     });
     ui.horizontal_wrapped(|ui| {
         if kit::secondary_button(ui, t("links.coord.to_issues")).clicked() {
-            ask.issues = w.groups.iter().map(|g| (group_text(a, w.fed.as_ref(), &w.all, g), g.clone())).collect();
+            ask.issues = w
+                .groups
+                .iter()
+                .map(|g| (group_text(a, w.fed.as_ref(), &w.all, g), g.clone()))
+                .collect();
         }
         if kit::secondary_button(ui, t("links.coord.from_issues")).clicked() {
             match a.ed.model.coord_has_issues(&w.test) {
@@ -594,52 +710,77 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
         }
     });
     let rtl = a.sh.cat.lang.is_rtl();
-    egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
-        for (n, g) in w.groups.iter().enumerate() {
-            let holds = w.sel.is_some_and(|s| g.items.contains(&s));
-            let open = holds || (n == 0) != w.toggled.contains(&g.key);
-            let mut flip = false;
-            ui.horizontal(|ui| {
-                flip = fold(ui, open, rtl);
-                let head = group_text(a, w.fed.as_ref(), &w.all, g);
-                flip |= ui.add(egui::Label::new(head).sense(egui::Sense::click()).wrap()).clicked();
-            });
-            // the group of the selection stays open
-            if flip && !holds && !w.toggled.remove(&g.key) {
-                w.toggled.insert(g.key.clone());
-            }
-            if open {
-                for &i in &g.items {
-                    ui.horizontal(|ui| {
-                        ui.add_space(ui.spacing().indent);
-                        let text = row_text(a, w.fed.as_ref(), &w.all[i]);
-                        if ui.add(egui::Button::selectable(w.sel == Some(i), text).wrap()).clicked() {
-                            ask.show = Some(i);
-                        }
-                    });
+    egui::ScrollArea::vertical()
+        .max_height(260.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for (n, g) in w.groups.iter().enumerate() {
+                let holds = w.sel.is_some_and(|s| g.items.contains(&s));
+                let open = holds || (n == 0) != w.toggled.contains(&g.key);
+                let mut flip = false;
+                ui.horizontal(|ui| {
+                    flip = fold(ui, open, rtl);
+                    let head = group_text(a, w.fed.as_ref(), &w.all, g);
+                    flip |= ui
+                        .add(egui::Label::new(head).sense(egui::Sense::click()).wrap())
+                        .clicked();
+                });
+                // the group of the selection stays open
+                if flip && !holds && !w.toggled.remove(&g.key) {
+                    w.toggled.insert(g.key.clone());
+                }
+                if open {
+                    for &i in &g.items {
+                        ui.horizontal(|ui| {
+                            ui.add_space(ui.spacing().indent);
+                            let text = row_text(a, w.fed.as_ref(), &w.all[i]);
+                            if ui
+                                .add(egui::Button::selectable(w.sel == Some(i), text).wrap())
+                                .clicked()
+                            {
+                                ask.show = Some(i);
+                            }
+                        });
+                    }
                 }
             }
-        }
-    });
+        });
     if let Some(c) = w.sel.and_then(|i| w.all.get(i)) {
         ui.separator();
-        ui.checkbox(&mut w.whole, t("links.coord.whole_group"));
-        let group = w.groups.iter().find(|g| w.sel.is_some_and(|s| g.items.contains(&s)));
+        widgets::checkbox(ui, &th, &mut w.whole, &t("links.coord.whole_group"));
+        let group = w
+            .groups
+            .iter()
+            .find(|g| w.sel.is_some_and(|s| g.items.contains(&s)));
         let items: Vec<usize> = match group.filter(|_| w.whole) {
             Some(g) => g.items.clone(),
             None => w.sel.into_iter().collect(),
         };
-        let pairs: Vec<(String, String)> =
-            items.iter().filter_map(|&i| w.all.get(i)).map(|c| (c.a.key(), c.b.key())).collect();
+        let pairs: Vec<(String, String)> = items
+            .iter()
+            .filter_map(|&i| w.all.get(i))
+            .map(|c| (c.a.key(), c.b.key()))
+            .collect();
         if c.status == CoordStatus::Accepted {
             let who = format!("{}: {}", t("links.coord.who"), c.by);
-            ui.label(dotted(&[&who, &format!("{}: {}", t("links.coord.why"), c.why)]));
+            ui.label(dotted(&[
+                &who,
+                &format!("{}: {}", t("links.coord.why"), c.why),
+            ]));
         } else {
-            who_why(ui, [t("links.coord.who"), t("links.coord.why")], [&mut w.who, &mut w.why]);
+            who_why(
+                ui,
+                [t("links.coord.who"), t("links.coord.why")],
+                [&mut w.who, &mut w.why],
+            );
         }
         let accepted = c.status == CoordStatus::Accepted;
         let ok = accepted || !w.who.trim().is_empty() && !w.why.trim().is_empty();
-        let label = t(if accepted { "links.coord.reopen" } else { "links.coord.accept" });
+        let label = t(if accepted {
+            "links.coord.reopen"
+        } else {
+            "links.coord.accept"
+        });
         if !ok {
             ui.weak(t("links.coord.need_who"));
         }
@@ -654,9 +795,17 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
             });
         }
         ui.separator();
-        who_why(ui, [t("links.coord.assignee"), t("clash.comment")], [&mut w.assignee, &mut w.comment]);
+        who_why(
+            ui,
+            [t("links.coord.assignee"), t("clash.comment")],
+            [&mut w.assignee, &mut w.comment],
+        );
         let changed = w.assignee.trim() != c.assignee || !w.comment.trim().is_empty();
-        if ui.add_enabled_ui(changed, |ui| kit::secondary_button(ui, t("clash.save"))).inner.clicked() {
+        if ui
+            .add_enabled_ui(changed, |ui| kit::secondary_button(ui, t("clash.save")))
+            .inner
+            .clicked()
+        {
             cmds.push(Cmd::Review {
                 test: w.test.clone(),
                 pairs,
@@ -861,12 +1010,60 @@ mod tests {
 
     #[test]
     fn next_and_previous_walk_the_groups_and_wrap() {
-        let group = |items: &[usize]| CoordGroup { items: items.to_vec(), ..CoordGroup::default() };
+        let group = |items: &[usize]| CoordGroup {
+            items: items.to_vec(),
+            ..CoordGroup::default()
+        };
         let g = [group(&[2, 0]), group(&[1])];
         assert_eq!(step(&g, None, true), Some(2));
         assert_eq!(step(&g, Some(0), true), Some(1));
         assert_eq!(step(&g, Some(1), true), Some(2));
         assert_eq!(step(&g, Some(2), false), Some(1));
         assert_eq!(step(&[], Some(1), true), None);
+    }
+
+    #[test]
+    fn cancel_discards_an_unsaved_clash_test() {
+        let a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
+        let mut w = Win::default();
+        edit(
+            &mut w,
+            CoordTest {
+                name: "unsaved".into(),
+                ..CoordTest::default()
+            },
+        );
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        let mut at = None;
+        let mut frame = |w: &mut Win, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    if let Some(r) = rules_editor(ui, &a, w, &mut vec![]) {
+                        at = Some(r.rect.center());
+                    }
+                });
+            });
+            at
+        };
+        let pos = frame(&mut w, vec![]).expect("a draft shows Cancel");
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut w, vec![egui::Event::PointerMoved(pos), button(true)]);
+        frame(&mut w, vec![button(false)]);
+        assert!(w.draft.is_none());
     }
 }

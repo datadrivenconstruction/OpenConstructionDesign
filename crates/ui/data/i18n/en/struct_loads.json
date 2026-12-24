@@ -17,7 +17,7 @@
  "struct_loads.varies": "varies",
  "struct_loads.filter": "from filter: {q}",
  "struct_loads.src_manual": "set by a person",
- "struct_loads.src_ai": "set by the assistant",
+ "struct_loads.src_ai": "set by the AI assistant",
  "struct_loads.src_import": "imported",
  "struct_loads.src_generated": "set by the program",
  "struct_loads.cases": "Load cases",

@@ -132,7 +132,7 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
     changed |= num(ui, "ao_radius", &mut r.ao_radius, 0.25, 4.0, 2, 0.25, "");
     changed |= num(ui, "ao_strength", &mut r.ao_strength, 0.0, 2.0, 2, 0.1, "");
     // the painted ground
-    let grounds = [tr("ground.auto"), tr("ground.off"), tr("ground.height")];
+    let grounds = ["auto", "off", "height"].map(|k| tr(&format!("ground.{k}")));
     let refs: Vec<&str> = grounds.iter().map(String::as_str).collect();
     let mut g = match r.ground {
         Ground::Auto => 0,

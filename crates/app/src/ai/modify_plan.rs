@@ -133,18 +133,8 @@ pub enum LoadChange {
     Delete { case: Option<String>, kind: Option<String> },
 }
 
-thread_local! {
-    /// What the last compiled load step or group update did, for the answer of its call.
-    static LOAD_ANSWER: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
-}
-
-pub(super) fn take_load_answer() -> Option<String> {
-    LOAD_ANSWER.with(|a| a.borrow_mut().take())
-}
-
-fn load_answer(text: String) {
-    LOAD_ANSWER.with(|a| *a.borrow_mut() = Some(text));
-}
+use super::load_answer::put as load_answer;
+pub(super) use super::load_answer::take as take_load_answer;
 
 /// Resolves the query of every `filter:` load target with the engine the assistant's filters use.
 pub(crate) fn load_filters(ed: &crate::editor::Editor) -> LoadFilters {

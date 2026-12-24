@@ -891,13 +891,16 @@ pub fn run(
             "loads-demo" => crate::loads_ui::demo(&mut app.ed, &s.arg).map_err(|e| err(&e))?,
             "office-demo" => {
                 let m = &mut app.ed.model;
-                ddc_io::sheets::dset_fixture::build_unmarked_into(m, 2).map_err(|e| err(&e.to_string()))?;
+                let made = ddc_io::sheets::dset_fixture::build_unmarked_into(m, 2)
+                    .map_err(|e| err(&e.to_string()))?;
                 if s.arg == "bare" {
                     for g in m.grids().map_err(|e| err(&e.to_string()))? {
                         m.delete_grid(g.id).map_err(|e| err(&e.to_string()))?;
                     }
                 }
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                // a seed level named in another language stays beside the building's own
+                app.ed.set_level(made.levels[0]);
                 app.plan.fit(&app.ed);
             }
             #[cfg(feature = "link")]

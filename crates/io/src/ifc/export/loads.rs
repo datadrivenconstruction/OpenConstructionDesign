@@ -268,7 +268,7 @@ fn action(c: &mut Ctx, l: &Load, view: &View, out: &mut Vec<u32>, loose: &mut Ve
     for key in &keys {
         // `m:<kind>:<id>@x`: the station of a point load
         let (base, station) = match key.split_once('@') {
-            Some((m, x)) if key.starts_with("m:") => (m, x.parse::<f64>().ok()),
+            Some((m, x)) if key.starts_with("m:") => (m, ddc_model::parse_invariant(x)),
             _ => (key.as_str(), None),
         };
         let items = view.items.get(base);

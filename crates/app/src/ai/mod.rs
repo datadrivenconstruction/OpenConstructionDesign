@@ -86,6 +86,7 @@ pub mod modify_cmds;
 pub mod text_cmds;
 pub mod view_cmds;
 pub mod views_cmds;
+mod load_answer;
 pub mod modify_plan;
 pub mod room_cmd;
 mod room_fixed;

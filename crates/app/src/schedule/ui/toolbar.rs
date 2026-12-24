@@ -234,11 +234,21 @@ fn bar_icon(
 
 /// A button naming the levels a schedule lists; its menu picks the whole building or ticked
 /// levels. The new scope, when one was picked.
-pub(crate) fn scope_menu(ui: &mut egui::Ui, lang: ddc_ui::i18n::Lang, text: impl Into<egui::WidgetText>, hover: &str, levels: &[(i64, String)], scope: &Scope) -> Option<Scope> {
+pub(crate) fn scope_menu(
+    ui: &mut egui::Ui,
+    lang: ddc_ui::i18n::Lang,
+    text: impl Into<egui::WidgetText>,
+    hover: &str,
+    levels: &[(i64, String)],
+    scope: &Scope,
+) -> Option<Scope> {
     let mut new = None;
     let text: egui::WidgetText = text.into();
-    let r = ui.menu_button(text, |ui| {
-        if ui.radio(*scope == Scope::Building, tl(lang, "shv.scope_all")).clicked() {
+    let r = ui.add(egui::Button::new(text));
+    egui::Popup::menu(&r).show(|ui| {
+        let th = ddc_ui::theme::of(ui.ctx());
+        let all = tl(lang, "shv.scope_all");
+        if ddc_ui::widgets::radio(ui, &th, *scope == Scope::Building, &all).clicked() {
             new = Some(Scope::Building);
         }
         for (id, name) in levels {
@@ -247,7 +257,7 @@ pub(crate) fn scope_menu(ui: &mut egui::Ui, lang: ddc_ui::i18n::Lang, text: impl
                 Scope::Building => vec![],
             };
             let mut on = ids.contains(id);
-            if ui.checkbox(&mut on, name).changed() {
+            if ddc_ui::widgets::checkbox(ui, &th, &mut on, name).changed() {
                 ids.retain(|x| x != id);
                 ids.extend(on.then_some(*id));
                 new = Some(match ids.is_empty() {
@@ -257,7 +267,7 @@ pub(crate) fn scope_menu(ui: &mut egui::Ui, lang: ddc_ui::i18n::Lang, text: impl
             }
         }
     });
-    r.response.on_hover_text(hover);
+    r.on_hover_text(hover);
     new
 }
 
