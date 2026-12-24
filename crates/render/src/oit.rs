@@ -234,6 +234,7 @@ impl Oit {
         ) else {
             return;
         };
+        eprintln!("gpu-log oit-draw samples {samples} {format:?}");
         for (label, pipe, ms, one, clear) in [
             ("ddc-oit-accum", &p.accum, &t.accum_ms, &t.accum, wgpu::Color::TRANSPARENT),
             ("ddc-oit-reveal", &p.reveal, &t.reveal_ms, &t.reveal, wgpu::Color::WHITE),
