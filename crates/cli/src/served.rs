@@ -51,7 +51,12 @@ impl Files<'_> {
     pub(crate) fn write(&mut self, live: &LiveProject, out: &Path) -> Result<(), String> {
         match self.input {
             Some(i) if live.queued() == 0 => {
-                std::fs::copy(i, out).map_err(|e| format!("{}: {e}", out.display()))?;
+                let part = out.with_extension(format!("part-{}", std::process::id()));
+                let done = std::fs::copy(i, &part).and_then(|_| std::fs::rename(&part, out));
+                if let Err(e) = done {
+                    let _ = std::fs::remove_file(&part);
+                    return Err(format!("{}: {e}", out.display()));
+                }
             }
             _ => live.save_copy(out)?,
         }
@@ -88,10 +93,6 @@ fn snapshot(live: &LiveProject, input: Option<&Path>) -> Result<Snapshot, String
     let _ = std::fs::remove_file(&path);
     live.save_copy(&path)?;
     Ok(Snapshot { path, made: true })
-}
-
-pub(crate) fn handles(name: &str) -> bool {
-    PICTURES.contains(&name) || EXPORTS.contains(&name) || SAVES.contains(&name) || name == "draft_status"
 }
 
 /// `None`: not one of these tools.
@@ -179,7 +180,7 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     let warnings = export::write_from(&loaded.model, fmt, &out, Some(&snap.path), false);
     export::reset_view();
     // the command line's advice means nothing to a client
-    let warnings = warnings.map_err(|e| if e.contains("--") { "the model has no level or sheet to print".to_string() } else { e })?;
+    let warnings = warnings.map_err(|e| if e.contains("--auto-sheets") { "the model has no level or sheet to print".to_string() } else { e })?;
     Ok(ToolOutcome::ok(json!({"written": out.display().to_string(), "warnings": warnings}).to_string()))
 }
 

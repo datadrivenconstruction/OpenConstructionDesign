@@ -258,6 +258,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
             continue;
         }
         let mut files = Files { input: a.project.as_deref(), out: a.out.as_deref(), force: a.force, saved: &mut saved_out };
+        let before = live.queued();
         let o = match served::answer(&live, &call.name, &call.args, &mut files) {
             Some(o) => o,
             None => match crate::tool::check(&call.name, &call.args) {
@@ -273,11 +274,12 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         };
         calls += 1;
         let wrote = !o.is_error && ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit | Kind::Session));
+        // a read of a session changes nothing, a dropped or new item does
+        if live.queued() != before || ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit) && !o.is_error) {
+            saved_out.current = false;
+        }
         let _ = call.reply.send(o);
         if wrote {
-            if !served::handles(&call.name) {
-                saved_out.current = false;
-            }
             fresh += 1;
             last = Instant::now();
             if fresh >= KEEP_EVERY {
