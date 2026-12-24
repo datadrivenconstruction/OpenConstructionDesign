@@ -188,6 +188,11 @@ pub(super) fn hand_edits(m: &Model, table: &str, id: i64) -> Result<Vec<String>,
             "elem_phase",
             "SELECT 'demolished' FROM elem_phase WHERE kind=?2 AND ref=?1 AND demolished IS NOT NULL",
         ),
+        (
+            "mep_port",
+            "SELECT 'connection at ' || connector FROM mep_port \
+             WHERE ?2='comp' AND comp=?1 AND (stub IS NOT NULL OR flow IS NOT NULL) ORDER BY connector",
+        ),
         ("dim", "SELECT 'tag' FROM dim WHERE kind='tag' AND ?2='comp' AND refs='H c ' || ?1"),
     ] {
         let has = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1";

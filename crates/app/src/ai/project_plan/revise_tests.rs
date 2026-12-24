@@ -832,7 +832,7 @@ fn a_higher_storey_keeps_every_outlet_with_its_tag_and_its_system() {
 /// hand stays beside it, and one with a note goes and is named.
 #[test]
 fn a_device_a_person_worked_on_does_not_become_another_one() {
-    for work in ["none", "moved", "note"] {
+    for work in ["none", "moved", "note", "pinned"] {
         let mut ed = editor();
         house_of(&mut ed, two_floors(3.0));
         let mut p = build_on(&ed.model, &two_floors(3.0)).unwrap().project;
@@ -857,6 +857,8 @@ fn a_device_a_person_worked_on_does_not_become_another_one() {
             ed.model.mep_update_device(id, &spec).unwrap();
         } else if work == "note" {
             ed.model.set_prop("comp", id, "Note", Some((Value::Text("mine".into()), ""))).unwrap();
+        } else if work == "pinned" {
+            ed.model.pin(&[("comp", id)]).unwrap();
         }
         let keys = key_map(&p, 1);
         let asked: BTreeSet<u32> = (first..first + n).collect();
@@ -871,9 +873,27 @@ fn a_device_a_person_worked_on_does_not_become_another_one() {
         let named = skips.iter().any(|s| s.starts_with(&format!("comp {id}:")));
         match work {
             "none" => assert_eq!((slot, other, stands, named), (Some(rel), true, true, false)),
-            _ => assert_eq!((slot, other, stands, named), (Some(first + n), false, work == "moved", true), "{work}: {skips:?}"),
+            _ => assert_eq!((slot, other, stands, named), (Some(first + n), false, work != "note", true), "{work}: {skips:?}"),
         }
     }
+}
+
+/// The plan moves every ceiling outlet up with the storey: a pinned one stays, the rest is revised.
+#[test]
+fn a_pinned_device_the_plan_moves_stays_and_the_revision_goes_on() {
+    let mut ed = editor();
+    house_of(&mut ed, two_floors(3.0));
+    let recs = load(&ed.model, "P1").unwrap().recs;
+    let hung = |r: &&Rec| r.table == "comp" && ed.model.component(r.id).is_ok_and(|s| s.at.2 > 1.5);
+    let ids: Vec<i64> = recs.values().filter(hung).map(|r| r.id).collect();
+    assert!(ids.len() > 1);
+    let (pinned, free) = (ids[0], ids[1]);
+    let was = [pinned, free].map(|id| ed.model.component(id).unwrap());
+    ed.model.pin(&[("comp", pinned)]).unwrap();
+    let skips = house_of(&mut ed, two_floors(3.3));
+    assert_eq!(ed.model.component(pinned).unwrap().at, was[0].at);
+    assert_ne!(ed.model.component(free).unwrap().at, was[1].at);
+    assert!(skips.iter().any(|s| s.cat == "comp" && s.id == pinned && s.why.contains("pinned")));
 }
 
 #[test]

@@ -1191,6 +1191,10 @@ fn sync_group(
             sy.recs.insert(w.rel, r);
         } else if intent == r.intent {
             sy.recs.insert(w.rel, r);
+        } else if pinned_elsewhere(&cx.ed.model, &w.elem, r.id)? {
+            skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
+            // the old intent: once unpinned it is not the planned device yet
+            sy.recs.insert(w.rel, r);
         } else {
             let id = update(cx, out, sy, &w, r.id)?;
             cx.slots.insert(slot, id);
@@ -1206,6 +1210,18 @@ fn sync_group(
         }
     }
     flush(cx, out, sy, &mut run)
+}
+
+/// A pinned device the plan has at another place: moving it would refuse the whole revision.
+fn pinned_elsewhere(m: &Model, elem: &NewElem, id: i64) -> Result<bool, PlanError> {
+    let NewElem::Comp { level, at, rotation, host, .. } = elem else { return Ok(false) };
+    if !m.is_pinned("comp", id)? {
+        return Ok(false);
+    }
+    let s = m.component(id)?;
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    let same = s.level == *level && near(s.at.0, at.0) && near(s.at.1, at.1) && near(s.at.2, at.2) && near(s.rotation, *rotation);
+    Ok(host.is_some() || !same)
 }
 
 fn held_walls(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<i64>, PlanError> {
@@ -1302,6 +1318,10 @@ fn delete_gone(
             Some(now) if now != r.row => {
                 let why = "changed by hand after Apply: kept although the revision removes it";
                 skip(cx, &r.table, r.id, why);
+                sy.recs.insert(rel, r);
+            }
+            Some(_) if r.table == "comp" && cx.ed.model.is_pinned("comp", r.id)? => {
+                skip(cx, "comp", r.id, "pinned: kept although the revision removes it");
                 sy.recs.insert(rel, r);
             }
             Some(_) => {
