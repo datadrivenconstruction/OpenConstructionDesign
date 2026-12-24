@@ -291,11 +291,9 @@ impl Paged {
 
     /// Loading stops where it is; the stand-ins stay and stay marked.
     pub fn cancel(&mut self) {
-        // the build and the pages are stopped one at a time: the first Cancel names the build
-        if self.building() {
-            if let Some(w) = &self.warm {
-                w.cancel();
-            }
+        // the build and the pages are stopped one at a time: the first Cancel names a running build
+        if let Some(w) = self.warm.as_ref().filter(|w| w.view().is_some()) {
+            w.cancel();
             return;
         }
         self.stopped = true;
@@ -307,7 +305,8 @@ impl Paged {
         if let Some(job) = self.warm.as_ref().and_then(|w| w.view()) {
             return Some(job);
         }
-        self.loading().then(|| JobView {
+        // a build not started yet has no row of its own, and Cancel cannot name it
+        (!self.stopped && self.pager.busy()).then(|| JobView {
             size: None,
             detail: String::new(),
             bytes: false,
