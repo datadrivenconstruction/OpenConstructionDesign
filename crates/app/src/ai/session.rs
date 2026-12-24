@@ -3737,7 +3737,14 @@ impl UiSession {
         let ru = crate::ui_is_ru();
         // the agent's own prompt never reaches the app: the record names the draft instead
         let src = self.source_of(&p.items, &format!("{actor}#{}", d.number), "");
-        match super::apply_verify::apply_verified_src(ed, &p.compiled, None, Some(src), &shown, &audit, ru) {
+        // pictures alone write no row: there is nothing to verify, they are laid below
+        let pictures = super::exec::pictures_only(&p.compiled.steps);
+        let wrote = if pictures {
+            Ok(None)
+        } else {
+            super::apply_verify::apply_verified_src(ed, &p.compiled, None, Some(src), &shown, &audit, ru)
+        };
+        match wrote {
             Ok(None) => self.lay_pictures(&p.compiled),
             Ok(Some(e)) => self.events.push_back(UiEvent::Failed(e)),
             Err(e) => {
@@ -3767,7 +3774,8 @@ impl UiSession {
             text.map(|t| format!("{t}\n")).unwrap_or_default(),
             d.number
         ));
-        self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
+        let step = (!pictures).then_some(op_seq);
+        self.audit_apply(ed, "user", step, &p.compiled, "ok", text, &by);
         self.agent_draft_done(ed, actor, d.number);
         Ok(op_seq)
     }

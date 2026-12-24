@@ -29,9 +29,8 @@ impl Calls {
         let (name, args) = line.split_once(' ').ok_or("ai-tool NAME {JSON}")?;
         let args = serde_json::from_str(args).map_err(|e| format!("{name}: {e}"))?;
         let mut run = PureRun::of_editor(ed, "shot");
-        run.core_mut().attachments = self.files.clone();
-        run.core_mut().images = true;
-        run.core_mut().allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+        run.set_attachments(self.files.clone());
+        run.allow_pictures();
         let o = run.call(name, &args);
         println!("{name}: {}", o.text);
         if o.is_error {

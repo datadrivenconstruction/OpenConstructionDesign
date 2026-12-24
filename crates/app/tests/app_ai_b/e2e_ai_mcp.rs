@@ -1559,3 +1559,26 @@ fn a_long_batch_shows_its_progress_on_the_card() {
     }
     panic!("the card stood still while each batch ran: {sizes:?}");
 }
+
+/// The person leaves only the picture's line ticked on an agent's card: Apply lays it and writes
+/// no model step.
+#[test]
+fn an_agents_draft_of_the_picture_alone_applies() {
+    let mut r = Rig::new();
+    let png = include_bytes!("../../../../tests/shots/plan-fidelity/house.png").to_vec();
+    let file = ddc_app::ai::attach::from_bytes("plan.png", png, 3).unwrap();
+    r.session.set_attachments(vec![Arc::new(file)], vec![]);
+    let reading = json!({"walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3]],
+        "doors": [], "windows": [], "rooms": [["Hall", 2, 2]], "furniture": [], "stairs": []});
+    let (reply, is_error) = r.call("plan_from_image", json!({"title": "Plan", "id": 3, "plan": reading, "width_m": 10}));
+    assert!(!is_error, "{reply}");
+    let d = r.draft_of(ACTOR);
+    let (last, others) = d.plan.items.split_last().unwrap();
+    assert!(last.title.ends_with("the picture under the plan"), "{}", last.title);
+    r.session.set_agent_checked(ACTOR, others.iter().map(|i| (i.id, false)).collect());
+    r.draft_after(ACTOR, d.rev);
+    let (hash, top) = (live_hash(&r.ed.model), r.ed.model.op_top().unwrap());
+    r.apply(ACTOR).unwrap();
+    assert_eq!((live_hash(&r.ed.model), r.ed.model.op_top().unwrap()), (hash, top));
+    assert!(r.session.agent_draft(ACTOR).is_none(), "the card is gone");
+}
