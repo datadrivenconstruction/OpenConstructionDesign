@@ -1,0 +1,19 @@
+# an L-shaped house under a roof with two gables: walls with windows and joined corners, for before/after pictures of the wall tops
+size 1200x850
+ai-demo file:tests/shots/roof-forms/lshape.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 21,-9,9 6,5.5,3
+frames 30
+shot lshape-south-east.png
+cam -9,20,9 6,5.5,3
+frames 30
+shot lshape-north-west.png
+cam 20,5.5,3 6,5.5,3
+frames 30
+shot lshape-east.png

@@ -1,0 +1,19 @@
+# a house under a shed roof: walls with windows and joined corners, for before/after pictures of the wall tops
+size 1200x850
+ai-demo file:tests/shots/roof-forms/shed.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 19,-9,9 5,3.5,3
+frames 30
+shot shed-south-east.png
+cam -9,16,9 5,3.5,3
+frames 30
+shot shed-north-west.png
+cam 18,3.5,3 5,3.5,3
+frames 30
+shot shed-east.png
