@@ -14,9 +14,16 @@ use super::table::Table;
 
 fn words() -> impl Fn(&str) -> String {
     let mut cat: BTreeMap<String, String> = catalog("en");
-    let own: serde_json::Value = serde_json::from_str(include_str!("../../../ui/data/i18n/en/assembly_sheet.json")).unwrap();
-    for (k, v) in own.as_object().unwrap() {
-        cat.insert(k.clone(), v.as_str().unwrap().to_string());
+    let own = [
+        include_str!("../../../ui/data/i18n/en/assembly_sheet.json"),
+        include_str!("../../../ui/data/i18n/en/materials.json"),
+        include_str!("../../../ui/data/i18n/en/view_gfx.json"),
+    ];
+    for text in own {
+        let file: serde_json::Value = serde_json::from_str(text).unwrap();
+        for (k, v) in file.as_object().unwrap() {
+            cat.insert(k.clone(), v.as_str().unwrap().to_string());
+        }
     }
     move |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string())
 }
@@ -347,5 +354,5 @@ fn the_parts_list_says_whose_density_the_mass_comes_from() {
     let set = ddc_model::MatSet { key: ddc_model::MatKey::Density, si: Some(1234.0), source: "certificate 7".into() };
     m.set_material_values("brick", &[set]).unwrap();
     let after = note(&m);
-    assert!(after.starts_with("1234 ") && after.ends_with("(own): certificate 7"), "{after}");
+    assert_eq!(after, "1234 kg/m³ (own): certificate 7");
 }
