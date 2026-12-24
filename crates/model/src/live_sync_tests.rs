@@ -315,4 +315,8 @@ fn a_restarted_relay_refuses_a_place_in_a_log_it_never_had() {
     let url = format!("tcp://{}", relay.addr);
     let refused = Peer::connect_for(&url, "t", "ana", 3, &id).err();
     assert_eq!(refused.as_deref(), Some("history-lost"));
+    // nor a replay of another run's log from its start
+    let old = Identity { epoch: 7, ..id };
+    let refused = Peer::connect_for(&url, "t", "ana", 0, &old).err();
+    assert_eq!(refused.as_deref(), Some("history-lost"));
 }

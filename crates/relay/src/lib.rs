@@ -157,6 +157,8 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
             Some((p, _)) if p != project => return deny("other-project"),
             Some((_, s)) if s != state => return deny("other-state"),
             Some(_) if since > 0 && (epoch != h.epoch || since > h.log.len() as u64) => return deny("history-lost"),
+            // kept edits name the log they were made on, also when they replay it from the start
+            _ if epoch != 0 && epoch != h.epoch => return deny("history-lost"),
             Some(_) => {}
             None if project.is_empty() => {}
             // a log this run never had: its numbers would never be reached
