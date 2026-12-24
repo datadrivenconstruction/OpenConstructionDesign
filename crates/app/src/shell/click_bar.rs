@@ -706,7 +706,8 @@ impl EditorApp {
             self.click_actions(ui, &bar, cat_key, out);
             let tip = self.sh.cat.t("sb.more.title");
             let chevron = ddc_ui::widgets::button::IconButton::new(ddc_ui::icons::ctl::CHEVRON_DOWN, &tip).selected(bar.more);
-            if widgets::with_icons(ui.ctx(), |icons| chevron.show(ui, &self.sh.theme, icons)).clicked() {
+            let ctx = ui.ctx().clone();
+            if widgets::with_icons(&ctx, |icons| chevron.show(ui, &self.sh.theme, icons)).clicked() {
                 bar.more = !bar.more;
             }
             // the values are in the docked properties; when the user folded them, a button, no forced opening

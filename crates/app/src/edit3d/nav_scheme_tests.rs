@@ -701,8 +701,17 @@ fn a_drag_from_an_unselected_element_changes_nothing() {
     r.ed.handle(crate::wall_tool::Event::Release(ddc_geom::v2(26.0, 30.0)));
     r.ed.set_mode(crate::wall_tool::Mode::Select);
     r.ed.selection.clear();
+    let (scene, ext) = super::scene3d::compose(&mut r.ed);
+    let cats = crate::view3d::scene::categories(&r.ed, &scene);
+    r.scene = scene.with_cats(cats);
+    r.view.e3.set_ext(ext);
+    for _ in 0..8 {
+        r.frame(vec![]);
+    }
     // the camera looks at a point of the near wall: the middle of the view is on it
     r.view.camera.target = Vec3::new(3.0, 2.0, 1.0);
+    r.view.camera.distance = 25.0;
+    r.view.nav.anim = None;
     for _ in 0..4 {
         r.frame(vec![]);
     }
