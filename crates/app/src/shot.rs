@@ -262,6 +262,10 @@ fn paint(
         fail(e);
         return blank(w, h);
     }
+    // one painter at a time: the shared device's vertex buffers and error scopes are one for all
+    // threads, so two pictures at once draw each other's indices
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     match watched(rs, (w, h), || paint_device(rs, (w, h), jobs, sd)) {
         Ok(px) => px,
         Err(e) => {
