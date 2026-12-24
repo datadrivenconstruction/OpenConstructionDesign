@@ -1,0 +1,14 @@
+size 1920x1080
+open ../section.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky off
+render reset preset=final sun=215/40 softness=2 ao_strength=1.5 focal=90 vertical=on
+cam 20,-28,13 8.5,4,2.5
+frames 40
+shot a.png
