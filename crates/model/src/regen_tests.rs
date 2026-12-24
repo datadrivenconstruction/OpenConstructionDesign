@@ -1139,3 +1139,149 @@ fn an_edit_during_the_check_with_the_index_from_the_worker_leaves_its_storey_alo
     assert!(volume(&m, w[0]) != near);
     assert_eq!(volume(&m, w[2]), far, "a wall that nothing touched keeps its stored figure");
 }
+
+#[test]
+fn undo_of_an_edit_made_while_old_figures_are_checked_brings_them_back() {
+    let (mut m, b) = base();
+    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
+    let w: Vec<i64> = (0..3).map(|i| m.add_wall(&WallSpec { level: b.lv[i / 2], ..at(20.0 * i as f64) }).unwrap()).collect();
+    m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let was = crate::old_figures::tables(m.sql()).unwrap();
+    m.derived_checking();
+    m.set_wall_axis(w[0], (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.set_wall_axis(w[1], (0.0, 20.0), (7.0, 20.0)).unwrap();
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert!(m.old_figures());
+    assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+}
+
+#[test]
+fn undo_of_a_note_on_old_figures_computes_nothing() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    let was = crate::old_figures::tables(m.sql()).unwrap();
+    let top: i64 = m.sql().query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0)).unwrap();
+    let layer = m.add_layer("notes", 7, "CONTINUOUS", 0.25).unwrap();
+    m.add_text(layer, None, (0.0, 0.0), 2.5, 0.0, "note").unwrap();
+    m.undo().unwrap();
+    assert!(m.old_figures());
+    m.rollback_to(top).unwrap();
+    assert!(m.old_figures() && volume(&m, w) > 0.0);
+    assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+}
+
+#[test]
+fn a_rollback_over_held_edits_keeps_old_figures() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    let was = crate::old_figures::tables(m.sql()).unwrap();
+    let top: i64 = m.sql().query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0)).unwrap();
+    m.hold_derived();
+    m.set_wall_axis(w, (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.set_wall_axis(w, (0.0, 0.0), (7.0, 0.0)).unwrap();
+    m.settle_derived().unwrap();
+    m.rollback_to(top).unwrap();
+    assert!(m.old_figures());
+    assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+}
+
+#[test]
+fn old_figures_are_fresh_or_as_stored_after_any_edits_undos_and_crashes() {
+    for seed in 1..=8u64 {
+        let mut r = Rng(seed * 7919);
+        let (mut m, b) = base();
+        let at = |y: f64, len: f64| WallSpec { a: (0.0, y), b: (len, y), ..wall(&mut Rng(4), &b) };
+        let w: Vec<i64> = (0..3).map(|i| m.add_wall(&at(20.0 * i as f64, 10.0)).unwrap()).collect();
+        let layer = m.add_layer("notes", 7, "CONTINUOUS", 0.25).unwrap();
+        m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+        let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+        let top = |m: &Model| -> i64 { m.sql().query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0)).unwrap() };
+        let first = top(&m);
+        let mut stored = std::collections::BTreeMap::from([(first, snapshot(m.sql()).unwrap())]);
+        // edits that an undo took back, to be made again
+        let mut undone: Vec<(usize, f64)> = vec![];
+        let edit = |m: &mut Model, (i, len): (usize, f64)| m.set_wall_axis(w[i], (0.0, 20.0 * i as f64), (len, 20.0 * i as f64)).unwrap();
+        let mut said = vec![];
+        for step in 0..20 {
+            let what = r.below(8);
+            said.push(what);
+            let pick = (r.below(3), r.f(4.0, 9.0));
+            match what {
+                0 => edit(&mut m, pick),
+                1 => {
+                    m.add_text(layer, None, (0.0, 0.0), 2.5, 0.0, "note").unwrap();
+                }
+                2 => {
+                    m.hold_derived();
+                    for i in 0..2 {
+                        edit(&mut m, ((pick.0 + i) % 3, pick.1));
+                        stored.insert(top(&m), snapshot(m.sql()).unwrap());
+                    }
+                    m.settle_derived().unwrap();
+                }
+                3 if top(&m) > first => {
+                    m.undo().unwrap();
+                    undone.push(pick);
+                }
+                4 => {
+                    let to: Vec<i64> = stored.range(..top(&m)).map(|x| *x.0).collect();
+                    if !to.is_empty() {
+                        m.rollback_to(to[r.below(to.len())]).unwrap();
+                    }
+                }
+                5 => {
+                    if let Some(again) = undone.pop() {
+                        edit(&mut m, again);
+                    }
+                }
+                6 => m.derived_checking(),
+                // the program stops inside a held run and the file is opened again
+                7 => {
+                    m.hold_derived();
+                    edit(&mut m, pick);
+                    m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+                }
+                _ => {}
+            }
+            let now = snapshot(m.sql()).unwrap();
+            // a step taken is what it stored; after one is taken back the figures are judged
+            let kept = stored.get(&top(&m)).is_some_and(|s| diff(&now, s).is_none());
+            if matches!(what, 3 | 4) && !kept {
+                let mut full = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+                full.recalculate().unwrap();
+                let off = diff(&now, &snapshot(full.sql()).unwrap());
+                assert!(off.is_none(), "seed {seed} step {step} {said:?}: {off:?}");
+            }
+            if matches!(what, 0 | 1 | 2 | 5 | 7) {
+                stored.insert(top(&m), now);
+            }
+        }
+    }
+}
+
+/// Not a check: what an edit made while old figures are checked adds on the window's thread
+/// (the tables read before the step and compared after it), by the number of walls.
+/// `--nocapture` shows the lines; 16 ms is one frame at 60 Hz.
+#[test]
+fn print_the_cost_of_the_table_snapshot_by_size() {
+    let mut felt = None;
+    for n in [100usize, 500, 2000, 8000] {
+        let (mut m, b) = base();
+        let w: Vec<WallSpec> = (0..n)
+            .map(|i| {
+                let (x, y) = ((i % 100) as f64 * 10.0, (i / 100) as f64 * 10.0);
+                WallSpec { a: (x, y), b: (x + 6.0, y), level: b.lv[0], ..wall(&mut Rng(4), &b) }
+            })
+            .collect();
+        m.add_walls(&w).unwrap();
+        let t = std::time::Instant::now();
+        let was = crate::old_figures::tables(m.sql()).unwrap();
+        let _ = crate::old_figures::back_to(m.sql(), &was).unwrap();
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        println!("table snapshot: {n} walls, {ms:.1} ms");
+        felt = felt.or((ms > 16.0).then_some(n));
+    }
+    println!("table snapshot: over one frame from {felt:?} walls");
+}

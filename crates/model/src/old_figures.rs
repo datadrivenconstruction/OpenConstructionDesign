@@ -173,6 +173,28 @@ fn derived(t: &str) -> bool {
     crate::regen::DERIVED.contains(&t) && !t.starts_with("wall_spline")
 }
 
+/// The only steps whose undo computes nothing on old figures: notes, names, records. Any other
+/// kind, a new one included, recomputes and lists what changed.
+pub(crate) const KEEPS: &[&str] = &[
+    "calc_lock", "calc_settings", "datum_extent", "draw_arc", "draw_block", "draw_delete",
+    "draw_import_dxf", "draw_import_pdf", "draw_insert", "draw_layer", "draw_layer_color",
+    "draw_lines", "draw_mtext", "draw_polyline", "draw_style", "draw_text", "phase_rename",
+    "prop_set", "sheet_issue_revision", "sheet_schedule_split", "sheet_viewport_detail",
+    "view_def_add", "view_def_delete", "view_def_update",
+];
+
+const HELD: &str = "'held after'=";
+
+/// `inv` of the recompute of held steps: the steps above number `seq` computed nothing.
+pub(crate) fn held_note(inv: Inv, seq: i64) -> Inv {
+    inv.sql(&format!("DELETE FROM wall_qty WHERE {HELD}{seq}"), vec![])
+}
+
+pub(crate) fn held_after(undo: &str) -> Option<i64> {
+    let rest = &undo[undo.find(HELD)? + HELD.len()..];
+    rest[..rest.find(|c: char| !c.is_ascii_digit())?].parse().ok()
+}
+
 /// Commands that make the model `was` again. They run after the step's own undo commands, so
 /// each holds also where those already did its work. A derived table is emptied and filled
 /// whole: later steps, undone before this one, have moved its rows.
@@ -296,3 +318,7 @@ impl Model {
         self.regen.report.take()
     }
 }
+
+#[cfg(test)]
+#[path = "old_figures_kind_tests.rs"]
+mod kind_tests;
