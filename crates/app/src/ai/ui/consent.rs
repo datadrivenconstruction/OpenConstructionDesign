@@ -104,6 +104,31 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
     }
 }
 
+/// Asked before the first picture of an address or an external agent that has no answer.
+pub(super) fn picture_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let Some((key, name)) = st.picture_ask.as_ref() else {
+        return;
+    };
+    kit::card(ui, th, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(RichText::new(cat.t("ai.pictures.title")).font(th.font(Role::BodyStrong)).color(th.c("text.primary")));
+        let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
+        ui.add(egui::Label::new(RichText::new(body).font(th.font(Role::Label)).color(th.c("text.primary"))).wrap());
+        kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+        ui.add_space(space::SM);
+        // no key grants it: only a click does
+        ui.horizontal_wrapped(|ui| {
+            if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: true });
+            }
+            if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: false });
+            }
+        });
+    });
+}
+
 /// On a character boundary.
 pub(super) fn clip(text: &str, max: usize) -> &str {
     if text.len() <= max {
@@ -401,7 +426,7 @@ pub fn family_export(
             f
         }
     };
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    ddc_io::fsutil::replace_durably_bytes(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(true)
 }
 
@@ -462,7 +487,7 @@ pub fn export_journal(
 fn write_log(j: &ddc_ai::TaskJournal, acts: &[super::action_log::Act], path: &std::path::Path) -> Result<(), String> {
     let csv = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
     if csv {
-        return std::fs::write(path, super::action_log::to_csv(acts)).map_err(|e| e.to_string());
+        return ddc_io::fsutil::replace_durably_bytes(path, super::action_log::to_csv(acts).as_ref());
     }
     if acts.is_empty() {
         return write_journal(j, path);
@@ -472,12 +497,12 @@ fn write_log(j: &ddc_ai::TaskJournal, acts: &[super::action_log::Act], path: &st
         o.insert("actions".into(), super::action_log::to_json(acts));
     }
     let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, text.as_ref())
 }
 
 fn write_journal(j: &ddc_ai::TaskJournal, path: &std::path::Path) -> Result<(), String> {
     let text = serde_json::to_string_pretty(&j.to_json()).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, text.as_ref())
 }
 
 #[cfg(test)]

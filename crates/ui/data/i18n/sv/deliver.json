@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} rader skrevs inte: de har ingen IFC-form ännu.",
  "deliver.err.folder": "Mappen {dir} kan inte skapas:",
  "deliver.err.no_sheets": "Projektet har inga blad att skriva ut. Slå på ritningsserien och kör igen.",
+ "deliver.err.empty_over_full": "Inget sparades: modellen är tom, och filen innehåller redan innehåll. Filen är orörd.",
  "deliver.toast.done": "Filerna är klara i {dir}",
  "deliver.toast.failed": "Vissa filer skrevs inte",
  "deliver.toast.show": "Visa",
  "deliver.job.ifc": "Skriver IFC-filen",
  "deliver.card.after": "Efter Tillämpa, skriv dessa filer",
- "deliver.card.folder": "till {dir}"
+ "deliver.card.folder": "till {dir}",
+ "deliver.busy": "Filerna skrevs inte: en annan leverans pågår fortfarande. Öppna Arkiv > Leverera när den är klar.",
+ "deliver.busy_apply": "Inte tillämpat: en annan leverans pågår fortfarande. Tillämpa igen när den är klar.",
+ "deliver.card.exists": "{name} finns redan: den behålls, den nya filen får ett ledigt namn",
+ "deliver.card.replace": "Ersätt {name}",
+ "deliver.done.undo_keeps": "Ångra tar inte bort dessa filer."
 }

@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Раздалечаване в разглобения изглед",
+ "fsheet.noface": "{at}: няма лице или отвор с това име",
+ "fsheet.front": "Изглед отпред",
+ "fsheet.side": "Изглед отстрани",
+ "fsheet.top": "Изглед отгоре",
+ "fsheet.iso": "Изометричен изглед",
+ "fsheet.exploded": "Разглобен изглед",
+ "fsheet.parts": "Списък на частите",
+ "fsheet.part": "Част",
+ "fsheet.size": "Размер",
+ "fsheet.holes": "Отвори",
+ "fsheet.depth": "Дълбочина",
+ "fsheet.through": "проходен",
+ "fsheet.tolerances": "Допуски",
+ "fsheet.general": "Общ допуск {t}",
+ "fsheet.worst": "Най-лош случай",
+ "fsheet.statistical": "Статистически",
+ "fsheet.free": "{part} е свободна: {axes}",
+ "fsheet.repeats": "Връзката {mate} повтаря {earlier}"
+}

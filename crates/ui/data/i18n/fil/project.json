@@ -44,5 +44,19 @@
  "project.orphans.title": "May naitabing working copy",
  "project.orphans.body": "Pagkatapos ng crash, hindi nagawang gawing autosave snapshot ang working copy ng iyong mga edit, halimbawa dahil puno ang disk. Walang nabura: nasa “{folder}” ang kopya. Isa itong project file: kopyahin ito sa ibang lugar na may extension na .ddc at buksan.",
  "project.orphans.stranded_title": "Bahagi ng working copy ay nailipat sa ibang lugar",
- "project.orphans.stranded_body": "Hindi ganap nailipat ang isang working copy, kaya nakahiwalay ang bahagi nito. Walang nabura. Nananatili sa work folder ang pangunahing .ddc file; kabilang dito ang mga file na ito at taglay ang pinakabagong pagbabago nito (huwag burahin):\n{paths}\nNasa folder na ito ang mga naitabing working copy:\n{folder}"
+ "project.orphans.stranded_body": "Hindi ganap nailipat ang isang working copy, kaya nakahiwalay ang bahagi nito. Walang nabura. Nananatili sa work folder ang pangunahing .ddc file; kabilang dito ang mga file na ito at taglay ang pinakabagong pagbabago nito (huwag burahin):\n{paths}\nNasa folder na ito ang mga naitabing working copy:\n{folder}",
+ "project.repair.title": "May sirang numero sa proyekto",
+ "project.repair.button": "I-save ang inayos na kopya…",
+ "project.repair.found": "May numerong walang hanggan o hindi numero ang mga elementong ito: {list}.",
+ "project.repair.plan": "Ise-save ang kopya nang wala ang mga ito at ang mga sakop nila, na walang laman ang undo history. Hindi babaguhin ang orihinal na file.",
+ "project.repair.manual": "Hindi awtomatikong maaayos: {list}.",
+ "project.repair.more": "at {count} pa",
+ "project.repair.name": "{name} (inayos)",
+ "project.repair.done": "Na-save ang inayos na kopya bilang {name}. Hindi isinama: {list}.",
+ "project.repair.failed.title": "Hindi na-save ang inayos na kopya",
+ "project.repair.failed.body": "Walang kopyang naisulat: {detail}. Hindi babaguhin ang orihinal na file.",
+ "project.repair.saved_file": "Ginagawa ang kopya mula sa naka-save na file; wala rito ang mga pagbabagong hindi pa nase-save.",
+ "project.repair.also": "Inalis kasama ng mga ito: {list}.",
+ "project.repair.checking": "Hinahanap ang mga sirang numero…",
+ "project.repair.unchecked": "Hindi sinusuri ang mga numero sa loob ng JSON o text na field at ang mga bakanteng opsyonal na field."
 }

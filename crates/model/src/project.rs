@@ -129,6 +129,16 @@ fn backup_into(
     Ok(())
 }
 
+/// Copy of `src`, which is only read, into the private file `work`; its content is not checked.
+pub(crate) fn private_copy(
+    src: &Path,
+    work: &Path,
+    on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+) -> Result<(), Error> {
+    let db = Connection::open_with_flags(src, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    backup_into(&db, work, false, on_step)
+}
+
 /// A log left beside the target would replay over the new file: merge it into the old file
 /// first. Failing here stops the save with the old file intact.
 fn settle_log(dst: &Path) -> Result<(), Error> {

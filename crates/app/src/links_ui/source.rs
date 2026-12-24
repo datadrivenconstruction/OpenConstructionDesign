@@ -5,13 +5,14 @@
 //! by cell. Built once per load off the UI thread; placing it (link position, host level) only
 //! writes instance matrices, so host edits and link moves never rebuild link vertices.
 
+use crate::scene_origin::SceneOrigin;
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use ddc_model::links::{Body, Transform};
-use ddc_render::glam::{Mat4, Vec3};
+use ddc_render::glam::Mat4;
 use ddc_render::renderer::with_cat;
 use ddc_render::{Inst, Instanced, SceneMesh};
 
@@ -181,10 +182,10 @@ pub fn build(elems: &[Elem]) -> Source {
 }
 
 /// Instance matrix of an anchor: link world → host (rotation about z, then shift), z from the
-/// host level elevation `z0`. The sum is taken in f64; only the host-relative result is f32.
-pub fn matrix(xf: &Transform, z0: f64, a: [f64; 3]) -> Mat4 {
+/// scene origin `o`. Only the scene-relative result is f32.
+pub fn matrix(xf: &Transform, o: SceneOrigin, a: [f64; 3]) -> Mat4 {
     let t = xf.apply(a);
-    Mat4::from_translation(Vec3::new(t[0] as f32, t[1] as f32, (t[2] - z0) as f32))
+    Mat4::from_translation(o.to_scene(t))
         * Mat4::from_rotation_z(xf.rot as f32)
 }
 
@@ -196,7 +197,7 @@ fn group_key(link: i64, serial: u64, i: usize) -> u64 {
 
 /// Groups of the source at a link position: shapes shared with the source (same `Arc`), new
 /// instance lists only.
-pub fn place(src: &Source, link: i64, xf: &Transform, z0: f64) -> Vec<Instanced> {
+pub fn place(src: &Source, link: i64, xf: &Transform, o: SceneOrigin) -> Vec<Instanced> {
     PLACES.with(|c| c.set(c.get() + 1));
     src.shapes
         .iter()
@@ -206,7 +207,7 @@ pub fn place(src: &Source, link: i64, xf: &Transform, z0: f64) -> Vec<Instanced>
                 .places
                 .iter()
                 .map(|&a| Inst {
-                    m: matrix(xf, z0, a),
+                    m: matrix(xf, o, a),
                     element: LINK_ELEMENT,
                 })
                 .collect();

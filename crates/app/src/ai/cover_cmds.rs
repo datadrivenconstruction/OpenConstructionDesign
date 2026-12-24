@@ -689,7 +689,12 @@ pub fn edit_phases(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
         _ => {
             let what = format!("the kinds with phases are: {}", PHASED.join(", "));
-            let rows = refs_arg(c, a, "refs", 500, &|t| PHASED.contains(&t), &what)?;
+            let all = a["refs"].as_array().is_some_and(|l| l.len() == 1 && l[0].as_str() == Some("all"));
+            let rows = if all {
+                c.ed.model.phased_elements().map_err(|e| e.to_string())?
+            } else {
+                refs_arg(c, a, "refs", 500, &|t| PHASED.contains(&t), &what)?
+            };
             let created = if a["created"].is_null() { None } else { Some(phase_arg(c, a, "created")?) };
             let demolished = match a["demolished"].as_str() {
                 None if a["demolished"].is_null() => None,
@@ -710,6 +715,7 @@ pub fn edit_phases(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let ix = c.ed.model.phase_index().ok();
     let elements: Vec<J> = touched
         .iter()
+        .take(500)
         .map(|(t, id)| {
             let e = c.ed.model.element_phase(t, *id).ok();
             let name = |p: i64| ix.as_ref().map(|i| i.name(p).to_string());

@@ -101,6 +101,7 @@
  "dset.audit.outside": "Çerçevenin dışında: {names}",
  "dset.audit.overlap": "Üst üste biniyor: {names}",
  "dset.audit.stamp_empty": "Kaşede boş: {names}",
+ "dset.audit.axis_loose": "Hiçbir duvar veya kolona oturmayan akslar: {names}",
  "dset.audit.build": "Çizim notları: {names}",
  "dset.warn.rooms_max": "Büyütülmüş planlar {n} ıslak hacim gösteriyor; farklı boyutlarda {rest} tanesi daha dışarıda kaldı, bir takım için sınır budur",
  "dset.title.foundation": "{level} temel planı",

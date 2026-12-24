@@ -62,5 +62,7 @@
  "api.cmd.add_revision_cloud": "ענן רוויזיה",
  "api.cmd.place_viewport": "הזזה, שינוי קנה מידה או מרכוז של תצוגה בגיליון",
  "api.cmd.check_drawings": "בדיקת השרטוטים מול המודל",
- "api.cmd.dimension_view": "מידות גובה ורוחב בחתך או בחזית"
+ "api.cmd.dimension_view": "מידות גובה ורוחב בחתך או בחזית",
+ "api.cmd.set_loads": "הגדרה או הסרה של עומסים על רכיבים",
+ "api.cmd.set_display_units": "הגדרת יחידות תצוגה: מטריות או אימפריאליות (רגל-אינץ')"
 }

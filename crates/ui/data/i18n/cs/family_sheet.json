@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Rozestup v rozloženém pohledu",
+ "fsheet.noface": "{at}: žádná plocha ani otvor tohoto názvu",
+ "fsheet.front": "Pohled zepředu",
+ "fsheet.side": "Pohled z boku",
+ "fsheet.top": "Pohled shora",
+ "fsheet.iso": "Izometrický pohled",
+ "fsheet.exploded": "Rozložený pohled",
+ "fsheet.parts": "Seznam dílů",
+ "fsheet.part": "Díl",
+ "fsheet.size": "Rozměr",
+ "fsheet.holes": "Otvory",
+ "fsheet.depth": "Hloubka",
+ "fsheet.through": "průchozí",
+ "fsheet.tolerances": "Tolerance",
+ "fsheet.general": "Obecná tolerance {t}",
+ "fsheet.worst": "Nejhorší případ",
+ "fsheet.statistical": "Statisticky",
+ "fsheet.free": "{part} je volný: {axes}",
+ "fsheet.repeats": "Vazba {mate} opakuje {earlier}"
+}

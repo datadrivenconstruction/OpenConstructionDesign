@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profil je platný",
  "roof_edge.pe.invalid": "Profil se protíná, je příliš malý nebo má méně než 3 body",
  "roof_edge.pe.bad_number": "Souřadnice nebo vyklenutí není číslo",
- "roof_edge.pe.no_name": "Zadejte název profilu",
- "roof_edge.preset_same": "Střecha už má tento tvar"
+ "roof_edge.pe.no_name": "Zadejte název profilu"
 }

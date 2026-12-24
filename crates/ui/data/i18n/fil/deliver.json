@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "Hindi naisulat ang {n} na row: wala pa silang IFC form.",
  "deliver.err.folder": "Hindi magawa ang folder na {dir}:",
  "deliver.err.no_sheets": "Walang sheet na ipiprint ang proyekto. I-on ang drawing set at patakbuhin muli.",
+ "deliver.err.empty_over_full": "Walang nai-save: walang laman ang model, at may laman na ang file. Hindi ginalaw ang file.",
  "deliver.toast.done": "Handa na ang mga file sa {dir}",
  "deliver.toast.failed": "Ang ilang file ay hindi naisulat",
  "deliver.toast.show": "Ipakita",
  "deliver.job.ifc": "Sinusulat ang IFC file",
  "deliver.card.after": "Pagkatapos ng Apply, isulat ang mga file na ito",
- "deliver.card.folder": "sa {dir}"
+ "deliver.card.folder": "sa {dir}",
+ "deliver.busy": "Hindi naisulat ang mga file: may isa pang paghahatid na tumatakbo. Buksan ang File > Ihatid kapag tapos na.",
+ "deliver.busy_apply": "Hindi nailapat: may isa pang paghahatid na tumatakbo. Ilapat muli kapag tapos na.",
+ "deliver.card.exists": "Mayroon nang {name}: itatago ito, bibigyan ng libreng pangalan ang bagong file",
+ "deliver.card.replace": "Palitan ang {name}",
+ "deliver.done.undo_keeps": "Hindi binubura ng Undo ang mga file na ito."
 }

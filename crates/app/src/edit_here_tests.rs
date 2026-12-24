@@ -164,3 +164,22 @@ fn a_double_click_on_a_wall_opens_its_profile() {
     r.clicks(p, 2);
     assert_eq!(crate::wall_profile_ui::open_on(), Some(wall));
 }
+
+/// Three quick clicks on a curtain wall: the panel opens and stays open.
+#[test]
+fn a_quick_third_click_keeps_the_curtain_panel_open() {
+    let mut r = Rig::new();
+    let cw = r.ids["curtain_wall"];
+    r.a.plan.center = v2(63.0, 0.0);
+    for _ in 0..3 {
+        r.frame(vec![]);
+    }
+    let p = r.at(62.25, 0.0);
+    r.clicks(p, 1);
+    assert_eq!(r.a.ed.selection, vec![Sel::Curtain(cw)], "one click selects the curtain wall");
+    assert!(r.a.curtain_edit.is_none(), "one click edits nothing");
+    r.clicks(p, 2);
+    assert!(r.a.curtain_edit.is_some(), "the double click opens the panel");
+    r.clicks(p, 1);
+    assert!(r.a.curtain_edit.is_some(), "a third quick click leaves it open");
+}

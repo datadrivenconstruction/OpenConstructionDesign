@@ -301,7 +301,7 @@ pub fn write_string(set: &MeshSet, o: &DxfOptions) -> Result<(String, DxfStats),
 
 pub fn write_file(set: &MeshSet, o: &DxfOptions, path: &Path) -> Result<DxfStats, String> {
     let (text, st) = write_string(set, o)?;
-    ddc_model::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    crate::fsutil::replace_durably_bytes(path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(st)
 }
 

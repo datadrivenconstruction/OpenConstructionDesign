@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "فاصله در نمای انفجاری",
+ "fsheet.noface": "{at}: وجه یا سوراخی با این نام نیست",
+ "fsheet.front": "نمای روبه‌رو",
+ "fsheet.side": "نمای جانبی",
+ "fsheet.top": "نمای بالا",
+ "fsheet.iso": "نمای ایزومتریک",
+ "fsheet.exploded": "نمای انفجاری",
+ "fsheet.parts": "فهرست قطعات",
+ "fsheet.part": "قطعه",
+ "fsheet.size": "اندازه",
+ "fsheet.holes": "سوراخ‌ها",
+ "fsheet.depth": "عمق",
+ "fsheet.through": "سرتاسری",
+ "fsheet.tolerances": "رواداری‌ها",
+ "fsheet.general": "رواداری عمومی {t}",
+ "fsheet.worst": "بدترین حالت",
+ "fsheet.statistical": "آماری",
+ "fsheet.free": "{part} آزاد است: {axes}",
+ "fsheet.repeats": "قید {mate} تکرار {earlier} است"
+}

@@ -74,5 +74,11 @@
  "clash.gone": "niet gevonden in de laatste run",
  "clash.err.tolerance": "Tolerantie: voer een aantal mm in, 0 of meer",
  "clash.err.gap": "Speling: voer een aantal mm in, 0 of meer",
- "clash.stale": "Het model is gewijzigd tijdens de controle: resultaat weggegooid, voer de controle opnieuw uit."
+ "clash.stale": "Het model is gewijzigd tijdens de controle: resultaat weggegooid, voer de controle opnieuw uit.",
+ "clash.motion.label": "Beweging niet gecontroleerd",
+ "clash.motion.not_run": "de botsingscontrole dekt alleen de getekende stand",
+ "clash.motion.unbounded": "de formule begrenst de baan niet",
+ "clash.motion.run": "Beweging controleren",
+ "clash.motion.blocked": "Beweging geblokkeerd",
+ "clash.motion.busy": "Er loopt een bewegingscontrole"
 }

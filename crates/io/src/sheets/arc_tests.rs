@@ -15,7 +15,7 @@ fn outline(r: Vec<[f64; 2]>) -> Vec<Mark> {
 }
 
 fn sheet(marks: Vec<Mark>) -> SheetDrawing {
-    SheetDrawing { width: 200.0, height: 100.0, marks: marks.into_iter().map(|m| (None, m)).collect(), transforms: vec![], logo: None }
+    SheetDrawing { width: 200.0, height: 100.0, marks: marks.into_iter().map(|m| (None, m)).collect(), transforms: vec![], logo: None, links: vec![] }
 }
 
 #[test]

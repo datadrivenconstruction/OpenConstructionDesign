@@ -33,5 +33,13 @@
  "ai.check.off_level_above": "{0} a {1} m está en o por encima de la parte superior de su nivel {2} ({3} m)",
  "ai.check.off_level_below": "{0} queda {1} m por debajo de su nivel {2}",
  "ai.check.shaft_cuts_nothing": "El hueco vertical desde {0} no corta ninguna losa, falso techo ni cubierta",
- "ai.check.stair_outside_shaft": "La escalera sale {0} m fuera de {1}"
+ "ai.check.stair_outside_shaft": "La escalera sale {0} m fuera de {1}",
+ "ai.check.motion_skipped": "Movimiento sin comprobar: {a}; la detección de colisiones solo cubre la posición dibujada",
+ "ai.check.motion_unbounded": "Movimiento sin comprobar: {a}; su fórmula no acota el recorrido",
+ "ai.check.motion_blocked": "Movimiento bloqueado: {a} × {b}",
+ "ai.check.room_above_storey": "La habitación mide {0} m de alto en una planta de {1} m",
+ "ai.check.stair_no_arrival": "La escalera llega donde no hay suelo: el suelo más cercano está a {0} m",
+ "ai.check.wall_in_opening": "Un muro termina dentro de {0}",
+ "ai.check.grid_clear": "El eje {0} no pasa por ningún muro ni pilar",
+ "ai.check.grid_not_checked": "Ejes sin comprobar: el proyecto contiene mallas importadas"
 }

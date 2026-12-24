@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} linhas não foram gravadas: ainda não têm forma IFC.",
  "deliver.err.folder": "Não é possível criar a pasta {dir}:",
  "deliver.err.no_sheets": "O projeto não tem folhas para imprimir. Ative o conjunto de desenhos e execute novamente.",
+ "deliver.err.empty_over_full": "Nada foi salvo: o modelo está vazio, e o arquivo já contém conteúdo. O arquivo não foi alterado.",
  "deliver.toast.done": "Os ficheiros estão prontos em {dir}",
  "deliver.toast.failed": "Alguns ficheiros não foram gravados",
  "deliver.toast.show": "Mostrar",
  "deliver.job.ifc": "A gravar o ficheiro IFC",
  "deliver.card.after": "Após Aplicar, gravar estes ficheiros",
- "deliver.card.folder": "em {dir}"
+ "deliver.card.folder": "em {dir}",
+ "deliver.busy": "Ficheiros não escritos: ainda está a decorrer outra entrega. Abra Ficheiro > Entregar quando terminar.",
+ "deliver.busy_apply": "Não aplicado: ainda está a decorrer outra entrega. Aplique novamente quando terminar.",
+ "deliver.card.exists": "{name} já existe: é mantido, o novo ficheiro recebe um nome livre",
+ "deliver.card.replace": "Substituir {name}",
+ "deliver.done.undo_keeps": "Anular não elimina estes ficheiros."
 }

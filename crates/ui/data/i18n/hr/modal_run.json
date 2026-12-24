@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Gradi proračunski model iz zgrade, uzima masu iz gustoća štapova, ploča i slučajeva stalnog opterećenja, nalazi prve vlastite oblike i sprema proračun. Oblici titranja zatim se prikazuju u prozoru Projektne vrijednosti i u 3D-u.",
+ "modal.err.no_mass": "Konstrukcija nema masu: zadajte gustoću materijalima štapova."
+}

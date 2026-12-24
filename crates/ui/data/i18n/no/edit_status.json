@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Vegg {id}: utskjæring: {e}",
  "edit_status.diag.cut_empty": "Vegg {id}: utskjæringen ga et tomt legeme, vises uten utskjæringen",
  "edit_status.diag.piece": "Vegg {id}: lag {l}, del {k}: {e}",
- "edit_status.diag.filler": "Skjøtfyll: {e}"
+ "edit_status.diag.filler": "Skjøtfyll: {e}",
+ "edit_status.corner.pinned": "Vegg #{id} er låst: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.join_off": "Vegg #{id} kan ikke kobles her: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.no_room": "Vegg #{id} ville kutte et innebygd element eller forsvinne: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.pinned_hosted": "Vegg #{id} har et låst element: den ble stående, og hjørnet er åpent"
 }

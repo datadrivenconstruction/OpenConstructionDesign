@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Bouwt het rekenmodel op uit het gebouw, haalt de massa uit de dichtheden van de staven, de vloeren en de permanente belastingsgevallen, bepaalt de eerste eigentrillingsvormen en bewaart de berekening. De trillingsvormen verschijnen daarna in het venster Ontwerpwaarden en in 3D.",
+ "modal.err.no_mass": "De constructie heeft geen massa: geef de staafmaterialen een dichtheid."
+}

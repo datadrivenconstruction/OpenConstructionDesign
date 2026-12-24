@@ -70,6 +70,8 @@ mod tests {
     #[test]
     fn a_profile_makes_it_ready() {
         let mut a = app();
+        // the first look reads the saved profiles from disk: the one of this test comes after it
+        ready(&mut a);
         with(|st| st.profiles = vec![ddc_ai::fake::profile()]);
         assert!(ready(&mut a));
         with(|st| st.profiles.clear());

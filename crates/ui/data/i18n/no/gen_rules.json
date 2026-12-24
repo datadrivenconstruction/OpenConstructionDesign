@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Største avstand fra et hode til en vegg før et hjørne blir udekket.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler til vegg, min",
  "gen.rule.fire.head_wall_min.desc": "Minste avstand fra et hode til en vegg slik at sprayen ikke blokkeres.",
+ "gen.rule.fire.head_gain_min.title": "Gevinst ved tettere sprinklernett",
+ "gen.rule.fire.head_gain_min.desc": "Andelen av rommet et tettere nett må dekke mer for å erstatte det beste, når det etterlater et udekket sted.",
  "gen.rule.fire.head_drop.title": "Sprinklernedløp",
  "gen.rule.fire.head_drop.desc": "Avstand fra et hengende hode ned fra dekkets underside.",
  "gen.rule.fire.density.title": "Sprinklertetthet",

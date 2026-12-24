@@ -409,7 +409,8 @@ impl EditorApp {
         let th = &self.sh.theme;
         let c = &self.sh.cat;
         let pick = &mut self.chrome.onboard.pick;
-        let body_h = (screen.y - 96.0).max(200.0);
+        // Skip stays outside the scroll: on a low window it must not slide under the fold
+        let body_h = (screen.y - 140.0).max(160.0);
         crate::ui_kit::modal_dialog("wstyle", ctx, |ui| {
             ui.set_width(w);
             egui::ScrollArea::vertical()
@@ -423,12 +424,12 @@ impl EditorApp {
                     ai_card(ui, th, c, pick, ready, &mut go);
                     ui.add_space(space::MD);
                     small_cards(ui, th, c, w, rtl, &mut go);
-                    ui.add_space(space::MD);
-                    let skip = c.t("wstyle.skip");
-                    if widgets::Button::quiet(&skip).show(ui, th).on_hover_text(c.t("wstyle.skip.tip")).clicked() {
-                        go = Some(Go::Skip);
-                    }
                 });
+            ui.add_space(space::MD);
+            let skip = c.t("wstyle.skip");
+            if widgets::Button::quiet(&skip).show(ui, th).on_hover_text(c.t("wstyle.skip.tip")).clicked() {
+                go = Some(Go::Skip);
+            }
         });
         if let Some(id) = to {
             ctx.memory_mut(|m| m.request_focus(id));

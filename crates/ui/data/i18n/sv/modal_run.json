@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Bygger beräkningsmodellen från byggnaden, hämtar massan från stängernas densiteter, bjälklagen och de permanenta lastfallen, beräknar de första egenmoderna och sparar beräkningen. Modformerna visas sedan i fönstret Dimensioneringsvärden och i 3D.",
+ "modal.err.no_mass": "Konstruktionen har ingen massa: ange en densitet för stängernas material."
+}

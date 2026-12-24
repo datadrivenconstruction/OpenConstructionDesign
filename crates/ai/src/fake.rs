@@ -88,6 +88,11 @@ impl ScriptedProvider {
         self.requests.lock().unwrap().clone()
     }
 
+    /// One more answer at the end of the script: a test that goes on by what a tool said.
+    pub fn push(&self, turn: Vec<Script>) {
+        self.turns.lock().unwrap().push_back(turn);
+    }
+
     pub fn remaining(&self) -> usize {
         self.turns.lock().unwrap().len()
     }

@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Membangun model analisis dari bangunan, mengambil massa dari kerapatan batang, pelat, dan kasus beban permanen, mencari ragam alami pertama, dan menyimpan perhitungan. Bentuk ragam kemudian tampil di jendela Nilai desain dan dalam 3D.",
+ "modal.err.no_mass": "Struktur tidak memiliki massa: beri kerapatan pada material batang."
+}

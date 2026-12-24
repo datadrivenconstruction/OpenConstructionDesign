@@ -127,6 +127,7 @@ pub fn all_forms() -> Vec<Form> {
             path: Path::Ref { of: Ref::part(Ref::id(Cat::Wall, 5), "axis") },
             twist: None,
             scale: None,
+            frame: None,
         },
         Form::Loft {
             sections: vec![
@@ -614,6 +615,28 @@ fn elements() -> Group {
             thickness: Len::mm(8.0),
             openings: vec![vec![P3::m(71.0, 5.0, 1.0), P3::m(72.0, 5.0, 1.0), P3::m(72.0, 5.0, 2.0)]],
             material: Some("S355".into()),
+        }),
+        Op::Geometry(GeoOp::Terrain {
+            slot: 43,
+            name: "Shore".into(),
+            material: Some("earth".into()),
+            thickness: Len::m(2.0),
+            points: vec![P3::m(80.0, 0.0, -2.0), P3::m(100.0, 0.0, -2.0), P3::m(100.0, 20.0, 3.0), P3::m(80.0, 20.0, 3.0)],
+            breaklines: vec![vec![P3::m(80.0, 10.0, 0.0), P3::m(100.0, 10.0, 0.0)]],
+            boundary: vec![P2::m(80.0, 0.0), P2::m(100.0, 0.0), P2::m(100.0, 20.0), P2::m(80.0, 20.0)],
+            regions: vec![TerrainRegion {
+                name: "Beach".into(),
+                material: "sand".into(),
+                outline: vec![P2::m(82.0, 8.0), P2::m(98.0, 8.0), P2::m(98.0, 12.0), P2::m(82.0, 12.0)],
+            }],
+            pads: vec![TerrainPad {
+                name: "Pad".into(),
+                elevation: Len::m(3.0),
+                slope: 1.5,
+                thickness: Len::m(0.0),
+                material: "gravel".into(),
+                outline: vec![P2::m(86.0, 15.0), P2::m(92.0, 15.0), P2::m(92.0, 18.0), P2::m(86.0, 18.0)],
+            }],
         }),
         Op::Geometry(GeoOp::MemberEnds {
             target: Ref::slot(39),

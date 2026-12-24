@@ -801,6 +801,7 @@ fn body(
         PanelState::LocalOnlyBlocked => local_blocked(ui, cx, acts),
         _ => {}
     }
+    consent::picture_card(ui, st, cx, acts);
     if let Some(p) = pending {
         ui.add_space(space::SM);
         // a new draft opens at its counts line, also under a long conversation; each tab's talk

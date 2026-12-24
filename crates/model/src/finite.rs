@@ -30,7 +30,7 @@ pub const SEAL_KEY: &str = "finite_seal";
 const SEAL_BLANK: &str = "0000000000000000";
 
 /// `(table, columns)` of every table that has a REAL column, by name.
-fn real_tables(db: &Connection) -> Result<Vec<(String, Vec<String>)>, Error> {
+pub(crate) fn real_tables(db: &Connection) -> Result<Vec<(String, Vec<String>)>, Error> {
     let tables: Vec<String> = db
         .prepare(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -71,16 +71,19 @@ pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>,
     Ok(None)
 }
 
-/// SQL condition: one of `cols` holds an infinite number.
+/// SQL condition: `column` holds an infinite number, or text that says infinite or not a number
+/// (the database keeps such text in a number column as it is).
+pub(crate) fn bad_number(column: &str) -> String {
+    let c = column.replace('"', "\"\"");
+    format!(
+        "\"{c}\" = 9e999 OR \"{c}\" = -9e999 OR \"{c}\" COLLATE NOCASE IN \
+         ('nan','-nan','inf','+inf','-inf','infinity','-infinity')"
+    )
+}
+
+/// SQL condition: one of `cols` holds a bad number.
 fn infinite(cols: &[String]) -> String {
-    let cond: Vec<String> = cols
-        .iter()
-        .map(|c| {
-            let c = c.replace('"', "\"\"");
-            format!("\"{c}\" = 9e999 OR \"{c}\" = -9e999")
-        })
-        .collect();
-    cond.join(" OR ")
+    cols.iter().map(|c| bad_number(c)).collect::<Vec<_>>().join(" OR ")
 }
 
 /// Whether row `row` of `t` still holds an infinite number.

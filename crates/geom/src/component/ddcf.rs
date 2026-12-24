@@ -20,7 +20,10 @@ use super::{doc, Family, FamilyError};
 use std::fmt;
 
 /// Newest format this build reads and writes.
-pub const FORMAT: u32 = 3;
+pub const FORMAT: u32 = 4;
+
+/// The format `joint` came with: older programs refuse such a file by its header.
+pub const JOINT_FORMAT: u32 = 4;
 
 /// Format `upgrade` gives a v1 text and `fmt` gives a text without v3 fields.
 pub const BASE_FORMAT: u32 = 2;
@@ -331,11 +334,12 @@ pub(super) fn rank(head: &str) -> u8 {
         "ref" => 12,
         "refline" | "dim" | "eq" | "align" | "angle" => 13,
         "type" => 14,
-        "extrude" | "revolve" | "sweep" | "blend" | "loft" | "mesh" | "feature" | "plant" => 15,
+        "extrude" | "revolve" | "sweep" | "blend" | "loft" | "mesh" | "feature" | "plant" | "hole" | "thread" => 15,
         "symbol" => 16,
         "connector" => 17,
-        "visible" | "origin" | "nest" | "group" => 18,
-        "recipe" | "work" | "resource" => 19,
+        "visible" | "origin" | "nest" | "group" | "joint" | "pattern" | "mate" => 18,
+        "tolerance" | "stack" | "surface" | "datum" | "gtol" => 18,
+        "recipe" | "work" | "resource" | "rule" => 19,
         "begin" => 30,
         _ => UNRANKED,
     }
@@ -468,8 +472,9 @@ fn print(text: &str, header: Option<&[String]>) -> String {
 pub fn fmt(text: &str) -> Result<String, DdcfError> {
     let f = check(text)?;
     let text = &*super::name::canon(text);
-    if f.meta.format >= 3 && !f.uses_v3() {
-        let h = [format!("ddcf {BASE_FORMAT}")];
+    let need = if f.has_joints() { JOINT_FORMAT } else if f.uses_v3() { 3 } else { BASE_FORMAT };
+    if f.meta.format > need {
+        let h = [format!("ddcf {need}")];
         return Ok(print(text, Some(&h)));
     }
     Ok(print(text, None))

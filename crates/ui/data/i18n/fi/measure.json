@@ -24,6 +24,7 @@
  "measure.keep": "Säilytä ketju",
  "measure.copied": "Kopioitu: {value}",
  "measure.hint.3d": "Mittaa napsauttamalla · pidä Q: pika-arvo · Tab: seuraava tartunta · Del: poista · Esc: peruuta",
+ "measure.hint.next": "Napsauta seuraavaa pistettä tai pintaa · Esc: peru valinta",
  "measure.point": "Pisteen koordinaatit",
  "measure.radius": "Säde ja halkaisija",
  "measure.level_zero": "nollatason yläpuolella",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Kappale ei sulje sisäänsä tilavuutta",
  "measure.overlap": "päällekkäiset osat voidaan laskea kahdesti",
  "measure.zoom": "Tarkenna kohteeseen",
+ "measure.zoom_elsewhere": "Avaa näkymä, jossa mittaus tehtiin",
  "measure.copy_table": "Kopioi taulukkona",
  "measure.list_empty": "Ei vielä tallennettuja mittauksia"
 }

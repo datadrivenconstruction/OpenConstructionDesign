@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "capăt liber de bară",
  "rebar.an.issue.short": "bara este prea scurtă",
  "rebar.an.issue.close_nodes": "noduri apropiate, dar necombinate",
- "rebar.an.issue.unsupported": "nu există cale către un reazem"
+ "rebar.an.issue.unsupported": "nu există cale către un reazem",
+ "rebar.host.pile": "Pilot",
+ "rebar.host.raft": "Radier",
+ "rebar.host.strip_footing": "Fundație continuă"
 }

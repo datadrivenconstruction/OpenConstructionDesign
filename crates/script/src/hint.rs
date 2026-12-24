@@ -338,6 +338,7 @@ pub(crate) fn name_functions(lua: &mlua::Lua, known: &std::collections::HashSet<
 
 fn named_fn(lua: &mlua::Lua, f: mlua::Function, name: String) -> mlua::Result<mlua::Function> {
     lua.create_function(move |_, args: mlua::MultiValue| {
+        crate::args::check(&name, &args)?;
         f.call::<mlua::MultiValue>(args).map_err(|e| with_name(e, &name))
     })
 }

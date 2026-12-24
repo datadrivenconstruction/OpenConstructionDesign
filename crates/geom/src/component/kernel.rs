@@ -394,6 +394,7 @@ impl Own {
                 format!("sweep {name} {} path({})", poly(&prof), p.join(", "))
             }
             Form::SweptBlend { .. } => return Err(unsupported("swept blend")),
+            Form::Edged { .. } => return Err(unsupported("extrusion with chamfered or rounded edges")),
         })
     }
 }

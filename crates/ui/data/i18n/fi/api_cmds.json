@@ -101,5 +101,9 @@
  "api.cmd.restore_version": "Pyydä palauttamaan säilytetty versio",
  "api.cmd.plan_rooms": "Pohjaratkaisut tilaluettelosta tunnuslukuineen",
  "api.cmd.layout_services": "Suunnittele koko rakennuksen talotekniikka",
- "api.cmd.place_underlay": "Sijoita liitetty kuva tai skannattu PDF-sivu pohjapiirustuksen alle tunnetussa mittakaavassa"
+ "api.cmd.place_underlay": "Sijoita liitetty kuva tai skannattu PDF-sivu pohjapiirustuksen alle tunnetussa mittakaavassa",
+ "api.cmd.list_loads": "Luettele rakenneosien kuormat",
+ "api.cmd.export_pdf": "Tulosta arkit PDF:ksi vientikansioon",
+ "api.cmd.export_xlsx": "Kirjoita .xlsx-tiedosto: työkirja, kustannusarvio tai luettelo",
+ "api.cmd.save_project": "Tallenna avoin projekti"
 }

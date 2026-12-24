@@ -774,7 +774,10 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
             match $j.poll() {
                 Poll::Running => return Some(r),
                 Poll::Cancelled => {
-                    status(a, "job.cancelled", None);
+                    match $j.ctl.out_of_memory() {
+                        true => crate::open::build::starved(a, &$j.ctl),
+                        false => status(a, "job.cancelled", None),
+                    }
                     return None;
                 }
                 Poll::Failed(e) => {

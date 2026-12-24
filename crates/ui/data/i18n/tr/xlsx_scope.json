@@ -14,7 +14,7 @@
  "xlsx_scope.cat_curtains": "perde duvarlar",
  "xlsx_scope.cat_roofs": "çatılar",
  "xlsx_scope.cat_stairs": "merdivenler",
- "xlsx_scope.cat_grids": "gridler",
+ "xlsx_scope.cat_grids": "akslar",
  "xlsx_scope.nothing_selected": "Hiçbir şey seçili değil: önce öğeleri seçin veya başka bir kapsam seçin.",
  "xlsx_scope.no_categories": "En az bir kategori işaretleyin.",
  "xlsx_scope.no_level": "Etkin kat bulunamadı.",

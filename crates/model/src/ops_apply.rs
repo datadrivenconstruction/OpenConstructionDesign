@@ -135,12 +135,29 @@ struct Run {
     receipt: Receipt,
     /// Data imports (XLSX) keep wall heights as given; other actors bind a top on the next level.
     keep_heights: bool,
+    /// Checked solids waiting to be written together.
+    pending: Vec<(u32, crate::SolidSpec)>,
 }
+
+/// Solids written by one operation at most: progress and Cancel stay live between them.
+const SOLID_BATCH: usize = 500;
 
 impl Run {
     fn made(&mut self, slot: u32, cat: Cat, id: i64) {
         self.slots.insert(slot, (cat, id));
         self.receipt.created.push((slot, Ref::id(cat, id)));
+    }
+
+    /// Writes the queued solids.
+    fn flush(&mut self, m: &mut Model) -> Result<(), Fail> {
+        if self.pending.is_empty() {
+            return Ok(());
+        }
+        let (slots, specs): (Vec<u32>, Vec<crate::SolidSpec>) = std::mem::take(&mut self.pending).into_iter().unzip();
+        for (slot, id) in slots.into_iter().zip(m.add_solids(&specs)?) {
+            self.made(slot, Cat::Solid, id);
+        }
+        Ok(())
     }
 }
 
@@ -158,6 +175,17 @@ impl Model {
         env: &Envelope,
         progress: &mut dyn FnMut(usize, usize),
     ) -> Result<Receipt, Rejection> {
+        self.apply_envelope_then(env, progress, |_, _| Ok(())).map(|(r, ())| r)
+    }
+
+    /// [`Model::apply_envelope_with`] with `then` run in the same undo step once the derived
+    /// tables have settled: what it records about the new rows is what they stay.
+    pub fn apply_envelope_then<T>(
+        &mut self,
+        env: &Envelope,
+        progress: &mut dyn FnMut(usize, usize),
+        then: impl FnOnce(&mut Model, &Receipt) -> Result<T, Error>,
+    ) -> Result<(Receipt, T), Rejection> {
         let snapped = snap_input(env);
         let env = &*snapped;
         let issues = env.check();
@@ -170,7 +198,7 @@ impl Model {
         let total: usize = env.groups.iter().map(|g| g.ops.len()).sum();
         let every = (total / 50).max(1);
         let res = self.atomic_with(ENVELOPE_KIND, &prov, |m| {
-            m.with_derived_held(|m| {
+            let receipt = m.with_derived_held(|m| {
                 let mut run = Run { keep_heights: matches!(env.actor, ddc_ops::Actor::Xlsx), ..Run::default() };
                 let mut done = 0;
                 for (gi, g) in env.groups.iter().enumerate() {
@@ -188,15 +216,21 @@ impl Model {
                         }
                     }
                 }
+                if let Err(f) = run.flush(m) {
+                    failed = Some(f.rejection());
+                    return Err(Error::Invalid("envelope rejected".into()));
+                }
                 progress(total, total);
                 Ok(run.receipt)
-            })
+            })?;
+            let t = then(m, &receipt)?;
+            Ok((receipt, t))
         });
         match res {
-            Ok((mut r, seq)) => {
+            Ok(((mut r, t), seq)) => {
                 r.journal_seq = seq;
                 tidy(&mut r);
-                Ok(r)
+                Ok((r, t))
             }
             Err(e) => Err(failed.unwrap_or_else(|| model_rejection(&e))),
         }
@@ -230,6 +264,7 @@ impl Model {
                 lower(self, &mut run, op).map_err(|f| f.rejection().in_op(env, gi, oi))?;
             }
         }
+        run.flush(self).map_err(|f| f.rejection())?;
         let mut r = run.receipt;
         tidy(&mut r);
         Ok(r)
@@ -364,6 +399,10 @@ fn tidy(r: &mut Receipt) {
 }
 
 fn lower(m: &mut Model, run: &mut Run, op: &Op) -> Result<(), Fail> {
+    // any other op may name a queued solid or count the rows: they are written first
+    if run.pending.len() >= SOLID_BATCH || !ops_geo::queues(op) {
+        run.flush(m)?;
+    }
     match op {
         Op::Create { slot, el } => create(m, run, *slot, el),
         Op::Set { target, fields } => set::set_fields(m, run, target, fields),
@@ -844,8 +883,13 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     let (mut walls, mut grids, mut openings, mut meshes) = (vec![], vec![], vec![], vec![]);
     let (mut solids, mut masses, mut freeforms) = (vec![], vec![], vec![]);
     let (mut panels, mut shells, mut lattices) = (vec![], vec![], vec![]);
+    let (mut beams, mut braces) = (vec![], vec![]);
+    let mut terrains = vec![];
     for &(cat, id) in &all {
         match cat {
+            Cat::Topography => terrains.push(id),
+            Cat::Beam => beams.push(id),
+            Cat::Brace => braces.push(id),
             Cat::Wall => walls.push(id),
             Cat::Grid => grids.push(id),
             c if is_opening(c) => openings.push(id),
@@ -892,6 +936,9 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     for &id in &masses {
         m.delete_mass(id)?;
     }
+    for &id in &terrains {
+        m.delete_toposolid(id)?;
+    }
     // panel systems before their hosts: deleting a host takes its systems with it
     for &id in &panels {
         m.delete_panel_system(id)?;
@@ -901,6 +948,12 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     }
     for &id in &lattices {
         m.delete_struct("gridshell", id)?;
+    }
+    for &id in &beams {
+        m.delete_beam(id)?;
+    }
+    for &id in &braces {
+        m.delete_struct("brace", id)?;
     }
     // roofs and slabs on a deleted surface stay, flagged orphan
     let mut hosted = vec![];

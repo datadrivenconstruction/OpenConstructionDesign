@@ -861,11 +861,45 @@ fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool
         }
         None => cat.t("ai.assumed.prelim"),
     };
-    if parts.is_empty() {
+    let prelim = if crate::ai::struct_tools::limited(auto) {
+        format!("{prelim} {}", cat.t("ai.assumed.limits"))
+    } else {
+        prelim
+    };
+    let said = if parts.is_empty() {
         prelim
     } else {
-        format!("{} {prelim}", cat.tf("ai.assumed.list", &[("values", &parts.join(", "))]))
+        format!(
+            "{} {prelim}",
+            cat.tf("ai.assumed.list", &[("values", &parts.join(", "))])
+        )
+    };
+    use crate::ai::struct_tools::Auto;
+    let (Auto::Size { told, .. }
+    | Auto::Brace { told, .. }
+    | Auto::Found { told, .. }
+    | Auto::Rebar { told, .. }) = auto
+    else {
+        return said;
+    };
+    let mut out = vec![];
+    if told.lost {
+        out.push(cat.t("ai.assumed.lost"));
     }
+    if told.small {
+        out.push(cat.t("ai.assumed.small"));
+    }
+    if told.skipped > 0 {
+        let founded = matches!(auto, Auto::Found { .. });
+        let key = if founded {
+            "ai.assumed.founded"
+        } else {
+            "ai.assumed.skipped"
+        };
+        out.push(cat.tf(key, &[("n", &told.skipped.to_string())]));
+    }
+    out.push(said);
+    out.join(" ")
 }
 
 /// The review keys of `review::CHORDS`; which one acts is decided by the pure `review_key`.
@@ -1876,10 +1910,46 @@ mod tests {
     }
 
     #[test]
+    fn struct_sizes_say_what_continuous_beams_add() {
+        use crate::ai::struct_tools::{Auto, LIMITS};
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let loads = crate::ai::struct_load::Loads::default();
+        let size = assumed_note(
+            &cat,
+            &Auto::Size {
+                level: None,
+                loads,
+                told: Default::default(),
+            },
+        );
+        assert!(
+            size.contains("continuous") && size.ends_with(LIMITS),
+            "{size}"
+        );
+        let brace = assumed_note(
+            &cat,
+            &Auto::Brace {
+                pattern: "auto".into(),
+                core: None,
+                wind: None,
+                told: Default::default(),
+            },
+        );
+        assert!(!brace.contains("continuous"), "{brace}");
+    }
+
+    #[test]
     fn the_card_names_every_assumed_load_and_always_says_preliminary() {
         use crate::ai::struct_tools::Auto;
         let cat = Catalog::new(ddc_ui::Lang::En);
-        let mk = |given: u8| Auto::Size { level: None, loads: crate::ai::struct_load::Loads { given, ..Default::default() } };
+        let mk = |given: u8| Auto::Size {
+            level: None,
+            loads: crate::ai::struct_load::Loads {
+                given,
+                ..Default::default()
+            },
+            told: Default::default(),
+        };
         let none = assumed_note(&cat, &mk(0));
         for want in ["1.5", "3.0", "Preliminary"] {
             assert!(none.contains(want), "{none}");
@@ -1889,9 +1959,70 @@ mod tests {
         let de = assumed_note(&Catalog::new(ddc_ui::Lang::De), &mk(0));
         assert!(de.contains("3,0") && !de.contains("Preliminary"), "{de}");
         // a wind that was given is named with its value, and the card no longer says there is none
-        let windy = Auto::Brace { pattern: "auto".into(), core: None, wind: Some(0.85) };
+        let windy = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: Some(0.85),
+            told: Default::default(),
+        };
         let said = assumed_note(&cat, &windy);
         assert!(said.contains("Wind 0.85") && !said.contains("No wind") && said.contains("Preliminary"), "{said}");
+    }
+
+    #[test]
+    fn the_card_warns_of_overload_and_of_what_was_skipped() {
+        use crate::ai::struct_tools::{Auto, Told};
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let auto = Auto::Size {
+            level: None,
+            loads: Default::default(),
+            told: Told {
+                skipped: 0,
+                small: true,
+                lost: false,
+            },
+        };
+        assert!(assumed_note(&cat, &auto)
+            .starts_with("Warning: some members or footings are too small"));
+        let auto = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: None,
+            told: Told {
+                skipped: 0,
+                small: true,
+                lost: false,
+            },
+        };
+        assert!(assumed_note(&cat, &auto)
+            .starts_with("Warning: some members or footings are too small"));
+        let lost = Told {
+            lost: true,
+            ..Default::default()
+        };
+        let auto = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: None,
+            told: lost,
+        };
+        assert!(assumed_note(&cat, &auto)
+            .starts_with("Warning: the load of a floor or roof found no support"));
+        let told = Told {
+            skipped: 3,
+            small: false,
+            lost: false,
+        };
+        let auto = Auto::Found {
+            kind: "auto".into(),
+            soil: 150.0,
+            cover: 0.8,
+            pile: (0.4, 12.0),
+            loads: Default::default(),
+            told,
+        };
+        assert!(assumed_note(&cat, &auto)
+            .starts_with("Columns and walls skipped because they already have foundations: 3."));
     }
 
     #[test]

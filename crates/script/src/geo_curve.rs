@@ -10,6 +10,7 @@ use std::f64::consts::PI;
 
 use mlua::{FromLua, Function, Lua, Table, UserDataMethods, Value};
 
+use crate::args::method;
 use crate::blocks::{v, Opts};
 use crate::blocks_surf::Surf;
 use crate::stdlib::{builder, MAX_COPY_POINTS};
@@ -621,24 +622,24 @@ fn mode_of(f: &str, m: Option<String>) -> LResult<String> {
 }
 
 pub(crate) fn path_methods<M: UserDataMethods<PathV>>(m: &mut M) {
-    m.add_method("is_closed", |_, p, ()| Ok(p.closed));
-    m.add_method("count", |_, p, ()| Ok(p.pts.len()));
-    m.add_method("point", |_, p, t: f64| Ok(Poly::of(p).at(t).0));
-    m.add_method("tangent", |_, p, t: f64| Ok(Poly::of(p).at(t).1));
+    method(m, "is_closed", 0, |_, p, ()| Ok(p.closed));
+    method(m, "count", 0, |_, p, ()| Ok(p.pts.len()));
+    method(m, "point", 1, |_, p, t: f64| Ok(Poly::of(p).at(t).0));
+    method(m, "tangent", 1, |_, p, t: f64| Ok(Poly::of(p).at(t).1));
     // placement frame: z along the tangent, or "up": z vertical, x along the curve
-    m.add_method("frame", |_, p, (t, mode): (f64, Option<String>)| {
+    method(m, "frame", 2, |_, p, (t, mode): (f64, Option<String>)| {
         let mode = mode_of("path:frame", mode)?;
         let (q, tan) = Poly::of(p).at(t);
         Ok(if mode == "fixed" { Mat::translate(q) } else { frame_of(q, tan, &mode) })
     });
-    m.add_method("divide", |_, p, n: i64| {
+    method(m, "divide", 1, |_, p, n: i64| {
         if !(1..=100_000).contains(&n) {
             return err("path:divide(n): n is 1..100000, e.g. path:divide(10) gives 11 points");
         }
         let poly = Poly::of(p);
         Ok((0..=n).map(|i| poly.at(i as f64 / n as f64).0).collect::<Vec<_>>())
     });
-    m.add_method("measure", |_, p, (step, from): (f64, Option<f64>)| {
+    method(m, "measure", 2, |_, p, (step, from): (f64, Option<f64>)| {
         let poly = Poly::of(p);
         if !(step.is_finite() && step > 1e-6) || poly.total() / step > 100_000.0 {
             return err("path:measure(step): step is a positive length, at most 100000 points, e.g. path:measure(2.5)");
@@ -651,20 +652,20 @@ pub(crate) fn path_methods<M: UserDataMethods<PathV>>(m: &mut M) {
         }
         Ok(out)
     });
-    m.add_method("points", |_, p, ()| Ok(flatten(p)));
-    m.add_method("reverse", |_, p, ()| {
+    method(m, "points", 0, |_, p, ()| Ok(flatten(p)));
+    method(m, "reverse", 0, |_, p, ()| {
         let mut pts = flatten(p);
         pts.reverse();
         Ok(path_from(pts, p.closed))
     });
-    m.add_method("slice", |_, p, (t0, t1): (f64, f64)| {
+    method(m, "slice", 2, |_, p, (t0, t1): (f64, f64)| {
         let poly = Poly::of(p);
         if !poly.usable() || t0 >= t1 {
             return err("path:slice(t0, t1): 0 <= t0 < t1 <= 1, e.g. path:slice(0.25, 0.75)");
         }
         Ok(path_from(poly.slice(t0, t1), false))
     });
-    m.add_method("resample", |_, p, n: i64| {
+    method(m, "resample", 1, |_, p, n: i64| {
         if !(1..=20_000).contains(&n) {
             return err("path:resample(n): n is 1..20000 segments");
         }
@@ -673,17 +674,17 @@ pub(crate) fn path_methods<M: UserDataMethods<PathV>>(m: &mut M) {
         let pts = (0..k).map(|i| poly.at(i as f64 / n as f64).0).collect();
         Ok(path_from(pts, p.closed))
     });
-    m.add_method("closest", |_, p, q: V3| {
+    method(m, "closest", 1, |_, p, q: V3| {
         let (t, d) = Poly::of(p).closest(q);
         Ok((t, d))
     });
     // signed plan area of a closed path (counter-clockwise positive)
-    m.add_method("area", |_, p, ()| {
+    method(m, "area", 0, |_, p, ()| {
         let q = flatten(p);
         let n = q.len();
         Ok((0..n).map(|i| q[i].x * q[(i + 1) % n].y - q[(i + 1) % n].x * q[i].y).sum::<f64>() / 2.0)
     });
-    m.add_method("bounds", |lua, p, ()| {
+    method(m, "bounds", 0, |lua, p, ()| {
         let q = flatten(p);
         let (mut lo, mut hi) = (q[0], q[0]);
         for x in &q {
@@ -747,16 +748,16 @@ pub(crate) fn surf_frame(at: AtFn, u: f64, w: f64, mode: &str) -> Mat {
 }
 
 pub(crate) fn surf_methods<M: UserDataMethods<Surf>>(m: &mut M) {
-    m.add_method("normal", |_, s, (u, w): (f64, f64)| Ok(derivs(&|a, b| s.at(a, b), u, w).2));
-    m.add_method("curvature", |_, s, (u, w): (f64, f64)| {
+    method(m, "normal", 2, |_, s, (u, w): (f64, f64)| Ok(derivs(&|a, b| s.at(a, b), u, w).2));
+    method(m, "curvature", 2, |_, s, (u, w): (f64, f64)| {
         let (k, h) = curvature(&|a, b| s.at(a, b), u, w);
         Ok((k, h))
     });
-    m.add_method("frame", |_, s, (u, w, mode): (f64, f64, Option<String>)| {
+    method(m, "frame", 3, |_, s, (u, w, mode): (f64, f64, Option<String>)| {
         let mode = mode_of("surface:frame", mode)?;
         Ok(surf_frame(&|a, b| s.at(a, b), u, w, &mode))
     });
-    m.add_method("area", |_, s, n: Option<i64>| {
+    method(m, "area", 1, |_, s, n: Option<i64>| {
         let n = n.unwrap_or(40).clamp(2, 400) as usize;
         let mut sum = 0.0;
         for i in 0..n {

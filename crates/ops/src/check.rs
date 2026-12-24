@@ -131,6 +131,7 @@ impl Op {
                 | GeoOp::MemberEnds { target, .. }
                 | GeoOp::Panelize { host: target, .. }
                 | GeoOp::SurfaceShell { host: target, .. } => f(target),
+                GeoOp::Terrain { .. } => {}
             },
             Op::Constrain { rule } => rule.refs.iter().for_each(|r| f(r)),
             Op::Type(t) => match t {
@@ -213,7 +214,9 @@ fn profile_refs(p: &Profile, f: &mut dyn FnMut(&Ref)) {
 
 fn form_refs(form: &Form, f: &mut dyn FnMut(&Ref)) {
     match form {
-        Form::Extrude { profile, .. } | Form::Revolve { profile, .. } => profile_refs(profile, f),
+        Form::Extrude { profile, .. } | Form::Edged { profile, .. } | Form::Revolve { profile, .. } => {
+            profile_refs(profile, f)
+        }
         Form::Sweep { profile, path, .. } => {
             profile_refs(profile, f);
             path_refs(path, f);

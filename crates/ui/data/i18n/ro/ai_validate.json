@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Golul nu încape în perete: {0}",
  "ai.issue.opening_overlap": "Golul se suprapune cu golul {0}",
  "ai.issue.wall_warning": "Perete: {0}",
+ "ai.issue.loose_end": "{0}: un capăt nu se mai sprijină pe nimic",
+ "ai.issue.not_followed": "{0} stătea pe axul mutat și nu l-a urmat",
  "ai.issue.cut_warning": "Tăiere: {0}",
  "ai.issue.room_open": "Încăperea nu este închisă",
  "ai.issue.material_unknown": "Nu există un material numit „{0}” în proiect: Aplică ar adăuga unul nou, cu proprietăți implicite",

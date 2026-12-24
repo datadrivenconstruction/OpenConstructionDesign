@@ -2343,6 +2343,31 @@ fn phases_ru() {
     phases(true);
 }
 
+/// "All placed or a new type" after a type size is dragged in 3D.
+fn dim_drag(lang: Lang) {
+    crate::with_test_locale(lang, || {
+        let mut app = app_in(lang);
+        let mut c = crate::edit3d::comp_dims::test_pending(&mut app.ed);
+        let p = probe("dim_drag", |ctx| crate::edit3d::comp_dims::ask(ctx, &mut c, &mut app.ed));
+        assert_contract(&format!("dim_drag {lang:?}"), &p, false);
+    });
+}
+
+#[test]
+fn dim_drag_en() {
+    dim_drag(Lang::En);
+}
+
+#[test]
+fn dim_drag_ru() {
+    dim_drag(Lang::Ru);
+}
+
+#[test]
+fn dim_drag_de() {
+    dim_drag(Lang::De);
+}
+
 /// Part sizes: the list, each of the three questions, a mistyped size and a taken name.
 fn fam_part(lang: Lang) {
     crate::with_test_locale(lang, || {
@@ -4721,7 +4746,7 @@ fn find<'a>(p: &'a Probe, label: &str) -> Option<&'a Control> {
     })
 }
 
-/// A click on the open tab keeps the band and its captions; only the pin button folds it.
+/// A click on the open tab keeps the band and its captions; the pin button or a double click folds it.
 #[test]
 fn ribbon_click_on_the_open_tab_keeps_the_band() {
     for lang in [Lang::En, Lang::De] {
@@ -4730,6 +4755,8 @@ fn ribbon_click_on_the_open_tab_keeps_the_band() {
         let name = r.tab_name("arch");
         let tab = find(&p, &name).unwrap_or_else(|| panic!("{lang:?}: no tab {name:?}")).rect.center();
         r.click(tab);
+        // two separate clicks: back to back they are a double click
+        r.settle(30);
         r.click(tab);
         let p = r.settle(2);
         assert!(!r.rb.collapsed, "{lang:?}: a click on the open tab folded the band");
@@ -4738,6 +4765,10 @@ fn ribbon_click_on_the_open_tab_keeps_the_band() {
         // the pin button names what it does
         let fold = r.cat.t("ribbon.collapse");
         assert!(find(&p, &fold).is_some(), "{lang:?}: no button named {fold:?}");
+        r.settle(30);
+        r.click(tab);
+        r.click(tab);
+        assert!(r.rb.collapsed, "{lang:?}: a double click on a tab folds the band");
     }
 }
 

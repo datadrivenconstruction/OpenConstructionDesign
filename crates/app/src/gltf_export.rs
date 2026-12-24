@@ -592,7 +592,7 @@ impl Steps {
         let names: HashMap<i64, &str> = self.levels.iter().map(|l| (l.0, l.1.as_str())).collect();
     let m = &ed.model;
 
-    let (solids, bad) = crate::solid_scene::parts(m, None, 0.0);
+    let (solids, bad) = crate::solid_scene::parts(m, None, Default::default());
     issues.extend(bad.into_iter().map(|(id, e)| format!("solid {id}: {e}")));
     for p in solids.iter().filter(|p| !p.void) {
         let o = Owner {
@@ -610,7 +610,7 @@ impl Steps {
     }
 
     let mut bodies = vec![];
-    crate::mass_tools::scene_meshes(m, 0.0, &mut bodies);
+    crate::mass_tools::scene_meshes(m, Default::default(), &mut bodies);
     for b in &bodies {
         let b: &SceneMesh = b;
         let o = Owner {

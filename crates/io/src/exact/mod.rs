@@ -4,6 +4,7 @@
 //! by loops of exact edges, and an assembly of placed parts. Metres; placements right-handed.
 
 pub mod build;
+pub mod drill;
 pub mod measure;
 pub mod model;
 pub mod nurbs_face;

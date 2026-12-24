@@ -101,5 +101,9 @@
  "api.cmd.restore_version": "Zatraži vraćanje sačuvane verzije",
  "api.cmd.plan_rooms": "Tlocrti iz popisa prostorija, s pokazateljima",
  "api.cmd.layout_services": "Planiraj instalacije cijele zgrade",
- "api.cmd.place_underlay": "Postavi priloženu sliku ili skeniranu PDF stranicu ispod tlocrta u poznatom mjerilu"
+ "api.cmd.place_underlay": "Postavi priloženu sliku ili skeniranu PDF stranicu ispod tlocrta u poznatom mjerilu",
+ "api.cmd.list_loads": "Popis opterećenja elemenata",
+ "api.cmd.export_pdf": "Ispiši listove u PDF u mapu za izvoz",
+ "api.cmd.export_xlsx": "Zapiši .xlsx datoteku: radnu knjigu, predmjer ili tablicu",
+ "api.cmd.save_project": "Spremi otvoreni projekt"
 }

@@ -24,6 +24,7 @@
  "measure.keep": "Panatilihin ang kadena",
  "measure.copied": "Nakopya: {value}",
  "measure.hint.3d": "I-click para sumukat · pindutin nang matagal ang Q: mabilis na halaga · Tab: susunod na snap · Del: burahin · Esc: kanselahin",
+ "measure.hint.next": "I-click ang susunod na punto o mukha · Esc: kanselahin ang pinili",
  "measure.point": "Mga coordinate ng punto",
  "measure.radius": "Radius at diyametro",
  "measure.level_zero": "sa itaas ng antas na sero",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Walang volume na nakapaloob sa katawan",
  "measure.overlap": "maaaring dalawang beses nabilang ang magkapatong na bahagi",
  "measure.zoom": "I-zoom dito",
+ "measure.zoom_elsewhere": "Buksan ang view kung saan ginawa ang sukat",
  "measure.copy_table": "Kopyahin bilang talahanayan",
  "measure.list_empty": "Wala pang naka-save na sukat"
 }

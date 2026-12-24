@@ -101,6 +101,7 @@
  "dset.audit.outside": "図枠の外: {names}",
  "dset.audit.overlap": "重なり: {names}",
  "dset.audit.stamp_empty": "表題欄の空欄: {names}",
+ "dset.audit.axis_loose": "壁にも柱にも乗っていない通り芯: {names}",
  "dset.audit.build": "作図上の注意: {names}",
  "dset.warn.rooms_max": "拡大平面図は水まわり {n} 室を表示し、寸法の異なる残り {rest} 室は 1 セットの上限のため省きました",
  "dset.title.foundation": "{level} 基礎伏図",

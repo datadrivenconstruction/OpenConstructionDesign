@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "erkin element uchi",
  "rebar.an.issue.short": "element juda qisqa",
  "rebar.an.issue.close_nodes": "tugunlar yaqin, lekin birlashtirilmagan",
- "rebar.an.issue.unsupported": "tayanchga yo'l yo'q"
+ "rebar.an.issue.unsupported": "tayanchga yo'l yo'q",
+ "rebar.host.pile": "Qoziq",
+ "rebar.host.raft": "Plitali poydevor",
+ "rebar.host.strip_footing": "Lentali poydevor"
 }

@@ -14,6 +14,8 @@
  "job.redo_reimport": "hindi naitatago ang malaking import para sa redo: i-import muli ang file",
  "job.cancel": "Kanselahin",
  "job.cancelled": "Kinansela, hindi nabago ang modelo",
+ "job.memory.stopped": "Itinigil ang pag-import: paubos na ang libreng memory. Hindi nabago ang proyekto. Isara ang ibang program at subukang muli.",
+ "job.memory.need": "Hindi sinimulan ang pag-import: kailangan nito ng humigit-kumulang {need} MB na libreng memory, {free} MB ang libre. Hindi nabago ang proyekto. Isara ang ibang program at subukan muli.",
  "job.failed": "Nabigo",
  "job.retry": "Subukan muli",
  "job.state.failed": "Nabigo",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "sinusuri ang mga uri",
  "ai.stage.family_connectors": "sinusuri ang mga konektor",
  "ai.stage.family_tests": "pinapatakbo ang mga pagsubok",
- "ai.stage.family_limits": "sinusubukan ang mga limitasyon"
+ "ai.stage.family_limits": "sinusubukan ang mga limitasyon",
+ "job.title.repair": "Sine-save ang inayos na kopya"
 }

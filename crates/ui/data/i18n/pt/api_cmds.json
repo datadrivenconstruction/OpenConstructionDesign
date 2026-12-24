@@ -101,5 +101,9 @@
  "api.cmd.restore_version": "Pedir para restaurar uma versão guardada",
  "api.cmd.plan_rooms": "Plantas a partir de uma lista de compartimentos, com os seus números",
  "api.cmd.layout_services": "Planear as instalações de todo o edifício",
- "api.cmd.place_underlay": "Colocar uma imagem anexada ou uma página PDF digitalizada sob a planta numa escala conhecida"
+ "api.cmd.place_underlay": "Colocar uma imagem anexada ou uma página PDF digitalizada sob a planta numa escala conhecida",
+ "api.cmd.list_loads": "Listar as cargas dos elementos",
+ "api.cmd.export_pdf": "Imprimir as folhas num PDF na pasta de exportação",
+ "api.cmd.export_xlsx": "Escrever um ficheiro .xlsx: livro, orçamento ou mapa",
+ "api.cmd.save_project": "Guardar o projeto aberto"
 }

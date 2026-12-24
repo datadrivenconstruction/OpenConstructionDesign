@@ -268,7 +268,7 @@ fn named(reply: &J) -> BTreeSet<(i64, String)> {
 }
 
 /// One call in a turn of its own, given as long as a whole building takes in a debug build.
-fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
+pub fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
     std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let provider = ddc_ai::fake::ScriptedProvider::new(script(vec![call]));
     let mut s = start(ed, cfg(provider.clone()));
@@ -806,4 +806,27 @@ fn the_layout_is_refused_where_automatic_services_are_off() {
     let (_, p) = run_whole(&mut ed, calls);
     let (text, bad) = tool_results(&p).remove(0);
     assert!(bad && text.contains("gen.mep_auto"), "{text}");
+}
+
+/// Every air terminal of the office is joined, and each storey takes out what it blows in.
+#[test]
+fn every_air_terminal_of_the_office_is_joined() {
+    let mut ed = build("office5");
+    let mut s = Score::default();
+    go(&mut ed, &mut s, vec![("layout_services", json!({"title": "Building services"}))]);
+    score(&ed.model, &mut s);
+    let cut: Vec<&String> = s.places.iter().filter(|p| p.contains("Exhaust Grille") || p.contains("Diffuser")).collect();
+    assert!(cut.is_empty(), "{cut:#?}");
+    let (mut grilles, levels) = (0, ed.model.level_list().unwrap());
+    for (level, name, _) in &levels {
+        let flow = |family: &str| -> (usize, f64) {
+            let ids = comps(&ed.model, *level, family);
+            let of = |c: &String| ed.model.mep_port_flow(c[5..].parse().unwrap(), "Air").unwrap();
+            (ids.len(), ids.iter().map(of).sum())
+        };
+        let (out, supply) = (flow("Exhaust Grille"), flow("Supply Diffuser"));
+        grilles += out.0;
+        assert!(supply.1 > 0.0 && (supply.1 - out.1).abs() <= 0.05 * supply.1, "{name}: {supply:?} in, {out:?} out");
+    }
+    assert!(grilles >= 60, "{grilles} grilles");
 }

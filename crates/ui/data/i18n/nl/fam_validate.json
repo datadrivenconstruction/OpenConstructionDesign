@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Een lichaam heeft een vast materiaal",
  "fam.val.literal_material.hint": "Geef het lichaam een materiaalparameter zodat de afwerking kan wijzigen.",
  "fam.val.small_body_coarse": "Een klein lichaam wordt op een grof detailniveau getoond",
- "fam.val.small_body_coarse.hint": "Toon kleine lichamen alleen op fijnere detailniveaus."
+ "fam.val.small_body_coarse.hint": "Toon kleine lichamen alleen op fijnere detailniveaus.",
+ "fam.val.rule_broken": "Een regel van de familie klopt niet",
+ "fam.val.rule_broken.hint": "Wijzig een genoemde parameter, of de regel als de behoefte is veranderd.",
+ "fam.val.rule_unmeasured": "Een regel van de familie kon niet worden gecontroleerd",
+ "fam.val.rule_unmeasured.hint": "Toon het genoemde lichaam of maak het eenvoudiger.",
+ "fam.val.rule_pending": "Regels worden gecontroleerd",
+ "ai.check.family_rule": "Familie {0}: {1}",
+ "fam.val.rule_placed": "Geplaatste exemplaren die regels schenden: {n}",
+ "fam.val.rule_progress": "Familieregels: {done} van {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Geplaatste exemplaren met niet gecontroleerde regels: {n}",
+ "fam.val.rule_sampled": "Wanden en overlappingen worden op steekpunten gecontroleerd; een kleiner gebrek ertussen kan onopgemerkt blijven",
+ "ai.issue.rules_unchecked": "{0} niet op familieregels gecontroleerd; dat doet run_checks"
 }

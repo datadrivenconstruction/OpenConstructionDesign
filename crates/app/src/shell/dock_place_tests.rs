@@ -8,10 +8,11 @@ use crate::editor::Editor;
 use egui::{pos2, vec2, Rect};
 
 fn run(a: &mut EditorApp, ctx: &egui::Context, w: f32, h: f32, frames: u32) {
-    for i in 0..frames {
+    for _ in 0..frames {
+        // the clock goes on from the context's last pass: a second call must not turn it back
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h))),
-            time: Some(1.0 + f64::from(i) * 0.1),
+            time: Some(ctx.input(|i| i.time) + 0.1),
             ..Default::default()
         };
         let _ = ctx.run(input, |c| a.ui(c, None));
@@ -187,9 +188,11 @@ fn an_update_keeps_the_window_and_a_layout_reset_takes_the_small_one() {
 #[test]
 fn a_released_drag_of_narrow_properties_keeps_its_width() {
     let (c, mut a, ctx) = canvas(1366.0, 768.0, |_| {});
-    drag(&mut a, &ctx, pos2(c.right(), c.center().y), vec2(-20.0, 0.0));
+    // the handle reaches both sides of the edge; on the edge itself the view area is under it too
+    drag(&mut a, &ctx, pos2(c.right() + 2.0, c.center().y), vec2(-20.0, 0.0));
     let w = a.prefs.props_width;
-    assert!(a.prefs.props_own && w > 241.0 && w < 279.0, "{w}");
+    let own = a.prefs.props_own;
+    assert!(own && w > 241.0 && w < 279.0, "{w} own={own} canvas {c:?} -> {:?}", a.chrome.fold.canvas);
     let after = a.chrome.fold.canvas.expect("canvas");
     assert!((1366.0 - after.right() - w).abs() < 2.0, "{w}: {after:?}");
 }

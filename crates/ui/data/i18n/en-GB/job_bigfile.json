@@ -14,6 +14,8 @@
  "job.redo_reimport": "a large import is not kept for redo: import the file again",
  "job.cancel": "Cancel",
  "job.cancelled": "Cancelled, model unchanged",
+ "job.memory.stopped": "Import stopped: free memory ran low. The project is unchanged. Close other programs and try again.",
+ "job.memory.need": "Import not started: it needs about {need} MB of free memory, {free} MB is free. The project is unchanged. Close other programs and try again.",
  "job.failed": "Failed",
  "job.retry": "Retry",
  "job.state.failed": "Failed",
@@ -45,5 +47,6 @@
  "ai.stage.family_types": "checking the types",
  "ai.stage.family_connectors": "checking the connectors",
  "ai.stage.family_tests": "running the tests",
- "ai.stage.family_limits": "trying the limits"
+ "ai.stage.family_limits": "trying the limits",
+ "job.title.repair": "Saving a repaired copy"
 }
