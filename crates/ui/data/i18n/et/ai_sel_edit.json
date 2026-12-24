@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Muuda sõnadega: {only}",
+ "ai.sel_edit.hint": "nt avaneks koridori poole",
+ "ai.sel_edit.send": "Muuda",
+ "ai.sel_edit.cancel": "Loobu",
+ "ai.sel_edit.no_key": "Ühendage esmalt tehisaru mudel",
+ "ai.sel_edit.connect": "Ühenda",
+ "ai.sel_edit.busy": "Abiline veel töötab",
+ "ai.sel_edit.only": "Ainult: {only}",
+ "ai.sel_edit.only_tip": "Abiline muudab ainult neid elemente. Piirangu eemaldamiseks klõpsake.",
+ "ai.sel_edit.refused": "Muutmata: see muudatus on piiratud: {only}."
+}

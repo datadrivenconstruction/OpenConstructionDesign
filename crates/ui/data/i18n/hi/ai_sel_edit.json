@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "शब्दों से बदलें: {only}",
+ "ai.sel_edit.hint": "जैसे: गलियारे की ओर खुले",
+ "ai.sel_edit.send": "बदलें",
+ "ai.sel_edit.cancel": "रद्द करें",
+ "ai.sel_edit.no_key": "पहले कोई AI मॉडल जोड़ें",
+ "ai.sel_edit.connect": "जोड़ें",
+ "ai.sel_edit.busy": "सहायक अभी काम कर रहा है",
+ "ai.sel_edit.only": "केवल: {only}",
+ "ai.sel_edit.only_tip": "सहायक केवल इन्हीं तत्वों को बदलता है। सीमा हटाने के लिए क्लिक करें।",
+ "ai.sel_edit.refused": "नहीं बदला: यह संपादन {only} तक सीमित है।"
+}

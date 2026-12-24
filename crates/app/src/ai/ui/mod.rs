@@ -8,6 +8,10 @@ pub mod after_check;
 pub mod agent_draft_card;
 pub mod ask_bar;
 pub mod asks;
+mod edit_words;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod edit_words_tests;
+pub use edit_words::{draw as edit_words_ui, open as edit_words_open};
 pub mod attach_ui;
 pub mod audit_ui;
 pub mod budget;
@@ -580,6 +584,11 @@ const MAX_AUTO_CONTINUES: u32 = ddc_ai::limits::AUTO_CONTINUES.u32v();
 #[derive(Default)]
 pub struct PanelUi {
     init: bool,
+    /// The open "change with words" field.
+    words: Option<edit_words::Words>,
+    /// The elements the turns may change (`edit_scope`), until its change is done with.
+    pub scope: Option<Vec<ddc_model::ElKey>>,
+    scope_had_plan: bool,
     /// The open preference last seen: a layout switch or reset that rewrites it moves the panel.
     seen_open: bool,
     /// The floating card: place, mode and what it draws this frame.
@@ -1523,8 +1532,10 @@ impl PanelUi {
         if quick && cheap.is_some() && link.is_none() {
             self.log.push(Entry::Note("ai.quick.note_current"));
         }
+        let scope = self.scope.clone();
         let r = with_session(|s| {
             s.as_mut().map(|u| {
+                u.set_scope(scope);
                 u.set_attachments(files, facts);
                 u.set_point(point);
                 u.set_quick(link, quick);

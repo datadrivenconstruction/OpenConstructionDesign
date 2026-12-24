@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "تغییر با جمله: {only}",
+ "ai.sel_edit.hint": "مثلاً رو به راهرو باز شود",
+ "ai.sel_edit.send": "تغییر",
+ "ai.sel_edit.cancel": "لغو",
+ "ai.sel_edit.no_key": "ابتدا یک مدل هوش مصنوعی وصل کنید",
+ "ai.sel_edit.connect": "اتصال",
+ "ai.sel_edit.busy": "دستیار هنوز مشغول است",
+ "ai.sel_edit.only": "فقط: {only}",
+ "ai.sel_edit.only_tip": "دستیار فقط همین عناصر را تغییر می‌دهد. برای برداشتن محدودیت کلیک کنید.",
+ "ai.sel_edit.refused": "تغییر نکرد: این ویرایش به {only} محدود است."
+}
