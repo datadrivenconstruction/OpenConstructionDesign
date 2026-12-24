@@ -360,3 +360,75 @@ fn typing_a_length_moves_the_end_and_the_joined_run_follows() {
     assert_eq!(m.mep_run(a).unwrap().points[1], (5.0, 0.0, 3.0));
     assert_eq!(m.mep_run(b).unwrap().points[0], (5.0, 0.0, 3.0));
 }
+
+/// Every table but the journal, without ids of the moment (guid, time).
+fn everything(m: &Model) -> Vec<(String, Vec<String>)> {
+    let strings = |sql: &str| -> Vec<String> {
+        let mut st = m.sql().prepare(sql).unwrap();
+        let r = st.query_map([], |r| r.get(0)).unwrap();
+        r.map(Result::unwrap).collect()
+    };
+    let skip = |n: &str| ["guid", "uid", "time", "stamp", "created"].iter().any(|w| n.contains(w));
+    strings("SELECT name FROM sqlite_master WHERE type='table' AND sql NOT LIKE '%VIRTUAL%' AND name NOT LIKE 'sqlite%' ORDER BY name")
+        .into_iter()
+        .filter(|t| t != "op" && t != "meta" && !t.starts_with("ai_") && !skip(t))
+        .map(|t| {
+            let mut cols = strings(&format!("SELECT name FROM pragma_table_info('{t}')"));
+            cols.retain(|c| !skip(c));
+            let list = cols.iter().map(|c| format!("quote(\"{c}\")")).collect::<Vec<_>>().join("||'|'||");
+            let rows = strings(&format!("SELECT {list} FROM \"{t}\" ORDER BY 1"));
+            (t, rows)
+        })
+        .collect()
+}
+
+/// `n` diffusers on one main, the first without its run; all then moved along the main.
+fn edited(n: usize, together: bool) -> (Vec<(String, Vec<String>)>, (u64, u64), Model, Vec<(i64, i64)>) {
+    let (mut m, l, sa, comp, stub) = diffuser_on_main();
+    let mut placed = vec![(comp, stub)];
+    for k in 1..n {
+        let p = m.mep_place(&diffuser(l, sa, [4.0, 5.0, 6.0, 7.0, 1.5][k - 1])).unwrap();
+        placed.push((p.comp, p.runs[0]));
+    }
+    let edits: Vec<(i64, crate::CompSpec)> = placed
+        .iter()
+        .map(|&(c, _)| {
+            let mut s = m.component(c).unwrap();
+            s.at.0 += 0.4;
+            (c, s)
+        })
+        .collect();
+    let was = crate::regen::stats();
+    apply(&mut m, |m| {
+        if together {
+            m.mep_update_devices(&edits)
+        } else {
+            edits.iter().try_for_each(|(c, s)| m.mep_update_device(*c, s))
+        }
+    })
+    .unwrap();
+    let now = crate::regen::stats();
+    (everything(&m), (now.0 - was.0, now.1 - was.1), m, placed)
+}
+
+#[test]
+fn devices_edited_together_give_the_model_of_one_by_one() {
+    let (one, ..) = edited(4, false);
+    let (all, _, m, placed) = edited(4, true);
+    for ((table, a), (other, b)) in one.iter().zip(&all) {
+        assert_eq!((table, a), (other, b), "table {table}");
+    }
+    assert_eq!(one.len(), all.len());
+    for (comp, stub) in placed {
+        assert!(joined(&m, comp, stub), "the run of device {comp} followed");
+    }
+}
+
+#[test]
+fn recomputes_of_a_grouped_edit_do_not_grow_with_the_devices() {
+    let (_, few, ..) = edited(2, true);
+    let (_, many, ..) = edited(6, true);
+    assert_eq!(few, many, "(partial, full)");
+    let (_, one_by_one, ..) = edited(6, false);
+    assert!(one_by_one.0 + one_by_one.1 > many.0 + many.1, "{one_by_one:?} against {many:?}");
+}

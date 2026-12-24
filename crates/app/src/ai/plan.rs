@@ -1092,9 +1092,61 @@ pub(super) fn push(
     mut s: ModelStep,
 ) -> Result<Vec<i64>, PlanError> {
     ddc_geom::cancel::check().map_err(|_| ddc_model::Error::Cancelled)?;
+    if let ModelStep::Comp { id, spec } = &s {
+        if COMPS.with_borrow_mut(|b| b.as_mut().map(|v| v.push((*id, spec.clone()))).is_some()) {
+            return Ok(vec![]);
+        }
+    }
+    // held device edits go first: the steps keep their order
+    flush_comps(cx, out)?;
     let ids = exec::fill(&mut cx.ed.model, &mut s)?;
     out.push(s);
     Ok(ids)
+}
+
+thread_local! {
+    static COMPS: std::cell::RefCell<Option<Vec<(i64, ddc_model::CompSpec)>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn flush_comps(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
+    let mut held = COMPS.with_borrow_mut(|b| b.as_mut().map(std::mem::take).unwrap_or_default());
+    let mut s = match held.len() {
+        0 => return Ok(()),
+        1 => {
+            let (id, spec) = held.remove(0);
+            ModelStep::Comp { id, spec }
+        }
+        _ => ModelStep::CompMany(held),
+    };
+    exec::fill(&mut cx.ed.model, &mut s)?;
+    out.push(s);
+    Ok(())
+}
+
+/// While one lives, neighbouring `Comp` steps given to [`push`] wait and run as one edit. The
+/// devices are not yet changed until another step is pushed or [`CompBatch::end`] is called:
+/// end it before anything reads them.
+pub(super) struct CompBatch {
+    outer: bool,
+}
+
+impl CompBatch {
+    pub(super) fn start() -> CompBatch {
+        let outer = COMPS.with_borrow_mut(|b| b.is_none() && b.replace(vec![]).is_none());
+        CompBatch { outer }
+    }
+
+    pub(super) fn end(self, cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
+        flush_comps(cx, out)
+    }
+}
+
+impl Drop for CompBatch {
+    fn drop(&mut self) {
+        if self.outer {
+            COMPS.with_borrow_mut(|b| *b = None);
+        }
+    }
 }
 
 fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanError> {
@@ -2154,6 +2206,7 @@ fn compile_replace(
             push(cx, out, ModelStep::Edits(edits))?;
         }
     }
+    let batch = CompBatch::start();
     for id in comps {
         let mut spec = cx.ed.model.component(id)?;
         if spec.ctype != to_id {
@@ -2161,6 +2214,7 @@ fn compile_replace(
             push(cx, out, ModelStep::Comp { id, spec })?;
         }
     }
+    batch.end(cx, out)?;
     for (table, id) in elems {
         let step = super::modify_plan::ToolStep::ElemType { table, id, to: Some(to_id), new_name: None };
         push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
