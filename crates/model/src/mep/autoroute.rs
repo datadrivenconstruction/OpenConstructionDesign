@@ -334,16 +334,24 @@ fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
         let (x, y, z) = cell(p);
         (-1..=1).any(|i| (-1..=1).any(|j| (-1..=1).any(|k| met.contains(&(x + i, y + j, z + k)))))
     };
+    // a duct may leave a round connector as a square one: wider from corner to corner
+    let widest = |p: &WorldPort, w: &mut Routed| {
+        if p.domain == Domain::Duct && p.height.is_none() {
+            w.clearance *= std::f64::consts::SQRT_2;
+            w.lift = w.clearance;
+        }
+    };
     let mut mine: std::collections::HashSet<(i64, &str)> = req.to.iter().map(|t| (t.0, t.1.as_str())).collect();
     if let RouteFrom::Port { comp, connector } = &req.from {
         mine.insert((*comp, connector.as_str()));
     }
     let (mut own, mut out) = (vec![], vec![]);
     for ((comp, name), p) in &site.ports {
-        let Some(w) = way_out(p) else { continue };
+        let Some(mut w) = way_out(p) else { continue };
         if mine.contains(&(*comp, name.as_str())) {
             own.push(w);
         } else if !taken(w.a) {
+            widest(p, &mut w);
             out.push(w);
         }
     }
@@ -538,16 +546,17 @@ fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, 
 const SIZING_ROUNDS: u32 = 3;
 
 /// Takes the raised sections of the planned circuits into the cables the carriers are sized for;
-/// whether any grew.
-fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild) -> bool {
+/// whether any outgrew them. The next plan runs elsewhere and may ask for one step more, so the
+/// carriers get room for it.
+fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, sections: &[f64]) -> bool {
     let mut grown = false;
     for (_, c) in &build.circuits {
         let Some(k) = specs.iter().position(|s| c.devices.first().is_some_and(|d| s.devices.contains(d))) else { continue };
-        if c.cable > specs[k].cable {
-            specs[k].cable = c.cable;
-            if let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) {
-                *a = carrier::cable_area(c.cable, c.poles);
-            }
+        specs[k].cable = specs[k].cable.max(c.cable);
+        let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) else { continue };
+        if carrier::cable_area(c.cable, c.poles) > *a + 1e-6 {
+            let next = sections.iter().copied().find(|x| *x > c.cable + 1e-9).unwrap_or(c.cable);
+            *a = carrier::cable_area(next, c.poles);
             grown = true;
         }
     }
@@ -2466,13 +2475,14 @@ impl Model {
         feeder: Option<(&str, (f64, f64), bool)>,
     ) -> Result<Planned, Error> {
         let (mut req, mut specs) = self.power_request(panel, devices, level, variant, part, feeder)?;
+        let sections = self.cable_rules()?.sections.clone();
         let mut round = 1;
         loop {
             let mut out = self.mep_plan_net(&req)?;
             hang_circuits(&mut out.build, specs.clone(), &out.metrics.failed);
             self.size_planned(&mut out.build)?;
             // the carriers were sized for the cables as they were: thicker ones plan them again
-            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build) {
+            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build, &sections) {
                 return Ok(out);
             }
             round += 1;
@@ -2495,6 +2505,7 @@ impl Model {
             reqs.push(req);
             circuits.push(specs);
         }
+        let sections = self.cable_rules()?.sections.clone();
         let mut round = 1;
         loop {
             let (mut build, notes) = self.mep_plan_layout(&reqs, &[])?;
@@ -2506,7 +2517,7 @@ impl Model {
             self.size_planned(&mut build)?;
             let mut grown = false;
             for (req, specs) in reqs.iter_mut().zip(&mut circuits) {
-                grown |= carry_grown(req, specs, &build);
+                grown |= carry_grown(req, specs, &build, &sections);
             }
             if round == SIZING_ROUNDS || !grown {
                 return Ok((build, notes));
