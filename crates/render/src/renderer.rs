@@ -3260,3 +3260,33 @@ mod placement_tests {
         assert!(!of(true, 4) && !of(true, 2));
     }
 }
+
+#[cfg(all(test, feature = "gpu"))]
+mod feat_tests {
+    use super::{Feat, Renderer, Scene, Targets};
+
+    /// Every set of model programs links; a rejected one is reported in the device's own words.
+    #[test]
+    fn the_model_programs_of_every_feature_set_link() {
+        let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
+        let rig = match pollster::block_on(rig) {
+            Ok(r) => r,
+            Err(e) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let device = &rig.device;
+        let t = Targets { color: wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1 };
+        let r = Renderer::new(device, t, &Scene::new(Vec::new()));
+        let mut bad = Vec::new();
+        for cut in [true, false] {
+            for sun in [2, 1, 0] {
+                let feat = Feat { cut, sun };
+                device.push_error_scope(wgpu::ErrorFilter::Validation);
+                drop(r.build_geo(device, feat));
+                if let Some(e) = pollster::block_on(device.pop_error_scope()) {
+                    bad.push(format!("{feat:?}: {e}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+}
