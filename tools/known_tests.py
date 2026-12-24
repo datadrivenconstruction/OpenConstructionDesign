@@ -182,7 +182,7 @@ def probe_times():
     for _, tree, _ in sides:
         probe_apply(tree)
         probe_floors(tree)
-    base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast"]
+    base = ["cargo", "test", "--release", "-p", "ddc-app", "--locked", "--no-fail-fast"]
     tower = ["--test", "e2e_ai_project", "--", "--nocapture", "--exact",
              "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"]
     h01 = ["--test", "app_ai_b", "--", "--nocapture", "e2e_ai_h01_tower"]
