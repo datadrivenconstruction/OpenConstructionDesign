@@ -243,7 +243,7 @@ fn a_press_the_system_takes_away_moves_nothing() {
     for lost in [Event::WindowFocused(false), cancel] {
         let mut r = Rig::new(Scheme::Pro, 1);
         let (was, undo) = (r.starts(), r.ed.undo_depth());
-        let (a, b, c) = (r.at(2.0, 2.0), r.at(2.0, 3.0), r.at(3.0, 3.6));
+        let (a, b, c) = (r.at(1.0, 2.0), r.at(1.0, 3.0), r.at(3.0, 3.6));
         r.hold(a, b);
         assert!(modify::tool(&r.ed).is_some(), "the move runs");
         r.frame(vec![lost.clone()]);
@@ -262,7 +262,7 @@ fn a_press_the_system_takes_away_moves_nothing() {
 fn a_second_finger_ends_the_drag_without_a_move() {
     let mut r = Rig::new(Scheme::Pro, 1);
     let was = r.starts();
-    let (a, b) = (r.at(2.0, 2.0), r.at(2.0, 3.0));
+    let (a, b) = (r.at(1.0, 2.0), r.at(1.0, 3.0));
     r.hold(a, b);
     assert!(modify::tool(&r.ed).is_some(), "the move runs");
     let start = egui::TouchPhase::Start;
