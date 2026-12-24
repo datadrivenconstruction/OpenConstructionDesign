@@ -85,7 +85,7 @@ const MAX_STEP: f64 = 0.25;
 /// Rows an error's message and a toast's details take at most: an error can carry a whole dump.
 pub const TEXT_ROWS: usize = 4;
 /// Rows of any other message: the longest notice of a calculation stands whole.
-pub const NOTE_ROWS: usize = 16;
+pub const NOTE_ROWS: usize = 4;
 pub const DETAIL_ROWS: usize = 3;
 
 /// Life to take off the toasts for `elapsed` seconds since the last frame, when that frame

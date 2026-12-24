@@ -23,7 +23,9 @@ use crate::editor::{OpFn, Sel};
 use crate::scene_ids::EXT_REBAR;
 use crate::shell::EditorApp;
 use crate::status::Severity;
-use crate::units::fmt_num;
+fn fmt_num(v: f64, places: usize) -> String {
+    format!("{v:.places$}")
+}
 
 fn t(key: &str) -> String {
     #[cfg(test)]
