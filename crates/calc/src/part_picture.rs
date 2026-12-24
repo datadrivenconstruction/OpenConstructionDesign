@@ -119,6 +119,11 @@ pub fn svg(a: &Answer) -> String {
             range(&r.deflection, 1e3)
         ),
     );
+    if r.endless_peak {
+        let s = "Largest stress: no finite value, it lies on a sharp inner edge or the rim of a \
+                 held side";
+        say(30.0, 72.0, "", s);
+    }
     say(840.0, 90.0, "", "Equivalent stress");
     say(840.0, 108.0, "", "MPa");
     for i in 0..=5 {

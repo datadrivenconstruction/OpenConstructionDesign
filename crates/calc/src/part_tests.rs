@@ -67,10 +67,32 @@ fn every_output_carries_the_note_and_the_range() {
     assert!(range_note().contains(&ddc_fem::solid::WIDEN.to_string()));
     assert_eq!(r.to_json()["range_note"], range_note());
     let svg = r.picture();
+    // the clamp of the bar has no finite stress: no range, no ratio, in any output
+    assert!(r.report.endless_peak && r.endless_at().is_some());
+    assert!(text.contains("stress: NO FINITE VALUE") && text.contains("not stated"));
+    assert_eq!(text.matches("(between").count(), 1, "only the movement has a range: {text}");
+    let j = r.to_json();
+    assert_eq!(j["stress_pa"]["finite"], false);
+    assert!(j["stress_pa"].get("low").is_none() && j["yield_over_stress"].is_null());
+    assert!(svg.contains("Largest stress: no finite value"));
     for word in [first, "Equivalent stress", "MPa", "times larger", "no guarantee", "engineer"] {
         assert!(svg.contains(word), "{word} is not in the picture");
     }
     assert!(svg.starts_with("<svg") && svg.ends_with("</svg>\n") && !svg.contains("NaN"));
+}
+
+#[test]
+fn a_largest_stress_with_a_finite_value_has_its_range() {
+    let (mut m, part) = bar();
+    let mech = MatMech { e: Some(69e9), nu: Some(0.33), fy: Some(200e6), ..MatMech::default() };
+    m.set_material_mech("Alloy", &mech).expect("set");
+    let mut r = answer(&m, &ask(&part)).expect("an answer");
+    r.report.endless_peak = false;
+    let (text, j) = (r.text(), r.to_json());
+    assert_eq!(text.matches("(between").count(), 3, "{text}");
+    assert!(!text.contains("NO FINITE VALUE"));
+    assert!(j["stress_pa"]["low"].is_number() && j["yield_over_stress"]["high"].is_number());
+    assert!(!r.picture().contains("no finite value"));
 }
 
 #[test]

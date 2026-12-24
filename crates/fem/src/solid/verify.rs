@@ -248,6 +248,8 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
         assert!(off < 1e-3, "drop {w}");
         let off = line(&format!("cantilever {l} mm, nu 0, deflection"), want, r.deflection.value);
         assert!(off < 1e-3, "{want}: {:?}", r.deflection);
+        let (d, near) = (r.deflection, 1e-4 * want);
+        assert!(d.lo - near <= want && want <= d.hi + near, "{want}: {d:?}");
         let fine = r.deflection.value;
         for (h, wide) in [(6.0, 0.01), (9.0, 0.02)] {
             let c = cantilever(l, 0.0, h).deflection;
@@ -355,6 +357,43 @@ fn ranges_hold_the_exact_answer_of_a_tube_under_pressure() {
         t.h = Some(size);
         let r = study(&t, &mut Ctl::default()).expect("an answer");
         within(&format!("quarter of a tube, {size} mm"), &r, (grow, vm));
+    }
+}
+
+/// Lame's hollow ball, which took no part in the choice of [`WIDEN`]: the inside grows by
+/// a p q / E ((1 - 2 nu) + (1 + nu) b^3 / (2 a^3)) with q = a^3 / (b^3 - a^3), and the equivalent
+/// stress there is 1.5 p b^3 / (b^3 - a^3). The range of the stress holds it. That of the MOVEMENT
+/// does not at every size: the whole inside moves alike, so the largest node is the one with the
+/// largest local error, which the square of the energy error does not see. Allowed there: 1.5 %.
+#[test]
+fn a_hollow_ball_keeps_its_stress_in_the_range_and_its_movement_close() {
+    let (e, nu, p, a, b): (f64, f64, f64, f64, f64) = (200e3, 0.3, 100.0, 10.0, 20.0);
+    let body = ball_eighth(a, b, 10);
+    let whole = PI / 6.0 * (b.powi(3) - a.powi(3));
+    assert!((body.volume / whole - 1.0).abs() < 0.02, "{} of {whole}", body.volume);
+    let shell = b.powi(3) - a.powi(3);
+    let q = a.powi(3) / shell;
+    let grow = a * p * q / e * ((1.0 - 2.0 * nu) + (1.0 + nu) * (b / a).powi(3) / 2.0);
+    let vm = 1.5 * p * b.powi(3) / shell;
+    let face = |p: P3| body.face_at(p).0;
+    let (m, r) = (15.0 * 0.5f64.sqrt(), a / 3f64.sqrt());
+    let sides = [[0.0, m, m], [m, 0.0, m], [m, m, 0.0]];
+    for size in [4.0, 5.0, 6.0, 8.0] {
+        let load = Load::Pressure { face: face([r; 3]), value: p };
+        let mut t = part(&body, e, nu, sides[0], vec![load]);
+        t.hold = (0..3)
+            .map(|k| Hold { face: face(sides[k]), axes: [0, 1, 2].map(|i| i == k) })
+            .collect();
+        t.h = Some(size);
+        let r = study(&t, &mut Ctl::default()).expect("an answer");
+        let case = format!("hollow ball, {size} mm");
+        for (what, r, want) in [("movement", r.deflection, grow), ("stress", r.stress, vm)] {
+            line(&format!("{case}, {what}, low end"), want, r.lo);
+            line(&format!("{case}, {what}, high end"), want, r.hi);
+        }
+        assert!(r.stress.lo <= vm && vm <= r.stress.hi, "{case}: {vm}, {:?}", r.stress);
+        let off = line(&format!("{case}, movement"), grow, r.deflection.value);
+        assert!(off < 0.015, "{case}: {grow}, {:?}", r.deflection);
     }
 }
 

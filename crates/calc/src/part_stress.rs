@@ -284,7 +284,7 @@ pub(crate) fn told(e: SolidError) -> String {
         SolidError::Pieces(_) | SolidError::Body(BodyFault::Unmerged { .. }) => format!(
             "{e}: unite them first. Model each body as a mass, select the masses and run the \
              command Union (mass.union), then ask for the new mass. Bodies that do not touch \
-             can not be calculated as one part"
+             or touch only in a point or along an edge can not be calculated as one part"
         ),
         e => e.to_string(),
     }
@@ -357,8 +357,12 @@ fn n4(x: f64) -> String {
 pub fn range_note() -> String {
     format!(
         "The ranges are an estimate of the error of the mesh, not a guarantee: the change between \
-         meshes or {WIDEN} times the estimated error, whichever is larger. The factor comes from \
-         cases with an exact solution. Errors of loads, supports and material are not in them."
+         meshes, carried on to an endlessly fine one, or {WIDEN} times the estimated error (for \
+         the movement the square of that), whichever is larger. The factor was fitted to a few \
+         simple shapes with an exact solution. In a check on another one, a hollow ball under \
+         pressure, the stress lay in its range, but the exact largest movement did not always: \
+         it was up to 0.8 % away while the range was narrower. Differences between the mesh and \
+         the round shape, and errors of loads, supports and material, are not in the ranges."
     )
 }
 
@@ -422,6 +426,12 @@ impl Values {
 }
 
 impl Answer {
+    /// Where the largest stress has no finite value, if it lies at such a place.
+    pub fn endless_at(&self) -> Option<[f64; 3]> {
+        let last = self.report.levels.last().filter(|_| self.report.endless_peak)?;
+        last.edge_stress.map(|e| e.1)
+    }
+
     pub fn text(&self) -> String {
         let (r, v) = (&self.report, &self.values);
         let all = faces(&self.body);
@@ -438,8 +448,24 @@ impl Answer {
         o.push(format!("Sum of loads: ({}, {}, {}) N", n4(f[0]), n4(f[1]), n4(f[2])));
         o.push(String::new());
         o.push(format!("Largest movement: {}", words(&r.deflection, 1e3, " mm")));
-        o.push(format!("Largest equivalent stress: {}", words(&r.stress, 1e-6, " MPa")));
-        o.push(format!("Yield stress over that stress: {}", words(&r.safety, 1.0, "")));
+        if let Some(at) = self.endless_at() {
+            o.push(format!(
+                "Largest equivalent stress: NO FINITE VALUE. It lies on a sharp inner edge or the \
+                 rim of a held side, near ({:.4}, {:.4}, {:.4}) m, where the method gives more \
+                 with every finer mesh. A real part has a radius there: model it to get a value.",
+                at[0], at[1], at[2]
+            ));
+            o.push("Yield stress over that stress: not stated, there is no such value.".into());
+            o.push(format!(
+                "Farther than {} mm from such edges the finest mesh shows up to {} MPa. This is \
+                 not the largest stress of the part.",
+                n4(r.blind * 1e3),
+                n4(r.stress.value * 1e-6)
+            ));
+        } else {
+            o.push(format!("Largest equivalent stress: {}", words(&r.stress, 1e-6, " MPa")));
+            o.push(format!("Yield stress over that stress: {}", words(&r.safety, 1.0, "")));
+        }
         o.push(range_note());
         let edge: Vec<String> =
             r.levels.iter().filter_map(|l| l.edge_stress).map(|e| n4(e.0 * 1e-6)).collect();
@@ -447,7 +473,7 @@ impl Answer {
             o.push(format!(
                 "Without the zone of {} mm along sharp inner edges and the rim of held sides: \
                  there the method has no finite stress, finer meshes only show more ({} MPa). \
-                 These numbers are no result, and the ratio above does not cover that zone.",
+                 These numbers are no result, and nothing above covers that zone.",
                 n4(r.blind * 1e3),
                 edge.join(", ")
             ));
@@ -471,6 +497,13 @@ impl Answer {
     pub fn to_json(&self) -> Value {
         let r = &self.report;
         let range = |r: &Range| json!({ "low": r.lo, "value": r.value, "high": r.hi, "settled": r.settled });
+        let (stress, safety) = match self.endless_at() {
+            Some(at) => (
+                json!({ "finite": false, "at": at, "away_from_edges": r.stress.value }),
+                Value::Null,
+            ),
+            None => (range(&r.stress), range(&r.safety)),
+        };
         let levels: Vec<Value> = r
             .levels
             .iter()
@@ -511,8 +544,8 @@ impl Answer {
             },
             "please_confirm": self.values.to_confirm(),
             "movement_m": range(&r.deflection),
-            "stress_pa": range(&r.stress),
-            "yield_over_stress": range(&r.safety),
+            "stress_pa": stress,
+            "yield_over_stress": safety,
             "zone_without_result_m": r.blind,
             "peak_without_finite_value": r.endless_peak,
             "finest_mesh_left_out": r.cut_short,

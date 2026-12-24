@@ -6,7 +6,7 @@ use std::f64::consts::TAU;
 
 use super::body::Body;
 use super::quad::Mesh;
-use super::v3::P3;
+use super::v3::{len, mul, P3};
 
 pub type Outline = Vec<[f64; 2]>;
 
@@ -97,6 +97,40 @@ pub fn prism_tris(outer: &Outline, hole: Option<&Outline>, h: f64) -> Tris {
 pub fn prism(outer: &Outline, hole: Option<&Outline>, h: f64) -> Body {
     let (x, t) = prism_tris(outer, hole, h);
     Body::new(&x, &t).expect("a closed prism")
+}
+
+/// Eighth of a hollow ball between the three planes through its middle; every round side has
+/// `n` * `n` facets.
+pub fn ball_eighth(a: f64, b: f64, n: usize) -> Body {
+    let at = |i: usize, j: usize, r: f64| {
+        let v = [n - i - j, i, j].map(|k| k as f64);
+        mul(v, r / len(v))
+    };
+    let mut p: Vec<[P3; 3]> = vec![];
+    for i in 0..n {
+        for j in 0..n - i {
+            let mut both = |q: [[usize; 2]; 3]| {
+                p.push(q.map(|[i, j]| at(i, j, b)));
+                p.push([q[0], q[2], q[1]].map(|[i, j]| at(i, j, a)));
+            };
+            both([[i, j], [i + 1, j], [i, j + 1]]);
+            if i + j + 1 < n {
+                both([[i + 1, j], [i + 1, j + 1], [i, j + 1]]);
+            }
+        }
+    }
+    for k in 0..n {
+        let rims =
+            [[[k, 0], [k + 1, 0]], [[n - k, k], [n - k - 1, k + 1]], [[0, n - k], [0, n - k - 1]]];
+        for [s, e] in rims {
+            let q = |[i, j]: [usize; 2], r: f64| at(i, j, r);
+            p.push([q(s, a), q(e, a), q(e, b)]);
+            p.push([q(s, a), q(e, b), q(s, b)]);
+        }
+    }
+    let x: Vec<P3> = p.iter().flatten().copied().collect();
+    let t: Vec<[usize; 3]> = (0..p.len()).map(|i| [3 * i, 3 * i + 1, 3 * i + 2]).collect();
+    Body::new(&x, &t).expect("a closed eighth")
 }
 
 /// Faces of [`blocks`]: x low, x high, y low, y high, z low, z high.
