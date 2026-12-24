@@ -143,6 +143,8 @@ pub struct MergeReport {
     /// Hand-placed marks of views taken from the colleague's file, and those left out.
     pub marks: usize,
     pub marks_left: usize,
+    /// Meshes this merge brought without their shared body: the peer's file does not have it.
+    pub lost_meshes: Vec<i64>,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {

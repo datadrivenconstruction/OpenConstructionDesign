@@ -52,6 +52,7 @@ const INERT: &[&str] = &[
     "gid_gen",
     "clash_item",
     "mesh",
+    "mesh_body",
     "mesh_geo",
     "mesh_proto",
     "mep_run",

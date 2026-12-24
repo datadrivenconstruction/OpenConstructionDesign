@@ -60,6 +60,8 @@ pub struct ReleaseCopyReport {
     /// Undo steps removed: the copy starts without undo history when a step touched a dropped
     /// table or column, since the earlier release could not undo it.
     pub undo_steps_cleared: i64,
+    /// Meshes left out because their shared body is missing from the file.
+    pub lost_meshes: Vec<i64>,
 }
 
 impl ReleaseCopyReport {
@@ -80,6 +82,12 @@ impl ReleaseCopyReport {
                 ),
             })
             .collect();
+        if !self.lost_meshes.is_empty() {
+            out.push(format!(
+                "mesh {} not kept: its shared body is missing from the file",
+                crate::mesh_body::id_list(&self.lost_meshes)
+            ));
+        }
         if self.undo_steps_cleared > 0 {
             out.push(format!("undo history cleared: {} steps", self.undo_steps_cleared));
         }
@@ -175,6 +183,10 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
     let have = shape(db)?;
     db.execute_batch("PRAGMA foreign_keys=OFF")?;
     let tx = db.transaction()?;
+    let (shared_steps, lost_meshes) = match target.tables.contains_key("mesh_body") {
+        true => (false, vec![]),
+        false => crate::mesh_body::expand(&tx)?,
+    };
     for (ty, name) in have.others.difference(&target.others) {
         tx.execute_batch(&format!("DROP {} IF EXISTS {}", ty.to_uppercase(), quote(name)))?;
     }
@@ -193,7 +205,9 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
     for (t, cols) in &have.tables {
         match target.tables.get(t) {
             None => {
-                let rows: i64 = tx.query_row(&format!("SELECT count(*) FROM {}", quote(t)), [], |r| r.get(0))?;
+                let n: i64 = tx.query_row(&format!("SELECT count(*) FROM {}", quote(t)), [], |r| r.get(0))?;
+                // shared bodies are written out into their meshes above: nothing of them is lost
+                let rows = if t == "mesh_body" { 0 } else { n };
                 tx.execute_batch(&format!("DROP TABLE {}", quote(t)))?;
                 dropped.push(Dropped { table: t.clone(), column: None, rows });
             }
@@ -229,7 +243,7 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         dropped.push(Dropped { table: "mass".into(), column: Some("turned form".into()), rows: n });
     }
     // an undo step that writes a dropped table or column would fail in the earlier release
-    let mut touched = n > 0;
+    let mut touched = n > 0 || shared_steps;
     for d in &dropped {
         let word = d.column.as_deref().unwrap_or(&d.table);
         let n: i64 = tx.query_row(
@@ -253,7 +267,7 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         }
     }
     tx.commit()?;
-    Ok(ReleaseCopyReport { release: rel.name.to_string(), schema: rel.schema, dropped, undo_steps_cleared })
+    Ok(ReleaseCopyReport { release: rel.name.to_string(), schema: rel.schema, dropped, undo_steps_cleared, lost_meshes })
 }
 
 #[cfg(test)]

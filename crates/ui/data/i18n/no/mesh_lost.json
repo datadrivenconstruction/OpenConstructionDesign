@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Importerte masker uten geometri i filen: {n} (maske {ids}). De vises ikke; alle andre elementer er komplette"
+}

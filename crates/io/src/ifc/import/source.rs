@@ -213,6 +213,7 @@ pub(super) fn merge_row(
     id: i64,
     mine: &RowState,
     theirs: &[(String, Sql, String)],
+    exact: Option<&(Vec<u8>, Vec<u8>)>,
 ) -> Result<Applied, Error> {
     let Some(now) = read_row(db, kind, id)? else {
         return Ok(Applied::default());
@@ -289,7 +290,14 @@ pub(super) fn merge_row(
             }
             if *d == Decision::Conflict {
                 if let Some(Sql::Blob(b)) = now.col(name) {
-                    merge.conflict_theirs(db, guid, name, &src::blob_json(b))?;
+                    // the file's own bytes, not a shared body placed: "take from file" must
+                    // give what the base holds, or the next import takes it for an edit
+                    let bytes = match (exact, name) {
+                        (Some((p, _)), "positions") => p.clone(),
+                        (Some((_, i)), "indices") => i.clone(),
+                        _ => ddc_model::mesh_body::resolve(db, b)?,
+                    };
+                    merge.conflict_theirs(db, guid, name, &src::blob_json(&bytes))?;
                 }
             }
         }

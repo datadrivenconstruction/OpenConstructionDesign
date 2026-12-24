@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Uvezene mreže bez geometrije u datoteci: {n} (mreža {ids}). Ne prikazuju se; svi ostali elementi su potpuni"
+}

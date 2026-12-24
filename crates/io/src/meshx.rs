@@ -234,7 +234,11 @@ impl MeshSet {
                 triangles: mesh.triangles.clone(),
             })
         };
-        for im in m.imported_meshes(None).map_err(e)? {
+        let (meshes, lost) = m.imported_meshes_found(None).map_err(e)?;
+        if !lost.is_empty() {
+            warns.push(ddc_model::mesh_body::lost_error(&lost).to_string());
+        }
+        for im in meshes {
             let cat = if im.category.trim().is_empty() {
                 GENERIC.to_string()
             } else {

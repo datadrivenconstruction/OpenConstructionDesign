@@ -97,36 +97,60 @@ pub fn mesh_area_volume(positions: &[u8], indices: &[u8]) -> (f64, f64) {
     (m.area(), m.volume().abs())
 }
 
-fn mesh_row(r: &rusqlite::Row) -> rusqlite::Result<ImportedMesh> {
-    let pb: Vec<u8> = r.get(4)?;
-    let ib: Vec<u8> = r.get(5)?;
-    Ok(ImportedMesh {
-        id: r.get(0)?,
+/// `Err(id)`: the shared body of that mesh is missing.
+fn mesh_row(r: &rusqlite::Row) -> rusqlite::Result<Result<ImportedMesh, i64>> {
+    let id = r.get(0)?;
+    let Some((pb, ib)) = crate::mesh_body::try_world_at(r, 4)? else {
+        return Ok(Err(id));
+    };
+    Ok(Ok(ImportedMesh {
+        id,
         level: r.get(1)?,
         category: r.get(2)?,
         name: r.get(3)?,
         mesh: decode(&pb, &ib),
-    })
+    }))
 }
 
-const MESH_SEL: &str = "SELECT id, level, category, name, positions, indices FROM mesh";
+fn mesh_sel() -> String {
+    use crate::mesh_body::{COLS, JOIN};
+    format!("SELECT m.id, m.level, m.category, m.name, m.positions, m.indices, {COLS} FROM mesh m{JOIN}")
+}
 
 impl Model {
-    /// All imported meshes (optionally of one level), by id.
+    /// All imported meshes (optionally of one level), by id. One missing shared body refuses the
+    /// whole list, naming the meshes; a view or an export uses [`Model::imported_meshes_found`].
     pub fn imported_meshes(&self, level: Option<i64>) -> Result<Vec<ImportedMesh>, Error> {
+        match self.imported_meshes_found(level)? {
+            (v, lost) if lost.is_empty() => Ok(v),
+            (_, lost) => Err(crate::mesh_body::lost_error(&lost)),
+        }
+    }
+
+    /// The imported meshes that can be read, by id, and the ids of those whose shared body is
+    /// missing from the file. The caller tells the user about the latter.
+    pub fn imported_meshes_found(&self, level: Option<i64>) -> Result<(Vec<ImportedMesh>, Vec<i64>), Error> {
         let db = self.sql();
         let mut st = db.prepare(&format!(
-            "{MESH_SEL} WHERE ?1 IS NULL OR level=?1 ORDER BY id"
+            "{} WHERE ?1 IS NULL OR m.level=?1 ORDER BY m.id",
+            mesh_sel()
         ))?;
-        let r = st.query_map([level], mesh_row)?;
-        Ok(r.collect::<Result<_, _>>()?)
+        let (mut out, mut lost) = (vec![], vec![]);
+        for r in st.query_map([level], mesh_row)? {
+            match r? {
+                Ok(m) => out.push(m),
+                Err(id) => lost.push(id),
+            }
+        }
+        Ok((out, lost))
     }
 
     pub fn imported_mesh(&self, id: i64) -> Result<ImportedMesh, Error> {
         self.sql()
-            .query_row(&format!("{MESH_SEL} WHERE id=?1"), [id], mesh_row)
+            .query_row(&format!("{} WHERE m.id=?1", mesh_sel()), [id], mesh_row)
             .optional()?
-            .ok_or_else(|| Error::Invalid(format!("no such mesh {id}")))
+            .ok_or_else(|| Error::Invalid(format!("no such mesh {id}")))?
+            .map_err(|id| crate::mesh_body::lost_error(&[id]))
     }
 
     /// Properties of a row (`kind` = table name): (key, value, unit) by key.
@@ -227,16 +251,16 @@ impl Model {
         })
     }
 
-    /// Moves an imported mesh by `d`; undoable (journals the inverse shift, not the body).
+    /// Moves an imported mesh by `d`; undoable (the journal holds no copy of the body).
     pub fn move_mesh(&mut self, id: i64, d: (f64, f64, f64)) -> Result<(), Error> {
         if ![d.0, d.1, d.2].iter().all(|v| v.is_finite()) {
             return Err(Error::Invalid("mesh move: not finite".into()));
         }
         const I: [[f64; 2]; 2] = [[1.0, 0.0], [0.0, 1.0]];
         self.op("mesh_move", |db| {
+            let inv = crate::meshes::move_inverse(db, id, I, (d.0, d.1), d.2)?;
             crate::meshes::xf_mesh(db, id, I, (d.0, d.1), d.2)?;
-            let (sql, args) = crate::meshes::xf_inverse(id, I, (d.0, d.1), d.2)?;
-            Ok(((), id, Inv::default().sql(&sql, args)))
+            Ok(((), id, inv))
         })
     }
 }

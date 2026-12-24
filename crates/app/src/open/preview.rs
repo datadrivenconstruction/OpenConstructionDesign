@@ -60,14 +60,17 @@ pub fn blob_boxes(db: &Connection, limit: i64) -> Vec<[f64; 4]> {
     if !exists(db, "mesh") {
         return vec![];
     }
-    let Ok(mut st) = db.prepare("SELECT positions FROM mesh LIMIT ?1") else {
+    let (cols, join) = ddc_model::mesh_body::sel(db);
+    let sql = format!("SELECT m.positions, m.indices, {cols} FROM mesh m{join} LIMIT ?1");
+    let Ok(mut st) = db.prepare(&sql) else {
         return vec![];
     };
-    let rows = st.query_map([limit], |r| r.get::<_, Vec<u8>>(0));
+    let rows = st.query_map([limit], |r| ddc_model::mesh_body::try_world_at(r, 0));
     let Ok(rows) = rows else {
         return vec![];
     };
-    let v = rows.flatten().filter_map(|b| blob_box(&b)).collect();
+    // a mesh without its shared body has no box; opening the project names it
+    let v = rows.flatten().flatten().filter_map(|b| blob_box(&b.0)).collect();
     v
 }
 

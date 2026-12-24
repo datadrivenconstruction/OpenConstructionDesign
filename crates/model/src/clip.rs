@@ -1516,6 +1516,10 @@ fn read_table(db: &Connection, s: &Spec, set: &IdSet, o: SnapOpts) -> Result<Cli
             }
         }
     }
+    if s.t == "mesh" {
+        // a paste may land in another file: carry world blobs, never a token of this file's body
+        crate::mesh_body::resolve_values(db, &cols, &mut rows)?;
+    }
     Ok(ClipRows { cols, rows })
 }
 
@@ -1561,8 +1565,24 @@ pub(crate) fn snapshot_except(
             }
         }
     }
+    let mut set = closure(db, all.as_slice(), o, except)?;
+    // a mesh without its shared body stays out and is listed as unsupported: a cut keeps it
+    let gone: Vec<i64> = match set.get("mesh") {
+        Some(s) if !s.is_empty() => {
+            crate::mesh_body::lost(db)?.into_iter().filter(|id| s.contains(id)).collect()
+        }
+        _ => vec![],
+    };
+    if !gone.is_empty() {
+        if let Some(s) = set.get_mut("mesh") {
+            s.retain(|id| !gone.contains(id));
+        }
+        all.retain(|(k, id)| !(*k == "mesh" && gone.contains(id)));
+        if all.is_empty() {
+            return Err(crate::mesh_body::lost_error(&gone));
+        }
+    }
     let items = all.as_slice();
-    let set = closure(db, items, o, except)?;
     let mut clip = Clip {
         project: project_token(db)?,
         roots: items.iter().map(|(k, i)| ((*k).to_string(), *i)).collect(),
@@ -1570,6 +1590,7 @@ pub(crate) fn snapshot_except(
         unsupported: unknown
             .iter()
             .map(|(k, i)| ((*k).to_string(), *i))
+            .chain(gone.iter().map(|i| ("mesh".to_string(), *i)))
             .collect(),
         ..Default::default()
     };
@@ -3401,6 +3422,10 @@ impl Model {
                         }
                     }
                 }
+            }
+            // only a mesh that lost its shared body is ever unsupported as a mesh
+            for (t, id) in clip.unsupported.iter().filter(|x| x.0 == "mesh") {
+                all.skipped.push((t.clone(), *id, "its shared body is missing from the file".into()));
             }
             if all.created.is_empty() {
                 return Err(levels::nothing_placed(clip, &all));

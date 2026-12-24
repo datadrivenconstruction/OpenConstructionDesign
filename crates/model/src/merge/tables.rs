@@ -130,6 +130,7 @@ pub(crate) fn skipped(n: &str) -> bool {
                 | "measure_ref"
                 | "join_cache"
                 | "mass_cache"
+                | "mesh_body"
                 | "mesh_proto"
                 | "mesh_geo"
                 | "solid_cut"

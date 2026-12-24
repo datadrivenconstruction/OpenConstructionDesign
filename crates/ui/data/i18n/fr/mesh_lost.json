@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Maillages importés sans géométrie dans le fichier : {n} (maillage {ids}). Ils ne sont pas affichés ; tous les autres éléments sont complets"
+}

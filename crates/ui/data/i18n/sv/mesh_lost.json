@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Importerade nät utan geometri i filen: {n} (nät {ids}). De visas inte; alla andra element är kompletta"
+}

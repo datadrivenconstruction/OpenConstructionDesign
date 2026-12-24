@@ -143,6 +143,8 @@ struct Linker<'a> {
     unstated: bool,
     /// Rows whose phases changed both in the file and here: the local ones stay.
     phases_kept: usize,
+    /// The file's geometry bytes of the mesh whose row just took a token.
+    exact: Option<(Vec<u8>, Vec<u8>)>,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -223,6 +225,31 @@ impl<'a> Linker<'a> {
         Ok(Some(id))
     }
 
+    /// Writes the link of `guid`. A link that is there keeps its rowid (content sums read it),
+    /// and a changed one comes back with the undo of the import.
+    fn put_ref(&mut self, guid: &str, kind: &str, id: i64) -> Result<(), Error> {
+        let old: Option<(i64, String, i64)> = self
+            .db
+            .prepare_cached("SELECT rowid, kind, ref FROM ext_ref WHERE source=?1 AND guid=?2")?
+            .query_row(params![self.source, guid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        match old {
+            Some((_, k, r)) if k == kind && r == id => {}
+            Some((row, ..)) => {
+                self.snaps.save(self.db, "ext_ref", "rowid", row)?;
+                exec(self.db, "UPDATE ext_ref SET kind=?2, ref=?3 WHERE rowid=?1", params![row, kind, id])?;
+            }
+            None => {
+                exec(
+                    self.db,
+                    "INSERT INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
+                    params![self.source, guid, kind, id],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     /// Links plan element (kind, index) to row `id` without data (levels, door/window fillers).
     fn link_only(&mut self, kind: &'static str, index: usize, id: i64) -> Result<(), Error> {
         let Some((guid, _)) = self.elems.get(&(kind, index)).copied() else {
@@ -232,12 +259,7 @@ impl<'a> Linker<'a> {
             return Ok(());
         }
         self.seen.insert(guid.to_string());
-        exec(
-            self.db,
-            "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
-            params![self.source, guid, kind, id],
-        )?;
-        Ok(())
+        self.put_ref(guid, kind, id)
     }
 
     /// Row the user made from this element's imported mesh (a native element converted from
@@ -395,6 +417,7 @@ impl<'a> Linker<'a> {
                     id,
                     &mine,
                     &theirs,
+                    self.exact.as_ref().filter(|_| kind == "mesh"),
                 )?;
                 if kind == "railing" && self.merge.policy.delete_removed {
                     let (src, seen) = (&self.source, &self.seen);
@@ -449,11 +472,7 @@ impl<'a> Linker<'a> {
                     }
                     _ => {
                         if !guid.is_empty() {
-                            exec(
-                                db,
-                                "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
-                                params![self.source, guid, kind, id],
-                            )?;
+                            self.put_ref(guid, kind, id)?;
                             isrc::merge_added(db, &mut self.merge, guid, kind, id, &theirs)?;
                         }
                     }
@@ -988,6 +1007,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         rest,
         unstated: super::phasing::leaves_unstated(pl),
         phases_kept: 0,
+        exact: None,
     };
 
     let mut lv = vec![];
@@ -1023,11 +1043,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     ] {
         if !g.is_empty() {
             lk.seen.insert(g.clone());
-            exec(
-                db,
-                "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,0)",
-                params![lk.source, g, kind],
-            )?;
+            lk.put_ref(g, kind, 0)?;
         }
     }
     crate::ifc::foreign::store(db, &lk.source, &pl.foreign)?;
@@ -1409,10 +1425,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 // the system keeps its GlobalId in the next export
                 if super::super::step::is_global_id(&m.system_guid) {
                     lk.seen.insert(m.system_guid.clone());
-                    db.execute(
-                        "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'mep_system',?3)",
-                        params![lk.source, m.system_guid, s],
-                    )?;
+                    lk.put_ref(&m.system_guid, "mep_system", s)?;
                 }
                 systems.insert(&m.system, s);
                 s
@@ -1664,35 +1677,54 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     crate::ifc::laps::mark("c_roofs_solids");
+    let mut bodies = ddc_model::mesh_body::Bodies::default();
     for (k, m) in pl.meshes.iter().enumerate() {
         // converted or merged by the user: refresh data, never re-insert the mesh
         if let Some((t, id)) = lk.kept("mesh", k)? {
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
-        // spooled geometry is read one mesh at a time: only this row's bytes are in memory
-        let (pb, ib) = match (m.spooled, pl.spool.as_deref()) {
-            (Some(i), Some(sp)) => sp
-                .read(i)
-                .map_err(|e| Error::Invalid(format!("mesh spool: {e}")))?,
-            (Some(i), None) => return Err(Error::Invalid(format!("mesh {i}: spool missing"))),
-            (None, _) => {
-                let mut pb = Vec::with_capacity(m.positions.len() * 24);
-                for p in &m.positions {
-                    for c in p {
-                        pb.extend_from_slice(&c.to_le_bytes());
-                    }
-                }
-                (pb, m.indices.iter().flat_map(|i| i.to_le_bytes()).collect())
+        // spooled geometry is read one mesh at a time: only this row's data is in memory
+        let spooled;
+        let (world, indices): (&[[f64; 3]], &[u32]) = match (m.spooled, pl.spool.as_deref()) {
+            (Some(i), Some(sp)) => {
+                let (pb, ib) = sp.read(i).map_err(|e| Error::Invalid(format!("mesh spool: {e}")))?;
+                let f = |c: &[u8]| f64::from_le_bytes(c.try_into().unwrap_or([0; 8]));
+                let world: Vec<[f64; 3]> = pb
+                    .chunks_exact(24)
+                    .map(|c| [f(&c[0..8]), f(&c[8..16]), f(&c[16..24])])
+                    .collect();
+                let indices: Vec<u32> = ib
+                    .chunks_exact(4)
+                    .map(|c| u32::from_le_bytes(c.try_into().unwrap_or([0; 4])))
+                    .collect();
+                spooled = (world, indices);
+                (&spooled.0, &spooled.1)
             }
+            (Some(i), None) => return Err(Error::Invalid(format!("mesh {i}: spool missing"))),
+            (None, _) => (&m.positions, &m.indices),
         };
+        // repeated shapes are stored once: their rows hold tokens of a placed body
+        let hint = m.map.map(|(_, xf)| xf);
+        let key = m.map.map(|(id, _)| u64::from(id));
+        let (pb, ib) = bodies.values(db, key, hint.as_ref(), world, indices)?;
+        lk.exact = ddc_model::mesh_body::is_shared(&pb).then(|| {
+            (
+                world.iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                indices.iter().flat_map(|i| i.to_le_bytes()).collect(),
+            )
+        });
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
+                let (pb, ib, new) = ddc_model::mesh_body::keep_form(db, id, pb, ib)?;
                 exec(
                     db,
                     "UPDATE mesh SET level=?2,category=?3,name=?4,positions=?5,indices=?6 WHERE id=?1",
                     params![id, lv[m.level], m.category, m.name, pb, ib],
                 )?;
+                if new {
+                    bodies.wrote(id);
+                }
                 id
             }
             None => {
@@ -1701,13 +1733,18 @@ pub(in crate::ifc) fn commit_with_ctl(
                     "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,?3,?4,?5)",
                     params![lv[m.level], m.category, m.name, pb, ib],
                 )?;
-                db.last_insert_rowid()
+                let id = db.last_insert_rowid();
+                bodies.wrote(id);
+                id
             }
         };
         lk.done("mesh", k, id)?;
         if let Some(mat) = m.material.as_deref() {
             mesh_material(db, &mut *lk.snaps, id, mat)?;
         }
+    }
+    if bodies.refs > 0 {
+        ddc_model::mesh_body::claim_reader(db)?;
     }
     crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {
@@ -1899,10 +1936,7 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
         }
         if super::super::step::is_global_id(&z.guid) {
             lk.seen.insert(z.guid.clone());
-            db.execute(
-                "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'zone',?3)",
-                params![lk.source, z.guid, id],
-            )?;
+            lk.put_ref(&z.guid, "zone", id)?;
         }
     }
     Ok(())

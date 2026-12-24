@@ -137,3 +137,48 @@ fn book_with_meshes_reads_back_without_refusals() {
     let rep = import_xlsx_with(&mut m, &p, o).unwrap();
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
 }
+
+/// The queries join the bodies as `mesh_body::JOIN` does, and a mesh on a shared body gives the
+/// same triangles, area and volume as one with its own bytes.
+#[test]
+fn a_shared_mesh_has_the_row_and_the_totals_of_a_plain_one() {
+    use ddc_model::mesh_body::{is_shared, Bodies, IDX_BYTES, JOIN};
+    let sheet = PARAM_SHEETS.iter().find(|s| s.sheet == MESHES).unwrap().sql;
+    let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").replace(", ", ",");
+    for sql in [sheet, super::export::SUMMARY_SQL] {
+        assert!(flat(sql).contains(&flat(JOIN)), "{sql}");
+    }
+    assert!(flat(sheet).contains(&flat(IDX_BYTES)));
+
+    let m = model();
+    let c = cube(2.0);
+    let world: Vec<[f64; 3]> = c.positions.iter().map(|p| [p.x + 5.0, p.y, p.z]).collect();
+    let idx: Vec<u32> = c.triangles.iter().flatten().copied().collect();
+    let mut bodies = Bodies::default();
+    let (pb, ib) = bodies.values(m.sql(), None, None, &world, &idx).unwrap();
+    m.sql()
+        .execute(
+            "INSERT INTO mesh(level,category,name,positions,indices) \
+             SELECT level,category,name,?1,?2 FROM mesh",
+            rusqlite::params![pb, ib],
+        )
+        .unwrap();
+    let id = m.sql().last_insert_rowid();
+    bodies.wrote(id);
+    // the second copy of the shape puts the row on a shared body
+    bodies.values(m.sql(), None, None, &world, &idx).unwrap();
+    let (pb, ib): (Vec<u8>, Vec<u8>) = m
+        .sql()
+        .query_row("SELECT positions, indices FROM mesh WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert!(is_shared(&pb) && is_shared(&ib));
+    let p = tmp("mesh_sheet_shared");
+    export_xlsx(&m, &p).unwrap();
+    let r = rows(&p, "Meshes");
+    assert_eq!(r.len(), 3, "{r:?}");
+    for k in ["triangles", "area", "volume"] {
+        let at = r[0].iter().position(|h| h.starts_with(k)).unwrap();
+        assert!((num(&r[1][at]) - num(&r[2][at])).abs() < 1e-6, "{k}: {r:?}");
+        assert!(num(&r[2][at]) > 0.0, "{k}");
+    }
+}

@@ -899,10 +899,13 @@ pub(crate) fn apply(
             }
             n
         } else if let (Target::Mesh(m), true) = (t, crate::meshes::exact_inverse(xf.m)) {
-            // the body is not snapshot: undo re-applies the inverse transform; a turn off the
-            // axes does not round-trip exactly, so it snapshots the body instead
-            let (sql, args) = crate::meshes::xf_inverse(m, xf.m, xf.t, 0.0)?;
-            s.push_front(&sql, args);
+            // no copy of the body where the inverse gives the same bytes back
+            if crate::meshes::compact_inverse(db, m, xf.m, xf.t, 0.0)? {
+                let (sql, args) = crate::meshes::xf_inverse(m, xf.m, xf.t, 0.0)?;
+                s.push_front(&sql, args);
+            } else {
+                save(db, s, t)?;
+            }
             id0
         } else {
             save(db, s, t)?;
