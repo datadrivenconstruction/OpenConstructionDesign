@@ -77,9 +77,11 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Drawings, sheets and units
 - A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
+- Sheets of an existing project can look different when a set is made again: in sections, room names keep off the stairs, and a sheet of sections and elevations that was less than half filled can take a larger scale, such as 1:50 instead of 1:100, when you did not set the scale.
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done. Planning a set is faster.
 - Sheets of a drawing set now follow edits made on other storeys.
 - The project keeps its display units, metric or feet and inches, and the editor, sheets, DWG and the command line follow them. A US sheet standard with ANSI and ARCH papers is in the sheet dialogs.
+- **Number fields read numbers the way the interface language writes them.** In German, Italian, Spanish, Dutch and other languages that write 1.234,5, a typed 1.200 mm could be stored as 1.2 mm and 1,125 as 1125; it is now 1200 and 1.125. Values saved earlier are not altered, so please check sizes typed this way. The command line, expressions, family values, filters and imported workbooks read numbers as before: there 1.200 still means 1.2.
 - XLSX export can be limited to roofs, stairs and grids as well.
 - Files that already exist are kept when the assistant delivers documents: the new file gets a free name, unless you tick Replace.
 
@@ -106,6 +108,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it says what is wrong and what to do.
 - `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed and follows a renewed token.
 - A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.
+- A heavy call of the assistant, such as connecting many steel members, runs to its end again, as in 2.1.0, and Cancel during a call always takes back what that call put into the draft.
 - With the compact tool list (`--compact` or `?tools=compact`) connected AI programs can send up to 50 independent calls in one request. Connected AI programs can also write the sheets as PDF and an .xlsx without replacing files, set the display units, and offer to save the project; saving waits for your click.
 - Queries on large imported models filter by the properties of the file and by IFC GlobalId, and can show and colour what they find.
 - A long answer of a tool is shortened so that it stays readable for the AI.
