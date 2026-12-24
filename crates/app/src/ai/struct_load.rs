@@ -2438,7 +2438,7 @@ mod tests {
             material: "Concrete".into(),
             thickness: 0.2,
         };
-        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let st = m.add_slab_type(&format!("S 200 {level} {x:?} {y:?}"), &[layer]).unwrap();
         let outer = vec![(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])];
         m.add_slab(&SlabSpec {
             level,
