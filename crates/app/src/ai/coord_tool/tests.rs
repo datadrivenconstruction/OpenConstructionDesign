@@ -106,6 +106,8 @@ fn saved_groups_are_listed_and_a_review_waits_for_save() {
     // the person who saved decided; the assistant is named beside as the drafter
     assert_eq!(after.by, "Kim (pure)");
     // the check was run again and the clash is gone: nothing is written, and the count says so
+    // (an accepted clash stays accepted when it is not found, so it is reopened first)
+    ed.model.coord_accept("walls", &draft.pairs, false, "Kim", "").unwrap();
     ed.model.coord_store("walls", vec![], &[HOST.to_string()].into_iter().collect()).unwrap();
     assert_eq!(draft.save(&ed.model, "Kim").unwrap(), 0);
 }

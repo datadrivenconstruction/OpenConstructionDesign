@@ -316,6 +316,9 @@ fn set_row_fields(
     if !edits.is_empty() {
         m.apply_edits(&edits)?;
     }
+    if cat == Cat::Room && run.slots.values().any(|&v| v == (Cat::Room, id)) {
+        crate::level_follow::unmark_new(&m.db, id)?;
+    }
     run.receipt.changed.push(Ref::id(receipt_cat(cat, &s.own), id));
     Ok(())
 }

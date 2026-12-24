@@ -1497,14 +1497,14 @@ fn set_loads() -> Schema {
         ("action", desc("set: put or change the load on every element of target; delete: take loads off", enum_(&["set", "delete"]))),
         ("kind", opt(desc("area: slabs; line: walls, beams, braces; point: beams, braces", enum_(&["area", "line", "point"])))),
         ("value", opt(desc("Downward and above zero, in unit; the person's own, else give assumption", num()))),
-        ("unit", opt(enum_(&["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"]))),
+        ("unit", opt(desc("Unit of value: area kN/m2 or psf; line kN/m or plf; point kN or lbf", enum_(&["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"])))),
         ("case", opt(desc("Load case name; delete: every case when left out", str_max(80)))),
         ("category", opt(desc("Needed when the case is new", enum_(&[
             "permanent", "imposed_residential", "imposed_office", "imposed_assembly", "imposed_storage",
             "imposed_roof", "imposed_shopping", "imposed_traffic", "snow",
         ])))),
         ("from", opt(desc("line: metres from the start; with to; the whole length when both are left out", num()))),
-        ("to", opt(num())),
+        ("to", opt(desc("line: metres from the start where the load ends; with from", num()))),
         ("at", opt(desc("point: metres from the start", num()))),
         ("assumption", opt(desc("Only for a value you assume yourself: what it rests on, truthfully", str_max(200)))),
         ("add_on_top", opt(desc("set: write also where a filter load of the same case already acts; only when the person wants both", bool_()))),
@@ -1514,7 +1514,7 @@ fn set_loads() -> Schema {
 fn list_loads() -> Schema {
     obj(vec![
         ("elements", opt(desc("Refs such as floor:3 or wall:7; every element when left out", arr_max(str_(), 500)))),
-        ("case", opt(str_max(80))),
+        ("case", opt(desc("Only this load case, by name; every case when left out", str_max(80)))),
     ])
 }
 
@@ -3416,14 +3416,14 @@ static CATALOG: &[ToolSpec] = &[
     read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
     read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.", model_summary),
-    read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(3),
-    read("schedule", "Tabular schedule of a category.", schedule),
-    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(2),
+    read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(4),
+    read("schedule", "Tabular schedule of a category.", schedule).at_version(2),
+    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(3),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
     read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(3),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
-    read("clash", "Find clashes between two groups of elements, also across linked models.", clash).at_version(2),
+    read("clash", "Find clashes between two groups of elements, also across linked models.", clash).at_version(3),
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
@@ -3487,7 +3487,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("apply_fix", "Plan: apply the fixes of check findings or of a clash group.", apply_fix).with_effect(Effect::Overwrites).at_version(3),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
     read("list_clashes", "Saved clash tests and the groups of one: status, person and comments. The model is not changed.", list_clashes),
-    propose("review_clashes", "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.", review_clashes),
+    propose("review_clashes", "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.", review_clashes).with_effect(Effect::Overwrites),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue).at_version(2),
     propose("edit_wall_type", "Plan: add, remove or resize one layer of a wall type. Placed walls of the type keep their core centre or exterior face; the reply counts them.", edit_wall_type),
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
@@ -3511,7 +3511,7 @@ static CATALOG: &[ToolSpec] = &[
     read("pointcloud_place", "Move, rotate or recolor one point cloud. The model is not changed.", pointcloud_place).as_kind(Kind::View),
     read("pointcloud_toggle", "Show or hide one point cloud, or every cloud when none is named. The model is not changed.", pointcloud_toggle).as_kind(Kind::View),
     read("pointcloud_deviation", "How far the visible scan is from model elements (the target, else every element): points measured, share within tolerance, mean, median, p95, max in mm; colors the cloud by distance in 3D unless color is false. The model is not changed.", pointcloud_deviation).as_kind(Kind::View),
-    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule),
+    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule).at_version(2),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
     propose(
@@ -3524,7 +3524,7 @@ static CATALOG: &[ToolSpec] = &[
     )
     .at_version(3),
     // modify tools: the same model calls as the ribbon's Modify tab, one plan item each
-    propose("move_elements", "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.", move_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("move_elements", "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.", move_elements).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("copy_elements", "Plan: copy a target once per offset in metres. `created` lists the copies.", copy_elements).plan_item().at_version(3),
     propose("rotate_elements", "Plan: rotate a target about a centre, degrees counter-clockwise; copy keeps the original.", rotate_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("mirror_elements", "Plan: mirror a target about the axis through two points; copy keeps the original.", mirror_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -4120,6 +4120,8 @@ mod tests {
             "discard_option",
             "apply_fix",
             "define_rule",
+            // a review replaces the saved status and person of a clash group
+            "review_clashes",
             // an undo removes what the step added; a redo brings it back
             "undo_step",
             "redo_step",
@@ -4146,6 +4148,8 @@ mod tests {
             "rename_view",
             "convert_meshes",
             "set_value_source",
+            // a load change replaces or removes what an element carried
+            "set_loads",
             // a sized member gets another section
             "size_members",
             // a material change replaces the look of what is there
@@ -4264,6 +4268,7 @@ mod tests {
         "panel_schedule",
         "get_context",
         "list_levels",
+        "list_clashes",
         "list_loads",
         "list_materials",
         "list_types",
