@@ -605,7 +605,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         edges: style.has_edges() && (lines || edges_now),
         contour: style.has_edges(),
         // not tied to the rung: the joints must not come and go with the motion level
-        id_edges: style.has_edges(),
+        id_edges: false,
         realistic: style == VisualStyle::Realistic && lim.realistic,
         textures: style == VisualStyle::Realistic && lim.realistic && b.textures,
         materials: r.materials,
