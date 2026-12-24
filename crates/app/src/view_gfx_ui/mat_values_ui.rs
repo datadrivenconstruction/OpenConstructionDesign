@@ -310,14 +310,16 @@ mod tests {
     fn a_long_source_is_shown_whole() {
         let ctx = ddc_ui::theme::headless_ctx();
         ctx.set_fonts(ddc_ui::theme::font_definitions());
+        // a panel takes its whole window: the window is as wide as the card
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 900.0));
         let height = |text: &str| {
             let (mut text, mut h) = (text.to_string(), 0.0);
             for _ in 0..2 {
-                let _ = ctx.run(egui::RawInput::default(), |c| {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(input, |c| {
                     egui::CentralPanel::default().show(c, |ui| {
-                        ui.set_max_width(400.0);
                         let r = source_field(ui, &mut text);
-                        assert!(r.rect.width() <= 400.5, "{}", r.rect.width());
+                        assert!(screen.contains_rect(r.rect), "{:?}", r.rect);
                         h = r.rect.height();
                     });
                 });
