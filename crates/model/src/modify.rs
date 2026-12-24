@@ -12,7 +12,6 @@ use std::collections::HashMap;
 
 use crate::annot::{parse_ref, refs_text};
 use crate::ops::{Inv, Snapshots};
-use crate::wall_near::{Around, Axis};
 use crate::walls::{parse_top_profile, split_in, top_profile_text};
 use crate::{DimRef, Error, Model};
 
@@ -1613,21 +1612,6 @@ struct JoinedEnd {
 /// Ends of unmoved straight walls on a moved straight wall: they follow it, as in the joins of
 /// the plan. A pinned wall and an end whose join is not allowed stay where they are.
 fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> {
-    joined_ends_among(db, ts, |level, h, _, _| {
-        let mut q = db.prepare_cached("SELECT id,ax,ay,bx,by FROM wall WHERE level=?1 AND id<>?2 AND abs(bulge)<1e-9")?;
-        let rows = q
-            .query_map(params![level, h], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))?
-            .collect::<Result<_, _>>()?;
-        Ok(rows)
-    })
-}
-
-/// [`joined_ends`] among the straight walls that `others(level, wall, a, b)` gives for a moved wall.
-fn joined_ends_among(
-    db: &Connection,
-    ts: &[Target],
-    others: impl Fn(i64, i64, P, P) -> Result<Vec<Axis>, Error>,
-) -> Result<Vec<JoinedEnd>, Error> {
     let moved: Vec<i64> = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).collect();
     if moved.is_empty() {
         return Ok(vec![]);
@@ -1652,7 +1636,11 @@ fn joined_ends_among(
         if bulge.abs() > 1e-9 || len(sub(b, a)) < 1e-9 {
             continue;
         }
-        for (n, na, nb) in others(level, h, a, b)? {
+        let mut q = db.prepare_cached("SELECT id,ax,ay,bx,by FROM wall WHERE level=?1 AND id<>?2 AND abs(bulge)<1e-9")?;
+        let rows: Vec<(i64, P, P)> = q
+            .query_map(params![level, h], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))?
+            .collect::<Result<_, _>>()?;
+        for (n, na, nb) in rows {
             if moved.contains(&n) {
                 continue;
             }
@@ -1960,124 +1948,19 @@ fn blocked(db: &Connection, wall: i64, na: P, nb: P) -> Result<Option<Stayed>, E
 /// A free straight neighbour at a pulled corner keeps its direction: its line goes through the new
 /// corner (walls joined to it follow as for a move) and its end is lengthened or shortened there.
 /// The second half of a wall running through the node never moves.
-fn plan_reshape(m: &Model, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<Reshape, Error> {
-    wall_row(&m.db, id)?;
-    let walls = m.walls_around(id)?;
-    let mut fixed = std::collections::BTreeSet::new();
-    loop {
-        let mut out = plan_with((&m.db, &walls), id, a, b, &fixed)?;
-        // a wall that is named stays whole: planned again without moving it by its other end
-        let torn: Vec<i64> = out.stayed.iter().map(|x| x.0).filter(|w| out.axes.iter().any(|x| x.0 == *w)).collect();
-        if torn.is_empty() {
-            // a wall between both corners is named once, with the first reason
-            let mut seen = std::collections::HashSet::new();
-            out.stayed.retain(|x| seen.insert(x.0));
-            return Ok(out);
-        }
-        fixed.extend(torn);
-    }
-}
-
-fn put_axes(axes: &[(i64, P, P)], plan: &[(i64, P, P)]) -> Vec<(i64, P, P)> {
-    let mut next = axes.to_vec();
-    for x in plan {
-        match next.iter_mut().find(|y| y.0 == x.0) {
-            Some(y) => *y = *x,
-            None => next.push(*x),
-        }
-    }
-    next
-}
-
-/// The rules for every wall that follows a pull, checked on the whole plan `next` (the pulled wall
-/// first) before the walls of `plan` are taken into it: none of `fixed` moves, no wall turns back
-/// on itself, none comes off the body of a wall that stays, and a door or a hosted element keeps
-/// its side of every wall that ends on its host.
-fn may_follow(
-    (db, walls): (&Connection, &Around),
-    next: &[Axis],
-    plan: &[Axis],
-    fixed: &std::collections::BTreeSet<i64>,
-) -> Result<bool, Error> {
-    if plan.iter().any(|x| fixed.contains(&x.0)) {
-        return Ok(false);
-    }
-    let new = |id: i64| next.iter().find(|x| x.0 == id).copied();
-    let near = |p: P, w: &Axis| seg_dist(p, w.1, w.2) <= JOIN_TOL;
-    let corner = |p: P, w: &Axis| len(sub(p, w.1)) <= JOIN_TOL || len(sub(p, w.2)) <= JOIN_TOL;
-    let ends = |w: &Axis, n: &Axis| [(w.1, n.1), (w.2, n.2)];
-    let moved: Vec<Axis> = next.iter().filter_map(|x| walls.wall(x.0)).collect();
-    for w in moved.iter().filter(|w| plan.iter().any(|x| x.0 == w.0)) {
-        let Some(n) = new(w.0) else { continue };
-        if len(sub(n.2, n.1)) < 1e-3 || dot(sub(n.2, n.1), sub(w.2, w.1)) <= 0.0 {
-            return Ok(false);
-        }
-        for (was, now) in ends(w, &n) {
-            let stood = walls.all(was, was).iter().any(|o| o.0 != w.0 && new(o.0).is_none() && near(was, o) && !corner(was, o));
-            if stood && !walls.planned(next, now, now).iter().any(|o| o.0 != w.0 && near(now, o)) {
-                return Ok(false);
-            }
-        }
-    }
-    // a host that moves with every wall on it, a host that stays with the walls that move on it
-    let mut hosts: Vec<(Axis, Vec<Axis>)> = vec![];
-    for w in &moved {
-        hosts.push((*w, walls.all(w.1, w.2)));
-        for p in [w.1, w.2] {
-            for h in walls.all(p, p) {
-                if new(h.0).is_none() && !hosts.iter().any(|x| x.0 .0 == h.0) {
-                    hosts.push((h, moved.clone()));
-                }
-            }
-        }
-    }
-    for (h, others) in &hosts {
-        let host = new(h.0).unwrap_or(*h);
-        let pulled = next.first().is_some_and(|x| x.0 == h.0);
-        // doors of the pulled wall keep their distance from its start, so they go with the start
-        if len(sub(host.2, host.1)) < 1e-3 || pulled && len(sub(host.1, h.1)) > 1e-9 {
-            continue;
-        }
-        let (u, v) = (unit(sub(h.2, h.1)), unit(sub(host.2, host.1)));
-        let mut feet: Vec<(f64, f64)> = vec![];
-        for o in others.iter().filter(|o| o.0 != h.0) {
-            for (was, now) in ends(o, &new(o.0).unwrap_or(*o)) {
-                if near(was, h) && near(now, &host) {
-                    feet.push((dot(sub(was, h.1), u), dot(sub(now, host.1), v)));
-                }
-            }
-        }
-        if feet.is_empty() {
-            continue;
-        }
-        // doors and hosted elements of the other walls keep their place on the plan
-        let shift = if pulled { 0.0 } else { dot(sub(host.1, h.1), u) };
-        let mut st = db.prepare_cached(
-            "SELECT along, along+width FROM opening WHERE wall=?1 UNION ALL SELECT x, x FROM comp WHERE host_wall=?1",
-        )?;
-        let held: Vec<(f64, f64)> = st.query_map([h.0], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
-        for (s, e) in held {
-            let crossed = |&(was, now): &(f64, f64)| {
-                // a wall that ends right at an element is on neither side of it
-                let at = e - s <= JOIN_TOL && (was - s).abs() <= JOIN_TOL;
-                !at && (was <= s + JOIN_TOL && now > s - shift + JOIN_TOL || was >= e - JOIN_TOL && now < e - shift - JOIN_TOL)
-            };
-            if feet.iter().any(crossed) {
-                return Ok(false);
-            }
-        }
-    }
-    Ok(true)
-}
-
-fn plan_with(
-    (db, walls): (&Connection, &Around),
-    id: i64,
-    a: (f64, f64),
-    b: (f64, f64),
-    fixed: &std::collections::BTreeSet<i64>,
-) -> Result<Reshape, Error> {
+fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<Reshape, Error> {
     let w = wall_row(db, id)?;
+    let mut st = db.prepare(
+        "SELECT id,ax,ay,bx,by,bulge FROM wall WHERE id<>?1 AND level=(SELECT level FROM wall WHERE id=?1) ORDER BY id",
+    )?;
+    let others: Vec<(i64, P, P, f64)> = st
+        .query_map([id], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?)))?
+        .collect::<Result<_, _>>()?;
+    let straight: Vec<(i64, P, P)> = others
+        .into_iter()
+        .filter(|o| o.3.abs() < 1e-9 && len(sub(o.2, o.1)) > 1e-9)
+        .map(|o| (o.0, o.1, o.2))
+        .collect();
     let at = |p: P, q: P| len(sub(p, q)) <= JOIN_TOL;
     let mut out = Reshape { axes: vec![(id, a, b)], stayed: vec![] };
     for (end_b, p, q) in [(false, w.a, a), (true, w.b, b)] {
@@ -2085,11 +1968,10 @@ fn plan_with(
         if len(d) < 1e-9 {
             continue;
         }
-        let node: Vec<Met> = walls
-            .others(p, p)
-            .into_iter()
+        let node: Vec<Met> = straight
+            .iter()
             .filter(|o| at(o.1, p) || at(o.2, p))
-            .map(|(wall, a, b)| Met { wall, end_b: at(b, p), a, b })
+            .map(|&(wall, a, b)| Met { wall, end_b: at(b, p), a, b })
             .collect();
         for m in &node {
             let u = unit(sub(m.b, m.a));
@@ -2107,13 +1989,13 @@ fn plan_with(
                 out.stayed.push((m.wall, Stayed::Pinned));
                 continue;
             }
-            match neighbour_axes((db, walls), m, q, shift, far, &node, &out.axes)? {
+            match neighbour_axes(db, m, q, shift, far, &node, &out.axes)? {
                 Ok(plan) => {
-                    let next = put_axes(&out.axes, &plan);
-                    if may_follow((db, walls), &next, &plan, fixed)? {
-                        out.axes = next;
-                    } else {
-                        out.stayed.push((m.wall, Stayed::NoRoom));
+                    for x in plan {
+                        match out.axes.iter_mut().find(|y| y.0 == x.0) {
+                            Some(y) => *y = x,
+                            None => out.axes.push(x),
+                        }
                     }
                 }
                 Err(why) => out.stayed.push((m.wall, why)),
@@ -2121,8 +2003,7 @@ fn plan_with(
         }
     }
     // walls ending on the pulled wall's body stay on it when it turns
-    let tees = if w.bulge.abs() < 1e-9 { walls.others(w.a, w.b) } else { vec![] };
-    for (n, na, nb) in tees {
+    for &(n, na, nb) in straight.iter().filter(|_| w.bulge.abs() < 1e-9) {
         if out.axes.iter().any(|x| x.0 == n) {
             continue;
         }
@@ -2157,34 +2038,17 @@ fn plan_with(
         } else if let Some(why) = blocked(db, n, ea, eb)? {
             out.stayed.push((n, why));
         } else {
-            let plan = [(n, ea, eb)];
-            let next = put_axes(&out.axes, &plan);
-            if may_follow((db, walls), &next, &plan, fixed)? {
-                out.axes = next;
-            } else {
-                out.stayed.push((n, Stayed::NoRoom));
-            }
+            out.axes.push((n, ea, eb));
         }
     }
-    // again while walls change: one checked early may have been changed by a later one
-    for _ in 0..4 {
-        let was = out.axes.clone();
-        follow_feet((db, walls), fixed, &mut out)?;
-        if out.axes == was {
-            break;
-        }
-    }
+    follow_feet(db, &straight, &mut out)?;
     Ok(out)
 }
 
 /// Walls ending on the body of a wall in the plan whose foot its new axis no longer reaches. Where
 /// the wall's own line meets the new axis it is lengthened or shortened to it; past the end of a
 /// shortened wall it keeps its direction and travels to that end, like a neighbour at a corner.
-fn follow_feet(
-    (db, walls): (&Connection, &Around),
-    fixed: &std::collections::BTreeSet<i64>,
-    out: &mut Reshape,
-) -> Result<(), Error> {
+fn follow_feet(db: &Connection, straight: &[(i64, P, P)], out: &mut Reshape) -> Result<(), Error> {
     let at = |p: P, q: P| len(sub(p, q)) <= JOIN_TOL;
     let now = |axes: &[(i64, P, P)], o: &(i64, P, P)| axes.iter().find(|x| x.0 == o.0).copied().unwrap_or(*o);
     let mut i = 0;
@@ -2196,99 +2060,74 @@ fn follow_feet(
         if was.bulge.abs() > 1e-9 || len(sub(was.b, was.a)) < 1e-9 || len(sub(b, a)) < 1e-9 {
             continue;
         }
-        let on_body = |p: P| seg_dist(p, was.a, was.b) <= JOIN_TOL && !at(p, was.a) && !at(p, was.b);
-        // an arc cannot be lengthened or turned to the new end: it stays and is named
-        for (n, na, nb) in walls.arcs(was.a, was.b) {
-            let lost = [na, nb].into_iter().any(|e| {
-                on_body(e)
-                    && seg_dist(e, a, b) > JOIN_TOL
-                    && !walls.planned(&out.axes, e, e).iter().any(|w| w.0 != h && seg_dist(e, w.1, w.2) <= JOIN_TOL)
-            });
-            if lost && !out.stayed.iter().any(|x| x.0 == n) {
-                out.stayed.push((n, if pinned(db, "wall", n)? { Stayed::Pinned } else { Stayed::Curved }));
-            }
-        }
-        // the one nearest to the new end first: it takes the place, not one from behind it
-        let mut feet: Vec<(f64, Axis, bool)> = vec![];
-        for n in walls.others(was.a, was.b).into_iter().filter(|o| o.0 != h) {
-            for (end_b, foot) in [(false, n.1), (true, n.2)] {
-                if on_body(foot) {
-                    feet.push((seg_dist(foot, a, b), n, end_b));
-                }
-            }
-        }
-        feet.sort_by(|x, y| x.0.total_cmp(&y.0));
-        for (_, n, end_b) in feet {
-            let foot = if end_b { n.2 } else { n.1 };
-            let (_, na, nb) = now(&out.axes, &n);
-            let (e, o) = if end_b { (nb, na) } else { (na, nb) };
-            if seg_dist(e, a, b) <= JOIN_TOL || out.stayed.iter().any(|x| x.0 == n.0) {
-                continue;
-            }
-            let node: Vec<Met> = walls
-                .others(foot, foot)
-                .into_iter()
-                .filter(|w| at(w.1, foot) || at(w.2, foot))
-                .map(|(wall, a, b)| Met { wall, end_b: at(b, foot), a, b })
-                .collect();
-            // still held by another wall that runs on under the foot
-            let held = walls.planned(&out.axes, e, e).iter().any(|w| {
-                w.0 != h && w.0 != n.0 && !node.iter().any(|m| m.wall == w.0) && seg_dist(e, w.1, w.2) <= JOIN_TOL
-            });
-            if held {
-                continue;
-            }
-            if crate::wall_spline::refuse_piece(db, n.0).is_err() || join_off(db, n.0, end_b)? {
-                out.stayed.push((n.0, Stayed::JoinOff));
-                continue;
-            }
-            if pinned(db, "wall", n.0)? {
-                out.stayed.push((n.0, Stayed::Pinned));
-                continue;
-            }
-            let (dn, dh) = (sub(e, o), sub(b, a));
-            let c = cross(dn, dh);
-            if c.abs() < 1e-9 * len(dn) * len(dh) {
-                out.stayed.push((n.0, Stayed::NoRoom));
-                continue;
-            }
-            let np = add(o, scale(dn, cross(sub(a, o), dh) / c));
-            let planned = out.axes.iter().any(|x| x.0 == n.0);
-            let plan = if seg_dist(np, a, b) <= JOIN_TOL {
-                let (ea, eb) = if end_b { (na, np) } else { (np, nb) };
-                if len(sub(np, o)) < 1e-3 || dot(sub(np, o), dn) <= 0.0 {
-                    Err(Stayed::NoRoom)
-                } else {
-                    blocked(db, n.0, ea, eb)?.map_or(Ok(vec![(n.0, ea, eb)]), Err)
-                }
-            } else if planned {
-                // it already travelled with its other end
-                Err(Stayed::NoRoom)
-            } else {
-                let q = if len(sub(np, a)) < len(sub(np, b)) { a } else { b };
-                let (d, u) = (sub(q, foot), unit(sub(n.2, n.1)));
-                let m = Met { wall: n.0, end_b, a: n.1, b: n.2 };
-                neighbour_axes((db, walls), &m, q, sub(d, scale(u, dot(d, u))), o, &node, &out.axes)?
-            };
-            let plan = match plan {
-                Ok(p) => p,
-                Err(why) => {
-                    out.stayed.push((n.0, why));
+        for n in straight.iter().filter(|o| o.0 != h) {
+            for end_b in [false, true] {
+                let foot = if end_b { n.2 } else { n.1 };
+                if seg_dist(foot, was.a, was.b) > JOIN_TOL || at(foot, was.a) || at(foot, was.b) {
                     continue;
                 }
-            };
-            let next = put_axes(&out.axes, &plan);
-            // its other end must not come off the wall it stands on
-            let far = if end_b { plan[0].1 } else { plan[0].2 };
-            let stands = |axes: &[(i64, P, P)], p: P| {
-                walls.planned(axes, p, p).iter().any(|w| w.0 != n.0 && seg_dist(p, w.1, w.2) <= JOIN_TOL)
-            };
-            let comes_off = stands(&out.axes, o) && !stands(&next, far);
-            let lands_in = plan.iter().any(|x| lies_on_another(x, &walls.planned(&next, x.1, x.2)));
-            if comes_off || lands_in || !may_follow((db, walls), &next, &plan, fixed)? {
-                out.stayed.push((n.0, Stayed::NoRoom));
-            } else {
-                out.axes = next;
+                let (_, na, nb) = now(&out.axes, n);
+                let (e, o) = if end_b { (nb, na) } else { (na, nb) };
+                if seg_dist(e, a, b) <= JOIN_TOL || out.stayed.iter().any(|x| x.0 == n.0) {
+                    continue;
+                }
+                let node: Vec<Met> = straight
+                    .iter()
+                    .filter(|w| at(w.1, foot) || at(w.2, foot))
+                    .map(|&(wall, a, b)| Met { wall, end_b: at(b, foot), a, b })
+                    .collect();
+                // still held by another wall that runs on under the foot
+                let held = straight.iter().any(|w| {
+                    let (_, wa, wb) = now(&out.axes, w);
+                    w.0 != h && w.0 != n.0 && !node.iter().any(|m| m.wall == w.0) && seg_dist(e, wa, wb) <= JOIN_TOL
+                });
+                if held {
+                    continue;
+                }
+                if crate::wall_spline::refuse_piece(db, n.0).is_err() || join_off(db, n.0, end_b)? {
+                    out.stayed.push((n.0, Stayed::JoinOff));
+                    continue;
+                }
+                if pinned(db, "wall", n.0)? {
+                    out.stayed.push((n.0, Stayed::Pinned));
+                    continue;
+                }
+                let (dn, dh) = (sub(e, o), sub(b, a));
+                let c = cross(dn, dh);
+                if c.abs() < 1e-9 * len(dn) * len(dh) {
+                    out.stayed.push((n.0, Stayed::NoRoom));
+                    continue;
+                }
+                let np = add(o, scale(dn, cross(sub(a, o), dh) / c));
+                let planned = out.axes.iter().any(|x| x.0 == n.0);
+                let plan = if seg_dist(np, a, b) <= JOIN_TOL {
+                    let (ea, eb) = if end_b { (na, np) } else { (np, nb) };
+                    if len(sub(np, o)) < 1e-3 || dot(sub(np, o), dn) <= 0.0 {
+                        Err(Stayed::NoRoom)
+                    } else {
+                        blocked(db, n.0, ea, eb)?.map_or(Ok(vec![(n.0, ea, eb)]), Err)
+                    }
+                } else if planned {
+                    // it already travelled with its other end
+                    Err(Stayed::NoRoom)
+                } else {
+                    let q = if len(sub(np, a)) < len(sub(np, b)) { a } else { b };
+                    let (d, u) = (sub(q, foot), unit(sub(n.2, n.1)));
+                    let m = Met { wall: n.0, end_b, a: n.1, b: n.2 };
+                    neighbour_axes(db, &m, q, sub(d, scale(u, dot(d, u))), o, &node, &out.axes)?
+                };
+                match plan {
+                    Ok(p) if !lies_on_another(&p[0], straight, &out.axes) => {
+                        for x in p {
+                            match out.axes.iter_mut().find(|y| y.0 == x.0) {
+                                Some(y) => *y = x,
+                                None => out.axes.push(x),
+                            }
+                        }
+                    }
+                    Ok(_) => out.stayed.push((n.0, Stayed::NoRoom)),
+                    Err(why) => out.stayed.push((n.0, why)),
+                }
             }
         }
     }
@@ -2296,9 +2135,10 @@ fn follow_feet(
 }
 
 /// Whether the new axis `x` would run inside another wall for more than a point.
-fn lies_on_another(x: &Axis, walls: &[Axis]) -> bool {
+fn lies_on_another(x: &(i64, P, P), straight: &[(i64, P, P)], axes: &[(i64, P, P)]) -> bool {
     let (l, u) = (len(sub(x.2, x.1)), unit(sub(x.2, x.1)));
-    walls.iter().filter(|o| o.0 != x.0).any(|&(_, a, b)| {
+    straight.iter().filter(|o| o.0 != x.0).any(|o| {
+        let (a, b) = axes.iter().find(|y| y.0 == o.0).map_or((o.1, o.2), |y| (y.1, y.2));
         let (da, db) = (sub(a, x.1), sub(b, x.1));
         if cross(u, da).abs() > JOIN_TOL || cross(u, db).abs() > JOIN_TOL {
             return false;
@@ -2310,7 +2150,7 @@ fn lies_on_another(x: &Axis, walls: &[Axis]) -> bool {
 
 /// New axes of the neighbour `m` and of the walls that follow its shift, or why it stays.
 fn neighbour_axes(
-    (db, walls): (&Connection, &Around),
+    db: &Connection,
     m: &Met,
     q: P,
     shift: P,
@@ -2326,14 +2166,10 @@ fn neighbour_axes(
     axes.insert(m.wall, (add(ma, shift), add(mb, shift)));
     let mut changed = vec![];
     if len(shift) > 1e-9 {
-        let joined: Vec<JoinedEnd> = joined_ends_among(db, &[Target::Wall(m.wall)], |_, h, a, b| {
-            let mut near = walls.all(a, b);
-            near.retain(|w| w.0 != h);
-            Ok(near)
-        })?
-        .into_iter()
-        .filter(|j| j.wall != pulled && !node.iter().any(|o| o.wall == j.wall))
-        .collect();
+        let joined: Vec<JoinedEnd> = joined_ends(db, &[Target::Wall(m.wall)])?
+            .into_iter()
+            .filter(|j| j.wall != pulled && !node.iter().any(|o| o.wall == j.wall))
+            .collect();
         for j in &joined {
             let r = wall_row(db, j.wall)?;
             axes.entry(j.wall).or_insert_with(|| now(j.wall, r.a, r.b));
@@ -2353,16 +2189,7 @@ fn neighbour_axes(
     let mut plan = vec![(m.wall, na, nb)];
     changed.sort_unstable();
     changed.dedup();
-    for x in changed {
-        let (xa, xb) = axes[&x];
-        let r = wall_row(db, x)?;
-        let (oa, ob) = now(x, r.a, r.b);
-        // a wall dragged past its other end would turn round, its doors with it
-        if dot(sub(xb, xa), sub(ob, oa)) <= 0.0 {
-            return Ok(Err(Stayed::NoRoom));
-        }
-        plan.push((x, xa, xb));
-    }
+    plan.extend(changed.into_iter().map(|x| (x, axes[&x].0, axes[&x].1)));
     for &(wall, a, b) in &plan {
         if let Some(why) = blocked(db, wall, a, b)? {
             return Ok(Err(why));
@@ -2376,7 +2203,7 @@ impl Model {
     /// Returns the walls that stayed, their corner now open, and why.
     pub fn reshape_wall(&mut self, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<Vec<(i64, Stayed)>, Error> {
         crate::wall_spline::refuse_piece(&self.db, id)?;
-        let mut plan = plan_reshape(self, id, a, b)?;
+        let mut plan = plan_reshape(&self.db, id, a, b)?;
         for x in left_behind(&self.db, &plan.axes)? {
             if !plan.stayed.iter().any(|s| s.0 == x.0) {
                 plan.stayed.push(x);
@@ -2416,7 +2243,7 @@ impl Model {
 
     /// The axes [`Self::reshape_wall`] would write, without writing: the drag preview.
     pub fn reshape_preview(&self, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<Vec<(i64, P, P)>, Error> {
-        Ok(plan_reshape(self, id, a, b)?.axes)
+        Ok(plan_reshape(&self.db, id, a, b)?.axes)
     }
 }
 
