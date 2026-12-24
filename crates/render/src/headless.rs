@@ -628,11 +628,7 @@ mod tests {
     impl Views {
         fn new(scene: &Scene, n: usize, size: (u32, u32)) -> Result<Views, String> {
             pollster::block_on(async {
-                let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-                    backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
-                    flags: wgpu::InstanceFlags::empty(),
-                    ..Default::default()
-                });
+                let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::from_env_or_default());
                 // WGPU_ADAPTER_NAME picks an adapter by name (a software one reproduces CI runners)
                 let adapter = wgpu::util::initialize_adapter_from_env_or_default(&instance, None)
                     .await
@@ -2213,6 +2209,32 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
         assert_eq!(v.r.accumulated(), 8);
+    }
+
+    #[test]
+    fn probe_pipeline_times() {
+        use crate::graphics::{frame_fx, Adaptive, Budgets, Limits, Tier};
+        let (s, cam) = box_on_plate();
+        let t = std::time::Instant::now();
+        let mut v = match Views::new(&s, 1, (640, 360)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        eprintln!("probe: device and renderer {} ms", t.elapsed().as_millis());
+        let draw = |v: &mut Views, name: &str| {
+            for i in 0..3 {
+                let t = std::time::Instant::now();
+                v.frame(std::slice::from_ref(&cam));
+                eprintln!("probe: {name} frame {i} {} ms", t.elapsed().as_millis());
+            }
+        };
+        draw(&mut v, "plain");
+        for (name, tier) in [("balanced", Tier::Balanced), ("quality", Tier::Quality)] {
+            let b = Budgets::of(tier, crate::perf::GpuClass::Discrete);
+            let rung = Adaptive::new(b).frame(16.0, false);
+            v.fx = Some(frame_fx(crate::style::VisualStyle::Realistic, &b, &rung, &Limits::default(), false));
+            draw(&mut v, name);
+        }
     }
 
     /// The sun's map is drawn once per still frame: the samples move the sun within its disc

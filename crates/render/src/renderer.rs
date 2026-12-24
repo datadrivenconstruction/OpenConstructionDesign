@@ -762,7 +762,8 @@ fn build_pipeline(device: &wgpu::Device, p: P) -> wgpu::RenderPipeline {
         blend,
         write_mask: wgpu::ColorWrites::ALL,
     })];
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    let started = std::time::Instant::now();
+    let built = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(p.entry.0),
         layout: Some(p.layout),
         vertex: wgpu::VertexState {
@@ -797,7 +798,9 @@ fn build_pipeline(device: &wgpu::Device, p: P) -> wgpu::RenderPipeline {
         },
         multiview: None,
         cache: None,
-    })
+    });
+    eprintln!("pipe: {} {:?} samples {} {} ms", p.entry.0, p.entry.1, p.samples, started.elapsed().as_millis());
+    built
 }
 
 #[cfg(feature = "gpu")]
