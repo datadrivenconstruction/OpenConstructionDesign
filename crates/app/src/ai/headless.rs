@@ -683,7 +683,12 @@ fn apply_guarded(
     let titles = run.titles().join("; ");
     let was = if guard { Some(before_apply(ed)?) } else { None };
     let head = ed.model.change_head();
-    crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    if let Err(e) = crate::ai::exec::apply(ed, &compiled) {
+        if let Some(was) = &was {
+            let _ = std::fs::remove_file(was);
+        }
+        return Err(format!("apply: {e:?}"));
+    }
     let gone = was.map(|was| {
         let found = mass_gone(&was, head, &ed.model, &compiled);
         let _ = std::fs::remove_file(&was);
