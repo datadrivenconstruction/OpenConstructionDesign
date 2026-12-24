@@ -251,7 +251,7 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
         let (d, near) = (r.deflection, 1e-4 * want);
         assert!(d.lo - near <= want && want <= d.hi + near, "{want}: {d:?}");
         let fine = r.deflection.value;
-        for (h, wide) in [(6.0, 0.01), (9.0, 0.02)] {
+        for (h, wide) in [(6.0, 0.03), (9.0, 0.04)] {
             let c = cantilever(l, 0.0, h).deflection;
             assert!(c.settled && c.lo <= fine && fine <= c.hi, "{fine} at {h} mm: {c:?}");
             assert!(c.hi - c.lo < wide * fine, "a range that says nothing: {c:?}");
@@ -360,13 +360,12 @@ fn ranges_hold_the_exact_answer_of_a_tube_under_pressure() {
     }
 }
 
-/// Lame's hollow ball, which took no part in the choice of [`WIDEN`]: the inside grows by
+/// Lame's hollow ball, on which the rule for the movement was chosen: the inside grows by
 /// a p q / E ((1 - 2 nu) + (1 + nu) b^3 / (2 a^3)) with q = a^3 / (b^3 - a^3), and the equivalent
-/// stress there is 1.5 p b^3 / (b^3 - a^3). The range of the stress holds it. That of the MOVEMENT
-/// does not at every size: the whole inside moves alike, so the largest node is the one with the
-/// largest local error, which the square of the energy error does not see. Allowed there: 1.5 %.
+/// stress there is 1.5 p b^3 / (b^3 - a^3). The whole inside moves alike, so the largest node is
+/// the one with the largest local error.
 #[test]
-fn a_hollow_ball_keeps_its_stress_in_the_range_and_its_movement_close() {
+fn ranges_hold_the_exact_answer_of_a_hollow_ball() {
     let (e, nu, p, a, b): (f64, f64, f64, f64, f64) = (200e3, 0.3, 100.0, 10.0, 20.0);
     let body = ball_eighth(a, b, 10);
     let whole = PI / 6.0 * (b.powi(3) - a.powi(3));
@@ -386,15 +385,49 @@ fn a_hollow_ball_keeps_its_stress_in_the_range_and_its_movement_close() {
             .collect();
         t.h = Some(size);
         let r = study(&t, &mut Ctl::default()).expect("an answer");
-        let case = format!("hollow ball, {size} mm");
-        for (what, r, want) in [("movement", r.deflection, grow), ("stress", r.stress, vm)] {
-            line(&format!("{case}, {what}, low end"), want, r.lo);
-            line(&format!("{case}, {what}, high end"), want, r.hi);
-        }
-        assert!(r.stress.lo <= vm && vm <= r.stress.hi, "{case}: {vm}, {:?}", r.stress);
-        let off = line(&format!("{case}, movement"), grow, r.deflection.value);
-        assert!(off < 0.015, "{case}: {grow}, {:?}", r.deflection);
+        within(&format!("hollow ball, {size} mm"), &r, (grow, vm));
+        assert!(!r.endless_peak, "planes of symmetry are no sharp edges");
     }
+}
+
+/// A case on which nothing was chosen: a thick plate, a = 20 by b = 40 by t = 5 mm, 10 MPa on top,
+/// its sides free to turn but not to sink or slide along themselves. The exact answer in space is
+/// a series over sin(m pi x / a) sin(n pi y / b), m and n odd, every term from Love's function
+/// Z = (A + B z) cosh g z + (C + D z) sinh g z: largest movement 0.00833325 mm on the middle line,
+/// largest equivalent stress 86.2567 MPa in the middle of the lower side. A quarter is modelled.
+#[test]
+fn ranges_hold_the_exact_answer_of_a_thick_plate_under_pressure() {
+    let b = prism(&rect(0.0, 0.0, 10.0, 20.0), None, 5.0);
+    let face = |p: P3| b.face_at(p).0;
+    let hold = [
+        ([0.0, 10.0, 2.5], [true, false, false]),
+        ([5.0, 0.0, 2.5], [false, true, false]),
+        ([10.0, 10.0, 2.5], [false, true, true]),
+        ([5.0, 20.0, 2.5], [true, false, true]),
+    ];
+    for size in [2.0, 2.5, 3.0, 4.0, 5.0] {
+        let load = Load::Pressure { face: face([5.0, 10.0, 5.0]), value: 10.0 };
+        let mut t = part(&b, 200e3, 0.3, hold[0].0, vec![load]);
+        t.hold = hold.iter().map(|&(at, axes)| Hold { face: face(at), axes }).collect();
+        t.h = Some(size);
+        let r = study(&t, &mut Ctl::default()).expect("an answer");
+        within(&format!("thick plate, {size} mm"), &r, (0.008_333_25, 86.2567));
+        assert!(!r.endless_peak, "gliding sides are no sharp edges");
+    }
+}
+
+/// A round bar on a full clamp in torsion has the same stress along its whole rim: whichever node
+/// is the largest, no place of endless stress is reported.
+#[test]
+fn an_even_stress_along_a_clamp_is_no_endless_peak() {
+    let b = prism(&circle(5.0, 48), None, 40.0);
+    let at = [0.0, 0.0, 40.0];
+    let load = Load::Wrench { face: b.face_at(at).0, at, force: [0.0; 3], moment: [0.0, 0.0, 1e4] };
+    let mut t = part(&b, 200e3, 0.3, [0.0; 3], vec![load]);
+    t.h = Some(4.0);
+    let r = study(&t, &mut Ctl::default()).expect("an answer");
+    let edge: Vec<f64> = r.levels.iter().map(|l| l.edge_stress.expect("a rim").0).collect();
+    assert!(!r.endless_peak, "{edge:?} against {:?}", r.stress);
 }
 
 /// Slender beam theory: 0.0966 mm, 16.67 MPa at the clamp, 1.728 times the deflection at 1.2

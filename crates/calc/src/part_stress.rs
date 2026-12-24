@@ -353,16 +353,18 @@ fn n4(x: f64) -> String {
     format!("{x:.digits$}")
 }
 
+/// What the stress away from the sharp edges is not.
+pub const OUTSIDE: &str = "This is not the largest stress of the part and no proof against \
+    yield: the distance follows the size of the mesh, another one gives another value.";
+
 /// What the ranges are, for every output.
 pub fn range_note() -> String {
     format!(
         "The ranges are an estimate of the error of the mesh, not a guarantee: the change between \
-         meshes, carried on to an endlessly fine one, or {WIDEN} times the estimated error (for \
-         the movement the square of that), whichever is larger. The factor was fitted to a few \
-         simple shapes with an exact solution. In a check on another one, a hollow ball under \
-         pressure, the stress lay in its range, but the exact largest movement did not always: \
-         it was up to 0.8 % away while the range was narrower. Differences between the mesh and \
-         the round shape, and errors of loads, supports and material, are not in the ranges."
+         meshes, carried on to an endlessly fine one, or {WIDEN} times the estimated error, \
+         whichever is larger. The rule was chosen on a few simple shapes with an exact solution \
+         and checked on one more, other shapes can be worse. Differences between the mesh and the \
+         round shape, and errors of loads, supports and material, are not in the ranges."
     )
 }
 
@@ -457,10 +459,9 @@ impl Answer {
             ));
             o.push("Yield stress over that stress: not stated, there is no such value.".into());
             o.push(format!(
-                "Farther than {} mm from such edges the finest mesh shows up to {} MPa. This is \
-                 not the largest stress of the part.",
+                "Highest stress farther than {} mm from such edges: {}. {OUTSIDE}",
                 n4(r.blind * 1e3),
-                n4(r.stress.value * 1e-6)
+                words(&r.stress, 1e-6, " MPa")
             ));
         } else {
             o.push(format!("Largest equivalent stress: {}", words(&r.stress, 1e-6, " MPa")));
@@ -499,7 +500,10 @@ impl Answer {
         let range = |r: &Range| json!({ "low": r.lo, "value": r.value, "high": r.hi, "settled": r.settled });
         let (stress, safety) = match self.endless_at() {
             Some(at) => (
-                json!({ "finite": false, "at": at, "away_from_edges": r.stress.value }),
+                json!({
+                    "finite": false, "at": at, "highest_outside_distance": range(&r.stress),
+                    "distance_m": r.blind, "distance_note": OUTSIDE,
+                }),
                 Value::Null,
             ),
             None => (range(&r.stress), range(&r.safety)),
@@ -510,7 +514,8 @@ impl Answer {
             .map(|l| {
                 json!({
                     "size_m": l.h, "cells": l.cells, "nodes": l.nodes,
-                    "movement_m": l.deflection, "stress_pa": l.stress, "stress_at": l.stress_at,
+                    "movement_m": l.deflection, "stress_outside_distance_pa": l.stress,
+                    "stress_outside_distance_at": l.stress_at,
                     "no_result_edge_stress_pa": l.edge_stress.map(|e| e.0),
                     "error": l.error, "steps": l.steps, "memory_bytes": l.memory,
                 })

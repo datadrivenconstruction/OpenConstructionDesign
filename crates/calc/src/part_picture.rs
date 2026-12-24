@@ -74,12 +74,12 @@ pub fn svg(a: &Answer) -> String {
         }
     }
     let (bw, bh) = (span[1][0] - span[0][0], span[1][1] - span[0][1]);
-    let k = (780.0 / bw.max(1e-12)).min(560.0 / bh.max(1e-12));
+    let k = (780.0 / bw.max(1e-12)).min(530.0 / bh.max(1e-12));
     let put = |p: P3| {
         let q = flat(p);
         [
             30.0 + (780.0 - k * bw) / 2.0 + k * (q[0] - span[0][0]),
-            70.0 + (560.0 - k * bh) / 2.0 + k * (span[1][1] - q[1]),
+            100.0 + (530.0 - k * bh) / 2.0 + k * (span[1][1] - q[1]),
         ]
     };
     let top = r.stress.value.max(f64::MIN_POSITIVE);
@@ -121,8 +121,15 @@ pub fn svg(a: &Answer) -> String {
     );
     if r.endless_peak {
         let s = "Largest stress: no finite value, it lies on a sharp inner edge or the rim of a \
-                 held side";
+                 held side.";
         say(30.0, 72.0, "", s);
+        let s = format!(
+            "Highest farther than {:.2} mm from there: {} MPa. Not the largest stress, no proof \
+             against yield.",
+            r.blind * 1e3,
+            range(&r.stress, 1e-6)
+        );
+        say(30.0, 90.0, "", &s);
     }
     say(840.0, 90.0, "", "Equivalent stress");
     say(840.0, 108.0, "", "MPa");

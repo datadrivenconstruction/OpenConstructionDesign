@@ -4,7 +4,7 @@
 //! number; along sharp hollow edges and the rim of held faces the stress has no finite value, so
 //! the peak there is reported apart and never as the result.
 
-use super::body::Body;
+use super::body::{Body, Curve};
 use super::load::{fixed_nodes, node_forces, resultant, Hold, Load};
 use super::mesher::{mesh, Density};
 use super::quad::Mesh;
@@ -20,6 +20,8 @@ const CAUTION: f64 = 1.25;
 /// Factor on both error estimates of one mesh. Largest true error over estimate in the cases of
 /// `verify.rs` with an exact solution: 1.50 for the energy, 1.28 for the stress at its peak.
 pub const WIDEN: f64 = 1.6;
+/// Growth from the first to the last mesh above which a peak at a sharp edge is no noise.
+const GROWTH: f64 = 1.05;
 /// Smallest share that a range is wide: rounding and the end of the iteration.
 const ROUND: f64 = 1e-6;
 
@@ -133,8 +135,31 @@ pub fn first_size(b: &Body) -> f64 {
 /// Polylines along which linear elasticity gives an endless stress.
 fn endless(b: &Body, hold: &[Hold]) -> Vec<(P3, P3)> {
     let held = |f: usize| hold.iter().any(|h| h.face == f && h.axes != [false; 3]);
-    let lines = b.curves.iter().filter(|c| c.hollow || held(c.faces[0]) != held(c.faces[1]));
+    let plain = |f: usize| !held(f) || glides(b, hold, f);
+    let lines = b.curves.iter().filter(|c| {
+        let [f, g] = c.faces;
+        c.hollow || (held(f) != held(g) && !(plain(f) && plain(g) && upright(b, c)))
+    });
     lines.flat_map(|c| c.v.windows(2).map(|w| (b.p[w[0]], b.p[w[1]]))).collect()
+}
+
+/// A flat face across one axis, held along that axis alone or along the two others alone. The part
+/// goes on behind it as in a mirror, so its rim is no place of endless stress.
+fn glides(b: &Body, hold: &[Hold], face: usize) -> bool {
+    let mut axes = [false; 3];
+    for h in hold.iter().filter(|h| h.face == face) {
+        axes = [0, 1, 2].map(|k| axes[k] || h.axes[k]);
+    }
+    (0..3).any(|k| {
+        let flat = b.n.iter().zip(&b.face).all(|(n, &f)| f != face || n[k].abs() > 1.0 - 1e-6);
+        flat && (axes == [0, 1, 2].map(|i| i == k) || axes == [0, 1, 2].map(|i| i != k))
+    })
+}
+
+/// The material angle along the line is at most square; facets of a round side may lean by 10
+/// degrees more.
+fn upright(b: &Body, c: &Curve) -> bool {
+    c.v.iter().all(|&v| dot(b.vertex_normal(v, c.faces[0]), b.vertex_normal(v, c.faces[1])) < 0.17)
 }
 
 fn to_segment(p: P3, (a, b): (P3, P3)) -> f64 {
@@ -259,6 +284,14 @@ fn one(
     Ok(Solved { level, mesh: m, u: a.u, s: f.s, balance })
 }
 
+/// The peak at the sharp edges is above the largest stress away from them: by more than the range
+/// of that one, or growing with finer meshes.
+fn endless_peak(levels: &[Level], hi: f64) -> bool {
+    let edge: Vec<f64> = levels.iter().map(|l| l.edge_stress.map_or(0.0, |e| e.0)).collect();
+    let (Some(&first), Some(&last)) = (edge.first(), edge.last()) else { return false };
+    levels.last().is_some_and(|l| last > l.stress) && (last > hi || last > GROWTH * first)
+}
+
 pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
     let (mat, yield_stress) = check(t)?;
     let n = t.body.pieces();
@@ -297,9 +330,9 @@ pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
     let error = WIDEN * s.level.error;
     let peak = WIDEN * s.level.near;
     let all = |f: fn(&Level) -> f64| levels.iter().map(f).collect::<Vec<f64>>();
-    // the energy error bounds the deflection by its square and the stress by itself, on average;
-    // at one point only the jumps between the cells there tell the error of the stress
-    let deflection = range(&all(|l| l.deflection), ROUND.max(error * error));
+    // the square of the energy error speaks of the work of the loads, not of the largest node, so
+    // the movement takes the error itself; for the stress at one point the jumps there count too
+    let deflection = range(&all(|l| l.deflection), ROUND.max(error));
     let stress = range(&all(|l| l.stress), ROUND.max(error).max(peak));
     let ratio = |s: f64| {
         if s > 0.0 {
@@ -315,7 +348,7 @@ pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
         settled: stress.settled,
     };
     Ok(Report {
-        endless_peak: s.level.edge_stress.is_some_and(|e| e.0 > s.level.stress),
+        endless_peak: endless_peak(&levels, stress.hi),
         levels,
         deflection,
         stress,

@@ -70,11 +70,16 @@ fn every_output_carries_the_note_and_the_range() {
     // the clamp of the bar has no finite stress: no range, no ratio, in any output
     assert!(r.report.endless_peak && r.endless_at().is_some());
     assert!(text.contains("stress: NO FINITE VALUE") && text.contains("not stated"));
-    assert_eq!(text.matches("(between").count(), 1, "only the movement has a range: {text}");
+    assert!(text.contains("Highest stress farther than") && text.contains(OUTSIDE));
+    assert_eq!(text.matches("(between").count(), 2, "movement and stress outside: {text}");
     let j = r.to_json();
     assert_eq!(j["stress_pa"]["finite"], false);
     assert!(j["stress_pa"].get("low").is_none() && j["yield_over_stress"].is_null());
-    assert!(svg.contains("Largest stress: no finite value"));
+    assert_eq!(j["stress_pa"]["distance_m"], r.report.blind);
+    assert_eq!(j["stress_pa"]["distance_note"], OUTSIDE);
+    assert!(j["stress_pa"]["highest_outside_distance"]["high"].is_number());
+    assert!(svg.contains("Largest stress: no finite value") && svg.contains("mm from there"));
+    assert!(svg.contains("no proof against yield"));
     for word in [first, "Equivalent stress", "MPa", "times larger", "no guarantee", "engineer"] {
         assert!(svg.contains(word), "{word} is not in the picture");
     }
