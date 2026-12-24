@@ -8,5 +8,9 @@
   "tag": "cand10",
   "run": "51570100541",
   "artifact": "speed-bundle-cand"
+ },
+ {
+  "tag": "first",
+  "run": "51556079751"
  }
 ]

@@ -336,7 +336,7 @@ PHASES = """(() => ({ at: window.__at, end: window.__end, cost: window.__cost, d
   log: window.__c.log.map(e => e.slice(0, 4)), q: window.__q, shots: window.__shots }))()"""
 
 
-def phases(play, path, tag, snap, watch=24):
+def phases(play, path, tag, snap, watch=34):
     """Every frame of the first `watch` seconds after Ctrl+3, with the same pointer input as complete()."""
     browser = play.chromium.launch(args=ARGS)
     try:
