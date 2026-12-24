@@ -42,6 +42,7 @@ fn sheet(text: &str) -> SheetDrawing {
         marks: marks.into_iter().map(|m| (None, m)).collect(),
         transforms: vec![],
         logo: None,
+        links: vec![],
     }
 }
 

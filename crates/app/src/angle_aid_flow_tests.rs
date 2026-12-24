@@ -400,12 +400,12 @@ fn the_3d_end_grip_keeps_the_corner() {
     let id = ed.walls[0].id;
     let other = ed.walls[1].id;
     let target = crate::edit3d::pick::Target { cat: crate::edit3d::pick::Cat::Wall, id, sub: 0 };
-    let g = grips_of(&ed.model, 0.0, target)
+    let g = grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(0.0), target)
         .into_iter()
         .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
         .expect("the end grip");
     let to = g.pos + ddc_render::glam::Vec3::new(0.5, 0.0, 0.0);
-    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| apply(m, 0.0, &g, to)))).unwrap();
+    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, to)))).unwrap();
     let (end, start) = (wall_ends(&ed, id).1, wall_ends(&ed, other).0);
     assert!((end - v2(4.5, 0.0)).len() < 1e-6 && (start - end).len() < 1e-9, "{end:?} {start:?}");
 }
