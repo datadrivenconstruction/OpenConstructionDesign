@@ -163,7 +163,8 @@ fn another_programs_loads_are_read_kept_and_reported_in_the_project_language() {
     let kept = crate::words::text_with("de", "io.w.ifcLoadsKept", &[("n", "1")]);
     assert_ne!(kept, crate::words::text_with("en", "io.w.ifcLoadsKept", &[("n", "1")]));
     assert!(rep.warnings.contains(&kept), "{:?}", rep.warnings);
-    let out = export_ifc(&m).unwrap();
+    // entities kept from a file are written by the finishing pass
+    let (out, _) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
     assert_eq!(out.matches("=IFCSTRUCTURALPOINTACTION(").count(), 1, "{out}");
     assert!(out.contains("-5000."), "kilonewtons became newtons");
     assert!(out.contains("'0000000000000000000002'"), "the case keeps its GlobalId");
@@ -213,7 +214,7 @@ fn a_local_frame_makes_a_local_action() {
 #[test]
 fn a_point_load_keeps_its_station_and_stays_on_the_member() {
     let (mut m, beam) = one_case();
-    add(&mut m, "point", &format!("{beam}@2.5"), "global", "-z", json!({"f": 900.0}));
+    add(&mut m, "point", &beam, "global", "-z", json!({"f": 900.0, "x": 2.5}));
     let (ifc, _) = there_and_back(&m);
     assert!(ifc.contains("=IFCRELCONNECTSSTRUCTURALACTIVITY("));
     assert!(ifc.contains("IFCCARTESIANPOINT((2.5,0.,"), "{ifc}");
@@ -236,8 +237,11 @@ fn a_load_the_view_cannot_attach_is_named_and_the_analysis_model_lists_its_group
     assert!(warnings.iter().any(|w| w.contains(&format!("{id} (filter:roofs)"))), "{warnings:?}");
     assert!(ifc.contains(".LOADING_3D.,$,(#"), "LoadedBy: {ifc}");
     let opts = IfcOptions { schema: IfcSchema::Ifc2x3, ..Default::default() };
-    let (_, warnings) = export_ifc_with(&m, &opts).unwrap();
+    let (old, warnings) = export_ifc_with(&m, &opts).unwrap();
     assert!(warnings.iter().any(|w| w.contains("IFC2X3") && w.contains("filter:roofs")), "{warnings:?}");
+    // IFC2X3 has no Name on a derived unit
+    let units: Vec<&str> = old.lines().filter(|l| l.contains("=IFCDERIVEDUNIT(")).collect();
+    assert!(!units.is_empty() && units.iter().all(|l| !l.ends_with(".,$,$);")), "{units:?}");
 }
 
 #[test]

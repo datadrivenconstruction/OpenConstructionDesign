@@ -376,13 +376,16 @@ pub(super) fn runs(
         };
         let num = |v: f64| label(&format!("{v:?}"));
         let sec = spec.section;
-        pset(
-            c,
-            "mep-pset",
-            id,
-            "DDC_MepRun",
-            ent,
-            vec![
+        // an end left open: without it the next import joins it with an elbow
+        let open: Option<String> = model
+            .sql()
+            .query_row(
+                "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                rusqlite::params![id, ddc_model::OPEN_JOINT],
+                |r| r.get(0),
+            )
+            .ok();
+        let mut fields = vec![
                 ("System", label(&sys.name)),
                 ("SystemKind", label(sys.kind.name())),
                 ("Domain", label(sec.domain.name())),
@@ -408,8 +411,11 @@ pub(super) fn runs(
                     "Caps",
                     label(&format!("{} {}", spec.caps.0 as u8, spec.caps.1 as u8)),
                 ),
-            ],
-        );
+        ];
+        if let Some(ends) = &open {
+            fields.push(("OpenJoint", label(ends)));
+        }
+        pset(c, "mep-pset", id, "DDC_MepRun", ent, fields);
         let length: f64 = spec
             .points
             .windows(2)
@@ -569,22 +575,23 @@ pub(super) fn runs(
             let pp = c.point3(f.at.0, f.at.1, f.at.2 - elev);
             let pax = c.axis3(pp, None);
             let ppl = c.placement(Some(g.storey_pl), pax);
-            let port = |c: &mut Ctx, tag: &str, key: i64| {
+            // a port is numbered under what nests it: an import keeps the ids in that order
+            let port = |c: &mut Ctx, tag: &str, key: i64, on: (&str, i64)| {
                 c.child(
                     "IFCDISTRIBUTIONPORT",
                     tag,
                     key,
-                    ("mep-run", f.runs[0]),
+                    on,
                     &format!("{i}:{k}"),
                     &[s(NONE), r(ppl), s(NONE), s(".SOURCEANDSINK."), s(&format!(".{}.", port_type(dom))), s(&format!(".{kind}."))],
                 )
             };
-            let mine = port(c, "mep-fit-port", key + k as i64);
+            let mine = port(c, "mep-fit-port", key + k as i64, ("mep-fit", f.runs[0] * 1_000_000 + i as i64));
             own.push(mine);
             match join {
                 Ok(end) => st.joins.push((mine, Ok(end))),
                 // the segment may be on a level not written yet: nested in `finish`
-                Err(run) => st.joins.push((mine, Err((port(c, "mep-mid-port", key + k as i64), run)))),
+                Err(run) => st.joins.push((mine, Err((port(c, "mep-mid-port", key + k as i64, ("mep-run", run)), run)))),
             }
         }
         own_ports(c, "mep-fit-nest", key, ent, &own);
@@ -855,5 +862,37 @@ mod finite_tests {
         let f = finite_part(&m);
         assert_eq!((f.positions.len(), f.triangles.len(), f.face_of.len()), (3, 1, 1));
         assert!(f.positions.iter().all(|p| p.x.is_finite() && p.z.is_finite()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::ifc::step::{compress_guid, hash128};
+    use ddc_model::{MepDomain, MepSection, MepShape, Model, RunSpec, SystemKind};
+
+    /// 2.1.0 wrote no fitting ports; its run end ports are parts 0 and 1 of the run, and a
+    /// fitting at the run must not take those numbers.
+    #[test]
+    fn run_end_ports_keep_the_ids_of_earlier_releases() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let system = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
+        let section = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 });
+        for points in [[(0.0, 0.0, 2.7), (6.0, 0.0, 2.7)], [(6.0, 0.0, 2.7), (6.0, 4.0, 2.7)]] {
+            m.add_mep_run(&RunSpec::new(system, level, section, points.to_vec())).unwrap();
+        }
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let ids = |class: &str| -> Vec<&str> {
+            let open = format!("={class}('");
+            text.lines().filter_map(|l| l.split_once(&open)?.1.get(..22)).collect()
+        };
+        assert_eq!(ids("IFCDUCTFITTING").len(), 1, "an elbow joins the runs");
+        let ports = ids("IFCDISTRIBUTIONPORT");
+        for run in ids("IFCDUCTSEGMENT") {
+            for end in 0..2 {
+                let want = compress_guid(hash128(&format!("{run}|IFCDISTRIBUTIONPORT#{end}")));
+                assert!(ports.contains(&want.as_str()), "{run} end {end}: {ports:?}");
+            }
+        }
     }
 }

@@ -55,9 +55,12 @@ pub(super) struct Known<'a> {
 
 enum Side {
     End(PEnd),
-    Derived,
+    /// a port of this fitting
+    Derived(u32),
     Bad(&'static str),
 }
+
+const NOT_AT_END: &str = "the port is not at an end of its segment";
 
 /// Distance between a port at `p` and the ends of a run; the nearer end if within [`END_TOL`].
 fn run_end(m: &PMep, p: [f64; 3]) -> Option<u8> {
@@ -181,7 +184,7 @@ pub(super) fn read(
             return Side::Bad("the port is not nested in an element");
         };
         if known.fittings.contains(&parent) {
-            return Side::Derived;
+            return Side::Derived(parent);
         }
         if let Some(&run) = known.runs.get(&parent) {
             let m = &meps[run];
@@ -192,7 +195,7 @@ pub(super) fn read(
             };
             return match end {
                 Some(end) => Side::End(PEnd::Run { run, end }),
-                None => Side::Bad("the port is not at an end of its segment"),
+                None => Side::Bad(NOT_AT_END),
             };
         }
         if let Some(&comp) = known.comps.get(&parent) {
@@ -211,15 +214,20 @@ pub(super) fn read(
     };
     let mut out: Vec<PMepLink> = vec![];
     let mut skipped: BTreeMap<&'static str, (usize, u32)> = BTreeMap::new();
-    let mut derived = 0usize;
+    // run ends by the fitting they are connected to
+    let mut through: BTreeMap<u32, Vec<PEnd>> = BTreeMap::new();
     for (rel, a, b) in rels {
         let (sa, sb) = (side(rd, a), side(rd, b));
         let mut bad = |why: &'static str| {
             skipped.entry(why).or_insert((0, rel)).0 += 1;
         };
         match (sa, sb) {
-            (Side::Derived, _) | (_, Side::Derived) => derived += 1,
+            (Side::Derived(fit), Side::End(x @ PEnd::Run { .. }))
+            | (Side::End(x @ PEnd::Run { .. }), Side::Derived(fit)) => through.entry(fit).or_default().push(x),
+            // a branch joins the body of its main
+            (Side::Derived(_), Side::Bad(NOT_AT_END)) | (Side::Bad(NOT_AT_END), Side::Derived(_)) => {}
             (Side::Bad(w), _) | (_, Side::Bad(w)) => bad(w),
+            (Side::Derived(_), _) | (_, Side::Derived(_)) => {}
             (Side::End(x), Side::End(y)) => {
                 if x == y {
                     bad("a port is connected to itself");
@@ -237,7 +245,15 @@ pub(super) fn read(
     for (why, (n, first)) in skipped {
         warnings.push(crate::words::said("io.w.ifcImpPortsSkipped", &[("n", &n.to_string()), ("why", &why.to_string()), ("id", &first.to_string())]));
     }
-    let _ = derived; // connections of fittings follow from the runs
+    for ends in through.into_values() {
+        let Some((first, rest)) = ends.split_first() else { continue };
+        for x in rest {
+            let (a, b) = (first.clone(), x.clone());
+            if a != b && !out.iter().any(|l| (l.a == a && l.b == b) || (l.a == b && l.b == a)) {
+                out.push(PMepLink { a, b });
+            }
+        }
+    }
     out
 }
 

@@ -1942,15 +1942,16 @@ fn an_axis_no_wall_or_column_holds_is_named() {
 #[test]
 fn an_axis_held_by_a_curtain_wall_an_arc_wall_or_a_beam_is_not_loose() {
     let mut m = Model::open(":memory:").unwrap();
+    for (name, a, b) in [("C", (20.0, -1.0), (20.0, 9.0)), ("R", (40.0, -1.0), (40.0, 9.0)), ("B", (-1.0, 30.0), (6.0, 30.0)), ("Z", (60.0, -1.0), (60.0, 9.0))] {
+        m.add_grid(&ddc_model::GridSpec::line(name, a, b)).unwrap();
+    }
+    // the rows only: the audit reads them, and they name no types to build from
     for q in [
         "INSERT INTO curtain_wall(level,name,ax,ay,bx,by,bulge,base_offset,height,ugrid,vgrid,mullion_in,mullion_border) VALUES(1,'c',20,0,20,8,0,0,3,'','','','')",
         "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(1,1,40,0,40,8,0,3,0.5)",
         "INSERT INTO beam(level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,start_ext,end_ext,join_start,join_end) VALUES(1,1,0,30,3,5,30,3,0,0,0,0,0,0,'','')",
     ] {
         m.sql().execute(q, []).unwrap();
-    }
-    for (name, a, b) in [("C", (20.0, -1.0), (20.0, 9.0)), ("R", (40.0, -1.0), (40.0, 9.0)), ("B", (-1.0, 30.0), (6.0, 30.0)), ("Z", (60.0, -1.0), (60.0, 9.0))] {
-        m.add_grid(&ddc_model::GridSpec::line(name, a, b)).unwrap();
     }
     assert_eq!(super::dset_audit::loose_axes(&m).unwrap(), ["Z"]);
 }
