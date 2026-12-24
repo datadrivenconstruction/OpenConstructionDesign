@@ -506,9 +506,7 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
         // the painted meadow itself, opaque: it hides what lies in the ground, loses the sun in
         // shadow and the sky where it is occluded
         if (u.eye.z < u.view.w) { discard; }
-        let t = eye_len(i.world);
-        // the same air as on the walls, or the meadow by the model is a clear disc in the mist
-        return vec4<f32>(haze_air(ground_at(i.world.xy, t, s, ao, true) * u.tone.x, t, i.world.z), fade);
+        return vec4<f32>(ground_at(i.world.xy, eye_len(i.world), s, ao, true) * u.tone.x, fade);
     }
     let k = clamp((1.0 - s) * mix(0.22, 0.38, u.params.x) + (1.0 - ao) * 0.45, 0.0, 0.6);
     // shadow over a light shading of the ground: "over" of two layers in one output
