@@ -3027,7 +3027,8 @@ mod title_double_click_tests {
 
     #[test]
     fn a_double_click_on_a_view_tab_asks_to_rename_the_view() {
-        let ctx = egui::Context::default();
+        // the tabs use the product's named fonts, which a bare context does not have
+        let ctx = ddc_ui::theme::headless_ctx();
         let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
         let t = crate::ui_kit::light();
         let mut icons = ddc_ui::icons::IconCache::default();
