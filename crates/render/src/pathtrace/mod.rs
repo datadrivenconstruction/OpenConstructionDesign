@@ -119,7 +119,7 @@ pub fn roughness(t: u32) -> f32 {
 }
 
 pub fn material(tag: u32) -> GpuMat {
-    if crate::style::is_cap(tag) {
+    if false && crate::style::is_cap(tag) {
         let albedo = [(tag >> 16) & 255, (tag >> 8) & 255, tag & 255].map(|v| srgb_to_linear(v as f32 / 255.0));
         return GpuMat { albedo, rough: 1.0, kind: KIND_CUT, _pad: [0; 3] };
     }
@@ -300,6 +300,10 @@ impl PtScene {
 
     /// `build_cut` that refuses more than `max` triangles, counted after the cut.
     pub fn build_limited(s: &Scene, cut: Option<Cut>, max: usize) -> Result<PtScene, BuildError> {
+        let all: usize = s.meshes.iter().map(|m| m.triangles.len()).sum();
+        if all > max {
+            return Err(BuildError::TooBig { tris: all });
+        }
         let mut b = Builder { cut, max, ..Builder::default() };
         for m in &s.meshes {
             b.add(m, Mat4::IDENTITY, m.element);
