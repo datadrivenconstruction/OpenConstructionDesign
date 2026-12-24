@@ -830,9 +830,9 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     if (dot(n, to_eye) < 0.0) { n = -n; }
     let v = normalize(to_eye);
     let l = normalize(-u.light_dir.xyz);
-    // coated panes mirror a fifth of the day face-on and nearly all of it at flat angles; from a
+    // coated panes mirror about a tenth of the day face-on and nearly all of it at flat angles; from a
     // room they read as clear
-    let face_on = mix(0.20, 0.06, u.room[0].w);
+    let face_on = mix(0.09, 0.06, u.room[0].w);
     let fres = face_on + (1.0 - face_on) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
     // the sun's glint keeps the true normal, so it stays one round spot
     let r = reflect(-v, normalize(n + tilt * 0.035));
