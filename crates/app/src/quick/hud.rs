@@ -1033,15 +1033,17 @@ mod tests {
         let (full, spot) = (a.quick.hud.canvas.unwrap(), a.quick.hud.rect.expect("the HUD is drawn"));
         let least = 2.0 * EDGE + ddc_ui::theme::control::HIT_MIN;
         for (width, seen) in [(least + 1.0, true), (least - 1.0, false), (4.0, false)] {
-            // where the HUD stood nothing else covers it
             let view = egui::Rect::from_min_size(egui::pos2(spot.left(), full.top()), egui::vec2(width, full.height()));
-            t += 0.05;
-            let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
-                time: Some(t),
-                ..Default::default()
-            };
-            let _ = ctx.run(input, |c| ui(&mut a, c, view, &mut vec![]));
+            // the second pass no longer knows the areas of the whole window, which could hide the HUD
+            for _ in 0..2 {
+                t += 0.05;
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                    time: Some(t),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |c| ui(&mut a, c, view, &mut vec![]));
+            }
             assert_eq!(a.quick.hud.rect.is_some(), seen, "{view:?}: {}", state(&a, &ctx));
         }
     }
