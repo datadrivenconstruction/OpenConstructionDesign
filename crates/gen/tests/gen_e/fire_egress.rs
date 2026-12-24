@@ -58,6 +58,8 @@ fn every_wing_has_a_stair_and_every_stair_shaft_its_flights() {
             assert!(st.len() >= wings && st.len() % wings == 0, "{name}, storey {k}: {} stair(s) in {wings} wings", st.len());
         }
         assert_eq!(fire::exits_missing(&s, &p), Vec::<String>::new(), "{name}");
+        // the wings share their stairs: two each serve these floors
+        assert!(p.storeys[0].layout.stairs.len() <= 2 * wings, "{name}: {} stairs", p.storeys[0].layout.stairs.len());
     }
 }
 
