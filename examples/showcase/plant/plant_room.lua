@@ -1,0 +1,1208 @@
+-- Energy centre plant room: two water-to-water heat pumps, plate heat exchanger on the source side,
+-- two buffer vessels, two twin pump sets, distribution headers, valves, supports and services.
+-- An illustration of scripted geometry, not a checked design.
+--   ddc run --new plant_room.lua --out plant_room.ddc --allow-many
+--   ddc run --new plant_room.lua --out pump_cut.ddc --param scene=1 --allow-many
+
+-- parameters -----------------------------------------------------------------
+local scene = param("scene", 0, {min = 0, max = 1}) -- 0 plant room, 1 sectioned pump
+local RW = param("room_w", "13 m", {min = "13 m", max = "16 m"})
+local RD = param("room_d", "8 m", {min = "8 m", max = "10 m"})
+local RH = param("room_h", "4.2 m", {min = "4 m", max = "5 m"})
+local seam = param("seam_spacing", "900 mm", {min = "400 mm", max = "2000 mm"})
+local buf_r = param("buffer_radius", "550 mm", {min = "450 mm", max = "560 mm"})
+-- the script engine stops after 200 000 executed lines, so the room is built in six runs
+local stage = param("stage", 1, {min = 1, max = 6}) -- 1 room and equipment, 2 source pipes, 3 heating pipes, 4 pump sets, 5 headers, 6 supports
+local bolts_on = param("bolts", 1, {min = 0, max = 1})
+
+-- nominal size: pipe radius, insulated radius, flange radius, bolt circle radius, bolts, bolt radius
+local DN = {
+  [25] = {r = 0.0168, c = 0.045, f = 0.0575, k = 0.0425, n = 4, b = 0.006},
+  [32] = {r = 0.0212, c = 0.052, f = 0.070, k = 0.050, n = 4, b = 0.008},
+  [50] = {r = 0.0302, c = 0.065, f = 0.0825, k = 0.0625, n = 4, b = 0.008},
+  [80] = {r = 0.0445, c = 0.086, f = 0.100, k = 0.080, n = 8, b = 0.008},
+  [100] = {r = 0.057, c = 0.097, f = 0.110, k = 0.090, n = 8, b = 0.008},
+  [125] = {r = 0.070, c = 0.115, f = 0.125, k = 0.105, n = 8, b = 0.008},
+  [150] = {r = 0.084, c = 0.132, f = 0.1425, k = 0.120, n = 8, b = 0.010},
+  [200] = {r = 0.1095, c = 0.170, f = 0.170, k = 0.1475, n = 12, b = 0.010},
+}
+
+-- materials -------------------------------------------------------------------
+local function mat(name, hex, rough, metal)
+  local full = name .. " " .. hex
+  material{name = name, roughness = rough, metallic = metal}
+  material{name = name .. ";bent=hot", roughness = rough, metallic = metal}
+  return full
+end
+local ALU = mat("Aluminium cladding", "#c9ccce", 0.42, 0.85)
+local ALUD = mat("Cladding joint", "#9da2a6", 0.35, 0.85)
+local STEEL = mat("Painted steel", "#3b4650", 0.45, 0.3)
+local CAST = mat("Pump cast iron", "#2f4a5c", 0.4, 0.35)
+local MOTOR = mat("Motor enamel", "#56636d", 0.4, 0.35)
+local BLACK = mat("Black rubber", "#1d1e20", 0.75, 0.0)
+local GALV = mat("Galvanised steel", "#9aa0a4", 0.5, 0.8)
+local BOLT = mat("Bolt steel", "#777d83", 0.35, 0.9)
+local BRASS = mat("Brass", "#a88a4a", 0.35, 0.9)
+local WHEEL = mat("Handwheel red", "#8d2f26", 0.45, 0.2)
+local FACE = mat("Dial face", "#f2f1ec", 0.6, 0.0)
+local INK = mat("Dial ink", "#15171a", 0.6, 0.0)
+local CAB = mat("Cabinet enamel", "#d9dbd8", 0.45, 0.1)
+local PANEL = mat("Heat pump panel", "#e4e3de", 0.4, 0.1)
+local PLINTH = mat("Plinth concrete", "#a9a59d", 0.9, 0.0)
+local FLOOR = mat("Sealed floor", "#8b8a86", 0.5, 0.0)
+local WALL = mat("Wall paint", "#d8d6cf", 0.92, 0.0)
+local DOOR = mat("Door paint", "#59636b", 0.5, 0.2)
+local VESSEL = mat("Vessel enamel", "#c4c2bb", 0.35, 0.2)
+local SECT = mat("Section face", "#b4503a", 0.7, 0.0)
+local SUP = mat("Heating flow band", "#a63b2b", 0.6, 0.0)
+local RET = mat("Heating return band", "#2d5e96", 0.6, 0.0)
+local BRN = mat("Source band", "#3f7a55", 0.6, 0.0)
+
+-- primitives ------------------------------------------------------------------
+local X, Y, Z = vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)
+local O = vec3(0, 0, 0)
+local function V(x, y, z) return vec3(x, y, z) end
+local function len3(v) return v:length() end
+
+-- parts shorter than 5 mm are not built
+local MIN = 0.0052
+local function long(a, b)
+  local L = len3(b - a)
+  if L >= MIN then return a, b end
+  local e = (b - a):unit() * ((MIN - L) / 2)
+  return a - e, b + e
+end
+-- ends on a micrometre grid: the stored axis and its profile plane are then exactly square
+local function snap(p)
+  local function r(x) return math.floor(x * 1e6 + 0.5) / 1e6 end
+  return vec3(r(p.x), r(p.y), r(p.z))
+end
+local function rev(prof, a, b, m, name) part(name or "part", revolve_axis(prof, snap(a), snap(b)), m) end
+-- cylinder, or a tube when ri is given
+-- (a band over a pipe is solid: its inside is never seen)
+local function cyl(a, b, r, m, name, ri, hollow)
+  if not hollow then ri = nil end
+  if len3(b - a) < 0.0005 then return end
+  a, b = long(a, b)
+  local L = len3(b - a)
+  ri = ri or 0
+  local u = (b - a):unit()
+  if math.max(math.abs(u.x), math.abs(u.y), math.abs(u.z)) < 0.999999 then
+    -- a skew axis goes in as an extrusion
+    return part(name or "part", extrude(ri > 0 and profile.ring(r, ri) or profile.circle(r), a, b), m)
+  end
+  rev({{ri, 0}, {r, 0}, {r, L}, {ri, L}}, a, b, m, name)
+end
+local function box(x0, y0, z0, x1, y1, z1, m, name)
+  local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+  if z1 - z0 < MIN then z1 = z0 + MIN end
+  part(name or "box", extrude(profile.rect(x1 - x0, y1 - y0), V(cx, cy, z0), V(cx, cy, z1)), m)
+end
+local function bar(a, b, w, h, m, name) -- rectangular section from a to b
+  a, b = long(a, b)
+  part(name or "bar", extrude(profile.rect(w, h), a, b), m)
+end
+local function perp(u)
+  local p = u:cross(Z)
+  if p:length() < 0.5 then p = u:cross(X) end
+  return p:unit()
+end
+-- torus segment: ring radius R, tube radius r, about axis n through c, from radial s over angle
+local function torus(c, n, R, r, s, angle, m, name, sides)
+  local p, N = {}, sides or 20
+  m = m .. ";bent=hot" -- bends and rings are formed parts, not bent rolled stock
+  for i = 0, N - 1 do
+    local t = i * 2 * math.pi / N
+    p[#p + 1] = {R + r * math.cos(t), r * math.sin(t)}
+  end
+  local x0 = Z:cross(n)
+  if x0:length() < 1e-6 then x0 = X end
+  x0 = x0:unit()
+  local phi = math.atan(x0:cross(s):dot(n), x0:dot(s))
+  part(name or "torus", transform(revolve_axis(p, O, n, angle), translate(c) * rot(n, phi)), m)
+end
+
+-- a ring of round bar in straight pieces (rims, coils, ribs)
+local function ring(c, n, R, r, m, name, k)
+  local e1 = n:cross(math.abs(n.z) < 0.9 and Z or X):unit()
+  local e2 = n:cross(e1)
+  k = k or 16
+  local prev = c + e1 * R
+  for i = 1, k do
+    local t = i * 2 * math.pi / k
+    local p = c + e1 * (R * math.cos(t)) + e2 * (R * math.sin(t))
+    local d = (p - prev):unit() * (r * 0.35)
+    cyl(prev - d, p + d, r, m, name or "ring")
+    prev = p
+  end
+end
+local function hex(c, u, r, h, m)
+  local pts = {}
+  for i = 0, 5 do pts[#pts + 1] = {r * math.cos(i * math.pi / 3), r * math.sin(i * math.pi / 3)} end
+  part("nut", extrude(profile.polygon(pts), c, c + u * math.max(h, MIN)), m)
+end
+-- bolt heads, washers and nuts on a circle: front face at c looking along u, grip back to c - u*grip
+local function boltring(c, u, k, n, b, grip, head_only)
+  if bolts_on == 0 then return end
+  local e1 = perp(u)
+  local e2 = u:cross(e1)
+  for i = 0, n - 1 do
+    local t = (i + 0.5) * 2 * math.pi / n
+    local p = c + e1 * (k * math.cos(t)) + e2 * (k * math.sin(t))
+    cyl(p, p + u * 0.003, b * 2.0, BOLT, "washer")
+    hex(p + u * 0.003, u, b * 1.7, b * 1.3, BOLT)
+    cyl(p + u * (0.003 + b * 1.3), p + u * (0.003 + b * 2.2), b * 0.85, BOLT, "bolt tip")
+    if not head_only then
+      local q = p - u * grip
+      hex(q, u * -1, b * 1.7, b * 1.4, BOLT)
+    end
+  end
+end
+-- one welding-neck flange; face at c, hub goes back along -u
+local function flange(c, u, dn, m, back)
+  local d = DN[dn]
+  local t = 0.022
+  rev({{0, 0}, {d.f - 0.003, 0}, {d.f, 0.003}, {d.f, t - 0.003}, {d.f - 0.003, t},
+       {d.r + 0.014, t}, {d.r + 0.002, t + 0.035}, {0, t + 0.035}}, c, c - u, m or STEEL, "flange")
+end
+-- a flanged joint centred on c: two flanges, gasket, bolts
+local function joint(c, u, dn, m)
+  local d = DN[dn]
+  flange(c - u * 0.0015, u, dn, m)
+  flange(c + u * 0.0015, u * -1, dn, m)
+  cyl(c - u * 0.0015, c + u * 0.0015, d.f * 0.78, BLACK, "gasket")
+  boltring(c + u * 0.0235, u, d.k, d.n, d.b, 0.047)
+end
+
+local function handwheel(c, n, R, m)
+  local e1 = perp(n)
+  ring(c, n, R, R * 0.085, m, "handwheel", 20)
+  cyl(c - n * 0.012, c + n * 0.016, R * 0.17, m, "wheel hub")
+  for i = 0, 3 do
+    local t = i * math.pi / 2 + 0.4
+    local e = e1 * math.cos(t) + n:cross(e1) * math.sin(t)
+    cyl(c, c + e * R, R * 0.06, m, "spoke")
+  end
+  hex(c + n * 0.016, n, R * 0.09, 0.012, BOLT)
+end
+
+-- dial gauge standing off a pipe: tap at p on the pipe surface, out along h, face looks along f
+local function gauge(p, h, f, R)
+  R = R or 0.05
+  cyl(p, p + h * 0.05, 0.009, BRASS, "gauge socket")
+  cyl(p + h * 0.05, p + h * 0.085, 0.013, BRASS, "gauge cock")
+  cyl(p + h * 0.067, p + h * 0.067 + f * 0.035, 0.004, BRASS, "cock lever")
+  cyl(p + h * 0.085, p + h * 0.14, 0.006, BRASS, "gauge stem")
+  local c = p + h * (0.14 + R * 0.9)
+  cyl(c - f * 0.022, c + f * 0.012, R, GALV, "gauge case")
+  ring(c + f * 0.012, f, R - 0.004, 0.0045, BOLT, "bezel", 20)
+  cyl(c + f * 0.012, c + f * 0.0132, R - 0.007, FACE, "dial")
+  local e1 = perp(f)
+  local e2 = f:cross(e1)
+  if e2.z < 0 then e2 = e2 * -1 end
+  e1 = e2:cross(f)
+  local o = c + f * 0.0137
+  for i = 0, 10 do
+    local t = math.rad(225 - i * 27)
+    local d = e1 * math.cos(t) + e2 * math.sin(t)
+    bar(o + d * (R * 0.60), o + d * (R * 0.78), 0.0022, 0.0012, INK, "tick")
+  end
+  local t = math.rad(100)
+  bar(o - f * 0.0002, o + (e1 * math.cos(t) + e2 * math.sin(t)) * (R * 0.66), 0.003, 0.0014, WHEEL, "needle")
+  cyl(o, o + f * 0.004, 0.005, INK, "needle hub")
+end
+
+-- industrial thermometer: tap at p, out along h, scale faces f, stands upright
+local function thermometer(p, h, f)
+  cyl(p, p + h * 0.04, 0.011, BRASS, "pocket")
+  hex(p + h * 0.04, h, 0.016, 0.016, BRASS)
+  local c = p + h * 0.072
+  cyl(c - h * 0.018, c + h * 0.004, 0.014, BRASS, "elbow")
+  cyl(c - Z * 0.015, c + Z * 0.19, 0.019, GALV, "thermometer case")
+  local s = f:cross(Z):unit()
+  local o = c + f * 0.019
+  bar(o + Z * 0.005, o + Z * 0.172, 0.020, 0.002, FACE, "scale")
+  bar(o + f * 0.0015 + Z * 0.02, o + f * 0.0015 + Z * 0.11, 0.004, 0.0015, WHEEL, "column")
+  for i = 0, 7 do
+    local q = o + f * 0.0015 + Z * (0.03 + i * 0.019)
+    bar(q + s * 0.003, q + s * 0.009, 0.0016, 0.0012, INK, "mark")
+  end
+  cyl(c + Z * 0.19, c + Z * 0.20, 0.022, BOLT, "cap")
+end
+
+-- inline fittings ------------------------------------------------------------------
+-- each returns its length along the pipe
+local FIT = {}
+function FIT.joint() return 0.11 end
+function FIT.bfv() return 0.16 end
+function FIT.gate(d) return 2 * d.f * 0.85 + 0.05 end
+function FIT.check() return 0.20 end
+function FIT.strainer(d) return 0.20 + d.r end
+function FIT.flex() return 0.24 end
+function FIT.plain() return 0 end
+
+local DRAW = {}
+function DRAW.joint(c, u, dn) joint(c, u, dn) end
+function DRAW.bfv(c, u, dn, h) -- wafer butterfly valve with gear operator and handwheel
+  local d = DN[dn]
+  joint(c - u * 0.0565, u, dn)
+  joint(c + u * 0.0565, u, dn)
+  cyl(c - u * 0.032, c + u * 0.032, d.f * 0.82, CAST, "bfv body")
+  local n0 = c + h * (d.f * 0.7)
+  cyl(n0, c + h * (d.f + 0.07), 0.026, CAST, "bfv neck")
+  cyl(c + h * (d.f + 0.07), c + h * (d.f + 0.085), 0.045, CAST, "top flange")
+  local g = c + h * (d.f + 0.12)
+  cyl(g - h * 0.035, g + h * 0.035, 0.052, STEEL, "gearbox")
+  local s = u:cross(h):unit()
+  if s.z < -0.5 or s.y > 0.5 then s = s * -1 end
+  cyl(g, g + s * 0.12, 0.014, BOLT, "wheel shaft")
+  handwheel(g + s * 0.12, s, 0.055 + d.r * 0.5, WHEEL)
+  cyl(g + h * 0.035, g + h * 0.05, 0.02, FACE, "position indicator")
+  cyl(c - h * (d.f * 0.8), c - h * (d.f * 0.98), 0.02, CAST, "stem boss")
+end
+function DRAW.gate(c, u, dn, h) -- flanged wedge gate valve, rising stem
+  local d = DN[dn]
+  local L = FIT.gate(d)
+  joint(c - u * (L / 2), u, dn)
+  joint(c + u * (L / 2), u, dn)
+  rev({{0, 0}, {d.r + 0.014, 0}, {d.r * 1.35 + 0.012, L * 0.3}, {d.r * 1.35 + 0.012, L * 0.7},
+       {d.r + 0.014, L}, {0, L}}, c - u * (L / 2), c + u * (L / 2), CAST, "gate body")
+  local br = d.r * 0.95 + 0.012
+  local top = c + h * (d.r * 2.0 + 0.04)
+  cyl(c, top, br, CAST, "valve neck")
+  cyl(top, top + h * 0.018, br + 0.028, CAST, "body flange")
+  cyl(top + h * 0.018, top + h * 0.021, br + 0.018, BLACK, "gasket")
+  cyl(top + h * 0.021, top + h * 0.039, br + 0.028, CAST, "bonnet flange")
+  boltring(top + h * 0.039, h, br + 0.015, 8, 0.0065, 0.039)
+  local t2 = top + h * (0.039 + d.r * 0.9)
+  rev({{0, 0}, {br, 0}, {br * 0.55, d.r * 0.9}, {0, d.r * 0.9}}, top + h * 0.039, t2, CAST, "bonnet")
+  cyl(t2, t2 + h * 0.035, 0.026, BRASS, "gland")
+  local s = u
+  local t3 = t2 + h * (d.r * 1.2 + 0.05)
+  for _, k in ipairs{-1, 1} do
+    bar(t2 + s * (k * 0.032), t3 + s * (k * 0.022), 0.012, 0.022, CAST, "yoke")
+  end
+  cyl(t3, t3 + h * 0.028, 0.032, CAST, "yoke nut")
+  cyl(t2, t3 + h * (0.07 + d.r * 0.6), 0.010, BOLT, "stem")
+  handwheel(t3 + h * 0.035, h, 0.065 + d.r * 0.75, WHEEL)
+end
+function DRAW.check(c, u, dn, h) -- swing check valve with bolted cover
+  local d = DN[dn]
+  local L = 0.20
+  joint(c - u * (L / 2), u, dn)
+  joint(c + u * (L / 2), u, dn)
+  rev({{0, 0}, {d.r + 0.012, 0}, {d.r + 0.040, L * 0.28}, {d.r + 0.040, L * 0.72},
+       {d.r + 0.012, L}, {0, L}}, c - u * (L / 2), c + u * (L / 2), CAST, "check body")
+  local e = c + h * (d.r + 0.055)
+  cyl(c, e, d.r + 0.008, CAST, "cover neck")
+  cyl(e, e + h * 0.02, d.r + 0.030, CAST, "cover")
+  boltring(e + h * 0.02, h, d.r + 0.018, 6, 0.0065, 0.02, true)
+  cyl(e + h * 0.02, e + h * 0.035, 0.018, CAST, "cover boss")
+end
+function DRAW.strainer(c, u, dn, h) -- Y strainer, basket leg down and downstream
+  local d = DN[dn]
+  local L = FIT.strainer(d)
+  joint(c - u * (L / 2), u, dn)
+  joint(c + u * (L / 2), u, dn)
+  cyl(c - u * (L / 2), c + u * (L / 2), d.r + 0.022, CAST, "strainer body")
+  local down = h
+  local leg = (u + down * 1.0):unit()
+  local a = c - u * 0.03
+  local b = a + leg * (d.r * 2.6 + 0.07)
+  cyl(a, b, d.r + 0.016, CAST, "strainer leg")
+  cyl(b, b + leg * 0.018, d.r + 0.034, CAST, "strainer flange")
+  cyl(b + leg * 0.018, b + leg * 0.038, d.r + 0.034, CAST, "strainer cap")
+  boltring(b + leg * 0.038, leg, d.r + 0.024, 6, 0.0065, 0.038, true)
+  hex(b + leg * 0.038, leg, 0.017, 0.018, BRASS)
+end
+function DRAW.flex(c, u, dn) -- twin-sphere rubber expansion joint with limit rods
+  local d = DN[dn]
+  local L = 0.24
+  local a = c - u * (L / 2)
+  flange(a + u * 0.022, u, dn, GALV)
+  flange(a + u * (L - 0.022), u * -1, dn, GALV)
+  flange(a - u * 0.003, u * -1, dn)
+  flange(a + u * (L + 0.003), u, dn)
+  boltring(a + u * 0.022, u, d.k, d.n, d.b, 0.047)
+  boltring(a + u * (L - 0.022), u * -1, d.k, d.n, d.b, 0.047)
+  local r0, r1 = d.r + 0.008, d.r + 0.040
+  local p = {{0, 0}, {r0, 0}}
+  for i = 1, 23 do
+    local t = i / 24
+    local w = math.abs(math.sin(t * 2 * math.pi)) ^ 0.6
+    p[#p + 1] = {r0 + (r1 - r0) * w, t * (L - 0.044)}
+  end
+  p[#p + 1] = {r0, L - 0.044}
+  p[#p + 1] = {0, L - 0.044}
+  rev(p, a + u * 0.022, a + u * (L - 0.022), BLACK, "bellows")
+  local e1 = perp(u)
+  local e2 = u:cross(e1)
+  for _, e in ipairs{e1, e1 * -1} do
+    local q = e * (d.f + 0.024)
+    cyl(a + q - u * 0.045, a + q + u * (L + 0.045), 0.007, GALV, "limit rod")
+    for _, s in ipairs{0, L} do
+      local k = a + u * s
+      bar(k + e * (d.f * 0.8), k + e * (d.f + 0.045), 0.035, 0.008, GALV, "rod lug")
+      hex(k + q + u * (s == 0 and -0.022 or 0.010), u, 0.014, 0.012, BOLT)
+    end
+  end
+  local _ = e2
+end
+function DRAW.plain() end
+
+-- pipes ------------------------------------------------------------------------------
+local function band(p, u, R, col, w)
+  cyl(p - u * (w / 2), p + u * (w / 2), R + 0.0025, col, "service band", R - 0.002)
+end
+-- flat flow arrow on the side of the cladding that faces f
+local function arrow(p, u, R, f, col)
+  local n = f - u * f:dot(u)
+  if n:length() < 0.3 then return end
+  n = n:unit()
+  local s = n:cross(u):unit()
+  local w, l = R * 0.55, R * 1.2
+  local q = p + n * (R + 0.001)
+  for i = 0, 5 do
+    local a = q + u * (l * i / 6)
+    bar(a, a + u * (l / 6), 0.004, 0.004, col, "arrow")
+    local half = w * (1 - i / 6)
+    bar(a + u * (l / 12) - s * half, a + u * (l / 12) + s * half, l / 6, 0.004, col, "arrow head")
+  end
+  bar(p - u * (l * 0.9) + n * (R + 0.001), q, 0.004, R * 0.18, col, "arrow tail")
+end
+
+local function clad_run(a, u, s0, s1, d, col, capa, capb)
+  if s1 - s0 < 0.02 then return end
+  local p0, p1 = a + u * s0, a + u * s1
+  cyl(p0, p1, d.c, ALU, "cladding")
+  -- end caps where insulation stops at a fitting
+  if capa then cyl(p0 - u * 0.006, p0 + u * 0.012, d.c + 0.004, ALUD, "end cap", d.r) end
+  if capb then cyl(p1 - u * 0.012, p1 + u * 0.006, d.c + 0.004, ALUD, "end cap", d.r) end
+  local n = math.floor((s1 - s0) / seam)
+  for i = 1, n do
+    local p = p0 + u * (i * (s1 - s0) / (n + 1))
+    cyl(p - u * 0.008, p + u * 0.008, d.c + 0.0022, ALUD, "lap joint", d.c - 0.002)
+  end
+end
+
+local function elbow(P, d1, d2, d, Rb)
+  local n = d1:cross(d2):unit()
+  local C = P - d1 * Rb + d2 * Rb
+  local s = d2 * -1
+  local N = 4
+  for i = 0, N - 1 do
+    local a0 = i * math.pi / 2 / N
+    local rad = s * math.cos(a0) + n:cross(s) * math.sin(a0)
+    torus(C, n, Rb, d.c, rad, math.pi / 2 / N, ALU, "bend segment", 36)
+  end
+  for i = 0, N do
+    local a0 = i * math.pi / 2 / N
+    local rad = s * math.cos(a0) + n:cross(s) * math.sin(a0)
+    local p = C + rad * Rb
+    local t = n:cross(rad)
+    cyl(p - t * 0.006, p + t * 0.006, d.c + 0.0025, ALUD, "segment joint", d.c - 0.003)
+  end
+end
+
+-- pipe{pts, dn, band, fit = {{seg, at, kind, h}}, taps = {{seg, at, kind, h, f}}}
+local function pipe(o)
+  local pts, d = o.pts, DN[o.dn]
+  local Rb = d.c * 1.45
+  local n = #pts
+  for i = 1, n - 1 do
+    local a, b = pts[i], pts[i + 1]
+    local L = len3(b - a)
+    local u = (b - a):unit()
+    local s0, s1 = 0, L
+    if i > 1 and (a - pts[i - 1]):unit():dot(u) < 0.5 then s0 = Rb end
+    local nextu = i < n - 1 and (pts[i + 2] - b):unit() or nil
+    if nextu and nextu:dot(u) < 0.5 then
+      s1 = L - Rb
+      elbow(b, u, nextu, d, Rb)
+    end
+    assert(s1 - s0 > -0.001, "pipe " .. (o.name or "?") .. " segment " .. i .. " shorter than its bends")
+    local list = {}
+    for _, f in ipairs(o.fit or {}) do
+      if f[1] == i then list[#list + 1] = f end
+    end
+    table.sort(list, function(p, q) return p[2] < q[2] end)
+    local cur, capped = s0, false
+    for _, f in ipairs(list) do
+      local len = FIT[f[3]](d)
+      local at = f[2] < 0 and L + f[2] or f[2]
+      local from, to = at - len / 2, at + len / 2
+      local stub = len > 0 and 0.085 or 0
+      clad_run(a, u, cur, from - stub, d, o.band, capped, true)
+      cyl(a + u * math.max(cur, from - stub), a + u * from, d.r, STEEL, "bare stub")
+      cur, capped = to + stub, true
+      cyl(a + u * to, a + u * math.min(cur, s1), d.r, STEEL, "bare stub")
+      DRAW[f[3]](a + u * at, u, o.dn, f[4])
+    end
+    clad_run(a, u, cur, s1, d, o.band, capped, false)
+    for _, t in ipairs(o.taps or {}) do
+      if t[1] == i then
+        local at = t[2] < 0 and L + t[2] or t[2]
+        local p = a + u * at + t[4] * (d.c - 0.004)
+        cyl(a + u * at + t[4] * d.r, p + t[4] * 0.012, 0.03, ALUD, "tap collar")
+        if t[3] == "gauge" then gauge(p, t[4], t[5]) else thermometer(p, t[4], t[5]) end
+      end
+    end
+    if o.band then
+      for _, m in ipairs(o.marks or {}) do
+        if m[1] == i then
+          local p = a + u * (m[2] < 0 and L + m[2] or m[2])
+          band(p, u, d.c, o.band, 0.07)
+          band(p - u * 0.09, u, d.c, o.band, 0.022)
+          arrow(p + u * 0.1, u * (o.reverse and -1 or 1), d.c, m[3], o.band)
+        end
+      end
+    end
+  end
+end
+
+-- reinforcing collar where a branch leaves a header
+local function tee(p, u, header_dn, dn)
+  local h, d = DN[header_dn], DN[dn]
+  cyl(p + u * (h.c * 0.80), p + u * (h.c + 0.035), d.c + 0.012, ALUD, "tee collar", d.c - 0.004)
+end
+
+local function flanged_end(p, u, dn) joint(p, u, dn) end
+
+-- supports -----------------------------------------------------------------------------
+local function baseplate(x, y)
+  box(x - 0.09, y - 0.09, 0, x + 0.09, y + 0.09, 0.012, GALV, "base plate")
+  for _, sx in ipairs{-1, 1} do
+    for _, sy in ipairs{-1, 1} do
+      local p = V(x + sx * 0.065, y + sy * 0.065, 0.012)
+      cyl(p, p + Z * 0.003, 0.014, BOLT, "washer")
+      hex(p + Z * 0.003, Z, 0.012, 0.01, BOLT)
+      cyl(p, p + Z * 0.03, 0.006, BOLT, "anchor")
+    end
+  end
+end
+local function post(x, y, top)
+  baseplate(x, y)
+  box(x - 0.03, y - 0.03, 0.012, x + 0.03, y + 0.03, top, GALV, "support post")
+  box(x - 0.033, y - 0.033, top, x + 0.033, y + 0.033, top + 0.006, BLACK, "end cap")
+end
+-- slotted channel from a to b (horizontal)
+local function channel(a, b)
+  local u = (b - a):unit()
+  local s = u:cross(Z):unit()
+  bar(a + Z * 0.0015, b + Z * 0.0015, 0.042, 0.003, GALV, "channel web")
+  for _, k in ipairs{-1, 1} do
+    bar(a + s * (k * 0.0195) + Z * 0.022, b + s * (k * 0.0195) + Z * 0.022, 0.003, 0.038, GALV, "channel flange")
+    bar(a + s * (k * 0.014) + Z * 0.0395, b + s * (k * 0.014) + Z * 0.0395, 0.008, 0.003, GALV, "channel lip")
+  end
+end
+-- clamp around a pipe at p with axis u, on a threaded rod up to z
+local function hanger(p, u, dn, z)
+  local R = DN[dn].c
+  cyl(p - u * 0.022, p + u * 0.022, R + 0.006, GALV, "pipe clamp", R)
+  local s = u:cross(Z):unit()
+  for _, k in ipairs{-1, 1} do
+    bar(p + s * (k * (R + 0.02)) - u * 0.0, p + s * (k * (R + 0.002)), 0.04, 0.008, GALV, "clamp ear")
+  end
+  cyl(p + Z * (R + 0.004), p + Z * (R + 0.035), 0.016, GALV, "clamp boss")
+  cyl(p + Z * (R + 0.02), V(p.x, p.y, z + 0.06), 0.006, GALV, "threaded rod")
+  hex(V(p.x, p.y, z - 0.012), Z, 0.016, 0.012, BOLT)
+  hex(V(p.x, p.y, z + 0.04), Z, 0.016, 0.012, BOLT)
+  cyl(V(p.x, p.y, z + 0.036), V(p.x, p.y, z + 0.04), 0.022, BOLT, "washer")
+  cyl(p + Z * (R + 0.05), p + Z * (R + 0.062), 0.011, BOLT, "lock nut")
+end
+-- floor stand with a saddle under a pipe
+local function stand(p, u, dn)
+  local R = DN[dn].c
+  local top = p.z - R - 0.02
+  post(p.x, p.y, top - 0.012)
+  box(p.x - 0.05, p.y - 0.05, top - 0.012, p.x + 0.05, p.y + 0.05, top, GALV, "saddle plate")
+  cyl(p - u * 0.03, p + u * 0.03, R + 0.008, GALV, "pipe clamp", R)
+  cyl(V(p.x, p.y, top), V(p.x, p.y, p.z - R), 0.018, GALV, "saddle stud")
+end
+
+-- pumps ------------------------------------------------------------------------------------
+-- End-suction pump with motor on an inertia base. Shaft along +y, suction flange face at
+-- y0 - 0.45, discharge flange face straight up at (x, y0 - 0.30, za + 0.30).
+local ZA = 0.62
+local function rev_cut(prof, a, b, m, name, cut)
+  if not cut then return rev(prof, a, b, m, name) end
+  local u = (b - a):unit()
+  -- keep everything but the quadrant between +z and +x
+  local x0 = Z:cross(u)
+  if x0:length() < 1e-6 then x0 = X end
+  x0 = x0:unit()
+  local function turned(s, angle, mm)
+    local phi = math.atan(x0:cross(s):dot(u), x0:dot(s))
+    part(name or "part", transform(revolve_axis(prof, O, u, angle), translate(a) * rot(u, phi)), mm)
+  end
+  local s0, s1 = Z, X
+  if u:dot(s0:cross(s1)) < 0 then s0, s1 = X, Z end
+  turned(s1, math.rad(270), m)
+  turned(s1, math.rad(0.6), SECT)
+  turned(s0 * math.cos(math.rad(0.6)) + u:cross(s0) * -math.sin(math.rad(0.6)), math.rad(0.6), SECT)
+end
+
+local function pump_base(x, y0)
+  box(x - 0.34, y0 - 0.45, 0, x + 0.34, y0 + 0.72, 0.09, PLINTH, "housekeeping plinth")
+  for _, sx in ipairs{-1, 1} do
+    for _, dy in ipairs{-0.30, 0.55} do
+      local px, py = x + sx * 0.25, y0 + dy
+      box(px - 0.06, py - 0.06, 0.09, px + 0.06, py + 0.06, 0.10, GALV, "mount plate")
+      cyl(V(px, py, 0.10), V(px, py, 0.108), 0.045, BLACK, "mount pad")
+      for i = 0, 4 do ring(V(px, py, 0.114 + i * 0.011), Z, 0.032, 0.0045, STEEL, "spring", 10) end
+      cyl(V(px, py, 0.165), V(px, py, 0.175), 0.045, GALV, "spring cap")
+      cyl(V(px, py, 0.10), V(px, py, 0.20), 0.008, BOLT, "levelling screw")
+    end
+  end
+  for _, sx in ipairs{-1, 1} do
+    box(x + sx * 0.30 - 0.015, y0 - 0.40, 0.165, x + sx * 0.30 + 0.015, y0 + 0.66, 0.285, STEEL, "base frame side")
+  end
+  box(x - 0.285, y0 - 0.40, 0.165, x + 0.285, y0 - 0.37, 0.285, STEEL, "base frame end")
+  box(x - 0.285, y0 + 0.63, 0.165, x + 0.285, y0 + 0.66, 0.285, STEEL, "base frame end")
+  box(x - 0.283, y0 - 0.368, 0.18, x + 0.283, y0 + 0.628, 0.272, PLINTH, "inertia concrete")
+  for _, sx in ipairs{-1, 1} do
+    for _, dy in ipairs{-0.30, 0.55} do
+      box(x + sx * 0.315 - 0.03, y0 + dy - 0.06, 0.175, x + sx * 0.315 + 0.03, y0 + dy + 0.06, 0.19, STEEL, "mount bracket")
+    end
+  end
+  box(x - 0.19, y0 - 0.33, 0.272, x + 0.19, y0 + 0.56, 0.30, CAST, "baseplate")
+end
+
+local function pump(x, y0, cut)
+  pump_base(x, y0)
+  local function P(y, z) return V(x, y0 + y, ZA + (z or 0)) end
+  local ax = P(-0.45)
+  local function r(prof, ya, yb, m, name) rev_cut(prof, P(ya), P(yb), m, name, cut) end
+  -- suction neck and flange
+  r({{0.062, 0}, {0.11, 0}, {0.11, 0.022}, {0.080, 0.024}, {0.074, 0.09}, {0.062, 0.09}}, -0.45, -0.36, CAST, "suction nozzle")
+  -- volute casing: a hollow shell of the sectional outline, then the cover
+  r({{0.062, 0}, {0.175, 0}, {0.205, 0.022}, {0.215, 0.055}, {0.205, 0.09}, {0.185, 0.105},
+     {0.168, 0.105}, {0.186, 0.078}, {0.192, 0.055}, {0.180, 0.030}, {0.160, 0.018}, {0.062, 0.018}},
+    -0.36, -0.255, CAST, "volute casing")
+  r({{0.030, 0}, {0.200, 0}, {0.200, 0.026}, {0.085, 0.034}, {0.030, 0.034}}, -0.255, -0.221, CAST, "casing cover")
+  boltring(P(-0.221), Y, 0.178, 10, 0.008, 0.035, true)
+  -- foot under the volute
+  box(x - 0.11, y0 - 0.33, 0.30, x + 0.11, y0 - 0.27, 0.315, CAST, "casing foot")
+  box(x - 0.025, y0 - 0.33, 0.315, x + 0.025, y0 - 0.27, ZA - 0.20, CAST, "casing foot web")
+  boltring(V(x, y0 - 0.30, 0.315), Z, 0.085, 2, 0.01, 0.02, true)
+  -- discharge
+  if not cut then
+    cyl(P(-0.30, 0.17), P(-0.30, 0.278), 0.062, CAST, "discharge nozzle")
+    flange(P(-0.30, 0.30), Z, 100, CAST)
+  else
+    cyl(P(-0.30, 0.19), P(-0.30, 0.278), 0.062, CAST, "discharge nozzle", 0.048, true)
+    cyl(P(-0.30, 0.278), P(-0.30, 0.30), 0.11, CAST, "discharge flange", 0.048, true)
+  end
+  if cut then
+    -- impeller: back shroud, front shroud, curved vanes, hub
+    r({{0.030, 0}, {0.150, 0}, {0.150, 0.008}, {0.030, 0.012}}, -0.275, -0.263, BRASS, "back shroud")
+    r({{0.064, 0}, {0.150, 0.022}, {0.150, 0.030}, {0.058, 0.010}}, -0.320, -0.290, BRASS, "front shroud")
+    for k = 0, 6 do
+      local prev
+      for i = 0, 6 do
+        local rr = 0.055 + (0.148 - 0.055) * i / 6
+        local t = k * 2 * math.pi / 7 + (i / 6) ^ 1.1 * 1.35
+        local p = P(-0.283, rr * math.sin(t))
+        p = V(x + rr * math.cos(t), p.y, p.z)
+        if prev and not (p.x > x + 0.004 and p.z > ZA + 0.004) then
+          bar(prev, p, 0.008, 0.026, BRASS, "vane")
+        end
+        prev = p
+      end
+    end
+    r({{0.0, 0}, {0.020, 0}, {0.040, 0.030}, {0.040, 0.050}, {0.0, 0.050}}, -0.325, -0.265, BRASS, "impeller hub")
+    hex(P(-0.337), Y, 0.018, 0.012, BOLT)
+    -- mechanical seal
+    cyl(P(-0.255), P(-0.232), 0.038, GALV, "seal seat")
+    for i = 0, 5 do ring(P(-0.228 + i * 0.008), Y, 0.028, 0.0028, BOLT, "seal spring", 12) end
+    cyl(P(-0.245), P(-0.236), 0.040, BLACK, "seal face")
+  end
+  -- bearing bracket with two bearings, shaft, coupling guard
+  r({{cut and 0.052 or 0.02, 0}, {0.095, 0}, {0.095, 0.02}, {0.070, 0.035}, {0.066, 0.165}, {0.082, 0.18}, {0.082, 0.20}, {cut and 0.052 or 0.02, 0.20}},
+    -0.221, -0.021, CAST, "bearing housing")
+  if cut then
+    cyl(P(-0.325), P(0.14), 0.021, GALV, "shaft")
+    for _, yb in ipairs{-0.19, -0.07} do
+      cyl(P(yb), P(yb + 0.026), 0.028, BOLT, "inner race", 0.021)
+      for k = 0, 9 do
+        local t = math.pi / 2 + k * 2 * math.pi / 13
+        local q = P(yb + 0.013) + V(math.cos(t), 0, math.sin(t)) * 0.0395
+        cyl(q - Y * 0.009, q + Y * 0.009, 0.0095, GALV, "bearing ball")
+      end
+      r({{0.043, 0}, {0.051, 0}, {0.051, 0.026}, {0.043, 0.026}}, yb, yb + 0.026, BOLT, "outer race")
+    end
+  end
+  box(x - 0.02, y0 - 0.14, 0.30, x + 0.02, y0 - 0.06, ZA - 0.066, CAST, "bracket foot")
+  box(x - 0.08, y0 - 0.15, 0.30, x + 0.08, y0 - 0.05, 0.315, CAST, "bracket sole")
+  cyl(P(-0.02), P(0.02), 0.021, GALV, "shaft end")
+  cyl(P(0.015), P(0.055), 0.048, BOLT, "coupling half")
+  cyl(P(0.060), P(0.10), 0.048, BOLT, "coupling half")
+  cyl(P(0.055), P(0.060), 0.045, BLACK, "coupling insert")
+  cyl(P(-0.02), P(0.14), 0.082, GALV, "coupling guard", 0.079)
+  for i = 1, 5 do ring(P(-0.015 + i * 0.026), Y, 0.083, 0.0022, BOLT, "guard rib", 20) end
+  box(x - 0.006, y0 + 0.02, 0.30, x + 0.006, y0 + 0.10, ZA - 0.078, GALV, "guard stay")
+  -- motor: end shields, finned frame, terminal box, fan cowl
+  r({{cut and 0.022 or 0, 0}, {0.125, 0}, {0.125, 0.03}, {cut and 0.022 or 0, 0.045}}, 0.135, 0.18, MOTOR, "drive end shield")
+  r({{cut and 0.095 or 0, 0}, {0.112, 0}, {0.112, 0.27}, {cut and 0.095 or 0, 0.27}}, 0.18, 0.45, MOTOR, "motor frame")
+  for i = 0, 31 do
+    local t = (i + 0.5) * 2 * math.pi / 32
+    local e = V(math.cos(t), 0, math.sin(t))
+    local skip = (math.sin(t) > 0.86) or (cut and math.cos(t) > 0 and math.sin(t) > 0)
+    if not skip then bar(P(0.19) + e * 0.122, P(0.44) + e * 0.122, 0.022 * math.abs(e.z) + 0.005 * math.abs(e.x), 0.022 * math.abs(e.x) + 0.005 * math.abs(e.z), MOTOR, "cooling fin") end
+  end
+  if cut then
+    r({{0.060, 0}, {0.095, 0}, {0.095, 0.20}, {0.060, 0.20}}, 0.215, 0.415, STEEL, "stator laminations")
+    for _, ya in ipairs{0.19, 0.415} do
+      r({{0.062, 0}, {0.090, 0}, {0.090, 0.025}, {0.062, 0.025}}, ya, ya + 0.025, BRASS, "stator winding")
+    end
+    r({{0.021, 0}, {0.054, 0}, {0.057, 0.005}, {0.057, 0.195}, {0.054, 0.20}, {0.021, 0.20}}, 0.215, 0.415, GALV, "rotor")
+    cyl(P(0.10), P(0.54), 0.021, BOLT, "motor shaft")
+  end
+  r({{cut and 0.022 or 0, 0}, {0.125, 0}, {0.125, 0.03}, {cut and 0.022 or 0, 0.045}}, 0.45, 0.495, MOTOR, "non drive shield")
+  r({{0.105, 0}, {0.125, 0}, {0.130, 0.02}, {0.130, 0.10}, {0.105, 0.12}, {0.104, 0.115}, {0.124, 0.098}, {0.124, 0.02}},
+    0.495, 0.615, STEEL, "fan cowl")
+  for i = 1, 4 do ring(P(0.612), Y, i * 0.024, 0.003, STEEL, "cowl grille", 18) end
+  for i = 0, 2 do
+    local t = i * math.pi / 3
+    bar(P(0.612) + V(math.cos(t), 0, math.sin(t)) * -0.105, P(0.612) + V(math.cos(t), 0, math.sin(t)) * 0.105, 0.005, 0.005, STEEL, "grille spoke")
+  end
+  box(x - 0.055, y0 + 0.24, ZA + 0.108, x + 0.055, y0 + 0.37, ZA + 0.165, MOTOR, "terminal box")
+  box(x - 0.062, y0 + 0.233, ZA + 0.165, x + 0.062, y0 + 0.377, ZA + 0.177, STEEL, "terminal lid")
+  for _, sx in ipairs{-1, 1} do
+    for _, sy in ipairs{-1, 1} do hex(V(x + sx * 0.048, y0 + 0.305 + sy * 0.058, ZA + 0.177), Z, 0.008, 0.006, BOLT) end
+  end
+  cyl(V(x + 0.055, y0 + 0.30, ZA + 0.135), V(x + 0.085, y0 + 0.30, ZA + 0.135), 0.018, BRASS, "cable gland")
+  for _, ya in ipairs{0.19, 0.42} do
+    box(x - 0.13, y0 + ya - 0.02, 0.30, x + 0.13, y0 + ya + 0.03, 0.315, MOTOR, "motor foot")
+    for _, sx in ipairs{-1, 1} do
+      box(x + sx * 0.085 - 0.015, y0 + ya - 0.015, 0.315, x + sx * 0.085 + 0.015, y0 + ya + 0.025, ZA - 0.07, MOTOR, "foot web")
+      hex(V(x + sx * 0.115, y0 + ya + 0.005, 0.315), Z, 0.016, 0.014, BOLT)
+    end
+  end
+  -- nameplate and rotation arrow
+  box(x + 0.108, y0 + 0.27, ZA - 0.035, x + 0.135, y0 + 0.36, ZA + 0.025, BRASS, "nameplate")
+  local _ = ax
+end
+
+-- ====================================================================== scene 1: cutaway
+if scene == 1 then
+  box(-1.4, -1.6, -0.2, 1.4, 1.7, 0, FLOOR, "floor")
+  pump(0, 0, true)
+  -- short suction and discharge spools with their flanged joints
+  cyl(V(0, -0.45, ZA), V(0, -0.47, ZA), 0.11, STEEL, "counter flange", 0.062, true)
+  boltring(V(0, -0.47, ZA), Y * -1, 0.09, 8, 0.008, 0.044)
+  cyl(V(0, -0.47, ZA), V(0, -0.82, ZA), 0.062, STEEL, "suction spool", 0.054, true)
+  cyl(V(0, -0.30, ZA + 0.30), V(0, -0.30, ZA + 0.322), 0.11, STEEL, "counter flange", 0.048, true)
+  boltring(V(0, -0.30, ZA + 0.322), Z, 0.09, 8, 0.008, 0.044)
+  cyl(V(0, -0.30, ZA + 0.322), V(0, -0.30, ZA + 0.62), 0.057, STEEL, "discharge spool", 0.048, true)
+  gauge(V(-0.057, -0.30, ZA + 0.48), X * -1, Y * -1, 0.05)
+  stand(V(0, -0.72, ZA), Y, 25)
+  return
+end
+
+-- ====================================================================== scene 0: plant room
+-- layout shared by the three runs
+local HPY0, HPY1, HPZ = 4.65, 6.35, 1.72
+local Yce, Ycr, Ycf, Ybe, Ybf = 4.9, 5.75, 6.15, 4.9, 5.3 -- nozzle rows
+local BY, BZ0, BZ1 = 6.95, 0.42, 2.45
+local B1X, B2X = 6.05, 7.45
+local PX0, PX1 = 1.95, 2.72 -- fixed and pressure plate faces
+local function gully(x, y)
+  box(x - 0.13, y - 0.13, 0, x + 0.13, y + 0.13, 0.004, GALV, "gully frame")
+  box(x - 0.11, y - 0.11, 0.004, x + 0.11, y + 0.11, 0.005, INK, "gully sump")
+  for i = -3, 3 do box(x - 0.11, y + i * 0.03 - 0.006, 0.005, x + 0.11, y + i * 0.03 + 0.006, 0.010, GALV, "gully bar") end
+end
+if stage == 1 then
+-- shell: floor, back and left walls, door, gully and channel
+box(-0.3, -1.2, -0.25, RW + 0.6, RD + 0.3, -0.006, FLOOR, "floor slab")
+for i = 0, 3 do
+  box(0, -1.2 + i * 2.3, -0.006, RW + 0.6, -1.2 + i * 2.3 + 2.294, 0, FLOOR, "floor bay")
+end
+local DX0, DX1, DH = 0.25, 1.35, 2.15
+box(-0.3, RD, 0, DX0, RD + 0.3, RH, WALL, "back wall")
+box(DX1, RD, 0, RW + 0.6, RD + 0.3, RH, WALL, "back wall")
+box(DX0, RD, DH, DX1, RD + 0.3, RH, WALL, "door head")
+box(-0.3, -1.2, 0, 0, RD, RH, WALL, "left wall")
+for _, x in ipairs{DX0, DX1 - 0.05} do box(x, RD - 0.012, 0, x + 0.05, RD + 0.12, DH, STEEL, "door frame") end
+box(DX0 + 0.05, RD - 0.012, DH - 0.05, DX1 - 0.05, RD + 0.12, DH, STEEL, "door frame head")
+box(DX0 + 0.055, RD + 0.03, 0.008, DX1 - 0.055, RD + 0.075, DH - 0.055, DOOR, "door leaf")
+box(DX0 + 0.16, RD + 0.018, 1.45, DX0 + 0.36, RD + 0.03, 1.75, GALV, "vision panel frame")
+box(DX0 + 0.18, RD + 0.015, 1.47, DX0 + 0.34, RD + 0.018, 1.73, INK, "vision glass")
+for _, z in ipairs{0.25, 1.1, 1.9} do cyl(V(DX1 - 0.06, RD + 0.02, z - 0.06), V(DX1 - 0.06, RD + 0.02, z + 0.06), 0.012, BOLT, "hinge") end
+cyl(V(DX0 + 0.13, RD + 0.03, 1.05), V(DX0 + 0.13, RD - 0.03, 1.05), 0.012, BOLT, "handle spindle")
+cyl(V(DX0 + 0.13, RD - 0.03, 1.05), V(DX0 + 0.27, RD - 0.03, 1.05), 0.010, BOLT, "lever handle")
+box(DX0 + 0.08, RD + 0.02, 0.01, DX1 - 0.08, RD + 0.03, 0.22, GALV, "kick plate")
+-- skirting coving
+box(0, -1.2, 0, 0.02, RD, 0.10, FLOOR, "coved skirting")
+box(DX1, RD - 0.02, 0, RW + 0.6, RD, 0.10, FLOOR, "coved skirting")
+
+-- drainage channel with grating in front of the pumps
+box(2.9, 0.62, 0.0, 11.6, 0.80, 0.003, INK, "drain channel")
+box(2.9, 0.60, 0.0, 11.6, 0.62, 0.008, GALV, "channel edge")
+box(2.9, 0.80, 0.0, 11.6, 0.82, 0.008, GALV, "channel edge")
+for i = 0, 173 do box(2.93 + i * 0.05, 0.62, 0.003, 2.948 + i * 0.05, 0.80, 0.008, GALV, "grating bar") end
+
+-- heat pumps ------------------------------------------------------------------------
+local function heat_pump(x, tag)
+  box(x - 0.08, HPY0 - 0.08, 0, x + 1.58, HPY1 + 0.08, 0.12, PLINTH, "housekeeping plinth")
+  for _, px in ipairs{x + 0.12, x + 1.38} do
+    for _, py in ipairs{HPY0 + 0.12, HPY1 - 0.12} do
+      cyl(V(px, py, 0.12), V(px, py, 0.145), 0.07, BLACK, "anti vibration pad")
+      cyl(V(px, py, 0.145), V(px, py, 0.17), 0.018, BOLT, "foot")
+    end
+  end
+  box(x, HPY0, 0.17, x + 1.5, HPY1, 0.25, STEEL, "base rail")
+  box(x + 0.012, HPY0 + 0.012, 0.25, x + 1.488, HPY1 - 0.012, HPZ - 0.02, STEEL, "inner frame")
+  -- front, side and top panels with shadow joints
+  local w = 1.5 / 2
+  for i = 0, 1 do
+    local a, b = x + i * w + 0.006, x + (i + 1) * w - 0.006
+    box(a, HPY0 - 0.006, 0.262, b, HPY0 + 0.014, HPZ - 0.032, PANEL, "front door")
+    local hx = i == 0 and b - 0.06 or a + 0.06
+    box(hx - 0.012, HPY0 - 0.022, 0.95, hx + 0.012, HPY0 - 0.006, 1.10, BLACK, "panel latch")
+  end
+  for k = 0, 9 do box(x + 0.83, HPY0 - 0.010, 0.36 + k * 0.035, x + 1.40, HPY0 - 0.006, 0.374 + k * 0.035, STEEL, "louvre") end
+  box(x + 0.20, HPY0 - 0.016, 1.28, x + 0.55, HPY0 - 0.006, 1.52, STEEL, "controller surround")
+  box(x + 0.22, HPY0 - 0.018, 1.30, x + 0.53, HPY0 - 0.016, 1.50, INK, "controller screen")
+  box(x + 0.25, HPY0 - 0.019, 1.42, x + 0.40, HPY0 - 0.018, 1.45, BRN, "screen line")
+  box(x + 0.25, HPY0 - 0.019, 1.36, x + 0.48, HPY0 - 0.018, 1.37, FACE, "screen line")
+  for i = 0, 1 do
+    local a, b = HPY0 + 0.02 + i * 0.835, HPY0 + 0.845 + i * 0.835
+    box(x + 1.488, a, 0.262, x + 1.506, b, HPZ - 0.032, PANEL, "side panel")
+    box(x - 0.006, a, 0.262, x + 0.012, b, HPZ - 0.032, PANEL, "side panel")
+    for _, z in ipairs{0.30, HPZ - 0.07} do
+      for _, yy in ipairs{a + 0.04, b - 0.04} do cyl(V(x + 1.506, yy, z), V(x + 1.512, yy, z), 0.009, BOLT, "panel screw") end
+    end
+  end
+  box(x - 0.01, HPY0 - 0.01, HPZ - 0.02, x + 1.51, HPY1 + 0.01, HPZ + 0.01, PANEL, "top cover")
+  for _, p in ipairs{{x + 1.1, Ycf}, {x + 0.4, Ycr}, {x + 0.4, Ybf}, {x + 1.1, Ybe}} do
+    cyl(V(p[1], p[2], HPZ + 0.01), V(p[1], p[2], HPZ + 0.02), 0.14, STEEL, "nozzle collar")
+    flange(V(p[1], p[2], HPZ + 0.075), Z, 80)
+  end
+end
+heat_pump(1.65, "HP-01")
+heat_pump(3.55, "HP-02")
+
+-- buffer vessels ---------------------------------------------------------------------
+local function buffer(x)
+  local c = V(x, BY, 0)
+  box(x - buf_r - 0.08, BY - buf_r - 0.02, 0, x + buf_r + 0.08, BY + buf_r + 0.08, 0.10, PLINTH, "housekeeping plinth")
+  for i = 0, 2 do
+    local t = math.rad(90 + i * 120)
+    local px, py = x + math.cos(t) * (buf_r - 0.12), BY + math.sin(t) * (buf_r - 0.12)
+    box(px - 0.08, py - 0.08, 0.10, px + 0.08, py + 0.08, 0.115, STEEL, "leg plate")
+    box(px - 0.035, py - 0.035, 0.115, px + 0.035, py + 0.035, BZ0 + 0.05, STEEL, "vessel leg")
+    hex(V(px + 0.055, py + 0.055, 0.115), Z, 0.014, 0.012, BOLT)
+    hex(V(px - 0.055, py - 0.055, 0.115), Z, 0.014, 0.012, BOLT)
+  end
+  local p = {{0, 0}}
+  for i = 1, 8 do
+    local t = i / 8 * math.pi / 2
+    p[#p + 1] = {buf_r * math.sin(t), 0.20 * (1 - math.cos(t))}
+  end
+  for i = 0, 8 do
+    local t = i / 8 * math.pi / 2
+    p[#p + 1] = {buf_r * math.cos(t), (BZ1 - BZ0) + 0.20 + 0.20 * math.sin(t)}
+  end
+  p[#p] = {0, (BZ1 - BZ0) + 0.40}
+  rev(p, c + Z * BZ0, c + Z * (BZ1 + 0.40), ALU, "vessel cladding")
+  for _, z in ipairs{BZ0 + 0.20, BZ0 + 0.87, BZ0 + 1.55, BZ1 + 0.20} do
+    cyl(c + Z * (z - 0.012), c + Z * (z + 0.012), buf_r + 0.004, ALUD, "cladding band", buf_r - 0.003)
+    local q = V(x + buf_r * math.cos(-1.2), BY + buf_r * math.sin(-1.2), z)
+    box(q.x - 0.02, q.y - 0.014, q.z - 0.018, q.x + 0.02, q.y + 0.008, q.z + 0.018, BOLT, "band clasp")
+  end
+  -- nameplate
+  local t = math.rad(-62)
+  local n = V(math.cos(t), math.sin(t), 0)
+  bar(c + n * (buf_r + 0.004) + Z * 1.55, c + n * (buf_r + 0.004) + Z * 1.70, 0.20, 0.008, BRASS, "nameplate")
+  -- front nozzles (to the two headers), top outlet with air vent, drain cock
+  for _, z in ipairs{0.62, 2.30} do
+    local a = V(x, BY - buf_r + 0.03, z)
+    cyl(a, a - Y * 0.09, DN[80].r, STEEL, "nozzle")
+    cyl(a, a - Y * 0.045, DN[80].c + 0.015, ALUD, "nozzle collar", DN[80].r)
+    joint(a - Y * 0.11, Y * -1, 80)
+  end
+  for _, z in ipairs{0.95, 1.95} do
+    local t2 = math.rad(-58)
+    local m2 = V(math.cos(t2), math.sin(t2), 0)
+    thermometer(c + m2 * (buf_r - 0.004) + Z * z, m2, m2)
+  end
+  local top = c + Z * (BZ1 + 0.40)
+  cyl(top, top + Z * 0.08, DN[100].r, STEEL, "top nozzle")
+  joint(top + Z * 0.10, Z, 100)
+  local v = V(x - 0.24, BY - 0.1, BZ1 + 0.35)
+  cyl(v, v + Z * 0.14, 0.017, STEEL, "vent stub")
+  cyl(v + Z * 0.14, v + Z * 0.24, 0.035, BRASS, "air vent")
+  cyl(v + Z * 0.24, v + Z * 0.265, 0.012, BLACK, "vent cap")
+  local dr = c + Z * BZ0
+  cyl(dr, dr - Z * 0.12, 0.021, STEEL, "drain stub")
+  cyl(dr - Z * 0.12, dr - Z * 0.17, 0.035, BRASS, "drain cock")
+  bar(dr - Z * 0.145, dr - Z * 0.145 - Y * 0.11, 0.016, 0.010, WHEEL, "drain lever")
+  cyl(dr - Z * 0.17, dr - Z * 0.26, 0.017, GALV, "drain tail")
+  gully(x, BY - 0.02)
+end
+buffer(B1X)
+buffer(B2X)
+
+-- expansion vessels
+local function exp_vessel(x, y, r, h)
+  local p = {{0, 0}}
+  for i = 1, 6 do
+    local t = i / 6 * math.pi / 2
+    p[#p + 1] = {r * math.sin(t), r * 0.45 * (1 - math.cos(t))}
+  end
+  for i = 0, 6 do
+    local t = i / 6 * math.pi / 2
+    p[#p + 1] = {r * math.cos(t), h - r * 0.45 + r * 0.45 * math.sin(t)}
+  end
+  p[#p] = {0, h}
+  local z0 = 0.30
+  rev(p, V(x, y, z0), V(x, y, z0 + h), VESSEL, "expansion vessel")
+  cyl(V(x, y, z0 + h / 2 - 0.012), V(x, y, z0 + h / 2 + 0.012), r + 0.008, BOLT, "vessel seam", r - 0.002)
+  for i = 0, 2 do
+    local t = math.rad(30 + i * 120)
+    local px, py = x + math.cos(t) * r * 0.75, y + math.sin(t) * r * 0.75
+    box(px - 0.022, py - 0.022, 0.012, px + 0.022, py + 0.022, z0 + r * 0.25, STEEL, "vessel leg")
+    box(px - 0.05, py - 0.05, 0, px + 0.05, py + 0.05, 0.012, STEEL, "leg plate")
+    hex(V(px + 0.033, py, 0.012), Z, 0.01, 0.009, BOLT)
+  end
+  cyl(V(x, y, z0 + h), V(x, y, z0 + h + 0.05), 0.022, BRASS, "charging valve")
+  bar(V(x, y - r - 0.004, z0 + h * 0.62), V(x, y - r - 0.004, z0 + h * 0.62 + 0.12), 0.14, 0.006, FACE, "vessel label")
+end
+exp_vessel(8.55, 6.65, 0.30, 1.05)
+exp_vessel(5.65, 3.85, 0.27, 0.90)
+
+-- plate heat exchanger -------------------------------------------------------------------
+do
+  local yc, w = 3.0, 0.62
+  box(PX0 - 0.10, yc - 0.45, 0, PX1 + 0.45, yc + 0.45, 0.10, PLINTH, "housekeeping plinth")
+  local function frame(x0, x1, name)
+    box(x0, yc - w / 2, 0.22, x1, yc + w / 2, 1.78, CAST, name)
+    for _, s in ipairs{-1, 1} do
+      box(x0 - 0.04, yc + s * w / 2 - 0.05, 0.10, x1 + 0.04, yc + s * w / 2 + 0.05, 0.22, CAST, "frame foot")
+      hex(V((x0 + x1) / 2, yc + s * (w / 2 + 0.025), 0.22), Z, 0.02, 0.016, BOLT)
+    end
+  end
+  frame(PX0, PX0 + 0.065, "fixed frame plate")
+  frame(PX1 - 0.065, PX1, "pressure plate")
+  local x = PX0 + 0.068
+  local i = 0
+  while x < PX1 - 0.095 do
+    local out = (i % 2) * 0.006
+    box(x, yc - w / 2 + 0.055 - out, 0.34 - out, x + 0.0065, yc + w / 2 - 0.055 + out, 1.66 + out, GALV, "heat plate")
+    box(x + 0.0065, yc - w / 2 + 0.064, 0.349, x + 0.0105, yc + w / 2 - 0.064, 1.651, BLACK, "plate gasket")
+    x = x + 0.0125
+    i = i + 1
+  end
+  box(PX0, yc - 0.04, 1.70, PX1 + 0.36, yc + 0.04, 1.755, STEEL, "carrying bar")
+  box(PX0, yc - 0.03, 0.25, PX1 + 0.36, yc + 0.03, 0.29, STEEL, "guide bar")
+  box(PX1 + 0.32, yc - 0.05, 0.10, PX1 + 0.40, yc + 0.05, 1.80, CAST, "support column")
+  box(PX1 + 0.26, yc - 0.12, 0.10, PX1 + 0.46, yc + 0.12, 0.115, CAST, "column plate")
+  for _, s in ipairs{-1, 1} do
+    for _, z in ipairs{0.29, 0.78, 1.24, 1.72} do
+      local y = yc + s * (w / 2 - 0.022)
+      cyl(V(PX0 - 0.02, y, z), V(PX1 + 0.10, y, z), 0.012, BOLT, "tie rod")
+      cyl(V(PX1, y, z), V(PX1 + 0.006, y, z), 0.032, BOLT, "washer")
+      hex(V(PX1 + 0.006, y, z), X, 0.027, 0.024, BOLT)
+      cyl(V(PX0 - 0.006, y, z), V(PX0, y, z), 0.032, BOLT, "washer")
+      hex(V(PX0 - 0.03, y, z), X, 0.027, 0.024, BOLT)
+    end
+  end
+  for _, q in ipairs{{2.82, 1.42}, {2.82, 0.58}, {3.20, 0.58}, {3.20, 1.42}} do
+    flange(V(PX0 - 0.035, q[1], q[2]), X * -1, 100)
+  end
+end
+
+end -- stage 1
+
+-- pipework -------------------------------------------------------------------------------
+local FR = Y * -1 -- the side markers and dials face
+local FY, FZ, RY = 7.22, 1.32, 7.66
+local S1Y, P1Y, D1Y = 1.35, 2.45, 2.15
+local S2Y, P2Y = 1.35, 2.45
+local P1, P2 = {3.75, 4.60}, {8.55, 9.50}
+if stage == 2 then
+-- source side of the plate exchanger, through the left wall
+for _, q in ipairs{{1.42, false}, {0.58, true}} do
+  local z, out = q[1], q[2]
+  local pts = {V(0, 2.82, z), V(PX0 - 0.09, 2.82, z)}
+  joint(V(PX0 - 0.05, 2.82, z), X, 100)
+  cyl(V(0, 2.82, z), V(0.02, 2.82, z), DN[100].c + 0.06, GALV, "wall sleeve plate", DN[100].c)
+  if out then
+    pipe{pts = pts, dn = 100, band = BRN, reverse = true, fit = {{1, 0.75, "gate", Z}},
+         taps = {{1, 1.45, "therm", Z, X}}, marks = {{1, 0.3, FR}}, name = "source return"}
+  else
+    pipe{pts = pts, dn = 100, band = BRN, fit = {{1, 0.55, "bfv", Z}, {1, 1.20, "strainer", Z * -1}},
+         taps = {{1, 1.62, "gauge", Z, FR}}, marks = {{1, 0.18, FR}}, name = "source flow"}
+  end
+end
+
+-- heat pump side of the exchanger: brine flow header
+pipe{pts = {V(PX0 - 0.04, 3.20, 1.42), V(1.15, 3.20, 1.42), V(1.15, 3.20, 3.0), V(1.15, Ybf, 3.0), V(3.95, Ybf, 3.0)},
+     dn = 100, band = BRN, fit = {{1, 0.04, "joint"}, {2, 0.9, "bfv", X}},
+     marks = {{2, 0.35, FR}, {3, 1.0, X}, {4, 1.6, FR}}, name = "brine flow"}
+pipe{pts = {V(1.15 + 0.9, Ybf, 3.0), V(1.65 + 0.4 + 1.9, Ybf, 3.0)}, dn = 100, name = "brine flow tail"}
+for _, hx in ipairs{1.65, 3.55} do
+  local x = hx + 0.4
+  pipe{pts = {V(x, Ybf, HPZ + 0.085), V(x, Ybf, 3.0)}, dn = 80, band = BRN, reverse = true,
+       fit = {{1, 0.24, "flex"}, {1, 0.62, "bfv", X}}, taps = {{1, 1.0, "therm", FR, FR}}, name = "brine branch"}
+  tee(V(x, Ybf, 3.0), Z * -1, 100, 80)
+end
+-- brine return: header over the pumps side, down to the suction manifold of set 1
+pipe{pts = {V(2.75, Ybe, 3.38), V(5.25, Ybe, 3.38), V(5.25, S1Y, 3.38), V(5.25, S1Y, ZA), V(P1[1], S1Y, ZA)},
+     dn = 125, band = BRN, fit = {{3, 1.6, "bfv", X * -1}},
+     marks = {{1, 0.8, FR}, {2, 1.3, X}, {3, 0.55, X}}, taps = {{3, 2.2, "therm", X, FR}}, name = "brine return"}
+for _, hx in ipairs{1.65, 3.55} do
+  local x = hx + 1.1
+  pipe{pts = {V(x, Ybe, HPZ + 0.085), V(x, Ybe, 3.38)}, dn = 80, band = BRN,
+       fit = {{1, 0.24, "flex"}, {1, 0.7, "gate", X}}, name = "brine out"}
+  tee(V(x, Ybe, 3.38), Z * -1, 125, 80)
+end
+joint(V(4.55, S1Y, ZA), X, 125)
+
+-- set 1 discharge back to the exchanger
+pipe{pts = {V(P1[2], D1Y, 2.05), V(1.55, D1Y, 2.05), V(1.55, 3.85, 2.05), V(1.55, 3.85, 0.58), V(1.55, 3.20, 0.58), V(PX0 - 0.04, 3.20, 0.58)},
+     dn = 100, band = BRN, marks = {{1, 0.7, FR}}, fit = {{5, 0.19, "joint"}}, name = "brine to exchanger"}
+
+end -- stage 2
+
+if stage == 3 then
+-- heat pump heating side
+pipe{pts = {V(2.75, Ycf, 2.34), V(B2X, Ycf, 2.34)}, dn = 100, band = SUP, marks = {{1, 2.6, FR}, {1, 3.9, FR}}, name = "hp flow header"}
+pipe{pts = {V(2.05, Ycr, 2.68), V(5.25, Ycr, 2.68), V(5.25, Ycr, 0.62), V(9.02, Ycr, 0.62), V(9.02, 7.66, 0.62), V(9.3, 7.66, 0.62)},
+     dn = 100, band = RET, reverse = true, fit = {{2, 1.15, "bfv", X * -1}},
+     taps = {{2, 0.6, "therm", X, FR}}, marks = {{1, 2.55, FR}, {2, 1.6, X}, {3, 2.95, FR}}, name = "return"}
+for _, hx in ipairs{1.65, 3.55} do
+  local x = hx + 1.1
+  pipe{pts = {V(x, Ycf, HPZ + 0.085), V(x, Ycf, 2.34)}, dn = 80, band = SUP, fit = {{1, 0.22, "flex"}}, name = "hp flow"}
+  tee(V(x, Ycf, 2.34), Z * -1, 100, 80)
+  -- safety valve on the flow, discharge to a tundish and gully
+  local s = V(x + 0.02, Ycf, 2.34 + DN[100].c - 0.02)
+  cyl(s + X * 0.14, s + X * 0.14 + Z * 0.10, 0.022, STEEL, "safety valve stub")
+  local v = s + X * 0.14 + Z * 0.10
+  cyl(v, v + Z * 0.07, 0.038, BRASS, "safety valve body")
+  cyl(v + Z * 0.07, v + Z * 0.17, 0.030, BRASS, "spring bonnet")
+  cyl(v + Z * 0.17, v + Z * 0.20, 0.022, WHEEL, "lifting cap")
+  local e = v + Z * 0.035
+  local ex = hx + 1.58
+  cyl(e, V(ex, e.y, e.z), 0.017, GALV, "discharge pipe")
+  cyl(V(ex, e.y, e.z), V(ex, HPY0 + 0.1, e.z), 0.017, GALV, "discharge pipe")
+  cyl(V(ex, HPY0 + 0.1, e.z), V(ex, HPY0 + 0.1, 0.30), 0.017, GALV, "discharge pipe")
+  for _, p in ipairs{V(ex, e.y, e.z), V(ex, HPY0 + 0.1, e.z)} do
+    cyl(p - Z * 0.025, p + Z * 0.025, 0.024, GALV, "elbow")
+  end
+  rev({{0.022, 0}, {0.028, 0}, {0.060, 0.08}, {0.054, 0.08}}, V(ex, HPY0 + 0.1, 0.17), V(ex, HPY0 + 0.1, 0.25), GALV, "tundish")
+  cyl(V(ex, HPY0 + 0.1, 0.0), V(ex, HPY0 + 0.1, 0.17), 0.022, GALV, "tundish pipe")
+  gully(ex, HPY0 - 0.02)
+  local xr = hx + 0.4
+  pipe{pts = {V(xr, Ycr, HPZ + 0.085), V(xr, Ycr, 2.68)}, dn = 80, band = RET, reverse = true,
+       fit = {{1, 0.22, "flex"}, {1, 0.56, "strainer", X}}, name = "hp return"}
+  tee(V(xr, Ycr, 2.68), Z * -1, 100, 80)
+end
+for _, x in ipairs{B1X, B2X} do
+  for _, q in ipairs{{Ycf, 2.30}, {Ycr, 0.62}} do
+    pipe{pts = {V(x, q[1], q[2]), V(x, BY - buf_r - 0.09, q[2])}, dn = 80, name = "buffer branch",
+         fit = {{1, q[2] < 1 and 0.34 or 0.2, "bfv", X}}}
+    tee(V(x, q[1], q[2]), Y, 100, 80)
+  end
+end
+-- short rise from the tee into the upper nozzles (header 40 mm above the nozzle axis)
+
+-- vessel connections
+pipe{pts = {V(8.55, 6.65, 0.31), V(8.55, 6.65, 0.22), V(8.55, Ycr, 0.22), V(8.55, Ycr, 0.55)}, dn = 25, name = "ev2"}
+pipe{pts = {V(5.65, 3.85, 0.31), V(5.65, 3.85, 0.22), V(5.25, 3.85, 0.22)}, dn = 25, name = "ev1 a"}
+pipe{pts = {V(5.25, 3.85, 0.22), V(5.25, 3.85, 3.36)}, dn = 25, name = "ev1 b"}
+
+-- buffer outlets to set 2 suction
+pipe{pts = {V(B1X, BY, 2.97), V(B1X, BY, 3.22), V(8.0, BY, 3.22), V(8.0, S2Y, 3.22), V(8.0, S2Y, ZA), V(P2[2], S2Y, ZA)},
+     dn = 125, band = SUP, fit = {{4, 1.5, "bfv", X * -1}},
+     marks = {{2, 0.5, FR}, {3, 4.2, X}, {4, 0.55, X}}, taps = {{4, 2.1, "therm", X, FR}}, name = "buffer outlet"}
+pipe{pts = {V(B2X, BY, 2.97), V(B2X, BY, 3.22)}, dn = 100, name = "buffer 2 outlet"}
+tee(V(B2X, BY, 3.22), Z * -1, 125, 100)
+pipe{pts = {V(P2[1] - 0.2, S2Y, ZA), V(P2[1], S2Y, ZA)}, dn = 125}
+
+end -- stage 3
+
+-- pump sets ------------------------------------------------------------------------------
+local function pump_set(xs, y0, sy, band_col, dz)
+  for i, x in ipairs(xs) do
+    if stage == 1 then pump(x, y0, false) elseif stage == 4 then
+    local suction = y0 - 0.45
+    pipe{pts = {V(x, sy, ZA), V(x, suction - 0.003, ZA)}, dn = 100, name = "suction",
+         fit = {{1, 0.25, "bfv", Z}, {1, -0.14, "flex"}, {1, 0.48, "strainer", Z * -1}}}
+    tee(V(x, sy, ZA), Y, 125, 100)
+    local dy = y0 - 0.30
+    pipe{pts = {V(x, dy, ZA + 0.303), V(x, dy, dz)}, dn = 100, band = band_col, name = "discharge",
+         fit = {{1, 0.123, "flex"}, {1, 0.37, "check", Y * -1}, {1, 0.66, "bfv", Y * -1}},
+         taps = {{1, 0.88, "gauge", Y * -1, Y * -1}}}
+    tee(V(x, dy, dz), Z * -1, 125, 100)
+    gauge(V(x - DN[100].r, suction - 0.135 - 0.11, ZA), X * -1, FR, 0.045)
+    -- motor cable in a flexible conduit down from the tray
+    end
+    if stage == 6 then
+    cyl(V(x + 0.085, y0 + 0.30, ZA + 0.135), V(x + 0.17, y0 + 0.30, ZA + 0.135), 0.014, BLACK, "flexible conduit")
+    cyl(V(x + 0.17, y0 + 0.30, ZA + 0.12), V(x + 0.17, y0 + 0.30, 2.62), 0.014, BLACK, "motor cable conduit")
+    -- isolator on a post beside the motor
+    post(x + 0.19, y0 + 0.60, 1.30)
+    box(x + 0.13, y0 + 0.52, 1.05, x + 0.25, y0 + 0.57, 1.25, CAB, "local isolator")
+    cyl(V(x + 0.19, y0 + 0.52, 1.15), V(x + 0.19, y0 + 0.495, 1.15), 0.035, WHEEL, "isolator knob")
+    box(x + 0.182, y0 + 0.485, 1.12, x + 0.198, y0 + 0.50, 1.18, BLACK, "isolator grip")
+    end
+  end
+  local dy = y0 - 0.30
+  return dy
+end
+pump_set(P1, P1Y, S1Y, BRN, 2.05)
+pump_set(P2, P2Y, S2Y, SUP, 2.02)
+
+if stage == 5 then
+-- set 2 discharge header to the flow distribution header
+local D2Y = P2Y - 0.30
+pipe{pts = {V(P2[1], D2Y, 2.02), V(10.15, D2Y, 2.02), V(10.15, FY, 2.02), V(10.15, FY, FZ)},
+     dn = 125, band = SUP, fit = {{2, 1.3, "gate", Z}}, taps = {{2, 2.3, "gauge", Z, X}},
+     marks = {{2, 0.55, X}, {2, 3.6, X}}, name = "system flow"}
+tee(V(10.15, FY, FZ), Z, 200, 125)
+
+-- distribution headers
+pipe{pts = {V(9.35, FY, FZ), V(12.45, FY, FZ)}, dn = 200, name = "flow header"}
+pipe{pts = {V(9.30, RY, 0.62), V(12.60, RY, 0.62)}, dn = 200, name = "return header"}
+for _, q in ipairs{{9.35, FY, FZ, -1}, {12.45, FY, FZ, 1}, {12.60, RY, 0.62, 1}} do
+  local p, u = V(q[1], q[2], q[3]), X * q[4]
+  rev({{0, 0}, {DN[200].c, 0}, {DN[200].c * 0.93, 0.045}, {DN[200].c * 0.6, 0.075}, {0, 0.09}}, p, p + u * 0.09, ALU, "dished end")
+  cyl(p - u * 0.012, p + u * 0.008, DN[200].c + 0.004, ALUD, "end joint", DN[200].c - 0.004)
+end
+for i = 0, 2 do
+  local xf, xr = 9.62 + i * 1.05 + (i == 0 and -0.02 or 0), 10.55 + i * 0.75
+  if i == 0 then xr = 9.95 end
+  if i == 1 then xf, xr = 10.75, 11.18 end
+  if i == 2 then xf, xr = 11.72, 12.22 end
+  pipe{pts = {V(xf, FY, FZ), V(xf, FY, RH + 0.05)}, dn = 80, band = SUP,
+       fit = {{1, 0.42, "bfv", FR}, {1, 1.55, "gate", FR}},
+       taps = {{1, 0.82, "therm", FR, FR}, {1, 1.12, "gauge", FR, FR}}, marks = {{1, 2.0, FR}}, name = "circuit flow"}
+  tee(V(xf, FY, FZ), Z, 200, 80)
+  pipe{pts = {V(xr, RY, 0.62), V(xr, RY, RH + 0.05)}, dn = 80, band = RET, reverse = true,
+       fit = {{1, 0.5, "strainer", X}, {1, 1.95, "bfv", FR}, {1, 2.30, "check", FR}},
+       taps = {{1, 1.45, "therm", FR, FR}}, marks = {{1, 2.75, FR}}, name = "circuit return"}
+  tee(V(xr, RY, 0.62), Z, 200, 80)
+end
+for _, x in ipairs{9.42, 11.45, 12.35} do stand(V(x, FY, FZ), X, 200) end
+for _, x in ipairs{9.6, 11.6} do
+  box(x - 0.04, RY - 0.04, 0, x + 0.04, RY + 0.04, 0.012, GALV, "base plate")
+  box(x - 0.025, RY - 0.025, 0.012, x + 0.025, RY + 0.025, 0.62 - DN[200].c, GALV, "header foot")
+end
+
+end -- stage 5
+
+if stage == 6 then
+-- supports --------------------------------------------------------------------------------
+-- goal posts over the heat pump headers
+local GZ = 3.68
+for _, x in ipairs{1.42, 3.30, 5.45} do
+  post(x, 4.45, GZ)
+  post(x, 6.55, GZ)
+  channel(V(x, 4.38, GZ + 0.006), V(x, 6.62, GZ + 0.006))
+  for _, q in ipairs{{4.45, 1}, {6.55, -1}} do
+    bar(V(x, q[1], GZ - 0.30), V(x, q[1] + q[2] * 0.30, GZ), 0.035, 0.035, GALV, "knee brace")
+  end
+end
+for _, x in ipairs{1.42, 3.30} do
+  hanger(V(x, Ybf, 3.0), X, 100, GZ)
+  hanger(V(x + 1.55, Ycf, 2.34), X, 100, GZ)
+end
+hanger(V(3.30, Ybe, 3.38), X, 125, GZ)
+hanger(V(4.6, Ybe, 3.38), X, 125, GZ)
+hanger(V(1.42, Ycr, 2.68), X, 100, GZ)
+hanger(V(3.30, Ycr, 2.68), X, 100, GZ)
+-- goal posts carrying the long runs to the pump sets
+for _, y in ipairs{3.55, 5.0} do
+  post(4.95, y, 3.68)
+  post(8.45, y, 3.68)
+  channel(V(4.90, y, 3.686), V(8.50, y, 3.686))
+  hanger(V(5.25, y, 3.38), Y, 125, 3.68)
+  hanger(V(8.0, y, 3.22), Y, 125, 3.68)
+end
+for _, y in ipairs{3.3, 5.3} do stand(V(10.15, y, 2.02), Y, 125) end
+stand(V(3.0, D1Y, 2.05), X, 100)
+for _, x in ipairs{P1[1] - 0.0, P2[2]} do stand(V((x == P1[1]) and 4.18 or 9.02, (x == P1[1]) and S1Y or S2Y, ZA), X, 125) end
+stand(V(1.0, 2.82, 0.58), X, 100)
+stand(V(7.0, Ycr, 0.62), X, 100)
+
+-- cable tray over the motors, along the left wall to the cabinet ---------------------------
+local function tray(a, b, w)
+  local u = (b - a):unit()
+  local s = u:cross(Z):unit()
+  local L = (b - a):length()
+  for _, k in ipairs{-1, 1} do
+    bar(a + s * (k * w / 2) + Z * 0.03, b + s * (k * w / 2) + Z * 0.03, 0.004, 0.06, GALV, "tray side")
+    bar(a + s * (k * (w / 2 - 0.008)) + Z * 0.058, b + s * (k * (w / 2 - 0.008)) + Z * 0.058, 0.018, 0.004, GALV, "tray lip")
+  end
+  for i = 0, math.floor(L / 0.25) do
+    local p = a + u * (0.04 + i * 0.25)
+    if 0.04 + i * 0.25 < L then bar(p - s * (w / 2), p + s * (w / 2), 0.04, 0.008, GALV, "rung") end
+  end
+  for i = 0, 3 do
+    local o = s * (-w / 2 + 0.06 + i * 0.045) + Z * 0.018
+    cyl(a + o, b + o, 0.012, BLACK, "cable")
+  end
+end
+local TY = P2Y + 0.30
+tray(V(0.0, TY, 2.62), V(10.2, TY, 2.62), 0.30)
+for _, x in ipairs{0.9, 2.9, 4.9, 7.0, 10.12} do
+  post(x, TY + 0.24, 2.60)
+  channel(V(x, TY + 0.27, 2.575), V(x, TY - 0.19, 2.575))
+end
+for _, x in ipairs{P1[1], P1[2], P2[1], P2[2]} do
+  cyl(V(x + 0.17, TY, 2.62), V(x + 0.17, TY, 2.70), 0.02, BLACK, "cable gland")
+end
+
+-- control cabinet on the left wall
+do
+  local y0, y1 = 4.3, 5.9
+  box(0, y0 - 0.02, 0, 0.45, y1 + 0.02, 0.10, STEEL, "cabinet plinth")
+  box(0.01, y0, 0.10, 0.40, y1, 2.10, CAB, "control cabinet")
+  for i = 0, 1 do
+    local a, b = y0 + i * 0.8 + 0.006, y0 + (i + 1) * 0.8 - 0.006
+    box(0.40, a, 0.13, 0.425, b, 2.07, CAB, "cabinet door")
+    cyl(V(0.425, b - 0.07, 1.1), V(0.45, b - 0.07, 1.1), 0.018, BLACK, "door lock")
+    box(0.445, b - 0.085, 1.02, 0.46, b - 0.055, 1.18, BLACK, "door handle")
+    for _, z in ipairs{0.3, 1.1, 1.9} do cyl(V(0.427, a + 0.008, z - 0.05), V(0.427, a + 0.008, z + 0.05), 0.008, BOLT, "hinge") end
+  end
+  box(0.425, y0 + 0.2, 1.45, 0.432, y0 + 0.55, 1.70, INK, "operator panel")
+  for i = 0, 3 do cyl(V(0.425, y0 + 1.0 + i * 0.12, 1.75), V(0.445, y0 + 1.0 + i * 0.12, 1.75), 0.022, i == 0 and BRN or FACE, "pilot lamp") end
+  cyl(V(0.425, y0 + 1.25, 1.45), V(0.44, y0 + 1.25, 1.45), 0.055, BRASS, "isolator escutcheon")
+  box(0.44, y0 + 1.235, 1.40, 0.47, y0 + 1.265, 1.50, WHEEL, "main switch")
+end
+tray(V(0.16, 0.2, 2.45), V(0.16, 7.9, 2.45), 0.28)
+for _, y in ipairs{0.6, 2.0, 4.0, 5.6, 7.2} do
+  box(0.0, y - 0.02, 2.40, 0.34, y + 0.02, 2.443, GALV, "wall bracket")
+  bar(V(0.0, y, 2.18), V(0.28, y, 2.42), 0.02, 0.02, GALV, "bracket brace")
+end
+for i = 0, 5 do cyl(V(0.12 + 0.0, 4.7 + i * 0.09, 2.10), V(0.12, 4.7 + i * 0.09, 2.47), 0.012, BLACK, "cabinet cable") end
+
+-- ventilation duct along the back wall ------------------------------------------------------
+do
+  local y0, y1, z0, z1, x0, x1 = RD - 0.62, RD - 0.08, 3.62, 4.02, 0.0, 9.1
+  box(x0, y0, z0, x1, y1, z1, GALV, "supply duct")
+  local x = x0 + 0.02
+  while x < x1 do
+    box(x, y0 - 0.028, z0 - 0.028, x + 0.016, y1 + 0.028, z1 + 0.028, ALUD, "duct flange")
+    box(x + 0.019, y0 - 0.028, z0 - 0.028, x + 0.035, y1 + 0.028, z1 + 0.028, ALUD, "duct flange")
+    for _, yy in ipairs{y0 - 0.014, y1 + 0.014} do
+      for _, zz in ipairs{z0 - 0.014, z1 + 0.014} do hex(V(x - 0.008, yy, zz), X, 0.010, 0.05, BOLT) end
+    end
+    x = x + 1.25
+  end
+  box(x1 - 0.004, y0 - 0.02, z0 - 0.02, x1 + 0.02, y1 + 0.02, z1 + 0.02, ALUD, "end cap")
+  for _, gx in ipairs{2.0, 5.3, 7.8} do
+    box(gx - 0.32, y0 - 0.02, z0 + 0.06, gx + 0.32, y0, z1 - 0.06, CAB, "grille frame")
+    for k = 0, 6 do box(gx - 0.29, y0 - 0.028, z0 + 0.09 + k * 0.033, gx + 0.29, y0 - 0.018, z0 + 0.10 + k * 0.033, STEEL, "grille blade") end
+  end
+  for _, sx in ipairs{0.7, 3.2, 5.7, 8.2} do
+    channel(V(sx, RD, z0 - 0.075), V(sx, y0 - 0.08, z0 - 0.075))
+    for _, yy in ipairs{y0 - 0.05, y1 + 0.04} do
+      cyl(V(sx, yy, z0 - 0.09), V(sx, yy, RH + 0.05), 0.006, GALV, "threaded rod")
+      hex(V(sx, yy, z0 - 0.09), Z, 0.014, 0.012, BOLT)
+    end
+  end
+end
+end -- stage 6
