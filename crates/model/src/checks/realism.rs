@@ -893,10 +893,8 @@ fn into_findings(
             continue;
         }
         let Some(m) = i.measure else { continue };
+        // past the cap the sink counts, so the note of what did not fit is made
         sink.add(i.severity, i.keys, i.at, i.msg_key, i.args, Fix::None, m);
-        if sink.full() {
-            break;
-        }
     }
     sink.done();
 }

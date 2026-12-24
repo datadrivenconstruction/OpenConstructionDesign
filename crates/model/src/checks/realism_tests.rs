@@ -722,3 +722,17 @@ fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
         assert_eq!(tiny(mat, tube(0.0015)), 1, "{mat}: walled below catalogue");
     }
 }
+
+#[test]
+fn findings_past_the_cap_are_counted() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let thread = Section::polygon(vec![v2(0.0, 0.0), v2(0.002, 0.0), v2(0.002, 0.002), v2(0.0, 0.002)]);
+    for k in 0..=500 {
+        let mut s = solid(l, "concrete", Form::Extrusion { profile: thread.clone(), start: 0.0, end: 1.0 });
+        s.frame.o = v3(f64::from(k), 0.0, 0.0);
+        m.add_solid(&s).unwrap();
+    }
+    let found = critique(&m, &CheckScope::All).unwrap();
+    assert!(found.iter().any(|f| f.msg_key == "ai.check.more"), "{}", found.len());
+}
