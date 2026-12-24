@@ -388,17 +388,20 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
+    // the narrow panel gives the key less than its least width: a label it cannot hold is not
+    // cut but takes the whole row, above its value
+    let narrow = w < ddc_ui::theme::layout::PROP_KEY_MIN;
+    let mut full = g.elided && narrow;
     if g.elided && WRAP_KEYS.with(|x| x.get()) {
+        // lines break at spaces only: a column narrower than one of the words gives way too
+        full = narrow || k.split_whitespace().any(|word| key_galley(ui, word, w, c).elided);
+        let wrap = if full { w + GAP + WIDGET_W } else { w };
         let font = egui::TextStyle::Body.resolve(ui.style());
         let shown = ddc_ui::rtl::display(k).into_owned();
         let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, c));
-        job.wrap = egui::text::TextWrapping::wrap_at_width(w);
+        job.wrap = egui::text::TextWrapping::wrap_at_width(wrap);
         g = ui.fonts(|f| f.layout_job(job));
-    }
-    // the narrow panel gives the key less than its least width: a label it cannot hold is not
-    // cut but takes the whole row, above its value
-    let full = g.elided && w < ddc_ui::theme::layout::PROP_KEY_MIN;
-    if full {
+    } else if full {
         g = key_galley(ui, k, w + GAP + WIDGET_W, c);
     }
     // a label that needs more than one line takes a row of its own; its field goes on the
