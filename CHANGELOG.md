@@ -7,6 +7,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 *Draft from the joined branches, not yet released and not yet checked line by line against the code.*
 
+### Behaviour changes
+- A left drag pans a sheet only with the Classic mouse scheme.
+- Thickness rules are stricter on oblique faces.
+- "1,000" typed where the decimal mark is a point reads as one thousand.
+- The loads list (`list_loads`) gives values with two decimals.
+
 ### Loads and sizing
 - Loads of slabs, walls, beams, columns and braces are shown in the properties of the selection, where they can be added, changed and deleted, also on many elements in one step. Load cases have their own list with totals and the slabs without a load, and a view switch draws the values in plan and 3D.
 - Loads stay with their elements through copy, cut and paste, groups, arrays and splits, and undo brings them back with a deleted element.
