@@ -864,3 +864,35 @@ mod finite_tests {
         assert!(f.positions.iter().all(|p| p.x.is_finite() && p.z.is_finite()));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::ifc::step::{compress_guid, hash128};
+    use ddc_model::{MepDomain, MepSection, MepShape, Model, RunSpec, SystemKind};
+
+    /// 2.1.0 wrote no fitting ports; its run end ports are parts 0 and 1 of the run, and a
+    /// fitting at the run must not take those numbers.
+    #[test]
+    fn run_end_ports_keep_the_ids_of_earlier_releases() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let system = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
+        let section = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 });
+        for points in [[(0.0, 0.0, 2.7), (6.0, 0.0, 2.7)], [(6.0, 0.0, 2.7), (6.0, 4.0, 2.7)]] {
+            m.add_mep_run(&RunSpec::new(system, level, section, points.to_vec())).unwrap();
+        }
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let ids = |class: &str| -> Vec<&str> {
+            let open = format!("={class}('");
+            text.lines().filter_map(|l| l.split_once(&open)?.1.get(..22)).collect()
+        };
+        assert_eq!(ids("IFCDUCTFITTING").len(), 1, "an elbow joins the runs");
+        let ports = ids("IFCDISTRIBUTIONPORT");
+        for run in ids("IFCDUCTSEGMENT") {
+            for end in 0..2 {
+                let want = compress_guid(hash128(&format!("{run}|IFCDISTRIBUTIONPORT#{end}")));
+                assert!(ports.contains(&want.as_str()), "{run} end {end}: {ports:?}");
+            }
+        }
+    }
+}
