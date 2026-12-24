@@ -147,6 +147,7 @@
         "additionalProperties": false,
         "properties": {
           "case": {
+            "description": "Only this load case, by name; every case when left out",
             "maxLength": 80,
             "type": "string"
           },
@@ -1601,7 +1602,8 @@
               "cat",
               "category",
               "cost",
-              "use"
+              "use",
+              "phase"
             ],
             "type": "string"
           },
@@ -1728,7 +1730,7 @@
       "summary": "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.",
       "surface": "all",
       "text": "api.cmd.quantities",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -1754,6 +1756,14 @@
           "group": {
             "description": "One column to group rows by, with subtotals",
             "type": "string"
+          },
+          "levels": {
+            "description": "Level names to list; none: the whole building",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
           }
         },
         "required": [
@@ -1820,7 +1830,7 @@
       "summary": "Tabular schedule of a category.",
       "surface": "all",
       "text": "api.cmd.schedule",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -1862,6 +1872,14 @@
               "type": "string"
             },
             "maxItems": 3,
+            "type": "array"
+          },
+          "levels": {
+            "description": "Level names to list; none: the whole building",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
             "type": "array"
           },
           "path": {
@@ -1959,7 +1977,7 @@
       "summary": "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.",
       "surface": "all",
       "text": "api.cmd.export_schedule",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -2350,7 +2368,7 @@
         "properties": {
           "a": {
             "additionalProperties": false,
-            "description": "First group: categories, optionally one level id or refs",
+            "description": "First group: cats, optionally one level id or refs. Cats: duct, pipe, tray, conduit, mep, wall, slab, column, beam, brace, footing, stair, railing, roof, ceiling, comp",
             "properties": {
               "cats": {
                 "items": {
@@ -2362,6 +2380,13 @@
                 "type": "integer"
               },
               "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "sources": {
+                "description": "Linked model names or host; then cats are element kinds, empty = all",
                 "items": {
                   "type": "string"
                 },
@@ -2391,12 +2416,27 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "sources": {
+                "description": "Linked model names or host; then cats are element kinds, empty = all",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
               "cats"
             ],
             "type": "object"
+          },
+          "clearance": {
+            "description": "Across models: required gap, m",
+            "type": "number"
+          },
+          "group_by": {
+            "description": "Across models: element (default), level or system",
+            "type": "string"
           },
           "motion": {
             "description": "Also follow doors and other jointed parts over their travel",
@@ -2470,10 +2510,10 @@
           }
         ]
       },
-      "summary": "Find clashes between two groups of elements.",
+      "summary": "Find clashes between two groups of elements, also across linked models.",
       "surface": "all",
       "text": "api.cmd.clash",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -4447,7 +4487,7 @@
             "type": "string"
           },
           "rel": {
-            "description": "Relation to follow",
+            "description": "Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp; on_grid: wall, grid; constrained_with: wall, grid, level",
             "enum": [
               "hosted_by",
               "hosts",
@@ -7258,7 +7298,7 @@
           }
         ]
       },
-      "summary": "Plan: a family from JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], mates:[{flush|axis|distance|angle:[nest.ref, nest.ref], by}], tolerances:[{of, upper, lower, fit}], stacks:[{name, chain}], surfaces:[{at, text}], datums:[{name, at}], frames:[{at, kind, value, datum}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Connectors on a body, pointing out. A refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} a size too big is cut to fit; mat defaults by name; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `nests` place `families` (of: a familytype param \"Family:Type\" swaps them). Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a family from JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], joints (moving parts):[\"Name hinge|slide moves(forms, nests) at(x,y,z) dir(z) range(0deg,90deg) [rest(v)] [on(Joint)] [drive(expr)]\"], mates:[{flush|axis|distance|angle:[nest.ref, nest.ref], by}], tolerances:[{of, upper, lower, fit}], stacks:[{name, chain}], surfaces:[{at, text}], datums:[{name, at}], frames:[{at, kind, value, datum}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Connectors on a body, pointing out. A refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} a size too big is cut to fit; mat defaults by name; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `nests` place `families` (of: a familytype param \"Family:Type\" swaps them). Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -10441,13 +10481,13 @@
           }
         ]
       },
-      "summary": "Saved clash tests and the groups of one: status, person and comments.",
+      "summary": "Saved clash tests and the groups of one: status, person and comments. The model is not changed.",
       "surface": "all",
       "text": "api.cmd.list_clashes",
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "review_clashes",
       "input": {
         "additionalProperties": false,
@@ -12844,6 +12884,14 @@
             "maxItems": 3,
             "type": "array"
           },
+          "levels": {
+            "description": "Level names to list; none: the whole building",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
           "sort": {
             "additionalProperties": false,
             "description": "Sort by column col, desc for descending",
@@ -12934,7 +12982,7 @@
       "summary": "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.",
       "surface": "all",
       "text": "api.cmd.create_schedule",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -13380,6 +13428,14 @@
             "maxItems": 3,
             "type": "array"
           },
+          "left": {
+            "description": "Instead of by, one door or window: metres to its left as seen from outside",
+            "type": "number"
+          },
+          "right": {
+            "description": "Likewise to its right",
+            "type": "number"
+          },
           "target": {
             "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
@@ -13462,8 +13518,7 @@
         },
         "required": [
           "title",
-          "target",
-          "by"
+          "target"
         ],
         "type": "object"
       },
@@ -13566,7 +13621,7 @@
       "summary": "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.",
       "surface": "all",
       "text": "api.cmd.move_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -20509,9 +20564,11 @@
             "type": "string"
           },
           "to": {
+            "description": "line: metres from the start where the load ends; with from",
             "type": "number"
           },
           "unit": {
+            "description": "Unit of value: area kN/m2 or psf; line kN/m or plf; point kN or lbf",
             "enum": [
               "kN/m2",
               "psf",
@@ -22629,7 +22686,7 @@
           }
         ]
       },
-      "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.",
+      "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.",
       "surface": "all",
       "text": "api.cmd.edit_sheets",
       "version": 2
@@ -31253,7 +31310,7 @@
             "type": "string"
           },
           "refs": {
-            "description": "set: elements, such as wall:5, at most 500",
+            "description": "set: elements, such as wall:5, at most 500, or all",
             "items": {
               "maxLength": 40,
               "type": "string"

@@ -14,10 +14,12 @@ param Width length type 900mm
 extrude Leaf rect(0, 0, Width, 40mm) z(10mm, 2100mm)
 extrude Cut void rect(0, -200mm, Width, 200mm) z(0, 2100mm)
 joint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)
+type \"Standard\"
 ";
 
 const ROD: &str = "family Rod
 extrude Rod circle(0, 0, 2mm) z(0, 2000mm)
+type \"Standard\"
 ";
 
 struct World {

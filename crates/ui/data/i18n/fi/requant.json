@@ -1,0 +1,20 @@
+{
+ "requant.title": "Määrät laskettiin uudelleen",
+ "requant.show": "Näytä luettelo",
+ "requant.area": "pinta-ala",
+ "requant.volume": "tilavuus",
+ "requant.length": "pituus",
+ "requant.surface": "pinta",
+ "requant.perimeter": "piiri",
+ "requant.count": "määrä",
+ "requant.line": {
+  "one": "# määrä muuttui: tämä versio laskee sen eri tavalla. Tiedosto pysyy ennallaan, kunnes tallennat.",
+  "other": "# määrää muuttui: tämä versio laskee ne eri tavalla. Tiedosto pysyy ennallaan, kunnes tallennat."
+ },
+ "requant.old.title": "Vanhat luvut",
+ "requant.old.warn": "Tämä versio ei ole laskenut projektin määriä. Vienti ja lähetys sisältävät vanhat luvut.",
+ "requant.newer": "Projekti on laskettu uudemmalla versiolla. Määrät näytetään sellaisinaan.",
+ "requant.continue": "Jatka",
+ "requant.recalc": "Laske uudelleen",
+ "requant.moved": "Siirtyneet elementit: {n}"
+}

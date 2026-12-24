@@ -229,6 +229,9 @@ impl Core {
                     let shown: Vec<String> = notes.iter().take(NOTES).map(|n| super::fmt::text(n)).collect();
                     fields.extend([("warnings_total", json!(notes.len())), ("warnings", json!(shown))]);
                 }
+                if crate::file_pick::figures_old() {
+                    fields.push(("note", json!(crate::file_pick::OLD_NOTE)));
+                }
                 if self.live_unsaved {
                     fields.push(("unsaved_changes", json!(UNSAVED)));
                 }

@@ -76,6 +76,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### Projects from earlier versions
+
+- The stored quantities of a project from an earlier version are checked in the background, old ones are marked, and undoing a recalculation brings them back. If you edit a project from an earlier version in the first moments after opening it, while its figures are still being checked, undo may not bring back the earlier figures of the storey you edited.
+
 ### Structure
 
 - Correction to 2.1.0: modal analysis counted only the mass of the members (columns, beams and braces). Slabs and permanent loads were missing, so periods were too short and base shear too small. The own weight of all slab layers and the permanent load cases are now counted, each once. Modal results made before are marked as out of date in the window, the report, the IFC file and the assistant's answers: run the analysis again and have the result checked by an engineer.

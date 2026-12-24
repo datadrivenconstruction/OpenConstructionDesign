@@ -230,6 +230,10 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/picture_consent.rs::MAX_SIDE"];
     PICTURE_BYTES = "picture_bytes", 1_500_000, Bytes, G, "bytes of a picture that leaves the editor; a bigger one is shrunk",
         tools: [], doc: "", src: ["app/src/ai/picture_consent.rs::MAX_BYTES"];
+    LARGE_SIZE = "large_size", 100, Count, G, "metres of one height, width, thickness, sill or depth above which the reply asks whether millimetres were meant",
+        tools: [], doc: "", src: ["app/src/ai/said.rs::LARGE_SIZE"];
+    LARGE_SPAN = "large_span", 1000, Count, G, "metres between the ends of one element above which the reply asks whether millimetres were meant",
+        tools: [], doc: "", src: ["app/src/ai/said.rs::LARGE_SPAN"];
     EVAL_RUN_CALLS = "eval_run_calls", 120, Count, G, "a scripted eval run of 40 turns stays within one test budget",
         tools: [], doc: "", src: ["app/src/ai/eval/gbuild.rs::MAX_CALLS"];
     SELF_CHECK_MODEL = "self_check_model", 16, MiB, G, "a bigger model is not copied and rendered for the self-check: it would hold up the answer",

@@ -670,7 +670,7 @@ pub(crate) fn blocked(a: &EditorApp) -> Option<String> {
 
 /// Saves the model, builds the revision and sends it: only from the second press of the page.
 pub(crate) fn send(a: &mut EditorApp) {
-    if blocked(a).is_none() {
+    if blocked(a).is_none() && crate::file_pick::old_figures_ok() {
         start_publish(a);
     }
 }

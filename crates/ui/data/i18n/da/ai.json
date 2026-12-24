@@ -121,7 +121,7 @@
  "ai.next.check_change": "Kontrollér, hvad der lige er ændret",
  "ai.mode.pick_tip": "Svartilstand",
  "ai.mode.read_only.desc": "Svarer på spørgsmål og ændrer aldrig modellen",
- "ai.mode.propose.desc": "Forbereder ændringer som kladde; intet ændres, før du trykker på Anvend",
+ "ai.mode.propose.desc": "Forbereder ændringer som udkast; intet ændres, før du trykker på Anvend",
  "ai.mode.read_only": "Kun svar",
  "ai.palette.ask": "Spørg AI",
  "ai.plan.applied": "Planen blev anvendt. Ctrl+Z fortryder den.",

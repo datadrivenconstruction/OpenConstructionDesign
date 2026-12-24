@@ -34,6 +34,12 @@ pub(crate) fn mark_typed(db: &Connection, id: i64, height: f64, inv: Inv) -> Res
     Ok(inv.sql("DELETE FROM prop WHERE kind='room_height' AND ref=?1", vec![id.into()]))
 }
 
+/// A height set while a room is being made is part of making it, not a change by hand.
+pub(crate) fn unmark_new(db: &Connection, id: i64) -> Result<(), Error> {
+    db.execute("DELETE FROM prop WHERE kind='room_height' AND ref=?1", [id])?;
+    Ok(())
+}
+
 /// Level elevations by id.
 pub type Elevations = BTreeMap<i64, f64>;
 

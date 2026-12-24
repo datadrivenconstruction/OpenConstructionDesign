@@ -680,7 +680,6 @@ fn refuse_split(db: &Connection, t: Target) -> Result<(), Error> {
     if matches!(table, "beam" | "brace") {
         for (tb, col, key, err) in [
             ("steel_conn", "members", format!("{table}:{id}"), "steel"),
-            ("load", "target", format!("m:{table}:{id}"), "load"),
             ("an_override", "target", format!("m:{table}:{id}"), "load"),
         ] {
             if !crate::rebar::has_table(db, tb)? {

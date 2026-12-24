@@ -25,7 +25,7 @@
  "ce.f.max_drop": "Хүчдэлийн алдагдлын хязгаар",
  "ce.devices": "Төхөөрөмжийн ачаалал",
  "ce.device": "эд:{comp} {connector}",
- "ce.reset": "Гэр бүлийн утга",
+ "ce.reset": "Бүлийн утга",
  "ce.totals": "Ачаалал {load} Вт, маршрут {len} м",
  "ce.rules": "Дүрмийн шалгалт",
  "ce.apply": "Хэрэглэх",

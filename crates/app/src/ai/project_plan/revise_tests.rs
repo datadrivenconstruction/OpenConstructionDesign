@@ -561,3 +561,55 @@ fn a_project_created_and_revised_in_one_plan_applies_as_drafted() {
     runs.sort_unstable();
     assert_eq!(runs, real.model.mep_runs(None).unwrap(), "one record for every run");
 }
+
+/// A higher storey moves the levels and rewrites the walls on them: the revision still changes
+/// those walls, and their openings fit.
+#[test]
+fn a_higher_storey_revises_the_walls_the_level_move_rewrote() {
+    let mut ed = editor();
+    for height in [3.0, 3.3] {
+        let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        let kept = compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| cx.skips.iter().map(|s| s.why.clone()).collect::<Vec<_>>()).map_err(|e| e.0));
+        let kept = kept.unwrap_or_else(|e| panic!("{height}: {e}"));
+        assert!(!kept.iter().any(|w| w.contains("by hand")), "{height}: {kept:?}");
+    }
+}
+
+/// A wall changed by hand before a level move stays the person's own, revision after revision;
+/// every other wall follows, and one Undo takes a revision back with its records.
+#[test]
+fn a_wall_changed_by_hand_stays_across_level_moves() {
+    let revise = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            let steps = compile_one(cx, &op).map_err(|e| e.0).unwrap();
+            let kept: Vec<(String, i64)> = cx.skips.iter().filter(|s| s.why.contains("by hand")).map(|s| (s.cat.clone(), s.id)).collect();
+            (steps, kept)
+        })
+    };
+    let one = |ed: &Editor, sql: &str| ed.model.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    let (mut draft, mut real) = (editor(), editor());
+    let first = revise(&mut editor(), 3.0).0;
+    applied(&mut draft, first.clone());
+    applied(&mut real, first);
+    // a wall without openings, so the revised openings have nothing to fit into it
+    let wall = one(&draft, "SELECT min(id) FROM wall WHERE id NOT IN (SELECT wall FROM opening)");
+    let other = one(&draft, &format!("SELECT min(id) FROM wall_type WHERE id<>(SELECT wtype FROM wall WHERE id={wall})"));
+    for ed in [&mut draft, &mut real] {
+        ed.model.set_wall_type(wall, other).unwrap();
+    }
+    let mut before = load(&real.model, "P1").unwrap().recs;
+    for height in [3.3, 3.4] {
+        before = load(&real.model, "P1").unwrap().recs;
+        let (steps, kept) = revise(&mut draft, height);
+        assert_eq!(kept, vec![("wall".to_string(), wall)], "{height}");
+        applied(&mut real, steps);
+        assert_eq!(one(&real, &format!("SELECT wtype FROM wall WHERE id={wall}")), other, "{height}");
+    }
+    assert_ne!(load(&real.model, "P1").unwrap().recs, before);
+    real.undo();
+    assert_eq!(load(&real.model, "P1").unwrap().recs, before);
+    assert_eq!(one(&real, &format!("SELECT wtype FROM wall WHERE id={wall}")), other);
+}

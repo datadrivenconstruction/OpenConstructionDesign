@@ -449,7 +449,7 @@ fn history(ui: &mut egui::Ui, a: &EditorApp, c: &CoordClash) {
             "assigned" => t("links.coord.assignee"),
             _ => t("clash.comment"),
         };
-        let when = crate::erp_progress::date_of(h.at.div_euclid(86_400));
+        let when = ddc_model::Date::from_days(h.at.div_euclid(86_400)).to_string();
         ui.weak(dotted(&[&when, &h.who, &what, &h.text]));
     }
 }

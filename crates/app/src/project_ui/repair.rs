@@ -50,9 +50,9 @@ pub(super) fn take_scan(d: &mut Damaged) {
 
 #[cfg(test)]
 fn settle(d: &mut Damaged) {
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let end = web_time::Instant::now() + std::time::Duration::from_secs(60);
     while d.scan.is_some() {
-        assert!(std::time::Instant::now() < end, "the search did not end");
+        assert!(web_time::Instant::now() < end, "the search did not end");
         take_scan(d);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -239,7 +239,8 @@ mod tests {
     use super::*;
     use crate::project_ui::damaged::{actions, find as damaged, lines as dialog, Act};
     use ddc_ui::Lang;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
+    use web_time::Instant;
 
     /// A project with one wall whose end is infinite, without the stamp of this program.
     fn broken(tag: &str) -> (PathBuf, PathBuf) {
@@ -308,7 +309,7 @@ mod tests {
             "test".into(),
         );
         start(&mut a, file.clone(), dst.clone());
-        let ctx = egui::Context::default();
+        let ctx = ddc_ui::theme::headless_ctx();
         let end = Instant::now() + Duration::from_secs(60);
         while a.ed.project.path() != Some(dst.as_path()) {
             assert!(Instant::now() < end, "the copy was not opened");
@@ -360,7 +361,7 @@ mod tests {
             "test".into(),
         );
         crate::project_ui::request_open(&mut a, file.clone());
-        let ctx = egui::Context::default();
+        let ctx = ddc_ui::theme::headless_ctx();
         let end = Instant::now() + Duration::from_secs(60);
         while a.ed.project.path() != Some(file.as_path()) {
             assert!(Instant::now() < end, "the project was not opened");

@@ -1,0 +1,20 @@
+{
+ "requant.title": "Mengen neu berechnet",
+ "requant.show": "Liste anzeigen",
+ "requant.area": "Fläche",
+ "requant.volume": "Volumen",
+ "requant.length": "Länge",
+ "requant.surface": "Oberfläche",
+ "requant.perimeter": "Umfang",
+ "requant.count": "Anzahl",
+ "requant.line": {
+  "one": "# Menge hat sich geändert: Diese Version berechnet sie anders. Die Datei bleibt unverändert, bis Sie speichern.",
+  "other": "# Mengen haben sich geändert: Diese Version berechnet sie anders. Die Datei bleibt unverändert, bis Sie speichern."
+ },
+ "requant.old.title": "Alte Werte",
+ "requant.old.warn": "Die Mengen dieses Projekts wurden nicht von dieser Version berechnet. Export und Versand enthalten die alten Werte.",
+ "requant.newer": "Dieses Projekt wurde von einer neueren Version berechnet. Die Mengen werden unverändert gezeigt.",
+ "requant.continue": "Weiter",
+ "requant.recalc": "Neu berechnen",
+ "requant.moved": "Verschobene Elemente: {n}"
+}
