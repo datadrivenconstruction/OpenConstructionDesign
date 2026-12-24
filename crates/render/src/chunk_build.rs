@@ -298,6 +298,12 @@ impl Workers {
         }
     }
 
+    /// The browser's kind: no threads, a task runs inside `push`.
+    #[cfg(test)]
+    pub(crate) fn inline() -> Self {
+        Self { shared: Arc::default(), alive: 0, threads: vec![] }
+    }
+
     /// Tasks in flight at once with threads.
     pub fn max_jobs(&self) -> usize {
         self.alive * 2 + 2
@@ -517,6 +523,20 @@ mod tests {
         drop(w);
         // every thread held a clone: only this one is left once they are joined
         assert_eq!(Arc::strong_count(&shared), 1);
+    }
+
+    #[test]
+    fn a_slow_view_builds_more_pieces_a_frame() {
+        let ms = web_time::Duration::from_millis;
+        assert_eq!(inline_budget(None), INLINE_FRAME);
+        assert_eq!(inline_budget(Some(ms(16))), INLINE_FRAME);
+        assert_eq!(inline_budget(Some(ms(200))), ms(100));
+        assert_eq!(inline_budget(Some(ms(3000))), INLINE_MAX);
+        let (w, since) = (Workers::inline(), web_time::Instant::now() - ms(20));
+        assert!(w.has_room(1, since, INLINE_FRAME, false), "two pieces however long the first took");
+        assert!(!w.has_room(2, since, inline_budget(None), false));
+        assert!(w.has_room(2, since, inline_budget(Some(ms(500))), false), "a slow view goes on");
+        assert!(!w.has_room(1, since, INLINE_MAX, true), "built data waits for its upload");
     }
 
     #[test]
