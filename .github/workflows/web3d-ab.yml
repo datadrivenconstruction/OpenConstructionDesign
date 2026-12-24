@@ -1,5 +1,5 @@
 name: web3d-ab
-run-name: 2.1.1 FIRST web_3 first 3D picture, bundles in turns
+run-name: 2.1.1 FIRST does the 3D model complete with no input
 on:
   push:
     branches: [fix/web3d-ab]
@@ -62,7 +62,7 @@ jobs:
     needs: [plan, build]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: bundles already built, and the probes of this run
@@ -71,28 +71,30 @@ jobs:
         run: |
           B="$RUNNER_TEMP/bundles"
           gh run download 51203226404 -R "$GITHUB_REPOSITORY" -n web-editor-bundle -D "$B/v210"
+          gh run download 51511235957 -R "$GITHUB_REPOSITORY" -n web-editor -D "$B/cand8"
           for tag in $(jq -r '.[].tag' tools/web/ab_probes.json); do
             gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "bundle-$tag" -D "$B/$tag" || echo "no bundle for $tag"
           done
       - name: browser
         run: |
           pip install -q playwright pillow
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends tesseract-ocr
           python3 -m playwright install --with-deps chromium > /dev/null
       - name: every bundle is its own wasm
         run: |
           sha256sum "$RUNNER_TEMP"/bundles/*/ddc_web_editor_bg.wasm | tee wasm.sha256
           [ -z "$(cut -d' ' -f1 wasm.sha256 | sort | uniq -d)" ] || { echo "two bundles hold the same wasm"; exit 1; }
-      - name: A B C in turns
-        env:
-          NO_WEB3: "1"
+      - name: in turns, no input after Ctrl+3
         run: |
           nproc
           mkdir -p shots
           args=()
-          for d in "$RUNNER_TEMP"/bundles/v210 $(jq -r '.[].tag' tools/web/ab_probes.json | sed "s|^|$RUNNER_TEMP/bundles/|"); do
-            [ -f "$d/manifest.json" ] && args+=("$(basename "$d")=$d")
+          for tag in v210 cand8 $(jq -r '.[].tag' tools/web/ab_probes.json); do
+            d="$RUNNER_TEMP/bundles/$tag"
+            [ -f "$d/manifest.json" ] && args+=("$tag=$d")
           done
-          python3 -u tools/web/ab_3d.py 3 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
+          echo "${args[@]}"
+          python3 -u tools/web/ab_3d.py --complete 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

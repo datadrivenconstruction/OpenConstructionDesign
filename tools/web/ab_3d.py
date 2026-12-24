@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The first 3D picture of web_3 for several bundles in turns: ab_3d.py ROUNDS name=dir ..."""
+import io
 import json
 import os
+import re
 import pathlib
+import shutil
 import statistics
 import subprocess
 import sys
@@ -26,7 +29,9 @@ COUNT = r"""(() => {
   window.__gaps = [];
   const beat = t => { if (prev) window.__gaps.push([t - prev, tick]); prev = t; raf(beat); };
   raf(beat);
-  window.requestAnimationFrame = f => raf(t => { tick++; return f(t); });
+  window.__at = {}; window.__busy = 0;
+  new PerformanceObserver(l => { for (const e of l.getEntries()) window.__busy += e.duration; }).observe({ type: 'longtask' });
+  window.requestAnimationFrame = f => raf(t => { tick++; window.__at[tick] = performance.now(); return f(t); });
   const wrap = (name, fn) => { const o = G[name]; G[name] = function (...a) { return fn.call(this, o, a); }; };
   wrap('bindFramebuffer', function (o, a) { if (a[0] !== this.READ_FRAMEBUFFER) gen++; return o.apply(this, a); });
   const timed = function (o, a) { const t = performance.now(); const r = o.apply(this, a); S.link_ms += performance.now() - t; return r; };
@@ -150,7 +155,108 @@ def one(play, path, shot):
         browser.close()
 
 
+# where "Building 3D N / M" is painted at 1600x900
+LABEL = {"x": 270, "y": 808, "width": 190, "height": 32}
+# [app frames drawn, frames that drew, main-thread busy ms, time of the last model frame, its triangles]
+PROBE = """(() => { const f = {}; for (const [t, , , n] of window.__c.log) f[t] = (f[t] || 0) + n;
+  const m = Object.keys(f).map(Number).sort((a, b) => a - b).filter(t => f[t] > 100000), t = m[m.length - 1];
+  return [JSON.parse(window.ddc.ed.screen() || '{"frame":0}').frame, Object.keys(window.__c.frames).length,
+          window.__busy, t ? window.__at[t + 1] || window.__at[t] : 0, t ? f[t] : 0,
+          m.map(k => [window.__at[k + 1] || window.__at[k], f[k]])]; })()"""
+
+
+def labelled(crop, ref):
+    from PIL import Image, ImageChops
+    a, b = (Image.open(io.BytesIO(x)).convert("L") for x in (crop, ref))
+    return sum(1 for v in ImageChops.difference(a, b).getdata() if v > 40) > 40
+
+
+def read(crop):
+    """The label as tesseract reads it: "45/54", or "" when there is no label."""
+    from PIL import Image
+    if not shutil.which("tesseract"):
+        return "?"
+    im = Image.open(io.BytesIO(crop)).convert("L")
+    out = io.BytesIO()
+    im.resize((im.width * 5, im.height * 5), Image.LANCZOS).save(out, "PNG")
+    text = subprocess.run(["tesseract", "-", "-", "--psm", "7"], input=out.getvalue(), capture_output=True).stdout.decode(errors="replace")
+    m = re.search(r"(\d+)\s*/\s*(\d+)", text)
+    return f"{m[1]}/{m[2]}" if m else ""
+
+
+def complete(play, path, tag, limit=90, stall=20):
+    """Ctrl+3, then no input at all; afterwards the pointer is moved to get the reference picture."""
+    browser = play.chromium.launch(args=ARGS)
+    try:
+        t = et.T(browser, path, None, set())
+        ctx = t.context(et.WIDE)
+        ctx.add_init_script(COUNT)
+        p = t.demo(ctx)
+        p.g.set_default_timeout(600_000)
+        p.ev("window.__reset(); window.__busy = 0")
+        t0, start = time.time(), p.ev("performance.now()")
+        p.key("Control+3")
+        samples, last, since, busy = [], None, time.time(), 0
+        while time.time() - t0 < limit:
+            p.g.wait_for_timeout(max(50, int(1000 * (len(samples) + 1 - (time.time() - t0)))))
+            frame, drew, total_busy, _, tris, _ = p.ev(PROBE)
+            now = time.time() - t0
+            samples.append((now, frame, drew, total_busy - busy, tris, p.g.screenshot(clip=LABEL, timeout=600_000)))
+            busy = total_busy
+            if frame != last:
+                last, since = frame, time.time()
+            elif time.time() - since > stall and now > stall + 10:
+                break
+        model = p.ev(PROBE)[5]
+        first = p.g.screenshot(path=f"shots/{tag}.png", timeout=600_000)
+        p.g.wait_for_timeout(3000)
+        still = first == p.g.screenshot(timeout=600_000)
+        i, quiet, last, t1 = 0, time.time(), None, time.time()
+        while time.time() - t1 < 60 and (time.time() - t1 < 10 or time.time() - quiet < 5):
+            p.g.mouse.move(600 + (i % 30) * 4, 500 + (i % 7) * 4)
+            i += 1
+            p.g.wait_for_timeout(150)
+            key = (p.ev(PROBE)[4], p.g.screenshot(clip=LABEL, timeout=600_000))
+            if key != last:
+                last, quiet = key, time.time()
+        p.g.mouse.move(5, 5)
+        p.settle(2, 600)
+        p.g.screenshot(path=f"shots/{tag}-after-input.png", timeout=600_000)
+        ref_crop, ref = p.g.screenshot(clip=LABEL, timeout=600_000), p.ev(PROBE)[4]
+        drawn = 0
+        for now, frame, drew, b, tris, crop in samples:
+            print(f"sec {tag} t={now:5.1f} frames_drawn={drew:3} (+{drew - drawn}) app_frame={frame} busy_ms={b:6.0f}"
+                  f" label={read(crop) if labelled(crop, ref_crop) else '-'} model_tris={int(tris)}", flush=True)
+            drawn = drew
+        tail = samples[-3:]
+        done = still and not any(labelled(x[5], ref_crop) for x in tail) and abs(tail[-1][4] - ref) <= 0.01 * ref
+        at = next((when for when, n in model if n >= 0.99 * ref), None) if done else None
+        return {"complete_s": round((at - start) / 1000, 2) if at else None, "end_label": read(samples[-1][5]) if labelled(samples[-1][5], ref_crop) else "-",
+                "end_tris": int(tail[-1][4]), "reference_tris": int(ref), "reference_label": read(ref_crop) or "-",
+                "picture_still": still, "frames_drawn": samples[-1][2], "busy_s": round(busy / 1000, 1), "watched_s": round(samples[-1][0], 1)}
+    finally:
+        browser.close()
+
+
+def main_complete(rounds, bundles):
+    results = {name: [] for name, _ in bundles}
+    with sync_playwright() as play:
+        for i in range(rounds):
+            for name, path in bundles:
+                r = complete(play, pathlib.Path(path).resolve(), f"{name}-{i}")
+                results[name].append(r)
+                print("run", i, name, json.dumps(r), flush=True)
+    print("\ncomplete with no input, seconds after Ctrl+3")
+    for name, rs in results.items():
+        times = [r["complete_s"] for r in rs if r["complete_s"] is not None]
+        med = f"median {statistics.median(times):.1f} [{min(times):.1f} .. {max(times):.1f}]" if times else "no time"
+        print(f"{name}: complete {len(times)}/{len(rs)}, {med}, never complete {len(rs) - len(times)};"
+              f" end labels {[r['end_label'] for r in rs]}; frames {[r['frames_drawn'] for r in rs]}", flush=True)
+
+
 def main():
+    if sys.argv[1] == "--complete":
+        return main_complete(int(sys.argv[2]), [a.split("=", 1) for a in sys.argv[3:]])
     rounds = int(sys.argv[1])
     bundles = [a.split("=", 1) for a in sys.argv[2:]]
     results = {name: [] for name, _ in bundles}
