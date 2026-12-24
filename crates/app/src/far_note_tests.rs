@@ -76,8 +76,9 @@ fn a_far_mesh_imported_into_the_open_project_warns() {
     let obj = dir.join("far.obj");
     std::fs::write(
         &obj,
-        "v 5000000 5000000 0\nv 5000001 5000000 0\nv 5000000 5000001 0\nf 1 2 3\n\
-         o other\nv -5000000 -5000000 0\nv -4999999 -5000000 0\nv -5000000 -4999999 0\nf 4 5 6\n",
+        // two bodies this far apart read as millimetres, so the file is written in them
+        "v 5000000000 5000000000 0\nv 5000001000 5000000000 0\nv 5000000000 5000001000 0\nf 1 2 3\n\
+         o other\nv -5000000000 -5000000000 0\nv -4999999000 -5000000000 0\nv -5000000000 -4999999000 0\nf 4 5 6\n",
     )
     .unwrap();
     let mut a = app(Editor::new_in_memory().unwrap());
