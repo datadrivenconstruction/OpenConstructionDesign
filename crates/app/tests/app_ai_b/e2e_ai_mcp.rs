@@ -1185,3 +1185,26 @@ fn applying_an_agent_draft_leaves_the_wall_end_remark() {
     assert!(!rep.failed);
     assert!(rep.found.iter().any(|f| f.rule == "wall_free_end"), "{:?}", rep.found);
 }
+
+/// PROBE (not for merge): where the time of 200 walls goes, three times over; fails to report.
+#[test]
+fn zz_probe_two_hundred_wall_phases() {
+    ddc_model::perf::enable(true);
+    for rep in 0..3 {
+        let mut r = Rig::new();
+        ddc_model::perf::take();
+        let mut us = 0u128;
+        for i in 0..200u32 {
+            let began = Instant::now();
+            let (reply, is_error) = r.call("create_elements", new_wall(f64::from(i) + 1.0));
+            us += began.elapsed().as_micros();
+            assert!(!is_error, "call {i}: {reply}");
+            if i % 20 == 19 {
+                let phases: Vec<String> = ddc_model::perf::take().iter().map(|p| format!("{} {:.0}/{}", p.name, p.ms, p.calls)).collect();
+                println!("PROBE rep {rep} calls ..{} wall {} ms | {}", i + 1, us / 1000, phases.join(" | "));
+                us = 0;
+            }
+        }
+    }
+    panic!("PROBE done (red is expected)");
+}
