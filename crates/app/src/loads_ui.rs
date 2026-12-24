@@ -450,49 +450,60 @@ fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, case
     let u = ed.tool.units;
     let mut enter = false;
     let th = ddc_ui::theme::of(ui.ctx());
-    egui::Grid::new("ddc.loads.form").num_columns(2).show(ui, |ui| {
-        ui.label(cat.t("struct_loads.case"));
-        if f.editing {
-            ui.label(&f.case);
-        } else {
-            ui.vertical(|ui| {
-                for c in cases.iter().filter(|c| CATEGORIES.contains(&c.category.as_str())) {
-                    if ddc_ui::widgets::radio(ui, &th, f.case == c.name, &c.name).clicked() {
-                        f.case = c.name.clone();
+    egui::Grid::new("ddc.loads.form")
+        .num_columns(2)
+        .show(ui, |ui| {
+            ui.label(cat.t("struct_loads.case"));
+            if f.editing {
+                ui.label(&f.case);
+            } else {
+                ui.vertical(|ui| {
+                    for c in cases
+                        .iter()
+                        .filter(|c| CATEGORIES.contains(&c.category.as_str()))
+                    {
+                        if ddc_ui::widgets::radio(ui, &th, f.case == c.name, &c.name).clicked() {
+                            f.case = c.name.clone();
+                        }
                     }
-                }
-                enter |= input(ui, &cat.t("struct_loads.new_case"), &mut f.case);
-            });
-        }
-        ui.end_row();
-        if !f.editing && !cases.iter().any(|c| c.name.eq_ignore_ascii_case(f.case.trim())) {
-            ui.label(cat.t("struct_loads.category"));
-            category_box(ui, cat, "ddc.loads.cat", &mut f.category);
+                    enter |= input(ui, &cat.t("struct_loads.new_case"), &mut f.case);
+                });
+            }
             ui.end_row();
-        }
-        let able: Vec<usize> = (0..3).filter(|k| f.on.iter().any(|t| takes(KINDS[*k], &t.0))).collect();
-        if !f.editing && able.len() > 1 {
-            ui.label(cat.t("struct_loads.kind"));
-            ui.vertical(|ui| {
-                for k in able {
-                    let name = cat.t(&format!("struct_loads.{}", KINDS[k]));
-                    if ddc_ui::widgets::radio(ui, &th, f.kind == k, &name).clicked() {
-                        f.kind = k;
+            if !f.editing
+                && !cases
+                    .iter()
+                    .any(|c| c.name.eq_ignore_ascii_case(f.case.trim()))
+            {
+                ui.label(cat.t("struct_loads.category"));
+                category_box(ui, cat, "ddc.loads.cat", &mut f.category);
+                ui.end_row();
+            }
+            let able: Vec<usize> = (0..3)
+                .filter(|k| f.on.iter().any(|t| takes(KINDS[*k], &t.0)))
+                .collect();
+            if !f.editing && able.len() > 1 {
+                ui.label(cat.t("struct_loads.kind"));
+                ui.vertical(|ui| {
+                    for k in able {
+                        let name = cat.t(&format!("struct_loads.{}", KINDS[k]));
+                        if ddc_ui::widgets::radio(ui, &th, f.kind == k, &name).clicked() {
+                            f.kind = k;
+                        }
                     }
-                }
-            });
+                });
+                ui.end_row();
+            }
+            let kind = KINDS[f.kind.min(2)];
+            let label = format!("{}, {}", cat.t("struct_loads.value"), unit(kind, u).0);
+            enter |= input(ui, &label, &mut f.value);
             ui.end_row();
-        }
-        let kind = KINDS[f.kind.min(2)];
-        let label = format!("{}, {}", cat.t("struct_loads.value"), unit(kind, u).0);
-        enter |= input(ui, &label, &mut f.value);
-        ui.end_row();
-        if kind == "point" {
-            let label = format!("{}, {}", cat.t("struct_loads.position"), length_unit(u).0);
-            enter |= input(ui, &label, &mut f.at);
-            ui.end_row();
-        }
-    });
+            if kind == "point" {
+                let label = format!("{}, {}", cat.t("struct_loads.position"), length_unit(u).0);
+                enter |= input(ui, &label, &mut f.at);
+                ui.end_row();
+            }
+        });
     if let Some(e) = &f.error {
         ui.colored_label(ui.visuals().error_fg_color, ddc_ui::rtl::display(e));
     }
@@ -525,8 +536,11 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
         return;
     }
     let (rows, cases) = all(ed);
-    let mine: Vec<LoadRow> =
-        rows.iter().filter(|r| selected.iter().any(|t| t.0 == r.table && t.1 == r.element)).cloned().collect();
+    let mine: Vec<LoadRow> = rows
+        .iter()
+        .filter(|r| selected.iter().any(|t| t.0 == r.table && t.1 == r.element))
+        .cloned()
+        .collect();
     let u = ed.tool.units;
     let mut f = FORM.with(|f| std::mem::take(&mut *f.borrow_mut()));
     if f.open && f.on != selected {
@@ -538,7 +552,11 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
     }
     for (i, l) in list.iter().enumerate() {
         ui.push_id(("ddc.loads.line", i), |ui| {
-            ui.label(format!("{} \u{b7} {}", l.case, cat.t(&format!("struct_loads.{}", l.kind))));
+            ui.label(format!(
+                "{} \u{b7} {}",
+                l.case,
+                cat.t(&format!("struct_loads.{}", l.kind))
+            ));
             ui.horizontal_wrapped(|ui| {
                 ui.strong(line_text(cat, l, u));
                 ui.label(egui::RichText::new(source_name(cat, l.src.as_deref())).weak());
@@ -546,10 +564,14 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
                     let said = cat.tf_iso("struct_loads.filter", &[("q", q)]);
                     ui.label(egui::RichText::new(ddc_ui::rtl::display(&said)).weak());
                 } else {
-                    if !l.uneven && ui_kit::secondary_button(ui, cat.t("struct_loads.edit")).clicked() {
+                    if !l.uneven
+                        && ui_kit::secondary_button(ui, cat.t("struct_loads.edit")).clicked()
+                    {
                         open_form(&mut f, &selected, &cases, Some(l), u);
                     }
-                    if ui_kit::secondary_button(ui, cat.t("struct_loads.delete")).clicked() && !delete(ed, l) {
+                    if ui_kit::secondary_button(ui, cat.t("struct_loads.delete")).clicked()
+                        && !delete(ed, l)
+                    {
                         ed.status = Some(cat.t("struct_loads.locked"));
                     }
                 }
@@ -620,17 +642,28 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
     };
     let sum = totals(&rows);
     let mut open = true;
-    ui_kit::dialog::Dialog::new("loads.cases", cat.t("struct_loads.cases"), ui_kit::dialog::DialogSize::Tool)
-        .open(&mut open)
-        .stable()
-        .scroll_body()
-        .show(ctx, |ui| {
-            egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show(ui, |ui| {
+    ui_kit::dialog::Dialog::new(
+        "loads.cases",
+        cat.t("struct_loads.cases"),
+        ui_kit::dialog::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .stable()
+    .scroll_body()
+    .show(ctx, |ui| {
+        egui::Grid::new("ddc.loads.cases")
+            .num_columns(4)
+            .striped(true)
+            .show(ui, |ui| {
                 for c in cases.iter() {
                     let name = st.names.entry(c.id).or_insert_with(|| c.name.clone());
                     let r = ui.add(egui::TextEdit::singleline(name).desired_width(150.0));
                     r.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, cat.t("struct_loads.name"))
+                        egui::WidgetInfo::labeled(
+                            egui::WidgetType::TextEdit,
+                            true,
+                            cat.t("struct_loads.name"),
+                        )
                     });
                     let mut changed = (r.lost_focus() && *name != c.name).then(|| c.clone());
                     if let Some(case) = changed.as_mut() {
@@ -639,7 +672,10 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                     match CATEGORIES.iter().position(|k| *k == c.category) {
                         Some(mut k) => {
                             if category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k) {
-                                changed = Some(LoadCase { category: CATEGORIES[k].to_string(), ..c.clone() });
+                                changed = Some(LoadCase {
+                                    category: CATEGORIES[k].to_string(),
+                                    ..c.clone()
+                                });
                             }
                         }
                         None => _ = ui.label(&c.category),
@@ -648,43 +684,52 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                     ui.label(format!("{}\u{a0}{mass_unit}", number(total / mass, 2)));
                     if ui_kit::secondary_button(ui, cat.t("struct_loads.delete_case")).clicked() {
                         let id = c.id;
-                        let r = ed
-                            .run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_load_case(id, "manual").map(|_| ()))));
+                        let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+                            m.delete_load_case(id, "manual").map(|_| ())
+                        })));
                         st.error = r.err().map(|e| e.to_string());
                     }
                     ui.end_row();
                     if let Some(mut case) = changed {
                         case.src = "manual".into();
                         let id = c.id;
-                        let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_load_case(id, &case))));
+                        let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+                            m.set_load_case(id, &case)
+                        })));
                         st.error = r.err().map(|e| e.to_string());
                         st.names.remove(&id);
                     }
                 }
             });
-            if let Some(e) = &st.error {
-                let said = cat.tf_iso("struct_loads.refused", &[("why", e)]);
-                ui.colored_label(ui.visuals().error_fg_color, ddc_ui::rtl::display(&said));
+        if let Some(e) = &st.error {
+            let said = cat.tf_iso("struct_loads.refused", &[("why", e)]);
+            ui.colored_label(ui.visuals().error_fg_color, ddc_ui::rtl::display(&said));
+        }
+        if unread > 0 {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                cat.tf("struct_loads.unread", &[("n", &unread.to_string())]),
+            );
+        }
+        if !bare.is_empty() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                cat.tf("struct_loads.bare", &[("n", &bare.len().to_string())]),
+            );
+            // only what the shown level has: a selection nobody can see would mislead
+            let here: Vec<Sel> = ed
+                .slabs
+                .iter()
+                .filter(|s| bare.contains(&s.id))
+                .map(|s| Sel::Slab(s.id))
+                .collect();
+            if !here.is_empty()
+                && ui_kit::secondary_button(ui, cat.t("struct_loads.select")).clicked()
+            {
+                ed.selection = here;
             }
-            if unread > 0 {
-                ui.colored_label(
-                    ui.visuals().warn_fg_color,
-                    cat.tf("struct_loads.unread", &[("n", &unread.to_string())]),
-                );
-            }
-            if !bare.is_empty() {
-                ui.colored_label(
-                    ui.visuals().warn_fg_color,
-                    cat.tf("struct_loads.bare", &[("n", &bare.len().to_string())]),
-                );
-                // only what the shown level has: a selection nobody can see would mislead
-                let here: Vec<Sel> =
-                    ed.slabs.iter().filter(|s| bare.contains(&s.id)).map(|s| Sel::Slab(s.id)).collect();
-                if !here.is_empty() && ui_kit::secondary_button(ui, cat.t("struct_loads.select")).clicked() {
-                    ed.selection = here;
-                }
-            }
-        });
+        }
+    });
     st.open = open;
     CASES.with(|c| *c.borrow_mut() = st);
 }
@@ -723,11 +768,20 @@ pub fn free_box(placed: &[Rect], at: Pos2, size: Vec2) -> Option<Rect> {
         .find(|r| !placed.iter().any(|p| p.intersects(*r)))
 }
 
-fn tag(p: &egui::Painter, placed: &mut Vec<Rect>, at: Pos2, text: &str, col: Color32, back: Color32) {
+fn tag(
+    p: &egui::Painter,
+    placed: &mut Vec<Rect>,
+    at: Pos2,
+    text: &str,
+    col: Color32,
+    back: Color32,
+) {
     let font = ddc_ui::theme::of(p.ctx()).font(ddc_ui::typo::Role::Small);
     let galley = p.layout_no_wrap(text.to_string(), font, col);
     let size = galley.size() + Vec2::new(8.0, 4.0);
-    let Some(r) = free_box(placed, at, size) else { return };
+    let Some(r) = free_box(placed, at, size) else {
+        return;
+    };
     p.rect_filled(r, 3.0, back);
     p.galley(r.min + Vec2::new(4.0, 2.0), galley, col);
     placed.push(r);
@@ -770,7 +824,12 @@ fn shown(ed: &Editor, v: ViewKey) -> bool {
 }
 
 /// Loads of the elements of the shown level, over the plan.
-pub fn paint_plan(p: &egui::Painter, ed: &Editor, vis: &crate::isolate::Vis, to_s: &dyn Fn(ddc_geom::V2) -> Pos2) {
+pub fn paint_plan(
+    p: &egui::Painter,
+    ed: &Editor,
+    vis: &crate::isolate::Vis,
+    to_s: &dyn Fn(ddc_geom::V2) -> Pos2,
+) {
     if !shown(ed, ViewKey::Plan(ed.level)) {
         return;
     }
@@ -778,7 +837,9 @@ pub fn paint_plan(p: &egui::Painter, ed: &Editor, vis: &crate::isolate::Vis, to_
     let back = p.ctx().style().visuals.panel_fill;
     let mut placed = vec![];
     for ((table, id), text) in labels(&all(ed).0, ed.tool.units) {
-        let Some(sel) = sel_of(&table, id).filter(|s| vis.visible(ed, *s)) else { continue };
+        let Some(sel) = sel_of(&table, id).filter(|s| vis.visible(ed, *s)) else {
+            continue;
+        };
         for ring in crate::selection::outlines(ed, sel) {
             let ring: Vec<Pos2> = ring.iter().map(|q| to_s(*q)).collect();
             if ring.is_empty() {
@@ -789,10 +850,10 @@ pub fn paint_plan(p: &egui::Painter, ed: &Editor, vis: &crate::isolate::Vis, to_
                 hatch(p, &ring, col);
             } else {
                 for f in [-0.3_f32, 0.0, 0.3] {
-                    let far = ring
-                        .iter()
-                        .copied()
-                        .max_by(|a, b| a.distance(mid.to_pos2()).total_cmp(&b.distance(mid.to_pos2())));
+                    let far = ring.iter().copied().max_by(|a, b| {
+                        a.distance(mid.to_pos2())
+                            .total_cmp(&b.distance(mid.to_pos2()))
+                    });
                     if let Some(far) = far {
                         arrow(p, mid.to_pos2() + (far - mid.to_pos2()) * f, col);
                     }
@@ -809,7 +870,9 @@ pub fn paint_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
     if !shown(ed, ViewKey::ThreeD) {
         return;
     }
-    let Some(rect) = app.view.frame_rect() else { return };
+    let Some(rect) = app.view.frame_rect() else {
+        return;
+    };
     let col = color(ctx);
     let back = ctx.style().visuals.panel_fill;
     let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.loads3d"));
@@ -832,14 +895,19 @@ pub fn paint_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
                 top.z = b.max.z;
                 Some((sel, top, text))
             };
-            t.at = labels(&all(ed).0, ed.tool.units).into_iter().filter_map(top).collect();
+            t.at = labels(&all(ed).0, ed.tool.units)
+                .into_iter()
+                .filter_map(top)
+                .collect();
             t.key = key;
         }
         for (sel, top, text) in &t.at {
             if !vis.visible(ed, *sel) {
                 continue;
             }
-            let Some(at) = app.view.screen_of(*top) else { continue };
+            let Some(at) = app.view.screen_of(*top) else {
+                continue;
+            };
             arrow(&p, at, col);
             tag(&p, &mut placed, at - Vec2::new(0.0, 24.0), text, col, back);
         }

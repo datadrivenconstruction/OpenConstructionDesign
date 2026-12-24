@@ -236,7 +236,14 @@ fn bar_icon(
 
 /// A button naming the levels a schedule lists; its menu picks the whole building or ticked
 /// levels. The new scope, when one was picked.
-pub(crate) fn scope_menu(ui: &mut egui::Ui, lang: ddc_ui::i18n::Lang, text: impl Into<egui::WidgetText>, hover: &str, levels: &[(i64, String)], scope: &Scope) -> Option<Scope> {
+pub(crate) fn scope_menu(
+    ui: &mut egui::Ui,
+    lang: ddc_ui::i18n::Lang,
+    text: impl Into<egui::WidgetText>,
+    hover: &str,
+    levels: &[(i64, String)],
+    scope: &Scope,
+) -> Option<Scope> {
     let mut new = None;
     let text: egui::WidgetText = text.into();
     let r = ui.menu_button(text, |ui| {
