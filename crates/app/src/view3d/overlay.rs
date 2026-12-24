@@ -355,8 +355,35 @@ pub fn show(
     let acted = ui.rect_contains_pointer(rect) && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
     rects.extend(super::nav_ui::card(&ctx, id, v, rect, acted));
 
+    rects.extend(stale_line(v, &ctx, id.with("v3d_stale"), rect));
     let hover = ctx.pointer_hover_pos();
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
+}
+
+/// The lasting line of a picture that no longer matches the model, under the view bar.
+fn stale_line(v: &mut Viewport, ctx: &egui::Context, id: egui::Id, rect: egui::Rect) -> Option<egui::Rect> {
+    v.nav.stale_button = None;
+    let can = v.nav.stale?;
+    let dark = v.dark;
+    let r = egui::Area::new(id)
+        .order(ddc_ui::z::Z::Canvas.order())
+        .pivot(egui::Align2::CENTER_TOP)
+        .fixed_pos(rect.center_top() + egui::vec2(0.0, 48.0))
+        .show(ctx, |ui| {
+            let th = ddc_ui::theme::of(ui.ctx());
+            frame(dark).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add(egui::Label::new(v.nav.t("v3d.stale.line").to_owned()).extend());
+                    if can {
+                        let label = v.nav.t("v3d.stale.rebuild").to_owned();
+                        let b = ddc_ui::widgets::Button::secondary(&label).show(ui, &th);
+                        v.nav.stale_button = Some(b.rect);
+                        v.nav.rebuild |= b.clicked();
+                    }
+                });
+            });
+        });
+    Some(r.response.rect)
 }
 
 /// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas

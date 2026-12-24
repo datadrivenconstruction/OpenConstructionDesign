@@ -107,6 +107,8 @@ pub enum Action {
 
 /// 3D UI string keys (i18n `v3d.json`).
 pub const LABEL_KEYS: &[&str] = &[
+    "v3d.stale.line",
+    "v3d.stale.rebuild",
     "v3d.cube.top",
     "v3d.cube.bottom",
     "v3d.cube.front",
@@ -274,6 +276,12 @@ pub struct Nav {
     /// Frame counters and the background picking index.
     pub perf: perf_overlay::PerfUi,
     pub style: VisualStyle,
+    /// The picture no longer matches the model (`true`: a build can be asked for).
+    pub stale: Option<bool>,
+    /// The button of that line was pressed.
+    pub rebuild: bool,
+    /// Where that button was drawn.
+    pub stale_button: Option<egui::Rect>,
     /// Section-cut fill by the section box.
     pub caps: bool,
     /// View category rules (saved in the 3D view).
@@ -359,6 +367,9 @@ impl Default for Nav {
             hidden_all: HashSet::new(),
             perf: Default::default(),
             style: VisualStyle::ShadedEdges,
+            stale: None,
+            rebuild: false,
+            stale_button: None,
             caps: true,
             rules: BTreeMap::new(),
             gfx_hidden: vec![],

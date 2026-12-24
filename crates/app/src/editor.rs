@@ -464,6 +464,8 @@ pub struct Editor {
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
+    #[cfg(test)]
+    pub(crate) compose_delay: std::time::Duration,
     undo: Vec<Cmd>,
     redo: Vec<Cmd>,
     /// Entry id of each `undo` / `redo` step, index for index: the `pushes` count that made it.
@@ -682,6 +684,8 @@ impl Editor {
             heavy: None,
             index_job: Default::default(),
             bg: false,
+            #[cfg(test)]
+            compose_delay: Default::default(),
             undo: vec![],
             redo: vec![],
             undo_ids: vec![],

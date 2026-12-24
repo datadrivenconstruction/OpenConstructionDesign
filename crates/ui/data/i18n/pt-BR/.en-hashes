@@ -2788,5 +2788,7 @@
 "ai.assumed.skipped": "4bf70cb1",
 "ai.assumed.small": "98390bfa",
 "ai.assumed.founded": "eeb810e8",
-"ai.assumed.lost": "b1963e44"
+"ai.assumed.lost": "b1963e44",
+"v3d.stale.rebuild": "21b07862",
+"v3d.stale.line": "4dc7d69f"
 }
