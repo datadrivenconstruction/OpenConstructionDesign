@@ -1954,3 +1954,16 @@ fn an_axis_held_by_a_curtain_wall_an_arc_wall_or_a_beam_is_not_loose() {
     }
     assert_eq!(super::dset_audit::loose_axes(&m).unwrap(), ["Z"]);
 }
+
+#[test]
+fn the_axes_of_a_turned_building_are_checked_along_its_sides() {
+    let mut m = Model::open(":memory:").unwrap();
+    let at = |x: f64, y: f64| ddc_model::views_axes::turned((x, y), 0.5);
+    let ((ax, ay), (bx, by)) = (at(0.0, 0.0), at(0.0, 8.0));
+    let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(1,1,?1,?2,?3,?4,0,3,0)";
+    m.sql().execute(q, [ax, ay, bx, by]).unwrap();
+    for (name, x) in [("H", 0.0), ("Z", 60.0)] {
+        m.add_grid(&ddc_model::GridSpec::line(name, at(x, -1.0), at(x, 9.0))).unwrap();
+    }
+    assert_eq!(super::dset_audit::loose_axes(&m).unwrap(), ["Z"]);
+}

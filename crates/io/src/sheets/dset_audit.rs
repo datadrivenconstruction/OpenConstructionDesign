@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
+use ddc_model::views_axes::{building_turn, turned};
 use ddc_model::{DimRef, Model, TagCat, TagHost, ViewPrim, ViewRef, DSET_FIELD};
 
 use super::dset_blocks::{opening_types, BLOCKS, OPENING_TYPES, TOTAL};
@@ -212,7 +213,7 @@ fn dimensioned(m: &Model, level: i64, prims: &[ViewPrim], all: &[Opening]) -> Re
 const WALL_OFF: f64 = 0.5;
 const COLUMN_OFF: f64 = 1.0;
 
-/// Axes along x or y that no wall, curtain wall or beam runs on and no column stands at: the
+/// Axes along the sides of the building that no wall, curtain wall or beam runs on and no column stands at: the
 /// building has moved out from under them and the sheets still show them.
 pub fn loose_axes(m: &Model) -> Result<Vec<String>, SheetError> {
     // straight runs as [ax, ay, bx, by, bulge]
@@ -225,13 +226,20 @@ pub fn loose_axes(m: &Model) -> Result<Vec<String>, SheetError> {
     for table in ["wall", "curtain_wall", "beam"] {
         runs.extend(rows(&format!("SELECT ax, ay, bx, by, bulge FROM {table}"))?);
     }
-    let posts = rows("SELECT x, y, x, y, 0.0 FROM col")?;
+    let mut posts = rows("SELECT x, y, x, y, 0.0 FROM col")?;
     if runs.is_empty() && posts.is_empty() {
         return Ok(vec![]);
     }
+    // a turned building is checked along its own sides
+    let walls = rows("SELECT ax, ay, bx, by, bulge FROM wall WHERE bulge = 0")?;
+    let turn = building_turn(walls.iter().map(|w| ((w[0], w[1]), (w[2], w[3]))));
+    for r in runs.iter_mut().chain(&mut posts) {
+        let (a, b) = (turned((r[0], r[1]), -turn), turned((r[2], r[3]), -turn));
+        (r[0], r[1], r[2], r[3]) = (a.0, a.1, b.0, b.1);
+    }
     let mut out = vec![];
     for g in m.grids().map_err(me)? {
-        let (a, b) = (g.spec.a, g.spec.b);
+        let (a, b) = (turned(g.spec.a, -turn), turned(g.spec.b, -turn));
         // the coordinate that stays the same along the axis
         let k = match () {
             _ if g.spec.bulge != 0.0 => continue,

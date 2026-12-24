@@ -499,8 +499,9 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
 }
 
 /// A schedule as it is read on paper: rows numbered from one instead of by the ids the model
-/// keeps, no references that only name such an id, no phase column that says the same on every row.
-fn on_paper(tb: &mut schedule::Table) {
+/// keeps, no references that only name such an id, no phase column that says nothing: demolition
+/// shows whenever anything is demolished, and then so does the phase of creation.
+pub(crate) fn on_paper(tb: &mut schedule::Table) {
     for (k, r) in tb.rows.iter_mut().enumerate() {
         for (v, c) in r.vals.iter_mut().zip(&tb.cols) {
             if c.key == "id" {
@@ -510,13 +511,21 @@ fn on_paper(tb: &mut schedule::Table) {
     }
     let openings = matches!(tb.cat, Cat::Doors | Cat::Windows);
     let same = |j: usize| tb.rows.windows(2).all(|w| w[0].vals.get(j) == w[1].vals.get(j));
+    let none = schedule::Val::T(schedule::extra::NO_DEMOLITION.into());
+    let demolished = tb
+        .cols
+        .iter()
+        .position(|c| c.key == schedule::extra::PH_DEMOLISHED)
+        .is_some_and(|j| tb.rows.iter().any(|r| r.vals.get(j) != Some(&none)));
     let keep: Vec<bool> = tb
         .cols
         .iter()
         .enumerate()
         .map(|(j, c)| {
-            let phase = c.key == schedule::extra::PH_CREATED || c.key == schedule::extra::PH_DEMOLISHED;
-            !(openings && (c.key == "wall" || c.key == "along") || phase && same(j))
+            let silent = !demolished
+                && (c.key == schedule::extra::PH_DEMOLISHED
+                    || c.key == schedule::extra::PH_CREATED && same(j));
+            !(openings && (c.key == "wall" || c.key == "along") || silent)
         })
         .collect();
     let mut on = keep.iter();
