@@ -396,7 +396,9 @@ impl Model {
         let tmp = file::tmp_path(dst);
         let mut res = backup_into(&self.db, &tmp, true, &mut *on_step)
             .and_then(|_| crate::ai_audit::strip_for_copy(&tmp, keep_journal))
-            .and_then(|_| crate::finite::stamp_writer(&Connection::open(&tmp)?).map(drop));
+            .and_then(|_| crate::finite::stamp_writer(&Connection::open(&tmp)?).map(drop))
+            // the source may hold changes, or an upgrade, newer than its stored checksum
+            .and_then(|_| file::stamp_checksum(&tmp));
         // in the page SQLite keeps its files apart from the page's store: the bytes cross over
         #[cfg(target_arch = "wasm32")]
         {
