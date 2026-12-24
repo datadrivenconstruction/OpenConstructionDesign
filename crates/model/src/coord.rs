@@ -401,19 +401,8 @@ fn largest_face(b: &Body) -> Option<(f64, P3, P3)> {
     best
 }
 
-/// The smallest extent of `b`, along the world's axes or square to its largest face.
-fn thickness(b: &Body) -> f64 {
-    let normal = largest_face(b).and_then(|(_, n, _)| (dot(n, n) > 0.0).then(|| n.map(|c| c / dot(n, n).sqrt())));
-    let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].into_iter().chain(normal);
-    axes.map(|x| {
-        let (lo, hi) = b.tris().flatten().map(|p| dot(p, x)).fold((f64::INFINITY, f64::NEG_INFINITY), |m, v| (m.0.min(v), m.1.max(v)));
-        hi - lo
-    })
-    .fold(f64::INFINITY, f64::min)
-}
-
 /// Whether `a` enters the flat body `plate` by one face and leaves by the opposite one with its
-/// whole cross-section, in the plate's own axes. `None` when `plate` is not flat.
+/// whole cross-section, in the plate's own axes. `None` when `plate` is not a flat slab.
 fn goes_through(a: &Body, plate: &Body) -> Option<bool> {
     let (_, n, side) = largest_face(plate)?;
     let unit = |v: P3| {
@@ -456,13 +445,9 @@ fn goes_through(a: &Body, plate: &Body) -> Option<bool> {
     Some(before && after)
 }
 
-/// Whether one of the two goes right through the other; yes when the wider one is not flat, as
-/// nothing is dropped that cannot be judged.
-fn passes_through(a: &Body, b: &Body) -> bool {
-    let (ab, ba) = (goes_through(a, b), goes_through(b, a));
-    let wider = |x: &Body| largest_face(x).map_or(0.0, |f| f.0);
-    let judged = if wider(b) >= wider(a) { ab } else { ba };
-    ab == Some(true) || ba == Some(true) || judged.is_none()
+/// Both are flat slabs and neither goes right through the other.
+fn apart_only_shallow(a: &Body, b: &Body) -> bool {
+    goes_through(a, b) == Some(false) && goes_through(b, a) == Some(false)
 }
 
 /// All clashes of `test` among `elems`, ordered by the pair. `progress(done, total)` returning
@@ -520,12 +505,11 @@ pub fn coord_find(
             let (one, two) = (std::slice::from_ref(&x.body), std::slice::from_ref(&y.body));
             let (lo, hi, gap, overlap) = match clash_deep(one, two, contact, 1).first() {
                 Some(h) => {
-                    // a thin body passes `clash_deep` by touching: the tolerance is asked of the overlap
-                    // itself, unless one body goes right through the other
+                    // a thin body passes `clash_deep` by touching, so the tolerance is asked again of
+                    // two flat bodies; of other shapes the box says nothing about the depth
                     let shallow = r.tolerance > CONTACT
                         && (0..3).any(|k| h.max[k] - h.min[k] <= r.tolerance)
-                        && !((thickness(&x.body) <= r.tolerance || thickness(&y.body) <= r.tolerance)
-                            && passes_through(&x.body, &y.body));
+                        && apart_only_shallow(&x.body, &y.body);
                     if shallow || (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
                         continue;
                     }

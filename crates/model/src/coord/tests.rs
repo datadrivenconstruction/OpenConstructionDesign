@@ -230,6 +230,35 @@ fn a_tolerance_drops_grazing_pipes_and_keeps_them_crossing() {
     assert_eq!(hits(0.0), 1, "crossing at full depth");
 }
 
+/// A steel I-section 2 m along x: 200 wide, 300 high, web 8 mm, flanges 15 mm.
+fn i_beam() -> CoordElem {
+    const P: [(f64, f64); 12] = [
+        (-0.1, -0.15), (0.1, -0.15), (0.1, -0.135), (0.004, -0.135), (0.004, 0.135), (0.1, 0.135),
+        (0.1, 0.15), (-0.1, 0.15), (-0.1, 0.135), (-0.004, 0.135), (-0.004, -0.135), (-0.1, -0.135),
+    ];
+    let pos = [-1.0, 1.0].iter().flat_map(|&x| P.map(|(y, z)| [x, y, z])).collect();
+    let cap = [[0, 1, 2], [0, 2, 3], [0, 3, 10], [0, 10, 11], [10, 3, 4], [10, 4, 9], [9, 4, 5], [9, 5, 6], [9, 6, 7], [9, 7, 8]];
+    let mut tri: Vec<[u32; 3]> = cap.iter().flat_map(|&[a, b, c]| [[a, c, b], [a + 12, b + 12, c + 12]]).collect();
+    for i in 0..12 {
+        let j = (i + 1) % 12;
+        tri.extend([[i, j, 12 + i], [j, 12 + j, 12 + i]]);
+    }
+    let mut e = boxed("struct", "i", "beam", [0.0; 3], [0.0; 3]);
+    e.body = Body { pos, tri };
+    e
+}
+
+#[test]
+fn a_tolerance_keeps_a_pipe_through_a_beam_web_and_drops_slabs_barely_overlapping() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.01;
+    let through_web = round_pipe("mech", "p", 1, [0.0; 3]);
+    assert_eq!(coord_find(&t, &[through_web, i_beam()], &go).unwrap().len(), 1, "through the 8 mm web");
+    let a = boxed("mech", "a", "duct", [0.0, 0.0, 0.0], [1.0, 1.0, 0.008]);
+    let b = boxed("struct", "b", "slab", [0.5, 0.5, 0.005], [1.5, 1.5, 0.013]);
+    assert_eq!(coord_find(&t, &[a, b], &go).unwrap().len(), 0, "two plates overlapping by 3 mm");
+}
+
 #[test]
 fn a_changed_rule_or_set_never_reads_as_fixed() {
     let m = Model::open(":memory:").unwrap();
