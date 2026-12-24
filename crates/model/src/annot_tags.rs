@@ -246,7 +246,8 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 text: TagText {
                     mark: number,
                     name,
-                    area,
+                    // a room nothing closes has no area, not an area of zero
+                    area: area.filter(|a| *a > 1e-9),
                     finish: None,
                 },
             })

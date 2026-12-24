@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Chưa khép kín",
  "room_status.open": "Phòng {room} không còn được khép kín",
  "warn.kind.room_open": "Phòng chưa khép kín"
 }

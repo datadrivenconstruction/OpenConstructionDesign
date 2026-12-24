@@ -24,7 +24,7 @@
  "ix.hint.edit": "ערוך",
  "ix.hint.drop": "שחררו כאן",
  "ix.hint.distance": "הקלידו את המרחק",
- "ix.hint.drag_grip": "גררו את הידית",
+ "ix.hint.drag_grip": "גררו את הידית (Shift: ישר, Alt: חופשי)",
  "ix.hint.exact_value": "הקלידו את הערך המדויק",
  "ix.hint.apply": "החל",
  "ix.hint.move_vertex": "הזז את הנקודה",

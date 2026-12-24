@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Neînchisă",
  "room_status.open": "Camera {room} nu mai este închisă",
  "warn.kind.room_open": "Camere neînchise"
 }

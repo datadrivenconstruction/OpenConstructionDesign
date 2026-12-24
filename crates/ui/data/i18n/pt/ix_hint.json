@@ -24,7 +24,7 @@
  "ix.hint.edit": "editar",
  "ix.hint.drop": "largar aqui",
  "ix.hint.distance": "introduza a distância",
- "ix.hint.drag_grip": "arraste a pega",
+ "ix.hint.drag_grip": "arraste a pega (Shift: reto, Alt: livre)",
  "ix.hint.exact_value": "introduza o valor exato",
  "ix.hint.apply": "aplicar",
  "ix.hint.move_vertex": "mover o ponto",

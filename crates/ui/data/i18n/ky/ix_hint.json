@@ -24,7 +24,7 @@
  "ix.hint.edit": "түзөтүү",
  "ix.hint.drop": "бул жерге таштаңыз",
  "ix.hint.distance": "аралыкты териңиз",
- "ix.hint.drag_grip": "туткаучаны сүйрөңүз",
+ "ix.hint.drag_grip": "туткаучаны сүйрөңүз (Shift: түз, Alt: эркин)",
  "ix.hint.exact_value": "так маанини териңиз",
  "ix.hint.apply": "колдонуу",
  "ix.hint.move_vertex": "чекитти жылдыруу",

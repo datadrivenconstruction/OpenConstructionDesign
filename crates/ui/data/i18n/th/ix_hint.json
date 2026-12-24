@@ -24,7 +24,7 @@
  "ix.hint.edit": "แก้ไข",
  "ix.hint.drop": "วางที่นี่",
  "ix.hint.distance": "พิมพ์ระยะ",
- "ix.hint.drag_grip": "ลากจุดจับ",
+ "ix.hint.drag_grip": "ลากจุดจับ (Shift: ตรง, Alt: อิสระ)",
  "ix.hint.exact_value": "พิมพ์ค่าที่แน่นอน",
  "ix.hint.apply": "นำไปใช้",
  "ix.hint.move_vertex": "ย้ายจุด",
