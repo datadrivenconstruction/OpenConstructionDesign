@@ -103,8 +103,92 @@ pub fn instance_with(pick: Pick, flags: wgpu::InstanceFlags) -> wgpu::Instance {
     wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: pick.backends,
         flags,
+        backend_options: backend_options(pick.backends),
         ..Default::default()
     })
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+/// The DXC compiler when its library lies in `dir`. A full path: a bare name would be looked up
+/// along the DLL search path.
+fn dxc_in(dir: &std::path::Path) -> Option<wgpu::Dx12Compiler> {
+    let dll = dir.join("dxcompiler.dll");
+    let path = dll.is_file().then(|| dll.to_string_lossy().into_owned())?;
+    // wgpu 25 asks a second library for the validator: the compiler has its own since 1.8.2505
+    // and signs with it, so dxil.dll is not shipped
+    Some(wgpu::Dx12Compiler::DynamicDxc {
+        dxc_path: path.clone(),
+        dxil_path: path,
+        max_shader_model: wgpu::DxcShaderModel::V6_5,
+    })
+}
+
+#[cfg(feature = "gui")]
+/// DX12 compiles with DXC where the package's library loads and a pipeline it compiles is
+/// accepted by a hardware adapter (shader model 6, WDDM 2.1); otherwise with FXC. `WGPU_DX12_COMPILER` wins.
+fn backend_options(backends: wgpu::Backends) -> wgpu::BackendOptions {
+    static DXC: std::sync::OnceLock<Option<wgpu::Dx12Compiler>> = std::sync::OnceLock::new();
+    let mut o = wgpu::BackendOptions::default();
+    if !cfg!(windows) || !backends.contains(wgpu::Backends::DX12) {
+        return o;
+    }
+    let dxc = wgpu::Dx12Compiler::from_env().or_else(|| DXC.get_or_init(usable_dxc).clone());
+    if let Some(c) = dxc {
+        o.dx12.shader_compiler = c;
+    }
+    o
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+fn usable_dxc() -> Option<wgpu::Dx12Compiler> {
+    let c = dxc_in(std::env::current_exe().ok()?.parent()?)?;
+    builds_a_pipeline(&c, false).then_some(c)
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+/// Whether a DX12 adapter takes a pipeline compiled by `c`: D3D12 refuses unsigned DXIL, a
+/// library that does not load leaves no adapter, an old GPU is not listed.
+fn builds_a_pipeline(c: &wgpu::Dx12Compiler, software_too: bool) -> bool {
+    let mut d = wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::DX12,
+        flags: wgpu::InstanceFlags::empty(),
+        ..Default::default()
+    };
+    d.backend_options.dx12.shader_compiler = c.clone();
+    let Some(adapter) = wgpu::Instance::new(&d)
+        .enumerate_adapters(wgpu::Backends::DX12)
+        .into_iter()
+        .find(|a| software_too || a.get_info().device_type != wgpu::DeviceType::Cpu)
+    else {
+        return false;
+    };
+    pollster::block_on(async {
+        let Ok((device, _queue)) = adapter.request_device(&Default::default()).await else {
+            return false;
+        };
+        device.push_error_scope(wgpu::ErrorFilter::Validation);
+        device.push_error_scope(wgpu::ErrorFilter::Internal);
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl("@compute @workgroup_size(1) fn main() {}".into()),
+        });
+        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &module,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let internal = device.pop_error_scope().await;
+        let invalid = device.pop_error_scope().await;
+        internal.is_none() && invalid.is_none()
+    })
+}
+
+#[cfg(all(feature = "gui", target_arch = "wasm32"))]
+fn usable_dxc() -> Option<wgpu::Dx12Compiler> {
+    None
 }
 
 #[cfg(feature = "gui")]
@@ -373,6 +457,7 @@ pub fn wgpu_options(pick: Pick) -> egui_wgpu::WgpuConfiguration {
     let mut setup = egui_wgpu::WgpuSetupCreateNew::default();
     setup.instance_descriptor.backends = pick.backends;
     setup.instance_descriptor.flags = wgpu::InstanceFlags::empty();
+    setup.instance_descriptor.backend_options = backend_options(pick.backends);
     setup.power_preference = wgpu::PowerPreference::HighPerformance;
     setup.device_descriptor = Arc::new(device_descriptor);
     if pick.software {
@@ -543,5 +628,31 @@ mod tests {
             }]
         );
         assert!(candidates(None, true).iter().all(|p| p.software));
+    }
+}
+
+#[cfg(all(test, feature = "gui", not(target_arch = "wasm32")))]
+mod dxc_tests {
+    #[test]
+    fn dxc_is_taken_only_with_its_library_beside_the_program() {
+        let dir = std::env::temp_dir().join(format!("ddc_dxc_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(super::dxc_in(&dir).is_none());
+        std::fs::write(dir.join("dxcompiler.dll"), b"x").unwrap();
+        assert!(super::dxc_in(&dir).is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Needs the real library: DDC_DXC_DIR names its folder (packaging/windows/fetch_dxc.sh).
+    #[cfg(windows)]
+    #[test]
+    fn dxc_alone_compiles_a_pipeline_the_system_accepts() {
+        let Some(dir) = std::env::var_os("DDC_DXC_DIR") else {
+            eprintln!("DDC_DXC_DIR not set: the library was not tried");
+            return;
+        };
+        let c = super::dxc_in(std::path::Path::new(&dir)).expect("dxcompiler.dll in DDC_DXC_DIR");
+        assert!(super::builds_a_pipeline(&c, true));
+        eprintln!("DXC alone: pipeline built");
     }
 }
