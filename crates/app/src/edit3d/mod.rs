@@ -32,6 +32,10 @@ pub mod plane;
 pub mod plan_route;
 mod ports;
 #[cfg(test)]
+#[path = "game_pick_tests.rs"]
+mod game_pick_tests;
+
+#[cfg(test)]
 #[path = "nav_scheme_tests.rs"]
 mod nav_scheme_tests;
 pub mod ramp3d;
@@ -278,6 +282,8 @@ struct Reclick {
     level: i64,
     target: Option<Target>,
     ray: Ray,
+    /// The clicked point, model z: what was seen there is what gets selected.
+    at: Vec3,
     gen: u64,
     frames: u8,
 }
@@ -1559,7 +1565,9 @@ impl Edit3d {
                             measure_tool::point_anchor(&ed.model, p, hit.as_ref().map(|h| h.target))
                         })
                     } else {
+                        // a click on the cut face measures the cut, not the element's own face
                         hit.as_ref()
+                            .filter(|h| bodies.list.get(h.body).is_some_and(|b| b.fill_at(scene, h).is_empty()))
                             .and_then(|h| measure_saved::feature_of_hit(&ed.model, h, ed.scene_origin()))
                             .map(|f| f.anchor)
                     };
@@ -1881,11 +1889,23 @@ impl Edit3d {
                 paint::snap(&painter, at, s.kind, &label, ov);
             }
         }
+        if self.tool == Tool::Measure {
+            let picks: Vec<egui::Pos2> = self
+                .ms
+                .picks
+                .points(&ed.model)
+                .into_iter()
+                .filter_map(|q| cam.to_screen(ed.scene_origin().to_scene(q)))
+                .collect();
+            crate::tools::measure::paint_picks(&painter, &picks, pointer, &crate::ui_kit::from_theme(&ddc_ui::theme::of(ui.ctx())));
+        }
         if let (Some(t), Some(p), None) = (&self.typing, pointer, &self.edit_dim) {
             paint::input_box(&painter, p, t, ov);
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
             "e3d.hint.mirror_second".to_string()
+        } else if self.tool == Tool::Measure && !self.ms.picks.is_empty() {
+            "measure.hint.next".to_string()
         } else if self.tool == Tool::Measure {
             "measure.hint.3d".to_string()
         } else {
@@ -1997,6 +2017,7 @@ impl Edit3d {
             level,
             target,
             ray: Ray { origin: r.origin + dz, dir: r.dir },
+            at: p + dz,
             gen: self.gen,
             frames: 0,
         });
@@ -2045,10 +2066,20 @@ impl Edit3d {
         let t = rc
             .target
             .filter(|t| bodies.of(*t).is_some())
+            .or_else(|| {
+                let at = rc.at - Vec3::Z * ed.elevation as f32;
+                let seen = bodies.hits_at(scene, &r, &full, at);
+                crate::pick_rules::choose(&crate::pick_rules::filter3(ed, seen), 0).map(|h| h.target)
+            })
             .or_else(|| exact_target(ed, bodies, scene, Some(&r), &full, 0));
         if t.is_some() {
             self.click_select(ed, t, false);
         }
+    }
+
+    /// A click made `level` active and its element is not selected yet.
+    pub fn awaits_click(&self, level: i64) -> bool {
+        self.reclick.as_ref().is_some_and(|r| r.level == level)
     }
 
     fn click_select(&mut self, ed: &mut Editor, t: Option<Target>, add: bool) {

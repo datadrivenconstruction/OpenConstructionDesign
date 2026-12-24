@@ -26,9 +26,10 @@
 </p>
 
 <p align="center">
-  <a href="#tour">Tour</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#how-it-connects">How it connects</a> ·
+  <a href="#what-you-can-make">What you can make</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#say-this-get-this">AI example</a> ·
+  <a href="#who-it-is-for">Who it is for</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#formats">Formats</a> ·
   <a href="#videos">Videos</a> ·
@@ -37,74 +38,132 @@
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
 
-## Tour
+## What you can make
 
-<p align="center">
-  <img src="docs/images/readme/tour.webp" alt="Ten second tour: a housing block in 3D, then draw walls, place doors and windows, edit in the live schedule, check the walls in 3D, ask the AI, preview its draft and press Apply, and end on the drawings and 3D model of the block" width="900">
-</p>
+Buildings, structures, building services and drawings in one model. These models were made with
+OpenConstructionDesign:
 
-Draw by hand, or describe what you need. AI changes arrive as a preview, and your model stays as
-it is until you press **Apply**. A project is one SQLite file that holds the model and its full
-change history. Bring your own AI provider or a local model server; hand modelling needs none.
-
-## Features
+<p align="center"><img src="docs/images/pj-stadium.webp" alt="Football stadium bowl under a ring roof, with parking and planting" width="100%"><br><b>Stadium</b></p>
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/readme/f-3d.webp" alt="A two-storey house in the realistic 3D view with a low evening sun" width="100%"><br><b>Drawing and 3D</b><br>Walls, floors, roofs, stairs, curtain walls, doors, windows, rooms. A realistic view with sun and shadows.</td>
-<td width="50%" valign="top"><img src="docs/images/readme/f-ai.webp" alt="The AI assistant panel with its plan of 488 elements and the Apply button, shown again enlarged" width="100%"><br><b>AI assistant and MCP</b><br>Plans buildings and services, edits the model, puts an attached plan picture under the drawing at scale. You preview, then Apply.</td>
+<td width="50%" valign="top"><img src="docs/images/pj-tower.webp" alt="Steel diagrid tower on a podium with a pool terrace" width="100%"><br><b>Diagrid tower on a podium</b></td>
+<td width="50%" valign="top"><img src="docs/images/pj-housing.webp" alt="Six-storey U-shaped housing block around a garden court" width="100%"><br><b>Six-storey housing block</b></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/images/readme/f-drawings.webp" alt="Floor plan of an apartment block with numbered rooms and their areas, walls, doors, furniture and grid lines" width="100%"><br><b>Drawings and sheets</b><br>Plans, sections, elevations, dimensions, live schedules and title blocks. Export to PDF, SVG and DWG.</td>
-<td valign="top"><img src="docs/images/readme/f-ifc.webp" alt="IDS check result in the editor: walls fail the fire rating rule, 306 of 666 pass, the failing elements are listed" width="100%"><br><b>IFC, IDS and BCF</b><br>IFC2X3, IFC4 and IFC4.3 in and out, IDS checks with the failing elements listed, markups and BCF issues.</td>
-</tr>
-<tr>
-<td valign="top"><img src="docs/images/readme/f-mep.webp" alt="Pipe runs, tanks and structure of a process plant" width="100%"><br><b>Building services (MEP)</b><br>Ducts, pipes, cable carriers and fixtures in the same model. Automatic sizing is preliminary.</td>
-<td valign="top"><img src="docs/images/readme/f-structure.webp" alt="A steel dome gridshell in 3D, made with the Gridshell tool" width="100%"><br><b>Structure</b><br>Columns, beams, trusses, footings, rebar, steel connections and modal analysis. An engineer must check results.</td>
-</tr>
-<tr>
-<td valign="top"><img src="docs/images/readme/f-connections.webp" alt="Precast concrete columns and beams joined by dowel connections" width="100%"><br><b>Families, parts and connections</b><br>Parametric families with types and size tables. STEP, glTF and OBJ parts load into the library.</td>
-<td valign="top"><img src="docs/images/readme/f-erp.webp" alt="Estimate positions in OpenConstructionERP with units and quantities taken from the model" width="100%"><br><b>Quantities and ERP link</b><br>Schedules, XLSX workbooks and a two-way link with OpenConstructionERP, which does the pricing.</td>
+<td width="50%" valign="top"><img src="docs/images/mep-process-plant.webp" alt="Process plant: storage tanks, reactor, column, pumps and heat exchangers on a steel pipe rack" width="100%"><br><b>Process plant with a pipe rack</b></td>
+<td width="50%" valign="top"><img src="docs/images/mep-housing-layers.webp" alt="Housing block in four steps: architecture, supply air, supply and extract air, fixtures and appliances" width="100%"><br><b>Building services, layer by layer</b></td>
 </tr>
 </table>
 
+### Build a model from a script
+
+The [examples](examples) folder has Lua scripts for `ddc`, the command-line tool in every download.
+Running them needs no AI and no account. Open the finished `.ddc` file in the editor.
+
+```sh
+ddc run --new examples/stadium.lua --out stadium.ddc
+```
+
+An apartment block can also start from one short [brief](examples/apartment_block.json). The built-in
+generator makes it without AI. It is a first draft: `ddc check` still reports clashes to resolve.
+
+```sh
+ddc gen --brief examples/apartment_block.json --out block.ddc
+```
+
+## How it works
+
+Draw by hand, or describe what you need. An AI change arrives as a preview, and your model stays as
+it is until you press **Apply**. The three pictures are one short run in the editor.
+
+**1. Describe it** (or draw it). Press **Ctrl+J** and say what you need.
+
+<p align="center"><img src="docs/images/readme/story/step-describe.webp" alt="An empty plan with the AI assistant open and the request typed: a small house, four outer walls and one partition" width="720"></p>
+
+**2. Check the preview.** The draft is shown in green on the plan. The model is not changed yet.
+
+<p align="center"><img src="docs/images/readme/story/step-preview.webp" alt="Draft preview: five green walls on the plan, the note model unchanged, and the Apply and Reject buttons" width="720"></p>
+
+**3. Apply, then export.** One undo step. Export IFC, PDF sheets or an XLSX estimate workbook.
+
+<p align="center"><img src="docs/images/readme/story/step-apply.webp" alt="After Apply: the walls are in the model, the panel reports 5 applied changes with Undo, and the properties show Export to XLSX" width="720"></p>
+
+### Or draw it
+
+Draw walls, place openings, and the 3D view is already there.
+
+<p align="center"><img src="docs/images/readme/story/draw-clip.webp" alt="Clip: four walls are drawn on a plan, a door and windows are placed, and the room is shown in 3D" width="720"></p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/readme/story/draw-plan.webp" alt="Before: a floor plan with four walls, a door and windows" width="100%"><br><b>You draw the plan</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/story/draw-3d.webp" alt="After: the same walls, door and windows as a 3D model" width="100%"><br><b>You get the 3D model</b></td>
+</tr>
+</table>
+
+## Say this, get this
+
+This comes from the [product film](https://www.youtube.com/watch?v=A9-fgQRr7X8): four AI models were
+each given the same three prompts in an empty project. It was recorded with version 2.0.3.
+The first prompt began:
+
+> Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
+> 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns…
+
+<p align="center"><img src="docs/images/readme/story/eiffel-orbit.webp" alt="Clip from the film: an orbit around the steel Eiffel Tower model built by one of the AI models, then a close view of a base shoe" width="720"></p>
+
 <details>
-<summary><b>Everything in more detail</b></summary>
+<summary><b>The full first prompt and the results of all four runs</b></summary>
 <br>
 
-| Area | What you get |
-|---|---|
-| **Elements** | Levels, grids, layered walls with joins, floors, ceilings, roofs, stairs, railings, ramps, curtain walls, doors, windows, openings, rooms and zones; columns, beams, braces, trusses, footings, rebar, steel connections; ducts, pipes, cable carriers, fixtures. |
-| **Families** | Size tables read by formulas, sandboxed Lua geometry, union, subtract and intersect of bodies, engraved lettering, fillets with a changing radius. One type exports as GLB or STEP. [Guide](docs/user/families.md). |
-| **Drawings** | Assembly sheet for chosen elements in one command, saved 3D views as line drawings on sheets, hatch and line legends, drawing register, documents as `.odt`. |
-| **Checks and versions** | Integrity, clash and rule checks after each Apply. IDS editor with HTML, XLSX and PDF reports. Versions with names, branches and a 3D comparison with changed quantities and costs. |
-| **AI** | Floor plans from a room list, furniture placed by its surroundings, automatic checks of what the AI built with repair, pictures and scanned PDF pages placed under the plan at a known scale. |
-| **Site** | 619 coordinate systems by name, code or zone; terrain, neighbouring buildings and roads from OpenStreetMap and open elevation tiles, loaded only when you ask; sunlit hours of a point. |
-| **Structure and energy** | Analytical model, natural periods and mode shapes, heating loads, gbXML and EnergyPlus IDF export. An engineer can mark runs as checked with a name. |
-| **Automation** | The `ddc` command line, Lua scripts ([recipes](crates/script/data/recipes)), JSON edit scripts, a Python package. |
-| **Interface** | 45 languages, English as source and fallback; Solid, Lines and Classic icon styles; a Touch density. |
+> Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
+> 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns; this turn: the
+> four masonry piers and foundations, the four curved lattice legs from the ground up to the first
+> platform at 57.6 m, the large decorative arches between the legs, and the first platform deck with
+> its perimeter girders and railing. Model the legs as real lattice: four corner chords per leg with
+> diagonal and horizontal bracing from structural steel beams and columns, the batter of the legs
+> following the real curve. Use beams, columns, slabs and railings, wrought iron coloured in the brown
+> Eiffel paint; no lofted solids, keep this turn under 6,000 elements so the editor stays fast. Add
+> levels Ground and First Platform. Render it from the south-west and the ground to check, then list
+> the changes and the element counts.
 
-<p align="center">
-  <img src="docs/images/readme/f-scripts.webp" alt="A twisted diagrid tower generated by a Lua script" width="480">
-  <br><sub>A Lua recipe builds this twisted diagrid tower.</sub>
-</p>
+| Run, three turns each | AI time | Steel members |
+|---|---|---|
+| 1 | 29:51 | 6,384 |
+| 2 | 112:20 | 4,086 |
+| 3 | 10:30 | 4,764 |
+| 4 | 62:19 | 2,491 |
+
+Figures as shown in the film, which names each model (AI time from the audit log). One run each, so it is an example, not a
+benchmark. Another run may differ.
 
 </details>
 
-## How it connects
+The film also shows a set of 9 drawing sheets for a house that an AI model made.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/flow-dark.svg">
-    <img src="docs/images/readme/flow-light.svg" alt="You, the AI assistant and agents or scripts all work through one catalog of editing tools on one .ddc project file; AI and MCP changes are drafts until Apply. IFC, DWG, DXF, STEP, glTF, XLSX, BCF and IDS go in; IFC, PDF, SVG, DWG, XLSX, BCF, GLB, STEP and gbXML come out; OpenConstructionERP is linked both ways" width="640">
-  </picture>
-</p>
+<p align="center"><img src="docs/images/readme/story/sheet-ai.webp" alt="Frame from the film: part of a drawing sheet with dimensions and room areas, one of nine sheets made by an AI model" width="720"></p>
+
+## Who it is for
+
+**Architects.** Plans, sections, sheets and a 3D view from one model.
+[Get started](docs/user/getting-started.md).
+
+**Engineers.** Structure, building services and model checks. Results are preliminary and need your
+review. [User guide](docs/USER_GUIDE.md).
+
+**Builders and estimators.** Quantities, XLSX estimate workbooks and a link to
+[OpenConstructionERP](https://github.com/datadrivenconstruction/OpenConstructionERP) for pricing.
+
+**Developers and agent authors.** A command line, Lua, Python and MCP on the same tools.
+[Agents](#for-ai-agents-mcp).
 
 ## Quick start
 
 ### For users
 
-1. Get the editor from the [latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest), or open the [browser demo](https://openconstructiondesign.com/demo/).
+1. Get the editor from the [latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest), or ask for the free [browser demo](https://openconstructiondesign.com/demo/) (it sends
+   a link to your email; the form asks for your name and company).
 2. Draw with the ribbon, or press **Ctrl+J** and describe what you need, for example
    *"two-storey house, 120 m², three bedrooms"*.
 3. Check the preview, press **Apply**, then export IFC, PDF sheets or an XLSX estimate workbook.
@@ -135,8 +194,8 @@ New to the editor? Read [Getting started](docs/user/getting-started.md).
 
 ### For AI agents (MCP)
 
-Turn on **MCP server** in the editor's AI settings and copy the client config it shows. It listens
-on `127.0.0.1:47621` only, with a token you can revoke in one click.
+**Editor open:** turn on **MCP server** in the AI settings and copy the client config it shows. It
+listens on `127.0.0.1:47621` only, with a token you can revoke in one click.
 
 ```json
 { "mcpServers": { "ddc-editor": {
@@ -147,32 +206,35 @@ on `127.0.0.1:47621` only, with a token you can revoke in one click.
 An agent works on a draft and asks you to apply it. `/mcp?tools=core` offers a short list of ten
 tools that reaches all the others. More: [AI assistant](docs/user/ai-assistant.md).
 
-If an agent does not connect, press **Check connection** or run `ddc mcp check`: it says what is
-wrong and what to do. An agent that starts programs can use the command `ddc mcp stdio` instead of
-the address; it reads the current token itself.
+**No window:** make four walls with the same tools. Save this as `walls.json`:
+
+```json
+{ "cat": "wall", "level": "Level 1", "title": "Four walls", "items": [
+    { "a": [0, 0], "b": [8, 0] }, { "a": [8, 0], "b": [8, 6] },
+    { "a": [8, 6], "b": [0, 6] }, { "a": [0, 6], "b": [0, 0] } ] }
+```
+
+```sh
+ddc new house.ddc --levels 2
+ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
+ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
+```
 
 <details>
-<summary><b>Without a window: command line and Python</b></summary>
+<summary><b>More: headless MCP server, Lua, Python</b></summary>
 <br>
 
 ```sh
-ddc new house.ddc --levels 2                      # an empty project
-ddc tool list                                     # every tool of the assistant's catalog
-ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
-ddc render house2.ddc                             # a PNG of it, no window
-ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
-ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out housing.ddc
+ddc tool list                                  # every tool of the assistant's catalog
+ddc tool serve --project house.ddc --out house3.ddc --port 47622 --token-file token.txt
+ddc run --new script.lua --out model.ddc       # run a Lua script on an empty project
 ```
 
-A `ddc tool` write is one undo step saved to `--out`, never over the input. `ddc run` executes a
-Lua script, `ddc ai` runs the assistant with your own provider, `ddc gen` builds a model from a
-brief without AI, `ddc --help` lists the rest.
-
-Work in stages: write a stage, check it (`ddc tool run_checks`), render it (`ddc render`, with
-`--plan <level>` for a plan), look at the picture, correct, then go on.
-
-The [Python package](python/README.md) gives scripts and notebooks the same commands
-(`pip install ./python` from a checkout; [guide](docs/python-api.md)).
+`ddc tool serve` offers the catalog over MCP until its input closes, then saves the writes to
+`--out`. A `ddc tool` write never overwrites the input. `ddc ai` runs the assistant with your own
+provider, `ddc gen` builds a model from a brief without AI, `ddc --help` lists the rest. The
+[Python package](python/README.md) gives scripts the same commands (`pip install ./python` from a
+checkout; [guide](docs/python-api.md)).
 
 </details>
 
@@ -192,7 +254,41 @@ The editor is written in Rust with its own geometry kernel and file readers.
 Details: [building](docs/BUILDING.md) · [architecture](docs/ARCHITECTURE.md) ·
 [browser build](docs/BROWSER.md).
 
+<details>
+<summary><b>Everything in more detail</b></summary>
+<br>
+
+| Area | What you get |
+|---|---|
+| **Elements** | Levels, grids, layered walls with joins, floors, ceilings, roofs, stairs, railings, ramps, curtain walls, doors, windows, openings, rooms and zones; columns, beams, braces, trusses, footings, rebar, steel connections; ducts, pipes, cable carriers, fixtures. |
+| **Families** | Size tables read by formulas, sandboxed Lua geometry, union, subtract and intersect of bodies, engraved lettering, fillets with a changing radius. One type exports as GLB or STEP. [Guide](docs/user/families.md). |
+| **Drawings** | Assembly sheet for chosen elements in one command, saved 3D views as line drawings on sheets, hatch and line legends, drawing register, documents as `.odt`. |
+| **Checks and versions** | Integrity, clash and rule checks after each Apply. IDS editor with HTML, XLSX and PDF reports. Versions with names, branches and a 3D comparison with changed quantities and costs. |
+| **AI** | Floor plans from a room list, furniture placed by its surroundings, automatic checks of what the AI built with repair, pictures and scanned PDF pages placed under the plan at a known scale. |
+| **Site** | 619 coordinate systems by name, code or zone; terrain, neighbouring buildings and roads from OpenStreetMap and open elevation tiles, loaded only when you ask; sunlit hours of a point. |
+| **Structure and energy** | Analytical model, natural periods and mode shapes, heating loads, gbXML and EnergyPlus IDF export. An engineer can mark runs as checked with a name. |
+| **Automation** | The `ddc` command line, Lua scripts ([recipes](crates/script/data/recipes)), JSON edit scripts, a Python package. |
+| **Interface** | 45 languages, English as source and fallback; Solid, Lines and Classic icon styles; a Touch density. |
+
+</details>
+
+## How it connects
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/flow-dark.svg">
+    <img src="docs/images/readme/flow-light.svg" alt="You, the AI assistant and agents or scripts all work through one catalog of editing tools on one .ddc project file; AI and MCP changes are drafts until Apply. IFC, DWG, DXF, STEP, glTF, XLSX, BCF and IDS go in; IFC, PDF, SVG, DWG, XLSX, BCF, GLB, STEP and gbXML come out; OpenConstructionERP is linked both ways" width="640">
+  </picture>
+</p>
+
 ## Formats
+
+IFC2X3, IFC4 and IFC4.3 in and out. Also DWG, DXF, PDF, XLSX, glTF, STEP, BCF and IDS.
+The original file is never modified. Details: [formats and IFC round trip](docs/user/formats.md).
+
+<details>
+<summary><b>Format table</b></summary>
+<br>
 
 | Format | Open | Save or export |
 |---|---|---|
@@ -211,7 +307,7 @@ Details: [building](docs/BUILDING.md) · [architecture](docs/ARCHITECTURE.md) ·
 | gbXML, EnergyPlus IDF | no | energy model |
 | `.rvt`, `.rfa` | only through an optional bridge module, not part of this repository ([protocol](docs/plugins/BRIDGE_PROTOCOL.md)) | no |
 
-The original file is never modified. Details: [formats and IFC round trip](docs/user/formats.md).
+</details>
 
 ## Videos
 
@@ -240,7 +336,8 @@ Short silent clips of walls, openings and properties are on the
 - **Imports are partial.** DWG and DXF cover common building elements and geometry; elements
   without an IFC equivalent are exported as proxies.
 - **Builds are not code-signed**; macOS and Linux ARM64 are beta.
-- **Browser version** has no AI panel, Lua or MCP; very large models can be slow.
+- **Browser demo** needs a free access link by email. It has no Lua, MCP server or local AI keys;
+  very large models can be slow.
 - **Site data** needs an internet connection and is only as good as the open data at the place.
 
 ## Documentation

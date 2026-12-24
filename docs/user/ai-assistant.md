@@ -31,3 +31,14 @@ service of its own.
 - Results depend on the model you choose; larger models handle multi-step requests better.
 - An MCP server (local only, `127.0.0.1:47621`, token per client) lets external agents use the
   same tools, with the same preview and Apply gate. `ddc tool list` prints the catalog.
+
+## Connecting another program
+
+**Check connection** in the AI settings, or `ddc mcp check`, connects the way a client does and
+says what is wrong and what to do next. For a client that starts a program, give it
+`ddc mcp stdio`; it answers the handshake while the editor is closed.
+
+With the compact tool list (`--compact` or `?tools=compact`) a connected program can send up to 50
+independent calls in one request. A connected program can write the sheets
+as PDF and an .xlsx file without replacing existing files, and set the display units. Saving the
+project is only offered: it happens when you click.

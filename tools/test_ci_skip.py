@@ -168,5 +168,58 @@ class Green(unittest.TestCase):
         self.assertTrue(n["test"] > 10 and n["generator"] > 3 and n["heavy"] > 3, n)
 
 
+class Finished(unittest.TestCase):
+    def found(self, runs, js, scope="full"):
+        r = ci_skip.find_finished(runs, lambda i: js, SHA, "9", scope, WANT)
+        return r and (r[0]["id"], r[1])
+
+    def test_green_and_red_are_verdicts(self):
+        self.assertEqual(self.found([green()], full()), (1, "success"))
+        js = full()
+        [j.update(conclusion="failure") for j in js if j["name"] in ("test ddc-a (ubuntu-latest)", "gate ok")]
+        self.assertEqual(self.found([green(conclusion="failure")], js), (1, "failure"))
+
+    def test_an_unfinished_run_is_no_verdict(self):
+        for kw in ({"conclusion": "cancelled"}, {"conclusion": "timed_out"}, {"status": "in_progress", "conclusion": None},
+                   {"event": "pull_request"}, {"head_sha": "b" * 40}, {"id": 9}):
+            self.assertIsNone(self.found([green(**kw)], full()), kw)
+        for start in ("test ddc-a (ubuntu", "generator ", "timing and heavy ddc-a (ubuntu", "clippy", "gate ok"):
+            self.assertIsNone(self.found([green()], [j for j in full() if not j["name"].startswith(start)]), start)
+            for c in ("cancelled", "skipped", None):
+                js = full()
+                [j.update(conclusion=c) for j in js if j["name"].startswith(start)]
+                self.assertIsNone(self.found([green()], js), (start, c))
+
+    def test_a_skipped_night_passes_on_to_the_run_that_tested(self):
+        skipped = [job(n) for n in ci_skip.REQUIRED]
+        runs = [green(1, conclusion="failure"), green(2, conclusion="failure")]
+        red = full()
+        [j.update(conclusion="failure") for j in red if j["name"] == "gate ok"]
+        r = ci_skip.find_finished(runs, lambda i: skipped if i == 2 else red, SHA, "9", "full", WANT)
+        self.assertEqual((r[0]["id"], r[1]), (1, "failure"))
+
+    def test_output(self):
+        def out(*answers):
+            with mock.patch.object(ci_skip, "api", side_effect=answers), mock.patch.object(ci_skip, "units", return_value=WANT), \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()) as o:
+                ci_skip.main(["x", "finished", "full", "o/r", SHA, "9"])
+            return o.getvalue().split()
+
+        self.assertEqual(out([green()], full()), ["skip=true", "prior=success", "url=u1"])
+        self.assertEqual(out(OSError("no api")), ["skip=false"])
+
+
+class Nonblocking(unittest.TestCase):
+    def test_red_jobs_are_named_and_the_required_ones_left_out(self):
+        js = full() + [job("non-blocking report", None), job("preview plan", "skipped")]
+        lines = ci_skip.nonblocking(js)
+        self.assertEqual(lines[1:], ["- failure: fmt (advisory)", "- failure: generator ddc-gen 1/1 (non-blocking)"])
+        self.assertIn("2 of", lines[0])
+        self.assertEqual(len(ci_skip.nonblocking([job("generator a"), job("gate ok", "failure")])), 1)
+
+    def test_the_report_job_does_not_spoil_a_green_run(self):
+        self.assertTrue(ci_skip.is_green(full() + [job("non-blocking report", "skipped")], "full", WANT))
+
+
 if __name__ == "__main__":
     unittest.main()

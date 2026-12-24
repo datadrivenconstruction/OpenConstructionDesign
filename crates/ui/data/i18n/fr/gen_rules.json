@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Distance maximale d’une tête à un mur avant qu’un angle reste non couvert.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler au mur, minimum",
  "gen.rule.fire.head_wall_min.desc": "Distance minimale d’une tête à un mur pour que le jet ne soit pas gêné.",
+ "gen.rule.fire.head_gain_min.title": "Gain d'une trame de sprinklers plus dense",
+ "gen.rule.fire.head_gain_min.desc": "Part du local qu'une trame plus dense doit couvrir en plus pour remplacer la meilleure, quand elle laisse un point non couvert.",
  "gen.rule.fire.head_drop.title": "Descente de sprinkler",
  "gen.rule.fire.head_drop.desc": "Distance d’une tête pendante sous la sous-face de la dalle.",
  "gen.rule.fire.density.title": "Densité sprinkler",

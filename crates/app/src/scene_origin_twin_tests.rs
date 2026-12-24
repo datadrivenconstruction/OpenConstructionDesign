@@ -371,6 +371,7 @@ fn with_the_switch_off_a_far_model_is_shown_in_world_coordinates() {
             offset0: None,
         })
         .unwrap();
+    ed.reload().unwrap();
     let seen = points(&mut ed, Target::new(Cat::Wall, wall));
     let o = ed.scene_origin();
     assert_eq!((o.x, o.y, ed.shown_origin().x, ed.shown_origin().y), (0.0, 0.0, 0.0, 0.0));

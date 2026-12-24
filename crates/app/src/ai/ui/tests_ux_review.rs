@@ -87,3 +87,27 @@ fn missing_family_without_a_near_one_offers_find_and_make() {
         assert!(o.buttons.iter().any(|b| b.label == label && b.enabled), "{label:?}");
     }
 }
+
+#[test]
+fn a_run_left_open_is_read_on_the_card_with_the_notes_closed() {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let warn = |text_key, args: &[&str]| PlanIssue {
+        level: IssueLevel::Warn,
+        item: None,
+        el: None,
+        text_key,
+        args: args.iter().map(|a| a.to_string()).collect(),
+        names: vec![],
+    };
+    let mut p = owned(plan(&ed, 1, false, false));
+    p.issues = vec![warn("ai.issue.torn_blocked", &["12", "L1", "Diffuser #7"]), warn("ai.issue.integrity", &[])];
+    let open = logic::issue_text(&cat, &p.issues[0]);
+    let note = logic::issue_text(&cat, &p.issues[1]);
+    let f = facts(Arc::new(p), true, false);
+    let mut st = base(false);
+    let o = render(&ed, &mut st, &f, ddc_ui::Lang::En, ddc_ui::Mode::Light);
+    let shown = |what: &str| o.texts.iter().any(|(t, _, _)| says(t, what, false));
+    assert!(shown(&open), "{open:?} is folded away: {:?}", o.texts);
+    assert!(!shown(&note), "an ordinary warning stays behind the notes line: {note:?}");
+}

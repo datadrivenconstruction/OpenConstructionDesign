@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} قطاریں نہیں لکھی گئیں: ان کی ابھی IFC شکل نہیں۔",
  "deliver.err.folder": "فولڈر {dir} نہیں بنایا جا سکا:",
  "deliver.err.no_sheets": "پروجیکٹ میں چھاپنے کے لیے کوئی شیٹ نہیں۔ ڈرائنگ سیٹ آن کریں اور دوبارہ چلائیں۔",
+ "deliver.err.empty_over_full": "کچھ محفوظ نہیں ہوا: ماڈل خالی ہے، اور فائل میں پہلے سے مواد ہے۔ فائل بالکل نہیں چھوئی گئی۔",
  "deliver.toast.done": "فائلیں {dir} میں تیار ہیں",
  "deliver.toast.failed": "کچھ فائلیں نہیں لکھی گئیں",
  "deliver.toast.show": "دکھائیں",
  "deliver.job.ifc": "IFC فائل لکھی جا رہی ہے",
  "deliver.card.after": "لاگو کرنے کے بعد یہ فائلیں لکھیں",
- "deliver.card.folder": "{dir} میں"
+ "deliver.card.folder": "{dir} میں",
+ "deliver.busy": "فائلیں نہیں لکھی گئیں: ایک اور حوالگی ابھی جاری ہے۔ ختم ہونے پر فائل > ڈرائنگز اور فائلیں کھولیں۔",
+ "deliver.done.undo_keeps": "واپس کرنے سے یہ فائلیں حذف نہیں ہوتیں۔",
+ "deliver.card.exists": "{name} موجود ہے: اسے رکھا جاتا ہے، نئی فائل کو خالی نام ملتا ہے",
+ "deliver.card.replace": "{name} کو بدلیں",
+ "deliver.busy_apply": "لاگو نہیں ہوا: ایک اور حوالگی ابھی جاری ہے۔ ختم ہونے پر دوبارہ لاگو کریں۔"
 }

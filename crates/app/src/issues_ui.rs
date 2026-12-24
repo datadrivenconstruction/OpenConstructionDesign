@@ -1633,7 +1633,9 @@ mod tests {
         let far = SceneOrigin { x: 500_000.0, y: 5_800_000.0, z: 3.0 };
         let cut = ddc_render::Clip::from(Some(bx([-1.0, 2.0, 0.5], [4.0, 6.0, 3.25])));
         let clip = planes_of(&cut, far);
-        assert!(clip.iter().all(|p| p.at[0] > 499_000.0 && p.at[1] > 5_799_000.0), "{clip:?}");
+        // a side of the box states only its own axis
+        let far_out = |p: &ClipPlane| (p.dir[0] == 0.0 || p.at[0] > 499_000.0) && (p.dir[1] == 0.0 || p.at[1] > 5_799_000.0);
+        assert!(clip.iter().all(far_out), "{clip:?}");
         let v = Viewpoint { clip, ..Viewpoint::default() };
         assert_eq!(cut_of(&v, far, None), (cut, 0));
     }

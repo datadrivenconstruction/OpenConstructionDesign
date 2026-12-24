@@ -818,11 +818,7 @@ struct Kit<'a> {
 
 impl Kit<'_> {
     fn nf(&self) -> NumberFormat {
-        if self.ru {
-            NumberFormat::RU
-        } else {
-            NumberFormat::EN
-        }
+        crate::units::flag_format(self.ru)
     }
     fn tr(&self, key: &str) -> String {
         crate::tr_lang(self.ru, key, &[])

@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} filas no se escribieron: todavía no tienen forma IFC.",
  "deliver.err.folder": "No se puede crear la carpeta {dir}:",
  "deliver.err.no_sheets": "El proyecto no tiene planos para imprimir. Active el juego de planos y vuelva a intentarlo.",
+ "deliver.err.empty_over_full": "No se guardó nada: el modelo está vacío y el archivo ya contiene datos. El archivo no se ha modificado.",
  "deliver.toast.done": "Los archivos están listos en {dir}",
  "deliver.toast.failed": "Algunos archivos no se escribieron",
  "deliver.toast.show": "Mostrar",
  "deliver.job.ifc": "Escribiendo el archivo IFC",
  "deliver.card.after": "Tras Aplicar, escriba estos archivos",
- "deliver.card.folder": "en {dir}"
+ "deliver.card.folder": "en {dir}",
+ "deliver.busy": "Archivos no escritos: hay otra entrega en curso. Cuando termine, abra Archivo > Planos y archivos.",
+ "deliver.done.undo_keeps": "Deshacer no borra estos archivos.",
+ "deliver.card.exists": "{name} ya existe: se conserva y el nuevo archivo recibe un nombre libre",
+ "deliver.card.replace": "Reemplazar {name}",
+ "deliver.busy_apply": "No aplicado: hay otra entrega en curso. Vuelva a aplicar cuando termine."
 }

@@ -144,6 +144,7 @@ mod boundary_link;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
+mod calc_weight;
 mod changes;
 pub mod checks;
 mod clip;
@@ -446,6 +447,7 @@ pub use topics::{
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
+pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{
     check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
@@ -617,7 +619,7 @@ pub use mep::{
 };
 pub use mep::{as_routed, CableInput, CableRules, Conductor, RuleFinding, Standard};
 pub use mep::{auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, CurrentSource, CABLE_MODEL_NOTE, CableSized, Feeder, SingleLine};
-pub use mep::{take_follow_problems, with_held_runs, FollowGhost};
+pub use mep::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
 pub use mep::{
     mep_country_for_lang, mep_std_profiles, MepProfile, MepRepair, StdProfile, StdRule, DRAIN_SLOPE,
     DRAIN_TURN, INS_COLD, INS_WARM, WATER_SPEED,

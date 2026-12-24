@@ -1,4 +1,5 @@
 {
+"ai.assumed.limits": "4370d8cd",
 "ai.att.fix_corners": "77c6935a",
 "ai.att.fix_dims": "775615bb",
 "ai.att.fix_empty": "ddca652b",
@@ -124,7 +125,7 @@
 "first_card.card.less": "1ff4995b",
 "first_card.card.more": "1942901a",
 "fmenu.export.dwg": "6db0f3db",
-"gen.none_hint": "d56658e8",
+"gen.none_hint": "6a06bfb3",
 "gen.none_hint_web": "260c3f44",
 "help_sample.bathroom": "220c75a2",
 "help_sample.beam_200x400": "76038a02",
@@ -314,5 +315,9 @@
 "view_gfx.grid.hidden_3d": "b773dd03",
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
-"xlsx_scope.cat_stairs": "801d7859"
+"xlsx_scope.cat_stairs": "801d7859",
+ "ai.assumed.skipped": "4bf70cb1",
+ "ai.assumed.small": "98390bfa",
+ "ai.assumed.founded": "eeb810e8",
+ "ai.assumed.lost": "b1963e44"
 }

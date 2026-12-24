@@ -923,6 +923,24 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_model_over_a_file_of_a_damaged_project_is_refused() {
+        let d = dir("emptydamaged");
+        let t = d.join("House.ddc");
+        let mut bytes = b"SQLite format 3\0".to_vec();
+        bytes.resize(8192, 0x5A);
+        fs::write(&t, &bytes).unwrap();
+        let f = run(&req(&empty_work(&d), &t, Arc::new(Rewrite)), &Progress::new(), &mut no_fault)
+            .err()
+            .expect("an empty model must not replace a damaged project");
+        assert_eq!(f.message, super::super::guard::EMPTY_OVER_FULL);
+        // what Save shows for it is a sentence, and the file can only be kept
+        let why = ddc_ui::Catalog::new(ddc_ui::Lang::En).tf(super::super::guard::EMPTY_OVER_FULL, &[]);
+        assert!(why.contains(' ') && !why.contains("save_guard") && !why.contains("empty_over_full"), "{why}");
+        assert!(!super::super::guard::holds(&t).can_replace());
+        assert_eq!(fs::read(&t).unwrap(), bytes, "the file changed");
+    }
+
+    #[test]
     fn empty_model_may_go_to_a_new_or_empty_target() {
         let d = dir("emptyok");
         let ew = empty_work(&d);

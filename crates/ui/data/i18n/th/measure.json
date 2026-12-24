@@ -24,6 +24,7 @@
  "measure.keep": "เก็บสายการวัด",
  "measure.copied": "คัดลอกแล้ว: {value}",
  "measure.hint.3d": "คลิกเพื่อวัด · กด Q ค้าง: ค่าด่วน · Tab: จุดยึดถัดไป · Del: ลบ · Esc: ยกเลิก",
+ "measure.hint.next": "คลิกจุดหรือผิวถัดไป · Esc: ยกเลิกการเลือก",
  "measure.point": "พิกัดจุด",
  "measure.radius": "รัศมีและเส้นผ่านศูนย์กลาง",
  "measure.level_zero": "เหนือระดับศูนย์",
@@ -32,6 +33,7 @@
  "measure.no_volume": "รูปทรงนี้ไม่ได้ล้อมปริมาตร",
  "measure.overlap": "ส่วนที่ซ้อนทับกันอาจถูกนับสองครั้ง",
  "measure.zoom": "ซูมไปที่",
+ "measure.zoom_elsewhere": "เปิดมุมมองที่วัดค่านี้ไว้",
  "measure.copy_table": "คัดลอกเป็นตาราง",
  "measure.list_empty": "ยังไม่มีการวัดที่บันทึกไว้"
 }

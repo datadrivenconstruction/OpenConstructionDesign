@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Export výkresů do PDF",
+ "ai.tool.export_xlsx": "Export souboru XLSX",
+ "ai.tool.save_project": "Nabídka uložení projektu",
+ "ai.save_project.offer": "Uložit projekt {file}?",
+ "ai.save_project.note": "Soubor na disku se nahradí, včetně vašich neuložených změn.",
+ "ai.save_project.save": "Uložit projekt",
+ "ai.save_project.sent": "Ukládání zahájeno"
+}

@@ -182,6 +182,7 @@ pub fn show(
     // the edit HUD stacks below the view bar in the same corner
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
+    let bar_rect = r.response.rect;
     let mut box_rect = None;
     if v.section_box.is_some() || v.free.is_some() {
         let r = egui::Area::new(id.with("v3d_box"))
@@ -287,6 +288,7 @@ pub fn show(
 
     // navigation hint: until the first action in this view (an armed tool is one)
     v.nav.hint_used |= v.modelling;
+    v.nav.hint_waits = false;
     if !v.nav.hint_used && empty.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
@@ -297,16 +299,12 @@ pub fn show(
                 .then(|| v.nav.t("v3d.hint.nav_keys").to_owned());
             let hint_id = id.with("v3d_hint");
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
-            let size = ddc_ui::z::on_view_rect(&ctx, hint_id).map(|r| r.size());
-            let at = egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect));
-            // the strip never lies on the selected element: it waits until the model is clear of it
-            let plate = size.map(|s| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), at));
-            let covered = plate
-                .zip(crate::ui_kit::free_spot::selection(&ctx))
-                .is_some_and(|(p, s)| p.intersects(s));
-            if covered {
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
-            } else {
+            // the one-line size is kept here: an area not drawn for a pass forgets its own
+            let size_id = hint_id.with(("size", text.as_str()));
+            let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
+            let sel = crate::ui_kit::free_spot::selection(&ctx);
+            // the strip never lies on the selected element: with no free spot it waits
+            if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel) {
                 let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
                     frame(v.dark).show(ui, |ui| {
                         ui.label(text);
@@ -315,7 +313,33 @@ pub fn show(
                         }
                     });
                 });
+                // the cards of the bottom corners (recent commands, messages) stand above the strip
+                crate::foot::note_rect(&ctx, r);
+                ctx.data_mut(|d| {
+                    d.insert_temp(size_id, r.size());
+                    d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
+                });
+            } else if let Some((lines, plate)) = sel.and_then(|s| {
+                let lang = v.nav.labels_lang?;
+                let logical = crate::tr_in(lang, crate::nav_scheme::hint_key(), &[]);
+                hint_wrapped(&ctx, &logical, lang.is_rtl(), rect, base, box_rect, bar_rect, s)
+            }) {
+                // an area of its own: the one-line size stays known for the next frame
+                let at = egui::pos2(plate.center().x, plate.bottom());
+                let align = if v.nav.labels_lang.is_some_and(|l| l.is_rtl()) { egui::Align::Max } else { egui::Align::Min };
+                let r = ddc_ui::z::on_view(&ctx, hint_id.with("wrapped"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+                    frame(v.dark).show(ui, |ui| {
+                        ui.add(egui::Label::new(lines).extend().halign(align));
+                    });
+                });
+                // the cards of the bottom corners (recent commands, messages) stand above the strip
+                crate::foot::note_rect(&ctx, r);
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
+            } else {
+                v.nav.hint_waits = true;
+                let why = format!("view {rect:?} size {size:?} bottom {base} panel {box_rect:?} bar {bar_rect:?} sel {sel:?}");
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint_why"), why));
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
             }
         }
     }
@@ -347,6 +371,87 @@ pub fn show(
 /// corner (its bottom margin, frame margins and one control row), with a small gap.
 pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
     canvas_bottom - (space::SM + 2.0 * space::XS + control + space::XS)
+}
+
+/// Bottom centre of the navigation hint, clear of the selection: the middle of the view (above
+/// the section box panel when they would cross), else beside that panel, along the top, in the
+/// side corners, or just above or below the selection. None when the selection leaves no spot.
+pub(crate) fn hint_spot(
+    view: egui::Rect,
+    size: Option<egui::Vec2>,
+    bottom: f32,
+    panel: Option<egui::Rect>,
+    bar: egui::Rect,
+    sel: Option<egui::Rect>,
+) -> Option<egui::Pos2> {
+    let cx = view.center().x;
+    let first = egui::pos2(cx, hint_clear(bottom, cx, size, panel));
+    let Some(s) = size else { return Some(first) };
+    let plate = |at: egui::Pos2| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), egui::pos2(at.x + s.x / 2.0, at.y));
+    let on_sel = |p: egui::Rect| sel.is_some_and(|r| p.intersects(r));
+    if !on_sel(plate(first)) {
+        return Some(first);
+    }
+    let beside = panel.map(|p| egui::pos2(cx.max(p.right() + space::XS + s.x / 2.0), bottom));
+    let top = egui::pos2(cx.min(bar.left() - space::XS - s.x / 2.0), view.top() + space::SM + s.y);
+    let under_bar = bar.bottom() + space::XS + s.y;
+    let left = view.left() + space::SM + s.x / 2.0;
+    let right = view.right() - space::SM - s.x / 2.0;
+    let mut more = vec![top, egui::pos2(cx, under_bar), egui::pos2(right, bottom), egui::pos2(left, bottom)];
+    for x in [left, right] {
+        more.push(egui::pos2(x, view.top() + space::SM + s.y));
+        more.push(egui::pos2(x, under_bar));
+    }
+    if let Some(r) = sel {
+        for x in [cx, left, right] {
+            more.push(egui::pos2(x, r.top() - space::XS));
+            more.push(egui::pos2(x, r.bottom() + space::XS + s.y));
+        }
+    }
+    beside.into_iter().chain(more).find(|&at| {
+        let p = plate(at);
+        view.expand(0.5).contains_rect(p)
+            && !panel.is_some_and(|b| p.intersects(b))
+            && !p.intersects(bar)
+            && !p.intersects(super::cube::zone(view))
+            && !on_sel(p)
+    })
+}
+
+/// Least width worth wrapping the hint into.
+const HINT_WRAP_MIN: f32 = 200.0;
+
+/// The hint wrapped into the bottom corner right of the selection, for when no one-line plate
+/// fits: the lines to draw and the plate they take. The line about other buttons is left out.
+#[allow(clippy::too_many_arguments)]
+fn hint_wrapped(
+    ctx: &egui::Context,
+    logical: &str,
+    rtl: bool,
+    view: egui::Rect,
+    bottom: f32,
+    panel: Option<egui::Rect>,
+    bar: egui::Rect,
+    sel: egui::Rect,
+) -> Option<(String, egui::Rect)> {
+    let edge = space::XS + stroke::HAIRLINE;
+    let room = view.right() - space::SM - (sel.right() + space::XS);
+    if room < HINT_WRAP_MIN {
+        return None;
+    }
+    let font = ddc_ui::theme::of(ctx).font(ddc_ui::theme::Role::Body);
+    let size_of = |t: &str| ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size());
+    let text = ddc_ui::rtl::display_wrapped(logical, rtl, room - 2.0 * edge, |t| size_of(t).x);
+    let size = size_of(&text) + egui::Vec2::splat(2.0 * edge);
+    let corner = egui::pos2(view.right() - space::SM, bottom);
+    let plate = egui::Rect::from_min_max(corner - size, corner);
+    let free = view.contains_rect(plate)
+        && plate.width() <= room + 0.5
+        && !panel.is_some_and(|b| plate.intersects(b))
+        && !plate.intersects(bar)
+        && !plate.intersects(super::cube::zone(view))
+        && !plate.intersects(sel);
+    free.then_some((text, plate))
 }
 
 /// Bottom edge of the navigation hint, lifted above the section box panel when its plate

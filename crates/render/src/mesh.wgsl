@@ -378,9 +378,9 @@ fn csm_inside(k: u32, p: vec3<f32>) -> f32 {
 fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     // the sun is below the horizon (`with_sun`): sky light only
     if (u.tone.y > 0.5) { return 0.0; }
-    if (u.params.w < 0.5) { return 1.0; }
+    if (SUN_MAPS == 0u || u.params.w < 0.5) { return 1.0; }
     let count = u32(clamp(u.csm_far.w, 1.0, 3.0));
-    if (count < 2u) {
+    if (SUN_MAPS < 2u || count < 2u) {
         lvp = u.light_vp;
         csm_i = 0.0;
         csm_n = 1.0;

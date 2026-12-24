@@ -198,3 +198,20 @@ extrude Top rect(0, 0, Width, 400mm) z(0, 40mm)
     assert_eq!(reply["status"], "pending_user", "{reply}");
     assert_eq!(card_of(c).ops.len(), 1, "the queued family stays in the draft");
 }
+
+#[test]
+fn a_slow_card_is_left_out_for_four_times_what_it_cost() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall(c, 1);
+    let ago = |ms| Instant::now().checked_sub(Duration::from_millis(ms));
+    c.drafts.view_cost = Duration::from_millis(250);
+    c.drafts.last_view = ago(150);
+    wall(c, 2);
+    assert_eq!(c.drafts.view_late, [ACTOR], "150 ms is inside the gap of a 250 ms card");
+    c.drafts.view_cost = Duration::ZERO;
+    c.drafts.last_view = ago(300);
+    wall(c, 3);
+    assert!(c.drafts.view_late.is_empty(), "a cheap card keeps the 100 ms gap");
+    assert_eq!(card_of(c).ops.len(), 3);
+}

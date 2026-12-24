@@ -741,7 +741,7 @@ impl Edit3d {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(self.ma.val.as_str());
         let radial = self.ma.kind == ArrayKind::Radial;
-        read_typed(src, radial, ed.tool.units, DecimalMark::for_ru(self.ru))
+        read_typed(src, radial, ed.tool.units, crate::units::flag_mark(self.ru))
     }
 
     /// A selection made outside 3D (plan, browser, plan grip focus) becomes the 3D selection

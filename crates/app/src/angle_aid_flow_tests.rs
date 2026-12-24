@@ -392,7 +392,8 @@ fn a_pulled_wall_end_stops_on_the_wall_face_the_grid_line_and_the_grid() {
     let n = v2(-1.0, 0.0);
     let face = across.faces().map(|f| (across.a + n * f).x).into_iter().fold(f64::INFINITY, f64::min);
     let g = grab(&mut ed, id, crate::grips::Role::End(1));
-    let to = v2(face - 0.04, 0.03);
+    // inside the grip reach (half the radius), not on its edge
+    let to = v2(face - 0.03, 0.03);
     ed.handle(Event::Move(to));
     assert!(ed.grip.snaps.first().is_some_and(|s| s.kind == SnapKind::WallFace), "{:?}", ed.grip.snaps);
     ed.handle(Event::Release(to));
@@ -407,7 +408,7 @@ fn a_pulled_wall_end_stops_on_the_wall_face_the_grid_line_and_the_grid() {
     ed.tool.radius = 0.08;
     let id = ed.walls[0].id;
     grab(&mut ed, id, crate::grips::Role::End(1));
-    let to = v2(4.99, 0.03);
+    let to = v2(5.0, 0.03);
     ed.handle(Event::Move(to));
     ed.handle(Event::Release(to));
     let (_, b) = wall_ends(&ed, id);
