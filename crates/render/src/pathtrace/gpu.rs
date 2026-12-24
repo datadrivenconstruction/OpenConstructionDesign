@@ -359,7 +359,10 @@ mod tests {
     fn framing_matches_the_normal_view() {
         use crate::headless::{render_rgba, Look};
         use crate::pathtrace::PtCamera;
-        let scene = crate::pathtrace::tests::tiny_model();
+        // the box in category 1, which a view can hide (category 0 is always drawn)
+        let mut scene = crate::pathtrace::tests::tiny_model();
+        let marked: Vec<_> = scene.meshes.iter().map(|m| crate::scene::SceneMesh { tag: m.tag | 1 << 24, ..(**m).clone() }).collect();
+        scene = crate::Scene::new(marked);
         let sc = PtScene::build(&scene).unwrap();
         for ortho in [false, true] {
             let cam = crate::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.3), distance: 4.0, scene_radius: 4.0, ortho, ..Default::default() };
@@ -367,8 +370,10 @@ mod tests {
             // no ground and no shadow on it: only the model differs from the empty picture
             let look = Look { quality: crate::Quality::Off, ..Look::default() };
             let full = render_rgba(&scene, &cam, (w, h), &look).unwrap();
-            // the same view with every category hidden: the grid and the axes are in both
-            let none = render_rgba(&scene, &cam, (w, h), &Look { cats: Some([0.0; 16]), ..look }).unwrap();
+            // the same view with the box hidden: the grid and the axes are in both
+            let mut hidden = [1.0; 16];
+            hidden[1] = 0.0;
+            let none = render_rgba(&scene, &cam, (w, h), &Look { cats: Some(hidden), ..look }).unwrap();
             // model pixels of both pictures, and of either
             let agree = |pt: &PtCamera| {
                 let f = Frame::new(pt, w, h, 1, crate::pathtrace::Sky::uniform(1.0));
