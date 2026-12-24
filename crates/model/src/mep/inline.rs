@@ -454,10 +454,14 @@ impl Model {
         let origin = at(self.placement_now(comp)?.origin);
         let mut best: Option<(f64, Seat)> = None;
         for run in runs {
-            let Ok(s) = read_run(&self.db, run) else { continue };
+            // a held run takes no unit: not even read
+            if is_held(run) {
+                continue;
+            }
+            let Ok(s) = self.run_now(run) else { continue };
             let pts = s.pts();
             let Some(kind) = kinds.iter().find(|k| k.0 == s.system).map(|k| k.1) else { continue };
-            if pts.len() < 2 || is_held(run) || (plan && s.level != spec.level) {
+            if pts.len() < 2 || (plan && s.level != spec.level) {
                 continue;
             }
             let (w, h) = s.section.outer().wh();
