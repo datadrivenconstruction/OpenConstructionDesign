@@ -12,6 +12,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Thickness rules are stricter on oblique faces.
 - "1,000" typed where the decimal mark is a point reads as one thousand.
 - The loads list (`list_loads`) gives values with two decimals.
+- Splitting a beam or brace that carries loads shares them between the parts instead of being refused.
+- With a tolerance set, shallow overlaps between two flat slab-like parts are now dropped; pipes, profiles and other shapes are reported as before, a pipe only touching a beam web from inside its flanges included.
 
 ### Loads and sizing
 - Loads of slabs, walls, beams, columns and braces are shown in the properties of the selection, where they can be added, changed and deleted, also on many elements in one step. Load cases have their own list with totals and the slabs without a load, and a view switch draws the values in plan and 3D.
