@@ -132,6 +132,8 @@ pub enum ModelStep {
         id: i64,
         spec: CompSpec,
     },
+    /// Neighbouring `Comp` steps as one edit (`plan::CompBatch`).
+    CompMany(Vec<(i64, CompSpec)>),
     Family {
         def: String,
         overwrite: bool,
@@ -469,6 +471,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         }
         ModelStep::Comp { id, spec } => {
             m.mep_update_device(*id, spec)?;
+            vec![]
+        }
+        ModelStep::CompMany(devices) => {
+            m.mep_update_devices(devices)?;
             vec![]
         }
         ModelStep::Family { def, overwrite } => {

@@ -1014,6 +1014,15 @@ impl Model {
         self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s))
     }
 
+    /// [`Self::mep_update_device`] for many devices as one edit: one recompute before them and
+    /// one look at what is connected, not one per device. One undo step.
+    pub fn mep_update_devices(&mut self, devices: &[(i64, CompSpec)]) -> Result<(), Error> {
+        let ids: Vec<i64> = devices.iter().map(|d| d.0).collect();
+        self.mep_group("comp_edit", |m| {
+            m.keep_joined("comp_edit", &ids, |m| devices.iter().try_for_each(|(id, s)| m.update_component(*id, s)))
+        })
+    }
+
     /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
     /// `ts`, take their connected runs along. With `copy` nothing follows: copies start free.
     pub(crate) fn mep_follow<T>(

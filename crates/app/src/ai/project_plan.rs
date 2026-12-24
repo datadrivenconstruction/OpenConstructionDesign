@@ -2509,6 +2509,8 @@ pub fn compile(
         asked.insert(slots::TERRAIN);
     }
     delete_gone(cx, out, &mut sy, &asked)?;
+    // devices moved storey by storey are one edit: the recompute does not run per device
+    let batch = super::plan::CompBatch::start();
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
     // flat roof: the deck sits on the walls, the exterior walls rise past it as a parapet
@@ -2682,6 +2684,8 @@ pub fn compile(
         lower_units(split, &mut wants);
         sync_group(cx, out, &mut sy, wants)?;
     }
+    // ducts and services connect to the devices where they now stand
+    batch.end(cx, out)?;
     sync_ducts(cx, out, &mut sy, p, &levels, roof_level, mech.as_ref())?;
     sync_services(cx, out, &mut sy, p, &levels)?;
     sync_mech_pipes(cx, out, &mut sy, p, spec.ru, &levels, roof_level, mech.as_ref())?;
