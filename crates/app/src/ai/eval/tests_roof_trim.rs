@@ -111,21 +111,6 @@ fn project(input: serde_json::Value) -> Editor {
     ed
 }
 
-/// Inner surface of a vault: the lowest of its facets' offset planes. `underside_at` reads the one
-/// facet above the point and so stands too high next to a fold.
-fn mitred(kind: &ddc_model::RoofKind, p: V2, base: f64, thick: f64) -> Option<f64> {
-    let ddc_model::RoofKind::Extrusion { a, b, profile, .. } = kind else { return None };
-    let len = (b.0 - a.0).hypot(b.1 - a.1);
-    let u = ((p.x - a.0) * (b.0 - a.0) + (p.y - a.1) * (b.1 - a.1)) / len;
-    profile
-        .windows(2)
-        .map(|w| {
-            let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
-            base + w[0].1 + dy / dx * (u - w[0].0) - thick * dx.hypot(dy) / dx
-        })
-        .reduce(f64::min)
-}
-
 #[test]
 fn a_generated_house_has_its_walls_trimmed_under_every_roof_preset() {
     for kind in ["pitched", "hip", "gable", "shed", "barrel"] {
@@ -157,7 +142,7 @@ fn a_generated_house_has_its_walls_trimmed_under_every_roof_preset() {
                 .query_row("SELECT SUM(thickness) FROM slab_type_layer WHERE stype=?1", [spec.slab_type], |r| r.get(0))
                 .unwrap();
             // the geometry is already in absolute z
-            checked += reach(&ed, &walls, kind, &|p| g.underside_at(p, thick).map(|z| mitred(&spec.kind, p, base, thick).map_or(z, |m| z.min(m))));
+            checked += reach(&ed, &walls, kind, &|p| g.underside_at(p, thick));
         }
         assert!(checked > 0, "{kind}: no wall stands under the roof");
     }
