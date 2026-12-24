@@ -139,7 +139,9 @@ impl Work {
             return;
         }
         let checked = Checked(Arc::default());
-        let made = scoped(device, &checked, || Tracer::new(device, scene, view.frame(w, h), if preview { 2 } else { SPP }));
+        let mut frame = view.frame(w, h);
+        frame.exposure *= ddc_render::pathtrace::auto_gain(scene, &frame);
+        let made = scoped(device, &checked, || Tracer::new(device, scene, frame, if preview { 2 } else { SPP }));
         let refused = checked.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
         self.checked = Some(checked);
         match (made, refused) {
