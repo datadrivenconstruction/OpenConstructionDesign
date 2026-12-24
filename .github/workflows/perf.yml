@@ -389,8 +389,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: speed-cache/times
-          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py') }}-${{ github.run_id }}
-          restore-keys: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py') }}-
+          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-${{ github.run_id }}
+          restore-keys: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-
       - name: the two bundles are different programs
         run: |
           cp in/speed-bundle-*/build-*.log . 2>/dev/null || true
@@ -410,7 +410,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: speed-cache/times
-          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py') }}-${{ github.run_id }}
+          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-${{ github.run_id }}
       - name: has this gate passed its self-test
         id: selftest
         uses: actions/cache/restore@v4

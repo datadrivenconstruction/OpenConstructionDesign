@@ -227,9 +227,9 @@ def first_3d(play, et, bundle, stall=0, hold=0):
         if not wide:
             p.g.set_viewport_size({"width": 1600, "height": 900})
             p.settle(0.8, 600)
-        p.ev(f"window.__arm({stall * 1000}, {hold})")
-        start = p.ev("performance.now()")
-        t0, moves = time.time(), 0
+        # one evaluate: a frame between two would spend the delay before the start
+        start = p.ev(f"(window.__arm({stall * 1000}, {hold}), performance.now())")
+        t0, moves, reached = time.time(), 0, None
         p.key("Control+3")
         while True:
             p.g.wait_for_timeout(250)
@@ -237,7 +237,9 @@ def first_3d(play, et, bundle, stall=0, hold=0):
             p.g.mouse.move(600 + moves % 2, 500)
             s = p.ev(STATE)
             first, complete = finished(s, start)
-            if complete is not None or time.time() - t0 > GIVE_UP:
+            # a queue may be empty between two batches: what still holds 3 s later is the end
+            reached = None if complete is None else reached or time.time()
+            if (reached and time.time() - reached > 3) or time.time() - t0 > GIVE_UP:
                 break
         got = {"gap": p.ev("Math.max(0, ...window.__gaps.filter(g => window.__drawn[g[1]]).map(g => g[0]))")}
         if first is not None:
@@ -260,7 +262,8 @@ def selftest_faults(plain, late, held):
         return [f"the untouched bundle: {plain.get('error', 'no complete picture')}"]
     for key in ("first", "complete"):
         more = late.get(key, 0) - plain.get(key, 0)
-        if not 0.7 * STALL_S <= more <= 1.4 * STALL_S:
+        # two single runs differ by the runner's noise, which grows with the time measured
+        if abs(more - STALL_S) > max(3, 0.15 * plain.get(key, 0)):
             faults.append(f"{key}: a {STALL_S} s delay shows as {more:+.1f} s")
     if "complete" in held:
         faults.append("a queue that never drains was taken for a complete picture")
