@@ -1954,7 +1954,7 @@ impl PlanView {
             if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                 if self.tag_sel.press(ed, to_w(p), r, shift) {
                     self.dims.id = None;
-                } else if let Some((room, _)) = room_label_at(&resp.ctx, p) {
+                } else if let Some((room, c)) = room_label_at(&resp.ctx, p) {
                     // a door or window under the text keeps the press
                     let w = to_w(p);
                     let top = crate::pick_rules::items_here(ed, &self.b.vis, w, r).first().map(|h| h.sel);
@@ -1962,7 +1962,7 @@ impl PlanView {
                         ed.selection.clear();
                         self.dims.id = None;
                         self.tag_sel.ids.clear();
-                        self.tag_sel.drag = Some(crate::modify_tools::tag_hand::TagDrag::Label(room, w, w));
+                        self.tag_sel.drag = Some(crate::modify_tools::tag_hand::TagDrag::Label(room, w, w, to_w(c)));
                     }
                 }
             }
