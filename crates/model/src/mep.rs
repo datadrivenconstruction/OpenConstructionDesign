@@ -958,7 +958,7 @@ impl Model {
             .iter()
             .map(|&i| read_run(&self.db, i))
             .collect::<Result<_, _>>()?;
-        self.network_of(ids, specs, ports)
+        self.network_of(ids, specs, ports, None)
     }
 
     /// Systems whose network cannot be built (no room for a fitting, too many branches), with
@@ -989,6 +989,8 @@ impl Model {
         ids: Vec<i64>,
         specs: Vec<RunSpec>,
         ports: &[WorldPort],
+        // a run whose corners must all be built: none is given up to fit a short leg
+        strict: Option<i64>,
     ) -> Result<MepNetwork, Error> {
         // consecutive coinciding points give zero-length segments: the direction is NaN in all fittings
         let mut pts: Vec<Vec<V3>> = specs.iter().map(|s| dedup_pts(s.pts())).collect();
@@ -1426,7 +1428,8 @@ impl Model {
         }
         for e in &edges {
             let s = &specs[e.spec];
-            let pieces = route_fitted(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]), e.roll)
+            let route = if strict == Some(e.run) { mep::route_rolled } else { route_fitted };
+            let pieces = route(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]), e.roll)
                 .map_err(|x| {
                     let len: f64 = e.pts.windows(2).map(|w| (w[1] - w[0]).len()).sum();
                     let pts: Vec<String> = e
