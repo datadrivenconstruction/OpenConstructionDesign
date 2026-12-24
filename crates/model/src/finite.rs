@@ -471,6 +471,18 @@ mod tests {
     }
 
     #[test]
+    fn a_new_model_is_stamped_so_its_first_save_copies_once() {
+        // a snapshot copies a second time exactly when this adds the stamp to the first copy
+        let m = Model::open(":memory:").unwrap();
+        assert!(!super::stamp_writer(m.sql()).unwrap(), "in memory");
+        let p = tmp("new-stamped");
+        let m = Model::open(p.to_str().unwrap()).unwrap();
+        assert!(!super::stamp_writer(m.sql()).unwrap(), "on disk");
+        drop(m);
+        rm(&p);
+    }
+
+    #[test]
     fn the_stamp_takes_no_row_number_of_the_model() {
         // the assistant's Apply names a new setting by its row: in the copy and in the model alike
         let live = Model::open(":memory:").unwrap();
@@ -682,6 +694,37 @@ mod tests {
         assert!(super::sealed(&db));
         assert!(super::meta(&db, crate::file::CHECKSUM_KEY).is_none());
         drop((db, m));
+        rm(&work);
+        rm(&p);
+    }
+
+    #[test]
+    fn a_project_from_an_older_version_copies_once_per_autosave() {
+        let (p, work) = (saved("oldstamp", 0), tmp("oldstamp-open"));
+        let opened = |p: &Path| {
+            let m = open_copy_of(p, &work).expect("opens");
+            // each model numbers its changes from a base of its own
+            (m.change_head() & ((1 << 40) - 1), m.sql().total_changes(), m)
+        };
+        let (head, changes, m) = opened(&p);
+        drop(m);
+        Connection::open(&p)
+            .unwrap()
+            .execute("UPDATE meta SET value = 'ddc 0.0.1' WHERE key = ?1", [super::WRITER_KEY])
+            .unwrap();
+        let before = std::fs::read(&p).unwrap();
+        let older = opened(&p);
+        assert_eq!((older.0, older.1), (head, changes), "not marked as changed");
+        assert_eq!(std::fs::read(&p).unwrap(), before, "the user's file is untouched");
+        // an autosave copies a second time exactly when this has something to write
+        for n in 0..2 {
+            assert!(!super::stamp_writer(older.2.sql()).unwrap(), "autosave {n}");
+            older.2.autosave_as(&p, 3).unwrap();
+        }
+        let snap = older.2.autosave_as(&p, 1).unwrap();
+        assert_eq!(super::meta(&Connection::open(&snap).unwrap(), super::WRITER_KEY), Some(super::writer()));
+        let _ = std::fs::remove_file(snap);
+        drop(older);
         rm(&work);
         rm(&p);
     }
