@@ -2754,7 +2754,7 @@ mod meet_tests {
 
     #[test]
     fn long_outlines_are_compared_quickly() {
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         assert!(!meet(&circle(10.0, 100_000), &circle(5.0, 100_000)));
         assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
         assert!(meet(&circle(10.0, 1000), &circle(10.0, 1000)));

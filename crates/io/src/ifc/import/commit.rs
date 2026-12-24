@@ -1896,7 +1896,7 @@ mod link_key_tests {
     #[test]
     fn many_exact_copies_of_one_id_are_keyed_in_linear_time() {
         let elems: Vec<PElem> = (0..20_000).map(|n| wall(n, n as u32 + 1)).collect();
-        let start = std::time::Instant::now();
+        let start = web_time::Instant::now();
         let (first, ..) = link_keys(&elems, &HashMap::new());
         let linked = first.iter().map(|k| (k.clone(), ("wall".to_string(), 1))).collect();
         let (again, unmatched, _) = link_keys(&elems, &linked);

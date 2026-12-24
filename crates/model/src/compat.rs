@@ -182,7 +182,7 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
     // no release reads an edged form: its solid goes over as the sharp extrusion
     let edged = tx.execute(
         "UPDATE solid SET def=json_set(json_remove(def,'$.edges'),'$.kind','extrusion') \
-         WHERE json_extract(def,'$.kind')='edged'",
+         WHERE CASE WHEN json_valid(def) THEN json_extract(def,'$.kind') END='edged'",
         [],
     )? as i64;
     if edged > 0 {

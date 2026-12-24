@@ -559,7 +559,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         // and the one a solid with edged form made
         tx.execute(
             "UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66 \
-             AND EXISTS(SELECT 1 FROM solid WHERE json_extract(def,'$.kind')='edged')",
+             AND EXISTS(SELECT 1 FROM solid WHERE CASE WHEN json_valid(def) THEN json_extract(def,'$.kind') END='edged')",
             [],
         )?;
     }

@@ -264,6 +264,10 @@ fn sub(a: P3, b: P3) -> P3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
+fn cross(a: P3, b: P3) -> P3 {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
 fn dot(a: P3, b: P3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
@@ -382,6 +386,70 @@ fn nearest(a: &Body, b: &Body, within: f64, stop: &dyn Fn() -> bool) -> Option<(
     best.get()
 }
 
+/// Area, normal and shortest side of the largest triangle of `b`.
+fn largest_face(b: &Body) -> Option<(f64, P3, P3)> {
+    let mut best: Option<(f64, P3, P3)> = None;
+    for [p, q, r] in b.tris() {
+        let e = [sub(q, p), sub(r, q), sub(p, r)];
+        let n = cross(e[0], e[1]);
+        let area = dot(n, n).sqrt();
+        if area > best.map_or(0.0, |x| x.0) {
+            let side = e.into_iter().min_by(|a, b| dot(*a, *a).total_cmp(&dot(*b, *b))).unwrap_or(e[0]);
+            best = Some((area, n, side));
+        }
+    }
+    best
+}
+
+/// Whether `a` enters the flat body `plate` by one face and leaves by the opposite one with its
+/// whole cross-section, in the plate's own axes. `None` when `plate` is not a flat slab.
+fn goes_through(a: &Body, plate: &Body) -> Option<bool> {
+    let (_, n, side) = largest_face(plate)?;
+    let unit = |v: P3| {
+        let l = dot(v, v).sqrt();
+        (l > 0.0).then(|| v.map(|c| c / l))
+    };
+    let (n, u) = (unit(n)?, unit(side)?);
+    let axes = [n, u, cross(n, u)];
+    let local = |p: P3| axes.map(|x| dot(p, x));
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for p in plate.tris().flatten().map(local) {
+        for k in 0..3 {
+            (lo[k], hi[k]) = (lo[k].min(p[k]), hi[k].max(p[k]));
+        }
+    }
+    if plate.tris().flatten().map(local).any(|p| p[0] - lo[0] > CONTACT && hi[0] - p[0] > CONTACT) {
+        return None;
+    }
+    let inside = |p: P3| (1..3).all(|k| p[k] >= lo[k] - CONTACT && p[k] <= hi[k] + CONTACT);
+    let (mut before, mut after) = (false, false);
+    for t in a.tris() {
+        let t = t.map(local);
+        for (p, q) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            before |= p[0] < lo[0] - CONTACT;
+            after |= p[0] > hi[0] + CONTACT;
+            // the part of the edge between the two faces
+            if (lo[0]..=hi[0]).contains(&p[0]) && !inside(p) {
+                return Some(false);
+            }
+            for face in [lo[0], hi[0]] {
+                if (p[0] - face) * (q[0] - face) < 0.0 {
+                    let f = (face - p[0]) / (q[0] - p[0]);
+                    if !inside(std::array::from_fn(|k| p[k] + f * (q[k] - p[k]))) {
+                        return Some(false);
+                    }
+                }
+            }
+        }
+    }
+    Some(before && after)
+}
+
+/// Both are flat slabs and neither goes right through the other.
+fn apart_only_shallow(a: &Body, b: &Body) -> bool {
+    goes_through(a, b) == Some(false) && goes_through(b, a) == Some(false)
+}
+
 /// All clashes of `test` among `elems`, ordered by the pair. `progress(done, total)` returning
 /// `false` stops with [`Error::Cancelled`], so a part result is never merged.
 pub fn coord_find(
@@ -437,7 +505,12 @@ pub fn coord_find(
             let (one, two) = (std::slice::from_ref(&x.body), std::slice::from_ref(&y.body));
             let (lo, hi, gap, overlap) = match clash_deep(one, two, contact, 1).first() {
                 Some(h) => {
-                    if (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
+                    // a thin body passes `clash_deep` by touching, so the tolerance is asked again of
+                    // two flat bodies; of other shapes the box says nothing about the depth
+                    let shallow = r.tolerance > CONTACT
+                        && (0..3).any(|k| h.max[k] - h.min[k] <= r.tolerance)
+                        && apart_only_shallow(&x.body, &y.body);
+                    if shallow || (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
                         continue;
                     }
                     (h.min, h.max, 0.0, true)

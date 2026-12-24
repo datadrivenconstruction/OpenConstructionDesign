@@ -151,6 +151,115 @@ fn a_group_makes_one_issue_with_its_view_and_elements() {
 }
 
 #[test]
+fn a_tolerance_drops_shallow_overlaps_but_not_a_pass_through_a_thin_plate() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.02;
+    let hits = |x_to: f64, thick: f64| {
+        let pipe = boxed("mech", "p", "pipe", [0.0, 0.0, 1.0], [x_to, 0.05, 1.05]);
+        let plate = boxed("struct", "s", "wall", [1.0, -1.0, 0.0], [1.0 + thick, 1.0, 2.0]);
+        coord_find(&t, &[pipe, plate], &go).unwrap().len()
+    };
+    assert_eq!(hits(2.0, 0.01), 1, "through a plate thinner than the tolerance");
+    assert_eq!(hits(1.01, 0.3), 0, "sunk into a thick wall by less than the tolerance");
+}
+
+#[test]
+fn a_tolerance_keeps_a_sloped_or_turned_pass_through_a_thin_partition() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.1;
+    let turned = |mut e: CoordElem, deg: f64| {
+        let (s, c) = deg.to_radians().sin_cos();
+        for p in &mut e.body.pos {
+            let (x, y) = (p[0] - 1.0, p[1]);
+            (p[0], p[1]) = (1.0 + c * x - s * y, s * x + c * y);
+        }
+        e
+    };
+    let sloped = |mut e: CoordElem| {
+        for p in &mut e.body.pos {
+            p[2] += 0.25 * p[0];
+        }
+        e
+    };
+    let pipe = |x_to: f64| boxed("mech", "p", "pipe", [0.0, 0.0, 1.0], [x_to, 0.05, 1.05]);
+    let wall = || boxed("struct", "s", "wall", [1.0, -1.0, 0.0], [1.01, 1.0, 3.0]);
+    let hits = |p: CoordElem, w: CoordElem| coord_find(&t, &[p, w], &go).unwrap().len();
+    assert_eq!(hits(sloped(pipe(2.0)), wall()), 1, "a sloped drain");
+    assert_eq!(hits(pipe(2.0), turned(wall(), 45.0)), 1, "at 45 degrees in plan");
+    assert_eq!(hits(turned(pipe(2.0), 30.0), turned(wall(), 30.0)), 1, "a building turned in plan");
+    assert_eq!(hits(turned(pipe(1.005), 30.0), turned(wall(), 30.0)), 0, "stopped inside the partition");
+}
+
+/// A closed round pipe of radius 55 mm and length 2 m along x (`along` 0) or y, centred at `c`.
+fn round_pipe(source: &str, id: &str, along: usize, c: P3) -> CoordElem {
+    const N: u32 = 16;
+    let mut pos = vec![];
+    for end in [-1.0, 1.0] {
+        for i in 0..N {
+            let (s, co) = (f64::from(i) * std::f64::consts::TAU / f64::from(N)).sin_cos();
+            let mut p = c;
+            p[along] += end;
+            p[1 - along] += 0.055 * co;
+            p[2] += 0.055 * s;
+            pos.push(p);
+        }
+    }
+    let mut tri = vec![];
+    for i in 0..N {
+        let j = (i + 1) % N;
+        tri.extend([[i, j, N + i], [j, N + j, N + i]]);
+    }
+    for i in 1..N - 1 {
+        tri.extend([[0, i + 1, i], [N, N + i, N + i + 1]]);
+    }
+    let mut e = boxed(source, id, "pipe", c, c);
+    e.body = Body { pos, tri };
+    e
+}
+
+#[test]
+fn a_tolerance_drops_grazing_pipes_and_keeps_them_crossing() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.01;
+    let hits = |apart: f64| {
+        let a = round_pipe("mech", "a", 0, [0.0, 0.0, 3.0]);
+        let b = round_pipe("struct", "b", 1, [0.0, 0.0, 3.0 + apart]);
+        coord_find(&t, &[a, b], &go).unwrap().len()
+    };
+    assert_eq!(hits(0.107), 0, "grazing by 3 mm");
+    assert_eq!(hits(0.0), 1, "crossing at full depth");
+}
+
+/// A steel I-section 2 m along x: 200 wide, 300 high, web 8 mm, flanges 15 mm.
+fn i_beam() -> CoordElem {
+    const P: [(f64, f64); 12] = [
+        (-0.1, -0.15), (0.1, -0.15), (0.1, -0.135), (0.004, -0.135), (0.004, 0.135), (0.1, 0.135),
+        (0.1, 0.15), (-0.1, 0.15), (-0.1, 0.135), (-0.004, 0.135), (-0.004, -0.135), (-0.1, -0.135),
+    ];
+    let pos = [-1.0, 1.0].iter().flat_map(|&x| P.map(|(y, z)| [x, y, z])).collect();
+    let cap = [[0, 1, 2], [0, 2, 3], [0, 3, 10], [0, 10, 11], [10, 3, 4], [10, 4, 9], [9, 4, 5], [9, 5, 6], [9, 6, 7], [9, 7, 8]];
+    let mut tri: Vec<[u32; 3]> = cap.iter().flat_map(|&[a, b, c]| [[a, c, b], [a + 12, b + 12, c + 12]]).collect();
+    for i in 0..12 {
+        let j = (i + 1) % 12;
+        tri.extend([[i, j, 12 + i], [j, 12 + j, 12 + i]]);
+    }
+    let mut e = boxed("struct", "i", "beam", [0.0; 3], [0.0; 3]);
+    e.body = Body { pos, tri };
+    e
+}
+
+#[test]
+fn a_tolerance_keeps_a_pipe_through_a_beam_web_and_drops_slabs_barely_overlapping() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.01;
+    let through_web = round_pipe("mech", "p", 1, [0.0; 3]);
+    assert_eq!(coord_find(&t, &[through_web, i_beam()], &go).unwrap().len(), 1, "through the 8 mm web");
+    let a = boxed("mech", "a", "duct", [0.0, 0.0, 0.0], [1.0, 1.0, 0.008]);
+    let b = boxed("struct", "b", "slab", [0.5, 0.5, 0.005], [1.5, 1.5, 0.013]);
+    assert_eq!(coord_find(&t, &[a, b], &go).unwrap().len(), 0, "two plates overlapping by 3 mm");
+}
+
+#[test]
 fn a_changed_rule_or_set_never_reads_as_fixed() {
     let m = Model::open(":memory:").unwrap();
     let mut t = test_of("mech", "struct");
