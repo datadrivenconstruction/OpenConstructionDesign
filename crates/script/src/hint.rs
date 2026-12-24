@@ -237,6 +237,9 @@ fn hint_for(kind: ErrorKind, msg: &str) -> String {
     if msg.contains("unit") {
         return "lengths are numbers in metres or text with a unit: len(\"1200 mm\")".into();
     }
+    if msg.starts_with("member:") && msg.contains("shorter than 5 mm") {
+        return "a member runs between two nodes: check from and to; a shim or washer is part(name, form, material)".into();
+    }
     if msg.contains("shorter than 5 mm") {
         return "a thin part (gasket, circlip) says what it is made of: part(name, form, material)".into();
     }

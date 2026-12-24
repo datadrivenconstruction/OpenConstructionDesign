@@ -657,15 +657,19 @@ fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
 fn fittings_and_machine_parts_are_not_frame_members() {
     let square = |h: f64| Section::polygon(vec![v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)]);
     // a post and a bar stopping 20 mm short of it: a node missed by a member, nothing for a pin
-    let miss = |len: f64, half: f64| {
+    let miss_of = |len: f64, profile: Section| {
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L1", 0.0).unwrap();
         column(&mut m, l, 0.0, 0.0);
         let mut bar = beam(l, 0.02, 0.0, len, "S355");
-        bar.form = Form::Extrusion { profile: square(half), start: 0.0, end: len };
+        bar.form = Form::Extrusion { profile, start: 0.0, end: len };
         m.add_solid(&bar).unwrap();
         left_over(&m, &[K_AXIS]).len()
     };
+    let miss = |len: f64, half: f64| miss_of(len, square(half));
+    // a stub of a rolled open section is a frame piece however short
+    let angle = [(-0.03, -0.03), (0.03, -0.03), (0.03, -0.024), (-0.024, -0.024), (-0.024, 0.03), (-0.03, 0.03)];
+    assert_eq!(miss_of(0.3, Section::polygon(angle.iter().map(|&(x, y)| v2(x, y)).collect())), 1, "an angle stub");
     assert_eq!(miss(3.0, 0.02), 1, "a bracing bar");
     assert_eq!(miss(0.3, 0.008), 0, "a pin");
     assert_eq!(miss(3.0, 0.004), 0, "a weld bead");

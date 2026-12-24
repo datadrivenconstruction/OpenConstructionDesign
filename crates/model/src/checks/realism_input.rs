@@ -297,7 +297,9 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
     }
     let member = member.filter(|m| {
         let long: f64 = m.axis.windows(2).map(|w| (0..3).map(|k| (w[1][k] - w[0][k]).powi(2)).sum::<f64>().sqrt()).sum();
-        m.depth >= MEMBER_MIN_DEPTH && long >= MEMBER_MIN_LENGTH.max(MEMBER_ASPECT * m.depth) - 1e-9
+        // no pin, bead, washer or bushing is a rolled open section, so its stubs still count
+        let floor = if m.shape == Shape::Open { 0.0 } else { MEMBER_MIN_LENGTH };
+        m.depth >= MEMBER_MIN_DEPTH && long >= floor.max(MEMBER_ASPECT * m.depth) - 1e-9
     });
     Built { part, member, info, ext }
 }

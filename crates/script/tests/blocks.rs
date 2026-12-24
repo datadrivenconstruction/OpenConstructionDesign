@@ -566,6 +566,14 @@ member{from = vec3(9, 0, 0), to = vec3(9, 0, 3)}
 }
 
 #[test]
+fn a_member_under_5_mm_is_refused_with_its_own_hint() {
+    let e = run(r#"member{from = vec3(0, 0, 0), to = vec3(0, 0, 0.004), material = "S355"}"#).expect_err("too short");
+    assert!(e.message.contains("member: `member` is shorter than 5 mm"), "{e}");
+    assert!(e.hint.contains("two nodes"), "{e}");
+    ok("member{from = vec3(0, 0, 0), to = vec3(0, 0, 0.006)}");
+}
+
+#[test]
 fn slab_makes_a_flat_slab_with_holes_at_its_top_level() {
     let r = ok(r#"
 slab{outline = {{0, 0}, {8, 0}, {8, 6}, {0, 6}}, z = 3, thickness = "250 mm",

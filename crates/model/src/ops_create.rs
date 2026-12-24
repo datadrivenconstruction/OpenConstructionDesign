@@ -368,6 +368,9 @@ fn roof_spec(m: &mut Model, run: &mut Run, el: &NewEl) -> Result<RoofSpec, Fail>
     let (overhang, fascia) = (f.len_or("overhang", 0.0)?, f.len_or("fascia", 0.0)?);
     // A footprint roof needs a sloped edge; a flat one is a level slope arrow, which has no eaves.
     let kind = if deg == 0.0 {
+        if f.get("gables").is_some() {
+            return Err(bad_value("a flat roof has no gable ends: leave `gables` out").at("/el/slope"));
+        }
         if overhang != 0.0 || fascia != 0.0 {
             return Err(bad_value("a flat roof takes no `overhang` or `fascia`: draw the outline to its outer edge")
                 .at("/el/slope"));
