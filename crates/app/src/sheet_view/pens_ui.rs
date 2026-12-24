@@ -5,6 +5,7 @@
 //! Export and Import call the same `ddc_io::sheets` functions as the assistant's `pen_set`.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::*;
 use ddc_io::sheets::{PenIssue, PenRow, PenSet, PEN_ROWS_MAX, PEN_TEXT_COLS, PEN_WEIGHT_COLS};
 use ddc_ui::widgets::{self, Button};
@@ -239,7 +240,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     ui.add_space(space::SM);
     let n = e.set.rows.len();
     egui::ScrollArea::horizontal().id_salt("pens.table").show(ui, |ui| {
-        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show(ui, |ui| {
+        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, "pens.grid", |ui| {
             // a header wraps inside its column: a long word of another language never widens the table
             let head = |ui: &mut egui::Ui, key: &str| {
                 ui.scope(|ui| {
@@ -330,7 +331,7 @@ pub(super) fn pens_window(
     let (mut save_now, mut delete_now, mut export_now) = (false, false, false);
     let issues = e.issues(&app.ed.model);
     let title = msg(ru, "pens.title", &[]);
-    kit::Dialog::new("pen_sets", title, kit::DialogSize::Wide).open(&mut open).show(ctx, |ui| {
+    kit::Dialog::new("pen_sets", title, kit::DialogSize::Wide).left_to_right("number table").open(&mut open).show(ctx, |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
         ui.label(RichText::new(msg(ru, "pens.note", &[])).color(th.sem().text_secondary));
         ui.add_space(space::SM);

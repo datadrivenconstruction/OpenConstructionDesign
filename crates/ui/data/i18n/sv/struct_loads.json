@@ -25,9 +25,15 @@
  "struct_loads.name": "Namn",
  "struct_loads.delete_case": "Ta bort lastfallet och dess laster",
  "struct_loads.show": "Visa lastvärden",
- "struct_loads.bare": "{n} bjälklag saknar angiven last.",
+ "struct_loads.bare": {
+  "one": "# bjälklag saknar angiven last.",
+  "other": "# bjälklag saknar angiven last."
+ },
  "struct_loads.select": "Markera dem",
- "struct_loads.unread": "{n} laster i projektet tas inte med i beräkningen.",
+ "struct_loads.unread": {
+  "one": "# last i projektet tas inte med i beräkningen.",
+  "other": "# laster i projektet tas inte med i beräkningen."
+ },
  "struct_loads.err_case": "Ange ett namn på lastfallet.",
  "struct_loads.err_number": "Ange ett tal större än 0.",
  "struct_loads.err_position": "Ange avståndet från början, 0 eller mer.",

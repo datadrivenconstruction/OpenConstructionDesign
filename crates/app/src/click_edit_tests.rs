@@ -624,3 +624,59 @@ fn a_height_typed_in_the_docked_properties_is_kept_with_one_undo_step() {
     assert!(same(&h, "3.7"), "typed in the properties: {h}");
     assert_eq!(app.ed.undo_len(), undo + 1, "one undo step");
 }
+
+/// A typed length keeps the start, moves the end along the element and takes the joined wall
+/// with it, as one undo step.
+#[test]
+fn a_typed_length_moves_the_end_of_a_straight_wall_beam_or_railing() {
+    use ddc_model::{RailingHost, RailingSpec};
+    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6;
+    let mut fx = fixture();
+    let path = RailingHost::Path(vec![(1.0, 20.0, 0.0), (3.0, 20.0, 0.5)]);
+    let rail = fx.ed.model.add_railing(&RailingSpec::new(fx.ed.level, path)).unwrap();
+    fx.ed.reload().unwrap();
+    let beam = fx.ids["beam"];
+    let held = |m: &Model, t: &str, id: i64| fields(m, &[(by_table(t).unwrap().table, id)]).into_iter().find(|f| f.name == LENGTH);
+    for (t, id) in [("beam", beam), ("railing", rail)] {
+        let ends = |m: &Model| match t {
+            "beam" => {
+                let b = m.beam(id).unwrap();
+                ((b.a.0, b.a.1), (b.b.0, b.b.1))
+            }
+            _ => {
+                let p = m.railing_path(id).unwrap();
+                ((p[0].0, p[0].1), (p[1].0, p[1].1))
+            }
+        };
+        let (a, b) = ends(&fx.ed.model);
+        let was = (b.0 - a.0).hypot(b.1 - a.1);
+        assert!((num(&held(&fx.ed.model, t, id).unwrap().value.unwrap()) - was).abs() < 1e-6, "{t}");
+        let items = [(by_table(t).unwrap().table, id)];
+        let steps = set_steps(&fx.ed.model, &items, LENGTH, "7.5");
+        let undo = fx.ed.undo_len();
+        run(&mut fx.ed, steps).unwrap();
+        assert_eq!(fx.ed.undo_len(), undo + 1, "{t}: one undo step");
+        let k = 7.5 / was;
+        let (na, nb) = ends(&fx.ed.model);
+        assert!(close(na, a) && close(nb, (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k)), "{t}: {na:?} {nb:?}");
+        fx.ed.undo();
+        assert!(close(ends(&fx.ed.model).1, b), "{t}: undo");
+    }
+    // a house: the front wall made longer takes the corner of the side wall with it
+    let mut ed = Editor::new_in_memory().unwrap();
+    demo(&mut ed, "walls").unwrap();
+    let w = walls(&ed);
+    let spec = |ed: &Editor, id: i64| crate::edit3d::grips::wall_spec(&ed.model, id).unwrap();
+    let items = [("wall", w[0])];
+    let steps = set_steps(&ed.model, &items, LENGTH, "12");
+    let undo = ed.undo_len();
+    run(&mut ed, steps).unwrap();
+    assert_eq!(ed.undo_len(), undo + 1, "one undo step");
+    assert!(close(spec(&ed, w[0]).a, (0.0, 0.0)) && close(spec(&ed, w[0]).b, (12.0, 0.0)), "{:?}", spec(&ed, w[0]).b);
+    assert!(close(spec(&ed, w[1]).a, (12.0, 0.0)), "the joined wall did not follow: {:?}", spec(&ed, w[1]).a);
+    ed.undo();
+    assert!(close(spec(&ed, w[0]).b, (10.0, 0.0)) && close(spec(&ed, w[1]).a, (10.0, 0.0)));
+    // two walls have no one length, and a negative one is no write
+    assert!(fields(&ed.model, &[("wall", w[0]), ("wall", w[1])]).iter().all(|f| f.name != LENGTH));
+    assert!(set_steps(&ed.model, &items, LENGTH, "-3").is_empty());
+}

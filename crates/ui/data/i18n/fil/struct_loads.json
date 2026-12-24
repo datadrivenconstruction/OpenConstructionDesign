@@ -25,9 +25,15 @@
  "struct_loads.name": "Pangalan",
  "struct_loads.delete_case": "Burahin ang case at mga karga nito",
  "struct_loads.show": "Ipakita ang mga halaga ng karga",
- "struct_loads.bare": "{n} slab ang walang inilagay na karga.",
+ "struct_loads.bare": {
+  "one": "# slab ang walang inilagay na karga.",
+  "other": "# slab ang walang inilagay na karga."
+ },
  "struct_loads.select": "Piliin ang mga ito",
- "struct_loads.unread": "{n} karga ng proyektong ito ang hindi isinasama sa kalkulasyon.",
+ "struct_loads.unread": {
+  "one": "# karga ng proyektong ito ang hindi isinasama sa kalkulasyon.",
+  "other": "# karga ng proyektong ito ang hindi isinasama sa kalkulasyon."
+ },
  "struct_loads.err_case": "Maglagay ng pangalan ng load case.",
  "struct_loads.err_number": "Maglagay ng numerong higit sa 0.",
  "struct_loads.err_position": "Ilagay ang layo mula sa simula, 0 o higit pa.",

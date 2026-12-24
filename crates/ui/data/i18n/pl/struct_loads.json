@@ -25,9 +25,19 @@
  "struct_loads.name": "Nazwa",
  "struct_loads.delete_case": "Usuń przypadek i jego obciążenia",
  "struct_loads.show": "Pokaż wartości obciążeń",
- "struct_loads.bare": "Płyty bez wprowadzonego obciążenia: {n}.",
+ "struct_loads.bare": {
+  "one": "Płyty bez wprowadzonego obciążenia: #.",
+  "few": "Płyty bez wprowadzonego obciążenia: #.",
+  "many": "Płyty bez wprowadzonego obciążenia: #.",
+  "other": "Płyty bez wprowadzonego obciążenia: #."
+ },
  "struct_loads.select": "Zaznacz je",
- "struct_loads.unread": "Obciążenia tego projektu nieuwzględniane w obliczeniach: {n}.",
+ "struct_loads.unread": {
+  "one": "Obciążenia tego projektu nieuwzględniane w obliczeniach: #.",
+  "few": "Obciążenia tego projektu nieuwzględniane w obliczeniach: #.",
+  "many": "Obciążenia tego projektu nieuwzględniane w obliczeniach: #.",
+  "other": "Obciążenia tego projektu nieuwzględniane w obliczeniach: #."
+ },
  "struct_loads.err_case": "Podaj nazwę przypadku obciążenia.",
  "struct_loads.err_number": "Podaj liczbę większą od 0.",
  "struct_loads.err_position": "Podaj odległość od początku, 0 lub więcej.",

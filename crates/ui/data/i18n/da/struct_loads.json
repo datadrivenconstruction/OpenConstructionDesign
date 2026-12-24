@@ -25,9 +25,15 @@
  "struct_loads.name": "Navn",
  "struct_loads.delete_case": "Slet tilfældet og dets laster",
  "struct_loads.show": "Vis lastværdier",
- "struct_loads.bare": "{n} dæk har ingen indtastet last.",
+ "struct_loads.bare": {
+  "one": "# dæk har ingen indtastet last.",
+  "other": "# dæk har ingen indtastet last."
+ },
  "struct_loads.select": "Vælg dem",
- "struct_loads.unread": "{n} laster i projektet medtages ikke i beregningen.",
+ "struct_loads.unread": {
+  "one": "# last i projektet medtages ikke i beregningen.",
+  "other": "# laster i projektet medtages ikke i beregningen."
+ },
  "struct_loads.err_case": "Indtast et navn til lasttilfældet.",
  "struct_loads.err_number": "Indtast et tal over 0.",
  "struct_loads.err_position": "Indtast afstanden fra starten, 0 eller mere.",

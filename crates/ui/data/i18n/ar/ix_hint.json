@@ -24,7 +24,7 @@
  "ix.hint.edit": "تحرير",
  "ix.hint.drop": "أفلت هنا",
  "ix.hint.distance": "اكتب المسافة",
- "ix.hint.drag_grip": "اسحب المقبض",
+ "ix.hint.drag_grip": "اسحب المقبض (Shift: مستقيم، Alt: حر)",
  "ix.hint.exact_value": "اكتب القيمة الدقيقة",
  "ix.hint.apply": "تطبيق",
  "ix.hint.move_vertex": "حرّك النقطة",

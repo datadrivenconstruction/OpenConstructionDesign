@@ -25,9 +25,17 @@
  "struct_loads.name": "Název",
  "struct_loads.delete_case": "Smazat stav a jeho zatížení",
  "struct_loads.show": "Zobrazit hodnoty zatížení",
- "struct_loads.bare": "Desky bez zadaného zatížení: {n}.",
+ "struct_loads.bare": {
+  "one": "Desky bez zadaného zatížení: #.",
+  "few": "Desky bez zadaného zatížení: #.",
+  "other": "Desky bez zadaného zatížení: #."
+ },
  "struct_loads.select": "Vybrat je",
- "struct_loads.unread": "Zatížení projektu nezahrnutá do výpočtu: {n}.",
+ "struct_loads.unread": {
+  "one": "Zatížení projektu nezahrnutá do výpočtu: #.",
+  "few": "Zatížení projektu nezahrnutá do výpočtu: #.",
+  "other": "Zatížení projektu nezahrnutá do výpočtu: #."
+ },
  "struct_loads.err_case": "Zadejte název zatěžovacího stavu.",
  "struct_loads.err_number": "Zadejte číslo větší než 0.",
  "struct_loads.err_position": "Zadejte vzdálenost od začátku, 0 nebo více.",

@@ -3,6 +3,7 @@
 //! Saved measurements on a plan or section: the same records the 3D tool writes, drawn as the
 //! dimension primitives are (line between the measured points, value at its middle).
 
+use crate::ui_kit::GridExt as _;
 use ddc_geom::V2;
 use ddc_ui::widgets::field::{dropdown_shown, dropdown_want};
 use ddc_ui::widgets::Button;
@@ -601,7 +602,7 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
             let height = th.d().control;
             // only the rows in sight are laid out
             egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, height, rows.len(), |ui, seen| {
-                egui::Grid::new(flag.with("grid")).striped(true).show(ui, |ui| {
+                egui::Grid::new(flag.with("grid")).striped(true).show_sided(ui, flag.with("grid"), |ui| {
                     for r in rows.get(seen).unwrap_or_default() {
                         ui.label(&r.name);
                         ui.label(&r.value);

@@ -222,7 +222,7 @@ pub fn preview(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, host: &str, a
     };
     let (th, cat) = (cx.th, cx.cat);
     let mut open = true;
-    Dialog::new("ddc.ai.att.preview", &a.name, DialogSize::Tool)
+    Dialog::new("ddc.ai.att.preview", &a.name, DialogSize::Tool).left_to_right("preview of a file")
         .open(&mut open)
         .scroll_body()
         .show(ctx, |ui| {

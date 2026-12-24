@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Sửa bằng lời: {only}",
+ "ai.sel_edit.hint": "vd: mở về phía hành lang",
+ "ai.sel_edit.send": "Sửa",
+ "ai.sel_edit.cancel": "Hủy",
+ "ai.sel_edit.no_key": "Trước tiên hãy kết nối mô hình AI",
+ "ai.sel_edit.connect": "Kết nối",
+ "ai.sel_edit.busy": "Trợ lý vẫn đang làm việc",
+ "ai.sel_edit.only": "Chỉ: {only}",
+ "ai.sel_edit.only_tip": "Trợ lý chỉ thay đổi các cấu kiện này. Bấm để bỏ giới hạn.",
+ "ai.sel_edit.refused": "Không thay đổi: chỉnh sửa này chỉ giới hạn ở {only}."
+}

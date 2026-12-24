@@ -221,6 +221,7 @@ pub mod plan_crop;
 pub mod plan_hud;
 pub mod plan_range;
 pub mod plan_view;
+mod plan_body_drag;
 pub mod wire_plan;
 pub mod room_label_fit;
 pub mod room_finish;

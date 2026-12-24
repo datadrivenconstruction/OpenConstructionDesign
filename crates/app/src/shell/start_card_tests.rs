@@ -197,6 +197,8 @@ fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
     let label = w.a.sh.cat.t("empty.props.action");
     let r = w.find(&label).unwrap_or_else(|| panic!("no {label} in {:?}", w.named));
     w.click(r.center());
+    // the rects before and after tell a moved button from a covered one
+    assert_eq!(w.a.active_command(), Some("arch.wall"), "clicked {r:?}, now {:?}, {:?}", w.find(&label), w.named);
     w.assert_draws("draw wall button");
 }
 

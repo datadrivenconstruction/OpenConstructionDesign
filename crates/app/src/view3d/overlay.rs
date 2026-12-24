@@ -5,6 +5,7 @@
 //! category visibility/transparency window, orbit pivot marker.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::{Action, CatRule, TempCats, CATS};
 use crate::ui_kit as kit;
 use crate::ui_kit::length_drag;
@@ -323,6 +324,7 @@ pub fn show(
                 });
                 // the cards of the bottom corners (recent commands, messages) stand above the strip
                 crate::foot::note_rect(&ctx, r);
+                v.nav.hint_used = hint_over(&ctx);
                 ctx.data_mut(|d| {
                     d.insert_temp(size_id, r.size());
                     d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
@@ -357,6 +359,25 @@ pub fn show(
 
     let hover = ctx.pointer_hover_pos();
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
+}
+
+/// How long the navigation hint is on screen when nothing is done in the view, s.
+const HINT_S: f64 = 20.0;
+
+/// Call in each pass that draws the hint: true once it has been on screen for [`HINT_S`]. Time
+/// in which it was suppressed or had no room does not count.
+fn hint_over(ctx: &egui::Context) -> bool {
+    let (now, pass) = (ctx.input(|i| i.time), ctx.cumulative_pass_nr());
+    let id = egui::Id::new("ddc.v3d.hint.shown");
+    let (mut shown, at, last) = ctx.data(|d| d.get_temp::<(f64, f64, u64)>(id)).unwrap_or((0.0, now, pass));
+    if last + 1 == pass {
+        shown += now - at;
+    }
+    ctx.data_mut(|d| d.insert_temp(id, (shown, now, pass)));
+    if shown < HINT_S {
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(HINT_S - shown));
+    }
+    shown >= HINT_S
 }
 
 /// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas
@@ -613,7 +634,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     egui::Grid::new("v3d_box_grid")
         .num_columns(4)
         .spacing([space::SM, space::XXS])
-        .show(ui, |ui| {
+        .show_sided(ui, "v3d_box_grid", |ui| {
             for (key, hi) in [("v3d.box.min", false), ("v3d.box.max", true)] {
                 ui.label(v.nav.t(key).to_owned());
                 for k in 0..3 {
@@ -900,7 +921,7 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
         .num_columns(2)
         .spacing([space::MD, space::XXS])
         .min_col_width((ctl * 5.0).max(check_w))
-        .show(ui, |ui| {
+        .show_sided(ui, "v3d_vg_grid", |ui| {
             ddc_ui::widgets::shell_kit::section_title(ui, &th, &vis);
             ddc_ui::widgets::shell_kit::section_title(ui, &th, &tr);
             ui.end_row();

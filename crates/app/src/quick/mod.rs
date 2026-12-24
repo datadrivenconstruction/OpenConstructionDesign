@@ -277,6 +277,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
     }
     hud::ui(app, ctx, area, fire);
     menu::ui(app, ctx, fire);
+    crate::ai::ui::edit_words_ui(app, ctx);
     if app.quick.hist_open {
         hist_win::ui(app, ctx);
     }
@@ -527,7 +528,10 @@ fn h_tips(app: &mut EditorApp) {
 }
 
 fn h_hud(app: &mut EditorApp) {
-    app.quick.ux.hud_off = !app.quick.ux.hud_off;
+    // the command flips what is on screen: a card the bar stands in for comes back when asked
+    let seen = !app.quick.ux.hud_off && (app.quick.ux.hud_pinned || !app.bar_holds());
+    app.quick.ux.hud_off = seen;
+    app.quick.ux.hud_pinned = !seen;
     app.quick.hud.closed = false;
     app.quick.dirty = true;
 }

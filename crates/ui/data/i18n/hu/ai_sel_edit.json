@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Módosítás szavakkal: {only}",
+ "ai.sel_edit.hint": "pl. a folyosó felé nyíljon",
+ "ai.sel_edit.send": "Módosítás",
+ "ai.sel_edit.cancel": "Mégse",
+ "ai.sel_edit.no_key": "Előbb csatlakoztasson egy MI-modellt",
+ "ai.sel_edit.connect": "Csatlakozás",
+ "ai.sel_edit.busy": "A segéd még dolgozik",
+ "ai.sel_edit.only": "Csak: {only}",
+ "ai.sel_edit.only_tip": "A segéd csak ezeket az elemeket módosítja. Kattintson a korlátozás feloldásához.",
+ "ai.sel_edit.refused": "Nem változott: ez a szerkesztés erre korlátozódik: {only}."
+}

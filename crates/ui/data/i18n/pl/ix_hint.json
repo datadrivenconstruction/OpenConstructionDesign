@@ -24,7 +24,7 @@
  "ix.hint.edit": "edytuj",
  "ix.hint.drop": "upuść tutaj",
  "ix.hint.distance": "wpisz odległość",
- "ix.hint.drag_grip": "przeciągnij uchwyt",
+ "ix.hint.drag_grip": "przeciągnij uchwyt (Shift: prosto, Alt: swobodnie)",
  "ix.hint.exact_value": "wpisz dokładną wartość",
  "ix.hint.apply": "zastosuj",
  "ix.hint.move_vertex": "przesuń punkt",

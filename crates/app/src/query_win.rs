@@ -231,7 +231,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     {
         let c = &a.sh.cat;
         let ed = &a.ed;
-        Dialog::new("view_cmds.query", c.t("cmd.data.query"), DialogSize::Tool)
+        Dialog::new("view_cmds.query", c.t("cmd.data.query"), DialogSize::Tool).left_to_right("code: queries")
             .open(&mut open)
             .show(ctx, |ui| body(ui, c, ed, &mut st, &mut acts, &mut close));
     }

@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "לא סגור",
  "room_status.open": "החדר {room} אינו סגור עוד",
  "warn.kind.room_open": "חדרים לא סגורים"
 }

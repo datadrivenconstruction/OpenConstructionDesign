@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "التعديل بالكلمات: {only}",
+ "ai.sel_edit.hint": "مثلاً: يفتح نحو الممر",
+ "ai.sel_edit.send": "تعديل",
+ "ai.sel_edit.cancel": "إلغاء",
+ "ai.sel_edit.no_key": "اربط نموذج ذكاء اصطناعي أولاً",
+ "ai.sel_edit.connect": "ربط",
+ "ai.sel_edit.busy": "المساعد ما زال يعمل",
+ "ai.sel_edit.only": "فقط: {only}",
+ "ai.sel_edit.only_tip": "يغيّر المساعد هذه العناصر فقط. انقر لرفع القيد.",
+ "ai.sel_edit.refused": "لم يتغير: هذا التعديل محصور في {only}."
+}

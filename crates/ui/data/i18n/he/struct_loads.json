@@ -25,9 +25,17 @@
  "struct_loads.name": "שם",
  "struct_loads.delete_case": "מחיקת המקרה ועומסיו",
  "struct_loads.show": "הצגת ערכי העומסים",
- "struct_loads.bare": "{n} תקרות ללא עומס מוזן.",
+ "struct_loads.bare": {
+  "one": "תקרה אחת ללא עומס מוזן.",
+  "two": "שתי תקרות ללא עומס מוזן.",
+  "other": "# תקרות ללא עומס מוזן."
+ },
  "struct_loads.select": "בחירתן",
- "struct_loads.unread": "{n} עומסים בפרויקט אינם נכללים בחישוב.",
+ "struct_loads.unread": {
+  "one": "עומס אחד בפרויקט אינו נכלל בחישוב.",
+  "two": "שני עומסים בפרויקט אינם נכללים בחישוב.",
+  "other": "# עומסים בפרויקט אינם נכללים בחישוב."
+ },
  "struct_loads.err_case": "הזינו שם למקרה העומס.",
  "struct_loads.err_number": "הזינו מספר גדול מ-0.",
  "struct_loads.err_position": "הזינו מרחק מההתחלה, 0 או יותר.",

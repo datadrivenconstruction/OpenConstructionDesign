@@ -1254,7 +1254,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         "family_editor",
         cat.t("fe.title"),
         kit::DialogSize::Workspace,
-    )
+    ).left_to_right("drawing")
     .open(&mut open)
     .collapsible(true)
     .show(ctx, |ui| body(ui, th, cat, &mut st, &project, &mut acts));

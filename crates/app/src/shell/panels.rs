@@ -308,7 +308,7 @@ impl EditorApp {
                             fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
                         }
                         ddc_ui::widgets::help_button(ui, "panel.browser", &format!("{}  ·  F1", s.cat.t("help.panel_btn")));
-                        moved = dock_place::grip(ui, th, &s.cat, &mut s.icons, place.spot);
+                        moved = dock_place::grip(ui, th, &s.cat, &mut s.icons, place.spot, None);
                     });
                 });
                 fold |= hit.double_clicked() && !float;
@@ -745,7 +745,7 @@ impl EditorApp {
             opening,
             wall_opts,
         );
-        let mods = if kind == opt_ctx::Bar::Selected {
+        let mut mods = if kind == opt_ctx::Bar::Selected {
             let keys2 = &self.keys2;
             opt_ctx::modify_buttons(&self.sh.reg, &self.sh.cat, &self.sh.ribbon, |id| {
                 keys2.seq_of(id).map(str::to_string)
@@ -753,6 +753,15 @@ impl EditorApp {
         } else {
             vec![]
         };
+        // the row under the ribbon does not repeat the buttons and values of the bar over the selection
+        let mut typed_here = true;
+        if self.bar_holds() {
+            if let Some((cat, _)) = &self.sh.ribbon.context {
+                let shown = super::ui_mode::ctx_cmds(&self.sh.reg, cat);
+                mods.retain(|m| !shown.contains(&m.id));
+            }
+            typed_here = !self.bar_shows_type();
+        }
         let mut run = None;
         let mut isolate = false;
         crate::foot::note_rect(ui.ctx(), ui.max_rect());
@@ -781,6 +790,7 @@ impl EditorApp {
                                 avail,
                                 iso,
                                 &mods,
+                                typed_here,
                             );
                             isolate = out.isolate;
                             run = out.run;
@@ -847,6 +857,10 @@ impl EditorApp {
         let mut erp = false;
         // no room left in the head for the whole word (larger text): it takes a row below
         let mut erp_below = false;
+        // "ERP" goes below and "Hide" does not fit either: both take that row
+        let mut hide_below = false;
+        let (hide_word, hide_tip) = (c.t("ai_keys.hide"), c.t("cmd.ui.panel.props"));
+        let hide_button = || ddc_ui::widgets::Button::quiet(&hide_word).small().tooltip(&hide_tip, &fold_keys);
         let (erp_label, erp_tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
         let erp_button = || ddc_ui::widgets::Button::quiet(&erp_label).small().tooltip(&erp_tip, &erp_keys);
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
@@ -878,7 +892,20 @@ impl EditorApp {
                 if !compact {
                     ddc_ui::widgets::help_button(ui, "panel.properties", &help_tip);
                 }
-                moved = dock_place::grip(ui, th, c, icons, spot);
+                // the move menu is a word where the head has room for it beside "Hide" and "ERP"
+                let move_word = c.t("dock.move.word");
+                let move_w = ddc_ui::widgets::Button::quiet(&move_word).small().width(ui, th);
+                let beside = hide_button().width(ui, th) + erp_button().width(ui, th) + 2.0 * ui.spacing().item_spacing.x;
+                let wide = ui.available_width() >= move_w + beside;
+                moved = dock_place::grip(ui, th, c, icons, spot, wide.then_some(move_word.as_str()));
+                // hiding is said in words where there is room; a row of its own would push the panel
+                // down, the chevron does the same
+                let (hide_w, erp_w) = (hide_button().width(ui, th), erp_button().width(ui, th));
+                if ui.available_width() >= hide_w + erp_w + ui.spacing().item_spacing.x {
+                    fold |= hide_button().show(ui, th).clicked();
+                } else {
+                    hide_below = ui.available_width() < erp_w;
+                }
                 if ui.available_width() >= erp_button().width(ui, th) {
                     erp = erp_button().show(ui, th).clicked();
                 } else {
@@ -886,8 +913,15 @@ impl EditorApp {
                 }
             });
         });
-        if erp_below {
-            ui.horizontal(|ui| erp |= erp_button().show(ui, th).clicked());
+        if erp_below || hide_below {
+            ui.horizontal(|ui| {
+                if hide_below {
+                    fold |= hide_button().show(ui, th).clicked();
+                }
+                if erp_below {
+                    erp |= erp_button().show(ui, th).clicked();
+                }
+            });
         }
         fold |= hit.double_clicked() && !float;
         if let Some(m) = moved {

@@ -177,7 +177,7 @@ pub fn title_lang(ru: bool, k: ConstraintKind) -> String {
     crate::tr_lang(ru, key, &[])
 }
 
-fn selected_walls(ed: &Editor) -> Vec<i64> {
+pub(crate) fn selected_walls(ed: &Editor) -> Vec<i64> {
     ed.selection
         .iter()
         .filter_map(|s| match s {

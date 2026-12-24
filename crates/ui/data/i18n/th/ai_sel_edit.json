@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "แก้ไขด้วยคำพูด: {only}",
+ "ai.sel_edit.hint": "เช่น เปิดเข้าทางเดิน",
+ "ai.sel_edit.send": "แก้ไข",
+ "ai.sel_edit.cancel": "ยกเลิก",
+ "ai.sel_edit.no_key": "เชื่อมต่อโมเดล AI ก่อน",
+ "ai.sel_edit.connect": "เชื่อมต่อ",
+ "ai.sel_edit.busy": "ผู้ช่วยยังทำงานอยู่",
+ "ai.sel_edit.only": "เฉพาะ: {only}",
+ "ai.sel_edit.only_tip": "ผู้ช่วยแก้ไขเฉพาะองค์ประกอบเหล่านี้ คลิกเพื่อยกเลิกข้อจำกัด",
+ "ai.sel_edit.refused": "ไม่ได้เปลี่ยน: การแก้ไขนี้จำกัดเฉพาะ {only}"
+}

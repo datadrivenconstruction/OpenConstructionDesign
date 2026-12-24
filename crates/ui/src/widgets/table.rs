@@ -301,6 +301,8 @@ impl<'a> Table<'a> {
         let cols = self.cols;
         let rows = self.rows;
         let row_h = d.row;
+        // read before `vertical`, which starts its lines on the left in any layout
+        let turned = ui.layout().prefer_right_to_left();
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing = Vec2::ZERO;
             let w = ui.available_width();
@@ -322,9 +324,20 @@ impl<'a> Table<'a> {
             let widths = column_widths(cols, (w - gutter).max(0.0));
             let (head, _) = ui.allocate_exact_size(Vec2::new(w, head_h), Sense::hover());
             ui.painter().rect_filled(head, 0.0, s.bg_panel);
+            // columns end where the rows do: a turned table mirrors inside that span
+            let span = head.left() + head.left() + (w - gutter).max(0.0);
+            let flip = |r: Rect| match turned {
+                true => Rect::from_x_y_ranges(span - r.right()..=span - r.left(), r.y_range()),
+                false => r,
+            };
+            let side = |a: Align| match (turned, a) {
+                (true, Align::Min) => Align::Max,
+                (true, Align::Max) => Align::Min,
+                _ => a,
+            };
             let mut x = head.left();
             for (i, c) in cols.iter().enumerate() {
-                let r = Rect::from_min_size(egui::pos2(x, head.top()), Vec2::new(widths[i], head_h));
+                let r = flip(Rect::from_min_size(egui::pos2(x, head.top()), Vec2::new(widths[i], head_h)));
                 x += widths[i];
                 let sense = if c.sortable {
                     Sense::click()
@@ -347,43 +360,43 @@ impl<'a> Table<'a> {
                 };
                 let inner = r.shrink2(Vec2::new(d.pad_x, 0.0));
                 let arrow_w = if active.is_some() { space::LG } else { 0.0 };
-                let text_rect = Rect::from_min_max(
-                    inner.min,
-                    egui::pos2(inner.right() - arrow_w, inner.bottom()),
-                );
+                let text_rect = match turned {
+                    true => Rect::from_min_max(egui::pos2(inner.left() + arrow_w, inner.top()), inner.max),
+                    false => Rect::from_min_max(inner.min, egui::pos2(inner.right() - arrow_w, inner.bottom())),
+                };
                 let font = th.font(Role::TableHeader);
-                let cut = paint_in(ui, text_rect, c.title, font, col, c.align);
+                let cut = paint_in(ui, text_rect, c.title, font, col, side(c.align));
                 if let Some(q) = active {
                     let name = if q.desc {
                         crate::icons::ctl::SORT_DESC
                     } else {
                         crate::icons::ctl::SORT_ASC
                     };
-                    let ir = Rect::from_center_size(
-                        egui::pos2(inner.right() - space::SM, inner.center().y),
-                        Vec2::splat(space::LG),
-                    );
+                    let at = if turned { inner.left() + space::SM } else { inner.right() - space::SM };
+                    let ir = Rect::from_center_size(egui::pos2(at, inner.center().y), Vec2::splat(space::LG));
                     crate::diff_kind::paint_icon(ui, name, ir, s.accent);
                 }
                 if cut {
                     resp.on_hover_text(c.title);
                 }
-                // 8 px grab zone straddling the column's right edge
+                // 8 px grab zone straddling the column's far edge
+                let edge = if turned { r.left() } else { r.right() };
                 let grip = Rect::from_center_size(
-                    egui::pos2(r.right(), r.center().y),
+                    egui::pos2(edge, r.center().y),
                     Vec2::new(COL_GRIP, head_h),
                 );
                 let g = ui.interact(grip, id.with(("grip", i)), Sense::drag());
                 if g.hovered() || g.dragged() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
                     ui.painter().vline(
-                        r.right(),
+                        edge,
                         r.y_range(),
                         Stroke::new(stroke::FOCUS, s.accent),
                     );
                 }
                 if g.dragged() {
-                    let w = resized_width(widths[i], g.drag_delta().x);
+                    let dx = if turned { -g.drag_delta().x } else { g.drag_delta().x };
+                    let w = resized_width(widths[i], dx);
                     ui.data_mut(|m| m.insert_persisted(over_id.with(i), w));
                 }
                 if g.double_clicked() {
@@ -477,12 +490,13 @@ impl<'a> Table<'a> {
                         let cl = cell(row, i);
                         let more = cl.span.min(cols.len() - 1 - i);
                         cr.max.x += widths[i + 1..=i + more].iter().sum::<f32>();
+                        let cr = flip(cr);
                         covered = more;
                         if let Some(c) = cl.edge {
-                            let bar = Rect::from_min_size(
+                            let bar = flip(Rect::from_min_size(
                                 r.min,
                                 Vec2::new(stroke::CONTROL * 3.0, row_h),
-                            );
+                            ));
                             ui.painter().rect_filled(bar, 0.0, c);
                         }
                         let inner = cr.shrink2(Vec2::new(d.pad_x, 0.0));
@@ -491,8 +505,9 @@ impl<'a> Table<'a> {
                         if cl.lead {
                             let side = crate::sem::icon_size::SM;
                             if let Some(name) = cl.icon {
+                                let left = if turned { inner.right() - side } else { inner.left() };
                                 let ir = Rect::from_min_size(
-                                    egui::pos2(inner.left(), inner.center().y - side / 2.0),
+                                    egui::pos2(left, inner.center().y - side / 2.0),
                                     Vec2::splat(side),
                                 );
                                 let ink = match cl.icon_tone {
@@ -501,7 +516,10 @@ impl<'a> Table<'a> {
                                 };
                                 crate::diff_kind::paint_icon(ui, name, ir, ink);
                             }
-                            text_rect.min.x = (inner.left() + side + space::XS).min(inner.right());
+                            match turned {
+                                true => text_rect.max.x = (inner.right() - side - space::XS).max(inner.left()),
+                                false => text_rect.min.x = (inner.left() + side + space::XS).min(inner.right()),
+                            }
                         }
                         if !cl.unit.is_empty() {
                             let g = ui.painter().layout_no_wrap(
@@ -510,13 +528,17 @@ impl<'a> Table<'a> {
                                 muted,
                             );
                             let uw = g.size().x;
-                            let at =
-                                egui::pos2(inner.right() - uw, inner.center().y - g.size().y / 2.0);
+                            // the unit stands on the far side of the value, as in a property row
+                            let left = if turned { inner.left() } else { inner.right() - uw };
+                            let at = egui::pos2(left, inner.center().y - g.size().y / 2.0);
                             ui.painter().galley(at, g, muted);
-                            text_rect.max.x = (inner.right() - uw - space::XS).max(inner.left());
+                            match turned {
+                                true => text_rect.min.x = (inner.left() + uw + space::XS).min(text_rect.max.x),
+                                false => text_rect.max.x = (inner.right() - uw - space::XS).max(inner.left()),
+                            }
                         }
                         let font = th.font(Role::TableCell);
-                        let al = cl.align.unwrap_or(c.align);
+                        let al = side(cl.align.unwrap_or(c.align));
                         let cut = paint_in(ui, text_rect, &cl.text, font, text_col, al);
                         if pointer.is_some_and(|p| cr.contains(p)) {
                             if cut {

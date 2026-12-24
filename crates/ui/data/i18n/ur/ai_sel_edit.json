@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "الفاظ سے تبدیل کریں: {only}",
+ "ai.sel_edit.hint": "مثلاً راہداری کی طرف کھلے",
+ "ai.sel_edit.send": "تبدیل کریں",
+ "ai.sel_edit.cancel": "منسوخ",
+ "ai.sel_edit.no_key": "پہلے AI ماڈل جوڑیں",
+ "ai.sel_edit.connect": "جوڑیں",
+ "ai.sel_edit.busy": "معاون ابھی کام کر رہا ہے",
+ "ai.sel_edit.only": "صرف: {only}",
+ "ai.sel_edit.only_tip": "معاون صرف یہی اجزا بدلتا ہے۔ حد ہٹانے کے لیے کلک کریں۔",
+ "ai.sel_edit.refused": "تبدیل نہیں ہوا: یہ ترمیم {only} تک محدود ہے۔"
+}

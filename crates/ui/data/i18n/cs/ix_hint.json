@@ -24,7 +24,7 @@
  "ix.hint.edit": "upravit",
  "ix.hint.drop": "pustit zde",
  "ix.hint.distance": "zadat vzdálenost",
- "ix.hint.drag_grip": "táhnout úchyt",
+ "ix.hint.drag_grip": "táhnout úchyt (Shift: rovně, Alt: volně)",
  "ix.hint.exact_value": "zadat přesnou hodnotu",
  "ix.hint.apply": "použít",
  "ix.hint.move_vertex": "přesunout bod",

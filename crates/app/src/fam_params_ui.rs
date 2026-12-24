@@ -5,6 +5,7 @@
 //! planes, and the "Types" table with copy and paste of a spreadsheet range. Each change is one
 //! model op (`ddc_model::family_params`), so every instance follows and one undo reverts it.
 
+use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
 
 use ddc_geom::component::{Family, Kind, Value};
@@ -361,7 +362,7 @@ fn dim_to_param(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, ru: bool)
 
 fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     let t = &v.types;
-    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show(ui, |ui| {
+    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show_sided(ui, ("ddc.fam_params.types", v.fid), |ui| {
         ui.strong(tr_str(ru, "fam_params.type"));
         for c in &t.columns {
             ui.strong(v.family.label(&c.name));

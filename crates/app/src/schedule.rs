@@ -948,7 +948,10 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                         t(num),
                         t(name),
                         n(h),
-                        n(a.unwrap_or(0.0)),
+                        match a.filter(|a| *a > 1e-9) {
+                            Some(a) => n(a),
+                            None => t(tl(lang, "room.not_enclosed")),
+                        },
                         n(p.unwrap_or(0.0)),
                         n(v.unwrap_or(0.0)),
                         t(kind),

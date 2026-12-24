@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "ไม่ปิดล้อม",
  "room_status.open": "ห้อง {room} ไม่ได้ปิดล้อมอีกต่อไป",
  "warn.kind.room_open": "ห้องที่ไม่ได้ปิดล้อม"
 }

@@ -25,9 +25,15 @@
  "struct_loads.name": "Nomi",
  "struct_loads.delete_case": "Holatni yuklari bilan o‘chirish",
  "struct_loads.show": "Yuk qiymatlarini ko‘rsatish",
- "struct_loads.bare": "{n} ta plitaga yuk kiritilmagan.",
+ "struct_loads.bare": {
+  "one": "# ta plitaga yuk kiritilmagan.",
+  "other": "# ta plitaga yuk kiritilmagan."
+ },
  "struct_loads.select": "Ularni tanlash",
- "struct_loads.unread": "Bu loyihaning {n} ta yuki hisobga olinmaydi.",
+ "struct_loads.unread": {
+  "one": "Bu loyihaning # ta yuki hisobga olinmaydi.",
+  "other": "Bu loyihaning # ta yuki hisobga olinmaydi."
+ },
  "struct_loads.err_case": "Yuklanish holati nomini kiriting.",
  "struct_loads.err_number": "0 dan katta son kiriting.",
  "struct_loads.err_position": "Boshidan masofani kiriting, 0 yoki undan katta.",
