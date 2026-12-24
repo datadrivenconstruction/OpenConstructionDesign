@@ -1534,6 +1534,8 @@ mod tests {
                 assert_eq!(name.center().x > unit.center().x, rtl, "unit {name:?} {unit:?}");
                 let edge = |r: egui::Rect| if rtl { r.right() } else { r.left() };
                 assert!((edge(name) - edge(hatch)).abs() < 1.0, "names share an edge {name:?} {hatch:?}");
+                let other = rect("view_gfx.unit.conductivity");
+                assert!((edge(unit) - edge(other)).abs() < 1.0, "units stand at the fields {unit:?} {other:?}");
             });
         }
     }

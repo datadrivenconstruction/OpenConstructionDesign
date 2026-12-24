@@ -952,7 +952,10 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
     cell(
         ui,
         UNIT_W,
-        egui::Layout::left_to_right(egui::Align::Center),
+        match in_mirrored_row(ui) {
+            true => egui::Layout::right_to_left(egui::Align::Center),
+            false => egui::Layout::left_to_right(egui::Align::Center),
+        },
         |ui| {
             ui.label(RichText::new(ddc_ui::rtl::display(unit)).color(c));
         },
