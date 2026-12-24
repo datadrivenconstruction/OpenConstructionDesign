@@ -247,7 +247,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
-pub use opening_comp::{counted_rows, OpeningTypeRow};
+pub use opening_comp::{counted_rows, turn_fill, OpeningTypeRow};
 mod ops_apply;
 mod opt_metrics;
 mod options;

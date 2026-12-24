@@ -200,6 +200,61 @@ fn a_mirrored_sliding_door_slides_the_other_way_in_the_file() {
     assert_eq!(ops(&b.m), ["SLIDING_TO_LEFT", "SLIDING_TO_RIGHT", "SLIDING_TO_RIGHT"]);
 }
 
+fn door_ops(text: &str) -> Vec<String> {
+    let f = StepFile::parse(text.as_bytes()).unwrap();
+    f.iter().filter(|x| x.1 == "IFCDOOR").filter_map(|x| f.args(x.0)[11].as_enum().map(str::to_string)).collect()
+}
+
+/// Hinge flag, mirror and plan extent in x (mm) of the only door.
+fn hand(m: &Model) -> (bool, bool, i64, i64) {
+    let sql = "SELECT o.swing_hinge, c.mirror, q.x0, q.x1 FROM opening o JOIN opening_comp l ON l.opening=o.id \
+               JOIN comp c ON c.id=l.comp JOIN comp_qty q ON q.comp=c.id";
+    let mm = |v: f64| (v * 1e3).round() as i64;
+    m.sql().query_row(sql, [], |r| Ok((r.get(0)?, r.get(1)?, mm(r.get(2)?), mm(r.get(3)?)))).unwrap()
+}
+
+#[test]
+fn a_reimported_change_of_hand_turns_the_family_in_the_door() {
+    let mut b = Lot::new();
+    let wall = b.wall();
+    let fam = b
+        .m
+        .load_family("ddcf 4\nfamily Handled\ncategory door\nhost wall\nifc IfcDoor SINGLE_SWING_LEFT\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-450mm, -20mm, 450mm, 20mm) z(10mm, Height)\nextrude Handle rect(400mm, 20mm, 500mm, 90mm) z(1000mm, 1100mm)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\ntype \"Standard\"\n")
+        .unwrap();
+    let t = b.m.comp_types(fam).unwrap()[0].0;
+    b.m.add_opening_component(wall, t, 3.0, swing(0)).unwrap();
+    let file = once::export(&b.m, IfcSchema::Ifc4);
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, file.as_bytes()).unwrap();
+    let as_read = hand(&back);
+    assert_eq!(as_read, (false, false, 2550, 3500));
+    import_ifc(&mut back, file.as_bytes()).unwrap();
+    assert_eq!(hand(&back), as_read, "the same file changes nothing");
+    let other = file.replace(".SINGLE_SWING_LEFT.", ".SINGLE_SWING_RIGHT.");
+    import_ifc(&mut back, other.as_bytes()).unwrap();
+    assert_eq!(hand(&back), (true, true, 2500, 3450));
+    assert_eq!(door_ops(&once::export(&back, IfcSchema::Ifc4)), ["SINGLE_SWING_RIGHT"]);
+    back.undo().unwrap();
+    assert_eq!(hand(&back), as_read);
+    back.redo().unwrap();
+    import_ifc(&mut back, other.as_bytes()).unwrap();
+    assert_eq!(hand(&back), (true, true, 2500, 3450), "the same file changes nothing");
+}
+
+/// Before flips turned the body, a side flip changed the flag alone. The pocket of such a door is
+/// still towards the wall's start, which is on the right of the face it now has.
+#[test]
+fn a_stored_side_flip_exports_the_side_its_body_shows() {
+    let mut b = Lot::new();
+    let (w, t) = (b.wall(), b.family("Pocket Door"));
+    let (o, c) = b.m.add_opening_component(w, t, 3.0, swing(0)).unwrap();
+    assert_eq!(door_ops(&once::export(&b.m, IfcSchema::Ifc4)), ["SLIDING_TO_LEFT"]);
+    b.m.sql().execute("UPDATE opening SET swing_side=1 WHERE id=?1", [o]).unwrap();
+    let s = b.m.component(c).unwrap();
+    assert_eq!((s.rotation, s.mirror), (0.0, false), "the body is as stored");
+    assert_eq!(door_ops(&once::export(&b.m, IfcSchema::Ifc4)), ["SLIDING_TO_RIGHT"]);
+}
+
 fn one<'a>(f: &'a StepFile, class: &str) -> (u32, &'a [Value]) {
     let v: Vec<u32> = f.iter().filter(|x| x.1 == class).map(|x| x.0).collect();
     assert_eq!(v.len(), 1, "{class}");

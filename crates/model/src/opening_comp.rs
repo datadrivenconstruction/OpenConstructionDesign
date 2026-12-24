@@ -166,7 +166,7 @@ fn drop_new(inv: Inv, (f0, t0): (i64, i64)) -> Inv {
 
 /// Turns the family in an opening with its door or window: `along` mirrors it end for end,
 /// `facing` mirrors it across the wall axis. The one rule for the mirror command and for a flip.
-pub(crate) fn turn_fill(db: &Connection, comp: i64, along: bool, facing: bool) -> Result<(), Error> {
+pub fn turn_fill(db: &Connection, comp: i64, along: bool, facing: bool) -> Result<(), Error> {
     use std::f64::consts::{PI, TAU};
     if !(along || facing) {
         return Ok(());
