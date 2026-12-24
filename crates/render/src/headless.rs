@@ -1443,6 +1443,24 @@ mod tests {
         assert!(worst <= 2, "pictures differ by {worst} levels between the two draw orders");
     }
 
+    /// Raising and lowering the samples with glass in view keeps the device: on DX12 the glass
+    /// passes read the multisampled depth, which it must allow (red there as a lost device).
+    #[test]
+    fn glass_in_view_survives_a_change_of_quality() {
+        let (s, cam) = stacked_panes([220, 40, 40], [40, 60, 220]);
+        let Ok(mut v) = Views::new(&s, 1, (96, 96)) else {
+            return gpu_skipped("no adapter");
+        };
+        for samples in [1, 4, 1, 4] {
+            v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+            let before = v.r.oit_frames;
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            assert!(v.r.oit_frames > before, "{samples} samples: the glass pass was drawn");
+        }
+    }
+
     /// Two panes across the view, `near` 3 m and `far` 8 m from the eye, seen from above.
     fn stacked_panes(near: [u8; 3], far: [u8; 3]) -> (Scene, OrbitCamera) {
         let pane = |element, rgb, z: f32| SceneMesh {
