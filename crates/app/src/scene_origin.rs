@@ -103,22 +103,24 @@ const COLUMNS: [(&str, &str); 22] = [
     ("solid_qty", "x0,y0,x1,y1"),
 ];
 
-/// Plan bounds `[min, max]` of everything the model places, all storeys.
-pub(crate) fn plan_bounds(model: &ddc_model::Model) -> Option<[[f64; 2]; 2]> {
+/// Every plan x and y the model places, all storeys: one entry per row and end.
+fn plan_values(model: &ddc_model::Model) -> [Vec<f64>; 2] {
     let db = model.sql();
-    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    let mut out = [Vec::new(), Vec::new()];
     let mut add = |axis: usize, v: f64| {
         if v.is_finite() {
-            (lo[axis], hi[axis]) = (lo[axis].min(v), hi[axis].max(v));
+            out[axis].push(v);
         }
     };
     for (table, columns) in COLUMNS {
-        for (i, c) in columns.split(',').enumerate() {
-            let sql = format!("SELECT MIN({c}), MAX({c}) FROM {table}");
-            let row = db.query_row(&sql, [], |r| Ok((r.get::<_, Option<f64>>(0)?, r.get::<_, Option<f64>>(1)?)));
-            if let Ok((Some(a), Some(b))) = row {
-                add(i % 2, a);
-                add(i % 2, b);
+        let Ok(mut st) = db.prepare(&format!("SELECT {columns} FROM {table}")) else { continue };
+        let n = st.column_count();
+        let Ok(mut rows) = st.query([]) else { continue };
+        while let Ok(Some(r)) = rows.next() {
+            for i in 0..n {
+                if let Ok(Some(v)) = r.get::<_, Option<f64>>(i) {
+                    add(i % 2, v);
+                }
             }
         }
     }
@@ -136,25 +138,67 @@ pub(crate) fn plan_bounds(model: &ddc_model::Model) -> Option<[[f64; 2]; 2]> {
             }
         };
     }
-    if let Ok(mut st) = db.prepare("SELECT substr(positions, 1, 16) FROM mesh") {
-        if let Ok(rows) = st.query_map([], |r| r.get::<_, Vec<u8>>(0)) {
-            for blob in rows.flatten() {
-                for (axis, v) in blob.chunks_exact(8).enumerate() {
-                    let mut b = [0u8; 8];
-                    b.copy_from_slice(v);
-                    add(axis, f64::from_le_bytes(b));
-                }
+    mesh_vertices(db, |x, y| {
+        add(0, x);
+        add(1, y);
+    });
+    out
+}
+
+/// The first vertex of every imported mesh. Incremental blob I/O: a query, even with `substr`,
+/// loads each whole blob, seconds for a large model, and this runs on every reload.
+fn mesh_vertices(db: &rusqlite::Connection, mut add: impl FnMut(f64, f64)) {
+    let Ok(mut st) = db.prepare("SELECT id FROM mesh") else { return };
+    let Ok(ids) = st.query_map([], |r| r.get::<_, i64>(0)) else { return };
+    let mut blob: Option<rusqlite::blob::Blob<'_>> = None;
+    for id in ids.flatten() {
+        let open = match blob.as_mut() {
+            Some(b) => b.reopen(id).is_ok(),
+            None => {
+                blob = db.blob_open("main", "mesh", "positions", id, true).ok();
+                blob.is_some()
             }
         };
+        let mut head = [0u8; 16];
+        match blob.as_mut() {
+            Some(b) if open && b.read_at_exact(&mut head, 0).is_ok() => {
+                let v = |k: usize| f64::from_le_bytes(std::array::from_fn(|i| head[k + i]));
+                add(v(0), v(8));
+            }
+            // a handle that failed to move is spent
+            _ if !open => blob = None,
+            _ => {}
+        }
     }
-    (lo[0] <= hi[0] && lo[1] <= hi[1]).then_some([lo, hi])
+}
+
+/// Plan bounds `[min, max]` of everything the model places, all storeys.
+pub(crate) fn plan_bounds(model: &ddc_model::Model) -> Option<[[f64; 2]; 2]> {
+    let [x, y] = plan_values(model);
+    let span = |v: &[f64]| v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &c| (a.min(c), b.max(c)));
+    let ((x0, x1), (y0, y1)) = (span(&x), span(&y));
+    (x0 <= x1 && y0 <= y1).then_some([[x0, y0], [x1, y1]])
+}
+
+/// Where most of the model is, on one axis: zero while half of it is near zero, else the median.
+/// A stray object does not pull it, and it is never a point between two clusters.
+fn typical(mut v: Vec<f64>) -> Option<f64> {
+    if v.is_empty() {
+        return None;
+    }
+    if v.iter().filter(|c| c.abs() <= NEAR).count() * 2 >= v.len() {
+        return Some(0.0);
+    }
+    let mid = v.len() / 2;
+    Some(*v.select_nth_unstable_by(mid, f64::total_cmp).1)
 }
 
 impl Editor {
     /// Moves the scene origin after the model, seldom: see [`SceneOrigin::follow`].
     pub(crate) fn follow_model(&mut self) {
-        if let Some([lo, hi]) = plan_bounds(&self.model) {
-            self.plan_origin = self.plan_origin.follow([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]);
+        let [x, y] = plan_values(&self.model);
+        if let (Some(x), Some(y)) = (typical(x), typical(y)) {
+            self.plan_origin = self.plan_origin.follow([x, y]);
         }
     }
 

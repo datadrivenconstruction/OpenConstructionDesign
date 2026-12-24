@@ -19,6 +19,7 @@ fn far_upstairs(m: &mut Model) {
         ((5_000_000.0, 5_000_000.0), (5_000_005.0, 5_000_000.0)),
         // the opposite wall keeps the scene origin at zero: one origin cannot serve both
         ((-5_000_000.0, -5_000_000.0), (-5_000_000.0, -4_999_995.0)),
+        ((0.0, 0.0), (5.0, 0.0)),
     ] {
         m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
             .unwrap();
@@ -78,7 +79,8 @@ fn a_far_mesh_imported_into_the_open_project_warns() {
         &obj,
         // two bodies this far apart read as millimetres, so the file is written in them
         "v 5000000000 5000000000 0\nv 5000001000 5000000000 0\nv 5000000000 5000001000 0\nf 1 2 3\n\
-         o other\nv -5000000000 -5000000000 0\nv -4999999000 -5000000000 0\nv -5000000000 -4999999000 0\nf 4 5 6\n",
+         o other\nv -5000000000 -5000000000 0\nv -4999999000 -5000000000 0\nv -5000000000 -4999999000 0\nf 4 5 6\n\
+         o near\nv 0 0 0\nv 1000 0 0\nv 0 1000 0\nf 7 8 9\n",
     )
     .unwrap();
     let mut a = app(Editor::new_in_memory().unwrap());

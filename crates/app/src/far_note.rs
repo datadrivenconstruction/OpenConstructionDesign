@@ -117,7 +117,7 @@ mod tests {
         let wall_type = ed.model.add_wall_type("W far", &layer).unwrap();
         let level = ed.level;
         // the opposite wall keeps the scene origin at zero
-        for (a, b) in [((off, off), (off + 5.0, off)), ((-off, -off), (-off - 5.0, -off))] {
+        for (a, b) in [((off, off), (off + 5.0, off)), ((-off, -off), (-off - 5.0, -off)), ((0.0, 0.0), (5.0, 0.0))] {
             ed.model
                 .add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
                 .unwrap();

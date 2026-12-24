@@ -446,3 +446,82 @@ fn opening_a_far_building_draws_the_picture_of_the_near_one() {
         assert!(off < 1e-4, "{x} {y}: {off} m");
     }
 }
+
+fn walls_at(at: &[(f64, f64)]) -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    for &(x, y) in at {
+        let (a, b) = ((x, y), (x + 6.0, y));
+        ed.model
+            .add_wall(&ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+    }
+    ed.reload().unwrap();
+    ed
+}
+
+#[test]
+fn a_stray_object_does_not_take_the_origin_from_the_building() {
+    let near = walls_at(&[(0.0, 0.0), (0.0, 4.0), (1_000_000.0, 1_000_000.0)]);
+    assert_eq!((near.plan_origin.x, near.plan_origin.y), (0.0, 0.0));
+    let far = walls_at(&[(500_000.0, 5_800_000.0), (500_000.0, 5_800_004.0), (0.0, 0.0)]);
+    assert_eq!((far.plan_origin.x, far.plan_origin.y), (500_000.0, 5_800_000.0));
+}
+
+fn add_mesh(ed: &Editor, x: f64, y: f64, vertices: usize) {
+    let positions: Vec<u8> = (0..vertices).flat_map(|_| [x, y, 0.0]).flat_map(f64::to_le_bytes).collect();
+    ed.model
+        .sql()
+        .execute(
+            "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,'Generic','m',?2,x'')",
+            rusqlite::params![ed.level, positions],
+        )
+        .unwrap();
+}
+
+/// Pages SQLite has fetched from its cache since the last call.
+fn pages_fetched(ed: &Editor) -> i32 {
+    let (mut now, mut high) = (0, 0);
+    // SAFETY: the handle lives as long as the model, and the call only reads its counters
+    unsafe {
+        rusqlite::ffi::sqlite3_db_status(
+            ed.model.sql().handle(),
+            rusqlite::ffi::SQLITE_DBSTATUS_CACHE_HIT,
+            &mut now,
+            &mut high,
+            1,
+        );
+    }
+    now
+}
+
+#[test]
+fn the_bounds_of_large_meshes_are_read_without_their_blobs() {
+    let ed = Editor::new_in_memory().unwrap();
+    // 2.4 MB each: some 600 pages
+    for k in 0..3 {
+        add_mesh(&ed, 500_000.0 + f64::from(k), 5_800_000.0, 100_000);
+    }
+    pages_fetched(&ed);
+    let bounds = crate::scene_origin::plan_bounds(&ed.model).unwrap();
+    let pages = pages_fetched(&ed);
+    assert_eq!(bounds, [[500_000.0, 5_800_000.0], [500_002.0, 5_800_000.0]]);
+    assert!(pages < 300, "{pages} pages");
+}
+
+#[test]
+fn the_slab_thickness_grip_of_a_far_model_is_in_the_scene() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let slab_type = ed.model.add_slab_type("S grip", &layer).unwrap();
+    let ring = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)].map(|(x, y)| (x + 500_000.0, y + 5_800_000.0));
+    let slab = ed
+        .model
+        .add_slab(&ddc_model::SlabSpec { level, outer: ring.to_vec(), holes: vec![], offset: 0.0, slab_type })
+        .unwrap();
+    ed.reload().unwrap();
+    let grips = crate::edit3d::grips::grips_of(&ed.model, ed.scene_origin(), Target::new(Cat::Slab, slab));
+    assert!(!grips.is_empty());
+    assert!(grips.iter().all(|g| g.pos.x.abs() < 100.0 && g.pos.y.abs() < 100.0 && g.anchor.x.abs() < 100.0));
+}

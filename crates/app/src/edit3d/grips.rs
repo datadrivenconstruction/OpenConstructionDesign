@@ -581,7 +581,7 @@ impl Provider for Builtin {
                 let (cx, cy) = inside_point(&ring);
                 let e = elev(m, lv)? - z0;
                 let top = org.at(cx, cy, (e + off) as f32);
-                let bottom = p3(cx, cy, e + off - type_thickness(m, st));
+                let bottom = org.at(cx, cy, (e + off - type_thickness(m, st)) as f32);
                 out.push(g(Role3::Offset, top, Axis3::Line(Vec3::Z), org.at(cx, cy, (e) as f32)));
                 out.push(g(Role3::Thickness, bottom, Axis3::Line(Vec3::NEG_Z), top));
             }

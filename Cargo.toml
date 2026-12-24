@@ -13,7 +13,7 @@ repository = "https://github.com/datadrivenconstruction/OpenConstructionDesign"
 rust-version = "1.89"
 
 [workspace.dependencies]
-rusqlite = { version = "0.41", features = ["bundled", "hooks", "backup", "fallible_uint"] }
+rusqlite = { version = "0.41", features = ["bundled", "hooks", "backup", "blob", "fallible_uint"] }
 # Instant/SystemTime that also run in the browser build (re-exports std on desktop)
 web-time = "1"
 thiserror = "1"
