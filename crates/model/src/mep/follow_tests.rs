@@ -438,7 +438,7 @@ fn one_plan(kept: bool, change: fn(&mut Model, i64, i64, i64)) -> (Vec<RunSpec>,
     let before = RUN_READS.with(std::cell::Cell::get);
     let torn = with_deferred_follow(|| {
         apply(&mut m, |m| {
-            let shift = |m: &mut Model, c: i64, dx: f64| {
+            let shift = |m: &mut Model, c: i64, dx: f64| -> Result<_, Error> {
                 let mut s = m.component(c)?;
                 s.at.0 += dx;
                 m.mep_update_device(c, &s)
