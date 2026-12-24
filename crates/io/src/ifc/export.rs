@@ -140,11 +140,10 @@ impl Ctx {
     fn point2(&mut self, x: f64, y: f64) -> u32 {
         self.s.add("IFCCARTESIANPOINT", &[reals(&[x, y])])
     }
-    /// Axis and RefDirection are given together or not at all (the schema's rule); left out,
-    /// they are +z and +x.
     fn axis3(&mut self, p: u32, x_dir: Option<u32>) -> u32 {
-        let (z, x) = x_dir.map_or((NONE.to_string(), NONE.to_string()), |x| (r(self.dir_z), r(x)));
-        self.s.add("IFCAXIS2PLACEMENT3D", &[r(p), z, x])
+        let xd = x_dir.map_or(NONE.to_string(), r);
+        self.s
+            .add("IFCAXIS2PLACEMENT3D", &[r(p), r(self.dir_z), xd])
     }
     fn placement(&mut self, rel: Option<u32>, axis: u32) -> u32 {
         let rel = rel.map_or(NONE.to_string(), r);
