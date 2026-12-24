@@ -388,14 +388,12 @@ fn the_recent_commands_never_lie_on_the_mouse_hint() {
             a.chrome.start.open = false;
             crate::click_edit::demo(&mut a.ed, "wall").unwrap();
             a.run("view.3d");
-            ddc_ui::frecency::note("view.style_realistic");
-            ddc_ui::frecency::note("view.3d");
             let ctx = egui::Context::default();
             ddc_ui::theme::install_fonts(&ctx);
-            for _ in 0..12 {
-                a.sbar.recent.hold = true;
-                run(&mut a, &ctx, w, h, 1);
-            }
+            run(&mut a, &ctx, w, h, 2);
+            // the strip shows for a few seconds after a use it has not seen yet
+            ddc_ui::frecency::note("view.style_realistic");
+            run(&mut a, &ctx, w, h, 10);
             let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
             let hint = hint.flatten().expect("the mouse hint is drawn");
             let bar = a.sbar.recent.rect().expect("the recent commands are drawn");
