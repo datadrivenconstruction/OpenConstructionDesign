@@ -1160,6 +1160,8 @@ pub struct Renderer {
     linking: bool,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
+    /// Of the depth programs, for every `Feat`: one layout, so a rebuilt set cannot drift from the first.
+    depth_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
     real_layout: wgpu::PipelineLayout,
     tex: crate::texture_gpu::TextureBank,
@@ -1596,6 +1598,7 @@ impl Renderer {
             linking: false,
             shader,
             main_layout,
+            depth_layout: depth_only,
             real_layout,
             tex,
             tex_seen: 0,
@@ -2169,12 +2172,7 @@ impl Renderer {
 
     /// Every program in use now, compiled for `feat`.
     fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
-        let depth_only = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[&self.frame_bgl],
-            push_constant_ranges: &[],
-        });
-        let ps = depth_programs(&depth_only, &self.shader, feat);
+        let ps = depth_programs(&self.depth_layout, &self.shader, feat);
         let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
             built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
