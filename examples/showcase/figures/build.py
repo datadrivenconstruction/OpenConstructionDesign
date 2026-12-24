@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 # Writes the figure and tree families and a studio project that shows them.
 #   python build.py <path to ddc> [work folder]
 import json, os, shutil, subprocess, sys, tempfile

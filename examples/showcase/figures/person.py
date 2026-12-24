@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 # Clothed adult built from joints and measured cross-sections. The figure faces -y, z is up.
 import numpy as np
 from sdf import (v, unit, sphere, ellipsoid, cone, loft, prism_xz, union, sub, inter, smin, mesh, tube, spline, snap)
