@@ -1646,7 +1646,10 @@ mod tests {
                 let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
                 assert_eq!(log.len(), keys.len());
                 for (t, r, _, elided) in log {
-                    assert!(!elided && r.width() <= w + 0.5, "{}: {t} cut at {w}", lang.code());
+                    // a word wider than the column gives the label the whole row
+                    let long = t.split_whitespace().any(|word| key_natural_w(ui, word) > w);
+                    let room = if long { w + GAP + WIDGET_W } else { w };
+                    assert!(!elided && r.width() <= room + 0.5, "{}: {t} cut at {room}", lang.code());
                 }
             });
         }
