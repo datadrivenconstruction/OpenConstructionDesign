@@ -459,6 +459,20 @@ pub(crate) fn logged(
                 None => None,
             };
             drop(plan_s);
+            let walked: Vec<(&str, i64)> = ["level", "wall", "room", "slab", "opening", "comp", "solid"]
+                .iter()
+                .map(|t| (*t, db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap_or(-1)))
+                .collect();
+            eprintln!("PROBE walked {walked:?}");
+            if let Some(rows) = crate::changes::dirty_after(tracker, since, covered) {
+                let mut by: Vec<(usize, &String)> = rows.iter().map(|(t, ids)| (ids.len(), t)).collect();
+                by.sort_by(|a, b| b.cmp(a));
+                let all: usize = by.iter().map(|x| x.0).sum();
+                by.truncate(6);
+                eprintln!("PROBE dirty {all} full {} {by:?}", plan.is_none());
+            } else {
+                eprintln!("PROBE dirty unknown full {}", plan.is_none());
+            }
             match plan {
                 None => {
                     tally(false);

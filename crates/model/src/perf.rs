@@ -39,7 +39,22 @@ pub struct Span(Option<(&'static str, Instant, bool)>);
 pub fn span(name: &'static str) -> Span {
     let global = ON.load(Ordering::Relaxed);
     let own = SCOPES.load(Ordering::Relaxed) > 0 && OWN.with(|o| o.borrow().is_some());
+    if global && live(name) {
+        probe_line("begin", name, 0.0);
+    }
     Span((global || own).then(|| (name, Instant::now(), global)))
+}
+
+// probe branch only: phases are printed as they end, a test that gives up never reaches the totals
+fn live(name: &str) -> bool {
+    name.starts_with("revise.") || matches!(name, "draft.compile" | "draft.reload" | "model.diff_pages" | "model.atomic" | "model.atomic.commit" | "ai.handler" | "ai.tally")
+}
+
+fn probe_line(what: &str, name: &str, ms: f64) {
+    static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    let at = T0.get_or_init(Instant::now).elapsed().as_secs_f64();
+    let line = format!("PROBE {what} {name} {ms:.0} ms at {at:.1} s on {:?}\n", std::thread::current().id());
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
 }
 
 fn add(acc: &mut Vec<Phase>, name: &'static str, ms: f64) {
@@ -60,6 +75,9 @@ impl Drop for Span {
         let ms = t.elapsed().as_secs_f64() * 1000.0;
         if SCOPES.load(Ordering::Relaxed) > 0 {
             OWN.with(|o| o.borrow_mut().as_mut().map(|v| add(v, name, ms)));
+        }
+        if global && (live(name) || ms >= 1000.0) {
+            probe_line("end", name, ms);
         }
         if global {
             if let Ok(mut acc) = ACC.lock() {

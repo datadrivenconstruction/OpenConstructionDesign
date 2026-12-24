@@ -145,6 +145,18 @@ def report(crate, o, unfinished, timing, out=None):
     return 1 if red else 0
 
 
+def probe_apply(tree):
+    """Prints the phases of the Apply write in the tower test of one tree."""
+    p = os.path.join(tree, "crates", "app", "tests", "e2e_ai_common", "mod.rs")
+    s = open(p, encoding="utf-8").read()
+    a = "    let t = Instant::now();\n    let seq = s.apply(ed).unwrap();\n    let write_ms = t.elapsed().as_millis();\n"
+    assert s.count(a) == 1
+    s = s.replace(a, "    ddc_model::perf::enable(true);\n    let _ = ddc_model::perf::take();\n" + a
+                  + "    for x in ddc_model::perf::take() {\n        eprintln!(\"PROBE write phase {} {:.0} ms x{}\", x.name, x.ms, x.calls);\n    }\n"
+                  + "    ddc_model::perf::enable(false);\n")
+    open(p, "w", encoding="utf-8").write(s)
+
+
 def probe_times():
     """Tower revise (40 to 41) and H01/H11: v2.1.0 and this branch in turns (probe branch only)."""
     import statistics
@@ -152,6 +164,8 @@ def probe_times():
     env_base = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target"))
     subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-base", "6e551e7f"], check=True)
     sides = [("v2.1.0", "../probe-base", env_base), ("repair", ".", dict(os.environ))]
+    for _, tree, _ in sides:
+        probe_apply(tree)
     base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast"]
     tower = ["--test", "e2e_ai_project", "--", "--nocapture", "--exact",
              "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"]
@@ -168,12 +182,14 @@ def probe_times():
             rc = subprocess.run(base + ["--test", target, "--no-run"], cwd=cwd, env=env).returncode
             say(f"PROBE built {name} {target} exit {rc}")
     got = {}
-    for label, args, rounds in (("tower", tower, 5), ("h01", h01, 3)):
+    for label, args, rounds in (("tower", tower, 2),):
         for i in range(rounds):
             for name, cwd, env in sides:
                 began = time.time()
                 p = subprocess.run(base + args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 log.write(p.stdout)
+                for line in re.findall(rb"PROBE (?:write phase|phase|settle from|owed|turn|revise_project)[^\r\n]*|apply timing[^\r\n]*", p.stdout):
+                    say(f"PROBE {name} {i + 1} | " + line.decode(errors="replace")[:200])
                 secs = time.time() - began
                 turns = re.findall(rb"PROBE turn (?:idle true|done true) after (\d+) ms", p.stdout)
                 revise = int(turns[-1]) / 1000 if label == "tower" and len(turns) >= 2 else None
