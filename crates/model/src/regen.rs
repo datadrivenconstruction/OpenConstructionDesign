@@ -298,9 +298,9 @@ pub(crate) struct Index {
     head: Option<u64>,
     /// This transaction's regeneration succeeded: `promote` after commit makes the index valid.
     fresh: bool,
-    /// Operations leave the recompute to `Model::settle_derived` (`Model::hold_derived`).
     /// The last journal number before the held operations.
     pub(crate) held_after: Option<i64>,
+    /// Operations leave the recompute to `Model::settle_derived` (`Model::hold_derived`).
     pub(crate) held: bool,
     /// An operation skipped its recompute while held: the next recompute covers its rows.
     pub(crate) owed: bool,
