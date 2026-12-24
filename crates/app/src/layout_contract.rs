@@ -8649,3 +8649,25 @@ fn render_labels_never_break_inside_a_word() {
         }
     }
 }
+
+/// The coordination window and the load case list keep their controls inside.
+#[test]
+fn coordination_and_load_case_windows_keep_the_contract() {
+    for lang in [Lang::En, Lang::De, Lang::Ru] {
+        crate::with_test_locale(lang, || {
+            let mut app = app_in(lang);
+            let mut win = crate::links_ui::coord::window::Win::default();
+            win.open = true;
+            let p = probe("coordination", |ctx| crate::links_ui::coord::window::frame(&mut app, &mut win, None, ctx));
+            assert_contract(&format!("coordination {lang:?}"), &p, false);
+
+            let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut app.ed.model, 2).unwrap();
+            app.ed.reload().unwrap();
+            app.ed.set_level(made.levels[0]);
+            crate::loads_ui::demo(&mut app.ed, "window").unwrap();
+            let p = probe("loads.cases", |ctx| crate::loads_ui::window(ctx, &app.sh.cat, &mut app.ed));
+            assert!(p.text.iter().any(|t| t == "Facade"), "{lang:?}: the cases are listed: {:?}", p.text);
+            assert_contract(&format!("load cases {lang:?}"), &p, false);
+        });
+    }
+}

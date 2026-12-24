@@ -165,7 +165,11 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
         };
         let _ = tx.send(run());
     };
-    match std::thread::Builder::new().spawn(work) {
+    let failed = tx.clone();
+    let lost = move |why| {
+        let _ = failed.send(Err(why));
+    };
+    match crate::jobs::spawn_guarded("coordination", work, lost) {
         Ok(_) => {
             w.msg.clear();
             w.job = Some(Job { test: name, rx, stop, at, since: Instant::now() });
