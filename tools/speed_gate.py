@@ -76,6 +76,18 @@ def judge(row, limit=SPREAD):
     return ("RED" if c / b - 1 > LIMIT else "ok"), b, c, s
 
 
+def idle_status(row, status, b, c):
+    """Without input a build may never end: what the release does as well is no regression."""
+    done = {side: sum(v is not None for v in row[side]) / len(row[side]) for side in ("base", "cand")}
+    if b is None and row.get("release_never"):
+        if c is not None:
+            return "ok (the release never completes)"
+        return "not conclusive (neither completes without input)" if row.get("cand_never") else status
+    if status.startswith("RED (no candidate") and row.get("release_never") and done["cand"] >= done["base"]:
+        return "not conclusive (the release completes as rarely)"
+    return status
+
+
 def table(rows):
     out = ["| row | release | candidate | change | release spread | verdict |", "|---|---|---|---|---|---|"]
     red, unsure, broken, why = [], [], [], []
@@ -83,9 +95,8 @@ def table(rows):
         status, b, c, s = judge(row, REPORT_ONLY.get(name, SPREAD))
         if name in REPORT_ONLY and (s is None or status.startswith("not conclusive")):
             status = "report only"
-        if name == IDLE_ROWS[0][0] and b is None and row.get("release_never"):
-            status = ("ok (the release never completes)" if c is not None
-                      else "not conclusive (neither completes without input)")
+        if name == IDLE_ROWS[0][0]:
+            status = idle_status(row, status, b, c)
         if name in MUST_HAVE_RELEASE and status.startswith("not conclusive (no release"):
             status = "MEASUREMENT BROKEN (no release value)"
         num = lambda v: "-" if v is None else f"{v:.2f}"
@@ -155,7 +166,8 @@ def named(rows, names, errors=()):
             row["error"] = "; ".join(list(errors)[-2:]) or "no value in the output"
             row["machine"] = any(machine_fault(e) or (e.startswith("base") and re.search(MEMORY, e, re.I))
                                  for e in errors)
-        row["release_never"] = any(e.startswith("base") and "was not complete" in e for e in errors)
+        for side, key in (("base", "release_never"), ("cand", "cand_never")):
+            row[key] = any(e.startswith(side) and "was not complete" in e for e in errors)
         out[title] = row
     return out
 

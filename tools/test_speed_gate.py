@@ -82,8 +82,14 @@ class Verdict(unittest.TestCase):
         never = ["base run 1: the 3D picture was not complete without input (13 chunks queued)"]
         rows = sg.named({"idle": row([None] * 5, [15] * 5)}, sg.IDLE_ROWS, never)
         self.assertIn("ok (the release never completes)", sg.table(rows)[0])
-        rows = sg.named({}, sg.IDLE_ROWS, never)
-        self.assertEqual(sg.table(rows)[2], [name])
+        cand = "cand run 1: the 3D picture was not complete without input (13 chunks queued)"
+        rows = sg.named({}, sg.IDLE_ROWS, never + [cand])
+        self.assertIn("neither completes", sg.table(rows)[0])
+        rows = sg.named({}, sg.IDLE_ROWS, never + ["cand run 1: build failed: error"])
+        self.assertNotIn("neither completes", sg.table(rows)[0])
+        flaky = [15, 15] + [None] * 3
+        rows = sg.named({"idle": row(flaky, flaky)}, sg.IDLE_ROWS, never)
+        self.assertEqual(sg.table(rows)[1:3], ([], [name]))
         rows = sg.named({"idle": row([15] * 5, [None] * 5)}, sg.IDLE_ROWS, ["cand run 1: was not complete"])
         self.assertEqual(sg.table(rows)[1], [name])
 

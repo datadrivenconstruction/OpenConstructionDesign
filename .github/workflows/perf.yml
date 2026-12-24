@@ -497,6 +497,8 @@ jobs:
         run: |
           mkdir -p out speed-cache/bin
           if [ -x "speed-cache/bin/$PART" ]; then cp "speed-cache/bin/$PART" out/; exit 0; fi
+          set -o pipefail
+          {
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
           python3 tools/speed_gate.py patch "../speed-$SIDE"
@@ -505,7 +507,8 @@ jobs:
             (export CARGO_TARGET_DIR="$PWD/target-$SIDE"; cd "../speed-$SIDE" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
             cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "out/$PART"
           }
-          build 2> >(tee "out/build-$SIDE-$PART.log" >&2)
+          build
+          } 2>&1 | tee "out/build-$SIDE-$PART.log"
           if [ "$SIDE" = base ]; then cp "out/$PART" speed-cache/bin/; fi
       - name: keep the release's test program
         if: ${{ always() && matrix.side == 'base' && steps.kept.outputs.cache-hit != 'true' && hashFiles('speed-cache/bin/**') != '' }}
