@@ -652,3 +652,43 @@ fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
         assert_eq!(bent_count(&m, K_GLASS), flagged, "{material}");
     }
 }
+
+#[test]
+fn fittings_and_machine_parts_are_not_frame_members() {
+    let square = |h: f64| Section::polygon(vec![v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)]);
+    // a post and a bar stopping 20 mm short of it: a node missed by a member, nothing for a pin
+    let miss = |len: f64, half: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut bar = beam(l, 0.02, 0.0, len, "S355");
+        bar.form = Form::Extrusion { profile: square(half), start: 0.0, end: len };
+        m.add_solid(&bar).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(miss(3.0, 0.02), 1, "a bracing bar");
+    assert_eq!(miss(0.3, 0.008), 0, "a pin");
+    assert_eq!(miss(3.0, 0.004), 0, "a weld bead");
+    // a triangular bead turned round a tube is no rolled section
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let bead = Section::polygon(vec![v2(0.0, 0.0), v2(0.012, 0.0), v2(0.0, 0.012)]);
+    let form = Form::Revolve {
+        profile: bead,
+        axis_o: v2(-0.2, 0.0),
+        axis_d: v2(0.0, 1.0),
+        start: 0.0,
+        end: 2.0 * std::f64::consts::PI,
+    };
+    m.add_solid(&solid(l, "S355", form)).unwrap();
+    assert_eq!(left_over(&m, &[K_BENT, K_RADIUS]), Vec::<String>::new());
+}
+
+#[test]
+fn a_thin_fitting_is_buildable_and_a_thin_building_part_is_not() {
+    let mk = |size: f64, thick: f64| one(|i| i.parts.push(part(1, [0.0, 0.0, 0.0, size, size, thick], thick)));
+    assert_eq!(count(&mk(0.08, 0.0015), K_TINY), 0, "a circlip");
+    assert_eq!(count(&mk(0.7, 0.001), K_TINY), 0, "a gasket");
+    assert_eq!(count(&mk(0.08, 0.0002), K_TINY), 1, "thinner than any stock");
+    assert_eq!(count(&mk(2.0, 0.003), K_TINY), 1, "a building part");
+}
