@@ -95,6 +95,42 @@ impl Win {
         assert!(self.a.plan.welcome, "{:?}: the card stays", self.size);
     }
 
+    /// The centre of a text painted inside the start card.
+    fn on_card_text(&self, text: &str) -> Option<Pos2> {
+        fn walk(s: &egui::Shape, text: &str) -> Option<Rect> {
+            match s {
+                egui::Shape::Vec(v) => v.iter().find_map(|s| walk(s, text)),
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect()),
+                _ => None,
+            }
+        }
+        let card = self.card();
+        self.shapes.iter().filter_map(|s| walk(s, text)).map(|r| r.center()).find(|c| card.contains(*c))
+    }
+
+    /// Clicks the card drawn by itself over `area`; returns the commands it asked for.
+    fn click_card_alone(&mut self, at: Pos2, area: Rect) -> Vec<String> {
+        let mut fired = vec![];
+        let b = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [vec![], vec![Event::PointerMoved(at)], vec![b(true)], vec![b(false)], vec![]] {
+            self.t += 0.1;
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+                time: Some(self.t),
+                events,
+                ..Default::default()
+            };
+            let a = &mut self.a;
+            let _ = self.ctx.run(input, |c| a.welcome(c, area, &mut fired));
+        }
+        fired
+    }
+
     fn card(&self) -> Rect {
         self.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.welcome"))).expect("the card was drawn")
     }
@@ -193,13 +229,46 @@ fn a_wall_tool_picked_with_the_pointer_hides_the_card() {
 
 #[test]
 fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
-    let mut w = Win::new((1280.0, 800.0));
-    let label = w.a.sh.cat.t("empty.props.action");
-    let r = w.find(&label).unwrap_or_else(|| panic!("no {label} in {:?}", w.named));
-    w.click(r.center());
-    // the rects before and after tell a moved button from a covered one
-    assert_eq!(w.a.active_command(), Some("arch.wall"), "clicked {r:?}, on {:?}, card {:?}, {:?}", w.ctx.layer_id_at(r.center()), w.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.welcome"))), w.find(&label));
-    w.assert_draws("draw wall button");
+    for size in SIZES {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar] {
+            let mut w = Win::new(size);
+            w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+            w.idle();
+            let label = w.a.sh.cat.t("empty.props.action");
+            let r = w.find(&label).unwrap_or_else(|| panic!("{size:?} {lang:?}: no {label} in {:?}", w.named));
+            // whole above the status bar: a half-hidden button is not clicked
+            assert!(r.bottom() < size.1 - 30.0, "{size:?} {lang:?}: {r:?} is below the panel");
+            w.click(r.center());
+            assert_eq!(w.a.active_command(), Some("arch.wall"), "{size:?} {lang:?}: clicked {r:?}, on {:?}", w.ctx.layer_id_at(r.center()));
+            w.assert_draws("draw wall button");
+        }
+    }
+}
+
+/// Every button of the start card is on top in the real window and takes its click.
+#[test]
+fn every_button_of_the_start_card_is_on_top_and_clickable() {
+    let card = egui::Id::new("ddc.welcome");
+    let keys = ["start.new", "start.open", "welcome.import", "welcome.tutorial", "welcome.wall", "Short.ifc"];
+    for size in SIZES {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar] {
+            for key in keys {
+                let mut w = Win::new(size);
+                w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+                w.a.prefs.recent = vec![["p", "Short.ifc"].join(std::path::MAIN_SEPARATOR_STR)];
+                w.idle();
+                // the last one is a recent file row, named by its file
+                let text = if key.ends_with(".ifc") { key.to_string() } else { w.a.sh.cat.t(key) };
+                let at = w.on_card_text(&text).unwrap_or_else(|| panic!("{size:?} {lang:?}: no {text:?} on the card"));
+                let top = w.ctx.layer_id_at(at).map(|l| l.id);
+                assert_eq!(top, Some(card), "{size:?} {lang:?} {key}: covered at {at:?}");
+                // the card's own frame, with what it asks to run: no file dialog opens here
+                let area = crate::view_cmds::shown_rects().0.expect("the plan was drawn");
+                let fired = w.click_card_alone(at, area);
+                assert!(w.a.welcome_closed && fired.len() == 1, "{size:?} {lang:?} {key}: {at:?} fired {fired:?}");
+            }
+        }
+    }
 }
 
 #[test]
