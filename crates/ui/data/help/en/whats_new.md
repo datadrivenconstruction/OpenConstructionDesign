@@ -1,6 +1,8 @@
 # What's new
 
 ## 2.1.1
+- Check sizes from 2.0.7 to 2.1.0: Members, foundations and reinforcement sized with these versions could come out too small. The update changes nothing in your project: delete the old foundations and reinforcement, run the three sizings again and have an engineer check the result.
+- Typed numbers: In languages that write 1.234,5, a typed 1.200 mm could be stored as 1.2 mm; it is now 1200. Values saved earlier stay as they are, so check sizes typed this way.
 - First start: Choose how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. My setup brings back your own panels and mouse.
 - Mouse and panels: In the standard navigation the left button selects, the middle one pans, Shift with it orbits; the old scheme stays in the settings. The project browser and properties dock at a side, at the bottom or float.
 - Editing by hand: Dimensions, tags, level marks and grips are moved by hand, with keys and a menu. A project with a dimension edited this way needs 2.1.1 or newer.

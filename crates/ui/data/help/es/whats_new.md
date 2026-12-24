@@ -1,6 +1,8 @@
 # Novedades
 
 ## 2.1.1
+- Revise lo dimensionado con 2.0.7 a 2.1.0: Los elementos, cimentaciones y armaduras dimensionados con esas versiones podían quedar demasiado pequeños. La actualización no cambia nada en su proyecto: borre las cimentaciones y armaduras antiguas, repita los tres cálculos y haga revisar el resultado por un ingeniero.
+- Números escritos: Un 1.200 mm escrito a mano podía guardarse como 1,2 mm; ahora es 1200. Los valores guardados antes no cambian, así que revise las medidas escritas de este modo.
 - Primer inicio: Elija cómo quiere trabajar: Con IA, BIM a mano, 3D sencillo o Dibujo 2D. Mi configuración recupera sus propios paneles y el ratón.
 - Ratón y paneles: En la navegación estándar el botón izquierdo selecciona, el central desplaza y con Mayús orbita; el esquema antiguo sigue en los ajustes. El navegador de proyecto y las propiedades se acoplan a un lado o abajo, o quedan flotantes.
 - Edición a mano: Las cotas, etiquetas, marcas de nivel y pinzamientos se mueven a mano, con teclas y menú. Un proyecto con una cota editada así necesita la versión 2.1.1 o posterior.

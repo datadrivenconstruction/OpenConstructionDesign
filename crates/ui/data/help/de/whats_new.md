@@ -1,6 +1,8 @@
 # Neuigkeiten
 
 ## 2.1.1
+- Bemessungen aus 2.0.7 bis 2.1.0 prüfen: Damit bemessene Bauteile, Fundamente und Bewehrung konnten zu klein ausfallen. Das Update ändert im Projekt nichts: Löschen Sie alte Fundamente und Bewehrung, führen Sie die drei Bemessungen neu aus und lassen Sie das Ergebnis von einem Ingenieur prüfen.
+- Eingetippte Zahlen: Ein eingetipptes 1.200 mm konnte als 1,2 mm gespeichert werden; jetzt sind es 1200. Früher gespeicherte Werte bleiben unverändert, prüfen Sie daher so eingegebene Maße.
 - Erster Start: Wählen Sie, wie Sie arbeiten möchten: Mit KI, BIM von Hand, Einfaches 3D oder 2D-Zeichnen. Meine Einrichtung bringt Ihre eigenen Fenster und die Maus zurück.
 - Maus und Fenster: In der Standardnavigation wählt die linke Taste aus, die mittlere verschiebt, mit Umschalt dreht sie; das alte Schema bleibt in den Einstellungen. Projektbrowser und Eigenschaften lassen sich seitlich oder unten andocken oder schwebend zeigen.
 - Bearbeiten von Hand: Maße, Beschriftungen, Höhenmarken und Griffe werden von Hand verschoben, mit Tasten und Menü. Ein Projekt mit einem so bearbeiteten Maß braucht 2.1.1 oder neuer.
