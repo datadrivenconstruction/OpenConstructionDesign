@@ -30,7 +30,7 @@ pub fn finish_rgb(material: &str) -> Option<[u8; 3]> {
     } else if has(&["cladding", "\u{43e}\u{431}\u{43b}\u{438}\u{446}\u{43e}\u{432}"]) {
         [0x6e, 0x73, 0x7a]
     } else if has(&["roofing", "membrane", "\u{43a}\u{440}\u{43e}\u{432}\u{43b}", "\u{43c}\u{435}\u{43c}\u{431}\u{440}\u{430}\u{43d}"]) {
-        [0x8a, 0x8e, 0x95]
+        [0x5c, 0x5f, 0x64]
     } else if has(&["timber", "wood", "\u{434}\u{435}\u{440}\u{435}\u{432}"]) {
         [0xa8, 0x7c, 0x55]
     } else {
