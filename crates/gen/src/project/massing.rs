@@ -485,6 +485,9 @@ fn joined(
             fit_added(spec, &mut s, i);
         }
         inner_joints(&mut s.layout);
+        if k == 0 {
+            super::fire::open_joined_ends(spec, &mut s);
+        }
         s.layout.slab = outline.clone();
         if let Some(h) = &court {
             s.layout.slab_holes.push(h.clone());
