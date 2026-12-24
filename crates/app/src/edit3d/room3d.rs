@@ -138,6 +138,24 @@ mod tests {
         assert_eq!(seps(&ed, level).len(), 1);
     }
 
+    #[test]
+    fn rooms_in_3d_switches_the_view_without_a_model_edit() {
+        let mut ed = boxed_room();
+        let level = ed.level;
+        ed.model.add_room_sep(&ddc_model::SepSpec { level, a: (4.0, 0.0), b: (4.0, 4.0) }).unwrap();
+        ed.reload().unwrap();
+        let mut cache = super::super::scene3d::Cache::default();
+        let mut count = |ed: &mut Editor, on: bool| {
+            ed.rooms3d_pref = on;
+            let (scene, _) = super::super::scene3d::compose_with(ed, &mut cache);
+            let drawn = |rgb| scene.meshes.iter().filter(|m| m.tag == volume_tag(rgb)).count();
+            (drawn(ROOM_RGB) > 0, drawn(SEP_RGB) > 0)
+        };
+        assert_eq!(count(&mut ed, false), (false, false));
+        assert_eq!(count(&mut ed, true), (true, true));
+        assert_eq!(count(&mut ed, false), (false, false));
+    }
+
     /// A room with a separator across it and a shaft: the drawn bodies that stand for a space.
     fn volumes() -> Vec<Part> {
         let mut ed = boxed_room();

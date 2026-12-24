@@ -334,8 +334,9 @@ pub fn parts(ed: &Editor, level: i64, drawn: bool, pick_only: bool) -> Vec<(Part
 /// Part builds kept between frames (lives in `Edit3d`).
 #[derive(Default)]
 pub struct Cache {
-    /// (active level, its elevation): a different one means rebuild everything (numbers and z are baked into the meshes).
-    key: Option<(i64, [u64; 3])>,
+    /// (active level, its elevation, view settings the providers read): a different one means
+    /// rebuild everything (numbers and z are baked into the meshes).
+    key: Option<(i64, [u64; 3], bool, u64)>,
     head: Option<u64>,
     /// (provider, level) to part meshes and their bounds.
     parts: HashMap<(&'static str, i64), Vec<(Arc<SceneMesh>, Aabb, Target)>>,
@@ -496,7 +497,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
         c.at.retain(|k, _| k.0 != "mesh");
     }
     let ed: &Editor = ed;
-    let key = (ed.level, ed.scene_origin().key());
+    let key = (ed.level, ed.scene_origin().key(), ed.rooms3d_pref, ed.detail.nosing.to_bits());
     if c.key != Some(key) || c.targets.len() > (crate::scene_ids::SPAN / 2) as usize {
         c.slot.clear();
         c.slot_epoch += 1;

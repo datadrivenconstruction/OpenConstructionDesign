@@ -58,12 +58,13 @@ fn outside_the_scene(t: &str) -> bool {
 pub fn key(ed: &Editor) -> Result<u64, String> {
     let err = |e: &dyn std::fmt::Display| e.to_string();
     let head = format!(
-        "{}|{}|{}|{}|{}|{}",
+        "{}|{}|{}|{}|{}|{}|{}",
         ed.model.content_hash().map_err(|e| err(&e))?,
         ed.level,
         ed.elevation.to_bits(),
         ed.scene_one_level,
         ed.big.plants_fine,
+        ed.rooms3d_pref,
         build_mark(),
     );
     let mut h = viewfile::sum64(head.as_bytes());
@@ -334,13 +335,13 @@ impl Drop for Writing {
 /// again.
 pub fn stamp(ed: &Editor) -> Stamp {
     let path = ed.project.path().map(Path::to_path_buf);
-    (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, path)
+    (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, ed.rooms3d_pref, path)
 }
 
 /// A cached scene waiting for the first 3D frame, with its stamp.
 pub type Opening = (Stamp, Scene, Vec<Target>);
-/// Revision, level, elevation, one level or all, plant detail, project file.
-pub type Stamp = (u64, i64, u64, bool, bool, Option<PathBuf>);
+/// Revision, level, elevation, one level or all, plant detail, rooms in 3D, project file.
+pub type Stamp = (u64, i64, u64, bool, bool, bool, Option<PathBuf>);
 
 /// The first picture of an opening.
 pub struct First {
