@@ -44,14 +44,17 @@ shell.
 
 Press **Ctrl+J** and say what you need. The answer is a draft in your model, not a block of text.
 
+**A recorded run.** The office sample with version 2.1.0 and a cloud model:
+
 <table>
-<tr><td width="118" valign="top"><b>You type</b></td><td><i>Two-storey house, 120 m², three bedrooms</i></td></tr>
-<tr><td width="118" valign="top"><b>The agent does</b></td><td>Reads the model, plans the change and shows it in green on the plan and in 3D.</td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td><i>Furnish offices 202, 203, 204 and 207 on Level 2: desks with chairs along the windows and a cabinet in each room, clear of the doors. Everything is decided, do not ask questions.</i></td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>Reads the model, plans 12 components and shows them in green on the plan.</td></tr>
+<tr><td width="118" valign="top"><b>Time</b></td><td><b>55 s</b> from Enter to the finished draft. Earlier tries with other requests are not shown.</td></tr>
 <tr><td width="118" valign="top"><b>You decide</b></td><td><b>Apply</b> or <b>Reject</b>. Apply is one undo step; until then the model stays as it was.</td></tr>
-<tr><td width="118" valign="top"><b>You get</b></td><td>Walls, rooms, doors and quantities you can edit by hand, and IFC, PDF or XLSX files.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>Desks, chairs and storage units in the model, which you can move and edit by hand.</td></tr>
 </table>
 
-<!-- RUN editor: waiting for the recorded run (request, seconds, picture) -->
+<p align="center"><img src="docs/images/readme/story/step-preview-office.webp" alt="The draft: 12 new components in green on the Level 2 plan, with the buttons Apply and Reject and the note that the model is unchanged" width="415"> <img src="docs/images/readme/story/step-apply-office.webp" alt="After Apply: the furniture is part of the plan, and the assistant panel shows 12 applied changes and an Undo button" width="415"></p>
 
 Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assistant.md).
 
@@ -79,12 +82,14 @@ ddc tool serve --project house.ddc --out house2.ddc --port 47622 --token-file to
 program instead of opening an address gets the command `ddc mcp stdio`.
 
 With the editor open, the work arrives as a draft for **Apply**. Without a window it is saved to
-`--out`, and your input file is not touched. The server listens on `127.0.0.1` only.
+`--out` when the server's standard input closes: in a Windows terminal press **Ctrl+Z**, then
+**Enter**; from a script, close the pipe. Finish this way to keep the work. Your input file is not
+touched. The server listens on `127.0.0.1` only.
 
-**A recorded run.** A command line agent, connected to the office sample:
+**A recorded run.** A command line agent, connected to the office sample, with version 2.1.0:
 
 <table>
-<tr><td width="118" valign="top"><b>You type</b></td><td><i>Prepare the door package: number the rooms level by level, mark every door and window, set a 30 minute fire rating on the doors into the stair rooms, and put a door schedule on a new A3 sheet with the Level 2 plan beside it.</i></td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td><i>Prepare the door package: number the rooms level by level, mark every door and window, set a 30 minute fire rating on the doors into the stair rooms, and put a door schedule on a new A3 sheet with the Level 2 plan beside it.</i> (shortened, full text below)</td></tr>
 <tr><td width="118" valign="top"><b>The agent does</b></td><td>80 tool calls: it reads the model, numbers the rooms, tags doors and windows, sets the ratings, builds the schedule and lays out the sheet.</td></tr>
 <tr><td width="118" valign="top"><b>Time</b></td><td><b>149 s</b> on the first try, from starting the agent to its last word. The project was already loaded.</td></tr>
 <tr><td width="118" valign="top"><b>You get</b></td><td>Marks and ratings in the model, and sheet <b>A-10 Door schedule</b>.</td></tr>
@@ -135,10 +140,11 @@ $ ddc check portal.ddc
 0 errors, 0 warnings, 0 notes in portal.ddc
 ```
 
-**A recorded run.** The same agent on the same office, this time with files and the `ddc` command only:
+**A recorded run.** The same agent on the same office, this time with files and the `ddc` command
+only, also with version 2.1.0. It is the second run, with a more exact request than the first:
 
 <table>
-<tr><td width="118" valign="top"><b>You type</b></td><td><i>Add a steel entrance canopy by the entrance door: columns on base plates with bolts, beams, purlins and a roof deck with a slight fall. Anchors reach at least 150 mm into the footings and 80 mm into the wall.</i></td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td><i>Add a steel entrance canopy by the entrance door: columns on base plates with bolts, beams, purlins and a roof deck with a slight fall. Anchors reach at least 150 mm into the footings and 80 mm into the wall.</i> (shortened, full text below)</td></tr>
 <tr><td width="118" valign="top"><b>The agent does</b></td><td>Writes <code>canopy.lua</code>, runs it, reads what <code>ddc check</code> reports and repairs, in 4 rounds. Then it cuts the anchor holes with <code>ddc tool</code>.</td></tr>
 <tr><td width="118" valign="top"><b>Time</b></td><td><b>650 s</b>, from starting the agent to its last word. The request came with a short hint sheet on the Lua functions.</td></tr>
 <tr><td width="118" valign="top"><b>You get</b></td><td>The canopy in the <code>.ddc</code> model, and a script you can keep, change and run again.</td></tr>
@@ -166,7 +172,7 @@ $ ddc check portal.ddc
 <summary><b>Single tools from the command line, and Python</b></summary>
 <br>
 
-Every tool of the catalog also runs as one command. Save this as `walls.json`:
+Tools of the catalog also run as single commands. Save this as `walls.json`:
 
 ```json
 { "cat": "wall", "level": "Level 1", "title": "Four walls", "items": [
@@ -412,8 +418,7 @@ is useful to you, a star helps others find it.
 ## Security
 
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in public issues.
-The AI sees tool results marked as untrusted data, and an allow-list says which hosts the editor
-may call.
+The AI sees tool results marked as untrusted data.
 
 ## Licence
 
