@@ -93,7 +93,7 @@ pub(super) fn level_named(c: &Core, s: &str) -> Result<i64, String> {
         .ok_or_else(|| {
             CmdError::wire(
                 ErrorCode::NotFound,
-                format!("no level {}: see list_levels, or plan it with create_level", fmt::text(t)),
+                format!("no level {}: see list_levels, or plan it with create_level {{\"title\": \"Add level\", \"name\": \"Roof\", \"elevation\": 3.0}}", fmt::text(t)),
             )
         })
 }
