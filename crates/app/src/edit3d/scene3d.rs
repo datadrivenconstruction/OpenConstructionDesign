@@ -361,12 +361,16 @@ pub struct Cache {
 }
 
 impl Cache {
-    /// Takes over what was composed on a copy of the model at its change `head`; the window's
-    /// feed of instanced meshes stays.
-    pub(crate) fn adopt(&mut self, built: Cache, head: u64) {
-        let (inst, epoch) = (std::mem::take(&mut self.inst), self.slot_epoch);
+    /// Takes over what was composed on a copy of the model at its change `head`, the feed of
+    /// instanced meshes with it: its groups are what the composed parts leave out.
+    pub(crate) fn adopt(&mut self, mut built: Cache, head: u64) {
+        // a reload asked for meanwhile is still owed
+        if self.inst.owes_reload() {
+            built.inst.invalidate();
+        }
+        let epoch = self.slot_epoch;
         *self = built;
-        (self.inst, self.slot_epoch, self.head) = (inst, epoch + 1, Some(head));
+        (self.slot_epoch, self.head) = (epoch + 1, Some(head));
     }
 
     /// The part of another level the ray hits first (scene frame of the build): ray parameter,

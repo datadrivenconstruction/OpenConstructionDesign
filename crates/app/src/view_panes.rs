@@ -843,8 +843,14 @@ fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &m
             // the editor's tools and work plane lent for the frame
             let mut v = cx.panes.cam(k, cx.view);
             v.nav.style = cx.panes.panes[i].style;
+            // the same scene, so the same word about it
+            v.nav.stale = cx.view.nav.stale;
+            if v.nav.stale.is_some() {
+                v.nav.labels = cx.view.nav.labels.clone();
+            }
             std::mem::swap(&mut v.e3, &mut cx.view.e3);
             crate::edit3d::show(ui, &mut v, cx.scene, cx.ed);
+            cx.view.nav.rebuild |= std::mem::take(&mut v.nav.rebuild);
             std::mem::swap(&mut v.e3, &mut cx.view.e3);
             cx.panes.cams[k] = Some(v);
         }

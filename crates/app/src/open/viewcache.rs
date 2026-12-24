@@ -634,7 +634,20 @@ fn build(copy: ddc_model::WorkerCopy, s: Snap, c: &Progress) -> Option<Built> {
         ed.compose_delay = s.delay;
     }
     let mut cache = scene3d::Cache::default();
-    let (scene, targets) = ddc_geom::cancel::scope(&c.token(), || scene3d::compose_with(&mut ed, &mut cache));
+    // as the window composes: repeated meshes as instances, which the adopted cache carries
+    cache.inst.enable();
+    let (scene, targets) = ddc_geom::cancel::scope(&c.token(), || {
+        let mut out = scene3d::compose_with(&mut ed, &mut cache);
+        // those of a large model come from a reader of their own
+        while cache.inst.loading() && !c.is_cancelled() {
+            if cache.inst.poll() {
+                out = scene3d::compose_with(&mut ed, &mut cache);
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+        out
+    });
     // a stopped kernel loop gives half a scene
     (!c.is_cancelled()).then(|| Built { big: std::mem::take(&mut ed.big), cache, scene, targets })
 }
@@ -662,13 +675,15 @@ pub struct Warm {
     tried: u64,
     /// Stopped and nothing is waiting: the next edit starts a build again.
     pub(crate) halted: bool,
+    /// Stopped with an edit the picture does not show: said on it until a build is done.
+    behind: bool,
     /// Triangles below which an edit composes on the window.
     pub(crate) in_place: usize,
 }
 
 impl Warm {
     pub fn new(stamp: Stamp, head: u64, scene: Scene, targets: Vec<Target>) -> Self {
-        Warm { stamp, head, scene, targets, building: None, tried: head, halted: false, in_place: IN_PLACE }
+        Warm { stamp, head, scene, targets, building: None, tried: head, halted: false, behind: false, in_place: IN_PLACE }
     }
 
     /// Only the caches and the composed scene are wanted, another picture stays on screen:
@@ -686,6 +701,16 @@ impl Warm {
     /// or stopped again, the picture stays until the next edit. The window never composes it.
     fn stopped(&mut self, head: u64) {
         (self.halted, self.tried) = (head == self.tried, head);
+        self.behind |= self.halted && head != self.head;
+    }
+
+    /// The picture no longer matches the model; `true` when a build can be asked for.
+    pub fn stale(&self) -> Option<bool> {
+        self.behind.then_some(self.halted)
+    }
+
+    pub fn rebuild(&mut self) {
+        self.halted = false;
     }
 
     pub fn view(&self) -> Option<JobView> {
@@ -1288,6 +1313,37 @@ mod tests {
             }
         };
         let edit = |a: &mut EditorApp| assert!(crate::shell::panels::edit_walls(&mut a.ed, &walls[..1], None, Some(4.0)));
+        // a click on the line's button, through the whole window
+        let press = |a: &mut EditorApp| {
+            a.chrome.start.open = false;
+            a.chrome.onboard.quiet = true;
+            let ctx = egui::Context::default();
+            let mut at = 0.0;
+            let mut run = |a: &mut EditorApp, events| {
+                at += 0.1;
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+                    time: Some(at),
+                    events,
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |c| a.ui(c, None));
+            };
+            for _ in 0..4 {
+                run(a, vec![]);
+            }
+            let pos = a.view.nav.stale_button.expect("no button on the line").center();
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            run(a, vec![egui::Event::PointerMoved(pos)]);
+            run(a, vec![button(true)]);
+            run(a, vec![button(false)]);
+            run(a, vec![]);
+        };
         let running = |a: &EditorApp| a.warm.as_ref().is_some_and(|w| w.view().is_some());
         let cancel = |a: &EditorApp| a.warm.as_ref().expect("no build").cancel();
         // the cached picture of a large model, its build running
@@ -1312,6 +1368,7 @@ mod tests {
         until(&mut b, &|a| !running(a));
         // the next build is a visible one again
         until(&mut b, &running);
+        assert_eq!(b.view.nav.stale, None, "said before the second cancel");
         until(&mut b, &|a| a.warm.is_none());
         assert_ne!(wall(&b), before, "the edit is lost");
         drop(b);
@@ -1331,9 +1388,15 @@ mod tests {
         cancel(&b);
         until(&mut b, &|a| a.warm.as_ref().is_some_and(|w| w.halted));
         assert!(wall(&b) == before);
-        assert!(crate::shell::panels::edit_walls(&mut b.ed, &walls[..1], None, Some(4.5)));
+        frame(&mut b);
+        assert_eq!(b.view.nav.stale, Some(true), "an old picture without a word");
+        press(&mut b);
+        assert!(running(&b), "the button started nothing");
+        assert_eq!(b.view.nav.stale, Some(false), "the line left before the build was done");
         until(&mut b, &|a| a.warm.is_none());
-        assert_ne!(wall(&b), before, "the edits are lost");
+        frame(&mut b);
+        assert_eq!(b.view.nav.stale, None, "the line stayed");
+        assert_ne!(wall(&b), before, "the edit is lost");
     }
 
     #[test]
