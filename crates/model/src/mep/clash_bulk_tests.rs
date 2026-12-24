@@ -343,7 +343,7 @@ fn riser_into_a_duct_by_a_wall() -> (Model, i64) {
         .add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
         .unwrap();
     // past the bend of the riser, which would else stand in it as well: a second clash
-    let wall = WallSpec { a: (0.55, -2.0), b: (0.55, 2.0), level: l, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
+    let wall = WallSpec { a: (0.62, -2.0), b: (0.62, 2.0), level: l, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
     m.add_wall(&wall).unwrap();
     let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
     let mut add = |pts: Vec<(f64, f64, f64)>| {
