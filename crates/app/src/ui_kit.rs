@@ -214,7 +214,7 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     let room = (w - 14.0).max(40.0);
     let upper = text.to_uppercase();
     let shown = if right_to_left {
-        let measure = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), f.clone(), Color32::WHITE).size().x;
+        let measure = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), f.clone(), Color32::PLACEHOLDER).size().x;
         if measure(&upper) <= room {
             ddc_ui::rtl::display(&upper).into_owned()
         } else {
