@@ -105,40 +105,6 @@ impl LinkState {
     }
 }
 
-/// What an operation did to an edge and its wall, as [`seen`] and [`refresh`] find it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Event {
-    /// The edge lies on the line of its wall.
-    OnWall,
-    /// The wall has no straight line to follow.
-    NoLine,
-    /// The outline cannot take the edge to its wall.
-    Refused,
-    WallGone,
-    /// The floor or its edge was moved by hand and the wall was not moved with it.
-    MovedOff,
-}
-
-/// The one table of link states; every pass that writes a state takes it from here.
-///
-/// | event    | Linked     | Blocked    | SourceLost | Released |
-/// |----------|------------|------------|------------|----------|
-/// | OnWall   | Linked     | Linked     | Linked     | Released |
-/// | NoLine   | Blocked    | Blocked    | Blocked    | Released |
-/// | Refused  | Blocked    | Blocked    | Blocked    | Released |
-/// | WallGone | SourceLost | SourceLost | SourceLost | Released |
-/// | MovedOff | Released   | Released   | Released   | Released |
-///
-/// Only an edge moved by hand is released, and only a new pick links it again.
-fn next(state: LinkState, event: Event) -> LinkState {
-    match (state, event) {
-        (LinkState::Released, _) | (_, Event::MovedOff) => LinkState::Released,
-        (_, Event::WallGone) => LinkState::SourceLost,
-        (_, Event::NoLine | Event::Refused) => LinkState::Blocked,
-        (_, Event::OnWall) => LinkState::Linked,
-    }
-}
-
 /// Edge `edge` of the host sketch lies on `face` of `wall`, shifted by `offset` to the left of
 /// the wall direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -253,21 +219,10 @@ pub fn rebuild(sk: &Sketch, lines: &[Option<(V2, V2)>]) -> Option<Sketch> {
         }
         let li = own[i]?;
         match j.and_then(|j| own[j].map(|lj| (j, lj))) {
-            Some((j, lj)) => match meet(li, lj) {
-                Some(q) => Some(q),
-                None => {
-                    // collinear corner: stays where it was, on the linked line
-                    let (on, other) = if linked(i) || !linked(j) { (li, lj) } else { (lj, li) };
-                    let q = project(p, on);
-                    // two linked edges, or a corner that was not straight, have no common point now
-                    let bent = |c: &SketchCurve, d: &SketchCurve| {
-                        let (u, v) = (c.end() - c.start(), d.end() - d.start());
-                        u.cross(v).abs() > 1e-9 * u.len() * v.len()
-                    };
-                    let apart = !on_line(q, other) && (linked(i) && linked(j) || bent(&sk.curves[i], &sk.curves[j]));
-                    (!apart).then_some(q)
-                }
-            },
+            Some((j, lj)) => Some(meet(li, lj).unwrap_or_else(|| {
+                // collinear corner: stays where it was, on the linked line
+                project(p, if linked(i) || !linked(j) { li } else { lj })
+            })),
             None => {
                 let q = project(p, li);
                 ((q - p).len() <= TOL).then_some(p)
@@ -497,30 +452,33 @@ fn refresh(db: &Connection, inv: Inv, kind: &str, id: i64) -> Result<Inv, Error>
         return Ok(inv);
     }
     let mut lines: Vec<Option<(V2, V2)>> = vec![None; sk.curves.len()];
-    let mut events = vec![];
+    let mut states = vec![];
     for e in &links {
         let l = e.link;
         if e.state == LinkState::Released {
-            events.push(Event::OnWall);
+            states.push(LinkState::Released);
             continue;
         }
         let line_edge = matches!(sk.curves.get(l.edge), Some(SketchCurve::Line { .. }));
-        events.push(match wall_line(db, l.wall, l.face, l.offset)? {
-            Src::Gone => Event::WallGone,
+        let st = match wall_line(db, l.wall, l.face, l.offset)? {
+            Src::Gone => LinkState::SourceLost,
             Src::Line(p, u) if line_edge => {
                 lines[l.edge] = Some((p, u));
-                Event::OnWall
+                LinkState::Linked
             }
-            _ => Event::NoLine,
-        });
+            _ => LinkState::Blocked,
+        };
+        states.push(st);
     }
     let ok = match rebuild(&sk, &lines) {
         Some(new) => write_outline(db, &mut mine, kind, id, &sk, &new)?,
         None => false,
     };
-    for (e, event) in links.iter().zip(events) {
-        let st = next(e.state, if !ok && event == Event::OnWall { Event::Refused } else { event });
-        if st != e.state {
+    for (e, st) in links.iter().zip(&mut states) {
+        if !ok && *st == LinkState::Linked {
+            *st = LinkState::Blocked;
+        }
+        if *st != e.state {
             mine = mine.sql(
                 "UPDATE boundary_link SET state=?4 WHERE host_kind=?1 AND host=?2 AND edge=?3",
                 vec![
@@ -543,6 +501,12 @@ fn on(c: Option<&SketchCurve>, line: (V2, V2)) -> bool {
     matches!(c, Some(&SketchCurve::Line { a, b }) if on_line(a, line) && on_line(b, line))
 }
 
+fn wall_length(db: &Connection, wall: i64) -> Result<f64, Error> {
+    let sql = "SELECT bx-ax, by-ay FROM wall WHERE id=?1";
+    let d: Option<V2> = db.query_row(sql, [wall], |r| Ok(v2(r.get(0)?, r.get(1)?))).optional()?;
+    Ok(d.map_or(0.0, |d| d.len()))
+}
+
 /// A straight curve runs along some of the first `l` metres of `line`, where its wall stands.
 fn beside(c: Option<&SketchCurve>, (o, u): (V2, V2), l: f64) -> bool {
     let Some(&SketchCurve::Line { a, b }) = c else { return false };
@@ -551,19 +515,13 @@ fn beside(c: Option<&SketchCurve>, (o, u): (V2, V2), l: f64) -> bool {
 }
 
 /// Tables that say which hosts an operation edited itself.
-pub(crate) const WATCH: [&str; 5] = ["slab_vertex", "ceiling_vertex", "shaft_vertex", "sketch", "wall"];
-
-/// An outline as an operation found it, with its links.
-struct Found {
-    sk: Sketch,
-    links: Vec<LinkedEdge>,
-}
+pub(crate) const WATCH: [&str; 4] = ["slab_vertex", "ceiling_vertex", "shaft_vertex", "sketch"];
 
 /// What an operation found under edges that do not follow: the outlines of their hosts and the
 /// axis ends of their walls.
 #[derive(Default)]
 pub(crate) struct Before {
-    outlines: Vec<(String, i64, Found)>,
+    outlines: Vec<(String, i64, Sketch)>,
     walls: HashMap<i64, (V2, V2)>,
 }
 
@@ -598,7 +556,7 @@ impl Edits {
 }
 
 /// Outlines of hosts with edges that do not follow (an arc wall, a deleted one, a blocked
-/// outline, a released edge) and the walls of those edges. «Done» of sketch mode finds them itself, see [`on_finish`].
+/// outline) and the walls of those edges. «Done» of sketch mode finds them itself, see [`on_finish`].
 pub(crate) fn before_op(db: &Connection, op: &str) -> Result<Before, Error> {
     let mut out = Before::default();
     if op.ends_with("_sketch") {
@@ -606,7 +564,7 @@ pub(crate) fn before_op(db: &Connection, op: &str) -> Result<Before, Error> {
     }
     let links: Vec<(String, i64, i64)> = {
         let mut st = db.prepare_cached(
-            "SELECT host_kind, host, wall FROM boundary_link WHERE state<>0 ORDER BY host_kind, host",
+            "SELECT host_kind, host, wall FROM boundary_link WHERE state IN (1, 2) ORDER BY host_kind, host",
         )?;
         let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
         v
@@ -620,8 +578,7 @@ pub(crate) fn before_op(db: &Connection, op: &str) -> Result<Before, Error> {
         }
         // an unreadable sketch must not refuse an operation that may have nothing to do with it
         if let Ok(sk) = outline_of(db, &kind, id) {
-            let links = load(db, &kind, id)?;
-            out.outlines.push((kind, id, Found { sk, links }));
+            out.outlines.push((kind, id, sk));
         }
     }
     Ok(out)
@@ -632,24 +589,24 @@ fn wall_ends(db: &Connection, wall: i64) -> Result<Option<(V2, V2)>, Error> {
     Ok(db.query_row(sql, [wall], |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?)))).optional()?)
 }
 
-/// Where the straight edge `c` is now if it did not move, or if it went with its wall: moved,
-/// turned and scaled, or also mirrored (which swaps the ends of the wall).
-fn carried(c: &SketchCurve, was: (V2, V2), now: (V2, V2)) -> Vec<SketchCurve> {
-    let mut out = vec![c.clone()];
-    let &SketchCurve::Line { a, b } = c else { return out };
-    let d = was.1 - was.0;
-    let n = d.dot(d);
-    if n < TOL * TOL {
-        return out;
-    }
-    for (o, e, side) in [(now.0, now.1 - now.0, 1.0), (now.1, now.0 - now.1, -1.0)] {
-        let at = |p: V2| {
-            let q = p - was.0;
-            o + e * (q.dot(d) / n) + v2(-e.y, e.x) * (side * d.cross(q) / n)
-        };
-        out.push(SketchCurve::Line { a: at(a), b: at(b) });
-    }
-    out
+/// Whether the curve now stands to its wall as an edge of `old` stood to it before: both were
+/// moved, turned or mirrored together.
+fn moved_with(old: &Sketch, was: (V2, V2), now: Option<&SketchCurve>, wall: (V2, V2)) -> bool {
+    // place along the chord of the wall and distance from it, the nearer end first
+    let place = |c: &SketchCurve, (o, e): (V2, V2)| -> Option<[f64; 4]> {
+        let &SketchCurve::Line { a, b } = c else { return None };
+        let l = (e - o).len();
+        if l < TOL {
+            return None;
+        }
+        let u = (e - o) * (1.0 / l);
+        let at = |p: V2| ((p - o).dot(u), (p - o).cross(u).abs());
+        let (p, q) = (at(a), at(b));
+        let (p, q) = if p.0 <= q.0 { (p, q) } else { (q, p) };
+        Some([p.0, p.1, q.0, q.1])
+    };
+    let Some(n) = now.and_then(|c| place(c, wall)) else { return false };
+    old.curves.iter().filter_map(|c| place(c, was)).any(|o| o.iter().zip(&n).all(|(x, y)| (x - y).abs() < TOL))
 }
 
 /// The outline the edge numbers of the host's links refer to; empty without links.
@@ -675,107 +632,25 @@ fn shared(was: Option<&SketchCurve>, c: Option<&SketchCurve>) -> f64 {
     x.max(y).min(l) - x.min(y).max(0.0)
 }
 
-/// What is known of a host while its links are found again: its outline before with the links
-/// then (nothing if none was kept), and its outline now.
-struct Look<'a> {
-    before: Option<(&'a Sketch, &'a [LinkedEdge])>,
-    sk: &'a Sketch,
-    /// The edges are counted alike in both outlines.
-    numbered: bool,
-    /// A roof edge has only to lie on the line of its wall, not beside the wall.
-    roof: bool,
+fn same_place(old: &Sketch, new: &Sketch, k: usize) -> bool {
+    shared(old.curves.get(k), new.curves.get(k)) > TOL
 }
 
-impl Look<'_> {
-    /// Number of the edge of `e` now, and whether it still stands to its wall as before. `ends`:
-    /// the axis ends of the wall before and now.
-    fn track(&self, e: &LinkedEdge, ends: Option<((V2, V2), (V2, V2))>) -> (Option<usize>, bool) {
-        let k = e.link.edge;
-        let Some((old, links)) = self.before else { return (Some(k), true) };
-        // a mirror may have renumbered the edges of a floor without a sketch
-        let mut had = links.iter().filter(|o| same_link(&o.link, &e.link)).map(|o| o.link.edge);
-        let was = had.clone().find(|&o| o == k).or_else(|| had.next()).unwrap_or(k);
-        let same_count = (self.numbered && old.curves.len() == self.sk.curves.len()).then_some(k);
-        let Some(c @ &SketchCurve::Line { a, b }) = old.curves.get(was) else { return (same_count, false) };
-        // slid along until it is past the end of its wall
-        let left = |i: usize| {
-            let by = |c, (o, p): (V2, V2)| {
-                let l = (p - o).len();
-                l > TOL && beside(c, (o, (p - o) * (1.0 / l)), l)
-            };
-            ends.is_some_and(|(w, n)| by(Some(c), w) && !by(self.sk.curves.get(i), n))
-        };
-        let places = ends.map_or_else(|| vec![c.clone()], |(w, n)| carried(c, w, n));
-        if places.iter().any(|p| shared(Some(p), self.sk.curves.get(k)) > TOL) {
-            return (Some(k), !left(k));
-        }
-        // renumbered: another edge in its old place that runs the same way; the opposite side of
-        // a floor moved by its own width runs the other way
-        let same_way = |i: &usize| {
-            matches!(self.sk.curves.get(*i), Some(&SketchCurve::Line { a: p, b: q }) if (q - p).dot(b - a) > 0.0)
-        };
-        let share = |i: usize| shared(Some(c), self.sk.curves.get(i));
-        let there = (0..self.sk.curves.len())
-            .filter(|i| same_way(i) && share(*i) > TOL)
-            .max_by(|&i, &j| share(i).total_cmp(&share(j)));
-        match there {
-            Some(i) => (Some(i), !left(i)),
-            None => (same_count, false),
-        }
+/// Number in `new` of the edge that was `k` in `old`: found by its place, else the number stays
+/// while the edges are still `numbered` alike.
+fn moved_number(old: &Sketch, new: &Sketch, k: usize, numbered: bool) -> Option<usize> {
+    let was = old.curves.get(k);
+    if !matches!(was, Some(&SketchCurve::Line { a, b }) if (b - a).len() >= TOL) {
+        return None;
     }
-
-    /// The event for the link `e` and the number its edge has now (`None`: there is no such
-    /// edge any more). `taken`: edges that are held by other links; `with_wall`: the operation
-    /// wrote the wall too.
-    fn seen(
-        &self,
-        db: &Connection,
-        e: &LinkedEdge,
-        was: Option<(V2, V2)>,
-        taken: &BTreeSet<usize>,
-        with_wall: bool,
-    ) -> Result<(Event, Option<usize>), Error> {
-        let src = wall_line(db, e.link.wall, e.link.face, e.link.offset)?;
-        let now = wall_ends(db, e.link.wall)?;
-        let l = now.map_or(0.0, |(a, b)| (b - a).len());
-        let k = e.link.edge;
-        let stayed = self.before.is_some_and(|(old, _)| shared(old.curves.get(k), self.sk.curves.get(k)) > TOL);
-        // beside the wall, not only on its line: a floor moved away along a wall has left it
-        let fits = |i: usize| {
-            let c = self.sk.curves.get(i);
-            !taken.contains(&i)
-                && matches!(src, Src::Line(p, u) if on(c, (p, u))
-                    && (self.roof || with_wall || (stayed && i == k) || beside(c, (p, u), l)))
-        };
-        let (at, stood) = self.track(e, was.or(now).zip(now));
-        let at = at.filter(|i| !taken.contains(i) && matches!(self.sk.curves.get(*i), Some(SketchCurve::Line { .. })));
-        if e.state == LinkState::Linked && matches!(src, Src::Line(..)) {
-            let found = Some(k).filter(|&i| fits(i)).or_else(|| (0..self.sk.curves.len()).find(|&i| fits(i)));
-            return Ok(found.map_or((Event::MovedOff, at), |i| (Event::OnWall, Some(i))));
-        }
-        let event = match src {
-            Src::Gone => Event::WallGone,
-            _ if at.is_some_and(fits) => Event::OnWall,
-            _ if at.is_none() || !stood => Event::MovedOff,
-            Src::Bad => Event::NoLine,
-            Src::Line(..) => Event::Refused,
-        };
-        Ok((event, at))
+    let shared = |i: usize| shared(was, new.curves.get(i));
+    if shared(k) > TOL {
+        return Some(k);
     }
-}
-
-fn same_link(a: &EdgeLink, b: &EdgeLink) -> bool {
-    a.wall == b.wall && a.face == b.face && (a.offset - b.offset).abs() < TOL
-}
-
-/// Order in which links look for their edges: a released edge is nobody's any more, so no other
-/// link may take it; then the edges that lie on their walls.
-fn first_free(e: &LinkedEdge) -> u8 {
-    match e.state {
-        LinkState::Released => 0,
-        LinkState::Linked => 1,
-        _ => 2,
+    if numbered && old.curves.len() == new.curves.len() {
+        return Some(k);
     }
+    (0..new.curves.len()).filter(|&i| shared(i) > TOL).max_by(|&i, &j| shared(i).total_cmp(&shared(j)))
 }
 
 /// An outline was edited without its walls (a vertex dragged, added or removed, the host moved
@@ -814,25 +689,63 @@ fn rematch(db: &Connection, edits: &Edits, mut inv: Inv, kind: &str, id: i64) ->
             )?;
         }
     }
-    let found = edits.before.outlines.iter().find(|o| o.0 == kind && o.1 == id).map(|o| &o.2);
-    let look = Look { before: found.map(|f| (&f.sk, &f.links[..])), sk: &sk, numbered, roof: false };
-    let walls = edits.rows.get("wall");
     let mut taken = BTreeSet::new();
     let mut new = vec![];
-    let mut order = links.clone();
-    order.sort_by_key(first_free);
-    for mut e in order {
-        let was = edits.before.walls.get(&e.link.wall).copied();
-        let with_wall = walls.is_some_and(|w| w.contains(&e.link.wall));
-        let (event, at) = look.seen(db, &e, was, &taken, with_wall)?;
-        e.state = next(e.state, event);
-        // an edge that is gone leaves its warning at its number, unless that edge is another link's
-        e.link.edge = at.unwrap_or(e.link.edge);
-        if e.link.edge < sk.curves.len() && taken.insert(e.link.edge) {
-            new.push(e);
+    let mut rest = vec![];
+    for e in &links {
+        let line = match wall_line(db, e.link.wall, e.link.face, e.link.offset)? {
+            Src::Line(p, u) if e.state == LinkState::Linked => (p, u),
+            _ => {
+                rest.push(*e);
+                continue;
+            }
+        };
+        let l = wall_length(db, e.link.wall)?;
+        // beside the wall, not only on its line: a floor moved away along a wall has left it
+        let free = |k: &usize| !taken.contains(k) && on(sk.curves.get(*k), line) && beside(sk.curves.get(*k), line, l);
+        let found = Some(e.link.edge).filter(free).or_else(|| (0..sk.curves.len()).find(free));
+        match found {
+            Some(k) => {
+                taken.insert(k);
+                new.push(LinkedEdge { link: EdgeLink { edge: k, ..e.link }, ..*e });
+            }
+            None => rest.push(LinkedEdge { state: LinkState::Released, ..*e }),
         }
     }
-    let same = new.len() == links.len() && new.iter().all(|n| links.iter().any(|e| e.link.edge == n.link.edge && e.link.wall == n.link.wall && e.state == n.state));
+    let before = edits.before.outlines.iter().find(|o| o.0 == kind && o.1 == id).map(|o| &o.2);
+    for mut e in rest {
+        if let Some(old) = before {
+            let k = e.link.edge;
+            // an edge that could not follow and was moved off its place without its wall is free,
+            // unless it was put on the wall
+            if e.state == LinkState::Blocked && numbered && old.curves.len() == sk.curves.len() && !same_place(old, &sk, k) {
+                let now = wall_ends(db, e.link.wall)?;
+                let along = edits.before.walls.get(&e.link.wall).zip(now).is_some_and(|(w, n)| {
+                    let moved = (n.0 - w.0).len() > TOL || (n.1 - w.1).len() > TOL;
+                    moved && moved_with(old, *w, sk.curves.get(k), n)
+                });
+                if !along {
+                    e.state = match wall_line(db, e.link.wall, e.link.face, e.link.offset)? {
+                        Src::Line(p, u) if on(sk.curves.get(k), (p, u)) && beside(sk.curves.get(k), (p, u), wall_length(db, e.link.wall)?) => {
+                            LinkState::Linked
+                        }
+                        _ => LinkState::Released,
+                    };
+                }
+            }
+            match moved_number(old, &sk, e.link.edge, numbered) {
+                Some(k) if !taken.contains(&k) => e.link.edge = k,
+                // the edge is gone: a wall made straight again must not take another one
+                _ if e.state == LinkState::Blocked => e.state = LinkState::Released,
+                _ => {}
+            }
+        }
+        while !taken.insert(e.link.edge) {
+            e.link.edge += 1;
+        }
+        new.push(e);
+    }
+    let same = new.iter().all(|n| links.iter().any(|e| e.link.edge == n.link.edge && e.link.wall == n.link.wall && e.state == n.state));
     if !same {
         inv = snapshot(db, inv, kind, id)?;
         write_links(db, kind, id, &new)?;
@@ -917,6 +830,21 @@ pub(crate) fn after_op(db: &Connection, t: &Touch, edits: &Edits, inv: Inv) -> R
     Ok(mine.then(inv))
 }
 
+/// Index of a straight curve lying on `line`, beside its first `l` metres if given: `prefer`
+/// first, then the first free one.
+fn find_edge(sk: &Sketch, line: (V2, V2), l: Option<f64>, prefer: usize, taken: &[usize]) -> Option<usize> {
+    let fits = |i: usize| {
+        !taken.contains(&i)
+            && matches!(sk.curves.get(i), Some(SketchCurve::Line { a, b })
+                if on_line(*a, line) && on_line(*b, line))
+            && l.is_none_or(|l| beside(sk.curves.get(i), line, l))
+    };
+    if fits(prefer) {
+        return Some(prefer);
+    }
+    (0..sk.curves.len()).find(|&i| fits(i))
+}
+
 /// Part of «Done» in sketch mode: the host's links are re-matched to the new curves (an edge
 /// moved off its wall, e.g. trimmed, is released), `given` links are added (replacing a link
 /// on the same edge) and edges in `release` are unlinked. Returns the inverse and how many
@@ -937,6 +865,9 @@ pub(crate) fn on_finish(
         return Ok((inv, 0));
     }
     let inv = snapshot(db, inv, kind, id)?;
+    let same = |a: &EdgeLink, b: &EdgeLink| {
+        a.wall == b.wall && a.face == b.face && (a.offset - b.offset).abs() < TOL
+    };
     let mut cand: Vec<LinkedEdge> = given
         .iter()
         .map(|&link| LinkedEdge {
@@ -946,26 +877,34 @@ pub(crate) fn on_finish(
         .collect();
     cand.extend(
         old.iter()
-            .filter(|o| !given.iter().any(|g| same_link(g, &o.link) || g.edge == o.link.edge))
+            .filter(|o| !given.iter().any(|g| same(g, &o.link) || g.edge == o.link.edge))
             .copied(),
     );
-    cand[given.len()..].sort_by_key(first_free);
-    let look = Look { before: Some((before, &old[..])), sk, numbered: true, roof: kind == "roof" };
-    let mut taken = BTreeSet::new();
     let mut keep: Vec<LinkedEdge> = vec![];
     let mut released = 0;
     for mut e in cand {
-        let free = e.state == LinkState::Released;
-        let (event, at) = look.seen(db, &e, None, &taken, false)?;
-        e.state = next(e.state, event);
-        match at {
-            // an edge moved off its wall here is an ordinary edge now
-            Some(i) if !release.contains(&i) && (free || e.state != LinkState::Released) => {
+        let taken: Vec<usize> = keep.iter().map(|k| k.link.edge).collect();
+        let edge = match wall_line(db, e.link.wall, e.link.face, e.link.offset)? {
+            Src::Line(p, u) => {
+                e.state = LinkState::Linked;
+                // a floor's edge must also stand beside its wall, as `rematch` asks: counted here
+                let l = if kind == "roof" { None } else { Some(wall_length(db, e.link.wall)?) };
+                find_edge(sk, (p, u), l, e.link.edge, &taken)
+            }
+            // no wall line to match against: the edge is found by its old place, if still straight
+            src => {
+                let gone = matches!(src, Src::Gone);
+                e.state = if gone { LinkState::SourceLost } else { LinkState::Blocked };
+                // an edge drawn elsewhere must not return to a wall made straight again
+                moved_number(before, sk, e.link.edge, gone)
+                    .filter(|&i| matches!(sk.curves.get(i), Some(SketchCurve::Line { .. })) && !taken.contains(&i))
+            }
+        };
+        match edge {
+            Some(i) if !release.contains(&i) => {
                 e.link.edge = i;
-                taken.insert(i);
                 keep.push(e);
             }
-            _ if free && !at.is_some_and(|i| release.contains(&i)) => {}
             _ => released += 1,
         }
     }

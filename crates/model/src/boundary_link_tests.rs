@@ -641,16 +641,6 @@ fn a_wall_turned_parallel_to_its_neighbour_does_not_tear_the_floor() {
     assert!(f.states().iter().all(|s| s.1 == LinkState::Blocked), "{:?}", f.states());
 }
 
-#[test]
-fn only_a_move_by_hand_releases_and_nothing_links_a_released_edge() {
-    use LinkState::*;
-    for s in [Linked, SourceLost, Blocked, Released] {
-        for e in [Event::OnWall, Event::NoLine, Event::Refused, Event::WallGone, Event::MovedOff] {
-            assert_eq!(next(s, e) == Released, s == Released || e == Event::MovedOff, "{s:?} {e:?}");
-        }
-    }
-}
-
 struct Rng(u64);
 impl Rng {
     fn below(&mut self, n: usize) -> usize {
