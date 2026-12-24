@@ -118,9 +118,16 @@ fn cut_back<T: Clone>(
         let (kept, off): (Vec<usize>, Vec<usize>) = (0..lost.len()).partition(|i| stay.contains(i));
         let off: Vec<V3> = off.into_iter().map(|i| lost[i].1).collect();
         let on: Vec<V3> = live.iter().copied().chain(kept.into_iter().map(|i| lost[i].1)).collect();
+        let fits = |cut: &[(usize, GRun)]| {
+            let now: Vec<&GRun> = cut.iter().map(|c| &c.1).collect();
+            no_new_fault(&runs, &now, &off, &on)
+        };
         let cut = pruned(&runs, &off, &on);
-        let now: Vec<&GRun> = cut.iter().map(|c| &c.1).collect();
-        no_new_fault(&runs, &now, &off, &on).then_some(cut)
+        if fits(&cut) {
+            return Some(cut);
+        }
+        let cut = narrowed(&runs, cut);
+        fits(&cut).then_some(cut)
     };
     let mut stay: Vec<usize> = vec![];
     let mut cut = without(&stay).unwrap_or_else(|| {
@@ -188,6 +195,28 @@ fn no_new_fault(was: &[&GRun], now: &[&GRun], lost: &[V3], live: &[V3]) -> bool 
     })
 }
 
+/// How many parts of the network, over the edges `on`, the nodes `live` are in.
+fn parts_of(net: &svc::Net, on: &[bool], live: &[bool]) -> usize {
+    let mut seen = vec![false; live.len()];
+    let mut parts = 0;
+    for n in (0..live.len()).filter(|&n| live[n]) {
+        if std::mem::replace(&mut seen[n], true) {
+            continue;
+        }
+        parts += 1;
+        let mut todo = vec![n];
+        while let Some(n) = todo.pop() {
+            for &(e, end) in net.arms[n].iter().filter(|a| on[a.0]) {
+                let far = net.edges[e].2[1 - end];
+                if !std::mem::replace(&mut seen[far], true) {
+                    todo.push(far);
+                }
+            }
+        }
+    }
+    parts
+}
+
 /// The runs that are left, each with the index of the run it is or was part of.
 fn pruned(runs: &[&GRun], lost: &[V3], live: &[V3]) -> Vec<(usize, GRun)> {
     let net = svc::network(runs);
@@ -220,12 +249,29 @@ fn pruned(runs: &[&GRun], lost: &[V3], live: &[V3]) -> Vec<(usize, GRun)> {
         }
     }
     // else back from each connector to the next joint that still leads on
-    let mut todo = start;
-    while let Some(n) = todo.pop() {
-        let mut arms = net.arms[n].iter().filter(|a| on[a.0]);
-        if let (false, Some(&(e, end)), None) = (live[n], arms.next(), arms.next()) {
-            on[e] = false;
-            todo.push(net.edges[e].2[1 - end]);
+    let back = |on: &mut Vec<bool>, mut todo: Vec<usize>| {
+        while let Some(n) = todo.pop() {
+            let mut arms = net.arms[n].iter().filter(|a| on[a.0]);
+            if let (false, Some(&(e, end)), None) = (live[n], arms.next(), arms.next()) {
+                on[e] = false;
+                todo.push(net.edges[e].2[1 - end]);
+            }
+        }
+    };
+    let storeys: BTreeSet<usize> = start.iter().flat_map(|&n| &net.arms[n]).map(|a| runs[net.edges[a.0].0].storey).collect();
+    back(&mut on, start);
+    // the mains of a sprinklered storey close in loops and end in caps, which nothing leads back
+    // from: with its last head the storey goes, unless the rest is fed through it
+    for k in storeys {
+        let mains: Vec<usize> = (0..net.edges.len()).filter(|&e| on[e] && runs[net.edges[e].0].sys == SvcSys::Fire && runs[net.edges[e].0].storey == k).collect();
+        if mains.is_empty() || mains.iter().any(|&e| net.edges[e].2.iter().any(|&n| live[n])) {
+            continue;
+        }
+        let mut less = on.clone();
+        mains.iter().for_each(|&e| less[e] = false);
+        if parts_of(&net, &less, &live) == parts_of(&net, &on, &live) {
+            on = less;
+            back(&mut on, mains.iter().flat_map(|&e| net.edges[e].2).collect());
         }
     }
     let mut out = vec![];
@@ -253,6 +299,34 @@ fn pruned(runs: &[&GRun], lost: &[V3], live: &[V3]) -> Vec<(usize, GRun)> {
         }
     }
     out
+}
+
+/// The cut runs where a joint that lost an arm joins two sizes: the piece on from it carries only
+/// what the smaller one brings, so it takes that size and needs no reducer. Only a piece no other
+/// run joins along its way.
+fn narrowed(was: &[&GRun], mut cut: Vec<(usize, GRun)>) -> Vec<(usize, GRun)> {
+    let before = svc::network(was);
+    let joint = |p: V3| before.nodes.iter().zip(&before.arms).any(|(n, a)| a.len() > 2 && (*n - p).len() < TOL);
+    for _ in 0..ROUNDS {
+        let net = svc::network(&cut.iter().map(|c| &c.1).collect::<Vec<_>>());
+        let single = |i: usize| net.edges.iter().filter(|e| e.0 == i).count() == 1;
+        let mut to = None;
+        for (n, arms) in net.nodes.iter().zip(&net.arms) {
+            let [(a, _), (b, _)] = arms[..] else { continue };
+            let (a, b) = (net.edges[a].0, net.edges[b].0);
+            let area = |i: usize| cut[i].1.section.envelope().area();
+            let (small, big) = if area(a) < area(b) { (a, b) } else { (b, a) };
+            if area(small) < area(big) && single(big) && joint(*n) {
+                to = Some((small, big));
+                break;
+            }
+        }
+        let Some((small, big)) = to else { break };
+        let like = cut[small].1.clone();
+        let run = &mut cut[big].1;
+        (run.section, run.pipe, run.bend) = (like.section, like.pipe, like.bend);
+    }
+    cut
 }
 
 #[cfg(test)]
@@ -285,6 +359,25 @@ mod tests {
         assert_eq!(lines(&runs, &[end], &[pa, pb]), vec![short(6.0), a.points.clone(), b.points.clone()]);
         assert_eq!(lines(&runs, &[pb, end], &[pa]), vec![short(3.0), a.points.clone()]);
         assert!(lines(&runs, &[pa, pb, end], &[]).is_empty());
+    }
+
+    /// A wide drain goes on from a tee for a short way: without the wide arm it takes the size of
+    /// the narrow one, as a reducer has no room there.
+    #[test]
+    fn a_short_piece_after_a_lost_arm_takes_the_size_of_what_it_carries() {
+        let of = |dn: u32, a: (f64, f64, f64), b: (f64, f64, f64)| svc::pipe_run(SvcSys::Sanitary, 0, PipeMaterial::Pvc, dn, vec![v3(a.0, a.1, a.2), v3(b.0, b.1, b.2)]);
+        let main = of(100, (0.0, 2.0, 0.0), (0.0, 0.0, 0.0));
+        let stack = of(100, (0.0, 0.0, -2.0), (0.0, 0.0, 2.0));
+        let basin = of(50, (1.5, 0.28, 0.0), (0.0, 0.28, 0.0));
+        let (wc, tap) = (v3(0.0, 2.0, 0.0), v3(1.5, 0.28, 0.0));
+        let ends = [v3(0.0, 0.0, -2.0), v3(0.0, 0.0, 2.0)];
+        let mut now = vec![main, stack.clone(), basin.clone()];
+        let live = [tap, ends[0], ends[1]];
+        assert!(cut_back(&mut now, |r| r, |_, r| r, SvcSys::Sanitary, &[((0, 0), wc)], &live).is_empty());
+        let short = now.iter().find(|r| **r != stack && **r != basin).expect("the piece to the stack");
+        assert_eq!((short.pipe, &short.section), (basin.pipe, &basin.section));
+        assert_eq!(short.points.iter().map(|q| (mm(q.0), mm(q.1))).collect::<Vec<_>>(), [(0.0, 0.28), (0.0, 0.0)]);
+        assert!(now.contains(&stack) && now.contains(&basin) && now.len() == 3);
     }
 
     fn links(p: &GProject) -> Vec<(SvcSys, DeviceAt, &'static str)> {
