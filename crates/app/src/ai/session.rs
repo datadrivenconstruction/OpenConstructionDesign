@@ -1504,7 +1504,7 @@ impl Core {
         let mut compiled = self.plan.compiled(self.live_head);
         if diff.is_empty() && !marks_only {
             // a drafted picture is no row of the diff and is still to be laid
-            compiled.steps = Arc::new(compiled.steps.iter().filter(|s| matches!(s, exec::ModelStep::Picture(_))).cloned().collect());
+            compiled.steps = Arc::new(compiled.steps.iter().filter(|s| matches!(s, super::exec::ModelStep::Picture(_))).cloned().collect());
         }
         let mut main_issues = if self.target == catalog::Target::Main {
             vec![]
