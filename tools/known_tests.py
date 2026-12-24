@@ -188,7 +188,7 @@ def probe_times():
     subprocess.run(["git", "fetch", "origin", "fix/red211-tower-phases-f29"], check=True)
     subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-mid", "0a32a869"], check=True)
     env_mid = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-mid-target"))
-    sides = [("v2.1.0", "../probe-base", env_base), ("f29d1517", "../probe-mid", env_mid), ("fixed", ".", dict(os.environ))]
+    sides = [("fixed", ".", dict(os.environ))]
     for _, tree, _ in sides:
         probe_apply(tree)
         probe_floors(tree)
@@ -208,7 +208,7 @@ def probe_times():
             rc = subprocess.run(base + ["--test", target, "--no-run"], cwd=cwd, env=env).returncode
             say(f"PROBE built {name} {target} exit {rc}")
     got = {}
-    for floors, args, rounds in ((40, tower, ROUNDS), (30, tower, 1), (60, tower, 1)):
+    for floors, args, rounds in ((30, tower, 1),):
         label = f"tower{floors}"
         for i in range(rounds):
             for name, cwd, env in sides:

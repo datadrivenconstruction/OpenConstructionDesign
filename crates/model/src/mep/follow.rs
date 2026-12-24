@@ -441,6 +441,7 @@ impl Model {
     }
 
     fn ports_before(&self, comps: &[i64]) -> Vec<WorldPort> {
+        let _s = crate::perf::span("follow.ports_before");
         comps
             .iter()
             .filter_map(|c| self.component_ports(Some(*c)).ok())
@@ -451,6 +452,7 @@ impl Model {
     /// Systems of the runs with an end on one of `pts` (any network type), or on the path
     /// `along`; plus `own`. These are the only networks an edit can touch.
     fn touched_systems(&self, pts: &[V3], along: &[V3], own: Option<i64>) -> Vec<i64> {
+        let _s = crate::perf::span("follow.touched");
         let mut out: Vec<i64> = own.into_iter().collect();
         for id in self.mep_runs(None).unwrap_or_default() {
             let Ok(r) = self.run_now(id) else {
@@ -527,6 +529,7 @@ impl Model {
         skip: &[i64],
         ports: &mut Option<Vec<WorldPort>>,
     ) -> Result<bool, Error> {
+        let _s = crate::perf::span("follow.pinned");
         if ports.is_none() {
             *ports = Some(self.component_ports(None)?);
         }
@@ -575,6 +578,7 @@ impl Model {
     /// end held by something else the fall is refitted between the two fixed ends, and the edit
     /// is refused (`follow_slope`) only when that fall drops below the system's least.
     fn plan_follow(&self, moves: &[Move], skip: &[i64]) -> Result<Vec<Planned>, Error> {
+        let _s = crate::perf::span("follow.plan");
         let mut out = vec![];
         if moves.is_empty() {
             return Ok(out);
@@ -704,6 +708,7 @@ impl Model {
 
     /// Ends of other runs that touched `moves[..].0` go to `.1`, in the caller's journal record.
     fn follow_moves(&mut self, moves: &[Move], skip: &[i64]) -> Result<(), Error> {
+        let _s = crate::perf::span("follow.moves");
         let carried: Vec<(V3, V3)> = moves
             .iter()
             .filter(|m| matches!(m.2, Domain::Conduit | Domain::CableTray))
@@ -745,6 +750,7 @@ impl Model {
 
     /// Those of `ports` a run end or a cable piece sits on, or that a system is linked to.
     fn joined_ports(&self, ports: Vec<WorldPort>) -> Result<Vec<WorldPort>, Error> {
+        let _s = crate::perf::span("follow.joined");
         let mut ends: Vec<V3> = self.cable_points()?;
         for id in self.mep_runs(None)? {
             let Ok(r) = self.run_now(id) else { continue };
@@ -767,6 +773,7 @@ impl Model {
     }
 
     fn cable_points(&self) -> Result<Vec<V3>, Error> {
+        let _s = crate::perf::span("follow.cables");
         let mut st = self.db.prepare("SELECT points FROM elec_cable")?;
         let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         Ok(rows.iter().filter_map(|t| parse_points(t)).flatten().map(at).collect())
@@ -816,6 +823,7 @@ impl Model {
     /// A unit hung in a run whose new type or size has its axis elsewhere shifts back onto the
     /// run. One that stands on its storey or has a host keeps its place, and the runs come to it.
     fn reseat(&mut self, all: &[WorldPort], was: &[(i64, Placement)]) -> Result<(), Error> {
+        let _s = crate::perf::span("follow.reseat");
         for (c, old) in was {
             let mut s = self.component(*c)?;
             if s.host != CompHost::None
@@ -847,6 +855,7 @@ impl Model {
     /// Connectors of `before` that moved drag the runs that touched them; one whose size changed
     /// gives the run a fitting to the new size. `was` is where the devices stood.
     fn follow_ports(&mut self, before: &[WorldPort], was: &[(i64, Placement)]) -> Result<(), Error> {
+        let _s = crate::perf::span("follow.ports");
         let names: HashSet<(i64, String)> = before.iter().map(|b| (b.comp, b.name.clone())).collect();
         let mut taken: Vec<(i64, String)> = vec![];
         let mut mv: Vec<Move> = vec![];
@@ -957,6 +966,7 @@ impl Model {
     /// connector (or, for an end that sat on a run, no other run) is where it ends. One entry a
     /// run and place, by run.
     pub fn torn_runs(&self, torn: &[Torn]) -> Result<Vec<Torn>, Error> {
+        let _s = crate::perf::span("follow.torn");
         if torn.is_empty() {
             return Ok(vec![]);
         }
@@ -1064,6 +1074,7 @@ impl Model {
 
     /// Edits a device; runs connected to its connectors follow. One undo step.
     pub fn mep_update_device(&mut self, id: i64, s: &CompSpec) -> Result<(), Error> {
+        let _s = crate::perf::span("follow.device");
         if !deferred() {
             return self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s));
         }

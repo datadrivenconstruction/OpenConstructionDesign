@@ -177,6 +177,7 @@ struct Gap {
 impl Model {
     /// The ends of all runs, read once.
     pub(super) fn run_ends(&self) -> Result<RunEnds, Error> {
+        let _s = crate::perf::span("follow.run_ends");
         let mut out = vec![];
         for run in self.mep_runs(None)? {
             let Ok(s) = self.run_now(run) else { continue };
