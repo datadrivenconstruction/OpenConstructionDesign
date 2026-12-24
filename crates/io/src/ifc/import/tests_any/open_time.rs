@@ -203,6 +203,40 @@ fn open_time_of_big_files_per_stage_within_budget() {
         use std::io::Write as _;
         let _ = writeln!(std::io::stderr(), "OPEN-TIME foreign100k save {save:.2} s, {mb:.1} MB");
     }
+    {
+        // timing probe, not for merging: Save and autosave of an existing project without the stamp
+        let dir = std::env::temp_dir().join(format!("ddc-save-probe-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (user, work) = (dir.join("user.ddc"), dir.join("work.ddc"));
+        let t = Instant::now();
+        o.model.save_project_to(&user, &mut |_, _| Ok(())).unwrap();
+        let first = t.elapsed().as_secs_f64();
+        Model::open(user.to_str().unwrap())
+            .unwrap()
+            .sql()
+            .execute_batch("DELETE FROM meta WHERE key IN ('writer_stamp', 'finite_seal')")
+            .unwrap();
+        let m = ddc_model::open_project_copy(&user, &work, false, &mut |_, _| Ok(())).map_err(|_| "open").unwrap().model;
+        let (mut save, mut auto) = (vec![], vec![]);
+        for _ in 0..3 {
+            let t = Instant::now();
+            ddc_model::save_project_file(&work, &user, &mut |_, _| Ok(())).unwrap();
+            save.push(t.elapsed().as_secs_f64());
+            let t = Instant::now();
+            ddc_model::autosave_file(&work, &user, 1).unwrap();
+            auto.push(t.elapsed().as_secs_f64());
+        }
+        save.sort_by(f64::total_cmp);
+        auto.sort_by(f64::total_cmp);
+        use std::io::Write as _;
+        let _ = writeln!(
+            std::io::stderr(),
+            "OPEN-TIME probe first-save {first:.2} s, existing-save {:.2} s, autosave {:.2} s",
+            save[1], auto[1]
+        );
+        drop(m);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     assert!(
         rows.iter().sum::<i64>() >= 100_000,
         "walls, meshes, components: {rows:?}"
