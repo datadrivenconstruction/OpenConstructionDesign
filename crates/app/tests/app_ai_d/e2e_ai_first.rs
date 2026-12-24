@@ -68,10 +68,19 @@ fn a_schedule_of_one_level_says_how_many_the_model_holds() {
     ed.level = l1;
     let r = results(&mut ed, vec![("create_schedule", json!({"cat": "door"}))]);
     assert!(!r[0].1, "{}", r[0].2);
+    // no `levels`: the whole building, since every schedule has a scope
     let scope = &r[0].0["scope"];
-    assert_eq!(scope["covers"], "level", "{}", r[0].2);
-    assert_eq!(scope["in_model"], 13, "{}", r[0].2);
-    assert!(scope["note"].as_str().is_some_and(|n| n.contains("1 of 13")), "{}", r[0].2);
+    assert_eq!(scope["covers"], "building", "{}", r[0].2);
+    assert_eq!(r[0].0["of"], 13, "{}", r[0].2);
+    assert!(scope["note"].is_null(), "{}", r[0].2);
+    for tool in ["create_schedule", "schedule"] {
+        let r = results(&mut ed, vec![(tool, json!({"cat": "door", "levels": ["Level 1"]}))]);
+        assert!(!r[0].1, "{}", r[0].2);
+        let scope = &r[0].0["scope"];
+        assert_eq!(scope["covers"], "levels", "{}", r[0].2);
+        assert_eq!(scope["in_model"], 13, "{}", r[0].2);
+        assert!(scope["note"].as_str().is_some_and(|n| n.contains("1 of 13")), "{}", r[0].2);
+    }
 }
 
 #[test]
