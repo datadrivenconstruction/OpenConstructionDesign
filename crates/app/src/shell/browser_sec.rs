@@ -68,6 +68,16 @@ pub(crate) fn row(
         );
         icons.paint(ui, &ddc_ui::widgets::icon_name(name, on), px as u32, ic, tc);
     }
+    let font = th.font(if on { Role::BodyStrong } else { Role::Body });
+    // a bare count gives way to a name it would cut: the name is the more telling of the two
+    let mut right = right;
+    if !right.is_empty() && right.bytes().all(|b| b.is_ascii_digit()) {
+        let num = ui.fonts(|f| f.layout_no_wrap(right.into(), th.font(Role::Numeric), tc));
+        let beside = r.right() - text_x - 2.0 * space::SM - num.size().x;
+        if elided(ui, text, font.clone(), tc, beside).elided {
+            right = "";
+        }
+    }
     let end = if right.is_empty() { space::XXS } else { space::SM };
     let mut room = r.right() - text_x - end;
     if !right.is_empty() {
@@ -80,7 +90,6 @@ pub(crate) fn row(
         );
         room -= gr.width() + space::SM;
     }
-    let font = th.font(if on { Role::BodyStrong } else { Role::Body });
     let g = elided(ui, text, font, tc, room);
     let cut = g.elided;
     ui.painter().galley(egui::pos2(text_x, r.center().y - g.size().y / 2.0), g, tc);
@@ -287,5 +296,45 @@ mod tests {
     #[test]
     fn a_closed_section_pins_nothing() {
         assert_eq!(pinned(&[(10.0, 10.0)], 40.0, 24.0), None);
+    }
+
+    /// The texts one sheet row paints when the column has `spare` points beyond its bare name,
+    /// each with its "was cut" mark.
+    fn row_texts(name: &str, spare: f32) -> Vec<(String, bool)> {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        let out = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let th = ddc_ui::theme::of(ui.ctx());
+                let mut icons = ddc_ui::icons::IconCache::default();
+                let body = th.font(Role::Body);
+                let ink = egui::Color32::WHITE;
+                let text_w = ui.fonts(|f| f.layout_no_wrap(name.into(), body, ink).size().x);
+                ui.set_max_width(slots(0.0, 0).1 + text_w + space::XXS + spare);
+                row(ui, &th, &mut icons, None, name, "1", false, 0, Sense::click());
+            });
+        });
+        out.shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_owned(), t.galley.elided)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Long sheet names of the sample project (ru, de, fr) read whole: the count steps aside.
+    #[test]
+    fn a_sheet_count_gives_way_to_a_name_it_would_cut() {
+        for name in [
+            "A-101  План этажа · Этаж 1",
+            "A-101  Grundriss · Geschoss 1",
+            "A-101  Plan d'étage · Niveau 1",
+        ] {
+            assert_eq!(row_texts(name, 4.0), [(name.to_owned(), false)]);
+        }
+        let got = row_texts("A-101  Plan", 80.0);
+        assert!(got.contains(&("1".to_owned(), false)), "a name with room keeps its count: {got:?}");
     }
 }
