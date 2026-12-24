@@ -617,7 +617,7 @@ impl SectionView {
         let hosted = ed.opening_mode && plan_level.is_none() && self.pointer.is_some();
         let frame = spec.as_ref().filter(|_| plan_level.is_none()).and_then(|sp| {
             let (a, b) = sec::ends(sp);
-            crate::section_edit::Frame::new(id, a, b, ed.elevation)
+            crate::section_edit::Frame::new(id, a, b, ed.scene_origin())
         });
         if let (true, Some(p)) = (hosted, self.pointer) {
             use crate::interact::{Btn, Input};

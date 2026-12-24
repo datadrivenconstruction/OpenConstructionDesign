@@ -376,3 +376,14 @@ fn with_the_switch_off_a_far_model_is_shown_in_world_coordinates() {
     assert_eq!((o.x, o.y, ed.shown_origin().x, ed.shown_origin().y), (0.0, 0.0, 0.0, 0.0));
     assert!(!seen.is_empty() && seen.iter().all(|p| p.x > 499_000.0 && p.y > 5_799_000.0));
 }
+
+#[test]
+fn a_section_reads_a_far_grip_at_its_place_on_the_drawing() {
+    use crate::section_edit::Frame;
+    let v = |x, y| ddc_geom::v2(x, y);
+    let far = SceneOrigin::default().follow([500_000.0, 5_800_000.0]);
+    let near = SceneOrigin::default();
+    let p = Vec3::new(3.25, 1.5, 2.75);
+    let on = |o: SceneOrigin| Frame::new(1, v(o.x, o.y), v(o.x + 10.0, o.y), o).unwrap().project(p);
+    assert!((on(far) - on(near)).len() < 1e-4, "{:?} {:?}", on(far), on(near));
+}

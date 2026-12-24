@@ -78,7 +78,7 @@ const LEFT: &[(&str, usize)] = &[
     ("render/vpack.rs", 1),
     ("report_shot.rs", 1),
     ("reveal.rs", 3),
-    ("section_edit.rs", 4),
+    ("section_edit.rs", 3),
     ("section_view.rs", 4),
     ("sheet_view/print.rs", 2),
     ("sheet_view/stamp_tpl.rs", 2),

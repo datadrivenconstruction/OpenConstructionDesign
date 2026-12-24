@@ -3,6 +3,7 @@
 //! Hand edits in a section or elevation: the 3D grips projected on the drawing (s along a->b, z up)
 //! and the move of the selected elements. A drag is one undo step; nothing is written until release.
 
+use crate::scene_origin::SceneOrigin;
 use crate::edit3d::grips::{self, Axis3, Grip3, Role3};
 use crate::edit3d::pick::Target;
 use crate::edit3d::xform::{self, Xform};
@@ -19,20 +20,20 @@ const STEP: f64 = 0.01;
 /// Grips closer than this on the drawing are one point, m.
 const SAME: f64 = 0.05;
 
-/// Section line frame: `z0` is the active level elevation (3D scene z = absolute - z0).
+/// Section line frame in the world; scene positions are read through `origin`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
     pub view: i64,
     a: V2,
     e: V2,
-    z0: f64,
+    origin: SceneOrigin,
 }
 
 impl Frame {
     /// `None` for a section line of zero length.
-    pub fn new(view: i64, a: V2, b: V2, z0: f64) -> Option<Frame> {
+    pub fn new(view: i64, a: V2, b: V2, origin: SceneOrigin) -> Option<Frame> {
         let d = b - a;
-        (d.len() > 1e-9).then(|| Frame { view, a, e: d * (1.0 / d.len()), z0 })
+        (d.len() > 1e-9).then(|| Frame { view, a, e: d * (1.0 / d.len()), origin })
     }
 
     fn along(&self) -> Vec3 {
@@ -45,8 +46,9 @@ impl Frame {
 
     /// Drawing point (s, z) of a scene point.
     pub fn project(&self, p: Vec3) -> V2 {
-        let d = v2(p.x as f64, p.y as f64) - self.a;
-        v2(d.x * self.e.x + d.y * self.e.y, p.z as f64 + self.z0)
+        let [x, y, z] = self.origin.to_world(p);
+        let d = v2(x, y) - self.a;
+        v2(d.x * self.e.x + d.y * self.e.y, z)
     }
 
     fn shift(&self, d: V2) -> Vec3 {
@@ -117,7 +119,7 @@ pub fn grips_in(ed: &Editor, f: &Frame) -> Vec<(Grip3, V2)> {
     let Some(t) = Target::from_sel(*s) else {
         return vec![];
     };
-    let all = grips::grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(f.z0), t);
+    let all = grips::grips_of(&ed.model, f.origin, t);
     let mut out: Vec<(Grip3, V2)> = all
         .iter()
         .filter(|g| in_plane(f, g, &all))
@@ -145,7 +147,7 @@ fn grip_to(f: &Frame, g: &Grip3, d: V2, free: bool, levels: &[f64], r: f64) -> V
             if q.y.abs() > 0.999 {
                 let z = f.project(g.pos).y + d.y;
                 if let Some(l) = levels.iter().find(|l| (**l - z).abs() <= r) {
-                    return g.pos.with_z((l - f.z0) as f32);
+                    return g.pos.with_z((l - f.origin.z) as f32);
                 }
             }
             let raw = g.pos + dir * k as f32;
@@ -226,7 +228,7 @@ impl SectionEdit {
         let Some(d) = self.drag.take().filter(|d| d.rev == ed.revision) else {
             return;
         };
-        let z0 = d.f.z0;
+        let origin = d.f.origin;
         let r = match &d.what {
             What::Grip(g) => {
                 let to = d.grip_to(ed, g);
@@ -234,7 +236,7 @@ impl SectionEdit {
                     return;
                 }
                 let g = g.clone();
-                ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| grips::apply(m, crate::scene_origin::SceneOrigin::level(z0), &g, to))))
+                ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| grips::apply(m, origin, &g, to))))
             }
             What::Body(ts) => {
                 let x = Xform::Move(d.body_shift());
@@ -243,7 +245,7 @@ impl SectionEdit {
                 }
                 let (ts, note) = (ts.clone(), xform::partial_note(ts, &x, false));
                 let r = ed.apply_ext(crate::tools::Rec::new("edit3d_xform", move |m| {
-                    xform::apply(m, crate::scene_origin::SceneOrigin::level(z0), &ts, &x, false)
+                    xform::apply(m, origin, &ts, &x, false)
                 }));
                 if let (Ok(()), Some(n)) = (&r, note) {
                     ed.say(crate::status::Severity::Warning, n);
@@ -297,7 +299,7 @@ impl SectionEdit {
         let (at, text, col) = match &d.what {
             What::Grip(g) => {
                 let to = d.grip_to(ed, g);
-                let shown = grips::preview(&ed.model, crate::scene_origin::SceneOrigin::level(f.z0), g, to);
+                let shown = grips::preview(&ed.model, f.origin, g, to);
                 let col = if shown.is_ok() { ov.preview } else { ov.error };
                 for l in shown.unwrap_or_default() {
                     let pts: Vec<Pos2> = l.iter().map(|q| to_s(f.project(*q))).collect();
@@ -373,7 +375,7 @@ mod tests {
 
     /// Section along x at y = 1, looking towards +y.
     fn frame(ed: &Editor) -> Frame {
-        Frame::new(7, v2(0.0, 1.0), v2(10.0, 1.0), ed.elevation).unwrap()
+        Frame::new(7, v2(0.0, 1.0), v2(10.0, 1.0), SceneOrigin::level(ed.elevation)).unwrap()
     }
 
     fn spec(ed: &Editor, id: i64) -> WallSpec {
