@@ -34,6 +34,24 @@ fn a_roof_takes_its_slope_on_a_new_project() {
 }
 
 #[test]
+fn a_flat_roof_has_its_volume_and_refuses_eaves_and_gables() {
+    const OUTLINE: &str = "outline = {vec3(0,0,0), vec3(8,0,0), vec3(8,6,0), vec3(0,6,0)}";
+    let m = build(&format!("roof{{{OUTLINE}, slope = 0}}"));
+    let id = count(&m, "SELECT id FROM roof");
+    let volume: f64 = m.roof_quantities(id).unwrap().layers.iter().map(|l| l.3).sum();
+    assert!((volume - 8.0 * 6.0 * 0.2).abs() < 1e-6, "{volume}");
+    for (extra, word) in [("overhang = 0.5", "overhang"), ("fascia = 0.2", "fascia"), ("gables = {1}", "gables")] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let src = format!("roof{{{OUTLINE}, slope = 0, {extra}}}");
+        let r = Sandbox.run(&src, &RunOpts::new(Ref::id(Cat::Level, l), json!({}))).unwrap();
+        let e = format!("{:?}", m.apply_envelope(&r.env).unwrap_err());
+        assert!(e.contains("flat roof") && e.contains(word), "{extra}: {e}");
+        assert_eq!(count(&m, "SELECT count(*) FROM roof"), 0, "{extra}");
+    }
+}
+
+#[test]
 fn a_built_in_family_is_placed_without_loading_it_first() {
     let m = build("place_family{family = 'Table', at = vec3(1, 2, 0), rotation = deg(90)}");
     assert_eq!(count(&m, "SELECT count(*) FROM comp"), 1);
