@@ -12,7 +12,7 @@ jobs:
         run: |
           mkdir -p bin out
           export CARGO_TARGET_DIR="$(cygpath -w "$PWD/target")"
-          newest() { ls -t target/release/deps/first_cut_probe-*.exe | head -1; }
+          newest() { ls -t $(find target/release -name 'first_cut_probe-*.exe') | head -1; }
           cargo test --release -p ddc-render --test first_cut_probe --no-run
           cp "$(newest)" bin/p211.exe
           git fetch -q --depth 1 origin refs/tags/v2.1.0
