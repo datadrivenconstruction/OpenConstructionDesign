@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A reading of a plan with its hands, areas and curved railing, and the model compared with the
+//! picture it came from: nothing to say for the same house, exactly the faults for a changed one.
+use super::*;
+use crate::ai::render_req::PlanReq;
+use ddc_io::plan_image::synth::{SynthOpening, SynthPlan, SynthWall, WallStyle};
+use serde_json::{json, Value as J};
+
+/// Two rooms of an 8 x 4 m box, a door between them and one from outside, one window.
+fn house() -> J {
+    json!({
+        "walls": [[0, 0, 8, 0, 0.2], [8, 0, 8, 4, 0.2], [8, 4, 0, 4, 0.2], [0, 4, 0, 0, 0.2], [4, 0, 4, 4, 0.12]],
+        "doors": [[4, 2, 0.9, "north", "Study", 0.9], [2, 0, 1.0, "west", "Hall", 0.9]],
+        "windows": [[6, 0, 1.5]],
+        "rooms": [["Hall", 2, 2], ["Study", 6, 2]],
+    })
+}
+
+fn with_picture(ed: &Editor, name: &str, png: Vec<u8>) -> PureRun {
+    let mut r = PureRun::of_editor(ed, "plan");
+    let file = crate::ai::attach::from_bytes(name, png, 1).unwrap();
+    r.core_mut().attachments = vec![std::sync::Arc::new(file)];
+    r
+}
+
+fn call(r: &mut PureRun, tool: &str, args: J) -> J {
+    let o = r.call(tool, &args);
+    assert!(!o.is_error, "{tool}: {}", o.text);
+    serde_json::from_str(&o.text).unwrap_or_else(|_| panic!("{}", o.text))
+}
+
+fn blank() -> Vec<u8> {
+    ddc_io::plan_image::Gray::new(40, 30).to_png().unwrap()
+}
+
+/// The house drafted from `plan` and applied.
+fn built(plan: &J) -> (Editor, J) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut r = with_picture(&ed, "plan.png", blank());
+    let reply = call(&mut r, "plan_from_image", json!({"title": "Plan", "id": 1, "plan": plan}));
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    (ed, reply)
+}
+
+#[test]
+fn a_reading_hangs_its_doors_and_lists_what_it_is_not_sure_of() {
+    let mut plan = house();
+    plan["doors"] = json!([[4, 2, 0.9, "north", "Study", 0.9], [2, 0, 1.0, "west", "Hall", 0.2]]);
+    plan["rooms"] = json!([["Hall", 2, 2], ["Study", 6, 2, 30.0, 0.9]]);
+    plan["furniture"] = json!([["no such piece", 2, 2, 0, 0.9]]);
+    plan["railings"] = json!([{"path": [[0, -1], {"arc": [4, -2]}, [8, -1]], "confidence": 0.9}]);
+    let (ed, reply) = built(&plan);
+    let text = reply.to_string();
+    for said in ["door swing to confirm", "printed 30.00", "no such piece"] {
+        assert!(text.contains(said), "{said}: {text}");
+    }
+    assert_eq!(reply["found"]["railings"], 1, "{text}");
+    let hung = ed.model.opening_hands().unwrap();
+    assert!(hung.iter().any(|h| h.opens == "east" && h.hinge == "north"), "{hung:?}");
+}
+
+/// Our own drawing of the house at 50 px/m, the region from (-1, -1) to (9, 5).
+fn export(ed: &Editor) -> Vec<u8> {
+    let level = ed.levels()[0].0;
+    let req = PlanReq { level, region: Some([-1.0, -1.0, 9.0, 5.0]), scale: 50.0 };
+    crate::ai::render_off::plan(ed, Default::default(), &req).unwrap().out.image.bytes.to_vec()
+}
+
+fn compared(ed: &Editor, picture: Vec<u8>) -> J {
+    let (_, h, _) = crate::mat_tex::decode_image(&picture).unwrap();
+    let mut r = with_picture(ed, "export.png", picture);
+    let anchor = json!({"px": [0, h], "at": [-1, -1]});
+    call(&mut r, "place_underlay", json!({"id": 1, "width_m": 10.0, "anchor": anchor, "compare": true, "plan": house()}))
+}
+
+#[test]
+fn the_same_house_shows_no_difference_and_three_faults_show_as_three() {
+    let (truth, _) = built(&house());
+    let picture = export(&truth);
+    let same = compared(&truth, picture.clone());
+    assert_eq!(same["difference_count"], 0, "{same}");
+
+    let mut wrong = house();
+    wrong["doors"][0][3] = json!("south");
+    wrong["windows"] = json!([]);
+    wrong["walls"].as_array_mut().unwrap().push(json!([4.8, 0, 4.8, 1.2, 0.12]));
+    let (other, _) = built(&wrong);
+    let found = compared(&other, picture);
+    assert_eq!(found["difference_count"], 3, "{found}");
+    let said: Vec<&str> = found["differences"].as_array().unwrap().iter().filter_map(|d| d["what"].as_str()).collect();
+    for part in ["wall in the model, not drawn", "window drawn, not in the model", "drawn opening into Study, hinge north"] {
+        assert!(said.iter().any(|s| s.contains(part)), "{part}: {said:?}");
+    }
+}
+
+/// A drawn test plan with no reading given: the walls and openings are read from the picture.
+#[test]
+fn a_drawn_picture_is_compared_by_its_own_read() {
+    let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let drawn = SynthPlan {
+        walls: vec![
+            w((0.0, 0.0), (8.0, 0.0), 0.3),
+            w((8.0, 0.0), (8.0, 4.0), 0.3),
+            w((8.0, 4.0), (0.0, 4.0), 0.3),
+            w((0.0, 4.0), (0.0, 0.0), 0.3),
+            w((4.0, 0.0), (4.0, 4.0), 0.12),
+        ],
+        openings: vec![o(4, 1.5, 0.9, true), o(0, 5.25, 1.5, false)],
+    };
+    let (img, shift) = drawn.render(100.0, 1.0, WallStyle::Filled);
+    let reading = json!({
+        "walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3], [4, 0, 4, 4, 0.12]],
+        "doors": [[4, 1.95, 0.9]],
+        "windows": [[6, 0, 1.5]],
+    });
+    let (ed, _) = built(&reading);
+    let (wide, high) = (img.w as f64, img.h);
+    let mut r = with_picture(&ed, "drawn.png", img.to_png().unwrap());
+    let anchor = json!({"px": [0, high], "at": [-shift.0, -shift.1]});
+    let found = call(&mut r, "place_underlay", json!({"id": 1, "width_m": wide / 100.0, "anchor": anchor, "compare": true}));
+    assert_eq!(found["difference_count"], 0, "{found}");
+}
