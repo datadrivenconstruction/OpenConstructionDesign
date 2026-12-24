@@ -631,8 +631,8 @@ struct Cases {
 
 const CASE_NAME_W: f32 = 160.0;
 const CASE_CAT_W: f32 = 160.0;
-/// Room of the total and delete columns with the spacing.
-const CASE_REST_W: f32 = 60.0;
+/// Least room of the total column.
+const CASE_TOTAL_W: f32 = 60.0;
 /// Padding and arrow of a closed dropdown.
 const DROPDOWN_EXTRA_W: f32 = 44.0;
 
@@ -680,7 +680,13 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
             let name = cat.t(&format!("struct_loads.cat_{k}"));
             w.max(ui.painter().layout_no_wrap(name, font.clone(), Color32::PLACEHOLDER).size().x + DROPDOWN_EXTRA_W)
         });
-        let wide = (ui.available_width() - cat_w - CASE_REST_W).clamp(CASE_NAME_W, 2.0 * CASE_NAME_W);
+        let total_w = cases.iter().fold(CASE_TOTAL_W, |w, c| {
+            let text = format!("{}\u{a0}{mass_unit}", number(sum.get(&c.name).copied().unwrap_or(0.0) / mass, 2));
+            w.max(ui.painter().layout_no_wrap(text, font.clone(), Color32::PLACEHOLDER).size().x)
+        });
+        // the total, the delete button and the three gaps of the grid
+        let rest = total_w + ddc_ui::theme::control::HIT_MIN + 3.0 * ui.spacing().item_spacing.x;
+        let wide = (ui.available_width() - cat_w - rest).clamp(CASE_NAME_W, 2.0 * CASE_NAME_W);
             let order = ui_kit::grid_order::<4>(ui);
             egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show_sided(ui, "ddc.loads.cases", |ui| {
                 for c in cases.iter() {

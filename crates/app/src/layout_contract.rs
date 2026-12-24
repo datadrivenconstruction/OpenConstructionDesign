@@ -8714,8 +8714,8 @@ fn sample_window(lang: Lang, keep: bool) -> Probe {
             d.open(&mut open).show(ctx, |ui| {
                 ui.label("body");
                 crate::ui_kit::dialog_footer(ui, |ui| {
-                    let _ = ui.button("first");
-                    let _ = ui.button("second");
+                    let _ = ui.button("first"); // design-lint: widget
+                    let _ = ui.button("second"); // design-lint: widget
                 });
             });
         })
@@ -8804,6 +8804,9 @@ fn right_to_left_windows_have_their_labels_on_the_right() {
         );
 
         let mut ed = Editor::new_in_memory_in(Lang::Ar).unwrap();
+        let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut ed.model, 2).unwrap();
+        ed.reload().unwrap();
+        ed.set_level(made.levels[0]);
         crate::loads_ui::demo(&mut ed, "window").unwrap();
         let p = probe("loads.cases", |ctx| {
             crate::loads_ui::window(ctx, &cat, &mut ed)

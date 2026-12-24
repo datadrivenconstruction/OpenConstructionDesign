@@ -137,7 +137,7 @@ fn form(w: f64) -> J {
 }
 
 fn geometry(ops: J) -> J {
-    json!({"title": "Shape", "level": "L0", "ops": ops})
+    json!({"title": "Shape", "level": {"by": "name", "cat": "level", "name": "L0"}, "ops": ops})
 }
 
 /// A solid drafted by the same call the model uses, then applied: its key.
