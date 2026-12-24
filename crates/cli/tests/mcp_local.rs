@@ -283,3 +283,46 @@ fn two_servers_and_a_person_never_overwrite_each_other() {
     assert_eq!(std::fs::read(&first).unwrap(), b"the person's own");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn a_project_open_in_the_editor_is_not_overwritten() {
+    // spaces and letters outside ASCII in every path
+    let d = tmp("open in editor \u{dc}n\u{ef} \u{5bb6}");
+    let house = d.join("my house \u{5bb6}.ddc");
+    let (o, c) = ddc(&["new", &house.to_string_lossy(), "--quiet"]);
+    assert_eq!(c, 0, "{o}");
+    let before = std::fs::read(&house).unwrap();
+    let claim = ddc_model::ProjectLock::acquire(&house).unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string();
+    let mut a = Client::start(&["--port", &port], &d);
+    a.open();
+    a.id += 1;
+    let open = json!({"jsonrpc": "2.0", "id": a.id, "method": "tools/call", "params": {"name": "open_project_file", "arguments": {"path": house.to_string_lossy(), "overwrite": true}}});
+    writeln!(a.stdin, "{open}").unwrap();
+    for _ in 0..2 {
+        a.lines.recv_timeout(Duration::from_secs(120)).unwrap();
+    }
+    let (err, text) = a.call("create_elements", serde_json::from_str(WALLS).unwrap());
+    assert!(!err, "{text}");
+    let (err, text) = a.call("request_apply", json!({}));
+    assert!(!err && text.contains("is left as it is") && text.contains("-agent.ddc"), "{text}");
+    a.close();
+    drop(claim);
+    assert_eq!(std::fs::read(&house).unwrap(), before);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_folder_that_cannot_be_written_is_said() {
+    let d = tmp("no folder");
+    let file = d.join("a file");
+    std::fs::write(&file, b"x").unwrap();
+    let out = file.join("house.ddc");
+    let mut a = Client::start(&["--out", &out.to_string_lossy()], &d);
+    a.open();
+    let (err, text) = a.call("create_elements", serde_json::from_str(WALLS).unwrap());
+    assert!(err && text.contains("cannot write"), "{text}");
+    drop(a.stdin);
+    let _ = a.child.wait();
+    let _ = std::fs::remove_dir_all(&d);
+}
