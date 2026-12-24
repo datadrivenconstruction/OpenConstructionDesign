@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Loetle elementide koormused",
  "api.cmd.export_pdf": "Prindi lehed ekspordikausta PDF-faili",
  "api.cmd.export_xlsx": "Kirjuta .xlsx-fail: töövihik, hinnang või loend",
- "api.cmd.save_project": "Salvesta avatud projekt"
+ "api.cmd.save_project": "Salvesta avatud projekt",
+  "api.cmd.list_clashes": "Põrkekontrollid ja rühmad",
+  "api.cmd.review_clashes": "Põrgete olek, vastutaja ja kommentaar"
 }

@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "רשימת העומסים על רכיבים",
  "api.cmd.export_pdf": "הדפסת הגיליונות ל-PDF בתיקיית הייצוא",
  "api.cmd.export_xlsx": "כתיבת קובץ .xlsx: חוברת עבודה, אומדן או טבלה",
- "api.cmd.save_project": "שמירת הפרויקט הפתוח"
+ "api.cmd.save_project": "שמירת הפרויקט הפתוח",
+  "api.cmd.list_clashes": "רשימת בדיקות וקבוצות התנגשות",
+  "api.cmd.review_clashes": "קביעת מצב, אחראי והערה להתנגשויות"
 }

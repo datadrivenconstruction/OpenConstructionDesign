@@ -65,5 +65,15 @@
   "links.coord.why": "Lý do",
   "links.coord.accept": "Chấp nhận",
   "links.coord.reopen": "Mở lại",
-  "links.coord.need_who": "Nhập người chấp nhận và lý do"
+  "links.coord.need_who": "Nhập người chấp nhận và lý do",
+  "links.coord.models": "Mô hình",
+  "links.coord.color": "Màu",
+  "links.coord.discipline": "Bộ môn",
+  "links.coord.assignee": "Người phụ trách",
+  "links.coord.whole_group": "Cả nhóm",
+  "links.coord.to_issues": "Sang vấn đề",
+  "links.coord.from_issues": "Từ vấn đề",
+  "links.coord.saved_n": "Số va chạm đã lưu: {n}",
+  "links.coord.rerun": "Không lưu gì: kiểm tra đã được chạy lại sau bản nháp này.",
+  "links.coord.no_issues": "Dự án này không có vấn đề nào được tạo từ các nhóm của kiểm tra này. Ghi chú chỉ quay về dự án đã tạo vấn đề."
 }

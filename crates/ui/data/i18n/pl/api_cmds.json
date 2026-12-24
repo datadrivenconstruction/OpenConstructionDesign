@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Lista obciążeń elementów",
  "api.cmd.export_pdf": "Drukuje arkusze do pliku PDF w folderze eksportu",
  "api.cmd.export_xlsx": "Zapisuje plik .xlsx: skoroszyt, kosztorys lub zestawienie",
- "api.cmd.save_project": "Zapisuje otwarty projekt"
+ "api.cmd.save_project": "Zapisuje otwarty projekt",
+  "api.cmd.list_clashes": "Lista testów i grup kolizji",
+  "api.cmd.review_clashes": "Status, odpowiedzialny i komentarz kolizji"
 }

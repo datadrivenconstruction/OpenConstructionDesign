@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "عناصر کے بوجھ کی فہرست",
  "api.cmd.export_pdf": "شیٹیں ایکسپورٹ فولڈر میں PDF میں پرنٹ کریں",
  "api.cmd.export_xlsx": ".xlsx فائل لکھیں: ورک بک، تخمینہ یا شیڈول",
- "api.cmd.save_project": "کھلا ہوا پروجیکٹ محفوظ کریں"
+ "api.cmd.save_project": "کھلا ہوا پروجیکٹ محفوظ کریں",
+  "api.cmd.list_clashes": "تصادم کی جانچ اور گروپوں کی فہرست",
+  "api.cmd.review_clashes": "تصادم کی حالت، ذمہ دار اور تبصرہ طے کریں"
 }

@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "요소의 하중 목록",
  "api.cmd.export_pdf": "시트를 내보내기 폴더의 PDF로 인쇄",
  "api.cmd.export_xlsx": ".xlsx 파일 작성: 통합 문서, 산출 또는 일람표",
- "api.cmd.save_project": "열려 있는 프로젝트 저장"
+ "api.cmd.save_project": "열려 있는 프로젝트 저장",
+  "api.cmd.list_clashes": "간섭 검사와 그룹 목록",
+  "api.cmd.review_clashes": "간섭 상태, 담당자, 의견 설정"
 }

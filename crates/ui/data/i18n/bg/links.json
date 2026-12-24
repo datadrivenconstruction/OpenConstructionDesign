@@ -65,5 +65,15 @@
   "links.coord.why": "Причина",
   "links.coord.accept": "Приемане",
   "links.coord.reopen": "Отваряне отново",
-  "links.coord.need_who": "Въведете кой приема и защо"
+  "links.coord.need_who": "Въведете кой приема и защо",
+  "links.coord.models": "Модели",
+  "links.coord.color": "Цвят",
+  "links.coord.discipline": "Дисциплина",
+  "links.coord.assignee": "Отговорник",
+  "links.coord.whole_group": "Цялата група",
+  "links.coord.to_issues": "Към забележки",
+  "links.coord.from_issues": "От забележки",
+  "links.coord.saved_n": "Запазени сблъсъци: {n}",
+  "links.coord.rerun": "Нищо не е запазено: проверката е пусната отново след тази чернова.",
+  "links.coord.no_issues": "В този проект няма забележка, създадена от групите на тази проверка. Коментарите се връщат само в проекта, създал забележките."
 }

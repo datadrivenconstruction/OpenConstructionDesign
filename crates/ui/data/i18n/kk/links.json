@@ -65,5 +65,15 @@
   "links.coord.why": "Себебі",
   "links.coord.accept": "Қабылдау",
   "links.coord.reopen": "Қайта ашу",
-  "links.coord.need_who": "Кім және неге қабылдайтынын жазыңыз"
+  "links.coord.need_who": "Кім және неге қабылдайтынын жазыңыз",
+  "links.coord.models": "Модельдер",
+  "links.coord.color": "Түс",
+  "links.coord.discipline": "Бөлім",
+  "links.coord.assignee": "Жауапты",
+  "links.coord.whole_group": "Бүкіл топ",
+  "links.coord.to_issues": "Ескертулерге",
+  "links.coord.from_issues": "Ескертулерден",
+  "links.coord.saved_n": "Сақталған қақтығыстар: {n}",
+  "links.coord.rerun": "Ештеңе сақталмады: бұл жобадан кейін тексеру қайта іске қосылды.",
+  "links.coord.no_issues": "Бұл жобада осы тексерудің топтарынан жасалған ескерту жоқ. Пікірлер ескертулер жасалған жобаға ғана қайтады."
 }

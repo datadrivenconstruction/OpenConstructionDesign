@@ -1,7 +1,7 @@
 # كشف التعارضات
 @tags تعارض, تداخل, تصادم, تقرير, clash
-@context data.clash data.clash_report
-@commands data.clash data.clash_report mod.isolate view.section_box
+@context data.clash data.clash_report data.coordination
+@commands data.clash data.clash_report data.coordination mod.isolate view.section_box
 @see mep structure checks_compare
 
 يكشف فحص التعارضات التقاطعات بين مجموعتين من العناصر (مثل المجاري والجوائز) على الهندسة الفعلية ويبني تقريرًا.

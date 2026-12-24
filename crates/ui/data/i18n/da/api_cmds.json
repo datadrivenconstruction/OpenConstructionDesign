@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Vis laster på elementer",
  "api.cmd.export_pdf": "Udskriv arkene til en PDF i eksportmappen",
  "api.cmd.export_xlsx": "Skriv en .xlsx-fil: projektmappe, overslag eller liste",
- "api.cmd.save_project": "Gem det åbne projekt"
+ "api.cmd.save_project": "Gem det åbne projekt",
+  "api.cmd.list_clashes": "Vis kollisionstests og grupper",
+  "api.cmd.review_clashes": "Sæt status, ansvarlig og kommentar"
 }

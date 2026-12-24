@@ -1,7 +1,7 @@
 # Kollisionsprüfung
 @tags Kollision, Durchdringung, Konflikt, Bericht, Clash
-@context data.clash data.clash_report
-@commands data.clash data.clash_report mod.isolate view.section_box
+@context data.clash data.clash_report data.coordination
+@commands data.clash data.clash_report data.coordination mod.isolate view.section_box
 @see mep structure checks_compare
 
 Die Kollisionsprüfung findet Durchdringungen zwischen zwei Elementmengen (z. B. Lüftungskanäle und Träger) anhand der tatsächlichen Geometrie und erstellt einen Bericht.

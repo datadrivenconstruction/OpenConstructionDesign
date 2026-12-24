@@ -111,6 +111,7 @@ const COMMAND_LIKE: &[&str] = &[
     "discard_option",
     "define_rule",
     "create_issue",
+    "review_clashes",
     "connect_members",
     "load_requirements",
     "merge_copy",

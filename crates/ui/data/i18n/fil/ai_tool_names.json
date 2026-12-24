@@ -2,5 +2,7 @@
  "ai.tool.self_check": "Sinusuri ang mga larawan ng resulta",
  "ai.tool.set_loads": "Itinatakda ang mga karga",
  "ai.tool.list_loads": "Binabasa ang mga karga",
- "ai.tool.set_display_units": "Itinatakda ang mga yunit ng display"
+ "ai.tool.set_display_units": "Itinatakda ang mga yunit ng display",
+  "ai.tool.list_clashes": "Binabasa ang mga grupo ng banggaan",
+  "ai.tool.review_clashes": "Inihahanda ang pagsusuri ng banggaan"
 }

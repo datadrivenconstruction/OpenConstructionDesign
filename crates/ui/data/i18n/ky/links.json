@@ -65,5 +65,15 @@
   "links.coord.why": "Себеби",
   "links.coord.accept": "Кабыл алуу",
   "links.coord.reopen": "Кайра ачуу",
-  "links.coord.need_who": "Ким жана эмне үчүн кабыл алып жатканын жазыңыз"
+  "links.coord.need_who": "Ким жана эмне үчүн кабыл алып жатканын жазыңыз",
+  "links.coord.models": "Моделдер",
+  "links.coord.color": "Түс",
+  "links.coord.discipline": "Бөлүм",
+  "links.coord.assignee": "Жооптуу",
+  "links.coord.whole_group": "Бүт топ",
+  "links.coord.to_issues": "Эскертүүлөргө",
+  "links.coord.from_issues": "Эскертүүлөрдөн",
+  "links.coord.saved_n": "Сакталган кагылышуулар: {n}",
+  "links.coord.rerun": "Эч нерсе сакталган жок: бул долбоордон кийин текшерүү кайра иштетилди.",
+  "links.coord.no_issues": "Бул долбоордо ушул текшерүүнүн топторунан түзүлгөн эскертүү жок. Пикирлер эскертүүлөр түзүлгөн долбоорго гана кайтат."
 }

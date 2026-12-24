@@ -65,5 +65,15 @@
   "links.coord.why": "Αιτιολογία",
   "links.coord.accept": "Αποδοχή",
   "links.coord.reopen": "Άνοιγμα ξανά",
-  "links.coord.need_who": "Συμπληρώστε ποιος αποδέχεται και γιατί"
+  "links.coord.need_who": "Συμπληρώστε ποιος αποδέχεται και γιατί",
+  "links.coord.models": "Μοντέλα",
+  "links.coord.color": "Χρώμα",
+  "links.coord.discipline": "Ειδικότητα",
+  "links.coord.assignee": "Υπεύθυνος",
+  "links.coord.whole_group": "Όλη η ομάδα",
+  "links.coord.to_issues": "Σε ζητήματα",
+  "links.coord.from_issues": "Από ζητήματα",
+  "links.coord.saved_n": "Συγκρούσεις που αποθηκεύτηκαν: {n}",
+  "links.coord.rerun": "Δεν αποθηκεύτηκε τίποτα: ο έλεγχος εκτελέστηκε ξανά μετά το πρόχειρο.",
+  "links.coord.no_issues": "Σε αυτό το έργο δεν υπάρχει ζήτημα από τις ομάδες αυτού του ελέγχου. Τα σχόλια επιστρέφουν μόνο στο έργο που δημιούργησε τα ζητήματα."
 }

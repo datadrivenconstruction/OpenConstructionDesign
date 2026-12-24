@@ -65,5 +65,15 @@
   "links.coord.why": "Indok",
   "links.coord.accept": "Elfogadás",
   "links.coord.reopen": "Újranyitás",
-  "links.coord.need_who": "Adja meg, ki fogadja el és miért"
+  "links.coord.need_who": "Adja meg, ki fogadja el és miért",
+  "links.coord.models": "Modellek",
+  "links.coord.color": "Szín",
+  "links.coord.discipline": "Szakág",
+  "links.coord.assignee": "Felelős",
+  "links.coord.whole_group": "Teljes csoport",
+  "links.coord.to_issues": "Észrevételekbe",
+  "links.coord.from_issues": "Észrevételekből",
+  "links.coord.saved_n": "Mentett ütközések: {n}",
+  "links.coord.rerun": "Semmi sem lett mentve: a vizsgálatot a vázlat óta újra lefuttatták.",
+  "links.coord.no_issues": "Ebben a projektben nincs a vizsgálat csoportjaiból létrehozott észrevétel. A megjegyzések csak abban a projektben jönnek vissza, amely az észrevételeket létrehozta."
 }

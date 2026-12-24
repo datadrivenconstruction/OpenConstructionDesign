@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Listează încărcările elementelor",
  "api.cmd.export_pdf": "Tipărește planșele într-un PDF în folderul de export",
  "api.cmd.export_xlsx": "Scrie un fișier .xlsx: registru de lucru, deviz sau tabel",
- "api.cmd.save_project": "Salvează proiectul deschis"
+ "api.cmd.save_project": "Salvează proiectul deschis",
+  "api.cmd.list_clashes": "Listează testele și grupurile de coliziuni",
+  "api.cmd.review_clashes": "Stare, responsabil și comentariu pentru coliziuni"
 }

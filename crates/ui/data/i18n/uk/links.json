@@ -65,5 +65,15 @@
   "links.coord.why": "Причина",
   "links.coord.accept": "Прийняти",
   "links.coord.reopen": "Відкрити знову",
-  "links.coord.need_who": "Укажіть, хто приймає і чому"
+  "links.coord.need_who": "Укажіть, хто приймає і чому",
+  "links.coord.models": "Моделі",
+  "links.coord.color": "Колір",
+  "links.coord.discipline": "Розділ",
+  "links.coord.assignee": "Виконавець",
+  "links.coord.whole_group": "Уся група",
+  "links.coord.to_issues": "У зауваження",
+  "links.coord.from_issues": "Із зауважень",
+  "links.coord.saved_n": "Збережено перетинів: {n}",
+  "links.coord.rerun": "Нічого не збережено: після цієї чернетки перевірку запустили знову.",
+  "links.coord.no_issues": "У цьому проєкті немає зауважень, створених із груп цієї перевірки. Коментарі повертаються лише в проєкті, де зауваження створено."
 }

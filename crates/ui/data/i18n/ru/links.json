@@ -65,5 +65,15 @@
   "links.coord.why": "Причина",
   "links.coord.accept": "Принять",
   "links.coord.reopen": "Открыть снова",
-  "links.coord.need_who": "Укажите, кто принимает и почему"
+  "links.coord.need_who": "Укажите, кто принимает и почему",
+  "links.coord.models": "Модели",
+  "links.coord.color": "Цвет",
+  "links.coord.discipline": "Раздел",
+  "links.coord.assignee": "Исполнитель",
+  "links.coord.whole_group": "Вся группа",
+  "links.coord.to_issues": "В замечания",
+  "links.coord.from_issues": "Из замечаний",
+  "links.coord.saved_n": "Сохранено пересечений: {n}",
+  "links.coord.rerun": "Ничего не сохранено: после этого черновика проверку запустили заново.",
+  "links.coord.no_issues": "В этом проекте нет замечаний, созданных из групп этой проверки. Комментарии возвращаются только в проекте, где замечания созданы."
 }

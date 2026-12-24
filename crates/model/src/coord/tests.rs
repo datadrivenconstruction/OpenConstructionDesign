@@ -252,3 +252,60 @@ fn a_stored_side_without_a_name_is_still_read() {
     let r: CoordRef = serde_json::from_str(r#"{"source":"host","id":"a","kind":"wall","level":"","system":""}"#).unwrap();
     assert_eq!((r.id.as_str(), r.name.as_str()), ("a", ""));
 }
+
+#[test]
+fn a_review_stays_in_the_history_through_the_next_run_and_undo() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(1));
+    let pair = [("mech/duct".to_string(), "struct/b0".to_string())];
+    assert_eq!(m.coord_review("t", &pair, Some("ben"), Some("move it up"), "ann").unwrap(), 1);
+    run(&m, &crossing(1));
+    let c = m.coord_clashes("t").unwrap().remove(0);
+    let said: Vec<&str> = c.history.iter().map(|h| h.what.as_str()).collect();
+    assert_eq!((c.assignee.as_str(), &said[..2]), ("ben", &["assigned", "comment"][..]));
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert!(m.coord_clashes("t").unwrap()[0].assignee.is_empty());
+}
+
+#[test]
+fn comments_of_the_issue_of_a_group_come_back_once() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(2));
+    let all = m.coord_clashes("t").unwrap();
+    let group = coord_groups(&all, GroupBy::Element).remove(0);
+    let id = m.coord_issue("t", &group, &all, "duct", "ann").unwrap();
+    m.topic_comment_add(id, "carl", "seen").unwrap();
+    assert_eq!(m.coord_take_issues("t").unwrap(), 2);
+    assert_eq!(m.coord_take_issues("t").unwrap(), 0);
+    assert!(m.coord_clashes("t").unwrap().iter().all(|c| c.history.iter().any(|h| h.text == "seen")));
+}
+
+#[test]
+fn a_model_keeps_its_discipline_and_colour_and_undo_takes_them_back() {
+    let mut m = Model::open(":memory:").unwrap();
+    let src = CoordSource { discipline: "Services".into(), color: Some(0x3366cc) };
+    m.coord_set_source("link-1-a", &src).unwrap();
+    assert_eq!(m.coord_sources().unwrap().get("link-1-a"), Some(&src));
+    m.undo().unwrap();
+    assert!(m.coord_sources().unwrap().is_empty());
+}
+
+#[test]
+fn an_older_assignee_of_an_issue_does_not_overwrite_a_newer_one() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(1));
+    let all = m.coord_clashes("t").unwrap();
+    let group = coord_groups(&all, GroupBy::Element).remove(0);
+    assert!(!m.coord_has_issues("t").unwrap());
+    let id = m.coord_issue("t", &group, &all, "duct", "ann").unwrap();
+    assert!(m.coord_has_issues("t").unwrap());
+    m.topic_edit(id, &crate::TopicEdit { assignee: Some("old".into()), ..Default::default() }).unwrap();
+    let pair = [(all[0].a.key(), all[0].b.key())];
+    m.coord_review("t", &pair, Some("new"), None, "ann").unwrap();
+    m.coord_take_issues("t").unwrap();
+    assert_eq!(m.coord_clashes("t").unwrap()[0].assignee, "new");
+}

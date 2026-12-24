@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati",
  "api.cmd.export_pdf": "Varaqlarni eksport jildidagi PDF ga chop etish",
  "api.cmd.export_xlsx": ".xlsx faylini yozish: ish kitobi, smeta yoki jadval",
- "api.cmd.save_project": "Ochiq loyihani saqlash"
+ "api.cmd.save_project": "Ochiq loyihani saqlash",
+  "api.cmd.list_clashes": "To'qnashuv tekshiruvlari va guruhlari",
+  "api.cmd.review_clashes": "To'qnashuv holati, mas'uli va izohi"
 }

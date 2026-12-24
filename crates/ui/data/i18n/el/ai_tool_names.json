@@ -2,5 +2,7 @@
  "ai.tool.self_check": "Έλεγχος εικόνων του αποτελέσματος",
  "ai.tool.set_loads": "Ορισμός φορτίων",
  "ai.tool.list_loads": "Ανάγνωση φορτίων",
- "ai.tool.set_display_units": "Ορισμός μονάδων εμφάνισης"
+ "ai.tool.set_display_units": "Ορισμός μονάδων εμφάνισης",
+  "ai.tool.list_clashes": "Ανάγνωση ομάδων συγκρούσεων",
+  "ai.tool.review_clashes": "Προετοιμασία ελέγχου συγκρούσεων"
 }

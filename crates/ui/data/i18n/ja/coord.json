@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "調整",
+ "cmd.data.coordination.desc": "複数のモデルを読み取り専用でまとめて開き、干渉を確認して、各グループを判断まで追跡します。",
+ "whereis.data.coordination": "調整, 統合モデル, モデル重ね合わせ, 干渉, BCF"
+}

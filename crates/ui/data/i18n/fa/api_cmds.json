@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "فهرست بارهای عناصر",
  "api.cmd.export_pdf": "چاپ برگه‌ها در یک PDF در پوشه خروجی",
  "api.cmd.export_xlsx": "نوشتن فایل .xlsx: کارپوشه، برآورد یا جدول",
- "api.cmd.save_project": "ذخیره پروژه باز"
+ "api.cmd.save_project": "ذخیره پروژه باز",
+  "api.cmd.list_clashes": "فهرست آزمون‌ها و گروه‌های تداخل",
+  "api.cmd.review_clashes": "تعیین وضعیت، مسئول و توضیح تداخل"
 }

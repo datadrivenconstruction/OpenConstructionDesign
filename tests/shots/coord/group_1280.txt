@@ -1,0 +1,7 @@
+# A group with a person, comments and history.
+size 1280x800
+coord-demo group
+fit
+quiet
+frames 30
+shot coord_group_1280.png

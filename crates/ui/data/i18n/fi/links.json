@@ -65,5 +65,15 @@
   "links.coord.why": "Perustelu",
   "links.coord.accept": "Hyväksy",
   "links.coord.reopen": "Avaa uudelleen",
-  "links.coord.need_who": "Anna hyväksyjä ja perustelu"
+  "links.coord.need_who": "Anna hyväksyjä ja perustelu",
+  "links.coord.models": "Mallit",
+  "links.coord.color": "Väri",
+  "links.coord.discipline": "Suunnitteluala",
+  "links.coord.assignee": "Vastuuhenkilö",
+  "links.coord.whole_group": "Koko ryhmä",
+  "links.coord.to_issues": "Huomautuksiksi",
+  "links.coord.from_issues": "Huomautuksista",
+  "links.coord.saved_n": "Tallennettuja törmäyksiä: {n}",
+  "links.coord.rerun": "Mitään ei tallennettu: testi on ajettu uudelleen tämän luonnoksen jälkeen.",
+  "links.coord.no_issues": "Tässä projektissa ei ole huomautusta, joka olisi tehty tämän testin ryhmistä. Kommentit palaavat vain projektiin, jossa huomautukset tehtiin."
 }

@@ -65,5 +65,15 @@
   "links.coord.why": "原因",
   "links.coord.accept": "批准",
   "links.coord.reopen": "重新打开",
-  "links.coord.need_who": "请填写批准人和原因"
+  "links.coord.need_who": "请填写批准人和原因",
+  "links.coord.models": "模型",
+  "links.coord.color": "颜色",
+  "links.coord.discipline": "专业",
+  "links.coord.assignee": "负责人",
+  "links.coord.whole_group": "整个组",
+  "links.coord.to_issues": "生成问题",
+  "links.coord.from_issues": "从问题读取",
+  "links.coord.saved_n": "已保存的碰撞：{n}",
+  "links.coord.rerun": "未保存任何内容：此草稿之后检查已重新运行。",
+  "links.coord.no_issues": "此项目中没有由该检查的分组生成的问题。备注只会回到生成问题的项目。"
 }

@@ -5,12 +5,12 @@
 use std::collections::BTreeSet;
 
 use ddc_ai::CallCx;
-use ddc_model::coord::{coord_groups, CoordClash, CoordRef, CoordSet, CoordTest, GroupBy, HOST};
+use ddc_model::coord::{coord_groups, coord_status_name, CoordClash, CoordGroup, CoordRef, CoordSet, CoordStatus, CoordTest, GroupBy, HOST};
 use ddc_model::ClashSide;
 use serde_json::{json, Value as J};
 
 use super::fmt;
-use super::session::{Core, Done};
+use super::session::{Core, Done, FromWorker};
 use super::tools_read::{clash_cats, clash_refs, clash_side, follow_motion, motion_answer, out};
 use crate::links_ui::coord::{federation, find, installed_module, Reads};
 
@@ -187,6 +187,147 @@ pub(super) fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
 /// Whether the link of `key` carries the plain name `name` (a doubled name takes each of them).
 fn links_named(links: &[ddc_model::links::Link], key: &str, name: &str) -> bool {
     links.iter().any(|l| l.name == name && ddc_model::coord::coord_link_key(l) == key)
+}
+
+/// A change to one group of saved clashes, waiting for the person's Save.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReviewDraft {
+    pub test: String,
+    pub pairs: Vec<(String, String)>,
+    /// `Some(true)` accepts, `Some(false)` reopens.
+    pub accept: Option<bool>,
+    pub why: String,
+    pub assignee: Option<String>,
+    pub comment: Option<String>,
+    /// Who wrote the draft; the person who saves it is recorded as having decided.
+    pub drafted_by: String,
+}
+
+impl ReviewDraft {
+    /// Writes the draft as `person`; how many clashes of it were still there to take it.
+    pub fn save(&self, m: &ddc_model::Model, person: &str) -> Result<usize, ddc_model::Error> {
+        let person = if person.trim().is_empty() { "user" } else { person.trim() };
+        let by = format!("{person} ({})", self.drafted_by);
+        let mut taken = None;
+        if let Some(accept) = self.accept {
+            let n = m.coord_accept(&self.test, &self.pairs, accept, &by, &self.why)?;
+            if n == 0 {
+                return Ok(0);
+            }
+            taken = Some(n);
+        }
+        if self.assignee.is_some() || self.comment.is_some() {
+            let n = m.coord_review(&self.test, &self.pairs, self.assignee.as_deref(), self.comment.as_deref(), &by)?;
+            taken = taken.or(Some(n));
+        }
+        Ok(taken.unwrap_or(0))
+    }
+}
+
+fn grouping(a: &J) -> Result<GroupBy, String> {
+    match a["group_by"].as_str() {
+        None => Ok(GroupBy::Element),
+        Some(s) => GroupBy::parse(s).ok_or_else(|| "group_by is element, level or system".to_string()),
+    }
+}
+
+/// The saved clashes of a test and their groups; settled ones are grouped too.
+fn saved(c: &Core, a: &J) -> Result<(Vec<CoordClash>, Vec<CoordGroup>), String> {
+    let name = a["test"].as_str().unwrap_or_default();
+    let tests = c.ed.model.coord_tests().map_err(|e| e.to_string())?;
+    if !tests.iter().any(|t| t.name == name) {
+        let have: Vec<String> = tests.iter().map(|t| fmt::text(&t.name)).collect();
+        return Err(format!("no clash test {}; the saved ones: {}", fmt::text(name), have.join(", ")));
+    }
+    let all = c.ed.model.coord_clashes(name).map_err(|e| e.to_string())?;
+    let open: Vec<CoordClash> = all.iter().map(|x| CoordClash { status: CoordStatus::New, ..x.clone() }).collect();
+    let groups = coord_groups(&open, grouping(a)?);
+    Ok((all, groups))
+}
+
+pub(super) fn list(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let mut o = out(c);
+    if a["test"].as_str().is_none() {
+        let mut rows = vec![];
+        for t in c.ed.model.coord_tests().map_err(|e| e.to_string())? {
+            let all = c.ed.model.coord_clashes(&t.name).map_err(|e| e.to_string())?;
+            let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+            for x in &all {
+                *counts.entry(coord_status_name(x.status)).or_default() += 1;
+            }
+            rows.push(json!({"test": t.name, "clashes": counts}));
+        }
+        o.list("tests", &rows);
+        return Ok(o.finish().into());
+    }
+    let (all, groups) = saved(c, a)?;
+    let want = a["status"].as_str();
+    let rows: Vec<J> = groups
+        .iter()
+        .filter(|g| want.is_none_or(|w| g.items.iter().any(|&i| coord_status_name(all[i].status) == w)))
+        .map(|g| {
+            let of = |f: &dyn Fn(&CoordClash) -> String| {
+                g.items.iter().map(|&i| f(&all[i])).filter(|s| !s.is_empty()).collect::<BTreeSet<String>>()
+            };
+            let mut notes: Vec<_> = g.items.iter().flat_map(|&i| &all[i].history).filter(|h| !h.text.is_empty()).collect();
+            notes.sort_by_key(|h| std::cmp::Reverse(h.at));
+            let mut seen = BTreeSet::new();
+            notes.retain(|h| seen.insert((&h.who, &h.text)));
+            let comments: Vec<J> = notes.iter().take(EXAMPLES).map(|h| json!({"by": h.who, "text": h.text})).collect();
+            let pairs: Vec<J> = g
+                .items
+                .iter()
+                .take(EXAMPLES)
+                .map(|&i| json!([format!("{}:{}", all[i].a.kind, all[i].a.id), format!("{}:{}", all[i].b.kind, all[i].b.id)]))
+                .collect();
+            json!({"group": g.key, "n": g.items.len(), "status": of(&|x| coord_status_name(x.status).to_string()), "assignee": of(&|x| x.assignee.clone()), "comments": comments, "pairs": pairs})
+        })
+        .collect();
+    o.put("total", &json!(rows.len()));
+    let shown = &rows[..rows.len().min(GROUPS)];
+    if shown.len() < rows.len() {
+        o.put("shown", &json!(format!("showing {} of {} groups", shown.len(), rows.len())));
+    }
+    o.list("groups", shown);
+    Ok(o.finish().into())
+}
+
+pub(super) fn review(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let (all, groups) = saved(c, a)?;
+    let key = a["group"].as_str().unwrap_or_default();
+    let group = groups.iter().find(|g| g.key == key).ok_or("no such group; take the key from list_clashes with the same group_by")?;
+    let word = |k: &str| a[k].as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let accept = match a["status"].as_str() {
+        None => None,
+        Some("accepted") => Some(true),
+        Some("open") => Some(false),
+        Some(_) => return Err("status is open or accepted; a run of the test sets the others".to_string()),
+    };
+    let why = word("why").unwrap_or_default();
+    if accept == Some(true) && why.is_empty() {
+        return Err("accepting needs why".to_string());
+    }
+    let draft = ReviewDraft {
+        test: a["test"].as_str().unwrap_or_default().to_string(),
+        pairs: group.items.iter().map(|&i| (all[i].a.key(), all[i].b.key())).collect(),
+        accept,
+        why,
+        // an empty name takes the person off
+        assignee: a["assignee"].as_str().map(|s| s.trim().to_string()),
+        comment: word("comment"),
+        drafted_by: cx.actor.to_string(),
+    };
+    if draft.accept.is_none() && draft.assignee.is_none() && draft.comment.is_none() {
+        return Err("give a status, an assignee or a comment".to_string());
+    }
+    let n = draft.pairs.len();
+    c.audit_as(cx.actor, "tool_write", Some(format!("clashes {}", fmt::clip(&draft.test, 60))), None, "ok");
+    c.send(FromWorker::ClashReview(Box::new(draft)));
+    let mut o = out(c);
+    o.put("clashes", &json!(n));
+    o.put("status", &json!("awaiting_confirmation"));
+    o.put("note", &json!(crate::ai::session::AWAITING_CARD_SAVE));
+    Ok(o.finish().into())
 }
 
 #[cfg(test)]

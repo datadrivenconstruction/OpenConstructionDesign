@@ -2,5 +2,7 @@
  "ai.tool.self_check": "Kontrollerar bilder av resultatet",
  "ai.tool.set_loads": "Anger laster",
  "ai.tool.list_loads": "Läser laster",
- "ai.tool.set_display_units": "Ställer in visningsenheter"
+ "ai.tool.set_display_units": "Ställer in visningsenheter",
+  "ai.tool.list_clashes": "Läser kollisionsgrupper",
+  "ai.tool.review_clashes": "Förbereder kollisionsgranskning"
 }

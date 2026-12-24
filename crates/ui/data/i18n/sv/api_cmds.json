@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Lista laster på element",
  "api.cmd.export_pdf": "Skriv ut ritningsbladen till en PDF i exportmappen",
  "api.cmd.export_xlsx": "Skriv en .xlsx-fil: arbetsbok, kalkyl eller förteckning",
- "api.cmd.save_project": "Spara det öppna projektet"
+ "api.cmd.save_project": "Spara det öppna projektet",
+  "api.cmd.list_clashes": "Visa kollisionstester och grupper",
+  "api.cmd.review_clashes": "Ange status, ansvarig och kommentar"
 }

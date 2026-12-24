@@ -65,5 +65,15 @@
   "links.coord.why": "Шалтгаан",
   "links.coord.accept": "Зөвшөөрөх",
   "links.coord.reopen": "Дахин нээх",
-  "links.coord.need_who": "Хэн, яагаад зөвшөөрч байгааг бичнэ үү"
+  "links.coord.need_who": "Хэн, яагаад зөвшөөрч байгааг бичнэ үү",
+  "links.coord.models": "Загварууд",
+  "links.coord.color": "Өнгө",
+  "links.coord.discipline": "Мэргэжил",
+  "links.coord.assignee": "Хариуцагч",
+  "links.coord.whole_group": "Бүх бүлэг",
+  "links.coord.to_issues": "Асуудал болгох",
+  "links.coord.from_issues": "Асуудлаас авах",
+  "links.coord.saved_n": "Хадгалсан зөрчил: {n}",
+  "links.coord.rerun": "Юу ч хадгалсангүй: энэ нооргоос хойш шалгалтыг дахин ажиллуулсан байна.",
+  "links.coord.no_issues": "Энэ төсөлд энэ шалгалтын бүлгээс үүсгэсэн асуудал алга. Тайлбар зөвхөн асуудлыг үүсгэсэн төсөлд буцаж ирнэ."
 }

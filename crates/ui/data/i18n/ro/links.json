@@ -65,5 +65,15 @@
   "links.coord.why": "Motiv",
   "links.coord.accept": "Acceptă",
   "links.coord.reopen": "Redeschide",
-  "links.coord.need_who": "Introduceți cine acceptă și de ce"
+  "links.coord.need_who": "Introduceți cine acceptă și de ce",
+  "links.coord.models": "Modele",
+  "links.coord.color": "Culoare",
+  "links.coord.discipline": "Specialitate",
+  "links.coord.assignee": "Responsabil",
+  "links.coord.whole_group": "Tot grupul",
+  "links.coord.to_issues": "În observații",
+  "links.coord.from_issues": "Din observații",
+  "links.coord.saved_n": "Coliziuni salvate: {n}",
+  "links.coord.rerun": "Nu s-a salvat nimic: testul a fost rulat din nou după această ciornă.",
+  "links.coord.no_issues": "În acest proiect nu există nicio observație creată din grupurile acestui test. Comentariile revin doar în proiectul care a creat observațiile."
 }

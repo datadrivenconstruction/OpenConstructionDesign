@@ -65,5 +65,15 @@
   "links.coord.why": "Alasan",
   "links.coord.accept": "Terima",
   "links.coord.reopen": "Buka lagi",
-  "links.coord.need_who": "Isi siapa yang menerima dan alasannya"
+  "links.coord.need_who": "Isi siapa yang menerima dan alasannya",
+  "links.coord.models": "Model",
+  "links.coord.color": "Warna",
+  "links.coord.discipline": "Disiplin",
+  "links.coord.assignee": "Penanggung jawab",
+  "links.coord.whole_group": "Seluruh grup",
+  "links.coord.to_issues": "Ke isu",
+  "links.coord.from_issues": "Dari isu",
+  "links.coord.saved_n": "Benturan tersimpan: {n}",
+  "links.coord.rerun": "Tidak ada yang disimpan: uji dijalankan lagi setelah draf ini.",
+  "links.coord.no_issues": "Tidak ada isu di proyek ini yang dibuat dari grup uji ini. Komentar hanya kembali di proyek yang membuat isunya."
 }

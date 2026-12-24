@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Elenca i carichi sugli elementi",
  "api.cmd.export_pdf": "Stampa le tavole in un PDF nella cartella di esportazione",
  "api.cmd.export_xlsx": "Scrive un file .xlsx: cartella di lavoro, computo o tabella",
- "api.cmd.save_project": "Salva il progetto aperto"
+ "api.cmd.save_project": "Salva il progetto aperto",
+  "api.cmd.list_clashes": "Elenca test e gruppi di interferenze",
+  "api.cmd.review_clashes": "Stato, assegnatario e commento delle interferenze"
 }

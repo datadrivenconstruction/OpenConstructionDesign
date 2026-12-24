@@ -108,7 +108,7 @@ fn every_mapped_command_changes_something_or_says_why() {
 
 /// Commands that open a window of their own: the window is the answer.
 const OPENS_A_WINDOW: &[&str] = &[
-    "data.check", "data.clash", "data.clash_report", "data.classify", "data.compare_version", "data.issue_new",
+    "data.check", "data.clash", "data.clash_report", "data.coordination", "data.classify", "data.compare_version", "data.issue_new",
     "data.issues", "data.merge_file", "data.mesh_convert", "data.mesh_edit", "data.query", "data.src_conflicts",
     "data.src_panel", "gen.rules", "mgr.coords", "mgr.units", "mgr.design_options", "mgr.family_editor", "mgr.family_flex",
     "mgr.family_new", "mgr.keymap", "mgr.level", "mgr.level_rename", "mgr.library", "mgr.load", "mgr.materials", "mgr.pointcloud",

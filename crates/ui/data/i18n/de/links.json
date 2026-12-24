@@ -65,5 +65,15 @@
   "links.coord.why": "Begründung",
   "links.coord.accept": "Akzeptieren",
   "links.coord.reopen": "Wieder öffnen",
-  "links.coord.need_who": "Bitte angeben, wer akzeptiert und warum"
+  "links.coord.need_who": "Bitte angeben, wer akzeptiert und warum",
+  "links.coord.models": "Modelle",
+  "links.coord.color": "Farbe",
+  "links.coord.discipline": "Gewerk",
+  "links.coord.assignee": "Zuständig",
+  "links.coord.whole_group": "Ganze Gruppe",
+  "links.coord.to_issues": "Als Themen",
+  "links.coord.from_issues": "Aus Themen",
+  "links.coord.saved_n": "Gespeicherte Kollisionen: {n}",
+  "links.coord.rerun": "Nichts gespeichert: Der Test wurde seit diesem Entwurf erneut ausgeführt.",
+  "links.coord.no_issues": "In diesem Projekt gibt es kein Thema aus den Gruppen dieses Tests. Kommentare kommen nur in dem Projekt zurück, das die Themen erstellt hat."
 }

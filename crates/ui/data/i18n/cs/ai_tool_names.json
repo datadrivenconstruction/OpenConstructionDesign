@@ -2,5 +2,7 @@
  "ai.tool.self_check": "Kontroluji obrázky výsledku",
  "ai.tool.set_loads": "Nastavuji zatížení",
  "ai.tool.list_loads": "Čtu zatížení",
- "ai.tool.set_display_units": "Nastavení zobrazovaných jednotek"
+ "ai.tool.set_display_units": "Nastavení zobrazovaných jednotek",
+  "ai.tool.list_clashes": "Čtení skupin kolizí",
+  "ai.tool.review_clashes": "Příprava posouzení kolizí"
 }

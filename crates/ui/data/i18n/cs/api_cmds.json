@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Vypsat zatížení prvků",
  "api.cmd.export_pdf": "Vytiskne listy do PDF ve složce exportu",
  "api.cmd.export_xlsx": "Zapíše soubor .xlsx: sešit, rozpočet nebo výkaz",
- "api.cmd.save_project": "Uloží otevřený projekt"
+ "api.cmd.save_project": "Uloží otevřený projekt",
+  "api.cmd.list_clashes": "Seznam kontrol a skupin kolizí",
+  "api.cmd.review_clashes": "Stav, řešitel a komentář kolizí"
 }

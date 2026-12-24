@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Belastingen op elementen weergeven",
  "api.cmd.export_pdf": "De bladen afdrukken naar een PDF in de exportmap",
  "api.cmd.export_xlsx": "Een .xlsx-bestand schrijven: werkmap, raming of lijst",
- "api.cmd.save_project": "Het geopende project opslaan"
+ "api.cmd.save_project": "Het geopende project opslaan",
+  "api.cmd.list_clashes": "Clashtests en groepen tonen",
+  "api.cmd.review_clashes": "Status, verantwoordelijke en opmerking instellen"
 }

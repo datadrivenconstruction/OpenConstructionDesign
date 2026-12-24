@@ -147,7 +147,7 @@ pub mod see_result;
 pub mod picture_consent;
 pub mod sets;
 pub mod tool_hints;
-mod coord_tool;
+pub mod coord_tool;
 pub mod tools_read;
 pub mod tools_write;
 pub mod type_lib_plan;

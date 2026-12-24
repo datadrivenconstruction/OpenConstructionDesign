@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "तत्वों के भारों की सूची",
  "api.cmd.export_pdf": "शीट को निर्यात फ़ोल्डर में PDF में प्रिंट करें",
  "api.cmd.export_xlsx": ".xlsx फ़ाइल लिखें: वर्कबुक, अनुमान या शेड्यूल",
- "api.cmd.save_project": "खुला प्रोजेक्ट सहेजें"
+ "api.cmd.save_project": "खुला प्रोजेक्ट सहेजें",
+  "api.cmd.list_clashes": "टकराव जाँच और समूहों की सूची",
+  "api.cmd.review_clashes": "टकराव की स्थिति, ज़िम्मेदार और टिप्पणी तय करें"
 }

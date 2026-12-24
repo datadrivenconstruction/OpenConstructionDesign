@@ -65,5 +65,15 @@
   "links.coord.why": "دلیل",
   "links.coord.accept": "پذیرش",
   "links.coord.reopen": "بازگشایی",
-  "links.coord.need_who": "بنویسید چه کسی می‌پذیرد و چرا"
+  "links.coord.need_who": "بنویسید چه کسی می‌پذیرد و چرا",
+  "links.coord.models": "مدل‌ها",
+  "links.coord.color": "رنگ",
+  "links.coord.discipline": "رشته",
+  "links.coord.assignee": "مسئول",
+  "links.coord.whole_group": "کل گروه",
+  "links.coord.to_issues": "به مشکلات",
+  "links.coord.from_issues": "از مشکلات",
+  "links.coord.saved_n": "تداخل‌های ذخیره‌شده: {n}",
+  "links.coord.rerun": "چیزی ذخیره نشد: آزمون پس از این پیش‌نویس دوباره اجرا شده است.",
+  "links.coord.no_issues": "در این پروژه هیچ مشکلی از گروه‌های این آزمون ساخته نشده است. توضیحات فقط در پروژه‌ای برمی‌گردند که مشکل‌ها را ساخته است."
 }

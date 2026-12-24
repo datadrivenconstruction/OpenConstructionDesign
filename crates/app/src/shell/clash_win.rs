@@ -41,6 +41,7 @@ pub(crate) fn el_key(kind: &str) -> String {
 pub fn register(a: &mut EditorApp) {
     a.register_command("data.clash", open);
     a.register_command("data.clash_report", report_cmd);
+    a.register_command("data.coordination", |a| a.links.coord.open = true);
 }
 
 fn open(a: &mut EditorApp) {

@@ -65,5 +65,15 @@
   "links.coord.why": "Gerekçe",
   "links.coord.accept": "Kabul et",
   "links.coord.reopen": "Yeniden aç",
-  "links.coord.need_who": "Kimin neden kabul ettiğini yazın"
+  "links.coord.need_who": "Kimin neden kabul ettiğini yazın",
+  "links.coord.models": "Modeller",
+  "links.coord.color": "Renk",
+  "links.coord.discipline": "Disiplin",
+  "links.coord.assignee": "Sorumlu",
+  "links.coord.whole_group": "Tüm grup",
+  "links.coord.to_issues": "Konulara aktar",
+  "links.coord.from_issues": "Konulardan al",
+  "links.coord.saved_n": "Kaydedilen çakışmalar: {n}",
+  "links.coord.rerun": "Hiçbir şey kaydedilmedi: test bu taslaktan sonra yeniden çalıştırıldı.",
+  "links.coord.no_issues": "Bu projede bu testin gruplarından oluşturulmuş konu yok. Yorumlar yalnızca konuları oluşturan projeye geri gelir."
 }

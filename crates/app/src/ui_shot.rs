@@ -37,7 +37,7 @@
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
-//!   coord-demo list|accepted  three models checked against each other, the checks window on the first clash
+//!   coord-demo list|accepted|group|card  three models checked against each other, the checks window on the first clash
 //!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
 //!   sleep MS          real time for background jobs, then two passes (at most a minute)
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area

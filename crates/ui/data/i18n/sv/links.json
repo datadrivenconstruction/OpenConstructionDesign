@@ -65,5 +65,15 @@
   "links.coord.why": "Motivering",
   "links.coord.accept": "Godkänn",
   "links.coord.reopen": "Öppna igen",
-  "links.coord.need_who": "Ange vem som godkänner och varför"
+  "links.coord.need_who": "Ange vem som godkänner och varför",
+  "links.coord.models": "Modeller",
+  "links.coord.color": "Färg",
+  "links.coord.discipline": "Disciplin",
+  "links.coord.assignee": "Ansvarig",
+  "links.coord.whole_group": "Hela gruppen",
+  "links.coord.to_issues": "Till ärenden",
+  "links.coord.from_issues": "Från ärenden",
+  "links.coord.saved_n": "Sparade kollisioner: {n}",
+  "links.coord.rerun": "Inget sparades: testet har körts igen efter detta utkast.",
+  "links.coord.no_issues": "Inget ärende i det här projektet har skapats från grupperna i detta test. Kommentarer kommer bara tillbaka i projektet som skapade ärendena."
 }

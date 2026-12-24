@@ -110,5 +110,7 @@
  "api.cmd.layout_services": "Haustechnik des ganzen Gebäudes planen",
  "api.cmd.list_loads": "Lasten der Bauteile auflisten",
  "api.cmd.site_context": "Standortkontext: Nachbarn und Kartendaten, Abstände dazu, Sonnen- und Schattenstunden",
- "api.cmd.convert_coordinates": "Position zwischen Koordinatensystemen umrechnen, mit Landesnetzen und Höhen"
+ "api.cmd.convert_coordinates": "Position zwischen Koordinatensystemen umrechnen, mit Landesnetzen und Höhen",
+  "api.cmd.list_clashes": "Kollisionstests und Gruppen auflisten",
+  "api.cmd.review_clashes": "Status, Zuständige und Kommentar setzen"
 }

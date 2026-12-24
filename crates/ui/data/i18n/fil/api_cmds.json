@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Ilista ang mga karga sa mga elemento",
  "api.cmd.export_pdf": "I-print ang mga sheet sa PDF sa folder ng export",
  "api.cmd.export_xlsx": "Sumulat ng .xlsx file: workbook, estimate o iskedyul",
- "api.cmd.save_project": "I-save ang bukas na proyekto"
+ "api.cmd.save_project": "I-save ang bukas na proyekto",
+  "api.cmd.list_clashes": "Ilista ang mga pagsusuri at grupo ng banggaan",
+  "api.cmd.review_clashes": "Itakda ang status, tao at komento ng banggaan"
 }

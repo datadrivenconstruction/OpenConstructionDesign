@@ -169,6 +169,50 @@ impl CoordStatus {
     }
 }
 
+/// One entry of a clash's history.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CoordNote {
+    /// Unix seconds.
+    pub at: i64,
+    /// Empty for what a run did.
+    pub who: String,
+    /// A status name, "assigned" or "comment".
+    pub what: String,
+    pub text: String,
+}
+
+/// Entries a clash keeps; the oldest go first.
+pub const COORD_HISTORY: usize = 100;
+
+/// What the coordinator calls one model and draws it with.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CoordSource {
+    pub discipline: String,
+    /// 0xRRGGBB; none leaves the model in its own grey.
+    pub color: Option<u32>,
+}
+
+impl CoordClash {
+    fn note(&mut self, who: &str, what: &str, text: &str, at: i64) {
+        self.history.push(CoordNote { at, who: who.to_string(), what: what.to_string(), text: text.to_string() });
+        let over = self.history.len().saturating_sub(COORD_HISTORY);
+        self.history.drain(..over);
+    }
+}
+
+/// The word a history entry and a tool answer use for a status.
+pub fn coord_status_name(s: CoordStatus) -> &'static str {
+    match s {
+        CoordStatus::New => "new",
+        CoordStatus::Open => "open",
+        CoordStatus::Fixed => "fixed",
+        CoordStatus::Accepted => "accepted",
+        CoordStatus::Check => "check",
+    }
+}
+
 /// A stored clash.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -190,6 +234,9 @@ pub struct CoordClash {
     pub was_gap: Option<f64>,
     pub first_run: i64,
     pub last_run: i64,
+    /// The person who is to solve it.
+    pub assignee: String,
+    pub history: Vec<CoordNote>,
 }
 
 impl CoordClash {
@@ -465,6 +512,8 @@ pub fn coord_merge(
             },
             by: p.by,
             why: p.why,
+            assignee: p.assignee,
+            history: p.history,
             rule: rule.to_string(),
             first_run: if status == CoordStatus::New { run } else { p.first_run },
             last_run: run,
@@ -639,7 +688,8 @@ pub fn coord_view(lo: P3, hi: P3, margin: f64) -> Viewpoint {
 const DDL: &str = "CREATE TABLE IF NOT EXISTS coord_test(name TEXT PRIMARY KEY, def TEXT NOT NULL, \
     run INTEGER NOT NULL DEFAULT 0); \
     CREATE TABLE IF NOT EXISTS coord_clash(test TEXT NOT NULL, ka TEXT NOT NULL, kb TEXT NOT NULL, \
-    data TEXT NOT NULL, PRIMARY KEY(test, ka, kb));";
+    data TEXT NOT NULL, PRIMARY KEY(test, ka, kb)); \
+    CREATE TABLE IF NOT EXISTS coord_source(key TEXT PRIMARY KEY, data TEXT NOT NULL);";
 
 impl Model {
     fn coord_tables(&self) -> Result<(), Error> {
@@ -769,11 +819,148 @@ impl Model {
                 c.by = if accept { by.trim().to_string() } else { String::new() };
                 c.why = if accept { why.trim().to_string() } else { String::new() };
                 c.was_gap = None;
+                c.note(by.trim(), if accept { "accepted" } else { "open" }, why.trim(), crate::topics::now_secs());
                 self.coord_put(test, &c)?;
                 n += 1;
             }
             Ok(n)
         })
+    }
+
+    /// Gives the clashes of these pair keys to a person and adds a comment to their history.
+    pub fn coord_review(
+        &self,
+        test: &str,
+        pairs: &[(String, String)],
+        assignee: Option<&str>,
+        comment: Option<&str>,
+        by: &str,
+    ) -> Result<usize, Error> {
+        let comment = comment.map(str::trim).filter(|c| !c.is_empty());
+        let want: HashSet<&(String, String)> = pairs.iter().collect();
+        let all = self.coord_clashes(test)?;
+        self.coord_write("coord_review", test, || {
+            let at = crate::topics::now_secs();
+            let mut n = 0;
+            for mut c in all {
+                if !want.contains(&(c.a.key(), c.b.key())) {
+                    continue;
+                }
+                let before = c.clone();
+                if let Some(to) = assignee.map(str::trim).filter(|a| *a != c.assignee) {
+                    c.assignee = to.to_string();
+                    c.note(by.trim(), "assigned", to, at);
+                }
+                if let Some(text) = comment {
+                    c.note(by.trim(), "comment", text, at);
+                }
+                if c != before {
+                    self.coord_put(test, &c)?;
+                    n += 1;
+                }
+            }
+            Ok(n)
+        })
+    }
+
+    /// Whether an issue of this project was made from a group of the test.
+    pub fn coord_has_issues(&self, test: &str) -> Result<bool, Error> {
+        let all = self.coord_clashes(test)?;
+        for by in [GroupBy::Element, GroupBy::Level, GroupBy::System] {
+            for g in coord_groups(&all, by) {
+                if self.topic_by_source("clash", &format!("{test}/{}", g.key))?.is_some() {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Takes the assignees and comments of the issues made from this test's groups, as they come
+    /// back from another program, into the clashes of those groups. Says how many clashes changed.
+    pub fn coord_take_issues(&self, test: &str) -> Result<usize, Error> {
+        let all = self.coord_clashes(test)?;
+        let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for by in [GroupBy::Element, GroupBy::Level, GroupBy::System] {
+            for g in coord_groups(&all, by) {
+                groups.insert(format!("{test}/{}", g.key), g.items);
+            }
+        }
+        let mut taken: BTreeMap<usize, CoordClash> = BTreeMap::new();
+        for (key, items) in groups {
+            let Some(id) = self.topic_by_source("clash", &key)? else { continue };
+            let topic = self.topic_get(id)?;
+            for i in items {
+                let c = taken.entry(i).or_insert_with(|| all[i].clone());
+                // what was given to a person here after the issue was last touched stays
+                let newer = c.history.iter().any(|h| h.what == "assigned" && h.at >= topic.modified);
+                if !newer && !topic.assignee.is_empty() && topic.assignee != c.assignee {
+                    c.assignee = topic.assignee.clone();
+                    c.note(&topic.author, "assigned", &topic.assignee, topic.modified);
+                }
+                for m in &topic.comments {
+                    if !c.history.iter().any(|h| h.what == "comment" && h.at == m.ts && h.text == m.text) {
+                        c.note(&m.author, "comment", &m.text, m.ts);
+                    }
+                }
+            }
+        }
+        taken.retain(|&i, c| *c != all[i]);
+        let n = taken.len();
+        self.coord_write("coord_review", test, || {
+            for c in taken.values() {
+                self.coord_put(test, c)?;
+            }
+            Ok(n)
+        })
+    }
+
+    /// Reading creates nothing: a project that never set one stays as it is.
+    pub fn coord_sources(&self) -> Result<BTreeMap<String, CoordSource>, Error> {
+        let there: Option<i64> = self
+            .sql()
+            .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coord_source'", [], |r| r.get(0))
+            .optional()?;
+        if there.is_none() {
+            return Ok(BTreeMap::new());
+        }
+        let mut st = self.sql().prepare("SELECT key, data FROM coord_source")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        rows.map(|r| -> Result<(String, CoordSource), Error> {
+            let (key, data) = r?;
+            Ok((key, serde_json::from_str(&data)?))
+        })
+        .collect()
+    }
+
+    /// Stores the discipline name and colour of one model: one undo step.
+    pub fn coord_set_source(&self, key: &str, source: &CoordSource) -> Result<(), Error> {
+        self.coord_tables()?;
+        let db = self.sql();
+        let data = serde_json::to_string(source)?;
+        db.execute_batch("SAVEPOINT coord")?;
+        let run = || -> Result<(), Error> {
+            let at = [rusqlite::types::Value::Text(key.to_string())];
+            let inv = Inv::default()
+                .sql("DELETE FROM coord_source WHERE key=?1", at.to_vec())
+                .restore_where(db, "coord_source", "key=?1", &at)?;
+            let n = db.execute(
+                "INSERT INTO coord_source(key, data) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET data=?2 \
+                 WHERE data<>?2",
+                params![key, data],
+            )?;
+            if n > 0 {
+                log(db, "coord_source", 0, Meta { name: Some(key), old: None, new: None }, &inv)?;
+            }
+            Ok(())
+        };
+        match run() {
+            Ok(()) => Ok(db.execute_batch("RELEASE coord")?),
+            Err(e) => {
+                let _ = db.execute_batch("ROLLBACK TO coord; RELEASE coord");
+                Err(e)
+            }
+        }
     }
 
     /// The issue of a group, with its view and both elements of every pair; the same group asked

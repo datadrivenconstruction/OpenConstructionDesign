@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "列出构件上的荷载",
  "api.cmd.export_pdf": "将图纸打印为 PDF 并存入导出文件夹",
  "api.cmd.export_xlsx": "写出 .xlsx 文件：工作簿、估算或明细表",
- "api.cmd.save_project": "保存当前打开的项目"
+ "api.cmd.save_project": "保存当前打开的项目",
+  "api.cmd.list_clashes": "列出碰撞检查与分组",
+  "api.cmd.review_clashes": "设置碰撞的状态、负责人和备注"
 }

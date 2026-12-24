@@ -2,5 +2,7 @@
  "ai.tool.self_check": "Sonucun görüntüleri denetleniyor",
  "ai.tool.set_loads": "Yükler tanımlanıyor",
  "ai.tool.list_loads": "Yükler okunuyor",
- "ai.tool.set_display_units": "Görüntüleme birimleri ayarlanıyor"
+ "ai.tool.set_display_units": "Görüntüleme birimleri ayarlanıyor",
+  "ai.tool.list_clashes": "Çakışma grupları okunuyor",
+  "ai.tool.review_clashes": "Çakışma incelemesi hazırlanıyor"
 }

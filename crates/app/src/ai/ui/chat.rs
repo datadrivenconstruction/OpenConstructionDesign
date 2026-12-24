@@ -1763,6 +1763,42 @@ fn log(
                 });
             }
             Entry::Found(f) => super::found::card(ui, cx, f, i, acts, hot),
+            Entry::Clashes { draft, saved } => {
+                kit::card(ui, th, |ui| {
+                    ui.label(
+                        RichText::new(format!("{} ({})", draft.test, draft.pairs.len()))
+                            .font(th.font(Role::BodyStrong))
+                            .color(th.c("text.primary")),
+                    );
+                    let status = draft.accept.map(|a| cat.t(if a { "clash.status.approved" } else { "clash.status.active" }));
+                    let who = draft.assignee.as_ref().map(|a| format!("{}: {a}", cat.t("links.coord.assignee")));
+                    let said = draft.comment.as_ref().map(|c| format!("{}: {c}", cat.t("clash.comment")));
+                    let why = (!draft.why.is_empty()).then(|| draft.why.clone());
+                    for line in [status, why, who, said].into_iter().flatten() {
+                        ui.add(
+                            egui::Label::new(RichText::new(line).font(th.font(Role::Label)).color(th.c("text.secondary")))
+                                .wrap(),
+                        );
+                    }
+                    match *saved {
+                        None => {
+                            if Button::secondary(&cat.t("clash.save")).small().show(ui, th).clicked() {
+                                acts.push(Action::SaveClashes(i));
+                            }
+                        }
+                        Some(n) => {
+                            let said = match n {
+                                0 => cat.t("links.coord.rerun"),
+                                n => cat.tf("links.coord.saved_n", &[("n", n.to_string().as_str())]),
+                            };
+                            ui.add(
+                                egui::Label::new(RichText::new(said).font(th.font(Role::Label)).color(th.c("text.primary")))
+                                    .wrap(),
+                            );
+                        }
+                    }
+                });
+            }
             Entry::Issue { topic, saved } => {
                 kit::card(ui, th, |ui| {
                     ui.label(

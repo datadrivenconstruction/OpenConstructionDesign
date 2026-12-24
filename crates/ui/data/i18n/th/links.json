@@ -65,5 +65,15 @@
   "links.coord.why": "เหตุผล",
   "links.coord.accept": "ยอมรับ",
   "links.coord.reopen": "เปิดใหม่",
-  "links.coord.need_who": "ระบุผู้ยอมรับและเหตุผล"
+  "links.coord.need_who": "ระบุผู้ยอมรับและเหตุผล",
+  "links.coord.models": "โมเดล",
+  "links.coord.color": "สี",
+  "links.coord.discipline": "สาขางาน",
+  "links.coord.assignee": "ผู้รับผิดชอบ",
+  "links.coord.whole_group": "ทั้งกลุ่ม",
+  "links.coord.to_issues": "สร้างเป็นประเด็น",
+  "links.coord.from_issues": "ดึงจากประเด็น",
+  "links.coord.saved_n": "การชนกันที่บันทึก: {n}",
+  "links.coord.rerun": "ไม่ได้บันทึกสิ่งใด: มีการตรวจใหม่หลังจากฉบับร่างนี้",
+  "links.coord.no_issues": "โครงการนี้ไม่มีประเด็นที่สร้างจากกลุ่มของการตรวจนี้ ความคิดเห็นจะกลับมาเฉพาะในโครงการที่สร้างประเด็น"
 }

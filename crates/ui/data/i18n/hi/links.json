@@ -65,5 +65,15 @@
   "links.coord.why": "कारण",
   "links.coord.accept": "स्वीकारें",
   "links.coord.reopen": "फिर खोलें",
-  "links.coord.need_who": "लिखें कि कौन स्वीकार कर रहा है और क्यों"
+  "links.coord.need_who": "लिखें कि कौन स्वीकार कर रहा है और क्यों",
+  "links.coord.models": "मॉडल",
+  "links.coord.color": "रंग",
+  "links.coord.discipline": "विषय क्षेत्र",
+  "links.coord.assignee": "ज़िम्मेदार",
+  "links.coord.whole_group": "पूरा समूह",
+  "links.coord.to_issues": "मुद्दों में भेजें",
+  "links.coord.from_issues": "मुद्दों से लें",
+  "links.coord.saved_n": "सहेजे गए टकराव: {n}",
+  "links.coord.rerun": "कुछ नहीं सहेजा गया: इस मसौदे के बाद जाँच फिर चलाई गई है।",
+  "links.coord.no_issues": "इस प्रोजेक्ट में इस जाँच के समूहों से कोई मुद्दा नहीं बना है। टिप्पणियाँ केवल उसी प्रोजेक्ट में लौटती हैं जिसने मुद्दे बनाए।"
 }

@@ -65,5 +65,15 @@
   "links.coord.why": "Reden",
   "links.coord.accept": "Accepteren",
   "links.coord.reopen": "Heropenen",
-  "links.coord.need_who": "Vul in wie accepteert en waarom"
+  "links.coord.need_who": "Vul in wie accepteert en waarom",
+  "links.coord.models": "Modellen",
+  "links.coord.color": "Kleur",
+  "links.coord.discipline": "Discipline",
+  "links.coord.assignee": "Verantwoordelijke",
+  "links.coord.whole_group": "Hele groep",
+  "links.coord.to_issues": "Naar issues",
+  "links.coord.from_issues": "Uit issues",
+  "links.coord.saved_n": "Opgeslagen clashes: {n}",
+  "links.coord.rerun": "Niets opgeslagen: de test is na dit concept opnieuw uitgevoerd.",
+  "links.coord.no_issues": "In dit project is geen issue gemaakt uit de groepen van deze test. Opmerkingen komen alleen terug in het project dat de issues maakte."
 }

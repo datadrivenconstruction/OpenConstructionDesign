@@ -84,5 +84,7 @@
  "api.cmd.list_groups": "List element groups with their instances and members",
  "api.cmd.list_boundary_links": "List outline edges and the walls they follow",
  "api.cmd.layout_services": "Plan the MEP services of a whole building",
- "api.cmd.list_loads": "List loads on elements"
+ "api.cmd.list_loads": "List loads on elements",
+  "api.cmd.list_clashes": "List clash tests and groups",
+  "api.cmd.review_clashes": "Set status, person or comment of clashes"
 }

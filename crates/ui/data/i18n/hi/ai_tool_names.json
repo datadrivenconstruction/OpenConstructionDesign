@@ -2,5 +2,7 @@
  "ai.tool.self_check": "परिणाम के चित्र जाँच रहा है",
  "ai.tool.set_loads": "भार निर्धारित किए जा रहे हैं",
  "ai.tool.list_loads": "भार पढ़े जा रहे हैं",
- "ai.tool.set_display_units": "प्रदर्शन इकाइयाँ सेट की जा रही हैं"
+ "ai.tool.set_display_units": "प्रदर्शन इकाइयाँ सेट की जा रही हैं",
+  "ai.tool.list_clashes": "टकराव समूह पढ़े जा रहे हैं",
+  "ai.tool.review_clashes": "टकराव समीक्षा तैयार हो रही है"
 }

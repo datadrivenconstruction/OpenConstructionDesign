@@ -105,5 +105,7 @@
  "api.cmd.list_loads": "Lister les charges des éléments",
  "api.cmd.export_pdf": "Imprimer les feuilles en PDF dans le dossier d'exportation",
  "api.cmd.export_xlsx": "Écrire un fichier .xlsx : classeur, estimation ou nomenclature",
- "api.cmd.save_project": "Enregistrer le projet ouvert"
+ "api.cmd.save_project": "Enregistrer le projet ouvert",
+  "api.cmd.list_clashes": "Lister les tests et groupes de conflits",
+  "api.cmd.review_clashes": "Statut, responsable et commentaire des conflits"
 }

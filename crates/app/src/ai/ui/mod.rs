@@ -262,6 +262,12 @@ pub enum Entry {
         path: Option<String>,
         saved: bool,
     },
+    /// A change to saved clashes the person has to confirm.
+    Clashes {
+        draft: Box<crate::ai::coord_tool::ReviewDraft>,
+        /// How many clashes took it, once saved.
+        saved: Option<usize>,
+    },
     Rule {
         def: RuleDef,
         text: String,
@@ -425,6 +431,7 @@ pub enum Action {
     OpenSchedule(usize),
     ExportSchedule(usize),
     SaveRule(usize),
+    SaveClashes(usize),
     SaveIssue(usize),
     NewIssue(Box<crate::issues_ui::Draft>),
     /// The guard is fixed when a provider is built: policy changes need a new session.
@@ -1270,6 +1277,7 @@ impl PanelUi {
                     text,
                     saved: false,
                 }),
+                UiEvent::ClashReview(draft) => self.log.push(Entry::Clashes { draft, saved: None }),
                 UiEvent::IssueDraft(topic) => {
                     self.log.push(Entry::Issue { topic, saved: None })
                 }
@@ -2477,6 +2485,22 @@ impl PanelUi {
                 if let Some(Entry::Rule { def, saved, .. }) = self.log.get_mut(i) {
                     match app.ed.model.save_rule(def) {
                         Ok(()) => *saved = true,
+                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                    }
+                }
+            }
+            Action::SaveClashes(i) => {
+                if let Some(Entry::Clashes { draft, saved }) = self.log.get_mut(i) {
+                    let d = draft.clone();
+                    let person = crate::issues_ui::author();
+                    let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+                    let seen = n.clone();
+                    let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+                        seen.store(d.save(m, &person)?, Ordering::Relaxed);
+                        Ok(())
+                    }));
+                    match app.ed.run_op(f) {
+                        Ok(()) => *saved = Some(n.load(Ordering::Relaxed)),
                         Err(e) => self.error = Some(AiError::Internal(e.to_string())),
                     }
                 }
