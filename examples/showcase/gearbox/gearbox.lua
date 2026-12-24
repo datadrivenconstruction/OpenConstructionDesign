@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Two-stage helical gear reducer: involute teeth, stepped shafts, rolling bearings,
 -- lip seals, split cast housing. Geometry only: no strength calculation is made or implied.
 

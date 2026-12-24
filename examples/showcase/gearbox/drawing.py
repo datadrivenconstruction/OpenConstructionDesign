@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 # Writes drawing.json: the calls that turn the reducer model into its section sheet.
 #   ddc run --new gearbox.lua --out full.ddc --param cutaway=0
 #   python drawing.py && ddc tool --batch drawing.json --project full.ddc --out drawing.ddc
