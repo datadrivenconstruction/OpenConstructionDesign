@@ -109,11 +109,12 @@ pub fn best(query: &str, fields: &[&str]) -> Option<i32> {
 }
 
 /// Other names a person may type for command `id` (`whereis.<id>`, comma separated) in the UI
-/// language, English and Russian: the one vocabulary of the palette and "Where is...".
+/// language, English and Russian: the one vocabulary of the palette and "Where is...". The browser
+/// build takes only the catalogs it already holds: a synonym is not worth a download.
 pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
     let k = format!("whereis.{id}");
     let mut v: Vec<String> = vec![];
-    for lang in [cat.lang, Lang::En, Lang::Ru] {
+    for lang in vocabulary_langs(cat.lang, at_hand) {
         let t = cat.t_in(lang, &k);
         if t == k {
             continue;
@@ -125,6 +126,21 @@ pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
         }
     }
     v
+}
+
+fn at_hand(lang: Lang) -> bool {
+    #[cfg(feature = "external-assets")]
+    return lang == Lang::En || crate::assets::has(&crate::assets::locale_path(lang.code()));
+    #[cfg(not(feature = "external-assets"))]
+    {
+        let _ = lang;
+        true
+    }
+}
+
+fn vocabulary_langs(ui: Lang, loaded: impl Fn(Lang) -> bool) -> Vec<Lang> {
+    let more = [Lang::En, Lang::Ru].into_iter().filter(|l| *l != ui && loaded(*l));
+    std::iter::once(ui).chain(more).collect()
 }
 
 /// Lowest score of a close match: a prefix, a word start, initials or a substring. Below it only
@@ -185,6 +201,14 @@ mod tests {
             .into_iter()
             .map(|c| c.id.clone())
             .collect()
+    }
+
+    #[test]
+    fn the_palette_in_english_asks_for_no_locale_file() {
+        let only_built_in = |l: Lang| l == Lang::En;
+        assert_eq!(vocabulary_langs(Lang::En, only_built_in), [Lang::En]);
+        assert_eq!(vocabulary_langs(Lang::De, only_built_in), [Lang::De, Lang::En]);
+        assert_eq!(vocabulary_langs(Lang::En, |_| true), [Lang::En, Lang::Ru]);
     }
 
     #[test]

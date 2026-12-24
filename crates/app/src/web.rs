@@ -504,7 +504,7 @@ impl WebEditor {
     }
 
     /// UI language by locale code (`de`, `ru-RU`; unknown gives English). A language other than
-    /// en/ru shows English until its bundle files arrive (`on_assets`, `add_asset`).
+    /// en shows English until its bundle files arrive (`on_assets`, `add_asset`).
     pub fn set_locale(&self, code: &str) -> Result<(), JsValue> {
         let lang = ddc_ui::i18n::Lang::from_code(code);
         self.with(|a| a.set_lang(lang))
@@ -533,6 +533,14 @@ impl WebEditor {
         }
         ddc_ui::assets::add(path, bytes.to_vec());
         self.with(|a| a.set_lang(a.sh.cat.lang))
+    }
+
+    /// A bundle file asked for through `on_assets` could not be fetched: a next font is not held up.
+    pub fn asset_failed(&self, path: &str) {
+        ddc_ui::assets::fail(path);
+        if let Some(ctx) = self.host.borrow().ctx.clone() {
+            ctx.request_repaint();
+        }
     }
 
     /// Code of the interface language: the page keeps it for the next visit.
