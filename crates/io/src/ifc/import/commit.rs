@@ -16,6 +16,25 @@ use super::mep_links::{self, StoredPorts};
 use super::source::{self as isrc, RowState};
 use super::{unique, ImportReport, Mark, MemberExact, PCompHost, PElem, PProp, PVal, Plan};
 
+/// Hand and side of an opening with the placement of the family in it.
+struct Stand {
+    side: bool,
+    hinge: bool,
+    comp: i64,
+    rotation: f64,
+    mirror: bool,
+}
+
+fn stand(db: &Connection, opening: i64) -> Result<Option<Stand>, Error> {
+    let sql = "SELECT o.swing_side, o.swing_hinge, c.id, c.rotation, c.mirror FROM opening o \
+               JOIN opening_comp l ON l.opening=o.id JOIN comp c ON c.id=l.comp WHERE o.id=?1";
+    Ok(db
+        .query_row(sql, [opening], |r| {
+            Ok(Stand { side: r.get(0)?, hinge: r.get(1)?, comp: r.get(2)?, rotation: r.get(3)?, mirror: r.get(4)? })
+        })
+        .optional()?)
+}
+
 /// Outcome of linking elements to existing rows.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Outcome {
@@ -1079,6 +1098,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     crate::ifc::laps::mark("c_walls");
     let mut opening_ids: HashMap<usize, i64> = HashMap::new();
+    // doors and windows written again, as they stood with their family
+    let mut stood: Vec<(i64, Stand)> = Vec::new();
     for (i, o) in pl.openings.iter().enumerate() {
         if o.width <= 0.0 {
             continue;
@@ -1087,6 +1108,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             params![wl[o.wall], o.along, o.width, o.sill, o.height, o.kind, o.swing.0, o.swing.1];
         let id = match lk.existing("opening", i)? {
             Some(id) => {
+                stood.extend(stand(db, id)?.map(|s| (id, s)));
                 exec(
                     db,
                     "UPDATE opening SET wall=?1,along=?2,width=?3,sill=?4,height=?5,kind=?6,swing_side=?7,\
@@ -1337,6 +1359,17 @@ pub(in crate::ifc) fn commit_with_ctl(
             lk.snaps.save(db, "opening_comp", "opening", *opening)?;
             lk.snaps.save(db, "opening_comp", "comp", id)?;
             exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
+        }
+    }
+    // a changed hand or side turns the family the file left standing, as a flip does; a family
+    // the file moved itself is as the file says
+    for (opening, was) in stood {
+        let Some(now) = stand(db, opening)? else { continue };
+        let turned = (now.rotation - was.rotation).rem_euclid(std::f64::consts::TAU);
+        let same = now.mirror == was.mirror && turned.min(std::f64::consts::TAU - turned) < 1e-6;
+        if same && (now.side, now.hinge) != (was.side, was.hinge) {
+            lk.snaps.save(db, "comp", "id", now.comp)?;
+            ddc_model::turn_fill(db, now.comp, now.hinge != was.hinge, now.side != was.side)?;
         }
     }
     let mut systems: HashMap<&str, i64> = HashMap::new();

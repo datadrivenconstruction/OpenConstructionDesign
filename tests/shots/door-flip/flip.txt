@@ -1,0 +1,11 @@
+# Rows of walls from y=0 down: doors as placed, hand flipped, side flipped. Left a door with a
+# handle, right a sliding leaf.
+size 1600x1100
+scene door_flip
+frames 6
+shot plan.png
+run view.3d
+wait 2
+cam 2.5,9,12 2.5,-3,0
+frames 8
+shot model.png

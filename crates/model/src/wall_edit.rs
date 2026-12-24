@@ -1125,10 +1125,7 @@ impl Model {
                     return Err(Error::Invalid(format!("no opening {id} on wall {wall}")));
                 }
                 if let Some(s) = swing {
-                    db.execute(
-                        "UPDATE opening SET swing_side=?2,swing_hinge=?3 WHERE id=?1",
-                        params![id, s.side, s.hinge],
-                    )?;
+                    inv = crate::opening_comp::write_swing(db, id, s)?.1.then(inv);
                 }
                 holes.push((along, along + width, sill, sill + height));
             }

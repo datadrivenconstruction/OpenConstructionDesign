@@ -581,11 +581,8 @@ impl Model {
                     }
                     Edit::OpeningSwing { id, swing } => {
                         inv = snap(db, inv, &mut seen, "opening", "id", *id)?;
-                        let n = exec(
-                            db,
-                            "UPDATE opening SET swing_side=?2,swing_hinge=?3 WHERE id=?1",
-                            params![id, swing.side, swing.hinge],
-                        )?;
+                        let (n, fill) = crate::opening_comp::write_swing(db, *id, *swing)?;
+                        inv = fill.then(inv);
                         changed(n, "opening", *id)?;
                     }
                     Edit::Room { id, spec: r } => {
