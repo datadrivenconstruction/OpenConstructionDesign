@@ -1,0 +1,200 @@
+{
+ "prompt": "An arched window and an arched entrance beam",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Wall",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       7,
+       0
+      ],
+      "height": 3.0
+     }
+    ]
+   }
+  ],
+  [
+   "define_family",
+   {
+    "title": "Window family",
+    "family": {
+     "name": "Arched Window",
+     "category": "window",
+     "host": "wall",
+     "unit": "mm",
+     "rules": [
+      "Height - Width / 2 >= 100mm"
+     ],
+     "params": [
+      {
+       "name": "Width",
+       "type": "length",
+       "default": 1000
+      },
+      {
+       "name": "Height",
+       "type": "length",
+       "default": 1500
+      },
+      {
+       "name": "Sill",
+       "type": "length",
+       "default": 900
+      }
+     ],
+     "forms": [
+      {
+       "name": "Opening",
+       "void": true,
+       "dir": "y",
+       "z": [
+        -300,
+        300
+       ],
+       "extrude": {
+        "poly": [
+         [
+          "-Width / 2",
+          0
+         ],
+         [
+          "Width / 2",
+          0
+         ],
+         [
+          "Width / 2",
+          "Height - Width / 2"
+         ],
+         {
+          "arc": [
+           180,
+           0,
+           "Height - Width / 2"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "Sill board",
+       "extrude": {
+        "rect": [
+         "-Width / 2",
+         -100,
+         "Width / 2",
+         100
+        ]
+       },
+       "z": [
+        0,
+        40
+       ],
+       "mat": "Wood"
+      }
+     ],
+     "types": [
+      {
+       "name": "Std",
+       "values": {}
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "define_family",
+   {
+    "title": "Beam family",
+    "family": {
+     "name": "Arched Beam",
+     "category": "structural",
+     "unit": "mm",
+     "forms": [
+      {
+       "name": "Beam",
+       "dir": "y",
+       "z": [
+        -100,
+        100
+       ],
+       "mat": "Wood",
+       "extrude": {
+        "poly": [
+         [
+          -1500,
+          0
+         ],
+         {
+          "via": [
+           0,
+           500,
+           1500,
+           0
+          ]
+         },
+         [
+          1500,
+          250
+         ],
+         {
+          "via": [
+           0,
+           750,
+           -1500,
+           250
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "types": [
+      {
+       "name": "Std",
+       "values": {}
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Windows",
+    "cat": "window",
+    "items": [
+     {
+      "wall": "wall:n1",
+      "along": 1.8,
+      "type": "Arched Window/Std"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Beam",
+    "cat": "comp",
+    "items": [
+     {
+      "type": "Arched Beam/Std",
+      "at": [
+       5.0,
+       -1.0,
+       2.2
+      ]
+     }
+    ]
+   }
+  ]
+ ]
+}

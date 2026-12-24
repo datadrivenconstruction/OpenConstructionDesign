@@ -1,0 +1,13 @@
+# an arched window from a family void and an arched entrance beam
+size 1200x850
+ai-demo file:tests/shots/arch/house.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 5,-9,3 3.5,0,1.8
+frames 30
+shot front.png
