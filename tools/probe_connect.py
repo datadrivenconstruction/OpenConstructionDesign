@@ -7,6 +7,7 @@ import sys
 import time
 
 V210 = "cc89bfbf6"
+REPAIR = "93892346"
 
 
 def sub(root, path, old, new):
@@ -81,9 +82,13 @@ def run():
     subprocess.run(["git", "fetch", "origin", V210], check=False)
     subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-base", V210], check=True)
     patch("../probe-base")
+    subprocess.run(["git", "fetch", "origin", "fix/red211-conn-rows"], check=False)
+    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-fix", REPAIR], check=True)
+    patch("../probe-fix")
     patch(".")
     sides = [("v2.1.0", "../probe-base", dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target"))),
-             ("cand7", ".", dict(os.environ))]
+             ("cand7", ".", dict(os.environ)),
+             ("repair", "../probe-fix", dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target-fix")))]
     base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast", "--test", "app_ai_b"]
     tests = [("H11", "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"),
              ("H01", "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle")]
