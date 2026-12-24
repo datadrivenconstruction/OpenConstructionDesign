@@ -2192,6 +2192,9 @@ fn compile_hands(
     asks: &[(Targets, super::hand::Hand)],
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
+    // rooms made by this same item have no outline until the held recompute runs
+    cx.ed.model.settle_derived()?;
+    cx.ed.model.hold_derived();
     let site = super::hand::site(&cx.ed.model).map_err(PlanError)?;
     let mut edits = vec![];
     for (target, ask) in asks {
