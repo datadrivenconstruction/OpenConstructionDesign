@@ -334,24 +334,16 @@ fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
         let (x, y, z) = cell(p);
         (-1..=1).any(|i| (-1..=1).any(|j| (-1..=1).any(|k| met.contains(&(x + i, y + j, z + k)))))
     };
-    // a duct may leave a round connector as a square one: wider from corner to corner
-    let widest = |p: &WorldPort, w: &mut Routed| {
-        if p.domain == Domain::Duct && p.height.is_none() {
-            w.clearance *= std::f64::consts::SQRT_2;
-            w.lift = w.clearance;
-        }
-    };
     let mut mine: std::collections::HashSet<(i64, &str)> = req.to.iter().map(|t| (t.0, t.1.as_str())).collect();
     if let RouteFrom::Port { comp, connector } = &req.from {
         mine.insert((*comp, connector.as_str()));
     }
     let (mut own, mut out) = (vec![], vec![]);
     for ((comp, name), p) in &site.ports {
-        let Some(mut w) = way_out(p) else { continue };
+        let Some(w) = way_out(p) else { continue };
         if mine.contains(&(*comp, name.as_str())) {
             own.push(w);
         } else if !taken(w.a) {
-            widest(p, &mut w);
             out.push(w);
         }
     }
@@ -835,6 +827,11 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     Shape::Round { d }
                 }
                 (true, size, _) => {
+                    // a branch no higher than a flat duct stays round: the way kept free at its
+                    // connector is as wide as the connector, not as a square from corner to corner
+                    let round = ROUND_DUCT_MM.iter().map(|d| *d as f64 / 1000.0).find(|d| {
+                        std::f64::consts::PI * d * d / 4.0 >= area && *d >= l.port
+                    });
                     let h = match req.flat {
                         true if req.square => (area.sqrt() / 0.05).ceil().clamp(4.0, 8.0) * 0.05,
                         true => ((area / 3.0).sqrt() / 0.05).ceil().clamp(4.0, 6.0) * 0.05,
@@ -843,7 +840,10 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     let w = size.map(|s| s / 1000.0).unwrap_or_else(|| {
                         ((area / h / 0.05).ceil() * 0.05).max(0.1).max(l.port)
                     });
-                    Shape::Rect { w, h }
+                    match round.filter(|d| req.flat && size.is_none() && *d <= h + 1e-9) {
+                        Some(d) => Shape::Round { d },
+                        None => Shape::Rect { w, h },
+                    }
                 }
             };
             let mut sec = Section::new(Domain::Duct, shape);
