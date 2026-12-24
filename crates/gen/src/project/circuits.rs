@@ -880,6 +880,11 @@ pub fn feeders_on_one_tray(p: &GProject) -> usize {
     on.into_iter().max().unwrap_or(0)
 }
 
+/// The traces of the circuits as they are now, on the runs as they are now.
+pub(super) fn retrace(p: &mut GProject) {
+    p.services.traces = traces(&p.services.circuits, &Routes::new(p));
+}
+
 /// Cable traces: from each board along the carriers to the device of each circuit the cable
 /// reaches first.
 fn traces(out: &[GCircuit], routes: &Routes) -> Vec<GTrace> {

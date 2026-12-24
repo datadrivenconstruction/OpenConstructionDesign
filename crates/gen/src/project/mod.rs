@@ -20,6 +20,7 @@ pub mod dc;
 mod elec;
 mod circuits;
 pub use circuits::{design_current, feeders_on_one_tray, schedule_csv, voltage_drop};
+mod left_out;
 pub mod lift;
 mod sprinkler;
 #[cfg(test)]
@@ -91,6 +92,7 @@ pub use ddc_geom::axes::axis_letter;
 pub use foundation::{plan_foundation, FoundationPlan, StripPlan};
 pub use gates::{check_project, Gates};
 pub use hvac::{air_ports, room_air};
+pub use left_out::{without_devices, DeviceAt, WithoutDevices};
 pub use keys::{project_keys, ProjectKeys, StoreyKeys, KEY_SCHEME};
 pub use shell::{envelope as shell_envelope, GShell, ShellPatch, ShellReport, ROOF_LAYER_NAMES};
 pub use programme::{default_programme, Programme};

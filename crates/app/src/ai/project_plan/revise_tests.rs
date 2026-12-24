@@ -1102,3 +1102,34 @@ fn a_board_deleted_by_hand_leaves_its_circuits_out() {
     assert_eq!(count(&ed, "elec_circuit"), 0);
     assert!(skips.iter().any(|s| s.cat == "comp" && s.why.contains("circuits left out")), "{skips:?}");
 }
+
+/// Neither placed nor deleted: the build refuses and names the device, also where the record of
+/// an earlier step holds no component.
+#[test]
+fn a_device_never_placed_refuses_the_build_by_name() {
+    let spec = project::parse_spec(&two_floors(3.0)).unwrap();
+    let p = project::build_project(&spec).unwrap();
+    let first = p.services.links.iter().map(|l| (l.storey, l.fixture)).min().unwrap();
+    let family = p.storeys[first.0].layout.fixtures[first.1].family;
+    let rel = slots::fixture_base(slots::storey_block(first.0, p.basements.len())) + first.1 as u32;
+    let none = Rec { table: "comp".into(), id: 0, intent: 1, row: 0, what: None };
+    for prev in [Recs::new(), Recs::from([(rel, none)])] {
+        let mut ed = editor();
+        let why = try_step(&mut ed, &prev, |cx, sy| served_devices(cx, sy, &p).map(|_| ())).unwrap_err();
+        assert!(why.contains(family) && why.contains("was not placed"), "{why}");
+    }
+}
+
+/// A wall deleted with the socket on it: the revision goes through and names the wall.
+#[test]
+fn a_wall_with_a_socket_deleted_by_hand_does_not_refuse_the_revision() {
+    let mut ed = editor();
+    served(&mut ed, 3.0).unwrap();
+    let on = |ed: &Editor, id: i64| -> Option<i64> {
+        ed.model.sql().query_row("SELECT host_wall FROM comp WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    };
+    let wall = devices(&ed, "Socket Outlet").into_iter().find_map(|id| on(&ed, id)).unwrap();
+    ed.model.delete_wall(wall).unwrap();
+    let skips = served(&mut ed, 3.3).unwrap_or_else(|e| panic!("the revision is refused: {e}"));
+    assert!(skips.iter().any(|s| s.cat == "wall" && s.id == wall), "{skips:?}");
+}
