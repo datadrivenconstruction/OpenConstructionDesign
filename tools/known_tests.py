@@ -172,6 +172,33 @@ def probe_wait(tree):
     open(p, "w", encoding="utf-8").write(s.replace(a, a.replace("120", "900")))
 
 
+def probe_digest(tree):
+    """Prints a hash per network table after the 41st floor, to compare the sides."""
+    p = os.path.join(tree, "crates", "app", "tests", "e2e_ai_project.rs")
+    s = open(p, encoding="utf-8").read()
+    a = '    apply_and_check(&mut s, &mut ed);\n    assert_eq!(count(&ed.model, "level"), levels40 + 1);\n'
+    assert s.count(a) == 1
+    rust = """    for table in ["mep_run", "mep_port", "elec_cable", "comp"] {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let mut st = ed.model.sql().prepare(&format!("SELECT * FROM {table} ORDER BY id")).unwrap();
+        let cols: Vec<String> = st.column_names().iter().map(|c| c.to_string()).collect();
+        let mut rows = st.query([]).unwrap();
+        let mut n = 0u32;
+        while let Some(r) = rows.next().unwrap() {
+            n += 1;
+            for (i, c) in cols.iter().enumerate() {
+                if !["guid", "uid", "created", "modified"].iter().any(|k| c.contains(k)) {
+                    format!("{:?}", r.get_ref(i).unwrap()).hash(&mut h);
+                }
+            }
+        }
+        eprintln!("PROBE digest {table} rows {n} hash {:x} columns {}", h.finish(), cols.join(","));
+    }
+"""
+    open(p, "w", encoding="utf-8").write(s.replace(a, a + rust))
+
+
 def probe_floors(tree):
     """The tower of one tree takes its storey count from PROBE_FLOORS."""
     p = os.path.join(tree, "crates", "app", "tests", "e2e_ai_project.rs")
@@ -201,6 +228,7 @@ def probe_times():
         probe_apply(tree)
         probe_floors(tree)
         probe_wait(tree)
+        probe_digest(tree)
     base = ["cargo", "test", "--release", "-p", "ddc-app", "--locked", "--no-fail-fast"]
     tower = ["--test", "e2e_ai_project", "--", "--nocapture", "--exact",
              "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"]
@@ -224,7 +252,7 @@ def probe_times():
                 began = time.time()
                 p = subprocess.run(base + args, cwd=cwd, env=dict(env, PROBE_FLOORS=str(floors)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 log.write(p.stdout)
-                for line in re.findall(rb"PROBE (?:write phase|phase|settle from|owed|turn|revise_project)[^\r\n]*|apply timing[^\r\n]*", p.stdout):
+                for line in re.findall(rb"PROBE (?:digest|write phase|phase|settle from|owed|turn|revise_project)[^\r\n]*|apply timing[^\r\n]*", p.stdout):
                     say(f"PROBE {label} {name} {i + 1} | " + line.decode(errors="replace")[:200])
                 secs = time.time() - began
                 turns = re.findall(rb"PROBE turn (?:idle true|done true) after (\d+) ms", p.stdout)
