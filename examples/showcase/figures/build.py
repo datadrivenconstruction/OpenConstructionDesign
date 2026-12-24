@@ -5,7 +5,7 @@
 import json, os, shutil, subprocess, sys, tempfile
 sys.dont_write_bytecode = True
 import numpy as np
-import ddcf, person, tree
+import ddcf, person
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -31,19 +31,28 @@ def studio(ddc, out, families, work):
 LIMIT = 195_000  # longest family text ddc takes in one call
 
 def pieces(parts, step=2400):
-    """Big meshes in pieces; an even count keeps the two triangles of a leaf together."""
+    """One mesh per material, cut in pieces; an even count keeps the two triangles of a leaf together."""
+    by = {}
     for m, V, F in parts:
+        by.setdefault(m, []).append((V, F))
+    for m, chunks in by.items():
+        off = np.cumsum([0] + [len(c[0]) for c in chunks])
+        V = np.concatenate([c[0] for c in chunks])
+        F = np.concatenate([c[1] + off[k] for k, c in enumerate(chunks)])
         for i in range(0, len(F), step):
             used, inv = np.unique(F[i:i + step], return_inverse=True)
             yield m, V[used], inv.reshape(-1, 3)
 
 def split(family, name, parts, palette, folder):
     """As few families as the length limit allows; they share one insertion point."""
-    groups = [[]]
+    groups, room = [[]], 0
     for p in pieces(parts):
-        if groups[-1] and len(family(name, groups[-1] + [p], palette)) > LIMIT:
+        size = len(family(name, [p], palette))
+        if groups[-1] and room + size > LIMIT:
             groups.append([])
+            room = 0
         groups[-1].append(p)
+        room += size
     out = []
     for i, g in enumerate(groups):
         text = family(f'{name} {i + 1}', g, palette)
@@ -55,11 +64,8 @@ def split(family, name, parts, palette, folder):
 if __name__ == '__main__':
     ddc = sys.argv[1]
     work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp()
-    parts = person.person()
     fam = []
-    for name, pal, x in (('Figure A', person.COLOUR, -0.55), ('Figure A model', person.MODEL, 0.55)):
-        fam += [(t, [(x, 0, 0)]) for t in split(ddcf.family, name, parts, pal, work)]
-    for name, cards, x in (('Birch A', True, -3.2), ('Birch A leaves', False, 3.2)):
-        t = tree.Tree(3).parts(cards)
-        fam += [(f, [(x, 4.0, 0)]) for f in split(ddcf.family, name, t, tree.COLOUR, work)]
+    for who, x in (('walker', -3.0), ('talker_a', -0.55), ('talker_b', 0.55), ('reader', 2.0), ('parent', 3.6), ('child', 4.45)):
+        parts, pal = person.person(who)
+        fam += [(t, [(x, 0, 0)]) for t in split(ddcf.family, who.replace('_', ' ').title(), parts, pal, work)]
     studio(ddc, os.path.join(HERE, 'figures.ddc'), fam, work)

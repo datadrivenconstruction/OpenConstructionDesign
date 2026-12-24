@@ -1,6 +1,6 @@
-# post crop=0,0,0,0 width=1800
-size 2560x1440
-open ../examples/showcase/figures/figures.ddc
+# post crop=0,0,0,0 width=1280
+size 1280x720
+open figures.ddc
 quiet
 run view.3d
 frames 8
