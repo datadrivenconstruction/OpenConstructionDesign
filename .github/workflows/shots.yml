@@ -18,13 +18,29 @@ jobs:
           7z x -y dxc.zip -odxc > /dev/null
           ls -l dxc/bin/x64
           gh release view -R microsoft/DirectXShaderCompiler --json tagName
+      - name: developer mode off
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $k -Force -ErrorAction SilentlyContinue | Out-Null
+          Set-ItemProperty -Path $k -Name AllowDevelopmentWithoutDevLicense -Type DWord -Value 0
+          "developer mode: " + (Get-ItemProperty $k).AllowDevelopmentWithoutDevLicense
       - name: build
         run: cargo test --release -p ddc-render --no-run
       - name: FXC
         shell: bash
         run: WGPU_DX12_COMPILER=fxc cargo test --release -p ddc-render probe_pipeline_times -- --nocapture 2>&1 | grep -E "probe|pipe:|test result"
-      - name: DXC
+      - name: DXC without dxil.dll
         shell: bash
         run: |
+          # the compiler's own validator: wgpu asks a second library by the name dxil.dll
+          cp dxc/bin/x64/dxcompiler.dll dxc/bin/x64/dxil.dll
           export PATH="$PWD/dxc/bin/x64:$PATH"
           WGPU_DX12_COMPILER=dxc cargo test --release -p ddc-render probe_pipeline_times -- --nocapture 2>&1 | grep -E "probe|pipe:|test result"
+      - name: the app's own check, dxcompiler.dll alone
+        shell: bash
+        run: |
+          git fetch --depth 1 origin fix/dxc2-212 && git checkout -q FETCH_HEAD
+          bash packaging/windows/fetch_dxc.sh "$RUNNER_TEMP/dxc"
+          ls "$RUNNER_TEMP/dxc"
+          DDC_DXC_DIR="$(cygpath -w "$RUNNER_TEMP/dxc")" cargo test --release -p ddc-app dxc_ -- --nocapture 2>&1 | grep -E "DXC|dxc_|error|test result"
