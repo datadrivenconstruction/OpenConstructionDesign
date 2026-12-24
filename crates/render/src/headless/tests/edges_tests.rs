@@ -177,3 +177,13 @@ fn frame_with_edges_costs_a_bounded_ratio() {
     eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
     assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
 }
+
+// probe, never merged: the golden picture of this adapter, as hex rows
+#[test]
+fn probe_edges_picture() {
+    let Some(pic) = frame(true, true) else { return };
+    for (i, row) in pic.chunks(160 * 4).enumerate() {
+        let hex: String = row.iter().map(|b| format!("{b:02x}")).collect();
+        eprintln!("PICTURE {i:03} {hex}");
+    }
+}
