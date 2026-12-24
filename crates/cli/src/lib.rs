@@ -12,6 +12,7 @@ pub mod ai_photo;
 pub mod ai_profile;
 pub mod args;
 pub mod cmd;
+pub mod deliver;
 pub mod export;
 pub mod family_export;
 #[cfg(feature = "link")]
@@ -105,6 +106,9 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       first, so ifc carries IfcProjectedCRS and IfcMapConversion.
       ddc:1.6 or ddc:1.7 saves the project for that earlier release; each table or column it
       has no place for is printed as a warning with the rows it held.
+  ddc deliver <file> --to <folder> [--name <name>] [--export <fmt>]... [--open] [--force]
+      The hand-over: <folder>/<name>.ddc and the named exports, nothing else; --open starts the
+      editor on it. The last line is the path of the project file. Exit 0 delivered, 1 not opened.
   ddc info <file> [--verify] [--json]
       Element counts by category, levels and import warnings. --verify also runs the integrity
       check of a .ddc and compares its content with the checksum its last save wrote, without

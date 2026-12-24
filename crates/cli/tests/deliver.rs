@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! `ddc deliver`: the result folder holds one project and the exports asked for, nothing else.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn ddc(args: &[&str]) -> (String, i32) {
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).env_remove("DDC_APP").output().unwrap();
+    (format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)), o.status.code().unwrap_or(-1))
+}
+
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("ddc_deliver_t_{}_{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn listing(d: &Path) -> BTreeSet<String> {
+    std::fs::read_dir(d).map(|r| r.map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+}
+
+#[test]
+fn one_project_and_the_named_exports_and_nothing_else() {
+    let d = tmp("one");
+    let work = d.join("work build 3.ddc").to_string_lossy().into_owned();
+    let (o, c) = ddc(&["new", &work, "--levels", "2", "--quiet"]);
+    assert_eq!(c, 0, "{o}");
+    let to = d.join("result");
+    let to_s = to.to_string_lossy().into_owned();
+    let (o, c) = ddc(&["deliver", &work, "--to", &to_s, "--name", "house", "--export", "ifc", "--export", "pdf"]);
+    assert_eq!(c, 0, "{o}");
+    let want: BTreeSet<String> = ["house.ddc", "house.ifc", "house.pdf"].iter().map(|s| s.to_string()).collect();
+    assert_eq!(listing(&to), want);
+    let last = o.lines().rfind(|l| !l.trim().is_empty()).unwrap();
+    assert!(last.ends_with("house.ddc") && Path::new(last).is_absolute(), "{o}");
+    let (info, c) = ddc(&["info", last, "--verify"]);
+    assert_eq!(c, 0, "{info}");
+
+    // an existing file is kept, and nothing else is added
+    std::fs::write(to.join("house.ifc"), b"mine").unwrap();
+    std::fs::remove_file(to.join("house.pdf")).unwrap();
+    let (o, c) = ddc(&["deliver", &work, "--to", &to_s, "--name", "house", "--export", "ifc", "--export", "pdf"]);
+    assert_eq!(c, 2, "{o}");
+    assert!(o.contains("--force"), "{o}");
+    assert_eq!(std::fs::read(to.join("house.ifc")).unwrap(), b"mine");
+    assert!(!to.join("house.pdf").exists());
+    let (o, c) = ddc(&["deliver", &work, "--to", &to_s, "--name", "house", "--export", "ifc", "--force"]);
+    assert_eq!(c, 0, "{o}");
+
+    // the input is never the output
+    let (o, c) = ddc(&["deliver", &work, "--to", &d.to_string_lossy(), "--force"]);
+    assert_eq!(c, 2, "{o}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn an_editor_that_is_not_there_is_said_and_the_files_stay() {
+    let d = tmp("open");
+    let work = d.join("a.ddc").to_string_lossy().into_owned();
+    ddc(&["new", &work, "--quiet"]);
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        .args(["deliver", &work, "--to", &d.join("r").to_string_lossy(), "--open"])
+        .env("DDC_APP", d.join("no-such-editor"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&o.stdout);
+    assert!(text.contains("not opened") && d.join("r").join("a.ddc").exists(), "{text}");
+    assert_eq!(o.status.code(), Some(1));
+    let _ = std::fs::remove_dir_all(&d);
+}

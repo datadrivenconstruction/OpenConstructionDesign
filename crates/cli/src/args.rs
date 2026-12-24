@@ -44,6 +44,7 @@ pub enum Cmd {
     #[cfg(feature = "link")]
     Publish(crate::publish::Args),
     AiProfile(crate::ai_profile::Args),
+    Deliver(crate::deliver::Args),
     Site(crate::site::SiteArgs),
     Material(crate::material::Args),
     #[cfg(feature = "ai")]
@@ -71,6 +72,13 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     // commands with their own options parse the rest themselves
     let asks_help = argv.get(1..).unwrap_or_default().iter().any(|w| w == "--help" || w == "-h");
     match argv.first().and_then(|a| a.to_str()) {
+        Some("deliver") if asks_help => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::deliver::USAGE.into()), json: false, quiet: false });
+        }
+        Some("deliver") => {
+            let (a, json, quiet) = crate::deliver::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::Deliver(a), json, quiet });
+        }
         #[cfg(feature = "ai")]
         Some("render") if asks_help => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::render::USAGE.into()), json: false, quiet: false });
