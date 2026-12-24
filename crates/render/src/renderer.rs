@@ -1218,6 +1218,8 @@ pub struct Renderer {
     limits: Limits,
     /// Software rasteriser: no extra per-pixel passes.
     cpu: bool,
+    /// Started on lean programs: sets for other views are linked as they are asked for.
+    lean: bool,
     health: Health,
     /// Budgets of the next frames; `None` derives them from `FrameUniforms::quality`.
     fx: Option<FrameFx>,
@@ -1227,6 +1229,9 @@ pub struct Renderer {
     feat: Feat,
     spare: std::collections::HashMap<Feat, Geo>,
     refused: std::collections::HashSet<Feat>,
+    /// Program sets linked after the start.
+    #[cfg(test)]
+    geo_builds: std::cell::Cell<u32>,
     shadow_pipeline: wgpu::RenderPipeline,
     prepass_pipeline: wgpu::RenderPipeline,
     prepass_ground: wgpu::RenderPipeline,
@@ -1371,12 +1376,12 @@ impl Renderer {
         Self::with_start(device, t, scene, Feat::FULL)
     }
 
-    /// `new` for a known adapter: a software rasteriser starts on lean programs.
+    /// `new` for a known adapter: a software rasteriser and the browser start on lean programs.
     pub fn new_on(device: &wgpu::Device, t: Targets, scene: &Scene, info: &wgpu::AdapterInfo) -> Self {
         let cpu = crate::perf::GpuClass::of(info.device_type) == crate::perf::GpuClass::Cpu;
         // the standard view: nothing cut; a single shadow map on GL and in the browser
         let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
-        let start = if cpu { Feat { cut: false, sun } } else { Feat::FULL };
+        let start = if cpu || cfg!(target_arch = "wasm32") { Feat { cut: false, sun } } else { Feat::FULL };
         let mut r = Self::with_start(device, t, scene, start);
         r.set_adapter(info);
         r
@@ -1667,8 +1672,11 @@ impl Renderer {
             fx: None,
             shadow_map: None,
             feat: start,
+            lean: start != Feat::FULL,
             spare: Default::default(),
             refused: Default::default(),
+            #[cfg(test)]
+            geo_builds: Default::default(),
             shadow_pipeline,
             prepass_pipeline,
             prepass_ground,
@@ -2179,9 +2187,9 @@ impl Renderer {
 
     /// Puts the programs for `need` in use. `false`: none that can draw this view are linked yet.
     fn ensure_feat(&mut self, device: &wgpu::Device, need: Feat) -> bool {
-        // a card draws with the full set from the start: linking another at the first cut would
-        // hold the window, and only a software rasteriser gains from the lean one
-        if !self.cpu {
+        // started on the full set (a card outside the browser): linking another one in the frame
+        // of the first cut holds the window for seconds
+        if !self.lean {
             return true;
         }
         // a set the device refused is replaced by the full one
@@ -2192,7 +2200,9 @@ impl Renderer {
         let covers = self.feat.covers(need);
         if !self.spare.contains_key(&need) {
             // a leaner set is only a gain: never built in the middle of a drag
-            if self.refused.contains(&need) || (covers && self.chunks.moving()) {
+            // nor, in the browser on a card, for the shadow level alone: a second link at the start
+            let sun_only = self.feat.cut == need.cut && !self.cpu;
+            if self.refused.contains(&need) || (covers && (sun_only || self.chunks.moving())) {
                 return covers;
             }
             let built = crate::prelink::staged(&format!("programs {need:?}"), || {
@@ -2230,6 +2240,8 @@ impl Renderer {
 
     /// Every program in use now, compiled for `feat`.
     fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
+        #[cfg(test)]
+        self.geo_builds.set(self.geo_builds.get() + 1);
         let ps = depth_programs(&self.depth_layout, &self.shader, feat);
         let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
@@ -3361,5 +3373,28 @@ mod feat_tests {
             }
         }
         assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
+    #[test]
+    fn a_card_links_no_model_programs_after_the_start() {
+        let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
+        let rig = match pollster::block_on(rig) {
+            Ok(r) => r,
+            Err(e) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let builds = |kind| {
+            let info = wgpu::AdapterInfo { device_type: kind, ..rig.info.clone() };
+            let mut r = Renderer::new_on(&rig.device, rig.targets(), &super::Scene::new(Vec::new()), &info);
+            // shadows on without and with a cut, then the first cut without shadows
+            for (cut, sun) in [(false, 1), (false, 2), (true, 2), (true, 1), (true, 0), (false, 0)] {
+                assert!(r.ensure_feat(&rig.device, Feat { cut, sun }));
+            }
+            r.geo_builds.get()
+        };
+        assert_eq!(builds(wgpu::DeviceType::DiscreteGpu), 0);
+        assert_eq!(builds(wgpu::DeviceType::IntegratedGpu), 0);
+        // the counter does see the lean path of a software rasteriser
+        assert!(builds(wgpu::DeviceType::Cpu) > 0);
     }
 }
