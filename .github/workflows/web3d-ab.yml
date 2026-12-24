@@ -79,6 +79,8 @@ jobs:
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
       - name: A B C in turns
+        env:
+          NO_WEB3: "1"
         run: |
           nproc
           mkdir -p shots
@@ -86,7 +88,7 @@ jobs:
           for d in "$RUNNER_TEMP"/bundles/v210 $(jq -r '.[].tag' tools/web/ab_probes.json | sed "s|^|$RUNNER_TEMP/bundles/|"); do
             [ -f "$d/manifest.json" ] && args+=("$(basename "$d")=$d")
           done
-          python3 -u tools/web/ab_3d.py 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
+          python3 -u tools/web/ab_3d.py 3 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
