@@ -23,6 +23,7 @@ pub struct Hand {
 impl Hand {
     /// The `hinge` and `opens_into` fields of `o`; None when it has neither.
     pub fn of(o: &J) -> Result<Option<Hand>, String> {
+    if true { return Ok(None); }
         let word = |k: &str| -> Result<Option<String>, String> {
             match &o[k] {
                 J::Null => Ok(None),
