@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use web_time::Instant;
 
 use ddc_ai::catalog::Kind;
@@ -79,9 +79,18 @@ impl<W: Write> Write for Noted<W> {
     }
 }
 
+/// Length and time of a file, to tell the one this run wrote from somebody else's.
+type Stamp = Option<(u64, Option<SystemTime>)>;
+
+fn stamp(p: &Path) -> Stamp {
+    std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()))
+}
+
 struct Session {
     live: LiveProject,
     out: PathBuf,
+    /// What `out` was when this run last saw it; `None`: nothing was there.
+    seen: Stamp,
     /// The copy kept of a file that is saved into, to put back when everything is taken back.
     before: Option<PathBuf>,
     /// Writes since the last save.
@@ -97,22 +106,62 @@ impl Session {
         self.fresh = 0;
         if self.live.queued() == 0 {
             // everything was taken back: the file of this run holds nothing that still stands
-            if std::mem::take(&mut self.saved) {
+            if std::mem::take(&mut self.saved) && stamp(&self.out) == self.seen {
                 let _ = match &self.before {
-                    Some(b) => std::fs::copy(b, &self.out).map(|_| ()),
+                    Some(b) => put_back(b, &self.out),
                     None => std::fs::remove_file(&self.out),
                 };
+                self.seen = stamp(&self.out);
             }
             self.held = None;
             return;
         }
-        match self.live.save_unconfirmed(&self.out) {
-            Ok(()) => (self.saved, self.held) = (true, None),
+        // another program, another server or the person wrote the file: theirs stays
+        if self.seen.is_some() && stamp(&self.out) != self.seen {
+            self.elsewhere("it was changed by someone else");
+        }
+        let mut done = self.write();
+        if let Err(e) = &done {
+            // a file held open or a full folder; a deletion that needs a person stays unsaved
+            if !e.contains("confirm") {
+                self.elsewhere(&e.clone());
+                done = self.write();
+            }
+        }
+        match done {
+            Ok(()) => (self.saved, self.held, self.seen) = (true, None, stamp(&self.out)),
             Err(e) => {
                 eprintln!("ddc mcp stdio: not saved: {e}");
                 self.held = Some(e);
             }
         }
+    }
+
+    /// Saves into `out`. A new name is taken by creating it, so two servers never share one.
+    fn write(&mut self) -> Result<(), String> {
+        let mut taken = false;
+        while self.seen.is_none() {
+            match std::fs::OpenOptions::new().write(true).create_new(true).open(&self.out) {
+                Ok(_) => (self.seen, taken) = (stamp(&self.out), true),
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => self.elsewhere("another program made it"),
+                Err(e) => return Err(format!("{}: {e}", self.out.display())),
+            }
+        }
+        let done = self.live.save_unconfirmed(&self.out);
+        if done.is_err() && taken && std::fs::metadata(&self.out).is_ok_and(|m| m.len() == 0) {
+            let _ = std::fs::remove_file(&self.out);
+            self.seen = None;
+        }
+        done
+    }
+
+    /// Goes on in a new file beside `out`.
+    fn elsewhere(&mut self, why: &str) {
+        let dir = self.out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let stem = self.out.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned());
+        let new = free_name(dir, &format!("{stem}-agent"));
+        eprintln!("ddc mcp stdio: {} is left as it is ({why}); saving to {}", self.out.display(), new.display());
+        (self.out, self.before, self.seen) = (new, None, None);
     }
 
     fn answer(&mut self, name: &str, args: &Value) -> ToolOutcome {
@@ -202,6 +251,14 @@ impl Local {
     }
 }
 
+/// The file as it was, back in one step.
+fn put_back(from: &Path, to: &Path) -> io::Result<()> {
+    let mut part = to.as_os_str().to_owned();
+    part.push(".part");
+    std::fs::copy(from, &part)?;
+    std::fs::rename(&part, to)
+}
+
 fn serve(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>, rx: mpsc::Receiver<McpCall>, stop: &AtomicBool) -> bool {
     let from = project.as_ref().map_or_else(|| "a new empty project".to_string(), |p| format!("a copy of {}", p.display()));
     let started = Instant::now();
@@ -209,7 +266,7 @@ fn serve(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>, rx: mp
     // a project that cannot be opened or written is told to the agent, call by call
     let mut session = crate::serve::can_write(&out)
         .and_then(|()| LiveProject::open(project.as_deref()))
-        .map(|live| Session { live, out: out.clone(), before, fresh: 0, last: Instant::now(), saved: false, held: None });
+        .map(|live| Session { live, out: out.clone(), seen: before.as_ref().and_then(|_| stamp(&out)), before, fresh: 0, last: Instant::now(), saved: false, held: None });
     match &session {
         Ok(_) => eprintln!("ddc mcp stdio: ready in {:.1} s, saving to {}", started.elapsed().as_secs_f64(), out.display()),
         Err(e) => eprintln!("ddc mcp stdio: {e}"),
@@ -289,6 +346,10 @@ pub fn run(a: &McpArgs) -> i32 {
 type Chosen = (Option<PathBuf>, PathBuf, Option<PathBuf>);
 
 fn choose(path: &Path, overwrite: bool) -> Result<Chosen, String> {
+    let text = path.to_string_lossy();
+    if text.starts_with(r"\\") || text.starts_with("//") {
+        return Err(format!("{text}: give a path on this computer's drives, not a network or device path"));
+    }
     if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ddc")) {
         return Err(format!("{}: give a path that ends in .ddc", path.display()));
     }

@@ -373,12 +373,20 @@ fn pump(
                 }
                 match serde_json::from_slice::<J>(&bytes) {
                     Ok(msg) if msg.is_object() => {
-                        let asks = bridge.offer && msg["method"] == "tools/call" && msg["params"]["name"] == OPEN_TOOL;
+                        let mut asks = bridge.offer && msg["method"] == "tools/call" && msg["params"]["name"] == OPEN_TOOL;
+                        if asks {
+                            // the editor may have come up since: then the call is the editor's
+                            bridge.catch_up();
+                            asks = bridge.local_init.is_some();
+                        }
                         match (&mut opener, msg.get("id")) {
                             (Some(open), Some(id)) if asks => {
-                                // the token of the started server replaces the editor's
-                                reload = None;
-                                Some(bridge.open(id, &msg["params"]["arguments"], &mut **open))
+                                let answer = bridge.open(id, &msg["params"]["arguments"], &mut **open);
+                                // the token of a started server replaces the editor's
+                                if !bridge.offer {
+                                    reload = None;
+                                }
+                                Some(answer)
                             }
                             _ => bridge.forward(&msg, reload),
                         }
