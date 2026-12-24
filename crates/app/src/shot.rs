@@ -274,6 +274,7 @@ fn paint(
 /// Runs `work` under the device's error scopes; a panic, an error of the device or its loss
 /// comes back as one message.
 #[cfg(feature = "gui")]
+#[cfg_attr(target_arch = "wasm32", allow(unused_variables, unused_mut))]
 fn watched(rs: &RenderState, (w, h): (u32, u32), work: impl FnOnce() -> Result<Vec<u8>, String>) -> Result<Vec<u8>, String> {
     let dev = &rs.device;
     // a browser cannot block on a scope: there the handlers of `watch_device` report alone
