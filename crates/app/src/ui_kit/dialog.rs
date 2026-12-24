@@ -31,6 +31,8 @@ pub enum DialogSize {
 
 /// Width of a side sheet.
 pub const SHEET_W: f32 = 420.0;
+/// Width of a small floating window over the canvas.
+pub const HUD_W: f32 = 320.0;
 /// Height of the rule shadow under a header while the body is scrolled.
 const HEADER_SHADOW_H: f32 = 6.0;
 
@@ -53,7 +55,7 @@ impl DialogSize {
     pub fn size(self) -> Vec2 {
         match self {
             DialogSize::Sheet => Vec2::new(SHEET_W, 0.0),
-            DialogSize::Hud => Vec2::new(layout::DIALOG_HUD, 0.0),
+            DialogSize::Hud => Vec2::new(HUD_W, 0.0),
             DialogSize::Confirm => Vec2::new(layout::DIALOG_CONFIRM, 0.0),
             DialogSize::Form => Vec2::new(layout::DIALOG_FORM, 0.0),
             DialogSize::Tool => Vec2::new(layout::DIALOG_TOOL, layout::DIALOG_TOOL_H),
