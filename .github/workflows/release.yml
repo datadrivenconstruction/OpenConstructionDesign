@@ -81,12 +81,16 @@ jobs:
             *-*) pre="--prerelease" ;;
           esac
           python3 tools/release_notes.py "$TAG" > notes.md
-          draft=()
-          if [ -n "$SHA" ]; then
+          if [ -z "$SHA" ]; then
+            gh release create "$TAG" $pre --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
+          else
+            # no --target: naming a commit whose workflow files differ from main needs the right to change
+            # workflows, which the token of a run never has (403). The mark below holds the commit, and the
+            # tag, which must exist before release_ready.py publishes, points to it
             echo "<!-- prebuilt $SHA -->" >> notes.md
-            draft=(--draft --target "$SHA")
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$SHA" -q .body >> notes.md
+            gh release create "$TAG" $pre --draft --title "OpenConstructionDesign $TAG" --notes-file notes.md
           fi
-          gh release create "$TAG" $pre "${draft[@]}" --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
 
   build:
     name: build ${{ matrix.os }}

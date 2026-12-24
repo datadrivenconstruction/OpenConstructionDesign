@@ -163,7 +163,9 @@ class Wiring(unittest.TestCase):
         flow = workflow("release.yml")
         self.assertEqual(flow.count("ref: ${{ inputs.sha || env.TAG }}"), 3)
         self.assertEqual(flow.count("github.event_name == 'workflow_dispatch' && !inputs.sha }}"), 2)
-        self.assertIn('draft=(--draft --target "$SHA")', flow)
+        self.assertIn('gh release create "$TAG" $pre --draft ', flow)
+        # a target commit with other workflow files than main is refused to the token of a run
+        self.assertNotRegex(flow, r"(?m)^[^#\n]*--target \"\$SHA")
         self.assertNotIn("git/refs", flow)
         self.assertNotIn("git tag", flow)
 
