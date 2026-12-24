@@ -317,7 +317,7 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
-          exec > >(tee build.log) 2>&1
+          set -o pipefail
           build() {
             (
               export CARGO_TARGET_DIR="$PWD/target-$1"
@@ -328,22 +328,20 @@ jobs:
             )
           }
           if [ ! -f speed-cache/bundle/manifest.json ]; then
-            build base
+            build base 2>&1 | tee build-base.log
             mkdir -p speed-cache && cp -r ../speed-base/dist/web-editor speed-cache/bundle
             rm -rf target-base
           fi
-          build cand
+          build cand 2>&1 | tee build-cand.log
       - name: the two bundles are different programs
-        if: steps.done.outputs.cache-hit != 'true' && steps.build.outcome == 'success'
+        if: steps.done.outputs.cache-hit != 'true' && hashFiles('speed-cache/bundle/manifest.json') != ''
         run: |
           # sources that differ only outside the programs may well give one program
+          [ -f ../speed-cand/dist/web-editor/manifest.json ] || exit 0
           git -C ../speed-cand diff --quiet "$BASE_SHA" HEAD -- crates Cargo.toml Cargo.lock ||
             python3 tools/speed_gate.py same speed-cache/bundle/ddc_web_editor_bg.wasm ../speed-cand/dist/web-editor/ddc_web_editor_bg.wasm
-      - name: browser rows that could not be built
-        if: steps.done.outputs.cache-hit != 'true' && steps.build.outcome == 'failure'
-        run: python3 tools/speed_gate.py fail web build.log --out speed-web.json
       - name: browser rows, in turns
-        if: steps.done.outputs.cache-hit != 'true' && steps.build.outcome == 'success'
+        if: steps.done.outputs.cache-hit != 'true'
         run: |
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
@@ -355,8 +353,12 @@ jobs:
         with:
           path: speed-cache
           key: speed-web-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+      - name: a result file on every exit
+        if: always() && steps.done.outputs.cache-hit != 'true'
+        run: |
+          [ -f speed-web.json ] || python3 tools/speed_gate.py fail web build-cand.log --out speed-web.json
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' && hashFiles('speed-web.json') != '' }}
+        if: always() && steps.done.outputs.cache-hit != 'true'
         with:
           name: speed-web
           path: speed-web.json
@@ -428,15 +430,14 @@ jobs:
         if: steps.done.outputs.cache-hit != 'true'
         run: |
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          exec > >(tee build.log) 2>&1
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
           python3 tools/speed_gate.py patch ../speed-base
           python3 tools/speed_gate.py patch ../speed-cand
           keep() { # side name cargo-args...
             local side=$1 name=$2; shift 2
-            (export CARGO_TARGET_DIR="$PWD/target-$side"; cd "../speed-$side" && cargo test --locked --no-run --message-format=json-render-diagnostics "$@") > build.json
-            mkdir -p "speed-bin/$side"
+            (export CARGO_TARGET_DIR="$PWD/target-$side"; cd "../speed-$side" && cargo test --locked --no-run --message-format=json-render-diagnostics "$@") > build.json &&
+            mkdir -p "speed-bin/$side" &&
             cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$side/$name"
           }
           for side in base cand; do
@@ -444,23 +445,23 @@ jobs:
               mkdir -p speed-bin && cp -r speed-cache/bin speed-bin/base
               continue
             fi
-            keep $side tower -p ddc-app --test e2e_ai_project
-            keep $side open --release -p ddc-io --lib
+            # one program that does not build must not take the other with it
+            keep $side tower -p ddc-app --test e2e_ai_project 2> >(tee "build-$side-tower.log" >&2) || true
+            keep $side open --release -p ddc-io --lib 2> >(tee "build-$side-open.log" >&2) || true
             rm -rf "target-$side"  # the program is copied out; the runner's disk holds one side at a time
           done
-          mkdir -p speed-cache && rm -rf speed-cache/bin && cp -r speed-bin/base speed-cache/bin
+          [ ! -d speed-bin/base ] || { mkdir -p speed-cache && rm -rf speed-cache/bin && cp -r speed-bin/base speed-cache/bin; }
       - name: the two test programs are different
-        if: steps.done.outputs.cache-hit != 'true' && steps.build.outcome == 'success'
+        if: steps.done.outputs.cache-hit != 'true'
         run: |
           git -C ../speed-cand diff --quiet "$BASE_SHA" HEAD -- crates Cargo.toml Cargo.lock || {
-            python3 tools/speed_gate.py same speed-bin/base/tower speed-bin/cand/tower
-            python3 tools/speed_gate.py same speed-bin/base/open speed-bin/cand/open
+            for name in tower open; do
+              [ ! -f speed-bin/base/$name ] || [ ! -f speed-bin/cand/$name ] ||
+                python3 tools/speed_gate.py same speed-bin/base/$name speed-bin/cand/$name
+            done
           }
-      - name: native rows that could not be built
-        if: steps.done.outputs.cache-hit != 'true' && steps.build.outcome == 'failure'
-        run: python3 tools/speed_gate.py fail native build.log --out speed-native.json
       - name: native rows, in turns
-        if: steps.done.outputs.cache-hit != 'true' && steps.build.outcome == 'success'
+        if: steps.done.outputs.cache-hit != 'true'
         run: |
           python3 -u tools/speed_gate.py native --base-bin speed-bin/base --cand-bin speed-bin/cand \
             --base-tree ../speed-base --cand-tree ../speed-cand --cache speed-cache/times --out speed-native.json

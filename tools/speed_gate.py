@@ -9,8 +9,9 @@
   speed_gate.py same   BASE CAND             (exit 1 when two build results have equal sha256)
   speed_gate.py table  WEB NATIVE [--summary F]    (exit 1 when a row is red)
 
-A row is red when the candidate's median is more than 15 % over the release's. Missing or failed
-data, or a release spread over 10 %, is not conclusive: neither red nor green, with the reason.
+A row is red when the candidate's median is more than 15 % over the release's, or when the release
+has values and the candidate has none in most runs. Without release values, when the machine itself
+failed, or with a release spread over 10 %, it is not conclusive. The reason is printed either way.
 """
 import argparse
 import hashlib
@@ -45,16 +46,20 @@ def spread(values):
 
 
 def judge(row):
-    """{base, cached, cand, error} -> (status, base median, candidate median, base spread)."""
-    lost = row.get("error") or None in row["base"] or None in row["cand"]
+    """{base, cached, cand, machine} -> (status, base median, candidate median, base spread)."""
     base, cached = [v for v in row["base"] if v is not None], row.get("cached") or []
     cand = [v for v in row["cand"] if v is not None]
     if base and cached and abs(statistics.median(cached) / statistics.median(base) - 1) <= SPREAD:
         base = base + cached
     b = statistics.median(base) if base else None
     c = statistics.median(cand) if cand else None
-    if lost or not b or c is None or len(base) < 2:
-        return "not conclusive (missing data)", b, c, None
+    if not b or len(base) < 2:
+        return "not conclusive (no release value)", b, c, None
+    most_lost = len(cand) <= len(row["cand"]) // 2
+    if row.get("machine") and (most_lost or c is None):
+        return "not conclusive (the machine failed)", b, c, None
+    if most_lost:
+        return "RED (no candidate value)", b, c, spread(base)
     s = spread(base)
     if s > SPREAD:
         return "not conclusive", b, c, s
@@ -92,13 +97,19 @@ def turns(sides, measure, cache, kind):
     path = pathlib.Path(cache) / f"{kind}-{machine()}.json"
     old = json.loads(path.read_text()) if path.exists() else {}
     base_n = BASE_WITH_CACHE if old else ROUNDS
-    got, errors = {"base": [], "cand": []}, []
+    got, errors, empty = {"base": [], "cand": []}, [], []
 
     def one(i, side):
+        # a candidate that gave nothing in most runs is not started again: a hang would take the job's time
+        if side == "cand" and len(empty) > ROUNDS // 2:
+            got[side].append({})
+            return
         r = measure(sides[side])
         if "error" in r:
             errors.append(f"{side} run {i + 1}: {r.pop('error')}")
         got[side].append(r)
+        if side == "cand" and not r:
+            empty.append(i)
         print(i, side, r, errors[-1:], flush=True)
 
     for i in range(ROUNDS):
@@ -123,6 +134,7 @@ def named(rows, names, errors=()):
         row = dict(rows.get(key) or {"base": [None], "cand": [None]})
         if None in row["base"] or None in row["cand"]:
             row["error"] = "; ".join(list(errors)[-2:]) or "no value in the output"
+            row["machine"] = any(machine_fault(e) for e in errors)
         out[title] = row
     return out
 
@@ -173,15 +185,39 @@ def first_3d(play, et, bundle):
                 if frame != last:
                     last, since = frame, time.time()
                 p.g.wait_for_timeout(200)
-            if building():
-                return {"first": first, "error": "the 3D picture was never complete without input"}
-            p.settle(0.8, 600)
+            never = bool(building())
+            if not never:
+                p.settle(0.8, 600)
+        else:
+            never = False
         p.g.screenshot(timeout=600_000)
         complete = time.time() - t0
         gap = p.ev("Math.max(0, ...window.__gaps.filter(g => window.__drawn[g[1]]).map(g => g[0]))")
+        if never:
+            return {"first": first, "gap": gap, "error": "the 3D picture was never complete without input"}
         return {"first": first, "complete": complete, "gap": gap}
     finally:
         browser.close()
+
+
+# failures of the runner, the network or the tools: they say nothing about the candidate
+MACHINE = (r"No space left|Cannot allocate memory|out of memory|signal: 9|SIGKILL|Could not resolve|"
+           r"Connection (reset|refused|timed out)|failed to download|Temporary failure|HTTP [5]\d\d|"
+           r"rate limit|sccache: error|^E: |never ran|the job stopped")
+
+
+def machine_fault(text):
+    return bool(re.search(MACHINE, text, re.M | re.I))
+
+
+def not_built(log):
+    """Why a program that should be there is not."""
+    path = pathlib.Path(log)
+    if not path.exists():
+        return "the build never ran"
+    text = path.read_text(errors="replace")
+    mark = " (machine: the job stopped)" if machine_fault(text) else ""
+    return f"build failed{mark}: {cause(text)}"
 
 
 def web(a):
@@ -192,6 +228,8 @@ def web(a):
     sides = {"base": pathlib.Path(a.base).resolve(), "cand": pathlib.Path(a.cand).resolve()}
     with sync_playwright() as play:
         def measure(bundle):
+            if not (bundle / "manifest.json").exists():
+                return {"error": not_built(f"build-{'base' if bundle == sides['base'] else 'cand'}.log")}
             try:
                 return first_3d(play, et, bundle)
             except Exception as e:  # the row says why it has no value; the table is still written
@@ -264,7 +302,11 @@ def native(a):
 
     def once(name, crate, args, parse):
         def measure(side):
-            out = run_bin(pathlib.Path(side[0]) / name, side[1], crate, args)
+            exe = pathlib.Path(side[0]) / name
+            if not exe.exists():
+                which = "base" if side == sides["base"] else "cand"
+                return {"error": not_built(f"build-{which}-{name}.log")}
+            out = run_bin(exe, side[1], crate, args)
             got = parse(out)
             if not got:
                 print(out[-3000:], flush=True)
@@ -294,8 +336,8 @@ def main(argv=None):
     if a.what == "fail":
         names = WEB_ROWS if a.files[0] == "web" else NATIVE_ROWS
         log = pathlib.Path(a.files[1])
-        said = cause(log.read_text(errors="replace")) if log.exists() else "the job stopped before the build"
-        pathlib.Path(a.out).write_text(json.dumps(named({}, names, [f"build failed: {said}"])))
+        said = cause(log.read_text(errors="replace")) if log.exists() else "no log"
+        pathlib.Path(a.out).write_text(json.dumps(named({}, names, [f"the job stopped without a result: {said}"])))
         return 0
     if a.what in ("web", "native"):
         rows = web(a) if a.what == "web" else native(a)

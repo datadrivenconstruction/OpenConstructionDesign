@@ -26,8 +26,17 @@ class Verdict(unittest.TestCase):
     def test_cached_times_of_a_machine_that_differs_are_left_out(self):
         self.assertEqual(sg.judge(row([10, 10], [10] * 5, [5] * 5))[1], 10)
 
-    def test_missing_data_is_neither_red_nor_green_and_says_why(self):
-        for r in (row([10] * 5, [None] * 5), row([10] * 5, [30] * 4 + [None]), row([None] * 5, [10] * 5)):
+    def test_a_candidate_without_values_in_most_runs_is_red_unless_the_machine_failed(self):
+        self.assertTrue(sg.judge(row([10] * 5, [None] * 5))[0].startswith("RED"))
+        self.assertTrue(sg.judge(row([10, 10], [10] * 2 + [None] * 3))[0].startswith("RED"))
+        self.assertEqual(sg.judge(row([10] * 5, [10] * 3 + [None] * 2))[0], "ok")
+        rows = sg.named({"tower": row([10] * 5, [None] * 5)}, sg.NATIVE_ROWS[:1], ["cand run 1: No space left"])
+        self.assertIn("machine failed", sg.table(rows)[0])
+        rows = sg.named({"tower": row([10] * 5, [None] * 5)}, sg.NATIVE_ROWS[:1], ["cand run 1: hung"])
+        self.assertEqual(sg.table(rows)[1], [sg.NATIVE_ROWS[0][0]])
+
+    def test_without_release_values_a_row_is_neither_red_nor_green_and_says_why(self):
+        for r in (row([None] * 5, [None] * 5), row([None] * 5, [10] * 5)):
             self.assertTrue(sg.judge(r)[0].startswith("not conclusive"), r)
         text, red, unsure = sg.table(sg.named({}, sg.WEB_ROWS, ["cand run 1: Timeout"]))
         self.assertEqual((red, len(unsure)), ([], 3))
