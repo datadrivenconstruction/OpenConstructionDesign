@@ -1691,14 +1691,16 @@ impl Conversation {
 
     /// The answer length the next request may ask for so that it cannot pass a limit, by the
     /// size of what is about to be sent; Err names the limit it would pass. A first request is
-    /// not refused by the token limit, only its answer is kept short.
+    /// not refused by the token limit: with no room left it asks for the full answer.
     fn answer_room(&self, turn: Usage, steps: u32, tools_tokens: u64) -> Result<u32, &'static str> {
         let full = u64::from(self.profile.max_output_tokens);
         let least = MIN_ANSWER.min(full);
         let est = estimate_tokens(&self.messages) + tools_tokens;
         // the server's own count of the last request, plus what was added since
         let (input, cached) = match self.last_sent {
-            Some((was, input, cached)) => (input + est.saturating_sub(was), cached),
+            // the request shrank (old results elided, history replaced): so did the server's count
+            Some((was, input, cached)) if est < was => ((input as f64 * est as f64 / was as f64) as u64, cached),
+            Some((was, input, cached)) => (input + ((est - was) as f64 * self.count_ratio) as u64, cached),
             None => (est, 0),
         };
         let prompt = Usage { input_tokens: input, cache_read_tokens: cached.min(input), ..Usage::default() };
@@ -3314,6 +3316,14 @@ mod tests {
         let mut host = Host { reply: "x".repeat(9000), ..Host::default() };
         assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::LimitHit("tokens")));
         assert_eq!(p.requests().len(), 1);
+    }
+
+    #[test]
+    fn a_shrunk_request_is_not_sized_by_the_longer_one_before_it() {
+        let p = ScriptedProvider::new(vec![]);
+        let mut c = conv(&p, Limits { max_turn_tokens: 200_000, ..Limits::default() });
+        c.last_sent = Some((1_000_000, 900_000, 0));
+        assert!(c.answer_room(Usage::default(), 1, 1000).is_ok());
     }
 
     #[test]
