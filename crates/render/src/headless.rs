@@ -2521,7 +2521,7 @@ mod tests {
         let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
         for rgb in [[0xB2, 0x7B, 0x45], [0xB2, 0x7B, 0x40]] {
             crate::grain::mark(rgb);
-            publish(TextureSet { layers: vec![TexLayer::look("wood", rgb, 0.8, 0.6, 0.0).unwrap()], faces: vec![Some(rgb)] });
+            publish(TextureSet { layers: vec![TexLayer::look("wood", rgb, 0.8, 0.6, 0.0).unwrap()], faces: vec![Some(rgb)], paint: vec![] });
             let m = SceneMesh {
                 element: 5,
                 tag: crate::scene::tag_rgb(rgb, false),
@@ -2559,7 +2559,7 @@ mod tests {
         let (radius, tile) = (1.5_f32, 0.8_f32);
         // one white and one black half per tile
         let pic = TexLayer::from_image(2, 1, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 0.0, 0.9).unwrap();
-        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
         let n = 64u32;
         let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
         for k in 0..n {
@@ -2613,7 +2613,7 @@ mod tests {
         let (radius, tile) = (1.5_f32, 0.8_f32);
         // the upper half of the tile white, the lower black
         let pic = TexLayer::from_image(1, 2, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 0.0, 0.9).unwrap();
-        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
         let n = 64u32;
         let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
         for k in 0..n {
@@ -2658,7 +2658,7 @@ mod tests {
         let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
         let (radius, tile, turn) = (1.5_f32, 0.8_f32, 30.0_f32.to_radians());
         let pic = TexLayer::from_image(2, 1, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 30.0, 0.9).unwrap();
-        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
         let n = 64u32;
         let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
         for k in 0..n {
@@ -2710,7 +2710,7 @@ mod tests {
     fn a_partly_rounded_mesh_draws_its_flat_faces_as_before() {
         use crate::texture::{publish, with_layer, TexLayer, TextureSet};
         let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
-        publish(TextureSet { layers: vec![TexLayer::builtin("brick", None, 0.0).unwrap()], faces: vec![None] });
+        publish(TextureSet { layers: vec![TexLayer::builtin("brick", None, 0.0).unwrap()], faces: vec![None], paint: vec![] });
         let tag = with_layer(crate::scene::TAG_PANEL, 0);
         // a slope of 45 degrees, where blending by normal and projecting along the fall differ
         let slope = SceneMesh {
@@ -2899,12 +2899,12 @@ mod tests {
             let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize);
             (0..3).map(|k| i32::from(px[(y * 256 + x) * 4 + k])).sum::<i32>()
         };
-        publish(TextureSet { layers: vec![pic.clone()], faces: vec![None] });
+        publish(TextureSet { layers: vec![pic.clone()], faces: vec![None], paint: vec![] });
         let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
         assert_eq!(v.r.surface_map_bytes(), 0, "no map, no memory");
         // left half of the tile leans one way, right half the other
         pic.maps = surface_maps(Some((2, 1, &[220, 128, 220, 255, 36, 128, 220, 255])), None);
-        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
         let relief = v.frame(std::slice::from_ref(&cam)).remove(0);
         assert!(v.r.surface_map_bytes() > 0, "the map is counted");
         let cfg = v.r.chunks.cfg.gpu_budget;
@@ -2958,7 +2958,7 @@ mod tests {
         for (level, fx) in [("lite", lite), ("high", high)] {
             v.fx = Some(fx);
             for (name, maps, tweak) in options {
-                publish(TextureSet { layers: vec![if maps { mapped.clone() } else { plain.clone() }], faces: vec![None] });
+                publish(TextureSet { layers: vec![if maps { mapped.clone() } else { plain.clone() }], faces: vec![None], paint: vec![] });
                 v.tweak = tweak;
                 let mut ms = vec![];
                 for k in 0..25 {
@@ -2985,6 +2985,7 @@ mod tests {
         publish(TextureSet {
             layers: vec![look("brick", [0xC0, 0xB0, 0xA0]), look("concrete", inner), look("wood", wood)],
             faces: vec![None, Some(inner), Some(wood)],
+            paint: vec![],
         });
         let (mut meshes, mut frames) = (vec![], vec![]);
         for k in 0..240u32 {

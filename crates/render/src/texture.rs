@@ -314,9 +314,22 @@ pub struct TextureSet {
     /// Colour (sRGB) whose faces take layer `i` although their tag carries no layer: component
     /// bodies keep the material's colour in the tag (`rgb_layer` in realistic.wgsl).
     pub faces: Vec<Option<[u8; 3]>>,
+    /// Colour (sRGB) the flat styles draw layer `i` in: its material was given one.
+    pub paint: Vec<Option<[u8; 3]>>,
 }
 
+/// `TextureSet::paint` as the shader reads it: colour + 1 (0: the class colour), four layers a row.
+pub type PaintRows = [[u32; 4]; MAX_LAYERS / 4];
+
 impl TextureSet {
+    pub fn paint_rows(&self) -> PaintRows {
+        let mut out: PaintRows = [[0; 4]; MAX_LAYERS / 4];
+        for (i, c) in self.paint.iter().take(MAX_LAYERS).enumerate() {
+            out[i / 4][i % 4] = c.map_or(0, |[r, g, b]| 1 + (u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)));
+        }
+        out
+    }
+
     /// Shader table: 1/scale, cos, sin, surface. Unused rows are zero. The surface packs
     /// roughness (0..1) and metallic in eighths: roughness + 2 * eighths (`tex_surface` in
     /// realistic.wgsl), so the table keeps its size.
@@ -1215,7 +1228,7 @@ mod tests {
         let mut a = super::TexLayer::builtin("brick", None, 0.0).unwrap();
         let b = a.clone();
         a.maps = Some(both);
-        let set = super::TextureSet { layers: vec![b, a], faces: vec![None, None] };
+        let set = super::TextureSet { layers: vec![b, a], faces: vec![None, None], paint: vec![] };
         let at = super::MAX_LAYERS + super::MAX_LAYERS / 4;
         assert_eq!(set.params()[at], [0.0, 1.0, 0.0, 0.0]);
     }
@@ -1386,6 +1399,7 @@ mod tests {
         let set = TextureSet {
             layers: vec![TexLayer::builtin("brick", Some(0.5), 90.0).unwrap()],
             faces: vec![Some([1, 2, 3])],
+            paint: vec![],
         };
         let p = set.params();
         assert!((p[0][0] - 2.0).abs() < 1e-5);
@@ -1600,7 +1614,7 @@ mod tests {
         b.maps = None;
         b.tone = Tone::from_image(1, 1, &[128, 128, 128, 255], 5000.0);
         a.tone = Tone::from_image(1, 1, &[128, 128, 128, 255], 100.0);
-        let p = TextureSet { layers: vec![b.clone(), a, b], faces: vec![] }.params();
+        let p = TextureSet { layers: vec![b.clone(), a, b], faces: vec![], paint: vec![] }.params();
         // one surface map, then three tones; 5000 m is held to 2000
         assert_eq!(p[96], [2.0, 1.0 / TONE_MAX_M, 3.0, 0.01]);
         assert_eq!(p[97], [4.0, 1.0 / TONE_MAX_M, 0.0, 0.0]);
@@ -1620,7 +1634,7 @@ mod tests {
         assert_eq!(layer_at(&sharp, LAYER_PX_HI).len(), (LAYER_PX_HI * LAYER_PX_HI * 4) as usize);
         // a weak card or the browser keeps nothing extra
         assert_eq!(plain.clone().with_detail(side, side, &img, LAYER_PX).detail, None);
-        let set = |l: &TexLayer, n: usize| TextureSet { layers: vec![l.clone(); n], faces: vec![] };
+        let set = |l: &TexLayer, n: usize| TextureSet { layers: vec![l.clone(); n], faces: vec![], paint: vec![] };
         assert_eq!(picture_side(LAYER_PX_HI, &set(&sharp, 4), 4), LAYER_PX_MAX);
         assert_eq!(picture_side(LAYER_PX_HI, &set(&plain, 4), 4), LAYER_PX_HI);
         assert_eq!(picture_side(LAYER_PX, &set(&sharp, 4), 4), LAYER_PX);

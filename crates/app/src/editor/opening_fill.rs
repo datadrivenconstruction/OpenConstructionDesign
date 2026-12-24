@@ -18,6 +18,12 @@ pub const FRAME_LIGHT: [u8; 3] = [0xec, 0xea, 0xe4];
 pub const STEEL: [u8; 3] = [0xb4, 0xb8, 0xbe];
 pub const STONE: [u8; 3] = [0x8d, 0x8a, 0x84];
 
+/// The finish colour of a material nobody painted: a set colour goes before the name's.
+pub fn default_finish(m: &ddc_model::Model, material: &str) -> Option<[u8; 3]> {
+    let painted = m.material(material).ok().is_some_and(|r| r.spec.color.is_some());
+    finish_rgb(material).filter(|_| !painted)
+}
+
 /// Shaded colour of a finish material by name (sRGB); `None` keeps the category palette.
 /// Only finishes: structural materials (concrete, masonry) keep the neutral model colour.
 pub fn finish_rgb(material: &str) -> Option<[u8; 3]> {

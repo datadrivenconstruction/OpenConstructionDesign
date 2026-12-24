@@ -1448,7 +1448,7 @@ impl Editor {
     /// Shaded colours of the finish layers of a wall type.
     fn wall_finishes(&self, wt: i64) -> Vec<Option<[u8; 3]>> {
         let ms = self.model.wall_type_materials(wt).unwrap_or_default();
-        ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
+        ms.iter().map(|m| opening_fill::default_finish(&self.model, m)).collect()
     }
 
     /// Face tags of the first (right) and the last (left) layer of a wall type; `None` for a

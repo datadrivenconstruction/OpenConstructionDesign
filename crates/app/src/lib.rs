@@ -167,6 +167,8 @@ pub mod layer_split;
 pub mod mat_anchor;
 pub mod logo_ui;
 pub mod mat_tex;
+#[cfg(test)]
+mod material_colour_tests;
 pub use ddc_view::measure as measure_api;
 pub mod mep3d;
 pub mod circuit_edit;

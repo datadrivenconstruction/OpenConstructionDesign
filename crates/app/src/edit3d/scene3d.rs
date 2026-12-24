@@ -754,7 +754,7 @@ fn roof_tag(m: &ddc_model::Model, id: i64) -> u32 {
     m.sql()
         .query_row(sql, [id], |r| r.get::<_, String>(0))
         .ok()
-        .and_then(|s| crate::editor::opening_fill::finish_rgb(&s))
+        .and_then(|s| crate::editor::opening_fill::default_finish(m, &s))
         .map_or(TAG_ROOF, |c| ddc_render::tag_rgb(c, false))
 }
 

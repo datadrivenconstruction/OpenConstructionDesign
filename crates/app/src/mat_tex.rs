@@ -33,6 +33,8 @@ pub struct Layers {
     stack: HashMap<(&'static str, i64), Vec<(f32, Option<u8>)>>,
     /// Wall types with at least one textured layer.
     wall_types: HashSet<i64>,
+    /// Colour of each layer whose material was given one (`TextureSet::paint`).
+    paint: Vec<Option<[u8; 3]>>,
 }
 
 impl Layers {
@@ -53,10 +55,19 @@ impl Layers {
                 self.stack.iter().map(|(k, v)| (k, v.iter().map(|(t, l)| (t.to_bits(), l)).collect::<Vec<_>>())),
             ))
             .wrapping_add(sum(&h, 5, self.wall_types.iter()))
+            .wrapping_add(sum(&h, 6, self.paint.iter().enumerate()))
     }
 
     pub fn is_empty(&self) -> bool {
         self.elem.is_empty() && self.elem_rgb.is_empty() && self.wall.is_empty() && self.wall_look.is_empty() && self.stack.is_empty()
+    }
+
+    /// The colour the flat styles draw a face of this tag in, where the tag or its material says.
+    pub fn flat_rgb(&self, tag: u32) -> Option<[u8; 3]> {
+        if tag & ddc_render::TAG_RGB != 0 {
+            return Some([(tag >> 16) as u8, (tag >> 8) as u8, tag as u8]);
+        }
+        self.paint.get(usize::from(texture::layer_of(tag)?)).copied().flatten()
     }
 
     /// Tag of a wall type layer drawn with its library look; the plain layer number without one.
@@ -320,6 +331,24 @@ fn slot_tint(ed: &Editor, r: &MaterialTextureRow) -> Option<[u8; 3]> {
     Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
 }
 
+/// The colour somebody, by hand or through the AI, gave a material.
+fn set_colour(m: &ddc_model::Model, name: &str) -> Option<u32> {
+    m.material(name).ok().and_then(|r| r.spec.color)
+}
+
+/// The colour rides on the layer's key, so a repaint publishes the set again.
+fn painted_key(key: String, colour: Option<u32>) -> String {
+    match colour {
+        Some(c) => format!("{key}|set{c:06x}"),
+        None => key,
+    }
+}
+
+fn paint_of(key: &str) -> Option<[u8; 3]> {
+    let c = u32::from_str_radix(key.rsplit_once("|set")?.1, 16).ok()?;
+    Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
+}
+
 /// A picture of a slot as a layer, with the detail this device can show.
 fn picture(w: u32, h: u32, rgba: &[u8], scale: f32, rotation: f32) -> Option<TexLayer> {
     TexLayer::from_image(w, h, rgba, scale, rotation, 0.7).map(|l| l.with_detail(w, h, rgba, texture::target_px()))
@@ -431,7 +460,7 @@ fn publish_set(ed: &Editor, srcs: &[Src], keys: &[String]) -> bool {
     if same {
         return false;
     }
-    let mut set = TextureSet::default();
+    let mut set = TextureSet { paint: keys.iter().map(|k| paint_of(k)).collect(), ..TextureSet::default() };
     let mut files = vec![];
     for (src, key) in srcs.iter().zip(keys) {
         let r = match src {
@@ -544,9 +573,12 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         .collect();
     let keys: Vec<String> = slots
         .iter()
-        .map(|(r, s)| match slot_tint(ed, r) {
-            Some([a, b, c]) => format!("{}|tint{a:02x}{b:02x}{c:02x}", row_key(r, s)),
-            None => row_key(r, s),
+        .map(|(r, s)| {
+            let key = match slot_tint(ed, r) {
+                Some([a, b, c]) => format!("{}|tint{a:02x}{b:02x}{c:02x}", row_key(r, s)),
+                None => row_key(r, s),
+            };
+            painted_key(key, set_colour(&ed.model, &r.material))
         })
         .collect();
     let parts = parts_known();
@@ -570,11 +602,15 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     let walls = ed.model.all_wall_layer_materials().unwrap_or_default();
     // then one layer per look, the most used first, while the table has room
     let mut resolved: HashMap<String, Option<LookTex>> = HashMap::new();
+    let mut set_looks: HashMap<String, u32> = HashMap::new();
     let mut look = |name: &str| -> Option<LookTex> {
         if let Some(t) = resolved.get(name) {
             return *t;
         }
         let t = ed.model.material_look(name).ok().flatten().map(|r| LookTex::of(&r));
+        if let (Some(t), Some(c)) = (&t, set_colour(&ed.model, name)) {
+            set_looks.insert(t.key(), c);
+        }
         resolved.insert(name.to_string(), t);
         t
     };
@@ -608,8 +644,8 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         let n = rank.entry(*wtype).or_insert(0);
         if let Some(&l) = by_name.get(material.as_str()) {
             wall_look.push(((*wtype, *n), format!("#{l}"), true));
-        } else if crate::editor::opening_fill::finish_rgb(material).is_none() {
-            // finishes keep their colour in every style; structural layers take the look
+        } else if crate::editor::opening_fill::default_finish(&ed.model, material).is_none() {
+            // unpainted finishes keep their colour in every style; other layers take the look
             if let Some(t) = look(material) {
                 let k = t.key();
                 uses.entry(k.clone()).or_insert((t, 0)).1 += 1;
@@ -633,9 +669,15 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     for (k, t, _) in order {
         index.insert(k.clone(), srcs.len() as u8);
         srcs.push(Src::Look(t));
-        all.push(k);
+        all.push(painted_key(k.clone(), set_looks.get(&k).copied()));
     }
-    let mut out = Layers { elem_rgb, ..Layers::default() };
+    // a railing's plain tag is already a colour and carries no layer
+    for (table, id, material) in &elems {
+        if let (true, Some(c)) = (table == "railing", set_colour(&ed.model, material)) {
+            elem_rgb.insert(("railing", *id), ([(c >> 16) as u8, (c >> 8) as u8, c as u8], false));
+        }
+    }
+    let mut out = Layers { elem_rgb, paint: all.iter().map(|k| paint_of(k)).collect(), ..Layers::default() };
     for (at, k) in elem_look {
         if let Some(&l) = index.get(&k) {
             out.elem.insert(at, l);
