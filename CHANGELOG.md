@@ -66,6 +66,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The clash window keeps groups, statuses and a section view; a jog is applied only when it leaves fewer clashes and runs into nothing new.
 
 ### AI assistant and safety of files
+- **The same call now answers differently:** `create_schedule` and `export_schedule` without `levels` take the whole building. In 2.1.0 they took only the level open in the editor. Pass `levels` to limit them to chosen storeys; the reply says what it covers.
 - The assistant can look at, cut, measure and search large models, and its check results are grouped and paged.
 - Exports replace a file only once the new one is whole.
 - An import stops before free memory runs out and leaves the project unchanged.
