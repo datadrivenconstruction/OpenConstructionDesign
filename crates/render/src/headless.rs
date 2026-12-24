@@ -2208,9 +2208,14 @@ mod tests {
         }
         v.fx = Some(crate::graphics::FrameFx { wind: crate::graphics::WIND_SWAY, ..realistic_fx(8, false) });
         v.r.accum_cap = None;
+        v.frame(std::slice::from_ref(&cam));
+        let first = v.r.drawn_wind;
         for _ in 0..crate::perf::LADDER + 8 {
-            v.frame(std::slice::from_ref(&cam));
             std::thread::sleep(std::time::Duration::from_millis(2));
+            v.frame(std::slice::from_ref(&cam));
+            if v.r.accumulated() > 1 {
+                assert_eq!(v.r.drawn_wind, first, "every sample shows the crowns where the first had them");
+            }
         }
         assert_eq!(v.r.accumulated(), 8);
     }

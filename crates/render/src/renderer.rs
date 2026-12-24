@@ -1108,6 +1108,9 @@ pub struct Renderer {
     rest_key: Option<RestKey>,
     /// Foliage time of the still frame being gathered.
     still_wind: f32,
+    /// Foliage time of the last frame drawn.
+    #[cfg(test)]
+    pub(crate) drawn_wind: f32,
     /// Frames actually drawn (the resting ones skipped are not counted).
     redraws: u64,
     /// Sun shadow maps drawn.
@@ -1532,6 +1535,8 @@ impl Renderer {
             shadow_base: None,
             rest_key: None,
             still_wind: 0.0,
+            #[cfg(test)]
+            drawn_wind: 0.0,
             redraws: 0,
             shadow_draws: 0,
             work: Work::default(),
@@ -2621,6 +2626,10 @@ impl Renderer {
             // a map not redrawn this frame is read with the cameras it was drawn with
             (u.csm, u.csm_far) = (k.csm, k.csm_far);
         }
+        #[cfg(test)]
+        {
+            self.drawn_wind = u.wind[1];
+        }
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
         if shadow_due && u.csm_far[3] > 1.5 {
             self.ensure_cascade_groups(device, u.csm_far[3] as usize);
@@ -2865,6 +2874,11 @@ impl Renderer {
     /// frames go out as one sample.
     pub fn hdr_available(&self) -> bool {
         self.hdr_pipes.is_some()
+    }
+
+    /// As `accumulating`, for any pane of a split view, not only the one prepared last.
+    pub fn accumulating_any(&self) -> bool {
+        self.accumulating() || self.parked.values().any(|v| v.accum.converging(v.accum_max))
     }
 
     /// Samples averaged into the current view's frame (1 off the accumulation path).
