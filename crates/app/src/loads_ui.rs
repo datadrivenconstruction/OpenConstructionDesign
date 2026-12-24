@@ -476,7 +476,7 @@ fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, case
                     .any(|c| c.name.eq_ignore_ascii_case(f.case.trim()))
             {
                 ui.label(cat.t("struct_loads.category"));
-                category_box(ui, cat, "ddc.loads.cat", &mut f.category);
+                category_box(ui, cat, "ddc.loads.cat", &mut f.category, None);
                 ui.end_row();
             }
             let able: Vec<usize> = (0..3)
@@ -593,14 +593,14 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
     FORM.with(|s| *s.borrow_mut() = f);
 }
 
-fn category_box(ui: &mut egui::Ui, cat: &Catalog, id: &str, at: &mut usize) -> bool {
+fn category_box(ui: &mut egui::Ui, cat: &Catalog, id: &str, at: &mut usize, width: Option<f32>) -> bool {
     let name = |k: usize| cat.t(&format!("struct_loads.cat_{}", CATEGORIES[k]));
     let before = *at;
     let th = ddc_ui::theme::of(ui.ctx());
     let names: Vec<String> = (0..CATEGORIES.len()).map(name).collect();
     let items: Vec<&str> = names.iter().map(String::as_str).collect();
     *at = (*at).min(CATEGORIES.len() - 1);
-    ddc_ui::widgets::dropdown(ui, &th, id, at, &items, None);
+    ddc_ui::widgets::dropdown(ui, &th, id, at, &items, width);
     *at != before
 }
 
@@ -613,6 +613,13 @@ struct Cases {
     names: BTreeMap<i64, String>,
     error: Option<String>,
 }
+
+const CASE_NAME_W: f32 = 160.0;
+const CASE_CAT_W: f32 = 160.0;
+/// Room of the total and delete columns with the spacing.
+const CASE_REST_W: f32 = 60.0;
+/// Padding and arrow of a closed dropdown.
+const DROPDOWN_EXTRA_W: f32 = 44.0;
 
 /// The list of load cases with their totals, and what carries no load.
 pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
@@ -651,13 +658,22 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
     .stable()
     .scroll_body()
     .show(ctx, |ui| {
+        // read outside the grid: inside it the width is the first column's
+        // wide enough for the longest category of the language: a cut name cannot be told apart
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let cat_w = CATEGORIES.iter().fold(CASE_CAT_W, |w, k| {
+            let name = cat.t(&format!("struct_loads.cat_{k}"));
+            w.max(ui.painter().layout_no_wrap(name, font.clone(), Color32::PLACEHOLDER).size().x + DROPDOWN_EXTRA_W)
+        });
+        let wide = (ui.available_width() - cat_w - CASE_REST_W).clamp(CASE_NAME_W, 2.0 * CASE_NAME_W);
         egui::Grid::new("ddc.loads.cases")
             .num_columns(4)
             .striped(true)
             .show(ui, |ui| {
                 for c in cases.iter() {
                     let name = st.names.entry(c.id).or_insert_with(|| c.name.clone());
-                    let r = ui.add(egui::TextEdit::singleline(name).desired_width(150.0));
+                    let field = egui::TextEdit::singleline(name).desired_width(wide);
+                    let r = ui.add(field.min_size(egui::vec2(wide, 0.0)));
                     r.widget_info(|| {
                         egui::WidgetInfo::labeled(
                             egui::WidgetType::TextEdit,
@@ -671,7 +687,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                     }
                     match CATEGORIES.iter().position(|k| *k == c.category) {
                         Some(mut k) => {
-                            if category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k) {
+                            if category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k, Some(cat_w)) {
                                 changed = Some(LoadCase {
                                     category: CATEGORIES[k].to_string(),
                                     ..c.clone()
@@ -682,7 +698,8 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                     }
                     let total = sum.get(&c.name).copied().unwrap_or(0.0);
                     ui.label(format!("{}\u{a0}{mass_unit}", number(total / mass, 2)));
-                    if ui_kit::secondary_button(ui, cat.t("struct_loads.delete_case")).clicked() {
+                    let tip = cat.t("struct_loads.delete_case");
+                    if ddc_ui::widgets::glyph_button(ui, "delete", true, &tip).clicked() {
                         let id = c.id;
                         let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
                             m.delete_load_case(id, "manual").map(|_| ())
@@ -708,13 +725,13 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
         if unread > 0 {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                cat.tf("struct_loads.unread", &[("n", &unread.to_string())]),
+                cat.plural("struct_loads.unread", unread as u64),
             );
         }
         if !bare.is_empty() {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                cat.tf("struct_loads.bare", &[("n", &bare.len().to_string())]),
+                cat.plural("struct_loads.bare", bare.len() as u64),
             );
             // only what the shown level has: a selection nobody can see would mislead
             let here: Vec<Sel> = ed

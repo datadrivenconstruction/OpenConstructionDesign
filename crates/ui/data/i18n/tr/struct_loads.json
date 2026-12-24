@@ -25,9 +25,15 @@
  "struct_loads.name": "Ad",
  "struct_loads.delete_case": "Durumu ve yüklerini sil",
  "struct_loads.show": "Yük değerlerini göster",
- "struct_loads.bare": "{n} döşemeye yük girilmemiş.",
+ "struct_loads.bare": {
+  "one": "# döşemeye yük girilmemiş.",
+  "other": "# döşemeye yük girilmemiş."
+ },
  "struct_loads.select": "Bunları seç",
- "struct_loads.unread": "Bu projenin {n} yükü hesaba alınmıyor.",
+ "struct_loads.unread": {
+  "one": "Bu projenin # yükü hesaba alınmıyor.",
+  "other": "Bu projenin # yükü hesaba alınmıyor."
+ },
  "struct_loads.err_case": "Yük durumu için bir ad girin.",
  "struct_loads.err_number": "0'dan büyük bir sayı girin.",
  "struct_loads.err_position": "Başlangıçtan uzaklığı girin, 0 veya daha büyük.",

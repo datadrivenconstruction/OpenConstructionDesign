@@ -8667,7 +8667,30 @@ fn coordination_and_load_case_windows_keep_the_contract() {
             crate::loads_ui::demo(&mut app.ed, "window").unwrap();
             let p = probe("loads.cases", |ctx| crate::loads_ui::window(ctx, &app.sh.cat, &mut app.ed));
             assert!(p.text.iter().any(|t| t == "Facade"), "{lang:?}: the cases are listed: {:?}", p.text);
+            // was 35 points: "Finishes" read "Finishe"
+            let name = app.sh.cat.t("struct_loads.name");
+            let fields: Vec<f32> = p.controls.iter().filter(|c| c.label == name).map(|c| c.rect.width()).collect();
+            assert!(fields.len() == 3 && fields.iter().all(|w| *w >= 160.0), "{lang:?}: {fields:?}");
             assert_contract(&format!("load cases {lang:?}"), &p, false);
         });
+    }
+}
+
+/// "1 Decken haben": one slab and one load take the singular, and no form leaves a placeholder.
+#[test]
+fn load_counts_take_the_plural_of_their_language() {
+    let en = Catalog::new(Lang::En);
+    assert_eq!(en.plural("struct_loads.bare", 1), "1 slab has no entered load.");
+    assert_eq!(en.plural("struct_loads.bare", 2), "2 slabs have no entered load.");
+    let de = Catalog::new(Lang::De);
+    assert_eq!(de.plural("struct_loads.bare", 1), "1 Decke hat keine eingegebene Last.");
+    for &lang in Lang::ALL {
+        let cat = Catalog::new(lang);
+        for key in ["struct_loads.bare", "struct_loads.unread"] {
+            for n in [0, 1, 2, 3, 5, 11, 21, 101] {
+                let text = cat.plural(key, n);
+                assert!(!text.contains(['{', '#']) && !text.contains(key), "{lang:?} {key} {n}: {text}");
+            }
+        }
     }
 }

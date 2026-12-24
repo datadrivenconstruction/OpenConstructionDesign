@@ -25,9 +25,15 @@
  "struct_loads.name": "نام",
  "struct_loads.delete_case": "کیس اور اس کے لوڈز حذف کریں",
  "struct_loads.show": "لوڈ کی قدریں دکھائیں",
- "struct_loads.bare": "{n} سلیبز پر کوئی لوڈ درج نہیں۔",
+ "struct_loads.bare": {
+  "one": "# سلیب پر کوئی لوڈ درج نہیں۔",
+  "other": "# سلیبز پر کوئی لوڈ درج نہیں۔"
+ },
  "struct_loads.select": "انہیں منتخب کریں",
- "struct_loads.unread": "اس منصوبے کے {n} لوڈز حساب میں شامل نہیں ہوتے۔",
+ "struct_loads.unread": {
+  "one": "اس منصوبے کا # لوڈ حساب میں شامل نہیں ہوتا۔",
+  "other": "اس منصوبے کے # لوڈز حساب میں شامل نہیں ہوتے۔"
+ },
  "struct_loads.err_case": "لوڈ کیس کا نام درج کریں۔",
  "struct_loads.err_number": "0 سے بڑا عدد درج کریں۔",
  "struct_loads.err_position": "ابتدا سے فاصلہ درج کریں، 0 یا زیادہ۔",

@@ -416,7 +416,7 @@ fn in_mirrored_row(ui: &egui::Ui) -> bool {
 }
 
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
-fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
+pub(crate) fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
     key_spill(ui, k, 0.0)
 }
 
