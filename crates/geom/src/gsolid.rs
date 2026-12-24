@@ -1114,6 +1114,10 @@ pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
             let ad = v3(d.x, d.y, 0.0);
             let rot = |q: V2, phi: f64| {
                 let p = v3(q.x, q.y, 0.0) - ao;
+                // a point on the axis is the same in every ring, else rounding leaves slivers there
+                if ad.cross(p).len() < 1e-9 {
+                    return w(v3(q.x, q.y, 0.0));
+                }
                 let (c, s) = (phi.cos(), phi.sin());
                 let r = p * c + ad.cross(p) * s + ad * (ad.dot(p) * (1.0 - c));
                 w(ao + r)
