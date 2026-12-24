@@ -108,7 +108,7 @@ fn ungrouped(s: &str, nf: NumberFormat) -> Option<String> {
     let head = parts.next().is_some_and(|h| h.len() <= 3 && num(h));
     let rest: Vec<&str> = parts.collect();
     let whole = head && !rest.is_empty() && rest.iter().all(|p| p.len() == 3 && num(p)) && num(frac);
-    whole.then(|| s.replace(g, ""))
+    (whole && s.is_empty()).then(|| s.replace(g, ""))
 }
 
 /// `s` as a field shows it while it is edited: one number loses its group marks, any other text
