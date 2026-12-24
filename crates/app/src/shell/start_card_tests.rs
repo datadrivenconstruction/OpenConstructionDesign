@@ -196,7 +196,11 @@ fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
     let mut w = Win::new((1280.0, 800.0));
     let label = w.a.sh.cat.t("empty.props.action");
     let r = w.find(&label).unwrap_or_else(|| panic!("no {label} in {:?}", w.named));
-    w.click(r.center());
+    let at = r.center();
+    let layer = w.ctx.layer_id_at(at);
+    let panel = egui::containers::panel::PanelState::load(&w.ctx, egui::Id::new("ddc-props")).map(|p| p.rect);
+    w.click(at);
+    assert!(w.a.active_command().is_some(), "button {r:?} layer {layer:?} props {panel:?} named {:?}", w.named);
     w.assert_draws("draw wall button");
 }
 
