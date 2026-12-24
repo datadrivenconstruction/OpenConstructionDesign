@@ -243,8 +243,8 @@ const RADIATOR: Fit = Fit { hosted: true, outer: false, piece: hung("Radiator", 
 const SOCKET: Fit = Fit { hosted: true, outer: false, piece: hung("Socket Outlet", "Double", 0.3), piped: false, drain: None, ports: &[0.0], cable: true, body: 0.0 };
 const BOARD: Fit = Fit { hosted: true, outer: false, piece: hung("Distribution Board", "600x800", 1.0), piped: false, drain: None, ports: &[], cable: false, body: 0.0 };
 /// Distance along a wall between connectors into it, from either side: wanted, and least where a
-/// wall is full. The thickest wall this is asked of, m.
-const PORTS_APART: [f64; 2] = [0.2, 0.12];
+/// wall is full; at last only that no cable ends behind a body. The thickest wall this is asked of, m.
+const PORTS_APART: [f64; 3] = [0.2, 0.12, 0.0];
 const WALL: f64 = 0.45;
 /// From the axis of a cable in a wall to what stands against the other side, m.
 const BEHIND: f64 = 0.1;

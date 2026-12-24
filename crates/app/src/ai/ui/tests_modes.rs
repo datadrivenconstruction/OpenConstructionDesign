@@ -751,7 +751,8 @@ fn snap_consent_of_a_local_provider_does_not_pass_to_a_remote_one() {
 }
 
 /// The cases of the card's sentence against the gate the session reads: the one-time answer
-/// decides alone; else the project's switch (unset: local providers only), narrowed by a saved no.
+/// decides alone; else the project's switch (unset: local providers only) and the answer kept for
+/// the address, which only a provider on this computer does without.
 #[test]
 fn snap_consent_gate_over_project_address_and_one_time_yes() {
     let mut sh = Shell::new(Lang::En, SIZES[0]);
@@ -781,7 +782,7 @@ fn snap_consent_gate_over_project_address_and_one_time_yes() {
                         with(|st| st.consent = Some("api.example.com".to_string()));
                         act(&mut sh.app, Action::ConsentOnce { snapshots });
                     }
-                    let want = once.unwrap_or_else(|| project.unwrap_or(here) && saved != Some(false));
+                    let want = once.unwrap_or_else(|| project.unwrap_or(here) && saved.unwrap_or(here));
                     let got = with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed));
                     assert_eq!(got, want, "project {project:?}, local {here}, saved {saved:?}, once {once:?}");
                 }

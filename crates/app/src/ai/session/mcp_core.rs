@@ -137,6 +137,7 @@ impl Core {
             mcp_tools::split_handle(raw)
         };
         let args = registry::spread_shared(name, &args).unwrap_or(args);
+        let args = registry::find(name).and_then(|c| catalog::aliased(c.spec, &args)).unwrap_or(args);
         // agents may ask for images whatever the chat profile says
         let cmd = match registry::gate_as(name, &args, caller, ceiling, true) {
             Ok(c) => c,
