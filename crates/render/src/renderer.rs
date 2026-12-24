@@ -1874,6 +1874,7 @@ impl Renderer {
         self.cpu = class == crate::perf::GpuClass::Cpu;
         self.accum_cap = self.cpu.then_some(crate::accum::ACCUM_FRAMES_CPU);
         self.chunks.set_gpu_class(class);
+        self.kept.reports = info.backend != wgpu::Backend::BrowserWebGpu;
         // GL takes flat values from the last vertex of a triangle, the others — from the first
         self.chunks
             .set_provoke_last(info.backend == wgpu::Backend::Gl);
@@ -2651,7 +2652,7 @@ impl Renderer {
         if let Some(done) = self.kept.watch() {
             queue.on_submitted_work_done(move || done.store(true, std::sync::atomic::Ordering::Relaxed));
         }
-        if arriving.building {
+        if self.kept.listening(arriving.building) {
             let _ = device.poll(wgpu::PollType::Poll);
         }
         self.chunks.kept = self.kept.keep(started, arriving);
