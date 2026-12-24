@@ -404,6 +404,8 @@ fn rule_bent(inp: &Input, out: &mut Vec<Issue>) {
         let Some(r) = m.radius else { continue };
         let at = mid(&m.axis);
         match m.bend {
+            // tubes and bars are bent or mitred as a matter of course: elbows, rails, hoops
+            None if m.shape != Shape::Open => {}
             None => out.push(issue(
                 Severity::Error,
                 vec![m.key.clone()],

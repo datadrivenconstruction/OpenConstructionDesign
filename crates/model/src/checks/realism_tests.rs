@@ -82,6 +82,20 @@ fn a_curved_member_without_a_bend_type_is_flagged() {
 }
 
 #[test]
+fn a_bent_or_mitred_tube_or_bar_needs_no_bend_type() {
+    for shape in [Shape::Hollow, Shape::Bar] {
+        for radius in [0.0, 0.05, 8.0] {
+            let i = one(|i| {
+                let mut m = member(1, &[[0.0; 3], [5.0, 0.0, 0.0]]);
+                (m.shape, m.radius) = (shape, Some(radius));
+                i.members.push(m);
+            });
+            assert_eq!(count(&i, K_BENT) + count(&i, K_RADIUS), 0, "{shape:?} {radius}");
+        }
+    }
+}
+
+#[test]
 fn typed_bend_needs_the_table_radius() {
     let mk = |r: f64, method| {
         one(|i| {
