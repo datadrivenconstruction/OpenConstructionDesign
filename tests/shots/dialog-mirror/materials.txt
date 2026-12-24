@@ -1,6 +1,6 @@
 size 1280x800
 office-demo
 fit
-run view.materials
+run mgr.materials
 frames 8
 shot mirror_materials.png
