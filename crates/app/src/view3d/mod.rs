@@ -29,6 +29,7 @@ mod tests;
 use crate::scene_origin::SceneOrigin;
 use crate::editor::Sel;
 use crate::shell::EditorApp;
+use crate::viewport::Viewport;
 use ddc_render::glam::Vec3;
 use ddc_render::nav::{self, Pose, Transition, TRANSITION_S};
 use ddc_render::{Aabb, Move, OrbitCamera, Quality, VisualStyle};

@@ -373,7 +373,7 @@ mod tests {
         // the current level moves up by 3 m: the storey's box and the kept one move with the scene
         let b = v.section_box.as_mut().unwrap();
         (b.min.z, b.max.z) = (b.min.z - 3.0, b.max.z - 3.0);
-        v.nav.focus.as_mut().unwrap().shift(3.0);
+        v.nav.focus.as_mut().unwrap().rebase(Vec3::new(0.0, 0.0, 3.0));
         leave(&mut v);
         assert_eq!(v.section_box, Some(bb(-3.0, -2.0)));
         enter(&mut v, services());
