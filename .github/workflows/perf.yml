@@ -1,13 +1,22 @@
 name: perf
+run-name: ${{ inputs.speed && format('speed {0} against {1}', inputs.speed, inputs.speed_base || 'the last release') || 'perf' }}
 # Speed budgets at 50k elements (crates/app/src/elem/budget.rs) and the superlinear checks of
 # MeshSet::from_model, in release: median of 3 runs, machine-speed calibration (tools/perf_gate.py).
 # The same script reports, without a limit, the time of noting read sets and of wall_flags.
 # Nightly on main, by hand for one branch, or from ci.yml with tier=perf; never in the gate.
+# speed-web and speed-native: the last release and a candidate measured in turns (tools/speed_gate.py),
+# one table, red above +15 %. Nightly when main changed; on demand with `speed`.
 on:
   schedule:
     - cron: '40 1 * * *'
   workflow_dispatch:
     inputs:
+      speed:
+        description: only the speed check of this branch or commit against the last release
+        default: ''
+      speed_base:
+        description: release to compare with (with speed; empty = the latest release)
+        default: ''
       ifc_profile:
         description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
         default: ''
@@ -61,7 +70,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.speed }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -170,7 +179,7 @@ jobs:
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time }}
+    if: ${{ !inputs.open_time && !inputs.speed }}
     strategy:
       fail-fast: false
       matrix:
@@ -240,3 +249,207 @@ jobs:
         env:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
         run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+
+  speed-web:
+    name: speed against the release (browser)
+    if: ${{ github.event_name == 'schedule' || inputs.speed }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: nothing new on main since the last nightly table
+        id: done
+        if: ${{ github.event_name == 'schedule' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-done
+          key: speed-done-${{ github.sha }}
+          lookup-only: true
+      - uses: actions/checkout@v4
+        if: steps.done.outputs.cache-hit != 'true'
+      - name: the release and the candidate
+        if: steps.done.outputs.cache-hit != 'true'
+        env:
+          CAND: ${{ inputs.speed || github.sha }}
+          BASE: ${{ inputs.speed_base }}
+        run: |
+          base=${BASE:-$(gh release view --json tagName -q .tagName)}
+          for side in "base $base" "cand $CAND"; do
+            set -- $side
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "../speed-$1" FETCH_HEAD
+            echo "$1: $2 $(git -C ../speed-$1 rev-parse HEAD)"
+          done
+          echo "BASE_SHA=$(git -C ../speed-base rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: toolchain
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: actions/setup-python@v5
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+      - name: what the release left here before
+        if: steps.done.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-cache
+          key: speed-web-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          restore-keys: speed-web-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-
+      - uses: Swatinem/rust-cache@v2
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          shared-key: web-bundle
+          save-if: false
+      - name: both bundles
+        if: steps.done.outputs.cache-hit != 'true'
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          BUNDLE_JOBS: "4"
+          PYTHON: python3
+        run: |
+          rustup target add wasm32-unknown-unknown
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
+          export CARGO_TARGET_DIR="$PWD/target"
+          build() {
+            (
+              cd "../speed-$1"
+              want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+              curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+              WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" bash tools/web/build_bundle.sh
+            )
+          }
+          if [ ! -f speed-cache/bundle/manifest.json ]; then
+            build base
+            mkdir -p speed-cache && cp -r ../speed-base/dist/web-editor speed-cache/bundle
+          fi
+          build cand
+      - name: browser rows, in turns
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          pip install -q playwright pillow
+          python3 -m playwright install --with-deps chromium > /dev/null
+          python3 -u tools/speed_gate.py web --base speed-cache/bundle --cand ../speed-cand/dist/web-editor \
+            --harness ../speed-cand/tools/web --cache speed-cache/times --out speed-web.json
+      - name: keep what the release left
+        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' && hashFiles('speed-cache/**') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: speed-cache
+          key: speed-web-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          name: speed-web
+          path: speed-web.json
+          retention-days: 7
+
+  speed-native:
+    name: speed against the release (native, table)
+    if: ${{ github.event_name == 'schedule' || inputs.speed }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - name: nothing new on main since the last nightly table
+        id: done
+        if: ${{ github.event_name == 'schedule' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-done
+          key: speed-done-${{ github.sha }}
+          lookup-only: true
+      - uses: actions/checkout@v4
+        if: steps.done.outputs.cache-hit != 'true'
+      - name: the release and the candidate
+        if: steps.done.outputs.cache-hit != 'true'
+        env:
+          CAND: ${{ inputs.speed || github.sha }}
+          BASE: ${{ inputs.speed_base }}
+        run: |
+          base=${BASE:-$(gh release view --json tagName -q .tagName)}
+          for side in "base $base" "cand $CAND"; do
+            set -- $side
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "../speed-$1" FETCH_HEAD
+            echo "$1: $2 $(git -C ../speed-$1 rev-parse HEAD)"
+          done
+          echo "BASE_SHA=$(git -C ../speed-base rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: toolchain
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: actions/setup-python@v5
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+      - name: what the release left here before
+        if: steps.done.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-cache
+          key: speed-native-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          restore-keys: speed-native-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-
+      - uses: Swatinem/rust-cache@v2
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          shared-key: speed-native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: both test programs
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+          export CARGO_TARGET_DIR="$PWD/target"
+          python3 tools/speed_gate.py patch ../speed-base
+          python3 tools/speed_gate.py patch ../speed-cand
+          keep() { # side name cargo-args...
+            local side=$1 name=$2; shift 2
+            (cd "../speed-$side" && cargo test --locked --no-run --message-format=json "$@") > build.json
+            mkdir -p "speed-bin/$side"
+            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$side/$name"
+          }
+          for side in base cand; do
+            if [ $side = base ] && [ -x speed-cache/bin/tower ] && [ -x speed-cache/bin/open ]; then
+              mkdir -p speed-bin && cp -r speed-cache/bin speed-bin/base
+              continue
+            fi
+            keep $side tower -p ddc-app --test e2e_ai_project
+            keep $side open --release -p ddc-io --lib
+          done
+          mkdir -p speed-cache && rm -rf speed-cache/bin && cp -r speed-bin/base speed-cache/bin
+      - name: native rows, in turns
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          python3 -u tools/speed_gate.py native --base-bin speed-bin/base --cand-bin speed-bin/cand \
+            --base-tree ../speed-base --cand-tree ../speed-cand --cache speed-cache/times --out speed-native.json
+      - name: keep what the release left
+        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' && hashFiles('speed-cache/**') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: speed-cache
+          key: speed-native-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+      - name: one table
+        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
+        run: |
+          # the browser job runs beside this one: wait for its rows, inside this job's 45 minutes
+          until gh run download "$GITHUB_RUN_ID" -n speed-web -D web 2>/dev/null; do
+            [ $(( $(date +%s) - ${START:-0} )) -lt 2400 ] || { echo "::warning::no browser rows"; break; }
+            sleep 30
+          done
+          python3 tools/speed_gate.py table web/speed-web.json speed-native.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: main is measured
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.done.outputs.cache-hit != 'true' }}
+        run: date > speed-done
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.done.outputs.cache-hit != 'true' }}
+        with:
+          path: speed-done
+          key: speed-done-${{ github.sha }}
