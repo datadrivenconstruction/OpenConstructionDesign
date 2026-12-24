@@ -2647,6 +2647,13 @@ impl Renderer {
             only_uploads,
             quarter: self.chunks.quarter_built(),
         };
+        // the card itself reports when it has finished: the browser queues frames far ahead of it
+        if let Some(done) = self.kept.watch() {
+            queue.on_submitted_work_done(move || done.store(true, std::sync::atomic::Ordering::Relaxed));
+        }
+        if arriving.building {
+            let _ = device.poll(wgpu::PollType::Poll);
+        }
         self.chunks.kept = self.kept.keep(started, arriving);
         if self.chunks.kept {
             // `rest_key` stays that of the picture on screen, so the last pieces are drawn
