@@ -454,6 +454,7 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::math::v3;
 
     /// A needle's own normal is noise: flatness is measured from the bigger triangle beside it.
     #[test]
