@@ -29,12 +29,23 @@ pub struct Layers {
     wall: HashMap<(i64, usize), u8>,
     /// Wall type layers drawn with their library look (finishes keep their shaded colour).
     wall_look: HashMap<(i64, usize), u8>,
-    /// Layer stacks of slabs, ceilings and roofs, top first: thickness and texture layer.
-    stack: HashMap<(&'static str, i64), Vec<(f32, Option<u8>)>>,
+    /// Layer stacks of slabs, ceilings and roofs, top first: thickness and what the layer wears.
+    stack: HashMap<(&'static str, i64), Vec<(f32, Face)>>,
+    /// Painted wall layers past the shader's table: their plain colour.
+    wall_rgb: HashMap<(i64, usize), [u8; 3]>,
     /// Wall types with at least one textured layer.
     wall_types: HashSet<i64>,
     /// Colour of each layer whose material was given one (`TextureSet::paint`).
     paint: Vec<Option<[u8; 3]>>,
+}
+
+/// What one layer of a stack wears.
+#[derive(Clone, Copy, Debug, PartialEq, Hash)]
+enum Face {
+    /// The element's own tag.
+    Plain,
+    Layer(u8),
+    Rgb([u8; 3]),
 }
 
 impl Layers {
@@ -56,10 +67,11 @@ impl Layers {
             ))
             .wrapping_add(sum(&h, 5, self.wall_types.iter()))
             .wrapping_add(sum(&h, 6, self.paint.iter().enumerate()))
+            .wrapping_add(sum(&h, 7, self.wall_rgb.iter()))
     }
 
     pub fn is_empty(&self) -> bool {
-        self.elem.is_empty() && self.elem_rgb.is_empty() && self.wall.is_empty() && self.wall_look.is_empty() && self.stack.is_empty()
+        self.elem.is_empty() && self.elem_rgb.is_empty() && self.wall.is_empty() && self.wall_look.is_empty() && self.stack.is_empty() && self.wall_rgb.is_empty()
     }
 
     /// The colour the flat styles draw a face of this tag in, where the tag or its material says.
@@ -68,6 +80,11 @@ impl Layers {
             return Some([(tag >> 16) as u8, (tag >> 8) as u8, tag as u8]);
         }
         self.paint.get(usize::from(texture::layer_of(tag)?)).copied().flatten()
+    }
+
+    /// The plain colour of a painted wall layer that got no texture layer.
+    pub fn wall_rgb(&self, wall_type: i64, layer: usize) -> Option<[u8; 3]> {
+        self.wall_rgb.get(&(wall_type, layer)).copied()
     }
 
     /// Tag of a wall type layer drawn with its library look; the plain layer number without one.
@@ -97,7 +114,14 @@ impl Layers {
         let st = self.stack.get(&(table, id))?;
         let tags: Vec<(f32, u32)> = st
             .iter()
-            .map(|&(t, l)| (t, l.map_or(tag, |l| texture::with_layer(tag, l))))
+            .map(|&(t, face)| {
+                let worn = match face {
+                    Face::Plain => tag,
+                    Face::Layer(l) => texture::with_layer(tag, l),
+                    Face::Rgb(c) => ddc_render::tag_rgb(c, false) | tag & ddc_render::renderer::CAT_MASK,
+                };
+                (t, worn)
+            })
             .collect();
         let thickest = tags
             .iter()
@@ -654,6 +678,17 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         }
         *n += 1;
     }
+    // painted layers of a stack wear their own colour, whichever material the element goes by
+    let typed = ed.model.typed_layers().unwrap_or_default();
+    let mut layer_key: HashMap<&str, (String, u32)> = HashMap::new();
+    for (_, _, material, _) in &typed {
+        let Some(c) = set_colour(&ed.model, material) else { continue };
+        if let Some(t) = look(material) {
+            let k = t.key();
+            uses.entry(k.clone()).or_insert((t, 0)).1 += 1;
+            layer_key.insert(material.as_str(), (k, c));
+        }
+    }
     // component parts last: they fill the room the building's own materials leave
     PARTS.with(|p| {
         for (k, t) in p.borrow().iter() {
@@ -678,9 +713,13 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         }
     }
     let mut out = Layers { elem_rgb, paint: all.iter().map(|k| paint_of(k)).collect(), ..Layers::default() };
+    let rgb = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+    // past the shader's table a painted material keeps its plain colour, never another's layer
     for (at, k) in elem_look {
         if let Some(&l) = index.get(&k) {
             out.elem.insert(at, l);
+        } else if let Some(&c) = set_looks.get(&k) {
+            out.elem_rgb.insert(at, (rgb(c), false));
         }
     }
     for (at, k, slot) in wall_look {
@@ -691,23 +730,26 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             } else {
                 out.wall_look.insert(at, l);
             }
+        } else if let Some(&c) = set_looks.get(&k) {
+            out.wall_rgb.insert(at, rgb(c));
         }
     }
-    // stacks split by slot textures only; a look textures the element whole
-    let mut stacks: HashMap<(&'static str, i64), Vec<(f32, Option<u8>)>> = HashMap::new();
-    let typed = if slots.is_empty() { vec![] } else { ed.model.typed_layers().unwrap_or_default() };
-    for (table, id, material, thickness) in typed {
-        if let Some(table) = static_table(&table) {
-            stacks
-                .entry((table, id))
-                .or_default()
-                .push((thickness as f32, by_name.get(material.as_str()).copied()));
+    // a stack splits when a layer has a texture or a colour of its own
+    let mut stacks: HashMap<(&'static str, i64), Vec<(f32, Face)>> = HashMap::new();
+    for (table, id, material, thickness) in &typed {
+        if let Some(table) = static_table(table) {
+            let face = match (by_name.get(material.as_str()), layer_key.get(material.as_str())) {
+                (Some(&l), _) => Face::Layer(l),
+                (None, Some((k, c))) => index.get(k).map_or(Face::Rgb(rgb(*c)), |&l| Face::Layer(l)),
+                (None, None) => Face::Plain,
+            };
+            stacks.entry((table, *id)).or_default().push((*thickness as f32, face));
         }
     }
-    // one layer is the plain element texture; untextured stacks need no splitting
+    // one layer is the plain element texture; plain stacks need no splitting
     out.stack = stacks
         .into_iter()
-        .filter(|(_, v)| v.len() > 1 && v.iter().any(|l| l.1.is_some()))
+        .filter(|(_, v)| v.len() > 1 && v.iter().any(|l| l.1 != Face::Plain))
         .collect();
     let out = Rc::new(out);
     let (srcs, all) = (Rc::new(srcs), Rc::new(all));
