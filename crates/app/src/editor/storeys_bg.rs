@@ -354,7 +354,7 @@ impl Editor {
             return;
         }
         let old = match built {
-            Some((h, l, z)) if (l, z) == (self.level, self.elevation.to_bits()) => self.changed_sels(h),
+            Some((h, l, o)) if (l, o) == (self.level, self.scene_origin().key()) => self.changed_sels(h),
             _ => None,
         };
         st.bg.old = Some((at, old.map_or(Old::All, |sels| Old::Some { sels, others })));
