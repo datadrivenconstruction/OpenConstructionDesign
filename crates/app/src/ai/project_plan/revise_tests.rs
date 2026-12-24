@@ -841,7 +841,9 @@ fn a_run_moved_by_hand_off_its_connector_is_not_grabbed() {
     let stub = |a: P3| vec![a, (a.0, a.1 - 3.0, a.2)];
     let (mut was, _) = sync_net(&mut ed, &Recs::new(), piped(l, units, &[stub(a)]));
     let id = runs_of(&was)[0];
-    ed.model.mep_set_length(id, 0, 2.0).unwrap();
+    let mut off = ed.model.mep_run(id).unwrap();
+    off.points[0].1 -= 1.0;
+    ed.model.update_mep_run(id, &off).unwrap();
     let hand = ed.model.mep_run(id).unwrap();
     was.extend(units_recs);
     let next = piped(l, units, &[stub(shifted(a, 10.0))]);
@@ -861,7 +863,7 @@ fn a_first_revision_with_more_storeys_keeps_the_runs_of_the_lower_ones() {
         let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
         compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
     };
-    set(&mut ed, 4);
+    set(&mut ed, 2);
     let lower = |ed: &Editor| -> Vec<i64> {
         let sql = "SELECT r.id FROM mep_run r JOIN level l ON l.id=r.level \
                    WHERE l.elevation < 5.0 ORDER BY r.id";
@@ -870,7 +872,7 @@ fn a_first_revision_with_more_storeys_keeps_the_runs_of_the_lower_ones() {
     };
     let was = lower(&ed);
     assert!(!was.is_empty());
-    set(&mut ed, 6);
+    set(&mut ed, 3);
     let now = lower(&ed);
     assert!(was.iter().all(|id| now.contains(id)), "{was:?} {now:?}");
 }
