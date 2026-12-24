@@ -74,7 +74,7 @@ jobs:
             "$ddc" run --new "$src/$m.lua" --out "out/$m.ddc"
             "$ddc" info "out/$m.ddc" > "out/$m.info.log" || true
             "$ddc" open "out/$m.ddc" --export obj "out/$m.obj" > /dev/null
-            python -c "import sys;v=[[float(x) for x in l.split()[1:4]] for l in open(sys.argv[1]) if l.startswith('v ')];print('obj extents min',[min(c) for c in zip(*v)],'max',[max(c) for c in zip(*v)])" "out/$m.obj" | tee "out/$m.extents.log"
+            python -c "import sys;v=[[float(x) for x in l.split()[1:4]] for l in open(sys.argv[1]) if l.startswith('v ')];v=[(a,-c,b) for a,b,c in v];print('model extents, m: min',[min(c) for c in zip(*v)],'max',[max(c) for c in zip(*v)])" "out/$m.obj" | tee "out/$m.extents.log"
             rm -f "out/$m.obj" "out/$m.mtl"
           done
       - name: pictures
