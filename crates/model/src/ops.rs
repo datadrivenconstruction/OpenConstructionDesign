@@ -715,8 +715,11 @@ impl Model {
         if !std::mem::take(&mut self.regen.owed) {
             return Ok(());
         }
-        eprintln!("PROBE settle from {}", std::panic::Location::caller());
-        self.settle_in(false)
+        let from = std::panic::Location::caller();
+        let began = std::time::Instant::now();
+        let out = self.settle_in(false);
+        eprintln!("PROBE settle from {from} took {} ms", began.elapsed().as_millis());
+        out
     }
 
     /// `quiet`: for a file whose last session ended between held operations and their
