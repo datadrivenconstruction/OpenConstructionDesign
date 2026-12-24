@@ -109,8 +109,9 @@ fn an_agent_builds_with_no_window_and_the_input_is_kept() {
         assert!(!err, "{text}");
         let (err, text) = a.call("request_apply", json!({}));
         assert!(!err && text.contains("applied"), "{text}");
-        let (err, text) = a.call("export_ifc", json!({}));
-        assert!(err && text.contains("ddc open"), "{text}");
+        // written by the server itself, beside the saved file, with no command to run
+        let (err, text) = a.call("export_ifc", json!({"file": format!("{start}.ifc")}));
+        assert!(!err && d.join("exports").join(format!("{start}.ifc")).is_file(), "{text}");
         let (err, text) = a.call("draft_status", json!({}));
         assert!(!err && text.contains("\"state\":\"applied\""), "{text}");
         a.close();

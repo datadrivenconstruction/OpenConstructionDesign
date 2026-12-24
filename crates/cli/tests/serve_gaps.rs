@@ -130,3 +130,58 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     assert_eq!(std::fs::read(&base).unwrap(), before);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// The results of `calls` over `ddc mcp stdio`.
+fn over_stdio(args: &[&str], calls: &[(&str, Value)]) -> Vec<Value> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        .args(["mcp", "stdio"])
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    let mut stdin = child.stdin.take().unwrap();
+    let mut ask = |id: usize, method: &str, params: Value| {
+        writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+        let mut line = String::new();
+        out.read_line(&mut line).unwrap();
+        let v: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line}"));
+        v["result"].clone()
+    };
+    ask(0, "initialize", json!({"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}));
+    let results = calls.iter().enumerate().map(|(i, (name, args))| ask(i + 1, "tools/call", json!({"name": name, "arguments": args}))).collect();
+    drop(stdin);
+    assert!(child.wait().unwrap().success());
+    results
+}
+
+#[test]
+fn both_servers_give_the_same_picture_and_export() {
+    let d = tmp("same");
+    let base = d.join("base.ddc");
+    let ok = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["new"]).arg(&base).args(["--levels", "2"]).output().unwrap();
+    assert!(ok.status.success());
+    let base = base.to_string_lossy().into_owned();
+    let out = |way: &str| {
+        std::fs::create_dir_all(d.join(way)).unwrap();
+        d.join(way).join("house.ddc").to_string_lossy().into_owned()
+    };
+    let calls = [("view_snapshot", json!({})), ("export_ifc", json!({"file": "house.ifc"}))];
+    let s = Server::start(&["--project", &base, "--out", &out("serve")]);
+    let served: Vec<Value> = calls.iter().map(|(n, a)| s.call(n, a.clone())).collect();
+    s.stop();
+    let local = over_stdio(&["--project", &base, "--out", &out("stdio")], &calls);
+    let picture = |r: &Value| {
+        let c = r["content"].as_array().and_then(|c| c.iter().find(|c| c["type"] == "image"));
+        c.and_then(|c| c["data"].as_str()).unwrap_or_else(|| panic!("no picture: {r}")).to_string()
+    };
+    assert_eq!(picture(&served[0]), picture(&local[0]));
+    // the header names the file and the second it was written
+    let ifc = |way: &str| {
+        let text = std::fs::read_to_string(d.join(way).join("exports").join("house.ifc")).unwrap_or_else(|e| panic!("{way}: {e}: {served:?} {local:?}"));
+        text.lines().filter(|l| !l.starts_with("FILE_NAME")).collect::<Vec<_>>().join("\n")
+    };
+    assert_eq!(ifc("serve"), ifc("stdio"));
+    let _ = std::fs::remove_dir_all(&d);
+}

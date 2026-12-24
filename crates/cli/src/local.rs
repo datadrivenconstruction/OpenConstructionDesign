@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 use web_time::Instant;
 
 use ddc_ai::catalog::Kind;
@@ -20,6 +20,7 @@ use ddc_app::ai::headless::LiveProject;
 use serde_json::{json, Value};
 
 use crate::mcp::McpArgs;
+use crate::served::{self, stamp, Files, Saved, Stamp};
 use crate::{EXIT_FAILED, EXIT_OK};
 
 /// Writes between two saves, and the quiet time after which one is made. A client may stop its
@@ -79,20 +80,17 @@ impl<W: Write> Write for Noted<W> {
     }
 }
 
-/// Length and time of a file, to tell the one this run wrote from somebody else's.
-type Stamp = Option<(u64, Option<SystemTime>)>;
-
-fn stamp(p: &Path) -> Stamp {
-    std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()))
-}
-
 fn stem_of(p: &Path) -> String {
     p.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned())
 }
 
 struct Session {
     live: LiveProject,
+    /// The project as it was opened, never written.
+    input: Option<PathBuf>,
     out: PathBuf,
+    /// Critic findings already said.
+    said: String,
     /// What `out` was when this run last saw it; `None`: nothing was there.
     seen: Stamp,
     /// The copy kept of a file that is saved into, to put back when everything is taken back.
@@ -200,9 +198,6 @@ impl Session {
                 };
                 ToolOutcome::ok(json!({"queued": self.live.queued(), "file": out, "not_saved": self.held, "last": {"state": state}}).to_string())
             }
-            "export_ifc" | "export_energy" | "export_pdf" | "export_xlsx" => ToolOutcome::error(format!(
-                "no window writes exports here: call request_apply, then run `ddc open \"{out}\" --export <ifc|pdf|xlsx|gbxml|...> <file>`"
-            )),
             "changeset_begin" | "changeset_commit" | "changeset_abort" | "discard_draft" | "ops_dry_run" | "ops_propose"
             | "journal_read" | "plan_status" => ToolOutcome::error(format!(
                 "{name} needs the editor window. Without it every write is kept and saved; take one back with drop_item and its item number"
@@ -212,10 +207,20 @@ impl Session {
     }
 
     fn tool(&mut self, name: &str, args: &Value) -> ToolOutcome {
+        // pictures and exports are those of `ddc tool serve`; saving is this file's own
+        let mut saved = Saved::default();
+        let mut files = Files { input: self.input.as_deref(), out: Some(&self.out), force: false, saved: &mut saved };
+        if let Some(o) = served::answer(&self.live, name, args, &mut files) {
+            return o;
+        }
         if let Err(e) = crate::tool::check(name, args) {
-            return ToolOutcome::error(e);
+            return ToolOutcome::error(served::for_client(name, &e));
         }
         let mut o = self.live.invoke(name, args);
+        if o.is_error {
+            o.text = served::for_client(name, &o.text);
+        }
+        served::once(&mut self.said, &mut o.text);
         if !o.is_error && ddc_ai::catalog::find(name).is_some_and(|s| matches!(s.kind, Kind::Edit | Kind::Session)) {
             self.fresh += 1;
             self.last = Instant::now();
@@ -277,10 +282,12 @@ fn serve(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>, rx: mp
     let from = project.as_ref().map_or_else(|| "a new empty project".to_string(), |p| format!("a copy of {}", p.display()));
     let started = Instant::now();
     eprintln!("ddc mcp stdio: opening {from}");
+    // saving into the opened file keeps the original in `before`
+    let input = before.clone().or_else(|| project.clone());
     // a project that cannot be opened or written is told to the agent, call by call
     let mut session = crate::serve::can_write(&out)
         .and_then(|()| LiveProject::open(project.as_deref()))
-        .map(|live| Session { live, out: out.clone(), seen: before.as_ref().and_then(|_| stamp(&out)), before, fresh: 0, last: Instant::now(), saved: false, held: None, moved: None, stem: stem_of(&out) });
+        .map(|live| Session { live, input, out: out.clone(), said: String::new(), seen: before.as_ref().and_then(|_| stamp(&out)), before, fresh: 0, last: Instant::now(), saved: false, held: None, moved: None, stem: stem_of(&out) });
     match &session {
         Ok(_) => eprintln!("ddc mcp stdio: ready in {:.1} s, saving to {}", started.elapsed().as_secs_f64(), out.display()),
         Err(e) => eprintln!("ddc mcp stdio: {e}"),
