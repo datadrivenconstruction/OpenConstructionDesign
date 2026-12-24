@@ -51,3 +51,18 @@ fn a_wall_takes_its_own_layers() {
     assert_eq!(count(&m, "SELECT count(*) FROM wall_type WHERE name='Wall 20 plaster + 250 masonry'"), 1);
     assert_eq!(count(&m, "SELECT count(*) FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE t.name='Outer'"), 2);
 }
+
+#[test]
+fn a_fine_closed_path_and_a_long_decimal_twist_sweep() {
+    for (r, n) in [(0.002, 256), (0.005, 128)] {
+        let m = build(&format!(
+            "local pts = {{}}\n\
+             for i = 0, {n} - 1 do local a = 2 * math.pi * i / {n}\n\
+             pts[#pts + 1] = vec3({r} * math.cos(a), {r} * math.sin(a) * math.cos(0.5), {r} * math.sin(a) * math.sin(0.5)) end\n\
+             part('w', sweep(polyline(pts, true), profile.circle(0.0005)), 'steel')"
+        ));
+        assert_eq!(count(&m, "SELECT count(*) FROM solid"), 1, "r {r}, {n} points");
+    }
+    let m = build("part('t', sweep(polyline({vec3(0,0,0), vec3(0.5,0,0)}), profile.rect(0.02, 0.01), {twist = math.pi / 7}), 'steel')");
+    assert_eq!(count(&m, "SELECT count(*) FROM solid"), 1);
+}
