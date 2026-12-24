@@ -471,6 +471,18 @@ mod tests {
     }
 
     #[test]
+    fn a_new_model_is_stamped_so_its_first_save_copies_once() {
+        // a snapshot copies a second time exactly when this adds the stamp to the first copy
+        let m = Model::open(":memory:").unwrap();
+        assert!(!super::stamp_writer(m.sql()).unwrap(), "in memory");
+        let p = tmp("new-stamped");
+        let m = Model::open(p.to_str().unwrap()).unwrap();
+        assert!(!super::stamp_writer(m.sql()).unwrap(), "on disk");
+        drop(m);
+        rm(&p);
+    }
+
+    #[test]
     fn the_stamp_takes_no_row_number_of_the_model() {
         // the assistant's Apply names a new setting by its row: in the copy and in the model alike
         let live = Model::open(":memory:").unwrap();
