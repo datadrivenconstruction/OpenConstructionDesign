@@ -237,11 +237,10 @@ const INLINE_FRAME: web_time::Duration = web_time::Duration::from_millis(8);
 /// Pieces left to build from which frames are drafts.
 const DRAFT_PENDING: usize = 8;
 
-/// Whether this frame is a draft: a model is still arriving and building runs on the drawing
-/// thread, so every full frame is time the build waits for. It starts with a long queue only (an
-/// edit rebuilds a piece or two and must not blink) and lasts until the queue is empty.
-pub(crate) fn draft_frame(was: bool, inline: bool, pending: usize) -> bool {
-    inline && pending > 0 && (was || pending >= DRAFT_PENDING)
+/// Whether this frame is a draft. `may`: the first build of a model, on the drawing thread, where
+/// every full frame is time the build waits for; later rebuilds (zoom, edits) must not blink.
+pub(crate) fn draft_frame(was: bool, may: bool, pending: usize) -> bool {
+    may && pending > 0 && (was || pending >= DRAFT_PENDING)
 }
 
 /// Longest build time of one frame, for a view whose frames are slow (a software rasteriser).
@@ -573,11 +572,11 @@ mod tests {
 
     #[test]
     fn drafts_start_with_a_long_queue_and_end_with_an_empty_one() {
-        assert!(!draft_frame(false, true, DRAFT_PENDING - 1), "an edit does not blink");
+        assert!(!draft_frame(false, true, DRAFT_PENDING - 1), "a short build is not worth it");
         assert!(draft_frame(false, true, DRAFT_PENDING));
         assert!(draft_frame(true, true, 1), "no full frame before the last piece");
         assert!(!draft_frame(true, true, 0), "the finished model draws everything");
-        assert!(!draft_frame(false, false, 500), "threads build beside the frame");
+        assert!(!draft_frame(false, false, 500), "threads, or a model already shown");
     }
 
     #[test]

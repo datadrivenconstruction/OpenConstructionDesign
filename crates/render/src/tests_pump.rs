@@ -112,6 +112,53 @@ fn a_build_reaches_the_last_piece_without_input() {
     assert!(c.list.iter().all(|x| x.gpu.is_some()), "every piece is on the GPU");
 }
 
+/// Drafts belong to the first build of a model: what a zoom brings into view or a bulk edit
+/// rebuilds afterwards is drawn in full. The last part is the control: the same edit drafts when
+/// it counts as a first build.
+#[test]
+fn only_the_first_build_of_a_model_draws_drafts() {
+    let Some(rig) = device() else { return };
+    let boxes = |high: f32| {
+        Scene::new(
+            (0..24)
+                .map(|e| {
+                    let x = e as f32 * 40.0;
+                    box_mesh(&Aabb { min: Vec3::new(x, 0., 0.), max: Vec3::new(x + 20., 20., high) }, e, 0)
+                })
+                .collect(),
+        )
+    };
+    let mut c = Chunks::default();
+    c.cfg.sync_tris = 0;
+    c.sync(&rig.device, &boxes(20.));
+    c.workers = Some(crate::chunk_build::Workers::inline());
+    let view = |at: Vec3, away: f32| {
+        let eye = at + Vec3::new(0., -away, away * 0.3);
+        (Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1) * Mat4::look_at_rh(eye, at, Vec3::Z), eye)
+    };
+    let drafts = |c: &mut Chunks, (vp, eye): (Mat4, Vec3)| {
+        let mut n = 0;
+        for frame in 0.. {
+            assert!(frame < 200, "the build never ends");
+            c.cull(vp, (1000, 1000), eye, None);
+            c.pump(&rig.device, &rig.queue);
+            n += usize::from(c.draft);
+            if c.frame_stats().pending == 0 {
+                break;
+            }
+        }
+        n
+    };
+    let (near, far) = (view(Vec3::new(30., 10., 10.), 60.), view(Vec3::new(470., 10., 10.), 1000.));
+    drafts(&mut c, near);
+    assert_eq!(drafts(&mut c, far), 0, "a zoom after the first picture");
+    c.sync(&rig.device, &boxes(30.));
+    assert_eq!(drafts(&mut c, far), 0, "a bulk edit after the first picture");
+    c.first_build = true;
+    c.sync(&rig.device, &boxes(25.));
+    assert!(drafts(&mut c, far) > 0, "the control: the same rebuild as a first build");
+}
+
 /// Without threads (the browser) the frames that build ask for the next one; a loaded model asks
 /// for none, so an idle view stays idle.
 #[test]

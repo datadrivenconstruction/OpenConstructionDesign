@@ -1298,6 +1298,8 @@ pub struct Chunks {
     busy: Option<(web_time::Instant, web_time::Duration)>,
     /// The last pump left so much to build that its frame is a draft (`chunk_build::draft_frame`).
     pub(crate) draft: bool,
+    /// No complete picture of this model yet: only then may frames be drafts.
+    pub(crate) first_build: bool,
     workers: Option<Workers>,
     residency: Residency,
     motion: Motion,
@@ -1352,6 +1354,7 @@ impl Default for Chunks {
             jobs: 0,
             busy: None,
             draft: false,
+            first_build: true,
             workers: None,
             residency: Residency::new(cfg.gpu_budget),
             motion: Motion::default(),
@@ -1702,6 +1705,7 @@ impl Chunks {
     /// new content is built in place, a lot — in the background between frames (`pump`).
     pub fn sync(&mut self, device: &wgpu::Device, scene: &Scene) {
         let mut old: HashMap<u64, Chunk> = self.list.drain(..).map(|c| (c.key, c)).collect();
+        let had: HashSet<u64> = old.keys().copied().collect();
         let mut st = Stats::default();
         let mut changed = false;
         let fps = self.fps.refresh(scene);
@@ -1867,6 +1871,8 @@ impl Chunks {
             keep
         });
         self.list = list;
+        // nothing of what was there stayed: another model, not an edit
+        self.first_build |= !self.list.iter().any(|c| had.contains(&c.key));
         self.by_key = self
             .list
             .iter()
@@ -2576,7 +2582,10 @@ impl Chunks {
         self.frame.pending = pending;
         self.busy = (pending > 0).then(|| (since, since.elapsed()));
         let inline = self.workers.as_ref().is_some_and(|w| w.is_inline());
-        self.draft = crate::chunk_build::draft_frame(self.draft, inline, pending);
+        self.draft = crate::chunk_build::draft_frame(self.draft, inline && self.first_build, pending);
+        if pending == 0 && self.list.iter().any(|c| c.gpu.is_some()) {
+            self.first_build = false;
+        }
         self.frame.denied = self.denied.len();
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;
