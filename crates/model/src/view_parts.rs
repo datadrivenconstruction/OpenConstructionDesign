@@ -5,7 +5,7 @@
 //! overlap; a dimension that crosses one is continued on the next part, a mark stands on the part
 //! that holds its point, and axes and levels are marked on every part they cross.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use ddc_geom::V2;
 
@@ -316,7 +316,7 @@ const BUBBLE: f64 = 16.0;
 
 impl Seams {
     /// `mm`: model metres per sheet millimetre.
-    fn of(d: &PlanView, x: usize, mm: f64) -> Seams {
+    fn of(d: &PlanView, filled: &HashMap<i64, &'static str>, x: usize, mm: f64) -> Seams {
         let y = 1 - x;
         let mut s = Seams::default();
         let mut parts: BTreeMap<(&str, i64), B> = BTreeMap::new();
@@ -342,6 +342,10 @@ impl Seams {
                     if (a[x] - b[x]).abs() < 0.01 {
                         s.good.push((a[x], 0.0));
                     }
+                }
+                // a door or window drawn by its component: an opening like any other
+                ViewPrim::Edge { table: "comp", element, a, b, .. } if filled.contains_key(element) => {
+                    grow(("comp", *element), &[*a, *b])
                 }
                 // a chain along the cut: the line would run through its figures
                 ViewPrim::Dim { side, chain, a, .. } if *chain < crate::INNER_CHAIN => {
@@ -448,8 +452,24 @@ impl Seams {
 /// `room` (width, height, m) with the overlap; row by row from the top, left to right. `mm`: model
 /// metres per sheet millimetre.
 pub fn split(d: &PlanView, all: B, nx: usize, ny: usize, room: (f64, f64), lap: f64, mm: f64) -> Option<Vec<Part>> {
-    let xs = Seams::of(d, 0, mm).cuts(all[0], all[2], nx, room.0, lap)?;
-    let ys = Seams::of(d, 1, mm).cuts(all[1], all[3], ny, room.1, lap)?;
+    split_filled(d, &HashMap::new(), all, nx, ny, room, lap, mm)
+}
+
+/// `split` where the components `filled` are the doors and windows of the view
+/// (`Model::filled_categories`): no match line runs through one.
+#[allow(clippy::too_many_arguments)]
+pub fn split_filled(
+    d: &PlanView,
+    filled: &HashMap<i64, &'static str>,
+    all: B,
+    nx: usize,
+    ny: usize,
+    room: (f64, f64),
+    lap: f64,
+    mm: f64,
+) -> Option<Vec<Part>> {
+    let xs = Seams::of(d, filled, 0, mm).cuts(all[0], all[2], nx, room.0, lap)?;
+    let ys = Seams::of(d, filled, 1, mm).cuts(all[1], all[3], ny, room.1, lap)?;
     let edge = |v: &[f64], lo: f64, hi: f64, k: usize| match k {
         0 => lo,
         k if k > v.len() => hi,
