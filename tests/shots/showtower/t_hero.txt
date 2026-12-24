@@ -1,0 +1,14 @@
+size 1920x1080
+open tower.ddc
+quiet
+run view.3d
+frames 6
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 6
+sky evening
+render reset preset=final sun=238/17 focal=55 vertical=on softness=2 ao_strength=1.2 haze_distance=0 ssr=on
+cam -150,-215,22 2,0,60
+frames 60
+shot hero.png

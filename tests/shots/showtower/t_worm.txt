@@ -1,0 +1,14 @@
+size 1920x1080
+open tower.ddc
+quiet
+run view.3d
+frames 6
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 6
+sky overcast
+render reset preset=final focal=28 vertical=off ao_strength=1.3 haze_distance=0 ev=0.3 ssr=on
+cam -31,-31,1.7 -12,-10,34
+frames 60
+shot worm.png

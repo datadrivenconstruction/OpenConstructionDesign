@@ -1,0 +1,14 @@
+size 1920x1080
+open tower.ddc
+quiet
+run view.3d
+frames 6
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 6
+sky morning
+render reset preset=final sun=215/28 focal=32 vertical=on softness=2 ao_strength=1.2 haze_distance=0 ssr=on
+cam -36,-58,5 -2,-14,9
+frames 60
+shot entrance.png

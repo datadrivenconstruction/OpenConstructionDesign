@@ -1,0 +1,20 @@
+size 1440x1800
+open joint.ddc
+quiet
+run view.3d
+frames 6
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 6
+sky off
+render reset preset=final sun=55/38 softness=3 ao_strength=1.4 ao_radius=0.25 focal=85 edges=on
+cam 7.6,4.4,2.3 -0.1,-0.25,-0.27
+frames 60
+shot joint.png
+cam 3.4,2.5,0.7 0.1,-0.05,-0.2
+frames 60
+shot slabedge.png
+cam 1.7,2.3,2.7 0.02,0.3,0.98
+frames 60
+shot mullion.png
