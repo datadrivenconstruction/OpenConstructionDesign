@@ -407,6 +407,55 @@ fn tab_through_a_number_changes_nothing() {
     }
 }
 
+/// A slow pass can hold the press that gives focus and the first digit: the group mark shown until
+/// then must not turn 1.200 with a 0 added into 1.2.
+#[test]
+fn a_digit_in_the_pass_that_gives_focus_leaves_no_group_mark() {
+    let nf = NumberFormat {
+        decimal: ',',
+        group: Some('.'),
+    };
+    let (ctx, th) = ready(Mode::Light, Density::Compact);
+    let mut v = 1200.0;
+    num_pass(&ctx, &th, Default::default(), &mut v, 0, nf, false);
+    let r = num_pass(&ctx, &th, Default::default(), &mut v, 0, nf, false)
+        .response
+        .rect;
+    // among the last zeros of the right-aligned text
+    let pos = egui::pos2(r.right() - 10.0, r.center().y);
+    let moved = RawInput {
+        events: vec![Event::PointerMoved(pos)],
+        ..Default::default()
+    };
+    num_pass(&ctx, &th, moved, &mut v, 0, nf, false);
+    let button = |pressed| Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    let events = vec![button(true), button(false), Event::Text("0".into())];
+    let out = num_pass(
+        &ctx,
+        &th,
+        RawInput {
+            events,
+            ..Default::default()
+        },
+        &mut v,
+        0,
+        nf,
+        false,
+    );
+    assert!(
+        out.response.has_focus() && out.changed,
+        "focus and digit came in one pass"
+    );
+    num_pass(&ctx, &th, Default::default(), &mut v, 0, nf, false);
+    num_pass(&ctx, &th, key(Key::Enter), &mut v, 0, nf, false);
+    assert_eq!(v, 12000.0);
+}
+
 #[test]
 fn enter_on_an_untouched_number_changes_nothing() {
     let (ctx, th) = ready(Mode::Light, Density::Compact);

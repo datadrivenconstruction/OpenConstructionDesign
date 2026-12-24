@@ -130,6 +130,12 @@ fn key(k: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
 
 /// The value a Properties row stores after `text` is typed over it and Enter is pressed.
 fn typed_into_a_row(kind: NumKind, start: f64, text: &str) -> f64 {
+    let all = key(egui::Key::A, egui::Modifiers::COMMAND);
+    row_after(kind, start, vec![all, egui::Event::Text(text.into())])
+}
+
+/// The value a Properties row stores after a click into it, `events` one a frame, and Enter.
+fn row_after(kind: NumKind, start: f64, events: Vec<egui::Event>) -> f64 {
     let ctx = ddc_ui::theme::headless_ctx();
     let mut v = start;
     let mut frame = |events: Vec<egui::Event>| {
@@ -154,8 +160,9 @@ fn typed_into_a_row(kind: NumKind, start: f64, text: &str) -> f64 {
     frame(vec![egui::Event::PointerMoved(at)]);
     frame(vec![button(true)]);
     frame(vec![button(false)]);
-    frame(vec![key(egui::Key::A, egui::Modifiers::COMMAND)]);
-    frame(vec![egui::Event::Text(text.into())]);
+    for e in events {
+        frame(vec![e]);
+    }
     frame(vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
     frame(vec![]);
     v
@@ -186,6 +193,24 @@ fn a_properties_row_stores_the_number_the_user_typed() {
     }
     // refused text stores nothing
     in_lang(Lang::De, || assert_eq!(typed_into_a_row(len, 0.3, "1.20.0"), 0.3));
+}
+
+/// A length shown in groups with a digit added or taken away is right or refused, never small.
+#[test]
+fn one_digit_more_or_less_in_a_length_is_never_read_small() {
+    let end = || key(egui::Key::End, egui::Modifiers::NONE);
+    for l in [Lang::De, Lang::It, Lang::Es, Lang::Nl, Lang::Fr, Lang::Ru, Lang::En] {
+        in_lang(l, || {
+            let short = row_after(NumKind::Len(Units::Metric), 0.5, vec![end(), egui::Event::Text("0".into())]);
+            assert!((short - 5.0).abs() < 1e-9, "{l:?}: 500 with a 0 added gives {short} m");
+            let mm = |e| row_after(NumKind::Len(Units::Metric), 1.2, vec![end(), e]) * 1000.0;
+            let more = mm(egui::Event::Text("0".into()));
+            let less = mm(key(egui::Key::Backspace, egui::Modifiers::NONE));
+            let is = |got: f64, right: f64| (got - right).abs() < 1e-6 || (got - 1200.0).abs() < 1e-6;
+            assert!(is(more, 12000.0), "{l:?}: 1200 with a 0 added gives {more}");
+            assert!(is(less, 120.0), "{l:?}: 1200 with a 0 deleted gives {less}");
+        });
+    }
 }
 
 #[test]
