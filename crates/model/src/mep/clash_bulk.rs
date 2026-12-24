@@ -285,7 +285,13 @@ impl Model {
             }
         }
         let now = build(None, None);
-        let Ok(new) = build(Some(&spec), None) else { return Ok(()) };
+        let new = match build(Some(&spec), None) {
+            Ok(n) => n,
+            Err(e) if now.is_ok() => {
+                return Err(Error::Invalid(format!("jog refused, the new route cannot be built: {e}")))
+            }
+            Err(_) => return Ok(()),
+        };
         let Ok(now) = now else { return Ok(()) };
         let Some(scene) = scene.get_or_init(|| self.jog_scene()) else { return Ok(()) };
         let key = (cat_of(old.section.domain).to_string(), *run);
