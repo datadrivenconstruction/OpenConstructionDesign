@@ -292,6 +292,9 @@ fn bench_spec(spec: &str, a: &Args) -> Result<(), String> {
     let scene = ddc_app::gfx_bench::load(spec)?;
     let open_ms = t.elapsed().as_secs_f64() * 1000.0;
     let elements = scene_elements(&scene);
+    if std::env::var_os("DDC_BENCH_TRACE").is_some() {
+        eprintln!("BENCH-TRACE loaded open_ms={open_ms:.0} elements={elements} triangles={}", scene.triangle_count());
+    }
     if a.bench_window {
         return bench_window(spec, scene, elements, open_ms, a);
     }

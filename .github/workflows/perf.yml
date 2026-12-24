@@ -271,6 +271,7 @@ jobs:
         env:
           SIZES: ${{ matrix.size }}
           DDC_VIEW_OUT: ${{ runner.temp }}/view
+          DDC_BENCH_TRACE: "1"
           XDG_DATA_HOME: ${{ runner.temp }}/view-data
         run: |
           nproc; free -g

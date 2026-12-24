@@ -438,6 +438,10 @@ impl Rig {
                 first = ms;
             }
             n += 1;
+            // a run stopped by its time limit prints nothing else: say where it is
+            if std::env::var_os("DDC_BENCH_TRACE").is_some() && (n <= 3 || n % 20 == 0) {
+                eprintln!("BENCH-TRACE settle frame={n} frame_ms={ms:.0} elapsed_s={:.1}", t.elapsed().as_secs_f64());
+            }
             if !r.chunks.frame_stats().refining {
                 break;
             }
