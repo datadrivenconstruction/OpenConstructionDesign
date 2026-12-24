@@ -299,7 +299,7 @@ impl View {
             EditStart::Blocked => note_readonly(ctx),
             EditStart::Choice => self.editing = Some(Editing::Choice(ri, j)),
             EditStart::Text(s) => {
-                let text = s.unwrap_or_else(|| edit_text(&row.vals[j], c.kind, u));
+                let text = s.unwrap_or_else(|| crate::units::plain_digits(&edit_text(&row.vals[j], c.kind, u)));
                 self.editing = Some(Editing::Text(ri, j, text, true));
             }
         }

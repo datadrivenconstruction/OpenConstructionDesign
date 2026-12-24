@@ -257,6 +257,7 @@ pub fn dist_field(
     let err = crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]);
     let out = TextField::new(&mut text)
         .id_salt("offset_opts.dist")
+        .digits(crate::units::mark_format(mark))
         .labelled_by(lr.id, &label)
         .error_text(&err)
         .error(bad.is_some())

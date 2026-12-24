@@ -299,6 +299,7 @@ impl Drawings {
             let (lbl, lerr) = (t("dwgmir.len"), t("dwgmir.st.len_parse"));
             let out = TextField::new(&mut self.edit.xform.len_text)
                 .id_salt("ux58b.xf.len")
+                .digits(crate::units::mark_format(mark))
                 .labelled_by(len_l.id, &lbl)
                 .unit(unit)
                 .right_aligned()

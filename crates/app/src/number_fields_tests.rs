@@ -130,6 +130,16 @@ fn key(k: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
 
 /// The value a Properties row stores after `text` is typed over it and Enter is pressed.
 fn typed_into_a_row(kind: NumKind, start: f64, text: &str) -> f64 {
+    let all = key(egui::Key::A, egui::Modifiers::COMMAND);
+    row_after(kind, start, vec![all, egui::Event::Text(text.into()), press(egui::Key::Enter)])
+}
+
+fn press(k: egui::Key) -> egui::Event {
+    key(k, egui::Modifiers::NONE)
+}
+
+/// The value a Properties row stores after a click into it and `events`, one a frame.
+fn row_after(kind: NumKind, start: f64, events: Vec<egui::Event>) -> f64 {
     let ctx = ddc_ui::theme::headless_ctx();
     let mut v = start;
     let mut frame = |events: Vec<egui::Event>| {
@@ -154,11 +164,58 @@ fn typed_into_a_row(kind: NumKind, start: f64, text: &str) -> f64 {
     frame(vec![egui::Event::PointerMoved(at)]);
     frame(vec![button(true)]);
     frame(vec![button(false)]);
-    frame(vec![key(egui::Key::A, egui::Modifiers::COMMAND)]);
-    frame(vec![egui::Event::Text(text.into())]);
-    frame(vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
+    for e in events {
+        frame(vec![e]);
+    }
     frame(vec![]);
     v
+}
+
+/// One digit added, deleted or put in: the number is the one the digits give, in every language.
+#[test]
+fn one_digit_more_or_less_gives_the_right_number_in_every_language() {
+    use egui::Key::{ArrowRight, Backspace, End, Enter, Home};
+    let digit = |d: &str| egui::Event::Text(d.into());
+    let edits = |v: &str| {
+        let (a, b) = v.split_at(1);
+        [
+            ("add", vec![press(End), digit("0"), press(Enter)], format!("{v}0")),
+            ("delete", vec![press(End), press(Backspace), press(Enter)], v[..v.len() - 1].to_string()),
+            ("insert", vec![press(Home), press(ArrowRight), digit("3"), press(Enter)], format!("{a}3{b}")),
+        ]
+    };
+    let mut bad = vec![];
+    for &l in Lang::ALL {
+        in_lang(l, || {
+            for (kind, scale, starts) in [
+                (NumKind::Len(Units::Metric), 1000.0, ["1200"]),
+                (NumKind::Plain { decimals: 0, step: 1.0 }, 1.0, ["34567"]),
+            ] {
+                for v in starts {
+                    for (name, events, want) in edits(v) {
+                        let got = row_after(kind, v.parse::<f64>().unwrap() / scale, events) * scale;
+                        if (got - want.parse::<f64>().unwrap()).abs() > 1e-6 {
+                            bad.push(format!("{l:?} {v} {name}: {got}, not {want}"));
+                        }
+                    }
+                }
+            }
+        });
+    }
+    assert!(bad.is_empty(), "{} wrong:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// A row clicked and left again keeps the stored value, finer than what it shows.
+#[test]
+fn a_row_left_untouched_keeps_its_exact_value() {
+    for l in [Lang::De, Lang::Fr, Lang::Ru, Lang::En] {
+        in_lang(l, || {
+            for last in [egui::Key::Tab, egui::Key::Enter, egui::Key::Escape] {
+                let v = row_after(NumKind::Len(Units::Metric), 1.200_456_7, vec![press(last)]);
+                assert_eq!(v, 1.200_456_7, "{l:?} {last:?}");
+            }
+        });
+    }
 }
 
 #[test]

@@ -342,6 +342,7 @@ fn bar_ui(
                 let err = shown.clone().unwrap_or_default();
                 let out = TextField::new(&mut ma.val)
                     .id_salt("ma_val_field")
+                    .digits(crate::units::mark_format(crate::units::ui_decimal_mark()))
                     .labelled_by(lr.id, &label)
                     .error_text(&err)
                     .error(shown.is_some())

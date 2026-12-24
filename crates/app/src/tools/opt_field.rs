@@ -204,6 +204,7 @@ pub fn len(ui: &mut egui::Ui, label: &str, v: &mut f64, range: (f64, f64), u: Un
     let reason = crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]);
     let out = TextField::new(&mut text)
         .id_salt(("ux50b.len", label))
+        .digits(crate::units::mark_format(ui_decimal_mark()))
         .labelled_by(lr.id, label)
         .error_text(&reason)
         .error(bad.is_some())

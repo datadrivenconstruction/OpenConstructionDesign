@@ -197,6 +197,7 @@ impl EditorApp {
         let dash = "\u{2014}";
         let out = widgets::TextField::new(&mut buf)
             .id(field_id(f.name))
+            .digits(crate::units::mark_format(crate::units::ui_decimal_mark()))
             .labelled_by(lid, &label)
             .hint(if mixed { dash } else { "" })
             .unit(unit)
@@ -316,6 +317,7 @@ impl EditorApp {
             let name = tr("click.edge", &[("i", (i + 1).to_string().as_str())]);
             let out = widgets::TextField::new(&mut buf)
                 .id(field_id(&key))
+                .digits(crate::units::mark_format(crate::units::ui_decimal_mark()))
                 .labelled_by(lid, &name)
                 .hint(if eave { roof_oh.clone() } else { tr("click.gable_short", &[]) }.as_str())
                 .unit(if eave { crate::units::unit_label(u) } else { "\u{b0}" })

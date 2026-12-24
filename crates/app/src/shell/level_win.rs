@@ -189,10 +189,13 @@ impl LevelEdit {
             self.h_typed = false;
         }
         if !self.h_typed {
-            self.h = match (&self.base, z) {
+            let h = match (&self.base, z) {
                 (Some((_, b)), Some(z)) => format_elevation((b - z).abs(), u),
                 _ => String::new(),
             };
+            if !same_number(&self.h, &h, mark) {
+                self.h = h;
+            }
         }
     }
 
@@ -206,7 +209,7 @@ impl LevelEdit {
         let old = self.id.and_then(|id| ed.levels().into_iter().find(|l| l.0 == id));
         // an untouched field keeps the exact stored value (the field shows rounded text)
         let z = match &old {
-            Some(l) if format_elevation(l.2, u) == self.z.trim() => Some(l.2),
+            Some(l) if same_number(&format_elevation(l.2, u), self.z.trim(), loc.mark) => Some(l.2),
             _ => parse_elevation_lang(&self.z, u, loc.mark),
         };
         let Some(z) = z else {
@@ -236,6 +239,12 @@ impl LevelEdit {
             }
         }
     }
+}
+
+/// Equal texts of a number field, group marks aside.
+fn same_number(a: &str, b: &str, mark: units::DecimalMark) -> bool {
+    let plain = |s: &str| ddc_ui::widgets::field::plain_text(s, units::mark_format(mark));
+    a == b || plain(a) == plain(b)
 }
 
 /// What the user asked for this frame.
@@ -275,6 +284,7 @@ pub fn level_form(
     kit::labeled_row_id(ui, &elev_l, |ui, lid| {
         let r = TextField::new(&mut st.z)
             .id_salt("level_props.level.elevation")
+            .digits(units::mark_format(loc.mark))
             .labelled_by(lid, &elev_l)
             .unit(&unit)
             .right_aligned()
@@ -299,6 +309,7 @@ pub fn level_form(
         ui.add_enabled_ui(st.base.is_some(), |ui| {
             let r = TextField::new(&mut st.h)
                 .id_salt("level_props.level.storey")
+                .digits(units::mark_format(loc.mark))
                 .labelled_by(lid, &storey_l)
                 .unit(&unit)
                 .right_aligned()
@@ -333,9 +344,10 @@ pub fn level_form(
         out.done = kit::primary_action(ui, label, why.as_deref());
         out.cancel = kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked();
     });
-    if st.z != before.1 {
+    // a field that takes its group marks out for editing was not typed into
+    if !same_number(&st.z, &before.1, loc.mark) {
         st.sync(levels, u, loc.mark, Typed::Elevation);
-    } else if st.h != before.2 {
+    } else if !same_number(&st.h, &before.2, loc.mark) {
         st.sync(levels, u, loc.mark, Typed::Storey);
     }
     if (&st.name, &st.z, &st.h) != (&before.0, &before.1, &before.2) {

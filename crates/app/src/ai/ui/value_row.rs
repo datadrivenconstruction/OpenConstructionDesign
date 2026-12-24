@@ -250,6 +250,7 @@ fn one(
             let tip = cat.t("ai.value.tip");
             let o = TextField::new(&mut text)
                 .id_salt(id)
+                .digits(crate::units::mark_format(mark))
                 .labelled_by(l.id, &label)
                 .error(err.is_some())
                 .error_text(err.as_deref().unwrap_or(""))

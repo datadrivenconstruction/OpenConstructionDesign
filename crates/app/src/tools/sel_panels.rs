@@ -265,6 +265,7 @@ pub fn len_field(
     let err = bad.as_ref().map(|e| e.text(ru)).unwrap_or_default();
     let out = widgets::TextField::new(&mut text)
         .id_salt(("ux55e.len", salt))
+        .digits(crate::units::mark_format(mark))
         .labelled_by(lr.id, label)
         .error_text(&err)
         .error(bad.is_some())

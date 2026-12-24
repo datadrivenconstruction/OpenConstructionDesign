@@ -793,6 +793,11 @@ pub fn parse_field_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
     parse_locale_number(&typed_groups(s, mark), mark)
 }
 
+/// Text of a number field without the group marks of the language, as it stands while edited.
+pub fn plain_digits(s: &str) -> String {
+    ddc_ui::widgets::field::plain_text(s, mark_format(ui_decimal_mark()))
+}
+
 /// A stored `1.234` as a field shows it, so that it reads back as the same number.
 pub fn field_text(stored: String) -> String {
     if points_group(ui_decimal_mark()) {

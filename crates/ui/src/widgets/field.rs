@@ -90,7 +90,51 @@ struct SearchLook<'a> {
 #[derive(Clone, Default)]
 struct FocusStart {
     text: String,
+    /// The grouped number the field showed, when `text` is that number without its group marks.
+    shown: Option<String>,
+    /// The group marks are still in the buffer: they go when no pointer button is down, so a
+    /// press that is still selecting does not see the digits move.
+    grouped: bool,
     pass: u64,
+}
+
+/// `s` without its group marks; `None` unless it is one plain number in groups of three.
+fn ungrouped(s: &str, nf: NumberFormat) -> Option<String> {
+    let g = nf.group?;
+    let t = s.strip_prefix(['-', '\u{2212}']).unwrap_or(s);
+    let (int, frac) = t.split_once(nf.decimal).unwrap_or((t, "0"));
+    let mut parts = int.split(g);
+    let num = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+    let head = parts.next().is_some_and(|h| h.len() <= 3 && num(h));
+    let rest: Vec<&str> = parts.collect();
+    let whole = head && !rest.is_empty() && rest.iter().all(|p| p.len() == 3 && num(p)) && num(frac);
+    whole.then(|| s.replace(g, ""))
+}
+
+/// `s` as a field shows it while it is edited: one number loses its group marks, any other text
+/// stays. Equal results mean the same number text.
+pub fn plain_text(s: &str, nf: NumberFormat) -> String {
+    ungrouped(s, nf).unwrap_or_else(|| s.to_string())
+}
+
+/// Takes the marks `group` of the text `shown` out of `buf`, the same text perhaps edited since;
+/// characters typed in between stay. The caret and the selection keep their digits.
+fn drop_groups(ctx: &egui::Context, id: Id, shown: &str, buf: &mut String, group: char) {
+    use egui::text::{CCursor, CCursorRange};
+    let (old, new): (Vec<char>, Vec<char>) = (shown.chars().collect(), buf.chars().collect());
+    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let room = old.len().min(new.len()) - head;
+    let tail = old.iter().rev().zip(new.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
+    let typed = head..new.len() - tail;
+    let keep: Vec<bool> = new.iter().enumerate().map(|(i, c)| *c != group || typed.contains(&i)).collect();
+    *buf = new.iter().zip(&keep).filter(|(_, k)| **k).map(|(c, _)| *c).collect();
+    if let Some(mut st) = TextEdit::load_state(ctx, id) {
+        if let Some(r) = st.cursor.char_range() {
+            let at = |c: CCursor| CCursor::new(keep.iter().take(c.index).filter(|k| **k).count());
+            st.cursor.set_char_range(Some(CCursorRange::two(at(r.secondary), at(r.primary))));
+            st.store(ctx, id);
+        }
+    }
 }
 
 /// Selects the first `len` characters of the text edit `id`.
@@ -117,6 +161,7 @@ pub struct TextField<'a> {
     error_text: &'a str,
     search: Option<SearchLook<'a>>,
     stepper: bool,
+    digits: Option<NumberFormat>,
 }
 
 /// Accessible name of an input: label, unit after a comma, invalid-state text after a dash
@@ -154,7 +199,14 @@ impl<'a> TextField<'a> {
             error_text: "",
             search: None,
             stepper: false,
+            digits: None,
         }
+    }
+    /// The text is a number shown in `format`: while the field is edited it has no group marks, so
+    /// a digit added to `1.200` cannot leave a stray one behind. An untouched text gets them back.
+    pub fn digits(mut self, format: NumberFormat) -> Self {
+        self.digits = Some(format);
+        self
     }
     /// Up/down stepper inside the right edge of the field; `FieldOutput::step` reports a press.
     /// The field keeps its width, so stepped and plain fields of a column end at one x.
@@ -332,6 +384,7 @@ impl<'a> TextField<'a> {
         } else {
             s.text_secondary
         };
+        let before = self.digits.map(|nf| (self.buf.clone(), nf));
         let mut resp = child.add(
             TextEdit::singleline(&mut *self.buf)
                 .id(id)
@@ -420,8 +473,21 @@ impl<'a> TextField<'a> {
                 };
                 ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, keep_esc));
             }
-            let text = start.map_or_else(|| self.buf.clone(), |o| o.text);
-            ui.data_mut(|m| m.insert_temp(origin, FocusStart { text, pass }));
+            let mut start = start.unwrap_or_else(|| {
+                let plain = before.as_ref().and_then(|(b, nf)| ungrouped(b, *nf).map(|p| (p, b.clone())));
+                match plain {
+                    Some((text, b)) => FocusStart { text, shown: Some(b), grouped: true, pass },
+                    None => FocusStart { text: self.buf.clone(), shown: None, grouped: false, pass },
+                }
+            });
+            if start.grouped && !ui.input(|i| i.pointer.any_down()) {
+                if let (Some(b), Some(g)) = (&start.shown, self.digits.and_then(|nf| nf.group)) {
+                    drop_groups(ui.ctx(), resp.id, b, self.buf, g);
+                }
+                start.grouped = false;
+                ui.ctx().request_repaint();
+            }
+            ui.data_mut(|m| m.insert_temp(origin, FocusStart { pass, ..start }));
         } else {
             ui.data_mut(|m| m.remove_temp::<FocusStart>(origin));
             // egui reports lost_focus only if focus moved before this widget ran: a press on a
@@ -429,14 +495,16 @@ impl<'a> TextField<'a> {
             if let Some(start) = start {
                 let (esc, enter) =
                     ui.input(|i| (i.key_pressed(Key::Escape), i.key_pressed(Key::Enter)));
+                let same = *self.buf == start.text || start.shown.as_ref() == Some(&*self.buf);
                 if esc {
-                    if *self.buf != start.text {
-                        *self.buf = start.text;
-                        changed = true;
-                    }
+                    changed |= !same;
+                    *self.buf = start.shown.unwrap_or(start.text);
                     cancelled = true;
                 } else {
-                    committed = enter || *self.buf != start.text;
+                    committed = enter || !same;
+                    if let (true, Some(b)) = (same, start.shown) {
+                        *self.buf = b;
+                    }
                 }
             }
         }
@@ -704,6 +772,7 @@ impl<'a> NumberField<'a> {
             .id(id)
             .right_aligned()
             .stepper(stepper)
+            .digits(format)
             .unit(unit)
             .error(invalid)
             .error_text(error_text);
@@ -717,14 +786,7 @@ impl<'a> NumberField<'a> {
         out.committed = false;
         let at_focus = edit.map(|e| e.at_focus);
         if out.response.has_focus() {
-            let mut at_focus = match at_focus {
-                Some(a) => a,
-                None if buf == shown => {
-                    buf = plain.clone();
-                    plain
-                }
-                None => shown,
-            };
+            let mut at_focus = at_focus.unwrap_or(plain);
             let (up, down, mult) = ui.input(|i| {
                 (
                     i.key_pressed(Key::ArrowUp),
@@ -734,7 +796,7 @@ impl<'a> NumberField<'a> {
             });
             if up || down {
                 let k = if up { 1.0 } else { -1.0 } * mult;
-                let base = if buf == at_focus {
+                let base = if buf == at_focus || buf == shown {
                     *value
                 } else {
                     parse_number(&buf, format).unwrap_or(*value)
@@ -757,7 +819,7 @@ impl<'a> NumberField<'a> {
         } else {
             ui.data_mut(|d| d.remove_temp::<NumberEdit>(buf_id));
             if let Some(at_focus) = at_focus {
-                if !out.cancelled && buf != at_focus {
+                if !out.cancelled && buf != at_focus && buf != shown {
                     match parse_number(&buf, format) {
                         Some(v) => {
                             let v = v.clamp(min, max);

@@ -1088,10 +1088,12 @@ pub fn track_field(ui: &egui::Ui, r: &egui::Response, buf: &mut String) -> Field
             i.key_pressed(egui::Key::Escape),
         )
     });
-    let changed = orig.as_ref().is_some_and(|o| o != buf);
+    // the field takes the group marks out while it is edited: that is no change
+    let same = |o: &String| crate::units::plain_digits(o) == crate::units::plain_digits(buf);
+    let changed = orig.as_ref().is_some_and(|o| !same(o));
     let end = field_end(true, enter, esc, changed);
     if end == FieldEnd::Revert {
-        if let Some(o) = orig {
+        if let Some(o) = orig.filter(|_| changed) {
             *buf = o;
         }
     }
@@ -1204,6 +1206,7 @@ pub fn kv_length_hint(
             let f = ddc_ui::widgets::TextField::new(buf)
                 .labelled_by(label_id, k)
                 .right_aligned()
+                .digits(crate::units::mark_format(crate::units::ui_decimal_mark()))
                 .stepper(true)
                 .error(bad)
                 .hint(hint)
@@ -1348,6 +1351,7 @@ fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64,
         .error(bad.is_some())
         .error_text(&reason)
         .right_aligned()
+        .digits(crate::units::mark_format(mark))
         .stepper(true)
         .width(w)
         .show(ui, th);

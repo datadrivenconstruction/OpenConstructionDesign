@@ -407,6 +407,73 @@ fn tab_through_a_number_changes_nothing() {
     }
 }
 
+/// One pass of a text field that shows a number; the field's id and what it reported.
+fn digits_pass(ctx: &egui::Context, th: &Theme, input: RawInput, buf: &mut String, nf: NumberFormat) -> FieldOutput {
+    let mut got = None;
+    let _ = ctx.run(input, |c| {
+        egui::CentralPanel::default().show(c, |ui| {
+            got = Some(super::field::TextField::new(buf).id_salt("digits").digits(nf).show(ui, th));
+        });
+    });
+    got.expect("the field was drawn")
+}
+
+#[test]
+fn a_number_loses_its_group_marks_while_edited_and_the_caret_keeps_its_digit() {
+    use egui::text::{CCursor, CCursorRange};
+    let nf = NumberFormat { decimal: ',', group: Some('.') };
+    let (ctx, th) = ready(Mode::Light, Density::Compact);
+    let mut buf = "1.234.567,5".to_string();
+    let id = digits_pass(&ctx, &th, Default::default(), &mut buf, nf).response.id;
+    ctx.memory_mut(|m| m.request_focus(id));
+    let mut st = egui::TextEdit::load_state(&ctx, id).unwrap_or_default();
+    // behind the 4: 1.234|.567,5
+    st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(5))));
+    st.store(&ctx, id);
+    let out = digits_pass(&ctx, &th, Default::default(), &mut buf, nf);
+    assert_eq!(buf, "1234567,5");
+    assert!(!out.changed && !out.committed, "nothing was typed");
+    let caret = |ctx: &egui::Context| {
+        egui::TextEdit::load_state(ctx, id).and_then(|s| s.cursor.char_range()).map(|r| r.primary.index)
+    };
+    assert_eq!(caret(&ctx), Some(4), "the caret stays behind the 4");
+    let out = digits_pass(&ctx, &th, key(Key::Tab), &mut buf, nf);
+    assert!(!out.committed);
+    assert_eq!(buf, "1.234.567,5", "left untouched it is shown in groups again");
+}
+
+#[test]
+fn a_digit_typed_in_the_pass_that_gives_focus_leaves_no_group_mark() {
+    use egui::text::{CCursor, CCursorRange};
+    let nf = NumberFormat { decimal: ',', group: Some('.') };
+    let (ctx, th) = ready(Mode::Light, Density::Compact);
+    let mut buf = "1.200".to_string();
+    let id = digits_pass(&ctx, &th, Default::default(), &mut buf, nf).response.id;
+    ctx.memory_mut(|m| m.request_focus(id));
+    let mut st = egui::TextEdit::load_state(&ctx, id).unwrap_or_default();
+    st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(5))));
+    st.store(&ctx, id);
+    digits_pass(&ctx, &th, text("0"), &mut buf, nf);
+    assert_eq!(buf, "12000");
+    // a point the user types stays as typed
+    digits_pass(&ctx, &th, text(".5"), &mut buf, nf);
+    assert_eq!(buf, "12000.5");
+}
+
+#[test]
+fn only_a_whole_grouped_number_loses_its_marks() {
+    use super::field::plain_text;
+    let de = NumberFormat { decimal: ',', group: Some('.') };
+    for (s, want) in [("1.200", "1200"), ("-1.234,5", "-1234,5")] {
+        assert_eq!(plain_text(s, de), want);
+    }
+    for s in ["1.2", "1.20.0", "1.200/2", "1.200 mm", ""] {
+        assert_eq!(plain_text(s, de), s);
+    }
+    assert_eq!(plain_text("1,200.5", NumberFormat::EN), "1200.5");
+    assert_eq!(plain_text("3'-4 5/16\"", NumberFormat::EN), "3'-4 5/16\"");
+}
+
 #[test]
 fn enter_on_an_untouched_number_changes_nothing() {
     let (ctx, th) = ready(Mode::Light, Density::Compact);

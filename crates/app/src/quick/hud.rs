@@ -613,6 +613,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
                             };
                             let f = widgets::TextField::new(&mut bufs[i])
                                 .id_salt(("ddc.quick.hud.field", i))
+                                .digits(crate::units::mark_format(crate::units::ui_decimal_mark()))
                                 .labelled_by(lab.id, &labels[i])
                                 .right_aligned()
                                 .hint(hint)
