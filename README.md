@@ -183,32 +183,23 @@ A 30-storey tower with a unitised curtain wall. This is where the facade meets t
 
 ### Plant room
 
-Heat pumps, buffer vessels, pump sets and headers. On the right, one pump cut open.
+Heat pumps, buffer vessels, pump sets and headers. One pump is shown cut open.
 
-<table><tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/plant-hero.webp" alt="Plant room: insulated pipes, flanged valves, pump sets on plinths, heat pumps and buffer vessels"></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/plant-cut.webp" alt="Pump and motor cut open: impeller, shaft, coupling and windings on a base frame"></td>
-</tr></table>
+<p align="center"><img src="docs/images/readme/show/plant-hero.webp" alt="Plant room: insulated pipes, flanged valves, pump sets on plinths, heat pumps and buffer vessels" width="415"> <img src="docs/images/readme/show/plant-cut.webp" alt="Pump and motor cut open: impeller, shaft, coupling and windings on a base frame" width="415"></p>
 
 ### Steel hall
 
-Trusses on rolled columns, with bracing and a crane runway. On the right, a column base with its
-foundation cut open.
+Trusses on rolled columns with bracing and a crane runway, and a column base with its foundation
+cut open.
 
-<table><tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/steel-hero.webp" alt="Steel hall from inside: roof trusses, columns, a yellow crane girder, racks and a glazed gable"></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/steel-base.webp" alt="Column base: base plate with anchor bolts on a concrete foundation, cut open to show the reinforcement cage"></td>
-</tr></table>
+<p align="center"><img src="docs/images/readme/show/steel-hero.webp" alt="Steel hall from inside: roof trusses, columns, a yellow crane girder, racks and a glazed gable" width="415"> <img src="docs/images/readme/show/steel-base.webp" alt="Column base: base plate with anchor bolts on a concrete foundation, cut open to show the reinforcement cage" width="415"></p>
 
 ### Gear reducer
 
-Two helical stages with involute teeth, stepped shafts and rolling bearings. On the right, its
-sheet, drawn by script.
+Two helical stages with involute teeth, stepped shafts and rolling bearings, and its sheet, drawn
+by script.
 
-<table><tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/gearbox-hero.webp" alt="Two-stage helical gear reducer with the housing cut open: gears, shafts, bearings and bolts"></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/gearbox-drawing.webp" alt="Drawing of the gear reducer: section in the shaft plane, end view, dimensions and parts list"></td>
-</tr></table>
+<p align="center"><img src="docs/images/readme/show/gearbox-hero.webp" alt="Two-stage helical gear reducer with the housing cut open: gears, shafts, bearings and bolts" width="415"> <img src="docs/images/readme/show/gearbox-drawing.webp" alt="Drawing of the gear reducer: section in the shaft plane, end view, dimensions and parts list" width="415"></p>
 
 ### Timber reading hall
 
