@@ -1552,6 +1552,35 @@ mod tests {
         assert!(i32::from(img[k]) > i32::from(img[k + 2]) + 40, "red glass shows: {:?}", &img[k..k + 4]);
     }
 
+    /// Glass frames under the Khronos validation layer, in processes of their own (the layer is
+    /// picked by environment): no write may follow another without a barrier that covers it.
+    #[test]
+    fn glass_passes_leave_no_write_after_write_hazard() {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "headless::tests::crossing_glass_panes_look_the_same_in_either_draw_order",
+                "headless::tests::hundreds_of_near_glass_panes_do_not_vanish",
+                "headless::tests::glass_targets_belong_to_their_view_and_only_where_used",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("WGPU_BACKEND", "vulkan")
+            .env("VK_INSTANCE_LAYERS", "VK_LAYER_KHRONOS_validation")
+            .env("VK_LAYER_ENABLES", "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT")
+            .env("VK_LOADER_DEBUG", "layer")
+            .output()
+            .unwrap();
+        let log = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        if !log.contains("libVkLayer_khronos_validation") && !log.contains("VkLayer_khronos_validation.dll") {
+            return crate::test_env::validation_skipped("the layer is not installed");
+        }
+        assert!(out.status.success() && log.contains("3 passed"), "the glass tests did not run: {log}");
+        let hazards = log.matches("SYNC-HAZARD-WRITE-AFTER-WRITE ]").count();
+        let at = log.find("SYNC-HAZARD-WRITE-AFTER-WRITE ]").map_or("", |i| &log[i..log.len().min(i + 900)]);
+        assert_eq!(hazards, 0, "{at}");
+    }
+
     /// Views of different size keep their own glass targets (none is made again from frame to
     /// frame), and a view whose glass goes the realistic HDR way holds none.
     #[test]
@@ -3212,6 +3241,34 @@ mod tests {
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
     }
 
+    /// The lean programs of a view draw what the full ones draw.
+    #[test]
+    fn lean_programs_draw_the_same_pixels() {
+        let scene = Scene::new(vec![
+            block(1, [150, 160, 130], [-6.0, -6.0, -0.2], [6.0, 6.0, 0.0]),
+            block(2, [180, 90, 60], [-2.0, -1.0, 0.0], [0.0, 1.0, 2.4]),
+            block(3, [90, 120, 170], [0.8, -0.6, 0.0], [2.0, 0.6, 1.2]),
+        ]);
+        let cam = OrbitCamera { target: glam::Vec3::new(0.0, 0.0, 0.8), distance: 11.0, scene_radius: 8.0, ..Default::default() };
+        let mut ghost = [1.0; 16];
+        ghost[0] = -0.3;
+        let views = [
+            ("plain", None, None),
+            ("cut", Some([-6.0, -6.0, -1.0, 6.0, 6.0, 1.0]), None),
+            ("ghost", None, Some(ghost)),
+        ];
+        for quality in [Quality::Off, Quality::Medium] {
+            for (name, clip, cats) in views {
+                let look = Look { clip, cats, quality, ..Look::default() };
+                let Some(lean) = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look)) else { return };
+                crate::renderer::FULL_PROGRAMS.set(true);
+                let full = render_rgba(&scene, &cam, (240, 160), &look);
+                crate::renderer::FULL_PROGRAMS.set(false);
+                assert!(lean.rgba == full.unwrap().rgba, "{name} {quality:?}");
+            }
+        }
+    }
+
     fn block(element: u32, rgb: [u8; 3], a: [f32; 3], b: [f32; 3]) -> SceneMesh {
         let p = |i: usize| [if i & 1 == 0 { a[0] } else { b[0] }, if i & 2 == 0 { a[1] } else { b[1] }, if i & 4 == 0 { a[2] } else { b[2] }];
         let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
@@ -3425,12 +3482,16 @@ mod tests {
 
     /// Water, and a red block standing behind it; the second value is the block's mirror image.
     fn water_scene() -> (Scene, OrbitCamera, Vec3) {
+        water_scene_with([200, 30, 30])
+    }
+
+    fn water_scene_with(block: [u8; 3]) -> (Scene, OrbitCamera, Vec3) {
         let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
-        let red = crate::scene::tag_rgb([200, 30, 30], false);
+        let tag = crate::scene::tag_rgb(block, false);
         let (x0, x1, y0, y1, h) = (-1.5_f32, 1.5_f32, 3.0_f32, 4.0_f32, 3.0_f32);
         let mut m = vec![quad(1, 25, [[-6., -6., 0.], [6., -6., 0.], [6., 3., 0.], [-6., 3., 0.]])];
-        m.push(quad(2, red, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
-        m.push(quad(2, red, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
+        m.push(quad(2, tag, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
+        m.push(quad(2, tag, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
         let cam = OrbitCamera {
             target: Vec3::new(0.0, 1.0, 0.8),
             yaw: -std::f32::consts::FRAC_PI_2,
@@ -3556,6 +3617,45 @@ mod tests {
         fresh.sky = v.sky;
         fresh.fx = live_fx(false, false);
         assert!(diff(&first, &fresh.frame(std::slice::from_ref(&cam)).remove(0)) <= 2, "the first frame has no frame before it");
+    }
+
+    /// What a moving frame mirrors of the block is the block's colour times the factor water
+    /// reflects the sky with: Schlick at the angle of the eye, no further share of sky mixed in.
+    /// The tone curve is the identity below its shoulder, so decoded pixels are radiance.
+    #[test]
+    fn a_live_mirror_reflects_the_block_as_strongly_as_the_sky() {
+        let (_, cam, mirror) = water_scene();
+        let shot = |grey: u8| {
+            let (s, _, _) = water_scene_with([grey; 3]);
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(false, true);
+            Some(moving_frames(&mut v, &cam, 6))
+        };
+        let (Some((light, last)), Some((dark, _))) = (shot(200), shot(20)) else {
+            return gpu_skipped("no adapter or no HDR targets");
+        };
+        // the mean of a 3 x 3 patch of one channel, linear
+        let at = |img: &[u8], p: Vec3, ch: usize| {
+            let c = last.view_proj(1.0) * p.extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
+            let mut sum = 0.0;
+            for (dx, dy) in (0..9).map(|k| (k % 3, k / 3)) {
+                sum += srgb_to_linear(img[((y + dy - 1) * 96 + x + dx - 1) * 4 + ch]);
+            }
+            sum / 9.0
+        };
+        let eye = last.eye();
+        let nv = f64::from((eye.z - mirror.z) / (mirror - eye).length());
+        let factor = (0.04 + 0.96 * (1.0 - nv).powi(5)) * (1.0 - 0.08) * 0.6;
+        let block = Vec3::new(mirror.x, mirror.y, -mirror.z);
+        for ch in 0..3 {
+            let got = (at(&light, mirror, ch) - at(&dark, mirror, ch)) / (at(&light, block, ch) - at(&dark, block, ch));
+            assert!((got / factor - 1.0).abs() < 0.1, "channel {ch}: the block is mirrored with {got}, the sky with {factor}");
+        }
     }
 
     /// Chunks that keep arriving do not switch the mirrors of a moving frame off and on.

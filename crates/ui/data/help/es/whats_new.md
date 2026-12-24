@@ -1,5 +1,25 @@
 # Novedades
 
+## 2.1.1
+- Revise lo dimensionado con 2.0.7 a 2.1.0: Los elementos, cimentaciones y armaduras dimensionados con esas versiones podían quedar demasiado pequeños. La actualización no cambia nada en su proyecto: borre las cimentaciones y armaduras antiguas, repita los tres cálculos y haga revisar el resultado por un ingeniero.
+- Números escritos: Un 1.200 mm escrito a mano podía guardarse como 1,2 mm; ahora es 1200. Los valores guardados antes no cambian, así que revise las medidas escritas de este modo.
+- Primer inicio: Elija cómo quiere trabajar: Con IA, BIM a mano, 3D sencillo o Dibujo 2D. Mi configuración recupera sus propios paneles y el ratón.
+- Ratón y paneles: En la navegación estándar el botón izquierdo selecciona, el central desplaza y con Mayús orbita; el esquema antiguo sigue en los ajustes. El navegador de proyecto y las propiedades se acoplan a un lado o abajo, o quedan flotantes.
+- Edición a mano: Las cotas, etiquetas, marcas de nivel y pinzamientos se mueven a mano, con teclas y menú. Un proyecto con una cota editada así necesita la versión 2.1.1 o posterior.
+- Sección 3D: Coloque un plano de sección sobre cualquier cara y gire la caja de sección. Los cortes se rellenan y rayan según el material, y las vistas guardadas conservan el plano.
+- Medición: Cualquier cuerpo visible se mide en 3D: distancia, ángulo, área, volumen, coordenadas y radio. Las mediciones guardadas se listan y se copian.
+- Instalaciones: Muestre las instalaciones en 3D por sistema. Tubos, conductos y cables siguen a un aparato que usted mueva o sustituya. Las conexiones no se comprueban contra colisiones.
+- Secciones de cable: Los circuitos que comparten recorrido ahora se calculan juntos, así que las secciones de edificios regenerados pueden aumentar. Un ingeniero eléctrico debe confirmarlas.
+- Colisiones y vínculos: Se comprueban más tipos de elementos por su forma, y los modelos vinculados los traen todos. El número de colisiones puede cambiar.
+- Planos y unidades: Las vistas grandes se dibujan en partes con líneas de empalme, las líneas de sección pueden quebrarse y un proyecto puede usar pies y pulgadas con láminas de EE. UU.
+- Familias: Barridos por arcos y hélices con roscas reales, aristas redondeadas y achaflanadas, nombres en cualquier escritura y comprobaciones de todos los tipos que se pueden cancelar.
+- Vista realista: Sombras solares más finas, mejor vidrio, relieve real de las texturas integradas y exportación de la vista 3D a .glb para programas de renderizado.
+- Conexión de IA: Comprobar conexión dice qué falla y qué hacer. Los programas de IA conectados pueden escribir archivos PDF y XLSX; guardar el proyecto espera su clic.
+- Pesos IFC: Los pesos de archivos en gramos o toneladas ahora se leen en kilogramos. Importe de nuevo esos archivos.
+- Modelos grandes: Una planta redibuja solo los muros que han cambiado, y los modelos importados grandes se pueden consultar por sus propiedades.
+- Generador: Al generar de nuevo un edificio antiguo pueden cambiar de sitio rociadores, tuberías y escaleras. Un modelo guardado queda como está.
+- Lejos del origen: Un modelo a más de unos 16 km recibe un aviso. La precisión 3D allí aún no está corregida.
+
 ## 2.1.0
 - Las corrientes de los cables se calculan: El programa calcula ahora las corrientes de los cables con su propio modelo térmico; los resultados pueden diferir de 2.0.8 y sus cables no cambian. Un ingeniero eléctrico debe confirmar los valores.
 - Sistemas de coordenadas: 619 sistemas de coordenadas en la ventana Emplazamiento; las rejillas nacionales de transformación y de alturas se descargan cuando hacen falta y se cita su fuente.

@@ -1363,6 +1363,8 @@ pub struct Chunks {
     wanted: Vec<Want>,
     ready: VecDeque<Ready>,
     jobs: usize,
+    /// Start, build time and drawing time of the last pump that left work pending.
+    busy: Option<(web_time::Instant, web_time::Duration, web_time::Duration)>,
     workers: Option<Workers>,
     residency: Residency,
     reserved: u64,
@@ -1427,6 +1429,7 @@ impl Default for Chunks {
             wanted: vec![],
             ready: VecDeque::new(),
             jobs: 0,
+            busy: None,
             workers: None,
             residency: Residency::new(cfg.gpu_budget),
             reserved: 0,
@@ -2582,6 +2585,9 @@ impl Chunks {
             self.workers = Some(Workers::new());
         }
         let since = web_time::Instant::now();
+        let first = self.busy.is_none();
+        let drawn = self.busy.map(|(t, built, kept)| crate::chunk_build::drawn_time(kept, since.duration_since(t), built));
+        let budget = crate::chunk_build::inline_budget(drawn.map(|d| (d, web_time::Duration::ZERO)));
         let mut batch: Vec<ProtoJob> = vec![];
         let mut batch_tris = 0usize;
         for w in wanted {
@@ -2631,7 +2637,7 @@ impl Chunks {
                                 continue;
                             }
                             let waiting = !self.ready.is_empty();
-                            if !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, waiting)) {
+                            if !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting, first)) {
                                 deferred += 1;
                                 continue;
                             }
@@ -2657,7 +2663,7 @@ impl Chunks {
                         continue;
                     };
                     let waiting = !self.ready.is_empty();
-                    if p.job[l] || !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, waiting)) {
+                    if p.job[l] || !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting, first)) {
                         deferred += 1;
                         continue;
                     }
@@ -2701,6 +2707,7 @@ impl Chunks {
         self.upload_impostors(device, queue);
         let pending = self.jobs + self.ready.len() + deferred;
         self.frame.pending = pending;
+        self.busy = (pending > 0).then(|| (since, since.elapsed(), drawn.unwrap_or_default()));
         self.frame.denied = self.denied.len();
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;

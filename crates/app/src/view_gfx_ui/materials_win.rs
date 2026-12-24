@@ -232,7 +232,7 @@ pub(super) fn parse_num(s: &str) -> Result<Option<f64>, ()> {
     if s.is_empty() {
         return Ok(None);
     }
-    parse_locale_number(s, ui_decimal_mark())
+    crate::units::parse_field_number(s, crate::units::ui_decimal_mark())
         .ok()
         .filter(|x| x.is_finite() && *x >= 0.0)
         .map(Some)

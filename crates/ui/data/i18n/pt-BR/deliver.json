@@ -48,5 +48,10 @@
  "deliver.toast.show": "Mostrar",
  "deliver.job.ifc": "A gravar o arquivo IFC",
  "deliver.card.after": "Após Aplicar, gravar estes arquivos",
- "deliver.card.folder": "em {dir}"
+ "deliver.card.folder": "em {dir}",
+ "deliver.busy": "Arquivos não gravados: outra entrega ainda está em andamento. Quando terminar, abra Arquivo > Desenhos e arquivos.",
+ "deliver.done.undo_keeps": "Desfazer não exclui estes arquivos.",
+ "deliver.card.exists": "{name} existe: ele é mantido, o novo arquivo recebe um nome livre",
+ "deliver.card.replace": "Substituir {name}",
+ "deliver.busy_apply": "Não aplicado: outra entrega ainda está em andamento. Aplique novamente quando terminar."
 }

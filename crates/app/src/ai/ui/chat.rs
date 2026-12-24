@@ -252,6 +252,11 @@ fn profile_picker(
     });
 }
 
+/// A panel with less height than this keeps its header to one row, for the talk's sake.
+const SHORT_PANEL_H: f32 = 480.0;
+/// Least room worth giving the connection picker beside the buttons.
+const PICKER_MIN_W: f32 = 80.0;
+
 /// Title row, connection picker and answer mode. The quick panel has a close button; an AI tab
 /// is left through the view bar instead.
 pub(super) fn header(
@@ -269,6 +274,9 @@ pub(super) fn header(
     let gutter = ui.spacing().scroll.allocated_width();
     let mut picker_below = false;
     let mut title_below = false;
+    // a short panel drops the title rather than give the picker a row of its own
+    let short = ui.available_height() < SHORT_PANEL_H;
+    let mut title_hidden = false;
     let text_w = |ui: &Ui, t: &str, role| {
         let t = ddc_ui::rtl::display(t).into_owned();
         ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
@@ -313,18 +321,23 @@ pub(super) fn header(
                 let free = ui.available_width() - text_w(ui, title, Role::BodyStrong) - 2.0 * space::SM;
                 let bare = st.profiles.get(st.profile).map_or("", |p| p.name.as_str());
                 let arrow = icon_size::SM + 3.0 * space::XS + 1.0;
+                let beside = ui.available_width() - space::SM;
                 if !title_below && free >= (text_w(ui, bare, Role::Label) + arrow).min(200.0) {
                     profile_picker(ui, st, cx, icons, acts, free.min(200.0));
+                } else if short && beside >= PICKER_MIN_W {
+                    title_hidden = true;
+                    crate::ui_kit::mark_user_text(ui.ctx(), bare);
+                    profile_picker(ui, st, cx, icons, acts, beside.min(200.0));
                 } else {
                     picker_below = true;
                 }
             }
-            if !title_below {
+            if !title_below && !title_hidden {
                 ui.with_layout(near, name);
             }
         });
     });
-    if title_below {
+    if title_below && !title_hidden {
         ui.horizontal(name);
     }
     if picker_below {

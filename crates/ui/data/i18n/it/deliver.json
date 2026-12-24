@@ -49,9 +49,9 @@
  "deliver.job.ifc": "Scrittura del file IFC",
  "deliver.card.after": "Dopo Applica, scrivi questi file",
  "deliver.card.folder": "in {dir}",
- "deliver.busy": "File non scritti: è ancora in corso un'altra consegna. Apri File > Consegna quando è terminata.",
- "deliver.busy_apply": "Non applicato: è ancora in corso un'altra consegna. Applica di nuovo quando è terminata.",
- "deliver.card.exists": "{name} esiste già: viene mantenuto, il nuovo file riceve un nome libero",
+ "deliver.busy": "File non scritti: un'altra consegna è ancora in corso. Al termine, apri File > Disegni e file.",
+ "deliver.busy_apply": "Non applicato: un'altra consegna è ancora in corso. Applica di nuovo al termine.",
+ "deliver.card.exists": "{name} esiste: viene conservato, il nuovo file riceve un nome libero",
  "deliver.card.replace": "Sostituisci {name}",
  "deliver.done.undo_keeps": "Annulla non elimina questi file."
 }

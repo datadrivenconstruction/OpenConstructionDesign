@@ -112,13 +112,18 @@ fn rows(db: &Connection, only: Option<i64>) -> Result<Vec<Row>, Error> {
         .collect()
 }
 
+// one row by its key: "?1 IS NULL OR id=?1" would read the whole table for each
+const ONE_ROW: &str = "SELECT id, level, kind, members, params FROM steel_conn WHERE id=?1";
+const ALL_ROWS: &str = "SELECT id, level, kind, members, params FROM steel_conn ORDER BY id";
+
 /// Every row, a row that cannot be read as its id and the reason.
 fn rows_each(db: &Connection, only: Option<i64>) -> Result<Vec<Result<Row, (i64, Error)>>, Error> {
-    let mut st = db.prepare_cached(
-        "SELECT id, level, kind, members, params FROM steel_conn          WHERE ?1 IS NULL OR id=?1 ORDER BY id",
-    )?;
+    let mut st = db.prepare_cached(match only {
+        Some(_) => ONE_ROW,
+        None => ALL_ROWS,
+    })?;
     let raw: Vec<(i64, i64, String, String, String)> = st
-        .query_map([only], |r| {
+        .query_map(rusqlite::params_from_iter(only), |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
         })?
         .collect::<Result<_, _>>()?;
@@ -1268,6 +1273,29 @@ fn sorted(m: &[(String, i64)]) -> Vec<(String, i64)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn one_connection_is_found_by_its_key_not_by_reading_all() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let mut db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch(super::DDL).unwrap();
+        db.execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1000) \
+             INSERT INTO steel_conn(id,level,kind,members) SELECT i,1,'gusset','' FROM n",
+        )
+        .unwrap();
+        // one call per virtual machine step: a read of the whole table takes thousands
+        let steps = std::sync::Arc::new(AtomicUsize::new(0));
+        let count = steps.clone();
+        db.progress_handler(1, Some(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            false
+        }))
+        .unwrap();
+        assert_eq!(super::rows_each(&db, Some(500)).unwrap().len(), 1);
+        let taken = steps.load(Ordering::Relaxed);
+        assert!(taken > 0 && taken < 100, "{taken} steps to read one connection");
+    }
+
     use super::*;
 
     fn spec() -> SteelConnSpec {

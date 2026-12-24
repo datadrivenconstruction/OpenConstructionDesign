@@ -10,7 +10,7 @@ use ddc_geom::component::catalog::{self, CatalogError};
 use ddc_geom::component::table::{self, Mode, RowTypes, Table as SizeTable};
 use ddc_geom::component::{Family, FamilyError};
 use ddc_io::num_file::{detect_mark, Mark};
-use ddc_ui::widgets::field::{parse_number, NumberFormat};
+use ddc_ui::widgets::field::{decimal_mark, NumberFormat};
 use ddc_ui::widgets::{self, Cell, RowState, Table};
 use ddc_ui::{Catalog, Theme};
 
@@ -67,10 +67,13 @@ pub fn import(
     table::import(&sheet, &table::Import { name, keys: &keys, length, num: &num, kind: &kind })
 }
 
-/// Cell texts as typed, numbers in the marks of the language, as the table reads them.
+/// Cell texts as typed, as the table reads them. Numbers are read as the family values are: a
+/// point is a decimal in every language, so one family has one rule.
 fn typed(t: &SizeTable, cells: &[String], nf: NumberFormat) -> Vec<String> {
     let one = |(i, s): (usize, &String)| match t.cols.get(i) {
-        Some(c) if !c.kind.is_text() => parse_number(s, nf).map_or_else(|| s.clone(), |v| v.to_string()),
+        Some(c) if !c.kind.is_text() => {
+            ddc_ui::numparse::parse(s, decimal_mark(nf)).map_or_else(|_| s.clone(), |v| v.to_string())
+        }
         _ => s.clone(),
     };
     cells.iter().enumerate().map(one).collect()
@@ -455,6 +458,34 @@ mod tests {
         let row = typed(&t, &["25".into(), "50".into(), "10,5".into()], NumberFormat::for_lang(Lang::De));
         let t = t.with_row(None, &row).unwrap();
         assert_eq!((t.rows(), t.cell(2, 2).as_str()), (3, "10.5"));
+    }
+
+    /// The same text gives the same number in a table cell and in a family value.
+    #[test]
+    fn a_table_cell_reads_a_number_as_a_family_value_does() {
+        use ddc_geom::component::{Kind, Value};
+        let cat = Catalog::new(Lang::En);
+        let mut s = session();
+        s.f.tb.csv = "DN (mm)\tD (mm)\n50\t165\n".into();
+        let f = family(&s);
+        take(&cat, &mut s, &f, "mm");
+        let t = family(&s).tables[0].clone();
+        for (lang, text, want) in [
+            (Lang::De, "1.200", 1.2),
+            (Lang::De, "1,125", 1.125),
+            (Lang::De, "2.50", 2.5),
+            (Lang::De, "1200", 1200.0),
+            (Lang::En, "1.200", 1.2),
+            (Lang::En, "1200", 1200.0),
+        ] {
+            let nf = NumberFormat::for_lang(lang);
+            let cell: f64 = typed(&t, &["50".into(), text.into()], nf)[1].parse().unwrap();
+            let Ok(Some(Value::Num(value))) = super::super::tabs::trial_value(Kind::Number, text, nf, false) else {
+                panic!("{lang:?} {text}: no family value")
+            };
+            assert!((cell - want).abs() < 1e-9, "{lang:?} {text}: cell {cell}");
+            assert!((cell - value).abs() < 1e-9, "{lang:?} {text}: cell {cell}, value {value}");
+        }
     }
 
     fn letters(s: &egui::Shape) -> usize {

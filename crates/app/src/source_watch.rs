@@ -166,9 +166,17 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
 /// The assistant's re-import starts as the panel's Re-import does, with its options.
 fn start_offer(a: &mut EditorApp) {
     if let Some(o) = take_offer() {
-        a.src.keep_removed = !o.delete_removed;
-        a.src.allow_mass = o.allow_mass_change;
+        if a.src.job_running() || a.src.watch.update.is_some() {
+            a.ed.status = Some(a.sh.cat.t("src.status.busy"));
+            settled(o.item, false);
+            return;
+        }
         crate::source_ui::reimport_path(a, &o.path, &o.source);
+        if a.src.job_running() || a.src.watch.update.is_some() {
+            a.src.assistant = Some((o.source, o.item));
+        } else {
+            settled(o.item, false);
+        }
     }
 }
 
@@ -548,15 +556,31 @@ fn update(a: &mut EditorApp, source: &str) {
 pub struct ReimportOffer {
     pub path: PathBuf,
     pub source: String,
-    pub delete_removed: bool,
-    pub allow_mass_change: bool,
+    /// The card item that removes what the file no longer has: it may apply only once this
+    /// re-import has landed, and leaves the card if it does not.
+    pub item: Option<u32>,
 }
 
 static OFFER: Mutex<Option<ReimportOffer>> = Mutex::new(None);
 
 /// Called off the window's thread.
 pub(crate) fn offer(o: ReimportOffer) {
-    *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = Some(o);
+    let old = OFFER.lock().unwrap_or_else(|e| e.into_inner()).replace(o);
+    // a re-import nobody will start
+    settled(old.and_then(|o| o.item), false);
+}
+
+/// `(card item, landed)` of finished re-imports, for the session that waits on them.
+static SETTLED: Mutex<Vec<(u32, bool)>> = Mutex::new(Vec::new());
+
+pub(crate) fn settled(item: Option<u32>, landed: bool) {
+    if let Some(i) = item {
+        SETTLED.lock().unwrap_or_else(|e| e.into_inner()).push((i, landed));
+    }
+}
+
+pub(crate) fn take_settled() -> Vec<(u32, bool)> {
+    std::mem::take(&mut *SETTLED.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
 pub fn take_offer() -> Option<ReimportOffer> {
@@ -576,6 +600,7 @@ pub fn reimport_ifc(a: &mut EditorApp, path: &Path, source: &str) {
         a.ed.status = Some(a.sh.cat.t("src.status.busy"));
         return;
     }
+    a.src.assistant = None;
     let p = path.to_path_buf();
     let lang = crate::ui_lang().code();
     let job = Job::spawn("job.title.import", move |c: &Arc<crate::jobs::Progress>| {
@@ -593,14 +618,17 @@ fn poll_update(a: &mut EditorApp, ctx: &egui::Context) {
     match job.poll() {
         Poll::Running => ctx.request_repaint_after(Duration::from_millis(100)),
         Poll::Cancelled => {
-            if let Some((job, _)) = a.src.watch.update.take() {
+            if let Some((job, source)) = a.src.watch.update.take() {
+                a.src.settle(&source, false);
                 if job.ctl.out_of_memory() {
                     crate::open::build::starved(a, &job.ctl);
                 }
             }
         }
         Poll::Failed(e) => {
-            a.src.watch.update = None;
+            if let Some((_, source)) = a.src.watch.update.take() {
+                a.src.settle(&source, false);
+            }
             a.ed.status = Some(a.sh.cat.tf("src.status.failed", &[("error", &e)]));
         }
         Poll::Done(pl) => {
@@ -613,7 +641,7 @@ fn poll_update(a: &mut EditorApp, ctx: &egui::Context) {
 }
 
 fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
-    let policy = crate::source_ui::policy(&a.src);
+    let policy = a.src.policy_for(source);
     let out: Arc<Mutex<Option<ddc_io::ifc::ImportReport>>> = Arc::default();
     let o = out.clone();
     let f = OpFn(Arc::new(move |m: &mut Model| {
@@ -624,7 +652,9 @@ fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
         }
         Ok(())
     }));
-    match a.ed.run_op(f) {
+    let ran = a.ed.run_op(f);
+    a.src.settle(source, ran.is_ok());
+    match ran {
         Ok(()) => {
             let r = out
                 .lock()
@@ -843,12 +873,12 @@ END-ISO-10303-21;";
     #[test]
     fn an_offered_reimport_of_another_format_goes_to_its_reader_module() {
         let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, String::new());
-        let o = |p: &str| ReimportOffer { path: p.into(), source: "s".into(), delete_removed: true, allow_mass_change: false };
+        let o = |p: &str| ReimportOffer { path: p.into(), source: "s".into(), item: None };
         offer(o("dir/site.xyz"));
         start_offer(&mut app);
         assert!(app.src.watch.update.is_none(), "an .xyz is not read as IFC");
         assert_eq!(app.ed.status, Some(app.sh.cat.t("src.status.no_reader")));
-        assert!(!app.src.keep_removed, "the options are taken");
+        assert!(!app.src.keep_removed && !app.src.allow_mass, "the panel's options are the person's");
         offer(o("dir/missing.ifc"));
         start_offer(&mut app);
         assert!(app.src.watch.update.is_some(), "an IFC source still goes to the IFC reader");
