@@ -14,6 +14,7 @@
  "job.redo_reimport": "un import mare nu se păstrează pentru refacere: importați din nou fișierul",
  "job.cancel": "Anulare",
  "job.cancelled": "Anulat, modelul nu s-a schimbat",
+ "job.memory.stopped": "Import oprit: memoria liberă era pe terminate. Proiectul a rămas neschimbat. Închideți alte programe și încercați din nou.",
  "job.failed": "Eșuat",
  "job.retry": "Reîncearcă",
  "job.state.failed": "Eșuat",

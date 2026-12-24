@@ -168,6 +168,8 @@ pub struct Report {
     /// panel (`None`: no plan); `--apply` is that Apply here.
     pub ask_level: crate::ai::ask_level::AskLevel,
     pub waits: Option<bool>,
+    /// Where the result went when not to `out`.
+    pub saved_to: Option<std::path::PathBuf>,
 }
 
 /// What a person grants besides the Apply.
@@ -179,6 +181,8 @@ pub struct Extras {
     pub accept_unasked: bool,
     /// How much the assistant asks (`--ask-level`); `None`: the project's, else balanced.
     pub ask_level: Option<crate::ai::ask_level::AskLevel>,
+    /// An `out` that appeared during the run is kept; the result goes to a file beside it.
+    pub keep_existing: bool,
 }
 
 /// Opens a copy of `project` (never the file itself), runs `req` on it and, when the plan was
@@ -213,11 +217,30 @@ pub fn run_project_cap(
     }
     let mut r = run_with(&mut ed, req, extras);
     if let (Some(out), true) = (out, r.changed()) {
-        if let Err(e) = ed.save_project_as(out) {
-            r.failed = Some(format!("{}: {e:?}", out.display()));
+        let to = if extras.keep_existing && out.exists() { free_beside(out) } else { out.to_path_buf() };
+        match ed.save_project_as(&to) {
+            Err(e) => r.failed = Some(format!("{}: {e:?}", to.display())),
+            Ok(()) if to != out => {
+                r.saved_to = Some(to.clone());
+                r.failed = Some(format!(
+                    "{} appeared during the run and is kept (--force replaces it); the result is saved in {}",
+                    out.display(),
+                    to.display()
+                ))
+            }
+            Ok(()) => {}
         }
     }
     r
+}
+
+/// `<stem>.new-<process>.ddc` beside `out`, the first such name nothing has.
+fn free_beside(out: &Path) -> std::path::PathBuf {
+    let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project".into());
+    let pid = ddc_model::process_id();
+    let mut names = std::iter::once(format!("{stem}.new-{pid}.ddc")).chain((2u32..).map(|n| format!("{stem}.new-{pid}-{n}.ddc")));
+    let free = names.find(|n| !out.with_file_name(n).exists()).expect("the numbers do not run out");
+    out.with_file_name(free)
 }
 
 impl Report {
@@ -544,7 +567,7 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
             }
         }
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        match apply_and_save(&mut ed, &run, out) {
+        match apply_and_save(&mut ed, &run, run.compiled(), out) {
             // the next call opens the saved file: give the refs it knows
             Ok(()) => (r.saved, r.text) = (true, run.real_refs(&r.text)),
             Err(e) => {
@@ -628,8 +651,12 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun, out: &Path) -> Result<(), String> {
-    let compiled = run.compiled();
+fn apply_and_save(
+    ed: &mut Editor,
+    run: &crate::ai::session::pure_exec::PureRun,
+    compiled: crate::ai::plan::CompiledPlan,
+    out: &Path,
+) -> Result<(), String> {
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
     store_placed(ed, &run.placed())?;
@@ -697,6 +724,9 @@ impl LiveProject {
     pub fn save_copy(&self, out: &Path) -> Result<(), String> {
         static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let run = self.run.as_ref().ok_or("the project session is closed")?;
+        if self.ed.model.plan_stale(run.compiled().base_head) {
+            return Err("apply: the project changed under the queued work".to_string());
+        }
         let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let copy = ddc_model::temp_dir().join(format!("ddc_serve_{}_{n}.ddc", ddc_model::process_id()));
         let _ = std::fs::remove_file(&copy);
@@ -708,7 +738,10 @@ impl LiveProject {
             .and_then(|()| {
                 let mut ed = open(None)?;
                 ed.open_project(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
-                apply_and_save(&mut ed, run, out)
+                // the copy counts its changes afresh: the plan is of its content, by another count
+                let mut compiled = run.compiled();
+                compiled.base_head = ed.model.change_head();
+                apply_and_save(&mut ed, run, compiled, out)
             });
         let _ = std::fs::remove_file(&copy);
         done
@@ -774,7 +807,7 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
                 rep.error = Some(format!("call {} failed: nothing was applied or saved", n + 1));
             }
         }
-        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, out) {
+        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, run.compiled(), out) {
             Ok(()) => {
                 rep.saved = true;
                 rep.calls.iter_mut().for_each(|c| c.text = run.real_refs(&c.text));

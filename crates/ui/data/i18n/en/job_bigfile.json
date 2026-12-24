@@ -14,6 +14,7 @@
  "job.redo_reimport": "a large import is not kept for redo: import the file again",
  "job.cancel": "Cancel",
  "job.cancelled": "Cancelled, model unchanged",
+ "job.memory.stopped": "Import stopped: free memory ran low. The project is unchanged. Close other programs and try again.",
  "job.failed": "Failed",
  "job.retry": "Retry",
  "job.state.failed": "Failed",

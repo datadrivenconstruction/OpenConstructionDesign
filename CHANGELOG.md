@@ -57,6 +57,18 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - PDF and SVG carry open markups and DWG carries the schedules in the document language, as from the window; content a sheet leaves unresolved now exits 1, an empty table is only a warning.
 
+### STEP exchange of families
+
+- A family's extrusions and revolutions leave STEP export with true circles and arcs, and its round holes, countersinks and straight pockets as analytic faces. A body that cannot be written exactly is written from facets, and `ddc family-export` says which and why.
+- STEP and glTF export of a family now cut its voids out of the bodies; before, they wrote the bodies whole.
+- A component imported from a STEP assembly places every part where the assembly puts it, each use of a part once.
+
+### Building services
+
+- A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
+- The reply of the services layout tells the site connections before its long lists.
+- Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
+
 ## 2.1.1
 
 ### Structure

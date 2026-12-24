@@ -66,6 +66,11 @@ on:
       big_before:
         description: full commit measured in turn with this one on the same machine (with big_import)
         default: ""
+      big_os:
+        description: machine of big_import
+        type: choice
+        options: [ubuntu-latest, windows-latest]
+        default: ubuntu-latest
   workflow_call:
 permissions:
   contents: read
@@ -321,9 +326,10 @@ jobs:
   big-import:
     name: big import (${{ matrix.case }})
     needs: big-plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.big_os || 'ubuntu-latest' }}
     # one case per machine; the run inside has its own smaller budget
-    timeout-minutes: 180
+    # Windows: the release builds of both trees alone take about 150 minutes
+    timeout-minutes: ${{ inputs.big_os == 'windows-latest' && 350 || 180 }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -332,6 +338,10 @@ jobs:
     env:
       CASE: ${{ matrix.case }}
       BEFORE: ${{ inputs.big_before }}
+    # Windows would take pwsh, where "$VAR" is not the environment variable
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 10
@@ -341,6 +351,7 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - name: system libraries and room on the disk
+        if: ${{ runner.os == 'Linux' }}
         timeout-minutes: 15
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
@@ -373,19 +384,21 @@ jobs:
           git fetch -q --depth 1 origin "$BEFORE"
           git worktree add -q --detach ../before FETCH_HEAD
       - name: measure
-        timeout-minutes: 150
+        timeout-minutes: ${{ inputs.big_os == 'windows-latest' && 330 || 150 }}
+        shell: bash
         run: |
-          python tools/big_bench.py run --cases "$CASE" --work "$RUNNER_TEMP/big" --budget-min 140 --cold --prune ${BEFORE:+--before ../before}
+          python tools/big_bench.py run --cases "$CASE" --work "$RUNNER_TEMP/big" --budget-min ${{ inputs.big_os == 'windows-latest' && 320 || 140 }} --cold --prune ${BEFORE:+--before ../before}
       - name: lines for what did not finish
         if: ${{ always() }}
         timeout-minutes: 5
+        shell: bash
         run: python tools/big_bench.py close --cases "$CASE" ${BEFORE:+--compare}
       - name: ledger
         if: ${{ always() }}
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
         with:
-          name: big-import-ledger-${{ strategy.job-index }}
+          name: big-import-ledger-${{ runner.os }}-${{ strategy.job-index }}
           path: bench/big_ledger.jsonl
           if-no-files-found: ignore
 

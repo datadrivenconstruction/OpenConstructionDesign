@@ -641,7 +641,7 @@ fn export_one(
                 ddc_io::gltf::write_glb_file(&x.gltf, out)?;
             } else {
                 let text = ddc_io::gltf::write_gltf(&x.gltf)?;
-                std::fs::write(out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+                ddc_io::fsutil::replace_durably_bytes(out, text.as_ref()).map_err(|e| format!("{}: {e}", out.display()))?;
             }
             v["nodes"] = json!(x.gltf.nodes.len());
             v["meshes"] = json!(x.gltf.meshes.len());
@@ -667,7 +667,7 @@ fn export_one(
         }
         "csv" => {
             let text = ddc_io::table_csv::csv_full(&ed.model)?;
-            std::fs::write(out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+            ddc_io::fsutil::replace_durably_bytes(out, text.as_ref()).map_err(|e| format!("{}: {e}", out.display()))?;
             vec![]
         }
         e if crate::mesh_io::Fmt::of_ext(e).is_some() => {
@@ -946,7 +946,7 @@ pub fn report_parse_error(argv: &[String], err: &str) {
     let text = serde_json::to_string_pretty(&v).unwrap_or_default();
     match at("--report-json").filter(|p| p.as_str() != "-" && !p.starts_with("--")) {
         Some(p) if !same_file(Path::new(p), Path::new(&file)) => {
-            if let Err(e) = std::fs::write(p, &text) {
+            if let Err(e) = ddc_io::fsutil::replace_durably_bytes(p.as_ref(), text.as_bytes()) {
                 eprintln!("report: {p}: {e}");
             }
         }
@@ -959,7 +959,7 @@ fn emit(a: &FileArgs, v: &Value) {
     // a report aimed at the input goes to stdout: the input file is never overwritten
     match &a.report {
         Some(p) if !same_file(p, &a.file) => {
-            if let Err(e) = std::fs::write(p, &text) {
+            if let Err(e) = ddc_io::fsutil::replace_durably_bytes(p.as_ref(), text.as_bytes()) {
                 eprintln!("report: {}: {e}", p.display());
             }
         }

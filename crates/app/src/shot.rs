@@ -411,10 +411,12 @@ pub fn save_png(path: &std::path::Path, (w, h): (u32, u32), rgba: &[u8]) -> Resu
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    let f = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut enc = png::Encoder::new(std::io::BufWriter::new(f), w, h);
+    let mut out = Vec::new();
+    let mut enc = png::Encoder::new(&mut out, w, h);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
     let mut wr = enc.write_header().map_err(|e| e.to_string())?;
-    wr.write_image_data(rgba).map_err(|e| e.to_string())
+    wr.write_image_data(rgba).map_err(|e| e.to_string())?;
+    wr.finish().map_err(|e| e.to_string())?;
+    ddc_io::fsutil::replace_durably_bytes(path, &out).map_err(|e| format!("{}: {e}", path.display()))
 }

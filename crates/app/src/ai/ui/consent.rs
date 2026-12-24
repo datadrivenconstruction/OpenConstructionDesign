@@ -426,7 +426,7 @@ pub fn family_export(
             f
         }
     };
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    ddc_io::fsutil::replace_durably_bytes(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(true)
 }
 
@@ -487,7 +487,7 @@ pub fn export_journal(
 fn write_log(j: &ddc_ai::TaskJournal, acts: &[super::action_log::Act], path: &std::path::Path) -> Result<(), String> {
     let csv = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
     if csv {
-        return std::fs::write(path, super::action_log::to_csv(acts)).map_err(|e| e.to_string());
+        return ddc_io::fsutil::replace_durably_bytes(path, super::action_log::to_csv(acts).as_ref());
     }
     if acts.is_empty() {
         return write_journal(j, path);
@@ -497,12 +497,12 @@ fn write_log(j: &ddc_ai::TaskJournal, acts: &[super::action_log::Act], path: &st
         o.insert("actions".into(), super::action_log::to_json(acts));
     }
     let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, text.as_ref())
 }
 
 fn write_journal(j: &ddc_ai::TaskJournal, path: &std::path::Path) -> Result<(), String> {
     let text = serde_json::to_string_pretty(&j.to_json()).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, text.as_ref())
 }
 
 #[cfg(test)]

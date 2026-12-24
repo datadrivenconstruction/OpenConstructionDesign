@@ -109,7 +109,7 @@ fn slab(t: &mut T) -> i64 {
 }
 
 fn grip(m: &Model, t: Target, f: impl Fn(&Role3) -> bool) -> Grip3 {
-    grips_of(m, 0.0, t)
+    grips_of(m, crate::scene_origin::SceneOrigin::level(0.0), t)
         .into_iter()
         .find(|g| f(&g.role))
         .unwrap_or_else(|| panic!("no grip for {t:?}"))
@@ -157,7 +157,7 @@ fn wall_lean_grip_tilts_the_wall_in_one_undo_step() {
     // the grip follows the lean; the preview shows the tilted axis surface
     let g2 = grip(&t.ed.model, tw, |r| *r == Role3::Lean);
     assert!(near(g2.pos.y as f64, shift));
-    let pv = super::grips::preview(&t.ed.model, 0.0, &g2, g2.pos).unwrap();
+    let pv = super::grips::preview(&t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g2, g2.pos).unwrap();
     assert_eq!(pv[0].len(), 5);
     assert!(near(pv[0][2].y as f64, shift) && near(pv[0][2].z as f64, 3.0));
     t.ed.undo();
@@ -168,7 +168,7 @@ fn wall_lean_grip_tilts_the_wall_in_one_undo_step() {
     // a top profile keeps the wall vertical: no lean grip
     t.ed.model.set_wall_top_profile(w, Some(&[(0.0, 3.0), (4.0, 3.5)])).unwrap();
     t.ed.reload().unwrap();
-    assert!(grips_of(&t.ed.model, 0.0, tw).iter().all(|g| g.role != Role3::Lean));
+    assert!(grips_of(&t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), tw).iter().all(|g| g.role != Role3::Lean));
 }
 
 /// An arc wall leans radially: the grip sits on the arc at 3/4 of its length and moves along
@@ -196,7 +196,7 @@ fn arc_wall_lean_grip_moves_radially_in_one_undo_step() {
     let q = ddc_geom::v2(g2.pos.x as f64, g2.pos.y as f64);
     assert!(((q - ax.center).len() - (ax.radius - shift)).abs() < 1e-4);
     // the preview: base arc and top arc, closed
-    let pv = super::grips::preview(&t.ed.model, 0.0, &g2, g2.pos).unwrap();
+    let pv = super::grips::preview(&t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g2, g2.pos).unwrap();
     let ring = &pv[0];
     assert!(ring.len() > 5 && ring.first() == ring.last());
     let top = ring[ring.len() / 2];
@@ -218,9 +218,9 @@ fn wall_end_plan_grip_lifted_to_3d() {
         |r| matches!(r, Role3::Plan(p) if p.role == crate::grips::Role::End(1)),
     );
     assert!(near(g.pos.z as f64, 0.0) && near(g.pos.x as f64, 4.0));
-    super::grips::apply(&mut t.ed.model, 0.0, &g, Vec3::new(5.0, 1.0, 0.0)).unwrap();
+    super::grips::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, Vec3::new(5.0, 1.0, 0.0)).unwrap();
     assert_eq!(wall_spec(&t.ed.model, w).unwrap().b, (5.0, 1.0));
-    let pv = super::grips::preview(&t.ed.model, 0.0, &g, Vec3::new(6.0, 1.0, 0.0)).unwrap();
+    let pv = super::grips::preview(&t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, Vec3::new(6.0, 1.0, 0.0)).unwrap();
     assert!(!pv.is_empty());
 }
 
@@ -230,7 +230,7 @@ fn slab_offset_and_thickness_grips() {
     let s = slab(&mut t);
     let ts = Target::new(Cat::Slab, s);
     let g = grip(&t.ed.model, ts, |r| *r == Role3::Offset);
-    super::grips::apply(&mut t.ed.model, 0.0, &g, g.typed(0.3, g.pos)).unwrap();
+    super::grips::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(0.3, g.pos)).unwrap();
     let off: f64 =
         t.ed.model
             .sql()
@@ -240,14 +240,14 @@ fn slab_offset_and_thickness_grips() {
     // the type's only user: layers are scaled, the type is unchanged
     let g = grip(&t.ed.model, ts, |r| *r == Role3::Thickness);
     assert!(near(g.value(g.pos) as f64, 0.2));
-    super::grips::apply(&mut t.ed.model, 0.0, &g, g.typed(0.25, g.pos)).unwrap();
+    super::grips::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(0.25, g.pos)).unwrap();
     assert!(near(type_thickness(&t.ed.model, t.st), 0.25));
     // a second user of the type: the element gets a copy of the type
     let s2 = slab(&mut t);
     let g = grip(&t.ed.model, Target::new(Cat::Slab, s2), |r| {
         *r == Role3::Thickness
     });
-    super::grips::apply(&mut t.ed.model, 0.0, &g, g.typed(0.1, g.pos)).unwrap();
+    super::grips::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(0.1, g.pos)).unwrap();
     let st2: i64 =
         t.ed.model
             .sql()
@@ -265,7 +265,7 @@ fn slab_offset_and_thickness_grips() {
     assert_eq!(back, t.st);
     // too thin: an error, nothing is written
     let g = grip(&t.ed.model, ts, |r| *r == Role3::Thickness);
-    assert!(super::grips::apply(&mut t.ed.model, 0.0, &g, g.typed(0.001, g.pos)).is_err());
+    assert!(super::grips::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(0.001, g.pos)).is_err());
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn thickness_grip_copy_keeps_type_param_values() {
         *r == Role3::Thickness
     });
     let top = t.ed.model.op_top().unwrap();
-    super::grips::apply(&mut t.ed.model, 0.0, &g, g.typed(0.1, g.pos)).unwrap();
+    super::grips::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(0.1, g.pos)).unwrap();
     assert_eq!(t.ed.model.op_top().unwrap(), top + 1, "one undo step");
     let st2: i64 =
         t.ed.model
@@ -329,7 +329,7 @@ fn thickness_grip_copy_keeps_type_param_values() {
     t.ed.model.undo().unwrap();
     assert_eq!(count(&t.ed.model), before);
     // redo (the same action again) restores them
-    super::grips::apply(&mut t.ed.model, 0.0, &g, g.typed(0.1, g.pos)).unwrap();
+    super::grips::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(0.1, g.pos)).unwrap();
     assert_eq!(count(&t.ed.model), (before.0 + 1, before.1 + 1));
 }
 
@@ -354,21 +354,21 @@ fn opening_grips_along_sill_head() {
     let m = &mut t.ed.model;
     let g = grip(m, to, |r| *r == Role3::Sill);
     assert!(near(g.value(g.pos) as f64, 0.9));
-    super::grips::apply(m, 0.0, &g, g.typed(0.6, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(0.6, g.pos)).unwrap();
     let s = opening_row(m, o).unwrap().1;
     assert!(
         near(s.sill, 0.6) && near(s.height, 1.5),
         "head stays: {s:?}"
     );
     let g = grip(m, to, |r| *r == Role3::Along);
-    super::grips::apply(m, 0.0, &g, g.typed(2.0, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(2.0, g.pos)).unwrap();
     assert!(near(opening_row(m, o).unwrap().1.along, 2.0));
     let g = grip(m, to, |r| *r == Role3::Head);
-    super::grips::apply(m, 0.0, &g, g.typed(1.0, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(1.0, g.pos)).unwrap();
     assert!(near(opening_row(m, o).unwrap().1.height, 1.0));
     // a sill below the wall bottom is clamped to it; the top stays in place
     let g = grip(m, to, |r| *r == Role3::Sill);
-    super::grips::apply(m, 0.0, &g, g.typed(-0.5, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(-0.5, g.pos)).unwrap();
     let s = opening_row(m, o).unwrap().1;
     assert!(near(s.sill, 0.0) && near(s.height, 1.6), "{s:?}");
 }
@@ -389,17 +389,17 @@ fn opening_drag_stays_in_its_wall_and_wall_keeps_openings() {
     let m = &mut t.ed.model;
     // along: no further than the wall end (5 m minus width)
     let g = grip(m, to, |r| *r == Role3::Along);
-    super::grips::apply(m, 0.0, &g, g.typed(10.0, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(10.0, g.pos)).unwrap();
     assert!(near(opening_row(m, o).unwrap().1.along, 4.0));
     let g = grip(m, to, |r| *r == Role3::Width);
-    super::grips::apply(m, 0.0, &g, g.typed(10.0, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(10.0, g.pos)).unwrap();
     assert!(
         near(opening_row(m, o).unwrap().1.width, 1.0),
         "width up to the wall end"
     );
     // top: not above the wall top (3 m)
     let g = grip(m, to, |r| *r == Role3::Head);
-    super::grips::apply(m, 0.0, &g, g.typed(5.0, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(5.0, g.pos)).unwrap();
     let s = opening_row(m, o).unwrap().1;
     assert!(near(s.sill + s.height, 3.0), "{s:?}");
     // the model also rejects an opening beyond the wall
@@ -415,14 +415,14 @@ fn opening_drag_stays_in_its_wall_and_wall_keeps_openings() {
     // a wall cannot go below its openings, neither with its top nor its bottom
     let tw = Target::new(Cat::Wall, w);
     let g = grip(m, tw, |r| *r == Role3::Top);
-    assert!(super::grips::apply(m, 0.0, &g, g.typed(1.5, g.pos)).is_err());
+    assert!(super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(1.5, g.pos)).is_err());
     let g = grip(m, tw, |r| *r == Role3::Base);
-    assert!(super::grips::apply(m, 0.0, &g, g.pos + Vec3::Z * 0.5).is_err());
+    assert!(super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.pos + Vec3::Z * 0.5).is_err());
     assert!(near(wall_spec(m, w).unwrap().height, 3.0));
     // profile-defined top: there is no height grip
     m.set_wall_top_profile(w, Some(&[(0.0, 3.0), (2.5, 4.0), (5.0, 3.0)]))
         .unwrap();
-    assert!(grips_of(m, 0.0, tw).iter().all(|g| g.role != Role3::Top));
+    assert!(grips_of(m, crate::scene_origin::SceneOrigin::level(0.0), tw).iter().all(|g| g.role != Role3::Top));
 }
 
 #[test]
@@ -436,14 +436,14 @@ fn far_from_origin_grips_write_exact_f64() {
         tc,
         |r| matches!(r, Role3::Plan(p) if p.role == crate::grips::Role::Move),
     );
-    super::grips::apply(m, 0.0, &g, g.pos + Vec3::X).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.pos + Vec3::X).unwrap();
     let at = m.column(c).unwrap().at;
     assert!(
         (at.0 - 500_001.123).abs() < 1e-6 && (at.1 - 7.0).abs() < 1e-9,
         "{at:?}"
     );
     let g = grip(m, tc, |r| *r == Role3::Top);
-    super::grips::apply(m, 0.0, &g, g.pos + Vec3::Z * 0.25).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.pos + Vec3::Z * 0.25).unwrap();
     assert!(near(m.column(c).unwrap().top_offset, 3.25));
 }
 
@@ -528,13 +528,13 @@ impl super::grips::Provider for Dummy {
     fn owns(&self, _t: Target) -> bool {
         false
     }
-    fn grips(&self, _m: &Model, _z0: f64, _t: Target) -> Result<Vec<Grip3>, ddc_model::Error> {
+    fn grips(&self, _m: &Model, _o: crate::scene_origin::SceneOrigin, _t: Target) -> Result<Vec<Grip3>, ddc_model::Error> {
         Ok(vec![])
     }
     fn apply(
         &self,
         _m: &mut Model,
-        _z0: f64,
+        _o: crate::scene_origin::SceneOrigin,
         _g: &Grip3,
         _to: Vec3,
     ) -> Result<(), ddc_model::Error> {
@@ -561,13 +561,13 @@ fn column_and_beam_grips() {
     let b = beam(&mut t);
     let m = &mut t.ed.model;
     let g = grip(m, Target::new(Cat::Column, c), |r| *r == Role3::Top);
-    super::grips::apply(m, 0.0, &g, g.typed(3.5, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(3.5, g.pos)).unwrap();
     assert!(near(m.column(c).unwrap().top_offset, 3.5));
     let g = grip(m, Target::new(Cat::Column, c), |r| *r == Role3::Base);
-    super::grips::apply(m, 0.0, &g, g.pos.with_z(0.25)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.pos.with_z(0.25)).unwrap();
     assert!(near(m.column(c).unwrap().base_offset, 0.25));
     assert!(
-        super::grips::apply(m, 0.0, &g, g.pos.with_z(9.0)).is_err(),
+        super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.pos.with_z(9.0)).is_err(),
         "base above top"
     );
     // a beam end raised (Ctrl) makes a sloped beam
@@ -580,10 +580,10 @@ fn column_and_beam_grips() {
     };
     let to = grip_to(&g, &ray, None, true, 0.0, false).unwrap();
     assert!((to - Vec3::new(4.0, 0.0, 4.0)).length() < 1e-4, "{to:?}");
-    super::grips::apply(m, 0.0, &g, to).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, to).unwrap();
     assert!(near(m.beam(b).unwrap().b.2, 4.0));
     let g = grip(m, tb, |r| *r == Role3::Roll);
-    super::grips::apply(m, 0.0, &g, g.typed(30.0, g.pos)).unwrap();
+    super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(30.0, g.pos)).unwrap();
     assert!(near(m.beam(b).unwrap().rotation.to_degrees(), 30.0));
 }
 
@@ -899,7 +899,7 @@ fn control_point_drag_weight_and_normal_moves_are_one_undo_step_each() {
     let id = freeform(&mut t);
     let z0 = t.ed.elevation;
     let tf = Target::new(Cat::Ext(crate::freeform_edit3d::CAT), id);
-    let gs = grips_of(&t.ed.model, z0, tf);
+    let gs = grips_of(&t.ed.model, crate::scene_origin::SceneOrigin::level(z0), tf);
     assert_eq!(gs.len(), 16);
     let g = gs[5].clone(); // control point (1, 1)
     let before = t.ed.model.freeform(id).unwrap();
@@ -912,10 +912,10 @@ fn control_point_drag_weight_and_normal_moves_are_one_undo_step_each() {
     t.ed.undo();
     assert_eq!(t.ed.model.freeform(id).unwrap(), before);
     // Alt: weight along the normal; the typed value is the weight
-    let gw = super::grips::variant(&t.ed.model, z0, &g, true, false);
+    let gw = super::grips::variant(&t.ed.model, crate::scene_origin::SceneOrigin::level(z0), &g, true, false);
     assert!(matches!(gw.axis, super::grips::Axis3::Line(_)) && gw.role != g.role);
     assert!(near(gw.value(gw.pos) as f64, 1.0));
-    assert!(!super::grips::preview(&t.ed.model, z0, &gw, gw.typed(2.5, gw.pos)).unwrap()[0].is_empty());
+    assert!(!super::grips::preview(&t.ed.model, crate::scene_origin::SceneOrigin::level(z0), &gw, gw.typed(2.5, gw.pos)).unwrap()[0].is_empty());
     e.commit_grip(&mut t.ed, gw.clone(), gw.typed(2.5, gw.pos));
     let s = t.ed.model.freeform(id).unwrap().surface;
     assert!(near(s.weights()[5], 2.5) && s.ctrl() == before.surface.ctrl());
@@ -925,7 +925,7 @@ fn control_point_drag_weight_and_normal_moves_are_one_undo_step_each() {
     e.commit_grip(&mut t.ed, gw.clone(), gw.typed(-0.5, gw.pos));
     assert_eq!(t.ed.model.freeform(id).unwrap(), before);
     // Shift: along the surface normal at the point's Greville parameters
-    let gn = super::grips::variant(&t.ed.model, z0, &g, false, true);
+    let gn = super::grips::variant(&t.ed.model, crate::scene_origin::SceneOrigin::level(z0), &g, false, true);
     let super::grips::Axis3::Line(n) = gn.axis else { panic!("no normal line") };
     let (gu, gv) = (before.surface.greville_u(), before.surface.greville_v());
     let want = before.surface.normal(gu[1], gv[1]).unwrap().normalized();
@@ -937,7 +937,7 @@ fn control_point_drag_weight_and_normal_moves_are_one_undo_step_each() {
     t.ed.undo();
     assert_eq!(t.ed.model.freeform(id).unwrap(), before);
     // no modifier: the grip as is
-    assert_eq!(super::grips::variant(&t.ed.model, z0, &g, false, false).axis, g.axis);
+    assert_eq!(super::grips::variant(&t.ed.model, crate::scene_origin::SceneOrigin::level(z0), &g, false, false).axis, g.axis);
 }
 
 /// A body picked in 3D, nothing else: Delete and Backspace remove it in one undo step.

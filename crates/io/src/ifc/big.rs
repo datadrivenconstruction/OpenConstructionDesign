@@ -196,12 +196,16 @@ fn commit_batch(
     Ok(rep)
 }
 
-/// [`plan_file`] then [`commit_plan`] (commit stage 90–100 %).
+/// [`plan_file`] then [`commit_plan`] (commit stage 90–100 %), under the memory guard.
 pub fn import_ifc_path_ctl(
     model: &mut Model,
     path: &Path,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
+    if ctl.is_cancelled() {
+        return Err(ImportError::Io(CANCELLED.into()));
+    }
     let pl = plan_file(path, ctl)?;
     ctl.phase("job.stage.commit", 0.9, 1.0);
     if ctl.is_cancelled() {
@@ -406,6 +410,24 @@ mod tests {
         let rb = import_ifc_path_ctl(&mut b, &p, &Progress::new()).unwrap();
         assert_eq!(ra, rb);
         let _ = ddc_model::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn an_import_that_would_exhaust_memory_stops_and_changes_nothing() {
+        let file = mesh_file(20, "starved");
+        let mut m = Model::open(":memory:").unwrap();
+        let before = count(&m, "mesh");
+        let ctl = Progress::new();
+        // no machine has this much free: the smallest possible budget
+        ctl.set_memory_floor(u64::MAX);
+        let r = import_ifc_path_ctl(&mut m, &file, &ctl);
+        assert!(r.is_err(), "the import went through");
+        assert!(ctl.out_of_memory());
+        assert_eq!(count(&m, "mesh"), before);
+        let ctl = Progress::new();
+        import_ifc_path_ctl(&mut m, &file, &ctl).unwrap();
+        assert!(!ctl.out_of_memory() && count(&m, "mesh") > before);
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

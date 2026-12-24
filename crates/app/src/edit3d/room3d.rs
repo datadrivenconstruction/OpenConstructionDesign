@@ -46,7 +46,7 @@ pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
             volume_tag(ROOM_RGB),
         );
         if let Some(mesh) = prism(&rings, PAD, PAD) {
-            p.push(&mesh, 0.0);
+            p.push(&mesh, ed.plan_origin);
         }
         let post = vec![vec![
             (at.0 - POST, at.1 - POST),
@@ -55,7 +55,7 @@ pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
             (at.0 - POST, at.1 + POST),
         ]];
         if let Some(mesh) = prism(&post, 0.0, (h * 0.2).min(POST_MAX)) {
-            p.push(&mesh, 0.0);
+            p.push(&mesh, ed.plan_origin);
         }
         if !p.is_empty() {
             out.push(p);
@@ -72,8 +72,8 @@ pub(super) fn seps(ed: &Editor, level: i64) -> Vec<Part> {
     let z = (elev(m, level) - ed.elevation) as f32 + 0.05;
     let mut out = vec![];
     for (id, s) in m.room_seps(level).unwrap_or_default() {
-        let a = Vec3::new(s.a.0 as f32, s.a.1 as f32, z);
-        let b = Vec3::new(s.b.0 as f32, s.b.1 as f32, z);
+        let a = ed.plan_origin.at(s.a.0, s.a.1, z);
+        let b = ed.plan_origin.at(s.b.0, s.b.1, z);
         let (pos, tris) = bar(a, b, 0.06, 0.1, Vec3::Z);
         let mut p = Part::new(
             Target::new(Cat::Ext(code), id),

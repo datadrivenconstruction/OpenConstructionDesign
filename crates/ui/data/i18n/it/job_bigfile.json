@@ -14,6 +14,7 @@
  "job.redo_reimport": "un'importazione grande non è conservata per ripeti: importa di nuovo il file",
  "job.cancel": "Annulla",
  "job.cancelled": "Annullato, modello invariato",
+ "job.memory.stopped": "Importazione interrotta: la memoria libera stava per esaurirsi. Il progetto è invariato. Chiudi altri programmi e riprova.",
  "job.failed": "Non riuscito",
  "job.retry": "Riprova",
  "job.state.failed": "Non riuscito",

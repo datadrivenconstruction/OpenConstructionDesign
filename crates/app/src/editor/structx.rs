@@ -4,6 +4,7 @@
 //! kind index in `STRUCT_KINDS`), plan outlines (click, box and Tab picking), deletion as one undo
 //! step, level 3D (one mesh per tag). Helpers live here too, the 3D adapter (`edit3d/struct3d.rs`).
 
+use crate::scene_origin::SceneOrigin;
 use super::levels::OTHER_LEVEL;
 use crate::scene_ids::EXT_TOPO;
 use super::{Editor, Sel};
@@ -360,12 +361,12 @@ impl Editor {
         let Ok(parts) = self.model.struct_meshes(Some(self.level)) else {
             return;
         };
-        out.extend(merge_by_tag(&parts, self.elevation));
+        out.extend(merge_by_tag(&parts, self.scene_origin()));
     }
 }
 
 /// Element meshes merged by tag (vertices and triangles back to back), element `OTHER_LEVEL`.
-pub fn merge_by_tag(parts: &[(&'static str, i64, Mesh)], dz: f64) -> Vec<SceneMesh> {
+pub fn merge_by_tag(parts: &[(&'static str, i64, Mesh)], origin: SceneOrigin) -> Vec<SceneMesh> {
     let mut by: Vec<SceneMesh> = vec![];
     for (kind, _, m) in parts {
         if m.triangles.is_empty() {
@@ -389,7 +390,7 @@ pub fn merge_by_tag(parts: &[(&'static str, i64, Mesh)], dz: f64) -> Vec<SceneMe
         s.positions.extend(
             m.positions
                 .iter()
-                .map(|p| [p.x as f32, p.y as f32, (p.z - dz) as f32]),
+                .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array()),
         );
         s.triangles.extend(
             m.triangles

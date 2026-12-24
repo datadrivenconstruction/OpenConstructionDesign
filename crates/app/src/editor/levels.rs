@@ -610,7 +610,7 @@ impl Editor {
         crate::site_ctx::append_scene(self, &mut meshes);
         let (cur, z0) = (self.level, self.elevation);
         // masses of every level once, relative to the current level
-        crate::mass_tools::scene_meshes(&self.model, z0, &mut meshes);
+        crate::mass_tools::scene_meshes(&self.model, self.scene_origin(), &mut meshes);
         let others: Vec<(i64, f64)> = self
             .levels()
             .into_iter()

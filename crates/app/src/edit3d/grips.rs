@@ -10,6 +10,7 @@
 //! (axis vertices, move) are the `mep_grips` provider. The result is written in f64 as the previous
 //! model value plus the grip shift: scene coordinates (f32) do not round projects far from the origin.
 
+use crate::scene_origin::SceneOrigin;
 use std::sync::{Arc, RwLock};
 
 use ddc_geom::{v2, V2};
@@ -128,12 +129,12 @@ pub trait Provider: Send + Sync {
         std::any::type_name::<Self>()
     }
     fn owns(&self, t: Target) -> bool;
-    /// Element grips; `z0` is the active level elevation (scene z = absolute − z0).
-    fn grips(&self, m: &Model, z0: f64, t: Target) -> Result<Vec<Grip3>, Error>;
+    /// Element grips; scene = model − `o`, whose `z` is the active level elevation.
+    fn grips(&self, m: &Model, org: SceneOrigin, t: Target) -> Result<Vec<Grip3>, Error>;
     /// One model operation: grip `g` moved to `to` (scene).
-    fn apply(&self, m: &mut Model, z0: f64, g: &Grip3, to: Vec3) -> Result<(), Error>;
+    fn apply(&self, m: &mut Model, org: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), Error>;
     /// Live preview without writing: polylines in the scene; an error means the state is invalid.
-    fn preview(&self, _m: &Model, _z0: f64, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+    fn preview(&self, _m: &Model, _o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
         Ok(vec![vec![g.pos, to]])
     }
     /// Pick bodies for its categories (if they are not in the scene).
@@ -141,18 +142,18 @@ pub trait Provider: Send + Sync {
         vec![]
     }
     /// Another drag of the same grip chosen by Alt / Shift at the press (None: the grip as is).
-    fn variant(&self, _m: &Model, _z0: f64, _g: &Grip3, _alt: bool, _shift: bool) -> Option<Grip3> {
+    fn variant(&self, _m: &Model, _o: SceneOrigin, _g: &Grip3, _alt: bool, _shift: bool) -> Option<Grip3> {
         None
     }
 }
 
 /// The grip to drag for the modifiers held at the press.
-pub fn variant(m: &Model, z0: f64, g: &Grip3, alt: bool, shift: bool) -> Grip3 {
+pub fn variant(m: &Model, o: SceneOrigin, g: &Grip3, alt: bool, shift: bool) -> Grip3 {
     if !(alt || shift) {
         return g.clone();
     }
     provider_for(g.target)
-        .and_then(|p| p.variant(m, z0, g, alt, shift))
+        .and_then(|p| p.variant(m, o, g, alt, shift))
         .unwrap_or_else(|| g.clone())
 }
 
@@ -188,22 +189,22 @@ pub fn provider_for(t: Target) -> Option<Arc<dyn Provider>> {
 }
 
 /// All grips of an element from its provider.
-pub fn grips_of(m: &Model, z0: f64, t: Target) -> Vec<Grip3> {
+pub fn grips_of(m: &Model, o: SceneOrigin, t: Target) -> Vec<Grip3> {
     provider_for(t)
-        .and_then(|p| p.grips(m, z0, t).ok())
+        .and_then(|p| p.grips(m, o, t).ok())
         .unwrap_or_default()
 }
 
-pub fn apply(m: &mut Model, z0: f64, g: &Grip3, to: Vec3) -> Result<(), Error> {
+pub fn apply(m: &mut Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), Error> {
     match provider_for(g.target) {
-        Some(p) => p.apply(m, z0, g, to),
+        Some(p) => p.apply(m, o, g, to),
         None => Err(Error::Invalid(format!("no grips for {:?}", g.target.cat))),
     }
 }
 
-pub fn preview(m: &Model, z0: f64, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+pub fn preview(m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
     match provider_for(g.target) {
-        Some(p) => p.preview(m, z0, g, to),
+        Some(p) => p.preview(m, o, g, to),
         None => Ok(vec![]),
     }
 }
@@ -273,7 +274,7 @@ fn axis_at(w: &WallSpec, bulge: f64, u: f64) -> Option<(V2, V2)> {
 /// surface, moving along the wall's left normal there; the anchor is the same point on the
 /// vertical wall. A top profile keeps the wall vertical (the model refuses a lean there).
 /// Returns (position, direction, anchor) in scene coordinates (`zb`: wall base).
-fn lean_grip(m: &Model, id: i64, w: &WallSpec, zb: f64, profiled: bool) -> Result<Option<(Vec3, Vec3, Vec3)>, Error> {
+fn lean_grip(m: &Model, id: i64, w: &WallSpec, org: SceneOrigin, zb: f64, profiled: bool) -> Result<Option<(Vec3, Vec3, Vec3)>, Error> {
     if profiled || !(w.height > 0.0) {
         return Ok(None);
     }
@@ -282,8 +283,8 @@ fn lean_grip(m: &Model, id: i64, w: &WallSpec, zb: f64, profiled: bool) -> Resul
     };
     let s = m.wall_lean(id)?.shift(w.height);
     let zt = zb + w.height;
-    let anchor = p3(p.x, p.y, zt);
-    let pos = p3(p.x + n.x * s, p.y + n.y * s, zt);
+    let anchor = org.at(p.x, p.y, zt as f32);
+    let pos = org.at(p.x + n.x * s, p.y + n.y * s, zt as f32);
     Ok(Some((pos, Vec3::new(n.x as f32, n.y as f32, 0.0), anchor)))
 }
 
@@ -487,7 +488,7 @@ fn rot_zero(k: crate::grips::Kind) -> Vec3 {
 }
 
 /// Plan grips lifted to elevations (except flip, levels and axes; beam ends are handled in 3D).
-pub(crate) fn lifted(m: &Model, z0: f64, t: Target, out: &mut Vec<Grip3>) -> Result<(), Error> {
+pub(crate) fn lifted(m: &Model, org: SceneOrigin, t: Target, out: &mut Vec<Grip3>) -> Result<(), Error> {
     use crate::grips::{Kind, Role};
     let Some(kind) = t.grip_kind() else {
         return Ok(());
@@ -504,11 +505,11 @@ pub(crate) fn lifted(m: &Model, z0: f64, t: Target, out: &mut Vec<Grip3>) -> Res
         if kind == Kind::Beam || (kind == Kind::Opening && matches!(g.role, Role::Side(_))) {
             continue;
         }
-        let z = plan_z(m, &g)? - z0;
-        let pos = p3(g.pos.x, g.pos.y, z);
+        let z = plan_z(m, &g)? - org.z;
+        let pos = org.at(g.pos.x, g.pos.y, z as f32);
         let axis = match (&g.role, center) {
             (Role::Rotate, Some(c)) => Axis3::Ring {
-                center: p3(c.x, c.y, z),
+                center: org.at(c.x, c.y, z as f32),
                 axis: Vec3::Z,
                 zero: rot_zero(kind),
             },
@@ -542,9 +543,10 @@ impl Provider for Builtin {
         }
     }
 
-    fn grips(&self, m: &Model, z0: f64, t: Target) -> Result<Vec<Grip3>, Error> {
+    fn grips(&self, m: &Model, org: SceneOrigin, t: Target) -> Result<Vec<Grip3>, Error> {
         let mut out = vec![];
-        lifted(m, z0, t, &mut out)?;
+        lifted(m, org, t, &mut out)?;
+        let z0 = org.z;
         let g = |role: Role3, pos: Vec3, axis: Axis3, anchor: Vec3| Grip3 {
             target: t,
             role,
@@ -558,14 +560,14 @@ impl Provider for Builtin {
                 let w = wall_spec(m, id)?;
                 let zb = elev(m, w.level)? + w.base_offset - z0;
                 let (mx, my) = ((w.a.0 + w.b.0) / 2.0, (w.a.1 + w.b.1) / 2.0);
-                let (base, top) = (p3(mx, my, zb), p3(mx, my, zb + w.height));
+                let (base, top) = (org.at(mx, my, (zb) as f32), org.at(mx, my, (zb + w.height) as f32));
                 let profiled = m.wall_top_profile(id)?.is_some();
                 // a profile-defined top (slopes) is set by the profile, not the height
                 if !profiled {
                     out.push(g(Role3::Top, top, Axis3::Line(Vec3::Z), base));
                 }
                 out.push(g(Role3::Base, base, Axis3::Line(Vec3::NEG_Z), top));
-                if let Some((pos, n, anchor)) = lean_grip(m, id, &w, zb, profiled)? {
+                if let Some((pos, n, anchor)) = lean_grip(m, id, &w, org, zb, profiled)? {
                     out.push(g(Role3::Lean, pos, Axis3::Line(n), anchor));
                 }
             }
@@ -578,9 +580,9 @@ impl Provider for Builtin {
                 let ring = m.slab_rings(id)?.into_iter().next().unwrap_or_default();
                 let (cx, cy) = inside_point(&ring);
                 let e = elev(m, lv)? - z0;
-                let top = p3(cx, cy, e + off);
+                let top = org.at(cx, cy, (e + off) as f32);
                 let bottom = p3(cx, cy, e + off - type_thickness(m, st));
-                out.push(g(Role3::Offset, top, Axis3::Line(Vec3::Z), p3(cx, cy, e)));
+                out.push(g(Role3::Offset, top, Axis3::Line(Vec3::Z), org.at(cx, cy, (e) as f32)));
                 out.push(g(Role3::Thickness, bottom, Axis3::Line(Vec3::NEG_Z), top));
             }
             Cat::Roof => {
@@ -592,8 +594,8 @@ impl Provider for Builtin {
                     }
                     RoofKind::Extrusion { a, b, .. } => ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0),
                 };
-                let sup = p3(cx, cy, e + r.offset);
-                out.push(g(Role3::Offset, sup, Axis3::Line(Vec3::Z), p3(cx, cy, e)));
+                let sup = org.at(cx, cy, (e + r.offset) as f32);
+                out.push(g(Role3::Offset, sup, Axis3::Line(Vec3::Z), org.at(cx, cy, (e) as f32)));
                 if matches!(r.kind, RoofKind::Footprint { .. }) {
                     let bottom = sup - Vec3::Z * type_thickness(m, r.slab_type) as f32;
                     out.push(g(Role3::Thickness, bottom, Axis3::Line(Vec3::NEG_Z), sup));
@@ -603,9 +605,9 @@ impl Provider for Builtin {
                 let c = ceiling_spec(m, id)?;
                 let e = elev(m, c.level)? - z0;
                 let (cx, cy) = inside_point(&c.outer);
-                let low = p3(cx, cy, e + c.height);
+                let low = org.at(cx, cy, (e + c.height) as f32);
                 let up = low + Vec3::Z * type_thickness(m, c.slab_type) as f32;
-                out.push(g(Role3::Offset, low, Axis3::Line(Vec3::Z), p3(cx, cy, e)));
+                out.push(g(Role3::Offset, low, Axis3::Line(Vec3::Z), org.at(cx, cy, (e) as f32)));
                 out.push(g(Role3::Thickness, up, Axis3::Line(Vec3::Z), low));
             }
             Cat::Column => {
@@ -613,15 +615,15 @@ impl Provider for Builtin {
                 let zb = elev(m, c.level)? + c.base_offset - z0;
                 let zt = elev(m, c.top_level.unwrap_or(c.level))? + c.top_offset - z0;
                 let top_xy = c.top_at.unwrap_or(c.at);
-                let base = p3(c.at.0, c.at.1, zb);
-                let top = p3(top_xy.0, top_xy.1, zt);
+                let base = org.at(c.at.0, c.at.1, (zb) as f32);
+                let top = org.at(top_xy.0, top_xy.1, (zt) as f32);
                 // bottom and top are offset from the insertion point and the upper end (plan grips sit there)
                 let side = p3(-c.rotation.sin() * 0.3, c.rotation.cos() * 0.3, 0.0);
                 out.push(g(
                     Role3::Top,
                     top + side,
                     Axis3::Line(Vec3::Z),
-                    p3(top_xy.0, top_xy.1, zb) + side,
+                    org.at(top_xy.0, top_xy.1, (zb) as f32) + side,
                 ));
                 out.push(g(
                     Role3::Base,
@@ -633,8 +635,8 @@ impl Provider for Builtin {
             Cat::Beam => {
                 let b = m.beam(id)?;
                 let e = elev(m, b.level)? - z0;
-                let a3 = p3(b.a.0, b.a.1, e + b.a.2);
-                let b3 = p3(b.b.0, b.b.1, e + b.b.2);
+                let a3 = org.at(b.a.0, b.a.1, (e + b.a.2) as f32);
+                let b3 = org.at(b.b.0, b.b.1, (e + b.b.2) as f32);
                 // the dimension is the length from the other end
                 out.push(g(Role3::End3(0), a3, Axis3::Plane(Vec3::Z), b3));
                 out.push(g(Role3::End3(1), b3, Axis3::Plane(Vec3::Z), a3));
@@ -657,8 +659,8 @@ impl Provider for Builtin {
                 let w = wall_spec(m, wall)?;
                 let zb = elev(m, w.level)? + w.base_offset - z0;
                 let (a, b) = opening_ends(m, wall, &w, &o)?;
-                let a = p3(a.x, a.y, zb);
-                let d = (p3(b.x, b.y, zb) - a).normalize_or(Vec3::X);
+                let a = org.at(a.x, a.y, (zb) as f32);
+                let d = (org.at(b.x, b.y, (zb) as f32) - a).normalize_or(Vec3::X);
                 let at = |s: f64, z: f64| a + d * s as f32 + Vec3::Z * z as f32;
                 let mid = o.along + o.width / 2.0;
                 let zc = o.sill + o.height / 2.0;
@@ -692,10 +694,10 @@ impl Provider for Builtin {
                 if let Some(mv) = out.iter().find(
                     |x| matches!(&x.role, Role3::Plan(p) if p.role == crate::grips::Role::Move),
                 ) {
-                    let o = mv.pos;
+                    let at = mv.pos;
                     let e = elev(m, s.level)? - z0;
                     let side = p3(-s.rotation.sin() * 0.3, s.rotation.cos() * 0.3, 0.0);
-                    let pos = o - side;
+                    let pos = at - side;
                     out.push(g(
                         Role3::Elevation,
                         pos,
@@ -709,7 +711,7 @@ impl Provider for Builtin {
         Ok(out)
     }
 
-    fn apply(&self, m: &mut Model, _z0: f64, g: &Grip3, to: Vec3) -> Result<(), Error> {
+    fn apply(&self, m: &mut Model, _o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), Error> {
         let id = g.target.id;
         let v = g.value(to) as f64;
         let d = g.delta(to);
@@ -826,10 +828,11 @@ impl Provider for Builtin {
         }
     }
 
-    fn preview(&self, m: &Model, z0: f64, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+    fn preview(&self, m: &Model, org: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+        let z0 = org.z;
         let lift = |ls: Vec<Vec<V2>>, z: f32| -> Vec<Vec<Vec3>> {
             ls.into_iter()
-                .map(|l| l.into_iter().map(|p| p3(p.x, p.y, 0.0).with_z(z)).collect())
+                .map(|l| l.into_iter().map(|p| org.at(p.x, p.y, z)).collect())
                 .collect()
         };
         let id = g.target.id;
@@ -840,10 +843,10 @@ impl Provider for Builtin {
                 let mut out = lift(crate::grips::preview_of(m, &c), g.pos.z);
                 match &c {
                     crate::grips::Change::Comp(cid, s) => {
-                        out.extend(crate::mep_follow::device_ghosts(m, *cid, s, z0)?)
+                        out.extend(crate::mep_follow::device_ghosts(m, *cid, s, org)?)
                     }
                     crate::grips::Change::Mep(rid, s) => {
-                        out.extend(crate::mep_follow::run_ghosts(m, *rid, s, z0)?)
+                        out.extend(crate::mep_follow::run_ghosts(m, *rid, s, org)?)
                     }
                     _ => {}
                 }
@@ -853,7 +856,7 @@ impl Provider for Builtin {
                 let mut s = m.component(id)?;
                 s.at.2 = g.value(to) as f64;
                 let mut out = vec![vec![g.anchor, to]];
-                out.extend(crate::mep_follow::device_ghosts(m, id, &s, z0)?);
+                out.extend(crate::mep_follow::device_ghosts(m, id, &s, org)?);
                 out
             }
             Role3::Along | Role3::Sill | Role3::Head | Role3::Width => {
@@ -863,23 +866,23 @@ impl Provider for Builtin {
                 let w = wall_spec(m, wall)?;
                 let zb = (elev(m, w.level)? + w.base_offset - z0) as f32;
                 let (a, b) = opening_ends(m, wall, &w, &c)?;
-                let a = p3(a.x, a.y, 0.0).with_z(zb);
-                let dir = (p3(b.x, b.y, 0.0).with_z(zb) - a).normalize_or(Vec3::X);
+                let a = org.at(a.x, a.y, (0.0) as f32).with_z(zb);
+                let dir = (org.at(b.x, b.y, (0.0) as f32).with_z(zb) - a).normalize_or(Vec3::X);
                 let at = |s: f64, z: f64| a + dir * s as f32 + Vec3::Z * z as f32;
-                let (s0, s1, z0o, z1) = (c.along, c.along + c.width, c.sill, c.sill + c.height);
+                let (s0, s1, low, z1) = (c.along, c.along + c.width, c.sill, c.sill + c.height);
                 vec![vec![
-                    at(s0, z0o),
-                    at(s1, z0o),
+                    at(s0, low),
+                    at(s1, low),
                     at(s1, z1),
                     at(s0, z1),
-                    at(s0, z0o),
+                    at(s0, low),
                 ]]
             }
             Role3::Top | Role3::Base if g.target.cat == Cat::Wall => {
                 let w = wall_spec(m, id)?;
                 vec![vec![
-                    p3(w.a.0, w.a.1, 0.0).with_z(to.z),
-                    p3(w.b.0, w.b.1, 0.0).with_z(to.z),
+                    org.at(w.a.0, w.a.1, to.z),
+                    org.at(w.b.0, w.b.1, to.z),
                 ]]
             }
             Role3::Lean => {
@@ -895,8 +898,8 @@ impl Provider for Builtin {
                     let Some((p, n)) = axis_at(&w, bulge, j as f64 / k as f64) else {
                         return Ok(vec![]);
                     };
-                    base.push(p3(p.x, p.y, 0.0).with_z(zb));
-                    top.push(p3(p.x + n.x * s, p.y + n.y * s, 0.0).with_z(g.anchor.z));
+                    base.push(org.at(p.x, p.y, zb));
+                    top.push(org.at(p.x + n.x * s, p.y + n.y * s, g.anchor.z));
                 }
                 base.extend(top.into_iter().rev());
                 base.push(base[0]);
@@ -914,7 +917,7 @@ impl Provider for Builtin {
                 };
                 let mut l: Vec<Vec3> = ring
                     .iter()
-                    .map(|q| p3(q.0, q.1, 0.0).with_z(to.z))
+                    .map(|q| org.at(q.0, q.1, to.z))
                     .collect();
                 if let Some(&f) = l.first() {
                     l.push(f);
@@ -926,7 +929,7 @@ impl Provider for Builtin {
                 let e = (elev(m, b.level)? - z0) as f32;
                 let other = if *k == 0 { b.b } else { b.a };
                 vec![vec![
-                    p3(other.0, other.1, other.2).with_z(e + other.2 as f32),
+                    org.at(other.0, other.1, e + other.2 as f32),
                     to,
                 ]]
             }

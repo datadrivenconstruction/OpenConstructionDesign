@@ -350,6 +350,9 @@ pub(crate) fn build_ifc(
     c: &Arc<Progress>,
 ) -> Result<Built, String> {
     let stat = stat_of(&path).map_err(|e| e.to_string())?;
+    // stops the job before the machine runs out; the current project is not touched
+    let _guard = ddc_io::mem_guard::MemoryGuard::watch(c);
+    check(c)?;
     let cdir = cache::dir();
     if let Some(dir) = &cdir {
         if let Some(h) = source_hash(c, dir, &path, stat) {
@@ -719,6 +722,13 @@ fn failed(a: &mut EditorApp, detail: &str) {
     a.sh.toasts.push(Level::Warning, text, None);
 }
 
+/// The memory guard stopped the job: said in full, and it stays in the log of notices.
+fn starved(a: &mut EditorApp) {
+    let text = a.sh.cat.t("job.memory.stopped").to_string();
+    a.ed.status = Some(text.clone());
+    a.sh.toasts.push(Level::Warning, text, None);
+}
+
 /// Polls the job: gives it back while it runs, otherwise applies the outcome.
 pub fn finish(a: &mut EditorApp, t: Task) -> Option<Task> {
     match t {
@@ -731,6 +741,7 @@ pub fn finish(a: &mut EditorApp, t: Task) -> Option<Task> {
             };
             match r {
                 Poll::Running => return Some(Task::Build(b)),
+                Poll::Cancelled if b.job.ctl.out_of_memory() => starved(a),
                 Poll::Cancelled => status(a, "job.cancelled"),
                 Poll::Failed(e) => failed(a, &e),
                 Poll::Done(built) => crate::project_ui::hand_built(a, built),
@@ -802,6 +813,18 @@ pub fn adopt(a: &mut EditorApp, b: Built) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_open_without_enough_free_memory_stops_before_it_reads() {
+        let p = std::env::temp_dir().join(format!("ddc-starved-{}.ifc", std::process::id()));
+        std::fs::write(&p, "ISO-10303-21;\n").unwrap();
+        let c = Progress::new();
+        // no machine has this much free: the smallest possible budget
+        c.set_memory_floor(u64::MAX);
+        assert!(build_ifc(p.clone(), Arc::default(), &c).is_err());
+        assert!(c.out_of_memory() && c.is_cancelled());
+        let _ = std::fs::remove_file(&p);
+    }
 
     #[test]
     fn stage_lists_end_with_the_preparation() {

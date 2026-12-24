@@ -389,7 +389,7 @@ impl EditorApp {
         else {
             return;
         };
-        let (lvl, key) = match ddc_model::fs::write(&path, self.prefs.mode_layouts.export()) {
+        let (lvl, key) = match ddc_io::fsutil::replace_durably_bytes(&path, self.prefs.mode_layouts.export().as_ref()) {
             Ok(()) => (ddc_ui::notify::Level::Info, "theme.layout.exported"),
             Err(_) => (ddc_ui::notify::Level::Error, "theme.layout.export_failed"),
         };

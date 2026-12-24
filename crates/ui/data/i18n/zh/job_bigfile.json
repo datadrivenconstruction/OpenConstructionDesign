@@ -14,6 +14,7 @@
  "job.redo_reimport": "大型导入不保留重做：请重新导入该文件",
  "job.cancel": "取消",
  "job.cancelled": "已取消，模型未更改",
+ "job.memory.stopped": "导入已停止：可用内存不足。项目未作任何更改。请关闭其他程序后重试。",
  "job.failed": "失败",
  "job.retry": "重试",
  "job.state.failed": "失败",

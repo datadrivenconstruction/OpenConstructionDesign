@@ -599,6 +599,7 @@ pub use clock::{Clock, FIXED_EPOCH_MS};
 pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
+    ifc_guid,
     mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
     WALL_COMPUTED_MARKER, WALL_IS_EXTERNAL_KEY,
 };
@@ -643,6 +644,7 @@ pub use mep::{
 };
 pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
+pub use mep::{MepBlocks, MepExit, MepStand};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
     cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,

@@ -14,6 +14,7 @@
  "job.redo_reimport": "en stor import gemmes ikke til fortryd: importér filen igen",
  "job.cancel": "Annuller",
  "job.cancelled": "Annulleret, model uændret",
+ "job.memory.stopped": "Importen blev stoppet: den ledige hukommelse var ved at løbe tør. Projektet er uændret. Luk andre programmer, og prøv igen.",
  "job.failed": "Mislykkedes",
  "job.retry": "Forsøg igen",
  "job.state.failed": "Mislykkedes",
