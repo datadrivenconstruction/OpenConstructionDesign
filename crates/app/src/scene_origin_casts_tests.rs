@@ -70,7 +70,6 @@ const LEFT: &[(&str, usize)] = &[
     ("render/round.rs", 1),
     ("render/synth.rs", 1),
     ("render/vpack.rs", 1),
-    ("report_shot.rs", 1),
     ("reveal.rs", 3),
     ("section_edit.rs", 3),
     ("section_view.rs", 4),

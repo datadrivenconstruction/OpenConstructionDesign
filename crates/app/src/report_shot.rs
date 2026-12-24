@@ -4,6 +4,7 @@
 //! floor, a 3/4 view from the south-west and a vertical section through the long axis. Each is
 //! the view canvas alone, cropped out of the painted app at exactly the requested size.
 
+use crate::scene_origin::SceneOrigin;
 use crate::editor::{sec, Editor};
 use crate::headless_file::{FileArgs, Loaded};
 use crate::shell::EditorApp;
@@ -484,11 +485,11 @@ fn aim(cam: &mut OrbitCamera, eye: Vec3, target: Vec3) {
 }
 
 /// The 3D camera of a shot: `--camera` or the south-west 3/4 view, turned by `turn` radians.
-fn camera_for(look: &Look, b: &Aabb, aspect: f32, elevation: f64, turn: f32) -> OrbitCamera {
+fn camera_for(look: &Look, b: &Aabb, aspect: f32, origin: SceneOrigin, turn: f32) -> OrbitCamera {
     let mut c = camera_sw(b, aspect);
     if let Some((eye, target)) = look.camera {
-        let scene = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - elevation) as f32);
-        aim(&mut c, scene(eye), target.map_or((b.min + b.max) * 0.5, scene));
+        // the eye and target are in model metres, the bounds in the scene's
+        aim(&mut c, origin.to_scene(eye), target.map_or((b.min + b.max) * 0.5, |t| origin.to_scene(t)));
     }
     c.yaw += turn;
     c
@@ -809,7 +810,7 @@ fn paint_one(
             hide_in_view(app, look);
             app.view.sun = look.sun;
             app.view.sky = look.sky;
-            let elevation = app.ed.elevation;
+            let origin = app.ed.scene_origin();
             // the realistic style already gathers shifted samples over its still frames
             let smooth = match app.view.nav.style {
                 ddc_render::VisualStyle::Realistic => 1,
@@ -824,7 +825,7 @@ fn paint_one(
                         app.view.camera = cam.clone();
                         app.view.camera.yaw += turn;
                     } else if let Some(b) = app.scene.bounds {
-                        app.view.camera = camera_for(look, &b, aspect, elevation, turn);
+                        app.view.camera = camera_for(look, &b, aspect, origin, turn);
                     }
                 });
                 PAPER.with(|p| p.set(None));
@@ -1179,9 +1180,9 @@ mod tests {
         assert_eq!(turn_path(Path::new("o.png"), 7, 2000), Path::new("o_0007.png"));
         let b = Aabb { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(10.0, 10.0, 6.0) };
         let look = Look { camera: Some(([30.0, 5.0, 5.0], Some([5.0, 5.0, 3.0]))), ..Look::default() };
-        let c = camera_for(&look, &b, 1.5, 1.0, 0.0);
+        let c = camera_for(&look, &b, 1.5, SceneOrigin::level(1.0), 0.0);
         assert!((c.eye() - Vec3::new(30.0, 5.0, 4.0)).length() < 1e-3 && (c.target - Vec3::new(5.0, 5.0, 2.0)).length() < 1e-4);
-        let t = camera_for(&look, &b, 1.5, 1.0, 1.0);
+        let t = camera_for(&look, &b, 1.5, SceneOrigin::level(1.0), 1.0);
         assert!((t.yaw - c.yaw - 1.0).abs() < 1e-6 && (t.distance - c.distance).abs() < 1e-6);
     }
 
@@ -1400,5 +1401,21 @@ mod tests {
         let mix = ["Oak A", "Spruce A", "Birch A", "Linden B", "Fir A", "Maple A", "Willow A", "Poplar A", "Cypress A", "Elm B"];
         let park: Vec<(&str, f64, f64)> = (0..200).map(|k| (mix[(k * 7 + k / 10) % mix.len()], (k % 20) as f64 * 7.0, (k / 20) as f64 * 7.0)).collect();
         shoot("park_200", &park);
+    }
+
+    /// `--camera` is in model metres: on a model 500 km away it gives the camera of the near one.
+    #[test]
+    fn the_camera_flag_is_taken_about_the_scene_origin() {
+        let far = SceneOrigin { x: 500_000.0, y: 5_800_000.0, z: 3.0 };
+        let b = Aabb { min: Vec3::ZERO, max: Vec3::new(10.0, 8.0, 3.0) };
+        let cam = |o: SceneOrigin| {
+            let look = Look {
+                camera: Some(([o.x + 20.0, o.y - 20.0, o.z + 10.0], Some([o.x + 5.0, o.y + 4.0, o.z + 1.0]))),
+                ..Look::default()
+            };
+            camera_for(&look, &b, 1.5, o, 0.0)
+        };
+        let (near, far) = (cam(SceneOrigin::level(3.0)), cam(far));
+        assert_eq!((near.target, near.yaw, near.pitch, near.distance), (far.target, far.yaw, far.pitch, far.distance));
     }
 }
