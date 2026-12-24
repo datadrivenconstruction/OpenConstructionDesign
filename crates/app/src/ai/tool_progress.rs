@@ -157,7 +157,7 @@ pub fn time_box(tok: &ddc_geom::cancel::Token, after: Duration) -> Option<TimeBo
         move || {
             if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(after) {
                 f.store(true, std::sync::atomic::Ordering::Relaxed);
-                t.cancel();
+                t.expire();
             }
         },
         |_| {},
@@ -168,10 +168,13 @@ pub fn time_box(tok: &ddc_geom::cancel::Token, after: Duration) -> Option<TimeBo
 
 /// What the model is told when the time box stopped a call; plants point at the Tree family.
 pub fn time_box_text(tool: &str) -> String {
+    let split = match tool {
+        "connect_members" => "Call it in parts: one `level` at a time, or a list of `members`.".to_string(),
+        _ => format!("Split the work into smaller calls with simpler shapes. {PLANT_HINT}"),
+    };
     format!(
         "{tool} was stopped after {} minutes on this computer: the step is too heavy (too many or too \
-         detailed solids). Nothing of this call is in the draft; the draft before it is kept. Split the \
-         work into smaller calls with simpler shapes. {PLANT_HINT}",
+         detailed solids). Nothing of this call is in the draft; the draft before it is kept. {split}",
         time_of(tool).as_secs() / 60
     )
 }

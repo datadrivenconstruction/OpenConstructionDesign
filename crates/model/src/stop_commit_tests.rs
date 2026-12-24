@@ -117,3 +117,70 @@ fn a_stop_leaves_the_apply_whole_or_not_at_all() {
 fn a_stop_leaves_replace_type_whole_or_not_at_all() {
     stopped_anywhere(replace);
 }
+
+/// The time of the step runs out at each poll point in turn: a step that commits is whole.
+fn expired_anywhere(run: fn(&mut Case) -> Result<(), Error>) {
+    let (mut a, mut b) = (case(), case());
+    run(&mut a).unwrap();
+    run(&mut b).unwrap();
+    let (full, again) = (dump(&a.m), dump(&b.m));
+    let fixed: Vec<&String> = full.keys().filter(|k| full.get(*k) == again.get(*k)).collect();
+    let mut kept = 0;
+    let mut c = case();
+    for n in 1..100_000 {
+        let before = dump(&c.m);
+        let tok = cancel::Token::new();
+        cancel::expire_at(Some(cancel::checks() + n));
+        let r = cancel::scope(&tok, || run(&mut c));
+        let done = !cancel::trip_pending();
+        cancel::trip_at(None);
+        let now = dump(&c.m);
+        match r {
+            Err(e) => assert!(now == before, "time out at check {n} ({e}) left a part of the step"),
+            Ok(()) => {
+                for t in &fixed {
+                    assert_eq!(now.get(*t), full.get(*t), "time out at check {n} was committed: {t}");
+                }
+                if !done {
+                    assert!(kept > 0, "a whole result was thrown away for its time alone");
+                    return;
+                }
+                kept += 1;
+                c = case();
+            }
+        }
+    }
+    panic!("the step never ran to its end");
+}
+
+#[test]
+fn a_time_out_keeps_a_whole_apply() {
+    expired_anywhere(apply);
+}
+
+#[test]
+fn a_time_out_keeps_a_whole_replace_type() {
+    expired_anywhere(replace);
+}
+
+#[test]
+fn after_a_time_out_a_cancel_or_a_heard_stop_still_takes_the_step_back() {
+    let turn = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    for way in ["cancel", "turn", "heard"] {
+        let mut c = case();
+        let before = dump(&c.m);
+        let tok = cancel::Token::new();
+        let tok = if way == "turn" { tok.following(turn.clone()) } else { tok };
+        tok.expire();
+        if way == "cancel" {
+            tok.cancel();
+        }
+        let r = cancel::scope(&tok, || {
+            if way == "heard" {
+                assert!(cancel::requested());
+            }
+            replace(&mut c)
+        });
+        assert!(r.is_err() && dump(&c.m) == before, "{way}: {r:?}");
+    }
+}

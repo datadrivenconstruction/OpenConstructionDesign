@@ -146,3 +146,28 @@ fn a_curtain_wall_takes_a_frame_material() {
     let id = *r.core.plan.slots.values().next().unwrap();
     assert_eq!(r.core.ed.model.curtain_frame_material(id).unwrap().as_deref(), Some("White Paint"));
 }
+
+#[test]
+fn a_tool_call_out_of_time_is_whole_in_the_draft_or_not_there() {
+    use ddc_geom::cancel;
+    let (mut kept, mut back) = (0, 0);
+    for n in 1..100_000 {
+        let mut r = run("time_out");
+        cancel::expire_at(Some(cancel::checks() + n));
+        let o = r.call("create_elements", &json!({"title": "t", "cat": "wall", "items": [{"a": [0, 0], "b": [6, 0]}]}));
+        let done = !cancel::trip_pending();
+        cancel::trip_at(None);
+        let items = r.core_mut().plan.items.len();
+        if o.is_error {
+            assert!(items == 0 && o.text.contains("was stopped after"), "check {n}: {items} {}", o.text);
+            back += 1;
+        } else {
+            assert_eq!(items, 1, "check {n}: {}", o.text);
+            if !done {
+                break;
+            }
+            kept += 1;
+        }
+    }
+    assert!(kept > 0 && back > 0, "kept {kept}, taken back {back}");
+}

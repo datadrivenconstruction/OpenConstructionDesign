@@ -21,6 +21,8 @@ pub struct Token {
     end: Option<Instant>,
     /// Some work under the token was told to stop, so its result may be partial.
     heard: Arc<AtomicBool>,
+    /// The flag was set by the clock alone: a whole result made in the meantime may still be kept.
+    late: Arc<AtomicBool>,
     meter: Option<Arc<Meter>>,
 }
 
@@ -84,20 +86,41 @@ impl Token {
     }
 
     pub fn cancel(&self) {
+        self.late.store(false, Ordering::Relaxed);
         self.flag.store(true, Ordering::Relaxed);
+    }
+
+    /// The time of the work ran out. It stops like [`Token::cancel`], but a commit of work that
+    /// never met the stop is still made ([`before_commit`]).
+    pub fn expire(&self) {
+        if !self.flag.load(Ordering::Relaxed) {
+            self.late.store(true, Ordering::Relaxed);
+        }
+        self.flag.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether a change must not be committed: the result may be partial, or someone asked.
+    fn refuses_commit(&self) -> bool {
+        self.is_cancelled()
+            && (self.heard()
+                || !self.late.load(Ordering::Relaxed)
+                || self.over_work()
+                || self.also.iter().any(|f| f.load(Ordering::Relaxed)))
     }
 
     pub fn is_cancelled(&self) -> bool {
         if self.flag.load(Ordering::Relaxed) {
             return true;
         }
-        let over = self.over_work()
-            || self.also.iter().any(|f| f.load(Ordering::Relaxed))
-            || self.end.is_some_and(|at| Instant::now() >= at);
-        if over {
+        if self.over_work() || self.also.iter().any(|f| f.load(Ordering::Relaxed)) {
             self.cancel();
+            return true;
         }
-        over
+        let late = self.end.is_some_and(|at| Instant::now() >= at);
+        if late {
+            self.expire();
+        }
+        late
     }
 }
 
@@ -109,6 +132,8 @@ thread_local! {
     static COMMITS: Cell<u64> = const { Cell::new(0) };
     /// Test hook: the scope cancels itself on this check number.
     static TRIP_AT: Cell<Option<u64>> = const { Cell::new(None) };
+    /// The trip is the clock running out, not a cancel.
+    static TRIP_LATE: Cell<bool> = const { Cell::new(false) };
 }
 
 type Listener = std::rc::Rc<dyn Fn(&'static str, usize, usize)>;
@@ -185,6 +210,11 @@ pub fn charge(n: usize) {
 
 /// Whether the work running on this thread should stop.
 pub fn requested() -> bool {
+    poll(Token::is_cancelled)
+}
+
+/// One counted look at this thread's token; `true` from `stops` is remembered as heard.
+fn poll(stops: fn(&Token) -> bool) -> bool {
     let n = CHECKS.with(|c| {
         let n = c.get() + 1;
         c.set(n);
@@ -195,9 +225,13 @@ pub fn requested() -> bool {
         let Some(t) = c.as_ref() else { return false };
         if TRIP_AT.with(|a| a.get()).is_some_and(|at| n >= at) {
             TRIP_AT.with(|a| a.set(None));
-            t.cancel();
+            if TRIP_LATE.with(|a| a.get()) {
+                t.expire();
+            } else {
+                t.cancel();
+            }
         }
-        let stop = t.is_cancelled();
+        let stop = stops(t);
         if stop {
             t.heard.store(true, Ordering::Relaxed);
         }
@@ -248,7 +282,7 @@ pub fn checks() -> u64 {
 /// [`requested`] asked right before a model change is committed: no kernel work led to it.
 pub fn before_commit() -> bool {
     COMMITS.with(|c| c.set(c.get() + 1));
-    requested()
+    poll(Token::refuses_commit)
 }
 
 /// Checks of [`before_commit`] on this thread so far; [`checks`] counts them too.
@@ -259,7 +293,19 @@ pub fn commit_checks() -> u64 {
 /// Test hook: the token of the scope on this thread trips once, at the first check under a scope
 /// from number `n` on (counted by [`checks`]), so a test can stop the work at any point without sleeps. `None` clears it.
 pub fn trip_at(n: Option<u64>) {
+    TRIP_LATE.with(|a| a.set(false));
     TRIP_AT.with(|a| a.set(n));
+}
+
+/// Test hook: like [`trip_at`], but the time of the token runs out at that check.
+pub fn expire_at(n: Option<u64>) {
+    trip_at(n);
+    TRIP_LATE.with(|a| a.set(true));
+}
+
+/// Test hook: a trip is set and has not happened yet.
+pub fn trip_pending() -> bool {
+    TRIP_AT.with(|a| a.get()).is_some()
 }
 
 #[cfg(test)]
