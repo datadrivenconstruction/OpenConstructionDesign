@@ -1495,6 +1495,7 @@ impl Edit3d {
                             self.body = Some(BodyDrag { press: p, live: false });
                             self.typing = None;
                         }
+                        // from an element that is not selected the drag frames as from empty space
                         None => self.drag = Some(Drag3::Box { from: p }),
                     }
                 }

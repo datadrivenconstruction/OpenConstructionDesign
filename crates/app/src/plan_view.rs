@@ -1677,7 +1677,10 @@ impl PlanView {
         // while dimensioning, the selection's handles and temporary values only cover the references
         if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
-            crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
+            // the locks are in the bar over the selection while it stands
+            if !crate::shell::ui_mode::bar_stands(ui.ctx()) {
+                crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
+            }
         }
         // draft
         for o in ed.preview_plan() {

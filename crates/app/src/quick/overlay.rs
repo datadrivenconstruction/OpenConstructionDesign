@@ -86,11 +86,8 @@ pub fn recent_bar(
         .into_iter()
         .filter(|i| app.sh.reg.get(i).is_some())
         .collect();
-    // what is selected is worked on now: the strip never lies over it
-    let size_id = egui::Id::new("ddc.quick.bar.size");
-    let over = ctx.data(|d| d.get_temp::<egui::Rect>(size_id)).is_some_and(|last| {
-        !hold && !app.ed.selection.is_empty() && app.selection_screen().is_some_and(|s| s.intersects(last))
-    });
+    // what is selected is worked on now: the strip stays off the drawing until Esc
+    let over = !hold && !app.ed.selection.is_empty();
     let show = wanted && super::idle(app) && !ids.is_empty() && !over;
     let fade = ctx.animate_bool_with_time(
         egui::Id::new("ddc.quick.bar.fade"),
@@ -194,7 +191,6 @@ pub fn recent_bar(
                 });
         });
     app.sbar.recent.rect = Some(out.response.rect);
-    ctx.data_mut(|d| d.insert_temp(size_id, out.response.rect));
 }
 
 /// Width `paint_keycaps` takes for `keys`.

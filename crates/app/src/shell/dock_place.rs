@@ -195,9 +195,13 @@ pub struct Moved {
 
 /// The grip of a panel's header. Drag it to an edge (the zones light up), the middle floats the
 /// panel; a click opens the same choices as a list, for the keyboard too.
-pub fn grip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, icons: &mut ddc_ui::icons::IconCache, cur: Spot) -> Option<Moved> {
+/// `word`: the button says it where the head has room, else it is the icon.
+pub fn grip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, icons: &mut ddc_ui::icons::IconCache, cur: Spot, word: Option<&str>) -> Option<Moved> {
     let tip = cat.t("dock.move.tip");
-    let r = widgets::icon_button(ui, icons, th, "dock-side", false, &tip);
+    let r = match word {
+        Some(w) => widgets::Button::quiet(w).small().tooltip(&tip, "").show(ui, th),
+        None => widgets::icon_button(ui, icons, th, "dock-side", false, &tip),
+    };
     let drag = ui.interact(r.rect, r.id.with("drag"), Sense::drag());
     let ctx = ui.ctx().clone();
     let mut out = None;
