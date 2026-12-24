@@ -507,6 +507,7 @@ impl Model {
             sets.push((load_walls_at(db, l, e, tol, Some(z - e))?, z - e));
         }
         let mut prims = vec![];
+        let own_symbol = self.own_symbol_openings(spec.level)?;
         // an area plan: the rooms filled by their DIN 277 category, under everything else
         if self.is_area_plan(spec.level)? {
             for r in self.area_rooms(Some(spec.level))? {
@@ -703,7 +704,7 @@ impl Model {
                     None => w.at(t, f),
                 };
                 match o.kind.as_str() {
-                    "door" => {
+                    "door" if !own_symbol.contains(&o.id) => {
                         let (th, tf) = if o.hinge {
                             (o.along + o.width, o.along)
                         } else {

@@ -513,7 +513,7 @@ fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
 
 /// Parsed family definitions by their text. The text alone decides the result, so an entry never
 /// goes stale; the store is emptied when it holds too much text.
-fn parsed(def: String) -> Result<Arc<Family>, Error> {
+pub(crate) fn parsed(def: String) -> Result<Arc<Family>, Error> {
     const MOST: usize = 16 << 20;
     static FAMS: Mutex<Option<(HashMap<String, Arc<Family>>, usize)>> = Mutex::new(None);
     if let Some((all, _)) = &*FAMS.lock().unwrap_or_else(|e| e.into_inner()) {

@@ -346,6 +346,8 @@ pub struct Editor {
     /// Openings whose fill is a linked component (opening to component): plan and 3D draw the
     /// component alone.
     pub opening_filled: HashMap<i64, i64>,
+    /// Filled openings shown in plan by their component alone.
+    pub own_symbol: std::collections::HashSet<i64>,
     /// The same the other way: component to the opening it fills.
     pub fills: HashMap<i64, i64>,
     /// Detail rules of the model's project: door and window types, railings, roof edges.
@@ -616,6 +618,7 @@ impl Editor {
             selection: vec![],
             openings: vec![],
             opening_filled: Default::default(),
+            own_symbol: Default::default(),
             fills: Default::default(),
             detail: Default::default(),
             opening_mode: false,
@@ -857,6 +860,7 @@ impl Editor {
         drop(st);
         self.fills = filled.iter().map(|(o, c)| (*c, *o)).collect();
         self.opening_filled = filled;
+        self.own_symbol = self.model.own_symbol_openings(self.level)?;
         self.detail = opening_fill::rules(&self.model);
         // the drawing type is an index: keep it on the same type if the list shifted
         let cur = self.types.get(self.current_type).map(|t| t.id);
@@ -994,7 +998,7 @@ impl Editor {
     pub fn opening_symbols(&self) -> Vec<(i64, Symbol)> {
         self.openings
             .iter()
-            .filter(|o| !self.opening_filled.contains_key(&o.id))
+            .filter(|o| !self.own_symbol.contains(&o.id))
             .filter_map(|o| {
                 let h = self.host_of(o.wall)?;
                 let along = match &self.drag {

@@ -9,6 +9,7 @@
 use ddc_geom::component::gen::{door, window, DoorKind, WindowKind};
 use ddc_geom::component::{Category, Family, Hosting, Value};
 use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::HashSet;
 
 use crate::components::{
     check_instances, checked, family_in, family_into, insert, type_into, type_of, CompHost, CompSpec,
@@ -219,6 +220,28 @@ pub(crate) fn write_swing(db: &Connection, opening: i64, s: Swing) -> Result<(us
     let inv = Inv::default().restore(db, "comp", "id", comp)?;
     turn_fill(db, comp, hinge != s.hinge, side != s.side)?;
     Ok((n, inv))
+}
+
+impl Model {
+    /// Filled openings whose component on `level` shows them in plan: no generic opening symbol
+    /// in any drawing. Only a swinging door whose family has neither symbols nor joints keeps it.
+    pub fn own_symbol_openings(&self, level: i64) -> Result<HashSet<i64>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT l.opening, f.def FROM opening_comp l JOIN comp c ON c.id=l.comp \
+             JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
+             WHERE c.level=?1 AND c.host_ceiling IS NULL",
+        )?;
+        let rows: Vec<(i64, String)> = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let mut out = HashSet::new();
+        for (opening, def) in rows {
+            let f = crate::components::parsed(def)?;
+            let swings = matches!(f.ifc.1.as_str(), "" | "DOOR" | "NOTDEFINED" | "USERDEFINED") || f.ifc.1.contains("SWING");
+            if !(f.category.name() == "door" && f.symbols.is_empty() && !f.has_joints() && swings) {
+                out.insert(opening);
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// Inserts the opening row, its component and their link (inside an operation); the opening
