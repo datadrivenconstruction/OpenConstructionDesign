@@ -451,7 +451,7 @@ fn models(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>, sh
                 let old = stored.get(&key).cloned().unwrap_or_default();
                 ui.horizontal(|ui| {
                     let mut on = link.is_none_or(|l| l.visible);
-                    let r = ui.add_enabled(link.is_some(), egui::Checkbox::new(&mut on, name));
+                    let r = ui.add_enabled(link.is_some(), egui::Checkbox::new(&mut on, name)).why_off("locked");
                     if let Some(l) = link.filter(|_| r.changed()) {
                         shown.push(ddc_model::links::Link { visible: on, ..l.clone() });
                     }
@@ -801,11 +801,8 @@ fn body(
             [&mut w.assignee, &mut w.comment],
         );
         let changed = w.assignee.trim() != c.assignee || !w.comment.trim().is_empty();
-        if ui
-            .add_enabled_ui(changed, |ui| kit::secondary_button(ui, t("clash.save")))
-            .inner
-            .clicked()
-        {
+        let save = crate::off_why::gate(ui, changed, "unchanged", |ui| kit::secondary_button(ui, t("clash.save")));
+        if save.inner.clicked() {
             cmds.push(Cmd::Review {
                 test: w.test.clone(),
                 pairs,

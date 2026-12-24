@@ -179,7 +179,7 @@ pub(crate) const KEEPS: &[&str] = &[
     "calc_lock", "calc_settings", "datum_extent", "draw_arc", "draw_block", "draw_delete",
     "draw_import_dxf", "draw_import_pdf", "draw_insert", "draw_layer", "draw_layer_color",
     "draw_lines", "draw_mtext", "draw_polyline", "draw_style", "draw_text", "phase_rename",
-    "prop_set", "sheet_issue_revision", "sheet_schedule_split", "sheet_viewport_detail",
+    "prop_set", "sheet_issue_revision", "sheet_schedule_key", "sheet_schedule_split", "sheet_viewport_detail",
     "view_def_add", "view_def_delete", "view_def_update",
 ];
 
