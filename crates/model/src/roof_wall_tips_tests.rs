@@ -107,3 +107,79 @@ fn the_check_names_a_wall_that_rises_above_its_roof() {
         assert!(found[0].message.contains("above roof"), "{}", found[0].message);
     }
 }
+
+/// What an outside agent builds for a dormer: its own small walls under its own roof. Gable,
+/// shed and hip, thick and layered walls, ends meeting at oblique corners.
+#[test]
+fn dormer_walls_under_their_own_roof_do_not_pierce_it() {
+    // narrower at the back: no corner is square
+    const DORMER: [(f64, f64); 4] = [(0.0, 0.0), (2.4, 0.0), (2.1, 1.8), (0.3, 1.8)];
+    let mut bad = vec![];
+    for (form, sloped) in [
+        ("gable", [false, true, false, true]),
+        ("shed", [true, false, false, false]),
+        ("hip", [true, true, true, true]),
+    ] {
+        for (slope, overhang) in [(30.0, 0.0), (30.0, 0.25), (50.0, 0.0), (50.0, 0.25)] {
+            for layers in [&[0.38][..], &[0.12, 0.2, 0.06][..]] {
+                let thickness: f64 = layers.iter().sum();
+                let mut m = Model::open(":memory:").unwrap();
+                let level = m.add_level("L0", ELEVATION).unwrap();
+                let layer = |t: f64| LayerSpec { material: "M".into(), thickness: t };
+                let slab_type = m.add_slab_type("Roof", &[layer(0.16)]).unwrap();
+                let wall_type = m.add_wall_type("W", &layers.iter().map(|&t| layer(t)).collect::<Vec<_>>()).unwrap();
+                let ends = |i: usize| (DORMER[i], DORMER[(i + 1) % DORMER.len()]);
+                let walls: Vec<i64> = (0..DORMER.len())
+                    .map(|i| {
+                        let (a, b) = ends(i);
+                        m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 1.2, wall_type, offset0: None }).unwrap()
+                    })
+                    .collect();
+                let slopes = sloped.iter().map(|&on| on.then_some(slope)).collect();
+                let kind = RoofKind::Footprint { ring: DORMER.to_vec(), slopes, mansard: None };
+                let roof = m.add_roof(&RoofSpec { level, slab_type, offset: 1.2, overhang, fascia: 0.0, kind }).unwrap();
+                for &w in &walls {
+                    m.attach_wall_top(w, roof).unwrap();
+                }
+                let g = m.roof_geometry(roof).unwrap();
+                let profiles: Vec<Vec<(f64, f64)>> =
+                    walls.iter().map(|&w| m.wall_top_profile(w).unwrap().unwrap_or_else(|| vec![(0.0, 1.2), (3.0, 1.2)])).collect();
+                let strips: Vec<Strip> = (0..DORMER.len())
+                    .map(|i| {
+                        let (a, b) = ends(i);
+                        let height = profiles[i].iter().fold(0.0, |h, p| p.1.max(h));
+                        let parts = layers.iter().map(|&t| Layer::new(t)).collect();
+                        Strip { a: v2(a.0, a.1), b: v2(b.0, b.1), layers: parts, offset0: -thickness / 2.0, base: ELEVATION, height }
+                    })
+                    .collect();
+                let tol = Tol::default();
+                let joined = join(&strips, tol).unwrap();
+                let fps: Vec<_> = strips.iter().enumerate().map(|(i, s)| layer_footprints(s, &joined.pieces[i], i, tol).unwrap()).collect();
+                // a window in the front wall, so its bodies are cut ones
+                let ops: Vec<Vec<Opening>> = (0..DORMER.len())
+                    .map(|i| if i == 0 { vec![Opening { along: 0.8, width: 0.8, sill: 0.3, height: 0.6 }] } else { vec![] })
+                    .collect();
+                let cut = cut_walls(&strips, &fps, &ops, &[], &[], tol);
+                for (i, s) in strips.iter().enumerate() {
+                    let (mut own, mut over) = (0.0f64, 0.0f64);
+                    for body in cut.walls[i].iter().flatten() {
+                        let mut mesh = body.as_ref().unwrap().mesh.clone();
+                        ddc_geom::top::apply(&mut mesh, s.a, s.dir(), s.base, s.height, &profiles[i]);
+                        for &v in mesh.triangles.iter().flatten() {
+                            let p = mesh.positions[v as usize];
+                            let at = v2(p.x, p.y);
+                            own = own.max(p.z - s.base - ddc_geom::top::height_at(&profiles[i], (at - s.a).dot(s.dir())));
+                            if let Some(z) = g.surface_at(at) {
+                                over = over.max(p.z - z);
+                            }
+                        }
+                    }
+                    if own > 1e-6 || over > 0.02 {
+                        bad.push((form, slope, overhang, layers.len(), i, own, over));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "(form, slope, overhang, layers, wall, above its top, above the roof): {bad:?}");
+}
