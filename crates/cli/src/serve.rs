@@ -195,18 +195,43 @@ fn token(a: &ServeArgs) -> Result<Secret, String> {
 
 /// No window here: a call waits while the unsaved work of a large model is copied, so it gets
 /// its whole time to be picked up.
-fn limits() -> McpLimits {
+pub(crate) fn limits() -> McpLimits {
     let d = McpLimits::default();
     McpLimits { pickup_wait: d.call_wait, ..d }
+}
+
+/// The answer to a JSON-RPC request written to stdin: an MCP client started the HTTP server.
+fn wrong_server(line: &[u8]) -> Option<serde_json::Value> {
+    let v: serde_json::Value = serde_json::from_slice(line).ok()?;
+    v.get("jsonrpc")?;
+    let id = v.get("id")?;
+    let message = "`ddc tool serve` speaks MCP over HTTP, not over stdin: give the client the command `ddc mcp stdio` (add --out house.ddc to work without the editor window)";
+    eprintln!("ddc tool serve: {message}");
+    Some(json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32600, "message": message}}))
 }
 
 fn stdin_closed() -> Arc<AtomicBool> {
     let flag = Arc::new(AtomicBool::new(false));
     let f = flag.clone();
     let _ = std::thread::Builder::new().name("serve-stdin".into()).spawn(move || {
-        let mut buf = [0u8; 256];
+        let mut buf = [0u8; 4096];
         let mut input = std::io::stdin();
-        while matches!(input.read(&mut buf), Ok(n) if n > 0) {}
+        // the first line, kept to tell a client that speaks MCP here that this is not its server
+        let mut first = Some(Vec::new());
+        while let Ok(n @ 1..) = input.read(&mut buf) {
+            let Some(line) = &mut first else { continue };
+            line.extend_from_slice(&buf[..n]);
+            if let Some(end) = line.iter().position(|b| *b == b'\n') {
+                if let Some(reply) = wrong_server(&line[..end]) {
+                    let mut out = std::io::stdout();
+                    let _ = writeln!(out, "{reply}");
+                    let _ = out.flush();
+                }
+                first = None;
+            } else if line.len() > 1 << 16 {
+                first = None;
+            }
+        }
         f.store(true, Ordering::SeqCst);
     });
     flag

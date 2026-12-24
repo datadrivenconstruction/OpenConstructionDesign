@@ -31,6 +31,8 @@ pub mod site;
 #[cfg(feature = "ai")]
 pub mod mcp;
 #[cfg(feature = "ai")]
+mod local;
+#[cfg(feature = "ai")]
 pub mod render;
 #[cfg(feature = "ai")]
 pub mod serve;
@@ -202,6 +204,9 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       (build with --features ai) The editor's MCP server over stdin and stdout for an AI client
       that starts a program: reads the current token itself and answers at once, also while the
       editor is closed.
+  ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--core | --compact]
+      (build with --features ai) The same tools with no editor, on a copy of the project; changes
+      are saved to --out or <project>-agent.ddc, never over an existing file.
 
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
          [--budget-usd N] [--max-tokens N] [--max-time-s N] [--auto-continue N] [--ai-unlimited]
