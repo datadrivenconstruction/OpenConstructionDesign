@@ -257,9 +257,10 @@ fn probe_edge_short() {
     let mut cam = OrbitCamera::default();
     cam.fit(&s.bounds.unwrap(), 2.0);
     let pixel = 2.0 * cam.distance * (cam.fov_y * 0.5).tan() / 128.0;
-    let variants: [(&str, bool, f32); 7] =
-        [("base", false, 0.0), ("soft", true, 0.0), ("drop0.1", true, 0.1), ("drop0.25", true, 0.25), ("drop0.5", true, 0.5), ("drop1.0", true, 1.0), ("exact", true, 0.0)];
-    let mut ms = [f64::MAX; 7];
+    let variants: [(&str, bool, f32); 6] =
+        [("base", false, 0.0), ("soft", true, 0.0), ("drop1.0", true, 1.0), ("drop8", true, 8.0), ("drop_all", true, 1e9), ("exact", true, 0.0)];
+    let mut ms = [f64::MAX; 6];
+    eprintln!("PROBE short: {} meshes, {} instanced groups with {} placements", s.meshes.len(), s.instanced.len(), s.instanced.iter().map(|g| g.inst.len()).sum::<usize>());
     let mut pics: Vec<Vec<u8>> = vec![];
     for round in 0..3 {
         for (n, (name, lines, k)) in variants.iter().enumerate() {
@@ -274,7 +275,13 @@ fn probe_edge_short() {
             for _ in 0..4 {
                 p = v.frame(std::slice::from_ref(&cam)).remove(0);
             }
-            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 250.0);
+            crate::chunks::PROBE_PRIMS.store(0, std::sync::atomic::Ordering::Relaxed);
+            v.frame(std::slice::from_ref(&cam));
+            if round == 0 {
+                use std::sync::atomic::Ordering::Relaxed;
+                eprintln!("PROBE short {name}: {} edge lines drawn in a frame, {} grid lines", crate::chunks::PROBE_PRIMS.load(Relaxed), crate::chunks::PROBE_GRID.load(Relaxed));
+            }
+            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 200.0);
             if round == 0 {
                 std::fs::write(out.join(format!("synth_{name}.rgba")), &p).unwrap();
                 pics.push(p.clone());

@@ -2718,6 +2718,7 @@ impl Chunks {
     pub fn draw_grid(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         let Some((g, _)) = self.grid.as_ref() else { return 0 };
         pass.set_vertex_buffer(1, g.rows.slice(..));
+        PROBE_GRID.store(u64::from(g.lines.count / 2) * u64::from(g.rows_n), std::sync::atomic::Ordering::Relaxed);
         g.lines.draw(pass, 0..g.rows_n)
     }
 
@@ -2734,10 +2735,12 @@ impl Chunks {
             match (&c.gpu, &d.level) {
                 (Some(Gpu::Meshes(g)), _) if g.lines.count > 0 => {
                     pass.set_vertex_buffer(1, g.rows.slice(..));
+                    PROBE_PRIMS.fetch_add(u64::from(g.lines.count / 2) * u64::from(g.rows_n), std::sync::atomic::Ordering::Relaxed);
                     n += g.lines.draw(pass, 0..g.rows_n);
                 }
                 (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
                     pass.set_vertex_buffer(1, b.slice(..));
+                    PROBE_PRIMS.fetch_add(u64::from(l.lines.count / 2) * u64::from(*k), std::sync::atomic::Ordering::Relaxed);
                     n += l.lines.draw(pass, 0..*k);
                 }
                 _ => {}
@@ -3385,3 +3388,6 @@ mod crease_tests {
         assert!(is_crease(&[side_a, Vec3::Z, cap_a, cap_b]), "a real corner beside the joint");
     }
 }
+
+pub static PROBE_PRIMS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static PROBE_GRID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
