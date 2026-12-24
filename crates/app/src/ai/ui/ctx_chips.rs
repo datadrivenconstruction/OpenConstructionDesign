@@ -231,6 +231,14 @@ pub fn strip(
     let list = chips(cx.view3d, level, &counts(sel), st.ctx_off, st.use_selection);
     let cap = ui.available_width();
     let mut ev = None;
+    if let Some(only) = st.scope.as_ref().map(|k| crate::ai::edit_scope::names(k)) {
+        let text = ddc_ui::rtl::display(&cx.cat.t("ai.sel_edit.only").replace("{only}", &only)).into_owned();
+        let label = format!("{text}  \u{00d7}");
+        let tip = cx.cat.t("ai.sel_edit.only_tip");
+        if ddc_ui::widgets::Button::secondary(&label).small().tooltip(&tip, "").show(ui, cx.th).clicked() {
+            st.scope = None;
+        }
+    }
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::splat(space::XS);
         for c in &list {

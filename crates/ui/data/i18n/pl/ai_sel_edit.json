@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Zmień słowami: {only}",
+ "ai.sel_edit.hint": "np. otwieraj na korytarz",
+ "ai.sel_edit.send": "Zmień",
+ "ai.sel_edit.cancel": "Anuluj",
+ "ai.sel_edit.no_key": "Najpierw podłącz model AI",
+ "ai.sel_edit.connect": "Podłącz",
+ "ai.sel_edit.busy": "Asystent jeszcze pracuje",
+ "ai.sel_edit.only": "Tylko: {only}",
+ "ai.sel_edit.only_tip": "Asystent zmienia tylko te elementy. Kliknij, aby znieść ograniczenie.",
+ "ai.sel_edit.refused": "Bez zmian: ta edycja jest ograniczona do {only}."
+}

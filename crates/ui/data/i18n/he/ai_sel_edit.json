@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "שינוי במילים: {only}",
+ "ai.sel_edit.hint": "למשל: להיפתח אל המסדרון",
+ "ai.sel_edit.send": "שינוי",
+ "ai.sel_edit.cancel": "ביטול",
+ "ai.sel_edit.no_key": "יש לחבר תחילה מודל בינה מלאכותית",
+ "ai.sel_edit.connect": "חיבור",
+ "ai.sel_edit.busy": "העוזר עדיין עובד",
+ "ai.sel_edit.only": "רק: {only}",
+ "ai.sel_edit.only_tip": "העוזר משנה רק את הרכיבים האלה. לחצו להסרת ההגבלה.",
+ "ai.sel_edit.refused": "לא שונה: העריכה מוגבלת אל {only}."
+}

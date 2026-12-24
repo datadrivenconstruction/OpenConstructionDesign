@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Modifier avec des mots : {only}",
+ "ai.sel_edit.hint": "p. ex. ouvrir vers le couloir",
+ "ai.sel_edit.send": "Modifier",
+ "ai.sel_edit.cancel": "Annuler",
+ "ai.sel_edit.no_key": "Connectez d’abord un modèle d’IA",
+ "ai.sel_edit.connect": "Connecter",
+ "ai.sel_edit.busy": "L’assistant travaille encore",
+ "ai.sel_edit.only": "Uniquement : {only}",
+ "ai.sel_edit.only_tip": "L’assistant ne modifie que ces éléments. Cliquez pour lever la limite.",
+ "ai.sel_edit.refused": "Inchangé : cette modification est limitée à {only}."
+}

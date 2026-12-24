@@ -277,6 +277,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
     }
     hud::ui(app, ctx, area, fire);
     menu::ui(app, ctx, fire);
+    crate::ai::ui::edit_words_ui(app, ctx);
     if app.quick.hist_open {
         hist_win::ui(app, ctx);
     }

@@ -768,7 +768,12 @@ impl EditorApp {
                 self.sh.ribbon.blocked_reason(&self.sh.reg, id).map_or_else(|| tr("click.off", &[]), str::to_string)
             };
             if btn_reason(ui, self, r, egui::Id::new(("ctxbar", id.as_str())), &icon, &label, &keys, en, &why) {
-                *out = Some(id.clone());
+                // the bar's assistant button changes the selection with words
+                if id == widgets::ribbon::ASK_AI_CMD {
+                    crate::ai::ui::edit_words_open(self, r.left_bottom());
+                } else {
+                    *out = Some(id.clone());
+                }
             }
         }
         if flips {
