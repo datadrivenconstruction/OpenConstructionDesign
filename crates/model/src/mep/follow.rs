@@ -122,7 +122,7 @@ impl Model {
             }
             return Ok(s.clone());
         }
-        let s = self.run_now(id)?;
+        let s = read_run(&self.db, id)?;
         k.runs.insert(id, s.clone());
         Ok(s)
     }
