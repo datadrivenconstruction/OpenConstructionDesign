@@ -247,3 +247,49 @@ fn software_lines_match_the_exact_ones() {
         }
     }
 }
+
+/// Probe, never merged: the software lines at several lifts and hiding margins.
+#[test]
+fn probe_edge_variants() {
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let v = |lift: &str, hide: &str| format!("LINE_LIFT: f32 = 1.25;=>LINE_LIFT: f32 = {lift};@@LINE_HIDDEN: f32 = 1.05;=>LINE_HIDDEN: f32 = {hide};");
+    let variants: Vec<(&str, bool, bool, String)> = vec![
+        ("base", false, false, String::new()),
+        ("exact", true, false, String::new()),
+        ("lift1.25_hide1.05", true, true, String::new()),
+        ("lift1.25_nohide", true, true, v("1.25", "1e9")),
+        ("lift1.25_hide1.01", true, true, v("1.25", "1.01")),
+        ("lift1.05_hide1.05", true, true, v("1.05", "1.05")),
+        ("lift1.01_hide1.01", true, true, v("1.01", "1.01")),
+    ];
+    let mut ms = vec![f64::MAX; variants.len()];
+    let mut exact = vec![];
+    for round in 0..3 {
+        for (n, (name, lines, soft, patch)) in variants.iter().enumerate() {
+            std::env::set_var("DDC_PROBE", patch);
+            let mut view = Views::new(&s, 1, (256, 128)).expect("adapter");
+            view.r.redraw_at_rest = true;
+            view.r.soft_lines = *soft;
+            view.fx = Some(fx(*lines, *lines));
+            view.frame(std::slice::from_ref(&cam));
+            let mut p = view.frame(std::slice::from_ref(&cam)).remove(0);
+            let t = Instant::now();
+            for _ in 0..4 {
+                p = view.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 250.0);
+            if round == 0 {
+                if *name == "exact" {
+                    exact = p.clone();
+                }
+                if *soft {
+                    eprintln!("PROBE {name}: {} px differ from exact", changed(&exact, &p));
+                }
+            }
+            eprintln!("PROBE time round {round} {name}: {:.0} ms", ms[n]);
+        }
+    }
+    std::env::remove_var("DDC_PROBE");
+}
