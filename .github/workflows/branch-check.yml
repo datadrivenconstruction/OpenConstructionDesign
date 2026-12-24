@@ -1,0 +1,32 @@
+# Probe, never merged: where the edge pass spends its time on the Windows software adapter.
+name: branch-check
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: branch to build
+        required: true
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
+        shell: bash
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-windows-latest-ddc-app
+          save-if: false
+      - run: cargo test -p ddc-render --lib --locked -- edge coplanar joint thin hidden line --nocapture --test-threads=1
+        shell: bash
+        env:
+          DDC_REQUIRE_GPU: "1"
