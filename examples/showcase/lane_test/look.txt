@@ -1,0 +1,23 @@
+# post width=1920
+size 2560x1440
+open plant_room.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+zoom 1.3
+sky off
+render reset preset=final sun=225/40 softness=3 ao_strength=1.4 ao_radius=0.8 focal=70
+frames 80
+shot A-studio.png
+sky evening
+render reset preset=final focal=40 vertical=off softness=2 ao_strength=1.2 haze_distance=0 ssr=on
+frames 80
+shot B-evening.png
+sky overcast
+render reset preset=final focal=40 vertical=off ao_strength=1.3 haze_distance=0 ev=0.3 ssr=on
+frames 80
+shot C-overcast.png

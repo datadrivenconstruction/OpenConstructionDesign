@@ -1,135 +1,115 @@
+# Render lane: pictures from the released application, nothing is compiled.
+# Every *.txt under `dir` of `branch` is a --ui-shot script, one job each; `open NAME.ddc` in it
+# builds NAME.lua lying beside the script. `# post crop=L,T,R,B width=W` in a script also writes
+# NAME.post.png (crop: pixels cut from each side).
 name: shots
-run-name: shots ${{ inputs.branch }} [${{ inputs.scripts || 'inline' }}] ${{ inputs.langs }} / ${{ inputs.themes }}
-# Pictures of the editor UI for a branch, one workflow for every feature: `ddc-app --ui-shot` runs
-# each script (crates/app/src/ui_shot.rs lists the steps) once per language and theme. The workflow
-# puts `lang`, `theme` and, when the script has none, `size` in front; `shot X.png` becomes
-# SCRIPT-LANG-THEME-X.png. All pictures and logs are the artifact `shots` (or the name given).
-#   gh workflow run shots.yml --ref main -f branch=pick/x -f scripts='tests/shots/x/*.txt'
-#   gh workflow run shots.yml --ref main -f branch=pick/x -f inline='run ui.panel.browser\nframes 6\nshot browser.png'
+run-name: render ${{ inputs.branch }} ${{ inputs.dir }}
 on:
   workflow_dispatch:
     inputs:
       branch:
-        description: branch or sha to build
+        description: branch with the scripts
         required: true
-      scripts:
-        description: ui-shot scripts in that branch, space separated paths or globs (tests/shots/x/*.txt)
-        default: ''
-      inline:
-        description: one more script written here, lines split by \n (scene name `inline`)
-        default: ''
-      langs:
-        description: languages, space separated
-        default: en de es ar
-      themes:
-        description: themes, space separated
-        default: light dark
-      size:
-        description: window size for scripts without a `size` line
-        default: 1366x900
-      os:
-        description: runner
-        type: choice
-        options: [windows, ubuntu]
-        default: windows
-      name:
-        description: artifact name
-        default: shots
+      dir:
+        description: folder of scripts and Lua models
+        required: true
 permissions:
   contents: read
-concurrency:
-  group: shots-${{ inputs.branch }}-${{ inputs.name }}
-  cancel-in-progress: false
-env:
-  # the same values as in ci.yml, so that the dependency cache of main is found
-  CARGO_TERM_COLOR: never
-  CARGO_INCREMENTAL: "0"
-  RUST_TOOLCHAIN: "1.95.0"
-
 jobs:
-  shots:
-    runs-on: ${{ inputs.os }}-latest
-    timeout-minutes: 90
-    env:
-      SCCACHE_GHA_ENABLED: "true"
-      RUSTC_WRAPPER: sccache
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scripts: ${{ steps.l.outputs.scripts }}
     steps:
-      - run: git config --global core.autocrlf false
-        timeout-minutes: 2
       - uses: actions/checkout@v4
-        timeout-minutes: 5
+        timeout-minutes: 3
         with:
           ref: ${{ inputs.branch }}
-      - name: toolchain
-        timeout-minutes: 10
-        shell: bash
-        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
-      - name: system libraries
-        if: runner.os == 'Linux'
-        timeout-minutes: 10
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
-      - uses: Swatinem/rust-cache@v2
-        timeout-minutes: 10
-        with:
-          shared-key: test-${{ inputs.os }}-latest-ddc-app
-          save-if: false
-      - uses: mozilla-actions/sccache-action@v0.0.9
-        timeout-minutes: 5
-      - name: build
-        timeout-minutes: 60
-        shell: bash
-        run: |
-          cargo build -p ddc-app --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::ddc-app did not build"; exit 1; }
-      - name: pictures
-        timeout-minutes: 15
-        shell: bash
+          sparse-checkout: ${{ inputs.dir }}
+      - id: l
+        timeout-minutes: 1
         env:
-          SCRIPTS: ${{ inputs.scripts }}
-          INLINE: ${{ inputs.inline }}
-          LANGS: ${{ inputs.langs }}
-          THEMES: ${{ inputs.themes }}
-          SIZE: ${{ inputs.size }}
+          DIR: ${{ inputs.dir }}
         run: |
-          abs() { local d; d=$(cd "$1" && pwd); if command -v cygpath > /dev/null; then cygpath -m "$d"; else echo "$d"; fi; }
-          app=target/debug/ddc-app; [ -f "$app.exe" ] && app="$app.exe"
-          mkdir -p shots; out=$(abs shots); root=$(abs .); : > shots/failed.txt
-          list=()
-          if [ -n "$INLINE" ]; then printf '%b\n' "$INLINE" > shots/inline.src; list+=("shots/inline.src"); fi
-          set -f; for pat in $SCRIPTS; do set +f
-            m=0; for src in $pat; do [ -f "$src" ] && { list+=("$src"); m=1; }; done
-            [ $m = 1 ] || echo "no script matches $pat" | tee -a shots/failed.txt
-          set -f; done; set +f
-          [ ${#list[@]} -gt 0 ] || { echo "::error::no script: give scripts or inline"; exit 1; }
-          for src in "${list[@]}"; do
-            stem=$(basename "$src"); stem=${stem%.*}
-            # relative `open` paths keep pointing next to the script (the inline one: the repo root)
-            dir=$(abs "$(dirname "$src")"); [ "$src" = shots/inline.src ] && dir=$root
-            for l in $LANGS; do for t in $THEMES; do
-              n="$stem-$l-$t"
-              {
-                echo "lang $l"; echo "theme $t"
-                grep -qE '^[[:space:]]*size[[:space:]]' "$src" || echo "size $SIZE"
-                tr -d '\r' < "$src" | sed -E \
-                  -e '/^[[:space:]]*(lang|theme)[[:space:]]/d' \
-                  -e "s#^([[:space:]]*shot[[:space:]]+)([^/:]+)\$#\\1$n-\\2#" \
-                  -e "s#^([[:space:]]*open[[:space:]]+)([^/:][^:]*)\$#\\1$dir/\\2#"
-              } > "$out/$n.txt"
-              rc=0; timeout 240 "$app" --ui-shot "$out/$n.txt" --no-recovery > "$out/$n.log" 2>&1 || rc=$?
-              [ $rc = 0 ] || echo "$n: exit $rc, see $n.log" | tee -a shots/failed.txt
-            done; done
+          list=$(find "$DIR" -name '*.txt' | sort | jq -R . | jq -sc .)
+          [ "$list" != "[]" ] || { echo "::error::no *.txt under $DIR"; exit 1; }
+          echo "scripts=$list" >> "$GITHUB_OUTPUT"
+  render:
+    needs: list
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ${{ fromJSON(needs.list.outputs.scripts) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      SCRIPT: ${{ matrix.script }}
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+        with:
+          ref: ${{ inputs.branch }}
+          sparse-checkout: ${{ inputs.dir }}
+      - name: released application
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip=OpenConstructionDesign-v2.1.0-windows-x64.zip
+          gh release download v2.1.0 -R "$GITHUB_REPOSITORY" -p "$zip"
+          echo "4d4c113e4892aaafd4bef74f9f510fbc769fc4685050707aa64cbbc8768f3477 *$zip" | sha256sum -c
+          7z x -oapp "$zip" > /dev/null
+      - name: models
+        timeout-minutes: 8
+        run: |
+          ddc=$(cygpath -m "$PWD/$(find app -name ddc.exe | head -1)")
+          src=$(dirname "$SCRIPT"); mkdir out
+          name=${SCRIPT%.txt}; name=${name//\//-}; echo "NAME=$name" >> "$GITHUB_ENV"
+          tr -d '\r' < "$SCRIPT" > out/script.txt
+          for m in $(sed -nE 's/^[[:space:]]*open[[:space:]]+([A-Za-z0-9_.-]+)\.ddc[[:space:]]*$/\1/p' out/script.txt | sort -u); do
+            "$ddc" run --new "$src/$m.lua" --out "out/$m.ddc"
+            "$ddc" info "out/$m.ddc" > "out/$m.info.log" || true
+            "$ddc" open "out/$m.ddc" --export obj "out/$m.obj" > /dev/null
+            python -c "import sys;v=[[float(x) for x in l.split()[1:4]] for l in open(sys.argv[1]) if l.startswith('v ')];print('obj extents min',[min(c) for c in zip(*v)],'max',[max(c) for c in zip(*v)])" "out/$m.obj" | tee "out/$m.extents.log"
+            rm -f "out/$m.obj" "out/$m.mtl"
           done
-          { echo "### shots"; echo; find shots -name '*.png' | sort > shots/pictures.txt; echo "pictures: $(wc -l < shots/pictures.txt)"; sed 's#^shots/#- #' shots/pictures.txt; echo; echo "failed: $(wc -l < shots/failed.txt)"; cat shots/failed.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - name: pictures
+        timeout-minutes: 30
+        run: |
+          app=$(cygpath -m "$PWD/$(find app -name ddc-app.exe | head -1)")
+          cd out
+          rc=0; time timeout 1700 "$app" --ui-shot script.txt --no-recovery > run.log 2>&1 || rc=$?
+          tail -n 30 run.log
+          post=$(sed -nE 's/^#[[:space:]]*post[[:space:]]+//p' script.txt | head -1)
+          if [ -n "$post" ]; then
+            python -m pip install -q pillow
+            POST="$post" python -c "
+          import glob, os
+          from PIL import Image
+          o = dict(w.split('=') for w in os.environ['POST'].split())
+          for f in glob.glob('*.png'):
+              a = Image.open(f)
+              if 'crop' in o:
+                  l, t, r, b = map(int, o['crop'].split(','))
+                  a = a.crop((l, t, a.width - r, a.height - b))
+              if 'width' in o and int(o['width']) < a.width:
+                  w = int(o['width'])
+                  a = a.resize((w, round(a.height * w / a.width)), Image.LANCZOS)
+              a.save(f[:-4] + '.post.png')
+          "
+          fi
+          ls -l *.png || rc=1
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 5
         with:
-          name: ${{ inputs.name }}
-          path: shots/
+          name: ${{ env.NAME }}
+          path: |
+            out/*.png
+            out/*.log
           retention-days: 14
-      - name: verdict
-        timeout-minutes: 2
-        shell: bash
-        run: |
-          if [ -s shots/failed.txt ]; then cat shots/failed.txt; exit 1; fi
