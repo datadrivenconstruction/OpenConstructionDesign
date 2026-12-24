@@ -1,0 +1,25 @@
+# post width=1920
+size 2560x1440
+open ../examples/showcase/plant_shots/plant_room.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky off
+cam 11.3,-0.7,2.2 8.8,2.3,0.85
+render reset preset=final focal=55 sun=225/40 vertical=on softness=2 ssr=on ao_strength=1.3 ao_radius=0.9
+frames 80
+shot pumps.png
+sky off
+cam 10.55,0.75,1.55 9.45,2.05,0.85
+render reset preset=final focal=60 sun=225/40 vertical=on softness=2 ssr=on ao_strength=1.3 ao_radius=0.9
+frames 80
+shot flange.png
+sky off
+cam 3.9,0.4,2.2 1.8,3.0,0.95
+render reset preset=final focal=45 sun=200/45 vertical=on softness=2 ssr=on ao_strength=1.3 ao_radius=0.9
+frames 80
+shot hx.png
