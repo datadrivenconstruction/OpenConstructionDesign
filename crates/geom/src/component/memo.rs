@@ -93,6 +93,11 @@ pub(super) fn get(k: u128, make: impl FnOnce() -> Option<Kept>) -> Option<Arc<Ke
     if let Some(x) = store(|s| s.by.get(&k).cloned()) {
         return (!crate::cancel::passed(x.checks)).then_some(x);
     }
+    keep(k, make)
+}
+
+/// Works out the result of `k` and keeps it; `None` as in [`get`].
+fn keep(k: u128, make: impl FnOnce() -> Option<Kept>) -> Option<Arc<Kept>> {
     let from = crate::cancel::checks();
     let mut made = make()?;
     if crate::cancel::requested() {
@@ -113,6 +118,43 @@ pub(super) fn get(k: u128, make: impl FnOnce() -> Option<Kept>) -> Option<Arc<Ke
         }
     });
     Some(made)
+}
+
+/// Works out on spare threads those of `jobs` that are not kept yet, for the build that follows
+/// to take. The caller only waits, so its own stop checks count as when it takes a kept result.
+pub(super) fn warm<J: Sync>(jobs: &[(u128, J)], make: impl Fn(&J) -> Option<Kept> + Sync) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let todo: Vec<&(u128, J)> = store(|s| jobs.iter().filter(|j| !s.by.contains_key(&j.0)).collect());
+        // the key holds this thread's setting, which a new thread does not have
+        if todo.len() < 2 || !crate::csg2::LEGALIZE.with(|l| l.get()) {
+            return;
+        }
+        let lease = crate::pool::take(todo.len() - 1);
+        if lease.count() == 0 {
+            return;
+        }
+        let token = crate::cancel::current();
+        let (next, done) = (std::sync::atomic::AtomicUsize::new(0), std::sync::atomic::AtomicU64::new(0));
+        let work = || {
+            use std::sync::atomic::Ordering::Relaxed;
+            while let Some(j) = todo.get(next.fetch_add(1, Relaxed)) {
+                if keep(j.0, || make(&j.1)).is_some() {
+                    done.fetch_add(1, Relaxed);
+                }
+            }
+        };
+        std::thread::scope(|s| {
+            for _ in 0..=lease.count() {
+                s.spawn(|| crate::cancel::adopt(token.as_ref(), work));
+            }
+        });
+        MADE.with(|m| m.set(m.get() + done.into_inner()));
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (jobs, make);
+    }
 }
 
 /// Work of one build on its voids; a boolean met again in the build costs nothing more.

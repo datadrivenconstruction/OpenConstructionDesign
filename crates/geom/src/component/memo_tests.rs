@@ -98,3 +98,24 @@ fn joined_parts_of_an_array_are_joined_once() {
     assert!((b.volume - 25.0 * one).abs() < 1e-10, "{} {}", b.volume, 25.0 * one);
     assert!((b.mesh.volume() - b.volume).abs() < 1e-10);
 }
+
+#[test]
+fn different_cuts_worked_out_beside_each_other_are_each_taken_once() {
+    let mut text = String::from("family Set\n");
+    let radius = |i: usize| 0.0071 + 0.0004 * i as f64;
+    for i in 0..10 {
+        let x = 120 * i;
+        text += &format!("extrude P{i} rect({x}mm, 0, {}mm, 91mm) z(0, 13mm)\nextrude H{i} void circle({}mm, 44mm, {}mm) z(0, 13mm)\n", x + 97, x + 47, radius(i) * 1e3);
+    }
+    let f = Family::parse(&text).unwrap();
+    let (b, n) = made(|| shown(&f, &[], Lod::Fine));
+    // each plate on the coarse meshes for the volume and on the fine ones for the picture
+    assert!((10..=20).contains(&n), "{n}");
+    for (i, v) in part_volumes(&b).iter().enumerate() {
+        let (plate, hole) = (0.097 * 0.091 * 0.013, std::f64::consts::PI * radius(i).powi(2) * 0.013);
+        assert!(((plate - v) / hole - 1.0).abs() < 0.02, "{i} {v}");
+    }
+    let (again, n) = made(|| shown(&f, &[], Lod::Fine));
+    assert_eq!(n, 0);
+    assert_eq!((again.mesh.positions, again.mesh.triangles, again.volume), (b.mesh.positions, b.mesh.triangles, b.volume));
+}

@@ -280,14 +280,14 @@ mod tests {
     #[test]
     #[ignore]
     fn family_drag_frame_time() {
-        const FAMILIES: [(&str, &str); 4] = [
-            ("parts", include_str!("../../geom/src/component/parts.ddcf")),
+        let families: [(&str, &str); 4] = [
+            ("bolt set", ddc_geom::component::parts::source("BoltSet").expect("a built-in part")),
             ("endplate", include_str!("../../geom/src/component/endplate_new.ddcf")),
             ("toilet", include_str!("../../geom/src/component/toilet_new.ddcf")),
             ("golden", include_str!("../../geom/src/component/ddcf_golden.ddcf")),
         ];
         let ms = |t: web_time::Instant| t.elapsed().as_secs_f64() * 1e3;
-        for (name, text) in FAMILIES {
+        for (name, text) in families {
             let Some(b) = ddc_geom::component::Family::parse(text).ok().and_then(|f| {
                 let types = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
                 ddc_geom::component::drag::shape(&f, &types, &[], ddc_geom::component::Lod::Medium).ok()

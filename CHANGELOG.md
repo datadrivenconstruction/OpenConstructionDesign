@@ -73,7 +73,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
 - The reply of the services layout tells the site connections before its long lists.
 - Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
-
+- A family with many holed bodies opens and rebuilds sooner: cuts that are independent of each other are worked out on the spare cores, with the same result.
 ## 2.1.1
 
 ### Projects from earlier versions

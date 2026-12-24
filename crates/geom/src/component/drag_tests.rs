@@ -80,8 +80,7 @@ fn a_running_rebuild_gives_way_only_while_the_picture_is_fresh() {
 #[ignore = "timing, run by perf.yml"]
 fn family_rebuild_time() {
     use std::hint::black_box;
-    const FAMILIES: [(&str, &str); 14] = [
-        ("parts", include_str!("parts.ddcf")),
+    const FAMILIES: [(&str, &str); 13] = [
         ("endplate", include_str!("endplate_new.ddcf")),
         ("endplate_old", include_str!("endplate_old.ddcf")),
         ("toilet", include_str!("toilet_new.ddcf")),
@@ -97,7 +96,8 @@ fn family_rebuild_time() {
         ("answer_9", include_str!("repair_data/answer_9.ddcf")),
     ];
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
-    for (name, text) in FAMILIES {
+    // parts.ddcf holds many families: each built-in part is timed on its own
+    for (name, text) in super::super::parts::sources().into_iter().chain(FAMILIES) {
         let Some((f, _)) = super::super::repair::sound(text) else {
             println!("FAMDRAG {name} unreadable");
             continue;

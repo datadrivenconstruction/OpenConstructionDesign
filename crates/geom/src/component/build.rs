@@ -1810,10 +1810,7 @@ fn subtract(body: &Mb, tf: &Tf, hits: &[&Mb], work: &mut memo::Work) -> Option<(
     if hits.is_empty() {
         return None;
     }
-    let back = tf.back();
-    let body = [memo::local(body, &back)];
-    let tools: Vec<Mb> = hits.iter().map(|m| memo::local(m, &back)).collect();
-    let k = memo::key(BoolOp::Subtract, [&body[..], &tools[..]].into_iter());
+    let (k, body, tools) = framed(body, tf, hits);
     let left = work.left(k, CUT_WORK_MAX);
     if left == Some(0) {
         return None;
@@ -1821,7 +1818,7 @@ fn subtract(body: &Mb, tf: &Tf, hits: &[&Mb], work: &mut memo::Work) -> Option<(
     let mut over = false;
     let made = memo::get(k, || {
         memo::count_one();
-        let done = cut_out(&body[0], &tools, left.unwrap_or(usize::MAX));
+        let done = cut_out(&body, &tools, left.unwrap_or(usize::MAX));
         over = done.is_none();
         done
     });
@@ -1840,6 +1837,34 @@ fn subtract(body: &Mb, tf: &Tf, hits: &[&Mb], work: &mut memo::Work) -> Option<(
     let whole = Mb { pos: mesh.positions.clone(), tris: mesh.triangles.clone() };
     let (m, _) = placed(&whole, &[], tf);
     Some((Mesh { positions: m.pos, triangles: m.tris, face_of: mesh.face_of.clone() }, made.taken))
+}
+
+/// What `subtract` works from: its key, the body and the voids in the frame of the body.
+fn framed(body: &Mb, tf: &Tf, hits: &[&Mb]) -> (u128, Mb, Vec<Mb>) {
+    let back = tf.back();
+    let body = [memo::local(body, &back)];
+    let tools: Vec<Mb> = hits.iter().map(|m| memo::local(m, &back)).collect();
+    let k = memo::key(crate::csg::BoolOp::Subtract, [&body[..], &tools[..]].into_iter());
+    let [body] = body;
+    (k, body, tools)
+}
+
+/// Works out the cuts of bodies given as (body, placement, voids) beside each other, as far as the
+/// work cap of a build reaches; `subtract` then finds them kept.
+fn cut_ahead<'a>(cuts: impl Iterator<Item = (&'a Mb, &'a Tf, Vec<&'a Mb>)>) {
+    let (mut jobs, mut seen, mut work) = (vec![], std::collections::HashSet::new(), 0usize);
+    for (body, tf, hits) in cuts.filter(|c| !c.2.is_empty()) {
+        let (k, body, tools) = framed(body, tf, &hits);
+        if !seen.insert(k) {
+            continue;
+        }
+        work = work.saturating_add(body.tris.len() + tools.iter().map(|t| t.tris.len()).sum::<usize>());
+        if work > CUT_WORK_MAX {
+            break;
+        }
+        jobs.push((k, (body, tools)));
+    }
+    memo::warm(&jobs, |(body, tools)| cut_out(body, tools, CUT_WORK_MAX));
 }
 
 /// `subtract` in the frame of the body; None when it takes more than `max` work.
@@ -2460,7 +2485,19 @@ impl Family {
         // volume: what the voids take from the counted bodies, against what they hold
         let (mut taken, mut whole, mut held, mut sound) = (0.0, 0.0, 0.0, true);
         let mut met = vec![false; cuts.len()];
-        if cutting && (cut != Cut::Check || volume <= 0.0) {
+        let measured = cutting && (cut != Cut::Check || volume <= 0.0);
+        let shown_cuts = matches!(cut, Cut::Show | Cut::Plain | Cut::Screen) && cutting && lod != Lod::Coarse;
+        let hit = |fi: u32, b: &[V3; 2], i: usize| !apart(&cuts[i].2, b) && self.cut_by(cutters[i].0, &parts[fi as usize].name);
+        let measures = pieces.iter().filter(|p| measured && p.5).map(|p| {
+            let hits = (0..cuts.len()).filter(|&i| hit(p.0, &p.3, i)).map(|i| cuts[i].1.as_ref().unwrap_or(&cuts[i].0));
+            (p.2.as_ref().unwrap_or(&p.1), &p.6, hits.collect())
+        });
+        let pictures = pieces.iter().filter(|p| shown_cuts && p.4).map(|p| {
+            let hits = (0..cuts.len()).filter(|&i| hit(p.0, &p.3, i)).map(|i| &cuts[i].0);
+            (&p.1, &p.6, hits.collect())
+        });
+        cut_ahead(measures.chain(pictures));
+        if measured {
             for (fi, m, mc, b, _, counted, tf) in &pieces {
                 if !*counted {
                     continue;
@@ -2489,7 +2526,6 @@ impl Family {
         if sound && whole > 0.0 && taken / whole < 1.0 - 1e-6 {
             volume += held * (1.0 - (taken / whole).max(0.0));
         }
-        let shown_cuts = matches!(cut, Cut::Show | Cut::Plain | Cut::Screen) && cutting && lod != Lod::Coarse;
         // plain rods cut in place of ridges, on work of their own
         let mut spare = memo::Work::default();
         let mut uncut: Vec<String> = vec![];
