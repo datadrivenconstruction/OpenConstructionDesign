@@ -17,7 +17,7 @@
  "struct_loads.varies": "переменная",
  "struct_loads.filter": "из фильтра: {q}",
  "struct_loads.src_manual": "задана человеком",
- "struct_loads.src_ai": "задана ассистентом",
+ "struct_loads.src_ai": "задана ИИ-помощником",
  "struct_loads.src_import": "импортирована",
  "struct_loads.src_generated": "задана программой",
  "struct_loads.cases": "Загружения",

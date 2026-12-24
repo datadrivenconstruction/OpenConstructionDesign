@@ -251,10 +251,12 @@ fn show(a: &mut EditorApp, w: &mut Win, i: usize) {
         vec![(ddc_geom::v2(c.lo[0] - e, c.lo[1] - e), ddc_geom::v2(c.hi[0] + e, c.hi[1] + e), 2)];
 }
 
-fn mm_field(ui: &mut egui::Ui, label: &str, v: &mut f64) {
+fn mm_field(ui: &mut egui::Ui, lang: ddc_ui::i18n::Lang, label: &str, v: &mut f64) {
+    let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal(|ui| {
         let l = ui.label(label);
-        ui.add(egui::DragValue::new(v).range(0.0..=5000.0).speed(1.0)).labelled_by(l.id);
+        let field = widgets::NumberField::new(label, v, widgets::NumberFormat::for_lang(lang));
+        field.labelled_by(l.id, label).decimals(1).range(0.0, 5000.0).show(ui, &th);
     });
 }
 
@@ -268,6 +270,7 @@ fn sources(a: &EditorApp) -> Vec<(String, String)> {
 
 fn rules_editor(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>) {
     let t = |k: &str| a.sh.cat.t(k);
+    let th = ddc_ui::theme::of(ui.ctx());
     let Some(d) = &mut w.draft else { return };
     ui.group(|ui| {
         ui.horizontal(|ui| {
@@ -280,7 +283,7 @@ fn rules_editor(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cm
                 ui.strong(t(label));
                 for (key, name) in &all {
                     let mut on = set.sources.is_empty() || set.sources.contains(key);
-                    if ui.checkbox(&mut on, name).changed() {
+                    if widgets::checkbox(ui, &th, &mut on, name).changed() {
                         if set.sources.is_empty() {
                             set.sources = all.iter().map(|s| s.0.clone()).collect();
                         }
@@ -292,9 +295,9 @@ fn rules_editor(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cm
                 }
             });
         }
-        mm_field(ui, &t("clash.tolerance"), &mut w.tolerance_mm);
-        mm_field(ui, &format!("{}, mm", t("clash.clearance")), &mut w.clearance_mm);
-        ui.checkbox(&mut d.rules.within_source, t("links.coord.within"));
+        mm_field(ui, a.sh.cat.lang, &t("clash.tolerance"), &mut w.tolerance_mm);
+        mm_field(ui, a.sh.cat.lang, &format!("{}, mm", t("clash.clearance")), &mut w.clearance_mm);
+        widgets::checkbox(ui, &th, &mut d.rules.within_source, &t("links.coord.within"));
         let ok = !d.name.trim().is_empty();
         if ui.add_enabled_ui(ok, |ui| kit::secondary_button(ui, t("clash.save"))).inner.clicked() {
             let mut test = d.clone();
@@ -459,7 +462,7 @@ fn who_why(ui: &mut egui::Ui, labels: [String; 2], values: [&mut String; 2]) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let width = labels
         .iter()
-        .map(|l| ui.painter().layout_no_wrap(l.clone(), font.clone(), egui::Color32::WHITE).size().x)
+        .map(|l| ui.painter().layout_no_wrap(l.clone(), font.clone(), ui.visuals().text_color()).size().x)
         .fold(0.0, f32::max)
         .ceil();
     for (label, value) in labels.into_iter().zip(values) {
@@ -482,16 +485,14 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
     let th = ddc_ui::theme::of(ui.ctx());
     let mut ask = Ask::default();
     ui.horizontal_wrapped(|ui| {
-        egui::ComboBox::from_id_salt("coord.test").selected_text(w.test.clone()).show_ui(ui, |ui| {
-            for test in tests {
-                if ui.selectable_label(w.test == test.name, &test.name).clicked() {
-                    w.test = test.name.clone();
-                    w.draft = None;
-                    w.sel = None;
-                    w.rev = None;
-                }
-            }
-        });
+        let names: Vec<&str> = tests.iter().map(|x| x.name.as_str()).collect();
+        let mut at = names.iter().position(|n| *n == w.test).unwrap_or(usize::MAX);
+        if widgets::dropdown(ui, &th, "coord.test", &mut at, &names, None).changed() {
+            w.test = names[at].to_string();
+            w.draft = None;
+            w.sel = None;
+            w.rev = None;
+        }
         let saved = tests.iter().find(|x| x.name == w.test);
         if kit::secondary_button(ui, t("links.coord.new")).clicked() {
             let mut test = CoordTest { name: format!("{} {}", t("links.coord.new"), tests.len() + 1), ..CoordTest::default() };
@@ -544,19 +545,26 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
     let before = (w.filter, w.by);
     ui.horizontal_wrapped(|ui| {
         let live = w.all.iter().filter(|c| c.live()).count();
-        ui.selectable_value(&mut w.filter, None, format!("{} {live}", t("clash.filter_all")));
-        for s in [CoordStatus::New, CoordStatus::Open, CoordStatus::Accepted, CoordStatus::Fixed, CoordStatus::Check] {
-            let n = w.all.iter().filter(|c| c.status == s).count();
-            ui.selectable_value(&mut w.filter, Some(s), format!("{} {n}", t(status_key(s))));
+        let kinds = [CoordStatus::New, CoordStatus::Open, CoordStatus::Accepted, CoordStatus::Fixed, CoordStatus::Check];
+        let mut names = vec![format!("{} {live}", t("clash.filter_all"))];
+        for k in kinds {
+            names.push(format!("{} {}", t(status_key(k)), w.all.iter().filter(|c| c.status == k).count()));
+        }
+        let items: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut at = w.filter.and_then(|f| kinds.iter().position(|k| *k == f)).map_or(0, |i| i + 1);
+        if widgets::dropdown(ui, &th, "coord.filter", &mut at, &items, None).changed() {
+            w.filter = at.checked_sub(1).map(|i| kinds[i]);
         }
     });
     ui.horizontal_wrapped(|ui| {
         ui.label(t("links.coord.group_by"));
         let mut by = w.by.unwrap_or(GroupBy::Element);
-        for (v, key) in
-            [(GroupBy::Element, "links.coord.element"), (GroupBy::Level, "clash.level"), (GroupBy::System, "links.coord.system")]
-        {
-            ui.selectable_value(&mut by, v, t(key));
+        let kinds = [GroupBy::Element, GroupBy::Level, GroupBy::System];
+        let names = [t("links.coord.element"), t("clash.level"), t("links.coord.system")];
+        let items: Vec<&str> = names.iter().map(String::as_str).collect();
+        let at = kinds.iter().position(|k| *k == by).unwrap_or(0);
+        if let Some(i) = widgets::segmented(ui, &th, &items, at) {
+            by = kinds[i];
         }
         w.by = Some(by);
     });
@@ -622,7 +630,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
     });
     if let Some(c) = w.sel.and_then(|i| w.all.get(i)) {
         ui.separator();
-        ui.checkbox(&mut w.whole, t("links.coord.whole_group"));
+        widgets::checkbox(ui, &th, &mut w.whole, &t("links.coord.whole_group"));
         let group = w.groups.iter().find(|g| w.sel.is_some_and(|s| g.items.contains(&s)));
         let items: Vec<usize> = match group.filter(|_| w.whole) {
             Some(g) => g.items.clone(),
