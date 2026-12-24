@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (saisi)",
  "materials.mat.typical_check": "Les valeurs typiques doivent être vérifiées pour le produit réel.",
  "materials.mat.density_none": "non définie, le poids propre n'est pas compté",
- "materials.run_no_density": "La masse volumique d'au moins un matériau n'était pas définie : son poids propre n'est pas compté dans ces résultats."
+ "materials.run_no_density": "La masse volumique d'au moins un matériau n'était pas définie : son poids propre n'est pas compté dans ces résultats.",
+ "materials.mat.value_agent": "{value} (saisi par l'agent IA, non confirmé)",
+ "materials.mat.value_unsourced": "{value}, sans source",
+ "materials.mat.source_none": "sans source",
+ "materials.mat.agent_note": "L'agent IA a saisi : {list}. Confirmez ces valeurs ou saisissez les vôtres.",
+ "materials.mat.confirm_agent": "Confirmer les valeurs de l'agent",
+ "materials.run_values_agent": "Certaines valeurs de matériau de ces résultats ont été saisies par l'agent IA et ne sont pas confirmées.",
+ "materials.run_values_unsourced": "Certaines valeurs de matériau de ces résultats sont sans source."
 }

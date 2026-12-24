@@ -64,6 +64,34 @@ fn sync(st: &mut St, ed: &Editor, name: &str) {
     }
 }
 
+/// The source box counts for a new number only while the user's own typing is in it.
+fn typed_source(st: &St) -> String {
+    match st.source == sources(&st.seen) {
+        true => String::new(),
+        false => st.source.clone(),
+    }
+}
+
+/// The user's click: what the agent entered becomes the user's, with the source shown beside it.
+fn confirm_agent(ed: &mut Editor, st: &mut St) {
+    let set: Vec<_> = (st.seen.iter().filter(|v| v.agent))
+        .map(|v| MatSet { key: v.key, si: v.si, source: v.source.clone() })
+        .collect();
+    write(ed, st, set);
+}
+
+/// What the agent entered, each value with its source.
+fn agent_list(v: &[MatValue]) -> Option<String> {
+    let one = |v: &MatValue| {
+        let label = ROWS.iter().find(|r| r.0 == v.key).map_or("view_gfx.mat.density", |r| r.1);
+        let source = if v.source.is_empty() { t("materials.mat.source_none") } else { v.source.clone() };
+        let number = v.si.map_or_else(String::new, |x| v.key.shown(x).to_string());
+        format!("{} {number} ({source})", t(label))
+    };
+    let list: Vec<String> = v.iter().filter(|v| v.agent).map(one).collect();
+    (!list.is_empty()).then(|| list.join("; "))
+}
+
 fn write(ed: &mut Editor, st: &mut St, set: Vec<MatSet>) {
     let name = st.name.clone();
     st.error = if run(ed, move |m| m.set_material_values(&name, &set)) { None } else { ed.status.clone() };
@@ -86,8 +114,7 @@ fn commit(ed: &mut Editor, st: &mut St, i: usize) {
         st.error = Some(format!("{}: {}", t(label), crate::tr(e.key(), &args)));
         return;
     }
-    let old = &st.seen[key as usize].source;
-    let source = if old.is_empty() { st.source.clone() } else { old.clone() };
+    let source = typed_source(st);
     write(ed, st, vec![MatSet { key, si, source }]);
 }
 
@@ -116,15 +143,26 @@ fn used(ed: &Editor, material: &str) -> String {
     };
     let gpa = |v: f64| format!("{} {}", (v / 1e6).round() / 1e3, t("materials.unit.gpa"));
     let typical = ed.model.frame_material_typical(material).unwrap_or([true; 3]);
-    let mark = |v: String, typical: bool| match typical {
-        true => crate::tr("materials.mat.value_typical", &[("value", &v)]),
-        false => crate::tr("materials.mat.value_own", &[("value", &v)]),
+    let values = ed.model.material_values(material).ok();
+    let mark_of = |v: String, typical: bool, keys: &[MatKey]| {
+        let from: Vec<&MatValue> = values.iter().flatten().filter(|v| keys.contains(&v.key)).collect();
+        if from.iter().any(|v| v.agent) {
+            return crate::tr("materials.mat.value_agent", &[("value", &v)]);
+        }
+        if typical {
+            return crate::tr("materials.mat.value_typical", &[("value", &v)]);
+        }
+        let own = crate::tr("materials.mat.value_own", &[("value", &v)]);
+        match from.iter().any(|v| v.given && v.source.is_empty()) {
+            true => crate::tr("materials.mat.value_unsourced", &[("value", &own)]),
+            false => own,
+        }
     };
     let kg = match density > 0.0 {
-        true => mark(format!("{density} {}", t("view_gfx.unit.density")), typical[2]),
+        true => mark_of(format!("{density} {}", t("view_gfx.unit.density")), typical[2], &[MatKey::Density]),
         false => t("materials.mat.density_none"),
     };
-    let (e, g) = (mark(gpa(e), typical[0]), mark(gpa(g), typical[1]));
+    let (e, g) = (mark_of(gpa(e), typical[0], &[MatKey::E]), mark_of(gpa(g), typical[1], &[MatKey::E, MatKey::Poisson]));
     let line = crate::tr("materials.mat.calc_now", &[("e", &e), ("g", &g), ("density", &kg)]);
     match typical.contains(&true) {
         true => format!("{line} {}", t("materials.mat.typical_check")),
@@ -164,11 +202,17 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
         if let Some(e) = &st.error {
             ui_kit::error_note(ui, e);
         }
-        if let Some(d) = to_confirm(st) {
+        if let Some(list) = agent_list(&st.seen) {
+            ui_kit::warn_note(ui, crate::tr("materials.mat.agent_note", &[("list", &list)]));
+            if ui_kit::secondary_button(ui, t("materials.mat.confirm_agent")).clicked() {
+                confirm_agent(ed, st);
+            }
+        }
+        if let Some(d) = to_confirm(st).filter(|_| !st.seen.iter().any(|v| v.agent && v.key == MatKey::Density)) {
             let (value, unit) = (d.to_string(), t("view_gfx.unit.density"));
             ui_kit::warn_note(ui, crate::tr("materials.mat.density_typical", &[("value", &value), ("unit", &unit)]));
             if ui_kit::secondary_button(ui, t("materials.mat.confirm")).clicked() {
-                let set = MatSet { key: MatKey::Density, si: Some(d), source: st.source.clone() };
+                let set = MatSet { key: MatKey::Density, si: Some(d), source: typed_source(st) };
                 write(ed, st, vec![set]);
             }
         }
@@ -206,6 +250,47 @@ mod tests {
         ed.undo();
         sync(&mut st, &ed, "Zz Steel");
         assert_eq!(st.text, ["", "", ""]);
+    }
+
+    #[test]
+    fn a_source_never_moves_to_another_number() {
+        let (mut ed, mut st) = opened("Steel plate Zz");
+        let yields = MatKey::Yield as usize;
+        st.source = "certificate 12".into();
+        st.text[2] = "235".into();
+        commit(&mut ed, &mut st, 2);
+        sync(&mut st, &ed, "Steel plate Zz");
+        st.text[2] = "355".into();
+        commit(&mut ed, &mut st, 2);
+        sync(&mut st, &ed, "Steel plate Zz");
+        assert_eq!(st.seen[yields].source, "", "the certificate was for 235");
+        st.text[0] = "210".into();
+        st.source = "certificate 13".into();
+        commit(&mut ed, &mut st, 0);
+        sync(&mut st, &ed, "Steel plate Zz");
+        assert_eq!(st.seen[MatKey::E as usize].source, "certificate 13", "typed with the number");
+        let d = to_confirm(&st).expect("the program filled it in");
+        let set = MatSet { key: MatKey::Density, si: Some(d), source: typed_source(&st) };
+        write(&mut ed, &mut st, vec![set]);
+        sync(&mut st, &ed, "Steel plate Zz");
+        let v = &st.seen[MatKey::Density as usize];
+        assert_eq!((v.given, v.source.as_str()), (true, ""));
+    }
+
+    #[test]
+    fn what_the_agent_entered_is_the_users_only_after_the_click() {
+        let (mut ed, mut st) = opened("Zz Steel");
+        let set = MatSet { key: MatKey::E, si: Some(200e9), source: "sheet 2".into() };
+        ed.model.set_material_values_by_agent("Zz Steel", &[set]).unwrap();
+        sync(&mut st, &ed, "Zz Steel");
+        assert!(!st.seen[0].given && agent_list(&st.seen).is_some_and(|l| l.contains("sheet 2")));
+        let value = format!("200 {}", t("materials.unit.gpa"));
+        let marked = crate::tr("materials.mat.value_agent", &[("value", &value)]);
+        assert!(used(&ed, "Zz Steel").contains(&marked), "{}", used(&ed, "Zz Steel"));
+        confirm_agent(&mut ed, &mut st);
+        sync(&mut st, &ed, "Zz Steel");
+        assert!(st.seen[0].given && !st.seen[0].agent && st.seen[0].source == "sheet 2");
+        assert_eq!(agent_list(&st.seen), None);
     }
 
     #[test]

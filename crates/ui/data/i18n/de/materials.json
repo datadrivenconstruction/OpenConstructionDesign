@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (eigener Wert)",
  "materials.mat.typical_check": "Typische Werte müssen für das tatsächliche Produkt geprüft werden.",
  "materials.mat.density_none": "nicht gesetzt, Eigengewicht wird nicht berücksichtigt",
- "materials.run_no_density": "Bei mindestens einem Material war keine Dichte gesetzt: Sein Eigengewicht ist in diesen Ergebnissen nicht berücksichtigt."
+ "materials.run_no_density": "Bei mindestens einem Material war keine Dichte gesetzt: Sein Eigengewicht ist in diesen Ergebnissen nicht berücksichtigt.",
+ "materials.mat.value_agent": "{value} (vom KI-Agenten eingetragen, nicht bestätigt)",
+ "materials.mat.value_unsourced": "{value}, ohne Quelle",
+ "materials.mat.source_none": "ohne Quelle",
+ "materials.mat.agent_note": "Der KI-Agent hat eingetragen: {list}. Bestätigen Sie diese Werte oder geben Sie eigene ein.",
+ "materials.mat.confirm_agent": "Werte des Agenten bestätigen",
+ "materials.run_values_agent": "Einige Materialwerte dieser Ergebnisse hat der KI-Agent eingetragen; sie sind nicht bestätigt.",
+ "materials.run_values_unsourced": "Einige Materialwerte dieser Ergebnisse haben keine Quelle."
 }

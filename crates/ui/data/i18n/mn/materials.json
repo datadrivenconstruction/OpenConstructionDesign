@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (өөрийн)",
  "materials.mat.typical_check": "Ердийн утгыг бодит бүтээгдэхүүнд тулган шалгах шаардлагатай.",
  "materials.mat.density_none": "өгөөгүй, өөрийн жинг тооцохгүй",
- "materials.run_no_density": "Дор хаяж нэг материалын нягтыг өгөөгүй байсан: түүний өөрийн жинг эдгээр үр дүнд тооцоогүй."
+ "materials.run_no_density": "Дор хаяж нэг материалын нягтыг өгөөгүй байсан: түүний өөрийн жинг эдгээр үр дүнд тооцоогүй.",
+ "materials.mat.value_agent": "{value} (ХОУ агент оруулсан, баталгаажаагүй)",
+ "materials.mat.value_unsourced": "{value}, эх сурвалжгүй",
+ "materials.mat.source_none": "эх сурвалжгүй",
+ "materials.mat.agent_note": "ХОУ агент оруулсан: {list}. Эдгээр утгыг батлах эсвэл өөрийнхөө утгыг оруулна уу.",
+ "materials.mat.confirm_agent": "Агентын утгыг батлах",
+ "materials.run_values_agent": "Эдгээр үр дүнгийн зарим материалын утгыг ХОУ агент оруулсан бөгөөд баталгаажаагүй.",
+ "materials.run_values_unsourced": "Эдгээр үр дүнгийн зарим материалын утга эх сурвалжгүй."
 }

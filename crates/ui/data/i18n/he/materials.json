@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (שלך)",
  "materials.mat.typical_check": "יש לבדוק את הערכים האופייניים עבור המוצר בפועל.",
  "materials.mat.density_none": "לא הוגדרה, המשקל העצמי אינו נכלל",
- "materials.run_no_density": "הצפיפות של חומר אחד לפחות לא הוגדרה: המשקל העצמי שלו אינו נכלל בתוצאות אלה."
+ "materials.run_no_density": "הצפיפות של חומר אחד לפחות לא הוגדרה: המשקל העצמי שלו אינו נכלל בתוצאות אלה.",
+ "materials.mat.value_agent": "{value} (הוזן על ידי סוכן הבינה המלאכותית, לא אושר)",
+ "materials.mat.value_unsourced": "{value}, ללא מקור",
+ "materials.mat.source_none": "ללא מקור",
+ "materials.mat.agent_note": "סוכן הבינה המלאכותית הזין: {list}. אשרו את הערכים או הזינו ערכים משלכם.",
+ "materials.mat.confirm_agent": "אישור ערכי הסוכן",
+ "materials.run_values_agent": "חלק מערכי החומרים בתוצאות אלה הוזנו על ידי סוכן הבינה המלאכותית ולא אושרו.",
+ "materials.run_values_unsourced": "חלק מערכי החומרים בתוצאות אלה הם ללא מקור."
 }

@@ -128,7 +128,22 @@ impl Model {
         if self.calc_run_lacks_weight(r)? && !(r.stats["modal"].is_object() && names_no_density(r)) {
             out.push("materials.run_no_density");
         }
+        out.extend(self.calc_run_origin_warnings(r)?);
         Ok(out)
+    }
+
+    /// Text keys saying that a material of the run holds values the AI agent entered or values
+    /// given without a source.
+    pub fn calc_run_origin_warnings(&self, r: &CalcRun) -> Result<Vec<&'static str>, Error> {
+        let (mut agent, mut unsourced) = (false, false);
+        for name in r.stats["materials"].as_object().into_iter().flatten().map(|(k, _)| k) {
+            for v in self.material_values(name)? {
+                agent |= v.agent;
+                unsourced |= (v.given || v.agent) && v.source.is_empty();
+            }
+        }
+        let keys = [(agent, "materials.run_values_agent"), (unsourced, "materials.run_values_unsourced")];
+        Ok(keys.into_iter().filter(|k| k.0).map(|k| k.1).collect())
     }
 
     /// Whether the run was calculated with the material values the model has now. A run without

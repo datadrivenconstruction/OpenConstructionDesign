@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (kendi değeri)",
  "materials.mat.typical_check": "Tipik değerler gerçek ürün için kontrol edilmelidir.",
  "materials.mat.density_none": "ayarlanmamış, öz ağırlık hesaba katılmaz",
- "materials.run_no_density": "En az bir malzemenin yoğunluğu ayarlanmamıştı: öz ağırlığı bu sonuçlarda hesaba katılmadı."
+ "materials.run_no_density": "En az bir malzemenin yoğunluğu ayarlanmamıştı: öz ağırlığı bu sonuçlarda hesaba katılmadı.",
+ "materials.mat.value_agent": "{value} (YZ aracısı girdi, doğrulanmadı)",
+ "materials.mat.value_unsourced": "{value}, kaynaksız",
+ "materials.mat.source_none": "kaynaksız",
+ "materials.mat.agent_note": "YZ aracısı şunları girdi: {list}. Bu değerleri doğrulayın veya kendi değerlerinizi girin.",
+ "materials.mat.confirm_agent": "Aracının değerlerini doğrula",
+ "materials.run_values_agent": "Bu sonuçlardaki bazı malzeme değerlerini YZ aracısı girdi ve doğrulanmadı.",
+ "materials.run_values_unsourced": "Bu sonuçlardaki bazı malzeme değerleri kaynaksız."
 }
