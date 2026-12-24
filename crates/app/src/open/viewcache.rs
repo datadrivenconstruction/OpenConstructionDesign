@@ -58,12 +58,13 @@ fn outside_the_scene(t: &str) -> bool {
 pub fn key(ed: &Editor) -> Result<u64, String> {
     let err = |e: &dyn std::fmt::Display| e.to_string();
     let head = format!(
-        "{}|{}|{}|{}|{}|{}",
+        "{}|{}|{}|{}|{}|{}|{}",
         ed.model.content_hash().map_err(|e| err(&e))?,
         ed.level,
         ed.elevation.to_bits(),
         ed.scene_one_level,
         ed.big.plants_fine,
+        ed.rooms3d_pref,
         build_mark(),
     );
     let mut h = viewfile::sum64(head.as_bytes());
@@ -334,13 +335,13 @@ impl Drop for Writing {
 /// again.
 pub fn stamp(ed: &Editor) -> Stamp {
     let path = ed.project.path().map(Path::to_path_buf);
-    (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, path)
+    (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, ed.rooms3d_pref, path)
 }
 
 /// A cached scene waiting for the first 3D frame, with its stamp.
 pub type Opening = (Stamp, Scene, Vec<Target>);
-/// Revision, level, elevation, one level or all, plant detail, project file.
-pub type Stamp = (u64, i64, u64, bool, bool, Option<PathBuf>);
+/// Revision, level, elevation, one level or all, plant detail, rooms in 3D, project file.
+pub type Stamp = (u64, i64, u64, bool, bool, bool, Option<PathBuf>);
 
 /// The first picture of an opening.
 pub struct First {
@@ -370,6 +371,8 @@ fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache)
         let read = FileSource::open(&p).ok().and_then(|f| read_from(f, &p, *key));
         if let Some((scene, targets)) = read.and_then(|(s, x)| Some((s, read_targets(&x)?))) {
             scene3d::connect();
+            // nothing was composed, so the textures and set colours are still unpublished
+            crate::mat_tex::layers(ed);
             return First { scene, targets, cached: true, writing: Writing::default() };
         }
     }
@@ -394,6 +397,7 @@ pub fn scene(ed: &mut Editor, source: &Path) -> Result<Scene, String> {
     sweep(&dir);
     let key = key(ed)?;
     if let Some(s) = load(&dir, key) {
+        crate::mat_tex::layers(ed);
         return Ok(s);
     }
     let s = compose(ed);
@@ -531,6 +535,19 @@ mod tests {
         assert_eq!(ids(&first.scene), ids(&second.scene));
         assert_eq!(first.scene.triangle_count(), second.scene.triangle_count());
         assert_eq!(first.targets, second.targets);
+        // nothing was composed, yet the textures and set colours reach the renderer; the thread
+        // is new so that the first opening's publication cannot stand in
+        drop(b); // the project file is locked while open
+        let published = std::thread::scope(|s| {
+            let again = s.spawn(|| {
+                let mut c = open();
+                assert!(first_scene_in(Some(views.clone()), &mut c, &mut Default::default()).cached);
+                crate::mat_tex::published_layers()
+            });
+            again.join().unwrap()
+        });
+        assert!(published > 0, "no layers were published");
+        let mut b = open();
         // a change composes again
         b.elevation += 3.0;
         assert!(!first_scene_in(Some(views), &mut b, &mut Default::default()).cached);

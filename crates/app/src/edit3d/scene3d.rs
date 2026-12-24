@@ -189,6 +189,8 @@ static BUILTIN: [Builtin; 14] = [
             "wall",
             "wall_type_layer",
             "level",
+            // the roof colour follows the deck material
+            "material",
         ],
     ),
     b(
@@ -334,8 +336,9 @@ pub fn parts(ed: &Editor, level: i64, drawn: bool, pick_only: bool) -> Vec<(Part
 /// Part builds kept between frames (lives in `Edit3d`).
 #[derive(Default)]
 pub struct Cache {
-    /// (active level, its elevation): a different one means rebuild everything (numbers and z are baked into the meshes).
-    key: Option<(i64, [u64; 3])>,
+    /// (active level, its elevation, view settings the providers read): a different one means
+    /// rebuild everything (numbers and z are baked into the meshes).
+    key: Option<(i64, [u64; 3], bool, u64)>,
     head: Option<u64>,
     /// (provider, level) to part meshes and their bounds.
     parts: HashMap<(&'static str, i64), Vec<(Arc<SceneMesh>, Aabb, Target)>>,
@@ -496,7 +499,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
         c.at.retain(|k, _| k.0 != "mesh");
     }
     let ed: &Editor = ed;
-    let key = (ed.level, ed.scene_origin().key());
+    let key = (ed.level, ed.scene_origin().key(), ed.rooms3d_pref, ed.detail.nosing.to_bits());
     if c.key != Some(key) || c.targets.len() > (crate::scene_ids::SPAN / 2) as usize {
         c.slot.clear();
         c.slot_epoch += 1;
@@ -593,7 +596,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 };
                 let Some(tag) = tag else { continue };
                 // imported meshes take the material of the element or of its category
-                let table = material_table(*t).filter(|_| !texl.is_empty());
+                let table = material_table(*t).filter(|_| !texl.is_empty() && !overridden(m.tag, tag));
                 if let Some(parts) = table.and_then(|tb| texl.split(tb, t.id, m, tag)) {
                     for p in parts {
                         boxes.push(mesh_box(&p));
@@ -631,7 +634,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 let t = q.target;
                 let tag = if *lv == cur { Some(q.tag) } else { gfx.part_tag(t, q.tag) };
                 let Some(tag) = tag else { continue };
-                let table = material_table(t).filter(|_| !texl.is_empty());
+                let table = material_table(t).filter(|_| !texl.is_empty() && !overridden(q.tag, tag));
                 let tag = match table {
                     Some(tb) => {
                         let p = q.plain();
@@ -697,6 +700,11 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     )
 }
 
+/// The view settings gave the body a colour of its own, which goes before the material's.
+fn overridden(own: u32, shown: u32) -> bool {
+    shown != own && shown & ddc_render::TAG_RGB != 0
+}
+
 /// Table whose material a part shows: the element's own table (solids, footings, free forms and
 /// panel systems included), `mesh` for imported meshes.
 fn material_table(t: Target) -> Option<&'static str> {
@@ -747,24 +755,25 @@ fn one(cat: Cat, tag: u32, id: i64, ms: &[ddc_geom::mesh::Mesh], o: SceneOrigin)
 }
 
 /// Roof faces take the colour of their deck finish (top layer of the type) when it is one.
-fn roof_tag(m: &ddc_model::Model, id: i64) -> u32 {
+fn roof_tag(m: &ddc_model::Model, texl: &crate::mat_tex::Layers, id: i64) -> u32 {
     let sql = "SELECT l.material FROM roof r JOIN slab_type_layer l ON l.stype=r.stype \
                WHERE r.id=?1 ORDER BY l.pos LIMIT 1";
     m.sql()
         .query_row(sql, [id], |r| r.get::<_, String>(0))
         .ok()
-        .and_then(|s| crate::editor::opening_fill::finish_rgb(&s))
+        .and_then(|s| texl.finish(&s))
         .map_or(TAG_ROOF, |c| ddc_render::tag_rgb(c, false))
 }
 
 fn roofs(ed: &Editor, lv: i64) -> Vec<Part> {
     let m = &ed.model;
+    let texl = crate::mat_tex::layers(ed);
     let mut out: Vec<Part> = ids(m, "SELECT id FROM roof WHERE level=?1", lv)
         .into_iter()
         .filter_map(|id| {
             m.roof_mesh_open(id)
                 .ok()
-                .map(|ms| one(Cat::Roof, roof_tag(m, id), id, &[ms], ed.scene_origin()))
+                .map(|ms| one(Cat::Roof, roof_tag(m, &texl, id), id, &[ms], ed.scene_origin()))
         })
         .collect();
     out.extend(super::detail3d::roof_edges(ed, lv));
