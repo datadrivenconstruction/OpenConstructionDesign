@@ -321,7 +321,13 @@ fn split_planes(mesh: &mut Mesh) -> Vec<u32> {
             let sliver = if lm <= 1e-12 { Some(i) } else if ln <= 1e-12 { Some(j) } else { None };
             let join = match sliver {
                 Some(s) => !std::mem::replace(&mut flat_done[s], true),
-                None => m.cross(n).len() <= 1e-7 * lm * ln && m.dot(n) > 0.0,
+                // the far corner of the smaller one on the bigger one's plane: a needle's own normal is noise
+                None => {
+                    let (big, unit, other) = if lm >= ln { (j, n * (1.0 / ln), i) } else { (i, m * (1.0 / lm), j) };
+                    let o = mesh.positions[mesh.triangles[big][0] as usize];
+                    let far = mesh.triangles[other].iter().map(|&v| unit.dot(mesh.positions[v as usize] - o).abs());
+                    far.fold(0.0, f64::max) <= 1e-7 && m.dot(n) > 0.0
+                }
             };
             if join {
                 let (x, y) = (root(&mut up, i), root(&mut up, j));
