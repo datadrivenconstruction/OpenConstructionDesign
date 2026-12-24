@@ -254,3 +254,54 @@ fn a_component_wears_its_material_colour() {
     }
     assert!(drawn(&mut ed), "the set colour does not show");
 }
+
+fn slab_on(ed: &mut Editor, material: &str, y: f64) -> i64 {
+    let name = format!("{material} {y}");
+    let slab_type = ed.model.add_slab_type(&name, &layer(material)).unwrap();
+    let outer = RING.iter().map(|p| (p.0, p.1 + y)).collect();
+    ed.model.add_slab(&SlabSpec { level: ed.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap()
+}
+
+/// A material nobody painted keeps the class colour, even when a painted one looks the same.
+#[test]
+fn an_unpainted_material_never_takes_the_colour_of_a_twin_look() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let c = ed.model.material_look("Concrete C25").unwrap().expect("a look by name").rgb;
+    let twin = [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+    paint_as(&mut ed, "Concrete C30", c);
+    let plain = slab_on(&mut ed, "Concrete C25", 0.0);
+    let painted = slab_on(&mut ed, "Concrete C30", 6.0);
+    ed.reload().unwrap();
+    let texl = crate::mat_tex::layers(&ed);
+    let tag = 0;
+    let colour_of = |id| texl.flat_rgb(texl.elem("slab", id, tag));
+    assert_eq!(colour_of(painted), Some(twin));
+    assert_eq!(colour_of(plain), None);
+}
+
+/// Colours are read once: more layer rows cost no more queries.
+#[test]
+fn texture_tables_cost_the_same_queries_for_any_number_of_slabs() {
+    use ddc_model::sql_count;
+    let statements = |slabs: u32| {
+        let mut ed = Editor::new_in_memory().unwrap();
+        paint_as(&mut ed, "Top", colour(1));
+        let layers = [
+            LayerSpec { material: "Top".into(), thickness: 0.05 },
+            LayerSpec { material: "Concrete".into(), thickness: 0.2 },
+        ];
+        for i in 0..slabs {
+            let slab_type = ed.model.add_slab_type(&format!("S{i}"), &layers).unwrap();
+            let outer = RING.iter().map(|p| (p.0, p.1 + f64::from(i) * 6.0)).collect();
+            ed.model.add_slab(&SlabSpec { level: ed.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+        }
+        ed.reload().unwrap();
+        ed.model.count_sql().unwrap();
+        sql_count::take();
+        crate::mat_tex::layers(&ed);
+        sql_count::take().statements
+    };
+    let few = statements(2);
+    assert!(few > 0, "nothing was counted");
+    assert_eq!(statements(40), few);
+}

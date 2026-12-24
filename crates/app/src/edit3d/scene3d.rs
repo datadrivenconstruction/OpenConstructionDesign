@@ -748,24 +748,25 @@ fn one(cat: Cat, tag: u32, id: i64, ms: &[ddc_geom::mesh::Mesh], o: SceneOrigin)
 }
 
 /// Roof faces take the colour of their deck finish (top layer of the type) when it is one.
-fn roof_tag(m: &ddc_model::Model, id: i64) -> u32 {
+fn roof_tag(m: &ddc_model::Model, texl: &crate::mat_tex::Layers, id: i64) -> u32 {
     let sql = "SELECT l.material FROM roof r JOIN slab_type_layer l ON l.stype=r.stype \
                WHERE r.id=?1 ORDER BY l.pos LIMIT 1";
     m.sql()
         .query_row(sql, [id], |r| r.get::<_, String>(0))
         .ok()
-        .and_then(|s| crate::editor::opening_fill::default_finish(m, &s))
+        .and_then(|s| texl.finish(&s))
         .map_or(TAG_ROOF, |c| ddc_render::tag_rgb(c, false))
 }
 
 fn roofs(ed: &Editor, lv: i64) -> Vec<Part> {
     let m = &ed.model;
+    let texl = crate::mat_tex::layers(ed);
     let mut out: Vec<Part> = ids(m, "SELECT id FROM roof WHERE level=?1", lv)
         .into_iter()
         .filter_map(|id| {
             m.roof_mesh_open(id)
                 .ok()
-                .map(|ms| one(Cat::Roof, roof_tag(m, id), id, &[ms], ed.scene_origin()))
+                .map(|ms| one(Cat::Roof, roof_tag(m, &texl, id), id, &[ms], ed.scene_origin()))
         })
         .collect();
     out.extend(super::detail3d::roof_edges(ed, lv));

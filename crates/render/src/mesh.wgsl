@@ -579,7 +579,7 @@ fn flat_colour(t: u32) -> vec3<f32> {
     let l = tex_layer(t);
     if (l > 0u && l <= 64u) {
         let p = u.paint[(l - 1u) / 4u][(l - 1u) % 4u];
-        if (p > 0u) { return palette(0x40000000u | (p - 1u)); }
+        if (p > 0u && l > 64u) { return palette(0x40000000u | (p - 1u)); }
     }
     return palette(base_tag(t));
 }

@@ -1446,16 +1446,16 @@ impl Editor {
     }
 
     /// Shaded colours of the finish layers of a wall type.
-    fn wall_finishes(&self, wt: i64) -> Vec<Option<[u8; 3]>> {
+    fn wall_finishes(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Vec<Option<[u8; 3]>> {
         let ms = self.model.wall_type_materials(wt).unwrap_or_default();
-        ms.iter().map(|m| opening_fill::default_finish(&self.model, m)).collect()
+        ms.iter().map(|m| texl.finish(m)).collect()
     }
 
     /// Face tags of the first (right) and the last (left) layer of a wall type; `None` for a
     /// single layer, whose cross faces already look like its sides.
     pub(crate) fn wall_side_tags(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Option<[u32; 2]> {
         let n = self.type_by_id(wt)?.layers.len();
-        let f = (n > 1).then(|| self.wall_finishes(wt))?;
+        let f = (n > 1).then(|| self.wall_finishes(texl, wt))?;
         Some([0, n - 1].map(|l| wall_layer_tag(texl, wt, l, &f)))
     }
 
@@ -2784,7 +2784,7 @@ impl Editor {
             let layers = arc_cut.as_ref().unwrap_or(&cut.walls[i]);
             let wt = self.walls[i].wall_type;
             let mut wtag = |l: usize| {
-                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(wt));
+                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(&texl, wt));
                 wall_layer_tag(&texl, wt, l, f)
             };
             // sloped/stepped top: the body's upper vertices sit on the polyline
