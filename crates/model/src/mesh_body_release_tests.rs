@@ -78,6 +78,56 @@ fn a_2_1_0_project_is_backed_up_and_keeps_its_plain_meshes() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Every row of every table of `of`, read from `p` through the columns `of` has; `meta` holds
+/// the format numbers, which the upgrade is meant to change.
+fn rows(p: &Path, of: &Path) -> Vec<(String, Vec<String>)> {
+    let ro = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
+    let old = rusqlite::Connection::open_with_flags(of, ro).unwrap();
+    let new = rusqlite::Connection::open_with_flags(p, ro).unwrap();
+    let q = "SELECT name FROM sqlite_master WHERE type='table' AND name<>'meta' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+    let names: Vec<String> =
+        old.prepare(q).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let table = |t: &String| {
+        let cols: Vec<String> = old
+            .prepare("SELECT name FROM pragma_table_info(?1)")
+            .unwrap()
+            .query_map([t], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(|c| format!("\"{}\"", c.unwrap()))
+            .collect();
+        let mut st = new.prepare(&format!("SELECT {} FROM \"{t}\"", cols.join(","))).unwrap();
+        let mut all: Vec<String> = st
+            .query_map([], |r| {
+                (0..cols.len()).map(|k| r.get::<_, rusqlite::types::Value>(k)).collect::<Result<Vec<_>, _>>()
+            })
+            .unwrap()
+            .map(|v| format!("{:?}", v.unwrap()))
+            .collect();
+        all.sort();
+        (t.clone(), all)
+    };
+    names.iter().map(table).collect()
+}
+
+#[test]
+fn a_2_1_0_project_opened_and_saved_keeps_every_row() {
+    let (dir, file) = unpack("210rows", F210);
+    let orig = dir.join("orig.ddc");
+    fs::copy(&file, &orig).unwrap();
+    let work = dir.join("work.ddc");
+    let m = open_project_copy(&file, &work, true, &mut |_, _| Ok(())).unwrap().model;
+    drop(m);
+    save_project_file(&work, &file, &mut |_, _| Ok(())).unwrap();
+    assert_eq!(verify_file(&file).unwrap(), Verified::Ok);
+    assert_eq!(on_disk(&file), (67, true));
+    let (before, after) = (rows(&orig, &orig), rows(&file, &orig));
+    assert!(before.iter().any(|(t, r)| t == "mesh" && r.len() == 6), "the fixture holds six meshes");
+    for ((t, b), (_, a)) in before.iter().zip(&after) {
+        assert_eq!(a, b, "table {t}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn shared_bodies_in_a_2_1_0_project_survive_undo_and_save_and_keep_2_1_0_out() {
     let (dir, file) = unpack("210share", F210);
