@@ -378,7 +378,7 @@ pub(super) fn all(
                 let unit = *kg_unit.get_or_insert_with(|| {
                     c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")])
                 });
-                (unit, net * d)
+                (unit, vol * d, net * d)
             });
             super::qto_kg(c, g, &format!("{table}-qto"), *id, qname, ent, &q, weight);
         }
@@ -727,5 +727,43 @@ mod tests {
             .collect();
         assert!(said.iter().any(|v| (v - net).abs() < 1e-3), "{net} not in {said:?}");
         assert!(!said.iter().any(|v| (v - 0.6).abs() < 1e-3), "the gross beam as net: {said:?}");
+    }
+
+    #[test]
+    fn a_beam_under_a_slab_keeps_its_gross_weight() {
+        use ddc_model::{BeamJoin, BeamSpec, Just, LayerSpec, MemberShape, SlabSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let mt = m.add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+        let beam = m
+            .add_beam(&BeamSpec {
+                top_level: None,
+                level: lv,
+                member_type: mt,
+                a: (0.0, 1.0, 3.0),
+                b: (4.0, 1.0, 3.0),
+                bulge: 0.0,
+                yjust: Just::Center,
+                zjust: Just::Center,
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: BeamJoin::Auto,
+                join_end: BeamJoin::Auto,
+            })
+            .unwrap();
+        let st = m.add_slab_type("D", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: 3.0, outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (0.0, 2.0)], holes: vec![] })
+            .unwrap();
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let said = |name: &str| -> f64 {
+            let l = text.lines().find(|l| l.contains(&format!("('{name}'"))).expect("the quantity");
+            l.split(',').nth(3).and_then(|v| v.parse().ok()).expect("a number")
+        };
+        let rho = m.material("Concrete").unwrap().spec.density.expect("concrete density");
+        for (weight, volume) in [("GrossWeight", "GrossVolume"), ("NetWeight", "NetVolume")] {
+            assert!((said(weight) - said(volume) * rho).abs() < 1.0, "{weight} {} {volume} {}", said(weight), said(volume));
+        }
+        assert!(said("NetWeight") < said("GrossWeight"));
     }
 }
