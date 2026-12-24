@@ -26,7 +26,7 @@ jobs:
         with:
           shared-key: test-windows-latest-ddc-app
           save-if: false
-      - run: cargo test -p ddc-render --lib --locked probe_edge_parts -- --nocapture --test-threads=1
+      - run: cargo test -p ddc-render --lib --locked probe_edge_short -- --nocapture --test-threads=1
         shell: bash
         env:
           DDC_REQUIRE_GPU: "1"

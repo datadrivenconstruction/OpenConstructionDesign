@@ -62,6 +62,10 @@ pub fn compute(m: &SceneMesh, cos_limit: f32) -> Vec<Edge> {
     edges
         .into_iter()
         .filter(|(_, (_, _, ns))| is_crease_at(ns, cos_limit))
+        .filter(|(_, (a, b, _))| {
+            let min: f32 = std::env::var("DDC_PROBE_MINLEN").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+            a.distance(*b) >= min
+        })
         .map(|(_, (a, b, _))| [a.into(), b.into()])
         .collect()
 }
