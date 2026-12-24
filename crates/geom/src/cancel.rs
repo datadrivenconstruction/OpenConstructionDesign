@@ -23,6 +23,8 @@ pub struct Token {
     heard: Arc<AtomicBool>,
     /// The flag was set by the clock alone: a whole result made in the meantime may still be kept.
     late: Arc<AtomicBool>,
+    /// [`Token::cancel`] was called: no order of it and the clock may lose that.
+    asked: Arc<AtomicBool>,
     meter: Option<Arc<Meter>>,
 }
 
@@ -86,7 +88,7 @@ impl Token {
     }
 
     pub fn cancel(&self) {
-        self.late.store(false, Ordering::Relaxed);
+        self.asked.store(true, Ordering::Relaxed);
         self.flag.store(true, Ordering::Relaxed);
     }
 
@@ -103,6 +105,7 @@ impl Token {
     fn refuses_commit(&self) -> bool {
         self.is_cancelled()
             && (self.heard()
+                || self.asked.load(Ordering::Relaxed)
                 || !self.late.load(Ordering::Relaxed)
                 || self.over_work()
                 || self.also.iter().any(|f| f.load(Ordering::Relaxed)))

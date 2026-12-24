@@ -166,11 +166,14 @@ fn a_time_out_keeps_a_whole_replace_type() {
 #[test]
 fn after_a_time_out_a_cancel_or_a_heard_stop_still_takes_the_step_back() {
     let turn = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-    for way in ["cancel", "turn", "heard"] {
+    for way in ["cancel", "cancel first", "turn", "heard"] {
         let mut c = case();
         let before = dump(&c.m);
         let tok = cancel::Token::new();
         let tok = if way == "turn" { tok.following(turn.clone()) } else { tok };
+        if way == "cancel first" {
+            tok.cancel();
+        }
         tok.expire();
         if way == "cancel" {
             tok.cancel();
