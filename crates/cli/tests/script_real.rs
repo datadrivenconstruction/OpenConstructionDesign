@@ -3,7 +3,7 @@
 //! What a script for a real project needs from Lua: each test runs the script on a new project.
 
 use ddc_model::Model;
-use ddc_ops::{Cat, Ref};
+use ddc_ops::{Cat, Field, NewEl, Op, Ref, Unit, Value};
 use ddc_script::{GeoScript, RunOpts, Sandbox};
 use serde_json::json;
 
@@ -40,11 +40,17 @@ fn a_flat_roof_has_its_volume_and_refuses_eaves_and_gables() {
     let id = count(&m, "SELECT id FROM roof");
     let volume: f64 = m.roof_quantities(id).unwrap().layers.iter().map(|l| l.3).sum();
     assert!((volume - 8.0 * 6.0 * 0.2).abs() < 1e-6, "{volume}");
-    for (extra, word) in [("overhang = 0.5", "overhang"), ("fascia = 0.2", "fascia"), ("gables = {1}", "gables")] {
+    // `fascia` is an op field that roof{} has no option for
+    for (extra, word) in [("overhang = 0.5", "overhang"), ("", "fascia"), ("gables = {1}", "gables")] {
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L1", 0.0).unwrap();
         let src = format!("roof{{{OUTLINE}, slope = 0, {extra}}}");
-        let r = Sandbox.run(&src, &RunOpts::new(Ref::id(Cat::Level, l), json!({}))).unwrap();
+        let mut r = Sandbox.run(&src, &RunOpts::new(Ref::id(Cat::Level, l), json!({}))).unwrap();
+        for op in r.env.groups.iter_mut().flat_map(|g| &mut g.ops).filter(|_| word == "fascia") {
+            if let Op::Create { el: NewEl::Roof { fields, .. }, .. } = op {
+                fields.push(Field::new("fascia", Value::num(0.2, Unit::M)));
+            }
+        }
         let e = format!("{:?}", m.apply_envelope(&r.env).unwrap_err());
         assert!(e.contains("flat roof") && e.contains(word), "{extra}: {e}");
         assert_eq!(count(&m, "SELECT count(*) FROM roof"), 0, "{extra}");
