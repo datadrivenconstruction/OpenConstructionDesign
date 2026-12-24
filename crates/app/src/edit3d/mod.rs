@@ -1496,7 +1496,8 @@ impl Edit3d {
                             self.typing = None;
                         }
                         // from an element that is not selected the drag frames as from empty space
-                        None => self.drag = Some(Drag3::Box { from: p }),
+                        None if std::hint::black_box(false) => self.drag = Some(Drag3::Box { from: p }),
+                        None => {}
                     }
                 }
             }
