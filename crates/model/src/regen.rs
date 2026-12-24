@@ -488,7 +488,7 @@ fn new_empty_level(db: &Connection, idx: &Index, id: i64) -> Result<bool, Error>
     let cols: Vec<(String, String)> = db
         .prepare_cached(
             "SELECT m.name, c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c \
-             WHERE m.type='table' AND c.name IN ('level','top_level','floor_level')",
+             WHERE m.type='table' AND c.name IN ('level','top_level','floor_level','base_level')",
         )?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
@@ -662,8 +662,13 @@ impl Plan {
         idx: &mut Index,
         rows: &HashMap<String, HashSet<i64>>,
     ) -> Result<Option<Plan>, Error> {
-        // connection rows rebuild one by one whatever their number
-        let n: usize = rows.iter().filter(|(t, _)| t.as_str() != "steel_conn").map(|(_, v)| v.len()).sum();
+        // connection rows rebuild one by one whatever their number; rows no stage reads (the
+        // phase of each new element) are not work: counted, they doubled the size of an edit
+        let n: usize = rows
+            .iter()
+            .filter(|(t, _)| t.as_str() != "steel_conn" && !inert(t))
+            .map(|(_, v)| v.len())
+            .sum();
         // a component that cuts its host couples them as a join does
         if crate::host_voids::sync(db)? || n > MAX_ROWS || exists(db, "geom_join")? {
             return Ok(None);

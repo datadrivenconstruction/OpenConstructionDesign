@@ -1195,3 +1195,23 @@ fn a_level_that_was_there_is_recomputed_in_full() {
     assert_eq!(stats(), (partial, full + 1));
 }
 
+#[test]
+fn the_phase_of_new_elements_does_not_make_an_edit_full() {
+    let (mut m, b) = base();
+    // under the limit of a partial recompute by itself, over it with one phase row for each
+    let walls: Vec<WallSpec> = (0..2600)
+        .map(|i| {
+            let a = (f64::from(i % 50) * 5.0, f64::from(i / 50) * 5.0);
+            WallSpec { a, b: (a.0 + 3.0, a.1), level: b.lv[0], base_offset: 0.0, height: 3.0, wall_type: b.wt, offset0: None }
+        })
+        .collect();
+    let (partial, full) = stats();
+    m.add_walls(&walls).unwrap();
+    let phased: i64 = m.sql().query_row("SELECT count(*) FROM elem_phase WHERE kind='wall'", [], |r| r.get(0)).unwrap();
+    assert_eq!(phased, 2600, "the case is a model with a current phase after the first");
+    assert_eq!(stats(), (partial + 1, full));
+    let added = snapshot(m.sql()).unwrap();
+    crate::regenerate(m.sql()).unwrap();
+    assert_eq!(snapshot(m.sql()).unwrap(), added);
+}
+
