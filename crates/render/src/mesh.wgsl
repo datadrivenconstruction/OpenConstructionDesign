@@ -702,12 +702,12 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
     return max(dx, dy);
 }
 
-// Faces, edges and grid of the main pass.
 // Edges and the ground grid, apart from `shade`: a software adapter runs every branch of the
 // function a fragment is in, so a line must not pay for the materials of a face.
 fn line_ink(i: VOut) -> vec4<f32> {
-    let selected = is_selected(i.elem);
-    let hovered = is_hovered(i.elem);
+    let p = picked(i);
+    let selected = p.x;
+    let hovered = p.y;
     let dark = u.params.x;
     if ((i.tag & 0xF0FFFFFFu) == 0x80000000u) {
         if (clipped(i.world)) { discard; }
@@ -745,6 +745,7 @@ fn line_ink(i: VOut) -> vec4<f32> {
     }
 }
 
+// Faces, edges and grid of the main pass.
 fn shade(i: VOut) -> vec4<f32> {
     let gx = dpdx(i.uv);
     let gy = dpdy(i.uv);
