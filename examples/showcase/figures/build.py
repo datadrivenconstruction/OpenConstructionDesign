@@ -58,8 +58,8 @@ if __name__ == '__main__':
     parts = person.person()
     fam = []
     for name, pal, x in (('Figure A', person.COLOUR, -0.55), ('Figure A model', person.MODEL, 0.55)):
-        fam += [(t, [(x, 0, 0)]) for t in split(ddcf.family, name, parts, pal, HERE)]
+        fam += [(t, [(x, 0, 0)]) for t in split(ddcf.family, name, parts, pal, work)]
     for name, cards, x in (('Birch A', True, -3.2), ('Birch A leaves', False, 3.2)):
         t = tree.Tree(3).parts(cards)
-        fam += [(f, [(x, 4.0, 0)]) for f in split(ddcf.family, name, t, tree.COLOUR, HERE)]
+        fam += [(f, [(x, 4.0, 0)]) for f in split(ddcf.family, name, t, tree.COLOUR, work)]
     studio(ddc, os.path.join(HERE, 'figures.ddc'), fam, work)
