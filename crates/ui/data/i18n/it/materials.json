@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "L'agente IA ha inserito: {list}. Confermate questi valori o inserite i vostri.",
  "materials.mat.confirm_agent": "Conferma i valori dell'agente",
  "materials.run_values_agent": "Alcuni valori dei materiali di questi risultati sono stati inseriti dall'agente IA e non sono confermati.",
- "materials.run_values_unsourced": "Alcuni valori dei materiali di questi risultati sono senza fonte."
+ "materials.run_values_unsourced": "Alcuni valori dei materiali di questi risultati sono senza fonte.",
+ "materials.mat.value_catalogue": "{value} (dal catalogo delle stratigrafie del programma)"
 }

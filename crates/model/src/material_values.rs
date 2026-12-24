@@ -83,7 +83,17 @@ pub struct MatValue {
     pub given: bool,
     /// Entered by the AI agent and not yet confirmed by the user.
     pub agent: bool,
+    /// Taken from the program's build-up catalogue with the material, nobody's own word.
+    pub catalogue: bool,
     pub source: String,
+}
+
+/// Who writes values.
+#[derive(Clone, Copy, PartialEq)]
+enum By {
+    User,
+    Agent,
+    Catalogue,
 }
 
 fn same(a: f64, b: f64) -> bool {
@@ -214,37 +224,52 @@ impl Model {
             let marked = si.zip(mark["si"].as_f64()).is_some_and(|(a, b)| same(a, b));
             let agent = marked && mark["by"] == "agent";
             let source = mark["source"].as_str().filter(|_| marked).unwrap_or("").to_string();
-            MatValue { key, si, given: marked && !agent, agent, source }
+            let catalogue = marked && mark["by"] == "catalogue";
+            MatValue { key, si, given: marked && !agent && !catalogue, agent, catalogue, source }
         }))
     }
 
     /// Sets values that the user gave or confirmed, one undo step for all of them. The same
     /// values with the same sources again change nothing.
     pub fn set_material_values(&mut self, name: &str, set: &[MatSet]) -> Result<(), Error> {
-        self.write_material_values(name, set, false)
+        self.write_material_values(name, set, By::User)
+    }
+
+    /// Marks the density a new material row took from the program's build-up catalogue. A value
+    /// somebody gave keeps its mark; one outside the plausible range is left unmarked.
+    pub fn set_material_density_from_catalogue(&mut self, name: &str, si: f64) -> Result<(), Error> {
+        if MatKey::Density.check(si).is_err() {
+            return Ok(());
+        }
+        let set = MatSet { key: MatKey::Density, si: Some(si), source: String::new() };
+        self.write_material_values(name, &[set], By::Catalogue)
     }
 
     /// Values an AI agent stores: marked as such, never as given by the user. A value the user
     /// gave stays theirs while neither the number nor its source changes.
     pub fn set_material_values_by_agent(&mut self, name: &str, set: &[MatSet]) -> Result<(), Error> {
-        self.write_material_values(name, set, true)
+        self.write_material_values(name, set, By::Agent)
     }
 
-    fn write_material_values(&mut self, name: &str, set: &[MatSet], agent: bool) -> Result<(), Error> {
+    fn write_material_values(&mut self, name: &str, set: &[MatSet], by: By) -> Result<(), Error> {
         let old = self.material_values(name)?;
         let mut new = old.clone();
         for s in set {
             let v = &mut new[s.key as usize];
             let kept = v.si.zip(s.si).is_some_and(|(a, b)| same(a, b));
             let source = s.source.trim();
-            if agent && kept && v.given && (source.is_empty() || source == v.source) {
+            if by == By::Catalogue && (v.given || v.agent) {
+                continue;
+            }
+            if by == By::Agent && kept && v.given && (source.is_empty() || source == v.source) {
                 continue;
             }
             if !kept {
                 v.si = s.si;
             }
-            v.given = !agent && s.si.is_some();
-            v.agent = agent && s.si.is_some();
+            v.given = by == By::User && s.si.is_some();
+            v.agent = by == By::Agent && s.si.is_some();
+            v.catalogue = by == By::Catalogue && s.si.is_some();
             v.source = if s.si.is_some() { source.to_string() } else { String::new() };
         }
         // a value that came from a file is judged only when it is given
@@ -258,10 +283,13 @@ impl Model {
             return Ok(());
         }
         let mut marks = Map::new();
-        for v in new.iter().filter(|v| v.given || v.agent) {
+        for v in new.iter().filter(|v| v.given || v.agent || v.catalogue) {
             let mut mark = json!({ "si": v.si, "source": v.source });
             if v.agent {
                 mark["by"] = json!("agent");
+            }
+            if v.catalogue {
+                mark["by"] = json!("catalogue");
             }
             marks.insert(v.key.id().into(), mark);
         }

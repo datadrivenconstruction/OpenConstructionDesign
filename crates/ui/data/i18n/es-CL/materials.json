@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "El agente de IA introdujo: {list}. Confirme estos valores o introduzca los suyos.",
  "materials.mat.confirm_agent": "Confirmar los valores del agente",
  "materials.run_values_agent": "Algunos valores de material de estos resultados los introdujo el agente de IA y no están confirmados.",
- "materials.run_values_unsourced": "Algunos valores de material de estos resultados no tienen fuente."
+ "materials.run_values_unsourced": "Algunos valores de material de estos resultados no tienen fuente.",
+ "materials.mat.value_catalogue": "{value} (del catálogo de composiciones del programa)"
 }

@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "De AI-agent heeft ingevoerd: {list}. Bevestig deze waarden of voer uw eigen waarden in.",
  "materials.mat.confirm_agent": "Waarden van de agent bevestigen",
  "materials.run_values_agent": "Sommige materiaalwaarden van deze resultaten zijn door de AI-agent ingevoerd en niet bevestigd.",
- "materials.run_values_unsourced": "Sommige materiaalwaarden van deze resultaten zijn zonder bron."
+ "materials.run_values_unsourced": "Sommige materiaalwaarden van deze resultaten zijn zonder bron.",
+ "materials.mat.value_catalogue": "{value} (uit de opbouwcatalogus van het programma)"
 }

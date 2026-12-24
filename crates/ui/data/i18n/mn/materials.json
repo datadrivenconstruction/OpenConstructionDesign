@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "ХОУ агент оруулсан: {list}. Эдгээр утгыг батлах эсвэл өөрийнхөө утгыг оруулна уу.",
  "materials.mat.confirm_agent": "Агентын утгыг батлах",
  "materials.run_values_agent": "Эдгээр үр дүнгийн зарим материалын утгыг ХОУ агент оруулсан бөгөөд баталгаажаагүй.",
- "materials.run_values_unsourced": "Эдгээр үр дүнгийн зарим материалын утга эх сурвалжгүй."
+ "materials.run_values_unsourced": "Эдгээр үр дүнгийн зарим материалын утга эх сурвалжгүй.",
+ "materials.mat.value_catalogue": "{value} (программын бүтцийн каталогоос)"
 }

@@ -100,6 +100,9 @@ fn generated_elements_carry_their_build_ups_and_a_colder_pack_thickens_the_wall(
     // the insulation's physics reaches the material table
     let mw = uk.model.material("Mineral Wool Facade Insulation").unwrap();
     assert!(mw.id != 0 && mw.spec.conductivity == Some(0.035) && mw.spec.density == Some(140.0), "{mw:?}");
+    // and the density says where it is from: neither the person's word nor the agent's number
+    let d = &uk.model.material_values(&mw.spec.name).unwrap()[3];
+    assert!(d.catalogue && !d.given && !d.agent, "{d:?}");
 }
 
 #[test]

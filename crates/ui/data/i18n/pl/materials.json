@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Agent AI wpisał: {list}. Potwierdź te wartości lub wpisz własne.",
  "materials.mat.confirm_agent": "Potwierdź wartości agenta",
  "materials.run_values_agent": "Niektóre wartości materiałów w tych wynikach wpisał agent AI i nie są potwierdzone.",
- "materials.run_values_unsourced": "Niektóre wartości materiałów w tych wynikach są bez źródła."
+ "materials.run_values_unsourced": "Niektóre wartości materiałów w tych wynikach są bez źródła.",
+ "materials.mat.value_catalogue": "{value} (z katalogu przegród programu)"
 }

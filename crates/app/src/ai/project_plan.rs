@@ -535,6 +535,7 @@ fn type_id(
         Err(e) => return Err(e.into()),
     }
     let mut mats: Vec<Edit> = vec![];
+    let mut densities: Vec<(String, f64)> = vec![];
     for l in &a.layers {
         let m = &l.material;
         let fresh = cx.ed.model.material(&m.name)?.id == 0;
@@ -542,11 +543,16 @@ fn type_id(
             let mut spec = ddc_model::material_defaults(&m.name);
             spec.density = Some(m.density);
             spec.conductivity = Some(m.lambda);
+            densities.push((m.name.clone(), m.density));
             mats.push(Edit::Material { name: m.name.clone(), spec });
         }
     }
     if !mats.is_empty() {
         push(cx, out, ModelStep::Edits(mats))?;
+    }
+    for (name, si) in densities {
+        let step = super::modify_plan::ToolStep::CatalogueDensity { name, si };
+        push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
     }
     let layers: Vec<LayerSpec> = a
         .layers

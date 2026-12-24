@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "أدخل وكيل الذكاء الاصطناعي: {list}. أكّد هذه القيم أو أدخل قيمك.",
  "materials.mat.confirm_agent": "تأكيد قيم الوكيل",
  "materials.run_values_agent": "بعض قيم المواد في هذه النتائج أدخلها وكيل الذكاء الاصطناعي ولم تُؤكَّد.",
- "materials.run_values_unsourced": "بعض قيم المواد في هذه النتائج بلا مصدر."
+ "materials.run_values_unsourced": "بعض قيم المواد في هذه النتائج بلا مصدر.",
+ "materials.mat.value_catalogue": "{value} (من كتالوج التركيبات في البرنامج)"
 }

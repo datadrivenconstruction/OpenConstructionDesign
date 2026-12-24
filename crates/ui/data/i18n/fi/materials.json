@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Tekoälyagentti syötti: {list}. Vahvista nämä arvot tai syötä omasi.",
  "materials.mat.confirm_agent": "Vahvista agentin arvot",
  "materials.run_values_agent": "Osa näiden tulosten materiaaliarvoista on tekoälyagentin syöttämiä eikä niitä ole vahvistettu.",
- "materials.run_values_unsourced": "Osa näiden tulosten materiaaliarvoista on ilman lähdettä."
+ "materials.run_values_unsourced": "Osa näiden tulosten materiaaliarvoista on ilman lähdettä.",
+ "materials.mat.value_catalogue": "{value} (ohjelman rakennetyyppiluettelosta)"
 }

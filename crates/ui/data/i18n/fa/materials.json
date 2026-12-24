@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "عامل هوش مصنوعی وارد کرد: {list}. این مقادیر را تأیید کنید یا مقدار خودتان را وارد کنید.",
  "materials.mat.confirm_agent": "تأیید مقادیر عامل",
  "materials.run_values_agent": "برخی مقادیر مصالح در این نتایج را عامل هوش مصنوعی وارد کرده و تأیید نشده‌اند.",
- "materials.run_values_unsourced": "برخی مقادیر مصالح در این نتایج منبع ندارند."
+ "materials.run_values_unsourced": "برخی مقادیر مصالح در این نتایج منبع ندارند.",
+ "materials.mat.value_catalogue": "{value} (از کاتالوگ ساختار لایه‌ای برنامه)"
 }
