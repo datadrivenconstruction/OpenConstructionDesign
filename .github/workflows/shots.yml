@@ -9,15 +9,6 @@ jobs:
       WGPU_BACKEND: dx12
     steps:
       - uses: actions/checkout@v4
-      - name: DXC from the official release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download -R microsoft/DirectXShaderCompiler -p 'dxc_*.zip' -O dxc.zip
-          7z x -y dxc.zip -odxc > /dev/null
-          ls -l dxc/bin/x64
-          gh release view -R microsoft/DirectXShaderCompiler --json tagName
       - name: developer mode off
         shell: pwsh
         run: |
@@ -25,21 +16,62 @@ jobs:
           New-Item -Path $k -Force -ErrorAction SilentlyContinue | Out-Null
           Set-ItemProperty -Path $k -Name AllowDevelopmentWithoutDevLicense -Type DWord -Value 0
           "developer mode: " + (Get-ItemProperty $k).AllowDevelopmentWithoutDevLicense
-      - name: build
-        run: cargo test --release -p ddc-render --no-run
-      - name: FXC
+      - name: DXC from the official release, dxil.dll removed
         shell: bash
-        run: WGPU_DX12_COMPILER=fxc cargo test --release -p ddc-render probe_pipeline_times -- --nocapture 2>&1 | grep -E "probe|pipe:|test result"
-      - name: DXC without dxil.dll
-        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # the compiler's own validator: wgpu asks a second library by the name dxil.dll
-          cp dxc/bin/x64/dxcompiler.dll dxc/bin/x64/dxil.dll
-          export PATH="$PWD/dxc/bin/x64:$PATH"
-          WGPU_DX12_COMPILER=dxc cargo test --release -p ddc-render probe_pipeline_times -- --nocapture 2>&1 | grep -E "probe|pipe:|test result"
-      - name: the app's own check, dxcompiler.dll alone
-        shell: bash
-        run: |
-          git fetch --depth 1 origin fix/dxc2-212 && git checkout -q FETCH_HEAD
+          gh release download v1.10.2611 -R microsoft/DirectXShaderCompiler -p 'dxc_*.zip' -O dxc.zip
+          7z x -y dxc.zip -odxc > /dev/null
           rm dxc/bin/x64/dxil.dll
-          DDC_DXC_DIR="$(cygpath -w "$PWD/dxc/bin/x64")" cargo test --release -p ddc-app dxc_ -- --nocapture 2>&1 | grep -E "DXC|dxc_|error|test result"
+          ls -l dxc/bin/x64
+      - name: negative control, a wrong hash is refused
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64'
+          cl /nologo /EHsc /I dxc\inc probes\dxil_sign.cpp /Fe:dxil_sign.exe d3d12.lib dxgi.lib
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\dxil_sign.exe "$PWD\dxc\bin\x64\dxcompiler.dll"
+          exit $LASTEXITCODE
+      - name: build
+        if: ${{ !cancelled() }}
+        run: cargo test --release -p ddc-render --no-run
+      - name: first frame, three times each
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          dll="$(cygpath -w "$PWD/dxc/bin/x64/dxcompiler.dll")"
+          for round in 1 2 3; do
+            echo "== round $round FXC"
+            cargo test --release -p ddc-render probe_pipeline_times -- --nocapture 2>&1 | grep -E "probe|test result: ok. 1|FAIL|panick"
+            echo "== round $round DXC"
+            DDC_DXC="$dll" cargo test --release -p ddc-render probe_pipeline_times -- --nocapture 2>&1 | grep -E "probe|test result: ok. 1|FAIL|panick"
+          done
+      - name: golden pictures with both compilers
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          gold=crates/render/tests/golden
+          dll="$(cygpath -w "$PWD/dxc/bin/x64/dxcompiler.dll")"
+          for c in fxc dxc; do
+            if [ $c = dxc ]; then export DDC_DXC="$dll"; fi
+            echo "== $c against the references"
+            cargo test --release -p ddc-render golden -- --nocapture 2>&1 | grep -E "golden|GOLDEN|test result" || true
+            DDC_GOLDEN_UPDATE=1 cargo test --release -p ddc-render golden -- --nocapture > /dev/null 2>&1 || echo "$c: writing failed"
+            mkdir -p out && cp -r $gold out/$c
+            git checkout -q -- $gold && git clean -qfd $gold
+          done
+          python probes/compare.py out/fxc out/dxc
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: goldens-fxc-dxc
+          path: out
+      - name: the app's own checks, dxcompiler.dll alone
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          git fetch --depth 1 origin fix/dxc2-212 && git checkout -qf FETCH_HEAD
+          DDC_DXC_DIR="$(cygpath -w "$PWD/dxc/bin/x64")" cargo test --release -p ddc-app dxc_ -- --nocapture 2>&1 | grep -E "DXC|dxc_|^error|panick|test result"

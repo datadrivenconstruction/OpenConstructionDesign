@@ -84,12 +84,7 @@ async fn run_async(
     quality: Quality,
     cascades: Option<u32>,
 ) -> Result<Report, String> {
-    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
-        // validation layers of some drivers crash without a window
-        flags: wgpu::InstanceFlags::empty(),
-        ..Default::default()
-    });
+    let instance = wgpu::Instance::new(&probe_instance());
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -330,11 +325,7 @@ pub fn render_rgba(
 /// Runs `draw` on a device opened for it alone.
 fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::AdapterInfo) -> Result<T, String>) -> Result<T, String> {
     pollster::block_on(async {
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
-            flags: wgpu::InstanceFlags::empty(),
-            ..Default::default()
-        });
+        let instance = wgpu::Instance::new(&probe_instance());
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
@@ -589,6 +580,17 @@ fn srgb_to_linear(c: u8) -> f64 {
     }
 }
 
+/// Probe only: FXC, or with DDC_DXC the compiler the way the app loads it, one file for both paths.
+pub(crate) fn probe_instance() -> wgpu::InstanceDescriptor {
+    let mut d = wgpu::InstanceDescriptor::from_env_or_default();
+    d.flags = wgpu::InstanceFlags::empty();
+    d.backend_options.dx12.shader_compiler = match std::env::var("DDC_DXC") {
+        Ok(p) => wgpu::Dx12Compiler::DynamicDxc { dxc_path: p.clone(), dxil_path: p, max_shader_model: wgpu::DxcShaderModel::V6_5 },
+        Err(_) => wgpu::Dx12Compiler::Fxc,
+    };
+    d
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -628,7 +630,7 @@ mod tests {
     impl Views {
         fn new(scene: &Scene, n: usize, size: (u32, u32)) -> Result<Views, String> {
             pollster::block_on(async {
-                let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::from_env_or_default());
+                let instance = wgpu::Instance::new(&super::probe_instance());
                 // WGPU_ADAPTER_NAME picks an adapter by name (a software one reproduces CI runners)
                 let adapter = wgpu::util::initialize_adapter_from_env_or_default(&instance, None)
                     .await
