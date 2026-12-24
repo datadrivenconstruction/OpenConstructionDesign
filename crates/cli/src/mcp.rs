@@ -13,7 +13,7 @@ use crate::{EXIT_FAILED, EXIT_OK, EXIT_PARTIAL};
 
 pub const USAGE: &str = "ddc mcp check [--port N] [--wait S] [--json]
 ddc mcp stdio [--port N] [--core | --compact]
-ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--core | --compact]
+ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--compact | --core]   (--compact recommended)
 
 check  Does what an AI client does when it connects to the editor, step by step: is something
        listening, is it the editor's server, does the stored token fit, the handshake, the tool
