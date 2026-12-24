@@ -206,6 +206,7 @@ impl Model {
     /// it. Fails without any change unless [`Model::revert_check`] says `Ready`.
     pub fn revert_op(&mut self, seq: i64) -> Result<(), Error> {
         self.cold_index()?;
+        self.live_check_back(seq)?;
         let (check, inv, mine) = self.revert_plan(seq)?;
         if check != RevertCheck::Ready {
             return Err(Error::Invalid(format!("revert refused: {check:?}")));

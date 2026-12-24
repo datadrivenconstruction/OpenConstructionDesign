@@ -25,5 +25,6 @@
  "live.lost.conflict": "Vaša izmjena {items} nije zadržana: {user} ju je promijenio prije.",
  "live.lost.undo": "Nije poništeno: {items} je u međuvremenu promijenjeno.",
  "live.lost.unshared": "Nije podijeljeno sa sesijom: {items}",
- "live.lost.link": "Veza sa sesijom je prekinuta. Vaše izmjene ostaju u ovoj datoteci i ne dijele se."
+ "live.lost.link": "Veza sa sesijom je prekinuta. Vaše su promjene sačuvane i poslat će se kad se veza vrati.",
+ "live.ended": "Sesija uživo je završila: njezin projekt više nije otvoren."
 }

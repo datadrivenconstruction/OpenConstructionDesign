@@ -25,5 +25,6 @@
  "live.lost.conflict": "A sua alteração em {items} não foi mantida: {user} alterou primeiro.",
  "live.lost.undo": "Não anulado: {items} foi alterado entretanto.",
  "live.lost.unshared": "Não partilhado com a sessão: {items}",
- "live.lost.link": "A ligação à sessão perdeu-se. As suas alterações ficam neste ficheiro e não são partilhadas."
+ "live.lost.link": "A ligação à sessão perdeu-se. As suas alterações são mantidas e serão enviadas quando voltar.",
+ "live.ended": "A sessão em direto terminou: o projeto já não está aberto."
 }

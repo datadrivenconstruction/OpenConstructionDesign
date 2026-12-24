@@ -25,5 +25,6 @@
  "live.lost.conflict": "A(z) {items} módosítása nem maradt meg: {user} előbb módosította.",
  "live.lost.undo": "Nincs visszavonva: {items} azóta megváltozott.",
  "live.lost.unshared": "Nincs megosztva a munkamenettel: {items}",
- "live.lost.link": "A kapcsolat a munkamenettel megszakadt. A módosításai ebben a fájlban maradnak, és nem osztódnak meg."
+ "live.lost.link": "Megszakadt a kapcsolat a munkamenettel. A módosításai megmaradnak, és a kapcsolat helyreállásakor elküldjük őket.",
+ "live.ended": "Az élő munkamenet véget ért: a projektje már nincs megnyitva."
 }

@@ -25,5 +25,6 @@
  "live.lost.conflict": "Hindi itinago ang pagbabago mo sa {items}: nauna si {user}.",
  "live.lost.undo": "Hindi na-undo: nabago na ang {items}.",
  "live.lost.unshared": "Hindi naibahagi sa sesyon: {items}",
- "live.lost.link": "Naputol ang koneksiyon sa sesyon. Mananatili sa file na ito ang mga pagbabago mo at hindi ibabahagi."
+ "live.lost.link": "Naputol ang koneksyon sa sesyon. Nakatago ang iyong mga pagbabago at ipapadala pagbalik nito.",
+ "live.ended": "Natapos ang live na sesyon: hindi na bukas ang proyekto nito."
 }

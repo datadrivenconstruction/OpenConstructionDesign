@@ -58,6 +58,11 @@ impl Editor {
     /// Sets the status line with an explicit severity. Saying the same text again still toasts.
     pub fn say(&mut self, sev: Severity, msg: impl Into<String>) {
         let mut m = msg.into();
+        if m.contains(ddc_model::VIEW_ONLY) {
+            m = crate::tr("live.viewer", &[]);
+        } else if let Some((_, why)) = m.split_once(ddc_model::BACK_REFUSED) {
+            m = crate::tr("live.lost.undo", &[("items", why.trim_start_matches(", "))]);
+        }
         let mut sev = sev;
         // a room warning of this step that is not yet in the line joins the new text
         if let Some(rooms) = self.room_watch.take_pending() {

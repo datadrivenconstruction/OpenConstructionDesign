@@ -365,8 +365,6 @@ pub struct Editor {
     pub(crate) loose_rails: crate::status::Kept,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
-    /// Some in a live session: Undo asks the session to take back an own edit; the count waits.
-    pub(crate) shared_undo: Option<u32>,
     /// The reference drawings that go on sheets and in print.
     pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
@@ -618,7 +616,6 @@ impl Editor {
             room_watch: Default::default(),
             loose_rails: Default::default(),
             undo_kept: vec![],
-            shared_undo: None,
             underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
@@ -1860,10 +1857,6 @@ impl Editor {
             self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
             return;
         }
-        if let Some(n) = self.shared_undo.as_mut() {
-            *n += 1;
-            return;
-        }
         self.undo_kept.clear();
         self.grip.last = None;
         // an undone nudge must not be merged into by the next arrow press
@@ -1937,6 +1930,16 @@ impl Editor {
             Cmd::Units(.., wrote) => usize::from(*wrote),
             _ => 1,
         };
+        // the whole step or nothing: what others changed since is not taken back
+        let top = self.model.op_top().unwrap_or(0);
+        let mut back = (0..n as i64).filter_map(|i| self.model.live_blocks_back(top - i).ok().flatten());
+        if let Some((who, what)) = back.next() {
+            let msg = crate::tr("live.lost.undo", &[("items", what.as_str())]);
+            let msg = if who.is_empty() { msg } else { format!("{msg} ({who})") };
+            self.say(crate::status::Severity::Refusal, msg);
+            self.put_undo(entry, c);
+            return;
+        }
         let mut kept = vec![];
         let h = self.model.change_head();
         match (0..n)
@@ -1972,8 +1975,8 @@ impl Editor {
             self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
             return;
         }
-        // the own undo stack does not know the others' edits
-        if self.shared_undo.is_some() {
+        // a redo writes what was there before, over whatever the others did since
+        if self.model.live_watching() {
             self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.nothing_redo", &[]));
             return;
         }

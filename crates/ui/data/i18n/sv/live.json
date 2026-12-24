@@ -25,5 +25,6 @@
  "live.lost.conflict": "Din ändring av {items} behölls inte: {user} ändrade det först.",
  "live.lost.undo": "Inte ångrat: {items} har ändrats sedan dess.",
  "live.lost.unshared": "Inte delat med sessionen: {items}",
- "live.lost.link": "Anslutningen till sessionen bröts. Dina ändringar finns kvar i den här filen och delas inte."
+ "live.lost.link": "Anslutningen till sessionen bröts. Dina ändringar sparas och skickas när den är tillbaka.",
+ "live.ended": "Livesessionen har avslutats: dess projekt är inte längre öppet."
 }

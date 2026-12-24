@@ -25,5 +25,6 @@
  "live.lost.conflict": "您对 {items} 的更改未保留：{user} 先做了修改。",
  "live.lost.undo": "未撤销：{items} 之后已被更改。",
  "live.lost.unshared": "未与会话共享：{items}",
- "live.lost.link": "与会话的连接已断开。您的更改保留在此文件中，不会共享。"
+ "live.lost.link": "与会话的连接已断开。您的更改已保留，连接恢复后发送。",
+ "live.ended": "实时会话已结束：其项目已不再打开。"
 }

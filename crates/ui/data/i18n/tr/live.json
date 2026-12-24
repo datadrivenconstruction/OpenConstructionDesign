@@ -25,5 +25,6 @@
  "live.lost.conflict": "{items} üzerindeki değişikliğiniz korunmadı: {user} önce değiştirdi.",
  "live.lost.undo": "Geri alınmadı: {items} o zamandan beri değişti.",
  "live.lost.unshared": "Oturumla paylaşılmadı: {items}",
- "live.lost.link": "Oturum bağlantısı koptu. Değişiklikleriniz bu dosyada kalır ve paylaşılmaz."
+ "live.lost.link": "Oturumla bağlantı kesildi. Değişiklikleriniz saklanıyor ve bağlantı dönünce gönderilecek.",
+ "live.ended": "Canlı oturum sona erdi: projesi artık açık değil."
 }

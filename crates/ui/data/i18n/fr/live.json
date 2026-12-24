@@ -25,5 +25,6 @@
  "live.lost.conflict": "Votre modification de {items} n’a pas été conservée : {user} l’a modifié avant vous.",
  "live.lost.undo": "Non annulé : {items} a été modifié depuis.",
  "live.lost.unshared": "Non partagé avec la session : {items}",
- "live.lost.link": "La connexion à la session est perdue. Vos modifications restent dans ce fichier et ne sont pas partagées."
+ "live.lost.link": "La connexion à la session a été perdue. Vos modifications sont conservées et seront envoyées à son retour.",
+ "live.ended": "La session en direct est terminée : son projet n’est plus ouvert."
 }

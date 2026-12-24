@@ -25,5 +25,6 @@
  "live.lost.conflict": "Perubahan Anda pada {items} tidak disimpan: {user} mengubahnya lebih dulu.",
  "live.lost.undo": "Tidak diurungkan: {items} sudah diubah sejak itu.",
  "live.lost.unshared": "Tidak dibagikan ke sesi: {items}",
- "live.lost.link": "Koneksi ke sesi terputus. Perubahan Anda tetap di berkas ini dan tidak dibagikan."
+ "live.lost.link": "Koneksi ke sesi terputus. Perubahan Anda disimpan dan akan dikirim saat tersambung kembali.",
+ "live.ended": "Sesi langsung telah berakhir: proyeknya tidak lagi terbuka."
 }

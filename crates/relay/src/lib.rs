@@ -52,6 +52,9 @@ pub enum Up<E> {
         project: String,
         #[serde(default)]
         state: String,
+        /// Which log `since` counts in.
+        #[serde(default)]
+        epoch: u64,
     },
     /// Leaving with nothing unsent; `local` is the newest edit this copy made.
     Done { local: u64 },
@@ -79,6 +82,8 @@ pub enum Down<E> {
         #[serde(default)]
         slot: u16,
     },
+    /// After the welcome of a named session: tells its log from one a restarted relay makes.
+    Session { epoch: u64 },
     Seq { seq: u64, user: String, local: u64, env: E },
     Refused { local: u64, reason: String },
     Presence {
@@ -103,6 +108,13 @@ pub struct Hub {
     next_id: usize,
     /// Project and starting state of the session, from the first editor who named them.
     base: Option<(String, String)>,
+    epoch: u64,
+}
+
+/// A number another run of the relay does not repeat.
+fn new_epoch() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    std::collections::hash_map::RandomState::new().build_hasher().finish().max(1)
 }
 
 fn line(d: &Down<Value>) -> String {
@@ -133,7 +145,7 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
         let _ = out.send(line(&Down::Denied { reason: reason.into() }));
     };
     let Some(first) = frames.next() else { return };
-    let Ok(Up::Hello { token, user, since, copy, tab, project, state }) = serde_json::from_str::<Up<Value>>(&first) else {
+    let Ok(Up::Hello { token, user, since, copy, tab, project, state, epoch }) = serde_json::from_str::<Up<Value>>(&first) else {
         return deny("hello expected");
     };
     let Some(&role) = tokens.get(&token) else {
@@ -143,12 +155,15 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
         let mut h = hub.lock().unwrap();
         match h.base.clone() {
             Some((p, _)) if p != project => return deny("other-project"),
-            Some((_, s)) if since == 0 && s != state => return deny("other-state"),
-            Some(_) if since > h.log.len() as u64 => return deny("history-lost"),
+            Some((_, s)) if s != state => return deny("other-state"),
+            Some(_) if since > 0 && (epoch != h.epoch || since > h.log.len() as u64) => return deny("history-lost"),
             Some(_) => {}
             None if project.is_empty() => {}
             None if !h.log.is_empty() || role != Role::Editor => return deny("no-session"),
-            None => h.base = Some((project, state)),
+            None => {
+                h.base = Some((project, state));
+                h.epoch = new_epoch();
+            }
         }
         let id = h.next_id;
         h.next_id += 1;
@@ -161,6 +176,9 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
             0
         };
         let _ = out.send(line(&Down::Welcome { role, top: h.log.len() as u64, slot }));
+        if h.base.is_some() {
+            let _ = out.send(line(&Down::Session { epoch: h.epoch }));
+        }
         // catch-up and joining the broadcast list under one lock: no seq is lost in between
         for (i, (u, local, env)) in h.log.iter().enumerate().skip(since as usize) {
             let d = Down::Seq { seq: i as u64 + 1, user: u.clone(), local: *local, env: env.clone() };

@@ -30,7 +30,7 @@ use std::time::Duration;
 
 use ddc_ops::Envelope;
 pub use ddc_relay::{Role, Tokens};
-pub use sync::{Identity, Lost, WireDelta};
+pub use sync::{Identity, Lost, Resume, WireDelta};
 
 #[path = "live_sync.rs"]
 mod sync;
@@ -44,7 +44,7 @@ pub enum LiveEdit {
     /// Global seq of the edit to take back; peers ignore it unless the sender made that edit.
     Undo { undo: u64 },
     /// Rows the author's editor changed, on the state after seq `rows_base`.
-    Rows { rows_base: u64, delta: sync::WireDelta },
+    Rows { rows_base: u64, by: String, delta: sync::WireDelta },
     Env(Envelope),
 }
 
@@ -107,6 +107,8 @@ pub struct Peer {
     /// The connection ended.
     lost_link: bool,
     sync: sync::Sync,
+    url: String,
+    token: String,
 }
 
 impl Peer {
@@ -129,15 +131,19 @@ impl Peer {
 
     fn open(url: &str, token: &str, user: &str, since: u64, id: Option<&Identity>) -> Result<Peer, String> {
         let (mut out, lines) = crate::live_wire::open(url)?;
-        let i = id.cloned().unwrap_or_default();
+        let mut i = id.cloned().unwrap_or_default();
+        if i.author.is_empty() {
+            i.author = format!("{}|{}", i.copy, i.tab);
+        }
         let hello = Up::Hello {
             token: token.into(),
             user: user.into(),
             since,
-            copy: i.copy,
-            tab: i.tab,
-            project: i.project,
-            state: i.state,
+            copy: i.copy.clone(),
+            tab: i.tab.clone(),
+            project: i.project.clone(),
+            state: i.state.clone(),
+            epoch: i.epoch,
         };
         write_up(&mut out, &hello)?;
         let mut peer = Peer {
@@ -159,16 +165,19 @@ impl Peer {
             undo_sent: Vec::new(),
             welcomed: false,
             lost_link: false,
-            sync: sync::Sync { on: id.is_some(), ..Default::default() },
+            sync: sync::Sync { on: id.is_some(), id: i, ..Default::default() },
+            url: url.into(),
+            token: token.into(),
         };
         // the browser cannot block: its welcome (or denial) arrives with a later pump
         if cfg!(target_arch = "wasm32") {
             return Ok(peer);
         }
         match peer.next(Some(Duration::from_secs(10))) {
-            Some(Down::Welcome { role, slot, .. }) => {
+            Some(Down::Welcome { role, slot, top }) => {
                 peer.role = role;
                 peer.sync.slot = slot;
+                peer.sync.top = top;
                 peer.welcomed = true;
                 Ok(peer)
             }
@@ -187,7 +196,13 @@ impl Peer {
         loop {
             #[cfg(not(target_arch = "wasm32"))]
             let line = match wait {
-                Some(w) => self.rx.recv_timeout(w).ok()?,
+                Some(w) => match self.rx.recv_timeout(w) {
+                    Ok(l) => l,
+                    Err(e) => {
+                        self.lost_link |= e == std::sync::mpsc::RecvTimeoutError::Disconnected;
+                        return None;
+                    }
+                },
                 None => match self.rx.try_recv() {
                     Ok(l) => l,
                     Err(e) => {
@@ -326,15 +341,23 @@ impl Peer {
         let mut rejected = Vec::new();
         self.send_own(model, &[]);
         loop {
+            // another project may be open now: nothing of the others goes into it
+            if self.sync.broken.is_some() {
+                return rejected;
+            }
             let Some(d) = self.next((self.applied < until).then_some(wait)) else { return rejected };
             match d {
                 Down::Seq { seq, user, local, env } if seq == self.applied + 1 && self.sync.on => {
                     self.send_own(model, &[]);
+                    if self.sync.broken.is_some() {
+                        return rejected;
+                    }
                     if !self.ordered(model, seq, &user, local, &env) {
                         rejected.push(seq);
                     }
                     self.log.push(Entry { user, edit: env, on: false, undone: false });
                     self.applied = seq;
+                    self.flush();
                 }
                 Down::Seq { seq, user, local, env } if seq == self.applied + 1 => {
                     // the ordered edit goes under the own pending ones, which then rebase on it
@@ -370,9 +393,11 @@ impl Peer {
                 Down::Left { user } => {
                     self.presence.remove(&user);
                 }
-                Down::Welcome { role, slot, .. } => {
+                Down::Session { epoch } => self.sync.id.epoch = epoch,
+                Down::Welcome { role, slot, top } => {
                     self.role = role;
                     self.sync.slot = slot;
+                    self.sync.top = top;
                     self.welcomed = true;
                     self.send_own(model, &[]);
                 }

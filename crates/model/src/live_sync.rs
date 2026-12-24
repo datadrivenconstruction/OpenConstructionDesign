@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! A session joined with the project's [`Identity`]: ordinary edits travel as changed rows. The
-//! relay's order decides: of two edits that meet, made without seeing each other, the first one
-//! stays on every peer and the author of the other is told ([`Lost`]).
+//! A session joined with the project's [`Identity`]: ordinary edits travel as changed rows, an
+//! undo being an edit like any other. The relay's order decides: of two edits that meet, made
+//! without seeing each other, the first one stays on every peer and the author of the other is
+//! told ([`Lost`]). Own edits not yet sent wait here and can be kept on disk ([`Resume`]).
 
 use std::collections::BTreeMap;
+use std::sync::mpsc::Receiver;
 
 use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
@@ -18,11 +20,15 @@ use crate::{Error, Model};
 pub struct Identity {
     /// `meta.project_uid`: the same for every copy of one project.
     pub project: String,
-    /// Content hash: the same model state.
+    /// Content hash of the state the session started from.
     pub state: String,
     /// This person's saved copy and running program ([`ddc_relay::slots`]).
     pub copy: String,
     pub tab: String,
+    /// Tells this participant's edits from others', names being free to repeat.
+    pub author: String,
+    /// The relay's log, when joining it again.
+    pub epoch: u64,
 }
 
 impl Model {
@@ -48,8 +54,6 @@ impl Model {
 pub enum Lost {
     /// Someone else (`by`) changed the same first.
     Conflict { by: String, items: Vec<String> },
-    /// An undo refused: the same was changed since.
-    Undo { items: Vec<String> },
     /// The relay refused it, or a session does not share what was changed.
     NotShared { items: Vec<String>, why: String },
 }
@@ -161,56 +165,70 @@ fn meet(model: &Model, a: &RowDelta, b: &RowDelta) -> bool {
     model.live_meet(a, b).map_or(true, |v| !v.is_empty())
 }
 
-fn dangling(model: &Model) -> i64 {
-    model
-        .sql()
-        .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
-            r.get(0)
-        })
-        .unwrap_or(0)
-}
-
 /// Writes `d`; false and nothing changed when it cannot be applied or would leave a row pointing
 /// at one that is gone.
 fn put(model: &mut Model, d: &RowDelta) -> bool {
-    let before = dangling(model);
-    if model.live_put(d).is_err() {
-        return false;
-    }
-    if dangling(model) > before {
-        let _ = model.live_put(&d.inverse());
-        return false;
-    }
-    true
+    model.live_unlocked(|m| {
+        if m.live_put(d).is_err() {
+            return false;
+        }
+        if m.live_dangles(d).unwrap_or(true) {
+            let _ = m.live_put(&d.inverse());
+            return false;
+        }
+        true
+    })
 }
 
 /// An own edit the relay has not ordered yet.
 struct Own {
     local: u64,
+    /// The last seq applied when it was made.
+    base: u64,
+    claims: Vec<String>,
     delta: RowDelta,
     /// In the model now.
     on: bool,
+    /// Written to the present connection.
+    sent: bool,
 }
 
 /// An ordered row edit.
 struct Done {
+    author: String,
     user: String,
     delta: RowDelta,
     kept: bool,
-    undone: bool,
-    undoable: bool,
+}
+
+/// What must survive a closed program: the own edits not yet ordered and where the log stood.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Resume {
+    pub url: String,
+    pub epoch: u64,
+    /// Content hash the session started from, and of the model holding these edits.
+    pub state: String,
+    pub seen: String,
+    pub copy: String,
+    pub author: String,
+    pub applied: u64,
+    next_local: u64,
+    pending: Vec<(u64, u64, WireDelta)>,
+    done: Vec<(u64, String, String, bool, WireDelta)>,
 }
 
 #[derive(Default)]
 pub(super) struct Sync {
     /// Joined with an identity.
     pub on: bool,
+    pub id: Identity,
     /// Participant number of the relay; 0: none.
     pub slot: u16,
+    /// Newest seq the relay had when it let this peer in.
+    pub top: u64,
     watching: bool,
     pending: Vec<Own>,
     done: BTreeMap<u64, Done>,
-    undo_sent: Vec<u64>,
     lost: Vec<Lost>,
     /// The model was replaced or cannot be noted: the session cannot go on.
     broken: Option<String>,
@@ -222,7 +240,7 @@ impl Peer {
         self.sync.on
     }
 
-    /// Why the session cannot go on.
+    /// Why the session cannot go on. Nothing more is written to the model once it is set.
     pub fn broken(&self) -> Option<&str> {
         self.sync.broken.as_deref()
     }
@@ -232,24 +250,40 @@ impl Peer {
         std::mem::take(&mut self.sync.lost)
     }
 
-    /// Sends what the model was changed by since the last call; the first call starts noting.
+    /// Takes what the model was changed by since the last call and sends what can be sent; the
+    /// first call starts noting.
     pub fn send_own(&mut self, model: &mut Model, claims: &[&str]) {
-        if !self.sync.on || self.sync.broken.is_some() || !self.welcomed {
+        if !self.sync.on || self.sync.broken.is_some() {
             return;
         }
         if !self.sync.watching {
+            if !self.welcomed {
+                return;
+            }
+            let viewer = self.role != Role::Editor;
             let slot = (self.sync.slot > 0).then_some(self.sync.slot);
-            match model.live_watch(slot) {
+            let started = model.live_watch(slot).and_then(|()| {
+                if viewer {
+                    model.live_view_only()
+                } else {
+                    Ok(())
+                }
+            });
+            match started {
                 Ok(()) => self.sync.watching = true,
                 Err(e) => self.sync.broken = Some(e.to_string()),
             }
+            self.flush();
             return;
         }
         if !model.live_watching() {
             self.sync.broken = Some("replaced".into());
             return;
         }
-        let d = match model.live_take() {
+        let taken = model
+            .live_take()
+            .and_then(|d| model.live_note_mine(&d).map(|()| d));
+        let d = match taken {
             Ok(d) => d,
             Err(e) => {
                 self.sync.broken = Some(e.to_string());
@@ -263,84 +297,190 @@ impl Peer {
                 why: String::new(),
             });
         }
-        if d.rows.is_empty() {
-            return;
-        }
-        if self.role != Role::Editor {
-            self.sync.lost.push(Lost::NotShared {
-                items: items(&d),
-                why: "viewer".into(),
-            });
-            return;
-        }
-        let delta = match encode(&d) {
-            Ok(w) => w,
-            Err(why) => {
-                self.sync.lost.push(Lost::NotShared {
-                    items: items(&d),
-                    why,
-                });
-                return;
-            }
-        };
-        self.next_local += 1;
-        let claims = claims.iter().map(|c| c.to_string()).collect();
-        let env = LiveEdit::Rows {
-            rows_base: self.applied,
-            delta,
-        };
-        if write_up(
-            &mut self.out,
-            &Up::Submit {
+        if !d.rows.is_empty() {
+            self.next_local += 1;
+            let claims = claims.iter().map(|c| c.to_string()).collect();
+            self.sync.pending.push(Own {
                 local: self.next_local,
+                base: self.applied,
                 claims,
-                env,
-            },
-        )
-        .is_err()
-        {
-            self.lost_link = true;
+                delta: d,
+                on: true,
+                sent: false,
+            });
         }
-        self.sync.pending.push(Own {
-            local: self.next_local,
-            delta: d,
-            on: true,
-        });
+        self.flush();
     }
 
-    /// Takes back this person's newest kept edit, when nothing later changed the same.
-    pub fn undo_rows(&mut self, model: &Model) -> Result<bool, String> {
-        let me = self.user.as_str();
-        let target = self.sync.done.iter().rev().find(|(seq, e)| {
-            e.user == me && e.kept && e.undoable && !e.undone && !self.sync.undo_sent.contains(seq)
-        });
-        let Some((&seq, e)) = target else {
-            return Ok(false);
-        };
-        if self
-            .sync
-            .done
-            .range(seq + 1..)
-            .any(|(_, l)| l.kept && meet(model, &e.delta, &l.delta))
-        {
-            let items = items(&e.delta);
-            self.sync.lost.push(Lost::Undo { items });
-            return Ok(false);
+    /// Sends the waiting edits, in order, once the log is caught up.
+    pub(super) fn flush(&mut self) {
+        if self.lost_link || !self.welcomed || self.applied < self.sync.top {
+            return;
         }
-        self.next_local += 1;
-        let up = Up::Submit {
-            local: self.next_local,
-            claims: vec![],
-            env: LiveEdit::Undo { undo: seq },
+        let author = self.sync.id.author.clone();
+        let mut bad = vec![];
+        for p in self.sync.pending.iter_mut().filter(|p| p.on && !p.sent) {
+            let delta = match encode(&p.delta) {
+                Ok(w) => w,
+                Err(why) => {
+                    bad.push((p.local, why));
+                    continue;
+                }
+            };
+            let env = LiveEdit::Rows {
+                rows_base: p.base,
+                by: author.clone(),
+                delta,
+            };
+            if write_up(
+                &mut self.out,
+                &Up::Submit {
+                    local: p.local,
+                    claims: p.claims.clone(),
+                    env,
+                },
+            )
+            .is_err()
+            {
+                self.lost_link = true;
+                break;
+            }
+            p.sent = true;
+        }
+        for (local, why) in bad {
+            if let Some(i) = self.sync.pending.iter().position(|p| p.local == local) {
+                let p = self.sync.pending.remove(i);
+                self.sync.lost.push(Lost::NotShared {
+                    items: items(&p.delta),
+                    why,
+                });
+            }
+        }
+        // dropped by a conflict before it left: reported then, nothing to wait for
+        self.sync.pending.retain(|p| p.on || p.sent);
+    }
+
+    /// Drops the connection; edits go on being noted.
+    pub fn cut(&mut self) {
+        struct Gone;
+        impl crate::live_wire::Wire for Gone {
+            fn send(&mut self, _: &str) -> Result<(), String> {
+                Err("connection closed".into())
+            }
+        }
+        self.out = Box::new(Gone);
+        self.rx = std::sync::mpsc::channel().1;
+        self.lost_link = true;
+        self.welcomed = false;
+    }
+
+    /// Takes a new connection to the same relay: the rest of the log comes, then the waiting
+    /// edits go out.
+    pub fn attach(&mut self, out: crate::live_wire::Out, rx: Receiver<String>) {
+        self.out = out;
+        self.rx = rx;
+        self.lost_link = false;
+        self.welcomed = false;
+        for p in &mut self.sync.pending {
+            p.sent = false;
+        }
+        let id = &self.sync.id;
+        let hello = Up::Hello {
+            token: self.token.clone(),
+            user: self.user.clone(),
+            since: self.applied,
+            copy: id.copy.clone(),
+            tab: id.tab.clone(),
+            project: id.project.clone(),
+            state: id.state.clone(),
+            epoch: id.epoch,
         };
-        write_up(&mut self.out, &up)?;
-        self.sync.undo_sent.push(seq);
-        Ok(true)
+        if write_up(&mut self.out, &hello).is_err() {
+            self.lost_link = true;
+        }
+    }
+
+    pub fn reconnect(&mut self) -> Result<(), String> {
+        let (out, rx) = crate::live_wire::open(&self.url)?;
+        self.attach(out, rx);
+        Ok(())
+    }
+
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// Own edits waiting and where the log stands; `seen` is the caller's to fill.
+    pub fn resume_state(&self) -> Resume {
+        let pending = self.sync.pending.iter().filter(|p| p.on);
+        let pending: Vec<_> = pending
+            .filter_map(|p| Some((p.local, p.base, encode(&p.delta).ok()?)))
+            .collect();
+        let oldest = pending.iter().map(|p| p.1).min().unwrap_or(self.applied);
+        let done = self.sync.done.range(oldest.saturating_add(1)..);
+        let done = done.filter_map(|(s, e)| {
+            Some((
+                *s,
+                e.author.clone(),
+                e.user.clone(),
+                e.kept,
+                encode(&e.delta).ok()?,
+            ))
+        });
+        Resume {
+            url: self.url.clone(),
+            epoch: self.sync.id.epoch,
+            state: self.sync.id.state.clone(),
+            seen: String::new(),
+            copy: self.sync.id.copy.clone(),
+            author: self.sync.id.author.clone(),
+            applied: self.applied,
+            next_local: self.next_local,
+            pending,
+            done: done.collect(),
+        }
+    }
+
+    /// Takes up the edits of `r` before anything is pumped. `replay`: the model is at the start
+    /// of the session, so the edits are written again and the whole log comes under them;
+    /// otherwise the model already holds them.
+    pub fn restore(&mut self, model: &mut Model, r: &Resume, replay: bool) {
+        self.send_own(model, &[]);
+        self.next_local = r.next_local;
+        if !replay {
+            for (seq, author, user, kept, w) in &r.done {
+                let e = Done {
+                    author: author.clone(),
+                    user: user.clone(),
+                    delta: decode(w),
+                    kept: *kept,
+                };
+                self.sync.done.insert(*seq, e);
+            }
+        }
+        for (local, base, w) in &r.pending {
+            let delta = decode(w);
+            let on = !replay || put(model, &delta);
+            if !on {
+                self.sync.lost.push(Lost::NotShared {
+                    items: items(&delta),
+                    why: String::new(),
+                });
+            }
+            self.sync.pending.push(Own {
+                local: *local,
+                base: *base,
+                claims: vec![],
+                delta,
+                on,
+                sent: false,
+            });
+        }
     }
 
     fn rewind_own(&mut self, model: &mut Model) {
         for p in self.sync.pending.iter().rev().filter(|p| p.on) {
-            if let Err(e) = model.live_put(&p.delta.inverse()) {
+            if let Err(e) = model.live_unlocked(|m| m.live_put(&p.delta.inverse())) {
                 self.sync.broken = Some(e.to_string());
             }
         }
@@ -372,20 +512,25 @@ impl Peer {
     fn under_own(&mut self, model: &mut Model, by: &str, d: &RowDelta) -> bool {
         self.rewind_own(model);
         let ok = put(model, d);
+        if ok {
+            if let Err(e) = model.live_note_theirs(by, d) {
+                self.sync.broken = Some(e.to_string());
+            }
+        }
         self.reapply_own(model, by, ok.then_some(d));
         ok
     }
 
     /// Who made an edit this one meets without having seen it. Alike on every peer.
-    fn rival(&self, model: &Model, base: u64, user: &str, d: &RowDelta) -> Option<String> {
+    fn rival(&self, model: &Model, base: u64, author: &str, d: &RowDelta) -> Option<String> {
         self.sync
             .done
             .range(base.saturating_add(1)..)
-            .find(|(_, e)| (e.kept != (e.user == user)) && meet(model, d, &e.delta))
+            .find(|(_, e)| (e.kept != (e.author == author)) && meet(model, d, &e.delta))
             .map(|(_, e)| e.user.clone())
     }
 
-    /// The row edit or undo ordered as `seq`; false: kept out on every peer.
+    /// The edit ordered as `seq`; false: kept out on every peer.
     pub(super) fn ordered(
         &mut self,
         model: &mut Model,
@@ -395,23 +540,30 @@ impl Peer {
         edit: &LiveEdit,
     ) -> bool {
         match edit {
-            LiveEdit::Rows { rows_base, delta } => {
+            LiveEdit::Rows {
+                rows_base,
+                by,
+                delta,
+            } => {
                 let d = decode(delta);
-                let rival = self.rival(model, *rows_base, user, &d);
-                let mine = user == self.user
+                let rival = self.rival(model, *rows_base, by, &d);
+                let mine = *by == self.sync.id.author
                     && self.sync.pending.first().is_some_and(|p| p.local == local);
                 let kept = if mine {
                     let on = self.sync.pending[0].on;
-                    if let (true, Some(by)) = (on, &rival) {
-                        self.rewind_own(model);
-                        self.sync.pending.remove(0);
-                        self.reapply_own(model, by, Some(&d));
-                        self.sync.lost.push(Lost::Conflict {
-                            by: by.clone(),
-                            items: items(&d),
-                        });
-                    } else {
-                        self.sync.pending.remove(0);
+                    match (on, &rival) {
+                        (true, Some(other)) => {
+                            self.rewind_own(model);
+                            self.sync.pending.remove(0);
+                            self.reapply_own(model, other, Some(&d));
+                            self.sync.lost.push(Lost::Conflict {
+                                by: other.clone(),
+                                items: items(&d),
+                            });
+                        }
+                        _ => {
+                            self.sync.pending.remove(0);
+                        }
                     }
                     on && rival.is_none()
                 } else {
@@ -420,72 +572,33 @@ impl Peer {
                 self.sync.done.insert(
                     seq,
                     Done {
+                        author: by.clone(),
                         user: user.into(),
                         delta: d,
                         kept,
-                        undone: false,
-                        undoable: true,
                     },
                 );
                 kept
             }
-            LiveEdit::Undo { undo } => {
-                let inverse = self.sync.done.get(undo).filter(|e| {
-                    e.user == user
-                        && e.kept
-                        && e.undoable
-                        && !e.undone
-                        && !self
-                            .sync
-                            .done
-                            .range(undo + 1..)
-                            .any(|(_, l)| l.kept && meet(model, &e.delta, &l.delta))
-                });
-                let inverse = inverse.map(|e| e.delta.inverse());
-                let kept = inverse
-                    .as_ref()
-                    .is_some_and(|d| self.under_own(model, user, d));
-                if kept {
-                    if let Some(e) = self.sync.done.get_mut(undo) {
-                        e.undone = true;
-                    }
-                } else if user == self.user {
-                    let items = self
-                        .sync
-                        .done
-                        .get(undo)
-                        .map(|e| items(&e.delta))
-                        .unwrap_or_default();
-                    self.sync.lost.push(Lost::Undo { items });
-                }
-                if let Some(delta) = inverse {
-                    self.sync.done.insert(
-                        seq,
-                        Done {
-                            user: user.into(),
-                            delta,
-                            kept,
-                            undone: false,
-                            undoable: false,
-                        },
-                    );
-                }
-                kept
-            }
+            // a shared session takes an undo as the rows it wrote
+            LiveEdit::Undo { .. } => false,
             LiveEdit::Env(env) => {
                 self.rewind_own(model);
-                let ok = model.apply_envelope(env).is_ok();
-                // noted like an edit of this person: it is not one
-                if self.sync.watching {
-                    let _ = model.live_take();
-                }
+                let ok = model.live_unlocked(|m| {
+                    let ok = m.apply_envelope(env).is_ok();
+                    // noted like an edit of this person: it is not one
+                    if m.live_watching() {
+                        let _ = m.live_take();
+                    }
+                    ok
+                });
                 self.reapply_own(model, user, None);
                 ok
             }
         }
     }
 
-    /// The relay refused an own row edit.
+    /// The relay refused an own edit.
     pub(super) fn refused_own(&mut self, model: &mut Model, local: u64, why: &str) {
         let Some(i) = self.sync.pending.iter().position(|p| p.local == local) else {
             return;
@@ -493,13 +606,17 @@ impl Peer {
         self.rewind_own(model);
         let p = self.sync.pending.remove(i);
         self.reapply_own(model, "", None);
+        // undoing the step it left behind would write rows the others never got
+        if let Err(e) = model.live_note_theirs("", &p.delta) {
+            self.sync.broken = Some(e.to_string());
+        }
         self.sync.lost.push(Lost::NotShared {
             items: items(&p.delta),
             why: why.into(),
         });
     }
 
-    pub(super) fn pending_rows(&self) -> usize {
+    pub fn pending_rows(&self) -> usize {
         self.sync.pending.len()
     }
 }

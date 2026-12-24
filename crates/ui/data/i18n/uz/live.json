@@ -25,5 +25,6 @@
  "live.lost.conflict": "{items} bo‘yicha o‘zgarishingiz saqlanmadi: {user} avvalroq o‘zgartirdi.",
  "live.lost.undo": "Bekor qilinmadi: {items} o‘shandan beri o‘zgargan.",
  "live.lost.unshared": "Seansga ulashilmadi: {items}",
- "live.lost.link": "Seans bilan aloqa uzildi. O‘zgarishlaringiz shu faylda qoladi va ulashilmaydi."
+ "live.lost.link": "Sessiya bilan aloqa uzildi. O‘zgarishlaringiz saqlandi va aloqa tiklanganda yuboriladi.",
+ "live.ended": "Jonli sessiya tugadi: uning loyihasi endi ochiq emas."
 }

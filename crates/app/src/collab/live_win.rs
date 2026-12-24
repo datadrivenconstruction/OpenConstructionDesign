@@ -110,7 +110,6 @@ fn lost_text(l: &Lost) -> String {
         Lost::Conflict { by, items } => {
             crate::tr("live.lost.conflict", &[("user", by.as_str()), ("items", list(items).as_str())])
         }
-        Lost::Undo { items } => crate::tr("live.lost.undo", &[("items", list(items).as_str())]),
         Lost::NotShared { items, why } => {
             let s = crate::tr("live.lost.unshared", &[("items", list(items).as_str())]);
             if why.is_empty() { s } else { format!("{s} ({why})") }
@@ -135,7 +134,10 @@ pub fn session(a: &mut EditorApp) -> Option<&mut Live> {
 
 /// Leaves the session; the model keeps everything applied so far.
 pub fn leave(a: &mut EditorApp) {
-    if a.collab.live.live.is_some() {
+    if let Some(l) = a.collab.live.live.as_mut() {
+        if let Err(e) = l.keep_waiting(&a.ed) {
+            a.sh.toasts.push(Level::Warning, e, None);
+        }
         Live::end(&mut a.ed);
     }
     a.collab.live = LiveState::default();
@@ -162,7 +164,7 @@ pub fn frame(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
         if live.broken() {
             st.live = None;
             Live::end(&mut a.ed);
-            a.sh.toasts.push(Level::Warning, crate::tr("live.lost.link", &[]), None);
+            a.sh.toasts.push(Level::Warning, crate::tr("live.ended", &[]), None);
             return;
         }
         st.error = Some(e);
@@ -172,7 +174,9 @@ pub fn frame(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
         st.error = Some(text.clone());
         a.sh.toasts.push(Level::Warning, text, None);
     }
-    if live.lost_link() && !st.cut {
+    if !live.lost_link() {
+        st.cut = false;
+    } else if !st.cut {
         st.cut = true;
         a.sh.toasts.push(Level::Warning, crate::tr("live.lost.link", &[]), None);
     }

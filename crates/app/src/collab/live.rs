@@ -6,9 +6,13 @@
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::time::Duration;
 
-use ddc_model::live::{Identity, Lost, Peer, Role};
+use web_time::Instant;
+
+use ddc_model::live::{Identity, Lost, Peer, Resume, Role};
 use ddc_ops::Envelope;
 
 use crate::editor::Editor;
@@ -25,9 +29,28 @@ pub struct Person {
     pub claims: Vec<String>,
 }
 
+/// Between attempts to get a lost connection back.
+const RETRY: Duration = Duration::from_secs(3);
+
+type Opened = Result<(ddc_model::live_wire::Out, Receiver<String>), String>;
+
 pub struct Live {
     peer: Peer,
     user: String,
+    /// The connection being opened off the UI thread.
+    opening: Option<Receiver<Opened>>,
+    tried: Option<Instant>,
+    /// Where edits not yet sent are kept: next to the project; none while it has no file.
+    keep: Option<PathBuf>,
+    /// Edits last written there.
+    kept: usize,
+}
+
+/// The file holding the edits of `project` that wait for the relay.
+pub fn waiting_file(project: &Path) -> PathBuf {
+    let mut p = project.as_os_str().to_owned();
+    p.push(".live");
+    PathBuf::from(p)
 }
 
 /// FNV-1a of the name: the same colour slot on every machine.
@@ -39,25 +62,105 @@ pub fn color_slot(user: &str, slots: usize) -> usize {
 impl Live {
     /// `ws://` / `wss://` relay URL (or `tcp://host:port`).
     pub fn join_url(url: &str, token: &str, user: &str, since: u64) -> Result<Live, String> {
-        Ok(Live { peer: Peer::connect_url(url, token, user, since)?, user: user.into() })
+        Ok(Live::over(Peer::connect_url(url, token, user, since)?, user))
     }
 
     pub fn join(addr: SocketAddr, token: &str, user: &str, since: u64) -> Result<Live, String> {
-        Ok(Live { peer: Peer::connect(addr, token, user, since)?, user: user.into() })
+        Ok(Live::over(Peer::connect(addr, token, user, since)?, user))
+    }
+
+    fn over(peer: Peer, user: &str) -> Live {
+        Live { peer, user: user.into(), opening: None, tried: None, keep: None, kept: 0 }
     }
 
     /// Joins with the open project: only the same project in the same state is let in, and every
-    /// edit of the editor travels. Nothing is written when refused.
+    /// edit of the editor travels. Edits kept from a lost connection to this relay are taken up.
+    /// Nothing is written when refused.
     pub fn join_project(url: &str, token: &str, user: &str, ed: &mut Editor, since: u64) -> Result<Live, String> {
         let mut id: Identity = ed.model.live_identity().map_err(|e| e.to_string())?;
-        let path = ed.project.path().map(|p| p.display().to_string()).unwrap_or_default();
-        id.copy = format!("{user}|{path}");
+        let path = ed.project.path().map(|p| p.to_path_buf());
+        id.copy = format!("{user}|{}", path.as_ref().map(|p| p.display().to_string()).unwrap_or_default());
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH);
         id.tab = now.map_or(0, |d| d.as_nanos()).to_string();
-        let mut peer = Peer::connect_for(url, token, user, since, &id)?;
-        peer.send_own(&mut ed.model, &[]);
-        ed.shared_undo = Some(0);
-        Ok(Live { peer, user: user.into() })
+        let keep = path.as_deref().map(waiting_file);
+        let waiting: Option<Resume> = keep
+            .as_ref()
+            .and_then(|k| std::fs::read(k).ok())
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .filter(|r: &Resume| r.url == url);
+        let (mut from, mut replay) = (since, false);
+        if let Some(r) = &waiting {
+            // the file holds them already, or it is still where the session began
+            replay = id.state != r.seen && id.state == r.state;
+            if !replay && id.state != r.seen {
+                return Err("other-state".into());
+            }
+            from = if replay { 0 } else { r.applied };
+            (id.state, id.copy, id.author, id.epoch) = (r.state.clone(), r.copy.clone(), r.author.clone(), r.epoch);
+        }
+        let mut peer = Peer::connect_for(url, token, user, from, &id)?;
+        match &waiting {
+            Some(r) => peer.restore(&mut ed.model, r, replay),
+            None => peer.send_own(&mut ed.model, &[]),
+        }
+        ed.reload().map_err(|e| e.to_string())?;
+        let mut live = Live::over(peer, user);
+        live.keep = keep;
+        live.kept = live.peer.pending_rows();
+        Ok(live)
+    }
+
+    /// Writes the waiting edits next to the project, or removes the file when none wait.
+    pub fn keep_waiting(&mut self, ed: &Editor) -> Result<(), String> {
+        let Some(path) = &self.keep else { return Ok(()) };
+        let n = self.peer.pending_rows();
+        if n == 0 {
+            if self.kept > 0 {
+                let _ = std::fs::remove_file(path);
+                self.kept = 0;
+            }
+            return Ok(());
+        }
+        let mut r = self.peer.resume_state();
+        r.seen = format!("{:016x}", ed.model.content_hash().map_err(|e| e.to_string())?);
+        let tmp = path.with_extension("live.tmp");
+        let bytes = serde_json::to_vec(&r).map_err(|e| e.to_string())?;
+        std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path)).map_err(|e| e.to_string())?;
+        self.kept = n;
+        Ok(())
+    }
+
+    /// Opens the connection again, off the UI thread where there are threads.
+    fn retry(&mut self) {
+        if let Some(rx) = &self.opening {
+            match rx.try_recv() {
+                Ok(Ok((out, lines))) => {
+                    self.peer.attach(out, lines);
+                    self.opening = None;
+                }
+                Ok(Err(_)) | Err(TryRecvError::Disconnected) => self.opening = None,
+                Err(TryRecvError::Empty) => {}
+            }
+            return;
+        }
+        if !self.peer.lost_link() || self.tried.is_some_and(|t| t.elapsed() < RETRY) {
+            return;
+        }
+        self.tried = Some(Instant::now());
+        let url = self.peer.url().to_string();
+        let (tx, rx) = channel();
+        #[cfg(not(target_arch = "wasm32"))]
+        std::thread::spawn(move || {
+            let _ = tx.send(ddc_model::live_wire::open(&url));
+        });
+        #[cfg(target_arch = "wasm32")]
+        let _ = tx.send(ddc_model::live_wire::open(&url));
+        self.opening = Some(rx);
+    }
+
+    /// Edits waiting for the relay.
+    pub fn waiting(&self) -> usize {
+        self.peer.pending_rows()
     }
 
     /// What did not get into the shared model since the last call.
@@ -71,7 +174,6 @@ impl Live {
 
     /// Stops noting edits and gives the editor its own undo back.
     pub fn end(ed: &mut Editor) {
-        ed.shared_undo = None;
         let _ = ed.model.live_unwatch();
     }
 
@@ -109,11 +211,8 @@ impl Live {
         if !ed.model.sql().is_autocommit() || crate::ai::apply_job::away() {
             return Ok(vec![]);
         }
-        if let Some(n) = ed.shared_undo.as_mut().map(std::mem::take) {
-            for _ in 0..n {
-                self.peer.send_own(&mut ed.model, &[]);
-                self.peer.undo_rows(&ed.model)?;
-            }
+        if self.peer.shares_edits() {
+            self.retry();
         }
         let head = ed.model.change_head();
         let refused = self.peer.pump(&mut ed.model, until, wait);
@@ -125,16 +224,25 @@ impl Live {
         }
         match self.peer.broken() {
             Some(why) => Err(why.to_string()),
-            None => Ok(refused),
+            None => {
+                let n = self.peer.pending_rows();
+                // on disk while they cannot leave, and until they are gone
+                if (self.peer.lost_link() && n != self.kept) || (n == 0 && self.kept > 0) {
+                    self.keep_waiting(ed)?;
+                }
+                Ok(refused)
+            }
         }
     }
 
     /// Takes back this person's newest edit in the session; it leaves the model when the relay
     /// orders the undo (next `tick`), with everyone's later edits re-applied over it.
     pub fn undo(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        // in a shared session an undo is an own edit like any other, sent with the next tick
         if self.peer.shares_edits() {
-            self.peer.send_own(&mut ed.model, &[]);
-            return self.peer.undo_rows(&ed.model);
+            let before = ed.model.change_head();
+            ed.undo();
+            return Ok(ed.model.change_head() != before);
         }
         Ok(self.peer.undo_mine()?.is_some())
     }

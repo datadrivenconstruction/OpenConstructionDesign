@@ -25,5 +25,6 @@
  "live.lost.conflict": "Uw wijziging van {items} is niet behouden: {user} wijzigde het eerst.",
  "live.lost.undo": "Niet ongedaan gemaakt: {items} is sindsdien gewijzigd.",
  "live.lost.unshared": "Niet met de sessie gedeeld: {items}",
- "live.lost.link": "De verbinding met de sessie is verbroken. Uw wijzigingen blijven in dit bestand en worden niet gedeeld."
+ "live.lost.link": "De verbinding met de sessie is verbroken. Uw wijzigingen blijven bewaard en worden verzonden zodra die terug is.",
+ "live.ended": "De livesessie is beëindigd: het project ervan is niet meer geopend."
 }

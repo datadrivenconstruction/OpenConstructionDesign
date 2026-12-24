@@ -117,7 +117,7 @@ fn ordinary_edits_arrive_and_undo_takes_back_only_ones_own() {
     assert_eq!(walls(&a), walls(&b));
     assert_eq!(walls(&a).len(), 2);
 
-    assert!(ana.undo_rows(&a).unwrap());
+    a.undo().unwrap();
     step(&mut ana, &mut a, 3);
     step(&mut ben, &mut b, 3);
     assert_eq!(walls(&a), walls(&b));
@@ -157,4 +157,119 @@ fn of_two_edits_of_one_wall_the_first_stays_and_the_other_author_is_told() {
         matches!(&lost[..], [Lost::Conflict { by, items }] if by == "ana" && items.contains(&format!("wall #{id}"))),
         "{lost:?}"
     );
+}
+
+#[test]
+fn no_way_back_takes_what_another_changed_since() {
+    let relay = relay();
+    let (mut a, lv, ty) = project();
+    let mut b = copy_of(&a);
+    let mut ana = join(&relay, &mut a, "ana").unwrap();
+    let mut ben = join(&relay, &mut b, "ben").unwrap();
+    let id = a.add_wall(&wall(lv, ty, 0.0)).unwrap();
+    step(&mut ana, &mut a, 1);
+    step(&mut ben, &mut b, 1);
+    b.sql()
+        .execute("UPDATE wall SET ay=2.0, \"by\"=2.0 WHERE id=?1", [id])
+        .unwrap();
+    step(&mut ben, &mut b, 2);
+    step(&mut ana, &mut a, 2);
+    let step_of_the_add = a.op_top().unwrap();
+    let why = a.undo().unwrap_err().to_string();
+    assert!(
+        why.contains(crate::BACK_REFUSED) && why.contains("ben"),
+        "{why}"
+    );
+    assert!(a.revert_op(step_of_the_add).is_err());
+    assert_eq!(walls(&a), vec![(id, 2000)]);
+}
+
+#[test]
+fn a_watcher_cannot_write_and_still_receives() {
+    let tokens = BTreeMap::from([
+        ("t".to_string(), Role::Editor),
+        ("v".to_string(), Role::Viewer),
+    ]);
+    let relay = Relay::start("127.0.0.1:0", tokens).unwrap();
+    let (mut a, lv, ty) = project();
+    let mut b = copy_of(&a);
+    let mut ana = join(&relay, &mut a, "ana").unwrap();
+    let mut id = b.live_identity().unwrap();
+    (id.copy, id.tab) = ("vic".into(), "vic".into());
+    let mut vic = Peer::connect_for(&format!("tcp://{}", relay.addr), "v", "vic", 0, &id).unwrap();
+    vic.send_own(&mut b, &[]);
+    let why = b.add_wall(&wall(lv, ty, 7.0)).unwrap_err().to_string();
+    assert!(why.contains(crate::VIEW_ONLY), "{why}");
+    assert!(walls(&b).is_empty());
+    a.add_wall(&wall(lv, ty, 0.0)).unwrap();
+    step(&mut ana, &mut a, 1);
+    step(&mut vic, &mut b, 1);
+    assert_eq!(walls(&a), walls(&b));
+}
+
+#[test]
+fn edits_made_offline_arrive_after_reconnect_also_from_the_kept_file() {
+    let relay = relay();
+    let (mut a, lv, ty) = project();
+    let mut b = copy_of(&a);
+    // the same name at both
+    let mut ana = join(&relay, &mut a, "sam").unwrap();
+    let mut id = b.live_identity().unwrap();
+    (id.copy, id.tab) = ("other".into(), "other".into());
+    let url = format!("tcp://{}", relay.addr);
+    let mut ben = Peer::connect_for(&url, "t", "sam", 0, &id).unwrap();
+    ben.send_own(&mut b, &[]);
+
+    ana.cut();
+    a.add_wall(&wall(lv, ty, 0.0)).unwrap();
+    ana.send_own(&mut a, &[]);
+    assert_eq!(ana.pending_rows(), 1);
+    b.add_wall(&wall(lv, ty, 5.0)).unwrap();
+    step(&mut ben, &mut b, 1);
+
+    // through the kept form, as after a restart
+    let kept = serde_json::to_string(&ana.resume_state()).unwrap();
+    let kept: crate::live::Resume = serde_json::from_str(&kept).unwrap();
+    drop(ana);
+    // the file saved with the edit in it
+    let mut a = copy_of(&a);
+    let mut id = a.live_identity().unwrap();
+    (id.state, id.copy, id.tab, id.author, id.epoch) = (
+        kept.state.clone(),
+        kept.copy.clone(),
+        "again".into(),
+        kept.author.clone(),
+        kept.epoch,
+    );
+    let mut ana = Peer::connect_for(&url, "t", "sam", kept.applied, &id).unwrap();
+    ana.restore(&mut a, &kept, false);
+    step(&mut ana, &mut a, 2);
+    step(&mut ben, &mut b, 2);
+    assert_eq!(walls(&a), walls(&b));
+    assert_eq!(walls(&a).len(), 2);
+
+    // and a dropped line without a restart
+    ana.cut();
+    a.add_wall(&wall(lv, ty, 9.0)).unwrap();
+    ana.send_own(&mut a, &[]);
+    ana.reconnect().unwrap();
+    ana.pump(&mut a, 3, WAIT);
+    step(&mut ben, &mut b, 3);
+    assert_eq!(walls(&a), walls(&b));
+    assert_eq!(walls(&a).len(), 3);
+}
+
+#[test]
+fn a_model_opened_anew_gets_nothing_of_the_others() {
+    let relay = relay();
+    let (mut a, lv, ty) = project();
+    let mut b = copy_of(&a);
+    let mut ana = join(&relay, &mut a, "ana").unwrap();
+    let mut ben = join(&relay, &mut b, "ben").unwrap();
+    b.add_wall(&wall(lv, ty, 5.0)).unwrap();
+    step(&mut ben, &mut b, 1);
+    let (mut other, _, _) = project();
+    ana.pump(&mut other, 1, WAIT);
+    assert_eq!(ana.broken(), Some("replaced"));
+    assert!(walls(&other).is_empty());
 }

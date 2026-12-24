@@ -25,5 +25,6 @@
  "live.lost.conflict": "Your change to {items} was not kept: {user} changed it first.",
  "live.lost.undo": "Not undone: {items} was changed since.",
  "live.lost.unshared": "Not shared with the session: {items}",
- "live.lost.link": "The connection to the session was lost. Your changes stay in this file and are not shared."
+ "live.lost.link": "The connection to the session was lost. Your changes are kept and sent when it returns.",
+ "live.ended": "The live session has ended: its project is no longer open."
 }

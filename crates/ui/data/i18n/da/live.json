@@ -25,5 +25,6 @@
  "live.lost.conflict": "Din ændring af {items} blev ikke beholdt: {user} ændrede det først.",
  "live.lost.undo": "Ikke fortrudt: {items} er ændret siden.",
  "live.lost.unshared": "Ikke delt med sessionen: {items}",
- "live.lost.link": "Forbindelsen til sessionen er afbrudt. Dine ændringer bliver i denne fil og deles ikke."
+ "live.lost.link": "Forbindelsen til sessionen blev afbrudt. Dine ændringer gemmes og sendes, når den er tilbage.",
+ "live.ended": "Livesessionen er afsluttet: dens projekt er ikke længere åbent."
 }

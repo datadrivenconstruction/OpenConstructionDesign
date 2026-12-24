@@ -199,6 +199,8 @@ mod clock;
 mod replay;
 pub mod live;
 pub mod live_rows;
+mod live_guard;
+pub use live_guard::{BACK_REFUSED, VIEW_ONLY};
 pub mod live_wire;
 mod imported;
 mod keys;

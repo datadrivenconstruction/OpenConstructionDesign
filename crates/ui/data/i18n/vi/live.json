@@ -25,5 +25,6 @@
  "live.lost.conflict": "Thay đổi của bạn ở {items} không được giữ: {user} đã sửa trước.",
  "live.lost.undo": "Chưa hoàn tác: {items} đã được sửa sau đó.",
  "live.lost.unshared": "Không chia sẻ với phiên: {items}",
- "live.lost.link": "Mất kết nối với phiên. Thay đổi của bạn vẫn ở trong tệp này và không được chia sẻ."
+ "live.lost.link": "Mất kết nối với phiên. Các thay đổi của bạn được giữ lại và sẽ gửi khi có lại kết nối.",
+ "live.ended": "Phiên trực tiếp đã kết thúc: dự án của phiên không còn mở."
 }

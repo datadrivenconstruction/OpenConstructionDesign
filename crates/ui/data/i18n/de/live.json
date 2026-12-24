@@ -25,5 +25,6 @@
  "live.lost.conflict": "Ihre Änderung an {items} wurde nicht übernommen: {user} hat es zuerst geändert.",
  "live.lost.undo": "Nicht rückgängig gemacht: {items} wurde seitdem geändert.",
  "live.lost.unshared": "Nicht mit der Sitzung geteilt: {items}",
- "live.lost.link": "Die Verbindung zur Sitzung ist unterbrochen. Ihre Änderungen bleiben in dieser Datei und werden nicht geteilt."
+ "live.lost.link": "Die Verbindung zur Sitzung wurde unterbrochen. Ihre Änderungen bleiben erhalten und werden gesendet, sobald sie wieder steht.",
+ "live.ended": "Die Live-Sitzung ist beendet: Ihr Projekt ist nicht mehr geöffnet."
 }

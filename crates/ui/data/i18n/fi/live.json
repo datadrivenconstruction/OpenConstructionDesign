@@ -25,5 +25,6 @@
  "live.lost.conflict": "Muutostasi ({items}) ei säilytetty: {user} muutti sitä ensin.",
  "live.lost.undo": "Ei kumottu: {items} on muuttunut sen jälkeen.",
  "live.lost.unshared": "Ei jaettu istuntoon: {items}",
- "live.lost.link": "Yhteys istuntoon katkesi. Muutoksesi jäävät tähän tiedostoon eikä niitä jaeta."
+ "live.lost.link": "Yhteys istuntoon katkesi. Muutoksesi säilytetään ja lähetetään, kun yhteys palaa.",
+ "live.ended": "Reaaliaikainen istunto päättyi: sen projekti ei ole enää auki."
 }

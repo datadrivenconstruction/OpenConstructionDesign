@@ -589,6 +589,9 @@ impl Model {
     /// nothing written, when a later operation touched the same rows. Returns the batch count.
     pub fn revert_ai(&mut self, seqs: &[i64]) -> Result<usize, RevertError> {
         let (sel, audits) = self.plan_revert(seqs)?;
+        for s in seqs {
+            self.live_check_back(*s)?;
+        }
         let n = sel.len();
         // the tracker lets the inverse see rows written after the batch (loose rows survive)
         let tracker = self.tracker.clone();

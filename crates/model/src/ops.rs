@@ -813,6 +813,7 @@ impl Model {
     fn undo_now(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
         self.cold_index()?;
+        self.live_check_back(self.op_top()?)?;
         let tx = scope(&mut self.db)?;
         let (seq, inv): (i64, String) = tx
             .query_row(
@@ -842,6 +843,7 @@ impl Model {
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
+        self.live_forget(seq)?;
         Ok(())
     }
 

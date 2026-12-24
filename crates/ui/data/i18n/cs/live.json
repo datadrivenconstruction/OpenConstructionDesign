@@ -25,5 +25,6 @@
  "live.lost.conflict": "Vaše změna {items} nebyla zachována: {user} ji změnil dříve.",
  "live.lost.undo": "Nevráceno: {items} se mezitím změnilo.",
  "live.lost.unshared": "Nesdíleno s relací: {items}",
- "live.lost.link": "Spojení s relací bylo ztraceno. Vaše změny zůstávají v tomto souboru a nesdílejí se."
+ "live.lost.link": "Spojení s relací se přerušilo. Vaše změny jsou uchovány a odešlou se po obnovení.",
+ "live.ended": "Živá relace skončila: její projekt už není otevřený."
 }

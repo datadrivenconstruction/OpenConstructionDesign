@@ -348,7 +348,9 @@ impl Model {
         }
         self.live_unwatch()?;
         prepare(&self.db)?;
-        self.watch(slot)
+        self.watch(slot)?;
+        // what a session keeps for its ways back; the journal probe watches without it
+        Ok(self.db.execute_batch(crate::live_guard::TABLES)?)
     }
 
     /// Makes the tables a session makes on first use: before two models are compared.
@@ -402,7 +404,7 @@ impl Model {
         for t in old {
             self.db.execute_batch(&format!("DROP TRIGGER temp.{}", q(&t)))?;
         }
-        for t in ["live_touched", "live_seed", "live_high", "live_tables"] {
+        for t in ["live_touched", "live_seed", "live_high", "live_tables"].into_iter().chain(crate::live_guard::NAMES) {
             self.db.execute_batch(&format!("DROP TABLE IF EXISTS temp.{t}"))?;
         }
         Ok(())

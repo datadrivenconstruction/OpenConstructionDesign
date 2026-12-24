@@ -25,5 +25,6 @@
  "live.lost.conflict": "Teie muudatust ({items}) ei säilitatud: {user} muutis seda enne.",
  "live.lost.undo": "Ei võetud tagasi: {items} on vahepeal muudetud.",
  "live.lost.unshared": "Seansiga ei jagatud: {items}",
- "live.lost.link": "Ühendus seansiga katkes. Teie muudatused jäävad sellesse faili ja neid ei jagata."
+ "live.lost.link": "Ühendus seansiga katkes. Teie muudatused on alles ja saadetakse, kui ühendus taastub.",
+ "live.ended": "Otseseanss lõppes: selle projekt pole enam avatud."
 }
