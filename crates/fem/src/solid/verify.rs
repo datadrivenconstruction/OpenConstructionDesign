@@ -221,8 +221,8 @@ fn cantilever(l: f64, nu: f64) -> Report {
     study(&t, &mut Ctl::default()).expect("an answer")
 }
 
-/// E I w'' = P (l - x) (Euler, Bernoulli) gives the end turn P l^2 / (2 E I); plane sections move
-/// the edges by half the height times this turn along the beam, at a right angle to `w`.
+/// Bending, E I w'' = P (l - x) (Euler, Bernoulli), turns the end by P l^2 / (2 E I); shear only
+/// adds drop, 6 P l / (5 G A) from its energy (Castigliano). Edge: `w` and half height x turn.
 fn tip_edge(l: f64, w: f64) -> f64 {
     w.hypot(3.0 * 20.0 * l * l / (2.0 * 69e3 * 216.0))
 }
