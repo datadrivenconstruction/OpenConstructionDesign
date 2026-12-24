@@ -370,7 +370,6 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     if !top_v.iter().any(|&b| b) {
         return;
     }
-    let planes = split_planes(mesh);
     let (lo, hi) = mesh
         .positions
         .iter()
@@ -422,7 +421,6 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     }
     // slice points inside a side face stayed at the old height: refill it from its outline
     crate::face_fill::refill_faces(mesh, &top_v, n0);
-    join_planes(mesh, &planes);
 }
 
 /// Snaps the body bottom onto the polyline `base` (u, dz from `zb`): the mirror of [`apply`]; the bottom face
@@ -649,7 +647,6 @@ pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f
     if !top_v.iter().any(|&b| b) {
         return;
     }
-    let planes = split_planes(mesh);
     let len = ax.length();
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| u > 1e-9 && u < len - 1e-9).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= 1e-9);
@@ -664,7 +661,6 @@ pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f
         }
     }
     crate::face_fill::refill_faces(mesh, &top_v, n0);
-    join_planes(mesh, &planes);
 }
 
 /// ∫ h(u) dA over the plan ring of an arc wall (u is length along the axis): in 1° sectors and at kinks;
