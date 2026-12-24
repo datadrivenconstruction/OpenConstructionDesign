@@ -326,10 +326,8 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
             }
             let sel = app.quick.sets.recall(i, &app.ed);
             app.ed.selection = sel;
-        } else if id == "ai.ask" && !app.ed.selection.is_empty() {
-            // on a selection the assistant is asked about it, in one small field
-            crate::ai::ui::edit_words_open(app, rect.left_top());
-        } else {
+        } else if id != "ai.ask" || app.ed.selection.is_empty() || !crate::ai::ui::edit_words_open(app, rect.left_top()) {
+            // on selected elements the assistant is asked in one small field, else as usual
             fire.push(id);
         }
     } else if outside && !fresh {

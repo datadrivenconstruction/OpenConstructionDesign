@@ -6,7 +6,7 @@ use crate::ai::session::{SessionCfg, UiSession, CONFIRM_TTL};
 use crate::editor::Editor;
 use ddc_ai::fake::{Script, ScriptedProvider};
 use ddc_ai::Part;
-use ddc_model::{ElKey, LayerSpec, OpeningSpec, WallSpec};
+use ddc_model::{ConstraintKind, ConstraintSpec, ElKey, LayerSpec, OpeningSpec, TagHost, WallSpec};
 use serde_json::{json, Value as J};
 use std::sync::Arc;
 use std::time::Duration;
@@ -109,6 +109,23 @@ fn a_change_to_anything_else_is_refused_and_leaves_no_item() {
     ] {
         let (items, error, text) = run(&mut ed, scope.clone(), name, args.clone());
         assert!(error && items == 0 && text.contains("limited to"), "{name} {args}: {items} {text}");
+    }
+}
+
+/// Tags and wall rules of the selected element go with it.
+#[test]
+fn a_tagged_element_may_be_deleted_under_its_limit() {
+    let (mut ed, walls, doors) = house();
+    let lv = ed.model.sql().query_row("SELECT level FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    ed.model.tag_element(lv, TagHost::Opening(doors[0]), false).unwrap();
+    ed.model.tag_element(lv, TagHost::Wall(walls[0]), false).unwrap();
+    let rule = ConstraintSpec { kind: ConstraintKind::Parallel, walls: walls.to_vec(), value: None };
+    ed.model.add_constraint(&rule).unwrap();
+    ed.reload().unwrap();
+    for (table, id, name) in [("opening", doors[0], "door"), ("wall", walls[0], "wall")] {
+        let del = json!({"title": "Delete", "target": {"refs": [format!("{name}:{id}")]}});
+        let (items, error, text) = run(&mut ed, Some(vec![(table.to_string(), id)]), "delete_elements", del);
+        assert!(!error && items == 1, "{name}: {text}");
     }
 }
 

@@ -87,6 +87,14 @@ fn with_no_key_the_field_says_so_and_cancel_keeps_the_selection() {
     assert!(with(|st| st.scope.is_none() && st.log.is_empty()), "nothing was sent");
 }
 
+#[test]
+fn a_selection_without_an_element_is_left_to_the_assistant() {
+    let (mut sh, _) = window();
+    sh.app.ed.selection = vec![Sel::Anno(1)];
+    assert!(!super::edit_words_open(&mut sh.app, egui::pos2(500.0, 300.0)));
+    assert!(!open());
+}
+
 /// Frames until `done`, a minute at most.
 fn until(sh: &mut Shell, what: &str, done: impl Fn(&mut Shell) -> bool) {
     let end = Instant::now() + Duration::from_secs(60);

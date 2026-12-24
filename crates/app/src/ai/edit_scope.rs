@@ -38,6 +38,19 @@ pub fn closure(m: &Model, scope: &[ElKey]) -> Result<BTreeSet<ElKey>, String> {
     m.with_dependents(&scope.iter().cloned().collect()).map_err(|e| e.to_string())
 }
 
+/// `inside` with the tags, dimensions and wall rules that hang on it: a deletion takes them along.
+pub fn with_annotations(m: &Model, inside: &BTreeSet<ElKey>) -> Result<BTreeSet<ElKey>, String> {
+    let items: Vec<(&str, i64)> = inside.iter().map(|k| (k.0.as_str(), k.1)).collect();
+    let mut all = inside.clone();
+    let notes = m.annotations_of_deleted(&items).map_err(|e| e.to_string())?;
+    all.extend(notes.into_iter().map(|a| ("dim".to_string(), a.id)));
+    for k in inside.iter().filter(|k| k.0 == "wall") {
+        let rules = m.constraints_of(k.1).map_err(|e| e.to_string())?;
+        all.extend(rules.into_iter().map(|r| ("constraint_rule".to_string(), r.0)));
+    }
+    Ok(all)
+}
+
 /// What an operation names as its own target.
 pub enum Named<'a> {
     /// Elements by id or the selection; the caller resolves and checks them.
@@ -148,7 +161,8 @@ pub fn outside(r: &RowDiff, before: &BTreeSet<ElKey>, after: &BTreeSet<ElKey>, g
     }
     if !is_element(&owner.0) {
         // a type, a material or a level is shared: a new one is fine, changing one reaches others
-        return (r.kind != RowKind::Created).then_some(owner);
+        // except an annotation or a rule of the selected element itself
+        return (r.kind != RowKind::Created && !before.contains(&owner)).then_some(owner);
     }
     if owner.0 != r.table || owner.1 != r.rowid {
         return None;

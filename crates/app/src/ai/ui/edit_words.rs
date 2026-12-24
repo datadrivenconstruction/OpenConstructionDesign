@@ -24,17 +24,18 @@ pub struct Words {
     focus: bool,
 }
 
-/// Opens the field at `at` for the current selection.
-pub fn open(app: &mut EditorApp, at: egui::Pos2) {
+/// Opens the field at `at` for the current selection; `false` when it holds no element.
+pub fn open(app: &mut EditorApp, at: egui::Pos2) -> bool {
     let sel = app.ed.selection.clone();
     let keys = edit_scope::keys(&sel);
     if keys.is_empty() {
-        return;
+        return false;
     }
     with(|st| {
         st.init(app);
         st.words = Some(Words { sel, keys, text: String::new(), at, focus: true });
     });
+    true
 }
 
 enum Act {
@@ -122,6 +123,12 @@ pub fn draw(app: &mut EditorApp, ctx: &egui::Context) {
                 st.set_open(app, true);
                 st.tab = 0;
                 st.use_selection = true;
+                // a new limit starts from its own keys, not from what an earlier one grew to
+                with_session(|s| {
+                    if let Some(u) = s.as_mut() {
+                        u.set_scope(None);
+                    }
+                });
                 st.scope = Some(w.keys);
                 st.scope_had_plan = false;
                 st.submit(app, w.text, Mode::Propose, false);

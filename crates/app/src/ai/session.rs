@@ -724,6 +724,8 @@ pub struct Core {
     /// The pointed-at context that goes before the text of the next turn only.
     point: Option<String>,
     scope: Option<Vec<ddc_model::ElKey>>,
+    /// The limit as the window sent it.
+    scope_base: Option<Vec<ddc_model::ElKey>>,
     /// The attached file the next turn reads as a floor plan.
     plan_file: Option<u32>,
     /// A plan read for the person drafts rooms in closed spaces no label names too; the chat
@@ -1106,7 +1108,7 @@ impl Core {
         if !beyond.is_empty() {
             return Err(self.scope_refusal(scope, &beyond));
         }
-        Ok((scope.to_vec(), inside))
+        Ok((scope.to_vec(), super::edit_scope::with_annotations(&self.ed.model, &inside)?))
     }
 
     /// Says the refusal to the person in the chat; the returned text goes to the model.
@@ -2492,7 +2494,13 @@ impl Core {
             ToWorker::SetReference(images) => {
                 self.reference = images;
             }
-            ToWorker::SetScope(scope) => self.scope = scope,
+            // the same limit sent again keeps what geometry calls have added to it
+            ToWorker::SetScope(scope) => {
+                if scope != self.scope_base {
+                    self.scope.clone_from(&scope);
+                    self.scope_base = scope;
+                }
+            }
             ToWorker::SetPoint(block) => {
                 self.point = block;
             }
@@ -2828,6 +2836,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         reference: Vec::new(),
         point: None,
         scope: None,
+        scope_base: None,
         plan_file: None,
         plan_spaces: false,
         attachments: Vec::new(),
