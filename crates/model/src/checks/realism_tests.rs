@@ -673,6 +673,41 @@ fn fittings_and_machine_parts_are_not_frame_members() {
     assert_eq!(miss(3.0, 0.02), 1, "a bracing bar");
     assert_eq!(miss(0.3, 0.008), 0, "a pin");
     assert_eq!(miss(3.0, 0.004), 0, "a weld bead");
+    // the same stub with gussets at its two ends, and a bracing angle with them, miss their node;
+    // lapped face to face on two parts along its length it is a cleat, whatever its length
+    let l_section = || Section::polygon(angle.iter().map(|&(x, y)| v2(x, y)).collect());
+    let slab = |x: (f64, f64), y: (f64, f64), z: (f64, f64)| {
+        let pts = vec![v2(x.0, y.0), v2(x.1, y.0), v2(x.1, y.1), v2(x.0, y.1)];
+        let form = Form::Extrusion { profile: Section::polygon(pts), start: z.0, end: z.1 };
+        let mut s = solid(0, "S355;ecc", form);
+        s.frame.o = v3(0.0, 0.0, 0.0);
+        s
+    };
+    let beside = |len: f64, others: &[((f64, f64), (f64, f64), (f64, f64))]| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut bar = beam(l, 0.02, 0.0, len, "S355");
+        bar.form = Form::Extrusion { profile: l_section(), start: 0.0, end: len };
+        m.add_solid(&bar).unwrap();
+        for &(x, y, z) in others {
+            let mut s = slab(x, y, z);
+            s.level = l;
+            m.add_solid(&s).unwrap();
+        }
+        left_over(&m, &[K_AXIS]).len()
+    };
+    let ends = |len: f64| {
+        [((len + 0.02, len + 0.03), (-0.1, 0.1), (2.9, 3.1)), ((0.01, 0.02), (-0.1, 0.1), (2.9, 3.1))]
+    };
+    let under = |len: f64| ((0.02, len + 0.02), (-0.03, 0.05), (2.962, 2.97));
+    let side = |len: f64| ((0.02, len + 0.02), (-0.038, -0.03), (2.97, 3.05));
+    assert_eq!(beside(0.3, &ends(0.3)), 1, "a short member between two parts");
+    assert_eq!(beside(3.0, &ends(3.0)), 1, "a bracing angle");
+    assert_eq!(beside(0.3, &[under(0.3)]), 1, "lapped on one part only");
+    for len in [0.3, 0.6] {
+        assert_eq!(beside(len, &[under(len), side(len)]), 0, "a cleat of {len} m");
+    }
     // a triangular bead turned round a tube is no rolled section
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();

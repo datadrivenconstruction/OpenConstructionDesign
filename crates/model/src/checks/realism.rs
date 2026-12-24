@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use ddc_geom::math::v3;
 use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_dist;
 
@@ -494,7 +495,53 @@ impl Grid {
     }
 }
 
+/// Whether most of the straight axis of `m` runs within half its depth of the surface of `p`.
+fn lies_along(m: &Member, p: &Mesh) -> bool {
+    const STATIONS: usize = 9;
+    let (a, b) = (m.axis[0], m.axis[1]);
+    let near = 0.5 * m.depth + AXIS_TOL;
+    let count = (0..STATIONS)
+        .filter(|&k| {
+            let t = (k as f64 + 0.5) / STATIONS as f64;
+            let [x, y, z] = std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
+            let q = v3(x, y, z);
+            p.triangles.iter().any(|tri| {
+                let [a, b, c] = tri.map(|i| p.positions[i as usize]);
+                (mesh_dist::closest_on_triangle(q, a, b, c) - q).len() <= near
+            })
+        })
+        .count();
+    2 * count > STATIONS
+}
+
+/// A cleat or connection angle, however long: fixed face to face to two other parts, both
+/// running along it, so it has no span of its own between them and no node to meet.
+fn is_fixing(inp: &Input, m: &Member, cells: &BoxCells) -> bool {
+    if m.axis.len() != 2 {
+        return false;
+    }
+    let Some(own) = inp.parts.iter().find(|p| p.key == m.key) else { return false };
+    let Some(mesh) = &own.mesh else { return false };
+    let close = |k: usize| box_gap(&own.bbox, &inp.parts[k].bbox) <= AXIS_TOL;
+    let around = cells.near(&own.bbox, AXIS_TOL).unwrap_or_else(|| (0..inp.parts.len()).collect());
+    let mut seen = std::collections::HashSet::new();
+    around
+        .into_iter()
+        .filter(|&k| seen.insert(k) && inp.parts[k].key != m.key && close(k))
+        .filter_map(|k| inp.parts[k].mesh.as_ref())
+        .filter(|o| mesh_dist::mesh_distance(mesh, o).is_some_and(|c| c.dist <= AXIS_TOL) && lies_along(m, o))
+        .take(2)
+        .count()
+        == 2
+}
+
 fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
+    let mut cells = BoxCells::default();
+    for (k, p) in inp.parts.iter().enumerate() {
+        cells.add(k, &p.bbox);
+    }
+    let mut known: HashMap<usize, bool> = HashMap::new();
+    let mut fixing = |i: usize| *known.entry(i).or_insert_with(|| is_fixing(inp, &inp.members[i], &cells));
     let grid = Grid::new(&inp.members);
     let mut seen = std::collections::HashSet::new();
     for (i, m) in inp.members.iter().enumerate() {
@@ -515,11 +562,14 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                     break;
                 }
                 // any body can be what an end rests on, only a frame member can be missed
-                if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
+                if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) && !fixing(j) {
                     nearest = Some((j, d));
                 }
             }
             if let (false, Some((j, d))) = (touching, nearest) {
+                if fixing(i) {
+                    break;
+                }
                 // One finding per pair of members, whichever end sees the miss first.
                 if !seen.insert((i.min(j), i.max(j))) {
                     continue;
