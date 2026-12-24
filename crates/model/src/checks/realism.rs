@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ddc_geom::math::v3;
+use ddc_geom::math::{v3, V3};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_dist;
 
@@ -217,6 +217,7 @@ pub struct Issue {
 pub const K_BENT: &str = "ai.realism.bent_straight";
 pub const K_RADIUS: &str = "ai.realism.bend_radius";
 pub const K_AXIS: &str = "ai.realism.axis_miss";
+pub const K_FIXING: &str = "ai.realism.taken_as_fixing";
 pub const K_TINY: &str = "ai.realism.tiny_part";
 pub const K_SLIVER: &str = "ai.realism.sliver_gap";
 pub const K_PLATE: &str = "ai.realism.plate_thick";
@@ -235,10 +236,10 @@ pub const K_SIZE: &str = "ai.realism.part_size";
 pub const K_OUTSIDE: &str = "ai.realism.outside_outline";
 
 /// Every message key of the pure rules.
-pub const KEYS: [&str; 19] = [
+pub const KEYS: [&str; 20] = [
     K_BENT, K_RADIUS, K_AXIS, K_TINY, K_SLIVER, K_PLATE, K_BOLT_D, K_BOLT_HOLE, K_BOLT_EDGE,
     K_BOLT_PITCH, K_COVER, K_STIRRUP, K_RISER, K_TREAD, K_FLOAT, K_GLASS, K_BULK, K_SIZE,
-    K_OUTSIDE,
+    K_OUTSIDE, K_FIXING,
 ];
 
 fn name(k: &ElKey) -> String {
@@ -495,44 +496,69 @@ impl Grid {
     }
 }
 
-/// Whether most of the straight axis of `m` runs within half its depth of the surface of `p`.
-fn lies_along(m: &Member, p: &Mesh) -> bool {
+/// The way across the straight axis of `m` to `p`, when most of the axis runs within half its
+/// depth of the surface of `p`.
+fn lies_along(m: &Member, p: &Mesh) -> Option<V3> {
     const STATIONS: usize = 9;
     let (a, b) = (m.axis[0], m.axis[1]);
     let near = 0.5 * m.depth + AXIS_TOL;
-    let count = (0..STATIONS)
-        .filter(|&k| {
-            let t = (k as f64 + 0.5) / STATIONS as f64;
-            let [x, y, z] = std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
-            let q = v3(x, y, z);
-            p.triangles.iter().any(|tri| {
-                let [a, b, c] = tri.map(|i| p.positions[i as usize]);
-                (mesh_dist::closest_on_triangle(q, a, b, c) - q).len() <= near
-            })
-        })
-        .count();
-    2 * count > STATIONS
+    let along = v3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    let along = along * (1.0 / along.len());
+    let (mut count, mut way) = (0, v3(0.0, 0.0, 0.0));
+    for k in 0..STATIONS {
+        let t = (k as f64 + 0.5) / STATIONS as f64;
+        let [x, y, z] = std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
+        let q = v3(x, y, z);
+        let closest = p.triangles.iter().map(|tri| {
+            let [a, b, c] = tri.map(|i| p.positions[i as usize]);
+            mesh_dist::closest_on_triangle(q, a, b, c) - q
+        });
+        let Some(d) = closest.min_by(|a, b| a.len().total_cmp(&b.len())) else { continue };
+        if d.len() <= near {
+            count += 1;
+            let across = d - along * d.dot(along);
+            if across.len() > 1e-9 {
+                way = way + across * (1.0 / across.len());
+            }
+        }
+    }
+    (2 * count > STATIONS && way.len() > 1e-9).then(|| way * (1.0 / way.len()))
 }
 
-/// A cleat or connection angle, however long: fixed face to face to two other parts, both
-/// running along it, so it has no span of its own between them and no node to meet.
+/// A cleat or connection angle, however long: the small part between two others. Both are at
+/// least twice its section, run along it and bear on faces at an angle to each other; covers,
+/// boards and packings do not. In doubt it is a member.
 fn is_fixing(inp: &Input, m: &Member, cells: &BoxCells) -> bool {
+    /// The other part's section over the fixing's, at least.
+    const LARGER: f64 = 2.0;
     if m.axis.len() != 2 {
         return false;
     }
     let Some(own) = inp.parts.iter().find(|p| p.key == m.key) else { return false };
     let Some(mesh) = &own.mesh else { return false };
-    let close = |k: usize| box_gap(&own.bbox, &inp.parts[k].bbox) <= AXIS_TOL;
+    let length = v3(m.axis[1][0] - m.axis[0][0], m.axis[1][1] - m.axis[0][1], m.axis[1][2] - m.axis[0][2]).len();
+    let section = own.volume / length;
+    let longest = |b: &[f64; 6]| (0..3).map(|k| b[k + 3] - b[k]).fold(0.0, f64::max);
     let around = cells.near(&own.bbox, AXIS_TOL).unwrap_or_else(|| (0..inp.parts.len()).collect());
-    let mut seen = std::collections::HashSet::new();
-    around
-        .into_iter()
-        .filter(|&k| seen.insert(k) && inp.parts[k].key != m.key && close(k))
-        .filter_map(|k| inp.parts[k].mesh.as_ref())
-        .filter(|o| mesh_dist::mesh_distance(mesh, o).is_some_and(|c| c.dist <= AXIS_TOL) && lies_along(m, o))
-        .take(2)
-        .count()
-        == 2
+    let mut ways: Vec<V3> = vec![];
+    for k in around {
+        let o = &inp.parts[k];
+        let larger = o.volume / longest(&o.bbox) >= LARGER * section;
+        if o.key == m.key || !larger || box_gap(&own.bbox, &o.bbox) > AXIS_TOL {
+            continue;
+        }
+        let Some(om) = &o.mesh else { continue };
+        if !mesh_dist::mesh_distance(mesh, om).is_some_and(|c| c.dist <= AXIS_TOL) {
+            continue;
+        }
+        let Some(way) = lies_along(m, om) else { continue };
+        // faces 45 to 135 degrees apart, as the two legs of an angle
+        if ways.iter().any(|w| w.dot(way).abs() <= std::f64::consts::FRAC_1_SQRT_2) {
+            return true;
+        }
+        ways.push(way);
+    }
+    false
 }
 
 fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
@@ -544,6 +570,8 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
     let mut fixing = |i: usize| *known.entry(i).or_insert_with(|| is_fixing(inp, &inp.members[i], &cells));
     let grid = Grid::new(&inp.members);
     let mut seen = std::collections::HashSet::new();
+    // parts whose missed node went unreported because they are fixings
+    let mut taken = std::collections::BTreeSet::new();
     for (i, m) in inp.members.iter().enumerate() {
         if !m.bearing || m.closed || m.ecc || m.axis.len() < 2 {
             continue;
@@ -551,6 +579,7 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
         for end in [m.axis[0], m.axis[m.axis.len() - 1]] {
             let mut touching = false;
             let mut nearest: Option<(usize, f64)> = None;
+            let mut passed = vec![];
             for j in grid.near(end) {
                 if j == i || inp.members[j].ecc {
                     continue;
@@ -562,13 +591,21 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                     break;
                 }
                 // any body can be what an end rests on, only a frame member can be missed
-                if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) && !fixing(j) {
-                    nearest = Some((j, d));
+                if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
+                    if fixing(j) {
+                        passed.push(j);
+                    } else {
+                        nearest = Some((j, d));
+                    }
                 }
+            }
+            if !touching {
+                taken.extend(passed);
             }
             if let (false, Some((j, d))) = (touching, nearest) {
                 if fixing(i) {
-                    break;
+                    taken.insert(i);
+                    continue;
                 }
                 // One finding per pair of members, whichever end sees the miss first.
                 if !seen.insert((i.min(j), i.max(j))) {
@@ -585,6 +622,19 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                 ));
             }
         }
+    }
+    if !taken.is_empty() {
+        let keys: Vec<ElKey> = taken.iter().map(|&i| inp.members[i].key.clone()).collect();
+        let ids = keys.iter().map(name).collect::<Vec<_>>().join(", ");
+        let count = keys.len();
+        out.push(issue(
+            Severity::Info,
+            keys,
+            None,
+            K_FIXING,
+            vec![("count", count.to_string()), ("ids", ids)],
+            Some(Measure::new(count as f64, 0.0, "count")),
+        ));
     }
 }
 

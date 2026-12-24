@@ -695,19 +695,48 @@ fn fittings_and_machine_parts_are_not_frame_members() {
             s.level = l;
             m.add_solid(&s).unwrap();
         }
-        left_over(&m, &[K_AXIS]).len()
+        let miss = left_over(&m, &[K_AXIS]).len();
+        let listed = left_over(&m, &[K_FIXING]);
+        assert_eq!(listed.len(), usize::from(miss == 0), "{listed:?}");
+        assert!(listed.iter().all(|f| f.contains("solid:")), "{listed:?}");
+        miss
     };
     let ends = |len: f64| {
         [((len + 0.02, len + 0.03), (-0.1, 0.1), (2.9, 3.1)), ((0.01, 0.02), (-0.1, 0.1), (2.9, 3.1))]
     };
-    let under = |len: f64| ((0.02, len + 0.02), (-0.03, 0.05), (2.962, 2.97));
-    let side = |len: f64| ((0.02, len + 0.02), (-0.038, -0.03), (2.97, 3.05));
+    let under = |len: f64| ((0.02, len + 0.02), (-0.03, 0.07), (2.95, 2.97));
+    let side = |len: f64| ((0.02, len + 0.02), (-0.05, -0.03), (2.97, 3.07));
     assert_eq!(beside(0.3, &ends(0.3)), 1, "a short member between two parts");
     assert_eq!(beside(3.0, &ends(3.0)), 1, "a bracing angle");
     assert_eq!(beside(0.3, &[under(0.3)]), 1, "lapped on one part only");
     for len in [0.3, 0.6] {
         assert_eq!(beside(len, &[under(len), side(len)]), 0, "a cleat of {len} m");
     }
+    // covers, boards and a deck with packing lie on a member: it keeps its node. The column, the
+    // bar and the long beam each stop 20 mm short of the other member
+    type Lap = ((f64, f64), (f64, f64), (f64, f64));
+    let carrying = |profile: Section, len: f64, others: &[Lap]| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut bar = beam(l, 0.02, 0.0, len, "S355");
+        bar.form = Form::Extrusion { profile, start: 0.0, end: len };
+        m.add_solid(&bar).unwrap();
+        for &(x, y, z) in others {
+            let mut s = slab(x, y, z);
+            s.level = l;
+            m.add_solid(&s).unwrap();
+        }
+        (left_over(&m, &[K_AXIS]).len(), left_over(&m, &[K_FIXING]).len())
+    };
+    let cover = |y: (f64, f64)| ((-0.055, 0.055), y, (0.0, 3.0));
+    let covers = [cover((0.1, 0.11)), cover((-0.11, -0.1))];
+    assert_eq!(carrying(i_section(), 3.0, &covers), (1, 0), "a column with two cover plates");
+    let board = |y: (f64, f64)| ((0.02, 3.02), y, (2.94, 3.06));
+    let boards = [board((0.02, 0.05)), board((-0.05, -0.02))];
+    assert_eq!(carrying(square(0.02), 3.0, &boards), (1, 0), "a bar with boards on both faces");
+    let decked = [((0.02, 3.02), (-0.5, 0.5), (3.1, 3.2)), ((0.02, 3.02), (0.05, 0.06), (2.95, 3.05))];
+    assert_eq!(carrying(i_section(), 3.0, &decked), (1, 0), "a beam with a deck and a packing");
     // a triangular bead turned round a tube is no rolled section
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
