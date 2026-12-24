@@ -1,0 +1,60 @@
+# A wall, a window and a room selected, plan and 3D: one bar beside the element.
+size 1920x1080
+click-demo wall
+fit
+frames 8
+quiet
+shot wall_plan_1920.png
+run view.3d
+wait 2
+frames 8
+shot wall_3d_1920.png
+reset
+click-demo wall
+fit
+run arch.window
+at 5,0
+frames 4
+key escape
+key escape
+mode select
+at 5,0
+frames 8
+quiet
+assert selected 1
+shot window_plan_1920.png
+run view.3d
+wait 2
+frames 8
+shot window_3d_1920.png
+reset
+click-demo wall
+fit
+select-room 1
+frames 8
+quiet
+shot room_plan_1920.png
+run view.3d
+wait 2
+frames 8
+shot room_3d_1920.png
+reset
+click-demo door
+fit
+frames 8
+quiet
+shot door_plan_1920.png
+run view.3d
+wait 2
+frames 8
+shot door_3d_1920.png
+reset
+click-demo mixed
+fit
+frames 8
+quiet
+shot mixed_plan_1920.png
+run view.3d
+wait 2
+frames 8
+shot mixed_3d_1920.png
