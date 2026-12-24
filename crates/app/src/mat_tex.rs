@@ -125,10 +125,6 @@ impl Layers {
             .map(|&(t, face)| {
                 let worn = match face {
                     Face::Plain => tag,
-                    // a roof's finish colour is its top layer's: the layers below start from the plain tag
-                    Face::Layer(l) if table == "roof" && tag & ddc_render::TAG_RGB != 0 => {
-                        texture::with_layer(crate::edit3d::scene3d::TAG_ROOF | tag & ddc_render::renderer::CAT_MASK, l)
-                    }
                     Face::Layer(l) => texture::with_layer(tag, l),
                     Face::Rgb(c) => ddc_render::tag_rgb(c, false) | tag & ddc_render::renderer::CAT_MASK,
                 };
@@ -141,23 +137,6 @@ impl Layers {
             .map_or(tag, |t| t.1);
         let out = crate::layer_split::split(m, &tags, thickest);
         (!out.is_empty()).then_some(out)
-    }
-
-    /// The set colour of what an element shows outwards: its top layer's, else its own.
-    pub fn outer_paint(&self, table: &'static str, id: i64, tag: u32) -> Option<[u8; 3]> {
-        match self.stack.get(&(table, id)).and_then(|s| s.first()) {
-            Some(&(_, Face::Rgb(c))) => Some(c),
-            Some(&(_, Face::Layer(l))) => self.paint.get(usize::from(l)).copied().flatten(),
-            _ => {
-                let worn = self.elem(table, id, tag);
-                self.flat_rgb(worn).filter(|_| worn != tag || tag & ddc_render::TAG_RGB == 0)
-            }
-        }
-    }
-
-    /// The set colour of the texture layer a tag wears.
-    pub fn paint_on(&self, tag: u32) -> Option<[u8; 3]> {
-        self.flat_rgb(tag).filter(|_| tag & ddc_render::TAG_RGB == 0)
     }
 
     /// `tag` of an element's faces with its material texture, unchanged without one.

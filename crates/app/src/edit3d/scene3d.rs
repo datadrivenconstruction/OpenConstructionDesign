@@ -189,8 +189,6 @@ static BUILTIN: [Builtin; 14] = [
             "wall",
             "wall_type_layer",
             "level",
-            // the roof colour follows the deck material
-            "material",
         ],
     ),
     b(
@@ -596,7 +594,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 };
                 let Some(tag) = tag else { continue };
                 // imported meshes take the material of the element or of its category
-                let table = material_table(*t).filter(|_| !texl.is_empty() && !overridden(m.tag, tag));
+                let table = material_table(*t).filter(|_| !texl.is_empty());
                 if let Some(parts) = table.and_then(|tb| texl.split(tb, t.id, m, tag)) {
                     for p in parts {
                         boxes.push(mesh_box(&p));
@@ -634,7 +632,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 let t = q.target;
                 let tag = if *lv == cur { Some(q.tag) } else { gfx.part_tag(t, q.tag) };
                 let Some(tag) = tag else { continue };
-                let table = material_table(t).filter(|_| !texl.is_empty() && !overridden(q.tag, tag));
+                let table = material_table(t).filter(|_| !texl.is_empty());
                 let tag = match table {
                     Some(tb) => {
                         let p = q.plain();
@@ -698,11 +696,6 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
         Scene::from_parts(meshes, boxes).with_instanced(inst),
         c.targets.clone(),
     )
-}
-
-/// The view settings gave the body a colour of its own, which goes before the material's.
-fn overridden(own: u32, shown: u32) -> bool {
-    shown != own && shown & ddc_render::TAG_RGB != 0
 }
 
 /// Table whose material a part shows: the element's own table (solids, footings, free forms and

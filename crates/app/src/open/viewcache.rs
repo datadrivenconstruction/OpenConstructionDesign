@@ -371,8 +371,6 @@ fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache)
         let read = FileSource::open(&p).ok().and_then(|f| read_from(f, &p, *key));
         if let Some((scene, targets)) = read.and_then(|(s, x)| Some((s, read_targets(&x)?))) {
             scene3d::connect();
-            // nothing was composed, so the textures and set colours are still unpublished
-            crate::mat_tex::layers(ed);
             return First { scene, targets, cached: true, writing: Writing::default() };
         }
     }
@@ -397,7 +395,6 @@ pub fn scene(ed: &mut Editor, source: &Path) -> Result<Scene, String> {
     sweep(&dir);
     let key = key(ed)?;
     if let Some(s) = load(&dir, key) {
-        crate::mat_tex::layers(ed);
         return Ok(s);
     }
     let s = compose(ed);
