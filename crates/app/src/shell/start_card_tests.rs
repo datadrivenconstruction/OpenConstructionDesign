@@ -44,7 +44,7 @@ impl Win {
         self.shapes = out.shapes.into_iter().map(|c| c.shape).collect();
         if let Some(u) = out.platform_output.accesskit_update {
             let named = u.nodes.iter().filter_map(|(_, n)| {
-                if n.role() != egui::accesskit::Role::Button {
+                if !matches!(n.role(), egui::accesskit::Role::Button | egui::accesskit::Role::Link) {
                     return None;
                 }
                 let b = n.bounds()?;
@@ -300,6 +300,19 @@ fn the_start_card_reads_from_the_right_in_arabic() {
         assert_eq!(links.0 > links.1, rtl, "{lang:?} links: {links:?}");
         let title = w.on_card_text(crate::brand::PRODUCT).expect("the title").x;
         assert_eq!(title > w.card().center().x, rtl, "{lang:?}: title at {title}");
+    }
+}
+
+#[test]
+fn the_card_links_are_named_by_the_words_as_written() {
+    for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar, ddc_ui::Lang::He] {
+        let mut w = Win::new((1280.0, 800.0));
+        w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+        w.idle();
+        for key in ["welcome.tutorial", "welcome.wall"] {
+            let plain = w.a.sh.cat.t(key);
+            assert!(w.named.iter().any(|(n, _)| *n == plain), "{lang:?}: no {plain:?} in {:?}", w.named);
+        }
     }
 }
 

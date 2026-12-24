@@ -1677,7 +1677,7 @@ impl EditorApp {
             ),
         ];
         let lead = cat.t("welcome.lead");
-        let (tutorial, start_wall) = (shaped(&cat.t("welcome.tutorial")), shaped(&cat.t("welcome.wall")));
+        let (tutorial, start_wall) = (cat.t("welcome.tutorial"), cat.t("welcome.wall"));
         let (recent_title, recent_empty) = (cat.t("welcome.recent"), cat.t("welcome.recent_empty"));
         let hints = [
             ("Ctrl+K", cat.t("welcome.k_all")),
@@ -1821,12 +1821,12 @@ impl EditorApp {
                             });
                             ui.add_space(12.0 - 4.0 * spare);
                             ui.horizontal(|ui| {
-                                if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&tutorial), &tutorial).clicked() {
                                     fire.push("help.tutorial".into());
                                     close = true;
                                 }
                                 ui.label(RichText::new("·").color(th.c("text.disabled")));
-                                if crate::ui_kit::link(ui, start_wall.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&start_wall), &start_wall).clicked() {
                                     fire.push("arch.wall".into());
                                     close = true;
                                 }

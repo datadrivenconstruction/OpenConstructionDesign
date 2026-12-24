@@ -708,6 +708,14 @@ pub fn link(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Respo
     r
 }
 
+/// `link` whose painted text is already shaped: screen readers get `plain`, the words as written.
+pub fn link_named(ui: &mut egui::Ui, shown: &str, plain: &str) -> egui::Response {
+    let r = link(ui, shown);
+    let on = ui.is_enabled();
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, on, plain));
+    r
+}
+
 /// `link` that opens `url` on click (and in the background on a middle click), as egui's own does.
 pub fn hyperlink_to(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, url: impl ToString) -> egui::Response {
     let was = std::mem::replace(&mut ui.style_mut().interaction.selectable_labels, false);
