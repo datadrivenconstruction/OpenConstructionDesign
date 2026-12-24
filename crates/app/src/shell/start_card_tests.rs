@@ -95,8 +95,8 @@ impl Win {
         assert!(self.a.plan.welcome, "{:?}: the card stays", self.size);
     }
 
-    /// The centre of a text painted inside the start card.
-    fn on_card_text(&self, text: &str) -> Option<Pos2> {
+    /// The centres of every place `text` is painted.
+    fn painted(&self, text: &str) -> Vec<Pos2> {
         fn walk(s: &egui::Shape, text: &str) -> Option<Rect> {
             match s {
                 egui::Shape::Vec(v) => v.iter().find_map(|s| walk(s, text)),
@@ -104,8 +104,13 @@ impl Win {
                 _ => None,
             }
         }
+        self.shapes.iter().filter_map(|s| walk(s, text)).map(|r| r.center()).collect()
+    }
+
+    /// The centre of a text painted inside the start card.
+    fn on_card_text(&self, text: &str) -> Option<Pos2> {
         let card = self.card();
-        self.shapes.iter().filter_map(|s| walk(s, text)).map(|r| r.center()).find(|c| card.contains(*c))
+        self.painted(text).into_iter().find(|c| card.contains(*c))
     }
 
     /// Clicks the card drawn by itself over `area`; returns the commands it asked for.
@@ -243,6 +248,37 @@ fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
             w.assert_draws("draw wall button");
         }
     }
+}
+
+#[test]
+fn the_view_rows_stand_below_the_start_button_only_on_an_empty_model() {
+    let mut w = Win::new((1920.0, 1400.0));
+    let row = crate::tr("view_props.scale", &[]);
+    // the button's rect and the height of the view's scale row in the same panel
+    let order = |w: &Win, key: &str| {
+        let label = w.a.sh.cat.t(key);
+        let button = w.find(&label).unwrap_or_else(|| panic!("no {label} in {:?}", w.named));
+        let found = w.painted(&row);
+        let at = found.iter().find(|p| (p.x - button.center().x).abs() < 250.0 && p.y < w.size.y - 30.0);
+        (button, at.unwrap_or_else(|| panic!("no {row} by {button:?}: {found:?}")).y)
+    };
+    let (button, scale) = order(&w, "empty.props.action");
+    assert!(scale > button.bottom(), "empty model: the row at {scale} is above {button:?}");
+    let ed = &mut w.a.ed;
+    let wall = ddc_model::WallSpec {
+        a: (0.0, 0.0),
+        b: (4.0, 0.0),
+        level: ed.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: ed.types[0].id,
+        offset0: None,
+    };
+    ed.model.add_walls(&[wall]).unwrap();
+    ed.reload().unwrap();
+    w.idle();
+    let (button, scale) = order(&w, "empty.props_model.action");
+    assert!(scale < button.top(), "with a wall: the row at {scale} is below {button:?}");
 }
 
 /// Every button of the start card is on top in the real window and takes its click.
