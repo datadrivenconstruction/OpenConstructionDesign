@@ -312,8 +312,6 @@ pub fn show(
                         }
                     });
                 });
-                // the cards of the bottom corners (recent commands, messages) stand above the strip
-                crate::foot::note_rect(&ctx, r);
                 ctx.data_mut(|d| {
                     d.insert_temp(size_id, r.size());
                     d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
@@ -331,8 +329,6 @@ pub fn show(
                         ui.add(egui::Label::new(lines).extend().halign(align));
                     });
                 });
-                // the cards of the bottom corners (recent commands, messages) stand above the strip
-                crate::foot::note_rect(&ctx, r);
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
                 v.nav.hint_waits = true;
