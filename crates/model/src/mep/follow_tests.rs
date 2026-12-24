@@ -433,8 +433,8 @@ fn recomputes_of_a_grouped_edit_do_not_grow_with_the_devices() {
     assert!(one_by_one.0 + one_by_one.1 > many.0 + many.1, "{one_by_one:?} against {many:?}");
 }
 
-/// Two diffusers joined by one run of three points, both moved in one grouped edit.
-fn moved_pair(slope: f64) {
+/// Two diffusers joined by one run of three points, drawn from connector to connector.
+fn pair(slope: f64) -> (Model, i64, Vec<i64>, i64) {
     let (mut m, l) = model();
     // the level route is 3 m along x and 2 m along y: the far diffuser hangs lower by the fall
     let drop = slope / 100.0 * 5.0;
@@ -465,6 +465,17 @@ fn moved_pair(slope: f64) {
     let run = m.add_mep_run(&spec).unwrap();
     let before = m.mep_run(run).unwrap().pts();
     assert!((before[2] - b).len() < PORT_TOL, "drawn from port to port: {before:?}");
+    (m, l, devices, run)
+}
+
+/// Two diffusers joined by one run of three points, both moved in one grouped edit.
+fn moved_pair(slope: f64) {
+    let (mut m, _, devices, run) = pair(slope);
+    let port = |m: &Model, c: i64| {
+        let p = m.component_ports(Some(c)).unwrap()[0].at;
+        v3(p.0, p.1, p.2)
+    };
+    let before = m.mep_run(run).unwrap().pts();
     let by = v3(0.4, 0.3, 0.0);
     let edits: Vec<(i64, crate::CompSpec)> = devices
         .iter()
@@ -496,4 +507,57 @@ fn a_run_between_two_devices_moved_together_goes_with_them() {
 #[test]
 fn a_sloped_run_between_two_devices_moved_together_keeps_its_fall() {
     moved_pair(2.0);
+}
+
+/// The pair of [`moved_pair`], each diffuser moved by its own amount, in the order `order`.
+fn moved_apart(slope: f64, by: [(f64, f64, f64); 2], order: [usize; 2], together: bool) -> (bool, Vec<(String, Vec<String>)>) {
+    let (mut m, _, devices, run) = pair(slope);
+    let edits: Vec<(i64, crate::CompSpec)> = order
+        .iter()
+        .map(|&i| {
+            let mut s = m.component(devices[i]).unwrap();
+            s.at.0 += by[i].0;
+            s.at.1 += by[i].1;
+            s.at.2 += by[i].2;
+            (devices[i], s)
+        })
+        .collect();
+    let was = m.mep_run(run).unwrap().pts();
+    let done = apply(&mut m, |m| {
+        if together {
+            m.mep_update_devices(&edits)
+        } else {
+            edits.iter().try_for_each(|(c, s)| m.mep_update_device(*c, s))
+        }
+    });
+    if done.is_ok() {
+        assert_ne!(was, m.mep_run(run).unwrap().pts(), "the run followed");
+    }
+    (done.is_ok(), everything(&m))
+}
+
+#[test]
+fn a_run_between_devices_moved_by_different_amounts_is_the_one_of_single_edits() {
+    let cases = [
+        [(0.4, 0.3, 0.0), (0.1, -0.2, 0.0)],
+        [(0.4, 0.3, 0.0), (0.0, 0.0, 0.0)],
+        [(0.0, 0.0, 0.0), (0.3, 0.4, 0.0)],
+        [(0.3, 0.2, 0.15), (0.1, 0.1, -0.1)],
+    ];
+    let mut done = 0;
+    for slope in [0.0, 2.0] {
+        for by in cases {
+            for order in [[0, 1], [1, 0]] {
+                let one = moved_apart(slope, by, order, false);
+                let all = moved_apart(slope, by, order, true);
+                assert_eq!(one.0, all.0, "accepted alike: slope {slope}, {by:?}, {order:?}");
+                for ((table, a), (other, b)) in one.1.iter().zip(&all.1) {
+                    assert_eq!((table, a), (other, b), "slope {slope}, {by:?}, {order:?}, table {table}");
+                }
+                assert_eq!(one.1.len(), all.1.len());
+                done += usize::from(one.0);
+            }
+        }
+    }
+    assert!(done >= 8, "most of the moves are ones a user can make: {done}");
 }
