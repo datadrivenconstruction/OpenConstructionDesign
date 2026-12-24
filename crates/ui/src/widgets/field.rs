@@ -559,9 +559,11 @@ pub fn parse_number(s: &str, nf: NumberFormat) -> Option<f64> {
     crate::numparse::parse(joined.as_deref().unwrap_or(s), decimal_mark(nf)).ok()
 }
 
-/// `buf`, the text `shown` perhaps typed into since, without the group marks that were shown: a
-/// digit added to `1.200` must not leave `1.2000`. Typed characters stay as they are.
-fn without_shown_groups(shown: &str, buf: &str, group: Option<char>) -> String {
+/// Takes the group marks of the text `shown` out of `buf`, the same text perhaps typed into since:
+/// a digit added to `1.200` must not leave `1.2000`. Typed characters stay as they are, the caret
+/// and the selection keep their digits.
+fn drop_shown_groups(ctx: &egui::Context, id: Id, shown: &str, buf: &mut String, group: char) {
+    use egui::text::{CCursor, CCursorRange};
     let (old, new): (Vec<char>, Vec<char>) = (shown.chars().collect(), buf.chars().collect());
     let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
     let room = old.len().min(new.len()) - head;
@@ -573,12 +575,26 @@ fn without_shown_groups(shown: &str, buf: &str, group: Option<char>) -> String {
         .take_while(|(a, b)| a == b)
         .count();
     let typed = head..new.len() - tail;
-    let keep = |i: usize, c: char| typed.contains(&i) || Some(c) != group;
-    new.iter()
+    let keep: Vec<bool> = new
+        .iter()
         .enumerate()
-        .filter(|(i, c)| keep(*i, **c))
-        .map(|(_, c)| *c)
-        .collect()
+        .map(|(i, c)| *c != group || typed.contains(&i))
+        .collect();
+    *buf = new
+        .iter()
+        .zip(&keep)
+        .filter(|(_, k)| **k)
+        .map(|(c, _)| *c)
+        .collect();
+    if let Some(mut st) = egui::TextEdit::load_state(ctx, id) {
+        if let Some(r) = st.cursor.char_range() {
+            let at =
+                |c: CCursor| CCursor::new(keep.iter().take(c.index).filter(|k| **k).count());
+            let r = CCursorRange::two(at(r.secondary), at(r.primary));
+            st.cursor.set_char_range(Some(r));
+            st.store(ctx, id);
+        }
+    }
 }
 
 /// A number being edited. `at_focus` is what the field showed untouched: text equal to it is no
@@ -743,7 +759,9 @@ impl<'a> NumberField<'a> {
                 Some(a) => a,
                 None => {
                     // a key of the pass that gave focus is already in the text
-                    buf = without_shown_groups(&shown, &buf, format.group);
+                    if let Some(g) = format.group {
+                        drop_shown_groups(ui.ctx(), out.response.id, &shown, &mut buf, g);
+                    }
                     plain
                 }
             };
