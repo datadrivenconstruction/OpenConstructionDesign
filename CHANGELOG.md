@@ -82,7 +82,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done. Planning a set is faster.
 - Sheets of a drawing set now follow edits made on other storeys.
 - The project keeps its display units, metric or feet and inches, and the editor, sheets, DWG and the command line follow them. A US sheet standard with ANSI and ARCH papers is in the sheet dialogs.
-- **Angles given in radians are applied as given.** An angle given in radians by a script, a connected agent or the assistant could be applied 57.3 times too large, or was refused, as with roof slopes in scripts. Elements already placed this way are not changed, so please check their rotation. Family parameters in feet or inches whose default names no unit now keep their size too.
+- **Angles given in radians are applied as given.** An angle given in radians by a script, a connected agent or the assistant could be applied 57.3 times too large, or was refused, as with roof slopes in scripts; small twists of swept bodies, below about 12.5 degrees, were 57.3 times too large. Elements already placed this way are not changed, so please check their rotation. Family parameters in feet or inches whose default names no unit now keep their size too.
 - **Number fields read numbers the way the interface language writes them.** In German, Italian, Spanish, Dutch and other languages that write 1.234,5, a typed 1.200 mm could be stored as 1.2 mm and 1,125 as 1125; it is now 1200 and 1.125. Values saved earlier are not altered, so please check sizes typed this way. The command line, expressions, family values, filters and imported workbooks read numbers as before: there 1.200 still means 1.2.
 - XLSX export can be limited to roofs, stairs and grids as well.
 - Files that already exist are kept when the assistant delivers documents: the new file gets a free name, unless you tick Replace.
@@ -144,7 +144,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### Known limits
 - A model more than about 16 km from the origin gets a warning. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **Nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - In stepped-back buildings (ziggurat form) the longest escape route of a generated plan can be longer than in 2.1.0. Check the escape routes of such plans.
-- Pulling the end of a wall moves only that wall; a joined neighbour does not follow yet.
 - Building services, cable sizes, structure and sprinklers from the program or the assistant are preliminary and need a qualified engineer.
 
 ## 2.1.0 (2026-12-23)
