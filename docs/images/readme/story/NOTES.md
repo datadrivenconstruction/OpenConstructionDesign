@@ -61,5 +61,10 @@ create_geometry`). `ddc check` after that: 11/35/7, as before. Not part of the 6
 Known: base plates still show the slot lines, the hole cutters show as bodies in OBJ exports,
 footings sit in unexcavated terrain, no gutter, nothing structurally sized.
 
+## How the two agent cards are pictured
+agents/mcp*.webp: two crops of the sheet the agent made (the plan above, the filled door table below), as the
+application draws it. agents/script*.webp: the application's realistic render of the saved result, evening sky,
+with a second camera on one base plate as the framed inset. Both themes use the same picture.
+
 ## Card text
 "Asked (shortened)" on the cards condenses the requests above; numbers and commands are from the run logs.
