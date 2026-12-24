@@ -31,6 +31,6 @@ service of its own.
 - Results depend on the model you choose; larger models handle multi-step requests better.
 - An MCP server (local only, `127.0.0.1:47621`, token per client) lets external agents use the
   same tools, with the same preview and Apply gate. `ddc tool list` prints the catalog.
-- No window needed: give the agent the command `ddc mcp stdio --project house.ddc` (or
+- No window needed: give the agent the command `ddc mcp stdio --compact --project house.ddc` (or
   `--out new.ddc` for an empty project). The same tools work on a copy; changes are saved to
   `--out` or `house-agent.ddc`, never over an existing file.
