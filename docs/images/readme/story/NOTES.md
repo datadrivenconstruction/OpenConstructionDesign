@@ -28,24 +28,28 @@ Known: the sheet leaves its lower half empty; `ddc open --export pdf` prints thi
 while the application shows it filled (pictures are taken from the application).
 
 ## agents/script.webp, script-dark.webp
-Client: the same agent and model, with file tools and `./ddc.exe` in a shell; no MCP.
-The prompt, verbatim (it includes Lua hints, so this is not a cold start):
-> office.ddc in this folder is a 4-level office building, footprint about 18 x 12 m, ground level at z=0. You have no MCP server, only the command line tool ./ddc.exe (run ./ddc.exe --help, ./ddc.exe run --help, ./ddc.exe info office.ddc) and files.
-> Task: add a steel entrance canopy on the facade that has the entrance door: columns on base plates with bolts, beams fixed to the columns, purlins and a roof deck with a slight fall, clear of the door swing. Write it as a Lua script canopy.lua, run it on the project with ./ddc.exe run office.ddc canopy.lua --out office_canopy.ddc, verify with ./ddc.exe check office_canopy.ddc and fix until your new parts cause no errors.
+Client: the same agent and model, with file tools and `ddc` in a shell; no MCP. A second run: the first one
+(579 s) passed the check but left 26 outside-outline warnings and anchors that barely entered the concrete,
+so it is not shown. This request asks for real fixings; the prompt includes a hint sheet on the Lua functions.
+The prompt, verbatim:
+> office.ddc in this folder is a 4-level office building, footprint about 18 x 12 m, ground level at z=0. You have no MCP server, only the command line tool ./ddc (run ./ddc --help, ./ddc run --help, ./ddc info office.ddc) and files.
+> Task: add a steel entrance canopy on the facade that has the entrance door: columns on base plates with bolts, beams fixed to the columns, purlins and a roof deck with a slight fall, clear of the door swing. Write it as a Lua script canopy.lua, run it on the project with ./ddc run office.ddc canopy.lua --out office_canopy.ddc, verify with ./ddc check office_canopy.ddc and fix until your new parts cause no errors.
 > Lua notes (units metres): part("name", form, "steel #5a626a"); extrude(profile, vec3(x,y,z), vec3(x,y,z)); extrude({{x,y},..}, vec3(0,0,z0), vec3(0,0,z1)) extrudes a plan outline; profile.shs(b,t), profile.rect(w,h), profile.named("IPE 160"); member{from=,to=,profile="HEA 120",role="column"}; plate{outline={{x,y,z},..},thickness=0.015,material="S355"}; bolt{at=vec3,dir=vec3(0,0,1),grip=0.015,diameter=0.016}. Bodies must touch (no floating parts, no gaps under 1 mm).
+> The fixings must be real: every anchor passes through its base plate and reaches at least 150 mm into the footing concrete, and every wall fixing reaches at least 80 mm into the wall (cut holes so that nothing overlaps). Verify these depths from your geometry and state them. For any warning your parts cause in check, fix it or say why it is expected.
 > Finish with 5 lines: what you built, how many script rounds, the check result.
-Time: 579 s from start to last word. First try. 38 command lines used ddc.exe; 4 script rounds;
-20 tool results were errors (2 of them commands outside the allowed list, the rest script/check/tool exits and one binary read).
-`ddc check`: 11/35/7 before, 11/61/7 after: no new error, 26 new `realism` warnings (canopy outside the building outline).
-Client's own cost figure: 0.86 USD (subscription).
-Known (the agent's own words): deck 5.2 mm only to pass the 5 mm rule, anchors barely enter the concrete,
-welds not modelled, nothing structurally sized.
+Time: 650 s from start to last word. 4 script rounds plus API probes; 49 command lines used ddc; 35 tool results
+were errors (13 of them commands outside the allowed list). After the script, `ddc tool create_geometry` cut
+8 anchor holes in the wall. canopy.lua: 138 lines.
+`ddc check`: 11 errors, 35 warnings, 7 notes before and after. Anchors: 200 mm into the footings, 100 mm into
+the wall (measured by the agent in an OBJ export). Client's own cost figure: 1.79 USD (subscription).
+Known: the footings are split into blocks around the holes, the 8 hole cutters show as bodies in OBJ exports,
+footings sit in unexcavated terrain, no gutter, nothing structurally sized.
 
 ## Card text
 "Asked (shortened)" on the cards condenses the requests above; numbers and commands are from the run logs.
 
 ## Pending steps (a) typed, (b) preview, (c) applied
-Not run: the application's cloud connection answered "Key limit exceeded (total limit), $15.00 of $15.00". Spent: 0 USD.
+Not run: the application's cloud connection answered "Key limit exceeded (total limit), $15.00 of $15.00". Tried again after money was added (one one-line question): the same answer, the key's total limit. Spent: 0 USD.
 Ready to run: `python C:/tmp/d2e/showcase/render_local.py C:/tmp/d2e/story212 s.txt` with APPDATA set to
 C:/tmp/d2e/story212/appdata (a copy of the profile list holding only the chosen entry; the key stays in the system store).
 Estimate, not measured: 0.3 to 1.5 USD per attempt at 2 / 10 USD per million tokens. Script:
