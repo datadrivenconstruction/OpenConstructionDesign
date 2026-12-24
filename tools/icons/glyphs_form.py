@@ -482,8 +482,8 @@ def clash_report(g):
 
 @icon("coordination", "Coordination")
 def coordination(g):
-    return [("F", g.rect(6.75, 10.75, 17.25, 21.25)), ("L", g.rect(2.75, 2.75, 13.25, 13.25)),
-            ("L", g.rect(10.75, 2.75, 21.25, 13.25)), ("L", g.rect(6.75, 10.75, 17.25, 21.25))]
+    return [("F", g.rect(6.75, 10.75, 17.25, 21.25)), ("L", g.rect(2.75, 2.75, 14.25, 13.25)),
+            ("L", g.rect(9.75, 2.75, 21.25, 13.25)), ("L", g.rect(6.75, 10.75, 17.25, 21.25))]
 
 
 @icon("classify", "Classify")

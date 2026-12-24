@@ -246,7 +246,8 @@ pub(crate) fn scope_menu(
 ) -> Option<Scope> {
     let mut new = None;
     let text: egui::WidgetText = text.into();
-    let r = ui.menu_button(text, |ui| {
+    let r = ui.add(egui::Button::new(text));
+    egui::Popup::menu(&r).show(|ui| {
         let th = ddc_ui::theme::of(ui.ctx());
         let all = tl(lang, "shv.scope_all");
         if ddc_ui::widgets::radio(ui, &th, *scope == Scope::Building, &all).clicked() {
@@ -268,7 +269,7 @@ pub(crate) fn scope_menu(
             }
         }
     });
-    r.response.on_hover_text(hover);
+    r.on_hover_text(hover);
     new
 }
 
