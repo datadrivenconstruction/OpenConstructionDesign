@@ -11,7 +11,7 @@ use serde_json::{json, Value as J};
 
 use super::fmt;
 use super::session::{Core, Done};
-use super::tools_read::{clash_cats, clash_refs, clash_side, out};
+use super::tools_read::{clash_cats, clash_refs, clash_side, follow_motion, motion_answer, out};
 use crate::links_ui::coord::{federation, find, installed_module, Reads};
 
 const GROUPS: usize = ddc_ai::limits::FINDINGS.us();
@@ -137,6 +137,12 @@ pub(super) fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         !stop()
     })
     .map_err(|e| e.to_string())?;
+    // door travel is the project's own check, whatever else was asked
+    let project = fed.loaded.contains(HOST) && (open || asked.contains("host"));
+    let motion = a["motion"].as_bool() == Some(true);
+    if project && motion {
+        follow_motion(c, cx)?;
+    }
     let all: Vec<CoordClash> = hits
         .into_iter()
         .map(|h| CoordClash { a: h.a, b: h.b, lo: h.lo, hi: h.hi, gap: h.gap, ..CoordClash::default() })
@@ -165,6 +171,14 @@ pub(super) fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     }
     if groups.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {} groups", list.len(), groups.len())));
+    }
+    if project {
+        motion_answer(c, &mut o)?;
+        if motion && fed.loaded.len() > 1 {
+            o.put_own("motion_not_checked_links", &json!("door travel is followed for the project's moving parts only, not for those of linked models"));
+        }
+    } else if motion {
+        o.put_own("motion_not_checked", &json!("door travel is followed for the project's moving parts only: the sources asked leave the project out"));
     }
     o.list("groups", &list);
     Ok(o.finish().into())

@@ -48,3 +48,23 @@ fn a_link_that_cannot_be_read_is_named_before_anything_else() {
     let (err, text) = ask(&ed, json!({"a": {"sources": ["gone"], "cats": ["slabz"]}}));
     assert!(err && text.contains("not checked: gone"), "{text}");
 }
+
+#[test]
+fn door_travel_is_followed_together_with_grouping_clearance_and_sources() {
+    let mut ed = crossing();
+    let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n").unwrap();
+    let ty = ed.model.comp_types(fam).unwrap()[0].0;
+    let id = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ty, 50.0, 50.0)).unwrap();
+    // in the way of the leaf as it opens, clear of it as drawn
+    walls(&mut ed, &[((49.0, 50.6), (52.0, 50.6))]);
+    let part = format!("comp:{id}");
+    let extras = [json!({}), json!({"group_by": "element"}), json!({"clearance": 0.05}), json!({"a": {"sources": ["host"], "cats": ["wall"]}})];
+    for mut extra in extras {
+        extra["motion"] = json!(true);
+        let (err, text) = ask(&ed, extra.clone());
+        assert!(!err && text.contains("motion_blocked") && text.contains(&part), "{extra}: {text}");
+    }
+    // not asked to follow: the answer says so
+    let (err, text) = ask(&ed, json!({"group_by": "element"}));
+    assert!(!err && text.contains("motion_not_checked") && text.contains(&part), "{text}");
+}
