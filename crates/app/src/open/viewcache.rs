@@ -168,7 +168,7 @@ fn store_capped(dir: &Path, key: u64, scene: &Scene, source: &Path, cap: u64) ->
 
 fn store_bytes(dir: &Path, key: u64, bytes: &[u8], source: &Path, cap: u64) -> bool {
     let to = path(dir, key);
-    let tmp = to.with_extension(format!("partial{}", std::process::id()));
+    let tmp = to.with_extension(format!("partial{}", ddc_model::process_id()));
     if std::fs::create_dir_all(dir).is_err() {
         return false;
     }

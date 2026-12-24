@@ -923,7 +923,7 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         ed.reload().map_err(e)
     };
     draw(&mut app.ed, &[((0.0, 0.0), (10.0, 0.0))])?;
-    let dir = std::env::temp_dir().join(format!("ddc-coord-demo-{}", std::process::id()));
+    let dir = ddc_model::temp_dir().join(format!("ddc-coord-demo-{}", ddc_model::process_id()));
     std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
     let models: [(&str, &[((f64, f64), (f64, f64))]); 3] = [
         ("structure", &[((2.0, -2.0), (2.0, 2.0)), ((7.0, -2.0), (7.0, 2.0))]),

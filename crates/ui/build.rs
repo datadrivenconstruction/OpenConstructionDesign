@@ -174,7 +174,13 @@ fn help_all(root: &str) -> String {
     codes.sort();
     let mut s = String::from("pub const HELP_ALL: &[(&str, &[(&str, &str)])] = &[
 ");
+    // as in `i18n_all`: the browser build fetches the translations
+    let external = env::var_os("CARGO_FEATURE_EXTERNAL_ASSETS").is_some();
     for c in codes {
+        if external && c != "en" {
+            s += &format!("    ({c:?}, &[]),\n");
+            continue;
+        }
         let items: String = list_ext(&format!("{root}/{c}"), "md")
             .iter()
             .map(|f| format!("({:?}, {}), ", f.rsplit('/').next().unwrap_or(f), include(f)))

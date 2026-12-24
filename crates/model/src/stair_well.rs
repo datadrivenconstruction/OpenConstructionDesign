@@ -129,6 +129,11 @@ impl Model {
     /// stringer is added to it. Returns the new shafts, one undo step; a stair with nothing over
     /// it, or whose well is open already (by hand or by an earlier call), changes nothing.
     pub fn cut_stair_well(&mut self, stair: i64, margin: f64) -> Result<Vec<i64>, Error> {
+        self.cut_stair_well_but(stair, margin, &[])
+    }
+
+    /// [`Model::cut_stair_well`] that leaves the slabs `but` alone: whoever made them opens them.
+    pub fn cut_stair_well_but(&mut self, stair: i64, margin: f64, but: &[i64]) -> Result<Vec<i64>, Error> {
         if !(margin.is_finite() && margin >= 0.0) {
             return Err(Error::Invalid("stair well: margin must be 0 or more".into()));
         }
@@ -145,6 +150,9 @@ impl Model {
         };
         let mut specs: Vec<ShaftSpec> = vec![];
         for (id, level, offset) in slabs {
+            if but.contains(&id) {
+                continue;
+            }
             let (top, t) = crate::sketch::slab_top_t(&self.db, id)?;
             if t <= 0.0 {
                 continue;
