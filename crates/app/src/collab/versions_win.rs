@@ -319,7 +319,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
         .max_height(360.0)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            egui::Grid::new("ddc.versions.grid").num_columns(4).striped(true).show_sided(ui, |ui| {
+            egui::Grid::new("ddc.versions.grid").num_columns(4).striped(true).show_sided(ui, "ddc.versions.grid", |ui| {
                 for (i, r) in w.rows.iter().enumerate() {
                     let id = r.id();
                     let mut on = w.marked.contains(&id);

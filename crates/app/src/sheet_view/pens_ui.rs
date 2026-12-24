@@ -239,7 +239,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     ui.add_space(space::SM);
     let n = e.set.rows.len();
     egui::ScrollArea::horizontal().id_salt("pens.table").show(ui, |ui| {
-        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, |ui| {
+        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, "pens.grid", |ui| {
             // a header wraps inside its column: a long word of another language never widens the table
             let head = |ui: &mut egui::Ui, key: &str| {
                 ui.scope(|ui| {

@@ -206,7 +206,7 @@ pub fn show(
 ) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.label(t(ru, "draw_quality.styles.hint"));
-    egui::Grid::new("draw_quality.styles").striped(true).show_sided(ui, |ui| {
+    egui::Grid::new("draw_quality.styles").striped(true).show_sided(ui, "draw_quality.styles", |ui| {
         ui.label(t(ru, "draw_quality.styles.category"));
         ui.label(t(ru, "draw_quality.styles.cut"));
         ui.label("");

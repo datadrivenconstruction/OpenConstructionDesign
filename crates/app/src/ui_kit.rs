@@ -400,15 +400,71 @@ pub fn column<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egu
 /// right to left its first row lands off the screen. Read right to left the grid keeps its
 /// columns, runs left to right and stands against the right edge, by the width it had last frame.
 pub trait GridExt {
-    fn show_sided<R>(self, ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R>;
+    /// A table: its columns keep their order.
+    fn show_sided<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R>;
+
+    /// A name and value form, its rows drawn by [`form_row`]: read right to left the name
+    /// stands on the right, as in the property rows beside it.
+    fn show_form<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R>;
+}
+
+/// A turned form while its rows are drawn: the widest name of the last frame and of this one,
+/// and the room left for the value.
+#[derive(Clone, Copy)]
+struct Form {
+    names: f32,
+    widest: f32,
+    room: f32,
+}
+
+thread_local! {
+    static FORM: std::cell::Cell<Option<Form>> = const { std::cell::Cell::new(None) };
+}
+
+/// One row of a [`GridExt::show_form`] grid; `cell(ui, true)` draws the name, `cell(ui, false)`
+/// the value.
+pub fn form_row(ui: &mut egui::Ui, mut cell: impl FnMut(&mut egui::Ui, bool)) {
+    let Some(form) = FORM.get() else {
+        cell(ui, true);
+        cell(ui, false);
+        ui.end_row();
+        return;
+    };
+    let h = ui.spacing().interact_size.y;
+    let rtl = egui::Layout::right_to_left(egui::Align::Center);
+    ui.allocate_ui_with_layout(egui::vec2(form.room, h), rtl, |ui| {
+        ui.set_min_width(form.room);
+        ui.set_max_width(form.room);
+        cell(ui, false);
+    });
+    let name = ui.allocate_ui_with_layout(egui::vec2(form.names, h), rtl, |ui| cell(ui, true));
+    let widest = form.widest.max(name.response.rect.width());
+    FORM.set(Some(Form { widest, ..form }));
+    ui.end_row();
 }
 
 impl GridExt for egui::Grid {
-    fn show_sided<R>(self, ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    fn show_sided<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R> {
         if !ui.layout().prefer_right_to_left() {
             return self.show(ui, add);
         }
-        let key = ui.next_auto_id().with("ddc.grid.width");
+        // the caller's salt, not the place in the window: a row appearing above moves nothing
+        let key = ui.id().with((salt, "ddc.grid.width"));
         let was = ui.data(|d| d.get_temp::<f32>(key));
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
             // the first frame has no width yet: the grid takes the whole line to measure itself
@@ -422,6 +478,30 @@ impl GridExt for egui::Grid {
             out
         })
         .inner
+    }
+
+    fn show_form<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R> {
+        if !ui.layout().prefer_right_to_left() {
+            return self.show(ui, add);
+        }
+        let key = ui.id().with((salt, "ddc.form.names"));
+        let names = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(WIDGET_W / 2.0);
+        // more than any form's column spacing, so the grid never asks its window to grow
+        let room = (ui.available_width() - names - ddc_ui::theme::space::XL).max(WIDGET_W);
+        let outer = FORM.replace(Some(Form { names, widest: 0.0, room }));
+        let ltr = egui::Layout::left_to_right(egui::Align::Min);
+        let out = ui.with_layout(ltr, |ui| self.show(ui, add)).inner;
+        let widest = FORM.replace(outer).map_or(names, |f| f.widest);
+        if (widest - names).abs() > 0.5 {
+            ui.data_mut(|d| d.insert_temp(key, widest));
+            ui.ctx().request_repaint();
+        }
+        out
     }
 }
 
@@ -954,7 +1034,7 @@ pub fn props_at(ui: &mut egui::Ui, id: &str, kw: f32, add: impl FnOnce(&mut egui
         .min_row_height(row_h(ui))
         // rows carry their own air (`form::row_h`): fields of adjacent rows keep 4 points apart
         .spacing([GAP, 0.0])
-        .show_sided(ui, add);
+        .show_sided(ui, (id, kw.to_bits()), add);
 }
 
 /// Values use the same font as labels (its digits have equal width — verified by a test).

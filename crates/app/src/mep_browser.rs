@@ -561,7 +561,7 @@ fn table(
             egui::Grid::new(id)
                 .striped(true)
                 .num_columns(cols)
-                .show_sided(ui, |ui| {
+                .show_sided(ui, id, |ui| {
                     if range.start == 0 {
                         header(ui);
                         ui.end_row();

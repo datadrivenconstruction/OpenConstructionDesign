@@ -972,7 +972,7 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
                     egui::Grid::new(("ai.md.grid", id))
                         .striped(true)
                         .spacing(Vec2::new(space::MD, space::XS))
-                        .show_sided(ui, |ui| {
+                        .show_sided(ui, ("ai.md.grid", id), |ui| {
                             for (col, h) in head.iter().enumerate() {
                                 let al = column_align(align, rows, col);
                                 cell(ui, cx, h, al, Role::BodyStrong);

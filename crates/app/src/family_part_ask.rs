@@ -290,7 +290,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             if win.rows.is_empty() {
                 ui.label(t("fam_part.none"));
             }
-            egui::Grid::new("fam_part.rows").num_columns(4).show_sided(ui, |ui| {
+            egui::Grid::new("fam_part.rows").num_columns(4).show_sided(ui, "fam_part.rows", |ui| {
                 for r in &mut win.rows {
                     ui.label(r.dim.to_string());
                     ui.label(&r.info.text);

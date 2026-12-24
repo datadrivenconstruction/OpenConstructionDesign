@@ -447,45 +447,70 @@ fn input(ui: &mut egui::Ui, label: &str, text: &mut String) -> bool {
     r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
 }
 
+/// [`input`] as a row of the form.
+fn input_row(ui: &mut egui::Ui, label: &str, text: &mut String) -> bool {
+    let key = egui::Id::new(("ddc.loads.label", label));
+    let mut enter = false;
+    ui_kit::form_row(ui, |ui, name| {
+        if name {
+            let id = ui.label(label).id;
+            ui.data_mut(|d| d.insert_temp(key, id));
+        } else {
+            let at = ui.data(|d| d.get_temp(key)).unwrap_or(key);
+            let r = ui.add(egui::TextEdit::singleline(text).desired_width(120.0)).labelled_by(at);
+            enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        }
+    });
+    enter
+}
+
 fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, cases: &[LoadCase]) {
     let u = ed.tool.units;
     let mut enter = false;
-    egui::Grid::new("ddc.loads.form").num_columns(2).show_sided(ui, |ui| {
-        ui.label(cat.t("struct_loads.case"));
-        if f.editing {
-            ui.label(&f.case);
-        } else {
-            crate::ui_kit::column(ui, |ui| {
-                for c in cases.iter().filter(|c| CATEGORIES.contains(&c.category.as_str())) {
-                    ui.selectable_value(&mut f.case, c.name.clone(), &c.name);
-                }
-                enter |= input(ui, &cat.t("struct_loads.new_case"), &mut f.case);
-            });
-        }
-        ui.end_row();
+    egui::Grid::new("ddc.loads.form").num_columns(2).show_form(ui, "ddc.loads.form", |ui| {
+        ui_kit::form_row(ui, |ui, name| {
+            if name {
+                ui.label(cat.t("struct_loads.case"));
+            } else if f.editing {
+                ui.label(&f.case);
+            } else {
+                ui_kit::column(ui, |ui| {
+                    for c in cases.iter().filter(|c| CATEGORIES.contains(&c.category.as_str())) {
+                        ui.selectable_value(&mut f.case, c.name.clone(), &c.name);
+                    }
+                    enter |= input(ui, &cat.t("struct_loads.new_case"), &mut f.case);
+                });
+            }
+        });
         if !f.editing && !cases.iter().any(|c| c.name.eq_ignore_ascii_case(f.case.trim())) {
-            ui.label(cat.t("struct_loads.category"));
-            category_box(ui, cat, "ddc.loads.cat", &mut f.category);
-            ui.end_row();
+            ui_kit::form_row(ui, |ui, name| {
+                if name {
+                    ui.label(cat.t("struct_loads.category"));
+                } else {
+                    category_box(ui, cat, "ddc.loads.cat", &mut f.category);
+                }
+            });
         }
         let able: Vec<usize> = (0..3).filter(|k| f.on.iter().any(|t| takes(KINDS[*k], &t.0))).collect();
         if !f.editing && able.len() > 1 {
-            ui.label(cat.t("struct_loads.kind"));
-            crate::ui_kit::column(ui, |ui| {
-                for k in able {
-                    ui.radio_value(&mut f.kind, k, cat.t(&format!("struct_loads.{}", KINDS[k])));
+            ui_kit::form_row(ui, |ui, name| {
+                if name {
+                    ui.label(cat.t("struct_loads.kind"));
+                    return;
                 }
+                ui_kit::column(ui, |ui| {
+                    for &k in &able {
+                        ui.radio_value(&mut f.kind, k, cat.t(&format!("struct_loads.{}", KINDS[k])));
+                    }
+                });
             });
-            ui.end_row();
         }
         let kind = KINDS[f.kind.min(2)];
         let label = format!("{}, {}", cat.t("struct_loads.value"), unit(kind, u).0);
-        enter |= input(ui, &label, &mut f.value);
-        ui.end_row();
+        enter |= input_row(ui, &label, &mut f.value);
         if kind == "point" {
             let label = format!("{}, {}", cat.t("struct_loads.position"), length_unit(u).0);
-            enter |= input(ui, &label, &mut f.at);
-            ui.end_row();
+            enter |= input_row(ui, &label, &mut f.at);
         }
     });
     if let Some(e) = &f.error {
@@ -621,7 +646,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
         .scroll_body()
         .show(ctx, |ui| {
             let order = ui_kit::grid_order::<4>(ui);
-            egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show_sided(ui, |ui| {
+            egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show_sided(ui, "ddc.loads.cases", |ui| {
                 for c in cases.iter() {
                     let mut changed = None;
                     for column in order {

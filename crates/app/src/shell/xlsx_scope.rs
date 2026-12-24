@@ -237,7 +237,7 @@ pub fn show(ui: &mut egui::Ui, card: &mut ScopeCard, ru: bool) {
         }
     });
     // two columns: the card stays inside a low window
-    egui::Grid::new("xlsx_scope.cats").num_columns(2).show_sided(ui, |ui| {
+    egui::Grid::new("xlsx_scope.cats").num_columns(2).show_sided(ui, "xlsx_scope.cats", |ui| {
         for (i, ((_, k), on)) in CATS.iter().zip(card.cats.iter_mut()).enumerate() {
             ui.checkbox(on, t(k));
             if i % 2 == 1 {

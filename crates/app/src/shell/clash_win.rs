@@ -1136,7 +1136,7 @@ impl EditorApp {
                         egui::Grid::new(("clash-cats", i))
                             .num_columns(ncol)
                             .min_col_width(colw)
-                            .show_sided(ui, |ui| {
+                            .show_sided(ui, ("clash-cats", i), |ui| {
                                 let all = s.cats.iter().all(|c| *c);
                                 let any = s.cats.iter().any(|c| *c);
                                 let mut v = all;

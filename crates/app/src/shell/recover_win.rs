@@ -1658,13 +1658,17 @@ impl EditorApp {
                 egui::Grid::new("ddc.autosave.grid")
                     .num_columns(2)
                     .spacing([space::LG, space::MD])
-                    .show_sided(ui, |ui| {
+                    .show_form(ui, "ddc.autosave.grid", |ui| {
                         let mut host = |ui: &mut egui::Ui,
                                         keys: [&'static str; 2],
                                         add: &mut dyn FnMut(&mut egui::Ui)| {
-                            ui.label(c.t(keys[0])).on_hover_text(c.t(keys[1]));
-                            ui.horizontal(|ui| add(ui));
-                            ui.end_row();
+                            kit::form_row(ui, |ui, name| {
+                                if name {
+                                    ui.label(c.t(keys[0])).on_hover_text(c.t(keys[1]));
+                                } else {
+                                    ui.horizontal(|ui| add(ui));
+                                }
+                            });
                         };
                         let r = kit::autosave_section(ui, th, c, p, on, &mut host);
                         changed |= r.changed;

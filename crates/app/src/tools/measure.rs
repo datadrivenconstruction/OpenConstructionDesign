@@ -602,7 +602,7 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
             let height = th.d().control;
             // only the rows in sight are laid out
             egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, height, rows.len(), |ui, seen| {
-                egui::Grid::new(flag.with("grid")).striped(true).show_sided(ui, |ui| {
+                egui::Grid::new(flag.with("grid")).striped(true).show_sided(ui, flag.with("grid"), |ui| {
                     for r in rows.get(seen).unwrap_or_default() {
                         ui.label(&r.name);
                         ui.label(&r.value);

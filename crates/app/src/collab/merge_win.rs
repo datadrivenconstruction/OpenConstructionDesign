@@ -229,7 +229,7 @@ fn counts(ui: &mut egui::Ui, a: &EditorApp, plan: &MergePlan) {
     egui::Grid::new("ddc.merge.counts")
         .num_columns(5)
         .striped(true)
-        .show_sided(ui, |ui| {
+        .show_sided(ui, "ddc.merge.counts", |ui| {
             for k in [
                 "",
                 "merge.added",

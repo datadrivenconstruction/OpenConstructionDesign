@@ -165,7 +165,7 @@ pub(super) fn show(
                 .max_col_width(cap)
                 .num_columns(n)
                 .striped(true)
-                .show_sided(ui, |ui| {
+                .show_sided(ui, (id, "grid"), |ui| {
                     for w in &widths {
                         ui.allocate_space(egui::vec2(*w, 0.0));
                     }

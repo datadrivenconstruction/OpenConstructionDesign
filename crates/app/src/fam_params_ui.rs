@@ -362,7 +362,7 @@ fn dim_to_param(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, ru: bool)
 
 fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     let t = &v.types;
-    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show_sided(ui, |ui| {
+    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show_sided(ui, ("ddc.fam_params.types", v.fid), |ui| {
         ui.strong(tr_str(ru, "fam_params.type"));
         for c in &t.columns {
             ui.strong(v.family.label(&c.name));

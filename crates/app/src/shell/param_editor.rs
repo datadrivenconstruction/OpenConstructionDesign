@@ -668,7 +668,7 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
         .num_columns(5)
         .spacing([10.0, 6.0])
         .min_row_height(26.0)
-        .show_sided(ui, |ui| {
+        .show_sided(ui, "c.params", |ui| {
             header(
                 ui,
                 th,
@@ -749,7 +749,7 @@ fn sizes_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft) {
         .spacing([10.0, 6.0])
         .min_row_height(26.0)
         .striped(true)
-        .show_sided(ui, |ui| {
+        .show_sided(ui, "c.sizes", |ui| {
             ui.label(
                 RichText::new(t("pe.parameter_2"))
                     .font(th.font(Role::Label))

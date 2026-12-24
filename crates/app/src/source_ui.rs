@@ -579,11 +579,12 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
             if let Some(last) = &a.src.last {
                 ui.separator();
                 ui.label(RichText::new(cat.t("src.panel.last")).strong());
-                egui::Grid::new("src_last").num_columns(2).show_sided(ui, |ui| {
+                egui::Grid::new("src_last").num_columns(2).show_form(ui, "src_last", |ui| {
                     for (k, n) in last {
-                        ui.label(cat.t(&format!("src.stat.{k}")));
-                        ui.label(n.to_string());
-                        ui.end_row();
+                        let k = cat.t(&format!("src.stat.{k}"));
+                        crate::ui_kit::form_row(ui, |ui, name| {
+                            ui.label(if name { k.clone() } else { n.to_string() });
+                        });
                     }
                 });
             }
@@ -669,30 +670,25 @@ fn element(
             ui.weak(cat.t("src.el.native"));
         }
         Some(p) => {
-            egui::Grid::new("src_prov").num_columns(2).show_sided(ui, |ui| {
-                ui.label(cat.t("src.el.id"));
-                ui.label(p.guid.as_str());
-                ui.end_row();
+            egui::Grid::new("src_prov").num_columns(2).show_form(ui, "src_prov", |ui| {
+                let row = |ui: &mut egui::Ui, key: &str, value: egui::RichText| {
+                    crate::ui_kit::form_row(ui, |ui, name| {
+                        ui.label(if name { cat.t(key).into() } else { value.clone() });
+                    });
+                };
+                row(ui, "src.el.id", p.guid.as_str().into());
                 if let Some(g) = &p.ifc_guid {
-                    ui.label(cat.t("src.el.ifc"));
-                    ui.label(g.as_str());
-                    ui.end_row();
+                    row(ui, "src.el.ifc", g.as_str().into());
                 }
-                ui.label(cat.t("src.f.imported"));
-                ui.label(date(p.imported_at));
-                ui.end_row();
-                ui.label(cat.t("src.el.state"));
+                row(ui, "src.f.imported", date(p.imported_at).into());
                 let st = match (p.tracked, p.edited) {
                     (false, _) => cat.t("src.el.untracked"),
                     (true, true) => cat.t("src.el.edited"),
                     (true, false) => cat.t("src.el.same"),
                 };
-                if p.edited {
-                    ui.colored_label(ui.visuals().warn_fg_color, st);
-                } else {
-                    ui.label(st);
-                }
-                ui.end_row();
+                let st = egui::RichText::new(st);
+                let st = if p.edited { st.color(ui.visuals().warn_fg_color) } else { st };
+                row(ui, "src.el.state", st);
             });
             if p.edited {
                 let d = m.element_diff(kind, id).unwrap_or_default();
@@ -702,7 +698,7 @@ fn element(
                         egui::Grid::new("src_diff")
                             .num_columns(3)
                             .striped(true)
-                            .show_sided(ui, |ui| {
+                            .show_sided(ui, "src_diff", |ui| {
                                 ui.label(RichText::new(cat.t("src.c.field")).strong());
                                 ui.label(RichText::new(cat.t("src.c.base")).strong());
                                 ui.label(RichText::new(cat.t("src.c.mine")).strong());
@@ -753,7 +749,7 @@ fn element(
                         egui::Grid::new(("src_pg", g))
                             .num_columns(3)
                             .striped(true)
-                            .show_sided(ui, |ui| {
+                            .show_sided(ui, ("src_pg", g), |ui| {
                                 for p in ps {
                                     param_row(ui, cat, kind, id, p, edit, act);
                                     ui.end_row();

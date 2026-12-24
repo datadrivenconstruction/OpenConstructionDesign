@@ -1175,7 +1175,7 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
                 egui::Grid::new("r1.sched")
                     .striped(true)
                     .num_columns(11)
-                    .show_sided(ui, |ui| {
+                    .show_sided(ui, "r1.sched", |ui| {
                         for k in [
                             "rebar.col.mark",
                             "rebar.col.shape",

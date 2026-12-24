@@ -598,7 +598,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     egui::Grid::new("v3d_box_grid")
         .num_columns(4)
         .spacing([space::SM, space::XXS])
-        .show_sided(ui, |ui| {
+        .show_sided(ui, "v3d_box_grid", |ui| {
             for (key, hi) in [("v3d.box.min", false), ("v3d.box.max", true)] {
                 ui.label(v.nav.t(key).to_owned());
                 for k in 0..3 {
@@ -885,7 +885,7 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
         .num_columns(2)
         .spacing([space::MD, space::XXS])
         .min_col_width((ctl * 5.0).max(check_w))
-        .show_sided(ui, |ui| {
+        .show_sided(ui, "v3d_vg_grid", |ui| {
             ddc_ui::widgets::shell_kit::section_title(ui, &th, &vis);
             ddc_ui::widgets::shell_kit::section_title(ui, &th, &tr);
             ui.end_row();

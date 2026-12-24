@@ -467,7 +467,7 @@ fn rows(
     } else {
         egui::Grid::new("f4_leg_rows")
             .spacing([space::SM, space::XS])
-            .show_sided(ui, |ui| {
+            .show_sided(ui, "f4_leg_rows", |ui| {
                 caption(ui, th, &h_kind);
                 let val_id = caption(ui, th, &h_val);
                 let lbl_id = caption(ui, th, &h_label);

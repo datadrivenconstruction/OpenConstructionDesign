@@ -471,25 +471,35 @@ fn num(
     unit: &str,
 ) {
     let th = cx.th;
-    let cap = ui.label(label);
-    NumberField::new(("ce", salt), v, number_format(cx.ru))
-        .labelled_by(cap.id, label)
-        .decimals(decimals)
-        .range(range.0, range.1)
-        .unit(unit)
-        .width(th.d().row * NUM_W)
-        .show(ui, th);
-    ui.end_row();
+    let key = egui::Id::new(("ce.label", salt));
+    crate::ui_kit::form_row(ui, |ui, name| {
+        if name {
+            let cap = ui.label(label);
+            ui.data_mut(|m| m.insert_temp(key, cap.id));
+            return;
+        }
+        NumberField::new(("ce", salt), v, number_format(cx.ru))
+            .labelled_by(ui.data(|m| m.get_temp(key)).unwrap_or(key), label)
+            .decimals(decimals)
+            .range(range.0, range.1)
+            .unit(unit)
+            .width(th.d().row * NUM_W)
+            .show(ui, th);
+    });
 }
 
 /// One labelled dropdown; `items` are shown, the result is the chosen index.
 fn pick(ui: &mut egui::Ui, cx: &Cx, salt: &str, label: &str, cur: usize, items: &[String]) -> usize {
     let th = cx.th;
-    ui.label(label);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let mut i = cur.min(items.len().saturating_sub(1));
-    widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some(th.d().row * PICK_W));
-    ui.end_row();
+    crate::ui_kit::form_row(ui, |ui, name| {
+        if name {
+            ui.label(label);
+        } else {
+            widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some(th.d().row * PICK_W));
+        }
+    });
     i
 }
 
@@ -534,15 +544,22 @@ fn form(
         }
     });
     ui.add_space(space::SM);
-    egui::Grid::new(("ce_grid", d.id)).num_columns(2).show_sided(ui, |ui| {
+    egui::Grid::new(("ce_grid", d.id)).num_columns(2).show_form(ui, ("ce_grid", d.id), |ui| {
         let lbl = cat.t("ce.f.name");
-        let lr = ui.label(&lbl);
-        TextField::new(&mut d.spec.name)
-            .id_salt(("ce_name", d.id))
-            .width(th.d().row * NAME_W)
-            .labelled_by(lr.id, &lbl)
-            .show(ui, th);
-        ui.end_row();
+        let key = egui::Id::new(("ce_name.label", d.id));
+        crate::ui_kit::form_row(ui, |ui, name| {
+            if name {
+                let lr = ui.label(&lbl);
+                ui.data_mut(|m| m.insert_temp(key, lr.id));
+            } else {
+                // turned, the value is drawn first: the name's id is last frame's
+                TextField::new(&mut d.spec.name)
+                    .id_salt(("ce_name", d.id))
+                    .width(th.d().row * NAME_W)
+                    .labelled_by(ui.data(|m| m.get_temp(key)).unwrap_or(key), &lbl)
+                    .show(ui, th);
+            }
+        });
 
         let kinds = [CircuitKind::Power, CircuitKind::Lighting];
         let names: Vec<String> = kinds.iter().map(|k| cat.t(&format!("ce.kind.{}", k.name()))).collect();
@@ -603,7 +620,7 @@ fn form(
 
     ui.add_space(space::SM);
     ui.label(RichText::new(cat.t("ce.devices")).color(th.sem().text_secondary));
-    egui::Grid::new(("ce_dev", d.id)).num_columns(3).show_sided(ui, |ui| {
+    egui::Grid::new(("ce_dev", d.id)).num_columns(3).show_sided(ui, ("ce_dev", d.id), |ui| {
         for k in 0..d.loads.len() {
             let dev = &d.spec.devices[k];
             let cap = ui.label(cat.tf(

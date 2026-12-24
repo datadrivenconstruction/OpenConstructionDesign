@@ -241,7 +241,7 @@ fn table(
     egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
         egui::Grid::new("ai_cmp_table")
             .spacing([space::SM, space::XS])
-            .show_sided(ui, |ui| {
+            .show_sided(ui, "ai_cmp_table", |ui| {
                 kit::caption(ui, th, &cat.t("ai.cmp.col.option"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     kit::caption(ui, th, &cat.t("ai.cmp.col.score"));

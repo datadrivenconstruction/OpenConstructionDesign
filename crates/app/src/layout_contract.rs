@@ -8786,7 +8786,7 @@ fn right_to_left_grids_stay_inside_their_window() {
         probe("t.mirror_grid", |ctx| {
             let d = crate::ui_kit::Dialog::new("t.mirror_grid", "Title", crate::ui_kit::DialogSize::Tool);
             d.show(ctx, |ui| {
-                egui::Grid::new("t.grid").num_columns(2).show_sided(ui, |ui| {
+                egui::Grid::new("t.grid").num_columns(2).show_sided(ui, "t.grid", |ui| {
                     for row in [["a1", "a2"], ["b1", "b2"]] {
                         for cell in row {
                             ui.label(cell);
@@ -8804,4 +8804,37 @@ fn right_to_left_grids_stay_inside_their_window() {
     }
     let edge = painted(&p, "a2").right();
     assert!(w.right() - edge < 48.0, "the grid ends at {edge}, not at the right of {w:?}");
+}
+
+/// In a form read right to left the name stands right of its value, and the names end in line.
+#[test]
+fn a_right_to_left_form_has_its_names_on_the_right() {
+    use crate::ui_kit::{form_row, GridExt as _};
+    for (lang, turned) in [(Lang::En, false), (Lang::Ar, true)] {
+        let p = crate::with_test_locale(lang, || {
+            probe("t.mirror_form", |ctx| {
+                let d = crate::ui_kit::Dialog::new("t.mirror_form", "Title", crate::ui_kit::DialogSize::Tool);
+                d.show(ctx, |ui| {
+                    egui::Grid::new("t.form").num_columns(2).show_form(ui, "t.form", |ui| {
+                        for (key, value) in [("a long name", "v1"), ("short", "v2")] {
+                            form_row(ui, |ui, name| {
+                                ui.label(if name { key } else { value });
+                            });
+                        }
+                    });
+                });
+            })
+        });
+        let w = p.inner.expect("the window");
+        let (long, short) = (painted(&p, "a long name"), painted(&p, "short"));
+        for (name, value) in [(long, painted(&p, "v1")), (short, painted(&p, "v2"))] {
+            assert_eq!(value.right() <= name.left(), turned, "{lang:?}: {name:?} {value:?}");
+        }
+        if turned {
+            assert!((long.right() - short.right()).abs() < 1.0, "{long:?} {short:?}");
+            assert!(w.right() - long.right() < 48.0, "{long:?} in {w:?}");
+        } else {
+            assert!((long.left() - short.left()).abs() < 1.0, "{long:?} {short:?}");
+        }
+    }
 }

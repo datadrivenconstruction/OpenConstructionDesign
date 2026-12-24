@@ -150,7 +150,7 @@ pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect) -> Option<egui::R
                 egui::Grid::new(id.with("grid"))
                     .num_columns(2)
                     .spacing([12.0, 1.0])
-                    .show_sided(ui, |ui| {
+                    .show_sided(ui, id.with("grid"), |ui| {
                         for (k, value) in &table {
                             ui.label(v.nav.t(k));
                             ui.monospace(value);
