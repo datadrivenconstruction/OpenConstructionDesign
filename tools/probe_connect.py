@@ -69,6 +69,12 @@ def patch(root):
     sub(root, p, "    pub fn add_steel_conns(&mut self, ss: &[SteelConnSpec]) -> Result<Vec<i64>, Error> {\n",
         "    pub fn add_steel_conns(&mut self, ss: &[SteelConnSpec]) -> Result<Vec<i64>, Error> {\n"
         "        let _all = crate::perf::span(\"add_steel_conns\");\n        eprintln!(\"PROBE add_steel_conns {} specs\", ss.len());\n")
+    sub(root, p, "        level: Option<i64>,\n    ) -> Result<Vec<SteelConnSpec>, Error> {\n",
+        "        level: Option<i64>,\n    ) -> Result<Vec<SteelConnSpec>, Error> {\n"
+        "        let _s = crate::perf::span(\"conn.candidates\");\n")
+    p = "crates/app/src/ai/tools_write.rs"
+    old = "    Ok(read_back(c, o.finish().into(), &json!({\"cat\": \"steel_conn\", \"items\": asked}), slot0..slot0 + n))\n"
+    sub(root, p, old, "    let _s = ddc_model::perf::span(\"ai.readback\");\n" + old)
     p = "crates/model/src/regen.rs"
     sub(root, p, "            drop(plan_s);\n",
         "            drop(plan_s);\n            if let Some(rows) = crate::changes::dirty_after(tracker, since, covered) {\n"
@@ -76,6 +82,24 @@ def patch(root):
         "                by.sort_by(|a, b| b.cmp(a));\n                let all: usize = by.iter().map(|x| x.0).sum();\n"
         "                by.truncate(8);\n                eprintln!(\"PROBE settle dirty {all} full {} {by:?}\", plan.is_none());\n"
         "            } else {\n                eprintln!(\"PROBE settle dirty unknown full {}\", plan.is_none());\n            }\n")
+
+
+def table(label, out):
+    """Total of the call and what no named phase covers, at each level of nesting."""
+    total = re.findall(rb"PROBE connect_members (\d+) ms", out)
+    if not total:
+        return [f"{label} no connect_members line"]
+    ph = {n.decode(): int(v) for n, v in re.findall(rb"PROBE phase (\S+) (\d+) ms", out)}
+    rows = [f"{label} total {total[0].decode()} ms"]
+    for name, whole, parts in [
+        ("call", int(total[0]), ["conn.candidates", "draft.compile", "ai.readback"]),
+        ("draft.compile", ph.get("draft.compile", 0), ["add_steel_conns", "model.settle_derived", "draft.reload"]),
+        ("settle", ph.get("model.settle_derived", 0), ["regen.plan", "regen.full", "regen.partial"]),
+        ("draft.reload", ph.get("draft.reload", 0), ["reload.model", "reload.struct", "reload.plan_sync"]),
+    ]:
+        shown = " ".join(f"{x}={ph.get(x, 0)}" for x in parts)
+        rows.append(f"{label} {name} {whole}: {shown} remainder={whole - sum(ph.get(x, 0) for x in parts)}")
+    return rows
 
 
 def run():
@@ -102,6 +126,7 @@ def run():
     for name, cwd, env in sides:
         rc = subprocess.run(base + ["--no-run"], cwd=cwd, env=env).returncode
         say(f"PROBE built {name} exit {rc}")
+    tables = []
     for round_ in (1, 2):
         for label, test in tests:
             for name, cwd, env in sides:
@@ -112,6 +137,11 @@ def run():
                 say(f"PROBE run {label} {round_} {name} exit {p.returncode} total {time.time() - began:.0f} s")
                 for line in re.findall(rb"PROBE (?:connect|phase|sync|settle|fp|add_steel)[^\r\n]*", p.stdout):
                     say(f"PROBE {label} {round_} {name} | " + line.decode(errors="replace")[6:300])
+                for row in table(f"{label} {round_} {name}", p.stdout):
+                    tables.append("PROBE table " + row)
+                    say(tables[-1])
+    for row in tables:
+        say(row)
     return 1
 
 
