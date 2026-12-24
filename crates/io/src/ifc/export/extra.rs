@@ -378,7 +378,7 @@ pub(super) fn all(
                 let unit = *kg_unit.get_or_insert_with(|| {
                     c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")])
                 });
-                (unit, vol * d, net * d)
+                (unit, net * d)
             });
             super::qto_kg(c, g, &format!("{table}-qto"), *id, qname, ent, &q, weight);
         }
