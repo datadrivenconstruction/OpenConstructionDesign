@@ -828,6 +828,33 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
     l
 }
 
+/// Mean brightness a still is exposed for when it would be darker.
+const KEY: f32 = 0.12;
+/// Most the exposure opens: beyond this the picture is mostly noise.
+const MAX_GAIN: f32 = 24.0;
+
+/// How much the exposure of `f` opens, as an eye does: a room lit through its windows or a night
+/// view would be nearly black. Never below 1, so a daylight picture is exposed as asked. Measured
+/// by a few hundred CPU paths; the log average lets a bright window not hide a dark room.
+pub fn auto_gain(sc: &PtScene, f: &Frame) -> f32 {
+    let mut g = *f;
+    (g.width, g.height) = (32, 24);
+    let mut sum = 0.0;
+    for y in 0..g.height {
+        for x in 0..g.width {
+            let mut c = Vec3::ZERO;
+            for k in 0..8 {
+                g.sample = k;
+                c += sample(sc, &g, x, y);
+            }
+            let lum = (c / 8.0).dot(Vec3::new(0.2126, 0.7152, 0.0722)) * f.exposure;
+            sum += (lum.max(0.0) + 1e-3).ln();
+        }
+    }
+    let mean = (sum / (g.width * g.height) as f32).exp();
+    (KEY / mean).clamp(1.0, MAX_GAIN)
+}
+
 /// CPU reference: `spp` samples per pixel from sample 0, linear radiance, row-major.
 pub fn render_cpu(sc: &PtScene, f: &Frame, spp: u32) -> Vec<Vec3> {
     let mut out = vec![Vec3::ZERO; (f.width * f.height) as usize];
@@ -993,6 +1020,23 @@ mod tests {
 
     pub(super) fn tiny_model() -> Scene {
         Scene::new(tiny_meshes().split_off(1))
+    }
+
+    #[test]
+    fn exposure_opens_indoors_and_at_night_but_not_by_day() {
+        let sc = PtScene::build(&tiny_model()).unwrap();
+        let day = Sky::clear(Vec3::new(-0.4, -0.5, 0.75).normalize());
+        let mut night = day;
+        (night.sun, night.glow) = (0.0, 0.0);
+        night.sky = night.sky.map(|v| v * 0.15);
+        let cam = |eye: Vec3, target: Vec3| PtCamera { eye, target, up: Vec3::Z, fov_y: 0.8, parallel: 0.0 };
+        let out = cam(Vec3::new(-3.0, -3.0, 2.0), Vec3::new(0.0, 0.0, 0.4));
+        // under a closed box only bounced light arrives
+        let inside = cam(Vec3::new(0.0, 0.0, 0.5), Vec3::new(1.0, 0.3, 0.4));
+        let gain = |c: &PtCamera, sky: Sky| auto_gain(&sc, &Frame::new(c, 320, 240, 1, sky));
+        assert_eq!(gain(&out, day), 1.0, "a daylight picture is as before");
+        assert!(gain(&inside, day) > 4.0, "{}", gain(&inside, day));
+        assert!(gain(&out, night) > 1.5, "{}", gain(&out, night));
     }
 
     #[test]
