@@ -341,3 +341,56 @@ fn a_placement_without_axis_loses_nothing() {
     assert!(dump(&a, "wall").len() > 0);
     assert!(differ.iter().all(|t| t.contains("log") || t.contains("meta") || t.contains("undo")), "{differ:?}");
 }
+
+/// Axis is left out only where it was +z: a sloped beam and a leaning column come back as made.
+#[test]
+fn a_placement_without_axis_keeps_a_tilted_element() {
+    use ddc_model::{BeamJoin, BeamSpec, Just, MemberShape};
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let mt = m.add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+    let beam = BeamSpec {
+        top_level: None,
+        level: lv,
+        member_type: mt,
+        a: (0.0, 1.0, 3.0),
+        b: (4.0, 2.0, 4.5),
+        bulge: 0.0,
+        yjust: Just::Center,
+        zjust: Just::Center,
+        rotation: 0.3,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::Auto,
+        join_end: BeamJoin::Auto,
+    };
+    m.add_beam(&beam).unwrap();
+    let column = ColumnSpec { level: lv, top_level: None, member_type: mt, structural: true, at: (6.0, 0.0), base_offset: 0.0, top_offset: 3.0, rotation: 0.0, top_at: Some((6.8, 0.5)) };
+    m.add_column(&column).unwrap();
+    let new = crate::ifc::export_ifc(&m).unwrap();
+    let z = new.lines().find(|l| l.ends_with("=IFCDIRECTION((0.,0.,1.));")).expect("no +z");
+    let z = &z[..z.find('=').unwrap()];
+    let (mut old, mut tilted) = (String::new(), 0);
+    for l in new.split_inclusive('\n') {
+        if let Some((_, args)) = l.trim_end().split_once("=IFCAXIS2PLACEMENT3D(") {
+            let a: Vec<&str> = args.trim_end_matches(");").split(',').collect();
+            assert_eq!(a[1] == "$", a[2] == "$", "Axis and RefDirection both or neither: {l}");
+            tilted += usize::from(a[1] != "$" && a[1] != z);
+        }
+        match l.trim_end().strip_suffix(",$,$);").filter(|h| h.contains("=IFCAXIS2PLACEMENT3D(#")) {
+            Some(head) => old.push_str(&format!("{head},{z},$);{}", &l[l.trim_end().len()..])),
+            None => old.push_str(l),
+        }
+    }
+    assert!(tilted >= 2, "{tilted} tilted placements");
+    for text in [&new, &old] {
+        let mut back = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut back, text.as_bytes()).unwrap();
+        let id = |table: &str| -> i64 { back.sql().query_row(&format!("SELECT id FROM {table}"), [], |r| r.get(0)).unwrap() };
+        let b = back.beam(id("beam")).unwrap();
+        let c = back.column(id("col")).unwrap();
+        let near = |p: (f64, f64, f64), q: (f64, f64, f64)| (p.0 - q.0).abs() + (p.1 - q.1).abs() + (p.2 - q.2).abs() < 1e-6;
+        assert!(near(b.a, beam.a) && near(b.b, beam.b) && (b.rotation - beam.rotation).abs() < 1e-9, "{b:?}");
+        assert_eq!((c.at, c.top_at, c.top_offset), (column.at, column.top_at, column.top_offset));
+    }
+}
