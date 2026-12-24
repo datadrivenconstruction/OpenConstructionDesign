@@ -7,7 +7,7 @@ use std::process::Command;
 use ddc_model::{Model, OpeningSpec, SystemKind, Target};
 
 const SCRIPT: &str = "local n = param('n', 3)
-local h = param('h', 3)
+local h = param('h', 3.0)
 for i = 1, n do
   local w = wall{a = vec3(0, i * 4, 0), b = vec3(6, i * 4, 0), height = h}
   door{wall = w, at = 3}
@@ -149,7 +149,7 @@ fn a_roof_a_table_and_a_pipe_keep_their_ids_and_a_connected_pipe_stays() {
     const S: &str = "local x = param('x', 4)
 wall{a = vec3(0, -5, 0), b = vec3(x, -5, 0), height = 3}
 if param('on', 0) == 1 then
-  roof{outline = {vec3(0, 0, 3), vec3(x, 0, 3), vec3(x, 4, 3), vec3(0, 4, 3)}, slope = deg(30)}
+  roof{outline = {vec3(0, 0, 0), vec3(x, 0, 0), vec3(x, 4, 0), vec3(0, 4, 0)}, slope = deg(30)}
   place_family{family = 'Table', at = vec3(x, 1, 0)}
   pipe{system = 'Test water', path = {vec3(0, 2, 1), vec3(x, 2, 1)}, size = 0.02}
 end

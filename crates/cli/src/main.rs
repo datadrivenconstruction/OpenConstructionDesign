@@ -4,6 +4,19 @@ use ddc_cli::args::{parse, Cmd};
 use ddc_cli::{cmd, help, run, EXIT_FAILED};
 
 fn main() {
+    // Windows gives the main thread 1 MiB, other systems 8, and an edit tool needs more than 1.
+    let worker = std::thread::Builder::new().name("ddc".into()).stack_size(8 << 20).spawn(dispatch);
+    match worker.map(std::thread::JoinHandle::join) {
+        Ok(Ok(())) => {}
+        Ok(Err(panic)) => std::panic::resume_unwind(panic),
+        Err(e) => {
+            eprint!("{}", ddc_cli::error_line("usage", &format!("cannot start: {e}")));
+            std::process::exit(EXIT_FAILED);
+        }
+    }
+}
+
+fn dispatch() {
     let argv: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let p = match parse(&argv) {
         Ok(p) => p,

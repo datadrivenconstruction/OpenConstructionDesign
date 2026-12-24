@@ -1201,7 +1201,9 @@ fn collect(lua: &Lua, v: Value, out: &mut Vec<usize>, depth: usize) -> LResult<(
 fn group(lua: &Lua, (name, kids): (String, Value)) -> LResult<GroupH> {
     let mut parts = vec![];
     if let Value::Function(f) = &kids {
-        let (from, made) = (builder(lua)?.parts.len(), builder(lua)?.bim.len());
+        // one borrow per statement: a second guard alive beside the first panics
+        let from = builder(lua)?.parts.len();
+        let made = builder(lua)?.bim.len();
         f.call::<()>(())?;
         parts.extend(from..builder(lua)?.parts.len());
         for e in &mut builder(lua)?.bim[made..] {

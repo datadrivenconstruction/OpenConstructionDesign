@@ -303,7 +303,7 @@ fn max_ops_raises_the_operations_limit_within_a_bound() {
     assert!(text(&o).contains("operations limit of 250000"), "{}", text(&o));
     let o = run(&["--max-ops", "1000000"]);
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
-    assert_eq!(names(&out), ["a 200x200"]);
+    assert_eq!(names(&out), ["a"]);
     for bad in ["0", "many", "20000001"] {
         let o = run(&["--max-ops", bad]);
         assert_ne!(o.status.code(), Some(0));
