@@ -3,20 +3,24 @@
 use ddc_cli::args::{parse, Cmd};
 use ddc_cli::{cmd, help, run, EXIT_FAILED};
 
+/// Windows gives the main thread 1 MB, less than a command on an open project may need.
+const STACK: usize = 16 << 20;
+
 fn main() {
-    // Windows gives the main thread 1 MiB, other systems 8, and an edit tool needs more than 1.
-    let worker = std::thread::Builder::new().name("ddc".into()).stack_size(8 << 20).spawn(dispatch);
-    match worker.map(std::thread::JoinHandle::join) {
-        Ok(Ok(())) => {}
-        Ok(Err(panic)) => std::panic::resume_unwind(panic),
+    match std::thread::Builder::new().name("ddc".into()).stack_size(STACK).spawn(command) {
+        Ok(t) => {
+            if let Err(p) = t.join() {
+                std::panic::resume_unwind(p);
+            }
+        }
         Err(e) => {
-            eprint!("{}", ddc_cli::error_line("usage", &format!("cannot start: {e}")));
+            eprint!("{}", ddc_cli::error_line("start", &e.to_string()));
             std::process::exit(EXIT_FAILED);
         }
     }
 }
 
-fn dispatch() {
+fn command() {
     let argv: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let p = match parse(&argv) {
         Ok(p) => p,
