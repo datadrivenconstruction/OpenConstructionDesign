@@ -81,8 +81,8 @@ fn what_of(
     ((class, (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}")))), on == 2)
 }
 
-/// Fills the keys records lack (a first build reads no connectors, earlier programs stored
-/// none) from the model as it stands: called before the revision moves anything.
+/// Fills the keys run records lack (a first build reads no connectors, in 2.1.0 too) from the
+/// model as it stands: called before the revision moves anything.
 pub(super) fn keys_before(cx: &CompileCx<'_>, sy: &mut Sync) -> Result<(), PlanError> {
     let lacks = |r: &Rec| r.table == "mep_run" && matches!(r.what, Some((_, None)));
     if !sy.prev.recs.values().any(lacks) {

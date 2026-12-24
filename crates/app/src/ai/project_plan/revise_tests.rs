@@ -850,7 +850,8 @@ fn a_run_moved_by_hand_off_its_connector_is_not_grabbed() {
     assert_eq!(ed.model.mep_runs(None).unwrap().len(), 2, "{now:?}");
 }
 
-/// The first revision of a project with more storeys: the runs of the lower ones keep their ids.
+/// The first revision of a project with more storeys keeps the ids of the lower runs. It does not
+/// prove the keys: the lower storeys do not move, so their runs are the stored ones unchanged.
 #[test]
 fn a_first_revision_with_more_storeys_keeps_the_runs_of_the_lower_ones() {
     let mut ed = editor();
@@ -872,4 +873,72 @@ fn a_first_revision_with_more_storeys_keeps_the_runs_of_the_lower_ones() {
     set(&mut ed, 6);
     let now = lower(&ed);
     assert!(was.iter().all(|id| now.contains(id)), "{was:?} {now:?}");
+}
+
+/// A project stored without keys (as 2.1.0 wrote it) whose layout the revision shifts far: its
+/// runs between two connectors keep their ids and the note made by hand, by their keys alone.
+#[test]
+fn a_shifted_layout_keeps_the_runs_between_two_connectors_of_a_project_without_keys() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor| {
+        let input = json!({"typology": "house", "floors": 2, "services": true});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed);
+    let stored = load(&ed.model, "P1").unwrap();
+    let ids = |t: &str| -> Vec<i64> { stored.recs.values().filter(|r| r.table == t).map(|r| r.id).collect() };
+    let comps: Vec<i64> =
+        ids("comp").into_iter().filter(|c| ed.model.component(*c).unwrap().host.is_none()).collect();
+    let ports: Vec<P3> =
+        ed.model.component_ports(None).unwrap().into_iter().filter(|p| comps.contains(&p.comp)).map(|p| p.at).collect();
+    let on = |e: &P3| ports.iter().any(|p| (p.0 - e.0).abs() + (p.1 - e.1).abs() + (p.2 - e.2).abs() < 0.005);
+    let between: Vec<i64> = ids("mep_run")
+        .into_iter()
+        .filter(|id| {
+            let p = ed.model.mep_run(*id).unwrap().points;
+            on(&p[0]) && on(&p[p.len() - 1])
+        })
+        .collect();
+    assert!(!between.is_empty(), "the house has no run between two connectors");
+    for id in &between {
+        note(&mut ed, *id, "mine");
+    }
+    // the model as if an earlier layout had put devices and runs 200 m away
+    let away = |p: P3| (p.0 + 200.0, p.1 + 200.0, p.2);
+    let before = ed.model.component(comps[0]).unwrap().at;
+    for c in &comps {
+        let mut s = ed.model.component(*c).unwrap();
+        s.at = away(s.at);
+        ed.model.update_component(*c, &s).unwrap();
+    }
+    for id in ids("mep_run") {
+        let mut s = ed.model.mep_run(id).unwrap();
+        s.points = s.points.into_iter().map(away).collect();
+        ed.model.update_mep_run(id, &s).unwrap();
+    }
+    ed.model.settle_derived().unwrap();
+    // records of that layout: the rows are as stored, the intents are not the planned ones
+    let mut blocks: BTreeMap<u32, String> = BTreeMap::new();
+    for (rel, mut r) in stored.recs.clone() {
+        if r.table == "comp" || r.table == "mep_run" {
+            assert!(r.what.is_none_or(|w| w.1.is_none()), "a first build stores no key");
+            r.intent ^= 1;
+            r.row = row_hash(&ed.model, &r.table, r.id).unwrap().unwrap();
+        }
+        let b = blocks.entry(rel / slots::PER_STOREY).or_default();
+        b.push_str(&r.line(rel));
+        b.push('\n');
+    }
+    for (b, t) in blocks {
+        ed.model.set_prop(RECIPE, 0, &format!("P1|b{b}"), Some((Value::Text(t), ""))).unwrap();
+    }
+    set(&mut ed);
+    assert_eq!(ed.model.component(comps[0]).unwrap().at, before, "the revision moves the devices back");
+    for id in between {
+        let p = ed.model.mep_run(id).expect("the run keeps its id").points;
+        assert!(p[0].0 < 100.0, "run {id} was not written over");
+        assert_eq!(ed.model.props("mep_run", id).unwrap().len(), 1, "run {id} lost the note");
+    }
 }
