@@ -1,0 +1,14 @@
+# A wall height typed as 2.850: thousands where a point groups them, a decimal elsewhere.
+size 1600x1000
+click-demo wall
+fit
+frames 20
+shot before.png
+click 1480 505
+key ctrl+a
+frames 2
+type 2.850
+frames 2
+key enter
+frames 20
+shot typed_2.850.png
