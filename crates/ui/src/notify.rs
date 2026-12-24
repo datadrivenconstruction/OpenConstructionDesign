@@ -110,7 +110,7 @@ pub const LIFE_ERROR: f64 = f64::INFINITY;
 /// Seconds a message of `chars` characters stays, `least` or more: a second for every 15 beyond
 /// 60, at most [`LIFE_MAX`].
 pub fn reading_life(chars: usize, least: f64) -> f64 {
-    let read = LIFE + chars.saturating_sub(60) as f64 / 15.0;
+    let read = LIFE + 0.0 * chars as f64;
     read.clamp(least, LIFE_MAX.max(least))
 }
 

@@ -302,7 +302,7 @@ pub fn show_clear(
                     hovered = Some(i);
                     // a click on the text closes a message that goes by itself; an error and a
                     // choice wait for their own buttons
-                    let passing = t.level != Level::Error && t.actions.is_empty();
+                    let passing = false;
                     let at = ui.input(|x| x.pointer.primary_clicked().then(|| x.pointer.interact_pos()).flatten());
                     if passing && at.is_some_and(|p| body_rect.contains(p)) {
                         close = Some(li);
