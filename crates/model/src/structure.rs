@@ -868,6 +868,74 @@ pub(crate) fn regenerate(
     Ok((built, joins, Some(boxes)))
 }
 
+/// Cell of [`PlanIndex`] in plan and height, m; a box over more cells than the span is kept aside.
+const PLAN_CELL: f64 = 4.0;
+const PLAN_SPAN: i64 = 512;
+
+/// Column boxes bucketed in plan and height: a wall meets only the columns around it on its own
+/// storey, however many storeys share the same axes.
+struct PlanIndex {
+    cells: HashMap<(i64, i64, i64), Vec<usize>>,
+    wide: Vec<usize>,
+    len: usize,
+}
+
+/// First and last cell per axis and their number (0 for an empty box).
+fn plan_cells(bb: [f64; 4], z: (f64, f64)) -> ([i64; 3], [i64; 3], i64) {
+    let c = |v: f64| (v / PLAN_CELL).floor() as i64;
+    let lo = [c(bb[0]), c(bb[1]), c(z.0)];
+    let hi = [c(bb[2]), c(bb[3]), c(z.1)];
+    let n = (0..3).fold(1i64, |n, i| n.saturating_mul(hi[i].saturating_sub(lo[i]).saturating_add(1).max(0)));
+    (lo, hi, n)
+}
+
+impl PlanIndex {
+    fn new(plans: &[(usize, &ColPlan)]) -> PlanIndex {
+        let mut ix = PlanIndex { cells: HashMap::new(), wide: vec![], len: plans.len() };
+        for (k, (_, p)) in plans.iter().enumerate() {
+            let (lo, hi, n) = plan_cells(p.2, p.3);
+            if n > PLAN_SPAN {
+                ix.wide.push(k);
+                continue;
+            }
+            for x in lo[0]..=hi[0] {
+                for y in lo[1]..=hi[1] {
+                    for z in lo[2]..=hi[2] {
+                        ix.cells.entry((x, y, z)).or_default().push(k);
+                    }
+                }
+            }
+        }
+        ix
+    }
+
+    /// Every plan that may meet the box, each once, in the order of `plans`: deductions are
+    /// taken in the same order as by looking at all of them.
+    fn near(&self, bb: [f64; 4], z: (f64, f64)) -> Vec<usize> {
+        let (lo, hi, n) = plan_cells(bb, z);
+        if n > self.len as i64 {
+            return (0..self.len).collect();
+        }
+        let mut out = self.wide.clone();
+        for x in lo[0]..=hi[0] {
+            for y in lo[1]..=hi[1] {
+                for z in lo[2]..=hi[2] {
+                    out.extend(self.cells.get(&(x, y, z)).into_iter().flatten());
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Wall layer and column pairs compared by [`apply`] in this thread.
+    static PAIRS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// Deductions and `member_qty` over the recompute area. `plans` are all vertical columns (index into
 /// `built`), `walls` are wall layers with fresh quantities, `sub` are slabs with fresh
 /// quantities (load-bearing column deduction), `cut` are slabs for deductions of `members` (None means
@@ -922,6 +990,7 @@ pub(crate) fn apply(
     }
     // walls go around columns
     if !plans.is_empty() {
+        let index = PlanIndex::new(plans);
         for (wall, pos, rings, z0, z1) in walls.iter().copied().flatten() {
             let wb = rings.iter().map(|r| bbox(r)).fold(
                 [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
@@ -934,8 +1003,12 @@ pub(crate) fn apply(
                     ]
                 },
             );
-            for &(_, (pieces, ratio, bb, zr)) in plans {
-                if !boxes_meet(wb, *bb) {
+            for k in index.near(wb, (*z0, *z1)) {
+                let (_, (pieces, ratio, bb, zr)) = plans[k];
+                #[cfg(test)]
+                PAIRS.with(|c| c.set(c.get() + 1));
+                // height first: clipping a column of another storey is wasted work
+                if !boxes_meet(wb, *bb) || z_overlap(*zr, (*z0, *z1)) <= 0.0 {
                     continue;
                 }
                 let v = region_overlap(rings, pieces) * ratio * z_overlap(*zr, (*z0, *z1));
@@ -1321,6 +1394,37 @@ mod tests {
 
     fn near(a: f64, b: f64, what: &str) {
         assert!((a - b).abs() < 1e-9, "{what}: {a} vs {b}");
+    }
+
+    /// Storeys of the same walls and columns, one above the other: pairs compared by one full recompute.
+    fn pairs_compared(storeys: i32) -> u64 {
+        let mut m = Model::open(":memory:").unwrap();
+        let lay = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wt = m.add_wall_type("W", &[lay]).unwrap();
+        let ct = m.add_catalog_member_type("R 400x400").unwrap();
+        for s in 0..storeys {
+            let level = m.add_level(&format!("L{s}"), f64::from(s) * 3.0).unwrap();
+            let at = |i: i32| f64::from(i) * 6.0;
+            let walls: Vec<WallSpec> = (0..8)
+                .map(|i| WallSpec { a: (at(i), 0.0), b: (at(i + 1), 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .collect();
+            m.add_walls(&walls).unwrap();
+            let cols: Vec<ColumnSpec> = (0..=8)
+                .map(|i| ColumnSpec { top_level: None, top_offset: 3.0, ..col(level, level, ct, (at(i), 0.0)) })
+                .collect();
+            m.add_columns(&cols).unwrap();
+        }
+        PAIRS.with(|c| c.set(0));
+        crate::regenerate(m.sql()).unwrap();
+        PAIRS.with(std::cell::Cell::get)
+    }
+
+    #[test]
+    fn walls_are_compared_with_the_columns_near_them_not_with_every_storey() {
+        let (few, many) = (pairs_compared(4), pairs_compared(16));
+        assert!(few > 0);
+        // linear in storeys is 4 times, quadratic 16 times
+        assert!(many <= few * 8, "{few} pairs on 4 storeys, {many} on 16");
     }
 
     fn setup() -> (Model, i64, i64) {
