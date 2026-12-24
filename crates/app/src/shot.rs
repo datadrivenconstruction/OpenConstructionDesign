@@ -38,7 +38,22 @@ pub fn frame(
 #[cfg(feature = "gui")]
 /// Headless render state shaped like the window's (same formats, MSAA and depth).
 pub fn render_state(pick: Pick) -> Result<RenderState, String> {
-    render_state_with(pick, wgpu::InstanceFlags::empty())
+    struct Out;
+    impl log::Log for Out {
+        fn enabled(&self, m: &log::Metadata<'_>) -> bool {
+            m.level() <= log::Level::Warn
+        }
+        fn log(&self, r: &log::Record<'_>) {
+            if self.enabled(r.metadata()) {
+                eprintln!("gpu-log {} {}: {}", r.level(), r.target(), r.args());
+            }
+        }
+        fn flush(&self) {}
+    }
+    if log::set_logger(&Out).is_ok() {
+        log::set_max_level(log::LevelFilter::Warn);
+    }
+    render_state_with(pick, wgpu::InstanceFlags::debugging())
 }
 
 #[cfg(feature = "gui")]
