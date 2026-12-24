@@ -177,3 +177,42 @@ fn frame_with_edges_costs_a_bounded_ratio() {
     eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
     assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
 }
+
+// probe, never merged: what the edge pass costs, and the golden picture of this adapter
+#[test]
+fn probe_edges_cost() {
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    for variant in ["", "noshade", "flat", "noshade,flat", "drop"] {
+        std::env::set_var("DDC_PROBE", variant);
+        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+        v.r.redraw_at_rest = true;
+        for samples in [4, 1] {
+            for (lines, id) in [(false, false), (true, false), (false, true), (true, true)] {
+                if !variant.is_empty() && !(lines && id) {
+                    continue;
+                }
+                v.fx = Some(FrameFx { samples, ..fx(lines, id) });
+                for _ in 0..2 {
+                    v.frame(std::slice::from_ref(&cam));
+                }
+                let mut best = f64::MAX;
+                for _ in 0..3 {
+                    let t = std::time::Instant::now();
+                    for _ in 0..2 {
+                        v.frame(std::slice::from_ref(&cam));
+                    }
+                    best = best.min(t.elapsed().as_secs_f64() * 500.0);
+                }
+                eprintln!("PROBE [{variant}] {samples}x lines={lines} id={id}: {best:.1} ms, work {:?}", v.r.work());
+            }
+        }
+    }
+    std::env::remove_var("DDC_PROBE");
+    let Some(pic) = frame(true, true) else { return };
+    for (i, row) in pic.chunks(160 * 4).enumerate() {
+        let hex: String = row.iter().map(|b| format!("{b:02x}")).collect();
+        eprintln!("PICTURE {i:03} {hex}");
+    }
+}

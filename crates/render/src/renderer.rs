@@ -1200,6 +1200,18 @@ impl Renderer {
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let common = include_str!("common.wgsl");
         let module = |label, body: &str| {
+            // probe, never merged
+            let mut body = body.to_string();
+            let v = std::env::var("DDC_PROBE").unwrap_or_default();
+            if v.contains("noshade") {
+                body = body.replace("o.color = shade(i);", "o.color = vec4<f32>(0.0, 0.0, 0.0, 0.5);");
+            }
+            if v.contains("flat") {
+                body = body.replace("o.depth = line_depth(i, px);", "o.depth = min(i.clip.z * 1.00001, 1.0);");
+            }
+            if v.contains("drop") {
+                body = body.replace("o.depth = line_depth(i, px);", "if (i.clip.x >= 0.0) { discard; } o.depth = line_depth(i, px);");
+            }
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(label),
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{body}").into()),
