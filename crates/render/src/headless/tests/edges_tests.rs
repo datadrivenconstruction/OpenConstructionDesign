@@ -299,25 +299,41 @@ fn probe_edge_parts() {
                     (p, PROBE_PRIMS.load(Relaxed))
                 };
                 let (all, n_all) = frame(0.0);
-                let (again, _) = frame(0.0);
-                let (few, n_few) = frame(SOFT_INST_EDGE_PX);
-                let delta = |a: &[u8], b: &[u8]| {
-                    a.chunks(4).zip(b.chunks(4)).map(|(x, y)| (0..3).map(|c| x[c].abs_diff(y[c])).max().unwrap()).collect::<Vec<u8>>()
-                };
-                let d = delta(&all, &few);
-                let n = d.iter().filter(|v| **v > 0).count();
-                let over8 = d.iter().filter(|v| **v > 8).count();
                 let name = format!("{}_{}_{}", if dark { "dark" } else { "white" }, if cut { "cut" } else { "whole" }, distance);
-                eprintln!(
-                    "PROBE parts {name}: lines {n_all} -> {n_few}; {n} px differ, greatest {} levels, {over8} by more than 8; control {} px",
-                    d.iter().max().unwrap(),
-                    delta(&all, &again).iter().filter(|v| **v > 0).count()
-                );
-                std::fs::write(out.join(format!("{name}_all.rgba")), &all).unwrap();
-                if n > 0 {
-                    std::fs::write(out.join(format!("{name}_few.rgba")), &few).unwrap();
+                for px in [SOFT_INST_EDGE_PX, 1.0, 0.5] {
+                    let (few, n_few) = frame(px);
+                    let d = all.chunks(4).zip(few.chunks(4)).map(|(x, y)| (0..3).map(|c| x[c].abs_diff(y[c])).max().unwrap()).collect::<Vec<u8>>();
+                    let n = d.iter().filter(|v| **v > 0).count();
+                    let over8 = d.iter().filter(|v| **v > 8).count();
+                    eprintln!("PROBE parts {name} limit {px}: lines {n_all} -> {n_few}; {n} px differ, greatest {} levels, {over8} by more than 8", d.iter().max().unwrap());
                 }
             }
         }
+    }
+    // the cost on the test's own model, as `frame_with_edges_costs_a_bounded_ratio` times it
+    LOOK.set((false, false));
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { panic!("no picture") };
+    v.r.redraw_at_rest = true;
+    let variants = [("no edges", false, 0.0), ("all", true, 0.0), ("2 px", true, 2.0), ("1 px", true, 1.0), ("0.5 px", true, 0.5)];
+    let mut ms = [f64::MAX; 5];
+    for _ in 0..3 {
+        for (n, (_, on, px)) in variants.iter().enumerate() {
+            v.r.chunks.inst_edge_px = *px;
+            v.fx = Some(fx(*on, *on));
+            for _ in 0..3 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            let t = Instant::now();
+            for _ in 0..6 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 1000.0 / 6.0);
+        }
+    }
+    for (n, (name, ..)) in variants.iter().enumerate() {
+        eprintln!("PROBE parts cost {name}: {:.0} ms, {:.2} times no edges", ms[n], ms[n] / ms[0]);
     }
 }
