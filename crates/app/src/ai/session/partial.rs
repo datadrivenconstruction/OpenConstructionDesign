@@ -110,6 +110,12 @@ pub(crate) struct Shapes {
     pub(crate) built: usize,
 }
 
+impl Shapes {
+    pub(crate) fn forget(&mut self) {
+        self.last = None;
+    }
+}
+
 impl Partial {
     /// A card on show starts the turn with a full snapshot: its elements may change.
     pub(crate) fn begin(&mut self, head: u64, copy_head: u64, card: bool) {
@@ -238,7 +244,7 @@ impl Core {
         let old = elems.iter().any(|e| e.1 != ddc_model::RowKind::Created);
         if old && self.before.is_none() {
             let _b = ddc_model::perf::span("draft.view.before");
-            self.before = Some(super::open_editor(self.copies.base(), self.view.units)?);
+            self.before = Some(super::open_editor(self.copies.base(), self.view.units, self.ed.plan_origin)?);
         }
         let before = if old { self.before.as_mut() } else { None };
         let set = preview::build_capped(&mut self.ed, before, diff, cap);

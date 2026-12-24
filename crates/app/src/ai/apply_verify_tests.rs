@@ -73,7 +73,7 @@ fn draft(fx: &Fx, mut steps: Vec<ModelStep>) -> (CompiledPlan, Vec<ElemDiff>, Tr
     let work = work_of(&fx.tag);
     let _ = std::fs::remove_file(&work);
     std::fs::copy(&fx.base, &work).unwrap();
-    let mut scratch = open_editor(&work, fx.live.tool.units).unwrap();
+    let mut scratch = open_editor(&work, fx.live.tool.units, fx.live.plan_origin).unwrap();
     let h = scratch.model.change_head();
     for s in &mut steps {
         fill(&mut scratch.model, s).unwrap();
@@ -459,7 +459,7 @@ fn a_change_past_the_cards_page_is_caught() {
     let (_, _, _) = draft(&fx, vec![new_walls(&fx, &xs)]);
     // the card as a one-row page of the same draft
     let work = work_of(&fx.tag);
-    let scratch = open_editor(&work, fx.live.tool.units).unwrap();
+    let scratch = open_editor(&work, fx.live.tool.units, fx.live.plan_origin).unwrap();
     let touched = scratch.model.changes_since(fx.live.model.change_head());
     let (raw, scan) = scratch.model.diff_scan(&fx.base, &touched, 0, 1).unwrap();
     drop(scratch);

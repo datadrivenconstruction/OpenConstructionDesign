@@ -100,6 +100,8 @@ pub struct ViewCtx {
     pub view: String,
     pub level: i64,
     pub units: Units,
+    /// The editor's scene origin: copies of the model are drawn about the same point.
+    pub origin: crate::scene_origin::SceneOrigin,
     pub selection: Vec<Sel>,
     pub bounds: Option<Aabb>,
     /// What the 3D view cuts away, when it does: pictures for the model are cut the same.
@@ -565,8 +567,10 @@ fn handler(name: &str) -> Option<Handler> {
         .map(|h| h.1)
 }
 
-pub(crate) fn open_editor(path: &Path, units: Units) -> Result<Editor, AiError> {
+pub(crate) fn open_editor(path: &Path, units: Units, origin: crate::scene_origin::SceneOrigin) -> Result<Editor, AiError> {
     let mut ed = Editor::new_in_memory()?;
+    // before the load: the scene is built about it
+    ed.plan_origin = origin;
     ed.replace_model(Model::open_copy(&path.to_string_lossy())?)?;
     ed.set_units(units);
     Ok(ed)
@@ -1296,6 +1300,12 @@ impl Core {
     }
 
     fn set_view(&mut self, view: ViewCtx) {
+        if view.origin != self.view.origin {
+            self.ed.plan_origin = view.origin;
+            self.broken |= self.ed.reload().is_err();
+            self.before = None;
+            self.shapes.forget();
+        }
         if view.units != self.view.units {
             self.ed.set_units(view.units);
         }
@@ -2535,7 +2545,11 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     let mut core = Core {
         live_file: None,
         live_unsaved: false,
-        ed: Editor::new_in_memory()?,
+        ed: {
+            let mut ed = Editor::new_in_memory()?;
+            ed.plan_origin = view.origin;
+            ed
+        },
         lang,
         before: None,
         shapes: Default::default(),

@@ -860,14 +860,14 @@ fn reghost(a: &EditorApp, s: &mut Shown, dark: bool) {
         return;
     }
     let Some(model) = a.ed.model.db_path() else { return };
-    let (older, diff) = (s.source.clone(), s.diff.clone());
+    let (older, diff, origin) = (s.source.clone(), s.diff.clone(), a.ed.plan_origin);
     let work = work_dir("ghost");
     let dir = work.clone();
     s.ghost_job = Some(Job::spawn(work, move |c| {
         if c.is_set() {
             return None;
         }
-        Some(super::diff_ghost::build(Path::new(&model), &older, &diff, &dir))
+        Some(super::diff_ghost::build(Path::new(&model), &older, &diff, &dir, origin))
     }));
 }
 

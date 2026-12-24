@@ -90,6 +90,7 @@ pub fn plain_view(ed: &Editor) -> ViewCtx {
     ViewCtx {
         view: "plan".to_string(),
         level: ed.level,
+        origin: ed.plan_origin,
         units: ed.tool.units,
         ..ViewCtx::default()
     }

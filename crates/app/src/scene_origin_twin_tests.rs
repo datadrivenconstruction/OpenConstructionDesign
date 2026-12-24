@@ -387,3 +387,37 @@ fn a_section_reads_a_far_grip_at_its_place_on_the_drawing() {
     let on = |o: SceneOrigin| Frame::new(1, v(o.x, o.y), v(o.x + 10.0, o.y), o).unwrap().project(p);
     assert!((on(far) - on(near)).len() < 1e-4, "{:?} {:?}", on(far), on(near));
 }
+
+/// A wall far from zero, the model about its own scene origin.
+fn far_wall() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (lv, wt) = (ed.level, ed.types[0].id);
+    ed.model
+        .add_wall(&ddc_model::WallSpec {
+            a: (500_000.0, 5_800_000.0),
+            b: (500_006.0, 5_800_000.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
+    ed.plan_origin = SceneOrigin { x: 500_000.0, y: 5_800_000.0, z: 0.0 };
+    ed.reload().unwrap();
+    ed
+}
+
+fn scene_points(ed: &Editor) -> Vec<[f32; 3]> {
+    ed.scene().meshes.iter().flat_map(|m| m.positions.clone()).collect()
+}
+
+#[test]
+fn a_copy_of_the_editor_draws_about_the_same_origin() {
+    let ed = far_wall();
+    let near = scene_points(&ed);
+    assert!(!near.is_empty() && near.iter().all(|p| p[0].abs() < 100.0 && p[1].abs() < 100.0), "{near:?}");
+    let copy = crate::ai::render_off::copy_of(&ed, Default::default()).unwrap();
+    assert_eq!(copy.plan_origin, ed.plan_origin);
+    assert_eq!(scene_points(&copy), near);
+}

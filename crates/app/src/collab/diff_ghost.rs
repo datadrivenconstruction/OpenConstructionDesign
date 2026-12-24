@@ -40,18 +40,19 @@ pub fn elem_diffs(d: &VersionDiff) -> Vec<ElemDiff> {
         .collect()
 }
 
-fn editor_of(m: Model) -> Result<Editor, String> {
+fn editor_of(m: Model, origin: crate::scene_origin::SceneOrigin) -> Result<Editor, String> {
     let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
+    ed.plan_origin = origin;
     ed.replace_model(m).map_err(|e| e.to_string())?;
     Ok(ed)
 }
 
 /// Shells and ghosts of `d` from copies of the open model file and the older version.
-pub fn build(model_db: &Path, older: &Path, d: &VersionDiff, work: &Path) -> Result<PreviewSet, String> {
+pub fn build(model_db: &Path, older: &Path, d: &VersionDiff, work: &Path, origin: crate::scene_origin::SceneOrigin) -> Result<PreviewSet, String> {
     std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
     let now = Model::open_snapshot(model_db, &work.join("ghost-now.ddc")).map_err(|e| e.to_string())?;
     let was = Model::open_snapshot(older, &work.join("ghost-was.ddc")).map_err(|e| e.to_string())?;
-    let (mut now, mut was) = (editor_of(now)?, editor_of(was)?);
+    let (mut now, mut was) = (editor_of(now, origin)?, editor_of(was, origin)?);
     Ok(preview::build(&mut now, Some(&mut was), &elem_diffs(d)))
 }
 
@@ -112,7 +113,7 @@ mod tests {
         let diff = m.compare_version(&copy).unwrap();
         let kinds: Vec<(i64, DiffKind)> = diff.elements.iter().filter(|e| e.table == "wall").map(|e| (e.id, e.kind)).collect();
         assert!(kinds.contains(&(added, DiffKind::HereOnly)) && kinds.contains(&(gone, DiffKind::ThereOnly)), "{kinds:?}");
-        let set = build(Path::new(&m.db_path().unwrap()), &old, &diff, &d.join("g")).unwrap();
+        let set = build(Path::new(&m.db_path().unwrap()), &old, &diff, &d.join("g"), Default::default()).unwrap();
         let k = |id| set.kinds.get(&("wall".to_string(), id)).copied();
         assert_eq!((k(added), k(gone)), (Some(RowKind::Created), Some(RowKind::Deleted)));
         assert!(set.boxes.contains_key(&("wall".to_string(), gone)), "the removed wall has its ghost box");

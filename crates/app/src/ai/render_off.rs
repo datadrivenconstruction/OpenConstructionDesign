@@ -188,7 +188,7 @@ fn copy_at(src: &Editor, units: Units) -> Result<(Editor, CopyFile), String> {
     let copied = src.model.backup_to_while(&file.0, &mut || !ddc_geom::cancel::requested());
     stop()?;
     copied.map_err(|e| e.to_string())?;
-    let ed = open_editor(&file.0, units).map_err(|e| format!("{e:?}"))?;
+    let ed = open_editor(&file.0, units, src.plan_origin).map_err(|e| format!("{e:?}"))?;
     stop()?;
     Ok((ed, file))
 }

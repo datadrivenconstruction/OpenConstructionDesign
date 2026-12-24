@@ -249,7 +249,7 @@ impl Marks {
         let b = self.get(id).and_then(|m| m.before_seq).unwrap_or(0);
         let path = temp_db("ddc-before-ed");
         ed.model.snapshot_to(&path).map_err(|e| e.to_string())?;
-        let opened = crate::ai::session::open_editor(&path, ed.tool.units).map_err(|e| format!("{e:?}"));
+        let opened = crate::ai::session::open_editor(&path, ed.tool.units, ed.plan_origin).map_err(|e| format!("{e:?}"));
         let _ = std::fs::remove_file(&path);
         let mut copy = opened?;
         copy.model.rollback_to(b).map_err(|e| e.to_string())?;

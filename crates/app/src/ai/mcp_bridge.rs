@@ -624,6 +624,7 @@ fn view_of(app: &EditorApp) -> ViewCtx {
     ViewCtx {
         view: if app.view3d { "3d" } else { "plan" }.to_string(),
         level: app.ed.level,
+        origin: app.ed.plan_origin,
         units: app.ed.tool.units,
         selection: app.ed.selection.clone(),
         bounds: None,

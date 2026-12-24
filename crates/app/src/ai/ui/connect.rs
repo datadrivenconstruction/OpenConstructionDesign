@@ -679,6 +679,7 @@ pub fn view_ctx(app: &EditorApp, with_selection: bool) -> ViewCtx {
     ViewCtx {
         view: if app.view3d { "3d" } else { "plan" }.to_string(),
         level: app.ed.level,
+        origin: app.ed.plan_origin,
         units: app.ed.tool.units,
         selection: if with_selection {
             app.ed.selection.clone()

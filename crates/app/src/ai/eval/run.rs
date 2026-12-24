@@ -120,6 +120,7 @@ fn view_of(ed: &Editor) -> ViewCtx {
     ViewCtx {
         view: "plan".to_string(),
         level: ed.level,
+        origin: ed.plan_origin,
         units: ed.tool.units,
         selection: vec![],
         bounds: None,
