@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import time
+import zlib
 
 FEATURES = ("ddc-app/generator,ddc-gen/generator,ddc-model/generator,ddc-model/test-hooks,ddc-io/link,"
             "ddc-io/test-hooks,ddc-link/mock-erp,ddc-cli/link,ddc-cli/ai-photo")
@@ -420,7 +421,37 @@ def batch(argv, run=sh, out=print):
     return 0 if st["in"] or argv[0] == "blame" else 1
 
 
+def part(names, k, n, secs):
+    """The tests of part k of n. A measured test goes by its seconds, any other by its name alone, so that a
+    test is in the same part on both sides of a comparison."""
+    load, at = [0.0] * n, {}
+    for t in sorted(secs, key=lambda t: (-secs[t], t)):
+        at[t] = load.index(min(load))
+        load[at[t]] += secs[t]
+    return [t for t in names if at.get(t, zlib.crc32(t.encode()) % n) == k - 1]
+
+
+def write_part(crate, which, timing, dest, run=sh, out=print):
+    k, n = map(int, which.split("/"))
+    code, text = run(["cargo", "test", "--locked", "-p", crate, "--", "--list"])
+    names = sorted({m[1] for m in re.finditer(r"^(.+): test\r?$", text, re.M)})
+    if code or not names:
+        out(text[-3000:])
+        return 1
+    with open(timing, encoding="utf-8") as f:
+        mine = part(names, k, n, json.load(f).get(crate + "/tests", {}))
+    if not mine:  # no filter would run every test
+        out(f"part {which} of {crate} is empty")
+        return 1
+    with open(dest, "w", encoding="utf-8", newline="\n") as f:
+        f.writelines(t + "\n" for t in mine)
+    out(f"part {which} of {crate}: {len(mine)} of {len(names)} tests")
+    return 0
+
+
 def main(argv, run=sh, out=print):
+    if argv and argv[0] == "part":
+        return write_part(*argv[1:], run=run, out=out)
     if argv and argv[0] in ("plan", "merge", "settle", "blame"):
         return batch(argv, run, out)
     main_sha, *branches = argv

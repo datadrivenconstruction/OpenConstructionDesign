@@ -261,5 +261,18 @@ class Batch(unittest.TestCase):
                 compile_lane.parse_list(bad)
 
 
+class Part(unittest.TestCase):
+    def test_the_parts_hold_every_test_once_and_agree_on_both_sides(self):
+        names = [f"m::t{i}" for i in range(400)]
+        secs = {names[i]: 100.0 - i for i in range(40)}
+        got = [compile_lane.part(names, k, 4, secs) for k in (1, 2, 3, 4)]
+        self.assertEqual(sorted(sum(got, [])), sorted(names))
+        load = [sum(secs.get(t, 0) for t in g) for g in got]
+        self.assertLess(max(load) - min(load), 60)
+        # a side that lacks some of the tests still has the others in the same part
+        for k, g in enumerate(got, 1):
+            self.assertEqual(compile_lane.part(names[::3], k, 4, secs), [t for t in names[::3] if t in g])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -158,6 +158,7 @@ jobs:
           GATE: ${{ inputs.gate }}
           OS: ${{ inputs.os || 'auto' }}
           BATCH: ${{ inputs.batch }}
+          BLESS: ${{ inputs.bless || false }}
         run: |
           git config user.name check && git config user.email check@local
           if [ "$BATCH" = true ]; then
@@ -201,17 +202,26 @@ jobs:
             echo "$b: crates $pk; without $w; $os"
             for o in $os; do
               n=$((n+1)); sfx=""; [ $n = 1 ] || sfx="-$n"
-              sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$o\"}"
-              [ "$w" != - ] || continue
-              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$o\"}"
-              pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sfx\"}"
+              # the picture tests take most of a job on Windows: parts 2 to 4 run on machines of their own.
+              # Not with bless: the pictures of four artifacts would have to be put together
+              parts="-"
+              case "$BLESS $o $pk " in "false windows-latest "*" ddc-render "*|"false windows-latest ddc-render "*) parts="1/4 2/4 3/4 4/4" ;; esac
+              for part in $parts; do
+                p="$pk"; s="$sfx"; extra=""
+                case $part in -) part="" ;; 1/4) ;; *) p=ddc-render; s="$sfx-render${part%/4}"; extra=true ;; esac
+                more="\"pkgs\":\"$p\",\"sfx\":\"$s\",\"os\":\"$o\",\"part\":\"$part\",\"extra\":\"$extra\"}"
+                sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",$more"
+                [ "$w" != - ] || continue
+                sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",$more"
+                pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$s\"}"
+              done
             done
           done
           echo "sides=[${sides#,}]" >> "$GITHUB_OUTPUT"
           echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
 
   check:
-    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }})
+    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }}${{ matrix.part && format(', ddc-render {0}', matrix.part) || '' }})
     needs: plan
     runs-on: ${{ matrix.os }}
     # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
@@ -228,6 +238,8 @@ jobs:
       pkgs: ${{ matrix.pkgs }}
       SIDE: ${{ matrix.side }}
       BATCH: ${{ matrix.batch }}
+      PART: ${{ matrix.part }}
+      EXTRA: ${{ matrix.extra }}
       BATCH_CRATES: ""
       BATCH_FILTER: ""
       # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
@@ -268,7 +280,7 @@ jobs:
       # needs no build, so it is red within the first minute. The setup steps below run after a red lint too, each
       # only after a good setup step before it; the tests run whenever the setup is complete
       - name: text lints
-        if: matrix.side == 'with'
+        if: matrix.side == 'with' && !matrix.extra
         shell: bash
         env:
           PYTHONIOENCODING: utf-8
@@ -344,6 +356,8 @@ jobs:
           LANGUAGE: ${{ inputs.language }}
           CROSS: ${{ inputs.cross }}
         run: |
+          # another part of ddc-render: the job of part 1 runs everything else
+          [ -z "$EXTRA" ] || exit 0
           [ -z "$BATCH" ] || FILTER="$BATCH_FILTER"
           export FILTER
           echo "changed crates: $pkgs"
@@ -406,6 +420,7 @@ jobs:
             esac
             compile cargo test --no-run --locked -p "$p"
           done
+          [ -z "$EXTRA" ] || exit 0
           if [ -n "$app_filter" ]; then compile cargo test --no-run --locked -p ddc-app; fi
           [ "$SIDE" = with ] || exit 0
           if [ -n "$app_filter" ]; then compile cargo test --no-run --locked -p ddc-app -p ddc-cli
@@ -433,13 +448,22 @@ jobs:
               ddc-app|ddc-cli|ddc-web-editor) [ -n "$CRATES" ] || continue ;;
             esac
             echo "== cargo test -p $p" >> check.log
-            rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
+            only=()
+            if [ "$p" = ddc-render ] && [ -n "$PART" ]; then
+              for f in compile_lane.py ci_timing.json; do git show "$GITHUB_SHA:tools/$f" > "$RUNNER_TEMP/$f"; done
+              if ! python "$RUNNER_TEMP/compile_lane.py" part "$p" "$PART" "$RUNNER_TEMP/ci_timing.json" "$RUNNER_TEMP/part.txt" >> check.log 2>&1; then
+                echo "[$p] exit 1" >> check.log; echo "$p: no list of the tests of part $PART" >> build_errors.txt; continue
+              fi
+              mapfile -t names < "$RUNNER_TEMP/part.txt"; only=(-- --exact "${names[@]}")
+            fi
+            rc=0; python tools/known_tests.py run "$p" --out . -- --locked "${only[@]}" >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
             # the ERP contract tests need the mock ERP, which is behind a feature
             if [ "$p" = ddc-link ]; then
               echo "== cargo test -p ddc-link --features mock-erp" >> check.log
               rc=0; python tools/known_tests.py run ddc-link --out . -- --locked --features mock-erp >> check.log 2>&1 || rc=$?; echo "[ddc-link mock-erp] exit $rc" >> check.log
             fi
           done
+          if [ -n "$EXTRA" ]; then echo "[part $PART] exit 0" >> check.log; exit 0; fi
           # the lint targets of tests/cross.txt, per crate in one command; a crate tested whole above is skipped
           for c in $(echo $cross_targets | xargs -rn1 | cut -d: -f1 | sort -u); do
             case " $pkgs " in *" $c "*) continue ;; esac
@@ -688,7 +712,7 @@ jobs:
           mkdir -p with out; cd out
           touch check.log meta.txt ../with/check.log
           [ -s meta.txt ] || echo "result: not run" > meta.txt
-          if [ -f ../with/meta.txt ] && grep -q '^conflict' ../with/meta.txt || ! grep -q "^\[check app\] exit" ../with/check.log; then echo "the branch itself was not tested" | tee -a meta.txt; fi
+          if [ -f ../with/meta.txt ] && grep -q '^conflict' ../with/meta.txt || ! grep -qE "^\[(check app|part [2-9]/[0-9]+)\] exit" ../with/check.log; then echo "the branch itself was not tested" | tee -a meta.txt; fi
           for f in failures unfinished_failed timing_failed build_errors; do touch $f.txt; sort -u -o $f.txt $f.txt; done
           sed -nE 's/^test (.+) \.\.\. ok\r?$/\1/p' ../with/check.log | sed -E 's/ - should panic$//' | sort -u > green_with_fix.txt
           comm -12 failures.txt green_with_fix.txt > red_only_without.txt
