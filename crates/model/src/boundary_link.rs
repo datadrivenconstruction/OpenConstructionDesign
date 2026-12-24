@@ -573,6 +573,8 @@ pub(crate) struct Before {
     walls: HashMap<i64, (V2, V2)>,
     /// Not looked at, see [`NO_OUTLINE`].
     skipped: bool,
+    /// «Done» of sketch mode: [`on_finish`] has found the links again.
+    done: bool,
 }
 
 /// What an operation wrote, and what it found.
@@ -589,9 +591,18 @@ impl Edits {
         Ok(row.is_some_and(|r| rows.contains(&r)))
     }
 
-    /// Hosts whose own vertices were written.
+    /// Hosts whose own vertices were written, or their sketch alone: a floor mirrored onto itself
+    /// has the vertices of before, but its edges are numbered anew.
     fn hosts(&self, db: &Connection) -> Result<BTreeSet<(&'static str, i64)>, Error> {
         let mut out = BTreeSet::new();
+        for r in self.rows.get("sketch").into_iter().flatten() {
+            let sql = "SELECT host_kind, host FROM sketch WHERE rowid=?1";
+            let host: Option<(String, i64)> = db.query_row(sql, [r], |x| Ok((x.get(0)?, x.get(1)?))).optional()?;
+            let Some((kind, h)) = host else { continue };
+            if let Some(k) = ["slab", "ceiling", "shaft"].into_iter().find(|k| *k == kind) {
+                out.insert((k, h));
+            }
+        }
         for &(kind, table, owner, _) in HOSTS {
             let Some(rows) = self.rows.get(table) else { continue };
             let mut st = db.prepare_cached(&format!("SELECT {owner} FROM {table} WHERE rowid=?1"))?;
@@ -610,6 +621,7 @@ impl Edits {
 pub(crate) fn before_op(db: &Connection, op: &str) -> Result<Before, Error> {
     let mut out = Before::default();
     if op.ends_with("_sketch") {
+        out.done = true;
         return Ok(out);
     }
     if NO_OUTLINE.iter().any(|k| op.starts_with(k)) {
@@ -804,6 +816,22 @@ fn first_free(e: &LinkedEdge) -> u8 {
     }
 }
 
+/// Puts the links in the order in which they look for their edges: one that still has its own
+/// edge, or went with its wall, comes before one that has to look for another edge.
+fn in_turn(db: &Connection, look: &Look, links: &mut Vec<LinkedEdge>, walls: &HashMap<i64, (V2, V2)>) -> Result<(), Error> {
+    let mut turn = vec![];
+    for e in links.iter() {
+        let was = walls.get(&e.link.wall).copied();
+        let with_wall = was.zip(wall_ends(db, e.link.wall)?).is_some_and(|(w, n)| moved_whole(w, n));
+        let own = look.seen(db, e, was, &BTreeSet::new())? == (Event::OnWall, Some(e.link.edge));
+        let released = e.state == LinkState::Released;
+        turn.push((!released && !own && !with_wall, first_free(e), *e));
+    }
+    turn.sort_by_key(|t| (t.1 != 0, t.0, t.1));
+    *links = turn.into_iter().map(|t| t.2).collect();
+    Ok(())
+}
+
 /// An outline was edited without its walls (a vertex dragged, added or removed, the host moved
 /// alone): each linked edge is found again on its wall's line, or the link is released.
 fn rematch(db: &Connection, edits: &Edits, mut inv: Inv, kind: &str, id: i64) -> Result<Inv, Error> {
@@ -846,7 +874,7 @@ fn rematch(db: &Connection, edits: &Edits, mut inv: Inv, kind: &str, id: i64) ->
     let mut taken = BTreeSet::new();
     let mut new = vec![];
     let mut order = links.clone();
-    order.sort_by_key(first_free);
+    in_turn(db, &look, &mut order, &edits.before.walls)?;
     for mut e in order {
         let was = edits.before.walls.get(&e.link.wall).copied();
         let (event, at) = look.seen(db, &e, was, &taken)?;
@@ -897,7 +925,7 @@ pub(crate) fn reverse_edges(db: &Connection, mut inv: Inv, kind: &str, id: i64, 
 /// follow their walls; links of deleted hosts go. Same transaction, so the same undo step.
 pub(crate) fn after_op(db: &Connection, t: &Touch, edits: &Edits, inv: Inv) -> Result<Inv, Error> {
     let walls = t.touched(&["wall", "wall_type_layer"]);
-    let edited = ["slab_vertex", "ceiling_vertex", "shaft_vertex"].iter().any(|t| edits.rows.contains_key(*t));
+    let edited = !edits.before.done && WATCH.iter().any(|t| edits.rows.contains_key(*t));
     if !walls && !edited && !t.deleted(&["slab", "roof", "ceiling", "shaft"]) {
         return Ok(inv);
     }
@@ -962,6 +990,7 @@ pub(crate) fn on_finish(
         return Ok((inv, 0));
     }
     let inv = snapshot(db, inv, kind, id)?;
+    let look = Look { before: Some((before, &old[..])), sk, numbered: true, roof: kind == "roof" };
     let mut cand: Vec<LinkedEdge> = given
         .iter()
         .map(|&link| LinkedEdge {
@@ -969,13 +998,10 @@ pub(crate) fn on_finish(
             state: LinkState::Linked,
         })
         .collect();
-    cand.extend(
-        old.iter()
-            .filter(|o| !given.iter().any(|g| same_link(g, &o.link) || g.edge == o.link.edge))
-            .copied(),
-    );
-    cand[given.len()..].sort_by_key(first_free);
-    let look = Look { before: Some((before, &old[..])), sk, numbered: true, roof: kind == "roof" };
+    let mut kept: Vec<LinkedEdge> =
+        old.iter().filter(|o| !given.iter().any(|g| same_link(g, &o.link) || g.edge == o.link.edge)).copied().collect();
+    in_turn(db, &look, &mut kept, &HashMap::new())?;
+    cand.extend(kept);
     let mut taken = BTreeSet::new();
     let mut keep: Vec<LinkedEdge> = vec![];
     let mut released = 0;

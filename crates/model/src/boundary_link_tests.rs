@@ -496,6 +496,34 @@ fn a_floor_moved_past_a_wall_that_only_gave_an_end_is_released_from_it() {
 }
 
 #[test]
+fn done_without_a_change_keeps_a_link_whose_wall_slid_past_the_edge() {
+    let mut f = fx();
+    f.m.move_elements(&[Target::Wall(f.walls[1])], (0.0, 20.0)).unwrap();
+    let was = f.states();
+    assert_eq!(was[1], (1, LinkState::Linked));
+    let sk = outline(&f);
+    f.m.finish_sketch(f.host(), &sk).unwrap();
+    assert_eq!(f.states(), was);
+}
+
+#[test]
+fn a_floor_mirrored_onto_itself_keeps_every_edge_with_a_wall_that_stands_there() {
+    let of = |f: &Fx| {
+        let links = f.m.boundary_links(f.host()).unwrap();
+        f.walls.iter().map(|w| links.iter().find(|e| e.link.wall == *w).map(|e| (e.link.edge, e.state))).collect::<Vec<_>>()
+    };
+    let on = |k| Some((k, LinkState::Linked));
+    // alone: the vertices are those of before, the edges changed places
+    let mut f = fx();
+    f.m.mirror_elements(&[Target::Slab(f.slab)], (3.0, 2.0), (4.0, 2.0), false).unwrap();
+    assert_eq!(of(&f), vec![on(2), on(1), on(0), on(3)]);
+    // with one wall: the edge that went with it is not taken by the wall that stood there
+    let mut f = fx();
+    f.m.mirror_elements(&[Target::Slab(f.slab), Target::Wall(f.walls[3])], (3.0, 2.0), (3.0, 3.0), false).unwrap();
+    assert_eq!(of(&f)[3], on(3));
+}
+
+#[test]
 fn a_stepped_floor_moved_by_one_step_gives_no_link_to_the_next_step() {
     let mut f = fx();
     let c = [(20.0, 0.0), (26.0, 0.0), (26.0, 2.0), (24.0, 2.0), (24.0, 4.0), (22.0, 4.0), (22.0, 6.0), (20.0, 6.0)];
