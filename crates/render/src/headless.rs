@@ -3297,6 +3297,75 @@ mod tests {
         assert!(bad.is_empty(), "bar pixels (x, y, with, without):\n{}", bad.join("\n"));
     }
 
+    /// The edges on the far face of a 40 mm leaf stay hidden, also where the same element has a
+    /// part on the near face over them; the near face keeps its outline at grazing angles.
+    #[test]
+    fn a_thin_leaf_hides_the_edges_of_its_far_side() {
+        let part = |a, b| block(1, [170, 170, 168], a, b);
+        let leaf = || part([1., 0., -1.], [5., 0.04, 2.]);
+        let near = || part([3.8, -0.05, 0.4], [4.2, 0., 0.6]);
+        let far = || part([3.8, 0.04, 0.4], [4.2, 0.09, 0.6]);
+        let a = Scene::new(vec![leaf(), near(), far()]);
+        let b = Scene::new(vec![leaf(), near()]);
+        let size = (192, 128);
+        let (mut a, mut b) = match (Views::new(&a, 1, size), Views::new(&b, 1, size)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
+        };
+        use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
+        let (mut through, mut broken) = (vec![], vec![]);
+        for tier in [Tier::Speed, Tier::Balanced] {
+            let budgets = Budgets::of(tier, a.class);
+            let mut fx = frame_fx(crate::VisualStyle::ShadedEdges, &budgets, &ladder(&budgets)[0], &Limits::default(), false);
+            (fx.shadows, fx.ao) = (false, crate::graphics::AoMode::Off);
+            (a.fx, b.fx) = (Some(fx), Some(fx));
+            for distance in [6.0_f32, 25.0, 100.0, 400.0] {
+                // metres of the model across the height of the picture
+                for span in [8.0_f32, 2.0] {
+                    for (yaw, pitch) in [(-1.571_f32, 0.0_f32), (-1.2, 0.3), (-2.3, 0.2), (-0.35, 0.15), (-2.9, 0.1), (-1.571, 1.3)] {
+                        let mut cam = eye_at(yaw, pitch, distance);
+                        cam.fov_y = 2.0 * (span * 0.5 / distance).atan();
+                        if span < 8.0 {
+                            cam.target = Vec3::new(4.0, 0.02, 0.5);
+                        }
+                        let x = a.frame(std::slice::from_ref(&cam)).remove(0);
+                        let y = b.frame(std::slice::from_ref(&cam)).remove(0);
+                        let at = format!("{tier:?}, {distance} m, span {span}, yaw {yaw}, pitch {pitch}");
+                        let n = x.chunks(4).zip(y.chunks(4)).filter(|(p, q)| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).count();
+                        if n > 0 {
+                            through.push(format!("{at}: {n} pixels"));
+                        }
+                        if span < 8.0 {
+                            continue;
+                        }
+                        // the top and bottom edge of the near face against the face beside them
+                        let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                        let sum = |px: usize, py: usize| (0..3).map(|k| i32::from(x[(py * 192 + px) * 4 + k])).sum::<i32>();
+                        for (z, inward) in [(2.0_f32, 4_isize), (-1.0, -4)] {
+                            let (mut seen, mut all) = (0, 0);
+                            for k in 5..95 {
+                                let c = vp * Vec3::new(1.0 + 4.0 * k as f32 / 100.0, 0.0, z).extend(1.0);
+                                let (px, py) = ((c.x / c.w * 0.5 + 0.5) * 192.0, (0.5 - c.y / c.w * 0.5) * 128.0);
+                                if px < 3.0 || py < 6.0 || px > 188.0 || py > 121.0 {
+                                    continue;
+                                }
+                                let (px, py) = (px as usize, py as usize);
+                                let line = (py - 1..=py + 1).map(|py| sum(px, py)).min().unwrap();
+                                all += 1;
+                                seen += i32::from(line + 8 < sum(px, py.wrapping_add_signed(inward)));
+                            }
+                            if seen * 100 < all * 95 {
+                                broken.push(format!("{at}, edge at z {z}: {seen} of {all}"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(through.is_empty(), "far side edges show through:\n{}", through.join("\n"));
+        assert!(broken.is_empty(), "near side edges broken:\n{}", broken.join("\n"));
+    }
+
     /// X-ray keeps the edges of what lies inside.
     #[test]
     fn xray_shows_the_edges_inside_a_block() {
