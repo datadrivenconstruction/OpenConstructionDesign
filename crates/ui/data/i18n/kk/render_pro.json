@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Модельдің контурлары мен өткір жиектері. «Авто» көрініс стилін ұстанады.",
  "render_pro.edges.auto": "Авто",
  "render_pro.edges.on": "Қосулы",
- "render_pro.edges.off": "Өшірулі"
+ "render_pro.edges.off": "Өшірулі",
+ "render_pro.ground": "Жер",
+ "render_pro.ground.auto": "Авто",
+ "render_pro.ground.off": "Жоқ",
+ "render_pro.ground.height": "Белгіленген биіктікте",
+ "render_pro.ground_z": "Жер деңгейі",
+ "render_pro.ground_tip": "Модель айналасындағы салынған жер. Нөлден төмен су мен шұңқырларды көру үшін оны өшіріңіз немесе төмендетіңіз."
 }

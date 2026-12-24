@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "모델의 윤곽선과 날카로운 모서리. 자동은 뷰 스타일을 따릅니다.",
  "render_pro.edges.auto": "자동",
  "render_pro.edges.on": "켜짐",
- "render_pro.edges.off": "꺼짐"
+ "render_pro.edges.off": "꺼짐",
+ "render_pro.ground": "지면",
+ "render_pro.ground.auto": "자동",
+ "render_pro.ground.off": "없음",
+ "render_pro.ground.height": "지정 높이",
+ "render_pro.ground_z": "지면 높이",
+ "render_pro.ground_tip": "모델 주위에 그려지는 지면입니다. 0 아래의 물과 굴착부를 보려면 끄거나 낮추세요."
 }

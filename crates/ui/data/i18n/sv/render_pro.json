@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Konturer och skarpa kanter i modellen. Automatiskt följer vyns stil.",
  "render_pro.edges.auto": "Automatiskt",
  "render_pro.edges.on": "På",
- "render_pro.edges.off": "Av"
+ "render_pro.edges.off": "Av",
+ "render_pro.ground": "Mark",
+ "render_pro.ground.auto": "Automatisk",
+ "render_pro.ground.off": "Ingen",
+ "render_pro.ground.height": "På en höjd",
+ "render_pro.ground_z": "Marknivå",
+ "render_pro.ground_tip": "Den målade marken runt modellen. Stäng av eller sänk den för att se vatten och gropar under noll."
 }

@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "モデルの輪郭と鋭いエッジ。自動はビューのスタイルに従います。",
  "render_pro.edges.auto": "自動",
  "render_pro.edges.on": "オン",
- "render_pro.edges.off": "オフ"
+ "render_pro.edges.off": "オフ",
+ "render_pro.ground": "地面",
+ "render_pro.ground.auto": "自動",
+ "render_pro.ground.off": "なし",
+ "render_pro.ground.height": "高さを指定",
+ "render_pro.ground_z": "地面の高さ",
+ "render_pro.ground_tip": "モデルの周りに描かれる地面。ゼロより下の水や掘削を見るには、オフにするか下げます。"
 }

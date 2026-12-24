@@ -1218,6 +1218,10 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
     app.reveal_motion = ddc_app::reveal::motion_arg(&std::env::args().collect::<Vec<_>>())?;
     app.view3d = a.view3d;
     ddc_app::gfx_ui::apply_cli(&mut app, &std::env::args().collect::<Vec<_>>());
+    app.view.render_words = ddc_app::render_look::render_arg(&std::env::args().collect::<Vec<_>>())?;
+    if app.view.render_words.is_some() && !a.view3d && a.reveal_out.is_none() {
+        return Err("--render changes the 3D still: add --view 3d".into());
+    }
     app.prefs.theme = if a.theme.is_empty() {
         "light".into()
     } else {

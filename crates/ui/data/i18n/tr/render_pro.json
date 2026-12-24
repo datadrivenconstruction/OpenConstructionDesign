@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Modelin dış hatları ve keskin kenarları. Otomatik görünüm stilini izler.",
  "render_pro.edges.auto": "Otomatik",
  "render_pro.edges.on": "Açık",
- "render_pro.edges.off": "Kapalı"
+ "render_pro.edges.off": "Kapalı",
+ "render_pro.ground": "Zemin",
+ "render_pro.ground.auto": "Otomatik",
+ "render_pro.ground.off": "Yok",
+ "render_pro.ground.height": "Belirli kotta",
+ "render_pro.ground_z": "Zemin kotu",
+ "render_pro.ground_tip": "Modelin çevresindeki boyalı zemin. Sıfırın altındaki su ve çukurları görmek için kapatın veya alçaltın."
 }

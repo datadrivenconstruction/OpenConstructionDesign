@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Contorni e spigoli vivi del modello. Automatico segue lo stile della vista.",
  "render_pro.edges.auto": "Automatico",
  "render_pro.edges.on": "Attivo",
- "render_pro.edges.off": "Disattivo"
+ "render_pro.edges.off": "Disattivo",
+ "render_pro.ground": "Terreno",
+ "render_pro.ground.auto": "Automatico",
+ "render_pro.ground.off": "Nessuno",
+ "render_pro.ground.height": "A una quota",
+ "render_pro.ground_z": "Quota del terreno",
+ "render_pro.ground_tip": "Il terreno dipinto attorno al modello. Disattivalo o abbassalo per vedere acqua e scavi sotto lo zero."
 }

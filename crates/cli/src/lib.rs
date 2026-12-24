@@ -20,6 +20,7 @@ pub mod ifc_diff;
 pub mod replay;
 pub mod info;
 pub mod load;
+pub mod material;
 pub mod new;
 pub mod check;
 #[cfg(feature = "link")]
@@ -205,6 +206,11 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       it), then the plan; with --apply the plan is applied as one undo step and saved to --out
       (never the input). Key: DDC_AI_KEY, else the system key store. --budget-usd stops the run
       at that cost. Exit 0 done, 1 plan not applied or budget reached, 2 failed.
+
+  ddc material <file> [<name> --out <out.ddc>] [--texture builtin:KEY|file:PATH|embed:PATH|none]
+         [--size M] [--rotation DEG] [--normal PATH|none] [--rough PATH|none] [--tone PATH|none] [--tone-size M]
+      Pictures of one material; --tone repeats every --tone-size metres (1..2000) over the texture.
+      Without a name it lists the materials that have pictures. Exit 0 done, 2 nothing saved.
 
   ddc site <file.geojson|file.city.json> --out <out.ddc> [--project <in.ddc>] [--crs <EPSG:n|project>]
          [--kind building|parcel|road|water|green|other] [--lod N] [--name <text>] [--height M] [--force]

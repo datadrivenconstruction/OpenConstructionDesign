@@ -51,6 +51,9 @@ ddc-app --file <path> [options]     run on a real file without a window
   --style <key>         3D look: shaded, shaded_plain, realistic, consistent, hidden_line,
                         wireframe or xray (default: the style saved in the project)
   --bg white|transparent|#rrggbb   3D background (default white)
+  --render \"k=v ...\"    render settings of the realistic style over the view's own, not saved:
+                        the words of the ui-shot render step (ev=0.5 ground=off ...). With
+                        --reveal-out the frames are lit by the realistic style
   --camera EX,EY,EZ[:TX,TY,TZ]   3D eye and target in model metres (default: the whole
                         model from the south-west)
   --turntable <n>       n frames (2..720) of one turn around the model (around the target
@@ -65,7 +68,7 @@ ddc-app --file <path> [options]     run on a real file without a window
                         --timing-json FILE writes the same as JSON
   --shots <list.json>   many images from one load, with --screenshot: a JSON array, one object per
                         image; keys are the flags without dashes (camera, sun, sky, style, bg,
-                        size, view, supersample, turntable, hide-cat) and \"out\" (a path beside
+                        size, view, supersample, turntable, hide-cat, render) and \"out\" (a path beside
                         the list; without it <screenshot>_001.png). Flags of the command line
                         are the defaults. One line of progress per image; Ctrl+C stops
   --supersample <1-4>   paint that many times larger each way and average down

@@ -223,6 +223,8 @@ pub struct Look {
     pub sky: Option<ddc_render::SkyPreset>,
     /// `--hide-cat LIST`: 3D categories ([`crate::view3d::CATS`]) left out of the image.
     pub hide: Vec<String>,
+    /// `--render "k=v ..."`: render settings over the view's own, as the ui-shot `render` step.
+    pub render: Option<String>,
 }
 
 /// `--hide-cat` names to the categories of the 3D view (`wall door window curtain floor mep
@@ -315,7 +317,8 @@ impl Look {
             })?),
         };
         let hide = get("--hide-cat")?.map(|l| hide_cats(&l)).transpose()?.unwrap_or_default();
-        Ok(Look { style, bg, camera, turntable, supersample, sun, sky, hide })
+        let render = crate::render_look::words_arg(get("--render")?.as_deref())?;
+        Ok(Look { style, bg, camera, turntable, supersample, sun, sky, hide, render })
     }
 
     /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
@@ -331,6 +334,7 @@ impl Look {
             (self.sun.is_some(), "--sun"),
             (self.sky.is_some(), "--sky"),
             (!self.hide.is_empty(), "--hide-cat"),
+            (self.render.is_some(), "--render"),
         ] {
             if set {
                 return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
@@ -350,7 +354,7 @@ pub struct Frame {
 }
 
 /// Keys a `--shots` entry may hold besides `out`: the flags without their dashes.
-const FRAME_KEYS: [&str; 11] = ["view", "size", "style", "bg", "camera", "turntable", "supersample", "sun", "sky", "hide-cat", "out"];
+const FRAME_KEYS: [&str; 12] = ["view", "size", "style", "bg", "camera", "turntable", "supersample", "sun", "sky", "hide-cat", "render", "out"];
 
 /// `--view`, `--size` and the look flags, `get` giving a flag's value (`out` stays empty).
 pub fn frame_args(get: &dyn Fn(&str) -> Result<Option<String>, String>) -> Result<Frame, String> {
@@ -665,9 +669,13 @@ fn capture_smooth(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smoot
     let _quiet = crate::ai::render_off::CaptureGuard::on();
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
+    let _ = shot::take_failure();
     let r = capture_clean(rs, app, want, smooth, step);
     app.chrome.fold.clean = clean;
-    r
+    match shot::take_failure() {
+        Some(e) => Err(format!("offscreen rendering failed: {e}")),
+        None => r,
+    }
 }
 
 fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smooth: u32, step: Step<'_>) -> Result<Timed, String> {
@@ -809,6 +817,7 @@ fn paint_one(
             hide_in_view(app, look);
             app.view.sun = look.sun;
             app.view.sky = look.sky;
+            app.view.render_words = look.render.clone();
             let elevation = app.ed.elevation;
             // the realistic style already gathers shifted samples over its still frames
             let smooth = match app.view.nav.style {
@@ -916,6 +925,9 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
         (app.view.section_box, app.view.section_plane, app.view.free) = (None, None, None);
         app.view.turn = 0.0;
         app.view.boxed.clear();
+        // the words of the frame before: the view reads its own settings again
+        app.view.render_words = None;
+        app.view.nav.reread_view();
         app.view.nav.set_view_hidden(Default::default());
         app.view.nav.current = None;
         app.view.nav.temp = None;
@@ -1143,6 +1155,36 @@ mod tests {
             assert!(dir.join(format!("c_{i:03}.png")).exists());
         }
         assert_ne!(turn[0], turn[1], "the camera did not turn");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn render_words_light_the_still_and_can_take_the_painted_ground_away() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_render_words_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shoot = |words: Option<&str>, name: &str| -> Vec<u8> {
+            let out = dir.join(name);
+            let mut v = vec!["--screenshot", out.to_str().unwrap(), "--size", "200x120", "--view", "3d", "--style", "realistic", "--sky", "noon"];
+            if let Some(w) = words {
+                v.extend_from_slice(&["--render", w]);
+            }
+            let fa = crate::headless_file::parse(&flags(&v)).unwrap().unwrap();
+            let l = Loaded { ed: small_project(), drawings: crate::drawing::Drawings::new() };
+            render(l, &fa, &rs, "test".into()).unwrap();
+            let png = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(&out).unwrap()));
+            let mut reader = png.read_info().unwrap();
+            let mut px = vec![0; reader.output_buffer_size()];
+            reader.next_frame(&mut px).unwrap();
+            px
+        };
+        let sum = |px: &[u8]| -> u64 { px.iter().map(|&v| u64::from(v)).sum() };
+        let plain = shoot(None, "a.png");
+        let off = shoot(Some("ground=off"), "b.png");
+        let changed = plain.chunks(4).zip(off.chunks(4)).filter(|(a, b)| a != b).count();
+        assert!(changed > plain.len() / 40, "the ground stayed: {changed} pixels differ");
+        let dark = shoot(Some("ev=-3"), "c.png");
+        assert!(sum(&dark) < sum(&plain), "ev=-3 did not darken");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

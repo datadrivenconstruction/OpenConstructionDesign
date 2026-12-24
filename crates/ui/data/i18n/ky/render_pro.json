@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Модельдин контурлары жана курч кырлары. «Авто» көрүнүштүн стилин ээрчийт.",
  "render_pro.edges.auto": "Авто",
  "render_pro.edges.on": "Күйгүзүлгөн",
- "render_pro.edges.off": "Өчүрүлгөн"
+ "render_pro.edges.off": "Өчүрүлгөн",
+ "render_pro.ground": "Жер",
+ "render_pro.ground.auto": "Авто",
+ "render_pro.ground.off": "Жок",
+ "render_pro.ground.height": "Белгиленген бийиктикте",
+ "render_pro.ground_z": "Жер деңгээли",
+ "render_pro.ground_tip": "Моделдин айланасындагы тартылган жер. Нөлдөн төмөнкү сууну жана чуңкурларды көрүү үчүн аны өчүрүңүз же түшүрүңүз."
 }

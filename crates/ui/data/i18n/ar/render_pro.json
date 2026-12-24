@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "حدود النموذج وحوافه الحادة. الوضع التلقائي يتبع نمط العرض.",
  "render_pro.edges.auto": "تلقائي",
  "render_pro.edges.on": "تشغيل",
- "render_pro.edges.off": "إيقاف"
+ "render_pro.edges.off": "إيقاف",
+ "render_pro.ground": "الأرض",
+ "render_pro.ground.auto": "تلقائي",
+ "render_pro.ground.off": "بلا",
+ "render_pro.ground.height": "عند ارتفاع",
+ "render_pro.ground_z": "منسوب الأرض",
+ "render_pro.ground_tip": "الأرض المرسومة حول النموذج. أوقفها أو اخفضها لرؤية الماء والحفر تحت الصفر."
 }

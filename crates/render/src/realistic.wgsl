@@ -7,7 +7,7 @@
 @group(2) @binding(0) var tex_arr: texture_2d_array<f32>;
 @group(2) @binding(1) var tex_smp: sampler;
 // row 80: the round bodies in `tex_anchor` (x: how many, y: their first row)
-@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 97>;
+@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 129>;
 
 // element anchors: two texels per element, (origin, 1) then (cos, sin); w of the first is 0 when
 // the element has none and is projected in world space. An arc wall with finishes has w = 300, its
@@ -25,7 +25,7 @@ struct Frame {
 
 // Rows from the first of the round bodies on hold no anchors.
 fn anchor_row(y: i32) -> bool {
-    let g = tex_par[96];
+    let g = tex_par[128];
     return g.x == 0.0 || f32(y) < g.y;
 }
 
@@ -72,7 +72,7 @@ fn finish_texel(elem: u32, k: u32) -> vec4<f32> {
 // The upright body of revolution element `elem` is (radius, axis x, y), zero when it is none:
 // entries sorted by element, two texels each (`upload_elements`).
 fn round_of(elem: u32) -> vec3<f32> {
-    let g = tex_par[96];
+    let g = tex_par[128];
     var lo = 0u;
     var hi = u32(g.x);
     for (var k = 0u; k < 27u && lo < hi; k = k + 1u) {
@@ -291,6 +291,14 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
         let hv = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(0.0, e), k, gx, gy).a;
         let g = transpose(rot) * vec2<f32>(hu - t0.a, hv - t0.a);
         res.tilt = g.x * q.au + g.y * q.av;
+    }
+    // the material's tone layer: its own repeat, far longer than the tile, the same turn
+    let tr = tex_par[96u + k / 2u];
+    let ts = u32(tr[(k % 2u) * 2u]);
+    if (ts > 0u) {
+        let f = tr[(k % 2u) * 2u + 1u];
+        let c = textureSampleGrad(tex_maps, tex_smp, rot * q.su * f, ts - 1u, rot * q.sx * f, rot * q.sy * f);
+        res.col = res.col * srgb_to_linear(c.rgb);
     }
     let slot = u32(tex_par[80u + k / 4u][k % 4u]);
     // the lite level reads neither map
@@ -805,7 +813,7 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     }
     if (clipped(i.world) || (u.style.x > 2.5 && u.style.x < 3.5)) { discard; }
     // glass in the ground is hidden by the painted meadow
-    if (painted_sky() && i.world.z < u.view.w && u.eye.z > u.view.w) { discard; }
+    if (painted_sky() && !no_ground() && i.world.z < u.view.w && u.eye.z > u.view.w) { discard; }
     var n = normalize(i.nrm);
     // no pane hangs quite true: every one mirrors a slightly other part of the sky
     let cell = floor(surface_uv(i.world, n) / vec2<f32>(1.5, 1.8));

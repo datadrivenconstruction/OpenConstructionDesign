@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Mga balangkas at matatalim na gilid ng modelo. Sinusunod ng Awtomatiko ang istilo ng view.",
  "render_pro.edges.auto": "Awtomatiko",
  "render_pro.edges.on": "Naka-on",
- "render_pro.edges.off": "Naka-off"
+ "render_pro.edges.off": "Naka-off",
+ "render_pro.ground": "Lupa",
+ "render_pro.ground.auto": "Awtomatiko",
+ "render_pro.ground.off": "Wala",
+ "render_pro.ground.height": "Sa isang taas",
+ "render_pro.ground_z": "Antas ng lupa",
+ "render_pro.ground_tip": "Ang ipinintang lupa sa paligid ng modelo. Patayin o ibaba ito para makita ang tubig at hukay na mas mababa sa sero."
 }

@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "ماڈل کی خاکہ بندی اور تیز کنارے۔ خودکار منظر کے انداز کی پیروی کرتا ہے۔",
  "render_pro.edges.auto": "خودکار",
  "render_pro.edges.on": "آن",
- "render_pro.edges.off": "آف"
+ "render_pro.edges.off": "آف",
+ "render_pro.ground": "زمین",
+ "render_pro.ground.auto": "خودکار",
+ "render_pro.ground.off": "کوئی نہیں",
+ "render_pro.ground.height": "مقررہ اونچائی پر",
+ "render_pro.ground_z": "زمین کی سطح",
+ "render_pro.ground_tip": "ماڈل کے گرد بنی ہوئی زمین۔ صفر سے نیچے پانی اور گڑھے دیکھنے کے لیے اسے بند یا نیچا کریں۔"
 }

@@ -37,6 +37,7 @@ fn main() {
         Cmd::New(a) => ddc_cli::new::run(&a, p.json, p.quiet),
         Cmd::FamilyExport(a) => ddc_cli::family_export::run(&a, p.json),
         Cmd::Site(a) => ddc_cli::site::run(&a, p.json, p.quiet),
+        Cmd::Material(a) => ddc_cli::material::run(&a, p.json, p.quiet),
         Cmd::AiProfile(a) => ddc_cli::ai_profile::run(&a, p.json, p.quiet),
         #[cfg(feature = "ai")]
         Cmd::Ai(a) => ddc_cli::ai::run(&a, p.json, p.quiet),

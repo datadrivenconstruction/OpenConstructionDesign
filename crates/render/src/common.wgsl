@@ -326,10 +326,16 @@ fn painted_sky() -> bool {
     return (u32(u.post.x + 0.5) & 2u) != 0u;
 }
 
+// The view asked for no painted ground (flag 16 of `post.x`).
+fn no_ground() -> bool {
+    return (u32(u.post.x + 0.5) & 16u) != 0u;
+}
+
 // The open ground seen from `o` along `d` (d.z < 0): a plane at the ground level lit like a
 // model face (sky from above, the sun), mottled meadow tones, fading into the horizon haze.
 fn ground_env(o: vec3<f32>, d: vec3<f32>, detail: bool) -> vec3<f32> {
     let far = u.sky[1].xyz;
+    if (no_ground()) { return far; }
     let t = (u.view.w - o.z) / min(d.z, -1e-5);
     if (t <= 0.0) { return far; }
     return ground_at((o + d * t).xy, t, 1.0, 1.0, detail);

@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Περιγράμματα και αιχμηρές ακμές του μοντέλου. Το αυτόματο ακολουθεί το στυλ προβολής.",
  "render_pro.edges.auto": "Αυτόματο",
  "render_pro.edges.on": "Ενεργό",
- "render_pro.edges.off": "Ανενεργό"
+ "render_pro.edges.off": "Ανενεργό",
+ "render_pro.ground": "Έδαφος",
+ "render_pro.ground.auto": "Αυτόματα",
+ "render_pro.ground.off": "Κανένα",
+ "render_pro.ground.height": "Σε ύψος",
+ "render_pro.ground_z": "Στάθμη εδάφους",
+ "render_pro.ground_tip": "Το ζωγραφισμένο έδαφος γύρω από το μοντέλο. Απενεργοποιήστε ή χαμηλώστε το για να φαίνονται νερό και σκάμματα κάτω από το μηδέν."
 }

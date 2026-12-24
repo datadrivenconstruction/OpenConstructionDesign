@@ -268,9 +268,9 @@ fn capture(
 ) -> Result<(Vec<u8>, (u32, u32)), String> {
     let _one = one_picture();
     // an error left by an earlier picture is not this one's
-    let _ = take_device_error();
+    let _ = (take_device_error(), crate::shot::take_failure());
     let r = capture_now(rs, app, want, &mut step);
-    match take_device_error() {
+    match take_device_error().or_else(crate::shot::take_failure) {
         Some(e) => Err(format!("offscreen rendering failed: {e}")),
         None => r,
     }

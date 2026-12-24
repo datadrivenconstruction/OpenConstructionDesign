@@ -52,6 +52,29 @@ impl RenderPreset {
     }
 }
 
+/// The painted ground round the model (realistic style and the ground shadow of the others).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Ground {
+    /// At the level the model stands on.
+    #[default]
+    Auto,
+    /// None, so what lies below zero (water, pits) is seen.
+    Off,
+    /// At this height, metres.
+    Height(f64),
+}
+
+impl Ground {
+    /// `auto`, `off` or a height in metres.
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "auto" => Some(Ground::Auto),
+            "off" => Some(Ground::Off),
+            _ => s.parse().ok().filter(|z: &f64| z.is_finite()).map(Ground::Height),
+        }
+    }
+}
+
 /// Settings of a view; ranges in [`ViewRender::clamped`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewRender {
@@ -78,6 +101,7 @@ pub struct ViewRender {
     pub mist_height: f64,
     /// Ripples on water, 0 flat.
     pub water_waves: f64,
+    pub ground: Ground,
     pub sun: SunSetting,
     /// Shadow softness: 1 the sun's own disc, larger softer.
     pub shadow_softness: f64,
@@ -118,6 +142,7 @@ impl Default for ViewRender {
             mist: 0.0,
             mist_height: 8.0,
             water_waves: 0.0,
+            ground: Ground::Auto,
             sun: SunSetting::Sky,
             shadow_softness: 1.0,
             ao_radius: 1.0,
@@ -167,6 +192,11 @@ impl ViewRender {
         self.mist = fit(self.mist, 0.0, 1.0, d.mist);
         self.mist_height = fit(self.mist_height, 0.5, 200.0, d.mist_height);
         self.water_waves = fit(self.water_waves, 0.0, 1.0, d.water_waves);
+        self.ground = match self.ground {
+            Ground::Height(z) if z.is_finite() => Ground::Height(z.clamp(-100_000.0, 100_000.0)),
+            Ground::Height(_) => Ground::Auto,
+            g => g,
+        };
         self.sun = match self.sun {
             SunSetting::Place {
                 lat,
@@ -238,6 +268,11 @@ impl ViewRender {
                 j[k] = json!(v);
             }
         }
+        match self.ground {
+            Ground::Auto => {}
+            Ground::Off => j["ground"] = json!("off"),
+            Ground::Height(z) => j["ground"] = json!(z),
+        }
         j
     }
 
@@ -263,6 +298,10 @@ impl ViewRender {
             mist: f("mist", d.mist),
             mist_height: f("mist_height", d.mist_height),
             water_waves: f("water_waves", d.water_waves),
+            ground: match &j["ground"] {
+                J::String(s) => Ground::parse(s).unwrap_or_default(),
+                g => g.as_f64().map_or(Ground::Auto, Ground::Height),
+            },
             sun: match sun["from"].as_str() {
                 Some("place") => SunSetting::Place {
                     lat: s("lat", 0.0),
@@ -309,6 +348,18 @@ impl ViewRender {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ground_setting_is_kept_and_the_default_writes_nothing() {
+        assert!(ViewRender::default().to_json().get("ground").is_none());
+        for g in [Ground::Off, Ground::Height(-4.5)] {
+            let r = ViewRender { ground: g, ..ViewRender::default() };
+            assert_eq!(ViewRender::from_json(&r.to_json()).ground, g);
+        }
+        assert_eq!(ViewRender::from_json(&json!({"ground": "-2"})).ground, Ground::Height(-2.0));
+        assert_eq!(ViewRender::from_json(&json!({"ground": "sea"})).ground, Ground::Auto);
+        assert_eq!(Ground::parse("nan"), None);
+    }
 
     #[test]
     fn settings_survive_the_file_and_stay_in_range() {

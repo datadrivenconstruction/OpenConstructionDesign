@@ -59,6 +59,7 @@ pub struct FrameUniforms {
     pub clip_min: [f32; 4],
     pub clip_max: [f32; 4],
     /// xy: frame size (pixels), z: occlusion frame divisor, w: ground level.
+    /// Before `Renderer::prepare`, z and w carry the ground asked for (`with_ground_at`).
     pub view: [f32; 4],
     /// x: visual style (`VisualStyle::code`), y: face coverage fraction in x-ray,
     /// z > 0.5: section fills are not drawn, w: ortho virtual-eye offset backward.
@@ -125,6 +126,11 @@ pub const POST_SSR: u32 = 4;
 /// Flag in `FrameUniforms::post[0]`: a moving frame has no earlier samples, so its reflections read the
 /// frame before it, moved onto this one with `FrameUniforms::prev_vp`.
 pub const POST_LIVE: u32 = 8;
+/// Flag in `FrameUniforms::post[0]`: no painted ground, what lies below the grade is seen.
+pub const POST_NO_GROUND: u32 = 16;
+/// `FrameUniforms::view[2]` before `prepare`: what ground was asked for.
+const GROUND_OFF: f32 = -1.0;
+const GROUND_AT: f32 = -2.0;
 /// Bloom levels of a moving frame; a still frame builds the whole chain.
 const LIVE_BLOOM_LEVELS: usize = 4;
 
@@ -349,6 +355,19 @@ impl FrameUniforms {
         self.tone[1] = 0.0;
         self.with_atmosphere(p.atmosphere())
     }
+    /// No painted ground in this frame.
+    pub fn without_ground(mut self) -> Self {
+        self.view[2] = GROUND_OFF;
+        self
+    }
+
+    /// The painted ground at `z` metres instead of the level the model stands on.
+    pub fn with_ground_at(mut self, z: f32) -> Self {
+        self.view[2] = GROUND_AT;
+        self.view[3] = z;
+        self
+    }
+
     /// The frame output paints the sky (and the sun's disc) behind the model instead of leaving
     /// it transparent for the window's own background; only frames of the accumulation path.
     pub fn with_painted_sky(mut self, on: bool) -> Self {
@@ -2362,7 +2381,10 @@ impl Renderer {
         // the open ground lies at the site level in every style, so a building stands on its shadow;
         // a section box or an eye below it keeps the plane under the whole model
         let site = !u.is_cut() && u.eye[2] > self.grade;
-        let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
+        let auto = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) };
+        let (wanted, height) = (u.view[2], u.view[3]);
+        let painted = wanted != GROUND_OFF;
+        let ground = if wanted == GROUND_AT { height } else { auto } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
         if sel_new || anim_new {
@@ -2403,6 +2425,9 @@ impl Renderer {
             if fx.reflections {
                 flags |= POST_SSR;
             }
+        }
+        if !painted {
+            flags |= POST_NO_GROUND;
         }
         u.post[0] = flags as f32;
         u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH * u.grade_bloom() } else { 0.0 };
@@ -2651,7 +2676,7 @@ impl Renderer {
             work.prepass = self.chunks.draw_prepass(&mut pass);
             // ground in depth: occlusion at wall bases and a silhouette outline on it; with placement
             // culling it comes after the pyramid: the ground is not always drawn opaque, so it hides nothing
-            if !two_pass {
+            if !two_pass && painted {
                 pass.set_pipeline(&self.prepass_ground);
                 pass.draw(0..6, 0..1);
             }
@@ -2665,8 +2690,10 @@ impl Renderer {
             pass.set_bind_group(0, &self.bind_group, &[]);
             self.no_groups.bind_depth(&mut pass);
             work.prepass += self.chunks.draw_prepass_late(&mut pass);
-            pass.set_pipeline(&self.prepass_ground);
-            pass.draw(0..6, 0..1);
+            if painted {
+                pass.set_pipeline(&self.prepass_ground);
+                pass.draw(0..6, 0..1);
+            }
         }
         if ssao {
             work.passes += 1;
@@ -2733,7 +2760,7 @@ impl Renderer {
         // the drawing aids stay out of a picture
         work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
         self.points.draw(&mut pass, key.samples, key.format());
-        if q != Quality::Off {
+        if q != Quality::Off && painted {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }

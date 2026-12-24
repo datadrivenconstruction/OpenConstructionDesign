@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "เส้นขอบและขอบคมของโมเดล โหมดอัตโนมัติจะตามสไตล์มุมมอง",
  "render_pro.edges.auto": "อัตโนมัติ",
  "render_pro.edges.on": "เปิด",
- "render_pro.edges.off": "ปิด"
+ "render_pro.edges.off": "ปิด",
+ "render_pro.ground": "พื้นดิน",
+ "render_pro.ground.auto": "อัตโนมัติ",
+ "render_pro.ground.off": "ไม่มี",
+ "render_pro.ground.height": "ที่ระดับความสูง",
+ "render_pro.ground_z": "ระดับพื้นดิน",
+ "render_pro.ground_tip": "พื้นดินที่วาดรอบแบบจำลอง ปิดหรือลดระดับเพื่อดูน้ำและหลุมที่ต่ำกว่าศูนย์"
 }

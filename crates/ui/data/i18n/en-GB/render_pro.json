@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Outlines and sharp edges of the model. Automatic follows the view style.",
  "render_pro.edges.auto": "Automatic",
  "render_pro.edges.on": "On",
- "render_pro.edges.off": "Off"
+ "render_pro.edges.off": "Off",
+ "render_pro.ground": "Ground",
+ "render_pro.ground.auto": "Automatic",
+ "render_pro.ground.off": "None",
+ "render_pro.ground.height": "At a height",
+ "render_pro.ground_z": "Ground level",
+ "render_pro.ground_tip": "The painted ground round the model. Turn it off or lower it to see water and pits below zero."
 }

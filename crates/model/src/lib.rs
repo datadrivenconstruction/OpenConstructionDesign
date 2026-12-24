@@ -618,7 +618,7 @@ pub use material_texture::{
     is_image_bytes, MaterialTexture, MaterialTextureRow, MeshScope, TextureSource, BUILTIN_TEXTURES,
     TEXTURE_EMBED_MAX,
     TEXTURE_SCALE_MAX, TEXTURE_SCALE_MIN,
-    SurfaceMap,
+    SurfaceMap, TONE_SCALE_DEFAULT, TONE_SCALE_MAX, TONE_SCALE_MIN,
 };
 pub use mep::replace_mep_run;
 pub use mep::{
@@ -761,7 +761,7 @@ pub use view_gfx::{
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
     ViewGfxState, ViewPaint, ViewRange, ViewTemplate, GFX_CATEGORIES,
 };
-pub use view_render::{RenderPreset, SunSetting, ViewRender};
+pub use view_render::{Ground, RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
