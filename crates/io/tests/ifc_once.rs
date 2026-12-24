@@ -6,7 +6,7 @@
 use ddc_io::ifc::{import_ifc, IfcSchema, StepFile, Value};
 use ddc_model::{
     CompHost, CompSpec, CurtainSpec, GridLines, LayerSpec, Lean, Model, MullionSection, OpeningSpec, PanelKind, PanelSpec,
-    SlabSpec, Swing, WallSpec,
+    SlabSpec, Swing, Target, WallSpec,
 };
 
 #[path = "data/once.rs"]
@@ -164,15 +164,40 @@ fn a_mirrored_sliding_door_slides_the_other_way_in_the_file() {
         .load_family("ddcf 4\nfamily Slider\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(0, 0, Width, 40mm) z(10mm, Height)\nextrude Cut void rect(0, -200mm, Width, 200mm) z(0, Height)\njoint Pull slide moves(Leaf) dir(x) range(0, 700mm)\ntype \"Standard\"\n")
         .unwrap();
     let t = b.m.comp_types(fam).unwrap()[0].0;
-    // the two hinge sides: one of the two placements is the mirror of the other
-    b.m.add_opening_component(wall, t, 1.0, swing(0)).unwrap();
-    b.m.add_opening_component(wall, t, 3.0, swing(2)).unwrap();
-    let text = once::export(&b.m, IfcSchema::Ifc4);
-    let f = StepFile::parse(text.as_bytes()).unwrap();
-    let mut ops: Vec<&str> =
-        f.iter().filter(|x| x.1 == "IFCDOOR").filter_map(|x| f.args(x.0)[11].as_enum()).collect();
-    ops.sort_unstable();
-    assert_eq!(ops, ["SLIDING_TO_LEFT", "SLIDING_TO_RIGHT"]);
+    let (o0, _) = b.m.add_opening_component(wall, t, 1.0, swing(0)).unwrap();
+    let (o1, c1) = b.m.add_opening_component(wall, t, 3.0, swing(0)).unwrap();
+    let ops = |m: &Model| -> Vec<String> {
+        let text = once::export(m, IfcSchema::Ifc4);
+        let f = StepFile::parse(text.as_bytes()).unwrap();
+        let mut v: Vec<String> =
+            f.iter().filter(|x| x.1 == "IFCDOOR").filter_map(|x| f.args(x.0)[11].as_enum().map(str::to_string)).collect();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(ops(&b.m), ["SLIDING_TO_RIGHT", "SLIDING_TO_RIGHT"]);
+    // the first wall of a lot runs along x from the origin: lines across it and along it
+    let across = ((3.0, -1.0), (3.0, 1.0));
+    let along = ((0.0, 0.0), (7.0, 0.0));
+    let placed = |m: &Model, c: i64| -> (f64, f64, bool) {
+        let s = m.component(c).unwrap();
+        ((s.at.0 * 1e3).round() / 1e3, s.rotation.cos(), s.mirror)
+    };
+    b.m.mirror_elements(&[Target::Opening(o1)], across.0, across.1, false).unwrap();
+    assert_eq!(placed(&b.m, c1), (3.0, 1.0, true));
+    assert_eq!(ops(&b.m), ["SLIDING_TO_LEFT", "SLIDING_TO_RIGHT"]);
+    b.m.undo().unwrap();
+    assert_eq!(placed(&b.m, c1), (3.0, 1.0, false));
+    // across the wall axis the door faces the other way and slides to the same end
+    b.m.mirror_elements(&[Target::Opening(o1)], along.0, along.1, false).unwrap();
+    assert_eq!(placed(&b.m, c1), (3.0, -1.0, true));
+    assert_eq!(ops(&b.m), ["SLIDING_TO_RIGHT", "SLIDING_TO_RIGHT"]);
+    b.m.undo().unwrap();
+    // a mirrored copy is a family door of its own
+    let copy = b.m.mirror_elements(&[Target::Opening(o0)], (3.0, -1.0), (3.0, 1.0), true).unwrap();
+    let Target::Opening(n) = copy[0] else { panic!("{copy:?}") };
+    let c = b.m.opening_component(n).unwrap().unwrap();
+    assert_eq!(placed(&b.m, c), (5.0, 1.0, true));
+    assert_eq!(ops(&b.m), ["SLIDING_TO_LEFT", "SLIDING_TO_RIGHT", "SLIDING_TO_RIGHT"]);
 }
 
 fn one<'a>(f: &'a StepFile, class: &str) -> (u32, &'a [Value]) {

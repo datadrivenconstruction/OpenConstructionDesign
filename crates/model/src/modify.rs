@@ -528,6 +528,12 @@ fn dup_rows(
     Ok(out)
 }
 
+/// Component that fills the opening.
+fn fill_of(db: &Connection, opening: i64) -> Result<Option<i64>, Error> {
+    let sql = "SELECT l.comp FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1";
+    Ok(db.query_row(sql, [opening], |r| r.get(0)).optional()?)
+}
+
 /// Snapshots all rows of an element and its children before the change.
 fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
     let (table, id) = table_of(t);
@@ -537,6 +543,11 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
             s.save(db, "opening", "wall", i)?;
             s.save(db, "comp", "host_wall", i)?;
             s.save(db, "wall_profile", "wall", i)?;
+        }
+        Target::Opening(i) => {
+            if let Some(c) = fill_of(db, i)? {
+                s.save(db, "comp", "id", c)?;
+            }
         }
         Target::Curtain(i) => s.save(db, "curtain_panel", "cw", i)?,
         Target::Slab(i) => s.save(db, "slab_vertex", "slab", i)?,
@@ -578,6 +589,8 @@ struct Remap {
     openings: HashMap<i64, i64>,
     cols: HashMap<i64, i64>,
     beams: HashMap<i64, i64>,
+    /// Copied opening -> copy of the component that fills it.
+    fills: HashMap<i64, i64>,
     /// Elements whose edges carry railings: (table, id).
     hosts: HashMap<(&'static str, i64), i64>,
 }
@@ -755,6 +768,12 @@ pub(crate) fn apply(
             if h.is_some_and(|h| walls.contains(&h)) {
                 continue;
             }
+            // the fill of a selected opening moves with it, once
+            let sql = "SELECT opening FROM opening_comp WHERE comp=?1";
+            let o: Option<i64> = db.query_row(sql, [c], |r| r.get(0)).optional()?;
+            if o.is_some_and(|o| ts.contains(&Target::Opening(o))) {
+                continue;
+            }
         }
         let hosted =
             crate::struct_xf::rides_along(db, t, &ts)? || crate::datum_xf::rides_along(db, t, &ts)?;
@@ -784,6 +803,16 @@ pub(crate) fn apply(
                 }
                 Target::Opening(_) => {
                     map.openings.insert(id0, n);
+                    // linked to the new opening by place when the operation ends
+                    if let Some(c) = fill_of(db, id0)? {
+                        let nc = dup_rows(db, "comp", "id", c, &[])?[0].1;
+                        db.execute(
+                            "INSERT INTO prop(kind,ref,key,value,unit) \
+                             SELECT kind,?2,key,value,unit FROM prop WHERE kind='comp' AND ref=?1",
+                            params![c, nc],
+                        )?;
+                        map.fills.insert(n, nc);
+                    }
                 }
                 Target::Column(_) => {
                     map.cols.insert(id0, n);
@@ -1090,6 +1119,20 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 "UPDATE opening SET along=?2, swing_hinge=(swing_hinge+?3)%2, swing_side=(swing_side+?4)%2 WHERE id=?1",
                 params![id, na, flip_hinge as i64, flip_side as i64],
             )?;
+            // the door stays the exact mirror image: along the wall a mirrored body, across the
+            // wall axis mirrored and half turned
+            let fill = match map.fills.get(&id) {
+                Some(c) => Some(*c),
+                None => fill_of(db, id)?,
+            };
+            if let Some(c) = fill {
+                let turn = if flip_side { std::f64::consts::PI } else { 0.0 };
+                db.execute(
+                    "UPDATE comp SET x=?2, mirror=(mirror+?3)%2, \
+                     rotation=CASE ?3 WHEN 1 THEN ?4-rotation ELSE rotation END WHERE id=?1",
+                    params![c, na + width / 2.0, (flip_hinge || flip_side) as i64, turn],
+                )?;
+            }
         }
         Target::Curtain(id) => {
             let (a, b): (P, P) = db.query_row(
