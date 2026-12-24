@@ -551,7 +551,13 @@ fn beside(c: Option<&SketchCurve>, (o, u): (V2, V2), l: f64) -> bool {
 }
 
 /// Tables that say which hosts an operation edited itself.
-pub(crate) const WATCH: [&str; 5] = ["slab_vertex", "ceiling_vertex", "shaft_vertex", "sketch", "wall"];
+pub(crate) const WATCH: [&str; 4] = ["slab_vertex", "ceiling_vertex", "shaft_vertex", "sketch"];
+
+/// Operations that write no outline of a floor, a ceiling or a shaft, by the start of their name:
+/// nothing is read before them. An operation not named here is looked at.
+const NO_OUTLINE: [&str; 13] = [
+    "anno_", "tag_", "draw_", "drawq_", "sheet_", "view_", "viewport_", "load_", "elec_", "mep_", "hvac_", "rebar_", "wall_opening",
+];
 
 /// An outline as an operation found it, with its links.
 struct Found {
@@ -559,12 +565,14 @@ struct Found {
     links: Vec<LinkedEdge>,
 }
 
-/// What an operation found under edges that do not follow: the outlines of their hosts and the
-/// axis ends of their walls.
+/// What an operation found: the outlines of the hosts with edges that do not follow, and the
+/// axis ends of every linked wall.
 #[derive(Default)]
 pub(crate) struct Before {
     outlines: Vec<(String, i64, Found)>,
     walls: HashMap<i64, (V2, V2)>,
+    /// Not looked at, see [`NO_OUTLINE`].
+    skipped: bool,
 }
 
 /// What an operation wrote, and what it found.
@@ -598,26 +606,23 @@ impl Edits {
 }
 
 /// Outlines of hosts with edges that do not follow (an arc wall, a deleted one, a blocked
-/// outline, a released edge) and the walls of those edges. «Done» of sketch mode finds them itself, see [`on_finish`].
+/// outline, a released edge) and the axes of linked walls. «Done» of sketch mode finds them itself, see [`on_finish`].
 pub(crate) fn before_op(db: &Connection, op: &str) -> Result<Before, Error> {
     let mut out = Before::default();
     if op.ends_with("_sketch") {
         return Ok(out);
     }
-    let links: Vec<(String, i64, i64)> = {
-        let mut st = db.prepare_cached(
-            "SELECT host_kind, host, wall FROM boundary_link WHERE state<>0 ORDER BY host_kind, host",
-        )?;
-        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
-        v
-    };
-    for (kind, id, wall) in links {
-        if let Some(ends) = wall_ends(db, wall)? {
-            out.walls.insert(wall, ends);
-        }
-        if out.outlines.last().is_some_and(|o| o.0 == kind && o.1 == id) {
-            continue;
-        }
+    if NO_OUTLINE.iter().any(|k| op.starts_with(k)) {
+        out.skipped = true;
+        return Ok(out);
+    }
+    let mut st = db.prepare_cached("SELECT id, ax, ay, bx, by FROM wall WHERE id IN (SELECT wall FROM boundary_link)")?;
+    out.walls = st
+        .query_map([], |r| Ok((r.get(0)?, (v2(r.get(1)?, r.get(2)?), v2(r.get(3)?, r.get(4)?)))))?
+        .collect::<Result<_, _>>()?;
+    let mut st = db.prepare_cached("SELECT DISTINCT host_kind, host FROM boundary_link WHERE state<>0 ORDER BY host_kind, host")?;
+    let hosts: Vec<(String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    for (kind, id) in hosts {
         // an unreadable sketch must not refuse an operation that may have nothing to do with it
         if let Ok(sk) = outline_of(db, &kind, id) {
             let links = load(db, &kind, id)?;
@@ -630,6 +635,14 @@ pub(crate) fn before_op(db: &Connection, op: &str) -> Result<Before, Error> {
 fn wall_ends(db: &Connection, wall: i64) -> Result<Option<(V2, V2)>, Error> {
     let sql = "SELECT ax, ay, bx, by FROM wall WHERE id=?1";
     Ok(db.query_row(sql, [wall], |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?)))).optional()?)
+}
+
+/// The wall was moved, turned or mirrored itself. An end dragged by a joined wall stays on the
+/// line of the wall and leaves the other end where it was.
+fn moved_whole(was: (V2, V2), now: (V2, V2)) -> bool {
+    let (d, e) = (was.1 - was.0, now.1 - now.0);
+    let both = (now.0 - was.0).len() > TOL && (now.1 - was.1).len() > TOL;
+    both || d.cross(e).abs() > 1e-9 * d.len() * e.len()
 }
 
 /// Where the straight edge `c` is now if it did not move, or if it went with its wall: moved,
@@ -709,6 +722,9 @@ impl Look<'_> {
         if places.iter().any(|p| shared(Some(p), self.sk.curves.get(k)) > TOL) {
             return (Some(k), !left(k));
         }
+        if self.numbered && self.as_drawn(old, was != k) {
+            return (Some(k), false);
+        }
         // renumbered: another edge in its old place that runs the same way; the opposite side of
         // a floor moved by its own width runs the other way
         let same_way = |i: &usize| {
@@ -724,20 +740,30 @@ impl Look<'_> {
         }
     }
 
+    /// The outline was moved, not drawn anew: the edges keep their numbers (or were `turned`
+    /// round with their links) and lengths, and are not all back on the corners of before.
+    fn as_drawn(&self, old: &Sketch, turned: bool) -> bool {
+        let (was, now) = (&old.curves, &self.sk.curves);
+        let len = |c: &SketchCurve| (c.end() - c.start()).len();
+        was.len() == now.len()
+            && (turned || was.iter().zip(now).all(|(o, n)| (len(o) - len(n)).abs() < TOL))
+            && !now.iter().all(|n| was.iter().any(|o| (o.start() - n.start()).len() < TOL))
+    }
+
     /// The event for the link `e` and the number its edge has now (`None`: there is no such
-    /// edge any more). `taken`: edges that are held by other links; `with_wall`: the operation
-    /// wrote the wall too.
+    /// edge any more). `was`: the axis ends of the wall before; `taken`: edges that are held by
+    /// other links.
     fn seen(
         &self,
         db: &Connection,
         e: &LinkedEdge,
         was: Option<(V2, V2)>,
         taken: &BTreeSet<usize>,
-        with_wall: bool,
     ) -> Result<(Event, Option<usize>), Error> {
         let src = wall_line(db, e.link.wall, e.link.face, e.link.offset)?;
         let now = wall_ends(db, e.link.wall)?;
         let l = now.map_or(0.0, |(a, b)| (b - a).len());
+        let with_wall = was.zip(now).is_some_and(|(w, n)| moved_whole(w, n));
         let k = e.link.edge;
         let stayed = self.before.is_some_and(|(old, _)| shared(old.curves.get(k), self.sk.curves.get(k)) > TOL);
         // beside the wall, not only on its line: a floor moved away along a wall has left it
@@ -816,15 +842,14 @@ fn rematch(db: &Connection, edits: &Edits, mut inv: Inv, kind: &str, id: i64) ->
     }
     let found = edits.before.outlines.iter().find(|o| o.0 == kind && o.1 == id).map(|o| &o.2);
     let look = Look { before: found.map(|f| (&f.sk, &f.links[..])), sk: &sk, numbered, roof: false };
-    let walls = edits.rows.get("wall");
+    debug_assert!(!edits.before.skipped, "an operation of NO_OUTLINE wrote the outline of {kind} {id}");
     let mut taken = BTreeSet::new();
     let mut new = vec![];
     let mut order = links.clone();
     order.sort_by_key(first_free);
     for mut e in order {
         let was = edits.before.walls.get(&e.link.wall).copied();
-        let with_wall = walls.is_some_and(|w| w.contains(&e.link.wall));
-        let (event, at) = look.seen(db, &e, was, &taken, with_wall)?;
+        let (event, at) = look.seen(db, &e, was, &taken)?;
         e.state = next(e.state, event);
         // an edge that is gone leaves its warning at its number, unless that edge is another link's
         e.link.edge = at.unwrap_or(e.link.edge);
@@ -956,7 +981,7 @@ pub(crate) fn on_finish(
     let mut released = 0;
     for mut e in cand {
         let free = e.state == LinkState::Released;
-        let (event, at) = look.seen(db, &e, None, &taken, false)?;
+        let (event, at) = look.seen(db, &e, None, &taken)?;
         e.state = next(e.state, event);
         match at {
             // an edge moved off its wall here is an ordinary edge now

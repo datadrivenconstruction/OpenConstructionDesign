@@ -485,6 +485,44 @@ fn a_floor_moved_with_some_of_its_walls_keeps_those_and_others_still_follow() {
     assert_eq!(ring.iter().filter(|p| (p.0 + 0.1).abs() < 1e-9).count(), 2, "{ring:?}");
 }
 
+#[test]
+fn a_floor_moved_past_a_wall_that_only_gave_an_end_is_released_from_it() {
+    let mut f = fx();
+    // the walls at both sides turn over: their edges are on their lines, but past their ends
+    f.m.move_elements(&[Target::Slab(f.slab), Target::Wall(f.walls[0])], (0.0, 5.0)).unwrap();
+    use LinkState::*;
+    assert_eq!(f.states(), vec![(0, Linked), (1, Released), (2, Released), (3, Released)]);
+    assert!(f.has_corner(0.0, 5.0) && f.has_corner(6.0, 9.0));
+}
+
+#[test]
+fn a_stepped_floor_moved_by_one_step_gives_no_link_to_the_next_step() {
+    let mut f = fx();
+    let c = [(20.0, 0.0), (26.0, 0.0), (26.0, 2.0), (24.0, 2.0), (24.0, 4.0), (22.0, 4.0), (22.0, 6.0), (20.0, 6.0)];
+    let sk = Sketch {
+        curves: (0..8).map(|k| SketchCurve::Line { a: v2(c[k].0, c[k].1), b: v2(c[(k + 1) % 8].0, c[(k + 1) % 8].1) }).collect(),
+    };
+    let w = wall(&mut f.m, f.lv, f.wt, c[3], c[4]);
+    f.m.finish_linked_sketch(f.host(), &sk, &[EdgeLink { edge: 3, wall: w, face: LinkFace::Axis, offset: 0.0 }]).unwrap();
+    f.m.set_wall_bulge(w, 0.2).unwrap();
+    let of_w = |f: &Fx| {
+        let links = f.m.boundary_links(f.host()).unwrap();
+        links.iter().filter(|e| e.link.wall == w).map(|e| (e.link.edge, e.state)).collect::<Vec<_>>()
+    };
+    assert_eq!(of_w(&f), vec![(3, LinkState::Blocked)]);
+    f.m.move_elements(&[Target::Slab(f.slab)], (2.0, -2.0)).unwrap();
+    assert_eq!(of_w(&f), vec![(3, LinkState::Released)]);
+}
+
+#[test]
+fn nothing_is_read_before_an_operation_without_outlines() {
+    let mut f = fx();
+    f.m.set_wall_bulge(f.walls[1], 0.2).unwrap();
+    let read = |op: &str| before_op(&f.m.db, op).map(|b| (b.outlines.len(), b.walls.len(), b.skipped)).unwrap();
+    assert_eq!(read("anno_add"), (0, 0, true));
+    assert_eq!(read("slab_boundary"), (1, 4, false));
+}
+
 /// The room with a corner added on its first edge, before the edge along the second wall.
 const FIVE: [(f64, f64); 5] = [(0.0, 0.0), (3.0, -1.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
 
@@ -846,6 +884,17 @@ fn check(f: &Fx, step: Step, had: (&Sketch, &[LinkedEdge], &HashMap<i64, LinkedE
         let (a, b) = straight(&sk, e.link.edge);
         assert!(near_line(a, (p, u)) && near_line(b, (p, u)), "edge {} is linked but off its wall: {said}", e.link.edge);
     }
+    // a floor that went without a wall is linked to it only where the wall stands
+    if links.iter().all(|e| e.state == LinkState::Linked) && matches!(step.who(), Who::Floor | Who::With(_)) {
+        for (w, e) in now.iter().filter(|(_, e)| e.state == LinkState::Linked) {
+            if matches!(step.who(), Who::With(m) if f.walls[m] == *w) {
+                continue;
+            }
+            let Src::Line(p, u) = wall_line(&f.m.db, *w, e.link.face, e.link.offset).unwrap() else { continue };
+            let (a, b) = wall_ends(&f.m.db, *w).unwrap().unwrap();
+            assert!(beside(sk.curves.get(e.link.edge), (p, u), (b - a).len()), "linked to wall {w} past its end: {said}");
+        }
+    }
     let floor_moves = !matches!(step.who(), Who::Wall(_));
     let after = f.m.boundary_links(f.host()).unwrap();
     for e in links.iter().filter(|e| e.state == LinkState::Released) {
@@ -870,6 +919,9 @@ fn chain(seed: u64) -> (usize, usize) {
     if seed % 3 == 0 {
         // without a sketch, to the outer faces
         f.slab = drawn_floor(&mut f);
+    } else if seed % 5 == 1 {
+        // five corners, one edge off its wall
+        add_corner(&mut f, seed % 2 == 0);
     }
     let mut said = format!("seed {seed}");
     for _ in 0..12 {
