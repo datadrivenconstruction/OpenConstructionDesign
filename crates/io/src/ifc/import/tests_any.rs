@@ -3535,8 +3535,40 @@ fn a_pinned_plain_mesh_accepts_the_same_file_again() {
     let ids = m.meshes(None).unwrap();
     m.pin(&[("mesh", ids[0])]).unwrap();
     let hash = m.content_hash().unwrap();
+    let dump = |m: &Model| -> std::collections::BTreeSet<String> {
+        let db = m.sql();
+        let names: Vec<String> = db
+            .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        let mut all = std::collections::BTreeSet::new();
+        for t in names {
+            let mut st = db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")).unwrap();
+            let n = st.column_count();
+            let cols: Vec<String> = st.column_names().iter().map(ToString::to_string).collect();
+            let mut rows = st.query([]).unwrap();
+            while let Some(r) = rows.next().unwrap() {
+                let v: Vec<String> = (0..n)
+                    .map(|k| format!("{}={:?}", cols[k], r.get::<_, rusqlite::types::Value>(k).unwrap()))
+                    .collect();
+                all.insert(format!("{t}: {}", v.join(" ")));
+            }
+        }
+        all
+    };
+    let before = dump(&m);
     let r = import_ifc(&mut m, src.as_bytes()).unwrap();
     assert_eq!((r.updated, r.unchanged, r.conflicts), (0, 2, 0));
+    let after = dump(&m);
+    for x in before.difference(&after) {
+        eprintln!("PROBE - {x:.600}");
+    }
+    for x in after.difference(&before) {
+        eprintln!("PROBE + {x:.600}");
+    }
     assert_eq!(m.content_hash().unwrap(), hash);
 }
 
