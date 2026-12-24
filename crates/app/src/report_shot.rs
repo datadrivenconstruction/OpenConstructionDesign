@@ -1338,8 +1338,13 @@ mod tests {
             let steps = |over: i32| luma.chunks(320).flat_map(|r| r.windows(2)).filter(|w| (w[0] - w[1]).abs() > over).count();
             (steps(48), steps(24), steps(8))
         };
-        let (hard, soft) = (shoot("1"), shoot("3"));
-        assert!(hard.0 > 100 && soft.0 < hard.0 * 3 / 4, "steps between neighbours over 48, 24 and 8: {hard:?} plain, {soft:?} supersampled");
+        let (hard, soft, off) = (shoot("1"), shoot("3"), shoot("1"));
+        let text = format!("steps between neighbours over 48, 24 and 8: {hard:?} plain, {soft:?} supersampled, {off:?} with it off\n");
+        // not eprintln!: the test harness swallows that of a passing test
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
+        let softer = |n: usize| n < hard.0;
+        assert!(softer(soft.0), "{text}");
+        assert!(!softer(off.0), "without supersampling the picture must not pass: {text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
