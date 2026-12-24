@@ -575,22 +575,23 @@ pub(super) fn runs(
             let pp = c.point3(f.at.0, f.at.1, f.at.2 - elev);
             let pax = c.axis3(pp, None);
             let ppl = c.placement(Some(g.storey_pl), pax);
-            let port = |c: &mut Ctx, tag: &str, key: i64| {
+            // a port is numbered under what nests it: an import keeps the ids in that order
+            let port = |c: &mut Ctx, tag: &str, key: i64, on: (&str, i64)| {
                 c.child(
                     "IFCDISTRIBUTIONPORT",
                     tag,
                     key,
-                    ("mep-run", f.runs[0]),
+                    on,
                     &format!("{i}:{k}"),
                     &[s(NONE), r(ppl), s(NONE), s(".SOURCEANDSINK."), s(&format!(".{}.", port_type(dom))), s(&format!(".{kind}."))],
                 )
             };
-            let mine = port(c, "mep-fit-port", key + k as i64);
+            let mine = port(c, "mep-fit-port", key + k as i64, ("mep-fit", f.runs[0] * 1_000_000 + i as i64));
             own.push(mine);
             match join {
                 Ok(end) => st.joins.push((mine, Ok(end))),
                 // the segment may be on a level not written yet: nested in `finish`
-                Err(run) => st.joins.push((mine, Err((port(c, "mep-mid-port", key + k as i64), run)))),
+                Err(run) => st.joins.push((mine, Err((port(c, "mep-mid-port", key + k as i64, ("mep-run", run)), run)))),
             }
         }
         own_ports(c, "mep-fit-nest", key, ent, &own);
