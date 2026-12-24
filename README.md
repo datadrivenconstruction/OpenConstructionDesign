@@ -1,7 +1,9 @@
 <p align="center">
   <picture>
+    <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark-phone.webp">
+    <source media="(max-width: 700px)" srcset="docs/images/readme/hero-light-phone.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.webp">
-    <img src="docs/images/readme/hero-light.webp" alt="OpenConstructionDesign. Describe it, AI builds it, you press Apply. Free, open-source CAD-BIM editor with IFC in and out, shown with a 3D housing block, a floor plan, building services and an AI draft waiting for Apply" width="100%">
+    <img src="docs/images/readme/hero-light.webp" alt="OpenConstructionDesign. Describe it, AI builds it, you press Apply. Free, open-source CAD-BIM editor, IFC in and out, works offline. The picture shows a steel lattice tower that an AI model built in the editor." width="100%">
   </picture>
 </p>
 
@@ -9,68 +11,57 @@
 
 <p align="center"><b>A free, open-source CAD-BIM editor that you and your AI use with the same tools.</b></p>
 
+<!-- The links touch each other on purpose: the gaps are part of the pictures. -->
+<p align="center"><a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-windows-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-windows-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-windows-dark.svg"><img src="docs/images/readme/btn-windows-light.svg" alt="Download for Windows"></picture></a><a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-macos-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-macos-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-macos-dark.svg"><img src="docs/images/readme/btn-macos-light.svg" alt="Download for macOS (beta)"></picture></a><a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-linux-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-linux-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-linux-dark.svg"><img src="docs/images/readme/btn-linux-light.svg" alt="Download for Linux"></picture></a><br><a href="https://openconstructiondesign.com/demo/"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-browser-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-browser-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-browser-dark.svg"><img src="docs/images/readme/btn-browser-light.svg" alt="Try it in the browser"></picture></a><a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-video-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-video-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-video-dark.svg"><img src="docs/images/readme/btn-video-light.svg" alt="Watch the film"></picture></a></p>
+
 <p align="center">
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="docs/images/readme/btn-windows.svg" alt="Download for Windows" width="200"></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="docs/images/readme/btn-macos.svg" alt="Download for macOS" width="200"></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="docs/images/readme/btn-linux.svg" alt="Download for Linux" width="200"></a>
-  <br>
-  <a href="https://openconstructiondesign.com/demo/"><img src="docs/images/readme/btn-browser.svg" alt="Try it in the browser" width="200"></a>
-  <a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><img src="docs/images/readme/btn-video.svg" alt="Watch the video on YouTube" width="200"></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?label=release&style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?label=release&style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Latest release"></picture></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?label=downloads&style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?label=downloads&style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Downloads"></picture></a>
+  <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/licence-AGPL--3.0-lightgrey?style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/badge/licence-AGPL--3.0-lightgrey?style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Licence: AGPL-3.0"></picture></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/datadrivenconstruction/OpenConstructionDesign/ci.yml?branch=main&label=CI&style=flat-square&labelColor=22272E"><img src="https://img.shields.io/github/actions/workflow/status/datadrivenconstruction/OpenConstructionDesign/ci.yml?branch=main&label=CI&style=flat-square&labelColor=F0F0ED" alt="CI status"></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?style=flat-square&label=release&color=1d4ed8" alt="Latest release"></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases"><img src="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?style=flat-square&color=1d4ed8" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-1d4ed8?style=flat-square" alt="Licence: AGPL-3.0"></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/datadrivenconstruction/OpenConstructionDesign/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
-</p>
-
-<p align="center">
-  <a href="#work-with-your-ai-agent">Work with your AI agent</a> ·
-  <a href="#what-ai-agents-built">What AI agents built</a> ·
-  <a href="#draw-by-hand">Draw by hand</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#formats">Formats</a> ·
-  <a href="#videos">Videos</a> ·
-  <a href="#documentation">Docs</a> ·
+  <a href="#work-with-your-ai-agent">AI agents</a> &nbsp;·&nbsp;
+  <a href="#say-this-get-this">Example</a> &nbsp;·&nbsp;
+  <a href="#draw-by-hand">Draw by hand</a> &nbsp;·&nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#formats">Formats</a> &nbsp;·&nbsp;
+  <a href="#videos">Videos</a> &nbsp;·&nbsp;
+  <a href="#documentation">Docs</a> &nbsp;·&nbsp;
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
 
-<p align="center"><b>You and your AI agent work on one real model.</b></p>
-<!-- MEASURED FACT: one sentence from the final recorded run, with what the time covers. No number before it arrives. -->
-
 ## Work with your AI agent
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/ways-dark-phone.svg">
-    <source media="(max-width: 700px)" srcset="docs/images/readme/ways-light-phone.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/ways-dark.svg">
-    <img src="docs/images/readme/ways-light.svg" alt="Three ways to work with an AI agent: in the editor with a preview and Apply, your own agent through MCP, or Lua scripts that are run and checked. All three work on one .ddc model, which exports IFC, DWG, PDF and XLSX." width="100%">
-  </picture>
-</p>
+There are three ways in, and all of them end in the same editable model. Use the assistant that is
+built into the editor, connect the agent you already have, or let an agent work with nothing but a
+shell.
 
-### In the editor
+<p align="center"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/ways-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/ways-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/ways-dark.svg"><img src="docs/images/readme/ways-light.svg" alt="Three ways to work with an AI agent. In the editor: you type a request, it shows a draft, you press Apply. Your own agent over MCP: you paste one setup, it calls the editor's tools. An agent without MCP: it writes a Lua script, ddc run builds the model, ddc check finds what to repair. All three end in one .ddc model, which exports IFC, DWG, PDF, XLSX, GLB and STEP."></picture></p>
 
-Press **Ctrl+J** and say what you need. The change arrives as a preview, and your model stays as it
-is until you press **Apply**. Apply is one undo step.
+### 1. The assistant in the editor
 
-**1. Describe it.**
+Press **Ctrl+J** and say what you need. The answer is a draft in your model, not a block of text.
 
-<p align="center"><img src="docs/images/readme/story/step-describe.webp" alt="An empty plan with the AI assistant open and the request typed: a small house, four outer walls and one partition" width="720"></p>
+<table>
+<tr><td width="150" valign="top"><b>You type</b></td><td><i>Two-storey house, 120 m², three bedrooms</i></td></tr>
+<tr><td width="150" valign="top"><b>The agent does</b></td><td>Reads the model, plans the change and shows it in green on the plan and in 3D.</td></tr>
+<tr><td width="150" valign="top"><b>You decide</b></td><td><b>Apply</b> or <b>Reject</b>. Apply is one undo step; until then the model stays as it was.</td></tr>
+<tr><td width="150" valign="top"><b>You get</b></td><td>Walls, rooms, doors and quantities you can edit by hand, and IFC, PDF or XLSX files.</td></tr>
+</table>
 
-**2. Check the preview.** The draft is shown in green on the plan. The model is not changed yet.
+<!-- RUN editor: waiting for the recorded run (request, seconds, picture) -->
 
-<p align="center"><img src="docs/images/readme/story/step-preview.webp" alt="Draft preview: five green walls on the plan, the note model unchanged, and the Apply and Reject buttons" width="720"></p>
+Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assistant.md).
 
-**3. Apply, then export.** One undo step. Export IFC, PDF sheets or an XLSX estimate workbook.
+### 2. Your own agent, over MCP
 
-<p align="center"><img src="docs/images/readme/story/step-apply.webp" alt="After Apply: the walls are in the model, the panel reports 5 applied changes with Undo, and the properties show Export to XLSX" width="720"></p>
+Any client that speaks MCP over HTTP can connect. It gets the same catalog as the built-in
+assistant: 220 tools in version 2.1.0, 89 that read the model and 131 that change it.
 
-### Your own agent, through MCP
-
-**Editor open:** turn on **MCP server** in the AI settings and copy the client config it shows. It
-listens on `127.0.0.1:47621` only, with a token you can revoke in one click.
+**With the editor open.** Turn on **MCP server** in the AI settings, copy the setup it shows and
+paste it into your client:
 
 ```json
 { "mcpServers": { "ddc-editor": {
@@ -78,10 +69,63 @@ listens on `127.0.0.1:47621` only, with a token you can revoke in one click.
     "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
-An agent works on a draft and asks you to apply it. `/mcp?tools=core` offers a short list of ten
-tools that reaches all the others. More: [AI assistant](docs/user/ai-assistant.md).
+**Without a window.** One line serves a project to the agent and saves the result as a new file:
 
-**No window:** make four walls with the same tools. Save this as `walls.json`:
+```sh
+ddc tool serve --project house.ddc --out house2.ddc --port 47622 --token-file token.txt
+```
+
+<table>
+<tr><td width="150" valign="top"><b>You type</b></td><td>Your request, in your own client.</td></tr>
+<tr><td width="150" valign="top"><b>The agent does</b></td><td>Finds the tools it needs, creates levels, walls, openings, stairs and sheets, and runs the model checks.</td></tr>
+<tr><td width="150" valign="top"><b>You decide</b></td><td>With the editor open the work arrives as a draft for <b>Apply</b>. Without a window it is saved to <code>--out</code>; your input file is not touched.</td></tr>
+<tr><td width="150" valign="top"><b>Stays local</b></td><td>The server listens on <code>127.0.0.1</code> only. You can revoke a client's token in one click.</td></tr>
+</table>
+
+<!-- RUN mcp: waiting for FACTS.md of the agent-route run (request, client, seconds, picture) -->
+
+### 3. An agent without MCP
+
+Nothing to connect. An agent that can write a file and run a command writes a Lua script, builds
+the model with `ddc run`, reads the findings of `ddc check`, repairs the script and runs it again.
+This is a complete script: a steel portal with bolted end plates.
+
+```lua
+local span, height = 6, 3.6
+local beam = {from = vec3(0, 0, 3.2), to = vec3(span, 0, 3.2), profile = "IPE 300"}
+member{from = beam.from, to = beam.to, profile = beam.profile, role = "beam"}
+
+for _, x in ipairs{0, span} do
+  local column = {from = vec3(x, 0, 0), to = vec3(x, 0, height), profile = "HEA 240", roll = "90 deg"}
+  member{from = column.from, to = column.to, profile = column.profile, roll = column.roll, role = "column"}
+  end_plate_connection{beam = beam, column = column}
+end
+
+audit{}
+```
+
+```console
+$ ddc run --new portal.lua --out portal.ddc
+print: audit: 21 parts, 3 members, 2 free ends, 0 near misses, 0 duplicates, 0 clashes, 0 floating groups
+ok: 21 elements created, saved portal.ddc
+
+$ ddc check portal.ddc
+0 errors, 0 warnings, 0 notes in portal.ddc
+```
+
+<table>
+<tr><td width="150" valign="top"><b>You type</b></td><td>Your request, to any agent with a shell.</td></tr>
+<tr><td width="150" valign="top"><b>The agent does</b></td><td>Writes the script, runs it, reads what the audit and the check report, repairs, runs again.</td></tr>
+<tr><td width="150" valign="top"><b>You get</b></td><td>A <code>.ddc</code> model to open in the editor, and a script you can keep, change and run again.</td></tr>
+</table>
+
+<!-- RUN script: waiting for the recorded run (request, rounds, seconds, picture) -->
+
+<details>
+<summary><b>Single tools from the command line, and Python</b></summary>
+<br>
+
+Every tool of the catalog also runs as one command. Save this as `walls.json`:
 
 ```json
 { "cat": "wall", "level": "Level 1", "title": "Four walls", "items": [
@@ -95,148 +139,24 @@ ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
 ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
 ```
 
-<details>
-<summary><b>More: headless MCP server, Lua, Python</b></summary>
-<br>
-
-```sh
-ddc tool list                                  # every tool of the assistant's catalog
-ddc tool serve --project house.ddc --out house3.ddc --port 47622 --token-file token.txt
-ddc run --new script.lua --out model.ddc       # run a Lua script on an empty project
-```
-
-`ddc tool serve` offers the catalog over MCP until its input closes, then saves the writes to
-`--out`. A `ddc tool` write never overwrites the input. `ddc ai` runs the assistant with your own
-provider, `ddc gen` builds a model from a brief without AI, `ddc --help` lists the rest. The
+`ddc tool list` prints the catalog, `ddc ai` runs the assistant with your own provider, `ddc gen`
+builds a model from a brief without AI, `ddc --help` lists the rest. The
 [Python package](python/README.md) gives scripts the same commands (`pip install ./python` from a
 checkout; [guide](docs/python-api.md)).
 
 </details>
 
-`ddc tool serve` saves when its input closes; nobody presses Apply there.
-
-### Scripts and command line
-
-The agent writes a Lua script, runs it, reads the check findings, repairs the script and runs it
-again. A run writes a new file and leaves its input as it is.
-
-```sh
-ddc run --new script.lua --out model.ddc
-ddc check model.ddc
-```
-
-<!-- WATCH AN AGENT WORK: add "## Watch an agent work", the clip and the measured time line when they exist. -->
-
-## What AI agents built
-
-AI agents wrote these models as Lua scripts, in several rounds of look, criticise and repair. They
-run with ddc 2.1.0.
-
-<!-- Captions and element counts are provisional: they follow the finished model and its picture. -->
-
-### Plant room
-
-<p align="center"><img src="docs/images/readme/show/plant-hero.webp" alt="Plant room" width="100%"></p>
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="docs/images/readme/show/plant-joint.webp" alt="A flanged joint" width="100%"><br><b>A flanged joint</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/plant-cut.webp" alt="Cut open" width="100%"><br><b>Cut open</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/plant-drawing.webp" alt="Plan" width="100%"><br><b>Plan</b></td>
-</tr>
-</table>
-
-Two water-to-water heat pumps, a plate heat exchanger, two buffer vessels, pump sets, headers, valves and supports. 2,849 elements. It is not a finished design.
-
-```sh
-ddc run --new examples/showcase/plant/plant_room.lua --out plant_room.ddc --allow-many
-```
-
-### Gear reducer
-
-<p align="center"><img src="docs/images/readme/show/gearbox-hero.webp" alt="Gear reducer" width="100%"></p>
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="docs/images/readme/show/gearbox-joint.webp" alt="Gear mesh" width="100%"><br><b>Gear mesh</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/gearbox-cut.webp" alt="Opened up" width="100%"><br><b>Opened up</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/gearbox-drawing.webp" alt="Drawing" width="100%"><br><b>Drawing</b></td>
-</tr>
-</table>
-
-Not only buildings: a two-stage helical reducer with involute teeth, stepped shafts, bearings, seals and a split housing. 607 elements. No strength calculation is made or implied.
-
-```sh
-ddc run --new examples/showcase/gearbox/gearbox.lua --out gearbox.ddc
-```
-
-### Office tower
-
-<p align="center"><img src="docs/images/readme/show/tower-hero.webp" alt="Office tower" width="100%"></p>
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="docs/images/readme/show/tower-joint.webp" alt="Curtain wall joint" width="100%"><br><b>Curtain wall joint</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/tower-cut.webp" alt="Typical floor" width="100%"><br><b>Typical floor</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/tower-drawing.webp" alt="Floor plan" width="100%"><br><b>Floor plan</b></td>
-</tr>
-</table>
-
-A 30-storey office tower with a unitised curtain wall. 13,083 solids with its surroundings.
-
-```sh
-ddc run --new examples/showcase/tower/tower.lua --out shell.ddc --allow-many
-ddc run shell.ddc examples/showcase/tower/tower.lua --out tower.ddc --allow-many --param view=site
-```
-
-### Steel hall
-
-<p align="center"><img src="docs/images/readme/show/steel-hero.webp" alt="Steel hall" width="100%"></p>
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="docs/images/readme/show/steel-joint.webp" alt="One truss joint" width="100%"><br><b>One truss joint</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/steel-cut.webp" alt="Column base and foundation" width="100%"><br><b>Column base and foundation</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/steel-drawing.webp" alt="Section" width="100%"><br><b>Section</b></td>
-</tr>
-</table>
-
-Welded and bolted trusses on rolled columns, purlins, bracing and a crane runway. 8,410 elements.
-
-```sh
-ddc run --new examples/showcase/steel/steel_hall.lua --out hall.ddc
-```
-
-### Timber hall
-
-<p align="center"><img src="docs/images/readme/show/timber-hero.webp" alt="Timber hall" width="100%"></p>
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="docs/images/readme/show/timber-joint.webp" alt="One tree joint" width="100%"><br><b>One tree joint</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/timber-cut.webp" alt="The joint taken apart" width="100%"><br><b>The joint taken apart</b></td>
-<td width="33%" valign="top"><img src="docs/images/readme/show/timber-drawing.webp" alt="Section" width="100%"><br><b>Section</b></td>
-</tr>
-</table>
-
-Glued laminated timber: tree columns branching into a coffered roof. 15,289 elements.
-
-```sh
-ddc run --new examples/showcase/timber/timber_hall.lua --out timber.ddc
-```
-
-They show geometry, not checked designs.
+<!-- SHOWCASE: "What AI agents built" goes here, one project after another as its picture set is approved. -->
 
 ## Say this, get this
 
-This comes from the [product film](https://www.youtube.com/watch?v=A9-fgQRr7X8): four AI models were
-each given the same three prompts in an empty project. It was recorded with version 2.0.3.
-The first prompt began:
+From the [product film](https://www.youtube.com/watch?v=A9-fgQRr7X8), recorded with version 2.0.3: four
+AI models each got the same three prompts in an empty project. The first one began:
 
 > Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
 > 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns…
 
-<p align="center"><img src="docs/images/readme/story/eiffel-orbit.webp" alt="Clip from the film: an orbit around the steel Eiffel Tower model built by one of the AI models, then a close view of a base shoe" width="720"></p>
+<p align="center"><img src="docs/images/readme/story/eiffel-orbit.webp" alt="Clip from the film: an orbit around the steel Eiffel Tower model built by one of the AI models, then a close view of a base shoe" width="100%"></p>
 
 <details>
 <summary><b>The full first prompt</b></summary>
@@ -255,36 +175,25 @@ The first prompt began:
 
 </details>
 
-The film also shows a set of 9 drawing sheets for a house that an AI model made.
+In the same film an AI model makes a set of nine drawing sheets for a house.
 
-<p align="center"><img src="docs/images/readme/story/sheet-ai.webp" alt="Frame from the film: part of a drawing sheet with dimensions and room areas, one of nine sheets made by an AI model" width="720"></p>
+<p align="center"><img src="docs/images/readme/story/sheet-ai.webp" alt="Frame from the film: part of a drawing sheet with dimensions and room areas, one of nine sheets made by an AI model" width="100%"></p>
 
 ## Draw by hand
 
-Draw walls, place openings, and the 3D view is already there.
+Everything the agents use is on the ribbon too. Draw walls, place openings, and the 3D view is
+already there.
 
-<p align="center"><img src="docs/images/readme/story/draw-clip.webp" alt="Clip: four walls are drawn on a plan, a door and windows are placed, and the room is shown in 3D" width="720"></p>
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/story/draw-plan.webp" alt="Before: a floor plan with four walls, a door and windows" width="100%"><br><b>You draw the plan</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/story/draw-3d.webp" alt="After: the same walls, door and windows as a 3D model" width="100%"><br><b>You get the 3D model</b></td>
-</tr>
-</table>
+<p align="center"><img src="docs/images/readme/story/draw-clip.webp" alt="Clip: four walls are drawn on a plan, a door and windows are placed, and the room is shown in 3D" width="100%"></p>
 
 ## Who it is for
 
-**Architects.** Plans, sections, sheets and a 3D view from one model.
-[Get started](docs/user/getting-started.md).
-
-**Engineers.** Structure, building services and model checks. Results are preliminary and need your
-review. [User guide](docs/USER_GUIDE.md).
-
-**Builders and estimators.** Quantities, XLSX estimate workbooks and a link to
-[OpenConstructionERP](https://github.com/datadrivenconstruction/OpenConstructionERP) for pricing.
-
-**Developers and agent authors.** A command line, Lua, Python and MCP on the same tools.
-[Agents](#work-with-your-ai-agent).
+<table>
+<tr><td width="190" valign="top"><b>Architects</b></td><td>Plans, sections, sheets and a 3D view from one model. <a href="docs/user/getting-started.md">Get started</a></td></tr>
+<tr><td width="190" valign="top"><b>Engineers</b></td><td>Structure, building services and model checks. <a href="docs/USER_GUIDE.md">User guide</a></td></tr>
+<tr><td width="190" valign="top"><b>Builders and estimators</b></td><td>Quantities, XLSX estimate workbooks and a link to <a href="https://github.com/datadrivenconstruction/OpenConstructionERP">OpenConstructionERP</a> for pricing</td></tr>
+<tr><td width="190" valign="top"><b>Developers and agent authors</b></td><td>A command line, Lua, Python and MCP on the same tools. <a href="#work-with-your-ai-agent">AI agents</a></td></tr>
+</table>
 
 ## Quick start
 
@@ -305,12 +214,12 @@ New to the editor? Read [Getting started](docs/user/getting-started.md).
 | Platform | Files in the release | Notes |
 |---|---|---|
 | **Windows** x64 | `…-windows-x64-setup.exe`, `…-windows-x64.zip` | The zip needs no install: unzip and run `ddc-app.exe`. Primary platform. |
-| **macOS** Apple silicon and Intel (beta) | `.dmg`, `.tar.gz` | Built by CI, not yet tested on a Mac, ad-hoc signed, not notarized. |
+| **macOS** Apple silicon and Intel (beta) | `.dmg`, `.tar.gz` | Built by CI, ad-hoc signed. |
 | **Linux** x64 | `.tar.gz` | Built on Ubuntu 22.04 (glibc 2.35), X11 or Wayland. |
-| **Linux** ARM64 (beta) | `.tar.gz` | Built by CI, not yet tested on ARM hardware. |
-| **Browser** | [online demo](https://openconstructiondesign.com/demo/) | WebAssembly, WebGL2 or WebGPU; touch and small screens are view only. |
+| **Linux** ARM64 (beta) | `.tar.gz` | Built by CI. |
+| **Browser** | [online demo](https://openconstructiondesign.com/demo/) | WebAssembly with WebGL2 or WebGPU. |
 
-- The downloads are not code-signed yet, so the system warns once. Windows: **More info → Run anyway**.
+- The system asks once before the first start. Windows: **More info → Run anyway**.
   macOS: **System Settings → Privacy & Security → Open Anyway**, or
   `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
 - If the window does not open or the view looks broken, start `ddc-app --safe-graphics`.
@@ -367,8 +276,8 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 |---|---|---|
 | `.ddc` project (SQLite) | yes, from every earlier release | yes |
 | IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
-| `.dwg` (R13 and newer) | yes, partial coverage | sheets |
-| `.dxf` | yes, partial coverage | no |
+| `.dwg` (R13 and newer) | yes | sheets |
+| `.dxf` | yes | no |
 | PDF | as an underlay | sheets |
 | SVG | no | sheets |
 | XLSX | yes, parameter round trip | parameters, estimate workbook, COBie |
@@ -385,13 +294,13 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 ## Videos
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><img src="docs/images/readme/v-film.webp" alt="Play on YouTube: AI builds the Eiffel Tower in CAD-BIM" width="720"></a>
+  <a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><img src="docs/images/readme/v-film.webp" alt="Play on YouTube: AI builds the Eiffel Tower in CAD-BIM" width="100%"></a>
   <br><b>Four AI models build the Eiffel Tower</b> · the product film, 2 min 20 s
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=X06cIaroAeI"><img src="docs/images/readme/v-erp-qto.webp" alt="Play on YouTube: quantities, BOQ and estimating in OpenConstructionERP" width="356"></a>
-  <a href="https://www.youtube.com/watch?v=vENnh7bBVVM"><img src="docs/images/readme/v-erp.webp" alt="Play on YouTube: OpenConstructionERP, one building, one source of truth" width="356"></a>
+  <a href="https://www.youtube.com/watch?v=X06cIaroAeI"><img src="docs/images/readme/v-erp-qto.webp" alt="Play on YouTube: quantities, BOQ and estimating in OpenConstructionERP" width="49%"></a>
+  <a href="https://www.youtube.com/watch?v=vENnh7bBVVM"><img src="docs/images/readme/v-erp.webp" alt="Play on YouTube: OpenConstructionERP, one building, one source of truth" width="49%"></a>
   <br><sub>The companion project, OpenConstructionERP: quantities, BOQ and estimating (12 min) · one building, one source of truth (2 min 37 s)</sub>
 </p>
 
