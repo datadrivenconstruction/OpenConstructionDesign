@@ -191,6 +191,8 @@ struct Own {
     on: bool,
     /// Written to the present connection.
     sent: bool,
+    /// Waits for the log to reach `base` before it goes back into the model.
+    held: bool,
 }
 
 /// An ordered row edit.
@@ -307,6 +309,7 @@ impl Peer {
                 delta: d,
                 on: true,
                 sent: false,
+                held: false,
             });
         }
         self.flush();
@@ -357,7 +360,7 @@ impl Peer {
             }
         }
         // dropped by a conflict before it left: reported then, nothing to wait for
-        self.sync.pending.retain(|p| p.on || p.sent);
+        self.sync.pending.retain(|p| p.on || p.sent || p.held);
     }
 
     /// Drops the connection; edits go on being noted.
@@ -412,7 +415,7 @@ impl Peer {
 
     /// Own edits waiting and where the log stands; `seen` is the caller's to fill.
     pub fn resume_state(&self) -> Resume {
-        let pending = self.sync.pending.iter().filter(|p| p.on);
+        let pending = self.sync.pending.iter().filter(|p| p.on || p.held);
         let pending: Vec<_> = pending
             .filter_map(|p| Some((p.local, p.base, encode(&p.delta).ok()?)))
             .collect();
@@ -459,22 +462,36 @@ impl Peer {
             }
         }
         for (local, base, w) in &r.pending {
-            let delta = decode(w);
-            let on = !replay || put(model, &delta);
-            if !on {
-                self.sync.lost.push(Lost::NotShared {
-                    items: items(&delta),
-                    why: String::new(),
-                });
-            }
             self.sync.pending.push(Own {
                 local: *local,
                 base: *base,
                 claims: vec![],
-                delta,
-                on,
+                delta: decode(w),
+                on: !replay,
                 sent: false,
+                held: replay,
             });
+        }
+        self.release(model);
+    }
+
+    /// Puts back the kept edits whose turn has come: an edit goes over the log it was made on,
+    /// which may hold what it edits.
+    pub(super) fn release(&mut self, model: &mut Model) {
+        for p in self
+            .sync
+            .pending
+            .iter_mut()
+            .filter(|p| p.held && p.base <= self.applied)
+        {
+            p.held = false;
+            p.on = put(model, &p.delta);
+            if !p.on {
+                self.sync.lost.push(Lost::NotShared {
+                    items: items(&p.delta),
+                    why: String::new(),
+                });
+            }
         }
     }
 
@@ -497,7 +514,7 @@ impl Peer {
             let clash = theirs.is_some_and(|t| meet(model, p, t))
                 || self.sync.pending[..i]
                     .iter()
-                    .any(|q| !q.on && meet(model, p, &q.delta));
+                    .any(|q| !q.on && !q.held && meet(model, p, &q.delta));
             if clash || !put(model, p) {
                 self.sync.lost.push(Lost::Conflict {
                     by: by.to_string(),
@@ -509,7 +526,8 @@ impl Peer {
     }
 
     /// Applies another's edit under the own pending ones.
-    fn under_own(&mut self, model: &mut Model, by: &str, d: &RowDelta) -> bool {
+    /// `others`: false for an own edit ordered before, which the waiting ones do not rival.
+    fn under_own(&mut self, model: &mut Model, by: &str, d: &RowDelta, others: bool) -> bool {
         self.rewind_own(model);
         let ok = put(model, d);
         if ok {
@@ -517,7 +535,7 @@ impl Peer {
                 self.sync.broken = Some(e.to_string());
             }
         }
-        self.reapply_own(model, by, ok.then_some(d));
+        self.reapply_own(model, by, (ok && others).then_some(d));
         ok
     }
 
@@ -567,7 +585,8 @@ impl Peer {
                     }
                     on && rival.is_none()
                 } else {
-                    rival.is_none() && self.under_own(model, user, &d)
+                    let others = *by != self.sync.id.author;
+                    rival.is_none() && self.under_own(model, user, &d, others)
                 };
                 self.sync.done.insert(
                     seq,

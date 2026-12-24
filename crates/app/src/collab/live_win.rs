@@ -83,6 +83,7 @@ pub fn press_join(a: &mut EditorApp) -> Result<(), String> {
     leave(a);
     a.collab.live.join = JoinForm { open: true, addr: url.clone(), token: token.clone(), user: user.clone(), slot, error: None };
     let live = Live::join_project(&url, &token, &user, &mut a.ed, 0).map_err(|e| reason(&e))?;
+    note_set_aside(a, &live);
     let st = &mut a.collab.live;
     st.live = Some(live);
     st.open = true;
@@ -93,6 +94,15 @@ pub fn press_join(a: &mut EditorApp) -> Result<(), String> {
     }
     a.collab.live.join.open = false;
     Ok(())
+}
+
+/// Names the file holding edits of an earlier session that were not shared.
+fn note_set_aside(a: &mut EditorApp, live: &Live) {
+    if let Some(p) = live.set_aside() {
+        let p = p.display().to_string();
+        let text = crate::tr("live.lost.unshared", &[("items", p.as_str())]);
+        a.sh.toasts.push(Level::Warning, text, None);
+    }
 }
 
 /// The words for the relay's reason.
@@ -120,6 +130,7 @@ fn lost_text(l: &Lost) -> String {
 /// Joins a session; the panel opens.
 pub fn join(a: &mut EditorApp, addr: SocketAddr, token: &str, user: &str, since: u64) -> Result<(), String> {
     let live = Live::join_project(&format!("tcp://{addr}"), token, user, &mut a.ed, since).map_err(|e| reason(&e))?;
+    note_set_aside(a, &live);
     let st = &mut a.collab.live;
     st.live = Some(live);
     st.open = true;

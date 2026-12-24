@@ -159,6 +159,8 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
             Some(_) if since > 0 && (epoch != h.epoch || since > h.log.len() as u64) => return deny("history-lost"),
             Some(_) => {}
             None if project.is_empty() => {}
+            // a log this run never had: its numbers would never be reached
+            None if since > 0 => return deny("history-lost"),
             None if !h.log.is_empty() || role != Role::Editor => return deny("no-session"),
             None => {
                 h.base = Some((project, state));

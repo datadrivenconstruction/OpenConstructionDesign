@@ -44,6 +44,8 @@ pub struct Live {
     keep: Option<PathBuf>,
     /// Edits last written there.
     kept: usize,
+    /// A kept file this session could not take up, moved out of the way.
+    set_aside: Option<PathBuf>,
 }
 
 /// The file holding the edits of `project` that wait for the relay.
@@ -70,7 +72,7 @@ impl Live {
     }
 
     fn over(peer: Peer, user: &str) -> Live {
-        Live { peer, user: user.into(), opening: None, tried: None, keep: None, kept: 0 }
+        Live { peer, user: user.into(), opening: None, tried: None, keep: None, kept: 0, set_aside: None }
     }
 
     /// Joins with the open project: only the same project in the same state is let in, and every
@@ -83,31 +85,63 @@ impl Live {
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH);
         id.tab = now.map_or(0, |d| d.as_nanos()).to_string();
         let keep = path.as_deref().map(waiting_file);
+        let found = keep.as_ref().is_some_and(|k| k.exists());
         let waiting: Option<Resume> = keep
             .as_ref()
             .and_then(|k| std::fs::read(k).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .filter(|r: &Resume| r.url == url);
-        let (mut from, mut replay) = (since, false);
+        // usable: the file holds the edits already, or it is still where the session began
+        let waiting = waiting.filter(|r| id.state == r.seen || id.state == r.state);
+        let mut taken = None;
         if let Some(r) = &waiting {
-            // the file holds them already, or it is still where the session began
-            replay = id.state != r.seen && id.state == r.state;
-            if !replay && id.state != r.seen {
-                return Err("other-state".into());
+            let replay = id.state != r.seen;
+            let mut old = id.clone();
+            (old.state, old.copy, old.author, old.epoch) = (r.state.clone(), r.copy.clone(), r.author.clone(), r.epoch);
+            match Peer::connect_for(url, token, user, if replay { 0 } else { r.applied }, &old) {
+                Ok(p) => taken = Some((p, replay)),
+                // the relay was restarted: its log is gone for good
+                Err(e) if e == "history-lost" => {}
+                Err(e) => return Err(e),
             }
-            from = if replay { 0 } else { r.applied };
-            (id.state, id.copy, id.author, id.epoch) = (r.state.clone(), r.copy.clone(), r.author.clone(), r.epoch);
         }
-        let mut peer = Peer::connect_for(url, token, user, from, &id)?;
-        match &waiting {
-            Some(r) => peer.restore(&mut ed.model, r, replay),
-            None => peer.send_own(&mut ed.model, &[]),
-        }
+        let used = taken.is_some();
+        let mut peer = match taken {
+            Some((mut p, replay)) => {
+                if let Some(r) = &waiting {
+                    p.restore(&mut ed.model, r, replay);
+                }
+                p
+            }
+            None => {
+                let mut p = Peer::connect_for(url, token, user, since, &id)?;
+                p.send_own(&mut ed.model, &[]);
+                p
+            }
+        };
         ed.reload().map_err(|e| e.to_string())?;
+        let mut set_aside = None;
+        let mut keep = keep;
+        // never written over: what it holds was not taken up
+        if found && !used {
+            if let Some(k) = &keep {
+                let to = k.with_extension(format!("live-{}", id.tab));
+                match std::fs::rename(k, &to) {
+                    Ok(()) => set_aside = Some(to),
+                    Err(_) => keep = None,
+                }
+            }
+        }
         let mut live = Live::over(peer, user);
         live.keep = keep;
+        live.set_aside = set_aside;
         live.kept = live.peer.pending_rows();
         Ok(live)
+    }
+
+    /// The kept file of an earlier session that was not taken up.
+    pub fn set_aside(&self) -> Option<&Path> {
+        self.set_aside.as_deref()
     }
 
     /// Writes the waiting edits next to the project, or removes the file when none wait.

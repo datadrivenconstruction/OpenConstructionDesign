@@ -273,3 +273,46 @@ fn a_model_opened_anew_gets_nothing_of_the_others() {
     assert_eq!(ana.broken(), Some("replaced"));
     assert!(walls(&other).is_empty());
 }
+
+#[test]
+fn closed_unsaved_the_kept_edits_go_over_the_log_they_were_made_on() {
+    let relay = relay();
+    let (mut a, lv, ty) = project();
+    let start = a.to_bytes().unwrap();
+    let mut ana = join(&relay, &mut a, "ana").unwrap();
+    let id = a.add_wall(&wall(lv, ty, 0.0)).unwrap();
+    step(&mut ana, &mut a, 1);
+    ana.cut();
+    // edits what the log, not the saved file, holds
+    a.sql()
+        .execute("UPDATE wall SET ay=2.0, \"by\"=2.0 WHERE id=?1", [id])
+        .unwrap();
+    ana.send_own(&mut a, &[]);
+    let kept = ana.resume_state();
+    drop(ana);
+
+    let mut a = Model::from_bytes(&start).unwrap();
+    let mut who = a.live_identity().unwrap();
+    (who.copy, who.tab, who.author, who.epoch) = (
+        kept.copy.clone(),
+        "again".into(),
+        kept.author.clone(),
+        kept.epoch,
+    );
+    let url = format!("tcp://{}", relay.addr);
+    let mut ana = Peer::connect_for(&url, "t", "ana", 0, &who).unwrap();
+    ana.restore(&mut a, &kept, true);
+    step(&mut ana, &mut a, 2);
+    assert!(ana.take_lost().is_empty());
+    assert_eq!(walls(&a), vec![(id, 2000)]);
+}
+
+#[test]
+fn a_restarted_relay_refuses_a_place_in_a_log_it_never_had() {
+    let relay = relay();
+    let (mut a, _, _) = project();
+    let id = a.live_identity().unwrap();
+    let url = format!("tcp://{}", relay.addr);
+    let refused = Peer::connect_for(&url, "t", "ana", 3, &id).err();
+    assert_eq!(refused.as_deref(), Some("history-lost"));
+}
