@@ -73,7 +73,7 @@ impl Rig {
     fn screen(&self, x: f64, y: f64, z: f64) -> egui::Pos2 {
         let rect = self.view.e3.rect.expect("a frame was drawn");
         let wp = WorkPlane::level(self.ed.level, 0.0);
-        let ad = adapter(&self.view.camera, rect, self.ed.elevation, &wp);
+        let ad = adapter(&self.view.camera, rect, crate::scene_origin::SceneOrigin::level(self.ed.elevation), &wp);
         let s = ad
             .project_at(v3(x, y, z + self.ed.elevation))
             .expect("in front of the camera");
@@ -192,7 +192,7 @@ fn ribbon_component_sits_on_the_wall_face_clicked_in_3d() {
     assert!(super::live(&r.ed));
     let half = r.ed.current_type().unwrap().thickness() / 2.0;
     let rect = r.view.e3.rect.unwrap();
-    let eye = adapter(&r.view.camera, rect, 0.0, &WorkPlane::level(r.ed.level, 0.0)).eye;
+    let eye = adapter(&r.view.camera, rect, crate::scene_origin::SceneOrigin::level(0.0), &WorkPlane::level(r.ed.level, 0.0)).eye;
     let side = if eye.y < 0.0 { -1.0 } else { 1.0 };
     let at = r.screen(2.3, side * half, 1.2);
     r.click(at);
@@ -286,7 +286,7 @@ fn move_in_3d_points_on_the_height_of_the_element() {
     assert!(super::points(&r.ed) > 0, "the first point is set");
     // before the second click: a ghost of the beam and the vector with its length at the cursor
     r.frame(vec![egui::Event::PointerMoved(b)]);
-    let (ts, _, vector) = super::ghost(&r.ed, r.ed.elevation, r.view.e3.plan_z).expect("a ghost");
+    let (ts, _, vector) = super::ghost(&r.ed, crate::scene_origin::SceneOrigin::level(r.ed.elevation), r.view.e3.plan_z).expect("a ghost");
     assert_eq!(ts.len(), 1);
     let (va, vb, len) = vector.expect("a move vector");
     assert!((len - 2.0).abs() < 0.35 && (va.z - top).abs() < 1e-3 && (vb.z - top).abs() < 1e-3, "{va:?} {vb:?} {len}");

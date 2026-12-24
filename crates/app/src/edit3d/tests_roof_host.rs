@@ -19,7 +19,7 @@ fn view(ed: &Editor) -> View3dAdapter {
         &cam,
         [0.0, 0.0],
         [1600.0, 1200.0],
-        ed.elevation,
+        crate::scene_origin::SceneOrigin::level(ed.elevation),
         crate::interact::WorkPlane::level(ed.level, ed.elevation),
     )
 }

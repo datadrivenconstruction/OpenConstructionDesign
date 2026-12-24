@@ -66,7 +66,7 @@ fn views(ed: &Editor, around: V2) -> Vec<View> {
                 &cam,
                 [0.0, 0.0],
                 [800.0, 600.0],
-                ed.elevation,
+                crate::scene_origin::SceneOrigin::level(ed.elevation),
                 plane,
             )),
             scale: 100.0,

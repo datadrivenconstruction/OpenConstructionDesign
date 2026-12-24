@@ -780,7 +780,7 @@ pub(crate) fn panel_probe(
                     // on its plate, as the view draws it
                     PanelKind::Box => {
                         let dark = v.dark;
-                        frame(dark).show(ui, |ui| box_panel(&mut v, ui, &scene, 0.0));
+                        frame(dark).show(ui, |ui| box_panel(&mut v, ui, &scene, crate::scene_origin::SceneOrigin::default()));
                     }
                     // in the menu frame the view's drop-down gives it
                     PanelKind::Views => {

@@ -81,7 +81,7 @@ impl Rig {
     pub fn screen(&self, p: [f64; 3]) -> egui::Pos2 {
         let rect = self.view.e3.rect.expect("a frame was drawn");
         let wp = WorkPlane::level(self.ed.level, 0.0);
-        let ad = adapter(&self.view.camera, rect, self.ed.elevation, &wp);
+        let ad = adapter(&self.view.camera, rect, crate::scene_origin::SceneOrigin::level(self.ed.elevation), &wp);
         let s = ad
             .project_at(v3(p[0], p[1], p[2]))
             .expect("in front of the camera");

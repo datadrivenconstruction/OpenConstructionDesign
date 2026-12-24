@@ -358,7 +358,7 @@ fn camera_cuts_and_saved_views_stay_in_the_model_when_the_origin_moves() {
 fn with_the_switch_off_a_far_model_is_shown_in_world_coordinates() {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
-    let wall_type = ed.model.wall_types().unwrap()[0].0;
+    let wall_type = ed.types[0].id;
     let wall = ed
         .model
         .add_wall(&ddc_model::WallSpec {

@@ -45,7 +45,7 @@ fn a_saved_view_is_what_the_3d_view_saves_for_the_same_camera() {
     nav.caps = true;
     nav.style = VisualStyle::XRay;
     let section = ddc_render::Aabb { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(10.0, 6.0, 3.0) };
-    let by_hand = spec_of("Corner", &cam, Some(section), &nav, [], 0.0);
+    let by_hand = spec_of("Corner", &cam, Some(section), &nav, [], ddc_app::scene_origin::SceneOrigin::default());
 
     let got = saved(&ed);
     assert_eq!(got.len(), 1, "{got:?}");

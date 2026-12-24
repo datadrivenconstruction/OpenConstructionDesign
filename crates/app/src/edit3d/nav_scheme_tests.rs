@@ -283,7 +283,7 @@ impl Rig {
         use crate::interact::adapter::ViewAdapter;
         let rect = self.view.e3.rect.expect("a frame was drawn");
         let wp = super::plane::WorkPlane::level(self.ed.level, 0.0);
-        let ad = super::adapter(&self.view.camera, rect, self.ed.elevation, &wp);
+        let ad = super::adapter(&self.view.camera, rect, crate::scene_origin::SceneOrigin::level(self.ed.elevation), &wp);
         let s = ad.project_at(ddc_geom::v3(x, y, z + self.ed.elevation)).expect("in front of the camera");
         egui::pos2(s[0] as f32, s[1] as f32)
     }

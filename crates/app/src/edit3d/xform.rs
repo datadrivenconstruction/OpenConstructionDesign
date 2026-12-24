@@ -777,7 +777,7 @@ pub(crate) mod tests {
         ];
         let n = apply(
             &mut t.m,
-            0.0,
+            crate::scene_origin::SceneOrigin::level(0.0),
             &ts,
             &Xform::Move(Vec3::new(1.0, 0.5, 0.25)),
             false,
@@ -810,7 +810,7 @@ pub(crate) mod tests {
         };
         let n = apply(
             &mut t.m,
-            0.0,
+            crate::scene_origin::SceneOrigin::level(0.0),
             &[Target::new(Cat::Column, c), Target::new(Cat::Beam, b)],
             &x,
             false,
@@ -849,7 +849,7 @@ pub(crate) mod tests {
                 .unwrap();
         assert!(apply(
             &mut t.m,
-            0.0,
+            crate::scene_origin::SceneOrigin::level(0.0),
             &[Target::new(Cat::Wall, w), Target::new(Cat::Beam, b)],
             &tilt,
             false
@@ -866,7 +866,7 @@ pub(crate) mod tests {
         // copy by move: the original stays, and there are now two beams
         apply(
             &mut t.m,
-            0.0,
+            crate::scene_origin::SceneOrigin::level(0.0),
             &[Target::new(Cat::Beam, b)],
             &Xform::Move(Vec3::Y),
             true,
