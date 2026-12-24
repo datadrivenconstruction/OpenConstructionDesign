@@ -119,3 +119,15 @@ fn different_cuts_worked_out_beside_each_other_are_each_taken_once() {
     assert_eq!(n, 0);
     assert_eq!((again.mesh.positions, again.mesh.triangles, again.volume), (b.mesh.positions, b.mesh.triangles, b.volume));
 }
+
+#[test]
+fn a_joined_group_and_a_void_of_the_same_shape_do_not_share_a_result() {
+    let (plate, hole) = ("rect(0, 0, 87mm, 79mm) z(0, 17mm)", "rect(21mm, 23mm, 44mm, 51mm) z(0, 17mm)");
+    let joined = format!("family G\nextrude P {plate}\nextrude H {hole}\ngroup Sheet parts(P, H) subtract\n");
+    let cut = format!("family V\nextrude P {plate}\nextrude H void {hole}\n");
+    let want = (0.087 * 0.079 - 0.023 * 0.028) * 0.017;
+    for text in [&joined, &cut, &joined] {
+        let v = shown(&Family::parse(text).unwrap(), &[], Lod::Fine).volume;
+        assert!((v - want).abs() < 1e-9, "{v} {want}: {text}");
+    }
+}
