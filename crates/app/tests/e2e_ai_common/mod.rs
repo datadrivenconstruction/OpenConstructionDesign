@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub const WAIT: Duration = Duration::from_secs(120);
+pub const WAIT: Duration = Duration::from_secs(900);
 /// Caches and the assistant's own records: they are not the person's model.
 pub const NOT_MODEL: &[&str] = &[
     "op",

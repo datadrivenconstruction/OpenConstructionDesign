@@ -83,6 +83,7 @@ impl MepBuild {
 impl Model {
     /// Writes a planned network: one undo step.
     pub fn mep_build(&mut self, b: &MepBuild) -> Result<Built, Error> {
+        let _s = crate::perf::span("mep.build");
         if b.runs.iter().any(|(r, _)| matches!(r, SysRef::New(i) if *i >= b.systems.len())) {
             return invalid("mep build: system reference out of range");
         }

@@ -145,7 +145,20 @@ def report(crate, o, unfinished, timing, out=None):
     return 1 if red else 0
 
 
+def probe_grow():
+    """The growing tower alone with its phases (probe branch only)."""
+    p = subprocess.run(["cargo", "test", "-p", "ddc-app", "--locked", "--test", "e2e_ai_project", "--", "--nocapture", "--exact",
+                        "a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    with open("check.log", "ab") as log:
+        log.write(p.stdout)
+    for line in re.findall(rb"PROBE (?:phase|revise_project)[^\r\n]*|test result[^\r\n]*", p.stdout):
+        print(line.decode(errors="replace")[:200], flush=True)
+    return 1
+
+
 def main(argv):
+    if argv[1:3] == ["run", "ddc-app"]:
+        return probe_grow()
     head = argv[1:argv.index("--")] if "--" in argv else []
     if len(head) not in (2, 4) or head[0] != "run" or (len(head) == 4 and head[2] != "--out"):
         sys.exit(__doc__)

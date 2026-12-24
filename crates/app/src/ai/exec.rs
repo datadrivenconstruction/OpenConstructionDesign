@@ -791,7 +791,13 @@ fn run_stamped(
     let _s = ddc_model::perf::span("apply.steps");
     // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
     let held = super::storey_lock::before(m, None)?.runs();
+    let rows = |m: &Model| m.sql().query_row("SELECT total_changes()", [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+    let from = rows(m);
     let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src)));
+    let moved = steps.iter().filter(|s| matches!(s, ModelStep::Comp { .. })).count();
+    let inserted: usize = steps.iter().map(|s| if let ModelStep::Comps { specs, .. } = s { specs.len() } else { 0 }).sum();
+    let line = format!("PROBE phase apply.count steps={} comp_moves={moved} comps_added={inserted} rows={} x1", steps.len(), rows(m) - from);
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), (line + "\n").as_bytes());
     r?;
     // no card stands before a tool, a batch or a changed model: the error takes the step back
     super::rel_value::refuse_misfit(m, &torn)

@@ -566,6 +566,7 @@ impl Model {
 
     /// Connections touched by run ends join the run's system.
     fn link_touching(&mut self, run: i64, system: i64) -> Result<(), Error> {
+        let _s = crate::perf::span("add.link_touching");
         let s = read_run(&self.db, run)?;
         let pts = s.pts();
         let ends = [pts[0], pts[pts.len() - 1]];
