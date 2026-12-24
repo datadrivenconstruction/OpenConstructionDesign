@@ -229,6 +229,20 @@ impl Model {
         }))
     }
 
+    /// Whose figure the density of a material is, as the catalog key that words it, and the
+    /// source the user wrote. A material with no stored density takes the program's typical one.
+    pub fn density_origin(&self, name: &str) -> Result<(&'static str, String), Error> {
+        let v = self.material_values(name)?[MatKey::Density as usize].clone();
+        let key = match v.si {
+            _ if v.agent => "materials.mat.value_agent",
+            _ if v.catalogue => "materials.mat.value_catalogue",
+            _ if v.given => "materials.mat.value_own",
+            Some(d) if crate::typical_density_class(name, d).is_none() => "materials.mat.value_unsourced",
+            _ => "materials.mat.value_typical",
+        };
+        Ok((key, v.source))
+    }
+
     /// Sets values that the user gave or confirmed, one undo step for all of them. The same
     /// values with the same sources again change nothing.
     pub fn set_material_values(&mut self, name: &str, set: &[MatSet]) -> Result<(), Error> {

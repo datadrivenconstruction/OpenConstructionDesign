@@ -43,6 +43,17 @@ pub fn model_lang(model: &ddc_model::Model, fallback: &str) -> String {
     }
 }
 
+/// A density with whose figure it is, in the words of the catalog `t` reads.
+pub(crate) fn density_note(m: &ddc_model::Model, name: &str, kg_m3: f64, imperial: bool, t: &dyn Fn(&str) -> String) -> Option<String> {
+    let (key, source) = m.density_origin(name).ok()?;
+    let value = match imperial {
+        true => format!("{:.1} lb/ft3", kg_m3 * 0.062_427_960_6),
+        false => format!("{} {}", kg_m3.round(), t("view_gfx.unit.density")),
+    };
+    let note = t(key).replace("{value}", &value);
+    Some(if source.is_empty() { note } else { format!("{note}: {source}") })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
