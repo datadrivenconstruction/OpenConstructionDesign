@@ -666,7 +666,7 @@ impl Plan {
         // phase of each new element) are not work: counted, they doubled the size of an edit
         let n: usize = rows
             .iter()
-            .filter(|(t, _)| t.as_str() != "steel_conn" && !inert(t))
+            .filter(|(t, _)| t.as_str() != "steel_conn")
             .map(|(_, v)| v.len())
             .sum();
         // a component that cuts its host couples them as a join does
