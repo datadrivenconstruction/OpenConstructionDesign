@@ -407,6 +407,7 @@ fn the_recent_commands_never_lie_on_the_mouse_hint() {
 #[test]
 fn the_mouse_hint_never_lies_on_the_selection_card() {
     use ddc_ui::i18n::Lang;
+    let mut drawn = 0;
     for lang in [Lang::En, Lang::Ru, Lang::De] {
         for (w, h) in [(1280.0, 800.0), (1920.0, 1080.0)] {
             crate::set_ui_lang(lang);
@@ -415,8 +416,9 @@ fn the_mouse_hint_never_lies_on_the_selection_card() {
             a.chrome.start.open = false;
             a.welcome_closed = true;
             a.chrome.onboard.quiet = true;
-            ddc_io::sheets::dset_fixture::build_unmarked_into(&mut a.ed.model, 2).unwrap();
+            let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut a.ed.model, 2).unwrap();
             a.ed.reload().unwrap();
+            a.ed.set_level(made.levels[0]);
             a.plan.fit(&a.ed);
             let ctx = egui::Context::default();
             ddc_ui::theme::install_fonts(&ctx);
@@ -427,10 +429,14 @@ fn the_mouse_hint_never_lies_on_the_selection_card() {
             run(&mut a, &ctx, w, h, 12);
             let card = a.quick.hud.rect.expect("the card of the selection is drawn");
             let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA)));
             if let Some(hint) = hint.flatten() {
+                drawn += 1;
                 assert!(!hint.intersects(card), "{lang:?} {w}x{h}: hint {hint:?} on the card {card:?}");
+                assert!(!bar.is_some_and(|b| hint.intersects(b)), "{lang:?} {w}x{h}: hint {hint:?} on the toolbar {bar:?}");
             }
         }
     }
+    assert!(drawn > 0, "the hint found room in no window");
     crate::set_ui_lang(Lang::En);
 }

@@ -302,11 +302,16 @@ pub fn show(
             let size_id = hint_id.with(("size", text.as_str()));
             let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
             let sel = crate::ui_kit::free_spot::selection(&ctx);
-            // the card of the selection, as drawn last
-            let card = egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.quick.hud"));
-            let card = ctx.memory(|m| m.areas().is_visible(&card).then(|| m.area_rect(card.id)).flatten());
-            // the strip never lies on the selected element or its card: with no free spot it waits
-            if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel, card) {
+            // the toolbar and the card of the selection, as drawn last
+            let cards: Vec<egui::Rect> = [crate::click_edit::BAR_AREA, "ddc.quick.hud"]
+                .into_iter()
+                .filter_map(|name| {
+                    let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new(name));
+                    ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(layer.id)).flatten())
+                })
+                .collect();
+            // the strip never lies on the selected element or what floats by it: with no free spot it waits
+            if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel, &cards) {
                 let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
                     frame(v.dark).show(ui, |ui| {
                         ui.label(text);
@@ -323,7 +328,7 @@ pub fn show(
                 });
             } else {
                 v.nav.hint_waits = true;
-                let why = format!("view {rect:?} size {size:?} bottom {base} panel {box_rect:?} bar {bar_rect:?} sel {sel:?} card {card:?}");
+                let why = format!("view {rect:?} size {size:?} bottom {base} panel {box_rect:?} bar {bar_rect:?} sel {sel:?} cards {cards:?}");
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint_why"), why));
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
             }
@@ -359,7 +364,7 @@ pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
     canvas_bottom - (space::SM + 2.0 * space::XS + control + space::XS)
 }
 
-/// Bottom centre of the navigation hint, clear of the selection and its card: the middle of the view (above
+/// Bottom centre of the navigation hint, clear of the selection, its toolbar and card: the middle of the view (above
 /// the section box panel when they would cross), else beside that panel, along the top, in the
 /// side corners, or just above or below either. None when they leave no spot.
 pub(crate) fn hint_spot(
@@ -369,13 +374,13 @@ pub(crate) fn hint_spot(
     panel: Option<egui::Rect>,
     bar: egui::Rect,
     sel: Option<egui::Rect>,
-    card: Option<egui::Rect>,
+    cards: &[egui::Rect],
 ) -> Option<egui::Pos2> {
     let cx = view.center().x;
     let first = egui::pos2(cx, hint_clear(bottom, cx, size, panel));
     let Some(s) = size else { return Some(first) };
     let plate = |at: egui::Pos2| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), egui::pos2(at.x + s.x / 2.0, at.y));
-    let taken = |p: egui::Rect| sel.is_some_and(|r| p.intersects(r)) || card.is_some_and(|c| p.intersects(c.expand(space::XS * 0.5)));
+    let taken = |p: egui::Rect| sel.is_some_and(|r| p.intersects(r)) || cards.iter().any(|c| p.intersects(c.expand(space::XS * 0.5)));
     if !taken(plate(first)) {
         return Some(first);
     }
@@ -389,7 +394,7 @@ pub(crate) fn hint_spot(
         more.push(egui::pos2(x, view.top() + space::SM + s.y));
         more.push(egui::pos2(x, under_bar));
     }
-    for r in sel.into_iter().chain(card) {
+    for r in sel.into_iter().chain(cards.iter().copied()) {
         for x in [cx, left, right] {
             more.push(egui::pos2(x, r.top() - space::XS));
             more.push(egui::pos2(x, r.bottom() + space::XS + s.y));
@@ -945,13 +950,13 @@ mod tests {
                 let high = Rect::from_min_size(view.min + vec2(22.0, 50.0), vec2(430.0, 40.0));
                 let sel = Rect::from_min_max(pos2(view.left() + 100.0, view.top() + 150.0), pos2(view.right() - 100.0, view.bottom()));
                 for (sel, card) in [(None, low), (Some(sel), high)] {
-                    if let Some(at) = super::hint_spot(view, Some(size), bottom, None, bar, sel, Some(card)) {
+                    if let Some(at) = super::hint_spot(view, Some(size), bottom, None, bar, sel, &[card]) {
                         let p = plate(at);
                         assert!(!p.intersects(card), "{view:?} {size:?}: hint {p:?} on the card {card:?}");
                         assert!(!sel.is_some_and(|s| p.intersects(s)), "{view:?} {size:?}: hint {p:?} on the selection");
                     }
                 }
-                let moved = super::hint_spot(view, Some(size), bottom, None, bar, None, Some(low));
+                let moved = super::hint_spot(view, Some(size), bottom, None, bar, None, &[low]);
                 assert!(moved.is_some(), "{view:?} {size:?}: there is room above the card");
             }
         }
