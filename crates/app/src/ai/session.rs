@@ -1806,6 +1806,11 @@ impl Core {
             }
             _ => None,
         };
+        #[cfg(test)]
+        super::tool_progress::run_before_end(&tok, &ctl);
+        // a person's Cancel counts until the call has ended, heard by the work or not
+        let asked = cx.cancel.is_cancelled() || ctl.asked();
+        let stopped = stopped || (was.is_some() && asked);
         if let Some(b) = boxed {
             b.stop();
         }
@@ -1815,7 +1820,7 @@ impl Core {
             if let Some(was) = was {
                 self.restore_draft(was);
             }
-            return if cx.cancel.is_cancelled() {
+            return if asked {
                 CmdError::new(ErrorCode::Cancelled, "cancelled").outcome()
             } else {
                 CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome()
