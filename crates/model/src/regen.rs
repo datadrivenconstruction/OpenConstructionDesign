@@ -488,7 +488,15 @@ fn full_is_cheaper(db: &Connection, rows: &HashMap<String, HashSet<i64>>, n: usi
     if rows.get("opening").is_some_and(|v| v.len() > SMALL_ROWS) {
         return Ok(true);
     }
-    let all: i64 = db.query_row("SELECT count(*) FROM element WHERE alive=1", [], |r| r.get(0))?;
+    // `element` holds only the parametric elements: each kind has its own table
+    let all: i64 = db.query_row(
+        "SELECT (SELECT count(*) FROM wall)+(SELECT count(*) FROM opening)+(SELECT count(*) FROM col)
+            +(SELECT count(*) FROM beam)+(SELECT count(*) FROM slab)+(SELECT count(*) FROM room)
+            +(SELECT count(*) FROM comp)+(SELECT count(*) FROM roof)+(SELECT count(*) FROM stair)
+            +(SELECT count(*) FROM railing)+(SELECT count(*) FROM shaft)",
+        [],
+        |r| r.get(0),
+    )?;
     Ok(2 * n as i64 > all)
 }
 
