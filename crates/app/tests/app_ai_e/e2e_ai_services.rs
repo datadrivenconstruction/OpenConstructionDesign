@@ -833,3 +833,28 @@ fn every_air_terminal_of_the_office_is_joined() {
     }
     assert!(grilles >= 60, "{grilles} grilles");
 }
+
+/// Probe: the same layouts with the sizing as it was and as it is, in turns on one machine. It
+/// always ends red, so that its numbers are kept.
+#[test]
+fn zz_probe_sizing_time_before_and_after() {
+    let mut out = vec![];
+    for (name, turns) in [("office5", 2), ("school", 1)] {
+        for turn in 0..turns {
+            // the second turn runs the other way round, so neither side always comes first
+            for four in [turn == 0, turn != 0] {
+                let mut ed = build(name);
+                if four {
+                    std::env::set_var("DDC_PROBE_FOUR", "1");
+                }
+                let t = Instant::now();
+                let (_ses, _p) = draft(&mut ed, tool("layout_services", json!({"title": "Building services"})));
+                let took = t.elapsed().as_secs_f64();
+                std::env::remove_var("DDC_PROBE_FOUR");
+                out.push(format!("{name} {} {took:.1} s", if four { "before" } else { "after" }));
+                println!("SIZING-TIME {}", out.last().unwrap());
+            }
+        }
+    }
+    panic!("SIZING-TIME {out:?}");
+}

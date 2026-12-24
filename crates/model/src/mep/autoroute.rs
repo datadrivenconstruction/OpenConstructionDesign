@@ -539,11 +539,16 @@ const SIZING_ROUNDS: u32 = 8;
 /// From this plan on every circuit gets the room of one step more, not only those that outgrew it.
 const AHEAD_FROM: u32 = 3;
 
+/// Probe only: the sizing as it was, four rounds and no step ahead.
+fn four() -> bool {
+    std::env::var_os("DDC_PROBE_FOUR").is_some()
+}
+
 /// The plan of the last sizing round: `plan` tells whether its cables outgrew their carriers and
 /// wants one more. A round that meets the end of the time leaves the plan before it whole.
 fn settle<T>(mut plan: impl FnMut(u32) -> Result<(T, bool), Error>) -> Result<T, Error> {
     let (mut best, mut grown) = plan(1)?;
-    for round in 2..=SIZING_ROUNDS {
+    for round in 2..=(if four() { 4 } else { SIZING_ROUNDS }) {
         if !grown {
             break;
         }
@@ -570,7 +575,7 @@ fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, se
         let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) else { continue };
         let now = carrier::cable_area(c.cable, c.poles);
         let outgrown = now > *a + 1e-6;
-        if outgrown || round >= AHEAD_FROM {
+        if outgrown || (round >= AHEAD_FROM && !four()) {
             let next = sections.iter().find(|x| **x > c.cable + 1e-9).map(|x| carrier::cable_area(*x, c.poles));
             let alike = |n: &f64| carrier::carrier(*n).domain == carrier::carrier(now).domain;
             *a = a.max(next.filter(alike).unwrap_or(now));
