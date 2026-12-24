@@ -48,9 +48,9 @@ fn drilled_holes_leave_as_cylinders_with_true_circles() {
     let blind = format!("{BOX}\nextrude Hole circle(30mm, 30mm, 5mm) z(8mm, 21mm) void cuts(Box)");
     analytic(&blind, V - PI * 0.005 * 0.005 * 0.012, [7, 2, 0, 0]);
     // across the body, into a side face
-    let cross = format!("{BOX}\nextrude Hole circle(30mm, 10mm, 4mm) x(-1mm, 101mm) void cuts(Box)");
+    let cross = format!("{BOX}\nextrude Hole circle(30mm, 10mm, 4mm) dir(x) z(-1mm, 101mm) void cuts(Box)");
     analytic(&cross, V - PI * 0.004 * 0.004 * 0.1, [6, 2, 0, 0]);
-    let along_y = format!("{BOX}\nextrude Hole circle(30mm, 10mm, 4mm) y(-1mm, 61mm) void cuts(Box)");
+    let along_y = format!("{BOX}\nextrude Hole circle(30mm, 10mm, 4mm) dir(y) z(-1mm, 61mm) void cuts(Box)");
     analytic(&along_y, V - PI * 0.004 * 0.004 * 0.06, [6, 2, 0, 0]);
     // a pattern of them
     let two = format!("{BOX}\nextrude Hole circle(20mm, 30mm, 5mm) z(-1mm, 21mm) void cuts(Box) array(3, 30mm, 0, 0)");
@@ -92,7 +92,7 @@ fn what_has_no_exact_form_is_faceted_and_says_so() {
         format!("{BOX}\nextrude Notch rect(-5mm, 20mm, 10mm, 40mm) z(-1mm, 21mm) void cuts(Box)"),
         format!("{BOX}\nextrude A circle(30mm, 30mm, 5mm) z(-1mm, 21mm) void cuts(Box)\nextrude B circle(36mm, 30mm, 5mm) z(-1mm, 21mm) void cuts(Box)"),
         format!("{BOX}\nextrude A circle(3mm, 30mm, 5mm) z(-1mm, 21mm) void cuts(Box)"),
-        format!("{BOX}\nextrude A circle(30mm, 30mm, 5mm) z(-1mm, 21mm) void cuts(Box)\nextrude B circle(30mm, 10mm, 4mm) x(-1mm, 101mm) void cuts(Box)"),
+        format!("{BOX}\nextrude A circle(30mm, 30mm, 5mm) z(-1mm, 21mm) void cuts(Box)\nextrude B circle(30mm, 10mm, 4mm) dir(x) z(-1mm, 101mm) void cuts(Box)"),
         "extrude Soft rect(0, 0, 100mm, 60mm) z(0, 20mm) round(3mm)".to_string(),
     ] {
         let (doc, notes, step) = export(&body);

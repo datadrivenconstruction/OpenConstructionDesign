@@ -9,7 +9,7 @@
 use ddc_geom::component::{Drilled, Family, Lod};
 use ddc_geom::math::V3;
 use ddc_geom::mesh::Mesh;
-use crate::exact::{build, drill, Ax3, Doc, Node, Part, Surface};
+use crate::exact::{build, drill, Ax3, Doc, Face, Node, Part, Surface};
 use crate::gltf::Scene;
 use crate::meshx::Units;
 use crate::step::write::{Schema, WriteOptions};
@@ -128,6 +128,11 @@ pub fn glb(f: &Family, ty: Option<&str>) -> Result<Vec<u8>, String> {
     crate::gltf::write_glb(&g)
 }
 
+/// Chord sag of the fine mesh on a round surface of radius `r`: never under 32 facets a turn.
+fn chord_sag(r: f64) -> f64 {
+    r * (1.0 - (std::f64::consts::PI / 32.0).cos())
+}
+
 /// Chord sag the fine mesh may have against the curved faces of `b`, m.
 fn sag(b: &crate::exact::Body) -> f64 {
     let r = b.faces.iter().map(|f| match &f.surface {
@@ -135,24 +140,24 @@ fn sag(b: &crate::exact::Body) -> f64 {
         Surface::Torus { major, minor, .. } => major + minor,
         _ => 0.0,
     });
-    r.fold(0.0, f64::max) * (1.0 - (std::f64::consts::PI / 32.0).cos())
+    chord_sag(r.fold(0.0, f64::max))
 }
 
 /// The volume between the facets of `mesh` and the curved faces of `b` they stand for, m3:
 /// signed (what to add to the mesh volume) and unsigned (how much was approximated).
 fn facet_deficit(b: &crate::exact::Body, mesh: &Mesh) -> (f64, f64) {
-    // from `p` to the nearest point of a curved surface
-    let to = |p: V3, s: &Surface| -> Option<V3> {
+    // from `p` to the nearest point of a curved surface, and the radius of the surface there
+    let to = |p: V3, s: &Surface| -> Option<(V3, f64)> {
         match s {
             Surface::Cylinder { ax, r } | Surface::Cone { ax, r, .. } => {
                 let q = ax.local(p);
                 let grow = if let Surface::Cone { semi, .. } = s { q.z * semi.tan() } else { 0.0 };
                 let rho = q.x.hypot(q.y);
-                (rho > 1e-12).then(|| ax.at(q.x / rho * (r + grow), q.y / rho * (r + grow), q.z) - p)
+                (rho > 1e-12).then(|| (ax.at(q.x / rho * (r + grow), q.y / rho * (r + grow), q.z) - p, r + grow))
             }
             Surface::Sphere { ax, r } => {
                 let d = p - ax.o;
-                (d.len() > 1e-12).then(|| d * (r / d.len()) - d)
+                (d.len() > 1e-12).then(|| (d * (r / d.len()) - d, *r))
             }
             Surface::Torus { ax, major, minor } => {
                 let q = ax.local(p);
@@ -162,7 +167,7 @@ fn facet_deficit(b: &crate::exact::Body, mesh: &Mesh) -> (f64, f64) {
                 }
                 let core = ax.at(q.x / rho * major, q.y / rho * major, 0.0);
                 let d = p - core;
-                (d.len() > 1e-12).then(|| d * (minor / d.len()) - d)
+                (d.len() > 1e-12).then(|| (d * (minor / d.len()) - d, major + minor))
             }
             _ => None,
         }
@@ -178,13 +183,16 @@ fn facet_deficit(b: &crate::exact::Body, mesh: &Mesh) -> (f64, f64) {
         }
         let [a, b2, c] = t;
         let n = (b2 - a).cross(c - a);
-        let Some(f) = b.faces.iter().find(|f| t.iter().all(|p| to(*p, &f.surface).is_some_and(|d| d.len() < 1e-6))) else {
+        // a boolean splits facets, so a vertex may lie on a chord, up to the sag inside the surface
+        let off = |p: V3, s: &Surface| to(p, s).and_then(|(d, r)| (d.len() <= chord_sag(r.abs()) + 1e-6).then(|| d.len()));
+        let near = |f: &Face| t.iter().try_fold(0.0, |m: f64, p| off(*p, &f.surface).map(|d| m.max(d)));
+        let Some((_, f)) = b.faces.iter().filter_map(|f| near(f).map(|d| (d, f))).min_by(|x, y| x.0.total_cmp(&y.0)) else {
             continue;
         };
         // the edge midpoints integrate the quadratic gap between chord and arc
         let gap: f64 = [(a + b2) * 0.5, (b2 + c) * 0.5, (c + a) * 0.5]
             .iter()
-            .filter_map(|m| to(*m, &f.surface).map(|d| d.dot(n)))
+            .filter_map(|m| to(*m, &f.surface).map(|(d, _)| d.dot(n)))
             .sum::<f64>()
             / 6.0;
         signed += gap;
