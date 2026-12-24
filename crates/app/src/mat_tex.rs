@@ -345,7 +345,7 @@ fn painted_key(key: String, colour: Option<u32>) -> String {
 }
 
 fn paint_of(key: &str) -> Option<[u8; 3]> {
-    let c = u32::from_str_radix(key.rsplit_once("|set")?.1, 16).ok()?;
+    let c = u32::from_str_radix(key.rsplit_once("|off")?.1, 16).ok()?;
     Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
 }
 
@@ -673,7 +673,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     }
     // a railing's plain tag is already a colour and carries no layer
     for (table, id, material) in &elems {
-        if let (true, Some(c)) = (table == "railing", set_colour(&ed.model, material)) {
+        if let (true, Some(c)) = (table.is_empty(), set_colour(&ed.model, material)) {
             elem_rgb.insert(("railing", *id), ([(c >> 16) as u8, (c >> 8) as u8, c as u8], false));
         }
     }
