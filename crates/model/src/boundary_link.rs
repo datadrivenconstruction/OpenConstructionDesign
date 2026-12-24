@@ -9,6 +9,8 @@
 //! changed the walls, so the host follows in the same undo step. Rooms are bounded by walls
 //! directly and follow without links.
 
+use std::collections::BTreeSet;
+
 use ddc_geom::math::{v2, V2};
 use ddc_geom::sketch::{Sketch, SketchCurve};
 use rusqlite::types::Value;
@@ -80,6 +82,8 @@ pub enum LinkState {
     SourceLost,
     /// The edge cannot follow (arc wall, no thickness for a face, invalid outline).
     Blocked,
+    /// The outline was edited off the wall: the edge stays where it was put and no longer follows.
+    Released,
 }
 
 impl LinkState {
@@ -88,12 +92,14 @@ impl LinkState {
             LinkState::Linked => 0,
             LinkState::SourceLost => 1,
             LinkState::Blocked => 2,
+            LinkState::Released => 3,
         }
     }
     fn from_code(c: i64) -> Self {
         match c {
             1 => LinkState::SourceLost,
             2 => LinkState::Blocked,
+            3 => LinkState::Released,
             _ => LinkState::Linked,
         }
     }
@@ -305,7 +311,33 @@ fn write_links(db: &Connection, kind: &str, id: i64, es: &[LinkedEdge]) -> Resul
     Ok(())
 }
 
+/// The host's sketch; a host linked without one (drawn along walls) reads as its outline now, so
+/// vertex edits and moves of the host are never undone by an older copy.
 fn sketch_text_of(db: &Connection, kind: &str, id: i64) -> Result<Option<String>, Error> {
+    if let Some(t) = stored_sketch(db, kind, id)? {
+        return Ok(Some(t));
+    }
+    if load(db, kind, id)?.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(sketch_text(&outline_sketch(db, kind, id)?)))
+}
+
+fn outline_sketch(db: &Connection, kind: &str, id: i64) -> Result<Sketch, Error> {
+    let Some(&(_, table, owner, ring)) = host_of(kind) else { return Ok(Sketch { curves: vec![] }) };
+    let pts: Vec<(i64, V2)> = {
+        let mut st = db.prepare(&format!("SELECT {ring}, x, y FROM {table} WHERE {owner}=?1 ORDER BY 1, idx"))?;
+        let v = st.query_map([id], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?))))?.collect::<Result<_, _>>()?;
+        v
+    };
+    let mut curves = vec![];
+    for r in pts.chunk_by(|a, b| a.0 == b.0) {
+        curves.extend((0..r.len()).map(|k| SketchCurve::Line { a: r[k].1, b: r[(k + 1) % r.len()].1 }));
+    }
+    Ok(Sketch { curves })
+}
+
+fn stored_sketch(db: &Connection, kind: &str, id: i64) -> Result<Option<String>, Error> {
     Ok(db
         .query_row(
             "SELECT data FROM sketch WHERE host_kind=?1 AND host=?2",
@@ -387,13 +419,13 @@ fn write_outline(
             }
         }
     }
-    let old_text = sketch_text(old);
-    *inv = std::mem::take(inv)
-        .sql(
+    if stored_sketch(db, kind, id)?.is_some() {
+        *inv = std::mem::take(inv).sql(
             "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES (?1, ?2, ?3)",
-            vec![kind.to_string().into(), id.into(), old_text.into()],
-        )
-        .restore(db, table, owner, id)?;
+            vec![kind.to_string().into(), id.into(), sketch_text(old).into()],
+        );
+    }
+    *inv = std::mem::take(inv).restore(db, table, owner, id)?;
     db.execute(
         "UPDATE sketch SET data=?3 WHERE host_kind=?1 AND host=?2",
         params![kind, id, sketch_text(new)],
@@ -423,6 +455,10 @@ fn refresh(db: &Connection, inv: Inv, kind: &str, id: i64) -> Result<Inv, Error>
     let mut states = vec![];
     for e in &links {
         let l = e.link;
+        if e.state == LinkState::Released {
+            states.push(LinkState::Released);
+            continue;
+        }
         let line_edge = matches!(sk.curves.get(l.edge), Some(SketchCurve::Line { .. }));
         let st = match wall_line(db, l.wall, l.face, l.offset)? {
             Src::Gone => LinkState::SourceLost,
@@ -461,11 +497,111 @@ fn refresh(db: &Connection, inv: Inv, kind: &str, id: i64) -> Result<Inv, Error>
     Ok(mine.then(inv))
 }
 
+fn on(c: Option<&SketchCurve>, line: (V2, V2)) -> bool {
+    matches!(c, Some(&SketchCurve::Line { a, b }) if on_line(a, line) && on_line(b, line))
+}
+
+/// An outline was edited without its walls (a vertex dragged, added or removed, the host moved
+/// alone): each linked edge is found again on its wall's line, or the link is released.
+fn rematch(db: &Connection, t: &Touch, mut inv: Inv, kind: &str, id: i64) -> Result<Inv, Error> {
+    let links = load(db, kind, id)?;
+    let outline = outline_sketch(db, kind, id)?;
+    if links.is_empty() || outline.curves.is_empty() {
+        return Ok(inv);
+    }
+    let mut sk = outline.clone();
+    if let Some(text) = stored_sketch(db, kind, id)? {
+        let stored = parse_sketch(&text)?;
+        // a sketch with curves is tessellated in the host: nothing to compare it with
+        if !stored.curves.iter().all(|c| matches!(c, SketchCurve::Line { .. })) {
+            return Ok(inv);
+        }
+        let in_step = stored.curves.len() == outline.curves.len()
+            && stored.curves.iter().all(|c| outline.curves.iter().any(|o| (o.start() - c.start()).len() < TOL));
+        if in_step {
+            sk = stored;
+        } else if t.touched(&["sketch"]) {
+            return Ok(inv);
+        } else {
+            inv = inv.sql(
+                "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES (?1, ?2, ?3)",
+                vec![kind.to_string().into(), id.into(), text.into()],
+            );
+            db.execute(
+                "UPDATE sketch SET data=?3 WHERE host_kind=?1 AND host=?2",
+                params![kind, id, sketch_text(&outline)],
+            )?;
+        }
+    }
+    let mut taken = BTreeSet::new();
+    let mut new = vec![];
+    let mut rest = vec![];
+    for e in &links {
+        let line = match wall_line(db, e.link.wall, e.link.face, e.link.offset)? {
+            Src::Line(p, u) if e.state == LinkState::Linked => (p, u),
+            _ => {
+                rest.push(*e);
+                continue;
+            }
+        };
+        let free = |k: &usize| !taken.contains(k) && on(sk.curves.get(*k), line);
+        let found = Some(e.link.edge).filter(free).or_else(|| (0..sk.curves.len()).find(free));
+        match found {
+            Some(k) => {
+                taken.insert(k);
+                new.push(LinkedEdge { link: EdgeLink { edge: k, ..e.link }, ..*e });
+            }
+            None => rest.push(LinkedEdge { state: LinkState::Released, ..*e }),
+        }
+    }
+    for mut e in rest {
+        while !taken.insert(e.link.edge) {
+            e.link.edge += 1;
+        }
+        new.push(e);
+    }
+    let same = new.iter().all(|n| links.iter().any(|e| e.link.edge == n.link.edge && e.link.wall == n.link.wall && e.state == n.state));
+    if !same {
+        inv = snapshot(db, inv, kind, id)?;
+        write_links(db, kind, id, &new)?;
+    }
+    Ok(inv)
+}
+
+/// A mirrored ring is written backwards: the links of a host without a sketch follow their edges.
+pub(crate) fn reverse_edges(db: &Connection, mut inv: Inv, kind: &str, id: i64, rings: &[usize]) -> Result<Inv, Error> {
+    ensure(db)?;
+    let links = load(db, kind, id)?;
+    if links.is_empty() || stored_sketch(db, kind, id)?.is_some() {
+        return Ok(inv);
+    }
+    let new: Vec<LinkedEdge> = links
+        .iter()
+        .map(|e| {
+            let mut first = 0;
+            let mut e = *e;
+            for &n in rings {
+                if e.link.edge < first + n {
+                    // edge k runs v[k] -> v[k+1]; backwards it starts at n-2-k
+                    e.link.edge = first + (2 * n - 2 - (e.link.edge - first)) % n;
+                    break;
+                }
+                first += n;
+            }
+            e
+        })
+        .collect();
+    inv = snapshot(db, inv, kind, id)?;
+    write_links(db, kind, id, &new)?;
+    Ok(inv)
+}
+
 /// Pass of `Model::op`: walls (or their types) changed, or a host was deleted. Linked edges
 /// follow their walls; links of deleted hosts go. Same transaction, so the same undo step.
 pub(crate) fn after_op(db: &Connection, t: &Touch, inv: Inv) -> Result<Inv, Error> {
     let walls = t.touched(&["wall", "wall_type_layer"]);
-    if !walls && !t.deleted(&["slab", "roof", "ceiling", "shaft"]) {
+    let edited = !walls && t.touched(&["slab_vertex", "ceiling_vertex", "shaft_vertex"]);
+    if !walls && !edited && !t.deleted(&["slab", "roof", "ceiling", "shaft"]) {
         return Ok(inv);
     }
     let n: i64 = db.query_row("SELECT count(*) FROM boundary_link", [], |r| r.get(0))?;
@@ -485,6 +621,16 @@ pub(crate) fn after_op(db: &Connection, t: &Touch, inv: Inv) -> Result<Inv, Erro
         for h in gone {
             mine = snapshot(db, mine, kind, h)?;
             write_links(db, kind, h, &[])?;
+        }
+    }
+    if edited {
+        let hosts: Vec<(String, i64)> = {
+            let mut st = db.prepare("SELECT DISTINCT host_kind, host FROM boundary_link WHERE host_kind<>'roof'")?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        for (kind, h) in hosts {
+            mine = rematch(db, t, mine, &kind, h)?;
         }
     }
     if walls {
@@ -621,6 +767,109 @@ impl Model {
         links: &[EdgeLink],
     ) -> Result<usize, Error> {
         self.finish_sketch_links(host, sk, links, &[])
+    }
+
+    /// An outline drawn along walls follows them as one picked from them does: each straight edge
+    /// lying on the axis or a face of a wall of the host's storey or the one below, and covered
+    /// by it, is linked. A host with a sketch of its own is left as it is. Returns the links made.
+    pub fn link_edges_on_walls(&mut self, host: SketchHost) -> Result<usize, Error> {
+        let (kind, id) = sketch_host(host)?;
+        ensure(&self.db)?;
+        // floors and ceilings only: a roof's edges carry slopes a bound outline would not keep.
+        // A sketch of its own is the person's
+        if !matches!(kind, "slab" | "ceiling") || sketch_text_of(&self.db, kind, id)?.is_some() {
+            return Ok(0);
+        }
+        let z: f64 = self.db.query_row(
+            &format!("SELECT l.elevation FROM {kind} h JOIN level l ON l.id=h.level WHERE h.id=?1"),
+            [id],
+            |r| r.get(0),
+        )?;
+        let sk = outline_sketch(&self.db, kind, id)?;
+        // walls standing on the host first for a floor, walls carrying it first for what is above
+        let walls: Vec<i64> = {
+            let below: Option<f64> =
+                self.db.query_row("SELECT MAX(elevation) FROM level WHERE elevation<?1", [z - TOL], |r| r.get(0))?;
+            let (first, then) = match kind {
+                "slab" => (Some(z), below),
+                _ => (below, Some(z)),
+            };
+            let mut st = self.db.prepare(
+                "SELECT w.id FROM wall w JOIN level l ON l.id=w.level WHERE ABS(l.elevation-?1)<=1e-6 ORDER BY w.id",
+            )?;
+            let table = |t: &str| {
+                self.db.query_row("SELECT count(*) FROM sqlite_master WHERE name=?1", [t], |r| r.get::<_, i64>(0)).map(|n| n > 0)
+            };
+            let (options, phases) = (table("option_member")?, table("elem_phase")?);
+            let mut v = vec![];
+            for e in [first, then].into_iter().flatten() {
+                for w in st.query_map([e], |r| r.get(0))? {
+                    let w: i64 = w?;
+                    // a wall of another design option or a demolished one is not what the outline stands on
+                    let option = |k: &str, r: i64| -> Result<Option<i64>, Error> {
+                        if !options {
+                            return Ok(None);
+                        }
+                        let sql = "SELECT option_id FROM option_member WHERE kind=?1 AND ref=?2";
+                        Ok(self.db.query_row(sql, params![k, r], |x| x.get(0)).optional()?)
+                    };
+                    let gone = phases
+                        && self.db.query_row(
+                            "SELECT count(*) FROM elem_phase WHERE kind='wall' AND ref=?1 AND demolished IS NOT NULL",
+                            [w],
+                            |r| r.get::<_, i64>(0),
+                        )? > 0;
+                    if !gone && option("wall", w)? == option(kind, id)? {
+                        v.push(w);
+                    }
+                }
+            }
+            v
+        };
+        let mut lines = vec![];
+        for w in walls {
+            let (a, b): (V2, V2) = self.db.query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [w], |r| {
+                Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?)))
+            })?;
+            for face in [LinkFace::Axis, LinkFace::Left, LinkFace::Right] {
+                if let Src::Line(p, u) = wall_line(&self.db, w, face, 0.0)? {
+                    let (s, e) = ((a - p).dot(u), (b - p).dot(u));
+                    lines.push((w, face, (p, u), s.min(e), s.max(e)));
+                }
+            }
+        }
+        let mut links = vec![];
+        // the outer ring only: openings are not walls
+        let outer: usize = self.db.query_row(
+            &format!("SELECT count(*) FROM {kind}_vertex WHERE {kind}=?1 AND ring=(SELECT MIN(ring) FROM {kind}_vertex WHERE {kind}=?1)"),
+            [id],
+            |r| r.get(0),
+        )?;
+        for (edge, c) in sk.curves.iter().enumerate().take(outer) {
+            let SketchCurve::Line { a, b } = *c else { continue };
+            let found = lines.iter().find(|(_, _, line, s, e)| {
+                if !(on_line(a, *line) && on_line(b, *line)) {
+                    return false;
+                }
+                let (x, y) = ((a - line.0).dot(line.1), (b - line.0).dot(line.1));
+                let covered = x.max(y).min(*e) - x.min(y).max(*s);
+                // an edge to the outer face runs past the axis by the corner thickness
+                covered > 0.8 * (x - y).abs()
+            });
+            if let Some(&(wall, face, ..)) = found {
+                links.push(LinkedEdge { link: EdgeLink { edge, wall, face, offset: 0.0 }, state: LinkState::Linked });
+            }
+        }
+        if links.is_empty() {
+            return Ok(0);
+        }
+        let made = links.len();
+        self.op("boundary_link", |db| {
+            write_links(db, kind, id, &links)?;
+            let by = vec![Value::from(kind.to_string()), Value::from(id)];
+            let inv = Inv::default().sql("DELETE FROM boundary_link WHERE host_kind=?1 AND host=?2", by);
+            Ok((made, id, inv))
+        })
     }
 
     /// «Done» of sketch mode: new links added, edges in `release` unlinked («Unlink» while

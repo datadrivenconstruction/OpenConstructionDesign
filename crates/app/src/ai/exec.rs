@@ -320,8 +320,15 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
     match e {
         NewResolved::Opening { wall, spec, swing } => m.add_opening_with(*wall, spec, *swing),
         NewResolved::Room(s) => m.add_room(s),
-        NewResolved::Ceiling(s) => m.add_ceiling(s),
-        NewResolved::Roof(s) => m.add_roof(s),
+        NewResolved::Ceiling(s) => {
+            let id = m.add_ceiling(s)?;
+            let _ = m.link_edges_on_walls(ddc_model::SketchHost::Ceiling(id));
+            Ok(id)
+        }
+        NewResolved::Roof(s) => {
+            let id = m.add_roof(s)?;
+            Ok(id)
+        }
         NewResolved::Stair(s) => {
             let id = m.add_stair(s)?;
             // the same well as the hand tool cuts (tools/stair.rs WELL_MARGIN)
@@ -440,7 +447,14 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         // the assistant's walls up to the next level stay bound to it
         ModelStep::Walls { specs, .. } => m.add_walls_bound(specs, &[])?,
         ModelStep::ArcWalls { specs, bulges, .. } => m.add_walls_bound(specs, bulges)?,
-        ModelStep::Slabs { specs, .. } => m.add_slabs(specs)?,
+        ModelStep::Slabs { specs, .. } => {
+            let ids = m.add_slabs(specs)?;
+            // a floor drawn along walls follows them
+            for &id in &ids {
+                let _ = m.link_edges_on_walls(ddc_model::SketchHost::Slab(id));
+            }
+            ids
+        }
         ModelStep::Columns { specs, .. } => m.add_columns(specs)?,
         ModelStep::Beams { specs, .. } => m.add_beams(specs)?,
         ModelStep::Comps { specs, .. } => {
