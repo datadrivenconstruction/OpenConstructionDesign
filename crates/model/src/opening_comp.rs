@@ -732,6 +732,56 @@ mod tests {
     }
 
     #[test]
+    fn the_plan_symbol_of_a_family_flips_and_mirrors_with_its_body() {
+        type Seg = [(i64, i64); 2];
+        // plan lines of the components in mm, as `x` and `y` map them about the door at (3, 0)
+        let lines = |m: &Model, flip_x: bool, flip_y: bool| -> Vec<Seg> {
+            let level: i64 = m.sql().query_row("SELECT level FROM wall", [], |r| r.get(0)).unwrap();
+            let at = |p: (f64, f64)| {
+                let (x, y) = (if flip_x { 6.0 - p.0 } else { p.0 }, if flip_y { -p.1 } else { p.1 });
+                ((x * 1e3).round() as i64, (y * 1e3).round() as i64)
+            };
+            let mut v: Vec<Seg> = m
+                .components_plan(level, ddc_geom::component::Lod::Medium)
+                .unwrap()
+                .iter()
+                .filter_map(|p| match p {
+                    crate::ViewPrim::Edge { a, b, .. } => {
+                        let mut s = [at(*a), at(*b)];
+                        s.sort_unstable();
+                        Some(s)
+                    }
+                    _ => None,
+                })
+                .collect();
+            v.sort_unstable();
+            v
+        };
+        for name in ["Single Swing Door", "Pocket Door"] {
+            let (mut m, w) = model();
+            let f = m.load_library_family(name).unwrap();
+            let t = m.comp_types(f).unwrap()[0].0;
+            let (o, _) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+            let as_placed = lines(&m, false, false);
+            assert!(!as_placed.is_empty(), "{name}");
+            assert_ne!(lines(&m, true, false), as_placed, "{name}: the symbol has a hand");
+            for (side, hinge) in [(false, true), (true, false), (true, true)] {
+                let want = lines(&m, hinge, side);
+                m.set_opening_swing(o, Swing { side, hinge }).unwrap();
+                assert_eq!(lines(&m, false, false), want, "{name} flipped {side} {hinge}");
+                m.undo().unwrap();
+            }
+            // the mirror command: across the wall's normal through the door, then along the wall
+            for (a, b, x, y) in [((3.0, -1.0), (3.0, 1.0), true, false), ((0.0, 0.0), (8.0, 0.0), false, true)] {
+                let want = lines(&m, x, y);
+                m.mirror_elements(&[crate::Target::Opening(o)], a, b, false).unwrap();
+                assert_eq!(lines(&m, false, false), want, "{name} mirrored {x} {y}");
+                m.undo().unwrap();
+            }
+        }
+    }
+
+    #[test]
     fn placed_window_cuts_the_wall_and_follows_its_type() {
         let (mut m, w) = model();
         let f = m.load_family(&window(WindowKind::Casement)).unwrap();
