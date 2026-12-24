@@ -745,7 +745,7 @@ impl EditorApp {
             opening,
             wall_opts,
         );
-        let mods = if kind == opt_ctx::Bar::Selected {
+        let mut mods = if kind == opt_ctx::Bar::Selected {
             let keys2 = &self.keys2;
             opt_ctx::modify_buttons(&self.sh.reg, &self.sh.cat, &self.sh.ribbon, |id| {
                 keys2.seq_of(id).map(str::to_string)
@@ -753,6 +753,15 @@ impl EditorApp {
         } else {
             vec![]
         };
+        // the row under the ribbon does not repeat the buttons and values of the bar over the selection
+        let mut typed_here = true;
+        if self.bar_holds() {
+            if let Some((cat, _)) = &self.sh.ribbon.context {
+                let shown = super::ui_mode::ctx_cmds(&self.sh.reg, cat);
+                mods.retain(|m| !shown.contains(&m.id));
+            }
+            typed_here = !self.bar_shows_type();
+        }
         let mut run = None;
         let mut isolate = false;
         crate::foot::note_rect(ui.ctx(), ui.max_rect());
@@ -781,6 +790,7 @@ impl EditorApp {
                                 avail,
                                 iso,
                                 &mods,
+                                typed_here,
                             );
                             isolate = out.isolate;
                             run = out.run;
@@ -879,6 +889,13 @@ impl EditorApp {
                     ddc_ui::widgets::help_button(ui, "panel.properties", &help_tip);
                 }
                 moved = dock_place::grip(ui, th, c, icons, spot);
+                // hiding is said in words where the head has room for it beside "ERP"
+                let word = c.t("ai_keys.hide");
+                let hide = || ddc_ui::widgets::Button::quiet(&word).small();
+                let room = hide().width(ui, th) + erp_button().width(ui, th) + ui.spacing().item_spacing.x;
+                if !float && ui.available_width() >= room {
+                    fold |= hide().tooltip(&c.t("cmd.ui.panel.props"), &fold_keys).show(ui, th).clicked();
+                }
                 if ui.available_width() >= erp_button().width(ui, th) {
                     erp = erp_button().show(ui, th).clicked();
                 } else {

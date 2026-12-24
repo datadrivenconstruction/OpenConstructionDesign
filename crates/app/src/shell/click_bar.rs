@@ -16,6 +16,8 @@ use std::collections::HashMap;
 /// Width of a value field, points; a roof edge field is narrower.
 const FIELD_W: f32 = 92.0;
 const EDGE_W: f32 = 60.0;
+/// Widest the slim bar grows with its values shown.
+const MORE_W: f32 = 520.0;
 /// Roof edges shown as fields; a roof with more is edited in the properties panel.
 const EDGES_MAX: usize = 8;
 
@@ -23,6 +25,8 @@ const EDGES_MAX: usize = 8;
 #[derive(Default)]
 pub struct Bar {
     key: Option<(u64, u64)>,
+    /// The slim bar shows its values ("more"); closed again by another selection.
+    pub more: bool,
     items: Vec<(&'static str, i64)>,
     kinds: Vec<(&'static str, usize)>,
     fields: Vec<Field>,
@@ -84,6 +88,7 @@ impl Bar {
         }
         let same_sel = self.key.is_some_and(|k| k.0 == key.0);
         self.key = Some(key);
+        self.more &= same_sel;
         self.items = ce::items(&ed.selection);
         self.kinds = ce::kinds(&self.items);
         self.fields = ce::fields(&ed.model, &self.items);
@@ -562,6 +567,24 @@ impl EditorApp {
                 ui.add_space(k::GAP);
                 self.click_actions(ui, &bar, cat_key, out);
             });
+            self.click_values(ui, &mut bar);
+        });
+        self.chrome.rail.click = bar;
+    }
+
+    /// Everything the bar holds under its actions: values, joins, checks, edges, the read-only
+    /// measures, the locks of walls and the list of all commands.
+    fn click_values(&mut self, ui: &mut egui::Ui, bar: &mut Bar) {
+        let rtl = ddc_ui::i18n::rtl();
+        let row = |rtl: bool| {
+            if rtl {
+                egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true)
+            } else {
+                egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true)
+            }
+        };
+        let row_h = |ui: &egui::Ui| egui::vec2(ui.available_width(), k::BUTTON);
+        {
             let fields = bar.fields.clone();
             if !fields.is_empty() {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
@@ -569,9 +592,9 @@ impl EditorApp {
                     ui.add_space(k::INSET);
                     for f in &fields {
                         if f.kind == "level" {
-                            self.click_level(ui, &mut bar, f);
+                            self.click_level(ui, bar, f);
                         } else {
-                            self.click_field(ui, &mut bar, f);
+                            self.click_field(ui, bar, f);
                         }
                         ui.add_space(k::INSET);
                     }
@@ -584,7 +607,7 @@ impl EditorApp {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
                     for p in &picks {
-                        self.click_pick(ui, &mut bar, p);
+                        self.click_pick(ui, bar, p);
                         ui.add_space(k::INSET);
                     }
                 });
@@ -594,14 +617,14 @@ impl EditorApp {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_stair_checks(ui, &bar);
+                    self.click_stair_checks(ui, bar);
                 });
             }
             if bar.railing.is_some() || !bar.railing_hosts.is_empty() {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_railing(ui, &bar);
+                    self.click_railing(ui, bar);
                 });
             }
             // a roof's edges get their own row: with the level picker one row outgrows a narrow canvas
@@ -609,14 +632,14 @@ impl EditorApp {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_edges(ui, &mut bar, false);
+                    self.click_edges(ui, bar, false);
                 });
             }
             if bar.eaves.as_ref().is_some_and(|e| e.0.len() <= EDGES_MAX) {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_edges(ui, &mut bar, true);
+                    self.click_edges(ui, bar, true);
                 });
             }
             // why the last value was refused, under the fields, in full
@@ -627,8 +650,48 @@ impl EditorApp {
                 let l = egui::Label::new(th.rich(Role::Caption, &short).color(th.c("error"))).wrap_mode(egui::TextWrapMode::Extend);
                 ui.add(l).on_hover_text(e.as_str());
             }
-        });
-        self.chrome.rail.click = bar;
+            ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
+                ui.spacing_mut().item_spacing.x = k::INSET;
+                ui.add_space(k::INSET);
+                self.click_extras(ui);
+            });
+        }
+    }
+
+    /// Measures that are only read (length, area, thickness), the locks of selected walls and the
+    /// menu with every command of the selection.
+    fn click_extras(&mut self, ui: &mut egui::Ui) {
+        let th = self.sh.theme.clone();
+        let u = self.ed.tool.units;
+        if let Some(h) = crate::quick::hud::build(&self.ed) {
+            let various = self.sh.cat.t("quick.various");
+            // a room's name has its own field
+            for f in h.fields.iter().filter(|f| f.edit.is_none() && f.key != "quick.hud.name") {
+                let label = self.sh.cat.t(f.key);
+                ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
+                let value = crate::quick::hud::text(&f.val, u, false, &various);
+                ui.label(th.rich(Role::Caption, &value).color(th.c("text.primary")));
+                ui.add_space(k::INSET);
+            }
+        }
+        let walls = crate::constraints_ui::selected_walls(&self.ed);
+        let ru = crate::ui_is_ru();
+        let mut lock = None;
+        for kind in crate::constraints_ui::suggest(&self.ed.model, &walls) {
+            let (label, tip) = (crate::constraints_ui::title_lang(ru, kind), crate::constraints_ui::tip_lang(ru, kind));
+            let b = widgets::Button::secondary(&label).small().tooltip(&tip, "");
+            if b.show_icon(ui, &th, &mut self.sh.icons, crate::constraints_ui::icon(kind)).clicked() {
+                lock = Some(kind);
+            }
+        }
+        if let Some(kind) = lock {
+            crate::constraints_ui::add(&mut self.ed, kind);
+        }
+        let all = self.sh.cat.t("quick.hud.all");
+        let r = widgets::Button::quiet(&all).small().show(ui, &th);
+        if r.clicked() {
+            crate::quick::menu::open_at(self, r.rect.left_bottom());
+        }
     }
 
     /// The slim bar: one row of the kind's actions. Type, values, edges and joins are in the
@@ -636,10 +699,16 @@ impl EditorApp {
     pub(super) fn click_bar_slim(&mut self, ui: &mut egui::Ui, cat_key: &str, out: &mut Option<String>) {
         let mut bar = std::mem::take(&mut self.chrome.rail.click);
         bar.refresh(&self.ed);
+        ui.vertical(|ui| {
         ui.horizontal(|ui| {
             ui.set_min_height(k::BUTTON);
             ui.spacing_mut().item_spacing.x = k::INSET;
             self.click_actions(ui, &bar, cat_key, out);
+            let tip = self.sh.cat.t("sb.more.title");
+            let chevron = ddc_ui::widgets::button::IconButton::new(ddc_ui::icons::ctl::CHEVRON_DOWN, &tip).selected(bar.more);
+            if widgets::with_icons(ui.ctx(), |icons| chevron.show(ui, &self.sh.theme, icons)).clicked() {
+                bar.more = !bar.more;
+            }
             // the values are in the docked properties; when the user folded them, a button, no forced opening
             if !self.props_expanded() {
                 let th = self.sh.theme.clone();
@@ -648,6 +717,17 @@ impl EditorApp {
                     *out = Some("ui.panel.props_show".into());
                 }
             }
+        });
+        if bar.more {
+            ui.set_max_width(MORE_W.min(ui.ctx().screen_rect().width() - 4.0 * k::EDGE));
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = k::INSET;
+                self.click_kinds(ui, &bar);
+                ui.add_space(k::GAP);
+                self.click_type(ui, &mut bar);
+            });
+            self.click_values(ui, &mut bar);
+        }
         });
         self.chrome.rail.click = bar;
     }

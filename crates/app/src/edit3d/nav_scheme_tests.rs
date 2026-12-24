@@ -691,3 +691,38 @@ fn a_left_drag_with_a_3d_tool_armed_never_orbits() {
         assert_eq!(r.cam(), before, "{s:?}");
     }
 }
+
+/// A left drag that starts on an element which is not selected neither selects nor moves it.
+#[test]
+fn a_drag_from_an_unselected_element_changes_nothing() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Rect);
+    r.ed.handle(crate::wall_tool::Event::Press(ddc_geom::v2(-20.0, 2.0)));
+    r.ed.handle(crate::wall_tool::Event::Release(ddc_geom::v2(26.0, 30.0)));
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.selection.clear();
+    // the camera looks at a point of the near wall: the middle of the view is on it
+    r.view.camera.target = Vec3::new(3.0, 2.0, 1.0);
+    for _ in 0..4 {
+        r.frame(vec![]);
+    }
+    let on = Pos2::new(800.0, 500.0);
+    let ends = |ed: &Editor| ed.walls.iter().map(|w| (w.a, w.b)).collect::<Vec<_>>();
+    let (before, cam, undo) = (ends(&r.ed), r.cam(), r.ed.undo_len());
+    r.frame(vec![Event::PointerMoved(on)]);
+    r.frame(vec![Rig::btn(on, PointerButton::Primary, true, Modifiers::NONE)]);
+    for k in 1..=4 {
+        r.frame(vec![Event::PointerMoved(on + egui::vec2(60.0, 40.0) * k as f32)]);
+        assert!(r.view.e3.drag.is_none(), "a drag from an unselected element started a gesture");
+    }
+    r.frame(vec![Rig::btn(on + egui::vec2(240.0, 160.0), PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert!(r.ed.selection.is_empty(), "the drag selected {:?}", r.ed.selection);
+    assert_eq!((ends(&r.ed), r.cam(), r.ed.undo_len()), (before, cam, undo));
+    // the same point clicked does select: the drag did start on the element
+    r.frame(vec![Event::PointerMoved(on)]);
+    r.frame(vec![Rig::btn(on, PointerButton::Primary, true, Modifiers::NONE)]);
+    r.frame(vec![Rig::btn(on, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection.len(), 1, "no element under the point");
+}

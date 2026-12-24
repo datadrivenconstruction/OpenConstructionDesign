@@ -292,7 +292,7 @@ pub fn show(
     if !v.nav.hint_used && empty.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
-        v.nav.hint_used = acted;
+        v.nav.hint_used = acted || hint_over(&ctx);
         if !acted && v.nav.walk.is_none() && crate::nav_scheme::seen() {
             let text = v.nav.t(crate::nav_scheme::hint_key()).to_owned();
             let keys = (crate::nav_scheme::current() != crate::nav_scheme::Scheme::Classic)
@@ -357,6 +357,20 @@ pub fn show(
 
     let hover = ctx.pointer_hover_pos();
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
+}
+
+/// How long the navigation hint stays when nothing is done in the view, s.
+const HINT_S: f64 = 20.0;
+
+/// The hint has been on screen long enough: it goes away by itself.
+fn hint_over(ctx: &egui::Context) -> bool {
+    let now = ctx.input(|i| i.time);
+    let since = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(egui::Id::new("ddc.v3d.hint.since"), || now));
+    let left = HINT_S - (now - since);
+    if left > 0.0 {
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+    }
+    left <= 0.0
 }
 
 /// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas

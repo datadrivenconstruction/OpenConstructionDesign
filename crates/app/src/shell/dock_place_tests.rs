@@ -421,6 +421,8 @@ fn the_mouse_hint_never_lies_on_the_selection_card() {
             a.chrome.start.open = false;
             a.welcome_closed = true;
             a.chrome.onboard.quiet = true;
+            // the card of the selection stands where the bar over it is hidden
+            a.prefs.ctx_bar = "hidden".into();
             let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut a.ed.model, 2).unwrap();
             a.ed.reload().unwrap();
             a.ed.set_level(made.levels[0]);

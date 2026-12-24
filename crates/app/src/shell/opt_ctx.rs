@@ -259,6 +259,7 @@ pub(super) fn selected(
     avail: f32,
     isolate: (&str, &str),
     mods: &[ModBtn],
+    with_type: bool,
 ) -> Out {
     let mut out = Out::default();
     let text = chip_text(c, &ed.selection);
@@ -268,7 +269,7 @@ pub(super) fn selected(
         return out;
     }
     let ids = wall_ids(&ed.selection);
-    if !ids.is_empty() {
+    if with_type && !ids.is_empty() {
         widgets::vdivider(ui, th, th.d().control);
         wall_type(ui, th, c.lang == Lang::Ru, ed, &ids);
     }
