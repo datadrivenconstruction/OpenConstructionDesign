@@ -735,6 +735,10 @@ impl Feat {
         if FULL_PROGRAMS.get() {
             return Self::FULL;
         }
+        // probe only
+        if std::env::var_os("PROBE_FULL").is_some() {
+            return Self::FULL;
+        }
         let sun = if !(fx.shadows && fx.shadow_px > 0) {
             0
         } else if fx.cascades > 1 || drawn_cascades > 1.5 {
@@ -1447,6 +1451,8 @@ impl Renderer {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // the standard view: nothing cut; cascades where the adapter is likely to use them
         let start = Feat { cut: false, sun: if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 } };
+        // probe only: everything from the start, as 2.1.0 had it
+        let start = if std::env::var_os("PROBE_FULL").is_some() { Feat::FULL } else { start };
         let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &shader, start);
         let ssao_p = P {
             feat: Feat::FULL,
