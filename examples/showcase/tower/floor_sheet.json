@@ -1,0 +1,5 @@
+[
+ {"tool": "edit_level", "args": {"title": "Level name", "level": "Level 1", "name": "Typical office floor"}},
+ {"tool": "create_drawing_set", "args": {"title": "Typical floor", "elevations": false, "sections": false, "axes": false, "language": "en", "paper": "A2", "disciplines": ["architecture"]}},
+ {"tool": "edit_sheets", "args": {"title": "Title block", "fields": [{"name": "name", "value": "Office tower"}, {"name": "organization", "value": "Example project"}]}}
+]

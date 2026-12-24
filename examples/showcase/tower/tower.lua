@@ -6,6 +6,9 @@
 -- ddc run --new tower.lua --out joint.ddc --param view=joint                    (slab-edge facade joint, 1:1)
 -- ddc run --new tower.lua --out floor.ddc --param view=plan                     (typical floor, for the drawing)
 -- The building takes two passes: one script run is limited to 200 000 steps.
+-- Drawing sheet of the typical floor:
+-- ddc tool --batch floor_sheet.json --project floor.ddc --out sheets.ddc
+-- ddc open sheets.ddc --export pdf floor.pdf
 
 local view    = param("view", "tower")          -- tower | site | joint | plan
 local floors  = param("office_floors", 28, {min = 3, max = 40})
