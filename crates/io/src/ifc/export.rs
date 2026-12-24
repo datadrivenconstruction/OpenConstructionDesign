@@ -109,6 +109,7 @@ struct Ctx {
     elem_parts: BTreeMap<(String, i64), Vec<u32>>,
     /// Material specs by name, and the IfcMaterial written for each (one per name).
     mat_spec: BTreeMap<String, ddc_model::MaterialSpec>,
+    mat_origin: BTreeMap<String, String>,
     mat_look: BTreeMap<String, ddc_model::material_look::Resolved>,
     mat_ent: BTreeMap<String, u32>,
     /// IfcSurfaceStyle of a family body by material name and colour.
@@ -473,6 +474,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         room_rings: BTreeMap::new(),
         elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
+        mat_origin: matdef::origins(model)?,
         mat_look: matdef::looks(model)?,
         part_styles: BTreeMap::new(),
         comp_finish: HashMap::new(),

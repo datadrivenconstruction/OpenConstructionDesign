@@ -334,3 +334,18 @@ type \"A\" W=1m\n";
     let (coarse, fine) = (lines(ddc_model::DetailLevel::Coarse), lines(ddc_model::DetailLevel::Fine));
     assert!(coarse > 0 && fine > coarse, "{coarse} lines coarse, {fine} fine");
 }
+
+#[test]
+fn the_parts_list_says_whose_density_the_mass_comes_from() {
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let wall = ids(&m, "wall")[0].clone();
+    let note = |m: &Model| super::assembly::parts_table(m, &assembly_key(&[wall.clone()]), &ctx).unwrap().rows[0][5].clone();
+    let before = note(&m);
+    assert!(!before.is_empty() && !before.contains("(own)"), "{before}");
+    let set = ddc_model::MatSet { key: ddc_model::MatKey::Density, si: Some(1234.0), source: "certificate 7".into() };
+    m.set_material_values("brick", &[set]).unwrap();
+    let after = note(&m);
+    assert!(after.starts_with("1234 ") && after.ends_with("(own): certificate 7"), "{after}");
+}

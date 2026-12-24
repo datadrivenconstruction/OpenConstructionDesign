@@ -636,6 +636,13 @@ fn parts_list(s: &Subject, m: &Model, w: &Words) -> Table {
             Some(t) => format!("{} {t}", p.family),
             None => p.family.clone(),
         };
+        let mut notes: Vec<String> = vec![];
+        for (name, _) in &p.bodies {
+            let note = material_of(m, name).and_then(|d| crate::words::density_note(m, name, d, w.imperial, &|k| w.t(k)));
+            if let Some(note) = note.filter(|x| !notes.contains(x)) {
+                notes.push(note);
+            }
+        }
         rows.push(vec![
             (n + 1).to_string(),
             what,
@@ -643,6 +650,7 @@ fn parts_list(s: &Subject, m: &Model, w: &Words) -> Table {
             materials.join(", "),
             p.size.map(|v| w.len(v)).join(" × "),
             mass.map_or_else(String::new, |kg| w.number(if w.imperial { kg * lb } else { kg }, 3)),
+            notes.join("; "),
         ]);
     }
     Table {
@@ -654,6 +662,7 @@ fn parts_list(s: &Subject, m: &Model, w: &Words) -> Table {
             w.t("dset.col.material"),
             w.t("fsheet.size"),
             format!("{}, {}", w.t("dset.col.mass"), if w.imperial { "lb" } else { "kg" }),
+            w.t("view_gfx.mat.density"),
         ],
         rows,
         swatches: vec![],

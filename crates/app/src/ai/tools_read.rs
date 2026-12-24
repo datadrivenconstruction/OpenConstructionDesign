@@ -755,7 +755,18 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
     }
     let priced: Vec<J> = by
         .iter()
-        .map(|(m, x)| json!({"material": fmt::text(m), "cost": fmt::num(x.0), "qty": fmt::num(x.1), "unit": x.2}))
+        .map(|(m, x)| {
+            let mut row = json!({"material": fmt::text(m), "cost": fmt::num(x.0), "qty": fmt::num(x.1), "unit": x.2});
+            if let Ok(Some(source)) = c.ed.model.material_rate_source(m) {
+                row["rate_source"] = json!(fmt::text(&source));
+            }
+            if x.2 == "kg" {
+                if let Ok((key, _)) = c.ed.model.density_origin(m) {
+                    row["density_from"] = json!(key.trim_start_matches("materials.mat.value_"));
+                }
+            }
+            row
+        })
         .collect();
     let mut o = Out::new(c.max_chars);
     let status = match (est.lines.is_empty(), est.unpriced.is_empty()) {
