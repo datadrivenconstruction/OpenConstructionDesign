@@ -3,7 +3,7 @@ size 1600x1000
 click-demo wall
 fit
 frames 20
-click 1480 505
+tap 1480,505
 key ctrl+a
 frames 2
 type 2850,5

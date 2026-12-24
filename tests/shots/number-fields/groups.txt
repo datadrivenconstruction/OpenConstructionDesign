@@ -4,7 +4,7 @@ click-demo wall
 fit
 frames 20
 shot before.png
-click 1480 505
+tap 1480,505
 key ctrl+a
 frames 2
 type 2.850
