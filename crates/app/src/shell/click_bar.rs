@@ -707,7 +707,7 @@ impl EditorApp {
             let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
             let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
             let at = if self.view3d {
-                self.view.screen_of(ddc_render::glam::Vec3::new(mid.0 as f32, mid.1 as f32, z as f32))
+                self.view.screen_of(self.ed.plan_origin.at(mid.0, mid.1, z as f32))
             } else {
                 self.plan.screen_of(ddc_geom::v2(mid.0, mid.1))
             };

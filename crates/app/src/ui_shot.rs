@@ -264,11 +264,11 @@ fn look(cam: &mut ddc_render::OrbitCamera, eye: ddc_render::glam::Vec3, target: 
     cam.pitch = (d.z / len).clamp(-1.0, 1.0).asin();
 }
 
-/// `X,Y,Z` in model metres as a scene point (the scene sits `elevation` below the model's z).
-fn point3(s: &Step, elevation: f64) -> Result<ddc_render::glam::Vec3, String> {
+/// `X,Y,Z` in model metres as a scene point.
+fn point3(s: &Step, origin: crate::scene_origin::SceneOrigin) -> Result<ddc_render::glam::Vec3, String> {
     let v: Vec<f64> = s.arg.split(',').filter_map(|t| t.trim().parse().ok()).collect();
     match v[..] {
-        [x, y, z] => Ok(ddc_render::glam::Vec3::new(x as f32, y as f32, (z - elevation) as f32)),
+        [x, y, z] => Ok(origin.to_scene([x, y, z])),
         _ => Err(format!("line {}: {} X,Y,Z", s.line, s.verb)),
     }
 }
@@ -541,7 +541,7 @@ pub fn run(
                     let f: f32 = s.arg.parse().ok().filter(|f: &f32| *f > 0.0).ok_or_else(|| err("zoom F"))?;
                     cam.distance = (cam.distance / f).clamp(0.05, 1.0e6);
                 } else {
-                    let p = point3(s, app.ed.elevation).map_err(|e| e.to_string())?;
+                    let p = point3(s, app.ed.scene_origin()).map_err(|e| e.to_string())?;
                     let (eye, tgt) = if s.verb == "eye" { (p, cam.target) } else { (cam.eye(), p) };
                     look(cam, eye, tgt);
                 }
@@ -698,7 +698,7 @@ pub fn run(
                     return Err(err("the 3D view is not shown yet (run view.3d, wait 2)"));
                 }
                 let (e, t) = s.arg.split_once(char::is_whitespace).ok_or_else(|| err("cam EX,EY,EZ TX,TY,TZ"))?;
-                let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
+                let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.scene_origin());
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
             }
@@ -1552,8 +1552,8 @@ shot b.png").unwrap_err().contains("line 2"));
         look(&mut cam, old, t2);
         assert!((cam.eye() - old).length() < 1e-3 && (cam.target - t2).length() < 1e-6);
         let s = Step { line: 4, verb: "eye".into(), arg: "1, 2, 13".into() };
-        assert_eq!(point3(&s, 3.0).unwrap(), Vec3::new(1.0, 2.0, 10.0));
-        assert!(point3(&Step { arg: "1,2".into(), ..s }, 0.0).unwrap_err().contains("line 4"));
+        assert_eq!(point3(&s, crate::scene_origin::SceneOrigin::level(3.0)).unwrap(), Vec3::new(1.0, 2.0, 10.0));
+        assert!(point3(&Step { arg: "1,2".into(), ..s }, Default::default()).unwrap_err().contains("line 4"));
     }
 
     #[test]

@@ -154,7 +154,11 @@ pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>)
         let ends: Vec<([f64; 2], [f64; 2])> = ed
             .walls
             .iter()
-            .map(|w| ([w.a.x, w.a.y], [w.b.x, w.b.y]))
+            .map(|w| {
+                // patterns are anchored where the faces are drawn: about the scene origin
+                let (a, b) = (ed.plan_origin.plan((w.a.x, w.a.y)), ed.plan_origin.plan((w.b.x, w.b.y)));
+                ([a.0, a.1], [b.0, b.1])
+            })
             .collect();
         let strips_all = ed.strips(&ed.walls);
         let mut starts = match ddc_geom::layered::join_with(&strips_all, &ed.join_prefs(), ddc_geom::Tol::default()) {
@@ -177,7 +181,8 @@ pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>)
             if w.bulge != 0.0 {
                 // the sides of an arc are told apart by the distance from its centre
                 let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) else { continue };
-                set.arcs.push((e, [ax.center.x as f32, ax.center.y as f32], (ax.radius * w.bulge.signum()) as f32));
+                let c = ed.plan_origin.plan((ax.center.x, ax.center.y));
+                set.arcs.push((e, [c.0 as f32, c.1 as f32], (ax.radius * w.bulge.signum()) as f32));
             }
             let thick: f64 = st.layers.iter().map(|l| l.thickness).sum();
             set.finishes.push((e, parting(st.offset0, thick) as f32, *t));

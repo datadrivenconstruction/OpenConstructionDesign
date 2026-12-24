@@ -226,7 +226,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
         }
         Act::Ref => {
             let rps = a.ed.model.ref_planes().unwrap_or_default();
-            let Some(wp) = rps.get(w.rp).and_then(|r| WorkPlane::vertical(r.0, r.1, r.2)) else {
+            let Some(wp) = rps.get(w.rp).and_then(|r| WorkPlane::vertical(r.0, a.ed.plan_origin.plan(r.1), a.ed.plan_origin.plan(r.2))) else {
                 a.ed.status = Some(super::tr(ru, "e3d.wp.no_ref"));
                 return false;
             };

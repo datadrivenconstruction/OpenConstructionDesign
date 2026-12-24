@@ -685,9 +685,11 @@ fn fmt_value(v: f32, angle: bool, ed: &Editor) -> String {
 }
 
 /// Straight grids for snapping and mirroring, from the model: a hidden axis still serves both.
-fn straight_axes(ed: &Editor) -> Vec<((f64, f64), (f64, f64))> {
+pub(crate) fn straight_axes(ed: &Editor) -> Vec<((f64, f64), (f64, f64))> {
     let grids = ed.model.grids().unwrap_or_default();
-    grids.into_iter().filter(|g| g.spec.bulge.abs() < 1e-9).map(|g| (g.spec.a, g.spec.b)).collect()
+    // the snaps and the mirror axis work in the scene
+    let o = ed.plan_origin;
+    grids.into_iter().filter(|g| g.spec.bulge.abs() < 1e-9).map(|g| (o.plan(g.spec.a), o.plan(g.spec.b))).collect()
 }
 
 impl Edit3d {
@@ -2268,7 +2270,7 @@ fn wp_ref(a: &mut EditorApp) {
     match rps
         .get(next)
         .or(rps.first())
-        .and_then(|r| WorkPlane::vertical(r.0, r.1, r.2))
+        .and_then(|r| WorkPlane::vertical(r.0, a.ed.plan_origin.plan(r.1), a.ed.plan_origin.plan(r.2)))
     {
         Some(mut wp) => {
             wp.origin.z = 0.0;

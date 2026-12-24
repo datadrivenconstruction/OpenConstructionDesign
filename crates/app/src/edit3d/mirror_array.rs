@@ -727,8 +727,8 @@ impl Edit3d {
         ed.model.wall_bulge(h.id).ok().filter(|b| b.abs() < 1e-9)?;
         let s = wall_spec(&ed.model, h.id).ok()?;
         Some((
-            Vec3::new(s.a.0 as f32, s.a.1 as f32, z),
-            Vec3::new(s.b.0 as f32, s.b.1 as f32, z),
+            ed.plan_origin.at(s.a.0, s.a.1, z),
+            ed.plan_origin.at(s.b.0, s.b.1, z),
             "x3d.axis.wall",
         ))
     }

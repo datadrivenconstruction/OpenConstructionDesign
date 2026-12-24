@@ -1133,12 +1133,13 @@ fn face_of(ed: &Editor, mass: i64, tag: u32) -> Option<ddc_model::MassFace> {
 fn face_plane_hit(
     f: &ddc_model::MassFace,
     ray: ([f32; 3], [f32; 3]),
-    elev: f64,
+    origin: crate::scene_origin::SceneOrigin,
 ) -> Option<(f64, f64, f64)> {
     let n = [f.normal.0, f.normal.1, f.normal.2];
     let p0 = f.outline.first()?.first()?;
     let p0 = [p0.0, p0.1, p0.2];
-    let o = [ray.0[0] as f64, ray.0[1] as f64, ray.0[2] as f64 + elev];
+    // the face is in model coordinates, the ray in the scene's
+    let o = origin.to_world(Vec3::from_array(ray.0));
     let d = [ray.1[0] as f64, ray.1[1] as f64, ray.1[2] as f64];
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let dn = dot(d, n);
@@ -1183,7 +1184,7 @@ fn region_click(ed: &mut Editor, el: Option<u32>) {
         say(ed, "status.mass.curved");
         return;
     }
-    let Some(p) = ray.and_then(|r| face_plane_hit(&f, r, ed.elevation)) else {
+    let Some(p) = ray.and_then(|r| face_plane_hit(&f, r, ed.scene_origin())) else {
         say(ed, "status.mass.outline_off_face");
         return;
     };
@@ -1225,7 +1226,7 @@ pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) 
         .iter()
         .filter_map(|p| {
             let z = (p.2 - ed.elevation) as f32;
-            view.screen_of(Vec3::new(p.0 as f32, p.1 as f32, z))
+            view.screen_of(ed.plan_origin.at(p.0, p.1, z))
         })
         .collect();
     let stroke = egui::Stroke::new(2.0, ink);
@@ -1323,7 +1324,7 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
                 }
             }
             let c = centroid(f);
-            let anchor = Vec3::new(c.0 as f32, c.1 as f32, (c.2 - ed.elevation) as f32);
+            let anchor = ed.plan_origin.at(c.0, c.1, (c.2 - ed.elevation) as f32);
             let nv = Vec3::new(f.normal.0 as f32, f.normal.1 as f32, f.normal.2 as f32);
             let paint: Vec<(u32, u32)> = faces
                 .iter()

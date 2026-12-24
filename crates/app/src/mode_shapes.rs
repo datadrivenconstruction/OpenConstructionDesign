@@ -335,7 +335,8 @@ pub fn overlay3d(ed: &crate::editor::Editor, ui: &mut egui::Ui, rect: Rect, proj
 
 /// [`overlay3d`] over the main 3D viewport drawn into `rect`, whichever layout shows it.
 pub fn over_view(ed: &crate::editor::Editor, view: &crate::viewport::Viewport, ui: &mut egui::Ui, rect: Rect) {
-    let project = |a: [f64; 3]| view.screen_of(ddc_render::glam::Vec3::new(a[0] as f32, a[1] as f32, a[2] as f32));
+    let o = ed.plan_origin;
+    let project = |a: [f64; 3]| view.screen_of(o.to_scene(a));
     overlay3d(ed, ui, rect, &project);
 }
 

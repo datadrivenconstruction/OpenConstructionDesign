@@ -421,3 +421,19 @@ fn a_copy_of_the_editor_draws_about_the_same_origin() {
     assert_eq!(copy.plan_origin, ed.plan_origin);
     assert_eq!(scene_points(&copy), near);
 }
+
+#[test]
+fn grid_axes_and_the_opening_ray_of_a_far_model_are_taken_in_the_scene() {
+    let mut ed = far_wall();
+    let grid = ddc_model::GridSpec::line("A", (500_002.0, 5_799_995.0), (500_002.0, 5_800_005.0));
+    ed.model.add_grid(&grid).unwrap();
+    assert_eq!(crate::edit3d::straight_axes(&ed), vec![((2.0, -5.0), (2.0, 5.0))]);
+    let wall = ed.walls[0].id;
+    ed.model
+        .add_opening(wall, &ddc_model::OpeningSpec { along: 2.0, width: 1.2, sill: 0.9, height: 1.4, kind: "void".into() })
+        .unwrap();
+    ed.reload().unwrap();
+    // straight at the hole from the south, in scene coordinates
+    let o = ed.plan_origin.to_world(Vec3::new(2.6, -5.0, 1.5));
+    assert!(crate::opening_tool::void_under_ray(&ed, o, [0.0, 1.0, 0.0], f64::INFINITY).is_some());
+}

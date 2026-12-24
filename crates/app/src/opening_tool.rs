@@ -238,7 +238,7 @@ pub fn void_click(
     };
     let wide = |v: [f32; 3]| v.map(f64::from);
     let hit_at = view.selected.map_or(f64::INFINITY, |h| f64::from(h.t));
-    match void_under_ray(ed, wide(o), wide(d), hit_at) {
+    match void_under_ray(ed, ed.plan_origin.to_world(o.into()), wide(d), hit_at) {
         Some(el) => {
             view.selected = None;
             view.highlight_one(Some((el, el + 1)));

@@ -512,8 +512,8 @@ fn box_plan(ed: &Editor, keys: &[ElKey]) -> Option<Aabb> {
     let mut all = Aabb::EMPTY;
     let z = ed.elevation as f32;
     let mut grow = |x: f64, y: f64| {
-        all.grow(ddc_render::glam::Vec3::new(x as f32, y as f32, z));
-        all.grow(ddc_render::glam::Vec3::new(x as f32, y as f32, z + 3.0));
+        all.grow(ed.plan_origin.at(x, y, z));
+        all.grow(ed.plan_origin.at(x, y, z + 3.0));
     };
     for k in keys {
         for (x, y) in crate::ai::preview::own_outline(ed, k) {

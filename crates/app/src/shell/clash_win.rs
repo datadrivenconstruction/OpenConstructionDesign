@@ -576,6 +576,7 @@ impl EditorApp {
             self.ed.set_level(l);
         }
         let z0 = self.ed.elevation;
+        let o = self.ed.plan_origin;
         let bounds = self
             .ed
             .model
@@ -616,7 +617,7 @@ impl EditorApp {
                         positions: m
                             .positions
                             .iter()
-                            .map(|q| [q.x as f32, q.y as f32, (q.z - z0) as f32])
+                            .map(|q| o.at(q.x, q.y, (q.z - z0) as f32).to_array())
                             .collect(),
                         triangles: m.triangles.clone(),
                     });
@@ -626,14 +627,14 @@ impl EditorApp {
                 marks.push(box_mesh(
                     own,
                     4,
-                    [b.min.x as f32, b.min.y as f32, (b.min.z - z0) as f32],
-                    [b.max.x as f32, b.max.y as f32, (b.max.z - z0) as f32],
+                    o.at(b.min.x, b.min.y, (b.min.z - z0) as f32).to_array(),
+                    o.at(b.max.x, b.max.y, (b.max.z - z0) as f32).to_array(),
                 ));
             } else if let Ok(Some(s)) = self.ed.model.clash_surface(k) {
                 marks.push(SceneMesh {
                     element: own,
                     tag: 4,
-                    positions: s.pos.iter().map(|q| [q[0] as f32, q[1] as f32, (q[2] - z0) as f32]).collect(),
+                    positions: s.pos.iter().map(|q| o.at(q[0], q[1], (q[2] - z0) as f32).to_array()).collect(),
                     triangles: s.tri,
                 });
             }
@@ -642,16 +643,8 @@ impl EditorApp {
         marks.push(box_mesh(
             MARK + 2,
             5,
-            [
-                (it.lo[0] - e) as f32,
-                (it.lo[1] - e) as f32,
-                (it.lo[2] - z0 - e) as f32,
-            ],
-            [
-                (it.hi[0] + e) as f32,
-                (it.hi[1] + e) as f32,
-                (it.hi[2] - z0 + e) as f32,
-            ],
+            o.at(it.lo[0] - e, it.lo[1] - e, (it.lo[2] - z0 - e) as f32).to_array(),
+            o.at(it.hi[0] + e, it.hi[1] + e, (it.hi[2] - z0 + e) as f32).to_array(),
         ));
         plan.push((
             v2(it.lo[0] - e, it.lo[1] - e),
@@ -661,16 +654,8 @@ impl EditorApp {
         w.marks = marks;
         w.dirty3d = true;
         w.fit = Some(Aabb {
-            min: Vec3::new(
-                lo[0] as f32 - pad,
-                lo[1] as f32 - pad,
-                (lo[2] - z0) as f32 - pad,
-            ),
-            max: Vec3::new(
-                hi[0] as f32 + pad,
-                hi[1] as f32 + pad,
-                (hi[2] - z0) as f32 + pad,
-            ),
+            min: o.at(lo[0], lo[1], (lo[2] - z0) as f32) - Vec3::splat(pad),
+            max: o.at(hi[0], hi[1], (hi[2] - z0) as f32) + Vec3::splat(pad),
         });
         // plan: centre on the intersection, zoom to its neighbourhood
         let c = it.at();

@@ -66,6 +66,11 @@ impl SceneOrigin {
         Vec3::new((new.x - self.x) as f32, (new.y - self.y) as f32, (new.z - self.z) as f32)
     }
 
+    /// A plan point in the scene's x, y, still f64.
+    pub fn plan(&self, p: (f64, f64)) -> (f64, f64) {
+        (p.0 - self.x, p.1 - self.y)
+    }
+
     /// The part of a cache key: scene data built for another origin must not be reused.
     pub fn key(self) -> [u64; 3] {
         [self.x.to_bits(), self.y.to_bits(), self.z.to_bits()]
