@@ -285,6 +285,7 @@ fn probe_edge_parts() {
         let against = |n: &str| kept.iter().find(|k| k.0 == n).map_or(0, |k| changed(&k.1, &p));
         eprintln!("PROBE grazing {name}: from bare {}, from exact {}, from exact_noground {}", against("bare"), against("exact"), against("exact_noground"));
         kept.push((name, p));
+        assert!(name != "exact" || changed(&kept[0].1, &kept[1].1) > 100, "blank frames");
     }
     env("DDC_PROBE_NOGROUND", false);
 
