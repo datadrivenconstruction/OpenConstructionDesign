@@ -1294,8 +1294,8 @@ pub struct Chunks {
     wanted: Vec<Want>,
     ready: VecDeque<Ready>,
     jobs: usize,
-    /// The start of the last pump that left work pending.
-    busy_since: Option<web_time::Instant>,
+    /// Start and build time of the last pump that left work pending.
+    busy: Option<(web_time::Instant, web_time::Duration)>,
     workers: Option<Workers>,
     residency: Residency,
     motion: Motion,
@@ -1348,7 +1348,7 @@ impl Default for Chunks {
             wanted: vec![],
             ready: VecDeque::new(),
             jobs: 0,
-            busy_since: None,
+            busy: None,
             workers: None,
             residency: Residency::new(cfg.gpu_budget),
             motion: Motion::default(),
@@ -2451,7 +2451,7 @@ impl Chunks {
             self.workers = Some(Workers::new());
         }
         let since = web_time::Instant::now();
-        let budget = crate::chunk_build::inline_budget(self.busy_since.map(|t| since.duration_since(t)));
+        let budget = crate::chunk_build::inline_budget(self.busy.map(|(t, built)| (since.duration_since(t), built)));
         let mut batch: Vec<ProtoJob> = vec![];
         let mut batch_tris = 0usize;
         for w in wanted {
@@ -2571,7 +2571,7 @@ impl Chunks {
         self.upload_impostors(device, queue);
         let pending = self.jobs + self.ready.len() + deferred;
         self.frame.pending = pending;
-        self.busy_since = (pending > 0).then_some(since);
+        self.busy = (pending > 0).then(|| (since, since.elapsed()));
         self.frame.denied = self.denied.len();
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;

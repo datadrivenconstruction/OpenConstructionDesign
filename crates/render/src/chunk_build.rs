@@ -228,6 +228,8 @@ struct Shared {
     wake: Condvar,
     done: Mutex<Vec<Done>>,
     stop: AtomicBool,
+    /// Duration of the last task run in place, microseconds.
+    last_us: std::sync::atomic::AtomicU64,
 }
 
 /// Build time of one frame where there are no threads: half of a 60 Hz frame stays for drawing.
@@ -235,10 +237,15 @@ const INLINE_FRAME: web_time::Duration = web_time::Duration::from_millis(8);
 /// Longest build time of one frame, for a view whose frames are slow (a software rasteriser).
 const INLINE_MAX: web_time::Duration = web_time::Duration::from_millis(250);
 
-/// Half of the last frame's duration while the build goes on: where one frame takes half a second to
-/// draw, building 8 ms of it only asks for more such frames.
-pub(crate) fn inline_budget(frame: Option<web_time::Duration>) -> web_time::Duration {
-    frame.map_or(INLINE_FRAME, |f| (f / 2).clamp(INLINE_FRAME, INLINE_MAX))
+/// A longer pause than this is no frame: a hidden tab or a view that was not drawn.
+const INLINE_AWAY: web_time::Duration = web_time::Duration::from_secs(3);
+
+/// Half of what the last frame took without its build, from `(time between pumps, build in it)`:
+/// where drawing takes half a second, building 8 ms a frame only asks for more such frames.
+pub(crate) fn inline_budget(last: Option<(web_time::Duration, web_time::Duration)>) -> web_time::Duration {
+    last.map(|(interval, built)| interval.saturating_sub(built))
+        .filter(|drawn| *drawn < INLINE_AWAY)
+        .map_or(INLINE_FRAME, |drawn| (drawn / 2).clamp(INLINE_FRAME, INLINE_MAX))
 }
 
 /// Worker threads; stopped on `Drop`. Without threads (failed to start) tasks
@@ -311,18 +318,22 @@ impl Workers {
 
     /// Whether one more task may go out. With threads the queue is short (the next frame decides
     /// the order). Without (the browser) a task runs inside `push`: the frame takes them for
-    /// `budget`, at least two, and only one while built data still waits for its upload.
+    /// one a frame, more while another as long as the last one still fits `budget`, and no more
+    /// while built data waits for its upload.
     pub fn has_room(&self, jobs: usize, since: web_time::Instant, budget: web_time::Duration, waiting_upload: bool) -> bool {
         if self.alive > 0 {
             jobs < self.max_jobs()
         } else {
-            jobs == 0 || (!waiting_upload && (jobs < 2 || since.elapsed() < budget))
+            let last = web_time::Duration::from_micros(self.shared.last_us.load(Ordering::Relaxed));
+            jobs == 0 || (!waiting_upload && since.elapsed() + last < budget)
         }
     }
 
     pub fn push(&self, job: Job) {
         if self.alive == 0 {
+            let t = web_time::Instant::now();
             let d = run(job);
+            self.shared.last_us.store(t.elapsed().as_micros() as u64, Ordering::Relaxed);
             if let Ok(mut out) = self.shared.done.lock() {
                 out.push(d);
             }
@@ -528,14 +539,20 @@ mod tests {
     #[test]
     fn a_slow_view_builds_more_pieces_a_frame() {
         let ms = web_time::Duration::from_millis;
+        let none = ms(0);
         assert_eq!(inline_budget(None), INLINE_FRAME);
-        assert_eq!(inline_budget(Some(ms(16))), INLINE_FRAME);
-        assert_eq!(inline_budget(Some(ms(200))), ms(100));
-        assert_eq!(inline_budget(Some(ms(3000))), INLINE_MAX);
+        assert_eq!(inline_budget(Some((ms(16), none))), INLINE_FRAME);
+        assert_eq!(inline_budget(Some((ms(200), none))), ms(100));
+        assert_eq!(inline_budget(Some((ms(700), ms(250)))), ms(225), "the last build is not drawing time");
+        assert_eq!(inline_budget(Some((ms(2000), none))), INLINE_MAX);
+        assert_eq!(inline_budget(Some((ms(60_000), none))), INLINE_FRAME, "back from a hidden tab");
         let (w, since) = (Workers::inline(), web_time::Instant::now() - ms(20));
-        assert!(w.has_room(1, since, INLINE_FRAME, false), "two pieces however long the first took");
-        assert!(!w.has_room(2, since, inline_budget(None), false));
-        assert!(w.has_room(2, since, inline_budget(Some(ms(500))), false), "a slow view goes on");
+        assert!(w.has_room(0, since, INLINE_FRAME, false), "one piece a frame, always");
+        assert!(!w.has_room(1, since, INLINE_FRAME, false));
+        assert!(w.has_room(1, since, INLINE_MAX, false), "a slow view goes on");
+        w.shared.last_us.store(300_000, Ordering::Relaxed);
+        assert!(!w.has_room(1, since, INLINE_MAX, false), "the next piece would not fit");
+        w.shared.last_us.store(0, Ordering::Relaxed);
         assert!(!w.has_room(1, since, INLINE_MAX, true), "built data waits for its upload");
     }
 

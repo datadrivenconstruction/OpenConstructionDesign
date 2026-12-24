@@ -105,9 +105,12 @@ fn a_loaded_model_asks_for_no_more_frames() {
     };
     let wakes = || crate::perf::WAKES.with(std::cell::Cell::get);
     let before = wakes();
+    frame(&mut c);
+    assert!(c.busy.is_some(), "the next frame's budget is measured from this one");
     for _ in 0..20 {
         frame(&mut c);
     }
+    assert!(c.busy.is_none(), "nothing is measured across an idle view");
     assert!(wakes() > before, "a build asks for the frame that takes it");
     assert!(c.list.iter().all(|x| x.gpu.is_some()), "every piece is on the GPU");
     let idle = wakes();
