@@ -5412,6 +5412,21 @@ fn browser_many_long_names_ru() {
     browser_many(Lang::Ru, crate::shell::dock_ui::BROWSER_MIN_W);
 }
 
+/// The browser's own captions read whole at the default width. The level name is short here, so
+/// any cut text is a caption.
+#[test]
+fn browser_captions_read_whole_de_ru() {
+    let width = crate::shell::dock_ui::BROWSER_W;
+    for lang in [Lang::De, Lang::Ru] {
+        let mut app = app_neutral(lang);
+        let p = browser_probe(&mut app, width);
+        assert!(!p.spans.is_empty(), "{lang:?}: nothing drawn");
+        assert!(p.elided.is_empty(), "{lang:?} {width}: cut {:?}", p.elided);
+        let out: Vec<_> = p.spans.iter().filter(|(_, r)| r.right() > width + EPS).collect();
+        assert!(out.is_empty(), "{lang:?} {width}: leaves the panel {out:?}");
+    }
+}
+
 /// Content of a scrolled browser column: three sections of 30 rows.
 fn sticky(offset: f32) -> (Probe, f32) {
     let top = std::cell::Cell::new(0.0_f32);
