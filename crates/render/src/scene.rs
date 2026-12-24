@@ -615,7 +615,7 @@ mod foliage_tests {
             };
             // the writer takes no overrides: once with the defaults, once as the lean programs
             let lean: naga::back::PipelineConstants =
-                ["HAS_CUT", "HAS_GHOSTS", "SUN_MAPS"].into_iter().map(|k| (k.to_string(), 0.0)).collect();
+                ["HAS_CUT", "SUN_MAPS"].into_iter().map(|k| (k.to_string(), 0.0)).collect();
             for constants in [Default::default(), lean] {
             let (m, info) = naga::back::pipeline_constants::process_overrides(&m, &info, &constants)
                 .unwrap_or_else(|e| panic!("{name}: {e}"));
