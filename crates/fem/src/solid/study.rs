@@ -22,8 +22,10 @@ const CAUTION: f64 = 1.25;
 ///
 /// Open for an engineer to check before any release:
 /// - this factor: fitted to a skew block, a twisted round bar and a tube, no bound for all shapes;
-/// - [`GROWTH`]: a clamped beam grows by 7 to 13 %, a smooth case by none; a weaker endless stress
-///   stays below it and only gets a word of caution ([`Report::edge_peak`]);
+/// - `GROWTH`: a clamped beam grows by 7 to 13 % for Poisson's ratio 0.33 to 0.45, by 0.8 % for 0,
+///   a smooth case by none. A weaker endless stress only gets a word of caution
+///   ([`Report::edge_peak`]), and not even that while the peak lies elsewhere. With two meshes
+///   the growth is smaller. Sliding sides up to 100 degrees count as smooth, facets lean a little;
 /// - [`Report::blind`], the distance from sharp edges: the first mesh size, at most a tenth of the
 ///   diagonal of the part; the stress outside depends on it;
 /// - cases covered: those three, a hollow ball (the rule for the movement was chosen on it) and a

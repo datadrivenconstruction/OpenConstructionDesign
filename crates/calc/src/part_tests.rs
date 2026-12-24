@@ -105,7 +105,9 @@ fn a_largest_stress_with_a_finite_value_has_its_range() {
     let (text, j) = (r.text(), r.to_json());
     assert_eq!(text.matches("(between").count(), 3, "{text}");
     assert!(text.contains(EDGE_PEAK) && r.picture().contains(EDGE_PEAK));
-    assert!(j["peak_on_sharp_edge"] == true && j["peak_note"] == EDGE_PEAK);
+    let note = j["peak_note"].as_str().expect("a note");
+    assert!(j["peak_on_sharp_edge"] == true && note.starts_with(EDGE_PEAK));
+    assert!(note.contains("MPa there") && text.contains(note));
 }
 
 #[test]

@@ -7,7 +7,7 @@ use std::fmt::Write;
 
 use ddc_fem::solid::v3::{add, bounds, cross, dist, dot, len, lerp, mix, mul, sub, unit, P3};
 
-use crate::part_stress::{Answer, Push, EDGE_PEAK, NOTE};
+use crate::part_stress::{Answer, Push, NOTE};
 
 const W: f64 = 1000.0;
 const H: f64 = 760.0;
@@ -131,8 +131,8 @@ pub fn svg(a: &Answer) -> String {
         );
         say(30.0, 90.0, "", &s);
     }
-    if r.edge_peak {
-        say(30.0, 72.0, "", EDGE_PEAK);
+    for (i, s) in a.caution().iter().flat_map(|s| wrap(s, 110)).enumerate() {
+        say(30.0, 72.0 + 18.0 * i as f64, "", &s);
     }
     say(840.0, 90.0, "", "Equivalent stress");
     say(840.0, 108.0, "", "MPa");

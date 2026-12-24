@@ -432,6 +432,18 @@ impl Values {
 }
 
 impl Answer {
+    /// The word of caution with the stress at the edge, which the stated one does not contain.
+    pub fn caution(&self) -> Option<String> {
+        let last = self.report.levels.last().filter(|_| self.report.edge_peak)?;
+        let (edge, _) = last.edge_stress?;
+        Some(format!(
+            "{EDGE_PEAK} The finest mesh shows {} MPa there, the stress stated is the highest \
+             farther than {} mm from it.",
+            n4(edge * 1e-6),
+            n4(self.report.blind * 1e3)
+        ))
+    }
+
     /// Where the largest stress has no finite value, if it lies at such a place.
     pub fn endless_at(&self) -> Option<[f64; 3]> {
         let last = self.report.levels.last().filter(|_| self.report.endless_peak)?;
@@ -470,9 +482,7 @@ impl Answer {
         } else {
             o.push(format!("Largest equivalent stress: {}", words(&r.stress, 1e-6, " MPa")));
             o.push(format!("Yield stress over that stress: {}", words(&r.safety, 1.0, "")));
-            if r.edge_peak {
-                o.push(EDGE_PEAK.into());
-            }
+            o.extend(self.caution());
         }
         o.push(range_note());
         let edge: Vec<String> =
@@ -480,7 +490,8 @@ impl Answer {
         if !edge.is_empty() {
             o.push(format!(
                 "Without the zone of {} mm along sharp inner edges and the rim of held sides: \
-                 there the method has no finite stress, finer meshes only show more ({} MPa). \
+                 there the method need not have a finite stress, finer meshes may only show more \
+                 ({} MPa). \
                  These numbers are no result, and nothing above covers that zone.",
                 n4(r.blind * 1e3),
                 edge.join(", ")
@@ -561,7 +572,7 @@ impl Answer {
             "zone_without_result_m": r.blind,
             "peak_without_finite_value": r.endless_peak,
             "peak_on_sharp_edge": r.edge_peak,
-            "peak_note": r.edge_peak.then_some(EDGE_PEAK),
+            "peak_note": self.caution(),
             "finest_mesh_left_out": r.cut_short,
             "load_n": r.balance.force, "support_n": r.balance.reaction,
             "support_off": r.balance.off,
