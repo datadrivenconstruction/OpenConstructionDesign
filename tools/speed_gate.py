@@ -17,7 +17,6 @@ the table fails for it in words of its own.
 """
 import argparse
 import hashlib
-import io
 import json
 import os
 import pathlib
@@ -149,54 +148,73 @@ def named(rows, names, errors=()):
     return out
 
 
-# per animation frame: whether it drew, its triangles, its time; and the time between frames
+# per animation frame: whether it drew and its triangles; the time between frames; when the GPU had
+# finished it; and the render queue, as tools/web/ab_patch.py makes the program report it
 COUNT = r"""(() => {
   const G = WebGL2RenderingContext.prototype;
-  let tick = 0, prev = 0;
-  window.__drawn = {}; window.__tris = {}; window.__at = {}; window.__gaps = [];
+  let tick = 0, prev = 0, gl = null, stall = 0, held = 0, fences = [];
+  const reset = () => Object.assign(window, { __gaps: [], __drawn: {}, __tris: {}, __done: {}, __q: [] });
+  reset();
+  // the self-test: the first frame after this is `stallMs` late, `hold` chunks never leave the queue
+  window.__arm = (stallMs, hold) => { reset(); stall = stallMs; held = hold; };
+  window.__ddcq = p => window.__q.push([performance.now(), tick, p + held]);
+  window.__ddcl = () => {};
   const raf = window.requestAnimationFrame.bind(window);
   const beat = t => { if (prev) window.__gaps.push([t - prev, tick]); prev = t; raf(beat); };
   raf(beat);
-  window.requestAnimationFrame = f => raf(t => { window.__at[++tick] = t; return f(t); });
+  const fence = k => {
+    if (!gl || window.__tris[k] === undefined) return;
+    fences.push([k, gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)]);
+    gl.flush();
+  };
+  const poll = () => {
+    fences = fences.filter(([k, f]) => {
+      if (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED) return true;
+      window.__done[k] = performance.now(); gl.deleteSync(f); return false;
+    });
+    setTimeout(poll, 20);
+  };
+  poll();
+  window.requestAnimationFrame = f => raf(t => {
+    const k = ++tick;
+    if (stall) { const end = performance.now() + stall; stall = 0; while (performance.now() < end) {} }
+    const r = f(t); fence(k); return r;
+  });
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
     const o = G[name];
     G[name] = function (...a) {
       const count = name.startsWith('drawArrays') ? a[2] : a[1];
       const times = name === 'drawArraysInstanced' ? a[3] : name === 'drawElementsInstanced' ? a[4] : 1;
+      gl = this;
       window.__drawn[tick] = 1;
-      if (a[0] === this.TRIANGLES) window.__tris[tick] = (window.__tris[tick] || 0) + count / 3 * times;
+      window.__tris[tick] = (window.__tris[tick] || 0) + (a[0] === this.TRIANGLES ? count / 3 * times : 0);
       return o.apply(this, a);
     };
   }
 })();"""
 
-# [(time, triangles)] of the frames that drew the model
-MODEL = r"""Object.keys(window.__tris).map(Number).sort((a, b) => a - b).filter(t => window.__tris[t] > 100000)
-  .map(t => [window.__at[t + 1] || window.__at[t], window.__tris[t]])"""
-
-# where "Building 3D N / M" is painted at 1600x900; it is not in the text of ed.screen()
-LABEL = {"x": 270, "y": 808, "width": 190, "height": 32}
-WATCH = 90  # seconds without input that the picture is given
-STALL = 20  # seconds without an app frame after which it will not change any more
+STATE = "({ q: window.__q, done: window.__done, tris: window.__tris })"
+GIVE_UP = 150  # seconds after Ctrl+3; the release takes about 50 s of them
+STALL_S = 10  # the self-test's known delay
 
 
-def labelled(crop, reference):
-    from PIL import Image, ImageChops
-    a, b = (Image.open(io.BytesIO(x)).convert("L") for x in (crop, reference))
-    return sum(v > 40 for v in ImageChops.difference(a, b).getdata()) > 40
+def finished(s, start):
+    """(ms of the first model picture, ms of the complete one) as the GPU presented them, or None.
+
+    Complete (tools/web/ab_3d.py, fix/web3d-ab): the render queue reported empty for good and the GPU
+    done with that frame."""
+    shown = sorted((int(k), v) for k, v in s["done"].items())
+    tick, first = next(((k, v) for k, v in shown if s["tris"].get(str(k), 0) > 100_000), (None, None))
+    busy = [i for i, q in enumerate(s["q"]) if q[2] > 0]
+    end = next((q for q in s["q"][busy[-1] + 1 if busy else 0:] if q[2] == 0 and tick and q[1] >= tick), None)
+    last = next((v for k, v in shown if end and k >= end[1]), None)  # the GPU works in order
+    return (None if first is None else first - start), (None if last is None else last - start)
 
 
-def is_complete(still, labelled_at_end, triangles, reference):
-    """The picture as it stood without input against the one reached with it."""
-    return bool(still and not labelled_at_end and reference and abs(triangles - reference) <= 0.01 * reference)
+def first_3d(play, et, bundle, stall=0, hold=0):
+    """Ctrl+3 and a 1 px pointer move every 250 ms: first model picture, longest frame, complete picture.
 
-
-def first_3d(play, et, bundle):
-    """Ctrl+3 and no input: first frame, longest drawn frame, time of the complete picture.
-
-    The method of tools/web/ab_3d.py (fix/web3d-ab): complete only if, left alone, the label is gone,
-    the last model frame has the reference triangles and the screenshot does not change. The reference
-    is taken in the same session afterwards, by moving the pointer until the build ends."""
+    Without input the release never completes, so it would have no value to compare with."""
     browser = play.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                          "--ignore-gpu-blocklist"])
     try:
@@ -209,49 +227,63 @@ def first_3d(play, et, bundle):
         if not wide:
             p.g.set_viewport_size({"width": 1600, "height": 900})
             p.settle(0.8, 600)
-        p.ev("window.__drawn = {}; window.__tris = {}; window.__gaps = []")
+        p.ev(f"window.__arm({stall * 1000}, {hold})")
         start = p.ev("performance.now()")
-        f0 = p.screen()["frame"]
-        t0 = time.time()
+        t0, moves = time.time(), 0
         p.key("Control+3")
-        while p.screen()["frame"] <= f0:
-            p.g.wait_for_timeout(50)
-        first = time.time() - t0
-        last, since = None, time.time()
-        while time.time() - t0 < WATCH:
-            p.g.wait_for_timeout(1000)
-            frame = p.screen()["frame"]
-            if frame != last:
-                last, since = frame, time.time()
-            elif time.time() - since > STALL:
+        while True:
+            p.g.wait_for_timeout(250)
+            moves += 1
+            p.g.mouse.move(600 + moves % 2, 500)
+            s = p.ev(STATE)
+            first, complete = finished(s, start)
+            if complete is not None or time.time() - t0 > GIVE_UP:
                 break
-        gap = p.ev("Math.max(0, ...window.__gaps.filter(g => window.__drawn[g[1]]).map(g => g[0]))")
-        model = p.ev(MODEL)
-        shot = p.g.screenshot(timeout=600_000)
-        p.g.wait_for_timeout(3000)
-        still = shot == p.g.screenshot(timeout=600_000)
-        crop = p.g.screenshot(clip=LABEL, timeout=600_000)
-
-        key, quiet, began, i = None, time.time(), time.time(), 0
-        while time.time() - began < 60 and (time.time() - began < 10 or time.time() - quiet < 5):
-            p.g.mouse.move(600 + (i % 30) * 4, 500 + (i % 7) * 4)
-            i += 1
-            p.g.wait_for_timeout(150)
-            now = ((p.ev(MODEL) or [[0, 0]])[-1][1], p.g.screenshot(clip=LABEL, timeout=600_000))
-            if now != key:
-                key, quiet = now, time.time()
-        p.g.mouse.move(5, 5)
-        p.settle(2, 600)
-        reference = (p.ev(MODEL) or [[0, 0]])[-1][1]
-        end = p.g.screenshot(clip=LABEL, timeout=600_000)
-
-        got = {"first": first, "gap": gap}
-        if not is_complete(still, labelled(crop, end), model[-1][1] if model else 0, reference):
-            return {**got, "error": "the 3D picture was never complete without input"}
-        got["complete"] = (next(at for at, n in model if n >= 0.99 * reference) - start) / 1000
+        got = {"gap": p.ev("Math.max(0, ...window.__gaps.filter(g => window.__drawn[g[1]]).map(g => g[0]))")}
+        if first is not None:
+            got["first"] = first / 1000
+        if complete is not None:
+            got["complete"] = complete / 1000
+        elif not s["q"]:
+            got["error"] = "the program never reported its render queue"
+        else:
+            got["error"] = f"the 3D picture was not complete after {GIVE_UP} s ({s['q'][-1][2]} chunks queued)"
         return got
     finally:
         browser.close()
+
+
+def selftest_faults(plain, late, held):
+    """What the detector got wrong on one bundle run as it is, run late and with a chunk held back."""
+    faults = []
+    if "complete" not in plain:
+        return [f"the untouched bundle: {plain.get('error', 'no complete picture')}"]
+    for key in ("first", "complete"):
+        more = late.get(key, 0) - plain.get(key, 0)
+        if not 0.7 * STALL_S <= more <= 1.4 * STALL_S:
+            faults.append(f"{key}: a {STALL_S} s delay shows as {more:+.1f} s")
+    if "complete" in held:
+        faults.append("a queue that never drains was taken for a complete picture")
+    rows = {k: {"base": [plain.get(k)] * ROUNDS, "cand": [held.get(k)] * ROUNDS} for _, k in WEB_ROWS}
+    if WEB_ROWS[1][0] not in table(named(rows, WEB_ROWS, ["cand run 1: held"]))[1]:
+        faults.append("a queue that never drains does not turn the row red")
+    return faults
+
+
+def selftest(a):
+    sys.path.insert(0, str(pathlib.Path(a.harness).resolve()))
+    import editor_test as et
+    from playwright.sync_api import sync_playwright
+
+    bundle = pathlib.Path(a.base).resolve()
+    with sync_playwright() as play:
+        runs = [first_3d(play, et, bundle, **kw) for kw in ({}, {"stall": STALL_S}, {"hold": 1})]
+    for name, r in zip(("as it is", f"{STALL_S} s late", "one chunk held"), runs):
+        print(f"self-test, {name}: {r}", flush=True)
+    faults = selftest_faults(*runs)
+    for f in faults:
+        print(f"::error::speed self-test: {f}")
+    return 1 if faults else 0
 
 
 # failures of the runner, the network or the tools: they say nothing about the candidate
@@ -379,7 +411,7 @@ def native(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["web", "native", "patch", "fail", "same", "table"])
+    ap.add_argument("what", choices=["web", "selftest", "native", "patch", "fail", "same", "table"])
     ap.add_argument("files", nargs="*")
     for name in ("only", "base", "cand", "harness", "cache", "out", "base-bin", "cand-bin", "base-tree", "cand-tree",
                  "summary"):
@@ -388,6 +420,8 @@ def main(argv=None):
     if a.what == "patch":
         patch(a.files[0])
         return 0
+    if a.what == "selftest":
+        return selftest(a)
     if a.what == "same":
         return same(*a.files)
     if a.what == "fail":

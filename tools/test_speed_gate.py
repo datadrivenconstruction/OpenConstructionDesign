@@ -51,10 +51,23 @@ class Verdict(unittest.TestCase):
                 f.write("error: could not compile `ddc-app`\n  (signal: 9, SIGKILL: kill)\n")
             self.assertEqual(sg.table(sg.named(lost, sg.TOWER_ROWS, [f"cand run 1: {sg.not_built(log)}"]))[1], [])
 
-    def test_a_picture_is_complete_only_without_label_with_all_triangles_and_at_rest(self):
-        self.assertTrue(sg.is_complete(True, False, 500_000, 500_000))
-        for still, label, tris in ((False, False, 500_000), (True, True, 500_000), (True, False, 450_000)):
-            self.assertFalse(sg.is_complete(still, label, tris, 500_000))
+    def test_complete_is_an_emptied_queue_whose_frame_the_gpu_has_finished(self):
+        tris = {"5": 500_000, "8": 500_000}
+        q = [[0, 4, 3], [0, 6, 0], [0, 7, 2], [0, 8, 0]]
+        s = {"q": q, "tris": tris, "done": {"5": 1500, "8": 4000}}
+        self.assertEqual(sg.finished(s, 1000), (500, 3000))
+        self.assertEqual(sg.finished({**s, "done": {"5": 1500}}, 1000), (500, None))
+        self.assertEqual(sg.finished({**s, "q": [[t, k, p + 1] for t, k, p in q]}, 1000), (500, None))
+        self.assertEqual(sg.finished({**s, "q": []}, 1000), (500, None))
+
+    def test_the_self_test_wants_the_delay_seen_and_a_held_chunk_red(self):
+        plain = {"first": 2.0, "complete": 50.0, "gap": 900}
+        late = {"first": 12.1, "complete": 60.5, "gap": 10_000}
+        held = {"first": 2.0, "gap": 900, "error": "held"}
+        self.assertEqual(sg.selftest_faults(plain, late, held), [])
+        self.assertEqual(len(sg.selftest_faults(plain, plain, held)), 2)
+        self.assertEqual(len(sg.selftest_faults(plain, late, plain)), 2)
+        self.assertEqual(len(sg.selftest_faults(held, late, held)), 1)
 
     def test_without_release_values_a_row_is_neither_red_nor_green_and_says_why(self):
         for r in (row([None] * 5, [None] * 5), row([None] * 5, [10] * 5)):

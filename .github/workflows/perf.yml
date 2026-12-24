@@ -316,7 +316,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: out/bundle
-          key: speed-bundle-${{ needs.speed-plan.outputs.base }}
+          key: speed-bundle-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/web/ab_patch.py') }}
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -338,6 +338,7 @@ jobs:
           set -o pipefail
           mkdir -p out
           {
+            python3 tools/web/ab_patch.py "../speed-$SIDE"
             rustup target add wasm32-unknown-unknown
             sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
             cd "../speed-$SIDE"
@@ -351,7 +352,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: out/bundle
-          key: speed-bundle-${{ needs.speed-plan.outputs.base }}
+          key: speed-bundle-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/web/ab_patch.py') }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -388,8 +389,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: speed-cache/times
-          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ github.run_id }}
-          restore-keys: speed-times-web-${{ needs.speed-plan.outputs.base }}-
+          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py') }}-${{ github.run_id }}
+          restore-keys: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py') }}-
       - name: the two bundles are different programs
         run: |
           cp in/speed-bundle-*/build-*.log . 2>/dev/null || true
@@ -409,7 +410,25 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: speed-cache/times
-          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ github.run_id }}
+          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py') }}-${{ github.run_id }}
+      - name: has this gate passed its self-test
+        id: selftest
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-selftest
+          key: speed-selftest-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py', '.github/workflows/perf.yml') }}
+          lookup-only: true
+      - name: self-test of the detector (a known delay; a queue that never drains)
+        id: proof
+        if: ${{ steps.selftest.outputs.cache-hit != 'true' }}
+        run: |
+          python3 -u tools/speed_gate.py selftest --base in/speed-bundle-base/bundle --harness ../speed-cand/tools/web
+          date > speed-selftest
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.proof.outcome == 'success' }}
+        with:
+          path: speed-selftest
+          key: speed-selftest-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py', '.github/workflows/perf.yml') }}
       - name: a result file on every exit
         if: always()
         run: |
