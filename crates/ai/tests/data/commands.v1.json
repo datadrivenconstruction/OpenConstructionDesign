@@ -2513,7 +2513,7 @@
       "summary": "Find clashes between two groups of elements, also across linked models.",
       "surface": "all",
       "text": "api.cmd.clash",
-      "version": 3
+      "version": 2
     },
     {
       "destructive": false,
@@ -21183,7 +21183,7 @@
       "summary": "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.",
       "surface": "all",
       "text": "api.cmd.size_members",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -21330,7 +21330,7 @@
       "summary": "Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.",
       "surface": "all",
       "text": "api.cmd.brace_frame",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -21499,7 +21499,7 @@
       "summary": "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.",
       "surface": "all",
       "text": "api.cmd.size_foundations",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -21790,7 +21790,7 @@
       "summary": "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.",
       "surface": "all",
       "text": "api.cmd.reinforce_members",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
