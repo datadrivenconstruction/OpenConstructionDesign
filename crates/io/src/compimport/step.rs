@@ -330,10 +330,10 @@ pub fn read_with(bytes: &[u8], report: &mut dyn FnMut(usize, usize) -> bool) -> 
     let mut u: Vec<_> = unknown.into_iter().collect();
     u.sort();
     for (t, n) in u {
-        warnings.push(format!("{n} × {t} not tessellated"));
+        warnings.push(crate::words::said("io.w.compImpNotTessellated", &[("n", &n.to_string()), ("type", &t)]));
     }
     if f.iter().any(|(_, t)| t == "NEXT_ASSEMBLY_USAGE_OCCURRENCE") {
-        warnings.push("assembly: parts are placed in their own axes".into());
+        warnings.push(crate::words::said("io.w.compImpAssembly", &[]));
     }
     let mut c = Collect::default();
     for p in parts {

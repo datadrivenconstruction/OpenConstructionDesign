@@ -576,8 +576,9 @@ pub fn reimport_ifc(a: &mut EditorApp, path: &Path, source: &str) {
         return;
     }
     let p = path.to_path_buf();
+    let lang = crate::ui_lang().code();
     let job = Job::spawn("job.title.import", move |c: &Arc<crate::jobs::Progress>| {
-        ddc_io::ifc::plan_file(&p, c)
+        ddc_io::words::saying_in(lang, || ddc_io::ifc::plan_file(&p, c))
             .map(Arc::new)
             .map_err(|e| e.to_string())
     });

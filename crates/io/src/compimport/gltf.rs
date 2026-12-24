@@ -266,7 +266,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
         }
     }
     if skipped > 0 {
-        out.warnings.push(format!("{skipped} primitives without triangles skipped"));
+        out.warnings.push(crate::words::said("io.w.compImpNoTriangles", &[("n", &skipped.to_string())]));
     }
     out.parts = c.parts();
     Ok(out)

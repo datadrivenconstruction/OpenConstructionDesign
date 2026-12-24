@@ -245,7 +245,9 @@ pub fn import_bytes(ed: &mut Editor, bytes: &[u8], file: &str, o: &Options) -> R
     if let Ok(s) = ed.model.site() {
         crate::crs_ui::ensure(&s.crs_code);
     }
-    let prepared = Arc::new(site::import::prepare(bytes, file, o, &ed.model)?);
+    let prepared = Arc::new(ddc_io::words::saying_in(crate::ui_lang().code(), || {
+        site::import::prepare(bytes, file, o, &ed.model)
+    })?);
     let p = prepared.clone();
     ed.run_op(crate::topo::op(move |m| p.apply(m).map(|_| ()))).map_err(|e| e.to_string())?;
     ed.site = State::default();

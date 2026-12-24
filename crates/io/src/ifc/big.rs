@@ -171,7 +171,8 @@ fn commit_batch(
     };
     // after the last element the model derives its tables (component bodies and more): that
     // stretch counts what it has built, and a cancel stops it
-    let done = match ctl {
+    let lang = super::import::report_lang(model);
+    let done = crate::words::saying_in(&lang, || match ctl {
         Some(c) => {
             let tell = c.clone();
             let tick: ddc_model::TickFn = Arc::new(move |kind, done, total| {
@@ -188,7 +189,7 @@ fn commit_batch(
             ddc_model::with_ticks(tick, || ddc_geom::cancel::scope(&c.token(), || run(model)))
         }
         None => run(model),
-    };
+    });
     let sync = done.map_err(|e| ImportError::Model(e.to_string()))?;
     crate::ifc::laps::mark("c_tx_undo");
     let mut rep = pl.report.clone();
@@ -202,7 +203,8 @@ pub fn import_ifc_path_ctl(
     path: &Path,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    let pl = plan_file(path, ctl)?;
+    let lang = super::import::report_lang(model);
+    let pl = crate::words::saying_in(&lang, || plan_file(path, ctl))?;
     ctl.phase("job.stage.commit", 0.9, 1.0);
     if ctl.is_cancelled() {
         return Err(ImportError::Io(CANCELLED.into()));
