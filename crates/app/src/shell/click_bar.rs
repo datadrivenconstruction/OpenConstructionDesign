@@ -708,35 +708,35 @@ impl EditorApp {
         let mut bar = std::mem::take(&mut self.chrome.rail.click);
         bar.refresh(&self.ed);
         ui.vertical(|ui| {
-        ui.horizontal(|ui| {
-            ui.set_min_height(k::BUTTON);
-            ui.spacing_mut().item_spacing.x = k::INSET;
-            self.click_actions(ui, &bar, cat_key, out);
-            let tip = self.sh.cat.t("sb.more.title");
-            let chevron = ddc_ui::widgets::button::IconButton::new(ddc_ui::icons::ctl::CHEVRON_DOWN, &tip).selected(bar.more);
-            let ctx = ui.ctx().clone();
-            if widgets::with_icons(&ctx, |icons| chevron.show(ui, &self.sh.theme, icons)).clicked() {
-                bar.more = !bar.more;
-            }
-            // the values are in the docked properties; when the user folded them, a button, no forced opening
-            if !self.props_expanded() {
-                let th = self.sh.theme.clone();
-                let text = ddc_ui::rtl::display(&self.sh.cat.t("ctxbar.show_props")).into_owned();
-                if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).clicked() {
-                    *out = Some("ui.panel.props_show".into());
-                }
-            }
-        });
-        if bar.more {
-            ui.set_max_width(MORE_W.min(ui.ctx().screen_rect().width() - 4.0 * k::EDGE));
-            ui.horizontal_wrapped(|ui| {
+            ui.horizontal(|ui| {
+                ui.set_min_height(k::BUTTON);
                 ui.spacing_mut().item_spacing.x = k::INSET;
-                self.click_kinds(ui, &bar);
-                ui.add_space(k::GAP);
-                self.click_type(ui, &mut bar);
+                self.click_actions(ui, &bar, cat_key, out);
+                let tip = self.sh.cat.t("sb.more.title");
+                let chevron = ddc_ui::widgets::button::IconButton::new(ddc_ui::icons::ctl::CHEVRON_DOWN, &tip).selected(bar.more);
+                let ctx = ui.ctx().clone();
+                if widgets::with_icons(&ctx, |icons| chevron.show(ui, &self.sh.theme, icons)).clicked() {
+                    bar.more = !bar.more;
+                }
+                // the values are in the docked properties; when the user folded them, a button, no forced opening
+                if !self.props_expanded() {
+                    let th = self.sh.theme.clone();
+                    let text = ddc_ui::rtl::display(&self.sh.cat.t("ctxbar.show_props")).into_owned();
+                    if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).clicked() {
+                        *out = Some("ui.panel.props_show".into());
+                    }
+                }
             });
-            self.click_values(ui, &mut bar);
-        }
+            if bar.more {
+                ui.set_max_width(MORE_W.min(ui.ctx().screen_rect().width() - 4.0 * k::EDGE));
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    self.click_kinds(ui, &bar);
+                    ui.add_space(k::GAP);
+                    self.click_type(ui, &mut bar);
+                });
+                self.click_values(ui, &mut bar);
+            }
         });
         self.chrome.rail.click = bar;
     }
