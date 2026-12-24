@@ -308,7 +308,7 @@ mod tests {
             "test".into(),
         );
         start(&mut a, file.clone(), dst.clone());
-        let ctx = egui::Context::default();
+        let ctx = ddc_ui::theme::headless_ctx();
         let end = Instant::now() + Duration::from_secs(60);
         while a.ed.project.path() != Some(dst.as_path()) {
             assert!(Instant::now() < end, "the copy was not opened");
@@ -360,7 +360,7 @@ mod tests {
             "test".into(),
         );
         crate::project_ui::request_open(&mut a, file.clone());
-        let ctx = egui::Context::default();
+        let ctx = ddc_ui::theme::headless_ctx();
         let end = Instant::now() + Duration::from_secs(60);
         while a.ed.project.path() != Some(file.as_path()) {
             assert!(Instant::now() < end, "the project was not opened");
