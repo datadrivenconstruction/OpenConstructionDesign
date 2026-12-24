@@ -234,7 +234,8 @@ fn a_wall_tool_picked_with_the_pointer_hides_the_card() {
 
 #[test]
 fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
-    for size in SIZES {
+    // at 1024 wide the properties panel is folded away: the card is the way in there
+    for size in [SIZES[1], SIZES[2]] {
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar] {
             let mut w = Win::new(size);
             w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
