@@ -30,8 +30,9 @@ the bottom, or float over the drawing.
 
 ## Editing, cutting and measuring
 
-- Dimensions, tags, level marks and grips can be moved by hand; their menu resets them to the
-  automatic place. A project with a dimension edited by hand needs 2.1.1 or newer.
+- Dimensions, tags, level marks and grips can be moved by hand. Tags and level marks have "Back to the
+  automatic place" in their menu, dimensions have "Text back on its line"; grips have no reset.
+  A project with a dimension edited by hand needs 2.1.1 or newer.
 - In 3D, "Section on a face" lays a section plane on the face you click. Pull it or type the offset,
   turn or flip it; the section box turns about the vertical axis. Saved views keep the plane.
 - The measure tool works on any visible body in 3D: distance, angle, area, volume, point
