@@ -125,9 +125,10 @@ fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
-    // edited while it was read: no hash, so the watcher sees the file as changed
+    // edited while it was read: a hash no file has (an empty one would be adopted), so the
+    // watcher sees the file as changed
     if let Some(f) = pl.file.as_mut().filter(|f| Some(f.stamp.stat) != before) {
-        f.stamp.hash.clear();
+        f.stamp.hash = format!("moved:{}:{}", f.stamp.stat.mtime, path.display());
     }
     crate::ifc::laps::mark("hash");
     Ok(pl)
