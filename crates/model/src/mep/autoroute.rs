@@ -539,6 +539,26 @@ const SIZING_ROUNDS: u32 = 8;
 /// From this plan on every circuit gets the room of one step more, not only those that outgrew it.
 const AHEAD_FROM: u32 = 3;
 
+/// The plan of the last sizing round: `plan` tells whether its cables outgrew their carriers and
+/// wants one more. A round that meets the end of the time leaves the plan before it whole.
+fn settle<T>(mut plan: impl FnMut(u32) -> Result<(T, bool), Error>) -> Result<T, Error> {
+    let (mut best, mut grown) = plan(1)?;
+    for round in 2..=SIZING_ROUNDS {
+        if !grown {
+            break;
+        }
+        // the owner's end is this round's too, met here without the owner hearing it
+        let day = web_time::Instant::now() + std::time::Duration::from_secs(86_400);
+        let own = ddc_geom::cancel::current().unwrap_or_default().part(day);
+        match ddc_geom::cancel::scope(&own, || plan(round)) {
+            Ok(next) if !own.heard() => (best, grown) = next,
+            Err(e) if !own.heard() => return Err(e),
+            _ => break,
+        }
+    }
+    Ok(best)
+}
+
 /// Takes the raised sections of the planned circuits into the cables the carriers are sized for;
 /// whether any outgrew them. The next plan runs elsewhere and may ask for one step more, so the
 /// carriers get room for it, but a circuit alone in a conduit gets no tray for that.
@@ -569,6 +589,12 @@ fn board_lost(failed: &[usize], of: &[Option<usize>]) -> bool {
 /// as much as a full circuit more.
 fn left_dark(failed: &[usize], of: &[Option<usize>]) -> usize {
     failed.len() + if board_lost(failed, of) { PER_CIRCUIT } else { 0 }
+}
+
+/// Whether plan `a` serves more of the request than `b`.
+fn serves_more(req: &NetReq, a: &Tree, b: &Tree) -> bool {
+    let lost = |t: &Tree| req.cabling.as_ref().map_or(t.failed.len(), |c| left_dark(&t.failed, &c.of));
+    lost(a) < lost(b)
 }
 
 /// `f` of every index below `n`, in order, on as many threads as the kernel uses. Workers see the
@@ -2184,20 +2210,19 @@ impl Model {
                 let far = Rules { far_first: true, ..rules.clone() };
                 let _s = crate::perf::span("mep.tree_again");
                 let t = route3d::route_tree(&ix, &far, &source, &targets, &mut others.clone());
-                if t.failed.len() < tree.failed.len() {
+                if serves_more(req, &t, &tree) {
                     tree = t;
                 }
             }
             // a storey whose board hangs on nothing is dark: the board goes before the main then
             let board = |t: &Tree| req.cabling.as_ref().is_some_and(|c| board_lost(&t.failed, &c.of));
-            let cost = |t: &Tree| req.cabling.as_ref().map_or(0, |c| left_dark(&t.failed, &c.of));
             if sized && board(&tree) {
                 for bend_cost in [rules.bend_cost, table.variants[1].bend_cost] {
                     stop()?;
                     let first = Rules { far_first: true, bend_cost, ..rules.clone() };
                     let _s = crate::perf::span("mep.tree_again");
                     let t = route3d::route_tree_sized(&ix, &first, &source, &targets, &mut others.clone(), sizing);
-                    if cost(&t) < cost(&tree) {
+                    if serves_more(req, &t, &tree) {
                         tree = t;
                     }
                     if !board(&tree) {
@@ -2211,7 +2236,7 @@ impl Model {
                 let free = Rules { shun: 1.0, ..rules.clone() };
                 let _s = crate::perf::span("mep.tree_again");
                 let t = route3d::route_tree(&ix, &free, &source, &targets, &mut others);
-                if t.failed.len() < tree.failed.len() {
+                if serves_more(req, &t, &tree) {
                     tree = t;
                 }
             }
@@ -2509,17 +2534,14 @@ impl Model {
     ) -> Result<Planned, Error> {
         let (mut req, mut specs) = self.power_request(panel, devices, level, variant, part, feeder)?;
         let sections = self.cable_rules()?.sections.clone();
-        let mut round = 1;
-        loop {
+        settle(|round| {
             let mut out = self.mep_plan_net(&req)?;
             hang_circuits(&mut out.build, specs.clone(), &out.metrics.failed);
             self.size_planned(&mut out.build)?;
             // the carriers were sized for the cables as they were: thicker ones plan them again
-            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build, &sections, round) {
-                return Ok(out);
-            }
-            round += 1;
-        }
+            let grown = carry_grown(&mut req, &mut specs, &out.build, &sections, round);
+            Ok((out, grown))
+        })
     }
 
     /// The boards of several storeys with their devices (board, devices, level, part), all on the
@@ -2539,8 +2561,7 @@ impl Model {
             circuits.push(specs);
         }
         let sections = self.cable_rules()?.sections.clone();
-        let mut round = 1;
-        loop {
+        settle(|round| {
             let (mut build, notes) = self.mep_plan_layout(&reqs, &[])?;
             for (specs, m) in circuits.iter().zip(&notes) {
                 if let Ok(m) = m {
@@ -2555,11 +2576,8 @@ impl Model {
             if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
                 eprintln!("MEP-SIZING round {round}: cables outgrew their carriers {grown}");
             }
-            if round == SIZING_ROUNDS || !grown {
-                return Ok((build, notes));
-            }
-            round += 1;
-        }
+            Ok(((build, notes), grown))
+        })
     }
 
     /// The request of a board for its devices, and their circuits.
@@ -3137,6 +3155,34 @@ mod board_tests {
         assert!(dark(&[]) < dark(&[7]) && dark(&[0]) < dark(&[0, 7]));
         assert!(dark(&[0]) < dark(&(1..=20).collect::<Vec<_>>()), "but not half the storey");
         assert!(board_lost(&[3, 0], &of) && !board_lost(&[3], &of));
+        let tree = |failed: &[usize]| Tree { failed: failed.to_vec(), ..Tree::default() };
+        let mut req = NetReq::new("Power", SystemKind::Power, 1, RouteFrom::Riser { x: 0.0, y: 0.0 });
+        assert!(serves_more(&req, &tree(&[0]), &tree(&[1, 2])), "a net without a board counts its ends");
+        req.cabling = Some(carrier::Cabling { of: of.clone(), ..carrier::Cabling::default() });
+        assert!(!serves_more(&req, &tree(&[0]), &tree(&[1, 2])) && serves_more(&req, &tree(&[1, 2]), &tree(&[0])));
+    }
+
+    /// Time that ends in a later round costs that round, not the plan that stood before it.
+    #[test]
+    fn a_sizing_round_out_of_time_leaves_the_plan_before_it() {
+        use ddc_geom::cancel::{requested, scope, Token};
+        let soon = || Token::new().part(web_time::Instant::now() + std::time::Duration::from_millis(40));
+        let until_told = |at: u32| {
+            settle(move |round| {
+                while round == at && !requested() {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                if round == at { Err(Error::Cancelled) } else { Ok((round, true)) }
+            })
+        };
+        let t = soon();
+        assert_eq!(scope(&t, || until_told(3)).unwrap(), 2);
+        assert!(!t.heard(), "the owner takes the plan as whole");
+        let t = soon();
+        assert!(scope(&t, || until_told(1)).is_err() && t.heard(), "no plan yet: the end is the owner's");
+        assert_eq!(settle(|round| Ok((round, true))).unwrap(), SIZING_ROUNDS);
+        assert_eq!(settle(|round| Ok((round, round < 3))).unwrap(), 3);
+        assert!(settle(|round| if round == 1 { Ok((round, true)) } else { Err(Error::NothingToUndo) }).is_err());
     }
 }
 
