@@ -19,8 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - id: p
         run: |
-          echo "probes=$(jq -c . tools/web/ab_probes.json)" >> "$GITHUB_OUTPUT"
-          echo "count=$(jq length tools/web/ab_probes.json)" >> "$GITHUB_OUTPUT"
+          echo "probes=$(jq -c '[.[]|select(.run|not)]' tools/web/ab_probes.json)" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq '[.[]|select(.run|not)]|length' tools/web/ab_probes.json)" >> "$GITHUB_OUTPUT"
   build:
     needs: plan
     if: needs.plan.outputs.count != '0'
@@ -76,8 +76,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           B="$RUNNER_TEMP/bundles"
-          for tag in $(jq -r '.[].tag' tools/web/ab_probes.json); do
-            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "bundle-$tag" -D "$B/$tag" || echo "no bundle for $tag"
+          jq -r --arg me "$GITHUB_RUN_ID" '.[] | "\(.tag) \(.run // $me)"' tools/web/ab_probes.json | while read -r tag run; do
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "bundle-$tag" -D "$B/$tag" || echo "no bundle for $tag"
           done
       - name: browser
         run: |

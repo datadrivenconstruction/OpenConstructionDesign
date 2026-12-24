@@ -186,8 +186,8 @@ def read(png):
     return f"{m[1]}/{m[2]}" if m else ""
 
 
-def complete(play, path, tag, limit=90):
-    """Ctrl+3, then no input. Complete = the renderer's queue reported empty and the GPU done with that frame."""
+def complete(play, path, tag, hand=False, limit=150):
+    """Ctrl+3, then no input, or with `hand` a 1 px pointer move every 250 ms. Complete = the renderer's queue reported empty and the GPU done with that frame."""
     browser = play.chromium.launch(args=ARGS)
     try:
         t = et.T(browser, path, None, set())
@@ -213,19 +213,36 @@ def complete(play, path, tag, limit=90):
             last = next((v for k, v in shown if end and k >= end[1]), None)  # the GPU works in order
             return (first and first - start), (last and last - start)
 
-        last, since = -1, time.time()
+        last, since, moves, reached = -1, time.time(), 0, None
         while time.time() - t0 < limit:
-            p.g.wait_for_timeout(500)
+            for _ in range(2):
+                p.g.wait_for_timeout(250)
+                if hand:
+                    moves += 1
+                    p.g.mouse.move(600 + moves % 2, 500)
             s = p.ev(STATE)
             if s["frame"] != last:
                 last, since = s["frame"], time.time()
-            elif finished(s)[1] and time.time() - since > 8:
+            if set(s["tris"]) - set(s["done"]) and not hand:
+                since = time.time()  # submitted frames the GPU has not finished yet
+            if finished(s)[1]:
+                reached = reached or time.time()
+            if hand and reached and time.time() - reached > 3:
                 break
+            if not hand and time.time() - since > 8:
+                break
+        s = p.ev(STATE)
+        first, done = finished(s)
+        total = max([q[2] for q in s["q"]] or [0])
+        left = s["q"][-1][2] if s["q"] else None
+        still = max((v for k, v in s["done"].items() if s["tris"].get(k, 0) > 100_000), default=None)
+        result = {"first_s": first and round(first / 1000, 2), "complete_s": done and round(done / 1000, 2),
+                  "still_s": still and not hand and round((still - start) / 1000, 2), "built": None if left is None else total - left,
+                  "chunks": total, "queue_left": left}
         shot_a = p.g.screenshot(path=f"shots/{tag}.png", timeout=600_000)
         p.g.wait_for_timeout(6000)
         shot_b = p.g.screenshot(timeout=600_000)
         s = p.ev(STATE)
-        first, done = finished(s)
         line = s["l"][-1] if s["l"] else None
         says = f"{line[3] - line[2]}/{line[3]}" if line and line[3] >= 20 and line[2] else "-"
         for sec in range(int((s["now"] - start) / 1000) + 1):
@@ -235,18 +252,19 @@ def complete(play, path, tag, limit=90):
             total = max([q[2] for q in s["q"]] or [0])
             if here or drawn:
                 print(f"sec {tag} t={sec:3} renderer_frames={len(here)} presented={drawn} chunks={total - upto[-1][2] if upto else 0}/{total}", flush=True)
-        result = {"first_s": first and round(first / 1000, 2), "complete_s": done and round(done / 1000, 2),
-                  "queue_left": s["q"][-1][2] if s["q"] else None, "chunks": max([q[2] for q in s["q"]] or [0]),
-                  "app_line": says, "shot_line": read(shot_a) or "-", "shot_line_6s_later": read(shot_b) or "-",
-                  "shots_equal": shot_a == shot_b, "app_frame": s["frame"], "stopped": s["stopped"], "context_lost": s["lost"]}
-        p.g.wait_for_timeout(10_000)
-        before = p.ev(STATE)["frame"]
-        for k in range(20):
-            p.g.mouse.move(600 + k * 4, 500)
-            p.g.wait_for_timeout(250)
-        p.g.wait_for_timeout(3000)
-        result["frames_from_mouse"] = p.ev(STATE)["frame"] - before
-        result["shot_line_after_mouse"] = read(p.g.screenshot(path=f"shots/{tag}-mouse.png", timeout=600_000)) or "-"
+        result.update({"app_line": says, "shot_line": read(shot_a) or "-", "shot_line_6s_later": read(shot_b) or "-",
+                       "shots_equal": shot_a == shot_b, "app_frame": s["frame"], "stopped": s["stopped"], "context_lost": s["lost"]})
+        if not hand:
+            p.g.wait_for_timeout(10_000)
+            before = p.ev(STATE)["frame"]
+            for k in range(20):
+                p.g.mouse.move(600 + k * 4, 500)
+                p.g.wait_for_timeout(250)
+            p.g.wait_for_timeout(3000)
+            after = p.ev(STATE)
+            result["frames_from_mouse"] = after["frame"] - before
+            result["queue_after_mouse"] = after["q"][-1][2] if after["q"] else None
+            result["shot_line_after_mouse"] = read(p.g.screenshot(path=f"shots/{tag}-mouse.png", timeout=600_000)) or "-"
         for message in said[:20]:
             print("said", tag, message, flush=True)
         result["errors"] = len(said)
@@ -256,24 +274,37 @@ def complete(play, path, tag, limit=90):
 
 
 def main_complete(rounds, bundles):
-    results = {name: [] for name, _ in bundles}
+    results = {(name, hand): [] for name, _ in bundles for hand in (False, True)}
     with sync_playwright() as play:
         for i in range(rounds):
             for name, path in bundles:
-                r = complete(play, pathlib.Path(path).resolve(), f"{name}-{i}")
-                results[name].append(r)
-                print("run", i, name, json.dumps(r), flush=True)
-    print("\nseconds after Ctrl+3, no input, as presented by the GPU")
+                for hand in (False, True):
+                    mode = "input" if hand else "noinput"
+                    r = complete(play, pathlib.Path(path).resolve(), f"{name}-{mode}-{i}", hand)
+                    results[name, hand].append(r)
+                    print("run", i, name, mode, json.dumps(r), flush=True)
+
     base = {}
-    for name, rs in results.items():
-        cells = []
-        for key in ("first_s", "complete_s"):
-            v = [r[key] for r in rs if r[key] is not None]
-            med = statistics.median(v) if v else None
-            base.setdefault(key, med)
-            over = f"{100 * (med / base[key] - 1):+.0f} %" if med and base[key] else "n/a"
-            cells.append(f"{key} {med and round(med, 1)} [{v and min(v)} .. {v and max(v)}] {over}, {len(rs) - len(v)} never")
-        print(f"{name}: {' | '.join(cells)} | app line {[r['app_line'] for r in rs]} shot line {[r['shot_line'] for r in rs]}", flush=True)
+
+    def cell(name, hand, key, against=None):
+        rs = results[name, hand]
+        v = [r[key] for r in rs if r[key] not in (None, False)]
+        if not v:
+            return f"never ({len(rs)}/{len(rs)})"
+        med = statistics.median(v)
+        text = f"{med:.1f} [{min(v):.1f} .. {max(v):.1f}]" + (f", never {len(rs) - len(v)}/{len(rs)}" if len(v) < len(rs) else "")
+        if against:
+            base.setdefault(against, med)
+            text += f" ({100 * (med / base[against] - 1):+.0f} %)"
+        return text
+
+    print("\nseconds after Ctrl+3 as presented by the GPU, median [min .. max]; percent against the first bundle")
+    print("version | first picture | still, no input | N of total, queue left when still | complete, same input | complete, no input")
+    for name, _ in bundles:
+        rs = results[name, False]
+        state = " ".join(sorted({f"{r['built']}/{r['chunks']} q{r['queue_left']}" for r in rs}))
+        print(f"{name} | {cell(name, False, 'first_s', 'first')} | {cell(name, False, 'still_s')} | {state} |"
+              f" {cell(name, True, 'complete_s', 'input')} | {cell(name, False, 'complete_s')}", flush=True)
 
 
 def main():
