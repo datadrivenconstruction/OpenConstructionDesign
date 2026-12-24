@@ -655,6 +655,20 @@ fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
 }
 
 #[test]
+fn faults_past_the_cap_keep_their_note() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let thread = Section::polygon(vec![v2(0.0, 0.0), v2(0.002, 0.0), v2(0.002, 0.002), v2(0.0, 0.002)]);
+    for k in 0..=500 {
+        let mut s = solid(l, "concrete", Form::Extrusion { profile: thread.clone(), start: 0.0, end: 1.0 });
+        s.frame.o = v3(f64::from(k), 0.0, 0.0);
+        m.add_solid(&s).unwrap();
+    }
+    let found = faults(&m, &CheckScope::All).unwrap();
+    assert!(found.iter().any(|f| f.msg_key == "ai.check.more"), "{}", found.len());
+}
+
+#[test]
 fn fittings_and_machine_parts_are_not_frame_members() {
     let square = |h: f64| Section::polygon(vec![v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)]);
     // a post and a bar stopping 20 mm short of it: a node missed by a member, nothing for a pin

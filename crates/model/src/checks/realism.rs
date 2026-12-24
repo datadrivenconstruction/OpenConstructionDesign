@@ -1003,18 +1003,16 @@ fn into_findings(
             continue;
         }
         let Some(m) = i.measure else { continue };
+        // past the cap the sink counts, so the note of what did not fit is made
         sink.add(i.severity, i.keys, i.at, i.msg_key, i.args, Fix::None, m);
-        if sink.full() {
-            break;
-        }
     }
     sink.done();
 }
 
-/// The critique without its information notes: what there is to correct.
+/// The critique without the fixing note: what there is to correct, the cap note included.
 pub fn faults(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
     let mut v = critique(m, scope)?;
-    v.retain(|f| f.severity != Severity::Info);
+    v.retain(|f| f.msg_key != K_FIXING);
     Ok(v)
 }
 
