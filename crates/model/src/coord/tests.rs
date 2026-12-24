@@ -190,6 +190,46 @@ fn a_tolerance_keeps_a_sloped_or_turned_pass_through_a_thin_partition() {
     assert_eq!(hits(turned(pipe(1.005), 30.0), turned(wall(), 30.0)), 0, "stopped inside the partition");
 }
 
+/// A closed round pipe of radius 55 mm and length 2 m along x (`along` 0) or y, centred at `c`.
+fn round_pipe(source: &str, id: &str, along: usize, c: P3) -> CoordElem {
+    const N: u32 = 16;
+    let mut pos = vec![];
+    for end in [-1.0, 1.0] {
+        for i in 0..N {
+            let (s, co) = (f64::from(i) * std::f64::consts::TAU / f64::from(N)).sin_cos();
+            let mut p = c;
+            p[along] += end;
+            p[1 - along] += 0.055 * co;
+            p[2] += 0.055 * s;
+            pos.push(p);
+        }
+    }
+    let mut tri = vec![];
+    for i in 0..N {
+        let j = (i + 1) % N;
+        tri.extend([[i, j, N + i], [j, N + j, N + i]]);
+    }
+    for i in 1..N - 1 {
+        tri.extend([[0, i + 1, i], [N, N + i, N + i + 1]]);
+    }
+    let mut e = boxed(source, id, "pipe", c, c);
+    e.body = Body { pos, tri };
+    e
+}
+
+#[test]
+fn a_tolerance_drops_grazing_pipes_and_keeps_them_crossing() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.01;
+    let hits = |apart: f64| {
+        let a = round_pipe("mech", "a", 0, [0.0, 0.0, 3.0]);
+        let b = round_pipe("struct", "b", 1, [0.0, 0.0, 3.0 + apart]);
+        coord_find(&t, &[a, b], &go).unwrap().len()
+    };
+    assert_eq!(hits(0.107), 0, "grazing by 3 mm");
+    assert_eq!(hits(0.0), 1, "crossing at full depth");
+}
+
 #[test]
 fn a_changed_rule_or_set_never_reads_as_fixed() {
     let m = Model::open(":memory:").unwrap();

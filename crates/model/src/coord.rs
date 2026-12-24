@@ -401,6 +401,17 @@ fn largest_face(b: &Body) -> Option<(f64, P3, P3)> {
     best
 }
 
+/// The smallest extent of `b`, along the world's axes or square to its largest face.
+fn thickness(b: &Body) -> f64 {
+    let normal = largest_face(b).and_then(|(_, n, _)| (dot(n, n) > 0.0).then(|| n.map(|c| c / dot(n, n).sqrt())));
+    let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].into_iter().chain(normal);
+    axes.map(|x| {
+        let (lo, hi) = b.tris().flatten().map(|p| dot(p, x)).fold((f64::INFINITY, f64::NEG_INFINITY), |m, v| (m.0.min(v), m.1.max(v)));
+        hi - lo
+    })
+    .fold(f64::INFINITY, f64::min)
+}
+
 /// Whether `a` enters the flat body `plate` by one face and leaves by the opposite one with its
 /// whole cross-section, in the plate's own axes. `None` when `plate` is not flat.
 fn goes_through(a: &Body, plate: &Body) -> Option<bool> {
@@ -513,7 +524,8 @@ pub fn coord_find(
                     // itself, unless one body goes right through the other
                     let shallow = r.tolerance > CONTACT
                         && (0..3).any(|k| h.max[k] - h.min[k] <= r.tolerance)
-                        && !passes_through(&x.body, &y.body);
+                        && !((thickness(&x.body) <= r.tolerance || thickness(&y.body) <= r.tolerance)
+                            && passes_through(&x.body, &y.body));
                     if shallow || (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
                         continue;
                     }
