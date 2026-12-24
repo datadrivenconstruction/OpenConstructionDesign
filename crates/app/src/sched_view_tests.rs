@@ -197,6 +197,34 @@ fn a_new_schedule_asks_for_its_category() {
     assert!(a.table_shown() && a.table.cat == Cat::Doors, "the new schedule is on the screen");
 }
 
+/// The level button shows its whole text and, after it, the arrow of a menu: in the longest
+/// languages and in those read from right to left.
+#[test]
+fn the_level_button_is_whole_and_has_its_arrow_in_long_and_right_to_left_languages() {
+    for lang in [Lang::En, Lang::De, Lang::Vi, Lang::Sv, Lang::El, Lang::Ar, Lang::He, Lang::Fa] {
+        crate::with_test_locale(lang, || {
+            let mut a = app_in(lang);
+            assert!(a.run("data.table"));
+            a.prefs.table_height = 320.0;
+            let id = egui::Id::new(("sched.level", format!("{lang:?}")));
+            let p = crate::layout_contract::probe_on(id, (1280.0, 720.0), |ctx| a.ui(ctx, None));
+            let level = crate::tr("shv.scope_all", &[]);
+            let full = format!("{}: {level}", crate::tr("shv.scope", &[]));
+            let b = p.controls.iter().find(|c| c.label == full || c.label == level);
+            let b = b.unwrap_or_else(|| panic!("{lang:?}: no level button in {:?}", p.text)).rect;
+            let shown = [&full, &level].map(|t| ddc_ui::rtl::display(t).into_owned());
+            assert!(!p.elided.iter().any(|t| shown.contains(t)), "{lang:?}: {shown:?} is cut");
+            let text = p.spans.iter().find(|s| shown.contains(&s.0)).unwrap_or_else(|| panic!("{lang:?}: {shown:?} is not drawn")).1;
+            let arrow = p.shapes.iter().find_map(|s| match s {
+                egui::Shape::Path(q) if q.points.len() == 3 => Some(s.visual_bounding_rect()).filter(|r| b.contains_rect(*r)),
+                _ => None,
+            });
+            let arrow = arrow.unwrap_or_else(|| panic!("{lang:?}: no arrow in {b:?}"));
+            assert!(b.contains_rect(text) && text.right() <= arrow.left(), "{lang:?}: {text:?} and {arrow:?} in {b:?}");
+        });
+    }
+}
+
 /// The table names the levels it covers, and an empty one shows its message in the middle of the
 /// pane, however low the pane is.
 #[test]
