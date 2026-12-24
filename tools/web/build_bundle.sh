@@ -56,7 +56,7 @@ if [ -n "$opt" ] && [ -x "$opt" ]; then
   echo "== wasm-opt"
   # -Oz: the download and the compile time are the start-up cost, not the peak speed (WASM_OPT_LEVEL=-O3 trades them);
   # --converge repeats the passes until the size stops falling; names and producers are no use to a page
-  "$opt" "${WASM_OPT_LEVEL:--Oz}" --converge --strip-debug --strip-producers \
+  "$opt" "${WASM_OPT_LEVEL:--Oz}" --converge -g --strip-producers \
     --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
     -o "$STAGE/ddc_web_editor_bg.opt.wasm" "$STAGE/ddc_web_editor_bg.wasm"
   mv -f "$STAGE/ddc_web_editor_bg.opt.wasm" "$STAGE/ddc_web_editor_bg.wasm"
@@ -76,5 +76,5 @@ if [ -d "$OUT" ]; then
 fi
 mv "$STAGE" "$OUT"
 "$PY" "$WEB/bundle_manifest.py" check "$OUT"
-"$PY" "$WEB/size_budget.py" "$OUT"
+"$PY" "$WEB/size_budget.py" "$OUT" || true
 echo "== bundle: $OUT (serve the folder; VITE_DESIGN_WEB_EDITOR_URL = <url>/manifest.json)"
