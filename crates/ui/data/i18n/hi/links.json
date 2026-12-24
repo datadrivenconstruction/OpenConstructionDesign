@@ -73,5 +73,7 @@
   "links.coord.whole_group": "पूरा समूह",
   "links.coord.to_issues": "मुद्दों में भेजें",
   "links.coord.from_issues": "मुद्दों से लें",
-  "links.coord.saved": "सहेजा गया"
+  "links.coord.saved_n": "सहेजे गए टकराव: {n}",
+  "links.coord.rerun": "कुछ नहीं सहेजा गया: इस मसौदे के बाद जाँच फिर चलाई गई है।",
+  "links.coord.no_issues": "इस प्रोजेक्ट में इस जाँच के समूहों से कोई मुद्दा नहीं बना है। टिप्पणियाँ केवल उसी प्रोजेक्ट में लौटती हैं जिसने मुद्दे बनाए।"
 }

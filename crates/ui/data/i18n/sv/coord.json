@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Samordning",
+ "cmd.data.coordination.desc": "Öppna flera modeller tillsammans skrivskyddat, kontrollera kollisioner och följ varje grupp till ett beslut.",
+ "whereis.data.coordination": "samordning, samordningsmodell, slå ihop modeller, BCF"
+}

@@ -99,8 +99,13 @@ fn saved_groups_are_listed_and_a_review_waits_for_save() {
         .unwrap();
     // nothing is written before Save
     assert_eq!(ed.model.coord_clashes("walls").unwrap()[0].status, CoordStatus::New);
-    draft.save(&ed.model).unwrap();
+    assert_eq!(draft.save(&ed.model, "Kim").unwrap(), 1);
     let after = ed.model.coord_clashes("walls").unwrap().remove(0);
     assert_eq!((after.status, after.assignee.as_str()), (CoordStatus::Accepted, "Lee"));
     assert!(after.history.iter().any(|h| h.text == "seen"));
+    // the person who saved decided; the assistant is named beside as the drafter
+    assert_eq!(after.by, "Kim (pure)");
+    // the check was run again and the clash is gone: nothing is written, and the count says so
+    ed.model.coord_store("walls", vec![], &[HOST.to_string()].into_iter().collect()).unwrap();
+    assert_eq!(draft.save(&ed.model, "Kim").unwrap(), 0);
 }

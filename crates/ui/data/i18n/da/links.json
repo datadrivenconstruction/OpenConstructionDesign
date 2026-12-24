@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Hele gruppen",
   "links.coord.to_issues": "Til sager",
   "links.coord.from_issues": "Fra sager",
-  "links.coord.saved": "Gemt"
+  "links.coord.saved_n": "Gemte kollisioner: {n}",
+  "links.coord.rerun": "Intet blev gemt: testen er kørt igen siden dette udkast.",
+  "links.coord.no_issues": "Ingen sag i dette projekt er lavet fra grupperne i denne test. Kommentarer kommer kun tilbage i det projekt, der oprettede sagerne."
 }

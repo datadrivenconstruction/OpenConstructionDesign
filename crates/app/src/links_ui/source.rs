@@ -12,7 +12,8 @@ use std::sync::Arc;
 
 use ddc_model::links::{Body, Transform};
 use ddc_render::glam::{Mat4, Vec3};
-use ddc_render::renderer::with_cat;
+use ddc_render::renderer::{with_cat, CAT_MASK, CAT_SHIFT};
+use ddc_render::scene::{is_translucent, TAG_RGB, TAG_TRANSLUCENT};
 use ddc_render::{Inst, Instanced, SceneMesh};
 
 use super::derive::{LINK_ELEMENT, LINK_TAG};
@@ -224,8 +225,10 @@ pub fn place(src: &Source, link: i64, xf: &Transform, z0: f64) -> Vec<Instanced>
 pub fn tint(groups: &mut [Instanced], rgb: u32) {
     let paint = |m: &SceneMesh| {
         let mut mesh = m.clone();
-        let cat = ((mesh.tag & ddc_render::renderer::CAT_MASK) >> ddc_render::renderer::CAT_SHIFT) as u8;
-        mesh.tag = with_cat(0x4000_0000 | (rgb & 0x00FF_FFFF), cat);
+        let cat = ((mesh.tag & CAT_MASK) >> CAT_SHIFT) as u8;
+        // glass stays glass in the model's colour
+        let glass = if is_translucent(mesh.tag & !CAT_MASK) { TAG_TRANSLUCENT } else { 0 };
+        mesh.tag = with_cat(TAG_RGB | glass | (rgb & 0x00FF_FFFF), cat);
         Arc::new(mesh)
     };
     for g in groups {
@@ -235,5 +238,24 @@ pub fn tint(groups: &mut [Instanced], rgb: u32) {
         }
         // the renderer keeps what it uploaded by key
         g.key ^= u64::from(rgb | 0x0100_0000).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+}
+
+#[cfg(test)]
+mod tint_tests {
+    use super::*;
+    use ddc_render::scene::TAG_GLASS;
+
+    #[test]
+    fn a_coloured_model_keeps_its_glass_transparent() {
+        let group = |tag: u32| {
+            let mesh = SceneMesh { tag: with_cat(tag, 3), ..SceneMesh::default() };
+            Instanced::new(1, Arc::new(mesh), vec![])
+        };
+        let mut g = vec![group(TAG_GLASS), group(LINK_TAG)];
+        tint(&mut g, 0x3b82f6);
+        assert!(is_translucent(g[0].proto.tag) && !is_translucent(g[1].proto.tag));
+        assert_eq!(g[1].proto.tag & 0x00FF_FFFF, 0x3b82f6);
+        assert_ne!(g[0].key, 1);
     }
 }

@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Tout le groupe",
   "links.coord.to_issues": "Vers les réserves",
   "links.coord.from_issues": "Depuis les réserves",
-  "links.coord.saved": "Enregistré"
+  "links.coord.saved_n": "Conflits enregistrés : {n}",
+  "links.coord.rerun": "Rien n'a été enregistré : le test a été relancé depuis ce brouillon.",
+  "links.coord.no_issues": "Aucune réserve de ce projet ne vient des groupes de ce test. Les commentaires ne reviennent que dans le projet qui a créé les réserves."
 }

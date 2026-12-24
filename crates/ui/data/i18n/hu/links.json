@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Teljes csoport",
   "links.coord.to_issues": "Észrevételekbe",
   "links.coord.from_issues": "Észrevételekből",
-  "links.coord.saved": "Mentve"
+  "links.coord.saved_n": "Mentett ütközések: {n}",
+  "links.coord.rerun": "Semmi sem lett mentve: a vizsgálatot a vázlat óta újra lefuttatták.",
+  "links.coord.no_issues": "Ebben a projektben nincs a vizsgálat csoportjaiból létrehozott észrevétel. A megjegyzések csak abban a projektben jönnek vissza, amely az észrevételeket létrehozta."
 }

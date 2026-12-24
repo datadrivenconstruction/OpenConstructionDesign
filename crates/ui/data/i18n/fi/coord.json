@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Yhteensovitus",
+ "cmd.data.coordination.desc": "Avaa useita malleja yhdessä vain luku -tilassa, tarkista törmäykset ja seuraa jokainen ryhmä päätökseen.",
+ "whereis.data.coordination": "yhteensovitus, yhdistelmämalli, alakohtaiset mallit, BCF"
+}

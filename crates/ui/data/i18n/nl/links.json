@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Hele groep",
   "links.coord.to_issues": "Naar issues",
   "links.coord.from_issues": "Uit issues",
-  "links.coord.saved": "Opgeslagen"
+  "links.coord.saved_n": "Opgeslagen clashes: {n}",
+  "links.coord.rerun": "Niets opgeslagen: de test is na dit concept opnieuw uitgevoerd.",
+  "links.coord.no_issues": "In dit project is geen issue gemaakt uit de groepen van deze test. Opmerkingen komen alleen terug in het project dat de issues maakte."
 }

@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Koko ryhmä",
   "links.coord.to_issues": "Huomautuksiksi",
   "links.coord.from_issues": "Huomautuksista",
-  "links.coord.saved": "Tallennettu"
+  "links.coord.saved_n": "Tallennettuja törmäyksiä: {n}",
+  "links.coord.rerun": "Mitään ei tallennettu: testi on ajettu uudelleen tämän luonnoksen jälkeen.",
+  "links.coord.no_issues": "Tässä projektissa ei ole huomautusta, joka olisi tehty tämän testin ryhmistä. Kommentit palaavat vain projektiin, jossa huomautukset tehtiin."
 }

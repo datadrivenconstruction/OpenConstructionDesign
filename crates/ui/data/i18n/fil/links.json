@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Buong grupo",
   "links.coord.to_issues": "Gawing isyu",
   "links.coord.from_issues": "Mula sa isyu",
-  "links.coord.saved": "Na-save"
+  "links.coord.saved_n": "Mga na-save na banggaan: {n}",
+  "links.coord.rerun": "Walang na-save: pinatakbo muli ang pagsusuri pagkatapos ng draft na ito.",
+  "links.coord.no_issues": "Walang isyu sa proyektong ito na ginawa mula sa mga grupo ng pagsusuring ito. Bumabalik lang ang mga komento sa proyektong gumawa ng mga isyu."
 }

@@ -73,5 +73,7 @@
   "links.coord.whole_group": "المجموعة كلها",
   "links.coord.to_issues": "إلى الملاحظات",
   "links.coord.from_issues": "من الملاحظات",
-  "links.coord.saved": "تم الحفظ"
+  "links.coord.saved_n": "التعارضات المحفوظة: {n}",
+  "links.coord.rerun": "لم يُحفظ شيء: أُعيد تشغيل الفحص بعد هذه المسودة.",
+  "links.coord.no_issues": "لا توجد في هذا المشروع ملاحظة أُنشئت من مجموعات هذا الفحص. تعود التعليقات فقط في المشروع الذي أنشأ الملاحظات."
 }

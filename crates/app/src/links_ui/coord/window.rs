@@ -396,7 +396,7 @@ fn models(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>, sh
     let t = |k: &str| a.sh.cat.t(k);
     let stored = a.ed.model.coord_sources().unwrap_or_default();
     let links = a.ed.model.links().unwrap_or_default();
-    egui::CollapsingHeader::new(format!("{} {}", t("links.coord.models"), links.len() + 1)).id_salt("coord.models").show(
+    egui::CollapsingHeader::new(format!("{} {}", t("links.coord.models"), links.len() + 1)).id_salt("coord.models").default_open(true).show(
         ui,
         |ui| {
             ui.weak(t("links.readonly"));
@@ -585,7 +585,11 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
             ask.issues = w.groups.iter().map(|g| (group_text(a, w.fed.as_ref(), &w.all, g), g.clone())).collect();
         }
         if kit::secondary_button(ui, t("links.coord.from_issues")).clicked() {
-            cmds.push(Cmd::TakeIssues(w.test.clone()));
+            match a.ed.model.coord_has_issues(&w.test) {
+                Ok(true) => cmds.push(Cmd::TakeIssues(w.test.clone())),
+                Ok(false) => w.msg = t("links.coord.no_issues"),
+                Err(e) => w.msg = e.to_string(),
+            }
         }
     });
     let rtl = a.sh.cat.lang.is_rtl();
@@ -748,11 +752,11 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
     }
 }
 
-/// The `coord-demo list|accepted` step of a UI shot: a wall of the project, two linked models
+/// The `coord-demo list|accepted|group|card` step of a UI shot: a wall of the project, three linked models
 /// crossing it and each other, a test run over them and its first clash shown.
 pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
-    if !matches!(what, "list" | "accepted") {
-        return Err("coord-demo list|accepted".into());
+    if !matches!(what, "list" | "accepted" | "group" | "card") {
+        return Err("coord-demo list|accepted|group|card".into());
     }
     let e = |x: ddc_model::Error| x.to_string();
     let draw = |ed: &mut crate::editor::Editor, segs: &[((f64, f64), (f64, f64))]| -> Result<(), String> {
@@ -774,9 +778,10 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     draw(&mut app.ed, &[((0.0, 0.0), (10.0, 0.0))])?;
     let dir = std::env::temp_dir().join(format!("ddc-coord-demo-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
-    let models: [(&str, &[((f64, f64), (f64, f64))]); 2] = [
+    let models: [(&str, &[((f64, f64), (f64, f64))]); 3] = [
         ("structure", &[((2.0, -2.0), (2.0, 2.0)), ((7.0, -2.0), (7.0, 2.0))]),
         ("services", &[((0.0, 1.5), (10.0, 1.5))]),
+        ("envelope", &[((4.5, -2.0), (4.5, 2.0))]),
     ];
     for (name, segs) in models {
         let mut other = crate::editor::Editor::new_in_memory().map_err(e)?;
@@ -785,6 +790,11 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         let bytes = ddc_io::ifc::export_ifc(&other.model).map_err(|x| x.to_string())?;
         std::fs::write(&path, bytes).map_err(|x| x.to_string())?;
         app.ed.model.add_link(&path.to_string_lossy(), name, Default::default()).map_err(e)?;
+    }
+    let links = app.ed.model.links().map_err(e)?;
+    for (link, (discipline, color)) in links.iter().zip([("Structure", COLORS[0]), ("Services", COLORS[1]), ("Envelope", COLORS[2])]) {
+        let source = CoordSource { discipline: discipline.into(), color: Some(color) };
+        apply(&mut app.ed, Cmd::Source { key: ddc_model::coord::coord_link_key(link), source })?;
     }
     let test = CoordTest { name: "Weekly".into(), ..CoordTest::default() };
     apply(&mut app.ed, Cmd::SaveTest(test.clone()))?;
@@ -808,12 +818,37 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         let cmd = Cmd::Status { test: test.name.clone(), pairs: vec![pair], accept: true, by: "A. Berg".into(), why: "Sleeve".into() };
         apply(&mut app.ed, cmd)?;
     }
+    if matches!(what, "group" | "card") {
+        let all = app.ed.model.coord_clashes(&test.name).map_err(e)?;
+        let group = coord_groups(&all, GroupBy::Element).into_iter().next().ok_or("no clash")?;
+        let pairs: Vec<(String, String)> = group.items.iter().map(|&i| (all[i].a.key(), all[i].b.key())).collect();
+        for (by, comment) in [("M. Roe", "Duct runs through the wall"), ("A. Berg", "Opening agreed, sleeve to follow")] {
+            let cmd = Cmd::Review {
+                test: test.name.clone(),
+                pairs: pairs.clone(),
+                assignee: Some("A. Berg".into()),
+                comment: Some(comment.into()),
+                by: by.into(),
+            };
+            apply(&mut app.ed, cmd)?;
+        }
+        if what == "card" {
+            // the real tool through the real panel: the card waits for Save
+            let args = serde_json::json!({"test": test.name, "group": group.key, "status": "accepted", "why": "Sleeve", "comment": "Checked on site"});
+            let turn = serde_json::json!({"prompt": "Accept the first clash group", "answer": "Press Save on the card to keep it.", "calls": [["review_clashes", args]]});
+            let file = dir.join("review.json");
+            std::fs::write(&file, turn.to_string()).map_err(|x| x.to_string())?;
+            app.links.coord.open = false;
+            return crate::ai::ui::demo::seed(app, &format!("file:{}", file.display()));
+        }
+    }
     let mut w = std::mem::take(&mut app.links.coord);
     w.all = app.ed.model.coord_clashes(&test.name).map_err(e)?;
     w.rev = Some(app.ed.revision);
     w.filter = (what == "accepted").then_some(CoordStatus::Accepted);
     regroup(&mut w);
     let first = step(&w.groups, None, true).ok_or("no clash")?;
+    w.whole = what == "group";
     show(app, &mut w, first);
     app.links.coord = w;
     Ok(())

@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Todo o grupo",
   "links.coord.to_issues": "Para ocorrências",
   "links.coord.from_issues": "De ocorrências",
-  "links.coord.saved": "Guardado"
+  "links.coord.saved_n": "Colisões guardadas: {n}",
+  "links.coord.rerun": "Nada foi guardado: o teste voltou a ser executado depois deste rascunho.",
+  "links.coord.no_issues": "Neste projeto não há nenhuma ocorrência criada a partir dos grupos deste teste. Os comentários só voltam no projeto que criou as ocorrências."
 }

@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Tutto il gruppo",
   "links.coord.to_issues": "In segnalazioni",
   "links.coord.from_issues": "Da segnalazioni",
-  "links.coord.saved": "Salvato"
+  "links.coord.saved_n": "Interferenze salvate: {n}",
+  "links.coord.rerun": "Non è stato salvato nulla: il test è stato rieseguito dopo questa bozza.",
+  "links.coord.no_issues": "In questo progetto non c'è alcuna segnalazione creata dai gruppi di questo test. I commenti tornano solo nel progetto che ha creato le segnalazioni."
 }

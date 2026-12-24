@@ -73,5 +73,7 @@
   "links.coord.whole_group": "کل گروه",
   "links.coord.to_issues": "به مشکلات",
   "links.coord.from_issues": "از مشکلات",
-  "links.coord.saved": "ذخیره شد"
+  "links.coord.saved_n": "تداخل‌های ذخیره‌شده: {n}",
+  "links.coord.rerun": "چیزی ذخیره نشد: آزمون پس از این پیش‌نویس دوباره اجرا شده است.",
+  "links.coord.no_issues": "در این پروژه هیچ مشکلی از گروه‌های این آزمون ساخته نشده است. توضیحات فقط در پروژه‌ای برمی‌گردند که مشکل‌ها را ساخته است."
 }

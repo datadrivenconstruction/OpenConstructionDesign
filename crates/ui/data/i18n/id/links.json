@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Seluruh grup",
   "links.coord.to_issues": "Ke isu",
   "links.coord.from_issues": "Dari isu",
-  "links.coord.saved": "Tersimpan"
+  "links.coord.saved_n": "Benturan tersimpan: {n}",
+  "links.coord.rerun": "Tidak ada yang disimpan: uji dijalankan lagi setelah draf ini.",
+  "links.coord.no_issues": "Tidak ada isu di proyek ini yang dibuat dari grup uji ini. Komentar hanya kembali di proyek yang membuat isunya."
 }

@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Coordination",
+ "cmd.data.coordination.desc": "Ouvrir plusieurs maquettes ensemble en lecture seule, détecter les conflits et suivre chaque groupe jusqu'à la décision.",
+ "whereis.data.coordination": "coordination, maquette fédérée, assembler les maquettes, synthèse, BCF"
+}

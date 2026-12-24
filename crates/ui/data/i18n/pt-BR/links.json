@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Grupo inteiro",
   "links.coord.to_issues": "Para pendências",
   "links.coord.from_issues": "De pendências",
-  "links.coord.saved": "Salvo"
+  "links.coord.saved_n": "Interferências salvas: {n}",
+  "links.coord.rerun": "Nada foi salvo: o teste foi executado de novo depois deste rascunho.",
+  "links.coord.no_issues": "Neste projeto não há nenhuma pendência criada a partir dos grupos deste teste. Os comentários só voltam no projeto que criou as pendências."
 }

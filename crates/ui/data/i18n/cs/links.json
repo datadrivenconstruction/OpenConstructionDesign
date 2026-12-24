@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Celá skupina",
   "links.coord.to_issues": "Do připomínek",
   "links.coord.from_issues": "Z připomínek",
-  "links.coord.saved": "Uloženo"
+  "links.coord.saved_n": "Uložené kolize: {n}",
+  "links.coord.rerun": "Nic se neuložilo: kontrola byla od tohoto návrhu spuštěna znovu.",
+  "links.coord.no_issues": "V tomto projektu není připomínka vytvořená ze skupin této kontroly. Komentáře se vracejí jen v projektu, kde připomínky vznikly."
 }

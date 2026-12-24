@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Butun guruh",
   "links.coord.to_issues": "Eslatmalarga",
   "links.coord.from_issues": "Eslatmalardan",
-  "links.coord.saved": "Saqlandi"
+  "links.coord.saved_n": "Saqlangan to'qnashuvlar: {n}",
+  "links.coord.rerun": "Hech narsa saqlanmadi: bu qoralamadan keyin tekshiruv qayta ishga tushirilgan.",
+  "links.coord.no_issues": "Bu loyihada ushbu tekshiruv guruhlaridan yaratilgan eslatma yo'q. Izohlar faqat eslatmalar yaratilgan loyihaga qaytadi."
 }

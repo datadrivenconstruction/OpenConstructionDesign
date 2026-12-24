@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Whole group",
   "links.coord.to_issues": "To issues",
   "links.coord.from_issues": "From issues",
-  "links.coord.saved": "Saved"
+  "links.coord.saved_n": "Saved clashes: {n}",
+  "links.coord.rerun": "Nothing was saved: the check has been run again since this draft.",
+  "links.coord.no_issues": "No issue of this project was made from the groups of this check. Comments come back only in the project that made the issues."
 }

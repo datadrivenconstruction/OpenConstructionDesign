@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Cała grupa",
   "links.coord.to_issues": "Do uwag",
   "links.coord.from_issues": "Z uwag",
-  "links.coord.saved": "Zapisano"
+  "links.coord.saved_n": "Zapisane kolizje: {n}",
+  "links.coord.rerun": "Nic nie zapisano: test uruchomiono ponownie po tym szkicu.",
+  "links.coord.no_issues": "W tym projekcie nie ma uwagi utworzonej z grup tego testu. Komentarze wracają tylko w projekcie, który utworzył uwagi."
 }

@@ -292,3 +292,20 @@ fn a_model_keeps_its_discipline_and_colour_and_undo_takes_them_back() {
     m.undo().unwrap();
     assert!(m.coord_sources().unwrap().is_empty());
 }
+
+#[test]
+fn an_older_assignee_of_an_issue_does_not_overwrite_a_newer_one() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(1));
+    let all = m.coord_clashes("t").unwrap();
+    let group = coord_groups(&all, GroupBy::Element).remove(0);
+    assert!(!m.coord_has_issues("t").unwrap());
+    let id = m.coord_issue("t", &group, &all, "duct", "ann").unwrap();
+    assert!(m.coord_has_issues("t").unwrap());
+    m.topic_edit(id, &crate::TopicEdit { assignee: Some("old".into()), ..Default::default() }).unwrap();
+    let pair = [(all[0].a.key(), all[0].b.key())];
+    m.coord_review("t", &pair, Some("new"), None, "ann").unwrap();
+    m.coord_take_issues("t").unwrap();
+    assert_eq!(m.coord_clashes("t").unwrap()[0].assignee, "new");
+}

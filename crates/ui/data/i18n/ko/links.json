@@ -73,5 +73,7 @@
   "links.coord.whole_group": "그룹 전체",
   "links.coord.to_issues": "이슈로 보내기",
   "links.coord.from_issues": "이슈에서 가져오기",
-  "links.coord.saved": "저장됨"
+  "links.coord.saved_n": "저장한 간섭: {n}",
+  "links.coord.rerun": "저장한 것이 없습니다. 이 초안 이후에 검사를 다시 실행했습니다.",
+  "links.coord.no_issues": "이 프로젝트에는 이 검사의 그룹에서 만든 이슈가 없습니다. 의견은 이슈를 만든 프로젝트로만 돌아옵니다."
 }

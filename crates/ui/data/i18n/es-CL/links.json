@@ -72,5 +72,7 @@
   "links.coord.whole_group": "Todo el grupo",
   "links.coord.to_issues": "A incidencias",
   "links.coord.from_issues": "Desde incidencias",
-  "links.coord.saved": "Guardado"
+  "links.coord.saved_n": "Colisiones guardadas: {n}",
+  "links.coord.rerun": "No se guardó nada: la prueba se volvió a ejecutar después de este borrador.",
+  "links.coord.no_issues": "En este proyecto no hay ninguna incidencia creada a partir de los grupos de esta prueba. Los comentarios solo vuelven en el proyecto que creó las incidencias."
 }

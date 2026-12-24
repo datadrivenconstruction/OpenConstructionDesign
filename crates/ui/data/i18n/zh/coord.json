@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "协调",
+ "cmd.data.coordination.desc": "以只读方式同时打开多个模型，检查它们之间的碰撞，并跟踪每个分组直到作出决定。",
+ "whereis.data.coordination": "协调, 联合模型, 合并模型, 碰撞, BCF"
+}

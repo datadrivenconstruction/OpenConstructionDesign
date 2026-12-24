@@ -263,7 +263,8 @@ pub enum Entry {
     /// A change to saved clashes the person has to confirm.
     Clashes {
         draft: Box<crate::ai::coord_tool::ReviewDraft>,
-        saved: bool,
+        /// How many clashes took it, once saved.
+        saved: Option<usize>,
     },
     Rule {
         def: RuleDef,
@@ -1197,7 +1198,7 @@ impl PanelUi {
                     text,
                     saved: false,
                 }),
-                UiEvent::ClashReview(draft) => self.log.push(Entry::Clashes { draft, saved: false }),
+                UiEvent::ClashReview(draft) => self.log.push(Entry::Clashes { draft, saved: None }),
                 UiEvent::IssueDraft(topic) => {
                     self.log.push(Entry::Issue { topic, saved: None })
                 }
@@ -2402,9 +2403,15 @@ impl PanelUi {
             Action::SaveClashes(i) => {
                 if let Some(Entry::Clashes { draft, saved }) = self.log.get_mut(i) {
                     let d = draft.clone();
-                    let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| d.save(m)));
+                    let person = crate::issues_ui::author();
+                    let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+                    let seen = n.clone();
+                    let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+                        seen.store(d.save(m, &person)?, Ordering::Relaxed);
+                        Ok(())
+                    }));
                     match app.ed.run_op(f) {
-                        Ok(()) => *saved = true,
+                        Ok(()) => *saved = Some(n.load(Ordering::Relaxed)),
                         Err(e) => self.error = Some(AiError::Internal(e.to_string())),
                     }
                 }

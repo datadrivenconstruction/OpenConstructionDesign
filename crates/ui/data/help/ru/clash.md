@@ -1,7 +1,7 @@
 # Поиск коллизий
 @tags коллизии, пересечения, проверка, clash, interference, report
-@context data.clash data.clash_report
-@commands data.clash data.clash_report mod.isolate view.section_box
+@context data.clash data.clash_report data.coordination
+@commands data.clash data.clash_report data.coordination mod.isolate view.section_box
 @see mep structure checks_compare
 
 Поиск коллизий находит пересечения между двумя наборами элементов (например, воздуховоды и балки) по реальной геометрии и составляет отчёт.

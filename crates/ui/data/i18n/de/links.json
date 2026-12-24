@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Ganze Gruppe",
   "links.coord.to_issues": "Als Themen",
   "links.coord.from_issues": "Aus Themen",
-  "links.coord.saved": "Gespeichert"
+  "links.coord.saved_n": "Gespeicherte Kollisionen: {n}",
+  "links.coord.rerun": "Nichts gespeichert: Der Test wurde seit diesem Entwurf erneut ausgeführt.",
+  "links.coord.no_issues": "In diesem Projekt gibt es kein Thema aus den Gruppen dieses Tests. Kommentare kommen nur in dem Projekt zurück, das die Themen erstellt hat."
 }

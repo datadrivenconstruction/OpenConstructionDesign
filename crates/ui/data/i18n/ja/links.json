@@ -73,5 +73,7 @@
   "links.coord.whole_group": "グループ全体",
   "links.coord.to_issues": "課題に登録",
   "links.coord.from_issues": "課題から取込",
-  "links.coord.saved": "保存済み"
+  "links.coord.saved_n": "保存した干渉: {n}",
+  "links.coord.rerun": "何も保存していません。この下書きの後にチェックが再実行されました。",
+  "links.coord.no_issues": "このプロジェクトには、このチェックのグループから作成した課題がありません。コメントは課題を作成したプロジェクトにだけ戻ります。"
 }

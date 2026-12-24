@@ -73,5 +73,7 @@
   "links.coord.whole_group": "כל הקבוצה",
   "links.coord.to_issues": "לנושאים",
   "links.coord.from_issues": "מנושאים",
-  "links.coord.saved": "נשמר"
+  "links.coord.saved_n": "התנגשויות שנשמרו: {n}",
+  "links.coord.rerun": "לא נשמר דבר: הבדיקה הורצה שוב אחרי הטיוטה הזאת.",
+  "links.coord.no_issues": "בפרויקט הזה אין נושא שנוצר מקבוצות הבדיקה הזאת. הערות חוזרות רק בפרויקט שיצר את הנושאים."
 }

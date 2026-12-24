@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Kogu rühm",
   "links.coord.to_issues": "Märkusteks",
   "links.coord.from_issues": "Märkustest",
-  "links.coord.saved": "Salvestatud"
+  "links.coord.saved_n": "Salvestatud põrkeid: {n}",
+  "links.coord.rerun": "Midagi ei salvestatud: kontroll käivitati pärast seda mustandit uuesti.",
+  "links.coord.no_issues": "Selles projektis pole selle kontrolli rühmadest loodud märkust. Kommentaarid tulevad tagasi ainult projektis, kus märkused loodi."
 }

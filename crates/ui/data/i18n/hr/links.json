@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Cijela skupina",
   "links.coord.to_issues": "U primjedbe",
   "links.coord.from_issues": "Iz primjedbi",
-  "links.coord.saved": "Spremljeno"
+  "links.coord.saved_n": "Spremljene kolizije: {n}",
+  "links.coord.rerun": "Ništa nije spremljeno: provjera je ponovno pokrenuta nakon ove skice.",
+  "links.coord.no_issues": "U ovom projektu nema primjedbe nastale iz skupina ove provjere. Komentari se vraćaju samo u projektu koji je izradio primjedbe."
 }

@@ -1779,9 +1779,22 @@ fn log(
                                 .wrap(),
                         );
                     }
-                    let label = cat.t(if *saved { "links.coord.saved" } else { "clash.save" });
-                    if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
-                        acts.push(Action::SaveClashes(i));
+                    match *saved {
+                        None => {
+                            if Button::secondary(&cat.t("clash.save")).small().show(ui, th).clicked() {
+                                acts.push(Action::SaveClashes(i));
+                            }
+                        }
+                        Some(n) => {
+                            let said = match n {
+                                0 => cat.t("links.coord.rerun"),
+                                n => cat.tf("links.coord.saved_n", &[("n", n.to_string().as_str())]),
+                            };
+                            ui.add(
+                                egui::Label::new(RichText::new(said).font(th.font(Role::Label)).color(th.c("text.primary")))
+                                    .wrap(),
+                            );
+                        }
                     }
                 });
             }

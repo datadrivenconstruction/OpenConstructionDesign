@@ -73,5 +73,7 @@
   "links.coord.whole_group": "Cả nhóm",
   "links.coord.to_issues": "Sang vấn đề",
   "links.coord.from_issues": "Từ vấn đề",
-  "links.coord.saved": "Đã lưu"
+  "links.coord.saved_n": "Số va chạm đã lưu: {n}",
+  "links.coord.rerun": "Không lưu gì: kiểm tra đã được chạy lại sau bản nháp này.",
+  "links.coord.no_issues": "Dự án này không có vấn đề nào được tạo từ các nhóm của kiểm tra này. Ghi chú chỉ quay về dự án đã tạo vấn đề."
 }

@@ -865,6 +865,19 @@ impl Model {
 
     /// Takes the assignees and comments of the issues made from this test's groups, as they come
     /// back from another program, into the clashes of those groups. Says how many clashes changed.
+    /// Whether an issue of this project was made from a group of the test.
+    pub fn coord_has_issues(&self, test: &str) -> Result<bool, Error> {
+        let all = self.coord_clashes(test)?;
+        for by in [GroupBy::Element, GroupBy::Level, GroupBy::System] {
+            for g in coord_groups(&all, by) {
+                if self.topic_by_source("clash", &format!("{test}/{}", g.key))?.is_some() {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
     pub fn coord_take_issues(&self, test: &str) -> Result<usize, Error> {
         let all = self.coord_clashes(test)?;
         let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
@@ -879,7 +892,9 @@ impl Model {
             let topic = self.topic_get(id)?;
             for i in items {
                 let c = taken.entry(i).or_insert_with(|| all[i].clone());
-                if !topic.assignee.is_empty() && topic.assignee != c.assignee {
+                // what was given to a person here after the issue was last touched stays
+                let newer = c.history.iter().any(|h| h.what == "assigned" && h.at >= topic.modified);
+                if !newer && !topic.assignee.is_empty() && topic.assignee != c.assignee {
                     c.assignee = topic.assignee.clone();
                     c.note(&topic.author, "assigned", &topic.assignee, topic.modified);
                 }

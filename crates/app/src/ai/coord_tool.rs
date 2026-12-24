@@ -199,18 +199,28 @@ pub struct ReviewDraft {
     pub why: String,
     pub assignee: Option<String>,
     pub comment: Option<String>,
-    pub by: String,
+    /// Who wrote the draft; the person who saves it is recorded as having decided.
+    pub drafted_by: String,
 }
 
 impl ReviewDraft {
-    pub fn save(&self, m: &ddc_model::Model) -> Result<(), ddc_model::Error> {
+    /// Writes the draft as `person`; how many clashes of it were still there to take it.
+    pub fn save(&self, m: &ddc_model::Model, person: &str) -> Result<usize, ddc_model::Error> {
+        let person = if person.trim().is_empty() { "user" } else { person.trim() };
+        let by = format!("{person} ({})", self.drafted_by);
+        let mut taken = None;
         if let Some(accept) = self.accept {
-            m.coord_accept(&self.test, &self.pairs, accept, &self.by, &self.why)?;
+            let n = m.coord_accept(&self.test, &self.pairs, accept, &by, &self.why)?;
+            if n == 0 {
+                return Ok(0);
+            }
+            taken = Some(n);
         }
         if self.assignee.is_some() || self.comment.is_some() {
-            m.coord_review(&self.test, &self.pairs, self.assignee.as_deref(), self.comment.as_deref(), &self.by)?;
+            let n = m.coord_review(&self.test, &self.pairs, self.assignee.as_deref(), self.comment.as_deref(), &by)?;
+            taken = taken.or(Some(n));
         }
-        Ok(())
+        Ok(taken.unwrap_or(0))
     }
 }
 
@@ -305,7 +315,7 @@ pub(super) fn review(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         // an empty name takes the person off
         assignee: a["assignee"].as_str().map(|s| s.trim().to_string()),
         comment: word("comment"),
-        by: cx.actor.to_string(),
+        drafted_by: cx.actor.to_string(),
     };
     if draft.accept.is_none() && draft.assignee.is_none() && draft.comment.is_none() {
         return Err("give a status, an assignee or a comment".to_string());
