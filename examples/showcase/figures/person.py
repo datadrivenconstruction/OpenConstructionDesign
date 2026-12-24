@@ -515,8 +515,11 @@ CAST = {
 def person(who):
     pose, outfit, carried, pal, size = CAST[who]
     parts = figure(pose(), outfit, carried)
+    low = min(V[:, 2].min() for name, V, T in parts if name == 'sole')
     out = []
     for name, V, T in parts:
+        if low > 0.015:  # a stride lifts both ankles: set the lower sole on the ground
+            V = V - v(0, 0, low)
         if size < 0.8 and name in ('head', 'hair', 'eye', 'white', 'brow', 'lip'):  # a child's head is larger against its body
             V = v(0, -0.05, 1.46) + (V - v(0, -0.05, 1.46)) * 1.22
         out.append(('skin' if name == 'head' else name, V * size, T))
