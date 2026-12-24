@@ -371,6 +371,8 @@ fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache)
         let read = FileSource::open(&p).ok().and_then(|f| read_from(f, &p, *key));
         if let Some((scene, targets)) = read.and_then(|(s, x)| Some((s, read_targets(&x)?))) {
             scene3d::connect();
+            // nothing was composed, so the textures and set colours are still unpublished
+            crate::mat_tex::layers(ed);
             return First { scene, targets, cached: true, writing: Writing::default() };
         }
     }
@@ -395,6 +397,7 @@ pub fn scene(ed: &mut Editor, source: &Path) -> Result<Scene, String> {
     sweep(&dir);
     let key = key(ed)?;
     if let Some(s) = load(&dir, key) {
+        crate::mat_tex::layers(ed);
         return Ok(s);
     }
     let s = compose(ed);
@@ -532,6 +535,17 @@ mod tests {
         assert_eq!(ids(&first.scene), ids(&second.scene));
         assert_eq!(first.scene.triangle_count(), second.scene.triangle_count());
         assert_eq!(first.targets, second.targets);
+        // nothing was composed, yet the textures and set colours reach the renderer; the thread
+        // is new so that the first opening's publication cannot stand in
+        let published = std::thread::scope(|s| {
+            let again = s.spawn(|| {
+                let mut c = open();
+                assert!(first_scene_in(Some(views.clone()), &mut c, &mut Default::default()).cached);
+                crate::mat_tex::published_layers()
+            });
+            again.join().unwrap()
+        });
+        assert!(published > 0, "no layers were published");
         // a change composes again
         b.elevation += 3.0;
         assert!(!first_scene_in(Some(views), &mut b, &mut Default::default()).cached);

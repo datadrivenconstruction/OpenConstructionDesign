@@ -305,3 +305,88 @@ fn texture_tables_cost_the_same_queries_for_any_number_of_slabs() {
     assert!(few > 0, "nothing was counted");
     assert_eq!(statements(40), few);
 }
+
+fn rgb(c: u32) -> [u8; 3] {
+    [(c >> 16) as u8, (c >> 8) as u8, c as u8]
+}
+
+fn gable_roof(ed: &mut Editor, layers: &[LayerSpec]) {
+    let slab_type = ed.model.add_slab_type("R", layers).unwrap();
+    let slopes = vec![Some(30.0), None, Some(30.0), None];
+    let kind = RoofKind::Footprint { ring: RING.to_vec(), slopes, mansard: None };
+    let roof = RoofSpec { level: ed.level, slab_type, offset: 3.0, overhang: 0.3, fascia: 0.0, kind };
+    ed.model.add_roof(&roof).unwrap();
+}
+
+fn colours_with(ed: &mut Editor, cache: &mut Cache) -> std::collections::HashSet<[u8; 3]> {
+    ed.reload().unwrap();
+    let (scene, _) = compose_with(ed, cache);
+    let texl = crate::mat_tex::layers(ed);
+    scene.meshes.iter().filter_map(|m| texl.flat_rgb(m.tag)).collect()
+}
+
+/// The roof is kept between frames: a colour set afterwards has to rebuild it.
+#[test]
+fn a_roof_painted_after_the_view_was_built_takes_the_colour() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    gable_roof(&mut ed, &layer("membrane"));
+    let mut cache = Cache::default();
+    assert!(!colours_with(&mut ed, &mut cache).contains(&rgb(PROBE)));
+    paint(&mut ed, "membrane");
+    assert!(colours_with(&mut ed, &mut cache).contains(&rgb(PROBE)));
+}
+
+#[test]
+fn a_roof_shows_a_painted_layer_under_an_unpainted_finish() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    paint_as(&mut ed, "Core", colour(2));
+    let layers = [
+        LayerSpec { material: "membrane".into(), thickness: 0.01 },
+        LayerSpec { material: "Core".into(), thickness: 0.2 },
+    ];
+    gable_roof(&mut ed, &layers);
+    let seen = drawn_colours(&mut ed);
+    assert!(seen.contains(&rgb(colour(2))), "{seen:?}");
+}
+
+#[test]
+fn a_view_colour_on_another_level_goes_before_the_material_colour() {
+    const BLUE: u32 = 0x1122EE;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let path = RailingHost::Path(vec![(0.0, 0.0, 0.0), (6.0, 0.0, 0.0)]);
+    ed.model.add_railing(&RailingSpec::new(ed.level, path)).unwrap();
+    paint_as(&mut ed, "Probe", PROBE);
+    ed.model.sql().execute("UPDATE railing SET material='Probe'", []).unwrap();
+    ed.level = ed.model.add_level("Top", 3.0).unwrap();
+    assert!(drawn_colours(&mut ed).contains(&rgb(PROBE)));
+    let view = ddc_model::ViewKey::ThreeD;
+    let over = ddc_model::GfxOverride { fill: Some(BLUE), ..Default::default() };
+    let cat = ddc_model::CatGfx { visible: true, over };
+    ed.model.edit_view_gfx(view, |g| g.set_category(view, "railing", cat)).unwrap();
+    let seen = drawn_colours(&mut ed);
+    assert!(seen.contains(&rgb(BLUE)) && !seen.contains(&rgb(PROBE)), "{seen:?}");
+}
+
+/// The exported file shows the finish layer's colour, not that of the thickest layer.
+#[test]
+fn gltf_takes_the_set_colour_of_the_finish_layer() {
+    for roof in [false, true] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        paint_as(&mut ed, "Finish", PROBE);
+        let layers = [
+            LayerSpec { material: "Finish".into(), thickness: 0.02 },
+            LayerSpec { material: "Concrete".into(), thickness: 0.2 },
+        ];
+        if roof {
+            gable_roof(&mut ed, &layers);
+        } else {
+            let wall_type = ed.model.add_wall_type("W", &layers).unwrap();
+            let level = ed.level;
+            let wall = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            ed.model.add_wall(&wall).unwrap();
+        }
+        ed.reload().unwrap();
+        let g = crate::gltf_export::build(&mut ed, "t").unwrap().gltf;
+        assert!(g.materials.iter().any(|m| m.name.ends_with("#1f9a3c")), "roof {roof}: {:?}", g.materials.iter().map(|m| &m.name).collect::<Vec<_>>());
+    }
+}
