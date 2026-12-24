@@ -26,6 +26,10 @@ const MAX_ARC_PTS: usize = 2000;
 const KINK: f64 = 0.5 * std::f64::consts::PI / 180.0;
 /// An extrusion shorter than this many section depths is a block, not a member.
 const MEMBER_ASPECT: f64 = 3.0;
+/// A frame member spans between nodes. Anything shorter or thinner than this is a piece of a
+/// fitting or a machine (pin, weld bead, washer, cage bar), with no node to meet and no mill.
+const MEMBER_MIN_LENGTH: f64 = 0.5;
+const MEMBER_MIN_DEPTH: f64 = 0.01;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tags {
@@ -73,6 +77,21 @@ pub struct SectionInfo {
     pub centroid: V2,
 }
 
+/// Whether an outline turns both ways, as every rolled open section does.
+fn reentrant(pts: &[V2]) -> bool {
+    let n = pts.len();
+    let (mut left, mut right) = (false, false);
+    for i in 0..n {
+        let (a, b, c) = (pts[i], pts[(i + 1) % n], pts[(i + 2) % n]);
+        let (u, v) = ((b.x - a.x, b.y - a.y), (c.x - b.x, c.y - b.y));
+        let cross = u.0 * v.1 - u.1 * v.0;
+        let tol = 1e-6 * (u.0.hypot(u.1) * v.0.hypot(v.1));
+        left |= cross > tol;
+        right |= cross < -tol;
+    }
+    left && right
+}
+
 pub fn section_info(s: &Section) -> Option<SectionInfo> {
     let pts = s.outer.tessellate(1e-3);
     if pts.len() < 3 {
@@ -104,7 +123,7 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
     let min_side = w.min(h);
     let shape = if !s.holes.is_empty() {
         Shape::Hollow
-    } else if min_side > 0.0 && thin < 0.35 * min_side {
+    } else if min_side > 0.0 && thin < 0.35 * min_side && reentrant(&pts) {
         Shape::Open
     } else {
         Shape::Bar
@@ -254,9 +273,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
                 let (a, b) = (v3(c.x, c.y, *start), v3(c.x, c.y, *end));
                 let (wa, wb) = (world(frame, z0, a), world(frame, z0, b));
                 ext = Some((wa, [wb[0] - wa[0], wb[1] - wa[1], wb[2] - wa[2]]));
-                if (end - start).abs() >= MEMBER_ASPECT * si.depth {
-                    member = Some(mk(&si, vec![wa, wb], false, None));
-                }
+                member = Some(mk(&si, vec![wa, wb], false, None));
             }
         }
         Form::Sweep { profile, path } => {
@@ -278,6 +295,10 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         }
         _ => {}
     }
+    let member = member.filter(|m| {
+        let long: f64 = m.axis.windows(2).map(|w| (0..3).map(|k| (w[1][k] - w[0][k]).powi(2)).sum::<f64>().sqrt()).sum();
+        m.depth >= MEMBER_MIN_DEPTH && long >= MEMBER_MIN_LENGTH.max(MEMBER_ASPECT * m.depth) - 1e-9
+    });
     Built { part, member, info, ext }
 }
 
