@@ -14,6 +14,10 @@ use std::ops::Range;
 /// How near an end of a run is the connector it serves, m.
 const AT_PORT: f64 = 0.01;
 
+/// Timing probe: the first build leaves the connectors unread, as before.
+#[cfg(test)]
+pub(super) static LATER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Devices worth reading all connectors of the model for at once.
 const MANY: usize = 32;
 
@@ -362,7 +366,11 @@ pub(super) fn sync(
         .collect();
     let specs: Vec<RunSpec> = build.runs.iter().map(|r| r.1.stored()).collect();
     // read at the first build too: the next revision knows the runs by them
-    let ports = if !build.links.is_empty() && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0))) {
+    #[cfg(test)]
+    let skip_ports = LATER.load(std::sync::atomic::Ordering::Relaxed) && sy.prev.recs.range(at.clone()).next().is_none();
+    #[cfg(not(test))]
+    let skip_ports = false;
+    let ports = if !skip_ports && !build.links.is_empty() && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0))) {
         cx.ed.model.settle_derived()?;
         cx.ed.model.hold_derived();
         Some(ports_of(&*cx, sy, &build.links)?)

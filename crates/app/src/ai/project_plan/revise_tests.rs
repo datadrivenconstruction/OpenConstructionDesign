@@ -963,3 +963,27 @@ fn a_house_stored_by_an_earlier_program_is_revised_and_named() {
     house_of(&mut ed, two_floors(3.0));
     assert_eq!(ed.model.mep_runs(None).unwrap(), runs);
 }
+
+/// Timing probe, never merged: fails on purpose to print its table.
+#[test]
+fn time_of_a_first_build_with_and_without_its_connectors() {
+    use std::sync::atomic::Ordering;
+    let mut out = String::new();
+    for services in [false, true] {
+        let input = json!({"design": {"canopy": true, "facade": "fins", "trees": 6}, "floors": 10, "lang": "ru",
+            "typology": "apartment_section", "services": services});
+        for round in 0..3 {
+            for later in [true, false] {
+                net::LATER.store(later, Ordering::Relaxed);
+                let mut ed = editor();
+                let op = PlanOp::Project(ProjectOp { input: input.clone(), level: ed.level, slot0: 0, pid: "P1".into() });
+                let t = std::time::Instant::now();
+                compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+                let s = t.elapsed().as_secs_f64();
+                let runs = ed.model.mep_runs(None).unwrap().len();
+                out.push_str(&format!("services {services} round {round} {} {s:.2} s, {runs} runs\n", if later { "before" } else { "after" }));
+            }
+        }
+    }
+    panic!("{out}");
+}
