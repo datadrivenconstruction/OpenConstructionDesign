@@ -375,3 +375,73 @@ fn the_tip_card_and_the_hint_strip_stay_off_the_model() {
         }
     }
 }
+
+/// The recent commands stand above the 3D mouse hint, in every language and window size.
+#[test]
+fn the_recent_commands_never_lie_on_the_mouse_hint() {
+    use ddc_ui::i18n::Lang;
+    let mut shared = 0;
+    for lang in [Lang::En, Lang::Ru, Lang::De, Lang::Ar] {
+        for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+            // with a selection the strip moves off it; here it stays at the bottom, where the bar is
+            a.ed.selection.clear();
+            a.run("view.3d");
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 2);
+            // the strip shows for a few seconds after a use it has not seen yet
+            ddc_ui::frecency::note("view.style_realistic");
+            run(&mut a, &ctx, w, h, 10);
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let hint = hint.flatten().expect("the mouse hint is drawn");
+            let bar = a.sbar.recent.rect().expect("the recent commands are drawn");
+            assert!(!bar.intersects(hint), "{lang:?} {w}x{h}: recent commands {bar:?} on the hint {hint:?}");
+            shared += usize::from(bar.right() > hint.left() && bar.left() < hint.right());
+        }
+    }
+    assert!(shared > 0, "no window puts the bar and the hint in one column");
+    crate::set_ui_lang(Lang::En);
+}
+
+/// The 3D mouse hint gives way to the card of the selection, in every language and window size.
+#[test]
+fn the_mouse_hint_never_lies_on_the_selection_card() {
+    use ddc_ui::i18n::Lang;
+    let mut drawn = 0;
+    for lang in [Lang::En, Lang::Ru, Lang::De] {
+        for (w, h) in [(1280.0, 800.0), (1920.0, 1080.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            a.welcome_closed = true;
+            a.chrome.onboard.quiet = true;
+            let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut a.ed.model, 2).unwrap();
+            a.ed.reload().unwrap();
+            a.ed.set_level(made.levels[0]);
+            a.plan.fit(&a.ed);
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 2);
+            crate::loads_ui::demo(&mut a.ed, "").unwrap();
+            a.run("view.3d");
+            a.run("view.zoom_fit");
+            run(&mut a, &ctx, w, h, 12);
+            let card = a.quick.hud.rect.expect("the card of the selection is drawn");
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA)));
+            if let Some(hint) = hint.flatten() {
+                drawn += 1;
+                assert!(!hint.intersects(card), "{lang:?} {w}x{h}: hint {hint:?} on the card {card:?}");
+                assert!(!bar.is_some_and(|b| hint.intersects(b)), "{lang:?} {w}x{h}: hint {hint:?} on the toolbar {bar:?}");
+            }
+        }
+    }
+    assert!(drawn > 0, "the hint found room in no window");
+    crate::set_ui_lang(Lang::En);
+}

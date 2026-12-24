@@ -1,5 +1,5 @@
 {
- "cmdl.mode_cmd": "Ком",
+ "cmdl.mode_cmd": "Команда",
  "cmdl.mode_ai": "ИИ",
  "cmdl.toggle": "Команды или ИИ-помощник (Ctrl+J)",
  "cmdl.hint": "Команда или сокращение (WA, DO, MV, RO, ?), точка #x;y, @dx;dy, d<угол. Ctrl+J: спросить ИИ-помощника",
