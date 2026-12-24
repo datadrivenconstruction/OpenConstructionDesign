@@ -230,11 +230,10 @@ fn a_well_moved_with_its_stair_is_still_cut_anew() {
     let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
     let well = m.cut_stair_well(stair, 0.0).unwrap()[0];
     m.move_elements(&[crate::Target::Stair(stair), crate::Target::Shaft(well)], (0.4, 0.3)).unwrap();
-    let was = area(&m, slab);
     m.update_level(l2, "L2", 3.9).unwrap();
     assert_ne!(m.shaft_ids().unwrap(), vec![well], "cut anew");
     let want = hole(&m, stair, 3.7);
-    assert!((area(&m, slab) - (100.0 - want)).abs() < 1e-6, "{} vs a hole of {want}", area(&m, slab));
+    assert!((area(&m, slab) - (100.0 - want)).abs() < 1e-6, "{} with a hole of {want}", area(&m, slab));
 }
 
 #[test]
