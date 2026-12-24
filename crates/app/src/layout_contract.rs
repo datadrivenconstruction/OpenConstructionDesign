@@ -8636,6 +8636,33 @@ fn in_column(ui: &mut egui::Ui, panel: f32, add: impl FnOnce(&mut egui::Ui)) {
     });
 }
 
+/// A section caption longer than the compact panel stays inside it.
+#[test]
+fn a_long_section_caption_stays_inside_the_compact_panel() {
+    let ctx = font_ctx();
+    let mut over = vec![];
+    for _ in 0..3 {
+        let out = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                in_column(ui, crate::shell::fold::PROPS_COMPACT_W, |ui| {
+                    over.clear();
+                    over.push(ui.max_rect().right());
+                    crate::ui_kit::heading(ui, "Ansicht: Grundriss: Geschoss 1 und Zwischengeschoss");
+                });
+            });
+        });
+        let right = over[0];
+        let mut all = vec![];
+        out.shapes.iter().for_each(|c| flat(&c.shape, &mut all));
+        for s in all {
+            if let egui::Shape::Text(t) = s {
+                let r = t.visual_bounding_rect();
+                assert!(r.right() <= right + 0.5, "{:?} ends at {} past {right}", t.galley.text(), r.right());
+            }
+        }
+    }
+}
+
 /// The view rows of Properties read whole in German, in the compact panel and the usual one.
 #[test]
 fn view_labels_are_whole_in_german() {

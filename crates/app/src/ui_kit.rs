@@ -206,8 +206,36 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     let id = section_id(state_key);
     let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
     let f = ddc_ui::typo::font(ddc_ui::theme::Role::Section);
-    let (r, resp) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 20.0), egui::Sense::click());
+    // joined letters must touch, so right-to-left text gets no extra spacing
+    let right_to_left = ddc_ui::rtl::contains_rtl(text);
+    let spacing = if right_to_left { 0.0 } else { 0.4 };
+    let w = ui.available_width();
+    // a caption longer than a narrow panel takes a second line instead of running out of it
+    let room = (w - 14.0).max(40.0);
+    let upper = text.to_uppercase();
+    let shown = if right_to_left {
+        let measure = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), f.clone(), Color32::WHITE).size().x;
+        if measure(&upper) <= room {
+            ddc_ui::rtl::display(&upper).into_owned()
+        } else {
+            ddc_ui::rtl::display_wrapped(&upper, ddc_ui::i18n::rtl(), room, measure)
+        }
+    } else {
+        upper
+    };
+    let caption = |ui: &egui::Ui, col: Color32| {
+        let mut job = egui::text::LayoutJob::default();
+        job.wrap.max_width = if right_to_left { f32::INFINITY } else { room };
+        job.append(
+            &shown,
+            0.0,
+            egui::TextFormat { font_id: f.clone(), color: col, extra_letter_spacing: spacing, ..Default::default() },
+        );
+        ui.fonts(|fo| fo.layout_job(job))
+    };
+    let lines = caption(ui, weak(ui));
+    let h = if lines.rows.len() > 1 { lines.size().y + 4.0 } else { 20.0 };
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::click());
     let col = if resp.hovered() {
         ui.visuals().widgets.hovered.fg_stroke.color
     } else {
@@ -216,7 +244,7 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     let t = ui
         .ctx()
         .animate_bool_with_time(id, open, ui.style().animation_time);
-    let c = egui::pos2(r.left() + 5.0, r.center().y);
+    let c = egui::pos2(r.left() + 5.0, r.top() + 10.0);
     // chevron rotates from ▸ (closed) to ▾ (open)
     let a = (1.0 - t) * -std::f32::consts::FRAC_PI_2;
     let rot = |x: f32, y: f32| c + egui::vec2(x * a.cos() - y * a.sin(), x * a.sin() + y * a.cos());
@@ -224,27 +252,10 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         vec![rot(-3.5, -1.75), rot(0.0, 1.75), rot(3.5, -1.75)],
         Stroke::new(1.25, col),
     ));
-    let mut job = egui::text::LayoutJob::default();
-    // joined letters must touch, so right-to-left text gets no extra spacing
-    let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
-    job.append(
-        &ddc_ui::rtl::display(&text.to_uppercase()),
-        0.0,
-        egui::TextFormat {
-            font_id: f,
-            color: col,
-            extra_letter_spacing: spacing,
-            ..Default::default()
-        },
-    );
-    let g = ui.fonts(|fo| fo.layout_job(job));
+    let g = caption(ui, col);
     // the letters' middle on the row's middle, level with the chevron: centring the line box
     // of the small section font sets the caps 1.5 px off
-    ui.painter().galley(
-        egui::pos2(r.left() + 14.0, r.center().y - x_mid(&g)),
-        g,
-        col,
-    );
+    ui.painter().galley(egui::pos2(r.left() + 14.0, r.top() + 10.0 - x_mid(&g)), g, col);
     if resp.clicked() {
         open = !open;
         ui.data_mut(|d| d.insert_persisted(id, open));
