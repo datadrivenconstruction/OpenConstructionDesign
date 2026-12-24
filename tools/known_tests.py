@@ -157,6 +157,21 @@ def probe_apply(tree):
     open(p, "w", encoding="utf-8").write(s)
 
 
+def probe_floors(tree):
+    """The tower of one tree takes its storey count from PROBE_FLOORS."""
+    p = os.path.join(tree, "crates", "app", "tests", "e2e_ai_project.rs")
+    s = open(p, encoding="utf-8").read()
+    for old, new in [('"floors": 40, "floor_height"', '"floors": probe_n(), "floor_height"'),
+                     ('json!({"changes": {"floors": 41}})', 'json!({"changes": {"floors": probe_n() + 1}})')]:
+        assert s.count(old) == 1, old
+        s = s.replace(old, new)
+    s += '\nfn probe_n() -> u32 {\n    std::env::var("PROBE_FLOORS").ok().and_then(|v| v.parse().ok()).unwrap_or(40)\n}\n'
+    open(p, "w", encoding="utf-8").write(s)
+
+
+ROUNDS = 1
+
+
 def probe_times():
     """Tower revise (40 to 41) and H01/H11: v2.1.0 and this branch in turns (probe branch only)."""
     import statistics
@@ -166,6 +181,7 @@ def probe_times():
     sides = [("v2.1.0", "../probe-base", env_base), ("repair", ".", dict(os.environ))]
     for _, tree, _ in sides:
         probe_apply(tree)
+        probe_floors(tree)
     base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast"]
     tower = ["--test", "e2e_ai_project", "--", "--nocapture", "--exact",
              "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"]
@@ -182,18 +198,20 @@ def probe_times():
             rc = subprocess.run(base + ["--test", target, "--no-run"], cwd=cwd, env=env).returncode
             say(f"PROBE built {name} {target} exit {rc}")
     got = {}
-    for label, args, rounds in (("tower", tower, 2),):
+    for floors, args, rounds in ((40, tower, ROUNDS), (30, tower, 1), (60, tower, 1)):
+        label = f"tower{floors}"
         for i in range(rounds):
             for name, cwd, env in sides:
                 began = time.time()
-                p = subprocess.run(base + args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                p = subprocess.run(base + args, cwd=cwd, env=dict(env, PROBE_FLOORS=str(floors)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 log.write(p.stdout)
                 for line in re.findall(rb"PROBE (?:write phase|phase|settle from|owed|turn|revise_project)[^\r\n]*|apply timing[^\r\n]*", p.stdout):
-                    say(f"PROBE {name} {i + 1} | " + line.decode(errors="replace")[:200])
+                    say(f"PROBE {label} {name} {i + 1} | " + line.decode(errors="replace")[:200])
                 secs = time.time() - began
                 turns = re.findall(rb"PROBE turn (?:idle true|done true) after (\d+) ms", p.stdout)
-                revise = int(turns[-1]) / 1000 if label == "tower" and len(turns) >= 2 else None
-                got.setdefault((label, name), []).append(revise if label == "tower" else secs)
+                revise = int(turns[-1]) / 1000 if len(turns) >= 2 else None
+                got.setdefault((label, name), []).append(revise)
+                say(f"PROBE so far median {label} {name} {sorted(x or 0 for x in got[(label, name)])}")
                 say(f"PROBE time {label} {i + 1} {name} exit {p.returncode} revise {revise} total {secs:.1f} s")
                 if label == "h01":
                     for line in re.findall(rb".*(?:apply timing|ai\.handler|was stopped).*", p.stdout)[:40]:
