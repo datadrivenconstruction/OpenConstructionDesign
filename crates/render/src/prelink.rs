@@ -27,8 +27,17 @@ thread_local! {
 /// frame with the same `key`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn staged<T>(_key: &str, make: impl Fn() -> T) -> Option<T> {
+    #[cfg(test)]
+    if LINKING.get() > 0 {
+        LINKING.set(LINKING.get() - 1);
+        return None;
+    }
     Some(make())
 }
+
+/// How many of the next programs a test on this thread sees as not linked yet.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+thread_local!(pub(crate) static LINKING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn staged<T>(key: &str, make: impl Fn() -> T) -> Option<T> {

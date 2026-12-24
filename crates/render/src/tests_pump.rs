@@ -88,6 +88,32 @@ fn pump_fills_the_budget_with_the_biggest() {
     assert!(c.frame_stats().polling, "the waiting chunks ask for another frame");
 }
 
+/// Without threads (the browser) a build goes on by its own wakes to the last piece: no frame
+/// after one that asked for nothing, and nothing may be left then.
+#[test]
+fn a_build_reaches_the_last_piece_without_input() {
+    let Some(rig) = device() else { return };
+    let mut c = Chunks::default();
+    c.cfg.sync_tris = 0;
+    c.sync(&rig.device, &row());
+    c.workers = Some(crate::chunk_build::Workers::inline());
+    let eye = Vec3::new(-10., 0.5, 0.5);
+    let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1) * Mat4::look_at_rh(eye, Vec3::splat(0.5), Vec3::Z);
+    for frame in 0.. {
+        assert!(frame < 200, "the build never ends");
+        let woken = crate::perf::WAKES.with(std::cell::Cell::get);
+        c.cull(vp, (1000, 1000), eye, None);
+        c.pump(&rig.device, &rig.queue);
+        let asked = crate::perf::WAKES.with(std::cell::Cell::get) > woken;
+        assert!(asked || c.frame_stats().pending == 0, "frame {frame}: pieces missing, no frame asked for");
+        if !asked && !c.frame_stats().polling {
+            break;
+        }
+    }
+    assert_eq!(c.frame_stats().pending, 0);
+    assert!(c.list.iter().all(|x| x.gpu.is_some()), "every piece is on the GPU");
+}
+
 /// Without threads (the browser) the frames that build ask for the next one; a loaded model asks
 /// for none, so an idle view stays idle.
 #[test]
