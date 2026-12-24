@@ -187,10 +187,10 @@ fn a_mirrored_sliding_door_slides_the_other_way_in_the_file() {
     assert_eq!(ops(&b.m), ["SLIDING_TO_LEFT", "SLIDING_TO_RIGHT"]);
     b.m.undo().unwrap();
     assert_eq!(placed(&b.m, c1), (3.0, 1.0, false));
-    // across the wall axis the door faces the other way and slides to the same end
+    // across the wall axis it slides to the same wall end, so seen from its new face the other way
     b.m.mirror_elements(&[Target::Opening(o1)], along.0, along.1, false).unwrap();
     assert_eq!(placed(&b.m, c1), (3.0, -1.0, true));
-    assert_eq!(ops(&b.m), ["SLIDING_TO_RIGHT", "SLIDING_TO_RIGHT"]);
+    assert_eq!(ops(&b.m), ["SLIDING_TO_LEFT", "SLIDING_TO_RIGHT"]);
     b.m.undo().unwrap();
     // a mirrored copy is a family door of its own
     let copy = b.m.mirror_elements(&[Target::Opening(o0)], (3.0, -1.0), (3.0, 1.0), true).unwrap();
