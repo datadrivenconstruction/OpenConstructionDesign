@@ -191,7 +191,7 @@ fn used(ed: &Editor, material: &str) -> String {
 /// The source over the whole width of the card; a longer one wraps, so all of it can be read.
 fn source_field(ui: &mut egui::Ui, text: &mut String) -> egui::Response {
     let th = ddc_ui::theme::of(ui.ctx());
-    let label = ui.weak(ddc_ui::rtl::display(&t("materials.mat.value_source")).into_owned());
+    let label = ui.weak(t("materials.mat.value_source"));
     let field = ddc_ui::widgets::text_area(text, &th)
         .id_salt("materials.mat.value_source")
         .desired_rows(1)

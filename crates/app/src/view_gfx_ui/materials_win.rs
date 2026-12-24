@@ -448,23 +448,28 @@ fn list_row(
             egui::StrokeKind::Inside,
         );
     }
+    let rtl = ui.layout().prefer_right_to_left();
     let sh = rect.height() - 2.0 * space::XS;
     let sw = egui::Rect::from_min_size(
-        egui::pos2(rect.left() + space::SM, rect.top() + space::XS),
+        egui::pos2(
+            if rtl { rect.right() - space::SM - sh * 1.5 } else { rect.left() + space::SM },
+            rect.top() + space::XS,
+        ),
         egui::vec2(sh * 1.5, sh),
     );
     paint_swatch(ui, sw, raw, color, hatch);
-    let text_rect = egui::Rect::from_min_max(
-        egui::pos2(sw.right() + space::SM, rect.top()),
-        egui::pos2(rect.right() - space::SM, rect.bottom()),
-    );
+    let (left, right) = match rtl {
+        true => (rect.left() + space::SM, sw.left() - space::SM),
+        false => (sw.right() + space::SM, rect.right() - space::SM),
+    };
+    let text_rect = egui::Rect::from_min_max(egui::pos2(left, rect.top()), egui::pos2(right, rect.bottom()));
     let cut = widgets::text::paint_in(
         ui,
         text_rect,
         name,
         th.font(Role::Body),
         text_c,
-        egui::Align::Min,
+        if rtl { egui::Align::Max } else { egui::Align::Min },
     );
     resp.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, name)
@@ -579,7 +584,7 @@ fn list_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
     let (hint, add_label) = (t("view_gfx.mat.new_name"), t("view_gfx.mat.add"));
     let can_add = !st.new_name.trim().is_empty();
     let mut go = false;
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    ui.with_layout(ui_kit::from_far_end(ui), |ui| {
         let b = ui
             .add_enabled_ui(can_add, |ui| Button::secondary(&add_label).show(ui, &th))
             .inner;
@@ -671,7 +676,7 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
         let sh = super::mat_swatch::SPHERE_PX as f32;
         let (rect, _) = ui.allocate_exact_size(egui::vec2(sh, sh), egui::Sense::hover());
         paint_swatch(ui, rect, &d.name, d.color, &d.hatch);
-        ui.vertical(|ui| {
+        ui_kit::stack(ui, |ui| {
             ui_kit::elided(ui, &label(&d.orig));
             if total == 0 {
                 ui_kit::elided_weak(ui, &t("view_gfx.mat.unused"));
@@ -832,6 +837,30 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
 }
 
 pub(super) fn window(ctx: &egui::Context, ed: &mut Editor) {
+    window_on(ctx, ed, crate::ui_lang().is_rtl());
+}
+
+/// The switch, the list and the card; returns the conflict answer clicked this frame, if any.
+fn body(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer> {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let mut by_mat = super::mat_color_mode::on();
+    if widgets::toggle(ui, &th, &mut by_mat, &t("view_gfx.mat.color_mode")).changed() {
+        super::mat_color_mode::request(by_mat);
+    }
+    ui.add_space(space::XS);
+    let columns = ui.horizontal_top(|ui| {
+        let w = ui.available_width() * 0.42;
+        ui_kit::stack(ui, |ui| {
+            ui.set_width(w);
+            list_ui(ui, ed, st);
+        });
+        ui.separator();
+        ui_kit::stack(ui, |ui| details_ui(ui, ed, st))
+    });
+    columns.inner
+}
+
+fn window_on(ctx: &egui::Context, ed: &mut Editor, rtl: bool) {
     let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
     if let Some(d) = st.draft.as_mut() {
         d.follow_mark();
@@ -845,22 +874,11 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor) {
         let mut answer = None;
         crate::ui_kit::Dialog::new("view.materials", t("view_gfx.mat.title"), crate::ui_kit::DialogSize::Wide)
             .open(&mut open)
+            .mirrored(rtl)
             .show(ctx, |ui| {
-                let th = ddc_ui::theme::of(ui.ctx());
-                let mut by_mat = super::mat_color_mode::on();
-                if widgets::toggle(ui, &th, &mut by_mat, &t("view_gfx.mat.color_mode")).changed() {
-                    super::mat_color_mode::request(by_mat);
-                }
-                ui.add_space(space::XS);
-                ui.horizontal_top(|ui| {
-                    let w = ui.available_width() * 0.42;
-                    ui.vertical(|ui| {
-                        ui.set_width(w);
-                        list_ui(ui, ed, &mut st);
-                    });
-                    ui.separator();
-                    ui.vertical(|ui| answer = details_ui(ui, ed, &mut st));
-                });
+                // lines and the rows in them start on the reading side
+                let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+                ui.with_layout(egui::Layout::top_down(side), |ui| answer = body(ui, ed, &mut st));
             });
         match answer {
             Some(Answer::Keep) => keep_mine(&mut st),
@@ -1493,6 +1511,31 @@ mod tests {
         }
         WIN.with(|w| w.borrow_mut().search.clear());
         let _ = ctx.run(raw(), |c| window(c, &mut ed));
+    }
+
+    /// Read from the right, names stand right of their fields, units left, the list at the right.
+    #[test]
+    fn the_window_is_mirrored_for_a_language_read_from_the_right() {
+        for rtl in [false, true] {
+            crate::with_test_lang(false, || {
+                let mut ed = Editor::new_in_memory().unwrap();
+                let mut st = with_added(&mut ed, "Zz Shown");
+                select(&mut st, &ed, "Zz Shown");
+                st.open = true;
+                WIN.with(|w| *w.borrow_mut() = st);
+                let p = crate::layout_contract::probe("view.materials", |c| window_on(c, &mut ed, rtl));
+                let rect = |key: &str| {
+                    let text = t(key);
+                    p.spans.iter().find(|s| s.0 == text).unwrap_or_else(|| panic!("{key} is not drawn")).1
+                };
+                let (list, name) = (rect("view_gfx.mat.search"), rect("view_gfx.mat.density"));
+                let (unit, hatch) = (rect("view_gfx.unit.density"), rect("view_gfx.mat.hatch"));
+                assert_eq!(list.center().x > name.center().x, rtl, "list {list:?} {name:?}");
+                assert_eq!(name.center().x > unit.center().x, rtl, "unit {name:?} {unit:?}");
+                let edge = |r: egui::Rect| if rtl { r.right() } else { r.left() };
+                assert!((edge(name) - edge(hatch)).abs() < 1.0, "names share an edge {name:?} {hatch:?}");
+            });
+        }
     }
 
     #[test]
