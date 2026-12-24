@@ -536,3 +536,65 @@ fn draw_between_moves(kept: bool) -> Vec<RunSpec> {
 fn a_run_drawn_by_hand_in_the_middle_of_a_plan_is_followed_by_the_next_move() {
     assert_eq!(draw_between_moves(true), draw_between_moves(false));
 }
+
+/// A second read in one plan answers for what was written since the first.
+fn reread<T>(m: &mut Model, read: impl Fn(&Model) -> T, write: impl FnOnce(&mut Model)) -> (T, T) {
+    with_deferred_follow(|| {
+        let first = read(m);
+        write(m);
+        (first, read(m))
+    })
+    .0
+}
+
+fn sql(m: &mut Model, text: &str) {
+    m.sql().execute_batch(text).unwrap();
+}
+
+#[test]
+fn kept_port_links_see_a_link_written_in_the_plan() {
+    let (mut m, _, _, comp, _) = diffuser_on_main();
+    let text = format!("INSERT INTO mep_port(comp,connector) VALUES ({comp},'spare')");
+    let (first, second) = reread(&mut m, |m| m.links_now().unwrap(), |m| sql(m, &text));
+    assert_eq!(*second, m.mep_port_links(None).unwrap());
+    assert_eq!(second.len(), first.len() + 1);
+}
+
+#[test]
+fn kept_cable_points_see_a_cable_written_in_the_plan() {
+    let (mut m, _, _, _, _) = diffuser_on_main();
+    let text = format!(
+        "INSERT INTO elec_cable(circuit,level,points) VALUES (7,1,'{}')",
+        points_text(&[(1.0, 1.0, 2.0), (3.0, 1.0, 2.0)])
+    );
+    let (first, second) = reread(&mut m, |m| m.cables_now().unwrap(), |m| sql(m, &text));
+    assert_eq!(second.len(), m.cable_points().unwrap().len());
+    assert!(second.len() > first.len());
+}
+
+#[test]
+fn kept_ends_and_links_see_an_undo_in_the_plan() {
+    let (mut m, _, _, _, _) = diffuser_on_main();
+    let read = |m: &Model| (m.run_ends().unwrap(), m.links_now().unwrap());
+    let (first, second) = reread(&mut m, read, |m| m.undo().unwrap());
+    assert!(second.0 == m.run_ends().unwrap() && second.0 != first.0);
+    assert_eq!(*second.1, m.mep_port_links(None).unwrap());
+    assert_ne!(second.1, first.1);
+}
+
+#[test]
+fn kept_answers_are_dropped_when_a_savepoint_is_taken_back() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let read = |m: &Model| (m.run_ends().unwrap(), m.links_now().unwrap(), m.run_now(stub).unwrap());
+    let before = (m.run_ends().unwrap(), m.mep_port_links(None).unwrap(), m.mep_run(stub).unwrap());
+    let mut moved = before.2.clone();
+    moved.section.insulation = 0.02;
+    sql(&mut m, "SAVEPOINT t");
+    m.update_mep_run(stub, &moved).unwrap();
+    sql(&mut m, &format!("INSERT INTO mep_port(comp,connector) VALUES ({comp},'spare')"));
+    let (first, second) = reread(&mut m, read, |m| sql(m, "ROLLBACK TO t; RELEASE t"));
+    assert_eq!(first.2.section.insulation, 0.02);
+    assert!(second.0 == before.0);
+    assert_eq!(*second.1, before.1);
+    assert_eq!(second.2, before.2);
+}

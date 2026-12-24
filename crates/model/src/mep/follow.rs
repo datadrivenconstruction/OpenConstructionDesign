@@ -154,7 +154,7 @@ impl Model {
     }
 
     /// Every connection of a port.
-    fn links_now(&self) -> Result<Arc<Vec<PortLink>>, Error> {
+    pub(super) fn links_now(&self) -> Result<Arc<Vec<PortLink>>, Error> {
         if let Some(l) = self.kept()?.and_then(|k| k.links.clone()) {
             if sampled() {
                 assert!(*l == self.mep_port_links(None)?, "stale port links");
@@ -169,7 +169,7 @@ impl Model {
     }
 
     /// [`Self::cable_points`] sorted by x.
-    fn cables_now(&self) -> Result<Arc<Vec<V3>>, Error> {
+    pub(super) fn cables_now(&self) -> Result<Arc<Vec<V3>>, Error> {
         let read = || -> Result<Vec<V3>, Error> {
             let mut c = self.cable_points()?;
             c.sort_by(|a, b| a.x.total_cmp(&b.x));
