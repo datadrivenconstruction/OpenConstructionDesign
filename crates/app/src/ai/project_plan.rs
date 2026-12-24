@@ -2646,6 +2646,7 @@ pub fn compile(
     let roof_level = pick.at(cx, out, base + p.roof.elevation, &p.roof.name)?;
     sy.storeys.insert(roof_level, "roof".to_string());
     sy.storeys.extend(levels.iter().enumerate().map(|(k, id)| (*id, k.to_string())));
+    net::keys_before(cx, &mut sy)?;
     let mut down = vec![];
     for s in &p.basements {
         down.push(pick.at(cx, out, base + s.elevation, &s.name)?);

@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use ddc_gen::project::dc::{DcLink, DcRun, DcUnit, GDc, Kind, Net};
-use ddc_model::{MemberShape, MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef, SystemKind};
+use ddc_model::{CompHost, MemberShape, MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef, SystemKind};
 
 use super::*;
 use crate::ai::plan::{compile_one, PlanOp};
@@ -741,4 +741,206 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     assert_eq!(recs.get(&kept_rel).map(|r| r.id), Some(kept), "{skips:?}");
     let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
     assert_eq!(skips, vec![named]);
+}
+
+/// Two cooling units, their records, and the places of their chilled water connectors.
+fn two_units(ed: &mut Editor) -> (Recs, [i64; 2], [P3; 2]) {
+    let l = ed.level;
+    let spec = project::parse_spec(&json!({"typology": "office", "floors": 1})).unwrap();
+    let unit = |x: f64| DcUnit {
+        kind: Kind::Crah,
+        family: "CRAH Unit".into(),
+        ty: "CRAH 100 kW".into(),
+        storey: 0,
+        at: (x, 5.0),
+        z: 0.0,
+        rot: 0.0,
+        path: 0,
+    };
+    let dc = GDc { units: vec![unit(5.0), unit(25.0)], ..GDc::default() };
+    let (recs, _) = step(ed, &Recs::new(), |cx, sy| dc_plan::sync(cx, &mut vec![], sy, &spec, &dc, &[l]));
+    let comps: Vec<i64> = recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
+    let units = [comps[0], comps[1]];
+    let at = units.map(|u| ed.model.component_ports(Some(u)).unwrap().into_iter().find(|p| p.name == "CHWS").unwrap().at);
+    (recs, units, at)
+}
+
+/// Chilled water runs linked to the connectors of both units.
+fn piped(level: i64, units: [i64; 2], runs: &[Vec<P3>]) -> MepBuild {
+    let section = MepSection::new(MepDomain::Pipe, MepShape::Round { d: 0.08 });
+    let specs: Vec<RunSpec> = runs.iter().map(|p| RunSpec::new(0, level, section.clone(), p.clone())).collect();
+    let mut build = net_of("CHW", SystemKind::ChilledWater, &specs);
+    build.links = units.iter().map(|u| (*u, "CHWS".to_string(), SysRef::New(0))).collect();
+    build
+}
+
+fn route(a: P3, b: P3, side: f64) -> Vec<P3> {
+    vec![a, (a.0, a.1 + side, a.2), (b.0, b.1 + side, b.2), b]
+}
+
+/// A step that reads the keys, moves the units `dy` and syncs the network.
+fn after_a_move(ed: &mut Editor, prev: &Recs, units: [i64; 2], dy: f64, build: MepBuild) -> Recs {
+    step(ed, prev, |cx, sy| {
+        net::keys_before(cx, sy)?;
+        for u in units {
+            let mut s = cx.ed.model.component(u)?;
+            s.at.1 += dy;
+            cx.ed.model.update_component(u, &s)?;
+        }
+        sync_mep(cx, &mut vec![], sy, [slots::WATER, slots::CIRCUITS], build)
+    })
+    .0
+}
+
+fn shifted(p: P3, dy: f64) -> P3 {
+    (p.0, p.1 + dy, p.2)
+}
+
+fn runs_of(recs: &Recs) -> Vec<i64> {
+    recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect()
+}
+
+/// A first build stores no key, as 2.1.0 wrote it: the revision reads it before devices move.
+#[test]
+fn a_run_without_a_stored_key_follows_its_two_connectors() {
+    let mut ed = editor();
+    let l = ed.level;
+    let (units_recs, units, [a, b]) = two_units(&mut ed);
+    let (mut was, _) = sync_net(&mut ed, &Recs::new(), piped(l, units, &[route(a, b, -3.0)]));
+    assert!(was.values().all(|r| matches!(r.what, Some((_, None)))));
+    let id = runs_of(&was);
+    was.extend(units_recs);
+    let next = piped(l, units, &[route(shifted(a, 10.0), shifted(b, 10.0), -3.0)]);
+    let now = after_a_move(&mut ed, &was, units, 10.0, next);
+    assert_eq!(runs_of(&now), id);
+    assert_eq!(ed.model.mep_runs(None).unwrap(), id);
+}
+
+#[test]
+fn the_twin_of_a_run_changed_by_hand_has_no_key_of_its_own() {
+    let mut ed = editor();
+    let l = ed.level;
+    let (units_recs, units, [a, b]) = two_units(&mut ed);
+    let build = piped(l, units, &[route(a, b, -3.0), route(a, b, 3.0)]);
+    let (mut was, _) = sync_net(&mut ed, &Recs::new(), build);
+    let ids = runs_of(&was);
+    // the row of the second no longer is the stored one
+    was.values_mut().find(|r| r.id == ids[1]).unwrap().row ^= 1;
+    was.extend(units_recs);
+    let next = piped(l, units, &[route(shifted(a, 10.0), shifted(b, 10.0), -3.0)]);
+    let now = after_a_move(&mut ed, &was, units, 10.0, next);
+    assert!(ed.model.mep_run(ids[1]).is_ok(), "the run changed by hand stays");
+    assert!(runs_of(&now).iter().all(|id| !ids.contains(id) || *id == ids[1]), "{now:?}");
+}
+
+#[test]
+fn a_run_moved_by_hand_off_its_connector_is_not_grabbed() {
+    let mut ed = editor();
+    let l = ed.level;
+    let (units_recs, units, [a, _]) = two_units(&mut ed);
+    let stub = |a: P3| vec![a, (a.0, a.1 - 3.0, a.2)];
+    let (mut was, _) = sync_net(&mut ed, &Recs::new(), piped(l, units, &[stub(a)]));
+    let id = runs_of(&was)[0];
+    let mut off = ed.model.mep_run(id).unwrap();
+    off.points[0].1 -= 1.0;
+    ed.model.update_mep_run(id, &off).unwrap();
+    let hand = ed.model.mep_run(id).unwrap();
+    was.extend(units_recs);
+    let next = piped(l, units, &[stub(shifted(a, 10.0))]);
+    let now = after_a_move(&mut ed, &was, units, 10.0, next);
+    assert_eq!(ed.model.mep_run(id).unwrap(), hand);
+    assert_eq!(ed.model.mep_runs(None).unwrap().len(), 2, "{now:?}");
+}
+
+/// The first revision of a project with more storeys keeps the ids of the lower runs. It does not
+/// prove the keys: the lower storeys do not move, so their runs are the stored ones unchanged.
+#[test]
+fn a_first_revision_with_more_storeys_keeps_the_runs_of_the_lower_ones() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, floors: u32| {
+        let input = json!({"typology": "house", "floors": floors, "services": true});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed, 2);
+    let lower = |ed: &Editor| -> Vec<i64> {
+        let sql = "SELECT r.id FROM mep_run r JOIN level l ON l.id=r.level \
+                   WHERE l.elevation < 1.0 ORDER BY r.id";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    let was = lower(&ed);
+    assert!(!was.is_empty());
+    set(&mut ed, 3);
+    let now = lower(&ed);
+    assert!(was.iter().all(|id| now.contains(id)), "{was:?} {now:?}");
+}
+
+/// A project stored without keys (as 2.1.0 wrote it) whose layout the revision shifts far: its
+/// runs between two connectors keep their ids and the note made by hand, by their keys alone.
+#[test]
+fn a_shifted_layout_keeps_the_runs_between_two_connectors_of_a_project_without_keys() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor| {
+        let input = json!({"typology": "office", "floors": 2, "services": true});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed);
+    let stored = load(&ed.model, "P1").unwrap();
+    let ids = |t: &str| -> Vec<i64> { stored.recs.values().filter(|r| r.table == t).map(|r| r.id).collect() };
+    let comps: Vec<i64> =
+        ids("comp").into_iter().filter(|c| ed.model.component(*c).unwrap().host == CompHost::None).collect();
+    let ports: Vec<P3> =
+        ed.model.component_ports(None).unwrap().into_iter().filter(|p| comps.contains(&p.comp)).map(|p| p.at).collect();
+    let on = |e: &P3| ports.iter().any(|p| (p.0 - e.0).abs() + (p.1 - e.1).abs() + (p.2 - e.2).abs() < 0.005);
+    let between: Vec<i64> = ids("mep_run")
+        .into_iter()
+        .filter(|id| {
+            let p = ed.model.mep_run(*id).unwrap().points;
+            on(&p[0]) && on(&p[p.len() - 1])
+        })
+        .collect();
+    assert!(!between.is_empty(), "the office has no run between two connectors");
+    for id in &between {
+        note(&mut ed, *id, "mine");
+    }
+    // the model as if an earlier layout had put devices and runs 200 m away
+    let away = |p: P3| (p.0 + 200.0, p.1 + 200.0, p.2);
+    let before = ed.model.component(comps[0]).unwrap().at;
+    for c in &comps {
+        let mut s = ed.model.component(*c).unwrap();
+        s.at = away(s.at);
+        ed.model.update_component(*c, &s).unwrap();
+    }
+    for id in ids("mep_run") {
+        let mut s = ed.model.mep_run(id).unwrap();
+        s.points = s.points.into_iter().map(away).collect();
+        ed.model.update_mep_run(id, &s).unwrap();
+    }
+    ed.model.settle_derived().unwrap();
+    // records of that layout: the rows are as stored, the intents are not the planned ones
+    let mut blocks: BTreeMap<u32, String> = BTreeMap::new();
+    for (rel, mut r) in stored.recs.clone() {
+        if r.table == "comp" || r.table == "mep_run" {
+            assert!(r.what.is_none_or(|w| w.1.is_none()), "a first build stores no key");
+            r.intent ^= 1;
+            r.row = row_hash(&ed.model, &r.table, r.id).unwrap().unwrap();
+        }
+        let b = blocks.entry(rel / slots::PER_STOREY).or_default();
+        b.push_str(&r.line(rel));
+        b.push('\n');
+    }
+    for (b, t) in blocks {
+        ed.model.set_prop(RECIPE, 0, &format!("P1|b{b}"), Some((Value::Text(t), ""))).unwrap();
+    }
+    set(&mut ed);
+    assert_eq!(ed.model.component(comps[0]).unwrap().at, before, "the revision moves the devices back");
+    for id in between {
+        let p = ed.model.mep_run(id).expect("the run keeps its id").points;
+        assert!(p[0].0 < 100.0, "run {id} was not written over");
+        assert_eq!(ed.model.props("mep_run", id).unwrap().len(), 1, "run {id} lost the note");
+    }
 }
