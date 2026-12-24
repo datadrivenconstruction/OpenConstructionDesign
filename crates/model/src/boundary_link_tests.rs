@@ -332,3 +332,107 @@ fn rebuild_is_pure_and_refuses_flips() {
     // no links: unchanged
     assert_eq!(rebuild(&sk, &[None; 4]).unwrap().curves, sk.curves);
 }
+
+/// The sketch's corners are the floor's corners, in any order.
+fn in_step(m: &Model, slab: i64) -> bool {
+    let sk = m.sketch_of(SketchHost::Slab(slab)).unwrap().unwrap();
+    let outer = m.slab_rings(slab).unwrap().remove(0);
+    sk.curves.len() == outer.len() && sk.curves.iter().all(|c| outer.iter().any(|p| near(c.start(), p.0, p.1)))
+}
+
+fn drawn_floor(f: &mut Fx) -> i64 {
+    let st = f.m.add_slab_type("g", &[LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(-0.1, -0.1), (6.1, -0.1), (6.1, 4.1), (-0.1, 4.1)];
+    let id = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+    assert_eq!(f.m.link_edges_on_walls(SketchHost::Slab(id)).unwrap(), 4);
+    id
+}
+
+#[test]
+fn a_roof_is_not_bound_so_its_form_stays() {
+    let mut f = fx();
+    let st = f.m.add_slab_type("g", &[LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(-0.1, -0.1), (6.1, -0.1), (6.1, 4.1), (-0.1, 4.1)];
+    let flat = crate::RoofKind::Footprint { ring, slopes: vec![None; 4], mansard: None };
+    let extruded = crate::RoofKind::Extrusion { a: (0.0, 0.0), b: (6.0, 0.0), profile: vec![(0.0, 0.0), (3.0, 1.0), (6.0, 0.0)], depth: 4.0 };
+    for kind in [flat, extruded] {
+        let spec = crate::RoofSpec { level: f.lv, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.0, kind };
+        let roof = f.m.add_roof(&spec).unwrap();
+        assert_eq!(f.m.link_edges_on_walls(SketchHost::Roof(roof)).unwrap(), 0);
+        assert!(f.m.boundary_links(SketchHost::Roof(roof)).unwrap().is_empty());
+        assert!(f.m.sketch_of(SketchHost::Roof(roof)).unwrap().is_none());
+    }
+}
+
+#[test]
+fn a_floor_moved_off_its_walls_is_released_and_said() {
+    let mut f = fx();
+    let id = drawn_floor(&mut f);
+    f.m.move_elements(&[Target::Slab(id)], (0.0, 10.0)).unwrap();
+    let st = f.m.boundary_links(SketchHost::Slab(id)).unwrap();
+    assert!(st.iter().all(|e| e.state == LinkState::Released), "{st:?}");
+    assert_eq!(f.m.boundary_warnings(f.lv).unwrap().len(), 4);
+    f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+    let outer = f.m.slab_rings(id).unwrap().remove(0);
+    assert!(outer.iter().all(|p| p.1 > 9.0 && p.0 < 6.2), "{outer:?}");
+    f.m.undo().unwrap();
+    f.m.undo().unwrap();
+    assert!(f.m.boundary_links(SketchHost::Slab(id)).unwrap().iter().all(|e| e.state == LinkState::Linked));
+}
+
+#[test]
+fn a_dragged_corner_and_a_hole_keep_the_other_edges_bound() {
+    let mut f = fx();
+    let id = drawn_floor(&mut f);
+    // a corner dragged off both its walls, and a hole
+    let outer = vec![(-0.1, -0.1), (6.1, -0.1), (5.0, 5.0), (-0.1, 4.1)];
+    let hole = vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 2.0)];
+    f.m.set_slab_boundary(id, &outer, &[hole]).unwrap();
+    let released = f.m.boundary_links(SketchHost::Slab(id)).unwrap().iter().filter(|e| e.state == LinkState::Released).count();
+    assert_eq!(released, 2);
+    f.m.move_elements(&[Target::Wall(f.walls[3])], (-1.0, 0.0)).unwrap();
+    let rings = f.m.slab_rings(id).unwrap();
+    assert_eq!(rings.len(), 2, "{rings:?}");
+    assert!(rings[0].iter().any(|p| (p.0 - 5.0).abs() < 1e-9 && (p.1 - 5.0).abs() < 1e-9), "{rings:?}");
+    assert_eq!(rings[0].iter().filter(|p| (p.0 + 1.1).abs() < 1e-9).count(), 2, "{rings:?}");
+}
+
+#[test]
+fn the_sketch_goes_with_the_floor() {
+    let mut f = fx();
+    let st = f.m.add_slab_type("g", &[LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(20.0, 0.0), (23.0, 0.0), (23.0, 2.0), (20.0, 2.0)];
+    let id = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer: ring.clone(), holes: vec![] }).unwrap();
+    let c: Vec<V2> = ring.iter().map(|p| v2(p.0, p.1)).collect();
+    let sk = Sketch { curves: (0..4).map(|k| SketchCurve::Line { a: c[k], b: c[(k + 1) % 4] }).collect() };
+    f.m.finish_sketch(SketchHost::Slab(id), &sk).unwrap();
+    let t = [Target::Slab(id)];
+    f.m.move_elements(&t, (1.0, 2.0)).unwrap();
+    assert!(in_step(&f.m, id), "move");
+    f.m.rotate_elements(&t, (0.0, 0.0), 0.7, false).unwrap();
+    assert!(in_step(&f.m, id), "rotate");
+    f.m.mirror_elements(&t, (0.0, 0.0), (1.0, 1.0), false).unwrap();
+    assert!(in_step(&f.m, id), "mirror");
+    let copy = f.m.copy_elements(&t, &[(10.0, 0.0)]).unwrap();
+    let Target::Slab(n) = copy[0] else { panic!("{copy:?}") };
+    assert!(in_step(&f.m, id) && in_step(&f.m, n), "copy");
+    f.m.undo().unwrap();
+    assert!(f.m.sketch_of(SketchHost::Slab(n)).unwrap().is_none() && in_step(&f.m, id), "undo of the copy");
+    for _ in 0..3 {
+        f.m.undo().unwrap();
+        assert!(in_step(&f.m, id), "undo");
+    }
+    assert_eq!(f.m.sketch_of(SketchHost::Slab(id)).unwrap().unwrap().curves, sk.curves);
+}
+
+#[test]
+fn walls_and_a_picked_floor_moved_together_stay_bound() {
+    let mut f = fx();
+    let mut all: Vec<Target> = f.walls.iter().map(|&w| Target::Wall(w)).collect();
+    all.push(Target::Slab(f.slab));
+    f.m.move_elements(&all, (6.0, 0.0)).unwrap();
+    f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+    assert!(f.states().iter().all(|s| s.1 == LinkState::Linked));
+    assert!(f.has_corner(13.0, 0.0) && f.has_corner(6.0, 4.0));
+    assert!(in_step(&f.m, f.slab));
+}

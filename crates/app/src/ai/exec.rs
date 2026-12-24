@@ -327,7 +327,6 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
         }
         NewResolved::Roof(s) => {
             let id = m.add_roof(s)?;
-            let _ = m.link_edges_on_walls(ddc_model::SketchHost::Roof(id));
             Ok(id)
         }
         NewResolved::Stair(s) => {
