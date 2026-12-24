@@ -1535,7 +1535,7 @@ fn schedule_rows<'a>(
     all: &'a [Row],
     a: &J,
     cx: &CallCx<'_>,
-) -> Result<Vec<&'a Row>, String> {
+) -> Result<(Vec<&'a Row>, usize), String> {
     let w = str_arg(a, "cat")?;
     let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let env = query::Env::tool(&c.ed);
@@ -1550,24 +1550,21 @@ fn schedule_rows<'a>(
     };
     let f = filter.as_ref().map(|q| query::Filter::new(&q.expr, &env));
     let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+    // the matches of every level are counted on the way past
+    let every = std::cell::Cell::new(0);
     let wanted = |r: &Row| {
         let same = r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
-        let here = match &scope {
+        if !(same && f.as_ref().is_none_or(|f| f.test(r))) {
+            return false;
+        }
+        every.set(every.get() + 1);
+        match &scope {
             crate::schedule::Scope::Building => true,
             crate::schedule::Scope::Levels(ids) => ids.contains(&r.level),
-        };
-        same && here && f.as_ref().is_none_or(|f| f.test(r))
+        }
     };
-    matching(all, cx, wanted)
-}
-
-/// How many entries the same call lists with no `levels` named.
-fn rows_on_every_level(c: &Core, all: &[Row], a: &J, cx: &CallCx<'_>) -> Result<usize, String> {
-    let mut a = a.clone();
-    if let Some(o) = a.as_object_mut() {
-        o.remove("levels");
-    }
-    Ok(schedule_rows(c, all, &a, cx)?.len())
+    let hits = matching(all, cx, wanted)?;
+    Ok((hits, every.get()))
 }
 
 /// An empty room schedule while closed wall regions hold no room: the regions per level and
@@ -1602,7 +1599,8 @@ fn no_rooms_reply(c: &mut Core, cat: &str) -> Option<Done> {
 
 fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let all = rows::rows_for(&c.ed, a["filter"].as_str());
-    let hits = schedule_rows(c, &all, a, cx)?;
+    let (hits, in_model) = schedule_rows(c, &all, a, cx)?;
+    let filtered = a["filter"].is_string();
     if hits.is_empty() {
         if let Some(d) = no_rooms_reply(c, a["cat"].as_str().unwrap_or_default()) {
             return Ok(d);
@@ -1610,7 +1608,6 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let in_model = rows_on_every_level(c, &all, a, cx)?;
     let mut fields = str_list(&a["columns"]);
     if fields.is_empty() {
         fields = vec!["name".to_string(), "mark".to_string()];
@@ -1650,7 +1647,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         let mut o = out(c);
         o.put("total", &json!(hits.len()));
         let scope = super::sched_tool::scope_arg(&c.ed, a)?;
-        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &scope, hits.len(), || in_model));
+        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &scope, hits.len(), filtered, || in_model));
         o.put("group", &json!(g));
         o.list("groups", &list);
         return Ok(o.finish().into());
@@ -1667,7 +1664,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .collect::<Vec<J>>()
     });
     let scope = super::sched_tool::scope_arg(&c.ed, a)?;
-    let scope = super::sched_tool::scope_reply(&c.ed, &scope, total, || in_model);
+    let scope = super::sched_tool::scope_reply(&c.ed, &scope, total, filtered, || in_model);
     Ok(fmt::page_scoped(c.max_chars, set, total, None, None, Some(&scope), &cols, rows_iter, 0, PAGE).into())
 }
 
@@ -1685,25 +1682,39 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         title: fmt::text(a["title"].as_str().unwrap_or(&cat)),
         scope: super::sched_tool::scope_arg(&c.ed, a)?,
     };
-    let (total, in_model);
+    let (total, in_model, filtered);
     if laid_out {
         if !a["filter"].is_null() || group.is_some() {
             return Err("with group_by, sort, filters or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
-        let (en, ru) = crate::schedule::build_pair(&c.ed, which, &opts.scope);
+        // one table of every level gives both counts
+        let (en, ru) = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building);
         let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
         preset.scope = opts.scope.clone();
-        total = preset.lay(&en, c.ed.tool.units).ord.len();
-        let every = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building).0;
-        in_model = preset.lay(&every, c.ed.tool.units).ord.len();
+        let ord = preset.lay(&en, c.ed.tool.units).ord;
+        in_model = ord.len();
+        total = match &opts.scope {
+            // a zone over two levels is one row, filed under the lower one
+            crate::schedule::Scope::Levels(_) if which == crate::schedule::Cat::Zones => {
+                let named = crate::schedule::build_pair(&c.ed, which, &opts.scope).0;
+                preset.lay(&named, c.ed.tool.units).ord.len()
+            }
+            crate::schedule::Scope::Levels(ids) if which.of_level() => ord
+                .iter()
+                .filter(|&&i| en.levels.get(&en.rows[i as usize].id).is_some_and(|l| ids.contains(l)))
+                .count(),
+            _ => in_model,
+        };
+        filtered = !preset.filters.is_empty();
         group = None;
         opts.preset = Some(preset);
     } else {
         let all = rows::rows_for(&c.ed, a["filter"].as_str());
-        total = schedule_rows(c, &all, a, cx)?.len();
-        in_model = rows_on_every_level(c, &all, a, cx)?;
+        let (hits, every) = schedule_rows(c, &all, a, cx)?;
+        (total, in_model) = (hits.len(), every);
+        filtered = a["filter"].is_string();
         super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref(), &opts.scope)?;
     }
     if total == 0 {
@@ -1711,7 +1722,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             return Ok(d);
         }
     }
-    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope, total, || in_model);
+    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope, total, filtered, || in_model);
     c.send(FromWorker::ExportOffer {
         cat,
         filter: a["filter"].as_str().map(str::to_string),

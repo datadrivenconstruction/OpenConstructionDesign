@@ -249,8 +249,8 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     };
     c.send(FromWorker::ScheduleMade(Box::new(made)));
     let mut o = Out::new(c.max_chars);
-    let in_model = || schedule::build_pair(&c.ed, cat, &schedule::Scope::Building).0.rows.len();
-    let scope = scope_reply(&c.ed, &scope, en.rows.len(), in_model);
+    let in_model = || schedule::count_scope(&c.ed, cat, &schedule::Scope::Building);
+    let scope = scope_reply(&c.ed, &scope, en.rows.len(), false, in_model);
     o.put("status", &json!("ready"));
     o.put("rows", &json!(rows));
     o.put("of", &json!(en.rows.len()));
@@ -273,18 +273,25 @@ pub(super) fn scope_arg(ed: &crate::editor::Editor, a: &J) -> Result<schedule::S
 }
 
 /// What a schedule reply covers, so a count of some levels never passes for the model's: `here`
-/// entries are listed, `in_model` counts them on every level.
-pub(super) fn scope_reply(ed: &crate::editor::Editor, scope: &schedule::Scope, here: usize, in_model: impl FnOnce() -> usize) -> J {
+/// entries are listed, `in_model` counts them on every level. Under a filter that count is of the
+/// matching entries only, and its name says so.
+pub(super) fn scope_reply(ed: &crate::editor::Editor, scope: &schedule::Scope, here: usize, filtered: bool, in_model: impl FnOnce() -> usize) -> J {
     match scope {
         schedule::Scope::Building => json!({"covers": "building"}),
         schedule::Scope::Levels(ids) => {
             let all = ed.levels();
             let names: Vec<String> = all.iter().filter(|l| ids.contains(&l.0)).map(|l| fmt::text(&l.1)).collect();
             let in_model = in_model();
-            let mut o = json!({"covers": "levels", "levels": names, "in_model": in_model});
+            let mut o = json!({"covers": "levels", "levels": names});
+            o[if filtered { "matching_in_model" } else { "in_model" }] = json!(in_model);
             if in_model > here {
+                let of = if filtered {
+                    "entries that match the filter on all levels; those the filter leaves out are in neither number"
+                } else {
+                    "in the model"
+                };
                 o["note"] = json!(format!(
-                    "only the named levels are listed ({here} of {in_model} in the model): say so, or leave `levels` out for the whole building"
+                    "only the named levels are listed ({here} of {in_model} {of}): say so, or leave `levels` out for the whole building"
                 ));
             }
             o
