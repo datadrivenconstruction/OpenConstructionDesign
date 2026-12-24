@@ -316,4 +316,89 @@ mod tests {
             println!("FAMDRAG {name} tris={} edges={} edges_ms={found:.2} frame_ms={:.2}", b.mesh.triangles.len(), e.len(), frames[frames.len() / 2]);
         }
     }
+
+    /// One changed value in a parametric family with the kept cuts warm, from the value to the
+    /// drawn picture (perf run). The picture waits for the arrows, as after a value is written.
+    #[test]
+    #[ignore]
+    fn family_value_change_time() {
+        use ddc_geom::component::{drag, parts, Family, Kind, Lod};
+        let own = [
+            ("golden", include_str!("../../geom/src/component/ddcf_golden.ddcf")),
+            ("endplate", include_str!("../../geom/src/component/endplate_new.ddcf")),
+            ("toilet", include_str!("../../geom/src/component/toilet_new.ddcf")),
+            ("answer_4", include_str!("../../geom/src/component/repair_data/answer_4.ddcf")),
+        ];
+        let ms = |t: web_time::Instant| t.elapsed().as_secs_f64() * 1e3;
+        let ctx = egui::Context::default();
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1366.0, 768.0))), ..Default::default() };
+        let draw = |b: &Built, e: &[(V3, V3)]| {
+            let (lo, size) = (b.bbox[0], (b.bbox[1] - b.bbox[0]).len().max(0.05));
+            let k = 600.0 / size;
+            let project = |p: V3| Some((pos2(200.0 + ((p.x - lo.x + 0.5 * (p.y - lo.y)) * k) as f32, 700.0 - ((p.z - lo.z + 0.3 * (p.y - lo.y)) * k) as f32), (p.y - p.z) as f32));
+            let out = ctx.run(input.clone(), |ctx| paint_shape(&ctx.layer_painter(egui::LayerId::background()), b, e, &project, Color32::GRAY, Color32::BLACK));
+            std::hint::black_box(ctx.tessellate(out.shapes, out.pixels_per_point));
+        };
+        for (name, text) in parts::sources().into_iter().chain(own) {
+            let Ok(f) = Family::parse(text) else {
+                println!("FAMCHANGE {name} unreadable");
+                continue;
+            };
+            let types = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+            let arrows = drag::handles(&f, &types, &[]);
+            let param = arrows.first().map(|h| h.param.clone()).or_else(|| f.params.iter().find(|p| p.kind == Kind::Length && p.formula.is_none()).map(|p| p.name.clone()));
+            let base = f.resolve(&types, &[]).ok().and_then(|r| Some((r.num(param.as_deref()?)?, f.build_lenient_shown(&r, Lod::Medium).ok()?.0)));
+            let (Some(param), Some((start, base))) = (param, base) else {
+                println!("FAMCHANGE {name} has no value to change or does not build");
+                continue;
+            };
+            draw(&base, &edges(&base));
+            // build, arrows, edges, frame, total
+            let mut got: [Vec<f64>; 5] = Default::default();
+            let mut moved = 0;
+            for k in 1..=10 {
+                let step = start.abs().max(0.05) * 0.003 * k as f64;
+                let mut value = drag::settle(&f, &param, start + step).0;
+                if (value - (start + step)).abs() > 1e-12 {
+                    value = drag::settle(&f, &param, start - step).0;
+                }
+                let (t, i) = drag::changed(&f, &types, &[], &param, value);
+                let all = web_time::Instant::now();
+                let at = web_time::Instant::now();
+                std::hint::black_box(Family::parse(text).ok());
+                let Some(b) = f.resolve(&t, &i).ok().and_then(|r| f.build_lenient_shown(&r, Lod::Medium).ok()).map(|x| x.0) else { continue };
+                let build = ms(at);
+                let at = web_time::Instant::now();
+                std::hint::black_box(drag::handles(&f, &t, &i));
+                let found = ms(at);
+                let at = web_time::Instant::now();
+                let e = edges(&b);
+                let edge = ms(at);
+                let at = web_time::Instant::now();
+                draw(&b, &e);
+                let frame = ms(at);
+                for (list, x) in got.iter_mut().zip([build, found, edge, frame, ms(all)]) {
+                    list.push(x);
+                }
+                moved += usize::from(b.mesh.positions != base.mesh.positions);
+            }
+            if got[4].is_empty() {
+                println!("FAMCHANGE {name} builds at none of the changed values of {param}");
+                continue;
+            }
+            got.iter_mut().for_each(|l| l.sort_by(f64::total_cmp));
+            let mid = |l: &[f64]| l[l.len() / 2];
+            println!(
+                "FAMCHANGE {name} tris={} {param} changes={} moved={moved} total median={:.1} worst={:.1} | median build={:.1} arrows={:.1} edges={:.1} frame={:.1}",
+                base.mesh.triangles.len(),
+                got[4].len(),
+                mid(&got[4]),
+                got[4][got[4].len() - 1],
+                mid(&got[0]),
+                mid(&got[1]),
+                mid(&got[2]),
+                mid(&got[3]),
+            );
+        }
+    }
 }
