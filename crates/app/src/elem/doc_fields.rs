@@ -115,6 +115,10 @@ fn calc_values_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
 /// The density field, written by the same agent tools.
 fn density_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let v = opt_num(t)?;
+    // sending back what is there is not storing it
+    if v == mat(m, id)?.density {
+        return Ok(());
+    }
     let key = ddc_model::MatKey::Density;
     if let Some(si) = v.filter(|v| key.check(*v).is_ok()) {
         let name = mat(m, id)?.name;

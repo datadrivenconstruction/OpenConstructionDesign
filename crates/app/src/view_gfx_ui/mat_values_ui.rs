@@ -27,6 +27,8 @@ struct St {
     seen: Vec<MatValue>,
     text: [String; 3],
     source: String,
+    /// The user has typed in the source box, also if it now reads as before.
+    typed: bool,
     error: Option<String>,
 }
 
@@ -60,13 +62,13 @@ fn sync(st: &mut St, ed: &Editor, name: &str) {
     let now: Vec<MatValue> = ed.model.material_values(name).map(Vec::from).unwrap_or_default();
     if st.name != name || st.seen != now {
         let text = if now.is_empty() { Default::default() } else { texts(&now) };
-        *st = St { name: name.into(), text, source: sources(&now), seen: now, error: None };
+        *st = St { name: name.into(), text, source: sources(&now), seen: now, typed: false, error: None };
     }
 }
 
 /// The source box counts for a new number only while the user's own typing is in it.
 fn typed_source(st: &St) -> String {
-    match st.source == sources(&st.seen) {
+    match !st.typed && st.source == sources(&st.seen) {
         true => String::new(),
         false => st.source.clone(),
     }
@@ -191,7 +193,9 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
                 }
             }
             let name = t("materials.mat.value_source");
-            source = ui_kit::kv_text(ui, &name, &mut st.source, "", &name, "", egui::Align::Min).lost_focus();
+            let r = ui_kit::kv_text(ui, &name, &mut st.source, "", &name, "", egui::Align::Min);
+            st.typed |= r.changed();
+            source = r.lost_focus();
         });
         if let Some(i) = row {
             commit(ed, st, i);
