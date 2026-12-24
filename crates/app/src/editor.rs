@@ -2994,6 +2994,9 @@ impl Editor {
 
 /// Face tag of layer `l` of a wall type: its texture, its finish colour or its library look.
 fn wall_layer_tag(texl: &crate::mat_tex::Layers, wt: i64, l: usize, finishes: &[Option<[u8; 3]>]) -> u32 {
+    if let Some(c) = texl.wall_rgb(wt, l) {
+        return ddc_render::tag_rgb(c, false);
+    }
     let t = texl.wall(wt, l);
     if t != l as u32 {
         return t;

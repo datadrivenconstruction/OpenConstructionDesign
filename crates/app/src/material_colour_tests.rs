@@ -158,3 +158,99 @@ fn a_railing_wears_its_material_colour() {
         ed.model.sql().execute("UPDATE railing SET material=?1", [name]).unwrap();
     });
 }
+
+fn colour(i: u32) -> u32 {
+    0x30_0000 | (i * 3) << 8 | i
+}
+
+fn paint_as(ed: &mut Editor, name: &str, c: u32) {
+    let spec = MaterialSpec {
+        name: name.into(),
+        color: Some(c),
+        hatch: "none".into(),
+        density: None,
+        conductivity: None,
+        specific_heat: None,
+        note: String::new(),
+    };
+    ed.model.add_material(&spec).unwrap();
+}
+
+fn drawn_colours(ed: &mut Editor) -> std::collections::HashSet<[u8; 3]> {
+    ed.reload().unwrap();
+    let (scene, _) = compose_with(ed, &mut Cache::default());
+    let texl = crate::mat_tex::layers(ed);
+    let meshes = scene.meshes.iter().map(|m| m.tag);
+    meshes.chain(scene.instanced.iter().map(|i| i.proto.tag)).filter_map(|t| texl.flat_rgb(t)).collect()
+}
+
+/// The shader's table holds 64 layers: the materials past it keep their own plain colour.
+#[test]
+fn eighty_painted_materials_all_show_their_own_colour() {
+    for walls in [false, true] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        for i in 0..80u32 {
+            let name = format!("Paint {i}");
+            paint_as(&mut ed, &name, colour(i));
+            let y = f64::from(i) * 6.0;
+            let level = ed.level;
+            if walls {
+                let wall_type = ed.model.add_wall_type(&name, &layer(&name)).unwrap();
+                let wall = WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+                ed.model.add_wall(&wall).unwrap();
+            } else {
+                let slab_type = ed.model.add_slab_type(&name, &layer(&name)).unwrap();
+                let outer = RING.iter().map(|p| (p.0, p.1 + y)).collect();
+                ed.model.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+            }
+        }
+        let seen = drawn_colours(&mut ed);
+        let lost: Vec<u32> = (0..80)
+            .filter(|&i| !seen.contains(&[(colour(i) >> 16) as u8, (colour(i) >> 8) as u8, colour(i) as u8]))
+            .collect();
+        assert!(lost.is_empty(), "walls {walls}: materials without their colour: {lost:?}");
+    }
+}
+
+/// A thin top over a thicker layer: each shows its own colour, textured lower layer or not.
+#[test]
+fn a_layered_slab_wears_the_top_layers_colour_on_top() {
+    for textured in [false, true] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        paint_as(&mut ed, "Top", colour(1));
+        paint_as(&mut ed, "Core", colour(2));
+        if textured {
+            let brick = ddc_model::MaterialTexture::builtin("brick", 0.6);
+            ed.model.set_material_texture("Core", Some((brick, None))).unwrap();
+        }
+        let layers = [
+            LayerSpec { material: "Top".into(), thickness: 0.05 },
+            LayerSpec { material: "Core".into(), thickness: 0.2 },
+        ];
+        let slab_type = ed.model.add_slab_type("S", &layers).unwrap();
+        let level = ed.level;
+        ed.model.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer: RING.to_vec(), holes: vec![] }).unwrap();
+        let seen = drawn_colours(&mut ed);
+        for i in [1, 2] {
+            let c = colour(i);
+            assert!(seen.contains(&[(c >> 16) as u8, (c >> 8) as u8, c as u8]), "textured {textured}: layer {i}: {seen:?}");
+        }
+    }
+}
+
+#[test]
+fn a_component_wears_its_material_colour() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let family = ed.model.load_library_family("Sink").unwrap();
+    let ctype = ed.model.comp_types(family).unwrap()[0].0;
+    let level = ed.level;
+    let id = ed.model.add_component(&ddc_model::CompSpec::at(level, ctype, 0.0, 0.0)).unwrap();
+    assert!(!drawn(&mut ed), "the probe colour before it is set");
+    let used = ed.model.element_materials().unwrap();
+    let names: Vec<String> = used.into_iter().filter(|u| u.0 == "comp" && u.1 == id).map(|u| u.2).collect();
+    assert!(!names.is_empty(), "the sink names its material");
+    for name in names {
+        paint(&mut ed, &name);
+    }
+    assert!(drawn(&mut ed), "the set colour does not show");
+}
