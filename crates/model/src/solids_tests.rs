@@ -795,3 +795,53 @@ fn a_release_copy_recomputes_the_quantities_of_chamfered_solids() {
     assert!((v - 1.0).abs() < 1e-9, "{v}");
     let _ = std::fs::remove_file(&out);
 }
+
+/// A row of `solid_qty` as text, NULL as `None`.
+fn qty_text(m: &Model, id: i64) -> Vec<Option<String>> {
+    m.sql()
+        .query_row("SELECT * FROM solid_qty WHERE solid=?1", [id], |r| {
+            (0..11).map(|i| r.get::<_, rusqlite::types::Value>(i).map(|v| crate::ops::to_json(&v)).map(|j| (!j.is_null()).then(|| j.to_string()))).collect()
+        })
+        .unwrap()
+}
+
+/// Repeated solids are measured from the mesh of their form, to the bit as from their own; an
+/// unreadable one keeps its reason and costs the others nothing.
+#[test]
+fn repeated_solids_are_measured_without_a_mesh_each() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 3.1).unwrap();
+    let before = solid_meshes_placed();
+    let ids: Vec<i64> = (0..30)
+        .map(|i| {
+            let (s, c) = (0.21 * i as f64).sin_cos();
+            let mut b = boxy(l, rect(0.0, 0.0, 0.3, 0.1), 0.0, 0.2 + 0.1 * (i % 3) as f64, false);
+            b.frame = Frame { o: v3(i as f64, 0.7, 0.13), x: v3(c, s, 0.0), y: v3(-s, c, 0.0), z: v3(0.0, 0.0, 1.0) };
+            m.add_solid(&b).unwrap()
+        })
+        .collect();
+    regenerate(m.sql()).unwrap();
+    assert_eq!(solid_meshes_placed() - before, 0, "a mesh is made per solid");
+    m.sql().execute("UPDATE solid SET def='{\"kind\":\"none\"}' WHERE id=?1", [ids[4]]).unwrap();
+    m.sql().execute("UPDATE solid SET ifc_class='IfcNothing' WHERE id=?1", [ids[7]]).unwrap();
+    regenerate(m.sql()).unwrap();
+    let rows: Vec<_> = ids.iter().map(|&id| qty_text(&m, id)).collect();
+    for (k, &id) in ids.iter().enumerate() {
+        let bad = k == 4 || k == 7;
+        assert_eq!(rows[k][10].is_some(), bad, "{k}: {:?}", rows[k]);
+        if !bad {
+            let (lo, hi) = gsolid::bbox(&m.solid_mesh(id).unwrap());
+            assert_eq!(m.solid_quantities(id).unwrap().unwrap().bbox, [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z], "{k}");
+        }
+    }
+    // the way of a model with voids, one read and one mesh per solid, writes the same rows
+    m.add_solid(&boxy(l, rect(90.0, 90.0, 91.0, 91.0), 0.0, 1.0, true)).unwrap();
+    regenerate(m.sql()).unwrap();
+    assert_eq!(ids.iter().map(|&id| qty_text(&m, id)).collect::<Vec<_>>(), rows);
+
+    let token = ddc_geom::cancel::Token::new();
+    token.cancel();
+    m.sql().execute("DELETE FROM solid WHERE void<>0", []).unwrap();
+    let r = ddc_geom::cancel::scope(&token, || regenerate(m.sql()));
+    assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
+}

@@ -507,6 +507,9 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
     };
     let o = run.call(name, args);
     let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
+    if run.take_offer() && !r.is_error {
+        r.text = not_written(&r.text);
+    }
     let ask = run.take_history_ask().filter(|_| !r.is_error);
     if let Some(ask) = ask {
         use crate::ai::history;
@@ -542,7 +545,8 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
         }
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
         match apply_and_save(&mut ed, &run, out) {
-            Ok(()) => r.saved = true,
+            // the next call opens the saved file: give the refs it knows
+            Ok(()) => (r.saved, r.text) = (true, run.real_refs(&r.text)),
             Err(e) => {
                 r.text = e;
                 r.is_error = true;
@@ -644,6 +648,15 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
     ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
 }
 
+/// An answer that offered a file, said as it is without a window.
+fn not_written(text: &str) -> String {
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(text) else { return text.to_string() };
+    let key = if v.get("export").is_some() { "export" } else { "status" };
+    v[key] = "not written".into();
+    v["note"] = "no file is written here: the person picks the file in the editor window; export from there".into();
+    v.to_string()
+}
+
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
 /// Writes queue in one session, so later reads see them; `finish` applies the whole queue as
 /// one undo step and saves it, the same path as `run_calls`.
@@ -670,7 +683,11 @@ impl LiveProject {
         };
         let o = run.call(name, args);
         if run.take_history_ask().is_some() && !o.is_error {
-            return ddc_ai::ToolOutcome::error("history tools take a step back on a file: run them with ddc tool, not in ddc tool serve");
+            return ddc_ai::ToolOutcome::error("history tools take a step back on a saved file: run them with ddc tool, not in ddc tool serve; a queued change is taken back with drop_item and its item number");
+        }
+        let mut o = o;
+        if run.take_offer() && !o.is_error {
+            o.text = not_written(&o.text);
         }
         o
     }
@@ -740,6 +757,9 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
         let before = run.items();
         let o = run.call(name, args);
         let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items().saturating_sub(before), saved: false };
+        if run.take_offer() && !r.is_error {
+            r.text = not_written(&r.text);
+        }
         if run.take_history_ask().is_some() && !r.is_error {
             r.is_error = true;
             r.text = "history tools take a step back on a file: run them alone, not in a batch".to_string();
@@ -755,7 +775,10 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
             }
         }
         (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, out) {
-            Ok(()) => rep.saved = true,
+            Ok(()) => {
+                rep.saved = true;
+                rep.calls.iter_mut().for_each(|c| c.text = run.real_refs(&c.text));
+            }
             Err(e) => rep.error = Some(e),
         },
         (Some(out), None) if !run.placed().is_empty() => {

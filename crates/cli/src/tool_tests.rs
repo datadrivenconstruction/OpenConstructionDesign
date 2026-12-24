@@ -118,6 +118,28 @@ fn view_tools_are_marked_window_only_and_refused_with_the_reason() {
 }
 
 #[test]
+fn an_mcp_only_name_is_answered_with_the_command_that_does_it() {
+    for (n, way) in [("export_ifc", "--export ifc"), ("export_pdf", "--export pdf"), ("export_xlsx", "--export xlsx"), ("project_info", "ddc info"), ("request_apply", "--out")] {
+        let e = check(n, &json!({})).unwrap_err();
+        assert!(e.starts_with(&format!("{n}: ")) && e.contains(way) && !e.contains("the tools are"), "{e}");
+    }
+    for t in ddc_ai::mcp::tools::only_here() {
+        let e = check(t.name, &json!({})).unwrap_err();
+        assert!(e.contains("MCP connection only"), "{}: {e}", t.name);
+    }
+}
+
+/// Without a card these answer "offered" and write nothing, so the command line refuses them.
+#[test]
+fn a_tool_that_needs_a_card_to_write_is_not_run_on_the_command_line() {
+    for (n, way) in [("export_dwg", "--export dwg"), ("export_schedule", "--export xlsx"), ("family_export", "ddc family-export")] {
+        assert!(tools().iter().all(|s| s.name != n), "{n}");
+        let e = check(n, &json!({})).unwrap_err();
+        assert!(e.contains("chat only") && e.contains(way), "{e}");
+    }
+}
+
+#[test]
 fn a_batch_file_is_a_list_of_named_calls_with_object_args() {
     let ok = batch_calls(r#"[{"tool":"query_elements","args":{"filter":"wall"}},{"tool":"model_summary"}]"#).unwrap();
     assert_eq!(ok.len(), 2);

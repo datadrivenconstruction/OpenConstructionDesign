@@ -35,5 +35,10 @@
  "ai.check.stair_outside_shaft": "Schodiště vede {0} m mimo {1}",
  "ai.check.motion_skipped": "Pohyb nezkontrolován: {a}; kontrola kolizí zahrnuje jen nakreslenou polohu",
  "ai.check.motion_unbounded": "Pohyb nezkontrolován: {a}; vzorec neomezuje dráhu pohybu",
- "ai.check.motion_blocked": "Pohyb blokován: {a} × {b}"
+ "ai.check.motion_blocked": "Pohyb blokován: {a} × {b}",
+ "ai.check.room_above_storey": "Místnost je vysoká {0} m v podlaží o výšce {1} m",
+ "ai.check.stair_no_arrival": "Schodiště končí nad místem bez podlahy: nejbližší podlaha je {0} m daleko",
+ "ai.check.wall_in_opening": "Stěna končí uvnitř {0}",
+ "ai.check.grid_clear": "Osa {0} neprochází žádnou stěnou ani sloupem",
+ "ai.check.grid_not_checked": "Osy nezkontrolovány: projekt obsahuje importované sítě"
 }

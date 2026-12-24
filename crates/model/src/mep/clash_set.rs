@@ -1385,6 +1385,12 @@ impl Model {
         } else {
             HashMap::new()
         };
+        // one read for a large ask: a query per imported element is most of the time on a large model
+        let meshes = if keys.iter().filter(|k| k.0 == "mesh").count() > 64 {
+            self.stored_mesh_boxes()?
+        } else {
+            HashMap::new()
+        };
         keys.iter()
             .map(|k| {
                 if is_mep(&k.0) {
@@ -1393,6 +1399,9 @@ impl Model {
                     let kind = if k.0 == "iso_footing" { "footing" } else { k.0.as_str() };
                     Ok(built.get(&(kind, k.1)).copied())
                 } else if is_body(&k.0) {
+                    if let Some(b) = meshes.get(&k.1).filter(|_| k.0 == "mesh") {
+                        return Ok(Some(*b));
+                    }
                     self.body_box(&k.0, k.1)
                 } else {
                     // the editor's table `col` is the structure's `column`
@@ -1401,6 +1410,18 @@ impl Model {
                 }
             })
             .collect()
+    }
+
+    fn stored_mesh_boxes(&self) -> Result<HashMap<i64, Aabb>, Error> {
+        let mut st = self
+            .db
+            .prepare("SELECT mesh,minx,miny,minz,maxx,maxy,maxz FROM mesh_geo WHERE proto IS NOT NULL")?;
+        let rows = st.query_map([], |r| {
+            let lo = v3(r.get(1)?, r.get(2)?, r.get(3)?);
+            let hi = v3(r.get(4)?, r.get(5)?, r.get(6)?);
+            Ok((r.get::<_, i64>(0)?, Aabb::of([lo, hi])))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// World extents of an element that is not a structure body or a run; `None` when it has

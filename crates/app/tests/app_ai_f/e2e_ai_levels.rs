@@ -693,3 +693,13 @@ fn a_filter_load_is_not_entered_a_second_time_unasked() {
     let (text, failed) = tool_results(&provider)[0].clone();
     assert!(!failed && text.contains("1 element load(s) set"), "{text}");
 }
+
+#[test]
+fn a_lower_storey_names_the_walls_that_stay_taller_than_it() {
+    let mut fx = fixture();
+    let call = tool("edit_level", json!({"title": "Lower", "level": lv(fx.upper), "elevation": 2.6}));
+    let (_s, provider) = run(&mut fx.ed, vec![call]);
+    let results = tool_results(&provider);
+    let said = parsed(&results[0].0)["did_not_follow"].as_str().unwrap_or_default().to_string();
+    assert!(said.contains("wall:") && said.contains("3.00 m in a 2.60 m storey"), "{}", results[0].0);
+}

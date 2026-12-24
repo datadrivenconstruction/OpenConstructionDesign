@@ -23,7 +23,7 @@ const EXT_ROOF: u16 = 60_001;
 const EXT_STAIR: u16 = 60_002;
 const EXT_RAILING: u16 = 60_003;
 
-type CacheKey = (u64, u64, u64);
+pub(super) type CacheKey = (u64, u64, u64);
 
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
@@ -31,7 +31,7 @@ thread_local! {
     static WITH_EXT: RefCell<Option<(CacheKey, bool, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
-fn cache_key(ed: &Editor) -> CacheKey {
+pub(super) fn cache_key(ed: &Editor) -> CacheKey {
     // not the connection's address: the next model opened on this thread may get the same one
     (
         ed.model.serial(),
@@ -648,6 +648,17 @@ fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
             (x - a.0 - t * dx).hypot(y - a.1 - t * dy) <= ROOM_REACH
         })
     })
+}
+
+/// The way out of the building from the wall that hosts opening `id`, a unit plan vector;
+/// `None` for an inner wall.
+pub(super) fn outward_of(ed: &Editor, id: i64) -> Option<(f64, f64)> {
+    let m = &ed.model;
+    let host = |r: &rusqlite::Row| r.get::<_, i64>(0);
+    let wall = m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], host).ok()?;
+    let n = *ddc_io::ifc::wall_outward(m).ok()?.get(&wall)?;
+    let len = n.0.hypot(n.1);
+    (len > 1e-9).then(|| (n.0 / len, n.1 / len))
 }
 
 /// `facade` (the compass side a wall that borders the outside, and a door or window in it,

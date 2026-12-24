@@ -35,5 +35,10 @@
  "ai.check.stair_outside_shaft": "Сходи проходять на {0} м поза {1}",
  "ai.check.motion_skipped": "Рух не перевірено: {a}; перевірка колізій охоплює лише накреслене положення",
  "ai.check.motion_unbounded": "Рух не перевірено: {a}; формула не обмежує шлях",
- "ai.check.motion_blocked": "Рух заблоковано: {a} × {b}"
+ "ai.check.motion_blocked": "Рух заблоковано: {a} × {b}",
+ "ai.check.room_above_storey": "Висота приміщення {0} м за висоти поверху {1} м",
+ "ai.check.stair_no_arrival": "Сходи приходять туди, де немає підлоги: найближча підлога за {0} м",
+ "ai.check.wall_in_opening": "Стіна закінчується всередині {0}",
+ "ai.check.grid_clear": "Вісь {0} не проходить через жодну стіну чи колону",
+ "ai.check.grid_not_checked": "Осі не перевірено: у проєкті є імпортовані сітки"
 }

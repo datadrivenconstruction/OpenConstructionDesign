@@ -35,5 +35,10 @@
  "ai.check.stair_outside_shaft": "A escada desenvolve-se {0} m fora de {1}",
  "ai.check.motion_skipped": "Movimento não verificado: {a}; a verificação de conflitos abrange apenas a posição desenhada",
  "ai.check.motion_unbounded": "Movimento não verificado: {a}; a fórmula não limita o percurso",
- "ai.check.motion_blocked": "Movimento bloqueado: {a} × {b}"
+ "ai.check.motion_blocked": "Movimento bloqueado: {a} × {b}",
+ "ai.check.room_above_storey": "A divisão tem {0} m de altura num piso de {1} m",
+ "ai.check.stair_no_arrival": "A escada chega sem pavimento: o mais próximo está a {0} m",
+ "ai.check.wall_in_opening": "Uma parede termina dentro de {0}",
+ "ai.check.grid_clear": "O eixo {0} não passa por nenhuma parede nem pilar",
+ "ai.check.grid_not_checked": "Eixos não verificados: o projeto contém malhas importadas"
 }

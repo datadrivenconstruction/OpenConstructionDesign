@@ -844,6 +844,11 @@ fn free_center(w: f64, h: f64) -> (f64, f64) {
     (w * 0.42, h * 0.58)
 }
 
+/// The crop that keeps a new viewport on the building where site elements stretch its view.
+fn framing(ed: &Editor, sheet: &SheetDef, v: &ViewportDef) -> Option<[f64; 4]> {
+    with_doc_ctx(ed, |ctx| io::building_crop(&ed.model, sheet, v, ctx)).ok().flatten()
+}
+
 /// Largest standard scale at which the view fits the sheet field.
 pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
     let v = ViewportDef {
@@ -857,7 +862,7 @@ pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
     let Ok(d) = io::view_drawing(&ed.model, &v) else {
         return 100.0;
     };
-    let e = io::extent(&d);
+    let e = framing(ed, &SheetDef::new("", ""), &v).unwrap_or_else(|| io::extent(&d));
     let (w, h) = ((e[2] - e[0]) * 1000.0, (e[3] - e[1]) * 1000.0);
     let (aw, ah) = (paper.0 * 0.62, paper.1 * 0.58);
     SCALES
@@ -882,7 +887,7 @@ pub fn place(
             } else {
                 auto_scale(ed, *view, paper_of(ed, sheet))
             };
-            let v = ViewportDef {
+            let mut v = ViewportDef {
                 sheet,
                 view: *view,
                 scale,
@@ -890,6 +895,7 @@ pub fn place(
                 crop: None,
                 title: title.clone(),
             };
+            v.crop = ed.model.sheet(sheet).ok().and_then(|s| framing(ed, &s, &v));
             op(ed, move |m| m.add_viewport(&v).map(|_| ()))
         }
         Payload::Schedule(key) if schedule::views::is_key(key) => {

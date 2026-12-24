@@ -3328,7 +3328,7 @@
           }
         ]
       },
-      "summary": "Measure on the draft (the scratch copy). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.",
+      "summary": "Measure on the draft. kind: distance (reference points), clearance (smallest solid gap, 0 when touching), height (of `a` above its floor, no `b`), length, volume. `a`, `b`: refs such as solid:5 or solid:n3; `b` may be [x, y, z] m. `source` is exact (kernel solid, mesh, path) or bbox (estimate): always say which.",
       "surface": "all",
       "text": "api.cmd.measure",
       "version": 1
@@ -3398,7 +3398,7 @@
           }
         ]
       },
-      "summary": "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.",
+      "summary": "Saved measurements: id, view, kind, value, unit, state (live, orphan, unavailable), reason when there is no number (never zero). m, m2, m3, degrees, slope %.",
       "surface": "all",
       "text": "api.cmd.measure_list",
       "version": 1
@@ -3594,13 +3594,21 @@
         "additionalProperties": false,
         "properties": {
           "anchors": {
-            "description": "Points [x, y, z] in metres",
+            "description": "Pins: points or features",
             "items": {
-              "items": {
-                "type": "number"
-              },
-              "maxItems": 3,
-              "type": "array"
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                }
+              ]
             },
             "maxItems": 64,
             "type": "array"
@@ -3684,10 +3692,10 @@
           }
         ]
       },
-      "summary": "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.",
+      "summary": "Value and points of a saved `measure_id`, or of `kind` with `anchors` (measure_save pins); nothing is saved. Clear height: clear, floor:ID@top and @bottom; width: two wall faces; area: room:ID.",
       "surface": "all",
       "text": "api.cmd.measure_eval",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -11757,7 +11765,7 @@
           }
         ]
       },
-      "summary": "Bring back the view as it was before the show, isolate and color tools changed it.",
+      "summary": "Bring back the view as it was before the show, isolate, color and 3D view tools.",
       "surface": "all",
       "text": "api.cmd.reset_view",
       "version": 1
@@ -11769,11 +11777,59 @@
         "additionalProperties": false,
         "properties": {
           "fit": {
-            "description": "Zoom the 3D view so the whole model fits (default true)",
+            "description": "Fit the model (default without look and section)",
             "type": "boolean"
           },
+          "from": {
+            "description": "Eye side",
+            "enum": [
+              "north",
+              "south",
+              "east",
+              "west",
+              "top",
+              "iso"
+            ],
+            "type": "string"
+          },
+          "look": {
+            "description": "Frame: refs (room:7, wall:3), a set (s3) or a filter (level=\"L2\")",
+            "maxLength": 400,
+            "type": "string"
+          },
+          "section": {
+            "additionalProperties": false,
+            "description": "One of box, face, z, off",
+            "properties": {
+              "box": {
+                "description": "Box around look, margin m",
+                "type": "number"
+              },
+              "face": {
+                "description": "Plane on wall:ID@face0|top, floor:ID@top, mass:ID@side",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "flip": {
+                "type": "boolean"
+              },
+              "off": {
+                "type": "boolean"
+              },
+              "turn": {
+                "description": "Degrees about vertical",
+                "type": "number"
+              },
+              "z": {
+                "description": "Cut away above, m",
+                "type": "number"
+              }
+            },
+            "required": [],
+            "type": "object"
+          },
           "section_box": {
-            "description": "Turn the section box around the model on or off",
+            "description": "Model section box on/off",
             "type": "boolean"
           }
         },
@@ -11836,10 +11892,10 @@
           }
         ]
       },
-      "summary": "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.",
+      "summary": "Move the person's 3D camera (look, from), cut by a section, or fit. The model is not changed; reset_view undoes it.",
       "surface": "all",
       "text": "api.cmd.set_3d_view",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -25846,7 +25902,7 @@
           }
         ]
       },
-      "summary": "Plan: save a measurement into a view; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.",
+      "summary": "Plan: save a measurement into a view; Apply writes it in one undo step. Pins: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or 3+ points; volume one element. A pin is [x, y, z] m or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west|<face tag>, or wall:ID, floor:ID, mass:ID alone (bounding box, carries the volume). Read back as measure:ID.",
       "surface": "all",
       "text": "api.cmd.measure_save",
       "version": 1

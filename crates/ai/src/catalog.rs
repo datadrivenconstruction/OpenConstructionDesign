@@ -408,7 +408,7 @@ fn clash_side() -> Schema {
 
 fn clash() -> Schema {
     obj(vec![
-        ("a", desc("First group: categories, optionally one level id or refs", clash_side())),
+        ("a", desc("First group: cats, optionally one level id or refs. Cats: duct, pipe, tray, conduit, mep, wall, slab, column, beam, brace, footing, stair, railing, roof, ceiling, comp", clash_side())),
         ("b", desc("Second group, as a", clash_side())),
         ("tolerance", desc("Metres", num())),
         ("clearance", opt(desc("Across models: required gap, m", num()))),
@@ -458,7 +458,7 @@ fn query_relations() -> Schema {
         ("ref", desc("Element reference such as wall:12", str_())),
         (
             "rel",
-            desc("Relation to follow", enum_(&[
+            desc("Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp; on_grid: wall, grid; constrained_with: wall, grid, level", enum_(&[
                 "hosted_by",
                 "hosts",
                 "joined_to",
@@ -794,7 +794,9 @@ fn move_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("by", desc("Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses", arr_max(num(), 3))),
+        ("by", opt(desc("Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses", arr_max(num(), 3)))),
+        ("left", opt(desc("Instead of by, one door or window: metres to its left as seen from outside", num()))),
+        ("right", opt(desc("Likewise to its right", num()))),
     ])
 }
 
@@ -1288,8 +1290,18 @@ fn create_section() -> Schema {
 
 fn set_3d_view() -> Schema {
     obj(vec![
-        ("fit", opt(desc("Zoom the 3D view so the whole model fits (default true)", bool_()))),
-        ("section_box", opt(desc("Turn the section box around the model on or off", bool_()))),
+        ("fit", opt(desc("Fit the model (default without look and section)", bool_()))),
+        ("section_box", opt(desc("Model section box on/off", bool_()))),
+        ("look", opt(desc("Frame: refs (room:7, wall:3), a set (s3) or a filter (level=\"L2\")", str_max(400)))),
+        ("from", opt(desc("Eye side", enum_(&["north", "south", "east", "west", "top", "iso"])))),
+        ("section", opt(desc("One of box, face, z, off", obj(vec![
+            ("box", opt(desc("Box around look, margin m", num()))),
+            ("face", opt(desc("Plane on wall:ID@face0|top, floor:ID@top, mass:ID@side", str_max(80)))),
+            ("z", opt(desc("Cut away above, m", num()))),
+            ("turn", opt(desc("Degrees about vertical", num()))),
+            ("flip", opt(bool_())),
+            ("off", opt(bool_())),
+        ])))),
     ])
 }
 
@@ -1964,11 +1976,11 @@ fn convert_coordinates() -> Schema {
         ("point", desc("[x, y] or [x, y, height]; degrees as [longitude, latitude], else metres", arr_max(num(), 3))),
     ])
 }
-const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.";
-const MEASURE_EVAL_HELP: &str = "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
+const MEASURE_LIST_HELP: &str = "Saved measurements: id, view, kind, value, unit, state (live, orphan, unavailable), reason when there is no number (never zero). m, m2, m3, degrees, slope %.";
+const MEASURE_EVAL_HELP: &str = "Value and points of a saved `measure_id`, or of `kind` with `anchors` (measure_save pins); nothing is saved. Clear height: clear, floor:ID@top and @bottom; width: two wall faces; area: room:ID.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
 
-const MEASURE_HELP: &str = "Measure on the draft (the scratch copy). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.";
+const MEASURE_HELP: &str = "Measure on the draft. kind: distance (reference points), clearance (smallest solid gap, 0 when touching), height (of `a` above its floor, no `b`), length, volume. `a`, `b`: refs such as solid:5 or solid:n3; `b` may be [x, y, z] m. `source` is exact (kernel solid, mesh, path) or bbox (estimate): always say which.";
 
 const GET_REFERENCE_HELP: &str = "Image(s) the person attached as a reference to compare the draft with. Compare them with render_3d or render_plan of the draft and name what differs, in measured numbers where you can.";
 
@@ -2068,7 +2080,7 @@ fn measure_eval() -> Schema {
     obj(vec![
         ("measure_id", opt(desc("Id of a saved measurement", int_range(1, 1_000_000_000)))),
         ("kind", opt(desc("Kind of a new measurement, with anchors", enum_(&SAVED_KINDS)))),
-        ("anchors", opt(desc("Points [x, y, z] in metres", arr_max(arr_max(num(), 3), 64)))),
+        ("anchors", opt(desc("Pins: points or features", arr_max(one_of(vec![arr_max(num(), 3), str_max(80)]), 64)))),
     ])
 }
 
@@ -2122,7 +2134,7 @@ fn measure() -> Schema {
 }
 
 pub const MEASURE_SAVE: &str = "measure_save";
-const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.";
+const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view; Apply writes it in one undo step. Pins: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or 3+ points; volume one element. A pin is [x, y, z] m or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west|<face tag>, or wall:ID, floor:ID, mass:ID alone (bounding box, carries the volume). Read back as measure:ID.";
 
 fn measure_save() -> Schema {
     let pin = || one_of(vec![arr_max(num(), 3), str_max(80)]);
@@ -3396,7 +3408,7 @@ static CATALOG: &[ToolSpec] = &[
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(SITE_CONTEXT, SITE_CONTEXT_HELP, site_context),
     read(CONVERT_COORDINATES, CONVERT_COORDINATES_HELP, convert_coordinates),
-    read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
+    read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval).at_version(2),
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
     read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
@@ -3462,8 +3474,8 @@ static CATALOG: &[ToolSpec] = &[
     read("select_similar", "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.", select_similar).as_kind(Kind::View).at_version(2),
     read("isolate_elements", "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.", isolate_elements).as_kind(Kind::View).at_version(2),
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View).at_version(2),
-    read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
-    read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
+    read("reset_view", "Bring back the view as it was before the show, isolate, color and 3D view tools.", no_args).as_kind(Kind::View),
+    read("set_3d_view", "Move the person's 3D camera (look, from), cut by a section, or fit. The model is not changed; reset_view undoes it.", set_3d_view).as_kind(Kind::View).at_version(2),
     read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
     read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.", place_underlay).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
@@ -3534,7 +3546,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.", edit_sheets).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("write_documents", "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
@@ -3783,6 +3795,27 @@ pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
         Some(h) => format!("{e}; {}", h.2),
         None => e,
     })
+}
+
+/// The call with one name for one thing: `category` where the tool says `cat` (and the other way
+/// round), and without the `title`/`why` of write tools where the tool takes none.
+pub fn aliased(s: &ToolSpec, args: &J) -> Option<J> {
+    let crate::schema::Schema::Obj(fields) = (s.input)() else { return None };
+    let has = |k: &str| fields.iter().any(|f| f.0 == k);
+    let mut out = args.as_object()?.clone();
+    let mut changed = false;
+    for (said, meant) in [("category", "cat"), ("cat", "category")] {
+        if !has(said) && has(meant) && !out.contains_key(meant) {
+            if let Some(v) = out.remove(said) {
+                out.insert(meant.to_string(), v);
+                changed = true;
+            }
+        }
+    }
+    for k in ["title", "why"] {
+        changed |= !has(k) && out.remove(k).is_some();
+    }
+    changed.then(|| J::Object(out))
 }
 
 /// How to call a tool right when an argument is refused: tool, error prefix, the hint.

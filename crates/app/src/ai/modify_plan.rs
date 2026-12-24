@@ -9,6 +9,7 @@
 
 use super::exec::ModelStep;
 use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
+use super::rel_value::Skip;
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs, MassMakeArgs};
@@ -489,6 +490,87 @@ pub enum ToolStep {
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
+/// Grids, reference planes and annotations of a mirrored building: when every wall and column
+/// moves they move too; grids the mirrored part stands on and that stay are named.
+fn mirror_datums(
+    cx: &mut CompileCx<'_>,
+    copy: bool,
+    targets: &mut Vec<Target>,
+    rows: &mut Vec<(&'static str, i64)>,
+) -> Result<(), PlanError> {
+    let ids = |m: &Model, table: &str| -> Result<Vec<i64>, PlanError> {
+        let mut st = m.sql().prepare(&format!("SELECT id FROM {table} ORDER BY id"))?;
+        let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    };
+    let moved = |t: &str, id: i64, targets: &[Target]| match t {
+        "wall" => targets.contains(&Target::Wall(id)),
+        _ => targets.contains(&Target::Column(id)),
+    };
+    let (walls, cols) = (ids(&cx.ed.model, "wall")?, ids(&cx.ed.model, "col")?);
+    let whole = !(walls.is_empty() && cols.is_empty())
+        && walls.iter().all(|&i| moved("wall", i, targets))
+        && cols.iter().all(|&i| moved("col", i, targets));
+    if whole && !copy {
+        let datums: [(&'static str, fn(i64) -> Target); 3] =
+            [("grid", Target::Grid), ("ref_plane", Target::RefPlane), ("anno", Target::Anno)];
+        for (table, make) in datums {
+            // notes of sections and sheets live in their own plane: only plan notes mirror
+            let found = match table {
+                "anno" => ids(&cx.ed.model, "anno WHERE view_kind='plan'")?,
+                _ => ids(&cx.ed.model, table)?,
+            };
+            for id in found {
+                cx.skips.retain(|s| !(s.id == id && s.cat == table));
+                if !targets.contains(&make(id)) {
+                    targets.push(make(id));
+                    rows.push((table, id));
+                    cx.declared.insert((table.to_string(), id));
+                }
+            }
+        }
+        return Ok(());
+    }
+    // the grids through a wall end or a column of the mirrored part
+    let mut points: Vec<(f64, f64)> = vec![];
+    for t in targets.iter() {
+        match *t {
+            Target::Wall(id) => {
+                let sql = "SELECT ax, ay, bx, by FROM wall WHERE id=?1";
+                let w: (f64, f64, f64, f64) =
+                    cx.ed.model.sql().query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+                points.extend([(w.0, w.1), (w.2, w.3)]);
+            }
+            Target::Column(id) => {
+                let sql = "SELECT x, y FROM col WHERE id=?1";
+                points.push(cx.ed.model.sql().query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?)))?);
+            }
+            _ => {}
+        }
+    }
+    for id in ids(&cx.ed.model, "grid")? {
+        if targets.contains(&Target::Grid(id)) {
+            continue;
+        }
+        let sql = "SELECT ax, ay, bx, by FROM grid WHERE id=?1";
+        let g: (f64, f64, f64, f64) =
+            cx.ed.model.sql().query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        let (dx, dy) = (g.2 - g.0, g.3 - g.1);
+        let len = dx.hypot(dy);
+        let on = len > 0.0 && points.iter().any(|p| ((p.0 - g.0) * dy - (p.1 - g.1) * dx).abs() / len < 0.01);
+        if on {
+            cx.skips.retain(|s| !(s.id == id && s.cat == "grid"));
+            let why = if copy {
+                "grid not copied with the mirrored copy: add the copy's grids"
+            } else {
+                "grid stayed: only part of the building was mirrored; name the grid to move it too"
+            };
+            cx.skips.push(Skip { cat: "grid".to_string(), id, why: why.to_string() });
+        }
+    }
+    Ok(())
+}
+
 pub fn target_of(k: &Key) -> Option<Target> {
     let id = k.id;
     Some(match k.cat {
@@ -1493,6 +1575,9 @@ pub fn compile(
     }
     if let (true, Some(k)) = (rows.is_empty(), left_out.first()) {
         return Err(PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command())));
+    }
+    if let ModifyAct::Mirror { copy, .. } = a {
+        mirror_datums(cx, *copy, &mut targets, &mut rows)?;
     }
     // a moved stair takes its railings, its shaft and the floor hole above along
     if matches!(a, ModifyAct::Move { by } if by.0.hypot(by.1) > 1e-12) {

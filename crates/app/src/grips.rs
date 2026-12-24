@@ -1804,11 +1804,13 @@ pub(crate) fn take_warnings() -> Option<String> {
 
 fn commit(ed: &mut crate::editor::Editor, g: Grip, f: crate::editor::OpFn) {
     take_warnings();
+    let levels = ed.model.level_elevations().unwrap_or_default();
     match ed.run_op(f) {
         Ok(()) => {
             if let Some(w) = take_warnings() {
                 ed.status = Some(w);
             }
+            ed.say_left_behind(&levels);
             set_last(ed, &g);
         }
         Err(e) => crate::constraints_ui::show(ed, &e),

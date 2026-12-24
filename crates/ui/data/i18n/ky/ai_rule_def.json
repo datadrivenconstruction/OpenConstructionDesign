@@ -35,5 +35,10 @@
  "ai.check.stair_outside_shaft": "Тепкич {1} сыртында {0} м созулат",
  "ai.check.motion_skipped": "Кыймыл текшерилген жок: {a}; кагылышууну текшерүү чийилген абалды гана камтыйт",
  "ai.check.motion_unbounded": "Кыймыл текшерилген жок: {a}; формула жүрүш жолун чектебейт",
- "ai.check.motion_blocked": "Кыймыл тосулган: {a} × {b}"
+ "ai.check.motion_blocked": "Кыймыл тосулган: {a} × {b}",
+ "ai.check.room_above_storey": "Бийиктиги {1} м кабатта бөлмөнүн бийиктиги {0} м",
+ "ai.check.stair_no_arrival": "Тепкич полу жок жерге чыгат: эң жакын пол {0} м алыста",
+ "ai.check.wall_in_opening": "Дубал {0} ичинде бүтөт",
+ "ai.check.grid_clear": "{0} огу бир да дубал же мамы аркылуу өтпөйт",
+ "ai.check.grid_not_checked": "Октор текшерилген жок: долбоордо импорттолгон торлор бар"
 }

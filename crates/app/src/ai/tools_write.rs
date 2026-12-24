@@ -609,6 +609,17 @@ fn need(o: &J, k: &str) -> Result<f64, String> {
         .ok_or_else(|| format!("{k} must be a number"))
 }
 
+/// `along`, the distance from the wall start to the nearer jamb, or from `centre`, the same to
+/// the middle of the opening.
+fn along_of(o: &J, width: f64) -> Result<f64, String> {
+    let centre = if o["centre"].is_null() { "center" } else { "centre" };
+    match (o["along"].is_null(), o[centre].is_null()) {
+        (_, true) => need(o, "along"),
+        (true, false) => Ok(need(o, centre)? - width / 2.0),
+        (false, false) => Err("give along (to the nearer jamb) or centre (to the middle), not both".to_string()),
+    }
+}
+
 pub(super) fn p2(v: &J, what: &str) -> Result<(f64, f64), String> {
     let a = v
         .as_array()
@@ -748,7 +759,7 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
 fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
     Some(match cat {
         "wall" => &["a", "b", "base_offset", "height", "wall_type", "bulge"],
-        "door" | "window" => &["wall", "along", "width", "height", "sill"],
+        "door" | "window" => &["wall", "along", "centre", "center", "width", "height", "sill"],
         "floor" => &["slab_type", "offset", "outer", "holes"],
         "room" => &["point", "name", "number", "height", "kind"],
         "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
@@ -847,7 +858,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             NewElem::Opening {
                 wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
                     .map_err(|e| e.0)?,
-                along: need(o, "along")?,
+                along: along_of(o, pos(o, "width", w)?)?,
                 width: pos(o, "width", w)?,
                 height: pos(o, "height", h)?,
                 sill: f(o, "sill", sill)?,
@@ -1176,12 +1187,14 @@ fn place_fitted(
 ) -> Result<(u32, Added, J, Vec<String>), String> {
     let (mut items, mut lib): (Vec<_>, Vec<_>) = list
         .iter()
-        .map(|o| {
+        .enumerate()
+        .map(|(i, o)| {
             let mut o = super::create_more::type_alias(o);
             if o.is_object() && o["level"].is_null() && !a["level"].is_null() {
                 o["level"] = a["level"].clone();
             }
-            Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?))
+            let one = || -> Result<_, String> { Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?)) };
+            one().map_err(|e| if list.len() > 1 { of_item(i, &e) } else { e })
         })
         .collect::<Result<Vec<_>, String>>()?
         .into_iter()
@@ -1211,6 +1224,20 @@ fn place_fitted(
     let lib = if lib.iter().any(Option::is_some) { lib } else { vec![] };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib }, cx.actor)?;
     Ok((slot0, added_of(added, created), placed, notes))
+}
+
+/// `e` with the item it is about, after its code if it names one.
+fn of_item(i: usize, e: &str) -> String {
+    if e.starts_with(ddc_ai::refusal::WIRE_PREFIX) || e.contains("items[") {
+        return e.to_string();
+    }
+    if let Some(path) = e.strip_prefix("args.") {
+        return format!("args.items[{i}].{path}");
+    }
+    match e.split_once(": ") {
+        Some((head, rest)) if ErrorCode::parse(head).is_some() => format!("{head}: items[{i}]: {rest}"),
+        _ => format!("items[{i}]: {e}"),
+    }
 }
 
 /// The item as `member_fit` placed it: moved ends and feet in place of the asked ones.
@@ -1458,7 +1485,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             }
         }
     }
-    let asked: Vec<J> = items
+    let mut asked: Vec<J> = items
         .iter()
         .filter_map(|e| match e {
             NewElem::SteelConn { level, kind, members, .. } => {
@@ -1468,22 +1495,32 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             _ => None,
         })
         .collect();
-    let item = c.next_item_id();
-    let slot0 = c.plan.reserve_slots(items.len() as u32, item);
-    let created: Vec<String> =
-        (0..items.len() as u32).map(|i| format!("steel_conn:n{}", slot0 + i)).collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib: vec![] }, cx.actor)?;
+    let placed = super::conn_parts::place(c, items, &title_of(a), &why_of(a), cx)?;
+    let left = asked.len() - placed.slots.len();
+    asked.truncate(placed.slots.len());
     let mut o = Out::new(c.max_chars);
-    let r = added_of(added, created);
-    o.put("item", &json!(r.id));
-    o.put("created", &J::from(r.created));
+    o.put("item", &json!(placed.items[0]));
+    if placed.items.len() > 1 {
+        o.put("items", &json!(placed.items));
+    }
+    if let Some(why) = &placed.ended {
+        o.put("left", &json!(left));
+        o.put("next", &json!(format!(
+            "{} connections are placed and stay in the draft, {left} nodes are left: {why}. Call connect_members \
+             again with the same arguments: it goes on with the nodes that are still free.",
+            placed.slots.len()
+        )));
+    }
+    let created: Vec<String> = placed.slots.iter().map(|s| format!("steel_conn:n{s}")).collect();
+    o.put("created", &J::from(created));
     o.put("status", &json!("not_checked"));
     if let Some(s) = sheet {
         o.put("detailing", &s);
     }
     o.put("note", &json!("connections are not checked by analysis until member forces exist"));
-    let n = asked.len() as u32;
-    Ok(read_back(c, o.finish().into(), &json!({"cat": "steel_conn", "items": asked}), slot0..slot0 + n))
+    let call = json!({"cat": "steel_conn", "items": asked});
+    // the parts are whole: the end of the call's time must not take them back
+    Ok(ddc_geom::cancel::shielded(|| read_back(c, o.finish().into(), &call, placed.slots)))
 }
 
 /// One parameter of `p` as text (mm for lengths), None when unset or the materials.
