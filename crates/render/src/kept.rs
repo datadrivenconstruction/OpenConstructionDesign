@@ -7,7 +7,7 @@
 use web_time::{Duration, Instant};
 
 /// The wait for a drawn frame that counts as slow when two come in a row.
-const SLOW: Duration = Duration::from_millis(200);
+const SLOW: Duration = Duration::from_millis(250);
 /// The wait that counts as slow at once.
 const VERY_SLOW: Duration = Duration::from_millis(500);
 /// Time from a kept picture to the first one in between; each further one takes twice as long.
@@ -108,6 +108,22 @@ mod tests {
             assert!(!k.keep(t + ms(900) * i, F));
             k.done(ms(890));
         }
+    }
+
+    /// The measured time of a full frame decides, not the browser: below the limit every piece is
+    /// drawn as it arrives.
+    #[test]
+    fn only_a_long_full_frame_keeps_the_picture() {
+        let t = Instant::now();
+        let run = |wait: u64| {
+            let mut k = KeptPicture::default();
+            let every = Duration::from_millis(wait);
+            // kept frames are fast: what follows a kept one is not a full frame
+            (0..20).filter(|&i| !k.keep(t + every * i, F)).count()
+        };
+        assert_eq!(run(40), 20, "a fast card");
+        assert_eq!(run(240), 20, "just under the limit");
+        assert!(run(260) < 20, "just over it, twice in a row");
     }
 
     #[test]
