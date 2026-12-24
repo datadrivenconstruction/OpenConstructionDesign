@@ -20,9 +20,7 @@ use crate::{ElKey, Error, Model};
 pub const AXIS_TOL: f64 = 0.001;
 /// Parts thinner than this in any direction are not buildable, m.
 pub const MIN_PART: f64 = 0.005;
-/// A part under this size is a fitting or a machine part (gasket, shim, circlip): it may be as
-/// thin as the sheet it is cut from, m.
-pub const FITTING_SIZE: f64 = 1.0;
+/// A part of a material that comes as sheet or thin profile may be this thin, m.
 pub const MIN_SHEET: f64 = 0.0005;
 /// Walls of hollow and open sections below this are not buildable (the thinnest catalogue
 /// hollow sections have 2 mm walls; CHS 48.3x4 handrails and CHS 42.4x3.2 posts are standard), m.
@@ -147,6 +145,8 @@ pub struct Part {
     pub area: f64,
     /// The material is glazing.
     pub glass: bool,
+    /// Its material and section may be as thin as `MIN_SHEET`.
+    pub thin_ok: bool,
     /// Thinnest extent: section side or length, whichever is smaller.
     pub min_dim: f64,
     pub mesh: Option<Arc<Mesh>>,
@@ -540,8 +540,7 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
 
 fn rule_tiny(inp: &Input, out: &mut Vec<Issue>) {
     for p in &inp.parts {
-        let size = (0..3).map(|k| p.bbox[k + 3] - p.bbox[k]).fold(0.0, f64::max);
-        let floor = if size < FITTING_SIZE { MIN_SHEET } else { MIN_PART };
+        let floor = if p.thin_ok { MIN_SHEET } else { MIN_PART };
         if p.min_dim < floor {
             out.push(issue(
                 Severity::Error,

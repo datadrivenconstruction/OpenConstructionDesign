@@ -359,11 +359,12 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         let min_ext = dims.iter().copied().fold(f64::MAX, f64::min);
         // the class of the name, so that glass wool or foam glass is insulation, not glazing
         let glass = crate::material_look::look_of(&s.material).is_some_and(|l| l.key == "glass");
-        let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass };
+        let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass, thin_ok: false };
         let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
         if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {
             mb.bearing = load_bearing(s.ifc.as_ref(), &s.material, si, &tags);
         }
+        b.part.thin_ok = comes_thin(&s.material, b.info.as_ref());
         if let Some(si) = b.info {
             // a tube's size is its outside; its wall counts only when below what is rolled
             let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL { si.min_side } else { si.thin };
@@ -377,6 +378,19 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         inp.members.extend(b.member);
     }
     Ok(())
+}
+
+/// Whether a part of this material and section exists a millimetre thin: any named material but
+/// the bulk ones (a part given none gets concrete), except a steel tube walled below catalogue.
+fn comes_thin(material: &str, si: Option<&SectionInfo>) -> bool {
+    const BULK: [&str; 10] =
+        ["concrete", "masonry", "brick", "stone", "gravel", "soil", "paving", "asphalt", "grass", "water"];
+    let base = tags_of(material).0;
+    if base.is_empty() || crate::material_look::look_of(&base).is_some_and(|l| BULK.contains(&l.key)) {
+        return false;
+    }
+    let steel = mech_defaults(&base).is_some_and(|d| d.class == "steel");
+    !(steel && si.is_some_and(|s| s.shape == Shape::Hollow && s.thin < MIN_WALL))
 }
 
 /// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame

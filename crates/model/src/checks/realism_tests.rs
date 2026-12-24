@@ -685,10 +685,26 @@ fn fittings_and_machine_parts_are_not_frame_members() {
 }
 
 #[test]
-fn a_thin_fitting_is_buildable_and_a_thin_building_part_is_not() {
-    let mk = |size: f64, thick: f64| one(|i| i.parts.push(part(1, [0.0, 0.0, 0.0, size, size, thick], thick)));
-    assert_eq!(count(&mk(0.08, 0.0015), K_TINY), 0, "a circlip");
-    assert_eq!(count(&mk(0.7, 0.001), K_TINY), 0, "a gasket");
-    assert_eq!(count(&mk(0.08, 0.0002), K_TINY), 1, "thinner than any stock");
-    assert_eq!(count(&mk(2.0, 0.003), K_TINY), 1, "a building part");
+fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
+    let rect = |w: f64, h: f64| vec![v2(0.0, 0.0), v2(w, 0.0), v2(w, h), v2(0.0, h)];
+    let tiny = |mat: &str, profile: Section| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_solid(&solid(l, mat, Form::Extrusion { profile, start: 0.0, end: 3.0 })).unwrap();
+        left_over(&m, &[K_TINY]).len()
+    };
+    let flat = |t: f64| Section::polygon(rect(0.5, t));
+    let tube = |t: f64| {
+        let ring = |a: f64| Section::polygon(vec![v2(-a, -a), v2(a, -a), v2(a, a), v2(-a, a)]).outer;
+        Section { outer: ring(0.025), holes: vec![ring(0.025 - t)] }
+    };
+    assert_eq!(tiny("aluminium", flat(0.0015)), 0, "sheet");
+    assert_eq!(tiny("rubber", flat(0.002)), 0, "gasket");
+    assert_eq!(tiny("aluminium", tube(0.0012)), 0, "hollow profile");
+    for mat in ["steel", "aluminium", "concrete", ""] {
+        assert_eq!(tiny(mat, flat(0.0002)), 1, "a sliver of a cut, {mat:?}");
+    }
+    for mat in ["concrete", ""] {
+        assert_eq!(tiny(mat, flat(0.003)), 1, "{mat:?}");
+    }
 }
