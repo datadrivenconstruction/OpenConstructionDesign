@@ -580,7 +580,7 @@ pub fn decimals_of(v: f64) -> usize {
 pub fn read_length_lang(m: f64, u: Units, lang: Lang) -> String {
     match u {
         Units::Metric => {
-            let n = fmt_num_lang(m * 1000.0, decimals_of(m * 1000.0), lang);
+            let n = fmt_num_lang(m * 1000.0, 0, lang);
             format!("{n}\u{a0}{}", crate::tr_str_in(lang, "unit_fmt.unit.mm"))
         }
         Units::Imperial => display_length_lang(m, u, lang),

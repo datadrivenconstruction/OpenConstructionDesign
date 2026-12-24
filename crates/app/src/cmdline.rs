@@ -294,7 +294,7 @@ fn tool_waits(app: &EditorApp) -> bool {
 fn len_read(m: f64, u: Units, lang: Lang) -> String {
     let mark = if NumberFormat::for_lang(lang).decimal == ',' { DecimalMark::Comma } else { DecimalMark::Point };
     let v = if u == Units::Metric { m * 1000.0 } else { m / INCH };
-    let n = fmt_fixed_mark(v, decimals_of(v), mark);
+    let n = fmt_fixed_mark(v, decimals_of(v).min(0), mark);
     match u {
         Units::Metric => format!("{n}\u{a0}{}", crate::tr_str_in(lang, "unit_fmt.unit.mm")),
         Units::Imperial => format!("{n}\""),
@@ -415,7 +415,7 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     }
     let hint = if st.ai { crate::tr("cmdl.hint_ai", &[]) } else { crate::tr("cmdl.hint", &[]) };
     let (units, lang) = (app.ed.tool.units, app.sh.cat.lang);
-    let read = |st: &State| if st.ai { None } else { read_back(&st.text, units, lang) };
+    let read = |st: &State| read_back(&st.text, units, lang).filter(|_| false);
     let note_w = if st.note.is_empty() && read(&st).is_none() { 0.0 } else { ui.available_width() * 0.35 };
     let id = egui::Id::new(FIELD_ID);
     let r = ui.add(
