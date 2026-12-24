@@ -1201,10 +1201,10 @@ fn collect(lua: &Lua, v: Value, out: &mut Vec<usize>, depth: usize) -> LResult<(
 fn group(lua: &Lua, (name, kids): (String, Value)) -> LResult<GroupH> {
     let mut parts = vec![];
     if let Value::Function(f) = &kids {
-        let (from, made) = (builder(lua)?.parts.len(), builder(lua)?.elements.len());
+        let (from, made) = (builder(lua)?.parts.len(), builder(lua)?.bim.len());
         f.call::<()>(())?;
         parts.extend(from..builder(lua)?.parts.len());
-        for e in &mut builder(lua)?.elements[made..] {
+        for e in &mut builder(lua)?.bim[made..] {
             e.path.insert(0, name.clone());
         }
     } else {

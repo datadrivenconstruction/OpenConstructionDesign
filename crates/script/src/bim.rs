@@ -31,7 +31,7 @@ impl Builder {
         self.count_element()?;
         let slot = self.ops.len() as u32;
         let name = serde_json::to_value(&el).ok().and_then(|v| Some(v.get("kind")?.as_str()?.to_string())).unwrap_or_default();
-        self.elements.push(PartRec { name, path: vec![], slot });
+        self.bim.push(PartRec { name, path: vec![], slot });
         self.push_op(Op::Create { slot, el });
         Ok(slot)
     }
