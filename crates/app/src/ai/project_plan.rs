@@ -672,6 +672,9 @@ impl LevelPick {
 /// Moves the levels. The records nobody touched since Apply take the rows as the move leaves
 /// them: what a level rewrites in the walls on it is not a hand edit.
 fn settle_levels(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync, pick: &mut LevelPick) -> Result<(), PlanError> {
+    if pick.moves.is_empty() {
+        return Ok(());
+    }
     let mut untouched = vec![];
     for (rel, r) in sy.prev.recs.iter().filter(|(_, r)| r.row != 0) {
         if row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row) {
