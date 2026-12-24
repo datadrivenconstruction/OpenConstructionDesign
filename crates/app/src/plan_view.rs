@@ -480,7 +480,7 @@ impl PlanView {
     pub fn show(&mut self, ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens) {
         self.units = ed.tool.units;
         // typed canvas text is read in the language this view is shown in
-        ed.tool.mark = crate::units::DecimalMark::for_ru(crate::ui_is_ru());
+        ed.tool.mark = crate::units::flag_mark(crate::ui_is_ru());
         let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { Sense::click_and_drag() };
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
         crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);

@@ -9,7 +9,7 @@ use ddc_geom::component::{catalog, flex, Axis, Family, Kind, Value};
 use ddc_geom::gsolid::{Form, Frame};
 use ddc_geom::{v2, v3};
 use ddc_ui::theme::space;
-use ddc_ui::widgets::field::{format_number, parse_number, NumberFormat};
+use ddc_ui::widgets::field::{format_number, NumberFormat};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, RichText};
@@ -1602,7 +1602,8 @@ pub fn trial_value(
     if is_text(kind) {
         return Ok(Some(Value::Text(t.trim_matches('"').to_string())));
     }
-    if let Some(x) = parse_number(t, nf) {
+    // read as the parameter fields: a point is a decimal in every language
+    if let Ok(x) = ddc_ui::numparse::parse(t, widgets::field::decimal_mark(nf)) {
         return Ok(Some(Value::Num(from_display(kind, imperial, x))));
     }
     parse_num(t).map(|x| Some(Value::Num(x)))

@@ -47,7 +47,7 @@ impl Loc {
     }
 
     pub fn of(ru: bool) -> Self {
-        Self { ru, mark: units::DecimalMark::for_ru(ru) }
+        Self { ru, mark: units::flag_mark(ru) }
     }
 }
 
