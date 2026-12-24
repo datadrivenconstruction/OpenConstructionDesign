@@ -134,7 +134,11 @@ pub(super) fn str_list(a: &J) -> Vec<String> {
 }
 
 pub(super) fn out(c: &Core) -> Out {
-    Out::new(c.max_chars)
+    let mut o = Out::new(c.max_chars);
+    if c.ed.model.old_figures() {
+        o.put("note", &serde_json::json!(crate::file_pick::OLD_NOTE));
+    }
+    o
 }
 
 fn level_name(c: &Core, id: i64) -> String {

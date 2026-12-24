@@ -1,0 +1,20 @@
+{
+ "requant.title": "Quantities recalculated",
+ "requant.show": "Show the list",
+ "requant.area": "area",
+ "requant.volume": "volume",
+ "requant.length": "length",
+ "requant.surface": "surface",
+ "requant.perimeter": "perimeter",
+ "requant.count": "count",
+ "requant.line": {
+  "one": "# quantity changed: this version computes it differently. The file stays as it is until you save.",
+  "other": "# quantities changed: this version computes them differently. The file stays as it is until you save."
+ },
+ "requant.old.title": "Old figures",
+ "requant.old.warn": "The quantities in this project were not computed by this version. What you export or send carries the old figures.",
+ "requant.newer": "This project was computed by a newer version. Its quantities are shown as they are.",
+ "requant.continue": "Continue",
+ "requant.recalc": "Recalculate",
+ "requant.moved": "Elements moved: {n}"
+}

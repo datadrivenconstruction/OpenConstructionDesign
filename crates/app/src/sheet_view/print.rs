@@ -1035,7 +1035,7 @@ pub(super) fn print_window(
             if crate::web_files::in_browser() {
                 Some(crate::web_io::downloads())
             } else {
-                crate::file_pick::Dlg::new().pick_folder()
+                crate::file_pick::Dlg::new().pick_folder().filter(|_| crate::file_pick::old_figures_ok())
             }
         } else {
             let name = match ids.as_slice() {

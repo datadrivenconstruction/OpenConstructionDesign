@@ -88,6 +88,9 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
         Some((table, id)) => warnings.push(format!("infinite number in {table} {id}: the file may be damaged")),
         None => {}
     }
+    if opened.model.old_figures() {
+        warnings.push("quantities are from an earlier version of the program: open the project in the editor and recalculate".to_string());
+    }
     Ok(Loaded {
         model: opened.model,
         kind: "ddc",
