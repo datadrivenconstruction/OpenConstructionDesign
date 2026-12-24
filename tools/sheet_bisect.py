@@ -67,7 +67,7 @@ def rows(c, extra=False, tag=None):
     return got
 
 
-def search(chain, a, b, ra, rb):
+def search(chain, a, b, ra, rb, depth=0):
     """Every step between chain[a] and chain[b] that changes a fingerprint."""
     if ra == rb:
         return
@@ -76,11 +76,20 @@ def search(chain, a, b, ra, rb):
         for m in sorted(range(a + 1, b), key=lambda i: abs(i - mid))[:6]:
             rm = rows(chain[m])
             if rm is not None:
-                search(chain, a, m, ra, rm)
-                search(chain, m, b, rm, rb)
+                search(chain, a, m, ra, rm, depth)
+                search(chain, m, b, rm, rb, depth)
                 return
     moved = [f"{k} {ra.get(k, ('-', '-'))[1]}->{rb.get(k, ('-', '-'))[1]}" for k in sorted(set(ra) | set(rb)) if ra.get(k) != rb.get(k)]
-    say(f"CAUSE {git('log', '-1', '--format=%h %s', chain[b])} (after {chain[a][:9]}, parents {git('log', '-1', '--format=%p', chain[b])}): {', '.join(moved)}")
+    parents = git("log", "-1", "--format=%P", chain[b]).split()
+    say(f"CAUSE {git('log', '-1', '--format=%h %s', chain[b])} (after {chain[a][:9]}, parents {' '.join(p[:9] for p in parents)}): {', '.join(moved)}")
+    # a merge is not a cause: walk the branch it brought in
+    for side in parents[1:]:
+        base = git("merge-base", parents[0], side)
+        sub = [base] + git("rev-list", "--first-parent", "--reverse", f"{base}..{side}").splitlines()
+        rx, ry = rows(base), rows(side)
+        if len(sub) > 1 and rx is not None and ry is not None and depth < 3:
+            say(f"inside {chain[b][:9]}: {len(sub) - 1} steps {base[:9]}..{side[:9]}")
+            search(sub, 0, len(sub) - 1, rx, ry, depth + 1)
 
 
 OUT.mkdir(exist_ok=True)

@@ -62,7 +62,7 @@ jobs:
   probe:
     if: ${{ inputs.probe }}
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -82,11 +82,11 @@ jobs:
       - uses: mozilla-actions/sccache-action@v0.0.9
         timeout-minutes: 5
       - name: sheets
-        timeout-minutes: 160
+        timeout-minutes: 280
         shell: bash
         env:
-          OLD: 153fe803d
-          NEW: ed0ed0f2
+          OLD: cb2b8a6b3
+          NEW: 730a85189
         run: python tools/sheet_bisect.py
       - uses: actions/upload-artifact@v4
         if: always()
