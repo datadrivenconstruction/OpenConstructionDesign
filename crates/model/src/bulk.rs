@@ -587,6 +587,7 @@ impl Model {
                     Edit::Room { id, spec: r } => {
                         crate::rooms::check(db, r)?;
                         inv = snap(db, inv, &mut seen, "room", "id", *id)?;
+                        inv = crate::level_follow::mark_typed(db, *id, r.height, inv)?;
                         let n = exec(
                             db,
                             "UPDATE room SET level=?2,name=?3,number=?4,px=?5,py=?6,height=?7                              WHERE id=?1",

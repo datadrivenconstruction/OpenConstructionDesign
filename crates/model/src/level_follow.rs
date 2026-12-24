@@ -5,12 +5,34 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
 use crate::{Error, Model};
 
 const SAME: f64 = 1e-3;
+
+const TYPED: &str = "SELECT ref FROM prop WHERE kind='room_height' AND key='typed'";
+/// Rooms up to this id were made before typed heights were marked: they cannot be told apart.
+const UNMARKED: &str = "COALESCE((SELECT value FROM meta WHERE key='rooms_unmarked'),0)";
+
+pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
+    db.execute("INSERT OR IGNORE INTO meta(key, value) SELECT 'rooms_unmarked', COALESCE(MAX(id),0) FROM room", [])?;
+    Ok(())
+}
+
+/// Before room `id` gets `height`: a height that changes by hand is marked and stays from then on.
+pub(crate) fn mark_typed(db: &Connection, id: i64, height: f64, inv: Inv) -> Result<Inv, Error> {
+    let old: Option<f64> = db.query_row("SELECT height FROM room WHERE id=?1", [id], |r| r.get(0)).optional()?;
+    if old.is_none_or(|h| (h - height).abs() <= SAME) {
+        return Ok(inv);
+    }
+    let sql = "INSERT OR IGNORE INTO prop(kind,ref,key,value,unit) VALUES ('room_height',?1,'typed',1,'')";
+    if db.execute(sql, [id])? == 0 {
+        return Ok(inv);
+    }
+    Ok(inv.sql("DELETE FROM prop WHERE kind='room_height' AND ref=?1", vec![id.into()]))
+}
 
 /// Level elevations by id.
 pub type Elevations = BTreeMap<i64, f64>;
@@ -46,7 +68,8 @@ pub(crate) fn follow(db: &Connection, before: &Elevations, mut inv: Inv) -> Resu
     }
     for (level, old, new) in changed(before, &after) {
         let Some(new) = new else { continue };
-        let mut st = db.prepare_cached("SELECT id FROM room WHERE level=?1 AND abs(height-?2)<?3")?;
+        let sql = format!("SELECT id FROM room WHERE level=?1 AND abs(height-?2)<?3 AND id>{UNMARKED} AND id NOT IN ({TYPED})");
+        let mut st = db.prepare_cached(&sql)?;
         let rooms: Vec<i64> = st.query_map(params![level, old, SAME], |r| r.get(0))?.collect::<Result<_, _>>()?;
         for id in rooms {
             inv = inv.restore(db, "room", "id", id)?;
@@ -83,6 +106,13 @@ impl Model {
                     let (id, h) = row?;
                     out.push(("wall", id, h, new));
                 }
+            }
+            // an old room as high as the storey was: typed or not, so it is left and named
+            let sql = format!("SELECT id, height FROM room WHERE level=?1 AND abs(height-?2)<?3 AND id<={UNMARKED} AND id NOT IN ({TYPED}) ORDER BY id");
+            let mut st = self.db.prepare(&sql)?;
+            for row in st.query_map(params![level, old, SAME], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))? {
+                let (id, h) = row?;
+                out.push(("room", id, h, new));
             }
             // a door or window that no longer fits under its wall's flat top
             let mut st = self.db.prepare(
