@@ -687,7 +687,7 @@ impl Plan {
         // a component that cuts its host couples them as a join does
         if crate::host_voids::sync(db)?
             || n > MAX_ROWS
-            || full_is_cheaper(db, rows, n)?
+            || (full_is_cheaper(db, rows, n)? && n == 0)
             || exists(db, "geom_join")?
         {
             return Ok(None);
