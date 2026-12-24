@@ -205,6 +205,7 @@ def probe_times():
     tower = ["--test", "e2e_ai_project", "--", "--nocapture", "--exact",
              "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"]
     h01 = ["--test", "app_ai_b", "--", "--nocapture", "e2e_ai_h01_tower"]
+    grow = tower[:-1] + ["a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey"]
     log = open("check.log", "ab")
 
     def say(text):
@@ -217,8 +218,8 @@ def probe_times():
             rc = subprocess.run(base + ["--test", target, "--no-run"], cwd=cwd, env=env).returncode
             say(f"PROBE built {name} {target} exit {rc}")
     got = {}
-    for floors, args, rounds in ((40, tower, ROUNDS), (30, tower, 1)):
-        label = f"tower{floors}"
+    for floors, args, rounds in ((60, tower, 1), (40, grow, 1)):
+        label = "grow" if args is grow else f"tower{floors}"
         for i in range(rounds):
             for name, cwd, env in sides:
                 began = time.time()
