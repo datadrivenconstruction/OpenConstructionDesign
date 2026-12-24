@@ -123,6 +123,15 @@ fn a_floor_drawn_along_walls_follows_them() {
     f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
     let outer = f.m.slab_rings(drawn).unwrap().remove(0);
     assert_eq!(outer.iter().filter(|p| (p.0 - 7.1).abs() < 1e-9).count(), 2, "{outer:?}");
+    // no sketch is kept, so what moves the floor cannot be undone by an old copy of its outline
+    assert!(f.m.sketch_of(SketchHost::Slab(drawn)).unwrap().is_none());
+    let mut all: Vec<Target> = f.walls.iter().map(|&w| Target::Wall(w)).collect();
+    all.push(Target::Slab(drawn));
+    f.m.move_elements(&all, (20.0, 0.0)).unwrap();
+    f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+    let outer = f.m.slab_rings(drawn).unwrap().remove(0);
+    assert_eq!(outer.iter().filter(|p| (p.0 - 28.1).abs() < 1e-9).count(), 2, "{outer:?}");
+    assert_eq!(outer.iter().filter(|p| (p.0 - 19.9).abs() < 1e-9).count(), 2, "{outer:?}");
     // a free outline is nobody's
     let free = vec![(20.0, 0.0), (22.0, 0.0), (22.0, 2.0)];
     let free = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer: free, holes: vec![] }).unwrap();

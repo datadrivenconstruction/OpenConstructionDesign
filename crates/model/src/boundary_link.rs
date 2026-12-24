@@ -305,7 +305,33 @@ fn write_links(db: &Connection, kind: &str, id: i64, es: &[LinkedEdge]) -> Resul
     Ok(())
 }
 
+/// The host's sketch; a host linked without one (drawn along walls) reads as its outline now, so
+/// vertex edits and moves of the host are never undone by an older copy.
 fn sketch_text_of(db: &Connection, kind: &str, id: i64) -> Result<Option<String>, Error> {
+    if let Some(t) = stored_sketch(db, kind, id)? {
+        return Ok(Some(t));
+    }
+    if load(db, kind, id)?.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(sketch_text(&outline_sketch(db, kind, id)?)))
+}
+
+fn outline_sketch(db: &Connection, kind: &str, id: i64) -> Result<Sketch, Error> {
+    let Some(&(_, table, owner, ring)) = host_of(kind) else { return Ok(Sketch { curves: vec![] }) };
+    let pts: Vec<(i64, V2)> = {
+        let mut st = db.prepare(&format!("SELECT {ring}, x, y FROM {table} WHERE {owner}=?1 ORDER BY 1, idx"))?;
+        let v = st.query_map([id], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?))))?.collect::<Result<_, _>>()?;
+        v
+    };
+    let mut curves = vec![];
+    for r in pts.chunk_by(|a, b| a.0 == b.0) {
+        curves.extend((0..r.len()).map(|k| SketchCurve::Line { a: r[k].1, b: r[(k + 1) % r.len()].1 }));
+    }
+    Ok(Sketch { curves })
+}
+
+fn stored_sketch(db: &Connection, kind: &str, id: i64) -> Result<Option<String>, Error> {
     Ok(db
         .query_row(
             "SELECT data FROM sketch WHERE host_kind=?1 AND host=?2",
@@ -387,13 +413,13 @@ fn write_outline(
             }
         }
     }
-    let old_text = sketch_text(old);
-    *inv = std::mem::take(inv)
-        .sql(
+    if stored_sketch(db, kind, id)?.is_some() {
+        *inv = std::mem::take(inv).sql(
             "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES (?1, ?2, ?3)",
-            vec![kind.to_string().into(), id.into(), old_text.into()],
-        )
-        .restore(db, table, owner, id)?;
+            vec![kind.to_string().into(), id.into(), sketch_text(old).into()],
+        );
+    }
+    *inv = std::mem::take(inv).restore(db, table, owner, id)?;
     db.execute(
         "UPDATE sketch SET data=?3 WHERE host_kind=?1 AND host=?2",
         params![kind, id, sketch_text(new)],
@@ -628,9 +654,11 @@ impl Model {
     /// by it, is linked. A host with a sketch of its own is left as it is. Returns the links made.
     pub fn link_edges_on_walls(&mut self, host: SketchHost) -> Result<usize, Error> {
         let (kind, id) = sketch_host(host)?;
-        let Some(&(_, table, owner, ring)) = host_of(kind) else { return Ok(0) };
         ensure(&self.db)?;
-        if sketch_text_of(&self.db, kind, id)?.is_some() {
+        // a sketch of its own is the person's; an extrusion's vertices are its profile, not a plan
+        let extrusion = kind == "roof"
+            && self.db.query_row("SELECT kind='extrusion' FROM roof WHERE id=?1", [id], |r| r.get(0))?;
+        if extrusion || sketch_text_of(&self.db, kind, id)?.is_some() {
             return Ok(0);
         }
         let z: f64 = self.db.query_row(
@@ -638,16 +666,7 @@ impl Model {
             [id],
             |r| r.get(0),
         )?;
-        let pts: Vec<(i64, V2)> = {
-            let mut st = self.db.prepare(&format!("SELECT {ring}, x, y FROM {table} WHERE {owner}=?1 ORDER BY 1, idx"))?;
-            let v = st.query_map([id], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?))))?.collect::<Result<_, _>>()?;
-            v
-        };
-        let mut curves = vec![];
-        for r in pts.chunk_by(|a, b| a.0 == b.0) {
-            curves.extend((0..r.len()).map(|k| SketchCurve::Line { a: r[k].1, b: r[(k + 1) % r.len()].1 }));
-        }
-        let sk = Sketch { curves };
+        let sk = outline_sketch(&self.db, kind, id)?;
         // walls standing on the host first for a floor, walls carrying it first for what is above
         let walls: Vec<i64> = {
             let below: Option<f64> =
@@ -698,18 +717,11 @@ impl Model {
         if links.is_empty() {
             return Ok(0);
         }
-        let text = sketch_text(&sk);
         let made = links.len();
         self.op("boundary_link", |db| {
-            db.execute(
-                "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES (?1, ?2, ?3)",
-                params![kind, id, text],
-            )?;
             write_links(db, kind, id, &links)?;
-            let by = || vec![Value::from(kind.to_string()), Value::from(id)];
-            let inv = Inv::default()
-                .sql("DELETE FROM sketch WHERE host_kind=?1 AND host=?2", by())
-                .sql("DELETE FROM boundary_link WHERE host_kind=?1 AND host=?2", by());
+            let by = vec![Value::from(kind.to_string()), Value::from(id)];
+            let inv = Inv::default().sql("DELETE FROM boundary_link WHERE host_kind=?1 AND host=?2", by);
             Ok((made, id, inv))
         })
     }
