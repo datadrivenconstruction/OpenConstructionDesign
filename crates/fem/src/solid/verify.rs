@@ -221,10 +221,16 @@ fn cantilever(l: f64, nu: f64) -> Report {
     study(&t, &mut Ctl::default()).expect("an answer")
 }
 
-/// Way of the lower and upper edge of the tip: the beam goes down by `w` and its end turns by
-/// P l^2 / (2 E I), which moves the edges by half the height along the beam as well.
+/// E I w'' = P (l - x) (Euler, Bernoulli) gives the end turn P l^2 / (2 E I); plane sections move
+/// the edges by half the height times this turn along the beam, at a right angle to `w`.
 fn tip_edge(l: f64, w: f64) -> f64 {
     w.hypot(3.0 * 20.0 * l * l / (2.0 * 69e3 * 216.0))
+}
+
+/// How far the end face goes down: only the part across the beam, as the beam formulas mean it.
+fn drop_of_end(r: &Report, l: f64) -> f64 {
+    let end = r.mesh.x.iter().zip(&r.u).filter(|(x, _)| x[0] > l - 1e-9);
+    end.map(|(_, u)| -u[2]).fold(0.0, f64::max)
 }
 
 /// Beam theory: w = P l^3 / (3 E I) + 6 P l / (5 G A), exact for Poisson's ratio 0, where the
@@ -236,10 +242,50 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
         let w = 20.0 * l.powi(3) / (3.0 * e * i) + 1.2 * 20.0 * l / (e / 2.0 * a);
         let want = tip_edge(l, w);
         let r = cantilever(l, 0.0);
+        let off = line(&format!("cantilever {l} mm, nu 0, drop"), w, drop_of_end(&r, l));
+        assert!(off < 1e-3, "drop {w}");
         let off = line(&format!("cantilever {l} mm, nu 0, deflection"), want, r.deflection.value);
         assert!(off < 1e-3, "{want}: {:?}", r.deflection);
         assert!(r.deflection.lo <= want && want <= r.deflection.hi, "{want}: {:?}", r.deflection);
     }
+}
+
+/// Hooke's law alone: a bar on three sliding faces under tension has the same stress everywhere,
+/// stretches by s l / E and gets thinner by nu s b / E. Exact, allowed: the solver's 1e-6.
+#[test]
+fn free_tension_stretches_and_thins_by_hookes_law() {
+    let (l, w, h, e, nu, s) = (60.0, 12.0, 6.0, 200e3, 0.3, 100.0);
+    let b = prism(&rect(0.0, 0.0, l, w), None, h);
+    let face = |p: P3| b.face_at(p).0;
+    let end = face([l, w / 2.0, h / 2.0]);
+    let load = Load::Force { face: end, total: [s * w * h, 0.0, 0.0] };
+    let mut t = part(&b, e, nu, [0.0, w / 2.0, h / 2.0], vec![load]);
+    t.hold = vec![
+        Hold { face: face([0.0, w / 2.0, h / 2.0]), axes: [true, false, false] },
+        Hold { face: face([l / 2.0, 0.0, h / 2.0]), axes: [false, true, false] },
+        Hold { face: face([l / 2.0, w / 2.0, 0.0]), axes: [false, false, true] },
+    ];
+    t.meshes = 2;
+    let r = study(&t, &mut Ctl::default()).expect("an answer");
+    let far = |k: usize, at: f64| {
+        let side = r.mesh.x.iter().zip(&r.u).filter(move |(x, _)| x[k] > at - 1e-9);
+        side.map(|(_, u)| u[k])
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |m, u| (m.0.min(u), m.1.max(u)))
+    };
+    for (case, k, at, want) in [
+        ("free tension, 1e3 x stretch", 0, l, s * l / e),
+        ("free tension, 1e3 x way across the width", 1, w, -nu * s * w / e),
+        ("free tension, 1e3 x way across the height", 2, h, -nu * s * h / e),
+    ] {
+        let (lo, hi) = far(k, at);
+        assert!(line(case, 1e3 * want, 1e3 * lo) < 1e-6);
+        assert!(line(case, 1e3 * want, 1e3 * hi) < 1e-6);
+    }
+    for (vm, main) in r.vm.iter().zip(&r.main) {
+        assert!((vm / s - 1.0).abs() < 1e-6, "{vm}");
+        assert!((main / s - 1.0).abs() < 1e-6, "{main}");
+    }
+    assert!(line("free tension, stress", s, r.stress.value) < 1e-6);
 }
 
 /// Slender beam theory: 0.0966 mm, 16.67 MPa at the clamp, 1.728 times the deflection at 1.2
@@ -248,6 +294,9 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
 #[test]
 fn cantilever_follows_the_beam_and_its_clamp_has_no_finite_peak() {
     let (a, b) = (cantilever(60.0, 0.33), cantilever(72.0, 0.33));
+    let (short, long) = (drop_of_end(&a, 60.0), drop_of_end(&b, 72.0));
+    assert!(line("cantilever 60 mm, nu 0.33, drop", 0.096_618, short) < 0.015);
+    assert!(line("cantilever 72 to 60 mm, drop", 1.728, long / short) < 0.003);
     let bend = |l: f64| tip_edge(l, 20.0 * l.powi(3) / (3.0 * 69e3 * 216.0));
     let off = line("cantilever 60 mm, nu 0.33, deflection", bend(60.0), a.deflection.value);
     assert!(off < 0.015, "{:?}", a.deflection);
