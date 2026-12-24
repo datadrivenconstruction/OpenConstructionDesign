@@ -1139,3 +1139,59 @@ fn an_edit_during_the_check_with_the_index_from_the_worker_leaves_its_storey_alo
     assert!(volume(&m, w[0]) != near);
     assert_eq!(volume(&m, w[2]), far, "a wall that nothing touched keeps its stored figure");
 }
+
+/// Walls of different heights and a sloped top, columns through one and two storeys, a beam,
+/// a slab and a room; the index is rebuilt by the last operation.
+fn mixed() -> (Model, Base) {
+    let (mut m, b) = base();
+    let mut r = Rng(11);
+    let w = |a, bb, level, height| WallSpec { a, b: bb, level, base_offset: 0.0, height, wall_type: b.wt, offset0: None };
+    let corners = [(-6.0, -6.0), (6.0, -6.0), (6.0, 6.0), (-6.0, 6.0)];
+    for (i, &a) in corners.iter().enumerate() {
+        m.add_wall(&w(a, corners[(i + 1) % 4], b.lv[0], 3.0)).unwrap();
+    }
+    let low = m.add_wall(&w((-6.0, 0.0), (6.0, 0.0), b.lv[0], 1.1)).unwrap();
+    m.add_wall(&w((0.0, -6.0), (0.0, 6.0), b.lv[1], 3.0)).unwrap();
+    m.set_wall_top_profile(low, Some(&[(0.0, 1.1), (12.0, 2.7)])).unwrap();
+    for (at, top) in [((-6.0, -6.0), 2), ((6.0, 6.0), 1), ((0.0, 0.0), 2)] {
+        m.add_column(&ColumnSpec { level: b.lv[0], top_level: Some(b.lv[top]), at, top_offset: 0.0, ..column(&mut r, &b) })
+            .unwrap();
+    }
+    m.add_beam(&beam(&mut r, &b)).unwrap();
+    let slab = SlabSpec { level: b.lv[1], slab_type: b.st, offset: 0.0, outer: rect(-6.0, -6.0, 12.0, 12.0), holes: vec![] };
+    m.add_slab(&slab).unwrap();
+    m.add_room(&RoomSpec { level: b.lv[0], name: "R".into(), number: "1".into(), point: (1.0, 3.0), height: 2.8 })
+        .unwrap();
+    m.regen.full_next();
+    m.add_level("Seed", 30.0).unwrap();
+    (m, b)
+}
+
+#[test]
+fn an_added_level_is_partial_and_equals_the_full_recompute() {
+    // above the top, between two storeys, below the lowest
+    for elevation in [12.0, 1.5, -3.0] {
+        let (mut m, _) = mixed();
+        let before = snapshot(m.sql()).unwrap();
+        let (partial, full) = stats();
+        m.add_level("New", elevation).unwrap();
+        assert_eq!(stats(), (partial + 1, full), "level at {elevation}");
+        let added = snapshot(m.sql()).unwrap();
+        m.undo().unwrap();
+        assert_eq!(snapshot(m.sql()).unwrap(), before, "undo of the level at {elevation}");
+        let (mut m, _) = mixed();
+        m.add_level("New", elevation).unwrap();
+        crate::regenerate(m.sql()).unwrap();
+        assert_eq!(snapshot(m.sql()).unwrap(), added, "level at {elevation}");
+    }
+}
+
+#[test]
+fn a_level_that_was_there_is_recomputed_in_full() {
+    let (mut m, _) = mixed();
+    let seed: i64 = m.sql().query_row("SELECT max(id) FROM level", [], |r| r.get(0)).unwrap();
+    let (partial, full) = stats();
+    m.update_level(seed, "Seed", 31.0).unwrap();
+    assert_eq!(stats(), (partial, full + 1));
+}
+

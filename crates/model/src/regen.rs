@@ -325,6 +325,8 @@ pub(crate) struct Index {
     /// Flat slabs: the extent of the outer outline and thickness; None if not read.
     slabs: Option<HashMap<i64, SlabBox>>,
     levels: HashMap<i64, LevelCache>,
+    /// Every level there was, stood on or not; None until the index is built.
+    known_levels: Option<HashSet<i64>>,
     members: Vec<MemberRec>,
 }
 
@@ -419,6 +421,7 @@ impl Index {
         self.opening_wall = pairs(db, "SELECT id, wall FROM opening")?;
         self.room_level = pairs(db, "SELECT id, level FROM room")?;
         self.sep_level = pairs(db, "SELECT id, level FROM room_sep")?;
+        self.known_levels = Some(pairs(db, "SELECT id, id FROM level")?.into_keys().collect());
         self.vertex_slab = pairs(db, "SELECT rowid, slab FROM slab_vertex")?;
         self.slabs = slabs.map(|v| v.into_iter().collect());
         self.levels = levels
@@ -472,6 +475,30 @@ fn exists(db: &Connection, table: &str) -> Result<bool, Error> {
             r.get::<_, bool>(0)
         })?,
     )
+}
+
+/// A level added since the last recompute that no row names: no derived figure can differ.
+/// A mass is cut into floors at every level, so a model with one is recomputed in full; so is
+/// any change of a level that was there before.
+fn new_empty_level(db: &Connection, idx: &Index, id: i64) -> Result<bool, Error> {
+    if idx.known_levels.as_ref().is_none_or(|k| k.contains(&id)) || exists(db, "mass")? {
+        return Ok(false);
+    }
+    // asked of the schema, so that a table added later is not forgotten
+    let cols: Vec<(String, String)> = db
+        .prepare_cached(
+            "SELECT m.name, c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c \
+             WHERE m.type='table' AND c.name IN ('level','top_level','floor_level')",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (table, column) in cols {
+        let sql = format!("SELECT EXISTS(SELECT 1 FROM \"{table}\" WHERE \"{column}\"=?1)");
+        if db.query_row(&sql, [id], |r| r.get::<_, bool>(0))? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Regeneration in an operation or undo transaction: partial by the index, otherwise full.
@@ -622,6 +649,8 @@ struct Plan {
     rails: BTreeSet<i64>,
     /// Steel connections with changed rows: only they are rebuilt.
     conns: BTreeSet<i64>,
+    /// Added levels nothing stands on: nothing to compute for them.
+    new_levels: Vec<i64>,
     /// Current row owners for the index.
     now: Vec<(Map, i64, Option<i64>)>,
 }
@@ -668,6 +697,14 @@ impl Plan {
                 "railing" => p.rails.extend(ids),
                 "railing_vertex" => points.extend(ids),
                 "steel_conn" => p.conns.extend(ids),
+                "level" => {
+                    for &id in ids {
+                        if !new_empty_level(db, idx, id)? {
+                            return Ok(None);
+                        }
+                        p.new_levels.push(id);
+                    }
+                }
                 _ => return Ok(None),
             }
         }
@@ -958,6 +995,12 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
     }
     if let Some(m) = p.members {
         idx.members = m;
+    }
+    for l in &p.new_levels {
+        idx.levels.remove(l);
+    }
+    if let Some(known) = &mut idx.known_levels {
+        known.extend(&p.new_levels);
     }
     Ok(inv)
 }
