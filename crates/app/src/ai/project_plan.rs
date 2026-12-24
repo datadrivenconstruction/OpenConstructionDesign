@@ -1278,7 +1278,7 @@ fn delete_gone(
                 sy.recs.insert(rel, r);
             }
             Some(_) => {
-                let at = if r.table == "opening" { host_of(&cx.ed.model, r.id)? } else { None };
+                let at: Option<i64> = if r.table == "none" { host_of(&cx.ed.model, r.id)? } else { None };
                 match at.filter(|w| sy.held.contains(w)) {
                     Some(wall) => {
                         let why = format!("its wall {wall} was changed by hand: kept although the revision removes it");
