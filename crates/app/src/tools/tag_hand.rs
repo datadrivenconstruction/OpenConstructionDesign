@@ -21,6 +21,9 @@ pub enum TagDrag {
     Heads(V2, V2),
     /// The elbow of one tag: tag id, press point, current point.
     Elbow(i64, V2, V2),
+    /// An untagged room's automatic label: room, press point, current point. The drop makes it a
+    /// room tag, which keeps the place and can be sent back like any tag.
+    Label(i64, V2, V2),
 }
 
 /// Selected tags of the plan and their drag.
@@ -153,7 +156,7 @@ impl TagSel {
 
     pub fn moved(&mut self, p: V2) {
         match &mut self.drag {
-            Some(TagDrag::Heads(_, to)) | Some(TagDrag::Elbow(_, _, to)) => *to = p,
+            Some(TagDrag::Heads(_, to) | TagDrag::Elbow(_, _, to) | TagDrag::Label(_, _, to)) => *to = p,
             None => {}
         }
     }
@@ -180,6 +183,19 @@ impl TagSel {
                 };
                 let off = (to.x - t.anchor.0, to.y - t.anchor.1);
                 run(ed, move |m| m.set_tag_elbow(id, Some(off)).map(|_| 1))
+            }
+            Some(TagDrag::Label(room, from, to)) => {
+                let d = to - from;
+                if d.len() < 1e-9 {
+                    return Ok(false);
+                }
+                let spec = ddc_model::TagSpec {
+                    level: self.level.unwrap_or(ed.level),
+                    host: ddc_model::TagHost::Room(room),
+                    offset: (d.x, d.y),
+                    leader: false,
+                };
+                run(ed, move |m| m.add_tags(&[spec]).map(|v| v.len()))
             }
             None => Ok(false),
         }
@@ -224,6 +240,12 @@ impl TagSel {
 /// Selection frames, elbow grips and the ghost of a drag in progress.
 pub fn draw_selected(p: &egui::Painter, ed: &Editor, s: &TagSel, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
     let col = t.ov().hover;
+    // a dragged room label has no tag yet: its frame follows the hand
+    if let Some(TagDrag::Label(room, from, to)) = s.drag {
+        if let Some(r) = crate::plan_view::room_label_rect(p.ctx(), room) {
+            p.rect_stroke(r.translate(to_s(to) - to_s(from)), 2.0, Stroke::new(1.5, col), egui::StrokeKind::Outside);
+        }
+    }
     for id in &s.ids {
         let Some(tag) = s.tag(ed, *id) else {
             continue;

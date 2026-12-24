@@ -24,7 +24,7 @@
  "ix.hint.edit": "편집",
  "ix.hint.drop": "여기에 놓기",
  "ix.hint.distance": "거리 입력",
- "ix.hint.drag_grip": "그립 드래그",
+ "ix.hint.drag_grip": "그립 드래그 (Shift: 직선, Alt: 자유)",
  "ix.hint.exact_value": "정확한 값 입력",
  "ix.hint.apply": "적용",
  "ix.hint.move_vertex": "점 이동",

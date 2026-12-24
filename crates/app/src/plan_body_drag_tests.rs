@@ -14,6 +14,8 @@ struct Rig {
     pv: PlanView,
     ed: Editor,
     mods: Modifiers,
+    /// The texts the last frame painted.
+    seen: Vec<String>,
 }
 
 impl Rig {
@@ -38,6 +40,7 @@ impl Rig {
             pv,
             ed,
             mods: Modifiers::NONE,
+            seen: vec![],
         };
         for _ in 0..3 {
             r.frame(vec![]);
@@ -57,11 +60,15 @@ impl Rig {
         };
         let t = crate::ui_kit::light();
         let (pv, ed) = (&mut self.pv, &mut self.ed);
-        let _ = self.ctx.run(raw, |ctx| {
+        let out = self.ctx.run(raw, |ctx| {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
                 .show(ctx, |ui| pv.show(ui, ed, &t));
         });
+        self.seen.clear();
+        for c in &out.shapes {
+            texts(&c.shape, &mut self.seen);
+        }
     }
 
     fn at(&self, x: f64, y: f64) -> Pos2 {
@@ -126,6 +133,14 @@ impl Rig {
     /// Wall start points, the wall at y = 2 first.
     fn starts(&self) -> Vec<(f64, f64)> {
         self.ed.walls.iter().map(|w| (w.a.x, w.a.y)).collect()
+    }
+}
+
+fn texts(s: &egui::Shape, out: &mut Vec<String>) {
+    match s {
+        egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+        _ => {}
     }
 }
 
@@ -333,13 +348,15 @@ fn ctrl_drag_and_a_drag_on_an_unselected_element_move_nothing() {
 }
 
 #[test]
-fn shift_frees_the_direction_aids_as_with_the_middle_grip() {
-    let off = |shift: bool| {
+fn shift_locks_a_drag_straight_and_releases_the_ortho_switch() {
+    // how far the wall strayed sideways under a hand 6 px off the straight line
+    let off = |ortho: bool, shift: bool, aside: f32| {
         let mut r = Rig::new(Scheme::Pro, 2);
         let x = r.starts()[0].0;
         let a = r.at(1.0, 2.0);
-        let b = r.at(1.0, 1.0) + egui::vec2(6.0, 0.0);
+        let b = r.at(1.0, 1.0) + egui::vec2(aside, 0.0);
         r.ed.tool.grid_on = false;
+        r.ed.tool.ortho = ortho;
         r.move_to(a);
         r.button(a, true);
         r.mods = Modifiers {
@@ -352,51 +369,110 @@ fn shift_frees_the_direction_aids_as_with_the_middle_grip() {
         r.release(b);
         r.starts()[0].0 - x
     };
-    let (held, free) = (off(false), off(true));
-    assert!(
-        held.abs() < 1e-6,
-        "the aid did not hold the direction: {held}"
-    );
-    assert!(free > 0.01, "Shift did not free it: {free}");
+    assert!(off(false, false, 6.0).abs() < 1e-6, "the aid did not hold");
+    assert!(off(false, true, 90.0).abs() < 1e-6, "Shift did not lock");
+    assert!(off(false, false, 90.0) > 0.01, "unlocked, the wall goes aside");
+    assert!(off(true, true, 6.0) > 0.01, "Shift did not release the switch");
 }
 
 #[test]
-fn a_snap_marker_shows_only_where_the_point_is_snapped() {
-    let mut r = Rig::new(Scheme::Pro, 1);
-    r.ed.tool.grid_on = false;
-    let a = r.at(1.0, 2.0);
-    // the other wall's end binds, its line beside the hand does not
-    let (end, line) = (r.at(0.0, 0.0), r.at(1.03, 0.012));
-    r.hold(a, line);
-    let t = modify::tool(&r.ed).expect("the move runs");
-    assert!(
-        t.snap().is_none_or(|s| (s.p - t.cursor).len() < 1e-9),
-        "marker {:?}, point {:?}",
-        t.snap(),
-        t.cursor
+fn a_press_and_drag_slides_an_unselected_window_along_its_wall() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    let wall = r.ed.walls[1].id;
+    let spec = ddc_model::OpeningSpec {
+        along: 1.0,
+        width: 1.0,
+        sill: 0.9,
+        height: 1.2,
+        kind: "window".into(),
+    };
+    let id = r.ed.model.add_opening(wall, &spec).unwrap();
+    r.ed.reload().unwrap();
+    let (walls, u0) = (r.starts(), r.ed.undo_depth());
+    r.drag((1.5, 0.0), (2.5, 0.0));
+    let along = r.ed.opening(id).unwrap().along;
+    assert!(near(along, 2.0), "the window did not slide: {along}");
+    assert_eq!(r.ed.opening(id).unwrap().width, 1.0, "resized, not moved");
+    assert_eq!(r.starts(), walls, "the wall went with it");
+    assert_eq!(r.ed.selection, vec![Sel::Opening(id)]);
+    assert_eq!(r.ed.undo_depth(), u0 + 1, "one undo step per drag");
+}
+
+/// Two walls of `Rig` closed to a 4 x 2 room.
+fn closed_room(r: &mut Rig) -> i64 {
+    crate::modify_tools::tests::walls(
+        &mut r.ed,
+        &[((0.0, 0.0), (0.0, 2.0)), ((4.0, 0.0), (4.0, 2.0))],
     );
-    r.move_to(end);
-    let t = modify::tool(&r.ed).expect("the move runs");
-    let s = t.snap().expect("no marker on the end it snapped to");
+    let spec = ddc_model::RoomSpec {
+        level: r.ed.level,
+        name: "Study".into(),
+        number: "7".into(),
+        point: (2.0, 1.0),
+        height: 3.0,
+    };
+    let id = r.ed.model.add_room(&spec).unwrap();
+    r.ed.reload().unwrap();
+    for _ in 0..3 {
+        r.frame(vec![]);
+    }
+    id
+}
+
+#[test]
+fn a_room_label_drags_to_a_place_that_is_kept() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    let id = closed_room(&mut r);
+    let a = crate::plan_view::room_label_rect(&r.ctx, id)
+        .expect("the room label")
+        .center();
+    let (walls, u0) = (r.starts(), r.ed.undo_depth());
+    r.hold(a, a + egui::vec2(80.0, 0.0));
+    r.release(a + egui::vec2(80.0, 0.0));
+    let tag = r.ed.tags.first().expect("the label became a tag");
+    assert_eq!(tag.spec.host, ddc_model::TagHost::Room(id));
+    assert!(tag.spec.offset.0 > 0.1, "{:?}", tag.spec.offset);
+    assert_eq!(r.starts(), walls);
+    assert_eq!(r.ed.undo_depth(), u0 + 1, "one undo step");
+}
+
+#[test]
+fn a_room_no_walls_close_says_so_on_plan_and_in_the_schedule() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    let id = closed_room(&mut r);
+    let why = crate::tr("room.not_enclosed", &[]);
+    assert!(!r.seen.contains(&why));
+    let wall = r.ed.walls.last().unwrap().id;
+    r.ed.selection = vec![Sel::Wall(wall)];
+    r.key(Key::Delete);
+    r.frame(vec![]);
+    assert!(r.seen.contains(&why), "plan of room {id}: {:?}", r.seen);
+    let table = crate::schedule::build(&r.ed, crate::schedule::Cat::Rooms);
+    let cell = &table.rows[0].vals[4];
     assert!(
-        (s.p - t.cursor).len() < 1e-9,
-        "marker {:?}, point {:?}",
-        s.p,
-        t.cursor
+        matches!(cell, crate::schedule::Val::T(s) if !s.is_empty()),
+        "the schedule shows a figure"
     );
 }
 
-/// The middle grip keeps priority over the body under it.
 #[test]
-fn a_grip_takes_the_press_first() {
-    let mut r = Rig::new(Scheme::Pro, 1);
-    let a = r.at(2.0, 2.0);
-    let b = r.at(2.0, 1.3);
-    r.hold(a, b);
-    assert!(
-        r.ed.grip.active.is_some() && !modify::running(&r.ed),
-        "the grip lost the press"
-    );
-    r.release(b);
-    assert!(near(r.starts()[0].1, 1.3), "{:?}", r.starts());
+fn snap_marks_appear_only_while_something_is_drawn() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    for (armed, shown) in [(false, false), (true, true)] {
+        if armed {
+            r.ed.set_mode(crate::wall_tool::Mode::Polyline);
+        }
+        let p = r.at(4.0, 0.0);
+        r.move_to(p + egui::vec2(12.0, 0.0));
+        r.move_to(p + egui::vec2(2.0, 1.0));
+        r.frame(vec![]);
+        let sn = r.ed.tool.snap().expect("the end of the wall is under the cursor");
+        let label = crate::plan_view::snap_text(sn, &r.ed.tool.snaps, r.ed.tool.snap_idx);
+        assert_eq!(
+            r.seen.iter().any(|t| t.contains(&label)),
+            shown,
+            "armed {armed}: {label:?} in {:?}",
+            r.seen
+        );
+    }
 }

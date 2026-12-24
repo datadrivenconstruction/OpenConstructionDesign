@@ -24,7 +24,7 @@
  "ix.hint.edit": "өңдеу",
  "ix.hint.drop": "осында тастаңыз",
  "ix.hint.distance": "қашықтықты енгізіңіз",
- "ix.hint.drag_grip": "тұтқаны сүйреңіз",
+ "ix.hint.drag_grip": "тұтқаны сүйреңіз (Shift: түзу, Alt: еркін)",
  "ix.hint.exact_value": "нақты мәнді енгізіңіз",
  "ix.hint.apply": "қолдану",
  "ix.hint.move_vertex": "нүктені жылжыту",

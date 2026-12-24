@@ -24,7 +24,7 @@
  "ix.hint.edit": "modifier",
  "ix.hint.drop": "déposer ici",
  "ix.hint.distance": "saisir la distance",
- "ix.hint.drag_grip": "faire glisser la poignée",
+ "ix.hint.drag_grip": "faire glisser la poignée (Shift : droit, Alt : libre)",
  "ix.hint.exact_value": "saisir la valeur exacte",
  "ix.hint.apply": "appliquer",
  "ix.hint.move_vertex": "déplacer le point",

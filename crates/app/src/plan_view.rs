@@ -707,7 +707,18 @@ impl PlanView {
                 && !self.drawings.pick_mode;
         if rect_mode && resp.drag_started_by(egui::PointerButton::Primary) {
             if let Some(p) = drag_origin(&resp) {
-                ed.input(Input::Press(ad.pointer([p.x, p.y]), Btn::Left));
+                let plain = ui.input(|i| !i.modifiers.command && !i.modifiers.shift);
+                let direct = (plain && ed.wall_mode() == Mode::Select && !ed.tool_armed() && ed.sketch.is_none())
+                    .then(|| crate::plan_body_drag::take_direct(ed, &self.b.vis, to_w(p), 8.0 / self.scale))
+                    .flatten();
+                // its grips were not on screen at the press: the drag moves it, it does not resize it
+                match direct {
+                    Some(crate::editor::Sel::Opening(_)) => {
+                        ed.handle_drag(crate::wall_tool::Event::Press(to_w(p)));
+                    }
+                    Some(_) => {}
+                    None => ed.input(Input::Press(ad.pointer([p.x, p.y]), Btn::Left)),
+                }
             }
         }
         if rect_mode && resp.drag_stopped_by(egui::PointerButton::Primary) {
@@ -1709,12 +1720,12 @@ impl PlanView {
             cursor_labels.push(Prio::Tool, Style::Dim(Plate::Temp), label);
         }
         // snap: glyph at the point and a label on a chip, over the draft
-        if hover.is_some() {
+        if hover.is_some() && (ed.tool_armed() || ed.opening_mode) {
             for a in &ed.tool.snap_state.acquired {
                 overlay::guide_rays(&painter, to_s(a.p), ov);
             }
         }
-        if let (Some(sn), Some(_)) = (ed.tool.snap(), hover) {
+        if let (Some(sn), Some(_), true) = (ed.tool.snap(), hover, ed.tool_armed() || ed.opening_mode) {
             if sn.kind.is_align() {
                 let src = ed.tool.align.sources(&ed.tool.last.pts, &sn, ed.tool.radius);
                 for q in src {
@@ -1942,6 +1953,16 @@ impl PlanView {
             if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                 if self.tag_sel.press(ed, to_w(p), r, shift) {
                     self.dims.id = None;
+                } else if let Some((room, _)) = room_label_at(&resp.ctx, p) {
+                    // a door or window under the text keeps the press
+                    let w = to_w(p);
+                    let top = crate::pick_rules::items_here(ed, &self.b.vis, w, r).first().map(|h| h.sel);
+                    if matches!(top, None | Some(crate::editor::Sel::Room(_))) {
+                        ed.selection.clear();
+                        self.dims.id = None;
+                        self.tag_sel.ids.clear();
+                        self.tag_sel.drag = Some(crate::tools::tag_hand::TagDrag::Label(room, w, w));
+                    }
                 }
             }
         }
@@ -2184,6 +2205,20 @@ fn room_labels(
                 &mut measure,
             )
         });
+        // rooms no walls close have no region to be laid out in: they still say what they are
+        for (id, title, at) in open_rooms(ed) {
+            let p = to_s(at);
+            if tagged.contains(&id) || !clip.contains(p) {
+                continue;
+            }
+            let name = painter.layout_no_wrap(title, tag_font.clone(), t.text);
+            let why = painter.layout_no_wrap(crate::tr("room.not_enclosed", &[]), area_font.clone(), t.text_dim);
+            let w = name.size().x.max(why.size().x);
+            let top = p.y - name.size().y;
+            hits.push((id, egui::Rect::from_x_y_ranges(p.x - w / 2.0..=p.x + w / 2.0, top..=p.y + why.size().y)));
+            overlay::halo_text(painter, egui::pos2(p.x - name.size().x / 2.0, top), name, t.text, t.paper, 0.0);
+            overlay::halo_text(painter, egui::pos2(p.x - why.size().x / 2.0, p.y), why, t.text_dim, t.paper, 0.0);
+        }
         for e in entries {
             if tagged.contains(&e.id) || !clip.contains(to_s(e.c0)) {
                 continue;
@@ -2232,6 +2267,24 @@ fn room_labels(
     painter.ctx().data_mut(|d| d.insert_temp(egui::Id::new(ROOM_LABEL_HITS), hits));
 }
 
+/// Rooms of the level with no area of their own: id, "number name", placed point.
+pub(crate) fn open_rooms(ed: &Editor) -> Vec<(i64, String, V2)> {
+    ed.model
+        .sql()
+        .prepare_cached(
+            "SELECT r.id, r.number, r.name, r.px, r.py FROM room r WHERE r.level=?1 AND NOT EXISTS \
+             (SELECT 1 FROM room_qty q WHERE q.room=r.id AND q.area>1e-9) ORDER BY r.id",
+        )
+        .and_then(|mut st| {
+            st.query_map([ed.level], |r| {
+                let title = format!("{} {}", r.get::<_, String>(1)?, r.get::<_, String>(2)?);
+                Ok((r.get(0)?, title.trim().to_string(), v2(r.get(3)?, r.get(4)?)))
+            })?
+            .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
 
 /// The room whose plan label (an untagged room's name and area) holds screen point `p`, with
@@ -2239,6 +2292,12 @@ pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
 pub(crate) fn room_label_at(ctx: &egui::Context, p: Pos2) -> Option<(i64, Pos2)> {
     let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)))?;
     hits.iter().find(|(_, r)| r.contains(p)).map(|(id, r)| (*id, r.center()))
+}
+
+/// The frame of a room's automatic label, as the last frame painted it.
+pub(crate) fn room_label_rect(ctx: &egui::Context, room: i64) -> Option<egui::Rect> {
+    let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)))?;
+    hits.iter().find(|h| h.0 == room).map(|h| h.1)
 }
 
 /// The snap marker with its kind label and the Tab position; shared by draw, modify and grip tools.

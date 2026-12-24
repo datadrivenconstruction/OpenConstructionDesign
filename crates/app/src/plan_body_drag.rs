@@ -142,6 +142,21 @@ fn ends_the_press(e: &egui::Event) -> bool {
     )
 }
 
+/// A door, window or component under a press is dragged at once: it is selected first. Walls,
+/// floors and roofs move only once selected, so a stray drag cannot take a house apart.
+pub(crate) fn take_direct(ed: &mut Editor, vis: &Vis, p: V2, r: f64) -> Option<Sel> {
+    // a grip the user can see keeps the press
+    if crate::grips::hit(ed, p).is_some() {
+        return None;
+    }
+    let s = crate::pick_rules::items_here(ed, vis, p, r).first()?.sel;
+    if !matches!(s, Sel::Opening(_) | Sel::Comp(_)) || ed.selection.contains(&s) {
+        return None;
+    }
+    ed.selection = vec![s];
+    Some(s)
+}
+
 /// The selected element a click at `p` would pick.
 fn pressed_item(ed: &Editor, vis: &Vis, p: V2, r: f64) -> Option<Sel> {
     crate::pick_rules::items_here(ed, vis, p, r)
@@ -191,7 +206,7 @@ fn begin(ed: &mut Editor, vis: &Vis, press: V2, r: f64) -> Option<V2> {
 }
 
 /// The move target under the cursor: object snaps, else the hand's own offset under the
-/// direction aids of the middle grip (Shift frees them, Alt frees everything).
+/// direction aids of the middle grip (Shift locks or releases them, Alt frees everything).
 fn aim(ed: &mut Editor, raw: V2, r: f64, m: &mut Moving) {
     modify::with(ed, |t, ed| {
         let Some(&base) = t.pts.first() else {
@@ -209,9 +224,9 @@ fn aim(ed: &mut Editor, raw: V2, r: f64, m: &mut Moving) {
             return;
         }
         t.cursor = to;
-        if ed.tool.no_snap || ed.tool.ortho_flip {
+        let Some(strict) = crate::grips::drag_lock(&ed.tool) else {
             return;
-        }
+        };
         let own = match t.targets.as_slice() {
             [Sel::Wall(id)] => ed
                 .walls
@@ -247,7 +262,7 @@ fn aim(ed: &mut Editor, raw: V2, r: f64, m: &mut Moving) {
             own,
             m.axis,
             m.step,
-            tool.ortho,
+            strict,
             crate::angle_aid::step_deg(),
             r,
         );

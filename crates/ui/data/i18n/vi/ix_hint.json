@@ -24,7 +24,7 @@
  "ix.hint.edit": "sửa",
  "ix.hint.drop": "thả ở đây",
  "ix.hint.distance": "nhập khoảng cách",
- "ix.hint.drag_grip": "kéo tay nắm",
+ "ix.hint.drag_grip": "kéo tay nắm (Shift: thẳng, Alt: tự do)",
  "ix.hint.exact_value": "nhập giá trị chính xác",
  "ix.hint.apply": "áp dụng",
  "ix.hint.move_vertex": "di chuyển điểm",

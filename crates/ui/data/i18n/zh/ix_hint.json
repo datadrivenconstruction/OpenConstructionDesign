@@ -24,7 +24,7 @@
  "ix.hint.edit": "编辑",
  "ix.hint.drop": "在此放下",
  "ix.hint.distance": "输入距离",
- "ix.hint.drag_grip": "拖动夹点",
+ "ix.hint.drag_grip": "拖动夹点 （Shift：保持直线，Alt：自由）",
  "ix.hint.exact_value": "输入精确值",
  "ix.hint.apply": "应用",
  "ix.hint.move_vertex": "移动该点",

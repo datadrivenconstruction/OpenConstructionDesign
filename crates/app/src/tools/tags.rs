@@ -212,9 +212,10 @@ pub fn tag_lines(t: &Tag) -> Vec<String> {
     match t.cat {
         TagCat::Room => {
             let mut v = vec![format!("{} {}", mark, t.text.name).trim().to_string()];
-            if let Some(a) = t.text.area {
-                v.push(crate::unit_text::area_ui(a));
-            }
+            v.push(match t.text.area {
+                Some(a) => crate::unit_text::area_ui(a),
+                None => crate::tr("room.not_enclosed", &[]),
+            });
             v
         }
         _ => vec![mark],

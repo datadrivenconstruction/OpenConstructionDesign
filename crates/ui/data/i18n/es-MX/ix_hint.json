@@ -3,7 +3,7 @@
  "ix.hint.length": "escribir la longitud",
  "ix.hint.value": "escribir un valor",
  "ix.hint.distance": "escribir la distancia",
- "ix.hint.drag_grip": "arrastrar el tirador",
+ "ix.hint.drag_grip": "arrastrar el tirador (Shift: recto, Alt: libre)",
  "ix.hint.exact_value": "escribir el valor exacto",
  "ix.hint.add_vertex": "agregar un punto",
  "ix.hint.pick_point": "elegir el punto",

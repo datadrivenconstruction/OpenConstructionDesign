@@ -24,7 +24,7 @@
  "ix.hint.edit": "bewerken",
  "ix.hint.drop": "hier neerzetten",
  "ix.hint.distance": "afstand typen",
- "ix.hint.drag_grip": "greep slepen",
+ "ix.hint.drag_grip": "greep slepen (Shift: recht, Alt: vrij)",
  "ix.hint.exact_value": "exacte waarde typen",
  "ix.hint.apply": "toepassen",
  "ix.hint.move_vertex": "punt verplaatsen",
