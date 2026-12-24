@@ -1713,13 +1713,14 @@ fn components(
             let against = (w.wmirror != 0) != ((wr - f.at[3]).cos() < 0.0);
             let moving = (fam.category.name() == "door" && matches!(pre.as_str(), "" | "DOOR" | "NOTDEFINED"))
                 .then(|| fam.door_operation(&res))
-                .flatten()
-                .map(|op| match op {
-                    "SLIDING_TO_LEFT" if against => "SLIDING_TO_RIGHT",
-                    "SLIDING_TO_RIGHT" if against => "SLIDING_TO_LEFT",
-                    op => op,
-                });
-            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: moving.unwrap_or(pre) };
+                .flatten();
+            // the side the joints or the family statement name, seen from the door's own face
+            let op = match moving.unwrap_or(pre) {
+                "SLIDING_TO_LEFT" if against => "SLIDING_TO_RIGHT",
+                "SLIDING_TO_RIGHT" if against => "SLIDING_TO_LEFT",
+                op => op,
+            };
+            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: op };
             f.write(c, pds, g.units, Some(&look))
         } else {
             let p = c.point3(wx, wy, wz);

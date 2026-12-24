@@ -228,7 +228,8 @@ fn the_fill_has_the_family_type_the_opening_sizes_and_the_properties_of_both() {
     assert_eq!(a[2].as_str(), Some(format!("Pocket Door:{type_name}").as_str()));
     assert_eq!(a[4].as_str(), Some(type_name.as_str()));
     assert_eq!((a[8].as_f64(), a[9].as_f64()), (Some(height), Some(width)));
-    assert_eq!((a[10].as_enum(), a[11].as_enum()), (Some("DOOR"), Some("SLIDING_TO_LEFT")));
+    // facing the other way, the pocket stays at its wall end: the other hand
+    assert_eq!((a[10].as_enum(), a[11].as_enum()), (Some("DOOR"), Some("SLIDING_TO_RIGHT")));
     assert_eq!(a.len(), 13);
     assert_eq!(f.args(one(&f, "IFCRELFILLSELEMENT").0)[5].as_ref(), Some(door));
     let (ty, a) = one(&f, "IFCDOORTYPE");

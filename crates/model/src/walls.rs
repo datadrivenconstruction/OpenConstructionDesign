@@ -796,12 +796,9 @@ impl Model {
             if n == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
-            let inv = crate::opening_comp::sync_fill(db, id, o)?.then(inv);
+            let mut inv = crate::opening_comp::sync_fill(db, id, o)?.then(inv);
             if let Some(s) = swing {
-                db.execute(
-                    "UPDATE opening SET swing_side=?2,swing_hinge=?3 WHERE id=?1",
-                    params![id, s.side, s.hinge],
-                )?;
+                inv = crate::opening_comp::write_swing(db, id, s)?.1.then(inv);
             }
             Ok(((), id, inv))
         })
@@ -810,14 +807,11 @@ impl Model {
     pub fn set_opening_swing(&mut self, id: i64, swing: Swing) -> Result<(), Error> {
         self.op("wall_opening_swing", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
-            let n = db.execute(
-                "UPDATE opening SET swing_side=?2,swing_hinge=?3 WHERE id=?1",
-                params![id, swing.side, swing.hinge],
-            )?;
+            let (n, fill) = crate::opening_comp::write_swing(db, id, swing)?;
             if n == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
-            Ok(((), id, inv))
+            Ok(((), id, fill.then(inv)))
         })
     }
 

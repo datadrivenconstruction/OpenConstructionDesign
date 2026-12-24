@@ -1126,12 +1126,8 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 None => fill_of(db, id)?,
             };
             if let Some(c) = fill {
-                let turn = if flip_side { std::f64::consts::PI } else { 0.0 };
-                db.execute(
-                    "UPDATE comp SET x=?2, mirror=(mirror+?3)%2, \
-                     rotation=CASE ?3 WHEN 1 THEN ?4-rotation ELSE rotation END WHERE id=?1",
-                    params![c, na + width / 2.0, (flip_hinge || flip_side) as i64, turn],
-                )?;
+                db.execute("UPDATE comp SET x=?2 WHERE id=?1", params![c, na + width / 2.0])?;
+                crate::opening_comp::turn_fill(db, c, flip_hinge, flip_side)?;
             }
         }
         Target::Curtain(id) => {
