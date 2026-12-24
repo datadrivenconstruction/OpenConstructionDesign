@@ -51,6 +51,8 @@ fn subject(ed: &Editor) -> Option<Subject> {
     let q = "SELECT f.id, f.name, t.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=?1";
     let (id, name, ty): (i64, String, String) =
         m.sql().query_row(q, [ctype], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok()?;
+    // a type line cannot hold a quote, and has no escape for one
+    let ty = ty.replace('"', "'");
     let def = with_type(&m.family_def(id).ok()?, &ty, &m.comp_type_values(ctype).ok()?)?;
     Some(Subject { def, name, ty: Some(ty) })
 }
@@ -68,7 +70,20 @@ fn with_type(def: &str, name: &str, values: &[(String, Value)]) -> Option<String
             }
         })
     };
-    let mut out: String = def.lines().filter(|l| !named(l)).flat_map(|l| [l, "\n"]).collect();
+    // `begin ... end` holds a nested family: its types are its own
+    let mut depth = 0usize;
+    let mut out = String::new();
+    for line in def.lines() {
+        match line.split_whitespace().next() {
+            Some("begin") => depth += 1,
+            Some("end") => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth > 0 || !named(line) {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
     out.push_str(&format!("type \"{name}\" {text}\n"));
     Some(out)
 }
@@ -102,10 +117,7 @@ fn save(app: &mut EditorApp, s: Subject, ext: &'static str) {
     };
     let d = crate::file_pick::Dlg::new().add_filter(label, &[ext]).set_file_name(format!("{stem}.{ext}"));
     d.save_file_then(app, move |a, path| {
-        let Some(mut p) = path else { return };
-        if p.extension().is_none() {
-            p.set_extension(ext);
-        }
+        let Some(p) = path else { return };
         let file = p.file_name().map(|n| n.to_string_lossy().into_owned());
         let shown = p.display().to_string();
         // exact STEP bodies take seconds: off the UI thread, with the progress card and Cancel
@@ -114,6 +126,7 @@ fn save(app: &mut EditorApp, s: Subject, ext: &'static str) {
             if c.is_cancelled() {
                 return Err(crate::jobs::CANCELLED.to_string());
             }
+            c.phase(STAGES[2], 0.9, 1.0);
             ddc_io::fsutil::replace_durably_bytes(&p, &b).map_err(|e| e.to_string())
         };
         crate::export_job::start_copy(a, "cmd.comp.family_export", STAGES, file, work, move |a, r| {
@@ -217,6 +230,39 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(bytes(&s, "step").unwrap().starts_with(b"ISO-10303-21;"));
         let ifc = String::from_utf8(bytes(&s, "ifc").unwrap()).unwrap();
         assert!(ifc.contains("'Project made'") && !ifc.contains("'Wide'"));
+    }
+
+    #[test]
+    fn only_the_outer_type_line_is_replaced() {
+        let def = "family Desk
+category furniture
+param Width length type 1200mm
+type \"Std\" Width=1800mm
+extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
+begin
+family Leg
+category furniture
+param H length type 700mm
+type \"Std\" H=800mm
+extrude Post rect(0, 0, 50mm, 50mm) z(0, H)
+end
+";
+        let out = with_type(def, "Std", &[]).unwrap();
+        assert!(out.contains("type \"Std\" H=800mm"), "{out}");
+        assert!(!out.contains("Width=1800mm"), "{out}");
+    }
+
+    #[test]
+    fn a_type_name_with_a_quote_exports() {
+        let mut ed = desk_selected();
+        let fid = ed.model.family_id("Desk").unwrap().unwrap();
+        let made = ed.model.add_comp_type(fid, "24\" top", &[]).unwrap();
+        let level = ed.model.add_level("Upper level", 12.0).unwrap();
+        let comp = ed.model.add_component(&ddc_model::CompSpec::at(level, made, 3.0, 1.0)).unwrap();
+        ed.selection = vec![Sel::Comp(comp)];
+        let s = subject(&ed).unwrap();
+        assert_eq!(s.ty.as_deref(), Some("24' top"));
+        assert!(bytes(&s, "step").unwrap().starts_with(b"ISO-10303-21;"));
     }
 
     #[test]

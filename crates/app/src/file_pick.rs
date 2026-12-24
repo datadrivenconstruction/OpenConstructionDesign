@@ -201,6 +201,47 @@ pub fn take_asked() -> Vec<Asked> {
     ASKED.with(|a| std::mem::take(&mut *a.borrow_mut()))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: the answer to "replace the file?" on this thread, and the files asked about.
+    static REPLACE: std::cell::RefCell<(bool, Vec<PathBuf>)> = const { std::cell::RefCell::new((false, vec![])) };
+}
+
+/// The question before a file is replaced, in the current language; `{file}` stays for the name.
+fn replace_question() -> String {
+    crate::tr("file_pick.replace", &[("file", "{file}")])
+}
+
+#[cfg(not(test))]
+fn confirm_replace(file: &Path, question: &str) -> bool {
+    let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    confirm_yes_no(name.clone(), question.replace("{file}", &name))
+}
+
+#[cfg(test)]
+fn confirm_replace(file: &Path, _question: &str) -> bool {
+    REPLACE.with(|r| {
+        let mut r = r.borrow_mut();
+        r.1.push(file.to_path_buf());
+        r.0
+    })
+}
+
+/// The file a save writes: a name with none of the dialog's types gets the first one. The dialog
+/// asked about the name as typed, so a different final name that exists is asked about here.
+fn final_path(picked: PathBuf, exts: &[String], question: &str) -> Option<PathBuf> {
+    let Some(first) = exts.first() else { return Some(picked) };
+    let name = picked.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    if exts.iter().any(|e| e == "*" || name.ends_with(&format!(".{}", e.to_ascii_lowercase()))) {
+        return Some(picked);
+    }
+    let mut out = picked.into_os_string();
+    out.push(".");
+    out.push(first);
+    let out = PathBuf::from(out);
+    (!out.exists() || confirm_replace(&out, question)).then_some(out)
+}
+
 /// Native file dialog builder with a screenshot-mode gate.
 pub struct Dlg {
     inner: FileDialog,
@@ -302,11 +343,12 @@ impl Dlg {
         if !may_leave(&self.exts) {
             return None;
         }
-        let Self { inner, blocked, .. } = self;
-        crate::shot_press::guarded(blocked, || match fake_os() {
+        let Self { inner, blocked, exts, .. } = self;
+        let picked = crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r.and_then(|v| v.into_iter().next()),
             None => inner.save_file(),
-        })
+        });
+        picked.and_then(|p| final_path(p, &exts, &replace_question()))
     }
 
     pub fn pick_folder(self) -> Option<PathBuf> {
@@ -535,15 +577,19 @@ impl Dlg {
         if !may_leave(&self.exts) {
             return then(app, None);
         }
-        let Self { inner, blocked, .. } = self;
+        let Self { inner, blocked, exts, .. } = self;
         let scripted = scripted().map(|_| None);
+        let question = replace_question();
         later(
             app,
             blocked,
             scripted,
-            move || match fake_os() {
-                Some(r) => r.and_then(|v| v.into_iter().next()),
-                None => inner.save_file(),
+            move || {
+                let picked = match fake_os() {
+                    Some(r) => r.and_then(|v| v.into_iter().next()),
+                    None => inner.save_file(),
+                };
+                picked.and_then(|p| final_path(p, &exts, &question))
             },
             then,
         )
@@ -670,6 +716,32 @@ mod tests {
 
     /// One native-dialog test at a time: the dialog slot and the fake are global.
     static DIALOG: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn a_name_that_gets_its_extension_after_the_dialog_never_replaces_a_file_unasked() {
+        use std::sync::Arc;
+        let _one = DIALOG.lock().unwrap_or_else(|e| e.into_inner());
+        FAKE_HERE.with(|c| c.set(true));
+        let dir = std::env::temp_dir().join(format!("ddc-replace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("model.step");
+        std::fs::write(&old, b"old").unwrap();
+        let picked = dir.join("model");
+        *FAKE_OS.lock().unwrap() = Some(Arc::new(move || Some(vec![picked.clone()])));
+        let save = || Dlg::new().add_filter("STEP", &["step", "stp"]).save_file();
+        REPLACE.with(|r| *r.borrow_mut() = (false, vec![]));
+        assert_eq!(save(), None, "the person said no");
+        assert_eq!(REPLACE.with(|r| r.borrow().1.clone()), vec![old.clone()]);
+        REPLACE.with(|r| *r.borrow_mut() = (true, vec![]));
+        assert_eq!(save(), Some(old.clone()), "the person said yes");
+        std::fs::remove_file(&old).unwrap();
+        REPLACE.with(|r| *r.borrow_mut() = (false, vec![]));
+        assert_eq!(save(), Some(old), "a new file needs no question");
+        assert!(REPLACE.with(|r| r.borrow().1.is_empty()));
+        *FAKE_OS.lock().unwrap() = None;
+        FAKE_HERE.with(|c| c.set(false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The real Open and Import commands return before the OS dialog answers.
     #[test]
