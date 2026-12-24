@@ -389,7 +389,7 @@ pub(super) fn sync(
 
     // the stored runs to replace and the planned ones to build, each in the frame of its level
     let (mut old, mut known): (Vec<One>, Vec<usize>) = (vec![], vec![]);
-    let mut new: Vec<One> = vec![];
+    let (mut new, mut stay): (Vec<One>, Vec<One>) = (vec![], vec![]);
     if !left.is_empty() && !open.is_empty() {
         let mut levels: HashMap<i64, f64> = HashMap::new();
         let mut framed = |cx: &CompileCx<'_>, s: &RunSpec| -> Vec<P3> {
@@ -407,6 +407,14 @@ pub(super) fn sync(
             old.push(One { what: w, points: framed(&*cx, &s) });
             known.push(i);
         }
+        for (_, j) in &kept {
+            stay.push(One { what: whats[*j].unwrap_or_default(), points: framed(&*cx, &specs[*j]) });
+        }
+        // `gone` holds the runs changed by hand here: they stay too
+        for (_, r) in gone.iter().filter(|g| g.1.table == "mep_run") {
+            let Ok(s) = cx.ed.model.mep_run(r.id) else { continue };
+            stay.push(One { what: r.what.unwrap_or_default(), points: framed(&*cx, &s) });
+        }
         for &j in &open {
             new.push(One { what: whats[j].unwrap_or_default(), points: framed(&*cx, &specs[j]) });
         }
@@ -414,10 +422,7 @@ pub(super) fn sync(
     let of: Vec<Option<usize>> = if old.is_empty() {
         vec![None; open.len()]
     } else {
-        // `gone` holds the runs changed by hand here: they stay too
-        let stay = kept.iter().filter_map(|(_, j)| whats[*j]).chain(gone.iter().filter_map(|(_, r)| r.what));
-        let busy: HashSet<u64> = stay.flat_map(|w| [w.key, w.sides]).flatten().collect();
-        same::pair(&old, &new, &busy)
+        same::pair(&old, &new, &stay)
     };
     let to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
     // a number of this project that goes is not given to another run of the same revision

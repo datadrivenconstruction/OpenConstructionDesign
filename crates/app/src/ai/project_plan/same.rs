@@ -146,8 +146,9 @@ fn stays(a: &[P3], b: &[P3]) -> bool {
     ends(a).into_iter().any(|x| b.iter().any(|y| len(sub(x, *y)) <= STAYS))
 }
 
-/// The stored run of every planned one. `busy`: keys of runs that stay as they are.
-pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<usize>> {
+/// The stored run of every planned one. `stay`: runs that stay as they are, on both sides.
+pub(super) fn pair(old: &[One], new: &[One], stay: &[One]) -> Vec<Option<usize>> {
+    let busy: &HashSet<u64> = &stay.iter().flat_map(|o| [o.what.key, o.what.sides]).flatten().collect();
     let (was, now) = (alone(old, |w| w.sides), alone(new, |w| w.sides));
     let named = |(j, n): (usize, &One)| {
         let k = n.what.sides.filter(|k| !busy.contains(k) && now.get(k) == Some(&Some(j)))?;
@@ -168,12 +169,10 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
     let left: Vec<usize> = (0..old.len()).filter(|i| !done.contains(i)).collect();
     let open: Vec<usize> = (0..new.len()).filter(|&j| of[j].is_none()).collect();
     let pick = |side: &[One], of: &[usize]| -> Vec<One> { of.iter().map(|&i| side[i].clone()).collect() };
-    let (old, new) = (pick(old, &left), pick(new, &open));
-    let mut found = by_place(&old, &new, busy);
-    lifted(&old, &new, busy, &mut found);
-    for (j, i) in open.iter().zip(found) {
+    for (j, i) in open.iter().zip(by_place(&pick(old, &left), &pick(new, &open), busy)) {
         of[*j] = i.map(|i| left[i]);
     }
+    lifted(old, new, stay, &mut of);
     of
 }
 
@@ -181,18 +180,25 @@ fn height(p: &[P3]) -> f64 {
     p.iter().map(|q| q.2).sum::<f64>() / p.len().max(1) as f64
 }
 
-/// Under a higher ceiling a run is in its place in plan alone. Only runs nothing else speaks for.
-fn lifted(old: &[One], new: &[One], busy: &HashSet<u64>, of: &mut [Option<usize>]) {
-    let (of_old, of_new) = places(old, new);
+/// Under a higher ceiling a run is in its place in plan alone. Told by it only where no other
+/// run of either side, paired or not, is there too: one above the other may be either.
+fn lifted(old: &[One], new: &[One], stay: &[One], of: &mut [Option<usize>]) {
     let done: HashSet<usize> = of.iter().flatten().copied().collect();
-    let left: Vec<usize> = (0..old.len()).filter(|i| of_old[*i].is_empty() && !done.contains(i)).collect();
-    let open: Vec<usize> = (0..new.len()).filter(|&j| of_new[j].is_empty() && of[j].is_none()).collect();
-    let flat = |side: &[One], of: &[usize]| -> Vec<One> {
-        of.iter().map(|&i| One { what: side[i].what, points: side[i].points.iter().map(|p| (p.0, p.1, 0.0)).collect() }).collect()
+    if done.len() == old.len() || of.iter().all(Option::is_some) {
+        return;
+    }
+    let flat = |side: &[One]| -> Vec<One> {
+        side.iter().map(|o| One { what: o.what, points: o.points.iter().map(|p| (p.0, p.1, 0.0)).collect() }).collect()
     };
-    for (&j, i) in open.iter().zip(by_place(&flat(old, &left), &flat(new, &open), busy)) {
-        let near = |i: &usize| (height(&old[*i].points) - height(&new[j].points)).abs() <= STAYS;
-        of[j] = i.map(|i| left[i]).filter(near);
+    let (was, now, stay) = (flat(old), flat(new), flat(stay));
+    let (of_old, of_new) = places(&was, &now);
+    let (by_old, by_new) = (places(&was, &stay).0, places(&stay, &now).1);
+    for (j, to) in of.iter_mut().enumerate().filter(|(_, to)| to.is_none()) {
+        let [i] = of_new[j][..] else { continue };
+        let one = of_old[i].len() == 1 && !done.contains(&i) && by_old[i].is_empty() && by_new[j].is_empty();
+        if one && (height(&old[i].points) - height(&new[j].points)).abs() <= STAYS {
+            *to = Some(i);
+        }
     }
 }
 
@@ -236,7 +242,7 @@ mod tests {
     }
 
     fn of(old: &[One], new: &[One]) -> Vec<Option<usize>> {
-        pair(old, new, &HashSet::new())
+        pair(old, new, &[])
     }
 
     const A: [P3; 2] = [(0.0, 0.0, 3.0), (5.0, 0.0, 3.0)];
@@ -283,7 +289,7 @@ mod tests {
         assert_eq!(of(&old, std::slice::from_ref(&near)), [Some(0)]);
         assert_eq!(of(&old, &[run(Some(10), &B)]), [None], "another place");
         assert_eq!(of(&old, &[near.clone(), near.clone()]), [None, None], "twice");
-        assert_eq!(pair(&old, &[near], &HashSet::from([10])), [None], "a standing run has it");
+        assert_eq!(pair(&old, &[near], &[run(Some(10), &B)]), [None], "a standing run has it");
     }
 
     #[test]
@@ -303,7 +309,7 @@ mod tests {
         assert_eq!(of(&[on(2, &A), on(4, &B)], &[on(2, &B), on(4, &A)]), [Some(0), Some(1)]);
         assert_eq!(of(&[on(2, &A)], &[on(2, &FAR)]), [Some(0)]);
         assert_eq!(of(&[on(2, &A)], &[on(2, &FAR), on(2, &B)]), [None, None], "twice");
-        assert_eq!(pair(&[on(2, &A)], &[on(2, &FAR)], &HashSet::from([2])), [None], "a standing run has it");
+        assert_eq!(pair(&[on(2, &A)], &[on(2, &FAR)], &[on(2, &B)]), [None], "a standing run has it");
         // a branch more between them: the place decides
         assert_eq!(of(&[on(2, &A)], &[on(6, &A)]), [Some(0)]);
     }
@@ -315,6 +321,9 @@ mod tests {
         assert_eq!(of(&[run(None, &A)], &[up(&A, 1.5)]), [None], "too far up");
         // one above the other: which of them went up is not known
         assert_eq!(of(&[run(None, &A), up(&A, 0.5)], &[up(&A, 0.8)]), [None]);
+        // the lower one now stands where the upper one stood: the upper one is not the lower
+        assert_eq!(of(&[run(None, &A), up(&A, 0.3)], &[up(&A, 0.3), up(&A, 0.6)])[1], None);
+        assert_eq!(pair(&[run(None, &A)], &[up(&A, 0.6)], &[up(&A, 0.3)]), [None], "nor beside one that stays");
         // the place taken by one that did not move is no reason for another
         assert_eq!(of(&[run(None, &A)], &[run(None, &A), up(&A, 0.3)]), [Some(0), None]);
     }
