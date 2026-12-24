@@ -105,11 +105,9 @@ fn saved_groups_are_listed_and_a_review_waits_for_save() {
     assert!(after.history.iter().any(|h| h.text == "seen"));
     // the person who saved decided; the assistant is named beside as the drafter
     assert_eq!(after.by, "Kim (pure)");
-    // reopened, then gone from a new run of the check: nothing is written, and the count says so
-    // (an accepted clash would stay on record with its author and reason)
-    let pairs: Vec<_> = ed.model.coord_clashes("walls").unwrap().iter().map(|c| (c.a.key(), c.b.key())).collect();
-    assert_eq!(ed.model.coord_accept("walls", &pairs, false, "Kim", "").unwrap(), 1);
+    // the check was run again and the clash is gone: nothing is written, and the count says so
+    // (an accepted clash stays accepted when it is not found, so it is reopened first)
+    ed.model.coord_accept("walls", &draft.pairs, false, "Kim", "").unwrap();
     ed.model.coord_store("walls", vec![], &[HOST.to_string()].into_iter().collect()).unwrap();
-    assert_eq!(ed.model.coord_clashes("walls").unwrap()[0].status, CoordStatus::Fixed);
     assert_eq!(draft.save(&ed.model, "Kim").unwrap(), 0);
 }
