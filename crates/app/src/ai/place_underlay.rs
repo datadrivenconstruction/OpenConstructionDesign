@@ -208,7 +208,9 @@ pub(super) fn lay(c: &mut Core, a: &J, cx: &CallCx<'_>, draft: Option<&str>) -> 
     let report = super::plan_compare::compare(c, level, &a["plan"], read.ok(), shift, a["tolerance"].as_f64())?;
     let unmatched = report.unmatched.or(lost.then_some("the walls of the picture were not met, so no differences are listed: give anchor"));
     match unmatched {
-        Some(why) => o.put("not_matched", &json!(why)),
+        Some(why) => {
+            o.put("not_matched", &json!(why));
+        }
         None => {
             o.put("difference_count", &json!(report.differences.len()));
             o.list("differences", &report.rows());
