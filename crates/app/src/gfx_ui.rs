@@ -328,6 +328,7 @@ fn system_ram_mb() -> u64 {
 }
 
 /// Physical memory free now, bytes; `None` where the system is not asked.
+#[cfg(windows)]
 pub(crate) fn free_ram() -> Option<u64> {
     memory().map(|m| m.1)
 }
