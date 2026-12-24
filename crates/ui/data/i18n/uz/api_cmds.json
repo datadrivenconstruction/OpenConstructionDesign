@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati",
  "api.cmd.export_pdf": "Varaqlarni eksport jildidagi PDF ga chop etish",
  "api.cmd.export_xlsx": ".xlsx faylini yozish: ish kitobi, smeta yoki jadval",
- "api.cmd.save_project": "Ochiq loyihani saqlash"
+ "api.cmd.save_project": "Ochiq loyihani saqlash",
+ "api.cmd.convert_coordinates": "Milliy to'rlar va balandliklar bilan koordinatalar tizimlari orasida holatni o'girish",
+ "api.cmd.journal_read": "Tahrirlar jurnali: kim, qachon, nima",
+ "api.cmd.run_modal_analysis": "Modal tahlilni ishga tushirish",
+ "api.cmd.save_version": "Nomlangan versiyani saqlab qo'yish",
+ "api.cmd.site_context": "Uchastka atrofi: qo'shnilar va xarita ma'lumotlari, ulargacha masofa, quyosh va soya soatlari"
 }

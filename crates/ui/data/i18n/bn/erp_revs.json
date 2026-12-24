@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "প্ল্যান ও 3D-তে অবস্থা অনুযায়ী উপাদানে রঙ দেয়। ভিউ রিসেট করলে রঙ উঠে যায়।",
  "erp_revs.title": "সংশোধনসমূহ",
  "erp_revs.untold": "এই সংশোধনের পার্থক্য জানা নেই।",
- "erp_revs.without": "এই সংশোধনে ERP-তে কোনো পার্থক্য নেই।"
+ "erp_revs.without": "এই সংশোধনে ERP-তে কোনো পার্থক্য নেই।",
+ "erp_revs.cost.col.cost": "Δ খরচ",
+ "erp_revs.cost.col.position": "আইটেম",
+ "erp_revs.cost.hint": "দাম ERP থেকে আসে এবং মডেলে রাখা হয় না।",
+ "erp_revs.cost.line": "{name}: পরিমাণ {qty} {unit}, একক দর {rate}",
+ "erp_revs.cost.no_estimate": "ERP-তে এই প্রকল্পের এখনো কোনো প্রাক্কলন নেই।",
+ "erp_revs.cost.no_price": "দাম নেই",
+ "erp_revs.cost.no_route": "একটি রিভিশন প্রাক্কলনে কী প্রভাব ফেলে তা এই ERP জানায় না।",
+ "erp_revs.cost.none": "এই রিভিশন প্রাক্কলনের কোনো আইটেম বদলায় না।",
+ "erp_revs.cost.not_here": "এই আইটেমের উপাদান এই মডেলে নেই।",
+ "erp_revs.cost.show_tip": "আইটেমের উপাদান নির্বাচন করে ভিউতে আনে।",
+ "erp_revs.cost.title": "ERP-তে প্রাক্কলন",
+ "erp_revs.cost.total": "প্রাক্কলন {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP-তে দাম ছাড়া আইটেম: {n}।",
+ "erp_revs.cost.variant": "রিভিশন {n}: {after} (এটির তুলনায় {delta})"
 }

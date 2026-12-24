@@ -17,5 +17,6 @@
  "railing.select_host": "انتخاب میزبان",
  "railing.edge_gone": "نرده‌هایی که در جای خود ماندند، چون لبهٔ آن‌ها دیگر وجود ندارد: {n}",
  "railing.length": "طول",
- "stair.deleted_with": "همراه با {n} نردهٔ میزبان"
+ "stair.deleted_with": "همراه با {n} نردهٔ میزبان",
+ "stair.plan_up": "بالا"
 }

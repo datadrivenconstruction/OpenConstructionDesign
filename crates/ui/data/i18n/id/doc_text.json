@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Penyuntingan lembar",
  "api.cmd.write_documents": "Teks dokumen proyek",
  "ai.tool.edit_sheets": "Penyuntingan lembar",
- "ai.tool.write_documents": "Teks dokumen proyek"
+ "ai.tool.write_documents": "Teks dokumen proyek",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Paket templat",
+ "doctext.pack.apply": "Terapkan",
+ "doctext.pack.done": "Paket templat diterapkan: {name}",
+ "doctext.pack.failed": "Paket templat tidak diterapkan: {error}",
+ "doctext.pack.hint": "Menetapkan judul dokumen dan teks bab untuk negara; teks Anda sendiri tetap",
+ "doctext.pack.none": "Pilih paket templat",
+ "doctext.sec.register": "Gambar"
 }

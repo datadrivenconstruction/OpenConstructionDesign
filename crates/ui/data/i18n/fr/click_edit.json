@@ -40,5 +40,7 @@
  "click.tip.mixed": "Les {n} éléments sélectionnés ont des valeurs différentes. Une valeur saisie ici est écrite sur tous ; un champ vide ne modifie rien.",
  "click.tip.one": "Saisissez une valeur : le modèle l'affiche pendant la saisie. Entrée ou Tab la conserve comme une étape d'annulation, Échap l'annule.",
  "click.tip.type": "Un autre type pour les {n} sélectionnés, en une seule étape d'annulation.",
- "click.type": "Type"
+ "click.type": "Type",
+ "click.f.host": "Hôte",
+ "click.f.location": "Ligne de positionnement"
 }

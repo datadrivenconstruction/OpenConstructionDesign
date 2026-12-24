@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "지붕 3D",
  "e3d.grip.mep_stretch": "드래그하여 마지막 구간의 길이를 늘이거나 줄이세요. 구간 길이를 입력할 수도 있습니다.",
  "e3d.grip.mep_vertex": "드래그하여 이 점을 이동하세요. Ctrl을 누르면 들어 올리고, 숫자는 거리를 지정합니다.",
- "e3d.grip.mep_move": "드래그하여 전체 구간을 이동하세요."
+ "e3d.grip.mep_move": "드래그하여 전체 구간을 이동하세요.",
+ "e3d.snap.cloud": "스캔 점",
+ "e3d.snap.cloudface": "스캔 면"
 }

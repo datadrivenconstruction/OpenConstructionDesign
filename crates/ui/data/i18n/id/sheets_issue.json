@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Kertas",
  "sheets.cloud.hint": "Awan revisi: klik titik di sekitar perubahan di atas tampilan, Enter menempatkan, Esc membatalkan",
  "sheets.cloud.few": "Awan memerlukan 3 titik atau lebih",
- "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar"
+ "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar",
+ "sheets.redline.few": "Markup ini memerlukan lebih banyak titik",
+ "sheets.redline.hint": "Markup: klik titik-titik pada lembar, Enter atau klik ganda menempatkannya, Esc membatalkan",
+ "sheets.redline.need_text": "Ketik dahulu teks markup di jendela isu"
 }

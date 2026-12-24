@@ -40,5 +40,7 @@
  "click.tip.mixed": "Seçili {n} öğe farklı değerlere sahip. Buraya yazılan değer hepsine yazılır; boş alan hiçbir şeyi değiştirmez.",
  "click.tip.one": "Bir değer yazın: yazarken model gösterir. Enter veya Tab tek geri alma adımı olarak kaydeder, Esc geri alır.",
  "click.tip.type": "Seçili {n} öğenin tümü için başka bir tür, tek geri alma adımı olarak.",
- "click.type": "Tür"
+ "click.type": "Tür",
+ "click.f.host": "Taşıyıcı eleman",
+ "click.f.location": "Yerleştirme çizgisi"
 }

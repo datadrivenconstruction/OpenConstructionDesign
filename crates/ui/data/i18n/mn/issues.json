@@ -74,5 +74,19 @@
  "issues.sort.modified": "Сүүлийн өөрчлөлт",
  "issues.filter.overdue": "Зөвхөн хугацаа хэтэрсэн",
  "issues.filter.anyone": "Хэн ч",
- "tool.remark": "Асуудлын өөрчлөлт"
+ "tool.remark": "Асуудлын өөрчлөлт",
+ "issues.filter.markups": "Тэмдэглэгээнүүд",
+ "issues.mark.count": "Тэмдэглэгээнүүд ({n})",
+ "issues.mark.draw": "Нээлттэй хуудсан дээр энэ тэмдэглэгээг зурах; асуудал сонгосон бол түүнд нэгдэнэ",
+ "issues.mark.draw_view": "Энэ тэмдэглэгээг зурах: план, огтлол, зургийн харагдац эсвэл 3D харагдацад цэг товшино уу; асуудал сонгосон бол түүнд нэгдэнэ",
+ "issues.mark.kind.arrow": "Сум",
+ "issues.mark.kind.cloud": "Үүл",
+ "issues.mark.kind.dim_check": "Хэмжээсийн шалгалт",
+ "issues.mark.kind.freehand": "Гараар зурсан",
+ "issues.mark.kind.stamp": "Тамга",
+ "issues.mark.kind.text": "Текст",
+ "issues.mark.need_text": "Эхлээд тэмдэглэгээний текстийг бичнэ үү",
+ "issues.mark.only": "Тэмдэглэгээтэй",
+ "issues.mark.text": "Тэмдэглэгээний текст",
+ "markup.view.hint": "Тэмдэглэгээ: план, огтлол, зургийн харагдац эсвэл 3D-д цэг товшино уу; Enter эсвэл давхар товшилт байрлуулна, Esc цуцална"
 }

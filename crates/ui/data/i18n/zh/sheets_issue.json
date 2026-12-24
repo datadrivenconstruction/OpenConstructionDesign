@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "图纸尺寸",
  "sheets.cloud.hint": "修订云线：在视图上围绕更改处单击各点，Enter 放置，Esc 取消",
  "sheets.cloud.few": "云线至少需要 3 个点",
- "sheets.cloud.no_view": "请在图纸上已放置的视图上开始云线"
+ "sheets.cloud.no_view": "请在图纸上已放置的视图上开始云线",
+ "sheets.redline.few": "此标记需要更多点",
+ "sheets.redline.hint": "标记：在图纸上单击各点，按 Enter 或双击放置，按 Esc 取消",
+ "sheets.redline.need_text": "请先在问题窗口中输入标记文字"
 }

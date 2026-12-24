@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "In tubo, parete piena",
  "ce.laying.clipped": "Fissato, a vista",
  "ce.laying.tray": "Passerella, in aria",
- "ce.laying.ground": "Interrato"
+ "ce.laying.ground": "Interrato",
+ "ce.assume.closed_tray": "Conteggiato come passerella chiusa: le portate minori e più sicure.",
+ "ce.assume.soil": "Posato direttamente in terreno asciutto. La temperatura qui è quella del terreno.",
+ "ce.resize": "Il circuito ha {old} mm², il calcolo dà {new} mm². Nulla cambia finché non lo applichi.",
+ "ce.source.model": "Le portate sono calcolate dal modello termico proprio del programma, da confermare da un ingegnere elettrico; non costituiscono prova secondo IEC o DIN. I valori propri sono facoltativi. Non considerati: tubi in isolamento termico, sole diretto e armoniche; in questi casi il cavo porta meno.",
+ "ce.standard": "Portate dei cavi",
+ "ce.standard.model": "Modello termico proprio"
 }

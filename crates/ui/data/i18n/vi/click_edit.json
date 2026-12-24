@@ -40,5 +40,7 @@
  "click.tip.mixed": "{n} phần tử đã chọn có giá trị khác nhau. Giá trị nhập ở đây sẽ được ghi cho tất cả; ô trống thì không thay đổi gì.",
  "click.tip.one": "Nhập giá trị: mô hình hiển thị khi bạn gõ. Enter hoặc Tab giữ lại thành một bước hoàn tác, Esc để hủy.",
  "click.tip.type": "Kiểu khác cho tất cả {n} phần tử đã chọn, như một bước hoàn tác.",
- "click.type": "Kiểu"
+ "click.type": "Kiểu",
+ "click.f.host": "Phần tử chủ",
+ "click.f.location": "Đường định vị"
 }

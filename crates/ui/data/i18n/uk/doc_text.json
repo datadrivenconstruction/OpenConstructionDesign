@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Редагування аркушів",
  "api.cmd.write_documents": "Тексти документів проєкту",
  "ai.tool.edit_sheets": "Редагування аркушів",
- "ai.tool.write_documents": "Тексти документів проєкту"
+ "ai.tool.write_documents": "Тексти документів проєкту",
+ "doctext.col.paper": "Формат",
+ "doctext.pack": "Пакет шаблонів",
+ "doctext.pack.apply": "Застосувати",
+ "doctext.pack.done": "Пакет шаблонів застосовано: {name}",
+ "doctext.pack.failed": "Пакет шаблонів не застосовано: {error}",
+ "doctext.pack.hint": "Задає назви документів і тексти розділів для країни; ваші власні тексти залишаються",
+ "doctext.pack.none": "Виберіть пакет шаблонів",
+ "doctext.sec.register": "Креслення"
 }

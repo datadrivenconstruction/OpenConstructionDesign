@@ -18,5 +18,6 @@
  "mep3d.no_wall_type": "brak typu ściany",
  "mep3d.demo.supply": "Nawiew S1",
  "mep3d.demo.heating": "Ogrzewanie",
- "mep3d.demo.power": "Zasilanie"
+ "mep3d.demo.power": "Zasilanie",
+ "mep3d.simplified": "Uproszczone w widoku 3D (ponad limit trójkątów): {n}. Eksport zachowuje pełną szczegółowość."
 }

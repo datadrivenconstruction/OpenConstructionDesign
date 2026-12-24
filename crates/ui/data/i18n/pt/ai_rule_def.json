@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "A escada chega sem pavimento: o mais próximo está a {0} m",
  "ai.check.wall_in_opening": "Uma parede termina dentro de {0}",
  "ai.check.grid_clear": "O eixo {0} não passa por nenhuma parede nem pilar",
- "ai.check.grid_not_checked": "Eixos não verificados: o projeto contém malhas importadas"
+ "ai.check.grid_not_checked": "Eixos não verificados: o projeto contém malhas importadas",
+ "ai.check.clash_touch": "Contacto: {a} e {b} (comprimento de contacto, sem sobreposição)"
 }

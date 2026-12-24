@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Düzeltmeyi uygula",
  "clash_list.err.tol": "Tolerans: uzunluk girin (0 veya daha fazla), ör. 50 veya 2 in",
  "clash_list.sleeve_no_host": "Kılıf, çiftte bir duvar veya döşeme gerektirir",
- "clash_list.err.gap": "Boşluk: uzunluk girin (0 veya daha fazla), ör. 50 veya 2 in"
+ "clash_list.err.gap": "Boşluk: uzunluk girin (0 veya daha fazla), ör. 50 veya 2 in",
+ "clash_list.fix_all": "Bunun gibilerin tümünü düzelt",
+ "clash_list.fix_all_apply": "{n} tanesini düzelt",
+ "clash_list.fix_all_done": "{found} kesişmenin {fixed} tanesi tek adımda düzeltildi",
+ "clash_list.fix_all_hint": "Aynı sistemin aynı eleman tipinden geçtiği her kesişme için seçilen düzeltme; önce sayıyı görürsünüz ve tek bir geri alma hepsini eski haline getirir",
+ "clash_list.fix_all_none": "Bu grupta düzeltilecek bir şey yok",
+ "clash_list.fix_all_preview": "{found} kesişmenin {fixable} tanesi düzeltilebilir, {skipped} tanesi kalır"
 }

@@ -28,5 +28,6 @@
  "elem.roof.rise": "Độ nâng",
  "elem.roof.edit_footprint": "Sửa đường bao",
  "elem.roof.edit_footprint_tip": "Sửa đường bao của mái này: mỗi cạnh giữ độ dốc và phần đua. Xong sẽ áp dụng trong một bước hoàn tác.",
- "elem.roof.edit_footprint_off": "Mái đùn không có đường bao: hãy sửa mặt cắt của nó"
+ "elem.roof.edit_footprint_off": "Mái đùn không có đường bao: hãy sửa mặt cắt của nó",
+ "elem.roof.overhang": "Đua ra, cạnh {n}"
 }

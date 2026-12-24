@@ -74,5 +74,19 @@
  "issues.sort.modified": "Thay đổi gần nhất",
  "issues.filter.overdue": "Chỉ mục quá hạn",
  "issues.filter.anyone": "Bất kỳ ai",
- "tool.remark": "Thay đổi vấn đề"
+ "tool.remark": "Thay đổi vấn đề",
+ "issues.filter.markups": "Ghi chú đánh dấu",
+ "issues.mark.count": "Ghi chú đánh dấu ({n})",
+ "issues.mark.draw": "Vẽ đánh dấu này trên tờ bản vẽ đang mở; nếu đang chọn một vấn đề, nó được gộp vào vấn đề đó",
+ "issues.mark.draw_view": "Vẽ đánh dấu này: nhấp các điểm trên mặt bằng, mặt cắt, góc nhìn vẽ tay hoặc 3D; nếu đang chọn một vấn đề, nó được gộp vào vấn đề đó",
+ "issues.mark.kind.arrow": "Mũi tên",
+ "issues.mark.kind.cloud": "Đám mây",
+ "issues.mark.kind.dim_check": "Kiểm tra kích thước",
+ "issues.mark.kind.freehand": "Vẽ tự do",
+ "issues.mark.kind.stamp": "Con dấu",
+ "issues.mark.kind.text": "Văn bản",
+ "issues.mark.need_text": "Hãy nhập nội dung đánh dấu trước",
+ "issues.mark.only": "Có đánh dấu",
+ "issues.mark.text": "Nội dung đánh dấu",
+ "markup.view.hint": "Đánh dấu: nhấp các điểm trên mặt bằng, mặt cắt, góc nhìn vẽ tay hoặc 3D; Enter hoặc nhấp đúp để đặt, Esc để hủy"
 }

@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Samlingsark for valget",
+ "cmd.view.assembly_sheet.desc": "Laver ét ark for de valgte elementer: plan, facader, snit, hovedmål, stykliste og tegningshoved i det største målestoksforhold, der kan være der.",
+ "asm.col.part": "Del",
+ "asm.done": "Samlingsark {number} lavet.",
+ "asm.iso": "3D-visning",
+ "asm.mixed": "{n} elementer",
+ "asm.none": "Vælg først elementerne.",
+ "asm.parts": "Stykliste",
+ "asm.sheet": "Samling: {what}"
+}

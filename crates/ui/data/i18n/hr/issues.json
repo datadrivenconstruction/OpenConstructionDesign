@@ -74,5 +74,19 @@
  "issues.sort.modified": "Zadnja promjena",
  "issues.filter.overdue": "Samo kasne",
  "issues.filter.anyone": "Bilo tko",
- "tool.remark": "Promjena problema"
+ "tool.remark": "Promjena problema",
+ "issues.filter.markups": "Oznake",
+ "issues.mark.count": "Oznake ({n})",
+ "issues.mark.draw": "Nacrtaj ovu oznaku na otvorenom listu; uz odabrani problem pridružuje se tom problemu",
+ "issues.mark.draw_view": "Nacrtaj ovu oznaku: klikajte točke u tlocrtu, presjeku, crtežnom pogledu ili 3D pogledu; uz odabrani problem pridružuje se tom problemu",
+ "issues.mark.kind.arrow": "Strelica",
+ "issues.mark.kind.cloud": "Oblak",
+ "issues.mark.kind.dim_check": "Provjera kote",
+ "issues.mark.kind.freehand": "Prostoručno",
+ "issues.mark.kind.stamp": "Žig",
+ "issues.mark.kind.text": "Tekst",
+ "issues.mark.need_text": "Najprije upišite tekst oznake",
+ "issues.mark.only": "S oznakama",
+ "issues.mark.text": "Tekst oznake",
+ "markup.view.hint": "Oznaka: klikajte točke u tlocrtu, presjeku, crtežnom pogledu ili 3D-u; Enter ili dvoklik je postavlja, Esc odustaje"
 }

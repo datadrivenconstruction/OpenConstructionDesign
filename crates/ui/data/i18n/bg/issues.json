@@ -74,5 +74,19 @@
  "issues.sort.modified": "Последна промяна",
  "issues.filter.overdue": "Само просрочените",
  "issues.filter.anyone": "Всеки",
- "tool.remark": "Промяна на проблем"
+ "tool.remark": "Промяна на проблем",
+ "issues.filter.markups": "Маркировки",
+ "issues.mark.count": "Маркировки ({n})",
+ "issues.mark.draw": "Начертайте тази маркировка на отворения лист; при избран проблем тя се добавя към него",
+ "issues.mark.draw_view": "Начертайте тази маркировка: щракайте точки в план, разрез, чертожен изглед или в 3D изгледа; при избран проблем тя се добавя към него",
+ "issues.mark.kind.arrow": "Стрелка",
+ "issues.mark.kind.cloud": "Облак",
+ "issues.mark.kind.dim_check": "Проверка на размер",
+ "issues.mark.kind.freehand": "Свободна ръка",
+ "issues.mark.kind.stamp": "Печат",
+ "issues.mark.kind.text": "Текст",
+ "issues.mark.need_text": "Първо въведете текста на маркировката",
+ "issues.mark.only": "С маркировки",
+ "issues.mark.text": "Текст на маркировката",
+ "markup.view.hint": "Маркировка: щракайте точки в план, разрез, чертожен изглед или 3D; Enter или двойно щракване я поставя, Esc отменя"
 }

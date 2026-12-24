@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Pag-edit ng mga sheet",
  "api.cmd.write_documents": "Mga teksto ng dokumento ng proyekto",
  "ai.tool.edit_sheets": "Pag-edit ng mga sheet",
- "ai.tool.write_documents": "Mga teksto ng dokumento ng proyekto"
+ "ai.tool.write_documents": "Mga teksto ng dokumento ng proyekto",
+ "doctext.col.paper": "Laki ng papel",
+ "doctext.pack": "Template pack",
+ "doctext.pack.apply": "Ilapat",
+ "doctext.pack.done": "Nailapat ang template pack: {name}",
+ "doctext.pack.failed": "Hindi nailapat ang template pack: {error}",
+ "doctext.pack.hint": "Nagtatakda ng mga pamagat ng dokumento at teksto ng kabanata para sa bansa; mananatili ang sarili mong teksto",
+ "doctext.pack.none": "Pumili ng template pack",
+ "doctext.sec.register": "Mga drowing"
 }

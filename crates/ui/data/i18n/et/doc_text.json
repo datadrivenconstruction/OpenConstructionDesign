@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Lehtede muutmine",
  "api.cmd.write_documents": "Projekti dokumentide tekstid",
  "ai.tool.edit_sheets": "Lehtede muutmine",
- "ai.tool.write_documents": "Projekti dokumentide tekstid"
+ "ai.tool.write_documents": "Projekti dokumentide tekstid",
+ "doctext.col.paper": "Formaat",
+ "doctext.pack": "Mallipakk",
+ "doctext.pack.apply": "Rakenda",
+ "doctext.pack.done": "Mallipakk rakendatud: {name}",
+ "doctext.pack.failed": "Mallipakki ei rakendatud: {error}",
+ "doctext.pack.hint": "Määrab riigile vastavad dokumentide pealkirjad ja peatükkide tekstid; teie enda tekstid jäävad",
+ "doctext.pack.none": "Valige mallipakk",
+ "doctext.sec.register": "Joonised"
 }

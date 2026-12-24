@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "Lista laster på element",
  "api.cmd.export_pdf": "Skriv ut ritningsbladen till en PDF i exportmappen",
  "api.cmd.export_xlsx": "Skriv en .xlsx-fil: arbetsbok, kalkyl eller förteckning",
- "api.cmd.save_project": "Spara det öppna projektet"
+ "api.cmd.save_project": "Spara det öppna projektet",
+ "api.cmd.convert_coordinates": "Konvertera en position mellan koordinatsystem, med nationella rutnät och höjder",
+ "api.cmd.journal_read": "Ändringslogg: vem, när, vad",
+ "api.cmd.run_modal_analysis": "Kör modalanalys",
+ "api.cmd.save_version": "Behåll en namngiven version",
+ "api.cmd.site_context": "Platskontext: grannar och kartdata, avstånd, sol- och skuggtimmar"
 }

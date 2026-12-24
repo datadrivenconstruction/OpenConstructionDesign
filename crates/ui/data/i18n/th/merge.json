@@ -72,5 +72,16 @@
  "links.changed": "ไฟล์มีการเปลี่ยนแปลง",
  "links.changed_toast": "ไฟล์ที่เชื่อมโยง \"{name}\" มีการเปลี่ยนแปลง โหลดใหม่ในส่วนลิงก์เมื่อพร้อม",
  "links.later": "ภายหลัง",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "เงาใน 3D",
+ "diff.ghosts_failed": "สร้างเงาไม่ได้: {e}",
+ "diff.ghosts_working": "กำลังสร้างเงา…",
+ "diff.hint.ghosts": "แสดงองค์ประกอบที่เพิ่มและเปลี่ยนเป็นเปลือกสีจาง และที่ลบเป็นเงาเส้นประ ประเภทด้านบนกำหนดสิ่งที่แสดง",
+ "diff.hint.report": "บันทึกทุกช่องที่เปลี่ยนและการเปลี่ยนแปลงปริมาณกับต้นทุนตามวัสดุเป็น XLSX หรือ PDF",
+ "diff.report": "รายงาน…",
+ "diff.report_failed": "ไม่ได้บันทึกผลเปรียบเทียบ: {e}",
+ "diff.report_file": "เปรียบเทียบเวอร์ชัน",
+ "diff.report_model": "โมเดลที่เปิดอยู่",
+ "diff.report_saved": "บันทึกผลเปรียบเทียบแล้ว: {file}",
+ "diff.report_working": "กำลังเขียน {file}…"
 }

@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Эх сурвалжаас уншсан",
  "hvac_values.status.user": "Энэ төсөлд оруулсан",
  "hvac_values.symbols": "Зургийн тэмдгүүд нь программын өөрийнх.",
- "hvac_values.title": "Загварын утгууд"
+ "hvac_values.title": "Загварын утгууд",
+ "hvac_values.not_verified_note": "Албан ёсны эх сурвалжаар баталгаажаагүй. Орон нутгийн дүрмийг шалгана уу."
 }

@@ -193,5 +193,6 @@
   "one": "# avertissement",
   "other": "# avertissements"
  },
- "hint.section.next": "Coupe : choisissez la fin de la ligne, la vue regarde à sa gauche · Espace inverser la vue · Échap abandonner le point"
+ "hint.section.next": "Coupe : choisissez la fin de la ligne, la vue regarde à sa gauche · Espace inverser la vue · Échap abandonner le point",
+ "palette.did_you_mean": "Vouliez-vous dire…"
 }

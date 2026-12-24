@@ -3,5 +3,11 @@
  "fam_swap.tip": "부품과 함께 패밀리를 교체합니다. 요소는 호스트와 위치를 유지하고 유형은 이름 또는 크기로 정해집니다. 실행 취소 한 번.",
  "fam_swap.none_tip": "이 범주의 다른 패밀리가 로드되어 있지 않고 라이브러리에도 없습니다",
  "fam_swap.lib": "라이브러리",
- "fam_swap.none": "이 요소에는 교체할 패밀리가 없습니다"
+ "fam_swap.none": "이 요소에는 교체할 패밀리가 없습니다",
+ "fam_swap.nest_new": "아직 중첩되지 않음",
+ "fam_swap.nest_none_tip": "이 카테고리의 다른 부품 중 중첩, 로드, 내장된 것이 없습니다",
+ "fam_swap.nest_own": "{target}(이 요소)",
+ "fam_swap.nest_reset": "유형의 부품으로 되돌리기",
+ "fam_swap.nest_row": "부품 {name}",
+ "fam_swap.nest_tip": "이 요소의 중첩 부품만 교체합니다. 유형과 다른 요소는 그대로입니다. 실행 취소 한 단계입니다."
 }

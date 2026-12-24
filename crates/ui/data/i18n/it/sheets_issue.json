@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Formato carta",
  "sheets.cloud.hint": "Nuvola di revisione: fare clic sui punti attorno alla modifica sopra una vista, Invio la posiziona, Esc annulla",
  "sheets.cloud.few": "Una nuvola richiede almeno 3 punti",
- "sheets.cloud.no_view": "Iniziare la nuvola sopra una vista posizionata sulla tavola"
+ "sheets.cloud.no_view": "Iniziare la nuvola sopra una vista posizionata sulla tavola",
+ "sheets.redline.few": "Questa annotazione richiede più punti",
+ "sheets.redline.hint": "Annotazione: fai clic sui punti nella tavola, Invio o doppio clic la posiziona, Esc annulla",
+ "sheets.redline.need_text": "Digita prima il testo dell'annotazione nella finestra delle segnalazioni"
 }

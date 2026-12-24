@@ -29,5 +29,13 @@
  "versions.why.no_file": "Ingen sparad fil ännu: versioner sparas från första sparningen",
  "versions.why.opened_read_only": "Projektet är öppet skrivskyddat",
  "versions.why.read_only": "Mappen {folder} är skrivskyddad: inga versioner kan sparas där. Spara projektet i en mapp du kan skriva i",
- "versions.why.unsaved": "Spara eller kassera dina ändringar först"
+ "versions.why.unsaved": "Spara eller kassera dina ändringar först",
+ "versions.hint.keep_named": "Behåll det sparade projektet som en namngiven version; gallringen tar aldrig bort den",
+ "versions.hint.named": "{name} av {author}: {message}. Bocka i för att jämföra",
+ "versions.keep_named": "Behåll namngiven version",
+ "versions.message_hint": "Vad som ändrats (valfritt)",
+ "versions.name_failed": "Den namngivna versionen sparades inte: {e}",
+ "versions.name_hint": "Versionsnamn",
+ "versions.named": "Versionen ”{name}” behållen",
+ "versions.why.no_name": "Skriv ett namn först"
 }

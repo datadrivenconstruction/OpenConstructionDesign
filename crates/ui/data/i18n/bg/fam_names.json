@@ -170,5 +170,6 @@
  "fam.type.span": "отвор",
  "fam.name.heat_generator": "Топлинен генератор",
  "fam.name.cooling_cassette": "Охладителна касета",
- "fam.name.water_entry": "Водомерен възел"
+ "fam.name.water_entry": "Водомерен възел",
+ "fam.name.fire_water_entry": "Противопожарен водопроводен вход"
 }

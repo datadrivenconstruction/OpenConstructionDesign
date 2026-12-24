@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Granska och tillämpa",
+ "ai.kept.apply_tip": "Öppnar utkastet i sammanfogningsfönstret: du ser varje ändring och eventuell konflikt med senare redigeringar och tillämpar det sedan som ett ångrasteg.",
+ "ai.kept.cut_applied.cost": "Omgången stoppades vid kostnadsgränsen. Med ”Gör det bara” tillämpas den färdiga delen av utkastet; höj gränsen och tryck på Fortsätt härifrån för att bygga resten.",
+ "ai.kept.cut_applied.other": "Omgången stoppades vid en gräns. Med ”Gör det bara” tillämpas den färdiga delen av utkastet; tryck på Fortsätt härifrån för att bygga resten.",
+ "ai.kept.cut_applied.tokens": "Omgången stoppades vid tokengränsen. Med ”Gör det bara” tillämpas den färdiga delen av utkastet; tryck på Fortsätt härifrån för att bygga resten.",
+ "ai.kept.cut_applied.tool_calls": "Omgången stoppades vid gränsen för verktygsanrop. Med ”Gör det bara” tillämpas den färdiga delen av utkastet; tryck på Fortsätt härifrån för att bygga resten.",
+ "ai.kept.cut_applied.wall": "Omgången stoppades vid tidsgränsen. Med ”Gör det bara” tillämpas den färdiga delen av utkastet; tryck på Fortsätt härifrån för att bygga resten.",
+ "ai.kept.discard": "Förkasta",
+ "ai.kept.discard_tip": "Flyttar utkastet till mappen _archive bredvid projektet. Inget tas bort.",
+ "ai.kept.discarded": "Det behållna utkastet flyttades till mappen _archive bredvid projektet.",
+ "ai.kept.merge_opened": "Det behållna utkastet är öppet i sammanfogningsfönstret: kontrollera det där och tillämpa det som ett ångrasteg.",
+ "ai.kept.not_applied": "Det tillämpades inte innan projektet stängdes.",
+ "ai.kept.request": "Begäran: {text}",
+ "ai.kept.stopped": "Omgången stoppade vid {what}.",
+ "ai.kept.title": "Ett utkast från en tidigare session sparades med projektet: {items} objekt, {elements} ändringar. {why}",
+ "ai.plan.omitted_why": "Av {total} element ritar förhandsvisningen högst {max}; ramen visar var de övriga finns. De ingår i utkastet och byggs vid Tillämpa. Inte ritade: {kinds}."
+}

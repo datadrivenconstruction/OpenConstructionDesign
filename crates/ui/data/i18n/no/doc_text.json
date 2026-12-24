@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Redigering av tegningsark",
  "api.cmd.write_documents": "Prosjektdokumentenes tekster",
  "ai.tool.edit_sheets": "Redigering av tegningsark",
- "ai.tool.write_documents": "Prosjektdokumentenes tekster"
+ "ai.tool.write_documents": "Prosjektdokumentenes tekster",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Malpakke",
+ "doctext.pack.apply": "Bruk",
+ "doctext.pack.done": "Malpakken er brukt: {name}",
+ "doctext.pack.failed": "Malpakken ble ikke brukt: {error}",
+ "doctext.pack.hint": "Angir dokumenttitler og kapitteltekster for landet; dine egne tekster beholdes",
+ "doctext.pack.none": "Velg en malpakke",
+ "doctext.sec.register": "Tegninger"
 }

@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Note de lansare",
  "whereis.app.tips": "Sfaturi",
  "whereis.app.messages": "Notificări, Jurnalul mesajelor",
- "cmd.app.messages": "Mesaje"
+ "cmd.app.messages": "Mesaje",
+ "whereis.help.licenses": "Versiune, Despre, Build, Informații despre program"
 }

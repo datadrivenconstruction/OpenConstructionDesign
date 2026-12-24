@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "Elemanlardaki yükleri listele",
  "api.cmd.export_pdf": "Paftaları dışa aktarma klasöründe bir PDF'ye yazdır",
  "api.cmd.export_xlsx": "Bir .xlsx dosyası yaz: çalışma kitabı, maliyet tahmini veya çizelge",
- "api.cmd.save_project": "Açık projeyi kaydet"
+ "api.cmd.save_project": "Açık projeyi kaydet",
+ "api.cmd.convert_coordinates": "Ulusal gridler ve yüksekliklerle koordinat sistemleri arasında konum dönüştür",
+ "api.cmd.journal_read": "Düzenleme günlüğü: kim, ne zaman, ne",
+ "api.cmd.run_modal_analysis": "Modal analiz çalıştır",
+ "api.cmd.save_version": "Adlandırılmış sürüm sakla",
+ "api.cmd.site_context": "Arazi çevresi: komşular ve harita verisi, onlara uzaklık, güneş ve gölge saatleri"
 }

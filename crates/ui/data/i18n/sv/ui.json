@@ -193,5 +193,6 @@
   "one": "# varning",
   "other": "# varningar"
  },
- "hint.section.next": "Sektion: välj linjens slut, vyn tittar åt vänster om den · Mellanslag vänd vy · Esc släpp punkten"
+ "hint.section.next": "Sektion: välj linjens slut, vyn tittar åt vänster om den · Mellanslag vänd vy · Esc släpp punkten",
+ "palette.did_you_mean": "Menade du…"
 }

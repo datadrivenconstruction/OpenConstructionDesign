@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "צובע את האלמנטים לפי מצב בתוכנית ובתלת-ממד. אפס תצוגה מסיר את הצבעים.",
  "erp_revs.title": "גרסאות",
  "erp_revs.untold": "ההבדלים של גרסה זו אינם ידועים.",
- "erp_revs.without": "ל-ERP אין הבדלים עבור גרסה זו."
+ "erp_revs.without": "ל-ERP אין הבדלים עבור גרסה זו.",
+ "erp_revs.cost.col.cost": "Δ עלות",
+ "erp_revs.cost.col.position": "סעיף",
+ "erp_revs.cost.hint": "המחירים באים מה-ERP ואינם נשמרים במודל.",
+ "erp_revs.cost.line": "{name}: כמות {qty} {unit}, מחיר יחידה {rate}",
+ "erp_revs.cost.no_estimate": "לפרויקט אין עדיין אומדן ב-ERP.",
+ "erp_revs.cost.no_price": "אין מחיר",
+ "erp_revs.cost.no_route": "ERP זה לא מציין מה רוויזיה עושה לאומדן.",
+ "erp_revs.cost.none": "רוויזיה זו אינה משנה אף סעיף באומדן.",
+ "erp_revs.cost.not_here": "האלמנטים של סעיף זה אינם במודל זה.",
+ "erp_revs.cost.show_tip": "בוחר את אלמנטי הסעיף ומביא אותם לתצוגה.",
+ "erp_revs.cost.title": "אומדן ב-ERP",
+ "erp_revs.cost.total": "אומדן {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "סעיפים ללא מחיר ב-ERP: {n}.",
+ "erp_revs.cost.variant": "רוויזיה {n}: {after} ({delta} לעומת זו)"
 }

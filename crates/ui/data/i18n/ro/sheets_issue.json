@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Hârtie",
  "sheets.cloud.hint": "Nor de revizie: faceți clic pe puncte în jurul modificării peste o vedere, Enter îl plasează, Esc anulează",
  "sheets.cloud.few": "Un nor are nevoie de cel puțin 3 puncte",
- "sheets.cloud.no_view": "Începeți norul peste o vedere plasată pe planșă"
+ "sheets.cloud.no_view": "Începeți norul peste o vedere plasată pe planșă",
+ "sheets.redline.few": "Acest marcaj are nevoie de mai multe puncte",
+ "sheets.redline.hint": "Marcaj: faceți clic pe puncte pe planșă, Enter sau dublu clic îl plasează, Esc anulează",
+ "sheets.redline.need_text": "Scrieți mai întâi textul marcajului în fereastra de probleme"
 }

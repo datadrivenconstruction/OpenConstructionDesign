@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "Az elemek terheinek listája",
  "api.cmd.export_pdf": "A lapok nyomtatása PDF-be az exportmappába",
  "api.cmd.export_xlsx": ".xlsx-fájl írása: munkafüzet, becslés vagy kimutatás",
- "api.cmd.save_project": "A megnyitott projekt mentése"
+ "api.cmd.save_project": "A megnyitott projekt mentése",
+ "api.cmd.convert_coordinates": "Helyzet átszámítása koordináta-rendszerek között, nemzeti rácsokkal és magasságokkal",
+ "api.cmd.journal_read": "Szerkesztési napló: ki, mikor, mit",
+ "api.cmd.run_modal_analysis": "Modálanalízis futtatása",
+ "api.cmd.save_version": "Névvel ellátott verzió megtartása",
+ "api.cmd.site_context": "Telek környezete: szomszédok és térképadatok, távolság hozzájuk, napsütéses és árnyékos órák"
 }

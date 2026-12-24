@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Papel",
  "sheets.cloud.hint": "Nuvem de revisão: clique pontos em volta da alteração sobre uma vista, Enter coloca-a, Esc cancela",
  "sheets.cloud.few": "Uma nuvem precisa de 3 ou mais pontos",
- "sheets.cloud.no_view": "Comece a nuvem sobre uma vista colocada na folha"
+ "sheets.cloud.no_view": "Comece a nuvem sobre uma vista colocada na folha",
+ "sheets.redline.few": "Esta anotação precisa de mais pontos",
+ "sheets.redline.hint": "Anotação: clique em pontos na folha, Enter ou duplo clique coloca-a, Esc cancela",
+ "sheets.redline.need_text": "Escreva primeiro o texto da anotação na janela de problemas"
 }

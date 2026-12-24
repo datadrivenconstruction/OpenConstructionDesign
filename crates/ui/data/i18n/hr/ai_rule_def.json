@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "Stubište stiže na mjesto bez poda: najbliži pod udaljen je {0} m",
  "ai.check.wall_in_opening": "Zid završava unutar {0}",
  "ai.check.grid_clear": "Os {0} ne prolazi ni kroz jedan zid ili stup",
- "ai.check.grid_not_checked": "Osi nisu provjerene: projekt sadrži uvezene mreže"
+ "ai.check.grid_not_checked": "Osi nisu provjerene: projekt sadrži uvezene mreže",
+ "ai.check.clash_touch": "Dodir: {a} i {b} (duljina kontakta, bez preklapanja)"
 }

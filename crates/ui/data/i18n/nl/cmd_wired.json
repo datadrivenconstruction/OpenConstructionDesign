@@ -216,9 +216,10 @@
  "whereis.view.filters": "Weergavefilters",
  "whereis.arch.solid_extrusion": "Massieve vorm",
  "whereis.arch.skylight": "Dakraam",
- "whereis.arch.roof": "Schilddak, Zadeldak, Lessenaarsdak",
+ "whereis.arch.roof": "Schilddak, Zadeldak, Lessenaarsdak, Dak op contour, Dakomtrek",
  "whereis.help.whats_new": "Versie-informatie",
  "whereis.app.tips": "Tips",
  "whereis.app.messages": "Meldingen, Berichtenlogboek",
- "cmd.app.messages": "Berichten"
+ "cmd.app.messages": "Berichten",
+ "whereis.help.licenses": "Versie, Over, Build, Programma-informatie"
 }

@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "Elenca i carichi sugli elementi",
  "api.cmd.export_pdf": "Stampa le tavole in un PDF nella cartella di esportazione",
  "api.cmd.export_xlsx": "Scrive un file .xlsx: cartella di lavoro, computo o tabella",
- "api.cmd.save_project": "Salva il progetto aperto"
+ "api.cmd.save_project": "Salva il progetto aperto",
+ "api.cmd.convert_coordinates": "Convertire una posizione tra sistemi di coordinate, con griglie nazionali e quote",
+ "api.cmd.journal_read": "Registro modifiche: chi, quando, cosa",
+ "api.cmd.run_modal_analysis": "Esegui analisi modale",
+ "api.cmd.save_version": "Conservare una versione con nome",
+ "api.cmd.site_context": "Contesto del sito: vicini e dati cartografici, distanze, ore di sole e ombra"
 }

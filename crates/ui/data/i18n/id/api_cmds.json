@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "Daftar beban pada elemen",
  "api.cmd.export_pdf": "Cetak lembar ke PDF di folder ekspor",
  "api.cmd.export_xlsx": "Tulis berkas .xlsx: buku kerja, estimasi, atau jadwal",
- "api.cmd.save_project": "Simpan proyek yang terbuka"
+ "api.cmd.save_project": "Simpan proyek yang terbuka",
+ "api.cmd.convert_coordinates": "Konversi posisi antarsistem koordinat, dengan grid nasional dan ketinggian",
+ "api.cmd.journal_read": "Catatan suntingan: siapa, kapan, apa",
+ "api.cmd.run_modal_analysis": "Jalankan analisis modal",
+ "api.cmd.save_version": "Simpan versi bernama",
+ "api.cmd.site_context": "Konteks tapak: tetangga dan data peta, jarak, jam matahari dan bayangan"
 }

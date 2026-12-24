@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "فهرست بارهای عناصر",
  "api.cmd.export_pdf": "چاپ برگه‌ها در یک PDF در پوشه خروجی",
  "api.cmd.export_xlsx": "نوشتن فایل .xlsx: کارپوشه، برآورد یا جدول",
- "api.cmd.save_project": "ذخیره پروژه باز"
+ "api.cmd.save_project": "ذخیره پروژه باز",
+ "api.cmd.convert_coordinates": "تبدیل موقعیت میان سامانه‌های مختصات، با شبکه‌های ملی و ارتفاع‌ها",
+ "api.cmd.journal_read": "گزارش ویرایش: چه کسی، کِی، چه",
+ "api.cmd.run_modal_analysis": "اجرای تحلیل مودال",
+ "api.cmd.save_version": "نگه‌داشتن نسخه نام‌دار",
+ "api.cmd.site_context": "زمینه سایت: همسایه‌ها و داده نقشه، فاصله تا آن‌ها، ساعت‌های آفتاب و سایه"
 }

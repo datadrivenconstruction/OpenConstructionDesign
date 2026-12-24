@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "לבדיקת מהנדס מוסמך",
+ "combo.report.label": "צירוף עומסים",
+ "combo.report.rule": "כלל {rule}",
+ "combo.state.accidental": "תאונתי",
+ "combo.state.seismic": "סייסמי",
+ "combo.state.sls_char": "מצב שירות, אופייני",
+ "combo.state.sls_freq": "מצב שירות, שכיח",
+ "combo.state.sls_qp": "מצב שירות, כמעט קבוע",
+ "combo.state.uls": "מצב גבולי של הרס"
+}

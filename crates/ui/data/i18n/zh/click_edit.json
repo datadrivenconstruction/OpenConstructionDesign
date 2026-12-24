@@ -40,5 +40,7 @@
  "click.tip.mixed": "所选的 {n} 项值各不相同。此处输入的值会写入全部所选项；留空则不更改。",
  "click.tip.one": "输入一个值：模型会在您输入时即时显示。按 Enter 或 Tab 将其保存为一步撤销，按 Esc 则撤回。",
  "click.tip.type": "为全部 {n} 个所选项更换为另一类型，计为一步撤销。",
- "click.type": "类型"
+ "click.type": "类型",
+ "click.f.host": "主体",
+ "click.f.location": "定位线"
 }

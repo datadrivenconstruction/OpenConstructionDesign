@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "शीटों का संपादन",
  "api.cmd.write_documents": "परियोजना दस्तावेज़ों के पाठ",
  "ai.tool.edit_sheets": "शीटों का संपादन",
- "ai.tool.write_documents": "परियोजना दस्तावेज़ों के पाठ"
+ "ai.tool.write_documents": "परियोजना दस्तावेज़ों के पाठ",
+ "doctext.col.paper": "काग़ज़ का आकार",
+ "doctext.pack": "टेम्पलेट पैक",
+ "doctext.pack.apply": "लागू करें",
+ "doctext.pack.done": "टेम्पलेट पैक लागू हुआ: {name}",
+ "doctext.pack.failed": "टेम्पलेट पैक लागू नहीं हुआ: {error}",
+ "doctext.pack.hint": "देश के अनुसार दस्तावेज़ शीर्षक और अध्याय के पाठ तय करता है; आपके अपने पाठ वैसे ही रहते हैं",
+ "doctext.pack.none": "टेम्पलेट पैक चुनें",
+ "doctext.sec.register": "ड्रॉइंग"
 }

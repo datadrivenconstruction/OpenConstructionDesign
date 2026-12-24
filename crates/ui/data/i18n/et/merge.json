@@ -72,5 +72,16 @@
  "links.changed": "Fail on muutunud.",
  "links.changed_toast": "Lingitud fail „{name}“ on muutunud. Laadi see lingihaldurist uuesti, kui sobib.",
  "links.later": "Hiljem",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Varjukujud 3D-s",
+ "diff.ghosts_failed": "Varjukujusid ei saanud koostada: {e}",
+ "diff.ghosts_working": "Varjukujude koostamine…",
+ "diff.hint.ghosts": "Näita lisatud ja muudetud elemente toonitud kestadena ning eemaldatuid katkendjoonega varjukujudena; ülaltoodud liigid määravad, mida näidatakse",
+ "diff.hint.report": "Salvesta iga muudetud väli ning koguste ja kulude muutused materjalide kaupa XLSX- või PDF-failina",
+ "diff.report": "Aruanne…",
+ "diff.report_failed": "Võrdlust ei salvestatud: {e}",
+ "diff.report_file": "versioonide võrdlus",
+ "diff.report_model": "avatud mudel",
+ "diff.report_saved": "Võrdlus salvestatud: {file}",
+ "diff.report_working": "Kirjutan {file}…"
 }

@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Гадна",
  "wall_ext.interior": "Дотор",
  "wall_ext.auto": "Автомат",
- "wall_ext.auto_is": "Автомат ({side})"
+ "wall_ext.auto_is": "Автомат ({side})",
+ "settings.density.touch": "Хүрэлт"
 }

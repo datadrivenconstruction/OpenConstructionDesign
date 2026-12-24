@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "Porras päättyy kohtaan, jossa ei ole lattiaa: lähin lattia on {0} m päässä",
  "ai.check.wall_in_opening": "Seinä päättyy kohteen {0} sisään",
  "ai.check.grid_clear": "Moduulilinja {0} ei kulje minkään seinän tai pilarin kautta",
- "ai.check.grid_not_checked": "Moduulilinjoja ei tarkistettu: projektissa on tuotuja verkkomalleja"
+ "ai.check.grid_not_checked": "Moduulilinjoja ei tarkistettu: projektissa on tuotuja verkkomalleja",
+ "ai.check.clash_touch": "Kosketus: {a} ja {b} (kosketuspituus, ei päällekkäisyyttä)"
 }

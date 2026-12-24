@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Tashqi",
  "wall_ext.interior": "Ichki",
  "wall_ext.auto": "Avtomatik",
- "wall_ext.auto_is": "Avtomatik ({side})"
+ "wall_ext.auto_is": "Avtomatik ({side})",
+ "settings.density.touch": "Sensorli"
 }

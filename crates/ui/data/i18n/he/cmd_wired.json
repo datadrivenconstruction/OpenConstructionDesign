@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "הערות מהדורה",
  "whereis.app.tips": "רמזים",
  "whereis.app.messages": "התראות, יומן הודעות",
- "cmd.app.messages": "הודעות"
+ "cmd.app.messages": "הודעות",
+ "whereis.help.licenses": "גרסה, אודות, בנייה, מידע על התוכנה"
 }

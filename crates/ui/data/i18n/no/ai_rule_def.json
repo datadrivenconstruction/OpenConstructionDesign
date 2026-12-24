@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "Trappen ender uten gulv: nærmeste gulv er {0} m unna",
  "ai.check.wall_in_opening": "En vegg ender inne i {0}",
  "ai.check.grid_clear": "Akse {0} går utenom alle vegger og søyler",
- "ai.check.grid_not_checked": "Akser ikke kontrollert: prosjektet inneholder importerte nett"
+ "ai.check.grid_not_checked": "Akser ikke kontrollert: prosjektet inneholder importerte nett",
+ "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlengde, ingen overlapp)"
 }

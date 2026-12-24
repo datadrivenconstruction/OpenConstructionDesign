@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Julkaisutiedot",
  "whereis.app.tips": "Vinkit",
  "whereis.app.messages": "Ilmoitukset, viestiloki",
- "cmd.app.messages": "Viestit"
+ "cmd.app.messages": "Viestit",
+ "whereis.help.licenses": "Versio, Tietoja, Build, Ohjelman tiedot"
 }

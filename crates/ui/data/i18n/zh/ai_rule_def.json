@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "楼梯到达处没有楼板：最近的楼板在 {0} m 外",
  "ai.check.wall_in_opening": "有墙体终止在 {0} 内",
  "ai.check.grid_clear": "轴线 {0} 不经过任何墙或柱",
- "ai.check.grid_not_checked": "未检查轴线：项目包含导入的网格"
+ "ai.check.grid_not_checked": "未检查轴线：项目包含导入的网格",
+ "ai.check.clash_touch": "接触：{a} 和 {b}（接触长度，无重叠）"
 }

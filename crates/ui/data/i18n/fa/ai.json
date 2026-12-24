@@ -378,5 +378,7 @@
  "ai.simple.local_none": "روی درگاه‌های 11434 یا 1234 سروری پیدا نشد. Ollama یا LM Studio را اجرا کنید، سپس دوباره جستجو کنید.",
  "ai.simple.local_no_models": "{server} در حال اجراست اما هنوز مدلی ندارد. مدلی را در {server} دانلود کنید، سپس دوباره جستجو کنید.",
  "ai.tool.plan_rooms": "در حال چیدمان پلان طبقات",
- "ai.tool.place_underlay": "اسکن زیر نقشه"
+ "ai.tool.place_underlay": "اسکن زیر نقشه",
+ "ai.settings.preset.vendor_sub": "نشانی پر شده است. کلید خود را بچسبانید؛ فهرست مدل‌ها از ارائه‌دهنده می‌آید.",
+ "ai.tool.underlay_on_sheets": "زیرلایه‌ها روی برگه‌ها"
 }

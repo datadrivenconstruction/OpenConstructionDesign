@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "V chráničce, plná stěna",
  "ce.laying.clipped": "Upevněný, volně",
  "ce.laying.tray": "Na kabelovém žlabu, volně na vzduchu",
- "ce.laying.ground": "V zemi"
+ "ce.laying.ground": "V zemi",
+ "ce.assume.closed_tray": "Počítáno jako uzavřený žlab: menší, bezpečnější proudy.",
+ "ce.assume.soil": "Uložen přímo v suché zemině. Teplota zde je teplota zeminy.",
+ "ce.resize": "Obvod má {old} mm², výpočet dává {new} mm². Nic se nezmění, dokud to nepoužijete.",
+ "ce.source.model": "Proudy počítá vlastní tepelný model programu a musí je potvrdit elektroinženýr; nejde o průkaz podle IEC ani DIN. Vlastní hodnoty jsou nepovinné. Nezahrnuto: potrubí v tepelné izolaci, přímé slunce a harmonické; tam kabel přenese méně.",
+ "ce.standard": "Proudy kabelů",
+ "ce.standard.model": "Vlastní tepelný model"
 }

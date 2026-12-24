@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Oplossing toepassen",
  "clash_list.err.tol": "Tolerantie: voer een lengte in (0 of meer), bijv. 50 of 2 in",
  "clash_list.sleeve_no_host": "Een mantel heeft een wand of vloer in het paar nodig",
- "clash_list.err.gap": "Speling: voer een lengte in (0 of meer), bijv. 50 of 2 in"
+ "clash_list.err.gap": "Speling: voer een lengte in (0 of meer), bijv. 50 of 2 in",
+ "clash_list.fix_all": "Alle dergelijke herstellen",
+ "clash_list.fix_all_apply": "{n} herstellen",
+ "clash_list.fix_all_done": "{fixed} van {found} kruisingen in één stap hersteld",
+ "clash_list.fix_all_hint": "De gekozen oplossing voor elke kruising van hetzelfde systeem door hetzelfde elementtype; u ziet eerst het aantal en één keer ongedaan maken draait alles terug",
+ "clash_list.fix_all_none": "Niets te herstellen in deze groep",
+ "clash_list.fix_all_preview": "{fixable} van {found} kruisingen kunnen worden hersteld, {skipped} blijven"
 }

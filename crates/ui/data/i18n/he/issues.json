@@ -74,5 +74,19 @@
  "issues.sort.modified": "שינוי אחרון",
  "issues.filter.overdue": "באיחור בלבד",
  "issues.filter.anyone": "כל אחד",
- "tool.remark": "שינוי ליקוי"
+ "tool.remark": "שינוי ליקוי",
+ "issues.filter.markups": "סימונים",
+ "issues.mark.count": "סימונים ({n})",
+ "issues.mark.draw": "שרטט סימון זה על הגיליון הפתוח; אם נבחר ליקוי, הוא מצטרף אליו",
+ "issues.mark.draw_view": "שרטט סימון זה: לחץ נקודות בתוכנית, בחתך, במבט שרטוט או במבט תלת-ממד; אם נבחר ליקוי, הוא מצטרף אליו",
+ "issues.mark.kind.arrow": "חץ",
+ "issues.mark.kind.cloud": "ענן",
+ "issues.mark.kind.dim_check": "בדיקת מידה",
+ "issues.mark.kind.freehand": "יד חופשית",
+ "issues.mark.kind.stamp": "חותמת",
+ "issues.mark.kind.text": "טקסט",
+ "issues.mark.need_text": "הקלד קודם את טקסט הסימון",
+ "issues.mark.only": "עם סימונים",
+ "issues.mark.text": "טקסט הסימון",
+ "markup.view.hint": "סימון: לחץ נקודות בתוכנית, בחתך, במבט שרטוט או בתלת-ממד; Enter או לחיצה כפולה מציבים, Esc מבטל"
 }

@@ -17,5 +17,6 @@
  "railing.select_host": "Негізін таңдау",
  "railing.edge_gone": "Жиегі жойылғандықтан орнында қалған қоршаулар: {n}",
  "railing.length": "Ұзындығы",
- "stair.deleted_with": "{n} орналасқан қоршаумен бірге"
+ "stair.deleted_with": "{n} орналасқан қоршаумен бірге",
+ "stair.plan_up": "ЖОҒАРЫ"
 }

@@ -40,5 +40,6 @@
  "ai.check.stair_no_arrival": "Trappen ankommer uden gulv: nærmeste gulv er {0} m væk",
  "ai.check.wall_in_opening": "En væg ender inde i {0}",
  "ai.check.grid_clear": "Modullinje {0} går uden om alle vægge og søjler",
- "ai.check.grid_not_checked": "Modullinjer ikke kontrolleret: projektet indeholder importerede mesher"
+ "ai.check.grid_not_checked": "Modullinjer ikke kontrolleret: projektet indeholder importerede mesher",
+ "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlængde, intet overlap)"
 }

@@ -216,9 +216,10 @@
  "whereis.view.filters": "Филтри на изгледа",
  "whereis.arch.solid_extrusion": "Плътна форма",
  "whereis.arch.skylight": "Покривен прозорец",
- "whereis.arch.roof": "Четирискатен покрив, Двускатен покрив, Едноскатен покрив",
+ "whereis.arch.roof": "Четирискатен покрив, Двускатен покрив, Едноскатен покрив, Покрив по очертание, Контур на покрива",
  "whereis.help.whats_new": "Бележки към версията",
  "whereis.app.tips": "Съвети",
  "whereis.app.messages": "Известия, Дневник на съобщенията",
- "cmd.app.messages": "Съобщения"
+ "cmd.app.messages": "Съобщения",
+ "whereis.help.licenses": "Версия, За програмата, Компилация, Информация за програмата"
 }

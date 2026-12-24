@@ -3,5 +3,11 @@
  "fam_swap.tip": "Ersätt familjen med dess delar: elementet behåller värd och läge, typen följer namn eller storlek. Ett ångra-steg.",
  "fam_swap.none_tip": "Ingen annan familj i denna kategori är inläst eller i biblioteket",
  "fam_swap.lib": "bibliotek",
- "fam_swap.none": "detta element har ingen familj att ersätta"
+ "fam_swap.none": "detta element har ingen familj att ersätta",
+ "fam_swap.nest_new": "inte nästlad ännu",
+ "fam_swap.nest_none_tip": "Ingen annan del i den här kategorin är nästlad, inläst eller inbyggd",
+ "fam_swap.nest_own": "{target} (det här elementet)",
+ "fam_swap.nest_reset": "Tillbaka till typens del",
+ "fam_swap.nest_row": "Del {name}",
+ "fam_swap.nest_tip": "Byt den här nästlade delen bara på det här elementet: typen och övriga element förblir. Ett ångrasteg."
 }

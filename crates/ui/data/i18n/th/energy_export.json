@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "ส่งออก gbXML…",
+ "cmd.data.export_gbxml.desc": "บันทึกโมเดลวิเคราะห์พลังงานเป็นไฟล์ gbXML 7.03: พื้นที่จากห้อง พื้นผิวพร้อมข้อมูลข้างเคียง หน้าต่างและประตู โครงสร้างประกอบพร้อมชั้นวัสดุและค่า U",
+ "cmd.data.export_idf": "ส่งออก IDF…",
+ "cmd.data.export_idf.desc": "บันทึกโมเดลวิเคราะห์พลังงานเป็นไฟล์อินพุต EnergyPlus 24.2 (IDF): โซนจากห้อง พื้นผิวพร้อมข้อมูลข้างเคียง หน้าต่างและประตู โครงสร้างประกอบพร้อมชั้นวัสดุ",
+ "energy.cancelled": "ยกเลิกการส่งออกโมเดลพลังงานแล้ว ไม่มีการเขียนไฟล์",
+ "energy.failed": "ส่งออกโมเดลพลังงานไม่สำเร็จ: {error}",
+ "energy.saved": "บันทึกโมเดลพลังงานแล้ว: {path} ({what})",
+ "energy.saved_notes": "บันทึกโมเดลพลังงานแล้ว: {path} ({what}) หมายเหตุ {n} รายการ รายการแรก: {first}",
+ "energy.stage.build": "กำลังสร้างโมเดลพลังงาน",
+ "fmenu.export.gbxml": "โมเดลพลังงาน gbXML (.gbxml)",
+ "fmenu.export.idf": "โมเดลพลังงาน EnergyPlus (.idf)",
+ "api.cmd.export_energy": "ส่งออกโมเดลพลังงานเป็น gbXML หรือ EnergyPlus"
+}

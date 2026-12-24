@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Bruk rettelse",
  "clash_list.err.tol": "Toleranse: skriv inn en lengde (0 eller mer), f.eks. 50 eller 2 in",
  "clash_list.sleeve_no_host": "Hylse krever en vegg eller et dekke i paret",
- "clash_list.err.gap": "Mellomrom: skriv inn en lengde (0 eller mer), f.eks. 50 eller 2 in"
+ "clash_list.err.gap": "Mellomrom: skriv inn en lengde (0 eller mer), f.eks. 50 eller 2 in",
+ "clash_list.fix_all": "Rett alle som denne",
+ "clash_list.fix_all_apply": "Rett {n}",
+ "clash_list.fix_all_done": "Rettet {fixed} av {found} kryssinger i ett trinn",
+ "clash_list.fix_all_hint": "Den valgte rettingen for hver kryssing av samme system gjennom samme elementtype; du ser antallet først, og én angring tilbakestiller alt",
+ "clash_list.fix_all_none": "Ingenting å rette i denne gruppen",
+ "clash_list.fix_all_preview": "{fixable} av {found} kryssinger kan rettes, {skipped} blir stående"
 }

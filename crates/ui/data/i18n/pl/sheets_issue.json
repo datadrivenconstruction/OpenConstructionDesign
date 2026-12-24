@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Papier",
  "sheets.cloud.hint": "Chmurka rewizji: klikaj punkty wokół zmiany nad widokiem, Enter ją wstawia, Esc anuluje",
  "sheets.cloud.few": "Chmurka wymaga co najmniej 3 punktów",
- "sheets.cloud.no_view": "Zacznij chmurkę nad widokiem umieszczonym na arkuszu"
+ "sheets.cloud.no_view": "Zacznij chmurkę nad widokiem umieszczonym na arkuszu",
+ "sheets.redline.few": "Ta adnotacja wymaga więcej punktów",
+ "sheets.redline.hint": "Adnotacja: klikaj punkty na arkuszu, Enter lub dwuklik umieszcza ją, Esc anuluje",
+ "sheets.redline.need_text": "Najpierw wpisz tekst adnotacji w oknie problemów"
 }

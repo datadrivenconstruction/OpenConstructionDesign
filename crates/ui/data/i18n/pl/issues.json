@@ -74,5 +74,19 @@
  "issues.sort.modified": "Ostatnia zmiana",
  "issues.filter.overdue": "Tylko po terminie",
  "issues.filter.anyone": "Ktokolwiek",
- "tool.remark": "Zmiana problemu"
+ "tool.remark": "Zmiana problemu",
+ "issues.filter.markups": "Adnotacje",
+ "issues.mark.count": "Adnotacje ({n})",
+ "issues.mark.draw": "Narysuj tę adnotację na otwartym arkuszu; przy wybranym problemie zostanie do niego dołączona",
+ "issues.mark.draw_view": "Narysuj tę adnotację: klikaj punkty na rzucie, przekroju, widoku kreślarskim lub w widoku 3D; przy wybranym problemie zostanie do niego dołączona",
+ "issues.mark.kind.arrow": "Strzałka",
+ "issues.mark.kind.cloud": "Chmura",
+ "issues.mark.kind.dim_check": "Sprawdzenie wymiaru",
+ "issues.mark.kind.freehand": "Odręcznie",
+ "issues.mark.kind.stamp": "Pieczęć",
+ "issues.mark.kind.text": "Tekst",
+ "issues.mark.need_text": "Najpierw wpisz tekst adnotacji",
+ "issues.mark.only": "Z adnotacjami",
+ "issues.mark.text": "Tekst adnotacji",
+ "markup.view.hint": "Adnotacja: klikaj punkty na rzucie, przekroju, widoku kreślarskim lub w 3D; Enter lub dwuklik umieszcza ją, Esc anuluje"
 }

@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Papier",
  "sheets.cloud.hint": "Nuage de révision : cliquez des points autour de la modification sur une vue, Entrée le place, Échap annule",
  "sheets.cloud.few": "Un nuage demande au moins 3 points",
- "sheets.cloud.no_view": "Commencez le nuage sur une vue placée sur la feuille"
+ "sheets.cloud.no_view": "Commencez le nuage sur une vue placée sur la feuille",
+ "sheets.redline.few": "Cette annotation demande plus de points",
+ "sheets.redline.hint": "Annotation : cliquez des points sur la feuille, Entrée ou un double-clic la place, Échap annule",
+ "sheets.redline.need_text": "Saisissez d'abord le texte de l'annotation dans la fenêtre des problèmes"
 }

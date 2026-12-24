@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Çatı 3B",
  "e3d.grip.mep_stretch": "Son ayağı boyunca hattı uzatmak veya kısaltmak için sürükleyin. Ayak uzunluğu için bir sayı yazın.",
  "e3d.grip.mep_vertex": "Bu noktayı taşımak için sürükleyin. Ctrl onu kaldırır, bir sayı mesafeyi belirler.",
- "e3d.grip.mep_move": "Tüm hattı taşımak için sürükleyin."
+ "e3d.grip.mep_move": "Tüm hattı taşımak için sürükleyin.",
+ "e3d.snap.cloud": "Tarama noktası",
+ "e3d.snap.cloudface": "Tarama yüzeyi"
 }

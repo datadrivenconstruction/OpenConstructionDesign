@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "Papír",
  "sheets.cloud.hint": "Revíziófelhő: kattintson pontokat a változás köré egy nézet fölött, Enter elhelyezi, Esc megszakítja",
  "sheets.cloud.few": "A felhőhöz legalább 3 pont kell",
- "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje"
+ "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje",
+ "sheets.redline.few": "Ehhez a jelöléshez több pont kell",
+ "sheets.redline.hint": "Jelölés: kattintson pontokat a lapon, Enter vagy dupla kattintás helyezi el, Esc megszakítja",
+ "sheets.redline.need_text": "Előbb írja be a jelölés szövegét a problémák ablakában"
 }

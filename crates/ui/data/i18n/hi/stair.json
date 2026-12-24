@@ -17,5 +17,6 @@
  "railing.select_host": "आधार चुनें",
  "railing.edge_gone": "किनारा न रहने से अपनी जगह पर छोड़ी गई रेलिंग: {n}",
  "railing.length": "लंबाई",
- "stair.deleted_with": "{n} जुड़ी रेलिंग के साथ"
+ "stair.deleted_with": "{n} जुड़ी रेलिंग के साथ",
+ "stair.plan_up": "ऊपर"
 }

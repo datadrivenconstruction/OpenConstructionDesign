@@ -105,5 +105,10 @@
  "api.cmd.list_loads": "Belastingen op elementen weergeven",
  "api.cmd.export_pdf": "De bladen afdrukken naar een PDF in de exportmap",
  "api.cmd.export_xlsx": "Een .xlsx-bestand schrijven: werkmap, raming of lijst",
- "api.cmd.save_project": "Het geopende project opslaan"
+ "api.cmd.save_project": "Het geopende project opslaan",
+ "api.cmd.convert_coordinates": "Een positie omrekenen tussen coördinatenstelsels, met nationale grids en hoogten",
+ "api.cmd.journal_read": "Bewerkingslogboek: wie, wanneer, wat",
+ "api.cmd.run_modal_analysis": "Modale analyse uitvoeren",
+ "api.cmd.save_version": "Benoemde versie bewaren",
+ "api.cmd.site_context": "Terreincontext: buren en kaartgegevens, afstanden, zon- en schaduwuren"
 }

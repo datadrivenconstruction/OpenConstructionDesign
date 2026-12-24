@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Variante"
+ "ribbon.split_tip": "Variante",
+ "ribbon.pin": "Adaugă în bara de acces rapid",
+ "ribbon.pin_full": "Bara de acces rapid este plină ({max} comenzi). Eliminați mai întâi una.",
+ "ribbon.types.door": "Tipuri de uși",
+ "ribbon.types.none": "Încă nu există tipuri în acest proiect",
+ "ribbon.types.wall": "Tipuri de pereți",
+ "ribbon.types.window": "Tipuri de ferestre",
+ "ribbon.unpin": "Elimină din bara de acces rapid"
 }

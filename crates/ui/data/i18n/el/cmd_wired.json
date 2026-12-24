@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Σημειώσεις έκδοσης",
  "whereis.app.tips": "Υποδείξεις",
  "whereis.app.messages": "Ειδοποιήσεις, Καταγραφή μηνυμάτων",
- "cmd.app.messages": "Μηνύματα"
+ "cmd.app.messages": "Μηνύματα",
+ "whereis.help.licenses": "Έκδοση, Πληροφορίες, Δόμηση, Στοιχεία προγράμματος"
 }

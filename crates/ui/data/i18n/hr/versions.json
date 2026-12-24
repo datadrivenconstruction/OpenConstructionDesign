@@ -29,5 +29,13 @@
  "versions.why.no_file": "Još nema spremljene datoteke: verzije se čuvaju od prvog spremanja",
  "versions.why.opened_read_only": "Projekt je otvoren samo za čitanje",
  "versions.why.read_only": "Mapa {folder} je samo za čitanje: ovdje se ne mogu čuvati verzije. Spremite projekt u mapu u koju možete pisati",
- "versions.why.unsaved": "Prvo spremite ili odbacite promjene"
+ "versions.why.unsaved": "Prvo spremite ili odbacite promjene",
+ "versions.hint.keep_named": "Zadrži spremljeni projekt kao imenovanu verziju; prorjeđivanje je nikad ne uklanja",
+ "versions.hint.named": "{name}, autor: {author}: {message}. Označite za usporedbu",
+ "versions.keep_named": "Zadrži imenovanu verziju",
+ "versions.message_hint": "Što se promijenilo (neobavezno)",
+ "versions.name_failed": "Imenovana verzija nije zadržana: {e}",
+ "versions.name_hint": "Naziv verzije",
+ "versions.named": "Verzija „{name}” zadržana",
+ "versions.why.no_name": "Najprije upišite naziv"
 }

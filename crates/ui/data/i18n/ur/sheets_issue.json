@@ -134,5 +134,8 @@
  "sheets.std.iso.format": "کاغذ",
  "sheets.cloud.hint": "نظرثانی بادل: کسی ویو پر تبدیلی کے گرد نقاط کلک کریں، Enter رکھتا ہے، Esc منسوخ کرتا ہے",
  "sheets.cloud.few": "بادل کے لیے کم از کم 3 نقاط چاہئیں",
- "sheets.cloud.no_view": "شیٹ پر رکھے ویو کے اوپر بادل شروع کریں"
+ "sheets.cloud.no_view": "شیٹ پر رکھے ویو کے اوپر بادل شروع کریں",
+ "sheets.redline.few": "اس مارک اپ کو مزید نقطے چاہئیں",
+ "sheets.redline.hint": "مارک اپ: شیٹ پر نقطے کلک کریں، Enter یا ڈبل کلک سے رکھیں، Esc سے منسوخ",
+ "sheets.redline.need_text": "پہلے مسائل ونڈو میں مارک اپ کا متن لکھیں"
 }
