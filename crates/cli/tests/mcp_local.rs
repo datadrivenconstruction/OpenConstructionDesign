@@ -165,6 +165,12 @@ fn a_mass_deletion_is_not_saved_without_a_person() {
     let (err, text) = a.call("request_apply", json!({}));
     assert!(err && text.contains("confirm"), "{text}");
     assert!(!out.exists());
+    // new walls take the freed row ids: the deletion is still counted
+    let (err, text) = a.call("create_elements", serde_json::from_str(WALLS).unwrap());
+    assert!(!err, "{text}");
+    let (err, text) = a.call("request_apply", json!({}));
+    assert!(err && text.contains("confirm"), "{text}");
+    assert!(!out.exists());
     drop(a.stdin);
     let _ = a.child.wait();
     let _ = std::fs::remove_dir_all(&d);
@@ -243,4 +249,37 @@ fn the_http_server_tells_a_stdio_client_the_right_command() {
     assert!(a.contains("ddc mcp stdio") && a.contains("\"id\":1") && b.contains("ready"), "{a} {b}");
     drop(stdin);
     let _ = child.wait();
+}
+
+#[test]
+fn two_servers_and_a_person_never_overwrite_each_other() {
+    let d = tmp("two");
+    let out = d.join("house.ddc");
+    let start = || {
+        let mut a = Client::start(&["--out", &out.to_string_lossy()], &d);
+        a.open();
+        a
+    };
+    let (mut a, mut b) = (start(), start());
+    for c in [&mut a, &mut b] {
+        let (err, text) = c.call("create_elements", serde_json::from_str(WALLS).unwrap());
+        assert!(!err, "{text}");
+    }
+    let saved_to = |c: &mut Client| {
+        let (err, text) = c.call("request_apply", json!({}));
+        assert!(!err, "{text}");
+        PathBuf::from(serde_json::from_str::<Value>(&text).unwrap()["saved_to"].as_str().unwrap())
+    };
+    let (first, second) = (saved_to(&mut a), saved_to(&mut b));
+    assert_ne!(first, second);
+    assert!(first.is_file() && second.is_file());
+    std::fs::write(&first, b"the person's own").unwrap();
+    let (err, text) = a.call("create_elements", serde_json::from_str(WALLS).unwrap());
+    assert!(!err, "{text}");
+    let third = saved_to(&mut a);
+    assert!(third != first && third != second, "{third:?}");
+    a.close();
+    b.close();
+    assert_eq!(std::fs::read(&first).unwrap(), b"the person's own");
+    let _ = std::fs::remove_dir_all(&d);
 }
