@@ -503,6 +503,7 @@ fn a_loft_that_becomes_a_mass_keeps_its_material() {
     assert_eq!(m.mass_measures().unwrap()[0].material.as_deref(), Some("concrete"));
     m.undo().unwrap();
     assert!(m.masses().unwrap().is_empty());
-    m.redo().unwrap();
-    assert!(m.mass_faces(id).unwrap().iter().all(|f| f.material.as_deref() == Some("concrete")));
+    // the model has no redo of its own: the editor redoes by running the request again
+    let again = mass_id(m.apply_geo(&r).unwrap());
+    assert_eq!(format!("{:?}", m.mass_faces(again).unwrap()), format!("{faces:?}"));
 }
