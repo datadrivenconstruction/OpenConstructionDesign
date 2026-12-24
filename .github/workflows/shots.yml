@@ -19,6 +19,9 @@ jobs:
           git worktree add -q ../v210 FETCH_HEAD
           mkdir -p ../v210/crates/render/tests
           cp crates/render/tests/first_cut_probe.rs ../v210/crates/render/tests/
+          # 2.1.0 has no cascade count in its frame settings
+          f=../v210/crates/render/tests/first_cut_probe.rs
+          sed -i -e 's/fx.cascades, fx.realistic) = (false, 0, 1, false)/fx.realistic) = (false, 0, false)/' -e 's/(fx.shadow_px, fx.cascades) = (2048, 4)/fx.shadow_px = 2048/' $f
           (cd ../v210 && cargo test --release -p ddc-render --test first_cut_probe --no-run)
           cp "$(newest)" bin/p210.exe
       - uses: actions/upload-artifact@v4
