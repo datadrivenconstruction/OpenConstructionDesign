@@ -1,6 +1,6 @@
 name: branch-check
 # the run title names the branch and the mode, so a queue of runs can be told apart
-run-name: ${{ inputs.compile_only && 'compile ' || '' }}${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
+run-name: ${{ inputs.compile_only && 'compile ' || inputs.batch && 'batch ' || '' }}${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
 # Checks a development branch merged onto the current main: tests of the changed crates,
 # a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
 # as the artifact `failures` so the release side can compare it with the known failures. Failed
@@ -11,12 +11,14 @@ run-name: ${{ inputs.compile_only && 'compile ' || '' }}${{ inputs.branch || git
 # each; the artifacts of the second and later branches end in -2, -3, ...
 # With `compile_only` nothing is tested: one ubuntu job type-checks the named branches one after
 # another (tools/compile_lane.py), so that a compile error is known before a test run is queued.
+# With `batch` the branches of a list are merged into one state, compiled once and tested once with the
+# union of their crates and filters; after a red the job names the branch of each red test (same tool).
 on:
   # started by hand only: a full run on every push kept the runners from the check of main
   workflow_dispatch:
     inputs:
       branch:
-        description: branch to check; several space separated
+        description: "branch to check; several space separated. With batch: `<branch> [ddc-crate ...] [app test filter ...]; <branch> ...`"
         required: true
       crates:
         description: crates to test instead of the changed ones, space separated (e.g. a release check)
@@ -33,7 +35,7 @@ on:
         description: second ref per branch (the new tests without the fix, `-` for none), run in parallel, reported apart
         default: ''
       os:
-        description: "auto (ubuntu unless the branch touches Windows code, see tools/windows_paths.txt), ubuntu or windows"
+        description: "auto (ubuntu unless the branch touches Windows code, see tools/windows_paths.txt), ubuntu, windows or both"
         default: auto
       language:
         description: also the app tests that broke when the start language or default names changed
@@ -50,6 +52,10 @@ on:
         description: only `cargo check` of every branch, one ubuntu job, goes on after a red one; the other inputs are ignored
         type: boolean
         default: false
+      batch:
+        description: "check the whole list of `branch` as one merged state, compiled once, and name the branch of every red (crates, app_filter, without and gate are not used)"
+        type: boolean
+        default: false
       mac_pack:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
@@ -61,8 +67,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  # a re-dispatch of the same check replaces the old one; another os, gate or without ref runs beside it
-  group: branch-check-${{ inputs.compile_only && 'compile-' || '' }}${{ inputs.branch || github.ref }}-${{ inputs.os }}-${{ inputs.gate }}-${{ inputs.without }}
+  # one run per branch: a newer check replaces the older one, whatever its other inputs (os: both runs both)
+  group: branch-check-${{ inputs.compile_only && 'compile-' || inputs.batch && 'batch-' || '' }}${{ inputs.branch || github.ref }}
   cancel-in-progress: true
 env:
   # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
@@ -102,12 +108,14 @@ jobs:
         with:
           shared-key: compile-lane
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: mozilla-actions/sccache-action@v0.0.9
       - name: check every branch
         shell: bash
         env:
           BRANCHES: ${{ inputs.branch }}
           SCCACHE_GHA_ENABLED: "true"
+          SCCACHE_GHA_RW_MODE: READ_ONLY
           RUSTC_WRAPPER: sccache
           SCCACHE_IDLE_TIMEOUT: "0"
           CC_wasm32_unknown_unknown: clang
@@ -148,8 +156,16 @@ jobs:
           CRATES: ${{ inputs.crates }}
           GATE: ${{ inputs.gate }}
           OS: ${{ inputs.os || 'auto' }}
+          BATCH: ${{ inputs.batch }}
         run: |
           git config user.name check && git config user.email check@local
+          if [ "$BATCH" = true ]; then
+            main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
+            git show "$GITHUB_SHA:tools/compile_lane.py" > "$RUNNER_TEMP/compile_lane.py"
+            [ "$OS" != both ] || { echo "::error::a batch runs on auto, ubuntu or windows"; exit 1; }
+            rows=$(python3 "$RUNNER_TEMP/compile_lane.py" plan "$main_sha" "$OS" "$BRANCHES")
+            echo "$rows"; echo "sides=$rows" >> "$GITHUB_OUTPUT"; echo "pairs=[]" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           # a branch that only collides with the README of main takes that one; any other conflict stays red
           merge_main() {
             git merge --no-edit -q "$main_sha" && return 0
@@ -159,9 +175,9 @@ jobs:
           main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
           read -r -a bs <<< "$BRANCHES"; read -r -a ws <<< "$WITHOUT"
           [ ${#ws[@]} -le ${#bs[@]} ] || { echo "::error::more without refs than branches"; exit 1; }
-          sides=""; pairs=""; i=0
+          sides=""; pairs=""; i=0; n=0
           for b in "${bs[@]}"; do
-            i=$((i+1)); sfx=""; [ $i = 1 ] || sfx="-$i"
+            i=$((i+1))
             w="${ws[$((i-1))]:--}"
             ref=$(git rev-parse -q --verify "origin/$b^{commit}" || git rev-parse -q --verify "$b^{commit}") || { echo "::error::no such ref: $b"; exit 1; }
             git checkout -q -f --detach "$ref"
@@ -173,6 +189,7 @@ jobs:
             pk=$(echo $pk)
             # Windows only for Windows code; both sides of a pair run on the same OS
             os=ubuntu-latest
+            [ "$OS" != both ] || os="ubuntu-latest windows-latest"
             changed=$(git diff --name-only --diff-filter=d "$main_sha" HEAD 2>/dev/null)
             if [ "$OS" = windows ]; then os=windows-latest
             elif [ "$OS" = auto ]; then
@@ -181,11 +198,13 @@ jobs:
             fi
             git checkout -q -f "$main_sha"
             echo "$b: crates $pk; without $w; $os"
-            sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
-            if [ "$w" != - ]; then
-              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
+            for o in $os; do
+              n=$((n+1)); sfx=""; [ $n = 1 ] || sfx="-$n"
+              sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$o\"}"
+              [ "$w" != - ] || continue
+              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$o\"}"
               pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sfx\"}"
-            fi
+            done
           done
           echo "sides=[${sides#,}]" >> "$GITHUB_OUTPUT"
           echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
@@ -195,7 +214,8 @@ jobs:
     needs: plan
     runs-on: ${{ matrix.os }}
     # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
-    timeout-minutes: 120
+    # a batch also reruns its reds to name their branches
+    timeout-minutes: ${{ matrix.batch && 180 || 120 }}
     # the side without the fix reports; only the branch itself has a verdict
     continue-on-error: ${{ matrix.side == 'without' }}
     strategy:
@@ -206,6 +226,9 @@ jobs:
       main_sha: ${{ needs.plan.outputs.main_sha }}
       pkgs: ${{ matrix.pkgs }}
       SIDE: ${{ matrix.side }}
+      BATCH: ${{ matrix.batch }}
+      BATCH_CRATES: ""
+      BATCH_FILTER: ""
       # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
       # finds no adapter, or no reference picture, fails instead of passing unseen
       DDC_REQUIRE_GPU: "1"
@@ -221,7 +244,15 @@ jobs:
         shell: bash
         run: |
           git config user.name check && git config user.email check@local
+          if [ -n "$BATCH" ]; then
+            # the tool of the dispatched ref: the checkout is main with the branches
+            git show "$GITHUB_SHA:tools/compile_lane.py" > "$RUNNER_TEMP/compile_lane.py"
+            python "$RUNNER_TEMP/compile_lane.py" merge "$main_sha" "$BATCH"
+          fi
           echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          # only a tree with the dependencies of main may save their cache
+          git diff --quiet "$main_sha" HEAD -- Cargo.lock ':(glob)**/Cargo.toml' && echo "main_deps=true" >> "$GITHUB_ENV"
+          [ -z "$BATCH" ] || exit 0
           # a branch that only collides with the README of main takes that one; any other conflict stays red
           merge_main() {
             git merge --no-edit -q "$main_sha" && return 0
@@ -271,17 +302,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
       # the dependency cache of the app. Its key hashes the CARGO*/RUST* variables, so RUSTC_WRAPPER is set only
-      # after this step. The with-side saves its own key: ci builds no ubuntu app, and its windows key is evicted
-      # within the hour by the sccache entries; a key every check restores stays
+      # after this step. A cache is read by its own ref and, when main saved it, by every ref: so only runs of main
+      # save (ci.yml fills it after a landing). What other refs saved pushed the caches of main out of the 10 GB
       - uses: Swatinem/rust-cache@v2
         id: dependencies
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.libraries.outcome != 'failure' }}
         with:
           shared-key: test-${{ matrix.os }}-ddc-app
-          save-if: ${{ matrix.side == 'with' }}
+          save-if: ${{ matrix.side == 'with' && github.ref == 'refs/heads/main' && env.main_deps == 'true' }}
           # most checks end red (a test of the branch); the dependencies are still good
           cache-on-failure: true
-      # workspace crates compiled by any earlier check or main build are fetched, not compiled again
+      # workspace crates that main compiled are fetched, not compiled again
       - uses: mozilla-actions/sccache-action@v0.0.9
         id: sccache
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
@@ -291,18 +322,29 @@ jobs:
         shell: bash
         run: |
           echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "SCCACHE_GHA_RW_MODE=READ_ONLY" >> "$GITHUB_ENV"
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
           # the server ends after 10 idle minutes and its counters with it; long test runs are idle
           echo "SCCACHE_IDLE_TIMEOUT=0" >> "$GITHUB_ENV"
+      # compiles the merged state and leaves a branch out that breaks it, so that the others are still tested
+      - name: compile the batch
+        id: settle
+        if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' && matrix.batch }}
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+        run: python "$RUNNER_TEMP/compile_lane.py" settle
       - name: app filter
         id: setup
-        if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' && steps.settle.outcome != 'failure' }}
         shell: bash
         env:
           FILTER: ${{ inputs.app_filter }}
           LANGUAGE: ${{ inputs.language }}
           CROSS: ${{ inputs.cross }}
         run: |
+          [ -z "$BATCH" ] || FILTER="$BATCH_FILTER"
+          export FILTER
           echo "changed crates: $pkgs"
           app_filter="$FILTER"
           if [ "$LANGUAGE" = true ]; then app_filter="$app_filter $(grep -v '^#' tests/language.txt | tr -s '[:space:]' ' ')"; fi
@@ -342,6 +384,7 @@ jobs:
           CARGO_TERM_COLOR: never
           CRATES: ${{ inputs.crates }}
         run: |
+          [ -z "$BATCH" ] || CRATES="$BATCH_CRATES"
           compile() {
             local rc=0
             echo "== compile first: $*" | tee -a check.log
@@ -378,13 +421,15 @@ jobs:
           DDC_ODT_OUT: ${{ runner.temp }}/odt
           # the family and model glb tests leave their files here for the Khronos validator below
           DDC_GLB_OUT: ${{ runner.temp }}/glb
+          CRATES: ${{ inputs.crates }}
         run: |
           app_built=
+          [ -z "$BATCH" ] || CRATES="$BATCH_CRATES"
           # set only when asked: the tests re-pin when the variable exists, whatever its value
           if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1 DDC_BLESS_SCHEMA=1; fi
           for p in $pkgs; do
             case $p in
-              ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
+              ddc-app|ddc-cli|ddc-web-editor) [ -n "$CRATES" ] || continue ;;
             esac
             echo "== cargo test -p $p" >> check.log
             rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
@@ -555,6 +600,14 @@ jobs:
           tail -n 40 gltf_check.log
           cat gltf_check.log >> check.log; echo "[gltf validator] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "glTF validator: exit $rc, see check.log" >> build_errors.txt
+      # only the red tests run again, on the first k branches of the list, until each has the branch that turned it red
+      - name: name the branch of every red
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.batch }}
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+          PYTHONIOENCODING: utf-8
+        run: python "$RUNNER_TEMP/compile_lane.py" blame | tee batch.txt
       - name: commands that hung
         if: always()
         shell: bash
@@ -596,10 +649,13 @@ jobs:
             timing_failed.txt
             build_errors.txt
             check.log
+            batch.json
+            batch.txt
           retention-days: 7
       - name: verdict
         shell: bash
         run: |
+          if [ -n "$BATCH" ] && ! python -c "import json, sys; s = json.load(open('batch.json', encoding='utf-8')); sys.exit(bool(s['out'] or s['red'] or s.get('unplaced')))"; then echo "not every branch of the batch is green, see batch.txt"; exit 1; fi
           if [ -s failures.txt ] || [ -s build_errors.txt ] || grep -qE '^\[[^]]+\] exit [1-9]' check.log; then echo "failed tests or build errors, see the failures artifact"; exit 1; fi
 
   # the side without the fix against the branch: only tests that ran green with the fix count
