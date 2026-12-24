@@ -367,7 +367,8 @@ mod tests {
             // no ground and no shadow on it: only the model differs from the empty picture
             let look = Look { quality: crate::Quality::Off, ..Look::default() };
             let full = render_rgba(&scene, &cam, (w, h), &look).unwrap();
-            let none = render_rgba(&crate::Scene::new(vec![]), &cam, (w, h), &look).unwrap();
+            // the same view with every category hidden: the grid and the axes are in both
+            let none = render_rgba(&scene, &cam, (w, h), &Look { cats: Some([0.0; 16]), ..look }).unwrap();
             // model pixels of both pictures, and of either
             let agree = |pt: &PtCamera| {
                 let f = Frame::new(pt, w, h, 1, crate::pathtrace::Sky::uniform(1.0));
@@ -376,8 +377,8 @@ mod tests {
                     for x in 0..w {
                         let sx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
                         let sy = 1.0 - (y as f32 + 0.5) / h as f32 * 2.0;
-                        let d = (Vec3::from(f.fwd) + Vec3::from(f.right) * sx + Vec3::from(f.up) * sy).normalize();
-                        let traced = sc.closest(Vec3::from(f.eye), d, f32::INFINITY).is_some();
+                        let (o, d) = f.ray(sx, sy);
+                        let traced = sc.closest(o, d, f32::INFINITY).is_some();
                         let i = (y * w + x) as usize * 4;
                         let drawn = full.rgba[i..i + 3] != none.rgba[i..i + 3];
                         both += usize::from(traced && drawn);
@@ -392,7 +393,7 @@ mod tests {
             assert!(both * 100 > either * 80, "ortho {ortho}: {both} of {either} model pixels agree");
             let side = (right.target - right.eye).cross(right.up).normalize() * 0.5;
             let wrong = [
-                ("lens", PtCamera { fov_y: right.fov_y * 1.3, ..right }),
+                ("lens", PtCamera { fov_y: right.fov_y * 1.3, parallel: right.parallel * 1.3, ..right }),
                 ("aim", PtCamera { eye: right.eye + side, target: right.target + side, ..right }),
             ];
             for (name, pt) in wrong {

@@ -29,7 +29,7 @@ struct Frame {
     stride: u32,
     exposure: f32,
     nodes: u32,
-    _p0: u32,
+    parallel: u32,
     _p1: u32,
     sky: Sky,
 }
@@ -210,6 +210,10 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
     let sy = 1.0 - ((f32(y) + rnd()) / f32(f.height)) * 2.0;
     var o = f.eye;
     var d = normalize(f.fwd + f.right * sx + f.up * sy);
+    if (f.parallel != 0u) {
+        o = f.eye + f.right * sx + f.up * sy;
+        d = f.fwd;
+    }
     var thru = vec3<f32>(1.0);
     var l = vec3<f32>(0.0);
     let sky = f.sky;
