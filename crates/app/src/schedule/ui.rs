@@ -945,10 +945,7 @@ impl View {
             let c = &tb.cols[j];
             self.editing = Some(match c.edit {
                 Edit::Choice => Editing::Choice(ri, j),
-                _ => {
-                    let text = edit_text(&tb.rows[ri].vals[j], c.kind, u);
-                    Editing::Text(ri, j, crate::units::plain_digits(&text), true)
-                }
+                _ => Editing::Text(ri, j, cell_start_text(&tb.rows[ri].vals[j], c.kind, u), true),
             });
         }
         if let Some((ri, j, text)) = commit {
