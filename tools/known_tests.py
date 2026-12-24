@@ -164,6 +164,14 @@ def probe_apply(tree):
     open(p, "w", encoding="utf-8").write(s)
 
 
+def probe_wait(tree):
+    p = os.path.join(tree, "crates", "app", "tests", "e2e_ai_common", "mod.rs")
+    s = open(p, encoding="utf-8").read()
+    a = "pub const WAIT: Duration = Duration::from_secs(120);"
+    assert s.count(a) == 1
+    open(p, "w", encoding="utf-8").write(s.replace(a, a.replace("120", "900")))
+
+
 def probe_floors(tree):
     """The tower of one tree takes its storey count from PROBE_FLOORS."""
     p = os.path.join(tree, "crates", "app", "tests", "e2e_ai_project.rs")
@@ -188,10 +196,11 @@ def probe_times():
     subprocess.run(["git", "fetch", "origin", "fix/red211-follow-time5"], check=True)
     subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-mid", "f1218e30"], check=True)
     env_mid = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-mid-target"))
-    sides = [("v2.1.0", "../probe-base", env_base), ("325a0a49", "../probe-mid", env_mid), ("cand2", ".", dict(os.environ))]
+    sides = [("v2.1.0", "../probe-base", env_base), ("325a0a49", "../probe-mid", env_mid), ("new", ".", dict(os.environ))]
     for _, tree, _ in sides:
         probe_apply(tree)
         probe_floors(tree)
+        probe_wait(tree)
     base = ["cargo", "test", "--release", "-p", "ddc-app", "--locked", "--no-fail-fast"]
     tower = ["--test", "e2e_ai_project", "--", "--nocapture", "--exact",
              "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"]
@@ -208,7 +217,7 @@ def probe_times():
             rc = subprocess.run(base + ["--test", target, "--no-run"], cwd=cwd, env=env).returncode
             say(f"PROBE built {name} {target} exit {rc}")
     got = {}
-    for floors, args, rounds in ((40, tower, ROUNDS), (30, tower, 1), (60, tower, 1)):
+    for floors, args, rounds in ((40, tower, ROUNDS), (30, tower, 1)):
         label = f"tower{floors}"
         for i in range(rounds):
             for name, cwd, env in sides:
