@@ -19,6 +19,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
 
+### Assembly sheet
+
+- Notes stand beside the feature they name, clear of dimensions and each other; section letters no longer cover a dimension.
+- Text in a table no longer runs into the next column on screen.
+- A part its mates leave free is written on the sheet and no longer counted as something that does not fit; the sheet header counts warnings.
+
 ### Realistic view
 
 - Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
