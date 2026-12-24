@@ -1316,16 +1316,14 @@ fn a_five_millimetre_wall_is_queued_with_a_unit_warning() {
     assert!(reply.get("size_warnings").is_none(), "an old finding is not repeated: {reply}");
 }
 
-/// A door given in millimetres, a slab type a fifth of a millimetre thick and a proposed tiny
-/// wall each queue with the warning.
+/// A door given in millimetres is refused with the likely value; a slab type a fifth of a
+/// millimetre thick and a proposed tiny wall each queue with the warning.
 #[test]
 fn odd_openings_types_and_proposals_are_warned_about() {
     let mut r = Rig::new();
     let door = json!({"title": "Door", "cat": "door", "items": [{"wall": format!("wall:{}", r.wall), "along": 1.0, "width": 900}]});
     let (reply, is_error) = r.call("create_elements", door);
-    assert!(!is_error, "{reply}");
-    let said = reply["size_warnings"].to_string();
-    assert!(said.contains("900 m wide") && said.contains("did you mean 0.9 m"), "{said}");
+    assert!(is_error && reply.to_string().contains("did you mean 0.9 m"), "{reply}");
     let thin = json!({"title": "Slab type", "cat": "slab_type", "items": [{"name": "Thin", "thickness": 0.0002, "material": "concrete"}]});
     let (reply, _) = r.call("create_elements", thin);
     assert!(reply["size_warnings"].to_string().contains("slab type"), "{reply}");
