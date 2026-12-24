@@ -2023,8 +2023,14 @@ thread_local! {
 /// `height` is None under a profiled top, where the height depends on the place.
 fn outside_wall(wall: i64, opening: i64, o: &Opening, len: f64, height: Option<f64>) -> Error {
     let tall = height.map_or(String::new(), |h| format!(" and {h:.3} high"));
+    // no opening is 50 m: such a number was meant in millimetres
+    let unit: String = [("width", o.width), ("height", o.height)]
+        .iter()
+        .filter(|(_, v)| *v >= 50.0)
+        .map(|(n, v)| format!("; {n} {v} is in metres here: did you mean {} m?", v / 1000.0))
+        .collect();
     Error::Geom(format!(
-        "wall {wall} opening {opening}: outside wall bounds or non-positive size: it takes {:.3} to {:.3} m along and {:.3} to {:.3} m up; the wall is {len:.3} m long{tall}",
+        "wall {wall} opening {opening}: outside wall bounds or non-positive size: it takes {:.3} to {:.3} m along and {:.3} to {:.3} m up; the wall is {len:.3} m long{tall}{unit}",
         o.along,
         o.along + o.width,
         o.sill,
