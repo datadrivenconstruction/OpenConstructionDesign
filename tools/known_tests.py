@@ -154,6 +154,13 @@ def probe_apply(tree):
     s = s.replace(a, "    ddc_model::perf::enable(true);\n    let _ = ddc_model::perf::take();\n" + a
                   + "    for x in ddc_model::perf::take() {\n        eprintln!(\"PROBE write phase {} {:.0} ms x{}\", x.name, x.ms, x.calls);\n    }\n"
                   + "    ddc_model::perf::enable(false);\n")
+    for name in ("undo", "redo"):
+        a = f"    ed.{name}();\n    mem_note("
+        assert s.count(a) >= 1, a
+        s = s.replace(a, f"    ddc_model::perf::enable(true);\n    let _ = ddc_model::perf::take();\n    let at = Instant::now();\n    ed.{name}();\n"
+                      f"    eprintln!(\"PROBE write phase {name}.total {{}} ms x1\", at.elapsed().as_millis());\n"
+                      f"    for x in ddc_model::perf::take() {{\n        eprintln!(\"PROBE write phase {name}.{{}} {{:.0}} ms x{{}}\", x.name, x.ms, x.calls);\n    }}\n"
+                      "    ddc_model::perf::enable(false);\n    mem_note(", 1)
     open(p, "w", encoding="utf-8").write(s)
 
 
@@ -178,7 +185,10 @@ def probe_times():
     import time
     env_base = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target"))
     subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-base", "6e551e7f"], check=True)
-    sides = [("v2.1.0", "../probe-base", env_base), ("repair", ".", dict(os.environ))]
+    subprocess.run(["git", "fetch", "origin", "fix/red211-tower-phases-f29"], check=True)
+    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-mid", "0a32a869"], check=True)
+    env_mid = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-mid-target"))
+    sides = [("v2.1.0", "../probe-base", env_base), ("f29d1517", "../probe-mid", env_mid), ("fixed", ".", dict(os.environ))]
     for _, tree, _ in sides:
         probe_apply(tree)
         probe_floors(tree)
