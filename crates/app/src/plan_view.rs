@@ -1720,12 +1720,13 @@ impl PlanView {
             cursor_labels.push(Prio::Tool, Style::Dim(Plate::Temp), label);
         }
         // snap: glyph at the point and a label on a chip, over the draft
-        if hover.is_some() && (ed.tool_armed() || ed.opening_mode) {
+        let aiming = ed.tool_armed() || ed.opening_mode || self.b.busy(ed) || ed.sketch.is_some();
+        if hover.is_some() && aiming {
             for a in &ed.tool.snap_state.acquired {
                 overlay::guide_rays(&painter, to_s(a.p), ov);
             }
         }
-        if let (Some(sn), Some(_), true) = (ed.tool.snap(), hover, ed.tool_armed() || ed.opening_mode) {
+        if let (Some(sn), Some(_), true) = (ed.tool.snap(), hover, aiming) {
             if sn.kind.is_align() {
                 let src = ed.tool.align.sources(&ed.tool.last.pts, &sn, ed.tool.radius);
                 for q in src {
