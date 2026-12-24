@@ -1,0 +1,91 @@
+# How it works: what is behind each picture
+
+Released OpenConstructionDesign 2.1.0, 24.12.2026. Project: the built-in office sample
+(`ddc-app --ui-shot` step `sample-demo office`): 4 levels, rooms, doors, windows, structure, pipes, ducts.
+`ddc check` on the untouched project: 11 errors (9 beam/duct clashes, 2 open MEP systems), 35 warnings, 7 notes.
+
+## story/step-describe-office.webp
+Typed, NOT sent (no model ran for this picture). Level 2 plan with the permit drawing set, assistant panel open.
+Request: see "Pending steps" below.
+
+## agents/mcp.webp, mcp-dark.webp, mcp-sheet.webp, mcp-sheet-dark.webp
+Client: an outside command line coding agent with MCP support (client and model names: ask the coordinator),
+its built-in tools off, only the project's MCP server.
+Server: `ddc tool serve --project office.ddc --out office_mcp.ddc` (DDC_MCP_TOKEN set).
+Connection: MCP over HTTP, `http://127.0.0.1:PORT/mcp`, header `Authorization: Bearer TOKEN`.
+Request, verbatim:
+> You are connected to an office building project (4 levels, rooms, walls, doors, windows, structure, pipes and ducts) through the OpenConstructionDesign MCP server. Prepare the door package:
+> 1. Number the rooms level by level and mark every door and window.
+> 2. Set a 30 minute fire rating on the doors that open into the stair rooms.
+> 3. Create a door schedule (mark, level, room, width, height, fire rating) and put it on a new A3 sheet "A-10 Door schedule", with the Level 2 plan beside it.
+> 4. Run the checks and report in 5 lines what you changed. Work only through the MCP tools; do not ask questions.
+Time: 149 s from starting the client to its last word (133 s reported by the client). Not included:
+project load before, saving when the server stops. First try.
+80 tool calls, 12 refused (unknown tool names, image tools unavailable headless, wrong arguments).
+update_elements 23, edit_sheets 14, tag_elements 9, query_elements 4, build_state 3, add_param 3, get_element 3, others 21.
+`ddc check`: 11/35/7 before, 11/35/7 after. Client's own cost figure: 1.11 USD (subscription).
+Known: the sheet leaves its lower half empty; `ddc open --export pdf` prints this door table as "no data"
+while the application shows it filled (pictures are taken from the application).
+
+## agents/script.webp, script-dark.webp
+Client: the same agent and model, with file tools and `./ddc.exe` in a shell; no MCP.
+The prompt, verbatim (it includes Lua hints, so this is not a cold start):
+> office.ddc in this folder is a 4-level office building, footprint about 18 x 12 m, ground level at z=0. You have no MCP server, only the command line tool ./ddc.exe (run ./ddc.exe --help, ./ddc.exe run --help, ./ddc.exe info office.ddc) and files.
+> Task: add a steel entrance canopy on the facade that has the entrance door: columns on base plates with bolts, beams fixed to the columns, purlins and a roof deck with a slight fall, clear of the door swing. Write it as a Lua script canopy.lua, run it on the project with ./ddc.exe run office.ddc canopy.lua --out office_canopy.ddc, verify with ./ddc.exe check office_canopy.ddc and fix until your new parts cause no errors.
+> Lua notes (units metres): part("name", form, "steel #5a626a"); extrude(profile, vec3(x,y,z), vec3(x,y,z)); extrude({{x,y},..}, vec3(0,0,z0), vec3(0,0,z1)) extrudes a plan outline; profile.shs(b,t), profile.rect(w,h), profile.named("IPE 160"); member{from=,to=,profile="HEA 120",role="column"}; plate{outline={{x,y,z},..},thickness=0.015,material="S355"}; bolt{at=vec3,dir=vec3(0,0,1),grip=0.015,diameter=0.016}. Bodies must touch (no floating parts, no gaps under 1 mm).
+> Finish with 5 lines: what you built, how many script rounds, the check result.
+Time: 579 s from start to last word. First try. 38 command lines used ddc.exe; 4 script rounds;
+20 tool results were errors (2 of them commands outside the allowed list, the rest script/check/tool exits and one binary read).
+`ddc check`: 11/35/7 before, 11/61/7 after: no new error, 26 new `realism` warnings (canopy outside the building outline).
+Client's own cost figure: 0.86 USD (subscription).
+Known (the agent's own words): deck 5.2 mm only to pass the 5 mm rule, anchors barely enter the concrete,
+welds not modelled, nothing structurally sized.
+
+## Card text
+"Asked (shortened)" on the cards condenses the requests above; numbers and commands are from the run logs.
+
+## Pending steps (a) typed, (b) preview, (c) applied
+Not run: the application's cloud connection answered "Key limit exceeded (total limit), $15.00 of $15.00". Spent: 0 USD.
+Ready to run: `python C:/tmp/d2e/showcase/render_local.py C:/tmp/d2e/story212 s.txt` with APPDATA set to
+C:/tmp/d2e/story212/appdata (a copy of the profile list holding only the chosen entry; the key stays in the system store).
+Estimate, not measured: 0.3 to 1.5 USD per attempt at 2 / 10 USD per million tokens. Script:
+```
+size 1920x1080
+scale 1.25
+open office.ddc
+quiet
+drawing-set permit
+level Level 2
+run view.plan
+quiet
+key ctrl+J
+ai-ask just_do
+fit
+view 17.5,6.2,23
+frames 8
+type Level 2 offices have no air yet. Run a supply branch from the corridor duct into rooms 202, 203, 204 and 207, with two ceiling diffusers in each, then tag them and put an air terminal schedule on a new sheet.
+frames 8
+quiet
+shot step-describe.png
+key enter
+frames 10
+frames 40
+shot consent.png
+point 1094,581
+frames 4
+tap 1094,581
+frames 6
+frames 6
+ai-wait 800
+quiet
+shot step-preview.png
+ai-apply optional
+sleep 3000
+quiet
+frames 8
+shot step-apply.png
+save ../../office_ai.ddc
+open-sheet 9
+frames 8
+shot step-sheet.png
+```
