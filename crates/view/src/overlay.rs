@@ -195,6 +195,8 @@ struct Piece<'a> {
     place: Option<Mat4>,
     element: ElementId,
     cat: u8,
+    /// The group of a placement, and whether its mesh still stands in for the exact one.
+    shared: Option<(u64, bool)>,
 }
 
 impl Piece<'_> {
@@ -225,6 +227,7 @@ fn pieces(s: &Scene) -> BTreeMap<ElementId, Vec<Piece<'_>>> {
             place: None,
             element: mesh.element,
             cat: cat(i),
+            shared: None,
         });
     }
     for (g, group) in s.instanced.iter().enumerate() {
@@ -234,6 +237,7 @@ fn pieces(s: &Scene) -> BTreeMap<ElementId, Vec<Piece<'_>>> {
                 place: Some(i.m),
                 element: i.element,
                 cat: cat(s.meshes.len() + g),
+                shared: Some((group.key, group.approx > 0.0)),
             });
         }
     }
@@ -247,9 +251,15 @@ fn equal(a: &Arc<SceneMesh>, b: &Arc<SceneMesh>) -> bool {
 
 fn same(a: &[Piece<'_>], b: &[Piece<'_>]) -> bool {
     a.len() == b.len()
-        && a.iter()
-            .zip(b)
-            .all(|(a, b)| a.cat == b.cat && a.place == b.place && equal(a.mesh, b.mesh))
+        && a.iter().zip(b).all(|(a, b)| {
+            a.cat == b.cat && a.place == b.place && (equal(a.mesh, b.mesh) || refined(a, b))
+        })
+}
+
+/// One shared body at two detail levels: the window loads finer ones than the base was built
+/// with, and that is no edit.
+fn refined(a: &Piece<'_>, b: &Piece<'_>) -> bool {
+    matches!((a.shared, b.shared), (Some((k, x)), Some((l, y))) if k == l && x != y)
 }
 
 #[cfg(test)]
@@ -476,6 +486,31 @@ mod tests {
         assert_eq!(over.revision(), at, "nothing new, nothing redrawn");
         over.follow(&base, &base);
         assert!(over.is_empty(), "undone");
+    }
+
+    #[test]
+    fn a_finer_shared_body_is_no_edit() {
+        let placed = |approx: f32, z: f32| {
+            let group = Instanced {
+                key: 7,
+                proto: slab(0, 0.0, z),
+                inst: Arc::new(vec![Inst {
+                    m: Mat4::IDENTITY,
+                    element: 1,
+                }]),
+                local: Aabb::EMPTY,
+                lods: vec![],
+                approx,
+                screen: vec![],
+                own: false,
+            };
+            Scene::shared(vec![]).with_instanced(vec![group])
+        };
+        let mut over = Overlay::default();
+        over.follow(&placed(0.1, 0.0), &placed(0.0, 0.01));
+        assert!(over.is_empty());
+        over.follow(&placed(0.0, 0.0), &placed(0.0, 0.01));
+        assert!(over.owns(1), "a reshaped exact body is one");
     }
 
     #[test]
