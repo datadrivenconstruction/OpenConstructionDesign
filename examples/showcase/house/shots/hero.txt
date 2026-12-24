@@ -1,0 +1,20 @@
+# post crop=40,210,190,100 width=2330
+size 2560x1440
+open garden.ddc
+quiet
+run view.3d
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 4
+sky evening
+cam -10,-19,3.6 7.0,0.0,3.0
+render reset preset=final sun=225/20 softness=1.5 focal=34 vertical=on ao_strength=0.8 ao_radius=1.0 ssr=off auto=on ev=0.35
+shot hero.png
+cam 18,-17,3.6 7.5,0.0,2.9
+render reset preset=final sun=243/17 softness=1.5 focal=31 vertical=on ao_strength=0.8 ao_radius=1.0 ssr=off auto=on ev=0.35
+shot terrace.png
+sky noon
+cam 12.2,1.75,2.6 5.5,5.8,2.2
+render reset preset=final sun=205/28 focal=22 vertical=on auto=on ao_radius=1.2 ao_strength=0.8 ssr=off ev=0.5
+shot room.png

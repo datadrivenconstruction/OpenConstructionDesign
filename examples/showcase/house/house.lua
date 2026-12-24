@@ -3,10 +3,16 @@
 -- Hillside house: two storeys on a gentle slope. Concrete base, timber box above with a
 -- cantilever, flat gravel roof, glazed living room, terrace on joists, open stair.
 -- view = "house" (all), "section" (cut at section_y, looking north), "joint" (wall, window
--- head and roof edge, layer by layer), "detail" (the same joint as one flat slice).
+-- head and roof edge, layer by layer), "sill" (sill, frame profile and floor edge), "detail"
+-- (the roof joint as one flat slice), "plan".
+-- One run has a fixed operation budget, so the model is built in stages. All in one command:
+--   sh build.sh house house.ddc            (also: section, joint, sill, detail, plan)
+-- which is the same as, with the released ddc:
+--   ddc run --new house.lua --out house.ddc --allow-many --param stage=1
+--   ddc run house.ddc house.lua --out house2.ddc --allow-many --param stage=2   ... up to stage=6
 local view = param("view", "house")
 local section_y = param("section_y", "3.1 m", {min = "-0.5 m", max = "7 m"})
-local door_open = param("door_open", "1.1 m", {min = "0 m", max = "2.4 m"})
+local door_open = param("door_open", "2.3 m", {min = "0 m", max = "2.4 m"})
 local board = param("board", "95 mm", {min = "60 mm", max = "180 mm"})
 local gap = param("gap", "8 mm", {min = "3 mm", max = "20 mm"})
 
@@ -14,34 +20,47 @@ local X0, X1, Y0, Y1 = 1.0, 16.0, -0.8, 8.0 -- upper box, outer faces
 local UF, CLAD_LO, CLAD_HI = 3.2, 2.74, 6.56
 local flat = view == "detail" -- the slice laid flat: plan x = house y, plan y = height
 
+-- the house view stands one metre up, clear of the viewer's own ground plane at zero
+if view == "house" then
+  local up, raw_extrude, raw_sweep, raw_revolve = vec3(0, 0, 1.0), extrude, sweep, revolve_axis
+  extrude = function(p, a, b) return raw_extrude(p, a + up, b + up) end
+  revolve_axis = function(rz, a, b) return raw_revolve(rz, a + up, b + up) end
+end
+
 -- materials ----------------------------------------------------------------------------------
 local M = {
-  larch = "Larch cladding #9a6f4c", larch2 = "Larch cladding light #a67b56",
-  larch3 = "Larch cladding dark #8c6343", soffit = "Larch soffit #a57c58",
-  batten = "Timber batten #b49470", stud = "Softwood stud #cfae80",
-  oak = "Oak floor #b08b62", oak2 = "Oak floor light #bb976d", deck = "Larch decking #8f7058",
+  larch = "Paint silvered #a1998c", larch2 = "Paint silvered light #aba395",
+  larch3 = "Paint silvered dark #968e81", soffit = "Paint soffit #b3a590",
+  batten = "Paint pine batten #bc9c74", stud = "Paint softwood #d2b488",
+  oak = "Paint honey #b79e7b", oak2 = "Paint honey light #c1a988", deck = "Paint weathered #8b8175",
   conc = "Formed concrete #a9a59d", conc2 = "Formed concrete shade #9f9b93",
   core = "Concrete #b4b1aa", screed = "Screed #c2bdb2", stone = "Worktop stone #4a4845",
-  alu = "Dark aluminium #35312d", steel = "Steel #6d7276", inox = "Stainless steel #b9bcbd",
-  glass = "Glass #b7ccd1", gask = "EPDM gasket #1c1c1e", memb = "Breather membrane #3c4a57",
+  alu = "Coating dark #35312d", steel = "Coating galvanised #6d7276", inox = "Coating stainless #b9bcbd",
+  glass = "Glass pane #5a6a70", gask = "EPDM gasket #1c1c1e", memb = "Breather membrane #3c4a57",
   vb = "Vapour barrier #5f8a8b", roofm = "Roof membrane #2b2d30", wool = "Mineral wool #d9c27a",
-  pir = "PIR insulation #d8cfa6", fibre = "Wood fibre board #8d6b47", osb = "OSB #b8905a",
+  pir = "PIR insulation #d8cfa6", fibre = "Wood fibre board #8d6b47", osb = "Paint OSB #b5935f",
   gyp = "Gypsum board #e8e4dc", paint = "Painted lining #ece8e1", gravel = "Gravel #9d968a",
   pebble = "Pebble #b0a898", pebble2 = "Pebble dark #857e73", soil = "Soil #5e4a38",
-  grass = "Grass #6e7749", zinc = "Zinc flashing #7b8086", front = "Kitchen front #d8d3c8",
+  water = "Water #34525a", trunk = "Bark trunk #5b5048", frond1 = "Frond light #7d9157", frond2 = "Frond #62784a",
+  frond3 = "Frond shade #4c5f3b", reed = "Reed straw #b3a473", reed2 = "Reed sage #818c5f",
+  grass = "Paint lawn #5c6a3c", zinc = "Coating flashing #7b8086", front = "Kitchen front #d8d3c8",
   carcass = "Kitchen carcass #5b5650", fabric = "Linen fabric #c9bda9",
   fabric2 = "Chair cloth #8a7f70", rug = "Woven rug #b7a78f", lamp = "Amber shade #e9b26a",
-  white = "White ceramic #efedE8", black = "Black steel #222224", foam = "Sealing tape #34343a",
+  white = "White ceramic #efedE8", black = "Coating black #222224", foam = "Sealing tape #34343a",
+  alum = "Coating aluminium #aeb4ba", poly = "Paint polyamide #b8622f",
+  corten = "Paint weathering steel #8a5230", mulch = "Gravel mulch #8c857a", rock = "Stone rock #8f8b82",
+  rock2 = "Stone rock dark #7d7970", bark = "Paint bark #6b5341",
 }
 
 -- clipping -----------------------------------------------------------------------------------
 local clip = {x0 = -99, x1 = 99, y0 = -99, y1 = 99, z0 = -99, z1 = 99}
 if view == "section" then clip.y0 = section_y end
 if view == "plan" then clip.z0, clip.z1 = -0.06, 2.6 end -- the ground storey alone
-local joint = view == "joint" or view == "detail"
+local joint = view == "joint" or view == "detail" or view == "sill"
 if joint then
   clip = {x0 = 5.0, x1 = 5.9, y0 = -1.0, y1 = 0.45, z0 = 4.95, z1 = 6.75}
   if view == "detail" then clip.x0, clip.x1 = 5.4, 5.5 end
+  if view == "sill" then clip = {x0 = 5.0, x1 = 5.9, y0 = -1.0, y1 = 1.34, z0 = 2.6, z1 = 4.25} end
 end
 -- in the exploded joint each wall layer stops a step earlier than the one outside it
 local peel = {}
@@ -62,6 +81,7 @@ local function inside(x0, y0, z0, x1, y1, z1)
 end
 
 local function box(name, mat, x0, y0, z0, x1, y1, z1)
+  if view == "sill" and peel[name] then x1 = math.min(x1, peel[name]) end
   x0, y0, z0, x1, y1, z1 = inside(x0, y0, z0, x1, y1, z1)
   if not x0 then return end
   if flat then
@@ -110,6 +130,17 @@ end
 
 local function prism_z(name, mat, z0, z1, pts)
   if flat then return end
+  if view == "section" then
+    local q, deep = {}, false
+    for _, p in ipairs(pts) do
+      deep = deep or p[2] > clip.y0 + 0.02
+      local v, last = {p[1], math.max(p[2], clip.y0)}, q[#q]
+      if not last or math.abs(last[1] - v[1]) + math.abs(last[2] - v[2]) > 1e-3 then q[#q + 1] = v end
+    end
+    while #q > 1 and math.abs(q[1][1] - q[#q][1]) + math.abs(q[1][2] - q[#q][2]) <= 1e-3 do q[#q] = nil end
+    if not deep or #q < 3 then return end
+    pts = q
+  end
   if not seen(pts[1][1], pts[1][2], (z0 + z1) / 2) then return end
   part(name, extrude(profile.polygon(pts), vec3(0, 0, z0), vec3(0, 0, z1)), mat)
 end
@@ -211,7 +242,13 @@ local function timber_wall(key)
     local show = v <= peeled("board") + 1e-6
     if show then
       for _, r in ipairs(cut_rects(u, v, CLAD_LO, CLAD_HI, h)) do
-        wbox(s, key .. " board", tones[i % #tones + 1], r[1], r[2], 0, 0.022, r[3], r[4])
+        local cut = 3.3 + (i * 0.73) % 2.8 -- staggered board ends
+        if view ~= "joint" and view ~= "detail" and cut > r[3] + 0.3 and cut < r[4] - 0.3 then
+          wbox(s, key .. " board", tones[i % #tones + 1], r[1], r[2], 0, 0.022, r[3], cut - 0.002)
+          wbox(s, key .. " board", tones[(i + 2) % #tones + 1], r[1], r[2], 0, 0.022, cut + 0.002, r[4])
+        else
+          wbox(s, key .. " board", tones[i % #tones + 1], r[1], r[2], 0, 0.022, r[3], r[4])
+        end
         for _, z in ipairs(rows) do
           if z > r[3] + 0.04 and z < r[4] - 0.04 and r[2] - r[1] > 0.04 then
             local um = (r[1] + r[2]) / 2
@@ -316,21 +353,55 @@ local function window(key, o, parts_n)
     local za, zb = z0 + 0.012, z1 - 0.012
     -- frame: outer shell, thermal break, inner shell
     for _, k in ipairs({{0.15, 0.172, M.alu}, {0.172, 0.192, M.gask}, {0.192, 0.225, M.alu}}) do
-      b("frame head", k[3], a, c, k[1], k[2], zb - f, zb)
-      b("frame sill", k[3], a, c, k[1], k[2], za, za + f)
+      if not joint then
+        b("frame head", k[3], a, c, k[1], k[2], zb - f, zb)
+        b("frame sill", k[3], a, c, k[1], k[2], za, za + f)
+      end
       b("frame jamb", k[3], a, a + f, k[1], k[2], za + f, zb - f)
       b("frame jamb", k[3], c - f, c, k[1], k[2], za + f, zb - f)
     end
-    for _, d in ipairs({0.158, 0.180, 0.202}) do
-      b("glass pane", M.glass, a + f - 0.012, c - f + 0.012, d, d + 0.006, za + f - 0.012,
-        zb - f + 0.012)
+    -- in the joint views head and sill are true profiles: chambers, polyamide bars, rebate, bead
+    if joint then
+      local function member(zb0, up)
+        local function m(name, mat, d0, d1, h0, h1)
+          local p, q = zb0 + up * h0, zb0 + up * h1
+          b(name, mat, a, c, d0, d1, math.min(p, q), math.max(p, q))
+        end
+        local H, t = f - 0.012, 0.005
+        for _, sh in ipairs({{0.15, 0.172}, {0.192, 0.225}}) do
+          m("frame wall", M.alum, sh[1], sh[2], 0, t)
+          m("frame wall", M.alum, sh[1], sh[2], H - t, H)
+          m("frame wall", M.alum, sh[1], sh[1] + t, t, H - t)
+          m("frame wall", M.alum, sh[2] - t, sh[2], t, H - t)
+          m("frame web", M.alum, sh[1] + t, sh[2] - t, H * 0.46, H * 0.46 + t)
+        end
+        for _, z in ipairs({0.009, 0.033}) do m("polyamide bar", M.poly, 0.172, 0.192, z, z + 0.006) end
+        m("thermal break foam", M.pir, 0.172, 0.192, 0.015, 0.033)
+        m("glazing lip", M.alum, 0.15, 0.153, H, f)
+        m("outer gasket", M.gask, 0.153, 0.158, H + 0.002, f)
+        m("glazing bead", M.alum, 0.213, 0.225, H, f)
+        m("inner gasket", M.gask, 0.208, 0.213, H, f)
+        m("setting block", M.poly, 0.158, 0.208, H, H + 0.005)
+        for _, d in ipairs({0.164, 0.186}) do
+          m("spacer bar", M.inox, d, d + 0.016, H + 0.012, H + 0.019)
+          m("butyl seal", M.gask, d, d + 0.016, H + 0.005, H + 0.012)
+        end
+      end
+      member(za, 1)
+      member(zb, -1)
     end
-    for _, d in ipairs({0.164, 0.186}) do
+    for _, d in ipairs(view == "house" and {0.180} or {0.158, 0.180, 0.202}) do
+      b("glass pane", M.glass, a + f - 0.012, c - f + 0.012, d, d + 0.006, za + f - (joint and 0.007 or 0.012),
+        zb - f + (joint and 0.007 or 0.012))
+    end
+    for _, d in ipairs(joint and {} or {0.164, 0.186}) do
       b("glazing spacer", M.gask, a + f - 0.012, c - f + 0.012, d, d + 0.016, zb - f, zb - f + 0.012)
       b("glazing spacer", M.gask, a + f - 0.012, c - f + 0.012, d, d + 0.016, za + f - 0.012, za + f)
     end
-    b("glazing gasket", M.gask, a + f, c - f, 0.146, 0.158, zb - f - 0.008, zb - f)
-    b("glazing gasket", M.gask, a + f, c - f, 0.146, 0.158, za + f, za + f + 0.008)
+    if not joint then
+      b("glazing gasket", M.gask, a + f, c - f, 0.146, 0.158, zb - f - 0.008, zb - f)
+      b("glazing gasket", M.gask, a + f, c - f, 0.146, 0.158, za + f, za + f + 0.008)
+    end
     b("fixing bracket", M.steel, (a + c) / 2 - 0.04, (a + c) / 2 + 0.04, 0.225, 0.262, zb, zb + 0.005)
     b("fixing bracket", M.steel, (a + c) / 2 - 0.04, (a + c) / 2 + 0.04, 0.225, 0.230,
       zb - 0.05, zb)
@@ -339,6 +410,12 @@ local function window(key, o, parts_n)
   b("sealing tape", M.foam, u0, u1, 0.15, 0.225, z0 + 0.004, z0 + 0.012)
   b("inner lining head", M.paint, u0, u1, 0.225, 0.332, z1 - 0.012, z1 + 0.006)
   b("window board", M.oak, u0, u1, 0.225, 0.36, z0 - 0.008, z0 + 0.018)
+  local um = u0 + (u1 - u0) * 0.17
+  while um < u1 - 0.2 do
+    b("sill packer", M.black, um, um + 0.08, 0.152, 0.22, z0 + 0.004, z0 + 0.012)
+    b("sill anchor strap", M.steel, um + 0.1, um + 0.14, 0.225, 0.262, z0 - 0.013, z0 - 0.008)
+    um = um + (u1 - u0) / 5
+  end
   -- head flashing: up behind the membrane, out with a fall, down to a drip
   local function flash(name, pts)
     if key == "S" or key == "N" then
@@ -371,6 +448,10 @@ end
 -- floor of the upper storey: steel beams, joists, deck, soffit ------------------------------
 local stair = {x0 = 1.5, x1 = 6.0, y0 = 6.6, y1 = 7.68}
 local function upper_floor()
+  -- slab edge: rim joist, edge insulation in the wall plane, airtight tape up the joint
+  box("rim joist 60x250", M.stud, X0 + 0.332, Y0 + 0.272, 2.83, X1 - 0.332, Y0 + 0.332, 3.08)
+  box("slab edge insulation", M.wool, X0 + 0.332, Y0 + 0.094, 2.83, X1 - 0.332, Y0 + 0.272, 3.08)
+  box("airtight tape", M.foam, X0 + 0.332, Y0 + 0.332, 3.082, X1 - 0.332, Y0 + 0.34, 3.18)
   for _, y in ipairs({1.2, 4.5, 7.8}) do
     local x0, x1 = 1.35, 15.66
     for _, p in ipairs({{y - 0.11, y + 0.11, 2.83, 2.846}, {y - 0.006, y + 0.006, 2.846, 3.044},
@@ -610,7 +691,7 @@ local function leaf(name, a, c, y, z0, z1)
     box(name .. " stile", k[3], a, k[1], z0 + 0.075, a + f, k[2], z1 - f)
     box(name .. " stile", k[3], c - f, k[1], z0 + 0.075, c, k[2], z1 - f)
   end
-  for _, d in ipairs({0.012, 0.042}) do
+  for _, d in ipairs(view == "house" and {0.027} or {0.012, 0.042}) do
     box(name .. " glass", M.glass, a + f - 0.01, y + d, z0 + 0.065, c - f + 0.01, y + d + 0.006, z1 - f + 0.01)
   end
   rod(name .. " handle", M.inox, vec3(c - 0.03, y - 0.045, 0.85), vec3(c - 0.03, y - 0.045, 1.25), 0.012)
@@ -645,7 +726,7 @@ local function sliding_doors()
     end
     box("east frame stile", M.alu, 12.8, p[1], 0.06, 12.88, p[1] + 0.05, 2.68)
     box("east frame stile", M.alu, 12.8, p[2] - 0.05, 0.06, 12.88, p[2], 2.68)
-    for _, x in ipairs({12.815, 12.855}) do
+    for _, x in ipairs(view == "house" and {12.835} or {12.815, 12.855}) do
       box("east glass", M.glass, x, p[1] + 0.04, 0.05, x + 0.006, p[2] - 0.04, 2.69)
     end
   end
@@ -680,26 +761,6 @@ local function terrace()
   box("deck fascia", M.deck, x0, y0 - 0.025, -0.24, x1, y0 - 0.003, -0.027)
   box("deck fascia side", M.deck, x1 + 0.003, y0 - 0.025, -0.24, x1 + 0.025, y1, -0.027)
   box("gravel bed", M.gravel, x0 - 0.3, y0 - 0.45, -0.46, x1 + 0.4, 1.3, -0.36)
-  -- stepping slabs to the entrance
-  for i = 0, 5 do
-    box("stepping slab", M.core, 0.75, -0.75 - i * 0.72, -0.2 - i * 0.03, 2.05, -0.15 - i * 0.72, -0.05 - i * 0.03)
-  end
-end
-
--- the slope: rises to the north, flat terraces under the house ------------------------------
-local function ground()
-  local function strip(x0, x1, pts)
-    prism_x("ground", M.grass, x0, x1, pts)
-  end
-  local low = -1.2
-  strip(-22, -0.35, {{-22, low}, {26, low}, {26, low + 0.02}, {14, 1.5}, {8, 1.15}, {0, -0.1}, {-6, -0.42}, {-18, -0.7}})
-  strip(14.65, 36, {{-22, low}, {26, low}, {26, low + 0.02}, {14, 1.5}, {8, 0.9}, {0, -0.32}, {-6, -0.5}, {-18, -0.7}})
-  strip(-0.35, 14.65, {{-22, low}, {-4.05, low}, {-4.05, -0.45}, {-18, -0.7}})
-  strip(-0.35, 14.65, {{8.45, low}, {26, low}, {26, low + 0.02}, {14, 1.55}, {8.45, 1.15}})
-  strip(-0.35, 14.65, {{-4.05, low}, {8.45, low}, {8.45, -0.47}, {-4.05, -0.47}})
-  box("gravel margin", M.gravel, -0.35, -0.6, -0.47, 2.7, 8.45, -0.34)
-  box("gravel margin north", M.gravel, 2.7, 8.0, -0.47, 14.65, 8.45, -0.34)
-  box("gravel margin east", M.gravel, 13.0, 1.3, -0.47, 14.65, 8.0, -0.36)
 end
 
 -- open stair: oak treads on a steel spine, frameless glass held by clamps --------------------
@@ -784,7 +845,7 @@ local function kitchen()
   box("tap lever", M.inox, 7.765, 7.585, 1.0, 7.84, 7.61, 1.012)
   box("hob glass", M.black, 9.3, y + 0.08, top, 10.1, y + 0.56, top + 0.006)
   for _, c in ipairs({{9.5, y + 0.2}, {9.9, y + 0.2}, {9.5, y + 0.44}, {9.9, y + 0.44}}) do
-    rod("hob ring", M.steel, vec3(c[1], c[2], top + 0.002), vec3(c[1], c[2], top + 0.007), 0.09, 0.085)
+    rod("hob ring", M.steel, vec3(c[1], c[2], top + 0.002), vec3(c[1], c[2], top + 0.008), 0.09, 0.085)
   end
   box("splashback", M.stone, 6.48, 7.68, top, 10.72, 7.7, 1.5)
   box("open shelf", M.oak, 6.5, 7.45, 1.78, 9.0, 7.7, 1.81)
@@ -888,6 +949,32 @@ local function living()
   rod("floor lamp foot", M.black, vec3(3.3, 4.9, 0), vec3(3.3, 4.9, 0.025), 0.14)
   rod("floor lamp stem", M.black, vec3(3.3, 4.9, 0.025), vec3(3.3, 4.9, 1.55), 0.011)
   rod("floor lamp shade", M.lamp, vec3(3.3, 4.9, 1.45), vec3(3.3, 4.9, 1.75), 0.17, 0.165)
+  -- oak bookcase with books and two framed pieces on the west wall
+  for _, y in ipairs({2.0, 2.9, 3.8, 4.7}) do box("bookcase upright", M.oak, 0.3, y, 0, 0.62, y + 0.03, 2.2) end
+  local shades = {M.fabric2, M.front, M.stone, M.larch3, M.fabric, M.carcass}
+  for level = 0, 5 do
+    local z = 0.06 + level * 0.42
+    box("bookcase shelf", M.oak, 0.3, 2.03, z, 0.62, 2.9, z + 0.025)
+    box("bookcase shelf", M.oak, 0.3, 2.93, z, 0.62, 3.8, z + 0.025)
+    box("bookcase shelf", M.oak, 0.3, 3.83, z, 0.62, 4.7, z + 0.025)
+    if level < 5 then
+      local y, n = 2.08, level * 3
+      while y < 4.6 do
+        local t = 0.028 + (n % 4) * 0.008
+        local h = 0.22 + ((n * 7) % 5) * 0.022
+        local clear = y + t < 2.88 or (y > 2.95 and y + t < 3.78) or y > 3.85
+        if clear and (n % 11) < 8 then
+          box("book spine", shades[n % #shades + 1], 0.36, y, z + 0.025, 0.56, y + t - 0.003, z + 0.025 + h)
+        end
+        y, n = y + t, n + 1
+      end
+    end
+  end
+  for _, f in ipairs({{5.15, 5.95, 0.95, 2.0}, {6.1, 6.6, 1.3, 1.95}}) do
+    box("picture frame", M.black, 0.3, f[1], f[3], 0.325, f[2], f[4])
+    box("picture mount", M.white, 0.325, f[1] + 0.03, f[3] + 0.03, 0.331, f[2] - 0.03, f[4] - 0.03)
+    box("picture print", M.fabric2, 0.331, f[1] + 0.12, f[3] + 0.14, 0.337, f[2] - 0.12, f[4] - 0.14)
+  end
   -- sideboard on the east wall
   box("sideboard", M.larch3, 12.25, 4.9, 0.14, 12.7, 6.7, 0.66)
   for i = 0, 2 do
@@ -916,13 +1003,371 @@ local function upstairs()
     bar_handle(6.9 + i * 0.6, 6.92 + i * 0.6, 4.0, 4.3)
   end
   box("wardrobe carcass", M.carcass, 6.4, 4.02, 3.2, 8.8, 4.6, 5.62)
+  if view == "house" then -- linen curtains behind the upper windows
+    for _, c in ipairs({{3.3, 4.2}, {7.4, 8.3}, {10.5, 11.6}, {14.0, 15.1}}) do
+      local x = c[1]
+      while x < c[2] do
+        local yy = Y0 + 0.5 + 0.04 * math.sin(x * 41)
+        rod("curtain fold", M.fabric, vec3(x, yy, 3.21), vec3(x, yy, 5.72), 0.043)
+        x = x + 0.072
+      end
+      box("curtain track", M.alu, c[1] - 0.05, Y0 + 0.45, 5.73, c[2] + 0.05, Y0 + 0.55, 5.76)
+    end
+  end
 end
 
 -- assembly ------------------------------------------------------------------------------------
 -- stage 1..4 builds one share of the house, so each run stays inside the script limits
-local stage = param("stage", 0, {min = 0, max = 4})
+-- garden: soft slope, walls, paving, water, planting and the facade fittings ------------------
+local seed = 7
+local function rnd(a, b)
+  seed = (seed * 16807) % 2147483647
+  return a + (b - a) * (seed / 2147483647)
+end
+local slope = {{-200, -0.9}, {-40, -0.85}, {-18, -0.68}, {-10, -0.56}, {-5, -0.47}, {-2, -0.38}, {1, -0.2}, {4, 0.15},
+  {7, 0.62}, {10, 1.02}, {14, 1.36}, {20, 1.52}, {40, 1.6}, {200, 1.7}}
+local function height(y)
+  for i = 2, #slope do
+    local a, b = slope[i - 1], slope[i]
+    if y <= b[1] then return a[2] + (b[2] - a[2]) * (y - a[1]) / (b[1] - a[1]) end
+  end
+  return slope[#slope][2]
+end
+local function profile_between(y0, y1)
+  local pts = {{y0, -1.3}, {y1, -1.3}, {y1, height(y1)}}
+  for i = #slope, 1, -1 do
+    local p = slope[i]
+    if p[1] > y0 and p[1] < y1 then pts[#pts + 1] = {p[1], p[2]} end
+  end
+  pts[#pts + 1] = {y0, height(y0)}
+  return pts
+end
+
+local function ground()
+  local turf = M.grass
+  prism_x("ground", turf, -220, -0.55, profile_between(-200, 200))
+  prism_x("ground", turf, 14.85, 240, profile_between(-200, 200))
+  prism_x("ground", turf, -0.55, 14.85, profile_between(-200, -5))
+  prism_x("ground", turf, -0.55, 14.85, profile_between(8.65, 200))
+  box("ground", M.soil, -0.55, -5, -1.3, 14.85, 8.65, -0.47)
+  box("gravel margin", M.gravel, -0.35, 0.02, -0.47, 2.7, 8.45, -0.42)
+  box("gravel margin north", M.gravel, 2.7, 8.0, -0.47, 14.65, 8.45, -0.42)
+  box("gravel margin east", M.gravel, 13.0, 1.3, -0.47, 14.65, 8.0, -0.42)
+  -- retaining walls in formed concrete, stepping with the slope
+  for _, x in ipairs({-0.55, 14.65}) do
+    local y = -3.0
+    while y < 8.6 do
+      local y1 = math.min(y + 1.45, 8.65)
+      local top = math.max(height(y1) + 0.12, -0.3)
+      box("retaining wall", M.conc, x, y + 0.006, -0.9, x + 0.2, y1 - 0.006, top)
+      box("retaining wall cap", M.core, x - 0.02, y + 0.006, top, x + 0.22, y1 - 0.006, top + 0.06)
+      y = y1
+    end
+  end
+  local x = -0.35
+  while x < 14.65 do
+    local x1 = math.min(x + 1.5, 14.65)
+    box("retaining wall", M.conc, x + 0.006, 8.45, -0.9, x1 - 0.006, 8.65, height(8.65) + 0.14)
+    box("retaining wall cap", M.core, x + 0.006, 8.43, height(8.65) + 0.14, x1 - 0.006, 8.67, height(8.65) + 0.2)
+    x = x1
+  end
+end
+
+local function paving()
+  -- entrance forecourt and a gravel band in front of the terrace
+  for i = 0, 5 do
+    local x = -0.35 + i * 0.55
+    local y = -5.0 + (i % 2) * 0.3
+    while y < -0.15 do
+      box("forecourt paver", (i + math.floor(y * 3)) % 3 == 0 and M.core or M.screed, x, y, -0.47,
+        x + 0.542, math.min(y + 0.9, -0.04) - 0.008, -0.415)
+      y = y + 0.9
+    end
+  end
+  box("gravel band", M.gravel, 3.0, -4.9, -0.47, 14.6, -3.65, -0.43)
+  for i = 1, 260 do
+    local px, py = rnd(3.05, 14.55), rnd(-4.85, -3.7)
+    rod("pebble", i % 2 == 0 and M.pebble or M.pebble2, vec3(px, py, -0.43), vec3(px, py, -0.412), rnd(0.02, 0.045))
+  end
+  -- steps off the deck
+  for i = 1, 2 do
+    box("deck step", M.deck, 8.0, -3.6 - i * 0.34, -0.027 - i * 0.14 - 0.04, 11.6, -3.6 - (i - 1) * 0.34 - 0.012,
+      -0.027 - i * 0.14)
+    box("deck step carrier", M.black, 8.05, -3.6 - i * 0.34 + 0.02, -0.47, 11.55, -3.6 - i * 0.34 + 0.07,
+      -0.067 - i * 0.14)
+  end
+  -- reflecting water strip with a stone rim
+  local x0, x1, y0, y1 = 4.0, 13.6, -6.3, -5.05
+  box("water", M.water, x0 + 0.14, y0 + 0.14, -0.47, x1 - 0.14, y1 - 0.14, -0.415)
+  box("water rim", M.stone, x0, y0, -0.47, x1, y0 + 0.14, -0.37)
+  box("water rim", M.stone, x0, y1 - 0.14, -0.47, x1, y1, -0.37)
+  box("water rim", M.stone, x0, y0 + 0.14, -0.47, x0 + 0.14, y1 - 0.14, -0.37)
+  box("water rim", M.stone, x1 - 0.14, y0 + 0.14, -0.47, x1, y1 - 0.14, -0.37)
+end
+
+local function tuft(x, y, z, h, n, mat)
+  if view == "section" and y < section_y then return end
+  for _ = 1, n do
+    local a, r = rnd(0, 6.283), rnd(0.02, 0.14)
+    local base = vec3(x + r * math.cos(a), y + r * math.sin(a), z)
+    local out = rnd(0.08, 0.4) * h
+    local tip = base + vec3(out * math.cos(a), out * math.sin(a), h * rnd(0.6, 1.1))
+    part("grass blade", extrude(profile.rect(0.012, 0.005), base, tip), mat)
+  end
+end
+
+local function curtains()
+  for _, c in ipairs({{3.1, 4.0}, {11.6, 12.65}}) do
+    local x = c[1]
+    while x < c[2] do
+      rod("curtain fold", M.fabric, vec3(x, 1.45 + 0.05 * math.sin(x * 37), 0.02), vec3(x, 1.45 + 0.05 * math.sin(x * 37), 2.68), 0.045)
+      x = x + 0.075
+    end
+    box("curtain track", M.alu, c[1] - 0.05, 1.42, 2.69, c[2] + 0.05, 1.48, 2.72)
+  end
+  for i = 0, 7 do
+    box("stepping stone", M.core, 2.3 - i * 0.05, -5.5 - i * 0.75, -0.47, 3.4 - i * 0.05, -4.95 - i * 0.75, height(-5.2 - i * 0.75) + 0.04)
+  end
+end
+
+local function planting()
+  -- grasses in bands: south of the water, beside the forecourt, along the walls
+  for i = 0, 27 do
+    tuft(3.9 + i * 0.36 + rnd(-0.1, 0.1), -6.75 + rnd(-0.3, 0.2), -0.52, rnd(0.35, 0.6), 24,
+      i % 3 == 0 and M.reed or M.reed2)
+  end
+  for i = 0, 16 do
+    local y = -6.0 + i * 0.4
+    tuft(-1.1 + rnd(-0.3, 0.3), y, height(y) - 0.04, rnd(0.4, 0.75), 24, i % 4 == 0 and M.reed or M.reed2)
+    tuft(15.5 + rnd(-0.3, 0.5), y + 0.2, height(y + 0.2) - 0.04, rnd(0.4, 0.8), 24, i % 3 == 0 and M.reed or M.reed2)
+  end
+  -- planters on the deck
+  for _, p in ipairs({{13.1, -3.3}, {3.45, -3.3}}) do
+    box("planter", M.alu, p[1], p[2], -0.027, p[1] + 0.9, p[2] + 0.45, 0.42)
+    box("planter soil", M.soil, p[1] + 0.03, p[2] + 0.03, 0.42, p[1] + 0.87, p[2] + 0.42, 0.43)
+    for i = 0, 2 do tuft(p[1] + 0.2 + i * 0.25, p[2] + 0.22, 0.43, 0.5, 28, M.reed) end
+  end
+end
+
+local function fittings()
+  -- loggia screen: larch slats in steel shoes, west end of the terrace
+  local function slat(x, y)
+    box("screen slat", M.larch2, x, y, 0.02, x + 0.045, y + 0.07, 2.73)
+    box("screen shoe", M.black, x - 0.004, y - 0.004, -0.027, x + 0.049, y + 0.074, 0.02)
+  end
+  for i = 0, 13 do slat(3.06, -0.74 + i * 0.13) end
+  for i = 1, 9 do slat(3.06 + i * 0.13, -0.74) end
+  -- deep window surrounds in folded aluminium
+  for _, o in ipairs({holes.S[1], holes.S[2]}) do
+    local u0, u1, z0, z1 = o[1], o[2], o[3], o[4]
+    box("surround head", M.alu, u0 - 0.04, Y0 - 0.3, z1, u1 + 0.04, Y0 - 0.03, z1 + 0.03)
+    box("surround sill", M.alu, u0 - 0.04, Y0 - 0.3, z0 - 0.03, u1 + 0.04, Y0 - 0.03, z0)
+    box("surround jamb", M.alu, u0 - 0.04, Y0 - 0.3, z0, u0 - 0.008, Y0 - 0.03, z1)
+    box("surround jamb", M.alu, u1 + 0.008, Y0 - 0.3, z0, u1 + 0.04, Y0 - 0.03, z1)
+  end
+  -- sliding sun screen of vertical slats on a track, west bedroom window
+  box("screen track", M.alu, 2.9, Y0 - 0.38, 5.56, 9.0, Y0 - 0.34, 5.62)
+  box("screen track guide", M.alu, 2.9, Y0 - 0.38, 3.8, 9.0, Y0 - 0.34, 3.84)
+  for _, x in ipairs({3.0, 5.9, 8.8}) do
+    box("track bracket", M.steel, x, Y0 - 0.38, 5.62, x + 0.05, Y0 - 0.02, 5.628)
+    box("track bracket", M.steel, x, Y0 - 0.38, 3.792, x + 0.05, Y0 - 0.02, 3.8)
+  end
+  for i = 0, 17 do
+    box("shutter slat", M.larch2, 3.0 + i * 0.105, Y0 - 0.385, 3.84, 3.06 + i * 0.105, Y0 - 0.335, 5.56)
+  end
+  -- stove flue with storm collar and cap, roof light
+  rod("flue", M.inox, vec3(13.6, 5.2, 6.3), vec3(13.6, 5.2, 7.75), 0.14, 0.12)
+  rod("flue collar", M.zinc, vec3(13.6, 5.2, 6.6), vec3(13.6, 5.2, 6.68), 0.2, 0.14)
+  rod("flue cap", M.zinc, vec3(13.6, 5.2, 7.82), vec3(13.6, 5.2, 7.85), 0.24)
+  for _, dx in ipairs({-0.13, 0.13}) do rod("cap stay", M.inox, vec3(13.6 + dx, 5.2, 7.7), vec3(13.6 + dx, 5.2, 7.82), 0.008) end
+  -- downpipe with brackets and shoe at the east corner
+  local px, py = X1 - 0.25, Y0 - 0.07
+  rod("downpipe", M.zinc, vec3(px, py, 2.6), vec3(px, py, 6.45), 0.04, 0.036)
+  for _, z in ipairs({2.9, 4.6, 6.3}) do
+    rod("pipe clip", M.steel, vec3(px, py, z), vec3(px, py, z + 0.035), 0.048, 0.04)
+    box("pipe bracket", M.steel, px - 0.008, py + 0.048, z, px + 0.008, Y0, z + 0.02)
+  end
+  -- entrance: canopy on two ties, wall light, house number
+  box("entrance canopy", M.alu, 0.55, -0.85, 2.5, 2.25, -0.03, 2.56)
+  for _, x in ipairs({0.62, 2.18}) do rod("canopy tie", M.inox, vec3(x, -0.8, 2.56), vec3(x, -0.03, 2.95), 0.008) end
+  box("wall light body", M.alu, 2.28, -0.07, 1.75, 2.38, -0.014, 2.05)
+  box("wall light lens", M.lamp, 2.29, -0.074, 1.76, 2.37, -0.07, 1.86)
+  box("number plate", M.alu, 0.35, -0.02, 1.55, 0.65, -0.012, 1.8)
+  for _, b in ipairs({{0.43, 1.73, 0.57, 1.75}, {0.55, 1.67, 0.57, 1.73}, {0.52, 1.6, 0.54, 1.67}}) do
+    box("house number", M.inox, b[1], -0.028, b[2], b[3], -0.02, b[4])
+  end
+  -- outdoor table and a second chair
+  box("terrace table top", M.deck, 10.2, -2.6, 0.7, 11.9, -1.8, 0.74)
+  for _, p in ipairs({{10.27, -2.53}, {11.79, -2.53}, {10.27, -1.91}, {11.79, -1.91}}) do
+    box("table leg", M.black, p[1], p[2], -0.027, p[1] + 0.04, p[2] + 0.04, 0.7)
+  end
+  chair(10.6, -2.75, 1)
+  chair(11.45, -1.55, -1)
+end
+
+-- garden rooms: paths, beds, seat wall, fire bowl, firewood, lounge furniture ------------------
+-- a flat piece laid on the slope, split where the slope breaks
+local function laid(name, mat, x0, x1, y0, y1, lo, hi)
+  local cuts = {y0}
+  for _, p in ipairs(slope) do
+    if p[1] > y0 and p[1] < y1 then cuts[#cuts + 1] = p[1] end
+  end
+  cuts[#cuts + 1] = y1
+  for i = 2, #cuts do
+    local a, b = cuts[i - 1], cuts[i]
+    if b - a > 0.02 then
+      prism_x(name, mat, x0, x1, {{a, height(a) + lo}, {b, height(b) + lo}, {b, height(b) + hi}, {a, height(a) + hi}})
+    end
+  end
+end
+
+local function stone_block(name, mat, x, y, z, w, d, h, jag)
+  local function j() return rnd(-jag, jag) end
+  prism_z(name, mat, z, z + h, {{x + j(), y + j()}, {x + w * 0.5, y - jag * rnd(0, 1)}, {x + w + j(), y + j()},
+    {x + w + jag * rnd(0, 1), y + d * 0.5}, {x + w + j(), y + d + j()}, {x + w * 0.45, y + d + jag * rnd(0, 1)},
+    {x + j(), y + d + j()}, {x - jag * rnd(0, 1), y + d * 0.5}})
+end
+
+local function walk()
+  -- stone setts across the foreground, each one its own piece
+  for row = 0, 5 do
+    local x = -7.0 + (row % 2) * 0.17
+    while x < 21.0 do
+      local w = rnd(0.24, 0.42)
+      local y = -8.9 + row * 0.2
+      laid("path sett", row % 3 == 0 and M.conc2 or M.core, x, x + w - 0.014, y, y + 0.186, 0, rnd(0.028, 0.038))
+      x = x + w
+    end
+  end
+  -- weathering-steel edging on both sides of the walk and of the front bed
+  for _, y in ipairs({-8.93, -7.69, -11.6}) do
+    local x = -7.0
+    while x < 21.0 do
+      laid("steel edging", M.corten, x, x + 2.0 - 0.008, y, y + 0.012, -0.02, 0.09)
+      x = x + 2.0
+    end
+  end
+  -- front bed: bark mulch with loose pebbles and a few boulders
+  for i = 0, 13 do laid("bed mulch", M.mulch, -7.0 + i * 2.0, -5.0 + i * 2.0, -11.588, -8.93, 0, 0.02) end
+  for _ = 1, 420 do
+    local x, y, r = rnd(-6.9, 20.9), rnd(-11.45, -9.05), rnd(0.015, 0.04)
+    rod("pebble", M.pebble, vec3(x, y, height(y) + 0.02), vec3(x, y, height(y) + 0.02 + r * 0.7), r)
+  end
+  for _, b in ipairs({{-4.2, -10.6, 0.8}, {-3.3, -10.1, 0.45}, {7.6, -10.9, 0.6}, {17.4, -10.0, 0.9}, {18.4, -10.7, 0.5}}) do
+    local x, y, k = b[1], b[2], b[3]
+    stone_block("boulder", M.rock, x, y, height(y) - 0.04, k, k * 0.75, k * 0.34, k * 0.1)
+    stone_block("boulder top", M.rock, x + k * 0.14, y + k * 0.1, height(y) - 0.04 + k * 0.34, k * 0.68, k * 0.5, k * 0.18, k * 0.09)
+  end
+  -- bollard lights: post, gap with the lens, cap
+  for i = 0, 6 do
+    local x, y = -5.6 + i * 4.1, -7.55
+    local z = height(y) - 0.03
+    rod("bollard post", M.alu, vec3(x, y, z), vec3(x, y, z + 0.5), 0.05)
+    rod("bollard lens", M.lamp, vec3(x, y, z + 0.5), vec3(x, y, z + 0.57), 0.04)
+    rod("bollard cap", M.alu, vec3(x, y, z + 0.57), vec3(x, y, z + 0.595), 0.065)
+  end
+end
+
+local function seat_places()
+  -- dry stone seat wall with a plank seat, east of the terrace
+  for course = 0, 2 do
+    local y = -6.2 + (course % 2) * 0.1
+    while y < -1.4 do
+      local d = math.min(rnd(0.22, 0.5), -1.2 - y)
+      stone_block("seat wall stone", course % 2 == 0 and M.rock or M.rock2, 15.9, y, height(y + d / 2) - 0.03 + course * 0.135,
+        rnd(0.36, 0.42), d - 0.02, 0.135, 0.012)
+      y = y + d
+    end
+  end
+  for i = 0, 3 do
+    laid("seat plank", M.oak, 15.9 + i * 0.105, 15.995 + i * 0.105, -6.2, -1.2, 0.375, 0.42)
+  end
+  -- fire bowl on a gravel circle, with three log stools
+  local fx, fy = 18.3, -4.0
+  local z = height(fy)
+  rod("fire court", M.gravel, vec3(fx, fy, z - 0.2), vec3(fx, fy, z + 0.03), 1.5)
+  rod("fire bowl foot", M.corten, vec3(fx, fy, z + 0.03), vec3(fx, fy, z + 0.14), 0.18)
+  rod("fire bowl", M.corten, vec3(fx, fy, z + 0.14), vec3(fx, fy, z + 0.34), 0.45, 0.42)
+  rod("fire bowl floor", M.corten, vec3(fx, fy, z + 0.14), vec3(fx, fy, z + 0.17), 0.42)
+  for i = 0, 4 do
+    local a = i * math.pi / 5
+    local d = vec3(math.cos(a) * 0.3, math.sin(a) * 0.3, 0)
+    local c = vec3(fx, fy, z + 0.21 + i * 0.012)
+    rod("log", M.bark, c - d, c + d, 0.04)
+  end
+  for _, p in ipairs({{17.3, -3.3}, {18.1, -5.15}, {19.35, -4.4}}) do
+    rod("log stool", M.bark, vec3(p[1], p[2], z - 0.02), vec3(p[1], p[2], z + 0.4), 0.19)
+    rod("log stool top", M.oak, vec3(p[1], p[2], z + 0.4), vec3(p[1], p[2], z + 0.43), 0.18)
+  end
+  -- stacked firewood in a steel rack against the base wall
+  for _, x in ipairs({-0.62, -0.06}) do
+    box("rack upright", M.black, x, 2.0, -0.45, x + 0.03, 2.04, 1.5)
+    box("rack upright", M.black, x, 3.96, -0.45, x + 0.03, 4.0, 1.5)
+  end
+  box("rack floor", M.black, -0.62, 2.0, -0.36, -0.03, 4.0, -0.33)
+  for row = 0, 10 do
+    local n = 0
+    local y = 2.13 + (row % 2) * 0.07
+    while y < 3.9 do
+      local r = 0.074 + 0.009 * ((n + row) % 3)
+      local zz = -0.33 + 0.083 + row * 0.157
+      rod("firewood", M.bark, vec3(-0.56, y, zz), vec3(-0.1, y, zz), r)
+      rod("firewood end", (n + row) % 2 == 0 and M.oak or M.oak2, vec3(-0.575, y, zz), vec3(-0.56, y, zz), r - 0.01)
+      y, n = y + 0.172, n + 1
+    end
+  end
+end
+
+local function lounge()
+  local z = -0.027
+  -- outdoor rug, slatted lounge bench with cushions, side table and lanterns on the deck
+  box("outdoor rug", M.rug, 4.3, -2.9, z, 7.6, -0.7, z + 0.008)
+  local f = z + 0.008
+  for _, x in ipairs({4.5, 6.82}) do
+    box("bench side frame", M.black, x, -1.55, f, x + 0.05, -1.5, f + 0.56)
+    box("bench side frame", M.black, x, -0.85, f, x + 0.05, -0.8, f + 0.66)
+    box("bench arm", M.oak, x - 0.01, -1.58, f + 0.56, x + 0.06, -0.85, f + 0.59)
+    box("bench side rail", M.black, x + 0.01, -1.5, f + 0.2, x + 0.04, -0.85, f + 0.24)
+  end
+  for i = 0, 6 do
+    box("bench slat", M.oak, 4.55, -1.55 + i * 0.105, f + 0.24, 6.82, -1.465 + i * 0.105, f + 0.265)
+  end
+  for i = 0, 2 do
+    local x = 4.57 + i * 0.75
+    prism_z("lounge cushion", M.fabric, f + 0.265, f + 0.38, rrect(x, -1.54, x + 0.73, -0.98, 0.07))
+    prism_x("lounge back", M.fabric, x + 0.015, x + 0.715,
+      {{-1.08, f + 0.38}, {-0.94, f + 0.38}, {-0.86, f + 0.74}, {-0.89, f + 0.79}, {-0.98, f + 0.8}, {-1.02, f + 0.75}})
+  end
+  rod("side table top", M.stone, vec3(5.6, -2.3, f + 0.36), vec3(5.6, -2.3, f + 0.39), 0.34)
+  rod("side table stem", M.black, vec3(5.6, -2.3, f + 0.02), vec3(5.6, -2.3, f + 0.36), 0.03)
+  rod("side table foot", M.black, vec3(5.6, -2.3, f), vec3(5.6, -2.3, f + 0.02), 0.22)
+  rod("cup", M.white, vec3(5.5, -2.25, f + 0.39), vec3(5.5, -2.25, f + 0.48), 0.04, 0.034)
+  rod("cup", M.white, vec3(5.72, -2.38, f + 0.39), vec3(5.72, -2.38, f + 0.48), 0.04, 0.034)
+  rod("carafe", M.glass, vec3(5.65, -2.16, f + 0.39), vec3(5.65, -2.16, f + 0.6), 0.05, 0.045)
+  for _, p in ipairs({{4.2, -3.25, 0.42}, {4.5, -3.35, 0.3}, {7.9, -0.3, 0.42}}) do
+    local x, y, h = p[1], p[2], p[3]
+    box("lantern base", M.black, x - 0.09, y - 0.09, z, x + 0.09, y + 0.09, z + 0.03)
+    rod("lantern candle", M.lamp, vec3(x, y, z + 0.03), vec3(x, y, z + h * 0.6), 0.04)
+    for _, dx in ipairs({-0.085, 0.073}) do
+      for _, dy in ipairs({-0.085, 0.073}) do
+        box("lantern bar", M.black, x + dx, y + dy, z + 0.03, x + dx + 0.012, y + dy + 0.012, z + h)
+      end
+    end
+    box("lantern cap", M.black, x - 0.1, y - 0.1, z + h, x + 0.1, y + 0.1, z + h + 0.025)
+    rod("lantern ring", M.inox, vec3(x, y, z + h + 0.025), vec3(x, y, z + h + 0.055), 0.04, 0.032)
+  end
+end
+
+local stage = param("stage", 0, {min = 0, max = 6})
 local function on(k) return stage == 0 or stage == k end
-if joint then
+if view == "sill" then
+  peel = {board = 5.29, batten = 5.36, counter = 5.36, membrane = 5.43, sheathing = 5.5, stud = 5.6,
+          vapour = 5.66, service = 5.71, gypsum = 5.77, window = 5.9, ["oak board"] = 5.45,
+          screed = 5.55, ["impact insulation"] = 5.65, ["OSB deck"] = 5.75, ["ceiling board"] = 5.6}
+  timber_wall("S")
+  window("S", holes.S[1], 3)
+  upper_floor()
+elseif joint then
   if view == "joint" then
     peel = {board = 5.29, batten = 5.36, counter = 5.36, membrane = 5.43, sheathing = 5.5,
             stud = 5.6, vapour = 5.66, service = 5.71, gypsum = 5.77,
@@ -949,4 +1394,8 @@ else
   if on(3) then base() sliding_doors() stairs()
     if view ~= "plan" then ground() end end
   if on(4) then kitchen() living() upstairs() terrace() end
+  if view == "house" or view == "section" then
+    if on(5) then paving() fittings() planting() curtains() end
+    if view == "house" and on(6) then walk() seat_places() lounge() end
+  end
 end

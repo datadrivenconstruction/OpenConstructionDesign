@@ -1,0 +1,16 @@
+# post crop=40,210,190,100 width=1600
+size 2560x1440
+open sill.ddc
+quiet
+run view.3d
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 4
+sky off
+cam 8.8,-3.9,5.3 5.45,0.15,3.45
+render reset preset=final sun=205/45 softness=2 focal=65 ao_strength=0.8 ao_radius=0.6
+shot sill.png
+cam 7.0,-1.55,4.35 5.88,-0.62,3.97
+render reset preset=final sun=205/45 softness=2 ao_strength=0.8 ao_radius=0.4 focal=85
+shot frame.png

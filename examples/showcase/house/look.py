@@ -8,15 +8,19 @@ import re
 names = re.findall(r'"([A-Z][A-Za-z ]+ #[0-9A-Fa-f]{6})"', lua)
 def look(n):
     k = n.split(" #")[0].lower()
-    if any(w in k for w in ("larch", "oak", "batten", "stud")):
+    if "worktop" in k: return dict(roughness=0.3, metallic=0.0)
+    if "softwood" in k or "pine" in k or "paint osb" in k: return dict(roughness=0.75)
+    if "silvered" in k or "weathered" in k or "honey" in k or "soffit" in k:
+        return dict(roughness=0.7)
+    if any(w in k for w in ("oak", "batten", "stud")):
         return dict(look="timber", texture="wood", tile=1.6, roughness=0.65)
     if "concrete" in k: return dict(look="concrete", texture="concrete", tile=1.8, roughness=0.8)
     if k == "gravel": return dict(texture="gravel", tile=0.6, roughness=0.95)
-    if k.startswith("grass"): return dict(look="grass", texture="grass", tile=2.0, roughness=1.0)
+    if k == "grass": return dict(look="grass", texture="grass", tile=2.0, roughness=1.0)
+    if "rock" in k: return dict(texture="stone", tile=0.8, roughness=0.95)
     if "stone" in k: return dict(texture="stone", tile=1.2, roughness=0.35)
-    if k == "glass": return dict(look="glass", opacity=0.22, roughness=0.03, ior=1.5)
-    if "aluminium" in k or "zinc" in k: return dict(metallic=0.75, roughness=0.38)
-    if "stainless" in k or k == "steel": return dict(metallic=0.95, roughness=0.28)
+    if k in ("coating dark", "coating flashing"): return dict(metallic=0.75, roughness=0.38)
+    if k in ("coating stainless", "coating galvanised"): return dict(metallic=0.95, roughness=0.28)
     if "wool" in k and "mineral" in k: return dict(texture="insulation", tile=0.5, roughness=1.0)
     if "osb" in k: return dict(texture="wood", tile=0.35, roughness=0.8)
     return None

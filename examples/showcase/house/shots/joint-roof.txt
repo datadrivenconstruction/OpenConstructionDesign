@@ -1,0 +1,13 @@
+# post crop=40,210,190,100 width=1600
+size 2560x1440
+open joint.ddc
+quiet
+run view.3d
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 4
+sky off
+cam 9.0,-4.6,7.9 5.45,-0.35,5.95
+render reset preset=final sun=205/45 softness=2 focal=65 ao_strength=0.8 ao_radius=0.6
+shot roof.png
