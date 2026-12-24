@@ -93,6 +93,12 @@ pub fn turn(s: &mut UiSession, ed: &mut Editor, text: &str, mode: Mode) {
     s.send_turn(ed, text.to_string(), view, mode).unwrap();
     let t = Instant::now();
     let idle = s.wait_idle(ed, WAIT);
+    eprintln!("PROBE turn idle {idle} after {} ms", t.elapsed().as_millis());
+    if !idle {
+        // the limit stays and the test stays red: only the real duration is printed
+        let done = s.wait_idle(ed, WAIT * 8);
+        eprintln!("PROBE turn done {done} after {} ms", t.elapsed().as_millis());
+    }
     assert!(idle, "the turn did not finish after {:?}: {}", t.elapsed(), s.idle_report());
 }
 
