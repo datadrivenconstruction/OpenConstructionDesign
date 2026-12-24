@@ -364,7 +364,7 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {
             mb.bearing = load_bearing(s.ifc.as_ref(), &s.material, si, &tags);
         }
-        b.part.thin_ok = comes_thin(&s.material, b.info.as_ref());
+        b.part.thin_ok = comes_thin(&s.material, b.info.as_ref(), dims.iter().copied().fold(0.0, f64::max));
         if let Some(si) = b.info {
             // a tube's size is its outside; its wall counts only when below what is rolled
             let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL { si.min_side } else { si.thin };
@@ -381,8 +381,9 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
 }
 
 /// Whether a part of this material and section exists a millimetre thin: any named material but
-/// the bulk ones (a part given none gets concrete), except a steel tube walled below catalogue.
-fn comes_thin(material: &str, si: Option<&SectionInfo>) -> bool {
+/// the bulk ones (a part given none gets concrete), except a steel tube of 1 m or more walled below catalogue
+/// (a short one is a sleeve or bushing).
+fn comes_thin(material: &str, si: Option<&SectionInfo>, size: f64) -> bool {
     const BULK: [&str; 10] =
         ["concrete", "masonry", "brick", "stone", "gravel", "soil", "paving", "asphalt", "grass", "water"];
     let base = tags_of(material).0;
@@ -390,7 +391,7 @@ fn comes_thin(material: &str, si: Option<&SectionInfo>) -> bool {
         return false;
     }
     let steel = mech_defaults(&base).is_some_and(|d| d.class == "steel");
-    !(steel && si.is_some_and(|s| s.shape == Shape::Hollow && s.thin < MIN_WALL))
+    !(steel && size >= 1.0 && si.is_some_and(|s| s.shape == Shape::Hollow && s.thin < MIN_WALL))
 }
 
 /// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
