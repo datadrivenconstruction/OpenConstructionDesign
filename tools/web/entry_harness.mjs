@@ -41,6 +41,7 @@ export class WebEditor {
   set_ai_host(cb) { this.ai = cb; }
   on_assets(cb) { this.assets = cb; }
   add_asset(p, b) { this.#c("add_asset", p, b.length); }
+  asset_failed(p) { this.#c("asset_failed", p); }
   destroy() { this.#c("destroy"); }
   free() { this.#c("free"); }
 }`;
@@ -237,6 +238,8 @@ const out = [];
   const el = element();
   const posted = [];
   let mounted = false;
+  let hostLoad = "pending"; // the host asks for the wasm ahead of mount()
+  own.preload().then(() => (hostLoad = "resolved"), () => (hostLoad = "rejected"));
   const done = own.mount(el, { post: (m) => posted.push(m) }).then((h) => ((mounted = true), h));
   const box = () => el.children.filter((c) => c.attrs.role === "status" && !c.removed).at(-1);
   const read = () => {
@@ -258,6 +261,7 @@ const out = [];
     push.close();
   }
   const h = await Promise.race([done, sleep(2000).then(() => null)]);
+  card.hostLoad = hostLoad;
   card.mounted = !!h;
   card.tries = tries;
   card.gone = !box();

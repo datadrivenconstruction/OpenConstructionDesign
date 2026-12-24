@@ -60,6 +60,11 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(cancelled["button"], "Try again")
         self.assertFalse(card["mountedAfterCancel"])
         self.assertEqual((card["mounted"], card["tries"], card["gone"]), (True, 2, True), "retried, mounted, card removed")
+        self.assertNotEqual(card["hostLoad"], "rejected", "a Cancel is not the host's unhandled error")
+
+    def test_a_file_that_cannot_be_had_is_told_to_the_editor(self):
+        failed = {c[0] for c in self.calls("assets", "asset_failed")}
+        self.assertEqual(failed, {"fonts/NotoSansSC.ttf", "i18n/xx.json", "i18n/none.json"})
 
     def test_the_project_keeps_its_name_after_the_load(self):
         for name, load in [("edit", "load_package"), ("view", "load_model")]:

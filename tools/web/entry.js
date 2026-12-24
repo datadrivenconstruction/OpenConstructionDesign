@@ -437,7 +437,16 @@ function bundleManifest() {
 // The wasm is fetched and compiled while it streams (instantiateStreaming, the wasm is served as
 // application/wasm). A host that imports this module may call `preload()` as soon as the page shows
 // the editor's place, so the download overlaps the ERP's own start-up instead of following it.
+/** For the host, ahead of mount(). A Cancel on the loading card is not the host's error. */
 export function preload() {
+  const ready = startLoad();
+  const { signal } = loading.abort ?? {};
+  return ready.catch((e) => {
+    if (!signal?.aborted) throw e;
+  });
+}
+
+function startLoad() {
   if (!wasmReady) {
     loading.abort = new AbortController();
     loading.got = loading.total = 0;
@@ -546,7 +555,7 @@ function loadCard(element, abort) {
 
 async function loadEditor(element) {
   for (;;) {
-    const ready = preload();
+    const ready = startLoad();
     const { signal } = loading.abort;
     const card = loadCard(element, () => loading.abort.abort());
     try {
@@ -947,15 +956,16 @@ export async function mount(element, host) {
   const manifest = bundleManifest();
   async function loadAsset(path) {
     const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
-    if (!f) return;
     try {
-      const r = await fetch(new URL(`./${path}`, import.meta.url), { credentials: "omit" });
-      if (!r.ok) return;
-      const bytes = new Uint8Array(await r.arrayBuffer());
-      if (st.gone || bytes.length !== f.bytes || (await sha256Hex(bytes)) !== f.sha256) return;
-      ed.add_asset(path, bytes);
+      const r = f && (await fetch(new URL(`./${path}`, import.meta.url), { credentials: "omit" }));
+      const bytes = r?.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+      const good = !!bytes && bytes.length === f.bytes && (await sha256Hex(bytes)) === f.sha256;
+      if (st.gone) return;
+      if (good) ed.add_asset(path, bytes);
+      else ed.asset_failed?.(path);
     } catch {
-      // offline or unmounted: the fallback stays
+      // offline: the fallback stays, and nothing waits for this file
+      if (!st.gone) ed.asset_failed?.(path);
     }
   }
   ed.on_assets((json) => JSON.parse(json).forEach(loadAsset));

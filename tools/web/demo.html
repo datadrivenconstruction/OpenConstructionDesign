@@ -274,6 +274,7 @@
     try {
       const b = await bytesOf(path);
       if (b) ed.add_asset(path, b);
+      else ed.asset_failed?.(path);
     } catch (e) {
       console.warn(`${path}: ${e}`);
     } finally {

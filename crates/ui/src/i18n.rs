@@ -326,7 +326,7 @@ impl Catalog {
         }
         // not cached while its bundle file is on the way: lookups fall back to the next language
         #[cfg(feature = "external-assets")]
-        if !matches!(lang, Lang::En | Lang::Ru)
+        if lang != Lang::En
             && crate::assets::get(&crate::assets::locale_path(lang.code())).is_none()
         {
             static EMPTY: BTreeMap<String, Value> = BTreeMap::new();

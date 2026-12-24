@@ -93,6 +93,15 @@ impl Script {
         matches!(self, Script::Symbols | Script::Math | Script::Blocks | Script::Emoji | Script::Names)
     }
 
+    /// Nothing more to wait for: the bytes are in, or the browser build could not fetch them.
+    fn settled(self) -> bool {
+        #[cfg(feature = "external-assets")]
+        if !self.always() && crate::assets::failed(&crate::assets::font_path(self.file())) {
+            return true;
+        }
+        self.bytes().is_some()
+    }
+
     /// Font bytes; `None` while the browser build still waits for the bundle file.
     pub fn bytes(self) -> Option<&'static [u8]> {
         #[cfg(feature = "external-assets")]
@@ -205,9 +214,9 @@ pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>
     let id = crate::typo::font(crate::typo::Role::Body);
     let lost: Vec<char> = ctx.fonts(|f| drawn.iter().copied().filter(|c| !f.has_glyph(&id, *c)).collect());
     let asked = scripts_for(crate::i18n::current()).into_iter().fold(had, |m, s| m | bit(s));
-    let arrived =
-        Script::ALL.into_iter().filter(|s| asked & bit(*s) != 0 && s.bytes().is_some()).fold(0, |m, s| m | bit(s));
-    let want = wanted(lost, had, asked, arrived);
+    let settled =
+        Script::ALL.into_iter().filter(|s| asked & bit(*s) != 0 && s.settled()).fold(0, |m, s| m | bit(s));
+    let want = wanted(lost, had, asked, settled);
     if want != had {
         ctx.data_mut(|d| d.insert_temp(extra_id(), want));
         ctx.request_repaint();
@@ -216,13 +225,13 @@ pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>
 
 /// `had` plus the faces to add for the letters no loaded face draws. A letter whose face is still
 /// on its way (browser build) waits for it: the next candidate, often megabytes, is asked for only
-/// when that one has arrived and lacks the letter.
-fn wanted(mut lost: Vec<char>, had: u16, asked: u16, arrived: u16) -> u16 {
+/// when that one has arrived without the letter, or could not be fetched (`settled`).
+fn wanted(mut lost: Vec<char>, had: u16, asked: u16, settled: u16) -> u16 {
     // letters of one script first: kana brings the Japanese face, which then draws the ideographs too
     lost.sort_by_key(|c| faces_of(*c).len());
     lost.into_iter().fold(had, |m, c| {
         let faces = faces_of(c);
-        if faces.iter().any(|s| (asked | m) & !arrived & bit(*s) != 0) {
+        if faces.iter().any(|s| (asked | m) & !settled & bit(*s) != 0) {
             return m;
         }
         faces.iter().find(|s| asked & bit(**s) == 0).map_or(m, |s| m | bit(*s))
@@ -473,6 +482,7 @@ mod tests {
         assert_eq!(wanted(vec!['幅'], 0, jp, 0), 0, "the Japanese interface's face is on its way");
         assert_eq!(wanted(vec!['ア', '幅'], 0, 0, 0), jp, "kana names the face that has both");
         assert_eq!(wanted(vec!['幅'], sc, sc, sc), sc | jp, "arrived and lacks the letter: the next one");
+        assert_eq!(wanted(vec!['幅'], 0, jp, jp), sc, "the Japanese face failed: the next one is not blocked");
     }
 
     #[test]
