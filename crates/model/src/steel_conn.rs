@@ -1211,17 +1211,21 @@ impl Model {
         kind: Option<ConnKind>,
         level: Option<i64>,
     ) -> Result<Vec<SteelConnSpec>, Error> {
+        let _s = crate::perf::span("conn.candidates");
         let built = conn_members(&self.db)?;
+        eprintln!("PROBE conn members {}", built.len());
         // a pair of members takes one connection, whatever its type
         let have: HashSet<Vec<(String, i64)>> = rows_each(&self.db, None)?
             .into_iter()
             .flatten()
             .map(|(_, s)| sorted(&s.members))
             .collect();
-        Ok(candidates(&built, kind, level)
+        let found: Vec<SteelConnSpec> = candidates(&built, kind, level)
             .into_iter()
             .filter(|s| !have.contains(&sorted(&s.members)))
-            .collect())
+            .collect();
+        eprintln!("PROBE conn joints {}", found.len());
+        Ok(found)
     }
 
     /// The connection audit: every brace end at a node that no candidate connection takes,
