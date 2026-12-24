@@ -119,7 +119,7 @@ impl Layers {
         m: &ddc_render::SceneMesh,
         tag: u32,
     ) -> Option<Vec<ddc_render::SceneMesh>> {
-        let st = self.stack.get(&(table, id))?;
+        let st = self.stack.get(&(table, id)).filter(|_| !roof_edge(table, tag))?;
         let tags: Vec<(f32, u32)> = st
             .iter()
             .map(|&(t, face)| {
@@ -145,6 +145,9 @@ impl Layers {
 
     /// The set colour of what an element shows outwards: its top layer's, else its own.
     pub fn outer_paint(&self, table: &'static str, id: i64, tag: u32) -> Option<[u8; 3]> {
+        if roof_edge(table, tag) {
+            return None;
+        }
         match self.stack.get(&(table, id)).and_then(|s| s.first()) {
             Some(&(_, Face::Rgb(c))) => Some(c),
             Some(&(_, Face::Layer(l))) => self.paint.get(usize::from(l)).copied().flatten(),
@@ -182,6 +185,13 @@ impl Layers {
             None => layer as u32,
         }
     }
+}
+
+/// Copings, gutters and downpipes come as parts of their roof but keep stone and metal.
+fn roof_edge(table: &str, tag: u32) -> bool {
+    use crate::editor::opening_fill::{STEEL, STONE};
+    let same = |c| (ddc_render::tag_rgb(c, false) ^ tag) & (ddc_render::TAG_RGB | 0x00FF_FFFF) == 0;
+    table == "roof" && (same(STONE) || same(STEEL))
 }
 
 /// What the renderer was last given.

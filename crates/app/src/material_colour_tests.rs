@@ -347,6 +347,10 @@ fn a_roof_shows_a_painted_layer_under_an_unpainted_finish() {
     gable_roof(&mut ed, &layers);
     let seen = drawn_colours(&mut ed);
     assert!(seen.contains(&rgb(colour(2))), "{seen:?}");
+    assert!(seen.contains(&crate::editor::opening_fill::STEEL), "the gutters stay metal: {seen:?}");
+    paint_as(&mut ed, "membrane", PROBE);
+    let seen = drawn_colours(&mut ed);
+    assert!(seen.contains(&rgb(PROBE)) && seen.contains(&crate::editor::opening_fill::STEEL), "{seen:?}");
 }
 
 #[test]
