@@ -171,8 +171,8 @@ class Batch(unittest.TestCase):
         self.assertEqual(sum(x.startswith("GREEN") for x in lines), 7)
         named = {t for c in self.cargo if "--exact" in c for t in c[c.index("--exact") + 1:]}
         self.assertEqual(named, {"t3", "base_ok"})
-        # one run of everything, then at most log2(9) states per red
-        self.assertLessEqual(sum("--exact" in c for c in self.cargo), 1 + 2 * 4)
+        # the whole batch, main alone, then at most log2(9) states per red
+        self.assertLessEqual(sum("--exact" in c for c in self.cargo), 2 + 2 * 4)
         self.assertEqual(self.git("ls-files").count("crates/geom/f"), 9, "the whole batch is checked out again")
 
     def test_a_red_of_main_blames_no_branch(self):

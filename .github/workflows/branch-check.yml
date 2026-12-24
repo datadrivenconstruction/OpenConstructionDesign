@@ -215,7 +215,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
     # a batch also reruns its reds to name their branches
-    timeout-minutes: ${{ matrix.batch && 180 || 120 }}
+    timeout-minutes: ${{ matrix.batch && 240 || 120 }}
     # the side without the fix reports; only the branch itself has a verdict
     continue-on-error: ${{ matrix.side == 'without' }}
     strategy:

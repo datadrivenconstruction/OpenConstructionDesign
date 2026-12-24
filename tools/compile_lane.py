@@ -339,22 +339,22 @@ def blame(st, log, run=sh, out=print, clock=time.monotonic):
         unplaced += [show(i) for i in items]
         return
     st["notes"] += [f"red once, green when run again alone: {show(i)}" for i in items if i not in still]
-    todo = [(0, len(rows), [i for i in items if i in still])]
+    # what main alone turns red belongs to no branch; the search below then starts from a green main
+    compose(main, [], run)
+    old = probe([i for i in items if i in still], run)
+    if old is None:
+        unplaced += [show(i) for i in items if i in still]
+        compose(main, rows, run)
+        return
+    out(f"main alone: {len(old)} of {len(still)} red")
+    st["notes"] += [f"red on main without any branch: {show(i)}" for i in items if i in old]
+    todo = [(0, len(rows), [i for i in items if i in still and i not in old])]
     while todo:
         lo, hi, its = todo.pop()
         if not its:
             continue
         if hi - lo == 1:
-            old = set()
-            if lo == 0:
-                compose(main, [], run)
-                old = probe(its, run)
-                if old is None:
-                    unplaced += [show(i) for i in its]
-                    continue
-            st["notes"] += [f"red on main without any branch: {show(i)}" for i in its if i in old]
-            if mine := [show(i) for i in its if i not in old]:
-                st["red"].setdefault(rows[hi - 1]["branch"], []).extend(mine)
+            st["red"].setdefault(rows[hi - 1]["branch"], []).extend(show(i) for i in its)
             continue
         mid, red = (lo + hi) // 2, None
         # a prefix that does not compile says nothing about the tests: take the nearest one that does
