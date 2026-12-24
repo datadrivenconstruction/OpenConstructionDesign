@@ -498,7 +498,11 @@ impl Scope {
         if said == Scope::Building || !cat.of_level() {
             return said;
         }
-        let level = crate::bigfile::open_level(&ed.model).unwrap_or(ed.level);
+        ed.placed_scope(cat, |level| Scope::placed_on(ed, cat, level))
+    }
+
+    /// [`Scope::placed`] for a project that opens on `level`.
+    fn placed_on(ed: &Editor, cat: Cat, level: i64) -> Scope {
         let table = match cat {
             Cat::Panels => Some("curtain_wall"),
             c => c.table(),

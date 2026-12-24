@@ -408,3 +408,52 @@ fn switching_the_open_level_leaves_a_bare_schedule_unchanged() {
     e.reload().unwrap();
     assert_eq!(seen(&e), on_ground);
 }
+
+/// The sheet tree names a placed schedule every frame: the level is looked up once, and again
+/// after each change of the model.
+#[test]
+fn the_level_of_a_bare_schedule_is_looked_up_once_and_follows_the_model() {
+    use crate::schedule::Scope;
+    let (mut e, ground, upper) = walls_above_furniture();
+    let lookups = |e: &Editor| e.placed_memo.lock().unwrap().lookups;
+    let level = |e: &Editor| {
+        let first = Scope::placed(e, Cat::Walls);
+        let n = lookups(e);
+        for _ in 0..100 {
+            sheet_view::item_title(e, "walls", false);
+            assert_eq!(Scope::placed(e, Cat::Walls), first);
+        }
+        assert_eq!(lookups(e), n, "looked up again with nothing changed");
+        first
+    };
+    let sql = |e: &mut Editor, q: &str, id: i64| {
+        e.model.sql().execute(q, [id]).unwrap();
+        e.reload().unwrap();
+    };
+    // the ground holds furniture only: the whole building
+    assert_eq!(level(&e), Scope::Building);
+    // added
+    let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(?1,1,0,5,4,5,0,3,0)";
+    sql(&mut e, q, ground);
+    assert_eq!(level(&e), Scope::Levels(vec![ground]));
+    // a level moved below ground: the one above is what the project opens on
+    sql(&mut e, "UPDATE level SET elevation=-3 WHERE id=?1", ground);
+    assert_eq!(level(&e), Scope::Levels(vec![upper]));
+    // deleted
+    sql(&mut e, "DELETE FROM wall WHERE level=?1", upper);
+    assert_eq!(level(&e), Scope::Levels(vec![ground]));
+    // a change through the editor, then its undo
+    let op = crate::editor::OpFn(std::sync::Arc::new(|m: &mut ddc_model::Model| {
+        m.add_level("Plinth", 0.0).map(|_| ())
+    }));
+    e.run_op(op).unwrap();
+    assert_eq!(level(&e), Scope::Levels(vec![ground]));
+    let before = lookups(&e);
+    e.undo();
+    assert_eq!(level(&e), Scope::Levels(vec![ground]));
+    assert!(lookups(&e) > before, "undo did not renew the level");
+    // another project
+    let (other, ..) = walls_above_furniture();
+    e.replace_model(other.model.worker_copy().unwrap().open().unwrap()).unwrap();
+    assert_eq!(level(&e), Scope::Building);
+}
