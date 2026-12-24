@@ -25,13 +25,28 @@ def studio(ddc, out, families, work):
         cur = nxt
     shutil.copyfile(cur, out)
 
+LIMIT = 195_000  # longest family text ddc takes in one call
+
+def split(family, name, parts, palette, folder):
+    """As few families as the length limit allows; they share one insertion point."""
+    groups = [[]]
+    for p in parts:
+        if groups[-1] and len(family(name, groups[-1] + [p], palette)) > LIMIT:
+            groups.append([])
+        groups[-1].append(p)
+    out = []
+    for i, g in enumerate(groups):
+        text = family(f'{name} {i + 1}', g, palette)
+        file = f"{name.lower().replace(' ', '_')}_{i + 1}.ddcf"
+        open(os.path.join(folder, file), 'w', newline='\n').write(text)
+        out.append(text)
+    return out
+
 if __name__ == '__main__':
     ddc = sys.argv[1]
     work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp()
     parts = person.person()
     fam = []
     for name, pal, x in (('Figure A', person.COLOUR, -0.55), ('Figure A model', person.MODEL, 0.55)):
-        text = ddcf.family(name, parts, pal)
-        open(os.path.join(HERE, name.lower().replace(' ', '_') + '.ddcf'), 'w').write(text)
-        fam.append((text, [(x, 0, 0)]))
+        fam += [(t, [(x, 0, 0)]) for t in split(ddcf.family, name, parts, pal, HERE)]
     studio(ddc, os.path.join(HERE, 'figures.ddc'), fam, work)

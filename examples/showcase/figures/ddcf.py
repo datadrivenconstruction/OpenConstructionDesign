@@ -4,8 +4,9 @@ def _put(out, v):
         b = v & 0x7f; v >>= 7
         if v == 0: out.append(b); return
         out.append(b | 0x80)
-def encode(pos, tris, quantum=1e-6):
-    raw = bytearray([2]); _put(raw, len(pos)); _put(raw, len(tris))
+def encode(pos, tris, quantum=1e-4):
+    # version 1 of the mesh text (0.1 mm steps): a third shorter than version 2
+    raw = bytearray([1]); _put(raw, len(pos)); _put(raw, len(tris))
     prev = [0,0,0]
     for p in np.round(np.asarray(pos)/quantum).astype(np.int64).tolist():
         for k in range(3):
@@ -16,6 +17,18 @@ def encode(pos, tris, quantum=1e-6):
         for i in t:
             d = i-last; _put(raw, (d<<1) ^ (d>>63)); last = i
     return base64.urlsafe_b64encode(zlib.compress(bytes(raw), 9)).decode().rstrip('=')
+
+def ordered(V, F):
+    """Triangles in space order and vertices by first use: short index steps compress well."""
+    import numpy as np
+    c = V[F].mean(1)
+    q = ((c - c.min(0)) / 0.03).astype(np.int64)
+    F = F[np.lexsort((q[:, 0], q[:, 1], q[:, 2]))]
+    flat = F.ravel()
+    _, first, inv = np.unique(flat, return_index=True, return_inverse=True)
+    order = np.argsort(first)
+    rank = np.empty_like(order); rank[order] = np.arange(len(order))
+    return V[flat[first[order]]], rank[inv].reshape(F.shape)
 
 def family(name, parts, palette, category='entourage'):
     """Family text from (part, V, F) meshes; one material per part name."""
@@ -31,6 +44,6 @@ def family(name, parts, palette, category='entourage'):
         off = np.cumsum([0] + [len(c[0]) for c in chunks])
         V = np.concatenate([c[0] for c in chunks])
         F = np.concatenate([c[1] + off[k] for k, c in enumerate(chunks)])
-        s.append(f'mesh B{i} data({encode(V, F, 1e-6)}) mat(M{i}) show(coarse, medium, fine, 3d, elev)')
+        s.append(f'mesh B{i} data({encode(*ordered(V, F))}) mat(M{i}) show(coarse, medium, fine, 3d, elev)')
     s.append('symbol loop(-250mm,-200mm, 250mm,-200mm, 250mm,200mm, -250mm,200mm)')
     return '\n'.join(s) + '\n'
