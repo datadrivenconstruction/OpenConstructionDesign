@@ -127,7 +127,7 @@ pub(super) fn plan(m: &Model, s: &Subject, key: String, opt: &AssemblyOptions, c
         sheet: DsetSheet { key: "assembly".into(), def, viewports: vec![], schedules: vec![] },
         parts: drawn.rows,
         iso: None,
-        warnings: [drawn.warnings, drawn.states].concat(),
+        warnings: drawn.warnings,
     })
 }
 
@@ -457,10 +457,8 @@ fn symbol(pen: &mut Pen, c: [f64; 2], kind: &str) {
     }
 }
 
-/// Callouts of one view, each beside the outline near its point. One with no clear place left
-/// is stacked in the upper left of the cell.
+/// Callouts of one view, each beside the outline near its point.
 fn callouts(pen: &mut Pen, taken: &mut Taken, view: Rect, cell: Rect, notes: &[([f64; 2], Note)]) {
-    let mut top = cell[3] - 3.0;
     for (p, note) in notes {
         let size = match note {
             Note::Text(s) => (super::text_w(s, TEXT), TEXT + 1.0),
@@ -470,24 +468,23 @@ fn callouts(pen: &mut Pen, taken: &mut Taken, view: Rect, cell: Rect, notes: &[(
             }
         };
         let underlined = matches!(note, Note::Text(_));
-        let ([x, y, x1, _], from) = taken.place(view, cell, *p, size, underlined).unwrap_or_else(|| {
-            let (x, y) = (cell[0] + 2.0, top - size.1);
-            top = y - 1.5;
-            let from = [x + size.0, if underlined { y } else { y + size.1 / 2.0 }];
-            let b = [x, y, x + size.0, y + size.1];
-            taken.keep(b, from, *p);
-            (b, from)
-        });
+        let ([x, y, x1, _], from) = taken.place(view, cell, *p, size, underlined);
         match note {
             Note::Text(s) => {
                 pen.text([x, y + 0.8], TEXT, 0.0, s, NOTES);
-                let other = if from[0] > x + 0.1 { x } else { x1 };
-                pen.line(vec![[other, y], from, *p], false, 0.13, NOTES);
-                arrow(pen, *p, towards(from, *p));
+                match from {
+                    Some(from) => {
+                        let other = if from[0] > x + 0.1 { x } else { x1 };
+                        pen.line(vec![[other, y], from, *p], false, 0.13, NOTES);
+                        arrow(pen, *p, towards(from, *p));
+                    }
+                    None => pen.line(vec![[x, y], [x1, y]], false, 0.13, NOTES),
+                }
             }
             Note::Datum(letter) => {
                 boxed(pen, [x, y], 5.0, 5.0);
                 pen.text([x + 2.5 - super::text_w(letter, TEXT) / 2.0, y + 1.3], TEXT, 0.0, letter, NOTES);
+                let Some(from) = from else { continue };
                 let d = towards(from, *p);
                 let base = |side: f64| [p[0] - d[1] * side, p[1] + d[0] * side];
                 let apex = [p[0] - d[0] * 2.0, p[1] - d[1] * 2.0];
@@ -509,8 +506,10 @@ fn callouts(pen: &mut Pen, taken: &mut Taken, view: Rect, cell: Rect, notes: &[(
                     }
                     at += w;
                 }
-                pen.line(vec![from, *p], false, 0.13, NOTES);
-                arrow(pen, *p, towards(from, *p));
+                if let Some(from) = from {
+                    pen.line(vec![from, *p], false, 0.13, NOTES);
+                    arrow(pen, *p, towards(from, *p));
+                }
             }
         }
     }
@@ -726,7 +725,7 @@ fn tolerance_list(s: &Subject, w: &Words) -> Option<Table> {
 
 /// The notes under the tables: the general tolerance, each chain with its formula, and what the
 /// mates leave open or say twice.
-fn notes(s: &Subject, w: &Words) -> Result<(Vec<String>, Vec<String>), SheetError> {
+fn notes(s: &Subject, w: &Words) -> Result<Vec<String>, SheetError> {
     let mut out = vec![];
     let marks = &s.family.ext.marks;
     if let Some(t) = marks.general() {
@@ -767,8 +766,8 @@ fn notes(s: &Subject, w: &Words) -> Result<(Vec<String>, Vec<String>), SheetErro
     for (mate, earlier) in &report.redundant {
         states.push(w.t("fsheet.repeats").replace("{mate}", mate).replace("{earlier}", &earlier.join("; ")));
     }
-    out.extend(states.iter().cloned());
-    Ok((out, states))
+    out.extend(states);
+    Ok(out)
 }
 
 /// What drawing the sheet found.
@@ -779,9 +778,6 @@ pub(super) struct Drawn {
     /// Everything stands inside the frame and clear of the title block.
     pub fits: bool,
     pub warnings: Vec<String>,
-    /// What the mates leave open or say twice: printed with the notes, told to whoever makes
-    /// the sheet, and no warning of the sheet itself.
-    pub states: Vec<String>,
 }
 
 /// Draws the sheet of `s` into `marks` within `area`.
@@ -985,7 +981,8 @@ pub(super) fn draw(
         let rect = layout.part(&mut pen, [tables_x, y], &t.swatches, 0..n, &t.title, SCHED);
         y = rect[1] - 4.0;
     }
-    let (lines, states) = notes(s, &w)?;
+    // what the mates leave open is a note of the sheet, not a warning
+    let lines = notes(s, &w)?;
     let mut warnings: Vec<String> = vec![];
     warnings.extend(unknown.iter().map(|at| w.t("fsheet.noface").replace("{at}", at)));
     for note in lines {
@@ -995,7 +992,7 @@ pub(super) fn draw(
         }
     }
     fits &= y >= floor;
-    Ok(Drawn { scale, rows, fits, warnings, states })
+    Ok(Drawn { scale, rows, fits, warnings })
 }
 
 /// The axis a named plane lies across, in the family (`part` `None`) or in a nested family.

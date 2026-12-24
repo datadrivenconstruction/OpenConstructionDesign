@@ -70,9 +70,39 @@ fn spots(view: Rect, p: [f64; 2], size: (f64, f64)) -> impl Iterator<Item = [f64
     })
 }
 
+/// Boxes of `size` in rows from the top left of the cell, going on below it.
+fn rows(cell: Rect, size: (f64, f64)) -> impl Iterator<Item = Rect> {
+    (0..120).map(move |i| {
+        let (x, y) = (
+            cell[0] + 2.0,
+            cell[3] - 3.0 - size.1 - i as f64 * (size.1 + 1.5),
+        );
+        [x, y, x + size.0, y + size.1]
+    })
+}
+
 impl Taken {
-    /// Places the box of one note and remembers it and its leader; the corner and the leader's
-    /// start. `None` where no place beside the view stays clear.
+    /// The box and the leader from it to `p` run through no text and no dimension; `alone`: the
+    /// leader also crosses no other leader.
+    fn clear(&self, b: Rect, from: [f64; 2], p: [f64; 2], alone: bool) -> bool {
+        let leader = [from, p];
+        // its own text too: inside the edges, where the leader starts
+        let own = [b[0] + 0.01, b[1] + 0.01, b[2] - 0.01, b[3] - 0.01];
+        !hits(leader, own)
+            && !self
+                .busy
+                .iter()
+                .chain(&self.notes)
+                .any(|r| overlap(b, *r) || hits(leader, *r))
+            && !self
+                .leaders
+                .iter()
+                .any(|s| hits(*s, b) || (alone && crosses(leader, *s)))
+    }
+
+    /// Places the box of one note and remembers it and its leader: the box and the leader's
+    /// start. Beside the view where there is room; else stacked at the left of the cell, going
+    /// on below it. No leader where none would stay clear of the texts.
     pub(super) fn place(
         &mut self,
         view: Rect,
@@ -80,7 +110,27 @@ impl Taken {
         p: [f64; 2],
         size: (f64, f64),
         underlined: bool,
-    ) -> Option<(Rect, [f64; 2])> {
+    ) -> (Rect, Option<[f64; 2]>) {
+        let found = self
+            .beside(view, cell, p, size, underlined)
+            .or_else(|| self.stacked(view, cell, p, size, underlined));
+        let (b, from) = found.unwrap_or_else(|| {
+            let free = |b: &Rect| !self.busy.iter().chain(&self.notes).any(|r| overlap(*b, *r));
+            (rows(cell, size).find(free).unwrap_or(cell), None)
+        });
+        self.notes.push(b);
+        self.leaders.extend(from.map(|f| [f, p]));
+        (b, from)
+    }
+
+    fn beside(
+        &self,
+        view: Rect,
+        cell: Rect,
+        p: [f64; 2],
+        size: (f64, f64),
+        underlined: bool,
+    ) -> Option<(Rect, Option<[f64; 2]>)> {
         let mut best: Option<(f64, Rect, [f64; 2])> = None;
         for [x, y] in spots(view, p, size) {
             let b = [x, y, x + size.0, y + size.1];
@@ -93,32 +143,31 @@ impl Taken {
                 continue;
             }
             let from = foot(b, p, underlined);
-            let leader = [from, p];
             let length = (p[0] - from[0]).hypot(p[1] - from[1]);
-            if best.is_some_and(|c| c.0 <= length)
-                || self
-                    .busy
-                    .iter()
-                    .chain(&self.notes)
-                    .any(|r| overlap(b, *r) || hits(leader, *r))
-                || self
-                    .leaders
-                    .iter()
-                    .any(|s| crosses(leader, *s) || hits(*s, b))
-            {
-                continue;
+            if best.is_none_or(|c| length < c.0) && self.clear(b, from, p, true) {
+                best = Some((length, b, from));
             }
-            best = Some((length, b, from));
         }
-        let (_, b, from) = best?;
-        self.keep(b, from, p);
-        Some((b, from))
+        best.map(|(_, b, from)| (b, Some(from)))
     }
 
-    /// Remembers a note that stands at `b` with its leader from `from` to `p`.
-    pub(super) fn keep(&mut self, b: Rect, from: [f64; 2], p: [f64; 2]) {
-        self.notes.push(b);
-        self.leaders.push([from, p]);
+    /// The first stacked place with a clear leader, one crossing another leader at the worst.
+    fn stacked(
+        &self,
+        view: Rect,
+        cell: Rect,
+        p: [f64; 2],
+        size: (f64, f64),
+        underlined: bool,
+    ) -> Option<(Rect, Option<[f64; 2]>)> {
+        [true, false].into_iter().find_map(|alone| {
+            rows(cell, size)
+                .filter(|b| !overlap(*b, view))
+                .find_map(|b| {
+                    let from = foot(b, p, underlined);
+                    self.clear(b, from, p, alone).then_some((b, Some(from)))
+                })
+        })
     }
 
     /// The first place from `x` on, going by `step`, where the box clears what is busy.
@@ -158,8 +207,8 @@ mod tests {
         let placed: Vec<(Rect, [f64; 2], [f64; 2])> = anchors
             .iter()
             .map(|&p| {
-                let (b, from) = t.place(view, cell, p, (22.0, 5.0), false).expect("a place");
-                (b, from, p)
+                let (b, from) = t.place(view, cell, p, (22.0, 5.0), false);
+                (b, from.expect("a leader"), p)
             })
             .collect();
         for (i, a) in placed.iter().enumerate() {
@@ -169,6 +218,32 @@ mod tests {
             for b in &placed[i + 1..] {
                 assert!(!overlap(a.0, b.0), "{a:?} {b:?}");
                 assert!(!crosses([a.1, a.2], [b.1, b.2]), "{a:?} {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn more_notes_than_places_still_never_share_a_spot_or_cross_a_text() {
+        // room for only a few notes around the view
+        let view = [30.0, 30.0, 60.0, 40.0];
+        let cell = [0.0, 0.0, 90.0, 60.0];
+        let mut t = Taken::default();
+        let placed: Vec<(Rect, Option<[f64; 2]>, [f64; 2])> = (0..14)
+            .map(|i| {
+                let p = [32.0 + 2.0 * i as f64, if i % 2 == 0 { 40.0 } else { 31.0 }];
+                let (b, from) = t.place(view, cell, p, (26.0, 5.0), true);
+                (b, from, p)
+            })
+            .collect();
+        for (i, a) in placed.iter().enumerate() {
+            for (j, b) in placed.iter().enumerate() {
+                if i != j {
+                    assert!(!overlap(a.0, b.0), "{a:?} {b:?}");
+                }
+                if let Some(from) = a.1 {
+                    let text = [b.0[0] + 0.01, b.0[1] + 0.01, b.0[2] - 0.01, b.0[3] - 0.01];
+                    assert!(!hits([from, a.2], text), "{a:?} through {b:?}");
+                }
             }
         }
     }

@@ -130,7 +130,7 @@ fn a_part_left_free_by_its_mates_is_a_note_and_no_warning_of_the_sheet() {
     let ctx = ctx_for(&t, &none);
     let (mut m, keys) = jig();
     let (id, plan) = make_assembly_sheet(&mut m, &keys, &AssemblyOptions::default(), &ctx).unwrap();
-    assert!(plan.warnings.iter().any(|w| w.contains("is free")), "{:?}", plan.warnings);
+    assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
     let sheet = compose_sheet(&m, id, &ctx).unwrap();
     assert!(sheet.warnings.is_empty(), "{:?}", sheet.warnings);
     assert!(texts(&sheet.drawing).contains("is free"));

@@ -3583,13 +3583,28 @@ pub(crate) fn build_demo(
 }
 
 /// Glyphs snap to whole pixels at small sizes and a line grows past the room the sheet gave it:
-/// shrink it to the measured width.
+/// condense it to the measured width. The letters keep their height, one for a whole table.
 fn fit_text(text: &mut egui::epaint::TextShape, width: f32) {
     let got = text.galley.size().x;
-    if width > 0.0 && got > width * 1.01 {
-        let scaling = width / got;
-        let translation = text.pos.to_vec2() * (1.0 - scaling);
-        text.transform(egui::emath::TSTransform { scaling, translation });
+    if !(width > 0.0 && got > width * 1.01) {
+        return;
+    }
+    let k = width / got;
+    let narrow = |r: &mut Rect| {
+        r.min.x *= k;
+        r.max.x *= k;
+    };
+    let galley = std::sync::Arc::make_mut(&mut text.galley);
+    narrow(&mut galley.rect);
+    narrow(&mut galley.mesh_bounds);
+    for placed in &mut galley.rows {
+        placed.pos.x *= k;
+        let row = std::sync::Arc::make_mut(&mut placed.row);
+        row.size.x *= k;
+        narrow(&mut row.visuals.mesh_bounds);
+        for v in &mut row.visuals.mesh.vertices {
+            v.pos.x *= k;
+        }
     }
 }
 
@@ -4301,8 +4316,9 @@ mod fit_text_tests {
             let g = c.fonts(|f| f.layout_no_wrap(s, font, egui::Color32::BLACK));
             let pos = egui::pos2(100.0, 40.0);
             let mut text = egui::epaint::TextShape::new(pos, g, egui::Color32::BLACK);
-            let want = text.galley.size().x * 0.8;
+            let (want, height) = (text.galley.size().x * 0.8, text.galley.size().y);
             super::fit_text(&mut text, want);
+            assert_eq!(text.galley.size().y, height);
             assert!((text.galley.size().x - want).abs() < 0.5, "{}", text.galley.size().x);
             assert!((text.pos - pos).length() < 1e-3);
         });
