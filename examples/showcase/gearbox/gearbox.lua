@@ -37,10 +37,10 @@ local XW, XB, XO = 66, 76, 92       -- inner wall, outer wall, bearing boss face
 local XCUT = -18                    -- upper cover removed beyond this x in the cutaway
 
 local STEEL = "Coating ground #c3c7ca"
-local GEAR = "Coating gear #aab0b5"
+local GEAR = "Coating gear #a2a9b0"
 local BEAR = "Coating race #d4d7da"
-local CAST = "Paint enamel #4f5d66"
-local CAP = "Coating machined #7b858c"
+local CAST = "Concrete as cast #47545c" -- the speckled texture reads as a sand casting
+local CAP = "Coating machined #9aa2a8"
 local BRASS = "Coating yellow #b89a5e"
 local BLACK = "Coating oxide #34373a"
 local RUBBER = "Paint seal #1f2022"
@@ -48,10 +48,10 @@ local CUT = "Paint cut #a9503a"
 local GLASS = "Paint clear #8fb0bd"
 local function mname(s) return (s:gsub(" #%x+$", "")) end
 material{name = mname(STEEL), roughness = 0.24, metallic = 1}
-material{name = mname(GEAR), roughness = 0.32, metallic = 1}
+material{name = mname(GEAR), roughness = 0.22, metallic = 1}
 material{name = mname(BEAR), roughness = 0.14, metallic = 1}
-material{name = mname(CAST), roughness = 0.55, metallic = 0.25}
-material{name = mname(CAP), roughness = 0.42, metallic = 0.7}
+material{name = mname(CAST), roughness = 0.82, metallic = 0.15}
+material{name = mname(CAP), roughness = 0.3, metallic = 1}
 material{name = mname(BRASS), roughness = 0.3, metallic = 1}
 material{name = mname(BLACK), roughness = 0.38, metallic = 0.85}
 material{name = mname(RUBBER), roughness = 0.75, metallic = 0}
@@ -197,11 +197,23 @@ local function disc(name, p, d, ro, ri, k0, k1, mat)
   ring({{ri, k0}, {ro, k0}, {ro, k1}, {ri, k1}}, p, d, nil, nil, name, mat)
 end
 -- hex bolt head or nut with washer, seated at p (mm), pointing along unit d
-local function hexhead(name, p, d, s, h, turn)
+local function hexhead(name, p, d, s, h, turn, stud)
   local function at(k) return V(p[1] + d[1] * k, p[2] + d[2] * k, p[3] + d[3] * k) end
   disc(name .. " washer", p, d, s * 0.66, s * 0.33, 0, 1.6, STEEL)
   P(name, extrude(poly(hexpts(s, turn or 0.3)), at(1.6), at(1.6 + h)), BLACK)
-  disc(name .. " end", p, d, s * 0.29, 0, 1.6 + h, 1.6 + h + 2.2, BLACK)
+  if stud then -- thread standing out of the nut, pitch 1.5, and its chamfered end
+    local ro, ri, k = s * 0.31, s * 0.31 - 0.9, 1.6 + h
+    local prof = {{0, k}, {ri, k}}
+    for i = 0, 3 do
+      for _, q in ipairs({{ro, k + 0.45}, {ro, k + 0.75}, {ri, k + 1.2}, {ri, k + 1.5}}) do prof[#prof + 1] = q end
+      k = k + 1.5
+    end
+    prof[#prof + 1] = {ri - 0.6, k + 0.6}
+    prof[#prof + 1] = {0, k + 0.6}
+    ring(prof, p, d, nil, nil, name .. " thread", STEEL)
+  else
+    disc(name .. " end", p, d, s * 0.29, 0, 1.6 + h, 1.6 + h + 2.2, BLACK)
+  end
 end
 -- socket head cap screw: chamfered head with a real hexagon socket
 local function shcs(name, x, y, z, dir, d)
@@ -337,15 +349,10 @@ local function turned(name, y, segs, mat)
     if x1 - x0 < 5 then
       disc(name, {x0, y, Zs}, {1, 0, 0}, r, 0, 0, x1 - x0, mat or STEEL)
     else
-      local taper = math.floor((r - c) / r * 10000 + 0.5) / 10000
-      if i == 1 and x1 - x0 > 7 then
-        disc(name, {x0, y, Zs}, {1, 0, 0}, r - c / 2, 0, 0, c, mat or STEEL)
-        x0 = x0 + c
-      end
-      if i == #segs and x1 - x0 > 7 then
-        disc(name, {x1 - c, y, Zs}, {1, 0, 0}, r - c / 2, 0, 0, c, mat or STEEL)
-        x1 = x1 - c
-      end
+      -- chamfered ends: a fine swept ring, its middle left as the usual end recess
+      local function chamfer(x, a, b) ring({{0.7 * r, 0}, {a, 0}, {b, c}, {0.7 * r, c}}, {x, y, Zs}, {1, 0, 0}, nil, nil, name, mat or STEEL) end
+      if i == 1 and x1 - x0 > 7 then chamfer(x0, r - c, r); x0 = x0 + c end
+      if i == #segs and x1 - x0 > 7 then x1 = x1 - c; chamfer(x1, r, r - c) end
       P(name, extrude(ngon(r, 96), V(x0, y, Zs), V(x1, y, Zs)), mat or STEEL)
     end
   end
@@ -564,7 +571,7 @@ turned("Intermediate shaft collar", Y2, {{x2b, x3a - 6, 26}, {x3a - 6, x3a, 22},
 -- output shaft
 turned("Output shaft", Y3, {{-85.75, -64, 25}, {-64, x4a, 27.5}})
 keyed("Output seat", Y3, x4a, x4b, 30, 18, 7, 11)
-turned("Output shaft collar", Y3, {{x4b, 58, 36}, {58, 64, 30}, {64, 85.75, 25}, {85.75, 112, 24}, {112, 116, 22}})
+turned("Output shaft collar", Y3, {{x4b, 58, 36}, {58, 64, 30}, {64, 85.75, 25}, {85.75, 111, 24}, {111, 116, 22}})
 keyed("Output shaft end", Y3, 116, 180, 21, 12, 5, 8)
 
 -- spacers
@@ -737,7 +744,7 @@ end
 for i, b in ipairs(bolts) do
   if not (open_x and b[1] == 84) then
   shift(0, 0, 440)
-  hexhead("Flange bolt", {b[1], b[2], Zs + GAP + FT}, {0, 0, 1}, 16, 7, 0.2 + i * 0.37)
+  hexhead("Flange bolt", {b[1], b[2], Zs + GAP + FT}, {0, 0, 1}, 16, 7, 0.2 + i * 0.37, true)
   shift(0, 0, 0)
   P("Flange bolt shank", cyl(4.9, V(b[1], b[2], Zs - FT), V(b[1], b[2], Zs + GAP + FT)), BLACK)
   hexhead("Flange nut", {b[1], b[2], Zs - FT}, {0, 0, -1}, 16, 8, 0.5 + i * 0.21)

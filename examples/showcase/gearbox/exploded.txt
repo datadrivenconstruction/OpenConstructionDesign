@@ -1,15 +1,12 @@
-# post width=1920
+# post crop=230,150,290,143
 size 2560x1440
-open ../examples/showcase/gearbox/exploded.ddc
+open exploded.ddc
 quiet
 run view.3d
-frames 8
 run view.style_realistic
 run view.gfx_quality
 run ui.clean_screen
-frames 8
 sky off
-cam 1.02,-1.36,1.12 -0.07,0.14,0.34
-render reset preset=final sun=200/55 softness=2 ao_strength=1.5 ao_radius=0.3 focal=50 edges=on
-frames 90
+cam 1.10,-1.42,1.27 -0.06,0.14,0.335
+render reset preset=final sun=200/50 softness=2 ssr=on ao_strength=0.8 ao_radius=1.0 focal=50
 shot exploded.png
