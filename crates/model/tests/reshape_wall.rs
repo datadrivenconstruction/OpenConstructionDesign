@@ -281,3 +281,79 @@ fn room_dimension_and_slab_after_a_pull_are_as_after_moving_the_wall() {
     // a slab does not follow walls, moved or pulled
     assert!((after.2 - 5.0).abs() < 1e-9 && (whole.2 - 5.0).abs() < 1e-9, "{after:?} {whole:?}");
 }
+
+#[test]
+fn a_wall_shortened_past_a_tee_takes_it_to_its_new_end() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0));
+    let stem = wall(&mut m, l, t, (4.0, 3.0), (4.0, 0.0));
+    let o = door(&mut m, stem, 1.5);
+    let branch = wall(&mut m, l, t, (4.0, 2.0), (7.0, 2.0));
+    let near = wall(&mut m, l, t, (1.0, 0.0), (1.0, 3.0));
+    assert!(m.reshape_wall(p, (0.0, 0.0), (3.0, 0.0)).unwrap().is_empty());
+    assert_eq!(axis(&m, p), ((0.0, 0.0), (3.0, 0.0)));
+    close(axis(&m, stem).0, (3.0, 3.0));
+    close(axis(&m, stem).1, (3.0, 0.0));
+    assert!((along(&m, o) - 1.5).abs() < 1e-9);
+    close(axis(&m, branch).0, (3.0, 2.0));
+    close(axis(&m, branch).1, (7.0, 2.0));
+    close(axis(&m, near).0, (1.0, 0.0));
+    // one undo step for all of it
+    m.undo().unwrap();
+    close(axis(&m, p).1, (5.0, 0.0));
+    close(axis(&m, stem).1, (4.0, 0.0));
+    close(axis(&m, branch).0, (4.0, 2.0));
+}
+
+#[test]
+fn both_walls_of_a_cross_follow_the_new_end() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0));
+    let up = wall(&mut m, l, t, (4.0, 0.0), (4.0, 3.0));
+    let down = wall(&mut m, l, t, (4.0, -3.0), (4.0, 0.0));
+    assert!(m.reshape_wall(p, (0.0, 0.0), (3.0, 0.0)).unwrap().is_empty());
+    close(axis(&m, up).0, (3.0, 0.0));
+    close(axis(&m, up).1, (3.0, 3.0));
+    close(axis(&m, down).0, (3.0, -3.0));
+    close(axis(&m, down).1, (3.0, 0.0));
+}
+
+#[test]
+fn a_tee_on_a_neighbour_that_got_shorter_follows() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0));
+    let side = wall(&mut m, l, t, (5.0, 0.0), (5.0, 4.0));
+    let tee = wall(&mut m, l, t, (5.0, 1.0), (8.0, 1.0));
+    // the corner goes up past the foot of the tee
+    assert!(m.reshape_wall(p, (0.0, 0.0), (5.0, 2.0)).unwrap().is_empty());
+    close(axis(&m, side).0, (5.0, 2.0));
+    close(axis(&m, tee).0, (5.0, 2.0));
+    close(axis(&m, tee).1, (8.0, 2.0));
+}
+
+#[test]
+fn a_tee_that_cannot_follow_a_shortened_wall_is_named() {
+    for why in [Stayed::Pinned, Stayed::JoinOff, Stayed::NoRoom] {
+        let (mut m, l, t) = setup();
+        let p = wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0));
+        let stem = wall(&mut m, l, t, (4.0, 0.0), (4.0, 3.0));
+        match why {
+            Stayed::Pinned => {
+                m.pin(&[("wall", stem)]).unwrap();
+            }
+            Stayed::JoinOff => {
+                let mut prefs = m.wall_join(stem, 0).unwrap();
+                prefs.allowed = false;
+                m.set_wall_join(stem, 0, prefs).unwrap();
+            }
+            // the wall at the pulled corner lands on the same line: two walls in one place
+            _ => {
+                wall(&mut m, l, t, (5.0, 0.0), (5.0, 3.0));
+            }
+        }
+        assert_eq!(m.reshape_wall(p, (0.0, 0.0), (3.0, 0.0)).unwrap(), vec![(stem, why)]);
+        close(axis(&m, p).1, (3.0, 0.0));
+        close(axis(&m, stem).0, (4.0, 0.0));
+        close(axis(&m, stem).1, (4.0, 3.0));
+    }
+}

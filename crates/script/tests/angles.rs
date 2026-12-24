@@ -5,7 +5,7 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use ddc_model::{LayerSpec, MemberShape, Model, RoofKind, WallSpec};
+use ddc_model::{LayerSpec, Lod, MemberShape, Model, RoofKind, WallSpec};
 use ddc_ops::{Actor, Angle, Cat, Dir3, Envelope, Group, Len, NewEl, Op, Pattern, PatternOut, Place, Ref, Targets, Xform, P3};
 use ddc_script::{GeoScript, RunOpts, Sandbox};
 use serde_json::json;
@@ -82,6 +82,34 @@ fn a_family_keeps_the_rotation_the_script_names() {
         let env = r.env.quantized();
         let Op::Create { el: NewEl::Component { rotation, .. }, .. } = &env.groups[0].ops[0] else { panic!("{env:?}") };
         assert!((rotation.to_rad().to_degrees() - want).abs() < 1e-6, "{text}: {rotation:?}");
+    }
+}
+
+/// The built body of a placed family points where the script names: a bar 1 m long and 0.1 m
+/// wide from the insertion point along its own x.
+#[test]
+fn a_placed_family_points_in_the_direction_the_script_names() {
+    for (text, deg) in [("'90 deg'", 90.0), ("deg(90)", 90.0), ("'-45 deg'", -45.0), ("'12.5 deg'", 12.5), ("0.5", 0.5f64.to_degrees())] {
+        let (mut m, l) = project();
+        m.load_family("family Bar\ncategory generic\nhost none\nextrude Body rect(0, 0, 1m, 100mm) z(0, 200mm)\ntype \"A\"\n").unwrap();
+        let src = format!("place_family{{family = 'Bar', at = vec3(1, 2, 0), rotation = {text}}}");
+        let r = Sandbox.run(&src, &RunOpts::new(Ref::id(Cat::Level, l), json!({}))).unwrap_or_else(|e| panic!("{src}: {e}"));
+        m.apply_envelope(&r.env).unwrap_or_else(|e| panic!("{src}: {e:?}"));
+        let scene = m.component_scene(Lod::Medium, None).unwrap();
+        assert_eq!(scene.instances.len(), 1, "{text}");
+        let i = &scene.instances[0];
+        let (s, c) = f64::to_radians(deg).sin_cos();
+        let (mut along, mut across) = ((f64::MAX, f64::MIN), (f64::MAX, f64::MIN));
+        for p in &scene.meshes[i.mesh].positions {
+            let q = i.apply((p.x, p.y, p.z));
+            let (x, y) = (q.0 - 1.0, q.1 - 2.0);
+            let (u, v) = (x * c + y * s, y * c - x * s);
+            along = (along.0.min(u), along.1.max(u));
+            across = (across.0.min(v), across.1.max(v));
+        }
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
+        assert!(near(along.0, 0.0) && near(along.1, 1.0), "{text}: along {along:?}");
+        assert!(near(across.0, 0.0) && near(across.1, 0.1), "{text}: across {across:?}");
     }
 }
 

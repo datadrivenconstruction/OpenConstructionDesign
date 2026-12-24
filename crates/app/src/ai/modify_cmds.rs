@@ -69,13 +69,19 @@ fn count(a: &J) -> Result<usize, String> {
     }
 }
 
-/// Adds the item; the answer names every element it created, such as `wall:12`.
+/// Joined walls an answer names one by one.
+const ALONG_NAMED: usize = 40;
+
+/// Adds the item; the answer names every element it created, such as `wall:12`, and the joined
+/// walls that moved along.
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
     ddc_model::take_loose_railings();
     ddc_model::take_left_open();
+    ddc_model::take_moved_along();
     let r = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
     let loose = crate::status::loose_text(ddc_model::take_loose_railings().len());
     let corners = crate::status::left_open_text(&ddc_model::take_left_open());
+    let along = ddc_model::take_moved_along();
     let created = c
         .plan
         .steps
@@ -97,6 +103,13 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
     }
     if let Some(t) = corners {
         done.reply.text = with_field(&done.reply.text, "corners", &t);
+    }
+    if !along.is_empty() {
+        let mut names: Vec<String> = along.iter().take(ALONG_NAMED).map(|id| format!("wall:{id}")).collect();
+        if along.len() > ALONG_NAMED {
+            names.push(format!("{} more", along.len() - ALONG_NAMED));
+        }
+        done.reply.text = with_field(&done.reply.text, "moved_along", &names.join(", "));
     }
     Ok(done)
 }

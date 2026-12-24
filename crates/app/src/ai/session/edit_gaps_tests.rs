@@ -783,3 +783,27 @@ fn the_assistant_is_told_of_a_corner_left_open() {
     let want = crate::tr("edit_status.corner.pinned", &[("id", neighbour.to_string().as_str())]);
     assert!(text.contains("corners") && text.contains(&want), "{text}");
 }
+
+/// Moving a wall end by the assistant names the joined walls that moved along, and only them.
+#[test]
+fn the_assistant_is_told_which_joined_walls_moved_along() {
+    let mut fx = fixture();
+    let id = fx.ids["wall"];
+    let w = crate::edit3d::grips::wall_spec(&fx.ed.model, id).unwrap();
+    let neighbour = fx
+        .ed
+        .model
+        .add_wall(&ddc_model::WallSpec { a: w.b, b: (w.b.0 + 2.0, w.b.1 - 2.0), ..w.clone() })
+        .unwrap();
+    fx.ed.reload().unwrap();
+    let mut run = PureRun::of_editor(&fx.ed, "along");
+    let answer = |t: &str| serde_json::from_str::<J>(t).unwrap();
+    let text = set_one(&mut run, format!("wall:{id}"), "b", &format!("[{}, {}]", w.b.0, w.b.1 + 0.5));
+    let named = answer(&text)["moved_along"].as_str().unwrap_or_default().to_string();
+    let named: Vec<&str> = named.split(", ").collect();
+    assert!(named.contains(&format!("wall:{neighbour}").as_str()), "{text}");
+    assert!(!named.contains(&format!("wall:{id}").as_str()), "{text}");
+    // an edit that moves no wall says nothing of it
+    let text = set_one(&mut run, format!("wall:{id}"), "offset0", "0.05");
+    assert!(answer(&text)["moved_along"].is_null(), "{text}");
+}
