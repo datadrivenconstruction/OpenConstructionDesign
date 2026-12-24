@@ -31,6 +31,8 @@ pub(crate) struct Builder {
     pub level: Option<Ref>,
     pub ops: Vec<Op>,
     pub parts: Vec<PartRec>,
+    /// `Op::Create` rows (walls, openings, rooms...): keyed like parts, but they have no solid.
+    pub bim: Vec<PartRec>,
     pub params_in: Map<String, J>,
     pub params: Vec<ParamOut>,
     pub measures: Vec<Measure>,
@@ -368,6 +370,7 @@ impl Builder {
         let mut seen: HashMap<String, u32> = HashMap::new();
         self.parts
             .iter()
+            .chain(&self.bim)
             .map(|p| {
                 let mut base = p.path.join("/");
                 if !base.is_empty() {

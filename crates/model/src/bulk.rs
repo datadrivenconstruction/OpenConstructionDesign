@@ -515,7 +515,8 @@ impl Model {
                         )?;
                         changed(n, "wall", *id)?;
                     }
-                    Edit::Delete { table, id } => match *table {
+                    Edit::Delete { table, id } => {
+                    match *table {
                     "wall" => {
                         inv = snap(db, inv, &mut seen, "wall", "id", *id)?;
                         inv = snap(db, inv, &mut seen, "opening", "wall", *id)?;
@@ -540,7 +541,10 @@ impl Model {
                         changed(n, "opening", *id)?;
                     }
                     other => return Err(Error::Invalid(format!("no generic delete for {other}"))),
-                    },
+                    }
+                    // the script that made it must not bring it back
+                    inv = crate::recipe::unlink(db, table, *id, inv)?;
+                    }
                     Edit::Opening { id, wall, spec: o } => {
                         inv = snap(db, inv, &mut seen, "opening", "id", *id)?;
                         let n = exec(

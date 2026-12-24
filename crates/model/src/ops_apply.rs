@@ -885,12 +885,18 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     let (mut panels, mut shells, mut lattices) = (vec![], vec![], vec![]);
     let (mut beams, mut braces) = (vec![], vec![]);
     let mut terrains = vec![];
+    let (mut rooms, mut roofs) = (vec![], vec![]);
+    let (mut comps, mut runs) = (vec![], vec![]);
     for &(cat, id) in &all {
         match cat {
             Cat::Topography => terrains.push(id),
             Cat::Beam => beams.push(id),
             Cat::Brace => braces.push(id),
             Cat::Wall => walls.push(id),
+            Cat::Room => rooms.push(id),
+            Cat::Roof => roofs.push(id),
+            Cat::Component => comps.push(id),
+            Cat::MepRun => runs.push(id),
             Cat::Grid => grids.push(id),
             c if is_opening(c) => openings.push(id),
             Cat::Mesh => meshes.push(id),
@@ -917,6 +923,22 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
         if !gone {
             m.delete_opening(id)?;
         }
+    }
+    for &id in &rooms {
+        m.delete_room(id)?;
+    }
+    for &id in &roofs {
+        m.delete_roof(id)?;
+    }
+    // before the walls, which take their families with them
+    for &id in &comps {
+        let host: Option<i64> = m.db.query_row("SELECT host_wall FROM comp WHERE id=?1", [id], |r| r.get(0))?;
+        if !host.is_some_and(|h| walls.contains(&h)) {
+            m.delete_component(id)?;
+        }
+    }
+    for &id in &runs {
+        m.delete_mep_run(id)?;
     }
     for &s in &splines {
         m.delete_spline_wall(s)?;
