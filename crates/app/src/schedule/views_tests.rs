@@ -26,6 +26,7 @@ fn long_walls(e: &Editor) -> MultiDef {
         sort: Some(("len".into(), false)),
         filters: vec![("len".into(), ">5000".into())],
         subtotals: true,
+        scope: Default::default(),
     };
     def_of_preset(&p, &tb, "Long walls")
 }
@@ -91,7 +92,7 @@ fn a_view_on_a_sheet_draws_its_columns_filter_sort_and_total() {
     let lw = long_walls(&e);
     let d = create(&mut e, lw).unwrap();
     let t = sheet_view::schedule_table(&e, &key(&d)).expect("a view key is a sheet table");
-    assert_eq!(t.title, "Long walls");
+    assert_eq!(t.title, "Long walls (whole building)");
     assert_eq!(t.header.len(), 3, "no category column on a one-category view: {:?}", t.header);
     assert_eq!(t.rows.len(), 3, "two walls and the total: {:?}", t.rows);
     let len = |r: &Vec<String>| r[2].replace(|c: char| !c.is_ascii_digit(), "");
@@ -183,7 +184,8 @@ fn table_headers_follow_the_interface_language() {
     }
     // the sheet's "place" list names the category schedules in the interface language too
     let de = crate::with_test_locale(Lang::De, || sheet_view::item_title(&e, "walls", false));
-    assert_eq!(de, Cat::Walls.title_in(Lang::De));
+    // a key placed without a scope lists the current level and says which
+    assert_eq!(de, format!("{} ({})", Cat::Walls.title_in(Lang::De), e.level_name()));
     assert_ne!(de, Cat::Walls.title_in(Lang::En));
 }
 
@@ -259,4 +261,62 @@ fn a_placed_schedule_lists_the_levels_of_its_scope_and_says_which() {
     e.model.set_schedule_place_key(id, &format!("walls~{ground}")).unwrap();
     assert_eq!(places(&e, s), vec![format!("walls~{ground}")]);
     assert_eq!(rows(&e, &places(&e, s)[0]), 1);
+}
+
+#[test]
+fn the_window_its_files_and_a_view_follow_the_scope_of_a_three_level_house() {
+    use crate::schedule::{apply_edit, export_file, order, Scope};
+    let mut e = Editor::new_in_memory().unwrap();
+    let ground = e.level;
+    let first = e.model.add_level("First", 3.0).unwrap();
+    let second = e.model.add_level("Second", 6.0).unwrap();
+    for (n, level) in [ground, first, second].into_iter().enumerate() {
+        for k in 0..=n {
+            let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(?1,1,0,?2,4,?2,0,3,0)";
+            e.model.sql().execute(q, [level as f64, k as f64]).unwrap();
+        }
+    }
+    e.level = first;
+    e.reload().unwrap();
+    let mut v = View::default();
+    v.sync(&e);
+    let listed = |v: &View| v.table.as_ref().unwrap().rows.len();
+    assert_eq!((listed(&v), v.counts[Cat::Walls.index()]), (6, 6), "a new window lists the whole building");
+    v.scope = Scope::Levels(vec![second]);
+    v.sync(&e);
+    assert_eq!((listed(&v), v.counts[Cat::Walls.index()]), (3, 3));
+    v.scope = Scope::Building;
+    v.sync(&e);
+
+    // the book and the text file say the scope, and the book reads back without a change
+    let tb = v.table.as_ref().unwrap();
+    let ord = order(tb, &[], None, e.tool.units);
+    let cols: Vec<usize> = (0..tb.cols.len()).collect();
+    let file = |ext: &str| std::env::temp_dir().join(format!("ddc_scope_{}.{ext}", std::process::id()));
+    let (csv, book) = (file("csv"), file("xlsx"));
+    export_file(None, tb, &ord, &cols, e.tool.units, &csv, &[]).unwrap();
+    assert!(std::fs::read_to_string(&csv).unwrap().contains("Scope: whole building"));
+    export_file(Some(&e.model), tb, &ord, &cols, e.tool.units, &book, &[]).unwrap();
+    let (name, grid) = ddc_io::xlsx::read_sheet_cells(&book, None).unwrap();
+    let plan = crate::schedule::xlsx_in::plan(&e, tb, e.tool.units, &name, &grid).unwrap();
+    assert_eq!((plan.rows, plan.cells.len(), plan.unknown_ids, plan.bad), (6, 0, 0, 0));
+    let _ = (std::fs::remove_file(csv), std::fs::remove_file(book));
+
+    // a row of another level is edited from the window, and the editor stays where it was
+    let height = tb.cols.iter().position(|c| c.key == "h").unwrap();
+    let row = tb.rows.iter().position(|r| tb.levels[&r.id] == ground).unwrap();
+    let id = tb.rows[row].id;
+    let stored = |e: &Editor| e.model.sql().query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get::<_, f64>(0)).unwrap();
+    apply_edit(&mut e, tb, row, height, "2500");
+    assert!(stored(&e) < 3.0, "{} {:?}", stored(&e), e.status);
+    assert_eq!(e.level, first);
+
+    // a view says its levels on the sheet; a placement may pick others
+    let def = MultiDef { name: "All walls".into(), cats: vec![Cat::Walls], columns: vec![crate::schedule::multi::ColSpec::Param("len".into())], ..Default::default() };
+    let d = create(&mut e, def).unwrap();
+    let sheet_of = |e: &Editor, key: &str| sheet_view::schedule_table(e, key).unwrap();
+    let all = sheet_of(&e, &key(&d));
+    assert_eq!((all.title.as_str(), all.rows.len()), ("All walls (whole building)", 6));
+    let one = sheet_of(&e, &format!("{}~{second}", key(&d)));
+    assert_eq!((one.title.as_str(), one.rows.len()), ("All walls (Second)", 3));
 }

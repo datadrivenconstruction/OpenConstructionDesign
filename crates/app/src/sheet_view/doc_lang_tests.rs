@@ -107,7 +107,14 @@ fn sheet_schedules_follow_the_document_language() {
         (Some("ja"), true, "ドア", "幅, mm"),
     ] {
         let t = in_lang(&mut ed, code, ui_ru, |ed| schedule_table(ed, "doors").unwrap());
-        assert_eq!(t.title, title, "{code:?}");
+        // doors placed without a scope list the whole building and say so in the document language
+        let all = match title {
+            "Двери" => "всё здание",
+            "Türen" => "ganzes Gebäude",
+            "ドア" => "建物全体",
+            _ => "whole building",
+        };
+        assert_eq!(t.title, format!("{title} ({all})"), "{code:?}");
         assert!(t.header.iter().any(|h| h == width), "{code:?}: {:?}", t.header);
     }
 }

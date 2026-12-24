@@ -433,14 +433,17 @@ fn the_schedule_card_becomes_a_real_view_whose_rows_match_the_reply() {
 }
 
 #[test]
-fn a_slab_schedule_says_it_covers_the_current_level_only() {
+fn a_slab_schedule_covers_the_building_unless_levels_are_named() {
     let ed = slabs();
     let (v, _) = call(&ed, "qto_scope", "create_schedule", json!({"cat": "slab", "columns": ["area", "vol"]}));
-    assert_eq!((v["rows"].as_i64(), v["of"].as_i64()), (Some(1), Some(1)), "{v}");
-    assert_eq!(v["scope"]["in_model"], 2, "{v}");
-    assert_eq!(v["scope"]["by_level"]["L1"], 1, "{v}");
-    assert!(v["scope"]["note"].as_str().unwrap().contains("current level only"), "{v}");
-    near(&total(&v, "area")["total"], 76.0, "current level area");
+    assert_eq!((v["rows"].as_i64(), v["of"].as_i64()), (Some(2), Some(2)), "{v}");
+    assert_eq!(v["scope"]["covers"], "building", "{v}");
+    near(&total(&v, "area")["total"], 106.0, "area of both levels");
+    let (v, _) = call(&ed, "qto_scope_l1", "create_schedule", json!({"cat": "slab", "columns": ["area"], "levels": ["L1"]}));
+    assert_eq!((v["rows"].as_i64(), v["scope"]["levels"][0].as_str()), (Some(1), Some("L1")), "{v}");
+    near(&total(&v, "area")["total"], 30.0, "area of L1");
+    let (v, _) = call(&ed, "qto_scope_q", "schedule", json!({"cat": "slab", "levels": ["L1"]}));
+    assert_eq!((v["total"].as_i64(), v["scope"]["covers"].as_str()), (Some(1), Some("levels")), "{v}");
 }
 
 /// Runs one write tool as the chat makes it and applies it to `ed`.

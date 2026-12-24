@@ -2373,36 +2373,30 @@ fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
     let Ok(key) = ed.model.schedule_place_key(pid) else { return };
     // the part of the rows and the total line stay as they are
     let (head, tail) = key.split_at(key.find(['#', '@']).unwrap_or(key.len()));
-    let (base, scope) = schedule::split_scope(head);
-    let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) else { return };
-    let scope = scope.unwrap_or_else(|| Scope::unsaid(ed, c));
+    let (base, scope) = match schedule::split_scope(head) {
+        (b, Some(s)) => (b, Some(s)),
+        _ => (head, None),
+    };
+    let scope = match Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) {
+        Some(c) => scope.unwrap_or_else(|| Scope::unsaid(ed, c)),
+        None => {
+            let defs = schedule::views::list(ed);
+            let Some(def) = schedule::views::find_key(&defs, base) else { return };
+            scope.unwrap_or_else(|| def.scope())
+        }
+    };
     let lang = crate::flag_lang(ru);
-    let mut new = None;
+    let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
+    let words = scope.words(ed, lang);
     ui.label(msg(ru, "shv.scope", &[]));
-    ui.menu_button(scope.words(ed, lang), |ui| {
-        if ui.radio(scope == Scope::Building, Scope::Building.words(ed, lang)).clicked() {
-            new = Some(Scope::Building);
-        }
-        for (id, name, _) in ed.levels() {
-            let mut ids = match &scope {
-                Scope::Levels(v) => v.clone(),
-                Scope::Building => vec![],
-            };
-            let mut on = ids.contains(&id);
-            if ui.checkbox(&mut on, name).changed() {
-                ids.retain(|x| *x != id);
-                ids.extend(on.then_some(id));
-                if !ids.is_empty() {
-                    new = Some(Scope::Levels(ids));
-                }
-            }
-        }
-    });
-    if let Some(s) = new {
-        let key = format!("{}{tail}", schedule::scoped_key(c, base, &s));
-        if let Err(e) = op_in(ed, ru, move |m| m.set_schedule_place_key(pid, &key)) {
-            ed.say(Severity::Error, e);
-        }
+    let Some(s) = schedule::ui::toolbar::scope_menu(ui, lang, words.clone(), &words, &levels, &scope) else { return };
+    let ids = match &s {
+        Scope::Building => "all".to_string(),
+        Scope::Levels(v) => v.iter().map(i64::to_string).collect::<Vec<_>>().join("+"),
+    };
+    let key = format!("{base}{}{ids}{tail}", schedule::SCOPE_MARK);
+    if let Err(e) = op_in(ed, ru, move |m| m.set_schedule_place_key(pid, &key)) {
+        ed.say(Severity::Error, e);
     }
 }
 

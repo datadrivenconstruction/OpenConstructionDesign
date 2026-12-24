@@ -44,6 +44,8 @@ pub struct MultiDef {
     pub group: Vec<String>,
     /// Group subtotals and the grand total.
     pub totals: bool,
+    /// Levels the view lists, by id; empty: the whole building.
+    pub levels: Vec<i64>,
 }
 
 fn cat_of(key: &str) -> Option<Cat> {
@@ -51,6 +53,13 @@ fn cat_of(key: &str) -> Option<Cat> {
 }
 
 impl MultiDef {
+    pub fn scope(&self) -> super::Scope {
+        match self.levels.is_empty() {
+            true => super::Scope::Building,
+            false => super::Scope::Levels(self.levels.clone()),
+        }
+    }
+
     pub fn to_json(&self) -> J {
         let cols: Vec<J> = self
             .columns
@@ -80,6 +89,7 @@ impl MultiDef {
         let mut d = MultiDef {
             id: j["id"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
             name: text(&j["name"]).unwrap_or_default(),
+            levels: j["levels"].as_array().map_or_else(Vec::new, |v| v.iter().filter_map(J::as_i64).collect()),
             ..Default::default()
         };
         for k in j["cats"].as_array().ok_or("cats")? {
@@ -323,16 +333,13 @@ fn included(
     inc
 }
 
+/// The rows of the view's own levels, as the window and a sheet show them.
 pub fn build(ed: &Editor, def: &MultiDef, ru: impl AsLang) -> Multi {
-    build_def(ed, def, ru.lang(), false)
+    build_scoped(ed, def, ru.lang(), &def.scope())
 }
 
-/// Same, with the rows a sheet carries: rooms, doors and windows of every level.
-pub fn build_building(ed: &Editor, def: &MultiDef, lang: Lang) -> Multi {
-    build_def(ed, def, lang, true)
-}
-
-fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, building: bool) -> Multi {
+/// Same, for the levels of `scope`.
+pub fn build_scoped(ed: &Editor, def: &MultiDef, lang: Lang, scope: &super::Scope) -> Multi {
     let u = ed.tool.units;
     let mut cats: Vec<Cat> = vec![];
     for &c in &def.cats {
@@ -342,10 +349,7 @@ fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, building: bool) -> Multi {
     }
     let parts: Vec<Table> = cats
         .iter()
-        .map(|&c| match building {
-            true => super::build_building_in(ed, c, lang),
-            false => super::build_level(ed, c, lang, ed.level),
-        })
+        .map(|&c| super::build_scope(ed, c, lang, scope))
         .collect();
     let mut cols = vec![super::col(
         "cat",
@@ -470,6 +474,8 @@ fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, building: bool) -> Multi {
         cols,
         rows,
         row_phase: vec![None; n],
+        levels: Default::default(),
+        scope: format!("{}: {}", super::tl(lang, "shv.scope"), scope.words(ed, lang)),
         phases: vec![],
     };
     Multi {
@@ -576,6 +582,7 @@ pub fn preset(m: &Multi) -> Preset {
         sort: m.def.sort.clone(),
         filters: m.def.filters.clone(),
         subtotals: m.def.totals,
+        scope: Default::default(),
     }
 }
 
@@ -890,7 +897,7 @@ pub fn export_xlsx(
         lines = (0..data.len()).map(L::Row).collect();
     }
     let key = xlsx_in::key_grid(model, &headers, &data);
-    ddc_io::xlsx::export_keyed_table_lines_with_key(
+    ddc_io::xlsx::export_noted_table_lines(
         path,
         &sheet_name(&m.def),
         &headers,
@@ -898,7 +905,8 @@ pub fn export_xlsx(
         &data,
         &lines,
         trow.as_deref(),
-        &key,
+        Some(&key),
+        &m.table.scope,
     )
 }
 

@@ -330,17 +330,22 @@ fn val(v: Value, k: K) -> Val {
 }
 
 pub fn count(ed: &Editor, cat: Cat) -> usize {
+    count_on(ed, cat, ed.level)
+}
+
+/// Rows the category has on `level`.
+pub(crate) fn count_on(ed: &Editor, cat: Cat, level: i64) -> usize {
     if matches!(cat, Cat::Grids | Cat::RefPlanes) {
         return datums(ed, cat, Lang::En).1.len();
     }
     if cat == Cat::Rebar {
         return ed
             .model
-            .rebar_set_schedule(Some(ed.level))
+            .rebar_set_schedule(Some(level))
             .map_or(0, |r| r.len());
     }
     if cat == Cat::Zones {
-        return build(ed, cat, Lang::En, ed.level).1.len();
+        return build(ed, cat, Lang::En, level).1.len();
     }
     let Some(t) = cat.table() else { return 0 };
     if cat.basic() {
@@ -357,7 +362,7 @@ pub fn count(ed: &Editor, cat: Cat) -> usize {
         .sql()
         .query_row(
             &format!("SELECT COUNT(*) FROM {t} WHERE level=?1 AND {}", ddc_model::counted_rows(t)),
-            [ed.level],
+            [level],
             |r| r.get::<_, i64>(0),
         )
         .map_or(0, |c| c as usize)

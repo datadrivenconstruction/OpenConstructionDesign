@@ -910,7 +910,7 @@ mod tests {
             cat: Cat::Walls,
             cols: vec![],
             rows: base.rows.clone(),
-            row_phase: vec![],
+            row_phase: vec![], levels: Default::default(), scope: Default::default(),
             phases: vec![],
         };
         for r in tb.rows.iter_mut() {

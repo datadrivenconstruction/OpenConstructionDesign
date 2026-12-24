@@ -122,7 +122,7 @@ fn str_arg<'a>(a: &'a J, k: &str) -> Result<&'a str, String> {
     a[k].as_str().ok_or_else(|| format!("{k} must be text"))
 }
 
-fn str_list(a: &J) -> Vec<String> {
+pub(super) fn str_list(a: &J) -> Vec<String> {
     a.as_array()
         .map(|v| {
             v.iter()
@@ -1384,9 +1384,14 @@ fn schedule_rows<'a>(
         None => None,
     };
     let f = filter.as_ref().map(|q| query::Filter::new(&q.expr, &env));
+    let scope = super::sched_tool::scope_arg(&c.ed, a)?;
     let wanted = |r: &Row| {
         let same = r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
-        same && f.as_ref().is_none_or(|f| f.test(r))
+        let here = match &scope {
+            crate::schedule::Scope::Building => true,
+            crate::schedule::Scope::Levels(ids) => ids.contains(&r.level),
+        };
+        same && here && f.as_ref().is_none_or(|f| f.test(r))
     };
     matching(all, cx, wanted)
 }
@@ -1469,6 +1474,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .collect();
         let mut o = out(c);
         o.put("total", &json!(hits.len()));
+        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &super::sched_tool::scope_arg(&c.ed, a)?));
         o.put("group", &json!(g));
         o.list("groups", &list);
         return Ok(o.finish().into());
@@ -1483,7 +1489,8 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .map(|k| row_value(r, k, &level))
             .collect::<Vec<J>>()
     });
-    Ok(fmt::page(c.max_chars, set, total, None, None, &cols, rows_iter, 0, PAGE).into())
+    let scope = super::sched_tool::scope_reply(&c.ed, &super::sched_tool::scope_arg(&c.ed, a)?);
+    Ok(fmt::page_scoped(c.max_chars, set, total, None, None, Some(&scope), &cols, rows_iter, 0, PAGE).into())
 }
 
 /// The person confirms the file on the card (and picks it, unless `path` names one inside the
@@ -1498,6 +1505,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         preset: None,
         path,
         title: fmt::text(a["title"].as_str().unwrap_or(&cat)),
+        scope: super::sched_tool::scope_arg(&c.ed, a)?,
     };
     let total;
     if laid_out {
@@ -1506,21 +1514,23 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
-        let (en, ru) = crate::schedule::build_pair(&c.ed, which);
-        let preset = super::sched_tool::preset_of(&en, &ru, a)?;
+        let (en, ru) = crate::schedule::build_pair(&c.ed, which, &opts.scope);
+        let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
+        preset.scope = opts.scope.clone();
         total = preset.lay(&en, c.ed.tool.units).ord.len();
         group = None;
         opts.preset = Some(preset);
     } else {
         let all = rows::rows_for(&c.ed, a["filter"].as_str());
         total = schedule_rows(c, &all, a, cx)?.len();
-        super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref())?;
+        super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref(), &opts.scope)?;
     }
     if total == 0 {
         if let Some(d) = no_rooms_reply(c, &cat) {
             return Ok(d);
         }
     }
+    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope);
     c.send(FromWorker::ExportOffer {
         cat,
         filter: a["filter"].as_str().map(str::to_string),
@@ -1531,6 +1541,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut o = out(c);
     o.put("status", &json!("offered"));
     o.put("total", &json!(total));
+    o.put("scope", &scope);
     Ok(o.finish().into())
 }
 

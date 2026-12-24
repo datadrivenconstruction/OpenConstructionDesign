@@ -18,7 +18,7 @@ pub mod xlsx_in;
 use crate::editor::cw::{panel_kind_parse, panel_label_in, PANEL_KINDS};
 use crate::editor::{Editor, Sel};
 use crate::opening_tool::Kind as OpKind;
-use crate::expr_field::Scope;
+use crate::expr_field::Scope as ExprScope;
 use crate::units::{
     area_in_units, edit_length, fmt_fixed, fmt_num, fmt_num_en, parse_edit_length,
     parse_edit_length_lang, precision, small_volume, ui_decimal_mark, volume_in_units, volume_places,
@@ -338,6 +338,10 @@ pub struct Table {
     pub row_phase: Vec<Option<ddc_model::ElemPhase>>,
     /// Model phases in order: (id, label).
     pub phases: Vec<(i64, String)>,
+    /// Level of each row (by element id) in a table of chosen levels; empty: the editor's level.
+    pub levels: std::collections::HashMap<i64, i64>,
+    /// The scope in words for a title or note; empty for a table of the editor's level.
+    pub scope: String,
 }
 
 pub fn wall_length(w: &crate::editor::Wall) -> f64 {
@@ -427,8 +431,9 @@ pub fn build_in(ed: &Editor, cat: Cat, ru: impl AsLang) -> Table {
 
 /// Which levels a schedule lists. A placed schedule keeps it in its key: `walls~all`,
 /// `walls~1+3`; a key without it was placed before and shows what it showed then.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Scope {
+    #[default]
     Building,
     Levels(Vec<i64>),
 }
@@ -473,8 +478,21 @@ impl Scope {
         }
     }
 
+    /// The scope of level `names` as the model spells them; none: the whole building.
+    pub fn named(ed: &Editor, names: &[String]) -> Result<Scope, String> {
+        if names.is_empty() {
+            return Ok(Scope::Building);
+        }
+        let all = ed.levels();
+        let id = |n: &String| all.iter().find(|l| l.1.trim().eq_ignore_ascii_case(n.trim())).map(|l| l.0).ok_or_else(|| {
+            let have: Vec<&str> = all.iter().map(|l| l.1.as_str()).collect();
+            format!("no level {n}; levels: {}", have.join(", "))
+        });
+        names.iter().map(id).collect::<Result<Vec<_>, _>>().map(Scope::Levels)
+    }
+
     /// Its levels that exist, lowest first.
-    fn levels(&self, ed: &Editor) -> Vec<i64> {
+    pub(crate) fn levels(&self, ed: &Editor) -> Vec<i64> {
         let mut all = ed.levels();
         all.sort_by(|a, b| a.2.total_cmp(&b.2));
         let listed = |id: &i64| match self {
@@ -515,20 +533,52 @@ pub fn build_scope(ed: &Editor, cat: Cat, lang: Lang, scope: &Scope) -> Table {
     }
     let mut all: Option<Table> = None;
     let mut seen = std::collections::HashSet::new();
+    let mut levels = std::collections::HashMap::new();
     for level in scope.levels(ed) {
         let t = build_level(ed, cat, lang, level);
         let fresh: Vec<bool> = t.rows.iter().map(|r| seen.insert((r.id, r.sub))).collect();
+        for (r, _) in t.rows.iter().zip(&fresh).filter(|(_, f)| **f) {
+            levels.entry(r.id).or_insert(level);
+        }
         match all.as_mut() {
             Some(a) => join_level(a, t, &fresh),
             None => all = Some(t),
         }
     }
-    all.unwrap_or_else(|| {
+    let mut t = all.unwrap_or_else(|| {
         let mut t = build_level(ed, cat, lang, ed.level);
         t.rows.clear();
         t.row_phase.clear();
         t
-    })
+    });
+    t.levels = levels;
+    t.scope = format!("{}: {}", tl(lang, "shv.scope"), scope.words(ed, lang));
+    t
+}
+
+/// Rows the category has on `level`, without building their table where the model can tell.
+fn count_on(ed: &Editor, cat: Cat, level: i64) -> usize {
+    if level == ed.level {
+        return count(ed, cat);
+    }
+    let sql = match cat {
+        Cat::Walls => "SELECT COUNT(*) FROM wall WHERE level=?1",
+        Cat::Doors => "SELECT COUNT(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE o.kind='door' AND w.level=?1",
+        Cat::Windows => "SELECT COUNT(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE o.kind='window' AND w.level=?1",
+        Cat::Slabs => "SELECT COUNT(*) FROM slab WHERE level=?1",
+        Cat::Rooms => "SELECT COUNT(*) FROM room WHERE level=?1",
+        Cat::Curtains | Cat::Panels => return build_level(ed, cat, Lang::En, level).rows.len(),
+        c => return cats::count_on(ed, c, level),
+    };
+    ed.model.sql().query_row(sql, [level], |r| r.get::<_, i64>(0)).map_or(0, |c| c as usize)
+}
+
+/// Rows the category has on the levels of `scope`.
+pub fn count_scope(ed: &Editor, cat: Cat, scope: &Scope) -> usize {
+    if !cat.of_level() {
+        return count(ed, cat);
+    }
+    scope.levels(ed).into_iter().map(|l| count_on(ed, cat, l)).sum()
 }
 
 /// The category's table of every level, once per language: a file lists the whole building,
@@ -618,8 +668,8 @@ fn base_cols(cat: Cat, lang: Lang) -> Option<Vec<Col>> {
 /// The English and the Russian table (the AI tools match column words in both), built once:
 /// where only the titles differ the Russian one is the English rows with Russian headers;
 /// phases, parameters and the other categories carry language in their cells and build twice.
-pub fn build_pair(ed: &Editor, cat: Cat) -> (Table, Table) {
-    let en = build_in(ed, cat, false);
+pub fn build_pair(ed: &Editor, cat: Cat, scope: &Scope) -> (Table, Table) {
+    let en = build_scope(ed, cat, Lang::En, scope);
     if let Some(base) = base_cols(cat, Lang::Ru) {
         if en.phases.is_empty() && en.cols.len() == base.len() {
             let mut ru = en.clone();
@@ -630,7 +680,7 @@ pub fn build_pair(ed: &Editor, cat: Cat) -> (Table, Table) {
             return (en, ru);
         }
     }
-    let ru = build_in(ed, cat, true);
+    let ru = build_scope(ed, cat, Lang::Ru, scope);
     (en, ru)
 }
 
@@ -853,7 +903,7 @@ pub(crate) fn build_level(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> Tabl
         cat,
         cols,
         rows,
-        row_phase: vec![],
+        row_phase: vec![], levels: Default::default(), scope: Default::default(),
         phases: vec![],
     };
     extra::extend(ed, &mut tb, lang);
@@ -926,7 +976,7 @@ fn typed_num(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
 /// Typed text of a numeric cell to its value; `Err(true)`: refused for an ambiguous comma.
 fn cell_num(text: &str, k: Kind, u: Units, mark: DecimalMark) -> Result<f64, bool> {
     let v = match k {
-        Kind::Len => parse_edit_length_lang(text, u, &Scope::none(), mark)
+        Kind::Len => parse_edit_length_lang(text, u, &ExprScope::none(), mark)
             .map_err(|e| matches!(e, InputError::CommaDecimal)),
         _ => typed_num(text.trim().trim_end_matches('%'), mark)
             .map_err(|e| e == NumError::CommaDecimal),
@@ -1401,6 +1451,13 @@ pub fn csv_text(tb: &Table, rows: &[u32], cols: &[usize], u: Units, lines: &[gro
         let lab = crate::tr("sch.total", &[("n", &rows.len().to_string())]);
         out.push(sums(&tot, &[], lab));
     }
+    if !tb.scope.is_empty() {
+        let mut note = vec![String::new(); cols.len()];
+        if let Some(first) = note.first_mut() {
+            first.clone_from(&tb.scope);
+        }
+        out.push(note);
+    }
     ddc_geom::csv::file(out, st)
 }
 
@@ -1480,7 +1537,11 @@ pub fn export_file(
         return ddc_io::fsutil::replace_durably_bytes(path, text.as_bytes());
     }
     if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
-        let (bytes, _) = pdf_bytes(tb, rows, cols, u, lines, &tb.cat.title(), crate::ui_lang())?;
+        let title = match tb.scope.is_empty() {
+            true => tb.cat.title(),
+            false => format!("{} \u{b7} {}", tb.cat.title(), tb.scope),
+        };
+        let (bytes, _) = pdf_bytes(tb, rows, cols, u, lines, &title, crate::ui_lang())?;
         return ddc_io::fsutil::replace_durably_bytes(path, &bytes);
     }
     match model {
@@ -1630,14 +1691,14 @@ fn export_book(
             out = (0..data.len()).map(L::Row).collect();
         }
         let key = xlsx_in::key_grid(model, &headers, &data);
-        return ddc_io::xlsx::export_keyed_table_lines_with_key(
-            path, &sheet, &headers, &formats, &data, &out, Some(&trow), &key,
+        return ddc_io::xlsx::export_noted_table_lines(
+            path, &sheet, &headers, &formats, &data, &out, Some(&trow), Some(&key), &tb.scope,
         );
     }
     if lines.is_empty() {
-        return ddc_io::xlsx::export_table(path, &sheet, &headers, &formats, &data, Some(&trow));
+        out = (0..data.len()).map(L::Row).collect();
     }
-    ddc_io::xlsx::export_table_lines(path, &sheet, &headers, &formats, &data, &out, Some(&trow))
+    ddc_io::xlsx::export_noted_table_lines(path, &sheet, &headers, &formats, &data, &out, Some(&trow), None, &tb.scope)
 }
 
 /// Apply a cell edit via an editor command (a single undoable operation).
@@ -1645,6 +1706,18 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
     let (Some(r), Some(c)) = (tb.rows.get(row), tb.cols.get(col)) else {
         return;
     };
+    // the editor writes to the elements of its own level: go to the row's one and come back
+    if let Some(&level) = tb.levels.get(&r.id).filter(|l| **l != ed.level) {
+        let (here, selected) = (ed.level, ed.selection.clone());
+        ed.set_level(level);
+        if ed.level == level {
+            let near = Table { cat: tb.cat, cols: vec![c.clone()], rows: vec![r.clone()], row_phase: vec![], levels: Default::default(), scope: Default::default(), phases: tb.phases.clone(), levels: Default::default(), scope: String::new() };
+            apply_edit(ed, &near, 0, 0, text);
+            ed.set_level(here);
+            ed.selection = selected;
+        }
+        return;
+    }
     if extra::apply(ed, tb, r, c, text.trim()) {
         return;
     }
@@ -2147,7 +2220,7 @@ mod tests {
                 vals: vec![Val::T((*t).into()), Val::N(*l)],
             })
             .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], phases: vec![] };
+        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(), phases: vec![] };
         let mut ord: Vec<u32> = (0..5).collect();
         let by: &[usize] = if grouped { &[0] } else { &[] };
         group::sort(&tb, &mut ord, by);
@@ -2196,7 +2269,7 @@ mod tests {
                 vals: vec![Val::T((*t).into()), Val::N(*l)],
             })
             .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], phases: vec![] };
+        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(), phases: vec![] };
         let mut ord: Vec<u32> = (0..4).collect();
         group::sort(&tb, &mut ord, &[0]);
         let lines = group::lines(&tb, &ord, &[0], true, Units::Metric);
@@ -2389,7 +2462,7 @@ mod tests {
                 col("k", "Coef.", Kind::Num, Edit::No),
             ],
             rows: vec![],
-            row_phase: vec![None; 3],
+            row_phase: vec![None; 3], levels: Default::default(), scope: Default::default(),
             phases: vec![],
         };
         for (i, (l, k)) in [(2.0, 1.0), (5.0, 4.0), (3.0, 2.0)].into_iter().enumerate() {

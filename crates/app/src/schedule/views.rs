@@ -82,6 +82,10 @@ pub fn def_of_preset(p: &Preset, tb: &Table, name: &str) -> MultiDef {
         sort: p.sort.clone(),
         group: p.group.clone(),
         totals: p.subtotals,
+        levels: match &p.scope {
+            crate::schedule::Scope::Building => vec![],
+            crate::schedule::Scope::Levels(ids) => ids.clone(),
+        },
     }
 }
 
@@ -104,6 +108,7 @@ pub fn preset_of_def(d: &MultiDef) -> Option<Preset> {
         sort: d.sort.clone(),
         filters: d.filters.clone(),
         subtotals: d.totals,
+        scope: d.scope(),
     })
 }
 
@@ -196,13 +201,20 @@ pub fn title(ed: &Editor, key: &str) -> Option<String> {
 /// totals over the building's rows, words in `lang`.
 pub fn sheet_table(ed: &Editor, key: &str, lang: Lang) -> Option<ddc_io::sheets::Table> {
     let defs = list(ed);
+    // a placed view may list other levels than the view itself
+    // a name may hold the mark: only a readable scope is cut off
+    let (key, scope) = match crate::schedule::split_scope(key) {
+        (base, Some(s)) => (base, Some(s)),
+        _ => (key, None),
+    };
     let def = find_key(&defs, key)?;
-    Some(laid_table(ed, def, lang))
+    let scope = scope.unwrap_or_else(|| def.scope());
+    Some(laid_table(ed, def, &scope, lang))
 }
 
-pub fn laid_table(ed: &Editor, def: &MultiDef, lang: Lang) -> ddc_io::sheets::Table {
+pub fn laid_table(ed: &Editor, def: &MultiDef, scope: &crate::schedule::Scope, lang: Lang) -> ddc_io::sheets::Table {
     let u = ed.tool.units;
-    let m = multi::build_building(ed, def, lang);
+    let m = multi::build_scoped(ed, def, lang, scope);
     let laid = multi::lay(&m, u);
     // one category: its name is the title, a category column would repeat it on every row
     let single = def.cats.len() == 1 && !def.columns.iter().any(|c| *c == ColSpec::Param("cat".into()));
@@ -229,7 +241,7 @@ pub fn laid_table(ed: &Editor, def: &MultiDef, lang: Lang) -> ddc_io::sheets::Ta
         rows.push(line);
     }
     ddc_io::sheets::Table {
-        title: def.name.clone(),
+        title: format!("{} ({})", def.name, scope.words(ed, lang)),
         header: cols.iter().map(|&j| header_in(&m.table.cols[j], u, lang)).collect(),
         rows,
         swatches: vec![],
