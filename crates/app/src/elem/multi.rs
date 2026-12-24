@@ -275,7 +275,7 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
             ui_kit::kv_widget(ui, &label, |ui| {
                 let e = num_field(ui, &label, &mut buf, "\u{b0}", &varies);
                 if ui_kit::track_field(ui, &e, &mut buf) == ui_kit::FieldEnd::Apply {
-                    out = crate::units::parse_locale_number(buf.trim(), crate::units::ui_decimal_mark())
+                    out = crate::units::parse_field_number(buf.trim(), crate::units::ui_decimal_mark())
                         .ok()
                         .map(f64::to_radians);
                 }
@@ -293,7 +293,7 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
             ui_kit::kv_widget(ui, &label, |ui| {
                 let e = num_field(ui, &label, &mut buf, if count { "" } else { "%" }, &varies);
                 if ui_kit::track_field(ui, &e, &mut buf) == ui_kit::FieldEnd::Apply {
-                    out = crate::units::parse_locale_number(buf.trim(), crate::units::ui_decimal_mark())
+                    out = crate::units::parse_field_number(buf.trim(), crate::units::ui_decimal_mark())
                         .ok()
                         .map(|v| if count { v.round() } else { v })
                         .map(|v| v.clamp(r.lo, r.hi));

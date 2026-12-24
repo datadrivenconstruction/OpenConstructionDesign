@@ -552,9 +552,11 @@ pub fn decimal_mark(nf: NumberFormat) -> crate::numparse::DecimalMark {
 }
 
 /// Parses user input by the shared locale rules of [`crate::numparse`]: groups of three only,
-/// the minus may be typographic, an English «1,5» is refused rather than guessed.
+/// the minus may be typographic, an English «1,5» is refused rather than guessed, «1.200» is a
+/// thousand two hundred where a point groups thousands.
 pub fn parse_number(s: &str, nf: NumberFormat) -> Option<f64> {
-    crate::numparse::parse(s, decimal_mark(nf)).ok()
+    let joined = (nf.group == Some('.')).then(|| crate::numparse::join_point_groups(s));
+    crate::numparse::parse(joined.as_deref().unwrap_or(s), decimal_mark(nf)).ok()
 }
 
 /// A number being edited. `at_focus` is what the field showed untouched: text equal to it is no

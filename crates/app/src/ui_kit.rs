@@ -8,7 +8,6 @@ use crate::units::{
     edit_length, parse_edit_length, parse_edit_length_lang, DecimalMark,
     InputError, Units,
 };
-use ddc_ui::widgets::field::NumberFormat;
 use egui::{self, Color32, CornerRadius, RichText, Stroke};
 
 pub mod autosave;
@@ -1336,7 +1335,7 @@ pub fn len_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f6
 /// [`len_field`] `w` points wide.
 #[allow(clippy::too_many_arguments)]
 fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
-    let mark = DecimalMark::for_ru(ru);
+    let mark = crate::units::flag_mark(ru);
     let buf_id = id.with("buf");
     let stored = ui.data(|d| d.get_temp::<String>(buf_id));
     let shown = len_text(*v, u, mark);
@@ -1435,7 +1434,7 @@ fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut 
     match kind {
             NumKind::Len(u) => len_field_w(ui, th, salt, v, u, lo, hi, ru, label_id, k, w),
             NumKind::Plain { decimals, step } => {
-                let nf = if ru { NumberFormat::RU } else { NumberFormat::EN };
+                let nf = crate::units::flag_format(ru);
                 let err = crate::tr_lang(ru, "number_input.bad_number", &[]);
                 ddc_ui::widgets::NumberField::new(salt, v, nf)
                     .labelled_by(label_id, k)
@@ -1454,6 +1453,7 @@ fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ddc_ui::widgets::field::NumberFormat;
 
     /// Audit 6: in a tall panel the hint gets its own strip under the scrolling body, so it
     /// never lies over a row; a low panel drops it and gives the rows all the room.
