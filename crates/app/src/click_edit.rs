@@ -39,6 +39,43 @@ const KEYS: &[(&str, &[&str])] = &[
     ("toposolid", &["thickness"]),
 ];
 
+/// Words of the element API a person reads as a list, not as typed text: (name, value written,
+/// label key).
+const CHOICES: &[(&str, &str, &str)] = &[
+    ("location", "center", "opt.wall_line.centre"),
+    ("location", "exterior", "wall_ext.exterior"),
+    ("location", "interior", "wall_ext.interior"),
+];
+
+/// Value names whose text a person writes: shown as it stands.
+pub const FREE_TEXT: &[&str] = &["name", "number"];
+
+/// The (value, label) list of a text value that holds one of fixed words; empty for free values.
+pub fn choices(name: &str) -> Vec<(&'static str, String)> {
+    CHOICES.iter().filter(|c| c.0 == name).map(|c| (c.1, crate::tr(c.2, &[]))).collect()
+}
+
+/// The name of a kind of element as a person reads it, never its table name.
+pub fn kind_title(table: &str) -> String {
+    for key in [format!("phui.kind.{table}"), format!("elem.{table}.many")] {
+        let s = crate::tr(&key, &[]);
+        if s != key && !s.is_empty() {
+            return s;
+        }
+    }
+    table.replace('_', " ")
+}
+
+/// What a railing follows ("stair 5 left", "slab 2 edge", "path") in words.
+pub fn host_title(value: &str) -> String {
+    let mut words = value.split(' ');
+    let kind = words.next().unwrap_or_default();
+    match words.next() {
+        Some(id) => format!("{} #{id}", crate::tr(&format!("elem.{kind}.one"), &[])),
+        None => crate::tr("fam.type.path", &[]),
+    }
+}
+
 /// Field kinds the bar edits in place; others stay in the properties panel.
 const INLINE: &[&str] = &["length", "angle", "number", "int", "text", "level"];
 
@@ -538,6 +575,10 @@ pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
     };
     Ok(())
 }
+
+#[cfg(all(test, feature = "gui"))]
+#[path = "click_words_tests.rs"]
+mod words_tests;
 
 #[cfg(test)]
 #[path = "click_edit_tests.rs"]

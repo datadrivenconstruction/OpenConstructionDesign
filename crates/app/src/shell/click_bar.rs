@@ -66,11 +66,7 @@ fn label_of(name: &str) -> String {
 }
 
 fn kind_label(t: &str, n: usize) -> String {
-    let key = format!("phui.kind.{t}");
-    let name = match tr(&key, &[]) {
-        s if s == key || s.is_empty() => t.replace('_', " "),
-        s => s,
-    };
+    let name = ce::kind_title(t);
     if n > 1 {
         format!("{name} \u{b7} {n}")
     } else {
@@ -191,6 +187,10 @@ impl EditorApp {
         let n = bar.items.len();
         let mixed = f.value.is_none();
         let lid = ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary"))).id;
+        if f.kind == "text" && !ce::FREE_TEXT.contains(&f.name) {
+            self.click_words(ui, bar, f, &label);
+            return;
+        }
         let key = f.name.to_string();
         let mut buf = bar.bufs.get(&key).cloned().unwrap_or_default();
         let err = bar.err.as_ref().filter(|e| e.0 == key).map(|e| e.1.clone());
@@ -405,6 +405,35 @@ impl EditorApp {
         if r.changed() {
             if let Some(name) = bar.levels.get(sel).cloned() {
                 let steps = ce::set_steps(&self.ed.model, &bar.items, f.name, &name);
+                self.click_commit(bar, f.name, Some(Ok(steps)));
+            }
+        }
+    }
+
+    /// A value made of fixed words: a list with translated labels. Another value (a distance,
+    /// a railing's host) reads in words too; its caption stands before it.
+    fn click_words(&mut self, ui: &mut egui::Ui, bar: &mut Bar, f: &Field, label: &str) {
+        let th = self.sh.theme.clone();
+        let list = ce::choices(f.name);
+        let value = f.value.as_deref();
+        if list.is_empty() {
+            let shown = value.map_or_else(|| "\u{2014}".to_string(), ce::host_title);
+            ui.label(th.rich(Role::Caption, &shown).color(th.c("text.primary")));
+            return;
+        }
+        let names: Vec<&str> = list.iter().map(|o| o.1.as_str()).collect();
+        let at = value.and_then(|v| list.iter().position(|o| o.0 == v));
+        let mut sel = at.unwrap_or(usize::MAX);
+        let other = at.is_none().then(|| match value.and_then(ddc_model::num_text::parse_stored) {
+            Some(v) => crate::units::display_length(v, self.ed.tool.units),
+            None => "\u{2014}".to_string(),
+        });
+        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.words", f.name), &mut sel, &names, Some(110.0), None, None, other.as_deref());
+        let n = bar.items.len().to_string();
+        let r = widgets::rich_tooltip(r, &th, label, &tr(if bar.items.len() > 1 { "click.tip.group" } else { "click.tip.one" }, &[("n", n.as_str())]), "");
+        if r.changed() {
+            if let Some((v, _)) = list.get(sel) {
+                let steps = ce::set_steps(&self.ed.model, &bar.items, f.name, v);
                 self.click_commit(bar, f.name, Some(Ok(steps)));
             }
         }

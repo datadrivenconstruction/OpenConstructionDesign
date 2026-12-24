@@ -83,7 +83,7 @@ pub fn sel_ref(s: Sel) -> Option<(&'static str, i64)> {
 }
 
 pub fn kind_name(kind: &str, ru: bool) -> &str {
-    const KINDS: [(&str, &str); 16] = [
+    const KINDS: [(&str, &str); 33] = [
         ("wall", "phui.kind.wall"),
         ("opening", "phui.kind.opening"),
         ("curtain_wall", "phui.kind.curtain_wall"),
@@ -100,6 +100,23 @@ pub fn kind_name(kind: &str, ru: bool) -> &str {
         ("shaft", "phui.kind.shaft"),
         ("ramp", "phui.kind.ramp"),
         ("member", "phui.kind.member"),
+        ("iso_footing", "elem.iso_footing.many"),
+        ("strip_footing", "elem.strip_footing.many"),
+        ("raft", "elem.raft.many"),
+        ("brace", "elem.brace.many"),
+        ("truss", "elem.truss.many"),
+        ("beam_system", "elem.beam_system.many"),
+        ("rebar_set", "elem.rebar_set.many"),
+        ("analytical_adj", "elem.analytical_adj.many"),
+        ("solid", "elem.solid.many"),
+        ("mass", "elem.mass.many"),
+        ("mesh", "elem.mesh.many"),
+        ("toposolid", "elem.toposolid.many"),
+        ("grid", "elem.grid.many"),
+        ("ref_plane", "elem.ref_plane.many"),
+        ("anno", "elem.anno.many"),
+        ("room_sep", "elem.room_sep.many"),
+        ("zone", "elem.zone.many"),
     ];
     KINDS
         .iter()
