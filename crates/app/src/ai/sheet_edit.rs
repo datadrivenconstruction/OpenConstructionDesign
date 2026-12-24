@@ -277,7 +277,7 @@ fn one_want(
         return Ok(Want::View { view: ViewRef::View3d(*id), title: s.name.clone(), group: false });
     }
     let tables = crate::sheet_view::table_items(&c.ed);
-    if let Some((key, _)) = tables.iter().find(|(k, label)| same(k, name) || same(label, name)) {
+    if let Some((key, _)) = tables.iter().find(|(k, label)| same(k, name) || same(crate::schedule::bare_key(k), name) || same(label, name)) {
         return Ok(Want::Table(key.clone()));
     }
     let views: Vec<String> = lv
@@ -807,7 +807,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                 }
                 let had = w.items.len() + w.tables.len();
                 w.items.retain(|i| !want.iter().any(|x| matches!(x, Want::View { view, .. } if same_view(view, &i.def.view))));
-                w.tables.retain(|t| !want.iter().any(|x| matches!(x, Want::Table(key) if key == t.key.split('@').next().unwrap_or(""))));
+                w.tables.retain(|t| !want.iter().any(|x| matches!(x, Want::Table(key) if crate::schedule::bare_key(key) == crate::schedule::bare_key(&t.key))));
                 let left = w.items.len() + w.tables.len();
                 if left != had {
                     n += had - left;
@@ -845,7 +845,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
         for w in &want {
             match w {
                 Want::Table(key) => {
-                    let on = place_of(&all, at).is_some_and(|k| all[k].tables.iter().any(|t| t.key.split('@').next() == Some(key.as_str())));
+                    let on = place_of(&all, at).is_some_and(|k| all[k].tables.iter().any(|t| crate::schedule::bare_key(&t.key) == crate::schedule::bare_key(key)));
                     if !on {
                         put_tables.push(key.clone());
                     }

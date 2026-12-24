@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "cijela zgrada",
+ "shv.scope": "Opseg",
  "shv.plan": "Tlocrt",
  "shv.schedule": "Tablica",
  "shv.active_view_drag_the_frame_sides_t": "Aktivni pogled · povucite stranice okvira za izrezivanje · Esc za izlaz",

@@ -264,12 +264,15 @@ fn quantities() -> Schema {
     ])
 }
 
+const SCHEDULE_LEVELS: &str = "Level names to list; none: the whole building";
+
 fn schedule() -> Schema {
     obj(vec![
         ("cat", desc("Category such as wall, door or room", str_())),
         ("filter", opt(desc("Filter text as query_elements takes it", str_()))),
         ("columns", opt(desc("Column keys; none: the number fields of the rows", arr(str_())))),
         ("group", opt(desc("One column to group rows by, with subtotals", str_()))),
+        ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
 }
 
@@ -286,6 +289,7 @@ fn export_schedule() -> Schema {
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
+        ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
 }
 
@@ -524,6 +528,7 @@ fn create_schedule() -> Schema {
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
+        ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
 }
 

@@ -99,7 +99,7 @@ fn cw_hit(c: &CurtainItem, p: V2, r: f64) -> Option<(Sel, f64)> {
     (d <= r).then_some((Sel::Curtain(c.id), d))
 }
 
-pub(super) struct Loaded {
+pub(crate) struct Loaded {
     pub curtains: Vec<CurtainItem>,
     pub slabs: Vec<SlabItem>,
     pub lines: Vec<(i64, V2, V2)>,
@@ -112,7 +112,7 @@ pub fn slabs_of(m: &Model, level: i64) -> (Vec<SlabItem>, f64) {
     (l.slabs, l.elevation)
 }
 
-pub(super) fn load(m: &Model, level: i64) -> Loaded {
+pub(crate) fn load(m: &Model, level: i64) -> Loaded {
     let db = m.sql();
     let elevation: f64 = db
         .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {

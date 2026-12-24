@@ -17,7 +17,7 @@ const FILTER_MIN_W: f32 = 24.0;
 
 mod cols;
 mod cursor;
-mod toolbar;
+pub(crate) mod toolbar;
 mod import;
 pub mod preset;
 #[cfg(test)]
@@ -90,8 +90,14 @@ pub struct View {
     key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang)>,
     /// Language of the headers and shared columns: the interface's, set by the shell before `sync`.
     pub lang: ddc_ui::i18n::Lang,
-    /// Name of the level whose elements the table lists; empty for a category without levels.
+    /// The levels the table lists, in words; empty for a category without levels.
     level: String,
+    /// The levels the person chose to list: the whole building until they pick others.
+    pub scope: Scope,
+    /// Id and name of every level, for the menu of the scope.
+    levels: Vec<(i64, String)>,
+    /// The model and scope the tab counts were counted for.
+    counted: Option<((u64, u64), Scope)>,
     /// The schedule view the table shows (opened from the project browser): its sheet key and
     /// category. Another tab leaves it.
     pub open_view: Option<(String, Cat)>,
@@ -180,6 +186,9 @@ impl Default for View {
             local: HashSet::new(),
             last_sel: vec![],
             level: String::new(),
+            scope: Scope::Building,
+            levels: vec![],
+            counted: None,
             sel_set: HashSet::new(),
             own_select: false,
             scroll_to: None,
@@ -203,15 +212,17 @@ impl View {
     pub fn sync(&mut self, ed: &Editor) {
         let rk = ed.cache_key();
         let key = (rk, self.cat, ed.tool.units, precision(), self.lang);
-        if self.key == Some(key) {
+        if self.key == Some(key) && self.counted.as_ref().is_some_and(|c| c.1 == self.scope) {
             return;
         }
-        if self.key.map(|k| k.0) != Some(rk) || self.counts.iter().all(|c| *c == 0) {
-            self.counts = Cat::ALL.iter().map(|c| count(ed, *c)).collect();
+        if self.counted.as_ref() != Some(&(rk, self.scope.clone())) || self.counts.iter().all(|c| *c == 0) {
+            self.counts = Cat::ALL.iter().map(|c| count_scope(ed, *c, &self.scope)).collect();
+            self.counted = Some((rk, self.scope.clone()));
         }
         self.key = Some(key);
-        self.level = if self.cat.of_level() { ed.level_name() } else { String::new() };
-        self.set_table(super::build_in(ed, self.cat, self.lang), ed.tool.units);
+        self.levels = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
+        self.level = if self.cat.of_level() { self.scope.words(ed, self.lang) } else { String::new() };
+        self.set_table(super::build_scope(ed, self.cat, self.lang, &self.scope), ed.tool.units);
     }
 
     pub fn set_table(&mut self, mut tb: Table, u: Units) {
@@ -1349,7 +1360,7 @@ mod tests {
             cat: Cat::Walls,
             cols,
             rows,
-            row_phase: vec![None; n],
+            row_phase: vec![None; n], levels: Default::default(), scope: Default::default(),
             phases: vec![],
         }
     }

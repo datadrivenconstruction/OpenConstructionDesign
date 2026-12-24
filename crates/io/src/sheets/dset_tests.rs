@@ -1547,13 +1547,13 @@ fn curtain_walls_are_scheduled_with_the_windows() {
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
     let base = tables(&made);
     let sched = |k: &str| match k {
-        "curtains" => Some(schedule("CW", 3)),
+        "curtains~all" => Some(schedule("CW", 3)),
         _ => base(k),
     };
     let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
     let keys: Vec<&str> = p.plan.sheets.iter().flat_map(|s| &s.schedules).map(|s| page_key(&s.key).0).collect();
     let at = |k: &str| keys.iter().position(|x| *x == k).unwrap_or_else(|| panic!("no {k} in {keys:?}"));
-    assert!(at("windows") < at("curtains"), "{keys:?}");
+    assert!(at("windows") < at("curtains~all"), "{keys:?}");
 }
 
 /// Planting within the building is the building's (review of #70): an atrium tree and a green
