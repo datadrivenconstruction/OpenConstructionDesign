@@ -12,6 +12,8 @@
 A row is red when the candidate's median is more than 15 % over the release's, or when the release
 has values and the candidate has none in most runs. Without release values, when the machine itself
 failed, or with a release spread over 10 %, it is not conclusive. The reason is printed either way.
+The release is known to complete its 3D picture: without that value the measurement is broken, and
+the table fails for it in words of its own.
 """
 import argparse
 import hashlib
@@ -35,6 +37,7 @@ WEB_ROWS = [("browser first frame s", "first"), ("browser complete 3D picture s"
 TOWER = "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"
 OPEN = "open_time_of_big_files_per_stage_within_budget"
 TOWER_ROWS = [("AI call: tower 40 to 41 floors s", "tower")]
+MUST_HAVE_RELEASE = {"browser complete 3D picture s"}
 OPEN_ROWS = [("open a 100k-element IFC s", "open"), ("save that project s", "save")]
 GROUPS = {"web": WEB_ROWS, "tower": TOWER_ROWS, "open": OPEN_ROWS}
 
@@ -70,20 +73,24 @@ def judge(row):
 
 def table(rows):
     out = ["| row | release | candidate | change | release spread | verdict |", "|---|---|---|---|---|---|"]
-    red, unsure, why = [], [], []
+    red, unsure, broken, why = [], [], [], []
     for name, row in rows.items():
         status, b, c, s = judge(row)
+        if name in MUST_HAVE_RELEASE and status.startswith("not conclusive (no release"):
+            status = "MEASUREMENT BROKEN (no release value)"
         num = lambda v: "-" if v is None else f"{v:.2f}"
         change = f"{(c / b - 1) * 100:+.0f} %" if b and c is not None else "-"
         spr = "-" if s is None else f"{s * 100:.0f} %"
         out.append(f"| {name} | {num(b)} | {num(c)} | {change} | {spr} | {status} |")
-        if status.startswith("RED"):
+        if status.startswith("MEASUREMENT"):
+            broken.append(name)
+        elif status.startswith("RED"):
             red.append(name)
         elif status.startswith("not"):
             unsure.append(name)
         if row.get("error"):
             why.append(f"- {name}: {row['error']}")
-    return "\n".join(out + ([""] + why if why else [])), red, unsure
+    return "\n".join(out + ([""] + why if why else [])), red, unsure, broken
 
 
 def machine():
@@ -399,7 +406,7 @@ def main(argv=None):
         p = pathlib.Path(f)
         lost = [f"no result file from the {job} job (see its log)"]
         rows.update(json.loads(p.read_text()) if p.exists() else named({}, names, lost))
-    text, red, unsure = table(rows)
+    text, red, unsure, broken = table(rows)
     if unsure:
         text += f"\n\nNOT CONCLUSIVE: {', '.join(unsure)}"
         print(f"::warning::not conclusive: {', '.join(unsure)}")
@@ -411,7 +418,13 @@ def main(argv=None):
             f.write(text + "\n")
     for name in red:
         print(f"::error::speed: {name}")
-    return 1 if red else 0
+    if broken:
+        said = f"measurement broken, not a statement about the candidate: {', '.join(broken)}"
+        print(f"::error::speed: {said}")
+        if a.summary:
+            with open(a.summary, "a", encoding="utf-8") as f:
+                f.write(f"\n{said.upper()}\n")
+    return 1 if red or broken else 0
 
 
 if __name__ == "__main__":

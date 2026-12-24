@@ -468,37 +468,49 @@ jobs:
         with:
           path: speed-cache/bin
           key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
-      - name: both test programs
-        id: build
+      - name: the release's test program
         continue-on-error: true
         env:
           PART: ${{ matrix.part }}
+          SIDE: base
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
           python3 tools/speed_gate.py patch ../speed-base
           python3 tools/speed_gate.py patch ../speed-cand
           if [ "$PART" = tower ]; then args="-p ddc-app --test e2e_ai_project"; else args="--release -p ddc-io --lib"; fi
-          keep() { # side
-            (export CARGO_TARGET_DIR="$PWD/target-$1"; cd "../speed-$1" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
-            mkdir -p "speed-bin/$1" &&
-            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$1/$PART"
+          keep() {
+            (export CARGO_TARGET_DIR="$PWD/target-$SIDE"; cd "../speed-$SIDE" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
+            mkdir -p "speed-bin/$SIDE" &&
+            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$SIDE/$PART"
           }
-          for side in base cand; do
-            if [ $side = base ] && [ -x "speed-cache/bin/$PART" ]; then
-              mkdir -p speed-bin && cp -r speed-cache/bin speed-bin/base
-              continue
-            fi
-            keep $side 2> >(tee "build-$side-$PART.log" >&2) || true
-            rm -rf "target-$side"  # the program is copied out; the runner's disk holds one side at a time
-          done
-          [ ! -x "speed-bin/base/$PART" ] || { rm -rf speed-cache/bin && mkdir -p speed-cache && cp -r speed-bin/base speed-cache/bin; }
+          if [ -x "speed-cache/bin/$PART" ]; then
+            mkdir -p speed-bin && cp -r speed-cache/bin speed-bin/base
+          else
+            keep 2> >(tee "build-base-$PART.log" >&2)
+            rm -rf target-base  # the program is copied out; the runner's disk holds one side at a time
+            mkdir -p speed-cache && cp -r speed-bin/base speed-cache/bin
+          fi
+      # before the candidate is built: a timeout there must not lose the release's program
       - name: keep the release's test program
-        if: ${{ hashFiles('speed-cache/bin/**') != '' }}
+        if: ${{ always() && hashFiles('speed-cache/bin/**') != '' }}
         uses: actions/cache/save@v4
         with:
           path: speed-cache/bin
           key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
+      - name: the candidate's test program
+        continue-on-error: true
+        env:
+          PART: ${{ matrix.part }}
+          SIDE: cand
+        run: |
+          if [ "$PART" = tower ]; then args="-p ddc-app --test e2e_ai_project"; else args="--release -p ddc-io --lib"; fi
+          keep() {
+            (export CARGO_TARGET_DIR="$PWD/target-$SIDE"; cd "../speed-$SIDE" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
+            mkdir -p "speed-bin/$SIDE" &&
+            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$SIDE/$PART"
+          }
+          keep 2> >(tee "build-cand-$PART.log" >&2)
       - name: the two test programs are different
         env:
           PART: ${{ matrix.part }}

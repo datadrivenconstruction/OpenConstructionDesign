@@ -38,7 +38,7 @@ class Verdict(unittest.TestCase):
     def test_a_candidate_killed_for_memory_while_measured_is_red_and_says_so(self):
         lost = {"tower": row([10] * 5, [None] * 5)}
         said = sg.cause("running 1 test\nerror: out of memory (killed by signal 9)\n")
-        text, red, _ = sg.table(sg.named(lost, sg.TOWER_ROWS, [f"cand run 1: {said}"]))
+        text, red, _, _ = sg.table(sg.named(lost, sg.TOWER_ROWS, [f"cand run 1: {said}"]))
         self.assertEqual(red, [sg.TOWER_ROWS[0][0]])
         self.assertIn("out of memory", text)
         # the release killed too: the machine had no memory
@@ -59,8 +59,8 @@ class Verdict(unittest.TestCase):
     def test_without_release_values_a_row_is_neither_red_nor_green_and_says_why(self):
         for r in (row([None] * 5, [None] * 5), row([None] * 5, [10] * 5)):
             self.assertTrue(sg.judge(r)[0].startswith("not conclusive"), r)
-        text, red, unsure = sg.table(sg.named({}, sg.WEB_ROWS, ["cand run 1: Timeout"]))
-        self.assertEqual((red, len(unsure)), ([], 3))
+        text, red, unsure, broken = sg.table(sg.named({}, sg.WEB_ROWS, ["cand run 1: Timeout"]))
+        self.assertEqual((red, len(unsure), broken), ([], 2, ["browser complete 3D picture s"]))
         self.assertIn("cand run 1: Timeout", text)
 
     def test_a_build_log_gives_the_rows_their_reason_and_equal_builds_stop(self):
@@ -78,13 +78,25 @@ class Verdict(unittest.TestCase):
                 f.write("b")
             self.assertEqual(sg.main(["same", one, two]), 0)
 
-    def test_the_table_fails_on_a_red_row_and_not_on_a_missing_file(self):
+    def test_a_release_without_a_complete_picture_fails_as_a_broken_measurement(self):
+        rows = {name: row([1] * 5, [1] * 5) for name, _ in sg.WEB_ROWS}
+        rows["browser complete 3D picture s"] = row([None] * 5, [20] * 5)
+        text, red, _, broken = sg.table(rows)
+        self.assertEqual((red, broken), ([], ["browser complete 3D picture s"]))
+        self.assertIn("MEASUREMENT BROKEN", text)
+        with tempfile.TemporaryDirectory() as d:
+            web = os.path.join(d, "web.json")
+            with open(web, "w") as f:
+                json.dump(rows, f)
+            self.assertEqual(sg.main(["table", web]), 1)
+
+    def test_the_table_fails_on_a_red_row(self):
         with tempfile.TemporaryDirectory() as d:
             web = os.path.join(d, "web.json")
             with open(web, "w") as f:
                 json.dump({"browser first frame s": row([1] * 5, [2] * 5)}, f)
             self.assertEqual(sg.main(["table", web]), 1)
-            self.assertEqual(sg.main(["table", os.path.join(d, "none.json")]), 0)
+            self.assertEqual(sg.main(["table", os.path.join(d, "none.json")]), 1)
 
     def test_times_are_read_from_the_test_output(self):
         self.assertEqual(sg.tower_time("SPEED turn true 100\nSPEED turn true 2500\n"), {"tower": 2.5})
