@@ -845,6 +845,10 @@ impl EditorApp {
         let mut export = false;
         let mut fold = false;
         let mut erp = false;
+        // no room left in the head for the whole word (larger text): it takes a row below
+        let mut erp_below = false;
+        let (erp_label, erp_tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
+        let erp_button = || ddc_ui::widgets::Button::quiet(&erp_label).small().tooltip(&erp_tip, &erp_keys);
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
         let compact = self.chrome.dock.props_compact && !float;
         super::dock_ui::head(ui, |ui| {
@@ -875,11 +879,16 @@ impl EditorApp {
                     ddc_ui::widgets::help_button(ui, "panel.properties", &help_tip);
                 }
                 moved = dock_place::grip(ui, th, c, icons, spot);
-                let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
-                let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
-                erp = b.show(ui, th).clicked();
+                if ui.available_width() >= erp_button().width(ui, th) {
+                    erp = erp_button().show(ui, th).clicked();
+                } else {
+                    erp_below = true;
+                }
             });
         });
+        if erp_below {
+            ui.horizontal(|ui| erp |= erp_button().show(ui, th).clicked());
+        }
         fold |= hit.double_clicked() && !float;
         if let Some(m) = moved {
             self.move_panel(Which::Props, m);

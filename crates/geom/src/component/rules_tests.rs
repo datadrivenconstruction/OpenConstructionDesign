@@ -156,7 +156,7 @@ fn wrong_statements_are_refused_with_the_line() {
 
 #[test]
 fn rules_of_the_request_are_checked_and_written() {
-    let text = "family T\nparam W length type 100mm\nextrude A rect(0, 0, W, 10mm) z(0, 10mm)\nbegin\nfamily Foot\nextrude B rect(0, 0, 10mm, 10mm) z(0, 10mm)\nend\n";
+    let text = "family T\nparam W length type 100mm\nextrude A rect(0, 0, W, 10mm) z(0, 10mm) mat(Steel)\nbegin\nfamily Foot\nextrude B rect(0, 0, 10mm, 10mm) z(0, 10mm) mat(Steel)\nend\n";
     let spec = serde_json::json!({"rules": ["W >= 200mm", "rule wall A >= 1mm"]});
     let score = super::facts::expect::check(&family(text), &spec);
     assert_eq!(score.misses.len(), 1, "{:?}", score.misses);
@@ -269,11 +269,11 @@ fn a_large_body_is_checked_or_says_it_was_not() {
 #[test]
 fn a_nested_family_keeps_its_rules_under_the_values_it_is_given() {
     let text = "family Frame
-param Size length = 10mm
+param Size length type 10mm
 nest Peg Pin at(0, 0, 0) set(D = Size)
 begin
 family Pin
-param D length = 10mm
+param D length type 10mm
 extrude Body circle(0, 0, D / 2) z(0, 20mm)
 rule D >= 8mm
 end

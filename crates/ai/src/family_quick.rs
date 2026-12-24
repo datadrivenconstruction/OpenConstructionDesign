@@ -93,10 +93,10 @@ const NAME_CHARS: usize = 60;
 const WHOLE_LINES: usize = 120;
 const WALL: Duration = Duration::from_secs(300);
 
-const RULES: &str = "You write one building component family as plain text in the language below. \
-Reply with the family text only, no code fence. Sizes carry units. Give parameters for what \
-should vary and at least one type. Every visible body has mat(...) with a material from the list, spelled the \
-same. Bodies touch, nothing floats. Keep it short.\n\n";
+const RULES: &str = "Write one building component family as plain text in the language below. \
+Reply with the family text only, no code fence. Sizes carry units. Parameterise what should \
+vary; give at least one type. Every visible body has mat(...) from the list, spelled the \
+same. Bodies touch, nothing floats.\n\n";
 
 /// The reference without the part about tools; features and rules shrink to one line, as the
 /// request is held to its token budget.

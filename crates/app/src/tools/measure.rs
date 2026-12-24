@@ -475,7 +475,8 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     let names: Vec<&str> = names.iter().map(String::as_str).collect();
                     let current = mode_name(mode);
                     let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(usize::MAX);
-                    let w = dropdown_want(ui, &th, &names, MODE_W);
+                    // the frame and chevron take a few points more than `dropdown_want` counts
+                    let w = dropdown_want(ui, &th, &names, MODE_W) + 2.0 * ddc_ui::theme::space::SM;
                     let salted = ("measure_mode", salt);
                     if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));

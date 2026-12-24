@@ -275,8 +275,9 @@ impl Tree {
     }
 
     /// Nearest hit of the ray past `eps`: distance and the triangle's normal.
-    fn ray(&self, o: V3, d: V3) -> Option<(f64, V3)> {
-        let mut best: Option<(f64, V3)> = None;
+    /// Nearest hit along `d`: distance, normal and the triangle.
+    fn ray(&self, o: V3, d: V3) -> Option<(f64, V3, Tri)> {
+        let mut best: Option<(f64, V3, Tri)> = None;
         let mut todo = if self.nodes.is_empty() { vec![] } else { vec![0] };
         while let Some(k) = todo.pop() {
             let n = &self.nodes[k];
@@ -297,7 +298,7 @@ impl Tree {
             for t in &self.tris[n.a..n.b] {
                 if let (Some(x), Some(nt)) = (hit(o, d, t), normal(t)) {
                     if x > 1e-7 && best.is_none_or(|b| x < b.0) {
-                        best = Some((x, nt));
+                        best = Some((x, nt, *t));
                     }
                 }
             }
@@ -438,7 +439,10 @@ fn thinnest(t: &Tree) -> Option<(f64, V3)> {
         let pulled = |p: V3| p + (mid - p) * 0.02;
         let edges = (0..3).map(|i| pulled((tri[i] + tri[(i + 1) % 3]) * 0.5));
         for p in std::iter::once(mid).chain(tri.iter().map(|p| pulled(*p))).chain(edges) {
-            if let Some((d, m)) = t.ray(p, inward) {
+            if let Some((_, m, hit)) = t.ray(p, inward) {
+                // the wall is as thick as the nearest point of the far face, not as long as a
+                // ray that leaves a facet askew
+                let d = point_triangle(p, &hit);
                 if m.dot(inward) * out > 0.7 && best.is_none_or(|b| d < b.0) {
                     best = Some((d, p));
                 }

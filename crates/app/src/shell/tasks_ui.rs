@@ -950,8 +950,10 @@ mod tests {
             v.fraction = 1.0 / 3.0;
             v.indeterminate = false;
             let id = egui::Id::new("ddc_task_modal");
-            let stop = std::cell::Cell::new(true);
-            let mut f = |c: &egui::Context| stop.set(modal(&a, c, &v));
+            let stop = std::cell::Cell::new(false);
+            // a discarded pass runs again without its events: a stop asked in either counts,
+            // as the caller cancels at once
+            let mut f = |c: &egui::Context| stop.set(modal(&a, c, &v) || stop.get());
             crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
             let probe = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
             assert!(!stop.get(), "{lang:?}: nothing asked yet");

@@ -316,7 +316,9 @@ pub fn check(f: &Family, spec: &J) -> Score {
         });
     }
     for (i, r) in list(&mut s, spec, "rules").iter().enumerate() {
-        let read = super::super::rules::parse(r.as_str().unwrap_or_default()).and_then(|r| r.check_names(f).map(|_| r));
+        // written with or without the statement word
+        let line = r.as_str().unwrap_or_default().trim();
+        let read = super::super::rules::parse(line.strip_prefix("rule ").unwrap_or(line)).and_then(|r| r.check_names(f).map(|_| r));
         let rule = match read {
             Ok(r) => r,
             Err(e) => {

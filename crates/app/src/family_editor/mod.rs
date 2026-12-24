@@ -1732,7 +1732,7 @@ mod tests {
         let mut c = RuleCheck::default();
         c.poll(&e, 0.0);
         assert!(c.pending && c.broken.is_empty() && c.running.is_none());
-        let start = std::time::Instant::now();
+        let start = web_time::Instant::now();
         while c.pending && start.elapsed().as_secs() < 60 {
             c.poll(&e, 1.0);
             std::thread::sleep(std::time::Duration::from_millis(5));

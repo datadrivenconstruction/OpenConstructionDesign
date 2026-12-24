@@ -286,7 +286,7 @@ mod tests {
             ("toilet", include_str!("../../geom/src/component/toilet_new.ddcf")),
             ("golden", include_str!("../../geom/src/component/ddcf_golden.ddcf")),
         ];
-        let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1e3;
+        let ms = |t: web_time::Instant| t.elapsed().as_secs_f64() * 1e3;
         for (name, text) in FAMILIES {
             let Some(b) = ddc_geom::component::Family::parse(text).ok().and_then(|f| {
                 let types = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
@@ -295,7 +295,7 @@ mod tests {
                 println!("FAMDRAG {name} does not build");
                 continue;
             };
-            let at = std::time::Instant::now();
+            let at = web_time::Instant::now();
             let e = edges(&b);
             let found = ms(at);
             let (lo, size) = (b.bbox[0], (b.bbox[1] - b.bbox[0]).len().max(0.05));
@@ -307,7 +307,7 @@ mod tests {
             for _ in 0..10 {
                 let _ = ctx.run(input.clone(), |ctx| {
                     let p = ctx.layer_painter(egui::LayerId::background());
-                    let at = std::time::Instant::now();
+                    let at = web_time::Instant::now();
                     paint_shape(&p, &b, &e, &project, Color32::GRAY, Color32::BLACK);
                     frames.push(ms(at));
                 });
