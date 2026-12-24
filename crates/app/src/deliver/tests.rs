@@ -240,7 +240,7 @@ fn a_project_replaced_during_the_delivery_gets_no_file_of_its_own() {
     app.ed.model.add_level("of the first project", 60.0).unwrap();
     // the title blocks print these: with both given no sheet has an empty field
     let mut info = app.ed.model.project_info().unwrap();
-    (info.address, info.client) = ("Main Street 1".into(), "Client".into());
+    (info.address, info.client) = ("Main Street 1".into(), "Example Housing Ltd".into());
     app.ed.model.set_project_info(&info).unwrap();
     let dir = temp_dir("swap");
     let mut r = Review::new(&app, false);

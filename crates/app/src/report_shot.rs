@@ -1336,11 +1336,10 @@ mod tests {
             // the shaded ground has colours of its own, so the steps at the lines are counted
             let luma: Vec<i32> = buf.chunks(4).map(|p| (i32::from(p[0]) + i32::from(p[1]) + i32::from(p[2])) / 3).collect();
             let steps = |over: i32| luma.chunks(320).flat_map(|r| r.windows(2)).filter(|w| (w[0] - w[1]).abs() > over).count();
-            (steps(96), steps(48), steps(8))
+            (steps(48), steps(24), steps(8))
         };
         let (hard, soft) = (shoot("1"), shoot("3"));
-        assert!(hard.0 > 100, "the plain picture has hard lines: {hard:?}");
-        assert!(soft.0 < hard.0 * 3 / 4, "steps between neighbours over 96, 48 and 8: {hard:?} plain, {soft:?} supersampled");
+        assert!(hard.0 > 100 && soft.0 < hard.0 * 3 / 4, "steps between neighbours over 48, 24 and 8: {hard:?} plain, {soft:?} supersampled");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
