@@ -2288,7 +2288,8 @@ type \"Standard\"
         let mut acts = vec![];
         let out = ctx.run(raw, |c| {
             let _ = th.apply(c);
-            acts = a.clash_ui(c, w);
+            // egui may run the frame twice: the second pass has no click
+            acts.extend(a.clash_ui(c, w));
         });
         (acts, out)
     }

@@ -4021,6 +4021,34 @@ fn damaged_all(lang: Lang) {
     damaged_file(lang, false, false);
 }
 
+fn changed_figures(lang: Lang) {
+    let cat = Catalog::new(lang);
+    for listed in [false, true] {
+        let mut app = app_neutral(lang);
+        let mut first = true;
+        let p = probe_id(modal_id("f1.requant"), |ctx| {
+            let _ = crate::project_ui::layout_figures(&mut app, ctx, first, listed);
+            first = false;
+        });
+        let tag = format!("f1.requant {lang:?} listed {listed}");
+        assert_contract(&tag, &p, false);
+        assert_language(&tag, &p, lang);
+        assert_narrow(&tag, &p);
+        let (ok, show) = (cat.t("project.btn.ok"), cat.t("requant.show"));
+        assert_eq!(p.controls.iter().any(|c| c.label == show), !listed, "{tag}: Show");
+        assert_footer(&tag, &p, &if listed { vec![ok] } else { vec![ok, show] });
+        assert_eq!(p.controls.iter().any(|c| c.label.contains("1204")), listed, "{tag}: the changed wall");
+        for key in [egui::Key::Escape, egui::Key::Enter] {
+            let (mut first, mut shown) = (true, true);
+            pressed(key, |ctx| {
+                shown = crate::project_ui::layout_figures(&mut app, ctx, first, listed);
+                first = false;
+            });
+            assert!(!shown, "{tag}: {key:?} did not close");
+        }
+    }
+}
+
 fn blocking_error(lang: Lang, with_elements: bool) {
     let cat = Catalog::new(lang);
     let elements = if with_elements { vec![crate::editor::Sel::Wall(1)] } else { vec![] };
@@ -4064,6 +4092,7 @@ en_ru!(unsaved_ask, unsaved_ask_en, unsaved_ask_ru);
 en_ru!(closing_note_probe, closing_note_en, closing_note_ru);
 en_ru!(save_failed_all, save_failed_en, save_failed_ru);
 en_ru!(damaged_all, damaged_file_en, damaged_file_ru);
+en_ru!(changed_figures, changed_figures_en, changed_figures_ru);
 en_ru!(blocking_both, blocking_en, blocking_ru);
 
 /// The overwrite question raised by the project's Save: Back to editing on the far right (also

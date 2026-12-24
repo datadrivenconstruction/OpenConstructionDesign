@@ -182,9 +182,10 @@ fn the_list_of_shapes_shows_its_figures_whole() {
     let shapes = Some(Arc::new(two_modes()));
     let whole = mode_text(&cat, &two_modes(), 0);
     for width in [700.0, 260.0] {
-        let p = crate::layout_contract::probe("zz.shapes", |c| {
+        let p = crate::layout_contract::probe("t.shapes", |c| {
             let th = ddc_ui::theme::of(c);
-            egui::Window::new("zz").id(egui::Id::new(("ddc.dialog", "zz.shapes"))).show(c, |ui| {
+            let size = egui::vec2(width + 40.0, 300.0);
+            crate::ui_kit::Dialog::new("t.shapes", "T", crate::ui_kit::DialogSize::Wide).size(size).min_size(egui::vec2(200.0, 100.0)).show(c, |ui| {
                 ui.set_width(width);
                 let cx = crate::hvac_values::Cx { cat: &cat, th: &th, units: crate::units::Units::Metric };
                 block(ui, &cx, &shapes);
