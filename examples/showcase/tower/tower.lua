@@ -4,13 +4,14 @@
 -- ddc run --new tower.lua --out shell.ddc --allow-many                          (the tower)
 -- ddc run shell.ddc tower.lua --out tower.ddc --allow-many --param view=site    (lobby, plaza, context)
 -- ddc run --new tower.lua --out joint.ddc --param view=joint                    (slab-edge facade joint, 1:1)
+-- ddc run --new tower.lua --out sample.ddc --param view=sample  (split mullion cut sample)
 -- ddc run --new tower.lua --out floor.ddc --param view=plan                     (typical floor, for the drawing)
 -- The building takes two passes: one script run is limited to 200 000 steps.
 -- Drawing sheet of the typical floor:
 -- ddc tool --batch floor_sheet.json --project floor.ddc --out sheets.ddc
 -- ddc open sheets.ddc --export pdf floor.pdf
 
-local view    = param("view", "tower")          -- tower | site | joint | plan
+local view    = param("view", "tower")          -- tower | site | joint | sample | plan
 local floors  = param("office_floors", 28, {min = 3, max = 40})
 local FH      = param("floor_height", "4 m", {min = "3.4 m", max = "5 m"})
 local LH      = param("lobby_height", "8 m", {min = "6 m", max = "10 m"})
@@ -29,33 +30,52 @@ local function prism(name, pts, z0, z1, mat)
 end
 local function rod(name, a, b, r, mat) return part(name, extrude(profile.circle(r), a, b), mat) end
 
+-- "Paint" and "Coating" names render as plain surfaces in the colour after "#"
 local M = {
-  glass    = "glass clear #8fb0bd",
-  spandrel = "ceramic spandrel #56636b",
-  frame    = "aluminium anodised #4d4a46",
-  fin      = "aluminium champagne #cdbb9c",
-  alu      = "aluminium mill #bfc3c7",
-  steel    = "steel galvanised #878f96",
-  dsteel   = "steel dark #3f444a",
-  slab     = "concrete #b9b6ae",
-  ceiling  = "plaster ceiling #f1ede4",
-  carpet   = "carpet #77726a",
-  core     = "timber oak #a97c52",
-  led      = "led panel #fff0cf",
-  blind    = "fabric blind #e7e2d6",
-  stone    = "stone limestone #cfc8ba",
-  paver    = "paving granite #b4b0a8",
-  bed      = "mortar joint #6e6a63",
-  timber   = "timber cedar #9b6a44",
-  hedge    = "foliage hedge #56683f",
-  soil     = "soil #5a4636",
-  context  = "render context #dedcd7",
-  asphalt  = "asphalt #5a5c60",
-  rubber   = "rubber epdm #232427",
-  wool     = "insulation wool #c9b16a",
-  pa       = "plastic polyamide #34363a",
-  red      = "paint firestop #b4553a",
-  chip     = "timber chipboard #b79a72",
+  glass    = "glass clear #a9c9d1",
+  spandrel = "Paint spandrel #56636b",
+  frame    = "Coating anodised #4d4a46",
+  fin      = "Coating champagne #a8a093",
+  alu      = "Coating mill #bfc3c7",
+  steel    = "Coating galvanised #878f96",
+  dsteel   = "Coating dark #3f444a",
+  slab     = "Paint concrete #b9b6ae",
+  ceiling  = "Paint ceiling #f1ede4",
+  carpet   = "Paint carpet #77726a",
+  core     = "Paint oak #a97c52",
+  led      = "Paint led #fff0cf",
+  blind    = "Paint blind #e7e2d6",
+  stone    = "Paint limestone #cfc8ba",
+  paver    = "Paint granite #b4b0a8",
+  bed      = "Paint mortar #6e6a63",
+  timber   = "Paint cedar #9b6a44",
+  hedge    = "Paint foliage #56683f",
+  soil     = "Paint soil #5a4636",
+  context  = "Paint context #d9d6cf",
+  asphalt  = "Paint asphalt #66696e",
+  rubber   = "Paint rubber #232427",
+  wool     = "Paint wool #c9b16a",
+  pa       = "Paint polyamide #34363a",
+  red      = "Paint firestop #b4553a",
+  lit      = "Paint lit ceiling #ffd9a0",
+  wood     = "Paint desk oak #b88a5c",
+  chip     = "Paint chipboard #b79a72",
+  cglass   = "Paint context glazing #8e9ba5",
+  foam     = "Paint foam #2e3033",
+  sealant  = "Paint sealant #26272a",
+  butyl    = "Paint butyl #111214",
+  spacer   = "Coating spacer #d9dcdf",
+  desiccant= "Paint desiccant #c29a5b",
+  gedge    = "Paint glass edge #7aab9d",
+  block    = "Paint setting block #34443c",
+  stainless= "Coating stainless #cfd2d4",
+  galv     = "Coating zinc galvanised #a3aab0",
+  bracket  = "Coating bracket #7c858e",
+  rebar    = "Paint rebar #6a5446",
+  foil     = "Coating foil #dfe2e4",
+  nfin     = "Coating fin satin #9ea3a7",
+  screed   = "Paint screed #c9c5bb",
+  gypsum   = "Paint gypsum #d8d3c6",
 }
 -- Facade, finishes and fittings hang off the structure: the material tag `;ecc` tells `ddc check`
 -- that their ends are not frame nodes.
@@ -431,24 +451,6 @@ local function plaza()
     row = row + 1
   end
   box("paving bed", X0, Y0, -0.45, X1, Y1, -0.06, M.bed)
-  -- three steps down to the street
-  for i = 1, 3 do
-    local z1 = -0.15 * i
-    for x = X0, X1 - 2.4, 2.4 do
-      box("step tread", x + 0.004, Y0 - 0.36 * i - 0.02, z1 - 0.07, x + 2.396, Y0 - 0.36 * (i - 1), z1, M.stone)
-      box("step riser", x + 0.004, Y0 - 0.36 * i + 0.02, z1 - 0.15, x + 2.396, Y0 - 0.36 * (i - 1), z1 - 0.07, M.bed)
-    end
-  end
-  box("pavement", -90, -44, -0.75, 90, Y0 - 1.08, -0.6, M.paver)
-  box("kerb", -90, -44.3, -0.75, 90, -44, -0.55, M.stone)
-  box("street", -90, -56, -0.9, 90, -44.3, -0.7, M.asphalt)
-  box("ground", -900, -900, -1.3, 900, -56, -0.75, M.paver)
-  box("ground", -900, -56, -1.3, -90, 900, -0.6, M.paver)
-  box("ground", 90, -56, -1.3, 900, 900, -0.6, M.paver)
-  box("ground", -90, -56, -1.3, 90, 900, -0.9, M.bed)
-  box("ground north", -90, Y1, -0.9, 90, 900, -0.05, M.paver)
-  box("ground west", -90, -36, -0.9, X0, Y1, -0.05, M.paver)
-  box("ground east", X1, -36, -0.9, 90, Y1, -0.05, M.paver)
   for x = -39, 39, 2.0 do
     if math.abs(x) > 9.5 then
       local c = V(x, Y0 + 0.6, 0)
@@ -463,27 +465,85 @@ local function plaza()
 end
 
 local function context()
-  local v = {
-    {-86, 46, 26, 22, 34}, {-50, 66, 30, 20, 22}, {-8, 72, 34, 20, 46}, {38, 62, 24, 24, 28},
-    {76, 42, 28, 30, 18}, {84, -6, 22, 34, 38}, {-90, -2, 24, 36, 16}, {70, 82, 30, 24, 56},
-    {-74, 90, 30, 26, 62},
-  }
-  for _, b in ipairs(v) do
-    local x, y, h = b[1] * 1.45, b[2] * 1.45, b[5] * 0.55
-    box("context volume", x - b[3] / 2, y - b[4] / 2, -0.6, x + b[3] / 2, y + b[4] / 2, h, M.context)
-    box("context parapet", x - b[3] / 2 + 0.6, y - b[4] / 2 + 0.6, h, x + b[3] / 2 - 0.6, y + b[4] / 2 - 0.6, h + 1.2, M.context)
+  local PX0, PX1, PY0, PY1 = -46, 46, -44, 34
+  local function flat(name, x0, y0, x1, y1, top, mat) box(name, x0, y0, -0.3, x1, y1, top, mat) end
+  -- pavement ring of the tower block
+  flat("pavement", PX0, PY0, PX1, -36, 0.03, M.paver)
+  flat("pavement", PX0, 30, PX1, PY1, 0.03, M.paver)
+  flat("pavement", PX0, -36, -42, 30, 0.03, M.paver)
+  flat("pavement", 42, -36, PX1, 30, 0.03, M.paver)
+  -- carriageway base around it
+  flat("street", -620, -420, 620, PY0, 0.02, M.asphalt)
+  flat("street", -620, PY1, 620, 640, 0.02, M.asphalt)
+  flat("street", -620, PY0, PX0, PY1, 0.02, M.asphalt)
+  flat("street", PX1, PY0, 620, PY1, 0.02, M.asphalt)
+  local SX, SY, W = 14, 14, PX1 - PX0
+  local D = PY1 - PY0
+  for i = -5, 5 do
+    for j = -3, 5 do
+      local x0, y0 = PX0 + i * (W + SX), PY0 + j * (D + SY)
+      local x1, y1 = x0 + W, y0 + D
+      -- lane lines in the streets left of and below the block
+      if math.abs(i) <= 2 and j <= 2 then
+        for x = x0 + 2, x1 - 5, 8 do box("lane line", x, y0 - SY / 2 - 0.1, 0.02, x + 3.5, y0 - SY / 2 + 0.1, 0.035, M.context) end
+        for y = y0 + 2, y1 - 5, 8 do box("lane line", x0 - SX / 2 - 0.1, y, 0.02, x0 - SX / 2 + 0.1, y + 3.5, 0.035, M.context) end
+      end
+      if i ~= 0 or j ~= 0 then
+        flat("pavement", x0, y0, x1, y1, 0.09, M.paver)
+        local near = math.abs(i) <= 2 and j >= -2 and j <= 2
+        local nx = near and 2 or 1
+        for n = 0, nx - 1 do
+          for m = 0, 1 do
+            local bw, bd = (W - 8) / nx - 4, (D - 8) / 2 - 4
+            local bx, by = x0 + 6 + n * (bw + 4), y0 + 6 + m * (bd + 4)
+            local nf
+            if j < 0 then nf = 2 + math.floor(rnd() * 3)
+            else nf = 4 + math.floor(rnd() * 8) end
+            if near then
+              for k = 0, nf - 1 do
+                local z = 0.09 + k * 3.6
+                box("context glazing", bx + 0.35, by + 0.35, z, bx + bw - 0.35, by + bd - 0.35, z + 2.3, M.cglass)
+                box("context storey band", bx, by, z + 2.3, bx + bw, by + bd, z + 3.6, M.context)
+              end
+              local top = 0.09 + nf * 3.6
+              box("context plant room", bx + bw * 0.25, by + bd * 0.3, top, bx + bw * 0.6, by + bd * 0.7, top + 2.4, M.context)
+            else
+              box("context volume", bx, by, 0.09, bx + bw, by + bd, 0.09 + nf * 3.4, M.context)
+            end
+          end
+        end
+      end
+    end
   end
-  -- a low pale skyline far behind closes the horizon
-  for i = -9, 9 do
-    for j = 0, 2 do
-      local x, y = i * 62 + rnd() * 24, 190 + j * 90 + rnd() * 40
-      local w, h = 24 + rnd() * 22, 8 + rnd() * 20 + j * 7
-      box("context volume", x - w / 2, y - w / 2, -0.6, x + w / 2, y + w / 2, h, M.context)
+end
+
+-- floors in use: a warm ceiling band and desks with chairs along the glass
+local function occupied()
+  for _, k in ipairs{2, 3, 6, 11, 12, 17, 21, 24} do
+    if k <= floors then
+      local z, a, b, cx = LH + (k - 1) * FH, footprint(k)
+      plate_ring("lit ceiling", a - 0.25, b - 0.25, cx, -2.6, z + FH - 0.8, 0.012, M.lit)
+      local st = stations(superellipse(a, b, cx, -1.3), 3.0)
+      for i = 1, #st do
+        if rnd() < 0.7 then
+          local nx, ny, roll = frame_at(st, i)
+          local x, y, f = st[i][1], st[i][2], z + 0.14
+          local function at(out, up) return V(x + nx * out, y + ny * out, f + up) end
+          part("desk top", extrude(profile.rect(0.75, 0.04), at(0, 0.72), at(0, 0.72) + V(-ny * 1.5, nx * 1.5, 0)), M.wood)
+          part("desk screen", extrude(profile.rect(0.03, 0.36), at(0.12, 0.92), at(0.12, 0.92) + V(-ny * 0.55, nx * 0.55, 0)), M.dsteel)
+          rod("desk leg", at(0, 0), at(0, 0.7), 0.035, M.alu)
+          rod("chair stem", at(-0.65, 0), at(-0.65, 0.45), 0.03, M.dsteel)
+          rod("chair seat", at(-0.65, 0.45), at(-0.65, 0.52), 0.25, M.dsteel)
+          part("chair back", extrude(profile.rect(0.06, 0.45), at(-0.87, 0.74) - V(-ny * 0.22, nx * 0.22, 0),
+            at(-0.87, 0.74) + V(-ny * 0.22, nx * 0.22, 0)), M.dsteel)
+        end
+      end
     end
   end
 end
 
 local function site()
+  occupied()
   plaza()
   context()
   lobby()
@@ -512,195 +572,363 @@ local function tower()
   columns(a, b, cx, LH, top, 6, -1.1, 0.3, M.slab, "perimeter column")
 end
 
--- ---- the facade joint at a slab edge, 1:1; x along the facade, y outwards, z up ----
+-- ---- the curtain wall node: every part of the joint at its real section ----
+-- x runs along the facade, y outwards, z up; the section plane is x = X1
+local function node_kit(X0, X1, ZB, ZT)
+  local K = {}
+  local mm = 0.001
+  local function pts(list, mirror)
+    local o = {}
+    for i, p in ipairs(list) do o[i] = {mirror and -p[1] * mm or p[1] * mm, p[2] * mm} end
+    return o
+  end
+  -- vertical extrusion: outline in mm as {x, y}
+  function K.vert(name, list, mat, s, z0, z1)
+    return part(name, extrude(profile.polygon(pts(list, (s or 1) < 0)), V(0, 0, z0 or ZB), V(0, 0, z1 or ZT)), mat)
+  end
+  -- extrusion along the facade: outline in mm as {y, z}, z measured from zc
+  function K.horiz(name, list, mat, zc, x0, x1)
+    return part(name, extrude(profile.polygon(pts(list)), V(x0, 0, zc or 0), V(x1, 0, zc or 0)), mat)
+  end
+  function K.rect(u0, v0, u1, v1) return {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}} end
+  -- screw port: a slotted tube, opening toward angle a (degrees)
+  function K.port(cu, cv, a)
+    local o, n = {}, 14
+    for i = 0, n do
+      local t = math.rad(a + 35 + 290 * i / n)
+      o[#o + 1] = {cu + 5.5 * math.cos(t), cv + 5.5 * math.sin(t)}
+    end
+    for i = n, 0, -1 do
+      local t = math.rad(a + 35 + 290 * i / n)
+      o[#o + 1] = {cu + 3 * math.cos(t), cv + 3 * math.sin(t)}
+    end
+    return o
+  end
+  return K
+end
+
+local function mullion_parts(K, ZB, ZT, o)
+  local R = K.rect
+  for s = -1, 1, 2 do
+    local function v(name, list, mat, z0, z1) return K.vert(name, list, mat, s, z0, z1) end
+    -- inner half: two chambers, screw ports, a claw groove for each thermal strip
+    v("mullion half, outer web", {{4, 60}, {38, 60}, {38, 63}, {7, 63}, {7, 187}, {38, 187}, {38, 190}, {4, 190}}, M.alu)
+    v("mullion half, side wall", R(35, 63, 38, 187), M.alu)
+    v("mullion half, chamber web", R(7, 118, 35, 121), M.alu)
+    v("screw port", K.port(29.5, 69, 225), M.alu)
+    v("screw port", K.port(13, 112, 45), M.alu)
+    v("screw port", K.port(29.5, 181, 135), M.alu)
+    v("stiffener nib", R(7, 90, 10, 94), M.alu)
+    v("stiffener nib", R(32, 150, 35, 154), M.alu)
+    -- wedge seals and bulbs across the 8 mm joint between the two halves
+    for _, y in ipairs{68, 104, 170} do
+      v("mullion seal", {{4, y}, {2.5, y + 1}, {0, y}, {0, y + 9}, {2.5, y + 8}, {4, y + 9}}, M.rubber)
+    end
+    for _, x in ipairs{8, 28} do
+      -- polyamide strip with dovetail heads rolled into the aluminium
+      v("thermal break strip", {{x, 190}, {x + 7, 190}, {x + 5, 193}, {x + 5, 209}, {x + 7, 212}, {x, 212}, {x + 2, 209}, {x + 2, 193}}, M.pa)
+      v("rolled claw", {{x - 2.5, 190}, {x, 190}, {x + 2, 193}, {x - 2.5, 193}}, M.alu)
+      v("rolled claw", {{x + 7, 190}, {x + 9.5, 190}, {x + 9.5, 193}, {x + 5, 193}}, M.alu)
+      v("rolled claw", {{x - 2.5, 209}, {x + 2, 209}, {x, 212}, {x - 2.5, 212}}, M.alu)
+      v("rolled claw", {{x + 5, 209}, {x + 9.5, 209}, {x + 9.5, 212}, {x + 7, 212}}, M.alu)
+    end
+    v("insulating foam", R(17.5, 193, 26, 209), M.foam)
+    v("glazing nose", R(5.5, 212, 40, 217), M.alu)
+    v("screw channel wall", R(17, 205, 19.5, 212), M.alu)
+    v("screw channel wall", R(24.5, 205, 27, 212), M.alu)
+    -- glazing gaskets with a foot and two sealing lips
+    v("inner gasket", {{27, 217}, {39, 217}, {39, 218.5}, {37, 219}, {38, 221}, {34, 220}, {32, 220}, {28, 221}, {29, 219}, {27, 218.5}}, M.rubber)
+    v("outer gasket", {{27, 261}, {39, 261}, {39, 259.5}, {37, 258}, {38, 255}, {34, 257}, {32, 257}, {28, 255}, {29, 258}, {27, 259.5}}, M.rubber)
+    -- pressure plate with drainage groove, then the snap-on cover cap
+    v("pressure plate", {{6, 261}, {42, 261}, {42, 268}, {26, 268}, {25, 265}, {19, 265}, {18, 268}, {6, 268}}, M.alu, ZB, o.plate_top)
+    v("interlock gasket", {{0, 247}, {6, 246}, {9, 250}, {6, 251}, {4, 249}, {4, 259}, {0, 259}}, M.rubber)
+    local capz = (s > 0 and o.cap_top) or ZT
+    v("cover cap", {{5, 268}, {8, 268}, {8, 287}, {37, 287}, {37, 268}, {40, 268}, {40, 290}, {5, 290}}, M.frame, ZB, capz)
+    v("cap snap hook", {{8, 275}, {12, 275}, {10, 278}, {8, 278}}, M.frame, ZB, capz)
+    v("cap snap hook", {{37, 275}, {33, 275}, {35, 278}, {37, 278}}, M.frame, ZB, capz)
+    for _, z in ipairs(o.screws) do
+      local x = s * 0.0215
+      rod("pressure plate screw", V(x, 0.196, z), V(x, 0.268, z), 0.0027, M.stainless)
+      rod("sealing washer", V(x, 0.268, z), V(x, 0.273, z), 0.0068, M.rubber)
+      part("screw head", extrude(profile.ring(0.0056, 0.0022), V(x, 0.273, z), V(x, 0.278, z)), M.stainless)
+    end
+  end
+end
+
+-- edge of an insulating unit at height z (glass edge), d = +1 when the unit is above it
+local function unit_edge(K, z, d, x0, x1)
+  local function h(name, y0, a, y1, b, mat)
+    local p, q = z + d * a * 0.001, z + d * b * 0.001
+    K.horiz(name, K.rect(y0, math.min(p, q) * 1000, y1, math.max(p, q) * 1000), mat, 0, x0, x1)
+  end
+  h("secondary sealant", 229, 0, 245, 6, M.sealant)
+  h("primary butyl seal", 229, 6, 230.5, 15, M.butyl)
+  h("primary butyl seal", 243.5, 6, 245, 15, M.butyl)
+  h("spacer bar", 230.5, 6, 243.5, 7.2, M.spacer)
+  h("spacer bar", 230.5, 7.2, 231.7, 14, M.spacer)
+  h("spacer bar", 242.3, 7.2, 243.5, 14, M.spacer)
+  h("spacer bar", 230.5, 14, 236, 15.2, M.spacer)
+  h("spacer bar", 238, 14, 243.5, 15.2, M.spacer)
+  h("desiccant", 231.7, 7.2, 242.3, 12.5, M.desiccant)
+end
+
+local function glass_unit(K, x0, x1, z0, z1, low, high)
+  local function pane(name, y0, y1, mat) K.horiz(name, K.rect(y0, z0 * 1000, y1, z1 * 1000), mat, 0, x0, x1 - 0.005) end
+  pane("inner pane 8 mm", 221, 229, M.glass)
+  pane("outer pane 10 mm", 245, 255, M.glass)
+  -- the ground edge of each pane reads as a darker green line
+  for _, y in ipairs{{221, 229}, {245, 255}} do
+    K.horiz("glass edge", K.rect(y[1], z0 * 1000, y[2], z1 * 1000), M.gedge, 0, x1 - 0.005, x1)
+  end
+  if low then unit_edge(K, z0, 1, x0, x1) end
+  if high then unit_edge(K, z1, -1, x0, x1) end
+end
+
 local function joint()
-  local X0, X1, XF = -0.75, 0.42, -0.2
-  local ZB, ZT = -1.45, 1.05
+  local X0, X1 = -0.62, 0.3
+  local ZB, ZT = -1.45, 0.95
   local sill, head = 0.17, -0.78
-  -- a bar running along the facade (cut at X1), section y0..y1 x z0..z1
+  local K = node_kit(X0, X1, ZB, ZT)
+  local R = K.rect
+  local up, out = V(0, 0, 1), V(0, 1, 0)
   local function bar(name, x0, x1, y0, y1, z0, z1, mat)
     return part(name, extrude(profile.rect(y1 - y0, z1 - z0), V(x0, (y0 + y1) / 2, (z0 + z1) / 2), V(x1, (y0 + y1) / 2, (z0 + z1) / 2)), mat)
   end
-  local function tube_x(name, x0, x1, y0, y1, z0, z1, t, mat)
-    bar(name, x0, x1, y0, y0 + t, z0, z1, mat); bar(name, x0, x1, y1 - t, y1, z0, z1, mat)
-    bar(name, x0, x1, y0 + t, y1 - t, z0, z0 + t, mat); bar(name, x0, x1, y0 + t, y1 - t, z1 - t, z1, mat)
-  end
-  local function tube_z(name, x0, x1, y0, y1, z0, z1, t, mat)
-    box(name, x0, y0, z0, x1, y0 + t, z1, mat); box(name, x0, y1 - t, z0, x1, y1, z1, mat)
-    box(name, x0, y0 + t, z0, x0 + t, y1 - t, z1, mat); box(name, x1 - t, y0 + t, z0, x1, y1 - t, z1, mat)
-  end
   local function hex(name, c, axis, af, th, mat)
-    local pts = {}
-    for i = 0, 5 do pts[i + 1] = {af / math.sqrt(3) * math.cos(i * math.pi / 3), af / math.sqrt(3) * math.sin(i * math.pi / 3)} end
-    part(name, extrude(profile.polygon(pts), c, c + axis * th), mat)
+    local p = {}
+    for i = 0, 5 do p[i + 1] = {af / math.sqrt(3) * math.cos(i * math.pi / 3), af / math.sqrt(3) * math.sin(i * math.pi / 3)} end
+    part(name, extrude(profile.polygon(p), c, c + axis * th), mat)
   end
-  local function washer(c, axis, ro, ri, th)
-    part("washer", extrude(profile.ring(ro, ri), c, c + axis * th), M.alu)
-  end
-
-  -- reinforced concrete slab with bars and a cast-in channel along the edge
-  local function slab_piece(y0, y1, z0, z1) bar("slab", X0, X1 - 0.012, y0, y1, z0, z1, M.slab) end
-  slab_piece(-1.35, -0.148, -0.25, 0); slab_piece(-0.092, 0, -0.25, 0); slab_piece(-0.148, -0.092, -0.25, -0.036)
-  for _, y in ipairs{-1.2, -0.95, -0.7, -0.45, -0.2, -0.04} do
-    for _, z in ipairs{-0.21, -0.055} do rod("reinforcing bar", V(X0, y, z), V(X1 - 0.01, y, z), 0.008, M.dsteel) end
-  end
-  -- channel: 56 x 36, 3 mm walls, lips at the top
-  bar("cast-in channel", X0, X1, -0.148, -0.092, -0.036, -0.032, M.steel)
-  bar("cast-in channel", X0, X1, -0.148, -0.144, -0.032, 0.001, M.steel)
-  bar("cast-in channel", X0, X1, -0.096, -0.092, -0.032, 0.001, M.steel)
-  bar("cast-in channel", X0, X1, -0.144, -0.131, -0.004, 0.001, M.steel)
-  bar("cast-in channel", X0, X1, -0.109, -0.096, -0.004, 0.001, M.steel)
-  for _, x in ipairs{-0.55, -0.15, 0.25} do
-    rod("channel anchor", V(x, -0.12, -0.036), V(x, -0.12, -0.13), 0.008, M.steel)
-    rod("anchor head", V(x, -0.12, -0.13), V(x, -0.12, -0.142), 0.018, M.steel)
+  local function washer(c, axis, ro, ri, th, mat)
+    part("washer", extrude(profile.ring(ro, ri), c, c + axis * th), mat or M.stainless)
   end
 
-  -- bracket: shoe on the slab, gussets, hanger plate to the mullion
-  local bx = 0.0
-  local up, out = V(0, 0, 1), V(0, 1, 0)
-  box("bracket base plate", bx - 0.11, -0.19, 0.001, bx + 0.11, 0.045, 0.013, M.steel)
-  for _, x in ipairs{bx - 0.09, bx + 0.078} do
-    part("bracket gusset", extrude(profile.polygon{{-0.11, 0}, {0.045, 0}, {0.045, 0.1}, {0.025, 0.1}},
-      V(x, 0, 0.013), V(x + 0.012, 0, 0.013), math.pi), M.steel)
-  end
-  box("bracket hanger", bx - 0.11, 0.045, -0.02, bx + 0.11, 0.058, 0.115, M.steel)
-  for _, x in ipairs{-0.055, 0.055} do
-    -- T-head bolt in the channel, serrated washer and nut on the base plate
-    box("T bolt head", bx + x - 0.02, -0.14, -0.02, bx + x + 0.02, -0.1, -0.004, M.dsteel)
-    rod("T bolt", V(bx + x, -0.12, -0.012), V(bx + x, -0.12, 0.052), 0.008, M.dsteel)
-    washer(V(bx + x, -0.12, 0.013), up, 0.022, 0.008, 0.006)
-    hex("nut", V(bx + x, -0.12, 0.019), up, 0.026, 0.014, M.dsteel)
-  end
-  for _, x in ipairs{-0.07, 0.07} do
-    for _, z in ipairs{0.03, 0.085} do
-      washer(V(bx + x, 0.045 - 0.006, z), out, 0.015, 0.0065, 0.006)
-      hex("bracket screw", V(bx + x, 0.031, z), out, 0.019, 0.008, M.dsteel)
-    end
-  end
+  mullion_parts(K, ZB, ZT, {screws = {-1.2, -0.9, -0.45, -0.15, 0.45, 0.75}})
 
-  -- fire stop: mineral wool on a galvanised tray, intumescent coat, smoke seal
-  bar("fire stop tray", X0, X1, 0.0, 0.118, -0.206, -0.2035, M.steel)
-  bar("fire stop tray flange", X0, X1, 0.0, 0.002, -0.2035, -0.14, M.steel)
-  bar("fire stop mineral wool", X0, X1, 0.002, 0.118, -0.2035, -0.05, M.wool)
-  bar("intumescent coating", X0, X1, 0.002, 0.118, -0.051, -0.046, M.red)
-
-  -- unitised split mullion: two chambered halves with a labyrinth of seals
-  for s = -1, 1, 2 do
-    local function xx(a, b) if s < 0 then return -b, -a else return a, b end end
-    local u0, u1 = xx(0.004, 0.038)
-    tube_z("mullion half", u0, u1, 0.06, 0.19, ZB, ZT, 0.0028, M.alu)
-    box("mullion web", u0, 0.128, ZB, u1, 0.131, ZT, M.alu)
-    local a0, a1 = xx(0.0, 0.004)
-    for _, y in ipairs{0.072, 0.118, 0.172} do box("mullion seal", a0, y, ZB, a1, y + 0.009, ZT, M.rubber) end
-    local b0, b1 = xx(0.008, 0.014)
-    box("thermal break", b0, 0.19, ZB, b1, 0.212, ZT, M.pa)
-    local c0, c1 = xx(0.028, 0.034)
-    box("thermal break", c0, 0.19, ZB, c1, 0.212, ZT, M.pa)
-    local n0, n1 = xx(0.008, 0.034)
-    box("glazing nose", n0, 0.212, ZB, n1, 0.216, ZT, M.alu)
-    local g0, g1 = xx(0.026, 0.038)
-    box("inner gasket", g0, 0.216, ZB, g1, 0.221, ZT, M.rubber)
-    box("outer gasket", g0, 0.255, ZB, g1, 0.261, ZT, M.rubber)
-    local p0, p1 = xx(0.006, 0.042)
-    box("pressure plate", p0, 0.261, ZB, p1, 0.268, ZT, M.alu)
-    local k0, k1 = xx(0.005, 0.04)
-    tube_z("cover cap", k0, k1, 0.268, 0.29, ZB, ZT, 0.0022, M.frame)
-    local f0, f1 = xx(0.0, 0.004)
-    box("interlock gasket", f0, 0.246, ZB, f1, 0.258, ZT, M.rubber)
-  end
-  -- extruded fin with three chambers on its own carrier
-  local ZF = 0.55 -- the fin is broken off here so the mullion head and the fin chambers show
-  box("fin carrier", -0.026, 0.29, ZB, 0.026, 0.298, ZT, M.alu)
-  tube_z("fin chamber", -0.024, 0.024, 0.298, 0.42, ZB, ZF, 0.003, M.fin)
-  tube_z("fin chamber", -0.018, 0.018, 0.42, 0.54, ZB, ZF, 0.003, M.fin)
-  tube_z("fin chamber", -0.011, 0.011, 0.54, 0.64, ZB, ZF, 0.003, M.fin)
-
-  -- transoms, glazing units and spandrel between mullions, on both sides of the mullion
+  -- transoms: chambered box, thermal strips, gaskets, pressure plate, screws, cap
   local function transom(x0, x1, zc)
-    tube_x("transom box", x0, x1, 0.085, 0.19, zc - 0.032, zc + 0.032, 0.0028, M.alu)
-    bar("transom screw port", x0, x1, 0.178, 0.19, zc - 0.006, zc + 0.006, M.alu)
-    bar("thermal break", x0, x1, 0.19, 0.212, zc - 0.015, zc - 0.009, M.pa)
-    bar("thermal break", x0, x1, 0.19, 0.212, zc + 0.009, zc + 0.015, M.pa)
-    bar("glazing nose", x0, x1, 0.212, 0.216, zc - 0.015, zc + 0.015, M.alu)
-    bar("insulating foam", x0, x1, 0.19, 0.212, zc - 0.009, zc + 0.009, M.wool)
-    for _, dz in ipairs{-0.026, 0.02} do
-      bar("inner gasket", x0, x1, 0.216, 0.221, zc + dz, zc + dz + 0.006, M.rubber)
-      bar("outer gasket", x0, x1, 0.255, 0.261, zc + dz, zc + dz + 0.006, M.rubber)
+    local function h(name, list, mat) K.horiz(name, list, mat, zc, x0, x1) end
+    h("transom back wall", R(85, -32, 88, 32), M.alu)
+    h("transom flange", {{88, -32}, {190, -32}, {190, -29}, {88, -29}}, M.alu)
+    h("transom flange", {{88, 29}, {190, 29}, {190, 32}, {88, 32}}, M.alu)
+    h("transom front wall", R(187, -29, 190, 29), M.alu)
+    h("transom web", R(136, -29, 139, 29), M.alu)
+    h("screw port", K.port(94, -23, 45), M.alu)
+    h("screw port", K.port(94, 23, -45), M.alu)
+    h("screw port", K.port(145, -23, 45), M.alu)
+    h("screw port", K.port(181, 23, 225), M.alu)
+    for _, v in ipairs{-15, 8} do
+      h("thermal break strip", {{190, v}, {193, v + 2}, {209, v + 2}, {212, v}, {212, v + 7}, {209, v + 5}, {193, v + 5}, {190, v + 7}}, M.pa)
+      h("rolled claw", {{190, v - 2.5}, {193, v - 2.5}, {193, v + 2}, {190, v}}, M.alu)
+      h("rolled claw", {{190, v + 7}, {193, v + 5}, {193, v + 9.5}, {190, v + 9.5}}, M.alu)
+      h("rolled claw", {{209, v - 2.5}, {212, v - 2.5}, {212, v}, {209, v + 2}}, M.alu)
+      h("rolled claw", {{209, v + 5}, {212, v + 7}, {212, v + 9.5}, {209, v + 9.5}}, M.alu)
     end
-    bar("glazing block", x0, x1, 0.221, 0.255, zc - 0.012, zc - 0.006, M.pa)
-    bar("pressure plate", x0, x1, 0.261, 0.268, zc - 0.028, zc + 0.028, M.alu)
-    tube_x("cover cap", x0, x1, 0.268, 0.29, zc - 0.027, zc + 0.027, 0.0022, M.frame)
-    for _, x in ipairs{x0 + 0.12, x1 - 0.12} do
-      rod("pressure plate screw", V(x, 0.18, zc), V(x, 0.268, zc), 0.003, M.dsteel)
-      rod("screw head", V(x, 0.268, zc), V(x, 0.274, zc), 0.006, M.dsteel)
+    h("insulating foam", R(193, -7.5, 209, 7.5), M.foam)
+    h("glazing nose", R(212, -18, 217, 18), M.alu)
+    h("screw channel wall", R(205, -5, 212, -2.7), M.alu)
+    h("screw channel wall", R(205, 2.7, 212, 5), M.alu)
+    for _, s in ipairs{-1, 1} do
+      local function m(list) local o = {}; for i, p in ipairs(list) do o[i] = {p[1], p[2] * s} end return o end
+      h("inner gasket", m{{217, 15}, {217, 27}, {218.5, 27}, {219, 25}, {221, 26}, {220, 22}, {220, 20}, {221, 16}, {219, 17}, {218.5, 15}}, M.rubber)
+      h("outer gasket", m{{261, 15}, {261, 27}, {259.5, 27}, {258, 25}, {255, 26}, {257, 22}, {257, 20}, {255, 16}, {258, 17}, {259.5, 15}}, M.rubber)
+    end
+    h("pressure plate", {{261, -28}, {268, -28}, {268, -6}, {265, -5}, {265, 5}, {268, 6}, {268, 28}, {261, 28}}, M.alu)
+    h("cover cap", {{268, -27}, {290, -27}, {290, 27}, {268, 27}, {268, 24}, {287, 24}, {287, -24}, {268, -24}}, M.frame)
+    h("cap snap hook", {{275, -24}, {275, -20}, {278, -22}, {278, -24}}, M.frame)
+    h("cap snap hook", {{275, 24}, {275, 20}, {278, 22}, {278, 24}}, M.frame)
+    for _, x in ipairs{x0 + 0.07, x1 - 0.022} do
+      rod("pressure plate screw", V(x, 0.196, zc), V(x, 0.265, zc), 0.0027, M.stainless)
+      rod("sealing washer", V(x, 0.265, zc), V(x, 0.27, zc), 0.0068, M.rubber)
+      part("screw head", extrude(profile.ring(0.0056, 0.0022), V(x, 0.27, zc), V(x, 0.275, zc)), M.stainless)
     end
   end
-  -- insulating unit: two panes, spacer with desiccant, secondary seal
-  local function igu(x0, x1, z0, z1)
-    bar("inner pane", x0, x1, 0.221, 0.229, z0, z1, M.glass)
-    bar("outer pane", x0, x1, 0.245, 0.255, z0, z1, M.glass)
-    for _, e in ipairs{{z0 + 0.008, 1}, {z1 - 0.008, -1}} do
-      local a, d = e[1], e[2]
-      local function zz(p, q) if d > 0 then return a + p, a + q else return a - q, a - p end end
-      local l, h = zz(0.0, 0.008)
-      bar("secondary seal", x0, x1, 0.229, 0.245, l, h, M.rubber)
-      l, h = zz(0.008, 0.016)
-      tube_x("warm edge spacer", x0, x1, 0.229, 0.245, l, h, 0.0012, M.alu)
-    end
-  end
+
   for _, r in ipairs{{X0, -0.038}, {0.038, X1}} do
     local x0, x1 = r[1], r[2]
     local g0, g1 = x0 == X0 and X0 or 0.022, x1 == X1 and X1 or -0.022
-    transom(x0, x1, sill)
-    transom(x0, x1, head)
-    igu(g0, g1, sill + 0.012, ZT)
-    igu(g0, g1, ZB, head - 0.012)
-    -- spandrel: toughened pane, ventilated gap, insulated back pan
-    bar("spandrel pane", g0, g1, 0.245, 0.255, head + 0.012, sill - 0.012, M.spandrel)
-    bar("spandrel insulation", x0 + 0.004, x1 - 0.004, 0.123, 0.205, head + 0.036, sill - 0.036, M.wool)
-    bar("back pan", x0, x1, 0.12, 0.123, head + 0.032, sill - 0.032, M.steel)
-    bar("back pan flange", x0, x1, 0.123, 0.205, sill - 0.035, sill - 0.032, M.steel)
-    bar("back pan flange", x0, x1, 0.123, 0.205, head + 0.032, head + 0.035, M.steel)
+    for _, zc in ipairs{sill, head} do
+      transom(x0, x1, zc)
+      -- glass support bridge and setting block under the unit above
+      local b0, b1 = g1 - 0.16, g1
+      if x1 == X1 then b0, b1 = X1 - 0.11, X1 end
+      K.horiz("glass support bridge", {{217, 2}, {256, 2}, {256, 6}, {217, 6}}, M.stainless, zc, b0, b1)
+      K.horiz("setting block", R(220, 6, 256, 12), M.block, zc, b0, b1)
+    end
+    glass_unit(K, g0, g1, sill + 0.012, ZT, true, false)
+    glass_unit(K, g0, g1, ZB, head - 0.012, false, true)
+    -- spandrel: enamelled toughened unit, ventilated cavity, insulated back pan
+    local a, b = head + 0.012, sill - 0.012
+    K.horiz("spandrel pane, enamelled", R(245, a * 1000, 255, b * 1000), M.spandrel, 0, g0, g1 - 0.005)
+    K.horiz("spandrel pane edge", R(245, a * 1000, 255, b * 1000), M.gedge, 0, g1 - 0.005, g1)
+    K.horiz("spandrel edge spacer", R(221, a * 1000, 245, a * 1000 + 14), M.sealant, 0, g0, g1)
+    K.horiz("spandrel edge spacer", R(221, b * 1000 - 14, 245, b * 1000), M.sealant, 0, g0, g1)
+    -- back pan: one folded tray screwed to the transoms
+    local p, q = (head + 0.033) * 1000, (sill - 0.033) * 1000
+    K.horiz("steel back pan 2 mm", {{120, p}, {205, p}, {205, p + 3}, {123, p + 3}, {123, q - 3}, {205, q - 3}, {205, q}, {120, q}}, M.steel, 0, x0, x1)
+    K.horiz("mineral wool 80 mm", R(123, p + 3, 203, q - 3), M.wool, 0, x0, x1)
+    K.horiz("foil facing", R(203, p + 3, 205, q - 3), M.foil, 0, x0, x1)
+    for _, z in ipairs{head + 0.22, sill - 0.22} do
+      for _, x in ipairs{x0 + 0.1, x1 - 0.06} do
+        rod("insulation pin", V(x, 0.123, z), V(x, 0.206, z), 0.002, M.stainless)
+        rod("pin washer", V(x, 0.205, z), V(x, 0.21, z), 0.018, M.stainless)
+      end
+    end
+    for _, z in ipairs{p * 0.001 + 0.02, q * 0.001 - 0.02} do
+      rod("back pan screw", V(x1 - 0.05, 0.113, z), V(x1 - 0.05, 0.12, z), 0.006, M.stainless)
+    end
+    -- vapour control membrane lapped from the transom onto the back pan
+    K.horiz("EPDM membrane", {{85, sill * 1000 - 32}, {83.5, sill * 1000 - 32}, {83.5, sill * 1000 - 52}, {120, q - 12}, {120, q - 10}, {85, sill * 1000 - 50}}, M.rubber, 0, x0, x1)
   end
 
-  -- raised floor on pedestals, carpet, perimeter closer
-  local x = -0.66
-  for y = -1.26, -0.3, 0.6 do
-    for x = -0.65, 0.3, 0.45 do
-      box("pedestal base", x - 0.05, y - 0.05, 0, x + 0.05, y + 0.05, 0.006, M.steel)
-      rod("pedestal stud", V(x, y, 0.006), V(x, y, 0.104), 0.01, M.steel)
-      hex("pedestal nut", V(x, y, 0.06), up, 0.03, 0.01, M.steel)
-      box("pedestal head", x - 0.045, y - 0.045, 0.104, x + 0.045, y + 0.045, 0.11, M.steel)
+  -- reinforced concrete slab; the bars and links are drawn on the section face
+  local XS = X1 - 0.012
+  local function slab_piece(y0, y1, z0, z1) bar("concrete slab", X0, XS, y0, y1, z0, z1, M.slab) end
+  slab_piece(-1.05, -0.148, -0.25, 0); slab_piece(-0.092, 0, -0.25, 0); slab_piece(-0.148, -0.092, -0.25, -0.036)
+  for _, y in ipairs{-0.94, -0.74, -0.54, -0.34, -0.17, -0.04} do
+    for _, z in ipairs{-0.209, -0.056} do rod("reinforcing bar", V(X0, y, z), V(XS + 0.005, y, z), 0.008, M.rebar) end
+  end
+  bar("distribution bar", XS, XS + 0.005, -1.03, -0.022, -0.048, -0.041, M.rebar)
+  bar("distribution bar", XS, XS + 0.005, -1.03, -0.022, -0.224, -0.217, M.rebar)
+  for _, y in ipairs{-0.64, -0.24, -0.026} do bar("shear link", XS, XS + 0.005, y, y + 0.006, -0.217, -0.048, M.rebar) end
+  -- cast-in anchor channel 56 x 36 with foam-free throat and two welded anchors
+  local function ch(list) K.horiz("anchor channel", list, M.galv, 0, X0, X1) end
+  ch{{-148, -36}, {-92, -36}, {-92, 1}, {-107, 1}, {-107, -4}, {-96, -4}, {-96, -31}, {-144, -31}, {-144, -4}, {-133, -4}, {-133, 1}, {-148, 1}}
+  for _, x in ipairs{-0.4, 0.14} do
+    rod("channel anchor", V(x, -0.12, -0.036), V(x, -0.12, -0.132), 0.007, M.galv)
+    rod("anchor head", V(x, -0.12, -0.132), V(x, -0.12, -0.144), 0.017, M.galv)
+  end
+  K.horiz("anchor in section", {{-127, -36}, {-113, -36}, {-113, -132}, {-103, -132}, {-103, -144}, {-137, -144}, {-137, -132}, {-127, -132}}, M.galv, 0, XS, XS + 0.005)
+
+  -- bracket: slotted base plate on the channel, gussets, slotted hanger, mullion bolts
+  local function stadium(cx, y0, y1, r)
+    local o = {}
+    for i = 0, 8 do local t = math.rad(180 + 180 * i / 8); o[#o + 1] = V(cx + r * math.cos(t), y0 + r * math.sin(t), 0) end
+    for i = 0, 8 do local t = math.rad(180 * i / 8); o[#o + 1] = V(cx + r * math.cos(t), y1 + r * math.sin(t), 0) end
+    return o
+  end
+  slab{outline = {V(-0.14, -0.2, 0), V(0.14, -0.2, 0), V(0.14, 0.045, 0), V(-0.14, 0.045, 0)},
+    holes = {stadium(-0.085, -0.15, -0.085, 0.0095), stadium(0.085, -0.15, -0.085, 0.0095)},
+    z = 0.015, thickness = 0.014, material = M.bracket, name = "bracket base plate, slotted"}
+  for _, x in ipairs{-0.135, 0.123} do
+    part("bracket gusset", extrude(profile.polygon{{-0.06, 0}, {0.045, 0}, {0.045, 0.1}, {0.022, 0.1}},
+      V(x, 0, 0.015), V(x + 0.012, 0, 0.015), math.pi), M.bracket)
+  end
+  -- hanger plate with two horizontal slots on each side of the mullion centre
+  local function hb(x0, x1, z0, z1) box("bracket hanger, slotted", x0, 0.045, z0, x1, 0.058, z1, M.bracket) end
+  hb(-0.14, 0.14, -0.012, 0.022); hb(-0.14, 0.14, 0.04, 0.074); hb(-0.14, 0.14, 0.092, 0.118)
+  for _, z in ipairs{0.022, 0.074} do
+    hb(-0.14, -0.078, z, z + 0.018); hb(-0.028, 0.028, z, z + 0.018); hb(0.078, 0.14, z, z + 0.018)
+  end
+  for _, x in ipairs{-0.085, 0.085} do
+    local y = -0.108
+    box("T-head bolt", x - 0.022, y - 0.009, -0.014, x + 0.022, y + 0.009, -0.004, M.dsteel)
+    rod("T bolt M16", V(x, y, -0.008), V(x, y, 0.064), 0.008, M.stainless)
+    box("serrated plate washer", x - 0.024, y - 0.022, 0.015, x + 0.024, y + 0.022, 0.021, M.stainless)
+    for i = 0, 6 do rod("serration", V(x - 0.02 + i * 0.0066, y - 0.02, 0.021), V(x - 0.02 + i * 0.0066, y + 0.02, 0.021), 0.0017, M.dsteel) end
+    washer(V(x, y, 0.0227), up, 0.017, 0.008, 0.005)
+    hex("nut M16", V(x, y, 0.0277), up, 0.026, 0.014, M.dsteel)
+  end
+  for _, x in ipairs{-0.053, 0.053} do
+    for _, z in ipairs{0.031, 0.083} do
+      box("square washer", x - 0.016, 0.039, z - 0.013, x + 0.016, 0.045, z + 0.013, M.stainless)
+      hex("mullion bolt M12", V(x, 0.03, z), out, 0.019, 0.009, M.dsteel)
+      rod("mullion bolt M12", V(x, 0.045, z), V(x, 0.064, z), 0.006, M.stainless)
     end
   end
-  -- the floor finish is cut back over the bracket so the joint below it can be read
-  for y = -1.35, -0.45, 0.6 do
-    bar("floor tile", X0, XF, y + 0.002, y + 0.598, 0.11, 0.143, M.chip)
-    bar("carpet tile", X0, XF, y + 0.002, y + 0.598, 0.143, 0.15, M.carpet)
-  end
-  bar("floor tile", X0, XF, -0.148, 0.062, 0.118, 0.143, M.chip)
-  bar("carpet tile", X0, XF, -0.148, 0.062, 0.143, 0.15, M.carpet)
-  bar("edge seal", X0, XF, 0.062, 0.085, 0.12, 0.146, M.rubber)
 
-  -- suspended ceiling: hangers, carrier channels, boards, shadow gap
-  local cz = head - 0.03
-  for _, y in ipairs{-1.2, -0.7, -0.22} do
-    for _, x in ipairs{-0.45, 0.3} do
-      rod("ceiling hanger", V(x, y, cz + 0.045), V(x, y, -0.25), 0.004, M.steel)
-      box("hanger clip", x - 0.015, y - 0.015, -0.256, x + 0.015, y + 0.015, -0.25, M.steel)
+  -- fire stop: compressed mineral wool on a tray, intumescent coat, smoke seal
+  K.horiz("fire stop tray", {{0, -210}, {118, -210}, {118, -198}, {115.5, -198}, {115.5, -207.5}, {2.5, -207.5}, {2.5, -140}, {0, -140}}, M.galv, 0, X0, X1)
+  bar("fire stop mineral wool", X0, X1, 0.0025, 0.1155, -0.2075, -0.052, M.wool)
+  bar("intumescent coating", X0, X1, 0.0025, 0.1155, -0.052, -0.046, M.red)
+  K.horiz("smoke seal", {{0, -46}, {16, -46}, {0, -32}}, M.red, 0, X0, X1)
+  for _, x in ipairs{-0.45, -0.15, 0.15} do rod("tray fixing", V(x, 0.0025, -0.17), V(x, 0.008, -0.17), 0.007, M.stainless) end
+
+  -- raised floor: pedestals, calcium sulphate panels, stone tiles
+  for y = -0.99, -0.2, 0.36 do
+    for _, x in ipairs{-0.45, -0.12, 0.2} do
+      box("pedestal base plate", x - 0.05, y - 0.05, 0.001, x + 0.05, y + 0.05, 0.006, M.galv)
+      rod("pedestal tube", V(x, y, 0.006), V(x, y, 0.056), 0.014, M.galv)
+      hex("levelling nut", V(x, y, 0.056), up, 0.034, 0.008, M.dsteel)
+      rod("threaded stud", V(x, y, 0.064), V(x, y, 0.1), 0.008, M.galv)
+      for i = 0, 2 do rod("thread", V(x, y, 0.069 + i * 0.01), V(x, y, 0.075 + i * 0.01), 0.0095, M.galv) end
+      box("pedestal head", x - 0.045, y - 0.045, 0.1, x + 0.045, y + 0.045, 0.106, M.galv)
+      box("head gasket", x - 0.04, y - 0.04, 0.106, x + 0.04, y + 0.04, 0.111, M.rubber)
     end
-    bar("carrier channel", X0, X1, y - 0.025, y - 0.022, cz + 0.015, cz + 0.045, M.steel)
-    bar("carrier channel", X0, X1, y - 0.022, y + 0.022, cz + 0.015, cz + 0.018, M.steel)
-    bar("carrier channel", X0, X1, y + 0.022, y + 0.025, cz + 0.015, cz + 0.045, M.steel)
   end
-  bar("ceiling board", X0, X1, -1.35, -0.075, cz, cz + 0.015, M.ceiling)
-  bar("ceiling edge trim", X0, X1, -0.085, -0.075, cz, cz + 0.05, M.alu)
+  for i = 0, 2 do
+    local y = -1.05 + i * 0.36
+    local y1 = math.min(y + 0.358, 0.0)
+    bar("floor panel, calcium sulphate", X0, X1, y, y1, 0.111, 0.14, M.screed)
+    bar("panel underside sheet", X0, X1, y, y1, 0.106, 0.111, M.galv)
+    bar("stone tile 12 mm", X0, X1, y, y1, 0.14, 0.152, M.stone)
+  end
+  bar("perimeter strip", X0, X1, 0.002, 0.03, 0.14, 0.152, M.rubber)
+  bar("sill closer angle", X0, X1, 0.03, 0.085, 0.149, 0.152, M.alu)
 
-  -- roller blind in its box
-  tube_x("blind box", X0, X1, -0.06, 0.05, head - 0.125, head - 0.035, 0.002, M.alu)
-  rod("blind roller", V(X0, -0.005, head - 0.08), V(X1, -0.005, head - 0.08), 0.028, M.blind)
-  bar("blind fabric", X0, X1, 0.022, 0.023, -1.27, head - 0.08, M.blind)
-  bar("blind bottom bar", X0, X1, 0.012, 0.033, -1.3, -1.27, M.alu)
+  -- suspended ceiling: nonius hangers, carrier channels, two boards, shadow gap
+  local cz = head - 0.02
+  for _, y in ipairs{-0.9, -0.55, -0.22} do
+    for _, x in ipairs{-0.36, 0.2} do
+      box("hanger anchor", x - 0.012, y - 0.012, -0.256, x + 0.012, y + 0.012, -0.25, M.galv)
+      rod("threaded hanger", V(x, y, cz + 0.07), V(x, y, -0.256), 0.0035, M.galv)
+      box("hanger clip", x - 0.004, y - 0.022, cz + 0.045, x + 0.004, y + 0.022, cz + 0.07, M.galv)
+    end
+    K.horiz("carrier channel", {{y * 1000 - 25, 45}, {y * 1000 - 25, 18}, {y * 1000 + 25, 18}, {y * 1000 + 25, 45}, {y * 1000 + 23, 45}, {y * 1000 + 23, 20}, {y * 1000 - 23, 20}, {y * 1000 - 23, 45}}, M.galv, cz, X0, X1)
+  end
+  for _, x in ipairs{-0.5, -0.1, X1 - 0.03} do bar("furring channel", x, x + 0.03, -1.05, -0.09, cz + 0.001, cz + 0.018, M.galv) end
+  bar("gypsum board 12.5 mm", X0, X1, -1.05, -0.09, cz - 0.0125, cz + 0.001, M.gypsum)
+  bar("gypsum board 12.5 mm", X0, X1, -1.05, -0.09, cz - 0.025, cz - 0.0125, M.ceiling)
+  K.horiz("shadow gap trim", {{-90, -25}, {-78, -25}, {-78, -22}, {-87, -22}, {-87, 40}, {-90, 40}}, M.alu, cz, X0, X1)
+
+  -- roller blind: cassette, tube, fabric, weighted bar
+  local bz = (head - 0.04) * 1000
+  K.horiz("blind cassette", {{-70, bz}, {20, bz}, {20, bz - 30}, {17, bz - 30}, {17, bz - 3}, {-67, bz - 3}, {-67, bz - 87}, {20, bz - 87}, {20, bz - 90}, {-70, bz - 90}}, M.alu, 0, X0, X1)
+  rod("blind tube", V(X0, -0.024, head - 0.086), V(X1, -0.024, head - 0.086), 0.022, M.galv)
+  rod("rolled fabric", V(X0, -0.024, head - 0.086), V(X1 - 0.004, -0.024, head - 0.086), 0.031, M.blind)
+  bar("blind fabric", X0, X1, 0.007, 0.009, head - 0.42, head - 0.086, M.blind)
+  bar("blind bottom bar", X0, X1, -0.002, 0.018, head - 0.45, head - 0.42, M.alu)
+
+  -- slim anodised fin with two chambers, on two stub brackets over the mullion cap
+  local z0, z1 = head - 0.22, sill + 0.34
+  local function f(name, list, mat) K.vert(name, list, mat, 1, z0, z1) end
+  f("fin wall", {{-12, 310}, {-9.5, 310}, {-5.5, 408}, {-8, 408}}, M.nfin)
+  f("fin wall", {{12, 310}, {9.5, 310}, {5.5, 408}, {8, 408}}, M.nfin)
+  f("fin back", R(-9.5, 310, 9.5, 313), M.nfin)
+  f("fin web", R(-7.5, 356, 7.5, 358.5), M.nfin)
+  f("fin nose", {{-8, 408}, {8, 408}, {5, 416}, {0, 419}, {-5, 416}}, M.nfin)
+  for _, z in ipairs{z0 + 0.1, z1 - 0.1} do
+    box("fin stub bracket", -0.006, 0.29, z - 0.03, 0.006, 0.31, z + 0.03, M.stainless)
+    box("fin bracket foot", -0.018, 0.29, z - 0.04, 0.018, 0.293, z + 0.04, M.stainless)
+    for _, x in ipairs{-0.012, 0.012} do hex("fin screw", V(x, 0.293, z), out, 0.009, 0.006, M.dsteel) end
+  end
+end
+
+-- a showroom sample of the split mullion: one horizontal cut, every chamber seen from above
+local function sample()
+  local ZB, ZT = 0, 0.11
+  local K = node_kit(-0.2, 0.2, ZB, ZT)
+  mullion_parts(K, ZB, ZT, {screws = {0.085}, cap_top = 0.055})
+  for _, s in ipairs{-1, 1} do
+    local x0, x1 = s < 0 and -0.095 or 0.022, s < 0 and -0.022 or 0.095
+    local function v(name, y0, y1, mat, a, b) box(name, a or x0, y0, ZB, b or x1, y1, ZT, mat) end
+    v("inner pane 8 mm", 0.221, 0.229, M.glass)
+    v("outer pane 10 mm", 0.245, 0.255, M.glass)
+    -- unit edge inside the glazing rebate
+    local function e(name, a, y0, b, y1, mat)
+      local p, q = s * (0.022 + a * 0.001), s * (0.022 + b * 0.001)
+      box(name, math.min(p, q), y0 * 0.001, ZB, math.max(p, q), y1 * 0.001, ZT, mat)
+    end
+    e("secondary sealant", 0, 229, 6, 245, M.sealant)
+    e("primary butyl seal", 6, 229, 15, 230.5, M.butyl)
+    e("primary butyl seal", 6, 243.5, 15, 245, M.butyl)
+    e("spacer bar", 6, 230.5, 7.2, 243.5, M.spacer)
+    e("spacer bar", 7.2, 230.5, 14, 231.7, M.spacer)
+    e("spacer bar", 7.2, 242.3, 14, 243.5, M.spacer)
+    e("spacer bar", 14, 230.5, 15.2, 236, M.spacer)
+    e("spacer bar", 14, 238, 15.2, 243.5, M.spacer)
+    e("desiccant", 7.2, 231.7, 12.5, 242.3, M.desiccant)
+  end
 end
 
 -- ---- typical floor as BIM elements, for the drawing ----
@@ -809,6 +1037,7 @@ local function plan()
 end
 
 if view == "joint" then joint()
+elseif view == "sample" then sample()
 elseif view == "site" then site()
 elseif view == "plan" then plan()
 else tower() end
