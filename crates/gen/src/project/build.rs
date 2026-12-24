@@ -1852,6 +1852,15 @@ pub(super) fn build_bar_ends(spec: &ProjectSpec, ends: usize) -> Result<GProject
     bar(spec, true, ends)
 }
 
+/// A bar with both end stairs whether or not its own occupants need them: a wing whose joined
+/// floor does.
+pub(super) fn build_bar_far(spec: &ProjectSpec) -> Result<GProject, GenError> {
+    let plan = if spec.hall_depth.is_some() { PlanKind::Deep } else { PlanKind::Core };
+    let mut p = build_plan(spec, plan, false, 2)?;
+    super::hvac::ventilate(spec, &mut p)?;
+    Ok(p)
+}
+
 /// A dry bar with its core stair alone, for a stepped block whose parts share that stair.
 pub(super) fn build_bar_one_stair(spec: &ProjectSpec) -> Result<GProject, GenError> {
     bar(spec, false, 0)

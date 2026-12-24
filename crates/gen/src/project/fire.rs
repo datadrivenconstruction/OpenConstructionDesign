@@ -420,6 +420,41 @@ pub(super) fn stairs_short(spec: &ProjectSpec, p: &GProject) -> bool {
     })
 }
 
+/// Our own assumption, not a value of any standard: stairs whose centres are closer than this
+/// can be lost together, so they count as one way out.
+const ONE_WAY_OUT_WITHIN: f64 = 10.0;
+
+/// Whether an upper storey of joined wings that needs two exits has a corridor end past
+/// `egress.dead_end`, or a room past `egress.max_travel` or shut in once any stairs standing
+/// together are lost.
+pub(super) fn wings_short(spec: &ProjectSpec, p: &GProject) -> bool {
+    let travel = spec.rules.get("egress.max_travel");
+    let dead = spec.rules.get("egress.dead_end");
+    measure(spec, p).iter().zip(&p.storeys).enumerate().skip(1).any(|(k, (f, st))| {
+        if f.need < 2 {
+            return false;
+        }
+        let mid = |i: usize| bbox(&st.layout.rooms[i].polygon);
+        let stairs: Vec<usize> = (0..st.rooms.len()).filter(|&i| st.rooms[i].kind == RoomKind::Stair).collect();
+        let near = |i: usize, j: usize| {
+            let (a, b) = (mid(i), mid(j));
+            dist(((a.0.0 + a.1.0) / 2.0, (a.0.1 + a.1.1) / 2.0), ((b.0.0 + b.1.0) / 2.0, (b.0.1 + b.1.1) / 2.0))
+                < ONE_WAY_OUT_WITHIN
+        };
+        f.dead_end > dead + ON
+            || stairs.iter().any(|&g| {
+                let mut lost = st.clone();
+                for &i in stairs.iter().filter(|&&i| near(g, i)) {
+                    lost.rooms[i].kind = RoomKind::Technical;
+                }
+                let way = nav::exit_distances(&lost, k);
+                way.iter().zip(&st.rooms).any(|(d, m)| {
+                    !matches!(m.kind, RoomKind::Stair | RoomKind::Lift) && d.is_none_or(|t| t > travel + ON)
+                })
+            })
+    })
+}
+
 /// Flight width the storey's occupants need, when the stairs below fall short of it.
 fn stair_short(spec: &ProjectSpec, f: &StoreyFire) -> Option<f64> {
     let need = f64::from(f.people) * spec.rules.get("egress.stair_per_person");

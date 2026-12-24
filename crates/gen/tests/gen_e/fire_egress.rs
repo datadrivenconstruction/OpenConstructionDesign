@@ -103,26 +103,30 @@ fn shut_in(st: &PStorey, k: usize) -> Vec<String> {
 fn every_wing_keeps_a_way_out_when_stairs_standing_together_are_lost() {
     let data = |s: &str| -> J { serde_json::from_str(s).unwrap() };
     let form = |t: &str, floors: u32, massing: &str| json!({"typology": t, "floors": floors, "design": {"massing": massing}});
-    // the last value: the longest way with a group lost stays within the travel limit
     let cases = [
-        ("office_l", json!({"typology": "office", "floors": 4, "design": {"massing": "l", "facade": "fins"}}), true),
-        ("office_u", form("office", 4, "u"), true),
-        ("office_court", form("office", 3, "courtyard"), true),
-        ("data_school", data(include_str!("../data/school.json")), true),
-        ("school_l", form("school", 3, "l"), true),
-        ("school_u", form("school", 3, "u"), true),
-        ("data_block", data(include_str!("../data/apartment_block.json")), true),
-        // one stair a wing far from the other: a way stays, a long one
-        ("data_hotel", data(include_str!("../data/hotel.json")), false),
-        ("hotel_l", form("hotel", 5, "l"), false),
+        ("office_l", json!({"typology": "office", "floors": 4, "design": {"massing": "l", "facade": "fins"}})),
+        ("office_u", form("office", 4, "u")),
+        ("office_court", form("office", 3, "courtyard")),
+        ("data_school", data(include_str!("../data/school.json"))),
+        ("school_l", form("school", 3, "l")),
+        ("school_u", form("school", 3, "u")),
+        ("data_block", data(include_str!("../data/apartment_block.json"))),
+        ("data_hotel", data(include_str!("../data/hotel.json"))),
+        ("hotel_l", form("hotel", 5, "l")),
     ];
-    for (name, brief, short) in cases {
+    for (name, brief) in cases {
         let (s, p) = built(brief);
         assert!(p.copies >= 2, "{name}: {} wing(s)", p.copies);
         let dead = fire::measure(&s, &p)[0].dead_end;
         assert!(dead <= s.rules.get("egress.dead_end") + 1e-6, "{name}: dead end of {dead:.1} m on the ground");
+        let limit = s.rules.get("egress.max_travel");
+        for (k, f) in fire::measure(&s, &p).iter().enumerate() {
+            assert!(f.dead_end <= s.rules.get("egress.dead_end") + 1e-6, "{name}, storey {k}: dead end of {:.1} m", f.dead_end);
+        }
         for (k, st) in p.storeys.iter().enumerate() {
             assert_eq!(shut_in(st, k), Vec::<String>::new(), "{name}, storey {k}: no way out");
+            let far = nav::exit_distances(st, k).iter().flatten().fold(0.0_f64, |a, &b| a.max(b));
+            assert!(far <= limit, "{name}, storey {k}: {far:.1} m");
             if k == 0 {
                 continue;
             }
@@ -142,9 +146,7 @@ fn every_wing_keeps_a_way_out_when_stairs_standing_together_are_lost() {
                     .collect();
                 assert!(cut.is_empty(), "{name}, storey {k}: without the stairs of {g:?}, shut in: {cut:?}");
                 let far = way.iter().flatten().fold(0.0_f64, |a, &b| a.max(b));
-                if short {
-                    assert!(far <= s.rules.get("egress.max_travel"), "{name}, storey {k}: {far:.1} m without {g:?}");
-                }
+                assert!(far <= limit, "{name}, storey {k}: {far:.1} m without {g:?}");
             }
         }
     }
