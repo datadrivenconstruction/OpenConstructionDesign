@@ -69,11 +69,29 @@ class Verdict(unittest.TestCase):
         self.assertEqual(len(sg.selftest_faults(plain, late, plain)), 2)
         self.assertEqual(len(sg.selftest_faults(held, late, held)), 1)
 
+    def test_the_longest_frame_is_only_reported_while_its_release_spread_is_wide(self):
+        name = "browser longest frame ms"
+        text, red, unsure, _ = sg.table({name: row([10, 10, 13, 8, 12], [30] * 5)})
+        self.assertEqual((red, unsure), ([], []))
+        self.assertIn("report only", text)
+        self.assertEqual(sg.table({name: row([10, 10, 11.4, 10, 10.1], [30] * 5)})[1], [name])
+        self.assertEqual(sg.table({name: row([10, 11.3], [10] * 5)})[2], [])
+
+    def test_without_input_a_release_that_never_completes_is_no_bar_and_one_that_does_is(self):
+        name = sg.IDLE_ROWS[0][0]
+        never = ["base run 1: the 3D picture was not complete without input (13 chunks queued)"]
+        rows = sg.named({"idle": row([None] * 5, [15] * 5)}, sg.IDLE_ROWS, never)
+        self.assertIn("ok (the release never completes)", sg.table(rows)[0])
+        rows = sg.named({}, sg.IDLE_ROWS, never)
+        self.assertEqual(sg.table(rows)[2], [name])
+        rows = sg.named({"idle": row([15] * 5, [None] * 5)}, sg.IDLE_ROWS, ["cand run 1: was not complete"])
+        self.assertEqual(sg.table(rows)[1], [name])
+
     def test_without_release_values_a_row_is_neither_red_nor_green_and_says_why(self):
         for r in (row([None] * 5, [None] * 5), row([None] * 5, [10] * 5)):
             self.assertTrue(sg.judge(r)[0].startswith("not conclusive"), r)
         text, red, unsure, broken = sg.table(sg.named({}, sg.WEB_ROWS, ["cand run 1: Timeout"]))
-        self.assertEqual((red, len(unsure), broken), ([], 2, ["browser complete 3D picture s"]))
+        self.assertEqual((red, len(unsure), broken), ([], 1, ["browser complete 3D picture s"]))
         self.assertIn("cand run 1: Timeout", text)
 
     def test_a_build_log_gives_the_rows_their_reason_and_equal_builds_stop(self):

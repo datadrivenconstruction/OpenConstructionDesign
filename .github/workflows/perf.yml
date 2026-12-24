@@ -361,11 +361,15 @@ jobs:
           retention-days: 3
 
   speed-web:
-    name: speed against the release (browser)
+    name: speed against the release (browser, ${{ matrix.mode }})
     needs: [speed-plan, speed-web-build]
     if: ${{ !cancelled() && needs.speed-plan.outputs.due == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [web, web-idle]
     steps:
       - uses: actions/checkout@v4
       - name: the release and the candidate
@@ -389,8 +393,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: speed-cache/times
-          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-${{ github.run_id }}
-          restore-keys: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-
+          key: speed-times-${{ matrix.mode }}-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-${{ github.run_id }}
+          restore-keys: speed-times-${{ matrix.mode }}-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-
       - name: the two bundles are different programs
         run: |
           cp in/speed-bundle-*/build-*.log . 2>/dev/null || true
@@ -404,15 +408,16 @@ jobs:
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
           python3 -u tools/speed_gate.py web --base in/speed-bundle-base/bundle --cand in/speed-bundle-cand/bundle \
-            --harness ../speed-cand/tools/web --cache speed-cache/times --out speed-web.json
+            --harness ../speed-cand/tools/web --cache speed-cache/times --out speed-${{ matrix.mode }}.json ${{ matrix.mode == 'web-idle' && '--idle' || '' }}
       - name: keep the release's times of this machine
         if: ${{ !cancelled() && hashFiles('speed-cache/times/**') != '' }}
         uses: actions/cache/save@v4
         with:
           path: speed-cache/times
-          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-${{ github.run_id }}
+          key: speed-times-${{ matrix.mode }}-${{ needs.speed-plan.outputs.base }}-${{ hashFiles('tools/speed_gate.py', 'tools/web/ab_patch.py') }}-${{ github.run_id }}
       - name: has this gate passed its self-test
         id: selftest
+        if: ${{ matrix.mode == 'web' }}
         uses: actions/cache/restore@v4
         with:
           path: speed-selftest
@@ -420,7 +425,7 @@ jobs:
           lookup-only: true
       - name: self-test of the detector (a known delay; a queue that never drains)
         id: proof
-        if: ${{ steps.selftest.outputs.cache-hit != 'true' }}
+        if: ${{ matrix.mode == 'web' && steps.selftest.outputs.cache-hit != 'true' }}
         run: |
           python3 -u tools/speed_gate.py selftest --base in/speed-bundle-base/bundle --harness ../speed-cand/tools/web
           date > speed-selftest
@@ -432,16 +437,16 @@ jobs:
       - name: a result file on every exit
         if: always()
         run: |
-          [ -f speed-web.json ] || python3 tools/speed_gate.py fail web build-cand.log --out speed-web.json
+          [ -f speed-${{ matrix.mode }}.json ] || python3 tools/speed_gate.py fail ${{ matrix.mode }} build-cand.log --out speed-${{ matrix.mode }}.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: speed-rows-web
-          path: speed-web.json
+          name: speed-rows-${{ matrix.mode }}
+          path: speed-${{ matrix.mode }}.json
           retention-days: 7
 
-  speed-native:
-    name: speed against the release (${{ matrix.part }})
+  speed-native-build:
+    name: speed against the release (${{ matrix.part }} program, ${{ matrix.side }})
     needs: speed-plan
     if: ${{ needs.speed-plan.outputs.due == 'true' }}
     runs-on: ubuntu-latest
@@ -452,6 +457,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [tower, open]
+        side: [base, cand]
     steps:
       - uses: actions/checkout@v4
       - name: the release and the candidate
@@ -476,60 +482,95 @@ jobs:
         run: |
           echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+      - name: the release's test program of an earlier night
+        id: kept
+        if: ${{ matrix.side == 'base' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-cache/bin
+          key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
+      - name: the test program
+        continue-on-error: true
+        env:
+          PART: ${{ matrix.part }}
+          SIDE: ${{ matrix.side }}
+        run: |
+          mkdir -p out speed-cache/bin
+          if [ -x "speed-cache/bin/$PART" ]; then cp "speed-cache/bin/$PART" out/; exit 0; fi
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+          python3 tools/speed_gate.py patch "../speed-$SIDE"
+          if [ "$PART" = tower ]; then args="-p ddc-app --test e2e_ai_project"; else args="--release -p ddc-io --lib"; fi
+          build() {
+            (export CARGO_TARGET_DIR="$PWD/target-$SIDE"; cd "../speed-$SIDE" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
+            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "out/$PART"
+          }
+          build 2> >(tee "out/build-$SIDE-$PART.log" >&2)
+          if [ "$SIDE" = base ]; then cp "out/$PART" speed-cache/bin/; fi
+      - name: keep the release's test program
+        if: ${{ always() && matrix.side == 'base' && steps.kept.outputs.cache-hit != 'true' && hashFiles('speed-cache/bin/**') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: speed-cache/bin
+          key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-bin-${{ matrix.part }}-${{ matrix.side }}
+          path: out
+          retention-days: 3
+
+  speed-native:
+    name: speed against the release (${{ matrix.part }})
+    needs: [speed-plan, speed-native-build]
+    if: ${{ !cancelled() && needs.speed-plan.outputs.due == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tower, open]
+    steps:
+      - uses: actions/checkout@v4
+      - name: the release and the candidate
+        env:
+          BASE_SHA: ${{ needs.speed-plan.outputs.base }}
+          CAND_SHA: ${{ needs.speed-plan.outputs.cand }}
+        run: |
+          for side in "base $BASE_SHA" "cand $CAND_SHA"; do
+            set -- $side
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "../speed-$1" "$2"
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: the release's times of earlier runs
         uses: actions/cache/restore@v4
         with:
           path: speed-cache/times
           key: speed-times-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}-${{ github.run_id }}
           restore-keys: speed-times-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}-
-      - name: the release's test program of an earlier night
-        uses: actions/cache/restore@v4
-        with:
-          path: speed-cache/bin
-          key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
-      - name: the release's test program
+      - uses: actions/download-artifact@v4
         continue-on-error: true
+        with:
+          name: speed-bin-${{ matrix.part }}-base
+          path: in/base
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: speed-bin-${{ matrix.part }}-cand
+          path: in/cand
+      - name: the two programs, and what running them needs
         env:
           PART: ${{ matrix.part }}
-          SIDE: base
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
-          python3 tools/speed_gate.py patch ../speed-base
-          python3 tools/speed_gate.py patch ../speed-cand
-          if [ "$PART" = tower ]; then args="-p ddc-app --test e2e_ai_project"; else args="--release -p ddc-io --lib"; fi
-          keep() {
-            (export CARGO_TARGET_DIR="$PWD/target-$SIDE"; cd "../speed-$SIDE" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
-            mkdir -p "speed-bin/$SIDE" &&
-            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$SIDE/$PART"
-          }
-          if [ -x "speed-cache/bin/$PART" ]; then
-            mkdir -p speed-bin && cp -r speed-cache/bin speed-bin/base
-          else
-            keep 2> >(tee "build-base-$PART.log" >&2)
-            rm -rf target-base  # the program is copied out; the runner's disk holds one side at a time
-            mkdir -p speed-cache && cp -r speed-bin/base speed-cache/bin
-          fi
-      # before the candidate is built: a timeout there must not lose the release's program
-      - name: keep the release's test program
-        if: ${{ always() && hashFiles('speed-cache/bin/**') != '' }}
-        uses: actions/cache/save@v4
-        with:
-          path: speed-cache/bin
-          key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
-      - name: the candidate's test program
-        continue-on-error: true
-        env:
-          PART: ${{ matrix.part }}
-          SIDE: cand
-        run: |
-          if [ "$PART" = tower ]; then args="-p ddc-app --test e2e_ai_project"; else args="--release -p ddc-io --lib"; fi
-          keep() {
-            (export CARGO_TARGET_DIR="$PWD/target-$SIDE"; cd "../speed-$SIDE" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
-            mkdir -p "speed-bin/$SIDE" &&
-            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$SIDE/$PART"
-          }
-          keep 2> >(tee "build-cand-$PART.log" >&2)
+          for side in base cand; do
+            cp in/$side/build-*.log . 2>/dev/null || true
+            if [ -f "in/$side/$PART" ]; then mkdir -p speed-bin/$side && cp "in/$side/$PART" speed-bin/$side/ && chmod +x "speed-bin/$side/$PART"; fi
+          done
       - name: the two test programs are different
         env:
           PART: ${{ matrix.part }}
@@ -574,7 +615,7 @@ jobs:
           merge-multiple: true
       - name: one table
         run: |
-          python3 tools/speed_gate.py table rows/speed-web.json rows/speed-tower.json rows/speed-open.json --summary "$GITHUB_STEP_SUMMARY"
+          python3 tools/speed_gate.py table rows/speed-web.json rows/speed-web-idle.json rows/speed-tower.json rows/speed-open.json --summary "$GITHUB_STEP_SUMMARY"
       - name: main is measured
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
         run: date > speed-done

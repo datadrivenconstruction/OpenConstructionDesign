@@ -2,18 +2,21 @@
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Speed of a candidate against the last release, measured in turns on one machine (perf.yml).
 
-  speed_gate.py web    --base BUNDLE --cand BUNDLE --harness CAND/tools/web --cache DIR --out FILE
+  speed_gate.py web    --base BUNDLE --cand BUNDLE --harness CAND/tools/web --cache DIR --out FILE [--idle]
+  speed_gate.py selftest --base BUNDLE --harness CAND/tools/web
   speed_gate.py native --only tower|open --base-bin DIR --cand-bin DIR --base-tree DIR --cand-tree DIR --cache DIR --out FILE
   speed_gate.py patch  TREE                  (prints the time of every AI turn of the tower test)
-  speed_gate.py fail   web|tower|open LOG --out FILE   (rows of a job that could not build)
+  speed_gate.py fail   web|web-idle|tower|open LOG --out FILE   (rows of a job that could not build)
   speed_gate.py same   BASE CAND             (exit 1 when two build results have equal sha256)
-  speed_gate.py table  WEB TOWER OPEN [--summary F]    (exit 1 when a row is red)
+  speed_gate.py table  WEB WEB-IDLE TOWER OPEN [--summary F]    (exit 1 when a row is red)
 
 A row is red when the candidate's median is more than 15 % over the release's, or when the release
 has values and the candidate has none in most runs. Without release values, when the machine itself
 failed, or with a release spread over 10 %, it is not conclusive. The reason is printed either way.
 The release is known to complete its 3D picture: without that value the measurement is broken, and
-the table fails for it in words of its own.
+the table fails for it in words of its own. The longest frame is noisy: it gives a verdict only when
+its release spread is under 15 %, and is only reported otherwise. --idle gives no input after Ctrl+3:
+a release that never completes then has no time, and a candidate that does is no worse than it.
 """
 import argparse
 import hashlib
@@ -38,7 +41,10 @@ OPEN = "open_time_of_big_files_per_stage_within_budget"
 TOWER_ROWS = [("AI call: tower 40 to 41 floors s", "tower")]
 MUST_HAVE_RELEASE = {"browser complete 3D picture s"}
 OPEN_ROWS = [("open a 100k-element IFC s", "open"), ("save that project s", "save")]
-GROUPS = {"web": WEB_ROWS, "tower": TOWER_ROWS, "open": OPEN_ROWS}
+IDLE_ROWS = [("browser complete 3D picture without input s", "idle")]
+# rows with a verdict only when the release spread is within this
+REPORT_ONLY = {"browser longest frame ms": 0.15}
+GROUPS = {"web": WEB_ROWS, "web-idle": IDLE_ROWS, "tower": TOWER_ROWS, "open": OPEN_ROWS}
 
 
 def spread(values):
@@ -49,7 +55,7 @@ def spread(values):
     return (s[-1] - s[0]) / statistics.median(values) if len(s) > 1 else 1.0
 
 
-def judge(row):
+def judge(row, limit=SPREAD):
     """{base, cached, cand, machine} -> (status, base median, candidate median, base spread)."""
     base, cached = [v for v in row["base"] if v is not None], row.get("cached") or []
     cand = [v for v in row["cand"] if v is not None]
@@ -65,7 +71,7 @@ def judge(row):
     if most_lost:
         return "RED (no candidate value)", b, c, spread(base)
     s = spread(base)
-    if s > SPREAD:
+    if s > limit:
         return "not conclusive", b, c, s
     return ("RED" if c / b - 1 > LIMIT else "ok"), b, c, s
 
@@ -74,7 +80,12 @@ def table(rows):
     out = ["| row | release | candidate | change | release spread | verdict |", "|---|---|---|---|---|---|"]
     red, unsure, broken, why = [], [], [], []
     for name, row in rows.items():
-        status, b, c, s = judge(row)
+        status, b, c, s = judge(row, REPORT_ONLY.get(name, SPREAD))
+        if name in REPORT_ONLY and (s is None or status.startswith("not conclusive")):
+            status = "report only"
+        if name == IDLE_ROWS[0][0] and b is None and row.get("release_never"):
+            status = ("ok (the release never completes)" if c is not None
+                      else "not conclusive (neither completes without input)")
         if name in MUST_HAVE_RELEASE and status.startswith("not conclusive (no release"):
             status = "MEASUREMENT BROKEN (no release value)"
         num = lambda v: "-" if v is None else f"{v:.2f}"
@@ -85,7 +96,7 @@ def table(rows):
             broken.append(name)
         elif status.startswith("RED"):
             red.append(name)
-        elif status.startswith("not"):
+        elif status.startswith("not conclusive"):
             unsure.append(name)
         if row.get("error"):
             why.append(f"- {name}: {row['error']}")
@@ -144,6 +155,7 @@ def named(rows, names, errors=()):
             row["error"] = "; ".join(list(errors)[-2:]) or "no value in the output"
             row["machine"] = any(machine_fault(e) or (e.startswith("base") and re.search(MEMORY, e, re.I))
                                  for e in errors)
+        row["release_never"] = any(e.startswith("base") and "was not complete" in e for e in errors)
         out[title] = row
     return out
 
@@ -196,6 +208,7 @@ COUNT = r"""(() => {
 STATE = "({ q: window.__q, done: window.__done, tris: window.__tris })"
 GIVE_UP = 150  # seconds after Ctrl+3; the release takes about 50 s of them
 STALL_S = 10  # the self-test's known delay
+STILL_S = 30  # without input: no new report and no new frame for this long is the end
 
 
 def finished(s, start):
@@ -211,10 +224,10 @@ def finished(s, start):
     return (None if first is None else first - start), (None if last is None else last - start)
 
 
-def first_3d(play, et, bundle, stall=0, hold=0):
+def first_3d(play, et, bundle, stall=0, hold=0, hand=True):
     """Ctrl+3 and a 1 px pointer move every 250 ms: first model picture, longest frame, complete picture.
 
-    Without input the release never completes, so it would have no value to compare with."""
+    With hand=False no input at all, and the complete picture only."""
     browser = play.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                          "--ignore-gpu-blocklist"])
     try:
@@ -230,17 +243,27 @@ def first_3d(play, et, bundle, stall=0, hold=0):
         # one evaluate: a frame between two would spend the delay before the start
         start = p.ev(f"(window.__arm({stall * 1000}, {hold}), performance.now())")
         t0, moves, reached = time.time(), 0, None
+        seen, since = None, t0
         p.key("Control+3")
         while True:
             p.g.wait_for_timeout(250)
-            moves += 1
-            p.g.mouse.move(600 + moves % 2, 500)
+            if hand:
+                moves += 1
+                p.g.mouse.move(600 + moves % 2, 500)
             s = p.ev(STATE)
             first, complete = finished(s, start)
             # a queue may be empty between two batches: what still holds 3 s later is the end
             reached = None if complete is None else reached or time.time()
-            if (reached and time.time() - reached > 3) or time.time() - t0 > GIVE_UP:
+            if seen != (len(s["q"]), len(s["done"])):
+                seen, since = (len(s["q"]), len(s["done"])), time.time()
+            still = not hand and not reached and time.time() - since > STILL_S
+            if (reached and time.time() - reached > 3) or still or time.time() - t0 > GIVE_UP:
                 break
+        if not hand:
+            if complete is not None:
+                return {"idle": complete / 1000}
+            left = s["q"][-1][2] if s["q"] else "?"
+            return {"error": f"the 3D picture was not complete without input ({left} chunks queued)"}
         got = {"gap": p.ev("Math.max(0, ...window.__gaps.filter(g => window.__drawn[g[1]]).map(g => g[0]))")}
         if first is not None:
             got["first"] = first / 1000
@@ -316,17 +339,18 @@ def web(a):
     from playwright.sync_api import sync_playwright
 
     sides = {"base": pathlib.Path(a.base).resolve(), "cand": pathlib.Path(a.cand).resolve()}
+    kind = "web-idle" if a.idle else "web"
     with sync_playwright() as play:
         def measure(bundle):
             if not (bundle / "manifest.json").exists():
                 return {"error": not_built(f"build-{'base' if bundle == sides['base'] else 'cand'}.log")}
             try:
-                return first_3d(play, et, bundle)
+                return first_3d(play, et, bundle, hand=not a.idle)
             except Exception as e:  # the row says why it has no value; the table is still written
                 return {"error": f"{type(e).__name__}: {str(e).strip()[:300]}"}
 
-        rows, errors = turns(sides, measure, a.cache, "web")
-        return named(rows, WEB_ROWS, errors)
+        rows, errors = turns(sides, measure, a.cache, kind)
+        return named(rows, GROUPS[kind], errors)
 
 
 def patch(tree):
@@ -416,6 +440,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["web", "selftest", "native", "patch", "fail", "same", "table"])
     ap.add_argument("files", nargs="*")
+    ap.add_argument("--idle", action="store_true")
     for name in ("only", "base", "cand", "harness", "cache", "out", "base-bin", "cand-bin", "base-tree", "cand-tree",
                  "summary"):
         ap.add_argument(f"--{name}")
