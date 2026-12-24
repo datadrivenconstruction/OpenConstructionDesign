@@ -1,6 +1,8 @@
 # an arched window from a family void and an arched entrance beam
 size 1200x850
 ai-demo file:tests/shots/arch/house.json
+frames 30
+shot card.png
 ai-apply
 run ai.panel
 fold right=0,left=0
