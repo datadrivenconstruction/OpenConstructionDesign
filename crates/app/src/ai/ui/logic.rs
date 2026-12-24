@@ -464,6 +464,11 @@ pub fn sorted_issues(issues: &[PlanIssue]) -> Vec<&PlanIssue> {
     v
 }
 
+/// A warning that goes behind the card's notes line. A run left not connected stays in view.
+pub fn folds(issue: &PlanIssue) -> bool {
+    issue.level == IssueLevel::Warn && !issue.text_key.starts_with("ai.issue.torn")
+}
+
 /// Whether the card offers the large-plan confirm: the size cap is the only thing in the way
 /// (either gate), or the confirm is already on and the person may take it back.
 pub fn allow_large_offer(
