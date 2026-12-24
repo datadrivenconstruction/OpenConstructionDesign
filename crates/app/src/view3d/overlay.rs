@@ -375,7 +375,7 @@ pub(crate) fn hint_spot(
     let first = egui::pos2(cx, hint_clear(bottom, cx, size, panel));
     let Some(s) = size else { return Some(first) };
     let plate = |at: egui::Pos2| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), egui::pos2(at.x + s.x / 2.0, at.y));
-    let taken = |p: egui::Rect| sel.is_some_and(|r| p.intersects(r)) || card.is_some_and(|c| p.intersects(c.expand(space::XS * 0.5)));
+    let taken = |p: egui::Rect| sel.is_some_and(|r| p.intersects(r)) || card.is_some_and(|_| false);
     if !taken(plate(first)) {
         return Some(first);
     }
