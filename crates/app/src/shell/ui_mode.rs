@@ -178,6 +178,11 @@ pub fn ctxbar_anchor_h(sel: Option<Rect>, bounds: Rect, h: f32) -> (egui::Pos2, 
         (pos2(x, above.min(bounds.bottom())), Align2::CENTER_BOTTOM)
     } else if below + h <= bounds.bottom() {
         (pos2(x, below), Align2::CENTER_TOP)
+    } else if s.top() - h >= bounds.top() {
+        // no room for the gap: flush to the edge still leaves the selection free
+        (pos2(x, bounds.top()), Align2::CENTER_TOP)
+    } else if s.bottom() + h <= bounds.bottom() {
+        (pos2(x, bounds.bottom()), Align2::CENTER_BOTTOM)
     } else {
         // the box fills the view: the top edge, over it
         (pos2(x, bounds.top()), Align2::CENTER_TOP)
@@ -614,6 +619,12 @@ impl EditorApp {
         // the bar's height of the last pass: a two-row bar needs more room above the selection
         let h_key = bar_id.with("h");
         let h = ctx.data(|d| d.get_temp::<f32>(h_key)).unwrap_or(k::CTXBAR_H);
+        // the margin to the canvas edge gives way before the bar lies on the selection
+        let clear = |b: Rect| sel.is_none_or(|s| s.top() - h >= b.top() || s.bottom() + h <= b.bottom());
+        let tight = bounds.expand2(vec2(0.0, k::EDGE - 2.0));
+        if !clear(bounds) && clear(tight) {
+            bounds = tight;
+        }
         let bp = super::bar_place::BarPrefs::parse(&self.prefs.ctx_bar);
         let (at, pivot) = match bp.pin {
             Some(p) => super::bar_place::pinned(bounds, p),

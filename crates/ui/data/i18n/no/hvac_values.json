@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Lest i kilden",
  "hvac_values.status.user": "Skrevet inn i dette prosjektet",
  "hvac_values.symbols": "Symbolene på tegningene er programmets egne.",
- "hvac_values.title": "Dimensjonerende verdier"
+ "hvac_values.title": "Dimensjonerende verdier",
+ "hvac_values.not_verified_note": "Ikke verifisert mot den offisielle kilden. Kontroller lokale forskrifter."
 }

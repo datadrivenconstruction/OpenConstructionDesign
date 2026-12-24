@@ -24,6 +24,7 @@
  "measure.keep": "Lánc megtartása",
  "measure.copied": "Másolva: {value}",
  "measure.hint.3d": "Kattintson a méréshez · Q lenyomva: gyors érték · Tab: következő tárgyraszter · Del: törlés · Esc: mégse",
+ "measure.hint.next": "Kattintson a következő pontra vagy lapra · Esc: kijelölés elvetése",
  "measure.point": "A pont koordinátái",
  "measure.radius": "Sugár és átmérő",
  "measure.level_zero": "a nulla szint felett",
@@ -32,6 +33,7 @@
  "measure.no_volume": "A test nem zár körül térfogatot",
  "measure.overlap": "az átfedő részek kétszer is számíthatnak",
  "measure.zoom": "Ráközelítés",
+ "measure.zoom_elsewhere": "Nyissa meg azt a nézetet, amelyben a mérés készült",
  "measure.copy_table": "Másolás táblázatként",
  "measure.list_empty": "Még nincs mentett mérés"
 }

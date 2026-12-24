@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "{what}で停止しました。未実行: {left}。",
+ "ai.stopped.person": "あなたが停止しました。未実行: {left}。",
+ "ai.stopped.calls": "次の呼び出しは実行されていません: {calls}",
+ "ai.stopped.rest": "依頼の残り（完了していません）",
+ "ai.cost.chat_total": "チャット全体: {n} トークン",
+ "ai.cost.price_date": "価格の日付: {date}",
+ "ai.cost.estimated": "サーバーが使用量を返さなかったため、トークンは文字量から数え、価格は表示しません。",
+  "ai.cost.no_price": "価格なし",
+  "ai.cost.price_old": "この価格は90日以上前のものです。プロバイダーで確認してください。",
+  "ai.settings.price_date": "価格の確認日",
+  "ai.settings.price_date_bad": "日付は YYYY-MM-DD の形式で入力してください。",
+  "ai.settings.limits_unknown": "各リクエストの前に、送信する本文からサイズを見積もり、回答は残りの範囲に抑えます。事前に分からないもの：プロバイダーのトークンの数え方、キャッシュ割引、その他の料金。そのため上限をわずかに超えることがあります。最初のリクエストは、本文だけでトークン上限を超えていても送信します。価格がなければ金額の上限は何も止めません。価格のない第二のモデルは、上限には主モデルの価格で数えます。"
+}

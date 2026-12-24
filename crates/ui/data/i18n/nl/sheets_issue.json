@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Rijen niet getoond: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": rijen niet getoond: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": tekst in rijen afgekapt: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": het bladkader snijdt de tekening af op 1:{scale} op {paper}. Past in het kader bij: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": het bladkader snijdt de tekening af op 1:{scale} op {paper}. Geen van de genoemde schalen of papierformaten kan het bevatten",
+ "sheets.paper.warn_off_stamp": "\"{title}\": het titelblok dekt het af bij 1:{scale} op {paper}. Past in het kader bij: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": het titelblok dekt het af bij 1:{scale} op {paper}. Geen van de genoemde schalen of papierformaten kan het bevatten",
  "sheets.paper.warn_heavy": "\"{title}\": model te groot voor één aanzicht; objecten die ontbreken of niet verbergen wat erachter ligt: {n}",
  "sheets.paper.warn_revisions": "Oudere revisies niet getoond: {n}",
  "sheets.print.hint": "Velden: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · gestopt",
  "sheets.print.failed": "Mislukt: {n}",
  "sheets.print.warnings": "Paste niet: {n}",
+ "sheets.print.unfilled": "Leeg gebleven: {n}",
  "sheets.print.overwrite": "Bestanden die worden vervangen: {n}",
  "sheets.print.replace": "Vervangen",
  "sheets.print.saved_as": "Het bestand is in gebruik, opgeslagen als {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Hoofdingenieur",
  "sheets.std.gost.doc_no": "Doc.nr.",
  "sheets.std.iso.document_type": "Documenttype",
+ "sheets.std.iso.project": "Project",
+ "sheets.std.iso.checker": "Gecontroleerd door",
+ "sheets.std.iso.format": "Papierformaat",
  "sheets.cloud.hint": "Revisiewolk: klik punten rond de wijziging boven een aanzicht, Enter plaatst hem, Esc annuleert",
  "sheets.cloud.few": "Een wolk heeft minstens 3 punten nodig",
- "sheets.cloud.no_view": "Begin de wolk boven een aanzicht dat op het blad staat"
+ "sheets.cloud.no_view": "Begin de wolk boven een aanzicht dat op het blad staat",
+ "sheets.redline.few": "Deze markering heeft meer punten nodig",
+ "sheets.redline.hint": "Markering: klik punten aan op het blad, Enter of dubbelklik plaatst haar, Esc annuleert",
+ "sheets.redline.need_text": "Typ eerst de tekst van de markering in het venster met issues"
 }

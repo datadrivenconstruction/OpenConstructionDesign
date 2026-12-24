@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Meg nem jelenített sorok: {n}",
  "sheets.paper.warn_hidden": "„{title}”: meg nem jelenített sorok: {n}",
  "sheets.paper.warn_clipped": "„{title}”: szöveg levágva a sorokban: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": a lap kerete levágja 1:{scale} méretarányban {paper} lapon. Elfér a keretben: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": a lap kerete levágja 1:{scale} méretarányban {paper} lapon. A felsorolt méretarányok és papírméretek egyikébe sem fér be",
+ "sheets.paper.warn_off_stamp": "\"{title}\": a feliratmező eltakarja 1:{scale} méretarányban, {paper} lapon. Elfér a keretben: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": a feliratmező eltakarja 1:{scale} méretarányban, {paper} lapon. A felsorolt méretarányok és papírméretek egyikébe sem fér be",
  "sheets.paper.warn_heavy": "„{title}”: a modell túl nagy egy nézethez; kihagyott vagy a mögöttük lévőt nem takaró objektumok: {n}",
  "sheets.paper.warn_revisions": "Nem látható régebbi módosítások: {n}",
  "sheets.print.hint": "Mezők: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · leállítva",
  "sheets.print.failed": "Sikertelen: {n}",
  "sheets.print.warnings": "Nem fért el: {n}",
+ "sheets.print.unfilled": "Üresen maradt: {n}",
  "sheets.print.overwrite": "Felülírandó fájlok: {n}",
  "sheets.print.replace": "Csere",
  "sheets.print.saved_as": "A fájl használatban van, mentve ide: {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Fő tervező",
  "sheets.std.gost.doc_no": "Dok. sz.",
  "sheets.std.iso.document_type": "Dokumentumtípus",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Ellenőrizte",
+ "sheets.std.iso.format": "Papír",
  "sheets.cloud.hint": "Revíziófelhő: kattintson pontokat a változás köré egy nézet fölött, Enter elhelyezi, Esc megszakítja",
  "sheets.cloud.few": "A felhőhöz legalább 3 pont kell",
- "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje"
+ "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje",
+ "sheets.redline.few": "Ehhez a jelöléshez több pont kell",
+ "sheets.redline.hint": "Jelölés: kattintson pontokat a lapon, Enter vagy dupla kattintás helyezi el, Esc megszakítja",
+ "sheets.redline.need_text": "Előbb írja be a jelölés szövegét a problémák ablakában"
 }

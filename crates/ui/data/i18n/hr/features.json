@@ -79,5 +79,9 @@
  "features.joint.revolute": "Rotacijski",
  "features.joint.slider": "Klizni",
  "features.joint.cylindrical": "Cilindrični",
- "features.joint.ball": "Kuglasti"
+ "features.joint.ball": "Kuglasti",
+ "features.arg.n": "Broj brida (0 = najdulji)",
+ "features.arg.r0": "Polumjer na početku",
+ "features.arg.r1": "Polumjer na kraju",
+ "features.kind.fillet_var": "Promjenjivo zaobljenje"
 }

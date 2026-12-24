@@ -188,7 +188,8 @@ fn a_typed_description_reaches_the_assistant_and_survives_a_missing_connection()
     // no connection: one line says so, one button connects
     let none = w.a.sh.cat.t("wstyle.ai.none");
     assert!(w.shapes_text().iter().any(|t| t.contains(&none)), "the missing connection is said");
-    let _ = w.button("wstyle.ai.connect");
+    let connect = "wstyle.ai.connect";
+    let _ = w.button(connect);
     w.key(Key::Enter);
     assert_eq!(w.a.work_style(), Some(Style::Ai));
     assert_eq!(crate::ai::ui::start_ai::last_request().as_deref(), Some(line), "the request is in the chat");
@@ -270,6 +271,9 @@ fn the_screen_fits_a_small_window_in_german_and_arabic() {
         let mut texts = 0;
         for s in &w.shapes {
             visit(s, &mut |t: &egui::epaint::TextShape| {
+                if t.galley.text().is_empty() {
+                    return; // draws nothing and has no bounds
+                }
                 texts += 1;
                 assert!(!t.galley.elided, "{lang:?}: a cut text {:?}", t.galley.text());
                 let r = t.visual_bounding_rect();
@@ -335,9 +339,11 @@ fn bar_item(w: &Win, salt: &str) -> Option<Rect> {
 fn the_status_bar_switches_the_way_with_the_pointer() {
     let mut w = Win::new("bar", (1024.0, 700.0), Lang::En);
     w.press("wstyle.bim");
+    w.a.ed.add_level("L2", 3.0).expect("a level");
+    // the edit changes the save label beside the switch: read its place after that
+    w.idle();
     let chip = bar_item(&w, "way").expect("the switch is on the status bar at 1024x700");
     assert!(Rect::from_min_size(Pos2::ZERO, w.size).contains_rect(chip), "{chip:?}");
-    w.a.ed.add_level("L2", 3.0).expect("a level");
     let depth = w.a.ed.undo_depth();
     w.click(chip.center());
     let ai = w.a.sh.cat.t("wstyle.ai");

@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "或图像文件（PNG、JPEG）",
  "mat_texture.tex.path_hint": "PNG 或 JPEG 图像的路径",
  "mat_texture.tex.browse": "浏览…",
+ "mat_texture.tex.normal_map": "凹凸贴图",
+ "mat_texture.tex.rough_map": "粗糙度贴图",
+ "mat_texture.tex.map_remove": "移除",
+ "mat_texture.tex.map_tip": "可选图片，铺贴方式与纹理相同",
  "mat_texture.tex.embed": "存入项目",
  "mat_texture.tex.embed_tip": "将图像保存在项目文件内，随项目一起移动",
  "mat_texture.tex.use_image": "使用图像",
  "mat_texture.tex.hint": "在“真实感”样式的均衡和最高质量下显示。尺寸单位为米，对所有图元相同。",
  "mat_texture.tex.bad_image": "不是可读取的 PNG 或 JPEG 图像（边长最大 8192 px）",
  "mat_texture.tex.too_big": "图像超过 4 MB：请使用文件路径或更小的图像",
- "mat_texture.tex.use_image_off": "请先输入图像文件的路径"
+ "mat_texture.tex.use_image_off": "请先输入图像文件的路径",
+ "mat_texture.tex.tone_map": "色调图片",
+ "mat_texture.tex.tone_size": "色调尺寸",
+ "mat_texture.tex.tone_tip": "叠加在纹理上的第二层颜色，重复尺寸最大 2000 米：用于大面积墙体的流痕和色调过渡。白色不改变颜色。"
 }

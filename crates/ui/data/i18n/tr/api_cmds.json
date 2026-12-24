@@ -101,5 +101,16 @@
  "api.cmd.restore_version": "Saklanan bir sürümü geri yükleme isteği",
  "api.cmd.plan_rooms": "Oda listesinden kat planları, sayılarıyla",
  "api.cmd.layout_services": "Tüm binanın tesisatını planla",
- "api.cmd.place_underlay": "Ekli bir resmi veya taranmış PDF sayfasını bilinen bir ölçekte planın altına yerleştir"
+ "api.cmd.place_underlay": "Ekli bir resmi veya taranmış PDF sayfasını bilinen bir ölçekte planın altına yerleştir",
+ "api.cmd.list_loads": "Elemanlardaki yükleri listele",
+ "api.cmd.export_pdf": "Paftaları dışa aktarma klasöründe bir PDF'ye yazdır",
+ "api.cmd.export_xlsx": "Bir .xlsx dosyası yaz: çalışma kitabı, maliyet tahmini veya çizelge",
+ "api.cmd.save_project": "Açık projeyi kaydet",
+ "api.cmd.list_clashes": "Çakışma testlerini ve gruplarını listele",
+ "api.cmd.review_clashes": "Çakışma durumu, sorumlusu ve yorumu",
+ "api.cmd.convert_coordinates": "Ulusal gridler ve yüksekliklerle koordinat sistemleri arasında konum dönüştür",
+ "api.cmd.journal_read": "Düzenleme günlüğü: kim, ne zaman, ne",
+ "api.cmd.run_modal_analysis": "Modal analiz çalıştır",
+ "api.cmd.save_version": "Adlandırılmış sürüm sakla",
+ "api.cmd.site_context": "Arazi çevresi: komşular ve harita verisi, onlara uzaklık, güneş ve gölge saatleri"
 }

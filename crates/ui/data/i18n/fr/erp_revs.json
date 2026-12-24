@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Colore les éléments selon leur état en plan et en 3D. Réinitialiser la vue retire les couleurs.",
  "erp_revs.title": "Révisions",
  "erp_revs.untold": "Les différences de cette révision ne sont pas connues.",
- "erp_revs.without": "L'ERP ne contient aucune différence pour cette révision."
+ "erp_revs.without": "L'ERP ne contient aucune différence pour cette révision.",
+ "erp_revs.cost.col.cost": "Δ coût",
+ "erp_revs.cost.col.position": "Poste",
+ "erp_revs.cost.hint": "Les prix proviennent de l'ERP et ne sont pas conservés dans le modèle.",
+ "erp_revs.cost.line": "{name} : quantité {qty} {unit}, prix unitaire {rate}",
+ "erp_revs.cost.no_estimate": "Le projet n'a pas encore de devis dans l'ERP.",
+ "erp_revs.cost.no_price": "aucun prix",
+ "erp_revs.cost.no_route": "Cet ERP n'indique pas l'effet d'une révision sur le devis.",
+ "erp_revs.cost.none": "Cette révision ne modifie aucun poste du devis.",
+ "erp_revs.cost.not_here": "Les éléments de ce poste ne sont pas dans ce modèle.",
+ "erp_revs.cost.show_tip": "Sélectionne les éléments du poste et les amène à l'écran.",
+ "erp_revs.cost.title": "Devis dans l'ERP",
+ "erp_revs.cost.total": "Devis {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Postes sans prix dans l'ERP : {n}.",
+ "erp_revs.cost.variant": "Révision {n} : {after} ({delta} par rapport à celle-ci)"
 }

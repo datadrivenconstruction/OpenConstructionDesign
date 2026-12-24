@@ -16,7 +16,7 @@ BLUE, BLUE_HI, GREEN, GREEN_HI = "#2D55A1", "#9DBAF0", "#3B7851", "#A8DDBA"
 DARK = {LINE: "#E3E8F1", SOFT: "#D5D9E0", EDGE: "#D5D9E0", WHITE: "#3E4552", GLASS: "#45639A",
         TOP: "#A5B3C2", LEFT: "#8194AA", RIGHT: "#5F7185", SEAM: "#9DACBC", AMBER: "#F3CA71",
         AMBER_HI: "#F7D99A", BLUE: "#5E87DD", BLUE_HI: "#C7D9FF", GREEN: "#57A471",
-        GREEN_HI: "#D4F2DF"}
+        GREEN_HI: "#D4F2DF", "#4F82E3": "#7BA5FF", "#ffffff": "#FFFFFF"}
 
 # Shapes: ("body", d, fill) filled face with its outline; ("face", d, fill) fill only;
 # ("line", d, colour); ("tube", d, outer, inner) two-tone stroke; lines styles draw one ink and
@@ -128,8 +128,29 @@ def layout_reset(m):
             ("tube", arc, BLUE, BLUE_HI), ("tube", head, BLUE, BLUE_HI)], body, None
 
 
+def render_out(m):
+    """The glTF ball lit by a small sun: the scene written for a renderer."""
+    ball, shine, sun = {
+        16: ("M1.5 10.5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z", "M3 9.5A3 3 0 0 1 5.5 7.5", "M4 1.5V4.5M2.5 3H5.5"),
+        20: ("M2 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z", "M3.8 12A3.5 3.5 0 0 1 7 9.8", "M5 2V6M3 4H7"),
+        24: ("M3 16a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z", "M5 15A4.5 4.5 0 0 1 9 12", "M6 2V8M3 5H9"),
+    }[m]
+    return [("body", ball, "#4F82E3"), ("line", shine, "#ffffff"), ("tube", sun, BLUE, BLUE_HI)] + out_arrow(m), ball, None
+
+
+def coordination(m):
+    """Three models laid over each other."""
+    left, right, front = {
+        16: ("M1.5 1.5H9.5V9.5H1.5Z", "M6.5 1.5H14.5V9.5H6.5Z", "M4.5 6.5H11.5V14.5H4.5Z"),
+        20: ("M1.5 1.5H11.5V11.5H1.5Z", "M8.5 1.5H18.5V11.5H8.5Z", "M5.5 8.5H14.5V18.5H5.5Z"),
+        24: ("M2.5 2.5H14.5V14.5H2.5Z", "M9.5 2.5H21.5V14.5H9.5Z", "M6.5 10.5H17.5V21.5H6.5Z"),
+    }[m]
+    return [("body", left, GLASS), ("body", right, LEFT), ("body", front, AMBER_HI)], front, None
+
+
 GLYPHS = {"model-check": model_check, "assembly-sheet": assembly_sheet, "gbxml-out": gbxml_out,
-          "idf-out": idf_out, "check-shield": check_shield, "layout-reset": layout_reset}
+          "idf-out": idf_out, "check-shield": check_shield, "layout-reset": layout_reset,
+          "render-out": render_out, "coordination": coordination}
 
 
 def svg(name, style, size):

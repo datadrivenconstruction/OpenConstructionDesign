@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "按平面和三维中的状态为构件上色。重置视图可取消颜色。",
  "erp_revs.title": "版本",
  "erp_revs.untold": "此版本的差异未知。",
- "erp_revs.without": "ERP 中没有此版本的差异。"
+ "erp_revs.without": "ERP 中没有此版本的差异。",
+ "erp_revs.cost.col.cost": "Δ 费用",
+ "erp_revs.cost.col.position": "清单项",
+ "erp_revs.cost.hint": "价格来自 ERP，不保存在模型中。",
+ "erp_revs.cost.line": "{name}：数量 {qty} {unit}，单价 {rate}",
+ "erp_revs.cost.no_estimate": "该项目在 ERP 中尚无估算。",
+ "erp_revs.cost.no_price": "无价格",
+ "erp_revs.cost.no_route": "此 ERP 不提供修订对估算的影响。",
+ "erp_revs.cost.none": "此修订未更改估算中的任何清单项。",
+ "erp_revs.cost.not_here": "该清单项的构件不在此模型中。",
+ "erp_revs.cost.show_tip": "选择该清单项的构件并定位到视图中。",
+ "erp_revs.cost.title": "ERP 中的估算",
+ "erp_revs.cost.total": "估算 {now} → {after}（{delta}）",
+ "erp_revs.cost.unpriced": "ERP 中无价格的清单项：{n} 个。",
+ "erp_revs.cost.variant": "修订 {n}：{after}（相对本版 {delta}）"
 }

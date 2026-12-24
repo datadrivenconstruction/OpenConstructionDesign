@@ -744,6 +744,16 @@ pub fn set_ui_decimal_mark(m: DecimalMark) {
     UI_MARK.with(|c| c.set(Some(m)));
 }
 
+/// A number at its full stored precision in the decimal mark `mark`, without digit groups, as
+/// an edited field shows it and [`parse_locale_number`] reads it back.
+pub fn fmt_full(v: f64, mark: DecimalMark) -> String {
+    let s = v.to_string();
+    match mark {
+        DecimalMark::Comma => s.replace('.', ","),
+        DecimalMark::Point => s,
+    }
+}
+
 /// One plain number typed in the locale of `mark` (no units): `1,000.5` / `1 000,5`.
 pub fn parse_locale_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
     ddc_ui::numparse::parse(s, mark)

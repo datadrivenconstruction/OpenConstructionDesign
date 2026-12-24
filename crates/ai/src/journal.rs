@@ -75,8 +75,9 @@ impl TaskJournal {
             t.tokens_cached += s.tokens_cached;
             t.tokens_out += s.tokens_out;
             t.ms += s.ms;
-            if let Some(c) = s.cost {
-                t.cost = Some(t.cost.unwrap_or(0.0) + c);
+            // a step without a price leaves no honest total
+            if self.steps.iter().all(|s| s.cost.is_some()) {
+                t.cost = Some(t.cost.unwrap_or(0.0) + s.cost.unwrap_or(0.0));
             }
             if let Some(c) = s.charged {
                 t.charged = Some(t.charged.unwrap_or(0.0) + c);
@@ -145,6 +146,15 @@ mod tests {
         j.steps.push(step(1, StepRole::Planner, &[], None));
         assert_eq!(j.totals().cost, None);
         assert!(j.to_json()["totals"]["cost"].is_null());
+    }
+
+    #[test]
+    fn one_step_without_a_price_leaves_no_total() {
+        let mut j = TaskJournal::new("t");
+        j.steps.push(step(1, StepRole::Planner, &[], Some(0.25)));
+        j.steps.push(step(2, StepRole::Executor, &[], None));
+        j.steps.push(step(3, StepRole::Executor, &[], Some(0.5)));
+        assert_eq!(j.totals().cost, None);
     }
 
     #[test]

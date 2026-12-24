@@ -29,5 +29,13 @@
  "versions.why.no_file": "ยังไม่มีไฟล์ที่บันทึก: เวอร์ชันจะถูกเก็บตั้งแต่การบันทึกครั้งแรก",
  "versions.why.opened_read_only": "โปรเจกต์เปิดแบบอ่านอย่างเดียว",
  "versions.why.read_only": "โฟลเดอร์ {folder} เป็นแบบอ่านอย่างเดียว ไม่สามารถเก็บเวอร์ชันได้ที่นั่น บันทึกโปรเจกต์ไปยังโฟลเดอร์ที่เขียนได้",
- "versions.why.unsaved": "บันทึกหรือยกเลิกการเปลี่ยนแปลงก่อน"
+ "versions.why.unsaved": "บันทึกหรือยกเลิกการเปลี่ยนแปลงก่อน",
+ "versions.hint.keep_named": "เก็บโครงการที่บันทึกแล้วเป็นเวอร์ชันมีชื่อ การลดจำนวนเวอร์ชันจะไม่ลบ",
+ "versions.hint.named": "{name} โดย {author}: {message} ติ๊กเพื่อเปรียบเทียบ",
+ "versions.keep_named": "เก็บเวอร์ชันมีชื่อ",
+ "versions.message_hint": "สิ่งที่เปลี่ยน (ไม่บังคับ)",
+ "versions.name_failed": "ไม่ได้เก็บเวอร์ชันมีชื่อ: {e}",
+ "versions.name_hint": "ชื่อเวอร์ชัน",
+ "versions.named": "เก็บเวอร์ชัน “{name}” แล้ว",
+ "versions.why.no_name": "พิมพ์ชื่อก่อน"
 }

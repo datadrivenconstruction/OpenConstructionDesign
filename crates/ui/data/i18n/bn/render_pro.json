@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "সূর্যের তীব্রতা",
  "render_pro.sky_strength": "আকাশের তীব্রতা",
  "render_pro.turbidity": "বাতাসের কুয়াশা",
+ "render_pro.haze_distance": "দূরত্ব অনুযায়ী কুয়াশা",
+ "render_pro.mist": "ভূমি-কুয়াশা",
+ "render_pro.mist_height": "ভূমি-কুয়াশার উচ্চতা",
+ "render_pro.water_waves": "পানির ঢেউ",
  "render_pro.shadow_softness": "ছায়ার কোমলতা",
  "render_pro.ao_radius": "অক্লুশনের পরিসর",
  "render_pro.ao_strength": "অক্লুশনের তীব্রতা",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "মডেলের রূপরেখা ও তীক্ষ্ণ প্রান্ত। স্বয়ংক্রিয় ভিউয়ের শৈলী অনুসরণ করে।",
  "render_pro.edges.auto": "স্বয়ংক্রিয়",
  "render_pro.edges.on": "চালু",
- "render_pro.edges.off": "বন্ধ"
+ "render_pro.edges.off": "বন্ধ",
+ "render_pro.ground": "ভূমি",
+ "render_pro.ground.auto": "স্বয়ংক্রিয়",
+ "render_pro.ground.off": "নেই",
+ "render_pro.ground.height": "নির্দিষ্ট উচ্চতায়",
+ "render_pro.ground_z": "ভূমির স্তর",
+ "render_pro.ground_tip": "মডেলের চারপাশের আঁকা ভূমি। শূন্যের নিচের পানি ও গর্ত দেখতে এটি বন্ধ করুন বা নামিয়ে দিন।"
 }

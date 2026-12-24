@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Dalam konduit, dinding padat",
  "ce.laying.clipped": "Diklem, terbuka",
  "ce.laying.tray": "Talang kabel, di udara",
- "ce.laying.ground": "Dalam tanah"
+ "ce.laying.ground": "Dalam tanah",
+ "ce.assume.closed_tray": "Dihitung sebagai tray tertutup: arus yang lebih kecil dan lebih aman.",
+ "ce.assume.soil": "Dipasang langsung di tanah kering. Suhu di sini adalah suhu tanah.",
+ "ce.resize": "Sirkuit memiliki {old} mm², perhitungan menghasilkan {new} mm². Tidak ada yang berubah sampai Anda menerapkannya.",
+ "ce.source.model": "Arus dihitung dengan model termal milik program sendiri dan harus dikonfirmasi oleh insinyur listrik; bukan pembuktian menurut IEC atau DIN. Nilai sendiri bersifat opsional. Tidak dicakup: pipa dalam isolasi termal, sinar matahari langsung, dan harmonisa; pada kondisi itu kabel menghantarkan lebih sedikit.",
+ "ce.standard": "Arus kabel",
+ "ce.standard.model": "Model termal sendiri"
 }

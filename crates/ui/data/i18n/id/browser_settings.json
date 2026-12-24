@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Eksterior",
  "wall_ext.interior": "Interior",
  "wall_ext.auto": "Otomatis",
- "wall_ext.auto_is": "Otomatis ({side})"
+ "wall_ext.auto_is": "Otomatis ({side})",
+ "settings.density.touch": "Sentuh"
 }

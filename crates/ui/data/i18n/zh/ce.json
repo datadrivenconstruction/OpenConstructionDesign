@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "穿管，实心墙",
  "ce.laying.clipped": "卡设，明敷",
  "ce.laying.tray": "电缆桥架，空气中",
- "ce.laying.ground": "直埋"
+ "ce.laying.ground": "直埋",
+ "ce.assume.closed_tray": "按封闭式托盘计算：电流值较小、偏安全。",
+ "ce.assume.soil": "直接敷设于干燥土壤中。此处温度为土壤温度。",
+ "ce.resize": "该回路为 {old} mm²，计算结果为 {new} mm²。应用之前不会有任何更改。",
+ "ce.source.model": "电流值由程序自有热模型计算，须由电气工程师确认；不构成符合 IEC 或 DIN 的证明。自定义值为可选项。未涵盖：保温层内的管道、阳光直射和谐波；这些情况下电缆载流量更低。",
+ "ce.standard": "电缆电流",
+ "ce.standard.model": "自有热模型"
 }

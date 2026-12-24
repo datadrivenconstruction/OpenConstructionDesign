@@ -72,5 +72,16 @@
  "links.changed": "Datoteka je promijenjena.",
  "links.changed_toast": "Povezana datoteka „{name}” je promijenjena. Ponovno je učitaj u Poveznicama kad budeš spreman.",
  "links.later": "Kasnije",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Sjene u 3D-u",
+ "diff.ghosts_failed": "Sjene nije bilo moguće izraditi: {e}",
+ "diff.ghosts_working": "Izrada sjena…",
+ "diff.hint.ghosts": "Prikaži dodane i izmijenjene elemente kao obojene ljuske, a uklonjene kao crtkane sjene; što se prikazuje određuju vrste iznad",
+ "diff.hint.report": "Spremi svako izmijenjeno polje te promjene količina i troškova po materijalu kao XLSX ili PDF",
+ "diff.report": "Izvješće…",
+ "diff.report_failed": "Usporedba nije spremljena: {e}",
+ "diff.report_file": "usporedba verzija",
+ "diff.report_model": "otvoreni model",
+ "diff.report_saved": "Usporedba spremljena: {file}",
+ "diff.report_working": "Zapisivanje {file}…"
 }

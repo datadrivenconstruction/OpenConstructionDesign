@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} na {1} m je na vrhu ili iznad vrha svoje etaže {2} ({3} m)",
  "ai.check.off_level_below": "{0} je {1} m ispod svoje etaže {2}",
  "ai.check.shaft_cuts_nothing": "Okno od {0} ne siječe nijednu ploču, strop ni krov",
- "ai.check.stair_outside_shaft": "Stubište se proteže {0} m izvan {1}"
+ "ai.check.stair_outside_shaft": "Stubište se proteže {0} m izvan {1}",
+ "ai.check.motion_skipped": "Gibanje nije provjereno: {a}; provjera kolizija obuhvaća samo nacrtani položaj",
+ "ai.check.motion_unbounded": "Gibanje nije provjereno: {a}; formula ne ograničava put",
+ "ai.check.motion_blocked": "Gibanje blokirano: {a} × {b}",
+ "ai.check.room_above_storey": "Prostorija je visoka {0} m u etaži od {1} m",
+ "ai.check.stair_no_arrival": "Stubište stiže na mjesto bez poda: najbliži pod udaljen je {0} m",
+ "ai.check.wall_in_opening": "Zid završava unutar {0}",
+ "ai.check.grid_clear": "Os {0} ne prolazi ni kroz jedan zid ili stup",
+ "ai.check.grid_not_checked": "Osi nisu provjerene: projekt sadrži uvezene mreže",
+ "ai.check.clash_touch": "Dodir: {a} i {b} (duljina kontakta, bez preklapanja)"
 }

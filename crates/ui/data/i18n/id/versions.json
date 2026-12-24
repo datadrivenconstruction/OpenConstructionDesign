@@ -29,5 +29,13 @@
  "versions.why.no_file": "Belum ada berkas tersimpan: versi disimpan mulai dari penyimpanan pertama",
  "versions.why.opened_read_only": "Proyek dibuka hanya-baca",
  "versions.why.read_only": "Folder {folder} hanya-baca: tidak ada versi yang dapat disimpan di sana. Simpan proyek ke folder yang dapat Anda tulisi",
- "versions.why.unsaved": "Simpan atau buang perubahan Anda terlebih dahulu"
+ "versions.why.unsaved": "Simpan atau buang perubahan Anda terlebih dahulu",
+ "versions.hint.keep_named": "Simpan proyek yang tersimpan sebagai versi bernama; penipisan tidak pernah menghapusnya",
+ "versions.hint.named": "{name} oleh {author}: {message}. Centang untuk membandingkan",
+ "versions.keep_named": "Simpan versi bernama",
+ "versions.message_hint": "Apa yang berubah (opsional)",
+ "versions.name_failed": "Versi bernama tidak disimpan: {e}",
+ "versions.name_hint": "Nama versi",
+ "versions.named": "Versi “{name}” disimpan",
+ "versions.why.no_name": "Ketik nama terlebih dahulu"
 }

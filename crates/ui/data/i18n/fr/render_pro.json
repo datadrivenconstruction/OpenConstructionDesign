@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Intensité du soleil",
  "render_pro.sky_strength": "Intensité du ciel",
  "render_pro.turbidity": "Brume de l'air",
+ "render_pro.haze_distance": "Brume selon la distance",
+ "render_pro.mist": "Brouillard au sol",
+ "render_pro.mist_height": "Hauteur du brouillard",
+ "render_pro.water_waves": "Rides de l'eau",
  "render_pro.shadow_softness": "Douceur des ombres",
  "render_pro.ao_radius": "Portée de l'occlusion",
  "render_pro.ao_strength": "Intensité de l'occlusion",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Contours et arêtes vives du modèle. Automatique suit le style de la vue.",
  "render_pro.edges.auto": "Automatique",
  "render_pro.edges.on": "Activé",
- "render_pro.edges.off": "Désactivé"
+ "render_pro.edges.off": "Désactivé",
+ "render_pro.ground": "Sol",
+ "render_pro.ground.auto": "Automatique",
+ "render_pro.ground.off": "Aucun",
+ "render_pro.ground.height": "À une hauteur",
+ "render_pro.ground_z": "Niveau du sol",
+ "render_pro.ground_tip": "Le sol peint autour du modèle. Désactivez-le ou abaissez-le pour voir l'eau et les fouilles sous zéro."
 }

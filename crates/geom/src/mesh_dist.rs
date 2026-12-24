@@ -30,7 +30,7 @@ fn tris(m: &Mesh) -> Vec<Tri> {
         .collect()
 }
 
-fn bounds(t: &Tri) -> ([f64; 3], [f64; 3]) {
+pub(crate) fn bounds(t: &Tri) -> ([f64; 3], [f64; 3]) {
     let mut lo = [f64::MAX; 3];
     let mut hi = [f64::MIN; 3];
     for p in t {
@@ -42,7 +42,7 @@ fn bounds(t: &Tri) -> ([f64; 3], [f64; 3]) {
     (lo, hi)
 }
 
-fn box_gap(a: &([f64; 3], [f64; 3]), b: &([f64; 3], [f64; 3])) -> f64 {
+pub(crate) fn box_gap(a: &([f64; 3], [f64; 3]), b: &([f64; 3], [f64; 3])) -> f64 {
     let mut s = 0.0;
     for k in 0..3 {
         let d = (a.0[k] - b.1[k]).max(b.0[k] - a.1[k]).max(0.0);
@@ -153,7 +153,7 @@ fn segment_hits(p: V3, q: V3, t: &Tri) -> bool {
     (0.0..=1.0).contains(&(f * e2.dot(qv)))
 }
 
-fn tri_pair(x: &Tri, y: &Tri) -> Closest {
+pub(crate) fn tri_pair(x: &Tri, y: &Tri) -> Closest {
     let mut best = Closest { dist: f64::MAX, a: x[0], b: y[0] };
     let mut take = |a: V3, b: V3| {
         let d = (a - b).len();

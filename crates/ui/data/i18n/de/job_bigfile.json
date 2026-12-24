@@ -14,6 +14,8 @@
  "job.redo_reimport": "ein großer Import wird für Wiederholen nicht aufbewahrt: Datei erneut importieren",
  "job.cancel": "Abbrechen",
  "job.cancelled": "Abgebrochen, Modell unverändert",
+ "job.memory.stopped": "Import angehalten: Der freie Arbeitsspeicher wurde knapp. Das Projekt ist unverändert. Schließen Sie andere Programme und versuchen Sie es erneut.",
+ "job.memory.need": "Import nicht gestartet: Er braucht etwa {need} MB freien Arbeitsspeicher, frei sind {free} MB. Das Projekt ist unverändert. Schließen Sie andere Programme und versuchen Sie es erneut.",
  "job.failed": "Fehlgeschlagen",
  "job.retry": "Wiederholen",
  "job.state.failed": "Fehlgeschlagen",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "Typen werden geprüft",
  "ai.stage.family_connectors": "Anschlüsse werden geprüft",
  "ai.stage.family_tests": "Tests laufen",
- "ai.stage.family_limits": "Grenzwerte werden geprüft"
+ "ai.stage.family_limits": "Grenzwerte werden geprüft",
+ "job.title.repair": "Reparierte Kopie wird gespeichert"
 }

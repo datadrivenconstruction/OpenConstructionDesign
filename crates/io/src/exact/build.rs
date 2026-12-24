@@ -159,6 +159,7 @@ pub fn form_with(f: &Form, fr: &Frame, o: &Opts) -> Result<(Body, Option<String>
     gsolid::validate(f).map_err(|e| e.to_string())?;
     let exact = match f {
         Form::Extrusion { profile, start, end } => extrusion(profile, *start, *end, fr),
+        Form::Edged { .. } => Err("chamfered and rounded edges are written as flat faces".into()),
         Form::Revolve {
             profile,
             axis_o,

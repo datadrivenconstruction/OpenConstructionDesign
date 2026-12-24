@@ -27,5 +27,15 @@
  "materials.run_unknown": "Det är inte känt om resultaten stämmer med dagens materialvärden. Kör beräkningen igen.",
  "materials.mat.value_typical": "{value} (typiskt)",
  "materials.mat.value_own": "{value} (eget)",
- "materials.mat.typical_check": "Typiska värden måste kontrolleras för den verkliga produkten."
+ "materials.mat.typical_check": "Typiska värden måste kontrolleras för den verkliga produkten.",
+ "materials.mat.density_none": "inte angiven, egenvikten räknas inte med",
+ "materials.run_no_density": "Densiteten för minst ett material var inte angiven: dess egenvikt är inte medräknad i dessa resultat.",
+ "materials.mat.value_agent": "{value} (inmatat av AI-agenten, inte bekräftat)",
+ "materials.mat.value_unsourced": "{value}, utan källa",
+ "materials.mat.source_none": "utan källa",
+ "materials.mat.agent_note": "AI-agenten har matat in: {list}. Bekräfta värdena eller ange egna.",
+ "materials.mat.confirm_agent": "Bekräfta agentens värden",
+ "materials.run_values_agent": "Vissa materialvärden i dessa resultat har matats in av AI-agenten och är inte bekräftade.",
+ "materials.run_values_unsourced": "Vissa materialvärden i dessa resultat saknar källa.",
+ "materials.mat.value_catalogue": "{value} (från programmets katalog över uppbyggnader)"
 }

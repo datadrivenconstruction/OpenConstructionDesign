@@ -103,7 +103,7 @@ pub fn write_file(path: &Path, from: &str, to: &str, d: &VersionDiff, q: &[QtyDe
         return write_xlsx(path, from, to, d, q);
     }
     let bytes = ddc_io::pdf::export_pdf(&pdf_pages(&sheets(from, to, d, q))).map_err(|e| e.to_string())?;
-    std::fs::write(path, bytes).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, &bytes)
 }
 
 /// A4 landscape, mm.

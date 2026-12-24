@@ -101,6 +101,7 @@
  "dset.audit.outside": "超出图框：{names}",
  "dset.audit.overlap": "相互重叠：{names}",
  "dset.audit.stamp_empty": "图签中为空：{names}",
+ "dset.audit.axis_loose": "未落在任何墙或柱上的轴线：{names}",
  "dset.audit.build": "图纸说明：{names}",
  "dset.warn.rooms_max": "放大平面显示 {n} 个卫生间等湿区房间；另有 {rest} 个其他尺寸的被省略，已达单套上限",
  "dset.title.foundation": "{level} 基础平面",

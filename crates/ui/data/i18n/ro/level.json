@@ -9,5 +9,6 @@
  "level.last": "Ultimul nivel nu poate fi șters",
  "level.deleted": "Nivel șters",
  "level.not_empty": "Nivelul nu este gol: mai întâi ștergeți elementele sale",
- "level.err_delete": "Nivelul nu a fost șters: {e}"
+ "level.err_delete": "Nivelul nu a fost șters: {e}",
+ "level.left_behind": "Neajustate la noua înălțime de nivel: {list}"
 }

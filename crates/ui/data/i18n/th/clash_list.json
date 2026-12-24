@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "ใช้การแก้ไข",
  "clash_list.err.tol": "ความคลาดเคลื่อน: กรอกความยาว (0 ขึ้นไป) เช่น 50 หรือ 2 in",
  "clash_list.sleeve_no_host": "ปลอกต้องมีผนังหรือพื้นในคู่",
- "clash_list.err.gap": "ช่องว่าง: กรอกความยาว (0 ขึ้นไป) เช่น 50 หรือ 2 in"
+ "clash_list.err.gap": "ช่องว่าง: กรอกความยาว (0 ขึ้นไป) เช่น 50 หรือ 2 in",
+ "clash_list.fix_all": "แก้ทั้งหมดที่เหมือนกัน",
+ "clash_list.fix_all_apply": "แก้ {n} จุด",
+ "clash_list.fix_all_done": "แก้จุดตัด {fixed} จาก {found} จุดในขั้นตอนเดียว",
+ "clash_list.fix_all_hint": "ใช้วิธีแก้ที่เลือกกับทุกจุดที่ระบบเดียวกันทะลุองค์ประกอบชนิดเดียวกัน คุณจะเห็นจำนวนก่อน และเลิกทำครั้งเดียวย้อนกลับทั้งหมด",
+ "clash_list.fix_all_none": "ไม่มีสิ่งให้แก้ในกลุ่มนี้",
+ "clash_list.fix_all_preview": "แก้จุดตัดได้ {fixable} จาก {found} จุด คงไว้ {skipped} จุด"
 }

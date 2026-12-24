@@ -193,5 +193,6 @@
   "one": "# hoiatus",
   "other": "# hoiatust"
  },
- "hint.section.next": "Lõige: vali joone lõpp, vaade vaatab sellest vasakule · Tühik pööra vaadet · Esc loobu punktist"
+ "hint.section.next": "Lõige: vali joone lõpp, vaade vaatab sellest vasakule · Tühik pööra vaadet · Esc loobu punktist",
+ "palette.did_you_mean": "Kas mõtlesite…"
 }

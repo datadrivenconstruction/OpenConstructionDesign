@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Colore os elementos por estado em planta e 3D. Repor vista retira as cores.",
  "erp_revs.title": "Revisões",
  "erp_revs.untold": "As diferenças desta revisão não são conhecidas.",
- "erp_revs.without": "O ERP não tem diferenças para esta revisão."
+ "erp_revs.without": "O ERP não tem diferenças para esta revisão.",
+ "erp_revs.cost.col.cost": "Δ custo",
+ "erp_revs.cost.col.position": "Artigo",
+ "erp_revs.cost.hint": "Os preços vêm do ERP e não são guardados no modelo.",
+ "erp_revs.cost.line": "{name}: quantidade {qty} {unit}, preço unitário {rate}",
+ "erp_revs.cost.no_estimate": "O projeto ainda não tem orçamento no ERP.",
+ "erp_revs.cost.no_price": "sem preço",
+ "erp_revs.cost.no_route": "Este ERP não indica o efeito de uma revisão no orçamento.",
+ "erp_revs.cost.none": "Esta revisão não altera nenhum artigo do orçamento.",
+ "erp_revs.cost.not_here": "Os elementos deste artigo não estão neste modelo.",
+ "erp_revs.cost.show_tip": "Seleciona os elementos do artigo e mostra-os.",
+ "erp_revs.cost.title": "Orçamento no ERP",
+ "erp_revs.cost.total": "Orçamento {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Artigos sem preço no ERP: {n}.",
+ "erp_revs.cost.variant": "Revisão {n}: {after} ({delta} em relação a esta)"
 }

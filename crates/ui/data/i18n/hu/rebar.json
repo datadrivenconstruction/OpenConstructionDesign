@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "szabad rúdvég",
  "rebar.an.issue.short": "a rúd túl rövid",
  "rebar.an.issue.close_nodes": "a csomópontok közel vannak, de nincsenek összevonva",
- "rebar.an.issue.unsupported": "nincs út egy megtámasztásig"
+ "rebar.an.issue.unsupported": "nincs út egy megtámasztásig",
+ "rebar.host.pile": "Cölöp",
+ "rebar.host.raft": "Lemezalap",
+ "rebar.host.strip_footing": "Sávalap"
 }

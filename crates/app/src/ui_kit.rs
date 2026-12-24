@@ -134,7 +134,7 @@ pub fn top_bar(ctx: &egui::Context, t: &Tokens, add: impl FnOnce(&mut egui::Ui))
 /// Properties: no narrower than `PROPS_MIN_W` (labels and numbers do not wrap); the user's width
 /// is stored by the egui panel and in settings (`Prefs::props_width`).
 pub const PROPS_MIN_W: f32 = 280.0;
-pub const PROPS_W: f32 = 300.0;
+pub const PROPS_W: f32 = 280.0;
 
 pub fn side_panel(
     ctx: &egui::Context,
@@ -328,10 +328,12 @@ fn cell_h<R>(
 /// Key column width for a grid that gets `avail` points: the value and unit columns keep
 /// their fixed widths, the label takes the rest.
 fn key_col_w(avail: f32) -> f32 {
-    (avail - VAL_W - UNIT_W - 2.0 * GAP).clamp(
-        ddc_ui::theme::layout::PROP_KEY_MIN,
-        ddc_ui::theme::layout::PROP_KEY_MAX,
-    )
+    use ddc_ui::theme::layout::{PROP_KEY_MAX, PROP_KEY_MIN};
+    let room = avail - VAL_W - UNIT_W - 2.0 * GAP;
+    // the narrow panel of a small screen: the key gives way, or the values leave the window;
+    // no width at all (nothing laid out yet) keeps the least key
+    let floor = if avail > 0.0 { PROP_KEY_MIN - 40.0 } else { PROP_KEY_MIN };
+    room.clamp(floor, PROP_KEY_MAX)
 }
 
 /// Label on one line in the key column; text wider than `w` ends with an ellipsis
@@ -375,6 +377,44 @@ pub fn wrapping_keys<R>(add: impl FnOnce() -> R) -> R {
     out
 }
 
+/// A column of a row, its lines starting on the side that row starts from.
+pub fn stack<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
+    ui.with_layout(egui::Layout::top_down(side), add).inner
+}
+
+/// Layout of a row filled from its far end: the button first, the field takes the rest.
+pub fn from_far_end(ui: &egui::Ui) -> egui::Layout {
+    match ui.layout().prefer_right_to_left() {
+        true => egui::Layout::left_to_right(egui::Align::Center),
+        false => egui::Layout::right_to_left(egui::Align::Center),
+    }
+}
+
+/// True where the lines of `ui` start on the right: property rows are mirrored there.
+fn mirrored(ui: &egui::Ui) -> bool {
+    let l = ui.layout();
+    l.main_dir() == egui::Direction::TopDown && l.horizontal_align() == egui::Align::Max
+}
+
+/// The row a property is drawn in where rows are mirrored: name at the right, then value, unit.
+fn mirrored_row(ui: &mut egui::Ui) -> Option<egui::Ui> {
+    if !mirrored(ui) {
+        return None;
+    }
+    let size = egui::vec2(ui.available_width(), row_h(ui));
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+    row.spacing_mut().item_spacing = egui::vec2(GAP, 0.0);
+    Some(row)
+}
+
+/// True inside a [`mirrored_row`].
+fn in_mirrored_row(ui: &egui::Ui) -> bool {
+    ui.layout().main_dir() == egui::Direction::RightToLeft
+}
+
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
 fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
     key_spill(ui, k, 0.0)
@@ -386,29 +426,45 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
-    if g.elided && WRAP_KEYS.with(|x| x.get()) {
+    // the narrow panel gives the key less than its least width: a label it cannot hold is not
+    // cut but takes the whole row, above its value
+    let rtl = in_mirrored_row(ui);
+    let narrow = !rtl && w < ddc_ui::theme::layout::PROP_KEY_MIN;
+    let mut full = g.elided && narrow;
+    if g.elided && !rtl && WRAP_KEYS.with(|x| x.get()) {
+        // lines break at spaces only: a column narrower than one of the words gives way too
+        full = narrow || k.split_whitespace().any(|word| key_galley(ui, word, w, c).elided);
+        let wrap = if full { w + GAP + WIDGET_W } else { w };
         let font = egui::TextStyle::Body.resolve(ui.style());
         let shown = ddc_ui::rtl::display(k).into_owned();
         let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, c));
-        job.wrap = egui::text::TextWrapping::wrap_at_width(w);
+        job.wrap = egui::text::TextWrapping::wrap_at_width(wrap);
         g = ui.fonts(|f| f.layout_job(job));
+    } else if full {
+        g = key_galley(ui, k, w + GAP + WIDGET_W, c);
     }
     // a label that needs more than one line takes a row of its own; its field goes on the
     // row below, so the field's line never sits beside the middle of a text block
-    let own_row = g.rows.len() > 1;
+    let own_row = full || g.rows.len() > 1;
     let h = row_h(ui).max(g.size().y);
     let resp = cell_h(
         ui,
         w,
         h,
-        egui::Layout::left_to_right(egui::Align::Center),
+        match rtl {
+            true => egui::Layout::right_to_left(egui::Align::Center),
+            false => egui::Layout::left_to_right(egui::Align::Center),
+        },
         |ui| {
             let elided = g.elided;
             #[cfg(test)]
             let rows = g.rows.len();
             let size = egui::vec2(g.size().x.min(w), g.size().y);
             let (mut r, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
-            r.max.x = r.min.x + g.size().x;
+            match rtl {
+                true => r.min.x = r.max.x - g.size().x,
+                false => r.max.x = r.min.x + g.size().x,
+            }
             #[cfg(test)]
             ui.ctx().data_mut(|d| {
                 d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, rows, elided))
@@ -836,6 +892,13 @@ pub fn props_gutter_end(ui: &egui::Ui) {
 /// [`props`] with the key column width given by the caller.
 pub fn props_at(ui: &mut egui::Ui, id: &str, kw: f32, add: impl FnOnce(&mut egui::Ui)) {
     ui.data_mut(|d| d.insert_temp(egui::Id::new("ddc.props.key_w"), kw));
+    if mirrored(ui) {
+        ui.push_id((id, kw.to_bits()), |ui| {
+            no_gap(ui, Gap::Rows);
+            add(ui);
+        });
+        return;
+    }
     // a grid places cells by the widths of its last frame: a new key width starts a new grid, or
     // the rows would overflow the panel for a frame when the scroll bar comes in, and widen it
     egui::Grid::new((id, kw.to_bits()))
@@ -889,7 +952,10 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
     cell(
         ui,
         UNIT_W,
-        egui::Layout::left_to_right(egui::Align::Center),
+        match in_mirrored_row(ui) {
+            true => egui::Layout::right_to_left(egui::Align::Center),
+            false => egui::Layout::left_to_right(egui::Align::Center),
+        },
         |ui| {
             ui.label(RichText::new(ddc_ui::rtl::display(unit)).color(c));
         },
@@ -899,6 +965,9 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
 /// Text value: right-aligned across the value and unit columns (long names do not widen
 /// the grid).
 pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv(&mut row, k, v);
+    }
     key(ui, k);
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
@@ -910,9 +979,12 @@ pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
     let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, col));
     job.wrap = egui::text::TextWrapping::truncate_at_width(max);
     let g = ui.fonts(|f| f.layout_job(job));
-    let right = r.right() + GAP + UNIT_W;
+    let x = match in_mirrored_row(ui) {
+        true => r.left() - GAP - UNIT_W,
+        false => r.right() + GAP + UNIT_W - g.size().x,
+    };
     ui.painter().galley(
-        egui::pos2(right - g.size().x, r.center().y - g.size().y / 2.0),
+        egui::pos2(x, r.center().y - g.size().y / 2.0),
         g,
         col,
     );
@@ -935,19 +1007,24 @@ pub fn kv_widget_w<R>(
     want: f32,
     add: impl FnOnce(&mut egui::Ui, f32) -> R,
 ) -> R {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_widget_w(&mut row, k, want, add);
+    }
     let label = key(ui, k).rect;
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
-    let room = (r.min.x - label.right() - GAP).max(0.0);
+    let rtl = in_mirrored_row(ui);
+    let room = if rtl { label.left() - r.max.x } else { r.min.x - label.right() };
+    let room = (room - GAP).max(0.0);
     let w = want.clamp(WIDGET_W, WIDGET_W + room);
     let span = egui::Rect::from_min_size(
-        egui::pos2(r.min.x + WIDGET_W - w, r.min.y),
+        egui::pos2(if rtl { r.max.x - WIDGET_W } else { r.min.x + WIDGET_W - w }, r.min.y),
         egui::vec2(w, h),
     );
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(span)
-            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+            .layout(from_far_end(ui)),
     );
     // a bare combo box fills the column too, like the kit dropdowns given WIDGET_W
     child.spacing_mut().combo_width = w;
@@ -1016,6 +1093,9 @@ pub const WIDGET_W: f32 = VAL_W + GAP + UNIT_W;
 
 /// Numeric row: value right-aligned, unit in a separate column.
 pub fn kv_num(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_num(&mut row, k, v);
+    }
     let v = v.into();
     let (n, u) = split_unit(&v);
     // a short number leaves most of its right-aligned cell empty: a long label may use it
@@ -1096,6 +1176,9 @@ pub fn kv_edit(
     unit: &str,
     tip: &str,
 ) -> Option<String> {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_edit(&mut row, k, buf, unit, tip);
+    }
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
     let r = cell(
@@ -1132,6 +1215,9 @@ pub fn kv_text(
     hint: &str,
     align: egui::Align,
 ) -> egui::Response {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_text(&mut row, k, buf, unit, tip, hint, align);
+    }
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
     let r = cell(
@@ -1172,6 +1258,9 @@ pub fn kv_length_hint(
     tip: &str,
     hint: &str,
 ) -> Option<f64> {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_length_hint(&mut row, k, buf, u, tip, hint);
+    }
     let label = key(ui, k).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     let mut out = None;
     let cur = parse_edit_length(buf, u);
@@ -1390,6 +1479,9 @@ pub fn kv_field(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: N
 /// [`kv_field`] in an explicit language (no global read).
 #[allow(clippy::too_many_arguments)]
 pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str, ru: bool) -> bool {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_field_lang(&mut row, salt, k, v, kind, lo, hi, unit, ru);
+    }
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
     let done = cell(
@@ -1550,6 +1642,18 @@ mod tests {
         });
     }
 
+    /// [`with_ui`] drawn twice: a new grid's first pass only sizes it and top-aligns its cells.
+    fn with_shown_ui(mut f: impl FnMut(&mut egui::Ui)) {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        ctx.set_style(ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact).style());
+        for _ in 0..2 {
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, &mut f);
+            });
+        }
+    }
+
     fn with_ui(f: impl FnOnce(&mut egui::Ui)) {
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
@@ -1633,10 +1737,12 @@ mod tests {
     /// unit go on the row below, at the field column, never beside the label's text block.
     #[test]
     fn wrapped_label_takes_its_own_row_and_the_field_goes_below() {
-        with_ui(|ui| {
-            let curve = crate::tr_lang(true, "render_pro.curve", &[]);
-            let long = format!("{curve} {curve}");
-            let short = "x";
+        // asserted after the last pass: the first one only sizes the grid
+        let curve = crate::tr_lang(true, "render_pro.curve", &[]);
+        let long = format!("{curve} {curve}");
+        let short = "x";
+        let mut seen = None;
+        with_shown_ui(|ui| {
             ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
             let mut a = 1.0;
             let mut b = 2.0;
@@ -1647,15 +1753,47 @@ mod tests {
                 });
             });
             let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
-            let (_, lr, rows, _) = log.iter().find(|r| r.0 == long).cloned().expect("long label drawn");
-            assert!(rows > 1, "the test label must wrap at {}", key_col_w(0.0));
-            let field = probed(ui.ctx(), &long).expect("field drawn");
-            assert!(field.top() >= lr.bottom() - 0.5, "field {field:?} beside its label {lr:?}");
-            assert!(field.left() > lr.left(), "field {field:?} left of the field column");
-            let (_, sr, _, _) = log.iter().find(|r| r.0 == short).cloned().expect("short label drawn");
-            let next = probed(ui.ctx(), short).expect("next field drawn");
-            assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
-            assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line");
+            seen = Some((log, probed(ui.ctx(), &long), probed(ui.ctx(), short)));
+        });
+        let (log, field, next) = seen.expect("drawn");
+        let (_, lr, rows, _) = log.iter().find(|r| r.0 == long).cloned().expect("long label drawn");
+        assert!(rows > 1, "the test label must wrap at {}", key_col_w(0.0));
+        let field = field.expect("field drawn");
+        assert!(field.top() >= lr.bottom() - 0.5, "field {field:?} beside its label {lr:?}");
+        assert!(field.left() > lr.left(), "field {field:?} left of the field column");
+        let (_, sr, _, _) = log.iter().find(|r| r.0 == short).cloned().expect("short label drawn");
+        let next = next.expect("next field drawn");
+        assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
+        assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line: {sr:?} {next:?}");
+    }
+
+    /// In the 240 pt panel of a small screen the key, value and unit still fit side by side.
+    #[test]
+    fn the_key_column_gives_way_in_the_narrow_panel() {
+        use ddc_ui::theme::layout::PROP_KEY_MIN;
+        let avail = crate::shell::fold::PROPS_COMPACT_W - 2.0 * ddc_ui::theme::space::MD;
+        let k = key_col_w(avail);
+        assert!(k + GAP + WIDGET_W <= avail && k >= PROP_KEY_MIN - 40.0, "{k} in {avail}");
+        assert_eq!(key_col_w(0.0), PROP_KEY_MIN);
+    }
+
+    /// The panel of a small screen leaves the key too little room: the label stays whole on a row
+    /// of its own and its field goes below.
+    #[test]
+    fn a_narrow_panel_shows_a_long_label_whole_above_its_field() {
+        with_ui(|ui| {
+            let k = crate::tr_lang(false, "view_range.depth", &[]);
+            ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+            let mut v = 1.0;
+            let narrow = ddc_ui::theme::layout::PROP_KEY_MIN - 40.0;
+            props_at(ui, "narrow_test", narrow, |ui| {
+                kv_field(ui, egui::Id::new("narrow"), &k, &mut v, NumKind::Plain { decimals: 1, step: 1.0 }, 0.0, 10.0, "m");
+            });
+            let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+            let (_, label, rows, elided) = log.iter().find(|r| r.0 == k).cloned().expect("label drawn");
+            assert!(!elided && rows == 1, "elided {elided}, rows {rows}");
+            let field = probed(ui.ctx(), &k).expect("field drawn");
+            assert!(field.top() >= label.bottom() - 0.5, "field {field:?} beside {label:?}");
         });
     }
 

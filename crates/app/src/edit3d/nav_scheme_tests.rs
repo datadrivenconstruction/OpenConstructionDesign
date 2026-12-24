@@ -105,6 +105,8 @@ fn changed(a: f32, b: f32) -> bool {
 #[test]
 fn left_drag_on_empty_space_frames_and_does_not_orbit() {
     let mut r = Rig::new(Scheme::Pro);
+    // as the app starts: the bare editor keeps the wall tool armed, which takes the pointer
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
     let before = r.cam();
     let mut framing = false;
     r.drag(PointerButton::Primary, Modifiers::NONE, |r| {
@@ -350,6 +352,82 @@ fn selected_wall() -> (Rig, i64, Pos2) {
     (r, id, at)
 }
 
+fn idle(r: &mut Rig) {
+    for _ in 0..30 {
+        r.frame(vec![]);
+    }
+}
+
+/// Press and release come in separate frames, so the press has begun a drag: the click must
+/// still reach the Select tool.
+#[test]
+fn a_click_passes_the_drag_its_press_began() {
+    let (mut r, id, at) = selected_wall();
+    let pushes = r.ed.pushes;
+    r.click_at(at);
+    assert_eq!(r.ed.selection, vec![crate::editor::Sel::Wall(id)], "a second click lost the wall");
+    idle(&mut r);
+    r.mods = Modifiers::CTRL;
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::CTRL)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::CTRL)]);
+    r.frame(vec![]);
+    assert!(r.ed.selection.is_empty(), "Ctrl+click did not deselect");
+    r.mods = Modifiers::NONE;
+    idle(&mut r);
+    // a hand that slips past the frame threshold but not past a click
+    let slip = at + egui::vec2(5.0, 0.0);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    r.frame(vec![Event::PointerMoved(slip)]);
+    r.frame(vec![Rig::btn(slip, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection, vec![crate::editor::Sel::Wall(id)], "a trembling click did not select");
+    idle(&mut r);
+    // the ground in front of the wall: in the view, under nothing
+    let empty = r.screen(3.0, -2.0, 0.0);
+    r.frame(vec![Event::PointerMoved(empty)]);
+    assert!(r.view.e3.rect.is_some_and(|v| v.contains(empty)) && !r.view.overlay_hover, "{empty:?}");
+    assert!(r.view.e3.hover.is_none(), "not empty space");
+    r.click_at(empty);
+    assert!(r.ed.selection.is_empty(), "a click on empty space did not clear");
+    assert_eq!((r.ed.pushes, r.ed.walls.len()), (pushes, 1));
+}
+
+/// Two walls selected: Ctrl+click takes out only the clicked one, a plain click picks one, and
+/// a slip on a selected element is a click that moves nothing.
+#[test]
+fn a_click_on_a_selected_element_keeps_or_toggles_only_it() {
+    use crate::editor::Sel;
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(3.0, 0.0)), (ddc_geom::v2(4.0, 0.0), ddc_geom::v2(7.0, 0.0))]);
+    let (a, b) = (r.ed.walls[0].id, r.ed.walls[1].id);
+    r.with_scene();
+    r.ed.selection = vec![Sel::Wall(a), Sel::Wall(b)];
+    r.frame(vec![]);
+    let (at, other) = (r.screen(1.5, 0.0, 1.0), r.screen(5.5, 0.0, 1.0));
+    let (pushes, before) = (r.ed.pushes, wall_a(&r, a));
+    r.mods = Modifiers::CTRL;
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::CTRL)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::CTRL)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(b)]);
+    r.mods = Modifiers::NONE;
+    idle(&mut r);
+    r.click_at(other);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(b)], "a click on the selected wall lost it");
+    idle(&mut r);
+    r.click_at(at);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a)], "a click on another wall selects it");
+    idle(&mut r);
+    let slip = at + egui::vec2(5.0, 0.0);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    r.frame(vec![Event::PointerMoved(slip)]);
+    r.frame(vec![Rig::btn(slip, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
+    assert_eq!((r.ed.pushes, wall_a(&r, a)), (pushes, before), "a slip moved the wall");
+}
+
 /// A click whose button stays down for some frames, with a hand that trembles, moves nothing and
 /// leaves no undo step; with Ctrl it makes no copy.
 #[test]
@@ -538,6 +616,7 @@ fn a_selected_door_dragged_by_the_left_button_stays_in_its_wall() {
 #[test]
 fn a_selected_slab_dragged_by_the_left_button_moves_in_one_step() {
     let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
     let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
     let st = r.ed.model.add_slab_type("S nav", &layer).unwrap();
     let spec = ddc_model::SlabSpec {
@@ -550,7 +629,8 @@ fn a_selected_slab_dragged_by_the_left_button_moves_in_one_step() {
     let id = r.ed.model.add_slab(&spec).unwrap();
     r.ed.reload().unwrap();
     r.with_scene();
-    let at = r.screen(3.0, 2.0, 0.0);
+    // off the middle: the gizmo's upright arrow covers the top of a thin body there
+    let at = r.screen(1.0, 1.0, 0.0);
     let n = drag_selected(&mut r, at, egui::vec2(90.0, 0.0));
     assert_eq!(n, 1);
     assert!((slab_x(&r, id) - 0.0).abs() > 0.05, "the slab did not move");
@@ -561,11 +641,14 @@ fn a_selected_slab_dragged_by_the_left_button_moves_in_one_step() {
 #[test]
 fn a_selected_component_dragged_by_the_left_button_moves_in_one_step() {
     let mut r = Rig::new(Scheme::Pro);
-    let ctype: i64 = r.ed.model.sql().query_row("SELECT id FROM comp_type ORDER BY id LIMIT 1", [], |q| q.get(0)).unwrap();
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    let family = r.ed.model.load_library_family("Table").unwrap();
+    let ctype = r.ed.model.comp_types(family).unwrap()[0].0;
     let id = r.ed.model.add_component(&ddc_model::CompSpec::at(r.ed.level, ctype, 3.0, 2.0)).unwrap();
     r.ed.reload().unwrap();
     r.with_scene();
-    let at = r.screen(3.0, 2.0, 0.3);
+    // on the table top (a ray under it may pass beside the legs), off the middle: the height arrow ends there
+    let at = r.screen(3.45, 2.2, 0.74);
     let n = drag_selected(&mut r, at, egui::vec2(90.0, 0.0));
     assert_eq!(n, 1);
     let (x, y) = comp_xy(&r, id);

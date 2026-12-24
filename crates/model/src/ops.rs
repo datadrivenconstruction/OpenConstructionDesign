@@ -490,6 +490,11 @@ impl Model {
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
         // solid attachments to deleted hosts are removed in the same entry
+        let inv = if crate::changes::touch_of(&self.tracker).deleted(&crate::floor_loads::HOST_TABLES) {
+            inv.then(crate::floor_loads::prune(&tx)?)
+        } else {
+            inv
+        };
         // only tables this operation deleted from or wrote to can leave dangling rows
         let t = crate::changes::touch_of(&self.tracker);
         let inv = if crate::derives(kind) {
@@ -562,7 +567,7 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
@@ -731,7 +736,7 @@ impl Model {
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
-                if ddc_geom::cancel::requested() {
+                if ddc_geom::cancel::before_commit() {
                     return Err(Error::Cancelled);
                 }
                 tx.commit()?;
@@ -744,7 +749,7 @@ impl Model {
             };
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
-            if ddc_geom::cancel::requested() {
+            if ddc_geom::cancel::before_commit() {
                 return Err(Error::Cancelled);
             }
             tx.commit()?;
@@ -811,7 +816,7 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }

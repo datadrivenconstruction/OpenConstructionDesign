@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} در ارتفاع {1} متری، بالاتر یا برابر بالای طبقه‌ی {2} ({3} متر) است",
  "ai.check.off_level_below": "{0} {1} متر پایین‌تر از طبقه‌ی {2} قرار دارد",
  "ai.check.shaft_cuts_nothing": "شفت از {0} هیچ دال، سقف یا بامی را قطع نمی‌کند",
- "ai.check.stair_outside_shaft": "پله {0} متر بیرون از {1} قرار دارد"
+ "ai.check.stair_outside_shaft": "پله {0} متر بیرون از {1} قرار دارد",
+ "ai.check.motion_skipped": "حرکت بررسی نشده است: {a}؛ بررسی تداخل فقط وضعیت ترسیم‌شده را در بر می‌گیرد",
+ "ai.check.motion_unbounded": "حرکت بررسی نشده است: {a}؛ فرمول آن مسیر حرکت را محدود نمی‌کند",
+ "ai.check.motion_blocked": "حرکت مسدود است: {a} × {b}",
+ "ai.check.room_above_storey": "ارتفاع اتاق {0} متر در طبقه‌ای به ارتفاع {1} متر است",
+ "ai.check.stair_no_arrival": "پله به جایی بدون کف می‌رسد: نزدیک‌ترین کف {0} متر فاصله دارد",
+ "ai.check.wall_in_opening": "یک دیوار درون {0} تمام می‌شود",
+ "ai.check.grid_clear": "محور {0} از هیچ دیوار یا ستونی نمی‌گذرد",
+ "ai.check.grid_not_checked": "محورها بررسی نشدند: پروژه مش‌های واردشده دارد",
+ "ai.check.clash_touch": "تماس: {a} و {b} (طول تماس، بدون هم‌پوشانی)"
 }

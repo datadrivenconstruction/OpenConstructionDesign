@@ -16,6 +16,7 @@ use ddc_render::{Aabb, Ray, Scene, SceneMesh};
 use egui::{Pos2, Rect};
 
 use super::math::{ray_segment, Cam};
+use crate::scene_origin::SceneOrigin;
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
 use crate::scene_ids::{AI_PREVIEW, EXT_MASS, EXT_SOLID, EXT_TOPO};
@@ -319,6 +320,48 @@ impl Body {
         }
     }
 
+    /// The body itself, without its section fills.
+    pub fn for_solid_tris(&self, scene: &Scene, f: impl FnMut([Vec3; 3])) {
+        self.tris(scene, false, f);
+    }
+
+    /// Triangles of the section fill `hit` lies on, empty when it lies on the body. A layered
+    /// element has a fill per layer: all of them in that plane make the one cut face.
+    pub fn fill_at(&self, scene: &Scene, hit: &Hit3) -> Vec<[Vec3; 3]> {
+        let size = hit.point.abs().max_element();
+        let tol = 2e-3f32.max(size * 8.0 * f32::EPSILON);
+        let fills: Vec<Vec<[Vec3; 3]>> = self
+            .fills(scene)
+            .into_iter()
+            .filter_map(|mi| scene.meshes.get(mi))
+            .map(|m| {
+                m.triangles
+                    .iter()
+                    .filter_map(|t| {
+                        let g = |i: u32| m.positions.get(i as usize).map(|p| Vec3::from(*p));
+                        Some([g(t[0])?, g(t[1])?, g(t[2])?])
+                    })
+                    .collect()
+            })
+            .collect();
+        let normal = |[a, b, c]: [Vec3; 3]| (b - a).cross(c - a).normalize_or_zero();
+        let in_plane = |t: [Vec3; 3]| {
+            let n = normal(t);
+            n.dot(hit.normal).abs() > 0.99 && n.dot(hit.point - t[0]).abs() <= tol
+        };
+        let under = |t: [Vec3; 3]| {
+            let (n, [a, b, c]) = (normal(t), t);
+            in_plane(t)
+                && [(a, b), (b, c), (c, a)].iter().all(|&(u, v)| {
+                    n.dot((v - u).normalize_or_zero().cross(hit.point - u)) >= -tol
+                })
+        };
+        if !fills.iter().flatten().any(|&t| under(t)) {
+            return vec![];
+        }
+        fills.into_iter().flatten().filter(|&t| in_plane(t)).collect()
+    }
+
     /// Every triangle of the body (broken indices are skipped).
     pub fn for_tris(&self, scene: &Scene, f: impl FnMut([Vec3; 3])) {
         self.tris(scene, true, f);
@@ -601,6 +644,9 @@ impl Bodies {
             .map(|g| (g.id, crate::elem::datum::grid_line(g.spec.a, g.spec.b, g.spec.bulge)))
             .collect();
         self.grid_segs.clear();
+        // shifted while still f64, like the grid bodies they sit on
+        let o = ed.scene_origin();
+        let lines: Vec<_> = lines.into_iter().map(|(id, l)| (id, l.into_iter().map(|q| (q.0 - o.x, q.1 - o.y)).collect())).collect();
         self.add_grid_lines(&lines);
     }
 
@@ -934,7 +980,7 @@ impl Bodies {
             let shown = out.by_target.contains_key(&t);
             if let Some(m) = shown.then(|| ed.pick_pane(o)).flatten() {
                 let (mut pos, mut tris) = (vec![], vec![]);
-                push_mesh(&mut pos, &mut tris, &m, 0.0);
+                push_mesh(&mut pos, &mut tris, &m, ed.plan_origin);
                 out.push(Body::own(t, pos, tris, 0));
             }
         }
@@ -1373,12 +1419,12 @@ pub(crate) fn ids(m: &ddc_model::Model, sql: &str, level: i64) -> Vec<i64> {
 }
 
 /// Model mesh (absolute elevations) to scene vertices (from the active level's elevation).
-pub fn push_mesh(pos: &mut Vec<Vec3>, tris: &mut Vec<[u32; 3]>, m: &ddc_geom::mesh::Mesh, z0: f64) {
+pub fn push_mesh(pos: &mut Vec<Vec3>, tris: &mut Vec<[u32; 3]>, m: &ddc_geom::mesh::Mesh, o: SceneOrigin) {
     let base = pos.len() as u32;
     pos.extend(
         m.positions
             .iter()
-            .map(|p| Vec3::new(p.x as f32, p.y as f32, (p.z - z0) as f32)),
+            .map(|p| o.to_scene([p.x, p.y, p.z])),
     );
     tris.extend(m.triangles.iter().map(|t| t.map(|i| i + base)));
 }

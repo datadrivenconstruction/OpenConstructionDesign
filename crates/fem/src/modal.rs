@@ -76,6 +76,9 @@ pub struct ModalResult {
     pub modes: Vec<Mode>,
     /// Mass that can move along X, Y, Z (fixed DOFs excluded).
     pub total_mass: [f64; 3],
+    /// Mass of all members, and of each entry of `mass_cases`, on free and fixed nodes alike.
+    pub member_mass: f64,
+    pub case_mass: Vec<f64>,
     /// Sum of `ratio` over the returned modes.
     pub cum_ratio: [f64; 3],
     pub iterations: usize,
@@ -130,6 +133,9 @@ fn sturm_check(asm: &crate::solve::Asm, mass: &Mass, lam: &[f64], p: usize) -> R
 struct Mass {
     diag: Vec<f64>,
     blocks: Vec<([usize; 12], M12)>,
+    /// Sum over the members, and over the loads of each mass case.
+    members: f64,
+    cases: Vec<f64>,
 }
 
 impl Mass {
@@ -276,6 +282,7 @@ fn build_mass(fr: &Frame, mo: &ModalOptions, els: &[crate::solve::Elem], eq: &[u
     let mut blocks = Vec::new();
     let nn = fr.nodes.len();
     let mut node = vec![[0.0f64; 3]; nn];
+    let mut cases = vec![];
     for e in els {
         let lumped = mo.mass == MassModel::Lumped || e.rel.iter().any(|&r| r);
         if e.rho_a == 0.0 && e.rho_ip == 0.0 {
@@ -316,13 +323,10 @@ fn build_mass(fr: &Frame, mo: &ModalOptions, els: &[crate::solve::Elem], eq: &[u
             Axes::Global => v[2],
             Axes::Local => (0..3).map(|i| v[i] * e.rot[i][2]).sum(),
         };
+        // signed: an opening gives its part back as an upward load on the same nodes
+        let mut down = vec![0.0f64; nn];
         for ld in &case.loads {
-            let mut put = |n: usize, w: f64| {
-                let m = (-w * k).max(0.0);
-                for d in 0..3 {
-                    node[n][d] += m;
-                }
-            };
+            let mut put = |n: usize, w: f64| down[n] -= w * k;
             match ld {
                 Load::Node { node: n, f } => put(*n, f[2]),
                 Load::Point { member, a, f, axes, .. } => {
@@ -351,7 +355,16 @@ fn build_mass(fr: &Frame, mo: &ModalOptions, els: &[crate::solve::Elem], eq: &[u
                 Load::SelfWeight { .. } => {}
             }
         }
+        let mut sum = 0.0;
+        for (n, m) in down.iter().enumerate().filter(|x| *x.1 > 0.0) {
+            sum += m;
+            for d in 0..3 {
+                node[n][d] += m;
+            }
+        }
+        cases.push(sum);
     }
+    let members: f64 = els.iter().map(|e| e.rho_a * e.l).sum();
     for (n, m) in node.iter().enumerate() {
         for d in 0..3 {
             let q = eq[6 * n + d];
@@ -360,7 +373,7 @@ fn build_mass(fr: &Frame, mo: &ModalOptions, els: &[crate::solve::Elem], eq: &[u
             }
         }
     }
-    Ok(Mass { diag, blocks })
+    Ok(Mass { diag, blocks, members, cases })
 }
 
 /// First `modes` natural modes of the frame (static `Options` give shear and pivot tolerance).
@@ -540,6 +553,8 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
     Ok(ModalResult {
         modes,
         total_mass: total,
+        member_mass: mass.members,
+        case_mass: mass.cases.clone(),
         cum_ratio: cum,
         iterations,
         converged,

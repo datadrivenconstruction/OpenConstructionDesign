@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Sonnenstärke",
  "render_pro.sky_strength": "Himmelsstärke",
  "render_pro.turbidity": "Dunst der Luft",
+ "render_pro.haze_distance": "Dunst mit der Entfernung",
+ "render_pro.mist": "Bodennebel",
+ "render_pro.mist_height": "Nebelhöhe",
+ "render_pro.water_waves": "Wasserkräuselung",
  "render_pro.shadow_softness": "Schattenweichheit",
  "render_pro.ao_radius": "Reichweite der Verdeckung",
  "render_pro.ao_strength": "Stärke der Verdeckung",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Umrisse und scharfe Kanten des Modells. Automatisch folgt dem Ansichtsstil.",
  "render_pro.edges.auto": "Automatisch",
  "render_pro.edges.on": "An",
- "render_pro.edges.off": "Aus"
+ "render_pro.edges.off": "Aus",
+ "render_pro.ground": "Gelände",
+ "render_pro.ground.auto": "Automatisch",
+ "render_pro.ground.off": "Keines",
+ "render_pro.ground.height": "Auf einer Höhe",
+ "render_pro.ground_z": "Geländehöhe",
+ "render_pro.ground_tip": "Der gemalte Boden rund um das Modell. Ausschalten oder tiefer legen, um Wasser und Gruben unter null zu sehen."
 }

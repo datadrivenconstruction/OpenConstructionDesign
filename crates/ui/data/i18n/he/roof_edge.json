@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "הפרופיל תקין",
  "roof_edge.pe.invalid": "הפרופיל נחתך בעצמו, קטן מדי או יש בו פחות מ-3 נקודות",
  "roof_edge.pe.bad_number": "קואורדינטה או בליטה אינן מספר",
- "roof_edge.pe.no_name": "הזינו שם לפרופיל",
- "roof_edge.preset_same": "לגג כבר יש צורה זו"
+ "roof_edge.pe.no_name": "הזינו שם לפרופיל"
 }

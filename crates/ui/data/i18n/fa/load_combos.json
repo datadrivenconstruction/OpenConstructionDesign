@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "بررسی توسط مهندس ذی‌صلاح",
+ "combo.report.label": "ترکیب بار",
+ "combo.report.rule": "قاعده {rule}",
+ "combo.state.accidental": "اتفاقی",
+ "combo.state.seismic": "لرزه‌ای",
+ "combo.state.sls_char": "حالت بهره‌برداری، مشخصه",
+ "combo.state.sls_freq": "حالت بهره‌برداری، متداول",
+ "combo.state.sls_qp": "حالت بهره‌برداری، شبه‌دائمی",
+ "combo.state.uls": "حالت حدی نهایی"
+}

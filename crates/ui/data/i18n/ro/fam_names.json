@@ -170,5 +170,6 @@
  "fam.type.span": "deschidere",
  "fam.name.heat_generator": "Generator de căldură",
  "fam.name.cooling_cassette": "Casetă de răcire",
- "fam.name.water_entry": "Branșament de apă"
+ "fam.name.water_entry": "Branșament de apă",
+ "fam.name.fire_water_entry": "Intrare apă de incendiu"
 }

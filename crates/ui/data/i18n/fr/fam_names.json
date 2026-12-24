@@ -170,5 +170,6 @@
  "fam.type.span": "portée",
  "fam.name.heat_generator": "Générateur de chaleur",
  "fam.name.cooling_cassette": "Cassette de refroidissement",
- "fam.name.water_entry": "Arrivée d'eau"
+ "fam.name.water_entry": "Arrivée d'eau",
+ "fam.name.fire_water_entry": "Arrivée d'eau incendie"
 }

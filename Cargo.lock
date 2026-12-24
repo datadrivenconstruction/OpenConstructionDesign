@@ -1116,6 +1116,7 @@ dependencies = [
  "ddc-render",
  "ddc-script",
  "ddc-ui",
+ "ddc-view",
  "eframe",
  "egui",
  "egui-wgpu",
@@ -1342,6 +1343,13 @@ dependencies = [
  "ttf-parser",
  "unicode-bidi",
  "web-time",
+]
+
+[[package]]
+name = "ddc-view"
+version = "2.1.0"
+dependencies = [
+ "ddc-render",
 ]
 
 [[package]]

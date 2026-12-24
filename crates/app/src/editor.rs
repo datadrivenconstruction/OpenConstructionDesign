@@ -268,6 +268,8 @@ pub struct OpWritten {
     pub follow: Vec<(i64, ddc_model::MepIssue)>,
     /// Railings whose edge the operation removed.
     pub loose: Vec<i64>,
+    /// Walls the operation left with an open corner.
+    pub left: Vec<(i64, ddc_model::Stayed)>,
 }
 
 /// The write of [`Editor::run_op`] on whichever thread holds the model: a refused op undoes all
@@ -276,8 +278,14 @@ pub fn op_write(m: &mut Model, f: &OpFn) -> OpWritten {
     // the follow problems are kept per thread: only this op's are reported
     ddc_model::take_follow_problems();
     ddc_model::take_loose_railings();
+    ddc_model::take_left_open();
     let wrote = m.step(|m| (f.0)(m)).map(|((), w)| w);
-    OpWritten { wrote, follow: ddc_model::take_follow_problems(), loose: ddc_model::take_loose_railings() }
+    OpWritten {
+        wrote,
+        follow: ddc_model::take_follow_problems(),
+        loose: ddc_model::take_loose_railings(),
+        left: ddc_model::take_left_open(),
+    }
 }
 
 /// A replayable model operation for [`Editor::run_op`].
@@ -317,6 +325,8 @@ pub struct Editor {
     pub level: i64,
     pub types: Vec<WallType>,
     pub current_type: usize,
+    /// Joints of the selected part moved for a look; never part of the model.
+    pub(crate) joint_view: crate::joint_preview::JointPreview,
     /// Which line of the wall the drawn points are: centre or one of the two faces.
     pub wall_line: WallLine,
     /// Sideways shift of the drawn wall from the location line, m (positive to the left of a to b).
@@ -363,6 +373,8 @@ pub struct Editor {
     pub room_watch: crate::room_watch::Watch,
     /// Railings the last operation set free, until the status line tells it; see `status.rs`.
     pub(crate) loose_rails: crate::status::Kept,
+    /// Open corners of the last step, and whether the status line has had them once.
+    pub(crate) corner_note: Option<(String, bool)>,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
     /// The reference drawings that go on sheets and in print.
@@ -383,6 +395,8 @@ pub struct Editor {
     pub curtain_lines: Vec<(i64, V2, V2)>,
     /// Elevation of the current level: 3D is built from it.
     pub elevation: f64,
+    /// Plan part of the 3D scene's origin (`scene_origin`).
+    pub(crate) plan_origin: crate::scene_origin::SceneOrigin,
     pub cw_defaults: CurtainDefaults,
     /// Model sections and elevations; the "Section" tool; dragging a mark grip.
     pub views: Vec<(i64, ddc_model::SectionSpec)>,
@@ -615,9 +629,11 @@ impl Editor {
             pick_filter: Default::default(),
             room_watch: Default::default(),
             loose_rails: Default::default(),
+            corner_note: None,
             undo_kept: vec![],
             underlays: Default::default(),
             revision: 0,
+            joint_view: Default::default(),
             levels_memo: Default::default(),
             ann_memo: Default::default(),
             markers_memo: Default::default(),
@@ -626,6 +642,7 @@ impl Editor {
             slabs: vec![],
             curtain_lines: vec![],
             elevation: 0.0,
+            plan_origin: Default::default(),
             cw_defaults: CurtainDefaults::default(),
             views: vec![],
             mass: None,
@@ -681,6 +698,13 @@ impl Editor {
         e.project.mark_clean(&e.model);
         // the wall tool it opens with is its session from the start
         crate::interact::Interaction::refresh(&mut e);
+        Ok(e)
+    }
+
+    /// An editor over a model already loaded, for work without a window; nothing is seeded into it.
+    pub fn over(m: Model) -> Result<Self, ddc_model::Error> {
+        let mut e = Self::new_in_memory()?;
+        e.replace_model(m)?;
         Ok(e)
     }
 
@@ -2151,6 +2175,7 @@ impl Editor {
             self.status = note;
         }
         self.loose_rails = crate::status::Kept::new(w.loose.len());
+        self.corner_note = crate::status::left_open_text(&w.left).map(|t| (t, false));
         self.settle_status();
         r
     }
@@ -2682,6 +2707,10 @@ impl Editor {
             .wall_cuts
             .get(&strips, &prefs, &ops, slabs, self.height, tol);
         drop(span);
+        for (i, e) in &wc.uncut {
+            let id = self.walls[*i].id.to_string();
+            issues.push(crate::tr("edit_status.diag.piece", &[("id", id.as_str()), ("l", "0"), ("k", "0"), ("e", e.as_str())]));
+        }
         let span = ddc_model::perf::span("scene.wall_meshes");
         let (fps, fillers, cut) = (&wc.fps, &wc.fillers, &wc.cut);
         let bulges: Vec<f64> = self.walls.iter().map(|w| w.bulge).collect();
@@ -2693,13 +2722,15 @@ impl Editor {
         for e in &cut.skipped {
             issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
         }
+        // wall and opening bodies are built from their level: the origin is taken off in plan only
+        let origin = self.plan_origin;
         let mesh = |element: u32, tag: u32, m: &ddc_geom::mesh::Mesh| SceneMesh {
             element,
             tag,
             positions: m
                 .positions
                 .iter()
-                .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+                .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
                 .collect(),
             triangles: m.triangles.clone(),
         };
@@ -2910,14 +2941,15 @@ impl Editor {
                 let flat = ddc_geom::wall_lean::flat_strip(&strips[wi], bulges[wi], o.along, o.width);
                 for m in &mut meshes[start..] {
                     for p in &mut m.positions {
+                        let w = origin.to_world((*p).into());
                         let q = ddc_geom::wall_lean::tilt(
                             &flat,
                             0.0,
                             &leans[wi],
-                            ddc_geom::v3(p[0] as f64, p[1] as f64, p[2] as f64),
+                            ddc_geom::v3(w[0], w[1], w[2]),
                             o.sill,
                         );
-                        *p = [q.x as f32, q.y as f32, q.z as f32];
+                        *p = origin.to_scene([q.x, q.y, q.z]).to_array();
                     }
                 }
             };
@@ -2926,7 +2958,7 @@ impl Editor {
                 continue;
             }
             if !filled && h.half > 0.01 {
-                meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail));
+                meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail, origin));
                 tilt_from(&mut meshes);
                 continue;
             }
@@ -2941,7 +2973,7 @@ impl Editor {
                     positions: m
                         .positions
                         .iter()
-                        .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+                        .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
                         .collect(),
                     triangles: m.triangles,
                 });
@@ -3094,6 +3126,7 @@ fn wall_footprint(s: &Strip, joined: Option<&ddc_geom::layered::Joined>, i: usiz
     let plain = plain_pieces(s);
     let pieces = joined.map_or(&plain, |j| &j.pieces[i]);
     layer_footprints(s, pieces, i, tol)
+        .or_else(|_| layer_footprints(s, &plain, i, tol))
         .map(|fp| fp.into_iter().flatten().map(|p| p.outer).collect())
         .unwrap_or_default()
 }

@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Informacje o wydaniu",
  "whereis.app.tips": "Wskazówki",
  "whereis.app.messages": "Powiadomienia, Dziennik komunikatów",
- "cmd.app.messages": "Komunikaty"
+ "cmd.app.messages": "Komunikaty",
+ "whereis.help.licenses": "Wersja, O programie, Kompilacja, Informacje o programie"
 }

@@ -9,8 +9,8 @@
     "generate_project", "revise_project", "drop_item", "replan_items", "show_elements"
   ],
   "groups": [
-    {"name": "modify", "about": "read and set any parameter, move, copy, rotate, mirror, set material, undo and redo a step",
-     "tools": ["move_elements", "copy_elements", "rotate_elements", "mirror_elements", "set_material", "elem_describe", "elem_set", "history_recent", "undo_step", "redo_step"]},
+    {"name": "modify", "about": "read and set any parameter, move, copy, rotate, mirror, set material, loads on elements, undo and redo a step",
+     "tools": ["move_elements", "copy_elements", "rotate_elements", "mirror_elements", "set_material", "elem_describe", "elem_set", "history_recent", "undo_step", "redo_step", "set_loads", "list_loads"]},
     {"name": "shape", "about": "scale, array, pin, demolish, join, repeat a storey, flip, wall offset and split, levels, grids, rooms, footings",
      "tools": ["scale_elements", "array_elements", "offset_wall", "split_wall", "pin_elements", "demolish_elements", "flip_openings", "join_elements", "repeat_storey", "join_geometry",
                "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "room_loads", "create_grids"]},
@@ -59,7 +59,7 @@
     {"name": "scope", "on_demand": true, "about": "the work wanted and its facts, what is missing",
      "tools": ["scope_get", "scope_set_intent", "scope_set_fact", "find_missing"]},
     {"name": "issues", "on_demand": true, "about": "fixes of findings, issues, checkpoints of the checks",
-     "tools": ["apply_fix", "create_issue", "list_issues", "mark_checkpoint"]},
+     "tools": ["apply_fix", "list_clashes", "review_clashes", "create_issue", "list_issues", "mark_checkpoint"]},
     {"name": "measures", "on_demand": true, "about": "measurements saved in a view, distances and sun hours of the site context, coordinate systems",
      "tools": ["measure_list", "measure_eval", "measure_save", "site_context", "convert_coordinates"]},
     {"name": "sheet_marks", "on_demand": true, "about": "title block template, revision clouds, keynotes",

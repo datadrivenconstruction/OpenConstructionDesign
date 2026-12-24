@@ -216,9 +216,10 @@
  "whereis.view.filters": "Filter tampilan",
  "whereis.arch.solid_extrusion": "Bentuk padat",
  "whereis.arch.skylight": "Jendela atap",
- "whereis.arch.roof": "Atap limasan, Atap pelana, Atap miring",
+ "whereis.arch.roof": "Atap limasan, Atap pelana, Atap miring tunggal, Atap menurut tapak, Garis luar atap",
  "whereis.help.whats_new": "Catatan rilis",
  "whereis.app.tips": "Petunjuk",
  "whereis.app.messages": "Notifikasi, Log pesan",
- "cmd.app.messages": "Pesan"
+ "cmd.app.messages": "Pesan",
+ "whereis.help.licenses": "Versi, Tentang, Build, Info program"
 }

@@ -9,5 +9,6 @@
  "level.last": "Son kat silinemez",
  "level.deleted": "Kat silindi",
  "level.not_empty": "Kat boş değil: önce elemanlarını silin",
- "level.err_delete": "Kat silinmedi: {e}"
+ "level.err_delete": "Kat silinmedi: {e}",
+ "level.left_behind": "Yeni kat yüksekliğine uyarlanmadı: {list}"
 }

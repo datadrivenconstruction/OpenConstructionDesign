@@ -18,6 +18,7 @@ Eine Liste ist eine lebendige Datenansicht des Modells: Zeilen sind Elemente der
 - `Ctrl+Alt+5` - Oberfläche "Modell + Tabelle"
 
 ## tips
+- Jeder Bauteilplan nennt seinen Umfang: das ganze Gebäude (Voreinstellung), eine Ebene oder mehrere. «Umfang» über der Tabelle wählt ihn; ein auf dem Blatt ausgewählter Plan hat dieselbe Wahl, und XLSX-, CSV- und PDF-Dateien nennen ihn. Ein früher platzierter Plan behält die gezeigten Ebenen.
 - Mengen stammen aus der realen Geometrie: Schichten, Öffnungen und Schnitte werden berücksichtigt.
 - Wandspalten umfassen Länge, Höhe, Dicke, Grundrissfläche und Seitenfläche.
 - Bedingungen nötig ("Türen breiter als 900")? Eine Abfrage verwenden: [[topic:query_bulk]].

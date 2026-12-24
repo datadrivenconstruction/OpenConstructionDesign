@@ -44,5 +44,6 @@
  "ai.step.jump.tip": "转到步骤开头",
  "ai.step.why.unknown_tool": "助手调用了不存在的工具",
  "ai.step.why.check_too_big": "已跳过图片检查：模型为 {n} MB，上限为 {max} MB",
- "ai.step.why.check_no_view": "已跳过图片检查：无法绘制建筑"
+ "ai.step.why.check_no_view": "已跳过图片检查：无法绘制建筑",
+ "ai.step.why.check_no_consent": "已跳过图片检查：您尚未允许发送建筑的自动图片"
 }

@@ -14,6 +14,8 @@
  "job.redo_reimport": "en stor import beholdes ikke for omgjøring: importer filen på nytt",
  "job.cancel": "Avbryt",
  "job.cancelled": "Avbrutt, modellen er uendret",
+ "job.memory.stopped": "Importen ble stoppet: ledig minne var i ferd med å ta slutt. Prosjektet er uendret. Lukk andre programmer og prøv igjen.",
+ "job.memory.need": "Importen ble ikke startet: den trenger ca. {need} MB ledig minne, {free} MB er ledig. Prosjektet er uendret. Lukk andre programmer og prøv igjen.",
  "job.failed": "Mislyktes",
  "job.retry": "Prøv igjen",
  "job.state.failed": "Mislyktes",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "kontrollerer typene",
  "ai.stage.family_connectors": "kontrollerer tilkoblingene",
  "ai.stage.family_tests": "kjører testene",
- "ai.stage.family_limits": "prøver grensene"
+ "ai.stage.family_limits": "prøver grensene",
+ "job.title.repair": "Lagrer en reparert kopi"
 }

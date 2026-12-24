@@ -27,5 +27,15 @@
  "materials.run_unknown": "Not known whether these results match the material values of today. Run the calculation again.",
  "materials.mat.value_typical": "{value} (typical)",
  "materials.mat.value_own": "{value} (own)",
- "materials.mat.typical_check": "Typical values have to be checked for the real product."
+ "materials.mat.typical_check": "Typical values have to be checked for the real product.",
+ "materials.mat.density_none": "not set, own weight is not counted",
+ "materials.run_no_density": "The density of at least one material was not set: its own weight is not counted in these results.",
+ "materials.mat.value_agent": "{value} (entered by the AI agent, not confirmed)",
+ "materials.mat.value_unsourced": "{value}, without source",
+ "materials.mat.source_none": "without source",
+ "materials.mat.agent_note": "The AI agent entered: {list}. Confirm these values or enter your own.",
+ "materials.mat.confirm_agent": "Confirm the agent's values",
+ "materials.run_values_agent": "Some material values of these results were entered by the AI agent and are not confirmed.",
+ "materials.run_values_unsourced": "Some material values of these results are without source.",
+ "materials.mat.value_catalogue": "{value} (from the program's build-up catalogue)"
 }

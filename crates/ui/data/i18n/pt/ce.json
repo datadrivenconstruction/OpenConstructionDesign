@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Em eletroduto, parede maciça",
  "ce.laying.clipped": "Fixado, aparente",
  "ce.laying.tray": "Em eletrocalha, ao ar livre",
- "ce.laying.ground": "Enterrado"
+ "ce.laying.ground": "Enterrado",
+ "ce.assume.closed_tray": "Contado como caminho de cabos fechado: as correntes menores e mais seguras.",
+ "ce.assume.soil": "Colocado diretamente em terreno seco. A temperatura aqui é a do solo.",
+ "ce.resize": "O circuito tem {old} mm², o cálculo dá {new} mm². Nada muda enquanto não aplicar.",
+ "ce.source.model": "As correntes são calculadas pelo modelo térmico próprio do programa, a confirmar por um engenheiro eletrotécnico; não constituem prova segundo IEC ou DIN. Os valores próprios são opcionais. Não abrangido: tubos em isolamento térmico, sol direto e harmónicas; nesses casos o cabo transporta menos.",
+ "ce.standard": "Correntes dos cabos",
+ "ce.standard.model": "Modelo térmico próprio"
 }

@@ -113,6 +113,7 @@ impl State {
 struct Snap {
     level: i64,
     height: f64,
+    origin: crate::scene_origin::SceneOrigin,
     gfx: Arc<crate::view_gfx_ui::GfxLayer>,
     tex: crate::mat_tex::Layers,
     cuts: Arc<crate::wall_cuts::WallCuts>,
@@ -125,6 +126,7 @@ fn build(copy: ddc_model::WorkerCopy, s: Snap, need: Vec<(i64, f64)>, c: &Progre
     let mut ed = Editor::new_in_memory().map_err(crate::heavy::err_text)?;
     ed.model = copy.open().map_err(crate::heavy::err_text)?;
     (ed.height, ed.underlay_on, ed.scene_providers, ed.wall_cuts) = (s.height, false, true, s.cuts);
+    ed.plan_origin = s.origin;
     for (id, dz) in need {
         ed.level = id;
         let b = if id == s.level {
@@ -278,6 +280,7 @@ impl Editor {
             let snap = Snap {
                 level,
                 height: self.height,
+                origin: self.plan_origin,
                 gfx,
                 tex: (*crate::mat_tex::layers(self)).clone(),
                 cuts: self.wall_cuts.clone(),

@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Mayor distancia de un rociador a un muro antes de que quede una esquina sin cubrir.",
  "gen.rule.fire.head_wall_min.title": "Rociador a muro, mínimo",
  "gen.rule.fire.head_wall_min.desc": "Distancia mínima de un rociador a un muro para que no se bloquee la descarga.",
+ "gen.rule.fire.head_gain_min.title": "Ganancia de una malla de rociadores más densa",
+ "gen.rule.fire.head_gain_min.desc": "Parte del local que una malla más densa debe cubrir de más para sustituir a la mejor, cuando deja un punto sin cubrir.",
  "gen.rule.fire.head_drop.title": "Bajada de rociador",
  "gen.rule.fire.head_drop.desc": "Distancia de un rociador colgante bajo el intradós del forjado.",
  "gen.rule.fire.density.title": "Densidad de rociadores",

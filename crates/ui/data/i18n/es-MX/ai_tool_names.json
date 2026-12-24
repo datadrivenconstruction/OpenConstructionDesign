@@ -1,3 +1,7 @@
 {
- "ai.tool.self_check": "Revisando imágenes del resultado"
+ "ai.tool.self_check": "Revisando imágenes del resultado",
+ "ai.tool.set_loads": "Asignando cargas",
+ "ai.tool.list_loads": "Leyendo cargas",
+  "ai.tool.list_clashes": "Leyendo grupos de colisiones",
+  "ai.tool.review_clashes": "Preparando la revisión de colisiones"
 }

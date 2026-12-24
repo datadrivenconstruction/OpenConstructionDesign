@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "ویرایش شیت‌ها",
  "api.cmd.write_documents": "متن‌های اسناد پروژه",
  "ai.tool.edit_sheets": "ویرایش شیت‌ها",
- "ai.tool.write_documents": "متن‌های اسناد پروژه"
+ "ai.tool.write_documents": "متن‌های اسناد پروژه",
+ "doctext.col.paper": "اندازه کاغذ",
+ "doctext.pack": "بسته الگو",
+ "doctext.pack.apply": "اعمال",
+ "doctext.pack.done": "بسته الگو اعمال شد: {name}",
+ "doctext.pack.failed": "بسته الگو اعمال نشد: {error}",
+ "doctext.pack.hint": "عنوان اسناد و متن فصل‌ها را برای کشور تنظیم می‌کند؛ متن‌های خودتان می‌مانند",
+ "doctext.pack.none": "بسته الگو انتخاب کنید",
+ "doctext.sec.register": "نقشه‌ها"
 }

@@ -10,6 +10,7 @@
 //! singular is reported by the solver and mapped to an `unstable` issue on the node key.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use ddc_fem::{Axes, Combo, Frame, Load as FLoad, LoadCase as FCase, Material, Member, Orient};
 use ddc_fem::{Restraint, Section, Support};
@@ -47,10 +48,19 @@ pub struct CaseLoads {
     pub intended: [f64; 3],
     /// Force carried by `line_support` walls (outside the frame; their reaction is minus it).
     pub walls: [f64; 6],
+    /// Force of the area loads that found neither a member nor a wall.
+    pub lost: P3,
     /// Sum of the load magnitudes, the scale of the equilibrium check.
     pub scale: f64,
     /// Expanded solver loads.
     pub count: usize,
+}
+
+/// Loads that become mass in a modal run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MassLoads {
+    pub loads: Vec<FLoad>,
+    pub info: CaseLoads,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,6 +69,8 @@ pub struct CalcInput {
     /// Per solver node: stable key and analytical index.
     pub node_keys: Vec<String>,
     pub an_node: Vec<usize>,
+    /// Per slab panel: the solver nodes it can rest on, found once for all load cases.
+    pub(crate) under: Vec<OnceLock<crate::loads::Under>>,
     /// Per solver member.
     pub segs: Vec<Seg>,
     pub seg_keys: Vec<String>,
@@ -69,6 +81,13 @@ pub struct CalcInput {
     /// Solver nodes with automatic rotation restraints (rx, ry, rz).
     pub auto_restrained: Vec<(usize, [bool; 3])>,
     pub cases: Vec<CaseLoads>,
+    /// The own weight of the slabs, then every case without own weight (the members give theirs
+    /// by their density, so nothing counts twice).
+    pub mass: Vec<MassLoads>,
+    /// Findings of the slab weight that only a modal run reports.
+    pub mass_issues: Vec<Issue>,
+    /// Materials of members and slabs without a density: their own weight is in no result.
+    pub no_density: Vec<String>,
     pub issues: Vec<Issue>,
 }
 
@@ -166,6 +185,10 @@ pub fn build_input(
             Some(x) => *x,
             None => {
                 let v = material_values(model, &m.material)?.map(|v| {
+                    if v.density <= 0.0 {
+                        let note = format!("density of '{}' is not set, own weight is not counted", m.material);
+                        issues.push(Issue::warn("no_density", m.key.clone(), note));
+                    }
                     mats.push(v);
                     mats.len() - 1
                 });
@@ -328,6 +351,7 @@ pub fn build_input(
         frame,
         node_keys,
         an_node,
+        under: vec![OnceLock::new(); a.panels.len()],
         segs,
         seg_keys,
         member_segs,
@@ -335,20 +359,42 @@ pub fn build_input(
         combo_ids: vec![],
         auto_restrained,
         cases: vec![],
+        mass: vec![],
+        mass_issues: vec![],
+        no_density: vec![],
         issues,
     };
     // load cases and combinations, ordered by id
     let mut cases = model.load_cases()?;
     cases.sort_by_key(|c| c.id);
     let all = model.loads(None)?;
-    let mut pden = vec![];
+    let mut slabs = vec![];
     for p in &a.panels {
-        pden.push(model.material(&p.material)?.spec.density.unwrap_or(0.0));
+        slabs.push(match crate::loads::is_floor(p) {
+            true => model.slab_weight(p.id)?,
+            false => ddc_model::SlabWeight::default(),
+        });
     }
+    let light = |s: &Seg| {
+        let m = &a.members[s.member].material;
+        let rho = model.material(m).map(|r| r.spec.density.unwrap_or(0.0));
+        rho.is_ok_and(|d| d <= 0.0).then(|| m.clone())
+    };
+    let mut names: Vec<String> = inp.segs.iter().filter_map(light).collect();
+    names.extend(slabs.iter().flat_map(|w| w.no_density.iter().cloned()));
+    names.sort();
+    names.dedup();
+    inp.no_density = names;
+    let (loads, info, iss) = crate::loads::slab_loads(&a, &inp, &slabs);
+    inp.mass.push(MassLoads { loads, info });
+    inp.mass_issues = iss;
     for c in &cases {
         let mut ls: Vec<&ddc_model::Load> = all.iter().filter(|l| l.lcase == c.id).collect();
         ls.sort_by_key(|l| l.id);
-        let (loads, info, iss) = crate::loads::expand_case(&a, &inp, &pden, c, &ls, resolver);
+        let bare = ddc_model::LoadCase { self_weight: false, ..c.clone() };
+        let (loads, info, _) = crate::loads::expand_case(&a, &inp, &slabs, &bare, &ls, resolver);
+        inp.mass.push(MassLoads { loads, info });
+        let (loads, info, iss) = crate::loads::expand_case(&a, &inp, &slabs, c, &ls, resolver);
         inp.frame.cases.push(FCase { name: c.name.clone(), loads });
         inp.cases.push(info);
         inp.issues.extend(iss);

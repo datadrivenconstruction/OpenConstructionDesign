@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML dışa aktar…",
+ "cmd.data.export_gbxml.desc": "Enerji analizi modelini gbXML 7.03 dosyası olarak kaydeder: odalardan hacimler, komşularıyla yüzeyler, pencere ve kapılar, katmanları ve U değerleriyle yapı elemanları.",
+ "cmd.data.export_idf": "IDF dışa aktar…",
+ "cmd.data.export_idf.desc": "Enerji analizi modelini EnergyPlus 24.2 girdi dosyası (IDF) olarak kaydeder: odalardan bölgeler, komşularıyla yüzeyler, pencere ve kapılar, katmanlı yapı elemanları.",
+ "energy.cancelled": "Enerji modeli dışa aktarımı iptal edildi, dosya yazılmadı",
+ "energy.failed": "Enerji modeli dışa aktarılamadı: {error}",
+ "energy.saved": "Enerji modeli kaydedildi: {path} ({what})",
+ "energy.saved_notes": "Enerji modeli kaydedildi: {path} ({what}); {n} not, ilki: {first}",
+ "energy.stage.build": "Enerji modeli oluşturuluyor",
+ "fmenu.export.gbxml": "gbXML enerji modeli (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus enerji modeli (.idf)",
+ "api.cmd.export_energy": "Enerji modelini gbXML veya EnergyPlus biçimine aktar"
+}

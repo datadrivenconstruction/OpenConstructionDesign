@@ -74,5 +74,11 @@
  "clash.gone": "oxirgi tekshiruvda topilmadi",
  "clash.err.tolerance": "Tolerantlik: mm dagi son kiriting, 0 yoki undan katta",
  "clash.err.gap": "Oraliq: mm dagi son kiriting, 0 yoki undan katta",
- "clash.stale": "Tekshiruv vaqtida model o'zgardi: natija bekor qilindi, tekshiruvni qayta bajaring."
+ "clash.stale": "Tekshiruv vaqtida model o'zgardi: natija bekor qilindi, tekshiruvni qayta bajaring.",
+ "clash.motion.label": "Harakat tekshirilmagan",
+ "clash.motion.not_run": "to‘qnashuv tekshiruvi faqat chizilgan holatni qamraydi",
+ "clash.motion.unbounded": "formula yo‘lni cheklamaydi",
+ "clash.motion.run": "Harakatni tekshirish",
+ "clash.motion.blocked": "Harakat to‘silgan",
+ "clash.motion.busy": "Harakat tekshirilmoqda"
 }

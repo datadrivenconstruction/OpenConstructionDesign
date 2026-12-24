@@ -170,5 +170,6 @@
  "fam.type.span": "স্প্যান",
  "fam.name.heat_generator": "তাপ উৎপাদক",
  "fam.name.cooling_cassette": "শীতলীকরণ ক্যাসেট",
- "fam.name.water_entry": "জল প্রবেশ"
+ "fam.name.water_entry": "জল প্রবেশ",
+ "fam.name.fire_water_entry": "অগ্নিনির্বাপণ পানির প্রবেশ"
 }

@@ -27,5 +27,15 @@
  "materials.run_unknown": "Ei tiedetä, vastaavatko tulokset nykyisiä materiaaliarvoja. Suorita laskenta uudelleen.",
  "materials.mat.value_typical": "{value} (tyypillinen)",
  "materials.mat.value_own": "{value} (oma)",
- "materials.mat.typical_check": "Tyypilliset arvot on tarkistettava todelliselle tuotteelle."
+ "materials.mat.typical_check": "Tyypilliset arvot on tarkistettava todelliselle tuotteelle.",
+ "materials.mat.density_none": "ei asetettu, omaa painoa ei oteta huomioon",
+ "materials.run_no_density": "Ainakin yhden materiaalin tiheyttä ei ollut asetettu: sen omaa painoa ei ole otettu huomioon näissä tuloksissa.",
+ "materials.mat.value_agent": "{value} (tekoälyagentin syöttämä, vahvistamaton)",
+ "materials.mat.value_unsourced": "{value}, ilman lähdettä",
+ "materials.mat.source_none": "ilman lähdettä",
+ "materials.mat.agent_note": "Tekoälyagentti syötti: {list}. Vahvista nämä arvot tai syötä omasi.",
+ "materials.mat.confirm_agent": "Vahvista agentin arvot",
+ "materials.run_values_agent": "Osa näiden tulosten materiaaliarvoista on tekoälyagentin syöttämiä eikä niitä ole vahvistettu.",
+ "materials.run_values_unsourced": "Osa näiden tulosten materiaaliarvoista on ilman lähdettä.",
+ "materials.mat.value_catalogue": "{value} (ohjelman rakennetyyppiluettelosta)"
 }

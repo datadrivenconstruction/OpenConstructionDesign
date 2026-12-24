@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Angehalten durch {what}, ausgelassen: {left}.",
+ "ai.stopped.person": "Von Ihnen angehalten, ausgelassen: {left}.",
+ "ai.stopped.calls": "diese Aufrufe wurden nicht ausgeführt: {calls}",
+ "ai.stopped.rest": "der Rest der Anfrage, sie wurde nicht fertig",
+ "ai.cost.chat_total": "ganzer Chat: {n} Tokens",
+ "ai.cost.price_date": "Preise vom {date}",
+ "ai.cost.estimated": "Der Server hat keinen Verbrauch gemeldet: Tokens sind nach Textlänge gezählt, ein Preis wird nicht gezeigt.",
+  "ai.cost.no_price": "kein Preis",
+  "ai.cost.price_old": "Diese Preise sind älter als 90 Tage; beim Anbieter prüfen.",
+  "ai.settings.price_date": "Preise Stand",
+  "ai.settings.price_date_bad": "Datum als JJJJ-MM-TT eingeben.",
+  "ai.settings.limits_unknown": "Vor jeder Anfrage wird ihre Größe aus dem zu sendenden Text geschätzt, und die Antwort wird auf den Rest begrenzt. Nicht vorab bekannt: die Token-Zählung des Anbieters, Cache-Rabatte und weitere Gebühren, daher kann eine Grenze leicht überschritten werden; die erste Anfrage wird auch gesendet, wenn ihr Text allein über der Token-Grenze liegt. Ohne Preise stoppt eine Kostengrenze nichts; ein zweites Modell ohne Preise zählt für die Grenze zum Preis des Hauptmodells."
+}

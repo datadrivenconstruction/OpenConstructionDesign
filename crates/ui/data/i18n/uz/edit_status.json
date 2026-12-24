@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Devor {id}: kesish: {e}",
  "edit_status.diag.cut_empty": "Devor {id}: kesish bo'sh jism qoldirdi, kesimsiz ko'rsatildi",
  "edit_status.diag.piece": "Devor {id}: qatlam {l}, bo'lak {k}: {e}",
- "edit_status.diag.filler": "Birikma to'ldirgichi: {e}"
+ "edit_status.diag.filler": "Birikma to'ldirgichi: {e}",
+ "edit_status.corner.pinned": "#{id} devor mahkamlangan: joyida qoldi, burchak ochiq",
+ "edit_status.corner.join_off": "#{id} devorga bu yerda ulanishga ruxsat yo'q: joyida qoldi, burchak ochiq",
+ "edit_status.corner.no_room": "#{id} devor o'rnatilgan elementni kesardi yoki yo'qolardi: joyida qoldi, burchak ochiq",
+ "edit_status.corner.pinned_hosted": "#{id} devorda mahkamlangan element bor: joyida qoldi, burchak ochiq"
 }

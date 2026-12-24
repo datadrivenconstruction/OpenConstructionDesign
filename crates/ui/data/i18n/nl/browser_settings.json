@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Buitenkant",
  "wall_ext.interior": "Binnenkant",
  "wall_ext.auto": "Automatisch",
- "wall_ext.auto_is": "Automatisch ({side})"
+ "wall_ext.auto_is": "Automatisch ({side})",
+ "settings.density.touch": "Aanraking"
 }

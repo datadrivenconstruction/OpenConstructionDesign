@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "أو ملف صورة (PNG، JPEG)",
  "mat_texture.tex.path_hint": "المسار إلى صورة PNG أو JPEG",
  "mat_texture.tex.browse": "استعراض…",
+ "mat_texture.tex.normal_map": "خريطة البروز",
+ "mat_texture.tex.rough_map": "خريطة الخشونة",
+ "mat_texture.tex.map_remove": "إزالة",
+ "mat_texture.tex.map_tip": "صورة اختيارية توضع مثل الخامة",
  "mat_texture.tex.embed": "حفظ في المشروع",
  "mat_texture.tex.embed_tip": "يحفظ الصورة داخل ملف المشروع لتنتقل معه",
  "mat_texture.tex.use_image": "استخدام الصورة",
  "mat_texture.tex.hint": "تظهر في النمط الواقعي بجودة متوسطة وقصوى. الحجم بالأمتار، وهو نفسه لكل عنصر.",
  "mat_texture.tex.bad_image": "هذا ليس ملف PNG أو JPEG قابلًا للقراءة (بحد أقصى 8192 بكسل للضلع)",
  "mat_texture.tex.too_big": "الصورة أكبر من 4 ميغابايت: استخدم مسار ملف أو صورة أصغر",
- "mat_texture.tex.use_image_off": "أدخل مسار ملف الصورة أولاً"
+ "mat_texture.tex.use_image_off": "أدخل مسار ملف الصورة أولاً",
+ "mat_texture.tex.tone_map": "صورة الدرجة اللونية",
+ "mat_texture.tex.tone_size": "حجم الدرجة اللونية",
+ "mat_texture.tex.tone_tip": "طبقة لون ثانية فوق الخامة تتكرر حتى 2000 م: خطوط السيلان وتدرجات جدار واسع. الأبيض يُبقي اللون كما هو."
 }

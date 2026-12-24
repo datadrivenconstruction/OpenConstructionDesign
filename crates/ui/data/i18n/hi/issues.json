@@ -74,5 +74,19 @@
  "issues.sort.modified": "अंतिम परिवर्तन",
  "issues.filter.overdue": "केवल समय सीमा पार",
  "issues.filter.anyone": "कोई भी",
- "tool.remark": "इश्यू में बदलाव"
+ "tool.remark": "इश्यू में बदलाव",
+ "issues.filter.markups": "मार्कअप",
+ "issues.mark.count": "मार्कअप ({n})",
+ "issues.mark.draw": "खुली शीट पर यह मार्कअप बनाएँ; कोई इश्यू चुना हो तो यह उसी में जुड़ेगा",
+ "issues.mark.draw_view": "यह मार्कअप बनाएँ: प्लान, सेक्शन, ड्राफ़्टिंग दृश्य या 3D दृश्य में बिंदु क्लिक करें; कोई इश्यू चुना हो तो यह उसी में जुड़ेगा",
+ "issues.mark.kind.arrow": "तीर",
+ "issues.mark.kind.cloud": "क्लाउड",
+ "issues.mark.kind.dim_check": "आयाम जाँच",
+ "issues.mark.kind.freehand": "मुक्तहस्त",
+ "issues.mark.kind.stamp": "मोहर",
+ "issues.mark.kind.text": "टेक्स्ट",
+ "issues.mark.need_text": "पहले मार्कअप का टेक्स्ट लिखें",
+ "issues.mark.only": "मार्कअप वाले",
+ "issues.mark.text": "मार्कअप टेक्स्ट",
+ "markup.view.hint": "मार्कअप: प्लान, सेक्शन, ड्राफ़्टिंग दृश्य या 3D में बिंदु क्लिक करें; Enter या डबल क्लिक से रखें, Esc से रद्द करें"
 }

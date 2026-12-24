@@ -9,5 +9,6 @@
  "level.last": "无法删除最后一个标高",
  "level.deleted": "标高已删除",
  "level.not_empty": "标高不为空：请先删除其中的构件",
- "level.err_delete": "未能删除标高：{e}"
+ "level.err_delete": "未能删除标高：{e}",
+ "level.left_behind": "未随新层高调整：{list}"
 }

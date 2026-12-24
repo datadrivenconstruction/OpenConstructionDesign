@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordynacja",
+ "cmd.data.coordination.desc": "Otwórz kilka modeli razem tylko do odczytu, sprawdź kolizje i doprowadź każdą grupę do decyzji.",
+ "whereis.data.coordination": "koordynacja, model federacyjny, łączenie modeli, modele branżowe, BCF"
+}

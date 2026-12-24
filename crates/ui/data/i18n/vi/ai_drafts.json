@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Xem lại và áp dụng",
+ "ai.kept.apply_tip": "Mở bản nháp trong cửa sổ gộp: bạn thấy mọi thay đổi và mọi xung đột với các chỉnh sửa sau đó, rồi áp dụng như một bước hoàn tác.",
+ "ai.kept.cut_applied.cost": "Lượt này đã dừng ở giới hạn tiền. Với chế độ “Cứ làm đi”, phần đã hoàn thành của bản nháp được áp dụng; nhấn “Tiếp tục từ đây” để dựng phần còn lại.",
+ "ai.kept.cut_applied.other": "Lượt này đã dừng ở một giới hạn. Với chế độ “Cứ làm đi”, phần đã hoàn thành của bản nháp được áp dụng; nhấn “Tiếp tục từ đây” để dựng phần còn lại.",
+ "ai.kept.cut_applied.tokens": "Lượt này đã dừng ở giới hạn token. Với chế độ “Cứ làm đi”, phần đã hoàn thành của bản nháp được áp dụng; nhấn “Tiếp tục từ đây” để dựng phần còn lại.",
+ "ai.kept.cut_applied.tool_calls": "Lượt này đã dừng ở giới hạn số lần gọi công cụ. Với chế độ “Cứ làm đi”, phần đã hoàn thành của bản nháp được áp dụng; nhấn “Tiếp tục từ đây” để dựng phần còn lại.",
+ "ai.kept.cut_applied.wall": "Lượt này đã dừng ở giới hạn thời gian. Với chế độ “Cứ làm đi”, phần đã hoàn thành của bản nháp được áp dụng; nhấn “Tiếp tục từ đây” để dựng phần còn lại.",
+ "ai.kept.discard": "Bỏ",
+ "ai.kept.discard_tip": "Chuyển bản nháp vào thư mục _archive cạnh dự án. Không có gì bị xóa.",
+ "ai.kept.discarded": "Bản nháp được giữ đã chuyển vào thư mục _archive cạnh dự án.",
+ "ai.kept.merge_opened": "Bản nháp được giữ đang mở trong cửa sổ gộp: hãy kiểm tra ở đó và áp dụng như một bước hoàn tác.",
+ "ai.kept.not_applied": "Nó chưa được áp dụng trước khi đóng dự án.",
+ "ai.kept.request": "Yêu cầu: {text}",
+ "ai.kept.stopped": "Lượt của nó đã dừng tại {what}.",
+ "ai.kept.title": "Bản nháp từ phiên trước được giữ cùng dự án: {items} mục, {elements} thay đổi. {why}",
+ "ai.plan.omitted_why": "Trong {total} phần tử, bản xem trước vẽ tối đa {max}; khung cho biết vị trí các phần tử còn lại. Chúng có trong bản nháp và được dựng khi Áp dụng. Không vẽ: {kinds}."
+}

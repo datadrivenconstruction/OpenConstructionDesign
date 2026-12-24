@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "عناصر را بر اساس وضعیت در پلان و سه‌بعدی رنگ می‌کند. بازنشانی نما رنگ‌ها را برمی‌دارد.",
  "erp_revs.title": "بازنگری‌ها",
  "erp_revs.untold": "تفاوت‌های این بازنگری نامشخص است.",
- "erp_revs.without": "ERP هیچ تفاوتی برای این بازنگری ندارد."
+ "erp_revs.without": "ERP هیچ تفاوتی برای این بازنگری ندارد.",
+ "erp_revs.cost.col.cost": "Δ هزینه",
+ "erp_revs.cost.col.position": "آیتم",
+ "erp_revs.cost.hint": "قیمت‌ها از ERP می‌آیند و در مدل نگه داشته نمی‌شوند.",
+ "erp_revs.cost.line": "{name}: مقدار {qty} {unit}، بهای واحد {rate}",
+ "erp_revs.cost.no_estimate": "پروژه هنوز برآوردی در ERP ندارد.",
+ "erp_revs.cost.no_price": "بدون قیمت",
+ "erp_revs.cost.no_route": "این ERP نمی‌گوید بازنگری چه اثری بر برآورد دارد.",
+ "erp_revs.cost.none": "این بازنگری هیچ آیتمی از برآورد را تغییر نمی‌دهد.",
+ "erp_revs.cost.not_here": "عناصر این آیتم در این مدل نیستند.",
+ "erp_revs.cost.show_tip": "عناصر آیتم را انتخاب و در دید می‌آورد.",
+ "erp_revs.cost.title": "برآورد در ERP",
+ "erp_revs.cost.total": "برآورد {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "آیتم‌های بدون قیمت در ERP: {n}.",
+ "erp_revs.cost.variant": "بازنگری {n}: {after} ({delta} نسبت به این)"
 }

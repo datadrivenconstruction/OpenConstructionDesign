@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Úpravy výkresových listů",
  "api.cmd.write_documents": "Texty dokumentů projektu",
  "ai.tool.edit_sheets": "Úpravy výkresových listů",
- "ai.tool.write_documents": "Texty dokumentů projektu"
+ "ai.tool.write_documents": "Texty dokumentů projektu",
+ "doctext.col.paper": "Formát",
+ "doctext.pack": "Balíček šablon",
+ "doctext.pack.apply": "Použít",
+ "doctext.pack.done": "Balíček šablon použit: {name}",
+ "doctext.pack.failed": "Balíček šablon nebyl použit: {error}",
+ "doctext.pack.hint": "Nastaví názvy dokumentů a texty kapitol pro danou zemi; vaše vlastní texty zůstanou",
+ "doctext.pack.none": "Vyberte balíček šablon",
+ "doctext.sec.register": "Výkresy"
 }

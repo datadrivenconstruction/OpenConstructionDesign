@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Bir köşe kapsanmadan kalmadan önce bir başlıktan duvara en büyük mesafe.",
  "gen.rule.fire.head_wall_min.title": "Yağmurlamadan duvara, en az",
  "gen.rule.fire.head_wall_min.desc": "Püskürtmenin engellenmemesi için bir başlıktan duvara en az mesafe.",
+ "gen.rule.fire.head_gain_min.title": "Daha sık sprinkler ızgarasının kazancı",
+ "gen.rule.fire.head_gain_min.desc": "Açıkta bir nokta kaldığında, daha sık ızgaranın en iyisinin yerini alması için odadan fazladan kapatması gereken pay.",
  "gen.rule.fire.head_drop.title": "Yağmurlama inişi",
  "gen.rule.fire.head_drop.desc": "Aşağı bakan başlığın döşeme alt yüzünün altındaki mesafesi.",
  "gen.rule.fire.density.title": "Yağmurlama yoğunluğu",

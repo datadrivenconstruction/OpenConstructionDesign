@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "표시되지 않은 행: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": 표시되지 않은 행: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": 행에서 잘린 텍스트: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": {paper}에서 1:{scale}로는 도면 틀에 잘립니다. 틀 안에 들어가는 조건: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": {paper}에서 1:{scale}로는 도면 틀에 잘립니다. 목록의 어떤 축척이나 용지에도 들어가지 않습니다",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper}에서 1:{scale}이면 표제란이 가립니다. 틀 안에 들어가는 조건: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper}에서 1:{scale}이면 표제란이 가립니다. 목록의 어떤 축척이나 용지에도 들어가지 않습니다",
  "sheets.paper.warn_heavy": "\"{title}\": 모델이 한 뷰에 비해 너무 큽니다. 생략되었거나 뒤를 가리지 않는 객체: {n}",
  "sheets.paper.warn_revisions": "표시되지 않은 이전 개정: {n}",
  "sheets.print.hint": "필드: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · 중지됨",
  "sheets.print.failed": "실패: {n}",
  "sheets.print.warnings": "맞지 않았음: {n}",
+ "sheets.print.unfilled": "비어 있음: {n}",
  "sheets.print.overwrite": "교체될 파일: {n}",
  "sheets.print.replace": "교체",
  "sheets.print.saved_as": "파일이 사용 중이어서 {path}(으)로 저장했습니다",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "총괄 기술자",
  "sheets.std.gost.doc_no": "문서 번호",
  "sheets.std.iso.document_type": "문서 유형",
+ "sheets.std.iso.project": "프로젝트",
+ "sheets.std.iso.checker": "검토",
+ "sheets.std.iso.format": "용지",
  "sheets.cloud.hint": "개정 구름: 뷰 위에서 변경 부분 둘레의 점을 클릭, Enter로 배치, Esc로 취소",
  "sheets.cloud.few": "구름에는 점이 3개 이상 필요합니다",
- "sheets.cloud.no_view": "시트에 배치된 뷰 위에서 구름을 시작하세요"
+ "sheets.cloud.no_view": "시트에 배치된 뷰 위에서 구름을 시작하세요",
+ "sheets.redline.few": "이 마크업에는 점이 더 필요합니다",
+ "sheets.redline.hint": "마크업: 시트에서 점을 클릭하세요. Enter 또는 더블클릭으로 배치, Esc로 취소",
+ "sheets.redline.need_text": "먼저 이슈 창에 마크업 문구를 입력하세요"
 }

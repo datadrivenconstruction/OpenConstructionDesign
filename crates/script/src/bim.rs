@@ -8,7 +8,7 @@ use ddc_ops::{Angle, Cat, End, Field, Len, NewEl, Op, Place, Ref, Side, Unit, Va
 use mlua::{Lua, Table, UserData, Value};
 
 use crate::blocks::{block, Em, Opts};
-use crate::emit::Builder;
+use crate::emit::{Builder, PartRec};
 use crate::stdlib::builder;
 use crate::values::{err, GroupH, LResult, V3};
 
@@ -30,6 +30,8 @@ impl Builder {
     pub(crate) fn element(&mut self, el: NewEl) -> Result<u32, String> {
         self.count_element()?;
         let slot = self.ops.len() as u32;
+        let name = serde_json::to_value(&el).ok().and_then(|v| Some(v.get("kind")?.as_str()?.to_string())).unwrap_or_default();
+        self.bim.push(PartRec { name, path: vec![], slot });
         self.push_op(Op::Create { slot, el });
         Ok(slot)
     }

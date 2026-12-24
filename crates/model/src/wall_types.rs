@@ -856,7 +856,6 @@ impl Model {
 
     /// Wall types nothing uses that may be archived (the last wall type always stays).
     pub fn archivable_wall_types(&self) -> Result<Vec<(i64, String)>, Error> {
-        crate::wall_edit::ensure(&self.db)?;
         Ok(crate::purge::candidates(&self.db)?
             .into_iter()
             .filter(|i| i.table == "wall_type")

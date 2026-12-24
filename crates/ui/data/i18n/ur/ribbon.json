@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "متبادلات"
+ "ribbon.split_tip": "متبادلات",
+ "ribbon.pin": "فوری رسائی ٹول بار میں شامل کریں",
+ "ribbon.pin_full": "فوری رسائی ٹول بار بھر چکا ہے ({max} کمانڈز)۔ پہلے ایک ہٹائیں۔",
+ "ribbon.types.door": "دروازوں کی اقسام",
+ "ribbon.types.none": "اس پروجیکٹ میں ابھی کوئی قسم نہیں",
+ "ribbon.types.wall": "دیواروں کی اقسام",
+ "ribbon.types.window": "کھڑکیوں کی اقسام",
+ "ribbon.unpin": "فوری رسائی ٹول بار سے ہٹائیں"
 }

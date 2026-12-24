@@ -149,6 +149,9 @@ pub(super) fn write(
             Some((tc, a)) => (tc, a, pre.as_str()),
             None => ("IFCBUILDINGELEMENTPROXYTYPE", false, "NOTDEFINED"),
         };
+        // a door without a stated operation takes the one its joints show
+        let moving = (type_class == "IFCDOORTYPE" && matches!(pre, "" | "DOOR" | "NOTDEFINED")).then(|| fam.door_operation(&res)).flatten();
+        let pre = moving.unwrap_or(pre);
         let pre = if pre.is_empty() { "NOTDEFINED" } else { pre };
         let mut rest = vec![
             s(NONE),

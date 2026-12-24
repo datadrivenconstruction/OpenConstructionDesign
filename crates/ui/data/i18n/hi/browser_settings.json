@@ -196,5 +196,6 @@
  "wall_ext.exterior": "बाहरी",
  "wall_ext.interior": "आंतरिक",
  "wall_ext.auto": "स्वचालित",
- "wall_ext.auto_is": "स्वचालित ({side})"
+ "wall_ext.auto_is": "स्वचालित ({side})",
+ "settings.density.touch": "टच"
 }

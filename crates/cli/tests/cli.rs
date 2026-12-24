@@ -927,7 +927,7 @@ fn tool_errors_name_the_valid_tools_and_fields() {
     assert!(t.contains("filter") && t.contains("fields:") && t.contains("ddc tool show query_elements"), "{t}");
     let o = ddc(&["tool", "query_elements", "{}"]);
     assert_eq!(o.status.code(), Some(2));
-    assert!(text_of(&o).contains("args.filter: required") && text_of(&o).contains("fields: fields, filter, limit"), "{}", text_of(&o));
+    assert!(text_of(&o).contains("args.filter: required") && text_of(&o).contains("fields: color, fields, filter, limit"), "{}", text_of(&o));
 }
 
 #[test]
@@ -1400,7 +1400,7 @@ fn every_failure_reads_error_what_message() {
 
 #[test]
 fn every_command_help_is_its_own_text() {
-    let cmds = ["open", "info", "batch", "new", "run", "site", "tool", "ai", "ai-profile"];
+    let cmds = ["open", "info", "batch", "new", "run", "material", "site", "tool", "ai", "ai-profile"];
     let all = String::from_utf8_lossy(&ddc(&["--help"]).stdout).to_string();
     let mut seen: Vec<String> = vec![];
     for c in cmds {
@@ -1418,4 +1418,24 @@ fn every_command_help_is_its_own_text() {
         assert!(!seen.contains(&t), "{c} --help is the same text as another command");
         seen.push(t);
     }
+}
+
+#[test]
+fn material_pictures_are_set_and_listed_without_the_window() {
+    let d = tmp("material");
+    let (ddc_file, _) = fixture(&d);
+    let tone = d.join("tone.png");
+    // the model judges the header alone
+    std::fs::write(&tone, [&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A][..], &[1; 16]].concat()).unwrap();
+    let out = d.join("out.ddc");
+    let o = ddc(&["material", s(&ddc_file), "masonry", "--out", s(&out), "--texture", "builtin:brick", "--size", "0.6", "--tone", s(&tone), "--tone-size", "1500"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let listed = String::from_utf8_lossy(&ddc(&["material", s(&out)]).stdout).to_string();
+    assert!(listed.contains("masonry: builtin:brick, size 0.6 m") && listed.contains("tone every 1500 m"), "{listed}");
+    let bad = d.join("bad.ddc");
+    let o = ddc(&["material", s(&ddc_file), "masonry", "--out", s(&bad), "--texture", "builtin:brick", "--tone-size", "5000"]);
+    assert_ne!(o.status.code(), Some(0));
+    assert!(!bad.exists(), "a refused change still wrote a file");
+    assert_ne!(ddc(&["material", s(&ddc_file), "--tone-size", "5"]).status.code(), Some(0), "no name");
+    let _ = std::fs::remove_dir_all(&d);
 }

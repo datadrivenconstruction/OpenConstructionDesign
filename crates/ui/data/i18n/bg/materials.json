@@ -27,5 +27,15 @@
  "materials.run_unknown": "Не е известно дали тези резултати отговарят на днешните стойности на материала. Стартирайте изчислението отново.",
  "materials.mat.value_typical": "{value} (типично)",
  "materials.mat.value_own": "{value} (собствено)",
- "materials.mat.typical_check": "Типичните стойности трябва да се проверят за действителния продукт."
+ "materials.mat.typical_check": "Типичните стойности трябва да се проверят за действителния продукт.",
+ "materials.mat.density_none": "не е зададена, собственото тегло не се отчита",
+ "materials.run_no_density": "Плътността на поне един материал не е била зададена: собственото му тегло не е отчетено в тези резултати.",
+ "materials.mat.value_agent": "{value} (въведено от AI агента, непотвърдено)",
+ "materials.mat.value_unsourced": "{value}, без източник",
+ "materials.mat.source_none": "без източник",
+ "materials.mat.agent_note": "AI агентът въведе: {list}. Потвърдете тези стойности или въведете свои.",
+ "materials.mat.confirm_agent": "Потвърди стойностите на агента",
+ "materials.run_values_agent": "Някои стойности на материалите в тези резултати са въведени от AI агента и не са потвърдени.",
+ "materials.run_values_unsourced": "Някои стойности на материалите в тези резултати са без източник.",
+ "materials.mat.value_catalogue": "{value} (от каталога с конструкции на програмата)"
 }

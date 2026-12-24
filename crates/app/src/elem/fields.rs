@@ -1721,13 +1721,13 @@ pub static FIELDS: &[Field] = &[
         |m, id| Ok(wall_spec(m, id)?.a.text()),
         |m, id, t| {
             let b = wall_spec(m, id)?.b;
-            m.set_wall_axis(id, read(t)?, b)
+            m.reshape_wall(id, read(t)?, b).map(drop)
         }),
     field!("wall", "b", "point", "m", ["b", "bx", "by"],
         |m, id| Ok(wall_spec(m, id)?.b.text()),
         |m, id, t| {
             let a = wall_spec(m, id)?.a;
-            m.set_wall_axis(id, a, read(t)?)
+            m.reshape_wall(id, a, read(t)?).map(drop)
         }),
     field!("wall", "bulge", "number", ARC, ["bulge", "axis_kind"],
         |m, id| Ok(m.wall_bulge(id)?.text()),

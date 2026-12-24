@@ -46,6 +46,11 @@ fn same(a: &FrameMaterial, b: &FrameMaterial) -> bool {
     a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()))
 }
 
+/// The run names its materials without a density.
+fn names_no_density(r: &CalcRun) -> bool {
+    r.stats["no_density"].as_array().is_some_and(|a| !a.is_empty())
+}
+
 fn read(v: &Value) -> Option<FrameMaterial> {
     let a = v.as_array().filter(|a| a.len() == 3)?;
     Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
@@ -99,6 +104,48 @@ impl Model {
         Ok(out)
     }
 
+    /// The values the run was calculated with: by name, else those of its stored input.
+    fn run_materials(&self, r: &CalcRun) -> Result<Vec<FrameMaterial>, Error> {
+        if let Some(o) = r.stats["materials"].as_object() {
+            return Ok(o.values().filter_map(read).collect());
+        }
+        let input = self.calc_blob(r.id, "input")?;
+        let input: Option<Value> = input.and_then(|b| serde_json::from_slice(&b).ok());
+        let list = input.as_ref().and_then(|j| j["materials"].as_array());
+        Ok(list.into_iter().flatten().filter_map(read).collect())
+    }
+
+    /// A material of the run had no density, so its own weight is missing in the results.
+    pub fn calc_run_lacks_weight(&self, r: &CalcRun) -> Result<bool, Error> {
+        let skipped = r.stats["warnings"].as_array().is_some_and(|w| w.iter().any(|w| w["code"] == "no_density"));
+        Ok(skipped || names_no_density(r) || self.run_materials(r)?.iter().any(|m| m[2] <= 0.0))
+    }
+
+    /// Text keys of the warnings that stand beside the results of the run; what a modal run says
+    /// by name in [`CalcRun::notes`] is not said again.
+    pub fn calc_run_warnings(&self, r: &CalcRun) -> Result<Vec<&'static str>, Error> {
+        let mut out: Vec<&'static str> = self.calc_run_values(r)?.warning().into_iter().collect();
+        if self.calc_run_lacks_weight(r)? && !(r.stats["modal"].is_object() && names_no_density(r)) {
+            out.push("materials.run_no_density");
+        }
+        out.extend(self.calc_run_origin_warnings(r)?);
+        Ok(out)
+    }
+
+    /// Text keys saying that a material of the run holds values the AI agent entered or values
+    /// given without a source.
+    pub fn calc_run_origin_warnings(&self, r: &CalcRun) -> Result<Vec<&'static str>, Error> {
+        let (mut agent, mut unsourced) = (false, false);
+        for name in r.stats["materials"].as_object().into_iter().flatten().map(|(k, _)| k) {
+            for v in self.material_values(name)? {
+                agent |= v.agent;
+                unsourced |= (v.given || v.agent) && v.source.is_empty();
+            }
+        }
+        let keys = [(agent, "materials.run_values_agent"), (unsourced, "materials.run_values_unsourced")];
+        Ok(keys.into_iter().filter(|k| k.0).map(|k| k.1).collect())
+    }
+
     /// Whether the run was calculated with the material values the model has now. A run without
     /// the names of its materials is judged by the values in its input.
     pub fn calc_run_values(&self, r: &CalcRun) -> Result<RunValues, Error> {
@@ -107,15 +154,7 @@ impl Model {
             return Ok(RunValues::Same);
         }
         let named = r.stats["materials"].as_object();
-        let had: Vec<FrameMaterial> = match named {
-            Some(o) => o.values().filter_map(read).collect(),
-            None => {
-                let input = self.calc_blob(r.id, "input")?;
-                let input: Option<Value> = input.and_then(|b| serde_json::from_slice(&b).ok());
-                let list = input.as_ref().and_then(|j| j["materials"].as_array());
-                list.into_iter().flatten().filter_map(read).collect()
-            }
-        };
+        let had = self.run_materials(r)?;
         if had.is_empty() {
             return Ok(RunValues::Unknown);
         }

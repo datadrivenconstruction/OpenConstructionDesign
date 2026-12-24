@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Bladen naar PDF exporteren",
+ "ai.tool.export_xlsx": "Een XLSX-bestand exporteren",
+ "ai.tool.save_project": "Voorstellen om het project op te slaan",
+ "ai.save_project.offer": "Project {file} opslaan?",
+ "ai.save_project.note": "Het bestand op schijf wordt vervangen, inclusief uw eigen niet-opgeslagen wijzigingen.",
+ "ai.save_project.save": "Project opslaan",
+ "ai.save_project.sent": "Opslaan gestart"
+}

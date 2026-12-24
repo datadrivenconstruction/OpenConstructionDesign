@@ -16,18 +16,21 @@
 @group(0) @binding(3) var leaf_tex: texture_2d_array<f32>;
 @group(0) @binding(4) var leaf_smp: sampler;
 
-// packed vertex: 21 bits per axis (high 16 in x/y/z, low 5 in w); chunk origin and step are
-// in the placement row; normal is an octahedron, for a triangle taken from the provoking vertex (flat)
+// packed vertex: 16 bits per axis inside the cluster of its body and the number of its normal;
+// element, tag, cluster and normals are in the table of the run (`vpack.rs`), chunk origin and
+// step in the placement row; the normal is an octahedron, for a triangle that of the provoking
+// vertex (flat)
 struct VIn {
+    @builtin(vertex_index) vid: u32,
     @location(0) q: vec4<u32>,
-    @location(1) oct: vec2<f32>,
-    @location(2) elem: u32,
-    @location(3) tag: u32,
     @location(4) m0: vec4<f32>,
     @location(5) m1: vec4<f32>,
     @location(6) m2: vec4<f32>,
     @location(7) m3: vec4<f32>,
 };
+@group(3) @binding(0) var vtab: texture_2d<u32>;
+// x: the first texel of this run's table in the page
+@group(3) @binding(1) var<uniform> vtab_at: vec4<u32>;
 struct VOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
@@ -57,9 +60,29 @@ fn mix32(x: u32) -> u32 {
     return h ^ (h >> 16u);
 }
 
-fn vpos(q: vec4<u32>) -> vec3<f32> {
-    let lo = vec3<u32>(q.w & 31u, (q.w >> 5u) & 31u, (q.w >> 10u) & 31u);
-    return vec3<f32>((q.xyz << vec3<u32>(5u)) | lo);
+fn vt(i: u32) -> vec4<u32> {
+    let w = textureDimensions(vtab).x;
+    let t = vtab_at.x + i;
+    return textureLoad(vtab, vec2<i32>(i32(t % w), i32(t / w)), 0);
+}
+
+struct Vx { p: vec3<f32>, oct: vec2<f32>, elem: u32, tag: u32 };
+
+// the record of a vertex: the block index gives the first candidate, then forward by first vertex
+fn read_vertex(vid: u32, q: vec4<u32>) -> Vx {
+    let head = vt(0u);
+    let block = vid / 64u;
+    var r = vt(1u + block / 4u)[block % 4u];
+    loop {
+        if (r + 1u >= head.z || vt(head.x + (r + 1u) * 2u).x > vid) { break; }
+        r += 1u;
+    }
+    let rec = vt(head.x + r * 2u);
+    let off = vt(head.x + r * 2u + 1u).xyz;
+    let n = vt(head.y + q.w / 4u)[q.w % 4u];
+    let s = vec2<i32>(i32(n << 16u) >> 16u, i32(n) >> 16u);
+    let p = vec3<f32>(off + (q.xyz << vec3<u32>(rec.w)));
+    return Vx(p, max(vec2<f32>(s) / 32767.0, vec2<f32>(-1.0)), rec.y, rec.z);
 }
 
 // octahedral normal decoding (published, Cigolle et al. 2014)
@@ -74,16 +97,17 @@ fn unoct(e: vec2<f32>) -> vec3<f32> {
 // instance: in w of the first columns - element id (low 16 bits + 1, high bits)
 fn xform(v: VIn) -> VOut {
     let m = mat4x4<f32>(vec4<f32>(v.m0.xyz, 0.0), vec4<f32>(v.m1.xyz, 0.0), vec4<f32>(v.m2.xyz, 0.0), v.m3);
-    let lp = vpos(v.q);
+    let x = read_vertex(v.vid, v.q);
+    let lp = x.p;
     var w = m * vec4<f32>(lp, 1.0);
-    var e = v.elem;
+    var e = x.elem;
     if (v.m0.w > 0.5) {
         e = (u32(v.m0.w + 0.5) - 1u) | (u32(v.m1.w + 0.5) << 16u);
     }
     // show-as-built: the element's offset moves the vertex (shadows follow)
     w = vec4<f32>(w.xyz + anim_off(e), w.w);
     // wind: crowns sway about their base, more the higher the vertex, each tree in its own phase
-    if (u.wind.x > 0.0 && (v.tag & 0xF0000000u) == 0x50000000u) {
+    if (u.wind.x > 0.0 && (x.tag & 0xF0000000u) == 0x50000000u) {
         let at0 = bitcast<vec3<u32>>(v.m3.xyz);
         let ph = f32(mix32(at0.x ^ mix32(at0.y)) & 1023u) * 0.00614;
         let hh = clamp(lp.z * 0.1, 0.0, 2.0);
@@ -102,17 +126,17 @@ fn xform(v: VIn) -> VOut {
     let det = dot(a, cross(b, c));
     let cof = mat3x3<f32>(cross(b, c), cross(c, a), cross(a, b));
     // the row carries the packing step (~1e-5): the adjugate is small, the length is restored here
-    o.nrm = normalize(cof * unoct(v.oct)) * select(1.0, -1.0, det < 0.0);
+    o.nrm = normalize(cof * unoct(x.oct)) * select(1.0, -1.0, det < 0.0);
     o.snrm = o.nrm;
     o.elem = e;
-    o.tag = v.tag;
+    o.tag = x.tag;
     o.uv = vec2<f32>(-1.0);
     o.face = vec3<f32>(0.0);
-    if (is_card(v.tag)) { o.uv = vec2<f32>(f32((v.tag >> 1u) & 1u), f32((v.tag >> 2u) & 1u)); }
+    if (is_card(x.tag)) { o.uv = vec2<f32>(f32((x.tag >> 1u) & 1u), f32((x.tag >> 2u) & 1u)); }
     let at = bitcast<vec3<u32>>(v.m3.xyz);
     o.seed = mix32(e * 0x9e3779b1u ^ mix32(at.x ^ mix32(at.y ^ mix32(at.z))));
     // hidden category: vertex outside the clip volume - the whole triangle is discarded
-    if (vertex_hidden(v.tag)) { o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (vertex_hidden(x.tag)) { o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return o;
 }
 
@@ -122,7 +146,7 @@ fn vs(v: VIn) -> VOut { return xform(v); }
 @vertex
 fn vs_light(v: VIn) -> VOut {
     var o = xform(v);
-    if (!vertex_hidden(v.tag)) { o.clip = u.light_vp * vec4<f32>(o.world, 1.0); }
+    if (!vertex_hidden(o.tag)) { o.clip = u.light_vp * vec4<f32>(o.world, 1.0); }
     return o;
 }
 
@@ -638,14 +662,19 @@ fn fs_line(i: VOut) -> LineOut {
 @vertex
 fn vs_ghost(v: VIn) -> VOut {
     var o = xform(v);
-    let t = v.tag & 0xF0007FFFu;
-    let face = v.tag < 0x80000000u && (v.tag & 0xF0000000u) != 0x10000000u && t != 26u && t != 27u;
-    if (face && cat_cov(v.tag) < 0.0) {
+    let t = o.tag & 0xF0007FFFu;
+    let face = o.tag < 0x80000000u && (o.tag & 0xF0000000u) != 0x10000000u && t != 26u && t != 27u;
+    if (face && cat_cov(o.tag) < 0.0) {
         o.clip = u.view_proj * vec4<f32>(o.world, 1.0);
     } else {
         o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0);
     }
     return o;
+}
+
+// Selected and hovered, for the panes that are not opaque faces.
+fn picked(i: VOut) -> vec2<bool> {
+    return vec2<bool>(is_selected(i.elem), is_hovered(i.elem));
 }
 
 // A pale face, a little denser where it turns from the eye: many layers settle at the pale
@@ -660,8 +689,9 @@ fn fs_ghost(i: VOut) -> @location(0) vec4<f32> {
     let turn = 1.0 - abs(dot(n, normalize(to_eye)));
     let up = 0.92 + 0.08 * abs(n.z);
     let pale = mix(vec3<f32>(0.62, 0.66, 0.72), vec3<f32>(0.20, 0.23, 0.28), u.params.x) * up;
-    let selected = is_selected(i.elem);
-    let hovered = is_hovered(i.elem);
+    let p = picked(i);
+    let selected = p.x;
+    let hovered = p.y;
     if (selected || hovered) {
         return vec4<f32>(mark(pale, n, to_eye, selected, hovered, i.elem), select(0.35, 0.6, selected));
     }
@@ -784,7 +814,7 @@ fn shade(i: VOut) -> vec4<f32> {
     }
     let aoc = ao_bounce(ao, clamp(base, vec3<f32>(0.0), vec3<f32>(1.0)));
     var c = base * ((hemi * amb + fill) * aoc + vec3<f32>(1.0, 0.97, 0.92) * (1.0 - amb) * sun * mix(0.85, 1.0, ao));
-    c = haze(tone_neutral(c), eye_len(i.world));
+    c = haze(tone_neutral(c), eye_len(i.world), i.world.z);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 
@@ -798,8 +828,9 @@ fn fs_glass(i: VOut) -> @location(0) vec4<f32> {
 // The pane; `hdr`: linear light for the accumulation buffer, the tone curve comes later.
 fn glass_pane(i: VOut, hdr: bool) -> vec4<f32> {
     if (clipped(i.world) || (u.style.x > 2.5 && u.style.x < 3.5)) { discard; }
-    let selected = is_selected(i.elem);
-    let hovered = is_hovered(i.elem);
+    let p = picked(i);
+    let selected = p.x;
+    let hovered = p.y;
     var n = normalize(i.nrm);
     let to_eye = u.eye.xyz - i.world;
     if (dot(n, to_eye) < 0.0) { n = -n; }

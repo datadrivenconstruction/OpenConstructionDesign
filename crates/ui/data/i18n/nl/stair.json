@@ -17,5 +17,6 @@
  "railing.select_host": "Drager kiezen",
  "railing.edge_gone": "Leuningen die blijven staan omdat hun rand er niet meer is: {n}",
  "railing.length": "Lengte",
- "stair.deleted_with": "met {n} gehoste leuningen"
+ "stair.deleted_with": "met {n} gehoste leuningen",
+ "stair.plan_up": "OP"
 }

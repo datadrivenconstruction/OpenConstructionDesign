@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} rijen zijn niet geschreven: ze hebben nog geen IFC-vorm.",
  "deliver.err.folder": "Map {dir} kan niet worden aangemaakt:",
  "deliver.err.no_sheets": "Het project heeft geen bladen om af te drukken. Zet de tekeningset aan en probeer het opnieuw.",
+ "deliver.err.empty_over_full": "Er is niets opgeslagen: het model is leeg, en het bestand bevat al inhoud. Het bestand is ongewijzigd.",
  "deliver.toast.done": "Bestanden staan klaar in {dir}",
  "deliver.toast.failed": "Sommige bestanden zijn niet geschreven",
  "deliver.toast.show": "Tonen",
  "deliver.job.ifc": "IFC-bestand schrijven",
  "deliver.card.after": "Na Toepassen deze bestanden schrijven",
- "deliver.card.folder": "naar {dir}"
+ "deliver.card.folder": "naar {dir}",
+ "deliver.busy": "Bestanden niet geschreven: er loopt nog een andere oplevering. Open Bestand > Opleveren als die klaar is.",
+ "deliver.busy_apply": "Niet toegepast: er loopt nog een andere oplevering. Pas opnieuw toe als die klaar is.",
+ "deliver.card.exists": "{name} bestaat al: het blijft behouden, het nieuwe bestand krijgt een vrije naam",
+ "deliver.card.replace": "{name} vervangen",
+ "deliver.done.undo_keeps": "Ongedaan maken verwijdert deze bestanden niet."
 }

@@ -234,6 +234,35 @@ fn bar_icon(
     widgets::rich_tooltip_reason(r, th, title, desc, "", reason)
 }
 
+/// A button naming the levels a schedule lists; its menu picks the whole building or ticked
+/// levels. The new scope, when one was picked.
+pub(crate) fn scope_menu(ui: &mut egui::Ui, lang: ddc_ui::i18n::Lang, text: impl Into<egui::WidgetText>, hover: &str, levels: &[(i64, String)], scope: &Scope) -> Option<Scope> {
+    let mut new = None;
+    let text: egui::WidgetText = text.into();
+    let r = ui.menu_button(text, |ui| {
+        if ui.radio(*scope == Scope::Building, tl(lang, "shv.scope_all")).clicked() {
+            new = Some(Scope::Building);
+        }
+        for (id, name) in levels {
+            let mut ids = match scope {
+                Scope::Levels(v) => v.clone(),
+                Scope::Building => vec![],
+            };
+            let mut on = ids.contains(id);
+            if ui.checkbox(&mut on, name).changed() {
+                ids.retain(|x| x != id);
+                ids.extend(on.then_some(*id));
+                new = Some(match ids.is_empty() {
+                    true => Scope::Building,
+                    false => Scope::Levels(ids),
+                });
+            }
+        }
+    });
+    r.response.on_hover_text(hover);
+    new
+}
+
 fn keep_open_menu(resp: &egui::Response) -> egui::Popup<'_> {
     egui::Popup::menu(resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
 }
@@ -377,23 +406,27 @@ impl View {
         }
     }
 
-    /// Which level the rows come from, in the room the buttons leave: the name with its caption,
-    /// or the name alone.
-    fn level_note(&self, ui: &mut egui::Ui, th: &Theme) {
+    /// Which levels the rows come from, and the menu that changes them, in the room the buttons
+    /// leave: the words with their caption, or the words alone.
+    fn level_note(&mut self, ui: &mut egui::Ui, th: &Theme) {
         if self.level.is_empty() {
             return;
         }
-        let full = format!("{}: {}", crate::tr("xlsx_scope.base_level", &[]), self.level);
+        let full = format!("{}: {}", crate::tr("shv.scope", &[]), self.level);
         let (font, color) = (th.font(ddc_ui::theme::Role::Caption), th.c("text.secondary"));
         ui.add_space(space::SM);
-        for text in [&full, &self.level] {
-            let g = widgets::text::elide(ui, text, font.clone(), color, f32::INFINITY);
-            if g.size().x <= ui.available_width() {
-                let (r, resp) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
-                ui.painter().galley(r.min, g, color);
-                resp.on_hover_text(format!("{full}\n{}", crate::tr("mesh_tools.this_level", &[])));
-                return;
-            }
+        let room = ui.available_width() - 2.0 * ui.spacing().button_padding.x;
+        let fits = widgets::text::elide(ui, &full, font.clone(), color, f32::INFINITY).size().x <= room;
+        let text = if fits { full.clone() } else { self.level.clone() };
+        let picked = ui
+            .scope(|ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                scope_menu(ui, self.lang, egui::RichText::new(text).font(font).color(color), &full, &self.levels, &self.scope)
+            })
+            .inner;
+        if let Some(s) = picked {
+            self.scope = s;
+            self.key = None;
         }
     }
 

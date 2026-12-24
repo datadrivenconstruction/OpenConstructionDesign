@@ -29,5 +29,13 @@
  "versions.why.no_file": "Zatím žádný uložený soubor: verze se uchovávají od prvního uložení",
  "versions.why.opened_read_only": "Projekt je otevřen jen pro čtení",
  "versions.why.read_only": "Složka {folder} je jen pro čtení: nelze v ní uchovat verze. Uložte projekt do složky, do které můžete zapisovat",
- "versions.why.unsaved": "Nejprve uložte nebo zahoďte změny"
+ "versions.why.unsaved": "Nejprve uložte nebo zahoďte změny",
+ "versions.hint.keep_named": "Uchovat uložený projekt jako pojmenovanou verzi; promazávání ji nikdy neodstraní",
+ "versions.hint.named": "{name}, autor: {author}: {message}. Zaškrtněte pro porovnání",
+ "versions.keep_named": "Uchovat pojmenovanou verzi",
+ "versions.message_hint": "Co se změnilo (nepovinné)",
+ "versions.name_failed": "Pojmenovaná verze nebyla uchována: {e}",
+ "versions.name_hint": "Název verze",
+ "versions.named": "Verze „{name}“ uchována",
+ "versions.why.no_name": "Nejprve zadejte název"
 }

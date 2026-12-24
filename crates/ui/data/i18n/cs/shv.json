@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "celá budova",
+ "shv.scope": "Rozsah",
  "shv.plan": "Půdorys",
  "shv.schedule": "Výkaz",
  "shv.active_view_drag_the_frame_sides_t": "Aktivní pohled · tažením stran rámu oříznete · Esc pro ukončení",

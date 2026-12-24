@@ -144,3 +144,39 @@ fn a_stored_shear_modulus_goes_with_the_stiffness_it_belonged_to() {
     m.undo().unwrap();
     assert_eq!(m.material_mech("Steel").unwrap().g, Some(70e9));
 }
+
+#[test]
+fn a_run_without_a_density_says_that_own_weight_is_missing() {
+    let m = frame();
+    let full = store(&m, json!({ "materials": { "Steel": [1.0, 1.0, 7850.0] } }), None);
+    let named = store(&m, json!({ "materials": { "Steel": [1.0, 1.0, 0.0] } }), None);
+    let old = store(&m, json!({}), Some(json!({ "materials": [[1.0, 1.0, 0.0]] })));
+    let slab = store(&m, json!({ "materials": {}, "warnings": [{ "code": "no_density" }] }), None);
+    assert!(!m.calc_run_lacks_weight(&full).unwrap());
+    for r in [&named, &old, &slab] {
+        assert!(m.calc_run_lacks_weight(r).unwrap(), "{r:?}");
+        assert!(m.calc_run_warnings(r).unwrap().contains(&"materials.run_no_density"));
+    }
+    assert_eq!(m.review_json().unwrap()[0]["own_weight_missing"], true);
+    // a modal run that names them says it once, in its notes
+    let modal = json!({ "materials": {}, "no_density": ["Zz9"], "modal": { "mass": {} } });
+    let modal = store(&m, modal, None);
+    assert!(m.calc_run_lacks_weight(&modal).unwrap());
+    assert!(!m.calc_run_warnings(&modal).unwrap().contains(&"materials.run_no_density"));
+    assert_eq!(modal.notes()[0].key, "calc.no_density");
+}
+
+#[test]
+fn a_run_says_which_material_values_are_the_agents_or_have_no_source() {
+    let mut m = frame();
+    let run = store(&m, json!({ "materials": m.frame_materials().unwrap() }), None);
+    let said = |m: &Model| m.calc_run_origin_warnings(&run).unwrap();
+    give(&mut m, MatKey::Yield, 235e6);
+    assert!(said(&m).is_empty(), "{:?}", said(&m));
+    let set = |source: &str| [MatSet { key: MatKey::Yield, si: Some(355e6), source: source.into() }];
+    m.set_material_values("Steel", &set("")).unwrap();
+    assert_eq!(said(&m), ["materials.run_values_unsourced"]);
+    m.set_material_values_by_agent("Steel", &set("sheet 2")).unwrap();
+    assert_eq!(said(&m), ["materials.run_values_agent"]);
+    assert!(m.calc_run_warnings(&run).unwrap().contains(&"materials.run_values_agent"));
+}

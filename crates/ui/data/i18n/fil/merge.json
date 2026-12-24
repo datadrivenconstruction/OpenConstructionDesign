@@ -72,5 +72,16 @@
  "links.changed": "Nagbago ang file.",
  "links.changed_toast": "Nagbago ang naka-link na file na \"{name}\". I-reload ito sa Links kapag handa na.",
  "links.later": "Mamaya",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Mga anino sa 3D",
+ "diff.ghosts_failed": "Hindi mabuo ang mga anino: {e}",
+ "diff.ghosts_working": "Binubuo ang mga anino…",
+ "diff.hint.ghosts": "Ipakita ang mga idinagdag at binagong elemento bilang may-kulay na balat at ang mga inalis bilang putol-putol na anino; ang mga uri sa itaas ang pumipili ng ipapakita",
+ "diff.hint.report": "I-save ang bawat binagong field at ang pagbabago ng dami at gastos ayon sa materyales bilang XLSX o PDF",
+ "diff.report": "Ulat…",
+ "diff.report_failed": "Hindi na-save ang paghahambing: {e}",
+ "diff.report_file": "paghahambing ng bersiyon",
+ "diff.report_model": "ang bukas na modelo",
+ "diff.report_saved": "Na-save ang paghahambing: {file}",
+ "diff.report_working": "Isinusulat ang {file}…"
 }

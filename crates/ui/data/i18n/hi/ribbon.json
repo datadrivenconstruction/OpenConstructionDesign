@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "वेरिएंट"
+ "ribbon.split_tip": "वेरिएंट",
+ "ribbon.pin": "त्वरित पहुँच टूलबार में जोड़ें",
+ "ribbon.pin_full": "त्वरित पहुँच टूलबार भर गया है ({max} कमांड)। पहले एक हटाएँ।",
+ "ribbon.types.door": "दरवाज़े के प्रकार",
+ "ribbon.types.none": "इस प्रोजेक्ट में अभी कोई प्रकार नहीं है",
+ "ribbon.types.wall": "दीवार के प्रकार",
+ "ribbon.types.window": "खिड़की के प्रकार",
+ "ribbon.unpin": "त्वरित पहुँच टूलबार से हटाएँ"
 }

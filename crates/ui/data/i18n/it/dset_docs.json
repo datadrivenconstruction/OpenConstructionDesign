@@ -101,6 +101,7 @@
  "dset.audit.outside": "Fuori dal riquadro: {names}",
  "dset.audit.overlap": "Si sovrappongono: {names}",
  "dset.audit.stamp_empty": "Vuoto nel cartiglio: {names}",
+ "dset.audit.axis_loose": "Assi che non poggiano su muri o pilastri: {names}",
  "dset.audit.build": "Note del disegno: {names}",
  "dset.warn.rooms_max": "Le piante ingrandite mostrano {n} locali umidi; altri {rest} di dimensioni diverse sono omessi, limite di un set",
  "dset.title.foundation": "Pianta delle fondazioni {level}",

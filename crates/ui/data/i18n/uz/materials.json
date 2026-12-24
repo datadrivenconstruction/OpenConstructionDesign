@@ -27,5 +27,15 @@
  "materials.run_unknown": "Bu natijalar materialning hozirgi qiymatlariga mosligi nomaʼlum. Hisobni qayta ishga tushiring.",
  "materials.mat.value_typical": "{value} (odatiy)",
  "materials.mat.value_own": "{value} (oʻz qiymati)",
- "materials.mat.typical_check": "Odatiy qiymatlarni haqiqiy mahsulot uchun tekshirish kerak."
+ "materials.mat.typical_check": "Odatiy qiymatlarni haqiqiy mahsulot uchun tekshirish kerak.",
+ "materials.mat.density_none": "berilmagan, xususiy ogʻirlik hisobga olinmaydi",
+ "materials.run_no_density": "Kamida bitta materialning zichligi berilmagan edi: uning xususiy ogʻirligi bu natijalarda hisobga olinmagan.",
+ "materials.mat.value_agent": "{value} (SI agenti kiritgan, tasdiqlanmagan)",
+ "materials.mat.value_unsourced": "{value}, manbasiz",
+ "materials.mat.source_none": "manbasiz",
+ "materials.mat.agent_note": "SI agenti kiritdi: {list}. Bu qiymatlarni tasdiqlang yoki o'zingiznikini kiriting.",
+ "materials.mat.confirm_agent": "Agent qiymatlarini tasdiqlash",
+ "materials.run_values_agent": "Bu natijalardagi ayrim material qiymatlarini SI agenti kiritgan va ular tasdiqlanmagan.",
+ "materials.run_values_unsourced": "Bu natijalardagi ayrim material qiymatlari manbasiz.",
+ "materials.mat.value_catalogue": "{value} (dasturning qatlamlar katalogidan)"
 }

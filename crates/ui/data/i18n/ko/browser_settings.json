@@ -196,5 +196,6 @@
  "wall_ext.exterior": "외부",
  "wall_ext.interior": "내부",
  "wall_ext.auto": "자동",
- "wall_ext.auto_is": "자동 ({side})"
+ "wall_ext.auto_is": "자동 ({side})",
+ "settings.density.touch": "터치"
 }

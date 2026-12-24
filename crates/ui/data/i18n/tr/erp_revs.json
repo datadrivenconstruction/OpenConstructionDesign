@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Elemanları plan ve 3B'de duruma göre renklendirir. Görünümü sıfırla renkleri kaldırır.",
  "erp_revs.title": "Revizyonlar",
  "erp_revs.untold": "Bu revizyonun farklılıkları bilinmiyor.",
- "erp_revs.without": "ERP'de bu revizyon için fark yok."
+ "erp_revs.without": "ERP'de bu revizyon için fark yok.",
+ "erp_revs.cost.col.cost": "Δ maliyet",
+ "erp_revs.cost.col.position": "Poz",
+ "erp_revs.cost.hint": "Fiyatlar ERP'den gelir ve modelde saklanmaz.",
+ "erp_revs.cost.line": "{name}: miktar {qty} {unit}, birim fiyat {rate}",
+ "erp_revs.cost.no_estimate": "Projenin ERP'de henüz keşfi yok.",
+ "erp_revs.cost.no_price": "fiyat yok",
+ "erp_revs.cost.no_route": "Bu ERP bir revizyonun keşfi nasıl etkilediğini bildirmiyor.",
+ "erp_revs.cost.none": "Bu revizyon keşfin hiçbir pozunu değiştirmiyor.",
+ "erp_revs.cost.not_here": "Bu pozun elemanları bu modelde yok.",
+ "erp_revs.cost.show_tip": "Pozun elemanlarını seçer ve görünüme getirir.",
+ "erp_revs.cost.title": "ERP'deki keşif",
+ "erp_revs.cost.total": "Keşif {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP'de fiyatsız pozlar: {n}.",
+ "erp_revs.cost.variant": "Revizyon {n}: {after} (buna göre {delta})"
 }

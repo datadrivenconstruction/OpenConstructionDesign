@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} ב-{1} מ׳ נמצא בגובה התקרה של הקומה {2} ({3} מ׳) או מעליה",
  "ai.check.off_level_below": "{0} נמצא {1} מ׳ מתחת לקומה {2}",
  "ai.check.shaft_cuts_nothing": "הפיר מ-{0} אינו חותך רצפה, תקרה או גג",
- "ai.check.stair_outside_shaft": "המדרגות עוברות {0} מ׳ מחוץ ל-{1}"
+ "ai.check.stair_outside_shaft": "המדרגות עוברות {0} מ׳ מחוץ ל-{1}",
+ "ai.check.motion_skipped": "התנועה לא נבדקה: {a}; בדיקת ההתנגשויות מכסה רק את המצב המשורטט",
+ "ai.check.motion_unbounded": "התנועה לא נבדקה: {a}; הנוסחה אינה תוחמת את המסלול",
+ "ai.check.motion_blocked": "התנועה חסומה: {a} × {b}",
+ "ai.check.room_above_storey": "גובה החדר {0} מ׳ בקומה שגובהה {1} מ׳",
+ "ai.check.stair_no_arrival": "המדרגות מגיעות למקום בלי רצפה: הרצפה הקרובה במרחק {0} מ׳",
+ "ai.check.wall_in_opening": "קיר מסתיים בתוך {0}",
+ "ai.check.grid_clear": "ציר {0} אינו עובר באף קיר או עמוד",
+ "ai.check.grid_not_checked": "הצירים לא נבדקו: בפרויקט יש רשתות מיובאות",
+ "ai.check.clash_touch": "מגע: {a} ו-{b} (אורך מגע, ללא חפיפה)"
 }

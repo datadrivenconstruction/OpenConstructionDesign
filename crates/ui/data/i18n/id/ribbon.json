@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varian"
+ "ribbon.split_tip": "Varian",
+ "ribbon.pin": "Tambahkan ke bilah akses cepat",
+ "ribbon.pin_full": "Bilah akses cepat sudah penuh ({max} perintah). Hapus satu dahulu.",
+ "ribbon.types.door": "Tipe pintu",
+ "ribbon.types.none": "Belum ada tipe dalam proyek ini",
+ "ribbon.types.wall": "Tipe dinding",
+ "ribbon.types.window": "Tipe jendela",
+ "ribbon.unpin": "Hapus dari bilah akses cepat"
 }

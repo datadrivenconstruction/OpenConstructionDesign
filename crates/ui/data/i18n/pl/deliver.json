@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "Nie zapisano {n} wierszy: nie mają jeszcze postaci IFC.",
  "deliver.err.folder": "Nie można utworzyć folderu {dir}:",
  "deliver.err.no_sheets": "Projekt nie ma arkuszy do wydruku. Włącz komplet rysunków i uruchom ponownie.",
+ "deliver.err.empty_over_full": "Nic nie zapisano: model jest pusty, a plik już zawiera treść. Plik nie został zmieniony.",
  "deliver.toast.done": "Pliki są gotowe w {dir}",
  "deliver.toast.failed": "Niektórych plików nie zapisano",
  "deliver.toast.show": "Pokaż",
  "deliver.job.ifc": "Zapisywanie pliku IFC",
  "deliver.card.after": "Po zastosowaniu zapisz te pliki",
- "deliver.card.folder": "do {dir}"
+ "deliver.card.folder": "do {dir}",
+ "deliver.busy": "Nie zapisano plików: trwa jeszcze inne przekazanie. Otwórz Plik > Dostarcz, gdy się zakończy.",
+ "deliver.busy_apply": "Nie zastosowano: trwa jeszcze inne przekazanie. Zastosuj ponownie, gdy się zakończy.",
+ "deliver.card.exists": "{name} już istnieje: zostaje zachowany, nowy plik dostanie wolną nazwę",
+ "deliver.card.replace": "Zastąp {name}",
+ "deliver.done.undo_keeps": "Cofnięcie nie usuwa tych plików."
 }

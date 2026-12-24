@@ -12,6 +12,7 @@ mod e2e_common;
 
 mod e2e_ai_anylang;
 mod e2e_ai_res_snapshot;
+mod e2e_ai_snap_consent;
 mod e2e_ai_create;
 mod e2e_ai_create_more;
 mod e2e_ai_design_notes;
@@ -24,6 +25,7 @@ mod e2e_ai_plan_rooms;
 mod e2e_ai_rejected;
 mod e2e_ai_review;
 mod e2e_ai_scene;
+mod e2e_ai_see_result;
 mod e2e_ai_build_audit;
 mod e2e_ai_project_path;
 mod e2e_ai_room;

@@ -86,3 +86,30 @@ fn a_room_without_a_closed_boundary_is_named_not_silent() {
     let t = run(&p, false);
     assert!(t.contains(&format!("rooms not enclosed (room_open): 1 ({room})")), "{t}");
 }
+
+#[test]
+fn info_verify_fails_on_a_network_that_cannot_be_built() {
+    let p = project("verify_network");
+    let mut m = Model::open(p.to_str().unwrap()).unwrap();
+    let lv: i64 = m.sql().query_row("SELECT id FROM level WHERE name='L0'", [], |r| r.get(0)).unwrap();
+    let s = m.add_mep_system("CW", ddc_model::SystemKind::ColdWater).unwrap();
+    let steel = ddc_geom::mep::PipeMaterial::Steel;
+    let mut ids = vec![];
+    for end in [(0.0, 0.0, 4.0), (4.0, 0.0, 2.5)] {
+        let spec = ddc_model::RunSpec::pipe(s, lv, steel, 50, vec![(0.0, 0.0, 2.5), end]).unwrap();
+        ids.push(m.add_mep_run(&spec).unwrap());
+    }
+    // as an earlier release could leave it: the second run doubles back up the first
+    let mut spec = m.mep_run(ids[1]).unwrap();
+    spec.points = vec![(0.0, 0.0, 2.5), (0.001, 0.0, 3.5), (4.0, 0.0, 3.5)];
+    m.update_mep_run(ids[1], &spec).unwrap();
+    assert!(m.mep_network(None).is_err());
+    let p = p.with_file_name("broken.ddc");
+    m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+    drop(m);
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["info", p.to_str().unwrap(), "--verify", "--json", "--quiet"]).output().unwrap();
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v["network_faults"][0].as_str().unwrap_or_default().contains("CW"), "{v}");
+    assert_eq!(v["verify"]["status"], "unbuildable", "{v}");
+    assert_eq!(o.status.code(), Some(2), "{v}");
+}

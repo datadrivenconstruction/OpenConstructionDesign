@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Moc słońca",
  "render_pro.sky_strength": "Moc nieba",
  "render_pro.turbidity": "Zamglenie powietrza",
+ "render_pro.haze_distance": "Zamglenie z odległością",
+ "render_pro.mist": "Mgła przyziemna",
+ "render_pro.mist_height": "Wysokość mgły",
+ "render_pro.water_waves": "Zmarszczki na wodzie",
  "render_pro.shadow_softness": "Miękkość cieni",
  "render_pro.ao_radius": "Zasięg okluzji",
  "render_pro.ao_strength": "Siła okluzji",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Kontury i ostre krawędzie modelu. Automatyczne podąża za stylem widoku.",
  "render_pro.edges.auto": "Automatycznie",
  "render_pro.edges.on": "Włączone",
- "render_pro.edges.off": "Wyłączone"
+ "render_pro.edges.off": "Wyłączone",
+ "render_pro.ground": "Teren",
+ "render_pro.ground.auto": "Automatycznie",
+ "render_pro.ground.off": "Brak",
+ "render_pro.ground.height": "Na wysokości",
+ "render_pro.ground_z": "Poziom terenu",
+ "render_pro.ground_tip": "Namalowany grunt wokół modelu. Wyłącz go lub obniż, aby zobaczyć wodę i wykopy poniżej zera."
 }

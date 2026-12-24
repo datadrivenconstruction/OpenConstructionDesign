@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Mga variant"
+ "ribbon.split_tip": "Mga variant",
+ "ribbon.pin": "Idagdag sa quick access toolbar",
+ "ribbon.pin_full": "Puno na ang quick access toolbar ({max} command). Mag-alis muna ng isa.",
+ "ribbon.types.door": "Mga uri ng pinto",
+ "ribbon.types.none": "Wala pang uri sa proyektong ito",
+ "ribbon.types.wall": "Mga uri ng pader",
+ "ribbon.types.window": "Mga uri ng bintana",
+ "ribbon.unpin": "Alisin sa quick access toolbar"
 }

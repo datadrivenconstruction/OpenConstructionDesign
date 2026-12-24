@@ -27,5 +27,15 @@
  "materials.run_unknown": "معلوم نہیں کہ یہ نتائج مواد کی موجودہ قدروں سے مطابقت رکھتے ہیں یا نہیں۔ حساب دوبارہ چلائیں۔",
  "materials.mat.value_typical": "{value} (عام)",
  "materials.mat.value_own": "{value} (اپنی)",
- "materials.mat.typical_check": "عام قدروں کو اصل پروڈکٹ کے لیے جانچنا ضروری ہے۔"
+ "materials.mat.typical_check": "عام قدروں کو اصل پروڈکٹ کے لیے جانچنا ضروری ہے۔",
+ "materials.mat.density_none": "مقرر نہیں، اپنا وزن شمار نہیں ہوتا",
+ "materials.run_no_density": "کم از کم ایک مواد کی کثافت مقرر نہیں تھی: ان نتائج میں اس کا اپنا وزن شمار نہیں کیا گیا۔",
+ "materials.mat.value_agent": "{value} (AI ایجنٹ نے درج کیا، تصدیق شدہ نہیں)",
+ "materials.mat.value_unsourced": "{value}، بغیر ماخذ",
+ "materials.mat.source_none": "بغیر ماخذ",
+ "materials.mat.agent_note": "AI ایجنٹ نے درج کیا: {list}۔ ان قدروں کی تصدیق کریں یا اپنی قدریں درج کریں۔",
+ "materials.mat.confirm_agent": "ایجنٹ کی قدروں کی تصدیق کریں",
+ "materials.run_values_agent": "ان نتائج میں مواد کی کچھ قدریں AI ایجنٹ نے درج کی ہیں اور ان کی تصدیق نہیں ہوئی۔",
+ "materials.run_values_unsourced": "ان نتائج میں مواد کی کچھ قدریں بغیر ماخذ ہیں۔",
+ "materials.mat.value_catalogue": "{value} (پروگرام کے ساختی تہوں کے کیٹلاگ سے)"
 }

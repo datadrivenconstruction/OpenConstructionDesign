@@ -24,6 +24,7 @@ pub mod import_summary;
 pub mod words;
 pub mod job;
 pub mod logo;
+pub mod mem_guard;
 #[cfg(any(test, feature = "dxf-write"))]
 pub mod mesh_dxf;
 pub mod meshx;

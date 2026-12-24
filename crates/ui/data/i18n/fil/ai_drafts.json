@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Suriin at ilapat",
+ "ai.kept.apply_tip": "Binubuksan ang draft sa merge window: makikita ang bawat pagbabago at anumang salungatan sa mga sumunod na edit, saka ilapat bilang isang hakbang ng undo.",
+ "ai.kept.cut_applied.cost": "Huminto ang turno sa limitasyon sa pera. Sa “Gawin na lang”, inilalapat ang natapos na bahagi ng draft; pindutin ang “Magpatuloy mula rito” para buuin ang natitira.",
+ "ai.kept.cut_applied.other": "Huminto ang turno sa isang limitasyon. Sa “Gawin na lang”, inilalapat ang natapos na bahagi ng draft; pindutin ang “Magpatuloy mula rito” para buuin ang natitira.",
+ "ai.kept.cut_applied.tokens": "Huminto ang turno sa limitasyon ng token. Sa “Gawin na lang”, inilalapat ang natapos na bahagi ng draft; pindutin ang “Magpatuloy mula rito” para buuin ang natitira.",
+ "ai.kept.cut_applied.tool_calls": "Huminto ang turno sa limitasyon ng tawag sa tool. Sa “Gawin na lang”, inilalapat ang natapos na bahagi ng draft; pindutin ang “Magpatuloy mula rito” para buuin ang natitira.",
+ "ai.kept.cut_applied.wall": "Huminto ang turno sa limitasyon sa oras. Sa “Gawin na lang”, inilalapat ang natapos na bahagi ng draft; pindutin ang “Magpatuloy mula rito” para buuin ang natitira.",
+ "ai.kept.discard": "Itapon",
+ "ai.kept.discard_tip": "Inililipat ang draft sa folder na _archive sa tabi ng proyekto. Walang buburahin.",
+ "ai.kept.discarded": "Nailipat ang itinagong draft sa folder na _archive sa tabi ng proyekto.",
+ "ai.kept.merge_opened": "Bukas sa merge window ang itinagong draft: suriin doon at ilapat bilang isang hakbang ng undo.",
+ "ai.kept.not_applied": "Hindi ito nailapat bago isinara ang proyekto.",
+ "ai.kept.request": "Hiling: {text}",
+ "ai.kept.stopped": "Huminto ang turno nito sa {what}.",
+ "ai.kept.title": "May draft mula sa naunang session na itinago kasama ng proyekto: {items} item, {elements} pagbabago. {why}",
+ "ai.plan.omitted_why": "Sa {total} elemento, hanggang {max} ang iginuguhit ng preview; ipinapakita ng frame kung nasaan ang iba. Nasa draft ang mga ito at binubuo kapag Inilapat. Hindi iginuhit: {kinds}."
+}

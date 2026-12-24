@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "ระยะกระจายในภาพแยกชิ้น",
+ "fsheet.noface": "{at}: ไม่มีหน้าหรือรูชื่อนี้",
+ "fsheet.front": "มุมมองด้านหน้า",
+ "fsheet.side": "มุมมองด้านข้าง",
+ "fsheet.top": "มุมมองด้านบน",
+ "fsheet.iso": "มุมมองไอโซเมตริก",
+ "fsheet.exploded": "มุมมองแยกชิ้น",
+ "fsheet.parts": "รายการชิ้นส่วน",
+ "fsheet.part": "ชิ้นส่วน",
+ "fsheet.size": "ขนาด",
+ "fsheet.holes": "รู",
+ "fsheet.depth": "ความลึก",
+ "fsheet.through": "ทะลุ",
+ "fsheet.tolerances": "พิกัดความเผื่อ",
+ "fsheet.general": "พิกัดความเผื่อทั่วไป {t}",
+ "fsheet.worst": "กรณีเลวร้ายที่สุด",
+ "fsheet.statistical": "เชิงสถิติ",
+ "fsheet.free": "{part} ยังอิสระ: {axes}",
+ "fsheet.repeats": "การประกบ {mate} ซ้ำกับ {earlier}"
+}

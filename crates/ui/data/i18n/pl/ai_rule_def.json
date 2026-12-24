@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} na {1} m jest na poziomie lub powyżej góry swojej kondygnacji {2} ({3} m)",
  "ai.check.off_level_below": "{0} leży {1} m poniżej swojej kondygnacji {2}",
  "ai.check.shaft_cuts_nothing": "Szyb od {0} nie przecina żadnej płyty, stropu ani dachu",
- "ai.check.stair_outside_shaft": "Schody biegną {0} m poza {1}"
+ "ai.check.stair_outside_shaft": "Schody biegną {0} m poza {1}",
+ "ai.check.motion_skipped": "Ruch niesprawdzony: {a}; kontrola kolizji obejmuje tylko narysowane położenie",
+ "ai.check.motion_unbounded": "Ruch niesprawdzony: {a}; formuła nie ogranicza toru ruchu",
+ "ai.check.motion_blocked": "Ruch zablokowany: {a} × {b}",
+ "ai.check.room_above_storey": "Pomieszczenie ma {0} m wysokości w kondygnacji o wysokości {1} m",
+ "ai.check.stair_no_arrival": "Schody kończą się bez podłogi: najbliższa podłoga jest w odległości {0} m",
+ "ai.check.wall_in_opening": "Ściana kończy się wewnątrz {0}",
+ "ai.check.grid_clear": "Oś {0} nie przechodzi przez żadną ścianę ani słup",
+ "ai.check.grid_not_checked": "Osi nie sprawdzono: projekt zawiera zaimportowane siatki",
+ "ai.check.clash_touch": "Styk: {a} i {b} (długość styku, bez nakładania)"
 }

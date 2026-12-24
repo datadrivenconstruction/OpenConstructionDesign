@@ -10,6 +10,7 @@ use super::plan::PlanOp;
 use super::session::{Core, Done};
 use super::sets::{norm_cat, table_of};
 use crate::elem::{by_table, Cap, Family};
+use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_model::{Driven, Error, ParamOrigin, ParamRow, PartDim, PartScope, TypeScope};
 use serde_json::{json, Value as J};
@@ -60,7 +61,9 @@ pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String>
         .ok_or_else(|| format!("unknown element kind: {}", fmt::text(word)))?;
     let n = n.trim();
     let id = match n.strip_prefix('n').map(str::parse::<u32>) {
-        Some(Ok(slot)) => *c.plan.slots.get(&slot).ok_or_else(|| format!("no new element n{slot}"))?,
+        Some(Ok(slot)) => *c.plan.slots.get(&slot).ok_or_else(|| {
+            CmdError::wire(ErrorCode::NotFound, super::plan::no_new(&format!("{word}:n{slot}"), &c.plan.slots))
+        })?,
         _ => n.parse::<i64>().map_err(|_| bad_id(n))?,
     };
     Ok((f, id))

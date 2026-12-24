@@ -216,9 +216,10 @@
  "whereis.view.filters": "Filtres de vue",
  "whereis.arch.solid_extrusion": "Forme pleine",
  "whereis.arch.skylight": "Fenêtre de toiture",
- "whereis.arch.roof": "Toiture à croupes, toiture à pignon, toiture monopente",
+ "whereis.arch.roof": "Toit à quatre pans, Toit à deux pans, Toit à un pan, Toit par empreinte, Contour de toit",
  "whereis.help.whats_new": "Notes de version",
  "whereis.app.tips": "Astuces",
  "whereis.app.messages": "Notifications, journal des messages",
- "cmd.app.messages": "Messages"
+ "cmd.app.messages": "Messages",
+ "whereis.help.licenses": "Version, À propos, Build, Informations sur le programme"
 }

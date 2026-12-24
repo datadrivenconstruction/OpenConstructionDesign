@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Membangun model analisis dari bangunan, mengambil massa dari kerapatan batang, pelat, dan kasus beban permanen, mencari ragam alami pertama, dan menyimpan perhitungan. Bentuk ragam kemudian tampil di jendela Nilai desain dan dalam 3D.",
+ "modal.err.no_mass": "Struktur tidak memiliki massa: beri kerapatan pada material batang.",
+ "cmd.str.modal_run": "Jalankan analisis modal",
+ "modal.done": "Analisis modal: {n} ragam, periode pertama {t} dtk. Diperiksa oleh insinyur yang berkompeten.",
+ "modal.err.no_members": "Tidak ada yang dianalisis: bangunan tidak memiliki kolom, balok, atau bracing pemikul beban.",
+ "modal.err.no_section": "Ada elemen pemikul beban tanpa penampang atau tanpa material: berikan tipe yang memiliki keduanya.",
+ "modal.err.other": "Analisis modal tidak dapat dijalankan: {why}",
+ "modal.err.unstable": "Struktur dapat bergerak bebas: tidak memiliki tumpuan atau membentuk mekanisme. Tambahkan pondasi di bawah kolom atau sambungkan elemennya."
+}

@@ -150,6 +150,15 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
     if fields.is_empty() {
         return Err(bad_value("`set` without fields"));
     }
+    if let [f] = fields {
+        // a user parameter of that name takes a plain value
+        if f.name == "definition" && f.value.v.is_object() {
+            for (cat, id) in targets(m, run, t)? {
+                super::ops_create::redefine(m, run, cat, id, &f.value.v)?;
+            }
+            return Ok(());
+        }
+    }
     let din = din277_fields(m, fields)?;
     let fields: &[Field] = din.as_deref().unwrap_or(fields);
     let defs = m.params()?;
@@ -675,6 +684,8 @@ fn opening_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Vec<Edit>, Fail> {
     }
     let mut out = Vec::new();
     if geom {
+        // the refusal creating it gives: an opening is never left outside its wall
+        m.opening_fits(wall, &s)?;
         out.push(Edit::Opening { id, wall, spec: s });
     }
     if swing {

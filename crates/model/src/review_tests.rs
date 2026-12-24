@@ -68,6 +68,33 @@ fn a_new_run_is_unchecked_and_a_mark_binds_to_that_result() {
 }
 
 #[test]
+fn the_review_of_a_run_says_why_it_is_suspect_and_that_it_is_old() {
+    let m = Model::open(":memory:").unwrap();
+    let mut r = run("h1");
+    r.status = "suspect".into();
+    r.stats = serde_json::json!({ "lost": 17280.0, "balanced": true, "modal": { "modes": [] } });
+    m.add_calc_run(&r, &[]).unwrap();
+    let j = m.review_json().unwrap();
+    assert_eq!(j[0]["run_status"], "suspect");
+    let notes = j[0]["notes"].as_array().unwrap();
+    assert!(notes[0].as_str().unwrap().starts_with("Out of date"), "{notes:?}");
+    assert!(notes[1].as_str().unwrap().contains("17.3 t"), "{notes:?}");
+    assert_eq!(notes.len(), 2, "{notes:?}");
+}
+
+#[test]
+fn a_suspect_run_names_the_slabs_its_edges_take_and_nothing_else() {
+    let mut r = run("h1");
+    r.status = "suspect".into();
+    r.stats = serde_json::json!({ "lost": 0.0, "balanced": true, "edge_slabs": [7, 9] });
+    let n = r.notes();
+    assert_eq!(n.iter().map(|x| x.key).collect::<Vec<_>>(), ["calc.suspect_edges"]);
+    assert!(n[0].english().contains("slabs #7, #9 go"), "{}", n[0].english());
+    r.stats["edge_slabs"] = (1..=20).collect::<Vec<i64>>().into();
+    assert!(r.notes()[0].english().contains("#12, (+8) go"), "{}", r.notes()[0].english());
+}
+
+#[test]
 fn a_mark_needs_a_name_and_a_date() {
     let mut m = Model::open(":memory:").unwrap();
     for (by, date) in [("", "2026-12-20"), ("  ", "2026-12-20"), ("A", ""), ("A\nB", "2026-12-20")] {

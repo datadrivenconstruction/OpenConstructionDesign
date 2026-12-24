@@ -44,5 +44,6 @@
  "ai.step.jump.tip": "Naar het begin van de stap",
  "ai.step.why.unknown_tool": "De AI riep een tool aan die niet bestaat",
  "ai.step.why.check_too_big": "Beeldcontrole overgeslagen: het model is {n} MB, de limiet is {max} MB",
- "ai.step.why.check_no_view": "Beeldcontrole overgeslagen: het gebouw kon niet worden getekend"
+ "ai.step.why.check_no_view": "Beeldcontrole overgeslagen: het gebouw kon niet worden getekend",
+ "ai.step.why.check_no_consent": "Beeldcontrole overgeslagen: u hebt automatische beelden van het gebouw niet toegestaan"
 }

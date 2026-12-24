@@ -103,6 +103,23 @@ fn report_at(text: &str, r: &Report) -> J {
     j
 }
 
+/// A bend that does not fit is only warned of where a family already stands; a definition the
+/// assistant writes is refused until its radius fits.
+fn bend_refused(report: &mut J) -> bool {
+    let mut any = false;
+    for f in report["findings"].as_array_mut().into_iter().flatten() {
+        if f["msg"].as_str().is_some_and(|m| m.contains(ddc_geom::component::BEND_UNFIT)) {
+            f["severity"] = json!("error");
+            f["hint"] = json!("Give round(r) no more than the largest radius named, round(r, whole) if the note offers it, or longer legs.");
+            any = true;
+        }
+    }
+    if any {
+        report["ok"] = json!(false);
+    }
+    any
+}
+
 fn too_large(text: &str) -> Result<(), Refusal> {
     if text.len() > MAX_FAMILY_TEXT {
         return Err(Refusal::TextTooLarge { bytes: text.len() });
@@ -114,7 +131,9 @@ fn too_large(text: &str) -> Result<(), Refusal> {
 pub fn check(text: &str) -> Result<J, Refusal> {
     too_large(text)?;
     let text = &ddc_geom::component::parts::embed(text);
-    Ok(report_at(text, &crate::family_check::report(text)))
+    let mut report = report_at(text, &crate::family_check::report(text));
+    bend_refused(&mut report);
+    Ok(report)
 }
 
 /// Precise mode: every dimension value needs a `source`; the missing ones become error
@@ -207,7 +226,7 @@ pub fn draft(args: &J, project: &dyn Fn(&str) -> Option<String>) -> Result<Draft
     let text = embedded(text, project)?;
     let rep = crate::family_check::report(&text);
     let mut report = report_at(&text, &rep);
-    if !rep.ok {
+    if bend_refused(&mut report) || !rep.ok {
         return Err(Refusal::DraftInvalid(report));
     }
     if args["precise"].as_bool() == Some(true) && precise_refuses(&text, &mut report) {

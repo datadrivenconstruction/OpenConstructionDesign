@@ -83,7 +83,7 @@ fn big_walls_schedule_is_linear() {
 fn pair_equals_two_builds_for_every_category() {
     let e = model(30, 60);
     for cat in [Cat::Walls, Cat::Doors, Cat::Windows, Cat::Slabs, Cat::Rooms, Cat::Curtains, Cat::Roofs] {
-        let (en, ru) = build_pair(&e, cat);
+        let (en, ru) = build_pair(&e, cat, &Scope::Levels(vec![e.level]));
         for (got, lang) in [(&en, false), (&ru, true)] {
             let want = build_in(&e, cat, lang);
             assert_eq!(got.cols.len(), want.cols.len(), "{cat:?}");

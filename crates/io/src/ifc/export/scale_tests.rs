@@ -181,16 +181,24 @@ fn global_ids_are_normalised_and_other_text_is_kept() {
 /// The writer as the header named it when the hashes were taken: a release changes only this name.
 const PINNED_WRITER: &str = "DDC OpenConstructionDesign 2.0.8";
 
-/// Lines, bytes, hash of the normalised lines in order, and an order-free hash of the export of `m`.
-fn digest(m: &Model, n: i64) -> (u64, u64, String, u64) {
-    use sha2::{Digest, Sha256};
-    use std::io::BufRead;
+/// Lines, bytes, hash of the normalised lines in order, and an order-free hash.
+type Sums = (u64, u64, String, u64);
+
+/// The sums of the export of `m`.
+fn digest(m: &Model, n: i64) -> Sums {
     let path = std::env::temp_dir().join(format!("ddc_ifc_digest_{}_{n}.ifc", std::process::id()));
     crate::ifc::export_ifc_file(m, &path, "digest.ifc", None).unwrap();
+    let bytes = std::fs::metadata(&path).unwrap().len();
+    let sums = digest_of(std::io::BufReader::new(std::fs::File::open(&path).unwrap()), bytes);
+    let _ = std::fs::remove_file(&path);
+    sums
+}
+
+fn digest_of(text: impl std::io::BufRead, mut bytes: u64) -> Sums {
+    use sha2::{Digest, Sha256};
     let writer = format!("{} {}", crate::ifc::step::SOFTWARE, crate::ifc::step::VERSION);
     let (mut ordered, mut multiset, mut lines) = (Sha256::new(), 0u64, 0u64);
-    let mut bytes = std::fs::metadata(&path).unwrap().len();
-    for l in std::io::BufReader::new(std::fs::File::open(&path).unwrap()).lines() {
+    for l in text.lines() {
         let l = l.unwrap();
         let named = l.matches(writer.as_str()).count() as u64;
         bytes = bytes + named * PINNED_WRITER.len() as u64 - named * writer.len() as u64;
@@ -201,7 +209,6 @@ fn digest(m: &Model, n: i64) -> (u64, u64, String, u64) {
         multiset = multiset.wrapping_add(u64::from_le_bytes(h[..8].try_into().unwrap()));
         lines += 1;
     }
-    let _ = std::fs::remove_file(&path);
     let ordered: String = ordered.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
     (lines, bytes, ordered, multiset)
 }
@@ -219,6 +226,45 @@ fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
     assert_eq!(
         (lines, bytes, ordered.as_str(), multiset),
         (69_223, 4_404_443, "23d7c8936eb510d5", 10_440_273_219_927_416_091),
+    );
+}
+
+/// `text` as it was before the mass unit: its line and its place in the assignment taken out, the
+/// later ids moved back by one. Ids inside quoted text are left alone.
+fn without_mass_unit(text: &str) -> String {
+    let unit = text.lines().find(|l| l.ends_with("=IFCSIUNIT(*,.MASSUNIT.,.KILO.,.GRAM.);")).expect("no mass unit");
+    let id: u64 = unit[1..unit.find('=').unwrap()].parse().unwrap();
+    let mut out = String::with_capacity(text.len());
+    for l in text.split_inclusive('\n').filter(|l| l.trim_end() != unit) {
+        let l = if l.contains("=IFCUNITASSIGNMENT(") { l.replace(&format!(",#{id})"), ")") } else { l.to_string() };
+        let (mut quoted, mut rest) = (false, l.as_str());
+        while let Some(c) = rest.chars().next() {
+            rest = &rest[c.len_utf8()..];
+            out.push(c);
+            quoted ^= c == '\'';
+            let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+            if c == '#' && !quoted && end > 0 {
+                let n: u64 = rest[..end].parse().unwrap();
+                assert_ne!(n, id, "the mass unit is used elsewhere: {l}");
+                out.push_str(&(n - u64::from(n > id)).to_string());
+                rest = &rest[end..];
+            }
+        }
+    }
+    out
+}
+
+/// Without its mass unit the export is, byte for byte after `normalise`, the one of 2.1.0.
+#[test]
+fn the_mass_unit_is_all_that_changed_in_the_sample_export() {
+    let path = std::env::temp_dir().join(format!("ddc_ifc_mass_{}.ifc", std::process::id()));
+    crate::ifc::export_ifc_file(&office(1_500, 8, 6), &path, "digest.ifc", None).unwrap();
+    let old = without_mass_unit(&std::fs::read_to_string(&path).unwrap());
+    let _ = std::fs::remove_file(&path);
+    let (lines, bytes, ordered, multiset) = digest_of(old.as_bytes(), old.len() as u64);
+    assert_eq!(
+        (lines, bytes, ordered.as_str(), multiset),
+        (69_222, 4_404_390, "61f9f843bba41654", 6_524_792_651_122_610_390),
     );
 }
 

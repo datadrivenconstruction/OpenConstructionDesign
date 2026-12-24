@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Binodan hisoblash modelini quradi, massani sterjenlar zichligi, plitalar va doimiy yuklanish holatlaridan oladi, dastlabki xususiy shakllarni topadi va hisobni saqlaydi. Soʻng tebranish shakllari Loyihaviy qiymatlar oynasida va 3D da koʻrinadi.",
+ "modal.err.no_mass": "Konstruksiyada massa yoʻq: sterjen materiallariga zichlik bering.",
+ "cmd.str.modal_run": "Modal tahlilni ishga tushirish",
+ "modal.done": "Modal tahlil: {n} ta shakl, birinchi davr {t} s. Malakali muhandisga tekshirtiring.",
+ "modal.err.no_members": "Tahlil qiladigan narsa yo'q: binoda yuk ko'taruvchi ustun, to'sin yoki tirak yo'q.",
+ "modal.err.no_section": "Yuk ko'taruvchi elementda kesim yoki material yo'q: unga ikkalasi ham bor turni bering.",
+ "modal.err.other": "Modal tahlilni bajarib bo'lmadi: {why}",
+ "modal.err.unstable": "Konstruksiya erkin harakatlana oladi: unda tayanch yo'q yoki u mexanizm hosil qiladi. Ustunlar ostiga poydevor qo'shing yoki elementlarni ulang."
+}

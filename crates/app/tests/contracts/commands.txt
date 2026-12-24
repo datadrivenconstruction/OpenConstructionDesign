@@ -156,14 +156,15 @@ data.sync_xlsx | P R | - | ? | ? | todo |
 data.export_ifc | P R | - | ? | ? | todo |
 data.export_pdf | P R | - | ? | ? | todo |
 data.export_gltf | P R | - | ? | ? | todo |
-data.export_render_scene | P R | - | ? | ? | todo |
-data.export_render_scene_instanced | P | - | ? | ? | todo |
+data.export_render_scene | P R | - | 0 | once | run |
+data.export_render_scene_instanced | P | - | 0 | once | run |
 data.export_stl | P R | - | ? | ? | todo |
 data.export_obj | P R | - | ? | ? | todo |
 data.table | P R C | - | ? | ? | todo |
 data.compare | P | - | ? | ? | todo |
 data.check | P R I | - | ? | ? | todo |
 data.clash | P R I | - | ? | ? | todo |
+data.coordination | P R I | - | ? | ? | todo |
 data.query | P R | - | ? | ? | todo |
 data.classify | P R | - | 0 | once | run |
 ai.ask | P J | - | ? | ? | todo |
@@ -384,8 +385,8 @@ view.style_xray | P R | - | ? | ? | todo |
 view.vg_3d | P R | - | ? | ? | todo |
 view.section_box_fit | P R | - | ? | ? | todo |
 view.section_plane | P R | - | 0 | once | run |
-view.section_flip | P R | - | ? | ? | todo |
-view.section_face | P R | - | ? | ? | todo |
+view.section_flip | P R | - | 0 | once | run |
+view.section_face | P R | - | 0 | once | run |
 view.orbit_center | P | - | 0 | once | run |
 view.orbit_auto | P | - | 0 | once | run |
 view.services_3d | P | - | 0 | once | run |
@@ -599,12 +600,12 @@ ui.layout.mode.export | P R | - | ? | ? | skip | opens a dialog needing input
 ui.layout.mode.import | P R | - | ? | ? | skip | opens a dialog needing input
 ui.onboarding | P R A | - | ? | ? | skip | opens a dialog needing input
 ui.focus.ai | P | - | ? | ? | todo |
-ui.style.ai | P | - | ? | ? | todo |
-ui.style.bim | P | - | ? | ? | todo |
-ui.style.simple3d | P | - | ? | ? | todo |
-ui.style.draft2d | P | - | ? | ? | todo |
-ui.style.own | P | - | ? | ? | todo |
-ui.style.reset | P | - | ? | ? | todo |
+ui.style.ai | P | - | 0 | once | run |
+ui.style.bim | P | - | 0 | once | run |
+ui.style.simple3d | P | - | 0 | once | run |
+ui.style.draft2d | P | - | 0 | once | run |
+ui.style.own | P | - | 0 | once | run |
+ui.style.reset | P | - | 0 | once | run |
 ui.focus.drawings | P | - | ? | ? | todo |
 ui.focus.model | P | - | ? | ? | todo |
 ui.focus.data | P | - | ? | ? | todo |

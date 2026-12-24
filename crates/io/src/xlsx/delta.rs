@@ -145,7 +145,7 @@ pub fn delta_rows_for(model: &Model, source: &str, changes: &[Change]) -> Vec<Ve
             .optional()
             .ok()
             .flatten();
-        g.or_else(|| {
+        g.map(|g| ddc_model::ifc_guid(&g).to_string()).or_else(|| {
             db.query_row(
                 &format!("SELECT name FROM {table} WHERE id=?1"),
                 [id],

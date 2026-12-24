@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Zastaveno na: {what}, vynecháno: {left}.",
+ "ai.stopped.person": "Zastaveno vámi, vynecháno: {left}.",
+ "ai.stopped.calls": "tato volání nebyla spuštěna: {calls}",
+ "ai.stopped.rest": "zbytek požadavku, nebyl dokončen",
+ "ai.cost.chat_total": "celý chat: {n} tokenů",
+ "ai.cost.price_date": "ceny k {date}",
+ "ai.cost.estimated": "Server neuvedl spotřebu: tokeny se počítají podle délky textu a cena se nezobrazuje.",
+ "ai.cost.no_price": "bez ceny",
+ "ai.cost.price_old": "Tyto ceny jsou starší než 90 dní; ověřte je u poskytovatele.",
+ "ai.settings.price_date": "Ceny k",
+ "ai.settings.price_date_bad": "Datum zapište jako RRRR-MM-DD.",
+ "ai.settings.limits_unknown": "Před každým požadavkem se jeho velikost odhadne z textu k odeslání a odpověď se udrží v tom, co zbývá. Předem není známo, jak poskytovatel počítá tokeny, slevy za mezipaměť a další poplatky, takže limit může být mírně překročen; první požadavek se odešle, i když už samotný jeho text překračuje limit tokenů. Bez cen finanční limit nic nezastaví; druhý model bez cen se do limitu počítá v cenách hlavního modelu."
+}

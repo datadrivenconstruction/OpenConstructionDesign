@@ -28,5 +28,6 @@
  "elem.roof.rise": "Emelkedés",
  "elem.roof.edit_footprint": "Alaprajz szerkesztése",
  "elem.roof.edit_footprint_tip": "A tető körvonalának szerkesztése: minden él megtartja hajlását és túlnyúlását. A Kész egy visszavonási lépésben alkalmazza.",
- "elem.roof.edit_footprint_off": "Kihúzott tetőnek nincs alaprajza: a profilját szerkessze"
+ "elem.roof.edit_footprint_off": "Kihúzott tetőnek nincs alaprajza: a profilját szerkessze",
+ "elem.roof.overhang": "Eresz túlnyúlása, {n}. él"
 }

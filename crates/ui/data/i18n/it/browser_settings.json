@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Esterno",
  "wall_ext.interior": "Interno",
  "wall_ext.auto": "Automatico",
- "wall_ext.auto_is": "Automatico ({side})"
+ "wall_ext.auto_is": "Automatico ({side})",
+ "settings.density.touch": "Tocco"
 }

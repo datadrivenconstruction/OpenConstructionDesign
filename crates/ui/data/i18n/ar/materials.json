@@ -27,5 +27,15 @@
  "materials.run_unknown": "من غير المعروف هل تطابق هذه النتائج قيم المواد الحالية. شغّل الحساب من جديد.",
  "materials.mat.value_typical": "{value} (نموذجية)",
  "materials.mat.value_own": "{value} (خاصة بك)",
- "materials.mat.typical_check": "يجب التحقق من القيم النموذجية للمنتج الفعلي."
+ "materials.mat.typical_check": "يجب التحقق من القيم النموذجية للمنتج الفعلي.",
+ "materials.mat.density_none": "غير محددة، الوزن الذاتي غير محسوب",
+ "materials.run_no_density": "لم تُحدَّد كثافة مادة واحدة على الأقل: وزنها الذاتي غير محسوب في هذه النتائج.",
+ "materials.mat.value_agent": "{value} (أدخله وكيل الذكاء الاصطناعي، غير مؤكد)",
+ "materials.mat.value_unsourced": "{value}، بلا مصدر",
+ "materials.mat.source_none": "بلا مصدر",
+ "materials.mat.agent_note": "أدخل وكيل الذكاء الاصطناعي: {list}. أكّد هذه القيم أو أدخل قيمك.",
+ "materials.mat.confirm_agent": "تأكيد قيم الوكيل",
+ "materials.run_values_agent": "بعض قيم المواد في هذه النتائج أدخلها وكيل الذكاء الاصطناعي ولم تُؤكَّد.",
+ "materials.run_values_unsourced": "بعض قيم المواد في هذه النتائج بلا مصدر.",
+ "materials.mat.value_catalogue": "{value} (من كتالوج التركيبات في البرنامج)"
 }

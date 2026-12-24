@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Suojaputkessa, massiivinen seinä",
  "ce.laying.clipped": "Kiinnitetty, avoin",
  "ce.laying.tray": "Kaapelikourussa, ilmassa",
- "ce.laying.ground": "Maassa"
+ "ce.laying.ground": "Maassa",
+ "ce.assume.closed_tray": "Laskettu suljettuna kaapelihyllynä: pienemmät, turvallisemmat virrat.",
+ "ce.assume.soil": "Asennettu suoraan kuivaan maahan. Tässä lämpötila on maan lämpötila.",
+ "ce.resize": "Ryhmäjohdossa on {old} mm², laskenta antaa {new} mm². Mikään ei muutu ennen kuin otat sen käyttöön.",
+ "ce.source.model": "Virrat lasketaan ohjelman omalla lämpömallilla, ja sähköinsinöörin on vahvistettava ne; ne eivät ole osoitus IEC:n tai DIN:n mukaisuudesta. Omat arvot ovat valinnaisia. Ei huomioitu: putket lämmöneristeessä, suora auringonpaiste ja yliaallot; niissä kaapeli kestää vähemmän.",
+ "ce.standard": "Kaapelien virrat",
+ "ce.standard.model": "Oma lämpömalli"
 }

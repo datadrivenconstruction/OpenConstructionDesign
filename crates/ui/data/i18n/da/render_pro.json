@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Solens styrke",
  "render_pro.sky_strength": "Himlens styrke",
  "render_pro.turbidity": "Dis i luften",
+ "render_pro.haze_distance": "Dis med afstanden",
+ "render_pro.mist": "Lavtliggende tåge",
+ "render_pro.mist_height": "Tågens højde",
+ "render_pro.water_waves": "Krusninger på vand",
  "render_pro.shadow_softness": "Skyggeblødhed",
  "render_pro.ao_radius": "Okklusionsrækkevidde",
  "render_pro.ao_strength": "Okklusionsstyrke",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Konturer og skarpe kanter på modellen. Automatisk følger visningens stil.",
  "render_pro.edges.auto": "Automatisk",
  "render_pro.edges.on": "Til",
- "render_pro.edges.off": "Fra"
+ "render_pro.edges.off": "Fra",
+ "render_pro.ground": "Terræn",
+ "render_pro.ground.auto": "Automatisk",
+ "render_pro.ground.off": "Intet",
+ "render_pro.ground.height": "I en højde",
+ "render_pro.ground_z": "Terrænniveau",
+ "render_pro.ground_tip": "Det malede terræn omkring modellen. Slå det fra eller sænk det for at se vand og udgravninger under nul."
 }

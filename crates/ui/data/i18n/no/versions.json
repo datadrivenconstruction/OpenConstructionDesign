@@ -29,5 +29,13 @@
  "versions.why.no_file": "Ingen lagret fil ennå: versjoner lagres fra første lagring",
  "versions.why.opened_read_only": "Prosjektet er åpnet skrivebeskyttet",
  "versions.why.read_only": "Mappen {folder} er skrivebeskyttet: ingen versjoner kan lagres der. Lagre prosjektet i en mappe du kan skrive til",
- "versions.why.unsaved": "Lagre eller forkast endringene dine først"
+ "versions.why.unsaved": "Lagre eller forkast endringene dine først",
+ "versions.hint.keep_named": "Behold det lagrede prosjektet som en navngitt versjon; uttynning fjerner den aldri",
+ "versions.hint.named": "{name} av {author}: {message}. Kryss av for å sammenligne",
+ "versions.keep_named": "Behold navngitt versjon",
+ "versions.message_hint": "Hva som er endret (valgfritt)",
+ "versions.name_failed": "Den navngitte versjonen ble ikke beholdt: {e}",
+ "versions.name_hint": "Versjonsnavn",
+ "versions.named": "Versjon «{name}» beholdt",
+ "versions.why.no_name": "Skriv et navn først"
 }

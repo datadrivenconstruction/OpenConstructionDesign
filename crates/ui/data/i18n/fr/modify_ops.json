@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Verrouillage de l'espacement des niveaux",
  "modify_ops.con.top_to_level": "Haut jusqu'au niveau",
  "modify_ops.op.pick_offset": "Choisissez un mur, un élément linéaire ou une dalle",
+ "modify_ops.line.follow": "L'axe ne peut pas être déplacé là : {what} serait détérioré. Rien n'a été modifié.",
  "modify_ops.line.not_line": "Cet élément n'a pas de ligne pouvant être coupée",
  "modify_ops.line.hosted": "Il suit son hôte ({what}) : changez l'hôte ou détachez-le d'abord",
  "modify_ops.line.steel": "La liaison acier {what} le relie : supprimez d'abord la liaison",

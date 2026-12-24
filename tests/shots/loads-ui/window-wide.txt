@@ -1,0 +1,6 @@
+size 1920x1080
+office-demo
+fit
+loads-demo window
+frames 4
+shot window-wide.png

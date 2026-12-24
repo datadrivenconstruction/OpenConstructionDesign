@@ -9,7 +9,9 @@ use ddc_ui::notify::Level;
 use egui::{self, panel::Side};
 
 pub const RAIL_W: f32 = fold::RAIL_W;
-pub const BROWSER_W: f32 = 320.0;
+/// Default browser width: its captions fit, and with `PROPS_W` the canvas keeps over half of a
+/// 1920 x 1080 window.
+pub const BROWSER_W: f32 = 268.0;
 pub const BROWSER_MIN_W: f32 = 240.0;
 pub const PANEL_HEAD_H: f32 = 40.0;
 
@@ -32,7 +34,7 @@ pub struct DockUi {
     auto_props: bool,
     /// Narrow window, default layout (`fold::Shown`).
     pub(super) browser_compact: bool,
-    props_compact: bool,
+    pub(super) props_compact: bool,
     /// The browser of this frame is drawn over the canvas.
     pub(super) browser_over: bool,
     /// Rectangles of the panels floating over the canvas in the last frame: browser, properties.
@@ -563,6 +565,13 @@ impl EditorApp {
         if sel.is_empty() {
             return;
         }
+        // a row of another level: the plan goes there first
+        let level = self.table.table.as_ref().and_then(|tb| {
+            tb.rows.iter().find(|r| r.sel == sel.first().copied()).and_then(|r| tb.levels.get(&r.id).copied())
+        });
+        if let Some(l) = level {
+            self.ed.set_level(l);
+        }
         self.ed.selection = sel;
         self.run("view.zoom_sel");
     }
@@ -609,7 +618,7 @@ impl EditorApp {
     pub(crate) fn new_schedule(&mut self, cat: crate::schedule::Cat) {
         use crate::schedule::{ui::preset::Preset, views};
         let lang = self.sh.cat.lang;
-        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false };
+        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false, scope: Default::default() };
         let def = views::def_of_preset(&p, &crate::schedule::build_in(&self.ed, cat, lang), &views::default_name(cat, lang));
         match views::create(&mut self.ed, def) {
             Ok(d) => {

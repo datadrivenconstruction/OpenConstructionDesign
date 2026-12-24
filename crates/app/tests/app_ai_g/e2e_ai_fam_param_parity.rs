@@ -97,3 +97,59 @@ fn a_bare_length_from_the_ai_is_in_the_tool_unit_not_the_display_unit() {
     assert_eq!(r, None);
     assert_eq!(stored(&b), stored(&a), "0.9 from the AI is 900 mm whatever the display unit");
 }
+
+/// A family length whose name no own field has: its bare number is metres all the same, and
+/// the answer says so with the unit.
+#[test]
+fn a_bare_number_for_any_family_length_is_metres() {
+    const SHELF: &str = "family Shelf\ncategory furniture\nparam T length type 18mm\n\
+        extrude Plate rect(0, 0, 600mm, 200mm) z(0, T)\ntype \"T1\" T=18mm\n";
+    let make = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.level;
+        let fid = ed.model.load_family(SHELF).unwrap();
+        let t = ed.model.comp_type_id(fid, "T1").unwrap().unwrap();
+        let id = ed.model.add_component(&CompSpec::at(level, t, 1.0, 2.0)).unwrap();
+        ed.reload().unwrap();
+        (ed, fid, id)
+    };
+    let (mut a, fid, id) = make();
+    commit_param(&mut a.model, id, fid, "T", "40mm").unwrap();
+    let (mut b, _, _) = make();
+    let (mut s, provider) = run(
+        &mut b,
+        vec![tool("update_elements", json!({"title": "Thickness", "target": {"refs": [format!("comp:{id}")]}, "set": {"T": 0.04}}))],
+    );
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{r:?}");
+    assert!(r[0].0.contains("0.04 m"), "the answer names the unit: {}", r[0].0);
+    apply_and_check(&mut s, &mut b);
+    assert_eq!(stored(&b), stored(&a), "0.04 is 40 mm");
+}
+
+/// A family's own rule refuses a value that would break it, at definition and on a component.
+#[test]
+fn a_value_that_breaks_a_family_rule_is_refused_with_the_rule() {
+    const BUSH: &str = "family Bush\ncategory generic\nparam S length type 100mm\nparam D length type 50mm\n\
+        extrude Plate rect(0, 0, S, D) z(0, 20mm)\nrule D < S\ntype \"T1\" S=100mm, D=50mm\n";
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let fid = ed.model.load_family(BUSH).unwrap();
+    let t = ed.model.comp_type_id(fid, "T1").unwrap().unwrap();
+    let id = ed.model.add_component(&CompSpec::at(level, t, 1.0, 2.0)).unwrap();
+    ed.reload().unwrap();
+    let before = stored(&ed);
+    let r = by_ai(&mut ed, id, "D", json!("150mm")).expect("refused");
+    assert!(r.contains("D < S") && r.contains("D=150mm") && !r.contains("internal"), "{r}");
+    assert_eq!(stored(&ed), before);
+    assert_eq!(by_ai(&mut ed, id, "D", json!("60mm")), None);
+}
+
+/// A schedule of components reads their family parameters.
+#[test]
+fn a_schedule_column_of_a_family_parameter_holds_its_value() {
+    let (mut ed, _, _) = model();
+    let (_, provider) = run(&mut ed, vec![tool("schedule", json!({"cat": "comp", "columns": ["Width", "Tag"]}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1 && r[0].0.contains("0.8") && r[0].0.contains("\"A\""), "{r:?}");
+}

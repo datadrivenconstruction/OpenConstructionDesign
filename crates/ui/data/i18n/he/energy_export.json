@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "ייצוא gbXML…",
+ "cmd.data.export_gbxml.desc": "שומר את מודל ניתוח האנרגיה כקובץ gbXML 7.03: חללים מהחדרים, משטחים עם שכניהם, חלונות ודלתות, מבנים עם שכבות וערכי U.",
+ "cmd.data.export_idf": "ייצוא IDF…",
+ "cmd.data.export_idf.desc": "שומר את מודל ניתוח האנרגיה כקובץ קלט של EnergyPlus 24.2 (IDF): אזורים מהחדרים, משטחים עם שכניהם, חלונות ודלתות, מבנים עם שכבות.",
+ "energy.cancelled": "ייצוא מודל האנרגיה בוטל, לא נכתב קובץ",
+ "energy.failed": "ייצוא מודל האנרגיה נכשל: {error}",
+ "energy.saved": "מודל האנרגיה נשמר: {path} ({what})",
+ "energy.saved_notes": "מודל האנרגיה נשמר: {path} ({what}); {n} הערות, הראשונה: {first}",
+ "energy.stage.build": "בונה את מודל האנרגיה",
+ "fmenu.export.gbxml": "מודל אנרגיה gbXML (.gbxml)",
+ "fmenu.export.idf": "מודל אנרגיה EnergyPlus (.idf)",
+ "api.cmd.export_energy": "ייצוא מודל האנרגיה ל-gbXML או EnergyPlus"
+}

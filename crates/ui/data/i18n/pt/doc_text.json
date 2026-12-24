@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Edição das folhas",
  "api.cmd.write_documents": "Textos dos documentos do projeto",
  "ai.tool.edit_sheets": "Edição das folhas",
- "ai.tool.write_documents": "Textos dos documentos do projeto"
+ "ai.tool.write_documents": "Textos dos documentos do projeto",
+ "doctext.col.paper": "Formato",
+ "doctext.pack": "Pacote de modelos",
+ "doctext.pack.apply": "Aplicar",
+ "doctext.pack.done": "Pacote de modelos aplicado: {name}",
+ "doctext.pack.failed": "Pacote de modelos não aplicado: {error}",
+ "doctext.pack.hint": "Define os títulos dos documentos e os textos dos capítulos para o país; os seus próprios textos mantêm-se",
+ "doctext.pack.none": "Escolha um pacote de modelos",
+ "doctext.sec.register": "Desenhos"
 }

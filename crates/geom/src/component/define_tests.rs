@@ -53,6 +53,9 @@ fn table() -> FamilyDef {
         hosting: Hosting::None,
         tables: vec![],
         labels: vec![],
+        joints: vec![],
+        rules: vec![],
+        workshop: vec![],
         params: vec![
             len("Width", 1600.0, Some(400.0), Some(3000.0)),
             len("Depth", 800.0, Some(300.0), Some(1500.0)),

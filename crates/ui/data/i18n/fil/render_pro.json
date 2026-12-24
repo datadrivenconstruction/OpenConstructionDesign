@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Lakas ng araw",
  "render_pro.sky_strength": "Lakas ng langit",
  "render_pro.turbidity": "Haze ng hangin",
+ "render_pro.haze_distance": "Haze ayon sa layo",
+ "render_pro.mist": "Hamog sa lupa",
+ "render_pro.mist_height": "Taas ng hamog",
+ "render_pro.water_waves": "Alon-alon ng tubig",
  "render_pro.shadow_softness": "Lambot ng anino",
  "render_pro.ao_radius": "Abot ng occlusion",
  "render_pro.ao_strength": "Lakas ng occlusion",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Mga balangkas at matatalim na gilid ng modelo. Sinusunod ng Awtomatiko ang istilo ng view.",
  "render_pro.edges.auto": "Awtomatiko",
  "render_pro.edges.on": "Naka-on",
- "render_pro.edges.off": "Naka-off"
+ "render_pro.edges.off": "Naka-off",
+ "render_pro.ground": "Lupa",
+ "render_pro.ground.auto": "Awtomatiko",
+ "render_pro.ground.off": "Wala",
+ "render_pro.ground.height": "Sa isang taas",
+ "render_pro.ground_z": "Antas ng lupa",
+ "render_pro.ground_tip": "Ang ipinintang lupa sa paligid ng modelo. Patayin o ibaba ito para makita ang tubig at hukay na mas mababa sa sero."
 }

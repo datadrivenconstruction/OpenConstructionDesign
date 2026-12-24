@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 108] = [
+pub const HANDLERS: [(&str, Handler); 111] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -78,6 +78,7 @@ pub const HANDLERS: [(&str, Handler); 108] = [
     ("annotate_plans", super::modify_cmds::annotate_plans),
     ("add_revision_cloud", super::modify_cmds::add_revision_cloud),
     ("room_loads", super::modify_cmds::room_loads),
+    ("set_loads", super::modify_cmds::set_loads),
     ("place_foundation", super::build_tools::place_foundation),
     ("size_members", super::struct_tools::size_members),
     ("brace_frame", super::struct_tools::brace_frame),
@@ -114,6 +115,8 @@ pub const HANDLERS: [(&str, Handler); 108] = [
     ("apply_fix", apply_fix),
     ("define_rule", define_rule),
     ("create_issue", create_issue),
+    ("list_clashes", super::coord_tool::list),
+    ("review_clashes", super::coord_tool::review),
     ("ids_to_issues", super::ids_tool::ids_to_issues),
     ("drop_item", drop_item),
     ("replan_items", super::replan::replan_items),
@@ -247,6 +250,66 @@ fn assign_of(
     Ok(query::Assign { key: k, val })
 }
 
+/// Family lengths of the components a set reaches. A JSON number for one is metres, as for
+/// every other length, whatever the parameter is called; the answer says each value with its unit.
+fn family_lengths(
+    c: &Core,
+    target: &Targets,
+    defs: &[ddc_model::ParamDef],
+    set_arg: &serde_json::Map<String, J>,
+    set: &mut [query::Assign],
+) -> serde_json::Map<String, J> {
+    let m = &c.ed.model;
+    let mut fids: Vec<i64> = vec![];
+    // refs name their components; a filter, a set or a component still in the plan may be any
+    let mut any = !matches!(target, Targets::Refs(_));
+    if let Targets::Refs(list) = target {
+        for r in list.iter().filter(|r| r.cat == "comp") {
+            match r.id {
+                plan::IdOrNew::Id(id) => fids.extend(crate::fam_params_ui::family_of(m, id)),
+                plan::IdOrNew::New(_) => any = true,
+            }
+        }
+    }
+    if any {
+        fids = m.families().map(|f| f.into_iter().map(|f| f.0).collect()).unwrap_or_default();
+    }
+    let families: Vec<_> = fids.iter().filter_map(|id| m.family(*id).ok()).collect();
+    let mut said = serde_json::Map::new();
+    for ((key, v), a) in set_arg.iter().zip(set.iter_mut()) {
+        if plan::find_param(defs, key).is_some() {
+            continue;
+        }
+        let name = a.key.trim().to_lowercase();
+        let kinds: Vec<bool> = families
+            .iter()
+            .filter_map(|f| {
+                let p = f.params.iter().find(|p| p.name.to_lowercase() == name || f.label(&p.name).to_lowercase() == name);
+                p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == name))
+                    .map(|p| p.kind == ddc_geom::component::Kind::Length)
+            })
+            .collect();
+        // a name that is a length in one family and a count in another is left as written
+        if kinds.is_empty() || !kinds.iter().all(|k| *k) {
+            continue;
+        }
+        if let (J::Number(n), query::Val::Lit(_)) = (v, &a.val) {
+            if let Some(x) = n.as_f64() {
+                a.val = query::Val::Metres(x);
+            }
+        }
+        let metres = match &a.val {
+            query::Val::Metres(x) => Some(x.to_string()),
+            query::Val::Lit(t) => query::tool_metres("width", t, c.ed.tool.units),
+            _ => None,
+        };
+        if let Some(x) = metres {
+            said.insert(fmt::text(key), J::from(format!("{x} m")));
+        }
+    }
+    said
+}
+
 /// The tool result of a plan item.
 pub(super) struct Added {
     pub(super) id: u32,
@@ -300,6 +363,12 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
         o.put("summary", &json!(format!("created {}, {}", s(a.counts.0, "element"), s(levels, "level"))));
     }
     o.put("created", &J::from(abbreviate_refs(&a.created)));
+    let found = c.family_rule_findings();
+    if !found.is_empty() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let said: Vec<J> = found.iter().take(5).map(|f| json!(super::ui::logic::finding_text(&cat, f))).collect();
+        o.put("family_rules", &J::from(said));
+    }
     if !a.skipped.is_empty() {
         o.put("skipped", &J::from(a.skipped.clone()));
     }
@@ -389,6 +458,7 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         Targets::Refs(l) => l.clone(),
         _ => vec![],
     };
+    let lengths = family_lengths(c, &target, &defs, set_arg, &mut set);
     let own: serde_json::Map<String, J> = set_arg
         .iter()
         .filter(|(k, _)| plan::find_param(&defs, k).is_none())
@@ -416,6 +486,9 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut done = reply(c, &out);
     if let Some(r) = super::achieved::check_set(&c.ed.model, &elems, &own, ask(c)) {
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
+    }
+    if let Some(body) = done.reply.text.strip_suffix('}').filter(|_| !lengths.is_empty()) {
+        done.reply.text = format!("{body},\"lengths\":{}}}", J::Object(lengths));
     }
     Ok(done)
 }
@@ -536,6 +609,17 @@ fn need(o: &J, k: &str) -> Result<f64, String> {
     o[k].as_f64()
         .filter(|x| x.is_finite())
         .ok_or_else(|| format!("{k} must be a number"))
+}
+
+/// `along`, the distance from the wall start to the nearer jamb, or from `centre`, the same to
+/// the middle of the opening.
+fn along_of(o: &J, width: f64) -> Result<f64, String> {
+    let centre = if o["centre"].is_null() { "center" } else { "centre" };
+    match (o["along"].is_null(), o[centre].is_null()) {
+        (_, true) => need(o, "along"),
+        (true, false) => Ok(need(o, centre)? - width / 2.0),
+        (false, false) => Err("give along (to the nearer jamb) or centre (to the middle), not both".to_string()),
+    }
 }
 
 pub(super) fn p2(v: &J, what: &str) -> Result<(f64, f64), String> {
@@ -677,7 +761,7 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
 fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
     Some(match cat {
         "wall" => &["a", "b", "base_offset", "height", "wall_type", "bulge"],
-        "door" | "window" => &["wall", "along", "width", "height", "sill"],
+        "door" | "window" => &["wall", "along", "centre", "center", "width", "height", "sill"],
         "floor" => &["slab_type", "offset", "outer", "holes"],
         "room" => &["point", "name", "number", "height", "kind"],
         "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
@@ -776,7 +860,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             NewElem::Opening {
                 wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
                     .map_err(|e| e.0)?,
-                along: need(o, "along")?,
+                along: along_of(o, pos(o, "width", w)?)?,
                 width: pos(o, "width", w)?,
                 height: pos(o, "height", h)?,
                 sill: f(o, "sill", sill)?,
@@ -1105,12 +1189,14 @@ fn place_fitted(
 ) -> Result<(u32, Added, J, Vec<String>), String> {
     let (mut items, mut lib): (Vec<_>, Vec<_>) = list
         .iter()
-        .map(|o| {
+        .enumerate()
+        .map(|(i, o)| {
             let mut o = super::create_more::type_alias(o);
             if o.is_object() && o["level"].is_null() && !a["level"].is_null() {
                 o["level"] = a["level"].clone();
             }
-            Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?))
+            let one = || -> Result<_, String> { Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?)) };
+            one().map_err(|e| if list.len() > 1 { of_item(i, &e) } else { e })
         })
         .collect::<Result<Vec<_>, String>>()?
         .into_iter()
@@ -1140,6 +1226,20 @@ fn place_fitted(
     let lib = if lib.iter().any(Option::is_some) { lib } else { vec![] };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib }, cx.actor)?;
     Ok((slot0, added_of(added, created), placed, notes))
+}
+
+/// `e` with the item it is about, after its code if it names one.
+fn of_item(i: usize, e: &str) -> String {
+    if e.starts_with(ddc_ai::refusal::WIRE_PREFIX) || e.contains("items[") {
+        return e.to_string();
+    }
+    if let Some(path) = e.strip_prefix("args.") {
+        return format!("args.items[{i}].{path}");
+    }
+    match e.split_once(": ") {
+        Some((head, rest)) if ErrorCode::parse(head).is_some() => format!("{head}: items[{i}]: {rest}"),
+        _ => format!("items[{i}]: {e}"),
+    }
 }
 
 /// The item as `member_fit` placed it: moved ends and feet in place of the asked ones.
@@ -1280,7 +1380,8 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         _ => return Err("members must be a list".into()),
     };
     let mut sheet = None;
-    let items: Vec<NewElem> = if refs.is_empty() {
+    let refs_named = !refs.is_empty();
+    let mut items: Vec<NewElem> = if refs.is_empty() {
         let level = match &a["level"] {
             J::Null => None,
             _ => Some(level_of(c, a, "level", 0)?),
@@ -1387,7 +1488,12 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             }
         }
     }
-    let asked: Vec<J> = items
+    // a repeated call with named members must not stack a second part on the same ones
+    let skipped = if refs_named { skip_placed(c, &mut items)? } else { 0 };
+    if items.is_empty() {
+        return Err(format!("all {skipped} parts named are already there (same members, same type): nothing was placed"));
+    }
+    let mut asked: Vec<J> = items
         .iter()
         .filter_map(|e| match e {
             NewElem::SteelConn { level, kind, members, .. } => {
@@ -1397,22 +1503,67 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             _ => None,
         })
         .collect();
-    let item = c.next_item_id();
-    let slot0 = c.plan.reserve_slots(items.len() as u32, item);
-    let created: Vec<String> =
-        (0..items.len() as u32).map(|i| format!("steel_conn:n{}", slot0 + i)).collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib: vec![] }, cx.actor)?;
+    let placed = super::conn_parts::place(c, items, &title_of(a), &why_of(a), cx)?;
+    let left = asked.len() - placed.slots.len();
+    asked.truncate(placed.slots.len());
     let mut o = Out::new(c.max_chars);
-    let r = added_of(added, created);
-    o.put("item", &json!(r.id));
-    o.put("created", &J::from(r.created));
+    o.put("item", &json!(placed.items[0]));
+    if placed.items.len() > 1 {
+        o.put("items", &json!(placed.items));
+    }
+    if let Some(why) = &placed.ended {
+        o.put("left", &json!(left));
+        o.put("next", &json!(format!(
+            "{} connections are placed and stay in the draft, {left} nodes are left: {why}. Call connect_members \
+             again with the same arguments: it goes on with the nodes that are still free.",
+            placed.slots.len()
+        )));
+    }
+    if skipped > 0 {
+        o.put("skipped", &json!(skipped));
+        o.put("skipped_why", &json!("already there: same members, same type"));
+    }
+    let created: Vec<String> = placed.slots.iter().map(|s| format!("steel_conn:n{s}")).collect();
+    o.put("created", &J::from(created));
     o.put("status", &json!("not_checked"));
     if let Some(s) = sheet {
         o.put("detailing", &s);
     }
     o.put("note", &json!("connections are not checked by analysis until member forces exist"));
-    let n = asked.len() as u32;
-    Ok(read_back(c, o.finish().into(), &json!({"cat": "steel_conn", "items": asked}), slot0..slot0 + n))
+    let call = json!({"cat": "steel_conn", "items": asked});
+    // the parts are whole: the end of the call's time must not take them back
+    Ok(ddc_geom::cancel::shielded(|| read_back(c, o.finish().into(), &call, placed.slots)))
+}
+
+/// Drops the connections the draft already has with the same members and type; how many.
+fn skip_placed(c: &Core, items: &mut Vec<NewElem>) -> Result<usize, String> {
+    let mut have: std::collections::HashSet<(String, Vec<(String, i64)>)> = c
+        .ed
+        .model
+        .steel_conns()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(_, mut s)| {
+            s.members.sort();
+            (s.kind.key().to_string(), s.members)
+        })
+        .collect();
+    let all = items.len();
+    items.retain(|e| {
+        let NewElem::SteelConn { kind, members, .. } = e else { return true };
+        let ids: Option<Vec<(String, i64)>> = members
+            .iter()
+            .map(|r| match r.id {
+                plan::IdOrNew::Id(id) => Some((r.cat.clone(), id)),
+                plan::IdOrNew::New(n) => c.plan.slots.get(&n).map(|&id| (r.cat.clone(), id)),
+            })
+            .collect();
+        ids.is_none_or(|mut v| {
+            v.sort();
+            have.insert((kind.clone(), v))
+        })
+    });
+    Ok(all - items.len())
 }
 
 /// One parameter of `p` as text (mm for lengths), None when unset or the materials.
@@ -1720,7 +1871,8 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
                 .drafted(id)
                 .map(str::to_string);
             repaired.or_else(|| c.kept_draft(id)).ok_or_else(|| {
-                CmdError::wire(ErrorCode::NotFound, format!("no checked draft {}: send def", fmt::text(id)))
+                let why = c.forgotten(id).unwrap_or_else(|| format!("no checked draft {}: send def", fmt::text(id)));
+                CmdError::wire(ErrorCode::NotFound, why)
             })?
         }
         _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, "give either def or draft")),
@@ -1833,25 +1985,64 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         Some(p) => ddc_geom::cancel::listen(super::tool_progress::family_stage(p), || define_family_now(c, a, cx)),
         None => define_family_now(c, a, cx),
     }
+    .map_err(input_fault)
+}
+
+/// What a definition is refused for is in the definition: never an internal fault.
+fn input_fault(e: String) -> String {
+    match CmdError::from_text(&e).code {
+        ErrorCode::Failed if !e.to_lowercase().contains("cancel") => CmdError::wire(ErrorCode::InvalidArgs, e),
+        _ => e,
+    }
 }
 
 fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     // what the request measures is checked against the build, it is no part of the definition
     let mut family = a["family"].clone();
     let expect = family.as_object_mut().and_then(|o| o.remove("expect"));
+    let replace = family.as_object_mut().and_then(|o| o.remove("replace")).is_some_and(|v| v == true);
     let prepared = ddc_model::family_compose::prepare(&family);
     if !prepared.ok() {
         return Err(prepared.problems_text());
     }
-    let def = prepared.def;
+    let mut def = prepared.def;
+    // what the request says must hold stays in the file as `rule` statements
+    let rules = expect.as_ref().and_then(|e| e.get("rules")).and_then(|r| r.as_array());
+    if let Some(rules) = rules.filter(|r| !r.is_empty()) {
+        let said = rules.iter().filter_map(|r| r.as_str()).map(|r| json!(r.trim().trim_start_matches("rule "))).collect::<Vec<_>>();
+        def["rules"] = json!(said);
+    }
+    // a void said to lie in one body and naming no cuts was meant for that body only
+    let mut meant = vec![];
+    for f in def.get_mut("forms").and_then(|v| v.as_array_mut()).into_iter().flatten() {
+        if f["void"] == true && f["cuts"].is_null() && f["inside"].is_string() {
+            f["cuts"] = json!([f["inside"]]);
+            meant.push(format!("void {} cuts {} only, the body it is inside",
+                f["name"].as_str().unwrap_or_default(), f["inside"].as_str().unwrap_or_default()));
+        }
+    }
     super::geo_tools::check_family(&def)?;
+    if replace {
+        def["replace"] = json!(true);
+    }
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
     // what the build had to change, such as an edge size cut down to fit, is said at once
-    let warnings: Vec<String> = ddc_model::family_def_from_json(&def.to_string())
+    let built = ddc_model::family_def_from_json(&def.to_string())
         .ok()
-        .and_then(|d| ddc_geom::component::define::define(&d).ok())
-        .map(|a| a.notes)
-        .unwrap_or_default();
+        .and_then(|d| ddc_geom::component::define::define(&d).ok());
+    let warnings: Vec<String> = built.as_ref().map(|a| a.notes.clone()).unwrap_or_default();
+    // the family's own rules hold for what it declares; what only this request expects is reported
+    if let Some(a) = built.as_ref().filter(|_| rules.is_none_or(|r| r.is_empty())) {
+        let broken: Vec<String> =
+            ddc_geom::component::rules::check_all(&a.family).iter().filter(|b| !b.unmeasured).map(|b| b.message()).collect();
+        if !broken.is_empty() {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, broken.join("; ")));
+        }
+    }
+    // a placed family keeps building with the radius that fits; a new one is written right
+    if let Some(w) = warnings.iter().find(|w| w.contains(ddc_geom::component::BEND_UNFIT)) {
+        return Err(CmdError::wire(ErrorCode::InvalidArgs, w.clone()));
+    }
     let same = |i: &super::plan::PlanItem| {
         matches!(&i.op, PlanOp::DefineFamily { def: d } if d["name"] == def["name"]) && i.checked && i.actor == cx.actor
     };
@@ -1862,8 +2053,9 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             reply(c, &added_of(added, vec![format!("family:{name}")]))
         }
     };
-    if !prepared.repairs.is_empty() {
-        add_key(&mut done, "repaired", json!(prepared.repairs));
+    let repaired: Vec<J> = prepared.repairs.iter().map(|r| json!(r)).chain(meant.iter().map(|r| json!(r))).collect();
+    if !repaired.is_empty() {
+        add_key(&mut done, "repaired", json!(repaired));
     }
     if !warnings.is_empty() {
         add_key(&mut done, "warnings", json!(warnings));

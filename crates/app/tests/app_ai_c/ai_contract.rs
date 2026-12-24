@@ -17,6 +17,7 @@ const CASES: &str = include_str!("../ai_contract/cases.json");
 /// script host that the two fixture projects do not carry.
 const ELSEWHERE: &[(&str, &str)] = &[
     ("generate_project", "e2e_ai_project"),
+    ("set_loads", "e2e_ai_levels: refused values, draft, apply, one undo"),
     ("edit_boundary_links", "ai::session universal_edit_tests: needs a floor with an outline sketch"),
     ("tag_elements", "ai::session universal_edit_tests: tags and marks on a room with a door"),
     ("clean_outline", "e2e_ai_modify"),
@@ -47,6 +48,8 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("generate_options", "e2e_ai_options"),
     ("discard_option", "e2e_ai_options"),
     ("create_issue", "e2e_ai_checks"),
+    ("list_clashes", "ai::coord_tool tests: needs a saved clash test"),
+    ("review_clashes", "ai::coord_tool tests: needs a saved clash test"),
     ("ids_to_issues", "ai::ids_tool tests: needs an IDS stored in the project"),
     ("load_requirements", "e2e_ai_requirements"),
     ("merge_copy", "ddc-model merge::tests and collab::merge_win: needs a colleague's copy on disk"),

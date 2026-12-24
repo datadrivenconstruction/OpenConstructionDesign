@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordination",
+ "cmd.data.coordination.desc": "Mehrere Modelle gemeinsam schreibgeschützt öffnen, auf Kollisionen prüfen und jede Gruppe bis zur Entscheidung verfolgen.",
+ "whereis.data.coordination": "Koordination, Gesamtmodell, Modelle zusammenführen, Fachmodelle, BCF"
+}

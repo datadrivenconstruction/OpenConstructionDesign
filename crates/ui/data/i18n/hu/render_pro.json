@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Nap erőssége",
  "render_pro.sky_strength": "Égbolt erőssége",
  "render_pro.turbidity": "Levegő párássága",
+ "render_pro.haze_distance": "Párásság a távolsággal",
+ "render_pro.mist": "Talajköd",
+ "render_pro.mist_height": "A köd magassága",
+ "render_pro.water_waves": "Vízfodrozódás",
  "render_pro.shadow_softness": "Árnyék lágysága",
  "render_pro.ao_radius": "Takarás hatótávolsága",
  "render_pro.ao_strength": "Takarás erőssége",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "A modell körvonalai és éles élei. Az automatikus a nézet stílusát követi.",
  "render_pro.edges.auto": "Automatikus",
  "render_pro.edges.on": "Be",
- "render_pro.edges.off": "Ki"
+ "render_pro.edges.off": "Ki",
+ "render_pro.ground": "Talaj",
+ "render_pro.ground.auto": "Automatikus",
+ "render_pro.ground.off": "Nincs",
+ "render_pro.ground.height": "Adott magasságban",
+ "render_pro.ground_z": "Talajszint",
+ "render_pro.ground_tip": "A modell körüli festett talaj. Kapcsolja ki vagy süllyessze, hogy látszódjon a nulla alatti víz és gödör."
 }

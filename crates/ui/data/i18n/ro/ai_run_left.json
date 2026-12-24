@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Oprit la {what}, omise: {left}.",
+ "ai.stopped.person": "Oprit de dumneavoastră, omise: {left}.",
+ "ai.stopped.calls": "aceste apeluri nu au fost executate: {calls}",
+ "ai.stopped.rest": "restul cererii, nu a fost finalizată",
+ "ai.cost.chat_total": "întreaga conversație: {n} tokeni",
+ "ai.cost.price_date": "prețuri la {date}",
+ "ai.cost.estimated": "Serverul nu a raportat consumul: tokenii sunt numărați după dimensiunea textului și nu se afișează niciun preț.",
+ "ai.cost.no_price": "fără preț",
+ "ai.cost.price_old": "Aceste prețuri au mai mult de 90 de zile; verificați-le la furnizor.",
+ "ai.settings.price_date": "Prețuri la",
+ "ai.settings.price_date_bad": "Scrieți data în format AAAA-LL-ZZ.",
+ "ai.settings.limits_unknown": "Înainte de fiecare cerere, dimensiunea ei este estimată după textul care urmează să fie trimis, iar răspunsul este păstrat în limita rămasă. Nu se cunosc dinainte: cum numără furnizorul tokenii, reducerile de cache și alte taxe, așa că o limită poate fi depășită puțin; prima cerere este trimisă chiar dacă numai textul ei depășește limita de tokeni. Fără prețuri, o limită de bani nu oprește nimic; un al doilea model fără prețuri este socotit la limită cu prețul modelului principal."
+}

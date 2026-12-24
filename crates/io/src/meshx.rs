@@ -289,16 +289,44 @@ impl MeshSet {
         }
         // solids and freeform patches are model bodies too: every mesh export carries them
         crate::exact::model::add_solids(m, &mut out)?;
+        // family components, at the detail the 3D view shows; one that is a solid's copy is written there
+        let lod = m.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
+        let solid_comps: Vec<i64> = {
+            let mut st = db.prepare("SELECT comp FROM solid_comp").map_err(|x| x.to_string())?;
+            let rows = st.query_map([], |r| r.get(0)).map_err(|x| x.to_string())?;
+            rows.collect::<Result<_, _>>().map_err(|x| x.to_string())?
+        };
+        for rec in m.component_records(None).map_err(e)? {
+            if solid_comps.contains(&rec.id) {
+                continue;
+            }
+            let Ok((_, _, built)) = m.component_built(rec.id, lod) else {
+                failed += 1;
+                continue;
+            };
+            let mut mesh = built.mesh;
+            for v in &mut mesh.positions {
+                let (x, y, z) = rec.placement.apply((v.x, v.y, v.z));
+                (v.x, v.y, v.z) = (x, y, z);
+            }
+            // a mirrored body keeps its faces outward
+            if rec.placement.mirror {
+                mesh.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+            }
+            if !add(&mut out, "comp", rec.id, rec.category, &mesh, format!("{}:{}", rec.family, rec.type_name)) {
+                failed += 1;
+            }
+        }
         if failed > 0 {
             warns.push(format!("{failed} element(s) have no body to export"));
         }
-        let editor_only: usize = ["opening", "comp", "stair", "railing", "ramp"]
+        let editor_only: usize = ["opening", "stair", "railing", "ramp"]
             .iter()
             .map(|t| ids(t).len())
             .sum();
         if editor_only > 0 {
             warns.push(format!(
-                "{editor_only} door, window, component, stair, railing or ramp element(s) are \
+                "{editor_only} door, window, stair, railing or ramp element(s) are \
                  tessellated only by the editor: use `ddc-app --file <in> --export <out>` for them"
             ));
         }
@@ -771,5 +799,21 @@ pub(crate) mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let e = import_into(&mut m, &MeshSet::default(), "a.obj", None).unwrap_err();
         assert!(e.contains("no triangles"), "{e}");
+    }
+
+    #[test]
+    fn from_model_carries_family_components_where_they_stand() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let fid = m
+            .load_family("family Peg\ncategory generic\nextrude Body rect(0, 0, 100mm, 100mm) z(0, 200mm)\ntype \"T1\"\n")
+            .unwrap();
+        let t = m.comp_type_id(fid, "T1").unwrap().unwrap();
+        let id = m.add_component(&ddc_model::CompSpec::at(lv, t, 1.0, 2.0)).unwrap();
+        let (set, warns) = MeshSet::from_model(&m).unwrap();
+        let part = set.parts.iter().find(|p| p.key == format!("comp:{id}")).expect("the component is in the set");
+        let near = |v: f64, k: usize| part.positions.iter().any(|p| (p[k] - v).abs() < 1e-6);
+        assert!(near(1.0, 0) && near(1.1, 0) && near(2.0, 1) && near(0.2, 2), "{:?}", part.positions);
+        assert!(!warns.iter().any(|w| w.contains("component")), "{warns:?}");
     }
 }

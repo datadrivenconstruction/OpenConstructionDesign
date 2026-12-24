@@ -152,6 +152,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
+| `data.coordination` | api | `list_clashes` | opens the coordination window over several models |
 | `data.classify` | api | `add_param:Classification.<system>` | classification codes: add_param then update_elements; text parameter Classification.<system> |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |

@@ -72,5 +72,16 @@
  "links.changed": "Het bestand is gewijzigd.",
  "links.changed_toast": "Gekoppeld bestand „{name}” is gewijzigd. Laad het opnieuw via Koppelingen wanneer je wilt.",
  "links.later": "Straks",
- "merge.by_key": "Geen gemeenschappelijke geschiedenis: elementen worden op GlobalId gekoppeld, verwijderingen worden niet herkend."
+ "merge.by_key": "Geen gemeenschappelijke geschiedenis: elementen worden op GlobalId gekoppeld, verwijderingen worden niet herkend.",
+ "diff.ghosts": "Schimmen in 3D",
+ "diff.ghosts_failed": "De schimmen konden niet worden opgebouwd: {e}",
+ "diff.ghosts_working": "Schimmen opbouwen…",
+ "diff.hint.ghosts": "Toegevoegde en gewijzigde elementen als getinte schillen tonen en verwijderde als gestreepte schimmen; de soorten hierboven bepalen wat wordt getoond",
+ "diff.hint.report": "Elk gewijzigd veld en de wijzigingen in hoeveelheden en kosten per materiaal opslaan als XLSX of PDF",
+ "diff.report": "Rapport…",
+ "diff.report_failed": "De vergelijking is niet opgeslagen: {e}",
+ "diff.report_file": "versievergelijking",
+ "diff.report_model": "het geopende model",
+ "diff.report_saved": "Vergelijking opgeslagen: {file}",
+ "diff.report_working": "{file} schrijven…"
 }

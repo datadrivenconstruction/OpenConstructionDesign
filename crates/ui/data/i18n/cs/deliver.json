@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} řádků nebylo zapsáno: zatím nemají tvar IFC.",
  "deliver.err.folder": "Složku {dir} nelze vytvořit:",
  "deliver.err.no_sheets": "Projekt nemá listy k tisku. Zapněte sadu výkresů a spusťte znovu.",
+ "deliver.err.empty_over_full": "Nic nebylo uloženo: model je prázdný a soubor již obsahuje data. Soubor zůstal nedotčen.",
  "deliver.toast.done": "Soubory jsou připraveny v {dir}",
  "deliver.toast.failed": "Některé soubory nebyly zapsány",
  "deliver.toast.show": "Zobrazit",
  "deliver.job.ifc": "Zapisuji soubor IFC",
  "deliver.card.after": "Po použití zapsat tyto soubory",
- "deliver.card.folder": "do {dir}"
+ "deliver.card.folder": "do {dir}",
+ "deliver.busy": "Soubory nezapsány: ještě probíhá jiné předávání. Až skončí, otevřete Soubor > Předat.",
+ "deliver.busy_apply": "Nepoužito: ještě probíhá jiné předávání. Až skončí, použijte znovu.",
+ "deliver.card.exists": "{name} už existuje: zůstane zachován, nový soubor dostane volný název",
+ "deliver.card.replace": "Nahradit {name}",
+ "deliver.done.undo_keeps": "Vrácení akce tyto soubory nesmaže."
 }

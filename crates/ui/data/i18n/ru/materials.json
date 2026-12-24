@@ -27,5 +27,15 @@
  "materials.run_unknown": "Неизвестно, соответствуют ли эти результаты нынешним значениям материала. Запустите расчёт снова.",
  "materials.mat.value_typical": "{value} (типичное)",
  "materials.mat.value_own": "{value} (своё)",
- "materials.mat.typical_check": "Типичные значения нужно проверить для реального изделия."
+ "materials.mat.typical_check": "Типичные значения нужно проверить для реального изделия.",
+ "materials.mat.density_none": "не задана, собственный вес не учитывается",
+ "materials.run_no_density": "Плотность хотя бы одного материала не была задана: его собственный вес в этих результатах не учтён.",
+ "materials.mat.value_agent": "{value} (внесено ИИ-агентом, не подтверждено)",
+ "materials.mat.value_unsourced": "{value}, без источника",
+ "materials.mat.source_none": "без источника",
+ "materials.mat.agent_note": "ИИ-агент внёс: {list}. Подтвердите эти значения или введите свои.",
+ "materials.mat.confirm_agent": "Подтвердить значения агента",
+ "materials.run_values_agent": "Часть значений материалов в этих результатах внесена ИИ-агентом и не подтверждена.",
+ "materials.run_values_unsourced": "Часть значений материалов в этих результатах без источника.",
+ "materials.mat.value_catalogue": "{value} (из каталога конструкций программы)"
 }

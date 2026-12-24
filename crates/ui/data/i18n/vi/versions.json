@@ -29,5 +29,13 @@
  "versions.why.no_file": "Chưa có tệp đã lưu: các phiên bản được giữ từ lần lưu đầu tiên",
  "versions.why.opened_read_only": "Dự án đang mở ở chế độ chỉ đọc",
  "versions.why.read_only": "Thư mục {folder} chỉ đọc: không thể giữ phiên bản ở đó. Hãy lưu dự án vào thư mục có quyền ghi",
- "versions.why.unsaved": "Hãy lưu hoặc bỏ các thay đổi trước"
+ "versions.why.unsaved": "Hãy lưu hoặc bỏ các thay đổi trước",
+ "versions.hint.keep_named": "Giữ dự án đã lưu thành phiên bản có tên; việc tỉa bớt không bao giờ xóa nó",
+ "versions.hint.named": "{name} của {author}: {message}. Đánh dấu để so sánh",
+ "versions.keep_named": "Giữ phiên bản có tên",
+ "versions.message_hint": "Nội dung thay đổi (không bắt buộc)",
+ "versions.name_failed": "Không giữ được phiên bản có tên: {e}",
+ "versions.name_hint": "Tên phiên bản",
+ "versions.named": "Đã giữ phiên bản “{name}”",
+ "versions.why.no_name": "Hãy nhập tên trước"
 }

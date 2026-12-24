@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Intensidad del sol",
  "render_pro.sky_strength": "Intensidad del cielo",
  "render_pro.turbidity": "Bruma del aire",
+ "render_pro.haze_distance": "Bruma según la distancia",
+ "render_pro.mist": "Niebla baja",
+ "render_pro.mist_height": "Altura de la niebla",
+ "render_pro.water_waves": "Ondas del agua",
  "render_pro.shadow_softness": "Suavidad de sombras",
  "render_pro.ao_radius": "Alcance de oclusión",
  "render_pro.ao_strength": "Intensidad de oclusión",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Contornos y aristas vivas del modelo. Automático sigue el estilo de la vista.",
  "render_pro.edges.auto": "Automático",
  "render_pro.edges.on": "Activado",
- "render_pro.edges.off": "Desactivado"
+ "render_pro.edges.off": "Desactivado",
+ "render_pro.ground": "Terreno",
+ "render_pro.ground.auto": "Automático",
+ "render_pro.ground.off": "Ninguno",
+ "render_pro.ground.height": "A una altura",
+ "render_pro.ground_z": "Cota del terreno",
+ "render_pro.ground_tip": "El suelo pintado alrededor del modelo. Desactívelo o bájelo para ver el agua y las excavaciones bajo cero."
 }

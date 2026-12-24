@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Arrêt à {what}, non pris en compte : {left}.",
+ "ai.stopped.person": "Arrêté par vous, non pris en compte : {left}.",
+ "ai.stopped.calls": "ces appels n'ont pas été exécutés : {calls}",
+ "ai.stopped.rest": "le reste de la demande, elle n'a pas été terminée",
+ "ai.cost.chat_total": "conversation entière : {n} jetons",
+ "ai.cost.price_date": "prix au {date}",
+ "ai.cost.estimated": "Le serveur n'a indiqué aucune consommation : les jetons sont comptés d'après la taille du texte et aucun prix n'est affiché.",
+ "ai.cost.no_price": "aucun prix",
+ "ai.cost.price_old": "Ces prix datent de plus de 90 jours ; vérifiez-les auprès du fournisseur.",
+ "ai.settings.price_date": "Prix au",
+ "ai.settings.price_date_bad": "Saisissez la date au format AAAA-MM-JJ.",
+ "ai.settings.limits_unknown": "Avant chaque requête, sa taille est estimée d'après le texte à envoyer, et la réponse est limitée à ce qui reste. Ne sont pas connus à l'avance : la façon dont le fournisseur compte les jetons, les remises de cache et les autres frais ; une limite peut donc être légèrement dépassée. La première requête est envoyée même si son texte seul dépasse la limite de jetons. Sans prix, une limite de coût n'arrête rien ; un second modèle sans prix est compté au tarif du modèle principal pour la limite."
+}

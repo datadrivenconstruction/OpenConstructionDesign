@@ -27,5 +27,15 @@
  "materials.run_unknown": "Hindi alam kung tugma ang mga resultang ito sa kasalukuyang halaga ng materyal. Patakbuhin muli ang kalkulasyon.",
  "materials.mat.value_typical": "{value} (karaniwan)",
  "materials.mat.value_own": "{value} (sarili)",
- "materials.mat.typical_check": "Dapat suriin ang mga karaniwang halaga para sa aktuwal na produkto."
+ "materials.mat.typical_check": "Dapat suriin ang mga karaniwang halaga para sa aktuwal na produkto.",
+ "materials.mat.density_none": "hindi nakatakda, hindi binibilang ang sariling bigat",
+ "materials.run_no_density": "Hindi nakatakda ang densidad ng kahit isang materyal: hindi binilang ang sariling bigat nito sa mga resultang ito.",
+ "materials.mat.value_agent": "{value} (inilagay ng AI agent, hindi pa kumpirmado)",
+ "materials.mat.value_unsourced": "{value}, walang pinagmulan",
+ "materials.mat.source_none": "walang pinagmulan",
+ "materials.mat.agent_note": "Inilagay ng AI agent: {list}. Kumpirmahin ang mga halagang ito o ilagay ang sa iyo.",
+ "materials.mat.confirm_agent": "Kumpirmahin ang mga halaga ng agent",
+ "materials.run_values_agent": "Ang ilang halaga ng materyal sa mga resultang ito ay inilagay ng AI agent at hindi pa kumpirmado.",
+ "materials.run_values_unsourced": "Ang ilang halaga ng materyal sa mga resultang ito ay walang pinagmulan.",
+ "materials.mat.value_catalogue": "{value} (mula sa katalogo ng mga buo ng programa)"
 }

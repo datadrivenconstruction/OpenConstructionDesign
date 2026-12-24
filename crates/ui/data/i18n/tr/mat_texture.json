@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Ya da görüntü dosyası (PNG, JPEG)",
  "mat_texture.tex.path_hint": "PNG veya JPEG görüntüsünün yolu",
  "mat_texture.tex.browse": "Gözat…",
+ "mat_texture.tex.normal_map": "Kabartma haritası",
+ "mat_texture.tex.rough_map": "Pürüzlülük haritası",
+ "mat_texture.tex.map_remove": "Kaldır",
+ "mat_texture.tex.map_tip": "İsteğe bağlı resim, doku gibi döşenir",
  "mat_texture.tex.embed": "Projeye kaydet",
  "mat_texture.tex.embed_tip": "Görüntüyü proje dosyasının içinde tutar, böylece onunla birlikte taşınır",
  "mat_texture.tex.use_image": "Görüntüyü kullan",
  "mat_texture.tex.hint": "Gerçekçi stilde Dengeli ve En yüksek kalitede gösterilir. Boyut metre cinsindendir ve tüm öğelerde aynıdır.",
  "mat_texture.tex.bad_image": "Bu okunabilir bir PNG veya JPEG görüntüsü değil (kenarı en fazla 8192 px)",
  "mat_texture.tex.too_big": "Görüntü 4 MB'den büyük: dosya yolu kullanın veya daha küçük bir görüntü seçin",
- "mat_texture.tex.use_image_off": "Önce bir görsel dosyasının yolunu girin"
+ "mat_texture.tex.use_image_off": "Önce bir görsel dosyasının yolunu girin",
+ "mat_texture.tex.tone_map": "Ton görseli",
+ "mat_texture.tex.tone_size": "Ton boyutu",
+ "mat_texture.tex.tone_tip": "Dokunun üzerinde 2000 m'ye kadar yinelenen ikinci bir renk katmanı: geniş duvarın akıntı izleri ve ton geçişleri. Beyaz rengi değiştirmez."
 }

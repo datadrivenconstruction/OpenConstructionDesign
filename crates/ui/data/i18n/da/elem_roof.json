@@ -28,5 +28,6 @@
  "elem.roof.rise": "Stigning",
  "elem.roof.edit_footprint": "Rediger omrids",
  "elem.roof.edit_footprint_tip": "Rediger dette tags omrids: hver kant beholder hældning og udhæng. Færdig anvender det i ét fortryd-trin.",
- "elem.roof.edit_footprint_off": "Et ekstruderet tag har intet omrids: rediger profilet"
+ "elem.roof.edit_footprint_off": "Et ekstruderet tag har intet omrids: rediger profilet",
+ "elem.roof.overhang": "Udhæng, kant {n}"
 }

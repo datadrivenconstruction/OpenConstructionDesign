@@ -738,8 +738,11 @@ impl PlanView {
             }
         }
         // a double click on a selected element edits it (floor, roof, ceiling, shaft, curtain wall, component)
-        let dbl = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
-            && ui.rect_contains_pointer(resp.rect);
+        // a click to select and a double click right after it count as a triple click
+        let dbl = ui.input(|i| {
+            let b = egui::PointerButton::Primary;
+            i.pointer.button_double_clicked(b) || i.pointer.button_triple_clicked(b)
+        }) && ui.rect_contains_pointer(resp.rect);
         if dbl
             && !self.drawings.pick_mode
             && !ed.tool_armed()
@@ -1647,6 +1650,7 @@ impl PlanView {
         crate::range_layer::paint_plan(&painter, self.b.vis.range.as_deref(), &to_s, t);
         let wires = self.wires.get(ed);
         crate::wire_plan::paint_plan(&painter, &wires, &self.b.vis.gfx.paint.hidden_cats, &to_s, t);
+        crate::loads_ui::paint_plan(&painter, ed, &self.b.vis, &to_s);
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
         crate::tools::paint_layer(&painter, ed, t, &to_s);

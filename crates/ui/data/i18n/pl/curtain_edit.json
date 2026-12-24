@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "Brak linii {line}",
  "curtain_edit.cwe.not_adjacent": "Komórki nie sąsiadują",
  "curtain_edit.cwe.no_cell": "Brak komórki {cell}",
- "curtain_edit.cwe.door_bottom": "Panel drzwi musi sięgać dołu ściany"
+ "curtain_edit.cwe.door_bottom": "Panel drzwi musi sięgać dołu ściany",
+ "curtain_edit.cw.frame_default": "Domyślny (aluminium)",
+ "curtain_edit.cw.frame_material": "Materiał ramy",
+ "curtain_edit.cw.frame_material_hint": "Materiał słupków, rygli i ramy; domyślny pokazuje aluminium"
 }

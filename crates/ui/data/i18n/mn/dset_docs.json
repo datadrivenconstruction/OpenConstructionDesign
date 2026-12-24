@@ -101,6 +101,7 @@
  "dset.audit.outside": "Хүрээнээс гадуур: {names}",
  "dset.audit.overlap": "Давхцсан: {names}",
  "dset.audit.stamp_empty": "Гарчгийн хүрээнд хоосон: {names}",
+ "dset.audit.axis_loose": "Ямар ч хана, багана дээр байхгүй тэнхлэгүүд: {names}",
  "dset.audit.build": "Зургийн тайлбар: {names}",
  "dset.warn.rooms_max": "Томруулсан планд {n} нойтон өрөө харагдана; өөр хэмжээтэй дахин {rest} орхигдсон, нэг багцын хязгаар",
  "dset.title.foundation": "{level} суурийн план",

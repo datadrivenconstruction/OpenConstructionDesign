@@ -27,5 +27,15 @@
  "materials.run_unknown": "Non è noto se questi risultati corrispondano ai valori attuali del materiale. Eseguire di nuovo il calcolo.",
  "materials.mat.value_typical": "{value} (tipico)",
  "materials.mat.value_own": "{value} (proprio)",
- "materials.mat.typical_check": "I valori tipici vanno verificati per il prodotto reale."
+ "materials.mat.typical_check": "I valori tipici vanno verificati per il prodotto reale.",
+ "materials.mat.density_none": "non impostata, il peso proprio non è considerato",
+ "materials.run_no_density": "La densità di almeno un materiale non era impostata: il suo peso proprio non è considerato in questi risultati.",
+ "materials.mat.value_agent": "{value} (inserito dall'agente IA, non confermato)",
+ "materials.mat.value_unsourced": "{value}, senza fonte",
+ "materials.mat.source_none": "senza fonte",
+ "materials.mat.agent_note": "L'agente IA ha inserito: {list}. Confermate questi valori o inserite i vostri.",
+ "materials.mat.confirm_agent": "Conferma i valori dell'agente",
+ "materials.run_values_agent": "Alcuni valori dei materiali di questi risultati sono stati inseriti dall'agente IA e non sono confermati.",
+ "materials.run_values_unsourced": "Alcuni valori dei materiali di questi risultati sono senza fonte.",
+ "materials.mat.value_catalogue": "{value} (dal catalogo delle stratigrafie del programma)"
 }

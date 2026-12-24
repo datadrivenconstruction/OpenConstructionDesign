@@ -20,6 +20,7 @@ pub mod ifc_diff;
 pub mod replay;
 pub mod info;
 pub mod load;
+pub mod material;
 pub mod new;
 pub mod part_stress;
 pub mod check;
@@ -86,8 +87,12 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       um, mm (default), cm, in, ft or m: 3mf:cm. svg writes every sheet, the first at <out>,
       the others as <out stem>-<sheet number>.svg. pdf writes every sheet as a page of one file.
       dwg (AC1015) writes every sheet as a layout of one file; the export log lists what
-      was not written or stored approximately.
+      was not written or stored approximately. svg and pdf carry the open markups; dwg carries
+      the schedules and headings in the document language of the project. An empty table is a
+      warning; content a sheet leaves unresolved exits 1.
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
+      --phase existing|new|current|<name>: the phase of IFC elements the file gives no status
+      (default: the current phase, and another program's elements are written back with no status).
       private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
       one plan sheet of that level. --units imperial|metric sets the units of svg, pdf and dwg
       captions and level marks (default: the project's display units, else metric).
@@ -105,7 +110,7 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       Element counts by category, levels and import warnings. --verify also runs the integrity
       check of a .ddc and compares its content with the checksum its last save wrote, without
       changing the file; exit 2 when they differ or the file is damaged.
-  ddc check <file> [--fail-on error|warning|never] [--json]
+  ddc check <file> [--fail-on error|warning|never] [--motion] [--json]
       Run the model checks; exit 1 when a finding reaches the --fail-on level (default error).
   ddc ifc-diff <a.ifc> <b.ifc> [--json]
       Compare two IFC files by GlobalId: classes, attributes, property and quantity sets,
@@ -128,12 +133,24 @@ ddc <command> [options]     batch work on model files, no window, no GPU
   ddc new <out.ddc|.ifc> [--levels N] [--force]
       Write an empty project: N levels (default 1) 3 m apart and the standard wall types.
       An existing file is kept unless --force. Exit 0 written, 2 nothing written.
-  ddc run <project> <script.lua> --out <new.ddc|.ifc|.xlsx|.csv>
+  ddc run <project> <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv>
          [--param name=value]... [--level <name>] [--allow-many]
-  ddc run --new <script.lua> --out <new.ddc|.ifc|.xlsx|.csv> [--levels N] [...]
-      Run a geometry script on a private copy of the project (or, with --new, on a fresh
-      empty project) and save the result to a NEW file (never the input). Script errors
-      show line and column. Exit 0 saved, 2 failed.
+         [--max-ops N] [--update] [--force] [--append] [--keep-done]
+  ddc run --new <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv> [--levels N] [...]
+      Run geometry scripts in the order given on a private copy of the project (or, with
+      --new, on a fresh empty project): one open, one save, to a NEW file (never the input).
+      The model keeps each script under its file name. Run over such a model again, a
+      script that builds what it built is skipped and a changed one replaces its own
+      elements; elements changed or deleted by hand stay as they are and are named.
+      --update   work on --out when it exists (instead of the project) and write it back
+      --force    replace --out, and build every script again even if unchanged
+      --append   add beside what the same script built before instead of replacing it
+      --keep-done  when script k fails, save what scripts 1..k-1 built (default: save
+                 nothing). The failed script adds nothing; later ones do not run.
+      --max-ops  operations (lines plus loop turns) each script may run, default 200000,
+                 at most 20000000; the CPU time limit grows with it. Ctrl+C stops the run.
+      --param applies to every script that declares it. Script errors show line and
+      column; each script reports its time. Exit 0 done, 2 failed.
 ";
 
 /// Only in a build with the ERP link: other builds do not list what they cannot run.
@@ -192,6 +209,11 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       it), then the plan; with --apply the plan is applied as one undo step and saved to --out
       (never the input). Key: DDC_AI_KEY, else the system key store. --budget-usd stops the run
       at that cost. Exit 0 done, 1 plan not applied or budget reached, 2 failed.
+
+  ddc material <file> [<name> --out <out.ddc>] [--texture builtin:KEY|file:PATH|embed:PATH|none]
+         [--size M] [--rotation DEG] [--normal PATH|none] [--rough PATH|none] [--tone PATH|none] [--tone-size M]
+      Pictures of one material; --tone repeats every --tone-size metres (1..2000) over the texture.
+      Without a name it lists the materials that have pictures. Exit 0 done, 2 nothing saved.
 
   ddc site <file.geojson|file.city.json> --out <out.ddc> [--project <in.ddc>] [--crs <EPSG:n|project>]
          [--kind building|parcel|road|water|green|other] [--lod N] [--name <text>] [--height M] [--force]
@@ -336,9 +358,11 @@ pub fn exit_of(steps: &[Step]) -> i32 {
         steps.iter().collect()
     };
     let ok = steps.iter().filter(|s| s.ok).count();
+    // a file that leaves something empty is written, and is not a success
+    let whole = steps.iter().all(|s| !s.warnings.iter().any(|w| w.starts_with(ddc_io::sheets::INCOMPLETE)));
     match (ok, steps.len()) {
         (_, 0) | (0, _) => EXIT_FAILED,
-        (n, t) if n == t => EXIT_OK,
+        (n, t) if n == t && whole => EXIT_OK,
         _ => EXIT_PARTIAL,
     }
 }

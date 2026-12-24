@@ -24,6 +24,7 @@
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
+//!   motion-demo       a door, a sliding panel and a post, the clash window with the path check running
 //!   ids-demo report|fails|colour|editor  the Checks tab with the sample IDS (tests/shots/ids-pro/house.ids) kept and checked; `colour`: the views coloured by result
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
@@ -36,14 +37,17 @@
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
+//!   coord-demo list|accepted|group|card  three models checked against each other, the checks window on the first clash
 //!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
 //!   sleep MS          real time for background jobs, then two passes (at most a minute)
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall|school  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
-//!   set-pdf FILE      every sheet of the project in one PDF
+//!   turn DEG          the whole `sample-demo` building turned in plan, before the drawing set is made
+//!   set-pdf FILE      every sheet of the project in one PDF; `{lang}` in the name is the language code
 //!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv, .pdf and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
+//!   loads-demo [form|window]  loads on the slabs and walls of the model, shown in the views; the slabs selected
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   doc-house         the sample house with services, footings and project data, for the text documents
@@ -52,6 +56,8 @@
 //!   site-demo [window] a made-up hill with a ground picture and the neighbours of the demo answer, no network; `window` opens the Site window, `crs <search text or code>` its coordinate system (`crs loading <code>`: the download)
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
+//!   dim-demo family|plain|model|small|hold family|model NAME MM  the dimension arrows of a demo family
+//!   joint-demo family|model door|slide | hold family|model SHARE  joints of a demo family shown moved
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
 //!   names-demo params|types|solids  the family editor on names of several scripts and part colours
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
@@ -132,10 +138,12 @@ const ACTIONS: &[&str] = &[
     "set-pdf",
     "sched-dump",
     "sample-demo",
+    "turn",
     "erp-status-demo",
     "doc-demo",
     "doc-house",
     "office-demo",
+    "loads-demo",
     "import",
     "onboard",
     "density",
@@ -143,6 +151,7 @@ const ACTIONS: &[&str] = &[
     "ui-tour",
     "sheet-demo",
     "issues-demo",
+    "coord-demo",
     "versions-demo",
     "sleep",
     "update-demo",
@@ -168,6 +177,7 @@ const ACTIONS: &[&str] = &[
     "settings",
     "ai-mode",
     "ai-demo",
+    "motion-demo",
     "ai-state",
     "task-demo",
     "ai-ask",
@@ -179,6 +189,8 @@ const ACTIONS: &[&str] = &[
     "scene",
     "look-demo",
     "table-demo",
+    "dim-demo",
+    "joint-demo",
     "names-demo",
     "pc-demo",
     "coverage-demo",
@@ -470,6 +482,7 @@ pub fn run(
     }
     // boxed: a debug build keeps a slot of this big value for every move
     let fresh = || -> Result<Box<EditorApp>, String> {
+        let span = crate::shot_timing::span("open");
         let ed = match &open {
             Some(p) => {
                 let mut ed = crate::editor::Editor::start_project().map_err(|e| e.to_string())?;
@@ -478,6 +491,8 @@ pub fn run(
             }
             None => crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?,
         };
+        drop(span);
+        let _span = crate::shot_timing::span("app.init");
         let mut app = Box::new(EditorApp::new(ed, Some(rs), backend.clone()));
         app.ed.status = None;
         app.prefs.theme = theme.clone();
@@ -865,6 +880,7 @@ pub fn run(
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
             "issues-demo" => crate::issues_ui::demo(&mut app, &s.arg)?,
+            "coord-demo" => crate::links_ui::coord::window::demo(&mut app, &s.arg)?,
             "versions-demo" => crate::collab::versions_win::demo(&mut app, &s.arg)?,
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
@@ -872,6 +888,7 @@ pub fn run(
                 let id = all.get(n.max(1) - 1).ok_or_else(|| err("no such sheet"))?.0;
                 crate::sheet_view::open(id);
             }
+            "loads-demo" => crate::loads_ui::demo(&mut app.ed, &s.arg).map_err(|e| err(&e))?,
             "office-demo" => {
                 let m = &mut app.ed.model;
                 ddc_io::sheets::dset_fixture::build_unmarked_into(m, 2).map_err(|e| err(&e.to_string()))?;
@@ -888,6 +905,13 @@ pub fn run(
             "sample-demo" => {
                 let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall|school"))?;
                 ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;
+                app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
+            "turn" => {
+                // num-lint: script value, never typed into the UI
+                let deg: f64 = s.arg.trim().parse().map_err(|_| err("turn DEG"))?;
+                ddc_io::sheets::dset_samples::turn(&mut app.ed.model, deg).map_err(|e| err(&e.to_string()))?;
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
             }
@@ -1022,7 +1046,7 @@ pub fn run(
                 let print = crate::sheet_view::Print::new(None);
                 let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
                 app.ed.underlays = app.plan.drawings.on_sheets(app.ed.project_id());
-                crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg)).map_err(|e| err(&e))?;
+                crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg.replace("{lang}", app.sh.cat.lang.code()))).map_err(|e| err(&e))?;
             }
             "sched-dump" => {
                 let u = app.ed.tool.units;
@@ -1086,6 +1110,7 @@ pub fn run(
                     .ok_or_else(|| err("ai-mode chat|build|review"))?;
                 crate::ai::ui::modes::enter(&mut app, m);
             }
+            "motion-demo" => crate::shell::clash_win::motion_demo(&mut app).map_err(|e| err(&e))?,
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ai-state" => {
                 crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
@@ -1117,6 +1142,8 @@ pub fn run(
                 crate::shot_scenes::look_family(&mut app.ed, name.trim(), lod).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
+            "dim-demo" => crate::dim_drag::demo(&mut app, s.arg.trim()).map_err(|e| err(&e))?,
+            "joint-demo" => crate::edit3d::joint_view::demo(&mut app, s.arg.trim()).map_err(|e| err(&e))?,
             "table-demo" => crate::family_editor::size_tables::demo(s.arg.trim().parse().unwrap_or(40)).map_err(|e| err(&e))?,
             "names-demo" => crate::family_editor::tabs::demo_names(s.arg.trim()).map_err(|e| err(&e))?,
             "area-demo" => {
@@ -1235,9 +1262,29 @@ pub fn run(
                 r.pass(&mut app, vec![], 2);
             }
             _ => {
-                let px = r.pass(&mut app, vec![], r.frames);
-                let p = path(&s.arg);
-                crate::shot::save_png(&p, r.size, &px)?;
+                // `shot FILE canvas`: the drawing area alone, the pointer taken away so nothing is lit
+                let (file, canvas) = match s.arg.strip_suffix(" canvas") {
+                    Some(f) => (f.trim_end(), true),
+                    None => (s.arg.as_str(), false),
+                };
+                // as the model's own pictures: no cube, view toolbar, buttons or hint over it
+                let _bare = canvas.then(crate::ai::render_off::CaptureGuard::on);
+                if canvas {
+                    r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 2);
+                }
+                let mut px = r.pass(&mut app, vec![], r.frames);
+                let mut size = r.size;
+                if canvas {
+                    let at = crate::ai::session::view_rect().ok_or_else(|| err("shot canvas: no drawing area on screen"))?;
+                    let at = crate::report_shot::below_tabs(at);
+                    let px_rect = egui::Rect::from_min_max((at.min.to_vec2() * r.scale).to_pos2(), (at.max.to_vec2() * r.scale).to_pos2());
+                    (px, size) = crate::report_shot::crop(&px, size, px_rect);
+                    if size.0 == 0 || size.1 == 0 {
+                        return Err(err("shot canvas: the drawing area is empty"));
+                    }
+                }
+                let p = path(file);
+                crate::shot::save_png(&p, size, &px)?;
                 out.push(p);
             }
         }
@@ -1573,6 +1620,47 @@ shot b.png").unwrap_err().contains("line 2"));
         let s = Step { line: 4, verb: "eye".into(), arg: "1, 2, 13".into() };
         assert_eq!(point3(&s, 3.0).unwrap(), Vec3::new(1.0, 2.0, 10.0));
         assert!(point3(&Step { arg: "1,2".into(), ..s }, 0.0).unwrap_err().contains("line 4"));
+    }
+
+    #[test]
+    fn a_canvas_shot_is_smaller_than_the_window_and_has_no_hover() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_ui_canvas_{}", std::process::id()));
+        // a wall, then the same view with the pointer away from it and resting on it
+        let draw = "size 900x600\nmode wall\nat 0,0\nat 6,0\nkey escape\nwait 3\n";
+        let text = format!("{draw}shot away.png canvas\nhover 3,0\nshot over.png canvas\nshot window.png\n");
+        let out = run(&rs, "test".into(), &text, &dir).unwrap();
+        let read = |p: &std::path::Path| {
+            let mut r = png::Decoder::new(std::fs::File::open(p).unwrap()).read_info().unwrap();
+            let mut buf = vec![0; r.output_buffer_size()];
+            let i = r.next_frame(&mut buf).unwrap();
+            ((i.width, i.height), buf)
+        };
+        let (away, over, window) = (read(&out[0]), read(&out[1]), read(&out[2]));
+        assert!(away.0 .0 < 900 && away.0 .1 < 600, "{:?}", away.0);
+        assert_eq!(window.0, (900, 600));
+        assert_eq!(away.0, over.0);
+        let changed = away.1.chunks(4).zip(over.1.chunks(4)).filter(|(a, b)| a != b).count();
+        assert!(changed < 40, "{changed} pixels differ: the pointer left a mark");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_canvas_shot_holds_the_model_picture_only() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_ui_bare_{}", std::process::id()));
+        // an empty project: ground, grid and sky are light, every control and hint has dark ink
+        let out = run(&rs, "test".into(), "size 900x600\nrun view.3d\nwait 3\nshot c.png canvas\nshot w.png\n", &dir).unwrap();
+        let dark = |p: &std::path::Path| {
+            let mut r = png::Decoder::new(std::fs::File::open(p).unwrap()).read_info().unwrap();
+            let mut buf = vec![0; r.output_buffer_size()];
+            r.next_frame(&mut buf).unwrap();
+            buf.chunks(4).filter(|p| p[0].max(p[1]).max(p[2]) < 100).count()
+        };
+        let (canvas, window) = (dark(&out[0]), dark(&out[1]));
+        assert!(window > 500, "the window shot has its controls: {window} dark pixels");
+        assert!(canvas < 20, "{canvas} dark pixels: something is drawn over the model");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -74,15 +74,27 @@ fn sheet_and_title_block_words_follow_the_document_language() {
 }
 
 #[test]
-fn iso_title_block_keeps_its_words_for_russian_and_reads_any_language() {
+fn iso_title_block_is_written_in_the_document_language_and_fits_its_cells() {
     let mut ed = editor();
     let s = sheet(&mut ed, "iso");
-    let ru = in_lang(&mut ed, None, true, |ed| words(ed, s));
-    assert!(has(&ru, "Responsible dept.") && has(&ru, "Изменения"), "{ru:?}");
-    let en = in_lang(&mut ed, None, false, |ed| words(ed, s));
-    assert!(has(&en, "Responsible dept.") && has(&en, "Revisions"));
-    let de = in_lang(&mut ed, Some("de"), false, |ed| words(ed, s));
-    assert!(has(&de, "Revisionen"), "{de:?}");
+    let cells = io::stamp_cells("iso", "A3", true).unwrap();
+    assert!(cells.len() >= 16);
+    let mut seen = std::collections::BTreeSet::new();
+    // any interface language: the document's own wins
+    for (code, lang) in [("en", Lang::En), ("de", Lang::De), ("ar", Lang::Ar)] {
+        let all = in_lang(&mut ed, Some(code), true, |ed| words(ed, s));
+        for c in &cells {
+            let key = format!("sheets.std.iso.{}", c.key);
+            let label = crate::tr_in(lang, &key, &[]);
+            assert_ne!(label, key, "{code}: no words");
+            assert!(has(&all, &label), "{code}: {key} is not \"{label}\": {all:?}");
+            assert!(io::text_width(&label, 1.8) <= c.rect[2] - 2.0, "{code}: \"{label}\" is wider than its cell");
+            seen.insert((code, label));
+        }
+        assert!(has(&all, &crate::tr_in(lang, "sheets.paper.revisions", &[])), "{code}: {all:?}");
+    }
+    let of = |code: &str| seen.iter().filter(|w| w.0 == code).map(|w| w.1.clone()).collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(of("de").intersection(&of("en")).cloned().collect::<Vec<_>>(), ["Rev."], "the same word in both");
 }
 
 #[test]
@@ -95,7 +107,14 @@ fn sheet_schedules_follow_the_document_language() {
         (Some("ja"), true, "ドア", "幅, mm"),
     ] {
         let t = in_lang(&mut ed, code, ui_ru, |ed| schedule_table(ed, "doors").unwrap());
-        assert_eq!(t.title, title, "{code:?}");
+        // doors placed without a scope list the whole building and say so in the document language
+        let all = match title {
+            "Двери" => "всё здание",
+            "Türen" => "ganzes Gebäude",
+            "ドア" => "建物全体",
+            _ => "whole building",
+        };
+        assert_eq!(t.title, format!("{title} ({all})"), "{code:?}");
         assert!(t.header.iter().any(|h| h == width), "{code:?}: {:?}", t.header);
     }
 }

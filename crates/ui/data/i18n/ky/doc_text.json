@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Барактарды түзөтүү",
  "api.cmd.write_documents": "Долбоор документтеринин тексттери",
  "ai.tool.edit_sheets": "Барактарды түзөтүү",
- "ai.tool.write_documents": "Долбоор документтеринин тексттери"
+ "ai.tool.write_documents": "Долбоор документтеринин тексттери",
+ "doctext.col.paper": "Формат",
+ "doctext.pack": "Калыптар топтому",
+ "doctext.pack.apply": "Колдонуу",
+ "doctext.pack.done": "Калыптар топтому колдонулду: {name}",
+ "doctext.pack.failed": "Калыптар топтому колдонулган жок: {error}",
+ "doctext.pack.hint": "Өлкө үчүн документтердин аталыштарын жана бөлүм тексттерин коёт; өз тексттериңиз сакталат",
+ "doctext.pack.none": "Калыптар топтомун тандаңыз",
+ "doctext.sec.register": "Чиймелер"
 }

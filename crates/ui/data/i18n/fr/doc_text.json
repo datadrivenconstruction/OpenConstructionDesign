@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Modification des feuilles",
  "api.cmd.write_documents": "Textes des documents du projet",
  "ai.tool.edit_sheets": "Modification des feuilles",
- "ai.tool.write_documents": "Textes des documents du projet"
+ "ai.tool.write_documents": "Textes des documents du projet",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Jeu de modèles",
+ "doctext.pack.apply": "Appliquer",
+ "doctext.pack.done": "Jeu de modèles appliqué : {name}",
+ "doctext.pack.failed": "Jeu de modèles non appliqué : {error}",
+ "doctext.pack.hint": "Définit les titres des documents et les textes des chapitres pour le pays ; vos propres textes sont conservés",
+ "doctext.pack.none": "Choisissez un jeu de modèles",
+ "doctext.sec.register": "Plans"
 }

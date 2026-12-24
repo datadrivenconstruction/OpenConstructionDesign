@@ -74,5 +74,11 @@
  "clash.gone": "az utolsó futtatásban nem található",
  "clash.err.tolerance": "Tűrés: adjon meg egy mm-ben kifejezett számot, 0 vagy több",
  "clash.err.gap": "Rés: adjon meg egy mm-ben kifejezett számot, 0 vagy több",
- "clash.stale": "A modell az ellenőrzés alatt változott: az eredmény eldobva, futtassa újra az ellenőrzést."
+ "clash.stale": "A modell az ellenőrzés alatt változott: az eredmény eldobva, futtassa újra az ellenőrzést.",
+ "clash.motion.label": "A mozgás nincs ellenőrizve",
+ "clash.motion.not_run": "az ütközésvizsgálat csak a megrajzolt helyzetre terjed ki",
+ "clash.motion.unbounded": "a képlet nem korlátozza az utat",
+ "clash.motion.run": "Mozgás ellenőrzése",
+ "clash.motion.blocked": "A mozgás akadályozott",
+ "clash.motion.busy": "Mozgásellenőrzés fut"
 }

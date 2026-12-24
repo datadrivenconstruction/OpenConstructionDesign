@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "দেখানো হয়নি এমন সারি: {n}",
  "sheets.paper.warn_hidden": "“{title}”: দেখানো হয়নি এমন সারি: {n}",
  "sheets.paper.warn_clipped": "“{title}”: সারিতে টেক্সট কাটা: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": 1:{scale} স্কেলে {paper}-এ শিটের ফ্রেম এটি কেটে দেয়। ফ্রেমে আঁটে: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": 1:{scale} স্কেলে {paper}-এ শিটের ফ্রেম এটি কেটে দেয়। তালিকার কোনো স্কেল বা কাগজে এটি ধরে না",
+ "sheets.paper.warn_off_stamp": "\"{title}\": 1:{scale} স্কেলে {paper} কাগজে শিরোনাম ব্লক এটিকে ঢেকে দেয়। ফ্রেমে আঁটে: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": 1:{scale} স্কেলে {paper} কাগজে শিরোনাম ব্লক এটিকে ঢেকে দেয়। তালিকার কোনো স্কেল বা কাগজে এটি ধরে না",
  "sheets.paper.warn_heavy": "“{title}”: একটি ভিউয়ের জন্য মডেল খুব বড়; যে বস্তু আঁকা হয়নি বা পেছনের কিছু ঢাকে না: {n}",
  "sheets.paper.warn_revisions": "পুরোনো সংশোধন দেখানো হয়নি: {n}",
  "sheets.print.hint": "ফিল্ড: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · থামানো হয়েছে",
  "sheets.print.failed": "ব্যর্থ: {n}",
  "sheets.print.warnings": "ধরেনি: {n}",
+ "sheets.print.unfilled": "ফাঁকা রয়ে গেছে: {n}",
  "sheets.print.overwrite": "যে ফাইলগুলো প্রতিস্থাপিত হবে: {n}",
  "sheets.print.replace": "প্রতিস্থাপন",
  "sheets.print.saved_as": "ফাইলটি ব্যবহৃত হচ্ছিল, {path} নামে সংরক্ষিত",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "প্রধান প্রকৌশলী",
  "sheets.std.gost.doc_no": "নথি নং",
  "sheets.std.iso.document_type": "নথির ধরন",
+ "sheets.std.iso.project": "প্রকল্প",
+ "sheets.std.iso.checker": "যাচাইকারী",
+ "sheets.std.iso.format": "কাগজ",
  "sheets.cloud.hint": "সংশোধন মেঘ: একটি ভিউয়ের উপর পরিবর্তনের চারপাশে বিন্দু ক্লিক করুন, Enter বসায়, Esc বাতিল করে",
  "sheets.cloud.few": "মেঘের জন্য ৩ বা তার বেশি বিন্দু লাগে",
- "sheets.cloud.no_view": "শিটে রাখা একটি ভিউয়ের উপর মেঘ শুরু করুন"
+ "sheets.cloud.no_view": "শিটে রাখা একটি ভিউয়ের উপর মেঘ শুরু করুন",
+ "sheets.redline.few": "এই মার্কআপে আরও বিন্দু লাগবে",
+ "sheets.redline.hint": "মার্কআপ: শিটে বিন্দু ক্লিক করুন, Enter বা ডাবল ক্লিকে বসান, Esc-এ বাতিল",
+ "sheets.redline.need_text": "আগে ইস্যু উইন্ডোতে মার্কআপের টেক্সট লিখুন"
 }

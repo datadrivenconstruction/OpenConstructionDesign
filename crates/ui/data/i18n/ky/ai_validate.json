@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Ачылыш дубалга сыйбайт: {0}",
  "ai.issue.opening_overlap": "Ачылыш {0} ачылышы менен кесилишет",
  "ai.issue.wall_warning": "Дубал: {0}",
+ "ai.issue.loose_end": "{0}: бир учу эми эч нерсеге таянбайт",
+ "ai.issue.not_followed": "{0} жылдырылган окто турган, аны менен кошо жылган жок",
  "ai.issue.cut_warning": "Кесүү: {0}",
  "ai.issue.room_open": "Бөлмө жабык эмес",
  "ai.issue.material_unknown": "Долбоордо “{0}” аттуу материал жок: Колдонуу демейки касиеттери менен жаңысын кошот",

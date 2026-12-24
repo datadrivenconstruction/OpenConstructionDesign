@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} på {1} m er på eller over toppen av nivået {2} ({3} m)",
  "ai.check.off_level_below": "{0} ligger {1} m under nivået sitt {2}",
  "ai.check.shaft_cuts_nothing": "Sjakten fra {0} skjærer ingen dekke, tak eller takflate",
- "ai.check.stair_outside_shaft": "Trappen går {0} m utenfor {1}"
+ "ai.check.stair_outside_shaft": "Trappen går {0} m utenfor {1}",
+ "ai.check.motion_skipped": "Bevegelse ikke kontrollert: {a}; kollisjonskontrollen dekker bare den tegnede stillingen",
+ "ai.check.motion_unbounded": "Bevegelse ikke kontrollert: {a}; formelen begrenser ikke banen",
+ "ai.check.motion_blocked": "Bevegelse blokkert: {a} × {b}",
+ "ai.check.room_above_storey": "Rommet er {0} m høyt i en etasje på {1} m",
+ "ai.check.stair_no_arrival": "Trappen ender uten gulv: nærmeste gulv er {0} m unna",
+ "ai.check.wall_in_opening": "En vegg ender inne i {0}",
+ "ai.check.grid_clear": "Akse {0} går utenom alle vegger og søyler",
+ "ai.check.grid_not_checked": "Akser ikke kontrollert: prosjektet inneholder importerte nett",
+ "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlengde, ingen overlapp)"
 }

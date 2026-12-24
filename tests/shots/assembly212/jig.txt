@@ -1,0 +1,11 @@
+size 1600x1100
+scale 1
+scene assembly_jig
+frames 6
+run view.assembly_sheet
+frames 6
+wait 3
+open-sheet 1
+wait 3
+frames 8
+shot sheet_jig.png
