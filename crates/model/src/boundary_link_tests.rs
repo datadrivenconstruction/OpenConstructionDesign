@@ -113,6 +113,23 @@ fn near(p: V2, x: f64, y: f64) -> bool {
 }
 
 #[test]
+fn a_floor_drawn_along_walls_follows_them() {
+    let mut f = fx();
+    let st = f.m.add_slab_type("g", &[LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    // to the outer faces of the 0.2 m walls, no edge picked
+    let ring = vec![(-0.1, -0.1), (6.1, -0.1), (6.1, 4.1), (-0.1, 4.1)];
+    let drawn = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+    assert_eq!(f.m.link_edges_on_walls(SketchHost::Slab(drawn)).unwrap(), 4);
+    f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+    let outer = f.m.slab_rings(drawn).unwrap().remove(0);
+    assert_eq!(outer.iter().filter(|p| (p.0 - 7.1).abs() < 1e-9).count(), 2, "{outer:?}");
+    // a free outline is nobody's
+    let free = vec![(20.0, 0.0), (22.0, 0.0), (22.0, 2.0)];
+    let free = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer: free, holes: vec![] }).unwrap();
+    assert_eq!(f.m.link_edges_on_walls(SketchHost::Slab(free)).unwrap(), 0);
+}
+
+#[test]
 fn linked_edge_follows_wall_move() {
     let mut f = fx();
     let ops = |m: &Model| -> i64 {
