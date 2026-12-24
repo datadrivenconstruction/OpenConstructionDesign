@@ -129,6 +129,22 @@ fn a_tagged_element_may_be_deleted_under_its_limit() {
     }
 }
 
+#[test]
+fn a_follow_up_keeps_what_the_geometry_call_made() {
+    let wall = ("wall".to_string(), 1);
+    let made = ("solid".to_string(), 2);
+    let sent = Some(vec![wall.clone()]);
+    let (mut scope, mut base) = (None, None);
+    super::edit_scope::relimit(&mut scope, &mut base, sent.clone());
+    scope.as_mut().unwrap().push(made.clone());
+    super::edit_scope::relimit(&mut scope, &mut base, sent.clone());
+    assert_eq!(scope, Some(vec![wall, made]));
+    super::edit_scope::relimit(&mut scope, &mut base, None);
+    assert_eq!(scope, None);
+    super::edit_scope::relimit(&mut scope, &mut base, sent.clone());
+    assert_eq!(scope, sent);
+}
+
 fn form(w: f64) -> J {
     json!({"kind": "extrude",
            "profile": {"shape": "rect", "w": {"v": w, "unit": "m"}, "h": {"v": 1.0, "unit": "m"}},

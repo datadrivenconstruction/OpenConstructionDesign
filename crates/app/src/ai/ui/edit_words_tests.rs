@@ -119,7 +119,7 @@ fn what_is_typed_changes_the_selection_is_one_undo_and_lifts_the_limit() {
         vec![Script::Tool { name: "update_elements".into(), args: set }],
         vec![Script::Text("done".into())],
     ]);
-    demo::start(&mut sh.app, "words", "hi", provider, ddc_ai::Mode::Propose, false).unwrap();
+    demo::start(&mut sh.app, "words", "hi", provider.clone(), ddc_ai::Mode::Propose, false).unwrap();
     let host = match connect::gate(&sh.app.ed.model, Some(&fake::profile()), None) {
         connect::Gate::Ready { host } => host,
         connect::Gate::NeedConsent { host } => Some(host),
@@ -137,9 +137,14 @@ fn what_is_typed_changes_the_selection_is_one_undo_and_lifts_the_limit() {
     sh.pass(vec![key(egui::Key::Enter)]);
     assert!(!open(), "sent");
     assert_eq!(with(|st| st.scope.clone()), Some(vec![("wall".to_string(), id)]));
-    until(&mut sh, "no plan item", |_| {
-        with_session(|s| s.as_ref().is_some_and(|u| !u.is_busy() && u.plan().is_some_and(|p| !p.items.is_empty())))
-    });
+    let planned = || with_session(|s| s.as_ref().is_some_and(|u| !u.is_busy() && u.plan().is_some_and(|p| !p.items.is_empty())));
+    let end = Instant::now() + Duration::from_secs(60);
+    while !planned() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+        sh.pass(vec![]);
+    }
+    // what the model was answered says why nothing was drafted
+    assert!(planned(), "no plan item: {:?}", provider.requests().last().map(|r| &r.messages));
     let chip = Catalog::new(Lang::En).t("ai.sel_edit.only").replace("{only}", "");
     let p = sh.settle();
     assert!(p.text.iter().any(|t| t.contains(chip.trim())), "the limit is shown");

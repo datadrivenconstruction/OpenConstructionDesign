@@ -2494,13 +2494,7 @@ impl Core {
             ToWorker::SetReference(images) => {
                 self.reference = images;
             }
-            // the same limit sent again keeps what geometry calls have added to it
-            ToWorker::SetScope(scope) => {
-                if scope != self.scope_base {
-                    self.scope.clone_from(&scope);
-                    self.scope_base = scope;
-                }
-            }
+            ToWorker::SetScope(sent) => super::edit_scope::relimit(&mut self.scope, &mut self.scope_base, sent),
             ToWorker::SetPoint(block) => {
                 self.point = block;
             }

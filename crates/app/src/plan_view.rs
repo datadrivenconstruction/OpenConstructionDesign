@@ -1723,7 +1723,7 @@ impl PlanView {
             cursor_labels.push(Prio::Tool, Style::Dim(Plate::Temp), label);
         }
         // snap: glyph at the point and a label on a chip, over the draft
-        let aiming = ed.tool_armed() || ed.opening_mode || self.b.busy(ed) || ed.sketch.is_some();
+        let aiming = ed.wall_mode() != Mode::Select || ed.tool_armed() || ed.opening_mode || self.b.busy(ed) || ed.sketch.is_some();
         if hover.is_some() && aiming {
             for a in &ed.tool.snap_state.acquired {
                 overlay::guide_rays(&painter, to_s(a.p), ov);

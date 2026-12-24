@@ -51,6 +51,15 @@ pub fn with_annotations(m: &Model, inside: &BTreeSet<ElKey>) -> Result<BTreeSet<
     Ok(all)
 }
 
+/// Takes the limit the window sends with each turn: the same one again keeps what geometry
+/// calls have added to `scope`, another one (or none) starts afresh.
+pub fn relimit(scope: &mut Option<Vec<ElKey>>, base: &mut Option<Vec<ElKey>>, sent: Option<Vec<ElKey>>) {
+    if sent != *base {
+        scope.clone_from(&sent);
+        *base = sent;
+    }
+}
+
 /// What an operation names as its own target.
 pub enum Named<'a> {
     /// Elements by id or the selection; the caller resolves and checks them.
