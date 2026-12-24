@@ -132,3 +132,17 @@ fn a_delivery_from_an_older_format_verifies() {
     assert_eq!(c, 0, "{o}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn a_file_that_fails_its_own_check_is_not_handed_over() {
+    let d = tmp("tampered");
+    let work = d.join("w.ddc");
+    ddc(&["new", &work.to_string_lossy(), "--levels", "2", "--quiet"]);
+    let m = ddc_model::Model::open(&work.to_string_lossy()).unwrap();
+    m.sql().execute("UPDATE level SET elevation = elevation + 1", []).unwrap();
+    drop(m);
+    let (o, c) = ddc(&["deliver", &work.to_string_lossy(), "--to", &d.join("r").to_string_lossy()]);
+    assert!(c == 2 && o.contains("--verify"), "{o}");
+    assert!(listing(&d.join("r")).is_empty());
+    let _ = std::fs::remove_dir_all(&d);
+}
