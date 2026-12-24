@@ -401,7 +401,11 @@ pub fn pack_tris(v: &[Vertex], deq: Deq, wide: bool, last: bool) -> Stream {
 /// Line segments (two vertices each).
 pub fn pack_lines(l: &[Vertex], deq: Deq) -> Stream {
     let mut w = Welder::new(deq, false, false);
-    l.chunks_exact(2).for_each(|s| w.line(s));
+    let mut segs: Vec<&[Vertex]> = l.chunks_exact(2).collect();
+    if PROBE_SORT.load(std::sync::atomic::Ordering::Relaxed) {
+        segs.sort_by(|a, b| Vec3::from(b[0].pos).distance_squared(Vec3::from(b[1].pos)).total_cmp(&Vec3::from(a[0].pos).distance_squared(Vec3::from(a[1].pos))));
+    }
+    segs.into_iter().for_each(|s| w.line(s));
     w.finish()
 }
 
@@ -446,6 +450,18 @@ impl StreamGpu {
             segs: s.segs.clone(),
             count: s.count(),
         })
+    }
+
+    /// Probe: only the first `n` indices.
+    pub(crate) fn draw_first(&self, pass: &mut wgpu::RenderPass<'_>, inst: std::ops::Range<u32>, n: u32) -> u32 {
+        let Some(s) = self.segs.first() else { return 0 };
+        if n == 0 || inst.is_empty() {
+            return 0;
+        }
+        pass.set_index_buffer(self.index.slice(..), self.format);
+        pass.set_vertex_buffer(0, self.verts.slice(u64::from(s.base) * GPU_VERTEX_BYTES..));
+        pass.draw_indexed(s.first..s.first + s.count.min(n), 0, inst);
+        1
     }
 
     /// Draws the stream; the placements buffer (slot 1) is set by the caller.
@@ -825,3 +841,5 @@ mod tests {
         assert!(!l.is_empty());
     }
 }
+
+pub static PROBE_SORT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

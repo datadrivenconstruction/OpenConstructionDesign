@@ -1241,6 +1241,8 @@ struct Draw {
     /// Placement mesh level; for a chunk with its own meshes — None.
     level: Option<Arc<ProtoLevel>>,
     edges: bool,
+    /// Probe: too small for all its lines.
+    short: bool,
     prepass: bool,
     dist: f32,
 }
@@ -2199,6 +2201,7 @@ impl Chunks {
                                 let prepass = !c.glass && pre < pre_limit;
                                 pre += u64::from(prepass);
                                 visible.push(Draw {
+                                    short: false,
                                     chunk: i,
                                     level: None,
                                     edges,
@@ -2284,12 +2287,10 @@ impl Chunks {
                                 let prepass = !c.glass && l != p.box_level && pre < pre_limit;
                                 pre += u64::from(prepass);
                                 // `c.bounds` gives the nearest placement, so none wider is missed
-                                let edges = edges
-                                    && l == 0
-                                    && (is_hot
-                                        || edge_px <= 0.0
-                                        || perf::px_per_m_near(&vp, &c.bounds, eye, pxf) * p.diag * widest_scale(rows) >= edge_px);
+                                let small = !(is_hot || edge_px <= 0.0 || perf::px_per_m_near(&vp, &c.bounds, eye, pxf) * p.diag * widest_scale(rows) >= edge_px);
+                                let edges = edges && l == 0 && (!small || PROBE_K.load(std::sync::atomic::Ordering::Relaxed) > 0);
                                 visible.push(Draw {
+                                    short: small,
                                     chunk: i,
                                     level: p.gpu[l].clone(),
                                     edges,
@@ -2755,8 +2756,8 @@ impl Chunks {
                 }
                 (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
                     pass.set_vertex_buffer(1, b.slice(..));
-                    PROBE_PRIMS.fetch_add(u64::from(l.lines.count / 2) * u64::from(*k), std::sync::atomic::Ordering::Relaxed);
-                    n += l.lines.draw(pass, 0..*k);
+                    PROBE_PRIMS.fetch_add(u64::from(if d.short { l.lines.count.min(2 * PROBE_K.load(std::sync::atomic::Ordering::Relaxed)) } else { l.lines.count } / 2) * u64::from(*k), std::sync::atomic::Ordering::Relaxed);
+                    n += if d.short { l.lines.draw_first(pass, 0..*k, 2 * PROBE_K.load(std::sync::atomic::Ordering::Relaxed)) } else { l.lines.draw(pass, 0..*k) };
                 }
                 _ => {}
             }
@@ -3405,3 +3406,5 @@ mod crease_tests {
 }
 
 pub static PROBE_PRIMS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub static PROBE_K: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
