@@ -101,7 +101,7 @@ fn ddcf_error_positions() {
     let (l, c, m) = err("family A\nddcf 2\n");
     assert_eq!((l, c), (2, 1), "{m}");
     assert!(m.contains("first statement"), "{m}");
-    let (l, c, m) = err("ddcf 4\nfamily A\n");
+    let (l, c, m) = err("ddcf 5\nfamily A\n");
     assert_eq!((l, c), (1, 6), "{m}");
     assert!(m.contains("unsupported format"), "{m}");
     let (l, c, m) = err("family A\nversion 1.0.0\n");

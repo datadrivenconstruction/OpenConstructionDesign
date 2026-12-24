@@ -159,10 +159,10 @@ fn joint_draws_the_swing_in_plan_only_without_a_drawn_symbol() {
 
 #[test]
 fn joint_position_is_not_a_type_value_and_takes_a_unit() {
-    let typed = format!("{DOOR}\ntype Open joint:Leaf=30deg\n");
+    let typed = format!("{DOOR}\ntype Open joint:Swing=30deg\n");
     assert!(Family::parse(&typed).unwrap_err().to_string().contains("type cannot set"));
     let f = Family::parse(DOOR).unwrap();
-    let at = [("joint:Leaf".to_string(), crate::component::Value::Text("30deg".into()))];
+    let at = [("joint:Swing".to_string(), crate::component::Value::Text("30deg".into()))];
     let r = f.resolve(&[], &at).unwrap();
-    assert!((r.num("joint:Leaf").unwrap() - 30f64.to_radians()).abs() < 1e-9);
+    assert!((r.num("joint:Swing").unwrap() - 30f64.to_radians()).abs() < 1e-9);
 }
