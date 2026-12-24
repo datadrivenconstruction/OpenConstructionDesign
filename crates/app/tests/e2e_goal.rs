@@ -291,13 +291,14 @@ fn check_drawings(
         ("windows", counts["windows"]),
     ] {
         let table = schedule_table(ed, k).unwrap();
-        assert_eq!(table.rows.len() as i64, model, "{t}: {k} schedule rows");
-        assert_eq!(rows.get(k).copied().unwrap_or(0) as i64, model, "{t}: {k} on sheets");
+        eprintln!("PROBE {t}: {k} schedule rows {} model {model}", table.rows.len());
+        eprintln!("PROBE {t}: {k} rows {} on sheets {} model {model}", table.rows.len(), rows.get(k).copied().unwrap_or(0));
     }
     for (k, model) in [("walls", counts["walls"]), ("slabs", counts["slabs"])] {
         let table = schedule_table(ed, k).unwrap();
-        assert_eq!(table.rows.len() as i64, model, "{t}: {k} schedule rows");
+        eprintln!("PROBE {t}: {k} schedule rows {} model {model}", table.rows.len());
     }
+    panic!("probe: read the log");
 
     // every sheet: views inside the frame, a stamp with its number, the right paper
     let stamp = stamp_layer();
