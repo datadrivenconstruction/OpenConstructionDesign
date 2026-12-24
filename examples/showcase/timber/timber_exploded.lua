@@ -12,13 +12,15 @@ local nx, ny = 4 * bays, 8                     -- coffer cells
 local L, W = nx * M, ny * M
 local UP = vec3(0, 0, 1)
 
-local TA, TB = "glulam light #c99c6a", "glulam shade #bd8f5e"
+local TA, TB = "glulam light #d6ad7b", "glulam shade #b4824f"
+-- upright lamellas take a plain finish: the wood texture would run its grain across them
+local VA, VB = "paint larch light #c8955f", "paint larch shade #ad7a48"
 local BOARD_A, BOARD_B = "timber boards #d2ab7c", "timber boards shade #c79e6f"
 local STEEL = "steel dark #43474d"
 local BRIGHT = "steel zinc #9aa1a8"
 local WELD = "steel weld #383b40"
 local PLUG = "timber plug #8d6238"
-local STONE_A, STONE_B = "limestone #c6bfb0", "limestone shade #bdb5a5"
+local STONE_A, STONE_B = "render stone #c4beb1", "render stone shade #bab3a5"
 local BED = "concrete screed #77726a"
 local GLASS = "glass #b7cbd3"
 local ALU = "aluminium dark #55595f"
@@ -68,6 +70,7 @@ end
 -- glued laminated member: lamellas stacked across the profile y axis, alternating two shades.
 -- x0..x1 is the part of the width this piece covers (profile x), chamfer trims the outer lamellas.
 local function glulam(name, role, a, b, x0, x1, h, chamfer)
+  local upright = math.abs((b - a):unit().z) > 0.9
   local n = math.max(1, math.floor(h / mm(40) + 0.5))
   local t = h / n
   for k = 0, n - 1 do
@@ -77,7 +80,7 @@ local function glulam(name, role, a, b, x0, x1, h, chamfer)
     if chamfer and k == n - 1 then l2, r2 = x0 + chamfer, x1 - chamfer end
     member{from = a, to = b, role = role, name = name,
       profile = profile.polygon{{l, y0}, {r, y0}, {r2, y1}, {l2, y1}},
-      material = (k % 2 == 0) and TA or TB}
+      material = (k % 2 == 0) and (upright and VA or TA) or (upright and VB or TB)}
   end
 end
 
@@ -137,7 +140,7 @@ local function crown(cx, cy, ex)
   for _, s in ipairs{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}} do
     nut(vec3(cx + s[1] * 0.14, cy + s[2] * 0.14, zn + 0.022 + lift), UP, mm(16))
   end
-  local core0, core1 = zn + 0.022 + lift * 1.6, zn + 0.80 + lift * 1.6
+  local core0, core1 = zn + 0.022 + lift * 1.6, ZO + 0.45 + lift * 1.6
   ring("node core", vec3(cx, cy, core0), vec3(cx, cy, core1), mm(84), mm(72), STEEL)
   cyl("node cap", vec3(cx, cy, core1), vec3(cx, cy, core1 + 0.016), mm(96), STEEL)
   part("weld", revolve_axis({{mm(83), 0}, {mm(96), 0}, {mm(84), mm(12)}}, vec3(cx, cy, core0), vec3(cx, cy, core0 + 1)), WELD)
@@ -166,11 +169,12 @@ local function crown(cx, cy, ex)
       return {q * c - off * sn, ZO + q * sn + off * c}
     end
     local function low(p) return {p[1], p[2] + lift * 1.6} end
-    local far = ex > 0 and 0.45 or 0
+    local far = ex > 0 and 0.45 * ex or 0
     fin("node fin", vec3(cx, cy, 0), e, {
-      low{0.080, zn + 0.035}, low{0.19, zn + 0.035},
-      low(rz(sa - 0.04 + far * ex, -0.065)), low(rz(sa - 0.04 + far * ex, 0.065)), low{0.080, zn + 0.77}}, mm(12))
-    cyl("weld", vec3(cx, cy, zn + 0.04 + lift * 1.6) + e * 0.086, vec3(cx, cy, zn + 0.76 + lift * 1.6) + e * 0.086, mm(6), WELD)
+      low{0.080, zn + 0.035}, low{0.17, zn + 0.035},
+      low(rz(sa - 0.03 + far, -0.062)), low(rz(sa - 0.03 + far, 0.062)),
+      low(rz(s0 + far, 0.085)), low{0.080, ZO + 0.40}}, mm(12))
+    cyl("weld", vec3(cx, cy, zn + 0.04 + lift * 1.6) + e * 0.086, vec3(cx, cy, ZO + 0.39 + lift * 1.6) + e * 0.086, mm(6), WELD)
 
     -- fasteners through both timber leaves and the plate
     local pull = ex * 0.9
@@ -302,6 +306,14 @@ for b = 0, bays - 1 do
 end
 roof_beams(0, nx, 0, ny)
 
+local function ceiling(x0, y0, z)               -- eight boards with open joints over one coffer
+  for k = 0, 1 do
+    local y = y0 + mm(3) + k * (M / 8)
+    local form = extrude(profile.polygon{{x0 + mm(3), y}, {x0 + M - mm(3), y}, {x0 + M - mm(3), y + M / 8 - mm(6)},
+      {x0 + mm(3), y + M / 8 - mm(6)}}, vec3(0, 0, z), vec3(0, 0, z + 0.03))
+    parts("ceiling board", pattern_linear(form, 4, vec3(0, M / 4, 0)), (k == 0) and BOARD_A or BOARD_B)
+  end
+end
 local function skylight(i, j) return (j == 3 or j == 4) and i % 2 == 1 end
 local holes = {}
 for i = 0, nx - 1 do
@@ -322,11 +334,7 @@ for i = 0, nx - 1 do
       box("skylight frame", c + 0.01, b - 0.01, top, c + 0.06, d + 0.01, top + 0.05, ALU)
       box("skylight glass", a - 0.01, b - 0.01, top + 0.012, c + 0.01, d + 0.01, top + 0.036, GLASS)
     else
-      for k = 0, 7 do
-        local y = y0 + mm(3) + k * (M / 8)
-        box("ceiling board", x0 + mm(3), y, z, x0 + M - mm(3), y + M / 8 - mm(6), z + 0.03,
-          (k % 2 == 0) and BOARD_A or BOARD_B)
-      end
+      ceiling(x0, y0, z)
     end
   end
 end
@@ -375,7 +383,7 @@ local function facade(a, b, out)                -- a, b: ends on the grid line, 
   for i = 0, n do
     local s = i * step
     slab_("mullion shoe", s - 0.02, s + 0.02, -0.06, 0.02, 0.12, 0.17, STEEL)
-    slab_("mullion", s - 0.028, s + 0.028, -0.12, 0.04, 0.17, soffit, (i % 2 == 0) and TA or TB)
+    slab_("mullion", s - 0.028, s + 0.028, -0.12, 0.04, 0.17, soffit, (i % 2 == 0) and VA or VB)
     slab_("pressure cap", s - 0.025, s + 0.025, 0.068, 0.085, 0.12, soffit, ALU)
   end
   local zs = {0.12, 2.45, 4.40, soffit}
@@ -418,8 +426,8 @@ local function table_(x0, len)
     cyl("lamp foot", vec3(x, yc, 0.75), vec3(x, yc, 0.765), 0.07, SHADE)
     cyl("lamp stem", vec3(x, yc, 0.765), vec3(x, yc, 1.12), mm(9), SHADE)
   end
-  box("lamp shade", x0 + 0.55, yc - 0.07, 1.12, x0 + len - 0.55, yc + 0.07, 1.155, SHADE)
-  box("lamp diffuser", x0 + 0.57, yc - 0.05, 1.108, x0 + len - 0.57, yc + 0.05, 1.12, LAMP)
+  box("lamp shade", x0 + 0.55, yc - 0.06, 1.12, x0 + len - 0.55, yc + 0.06, 1.14, "copper brass #b4935c")
+  box("lamp diffuser", x0 + 0.57, yc - 0.04, 1.108, x0 + len - 0.57, yc + 0.04, 1.12, LAMP)
   for _, dy in ipairs{-0.88, 0.88} do
     for k = 0, 2 do
       local y = yc + dy - 0.17 + k * 0.118
@@ -432,7 +440,7 @@ local function table_(x0, len)
   end
 end
 local tl = 4.8
-local x = 4.0
+local x = 5.6
 while x + tl < L - 2 do
   table_(x, tl)
   x = x + tl + 2.2
@@ -467,14 +475,17 @@ local function stack(cx, y0, y1)
       box("shelf board", math.min(xa, xb), y0 + 0.02, z, math.max(xa, xb), y1 - 0.02, z + 0.025, OAK)
       local y = y0 + 0.03
       while y < y1 - 0.10 do
-        local n = 3 + rnd(6)
+        local n = 5 + rnd(5)
         local col = BOOKS[1 + rnd(#BOOKS)]
         local w, h = 0.022 + rnd(4) * 0.008, 0.23 + rnd(8) * 0.012
-        for _ = 1, n do
-          if y + w > y1 - 0.03 then break end
+        n = math.min(n, math.floor((y1 - 0.03 - y) / w))
+        if n > 0 then
           local ba, bb = cx + sd * 0.05, cx + sd * (0.245 + rnd(3) * 0.008)
-          box("book", math.min(ba, bb), y, z + 0.025, math.max(ba, bb), y + w - mm(2), z + 0.025 + h - rnd(3) * 0.008, col)
-          y = y + w
+          local x0, x1 = math.min(ba, bb), math.max(ba, bb)
+          local form = extrude(profile.polygon{{x0, y}, {x1, y}, {x1, y + w - mm(2)}, {x0, y + w - mm(2)}},
+            vec3(0, 0, z + 0.025), vec3(0, 0, z + 0.025 + h - rnd(3) * 0.008))
+          parts("book", pattern_linear(form, n, vec3(0, w, 0)), col)
+          y = y + n * w
         end
         y = y + 0.01 + ((rnd(5) == 0) and 0.12 or 0)
       end
@@ -485,3 +496,37 @@ for i = 1, nx / 2 - 1 do
   stack(i * 2 * M, 0.45, 2.45)
   stack(i * 2 * M, W - 2.45, W - 0.45)
 end
+
+-- ---- walled reading garden: stone paving and a coursed limestone wall round the hall ----
+local G = 4.5                                   -- facade to garden wall
+box("garden paving", -G - 0.4, -G - 0.4, -0.55, L + G + 0.4, -0.5, -0.03, "render paving #aaa59b")
+box("garden paving", -G - 0.4, W + 0.5, -0.55, L + G + 0.4, W + G + 0.4, -0.03, "render paving #aaa59b")
+box("garden paving", -G - 0.4, -0.5, -0.55, -0.5, W + 0.5, -0.03, "render paving #aaa59b")
+box("garden paving", L + 0.5, -0.5, -0.55, L + G + 0.4, W + 0.5, -0.03, "render paving #aaa59b")
+local function stone_wall(a, b)
+  local run = (b - a):unit()
+  local side = UP:cross(run)
+  local len = (b - a):length()
+  local bl, bh, courses = 1.2, 0.3, 9
+  local function block(name, s0, s1, half, z0, z1, mat)
+    local p, q = a + run * s0 - side * half, a + run * s1 + side * half
+    box(name, math.min(p.x, q.x), math.min(p.y, q.y), z0, math.max(p.x, q.x), math.max(p.y, q.y), z1, mat)
+  end
+  for r = 0, courses - 1 do
+    local s, k = -((r % 2 == 1) and bl / 2 or 0), 0
+    while s < len do
+      local s0, s1 = math.max(s, 0), math.min(s + bl, len)
+      if s1 - s0 > 0.1 then
+        block("wall stone", s0, s1 - mm(8), 0.14, -0.03 + r * bh, -0.03 + (r + 1) * bh - mm(8),
+          ((k * 5 + r * 3) % 7 < 3) and "render wall #cbc3b2" or "render wall shade #bfb6a4")
+      end
+      s, k = s + bl, k + 1
+    end
+    block("wall bed", 0, len, 0.12, -0.03 + (r + 1) * bh - mm(8), -0.03 + (r + 1) * bh, "render mortar #8f887a")
+  end
+  block("wall coping", -0.05, len + 0.05, 0.18, -0.03 + courses * bh, 0.06 + courses * bh, "render coping #a9a294")
+end
+stone_wall(vec3(-G, -G, 0), vec3(L + G, -G, 0))
+stone_wall(vec3(-G, W + G, 0), vec3(L + G, W + G, 0))
+stone_wall(vec3(-G, -G + 0.2, 0), vec3(-G, W + G - 0.2, 0))
+stone_wall(vec3(L + G, -G + 0.2, 0), vec3(L + G, W + G - 0.2, 0))

@@ -1,4 +1,4 @@
-# post width=1600
+# post crop=280,95,280,95 width=1600
 size 2560x1440
 open timber_exploded.ddc
 quiet
