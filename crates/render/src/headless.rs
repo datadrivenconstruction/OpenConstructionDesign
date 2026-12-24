@@ -84,6 +84,8 @@ async fn run_async(
     quality: Quality,
     cascades: Option<u32>,
 ) -> Result<Report, String> {
+    #[cfg(test)]
+    let creating = crate::test_env::one_device_at_a_time();
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
         // validation layers of some drivers crash without a window
@@ -102,6 +104,8 @@ async fn run_async(
         .request_device(&wgpu::DeviceDescriptor::default())
         .await
         .map_err(|e| format!("no device: {e}"))?;
+    #[cfg(test)]
+    drop(creating);
     let color_format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let depth_format = wgpu::TextureFormat::Depth32Float;
     let tex = |format, usage| {
@@ -330,6 +334,8 @@ pub fn render_rgba(
 /// Runs `draw` on a device opened for it alone.
 fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::AdapterInfo) -> Result<T, String>) -> Result<T, String> {
     pollster::block_on(async {
+        #[cfg(test)]
+        let creating = crate::test_env::one_device_at_a_time();
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
             flags: wgpu::InstanceFlags::empty(),
@@ -347,6 +353,8 @@ fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::Adapte
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
             .map_err(|e| format!("no device: {e}"))?;
+        #[cfg(test)]
+        drop(creating);
         draw(&device, &queue, &adapter.get_info())
     })
 }
@@ -628,6 +636,8 @@ mod tests {
     impl Views {
         fn new(scene: &Scene, n: usize, size: (u32, u32)) -> Result<Views, String> {
             pollster::block_on(async {
+                #[cfg(test)]
+                let creating = crate::test_env::one_device_at_a_time();
                 let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
                     backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
                     flags: wgpu::InstanceFlags::empty(),
@@ -643,6 +653,8 @@ mod tests {
                     .request_device(&wgpu::DeviceDescriptor::default())
                     .await
                     .map_err(|e| format!("no device: {e}"))?;
+                #[cfg(test)]
+                drop(creating);
                 let tex = |format, usage| {
                     device.create_texture(&wgpu::TextureDescriptor {
                         label: None,
