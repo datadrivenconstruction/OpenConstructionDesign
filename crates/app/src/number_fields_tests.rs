@@ -224,3 +224,30 @@ fn a_stored_point_number_is_shown_so_that_it_reads_back() {
         });
     }
 }
+
+/// Enter on an untouched field: the text a parameter or the click bar prefills reads back as
+/// the stored number, also where a point groups thousands.
+#[test]
+fn a_prefilled_parameter_or_click_bar_number_reads_back_as_stored() {
+    use crate::click_edit::{shown as bar_text, to_si};
+    use crate::params_ui::shown;
+    use crate::schedule::extra::typed_value;
+    use ddc_model::{PVal, ParamType};
+    for l in [Lang::De, Lang::It, Lang::Es, Lang::Nl, Lang::Da, Lang::El, Lang::En, Lang::Ru, Lang::Fr] {
+        in_lang(l, || {
+            for x in [1.125, 22.125, -999.875, 0.125, 1.5, 12_345.0] {
+                let v = Some(PVal::Num(x));
+                for t in [ParamType::Number, ParamType::Area, ParamType::Volume] {
+                    let s = shown(&v, t, Units::Metric, false);
+                    let got = typed_value(t, &s, Units::Metric, ui_decimal_mark());
+                    assert_eq!(got, v, "{l:?} {t:?} {s:?}");
+                }
+                for kind in ["angle", "number"] {
+                    let s = bar_text(kind, &format!("{x}"), Units::Metric);
+                    let got = to_si(kind, &s, Units::Metric);
+                    assert_eq!(got, Ok(format!("{x}")), "{l:?} {kind} {s:?}");
+                }
+            }
+        });
+    }
+}

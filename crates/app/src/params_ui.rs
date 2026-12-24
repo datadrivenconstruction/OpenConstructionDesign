@@ -828,6 +828,8 @@ pub(crate) fn shown(
             (false, _) => crate::tr_str(ru, "sketch_edit.no").into(),
         },
         Some(PVal::Num(x)) if t == ParamType::Length => crate::units::edit_length(*x, u),
+        // the field reads a point as a thousands group in some languages
+        Some(p @ PVal::Num(_)) => crate::units::field_text(p.text()),
         Some(p) => p.text(),
     }
 }
