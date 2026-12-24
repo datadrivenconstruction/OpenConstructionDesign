@@ -65,11 +65,12 @@ pub(super) fn local(m: &Mb, back: &Tf) -> Mb {
     out
 }
 
-/// What a boolean is worked out from.
-pub(super) fn key<'a>(op: BoolOp, groups: impl Iterator<Item = &'a [Mb]> + Clone) -> u128 {
+/// What a boolean is worked out from, and by which routine (`of`): a group's subtraction keeps
+/// no `taken` or `work`, so a void's cut of the same bodies must not take its result.
+pub(super) fn key<'a>(of: &'static str, op: BoolOp, groups: impl Iterator<Item = &'a [Mb]> + Clone) -> u128 {
     let half = |salt: u64| {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (salt, std::mem::discriminant(&op), crate::csg2::LEGALIZE.with(|l| l.get())).hash(&mut h);
+        (salt, of, std::mem::discriminant(&op), crate::csg2::LEGALIZE.with(|l| l.get())).hash(&mut h);
         for g in groups.clone() {
             g.len().hash(&mut h);
             for m in g {

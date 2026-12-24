@@ -1851,7 +1851,7 @@ fn framed(body: &Mb, tf: &Tf, hits: &[&Mb]) -> (u128, Mb, Vec<Mb>) {
     let back = tf.back();
     let body = [memo::local(body, &back)];
     let tools: Vec<Mb> = hits.iter().map(|m| memo::local(m, &back)).collect();
-    let k = memo::key(crate::csg::BoolOp::Subtract, [&body[..], &tools[..]].into_iter());
+    let k = memo::key("cut", crate::csg::BoolOp::Subtract, [&body[..], &tools[..]].into_iter());
     let [body] = body;
     (k, body, tools)
 }
@@ -1953,7 +1953,7 @@ fn joined(op: crate::csg::BoolOp, each: &[Vec<(Mb, Tf)>], name: &str) -> Result<
         }
         go_on(name)?;
         crate::cancel::charge(parts.iter().flatten().map(|m| m.tris.len()).sum());
-        let made = memo::get(memo::key(op, parts.iter().map(|p| &p[..])), || {
+        let made = memo::get(memo::key("join", op, parts.iter().map(|p| &p[..])), || {
             if c.len() > 1 {
                 memo::count_one();
             }
