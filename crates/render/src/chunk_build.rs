@@ -234,6 +234,16 @@ struct Shared {
 
 /// Build time of one frame where there are no threads: half of a 60 Hz frame stays for drawing.
 const INLINE_FRAME: web_time::Duration = web_time::Duration::from_millis(8);
+/// Pieces left to build from which frames are drafts.
+const DRAFT_PENDING: usize = 8;
+
+/// Whether this frame is a draft: a model is still arriving and building runs on the drawing
+/// thread, so every full frame is time the build waits for. It starts with a long queue only (an
+/// edit rebuilds a piece or two and must not blink) and lasts until the queue is empty.
+pub(crate) fn draft_frame(was: bool, inline: bool, pending: usize) -> bool {
+    inline && pending > 0 && (was || pending >= DRAFT_PENDING)
+}
+
 /// Longest build time of one frame, for a view whose frames are slow (a software rasteriser).
 const INLINE_MAX: web_time::Duration = web_time::Duration::from_millis(250);
 
@@ -309,6 +319,11 @@ impl Workers {
     #[cfg(test)]
     pub(crate) fn inline() -> Self {
         Self { shared: Arc::default(), alive: 0, threads: vec![] }
+    }
+
+    /// No threads (the browser): a task runs inside `push`.
+    pub fn is_inline(&self) -> bool {
+        self.alive == 0
     }
 
     /// Tasks in flight at once with threads.
@@ -554,6 +569,15 @@ mod tests {
         assert!(!w.has_room(2, since, INLINE_MAX, false), "the next piece would not fit");
         w.shared.last_us.store(0, Ordering::Relaxed);
         assert!(!w.has_room(1, since, INLINE_MAX, true), "built data waits for its upload");
+    }
+
+    #[test]
+    fn drafts_start_with_a_long_queue_and_end_with_an_empty_one() {
+        assert!(!draft_frame(false, true, DRAFT_PENDING - 1), "an edit does not blink");
+        assert!(draft_frame(false, true, DRAFT_PENDING));
+        assert!(draft_frame(true, true, 1), "no full frame before the last piece");
+        assert!(!draft_frame(true, true, 0), "the finished model draws everything");
+        assert!(!draft_frame(false, false, 500), "threads build beside the frame");
     }
 
     #[test]

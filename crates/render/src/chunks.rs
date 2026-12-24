@@ -1296,6 +1296,8 @@ pub struct Chunks {
     jobs: usize,
     /// Start and build time of the last pump that left work pending.
     busy: Option<(web_time::Instant, web_time::Duration)>,
+    /// The last pump left so much to build that its frame is a draft (`chunk_build::draft_frame`).
+    pub(crate) draft: bool,
     workers: Option<Workers>,
     residency: Residency,
     motion: Motion,
@@ -1349,6 +1351,7 @@ impl Default for Chunks {
             ready: VecDeque::new(),
             jobs: 0,
             busy: None,
+            draft: false,
             workers: None,
             residency: Residency::new(cfg.gpu_budget),
             motion: Motion::default(),
@@ -2572,6 +2575,8 @@ impl Chunks {
         let pending = self.jobs + self.ready.len() + deferred;
         self.frame.pending = pending;
         self.busy = (pending > 0).then(|| (since, since.elapsed()));
+        let inline = self.workers.as_ref().is_some_and(|w| w.is_inline());
+        self.draft = crate::chunk_build::draft_frame(self.draft, inline, pending);
         self.frame.denied = self.denied.len();
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;

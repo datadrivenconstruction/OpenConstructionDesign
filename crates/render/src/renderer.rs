@@ -2576,10 +2576,20 @@ impl Renderer {
         // the window size, not the scaled one: a scale step must not change the level of detail
         self.chunks.cull(vp, full, eye, hiz_now);
         self.chunks.pump(device, queue);
+        // a draft leaves out edges, outlines, shadows and occlusion; the frame that empties the
+        // queue draws everything
+        let draft = self.chunks.draft;
+        if draft {
+            fx.edges = false;
+            u.fx[0] = 0.0;
+            u.fx[1] = 0.0;
+            u.params[3] = 0.0;
+            self.shadow = false;
+        }
         // while a large model is moving — no corner occlusion and no shadow recomputation
         let lean = self.chunks.is_big() && self.chunks.moving();
-        let ssao = u.params[2] > 0.5 && !lean;
-        if lean {
+        let ssao = u.params[2] > 0.5 && !lean && !draft;
+        if lean || draft {
             u.params[2] = 0.0;
         }
         self.sort_glass(queue, eye);
