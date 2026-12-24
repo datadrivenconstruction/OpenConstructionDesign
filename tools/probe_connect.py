@@ -1,13 +1,20 @@
-"""Adds timings and counts around connect_members to one source tree, and times the H01/H11 tests
-on v2.1.0 and on this branch in turns (probe branch only, never to be merged)."""
+"""Adds timings and counts around connect_members to one source tree, and times one tower test
+on v2.1.0, this tree and the repair in turns (probe branch only, never to be merged)."""
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
 import time
 
 V210 = "cc89bfbf6"
-REPAIR = "93892346"
+REPAIR = "49bfd71f"
+LABEL = "H11"
+TEST = "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"
+# the job ends at 120 min, checkout and setup come first
+BUDGET = 100 * 60
 
 
 def sub(root, path, old, new):
@@ -104,20 +111,52 @@ def table(label, out):
     return rows
 
 
+def build(tree, name, say):
+    """Builds the test binary of one tree in the shared target directory and keeps a copy."""
+    began = time.time()
+    p = subprocess.run(["cargo", "test", "-p", "ddc-app", "--locked", "--test", "app_ai_b", "--no-run",
+                        "--message-format=json"], cwd=tree, stdout=subprocess.PIPE)
+    exe = None
+    for line in p.stdout.splitlines():
+        m = json.loads(line) if line.startswith(b"{") else {}
+        if m.get("reason") == "compiler-artifact" and m.get("target", {}).get("name") == "app_ai_b":
+            exe = m.get("executable") or exe
+        if m.get("reason") == "compiler-message" and m["message"].get("level") == "error":
+            say(m["message"].get("rendered", "")[:2000])
+    say(f"PROBE built {name} exit {p.returncode} in {time.time() - began:.0f} s")
+    if p.returncode or not exe:
+        return None
+    keep = os.path.abspath(f"../probe-exe-{name}" + os.path.splitext(exe)[1])
+    shutil.copy2(exe, keep)
+    return keep
+
+
+def timed(exe, tree, say, log, left):
+    """Runs the test until the line after connect_members that reports the write, then ends it."""
+    app = os.path.abspath(os.path.join(tree, "crates", "app"))
+    p = subprocess.Popen([exe, "--nocapture", "--exact", TEST], cwd=app,
+                         env=dict(os.environ, CARGO_MANIFEST_DIR=app),
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    stop = threading.Timer(max(left, 60), p.kill)
+    stop.start()
+    out, connected = [], False
+    for raw in iter(p.stdout.readline, b""):
+        out.append(raw)
+        log.write(raw)
+        connected = connected or b"PROBE connect_members" in raw
+        if connected and b"apply timing: write" in raw:
+            p.kill()
+            break
+    p.wait()
+    stop.cancel()
+    log.flush()
+    return b"".join(out)
+
+
 def run():
-    subprocess.run(["git", "fetch", "origin", V210], check=False)
-    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-base", V210], check=True)
-    patch("../probe-base")
-    subprocess.run(["git", "fetch", "origin", "fix/red211-conn-rows"], check=False)
-    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-fix", REPAIR], check=True)
-    patch("../probe-fix")
-    patch(".")
-    sides = [("v2.1.0", "../probe-base", dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target"))),
-             ("cand7", ".", dict(os.environ)),
-             ("repair", "../probe-fix", dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target-fix")))]
-    base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast", "--test", "app_ai_b"]
-    tests = [("H11", "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"),
-             ("H01", "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle")]
+    start = time.time()
+    # one target directory for the three trees: the dependencies build once
+    os.environ.setdefault("CARGO_TARGET_DIR", os.path.abspath("target"))
     log = open("check.log", "ab")
 
     def say(text):
@@ -125,25 +164,35 @@ def run():
         log.write((text + "\n").encode())
         log.flush()
 
-    for name, cwd, env in sides:
-        rc = subprocess.run(base + ["--no-run"], cwd=cwd, env=env).returncode
-        say(f"PROBE built {name} exit {rc}")
-    tables = []
-    for round_ in (1, 2):
-        for label, test in tests:
-            for name, cwd, env in sides:
-                began = time.time()
-                p = subprocess.run(base + ["--", "--nocapture", "--exact", test], cwd=cwd, env=env,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-                log.write(p.stdout)
-                say(f"PROBE run {label} {round_} {name} exit {p.returncode} total {time.time() - began:.0f} s")
-                for line in re.findall(rb"PROBE (?:connect|phase|sync|settle|fp|add_steel)[^\r\n]*", p.stdout):
-                    say(f"PROBE {label} {round_} {name} | " + line.decode(errors="replace")[6:300])
-                for row in table(f"{label} {round_} {name}", p.stdout):
-                    tables.append("PROBE table " + row)
-                    say(tables[-1])
-    for row in tables:
-        say(row)
+    def left():
+        return BUDGET - (time.time() - start)
+
+    subprocess.run(["git", "fetch", "origin", V210, "fix/red211-conn-rows"], check=False)
+    exes, run_s = {}, 600
+    for name, tree, rev in [("v2.1.0", "../probe-base", V210), ("cand7", ".", None), ("repair", "../probe-fix", REPAIR),
+                            ("v2.1.0-again", "../probe-base", V210)]:
+        again = name.endswith("-again")
+        need = run_s * 1.3 if again else run_s + 900
+        if left() < need:
+            say(f"PROBE skipped {name}: {left():.0f} s left, {need:.0f} s wanted")
+            continue
+        if not again:
+            if rev:
+                subprocess.run(["git", "worktree", "add", "-f", "--detach", tree, rev], check=True)
+            patch(tree)
+            exes[name] = build(tree, name, say)
+        exe = exes.get("v2.1.0" if again else name)
+        if not exe:
+            continue
+        say(f"PROBE start {LABEL} {name} at {time.time() - start:.0f} s")
+        began = time.time()
+        out = timed(exe, tree, say, log, left())
+        run_s = time.time() - began
+        say(f"PROBE end {LABEL} {name} after {run_s:.0f} s")
+        for line in re.findall(rb"PROBE (?:connect|phase|sync|settle|fp|add_steel)[^\r\n]*", out):
+            say(f"PROBE {LABEL} {name} | " + line.decode(errors="replace")[6:300])
+        for row in table(f"{LABEL} {name}", out):
+            say("PROBE table " + row)
     return 1
 
 
