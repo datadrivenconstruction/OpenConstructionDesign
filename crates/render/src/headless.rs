@@ -2724,6 +2724,85 @@ mod tests {
         assert!(rough(&waves) > 2 * rough(&flat) + 6_000, "ripples show: {} against {}", rough(&waves), rough(&flat));
     }
 
+    /// Waves seen nearly flat send some rays down: they must come back up to the sky, not show
+    /// the meadow as green blots in the water. And the waves near the eye stay small.
+    #[test]
+    fn rippled_water_shows_sky_in_small_waves() {
+        let s = Scene::new(vec![quad_mesh(5, 25, [[-60.0, -60.0, 0.0], [60.0, -60.0, 0.0], [60.0, 60.0, 0.0], [-60.0, 60.0, 0.0]])]);
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        v.tweak = |u| u.with_water(1.0);
+        let cam = |pitch: f32| OrbitCamera { target: Vec3::ZERO, yaw: -std::f32::consts::FRAC_PI_2, pitch, distance: 14.0, scene_radius: 85.0, ..Default::default() };
+        let low = v.frame(std::slice::from_ref(&cam(0.09))).remove(0);
+        let green = (150..256usize)
+            .flat_map(|y| (0..256usize).map(move |x| (y * 256 + x) * 4))
+            .filter(|&i| i32::from(low[i + 1]) > i32::from(low[i + 2]) + 6)
+            .count();
+        assert!(green < 40, "{green} pixels of water show the ground");
+
+        let near = v.frame(std::slice::from_ref(&cam(0.2))).remove(0);
+        // how alike two pixels 8 apart along a row are: high for broad blots, near none for ripples
+        let (mut same, mut all) = (0.0_f64, 0.0_f64);
+        for y in 140..190usize {
+            let row: Vec<f64> = (40..216).map(|x| f64::from(near[(y * 256 + x) * 4 + 1])).collect();
+            let mean = row.iter().sum::<f64>() / row.len() as f64;
+            same += row.windows(9).map(|w| (w[0] - mean) * (w[8] - mean)).sum::<f64>() / (row.len() - 8) as f64;
+            all += row.iter().map(|l| (l - mean) * (l - mean)).sum::<f64>() / row.len() as f64;
+        }
+        assert!(all > 0.0 && same / all < 0.3, "broad soft blots: {}", same / all);
+    }
+
+    /// Looking towards a low sun, rippled water carries its glint.
+    #[test]
+    fn rippled_water_glints_towards_the_sun() {
+        let s = Scene::new(vec![quad_mesh(5, 25, [[-60.0, -60.0, 0.0], [60.0, -60.0, 0.0], [60.0, 60.0, 0.0], [-60.0, 60.0, 0.0]])]);
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        // the eye looks along +y, pitched down 0.3; the sun stands ahead at the same height
+        v.tweak = |u| u.with_water(1.0).with_sun_dir(Vec3::new(0.0, 0.3_f32.cos(), 0.3_f32.sin()));
+        let cam = OrbitCamera { target: Vec3::ZERO, yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.3, distance: 14.0, scene_radius: 85.0, ..Default::default() };
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let mean = |x0: usize| {
+            let sum: i64 = (108..148usize).flat_map(|y| (x0..x0 + 40).map(move |x| (y * 256 + x) * 4)).map(|i| i64::from(px[i])).sum();
+            sum / 1600
+        };
+        assert!(mean(108) > mean(8) + 20, "glint ahead: {} against {} aside", mean(108), mean(8));
+    }
+
+    /// The mist lies on the ground and on the horizon behind the model, not only on the model.
+    #[test]
+    fn mist_reaches_the_ground_behind_the_model_and_lies_low() {
+        let s = Scene::new(vec![quad_mesh(5, 0, [[-3.0, 0.0, 0.0], [3.0, 0.0, 0.0], [3.0, 0.0, 6.0], [-3.0, 0.0, 6.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 3.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.05, distance: 24.0, scene_radius: 8.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        // two samples: only the HDR path paints the sky and the meadow behind the model
+        v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(2, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let clear = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_air(1.0, 0.5, 1.5);
+        let mist = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let change = |x: usize, y: usize| (0..3).map(|k| (i32::from(mist[(y * 256 + x) * 4 + k]) - i32::from(clear[(y * 256 + x) * 4 + k])).abs()).sum::<i32>();
+        let vp = cam.view_proj(1.0);
+        let wall = |z: f32| {
+            let c = vp * Vec3::new(0.0, 0.0, z).extend(1.0);
+            change(((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize)
+        };
+        // the open ground beside the wall, below the horizon
+        assert!(change(12, 170) > 12, "ground behind the model: {}", change(12, 170));
+        assert!(wall(0.3) > 2 * wall(5.5) && wall(0.3) > 18, "foot {} top {}", wall(0.3), wall(5.5));
+    }
+
     /// Ground mist greys the foot of a tall wall and leaves its top nearly alone.
     #[test]
     fn mist_is_thick_at_the_ground_and_thins_with_height() {

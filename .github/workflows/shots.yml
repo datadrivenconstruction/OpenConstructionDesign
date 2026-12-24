@@ -55,6 +55,8 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
+  # a panic in a shot names who called
+  RUST_BACKTRACE: "1"
 
 jobs:
   probe:
