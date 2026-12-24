@@ -110,7 +110,9 @@ impl Win {
     /// The centre of a text painted inside the start card.
     fn on_card_text(&self, text: &str) -> Option<Pos2> {
         let card = self.card();
-        self.painted(text).into_iter().find(|c| card.contains(*c))
+        // Arabic is painted shaped and in visual order
+        let shown = ddc_ui::rtl::display_for(text, self.a.sh.cat.lang.is_rtl());
+        self.painted(&shown).into_iter().find(|c| card.contains(*c))
     }
 
     /// Clicks the card drawn by itself over `area`; returns the commands it asked for.
@@ -280,6 +282,43 @@ fn the_view_rows_stand_below_the_start_button_only_on_an_empty_model() {
     w.idle();
     let (button, scale) = order(&w, "empty.props_model.action");
     assert!(scale < button.top(), "with a wall: the row at {scale} is below {button:?}");
+}
+
+#[test]
+fn the_start_card_reads_from_the_right_in_arabic() {
+    for (lang, rtl) in [(ddc_ui::Lang::En, false), (ddc_ui::Lang::Ar, true)] {
+        let mut w = Win::new((1280.0, 800.0));
+        w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+        w.idle();
+        let x = |key: &str| {
+            let text = w.a.sh.cat.t(key);
+            w.on_card_text(&text).unwrap_or_else(|| panic!("{lang:?}: no {text:?} on the card")).x
+        };
+        let order = [x("start.new"), x("start.open"), x("welcome.import")];
+        assert!(order.windows(2).all(|p| (p[0] > p[1]) == rtl), "{lang:?} tiles: {order:?}");
+        let links = (x("welcome.tutorial"), x("welcome.wall"));
+        assert_eq!(links.0 > links.1, rtl, "{lang:?} links: {links:?}");
+        let title = w.on_card_text(crate::brand::PRODUCT).expect("the title").x;
+        assert_eq!(title > w.card().center().x, rtl, "{lang:?}: title at {title}");
+    }
+}
+
+#[test]
+fn the_search_hint_is_never_clipped_at_1024() {
+    let mut w = Win::new((1024.0, 768.0));
+    w.idle();
+    let full = w.a.sh.cat.t("app.search");
+    let starts = full.split(' ').next().unwrap_or_default().to_string();
+    let found = w.shapes.iter().find_map(|s| match s {
+        egui::Shape::Text(t) if t.galley.text().starts_with(&starts) && t.pos.y < 40.0 => {
+            Some(t.galley.text().to_string())
+        }
+        _ => None,
+    });
+    let found = found.expect("the hint is painted");
+    assert!(found == full || found.ends_with('\u{2026}'), "cut inside: {found:?}");
+    let kept = found.trim_end_matches('\u{2026}');
+    assert!(found == full || full[kept.len()..].starts_with(' '), "cut inside a word: {found:?}");
 }
 
 /// Every button of the start card is on top in the real window and takes its click.
