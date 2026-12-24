@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI एजेंट ने दर्ज किया: {list}। इन मानों की पुष्टि करें या अपने मान दर्ज करें।",
  "materials.mat.confirm_agent": "एजेंट के मानों की पुष्टि करें",
  "materials.run_values_agent": "इन परिणामों के कुछ सामग्री मान AI एजेंट ने दर्ज किए हैं और उनकी पुष्टि नहीं हुई है।",
- "materials.run_values_unsourced": "इन परिणामों के कुछ सामग्री मान बिना स्रोत के हैं।"
+ "materials.run_values_unsourced": "इन परिणामों के कुछ सामग्री मान बिना स्रोत के हैं।",
+ "materials.mat.value_catalogue": "{value} (प्रोग्राम की संरचना-सूची से)"
 }

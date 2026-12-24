@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI এজেন্ট লিখেছে: {list}। এই মানগুলো নিশ্চিত করুন বা নিজের মান লিখুন।",
  "materials.mat.confirm_agent": "এজেন্টের মান নিশ্চিত করুন",
  "materials.run_values_agent": "এই ফলাফলের কিছু উপাদান-মান AI এজেন্ট লিখেছে এবং নিশ্চিত করা হয়নি।",
- "materials.run_values_unsourced": "এই ফলাফলের কিছু উপাদান-মানের উৎস নেই।"
+ "materials.run_values_unsourced": "এই ফলাফলের কিছু উপাদান-মানের উৎস নেই।",
+ "materials.mat.value_catalogue": "{value} (প্রোগ্রামের গঠন-ক্যাটালগ থেকে)"
 }

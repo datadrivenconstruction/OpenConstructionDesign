@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Az MI-ügynök megadta: {list}. Erősítse meg ezeket az értékeket, vagy adja meg a sajátjait.",
  "materials.mat.confirm_agent": "Az ügynök értékeinek megerősítése",
  "materials.run_values_agent": "Az eredmények egyes anyagértékeit az MI-ügynök adta meg, és nincsenek megerősítve.",
- "materials.run_values_unsourced": "Az eredmények egyes anyagértékei forrás nélküliek."
+ "materials.run_values_unsourced": "Az eredmények egyes anyagértékei forrás nélküliek.",
+ "materials.mat.value_catalogue": "{value} (a program rétegrend-katalógusából)"
 }

@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "YZ aracısı şunları girdi: {list}. Bu değerleri doğrulayın veya kendi değerlerinizi girin.",
  "materials.mat.confirm_agent": "Aracının değerlerini doğrula",
  "materials.run_values_agent": "Bu sonuçlardaki bazı malzeme değerlerini YZ aracısı girdi ve doğrulanmadı.",
- "materials.run_values_unsourced": "Bu sonuçlardaki bazı malzeme değerleri kaynaksız."
+ "materials.run_values_unsourced": "Bu sonuçlardaki bazı malzeme değerleri kaynaksız.",
+ "materials.mat.value_catalogue": "{value} (programın katman kataloğundan)"
 }

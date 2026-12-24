@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "L'agent IA a saisi : {list}. Confirmez ces valeurs ou saisissez les vôtres.",
  "materials.mat.confirm_agent": "Confirmer les valeurs de l'agent",
  "materials.run_values_agent": "Certaines valeurs de matériau de ces résultats ont été saisies par l'agent IA et ne sont pas confirmées.",
- "materials.run_values_unsourced": "Certaines valeurs de matériau de ces résultats sont sans source."
+ "materials.run_values_unsourced": "Certaines valeurs de matériau de ces résultats sont sans source.",
+ "materials.mat.value_catalogue": "{value} (du catalogue de compositions du programme)"
 }

@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "ตัวแทน AI กรอก: {list} โปรดยืนยันค่าเหล่านี้หรือกรอกค่าของคุณเอง",
  "materials.mat.confirm_agent": "ยืนยันค่าของตัวแทน",
  "materials.run_values_agent": "ค่าวัสดุบางค่าในผลลัพธ์นี้ตัวแทน AI เป็นผู้กรอกและยังไม่ได้ยืนยัน",
- "materials.run_values_unsourced": "ค่าวัสดุบางค่าในผลลัพธ์นี้ไม่มีแหล่งที่มา"
+ "materials.run_values_unsourced": "ค่าวัสดุบางค่าในผลลัพธ์นี้ไม่มีแหล่งที่มา",
+ "materials.mat.value_catalogue": "{value} (จากแค็ตตาล็อกชั้นโครงสร้างของโปรแกรม)"
 }

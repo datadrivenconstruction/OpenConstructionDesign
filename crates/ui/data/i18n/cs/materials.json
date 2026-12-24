@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Agent AI zadal: {list}. Potvrďte tyto hodnoty, nebo zadejte vlastní.",
  "materials.mat.confirm_agent": "Potvrdit hodnoty agenta",
  "materials.run_values_agent": "Některé hodnoty materiálů v těchto výsledcích zadal agent AI a nejsou potvrzené.",
- "materials.run_values_unsourced": "Některé hodnoty materiálů v těchto výsledcích jsou bez zdroje."
+ "materials.run_values_unsourced": "Některé hodnoty materiálů v těchto výsledcích jsou bez zdroje.",
+ "materials.mat.value_catalogue": "{value} (z katalogu skladeb programu)"
 }

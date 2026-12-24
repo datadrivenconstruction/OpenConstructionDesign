@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "The AI agent entered: {list}. Confirm these values or enter your own.",
  "materials.mat.confirm_agent": "Confirm the agent's values",
  "materials.run_values_agent": "Some material values of these results were entered by the AI agent and are not confirmed.",
- "materials.run_values_unsourced": "Some material values of these results are without source."
+ "materials.run_values_unsourced": "Some material values of these results are without source.",
+ "materials.mat.value_catalogue": "{value} (from the program's build-up catalogue)"
 }
