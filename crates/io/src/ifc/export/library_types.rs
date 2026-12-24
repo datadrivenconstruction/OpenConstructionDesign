@@ -44,7 +44,7 @@ pub(super) fn component_types(
     model: &Model,
     out: &mut BTreeMap<i64, comp_types::Members>,
 ) -> Result<(), String> {
-    let Some(name) = LONE.with(|l| l.borrow().clone()) else { return Ok(()) };
+    let Some(name) = LONE.with(|l| l.borrow().clone()).filter(|_| false) else { return Ok(()) };
     for (fid, _) in model.families().map_err(|e| e.to_string())? {
         let fam = model.family(fid).map_err(|e| e.to_string())?;
         for (ty, _) in model.comp_types(fid).map_err(|e| e.to_string())?.into_iter().filter(|t| t.1 == name) {
