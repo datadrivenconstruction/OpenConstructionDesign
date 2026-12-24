@@ -88,6 +88,7 @@ pub(super) fn keys_before(cx: &CompileCx<'_>, sy: &mut Sync) -> Result<(), PlanE
     if !sy.prev.recs.values().any(lacks) {
         return Ok(());
     }
+    let (t, lacking) = (std::time::Instant::now(), sy.prev.recs.values().filter(|r| lacks(r)).count());
     let m = &cx.ed.model;
     let linked: HashMap<(i64, String), i64> =
         m.mep_port_links(None)?.into_iter().filter_map(|l| l.system.map(|s| ((l.comp, l.connector), s))).collect();
@@ -112,6 +113,8 @@ pub(super) fn keys_before(cx: &CompileCx<'_>, sy: &mut Sync) -> Result<(), PlanE
         let ((_, key), _) = what_of(&sy.storeys, Some(&ports), SysRef::Id(s.system), name, &s);
         r.what = r.what.map(|w| (w.0, key));
     }
+    let left = sy.prev.recs.values().filter(|r| lacks(r)).count();
+    eprintln!("PROBE keys: lacking {lacking}, still none {left}, {:.3} s", t.elapsed().as_secs_f64());
     Ok(())
 }
 
@@ -440,6 +443,7 @@ pub(super) fn sync(
     let mut res = part.write(cx, out);
     if res.is_err() && !(over.is_empty() && pinned.is_empty()) {
         // refused in place: deleted and built anew
+        eprintln!("PROBE refused in place {what}: over {} pinned {} {}", over.len(), pinned.len(), res.as_ref().err().map_or("", |e| e.0.as_str()));
         for (j, _, r) in over.drain(..).chain(pinned.drain(..)) {
             drop_run(cx, out, &r)?;
             made.push(j);
