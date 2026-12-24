@@ -483,6 +483,10 @@ pub(crate) fn with_test_lang<R>(ru: bool, f: impl FnOnce() -> R) -> R {
 
 /// A catalog string by key in the current language; `{name}` in it comes from `args`.
 pub fn tr(key: &str, args: &[(&str, &str)]) -> String {
+    #[cfg(test)]
+    if let Some(l) = LOCALE_HERE.with(std::cell::Cell::get) {
+        return tr_in(l, key, args);
+    }
     if ui_lang_now() {
         tr_lang(true, key, args)
     } else {
