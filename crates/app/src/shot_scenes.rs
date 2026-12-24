@@ -66,6 +66,34 @@ fn assembly_half(ed: &mut Editor) -> Result<(), String> {
 }
 
 /// Seeded model text in the run language, from the same catalog as the app demo seed.
+/// Two asymmetric family doors on three walls: as placed, hand flipped, side flipped.
+fn door_flip(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::Swing;
+    const HANDLE: &str = "ddcf 4\nfamily Handle door\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-450mm, -20mm, 450mm, 20mm) z(10mm, Height)\nextrude Handle rect(250mm, 20mm, 400mm, 110mm) z(1000mm, 1100mm)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\ntype \"Standard\"\n";
+    const SLIDING: &str = "ddcf 4\nfamily Sliding leaf\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-450mm, 20mm, 50mm, 60mm) z(10mm, Height)\nextrude Grip rect(-20mm, 60mm, 20mm, 120mm) z(800mm, 1300mm)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\ntype \"Standard\"\n";
+    let e = |x: ddc_model::Error| x.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let wt = m.add_wall_type("W100", &[LayerSpec { material: "Concrete".into(), thickness: 0.1 }]).map_err(e)?;
+    let mut types = vec![];
+    for def in [HANDLE, SLIDING] {
+        let f = m.load_family(def).map_err(e)?;
+        types.push(m.comp_types(f).map_err(e)?[0].0);
+    }
+    let flips = [Swing::default(), Swing { side: false, hinge: true }, Swing { side: true, hinge: false }];
+    for (row, swing) in flips.into_iter().enumerate() {
+        let y = -3.0 * row as f64;
+        let wall = m
+            .add_wall(&WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 2.4, wall_type: wt, offset0: None })
+            .map_err(e)?;
+        for (k, ctype) in types.iter().enumerate() {
+            let (o, _) = m.add_opening_component(wall, *ctype, 1.2 + 2.4 * k as f64, Swing::default()).map_err(e)?;
+            m.set_opening_swing(o, swing).map_err(e)?;
+        }
+    }
+    ed.reload().map_err(e)
+}
+
 fn t(key: &str) -> String {
     crate::tr(key, &[])
 }
@@ -1134,6 +1162,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         }
         "street" => street(ed)?,
         "wall_finish" => wall_finish(ed)?,
+        "door_flip" => door_flip(ed)?,
         "welds" => welds(ed)?,
         "hosted_rails" => hosted_rails(ed, false)?,
         "hosted_rails_edited" => hosted_rails(ed, true)?,
