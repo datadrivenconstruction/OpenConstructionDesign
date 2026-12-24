@@ -8,7 +8,7 @@ use serde_json::{json, Value as J};
 
 const NOTE: &str = "over the size limit: ask for less or read on from next";
 /// Fields that are shortened only when nothing else can give way.
-const KEPT: [&str; 12] = [
+const KEPT: [&str; 13] = [
     "untrusted",
     "set",
     "total",
@@ -21,6 +21,8 @@ const KEPT: [&str; 12] = [
     "why",
     "brief_check",
     "cols",
+    // a total missing from a cut table would read as none
+    "counts",
 ];
 /// Arrays a reply pages: what is cut from them is read again from the cursor.
 const PAGED: [&str; 2] = ["rows", "hits"];
@@ -376,6 +378,22 @@ mod tests {
             assert_eq!(v["warnings"][0], "2 meshes were not converted", "{v}");
             assert_eq!(v["critic"], "check the stair", "{v}");
             assert_eq!(v["untrusted"], "data");
+        }
+    }
+
+    #[test]
+    fn the_element_counts_stay_whole_beside_long_lists() {
+        let long = json!(vec!["a warning of some length"; 12]);
+        let mut v = json!({"counts": {"doors": 200, "grids": 9, "levels": 10, "roofs": 1, "rooms": 207,
+            "shafts": 19, "slabs": 10, "stairs": 9, "walls": 612, "windows": 144}});
+        for i in 0..12 {
+            v[format!("list{i}")] = long.clone();
+        }
+        let counts = v["counts"].clone();
+        for max in [700, 1000, 1500] {
+            assert_eq!(read(&v.to_string(), max)["counts"], counts, "{max}");
+            let nested = json!({"project": v.clone(), "ms": 5}).to_string();
+            assert_eq!(read(&nested, max)["project"]["counts"], counts, "{max}");
         }
     }
 
