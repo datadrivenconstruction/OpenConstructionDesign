@@ -354,22 +354,26 @@ pub(super) fn keep_open_links(pl: &mut Plan) {
             p.key == ddc_model::OPEN_JOINT && matches!(&p.value, PVal::Text(v) if v.split(',').any(|x| x == word))
         })
     };
-    let mut linked: Vec<(usize, u8)> = vec![];
+    let mut linked: HashMap<usize, Vec<(u8, String)>> = HashMap::new();
     for l in &pl.mep_links {
         if let (PEnd::Run { run: a, end: x }, PEnd::Run { run: b, end: y }) = (&l.a, &l.b) {
             if is_open(pl, a, *x) && is_open(pl, b, *y) {
-                linked.extend([(*a, *x), (*b, *y)]);
+                // named by its two ends: the same in every file that states it
+                let mut ends = [(a, x), (b, y)].map(|(run, end)| format!("{}/{end}", pl.elems[open[run]].guid));
+                ends.sort_unstable();
+                let pair = format!("{:016x}", ddc_model::fnv1a(ends.join("|").as_bytes()));
+                linked.entry(*a).or_default().push((*x, pair.clone()));
+                linked.entry(*b).or_default().push((*y, pair));
             }
         }
     }
-    for (run, end) in linked {
-        let word = ddc_model::OPEN_LINKED[usize::from(end)];
-        for p in &mut pl.elems[open[&run]].props {
+    // words an earlier export wrote give way to what the ports of this file say
+    for (run, i) in open {
+        let mut links = linked.remove(&run).unwrap_or_default();
+        links.sort_unstable();
+        for p in &mut pl.elems[i].props {
             if let (true, PVal::Text(v)) = (p.key == ddc_model::OPEN_JOINT, &mut p.value) {
-                if !v.split(',').any(|x| x == word) {
-                    v.push(',');
-                    v.push_str(word);
-                }
+                *v = ddc_model::with_open_links(v, &links);
             }
         }
     }

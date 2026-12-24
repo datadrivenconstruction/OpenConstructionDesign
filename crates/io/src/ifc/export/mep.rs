@@ -729,55 +729,63 @@ pub(super) fn finish(
             );
         }
     }
-    for ends in open_links(model)? {
-        let ports: Vec<u32> = ends.iter().filter_map(|a| st.ports.get(a).copied()).collect();
-        for w in ports.windows(2) {
+    for (a, b) in open_links(model)? {
+        if let (Some(&a), Some(&b)) = (st.ports.get(&a), st.ports.get(&b)) {
             k += 1;
-            c.rel("IFCRELCONNECTSPORTS", "mep-conn", k, &[r(w[0]), r(w[1]), s(NONE)]);
+            c.rel("IFCRELCONNECTSPORTS", "mep-conn", k, &[r(a), r(b), s(NONE)]);
         }
     }
     Ok(())
 }
 
-/// Run ends of one system that meet with no fitting and whose ports an imported file connects.
-fn open_links(model: &Model) -> Result<Vec<Vec<(i64, u8)>>, String> {
-    const NEAR: f64 = 1e-3;
+/// A run and its end: 0 start, 1 end.
+type RunEnd = (i64, u8);
+
+/// Pairs of run ends an imported file connects with no fitting between them, as it states them.
+/// An end whose partner is gone or was moved away is in no pair.
+fn open_links(model: &Model) -> Result<Vec<(RunEnd, RunEnd)>, String> {
+    // the reader takes a port up to 5 cm from the end it is at
+    const MEET: f64 = 0.1;
     let e = |x: rusqlite::Error| x.to_string();
     let mut st = model
         .sql()
-        .prepare("SELECT ref, CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND key=?1 ORDER BY ref")
+        .prepare("SELECT r.id, CAST(p.value AS TEXT) FROM mep_run r JOIN prop p ON p.ref=r.id AND p.kind='mep_run' AND p.key=?1 ORDER BY r.id")
         .map_err(e)?;
     let rows: Vec<(i64, String)> = st
         .query_map([ddc_model::OPEN_JOINT], |r| Ok((r.get(0)?, r.get(1)?)))
         .and_then(Iterator::collect)
         .map_err(e)?;
-    let mut groups: Vec<(i64, (f64, f64, f64), Vec<(i64, u8)>)> = vec![];
-    // groups by the rounded x of their point, so that a large file is not compared pair by pair
-    let mut near: BTreeMap<i64, Vec<usize>> = BTreeMap::new();
-    for (run, words) in rows {
-        let on = ddc_model::OPEN_LINKED.map(|w| words.split(',').any(|x| x == w));
-        if on == [false; 2] {
+    let mut pairs: BTreeMap<&str, Vec<(RunEnd, (f64, f64, f64))>> = BTreeMap::new();
+    for (run, words) in &rows {
+        let mut links = ddc_model::open_links(words).peekable();
+        if links.peek().is_none() {
             continue;
         }
-        let spec = model.mep_run(run).map_err(|x| x.to_string())?;
-        for end in (0..2u8).filter(|i| on[usize::from(*i)]) {
-            let p = if end == 0 { spec.points[0] } else { *spec.points.last().expect("points") };
-            let cell = (p.0 / NEAR).floor() as i64;
-            let same = (cell - 1..=cell + 1).filter_map(|x| near.get(&x)).flatten().copied().find(|g| {
-                let (sys, q, _) = &groups[*g];
-                let d2 = (p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2);
-                *sys == spec.system && d2 <= NEAR * NEAR
+        let spec = model.mep_run(*run).map_err(|x| x.to_string())?;
+        let (Some(first), Some(last)) = (spec.points.first(), spec.points.last()) else { continue };
+        for (end, pair) in links {
+            pairs.entry(pair).or_default().push(((*run, end), if end == 0 { *first } else { *last }));
+        }
+    }
+    let mut out = vec![];
+    for ends in pairs.values() {
+        // copies of the runs carry the same pair: each end goes with the only other one at its place
+        let partner = |i: usize| {
+            let p = ends[i].1;
+            let mut near = (0..ends.len()).filter(|&j| {
+                let q = ends[j].1;
+                j != i && (p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2) <= MEET * MEET
             });
-            match same {
-                Some(g) => groups[g].2.push((run, end)),
-                None => {
-                    near.entry(cell).or_default().push(groups.len());
-                    groups.push((spec.system, p, vec![(run, end)]));
-                }
+            near.next().filter(|_| near.next().is_none())
+        };
+        for (i, a) in ends.iter().enumerate() {
+            if let Some(j) = partner(i).filter(|&j| i < j && partner(j) == Some(i)) {
+                out.push((a.0, ends[j].0));
             }
         }
     }
-    Ok(groups.into_iter().map(|g| g.2).filter(|g| g.len() > 1).collect())
+    out.sort_unstable();
+    Ok(out)
 }
 
 /// Electrical circuits as IfcDistributionCircuit: grouped panel and devices, serving the building.

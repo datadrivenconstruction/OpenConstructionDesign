@@ -38,9 +38,33 @@ fn p3(p: V3) -> (f64, f64, f64) {
 /// present on every run of such a joint, empty where only another run ends on its side.
 pub const OPEN_JOINT: &str = "DDC_Mep.OpenJoint";
 
-/// Words of [`OPEN_JOINT`] beside "start" and "end": the port at the start and at the end of the
-/// run is connected to the port it meets, as the imported file states.
-pub const OPEN_LINKED: [&str; 2] = ["port0", "port1"];
+/// Words of [`OPEN_JOINT`] beside "start" and "end": `port0:<pair>` at the start and `port1:<pair>`
+/// at the end of the run; the two ends an imported file connects carry the same `<pair>`.
+const OPEN_LINKED: [&str; 2] = ["port0:", "port1:"];
+
+/// The end (0 start, 1 end) and the pair that `word` of [`OPEN_JOINT`] names.
+fn open_link(word: &str) -> Option<(u8, &str)> {
+    (0u8..2).find_map(|end| Some((end, word.strip_prefix(OPEN_LINKED[usize::from(end)])?)))
+}
+
+/// Connections the words of [`OPEN_JOINT`] state: the end of the run and the pair it is in.
+pub fn open_links(words: &str) -> impl Iterator<Item = (u8, &str)> {
+    words.split(',').filter_map(open_link)
+}
+
+/// `words` with exactly these connections.
+pub fn with_open_links(words: &str, links: &[(u8, String)]) -> String {
+    let kept = words.split(',').filter(|w| !w.is_empty() && open_link(w).is_none()).map(str::to_string);
+    let stated = links.iter().map(|(end, pair)| format!("{}{pair}", OPEN_LINKED[usize::from(*end)]));
+    kept.chain(stated).collect::<Vec<_>>().join(",")
+}
+
+/// `words` of a run whose end `gone` went to another run.
+pub(crate) fn without_open_end(words: &str, gone: u8) -> String {
+    let name = ["start", "end"][usize::from(gone)];
+    let stays = |w: &&str| !w.is_empty() && *w != name && open_link(w).is_none_or(|l| l.0 != gone);
+    words.split(',').filter(stays).collect::<Vec<_>>().join(",")
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunSpec {

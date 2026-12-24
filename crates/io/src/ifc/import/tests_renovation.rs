@@ -304,6 +304,92 @@ fn segments_that_meet_without_a_fitting_are_not_cut_back() {
     assert_eq!(m.mep_network(None).unwrap().fittings.len(), 1);
 }
 
+/// The run ends a file connects port to port, by GlobalId and end.
+fn stated_pairs(text: &str) -> Vec<[String; 2]> {
+    let p = plan_bytes(text.as_bytes()).unwrap();
+    let name = |e: &mep_links::PEnd| {
+        let mep_links::PEnd::Run { run, end } = e else { panic!("not a run end") };
+        let of = p.elems.iter().find(|x| x.kind == "mep_run" && x.index == *run).unwrap();
+        format!("{}/{end}", of.guid)
+    };
+    let mut out: Vec<[String; 2]> = p
+        .mep_links
+        .iter()
+        .map(|l| {
+            let mut ends = [name(&l.a), name(&l.b)];
+            ends.sort();
+            ends
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn two_stated_pairs_that_meet_at_one_point_stay_two_pairs() {
+    let circle = "IFCCIRCLEPROFILEDEF(.AREA.,$,#21,0.016)";
+    let mut body = String::from(
+        "#33=IFCCARTESIANPOINT((0.,0.,2.5));\n#34=IFCAXIS2PLACEMENT3D(#33,#31,#32);\n\
+#35=IFCCARTESIANPOINT((3.,0.,2.5));\n#36=IFCAXIS2PLACEMENT3D(#35,#31,#32);\n\
+#37=IFCAXIS2PLACEMENT3D(#35,#32,#31);\n#38=IFCDIRECTION((0.,-1.,0.));\n#39=IFCAXIS2PLACEMENT3D(#35,#38,#31);\n\
+#40=IFCAXIS2PLACEMENT3D(#35,$,$);\n#41=IFCLOCALPLACEMENT($,#40);\n\
+#64=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000R01',$,$,$,(#50,#51,#52,#53),#13);\n\
+#65=IFCRELCONNECTSPORTS('0000000000000000000C01',$,$,$,#54,#56,$);\n\
+#66=IFCRELCONNECTSPORTS('0000000000000000000C02',$,$,$,#55,#57,$);\n",
+    );
+    // west, east, north and south of the point: west is connected to north, east to south
+    for (i, (placed, depth)) in [("#34", 3.0), ("#36", 2.0), ("#37", 2.0), ("#39", 2.0)].into_iter().enumerate() {
+        let (seg, port, nest, ext) = (50 + i, 54 + i, 58 + i, 70 + 10 * i as u32);
+        body += &extrusion(ext, circle, depth, placed);
+        body += &format!(
+            "#{seg}=IFCPIPESEGMENT('0000000000000000000P1{i}',$,'Pipe {i}',$,$,#12,#{},$,.RIGIDSEGMENT.);\n\
+#{port}=IFCDISTRIBUTIONPORT('0000000000000000000D1{i}',$,'Port',$,$,#41,$,.NOTDEFINED.,.PIPE.,$);\n\
+#{nest}=IFCRELNESTS('0000000000000000000N1{i}',$,$,$,#{seg},(#{port}));\n",
+            ext + 3
+        );
+    }
+    let text = file(&body);
+    let stated = stated_pairs(&text);
+    assert_eq!(stated.len(), 2, "{stated:?}");
+    let open = |text: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        m
+    };
+    let first = export(&open(&text));
+    assert_eq!(stated_pairs(&first), stated);
+    let mut m = open(&first);
+    assert_eq!(stated_pairs(&export(&m)), stated, "second round trip");
+
+    // a part of a split takes the connection of its end along
+    let runs: Vec<i64> = m.mep_runs(None).unwrap();
+    let west = *runs.iter().find(|r| m.mep_run(**r).unwrap().points.iter().any(|p| p.0 < 0.5)).unwrap();
+    m.split_line("mep_run", west, (1.5, 0.0)).unwrap();
+    let own = |text: &str| stated_pairs(text).into_iter().filter(|p| stated.contains(p)).count();
+    let cut = export(&m);
+    assert!(own(&cut) >= 1, "the pair that was not touched");
+    assert_eq!(count_ends_at_point(&cut), 2, "two connections at the point as before");
+    m.undo().unwrap();
+
+    // a partner that is gone leaves no connection, least of all one to another pipe
+    m.delete_mep_run(west).unwrap();
+    let left = stated_pairs(&export(&m));
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!(stated.contains(&left[0]), "{left:?}");
+}
+
+/// Connections of run ends 3 m along x, where the pipes of the test meet.
+fn count_ends_at_point(text: &str) -> usize {
+    let p = plan_bytes(text.as_bytes()).unwrap();
+    let at = |e: &mep_links::PEnd| {
+        let mep_links::PEnd::Run { run, end } = e else { return false };
+        let pts = &p.meps[*run].spec.points;
+        let q = if *end == 0 { pts[0] } else { pts[pts.len() - 1] };
+        (q.0 - 3.0).abs() < 1e-3 && q.1.abs() < 1e-3
+    };
+    p.mep_links.iter().filter(|l| at(&l.a) && at(&l.b)).count()
+}
+
 #[test]
 fn the_report_names_what_the_import_changed() {
     let body = format!(
