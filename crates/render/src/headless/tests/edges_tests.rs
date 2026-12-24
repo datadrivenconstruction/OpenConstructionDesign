@@ -256,18 +256,19 @@ fn probe_edge_short() {
     let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
     let mut cam = OrbitCamera::default();
     cam.fit(&s.bounds.unwrap(), 2.0);
-    let pixel = 2.0 * cam.distance * (cam.fov_y * 0.5).tan() / 128.0;
-    let variants: [(&str, bool, f32); 6] =
-        [("base", false, 0.0), ("soft", true, 0.0), ("drop1.0", true, 1.0), ("drop8", true, 8.0), ("drop_all", true, 1e9), ("exact", true, 0.0)];
-    let mut ms = [f64::MAX; 6];
+    // (name, edges on, software shader, smallest instanced element that keeps its edges, px)
+    let variants: [(&str, bool, bool, f32); 8] = [("base", false, false, 0.0), ("exact", true, false, 0.0), ("exact2", true, false, 2.0), ("exact4", true, false, 4.0), ("exact8", true, false, 8.0), ("exact_noinst", true, false, 1e9), ("soft", true, true, 0.0), ("soft_noinst", true, true, 1e9)];
+    let mut ms = [f64::MAX; 8];
     eprintln!("PROBE short: {} meshes, {} instanced groups with {} placements", s.meshes.len(), s.instanced.len(), s.instanced.iter().map(|g| g.inst.len()).sum::<usize>());
     let mut pics: Vec<Vec<u8>> = vec![];
+    let strong = |a: &[u8], b: &[u8]| a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| (0..3).any(|c| x[c].abs_diff(y[c]) > 8)).count();
     for round in 0..3 {
-        for (n, (name, lines, k)) in variants.iter().enumerate() {
-            std::env::set_var("DDC_PROBE_MINLEN", (k * pixel).to_string());
+        for (n, (name, lines, soft, t_px)) in variants.iter().enumerate() {
+            use std::sync::atomic::Ordering::Relaxed;
+            crate::chunks::PROBE_INSTPX.store(t_px.to_bits(), Relaxed);
             let mut v = Views::new(&s, 1, (256, 128)).expect("adapter");
             v.r.redraw_at_rest = true;
-            v.r.soft_lines = *name != "exact";
+            v.r.soft_lines = *soft;
             v.fx = Some(fx(*lines, *lines));
             v.frame(std::slice::from_ref(&cam));
             let mut p = v.frame(std::slice::from_ref(&cam)).remove(0);
@@ -275,23 +276,18 @@ fn probe_edge_short() {
             for _ in 0..4 {
                 p = v.frame(std::slice::from_ref(&cam)).remove(0);
             }
-            crate::chunks::PROBE_PRIMS.store(0, std::sync::atomic::Ordering::Relaxed);
-            v.frame(std::slice::from_ref(&cam));
+            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 250.0);
             if round == 0 {
-                use std::sync::atomic::Ordering::Relaxed;
-                eprintln!("PROBE short {name}: {} edge lines drawn in a frame, {} grid lines", crate::chunks::PROBE_PRIMS.load(Relaxed), crate::chunks::PROBE_GRID.load(Relaxed));
-            }
-            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 200.0);
-            if round == 0 {
+                crate::chunks::PROBE_PRIMS.store(0, Relaxed);
+                v.frame(std::slice::from_ref(&cam));
                 std::fs::write(out.join(format!("synth_{name}.rgba")), &p).unwrap();
                 pics.push(p.clone());
-                let left: usize = s.meshes.iter().map(|m| crate::feature_edges::compute(m, crate::feature_edges::CREASE_COS).len()).sum();
-                let off = |i: usize| pics.get(i).map_or(0, |q| changed(q, &p));
-                eprintln!("PROBE short {name}: {left} edges, {} px from base, {} px from soft", off(0), if n > 1 { off(1) } else { 0 });
+                let reference = pics.get(1).unwrap_or(&p);
+                eprintln!("PROBE short {name}: {} edge lines drawn, {} px from base, {} px from exact ({} by more than 8 levels)", crate::chunks::PROBE_PRIMS.load(Relaxed), changed(&pics[0], &p), if n > 0 { changed(reference, &p) } else { 0 }, if n > 0 { strong(reference, &p) } else { 0 });
                 assert!(n != 1 || changed(&pics[0], &p) > 100, "blank frames");
             }
             eprintln!("PROBE time round {round} {name}: {:.0} ms", ms[n]);
         }
     }
-    std::env::remove_var("DDC_PROBE_MINLEN");
+    crate::chunks::PROBE_INSTPX.store(0, std::sync::atomic::Ordering::Relaxed);
 }

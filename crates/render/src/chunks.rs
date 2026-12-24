@@ -2272,7 +2272,7 @@ impl Chunks {
                                 visible.push(Draw {
                                     chunk: i,
                                     level: p.gpu[l].clone(),
-                                    edges: edges && l == 0,
+                                    edges: edges && l == 0 && { let t = f32::from_bits(PROBE_INSTPX.load(std::sync::atomic::Ordering::Relaxed)); t == 0.0 || perf::px_per_m_near(&vp, &c.bounds, eye, pxf) * p.diag >= t },
                                     prepass,
                                     dist,
                                 });
@@ -3391,3 +3391,5 @@ mod crease_tests {
 
 pub static PROBE_PRIMS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 pub static PROBE_GRID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub static PROBE_INSTPX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
