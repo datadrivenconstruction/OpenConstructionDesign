@@ -108,7 +108,7 @@ fn a_family_sheet_has_views_parts_holes_tolerances_and_the_chain() {
         "B H7",
         "+0.021",
         "Gap = A - B = 20",
-        "Worst case: +0.05/-0.071",
+        "Worst case: +0.05 / -0.071",
         "Statistical",
         "Ra 3.2",
     ] {

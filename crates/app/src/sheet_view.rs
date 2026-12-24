@@ -1361,6 +1361,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         return;
     }
     let press = ui.input(|i| i.pointer.press_origin());
+    // the left button pans in the classic scheme only; Space + left and the middle one in all
+    let left_pans = crate::nav_scheme::current() == crate::nav_scheme::Scheme::Classic;
     if resp.drag_started_by(egui::PointerButton::Primary) {
         st.pan = false;
         let p = press
@@ -1389,7 +1391,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                     let took = !key_pan && plan_of(def).is_some_and(|_| {
                         st.ann.press(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift)
                     });
-                    st.pan = !took;
+                    st.pan = left_pans && !took;
                 }
             }
         } else if let Some(kind) = hit(p) {
@@ -1402,7 +1404,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 items: st.sel.clone(),
             });
         } else {
-            st.pan = true;
+            st.pan = left_pans;
         }
     }
     st.guides.clear();
