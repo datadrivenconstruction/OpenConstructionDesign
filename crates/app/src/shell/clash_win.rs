@@ -1749,9 +1749,9 @@ pub fn clash_html(
 /// window open and the path check started.
 pub(crate) fn motion_demo(app: &mut EditorApp) -> Result<(), String> {
     use ddc_model::{CompHost, CompSpec, LayerSpec, WallSpec};
-    const DOOR: &str = "ddcf 4\nfamily Swing door\ncategory door\nhost wall\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\nextrude Cut void rect(0, -200mm, 900mm, 200mm) z(0, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n";
-    const PANEL: &str = "ddcf 4\nfamily Panel\nextrude Panel rect(0, 0, 900mm, 40mm) z(0, 2000mm)\njoint Pull slide moves(Panel) dir(x) range(0, 700mm)\n";
-    const POST: &str = "family Post\nextrude Post circle(0, 0, 40mm) z(0, 2000mm)\n";
+    const DOOR: &str = "ddcf 4\nfamily Swing door\ncategory door\nhost wall\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\nextrude Cut void rect(0, -200mm, 900mm, 200mm) z(0, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\ntype \"Standard\"\n";
+    const PANEL: &str = "ddcf 4\nfamily Panel\nextrude Panel rect(0, 0, 900mm, 40mm) z(0, 2000mm)\njoint Pull slide moves(Panel) dir(x) range(0, 700mm)\ntype \"Standard\"\n";
+    const POST: &str = "family Post\nextrude Post circle(0, 0, 40mm) z(0, 2000mm)\ntype \"Standard\"\n";
     let e = |x: ddc_model::Error| x.to_string();
     let level = app.ed.level;
     let m = &mut app.ed.model;
@@ -1976,6 +1976,7 @@ mod tests {
 family Flap
 extrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)
 joint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)
+type \"Standard\"
 ";
 
     #[test]
@@ -1991,7 +1992,8 @@ joint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)
             .expect("pipe x wall pair in the demo scene");
         let run = it.a.1;
         let before = a.ed.model.mep_run(run).unwrap().points;
-        a.clash_fix(&mut w, &pair_of(&it), Fix::Up);
+        // down: over the wall the jog would run into the floor above
+        a.clash_fix(&mut w, &pair_of(&it), Fix::Down);
         assert_ne!(a.ed.model.mep_run(run).unwrap().points, before, "{}", w.msg);
         a.ed.undo();
         assert_eq!(a.ed.model.mep_run(run).unwrap().points, before);
