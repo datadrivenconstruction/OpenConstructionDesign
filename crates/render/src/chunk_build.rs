@@ -311,6 +311,11 @@ impl Workers {
         Self { shared: Arc::default(), alive: 0, threads: vec![] }
     }
 
+    /// No threads (the browser): a task runs inside `push`.
+    pub fn is_inline(&self) -> bool {
+        self.alive == 0
+    }
+
     /// Tasks in flight at once with threads.
     pub fn max_jobs(&self) -> usize {
         self.alive * 2 + 2
