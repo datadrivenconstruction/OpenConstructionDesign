@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use ddc_gen::project::dc::{DcLink, DcRun, DcUnit, GDc, Kind, Net};
-use ddc_model::{MemberShape, MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef, SystemKind};
+use ddc_model::{CompHost, MemberShape, MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef, SystemKind};
 
 use super::*;
 use crate::ai::plan::{compile_one, PlanOp};
@@ -892,7 +892,7 @@ fn a_shifted_layout_keeps_the_runs_between_two_connectors_of_a_project_without_k
     let stored = load(&ed.model, "P1").unwrap();
     let ids = |t: &str| -> Vec<i64> { stored.recs.values().filter(|r| r.table == t).map(|r| r.id).collect() };
     let comps: Vec<i64> =
-        ids("comp").into_iter().filter(|c| ed.model.component(*c).unwrap().host.is_none()).collect();
+        ids("comp").into_iter().filter(|c| ed.model.component(*c).unwrap().host == CompHost::None).collect();
     let ports: Vec<P3> =
         ed.model.component_ports(None).unwrap().into_iter().filter(|p| comps.contains(&p.comp)).map(|p| p.at).collect();
     let on = |e: &P3| ports.iter().any(|p| (p.0 - e.0).abs() + (p.1 - e.1).abs() + (p.2 - e.2).abs() < 0.005);
