@@ -127,6 +127,9 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
             _ => {}
         }
     }
+    let said_back: Vec<String> = tool_results(&p).iter().map(|r| r.0.chars().take(400).collect()).collect();
+    let line = format!("PROBE {file} sizes: {}; replies {:?}\n", model_sizes(&s, &ed), said_back.get(4));
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
     assert!(refused.is_empty(), "{refused:?}");
     let results = tool_results(&p);
     assert_eq!(results.len(), 5, "{results:?}");
