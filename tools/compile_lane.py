@@ -21,6 +21,9 @@ CHECKS = (
     ("tests", BASE + ["--workspace", "--tests"]),
     ("tests with generator, link, mock-erp", BASE + ["--workspace", "--tests", "--features", FEATURES]),
     ("browser build (wasm32)", BASE + ["-p", "ddc-web-editor", "--target", "wasm32-unknown-unknown"]),
+    # each alone: with ddc-app named beside ddc-cli the features unify and the headless app is never built
+    ("headless ddc-cli (link)", BASE + ["-p", "ddc-cli", "--features", "link", "--tests"]),
+    ("headless ddc-app (no gui, no link)", BASE + ["-p", "ddc-app", "--no-default-features", "--lib"]),
 )
 ERROR = re.compile(r"^(error|[^ \n]+:\d+:\d+: error)", re.M)
 FIRST = 15

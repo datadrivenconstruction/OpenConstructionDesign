@@ -76,6 +76,17 @@ class Lane(unittest.TestCase):
             self.assertEqual(compile_lane.windows_only(["x/a.rs", "Cargo.lock", "b.md"], [r"^Cargo\.lock$"]),
                              ["x/a.rs", "Cargo.lock"])
 
+    def test_a_red_headless_build_alone_makes_the_branch_red(self):
+        cli = next(cmd for name, cmd in compile_lane.CHECKS if name == "headless ddc-cli (link)")
+        self.assertNotIn("ddc-app", cli)
+
+        def run(cmd):
+            return (101, "error: headless") if cmd == cli else Fake()(cmd)
+
+        printed = []
+        self.assertEqual(compile_lane.main(["m", "a"], run=run, out=printed.append), 1)
+        self.assertIn("a: ERROR", printed)
+
     def test_the_named_features_exist(self):
         for item in compile_lane.FEATURES.split(","):
             crate, feature = item.split("/")
