@@ -2418,6 +2418,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     pl.meps.push(m);
                     run_ent.insert(id, n);
                     link(&mut pl, "mep_run", n, id, guid_of(id));
+                    if let (Some(ends), Some(e)) = (kv.get("OpenJoint"), pl.elems.last_mut()) {
+                        e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends.clone()), unit: String::new() });
+                    }
                 }
                 Err(why) => pl.report.skip(ty, why),
             }

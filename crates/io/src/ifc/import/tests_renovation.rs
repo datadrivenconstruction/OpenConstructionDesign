@@ -4,7 +4,9 @@
 //! everything the import changed.
 
 use super::*;
-use ddc_model::{ElemPhase, LayerSpec, Model, RoomSpec, ViewPrim, ViewRef, ViewportDef, WallSpec};
+use ddc_model::{
+    ElemPhase, LayerSpec, Model, PhaseFilter, RoomSpec, ViewKey, ViewPhase, ViewPrim, ViewRef, ViewportDef, WallSpec,
+};
 
 const HEAD: &str = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('x'),'2;1');\nFILE_NAME('t.ifc','2026-01-01T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
 #1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n\
@@ -169,7 +171,10 @@ fn footings_carry_their_status_and_other_kinds_are_named() {
 
 #[test]
 fn a_printed_plan_draws_demolished_walls_dashed() {
-    let (m, level, w) = renovated();
+    let (mut m, level, w) = renovated();
+    // past its own phase a demolished wall is gone from the plan
+    let phase = m.phases().unwrap()[1].id;
+    m.set_view_phase(ViewKey::Plan(level), ViewPhase { phase, filter: PhaseFilter::Off }).unwrap();
     let v = ViewportDef {
         sheet: 0,
         view: ViewRef::Plan { level, cut: 1.2 },

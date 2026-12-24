@@ -376,13 +376,16 @@ pub(super) fn runs(
         };
         let num = |v: f64| label(&format!("{v:?}"));
         let sec = spec.section;
-        pset(
-            c,
-            "mep-pset",
-            id,
-            "DDC_MepRun",
-            ent,
-            vec![
+        // an end left open: without it the next import joins it with an elbow
+        let open: Option<String> = model
+            .sql()
+            .query_row(
+                "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                (id, ddc_model::OPEN_JOINT),
+                |r| r.get(0),
+            )
+            .ok();
+        let mut fields = vec![
                 ("System", label(&sys.name)),
                 ("SystemKind", label(sys.kind.name())),
                 ("Domain", label(sec.domain.name())),
@@ -408,8 +411,11 @@ pub(super) fn runs(
                     "Caps",
                     label(&format!("{} {}", spec.caps.0 as u8, spec.caps.1 as u8)),
                 ),
-            ],
-        );
+        ];
+        if let Some(ends) = &open {
+            fields.push(("OpenJoint", label(ends)));
+        }
+        pset(c, "mep-pset", id, "DDC_MepRun", ent, fields);
         let length: f64 = spec
             .points
             .windows(2)
