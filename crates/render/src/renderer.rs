@@ -1131,7 +1131,7 @@ impl MainSet {
                 none,
             ),
             mp(
-                ("vs_line_soft", Some("fs_line_soft")),
+                if std::env::var_os("DDC_PROBE_SLIM").is_some() { ("vs_line_slim", Some("fs_line_slim")) } else { ("vs_line_soft", Some("fs_line_soft")) },
                 true,
                 wgpu::PrimitiveTopology::LineList,
                 blend,
@@ -1317,7 +1317,13 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{body}").into()),
             })
         };
-        let shader = module("ddc-mesh", include_str!("mesh.wgsl"));
+        let mut mesh_src = include_str!("mesh.wgsl").to_string() + include_str!("probe_slim.wgsl");
+        for pair in std::env::var("DDC_PROBE").unwrap_or_default().split("@@").filter(|p| !p.is_empty()) {
+            let (a, b) = pair.split_once("=>").unwrap();
+            assert_eq!(mesh_src.matches(a).count(), 1, "probe anchor {a}");
+            mesh_src = mesh_src.replace(a, b);
+        }
+        let shader = module("ddc-mesh", &mesh_src);
         let post = module("ddc-post", include_str!("post.wgsl"));
         let frag = wgpu::ShaderStages::FRAGMENT;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
@@ -2839,7 +2845,7 @@ impl Renderer {
         pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         work.lines = if grid { self.chunks.draw_grid(&mut pass) } else { 0 };
         if soft {
-            if q != Quality::Off {
+            if q != Quality::Off && std::env::var_os("DDC_PROBE_NOGROUND").is_none() {
                 pass.set_pipeline(&pipes.ground);
                 pass.draw(0..6, 0..1);
             }
@@ -2848,7 +2854,7 @@ impl Renderer {
         work.lines += self.chunks.draw_lines(&mut pass, fx.edges, false);
         self.points.draw(&mut pass, key.samples, key.format());
         // after the lines, which hide it by their depth
-        if q != Quality::Off && !soft {
+        if q != Quality::Off && !soft && std::env::var_os("DDC_PROBE_NOGROUND").is_none() {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }

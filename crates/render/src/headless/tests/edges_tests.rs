@@ -247,3 +247,89 @@ fn software_lines_match_the_exact_ones() {
         }
     }
 }
+
+/// Probe, never merged: pictures of the grazing view and what the software lines cost in parts.
+#[test]
+fn probe_edge_parts() {
+    let out = std::path::PathBuf::from(std::env::var_os("DDC_PROBE_OUT").expect("DDC_PROBE_OUT"));
+    std::fs::create_dir_all(&out).unwrap();
+    let quad = |element, p: [[f32; 3]; 4]| SceneMesh { element, tag: 0, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+    let slabs = (0..24).map(|k| {
+        let (x, y) = ((k % 4) as f32 * 4.0 - 8.0, (k / 4) as f32 * 8.0 - 8.0);
+        quad(k + 1, [[x, y, 0.], [x + 4., y, 0.], [x + 4., y + 8., 0.], [x, y + 8., 0.]])
+    });
+    let grazing = Scene::new(slabs.collect());
+    let low = OrbitCamera { target: Vec3::new(0., 8., 0.), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.02, distance: 17.0, ..Default::default() };
+    let env = |k: &str, on: bool| if on { std::env::set_var(k, "1") } else { std::env::remove_var(k) };
+    let pictures: [(&str, bool, bool, bool, &str); 8] = [
+        ("bare", false, false, false, ""),
+        ("exact", true, false, false, ""),
+        ("soft", true, true, false, ""),
+        ("exact_noground", true, false, true, ""),
+        ("soft_noground", true, true, true, ""),
+        ("soft_nohide", true, true, false, "(want < d && i.clip.z >= d)=>false"),
+        ("soft_nolift", true, true, false, "LINE_LIFT: f32 = 1.25;=>LINE_LIFT: f32 = 1.0;"),
+        ("soft_noshortcut", true, true, false, "!(id == i.elem && z >= d)=>true"),
+    ];
+    let mut kept: Vec<(&str, Vec<u8>)> = vec![];
+    for (name, lines, soft, noground, patch) in pictures {
+        std::env::set_var("DDC_PROBE", patch);
+        env("DDC_PROBE_NOGROUND", noground);
+        let mut v = Views::new(&grazing, 1, (640, 400)).expect("adapter");
+        v.r.redraw_at_rest = true;
+        v.r.soft_lines = soft;
+        v.fx = Some(fx(lines, lines));
+        v.frame(std::slice::from_ref(&low));
+        let p = v.frame(std::slice::from_ref(&low)).remove(0);
+        std::fs::write(out.join(format!("{name}.rgba")), &p).unwrap();
+        let against = |n: &str| kept.iter().find(|k| k.0 == n).map_or(0, |k| changed(&k.1, &p));
+        eprintln!("PROBE grazing {name}: from bare {}, from exact {}, from exact_noground {}", against("bare"), against("exact"), against("exact_noground"));
+        kept.push((name, p));
+    }
+    env("DDC_PROBE_NOGROUND", false);
+
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let variants: [(&str, bool, bool, bool, &str); 9] = [
+        ("base", false, false, false, ""),
+        ("soft", true, true, false, ""),
+        ("soft_slim", true, true, true, ""),
+        ("vertex_culled", true, true, false, "o.clip.z = o.clip.z * LINE_LIFT;=>o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0);"),
+        ("fragment_nothing", true, true, false, "let z = i.clip.z / LINE_LIFT;=>if (i.clip.x >= 0.0) { return vec4<f32>(0.0); } let z = i.clip.z / LINE_LIFT;"),
+        ("no_loop", true, true, false, "let want = line_depth(i, z, px);=>let want = z + d;"),
+        ("no_ink", true, true, false, "return line_ink(i, px_m);=>return vec4<f32>(0.0, 0.0, 0.0, 0.6);"),
+        ("slim_no_loop", true, true, true, "let want = line_depth(i, z, px);=>let want = z + d;"),
+        ("exact", true, false, false, ""),
+    ];
+    let mut ms = [f64::MAX; 9];
+    let mut first = vec![];
+    for round in 0..3 {
+        for (n, (name, lines, soft, slim, patch)) in variants.iter().enumerate() {
+            std::env::set_var("DDC_PROBE", patch);
+            env("DDC_PROBE_SLIM", *slim);
+            let mut v = Views::new(&s, 1, (256, 128)).expect("adapter");
+            v.r.redraw_at_rest = true;
+            v.r.soft_lines = *soft;
+            v.fx = Some(fx(*lines, *lines));
+            v.frame(std::slice::from_ref(&cam));
+            let mut p = v.frame(std::slice::from_ref(&cam)).remove(0);
+            let t = Instant::now();
+            for _ in 0..4 {
+                p = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            ms[n] = ms[n].min(t.elapsed().as_secs_f64() * 250.0);
+            if round == 0 {
+                if *name == "soft" {
+                    first = p.clone();
+                }
+                if *name == "soft_slim" {
+                    eprintln!("PROBE slim differs from soft in {} px", changed(&first, &p));
+                }
+            }
+            eprintln!("PROBE time round {round} {name}: {:.0} ms", ms[n]);
+        }
+    }
+    env("DDC_PROBE_SLIM", false);
+    std::env::remove_var("DDC_PROBE");
+}

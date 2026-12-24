@@ -646,8 +646,7 @@ fn vs_line_soft(v: VIn) -> VOut {
     return o;
 }
 
-@fragment
-fn fs_line_soft(i: VOut) -> @location(0) vec4<f32> {
+fn fs_line_soft_body(i: VOut) -> @location(0) vec4<f32> {
     // derivatives before any branch: the early returns below are not uniform
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
     let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
@@ -669,6 +668,11 @@ fn fs_line_soft(i: VOut) -> @location(0) vec4<f32> {
         }
     }
     return line_ink(i, px_m);
+}
+
+@fragment
+fn fs_line_soft(i: VOut) -> @location(0) vec4<f32> {
+    return fs_line_soft_body(i);
 }
 
 // Ghost pass: only the faces of ghost categories, before everything else and without depth, so
