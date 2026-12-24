@@ -29,5 +29,13 @@
  "versions.why.no_file": "Tallennettua tiedostoa ei vielä ole: versiot säilytetään ensimmäisestä tallennuksesta alkaen",
  "versions.why.opened_read_only": "Projekti on avattu vain luku -tilassa",
  "versions.why.read_only": "Kansio {folder} on vain luettavissa: versioita ei voi säilyttää siellä. Tallenna projekti kansioon, johon voit kirjoittaa",
- "versions.why.unsaved": "Tallenna tai hylkää muutokset ensin"
+ "versions.why.unsaved": "Tallenna tai hylkää muutokset ensin",
+ "versions.hint.keep_named": "Säilytä tallennettu projekti nimettynä versiona; harvennus ei koskaan poista sitä",
+ "versions.hint.named": "{name}, tekijä {author}: {message}. Rastita vertaillaksesi",
+ "versions.keep_named": "Säilytä nimetty versio",
+ "versions.message_hint": "Mitä muuttui (valinnainen)",
+ "versions.name_failed": "Nimettyä versiota ei säilytetty: {e}",
+ "versions.name_hint": "Version nimi",
+ "versions.named": "Versio ”{name}” säilytetty",
+ "versions.why.no_name": "Kirjoita ensin nimi"
 }

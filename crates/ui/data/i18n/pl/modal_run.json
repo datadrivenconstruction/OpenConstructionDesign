@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Buduje model obliczeniowy z budynku, bierze masę z gęstości prętów, płyt i stałych przypadków obciążeń, wyznacza pierwsze postacie drgań własnych i zapisuje obliczenia. Postacie drgań widać potem w oknie Wartości projektowe i w 3D.",
+ "modal.err.no_mass": "Konstrukcja nie ma masy: podaj gęstość materiałów prętów.",
+ "cmd.str.modal_run": "Uruchom analizę modalną",
+ "modal.done": "Analiza modalna: postaci: {n}, pierwszy okres {t} s. Do sprawdzenia przez uprawnionego inżyniera.",
+ "modal.err.no_members": "Brak danych do analizy: budynek nie ma nośnego słupa, belki ani stężenia.",
+ "modal.err.no_section": "Element nośny nie ma przekroju lub materiału: nadaj mu typ z oboma.",
+ "modal.err.other": "Nie udało się przeprowadzić analizy modalnej: {why}",
+ "modal.err.unstable": "Konstrukcja może się swobodnie przemieszczać: nie ma podpór lub tworzy mechanizm. Dodaj stopy pod słupami lub połącz pręty."
+}

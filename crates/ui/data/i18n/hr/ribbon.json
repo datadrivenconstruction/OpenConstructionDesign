@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varijante"
+ "ribbon.split_tip": "Varijante",
+ "ribbon.pin": "Dodaj na alatnu traku za brzi pristup",
+ "ribbon.pin_full": "Alatna traka za brzi pristup je puna ({max} naredbi). Najprije uklonite jednu.",
+ "ribbon.types.door": "Tipovi vrata",
+ "ribbon.types.none": "U ovom projektu još nema tipova",
+ "ribbon.types.wall": "Tipovi zidova",
+ "ribbon.types.window": "Tipovi prozora",
+ "ribbon.unpin": "Ukloni s alatne trake za brzi pristup"
 }

@@ -28,6 +28,10 @@ pub struct Elem {
     pub kind: &'static str,
     pub id: i64,
     pub guid: String,
+    /// `mep_run.domain` of a run, else empty.
+    pub domain: &'static str,
+    /// Type name and number, for lists a person reads.
+    pub name: String,
     pub role: Role,
     pub body: Body,
 }
@@ -205,7 +209,8 @@ fn import(
     let mut m = Model::open(":memory:").map_err(failed)?;
     match format {
         "ifc" => {
-            ddc_io::ifc::import_ifc_file(&mut m, path).map_err(failed)?;
+            let ctl = crate::jobs::Progress::watching(cancel.clone());
+            ddc_io::ifc::import_ifc_path_ctl(&mut m, path, &ctl).map_err(failed)?;
         }
         "rvt" => {
             let Some((dir, trust)) = module else {
@@ -259,13 +264,54 @@ fn guids(m: &Model) -> HashMap<(String, i64), String> {
     m.sql()
         .prepare("SELECT kind, ref, guid FROM ext_ref")
         .and_then(|mut st| {
-            st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))?
-                .collect()
+            st.query_map([], |r| {
+                let guid = ddc_model::ifc_guid(&r.get::<_, String>(2)?).to_string();
+                Ok(((r.get(0)?, r.get(1)?), guid))
+            })?
+            .collect()
         })
         .unwrap_or_default()
 }
 
 /// Imported bodies and components that are not the building itself.
+/// Domain of every network run, by id.
+pub(super) fn domains(m: &Model) -> Result<HashMap<i64, &'static str>, ddc_model::Error> {
+    let mut st = m.sql().prepare("SELECT id, domain FROM mep_run")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let (id, d) = r?;
+        out.insert(id, ddc_geom::mep::Domain::parse(&d).map_or("", |d| d.name()));
+    }
+    Ok(out)
+}
+
+/// Type name (or own name) by (table, id), for the tables that have one.
+pub(super) fn type_names(m: &Model) -> Result<HashMap<(String, i64), String>, ddc_model::Error> {
+    let mut out = HashMap::new();
+    for (table, sql) in [
+        ("wall", "SELECT e.id, t.name FROM wall e JOIN wall_type t ON t.id=e.wtype"),
+        ("slab", "SELECT e.id, t.name FROM slab e JOIN slab_type t ON t.id=e.stype"),
+        ("comp", "SELECT e.id, t.name FROM comp e JOIN comp_type t ON t.id=e.ctype"),
+        ("mesh", "SELECT id, name FROM mesh"),
+    ] {
+        let mut st = m.sql().prepare(sql)?;
+        for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+            let (id, name) = r?;
+            out.insert((table.to_string(), id), name);
+        }
+    }
+    Ok(out)
+}
+
+/// What a list calls an element: its type name, when it has one, and its number.
+pub(super) fn shown_name(names: &HashMap<(String, i64), String>, table: &str, id: i64) -> String {
+    match names.get(&(table.to_string(), id)).map(|n| n.trim()) {
+        Some(n) if !n.is_empty() => format!("{n} #{id}"),
+        _ => format!("#{id}"),
+    }
+}
+
 fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Error> {
     let mut out = HashMap::new();
     let mut st = m.sql().prepare("SELECT id, category FROM mesh")?;
@@ -313,6 +359,8 @@ fn derive_all(model: Model, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Res
     let walls = link_walls(&model)?;
     let ids = guids(&model);
     let roles = roles(&model)?;
+    let domains = domains(&model)?;
+    let names = type_names(&model)?;
     let mut le = Editor::new_in_memory()?;
     le.model = model;
     let mut elems: Vec<Elem> = vec![];
@@ -329,6 +377,8 @@ fn derive_all(model: Model, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Res
             kind: it.kind,
             id,
             guid: ids.get(&(it.kind.to_string(), id)).cloned().unwrap_or_default(),
+            name: shown_name(&names, it.kind, id),
+            domain: domains.get(&id).copied().filter(|_| it.kind == "mep_run").unwrap_or(""),
             role: match it.kind {
                 "mep_run" => Role::Service,
                 k => roles.get(&(k, id)).copied().unwrap_or(Role::Building),

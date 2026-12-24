@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "мэргэшсэн инженерээр шалгуулна",
+ "combo.report.label": "Ачааллын хослол",
+ "combo.report.rule": "дүрэм {rule}",
+ "combo.state.accidental": "Ослын",
+ "combo.state.seismic": "Газар хөдлөлтийн",
+ "combo.state.sls_char": "Ашиглалтын төлөв, онцлог",
+ "combo.state.sls_freq": "Ашиглалтын төлөв, ойр давтамжит",
+ "combo.state.sls_qp": "Ашиглалтын төлөв, бараг тогтмол",
+ "combo.state.uls": "Хязгаарын туйлын төлөв"
+}

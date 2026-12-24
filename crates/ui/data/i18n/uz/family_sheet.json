@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Ajratilgan ko‘rinish oralig‘i",
+ "fsheet.noface": "{at}: bunday nomli yuza yoki teshik yo‘q",
+ "fsheet.front": "Old ko‘rinish",
+ "fsheet.side": "Yon ko‘rinish",
+ "fsheet.top": "Ustki ko‘rinish",
+ "fsheet.iso": "Izometrik ko‘rinish",
+ "fsheet.exploded": "Qismlarga ajratilgan ko‘rinish",
+ "fsheet.parts": "Qismlar ro‘yxati",
+ "fsheet.part": "Qism",
+ "fsheet.size": "O‘lchami",
+ "fsheet.holes": "Teshiklar",
+ "fsheet.depth": "Chuqurligi",
+ "fsheet.through": "teshib o‘tgan",
+ "fsheet.tolerances": "Joizliklar",
+ "fsheet.general": "Umumiy joizlik {t}",
+ "fsheet.worst": "Eng yomon holat",
+ "fsheet.statistical": "Statistik",
+ "fsheet.free": "{part} erkin: {axes}",
+ "fsheet.repeats": "{mate} bog‘lanishi {earlier} ni takrorlaydi"
+}

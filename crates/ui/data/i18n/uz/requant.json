@@ -1,0 +1,20 @@
+{
+ "requant.title": "Hajmlar qayta hisoblandi",
+ "requant.show": "Ro‘yxatni ko‘rsatish",
+ "requant.area": "yuza",
+ "requant.volume": "hajm",
+ "requant.length": "uzunlik",
+ "requant.surface": "sirt",
+ "requant.perimeter": "perimetr",
+ "requant.count": "soni",
+ "requant.line": {
+  "one": "# ta miqdor o‘zgardi: bu versiya uni boshqacha hisoblaydi. Saqlamaguningizcha fayl o‘zgarmaydi.",
+  "other": "# ta miqdor o‘zgardi: bu versiya ularni boshqacha hisoblaydi. Saqlamaguningizcha fayl o‘zgarmaydi."
+ },
+ "requant.old.title": "Eski qiymatlar",
+ "requant.old.warn": "Bu loyihadagi hajmlarni ushbu versiya hisoblamagan. Eksport yoki yuborilgan ma’lumot eski qiymatlarni olib ketadi.",
+ "requant.newer": "Loyiha yangiroq versiyada hisoblangan. Hajmlar boricha ko‘rsatiladi.",
+ "requant.continue": "Davom etish",
+ "requant.recalc": "Qayta hisoblash",
+ "requant.moved": "Siljigan elementlar: {n}"
+}

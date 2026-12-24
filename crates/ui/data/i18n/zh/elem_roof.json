@@ -28,5 +28,6 @@
  "elem.roof.rise": "升高",
  "elem.roof.edit_footprint": "编辑轮廓",
  "elem.roof.edit_footprint_tip": "编辑此屋顶的轮廓：每条边保留其坡度和挑檐。完成后作为一步撤销应用。",
- "elem.roof.edit_footprint_off": "拉伸屋顶没有轮廓：请编辑其截面"
+ "elem.roof.edit_footprint_off": "拉伸屋顶没有轮廓：请编辑其截面",
+ "elem.roof.overhang": "悬挑，边 {n}"
 }

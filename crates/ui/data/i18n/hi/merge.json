@@ -72,5 +72,16 @@
  "links.changed": "फ़ाइल बदल गई है।",
  "links.changed_toast": "लिंक की गई फ़ाइल \"{name}\" बदल गई है। तैयार होने पर इसे Links में फिर से लोड करें।",
  "links.later": "बाद में",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "3D में परछाइयाँ",
+ "diff.ghosts_failed": "परछाइयाँ नहीं बन सकीं: {e}",
+ "diff.ghosts_working": "परछाइयाँ बन रही हैं…",
+ "diff.hint.ghosts": "जोड़े और बदले गए तत्वों को रंगीन खोल के रूप में और हटाए गए तत्वों को डैश वाली परछाई के रूप में दिखाएँ; ऊपर के प्रकार तय करते हैं कि क्या दिखे",
+ "diff.hint.report": "हर बदला हुआ फ़ील्ड और सामग्री के अनुसार मात्रा व लागत के बदलाव XLSX या PDF के रूप में सहेजें",
+ "diff.report": "रिपोर्ट…",
+ "diff.report_failed": "तुलना सहेजी नहीं गई: {e}",
+ "diff.report_file": "संस्करण तुलना",
+ "diff.report_model": "खुला मॉडल",
+ "diff.report_saved": "तुलना सहेजी गई: {file}",
+ "diff.report_working": "{file} लिखी जा रही है…"
 }

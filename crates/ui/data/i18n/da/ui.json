@@ -193,5 +193,6 @@
   "one": "# advarsel",
   "other": "# advarsler"
  },
- "hint.section.next": "Snit: vælg linjens slut, visningen ser til venstre for den · Mellemrum vend visning · Esc drop punktet"
+ "hint.section.next": "Snit: vælg linjens slut, visningen ser til venstre for den · Mellemrum vend visning · Esc drop punktet",
+ "palette.did_you_mean": "Mente du…"
 }

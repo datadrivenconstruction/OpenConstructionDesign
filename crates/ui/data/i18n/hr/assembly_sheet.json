@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Sklopni list odabira",
+ "cmd.view.assembly_sheet.desc": "Izrađuje jedan list za odabrane elemente: tlocrt, pogledi, presjek, gabaritne kote, popis dijelova i naslovni blok, u najvećem mjerilu koje stane.",
+ "asm.col.part": "Dio",
+ "asm.done": "Sklopni list {number} izrađen.",
+ "asm.iso": "3D pogled",
+ "asm.mixed": "elemenata: {n}",
+ "asm.none": "Najprije odaberite elemente.",
+ "asm.parts": "Popis dijelova",
+ "asm.sheet": "Sklop: {what}"
+}

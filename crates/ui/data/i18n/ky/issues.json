@@ -74,5 +74,19 @@
  "issues.sort.modified": "Акыркы өзгөртүү",
  "issues.filter.overdue": "Мөөнөтү өткөндөр гана",
  "issues.filter.anyone": "Каалаган",
- "tool.remark": "Маселени өзгөртүү"
+ "tool.remark": "Маселени өзгөртүү",
+ "issues.filter.markups": "Белгилөөлөр",
+ "issues.mark.count": "Белгилөөлөр ({n})",
+ "issues.mark.draw": "Бул белгилөөнү ачык баракка чийиңиз; маселе тандалса, ал ошого кошулат",
+ "issues.mark.draw_view": "Бул белгилөөнү чийиңиз: планда, кесимде, чийме көрүнүшүндө же 3D көрүнүшүндө чекиттерди басыңыз; маселе тандалса, ал ошого кошулат",
+ "issues.mark.kind.arrow": "Жебе",
+ "issues.mark.kind.cloud": "Булутча",
+ "issues.mark.kind.dim_check": "Өлчөмдү текшерүү",
+ "issues.mark.kind.freehand": "Кол менен чийүү",
+ "issues.mark.kind.stamp": "Мөөр",
+ "issues.mark.kind.text": "Текст",
+ "issues.mark.need_text": "Алгач белгилөөнүн текстин териңиз",
+ "issues.mark.only": "Белгилөөлөрү бар",
+ "issues.mark.text": "Белгилөөнүн тексти",
+ "markup.view.hint": "Белгилөө: планда, кесимде, чийме көрүнүшүндө же 3D'де чекиттерди басыңыз; Enter же кош чыкылдатуу жайгаштырат, Esc жокко чыгарат"
 }

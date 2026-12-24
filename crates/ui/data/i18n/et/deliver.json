@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} rida ei kirjutatud: neil ei ole veel IFC-kuju.",
  "deliver.err.folder": "Kausta {dir} ei saa luua:",
  "deliver.err.no_sheets": "Projektis pole printimiseks lehti. Lülita jooniste komplekt sisse ja käivita uuesti.",
+ "deliver.err.empty_over_full": "Midagi ei salvestatud: mudel on tühi ja fail sisaldab juba sisu. Fail on puutumata.",
  "deliver.toast.done": "Failid on valmis kaustas {dir}",
  "deliver.toast.failed": "Osa faile ei kirjutatud",
  "deliver.toast.show": "Näita",
  "deliver.job.ifc": "IFC-faili kirjutamine",
  "deliver.card.after": "Pärast rakendamist kirjuta need failid",
- "deliver.card.folder": "kausta {dir}"
+ "deliver.card.folder": "kausta {dir}",
+ "deliver.busy": "Faile ei kirjutatud: teine üleandmine veel käib. Kui see lõpeb, avage Fail > Anna üle.",
+ "deliver.busy_apply": "Ei rakendatud: teine üleandmine veel käib. Kui see lõpeb, rakendage uuesti.",
+ "deliver.card.exists": "{name} on olemas: see jäetakse alles, uus fail saab vaba nime",
+ "deliver.card.replace": "Asenda {name}",
+ "deliver.done.undo_keeps": "Tagasivõtmine neid faile ei kustuta."
 }

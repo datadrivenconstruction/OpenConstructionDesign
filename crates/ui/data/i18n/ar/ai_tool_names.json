@@ -157,5 +157,9 @@
  "ai.tool.edit_phases": "تعديل المراحل",
  "ai.tool.self_check": "فحص صور النتيجة",
  "ai.tool.layout_services": "تخطيط خدمات المبنى",
- "ai.tool.convert_coordinates": "تحويل الإحداثيات"
+ "ai.tool.convert_coordinates": "تحويل الإحداثيات",
+ "ai.tool.set_loads": "جارٍ تعيين الأحمال",
+ "ai.tool.list_loads": "جارٍ قراءة الأحمال",
+  "ai.tool.list_clashes": "قراءة مجموعات التعارض",
+  "ai.tool.review_clashes": "تحضير مراجعة التعارض"
 }

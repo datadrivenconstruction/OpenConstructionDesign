@@ -16,6 +16,12 @@
  "ai.fix.clash": "Ayusin ang clash",
  "ai.fix.delete": "Alisin ang sobrang elemento",
  "ai.fix.edit": "Itama ang mga halaga",
+ "ai.pictures.allow": "Payagan ang mga larawan",
+ "ai.pictures.blind": "Hindi nagbabasa ng larawan ang ginagamit na modelo: gumagawa ito nang hindi tinitingnan ang resulta.",
+ "ai.pictures.body": "Makakatanggap ang {to} ng mga larawan ng nakikita sa iyong modelo, kasama ang mga underlay, para suriin at itama ang gawa nito.",
+ "ai.pictures.kept": "Itinatago ang sagot para sa address o agent na ito sa lahat ng proyekto. Mababago mo ito sa mga setting ng AI assistant.",
+ "ai.pictures.off": "Walang larawang ipinadala: hindi pinapayagan ang mga larawan para sa address o agent na ito. Mababago mo iyon sa mga setting ng AI assistant.",
+ "ai.pictures.title": "Magpadala ng mga larawan ng modelo?",
  "ai.settings.preset.gateway": "Model gateway",
  "ai.settings.preset.gateway_sub": "Isang key para sa maraming model sa pamamagitan ng karaniwang chat interface. Napunan na ang address; ilista ang mga model at pumili ng isa, kasama na ang mga presyo nito.",
  "ai.unit.count": "pcs",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Para sa proyektong ito at address na ito",
  "ai.consent.snapshots": "Mga snapshot ng kasalukuyang plan o 3D view",
  "ai.consent.snapshots_hint": "Ipinapakita ng snapshot ang lahat ng nakikita, kasama ang underlay.",
- "ai.consent.snapshots_renders": "Kapag walang tsek, walang screenshot at awtomatikong larawang ipinapadala. Ipinapadala pa rin ang mga larawan ng plano, 3D at sheet na mismong hinihingi ng AI.",
+ "ai.consent.snapshots_renders": "Kapag may tsek, ipinapadala ang mga screenshot, awtomatikong larawan at ang mga larawan ng plano, 3D at sheet na hinihingi ng AI. Kapag wala, o may naka-save na “hindi” para sa address na ito, ang mga hinihinging larawan lang ng plano, 3D at sheet ang ipinapadala. Sa dalawang kaso, ipinapadala ang mga larawan at pahina ng mga file na inilakip mo kapag binasa ng AI ang mga ito.",
  "ai.consent.stays": "Ano ang mananatili",
  "ai.consent.stays_list": "Ang buong project file, mesh, path, at datos sa labas ng mga kahilingan.",
  "ai.consent.title": "Ipadala ang datos sa address na ito?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Walang server na nakita sa port 11434 o 1234. Simulan ang Ollama o LM Studio, saka maghanap ulit.",
  "ai.simple.local_no_models": "Tumatakbo ang {server} pero wala pa itong model. Mag-download ng isa sa {server}, saka maghanap ulit.",
  "ai.tool.plan_rooms": "Inaayos ang mga plano ng palapag",
- "ai.tool.place_underlay": "Scan sa ilalim ng plano"
+ "ai.tool.place_underlay": "Scan sa ilalim ng plano",
+ "ai.settings.preset.vendor_sub": "Napunan na ang address. I-paste ang iyong key; galing sa provider ang listahan ng modelo.",
+ "ai.tool.underlay_on_sheets": "Mga underlay sa sheet"
 }

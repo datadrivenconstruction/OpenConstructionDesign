@@ -146,13 +146,19 @@ fn paint_head(
     let (lead_x, text_x) = slots(r.left(), 0);
     paint_chevron(p, egui::pos2(lead_x, r.center().y), open, col);
     let mut room = r.right() - text_x - space::SM - reserve;
+    let caps = title.to_uppercase();
     if let Some(n) = count {
         let g = count_galley(ui, th, n);
-        room -= g.size().x + space::SM;
-        let pos = egui::pos2(r.right() - space::SM - g.size().x, r.center().y - g.size().y / 2.0);
-        p.galley(pos, g, th.c("text.secondary"));
+        let shaped = ddc_ui::rtl::display(&caps).into_owned();
+        let want = p.layout_no_wrap(shaped, th.font(Role::Section), col).size().x;
+        // the count gives way when only it would cut the caption
+        if want <= room - g.size().x - space::SM || want > room {
+            room -= g.size().x + space::SM;
+            let pos = egui::pos2(r.right() - space::SM - g.size().x, r.center().y - g.size().y / 2.0);
+            p.galley(pos, g, th.c("text.secondary"));
+        }
     }
-    let g = elided(ui, &title.to_uppercase(), th.font(Role::Section), col, room);
+    let g = elided(ui, &caps, th.font(Role::Section), col, room);
     p.galley(egui::pos2(text_x, r.center().y - g.size().y / 2.0), g, col);
 }
 

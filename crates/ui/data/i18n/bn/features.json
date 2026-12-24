@@ -79,5 +79,9 @@
  "features.joint.revolute": "ঘূর্ণন",
  "features.joint.slider": "স্লাইডার",
  "features.joint.cylindrical": "নলাকার",
- "features.joint.ball": "বল"
+ "features.joint.ball": "বল",
+ "features.arg.n": "প্রান্ত নম্বর (0 = দীর্ঘতম)",
+ "features.arg.r0": "শুরুর ব্যাসার্ধ",
+ "features.arg.r1": "শেষের ব্যাসার্ধ",
+ "features.kind.fillet_var": "পরিবর্তনশীল ফিলেট"
 }

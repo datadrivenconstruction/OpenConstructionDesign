@@ -72,5 +72,16 @@
  "links.changed": "文件已更改。",
  "links.changed_toast": "链接文件“{name}”已更改。准备好后请在“链接”中重新加载。",
  "links.later": "稍后",
- "merge.by_key": "没有共同历史：按 GlobalId 匹配元素，无法检测删除。"
+ "merge.by_key": "没有共同历史：按 GlobalId 匹配元素，无法检测删除。",
+ "diff.ghosts": "三维虚影",
+ "diff.ghosts_failed": "无法生成虚影：{e}",
+ "diff.ghosts_working": "正在生成虚影…",
+ "diff.hint.ghosts": "将新增和修改的构件显示为着色外壳，删除的构件显示为虚线虚影；显示内容由上方类别决定",
+ "diff.hint.report": "将所有更改的字段以及按材料统计的工程量和费用变化保存为 XLSX 或 PDF",
+ "diff.report": "报告…",
+ "diff.report_failed": "比较结果未保存：{e}",
+ "diff.report_file": "版本比较",
+ "diff.report_model": "当前打开的模型",
+ "diff.report_saved": "比较结果已保存：{file}",
+ "diff.report_working": "正在写入 {file}…"
 }

@@ -82,9 +82,74 @@ fn surface_edit(
     m.set_material_surface(&name, &s)
 }
 
+/// Given values of the calculations. The listed text back changes nothing: what it names as
+/// unconfirmed is taken only with another value.
+fn calc_values_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut v: J = json_of(t, "JSON like {\"yield_mpa\": 235, \"source\": \"certificate\"}")?;
+    let name = mat(m, id)?.name;
+    let now = ddc_model::material_values_to_json(&m.material_values(&name)?);
+    if let Some(o) = v.as_object_mut() {
+        let mut dropped = o.remove("entered_by_ai").is_some();
+        for k in o.remove("unconfirmed").iter().filter_map(J::as_array).flatten().filter_map(J::as_str) {
+            if o.get(k).and_then(J::as_f64) == now[k].as_f64() {
+                dropped |= o.remove(k).is_some();
+            }
+        }
+        // a listed source sent back beside another number was not given for that number
+        let stale: Vec<String> = (o.get("source").and_then(J::as_object).into_iter().flatten())
+            .filter(|(k, s)| now["source"].get(k.as_str()) == Some(*s))
+            .filter(|(k, _)| o.get(k.as_str()).is_some_and(|x| x.as_f64() != now[k.as_str()].as_f64()))
+            .map(|(k, _)| k.clone())
+            .collect();
+        if let Some(src) = o.get_mut("source").and_then(J::as_object_mut) {
+            src.retain(|k, _| !stale.contains(k));
+        }
+        if dropped && o.keys().all(|k| k == "source") {
+            return Ok(());
+        }
+    }
+    // this field is what an AI agent writes through: the user's own way is the material card
+    m.set_material_values_by_agent(&name, &ddc_model::material_values_from_json(&v)?)
+}
+
+/// The density field, written by the same agent tools.
+fn density_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let v = opt_num(t)?;
+    // sending back what is there is not storing it
+    if v == mat(m, id)?.density {
+        return Ok(());
+    }
+    let key = ddc_model::MatKey::Density;
+    if let Some(si) = v.filter(|v| key.check(*v).is_ok()) {
+        let name = mat(m, id)?.name;
+        let set = ddc_model::MatSet { key, si: Some(si), source: String::new() };
+        return m.set_material_values_by_agent(&name, &[set]);
+    }
+    mat_edit(m, id, |s| {
+        s.density = v;
+        Ok(())
+    })
+}
+
 fn texture_of(m: &Model, id: i64) -> Result<Option<MaterialTexture>, Error> {
     let name = mat(m, id)?.name;
     Ok(m.material_textures()?.into_iter().find(|r| r.material == name).map(|r| r.tex))
+}
+
+fn map_get(m: &Model, id: i64, map: ddc_model::SurfaceMap) -> Result<String, Error> {
+    Ok(if m.material_map(&mat(m, id)?.name, map)?.is_some() { "embedded" } else { "none" }.into())
+}
+
+fn map_set(m: &mut Model, id: i64, map: ddc_model::SurfaceMap, t: &str) -> Result<(), Error> {
+    let name = mat(m, id)?.name;
+    let image = match t.trim().split_once(' ') {
+        _ if t.trim().eq_ignore_ascii_case("none") => None,
+        // its own text back changes nothing
+        _ if t.trim() == "embedded" && m.material_map(&name, map)?.is_some() => return Ok(()),
+        Some(("file", p)) => Some(ddc_model::fs::read(p.trim()).map_err(|e| Error::Invalid(format!("{p}: {e}")))?),
+        _ => return bad("a surface map is file PATH or none"),
+    };
+    m.set_material_map(&name, map, image)
 }
 
 fn color_text(c: Option<u32>) -> String {
@@ -177,16 +242,29 @@ fn graphics_get(m: &Model, v: ViewKey) -> Result<String, Error> {
 fn graphics_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
     // from_json falls back to the defaults on bad text: refuse it instead of resetting the view
     if !matches!(serde_json::from_str::<J>(t), Ok(J::Object(_))) {
-        return bad("graphics is the JSON object elem_describe shows (categories, grids_3d, filters, range)");
+        return bad("graphics is the JSON object elem_describe shows (categories, grids_3d, show_loads, filters, range)");
     }
     let new = ViewGfx::from_json(t);
     gfx_edit(m, v, |g| {
         g.categories = new.categories;
         g.grids_3d = new.grids_3d;
+        g.show_loads = new.show_loads;
         g.filters = new.filters;
         g.range = new.range;
         Ok(())
     })
+}
+
+fn render_set(m: &mut Model, t: &str) -> Result<(), Error> {
+    let now = gfx(m, ViewKey::ThreeD)?.render;
+    let new = match serde_json::from_str::<J>(t) {
+        Ok(j @ J::Object(_)) => ddc_model::ViewRender::from_json(&j),
+        _ => crate::render_look::parse_words(&now, t).map_err(Error::Invalid)?,
+    };
+    if new == now {
+        return Ok(());
+    }
+    m.set_view_render(ViewKey::ThreeD, new)
 }
 
 fn phase_get(m: &Model, v: ViewKey) -> Result<String, Error> {
@@ -247,7 +325,7 @@ macro_rules! view_fields {
         [
             field!($t, "detail", "choice", "coarse, medium or fine", [],
                 |m, id| detail_get(m, key_of($t, id)?), |m, id, t| detail_set(m, key_of($t, id)?, t)),
-            field!($t, "graphics", "list", "JSON: categories (visible, overrides), grids_3d (true shows grids and reference planes in view_3d), filters, range", [],
+            field!($t, "graphics", "list", "JSON: categories (visible, overrides), grids_3d (true shows grids and reference planes in view_3d), show_loads (true draws load values), filters, range", [],
                 |m, id| graphics_get(m, key_of($t, id)?), |m, id, t| graphics_set(m, key_of($t, id)?, t)),
             field!($t, "phase", "list", "[phase id or name, filter: off, complete, existing, demolition, project, new or all]", [],
                 |m, id| phase_get(m, key_of($t, id)?), |m, id, t| phase_set(m, key_of($t, id)?, t)),
@@ -257,7 +335,16 @@ macro_rules! view_fields {
 
 const PLAN: [Field; 3] = view_fields!("plan_view");
 const SECTION: [Field; 3] = view_fields!("section_view");
-const THREE_D: [Field; 3] = view_fields!("view_3d");
+const fn with_render(f: [Field; 3], r: Field) -> [Field; 4] {
+    let [a, b, c] = f;
+    [a, b, c, r]
+}
+
+const THREE_D: [Field; 4] = with_render(
+    view_fields!("view_3d"),
+    field!("view_3d", "render", "text", "camera and render of the realistic style: words like mist=0.3 waves=1 haze_distance=0.5 ev=1 sun=270/8, `reset`, or the JSON read back", [],
+        |m, _id| Ok(gfx(m, ViewKey::ThreeD)?.render.to_json().to_string()), |m, _id, t| render_set(m, t)),
+);
 
 pub static FIELDS: &[Field] = &[
     field!("material", "name", "text", "", [], |m, id| Ok(mat(m, id)?.name), |m, id, t| mat_edit(m, id, |s| {
@@ -275,13 +362,7 @@ pub static FIELDS: &[Field] = &[
         s.hatch = t.trim().to_string();
         Ok(())
     })),
-    field!("material", "density", "number", "kg/m3 or none", [], |m, id| Ok(show_opt(mat(m, id)?.density)), |m, id, t| {
-        let v = opt_num(t)?;
-        mat_edit(m, id, |s| {
-            s.density = v;
-            Ok(())
-        })
-    }),
+    field!("material", "density", "number", "kg/m3 or none", [], |m, id| Ok(show_opt(mat(m, id)?.density)), density_set),
     field!("material", "conductivity", "number", "W/(m K) or none", [], |m, id| Ok(show_opt(mat(m, id)?.conductivity)), |m, id, t| {
         let v = opt_num(t)?;
         mat_edit(m, id, |s| {
@@ -296,6 +377,9 @@ pub static FIELDS: &[Field] = &[
             Ok(())
         })
     }),
+    field!("material", "calc_values", "list",
+        "JSON e_gpa, poisson, yield_mpa, density_kg_m3, source (where the person has them from): only values the person gave or confirmed, never a guess; null clears. Shown as entered by the AI agent until the person confirms", [],
+        |m, id| Ok(ddc_model::material_values_to_json(&m.material_values(&mat(m, id)?.name)?).to_string()), calc_values_set),
     field!("material", "note", "text", "", [], |m, id| Ok(mat(m, id)?.note), |m, id, t| mat_edit(m, id, |s| {
         s.note = t.to_string();
         Ok(())
@@ -333,6 +417,25 @@ pub static FIELDS: &[Field] = &[
             };
             let (scale_m, rotation_deg) = cur.map_or((1.0, 0.0), |c| (c.scale_m, c.rotation_deg));
             m.set_material_texture(&name, Some((MaterialTexture { source, scale_m, rotation_deg }, None)))
+        }),
+    field!("material", "normal_map", "text", "relief picture: file PATH (PNG or JPEG, green up) or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Normal), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Normal, t)),
+    field!("material", "rough_map", "text", "roughness picture: file PATH (PNG or JPEG, white rough) or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Rough), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Rough, t)),
+    field!("material", "tone_map", "text", "tone picture over the texture: file PATH or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Tone), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Tone, t)),
+    field!("material", "tone_size", "number", "metres of one repeat of the tone picture, 1..2000", [],
+        |m, id| {
+            let name = mat(m, id)?.name;
+            if m.material_map(&name, ddc_model::SurfaceMap::Tone)?.is_none() {
+                return Err(Error::Invalid("not a property of this element: the material has no tone picture".into()));
+            }
+            Ok(show(m.material_tone_scale(&name)?))
+        },
+        |m, id, t| {
+            let v: f64 = json_of(t, "metres")?;
+            let name = mat(m, id)?.name;
+            m.set_material_tone_scale(&name, v)
         }),
     field!("material", "texture_size", "list", "[scale m, rotation deg] of the texture", [],
         |m, id| texture_of(m, id)?
@@ -417,5 +520,5 @@ pub static FIELDS: &[Field] = &[
     field!("plan_view", "range", "list", "[cut, bottom, depth, top or none], m from the level", [], range_get, range_set),
     PLAN[0], PLAN[1], PLAN[2],
     SECTION[0], SECTION[1], SECTION[2],
-    THREE_D[0], THREE_D[1], THREE_D[2],
+    THREE_D[0], THREE_D[1], THREE_D[2], THREE_D[3],
 ];

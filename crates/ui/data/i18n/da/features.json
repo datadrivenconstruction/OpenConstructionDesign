@@ -79,5 +79,9 @@
  "features.joint.revolute": "Drejeled",
  "features.joint.slider": "Skydeled",
  "features.joint.cylindrical": "Cylindrisk",
- "features.joint.ball": "Kugle"
+ "features.joint.ball": "Kugle",
+ "features.arg.n": "Kantnummer (0 = længste)",
+ "features.arg.r0": "Radius ved start",
+ "features.arg.r1": "Radius ved slut",
+ "features.kind.fillet_var": "Variabel afrunding"
 }

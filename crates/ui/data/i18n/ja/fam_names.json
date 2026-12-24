@@ -170,5 +170,6 @@
  "fam.type.span": "スパン",
  "fam.name.heat_generator": "熱源機",
  "fam.name.cooling_cassette": "冷房カセット",
- "fam.name.water_entry": "給水引込口"
+ "fam.name.water_entry": "給水引込口",
+ "fam.name.fire_water_entry": "消火用水引込口"
 }

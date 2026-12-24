@@ -40,5 +40,7 @@
  "click.tip.mixed": "Os {n} selecionados têm valores diferentes. Um valor escrito aqui é gravado em todos; um campo vazio não altera nada.",
  "click.tip.one": "Escreva um valor: o modelo mostra-o enquanto escreve. Enter ou Tab mantém-no como um passo de anulação; Esc anula-o.",
  "click.tip.type": "Outro tipo para todos os {n} selecionados, como um passo de anulação.",
- "click.type": "Tipo"
+ "click.type": "Tipo",
+ "click.f.host": "Hospedeiro",
+ "click.f.location": "Linha de localização"
 }

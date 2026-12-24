@@ -74,5 +74,19 @@
  "issues.sort.modified": "সর্বশেষ পরিবর্তন",
  "issues.filter.overdue": "শুধু মেয়াদোত্তীর্ণ",
  "issues.filter.anyone": "যে কেউ",
- "tool.remark": "ইস্যু পরিবর্তন"
+ "tool.remark": "ইস্যু পরিবর্তন",
+ "issues.filter.markups": "মার্কআপ",
+ "issues.mark.count": "মার্কআপ ({n})",
+ "issues.mark.draw": "খোলা শিটে এই মার্কআপ আঁকুন; কোনো ইস্যু বাছা থাকলে এটি তাতে যুক্ত হবে",
+ "issues.mark.draw_view": "এই মার্কআপ আঁকুন: প্ল্যান, সেকশন, ড্রাফটিং ভিউ বা 3D ভিউতে বিন্দু ক্লিক করুন; কোনো ইস্যু বাছা থাকলে এটি তাতে যুক্ত হবে",
+ "issues.mark.kind.arrow": "তীর",
+ "issues.mark.kind.cloud": "ক্লাউড",
+ "issues.mark.kind.dim_check": "মাপ যাচাই",
+ "issues.mark.kind.freehand": "মুক্তহস্ত",
+ "issues.mark.kind.stamp": "সিল",
+ "issues.mark.kind.text": "টেক্সট",
+ "issues.mark.need_text": "আগে মার্কআপের টেক্সট লিখুন",
+ "issues.mark.only": "মার্কআপসহ",
+ "issues.mark.text": "মার্কআপ টেক্সট",
+ "markup.view.hint": "মার্কআপ: প্ল্যান, সেকশন, ড্রাফটিং ভিউ বা 3D-তে বিন্দু ক্লিক করুন; Enter বা ডাবল ক্লিকে বসান, Esc-এ বাতিল"
 }

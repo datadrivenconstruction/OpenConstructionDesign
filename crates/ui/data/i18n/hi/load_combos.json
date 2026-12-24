@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "योग्य इंजीनियर से जाँच कराएँ",
+ "combo.report.label": "भार संयोजन",
+ "combo.report.rule": "नियम {rule}",
+ "combo.state.accidental": "आकस्मिक",
+ "combo.state.seismic": "भूकंपीय",
+ "combo.state.sls_char": "सेवायोग्यता, अभिलाक्षणिक",
+ "combo.state.sls_freq": "सेवायोग्यता, बारंबार",
+ "combo.state.sls_qp": "सेवायोग्यता, अर्ध-स्थायी",
+ "combo.state.uls": "चरम सीमा अवस्था"
+}

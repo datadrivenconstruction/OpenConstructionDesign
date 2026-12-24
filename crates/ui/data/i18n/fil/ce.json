@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Sa tubo, solidong pader",
  "ce.laying.clipped": "Nakakabit sa ibabaw, nakalantad",
  "ce.laying.tray": "Cable tray, nakalantad sa hangin",
- "ce.laying.ground": "Sa ilalim ng lupa"
+ "ce.laying.ground": "Sa ilalim ng lupa",
+ "ce.assume.closed_tray": "Itinuring na saradong tray: mas maliit at mas ligtas na kuryente.",
+ "ce.assume.soil": "Direktang inilatag sa tuyong lupa. Temperatura ng lupa ang temperatura rito.",
+ "ce.resize": "{old} mm² ang circuit, {new} mm² ang lumabas sa kalkulasyon. Walang magbabago hangga't hindi mo inilalapat.",
+ "ce.source.model": "Kinakalkula ang kuryente gamit ang sariling thermal model ng programa, na kailangang kumpirmahin ng electrical engineer; hindi patunay ayon sa IEC o DIN. Opsiyonal ang sariling mga halaga. Hindi saklaw: mga tubo sa thermal insulation, direktang araw at harmonics; mas kaunti ang kaya ng kable roon.",
+ "ce.standard": "Mga kuryente ng kable",
+ "ce.standard.model": "Sariling thermal model"
 }

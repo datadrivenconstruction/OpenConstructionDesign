@@ -3,5 +3,11 @@
  "fam_swap.tip": "Aileyi parçalarıyla değiştir: öğe ana elemanını ve yerini korur, tip ada veya boyuta göre seçilir. Tek geri alma adımı.",
  "fam_swap.none_tip": "Bu kategoride yüklü veya kütüphanede başka aile yok",
  "fam_swap.lib": "kütüphane",
- "fam_swap.none": "bu öğenin değiştirilecek ailesi yok"
+ "fam_swap.none": "bu öğenin değiştirilecek ailesi yok",
+ "fam_swap.nest_new": "henüz iç içe yerleştirilmedi",
+ "fam_swap.nest_none_tip": "Bu kategoride iç içe, yüklü veya yerleşik başka parça yok",
+ "fam_swap.nest_own": "{target} (bu eleman)",
+ "fam_swap.nest_reset": "Tipin parçasına dön",
+ "fam_swap.nest_row": "{name} parçası",
+ "fam_swap.nest_tip": "Bu iç parçayı yalnızca bu elemanda değiştirir: tipi ve diğer elemanlar aynı kalır. Tek geri alma adımı."
 }

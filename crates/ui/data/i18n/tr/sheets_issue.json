@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Gösterilmeyen satırlar: {n}",
  "sheets.paper.warn_hidden": "“{title}”: gösterilmeyen satırlar: {n}",
  "sheets.paper.warn_clipped": "“{title}”: satırlarda kesilen metin: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": {paper} üzerinde 1:{scale} ölçekte pafta çerçevesi görünümü kesiyor. Çerçeveye sığdığı durum: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} üzerinde 1:{scale} ölçekte pafta çerçevesi görünümü kesiyor. Listedeki hiçbir ölçek veya kâğıda sığmıyor",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} üzerinde 1:{scale} ölçekte antet onu örtüyor. Çerçeveye sığdığı durum: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} üzerinde 1:{scale} ölçekte antet onu örtüyor. Listedeki hiçbir ölçek veya kâğıda sığmıyor",
  "sheets.paper.warn_heavy": "“{title}”: model tek görünüm için çok büyük; çizilmeyen veya arkasındakini gizlemeyen nesneler: {n}",
  "sheets.paper.warn_revisions": "Gösterilmeyen eski revizyonlar: {n}",
  "sheets.print.hint": "Alanlar: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · durduruldu",
  "sheets.print.failed": "Başarısız: {n}",
  "sheets.print.warnings": "Sığmadı: {n}",
+ "sheets.print.unfilled": "Boş kaldı: {n}",
  "sheets.print.overwrite": "Üzerine yazılacak dosyalar: {n}",
  "sheets.print.replace": "Değiştir",
  "sheets.print.saved_as": "Dosya kullanımda, {path} olarak kaydedildi",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Başmühendis",
  "sheets.std.gost.doc_no": "Belge no",
  "sheets.std.iso.document_type": "Belge türü",
+ "sheets.std.iso.project": "Proje",
+ "sheets.std.iso.checker": "Kontrol eden",
+ "sheets.std.iso.format": "Kağıt",
  "sheets.cloud.hint": "Revizyon bulutu: bir görünüş üzerinde değişikliğin çevresine noktalar tıklayın, Enter yerleştirir, Esc iptal eder",
  "sheets.cloud.few": "Bir bulut en az 3 nokta ister",
- "sheets.cloud.no_view": "Bulutu paftaya yerleştirilmiş bir görünüş üzerinde başlatın"
+ "sheets.cloud.no_view": "Bulutu paftaya yerleştirilmiş bir görünüş üzerinde başlatın",
+ "sheets.redline.few": "Bu işaretleme daha fazla nokta gerektiriyor",
+ "sheets.redline.hint": "İşaretleme: paftada noktalara tıklayın, Enter veya çift tık yerleştirir, Esc iptal eder",
+ "sheets.redline.need_text": "Önce sorunlar penceresinde işaretleme metnini yazın"
 }

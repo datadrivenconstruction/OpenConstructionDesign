@@ -6,11 +6,16 @@ use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
 use crate::editor::Editor;
 use crate::units::{self, DecimalMark, Units};
-use ddc_model::checks::{run_with_build, CheckScope, Finding, Severity};
+use ddc_model::checks::{
+    build_rules, family_rule_findings, family_rule_lines, family_rules_unchecked, finalize, rules, run_with_build, CheckScope,
+    Finding, RuleInput, Severity,
+};
 use ddc_model::{ElKey, Model};
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Lang};
 use egui::{self, RichText, Ui};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 const FINDINGS_MAX: usize = ddc_ai::limits::UI_FINDINGS.us();
 /// Height share of the tab the requirements section takes at most.
@@ -87,6 +92,56 @@ pub fn last(now: &Stamp) -> Option<(Stamp, Summary, String)> {
     })
 }
 
+type Measured = Vec<(i64, RuleInput, Arc<Vec<String>>)>;
+
+/// The family rules of the placed instances, being measured off the UI thread.
+struct FamilyRun {
+    stamp: Stamp,
+    base: Vec<Finding>,
+    rx: std::sync::mpsc::Receiver<Measured>,
+    done: Arc<AtomicUsize>,
+    total: usize,
+    started: web_time::Instant,
+    token: ddc_geom::cancel::Token,
+}
+
+impl FamilyRun {
+    fn start(stamp: Stamp, base: Vec<Finding>, work: Vec<(i64, RuleInput)>) -> Self {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let done = Arc::new(AtomicUsize::new(0));
+        let token = ddc_geom::cancel::Token::new();
+        let total = work.len();
+        let (count, own) = (done.clone(), token.clone());
+        let job = move || {
+            let measured: Measured = work
+                .into_iter()
+                .map(|(id, input)| {
+                    let mut lines = ddc_geom::cancel::scope(&own, || family_rule_lines(&input));
+                    if own.is_cancelled() {
+                        lines = family_rules_unchecked("cancelled");
+                    }
+                    count.fetch_add(1, Ordering::Relaxed);
+                    (id, input, lines)
+                })
+                .collect();
+            let _ = tx.send(measured);
+        };
+        // the browser has no worker threads; a thread that cannot start drops the sender
+        if cfg!(target_arch = "wasm32") {
+            job();
+        } else {
+            let _ = crate::jobs::spawn_guarded("check-family-rules", job, |_| {});
+        }
+        FamilyRun { stamp, base, rx, done, total, started: web_time::Instant::now(), token }
+    }
+}
+
+impl Drop for FamilyRun {
+    fn drop(&mut self) {
+        self.token.cancel();
+    }
+}
+
 #[derive(Default)]
 pub struct Checks {
     pub(super) ran: bool,
@@ -94,6 +149,7 @@ pub struct Checks {
     /// Findings the rules produced, before the list was cut to `FINDINGS_MAX`.
     total: usize,
     failed: bool,
+    family: Option<FamilyRun>,
     pub reqs: super::requirements::Reqs,
     pub norms: super::norms::Norms,
     pub ids: super::ids::IdsState,
@@ -120,12 +176,53 @@ impl Checks {
 
     /// `run`, and the result counts as the state of the model.
     pub fn run_on(&mut self, ed: &Editor) {
-        match run_with_build(&ed.model, None, &CheckScope::All, usize::MAX) {
-            Ok(all) => {
+        self.family = None;
+        // the family rules measure bodies: the other rules run here, those on a worker
+        let ids: Vec<&str> = rules().iter().chain(build_rules()).map(|r| r.id()).filter(|id| *id != "family_rules").collect();
+        let found = run_with_build(&ed.model, Some(&ids), &CheckScope::All, usize::MAX);
+        let work = ed.model.family_rule_work(&CheckScope::All);
+        match (found, work) {
+            (Ok(all), Ok(work)) => {
+                if !work.is_empty() {
+                    self.family = Some(FamilyRun::start(Stamp::of(ed), all.clone(), work));
+                }
                 keep(Stamp::of(ed), all);
                 self.take_last();
             }
-            Err(_) => self.fail(),
+            _ => self.fail(),
+        }
+    }
+
+    /// Takes the worker's result when it is there; shows count, time and cancel until then.
+    fn family_progress(&mut self, ui: &mut Ui, m: &Model, th: &ddc_ui::Theme, cat: &Catalog) {
+        let Some(run) = &self.family else { return };
+        match run.rx.try_recv() {
+            Ok(measured) => {
+                let mut extra = vec![];
+                family_rule_findings(&measured, &mut extra);
+                finalize(m, &mut extra);
+                let mut all = run.base.clone();
+                all.extend(extra);
+                all.sort_by_key(|f| f.severity);
+                keep(run.stamp.clone(), all);
+                self.family = None;
+                self.take_last();
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.family = None;
+                self.fail();
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                let done = run.done.load(Ordering::Relaxed);
+                let (done, total, secs) = (done.to_string(), run.total.to_string(), run.started.elapsed().as_secs().to_string());
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(cat.tf("fam.val.rule_progress", &[("done", &done), ("total", &total), ("s", &secs)]));
+                    if Button::quiet(&cat.t("job.cancel")).show(ui, th).clicked() {
+                        run.token.cancel();
+                    }
+                });
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+            }
         }
     }
 
@@ -241,6 +338,7 @@ pub fn tab(
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
+    st.checks.family_progress(ui, &cx.ed.model, cx.th, cx.cat);
     if !shares_with_findings(&st.checks) || st.checks.ids.has_report() {
         // nothing but a note below the sections: one scroll, so no section header is cut off
         let run = egui::ScrollArea::vertical()
@@ -299,6 +397,7 @@ pub fn tab(
 /// The tab for a parent that scrolls: the sections and the findings in one column, no scroll
 /// area of their own.
 pub fn flat(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>, hot: &mut Option<Vec<ElKey>>) {
+    st.checks.family_progress(ui, &cx.ed.model, cx.th, cx.cat);
     super::requirements::section(ui, &mut st.checks.reqs, cx, acts, hot);
     ui.separator();
     super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
@@ -536,6 +635,17 @@ pub(super) fn finding_card(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn family_rules_are_measured_off_the_ui_thread_with_a_count() {
+        let def = "family T\nparam D length type 5mm\nextrude A circle(0, 0, D) z(0, 1mm)\nrule D >= 8mm\n";
+        let input = RuleInput { def: def.into(), type_values: vec![], values: vec![] };
+        let stamp = Stamp { project: None, revision: 1 };
+        let run = FamilyRun::start(stamp, vec![], vec![(7, input)]);
+        let got = run.rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
+        assert_eq!((run.total, run.done.load(Ordering::Relaxed)), (1, 1));
+        assert!(got[0].0 == 7 && got[0].2.len() == 1, "{got:?}");
+    }
 
     #[test]
     fn element_list_reads_as_references() {

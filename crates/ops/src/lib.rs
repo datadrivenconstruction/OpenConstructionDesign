@@ -27,10 +27,10 @@ use serde::{Deserialize, Serialize};
 pub use check::Issue;
 pub use reason::{Code, Rejection};
 pub use geo::{
-    BoolKind, ConvertTo, Curve3, CurveAlign, CurveFit, Div, End, Form, Frame, GeoOp, IfcClass,
+    BoolKind, ConvertTo, Curve3, CurveAlign, CurveFit, Div, EdgeAxis, EdgeSpec, End, Form, Frame, GeoOp, IfcClass,
     LatticeHost, LatticeKind, LatticePattern, LatticeSupports, MemberRole, Mullion, RoleTag, PanelDiv, PanelPattern, Path, Pattern, PatternOut, Place, PlateKind, Profile, Section, ShellKind,
     ShellLayer, ShellSide, Side, SnapKind, Spacing, SurfAlign, SurfaceBy, Tool, UvTrim,
-    plate_kind,
+    plate_kind, TerrainPad, TerrainRegion,
 };
 pub use op::{
     Axis, FamilyForm, FamilyOp, FamilyParam, FamilyRule, GridOp, LevelOp, MaterialOp, NewEl, Op, OptionOp,

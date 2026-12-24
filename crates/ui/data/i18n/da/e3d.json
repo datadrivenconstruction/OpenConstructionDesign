@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Tag 3D",
  "e3d.grip.mep_stretch": "Træk for at forlænge eller forkorte forløbet langs dets sidste ben. Skriv et tal for benets længde.",
  "e3d.grip.mep_vertex": "Træk for at flytte dette punkt. Ctrl løfter det, et tal sætter afstanden.",
- "e3d.grip.mep_move": "Træk for at flytte hele forløbet."
+ "e3d.grip.mep_move": "Træk for at flytte hele forløbet.",
+ "e3d.snap.cloud": "Scanningspunkt",
+ "e3d.snap.cloudface": "Scanningsflade"
 }

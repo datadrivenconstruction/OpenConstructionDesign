@@ -101,6 +101,7 @@
  "dset.audit.outside": "Mimo rámeček: {names}",
  "dset.audit.overlap": "Překrývají se: {names}",
  "dset.audit.stamp_empty": "Prázdné v rohovém razítku: {names}",
+ "dset.audit.axis_loose": "Osy, které neleží na žádné stěně ani sloupu: {names}",
  "dset.audit.build": "Poznámky k výkresům: {names}",
  "dset.warn.rooms_max": "Zvětšené půdorysy zobrazují mokré provozy: {n}; dalších {rest} jiných velikostí je vynecháno, což je limit jedné sady",
  "dset.title.foundation": "Půdorys základů: {level}",

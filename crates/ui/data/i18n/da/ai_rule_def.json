@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} i {1} m er ved eller over toppen af sit niveau {2} ({3} m)",
  "ai.check.off_level_below": "{0} ligger {1} m under sit niveau {2}",
  "ai.check.shaft_cuts_nothing": "Skakten fra {0} skærer ingen dæk, loft eller tag",
- "ai.check.stair_outside_shaft": "Trappen løber {0} m uden for {1}"
+ "ai.check.stair_outside_shaft": "Trappen løber {0} m uden for {1}",
+ "ai.check.motion_skipped": "Bevægelse ikke kontrolleret: {a}; kollisionskontrollen dækker kun den tegnede stilling",
+ "ai.check.motion_unbounded": "Bevægelse ikke kontrolleret: {a}; formlen afgrænser ikke vandringen",
+ "ai.check.motion_blocked": "Bevægelse blokeret: {a} × {b}",
+ "ai.check.room_above_storey": "Rummet er {0} m højt i en etage på {1} m",
+ "ai.check.stair_no_arrival": "Trappen ankommer uden gulv: nærmeste gulv er {0} m væk",
+ "ai.check.wall_in_opening": "En væg ender inde i {0}",
+ "ai.check.grid_clear": "Modullinje {0} går uden om alle vægge og søjler",
+ "ai.check.grid_not_checked": "Modullinjer ikke kontrolleret: projektet indeholder importerede mesher",
+ "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlængde, intet overlap)"
 }

@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "En fourreau, mur plein",
  "ce.laying.clipped": "Fixé par collier, apparent",
  "ce.laying.tray": "Sur chemin de câbles, à l'air libre",
- "ce.laying.ground": "Enterré"
+ "ce.laying.ground": "Enterré",
+ "ce.assume.closed_tray": "Compté comme chemin de câbles fermé : les courants les plus faibles et les plus sûrs.",
+ "ce.assume.soil": "Posé directement en sol sec. La température indiquée ici est celle du sol.",
+ "ce.resize": "Le circuit a {old} mm², le calcul donne {new} mm². Rien ne change tant que vous ne l'appliquez pas.",
+ "ce.source.model": "Les courants sont calculés par le modèle thermique propre du programme, à confirmer par un ingénieur électricien ; ce n'est pas une justification selon IEC ou DIN. Les valeurs propres sont facultatives. Non pris en compte : les tubes dans une isolation thermique, l'ensoleillement direct et les harmoniques ; dans ces cas le câble transporte moins.",
+ "ce.standard": "Courants admissibles des câbles",
+ "ce.standard.model": "Modèle thermique propre"
 }

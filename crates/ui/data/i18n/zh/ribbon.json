@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "变体"
+ "ribbon.split_tip": "变体",
+ "ribbon.pin": "添加到快速访问工具栏",
+ "ribbon.pin_full": "快速访问工具栏已满（{max} 个命令）。请先移除一个。",
+ "ribbon.types.door": "门类型",
+ "ribbon.types.none": "本项目尚无类型",
+ "ribbon.types.wall": "墙类型",
+ "ribbon.types.window": "窗类型",
+ "ribbon.unpin": "从快速访问工具栏移除"
 }

@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Фарбує елементи за станом у плані й 3D. «Скинути вигляд» знімає кольори.",
  "erp_revs.title": "Ревізії",
  "erp_revs.untold": "Різниця цієї ревізії невідома.",
- "erp_revs.without": "В ERP немає різниці для цієї ревізії."
+ "erp_revs.without": "В ERP немає різниці для цієї ревізії.",
+ "erp_revs.cost.col.cost": "Δ вартість",
+ "erp_revs.cost.col.position": "Позиція",
+ "erp_revs.cost.hint": "Ціни надходять з ERP і не зберігаються в моделі.",
+ "erp_revs.cost.line": "{name}: кількість {qty} {unit}, одинична ціна {rate}",
+ "erp_revs.cost.no_estimate": "Проєкт ще не має кошторису в ERP.",
+ "erp_revs.cost.no_price": "без ціни",
+ "erp_revs.cost.no_route": "Ця ERP не повідомляє, як ревізія впливає на кошторис.",
+ "erp_revs.cost.none": "Ця ревізія не змінює жодної позиції кошторису.",
+ "erp_revs.cost.not_here": "Елементів цієї позиції немає в цій моделі.",
+ "erp_revs.cost.show_tip": "Виділяє елементи позиції та показує їх на виді.",
+ "erp_revs.cost.title": "Кошторис в ERP",
+ "erp_revs.cost.total": "Кошторис {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Позиції без ціни в ERP: {n}.",
+ "erp_revs.cost.variant": "Ревізія {n}: {after} ({delta} відносно цієї)"
 }

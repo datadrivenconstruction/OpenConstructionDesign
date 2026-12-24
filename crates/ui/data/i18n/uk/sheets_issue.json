@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Рядків не показано: {n}",
  "sheets.paper.warn_hidden": "«{title}»: рядків не показано: {n}",
  "sheets.paper.warn_clipped": "«{title}»: текст обрізано в рядках: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": рамка аркуша обрізає вигляд при 1:{scale} на {paper}. У рамку вміщується при: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": рамка аркуша обрізає вигляд при 1:{scale} на {paper}. Не вміщується в жодному масштабі й форматі зі списку",
+ "sheets.paper.warn_off_stamp": "\"{title}\": основний напис перекриває вид при 1:{scale} на {paper}. У рамку вміщується при: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": основний напис перекриває вид при 1:{scale} на {paper}. Не вміщується в жодному масштабі й форматі зі списку",
  "sheets.paper.warn_heavy": "«{title}»: модель завелика для одного вигляду; об’єкти не показано або вони не закривають те, що за ними: {n}",
  "sheets.paper.warn_revisions": "Старіші ревізії не показано: {n}",
  "sheets.print.hint": "Поля: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · зупинено",
  "sheets.print.failed": "Помилки: {n}",
  "sheets.print.warnings": "Не вміщено: {n}",
+ "sheets.print.unfilled": "Залишилося порожнім: {n}",
  "sheets.print.overwrite": "Файли, що буде замінено: {n}",
  "sheets.print.replace": "Замінити",
  "sheets.print.saved_as": "Файл зайнятий, збережено як {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "ГІП",
  "sheets.std.gost.doc_no": "№ док.",
  "sheets.std.iso.document_type": "Тип документа",
+ "sheets.std.iso.project": "Проєкт",
+ "sheets.std.iso.checker": "Перевірив",
+ "sheets.std.iso.format": "Папір",
  "sheets.cloud.hint": "Хмара змін: клацайте точки навколо зміни над видом, Enter ставить хмару, Esc скасовує",
  "sheets.cloud.few": "Хмарі потрібно щонайменше 3 точки",
- "sheets.cloud.no_view": "Почніть хмару над видом, розміщеним на аркуші"
+ "sheets.cloud.no_view": "Почніть хмару над видом, розміщеним на аркуші",
+ "sheets.redline.few": "Для цієї позначки потрібно більше точок",
+ "sheets.redline.hint": "Позначка: клацайте точки на аркуші, Enter чи подвійний клік розміщує її, Esc скасовує",
+ "sheets.redline.need_text": "Спочатку введіть текст позначки у вікні питань"
 }

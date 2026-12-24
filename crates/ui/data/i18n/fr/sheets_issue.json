@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Lignes non affichées : {n}",
  "sheets.paper.warn_hidden": "« {title} » : lignes non affichées : {n}",
  "sheets.paper.warn_clipped": "« {title} » : texte tronqué dans les lignes : {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\" : le cadre de la feuille coupe la vue au 1:{scale} sur {paper}. Tient dans le cadre avec : {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\" : le cadre de la feuille coupe la vue au 1:{scale} sur {paper}. Aucune échelle ni aucun format de la liste ne le contient",
+ "sheets.paper.warn_off_stamp": "\"{title}\": le cartouche la recouvre à 1:{scale} sur {paper}. Tient dans le cadre avec : {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": le cartouche la recouvre à 1:{scale} sur {paper}. Aucune échelle ni aucun format de la liste ne le contient",
  "sheets.paper.warn_heavy": "« {title} » : modèle trop volumineux pour une vue ; objets omis ou ne masquant pas ce qui est derrière : {n}",
  "sheets.paper.warn_revisions": "Anciennes révisions non affichées : {n}",
  "sheets.print.hint": "Champs : {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · arrêtée",
  "sheets.print.failed": "Échecs : {n}",
  "sheets.print.warnings": "Ne tenait pas : {n}",
+ "sheets.print.unfilled": "Resté vide : {n}",
  "sheets.print.overwrite": "Fichiers qui seront remplacés : {n}",
  "sheets.print.replace": "Remplacer",
  "sheets.print.saved_as": "Le fichier est utilisé, enregistré sous {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Ingénieur en chef",
  "sheets.std.gost.doc_no": "N° doc.",
  "sheets.std.iso.document_type": "Type de document",
+ "sheets.std.iso.project": "Projet",
+ "sheets.std.iso.checker": "Vérifié par",
+ "sheets.std.iso.format": "Papier",
  "sheets.cloud.hint": "Nuage de révision : cliquez des points autour de la modification sur une vue, Entrée le place, Échap annule",
  "sheets.cloud.few": "Un nuage demande au moins 3 points",
- "sheets.cloud.no_view": "Commencez le nuage sur une vue placée sur la feuille"
+ "sheets.cloud.no_view": "Commencez le nuage sur une vue placée sur la feuille",
+ "sheets.redline.few": "Cette annotation demande plus de points",
+ "sheets.redline.hint": "Annotation : cliquez des points sur la feuille, Entrée ou un double-clic la place, Échap annule",
+ "sheets.redline.need_text": "Saisissez d'abord le texte de l'annotation dans la fenêtre des problèmes"
 }

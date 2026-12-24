@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "volný konec prutu",
  "rebar.an.issue.short": "prut je příliš krátký",
  "rebar.an.issue.close_nodes": "uzly jsou blízko, ale nesloučeny",
- "rebar.an.issue.unsupported": "žádná cesta k podpoře"
+ "rebar.an.issue.unsupported": "žádná cesta k podpoře",
+ "rebar.host.pile": "Pilota",
+ "rebar.host.raft": "Základová deska",
+ "rebar.host.strip_footing": "Pásový základ"
 }

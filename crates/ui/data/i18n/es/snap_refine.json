@@ -2,7 +2,7 @@
  "snap_refine.settings.snap_px": "Radio de ajuste",
  "snap_refine.settings.snap_px_desc": "Qué tan cerca debe estar el cursor de un punto o línea para ajustarse, en píxeles de pantalla. Un valor mayor ayuda en pantallas táctiles y de alta densidad.",
  "snap_refine.settings.angle_step": "Paso de ángulo",
- "snap_refine.settings.angle_step_desc": "Atracción de dirección al dibujar y arrastrar: los ángulos rectos atraen más, luego los pasos de este ángulo medidos desde los ejes de los muros con los que trabajas. 0 deja solo los ángulos rectos. Mayús lo libera; el bloqueo de la barra de estado fija la dirección.",
+ "snap_refine.settings.angle_step_desc": "Atracción de dirección al dibujar y arrastrar: los ángulos rectos atraen más, luego los pasos de este ángulo medidos desde los ejes de los muros con los que trabaja. 0 deja solo los ángulos rectos. Mayús lo libera; el bloqueo de la barra de estado fija la dirección.",
  "snap_refine.settings.px_suffix": " px",
  "snap_refine.hint.horizontal": "Horizontal",
  "snap_refine.hint.vertical": "Vertical",

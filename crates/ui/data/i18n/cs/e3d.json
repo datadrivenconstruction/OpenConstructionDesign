@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Střecha 3D",
  "e3d.grip.mep_stretch": "Tažením prodloužíte nebo zkrátíte trasu v jejím posledním úseku. Zadáním čísla nastavíte délku úseku.",
  "e3d.grip.mep_vertex": "Tažením přesunete tento bod. Ctrl ho zvedne, číslo nastaví vzdálenost.",
- "e3d.grip.mep_move": "Tažením přesunete celou trasu."
+ "e3d.grip.mep_move": "Tažením přesunete celou trasu.",
+ "e3d.snap.cloud": "Bod skenu",
+ "e3d.snap.cloudface": "Plocha skenu"
 }

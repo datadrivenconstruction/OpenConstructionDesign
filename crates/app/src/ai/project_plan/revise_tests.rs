@@ -499,3 +499,117 @@ fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
     runs.sort_unstable();
     assert_eq!(runs, m.mep_runs(None).unwrap(), "one record for every run");
 }
+
+/// One item as the draft runs it; its steps.
+fn item(ed: &mut Editor, floors: u32, height: f64) -> Vec<ModelStep> {
+    let input = json!({"typology": "house", "floors": floors, "services": true, "floor_height": height});
+    let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| compile_one(cx, &op).map_err(|e| e.0)).unwrap()
+}
+
+fn all_runs(ed: &Editor) -> String {
+    let m = &ed.model;
+    let runs: Vec<(i64, RunSpec)> = m.mep_runs(None).unwrap().into_iter().map(|i| (i, m.mep_run(i).unwrap())).collect();
+    format!("{runs:?}")
+}
+
+fn applied(ed: &mut Editor, steps: Vec<ModelStep>) {
+    let base_head = ed.model.change_head();
+    let plan = crate::ai::plan::CompiledPlan { base_head, steps: std::sync::Arc::new(steps) };
+    crate::ai::exec::apply(ed, &plan).unwrap();
+}
+
+/// A device moved after a revision in the same plan takes its run along on Apply as in the draft.
+#[test]
+fn a_device_moved_after_a_revision_in_one_plan_is_followed_on_apply_as_in_the_draft() {
+    let (mut draft, mut real) = (editor(), editor());
+    for ed in [&mut draft, &mut real] {
+        let steps = item(&mut editor(), 2, 3.0);
+        applied(ed, steps);
+    }
+    let mut steps = item(&mut draft, 2, 3.3);
+    let devices: Vec<i64> = load(&draft.model, "P1").unwrap().recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
+    let mut followed = false;
+    for id in devices {
+        let (top, before) = (draft.model.op_top().unwrap(), all_runs(&draft));
+        let mut spec = draft.model.component(id).unwrap();
+        spec.at.0 += 0.05;
+        let mut moved = vec![];
+        let res = compiling(&mut draft, |cx| crate::ai::plan::push(cx, &mut moved, ModelStep::Comp { id, spec }).map(|_| ()));
+        if res.is_ok() && all_runs(&draft) != before {
+            steps.extend(moved);
+            followed = true;
+            break;
+        }
+        draft.model.rollback_to(top).unwrap();
+    }
+    assert!(followed, "no device of the house has a run that follows it");
+    applied(&mut real, steps);
+    assert_eq!(all_runs(&real), all_runs(&draft));
+}
+
+/// A project created and revised in one plan lands as the draft showed it.
+#[test]
+fn a_project_created_and_revised_in_one_plan_applies_as_drafted() {
+    let (mut draft, mut real) = (editor(), editor());
+    let mut steps = item(&mut draft, 2, 3.0);
+    steps.extend(item(&mut draft, 2, 3.3));
+    applied(&mut real, steps);
+    assert_eq!(all_runs(&real), all_runs(&draft));
+    let recs = load(&real.model, "P1").unwrap().recs;
+    let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    runs.sort_unstable();
+    assert_eq!(runs, real.model.mep_runs(None).unwrap(), "one record for every run");
+}
+
+/// A higher storey moves the levels and rewrites the walls on them: the revision still changes
+/// those walls, and their openings fit.
+#[test]
+fn a_higher_storey_revises_the_walls_the_level_move_rewrote() {
+    let mut ed = editor();
+    for height in [3.0, 3.3] {
+        let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        let kept = compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| cx.skips.iter().map(|s| s.why.clone()).collect::<Vec<_>>()).map_err(|e| e.0));
+        let kept = kept.unwrap_or_else(|e| panic!("{height}: {e}"));
+        assert!(!kept.iter().any(|w| w.contains("by hand")), "{height}: {kept:?}");
+    }
+}
+
+/// A wall changed by hand before a level move stays the person's own, revision after revision;
+/// every other wall follows, and one Undo takes a revision back with its records.
+#[test]
+fn a_wall_changed_by_hand_stays_across_level_moves() {
+    let revise = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            let steps = compile_one(cx, &op).map_err(|e| e.0).unwrap();
+            let kept: Vec<(String, i64)> = cx.skips.iter().filter(|s| s.why.contains("by hand")).map(|s| (s.cat.clone(), s.id)).collect();
+            (steps, kept)
+        })
+    };
+    let one = |ed: &Editor, sql: &str| ed.model.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    let (mut draft, mut real) = (editor(), editor());
+    let first = revise(&mut editor(), 3.0).0;
+    applied(&mut draft, first.clone());
+    applied(&mut real, first);
+    // a wall without openings, so the revised openings have nothing to fit into it
+    let wall = one(&draft, "SELECT min(id) FROM wall WHERE id NOT IN (SELECT wall FROM opening)");
+    let other = one(&draft, &format!("SELECT min(id) FROM wall_type WHERE id<>(SELECT wtype FROM wall WHERE id={wall})"));
+    for ed in [&mut draft, &mut real] {
+        ed.model.set_wall_type(wall, other).unwrap();
+    }
+    let mut before = load(&real.model, "P1").unwrap().recs;
+    for height in [3.3, 3.4] {
+        before = load(&real.model, "P1").unwrap().recs;
+        let (steps, kept) = revise(&mut draft, height);
+        assert_eq!(kept, vec![("wall".to_string(), wall)], "{height}");
+        applied(&mut real, steps);
+        assert_eq!(one(&real, &format!("SELECT wtype FROM wall WHERE id={wall}")), other, "{height}");
+    }
+    assert_ne!(load(&real.model, "P1").unwrap().recs, before);
+    real.undo();
+    assert_eq!(load(&real.model, "P1").unwrap().recs, before);
+    assert_eq!(one(&real, &format!("SELECT wtype FROM wall WHERE id={wall}")), other);
+}

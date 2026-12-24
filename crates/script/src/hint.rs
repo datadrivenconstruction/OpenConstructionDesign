@@ -7,12 +7,16 @@ use crate::{ErrorKind, LimitKind, ScriptError, STD_NAMES};
 pub(crate) const PARAMS: &str =
     "pass params as {name: value}; lengths as text with a unit like \"12 m\"";
 
-pub(crate) fn limit(k: LimitKind, allow_many: bool, hard: usize) -> String {
+pub(crate) fn limit(k: LimitKind, allow_many: bool, hard: usize, ops: u64) -> String {
     match k {
-        LimitKind::Cpu | LimitKind::Ops => {
-            "make loops shorter, use pattern() and components, or check for a loop that never ends;              this limit is fixed in the script engine and has no setting or flag"
-                .to_string()
-        }
+        LimitKind::Cpu | LimitKind::Ops if ops >= crate::OPS_HARD => format!(
+            "make loops shorter, use pattern() and components, or check for a loop that never ends; {} operations is the highest value the script engine allows",
+            crate::OPS_HARD
+        ),
+        LimitKind::Cpu | LimitKind::Ops => format!(
+            "make loops shorter, use pattern() and components, or check for a loop that never ends (no setting or flag ends such a loop); a long script that does end can have a higher operations limit and CPU time with `ddc run ... --max-ops N` on the command line, N up to {}",
+            crate::OPS_HARD
+        ),
         LimitKind::Memory => "keep fewer values in tables; build parts as you go;              this limit is fixed in the script engine and has no setting or flag"
             .to_string(),
         LimitKind::Elements if allow_many => format!(
@@ -338,6 +342,7 @@ pub(crate) fn name_functions(lua: &mlua::Lua, known: &std::collections::HashSet<
 
 fn named_fn(lua: &mlua::Lua, f: mlua::Function, name: String) -> mlua::Result<mlua::Function> {
     lua.create_function(move |_, args: mlua::MultiValue| {
+        crate::args::check(&name, &args)?;
         f.call::<mlua::MultiValue>(args).map_err(|e| with_name(e, &name))
     })
 }

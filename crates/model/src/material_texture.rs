@@ -18,6 +18,10 @@ pub const BUILTIN_TEXTURES: [&str; 17] = [
 /// Tile size limits, metres.
 pub const TEXTURE_SCALE_MIN: f64 = 0.01;
 pub const TEXTURE_SCALE_MAX: f64 = 100.0;
+/// Repeat of the tone picture, metres: far longer than a texture tile.
+pub const TONE_SCALE_MIN: f64 = 1.0;
+pub const TONE_SCALE_MAX: f64 = 2000.0;
+pub const TONE_SCALE_DEFAULT: f64 = 50.0;
 /// Largest embedded image kept in the file (PNG or JPEG).
 pub const TEXTURE_EMBED_MAX: usize = 4 * 1024 * 1024;
 
@@ -53,6 +57,29 @@ impl MeshScope {
         match self {
             Self::Element => "element",
             Self::Category => "category",
+        }
+    }
+}
+
+/// An optional picture beside the texture: its relief (tangent-space normals, green up) or its
+/// roughness (red channel, white rough), both laid and sized as the texture is. Or its tone: a
+/// second colour layer multiplied over the texture at its own repeat (streaks and drifts of a
+/// wide wall), white leaving the colour as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceMap {
+    Normal,
+    Rough,
+    Tone,
+}
+
+impl SurfaceMap {
+    pub const ALL: [SurfaceMap; 3] = [SurfaceMap::Normal, SurfaceMap::Rough, SurfaceMap::Tone];
+
+    fn column(self) -> &'static str {
+        match self {
+            Self::Normal => "map_normal",
+            Self::Rough => "map_rough",
+            Self::Tone => "map_tone",
         }
     }
 }
@@ -101,6 +128,10 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
         ("tex_scale", "REAL"),
         ("tex_rot", "REAL"),
         ("tex_image", "BLOB"),
+        ("map_normal", "TEXT"),
+        ("map_rough", "TEXT"),
+        ("map_tone", "TEXT"),
+        ("tone_scale", "REAL"),
     ] {
         if !has_column(db, col)? {
             db.execute_batch(&format!("ALTER TABLE material ADD COLUMN {col} {ty}"))?;
@@ -227,7 +258,7 @@ impl Model {
     /// image: length and tail of the PNG, which holds the CRC of the last data chunk.
     pub fn material_texture_slots(&self) -> Result<Vec<(MaterialTextureRow, String)>, Error> {
         let mut st = self.db.prepare(
-            "SELECT name,tex_kind,tex_ref,tex_scale,tex_rot,             CASE WHEN tex_kind='embedded' THEN coalesce(tex_ref, length(tex_image) || ':' || hex(substr(tex_image, -32)), '') ELSE '' END FROM material              WHERE tex_kind IS NOT NULL ORDER BY name",
+            "SELECT name,tex_kind,tex_ref,tex_scale,tex_rot,             CASE WHEN tex_kind='embedded' THEN coalesce(tex_ref, length(tex_image) || ':' || hex(substr(tex_image, -32)), '') ELSE '' END || coalesce('|n' || map_normal, '') || coalesce('|r' || map_rough, '') || coalesce('|t' || map_tone || '@' || coalesce(tone_scale, ''), '') FROM material              WHERE tex_kind IS NOT NULL ORDER BY name",
         )?;
         let rows = st.query_map([], |r| {
             Ok((
@@ -310,7 +341,7 @@ impl Model {
                 None => {
                     db.execute(
                         "UPDATE material SET tex_kind=NULL,tex_ref=NULL,tex_scale=NULL,\
-                         tex_rot=NULL,tex_image=NULL WHERE id=?1",
+                         tex_rot=NULL,tex_image=NULL,map_normal=NULL,map_rough=NULL,map_tone=NULL,tone_scale=NULL WHERE id=?1",
                         [id],
                     )?;
                 }
@@ -340,6 +371,73 @@ impl Model {
                 "UPDATE material SET tex_scale=?2,tex_rot=?3 WHERE id=?1 AND tex_kind IS NOT NULL",
                 params![id, scale_m, rotation_deg % 360.0],
             )?;
+            if n == 0 {
+                return Err(Error::Invalid(format!("material '{name}' has no texture")));
+            }
+            Ok(((), id, inv))
+        })
+    }
+
+    /// Metres of one repeat of the tone picture; the default until one is set.
+    pub fn material_tone_scale(&self, name: &str) -> Result<f64, Error> {
+        Ok(self
+            .db
+            .prepare_cached("SELECT tone_scale FROM material WHERE name=?1")?
+            .query_row([name], |r| r.get::<_, Option<f64>>(0))
+            .optional()?
+            .flatten()
+            .unwrap_or(TONE_SCALE_DEFAULT))
+    }
+
+    /// Repeat of the tone picture of a material that has a texture; one undo step.
+    pub fn set_material_tone_scale(&mut self, name: &str, scale_m: f64) -> Result<(), Error> {
+        if !(TONE_SCALE_MIN..=TONE_SCALE_MAX).contains(&scale_m) {
+            return Err(Error::Invalid("tone size must be 1..2000 m".into()));
+        }
+        let name = name.to_string();
+        self.op("material_texture", move |db| {
+            let id = row_id(db, &name)?.ok_or_else(|| Error::Invalid(format!("no material '{name}'")))?;
+            let inv = Inv::default().restore(db, "material", "id", id)?;
+            let n = db.execute("UPDATE material SET tone_scale=?2 WHERE id=?1 AND tex_kind IS NOT NULL", params![id, scale_m])?;
+            if n == 0 {
+                return Err(Error::Invalid(format!("material '{name}' has no texture")));
+            }
+            Ok(((), id, inv))
+        })
+    }
+
+    /// The picture of a surface map of a material, PNG or JPEG bytes.
+    pub fn material_map(&self, name: &str, map: SurfaceMap) -> Result<Option<Vec<u8>>, Error> {
+        let col = map.column();
+        Ok(self
+            .db
+            .prepare_cached(&format!("SELECT i.bytes FROM material m JOIN material_image i ON i.hash=m.{col} WHERE m.name=?1"))?
+            .query_row([name], |r| r.get::<_, Vec<u8>>(0))
+            .optional()?)
+    }
+
+    /// Sets (PNG or JPEG bytes, kept in the project) or removes (`None`) a surface map of a
+    /// material that has a texture. One undo step.
+    pub fn set_material_map(&mut self, name: &str, map: SurfaceMap, image: Option<Vec<u8>>) -> Result<(), Error> {
+        if let Some(b) = &image {
+            if b.len() > TEXTURE_EMBED_MAX || !is_image_bytes(b) {
+                return Err(Error::Invalid("a surface map must be a PNG or JPEG of at most 4 MiB".into()));
+            }
+        }
+        if image.is_none() && self.material_map(name, map)?.is_none() {
+            return Ok(());
+        }
+        let (name, col) = (name.to_string(), map.column());
+        self.op("material_texture", move |db| {
+            let id = row_id(db, &name)?.ok_or_else(|| Error::Invalid(format!("no material '{name}'")))?;
+            let inv = Inv::default().restore(db, "material", "id", id)?;
+            let hash = image.as_deref().map(|b| -> Result<String, Error> {
+                let h = content_hash(b);
+                db.execute("INSERT OR IGNORE INTO material_image(hash,bytes) VALUES (?1,?2)", params![h, b])?;
+                Ok(h)
+            });
+            let hash = hash.transpose()?;
+            let n = db.execute(&format!("UPDATE material SET {col}=?2 WHERE id=?1 AND tex_kind IS NOT NULL"), params![id, hash])?;
             if n == 0 {
                 return Err(Error::Invalid(format!("material '{name}' has no texture")));
             }
@@ -558,6 +656,44 @@ mod tests {
 
     fn model() -> Model {
         Model::open(":memory:").unwrap()
+    }
+
+    #[test]
+    fn the_tone_layer_is_kept_sized_and_undone_and_goes_with_the_texture() {
+        let mut m = Model::open(":memory:").unwrap();
+        let png = [PNG_MAGIC.as_slice(), &[1; 16]].concat();
+        assert!(m.set_material_tone_scale("Brick", 100.0).is_err(), "no material");
+        m.set_material_texture("Brick", Some((MaterialTexture::builtin("brick", 0.6), None))).unwrap();
+        m.set_material_map("Brick", SurfaceMap::Tone, Some(png.clone())).unwrap();
+        assert_eq!(m.material_tone_scale("Brick").unwrap(), TONE_SCALE_DEFAULT);
+        let before = m.material_texture_slots().unwrap()[0].1.clone();
+        m.set_material_tone_scale("Brick", 2000.0).unwrap();
+        assert_ne!(m.material_texture_slots().unwrap()[0].1, before, "the stamp notices the size");
+        assert_eq!(m.material_tone_scale("Brick").unwrap(), 2000.0);
+        assert!(m.set_material_tone_scale("Brick", 2001.0).is_err() && m.set_material_tone_scale("Brick", f64::NAN).is_err());
+        m.undo().unwrap();
+        assert_eq!(m.material_tone_scale("Brick").unwrap(), TONE_SCALE_DEFAULT);
+        m.set_material_texture("Brick", None).unwrap();
+        assert_eq!(m.material_map("Brick", SurfaceMap::Tone).unwrap(), None);
+    }
+
+    #[test]
+    fn surface_maps_are_kept_undone_and_dropped_with_the_texture() {
+        let mut m = Model::open(":memory:").unwrap();
+        let png = [&PNG_MAGIC[..], &[1, 2, 3, 4]].concat();
+        assert!(m.set_material_map("Brick", SurfaceMap::Normal, Some(png.clone())).is_err(), "no material yet");
+        m.set_material_texture("Brick", Some((MaterialTexture::builtin("brick", 0.6), None))).unwrap();
+        let before = m.material_texture_slots().unwrap()[0].1.clone();
+        m.set_material_map("Brick", SurfaceMap::Normal, Some(png.clone())).unwrap();
+        assert_eq!(m.material_map("Brick", SurfaceMap::Normal).unwrap(), Some(png.clone()));
+        assert_eq!(m.material_map("Brick", SurfaceMap::Rough).unwrap(), None);
+        assert_ne!(m.material_texture_slots().unwrap()[0].1, before, "the stamp notices the map");
+        m.undo().unwrap();
+        assert_eq!(m.material_map("Brick", SurfaceMap::Normal).unwrap(), None);
+        m.set_material_map("Brick", SurfaceMap::Rough, Some(png)).unwrap();
+        m.set_material_texture("Brick", None).unwrap();
+        assert_eq!(m.material_map("Brick", SurfaceMap::Rough).unwrap(), None);
+        assert!(m.set_material_map("Brick", SurfaceMap::Rough, Some(vec![0; 8])).is_err());
     }
 
     #[test]

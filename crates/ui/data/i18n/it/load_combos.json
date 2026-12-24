@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "verificare con un ingegnere qualificato",
+ "combo.report.label": "Combinazione di carico",
+ "combo.report.rule": "regola {rule}",
+ "combo.state.accidental": "Eccezionale",
+ "combo.state.seismic": "Sismica",
+ "combo.state.sls_char": "Esercizio, caratteristica",
+ "combo.state.sls_freq": "Esercizio, frequente",
+ "combo.state.sls_qp": "Esercizio, quasi permanente",
+ "combo.state.uls": "Stato limite ultimo"
+}

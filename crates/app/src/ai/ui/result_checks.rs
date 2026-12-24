@@ -8,7 +8,7 @@ use super::kit::{self, space, Button, Tone};
 use super::result_tabs::{self, Count, ModelKey, ResultInfo, AUTO_MAX, BODY_MAX};
 use super::{Action, Cx};
 use crate::shell::EditorApp;
-use ddc_model::checks::{run_all, CheckScope, Finding, Fix};
+use ddc_model::checks::{family_rules_touched, run_all, CheckScope, Finding, Fix, AFTER_CHANGE_BUDGET};
 use ddc_model::{ElKey, OpMark};
 use ddc_ui::notify::Level;
 use ddc_ui::theme::Role;
@@ -87,7 +87,13 @@ pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
 fn run(st: &mut State, app: &mut EditorApp, r: &ResultInfo) {
     let start = web_time::Instant::now();
     let m = &mut app.ed.model;
-    let found = run_all(m, None, &CheckScope::Elements(r.live()), usize::MAX);
+    // the registry's rules, and the family rules of the result within their budget
+    let with_family = |m: &ddc_model::Model, mut found: Vec<Finding>, els: &[ElKey]| {
+        found.extend(family_rules_touched(m, els, AFTER_CHANGE_BUDGET)?);
+        Ok::<_, ddc_model::Error>(found)
+    };
+    let live = r.live();
+    let found = run_all(m, None, &CheckScope::Elements(live.clone()), usize::MAX).and_then(|f| with_family(m, f, &live));
     if st.before.as_ref().is_none_or(|b| b.0 != r.mark) {
         let scope = CheckScope::Elements(r.changed.clone());
         st.before = if r.changed.is_empty() {
@@ -95,7 +101,8 @@ fn run(st: &mut State, app: &mut EditorApp, r: &ResultInfo) {
         } else {
             m.trial(|m| {
                 m.rollback_to(r.mark.seq - 1)?;
-                run_all(m, None, &scope, usize::MAX)
+                let f = run_all(m, None, &scope, usize::MAX)?;
+                with_family(m, f, &r.changed)
             })
             .ok()
             .map(|f| (r.mark, f))

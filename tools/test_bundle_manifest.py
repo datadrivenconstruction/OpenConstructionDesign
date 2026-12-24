@@ -56,12 +56,23 @@ class BundleManifest(unittest.TestCase):
         (ui / "assets/fonts/i18n").mkdir(parents=True)
         for f in ["NotoSansSC.ttf", "NotoEmoji.ttf"]:
             (ui / "assets/fonts/i18n" / f).write_bytes(b"ttf")
-        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "fonts/NotoSansSC.ttf"])
+        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "fonts/NotoSansSC.ttf"])
         self.assertEqual(json.loads((self.dist / "i18n/de.json").read_text(encoding="utf-8")), {"k": "b", "x": "1"})
         doc = self.write()
         load = {f["path"]: f.get("load") for f in doc["files"]}
         self.assertEqual((load["i18n/de.json"], load["fonts/NotoSansSC.ttf"], load["ddc_web_editor_bg.wasm"]),
                          ("on_demand", "on_demand", None))
+
+    def test_every_locale_is_compiled_into_the_browser_build_or_in_the_bundle(self):
+        ui = Path(__file__).resolve().parents[1] / "crates/ui"
+        src = (ui / "src/i18n.rs").read_text(encoding="utf-8")
+        codes = dict(re.findall(r'^    (\w+) "([\w-]+)" (?:true|false),', src, re.M))
+        self.assertGreaterEqual(len(codes), 45)
+        # what the browser build reads from inside itself: the arms of `load_lang` before the bundle's
+        arms = src.split("fn load_lang(")[1].split('#[cfg(feature = "external-assets")]')[0]
+        built_in = {codes[v] for v in re.findall(r"Lang::(\w+) =>", arms)}
+        bundled = set(bm.assets(self.dist, ui))
+        self.assertEqual([c for c in codes.values() if c not in built_in and f"i18n/{c}.json" not in bundled], [])
 
     def test_built_in_fonts_are_the_ones_the_browser_build_embeds(self):
         src = (WEB.parents[1] / "crates/ui/src/i18n_fonts.rs").read_text(encoding="utf-8")

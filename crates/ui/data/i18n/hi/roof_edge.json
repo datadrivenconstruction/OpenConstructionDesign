@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "प्रोफ़ाइल मान्य है",
  "roof_edge.pe.invalid": "प्रोफ़ाइल स्वयं को काटती है, बहुत छोटी है या उसमें 3 से कम बिंदु हैं",
  "roof_edge.pe.bad_number": "निर्देशांक या बल्ज संख्या नहीं है",
- "roof_edge.pe.no_name": "प्रोफ़ाइल का नाम लिखें",
- "roof_edge.preset_same": "छत का आकार पहले से यही है"
+ "roof_edge.pe.no_name": "प्रोफ़ाइल का नाम लिखें"
 }

@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varyantlar"
+ "ribbon.split_tip": "Varyantlar",
+ "ribbon.pin": "Hızlı erişim araç çubuğuna ekle",
+ "ribbon.pin_full": "Hızlı erişim araç çubuğu dolu ({max} komut). Önce birini kaldırın.",
+ "ribbon.types.door": "Kapı tipleri",
+ "ribbon.types.none": "Bu projede henüz tip yok",
+ "ribbon.types.wall": "Duvar tipleri",
+ "ribbon.types.window": "Pencere tipleri",
+ "ribbon.unpin": "Hızlı erişim araç çubuğundan kaldır"
 }

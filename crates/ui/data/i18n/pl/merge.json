@@ -72,5 +72,16 @@
  "links.changed": "Plik się zmienił.",
  "links.changed_toast": "Połączony plik „{name}” się zmienił. Wczytaj go ponownie w Powiązaniach, gdy będziesz gotów.",
  "links.later": "Później",
- "merge.by_key": "Brak wspólnej historii: elementy dopasowano po GlobalId, usunięcia nie są wykrywane."
+ "merge.by_key": "Brak wspólnej historii: elementy dopasowano po GlobalId, usunięcia nie są wykrywane.",
+ "diff.ghosts": "Widma w 3D",
+ "diff.ghosts_failed": "Nie udało się zbudować widm: {e}",
+ "diff.ghosts_working": "Budowanie widm…",
+ "diff.hint.ghosts": "Pokazuj dodane i zmienione elementy jako barwione powłoki, a usunięte jako przerywane widma; o tym, co widać, decydują rodzaje powyżej",
+ "diff.hint.report": "Zapisz wszystkie zmienione pola oraz zmiany ilości i kosztów według materiału jako XLSX lub PDF",
+ "diff.report": "Raport…",
+ "diff.report_failed": "Nie zapisano porównania: {e}",
+ "diff.report_file": "porównanie wersji",
+ "diff.report_model": "otwarty model",
+ "diff.report_saved": "Zapisano porównanie: {file}",
+ "diff.report_working": "Zapisywanie {file}…"
 }

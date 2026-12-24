@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Opbygger beregningsmodellen ud fra bygningen, henter massen fra stængernes densiteter, dækkene og de permanente lasttilfælde, finder de første egensvingningsformer og gemmer beregningen. Svingningsformerne vises derefter i vinduet Dimensionerende værdier og i 3D.",
+ "modal.err.no_mass": "Konstruktionen har ingen masse: angiv en densitet for stængernes materialer.",
+ "cmd.str.modal_run": "Kør modalanalyse",
+ "modal.done": "Modalanalyse: {n} egenformer, første periode {t} s. Kontrolleres af en kvalificeret ingeniør.",
+ "modal.err.no_members": "Intet at analysere: bygningen har ingen bærende søjle, bjælke eller afstivning.",
+ "modal.err.no_section": "Et bærende element mangler tværsnit eller materiale: giv det en type med begge dele.",
+ "modal.err.other": "Modalanalysen kunne ikke køres: {why}",
+ "modal.err.unstable": "Konstruktionen kan bevæge sig frit: den har ingen understøtninger eller danner en mekanisme. Tilføj fundamenter under søjlerne eller forbind elementerne."
+}

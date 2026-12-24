@@ -29,5 +29,13 @@
  "versions.why.no_file": "এখনো কোনো সংরক্ষিত ফাইল নেই: প্রথম সংরক্ষণ থেকে সংস্করণ রাখা হয়",
  "versions.why.opened_read_only": "প্রকল্পটি শুধু-পঠন অবস্থায় খোলা আছে",
  "versions.why.read_only": "{folder} ফোল্ডারটি শুধু-পঠন: সেখানে কোনো সংস্করণ রাখা যাবে না। যে ফোল্ডারে লেখা যায় সেখানে প্রকল্প সংরক্ষণ করুন",
- "versions.why.unsaved": "আগে আপনার বদল সংরক্ষণ করুন বা বাতিল করুন"
+ "versions.why.unsaved": "আগে আপনার বদল সংরক্ষণ করুন বা বাতিল করুন",
+ "versions.hint.keep_named": "সংরক্ষিত প্রকল্পটি নামযুক্ত সংস্করণ হিসেবে রাখুন; ছাঁটাই কখনো এটি মোছে না",
+ "versions.hint.named": "{name}, লেখক {author}: {message}। তুলনা করতে টিক দিন",
+ "versions.keep_named": "নামযুক্ত সংস্করণ রাখুন",
+ "versions.message_hint": "কী বদলেছে (ঐচ্ছিক)",
+ "versions.name_failed": "নামযুক্ত সংস্করণ রাখা যায়নি: {e}",
+ "versions.name_hint": "সংস্করণের নাম",
+ "versions.named": "“{name}” সংস্করণ রাখা হয়েছে",
+ "versions.why.no_name": "আগে একটি নাম লিখুন"
 }

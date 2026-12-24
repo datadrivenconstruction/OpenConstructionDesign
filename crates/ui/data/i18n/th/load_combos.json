@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "ต้องให้วิศวกรผู้มีคุณวุฒิตรวจสอบ",
+ "combo.report.label": "การรวมน้ำหนักบรรทุก",
+ "combo.report.rule": "กฎ {rule}",
+ "combo.state.accidental": "กรณีอุบัติเหตุ",
+ "combo.state.seismic": "แผ่นดินไหว",
+ "combo.state.sls_char": "สภาวะใช้งาน แบบลักษณะเฉพาะ",
+ "combo.state.sls_freq": "สภาวะใช้งาน แบบเกิดบ่อย",
+ "combo.state.sls_qp": "สภาวะใช้งาน แบบกึ่งถาวร",
+ "combo.state.uls": "สภาวะขีดจำกัดประลัย"
+}

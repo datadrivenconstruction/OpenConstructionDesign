@@ -40,5 +40,7 @@
  "click.tip.mixed": "De {n} markerade har olika värden. Ett värde som skrivs här skrivs till alla; ett tomt fält ändrar ingenting.",
  "click.tip.one": "Skriv ett värde: modellen visar det medan du skriver. Enter eller Tab behåller det som ett steg att ångra, Esc tar tillbaka det.",
  "click.tip.type": "En annan typ för alla {n} markerade, som ett steg att ångra.",
- "click.type": "Typ"
+ "click.type": "Typ",
+ "click.f.host": "Värd",
+ "click.f.location": "Placeringslinje"
 }

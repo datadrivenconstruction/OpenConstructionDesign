@@ -72,5 +72,16 @@
  "links.changed": "Il file è cambiato.",
  "links.changed_toast": "Il file collegato «{name}» è cambiato. Ricaricalo da Collegamenti quando vuoi.",
  "links.later": "Più tardi",
- "merge.by_key": "Nessuna cronologia comune: gli elementi sono abbinati per GlobalId, le eliminazioni non vengono rilevate."
+ "merge.by_key": "Nessuna cronologia comune: gli elementi sono abbinati per GlobalId, le eliminazioni non vengono rilevate.",
+ "diff.ghosts": "Fantasmi in 3D",
+ "diff.ghosts_failed": "Impossibile costruire i fantasmi: {e}",
+ "diff.ghosts_working": "Costruzione dei fantasmi…",
+ "diff.hint.ghosts": "Mostra gli elementi aggiunti e modificati come involucri colorati e quelli rimossi come fantasmi tratteggiati; le categorie qui sopra scelgono cosa viene mostrato",
+ "diff.hint.report": "Salva ogni campo modificato e le variazioni di quantità e costi per materiale come XLSX o PDF",
+ "diff.report": "Report…",
+ "diff.report_failed": "Il confronto non è stato salvato: {e}",
+ "diff.report_file": "confronto versioni",
+ "diff.report_model": "il modello aperto",
+ "diff.report_saved": "Confronto salvato: {file}",
+ "diff.report_working": "Scrittura di {file}…"
 }

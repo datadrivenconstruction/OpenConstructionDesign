@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} på {1} m ligger på eller över överkanten av dess nivå {2} ({3} m)",
  "ai.check.off_level_below": "{0} ligger {1} m under sin nivå {2}",
  "ai.check.shaft_cuts_nothing": "Schaktet från {0} skär ingen bjälklag, tak eller takkonstruktion",
- "ai.check.stair_outside_shaft": "Trappan går {0} m utanför {1}"
+ "ai.check.stair_outside_shaft": "Trappan går {0} m utanför {1}",
+ "ai.check.motion_skipped": "Rörelsen inte kontrollerad: {a}; kollisionskontrollen omfattar bara det ritade läget",
+ "ai.check.motion_unbounded": "Rörelsen inte kontrollerad: {a}; formeln begränsar inte rörelsebanan",
+ "ai.check.motion_blocked": "Rörelsen blockerad: {a} × {b}",
+ "ai.check.room_above_storey": "Rummet är {0} m högt i ett våningsplan på {1} m",
+ "ai.check.stair_no_arrival": "Trappan slutar utan golv: närmaste golv är {0} m bort",
+ "ai.check.wall_in_opening": "En vägg slutar inne i {0}",
+ "ai.check.grid_clear": "Stomlinje {0} går utanför alla väggar och pelare",
+ "ai.check.grid_not_checked": "Stomlinjer inte kontrollerade: projektet innehåller importerade nät",
+ "ai.check.clash_touch": "Kontakt: {a} och {b} (kontaktlängd, ingen överlappning)"
 }

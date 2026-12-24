@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} a {1} m è al livello o sopra la sommità del suo livello {2} ({3} m)",
  "ai.check.off_level_below": "{0} si trova {1} m sotto il suo livello {2}",
  "ai.check.shaft_cuts_nothing": "Il vano da {0} non taglia alcuna soletta, controsoffitto o copertura",
- "ai.check.stair_outside_shaft": "La scala corre {0} m fuori da {1}"
+ "ai.check.stair_outside_shaft": "La scala corre {0} m fuori da {1}",
+ "ai.check.motion_skipped": "Movimento non verificato: {a}; il controllo interferenze copre solo la posizione disegnata",
+ "ai.check.motion_unbounded": "Movimento non verificato: {a}; la formula non limita la corsa",
+ "ai.check.motion_blocked": "Movimento bloccato: {a} × {b}",
+ "ai.check.room_above_storey": "Il locale è alto {0} m in un piano di {1} m",
+ "ai.check.stair_no_arrival": "La scala arriva senza solaio: il più vicino è a {0} m",
+ "ai.check.wall_in_opening": "Un muro termina dentro {0}",
+ "ai.check.grid_clear": "L’asse {0} non passa per alcun muro o pilastro",
+ "ai.check.grid_not_checked": "Assi non controllati: il progetto contiene mesh importate",
+ "ai.check.clash_touch": "Contatto: {a} e {b} (lunghezza di contatto, senza sovrapposizione)"
 }

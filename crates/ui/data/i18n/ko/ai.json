@@ -16,6 +16,12 @@
  "ai.fix.clash": "충돌 해결",
  "ai.fix.delete": "초과 요소 제거",
  "ai.fix.edit": "값 수정",
+ "ai.pictures.allow": "이미지 허용",
+ "ai.pictures.blind": "사용 중인 모델은 이미지를 읽지 못합니다. 결과를 보지 않고 작업합니다.",
+ "ai.pictures.body": "{to}이(가) 작업을 확인하고 고치기 위해 밑그림을 포함하여 모델에 보이는 내용의 이미지를 받습니다.",
+ "ai.pictures.kept": "답변은 이 주소 또는 에이전트에 대해 모든 프로젝트에서 유지됩니다. AI 도우미 설정에서 바꿀 수 있습니다.",
+ "ai.pictures.off": "이미지를 보내지 않았습니다. 이 주소 또는 에이전트에는 이미지가 허용되지 않습니다. AI 도우미 설정에서 바꿀 수 있습니다.",
+ "ai.pictures.title": "모델 이미지를 보낼까요?",
  "ai.settings.preset.gateway": "모델 게이트웨이",
  "ai.settings.preset.gateway_sub": "공통 채팅 인터페이스로 여러 모델을 키 하나로 사용합니다. 주소는 이미 입력되어 있습니다. 모델 목록을 불러와 하나를 고르면 가격도 함께 적용됩니다.",
  "ai.unit.count": "개",
@@ -48,7 +54,7 @@
  "ai.consent.project": "이 프로젝트와 주소에 대해",
  "ai.consent.snapshots": "현재 평면 또는 3D 뷰의 스냅샷",
  "ai.consent.snapshots_hint": "스냅샷에는 언더레이를 포함해 보이는 모든 내용이 나타납니다.",
- "ai.consent.snapshots_renders": "체크하지 않으면 스크린샷과 자동 그림은 전송되지 않습니다. AI가 직접 요청하는 평면도, 3D, 도면 시트 그림은 그래도 전송됩니다.",
+ "ai.consent.snapshots_renders": "체크하면 스크린샷, 자동 그림, AI가 요청하는 평면도, 3D, 도면 시트 그림이 전송됩니다. 체크하지 않거나 이 주소에 “아니요”가 저장되어 있으면 요청한 평면도, 3D, 도면 시트 그림만 전송됩니다. 두 경우 모두 첨부한 파일의 그림과 페이지는 AI가 읽을 때 전송됩니다.",
  "ai.consent.stays": "남는 내용",
  "ai.consent.stays_list": "프로젝트 파일 전체, 메시, 경로, 요청 밖의 데이터.",
  "ai.consent.title": "이 주소로 데이터를 보낼까요?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "포트 11434 또는 1234에서 서버를 찾지 못했습니다. Ollama 또는 LM Studio를 실행한 뒤 다시 검색하세요.",
  "ai.simple.local_no_models": "{server}은(는) 실행 중이지만 모델이 아직 없습니다. {server}에서 모델을 내려받은 뒤 다시 검색하세요.",
  "ai.tool.plan_rooms": "평면도 배치 중",
- "ai.tool.place_underlay": "평면도 아래 스캔"
+ "ai.tool.place_underlay": "평면도 아래 스캔",
+ "ai.settings.preset.vendor_sub": "주소가 입력되었습니다. 키를 붙여넣으세요. 모델 목록은 공급자에서 가져옵니다.",
+ "ai.tool.underlay_on_sheets": "시트의 언더레이"
 }

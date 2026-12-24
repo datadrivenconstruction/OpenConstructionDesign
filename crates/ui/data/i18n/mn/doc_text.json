@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Хуудсуудыг засах",
  "api.cmd.write_documents": "Төслийн баримтын текстүүд",
  "ai.tool.edit_sheets": "Хуудсуудыг засах",
- "ai.tool.write_documents": "Төслийн баримтын текстүүд"
+ "ai.tool.write_documents": "Төслийн баримтын текстүүд",
+ "doctext.col.paper": "Цаасны хэмжээ",
+ "doctext.pack": "Загварын багц",
+ "doctext.pack.apply": "Хэрэглэх",
+ "doctext.pack.done": "Загварын багц хэрэглэгдлээ: {name}",
+ "doctext.pack.failed": "Загварын багц хэрэглэгдсэнгүй: {error}",
+ "doctext.pack.hint": "Тухайн улсын баримтын гарчиг, бүлгийн текстийг тохируулна; таны өөрийн текст хэвээр үлдэнэ",
+ "doctext.pack.none": "Загварын багц сонгох",
+ "doctext.sec.register": "Зургууд"
 }

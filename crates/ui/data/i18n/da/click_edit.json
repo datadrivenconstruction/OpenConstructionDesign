@@ -40,5 +40,7 @@
  "click.tip.mixed": "De {n} valgte har forskellige værdier. En værdi, der skrives her, skrives til alle; et tomt felt ændrer intet.",
  "click.tip.one": "Skriv en værdi: modellen viser den, mens du skriver. Enter eller Tab gemmer den som ét fortrydelsestrin, Esc tager den tilbage.",
  "click.tip.type": "En anden type for alle {n} valgte, som ét fortrydelsestrin.",
- "click.type": "Type"
+ "click.type": "Type",
+ "click.f.host": "Vært",
+ "click.f.location": "Placeringslinje"
 }

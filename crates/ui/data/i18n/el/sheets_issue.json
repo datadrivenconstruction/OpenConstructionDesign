@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Γραμμές που δεν εμφανίζονται: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": γραμμές που δεν εμφανίζονται: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": κείμενο περικομμένο σε γραμμές: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": το πλαίσιο του φύλλου το κόβει σε 1:{scale} σε {paper}. Χωρά στο πλαίσιο με: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": το πλαίσιο του φύλλου το κόβει σε 1:{scale} σε {paper}. Καμία κλίμακα ή χαρτί της λίστας δεν το χωρά",
+ "sheets.paper.warn_off_stamp": "\"{title}\": η πινακίδα το καλύπτει σε 1:{scale} στο {paper}. Χωρά στο πλαίσιο με: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": η πινακίδα το καλύπτει σε 1:{scale} στο {paper}. Καμία κλίμακα ή χαρτί της λίστας δεν το χωρά",
  "sheets.paper.warn_heavy": "\"{title}\": το μοντέλο είναι πολύ μεγάλο για μία όψη· αντικείμενα που λείπουν ή δεν κρύβουν ό,τι είναι πίσω τους: {n}",
  "sheets.paper.warn_revisions": "Παλαιότερες αναθεωρήσεις που δεν εμφανίζονται: {n}",
  "sheets.print.hint": "Πεδία: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · διακόπηκε",
  "sheets.print.failed": "Απέτυχαν: {n}",
  "sheets.print.warnings": "Δεν χώρεσαν: {n}",
+ "sheets.print.unfilled": "Έμειναν κενά: {n}",
  "sheets.print.overwrite": "Αρχεία που θα αντικατασταθούν: {n}",
  "sheets.print.replace": "Αντικατάσταση",
  "sheets.print.saved_as": "Το αρχείο είναι σε χρήση, αποθηκεύτηκε ως {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Προϊστ. μηχανικός",
  "sheets.std.gost.doc_no": "Αρ. εγγρ.",
  "sheets.std.iso.document_type": "Τύπος εγγράφου",
+ "sheets.std.iso.project": "Έργο",
+ "sheets.std.iso.checker": "Ελέγχθηκε από",
+ "sheets.std.iso.format": "Χαρτί",
  "sheets.cloud.hint": "Σύννεφο αναθεώρησης: κάντε κλικ σε σημεία γύρω από την αλλαγή πάνω από μια όψη, Enter το τοποθετεί, Esc ακυρώνει",
  "sheets.cloud.few": "Ένα σύννεφο χρειάζεται 3 ή περισσότερα σημεία",
- "sheets.cloud.no_view": "Ξεκινήστε το σύννεφο πάνω από μια όψη τοποθετημένη στο φύλλο"
+ "sheets.cloud.no_view": "Ξεκινήστε το σύννεφο πάνω από μια όψη τοποθετημένη στο φύλλο",
+ "sheets.redline.few": "Αυτή η σήμανση χρειάζεται περισσότερα σημεία",
+ "sheets.redline.hint": "Σήμανση: κάντε κλικ σε σημεία στο φύλλο, Enter ή διπλό κλικ την τοποθετεί, Esc ακυρώνει",
+ "sheets.redline.need_text": "Πληκτρολογήστε πρώτα το κείμενο της σήμανσης στο παράθυρο ζητημάτων"
 }

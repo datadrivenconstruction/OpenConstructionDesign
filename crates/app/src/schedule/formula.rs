@@ -391,7 +391,7 @@ mod tests {
             cat: super::super::Cat::Walls,
             cols: cols(),
             rows: vec![row(vec![Val::N(2.0), Val::N(3.0), Val::T(String::new())])],
-            row_phase: vec![None],
+            row_phase: vec![None], levels: Default::default(), scope: Default::default(),
             phases: vec![],
         };
         let calcs = vec![
@@ -599,7 +599,7 @@ mod tests {
             cat: super::super::Cat::Walls,
             cols: cols(),
             rows: vec![row(vec![Val::N(2.0), Val::N(0.0), Val::T(String::new())])],
-            row_phase: vec![None],
+            row_phase: vec![None], levels: Default::default(), scope: Default::default(),
             phases: vec![],
         };
         let calcs = vec![

@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} à {1} m est au niveau ou au-dessus du sommet de son niveau {2} ({3} m)",
  "ai.check.off_level_below": "{0} se trouve {1} m sous son niveau {2}",
  "ai.check.shaft_cuts_nothing": "La gaine partant de {0} ne traverse aucune dalle, aucun plafond ni aucune toiture",
- "ai.check.stair_outside_shaft": "L'escalier passe à {0} m en dehors de {1}"
+ "ai.check.stair_outside_shaft": "L'escalier passe à {0} m en dehors de {1}",
+ "ai.check.motion_skipped": "Mouvement non vérifié : {a} ; la détection de conflits ne couvre que la position dessinée",
+ "ai.check.motion_unbounded": "Mouvement non vérifié : {a} ; sa formule ne borne pas la course",
+ "ai.check.motion_blocked": "Mouvement bloqué : {a} × {b}",
+ "ai.check.room_above_storey": "La pièce a {0} m de haut dans un étage de {1} m",
+ "ai.check.stair_no_arrival": "L’escalier arrive sans plancher : le plancher le plus proche est à {0} m",
+ "ai.check.wall_in_opening": "Un mur se termine dans {0}",
+ "ai.check.grid_clear": "L’axe {0} ne passe par aucun mur ni poteau",
+ "ai.check.grid_not_checked": "Axes non vérifiés : le projet contient des maillages importés",
+ "ai.check.clash_touch": "Contact : {a} et {b} (longueur de contact, sans chevauchement)"
 }

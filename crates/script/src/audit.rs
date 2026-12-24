@@ -11,7 +11,7 @@ use ddc_ops::Profile;
 use mlua::{Lua, Table, Value};
 
 use crate::stdlib::builder;
-use crate::values::{err, LResult, Shape, FormV, V3};
+use crate::values::{err, LResult, Mat, Shape, FormV, V3};
 
 /// Ends closer than this meet (the node rule of the critic).
 pub(crate) const TOL: f64 = 0.001;
@@ -108,7 +108,7 @@ pub(crate) fn section_label(p: &Profile) -> String {
 /// What the part is: its section, or the thickness of a plate, panel or slab.
 pub(crate) fn label(f: &FormV) -> String {
     match &f.0 {
-        Shape::Extrude { prof, len, .. } if flat(prof) => {
+        Shape::Extrude { prof, len, .. } | Shape::Edged { prof, len, .. } if flat(prof) => {
             let e = extents(prof);
             let span = (e[1] - e[0]).max(e[3] - e[2]);
             match prof {
@@ -117,7 +117,7 @@ pub(crate) fn label(f: &FormV) -> String {
                 _ => "polygon".into(),
             }
         }
-        Shape::Extrude { prof, .. } | Shape::Sweep { prof, .. } => section_label(prof),
+        Shape::Extrude { prof, .. } | Shape::Edged { prof, .. } | Shape::Sweep { prof, .. } => section_label(prof),
         Shape::Loft { .. } => "loft".into(),
         Shape::Revolve { .. } => "revolve".into(),
     }
@@ -143,6 +143,11 @@ pub(crate) fn geo_of_points(pts: &[V3], r: f64) -> Geo {
     Geo { bbox: b, axis: None }
 }
 
+/// Terrain is the ground, not a part: a point far below it, touching nothing and never floating.
+pub(crate) fn geo_terrain() -> Geo {
+    geo_of_points(&[V3::new(0.0, 0.0, -1e9)], 0.0)
+}
+
 /// A catalogue member between two points: its axis takes part in the node checks.
 pub(crate) fn geo_of_member(a: V3, b: V3, r: f64) -> Geo {
     let mut g = geo_of_points(&[a, b], r);
@@ -152,9 +157,12 @@ pub(crate) fn geo_of_member(a: V3, b: V3, r: f64) -> Geo {
 
 /// Bounds and member axis of a form.
 pub(crate) fn geo_of(f: &FormV) -> Geo {
+    if let Shape::Sweep { place: Some(at), .. } | Shape::Loft { place: Some(at), .. } = &f.0 {
+        return placed(f, at);
+    }
     let mut b = EMPTY;
     match &f.0 {
-        Shape::Extrude { prof, o, x, z, len } => {
+        Shape::Extrude { prof, o, x, z, len } | Shape::Edged { prof, o, x, z, len, .. } => {
             let y = z.cross(*x);
             let e = extents(prof);
             for (u, v) in [(e[0], e[2]), (e[1], e[2]), (e[0], e[3]), (e[1], e[3])] {
@@ -195,7 +203,7 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
             let axis = straight.then(|| (path.pts[0], path.pts[1], r / std::f64::consts::SQRT_2));
             Geo { bbox: b, axis }
         }
-        Shape::Loft { secs } => {
+        Shape::Loft { secs, .. } => {
             for (p, at) in secs {
                 let e = extents(p);
                 grow(&mut b, at.add(V3::new(e[0], e[2], 0.0)), 0.0);
@@ -215,6 +223,23 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
             Geo { bbox: b, axis: None }
         }
     }
+}
+
+/// Bounds and axis of a placed sweep or loft: those of the unplaced body, turned (the box of
+/// the turned box, so never smaller than the body).
+fn placed(f: &FormV, at: &Mat) -> Geo {
+    let mut own = f.clone();
+    if let Shape::Sweep { place, .. } | Shape::Loft { place, .. } = &mut own.0 {
+        *place = None;
+    }
+    let g = geo_of(&own);
+    let c = g.bbox;
+    let mut b = EMPTY;
+    for i in 0..8 {
+        let p = V3::new(c[(i & 1) * 3], c[1 + (i >> 1 & 1) * 3], c[2 + (i >> 2 & 1) * 3]);
+        grow(&mut b, at.point(p), 0.0);
+    }
+    Geo { bbox: b, axis: g.axis.map(|(a, z, r)| (at.point(a), at.point(z), r)) }
 }
 
 /// Closest distance of `p` to segment `a`-`b`.

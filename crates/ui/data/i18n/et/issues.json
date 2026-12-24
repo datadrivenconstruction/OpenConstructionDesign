@@ -74,5 +74,19 @@
  "issues.sort.modified": "Viimane muudatus",
  "issues.filter.overdue": "Ainult tähtaja ületanud",
  "issues.filter.anyone": "Igaüks",
- "tool.remark": "Probleemi muudatus"
+ "tool.remark": "Probleemi muudatus",
+ "issues.filter.markups": "Märgistused",
+ "issues.mark.count": "Märgistused ({n})",
+ "issues.mark.draw": "Joonista see märgistus avatud lehele; kui probleem on valitud, liitub see selle probleemiga",
+ "issues.mark.draw_view": "Joonista see märgistus: klõpsake punkte plaanil, lõikel, joonestusvaatel või 3D-vaates; kui probleem on valitud, liitub see selle probleemiga",
+ "issues.mark.kind.arrow": "Nool",
+ "issues.mark.kind.cloud": "Pilv",
+ "issues.mark.kind.dim_check": "Mõõdu kontroll",
+ "issues.mark.kind.freehand": "Vabakäsi",
+ "issues.mark.kind.stamp": "Tempel",
+ "issues.mark.kind.text": "Tekst",
+ "issues.mark.need_text": "Sisestage kõigepealt märgistuse tekst",
+ "issues.mark.only": "Märgistustega",
+ "issues.mark.text": "Märgistuse tekst",
+ "markup.view.hint": "Märgistus: klõpsake punkte plaanil, lõikel, joonestusvaatel või 3D-s; Enter või topeltklõps paigutab, Esc tühistab"
 }

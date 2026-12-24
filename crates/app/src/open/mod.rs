@@ -16,6 +16,7 @@ pub mod memory;
 pub mod names;
 pub mod preview;
 pub mod summary;
+pub mod viewcache;
 pub mod window;
 
 use crate::shell::EditorApp;

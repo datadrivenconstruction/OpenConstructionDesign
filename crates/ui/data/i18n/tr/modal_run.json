@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Binadan analiz modelini kurar, kütleyi eleman yoğunluklarından, döşemelerden ve kalıcı yük durumlarından alır, ilk doğal modları bulur ve hesabı saklar. Mod şekilleri daha sonra Tasarım değerleri penceresinde ve 3B'de görünür.",
+ "modal.err.no_mass": "Taşıyıcı sistemin kütlesi yok: eleman malzemelerine yoğunluk verin.",
+ "cmd.str.modal_run": "Modal analiz çalıştır",
+ "modal.done": "Modal analiz: {n} mod, birinci periyot {t} sn. Yetkili mühendise kontrol ettirin.",
+ "modal.err.no_members": "Analiz edilecek bir şey yok: binada taşıyıcı kolon, kiriş veya çapraz yok.",
+ "modal.err.no_section": "Bir taşıyıcı elemanın kesiti veya malzemesi yok: ikisine de sahip bir tip verin.",
+ "modal.err.other": "Modal analiz çalıştırılamadı: {why}",
+ "modal.err.unstable": "Taşıyıcı sistem serbestçe hareket edebiliyor: mesnedi yok veya mekanizma oluşturuyor. Kolonların altına temel ekleyin ya da elemanları bağlayın."
+}

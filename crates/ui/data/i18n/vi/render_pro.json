@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Cường độ mặt trời",
  "render_pro.sky_strength": "Cường độ bầu trời",
  "render_pro.turbidity": "Sương mù không khí",
+ "render_pro.haze_distance": "Mù theo khoảng cách",
+ "render_pro.mist": "Sương là mặt đất",
+ "render_pro.mist_height": "Độ cao sương",
+ "render_pro.water_waves": "Gợn sóng nước",
  "render_pro.shadow_softness": "Độ mềm của bóng",
  "render_pro.ao_radius": "Tầm che khuất",
  "render_pro.ao_strength": "Cường độ che khuất",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Đường viền và cạnh sắc của mô hình. Tự động theo kiểu hiển thị.",
  "render_pro.edges.auto": "Tự động",
  "render_pro.edges.on": "Bật",
- "render_pro.edges.off": "Tắt"
+ "render_pro.edges.off": "Tắt",
+ "render_pro.ground": "Mặt đất",
+ "render_pro.ground.auto": "Tự động",
+ "render_pro.ground.off": "Không có",
+ "render_pro.ground.height": "Ở một cao độ",
+ "render_pro.ground_z": "Cao độ mặt đất",
+ "render_pro.ground_tip": "Mặt đất được vẽ quanh mô hình. Tắt hoặc hạ xuống để thấy nước và hố đào dưới cốt không."
 }

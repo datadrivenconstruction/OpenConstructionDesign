@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Manbada o'qilgan",
  "hvac_values.status.user": "Ushbu loyihada kiritilgan",
  "hvac_values.symbols": "Chizmalardagi belgilar dasturning o'z belgilari.",
- "hvac_values.title": "Loyihaviy qiymatlar"
+ "hvac_values.title": "Loyihaviy qiymatlar",
+ "hvac_values.not_verified_note": "Rasmiy manba bo'yicha tekshirilmagan. Mahalliy me'yorlarni tekshiring."
 }

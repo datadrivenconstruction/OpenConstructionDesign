@@ -79,5 +79,9 @@
  "features.joint.revolute": "Bản lề",
  "features.joint.slider": "Trượt",
  "features.joint.cylindrical": "Trụ",
- "features.joint.ball": "Cầu"
+ "features.joint.ball": "Cầu",
+ "features.arg.n": "Số thứ tự cạnh (0 = dài nhất)",
+ "features.arg.r0": "Bán kính đầu",
+ "features.arg.r1": "Bán kính cuối",
+ "features.kind.fillet_var": "Bo tròn bán kính biến thiên"
 }

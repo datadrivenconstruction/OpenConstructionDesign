@@ -321,6 +321,8 @@ fn a_corner_beats_the_angle_step() {
     e.set_mode(Mode::Polyline);
     click(&mut e, 6.0, 4.0);
     click(&mut e, 9.0, 4.0);
+    e.handle(Event::Key(Key::Enter)); // the chain becomes a wall only when finished
+    assert_eq!(count(&e, "wall"), 1);
     e.set_mode(Mode::Select);
     arm(&mut e, Kind::Beam, Lang::En);
     click(&mut e, 0.0, 0.0);

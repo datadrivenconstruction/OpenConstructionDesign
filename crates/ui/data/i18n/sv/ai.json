@@ -16,6 +16,12 @@
  "ai.fix.clash": "Lös krocken",
  "ai.fix.delete": "Ta bort överflödiga element",
  "ai.fix.edit": "Rätta värdena",
+ "ai.pictures.allow": "Tillåt bilder",
+ "ai.pictures.blind": "Modellen som används läser inte bilder: den arbetar utan att se resultatet.",
+ "ai.pictures.body": "{to} får bilder av det som syns i din modell, underlag inräknade, för att kontrollera och rätta sitt arbete.",
+ "ai.pictures.kept": "Svaret sparas för den här adressen eller agenten i alla projekt. Du kan ändra det i AI-assistentens inställningar.",
+ "ai.pictures.off": "Ingen bild skickades: bilder är inte tillåtna för den här adressen eller agenten. Det kan ändras i AI-assistentens inställningar.",
+ "ai.pictures.title": "Skicka bilder av modellen?",
  "ai.settings.preset.gateway": "Modellgateway",
  "ai.settings.preset.gateway_sub": "En nyckel för många modeller via det gemensamma chattgränssnittet. Adressen är ifylld; lista modellerna och välj en, dess priser följer med.",
  "ai.unit.count": "st",
@@ -48,7 +54,7 @@
  "ai.consent.project": "För detta projekt och denna adress",
  "ai.consent.snapshots": "Ögonblicksbilder av aktuell plan- eller 3D-vy",
  "ai.consent.snapshots_hint": "En ögonblicksbild visar allt synligt, inklusive underlag.",
- "ai.consent.snapshots_renders": "Utan bocken skickas inga skärmbilder och inga automatiska bilder. Bilder av plan, 3D och ritningsblad som AI:n själv begär skickas ändå.",
+ "ai.consent.snapshots_renders": "Med bocken skickas skärmbilder, automatiska bilder och de bilder av plan, 3D och ritningsblad som AI:n begär. Utan den, eller med ett sparat ”nej” för den här adressen, skickas bara de bilder av plan, 3D och ritningsblad den begär. I båda fallen skickas bilder och sidor ur filer du bifogar när AI:n läser dem.",
  "ai.consent.stays": "Vad som stannar kvar",
  "ai.consent.stays_list": "Hela projektfilen, nät, sökvägar, data utanför begärandena.",
  "ai.consent.title": "Skicka data till den här adressen?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Ingen server hittades på port 11434 eller 1234. Starta Ollama eller LM Studio och sök igen.",
  "ai.simple.local_no_models": "{server} körs men har inga modeller än. Hämta en i {server} och sök sedan igen.",
  "ai.tool.plan_rooms": "Utarbetar planlösningar",
- "ai.tool.place_underlay": "Skanning under planen"
+ "ai.tool.place_underlay": "Skanning under planen",
+ "ai.settings.preset.vendor_sub": "Adressen är ifylld. Klistra in din nyckel; modellistan kommer från leverantören.",
+ "ai.tool.underlay_on_sheets": "Underlag på blad"
 }

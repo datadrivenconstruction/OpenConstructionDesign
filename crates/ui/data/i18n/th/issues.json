@@ -74,5 +74,19 @@
  "issues.sort.modified": "แก้ไขล่าสุด",
  "issues.filter.overdue": "เฉพาะที่เกินกำหนด",
  "issues.filter.anyone": "ทุกคน",
- "tool.remark": "การเปลี่ยนแปลงปัญหา"
+ "tool.remark": "การเปลี่ยนแปลงปัญหา",
+ "issues.filter.markups": "มาร์กอัป",
+ "issues.mark.count": "มาร์กอัป ({n})",
+ "issues.mark.draw": "วาดมาร์กอัปนี้บนแผ่นแบบที่เปิดอยู่ ถ้าเลือกปัญหาไว้จะรวมเข้ากับปัญหานั้น",
+ "issues.mark.draw_view": "วาดมาร์กอัปนี้: คลิกจุดในแปลน ภาพตัด มุมมองเขียนรายละเอียด หรือมุมมอง 3D ถ้าเลือกปัญหาไว้จะรวมเข้ากับปัญหานั้น",
+ "issues.mark.kind.arrow": "ลูกศร",
+ "issues.mark.kind.cloud": "เมฆ",
+ "issues.mark.kind.dim_check": "ตรวจขนาด",
+ "issues.mark.kind.freehand": "วาดอิสระ",
+ "issues.mark.kind.stamp": "ตราประทับ",
+ "issues.mark.kind.text": "ข้อความ",
+ "issues.mark.need_text": "พิมพ์ข้อความมาร์กอัปก่อน",
+ "issues.mark.only": "มีมาร์กอัป",
+ "issues.mark.text": "ข้อความมาร์กอัป",
+ "markup.view.hint": "มาร์กอัป: คลิกจุดในแปลน ภาพตัด มุมมองเขียนรายละเอียด หรือ 3D กด Enter หรือดับเบิลคลิกเพื่อวาง กด Esc เพื่อยกเลิก"
 }

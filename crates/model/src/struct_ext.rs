@@ -634,6 +634,7 @@ impl Model {
             if db.execute(&format!("DELETE FROM {table} WHERE id=?1"), [id])? == 0 {
                 return Err(Error::Invalid(format!("no such {kind} {id}")));
             }
+            inv = crate::recipe::unlink(db, table, id, inv)?;
             for &(t, c) in owned {
                 inv = inv.restore(db, t, c, id)?;
                 db.execute(&format!("DELETE FROM {t} WHERE {c}=?1"), [id])?;

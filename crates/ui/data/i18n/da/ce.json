@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "I rør, massiv væg",
  "ce.laying.clipped": "Clips, åben",
  "ce.laying.tray": "Kabelbakke, i luften",
- "ce.laying.ground": "I jorden"
+ "ce.laying.ground": "I jorden",
+ "ce.assume.closed_tray": "Regnet som lukket kabelbakke: de mindre, sikrere strømme.",
+ "ce.assume.soil": "Lagt direkte i tør jord. Temperaturen her er jordens.",
+ "ce.resize": "Gruppen har {old} mm², beregningen giver {new} mm². Intet ændres, før du anvender det.",
+ "ce.source.model": "Strømmene er beregnet med programmets egen termiske model og skal bekræftes af en elingeniør; det er ikke dokumentation efter IEC eller DIN. Egne værdier er valgfri. Ikke omfattet: rør i varmeisolering, direkte sol og harmoniske; dér kan kablet bære mindre.",
+ "ce.standard": "Kabelstrømme",
+ "ce.standard.model": "Egen termisk model"
 }

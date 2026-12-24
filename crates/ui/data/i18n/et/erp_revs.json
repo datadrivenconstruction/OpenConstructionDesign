@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Värvib elemendid oleku järgi plaanil ja 3D-s. Vaate lähtestamine eemaldab värvid.",
  "erp_revs.title": "Versioonid",
  "erp_revs.untold": "Selle versiooni erinevused pole teada.",
- "erp_revs.without": "ERP-l pole selle versiooni erinevusi."
+ "erp_revs.without": "ERP-l pole selle versiooni erinevusi.",
+ "erp_revs.cost.col.cost": "Δ maksumus",
+ "erp_revs.cost.col.position": "Kulurida",
+ "erp_revs.cost.hint": "Hinnad tulevad ERP-st ja neid mudelis ei hoita.",
+ "erp_revs.cost.line": "{name}: kogus {qty} {unit}, ühikhind {rate}",
+ "erp_revs.cost.no_estimate": "Projektil pole veel ERP-s eelarvet.",
+ "erp_revs.cost.no_price": "hind puudub",
+ "erp_revs.cost.no_route": "See ERP ei teata, mida revisjon eelarvega teeb.",
+ "erp_revs.cost.none": "See revisjon ei muuda ühtegi eelarve rida.",
+ "erp_revs.cost.not_here": "Selle rea elemente selles mudelis pole.",
+ "erp_revs.cost.show_tip": "Valib rea elemendid ja toob need vaatesse.",
+ "erp_revs.cost.title": "Eelarve ERP-s",
+ "erp_revs.cost.total": "Eelarve {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP-s hinnata ridu: {n}.",
+ "erp_revs.cost.variant": "Revisjon {n}: {after} ({delta} võrreldes sellega)"
 }

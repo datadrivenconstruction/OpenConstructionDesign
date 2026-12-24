@@ -72,5 +72,16 @@
  "links.changed": "File telah berubah.",
  "links.changed_toast": "File tertaut \"{name}\" telah berubah. Muat ulang di Tautan jika sudah siap.",
  "links.later": "Nanti",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Bayangan dalam 3D",
+ "diff.ghosts_failed": "Bayangan tidak dapat dibuat: {e}",
+ "diff.ghosts_working": "Membuat bayangan…",
+ "diff.hint.ghosts": "Tampilkan elemen yang ditambahkan dan diubah sebagai selubung berwarna dan yang dihapus sebagai bayangan putus-putus; jenis di atas menentukan yang ditampilkan",
+ "diff.hint.report": "Simpan setiap bidang yang berubah serta perubahan kuantitas dan biaya per material sebagai XLSX atau PDF",
+ "diff.report": "Laporan…",
+ "diff.report_failed": "Perbandingan tidak disimpan: {e}",
+ "diff.report_file": "perbandingan versi",
+ "diff.report_model": "model yang terbuka",
+ "diff.report_saved": "Perbandingan disimpan: {file}",
+ "diff.report_working": "Menulis {file}…"
 }

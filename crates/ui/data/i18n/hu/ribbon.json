@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Változatok"
+ "ribbon.split_tip": "Változatok",
+ "ribbon.pin": "Hozzáadás a gyorselérési eszköztárhoz",
+ "ribbon.pin_full": "A gyorselérési eszköztár megtelt ({max} parancs). Előbb távolítson el egyet.",
+ "ribbon.types.door": "Ajtótípusok",
+ "ribbon.types.none": "Ebben a projektben még nincsenek típusok",
+ "ribbon.types.wall": "Faltípusok",
+ "ribbon.types.window": "Ablaktípusok",
+ "ribbon.unpin": "Eltávolítás a gyorselérési eszköztárról"
 }

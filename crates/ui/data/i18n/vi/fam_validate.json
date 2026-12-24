@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Một khối có vật liệu cố định",
  "fam.val.literal_material.hint": "Gán cho khối một tham số vật liệu để có thể đổi lớp hoàn thiện.",
  "fam.val.small_body_coarse": "Khối nhỏ được hiển thị ở mức chi tiết thô",
- "fam.val.small_body_coarse.hint": "Chỉ hiển thị khối nhỏ ở các mức chi tiết mịn hơn."
+ "fam.val.small_body_coarse.hint": "Chỉ hiển thị khối nhỏ ở các mức chi tiết mịn hơn.",
+ "fam.val.rule_broken": "Một quy tắc của family không được đáp ứng",
+ "fam.val.rule_broken.hint": "Đổi một tham số được nêu, hoặc đổi quy tắc nếu nhu cầu đã khác.",
+ "fam.val.rule_unmeasured": "Không kiểm tra được một quy tắc của family",
+ "fam.val.rule_unmeasured.hint": "Hiện khối được nêu hoặc làm nó đơn giản hơn.",
+ "fam.val.rule_pending": "Đang kiểm tra các quy tắc",
+ "ai.check.family_rule": "Họ {0}: {1}",
+ "fam.val.rule_placed": "Cá thể đã đặt vi phạm quy tắc: {n}",
+ "fam.val.rule_progress": "Quy tắc họ: {done}/{total}, {s} giây",
+ "fam.val.rule_placed_unchecked": "Cá thể đã đặt có quy tắc chưa kiểm tra: {n}",
+ "fam.val.rule_sampled": "Tường và phần chồng lấn được kiểm tra tại các điểm lấy mẫu; khuyết tật nhỏ hơn giữa các điểm có thể bị bỏ sót",
+ "ai.issue.rules_unchecked": "{0} chưa kiểm tra theo quy tắc họ; run_checks sẽ làm việc đó"
 }

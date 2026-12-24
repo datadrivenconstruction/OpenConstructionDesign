@@ -124,3 +124,60 @@ pub(super) fn read(
         spec,
     })
 }
+
+/// Runs that meet another at an angle or in another size, where the network would put a fitting:
+/// their ends that do ("start", "end"; empty: only another ends on their side), and how many such
+/// points there are.
+pub(super) fn open_joints(runs: &[&PMep]) -> (Vec<Option<String>>, usize) {
+    const NEAR: f64 = 1e-3;
+    let ends = |m: &PMep| {
+        let p = &m.spec.points;
+        [p[0], p[p.len() - 1]].map(|q| [q.0, q.1, q.2])
+    };
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    // the ends of `a` that lie on `b`
+    let touches = |a: &PMep, b: &PMep| {
+        let [b0, b1] = ends(b);
+        let (axis, len2) = (sub(b1, b0), dot(sub(b1, b0), sub(b1, b0)));
+        let [a0, a1] = ends(a);
+        let own = sub(a1, a0);
+        let cos2 = dot(own, axis).powi(2) / (dot(own, own) * len2);
+        let fits = cos2 < 0.999 || a.spec.section != b.spec.section;
+        [a0, a1].map(|q| {
+            let t = (dot(sub(q, b0), axis) / len2).clamp(0.0, 1.0);
+            let d = sub(q, [b0[0] + axis[0] * t, b0[1] + axis[1] * t, b0[2] + axis[2] * t]);
+            fits && dot(d, d) <= NEAR * NEAR
+        })
+    };
+    let mut at: Vec<Option<[bool; 2]>> = vec![None; runs.len()];
+    let mut points = std::collections::HashSet::new();
+    // sorted by x so that only runs whose extents overlap are compared
+    let span = |i: usize| {
+        let [a, b] = ends(runs[i]);
+        (a[0].min(b[0]) - NEAR, a[0].max(b[0]) + NEAR)
+    };
+    let mut order: Vec<usize> = (0..runs.len()).collect();
+    order.sort_by(|&a, &b| span(a).0.total_cmp(&span(b).0));
+    for (k, &i) in order.iter().enumerate() {
+        for &j in order[k + 1..].iter().take_while(|&&j| span(j).0 <= span(i).1) {
+            for (a, b) in [(i, j), (j, i)] {
+                let on = touches(runs[a], runs[b]);
+                if on == [false; 2] {
+                    continue;
+                }
+                at[b].get_or_insert([false; 2]);
+                let mine = at[a].get_or_insert([false; 2]);
+                for (end, q) in ends(runs[a]).into_iter().enumerate() {
+                    if on[end] {
+                        mine[end] = true;
+                        points.insert(q.map(|v| (v / NEAR).round() as i64));
+                    }
+                }
+            }
+        }
+    }
+    let words = |e: [bool; 2]| {
+        [("start", e[0]), ("end", e[1])].iter().filter(|x| x.1).map(|x| x.0).collect::<Vec<_>>().join(",")
+    };
+    (at.into_iter().map(|e| e.map(words)).collect(), points.len())
+}

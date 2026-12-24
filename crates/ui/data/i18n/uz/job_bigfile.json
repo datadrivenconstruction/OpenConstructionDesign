@@ -14,6 +14,8 @@
  "job.redo_reimport": "katta import qaytarish uchun saqlanmaydi: faylni qayta import qiling",
  "job.cancel": "Bekor qilish",
  "job.cancelled": "Bekor qilindi, model o'zgarmadi",
+ "job.memory.stopped": "Import to'xtatildi: bo'sh xotira kamayib ketdi. Loyiha o'zgarmadi. Boshqa dasturlarni yopib, qayta urinib ko'ring.",
+ "job.memory.need": "Import boshlanmadi: taxminan {need} MB bo‘sh xotira kerak, {free} MB bo‘sh. Loyiha o‘zgarmadi. Boshqa dasturlarni yopib, qayta urinib ko‘ring.",
  "job.failed": "Xato",
  "job.retry": "Qayta urinish",
  "job.state.failed": "Xato",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "turlar tekshirilmoqda",
  "ai.stage.family_connectors": "ulagichlar tekshirilmoqda",
  "ai.stage.family_tests": "sinovlar bajarilmoqda",
- "ai.stage.family_limits": "chegaralar sinalmoqda"
+ "ai.stage.family_limits": "chegaralar sinalmoqda",
+ "job.title.repair": "Tuzatilgan nusxa saqlanmoqda"
 }

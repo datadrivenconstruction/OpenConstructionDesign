@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Bryła ma stały materiał",
  "fam.val.literal_material.hint": "Nadaj bryle parametr materiału, aby wykończenie mogło się zmieniać.",
  "fam.val.small_body_coarse": "Mała bryła jest pokazana na zbyt grubym poziomie",
- "fam.val.small_body_coarse.hint": "Pokazuj małe bryły tylko na dokładniejszych poziomach szczegółowości."
+ "fam.val.small_body_coarse.hint": "Pokazuj małe bryły tylko na dokładniejszych poziomach szczegółowości.",
+ "fam.val.rule_broken": "Reguła rodziny nie jest spełniona",
+ "fam.val.rule_broken.hint": "Zmień wskazany parametr albo regułę, jeśli zmieniła się potrzeba.",
+ "fam.val.rule_unmeasured": "Nie udało się sprawdzić reguły rodziny",
+ "fam.val.rule_unmeasured.hint": "Pokaż wskazaną bryłę lub ją uprość.",
+ "fam.val.rule_pending": "Trwa sprawdzanie reguł",
+ "ai.check.family_rule": "Rodzina {0}: {1}",
+ "fam.val.rule_placed": "Wstawione egzemplarze łamiące reguły: {n}",
+ "fam.val.rule_progress": "Reguły rodzin: {done} z {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Wstawione egzemplarze z niesprawdzonymi regułami: {n}",
+ "fam.val.rule_sampled": "Ściany i nakładanie sprawdza się w punktach próbkowania; mniejsza wada między nimi może zostać pominięta",
+ "ai.issue.rules_unchecked": "{0} niesprawdzone pod kątem reguł rodzin; robi to run_checks"
 }

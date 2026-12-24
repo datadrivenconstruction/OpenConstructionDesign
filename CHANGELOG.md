@@ -3,16 +3,109 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2 (unreleased)
+
+- Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
+- Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
+- The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.
+- In a layered wall new reinforcement is placed in the concrete layer, with the cover counted from its faces, and is designed for its thickness. A wall with several separate concrete layers gets no automatic bars and is named. Bars already in a project stay where they are.
+- Member sizing answers with the moments, shear forces, axial forces, support reactions and elastic deflections per group, with units and the load case. Deflection of concrete members is not calculated.
+- A plan of the assistant names the beams it leaves without a support at an end, and the free railings, shafts and slab holes that stood on a moved grid line and did not follow.
+- Member, footing and bar sizing takes the permanent, imposed and snow loads stored on slabs, and line loads on beams and walls, in place of its assumed values; what it cannot carry is named in tonnes. A project without load cases is sized as before; with load cases the own weight of a slab comes from the densities of its layers, as in the frame calculation. A line load on a wall is counted among the loads on walls.
+- A deleted element takes its loads with it and undo brings both back; copy, mirrored copy, array and copy to storeys carry the loads, and a split shares them between the parts without changing their sum. Cut and paste carries them too; in another project a load goes to the load case of the same name, else it is named as left out. A placed group copy gets the loads of its group; an update of the group brings added, changed and deleted loads of the edited copy to the others, except to a copy whose loads were changed by hand, and sizing names where copies differ.
+- Loads entered on a filter now act in member, footing and bar sizing and in the modal analysis; before, they were left out without a word. Projects with such loads get larger members: sizes from earlier versions must be run again and checked by an engineer. A filter that cannot be resolved or hits nothing stops the calculation and says which load.
+- Loads of slabs, walls, beams, columns and braces are shown in the properties of the selection, where they can be added, changed and deleted. Load cases have their own list with totals and the slabs without a load, and a view switch draws the values in plan and 3D.
+- A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
+- IFC: duct and pipe fittings carry ports and join the segments through them.
+- The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
+
+### Realistic view
+
+- Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
+- View settings: haze by distance and by height, ripples on water, and optional relief and roughness pictures per material. All are off unless set; old files look as before.
+
+### Families
+
+- A door or sliding part with a joint can be moved to look at it: a slider with limits and a typed value in the family editor and in Properties, a handle in 3D, and Play. It is a preview, with contacts from the last path check marked, until "Set as position" saves it on that one part. While shown moved, the part is drawn over the model: what stands in front of it does not hide it.
+
+### Scripts
+
+- Running a script again with new values now updates the walls, doors, windows, rooms, roofs, family instances, pipes and ducts it made instead of adding them a second time: they keep their ids, locks and notes, new ones are added, and the ones the script no longer makes are listed before they are removed. A wall or door you changed by hand is left as you made it, and a wall carrying your own door or family is not removed. A pipe, duct or device joined to something you drew is left where it is. A script made with an earlier version cannot be rerun over its walls and doors: run it again as a new one and delete the old elements.
+- A script can turn any body in any direction, and a turned extrusion can cut: a window in a wall no longer has to be drawn upright.
+- Revolved, swept and lofted bodies can cut and be cut, in any direction. A cut that would remove nothing is refused.
+- Running an earlier script again can give a different body than before. Tilting a sweep along straight segments now turns its cross-section with it, and turning a sweep that has a leg straight up or down now turns the cross-section too (before, the section stayed facing the x direction).
+- A revolve whose axis leaves the plane of its profile by up to 0.2 mm is accepted and the profile is laid through the axis; before it was refused.
+- Saved projects do not change when they are opened: bodies are stored as built, scripts are not run again.
+- A project holding a tilted loft of three or more sections, a tilted twisted upright sweep, a cut made with a revolved, swept or holed body, or a revolved or swept mass form, cannot be opened by 2.1 and older; all other projects still can.
+
+### Materials and calculation
+
+- The material card takes stiffness, Poisson's ratio and yield strength with their source, and names the values the frame calculation works with, each marked as typical or own. Typical values have to be checked for the real product.
+- **The frame calculation can give other results when it is run again:** a Poisson's ratio given without a stiffness was ignored and now sets the shear modulus. Timber with its own stiffness keeps the typical ratio of shear modulus to stiffness of its class; before, it got the formula for isotropic materials, about six times too stiff in shear.
+- Changing stiffness or Poisson's ratio in the card drops a shear modulus stored on its own, because it belonged to the old values. Undo brings it back.
+- A density that is not set no longer passes silently: the card, the result window, the report and the IFC file say that own weight is not counted.
+- **Check older modal results:** before 2.1.1 the modal analysis counted a member material without a density as weightless and did not say so. The mass was too small, so the periods were too short and the base shear as a rule too low: such results were too favourable. Set the density and run the analysis again.
+- Aluminium now has a typical density of 2700 kg/m³, marked as typical like the one of steel or concrete; the card asks to confirm it. Weights and masses of projects with aluminium change where the material has no entry of its own in the project. A density you entered, or left empty in an existing material, stays as it is.
+- A stored result is never recalculated by itself. When the material values are different now, or the result was stored without them, the window, the report and the IFC file say so.
+
+### Structural sizing: floors find their supports
+
+- A long wall under several floors carried only the floor its middle stood under, and the load of the others was lost or went elsewhere. Every floor now counts the wall along its length. Run the sizing commands again.
+- A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
+- `brace_frame` names a floor or roof that finds no support.
+
+### Sheet files from the command line
+
+- PDF and SVG carry open markups and DWG carries the schedules in the document language, as from the window; content a sheet leaves unresolved now exits 1, an empty table is only a warning.
+
+### Importing IFC files
+
+- An IFC import that does not fit into free memory is refused before it starts, with the amount it needs and the amount that is free; one that runs low on the way stops. The project stays as it was. This covers opening, importing into a project, links, re-imports, the command line and the assistant.
+
+### STEP exchange of families
+
+- A family's extrusions and revolutions leave STEP export with true circles and arcs, and its round holes, countersinks and straight pockets as analytic faces. A body that cannot be written exactly is written from facets, and `ddc family-export` says which and why.
+- STEP and glTF export of a family now cut its voids out of the bodies; before, they wrote the bodies whole.
+- A component imported from a STEP assembly places every part where the assembly puts it, each use of a part once.
+
+### Building services
+
+- A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
+- The reply of the services layout tells the site connections before its long lists.
+- Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
+
 ## 2.1.1
+
+### Projects from earlier versions
+
+- The stored quantities of a project from an earlier version are checked in the background, old ones are marked, and undoing a recalculation brings them back. If you edit a project from an earlier version in the first moments after opening it, while its figures are still being checked, undo may not bring back the earlier figures of the storey you edited.
+
+### Structure
+
+- Correction to 2.1.0: modal analysis counted only the mass of the members (columns, beams and braces). Slabs and permanent loads were missing, so periods were too short and base shear too small. The own weight of all slab layers and the permanent load cases are now counted, each once. Modal results made before are marked as out of date in the window, the report, the IFC file and the assistant's answers: run the analysis again and have the result checked by an engineer.
+- Variable loads and walls are not in the mass. Every result says so and gives the tonnes of slabs and loads that do not rest on the frame.
+- The weight of a layered slab is the sum of its layers. Before, the density of the thickest layer was used for the whole thickness, in the static calculation too, as long as the frame calculation has existed.
+- A slab without edge beams now rests on the columns under it, each with the area nearest to it. The same holds for the part of a slab beside an edge beam that is too short. Before, such loads were lost in the frame calculation without a warning, or only with a line in the list of warnings. The frame does not calculate the slab itself, nor punching. No released version had a place to enter load cases, so projects made with the app hold no static results to run again.
+- A slab with a full edge beam or wall still goes to that edge, even when other columns stand under it. Those columns get too little load, so the result is marked as one to check and names the slab.
+- A slab or load that finds no support marks the result as one to check, with the tonnes that are missing. Materials without a density are named with the result.
 
 ### Walls
 
 - A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
 
+### Structural sizing: sizes grow when it runs again
+
+- Floor loads were shared among beams, columns and walls on a coarse grid, and a piece as near to two of them went to one of them: on regular column grids of 5 to 9 m a single column could get about 20 % too little or too much (2.0.7 to 2.1.0). Delete footings and bars sized with those versions first, then run the three commands again.
+- A column at a slab corner that points to +x and +y, on the corner or just outside it, could be left out of the slab load: it, its footing and its bars came out for its own weight only, and its neighbours too large. All sides now count the same. Delete those footings and bars first, then run `size_members`, `size_foundations` and `reinforce_members` again on models sized with 2.1.0 or older.
+- `size_members` and `size_foundations` now give larger sections and deeper footings than before for the same model: each member carries the weight of the section it gets, timber is taken more cautiously, a steel beam without a slab on it is checked for lateral buckling, pads, combined footings (along and across) and pile caps are deepened until a simple shear and punching check passes, and a round concrete column gets the steel of its round area. A footing that would pass 2.5 m is refused with the reason. Nothing that is already placed changes by itself.
+- `size_foundations` says how many columns and walls it skipped because they have foundations, and the card warns when something is too small for its load.
+- A floor or roof that finds no support is named with its load, and what stands under it is marked to be checked.
+- `reinforce_members` says how many elements it skipped because they already have bars, and warns of beams too small for their load.
+- This is preliminary sizing, not a structural check. Deflection and punching of slabs, creep of timber, fire, stability against wind and moments at edge and corner columns are not checked; flat slabs on columns are warned about.
+
 ### Small screens
 
 - On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.
-
 - A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
@@ -21,53 +114,64 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Cancelling while a feature-built family was drawn could leave it half built in later views until restart; a stopped step is no longer kept.
 
 ### 3D section
+
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
 - Linked models now show their stairs, railings and ramps in 3D; a plan shows what its cut plane goes through.
 - The clash check of a link covers these and also roofs and solids, so its counts can rise; the list gives the clashes by kind of linked element.
 
 ### Drawings
+
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
 - A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
 
 ### Families
+
 - Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
 - A family exported as STEP or glTF now contains its holes and cuts; export files made earlier again. Where they cannot be cut, the export says so and writes no file.
 
 ### Building generator
+
 - Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
 - Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
 - Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
 - A stair counts as an exit only when its flights go on without a break to the exit storey. Joined wings try fewer stairs before three each.
 
 ### Interface
+
 - The icon styles Solid and Lines now draw Check model, Assembly sheet, Export gbXML, Export IDF, ERP check and Reset mode layout; these six still showed the older two-colour icons.
 
 ### IFC
+
 - Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values; until then their weights are not written back.
 - A new IFC export declares the kilogram as its mass unit.
 - Merged imported meshes no longer state the quantities of one of their parts.
 - The export and the source panel say when weights of an earlier IFC import may be in the file's unit.
 
 ### Pipes, ducts and cables
+
 - Moving, turning, mirroring or replacing a device or fitting takes the joined pipes, ducts and cables along. A valve or pump turned end for end keeps each pipe on its side.
 - A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
 - Replacing a type on many devices is one step with progress and Cancel.
 - Limits: following does not check for clashes, and copies stay unconnected.
 
 ### Electrical
+
 - Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
 ### Editing
+
 - Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu.
 - Mouse navigation: a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits.
 - The project browser and properties dock left, right, bottom or afloat.
 - A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged, instead of replacing the dimension on the next auto-dimensioning. The first opening keeps a copy of the old file next to it (.bak).
 
 ### First start and textures
+
 - The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. "My setup" brings back your own panels and mouse.
 - Textures take their relief from real heights and follow the slope of a pitched face.
 
 ### AI connection
+
 - The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it says what is wrong and what to do.
 - `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed and follows a renewed token.
 - A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.

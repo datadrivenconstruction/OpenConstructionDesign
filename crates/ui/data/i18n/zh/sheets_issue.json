@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "未显示的行:{n}",
  "sheets.paper.warn_hidden": "“{title}”:未显示的行:{n}",
  "sheets.paper.warn_clipped": "“{title}”:文字在表格行中被截断:{n}",
+ "sheets.paper.warn_off_frame": "\"{title}\"：在 {paper} 上按 1:{scale} 会被图框裁掉。能放入图框的设置：{fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\"：在 {paper} 上按 1:{scale} 会被图框裁掉。列表中的比例和图纸都放不下",
+ "sheets.paper.warn_off_stamp": "\"{title}\"：在 {paper} 上按 1:{scale} 会被标题栏遮挡。能放入图框的设置：{fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\"：在 {paper} 上按 1:{scale} 会被标题栏遮挡。列表中的比例和图纸都放不下",
  "sheets.paper.warn_heavy": "“{title}”:模型对单个视图而言过大;未绘制或不遮挡其后内容的对象:{n}",
  "sheets.paper.warn_revisions": "未显示的较早修订:{n}",
  "sheets.print.hint": "字段:{number}、{name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · 已停止",
  "sheets.print.failed": "失败:{n}",
  "sheets.print.warnings": "放不下:{n}",
+ "sheets.print.unfilled": "未填写：{n}",
  "sheets.print.overwrite": "将被替换的文件:{n}",
  "sheets.print.replace": "替换",
  "sheets.print.saved_as": "文件正在使用中,已另存为 {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "总工程师",
  "sheets.std.gost.doc_no": "文档编号",
  "sheets.std.iso.document_type": "文档类型",
+ "sheets.std.iso.project": "项目",
+ "sheets.std.iso.checker": "校对人",
+ "sheets.std.iso.format": "图纸尺寸",
  "sheets.cloud.hint": "修订云线：在视图上围绕更改处单击各点，Enter 放置，Esc 取消",
  "sheets.cloud.few": "云线至少需要 3 个点",
- "sheets.cloud.no_view": "请在图纸上已放置的视图上开始云线"
+ "sheets.cloud.no_view": "请在图纸上已放置的视图上开始云线",
+ "sheets.redline.few": "此标记需要更多点",
+ "sheets.redline.hint": "标记：在图纸上单击各点，按 Enter 或双击放置，按 Esc 取消",
+ "sheets.redline.need_text": "请先在问题窗口中输入标记文字"
 }

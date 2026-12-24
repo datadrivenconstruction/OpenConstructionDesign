@@ -147,7 +147,7 @@
   "one": "Өөрчлөлт # элементэд нөлөөлнө",
   "other": "Өөрчлөлт # элементүүдэд нөлөөлнө"
  },
- "browser.family_loaded": "«{name}» гэр бүл ачаалагдлаа",
+ "browser.family_loaded": "«{name}» бүл ачаалагдлаа",
  "browser.family_load_failed": "«{name}»-ийг ачаалж чадсангүй: {e}",
  "browser.family_missing": "«{name}» төсөлд алга: эхлээд ачаална уу",
  "browser.params_saved": "«{name}»-ийн параметрүүд хадгалагдлаа",
@@ -163,7 +163,7 @@
  "browser.ref_planes": "Туслах хавтгайнууд",
  "browser.group.datums": "Торууд ба туслах хавтгайнууд",
  "browser.group.systems": "Системүүд",
- "browser.group.families": "Гэр бүлүүд",
+ "browser.group.families": "Бүлүүд",
  "browser.fam.empty": "Төрөл алга",
  "browser.group.rooms": "Өрөөнүүд",
  "browser.menu.edit_type": "Төрлийг засах",
@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Гадна",
  "wall_ext.interior": "Дотор",
  "wall_ext.auto": "Автомат",
- "wall_ext.auto_is": "Автомат ({side})"
+ "wall_ext.auto_is": "Автомат ({side})",
+ "settings.density.touch": "Хүрэлт"
 }

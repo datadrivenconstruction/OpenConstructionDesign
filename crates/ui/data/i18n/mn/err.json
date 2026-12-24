@@ -15,7 +15,7 @@
  "cmd.mod.match.short": "Тохируулах",
  "cmd.view.filters.short": "Харагдах байдал",
  "cmd.view.sync_sel.short": "Сонголтыг синхрончлох",
- "cmd.mgr.load.short": "Фэмил ачаалах",
+ "cmd.mgr.load.short": "Бүл ачаалах",
  "cmd.data.check.short": "Шалгах",
  "cmd.arch.component.short": "Бүрэлдэхүүн",
  "cmd.edit.select_all.short": "Бүгдийг сонгох",
@@ -65,6 +65,6 @@
  "browser.open_tip": "Нээхийн тулд давхар товшино уу",
  "browser.flip": "Харах чиглэлийг эсрэгээр болгох",
  "browser.delete": "Устгах",
- "empty.families.title": "Ашиглагдаж буй бүлэг хараахан алга",
- "empty.families.hint": "Хана, шал, элемент, бүрэлдэхүүн хэсэг байрлуулах тусам бүлгүүд энд гарч ирнэ."
+ "empty.families.title": "Ашиглагдаж буй бүл хараахан алга",
+ "empty.families.hint": "Хана, шал, элемент, бүрэлдэхүүн хэсэг байрлуулах тусам бүлүүд энд гарч ирнэ."
 }

@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Un corp are un material fix",
  "fam.val.literal_material.hint": "Dați corpului un parametru de material, ca finisajul să poată fi schimbat.",
  "fam.val.small_body_coarse": "Un corp mic este arătat la un nivel grosier",
- "fam.val.small_body_coarse.hint": "Arătați corpurile mici doar la niveluri de detaliu mai fine."
+ "fam.val.small_body_coarse.hint": "Arătați corpurile mici doar la niveluri de detaliu mai fine.",
+ "fam.val.rule_broken": "O regulă a familiei nu este respectată",
+ "fam.val.rule_broken.hint": "Modificați un parametru indicat sau regula, dacă nevoia s-a schimbat.",
+ "fam.val.rule_unmeasured": "O regulă a familiei nu a putut fi verificată",
+ "fam.val.rule_unmeasured.hint": "Afișați corpul indicat sau simplificați-l.",
+ "fam.val.rule_pending": "Regulile sunt verificate",
+ "ai.check.family_rule": "Familie {0}: {1}",
+ "fam.val.rule_placed": "Instanțe plasate care încalcă regulile: {n}",
+ "fam.val.rule_progress": "Reguli de familii: {done} din {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Instanțe plasate cu reguli neverificate: {n}",
+ "fam.val.rule_sampled": "Pereții și suprapunerile sunt verificate în puncte de eșantionare; un defect mai mic între ele poate scăpa",
+ "ai.issue.rules_unchecked": "{0} neverificate după regulile de familie; o face run_checks"
 }

@@ -17,5 +17,6 @@
  "railing.select_host": "Vælg vært",
  "railing.edge_gone": "Rækværker, der bliver stående, fordi deres kant er væk: {n}",
  "railing.length": "Længde",
- "stair.deleted_with": "med {n} tilknyttede rækværker"
+ "stair.deleted_with": "med {n} tilknyttede rækværker",
+ "stair.plan_up": "OP"
 }

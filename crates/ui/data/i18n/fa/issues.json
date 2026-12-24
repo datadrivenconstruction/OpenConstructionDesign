@@ -74,5 +74,19 @@
  "issues.sort.modified": "آخرین تغییر",
  "issues.filter.overdue": "فقط عقب‌افتاده‌ها",
  "issues.filter.anyone": "هر کس",
- "tool.remark": "تغییر مسئله"
+ "tool.remark": "تغییر مسئله",
+ "issues.filter.markups": "نشانه‌گذاری‌ها",
+ "issues.mark.count": "نشانه‌گذاری‌ها ({n})",
+ "issues.mark.draw": "این نشانه‌گذاری را روی برگه باز رسم کنید؛ اگر مسئله‌ای انتخاب شده باشد به آن می‌پیوندد",
+ "issues.mark.draw_view": "این نشانه‌گذاری را رسم کنید: نقاط را در پلان، برش، نمای ترسیمی یا نمای سه‌بعدی کلیک کنید؛ اگر مسئله‌ای انتخاب شده باشد به آن می‌پیوندد",
+ "issues.mark.kind.arrow": "پیکان",
+ "issues.mark.kind.cloud": "ابر",
+ "issues.mark.kind.dim_check": "کنترل اندازه",
+ "issues.mark.kind.freehand": "دست‌آزاد",
+ "issues.mark.kind.stamp": "مهر",
+ "issues.mark.kind.text": "متن",
+ "issues.mark.need_text": "ابتدا متن نشانه‌گذاری را بنویسید",
+ "issues.mark.only": "دارای نشانه‌گذاری",
+ "issues.mark.text": "متن نشانه‌گذاری",
+ "markup.view.hint": "نشانه‌گذاری: نقاط را در پلان، برش، نمای ترسیمی یا سه‌بعدی کلیک کنید؛ Enter یا دوبار کلیک برای قرار دادن، Esc برای لغو"
 }

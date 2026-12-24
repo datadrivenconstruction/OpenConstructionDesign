@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "태양 세기",
  "render_pro.sky_strength": "하늘 세기",
  "render_pro.turbidity": "대기 안개",
+ "render_pro.haze_distance": "거리에 따른 연무",
+ "render_pro.mist": "지면 안개",
+ "render_pro.mist_height": "안개 높이",
+ "render_pro.water_waves": "물결",
  "render_pro.shadow_softness": "그림자 부드러움",
  "render_pro.ao_radius": "오클루전 범위",
  "render_pro.ao_strength": "오클루전 세기",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "모델의 윤곽선과 날카로운 모서리. 자동은 뷰 스타일을 따릅니다.",
  "render_pro.edges.auto": "자동",
  "render_pro.edges.on": "켜짐",
- "render_pro.edges.off": "꺼짐"
+ "render_pro.edges.off": "꺼짐",
+ "render_pro.ground": "지면",
+ "render_pro.ground.auto": "자동",
+ "render_pro.ground.off": "없음",
+ "render_pro.ground.height": "지정 높이",
+ "render_pro.ground_z": "지면 높이",
+ "render_pro.ground_tip": "모델 주위에 그려지는 지면입니다. 0 아래의 물과 굴착부를 보려면 끄거나 낮추세요."
 }

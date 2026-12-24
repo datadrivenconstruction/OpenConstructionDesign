@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Редове, които не се показват: {n}",
  "sheets.paper.warn_hidden": "„{title}“: редове, които не се показват: {n}",
  "sheets.paper.warn_clipped": "„{title}“: текст, отрязан в редове: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": рамката на листа го отрязва при 1:{scale} на {paper}. Побира се в рамката при: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": рамката на листа го отрязва при 1:{scale} на {paper}. Никой мащаб или формат от списъка не го побира",
+ "sheets.paper.warn_off_stamp": "\"{title}\": основният надпис го закрива при 1:{scale} на {paper}. Побира се в рамката при: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": основният надпис го закрива при 1:{scale} на {paper}. Никой мащаб или формат от списъка не го побира",
  "sheets.paper.warn_heavy": "„{title}“: моделът е твърде голям за един изглед; обекти, които липсват или не скриват нищо зад себе си: {n}",
  "sheets.paper.warn_revisions": "По-стари ревизии не се показват: {n}",
  "sheets.print.hint": "Полета: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · спряно",
  "sheets.print.failed": "Неуспешно: {n}",
  "sheets.print.warnings": "Не се побра: {n}",
+ "sheets.print.unfilled": "Останали празни: {n}",
  "sheets.print.overwrite": "Файлове, които ще бъдат заменени: {n}",
  "sheets.print.replace": "Замяна",
  "sheets.print.saved_as": "Файлът е зает, записан като {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Гл. инженер",
  "sheets.std.gost.doc_no": "Док. №",
  "sheets.std.iso.document_type": "Вид документ",
+ "sheets.std.iso.project": "Проект",
+ "sheets.std.iso.checker": "Проверил",
+ "sheets.std.iso.format": "Хартия",
  "sheets.cloud.hint": "Облак на ревизия: щракнете точки около промяната над изглед, Enter го поставя, Esc отказва",
  "sheets.cloud.few": "Облакът изисква поне 3 точки",
- "sheets.cloud.no_view": "Започнете облака над изглед, поставен на листа"
+ "sheets.cloud.no_view": "Започнете облака над изглед, поставен на листа",
+ "sheets.redline.few": "Тази маркировка се нуждае от още точки",
+ "sheets.redline.hint": "Маркировка: щракайте точки на листа, Enter или двойно щракване я поставя, Esc отменя",
+ "sheets.redline.need_text": "Първо въведете текста на маркировката в прозореца с проблемите"
 }

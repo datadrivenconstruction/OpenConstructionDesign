@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} Zeilen wurden nicht geschrieben: Sie haben noch keine IFC-Form.",
  "deliver.err.folder": "Ordner {dir} kann nicht angelegt werden:",
  "deliver.err.no_sheets": "Das Projekt hat keine Blätter zum Drucken. Plansatz einschalten und erneut ausführen.",
+ "deliver.err.empty_over_full": "Nichts wurde gespeichert: Das Modell ist leer, und die Datei enthält bereits Inhalt. Die Datei bleibt unverändert.",
  "deliver.toast.done": "Dateien sind in {dir} fertig",
  "deliver.toast.failed": "Einige Dateien wurden nicht geschrieben",
  "deliver.toast.show": "Anzeigen",
@@ -49,5 +50,8 @@
  "deliver.card.after": "Nach Anwenden diese Dateien schreiben",
  "deliver.card.folder": "nach {dir}",
   "deliver.card.exists": "{name} ist schon vorhanden: es bleibt, die neue Datei erhält einen freien Namen",
-  "deliver.card.replace": "{name} ersetzen"
+  "deliver.card.replace": "{name} ersetzen",
+ "deliver.busy": "Dateien nicht geschrieben: Eine andere Übergabe läuft noch. Öffnen Sie Datei > Ausliefern, wenn sie beendet ist.",
+ "deliver.busy_apply": "Nicht angewendet: Eine andere Übergabe läuft noch. Erneut anwenden, wenn sie beendet ist.",
+ "deliver.done.undo_keeps": "Rückgängig löscht diese Dateien nicht."
 }

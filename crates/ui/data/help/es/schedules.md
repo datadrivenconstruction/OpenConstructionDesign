@@ -18,6 +18,7 @@ Una tabla de planificación es una vista de datos en vivo del modelo: las filas 
 - `Ctrl+Alt+5` - interfaz "Modelo + tabla"
 
 ## tips
+- Cada tabla indica su alcance: todo el edificio (por defecto), un nivel o varios. «Alcance» sobre la tabla lo elige; una tabla seleccionada en un plano ofrece la misma opción, y los archivos XLSX, CSV y PDF lo indican. Una tabla colocada antes conserva los niveles que mostraba.
 - Las mediciones provienen de la geometría real: se tienen en cuenta capas, huecos y cortes.
 - Las columnas de muros incluyen longitud, altura, espesor, área en planta y área lateral.
 - ¿Necesitas condiciones ("puertas de más de 900")? Usa una consulta: [[topic:query_bulk]].

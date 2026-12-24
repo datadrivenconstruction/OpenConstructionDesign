@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Же сүрөт файлы (PNG, JPEG)",
  "mat_texture.tex.path_hint": "PNG же JPEG сүрөтүнүн жолу",
  "mat_texture.tex.browse": "Карап чыгуу…",
+ "mat_texture.tex.normal_map": "Рельеф картасы",
+ "mat_texture.tex.rough_map": "Бодуракайлык картасы",
+ "mat_texture.tex.map_remove": "Алып салуу",
+ "mat_texture.tex.map_tip": "Кошумча сүрөт, текстура сыяктуу төшөлөт",
  "mat_texture.tex.embed": "Долбоордо сактоо",
  "mat_texture.tex.embed_tip": "Сүрөттү долбоордун файлынын ичинде сактайт, ошондуктан ал бирге жүрөт",
  "mat_texture.tex.use_image": "Сүрөттү колдонуу",
  "mat_texture.tex.hint": "Реалистик стилинде Теңдештирилген жана Максималдуу сапатта көрсөтүлөт. Өлчөм метр менен, бардык элементтерде бирдей.",
  "mat_texture.tex.bad_image": "Бул окула турган PNG же JPEG сүрөтү эмес (каптал тарабы 8192 px чейин)",
  "mat_texture.tex.too_big": "Сүрөт 4 МБдан чоңураак: файлдын жолун же кичирээк сүрөттү колдонуңуз",
- "mat_texture.tex.use_image_off": "Адегенде сүрөт файлынын жолун киргизиңиз"
+ "mat_texture.tex.use_image_off": "Адегенде сүрөт файлынын жолун киргизиңиз",
+ "mat_texture.tex.tone_map": "Өң сүрөтү",
+ "mat_texture.tex.tone_size": "Өң өлчөмү",
+ "mat_texture.tex.tone_tip": "Текстуранын үстүндөгү экинчи түс катмары, кайталануусу 2000 м чейин: чоң дубалдын агындылары жана өң өтүүлөрү. Ак түс боёкту өзгөртпөйт."
 }

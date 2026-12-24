@@ -17,5 +17,6 @@
  "railing.select_host": "Суурь элемент сонгох",
  "railing.edge_gone": "Ирмэг нь алга болсон тул байрандаа үлдсэн хашлага: {n}",
  "railing.length": "Урт",
- "stair.deleted_with": "{n} суурилсан хашлагатай"
+ "stair.deleted_with": "{n} суурилсан хашлагатай",
+ "stair.plan_up": "ДЭЭШ"
 }

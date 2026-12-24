@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Distanțarea în vederea explodată",
+ "fsheet.noface": "{at}: nicio față sau gaură cu acest nume",
+ "fsheet.front": "Vedere din față",
+ "fsheet.side": "Vedere laterală",
+ "fsheet.top": "Vedere de sus",
+ "fsheet.iso": "Vedere izometrică",
+ "fsheet.exploded": "Vedere explodată",
+ "fsheet.parts": "Lista de piese",
+ "fsheet.part": "Piesă",
+ "fsheet.size": "Dimensiune",
+ "fsheet.holes": "Găuri",
+ "fsheet.depth": "Adâncime",
+ "fsheet.through": "străpuns",
+ "fsheet.tolerances": "Toleranțe",
+ "fsheet.general": "Toleranță generală {t}",
+ "fsheet.worst": "Cazul cel mai defavorabil",
+ "fsheet.statistical": "Statistic",
+ "fsheet.free": "{part} este liberă: {axes}",
+ "fsheet.repeats": "Constrângerea {mate} repetă {earlier}"
+}

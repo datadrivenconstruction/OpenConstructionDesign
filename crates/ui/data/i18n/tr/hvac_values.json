@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Kaynakta okundu",
  "hvac_values.status.user": "Bu projede girildi",
  "hvac_values.symbols": "Çizimlerdeki semboller programın kendi sembolleridir.",
- "hvac_values.title": "Tasarım değerleri"
+ "hvac_values.title": "Tasarım değerleri",
+ "hvac_values.not_verified_note": "Resmi kaynaktan doğrulanmadı. Yerel yönetmelikleri kontrol edin."
 }

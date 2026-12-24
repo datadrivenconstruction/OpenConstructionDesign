@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "перевірка кваліфікованим інженером",
+ "combo.report.label": "Сполучення навантажень",
+ "combo.report.rule": "правило {rule}",
+ "combo.state.accidental": "Аварійне",
+ "combo.state.seismic": "Сейсмічне",
+ "combo.state.sls_char": "Експлуатаційна придатність, характеристичне",
+ "combo.state.sls_freq": "Експлуатаційна придатність, часте",
+ "combo.state.sls_qp": "Експлуатаційна придатність, квазіпостійне",
+ "combo.state.uls": "Граничний стан за несною здатністю"
+}

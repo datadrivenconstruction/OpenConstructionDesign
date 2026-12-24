@@ -28,5 +28,6 @@
  "elem.roof.rise": "Elevação",
  "elem.roof.edit_footprint": "Editar contorno",
  "elem.roof.edit_footprint_tip": "Editar o contorno desta cobertura: cada aresta mantém a inclinação e o beiral. Concluir aplica-o num passo de anular.",
- "elem.roof.edit_footprint_off": "Uma cobertura por extrusão não tem contorno: edite o perfil"
+ "elem.roof.edit_footprint_off": "Uma cobertura por extrusão não tem contorno: edite o perfil",
+ "elem.roof.overhang": "Beirado, aresta {n}"
 }

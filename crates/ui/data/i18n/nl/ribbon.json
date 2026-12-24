@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varianten"
+ "ribbon.split_tip": "Varianten",
+ "ribbon.pin": "Toevoegen aan werkbalk Snelle toegang",
+ "ribbon.pin_full": "De werkbalk Snelle toegang is vol ({max} opdrachten). Verwijder er eerst een.",
+ "ribbon.types.door": "Deurtypen",
+ "ribbon.types.none": "Nog geen typen in dit project",
+ "ribbon.types.wall": "Wandtypen",
+ "ribbon.types.window": "Raamtypen",
+ "ribbon.unpin": "Verwijderen uit werkbalk Snelle toegang"
 }

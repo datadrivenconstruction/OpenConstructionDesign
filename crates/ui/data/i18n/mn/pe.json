@@ -1,5 +1,5 @@
 {
- "pe.family_parameters": "Фэмилийн параметрүүд",
+ "pe.family_parameters": "Бүлийн параметрүүд",
  "pe.parameters": "Параметрүүд",
  "pe.types": "Төрлүүд",
  "pe.circular_reference": "Дугуй лавлагаа",
@@ -23,7 +23,7 @@
  "pe.kind_bool": "тийм/үгүй",
  "pe.kind_material": "материал",
  "pe.kind_text": "текст",
- "pe.kind_family_type": "фэмилийн төрөл",
+ "pe.kind_family_type": "бүлийн төрөл",
  "pe.yes": "тийм",
  "pe.no": "үгүй"
 }

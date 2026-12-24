@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Sestaví výpočtový model z budovy, hmotnost vezme z hustot prutů, z desek a ze stálých zatěžovacích stavů, najde první vlastní tvary a uloží výpočet. Tvary kmitání se pak zobrazují v okně Návrhové hodnoty a ve 3D.",
+ "modal.err.no_mass": "Konstrukce nemá hmotnost: zadejte materiálům prutů hustotu.",
+ "cmd.str.modal_run": "Spustit modální analýzu",
+ "modal.done": "Modální analýza: počet tvarů: {n}, první perioda {t} s. Nechte zkontrolovat oprávněným inženýrem.",
+ "modal.err.no_members": "Není co analyzovat: budova nemá žádný nosný sloup, trám ani ztužidlo.",
+ "modal.err.no_section": "Nosný prvek nemá průřez nebo materiál: přiřaďte mu typ s oběma.",
+ "modal.err.other": "Modální analýzu se nepodařilo provést: {why}",
+ "modal.err.unstable": "Konstrukce se může volně pohybovat: nemá podpory nebo tvoří mechanismus. Přidejte pod sloupy patky nebo propojte pruty."
+}

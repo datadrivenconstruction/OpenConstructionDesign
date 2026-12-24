@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "หรือไฟล์ภาพ (PNG, JPEG)",
  "mat_texture.tex.path_hint": "พาธของไฟล์ภาพ PNG หรือ JPEG",
  "mat_texture.tex.browse": "เรียกดู…",
+ "mat_texture.tex.normal_map": "แผนที่ความนูน",
+ "mat_texture.tex.rough_map": "แผนที่ความหยาบ",
+ "mat_texture.tex.map_remove": "ลบออก",
+ "mat_texture.tex.map_tip": "รูปภาพเสริม ปูแบบเดียวกับพื้นผิว",
  "mat_texture.tex.embed": "เก็บในโปรเจกต์",
  "mat_texture.tex.embed_tip": "เก็บภาพไว้ในไฟล์โปรเจกต์เพื่อให้ไปด้วยกัน",
  "mat_texture.tex.use_image": "ใช้ภาพ",
  "mat_texture.tex.hint": "แสดงในสไตล์สมจริงที่คุณภาพสมดุลและสูงสุด ขนาดเป็นเมตร เท่ากันทุกองค์ประกอบ",
  "mat_texture.tex.bad_image": "นี่ไม่ใช่ไฟล์ PNG หรือ JPEG ที่อ่านได้ (ไม่เกิน 8192 พิกเซลต่อด้าน)",
  "mat_texture.tex.too_big": "ภาพใหญ่กว่า 4 MB: ใช้พาธไฟล์หรือภาพที่เล็กกว่า",
- "mat_texture.tex.use_image_off": "ป้อนพาธของไฟล์รูปภาพก่อน"
+ "mat_texture.tex.use_image_off": "ป้อนพาธของไฟล์รูปภาพก่อน",
+ "mat_texture.tex.tone_map": "ภาพโทนสี",
+ "mat_texture.tex.tone_size": "ขนาดโทนสี",
+ "mat_texture.tex.tone_tip": "ชั้นสีที่สองทับพื้นผิว ซ้ำได้ถึง 2000 ม.: คราบไหลและการไล่โทนของผนังกว้าง สีขาวไม่เปลี่ยนสีเดิม"
 }

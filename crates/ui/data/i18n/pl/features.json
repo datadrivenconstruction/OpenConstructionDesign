@@ -79,5 +79,9 @@
  "features.joint.revolute": "Obrotowe",
  "features.joint.slider": "Suwak",
  "features.joint.cylindrical": "Walcowe",
- "features.joint.ball": "Kulowe"
+ "features.joint.ball": "Kulowe",
+ "features.arg.n": "Numer krawędzi (0 = najdłuższa)",
+ "features.arg.r0": "Promień na początku",
+ "features.arg.r1": "Promień na końcu",
+ "features.kind.fillet_var": "Zaokrąglenie zmienne"
 }

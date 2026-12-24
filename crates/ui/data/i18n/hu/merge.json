@@ -72,5 +72,16 @@
  "links.changed": "A fájl megváltozott.",
  "links.changed_toast": "A(z) „{name}” csatolt fájl megváltozott. Ha készen áll, töltse újra a Hivatkozások panelen.",
  "links.later": "Később",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Szellemalakok 3D-ben",
+ "diff.ghosts_failed": "A szellemalakok nem készíthetők el: {e}",
+ "diff.ghosts_working": "Szellemalakok készítése…",
+ "diff.hint.ghosts": "A hozzáadott és módosított elemek színezett héjként, az eltávolítottak szaggatott szellemalakként jelennek meg; a fenti fajták határozzák meg, mi látszik",
+ "diff.hint.report": "Minden módosított mező, valamint az anyagonkénti mennyiség- és költségváltozás mentése XLSX vagy PDF formátumban",
+ "diff.report": "Jelentés…",
+ "diff.report_failed": "Az összehasonlítás nem lett mentve: {e}",
+ "diff.report_file": "verzió-összehasonlítás",
+ "diff.report_model": "a megnyitott modell",
+ "diff.report_saved": "Összehasonlítás mentve: {file}",
+ "diff.report_working": "{file} írása…"
 }

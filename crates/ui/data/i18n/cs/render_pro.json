@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Síla slunce",
  "render_pro.sky_strength": "Síla oblohy",
  "render_pro.turbidity": "Zákal vzduchu",
+ "render_pro.haze_distance": "Opar se vzdáleností",
+ "render_pro.mist": "Přízemní mlha",
+ "render_pro.mist_height": "Výška mlhy",
+ "render_pro.water_waves": "Vlnky na vodě",
  "render_pro.shadow_softness": "Měkkost stínů",
  "render_pro.ao_radius": "Dosah okluze",
  "render_pro.ao_strength": "Síla okluze",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Obrysy a ostré hrany modelu. Automaticky se řídí stylem pohledu.",
  "render_pro.edges.auto": "Automaticky",
  "render_pro.edges.on": "Zapnuto",
- "render_pro.edges.off": "Vypnuto"
+ "render_pro.edges.off": "Vypnuto",
+ "render_pro.ground": "Terén",
+ "render_pro.ground.auto": "Automaticky",
+ "render_pro.ground.off": "Žádný",
+ "render_pro.ground.height": "Ve výšce",
+ "render_pro.ground_z": "Úroveň terénu",
+ "render_pro.ground_tip": "Kreslený terén okolo modelu. Vypněte nebo snižte jej, abyste viděli vodu a jámy pod nulou."
 }

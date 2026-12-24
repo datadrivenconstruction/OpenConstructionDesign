@@ -1,0 +1,9 @@
+{
+ "ai.save_project.note": "Diskdagi fayl, jumladan oʻzingizning saqlanmagan oʻzgarishlaringiz almashtiriladi.",
+ "ai.save_project.offer": "{file} loyihasi saqlansinmi?",
+ "ai.save_project.save": "Loyihani saqlash",
+ "ai.save_project.sent": "Saqlash boshlandi",
+ "ai.tool.export_pdf": "Varaqlar PDF ga eksport qilinmoqda",
+ "ai.tool.export_xlsx": "XLSX fayli eksport qilinmoqda",
+ "ai.tool.save_project": "Loyihani saqlash taklif qilinmoqda"
+}

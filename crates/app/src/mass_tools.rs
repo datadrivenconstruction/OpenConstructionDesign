@@ -4,6 +4,7 @@
 //! painting is a palette color), the "Masses" tab commands (outline in plan, faces in 3D), push-pull
 //! with live preview and distance input; each commit is one undo step.
 
+use crate::scene_origin::SceneOrigin;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::tools::Rec;
@@ -48,7 +49,7 @@ fn slot_base(k: usize) -> u32 {
 const OVERFLOW: u32 = (1 << FACE_BITS) - 1;
 
 /// Body meshes: one per face (element `base + label number`), shifted in z.
-pub fn body_meshes(base: u32, b: &MassBody, dz: f64, paint: &dyn Fn(u32) -> u32) -> Vec<SceneMesh> {
+pub fn body_meshes(base: u32, b: &MassBody, origin: SceneOrigin, paint: &dyn Fn(u32) -> u32) -> Vec<SceneMesh> {
     let tags = b.tags();
     let mut out: Vec<SceneMesh> = vec![];
     for p in &b.polys {
@@ -74,7 +75,7 @@ pub fn body_meshes(base: u32, b: &MassBody, dz: f64, paint: &dyn Fn(u32) -> u32)
         m.positions.extend(
             p.pts
                 .iter()
-                .map(|q| [q.x as f32, q.y as f32, (q.z - dz) as f32]),
+                .map(|q| origin.to_scene([q.x, q.y, q.z]).to_array()),
         );
         for i in 1..p.pts.len() as u32 - 1 {
             m.triangles.push([o, o + i, o + i + 1]);
@@ -107,7 +108,7 @@ fn mass_meshes(
     id: i64,
     body: Option<&MassBody>,
     paint: Option<&[(u32, u32)]>,
-    dz: f64,
+    origin: SceneOrigin,
 ) -> Vec<SceneMesh> {
     let own;
     let b = match body {
@@ -134,19 +135,19 @@ fn mass_meshes(
             .find(|c| c.0 == t)
             .map_or(material_tag(None), |c| c.1)
     };
-    body_meshes(slot_base(k), b, dz, &pick)
+    body_meshes(slot_base(k), b, origin, &pick)
 }
 
 /// Meshes of all solid masses of the model relative to elevation `z0` of the current level (voids are not
 /// drawn, they show through the cuts); masses are shown after the cuts.
-pub fn scene_meshes(model: &Model, z0: f64, meshes: &mut Vec<Arc<SceneMesh>>) {
+pub fn scene_meshes(model: &Model, origin: SceneOrigin, meshes: &mut Vec<Arc<SceneMesh>>) {
     let Ok(ids) = model.masses() else {
         return;
     };
     for (k, id) in ids.into_iter().enumerate() {
         if model.mass(id).is_ok_and(|s| !s.void) {
             meshes.extend(
-                mass_meshes(model, k, id, None, None, z0)
+                mass_meshes(model, k, id, None, None, origin)
                     .into_iter()
                     .map(Arc::new),
             );
@@ -1701,7 +1702,7 @@ pub fn apply_preview(ed: &Editor, meshes: &mut Vec<Arc<SceneMesh>>, shown: &mut 
         let hi = lo + (1 << FACE_BITS);
         meshes.retain(|m| m.element < lo || m.element >= hi);
         meshes.extend(
-            mass_meshes(&ed.model, k, id, body, paint, ed.elevation)
+            mass_meshes(&ed.model, k, id, body, paint, ed.scene_origin())
                 .into_iter()
                 .map(Arc::new),
         );
@@ -2038,7 +2039,7 @@ mod tests {
         ed.undo();
         assert!((ed.model.mass_body(id).unwrap().volume() - 8.0).abs() < 1e-9);
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         // one scene element per face; a hover picks the face back
         assert_eq!(meshes.len(), 6);
         assert!(meshes.iter().all(|m| m.element >= MASS_BASE));
@@ -2054,7 +2055,7 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let id = boxed(&mut ed);
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         let top = meshes
             .iter()
             .find(|m| m.positions.iter().all(|p| p[2] == 2.0))
@@ -2263,7 +2264,7 @@ mod tests {
         assert!((b.volume() - 216.0).abs() < 1e-9, "{}", b.volume());
         // wall by the south face from a 3D click
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         let south = meshes
             .iter()
             .find(|m| m.positions.iter().all(|p| p[1] == 0.0))
@@ -2294,7 +2295,7 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         demo_scene(&mut ed).unwrap();
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         assert!(meshes.iter().any(|m| m.tag == 8), "painted glass face");
         let rows = ed.model.mass_schedule().unwrap();
         assert_eq!(rows.iter().filter(|r| r.name == crate::app2_fx::fx("mass_body_name")).count(), 4);
@@ -2310,7 +2311,7 @@ mod tests {
 
     fn top_face(ed: &Editor) -> u32 {
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         meshes
             .iter()
             .find(|m| m.positions.iter().all(|p| p[2] == 2.0))

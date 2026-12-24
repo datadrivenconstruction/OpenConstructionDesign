@@ -475,7 +475,8 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     let names: Vec<&str> = names.iter().map(String::as_str).collect();
                     let current = mode_name(mode);
                     let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(usize::MAX);
-                    let w = dropdown_want(ui, &th, &names, MODE_W);
+                    // the frame and chevron take a few points more than `dropdown_want` counts
+                    let w = dropdown_want(ui, &th, &names, MODE_W) + 2.0 * ddc_ui::theme::space::SM;
                     let salted = ("measure_mode", salt);
                     if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));
@@ -1058,16 +1059,6 @@ mod tests {
         assert!(tool.edit.is_none(), "the first Esc closes the field, the tool stays");
     }
 
-    #[test]
-    fn area_mode_over_a_section_becomes_distance() {
-        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Area);
-        tool.fit_section();
-        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Distance);
-        tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
-        tool.fit_section();
-        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Angle);
-    }
-
     /// A section has no sides to pick: an angle there is three points, the second the corner.
     #[test]
     fn an_angle_from_points_takes_the_corner_as_the_second() {
@@ -1080,6 +1071,16 @@ mod tests {
         let saved = ed.model.measures_in_view(view).unwrap();
         assert_eq!(saved.len(), 1);
         assert!(matches!(saved[0].value, MeasureValue::Ok(v) if (v - 90.0).abs() < 1e-6), "{:?}", saved[0].value);
+    }
+
+    #[test]
+    fn area_mode_over_a_section_becomes_distance() {
+        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Area);
+        tool.fit_section();
+        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Distance);
+        tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
+        tool.fit_section();
+        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Angle);
     }
 
     #[test]

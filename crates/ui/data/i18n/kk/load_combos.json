@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "білікті инженердің тексеруі",
+ "combo.report.label": "Жүктемелер үйлесімі",
+ "combo.report.rule": "{rule} ережесі",
+ "combo.state.accidental": "Апаттық",
+ "combo.state.seismic": "Сейсмикалық",
+ "combo.state.sls_char": "Пайдалануға жарамдылық, сипаттамалық",
+ "combo.state.sls_freq": "Пайдалануға жарамдылық, жиі",
+ "combo.state.sls_qp": "Пайдалануға жарамдылық, квазитұрақты",
+ "combo.state.uls": "Көтергіштік қабілеті бойынша шекті күй"
+}

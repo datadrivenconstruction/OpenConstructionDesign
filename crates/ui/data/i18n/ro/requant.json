@@ -1,0 +1,21 @@
+{
+ "requant.title": "Cantitățile au fost recalculate",
+ "requant.show": "Arată lista",
+ "requant.area": "arie",
+ "requant.volume": "volum",
+ "requant.length": "lungime",
+ "requant.surface": "suprafață",
+ "requant.perimeter": "perimetru",
+ "requant.count": "număr",
+ "requant.line": {
+  "one": "# cantitate s-a schimbat: această versiune o calculează altfel. Fișierul rămâne neschimbat până salvați.",
+  "few": "# cantități s-au schimbat: această versiune le calculează altfel. Fișierul rămâne neschimbat până salvați.",
+  "other": "# de cantități s-au schimbat: această versiune le calculează altfel. Fișierul rămâne neschimbat până salvați."
+ },
+ "requant.old.title": "Valori vechi",
+ "requant.old.warn": "Cantitățile din acest proiect nu au fost calculate de această versiune. Ce exportați sau trimiteți conține valorile vechi.",
+ "requant.newer": "Proiectul a fost calculat de o versiune mai nouă. Cantitățile se afișează ca atare.",
+ "requant.continue": "Continuă",
+ "requant.recalc": "Recalculează",
+ "requant.moved": "Elemente mutate: {n}"
+}

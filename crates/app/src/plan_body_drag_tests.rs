@@ -20,7 +20,7 @@ impl Rig {
     /// Two walls 4 m long at y = 0 and y = 2, the first `selected` of them selected.
     fn new(scheme: Scheme, selected: usize) -> Rig {
         nav_scheme::set(scheme);
-        let mut ed = Editor::new_in_memory().unwrap();
+        let mut ed = Editor::new_as_app().unwrap();
         crate::modify_tools::tests::walls(
             &mut ed,
             &[((0.0, 2.0), (4.0, 2.0)), ((0.0, 0.0), (4.0, 0.0))],
@@ -223,6 +223,54 @@ fn esc_cancels_the_drag_without_an_undo_step() {
     r.release(b);
     assert_eq!((r.starts(), r.ed.revision), (before, rev));
     assert!(!modify::running(&r.ed) && r.ed.selection.len() == 2);
+}
+
+fn touch(id: u64, phase: egui::TouchPhase, pos: Pos2) -> Event {
+    Event::Touch {
+        device_id: egui::TouchDeviceId(0),
+        id: egui::TouchId(id),
+        phase,
+        pos,
+        force: None,
+    }
+}
+
+/// The window loses focus or the system takes the finger: no release comes, and the next click
+/// elsewhere must not drop the element there.
+#[test]
+fn a_press_the_system_takes_away_moves_nothing() {
+    let cancel = touch(1, egui::TouchPhase::Cancel, Pos2::ZERO);
+    for lost in [Event::WindowFocused(false), cancel] {
+        let mut r = Rig::new(Scheme::Pro, 1);
+        let (was, undo) = (r.starts(), r.ed.undo_depth());
+        let (a, b, c) = (r.at(1.0, 2.0), r.at(1.0, 3.0), r.at(3.0, 3.6));
+        r.hold(a, b);
+        assert!(modify::tool(&r.ed).is_some(), "the move runs");
+        r.frame(vec![lost.clone()]);
+        assert!(modify::tool(&r.ed).is_none(), "{lost:?}: the move still runs");
+        r.move_to(c);
+        r.release(c);
+        r.button(c, true);
+        r.release(c);
+        assert_eq!(r.starts(), was, "{lost:?}");
+        assert_eq!(r.ed.undo_depth(), undo, "{lost:?}");
+    }
+}
+
+/// A second finger is a pinch, not a move.
+#[test]
+fn a_second_finger_ends_the_drag_without_a_move() {
+    let mut r = Rig::new(Scheme::Pro, 1);
+    let was = r.starts();
+    let (a, b) = (r.at(1.0, 2.0), r.at(1.0, 3.0));
+    r.hold(a, b);
+    assert!(modify::tool(&r.ed).is_some(), "the move runs");
+    let start = egui::TouchPhase::Start;
+    r.frame(vec![touch(1, start, b), touch(2, start, a)]);
+    r.frame(vec![]);
+    assert!(modify::tool(&r.ed).is_none(), "the move still runs");
+    r.release(b);
+    assert_eq!(r.starts(), was);
 }
 
 #[test]

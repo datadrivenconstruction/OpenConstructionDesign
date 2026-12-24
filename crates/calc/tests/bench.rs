@@ -940,3 +940,398 @@ fn spectrum_comes_from_the_profile_with_project_values_first() {
         assert!(f.links.iter().any(|l| l.title.contains(src)), "{c}");
     }
 }
+
+#[test]
+fn a_given_material_value_marks_the_stored_run_outdated_and_keeps_its_figures() {
+    use ddc_model::{MatKey, MatSet, RunValues};
+    let mut t = b12_model();
+    let o = t.solve();
+    let row = |m: &Model| m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    let before = row(&t.m);
+    let hash = |m: &Model| run(m, &RunOptions { store: false, ..RunOptions::default() }).unwrap().input_hash;
+    let set = |m: &mut Model, key, si| {
+        m.set_material_values("Steel", &[MatSet { key, si: Some(si), source: String::new() }]).unwrap();
+    };
+    // the density the run used, confirmed, and a yield strength: same input, still current
+    let used = t.m.frame_materials().unwrap()["Steel"][2];
+    set(&mut t.m, MatKey::Density, used);
+    set(&mut t.m, MatKey::Yield, 235e6);
+    assert_eq!(hash(&t.m), o.input_hash);
+    assert_eq!(t.m.calc_run_values(&before).unwrap(), RunValues::Same);
+    set(&mut t.m, MatKey::E, 190e9);
+    assert_ne!(hash(&t.m), o.input_hash);
+    assert_eq!(t.m.calc_run_values(&row(&t.m)).unwrap(), RunValues::Other);
+    assert_eq!(row(&t.m), before);
+    // a run stored before the names were kept is judged by its input
+    let old = ddc_model::CalcRun { stats: json!({}), ..before };
+    assert_eq!(t.m.calc_run_values(&old).unwrap(), RunValues::Other);
+    t.m.undo().unwrap();
+    assert_eq!(t.m.calc_run_values(&old).unwrap(), RunValues::Same);
+}
+
+#[test]
+fn a_frame_material_without_density_is_named_in_the_result() {
+    let mut t = b12_model();
+    let o = t.solve();
+    assert!(!o.issues.iter().any(|i| i.code == "no_density"));
+    let mut spec = t.m.material("Steel").unwrap().spec;
+    spec.density = None;
+    t.m.set_material("Steel", &spec).unwrap();
+    let o = t.solve();
+    assert!(o.issues.iter().any(|i| i.code == "no_density" && !i.blocking && i.note.contains("own weight is not counted")));
+    let r = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    assert!(t.m.calc_run_lacks_weight(&r).unwrap());
+}
+
+/// Side of the bay, storey height, column side and second moment, slab thickness.
+const BAY: f64 = 6.0;
+const HC: f64 = 3.0;
+const COL: f64 = 0.3;
+const RC: [(&str, f64); 1] = [("Concrete", 0.2)];
+
+/// One storey of 6 x 6 m: a slab on four steel columns fixed at the foot, with or without very
+/// stiff beams along the four edges.
+fn storey(layers: &[(&str, f64)], beams: bool) -> (B, Vec<i64>, i64) {
+    let (mut t, cols) = skeleton(if beams { 15 } else { 0 });
+    let l1 = upper(&t);
+    let slab = floor(&mut t, l1, layers, 0.0);
+    (t, cols, slab)
+}
+
+/// The level at the column tops.
+fn upper(t: &B) -> i64 {
+    t.m.level_list().unwrap().into_iter().find(|l| l.0 != t.l0).unwrap().0
+}
+
+/// Four columns fixed at the foot; bit k of `beams` puts a very stiff beam on edge k.
+fn skeleton(beams: u8) -> (B, Vec<i64>) {
+    let mut t = bench();
+    let l1 = t.m.add_level("L1", HC).unwrap();
+    let ct = t.mtype("C", rect(COL, COL));
+    let at = [(0.0, 0.0), (BAY, 0.0), (BAY, BAY), (0.0, BAY)];
+    let mut cols = vec![];
+    for p in at {
+        let c = ColumnSpec {
+            level: t.l0,
+            top_level: Some(l1),
+            member_type: ct,
+            structural: true,
+            at: p,
+            base_offset: 0.0,
+            top_offset: 0.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let c = t.m.add_column(&c).unwrap();
+        footing(&mut t.m, t.l0, c);
+        cols.push(c);
+    }
+    for k in (0..4).filter(|k| (beams >> k) & 1 == 1) {
+        let (a, b) = (at[k], at[(k + 1) % 4]);
+        let id = t.beam(ct, (a.0, a.1, HC), (b.0, b.1, HC));
+        let stiff = json!({"A": COL * COL, "Iy": 1.0, "Iz": 1.0, "J": 1.0});
+        t.ov(&format!("m:beam:{id}"), "section", stiff);
+    }
+    (t, cols)
+}
+
+/// A slab over the bay moved by `x0` along X, its middle plane at the column tops.
+fn floor(t: &mut B, level: i64, layers: &[(&str, f64)], x0: f64) -> i64 {
+    let outer = vec![(x0, 0.0), (x0 + BAY, 0.0), (x0 + BAY, BAY), (x0, BAY)];
+    plate(t, level, layers, outer, vec![])
+}
+
+type Ring = Vec<(f64, f64)>;
+
+/// A slab of any outline, its middle plane at the level.
+fn plate(t: &mut B, level: i64, layers: &[(&str, f64)], outer: Ring, holes: Vec<Ring>) -> i64 {
+    let ls: Vec<ddc_model::LayerSpec> = layers
+        .iter()
+        .map(|(m, d)| ddc_model::LayerSpec { material: (*m).into(), thickness: *d })
+        .collect();
+    let thick: f64 = layers.iter().map(|l| l.1).sum();
+    let st = t.m.add_slab_type(&format!("F{}", outer[0].0), &ls).unwrap();
+    let spec = ddc_model::SlabSpec { level, slab_type: st, offset: thick / 2.0, outer, holes };
+    t.m.add_slab(&spec).unwrap()
+}
+
+/// A modal run with every load case of the model as mass.
+fn mass_run(t: &B) -> RunOutcome {
+    let cases = t.m.load_cases().unwrap();
+    let spec = ddc_calc::ModalSpec {
+        modes: 3,
+        mass_cases: cases.iter().map(|c| (c.name.clone(), 1.0)).collect(),
+        ..ddc_calc::ModalSpec::default()
+    };
+    match run(&t.m, &RunOptions { modal: Some(spec), ..RunOptions::default() }) {
+        Ok(o) => o,
+        Err(e) => panic!("{e}"),
+    }
+}
+
+fn total(o: &RunOutcome) -> f64 {
+    let m = o.modal.as_ref().expect("modal").mass;
+    m.bars + m.slabs + m.loads
+}
+
+fn period(o: &RunOutcome) -> f64 {
+    o.modal.as_ref().expect("modal").modal.modes[0].period
+}
+
+/// Applied weight `kg` of slabs = carried + walls + lost, in the mass and in the static cases.
+#[track_caller]
+fn conserved(what: &str, o: &RunOutcome, kg: f64) {
+    let r = o.modal.as_ref().expect("modal");
+    let m = r.mass;
+    close(&format!("{what}: mass"), m.slabs + m.loads + m.walls + m.lost, kg, 1e-3);
+    let solver: f64 = r.modal.case_mass.iter().sum();
+    close(&format!("{what}: solver mass"), solver, m.slabs + m.loads, 1e-12);
+    for (c, i) in o.solution.cases.iter().zip(&o.input.cases) {
+        let up: f64 = c.reactions.iter().map(|r| r.1[2]).sum();
+        let rest = up - i.walls[2] - i.lost[2];
+        close(&format!("{what}: static"), rest / 9.80665 - m.bars, kg, 1e-3);
+    }
+    assert!(o.balanced, "{what}: {:?}", o.checks);
+}
+
+#[test]
+fn every_square_metre_is_carried_or_named_for_any_edge_beams_and_openings() {
+    let square = vec![(0.0, 0.0), (BAY, 0.0), (BAY, BAY), (0.0, BAY)];
+    let ell = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (3.0, 3.0), (3.0, 6.0), (0.0, 6.0)];
+    let hole = vec![(0.5, 1.0), (2.5, 1.0), (2.5, 2.0), (0.5, 2.0)];
+    for beams in 0..16 {
+        for (ring, gross) in [(&square, 36.0), (&ell, 27.0)] {
+            for open in [false, true] {
+                let (mut t, _) = skeleton(beams);
+                let l1 = upper(&t);
+                let holes = if open { vec![hole.clone()] } else { vec![] };
+                plate(&mut t, l1, &RC, ring.clone(), holes);
+                t.case("G", true);
+                let net = gross - if open { 2.0 } else { 0.0 };
+                let o = mass_run(&t);
+                let what = format!("beams {beams:04b} area {net}");
+                conserved(&what, &o, 480.0 * net);
+                assert_eq!(o.lost, 0.0, "{what}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_opening_takes_its_weight_out_of_the_modal_mass() {
+    // 36 m2 less 2 x 2 m2, 480 kg/m2: 15.36 t
+    let slab = 480.0 * 32.0;
+    let (mut t, _) = skeleton(15);
+    let l1 = upper(&t);
+    let square = vec![(0.0, 0.0), (BAY, 0.0), (BAY, BAY), (0.0, BAY)];
+    plate(&mut t, l1, &RC, square, vec![vec![(2.0, 2.0), (4.0, 2.0), (4.0, 4.0), (2.0, 4.0)]]);
+    let o = mass_run(&t);
+    conserved("opening", &o, slab);
+    close("opening slab", o.modal.as_ref().unwrap().mass.slabs, slab, 1e-6);
+    let (beams, cols) = (7850.0 * 0.09 * 24.0, 7850.0 * 0.09 * 12.0);
+    let k = 4.0 * 12.0 * E * iy(COL, COL) / HC.powi(3);
+    let moving = slab + beams + 13.0 / 35.0 * cols;
+    close("opening period", period(&o), 2.0 * std::f64::consts::PI * (moving / k).sqrt(), 0.01);
+}
+
+#[test]
+fn beside_a_short_stub_of_an_edge_beam_the_columns_keep_their_share() {
+    // the stub of 1 m takes the strip behind it, 1 x 6 m2; the other 30 m2 go to four columns
+    let (mut t, _, _) = storey(&RC, false);
+    let s = t.mtype("Stub", rect(COL, COL));
+    t.beam(s, (0.0, 0.0, HC), (1.0, 0.0, HC));
+    t.case("G", true);
+    let o = mass_run(&t);
+    assert_eq!(o.status, "ok", "{:?}", o.issues);
+    conserved("stub", &o, 17280.0);
+    let col = 7850.0 * 0.09 * HC;
+    let mut up: Vec<f64> = o.solution.cases[0].reactions.iter().map(|r| r.1[2] / 9.80665).collect();
+    up.sort_by(f64::total_cmp);
+    for kg in &up[..3] {
+        close("stub column", *kg, 7.5 * 480.0 + col, 1e-3);
+    }
+    close("stub corner", up[3], 13.5 * 480.0 + col + 7850.0 * 0.09, 1e-3);
+}
+
+#[test]
+fn a_slab_rests_on_the_columns_below_and_not_on_a_column_standing_on_it() {
+    // the upper column stands off the lower ones, on a footing of its own, or right above one
+    let col = 7850.0 * 0.09 * HC;
+    for (at, own_foot) in [((2.0, 3.0), true), ((0.0, 0.0), false)] {
+        let (mut t, _, slab) = storey(&RC, false);
+        let l1 = upper(&t);
+        let l2 = t.m.add_level("L2", 2.0 * HC).unwrap();
+        let ct = t.mtype("Upper", rect(COL, COL));
+        let c = ColumnSpec {
+            level: l1,
+            top_level: Some(l2),
+            member_type: ct,
+            structural: true,
+            at,
+            base_offset: 0.0,
+            top_offset: 0.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let c = t.m.add_column(&c).unwrap();
+        if own_foot {
+            footing(&mut t.m, l1, c);
+        }
+        t.case("G", true);
+        let a = t.m.analytical().unwrap();
+        let p = a.panels.iter().find(|p| p.kind == "slab" && p.id == slab).unwrap();
+        let foot = |n: &usize| (a.nodes[*n].x - at.0).abs() + (a.nodes[*n].y - at.1).abs() < 1e-6;
+        assert!(p.nodes.iter().chain(&p.inner).any(foot), "the foot is a node of the slab");
+        let o = mass_run(&t);
+        conserved("two storeys", &o, 17280.0);
+        let mut up: Vec<f64> =
+            o.solution.cases[0].reactions.iter().map(|r| r.1[2] / 9.80665).collect();
+        up.sort_by(f64::total_cmp);
+        let full = 4320.0 + col;
+        let want = match own_foot {
+            true => vec![col, full, full, full, full],
+            false => vec![full, full, full, full + col],
+        };
+        assert_eq!(up.len(), want.len());
+        for (got, want) in up.iter().zip(&want) {
+            close("two storeys column", *got, *want, 1e-3);
+        }
+    }
+}
+
+#[test]
+fn modal_mass_of_a_storey_with_stiff_beams_is_slab_plus_bars() {
+    // slab 0.2 m x 36 m2 x 2400 = 17.28 t; steel 7850 x 0.09 m2: 4 beams of 6 m, 4 columns of 3 m
+    let slab = 17280.0;
+    let (beams, cols) = (7850.0 * 0.09 * 24.0, 7850.0 * 0.09 * 12.0);
+    let (t, _, _) = storey(&RC, true);
+    let o = mass_run(&t);
+    assert_eq!(o.status, "ok", "{:?}", o.issues);
+    let m = o.modal.as_ref().unwrap().mass;
+    close("storey slab", m.slabs, slab, 1e-9);
+    close("storey bars", m.bars, beams + cols, 1e-9);
+    assert!(m.walls == 0.0 && m.lost == 0.0, "{m:?}");
+    // fixed-fixed columns: k = 4 x 12 E I / h3, and 13/35 of their own mass moves with the slab
+    let k = 4.0 * 12.0 * E * iy(COL, COL) / HC.powi(3);
+    let moving = slab + beams + 13.0 / 35.0 * cols;
+    let want = 2.0 * std::f64::consts::PI * (moving / k).sqrt();
+    close("storey period", period(&o), want, 0.02);
+}
+
+#[test]
+fn modal_mass_of_finishes_is_the_same_in_the_self_weight_case_or_in_its_own() {
+    // 1 kN/m2 on 36 m2 is 36 kN: 3670.98 kg
+    let finishes = 36000.0 / 9.80665;
+    let put = |t: &mut B, case: i64, slab: i64| {
+        t.load(case, "area", &format!("p:slab:{slab}"), "-z", json!({"p": 1000.0}));
+    };
+    let bare = mass_run(&storey(&RC, true).0);
+    let (mut one, _, slab) = storey(&RC, true);
+    let g = one.case("G", true);
+    put(&mut one, g, slab);
+    let (mut two, _, slab) = storey(&RC, true);
+    two.case("G", true);
+    let g2 = two.case("G2", false);
+    put(&mut two, g2, slab);
+    let (one, two) = (mass_run(&one), mass_run(&two));
+    close("finishes in the self-weight case", total(&one) - total(&bare), finishes, 1e-6);
+    close("finishes in their own case", total(&two), total(&one), 1e-12);
+    close("same period", period(&two), period(&one), 1e-9);
+    assert!(period(&one) > period(&bare) * 1.01, "{} {}", period(&one), period(&bare));
+    assert_ne!(one.input_hash, bare.input_hash);
+}
+
+#[test]
+fn flat_slab_rests_on_its_columns_in_the_static_and_in_the_modal_run() {
+    let col = 7850.0 * 0.09 * HC;
+    let (mut t, cols, _) = storey(&RC, false);
+    t.case("G", true);
+    let o = t.solve();
+    // each column carries a quarter of the slab and its own weight
+    for r in &o.solution.cases[0].reactions {
+        close("flat slab R", r.1[2], (17280.0 / 4.0 + col) * 9.80665, 1e-9);
+    }
+    assert_eq!(o.solution.cases[0].reactions.len(), cols.len());
+    assert!(o.issues.iter().all(|i| i.code != "area_load_lost"), "{:?}", o.issues);
+    // cantilevers with a quarter of the slab on top: k = 3 E I / h3, 33/140 of the column moves
+    let m = mass_run(&t);
+    close("flat slab mass", m.modal.as_ref().unwrap().mass.slabs, 17280.0, 1e-9);
+    let k = 3.0 * E * iy(COL, COL) / HC.powi(3);
+    let want = 2.0 * std::f64::consts::PI * ((4320.0 + 33.0 / 140.0 * col) / k).sqrt();
+    close("flat slab period", period(&m), want, 0.02);
+}
+
+#[test]
+fn layered_slab_weighs_the_sum_of_its_layers_and_names_the_unknown_one() {
+    // concrete 2400 x 0.2 and steel 7850 x 0.01 on 36 m2; the material Zz9 has no density
+    let want = 36.0 * (2400.0 * 0.2 + 7850.0 * 0.01);
+    let (mut t, _, _) = storey(&[("Concrete", 0.2), ("Steel", 0.01), ("Zz9", 0.05)], false);
+    t.case("G", true);
+    let o = mass_run(&t);
+    close("layers", o.modal.as_ref().unwrap().mass.slabs, want, 1e-9);
+    let col = 7850.0 * 0.09 * HC;
+    let rz: f64 = o.solution.cases[0].reactions.iter().map(|r| r.1[2]).sum();
+    close("layers R", rz, (want + 4.0 * col) * 9.80665, 1e-9);
+    assert_eq!(o.input.no_density, vec!["Zz9".to_string()]);
+    let row = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    assert!(row.notes().iter().any(|n| n.names == ["Zz9"]), "{:?}", row.notes());
+}
+
+#[test]
+fn slab_without_any_support_makes_the_run_suspect_with_its_tonnes() {
+    let (mut t, _, _) = storey(&RC, true);
+    let l1 = upper(&t);
+    floor(&mut t, l1, &RC, 50.0);
+    let o = mass_run(&t);
+    assert_eq!(o.status, "suspect");
+    assert!(o.balanced && o.issues.iter().any(|i| i.code == "area_load_lost"), "{:?}", o.issues);
+    close("lost", o.lost, 17280.0, 1e-9);
+    let row = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    assert_eq!(row.status, "suspect");
+    let n = &row.notes()[0];
+    assert_eq!(n.key, "calc.suspect_lost");
+    close("lost t", n.t.unwrap(), 17.28, 1e-9);
+    // the same in a static run with the own weight as a load
+    t.case("G", true);
+    let s = run(&t.m, &RunOptions { store: false, ..RunOptions::default() }).unwrap();
+    assert_eq!(s.status, "suspect");
+    close("lost in the static run", s.lost, 17280.0, 1e-9);
+    assert!(s.balanced && s.issues.iter().any(|i| i.code == "area_load_lost"));
+}
+
+#[test]
+fn columns_left_out_by_a_full_edge_beam_are_said_with_the_slab() {
+    // one beam along an edge takes the whole slab: the two columns opposite carry themselves only
+    let col = 7850.0 * 0.09 * HC;
+    let (mut t, _) = skeleton(1);
+    let l1 = upper(&t);
+    let slab = floor(&mut t, l1, &RC, 0.0);
+    t.case("G", true);
+    let o = mass_run(&t);
+    conserved("one edge beam", &o, 17280.0);
+    let low = o.solution.cases[0].reactions.iter().filter(|r| r.1[2] < 1.01 * col * 9.80665);
+    assert_eq!(low.count(), 2);
+    assert_eq!((o.status, o.lost, &o.edge_slabs), ("suspect", 0.0, &vec![slab]));
+    let row = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    let n = &row.notes()[0];
+    assert_eq!((n.key, &n.names), ("calc.suspect_edges", &vec![format!("#{slab}")]));
+    // beams on all four edges, and a column in the middle that gets nothing
+    let (mut t, _, slab) = storey(&RC, true);
+    let ct = t.mtype("Middle", rect(COL, COL));
+    let c = ColumnSpec {
+        level: t.l0,
+        top_level: Some(l1),
+        member_type: ct,
+        structural: true,
+        at: (3.0, 3.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let c = t.m.add_column(&c).unwrap();
+    footing(&mut t.m, t.l0, c);
+    assert_eq!(mass_run(&t).edge_slabs, vec![slab]);
+    // every column under the slab meets a beam: nothing to say
+    assert!(mass_run(&storey(&RC, true).0).edge_slabs.is_empty());
+}

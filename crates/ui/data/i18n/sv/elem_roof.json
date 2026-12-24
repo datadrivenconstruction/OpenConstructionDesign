@@ -28,5 +28,6 @@
  "elem.roof.rise": "Stigning",
  "elem.roof.edit_footprint": "Redigera kontur",
  "elem.roof.edit_footprint_tip": "Redigera takets kontur: varje kant behåller lutning och takfot. Klar tillämpar den i ett ångra-steg.",
- "elem.roof.edit_footprint_off": "Ett extruderat tak har ingen kontur: redigera profilen"
+ "elem.roof.edit_footprint_off": "Ett extruderat tak har ingen kontur: redigera profilen",
+ "elem.roof.overhang": "Takutsprång, kant {n}"
 }

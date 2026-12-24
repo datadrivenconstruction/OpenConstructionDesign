@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "建物全体",
+ "shv.scope": "範囲",
  "shv.plan": "平面",
  "shv.schedule": "集計表",
  "shv.active_view_drag_the_frame_sides_t": "アクティブなビュー · 枠の辺をドラッグして切り抜き · Esc で終了",

@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} ở {1} m nằm ngang hoặc cao hơn đỉnh tầng {2} ({3} m)",
  "ai.check.off_level_below": "{0} thấp hơn tầng {2} {1} m",
  "ai.check.shaft_cuts_nothing": "Giếng từ {0} không cắt sàn, trần hay mái nào",
- "ai.check.stair_outside_shaft": "Cầu thang chạy ra ngoài {1} {0} m"
+ "ai.check.stair_outside_shaft": "Cầu thang chạy ra ngoài {1} {0} m",
+ "ai.check.motion_skipped": "Chưa kiểm tra chuyển động: {a}; kiểm tra va chạm chỉ xét vị trí đã vẽ",
+ "ai.check.motion_unbounded": "Chưa kiểm tra chuyển động: {a}; công thức không giới hạn được quãng di chuyển",
+ "ai.check.motion_blocked": "Chuyển động bị chặn: {a} × {b}",
+ "ai.check.room_above_storey": "Phòng cao {0} m trong tầng cao {1} m",
+ "ai.check.stair_no_arrival": "Cầu thang đến nơi không có sàn: sàn gần nhất cách {0} m",
+ "ai.check.wall_in_opening": "Một bức tường kết thúc bên trong {0}",
+ "ai.check.grid_clear": "Lưới trục {0} không đi qua tường hay cột nào",
+ "ai.check.grid_not_checked": "Chưa kiểm tra lưới trục: dự án có lưới tam giác đã nhập",
+ "ai.check.clash_touch": "Tiếp xúc: {a} và {b} (chiều dài tiếp xúc, không chồng lấn)"
 }

@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "hela byggnaden",
+ "shv.scope": "Omfattning",
  "shv.plan": "Planvy",
  "shv.schedule": "Schema",
  "shv.active_view_drag_the_frame_sides_t": "Aktiv vy · dra i ramsidorna för att beskära · Esc för att avsluta",

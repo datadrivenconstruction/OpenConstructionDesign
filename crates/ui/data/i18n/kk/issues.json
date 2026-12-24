@@ -74,5 +74,19 @@
  "issues.sort.modified": "Соңғы өзгеріс",
  "issues.filter.overdue": "Тек мерзімі өткендер",
  "issues.filter.anyone": "Кез келген",
- "tool.remark": "Мәселені өзгерту"
+ "tool.remark": "Мәселені өзгерту",
+ "issues.filter.markups": "Белгілеулер",
+ "issues.mark.count": "Белгілеулер ({n})",
+ "issues.mark.draw": "Бұл белгілеуді ашық параққа сызыңыз; мәселе таңдалса, ол соған қосылады",
+ "issues.mark.draw_view": "Бұл белгілеуді сызыңыз: жоспарда, қимада, сызу көрінісінде немесе 3D көріністе нүктелерді басыңыз; мәселе таңдалса, ол соған қосылады",
+ "issues.mark.kind.arrow": "Көрсеткі",
+ "issues.mark.kind.cloud": "Бұлт",
+ "issues.mark.kind.dim_check": "Өлшемді тексеру",
+ "issues.mark.kind.freehand": "Қолмен сызу",
+ "issues.mark.kind.stamp": "Мөртаңба",
+ "issues.mark.kind.text": "Мәтін",
+ "issues.mark.need_text": "Алдымен белгілеу мәтінін теріңіз",
+ "issues.mark.only": "Белгілеулері бар",
+ "issues.mark.text": "Белгілеу мәтіні",
+ "markup.view.hint": "Белгілеу: жоспарда, қимада, сызу көрінісінде немесе 3D-де нүктелерді басыңыз; Enter не қос шерту орналастырады, Esc бас тартады"
 }

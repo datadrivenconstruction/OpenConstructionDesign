@@ -864,7 +864,7 @@ fn group_finish(a: &mut EditorApp) {
         return;
     };
     run(&mut a.ed, "clip.group_updated", move |m| {
-        m.group_finish_edit(inst, &refs(&adds), &refs(&removes))
+        m.group_finish_edit(inst, &refs(&adds), &refs(&removes)).map(|_| ())
     });
 }
 

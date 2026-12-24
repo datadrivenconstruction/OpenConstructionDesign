@@ -44,5 +44,19 @@
  "project.orphans.title": "作業コピーを保持しました",
  "project.orphans.body": "クラッシュ後、編集内容の作業コピーを自動保存スナップショットに変換できませんでした (ディスクの空き容量不足など)。何も削除されていません: コピーは「{folder}」にあります。プロジェクトファイルです。.ddc 拡張子を付けてほかの場所にコピーし、開いてください。",
  "project.orphans.stranded_title": "作業コピーの一部を別の場所に移動しました",
- "project.orphans.stranded_body": "作業コピーの一部を完全に移動できなかったため、一部が別に保存されています。何も削除されていません。メインの .ddc ファイルは作業フォルダーに残ります。これらのファイルはそれに属し、最新の変更を含んでいます (削除しないでください):\n{paths}\n保持された作業コピーの場所:\n{folder}"
+ "project.orphans.stranded_body": "作業コピーの一部を完全に移動できなかったため、一部が別に保存されています。何も削除されていません。メインの .ddc ファイルは作業フォルダーに残ります。これらのファイルはそれに属し、最新の変更を含んでいます (削除しないでください):\n{paths}\n保持された作業コピーの場所:\n{folder}",
+ "project.repair.title": "プロジェクト内の壊れた数値",
+ "project.repair.button": "修復したコピーを保存…",
+ "project.repair.found": "次の要素に、無限大または数値でない値があります: {list}。",
+ "project.repair.plan": "コピーはこれらの要素とそれに属するものを除き、元に戻す履歴が空の状態で保存されます。元のファイルは変更されません。",
+ "project.repair.manual": "自動では修復できません: {list}。",
+ "project.repair.more": "ほか {count} 件",
+ "project.repair.name": "{name} (修復済み)",
+ "project.repair.done": "修復したコピーを {name} として保存しました。除外: {list}。",
+ "project.repair.failed.title": "修復したコピーを保存できませんでした",
+ "project.repair.failed.body": "コピーは書き込まれませんでした: {detail}。元のファイルは変更されません。",
+ "project.repair.saved_file": "コピーは保存済みのファイルから作成されます。未保存の変更は含まれません。",
+ "project.repair.also": "一緒に削除: {list}。",
+ "project.repair.checking": "壊れた数値を確認中…",
+ "project.repair.unchecked": "JSON やテキスト欄内の数値と、空の任意項目は検査されません。"
 }

@@ -101,6 +101,7 @@
  "dset.audit.outside": "Nằm ngoài khung: {names}",
  "dset.audit.overlap": "Chồng lên nhau: {names}",
  "dset.audit.stamp_empty": "Trống trong khung tên: {names}",
+ "dset.audit.axis_loose": "Trục không nằm trên tường hay cột nào: {names}",
  "dset.audit.build": "Ghi chú bản vẽ: {names}",
  "dset.warn.rooms_max": "Mặt bằng phóng to hiển thị {n} khu vệ sinh; còn {rest} khu kích thước khác bị bỏ qua, đây là giới hạn của một bộ",
  "dset.title.foundation": "Mặt bằng móng {level}",

@@ -17,5 +17,6 @@
  "railing.select_host": "Wybierz element nośny",
  "railing.edge_gone": "Balustrady pozostawione na miejscu, bo ich krawędź już nie istnieje: {n}",
  "railing.length": "Długość",
- "stair.deleted_with": "wraz z {n} osadzonymi balustradami"
+ "stair.deleted_with": "wraz z {n} osadzonymi balustradami",
+ "stair.plan_up": "GÓRA"
 }

@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "sprawdzenie przez uprawnionego inżyniera",
+ "combo.report.label": "Kombinacja obciążeń",
+ "combo.report.rule": "reguła {rule}",
+ "combo.state.accidental": "Wyjątkowa",
+ "combo.state.seismic": "Sejsmiczna",
+ "combo.state.sls_char": "Użytkowalność, charakterystyczna",
+ "combo.state.sls_freq": "Użytkowalność, częsta",
+ "combo.state.sls_qp": "Użytkowalność, quasi-stała",
+ "combo.state.uls": "Stan graniczny nośności"
+}

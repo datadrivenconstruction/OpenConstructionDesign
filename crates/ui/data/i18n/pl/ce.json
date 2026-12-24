@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "W rurze, ściana pełna",
  "ce.laying.clipped": "Przypinane, na wierzchu",
  "ce.laying.tray": "Na korycie kablowym, w powietrzu",
- "ce.laying.ground": "W ziemi"
+ "ce.laying.ground": "W ziemi",
+ "ce.assume.closed_tray": "Liczone jak korytko zamknięte: mniejsze, bezpieczniejsze prądy.",
+ "ce.assume.soil": "Ułożony bezpośrednio w suchym gruncie. Temperatura tutaj to temperatura gruntu.",
+ "ce.resize": "Obwód ma {old} mm², obliczenie daje {new} mm². Nic się nie zmieni, dopóki tego nie zastosujesz.",
+ "ce.source.model": "Prądy oblicza własny model cieplny programu; wymagają potwierdzenia przez inżyniera elektryka; to nie jest dowód zgodności z IEC ani DIN. Własne wartości są opcjonalne. Nie obejmuje: rur w izolacji cieplnej, bezpośredniego słońca i harmonicznych; w tych warunkach kabel przenosi mniej.",
+ "ce.standard": "Obciążalność kabli",
+ "ce.standard.model": "Własny model cieplny"
 }

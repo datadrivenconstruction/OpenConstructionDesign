@@ -16,6 +16,12 @@
  "ai.fix.clash": "Risolvi la collisione",
  "ai.fix.delete": "Rimuovi gli elementi in più",
  "ai.fix.edit": "Correggi i valori",
+ "ai.pictures.allow": "Consenti immagini",
+ "ai.pictures.blind": "Il modello in uso non legge immagini: lavora senza guardare il risultato.",
+ "ai.pictures.body": "{to} riceverà immagini di ciò che è visibile nel modello, sfondi di riferimento compresi, per controllare e correggere il proprio lavoro.",
+ "ai.pictures.kept": "La risposta viene conservata per questo indirizzo o agente in tutti i progetti. Si può cambiare nelle impostazioni dell’assistente IA.",
+ "ai.pictures.off": "Nessuna immagine inviata: le immagini non sono consentite per questo indirizzo o agente. Si può cambiare nelle impostazioni dell’assistente IA.",
+ "ai.pictures.title": "Inviare immagini del modello?",
  "ai.settings.preset.gateway": "Gateway di modelli",
  "ai.settings.preset.gateway_sub": "Una sola chiave per molti modelli tramite l'interfaccia chat comune. L'indirizzo è già compilato; elenca i modelli e scegline uno, i suoi prezzi arrivano con esso.",
  "ai.unit.count": "pz",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Per questo progetto e questo indirizzo",
  "ai.consent.snapshots": "Istantanee della pianta o della vista 3D attuale",
  "ai.consent.snapshots_hint": "Un'istantanea mostra tutto ciò che è visibile, sottofondi compresi.",
- "ai.consent.snapshots_renders": "Senza la spunta non vengono inviate schermate né immagini automatiche. Le immagini di pianta, 3D e tavole che l’IA richiede da sé vengono inviate comunque.",
+ "ai.consent.snapshots_renders": "Con la spunta vengono inviate schermate, immagini automatiche e le immagini di pianta, 3D e tavole che l’IA richiede. Senza, o con un «no» salvato per questo indirizzo, vengono inviate solo le immagini di pianta, 3D e tavole richieste. In entrambi i casi, le immagini e le pagine dei file allegati vengono inviate quando l’IA le legge.",
  "ai.consent.stays": "Cosa resta",
  "ai.consent.stays_list": "L'intero file di progetto, mesh, percorsi, dati fuori dalle richieste.",
  "ai.consent.title": "Inviare dati a questo indirizzo?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Nessun server trovato sulle porte 11434 o 1234. Avvia Ollama o LM Studio, poi cerca di nuovo.",
  "ai.simple.local_no_models": "{server} è in esecuzione ma non ha ancora modelli. Scaricane uno in {server}, poi cerca di nuovo.",
  "ai.tool.plan_rooms": "Composizione delle piante",
- "ai.tool.place_underlay": "Scansione sotto la pianta"
+ "ai.tool.place_underlay": "Scansione sotto la pianta",
+ "ai.settings.preset.vendor_sub": "L'indirizzo è compilato. Incolla la tua chiave; l'elenco dei modelli arriva dal fornitore.",
+ "ai.tool.underlay_on_sheets": "Sottofondi sulle tavole"
 }

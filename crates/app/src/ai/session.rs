@@ -57,6 +57,7 @@ mod lifecycle;
 mod mcp_core;
 mod mcp_info;
 mod mcp_ops;
+mod odd_sizes;
 #[doc(hidden)]
 pub mod pure_exec;
 mod merge_card;
@@ -91,6 +92,7 @@ pub fn apply_note(proposers: &[String]) -> Option<String> {
 
 pub use agent_draft::{ops_of, queued_note, AgentDraftView, AgentOp};
 pub use mcp_core::{ACTOR_PREFIX, AWAITING_APPLY, AWAITING_CARD_SAVE, POLICY_KEY};
+pub(crate) use odd_sizes::odd_sizes;
 pub use mcp_ops::{
     join_runner, DryRun, EnvelopeRunner, Proposal, ProposalCard, ProposalState, Proposals, Rejection,
 };
@@ -216,6 +218,8 @@ pub enum ToWorker {
         /// The project's saved yes to pictures: all a connected agent goes by.
         pictures: bool,
     },
+    /// The person's picture answers for external agents, ahead of their calls.
+    SetAgentPictures(super::picture_consent::Answers),
     /// Access was revoked: open groups are dropped; the drafts stay for the person.
     McpCut,
     /// The person's Discard of a connection's draft.
@@ -313,6 +317,7 @@ pub enum FromWorker {
         text: String,
     },
     IssueDraft(Box<ddc_model::Topic>),
+    ClashReview(Box<super::coord_tool::ReviewDraft>),
     /// The draft so far while a turn runs, step by step.
     Partial(PartialMsg),
     ExportOffer {
@@ -455,6 +460,7 @@ pub enum UiEvent {
         text: String,
     },
     IssueDraft(Box<ddc_model::Topic>),
+    ClashReview(Box<super::coord_tool::ReviewDraft>),
     ExportOffer {
         cat: String,
         filter: Option<String>,
@@ -613,6 +619,14 @@ pub struct Core {
     pub max_chars: usize,
     pub allow_snapshots: Arc<AtomicBool>,
     pub(crate) images: bool,
+    /// Checked calls of the running batch still to come: only the last one is looked at.
+    batch_left: usize,
+    /// The external agent whose call runs; `None` for the chat.
+    pub(super) agent: Option<String>,
+    /// The person's picture answers for external agents; `None` where no window keeps any.
+    pub(super) agent_pictures: Option<super::picture_consent::Answers>,
+    /// The marks of the draft as the last build step left them, with what they were read at.
+    seen_marks: Option<((u64, i64), super::see_result::Marks)>,
     session: String,
     endpoint: String,
     model_name: String,
@@ -667,7 +681,7 @@ pub struct Core {
     /// Requests a tool made itself, until the conversation takes them.
     pub side: Vec<ddc_ai::family_quick::SideStep>,
     /// Texts of checked family drafts by id, for `load_family` with `draft`.
-    pub fam_drafts: BTreeMap<String, String>,
+    pub fam_drafts: super::quick_family::Drafts,
     /// Set by `SetRun`: whether the run applies its plan by itself.
     pub run_apply: Option<bool>,
     pub run_own: Result<(i64, String), String>,
@@ -1328,8 +1342,49 @@ impl Core {
     }
 
     /// Rows the draft changed on the copy (this session's plan items).
+    /// What a skipped picture is told to the window as.
+    pub(super) fn picture_skip(&self, blind: bool) -> super::picture_consent::Skip {
+        use super::picture_consent::Skip;
+        match &self.agent {
+            Some(a) => Skip::Agent(a.clone()),
+            None if blind => Skip::Blind,
+            None => Skip::Chat,
+        }
+    }
+
+    /// What tells the draft from the live model now, by element: equal marks, equal elements.
+    /// The compare of the step before is reused while nothing was written since.
+    /// `None` when the rows could not be compared.
+    pub(super) fn draft_marks(&mut self) -> Option<super::see_result::Marks> {
+        let writes = self.ed.model.sql().query_row("SELECT total_changes()", [], |r| r.get::<_, i64>(0)).ok()?;
+        let at = (self.copy_head, writes);
+        if let Some((_, m)) = self.seen_marks.as_ref().filter(|m| m.0 == at) {
+            return Some(m.clone());
+        }
+        let _s = ddc_model::perf::span("ai.see_result.marks");
+        let touched = self.draft_changes();
+        let mut marks = super::see_result::Marks::new();
+        if !touched.is_empty() {
+            let mut page = |d: ddc_model::ModelDiff| super::see_result::mark_rows(&d, &mut marks);
+            self.ed.model.diff_pages(self.copies.base(), &touched, self.diff_page, &mut page).ok()?;
+        }
+        self.seen_marks = Some((at, marks.clone()));
+        Some(marks)
+    }
+
     pub fn draft_changes(&self) -> ddc_model::Changes {
         self.ed.model.changes_since(self.copy_head)
+    }
+
+    /// Family rules of what the draft changed, within the budget of one reply.
+    pub(super) fn family_rule_findings(&self) -> Vec<ddc_model::checks::Finding> {
+        let c = self.draft_changes();
+        let touched: Vec<(String, i64)> = ["comp", "comp_family", "comp_type", "wall", "wall_type"]
+            .iter()
+            .flat_map(|t| c.ids(t).map(move |id| (t.to_string(), id)))
+            .collect();
+        ddc_model::checks::family_rules_touched(&self.ed.model, &touched, ddc_model::checks::AFTER_CHANGE_BUDGET)
+            .unwrap_or_default()
     }
 
     /// The plan checks on the copy as it stands after a draft step; empty before a baseline.
@@ -1349,6 +1404,7 @@ impl Core {
         if read.is_err() {
             return vec![];
         }
+        rules.extend(self.family_rule_findings());
         issues.extend(rules.finish());
         issues
     }
@@ -1407,6 +1463,7 @@ impl Core {
                 validate::validate(&self.ed, b, &diff)
             };
             issues.extend(later);
+            rules.extend(self.family_rule_findings());
             issues.extend(rules.finish());
             issues.extend(materials::issues(&self.plan.items, &b.material_names));
             let _q = ddc_model::perf::span("draft.view.qty");
@@ -1770,6 +1827,14 @@ impl Core {
         if !catalog::allowed(spec, cx.mode, images) {
             return CmdError::new(ErrorCode::NotAllowed, "not_allowed").outcome();
         }
+        let named = catalog::aliased(spec, args);
+        let args = named.as_ref().unwrap_or(args);
+        // a read is asked about what this session queued by the refs its answers gave
+        let mut real = matches!(spec.kind, catalog::Kind::Query | catalog::Kind::View).then(|| args.clone());
+        if real.as_mut().is_some_and(|a| !super::said::real_refs(a, &self.plan.slots)) {
+            real = None;
+        }
+        let args = real.as_ref().unwrap_or(args);
         if let Err(e) = catalog::validate(spec, args) {
             return CmdError::invalid(spec, args, &e).outcome();
         }
@@ -1789,8 +1854,27 @@ impl Core {
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
             .then(|| self.mark_draft())
             .flatten();
+        // the draft as this call finds it: the look reports only what the call made of it
+        let builds = critic_hook::BUILD_TOOLS.contains(&name);
+        let marks = builds.then(|| ddc_geom::cancel::scope(&tok, || self.draft_marks())).flatten();
+        let checked = critic_hook::is_checked_tool(name);
+        let last = self.batch_left <= 1;
+        if checked {
+            self.batch_left = self.batch_left.saturating_sub(1);
+        }
+        // the look and the critic's note ride on the reply: their room stays free in the budget
+        let full = self.max_chars;
+        if checked {
+            let look = if builds { super::see_result::room(full) } else { 0 };
+            self.max_chars = full.saturating_sub(critic_hook::note_room(full) + look);
+        }
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
-        let ran = ddc_geom::cancel::scope(&tok, || run(self, args, cx));
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            ddc_geom::cancel::scope(&tok, || run(self, args, cx))
+        }));
+        // restored on a panic too: a later call of this session keeps its whole budget
+        self.max_chars = full;
+        let ran = ran.unwrap_or_else(|p| std::panic::resume_unwind(p));
         // an answer made without meeting the stop is whole and stays
         let stopped = tok.is_cancelled() && (ran.is_err() || tok.heard());
         let note = match &ran {
@@ -1799,6 +1883,23 @@ impl Core {
             }
             _ => None,
         };
+        // still inside the call: a Cancel or the end of its time stops the look, the step stays whole
+        let (mut seen, mut views) = (None, vec![]);
+        if ran.is_ok() && !stopped {
+            let part = tok.part(Instant::now() + limit);
+            if builds {
+                seen = Some(ddc_geom::cancel::scope(&part, || {
+                    super::see_result::look(self, can_see, last, marks.as_ref(), &ctl, name)
+                }));
+            }
+            if critic_hook::is_draft_tool(name) && last {
+                if can_see {
+                    views = ddc_geom::cancel::scope(&part, || critic_hook::snapshots(self));
+                } else {
+                    super::picture_consent::skipped(self.picture_skip(true));
+                }
+            }
+        }
         if let Some(b) = boxed {
             b.stop();
         }
@@ -1818,12 +1919,19 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
+                if let Some(w) = super::said::units_warning(args).filter(|_| spec.kind == catalog::Kind::Edit) {
+                    text = super::modify_cmds::with_field(&text, "units_warning", &w);
+                }
+                if let Some((seen, img)) = seen {
+                    // what the note does not need is free for the reply and the look
+                    let kept = note.as_ref().map_or(0, |_| critic_hook::note_room(self.max_chars));
+                    text = super::see_result::with_look_within(&text, &seen, self.max_chars.saturating_sub(kept));
+                    images.extend(img);
+                }
                 if let Some(note) = note {
                     text = critic_hook::with_note(&text, &note, self.max_chars);
                 }
-                if critic_hook::is_draft_tool(name) && can_see {
-                    images.extend(critic_hook::snapshots(self));
-                }
+                images.extend(views);
                 if let Some(id) = self.show_sheet.take().filter(|_| can_see && self.allow_snapshots.load(Ordering::Relaxed)) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
                         text = super::modify_cmds::with_field(&text, "picture", &sheet);
@@ -1832,7 +1940,7 @@ impl Core {
                 }
                 ToolOutcome {
                     text,
-                    images,
+                    images: images.into_iter().filter_map(super::picture_consent::fit).collect(),
                     is_error: false,
                     flagged: reply.flagged,
                 }
@@ -1991,7 +2099,15 @@ impl Core {
             }
         };
         self.ask_check(&res, conv);
+        self.say_left_out(&res, conv.left_out());
         self.after_turn(res, kept, last);
+    }
+
+    /// A turn stopped with work left says so at the end of its answer.
+    fn say_left_out(&mut self, res: &Result<TurnEnd, ddc_ai::ProviderError>, unrun: &[String]) {
+        if let Some(line) = res.as_ref().ok().and_then(|end| stopped_line(end, unrun)) {
+            self.send(FromWorker::Text(format!("\n\n{line}")));
+        }
     }
 
     /// "Just do it": a turn that only asked gets one more turn that decides with defaults.
@@ -2053,6 +2169,7 @@ impl Core {
             conv.resume_turn(&mut *self, &mut on_event)
         };
         self.ask_check(&res, conv);
+        self.say_left_out(&res, conv.left_out());
         self.after_turn(res, w.kept, last);
     }
 
@@ -2113,7 +2230,7 @@ impl Core {
         if let Some(u) = last {
             entry.tok_in = u.turn.input_tokens;
             entry.tok_out = u.turn.output_tokens;
-            entry.cost = u.cost;
+            entry.cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
         }
         self.send(FromWorker::Audit(entry));
         if matches!(res, Ok(TurnEnd::Cancelled)) {
@@ -2297,6 +2414,9 @@ impl Core {
                 }
                 self.publish();
             }
+            ToWorker::SetAgentPictures(answers) => {
+                self.agent_pictures = Some(answers);
+            }
             ToWorker::SetReference(images) => {
                 self.reference = images;
             }
@@ -2446,6 +2566,7 @@ impl ToolHost for Core {
     }
 
     fn prepare(&mut self, calls: &[(String, J)]) -> bool {
+        self.batch_left = calls.iter().filter(|c| critic_hook::is_checked_tool(&c.0)).count();
         !ddc_ai::family_check::is_stepped() || super::fam_wait::ready(self, calls)
     }
 
@@ -2454,14 +2575,26 @@ impl ToolHost for Core {
     }
 
     fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
-        if self.stop.is_cancelled() || !self.images {
+        if self.stop.is_cancelled() {
+            return Default::default();
+        }
+        if !self.images {
+            super::picture_consent::skipped(self.picture_skip(true));
             return Default::default();
         }
         if !self.allow_snapshots.load(Ordering::Relaxed) {
             return ddc_ai::CheckViews { views: vec![], skipped: Some(super::self_check::NO_CONSENT.into()) };
         }
         self.drain_inbox();
-        super::self_check::views(self, changed, cancel)
+        if !self.allow_snapshots.load(Ordering::Relaxed) {
+            super::picture_consent::skipped(self.picture_skip(false));
+            return Default::default();
+        }
+        let mut out = super::self_check::views(self, changed, cancel);
+        out.views = out.views.into_iter()
+            .filter_map(|v| super::picture_consent::fit(v.image).map(|image| ddc_ai::CheckView { caption: v.caption, image }))
+            .collect();
+        out
     }
 
     fn undo_last(&mut self) -> ToolOutcome {
@@ -2559,6 +2692,10 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         max_chars: cfg.limits.max_result_chars,
         allow_snapshots: cfg.allow_snapshots,
         images: cfg.profile.images,
+        batch_left: 0,
+        agent: None,
+        agent_pictures: None,
+        seen_marks: None,
         session: cfg.session,
         // the journal travels with the project: the host only, never a path or query key
         endpoint: ddc_ai::profile::url_origin(&cfg.profile.base_url),
@@ -3274,6 +3411,10 @@ impl UiSession {
         self.mcp(ed, call);
     }
 
+    pub fn set_agent_pictures(&self, answers: super::picture_consent::Answers) {
+        self.send(ToWorker::SetAgentPictures(answers));
+    }
+
     pub fn mcp_cut(&self) {
         self.send(ToWorker::McpCut);
     }
@@ -3801,7 +3942,7 @@ impl UiSession {
         if let Some(u) = self.usage {
             e.tok_in = u.turn.input_tokens;
             e.tok_out = u.turn.output_tokens;
-            e.cost = u.cost;
+            e.cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
         }
         audit_write(&ed.model, &e);
     }
@@ -4177,6 +4318,7 @@ impl UiSession {
                 self.events.push_back(UiEvent::ValueRefused { item, why })
             }
             FromWorker::McpDone => self.agent_out = self.agent_out.saturating_sub(1),
+            FromWorker::ClashReview(d) => self.events.push_back(UiEvent::ClashReview(d)),
             FromWorker::RuleDraft { rule, text } => {
                 self.events.push_back(UiEvent::RuleDraft { rule, text })
             }
@@ -4255,6 +4397,11 @@ impl UiSession {
     /// Time per tool in this session.
     pub fn tool_times(&self) -> std::collections::BTreeMap<String, super::tool_progress::ToolTime> {
         super::tool_progress::times(&self.tools_now)
+    }
+
+    /// Every finished tool call of this session with its time and its limit.
+    pub fn tool_log(&self) -> Vec<super::tool_progress::CallTime> {
+        super::tool_progress::log(&self.tools_now)
     }
 
     /// For tests: the next `layout_services` ends after `plans` routing plans, not by its time;
@@ -4935,5 +5082,33 @@ mod tests {
     fn png_has_the_signature() {
         let bytes = encode_png(&[0, 0, 0, 255], 1, 1).unwrap();
         assert_eq!(&bytes[..4], &[0x89, b'P', b'N', b'G']);
+    }
+}
+
+/// "Stopped ..., left out: ...": the calls a stop left unrun, else the unfinished rest of the
+/// request. `None` for an answered turn and for the person's own stop with nothing unrun.
+fn stopped_line(end: &TurnEnd, unrun: &[String]) -> Option<String> {
+    let mut names: Vec<(&str, usize)> = Vec::new();
+    for n in unrun {
+        match names.iter_mut().find(|x| x.0 == n) {
+            Some(x) => x.1 += 1,
+            None => names.push((n, 1)),
+        }
+    }
+    let list = names.iter().map(|(n, k)| {
+        let key = crate::ai::ui::logic::tool_key(n);
+        let name = crate::tr(&key, &[]);
+        let name = if name == key { n.to_string() } else { name };
+        if *k > 1 { format!("{name} \u{d7}{k}") } else { name }
+    });
+    let calls = (!unrun.is_empty()).then(|| crate::tr("ai.stopped.calls", &[("calls", &list.collect::<Vec<_>>().join(", "))]));
+    match end {
+        TurnEnd::Answered => None,
+        TurnEnd::Cancelled => calls.map(|left| crate::tr("ai.stopped.person", &[("left", &left)])),
+        TurnEnd::LimitHit(w) => {
+            let what = crate::tr(crate::ai::ui::logic::turn_limit_name(w), &[]);
+            let left = calls.unwrap_or_else(|| crate::tr("ai.stopped.rest", &[]));
+            Some(crate::tr("ai.stopped.line", &[("what", &what), ("left", &left)]))
+        }
     }
 }

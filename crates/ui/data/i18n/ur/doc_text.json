@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "شیٹس میں ترمیم",
  "api.cmd.write_documents": "منصوبے کی دستاویزات کے متن",
  "ai.tool.edit_sheets": "شیٹس میں ترمیم",
- "ai.tool.write_documents": "منصوبے کی دستاویزات کے متن"
+ "ai.tool.write_documents": "منصوبے کی دستاویزات کے متن",
+ "doctext.col.paper": "کاغذ کا سائز",
+ "doctext.pack": "ٹیمپلیٹ پیک",
+ "doctext.pack.apply": "لاگو کریں",
+ "doctext.pack.done": "ٹیمپلیٹ پیک لاگو ہو گیا: {name}",
+ "doctext.pack.failed": "ٹیمپلیٹ پیک لاگو نہیں ہوا: {error}",
+ "doctext.pack.hint": "ملک کے مطابق دستاویز کے عنوانات اور ابواب کا متن مقرر کرتا ہے؛ آپ کا اپنا متن برقرار رہتا ہے",
+ "doctext.pack.none": "ٹیمپلیٹ پیک چنیں",
+ "doctext.sec.register": "ڈرائنگز"
 }

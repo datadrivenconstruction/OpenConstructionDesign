@@ -3,5 +3,11 @@
  "fam_swap.tip": "Ganti famili beserta bagiannya: elemen tetap pada host dan posisinya, tipe mengikuti nama atau ukuran. Satu langkah urung.",
  "fam_swap.none_tip": "Tidak ada famili lain dari kategori ini yang dimuat atau di pustaka",
  "fam_swap.lib": "pustaka",
- "fam_swap.none": "elemen ini tidak punya famili untuk diganti"
+ "fam_swap.none": "elemen ini tidak punya famili untuk diganti",
+ "fam_swap.nest_new": "belum bersarang",
+ "fam_swap.nest_none_tip": "Tidak ada bagian lain dari kategori ini yang bersarang, dimuat, atau bawaan",
+ "fam_swap.nest_own": "{target} (elemen ini)",
+ "fam_swap.nest_reset": "Kembali ke bagian milik tipe",
+ "fam_swap.nest_row": "Bagian {name}",
+ "fam_swap.nest_tip": "Tukar bagian bersarang ini hanya pada elemen ini: tipe dan elemen lainnya tetap. Satu langkah urungkan."
 }

@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Väline",
  "wall_ext.interior": "Sisemine",
  "wall_ext.auto": "Automaatne",
- "wall_ext.auto_is": "Automaatne ({side})"
+ "wall_ext.auto_is": "Automaatne ({side})",
+ "settings.density.touch": "Puutetundlik"
 }

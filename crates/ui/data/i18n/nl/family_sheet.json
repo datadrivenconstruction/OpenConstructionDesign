@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Spreiding van de uiteengenomen weergave",
+ "fsheet.noface": "{at}: geen vlak of gat met die naam",
+ "fsheet.front": "Vooraanzicht",
+ "fsheet.side": "Zijaanzicht",
+ "fsheet.top": "Bovenaanzicht",
+ "fsheet.iso": "Isometrisch aanzicht",
+ "fsheet.exploded": "Explosieaanzicht",
+ "fsheet.parts": "Stuklijst",
+ "fsheet.part": "Onderdeel",
+ "fsheet.size": "Afmeting",
+ "fsheet.holes": "Gaten",
+ "fsheet.depth": "Diepte",
+ "fsheet.through": "doorlopend",
+ "fsheet.tolerances": "Toleranties",
+ "fsheet.general": "Algemene tolerantie {t}",
+ "fsheet.worst": "Slechtste geval",
+ "fsheet.statistical": "Statistisch",
+ "fsheet.free": "{part} is vrij: {axes}",
+ "fsheet.repeats": "Koppeling {mate} herhaalt {earlier}"
+}

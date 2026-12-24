@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Controleren en toepassen",
+ "ai.kept.apply_tip": "Opent het concept in het samenvoegvenster: u ziet elke wijziging en elk conflict met latere bewerkingen en past het daarna toe als één stap om ongedaan te maken.",
+ "ai.kept.cut_applied.cost": "De beurt is gestopt bij de kostenlimiet. Bij ‘Gewoon doen’ wordt het voltooide deel van het concept toegepast; verhoog de limiet en druk op Vanaf hier verdergaan om de rest te bouwen.",
+ "ai.kept.cut_applied.other": "De beurt is gestopt bij een limiet. Bij ‘Gewoon doen’ wordt het voltooide deel van het concept toegepast; druk op Vanaf hier verdergaan om de rest te bouwen.",
+ "ai.kept.cut_applied.tokens": "De beurt is gestopt bij de tokenlimiet. Bij ‘Gewoon doen’ wordt het voltooide deel van het concept toegepast; druk op Vanaf hier verdergaan om de rest te bouwen.",
+ "ai.kept.cut_applied.tool_calls": "De beurt is gestopt bij de limiet voor gereedschapsaanroepen. Bij ‘Gewoon doen’ wordt het voltooide deel van het concept toegepast; druk op Vanaf hier verdergaan om de rest te bouwen.",
+ "ai.kept.cut_applied.wall": "De beurt is gestopt bij de tijdslimiet. Bij ‘Gewoon doen’ wordt het voltooide deel van het concept toegepast; druk op Vanaf hier verdergaan om de rest te bouwen.",
+ "ai.kept.discard": "Verwerpen",
+ "ai.kept.discard_tip": "Verplaatst het concept naar de map _archive naast het project. Er wordt niets verwijderd.",
+ "ai.kept.discarded": "Het bewaarde concept is verplaatst naar de map _archive naast het project.",
+ "ai.kept.merge_opened": "Het bewaarde concept staat open in het samenvoegvenster: controleer het daar en pas het toe als één stap om ongedaan te maken.",
+ "ai.kept.not_applied": "Het is niet toegepast voordat het project werd gesloten.",
+ "ai.kept.request": "Verzoek: {text}",
+ "ai.kept.stopped": "De beurt ervan stopte bij {what}.",
+ "ai.kept.title": "Een concept uit een eerdere sessie is bij het project bewaard: {items} items, {elements} wijzigingen. {why}",
+ "ai.plan.omitted_why": "Van {total} elementen tekent het voorbeeld er hooguit {max}; het kader geeft aan waar de andere zijn. Ze zitten in het concept en worden gebouwd bij Toepassen. Niet getekend: {kinds}."
+}

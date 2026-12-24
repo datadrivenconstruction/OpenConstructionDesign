@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Examiner et appliquer",
+ "ai.kept.apply_tip": "Ouvre le brouillon dans la fenêtre de fusion : vous voyez chaque modification et tout conflit avec les changements faits depuis, puis vous l'appliquez en une seule étape annulable.",
+ "ai.kept.cut_applied.cost": "Le tour s'est arrêté à la limite de coût. En mode « Fais-le directement », la partie terminée du brouillon est appliquée ; augmentez la limite et appuyez sur Continuer à partir d'ici pour construire le reste.",
+ "ai.kept.cut_applied.other": "Le tour s'est arrêté à une limite. En mode « Fais-le directement », la partie terminée du brouillon est appliquée ; appuyez sur Continuer à partir d'ici pour construire le reste.",
+ "ai.kept.cut_applied.tokens": "Le tour s'est arrêté à la limite de jetons. En mode « Fais-le directement », la partie terminée du brouillon est appliquée ; appuyez sur Continuer à partir d'ici pour construire le reste.",
+ "ai.kept.cut_applied.tool_calls": "Le tour s'est arrêté à la limite d'appels d'outils. En mode « Fais-le directement », la partie terminée du brouillon est appliquée ; appuyez sur Continuer à partir d'ici pour construire le reste.",
+ "ai.kept.cut_applied.wall": "Le tour s'est arrêté à la limite de temps. En mode « Fais-le directement », la partie terminée du brouillon est appliquée ; appuyez sur Continuer à partir d'ici pour construire le reste.",
+ "ai.kept.discard": "Abandonner",
+ "ai.kept.discard_tip": "Déplace le brouillon dans le dossier _archive à côté du projet. Rien n'est supprimé.",
+ "ai.kept.discarded": "Le brouillon conservé a été déplacé dans le dossier _archive à côté du projet.",
+ "ai.kept.merge_opened": "Le brouillon conservé est ouvert dans la fenêtre de fusion : vérifiez-le et appliquez-le en une seule étape annulable.",
+ "ai.kept.not_applied": "Il n'a pas été appliqué avant la fermeture du projet.",
+ "ai.kept.request": "Demande : {text}",
+ "ai.kept.stopped": "Son tour s'est arrêté à {what}.",
+ "ai.kept.title": "Un brouillon d'une session précédente a été conservé avec le projet : {items} objets, {elements} modifications. {why}",
+ "ai.plan.omitted_why": "Sur {total} éléments, l'aperçu en dessine au plus {max} ; le cadre indique où se trouvent les autres. Ils sont dans le brouillon et sont construits à l'application. Non dessinés : {kinds}."
+}

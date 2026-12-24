@@ -435,3 +435,49 @@ fn a_rerun_keeps_what_the_person_edited_or_deleted() {
     apply_and_check(&mut s, &mut ed);
     assert_eq!(ed.model.recipe_held(id).unwrap().edited, Vec::<String>::new());
 }
+
+/// A rerun that drops walls lists them on the card before anything happens; Cancel leaves the
+/// model alone and Apply is one undo step that keeps the ids of the walls that stay.
+#[test]
+fn a_rerun_that_removes_walls_lists_them_on_the_card() {
+    const ROWS: &str = "\
+local n = param(\"rows\", 3)
+for i = 1, n do
+  local w = wall{a = vec3(0, i * 4, 0), b = vec3(6, i * 4, 0), height = 3}
+  door{wall = w, at = 3}
+end
+";
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    add_level(&mut ed, "L1", 0.0);
+    let (mut s, _) = run(&mut ed, vec![run_script(ROWS, json!({}))]);
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    let id = ed.model.recipes().unwrap()[0].id;
+    let (walls, doors) = (rows(&ed, "wall"), rows(&ed, "opening"));
+    assert_eq!((walls.len(), doors.len()), (3, 3));
+    let before = live_hash(&ed.model);
+
+    let (mut s, provider) = run(&mut ed, vec![rerun(id, json!({"rows": 2}))]);
+    let r = &ok(&provider)[0];
+    let mut deleted: Vec<String> = serde_json::from_value(r["diff"]["deleted"].clone()).unwrap();
+    deleted.sort();
+    assert_eq!(deleted, ["door#3", "wall#3"], "{r}");
+    let listed: Vec<String> = plan_of(&s)
+        .diff
+        .iter()
+        .filter(|d| d.kind == ddc_model::RowKind::Deleted)
+        .map(|d| d.key.0.clone())
+        .collect();
+    assert!(listed.iter().any(|t| t == "wall"), "the wall is on the card: {listed:?}");
+    s.reject();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(live_hash(&ed.model), before, "Cancel writes nothing");
+    drop(s);
+
+    let (mut s, _) = run(&mut ed, vec![rerun(id, json!({"rows": 2}))]);
+    // apply_and_check: one journal row, and undo brings the model back exactly
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(rows(&ed, "wall")[..], walls[..2]);
+    assert_eq!(rows(&ed, "opening")[..], doors[..2]);
+}

@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Niewyświetlone wiersze: {n}",
  "sheets.paper.warn_hidden": "„{title}”: niewyświetlone wiersze: {n}",
  "sheets.paper.warn_clipped": "„{title}”: tekst obcięty w wierszach: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": ramka arkusza obcina widok w skali 1:{scale} na {paper}. Mieści się w ramce przy: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": ramka arkusza obcina widok w skali 1:{scale} na {paper}. Nie mieści się w żadnej skali ani formacie z listy",
+ "sheets.paper.warn_off_stamp": "\"{title}\": tabelka rysunkowa zasłania go w skali 1:{scale} na {paper}. Mieści się w ramce przy: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": tabelka rysunkowa zasłania go w skali 1:{scale} na {paper}. Nie mieści się w żadnej skali ani formacie z listy",
  "sheets.paper.warn_heavy": "„{title}”: model zbyt duży dla jednego widoku; obiekty pominięte lub niezasłaniające tego, co za nimi: {n}",
  "sheets.paper.warn_revisions": "Starsze rewizje niewyświetlone: {n}",
  "sheets.print.hint": "Pola: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · zatrzymano",
  "sheets.print.failed": "Nie powiodło się: {n}",
  "sheets.print.warnings": "Nie zmieściły się: {n}",
+ "sheets.print.unfilled": "Pozostało puste: {n}",
  "sheets.print.overwrite": "Pliki, które zostaną zastąpione: {n}",
  "sheets.print.replace": "Zastąp",
  "sheets.print.saved_as": "Plik jest w użyciu, zapisano jako {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Gł. projektant",
  "sheets.std.gost.doc_no": "Nr dok.",
  "sheets.std.iso.document_type": "Typ dokumentu",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Sprawdził",
+ "sheets.std.iso.format": "Papier",
  "sheets.cloud.hint": "Chmurka rewizji: klikaj punkty wokół zmiany nad widokiem, Enter ją wstawia, Esc anuluje",
  "sheets.cloud.few": "Chmurka wymaga co najmniej 3 punktów",
- "sheets.cloud.no_view": "Zacznij chmurkę nad widokiem umieszczonym na arkuszu"
+ "sheets.cloud.no_view": "Zacznij chmurkę nad widokiem umieszczonym na arkuszu",
+ "sheets.redline.few": "Ta adnotacja wymaga więcej punktów",
+ "sheets.redline.hint": "Adnotacja: klikaj punkty na arkuszu, Enter lub dwuklik umieszcza ją, Esc anuluje",
+ "sheets.redline.need_text": "Najpierw wpisz tekst adnotacji w oknie problemów"
 }

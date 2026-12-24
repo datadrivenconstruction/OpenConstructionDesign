@@ -44,5 +44,19 @@
  "project.orphans.title": "Çalışma kopyası korundu",
  "project.orphans.body": "Çökmeden sonra çalışma kopyanız otomatik kayda dönüştürülemedi, örneğin disk dolu olduğu için. Hiçbir şey silinmedi: kopya “{folder}” klasöründe. Bu bir proje dosyasıdır: .ddc uzantısıyla başka bir yere kopyalayıp açın.",
  "project.orphans.stranded_title": "Çalışma kopyasının bir kısmı ayrı taşındı",
- "project.orphans.stranded_body": "Çalışma kopyasının bir kısmı tamamen taşınamadı, bu yüzden bir kısmı ayrı saklanıyor. Hiçbir şey silinmedi. Ana .ddc dosyası çalışma klasöründe kalır; bu dosyalar ona aittir ve en son değişikliklerini tutar (silmeyin):\n{paths}\nKorunan çalışma kopyaları:\n{folder}"
+ "project.orphans.stranded_body": "Çalışma kopyasının bir kısmı tamamen taşınamadı, bu yüzden bir kısmı ayrı saklanıyor. Hiçbir şey silinmedi. Ana .ddc dosyası çalışma klasöründe kalır; bu dosyalar ona aittir ve en son değişikliklerini tutar (silmeyin):\n{paths}\nKorunan çalışma kopyaları:\n{folder}",
+ "project.repair.title": "Projede bozuk sayılar var",
+ "project.repair.button": "Onarılmış kopya kaydet…",
+ "project.repair.found": "Bu öğelerde sonsuz veya sayı olmayan bir değer var: {list}.",
+ "project.repair.plan": "Kopya, bunlar ve bunlara ait olanlar olmadan, boş geri alma geçmişiyle kaydedilir. Özgün dosya değiştirilmez.",
+ "project.repair.manual": "Otomatik olarak onarılamaz: {list}.",
+ "project.repair.more": "ve {count} tane daha",
+ "project.repair.name": "{name} (onarıldı)",
+ "project.repair.done": "Onarılmış kopya {name} olarak kaydedildi. Dışarıda bırakılan: {list}.",
+ "project.repair.failed.title": "Onarılmış kopya kaydedilmedi",
+ "project.repair.failed.body": "Hiçbir kopya yazılmadı: {detail}. Özgün dosya değiştirilmez.",
+ "project.repair.saved_file": "Kopya, kaydedilmiş dosyadan oluşturulur; kaydedilmemiş değişiklikler içinde yoktur.",
+ "project.repair.also": "Bunlarla birlikte kaldırıldı: {list}.",
+ "project.repair.checking": "Bozuk sayılar aranıyor…",
+ "project.repair.unchecked": "JSON veya metin alanlarının içindeki sayılar ve boş isteğe bağlı alanlar denetlenmez."
 }

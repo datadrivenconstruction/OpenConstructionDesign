@@ -216,9 +216,10 @@
  "whereis.view.filters": "Visningsfilter",
  "whereis.arch.solid_extrusion": "Massiv form",
  "whereis.arch.skylight": "Takvindu",
- "whereis.arch.roof": "Valmtak, Saltak, Pulttak",
+ "whereis.arch.roof": "Valmtak, Saltak, Pulttak, Tak etter omriss, Takomriss",
  "whereis.help.whats_new": "Versjonsnotater",
  "whereis.app.tips": "Tips",
  "whereis.app.messages": "Varsler, meldingslogg",
- "cmd.app.messages": "Meldinger"
+ "cmd.app.messages": "Meldinger",
+ "whereis.help.licenses": "Versjon, Om, Build, Programinformasjon"
 }

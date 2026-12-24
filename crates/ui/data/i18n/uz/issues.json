@@ -74,5 +74,19 @@
  "issues.sort.modified": "Oxirgi o'zgarish",
  "issues.filter.overdue": "Faqat muddati o'tganlar",
  "issues.filter.anyone": "Istalgan",
- "tool.remark": "Muammoni o'zgartirish"
+ "tool.remark": "Muammoni o'zgartirish",
+ "issues.filter.markups": "Belgilashlar",
+ "issues.mark.count": "Belgilashlar ({n})",
+ "issues.mark.draw": "Bu belgilashni ochiq varaqqa chizing; muammo tanlangan bo'lsa, unga qo'shiladi",
+ "issues.mark.draw_view": "Bu belgilashni chizing: plan, kesim, chizma ko'rinishi yoki 3D ko'rinishda nuqtalarni bosing; muammo tanlangan bo'lsa, unga qo'shiladi",
+ "issues.mark.kind.arrow": "Strelka",
+ "issues.mark.kind.cloud": "Bulut",
+ "issues.mark.kind.dim_check": "O'lchamni tekshirish",
+ "issues.mark.kind.freehand": "Qo'lda chizish",
+ "issues.mark.kind.stamp": "Muhr",
+ "issues.mark.kind.text": "Matn",
+ "issues.mark.need_text": "Avval belgilash matnini kiriting",
+ "issues.mark.only": "Belgilashli",
+ "issues.mark.text": "Belgilash matni",
+ "markup.view.hint": "Belgilash: plan, kesim, chizma ko'rinishi yoki 3D'da nuqtalarni bosing; Enter yoki ikki marta bosish joylashtiradi, Esc bekor qiladi"
 }

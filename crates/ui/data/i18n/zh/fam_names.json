@@ -170,5 +170,6 @@
  "fam.type.span": "跨",
  "fam.name.heat_generator": "热源机组",
  "fam.name.cooling_cassette": "制冷嵌入机",
- "fam.name.water_entry": "进水口"
+ "fam.name.water_entry": "进水口",
+ "fam.name.fire_water_entry": "消防水引入"
 }

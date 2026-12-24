@@ -39,5 +39,6 @@
  "api.cmd.replace_text": "Find and replace text in the model",
  "api.cmd.place_viewport": "Move, rescale or center a view on a sheet",
  "api.cmd.check_drawings": "Check the drawings against the model",
- "api.cmd.dimension_view": "Height and width dimensions on a section or elevation"
+ "api.cmd.dimension_view": "Height and width dimensions on a section or elevation",
+ "api.cmd.set_loads": "Set or remove loads on elements"
 }

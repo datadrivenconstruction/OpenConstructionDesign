@@ -45,7 +45,7 @@ impl SceneProvider for Provider {
             .filter_map(|(kind, id, mesh, _)| {
                 let e = Elem::from_kind(kind, *id)?;
                 let mut p = Part::new(target(e), tools::tag_of(kind));
-                p.push(mesh, ed.elevation);
+                p.push(mesh, ed.scene_origin());
                 Some(p)
             })
             .collect()

@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Izvezi gbXML…",
+ "cmd.data.export_gbxml.desc": "Sprema model energetske analize kao datoteku gbXML 7.03: prostori iz prostorija, plohe sa susjedima, prozori i vrata, konstrukcije sa slojevima i U-vrijednostima.",
+ "cmd.data.export_idf": "Izvezi IDF…",
+ "cmd.data.export_idf.desc": "Sprema model energetske analize kao ulaznu datoteku za EnergyPlus 24.2 (IDF): zone iz prostorija, plohe sa susjedima, prozori i vrata, konstrukcije sa slojevima.",
+ "energy.cancelled": "Izvoz energetskog modela otkazan, datoteka nije zapisana",
+ "energy.failed": "Izvoz energetskog modela nije uspio: {error}",
+ "energy.saved": "Energetski model spremljen: {path} ({what})",
+ "energy.saved_notes": "Energetski model spremljen: {path} ({what}); napomena: {n}, prva: {first}",
+ "energy.stage.build": "Izrada energetskog modela",
+ "fmenu.export.gbxml": "Energetski model gbXML (.gbxml)",
+ "fmenu.export.idf": "Energetski model EnergyPlus (.idf)",
+ "api.cmd.export_energy": "Izvezi energetski model u gbXML ili EnergyPlus"
+}

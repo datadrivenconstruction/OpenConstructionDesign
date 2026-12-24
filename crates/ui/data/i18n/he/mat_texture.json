@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "או קובץ תמונה (PNG, JPEG)",
  "mat_texture.tex.path_hint": "נתיב לתמונת PNG או JPEG",
  "mat_texture.tex.browse": "עיון…",
+ "mat_texture.tex.normal_map": "מפת תבליט",
+ "mat_texture.tex.rough_map": "מפת חספוס",
+ "mat_texture.tex.map_remove": "הסרה",
+ "mat_texture.tex.map_tip": "תמונה לא חובה, מונחת כמו המרקם",
  "mat_texture.tex.embed": "שמור בתוך הפרויקט",
  "mat_texture.tex.embed_tip": "שומר את התמונה בתוך קובץ הפרויקט כך שתנוע איתו",
  "mat_texture.tex.use_image": "השתמש בתמונה",
  "mat_texture.tex.hint": "מוצג בסגנון הריאליסטי באיכות מאוזנת ומקסימלית. הגודל במטרים, זהה לכל אלמנט.",
  "mat_texture.tex.bad_image": "זו אינה תמונת PNG או JPEG קריאה (עד 8192 px לצד)",
  "mat_texture.tex.too_big": "התמונה גדולה מ-4 MB: השתמש בנתיב קובץ או בתמונה קטנה יותר",
- "mat_texture.tex.use_image_off": "הזינו תחילה נתיב של קובץ תמונה"
+ "mat_texture.tex.use_image_off": "הזינו תחילה נתיב של קובץ תמונה",
+ "mat_texture.tex.tone_map": "תמונת גוון",
+ "mat_texture.tex.tone_size": "גודל הגוון",
+ "mat_texture.tex.tone_tip": "שכבת צבע שנייה מעל המרקם, בחזרה של עד 2000 מ': נזילות ומעברי גוון בקיר רחב. לבן משאיר את הצבע כפי שהוא."
 }

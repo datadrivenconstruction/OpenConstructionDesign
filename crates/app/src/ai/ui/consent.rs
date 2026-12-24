@@ -104,6 +104,31 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
     }
 }
 
+/// Asked before the first picture of an address or an external agent that has no answer.
+pub(super) fn picture_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let Some((key, name)) = st.picture_ask.as_ref() else {
+        return;
+    };
+    kit::card(ui, th, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(RichText::new(cat.t("ai.pictures.title")).font(th.font(Role::BodyStrong)).color(th.c("text.primary")));
+        let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
+        ui.add(egui::Label::new(RichText::new(body).font(th.font(Role::Label)).color(th.c("text.primary"))).wrap());
+        kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+        ui.add_space(space::SM);
+        // no key grants it: only a click does
+        ui.horizontal_wrapped(|ui| {
+            if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: true });
+            }
+            if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: false });
+            }
+        });
+    });
+}
+
 /// On a character boundary.
 pub(super) fn clip(text: &str, max: usize) -> &str {
     if text.len() <= max {
@@ -258,13 +283,15 @@ fn with_tables<T>(
     ed: &crate::editor::Editor,
     which: Cat,
     first_ru: bool,
+    scope: &schedule::Scope,
     f: impl Fn(&[&Table]) -> Result<T, String>,
 ) -> Result<(Table, T), String> {
-    let a = schedule::build_in(ed, which, first_ru);
+    let lang = |ru: bool| if ru { ddc_ui::i18n::Lang::Ru } else { ddc_ui::i18n::Lang::En };
+    let a = schedule::build_scope(ed, which, lang(first_ru), scope);
     match f(&[&a]) {
         Ok(v) => Ok((a, v)),
         Err(_) => {
-            let b = schedule::build_in(ed, which, !first_ru);
+            let b = schedule::build_scope(ed, which, lang(!first_ru), scope);
             let v = f(&[&a, &b])?;
             Ok((a, v))
         }
@@ -277,9 +304,10 @@ pub fn check_export(
     cat: &str,
     columns: &[String],
     group: Option<&str>,
+    scope: &schedule::Scope,
 ) -> Result<(), String> {
     let which = schedule_cat(cat).ok_or_else(|| no_schedule(cat))?;
-    with_tables(ed, which, false, |tbs| {
+    with_tables(ed, which, false, scope, |tbs| {
         resolve_cols(tbs, columns)?;
         resolve_group(tbs, group).map(|_| ())
     })?;
@@ -338,7 +366,7 @@ pub fn export_offer(
         None => None,
     };
     let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
-    let (tb, (rows, cols)) = with_tables(&app.ed, which, ru, |tbs| {
+    let (tb, (rows, cols)) = with_tables(&app.ed, which, ru, &opts.scope, |tbs| {
         plan_export(tbs, keep.as_ref(), columns, group, units)
     })?;
     let Some(path) = destination(app, opts.path.as_deref(), cat)? else {
@@ -401,7 +429,7 @@ pub fn family_export(
             f
         }
     };
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    ddc_io::fsutil::replace_durably_bytes(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(true)
 }
 
@@ -415,7 +443,8 @@ pub fn export_preset(
 ) -> Result<bool, String> {
     let units = app.ed.tool.units;
     let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
-    let tb = schedule::build_in(&app.ed, p.cat, ru);
+    let lang = if ru { ddc_ui::i18n::Lang::Ru } else { ddc_ui::i18n::Lang::En };
+    let tb = schedule::build_scope(&app.ed, p.cat, lang, &p.scope);
     let laid = p.lay(&tb, units);
     let Some(path) = destination(app, rel, title)? else {
         return Ok(false);
@@ -462,7 +491,7 @@ pub fn export_journal(
 fn write_log(j: &ddc_ai::TaskJournal, acts: &[super::action_log::Act], path: &std::path::Path) -> Result<(), String> {
     let csv = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
     if csv {
-        return std::fs::write(path, super::action_log::to_csv(acts)).map_err(|e| e.to_string());
+        return ddc_io::fsutil::replace_durably_bytes(path, super::action_log::to_csv(acts).as_ref());
     }
     if acts.is_empty() {
         return write_journal(j, path);
@@ -472,12 +501,12 @@ fn write_log(j: &ddc_ai::TaskJournal, acts: &[super::action_log::Act], path: &st
         o.insert("actions".into(), super::action_log::to_json(acts));
     }
     let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, text.as_ref())
 }
 
 fn write_journal(j: &ddc_ai::TaskJournal, path: &std::path::Path) -> Result<(), String> {
     let text = serde_json::to_string_pretty(&j.to_json()).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, text.as_ref())
 }
 
 #[cfg(test)]
@@ -526,14 +555,14 @@ mod tests {
     fn second_language_table_is_built_only_on_a_miss() {
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         let calls = std::cell::Cell::new(0);
-        let (_, n) = with_tables(&ed, Cat::Walls, false, |tbs| {
+        let (_, n) = with_tables(&ed, Cat::Walls, false, &schedule::Scope::Building, |tbs| {
             calls.set(calls.get() + 1);
             Ok(tbs.len())
         })
         .unwrap();
         assert_eq!((n, calls.get()), (1, 1));
         calls.set(0);
-        let (_, n) = with_tables(&ed, Cat::Walls, true, |tbs| {
+        let (_, n) = with_tables(&ed, Cat::Walls, true, &schedule::Scope::Building, |tbs| {
             calls.set(calls.get() + 1);
             if tbs.len() == 1 { Err("miss".to_string()) } else { Ok(tbs.len()) }
         })
@@ -557,7 +586,7 @@ mod tests {
                 col("len", "Length", Kind::Len, Edit::No),
             ],
             rows: vec![r(1, "b", 1.0), r(2, "a", 2.0), r(3, "b", 3.0), r(4, "a", 4.0)],
-            row_phase: vec![None; 4],
+            row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(),
             phases: vec![],
         }
     }

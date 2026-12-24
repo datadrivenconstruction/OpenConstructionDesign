@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "diperiksa oleh insinyur yang berkompeten",
+ "combo.report.label": "Kombinasi beban",
+ "combo.report.rule": "aturan {rule}",
+ "combo.state.accidental": "Luar biasa",
+ "combo.state.seismic": "Gempa",
+ "combo.state.sls_char": "Layan, karakteristik",
+ "combo.state.sls_freq": "Layan, sering",
+ "combo.state.sls_qp": "Layan, kuasi-permanen",
+ "combo.state.uls": "Keadaan batas ultimit"
+}

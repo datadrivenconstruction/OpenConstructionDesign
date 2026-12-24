@@ -1,0 +1,7 @@
+# the Arabic 3D hint with the section box open
+size 1366x800
+sample-demo house
+run view.3d
+run view.section_box
+frames 8
+shot box3d_1366.png
