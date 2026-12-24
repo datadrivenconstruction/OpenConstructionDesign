@@ -40,6 +40,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The icon styles Solid and Lines now draw Check model, Assembly sheet, Export gbXML, Export IDF, ERP check and Reset mode layout; these six still showed the older two-colour icons.
 
 ### Editing
+- Pulling the end of a wall at a corner takes the joined wall along, in plan, in 3D and for the assistant. A wall that must stay, because it is pinned, may not join there or would cut an opening, is named and the corner stays open.
 - Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu: tags can be aligned and their leaders straightened, dimension points added or removed.
 - The Level window also takes the floor height; the levels above move by the same amount.
 - Editing the outline from the selection bar now works for ceilings, roofs and shafts, not only floors.
