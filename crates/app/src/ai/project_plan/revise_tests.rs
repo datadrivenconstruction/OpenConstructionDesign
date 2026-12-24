@@ -501,6 +501,35 @@ fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
     assert_eq!(runs, m.mep_runs(None).unwrap(), "one record for every run");
 }
 
+fn block(ed: &mut Editor, floors: u32) {
+    let input = json!({"typology": "apartment_section", "floors": floors});
+    let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+}
+
+/// The cover of the stair head changed by hand stays at its old height, over the stair of the new
+/// top storey: that stair opens it.
+#[test]
+fn a_stair_of_a_new_storey_opens_the_cover_changed_by_hand() {
+    let mut ed = editor();
+    block(&mut ed, 9);
+    let row = |ed: &Editor, id: i64| -> (i64, f64) {
+        let q = "SELECT level, offset FROM slab WHERE id=?1";
+        ed.model.sql().query_row(q, [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+    };
+    let q = "SELECT id FROM slab ORDER BY offset DESC LIMIT 1";
+    let cover: i64 = ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap();
+    ed.model.sql().execute("UPDATE slab SET offset=offset-0.01 WHERE id=?1", [cover]).unwrap();
+    let was = row(&ed, cover);
+    assert!(was.1 > 1.0, "not the cover of the stair head: {was:?}");
+    block(&mut ed, 10);
+    assert_eq!(row(&ed, cover), was, "changed by hand: kept");
+    let q = "SELECT CAST(p.value AS INTEGER) FROM prop p JOIN shaft s ON s.id=p.ref \
+             WHERE p.kind='stair_well' AND p.key='stair' AND s.level=?1 AND s.top_offset=?2 LIMIT 1";
+    let stair: i64 = ed.model.sql().query_row(q, rusqlite::params![was.0, was.1], |r| r.get(0)).expect("an opening in the cover");
+    assert!(ed.model.cut_stair_well(stair, 0.05).unwrap().is_empty(), "the stair runs into a closed slab");
+}
+
 /// The stair of a new top storey is added while the cover of the old stair head is still at its
 /// old height: the project moves that cover and opens its slabs itself.
 #[test]
@@ -508,9 +537,7 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
     let shafts = |floors: &[u32]| {
         let mut ed = editor();
         for n in floors {
-            let input = json!({"typology": "apartment_section", "floors": n});
-            let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
-            compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+            block(&mut ed, *n);
         }
         let q = "SELECT count(*) FROM prop WHERE kind='stair_well' AND key='stair'";
         let wells: i64 = ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap();
