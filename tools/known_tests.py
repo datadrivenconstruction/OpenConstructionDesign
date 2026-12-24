@@ -251,7 +251,12 @@ def probe_grow():
 
     for name, cwd, env in sides:
         say(f"PROBE built {name} exit {subprocess.run(base + ['--no-run'], cwd=cwd, env=env).returncode}")
-    for name, cwd, env in sides:
+    for name, cwd, env in sides + [("fixed-nocheck", ".", dict(os.environ))]:
+        if name == "fixed-nocheck":
+            t = os.path.join("crates", "app", "tests", "e2e_ai_project.rs")
+            src = open(t, encoding="utf-8").read()
+            assert src.count("ddc_model::check_run_cache(true);") == 1
+            open(t, "w", encoding="utf-8").write(src.replace("ddc_model::check_run_cache(true);", ""))
         began = time.time()
         p = subprocess.run(base + args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         log.write(p.stdout)
