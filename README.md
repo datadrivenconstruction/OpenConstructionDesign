@@ -146,7 +146,7 @@ run with ddc 2.1.0.
 </tr>
 </table>
 
-A 30-storey office tower with a unitised curtain wall. 8,703 elements.
+A 30-storey office tower with a unitised curtain wall. 13,083 solids with its surroundings.
 
 ```sh
 ddc run --new examples/showcase/tower/tower.lua --out shell.ddc --allow-many
