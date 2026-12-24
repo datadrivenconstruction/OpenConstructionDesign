@@ -121,3 +121,42 @@ fn a_cable_piece_stays_on_the_connector_when_the_device_moves() {
     m.undo().unwrap();
     assert_eq!(read(&m), parse_points(&text).unwrap(), "device and cable come back in one step");
 }
+
+#[test]
+fn a_cable_on_the_connector_is_not_passed_by_in_a_plan() {
+    let moved = |follow_all: bool| {
+        let (mut m, _, panel, _) = office();
+        let port = m
+            .component_ports(Some(panel))
+            .unwrap()
+            .into_iter()
+            .find(|w| matches!(w.domain, Domain::Conduit | Domain::CableTray))
+            .expect("a power connector");
+        let a = port.at;
+        let text = points_text(&[(a.0 + 2.0, a.1 + 2.0, a.2), a]);
+        m.sql()
+            .execute("INSERT INTO elec_cable(circuit,level,points) VALUES (7,1,?1)", params![text])
+            .unwrap();
+        super::follow::FOLLOW_ALL.with(|f| f.set(follow_all));
+        let before = super::follow::PASSED_BY.with(std::cell::Cell::get);
+        let held = m.mep_runs(None).unwrap();
+        let (_, torn) = with_deferred_follow(|| {
+            with_held_runs(held, || {
+                let mut s = m.component(panel).unwrap();
+                s.at.2 += 0.2;
+                m.mep_update_device(panel, &s).unwrap()
+            })
+        });
+        super::follow::FOLLOW_ALL.with(|f| f.set(false));
+        let passed = super::follow::PASSED_BY.with(std::cell::Cell::get) - before;
+        let q = "SELECT points FROM elec_cable WHERE circuit=7";
+        let route = parse_points(&m.sql().query_row(q, [], |r| r.get::<_, String>(0)).unwrap()).unwrap();
+        let end = m.component_ports(Some(panel)).unwrap().into_iter().find(|w| w.name == port.name).unwrap().at;
+        (route, end, m.torn_runs(&torn).unwrap(), passed)
+    };
+    let (fast, slow) = (moved(false), moved(true));
+    assert_eq!(fast.3, 0, "a connector with a cable was passed by");
+    assert_eq!((&fast.0, &fast.2), (&slow.0, &slow.2), "the same route, so the same length");
+    let gap = (fast.0[1].0 - fast.1.0).hypot(fast.0[1].1 - fast.1.1).hypot(fast.0[1].2 - fast.1.2);
+    assert!(gap < PORT_TOL, "the cable ends on the moved connector: {:?} {:?}", fast.0, fast.1);
+}
