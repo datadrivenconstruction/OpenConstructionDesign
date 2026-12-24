@@ -17,6 +17,7 @@ is reported and passes. A baseline is made by `--set-baseline` on a main run, co
 """
 import argparse
 import html
+import hashlib
 import json
 import os
 import platform
@@ -252,6 +253,19 @@ def ab_worktree(ref):
     return d
 
 
+def binary_id(who, cwd=ROOT, target="target"):
+    """Commit and SHA-256 of the test binary `cargo_line` just ran."""
+    env = dict(os.environ, CARGO_TARGET_DIR=os.path.join(ROOT, target))
+    out = subprocess.run(["cargo", "test", "--release", "--locked", "-p", "ddc-app", "--lib", "--no-run",
+                          "--message-format=json"], cwd=cwd, env=env, check=True, capture_output=True,
+                         encoding="utf-8", errors="replace").stdout
+    exe = [m["executable"] for m in map(json.loads, out.splitlines()) if m.get("executable")][-1]
+    sha = hashlib.sha256(open(exe, "rb").read()).hexdigest()
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=cwd, encoding="utf-8").strip()
+    print(f"AB-BINARY {who} commit={head} sha256={sha} path={exe}", flush=True)
+    return head, sha
+
+
 def run_ab(size, reps, ref_dir, rounds):
     """Current tree and `ref_dir` measured alternately on this machine: the machine drops out."""
     cur, ref = [], []
@@ -259,6 +273,9 @@ def run_ab(size, reps, ref_dir, rounds):
         cur.append(cargo_line(size, reps))
         # own target dir: cargo takes both trees for one package and would reuse the other one's binary
         ref.append(cargo_line(size, reps, ref_dir, "target_ref"))
+        a, b = binary_id("this"), binary_id("ref", ref_dir, "target_ref")
+        if a[0] != b[0] and a[1] == b[1]:
+            raise SystemExit("AB-BINARY one binary for both commits: run invalid")
         for who, x in (("this", cur[-1]), ("ref", ref[-1])):
             print(f"AB-ROUND {who} size={size} peak_mb={flatten(x)['peak_memory_mb']:.0f} "
                   f"open_plan_ms={x.get('open_plan_ms')} plan_regen_ms={x.get('plan_regen_ms')}", flush=True)
