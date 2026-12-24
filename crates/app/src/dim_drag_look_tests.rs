@@ -24,6 +24,14 @@ fn placed(lang: Lang, screen: (f32, f32)) -> (egui::Context, EditorApp) {
     app.view3d = true;
     super::demo(&mut app, "model").unwrap();
     let t = Instant::now();
+    while app.view.needs_fit() {
+        assert!(t.elapsed() < Duration::from_secs(60), "the 3D view is never framed");
+        frame(&ctx, &mut app, screen);
+    }
+    // close enough for every arrow of the cabinet, as `frame-comps` takes its picture
+    let cam = &mut app.view.camera;
+    cam.target = ddc_render::glam::Vec3::new(1.0, 0.2, 0.4);
+    cam.distance = 1.45 / (cam.fov_y / 2.0).tan() * 1.25;
     while !keep_clear::marks(&ctx).iter().any(|m| m.0 == Mark::Dim) {
         assert!(t.elapsed() < Duration::from_secs(60), "no arrows over the view");
         frame(&ctx, &mut app, screen);
