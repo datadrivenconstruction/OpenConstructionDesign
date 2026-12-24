@@ -144,6 +144,7 @@ jobs:
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md "pkg/$name/"
           if [ "$RUNNER_OS" = "Windows" ]; then
             cp target/release/ddc-app.exe target/release/ddc.exe "pkg/$name/"
+            bash packaging/windows/fetch_dxc.sh "pkg/$name"
             (cd pkg && 7z a -tzip "$name-windows-x64.zip" "$name" > /dev/null)
             asset="pkg/$name-windows-x64.zip"
           else

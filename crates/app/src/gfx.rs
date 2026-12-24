@@ -103,8 +103,59 @@ pub fn instance_with(pick: Pick, flags: wgpu::InstanceFlags) -> wgpu::Instance {
     wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: pick.backends,
         flags,
+        backend_options: backend_options(pick.backends),
         ..Default::default()
     })
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+/// The DXC compiler when both its libraries lie in `dir`. Full paths: a bare name would be
+/// looked up along the DLL search path.
+fn dxc_in(dir: &std::path::Path) -> Option<wgpu::Dx12Compiler> {
+    let (dxc, dxil) = (dir.join("dxcompiler.dll"), dir.join("dxil.dll"));
+    (dxc.is_file() && dxil.is_file()).then(|| wgpu::Dx12Compiler::DynamicDxc {
+        dxc_path: dxc.to_string_lossy().into_owned(),
+        dxil_path: dxil.to_string_lossy().into_owned(),
+        max_shader_model: wgpu::DxcShaderModel::V6_5,
+    })
+}
+
+#[cfg(feature = "gui")]
+/// DX12 compiles with DXC where the package's libraries load and a hardware adapter can run its
+/// shaders (shader model 6, WDDM 2.1); otherwise with FXC. `WGPU_DX12_COMPILER` wins.
+fn backend_options(backends: wgpu::Backends) -> wgpu::BackendOptions {
+    static DXC: std::sync::OnceLock<Option<wgpu::Dx12Compiler>> = std::sync::OnceLock::new();
+    let mut o = wgpu::BackendOptions::default();
+    if !cfg!(windows) || !backends.contains(wgpu::Backends::DX12) {
+        return o;
+    }
+    let dxc = wgpu::Dx12Compiler::from_env().or_else(|| DXC.get_or_init(usable_dxc).clone());
+    if let Some(c) = dxc {
+        o.dx12.shader_compiler = c;
+    }
+    o
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+fn usable_dxc() -> Option<wgpu::Dx12Compiler> {
+    let c = dxc_in(std::env::current_exe().ok()?.parent()?)?;
+    let mut d = wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::DX12,
+        flags: wgpu::InstanceFlags::empty(),
+        ..Default::default()
+    };
+    d.backend_options.dx12.shader_compiler = c.clone();
+    // a library that does not load leaves no DX12 adapter at all, an old GPU is not listed
+    let hardware = wgpu::Instance::new(&d)
+        .enumerate_adapters(wgpu::Backends::DX12)
+        .iter()
+        .any(|a| a.get_info().device_type != wgpu::DeviceType::Cpu);
+    hardware.then_some(c)
+}
+
+#[cfg(all(feature = "gui", target_arch = "wasm32"))]
+fn usable_dxc() -> Option<wgpu::Dx12Compiler> {
+    None
 }
 
 #[cfg(feature = "gui")]
@@ -373,6 +424,7 @@ pub fn wgpu_options(pick: Pick) -> egui_wgpu::WgpuConfiguration {
     let mut setup = egui_wgpu::WgpuSetupCreateNew::default();
     setup.instance_descriptor.backends = pick.backends;
     setup.instance_descriptor.flags = wgpu::InstanceFlags::empty();
+    setup.instance_descriptor.backend_options = backend_options(pick.backends);
     setup.power_preference = wgpu::PowerPreference::HighPerformance;
     setup.device_descriptor = Arc::new(device_descriptor);
     if pick.software {
@@ -543,5 +595,20 @@ mod tests {
             }]
         );
         assert!(candidates(None, true).iter().all(|p| p.software));
+    }
+}
+
+#[cfg(all(test, feature = "gui", not(target_arch = "wasm32")))]
+mod dxc_tests {
+    #[test]
+    fn dxc_needs_both_libraries_beside_the_program() {
+        let dir = std::env::temp_dir().join(format!("ddc_dxc_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(super::dxc_in(&dir).is_none());
+        std::fs::write(dir.join("dxcompiler.dll"), b"x").unwrap();
+        assert!(super::dxc_in(&dir).is_none(), "one library of two");
+        std::fs::write(dir.join("dxil.dll"), b"x").unwrap();
+        assert!(super::dxc_in(&dir).is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
