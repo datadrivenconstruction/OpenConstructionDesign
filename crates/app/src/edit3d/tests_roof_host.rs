@@ -116,6 +116,7 @@ fn roof_by_picking_wall_faces_in_3d() {
 fn roof_off_the_level_plane_is_refused() {
     let mut c = create::Create::new(create::Kind::Roof);
     let ctx = create::Ctx {
+        origin: Default::default(),
         level: 1,
         wall_type: 1,
         height: 3.0,
