@@ -316,9 +316,13 @@ fn the_window_its_files_and_a_view_follow_the_scope_of_a_three_level_house() {
     let def = MultiDef { name: "All walls".into(), cats: vec![Cat::Walls], columns: vec![crate::schedule::multi::ColSpec::Param("len".into())], ..Default::default() };
     let d = create(&mut e, def).unwrap();
     let sheet_of = |e: &Editor, key: &str| sheet_view::schedule_table(e, key).unwrap();
-    // placed before there was a scope: walls of the level on screen, as they showed
-    let old = sheet_of(&e, &key(&d));
-    assert_eq!((old.title.as_str(), old.rows.len()), ("All walls (First)", 2));
+    // placed before there was a scope: the level the project opens on, whichever is on screen
+    for level in [second, first] {
+        e.level = level;
+        e.reload().unwrap();
+        let old = sheet_of(&e, &key(&d));
+        assert_eq!((old.title.as_str(), old.rows.len()), ("All walls (Level 1)", 1));
+    }
     // a placement made now keeps the whole building
     let s = sheet(&mut e);
     sheet_view::place(&mut e, s, &Payload::Schedule(key(&d)), (100.0, 100.0), 0.0).unwrap();
