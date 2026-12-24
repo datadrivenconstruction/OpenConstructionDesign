@@ -17,6 +17,10 @@ on:
       speed_base:
         description: release to compare with (with speed; empty = the latest release)
         default: ''
+      speed_fresh:
+        description: measure the release five times anew, without its times of earlier runs (with speed)
+        type: boolean
+        default: false
       ifc_profile:
         description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
         default: ''
@@ -390,6 +394,7 @@ jobs:
           pattern: speed-bundle-*
           path: in
       - name: the release's times of earlier runs
+        if: ${{ !inputs.speed_fresh }}
         uses: actions/cache/restore@v4
         with:
           path: speed-cache/times
@@ -549,6 +554,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: the release's times of earlier runs
+        if: ${{ !inputs.speed_fresh }}
         uses: actions/cache/restore@v4
         with:
           path: speed-cache/times
