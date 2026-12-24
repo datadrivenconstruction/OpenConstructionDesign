@@ -1199,6 +1199,9 @@ fn host_of(m: &Model, opening: i64) -> Result<Option<i64>, PlanError> {
 /// A wall changed by hand keeps its openings where they are, and takes another of the revision
 /// only where it fits. `true`: nothing is written for this slot, and the card says so.
 fn held_opening(cx: &mut CompileCx<'_>, sy: &mut Sync, w: &Want) -> Result<bool, PlanError> {
+    if w.table == "opening" {
+        return Ok(false);
+    }
     let NewElem::Opening { along, width, height, sill, kind, .. } = &w.elem else {
         return Ok(false);
     };
