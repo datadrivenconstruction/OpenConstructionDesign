@@ -265,7 +265,8 @@ fn viewpoint(a: &EditorApp) -> Option<(V2, V2)> {
         let (sy, cy) = c.yaw.sin_cos();
         // the camera looks against `back()`; its yaw gives the horizontal part even top-down
         let dir = v2(-f64::from(cy), -f64::from(sy));
-        return Some((v2(f64::from(c.target.x), f64::from(c.target.y)), dir));
+        let at = a.ed.plan_origin.to_world(c.target);
+        return Some((v2(at[0], at[1]), dir));
     }
     if let Some(s) = a.section.and_then(|id| a.ed.view_spec(id)) {
         // across the open section: through the middle of its depth, looking along its line
@@ -381,8 +382,11 @@ fn sync(a: &mut EditorApp, pointer: Option<egui::Pos2>) {
         }
         match selection_box(a) {
             Some(b) => {
-                let lo = v2(f64::from(b.min.x), f64::from(b.min.y));
-                let hi = v2(f64::from(b.max.x), f64::from(b.max.y));
+                let at = |p| {
+                    let w = a.ed.plan_origin.to_world(p);
+                    v2(w[0], w[1])
+                };
+                let (lo, hi) = (at(b.min), at(b.max));
                 a.plan.center = (lo + hi) * 0.5;
                 a.plan.scale = crate::open::first_view::scale_for(lo, hi);
             }

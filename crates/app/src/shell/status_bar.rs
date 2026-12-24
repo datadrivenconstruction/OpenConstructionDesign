@@ -695,9 +695,8 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
     let lang = c.lang;
     let den = units::frac_denominator();
     let cur = if a.view3d {
-        a.view
-            .cursor
-            .map(|p| (f64::from(p.x), f64::from(p.y), f64::from(p.z)))
+        // shown in model x, y, not in the scene's
+        a.view.cursor.map(|p| ed.plan_origin.to_world(p)).map(|w| (w[0], w[1], w[2]))
     } else {
         a.plan.cursor.map(|p| (p.x, p.y, ed.elevation))
     };

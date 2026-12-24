@@ -815,6 +815,11 @@ fn game_cut(a: &mut EditorApp) {
     }
     let cam = &a.view.camera;
     let (eye, at) = (cam.eye(), cam.target);
+    let o = a.ed.plan_origin;
+    let world_xy = |p| {
+        let w = o.to_world(p);
+        [w[0], w[1]]
+    };
     let half = f64::from(cam.distance * (cam.fov_y * 0.5).tan() * a.view.nav.aspect.max(1.0)) * 0.9;
     let segs: Vec<crate::nav_scheme::Seg> = a
         .ed
@@ -823,8 +828,8 @@ fn game_cut(a: &mut EditorApp) {
         .map(|w| crate::nav_scheme::Seg { id: w.id, a: [w.a.x, w.a.y], b: [w.b.x, w.b.y] })
         .collect();
     let ids = crate::nav_scheme::near_walls(
-        [f64::from(eye.x), f64::from(eye.y)],
-        [f64::from(at.x), f64::from(at.y)],
+        world_xy(eye),
+        world_xy(at),
         half,
         cam.pitch,
         &segs,

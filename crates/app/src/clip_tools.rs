@@ -589,7 +589,8 @@ fn paste(a: &mut EditorApp) {
     };
     // 3D: at the point under the cursor, else aside by whole grid steps; never on the originals
     if a.view3d {
-        let cur = a.view.e3.cursor_pt.map(|p| (p.x as f64, p.y as f64));
+        let o = a.ed.plan_origin;
+        let cur = a.view.e3.cursor_pt.map(|p| o.to_world(p)).map(|w| (w[0], w[1]));
         let ((dx, dy), at_cursor) = paste_shift3d(c.bbox, c.center(), cur, PASTE_STEP);
         let o = PasteOpts {
             dx,

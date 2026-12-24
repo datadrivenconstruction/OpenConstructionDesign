@@ -11,6 +11,7 @@
 //! `count;value` ([`read_typed`]); the value is the step, the total length (option "Total
 //! length") or the sweep angle in degrees. Refused text shows why and applies nothing.
 
+use crate::scene_origin::SceneOrigin;
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
@@ -219,6 +220,18 @@ pub enum Request {
         c: (f64, f64),
         total: f64,
     },
+}
+
+impl Request {
+    /// The request built from scene points, in model coordinates; steps and angles stay.
+    fn in_world(self, o: SceneOrigin) -> Request {
+        let at = |p: (f64, f64)| (p.0 + o.x, p.1 + o.y);
+        match self {
+            Request::Mirror { a, b, copy } => Request::Mirror { a: at(a), b: at(b), copy },
+            Request::Radial { count, c, total } => Request::Radial { count, c: at(c), total },
+            linear => linear,
+        }
+    }
 }
 
 /// One model operation (one journal entry, so one undo step).
@@ -760,7 +773,8 @@ impl Edit3d {
             Request::Mirror { copy, .. } => usize::from(copy) * ts.len(),
             Request::Linear { count, .. } | Request::Radial { count, .. } => count - 1,
         };
-        let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| run(m, &ts, &req))));
+        let world = req.in_world(ed.plan_origin);
+        let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| run(m, &ts, &world))));
         self.grip_cache = None;
         let op = self.ma_op_name();
         match r {
@@ -1313,6 +1327,19 @@ mod tests {
         assert!(radial_geometry(o, r, o, 4, Some(0.0), 5.0).is_none());
         assert!(radial_geometry(o, r, o, 4, Some(400.0), 5.0).is_none());
         assert!(radial_geometry(o, r, o, 4, None, 5.0).is_none());
+    }
+
+    /// Points taken in the scene of a model 500 km away are written where the model is.
+    #[test]
+    fn a_far_scene_request_is_written_in_model_coordinates() {
+        let o = SceneOrigin { x: 500_000.0, y: 5_800_000.0, z: 3.0 };
+        let mirror = Request::Mirror { a: (1.0, 2.0), b: (1.0, 7.0), copy: true };
+        let far = Request::Mirror { a: (500_001.0, 5_800_002.0), b: (500_001.0, 5_800_007.0), copy: true };
+        assert_eq!(mirror.in_world(o), far);
+        let radial = Request::Radial { count: 3, c: (1.0, 2.0), total: 1.0 };
+        assert_eq!(radial.in_world(o), Request::Radial { count: 3, c: (500_001.0, 5_800_002.0), total: 1.0 });
+        let linear = Request::Linear { count: 2, v: (4.0, 0.0), fit: false };
+        assert_eq!(linear.in_world(o), linear);
     }
 
     #[test]
