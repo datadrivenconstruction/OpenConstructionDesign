@@ -77,6 +77,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Drawings, sheets and units
 - A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
+- Sheets of an existing project can look different when a set is made again: in sections, room names keep off the stairs, and a sheet of sections and elevations that was less than half filled can take a larger scale, such as 1:50 instead of 1:100, when you did not set the scale.
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done. Planning a set is faster.
 - Sheets of a drawing set now follow edits made on other storeys.
 - The project keeps its display units, metric or feet and inches, and the editor, sheets, DWG and the command line follow them. A US sheet standard with ANSI and ARCH papers is in the sheet dialogs.
