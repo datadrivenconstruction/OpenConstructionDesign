@@ -535,11 +535,11 @@ fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, 
 
 /// Plans of a power network at most: each sizes the carriers for the cables of the one before.
 /// Sections only grow, so it settles; a carrier still overfilled is named by the cable fill check.
-const SIZING_ROUNDS: u32 = 3;
+const SIZING_ROUNDS: u32 = 4;
 
 /// Takes the raised sections of the planned circuits into the cables the carriers are sized for;
 /// whether any outgrew them. The next plan runs elsewhere and may ask for one step more, so the
-/// carriers get room for it.
+/// carriers get room for it, but a circuit alone in a conduit gets no tray for that.
 fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, sections: &[f64]) -> bool {
     let mut grown = false;
     for (_, c) in &build.circuits {
@@ -547,8 +547,10 @@ fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, se
         specs[k].cable = specs[k].cable.max(c.cable);
         let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) else { continue };
         if carrier::cable_area(c.cable, c.poles) > *a + 1e-6 {
-            let next = sections.iter().copied().find(|x| *x > c.cable + 1e-9).unwrap_or(c.cable);
-            *a = carrier::cable_area(next, c.poles);
+            let now = carrier::cable_area(c.cable, c.poles);
+            let next = sections.iter().find(|x| **x > c.cable + 1e-9).map(|x| carrier::cable_area(*x, c.poles));
+            let alike = |n: &f64| carrier::carrier(*n).domain == carrier::carrier(now).domain;
+            *a = next.filter(alike).unwrap_or(now);
             grown = true;
         }
     }
