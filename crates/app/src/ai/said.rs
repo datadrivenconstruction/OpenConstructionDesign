@@ -8,9 +8,9 @@ use std::collections::HashMap;
 use serde_json::Value as J;
 
 /// Sizes of an element, metres, above which the caller most likely sent millimetres.
-const LARGE_SIZE: f64 = 100.0;
+const LARGE_SIZE: f64 = ddc_ai::limits::LARGE_SIZE.n() as f64;
 /// Distance between the two ends of one element above which the same holds.
-const LARGE_SPAN: f64 = 1000.0;
+const LARGE_SPAN: f64 = ddc_ai::limits::LARGE_SPAN.n() as f64;
 
 /// `cat:nK` anywhere in `v` becomes `cat:ID` of the row slot K made; a range `cat:nA..nB` in a
 /// list becomes its members. True: something changed.

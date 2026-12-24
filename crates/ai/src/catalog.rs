@@ -3524,7 +3524,7 @@ static CATALOG: &[ToolSpec] = &[
     )
     .at_version(3),
     // modify tools: the same model calls as the ribbon's Modify tab, one plan item each
-    propose("move_elements", "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.", move_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("move_elements", "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.", move_elements).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("copy_elements", "Plan: copy a target once per offset in metres. `created` lists the copies.", copy_elements).plan_item().at_version(3),
     propose("rotate_elements", "Plan: rotate a target about a centre, degrees counter-clockwise; copy keeps the original.", rotate_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("mirror_elements", "Plan: mirror a target about the axis through two points; copy keeps the original.", mirror_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
