@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.1 (Unreleased)
+## 2.1.1 (2026-12-24)
 
 **Please check members, foundations and reinforcement that were sized with 2.0.7, 2.0.8 or 2.1.0.** Sections and footings could come out too small, and reinforcement too weak. This concerns timber beams and columns, steel beams without a slab on them, inner columns under beams that run over supports and their footings, round concrete columns, pads, strip and combined footings, pile caps, rafts, and the stirrups and top bars of concrete beams. The update changes no size and no bar that is already in a project. To redo them, delete the old foundations and reinforcement, then run member sizing, foundation sizing and reinforcement again: columns and walls that have a foundation, and elements that have bars, are skipped. Have the result checked by an engineer.
 
@@ -60,7 +60,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Building services and electrical
 - A button shows the building services in 3D in the colours of their systems, with the building as a pale ghost, one storey at a time.
-- Replacing or resizing a device or fitting, or editing its family, now takes the joined pipes, ducts and cables along, as moving does. A valve or pump turned end for end keeps each pipe on its side.
+- Replacing or resizing a device or fitting, or editing its family, now takes the joined pipes, ducts and cables along, as moving does. A valve or pump turned end for end keeps each pipe on its side. When the assistant revises a generated project, a run you drew by hand to a generated device does not follow that device, as in 2.1.0: check such connections after a revision.
 - A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
 - Replacing a type on many devices is one step with progress and Cancel.
 - Following does not check for clashes, and copies stay unconnected.
