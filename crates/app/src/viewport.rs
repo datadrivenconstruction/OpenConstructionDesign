@@ -259,6 +259,11 @@ impl Viewport {
 
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
     pub fn show(&mut self, ui: &mut egui::Ui, scene: &Scene) -> Option<Option<u32>> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let why: Vec<String> = ui.ctx().repaint_causes().iter().map(|c| c.to_string()).collect();
+            web_sys::console::log_1(&format!("why: {}", why.join("; ")).into());
+        }
         if self.boxed.begin_frame() {
             ui.ctx().request_repaint();
         }
@@ -517,6 +522,8 @@ impl Viewport {
             .settle
             .next(now, input, scene.serial(), progress, wants)
         {
+            #[cfg(target_arch = "wasm32")]
+            web_sys::console::log_1(&format!("why: settle after {d:?}").into());
             ui.ctx().request_repaint_after(d);
         }
         crate::video_badge::note_canvas(ui.ctx(), rect);
