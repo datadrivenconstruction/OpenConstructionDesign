@@ -451,7 +451,9 @@ mod tests {
             if night {
                 (sky.sun, sky.glow, sky.sky) = (0.0, 0.0, sky.sky * 0.15);
             }
-            let f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, sky);
+            let mut f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, sky);
+            f.exposure *= crate::pathtrace::auto_gain(&sc, &f);
+            { use std::io::Write; let _ = writeln!(std::io::stdout(), "\nGAIN {view} {}", f.exposure); }
             let fine = run_scene(&sc, f, 96).1;
             for (name, p) in [("normal", &normal), ("fine", &fine)] {
                 let name = format!("{name}_{view}");
