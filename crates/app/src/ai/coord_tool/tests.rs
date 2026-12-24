@@ -28,6 +28,15 @@ fn total(text: &str) -> u64 {
 }
 
 #[test]
+fn a_call_without_the_newer_arguments_gives_the_same_clashes() {
+    let ed = crossing();
+    let (err, plain) = ask(&ed, json!({}));
+    assert!(!err && total(&plain) == 1, "{plain}");
+    let (err, off) = ask(&ed, json!({"motion": false}));
+    assert!(!err && total(&off) == 1, "{off}");
+}
+
+#[test]
 fn grouping_or_a_clearance_never_narrows_the_search() {
     let ed = crossing();
     let (err, plain) = ask(&ed, json!({}));

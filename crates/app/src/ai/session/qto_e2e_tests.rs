@@ -444,6 +444,12 @@ fn a_slab_schedule_covers_the_building_unless_levels_are_named() {
     near(&total(&v, "area")["total"], 30.0, "area of L1");
     let (v, _) = call(&ed, "qto_scope_q", "schedule", json!({"cat": "slab", "levels": ["L1"]}));
     assert_eq!((v["total"].as_i64(), v["scope"]["covers"].as_str()), (Some(1), Some("levels")), "{v}");
+    // a call saved before `levels` existed
+    let (v, _) = call(&ed, "qto_scope_old", "schedule", json!({"cat": "slab"}));
+    assert_eq!((v["total"].as_i64(), v["scope"]["covers"].as_str()), (Some(2), Some("building")), "{v}");
+    let (v, sent) = call(&ed, "qto_scope_xlsx", "export_schedule", json!({"cat": "slab"}));
+    assert_eq!(v["total"].as_i64(), Some(2), "{v}");
+    assert!(sent.iter().any(|m| matches!(m, FromWorker::ExportOffer { opts, .. } if opts.scope == crate::schedule::Scope::Building)));
 }
 
 /// Runs one write tool as the chat makes it and applies it to `ed`.
