@@ -31,8 +31,8 @@
  },
  "struct_loads.select": "Vali need",
  "struct_loads.unread": {
-  "one": "# projekti koormust ei võeta arvutusse.",
-  "other": "# projekti koormust ei võeta arvutusse."
+  "one": "Projekti koormustest ei võeta arvutusse: #.",
+  "other": "Projekti koormustest ei võeta arvutusse: #."
  },
  "struct_loads.err_case": "Sisestage koormusjuhu nimi.",
  "struct_loads.err_number": "Sisestage 0-st suurem arv.",

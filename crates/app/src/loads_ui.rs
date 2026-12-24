@@ -655,12 +655,12 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
     .stable()
     .scroll_body()
     .show(ctx, |ui| {
+        // read outside the grid: inside it the width is the first column's
+        let wide = (ui.available_width() - CASE_REST_W).clamp(CASE_NAME_W, 2.0 * CASE_NAME_W);
         egui::Grid::new("ddc.loads.cases")
             .num_columns(4)
             .striped(true)
             .show(ui, |ui| {
-                // the name takes what the other three columns leave
-                let wide = (ui.available_width() - CASE_REST_W).max(CASE_NAME_W);
                 for c in cases.iter() {
                     let name = st.names.entry(c.id).or_insert_with(|| c.name.clone());
                     let field = egui::TextEdit::singleline(name).desired_width(wide);

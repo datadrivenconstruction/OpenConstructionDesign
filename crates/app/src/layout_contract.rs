@@ -8684,7 +8684,7 @@ fn load_counts_take_the_plural_of_their_language() {
     assert_eq!(en.plural("struct_loads.bare", 2), "2 slabs have no entered load.");
     let de = Catalog::new(Lang::De);
     assert_eq!(de.plural("struct_loads.bare", 1), "1 Decke hat keine eingegebene Last.");
-    for lang in Lang::ALL {
+    for &lang in Lang::ALL {
         let cat = Catalog::new(lang);
         for key in ["struct_loads.bare", "struct_loads.unread"] {
             for n in [0, 1, 2, 3, 5, 11, 21, 101] {

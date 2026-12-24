@@ -31,8 +31,8 @@
  },
  "struct_loads.select": "Valitse ne",
  "struct_loads.unread": {
-  "one": "# projektin kuormaa ei oteta laskentaan.",
-  "other": "# projektin kuormaa ei oteta laskentaan."
+  "one": "Projektin kuormista ei oteta laskentaan: #.",
+  "other": "Projektin kuormista ei oteta laskentaan: #."
  },
  "struct_loads.err_case": "Anna kuormitustapaukselle nimi.",
  "struct_loads.err_number": "Anna lukua 0 suurempi arvo.",
