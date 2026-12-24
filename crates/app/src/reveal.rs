@@ -1067,11 +1067,11 @@ pub fn export_frames(
     look: Option<&ddc_model::ViewRender>,
 ) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let (path, stuck) = camera_path_of(mode, scene, tl, cam, size.0 as f32 / size.1.max(1) as f32, cut.box_bounds().as_ref());
+    let aspect = size.0 as f32 / size.1.max(1) as f32;
+    let (path, stuck) = camera_path_of(mode, scene, tl, cam, aspect, cut.box_bounds().as_ref());
     let cams = |f: u32| path[(f as usize).min(path.len() - 1)].clone();
     let lit = |u: ddc_render::renderer::FrameUniforms, cam: &ddc_render::OrbitCamera| match look {
         Some(r) => {
-            let aspect = size.0 as f32 / size.1.max(1) as f32;
             let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
             crate::render_look::apply(u.with_style(ddc_render::VisualStyle::Realistic), r, None)
                 .with_lens(cam, aspect, r.vertical_correction, dof)

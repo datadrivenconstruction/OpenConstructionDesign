@@ -1645,6 +1645,8 @@ shot b.png").unwrap_err().contains("line 2"));
     #[test]
     fn a_canvas_shot_is_smaller_than_the_window_and_has_no_hover() {
         let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        // the device is shared with the picture tests beside this one
+        let _one = crate::ai::render_off::one_picture();
         let dir = std::env::temp_dir().join(format!("ddc_ui_canvas_{}", std::process::id()));
         // a wall, then the same view with the pointer away from it and resting on it
         let draw = "size 900x600\nmode wall\nat 0,0\nat 6,0\nkey escape\nwait 3\n";
@@ -1668,6 +1670,8 @@ shot b.png").unwrap_err().contains("line 2"));
     #[test]
     fn a_canvas_shot_holds_the_model_picture_only() {
         let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        // the device is shared with the picture tests beside this one
+        let _one = crate::ai::render_off::one_picture();
         let dir = std::env::temp_dir().join(format!("ddc_ui_bare_{}", std::process::id()));
         // an empty project: ground, grid and sky are light, every control and hint has dark ink
         let out = run(&rs, "test".into(), "size 900x600\nrun view.3d\nwait 3\nshot c.png canvas\nshot w.png\n", &dir).unwrap();

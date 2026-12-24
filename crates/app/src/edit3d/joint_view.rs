@@ -95,7 +95,7 @@ fn meet_of(ed: &Editor, id: i64, jp: &JointPreview) -> Meet {
     jp.meeting(contacts.as_ref())
 }
 
-/// The preview over the 3D view. `z0`, the elevation of the scene origin, is the editor's.
+/// The preview over the 3D view.
 /// `pick`: the view's tool selects, so the handle may take the pointer.
 pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, rect: Rect, pick: bool) {
     let pass = ui.ctx().cumulative_pass_nr();
@@ -117,11 +117,12 @@ pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, 
         return;
     }
     let Ok(q) = ed.model.component_quantities(id) else { return };
-    let (Some(frame), z0) = (view.ray_at(rect.center()), ed.elevation) else { return };
+    let Some(frame) = view.ray_at(rect.center()) else { return };
+    let o = ed.scene_origin();
     let dir: Vec3 = frame.dir;
     let project = |p: ddc_geom::V3| {
         let w = q.placement.apply((p.x, p.y, p.z));
-        let s = Vec3::new(w.0 as f32, w.1 as f32, (w.2 - z0) as f32);
+        let s = o.to_scene([w.0, w.1, w.2]);
         view.screen_of(s).map(|at| (at, s.dot(dir)))
     };
     let mut jp = std::mem::take(&mut ed.joint_view);

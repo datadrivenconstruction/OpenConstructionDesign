@@ -10,7 +10,8 @@
  "requant.line": {
   "one": "Zmieniła się # ilość: ta wersja liczy ją inaczej. Plik pozostaje bez zmian do czasu zapisania.",
   "few": "Zmieniły się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania.",
-  "many": "Zmieniło się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania."
+  "many": "Zmieniło się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania.",
+  "other": "Zmieniło się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania."
  },
  "requant.old.title": "Stare wartości",
  "requant.old.warn": "Ilości w tym projekcie nie obliczyła ta wersja. Eksport i wysyłka zawierają stare wartości.",

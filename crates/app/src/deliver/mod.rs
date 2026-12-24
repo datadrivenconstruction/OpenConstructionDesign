@@ -531,6 +531,9 @@ impl Run {
                     Err(e) => stuck = Some(format!("{}: {e}", f.display())),
                 }
             }
+            if let Some(n) = note {
+                *n = n.replace(&stage.display().to_string(), &dir.display().to_string());
+            }
         }
         match stuck {
             // the written file stays where it is, and the message says where

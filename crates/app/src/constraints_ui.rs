@@ -434,7 +434,10 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     if kinds.is_empty() {
         return;
     }
-    let max_w = rect.width() - 2.0 * ddc_ui::theme::space::MD;
+    let max_w = (rect.width() - 2.0 * ddc_ui::theme::space::MD).max(0.0);
+    if max_w < ddc_ui::theme::control::HIT_MIN {
+        return;
+    }
     let size = ui.ctx().memory(|m| m.area_rect(egui::Id::new(BAR))).map_or(egui::Vec2::ZERO, |r| r.size());
     // the context bar over the selection stays readable: this bar takes another free place
     let avoid = ui.ctx().memory(|m| {
@@ -443,7 +446,7 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     });
     let avoid = avoid.map(|a| a.expand(ddc_ui::theme::space::XS));
     let pos = free_pos(rect, size, &lines(ed, &walls, rect, to_s), avoid);
-    let (chosen, now) = bar_at(ui.ctx(), pos, max_w, &kinds, crate::ui_is_ru());
+    let (chosen, now) = bar_at(ui.ctx(), pos, rect, max_w, &kinds, crate::ui_is_ru());
     if (now.size() - size).length() > 0.5 {
         ui.ctx().request_repaint();
     }
@@ -452,10 +455,11 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     }
 }
 
-/// Draws the bar at `pos` (wraps inside `max_w`); returns the clicked kind and the bar rect.
+/// Draws the bar at `pos`, only inside `clip` (wraps inside `max_w`); returns the clicked kind and the bar rect.
 pub fn bar_at(
     ctx: &egui::Context,
     pos: egui::Pos2,
+    clip: egui::Rect,
     max_w: f32,
     kinds: &[ConstraintKind],
     ru: bool,
@@ -466,6 +470,7 @@ pub fn bar_at(
         .fixed_pos(pos)
         .order(egui::Order::Middle)
         .show(ctx, |ui| {
+            ui.set_clip_rect(clip);
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_max_width(max_w);
                 ui.horizontal_wrapped(|ui| {
@@ -701,7 +706,7 @@ mod tests {
         );
         let pos = crate::ui_kit::canvas_bar_pos(rect, 0);
         let mut out = (None, rect);
-        let _ = ctx.run(input, |c| out = bar_at(c, pos, 1280.0 - 24.0, kinds, ru));
+        let _ = ctx.run(input, |c| out = bar_at(c, pos, c.screen_rect(), 1280.0 - 24.0, kinds, ru));
         out
     }
 

@@ -627,7 +627,9 @@ impl PlanView {
         if let Some(h) = hover {
             let now = (h, self.scale, self.center);
             if self.last != Some(now) {
-                ed.input(Input::Move(ad.pointer([h.x, h.y])));
+                let ms = ui.input(|i| (i.time * 1000.0) as u64);
+                let mv = Input::Move(ad.pointer([h.x, h.y]));
+                timed_move(ed, ms, mv);
                 self.last = Some(now);
             }
         }
@@ -2042,8 +2044,12 @@ impl PlanView {
         // the frame clock: snap dwell and session timers see time only as `Tick`
         if ed.tool_armed() {
             let ms = ui.input(|i| (i.time * 1000.0) as u64);
+            let was = ed.tool.dwelling();
             ed.input(crate::interact::Input::Tick(ms));
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            // a rest that has run out waits for the mouse, not for the clock
+            if was || ed.tool.dwelling() {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            }
         }
         for e in evs.1 {
             match e {
@@ -2573,6 +2579,15 @@ pub(crate) fn lock_canvas(ctx: &egui::Context, on: bool) {
 
 fn canvas_locked(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(lock_id())).unwrap_or(false)
+}
+
+/// A pointer move with the clock of its frame first: a still tool gets no ticks, and a rest
+/// timed from the last one would be over at once.
+pub(crate) fn timed_move(ed: &mut Editor, ms: u64, mv: Input) {
+    if ed.tool_armed() {
+        ed.input(Input::Tick(ms));
+    }
+    ed.input(mv);
 }
 
 #[cfg(test)]

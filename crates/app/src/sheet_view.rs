@@ -2410,7 +2410,7 @@ fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
     };
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
     ui.label(msg(ru, "shv.scope", &[]));
-    let Some(s) = schedule::ui::toolbar::scope_menu(ui, lang, words.clone(), &words, &levels, &scope) else { return };
+    let Some(s) = schedule::ui::toolbar::scope_menu(ui, lang, &words, &words, &levels, &scope) else { return };
     let key = format!("{base}{}{}{tail}", schedule::SCOPE_MARK, s.suffix());
     if let Err(e) = op_in(ed, ru, move |m| m.set_schedule_place_key(pid, &key)) {
         ed.say(Severity::Error, e);

@@ -311,8 +311,8 @@ fn three_d(app: &mut EditorApp, fit: bool, section_box: Option<bool>) {
 fn look(app: &mut EditorApp, l: &Look) {
     app.view3d = true;
     app.section = None;
-    let dz = app.ed.elevation;
-    let at = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - dz) as f32);
+    let o = app.ed.scene_origin();
+    let at = |p: [f64; 3]| o.to_scene(p);
     if let Some(cut) = &l.cut {
         let v = &mut app.view;
         (v.section_box, v.section_plane, v.free, v.turn) = (None, None, None, 0.0);
@@ -326,7 +326,7 @@ fn look(app: &mut EditorApp, l: &Look) {
                 v.nav.caps = true;
             }
             CutAsk::Plane { point, normal } => {
-                let n = Vec3::new(normal[0] as f32, normal[1] as f32, normal[2] as f32);
+                let n = Vec3::from(normal.map(|v| v as f32));
                 v.free = crate::view3d::free_plane::FreePlane::new(at(*point), n);
                 v.nav.caps = true;
             }
