@@ -1138,6 +1138,9 @@ fn table_lines_in(
         let last = if totals.is_some() { n } else { n.max(1) };
         ws.autofilter(0, 0, last, headers.len() as u16 - 1).map_err(err)?;
     }
+    if !note.is_empty() {
+        ws.write_string(n + 3, 0, note).map_err(err)?;
+    }
     let q = sheet.replace('\'', "''");
     if !headers.is_empty() {
         let end = rust_xlsxwriter::utility::column_number_to_name(headers.len() as u16 - 1);
@@ -1148,9 +1151,6 @@ fn table_lines_in(
             )
             .map_err(err)?;
         }
-    }
-    if !note.is_empty() {
-        ws.write_string(n + 3, 0, note).map_err(err)?;
     }
     if let Some(t) = totals.filter(|t| !t.is_empty()) {
         let r = n + 2;
