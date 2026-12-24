@@ -87,10 +87,12 @@ def patch(root):
 def table(label, out):
     """Total of the call and what no named phase covers, at each level of nesting."""
     total = re.findall(rb"PROBE connect_members (\d+) ms", out)
+    writes = [w.decode() for w in re.findall(rb"apply timing: write (\d+) ms", out)]
+    applied = f"{label} apply timing write ms: {' '.join(writes) or 'none'}"
     if not total:
-        return [f"{label} no connect_members line"]
+        return [f"{label} no connect_members line", applied]
     ph = {n.decode(): int(v) for n, v in re.findall(rb"PROBE phase (\S+) (\d+) ms", out)}
-    rows = [f"{label} total {total[0].decode()} ms"]
+    rows = [f"{label} total {total[0].decode()} ms", applied]
     for name, whole, parts in [
         ("call", int(total[0]), ["conn.candidates", "draft.compile", "ai.readback"]),
         ("draft.compile", ph.get("draft.compile", 0), ["add_steel_conns", "model.settle_derived", "draft.reload"]),
