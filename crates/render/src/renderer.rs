@@ -971,7 +971,14 @@ fn real_pipelines(
         bias: Default::default(),
         ..faces
     });
-    (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
+    let Some(glass) = glass else { return (build_pipeline(device, faces), None) };
+    // DX12's compiler takes tens of seconds for each: side by side where the device allows it
+    if cfg!(target_arch = "wasm32") || is_gl(device) {
+        return (build_pipeline(device, faces), Some(build_pipeline(device, glass)));
+    }
+    let [faces, glass]: [wgpu::RenderPipeline; 2] =
+        build_threads(device, &[faces, glass]).try_into().unwrap_or_else(|_| unreachable!("two descriptors"));
+    (faces, Some(glass))
 }
 
 #[cfg(feature = "gpu")]
