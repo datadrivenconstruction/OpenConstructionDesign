@@ -103,6 +103,10 @@ pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut:
 const CUT_LINE: f64 = 100.0;
 const EDGE: f64 = 10.0;
 const STEP: f64 = 1.0;
+/// A name keeps this clear of the doors and windows behind it where the room has place, mm; the
+/// price of standing closer.
+const CLEAR: f64 = 2.0;
+const CLOSE: f64 = 5.0;
 /// A name further than this from the middle of its room is no longer read as its name, mm.
 const REACH: f64 = 150.0;
 
@@ -125,21 +129,28 @@ impl Under {
         let r = self.name;
         // the clearance goes on last: rounded another way, a line on the very edge counts or not
         let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
+        let wide = [r[0] + d[0] - CLEAR, r[1] + d[1] - CLEAR, r[2] + d[0] + CLEAR, r[3] + d[1] + CLEAR];
         let way = d[0].hypot(d[1]);
-        let (mut cut, mut soft) = (0.0, 0.0);
+        let (mut cut, mut soft, mut close) = (0.0, 0.0, 0.0);
         let mut c = way;
         for (of, n) in [(&self.cut, 0), (&self.soft, 1)] {
             for (s, q) in of {
                 self.looks.set(self.looks.get() + 1);
-                if q[0] > b[2] + NEAR || q[2] < b[0] - NEAR || q[1] > b[3] + NEAR || q[3] < b[1] - NEAR || !crosses(s, b) {
+                if q[0] > wide[2] + NEAR || q[2] < wide[0] - NEAR || q[1] > wide[3] + NEAR || q[3] < wide[1] - NEAR {
                     continue;
                 }
-                if n == 0 {
-                    cut += 1.0;
+                if crosses(s, b) {
+                    if n == 0 {
+                        cut += 1.0;
+                    } else {
+                        soft += 1.0;
+                    }
+                } else if n == 1 && crosses(s, wide) {
+                    close += 1.0;
                 } else {
-                    soft += 1.0;
+                    continue;
                 }
-                c = way + CUT_LINE * cut + EDGE * soft;
+                c = way + CUT_LINE * cut + EDGE * soft + CLOSE * close;
                 if c > most {
                     return None;
                 }
@@ -660,6 +671,17 @@ mod tests {
         assert!(b[0] >= -20.0 && b[2] <= 20.0 && b[1] >= -15.0 && b[3] <= 15.0, "{b:?}");
     }
 
+    #[test]
+    fn a_name_keeps_off_a_door_frame_where_the_room_has_place() {
+        // the frame 0.6 mm right of the name
+        let r = [-5.0, -4.0, 5.0, 4.0];
+        let frame = [([5.6, -15.0], [5.6, 6.0])];
+        let d = shift_in(r, [0.0, 0.0], [40.0, 30.0], &frame, &[]);
+        assert!(5.6 - (r[2] + d[0]) >= CLEAR && d[0].hypot(d[1]) <= 2.0, "{d:?}");
+        // a room with no place to step leaves the name where it is
+        assert_eq!(shift_in(r, [0.0, 0.0], [11.0, 9.0], &frame, &[]), [0.0, 0.0]);
+    }
+
     /// Every place priced with every line: the rule the search follows, and the lines it looks at.
     fn every_place(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize) {
         let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
@@ -673,7 +695,9 @@ mod tests {
                 let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
                 let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
                 looks += cut.len() + soft.len();
-                let c = d[0].hypot(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft);
+                let wide = [r[0] + d[0] - CLEAR, r[1] + d[1] - CLEAR, r[2] + d[0] + CLEAR, r[3] + d[1] + CLEAR];
+                let close = soft.iter().filter(|s| !crosses(s, b) && crosses(s, wide)).count() as f64;
+                let c = d[0].hypot(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft) + CLOSE * close;
                 if c < best.0 {
                     best = (c, d);
                 }

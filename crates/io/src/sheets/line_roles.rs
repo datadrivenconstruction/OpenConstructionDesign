@@ -49,6 +49,11 @@ pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
     if l.kind == CutEdge::Layer && paper_mm(l.thin, scale) < SHOWN {
         return None;
     }
+    // what is cut keeps the cut line however thin it is: a finer one reads as a line behind it.
+    // In a detail that is so for a part of one layer, a layered one is told apart by its layers
+    if l.kind == CutEdge::Outer && l.body > FILM + 1e-6 && (!detail || l.thin + 1e-6 >= l.body) {
+        return Some(wt.cut);
+    }
     let role = match l.kind {
         CutEdge::Joint if detail && l.core => wt.cut,
         CutEdge::Ground | CutEdge::Joint => wt.outline,
@@ -58,7 +63,7 @@ pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
         CutEdge::Outer | CutEdge::Layer if film => wt.thin,
         CutEdge::Outer | CutEdge::Layer => wt.outline,
     };
-    // the contour of a building in a small scale is that of the whole wall, its finish included
+    // the contour of a film in a small scale has the room of the whole part
     let room = if detail || l.kind != CutEdge::Outer { l.thin } else { l.body };
     let most = SHARE * paper_mm(room, scale) + 1e-9;
     let ladder = [wt.cut, wt.outline, wt.thin, wt.hatch];
@@ -155,6 +160,21 @@ mod tests {
                     let paper = paper_mm(t, scale);
                     let left = paper - w.iter().sum::<f64>() / 2.0;
                     assert!(w.is_empty() || left >= 0.25, "{standard} 1:{scale}, {t} m: {left} mm of {paper} left between {w:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_cut_partition_is_heavier_than_any_line_behind_it() {
+        for standard in super::super::standards() {
+            for scale in [20.0, 25.0, 50.0, 100.0, 200.0] {
+                let wt = super::super::weights(&standard, scale).unwrap();
+                for t in [0.05, 0.075, 0.1, 0.15] {
+                    for core in [true, false] {
+                        let w = cut_pen(&line(CutEdge::Outer, t, t, core), &wt, scale).unwrap();
+                        assert!(w > wt.outline && w > wt.thin, "{standard} 1:{scale}, {t} m, core {core}: {w} against {}", wt.outline);
+                    }
                 }
             }
         }
