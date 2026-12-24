@@ -557,6 +557,17 @@ fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, se
     grown
 }
 
+/// Whether the board (the target of no circuit) is among the targets no run reached.
+fn board_lost(failed: &[usize], of: &[Option<usize>]) -> bool {
+    failed.iter().any(|i| of[*i].is_none())
+}
+
+/// What a plan of a storey leaves without power, to compare two: a target counts one, the board
+/// as much as a full circuit more.
+fn left_dark(failed: &[usize], of: &[Option<usize>]) -> usize {
+    failed.len() + if board_lost(failed, of) { PER_CIRCUIT } else { 0 }
+}
+
 /// `f` of every index below `n`, in order, on as many threads as the kernel uses. Workers see the
 /// caller's stop, and it hears their ticks.
 /// The browser has no threads to spawn: it goes through the indices in order.
@@ -2175,14 +2186,15 @@ impl Model {
                 }
             }
             // a storey whose board hangs on nothing is dark: the board goes before the main then
-            let board = |t: &Tree| req.cabling.as_ref().is_some_and(|c| t.failed.iter().any(|i| c.of[*i].is_none()));
+            let board = |t: &Tree| req.cabling.as_ref().is_some_and(|c| board_lost(&t.failed, &c.of));
+            let cost = |t: &Tree| req.cabling.as_ref().map_or(0, |c| left_dark(&t.failed, &c.of));
             if sized && board(&tree) {
                 for bend_cost in [rules.bend_cost, table.variants[1].bend_cost] {
                     stop()?;
                     let first = Rules { far_first: true, bend_cost, ..rules.clone() };
                     let _s = crate::perf::span("mep.tree_again");
                     let t = route3d::route_tree_sized(&ix, &first, &source, &targets, &mut others.clone(), sizing);
-                    if t.failed.len() < tree.failed.len() {
+                    if cost(&t) < cost(&tree) {
                         tree = t;
                     }
                     if !board(&tree) {
@@ -3103,6 +3115,22 @@ mod sleeve_tests {
         // level just under it, or beside it: no cut and no error
         assert_eq!(slab_cut(&s, v3(1.0, 1.0, 2.9), v3(9.0, 1.0, 2.9), rad, 0.1), Ok(None));
         assert_eq!(slab_cut(&s, v3(-1.0, 1.0, 3.1), v3(-1.0, 7.0, 3.1), rad, 0.1), Ok(None));
+    }
+}
+
+#[cfg(test)]
+mod board_tests {
+    use super::*;
+
+    /// The board is target 0, the others hang on two circuits.
+    #[test]
+    fn a_joined_board_is_worth_more_than_another_target() {
+        let of: Vec<Option<usize>> = std::iter::once(None).chain((0..40).map(|i| Some(i / 20))).collect();
+        let dark = |failed: &[usize]| left_dark(failed, &of);
+        assert!(dark(&[7]) < dark(&[0]), "one socket lost for the board");
+        assert!(dark(&[]) < dark(&[7]) && dark(&[0]) < dark(&[0, 7]));
+        assert!(dark(&[0]) < dark(&(1..=20).collect::<Vec<_>>()), "but not half the storey");
+        assert!(board_lost(&[3, 0], &of) && !board_lost(&[3], &of));
     }
 }
 

@@ -1240,6 +1240,7 @@ mod tests {
         };
         let mut sum = RouteMetrics::default();
         metrics(&mut sum, &part);
+        assert_eq!(named(&sum.failed.iter().cloned().collect()), json!({"Supply": ["1-3"]}), "every lost end is named");
         let w = open_why(&sum).expect("reasons");
         assert_eq!(w["closed in by walls, slabs or beams"], 1, "{w}");
         assert_eq!(w["closed in by other services"], 1, "{w}");
