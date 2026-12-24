@@ -126,7 +126,6 @@ impl Model {
             (k.ids, k.ends, k.links, k.cables) = (None, None, None, None);
         } else {
             if !written.is_empty() {
-                k.ends = None;
                 for row in &written {
                     k.runs.remove(row);
                 }

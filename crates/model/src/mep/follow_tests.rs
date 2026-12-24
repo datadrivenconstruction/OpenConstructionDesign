@@ -518,9 +518,11 @@ fn draw_between_moves(kept: bool) -> Vec<RunSpec> {
                 m.mep_update_device(other, &s)
             };
             shift(m, 0.25)?;
+            eprintln!("PROBE links {:?} other {other} epoch {}", m.mep_port_links(None)?, m.tracker.lock().unwrap().runs_after(0, 0).0);
             let q = m.component_ports(Some(other))?[0].at;
             let pts = vec![q, (q.0, q.1, q.2 + 0.3), (q.0 + 2.0, q.1, q.2 + 0.3)];
             let drawn = m.add_mep_run(&duct(sa, l, pts))?;
+            eprintln!("PROBE before second move epoch {}", m.tracker.lock().unwrap().runs_after(0, 0).0);
             shift(m, 0.5)?;
             Ok(drawn)
         })
