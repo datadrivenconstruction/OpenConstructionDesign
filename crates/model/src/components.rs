@@ -1441,6 +1441,7 @@ impl Model {
 
     /// Several instances in one operation (one undo).
     pub fn add_components(&mut self, specs: &[CompSpec]) -> Result<Vec<i64>, Error> {
+        let _s = crate::perf::span("add.components");
         if specs.is_empty() {
             return invalid("no components");
         }

@@ -473,6 +473,7 @@ impl Model {
 
     /// Connections of a system (all when None).
     pub fn mep_port_links(&self, system: Option<i64>) -> Result<Vec<PortLink>, Error> {
+        let _s = crate::perf::span("follow.links");
         let mut st = self.db.prepare(
             "SELECT id,comp,connector,system,flow,stub FROM mep_port \
              WHERE ?1 IS NULL OR system=?1 ORDER BY comp, connector",
@@ -566,6 +567,7 @@ impl Model {
 
     /// Connections touched by run ends join the run's system.
     fn link_touching(&mut self, run: i64, system: i64) -> Result<(), Error> {
+        let _s = crate::perf::span("add.link_touching");
         let s = read_run(&self.db, run)?;
         let pts = s.pts();
         let ends = [pts[0], pts[pts.len() - 1]];

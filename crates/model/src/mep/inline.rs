@@ -181,6 +181,7 @@ struct Gap {
 impl Model {
     /// The ends of all runs, read once.
     pub(super) fn run_ends(&self) -> Result<Arc<RunEnds>, Error> {
+        let _s = crate::perf::span("follow.run_ends");
         if let Some(e) = self.run_kept()?.and_then(|k| k.ends.clone()) {
             if sampled() {
                 assert!(*e == self.read_run_ends()?, "stale run ends");
@@ -195,6 +196,7 @@ impl Model {
     }
 
     fn read_run_ends(&self) -> Result<RunEnds, Error> {
+        let _s = crate::perf::span("follow.run_ends_build");
         let mut out = vec![];
         for run in self.mep_runs(None)? {
             let Ok(s) = self.run_now(run) else { continue };
@@ -387,6 +389,7 @@ impl Model {
 
     /// Puts those of `comps` that lie on the axis of a run and belong in a line into that run.
     pub fn mep_seat_inline(&mut self, comps: &[i64]) -> Result<(), Error> {
+        let _s = crate::perf::span("seat.batch");
         if self.mep_runs(None)?.is_empty() {
             return Ok(());
         }
@@ -405,6 +408,7 @@ impl Model {
         plan: bool,
         system: Option<i64>,
     ) -> Result<Vec<String>, Error> {
+        let _s = crate::perf::span("seat.unit");
         if !self.any_ports(&[comp])? {
             return Ok(vec![]);
         }
@@ -437,6 +441,7 @@ impl Model {
     }
 
     fn find_seat(&self, comp: i64, plan: bool, system: Option<i64>) -> Result<Option<Seat>, Error> {
+        let _s = crate::perf::span("seat.find");
         let runs = self.mep_runs(system)?;
         let spec = self.component(comp)?;
         if runs.is_empty() || matches!(spec.host, CompHost::Wall(_)) {
@@ -521,6 +526,7 @@ impl Model {
     /// Turns the unit onto the run, cuts the run and joins both ends to it. True: the unit has
     /// a flow direction that could not be taken from the system.
     fn sit(&mut self, comp: i64, seat: &Seat) -> Result<bool, Error> {
+        let _s = crate::perf::span("seat.sit");
         let was_ok = self.net_builds(seat.system);
         let s = read_run(&self.db, seat.run)?;
         let pts = s.pts();

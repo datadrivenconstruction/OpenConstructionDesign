@@ -786,6 +786,7 @@ impl Model {
     }
 
     pub fn update_mep_run(&mut self, id: i64, s: &RunSpec) -> Result<(), Error> {
+        let _s = crate::perf::span("follow.update_run");
         let s = &dedup_points(s)?;
         let cur = read_run(&self.db, id).ok();
         check_edit(&self.db, s, cur.as_ref())?;
@@ -899,6 +900,7 @@ impl Model {
     }
 
     pub(crate) fn read_ports(&self, comp: Option<i64>) -> Result<Vec<WorldPort>, Error> {
+        let _s = crate::perf::span("follow.read_ports");
         let ids: Vec<i64> = {
             let mut st = self.db.prepare(
                 "SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype \
