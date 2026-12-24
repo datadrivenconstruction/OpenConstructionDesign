@@ -111,9 +111,14 @@ impl Taken {
             best = Some((length, b, from));
         }
         let (_, b, from) = best?;
+        self.keep(b, from, p);
+        Some((b, from))
+    }
+
+    /// Remembers a note that stands at `b` with its leader from `from` to `p`.
+    pub(super) fn keep(&mut self, b: Rect, from: [f64; 2], p: [f64; 2]) {
         self.notes.push(b);
         self.leaders.push([from, p]);
-        Some((b, from))
     }
 
     /// The first place from `x` on, going by `step`, where the box clears what is busy.

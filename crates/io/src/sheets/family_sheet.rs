@@ -474,7 +474,9 @@ fn callouts(pen: &mut Pen, taken: &mut Taken, view: Rect, cell: Rect, notes: &[(
             let (x, y) = (cell[0] + 2.0, top - size.1);
             top = y - 1.5;
             let from = [x + size.0, if underlined { y } else { y + size.1 / 2.0 }];
-            ([x, y, x + size.0, y + size.1], from)
+            let b = [x, y, x + size.0, y + size.1];
+            taken.keep(b, from, *p);
+            (b, from)
         });
         match note {
             Note::Text(s) => {

@@ -1884,7 +1884,7 @@ fn toolbar(
     };
     let sp = ui.spacing().item_spacing.x;
     let (name_w, paper_w) = (text_w(&name, &body), text_w(&paper, &body) + sp);
-    // what did not fit the sheet is seen before printing
+    // the warnings of the sheet are seen before printing
     let warn = (!c.warnings.is_empty()).then(|| {
         let n = c.warnings.len().to_string();
         msg(ru, "sheets.print.warn_count", &[("n", &n)])
@@ -3582,6 +3582,17 @@ pub(crate) fn build_demo(
     Ok((a, set_id, first_vp))
 }
 
+/// Glyphs snap to whole pixels at small sizes and a line grows past the room the sheet gave it:
+/// shrink it to the measured width.
+fn fit_text(text: &mut egui::epaint::TextShape, width: f32) {
+    let got = text.galley.size().x;
+    if width > 0.0 && got > width * 1.01 {
+        let scaling = width / got;
+        let translation = text.pos.to_vec2() * (1.0 - scaling);
+        text.transform(egui::emath::TSTransform { scaling, translation });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4275,17 +4286,6 @@ mod tests {
         }
         frame(vec![]);
         assert_eq!(cen(), fitted, "a double middle click did not fit the sheet");
-    }
-}
-
-/// Glyphs snap to whole pixels at small sizes and a line grows past the room the sheet gave it:
-/// shrink it to the measured width.
-fn fit_text(text: &mut egui::epaint::TextShape, width: f32) {
-    let got = text.galley.size().x;
-    if width > 0.0 && got > width * 1.01 {
-        let scaling = width / got;
-        let translation = text.pos.to_vec2() * (1.0 - scaling);
-        text.transform(egui::emath::TSTransform { scaling, translation });
     }
 }
 
