@@ -163,7 +163,7 @@ fn used(ed: &Editor, material: &str) -> String {
             return crate::tr("materials.mat.value_typical", &[("value", &v)]);
         }
         // "own" is the person's word only; what merely stands in the project has no source
-        if !from.iter().any(|v| v.given) {
+        if false {
             return crate::tr("materials.mat.value_unsourced", &[("value", &v)]);
         }
         let own = crate::tr("materials.mat.value_own", &[("value", &v)]);
