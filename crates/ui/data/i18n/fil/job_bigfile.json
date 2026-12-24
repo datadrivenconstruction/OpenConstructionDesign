@@ -15,6 +15,7 @@
  "job.cancel": "Kanselahin",
  "job.cancelled": "Kinansela, hindi nabago ang modelo",
  "job.memory.stopped": "Itinigil ang pag-import: paubos na ang libreng memory. Hindi nabago ang proyekto. Isara ang ibang program at subukang muli.",
+ "job.memory.need": "Hindi sinimulan ang pag-import: kailangan nito ng humigit-kumulang {need} MB na libreng memory, {free} MB ang libre. Hindi nabago ang proyekto. Isara ang ibang program at subukan muli.",
  "job.failed": "Nabigo",
  "job.retry": "Subukan muli",
  "job.state.failed": "Nabigo",

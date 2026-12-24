@@ -15,6 +15,7 @@
  "job.cancel": "Annulla",
  "job.cancelled": "Annullato, modello invariato",
  "job.memory.stopped": "Importazione interrotta: la memoria libera stava per esaurirsi. Il progetto è invariato. Chiudi altri programmi e riprova.",
+ "job.memory.need": "Importazione non avviata: servono circa {need} MB di memoria libera, ne sono liberi {free} MB. Il progetto non è cambiato. Chiudi altri programmi e riprova.",
  "job.failed": "Non riuscito",
  "job.retry": "Riprova",
  "job.state.failed": "Non riuscito",

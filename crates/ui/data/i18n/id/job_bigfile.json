@@ -15,6 +15,7 @@
  "job.cancel": "Batal",
  "job.cancelled": "Dibatalkan, model tidak berubah",
  "job.memory.stopped": "Impor dihentikan: memori bebas menipis. Proyek tidak berubah. Tutup program lain lalu coba lagi.",
+ "job.memory.need": "Impor tidak dimulai: diperlukan sekitar {need} MB memori bebas, tersedia {free} MB. Proyek tidak berubah. Tutup program lain lalu coba lagi.",
  "job.failed": "Gagal",
  "job.retry": "Coba lagi",
  "job.state.failed": "Gagal",

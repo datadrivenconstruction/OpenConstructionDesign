@@ -15,6 +15,7 @@
  "job.cancel": "Mégse",
  "job.cancelled": "Megszakítva, a modell nem változott",
  "job.memory.stopped": "Az importálás leállt: fogytán volt a szabad memória. A projekt nem változott. Zárjon be más programokat, majd próbálja újra.",
+ "job.memory.need": "Az importálás nem indult el: körülbelül {need} MB szabad memória kell, {free} MB szabad. A projekt nem változott. Zárjon be más programokat, és próbálja újra.",
  "job.failed": "Sikertelen",
  "job.retry": "Újrapróbálkozás",
  "job.state.failed": "Sikertelen",

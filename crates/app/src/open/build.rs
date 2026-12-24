@@ -726,8 +726,14 @@ fn failed(a: &mut EditorApp, detail: &str) {
 }
 
 /// The memory guard stopped the job: said in full, and it stays in the log of notices.
-fn starved(a: &mut EditorApp) {
-    let text = a.sh.cat.t("job.memory.stopped").to_string();
+pub(crate) fn starved(a: &mut EditorApp, ctl: &Progress) {
+    let text = match ctl.shortfall() {
+        Some((need, free)) => a.sh.cat.tf(
+            "job.memory.need",
+            &[("need", &need.to_string()), ("free", &free.to_string())],
+        ),
+        None => a.sh.cat.t("job.memory.stopped").to_string(),
+    };
     a.ed.status = Some(text.clone());
     a.sh.toasts.push(Level::Warning, text, None);
 }
@@ -744,7 +750,7 @@ pub fn finish(a: &mut EditorApp, t: Task) -> Option<Task> {
             };
             match r {
                 Poll::Running => return Some(Task::Build(b)),
-                Poll::Cancelled if b.job.ctl.out_of_memory() => starved(a),
+                Poll::Cancelled if b.job.ctl.out_of_memory() => starved(a, &b.job.ctl),
                 Poll::Cancelled => status(a, "job.cancelled"),
                 Poll::Failed(e) => failed(a, &e),
                 Poll::Done(built) => crate::project_ui::hand_built(a, built),

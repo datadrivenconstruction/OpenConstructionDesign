@@ -15,6 +15,7 @@
  "job.cancel": "Bekor qilish",
  "job.cancelled": "Bekor qilindi, model o'zgarmadi",
  "job.memory.stopped": "Import to'xtatildi: bo'sh xotira kamayib ketdi. Loyiha o'zgarmadi. Boshqa dasturlarni yopib, qayta urinib ko'ring.",
+ "job.memory.need": "Import boshlanmadi: taxminan {need} MB bo‘sh xotira kerak, {free} MB bo‘sh. Loyiha o‘zgarmadi. Boshqa dasturlarni yopib, qayta urinib ko‘ring.",
  "job.failed": "Xato",
  "job.retry": "Qayta urinish",
  "job.state.failed": "Xato",

@@ -15,6 +15,7 @@
  "job.cancel": "Annuler",
  "job.cancelled": "Annulé, modèle inchangé",
  "job.memory.stopped": "Importation arrêtée : la mémoire libre devenait insuffisante. Le projet est inchangé. Fermez d'autres programmes et réessayez.",
+ "job.memory.need": "Importation non démarrée : il faut environ {need} Mo de mémoire libre, {free} Mo sont libres. Le projet n'a pas été modifié. Fermez d'autres programmes et réessayez.",
  "job.failed": "Échec",
  "job.retry": "Réessayer",
  "job.state.failed": "Échec",

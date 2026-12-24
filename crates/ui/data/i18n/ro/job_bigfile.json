@@ -15,6 +15,7 @@
  "job.cancel": "Anulare",
  "job.cancelled": "Anulat, modelul nu s-a schimbat",
  "job.memory.stopped": "Import oprit: memoria liberă era pe terminate. Proiectul a rămas neschimbat. Închideți alte programe și încercați din nou.",
+ "job.memory.need": "Importul nu a pornit: are nevoie de circa {need} MB de memorie liberă, sunt liberi {free} MB. Proiectul nu s-a schimbat. Închideți alte programe și încercați din nou.",
  "job.failed": "Eșuat",
  "job.retry": "Reîncearcă",
  "job.state.failed": "Eșuat",

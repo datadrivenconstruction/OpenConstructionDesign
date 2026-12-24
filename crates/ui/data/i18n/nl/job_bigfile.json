@@ -15,6 +15,7 @@
  "job.cancel": "Annuleren",
  "job.cancelled": "Geannuleerd, model ongewijzigd",
  "job.memory.stopped": "Import gestopt: het vrije geheugen raakte op. Het project is niet gewijzigd. Sluit andere programma's en probeer het opnieuw.",
+ "job.memory.need": "Import niet gestart: er is ongeveer {need} MB vrij geheugen nodig, {free} MB is vrij. Het project is niet gewijzigd. Sluit andere programma's en probeer het opnieuw.",
  "job.failed": "Mislukt",
  "job.retry": "Opnieuw proberen",
  "job.state.failed": "Mislukt",

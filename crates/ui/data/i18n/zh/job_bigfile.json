@@ -15,6 +15,7 @@
  "job.cancel": "取消",
  "job.cancelled": "已取消，模型未更改",
  "job.memory.stopped": "导入已停止：可用内存不足。项目未作任何更改。请关闭其他程序后重试。",
+ "job.memory.need": "导入未开始：约需 {need} MB 可用内存，当前可用 {free} MB。项目未更改。请关闭其他程序后重试。",
  "job.failed": "失败",
  "job.retry": "重试",
  "job.state.failed": "失败",
