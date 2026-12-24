@@ -3,7 +3,7 @@
 //! `ddc check <file> [--fail-on error|warning|never]`: the model checks of the editor, with an
 //! exit code a build script can act on.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ddc_model::checks::{run_with_build, CheckScope, Severity};
 use ddc_model::Model;
@@ -14,10 +14,12 @@ use crate::{guarded, load, progress, EXIT_FAILED, EXIT_OK, EXIT_PARTIAL};
 pub const CHECK_SCHEMA: &str = "ddc-cli-check/1";
 
 pub const USAGE: &str = "\
-ddc check <file> [--fail-on error|warning|never] [--motion] [--json] [--quiet]
+ddc check <file> [--fail-on error|warning|never] [--motion] [--pictures] [--json] [--quiet]
     Run the model checks. Exit 0 when no finding reaches the --fail-on level (default error),
     1 when one does, 2 when the file cannot be opened. --motion follows doors and other
     jointed parts over their travel; without it they are listed as not checked.
+    --pictures also draws 3D and every plan into a temporary folder and lists them: rules do not
+    see everything, so look before calling a model right.
 ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +53,7 @@ pub struct CheckArgs {
     pub file: PathBuf,
     pub fail_on: FailOn,
     pub motion: bool,
+    pub pictures: bool,
 }
 
 fn name(s: Severity) -> &'static str {
@@ -109,6 +112,19 @@ fn motion_lines(parts: &[(String, &'static str)]) -> String {
     s
 }
 
+pub(crate) fn look(project: &Path) -> (Vec<PathBuf>, Vec<String>) {
+    #[cfg(feature = "ai")]
+    {
+        let name = project.file_stem().unwrap_or_default().to_string_lossy();
+        crate::render::all_views(project, &crate::render::look_dir(&name)).unwrap_or_else(|e| (vec![], vec![e]))
+    }
+    #[cfg(not(feature = "ai"))]
+    {
+        let _ = project;
+        (vec![], vec!["this build cannot draw pictures".into()])
+    }
+}
+
 pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
     progress(quiet, &format!("checking {}", a.file.display()));
     let found = guarded(|| {
@@ -147,6 +163,11 @@ pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
             "schema": CHECK_SCHEMA, "file": a.file.to_string_lossy(), "exit": code,
             "counts": {"error": errors, "warning": warnings, "info": infos}, "findings": list,
         });
+        if a.pictures {
+            let (made, not_drawn) = look(&a.file);
+            j["pictures"] = made.iter().map(|p| json!(p.to_string_lossy())).collect();
+            j["not_drawn"] = not_drawn.into();
+        }
         if !motion.is_empty() {
             j["motion_not_checked"] = motion.iter().map(|(part, reason)| json!({"part": part, "reason": reason})).collect();
         }
@@ -163,6 +184,16 @@ pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
         s += &format!("movement blocked: {part} reaches {reaches}, meets {}\n", meets.join(", "));
     }
     s += &motion_lines(&motion);
+    if a.pictures {
+        let (made, not_drawn) = look(&a.file);
+        s += "open these pictures and look:\n";
+        for p in &made {
+            s += &format!("  {}\n", p.display());
+        }
+        for e in &not_drawn {
+            s += &format!("not drawn: {e}\n");
+        }
+    }
     (s, code)
 }
 

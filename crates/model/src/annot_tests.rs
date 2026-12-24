@@ -419,3 +419,19 @@ fn auto_dimension_of_a_frame_only_level_chains_the_grid() {
     assert_eq!(ids.len(), 3 + 1 + 1, "three bays, the span, one bay across");
     assert_eq!(values(&m, lv), vec![(1, 6.0), (1, 6.0), (1, 6.0), (1, 6.0), (2, 18.0)]);
 }
+
+#[test]
+fn a_partition_door_is_dimensioned_beside_the_facades() {
+    let (mut m, lv) = room_6x4(&[("concrete", 0.2)]);
+    let wt: i64 = m.sql().query_row("SELECT MIN(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+    let part = m
+        .add_wall(&WallSpec { a: (3.0, 0.2), b: (3.0, 3.8), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .unwrap();
+    let door = m.add_opening(part, &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
+    m.auto_dimension(lv).unwrap();
+    assert!(!m.dimension_loose_openings(lv).unwrap().is_empty());
+    let held = m.dims(lv).unwrap().iter().any(|d| d.spec.refs.iter().any(|r| matches!(r, DimRef::OpeningEdge { opening, .. } if *opening == door)));
+    assert!(held);
+    // nothing is left, so nothing is added again
+    assert!(m.dimension_loose_openings(lv).unwrap().is_empty());
+}

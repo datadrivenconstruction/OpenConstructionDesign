@@ -1006,6 +1006,40 @@ impl Model {
     }
 }
 
+impl Model {
+    /// Opening chains for the walls of `level` whose openings no dimension refers to: the chains
+    /// round the facades leave partitions out, and stored dimensions replace the drawn-in ones.
+    pub fn dimension_loose_openings(&mut self, level: i64) -> Result<Vec<i64>, Error> {
+        let held: BTreeSet<i64> = self
+            .dims(level)?
+            .iter()
+            .flat_map(|d| d.spec.refs.iter())
+            .filter_map(|r| match r {
+                DimRef::OpeningEdge { opening, .. } => Some(*opening),
+                _ => None,
+            })
+            .collect();
+        let loose: Vec<(i64, i64)> = {
+            let mut st = self.db.prepare(
+                "SELECT o.id, o.wall FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 ORDER BY o.wall, o.id",
+            )?;
+            let v = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let mut walls: Vec<i64> = loose.into_iter().filter(|o| !held.contains(&o.0)).map(|o| o.1).collect();
+        walls.dedup();
+        let mut specs = wall_specs(&self.db, level, &walls)?;
+        specs.retain(|s| s.refs.iter().any(|r| matches!(r, DimRef::OpeningEdge { .. })));
+        if specs.is_empty() {
+            return Ok(vec![]);
+        }
+        self.op("dim_auto_walls", |db| {
+            let (ids, inv) = replace_linear(db, level, &specs)?;
+            Ok((ids, level, inv))
+        })
+    }
+}
+
 /// New manual dimensions replacing identical old ones.
 pub(super) fn replace_linear(
     db: &Connection,

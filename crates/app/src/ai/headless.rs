@@ -669,8 +669,37 @@ fn apply_and_save(
     compiled: crate::ai::plan::CompiledPlan,
     out: &Path,
 ) -> Result<(), String> {
+    apply_guarded(ed, run, compiled, false, out)
+}
+
+/// `apply_and_save` that, when `guard`ed, saves nothing of a mass deletion.
+fn apply_guarded(
+    ed: &mut Editor,
+    run: &crate::ai::session::pure_exec::PureRun,
+    compiled: crate::ai::plan::CompiledPlan,
+    guard: bool,
+    out: &Path,
+) -> Result<(), String> {
     let titles = run.titles().join("; ");
-    crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    let was = if guard { Some(before_apply(ed)?) } else { None };
+    let head = ed.model.change_head();
+    if let Err(e) = crate::ai::exec::apply(ed, &compiled) {
+        if let Some(was) = &was {
+            let _ = std::fs::remove_file(was);
+        }
+        return Err(format!("apply: {e:?}"));
+    }
+    let gone = was.map(|was| {
+        let found = mass_gone(&was, head, &ed.model, &compiled);
+        let _ = std::fs::remove_file(&was);
+        found
+    });
+    if let Some(d) = gone.transpose()?.flatten() {
+        return Err(format!(
+            "this deletes {} of {} elements, which a person has to confirm in the editor: take the deletion back with drop_item",
+            d.n, d.of
+        ));
+    }
     store_placed(ed, &run.placed())?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
@@ -685,6 +714,34 @@ fn apply_and_save(
     };
     crate::ai::session::audit_write(&ed.model, &e);
     ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
+}
+
+/// The project as it is now, in a temporary file the deletions are counted against.
+fn before_apply(ed: &Editor) -> Result<std::path::PathBuf, String> {
+    static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let was = ddc_model::temp_dir().join(format!("ddc_was_{}_{n}.ddc", ddc_model::process_id()));
+    let _ = std::fs::remove_file(&was);
+    ed.model.snapshot_to(&was).map_err(|e| format!("snapshot: {e}"))?;
+    Ok(was)
+}
+
+/// The mass deletion of the applied plan, counted as the card counts it. Surviving row ids say
+/// nothing: a new row may take the id of a deleted one.
+fn mass_gone(
+    was: &Path,
+    head: u64,
+    after: &ddc_model::Model,
+    plan: &crate::ai::plan::CompiledPlan,
+) -> Result<Option<crate::ai::validate::MassDelete>, String> {
+    use crate::ai::plan::{group_diff, split_reused};
+    let reused = plan.steps.iter().flat_map(crate::ai::exec::created_keys).collect();
+    let mut tally = crate::ai::validate::Tally::default();
+    let touched = after.changes_since(head);
+    after
+        .diff_pages(was, &touched, 1000, &mut |raw| tally.add(&split_reused(group_diff(&raw), &reused)))
+        .map_err(|e| format!("the deletions could not be counted, nothing is saved: {e}"))?;
+    Ok(crate::ai::validate::mass_delete_of(after, &tally))
 }
 
 /// An answer that offered a file, said as it is without a window.
@@ -734,6 +791,16 @@ impl LiveProject {
     /// The queue applied to a copy of the project, saved to `out` through a temporary file.
     /// The session goes on: it can be called again.
     pub fn save_copy(&self, out: &Path) -> Result<(), String> {
+        self.save(out, false)
+    }
+
+    /// `save_copy` where no person can be asked: a mass deletion, which the editor's card holds
+    /// for a click, is refused.
+    pub fn save_unconfirmed(&self, out: &Path) -> Result<(), String> {
+        self.save(out, true)
+    }
+
+    fn save(&self, out: &Path, guard: bool) -> Result<(), String> {
         static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let run = self.run.as_ref().ok_or("the project session is closed")?;
         if self.ed.model.plan_stale(run.compiled().base_head) {
@@ -753,7 +820,7 @@ impl LiveProject {
                 // the copy counts its changes afresh: the plan is of its content, by another count
                 let mut compiled = run.compiled();
                 compiled.base_head = ed.model.change_head();
-                apply_and_save(&mut ed, run, compiled, out)
+                apply_guarded(&mut ed, run, compiled, guard, out)
             });
         let _ = std::fs::remove_file(&copy);
         done
