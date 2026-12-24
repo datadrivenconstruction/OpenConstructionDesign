@@ -393,3 +393,17 @@ fn a_curved_wall_is_compared_along_its_arc() {
     // a bulge of 0.5 over a 6 m chord: radius 3.75, the middle 1.5 m off the chord
     assert!(walls[0].iter().any(|l| l.a.1.abs() > 1.3), "the chords follow the arc");
 }
+
+#[test]
+fn a_render_over_the_underlay_shows_the_drafted_picture_before_apply() {
+    let (picture, reading) = drawn_house();
+    let (mut r, _) = drafted(picture, json!({"plan": reading}));
+    r.core_mut().images = true;
+    r.core_mut().allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut shown = |underlay: bool| {
+        let o = r.call("render_plan", &json!({"underlay": underlay}));
+        assert!(!o.is_error, "{}", o.text);
+        o.images[0].bytes.to_vec()
+    };
+    assert!(shown(true) != shown(false), "the picture shows under the walls");
+}
