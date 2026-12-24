@@ -283,3 +283,37 @@ fn sharing_stays_on_past_the_draw_limit() {
     assert!(one_chunks <= apart_chunks, "{one_chunks} chunks against {apart_chunks}");
     assert!(one * 3 < apart, "{one} B against {apart} B");
 }
+
+/// Without threads (the browser) the frames that build ask for the next one; a loaded model asks
+/// for none, so an idle view stays idle.
+#[test]
+fn a_loaded_model_asks_for_no_more_frames() {
+    let Some(rig) = device() else { return };
+    let mut c = Chunks::default();
+    c.cfg.sync_tris = 0;
+    c.sync(&rig.device, &row());
+    c.workers = Some(crate::chunk_build::Workers::inline());
+    let eye = Vec3::new(-10., 0.5, 0.5);
+    let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1) * Mat4::look_at_rh(eye, Vec3::splat(0.5), Vec3::Z);
+    let frame = |c: &mut Chunks| {
+        c.cull(vp, (1000, 1000), eye, None);
+        c.pump(&rig.device, &rig.queue);
+    };
+    let wakes = || crate::perf::WAKES.with(std::cell::Cell::get);
+    let before = wakes();
+    frame(&mut c);
+    assert!(c.busy.is_some(), "the next frame's budget is measured from this one");
+    for _ in 0..20 {
+        frame(&mut c);
+    }
+    assert!(c.busy.is_none(), "nothing is measured across an idle view");
+    assert!(wakes() > before, "a build asks for the frame that takes it");
+    assert!(c.list.iter().all(|x| x.gpu.is_some()), "every piece is on the GPU");
+    let idle = wakes();
+    for _ in 0..5 {
+        frame(&mut c);
+    }
+    assert_eq!(wakes(), idle, "a loaded model asks for no frame");
+    let st = c.frame_stats();
+    assert!(!st.polling && st.pending == 0, "polling {}, pending {}", st.polling, st.pending);
+}

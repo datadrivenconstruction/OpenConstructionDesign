@@ -92,12 +92,11 @@ fn info_verify_fails_on_a_network_that_cannot_be_built() {
     let p = project("verify_network");
     let mut m = Model::open(p.to_str().unwrap()).unwrap();
     let lv: i64 = m.sql().query_row("SELECT id FROM level WHERE name='L0'", [], |r| r.get(0)).unwrap();
-    let s = m.add_mep_system("CW", ddc_model::SystemKind::ColdWater).unwrap();
-    let steel = ddc_geom::mep::PipeMaterial::Steel;
+    let s = m.add_mep_system("CW", ddc_model::SystemKind::SupplyAir).unwrap();
+    let duct = ddc_geom::mep::Section::new(ddc_geom::mep::Domain::Duct, ddc_geom::mep::Shape::Rect { w: 0.4, h: 0.25 });
     let mut ids = vec![];
-    for end in [(0.0, 0.0, 4.0), (4.0, 0.0, 2.5)] {
-        let spec = ddc_model::RunSpec::pipe(s, lv, steel, 50, vec![(0.0, 0.0, 2.5), end]).unwrap();
-        ids.push(m.add_mep_run(&spec).unwrap());
+    for pts in [vec![(0.0, 0.0, 4.5), (0.0, 0.0, 2.7)], vec![(0.0, 0.0, 2.7), (4.0, 0.0, 2.7)]] {
+        ids.push(m.add_mep_run(&ddc_model::RunSpec::new(s, lv, duct, pts)).unwrap());
     }
     // as an import may leave it: the second run turns back on itself
     let back = format!("UPDATE mep_run SET points='0.0 0.0 2.5;4.0 0.0 2.5;2.0 0.0 2.5' WHERE id={}", ids[1]);

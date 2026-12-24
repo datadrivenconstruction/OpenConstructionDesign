@@ -165,11 +165,28 @@ pub fn empty_state(
 ) -> bool {
     let s = th.sem();
     let mut clicked = false;
-    let top = empty_top_pad(
-        ui.available_height(),
-        empty_content_h(icon.is_some(), !hint.is_empty(), action.is_some()),
-    );
+    // under other rows of a low panel the button leads, or it ends up below the fold;
+    // the room left is measured from the top of the content, so scrolling does not reorder
+    let w = layout::EMPTY_W.min(ui.available_width());
+    let tall = |t: &str, role| ui.painter().layout(t.to_owned(), th.font(role), s.text_primary, w).size().y;
+    let mut need = space::XL + tall(title, Role::BodyStrong) + space::MD + 28.0;
+    if icon.is_some() {
+        need += icon_size::XL + space::SM;
+    }
+    if !hint.is_empty() {
+        need += space::XS + tall(hint, Role::Body);
+    }
+    let first = action.is_some() && ui.clip_rect().height() - (ui.cursor().top() - ui.min_rect().top()) < need;
+    let top = if first {
+        space::MD
+    } else {
+        empty_top_pad(ui.available_height(), empty_content_h(icon.is_some(), !hint.is_empty(), action.is_some()))
+    };
     centered_pad_top(ui, top, space::XL, |ui| {
+        if let (true, Some(a)) = (first, action) {
+            clicked = Button::primary(a).show(ui, th).clicked();
+            ui.add_space(space::MD);
+        }
         if let Some((cache, name)) = icon {
             // an illustration: the large direction (duotone), ink plus the accent surface
             let (r, _) = ui.allocate_exact_size(Vec2::splat(icon_size::XL), Sense::hover());
@@ -181,7 +198,7 @@ pub fn empty_state(
             ui.add_space(space::XS);
             super::text::state_label(ui, hint, th.font(Role::Body), s.text_secondary);
         }
-        if let Some(a) = action {
+        if let (false, Some(a)) = (first, action) {
             ui.add_space(space::MD);
             clicked = Button::primary(a).show(ui, th).clicked();
         }

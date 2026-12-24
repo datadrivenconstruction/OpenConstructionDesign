@@ -8,7 +8,6 @@ use crate::units::{
     edit_length, parse_edit_length, parse_edit_length_lang, DecimalMark,
     InputError, Units,
 };
-use ddc_ui::widgets::field::NumberFormat;
 use egui::{self, Color32, CornerRadius, RichText, Stroke};
 
 pub mod autosave;
@@ -1414,7 +1413,7 @@ pub fn len_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f6
 /// [`len_field`] `w` points wide.
 #[allow(clippy::too_many_arguments)]
 fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
-    let mark = DecimalMark::for_ru(ru);
+    let mark = crate::units::flag_mark(ru);
     let buf_id = id.with("buf");
     let stored = ui.data(|d| d.get_temp::<String>(buf_id));
     let shown = len_text(*v, u, mark);
@@ -1516,7 +1515,7 @@ fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut 
     match kind {
             NumKind::Len(u) => len_field_w(ui, th, salt, v, u, lo, hi, ru, label_id, k, w),
             NumKind::Plain { decimals, step } => {
-                let nf = if ru { NumberFormat::RU } else { NumberFormat::EN };
+                let nf = crate::units::flag_format(ru);
                 let err = crate::tr_lang(ru, "number_input.bad_number", &[]);
                 ddc_ui::widgets::NumberField::new(salt, v, nf)
                     .labelled_by(label_id, k)
@@ -1535,6 +1534,7 @@ fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ddc_ui::widgets::field::NumberFormat;
 
     /// Audit 6: in a tall panel the hint gets its own strip under the scrolling body, so it
     /// never lies over a row; a low panel drops it and gives the rows all the room.
@@ -1711,6 +1711,8 @@ mod tests {
             .unwrap()
             .keys()
             .filter(|k| k.matches('.').count() == 1 && !k.ends_with("_tip"))
+            // the panel's note is a sentence under the rows, never a key cell: it has its own check
+            .filter(|k| *k != "render_pro.tip")
             .cloned()
             .collect();
         assert!(keys.iter().any(|k| k == "render_pro.vertical"));
@@ -1731,8 +1733,72 @@ mod tests {
                     let long = t.split_whitespace().any(|word| key_natural_w(ui, word) > w);
                     let room = if long { w + GAP + WIDGET_W } else { w };
                     assert!(!elided && r.width() <= room + 0.5, "{}: {t} cut at {room}", lang.code());
+                    let whole = t.split_whitespace().flat_map(unbroken).all(|piece| key_natural_w(ui, &piece) <= w + GAP + WIDGET_W);
+                    assert!(whole, "{}: {t} breaks inside a word", lang.code());
                 }
             });
+        }
+    }
+
+    /// What egui's line breaking keeps together in one word: all of it, except beside Chinese
+    /// characters and kana, where a line may end unless the next sign may not start one.
+    fn unbroken(word: &str) -> Vec<String> {
+        let cjk = |c: char| matches!(c, '\u{4E00}'..='\u{9FFF}' | '\u{3400}'..='\u{4DBF}' | '\u{2B740}'..='\u{2B81F}' | '\u{3040}'..='\u{30FF}');
+        let not_first = |c: char| ")]｝〕〉》」』】〙〗〟'\"｠»ヽヾーァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゕゖㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ々〻‐゠–〜?!‼⁇⁈⁉・、:;,。.".contains(c);
+        let mut out = vec![String::new()];
+        let mut chars = word.chars().peekable();
+        while let Some(c) = chars.next() {
+            out.last_mut().unwrap().push(c);
+            let Some(&next) = chars.peek() else { break };
+            let after = cjk(c) && !not_first(next);
+            let before = !cjk(c) && c != '-' && !c.is_ascii_punctuation() && cjk(next);
+            if after || before {
+                out.push(String::new());
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn unbroken_pieces_follow_the_line_breaking_of_egui() {
+        assert_eq!(unbroken("Autoexposure"), ["Autoexposure"]);
+        assert_eq!(unbroken("自動露出"), ["自", "動", "露", "出"]);
+        assert_eq!(unbroken("シャドー"), ["シャ", "ドー"]);
+        assert_eq!(unbroken("EV値"), ["EV", "値"]);
+    }
+
+    /// The note under the render settings is a sentence: in every language it wraps inside the
+    /// compact panel and is never elided.
+    #[test]
+    fn the_render_settings_note_wraps_whole_in_every_language() {
+        fn find(s: &egui::Shape, text: &str, out: &mut Vec<std::sync::Arc<egui::Galley>>) {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => out.push(t.galley.clone()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| find(s, text, out)),
+                _ => {}
+            }
+        }
+        let width = crate::shell::fold::PROPS_COMPACT_W - 2.0 * ddc_ui::theme::space::MD;
+        for &lang in ddc_ui::i18n::Lang::ALL {
+            let tip = crate::tr_locale(lang.code(), "render_pro.tip", &[]);
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut found = vec![];
+            crate::with_test_locale(lang, || {
+                for _ in 0..3 {
+                    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 4000.0));
+                    let out = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            ui.allocate_ui(egui::vec2(width, 3900.0), |ui| crate::render_panel::panel(ui, &mut ed, ddc_model::ViewKey::ThreeD));
+                        });
+                    });
+                    found.clear();
+                    out.shapes.iter().for_each(|c| find(&c.shape, &tip, &mut found));
+                }
+            });
+            let note = found.first().unwrap_or_else(|| panic!("{}: the note is not drawn: {tip}", lang.code()));
+            assert!(!note.elided && note.rows.len() > 1 && note.size().x <= width + 0.5, "{}: {} rows, {} of {width} wide, elided {}: {tip}", lang.code(), note.rows.len(), note.size().x, note.elided);
         }
     }
 

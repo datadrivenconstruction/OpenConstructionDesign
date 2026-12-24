@@ -10,6 +10,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 pub const REQUIRE_GPU: &str = "DDC_REQUIRE_GPU";
 /// Set where the reference pictures are checked out: a missing one fails.
 pub const REQUIRE_GOLDEN: &str = "DDC_GOLDEN_REQUIRE";
+/// Set to `1` where the Khronos validation layer is installed: a test that needs it fails without.
+pub const REQUIRE_VALIDATION: &str = "DDC_REQUIRE_VALIDATION";
 
 static SKIPS: AtomicUsize = AtomicUsize::new(0);
 
@@ -28,6 +30,13 @@ fn is_set(var: &str) -> bool {
 #[track_caller]
 pub fn gpu_skipped(why: &str) {
     skip("no GPU", why, REQUIRE_GPU, is_set(REQUIRE_GPU));
+}
+
+/// The Vulkan validation layer did not load, so nothing was validated.
+#[track_caller]
+pub fn validation_skipped(why: &str) {
+    let required = std::env::var_os(REQUIRE_VALIDATION).is_some_and(|v| v == "1");
+    skip("no validation layer", why, REQUIRE_VALIDATION, required);
 }
 
 /// The picture has no reference file to be compared with.
