@@ -161,6 +161,7 @@
 "help_sample.supply_s1": "dc2dda29",
 "hint.mirror.pick": "8e945f2e",
 "hint.mirror.second": "db12796f",
+"job.memory.need": "e1ac4cbb",
 "job.memory.stopped": "58826bea",
 "level_props.level.storey": "53c2d531",
 "level_props.level.storey_bad": "534f970d",

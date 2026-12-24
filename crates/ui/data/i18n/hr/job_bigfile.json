@@ -15,6 +15,7 @@
  "job.cancel": "Odustani",
  "job.cancelled": "Otkazano, model nepromijenjen",
  "job.memory.stopped": "Uvoz je zaustavljen: slobodne memorije bilo je premalo. Projekt je nepromijenjen. Zatvorite druge programe i pokušajte ponovno.",
+ "job.memory.need": "Uvoz nije pokrenut: potrebno je oko {need} MB slobodne memorije, slobodno je {free} MB. Projekt nije promijenjen. Zatvorite druge programe i pokušajte ponovno.",
  "job.failed": "Neuspjelo",
  "job.retry": "Pokušaj ponovno",
  "job.state.failed": "Neuspjelo",

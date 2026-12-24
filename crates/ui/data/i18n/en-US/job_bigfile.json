@@ -15,6 +15,7 @@
  "job.cancel": "Cancel",
  "job.cancelled": "Cancelled, model unchanged",
  "job.memory.stopped": "Import stopped: free memory ran low. The project is unchanged. Close other programs and try again.",
+ "job.memory.need": "Import not started: it needs about {need} MB of free memory, {free} MB is free. The project is unchanged. Close other programs and try again.",
  "job.failed": "Failed",
  "job.retry": "Retry",
  "job.state.failed": "Failed",

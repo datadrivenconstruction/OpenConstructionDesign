@@ -61,6 +61,29 @@ fn unzip_to_temp(path: &Path) -> Result<TempIfc, ImportError> {
 /// [`super::plan_bytes`]: damaged references become report warnings. Stages: read 0–45 %,
 /// plan 45–90 %.
 pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    let size = ddc_model::fs::metadata(path).map_err(io)?.len();
+    if !crate::mem_guard::admit(ctl, crate::mem_guard::ifc_need(size, is_zip_file(path)?)) {
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
+    }
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
+    read_and_plan(path, ctl).map_err(|e| why(ctl, e))
+}
+
+/// A stop of the memory guard reads as such, not as a cancel.
+fn why(ctl: &Progress, e: ImportError) -> ImportError {
+    match ctl.shortfall() {
+        Some((need, free)) => ImportError::Io(format!(
+            "the import needs about {need} MB of free memory, {free} MB is free; the project is unchanged"
+        )),
+        None if ctl.out_of_memory() => ImportError::Io(
+            "import stopped: free memory ran low; the project is unchanged".into(),
+        ),
+        None => e,
+    }
+}
+
+fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    let before = ddc_model::source::file::stat_of(path).ok();
     ctl.phase("job.stage.read", 0.0, 0.45);
     let tmp = if is_zip_file(path)? {
         Some(unzip_to_temp(path)?)
@@ -105,6 +128,11 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
+    // edited while it was read: a hash no file has (an empty one would be adopted), so the
+    // watcher sees the file as changed
+    if let Some(f) = pl.file.as_mut().filter(|f| Some(f.stamp.stat) != before) {
+        f.stamp.hash = format!("moved:{}:{}", f.stamp.stat.mtime, path.display());
+    }
     crate::ifc::laps::mark("hash");
     Ok(pl)
 }
@@ -140,11 +168,13 @@ pub fn commit_plan_ctl(
     pl: &Plan,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    let r = commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl));
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
     if ctl.is_cancelled() {
-        return Err(ImportError::Io(CANCELLED.into()));
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    r
+    // a stop that comes after the commit must not report an unchanged project
+    commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl))
+        .map_err(|e| why(ctl, e))
 }
 
 fn commit_policy_ctl(
@@ -202,16 +232,22 @@ pub fn import_ifc_path_ctl(
     path: &Path,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
-    if ctl.is_cancelled() {
-        return Err(ImportError::Io(CANCELLED.into()));
-    }
+    import_path_with(model, path, ddc_model::source::Policy::default(), ctl)
+}
+
+pub(super) fn import_path_with(
+    model: &mut Model,
+    path: &Path,
+    policy: ddc_model::source::Policy,
+    ctl: &Arc<Progress>,
+) -> Result<ImportReport, ImportError> {
     let pl = plan_file(path, ctl)?;
     ctl.phase("job.stage.commit", 0.9, 1.0);
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
     if ctl.is_cancelled() {
-        return Err(ImportError::Io(CANCELLED.into()));
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    let rep = commit_plan_ctl(model, &pl, ctl)?;
+    let rep = commit_policy_ctl(model, &pl, policy, Some(ctl)).map_err(|e| why(ctl, e))?;
     ctl.finish();
     Ok(rep)
 }
@@ -427,6 +463,35 @@ mod tests {
         let ctl = Progress::new();
         import_ifc_path_ctl(&mut m, &file, &ctl).unwrap();
         assert!(!ctl.out_of_memory() && count(&m, "mesh") > before);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn every_path_import_is_refused_without_the_memory_and_changes_nothing() {
+        let file = mesh_file(5, "refused");
+        let mut m = Model::open(":memory:").unwrap();
+        let before = count(&m, "mesh");
+        // the entry the command line, the assistant, links and re-imports go through
+        let r = crate::mem_guard::with_floor(u64::MAX, || {
+            crate::ifc::import_ifc_path(&mut m, &file)
+        });
+        let e = r.expect_err("the import went through").to_string();
+        assert!(e.contains("MB of free memory") && e.contains("MB is free"), "{e}");
+        assert_eq!(count(&m, "mesh"), before);
+        crate::ifc::import_ifc_path(&mut m, &file).unwrap();
+        assert!(count(&m, "mesh") > before);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_callers_cancel_switch_stops_the_import() {
+        let file = mesh_file(5, "switched");
+        let mut m = Model::open(":memory:").unwrap();
+        let off = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let ctl = Progress::watching(off);
+        assert!(import_ifc_path_ctl(&mut m, &file, &ctl).is_err());
+        assert_eq!(count(&m, "mesh"), 0);
+        assert!(!ctl.out_of_memory());
         let _ = std::fs::remove_file(&file);
     }
 

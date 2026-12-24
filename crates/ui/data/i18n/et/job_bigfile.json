@@ -15,6 +15,7 @@
  "job.cancel": "Tühista",
  "job.cancelled": "Tühistatud, mudel muutmata",
  "job.memory.stopped": "Import peatati: vaba mälu sai otsa. Projekt on muutmata. Sulgege teised programmid ja proovige uuesti.",
+ "job.memory.need": "Importimist ei alustatud: vaja on umbes {need} MB vaba mälu, vaba on {free} MB. Projekt on muutmata. Sulgege teised programmid ja proovige uuesti.",
  "job.failed": "Ebaõnnestus",
  "job.retry": "Proovi uuesti",
  "job.state.failed": "Ebaõnnestus",

@@ -5033,11 +5033,15 @@ pub fn import_ifc_file_with(
     path: &Path,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
-    let stat = ddc_model::source::file::stat_of(path).ok();
-    let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
-    let mut pl = plan_bytes(&b)?;
-    pl.file = IfcFile::from_bytes(path, &b, stat);
-    import_plan(model, pl, policy)
+    // streamed and under the memory guard; the browser holds the whole file either way
+    if cfg!(target_arch = "wasm32") {
+        let stat = ddc_model::source::file::stat_of(path).ok();
+        let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
+        let mut pl = plan_bytes(&b)?;
+        pl.file = IfcFile::from_bytes(path, &b, stat);
+        return import_plan(model, pl, policy);
+    }
+    super::big::import_path_with(model, path, policy, &crate::job::Progress::new())
 }
 
 /// `.ifc` or `.ifczip` (first `.ifc` entry of the archive) into the model, one undo step.

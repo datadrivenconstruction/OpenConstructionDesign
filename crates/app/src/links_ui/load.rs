@@ -209,7 +209,8 @@ fn import(
     let mut m = Model::open(":memory:").map_err(failed)?;
     match format {
         "ifc" => {
-            ddc_io::ifc::import_ifc_file(&mut m, path).map_err(failed)?;
+            let ctl = crate::jobs::Progress::watching(cancel.clone());
+            ddc_io::ifc::import_ifc_path_ctl(&mut m, path, &ctl).map_err(failed)?;
         }
         "rvt" => {
             let Some((dir, trust)) = module else {

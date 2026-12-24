@@ -15,6 +15,7 @@
  "job.cancel": "Avbryt",
  "job.cancelled": "Avbrutt, modellen er uendret",
  "job.memory.stopped": "Importen ble stoppet: ledig minne var i ferd med å ta slutt. Prosjektet er uendret. Lukk andre programmer og prøv igjen.",
+ "job.memory.need": "Importen ble ikke startet: den trenger ca. {need} MB ledig minne, {free} MB er ledig. Prosjektet er uendret. Lukk andre programmer og prøv igjen.",
  "job.failed": "Mislyktes",
  "job.retry": "Prøv igjen",
  "job.state.failed": "Mislyktes",

@@ -15,6 +15,7 @@
  "job.cancel": "Cancelar",
  "job.cancelled": "Cancelado, el modelo no ha cambiado",
  "job.memory.stopped": "Importación detenida: quedaba poca memoria libre. El proyecto no cambió. Cierre otros programas e inténtelo de nuevo.",
+ "job.memory.need": "La importación no se inició: necesita unos {need} MB de memoria libre y hay {free} MB. El proyecto no ha cambiado. Cierre otros programas y vuelva a intentarlo.",
  "job.failed": "Error",
  "job.retry": "Reintentar",
  "job.state.failed": "Error",

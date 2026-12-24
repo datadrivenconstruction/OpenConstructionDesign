@@ -15,6 +15,7 @@
  "job.cancel": "Anuluj",
  "job.cancelled": "Anulowano, model bez zmian",
  "job.memory.stopped": "Import zatrzymany: kończyła się wolna pamięć. Projekt pozostał bez zmian. Zamknij inne programy i spróbuj ponownie.",
+ "job.memory.need": "Nie rozpoczęto importu: potrzeba około {need} MB wolnej pamięci, wolne jest {free} MB. Projekt nie został zmieniony. Zamknij inne programy i spróbuj ponownie.",
  "job.failed": "Niepowodzenie",
  "job.retry": "Ponów",
  "job.state.failed": "Niepowodzenie",

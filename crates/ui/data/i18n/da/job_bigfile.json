@@ -15,6 +15,7 @@
  "job.cancel": "Annuller",
  "job.cancelled": "Annulleret, model uændret",
  "job.memory.stopped": "Importen blev stoppet: den ledige hukommelse var ved at løbe tør. Projektet er uændret. Luk andre programmer, og prøv igen.",
+ "job.memory.need": "Importen blev ikke startet: den kræver ca. {need} MB ledig hukommelse, {free} MB er ledig. Projektet er uændret. Luk andre programmer, og prøv igen.",
  "job.failed": "Mislykkedes",
  "job.retry": "Forsøg igen",
  "job.state.failed": "Mislykkedes",

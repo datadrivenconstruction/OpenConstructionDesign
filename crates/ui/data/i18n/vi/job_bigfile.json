@@ -15,6 +15,7 @@
  "job.cancel": "Hủy",
  "job.cancelled": "Đã hủy, mô hình không đổi",
  "job.memory.stopped": "Đã dừng nhập: bộ nhớ trống sắp hết. Dự án không thay đổi. Hãy đóng các chương trình khác rồi thử lại.",
+ "job.memory.need": "Chưa bắt đầu nhập: cần khoảng {need} MB bộ nhớ trống, hiện còn {free} MB. Dự án không thay đổi. Hãy đóng các chương trình khác rồi thử lại.",
  "job.failed": "Thất bại",
  "job.retry": "Thử lại",
  "job.state.failed": "Thất bại",

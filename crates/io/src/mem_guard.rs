@@ -35,6 +35,51 @@ pub fn default_floor(total: u64) -> u64 {
     (total / 20).clamp(384 * MIB, 1536 * MIB)
 }
 
+/// Free memory a job on this thread must leave, in place of [`default_floor`] (tests).
+pub fn with_floor<T>(bytes: u64, f: impl FnOnce() -> T) -> T {
+    let before = FLOOR.with(|c| c.replace(bytes));
+    let r = f();
+    FLOOR.with(|c| c.set(before));
+    r
+}
+
+thread_local! {
+    static FLOOR: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn floor_of(ctl: &Progress, total: u64) -> u64 {
+    match ctl.memory_floor() {
+        0 => match FLOOR.with(std::cell::Cell::get) {
+            0 => default_floor(total),
+            f => f,
+        },
+        f => f,
+    }
+}
+
+/// What an IFC import of `file` bytes needs on top of the running program (measured peaks
+/// stay below this); a zipped file is taken as six times its size.
+pub fn ifc_need(file: u64, zipped: bool) -> u64 {
+    let text = if zipped { file.saturating_mul(6) } else { file };
+    text.saturating_mul(3).saturating_add(256 * MIB)
+}
+
+/// Before a job starts: refuses it on `ctl` when `need` bytes and the floor do not fit into
+/// free memory. False = refused.
+pub fn admit(ctl: &Progress, need: u64) -> bool {
+    admit_with(ctl, need, probe())
+}
+
+fn admit_with(ctl: &Progress, need: u64, seen: Option<(u64, u64)>) -> bool {
+    let Some((free, total)) = seen else { return true };
+    let wanted = need.saturating_add(floor_of(ctl, total));
+    if free >= wanted {
+        return true;
+    }
+    ctl.refuse_memory(wanted.div_ceil(MIB), free / MIB);
+    false
+}
+
 /// Watches until dropped.
 pub struct MemoryGuard {
     stop: Arc<AtomicBool>,
@@ -59,10 +104,7 @@ impl MemoryGuard {
             return guard;
         }
         let Some((free, total)) = probe() else { return guard };
-        let floor = match ctl.memory_floor() {
-            0 => default_floor(total),
-            f => f,
-        };
+        let floor = floor_of(ctl, total);
         if free < floor {
             ctl.run_out_of_memory();
             return guard;
@@ -133,6 +175,17 @@ mod tests {
         let ctl = Progress::new();
         ctl.set_memory_floor(500);
         let _g = MemoryGuard::watch_with(&ctl, || Some((499, 2000)));
+        assert!(ctl.out_of_memory() && ctl.is_cancelled());
+    }
+
+    #[test]
+    fn a_job_that_does_not_fit_is_refused_with_both_figures() {
+        let ctl = Progress::new();
+        ctl.set_memory_floor(100 * MIB);
+        assert!(admit_with(&ctl, 50 * MIB, Some((150 * MIB, 1000 * MIB))));
+        assert!(!ctl.is_cancelled());
+        assert!(!admit_with(&ctl, 51 * MIB, Some((150 * MIB, 1000 * MIB))));
+        assert_eq!(ctl.shortfall(), Some((151, 150)));
         assert!(ctl.out_of_memory() && ctl.is_cancelled());
     }
 
