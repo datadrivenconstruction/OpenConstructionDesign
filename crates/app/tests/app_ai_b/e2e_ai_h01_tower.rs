@@ -117,10 +117,31 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     let mut s = start(&mut ed, cfg(p.clone()));
     let view = view_of(&ed);
     s.send_turn(&mut ed, brief.clone(), view, Mode::Propose).unwrap();
-    assert!(s.wait_idle(&mut ed, LONG), "the turn did not finish");
+    // probe: the wall-clock time of every tool call, written past the output capture
+    let t0 = std::time::Instant::now();
+    let (mut begun, mut events) = (t0, vec![]);
+    loop {
+        let idle = s.wait_idle(&mut ed, Duration::from_millis(50));
+        for e in s.drain_events() {
+            if let UiEvent::Tool { name, ok, .. } = &e {
+                match ok {
+                    None => begun = std::time::Instant::now(),
+                    Some(ok) => {
+                        let line = format!("PROBE {file} {name} ok={ok} {:.1} s\n", begun.elapsed().as_secs_f64());
+                        let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+                    }
+                }
+            }
+            events.push(e);
+        }
+        if idle {
+            break;
+        }
+        assert!(t0.elapsed() < LONG, "the turn did not finish");
+    }
     let mut answer = String::new();
     let mut refused = vec![];
-    for e in s.drain_events() {
+    for e in events {
         match e {
             UiEvent::Text(x) => answer.push_str(&x),
             UiEvent::Tool { name, ok: Some(false), err, .. } => refused.push((name, err)),
