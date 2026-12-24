@@ -7,7 +7,7 @@ use super::{with, PanelUi};
 use crate::ai::edit_scope;
 use crate::ai::session::with_session;
 use crate::editor::Sel;
-use crate::EditorApp;
+use crate::shell::EditorApp;
 use ddc_ai::Mode;
 use ddc_model::ElKey;
 use ddc_ui::theme::space;
