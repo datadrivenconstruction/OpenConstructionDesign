@@ -496,7 +496,7 @@ impl Viewport {
             let l = u.light_dir;
             let view = crate::still::View {
                 cam: self.camera.clone(),
-                cut: ddc_render::pathtrace::Cut::of(&u),
+                cut: ddc_render::pathtrace::Cut::of(&u).with_ground(scene, &u),
                 to_sun: (u.tone[1] < 0.5).then(|| -ddc_render::glam::Vec3::new(l[0], l[1], l[2])),
                 ev: self.settings.ev as f32,
                 size: (px.x as u32, px.y as u32),

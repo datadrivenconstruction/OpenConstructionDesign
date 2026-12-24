@@ -322,6 +322,13 @@ impl PtScene {
         if b.tris.len() > max {
             return Err(BuildError::TooBig { tris: b.tris.len() });
         }
+        // after the limit and past the cut: the ground is no part of the model
+        if let Some((z, [x, y], h)) = b.cut.take().and_then(|c| c.ground) {
+            let positions = vec![[x - h, y - h, z], [x + h, y - h, z], [x + h, y + h, z], [x - h, y + h, z]];
+            let ground = SceneMesh { element: 0, tag: TAG_SOIL, positions, triangles: vec![[0, 1, 2], [0, 2, 3]] };
+            b.max = 0;
+            b.add(&ground, Mat4::IDENTITY, 0);
+        }
         Ok(b.finish())
     }
 
@@ -436,7 +443,12 @@ pub struct Cut {
     planes: Vec<(Vec3, f32)>,
     cats: [[f32; 4]; 4],
     fills_hidden: bool,
+    /// The open ground of the view: height, centre and half side of its square.
+    ground: Option<(f32, [f32; 2], f32)>,
 }
+
+/// Soil of the open ground: what the sky shows below the horizon, as sRGB in a colour tag.
+const TAG_SOIL: u32 = 0x4000_0000 | 149 << 16 | 144 << 8 | 137;
 
 impl Cut {
     pub fn of(u: &crate::FrameUniforms) -> Cut {
@@ -454,7 +466,18 @@ impl Cut {
         if n != Vec3::ZERO {
             planes.push((n, u.cut_plane[3] + 1e-4));
         }
-        Cut { planes, cats: u.cats, fills_hidden: u.style[2] > 0.5 }
+        Cut { planes, cats: u.cats, fills_hidden: u.style[2] > 0.5, ground: None }
+    }
+
+    /// With the ground the view draws under the model (`Renderer::prepare`): it takes the shadows.
+    pub fn with_ground(mut self, scene: &Scene, u: &crate::FrameUniforms) -> Cut {
+        if u.quality() != crate::Quality::Off {
+            let grade = scene.grade();
+            let site = !u.is_cut() && u.eye[2] > grade;
+            let z = if site { grade } else { scene.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
+            self.ground = Some((z, [u.eye[0], u.eye[1]], (u.eye[3] * 6.0).max(60.0)));
+        }
+        self
     }
 
     fn hides(&self, tag: u32) -> bool {
@@ -899,6 +922,22 @@ mod tests {
             out.extend(walls.iter().map(|(a, b)| quad([a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z], tag)));
         }
         out
+    }
+
+    #[test]
+    fn the_still_stands_on_the_ground_of_the_view() {
+        let scene = tiny_model();
+        let cam = crate::OrbitCamera::default();
+        let u = crate::FrameUniforms::new(&cam, 1.0, None);
+        let cut = Cut::of(&u).with_ground(&scene, &u);
+        let below = |s: &PtScene| s.closest(Vec3::new(20.0, 20.0, 5.0), -Vec3::Z, f32::INFINITY).map(|h| 5.0 - h.0);
+        let z = below(&PtScene::build_cut(&scene, Some(cut.clone())).unwrap()).expect("ground");
+        let grade = scene.grade().min(scene.bounds.map_or(0.0, |b| b.min.z));
+        assert!(z < scene.grade() && z > grade - 0.1, "ground at {z}");
+        assert_eq!(below(&PtScene::build_cut(&scene, Some(Cut::of(&u))).unwrap()), None);
+        // the ground does not count against the limit of the model
+        let n = PtScene::build_cut(&scene, Some(Cut::of(&u))).unwrap().tris.len();
+        assert_eq!(PtScene::build_limited(&scene, Some(cut), n).unwrap().tris.len(), n + 2);
     }
 
     pub(super) fn tiny_model() -> Scene {
