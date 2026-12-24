@@ -808,10 +808,11 @@ impl Model {
         take_kept()
     }
 
-    /// After an undo that put old figures back: nothing is computed till the next step.
-    fn kept_old(&mut self) {
+    /// After an undo down to step `seq` that put old figures back: nothing is computed till the
+    /// next step.
+    fn kept_old(&mut self, seq: i64) {
         let opened = Some(self.change_head());
-        self.regen = crate::regen::Index::old_at(opened);
+        self.regen = self.regen.old_again(opened, seq);
         self.adopt_struct();
     }
 
@@ -839,7 +840,7 @@ impl Model {
         if crate::old_figures::replaced_old(&inv) {
             crate::regen::set_stamp(&tx, 0)?;
             tx.commit()?;
-            self.kept_old();
+            self.kept_old(seq);
             return Ok(());
         }
         if self.regen.has_old() {
@@ -880,7 +881,7 @@ impl Model {
         let mut n = 0;
         // `restored`: a step brought old figures back; `dirty`: one older than that computed
         let (mut restored, mut dirty) = (false, false);
-        let mut held_after = None;
+        let (mut held_after, mut last) = (None, seq);
         loop {
             let top = tx.query_row(
                 "SELECT seq, inv, kind FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
@@ -897,6 +898,7 @@ impl Model {
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
+            last = s;
             if crate::old_figures::replaced_old(&inv) {
                 (restored, dirty) = (true, false);
                 held_after = crate::old_figures::held_after(&inv);
@@ -913,7 +915,7 @@ impl Model {
             crate::regen::set_stamp(&tx, 0)?;
             tx.commit()?;
             if restored {
-                self.kept_old();
+                self.kept_old(last);
             } else {
                 self.adopt_struct();
             }

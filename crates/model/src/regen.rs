@@ -306,6 +306,10 @@ pub(crate) struct Index {
     pub(crate) owed: bool,
     /// The change number the model was opened at: its derived tables are as its file has them.
     opened: Option<u64>,
+    /// The last journal step the file had when it was opened.
+    opened_seq: i64,
+    /// An undo put old figures back since: the rows need not be those the worker reads.
+    rebased: bool,
     /// The derived tables are what this version computes ([`sealed`], or a full recompute).
     trusted: bool,
     /// `trusted` is being checked on a copy; till then the tables count as right.
@@ -347,6 +351,17 @@ impl Index {
 
     pub(crate) fn old_at(opened: Option<u64>) -> Index {
         Index { stale: true, opened, ..Index::default() }
+    }
+
+    /// After an undo down to step `seq` that put old figures back. A check still running stays
+    /// right only while every undone step is newer than the opened file.
+    pub(crate) fn old_again(&self, opened: Option<u64>, seq: i64) -> Index {
+        Index {
+            checking: self.checking && seq > self.opened_seq,
+            opened_seq: self.opened_seq,
+            rebased: true,
+            ..Index::old_at(opened)
+        }
     }
 
     /// Forgotten after a failure or a rollback; whose figures the file has is not.
@@ -1209,6 +1224,7 @@ impl crate::Model {
             return Ok(());
         }
         self.regen.opened = Some(self.change_head());
+        self.regen.opened_seq = self.db.query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0))?;
         self.regen.trusted = is_sealed(&self.db)?;
         // a newer file is only named: its figures are not called old
         self.regen.stale = !self.regen.trusted
@@ -1238,6 +1254,8 @@ impl crate::Model {
                 held_after: was.held_after,
                 owed: was.owed,
                 opened: was.opened,
+                opened_seq: was.opened_seq,
+                rebased: was.rebased,
                 trusted: was.trusted,
                 checking: was.checking,
                 stale: was.stale,
@@ -1304,7 +1322,7 @@ impl crate::Model {
     /// it is of the rows as opened.
     pub fn adopt_warm(&mut self, warm: Warm) {
         let Some(opened) = self.regen.opened else { return };
-        if self.regen.head.is_some() || !self.regen.checking {
+        if self.regen.head.is_some() || !self.regen.checking || self.regen.rebased {
             return;
         }
         if !crate::changes::dirty(&self.tracker, opened).is_some_and(|r| r.keys().all(|t| unread(t))) {
@@ -1317,6 +1335,7 @@ impl crate::Model {
             held_after: was.held_after,
             owed: was.owed,
             opened: was.opened,
+            opened_seq: was.opened_seq,
             trusted: was.trusted,
             checking: was.checking,
             stale: was.stale,

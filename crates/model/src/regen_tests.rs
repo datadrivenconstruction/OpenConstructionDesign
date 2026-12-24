@@ -1158,6 +1158,36 @@ fn undo_of_an_edit_made_while_old_figures_are_checked_brings_them_back() {
 }
 
 #[test]
+fn the_answer_of_the_check_still_counts_after_an_undo_during_it() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    m.derived_checking();
+    let mut warm = None;
+    m.worker_copy().unwrap().derived_current(&mut || true, &mut |i| warm = Some(i)).unwrap();
+    m.set_wall_axis(w, (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.set_wall_axis(w, (0.0, 0.0), (7.0, 0.0)).unwrap();
+    m.undo().unwrap();
+    assert!(m.old_figures() && m.derived_awaits());
+    m.adopt_warm(warm.unwrap());
+    assert!(m.derived_unknown(), "the wall is not where the worker's index has it");
+    m.derived_checked(true);
+    assert!(!m.derived_unknown() && !m.old_figures());
+}
+
+#[test]
+fn the_answer_of_the_check_does_not_cover_figures_from_before_the_file() {
+    let (bytes, _) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    m.recalculate().unwrap();
+    m.sql().execute_batch("PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    m.derived_checking();
+    m.undo().unwrap();
+    m.derived_checked(true);
+    assert!(m.old_figures(), "the worker compared other figures than these");
+}
+
+#[test]
 fn undo_of_a_note_on_old_figures_computes_nothing() {
     let (bytes, w) = old_project();
     let mut m = Model::from_bytes(&bytes).unwrap();
