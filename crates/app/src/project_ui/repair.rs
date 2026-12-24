@@ -127,7 +127,9 @@ pub(super) fn lines(c: &Catalog, affected: &[Affected], opened: bool) -> Vec<Str
     if opened && of(true).next().is_some() {
         v.push(c.t("project.repair.saved_file"));
     }
-    v.push(c.t("project.repair.unchecked"));
+    if !affected.is_empty() {
+        v.push(c.t("project.repair.unchecked"));
+    }
     if of(false).next().is_some() {
         let l = list(c, of(false).map(|a| (a.table.as_str(), a.id)));
         v.push(c.tf("project.repair.manual", &[("list", l.as_str())]));
@@ -292,6 +294,7 @@ mod tests {
             text.contains("Wall #1") && text.contains("original file is not changed"),
             "{text}"
         );
+        assert!(text.contains(&c.t("project.repair.unchecked")), "{text}");
         assert_eq!(copy_name(&c, &file), "a (repaired).ddc");
         std::fs::write(d.join("a (repaired).ddc"), b"x").unwrap();
         assert_eq!(copy_name(&c, &file), "a (repaired) (2).ddc");
