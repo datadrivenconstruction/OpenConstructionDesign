@@ -5,7 +5,7 @@
 
 use super::fmt;
 use ddc_geom::V2;
-use ddc_model::{HandSite, Model, Swing, COMPASS};
+use ddc_model::{HandSite, Model, Swing, HAND_SIDES};
 use serde_json::{json, Value as J};
 
 /// A side counts as named when the wall (or its normal) points at least this much that way.
@@ -34,7 +34,7 @@ impl Hand {
         };
         let hinge = word("hinge")?.map(|s| s.to_lowercase());
         if let Some(h) = &hinge {
-            if !COMPASS.contains(&h.as_str()) && h != "start" && h != "end" {
+            if !HAND_SIDES.contains(&h.as_str()) && h != "start" && h != "end" {
                 return Err(format!("hinge is north, south, east or west (the jamb that side of the opening), or start or end of the wall, not {}", fmt::text(h)));
             }
         }
@@ -112,7 +112,7 @@ pub fn swing_of(m: &Model, site: &Site, id: i64, hand: &Hand, now: Swing) -> Res
     let room = |sign: f64| site.geo.beside(&f, sign).and_then(|id| site.rooms.get(&id));
     let (l, r) = (room(1.0), room(-1.0));
     let sides = || format!("{} or {}", site.geo.side_of(f.left()), site.geo.side_of(f.left() * -1.0));
-    if COMPASS.contains(&word.as_str()) {
+    if HAND_SIDES.contains(&word.as_str()) {
         s.side = !site.toward(f.left(), &word, "opens_into")?;
     } else if word == "outside" {
         s.side = match (l, r) {
