@@ -16,6 +16,8 @@ use crate::{LimitKind, Measure, ParamOut, PartOut};
 
 /// Smallest part a realistic model holds, metres.
 pub(crate) const MIN_PART: f64 = 0.005;
+/// A part that says its material may be as short as the sheet it is cut from (gasket, shim).
+const MIN_SHEET: f64 = 0.0005;
 const LOG_LINES: usize = 200;
 const LOG_CHARS: usize = 500;
 
@@ -193,9 +195,10 @@ impl Builder {
     ) -> Result<usize, String> {
         check_name(name)?;
         let len = f.length();
-        if !(len >= MIN_PART) {
+        let floor = if material.is_some() { MIN_SHEET } else { MIN_PART };
+        if !(len >= floor) {
             return Err(format!(
-                "part `{name}` is {:.1} mm long; parts shorter than 5 mm are not built",
+                "part `{name}` is {:.1} mm long; parts shorter than 5 mm are not built without a material (0.5 mm with one)",
                 len * 1000.0
             ));
         }
