@@ -357,6 +357,10 @@ fn n4(x: f64) -> String {
 pub const OUTSIDE: &str = "This is not the largest stress of the part and no proof against \
     yield: the distance follows the size of the mesh, another one gives another value.";
 
+/// For a peak at a sharp edge that is not clearly endless.
+pub const EDGE_PEAK: &str =
+    "Caution: the peak lies on a sharp edge; a finer mesh may still raise it.";
+
 /// What the ranges are, for every output.
 pub fn range_note() -> String {
     format!(
@@ -466,6 +470,9 @@ impl Answer {
         } else {
             o.push(format!("Largest equivalent stress: {}", words(&r.stress, 1e-6, " MPa")));
             o.push(format!("Yield stress over that stress: {}", words(&r.safety, 1.0, "")));
+            if r.edge_peak {
+                o.push(EDGE_PEAK.into());
+            }
         }
         o.push(range_note());
         let edge: Vec<String> =
@@ -553,6 +560,8 @@ impl Answer {
             "yield_over_stress": safety,
             "zone_without_result_m": r.blind,
             "peak_without_finite_value": r.endless_peak,
+            "peak_on_sharp_edge": r.edge_peak,
+            "peak_note": r.edge_peak.then_some(EDGE_PEAK),
             "finest_mesh_left_out": r.cut_short,
             "load_n": r.balance.force, "support_n": r.balance.reaction,
             "support_off": r.balance.off,

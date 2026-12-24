@@ -428,6 +428,7 @@ fn an_even_stress_along_a_clamp_is_no_endless_peak() {
     let r = study(&t, &mut Ctl::default()).expect("an answer");
     let edge: Vec<f64> = r.levels.iter().map(|l| l.edge_stress.expect("a rim").0).collect();
     assert!(!r.endless_peak, "{edge:?} against {:?}", r.stress);
+    assert_eq!(r.edge_peak, edge[2] > r.stress.value, "never silent: {edge:?}");
 }
 
 /// Slender beam theory: 0.0966 mm, 16.67 MPa at the clamp, 1.728 times the deflection at 1.2

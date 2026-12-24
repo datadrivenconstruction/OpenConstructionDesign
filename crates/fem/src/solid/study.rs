@@ -19,6 +19,16 @@ pub const REFINE: f64 = 0.7;
 const CAUTION: f64 = 1.25;
 /// Factor on both error estimates of one mesh. Largest true error over estimate in the cases of
 /// `verify.rs` with an exact solution: 1.50 for the energy, 1.28 for the stress at its peak.
+///
+/// Open for an engineer to check before any release:
+/// - this factor: fitted to a skew block, a twisted round bar and a tube, no bound for all shapes;
+/// - [`GROWTH`]: a clamped beam grows by 7 to 13 %, a smooth case by none; a weaker endless stress
+///   stays below it and only gets a word of caution ([`Report::edge_peak`]);
+/// - [`Report::blind`], the distance from sharp edges: the first mesh size, at most a tenth of the
+///   diagonal of the part; the stress outside depends on it;
+/// - cases covered: those three, a hollow ball (the rule for the movement was chosen on it) and a
+///   thick plate on gliding sides (nothing was chosen on it). Not covered against an exact range:
+///   notches and fillets, thin walls, Poisson's ratio near 0.5, meshes coarser than in the tests.
 pub const WIDEN: f64 = 1.6;
 /// Growth from the first to the last mesh above which a peak at a sharp edge is no noise.
 const GROWTH: f64 = 1.05;
@@ -92,6 +102,8 @@ pub struct Report {
     pub safety: Range,
     /// The largest stress of all lies at a line where it has no finite value.
     pub endless_peak: bool,
+    /// The largest stress lies at such a line, but by too little to tell it from noise of the mesh.
+    pub edge_peak: bool,
     /// Distance from those lines within which no stress is stated.
     pub blind: f64,
     /// A finer mesh was left out: it would need more memory than allowed.
@@ -284,12 +296,13 @@ fn one(
     Ok(Solved { level, mesh: m, u: a.u, s: f.s, balance })
 }
 
-/// The peak at the sharp edges is above the largest stress away from them: by more than the range
-/// of that one, or growing with finer meshes.
-fn endless_peak(levels: &[Level], hi: f64) -> bool {
+/// Whether the peak lies at the sharp edges, and whether it is clearly endless: above the range of
+/// the largest stress away from them, or growing with finer meshes.
+fn edge_peaks(levels: &[Level], hi: f64) -> (bool, bool) {
     let edge: Vec<f64> = levels.iter().map(|l| l.edge_stress.map_or(0.0, |e| e.0)).collect();
-    let (Some(&first), Some(&last)) = (edge.first(), edge.last()) else { return false };
-    levels.last().is_some_and(|l| last > l.stress) && (last > hi || last > GROWTH * first)
+    let (Some(&first), Some(&last)) = (edge.first(), edge.last()) else { return (false, false) };
+    let above = levels.last().is_some_and(|l| last > l.stress);
+    (above, above && (last > hi || last > GROWTH * first))
 }
 
 pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
@@ -347,8 +360,10 @@ pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
         hi: ratio(stress.lo),
         settled: stress.settled,
     };
+    let (above, endless_peak) = edge_peaks(&levels, stress.hi);
     Ok(Report {
-        endless_peak: endless_peak(&levels, stress.hi),
+        endless_peak,
+        edge_peak: above && !endless_peak,
         levels,
         deflection,
         stress,

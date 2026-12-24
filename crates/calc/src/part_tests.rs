@@ -98,6 +98,14 @@ fn a_largest_stress_with_a_finite_value_has_its_range() {
     assert!(!text.contains("NO FINITE VALUE"));
     assert!(j["stress_pa"]["low"].is_number() && j["yield_over_stress"]["high"].is_number());
     assert!(!r.picture().contains("no finite value"));
+    assert!(!text.contains(EDGE_PEAK) && !r.picture().contains(EDGE_PEAK));
+    assert!(j["peak_on_sharp_edge"] == false && j["peak_note"].is_null());
+    // a weak peak at an edge keeps the range and gets a word of caution
+    r.report.edge_peak = true;
+    let (text, j) = (r.text(), r.to_json());
+    assert_eq!(text.matches("(between").count(), 3, "{text}");
+    assert!(text.contains(EDGE_PEAK) && r.picture().contains(EDGE_PEAK));
+    assert!(j["peak_on_sharp_edge"] == true && j["peak_note"] == EDGE_PEAK);
 }
 
 #[test]
