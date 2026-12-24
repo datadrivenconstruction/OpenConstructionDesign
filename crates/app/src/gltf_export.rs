@@ -112,14 +112,9 @@ impl Mats {
 }
 
 /// Like [`material`], but a plain body whose element has a material row takes that row's values.
-/// Glass bodies and MEP system colours keep their own. `paint` is the set colour of the layer
-/// the faces wear, which may be another material than the element's row.
-fn material_of(g: &mut Gltf, cat: &str, tag: u32, paint: Option<[u8; 3]>, row: Option<(&str, &ddc_model::material_look::Resolved)>) -> usize {
+/// Glass bodies and MEP system colours keep their own.
+fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model::material_look::Resolved)>) -> usize {
     let t = base_tag(tag);
-    let other = |c: &[u8; 3]| row.is_none_or(|(_, r)| r.rgb != u32::from_be_bytes([0, c[0], c[1], c[2]]));
-    if let Some(c) = paint.filter(|c| !is_translucent(t) && other(c)) {
-        return material(g, cat, tag_rgb(c, false));
-    }
     let Some((name, r)) = row.filter(|_| !is_translucent(t) && t & TAG_RGB == 0) else {
         return material(g, cat, tag);
     };
@@ -278,9 +273,8 @@ fn comp_extras(o: &mut Value, r: &ddc_model::CompRecord) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn add(g: &mut Gltf, m: &Model, mats: &Mats, o: &Owner, tag: u32, paint: Option<[u8; 3]>, pos: &[[f32; 3]], tris: &[[u32; 3]]) {
-    let mat = material_of(g, o.cat, tag, paint, mats.row(o.at));
+fn add(g: &mut Gltf, m: &Model, mats: &Mats, o: &Owner, tag: u32, pos: &[[f32; 3]], tris: &[[u32; 3]]) {
+    let mat = material_of(g, o.cat, tag, mats.row(o.at));
     g.add_part(&o.node_name(), mat, pos, tris, o.extras(m));
 }
 
@@ -529,7 +523,6 @@ impl Steps {
         ed.level = id;
         ed.reload().map_err(err)?;
         let dz = ed.elevation as f32;
-        let texl = crate::mat_tex::layers(ed);
         let (scene, problems) = ed.scene_report();
         self.issues.extend(problems);
         for m in &scene.meshes {
@@ -563,7 +556,6 @@ impl Steps {
                 mats,
                 &o,
                 tag,
-                texl.paint_on(tag),
                 &lift(&m.positions, dz),
                 &m.triangles,
             );
@@ -583,8 +575,7 @@ impl Steps {
                 continue;
             }
             let pos: Vec<[f32; 3]> = p.pos.iter().map(|v| [v.x, v.y, v.z + dz]).collect();
-            let paint = at.and_then(|(t, id)| texl.outer_paint(t, id, p.tag));
-            add(g, &ed.model, mats, &o, p.tag, paint, &pos, &p.tris);
+            add(g, &ed.model, mats, &o, p.tag, &pos, &p.tris);
         }
         if let Some(n) = self.on_level.get(&id) {
             self.done += n;
@@ -615,7 +606,7 @@ impl Steps {
         if left_out(shown, ed, &o) {
             continue;
         }
-        add(&mut g, m, mats, &o, p.tag, None, &p.pos, &p.tris);
+        add(&mut g, m, mats, &o, p.tag, &p.pos, &p.tris);
     }
 
     let mut bodies = vec![];
@@ -630,7 +621,7 @@ impl Steps {
         if left_out(shown, ed, &o) {
             continue;
         }
-        add(&mut g, m, mats, &o, b.tag, None, &b.positions, &b.triangles);
+        add(&mut g, m, mats, &o, b.tag, &b.positions, &b.triangles);
     }
 
     let topo = m.toposolids().map_err(err)?;
@@ -652,7 +643,7 @@ impl Steps {
         if left_out(shown, ed, &o) {
             continue;
         }
-        add(&mut g, m, mats, &o, b.tag, None, &lift(&b.positions, dz), &b.triangles);
+        add(&mut g, m, mats, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
     }
 
     let info = m.mep_run_info().map_err(err)?;
@@ -673,7 +664,6 @@ impl Steps {
             mats,
             &o,
             tag_rgb(ri.color, shell),
-            None,
             &mesh_positions(&b.mesh),
             &b.mesh.triangles,
         );
