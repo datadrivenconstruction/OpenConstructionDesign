@@ -948,6 +948,7 @@ pub fn mass_issues(m: &Model, diff: &[ElemDiff], allow_large: bool) -> Vec<PlanI
 
 /// [`mass_issues`] over a plan read page by page.
 pub fn mass_issues_of(m: &Model, t: &Tally, allow_large: bool) -> Vec<PlanIssue> {
+    eprintln!("PROBE mass (deleted, created) {:?}", t.per);
     match mass_delete_of(m, t) {
         Some(d) if d.wipe => vec![issue(
             IssueLevel::Block,

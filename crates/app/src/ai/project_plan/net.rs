@@ -408,6 +408,10 @@ pub(super) fn sync(
             over.push((j, rel, now));
         }
     }
+    eprintln!(
+        "PROBE net {what}: planned {} kept {} stored-left {} matchable {} paired {} made {}",
+        build.runs.len(), kept.len(), left.len(), old.len(), paired.len(), made.len()
+    );
     gone.extend(left.into_iter().enumerate().filter(|(i, _)| !paired.contains(i)).map(|x| x.1));
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| (order(&g.1.table), g.0));
