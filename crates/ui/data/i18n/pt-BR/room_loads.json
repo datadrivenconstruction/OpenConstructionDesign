@@ -1,3 +1,19 @@
 {
- "cmd.mep.room_loads.desc": "Abre a janela em que a carga de aquecimento e de resfriamento de cada ambiente é calculada a partir de paredes, janelas, cobertura, piso, ar e pessoas. Nada é calculado nem gravado até você pressionar “Calcular cargas dos ambientes”."
+ "api.cmd.room_loads": "Calcula a carga de aquecimento e de resfriamento de cada ambiente e a grava nos ambientes",
+ "cmd.mep.room_loads": "Cargas dos ambientes",
+ "cmd.mep.room_loads.desc": "Abre a janela em que a carga de aquecimento e de resfriamento de cada ambiente é calculada a partir de paredes, janelas, cobertura, piso, ar e pessoas. Nada é calculado nem gravado até você pressionar “Calcular cargas dos ambientes”.",
+ "room_loads.run": "Calcular cargas dos ambientes",
+ "room_loads.run_tip": "Aquecimento e resfriamento de cada ambiente a partir da geometria do modelo e destes valores de projeto; uma etapa de desfazer",
+ "room_loads.intro": "As cargas são calculadas a partir das paredes, janelas e orientação reais de cada ambiente e gravadas nos ambientes, para que as tabelas e etiquetas possam mostrá-las.",
+ "room_loads.summary": "Ambientes: {n}. Aquecimento {heat} kW, resfriamento {cool} kW.",
+ "room_loads.locked": "Ambientes bloqueados, mantidos sem alteração: {n}.",
+ "room_loads.stale": "O modelo mudou desde esta execução. Calcule novamente para obter os valores atuais.",
+ "room_loads.basis_temps": "Inverno {hout} externo, {hin} interno. Verão {cout} externo, {cin} interno.",
+ "room_loads.col.room": "Ambiente",
+ "room_loads.col.cooling": "Resfriamento, W",
+ "room_loads.unheated": "Não aquecido",
+ "room_loads.more": "Mais {n} ambientes estão na tabela de ambientes.",
+ "room_loads.err.climate": "As temperaturas externas de projeto não são conhecidas. Escolha o país ou uma estação meteorológica em Valores de projeto, ou informe-as lá.",
+ "room_loads.err.no_rooms": "Não há nenhum ambiente fechado para calcular. Coloque os ambientes primeiro.",
+ "room_loads.param.cooling": "Carga de resfriamento"
 }
