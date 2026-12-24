@@ -73,7 +73,7 @@ class Tree:
         s = np.linspace(0, 1, len(pts))
         rad = r * (1 - s) ** 0.85 + 0.003
         rad[:4] *= (1.5, 1.22, 1.09, 1.03)
-        self.wood.append(tube(pts, rad, sides=11))
+        self.wood.append(tube(pts, rad, sides=28))
         if self.bark_marks:
             self.bark(pts, rad)
         first = self.base * self.h
@@ -207,11 +207,34 @@ def grass(seed=9, blades=360, height=0.85, radius=0.22):
     return out
 
 
+def tuft(seed=21, blades=420, height=0.42, radius=0.2):
+    """A low mound of fine leaves to fill between the tall grasses."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for k in range(blades):
+        a = rng.uniform(0, 6.3)
+        r = radius * np.sqrt(rng.uniform()) * 0.8
+        d = unit(v(np.cos(a + rng.normal(0, 0.5)), np.sin(a + rng.normal(0, 0.5)), 0))
+        p0 = v(np.cos(a) * r, np.sin(a) * r, 0)
+        h, lean = height * rng.uniform(0.5, 1.0), rng.uniform(0.35, 1.0)
+        s = np.linspace(0, 1, 6)
+        pts = [p0 + d * h * lean * t ** 1.6 + UP * h * (1.25 * t - 0.75 * lean * t ** 2.4) for t in s]
+        side = np.cross(d, UP)
+        wide = rng.uniform(0.0025, 0.0042) * (1 - s ** 2) + 0.0003
+        V = np.array([pts[i] + side * wide[i] * j for i in range(6) for j in (-1, 1)])
+        F = np.array([t for i in range(5) for t in ([2*i, 2*i+1, 2*i+3], [2*i, 2*i+3, 2*i+2])])
+        out.append(('blade' if rng.uniform() < 0.6 else 'blade light', V, F))
+    return out
+
+
 PLANTS = dict(birch_a=birch_a, birch_b=birch_b, maple_c=maple_c, hedge=hedge, grass=grass,
-              birch_a_front=lambda: birch_a(True), maple_c_front=lambda: maple_c(True))
+              birch_a_front=lambda: birch_a(True), maple_c_front=lambda: maple_c(True),
+              grass_low=lambda: grass(31, 420, 0.6, 0.2), tuft=tuft)
 COLOUR = {'bark': 'd9d4c9', 'marks': '4b443d', 'Foliage': '647f3c', 'Foliage light': '8c9f4e',
           'leaf': '5e7a36', 'leaf light': '8aa04a', 'straw': 'b3a47a', 'blade': '747f48', 'blade light': '9c9a62'}
 PALETTE = dict(birch_a=COLOUR, birch_b=dict(COLOUR, Foliage='5b7838'),
                maple_c=dict(COLOUR, bark='7a6e62', Foliage='5a6e34', leaf='55692f', **{'Foliage light': '83913f', 'leaf light': '7f8f3c'}),
                hedge=dict(COLOUR, bark='5e5348', Foliage='49622f', **{'Foliage light': '667c3a'}), grass=COLOUR)
-PALETTE.update(birch_a_front=PALETTE['birch_a'], maple_c_front=PALETTE['maple_c'])
+PALETTE.update(birch_a_front=PALETTE['birch_a'], maple_c_front=PALETTE['maple_c'],
+               grass_low=dict(COLOUR, blade='687a44', **{'blade light': '8a9458'}),
+               tuft=dict(COLOUR, blade='5d6e3e', **{'blade light': '788a4c'}))

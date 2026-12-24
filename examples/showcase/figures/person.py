@@ -72,6 +72,20 @@ def lumps(p, k, seed=0.0):
             * np.sin(z * 0.9 + 1.5 * np.sin(x * 1.2)))
 
 
+def crease(a, b, amp=0.0042):
+    """The pressed fold down the front of a trouser leg a-b."""
+    d = unit(b - a)
+    s = unit(np.cross(d, v(0, -1, 0.01)))
+    t = np.cross(d, s)
+
+    def f(p):
+        q = p - a
+        th = np.arctan2(q @ t, q @ s)
+        off = np.angle(np.exp(1j * (th + np.pi / 2)))
+        return -amp * np.exp(-(off / 0.22) ** 2)
+    return f
+
+
 # ---- upper body ----
 def torso_rows(hem, w):
     r = np.array([(0.60, 0.000, -0.010, 0.198, 0.130), (0.74, 0.000, -0.004, 0.186, 0.134),
@@ -101,7 +115,7 @@ def upper(o, J, F):
     def sleeve(side):
         sh, el, wr = J['sh' + side], J['el' + side], J['wr' + side]
         end = wr + 0.022 * unit(el - wr)
-        f = union(cone(sh, el, 0.055 * wide, 0.044), cone(el, end, 0.044, 0.035), k=0.02)
+        f = union(cone(sh, el, 0.050 * wide, 0.043), cone(el, end, 0.044, 0.035), k=0.02)
         cut = unit(wr - el)
         g = displaced(inter(f, lambda p: (p - end) @ cut),
                       folds(sh, el, 0.98, 0.26, 0.0028, 0.085, 2.2),
@@ -111,7 +125,7 @@ def upper(o, J, F):
     arms = [sleeve('L'), sleeve('R')]
     yoke = F.world(v(-0.006, 0.018, 1.425))
 
-    thighs = [cone(J['hip' + s], J['knee' + s], 0.098, 0.074) for s in 'LR'] if hem < 0.75 else []
+    thighs = [cone(J['hip' + s], J['knee' + s], 0.103, 0.078) for s in 'LR'] if hem < 0.9 else []
 
     def solid(p):
         q = F.local(p)
@@ -124,7 +138,7 @@ def upper(o, J, F):
             low = np.clip((1.00 - qn[:, 2]) / 0.30, 0, 1)
             d[near] += (0.0032 * low * np.sin(th * 7 + 2.0 * np.sin(th * 3))
                         + 0.0020 * np.exp(-((qn[:, 2] - 1.07) / 0.09) ** 2) * np.sin(qn[:, 2] * 55 + qn[:, 0] * 60))
-        yokes = [cone(yoke, sh, 0.050, 0.050 * wide)(p) for _, sh, _, _ in arms]
+        yokes = [cone(yoke, sh, 0.046, 0.044 * wide)(p) for _, sh, _, _ in arms]
         d = smin(d, np.minimum(*yokes), 0.045)
         # sleeves melt into the body at the shoulder only, so the armpit stays a real seam
         k = 0.002 + 0.028 * np.clip((q[:, 2] - 1.31) / 0.07, 0, 1)
@@ -202,21 +216,22 @@ def lower(o, J, F):
     r = o.get('leg', 1.0)
     for s, ph in (('L', 0.0), ('R', 2.0)):
         h, k, a = J['hip' + s], J['knee' + s], J['ank' + s]
-        hem = a + unit(k - a) * -0.008
+        hem = a + unit(k - a) * -0.022  # the leg breaks over the shoe
         calf = k + (a - k) * 0.55
-        f = union(cone(h, k, 0.082 * r, 0.058 * r), cone(k, calf, 0.058 * r, 0.054 * r),
-                  cone(calf, hem, 0.054 * r, 0.050 * r), k=0.018)
+        f = union(cone(h, k, 0.087 * r, 0.063 * r), cone(k, calf, 0.063 * r, 0.059 * r),
+                  cone(calf, hem, 0.059 * r, 0.056 * r), k=0.02)
         cut = unit(a - k)
         legs.append(displaced(inter(f, (lambda hem_, cut_: lambda p: (p - hem_) @ cut_)(hem, cut)),
-                              folds(k, hem, 0.96, 0.12, 0.0040, 0.085, 1.6, ph),
-                              folds(h, k, 0.96, 0.18, 0.0022, 0.10, 2.4, ph + 1),
+                              folds(k, hem, 0.97, 0.10, 0.0048, 0.075, 1.6, ph),
+                              crease(h, k), crease(k, hem),
+                              folds(h, k, 0.96, 0.18, 0.0010, 0.10, 2.4, ph + 1),
                               folds(h, k, 0.08, 0.20, 0.0024, 0.11, 2.6, ph + 2)))
 
     def f(p):
         d = smin(legs[0](p), legs[1](p), 0.006)
         return smin(d, hips(F.local(p)), 0.03)
     lo, hi = grid_box([J[n] for n in ('ankL', 'ankR', 'kneeL', 'kneeR', 'hipL', 'hipR')], 0.15)
-    return [('trousers', *mesh(f, lo, hi, 0.0085, 6000))]
+    return [('trousers', *mesh(f, lo, hi, 0.0062, 9000))]
 
 
 def shoe(ank, yaw, pitch):
@@ -290,7 +305,27 @@ def head(F, neck_from):
         return smin(face(F.local(p)), neck(p), 0.018)
     lo, hi = F.box((-0.09, -0.11, -0.11), (0.09, 0.11, 0.12))
     lo, hi = np.minimum(lo, neck_from - 0.07), np.maximum(hi, neck_from + 0.07)
-    return [('head', *mesh(f, lo - 0.008, hi + 0.008, 0.0046, 2600))]
+    out = [('head', *mesh(f, lo - 0.008, hi + 0.008, 0.0040, 3600))]
+
+    def front(x, z):
+        """The depth of the face surface at (x, z) of the head."""
+        y = np.linspace(-0.16, 0.0, 800)
+        Q = np.stack([np.full_like(y, x), y, np.full_like(y, z)], 1)
+        return y[np.argmax(face(Q) < 0)]
+
+    def line(name, pts, radii, lift):
+        P = [(x, front(x, z) - lift, z) for x, z in pts]
+        out.append((name, *tube(F.world(P), radii, sides=6, close=False)))
+    for side in (-1, 1):
+        line('white', [(side * x, z) for x, z in ((0.018, -0.0005), (0.023, 0.0), (0.028, 0.0002), (0.033, 0.0), (0.038, -0.0005))],
+             [0.0008, 0.0032, 0.0040, 0.0030, 0.0007], 0.0004)
+        c = F.world((side * 0.028, front(side * 0.028, 0.0) - 0.0036, 0.0))
+        out.append(('eye', *mesh(sphere(c, 0.0033), c - 0.007, c + 0.007, 0.0016, 40)))
+        line('brow', [(side * x, z) for x, z in ((0.016, 0.0045), (0.028, 0.0065), (0.040, 0.0035))], [0.0006, 0.0014, 0.0006], 0.0008)
+        line('brow', [(side * x, z) for x, z in ((0.011, 0.016), (0.022, 0.0215), (0.034, 0.022), (0.047, 0.017))],
+             [0.0016, 0.0024, 0.0019, 0.0006], 0.0004)
+    line('lip', [(x, -0.0575 - 4 * x * x) for x in (-0.019, -0.009, 0.0, 0.009, 0.019)], [0.0006, 0.0022, 0.0026, 0.0022, 0.0006], 0.0004)
+    return out
 
 
 def hair(F, style, seed):
@@ -458,11 +493,11 @@ SLATE = dict(hem=0.84, hair='short', seed=4.0, vee=1.17, wide=1.06, leg=1.05, bu
 SAGE = dict(hem=0.84, hair='bun', seed=2.0, wide=0.96)
 RUST = dict(hem=0.80, hair='short', seed=7.0, vee=1.30, leg=1.08)
 
-BASE = dict(skin='c59a80', sole='2a2522', shoe='3b302b', shirt='e4ded3', button='332c28', page='e9e4d8', cover='56606b')
+BASE = dict(skin='c59a80', sole='2a2522', shoe='3b302b', shirt='e4ded3', button='332c28', page='e9e4d8', cover='56606b', eye='35261f', white='d9d2c8', lip='a86a5c')
 
 
 def palette(coat, trim, trousers, hair, bag='5e4133'):
-    return dict(BASE, coat=coat, trim=trim, trousers=trousers, hair=hair, bag=bag, strap=bag)
+    return dict(BASE, brow=hair, coat=coat, trim=trim, trousers=trousers, hair=hair, bag=bag, strap=bag)
 
 
 # name -> (pose, outfit, carried, palette, size)
@@ -482,7 +517,7 @@ def person(who):
     parts = figure(pose(), outfit, carried)
     out = []
     for name, V, T in parts:
-        if size < 0.8 and name in ('head', 'hair'):  # a child's head is larger against its body
+        if size < 0.8 and name in ('head', 'hair', 'eye', 'white', 'brow', 'lip'):  # a child's head is larger against its body
             V = v(0, -0.05, 1.46) + (V - v(0, -0.05, 1.46)) * 1.22
         out.append(('skin' if name == 'head' else name, V * size, T))
     return out, pal

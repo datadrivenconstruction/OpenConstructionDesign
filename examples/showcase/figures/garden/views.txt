@@ -1,0 +1,20 @@
+# post crop=0,200,0,100
+size 2560x1740
+open garden.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky noon
+cam 0.3,-13,1.6 0,1,2.2
+render reset preset=final vertical=on softness=2 sun=232/34 ao_strength=0.9 ao_radius=0.9 ssr=on focal=36
+shot planting.png
+cam -0.9,-2.2,1.55 -3.4,2.0,1.0
+render reset preset=final vertical=on softness=2 sun=232/34 ao_strength=0.9 ao_radius=0.9 ssr=on focal=40
+shot planting_close.png
+cam -1.6,-2.4,1.6 -3.6,1.9,2.3
+render reset preset=final vertical=on softness=2 sun=232/34 ao_strength=0.9 ao_radius=0.9 ssr=on focal=75
+shot birch_close.png

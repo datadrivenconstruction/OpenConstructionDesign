@@ -41,7 +41,9 @@ def family(name, parts, palette, category='entourage'):
     s = [f'family {name}', f'category {category}', 'host floor']
     for i, m in enumerate(by):
         # the renderer takes a material that starts with "Foliage" as leaves (cards, soft light)
-        label = f'{m} {name}' if m.startswith('Foliage') else f'{name} {m}'
+        stem = name.replace('Birch', 'White').replace('Maple', 'Grey')  # tree names would pick a timber grain
+        # the name picks the surface texture: "paint" keeps it smooth, without grain or brush marks
+        label = f'{m} {name}' if m.startswith('Foliage') else f'{stem} paint {"stem" if m == "bark" else m}'
         s.append(f'param M{i} material type "{label} #{palette[m]}"')
     s.append(f'type "{name}"')
     for i, (m, chunks) in enumerate(by.items()):
