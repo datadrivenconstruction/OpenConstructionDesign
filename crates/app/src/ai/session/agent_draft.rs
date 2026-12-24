@@ -20,7 +20,7 @@ const ENDED_KEPT: usize = 64;
 /// drawn the UI knows it is behind (`FromWorker::AgentDrafts::late`) and refuses its Apply.
 pub(super) const VIEW_GAP: Duration = Duration::from_millis(100);
 /// A large draft's card costs more than `VIEW_GAP`: its gap grows with the cost, up to this.
-const VIEW_GAP_MAX: Duration = Duration::from_secs(1);
+const VIEW_GAP_MAX: Duration = ddc_ai::limits::VIEW_GAP_MAX.dur();
 
 /// What the agent reads with every queued write.
 pub fn queued_note(number: u32) -> String {
