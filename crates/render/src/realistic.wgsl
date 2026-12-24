@@ -693,6 +693,9 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
                         su = vec2<f32>(dot(pw, t1), dot(pw, t2));
                         sx = vec2<f32>(dot(qx, t1), dot(qx, t2));
                         sy = vec2<f32>(dot(qy, t1), dot(qy, t2));
+                        // each placement cuts its boards from another stretch of the pattern
+                        let s0 = f32(i.seed & 1023u);
+                        su += vec2<f32>(hash21(vec2<f32>(s0, 3.0)), hash21(vec2<f32>(7.0, s0))) * 7.0;
                     }
                 }
             }
