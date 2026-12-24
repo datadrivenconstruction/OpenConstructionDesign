@@ -241,9 +241,7 @@ const WC: Fit = Fit { hosted: true, outer: false, piece: hung("WC", "Floor 650",
 const BASIN: Fit = Fit { hosted: true, outer: false, piece: hung("Washbasin", "500", 0.0), piped: false, drain: Some(0.35), ports: &[-0.05, 0.05], cable: false, body: 0.0 };
 const RADIATOR: Fit = Fit { hosted: true, outer: false, piece: hung("Radiator", "1000x500", 0.0), piped: true, drain: None, ports: &[-0.47, 0.47], cable: false, body: 0.5 };
 const SOCKET: Fit = Fit { hosted: true, outer: false, piece: hung("Socket Outlet", "Double", 0.3), piped: false, drain: None, ports: &[0.0], cable: true, body: 0.0 };
-/// No way up is asked for: it would be that of a conduit at its connector, while the feeders and
-/// circuits of the storey leave it on a wide tray.
-const BOARD: Fit = Fit { hosted: true, outer: false, piece: None, piped: false, drain: None, ports: &[], cable: false, body: 0.0 };
+const BOARD: Fit = Fit { hosted: true, outer: false, piece: hung("Distribution Board", "600x800", 1.0), piped: false, drain: None, ports: &[], cable: false, body: 0.0 };
 /// Distance along a wall between connectors into it, from either side: wanted, and least where a
 /// wall is full. The thickest wall this is asked of, m.
 const PORTS_APART: [f64; 2] = [0.2, 0.12];
