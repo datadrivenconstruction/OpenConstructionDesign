@@ -80,6 +80,15 @@ mod tests {
     }
 
     #[test]
+    fn a_path_rises_through_the_height_of_its_middle_point() {
+        let mut call = json!({"items": [{"path": [[0, 0, 1], {"arc": [2, 2, 5]}, [4, 0, 1]]}]});
+        expand(&mut call).unwrap();
+        let path = call["items"][0]["path"].as_array().unwrap();
+        let top = path.iter().filter_map(|p| p[2].as_f64()).fold(f64::MIN, f64::max);
+        assert!(top > 4.5 && top <= 5.0, "{path:?}");
+    }
+
+    #[test]
     fn an_outline_without_arcs_is_left_as_written_and_a_bad_arc_is_named() {
         let mut call = json!({"items": [{"outer": [[0, 0], [1, 0], [1, 1]]}]});
         let before = call.clone();

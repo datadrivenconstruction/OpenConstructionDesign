@@ -299,3 +299,50 @@ fn walls_that_disagree_ask_for_a_dimension_instead_of_a_scale() {
     assert!(text.contains("scale uncertain") && text.contains("printed dimension"), "{text}");
     assert!(r.core_mut().placed.is_empty(), "{text}");
 }
+
+#[test]
+fn a_turned_picture_is_compared_in_the_turned_frame() {
+    let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let drawn = SynthPlan {
+        walls: vec![
+            w((0.0, 0.0), (8.0, 0.0), 0.3),
+            w((8.0, 0.0), (8.0, 4.0), 0.3),
+            w((8.0, 4.0), (0.0, 4.0), 0.3),
+            w((0.0, 4.0), (0.0, 0.0), 0.3),
+            w((4.0, 0.0), (4.0, 4.0), 0.12),
+        ],
+        openings: vec![o(4, 1.5, 0.9, true), o(0, 5.25, 1.5, false)],
+    };
+    let (img, shift) = drawn.render(100.0, 1.0, WallStyle::Filled);
+    let turned = json!({
+        "walls": [[0, 0, 0, 8, 0.3], [0, 8, -4, 8, 0.3], [-4, 8, -4, 0, 0.3], [-4, 0, 0, 0, 0.3], [0, 4, -4, 4, 0.12]],
+        "doors": [[-1.95, 4, 0.9]],
+        "windows": [[0, 6, 1.5]],
+    });
+    let (ed, _) = built(&turned);
+    let (wide, high) = (img.w as f64, img.h);
+    let mut r = with_picture(&ed, "drawn.png", img.to_png().unwrap());
+    let anchor = json!({"px": [0, high], "at": [shift.1, -shift.0]});
+    let args = json!({"id": 1, "width_m": wide / 100.0, "rotation": 90, "anchor": anchor, "compare": true});
+    let found = call(&mut r, "place_underlay", args);
+    assert_eq!(found["difference_count"], 0, "{found}");
+}
+
+#[test]
+fn a_picture_that_meets_no_wall_is_said_not_to_compare() {
+    let (picture, reading) = drawn_house();
+    let (ed, _) = built(&reading);
+    let mut r = with_picture(&ed, "drawn.png", picture);
+    let anchor = json!({"px": [0, 0], "at": [100, 100]});
+    let found = call(&mut r, "place_underlay", json!({"id": 1, "width_m": 10.3, "anchor": anchor, "compare": true}));
+    assert!(found["not_matched"].is_string() && found["difference_count"].is_null(), "{found}");
+}
+
+#[test]
+fn a_reading_without_walls_says_so_instead_of_a_scale_of_nothing() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut r = PureRun::of_editor(&ed, "no_walls");
+    let why = crate::ai::plan_compare::scale_of_reading(r.core_mut(), &blank(), (40, 30), &[]).unwrap_err();
+    assert!(why.contains("the reading has no walls"), "{why}");
+}

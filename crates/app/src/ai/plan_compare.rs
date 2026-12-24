@@ -530,6 +530,15 @@ mod tests {
     }
 
     #[test]
+    fn a_thousand_walls_listed_in_any_order_are_still_laid_on_each_other() {
+        let at = |i: usize| i as f64 * 2.0 + ((i * i) % 7) as f64 * 0.13;
+        let model: Vec<Line> = (0..1000).map(|i| line((at(i), 0.0), (at(i), 3.0 + (i % 11) as f64 * 0.37))).collect();
+        let drawn: Vec<Line> = model.iter().rev().map(|w| line(add(w.a, (-5.0, 2.0)), add(w.b, (-5.0, 2.0)))).collect();
+        let s = shift_between(&drawn, &model, 0.15).expect("every wall meets");
+        assert!(dist(s, (5.0, -2.0)) < 1e-6, "{s:?}");
+    }
+
+    #[test]
     fn a_split_wall_is_the_same_wall_and_a_half_drawn_one_is_not() {
         let whole = [line((0.0, 0.0), (6.0, 0.0))];
         let halves = [line((0.0, 0.0), (3.0, 0.0)), line((3.0, 0.0), (6.0, 0.0))];

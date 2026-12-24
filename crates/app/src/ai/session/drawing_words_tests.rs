@@ -13,6 +13,10 @@ fn call(r: &mut PureRun, tool: &str, args: J) -> String {
 
 /// Two rooms, 101 west and 102 east, with every wall drawn "backwards".
 fn two_rooms(r: &mut PureRun) {
+    two_rooms_named(r, "Hall", "Study");
+}
+
+fn two_rooms_named(r: &mut PureRun, west: &str, east: &str) {
     let w = |a: [f64; 2], b: [f64; 2]| json!({"a": a, "b": b});
     let walls = [
         w([8.0, 0.0], [0.0, 0.0]),
@@ -22,7 +26,7 @@ fn two_rooms(r: &mut PureRun) {
         w([4.0, 5.0], [4.0, 0.0]),
     ];
     call(r, "create_elements", json!({"title": "walls", "cat": "wall", "items": walls}));
-    let rooms = [json!({"point": [2.0, 2.5], "name": "Hall", "number": "101"}), json!({"point": [6.0, 2.5], "name": "Study", "number": "102"})];
+    let rooms = [json!({"point": [2.0, 2.5], "name": west, "number": "101"}), json!({"point": [6.0, 2.5], "name": east, "number": "102"})];
     call(r, "create_elements", json!({"title": "rooms", "cat": "room", "items": rooms}));
 }
 
@@ -124,4 +128,39 @@ fn an_arc_in_a_floor_outline_curves_that_edge() {
     let ed = applied(ed, r);
     let q = "SELECT count(*) FROM slab";
     assert_eq!(ed.model.sql().query_row(q, [], |x| x.get::<_, i64>(0)).unwrap(), 1);
+}
+
+#[test]
+fn a_room_name_on_both_sides_of_a_door_picks_neither() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut r = PureRun::of_editor(&ed, "hand_twins");
+    two_rooms_named(&mut r, "Bedroom", "Bedroom");
+    let door = json!([{"wall": "wall:n4", "along": 2.0, "opens_into": "Bedroom"}]);
+    let o = r.call("create_elements", &json!({"title": "d", "cat": "door", "items": door}));
+    assert!(o.is_error && o.text.contains("both sides") && o.text.contains("101") && o.text.contains("102"), "{}", o.text);
+}
+
+#[test]
+fn the_item_that_hangs_the_doors_is_named_and_goes_with_them() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut r = PureRun::of_editor(&ed, "hand_item");
+    two_rooms(&mut r);
+    let doors = [json!({"wall": "wall:n4", "along": 2.0, "opens_into": "101"})];
+    let said = call(&mut r, "create_elements", json!({"title": "doors", "cat": "door", "items": doors}));
+    assert!(said.contains("hands_item"), "{said}");
+    let items = &mut r.core_mut().plan.items;
+    let at = items.len() - 2;
+    items[at].checked = false;
+    r.core_mut().replan().unwrap();
+    assert!(swings(&applied(ed, r)).is_empty());
+}
+
+#[test]
+fn a_cut_list_of_check_layout_names_its_total() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut r = PureRun::of_editor(&ed, "cut");
+    two_rooms(&mut r);
+    let expect: Vec<J> = (0..130).map(|i| json!({"room": format!("R{i}"), "area": 1.0})).collect();
+    let said = call(&mut r, "check_layout", json!({"expect": expect}));
+    assert!(said.contains("differences_total") && said.contains("132 in all"), "{said}");
 }
