@@ -745,16 +745,19 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
             if ops_spline::is_spline(fields) {
                 return ops_spline::create(m, run, slot, level, (a, b), height, ty.as_ref(), fields);
             }
-            let (bulge, lean) = wall_create_bulge(m, fields)?;
+            let (layers, fields): (Vec<&Field>, Vec<&Field>) = fields.iter().partition(|f| f.name == "layers");
+            let fields: Vec<Field> = fields.into_iter().cloned().collect();
+            let (bulge, lean) = wall_create_bulge(m, &fields)?;
             let lv = resolve_as(m, run, level, Cat::Level)?;
             let (_, elev) = level_row(m, lv)?;
             let (pa, pb) = (at_point(a)?, at_point(b)?);
             if (pa[2] - pb[2]).abs() > EPS {
                 return Err(bad_value("wall ends have different z; sloped bases are not supported"));
             }
-            let wall_type = match ty {
-                Some(t) => resolve_as(m, run, t, Cat::WallType)?,
-                None => default_wall_type(&m.db)?,
+            let wall_type = match (ty, layers.first()) {
+                (ty, Some(f)) => layered_wall_type(m, ty.as_ref(), &f.value.v)?,
+                (Some(t), None) => resolve_as(m, run, t, Cat::WallType)?,
+                (None, None) => default_wall_type(&m.db)?,
             };
             // z is absolute (project coordinates): the base offset is measured from the level
             let spec = WallSpec {
@@ -794,6 +797,42 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
             Ok(())
         }
         other => ops_create::create(m, run, slot, other),
+    }
+}
+
+/// The wall type with these layers: the one `ty` names (or one named after the layers), made
+/// when the model has none of that name. An existing type with other layers is never changed.
+fn layered_wall_type(m: &mut Model, ty: Option<&Ref>, v: &serde_json::Value) -> Result<i64, Fail> {
+    let bad = || bad_value("`layers` needs a list of {material, thickness} in metres").at("/el/fields");
+    let mut layers = vec![];
+    for l in v.as_array().filter(|a| !a.is_empty()).ok_or_else(bad)? {
+        let material = l["material"].as_str().ok_or_else(bad)?.to_string();
+        let thickness = l["thickness"].as_f64().ok_or_else(bad)?;
+        layers.push(crate::LayerSpec { material, thickness });
+    }
+    let name = match ty {
+        Some(Ref::Name { name, .. }) => name.clone(),
+        Some(_) => return Err(bad_value("give a new wall type a name in `type`, or leave it out").at("/el/type")),
+        None => {
+            let parts: Vec<String> =
+                layers.iter().map(|l| format!("{} {}", (l.thickness * 10000.0).round() / 10.0, l.material)).collect();
+            format!("Wall {}", parts.join(" + "))
+        }
+    };
+    let found: Option<i64> = m
+        .db
+        .query_row("SELECT id FROM wall_type WHERE name=?1", [&name], |r| r.get(0))
+        .optional()?;
+    let Some(id) = found else {
+        return Ok(m.add_wall_type(&name, &layers)?);
+    };
+    let have = m.wall_type_layers_full(id)?;
+    let same = have.len() == layers.len()
+        && have.iter().zip(&layers).all(|(a, b)| a.material == b.material && (a.thickness - b.thickness).abs() < 1e-9);
+    if same {
+        Ok(id)
+    } else {
+        Err(bad_value(format!("wall type `{name}` exists with other layers; give the new one another name")).at("/el/type"))
     }
 }
 

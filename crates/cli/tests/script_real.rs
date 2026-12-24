@@ -38,3 +38,16 @@ fn a_built_in_family_is_placed_without_loading_it_first() {
     let turn: f64 = m.sql().query_row("SELECT rotation FROM comp", [], |r| r.get(0)).unwrap();
     assert!((turn - std::f64::consts::FRAC_PI_2).abs() < 1e-9, "{turn}");
 }
+
+#[test]
+fn a_wall_takes_its_own_layers() {
+    const BUILD_UP: &str = "{{material = 'plaster', thickness = 0.02}, {material = 'masonry', thickness = '250 mm'}}";
+    let m = build(&format!(
+        "wall{{a = vec3(0,0,0), b = vec3(6,0,0), height = 3, type = 'Outer', layers = {BUILD_UP}}}\n\
+         wall{{a = vec3(0,4,0), b = vec3(6,4,0), height = 3, layers = {BUILD_UP}}}\n\
+         wall{{a = vec3(0,8,0), b = vec3(6,8,0), height = 3, type = 'Outer'}}"
+    ));
+    assert_eq!(count(&m, "SELECT count(*) FROM wall_type_layer l JOIN wall_type t ON t.id=l.wtype WHERE t.name='Outer'"), 2);
+    assert_eq!(count(&m, "SELECT count(*) FROM wall_type WHERE name='Wall 20 plaster + 250 masonry'"), 1);
+    assert_eq!(count(&m, "SELECT count(*) FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE t.name='Outer'"), 2);
+}
