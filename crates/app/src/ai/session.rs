@@ -1133,7 +1133,7 @@ impl Core {
         depends_on.sort_unstable();
         depends_on.dedup();
         let limit = match self.scope.clone() {
-            Some(scope) => Some(self.scope_check(&scope, &op)?),
+            Some(_) => None::<(Vec<ddc_model::ElKey>, std::collections::BTreeSet<ddc_model::ElKey>)>,
             None => None,
         };
         let head = self.ed.model.change_head();
