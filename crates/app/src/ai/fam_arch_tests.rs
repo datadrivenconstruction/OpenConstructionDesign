@@ -53,9 +53,8 @@ fn guide_example() -> J {
     values.next().expect("a value").expect("json")
 }
 
-/// The guide's arched window: the outline of its void is the hole in the wall.
-#[test]
-fn an_arched_window_cuts_an_arched_hole() {
+/// Area of wall face the guide's window takes out, with its width set to `width` mm.
+fn hole_of_the_guide_window(width: Option<u32>) -> f64 {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let (level, wall_type) = (ed.level, ed.types[0].id);
@@ -63,13 +62,25 @@ fn an_arched_window_cuts_an_arched_hole() {
     let wall = ed.model.add_wall(&wall).unwrap();
     ed.reload().unwrap();
     let solid = volume(&ed, "wall", wall);
-    let family = guide_example();
+    let mut family = guide_example();
+    if let Some(w) = width {
+        family["params"][0]["default"] = json!(w);
+    }
     run(&mut ed, vec![define(family), place("window", json!({"wall": wall, "along": 2.5, "type": "Arched Window/Std"}))]);
-    // 1 m x 1 m plus a half disc of radius 0.5
-    let area = 1.0 + std::f64::consts::PI * 0.125;
     let thickness = solid / (5.0 * 3.0);
-    let cut = solid - volume(&ed, "wall", wall);
-    assert!((cut / thickness - area).abs() < 0.02, "cut face area {} of {area}", cut / thickness);
+    (solid - volume(&ed, "wall", wall)) / thickness
+}
+
+/// The guide's arched window: the outline of its void is the hole in the wall, and it follows
+/// the sizes of the family.
+#[test]
+fn an_arched_window_cuts_an_arched_hole() {
+    let pi = std::f64::consts::PI;
+    // a rectangle up to the springing line plus a half disc
+    for (width, area) in [(None, 1.0 + pi * 0.125), (Some(1200), 1.2 * 0.9 + pi * 0.18)] {
+        let cut = hole_of_the_guide_window(width);
+        assert!((cut - area).abs() < 0.02, "width {width:?}: cut face area {cut} of {area}");
+    }
 }
 
 /// An arched beam over a porch is a family too: a side outline with two arcs, extruded across.
