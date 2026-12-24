@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use super::{diff, near_passes, set_verify, snapshot, stats};
+use super::{diff, near_passes, new_empty_level, set_verify, snapshot, stats};
 use crate::{
     BeamJoin, BeamSpec, ColumnSpec, DimKind, DimRef, DimSpec, LayerSpec, Model, OpeningSpec,
     RoomSpec, SepSpec, ShaftSpec, SlabSpec, StairSpec, Target, WallSpec,
@@ -1213,5 +1213,146 @@ fn the_phase_of_new_elements_does_not_make_an_edit_full() {
     let added = snapshot(m.sql()).unwrap();
     crate::regenerate(m.sql()).unwrap();
     assert_eq!(snapshot(m.sql()).unwrap(), added);
+}
+
+#[test]
+fn a_level_named_only_as_the_base_of_a_grid_line_is_not_empty() {
+    let (m, _) = mixed();
+    let next = 1000i64;
+    assert!(new_empty_level(m.sql(), &m.regen, next).unwrap());
+    m.sql()
+        .execute("INSERT INTO grid(name,ax,ay,bx,by,bulge,base_level,bubbles) VALUES ('g',0,0,1,0,0,?1,0)", [next])
+        .unwrap();
+    assert!(!new_empty_level(m.sql(), &m.regen, next).unwrap());
+}
+
+/// `n` wall segments of a square grid of 3 m cells from `x0`: every end is a joint.
+fn grid_walls(level: i64, wall_type: i64, n: usize, x0: f64) -> Vec<WallSpec> {
+    let side = ((n / 2) as f64).sqrt().ceil() as usize + 1;
+    let at = |i: usize, j: usize| (x0 + i as f64 * 3.0, j as f64 * 3.0);
+    let mut out = vec![];
+    let w = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    for j in 0..side {
+        for i in 0..side {
+            out.push(w(at(i, j), at(i + 1, j)));
+            out.push(w(at(i, j), at(i, j + 1)));
+        }
+    }
+    out.truncate(n);
+    out
+}
+
+/// Four levels of `walls` joined walls each, with columns and rooms.
+fn storeys(walls: usize) -> (Model, Base, Vec<i64>) {
+    let (mut m, b) = base();
+    let mut levels = b.lv.to_vec();
+    levels.push(m.add_level("L4", 9.0).unwrap());
+    let mut ids = vec![];
+    for &level in &levels {
+        ids.extend(m.add_walls(&grid_walls(level, b.wt, walls, 0.0)).unwrap());
+        let cols: Vec<ColumnSpec> = (0..walls / 10)
+            .map(|i| ColumnSpec {
+                level,
+                top_level: None,
+                member_type: b.ct,
+                structural: true,
+                at: ((i % 20) as f64 * 3.0, (i / 20) as f64 * 3.0),
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .collect();
+        if !cols.is_empty() {
+            m.add_columns(&cols).unwrap();
+        }
+        for i in 0..(walls / 100).min(20) {
+            let at = (i as f64 * 3.0 + 1.5, 1.5);
+            m.add_room(&RoomSpec { level, name: "R".into(), number: i.to_string(), point: at, height: 2.8 }).unwrap();
+        }
+    }
+    (m, b, ids)
+}
+
+/// One edit of `n` new rows, partial against full, with the same figures. Release, by hand.
+#[test]
+#[ignore = "heavy, release: timing"]
+fn bench_partial_against_full_for_large_edits() {
+    let mut differs = vec![];
+    for existing in [10, 6000] {
+        for case in ["walls_new_level", "walls_beside", "walls_over_levels", "openings", "columns"] {
+            for n in [2600usize, 4000, 4900] {
+                // openings need that many walls to stand in
+                if case == "openings" && existing * 4 < n {
+                    continue;
+                }
+                let run = |full: bool| {
+                    let (mut m, b, walls) = storeys(existing);
+                    let lv: Vec<i64> = ids(&m, "level");
+                    let top = (case == "walls_new_level").then(|| m.add_level("New", 12.0).unwrap());
+                    if full {
+                        m.regen.full_next();
+                    }
+                    let before = stats();
+                    let t = Instant::now();
+                    match case {
+                        "walls_new_level" => {
+                            m.add_walls(&grid_walls(top.unwrap(), b.wt, n, 0.0)).unwrap();
+                        }
+                        "walls_beside" => {
+                            let x0 = ((existing / 2) as f64).sqrt().ceil() * 3.0 + 3.0;
+                            m.add_walls(&grid_walls(lv[0], b.wt, n, x0)).unwrap();
+                        }
+                        "walls_over_levels" => {
+                            let all: Vec<WallSpec> =
+                                lv.iter().take(4).flat_map(|&l| grid_walls(l, b.wt, n / 4, 600.0)).collect();
+                            m.add_walls(&all).unwrap();
+                        }
+                        "openings" => {
+                            let o = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+                            // every second wall first, so the edit reaches all levels
+                            let os: Vec<_> = walls
+                                .iter()
+                                .step_by((walls.len() / n).max(1))
+                                .take(n)
+                                .map(|&w| (w, o.clone(), crate::Swing::default()))
+                                .collect();
+                            m.add_openings_with(&os).unwrap();
+                        }
+                        _ => {
+                            let cols: Vec<ColumnSpec> = (0..n)
+                                .map(|i| ColumnSpec {
+                                    level: lv[i % 4],
+                                    top_level: None,
+                                    member_type: b.ct,
+                                    structural: true,
+                                    at: ((i % 70) as f64 * 3.0 + 1.0, (i / 70) as f64 * 3.0 + 1.0),
+                                    base_offset: 0.0,
+                                    top_offset: 3.0,
+                                    rotation: 0.0,
+                                    top_at: None,
+                                })
+                                .collect();
+                            m.add_columns(&cols).unwrap();
+                        }
+                    }
+                    let ms = t.elapsed().as_secs_f64() * 1000.0;
+                    let after = stats();
+                    assert_eq!(after.1 - before.1, u64::from(full), "{case} {n}: the path measured");
+                    (ms, snapshot(m.sql()).unwrap())
+                };
+                let ((pm, p), (fm, f)) = (run(false), run(true));
+                let d = diff(&p, &f);
+                println!(
+                    "REGEN-LIMIT existing={existing} case={case} n={n} partial_ms={pm:.0} full_ms={fm:.0} identical={} diff={d:?}",
+                    p == f
+                );
+                if p != f {
+                    differs.push(format!("{existing} {case} {n}: {d:?}"));
+                }
+            }
+        }
+    }
+    assert!(differs.is_empty(), "{differs:?}");
 }
 
