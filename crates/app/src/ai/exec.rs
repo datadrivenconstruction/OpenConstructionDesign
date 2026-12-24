@@ -165,6 +165,8 @@ pub enum ModelStep {
     },
     /// Properties set (or with `None` removed) on elements or records.
     Props(Vec<PropSet>),
+    /// Runs that do not follow their devices in the steps up to the next `Hold`.
+    Hold(Vec<i64>),
     /// Doors and windows given their type, with a mark of its prefix when they have none.
     OpeningTypes(Vec<(i64, ddc_model::DoorWindowTypeSpec)>),
     /// A stair, shaft, grid or roof brought to a new spec in place: the id stays.
@@ -522,6 +524,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             m.set_props(&sets)?;
             vec![]
         }
+        ModelStep::Hold(_) => vec![],
         ModelStep::OpeningTypes(t) => {
             m.type_openings(t)?;
             vec![]
@@ -805,13 +808,15 @@ fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSr
 /// whatever step writes them, and the last part when the steps are done.
 fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     if !PROGRESS.with(|c| c.borrow().is_some()) {
-        return m.with_derived_held(|m| steps.iter().try_for_each(|s| exec(m, s)));
+        let mut own: &[i64] = &[];
+        return m.with_derived_held(|m| steps.iter().try_for_each(|s| exec_held(m, s, &mut own)));
     }
     let step = std::rc::Rc::new(std::cell::Cell::new(0usize));
     let n = steps.len();
     let at = step.clone();
     let sink = Box::new(move |rows| report(Part { rows, step: at.get(), steps: n, last: false }));
     let (r, rows) = ddc_model::with_row_progress(APPLY_PART, sink, || {
+        let mut own: &[i64] = &[];
         m.with_derived_held(|m| {
             for (i, s) in steps.iter().enumerate() {
                 // a Cancel on the progress card: the journal entry takes back the steps written
@@ -819,7 +824,7 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
                     return Err(Error::Cancelled);
                 }
                 step.set(i + 1);
-                exec(m, s)?;
+                exec_held(m, s, &mut own)?;
             }
             Ok(())
         })
@@ -827,6 +832,15 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     r?;
     report(Part { rows, step: n, steps: n, last: true });
     Ok(())
+}
+
+/// One step of an Apply, holding the runs of the last `Hold` as the draft did for that item.
+fn exec_held<'a>(m: &mut Model, s: &'a ModelStep, own: &mut &'a [i64]) -> Result<(), Error> {
+    if let ModelStep::Hold(runs) = s {
+        *own = runs;
+        return Ok(());
+    }
+    ddc_model::with_more_held_runs(own, || exec(m, s))
 }
 
 /// Written rows after which an Apply reports a part.

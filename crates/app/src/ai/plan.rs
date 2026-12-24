@@ -1043,9 +1043,15 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         _ => None,
     };
     let locked = super::storey_lock::before(&cx.ed.model, own)?;
+    let mut held = locked.runs();
+    let rebuilt = match own {
+        Some(pid) => super::project_plan::own_runs(&cx.ed.model, pid)?,
+        None => vec![],
+    };
+    held.extend(&rebuilt);
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
-    let run = ddc_model::with_held_runs(locked.runs(), || {
+    let run = ddc_model::with_held_runs(held, || {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op)))
     });
     let settled = cx.ed.model.settle_derived();
@@ -1058,6 +1064,14 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         // a loop that met a stop may have left its work short without an error
         None if ddc_geom::cancel::met() => Err(ddc_model::Error::Cancelled.into()),
         None => Ok(steps),
+    });
+    // the Apply holds the same runs around the same steps (`exec::exec_held`)
+    let res = res.map(|mut steps| {
+        if !rebuilt.is_empty() && !steps.is_empty() {
+            steps.insert(0, ModelStep::Hold(rebuilt));
+            steps.push(ModelStep::Hold(vec![]));
+        }
+        steps
     });
     if res.is_err() {
         cx.ed.model.rollback_to(top)?;
