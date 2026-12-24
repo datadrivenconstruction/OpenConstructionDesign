@@ -18,6 +18,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a wall that rises above the roof it is attached to.
+- The Windows installer and portable archive carry the DirectX Shader Compiler, so graphics programs compile several times faster on DirectX 12. Without its file, or on a graphics card too old for it, the older compiler of Windows is used.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
 - Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
 - The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.

@@ -10,6 +10,9 @@ This product includes third-party software and data:
 
 - Rust crates listed, with versions and licences, in THIRD_PARTY_LICENSES.txt, which also
   contains the full licence texts.
+- In the Windows packages only: dxcompiler.dll of the DirectX Shader Compiler 1.10.2611, under the
+  University of Illinois/NCSA licence, unmodified from github.com/microsoft/DirectXShaderCompiler.
+  It is a separate file and the program runs without it.
 - SQLite (bundled through rusqlite), placed in the public domain by its authors.
 - Fonts under the SIL Open Font License 1.1:
     Inter (the basis of DDC Sans), Copyright (c) 2016 The Inter Project Authors;

@@ -19,6 +19,10 @@ jobs:
           cp /c/Windows/System32/whoami.exe stage/ddc-app.exe
           cp /c/Windows/System32/whoami.exe stage/ddc.exe
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md stage/
+          bash packaging/windows/fetch_dxc.sh stage
+          7z a -tzip portable.zip ./stage > /dev/null
+          7z x -y portable.zip -ounzipped > /dev/null
+          bash packaging/windows/check_dxc_notices.sh unzipped/stage
       - name: build installer
         shell: bash
         run: bash packaging/windows/build_installer.sh 9.9.9 stage out
@@ -33,6 +37,9 @@ jobs:
           $setup = (Get-ChildItem out -Filter *-setup.exe).FullName
           $p = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=desktopicon,assoc','/LOG=install.log'
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "setup exit $($p.ExitCode)" }
+      - name: check the installed licence texts
+        shell: bash
+        run: bash packaging/windows/check_dxc_notices.sh "$(cygpath -u "$LOCALAPPDATA")/Programs/OpenConstructionDesign"
       - name: check files and registry
         shell: pwsh
         run: |
