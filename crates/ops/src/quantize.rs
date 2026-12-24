@@ -83,6 +83,10 @@ fn fine_curve(o: &mut serde_json::Map<String, J>) -> bool {
     let Some(pts) = o.get("pts").and_then(J::as_array) else {
         return false;
     };
+    // a path in space; a flat profile outline has faces to meet and stays on the grid
+    if pts.first().is_none_or(|p| p.get("z").is_none()) {
+        return false;
+    }
     let at = |p: &J| {
         let k = p["unit"].as_str().and_then(|u| len(1.0, u).map(|_| u))?;
         let f = match k {
@@ -178,6 +182,14 @@ mod tests {
         assert_eq!(j["w"]["v"], 150.0);
         assert_eq!(j["count"], 3.000_000_04);
         assert_eq!(j["dir"]["x"], 0.700_000_04);
+    }
+
+    #[test]
+    fn a_flat_outline_with_short_edges_stays_on_the_grid() {
+        let mut j = serde_json::json!({"closed": true, "pts": [
+            {"x": 1.000_000_4, "y": 0.0, "unit": "m"}, {"x": 1.005, "y": 0.0, "unit": "m"}]});
+        walk(&mut j);
+        assert_eq!(j["pts"][0]["x"], 1.0);
     }
 
     #[test]
