@@ -221,6 +221,7 @@ fn sync_comps(
         }
         Ok(())
     };
+    let batch = super::plan::CompBatch::start();
     for (i, c) in kit.comps.iter().enumerate() {
         let rel = i as u32;
         let ctype = comp_type_of(cx, out, types, &c.family)?;
@@ -256,6 +257,7 @@ fn sync_comps(
             fresh.insert(c.key.clone());
         }
     }
+    batch.end(cx, out)?;
     flush(cx, out, &mut run, recs, fresh)
 }
 

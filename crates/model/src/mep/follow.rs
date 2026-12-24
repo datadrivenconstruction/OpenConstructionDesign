@@ -1014,6 +1014,65 @@ impl Model {
         self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s))
     }
 
+    /// [`Self::mep_update_device`] for many devices as one edit: one recompute and one look at
+    /// what is connected for each stretch of [`Self::one_look`]. One undo step.
+    pub fn mep_update_devices(&mut self, devices: &[(i64, CompSpec)]) -> Result<(), Error> {
+        self.mep_group("comp_edit", |m| {
+            let mut rest = devices;
+            while !rest.is_empty() {
+                let (now, later) = rest.split_at(m.one_look(rest)?);
+                let ids: Vec<i64> = now.iter().map(|d| d.0).collect();
+                m.keep_joined("comp_edit", &ids, |m| {
+                    now.iter().try_for_each(|(id, s)| m.update_component(*id, s))
+                })?;
+                rest = later;
+            }
+            Ok(())
+        })
+    }
+
+    /// How many of `devices`, from the first, may be edited before their runs follow. A run
+    /// between two of them goes along in one look only when both are moved by the same amount;
+    /// otherwise the second waits, so the run takes the path the single edits give it.
+    fn one_look(&mut self, devices: &[(i64, CompSpec)]) -> Result<usize, Error> {
+        let mut nth = HashMap::new();
+        let mut shift = Vec::with_capacity(devices.len());
+        for (i, (id, s)) in devices.iter().enumerate() {
+            nth.entry(*id).or_insert(i);
+            let mut was = self.component(*id)?;
+            let by = v3(s.at.0 - was.at.0, s.at.1 - was.at.1, s.at.2 - was.at.2);
+            was.at = s.at;
+            shift.push((was == *s).then_some(by));
+        }
+        let mut ids: Vec<i64> = nth.keys().copied().collect();
+        ids.sort_unstable();
+        self.place_ports(&ids)?;
+        let mut ports = self.component_ports(None)?;
+        ports.retain(|p| nth.contains_key(&p.comp));
+        ports.sort_by(|a, b| a.at.0.total_cmp(&b.at.0));
+        let mut n = devices.len();
+        for id in self.mep_runs(None)? {
+            let Ok(r) = read_run(&self.db, id) else { continue };
+            let pts = r.pts();
+            let (Some(&a), Some(&b)) = (pts.first(), pts.last()) else { continue };
+            let on = |e: V3| {
+                let from = ports.partition_point(|p| p.at.0 < e.x - PORT_TOL);
+                ports[from..]
+                    .iter()
+                    .take_while(|p| p.at.0 <= e.x + PORT_TOL)
+                    .find(|p| same_net(r.section.domain, p.domain) && (at(p.at) - e).len() < PORT_TOL)
+                    .map(|p| nth[&p.comp])
+            };
+            if let (Some(i), Some(j)) = (on(a), on(b)) {
+                let alike = matches!((shift[i], shift[j]), (Some(p), Some(q)) if (p - q).len() < 1e-9);
+                if i != j && !alike {
+                    n = n.min(i.max(j));
+                }
+            }
+        }
+        Ok(n)
+    }
+
     /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
     /// `ts`, take their connected runs along. With `copy` nothing follows: copies start free.
     pub(crate) fn mep_follow<T>(
