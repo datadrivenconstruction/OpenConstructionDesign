@@ -46,6 +46,15 @@ pub struct DsetViewport {
     pub title: String,
 }
 
+/// `key` as a sheet stores it: rooms, doors and windows of a set list the building and say so.
+fn said_levels(key: &str) -> String {
+    let at = key.find(['#', '@']).unwrap_or(key.len());
+    match &key[..at] {
+        "rooms" | "doors" | "windows" => format!("{}~all{}", &key[..at], &key[at..]),
+        _ => key.to_string(),
+    }
+}
+
 /// A schedule part: `key` as on the sheet (`doors@0-24` for rows 0..24), `pos` its top left,
 /// `max_h` the column height, mm (0: up to the frame).
 #[derive(Clone, Debug, PartialEq)]
@@ -211,7 +220,7 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
     };
     for (sh, &id) in p.sheets.iter().zip(&out.sheets) {
         place_views(m, id, sh, &out.views, None)?;
-        let key_of = |s: &DsetSchedule| s.key.replace(DSET_SET, &out.set.to_string());
+        let key_of = |s: &DsetSchedule| said_levels(&s.key.replace(DSET_SET, &out.set.to_string()));
         let mut have = vec![];
         for (sid, p) in m.schedule_places(id)? {
             let max_h = m.schedule_split(sid)?.max_h;
@@ -723,7 +732,7 @@ fn apply_assembly(
         m.delete_schedule_place(sid)?;
     }
     for s in &sh.schedules {
-        let pid = m.add_schedule_place(&SchedulePlace { sheet: id, schedule: s.key.clone(), pos: s.pos })?;
+        let pid = m.add_schedule_place(&SchedulePlace { sheet: id, schedule: said_levels(&s.key), pos: s.pos })?;
         if s.max_h > 0.0 {
             m.set_schedule_split(pid, ScheduleSplit { max_h: s.max_h, gap: DEFAULT_COLUMN_GAP })?;
         }

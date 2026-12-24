@@ -385,6 +385,8 @@ pub struct Editor {
     pub(crate) uid: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Levels of placed schedules that name none, see `placed_scope`.
+    pub(crate) placed_memo: std::sync::Mutex<levels::PlacedMemo>,
     /// Tags and dimensions per level, see `tags_on` and `dims_on`.
     pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
@@ -641,6 +643,7 @@ impl Editor {
             },
             joint_view: Default::default(),
             levels_memo: Default::default(),
+            placed_memo: Default::default(),
             ann_memo: Default::default(),
             markers_memo: Default::default(),
             rev_top: 0,

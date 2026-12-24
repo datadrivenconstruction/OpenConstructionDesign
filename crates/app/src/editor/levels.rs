@@ -4,6 +4,7 @@
 //! current-level rooms for plan picking, and the 3D scene of all levels.
 
 use super::{footprints, Cmd, Editor};
+use crate::schedule::{Cat, Scope};
 use crate::status::Severity;
 use crate::units::{fmt_num_lang, format_length, Units};
 use ddc_geom::{layered::Strip, v2, V2};
@@ -104,6 +105,16 @@ pub fn elevation_mark(z: f64, units: Units, ru: bool) -> String {
     }
 }
 
+/// What `Editor::placed_scope` found under `key`.
+#[derive(Default)]
+pub(crate) struct PlacedMemo {
+    key: Option<(u64, u64)>,
+    open: Option<i64>,
+    by_cat: HashMap<Cat, Scope>,
+    #[cfg(test)]
+    pub(crate) lookups: usize,
+}
+
 impl Editor {
     /// Key of every per-frame read cache: (revision, total_changes). Inside an open transaction
     /// each call is a new key, so nothing is cached: ROLLBACK keeps total_changes.
@@ -129,6 +140,7 @@ impl Editor {
         self.revision = self.revision.max(self.rev_top) + 1;
         self.rev_top = self.revision;
         *self.levels_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.placed_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = Default::default();
         self.ann_memo.get_mut().unwrap_or_else(|e| e.into_inner()).at((0, 0));
         *self.markers_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
     }
@@ -137,6 +149,33 @@ impl Editor {
     pub(crate) fn restore_revision(&mut self, rev: u64) {
         self.rev_top = self.rev_top.max(self.revision);
         self.revision = rev;
+    }
+
+    /// The levels a schedule of `cat` lists when its key names none, found once per cache key: the
+    /// sheet tree asks every frame, and the level a project opens on scans every empty level.
+    /// `find` gets that level.
+    pub(crate) fn placed_scope(&self, cat: Cat, find: impl FnOnce(i64) -> Scope) -> Scope {
+        let key = self.cache_key();
+        let lock = || self.placed_memo.lock().unwrap_or_else(|e| e.into_inner());
+        let known = {
+            let mut memo = lock();
+            if memo.key != Some(key) {
+                memo.key = Some(key);
+                memo.open = crate::bigfile::open_level(&self.model);
+                memo.by_cat.clear();
+                #[cfg(test)]
+                {
+                    memo.lookups += 1;
+                }
+            }
+            (memo.open, memo.by_cat.get(&cat).cloned())
+        };
+        if let Some(s) = known.1 {
+            return s;
+        }
+        let s = find(known.0.unwrap_or(self.level));
+        lock().by_cat.insert(cat, s.clone());
+        s
     }
 
     /// Level list, read once per cache key: the status bar and panels call it every frame.
