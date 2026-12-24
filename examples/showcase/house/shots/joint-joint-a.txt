@@ -1,5 +1,5 @@
-size 1920x1080
-open ../joint.ddc
+size 2560x1440
+open ../examples/showcase/house/joint.ddc
 quiet
 run view.3d
 frames 8
@@ -10,5 +10,5 @@ frames 8
 sky off
 render reset preset=final sun=215/35 softness=3 ao_strength=1.4 ao_radius=0.3 focal=85
 cam 8.2,-3.6,7.4 5.45,-0.5,5.85
-frames 40
+frames 80
 shot a.png
