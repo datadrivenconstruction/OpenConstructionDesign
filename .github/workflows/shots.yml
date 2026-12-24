@@ -1,218 +1,60 @@
 name: shots
-run-name: shots ${{ inputs.branch }} [${{ inputs.scripts || 'inline' }}] ${{ inputs.langs }} / ${{ inputs.themes }}
-# Pictures of the editor UI for a branch, one workflow for every feature: `ddc-app --ui-shot` runs
-# each script (crates/app/src/ui_shot.rs lists the steps) once per language and theme. The workflow
-# puts `lang`, `theme` and, when the script has none, `size` in front; `shot X.png` becomes
-# SCRIPT-LANG-THEME-X.png. All pictures and logs are the artifact `shots` (or the name given).
-#   gh workflow run shots.yml --ref main -f branch=pick/x -f scripts='tests/shots/x/*.txt'
-#   gh workflow run shots.yml --ref main -f branch=pick/x -f inline='run ui.panel.browser\nframes 6\nshot browser.png'
 on:
   workflow_dispatch:
-    inputs:
-      branch:
-        description: branch or sha to build
-        required: true
-      scripts:
-        description: ui-shot scripts in that branch, space separated paths or globs (tests/shots/x/*.txt)
-        default: ''
-      inline:
-        description: one more script written here, lines split by \n (scene name `inline`)
-        default: ''
-      langs:
-        description: languages, space separated
-        default: en de es ar
-      themes:
-        description: themes, space separated
-        default: light dark
-      size:
-        description: window size for scripts without a `size` line
-        default: 1366x900
-      os:
-        description: runner
-        type: choice
-        options: [windows, ubuntu]
-        default: windows
-      twin:
-        description: second branch run through the same scripts, pictures put side by side
-        default: ''
-      timing:
-        description: also print the frame time per view option (ddc-render, release)
-        default: ''
-      name:
-        description: artifact name
-        default: shots
-      probe:
-        description: instead of pictures, hunt for a --screenshot crash (tools/shot_probe)
-        type: boolean
-        default: false
-permissions:
-  contents: read
-concurrency:
-  group: shots-${{ inputs.branch }}-${{ inputs.name }}
-  cancel-in-progress: false
-env:
-  # the same values as in ci.yml, so that the dependency cache of main is found
-  CARGO_TERM_COLOR: never
-  CARGO_INCREMENTAL: "0"
-  RUST_TOOLCHAIN: "1.95.0"
-  # a panic in a shot names who called
-  RUST_BACKTRACE: "1"
-
 jobs:
-  probe:
-    if: ${{ inputs.probe }}
-    runs-on: windows-latest
-    timeout-minutes: 90
-    env:
-      SCCACHE_GHA_ENABLED: "true"
-      RUSTC_WRAPPER: sccache
-      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+  first-cut:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows, ubuntu]
+    runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 120
     steps:
-      - run: git config --global core.autocrlf false
-        timeout-minutes: 2
       - uses: actions/checkout@v4
-        timeout-minutes: 5
-        with:
-          ref: ${{ inputs.branch }}
-      - name: toolchain
-        timeout-minutes: 10
-        shell: bash
-        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
-      - uses: mozilla-actions/sccache-action@v0.0.9
-        timeout-minutes: 5
-      - name: build
-        timeout-minutes: 60
-        shell: bash
-        run: |
-          cargo build --release -p ddc-app -p ddc-cli --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::did not build"; exit 1; }
-      - name: probe
-        timeout-minutes: 60
-        shell: pwsh
-        env:
-          PROBE_NAME: ${{ inputs.name }}
-        run: ./tools/shot_probe/probe.ps1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        timeout-minutes: 5
-        with:
-          name: ${{ inputs.name }}
-          path: shots/
-          retention-days: 14
-
-  shots:
-    if: ${{ !inputs.probe }}
-    runs-on: ${{ inputs.os }}-latest
-    timeout-minutes: 150
-    env:
-      SCCACHE_GHA_ENABLED: "true"
-      RUSTC_WRAPPER: sccache
-    steps:
-      - run: git config --global core.autocrlf false
-        timeout-minutes: 2
-      - uses: actions/checkout@v4
-        timeout-minutes: 5
-        with:
-          ref: ${{ inputs.branch }}
-      - name: toolchain
-        timeout-minutes: 10
-        shell: bash
-        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
       - name: system libraries
         if: runner.os == 'Linux'
-        timeout-minutes: 10
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
-      - uses: Swatinem/rust-cache@v2
-        timeout-minutes: 10
-        with:
-          shared-key: test-${{ inputs.os }}-latest-ddc-app
-          save-if: false
-      - uses: mozilla-actions/sccache-action@v0.0.9
-        timeout-minutes: 5
-      - name: build
-        timeout-minutes: 60
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+      - name: build this branch, 2.1.1 and v2.1.0
         shell: bash
         run: |
-          cargo build -p ddc-app --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::ddc-app did not build"; exit 1; }
-      - name: pictures
-        timeout-minutes: 30
-        shell: bash
-        env:
-          SCRIPTS: ${{ inputs.scripts }}
-          INLINE: ${{ inputs.inline }}
-          LANGS: ${{ inputs.langs }}
-          THEMES: ${{ inputs.themes }}
-          SIZE: ${{ inputs.size }}
-        run: |
-          abs() { local d; d=$(cd "$1" && pwd); if command -v cygpath > /dev/null; then cygpath -m "$d"; else echo "$d"; fi; }
-          app=target/debug/ddc-app; [ -f "$app.exe" ] && app="$app.exe"
-          mkdir -p shots; out=$(abs shots); root=$(abs .); : > shots/failed.txt
-          list=()
-          if [ -n "$INLINE" ]; then printf '%b\n' "$INLINE" > shots/inline.src; list+=("shots/inline.src"); fi
-          set -f; for pat in $SCRIPTS; do set +f
-            m=0; for src in $pat; do [ -f "$src" ] && { list+=("$src"); m=1; }; done
-            [ $m = 1 ] || echo "no script matches $pat" | tee -a shots/failed.txt
-          set -f; done; set +f
-          [ ${#list[@]} -gt 0 ] || { echo "::error::no script: give scripts or inline"; exit 1; }
-          for src in "${list[@]}"; do
-            stem=$(basename "$src"); stem=${stem%.*}
-            # relative `open` paths keep pointing next to the script (the inline one: the repo root)
-            dir=$(abs "$(dirname "$src")"); [ "$src" = shots/inline.src ] && dir=$root
-            for l in $LANGS; do for t in $THEMES; do
-              n="$stem-$l-$t"
-              {
-                echo "lang $l"; echo "theme $t"
-                grep -qE '^[[:space:]]*size[[:space:]]' "$src" || echo "size $SIZE"
-                tr -d '\r' < "$src" | sed -E \
-                  -e '/^[[:space:]]*(lang|theme)[[:space:]]/d' \
-                  -e "s#^([[:space:]]*shot[[:space:]]+)([^/:]+)\$#\\1$n-\\2#" \
-                  -e "s#^([[:space:]]*open[[:space:]]+)([^/:][^:]*)\$#\\1$dir/\\2#"
-              } > "$out/$n.txt"
-              rc=0; timeout 600 "$app" --ui-shot "$out/$n.txt" --no-recovery > "$out/$n.log" 2>&1 || rc=$?
-              [ $rc = 0 ] || echo "$n: exit $rc, see $n.log" | tee -a shots/failed.txt
-            done; done
-          done
-          { echo "### shots"; echo; find shots -name '*.png' | sort > shots/pictures.txt; echo "pictures: $(wc -l < shots/pictures.txt)"; sed 's#^shots/#- #' shots/pictures.txt; echo; echo "failed: $(wc -l < shots/failed.txt)"; cat shots/failed.txt; } >> "$GITHUB_STEP_SUMMARY"
-      - name: the twin and the pictures side by side
-        if: inputs.twin != ''
-        timeout-minutes: 45
-        shell: bash
-        env:
-          TWIN: ${{ inputs.twin }}
-        run: |
-          # however this step ends, later steps must see the branch again
-          got=$(git rev-parse HEAD); trap 'git checkout -q -f "$got"' EXIT
-          cp tools/side_by_side.py "$RUNNER_TEMP/side_by_side.py"
-          git fetch --depth 1 origin "$TWIN" && git checkout -q -f FETCH_HEAD
-          cargo build -p ddc-app --locked > build-twin.log 2>&1 || { grep -E -A6 '^error' build-twin.log | head -60; echo "::error::the twin did not build"; exit 1; }
-          app=target/debug/ddc-app; [ -f "$app.exe" ] && app="$app.exe"
-          mkdir -p shots/twin
-          for f in shots/*.txt; do
-            [ "$f" = shots/failed.txt ] || [ "$f" = shots/pictures.txt ] && continue
-            cp "$f" shots/twin/
-            n=$(basename "$f" .txt)
-            timeout 600 "$app" --ui-shot "$(pwd -W 2>/dev/null || pwd)/shots/twin/$n.txt" --no-recovery > "shots/twin/$n.log" 2>&1 || echo "twin $n failed, see twin/$n.log" | tee -a shots/failed.txt
-          done
-          python -m pip install -q pillow
-          python "$RUNNER_TEMP/side_by_side.py" shots shots/twin shots/pairs
-      - name: frame time per option
-        if: always() && inputs.timing != ''
-        timeout-minutes: 30
-        shell: bash
-        run: |
-          cargo test --release -p ddc-render --locked frame_cost_per_option -- --ignored --nocapture > timing.log 2>&1 || true
-          grep -E 'frame_cost|^error|panicked' timing.log | tee shots/timing.txt
-          cat shots/timing.txt >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p bin out
+          export CARGO_TARGET_DIR="$PWD/target"
+          [ "$RUNNER_OS" = Windows ] && export CARGO_TARGET_DIR="$(cygpath -w "$PWD/target")"
+          newest() { ls -t $(find target/release -type f -name 'first_cut_probe-*' ! -name '*.d' ! -name '*.pdb') | head -1; }
+          cargo test --release -p ddc-render --test first_cut_probe --no-run
+          cp "$(newest)" bin/p212.exe
+          git fetch -q --depth 1 origin refs/tags/v2.1.0
+          git worktree add -q ../v210 FETCH_HEAD
+          mkdir -p ../v210/crates/render/tests
+          cp crates/render/tests/first_cut_probe.rs ../v210/crates/render/tests/
+          # 2.1.0 has no cascade count in its frame settings
+          f=../v210/crates/render/tests/first_cut_probe.rs
+          sed -i -e 's/fx.cascades, fx.realistic) = (false, 0, 1, false)/fx.realistic) = (false, 0, false)/' -e 's/(fx.shadow_px, fx.cascades) = (2048, 4)/fx.shadow_px = 2048/' $f
+          (cd ../v210 && cargo test --release -p ddc-render --test first_cut_probe --no-run)
+          cp "$(newest)" bin/p210.exe
+          git fetch -q --depth 1 origin 20cd63fbbdd09097ec9dc01a887fee05687097c0
+          git worktree add -q ../v211 FETCH_HEAD
+          mkdir -p ../v211/crates/render/tests
+          cp crates/render/tests/first_cut_probe.rs ../v211/crates/render/tests/
+          (cd ../v211 && cargo test --release -p ddc-render --test first_cut_probe --no-run)
+          cp "$(newest)" bin/p211.exe
       - uses: actions/upload-artifact@v4
-        if: always()
-        timeout-minutes: 5
         with:
-          name: ${{ inputs.name }}
-          path: shots/
-          retention-days: 14
-      - name: verdict
-        timeout-minutes: 2
+          name: probe-exes-${{ matrix.os }}
+          path: bin
+      - name: plain
         shell: bash
-        run: |
-          if [ -s shots/failed.txt ]; then cat shots/failed.txt; exit 1; fi
+        run: bash crates/render/tests/first_cut_probe.sh plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: numbers-plain-${{ matrix.os }}
+          path: out
+      - name: realistic
+        shell: bash
+        run: bash crates/render/tests/first_cut_probe.sh real
+      - uses: actions/upload-artifact@v4
+        with:
+          name: numbers-all-${{ matrix.os }}
+          path: out
