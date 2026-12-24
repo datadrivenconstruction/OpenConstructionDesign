@@ -624,7 +624,7 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     // the world size of a pixel along the line, before any branch
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
-    o.color = line_ink(i);
+    o.color = line_ink(i, length(dpdx(i.world)) + length(dpdy(i.world)));
     o.depth = line_depth(i, i.clip.z, px);
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
@@ -636,6 +636,8 @@ fn fs_line(i: VOut) -> LineOut {
 // behind a face, and the rest is judged as in `fs_line`. No depth is written: the lifted one would
 // hide a pane in front of the edge. The lift also covers the slope of a face seen at a grazing angle.
 const LINE_LIFT: f32 = 1.25;
+// an element this much nearer at a pixel hides the edge without the look around it
+const LINE_HIDDEN: f32 = 1.05;
 
 @vertex
 fn vs_line_soft(v: VIn) -> VOut {
@@ -646,15 +648,28 @@ fn vs_line_soft(v: VIn) -> VOut {
 
 @fragment
 fn fs_line_soft(i: VOut) -> @location(0) vec4<f32> {
+    // derivatives before any branch: the early returns below are not uniform
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
-    let color = line_ink(i);
-    let want = line_depth(i, i.clip.z / LINE_LIFT, px);
-    if (want <= 0.0) { discard; }
-    // where the lifted depth passes and the depth of the edge would not, the edge is hidden
+    let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
+    let z = i.clip.z / LINE_LIFT;
     let at = clamp(vec2<i32>(i.clip.xy), vec2<i32>(0), vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1));
     let d = textureLoad(depth_tex, at, 0).x;
-    if (want < d && i.clip.z >= d) { discard; }
-    return color;
+    let id = textureLoad(id_tex, at, 0).x;
+    // an edge in front of its own element at this pixel is seen: no need to look around
+    if (!(id == i.elem && z >= d)) {
+        // well behind another element: hidden. `discard` alone does not end the shader on this adapter
+        if (id != i.elem && id != GROUND_ID && d > z * LINE_HIDDEN) {
+            discard;
+            return vec4<f32>(0.0);
+        }
+        let want = line_depth(i, z, px);
+        // where the lifted depth passes and the depth of the edge would not, the edge is hidden
+        if (want <= 0.0 || (want < d && i.clip.z >= d)) {
+            discard;
+            return vec4<f32>(0.0);
+        }
+    }
+    return line_ink(i, px_m);
 }
 
 // Ghost pass: only the faces of ghost categories, before everything else and without depth, so
@@ -729,7 +744,7 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
 
 // Edges and the ground grid, apart from `shade`: a software adapter runs every branch of the
 // function a fragment is in, so a line must not pay for the materials of a face.
-fn line_ink(i: VOut) -> vec4<f32> {
+fn line_ink(i: VOut, px_m: f32) -> vec4<f32> {
     let p = picked(i);
     let selected = p.x;
     let hovered = p.y;
@@ -746,7 +761,6 @@ fn line_ink(i: VOut) -> vec4<f32> {
         // wireframe and x-ray in the dark theme: light edges over a dark background
         if (dark > 0.5 && u.style.x > 2.5) { c = vec3<f32>(0.78, 0.81, 0.86); }
         // a pixel wider than a few centimetres sees many members: thinner ink, no grey haze
-        let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
         return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
     }
     // ground grid: thin, fades with distance from the look-at point (relative to camera distance)
@@ -779,7 +793,7 @@ fn shade(i: VOut) -> vec4<f32> {
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
     let dark = u.params.x;
-    if (i.tag >= 0x80000000u) { return line_ink(i); }
+    if (i.tag >= 0x80000000u) { return line_ink(i, length(dpdx(i.world)) + length(dpdy(i.world))); }
     if (clipped(i.world) || face_dropped(i.tag, i.clip.xy, i.elem)) { discard; }
     var tone = 1.0;
     if (is_card(i.tag)) {

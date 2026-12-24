@@ -2831,16 +2831,21 @@ impl Renderer {
             pass.set_bind_group(2, &self.tex.bg, &[]);
         }
         work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
-        // `lines_soft` writes no depth: the ground goes first, or it would paint over the lines
+        // `lines_soft` writes no depth, so the ground goes before the edges, or it would paint over
+        // them. The grid stays on `lines`, ahead of the ground, which its depth keeps off it.
         let soft = self.soft_lines && !xray;
-        if q != Quality::Off && soft {
-            pass.set_pipeline(&pipes.ground);
-            pass.draw(0..6, 0..1);
-        }
-        let lines = if soft { &pipes.lines_soft } else { &pipes.lines };
-        pass.set_pipeline(if xray { &pipes.xray_lines } else { lines });
         // the drawing aids stay out of a picture
-        work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
+        let grid = !fx.realistic && !ghosts;
+        pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
+        work.lines = if grid { self.chunks.draw_grid(&mut pass) } else { 0 };
+        if soft {
+            if q != Quality::Off {
+                pass.set_pipeline(&pipes.ground);
+                pass.draw(0..6, 0..1);
+            }
+            pass.set_pipeline(&pipes.lines_soft);
+        }
+        work.lines += self.chunks.draw_lines(&mut pass, fx.edges, false);
         self.points.draw(&mut pass, key.samples, key.format());
         // after the lines, which hide it by their depth
         if q != Quality::Off && !soft {
