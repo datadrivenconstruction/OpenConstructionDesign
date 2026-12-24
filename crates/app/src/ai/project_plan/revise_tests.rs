@@ -878,22 +878,25 @@ fn a_device_a_person_worked_on_does_not_become_another_one() {
     }
 }
 
-/// The plan moves every ceiling outlet up with the storey: a pinned one stays, the rest is revised.
+/// A pinned device the plan moves sideways stays, and the rest of the house is revised.
 #[test]
 fn a_pinned_device_the_plan_moves_stays_and_the_revision_goes_on() {
-    let mut ed = editor();
+    let (mut ed, mut free) = (editor(), editor());
     house_of(&mut ed, two_floors(3.0));
+    house_of(&mut free, two_floors(3.0));
+    house_of(&mut free, two_floors(3.3));
+    let place = |ed: &Editor, id: i64| ed.model.component(id).map(|s| (s.at.0, s.at.1)).ok();
     let recs = load(&ed.model, "P1").unwrap().recs;
-    let hung = |r: &&Rec| r.table == "comp" && ed.model.component(r.id).is_ok_and(|s| s.at.2 > 1.5);
-    let ids: Vec<i64> = recs.values().filter(hung).map(|r| r.id).collect();
-    assert!(ids.len() > 1);
-    let (pinned, free) = (ids[0], ids[1]);
-    let was = [pinned, free].map(|id| ed.model.component(id).unwrap());
-    ed.model.pin(&[("comp", pinned)]).unwrap();
+    let comps: Vec<i64> = recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
+    let moves = |id: &&i64| place(&free, **id).is_some_and(|p| Some(p) != place(&ed, **id));
+    let id = *comps.iter().find(moves).expect("a higher storey moves no device");
+    let was = place(&ed, id);
+    ed.model.pin(&[("comp", id)]).unwrap();
     let skips = house_of(&mut ed, two_floors(3.3));
-    assert_eq!(ed.model.component(pinned).unwrap().at, was[0].at);
-    assert_ne!(ed.model.component(free).unwrap().at, was[1].at);
-    assert!(skips.iter().any(|s| s.cat == "comp" && s.id == pinned && s.why.contains("pinned")));
+    assert_eq!(place(&ed, id), was);
+    assert!(skips.iter().any(|s| s.cat == "comp" && s.id == id && s.why.contains("pinned")));
+    let others = comps.iter().filter(|x| **x != id && place(&ed, **x) == place(&free, **x)).count();
+    assert_eq!(others, comps.len() - 1, "only the pinned one stands elsewhere");
 }
 
 #[test]

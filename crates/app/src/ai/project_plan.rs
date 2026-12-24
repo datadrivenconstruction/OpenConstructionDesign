@@ -1212,16 +1212,17 @@ fn sync_group(
     flush(cx, out, sy, &mut run)
 }
 
-/// A pinned device the plan has at another place: moving it would refuse the whole revision.
+/// A pinned device the plan has at another place in plan (a pin leaves the height free): moving
+/// it would refuse the whole revision.
 fn pinned_elsewhere(m: &Model, elem: &NewElem, id: i64) -> Result<bool, PlanError> {
-    let NewElem::Comp { level, at, rotation, host, .. } = elem else { return Ok(false) };
+    let NewElem::Comp { level, at, rotation, .. } = elem else { return Ok(false) };
     if !m.is_pinned("comp", id)? {
         return Ok(false);
     }
     let s = m.component(id)?;
     let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
-    let same = s.level == *level && near(s.at.0, at.0) && near(s.at.1, at.1) && near(s.at.2, at.2) && near(s.rotation, *rotation);
-    Ok(host.is_some() || !same)
+    let same = s.level == *level && near(s.at.0, at.0) && near(s.at.1, at.1) && near(s.rotation, *rotation);
+    Ok(!same)
 }
 
 fn held_walls(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<i64>, PlanError> {
