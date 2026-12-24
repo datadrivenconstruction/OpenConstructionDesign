@@ -146,6 +146,10 @@ def report(crate, o, unfinished, timing, out=None):
 
 
 def main(argv):
+    if argv[1:3] == ["run", "ddc-app"]:
+        import probe_connect
+
+        return probe_connect.run()
     head = argv[1:argv.index("--")] if "--" in argv else []
     if len(head) not in (2, 4) or head[0] != "run" or (len(head) == 4 and head[2] != "--out"):
         sys.exit(__doc__)
