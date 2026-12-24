@@ -1199,6 +1199,7 @@ fn a_level_that_was_there_is_recomputed_in_full() {
 fn the_phase_of_new_elements_does_not_make_an_edit_full() {
     let (mut m, b) = base();
     // under the limit of a partial recompute by itself, over it with one phase row for each
+    m.add_walls(&grid_walls(b.lv[1], b.wt, 3000, 600.0)).unwrap();
     let walls: Vec<WallSpec> = (0..2600)
         .map(|i| {
             let a = (f64::from(i % 50) * 5.0, f64::from(i / 50) * 5.0);
@@ -1208,7 +1209,7 @@ fn the_phase_of_new_elements_does_not_make_an_edit_full() {
     let (partial, full) = stats();
     m.add_walls(&walls).unwrap();
     let phased: i64 = m.sql().query_row("SELECT count(*) FROM elem_phase WHERE kind='wall'", [], |r| r.get(0)).unwrap();
-    assert_eq!(phased, 2600, "the case is a model with a current phase after the first");
+    assert_eq!(phased, 5600, "the case is a model with a current phase after the first");
     assert_eq!(stats(), (partial + 1, full));
     let added = snapshot(m.sql()).unwrap();
     crate::regenerate(m.sql()).unwrap();
@@ -1356,5 +1357,19 @@ fn bench_partial_against_full_for_large_edits() {
         }
     }
     assert!(differs.is_empty(), "{differs:?}");
+}
+
+/// Large edits that cost more partial than full: half the model and more, or openings.
+#[test]
+fn a_large_edit_that_is_cheaper_in_full_is_recomputed_in_full() {
+    let (mut m, b) = base();
+    let (partial, full) = stats();
+    let walls = m.add_walls(&grid_walls(b.lv[0], b.wt, 2600, 0.0)).unwrap();
+    assert_eq!(stats(), (partial, full + 1), "the edit is the whole model");
+    let o = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let os: Vec<_> = walls.iter().map(|&w| (w, o.clone(), crate::Swing::default())).collect();
+    let (partial, full) = stats();
+    m.add_openings_with(&os).unwrap();
+    assert_eq!(stats(), (partial, full + 1), "openings in walls all over the model");
 }
 
