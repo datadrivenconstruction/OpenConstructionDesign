@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Család vagy típus exportálása",
+ "fam_export.step_note": "A típus 3D testei a színeikkel. Paraméterek nélkül.",
+ "fam_export.gltf_note": "A típus 3D hálója színekkel, valamint a család neve, a típus neve és a paraméterértékek.",
+ "fam_export.ifc": "IFC típus",
+ "fam_export.ifc_note": "IFC4 típusobjektum geometriával, színekkel és típusparaméterekkel. Elhelyezett elem nélkül.",
+ "fam_export.nothing": "Válasszon ki egy családdal rendelkező elemet, ajtót vagy ablakot"
+}

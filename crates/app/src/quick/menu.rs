@@ -69,6 +69,9 @@ pub fn items(
     if matches!(cat, "wall" | "floor") {
         push("mgr.types");
     }
+    if crate::family_export_ui::selected_comp(ed).is_some() {
+        push("comp.family_export");
+    }
     if matches!(cat, "wall" | "door" | "window" | "opening") {
         push("edit.copy_params");
         if has_clip {

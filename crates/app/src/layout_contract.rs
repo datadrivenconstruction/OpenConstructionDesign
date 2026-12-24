@@ -8671,3 +8671,20 @@ fn coordination_and_load_case_windows_keep_the_contract() {
         });
     }
 }
+
+#[test]
+fn family_export_dialog() {
+    let ed = crate::editor::Editor::new_in_memory().unwrap();
+    let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
+    let def = "family Desk\ncategory furniture\nextrude Board rect(0, 0, 1200mm, 600mm) z(0, 40mm)\n";
+    crate::family_export_ui::open(crate::family_export_ui::Subject { def: def.into(), name: "Desk".into(), ty: None });
+    let mut th = Theme::new(Mode::Dark, Density::Compact);
+    let p = probe("family_export", |ctx| {
+        th.apply(ctx);
+        crate::family_export_ui::windows(ctx, &mut app);
+    });
+    assert_contract("family export", &p, false);
+    for label in ["STEP", "glTF"] {
+        assert!(p.controls.iter().any(|c| c.label == label), "{label}");
+    }
+}

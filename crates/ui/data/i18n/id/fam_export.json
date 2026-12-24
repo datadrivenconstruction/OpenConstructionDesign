@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Ekspor family atau tipe",
+ "fam_export.step_note": "Benda 3D tipe ini beserta warnanya. Tanpa parameter.",
+ "fam_export.gltf_note": "Mesh 3D tipe ini dengan warna, beserta nama family, nama tipe, dan nilai parameter.",
+ "fam_export.ifc": "Tipe IFC",
+ "fam_export.ifc_note": "Objek tipe IFC4 dengan geometri, warna, dan parameter tipe. Tanpa elemen yang ditempatkan.",
+ "fam_export.nothing": "Pilih komponen, pintu, atau jendela yang memiliki family"
+}

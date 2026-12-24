@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "ファミリまたはタイプを書き出す",
+ "fam_export.step_note": "このタイプの 3D ソリッドと色。パラメータは含みません。",
+ "fam_export.gltf_note": "このタイプの色付き 3D メッシュに、ファミリ名、タイプ名、パラメータ値を加えたもの。",
+ "fam_export.ifc": "IFC タイプ",
+ "fam_export.ifc_note": "形状、色、タイプパラメータを持つ IFC4 タイプオブジェクト。配置された要素は含みません。",
+ "fam_export.nothing": "ファミリを持つコンポーネント、ドア、窓を選択してください"
+}

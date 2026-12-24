@@ -383,6 +383,7 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
 
 pub use post::{IfcOptions, IfcSchema};
 pub use units::LengthUnit;
+pub use library_types::export_family_type;
 pub use ext_walls::{explicit as wall_flag_set, wall_flag_in, wall_flags, wall_outward};
 
 /// Export for exchange: schema from `opts` (IFC4 by default; IFC2X3 and IFC4X3 on request),
@@ -1503,6 +1504,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     ramps::zones(&mut c, model, &room_spaces)?;
     covers::ceilings(&mut c, model, &room_spaces)?;
     library_types::write(&mut c, model, &layer_sets)?;
+    let lone = Geo { storey_pl: c.origin, body_ctx, axis_ctx, dir_down: c.dir_z, units: q_units };
+    library_types::component_types(&mut c, &lone, model, &mut comp_type_out)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();

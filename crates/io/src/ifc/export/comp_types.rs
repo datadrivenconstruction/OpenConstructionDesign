@@ -109,7 +109,7 @@ pub(super) fn write(
 ) -> Result<(), String> {
     let mut systems: BTreeMap<String, u32> = BTreeMap::new();
     for (&ctype, t) in types {
-        if t.members.is_empty() {
+        if t.members.is_empty() && t.map.is_none() {
             continue;
         }
         let (fid, tname): (i64, String) = model
@@ -168,12 +168,11 @@ pub(super) fn write(
         rest.push(pre);
         rest.extend(tail);
         let ty = c.rooted(type_class, "comp-type", ctype, &tname, &rest);
-        c.rel(
-            "IFCRELDEFINESBYTYPE",
-            "comp-type-rel",
-            ctype,
-            &[list(&t.members), r(ty)],
-        );
+        if !t.members.is_empty() {
+            c.rel("IFCRELDEFINESBYTYPE", "comp-type-rel", ctype, &[list(&t.members), r(ty)]);
+        } else if let Some(&mat) = t.map.and_then(|m| c.comp_finish.get(&m)) {
+            c.rel("IFCRELASSOCIATESMATERIAL", "comp-type-mat", ctype, &[list(&[ty]), r(mat)]);
+        }
         for (sys, code) in classify::type_codes(&fam, &res) {
             let cls = match systems.get(&sys) {
                 Some(&x) => x,

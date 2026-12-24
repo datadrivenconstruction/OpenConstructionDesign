@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Xuất family hoặc kiểu",
+ "fam_export.step_note": "Các khối 3D của kiểu này kèm màu. Không có tham số.",
+ "fam_export.gltf_note": "Lưới 3D của kiểu này có màu, cùng tên family, tên kiểu và giá trị tham số.",
+ "fam_export.ifc": "Kiểu IFC",
+ "fam_export.ifc_note": "Đối tượng kiểu IFC4 có hình học, màu và tham số kiểu. Không có cấu kiện được đặt.",
+ "fam_export.nothing": "Chọn một thành phần, cửa đi hoặc cửa sổ có family"
+}

@@ -1448,6 +1448,7 @@ impl EditorApp {
         crate::sheet_view::windows(ctx, self);
         crate::deliver::ui::frame(ctx, self);
         crate::family_editor::windows(ctx, self);
+        crate::family_export_ui::windows(ctx, self);
         crate::script_rec::indicator(ctx, self);
         if shown.docks {
             crate::help::refdock::dock(self, ctx);

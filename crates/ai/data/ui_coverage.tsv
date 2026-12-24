@@ -309,6 +309,7 @@ mod.family_cancel	session	-	cancel family edit in place
 mod.family_edit	session	-	enter family edit in place; staged until finish
 mod.family_finish	api	load_family	family_read, then load_family with the changed text; every instance updates
 mod.family_make	api	make_family	selected instances and bodies become one family instance
+comp.family_export	api	family_export	the family and type of the selected element as a file
 mod.group	api	edit_groups:create	name dialog then creates group
 mod.group_add	session	-	stages member for group edit
 mod.group_cancel	session	-	cancel group edit

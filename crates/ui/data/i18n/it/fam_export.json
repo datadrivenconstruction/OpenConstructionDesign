@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Esporta famiglia o tipo",
+ "fam_export.step_note": "I solidi 3D di questo tipo con i loro colori. Nessun parametro.",
+ "fam_export.gltf_note": "La mesh 3D di questo tipo con i colori, più il nome della famiglia, il nome del tipo e i valori dei parametri.",
+ "fam_export.ifc": "Tipo IFC",
+ "fam_export.ifc_note": "Un oggetto tipo IFC4 con geometria, colori e parametri di tipo. Nessun elemento posizionato.",
+ "fam_export.nothing": "Selezionare un componente, una porta o una finestra con una famiglia"
+}

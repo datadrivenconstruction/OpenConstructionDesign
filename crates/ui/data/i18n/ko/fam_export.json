@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "패밀리 또는 유형 내보내기",
+ "fam_export.step_note": "이 유형의 3D 솔리드와 색상. 매개변수는 포함되지 않습니다.",
+ "fam_export.gltf_note": "색상이 있는 이 유형의 3D 메시와 패밀리 이름, 유형 이름, 매개변수 값.",
+ "fam_export.ifc": "IFC 유형",
+ "fam_export.ifc_note": "형상, 색상, 유형 매개변수가 있는 IFC4 유형 객체. 배치된 요소는 없습니다.",
+ "fam_export.nothing": "패밀리가 있는 구성요소, 문 또는 창을 선택하세요"
+}

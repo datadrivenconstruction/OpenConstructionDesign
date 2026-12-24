@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Familie oder Typ exportieren",
+ "fam_export.step_note": "3D-Körper dieses Typs mit ihren Farben. Keine Parameter.",
+ "fam_export.gltf_note": "3D-Netz dieses Typs mit Farben sowie Familienname, Typname und Parameterwerte.",
+ "fam_export.ifc": "IFC-Typ",
+ "fam_export.ifc_note": "Ein IFC4-Typobjekt mit Geometrie, Farben und Typparametern. Kein platziertes Element.",
+ "fam_export.nothing": "Wählen Sie ein Bauteil, eine Tür oder ein Fenster mit Familie aus"
+}

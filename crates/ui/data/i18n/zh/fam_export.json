@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "导出族或类型",
+ "fam_export.step_note": "该类型的三维实体及其颜色。不含参数。",
+ "fam_export.gltf_note": "该类型带颜色的三维网格，以及族名称、类型名称和参数值。",
+ "fam_export.ifc": "IFC 类型",
+ "fam_export.ifc_note": "包含几何、颜色和类型参数的 IFC4 类型对象。不含已放置的图元。",
+ "fam_export.nothing": "请选择带有族的构件、门或窗"
+}

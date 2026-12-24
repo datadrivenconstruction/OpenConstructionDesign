@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Aileyi veya tipi dışa aktar",
+ "fam_export.step_note": "Bu tipin renkli 3B katıları. Parametre yok.",
+ "fam_export.gltf_note": "Bu tipin renkli 3B ağı ile aile adı, tip adı ve parametre değerleri.",
+ "fam_export.ifc": "IFC tipi",
+ "fam_export.ifc_note": "Geometrisi, renkleri ve tip parametreleri olan bir IFC4 tip nesnesi. Yerleştirilmiş öğe yok.",
+ "fam_export.nothing": "Ailesi olan bir bileşen, kapı veya pencere seçin"
+}

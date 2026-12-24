@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Exportovat rodinu nebo typ",
+ "fam_export.step_note": "3D tělesa tohoto typu s jejich barvami. Bez parametrů.",
+ "fam_export.gltf_note": "3D síť tohoto typu s barvami a název rodiny, název typu a hodnoty parametrů.",
+ "fam_export.ifc": "Typ IFC",
+ "fam_export.ifc_note": "Objekt typu IFC4 s geometrií, barvami a parametry typu. Bez umístěného prvku.",
+ "fam_export.nothing": "Vyberte komponentu, dveře nebo okno, které mají rodinu"
+}

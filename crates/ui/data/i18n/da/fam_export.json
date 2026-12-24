@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Eksportér familie eller type",
+ "fam_export.step_note": "3D-legemerne for denne type med deres farver. Ingen parametre.",
+ "fam_export.gltf_note": "3D-mesh for denne type med farver samt familienavn, typenavn og parameterværdier.",
+ "fam_export.ifc": "IFC-type",
+ "fam_export.ifc_note": "Et IFC4-typeobjekt med geometri, farver og typeparametre. Intet placeret element.",
+ "fam_export.nothing": "Vælg en komponent, dør eller et vindue med en familie"
+}

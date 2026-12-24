@@ -1,0 +1,14 @@
+[
+ {
+  "id": "comp.family_export",
+  "dialog": true,
+  "icon": "ifc-out-4",
+  "mnemonic": "FX",
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [
+   "C"
+  ],
+  "stage": "M3"
+ }
+]

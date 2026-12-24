@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Export family or type",
+ "fam_export.step_note": "3D bodies of this type with their colours. No parameters.",
+ "fam_export.gltf_note": "3D mesh of this type with colours, plus the family name, type name and parameter values.",
+ "fam_export.ifc": "IFC type",
+ "fam_export.ifc_note": "An IFC4 type object with its geometry, colours and type parameters. No placed element.",
+ "fam_export.nothing": "Select a component, door or window that has a family"
+}

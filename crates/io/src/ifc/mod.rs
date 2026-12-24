@@ -42,7 +42,7 @@ pub use export::sink::{
 pub use export::comp_types::type_class as component_type_class;
 pub use export::{wall_flag_in, wall_flag_set, wall_flags, wall_outward};
 pub use export::{
-    export_ifc, export_ifc_draft, export_ifc_with, export_ifc_with_warnings, finish_ifc_draft, IfcDraft, write_ifc_file, IfcOptions, IfcSchema, LengthUnit,
+    export_ifc, export_ifc_draft, export_ifc_with, export_ifc_with_warnings, export_family_type, finish_ifc_draft, IfcDraft, write_ifc_file, IfcOptions, IfcSchema, LengthUnit,
 };
 pub use validate::{validate_ifc, IfcIssue, IfcReport, RULES};
 pub use import::{

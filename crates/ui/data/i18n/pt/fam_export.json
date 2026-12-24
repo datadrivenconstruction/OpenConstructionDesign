@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Exportar família ou tipo",
+ "fam_export.step_note": "Os corpos 3D deste tipo com as cores. Sem parâmetros.",
+ "fam_export.gltf_note": "A malha 3D deste tipo com cores, além do nome da família, do nome do tipo e dos valores dos parâmetros.",
+ "fam_export.ifc": "Tipo IFC",
+ "fam_export.ifc_note": "Um objeto de tipo IFC4 com geometria, cores e parâmetros de tipo. Sem elemento colocado.",
+ "fam_export.nothing": "Selecione um componente, porta ou janela com uma família"
+}

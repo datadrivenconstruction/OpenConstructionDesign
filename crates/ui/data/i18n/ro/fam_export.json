@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Exportă familia sau tipul",
+ "fam_export.step_note": "Corpurile 3D ale acestui tip, cu culorile lor. Fără parametri.",
+ "fam_export.gltf_note": "Plasa 3D a acestui tip cu culori, plus numele familiei, numele tipului și valorile parametrilor.",
+ "fam_export.ifc": "Tip IFC",
+ "fam_export.ifc_note": "Un obiect de tip IFC4 cu geometrie, culori și parametri de tip. Fără element plasat.",
+ "fam_export.nothing": "Selectați o componentă, ușă sau fereastră care are o familie"
+}

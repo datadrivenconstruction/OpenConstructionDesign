@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Ekspordi perekond või tüüp",
+ "fam_export.step_note": "Selle tüübi 3D-kehad koos värvidega. Parameetreid pole.",
+ "fam_export.gltf_note": "Selle tüübi 3D-võrk värvidega ning perekonna nimi, tüübi nimi ja parameetrite väärtused.",
+ "fam_export.ifc": "IFC tüüp",
+ "fam_export.ifc_note": "IFC4 tüübiobjekt koos geomeetria, värvide ja tüübiparameetritega. Paigutatud elementi pole.",
+ "fam_export.nothing": "Valige perekonnaga komponent, uks või aken"
+}

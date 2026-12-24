@@ -132,6 +132,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     pane_focus::register,
     crate::clip_tools::register,
     crate::family_make::register,
+    crate::family_export_ui::register,
     crate::family_inplace::register,
     prop_rows::register,
     crate::value_src_ui::register,

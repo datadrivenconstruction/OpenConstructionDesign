@@ -73,6 +73,7 @@ pub mod far_note;
 #[cfg(test)]
 mod far_note_tests;
 pub mod family_part_ask;
+pub mod family_export_ui;
 pub mod family_make;
 mod dim_drag;
 mod dim_look;

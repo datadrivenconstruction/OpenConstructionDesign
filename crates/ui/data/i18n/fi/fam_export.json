@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Vie perhe tai tyyppi",
+ "fam_export.step_note": "Tämän tyypin 3D-kappaleet väreineen. Ei parametreja.",
+ "fam_export.gltf_note": "Tämän tyypin 3D-verkko väreineen sekä perheen nimi, tyypin nimi ja parametrien arvot.",
+ "fam_export.ifc": "IFC-tyyppi",
+ "fam_export.ifc_note": "IFC4-tyyppiobjekti geometrioineen, väreineen ja tyyppiparametreineen. Ei sijoitettua elementtiä.",
+ "fam_export.nothing": "Valitse komponentti, ovi tai ikkuna, jolla on perhe"
+}

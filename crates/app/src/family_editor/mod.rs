@@ -1458,6 +1458,15 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
         {
             acts.push(Action::SaveDraft);
         }
+        let export = ui
+            .add_enabled_ui(s.eval.error.is_none(), |ui| Button::secondary(&cat.t("cmd.comp.family_export")).show(ui, th))
+            .inner;
+        if export.clicked() {
+            let def = s.doc.text().to_string();
+            if let Ok(f) = Family::parse(&def) {
+                crate::family_export_ui::open(crate::family_export_ui::Subject { def, name: f.name, ty: s.ty.clone() });
+            }
+        }
         if let Some(fid) = s.family {
             ui.label(
                 RichText::new(cat.tf("fe.linked", &[("id", &fid.to_string())]))

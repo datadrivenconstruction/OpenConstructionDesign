@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Izvoz obitelji ili tipa",
+ "fam_export.step_note": "3D tijela ovog tipa s bojama. Bez parametara.",
+ "fam_export.gltf_note": "3D mreža ovog tipa s bojama te naziv obitelji, naziv tipa i vrijednosti parametara.",
+ "fam_export.ifc": "IFC tip",
+ "fam_export.ifc_note": "IFC4 objekt tipa s geometrijom, bojama i parametrima tipa. Bez postavljenog elementa.",
+ "fam_export.nothing": "Odaberite komponentu, vrata ili prozor s obitelji"
+}

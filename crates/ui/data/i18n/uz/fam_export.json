@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Oila yoki turni eksport qilish",
+ "fam_export.step_note": "Shu turning 3D jismlari ranglari bilan. Parametrlarsiz.",
+ "fam_export.gltf_note": "Shu turning rangli 3D to'ri hamda oila nomi, tur nomi va parametr qiymatlari.",
+ "fam_export.ifc": "IFC turi",
+ "fam_export.ifc_note": "Geometriyasi, ranglari va tur parametrlari bor IFC4 tur obyekti. Joylashtirilgan elementsiz.",
+ "fam_export.nothing": "Oilasi bor komponent, eshik yoki derazani tanlang"
+}

@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "I-export ang family o type",
+ "fam_export.step_note": "Mga 3D body ng type na ito kasama ang mga kulay. Walang parameter.",
+ "fam_export.gltf_note": "3D mesh ng type na ito na may kulay, kasama ang pangalan ng family, pangalan ng type at mga value ng parameter.",
+ "fam_export.ifc": "IFC type",
+ "fam_export.ifc_note": "Isang IFC4 type object na may geometry, mga kulay at type parameter. Walang nakalagay na elemento.",
+ "fam_export.nothing": "Pumili ng component, pinto o bintana na may family"
+}

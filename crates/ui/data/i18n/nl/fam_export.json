@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Familie of type exporteren",
+ "fam_export.step_note": "De 3D-lichamen van dit type met hun kleuren. Geen parameters.",
+ "fam_export.gltf_note": "Het 3D-mesh van dit type met kleuren, plus de familienaam, typenaam en parameterwaarden.",
+ "fam_export.ifc": "IFC-type",
+ "fam_export.ifc_note": "Een IFC4-typeobject met geometrie, kleuren en typeparameters. Geen geplaatst element.",
+ "fam_export.nothing": "Selecteer een component, deur of raam met een familie"
+}

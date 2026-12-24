@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Eksportuj rodzinę lub typ",
+ "fam_export.step_note": "Bryły 3D tego typu z kolorami. Bez parametrów.",
+ "fam_export.gltf_note": "Siatka 3D tego typu z kolorami oraz nazwa rodziny, nazwa typu i wartości parametrów.",
+ "fam_export.ifc": "Typ IFC",
+ "fam_export.ifc_note": "Obiekt typu IFC4 z geometrią, kolorami i parametrami typu. Bez wstawionego elementu.",
+ "fam_export.nothing": "Wybierz komponent, drzwi lub okno z rodziną"
+}

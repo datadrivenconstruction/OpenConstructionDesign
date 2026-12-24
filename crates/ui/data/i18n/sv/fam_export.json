@@ -1,0 +1,8 @@
+{
+ "cmd.comp.family_export": "Exportera familj eller typ",
+ "fam_export.step_note": "3D-kropparna för denna typ med sina färger. Inga parametrar.",
+ "fam_export.gltf_note": "3D-nätet för denna typ med färger samt familjenamn, typnamn och parametervärden.",
+ "fam_export.ifc": "IFC-typ",
+ "fam_export.ifc_note": "Ett IFC4-typobjekt med geometri, färger och typparametrar. Inget placerat element.",
+ "fam_export.nothing": "Välj en komponent, dörr eller ett fönster med en familj"
+}
