@@ -72,6 +72,9 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     // commands with their own options parse the rest themselves
     let asks_help = argv.get(1..).unwrap_or_default().iter().any(|w| w == "--help" || w == "-h");
     match argv.first().and_then(|a| a.to_str()) {
+        Some("guide") => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::GUIDE.into()), json: false, quiet: false });
+        }
         Some("deliver") if asks_help => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::deliver::USAGE.into()), json: false, quiet: false });
         }

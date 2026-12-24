@@ -42,6 +42,9 @@ pub mod tool;
 use serde_json::{json, Value};
 
 /// Exit codes: everything done, partly done, nothing done (or bad usage).
+/// `ddc guide`: also the AGENTS.md of the download.
+pub const GUIDE: &str = include_str!("../../../packaging/AGENTS.md");
+
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_PARTIAL: i32 = 1;
 pub const EXIT_FAILED: i32 = 2;
@@ -108,6 +111,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       first, so ifc carries IfcProjectedCRS and IfcMapConversion.
       ddc:1.6 or ddc:1.7 saves the project for that earlier release; each table or column it
       has no place for is printed as a warning with the rows it held.
+  ddc guide
+      How an AI agent works with these commands, from connecting to the hand-over.
   ddc deliver <file> --to <folder> [--name <name>] [--export <fmt>]... [--open] [--force]
       The hand-over: <folder>/<name>.ddc and the named exports, nothing else; --open starts the
       editor on it. The last line is the path of the project file. Exit 0 delivered, 1 not opened.
