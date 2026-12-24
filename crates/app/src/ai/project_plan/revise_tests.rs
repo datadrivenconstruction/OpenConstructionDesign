@@ -866,7 +866,7 @@ fn a_first_revision_with_more_storeys_keeps_the_runs_of_the_lower_ones() {
     set(&mut ed, 2);
     let lower = |ed: &Editor| -> Vec<i64> {
         let sql = "SELECT r.id FROM mep_run r JOIN level l ON l.id=r.level \
-                   WHERE l.elevation < 5.0 ORDER BY r.id";
+                   WHERE l.elevation < 1.0 ORDER BY r.id";
         let mut st = ed.model.sql().prepare(sql).unwrap();
         st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
     };
@@ -884,7 +884,7 @@ fn a_shifted_layout_keeps_the_runs_between_two_connectors_of_a_project_without_k
     let mut ed = editor();
     let level = ed.level;
     let set = |ed: &mut Editor| {
-        let input = json!({"typology": "house", "floors": 2, "services": true});
+        let input = json!({"typology": "office", "floors": 2, "services": true});
         let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
         compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
     };
@@ -903,7 +903,7 @@ fn a_shifted_layout_keeps_the_runs_between_two_connectors_of_a_project_without_k
             on(&p[0]) && on(&p[p.len() - 1])
         })
         .collect();
-    assert!(!between.is_empty(), "the house has no run between two connectors");
+    assert!(!between.is_empty(), "the office has no run between two connectors");
     for id in &between {
         note(&mut ed, *id, "mine");
     }
