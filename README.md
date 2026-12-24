@@ -147,10 +147,6 @@ on `127.0.0.1:47621` only, with a token you can revoke in one click.
 An agent works on a draft and asks you to apply it. `/mcp?tools=core` offers a short list of ten
 tools that reaches all the others. More: [AI assistant](docs/user/ai-assistant.md).
 
-If an agent does not connect, press **Check connection** or run `ddc mcp check`: it says what is
-wrong and what to do. An agent that starts programs can use the command `ddc mcp stdio` instead of
-the address; it reads the current token itself.
-
 <details>
 <summary><b>Without a window: command line and Python</b></summary>
 <br>
@@ -159,7 +155,6 @@ the address; it reads the current token itself.
 ddc new house.ddc --levels 2                      # an empty project
 ddc tool list                                     # every tool of the assistant's catalog
 ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
-ddc render house2.ddc                             # a PNG of it, no window
 ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
 ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out housing.ddc
 ```
@@ -167,9 +162,6 @@ ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out hous
 A `ddc tool` write is one undo step saved to `--out`, never over the input. `ddc run` executes a
 Lua script, `ddc ai` runs the assistant with your own provider, `ddc gen` builds a model from a
 brief without AI, `ddc --help` lists the rest.
-
-Work in stages: write a stage, check it (`ddc tool run_checks`), render it (`ddc render`, with
-`--plan <level>` for a plan), look at the picture, correct, then go on.
 
 The [Python package](python/README.md) gives scripts and notebooks the same commands
 (`pip install ./python` from a checkout; [guide](docs/python-api.md)).
