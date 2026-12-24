@@ -441,6 +441,7 @@ fn one_open_run_of_many_is_named_on_the_card_and_needs_no_confirm() {
     names_the_open_run(&plan, stub, &level, &device);
     assert!(blocks(&plan).is_empty(), "{:?}", blocks(&plan));
     apply_and_check(&mut s, &mut ed);
+    assert!(!joined(&ed.model, comp, stub), "applied as proposed");
     ed.model.undo().unwrap();
     assert_eq!(live_hash(&ed.model), before, "one undo step takes all of it back");
 }
