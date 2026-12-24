@@ -232,6 +232,14 @@ struct Shared {
 
 /// Build time of one frame where there are no threads: half of a 60 Hz frame stays for drawing.
 const INLINE_FRAME: web_time::Duration = web_time::Duration::from_millis(8);
+/// Longest build time of one frame, for a view whose frames are slow (a software rasteriser).
+const INLINE_MAX: web_time::Duration = web_time::Duration::from_millis(250);
+
+/// Half of the last frame's duration while the build goes on: where one frame takes half a second to
+/// draw, building 8 ms of it only asks for more such frames.
+pub(crate) fn inline_budget(frame: Option<web_time::Duration>) -> web_time::Duration {
+    frame.map_or(INLINE_FRAME, |f| (f / 2).clamp(INLINE_FRAME, INLINE_MAX))
+}
 
 /// Worker threads; stopped on `Drop`. Without threads (failed to start) tasks
 /// run in place.
@@ -297,12 +305,12 @@ impl Workers {
 
     /// Whether one more task may go out. With threads the queue is short (the next frame decides
     /// the order). Without (the browser) a task runs inside `push`: the frame takes them for
-    /// `INLINE_FRAME`, at least one, and none while built data still waits for its upload.
-    pub fn has_room(&self, jobs: usize, since: web_time::Instant, waiting_upload: bool) -> bool {
+    /// `budget`, at least two, and only one while built data still waits for its upload.
+    pub fn has_room(&self, jobs: usize, since: web_time::Instant, budget: web_time::Duration, waiting_upload: bool) -> bool {
         if self.alive > 0 {
             jobs < self.max_jobs()
         } else {
-            jobs == 0 || (!waiting_upload && since.elapsed() < INLINE_FRAME)
+            jobs == 0 || (!waiting_upload && (jobs < 2 || since.elapsed() < budget))
         }
     }
 
