@@ -1129,7 +1129,12 @@ fn deleted_stay_away(pick: impl Fn(&Editor) -> Vec<i64>) -> (Editor, Vec<Skip>) 
     }
     assert_eq!(count(&ed, "comp"), count(&whole, "comp") - gone.len() as i64);
     // where the same devices of the untouched house are now
-    let stood: Vec<P3> = gone.iter().flat_map(|&id| whole.model.component_ports(Some(id)).unwrap()).map(|p| p.at).collect();
+    let mut stood: Vec<P3> = vec![];
+    for id in &gone {
+        let ports = whole.model.component_ports(Some(*id)).unwrap();
+        assert!(!ports.is_empty(), "device {id} is not in the untouched house");
+        stood.extend(ports.into_iter().map(|p| p.at));
+    }
     let there = |ed: &Editor| {
         let at = |q: P3| stood.iter().any(|s| apart(*s, q) < 6e-3);
         run_ends(ed).into_iter().filter(|e| at(e.1)).count()
@@ -1194,6 +1199,18 @@ fn a_device_never_placed_refuses_the_build_by_name() {
         let mut ed = editor();
         let why = try_step(&mut ed, &prev, |cx, sy| served_devices(cx, sy, &p).map(|_| ())).unwrap_err();
         assert!(why.contains(family) && why.contains("was not placed"), "{why}");
+    }
+}
+
+/// The walls of the storeys above the fortieth and of a tower's basements have slots elsewhere.
+#[test]
+fn a_wall_is_looked_for_where_its_storey_has_its_walls() {
+    for blk in [0, 1, slots::LOW_STOREYS - 1, slots::LOW_STOREYS, slots::LOW_STOREYS + 1, slots::MAX_STOREYS - 1] {
+        let (first, walls) = (slots::block_base(blk), wall_slot(blk, 0));
+        assert_eq!(walls - first, slots::WALLS, "block {blk}");
+        assert!(wall_slot(blk, 3) == walls + 3 && walls + 3 < first + slots::PER_STOREY, "block {blk}");
+        let fixtures = slots::fixture_base(blk);
+        assert!(!(fixtures..fixtures + slots::FIXTURES_PER_STOREY).contains(&walls), "block {blk}");
     }
 }
 

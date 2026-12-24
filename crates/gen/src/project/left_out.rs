@@ -4,7 +4,7 @@
 //! those alone is left out, back to where a run still leads to another device; the rest stays
 //! as designed.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ddc_geom::math::{v3, V3};
 
@@ -19,8 +19,8 @@ pub struct WithoutDevices {
     /// Circuits left out, by way and name, each with the device it went with: its board, or the
     /// first of its devices when none is left.
     pub circuits: Vec<(DeviceAt, String)>,
-    /// Systems whose runs could not be cut back and stay as designed.
-    pub uncut: Vec<SvcSys>,
+    /// Devices whose runs could not be cut back and stay as designed, with the systems.
+    pub uncut: BTreeMap<DeviceAt, Vec<SvcSys>>,
     /// Devices left out that fed others: boards, pump sets, fire inlets.
     pub sources: BTreeSet<DeviceAt>,
 }
@@ -32,29 +32,37 @@ pub fn without_devices(p: &GProject, gone: &BTreeSet<DeviceAt>) -> WithoutDevice
     let fire_links = p.fire.links.iter().chain(p.fire.standpipes.iter().flat_map(|s| &s.links));
     sources.extend(fire_links.filter(|l| l.connector == "Outlet").map(|l| (l.storey, l.fixture)));
     sources.retain(|d| gone.contains(d));
-    let mut uncut = vec![];
+    let mut uncut: BTreeMap<DeviceAt, Vec<SvcSys>> = BTreeMap::new();
     let at = |l: DeviceAt, c: &str| svc::port_world(p, l.0, l.1, c).map(|c| v3(c.at.0, c.at.1, c.at.2));
     for sys in [SvcSys::Cold, SvcSys::Hot, SvcSys::Sanitary, SvcSys::Power] {
         let (mut lost, mut live) = (vec![], vec![]);
         for l in p.services.links.iter().filter(|l| l.sys == sys) {
             let d = (l.storey, l.fixture);
-            let ports = if gone.contains(&d) { &mut lost } else { &mut live };
-            ports.extend(at(d, l.connector));
+            let Some(c) = at(d, l.connector) else { continue };
+            if gone.contains(&d) {
+                lost.push((d, c));
+            } else {
+                live.push(c);
+            }
         }
         let runs = if sys == SvcSys::Power { &mut q.services.elec } else { &mut q.services.water };
-        if cut_back(runs, |r| r, |_, r| r, sys, &lost, &live) {
-            uncut.push(sys);
+        for d in cut_back(runs, |r| r, |_, r| r, sys, &lost, &live) {
+            uncut.entry(d).or_default().push(sys);
         }
     }
     let mut fire = |runs: &mut Vec<GFireRun>, links: &mut Vec<GFireLink>| {
         let (mut lost, mut live) = (vec![], vec![]);
         for l in links.iter() {
             let d = (l.storey, l.fixture);
-            let ports = if gone.contains(&d) { &mut lost } else { &mut live };
-            ports.extend(at(d, l.connector));
+            let Some(c) = at(d, l.connector) else { continue };
+            if gone.contains(&d) {
+                lost.push((d, c));
+            } else {
+                live.push(c);
+            }
         }
-        if cut_back(runs, |r| &r.run, |r, run| GFireRun { run, ..r.clone() }, SvcSys::Fire, &lost, &live) {
-            uncut.push(SvcSys::Fire);
+        for d in cut_back(runs, |r| &r.run, |r, run| GFireRun { run, ..r.clone() }, SvcSys::Fire, &lost, &live) {
+            uncut.entry(d).or_default().push(SvcSys::Fire);
         }
         links.retain(|l| !gone.contains(&(l.storey, l.fixture)));
     };
@@ -86,48 +94,81 @@ pub fn without_devices(p: &GProject, gone: &BTreeSet<DeviceAt>) -> WithoutDevice
     WithoutDevices { project: q, circuits, uncut, sources }
 }
 
+/// Rounds over the connectors one by one: a cut may only fit once its neighbour is made.
+const ROUNDS: usize = 3;
+
 /// Cuts the runs of `sys` in `all` back from the connectors `lost` to where they serve `live` ones.
-/// `true`: the fittings would not take the cut, so the runs stay as designed, a pipe that ends
-/// where a device was with a cap.
+/// Gives the devices whose cut the fittings would not take: their runs stay as designed, a pipe
+/// that ends where one was with a cap.
 fn cut_back<T: Clone>(
     all: &mut Vec<T>,
     run: impl Fn(&T) -> &GRun,
     with: impl Fn(&T, GRun) -> T,
     sys: SvcSys,
-    lost: &[V3],
+    lost: &[(DeviceAt, V3)],
     live: &[V3],
-) -> bool {
+) -> BTreeSet<DeviceAt> {
     let (mine, rest): (Vec<T>, Vec<T>) = all.iter().cloned().partition(|t| run(t).sys == sys);
     if lost.is_empty() || mine.is_empty() {
-        return false;
+        return BTreeSet::new();
     }
     let runs: Vec<&GRun> = mine.iter().map(&run).collect();
-    let cut = pruned(&runs, lost, live);
-    let now: Vec<&GRun> = cut.iter().map(|c| &c.1).collect();
-    let held = no_new_fault(&runs, &now, lost, live);
-    let of: Vec<T> = if held {
-        cut.into_iter().map(|(i, r)| with(&mine[i], r)).collect()
-    } else {
-        let mut of: Vec<GRun> = runs.iter().map(|r| (*r).clone()).collect();
-        let net = svc::network(&runs);
-        for (n, arms) in net.nodes.iter().zip(&net.arms) {
-            // conduit and cable are never capped
-            let [(e, end)] = arms[..] else { continue };
-            if sys != SvcSys::Power && at_one(lost, *n) && !at_one(live, *n) {
-                let (i, tag) = (net.edges[e].0, net.edges[e].3[end]);
-                of[i].caps.0 |= tag == 0;
-                of[i].caps.1 |= tag == 1;
+    // the runs without the connectors of `lost` but for those of `stay`, if the fittings take it
+    let without = |stay: &[usize]| -> Option<Vec<(usize, GRun)>> {
+        let (kept, off): (Vec<usize>, Vec<usize>) = (0..lost.len()).partition(|i| stay.contains(i));
+        let off: Vec<V3> = off.into_iter().map(|i| lost[i].1).collect();
+        let on: Vec<V3> = live.iter().copied().chain(kept.into_iter().map(|i| lost[i].1)).collect();
+        let cut = pruned(&runs, &off, &on);
+        let now: Vec<&GRun> = cut.iter().map(|c| &c.1).collect();
+        no_new_fault(&runs, &now, &off, &on).then_some(cut)
+    };
+    let mut stay: Vec<usize> = vec![];
+    let mut cut = without(&stay).unwrap_or_else(|| {
+        stay = (0..lost.len()).collect();
+        let mut cut: Vec<(usize, GRun)> = runs.iter().map(|r| (*r).clone()).enumerate().collect();
+        for _ in 0..ROUNDS {
+            let before = stay.len();
+            for i in 0..lost.len() {
+                let less: Vec<usize> = stay.iter().copied().filter(|s| *s != i).collect();
+                if less.len() < stay.len() {
+                    if let Some(c) = without(&less) {
+                        (cut, stay) = (c, less);
+                    }
+                }
+            }
+            if stay.len() == before {
+                break;
             }
         }
-        mine.iter().zip(of).map(|(t, r)| with(t, r)).collect()
-    };
+        cut
+    });
+    // conduit and cable are never capped
+    if sys != SvcSys::Power && !stay.is_empty() {
+        let ends: Vec<V3> = stay.iter().map(|&i| lost[i].1).collect();
+        let net = svc::network(&cut.iter().map(|c| &c.1).collect::<Vec<_>>());
+        for (n, arms) in net.nodes.iter().zip(&net.arms) {
+            let [(e, end)] = arms[..] else { continue };
+            if at_one(&ends, *n) && !at_one(live, *n) {
+                let (i, tag) = (net.edges[e].0, net.edges[e].3[end]);
+                cut[i].1.caps.0 |= tag == 0;
+                cut[i].1.caps.1 |= tag == 1;
+            }
+        }
+    }
+    let of: Vec<T> = cut.into_iter().map(|(i, r)| with(&mine[i], r)).collect();
     *all = rest;
     all.extend(of);
-    !held
+    stay.into_iter().map(|i| lost[i].0).collect()
 }
 
 fn at_one(ports: &[V3], p: V3) -> bool {
     ports.iter().any(|q| (*q - p).len() < PORT_TOL)
+}
+
+/// What a fault is, without its numbers and its place.
+fn kind_of(fault: &str) -> String {
+    let what = fault.split(" at ").next().unwrap_or(fault);
+    what.split(' ').filter(|w| w.parse::<usize>().is_err()).collect::<Vec<_>>().join(" ")
 }
 
 /// Whether the runs `now` have no fault that `was` did not have at the same place. A connector
@@ -143,7 +184,7 @@ fn no_new_fault(was: &[&GRun], now: &[&GRun], lost: &[V3], live: &[V3]) -> bool 
     let whole = |f: &str| f.split_once(' ').filter(|x| matches!(x.1, "parts" | "loops")).and_then(|x| Some((x.0.parse::<usize>().ok()?, x.1.to_string())));
     svc::net_faults_at(now, &on).iter().all(|(at, f)| match whole(f) {
         Some((n, what)) => had.iter().filter_map(|h| whole(&h.1)).any(|h| h.1 == what && h.0 >= n),
-        None => had.iter().any(|h| whole(&h.1).is_none() && (h.0 - *at).len() < TOL),
+        None => had.iter().any(|h| kind_of(&h.1) == kind_of(f) && (h.0 - *at).len() < TOL),
     })
 }
 
@@ -258,9 +299,9 @@ mod tests {
     }
 
     /// The faults a cut would leave, with the runs near them before and after.
-    fn why_uncut(p: &GProject, gone: &BTreeSet<DeviceAt>, uncut: &[SvcSys]) -> Vec<String> {
+    fn why_uncut(p: &GProject, gone: &BTreeSet<DeviceAt>, uncut: &BTreeMap<DeviceAt, Vec<SvcSys>>) -> Vec<String> {
         let mut out = vec![];
-        for &sys in uncut {
+        for sys in SvcSys::ALL.into_iter().chain([SvcSys::Fire]).filter(|s| uncut.values().flatten().any(|u| u == s)) {
             let was: Vec<&GRun> = runs(p).into_iter().filter(|r| r.sys == sys).collect();
             let of = |dead: bool| -> Vec<V3> {
                 let at = links(p).into_iter().filter(|l| l.0 == sys && gone.contains(&l.1) == dead);
@@ -365,9 +406,32 @@ mod tests {
         let refs: Vec<&GRun> = all.iter().collect();
         assert_eq!(svc::net_faults(&refs, &[src, lost, live]), Vec::<String>::new());
         let mut now = all.clone();
-        assert!(cut_back(&mut now, |r| r, |_, r| r, SvcSys::Cold, &[lost], &[src, live]));
+        let of = |d: usize| (0, d);
+        assert_eq!(cut_back(&mut now, |r| r, |_, r| r, SvcSys::Cold, &[(of(1), lost)], &[src, live]), BTreeSet::from([of(1)]));
         assert_eq!(now.iter().map(|r| r.caps).collect::<Vec<_>>(), [(false, false), (false, true), (false, false)]);
         assert_eq!(now.iter().map(|r| &r.points).collect::<Vec<_>>(), all.iter().map(|r| &r.points).collect::<Vec<_>>());
+    }
+
+    /// One device whose cut the fittings do not take keeps its run; the others are cut back.
+    #[test]
+    fn one_cut_that_does_not_fit_leaves_the_others_cut() {
+        let bent = |a, b| GRun { bend: Some(0.3), ..pipe(&[a, b]) };
+        let at = (1.0, 0.0, 0.0);
+        let main = bent((-9.0, 0.0, 0.0), at);
+        let tap = pipe(&[(-5.0, 0.0, 0.0), (-5.0, 2.0, 0.0)]);
+        let mut now = vec![main.clone(), bent(at, (2.0, 0.0, 0.0)), bent(at, (1.0, 0.2, 0.0)), tap];
+        let lost = [((0, 1), v3(2.0, 0.0, 0.0)), ((0, 2), v3(-5.0, 2.0, 0.0))];
+        let live = [v3(-9.0, 0.0, 0.0), v3(1.0, 0.2, 0.0)];
+        assert_eq!(cut_back(&mut now, |r| r, |_, r| r, SvcSys::Cold, &lost, &live), BTreeSet::from([(0, 1)]));
+        assert_eq!(now.iter().map(|r| r.caps).collect::<Vec<_>>(), [(false, false), (false, true), (false, false)]);
+        assert_eq!(now[0].points, main.points);
+    }
+
+    #[test]
+    fn faults_are_told_apart_by_what_they_are() {
+        assert_eq!(kind_of("run 5 at (1.0, 0.0, 0.0): too short"), "run");
+        assert_eq!(kind_of("5 branches at (1.0, 0.0, 0.0)"), "branches");
+        assert_ne!(kind_of("open end at (1.0, 0.0, 0.0)"), kind_of("connector at (1.0, 0.0, 0.0) off the network"));
     }
 
     /// As many faults as before, but one at another place.

@@ -2325,6 +2325,11 @@ struct Served {
     on_wall: BTreeMap<project::DeviceAt, i64>,
 }
 
+/// The slot of a wall of a storey block; the blocks of a tall building stand elsewhere.
+fn wall_slot(blk: u32, wall: usize) -> u32 {
+    slots::block_base(blk) + slots::WALLS + wall as u32
+}
+
 /// A device neither placed nor deleted by hand is a fault of the build, which refuses.
 fn served_devices(cx: &CompileCx<'_>, sy: &Sync, p: &GProject) -> Result<Served, PlanError> {
     let (sv, fire) = (&p.services, &p.fire);
@@ -2349,7 +2354,7 @@ fn served_devices(cx: &CompileCx<'_>, sy: &Sync, p: &GProject) -> Result<Served,
             continue;
         }
         let f = p.storeys.get(d.0).and_then(|s| s.layout.fixtures.get(d.1));
-        let wall = f.and_then(|f| f.wall).map(|w| blk * slots::PER_STOREY + slots::WALLS + w as u32);
+        let wall = f.and_then(|f| f.wall).map(|w| wall_slot(blk, w));
         match wall.filter(|w| !cx.slots.contains_key(&(sy.slot0 + w))).and_then(known) {
             Some(w) => {
                 out.on_wall.insert(d, w.id);
@@ -2371,7 +2376,7 @@ fn name_unserved(cx: &mut CompileCx<'_>, s: &Served, w: &project::WithoutDevices
     };
     for (at, id) in &s.gone {
         let mut more = "no pipe or cable is built to it".to_string();
-        if !w.uncut.is_empty() {
+        if w.uncut.contains_key(at) {
             more.push_str(" (one that cannot be shortened stays as it was)");
         }
         let circuits: Vec<&str> = w.circuits.iter().filter(|c| c.0 == *at).map(|c| c.1.as_str()).collect();
