@@ -10,7 +10,7 @@ use ddc_geom::component::catalog::{self, CatalogError};
 use ddc_geom::component::table::{self, Mode, RowTypes, Table as SizeTable};
 use ddc_geom::component::{Family, FamilyError};
 use ddc_io::num_file::{detect_mark, Mark};
-use ddc_ui::widgets::field::{decimal_mark, NumberFormat};
+use ddc_ui::widgets::field::{parse_number, NumberFormat};
 use ddc_ui::widgets::{self, Cell, RowState, Table};
 use ddc_ui::{Catalog, Theme};
 
@@ -72,7 +72,7 @@ pub fn import(
 fn typed(t: &SizeTable, cells: &[String], nf: NumberFormat) -> Vec<String> {
     let one = |(i, s): (usize, &String)| match t.cols.get(i) {
         Some(c) if !c.kind.is_text() => {
-            ddc_ui::numparse::parse(s, decimal_mark(nf)).map_or_else(|_| s.clone(), |v| v.to_string())
+            parse_number(s, nf).map_or_else(|| s.clone(), |v| v.to_string())
         }
         _ => s.clone(),
     };
