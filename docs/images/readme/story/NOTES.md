@@ -62,9 +62,12 @@ Known: base plates still show the slot lines, the hole cutters show as bodies in
 footings sit in unexcavated terrain, no gutter, nothing structurally sized.
 
 ## How the two agent cards are pictured
-agents/mcp*.webp: two crops of the sheet the agent made (the plan above, the filled door table below), as the
-application draws it. agents/script*.webp: the application's realistic render of the saved result, evening sky,
-with a second camera on one base plate as the framed inset. Both themes use the same picture.
+agents/mcp*.webp: the application's Level 2 plan view of the saved result, and below it the door table from the
+sheet the agent made, cut to its header and the Level 2 rows, with the asked columns only (mark, width, height,
+fire rating, level, room; the other columns of the sheet are left out). agents/script*.webp: the application's
+realistic render, evening sky, with a second camera on one base plate as the framed inset. For these pictures
+the steel was given a plain painted look and the anchors a galvanised one (material appearance only, geometry
+unchanged, done by hand after the run). Both themes use the same picture.
 
 ## Card text
 "Asked (shortened)" on the cards condenses the requests above; numbers and commands are from the run logs.
