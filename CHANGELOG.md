@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.2 (unreleased)
 
+- On Windows with DirectX 12 the two graphics programs of the realistic style are compiled at the same time, not one after the other.
 - On Windows with DirectX 12 the window no longer stands still while graphics programs for a style are compiled: the view goes on in the plain style, with a progress card that can be cancelled.
 - A colour set on a material now shows in 3D on walls, slabs, ceilings, roofs, stairs, columns, beams and railings, in the shaded styles too, and in glTF export. Ducts and pipes keep their system colour.
 - Room separators are no longer drawn in 3D as red bars along floors unless "rooms in 3D" is on.
