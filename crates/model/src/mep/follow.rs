@@ -84,8 +84,9 @@ pub(super) struct Kept {
     at: usize,
     runs: HashMap<i64, RunSpec>,
     writes: (u64, u64),
-    /// Ids of all runs, and their ends, until any run is written.
+    /// Ids of all runs, sorted; kept up to date with the rows written.
     ids: Option<Arc<Vec<i64>>>,
+    /// Ends of all runs, until any run is written.
     pub(super) ends: Option<Arc<RunEnds>>,
     links: Option<Arc<Vec<PortLink>>>,
     /// Cable points sorted by x.
@@ -114,29 +115,44 @@ impl Model {
             return Ok(None);
         }
         let mut k = self.run_cache.0.lock().unwrap_or_else(|e| e.into_inner());
-        {
+        // the tracker is let go before the database is asked
+        let (epoch, written, at, writes) = {
             let t = self.tracker.lock().map_err(|_| Error::Invalid("change journal unavailable".into()))?;
             let (epoch, written, at) = t.runs_after(k.epoch, k.at);
-            let writes = t.follow_writes();
-            if k.session != session || k.epoch != epoch {
-                k.runs.clear();
-                (k.ids, k.ends, k.links, k.cables) = (None, None, None, None);
-            } else {
-                if !written.is_empty() {
-                    (k.ids, k.ends) = (None, None);
-                    for row in written {
-                        k.runs.remove(row);
+            (epoch, written.to_vec(), at, t.follow_writes())
+        };
+        if k.session != session || k.epoch != epoch {
+            k.runs.clear();
+            (k.ids, k.ends, k.links, k.cables) = (None, None, None, None);
+        } else {
+            if !written.is_empty() {
+                k.ends = None;
+                for row in &written {
+                    k.runs.remove(row);
+                }
+                // the ids are brought up to date row by row: a plan writes a few runs between two asks
+                if let Some(ids) = k.ids.as_mut() {
+                    let ids = Arc::make_mut(ids);
+                    let mut there = self.db.prepare_cached("SELECT 1 FROM mep_run WHERE id=?1")?;
+                    for &row in &written {
+                        match (ids.binary_search(&row), there.exists([row])?) {
+                            (Ok(i), false) => {
+                                ids.remove(i);
+                            }
+                            (Err(i), true) => ids.insert(i, row),
+                            _ => {}
+                        }
                     }
                 }
-                if k.writes.0 != writes.0 {
-                    k.links = None;
-                }
-                if k.writes.1 != writes.1 {
-                    k.cables = None;
-                }
             }
-            (k.session, k.epoch, k.at, k.writes) = (session, epoch, at, writes);
+            if k.writes.0 != writes.0 {
+                k.links = None;
+            }
+            if k.writes.1 != writes.1 {
+                k.cables = None;
+            }
         }
+        (k.session, k.epoch, k.at, k.writes) = (session, epoch, at, writes);
         Ok(Some(k))
     }
 

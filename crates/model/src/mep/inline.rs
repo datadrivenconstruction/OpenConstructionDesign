@@ -387,7 +387,7 @@ impl Model {
 
     /// Puts those of `comps` that lie on the axis of a run and belong in a line into that run.
     pub fn mep_seat_inline(&mut self, comps: &[i64]) -> Result<(), Error> {
-        if self.mep_runs(None)?.is_empty() {
+        if self.run_ids_now()?.is_empty() {
             return Ok(());
         }
         for &c in comps {
@@ -437,7 +437,10 @@ impl Model {
     }
 
     fn find_seat(&self, comp: i64, plan: bool, system: Option<i64>) -> Result<Option<Seat>, Error> {
-        let runs = self.mep_runs(system)?;
+        let runs = match system {
+            None => self.run_ids_now()?,
+            Some(_) => Arc::new(self.mep_runs(system)?),
+        };
         let spec = self.component(comp)?;
         if runs.is_empty() || matches!(spec.host, CompHost::Wall(_)) {
             return Ok(None);
@@ -453,7 +456,7 @@ impl Model {
         let kinds = self.system_kinds()?;
         let origin = at(self.placement_now(comp)?.origin);
         let mut best: Option<(f64, Seat)> = None;
-        for run in runs {
+        for &run in runs.iter() {
             // a held run takes no unit: not even read
             if is_held(run) {
                 continue;

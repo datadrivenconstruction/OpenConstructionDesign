@@ -600,7 +600,7 @@ fn kept_answers_are_dropped_when_a_savepoint_is_taken_back() {
 }
 
 #[test]
-fn kept_run_ids_see_a_run_added_in_the_plan() {
+fn kept_run_ids_see_a_run_added_and_one_deleted_in_the_plan() {
     let (mut m, l, sa, _, _) = diffuser_on_main();
     let run = duct(sa, l, vec![(0.0, 5.0, 2.9), (2.0, 5.0, 2.9)]);
     let (first, second) = reread(&mut m, |m| m.run_ids_now().unwrap(), |m| {
@@ -608,4 +608,8 @@ fn kept_run_ids_see_a_run_added_in_the_plan() {
     });
     assert_eq!(*second, m.mep_runs(None).unwrap());
     assert_eq!(second.len(), first.len() + 1);
+    let text = format!("DELETE FROM mep_run WHERE id={}", second[0]);
+    let (first, third) = reread(&mut m, |m| m.run_ids_now().unwrap(), |m| sql(m, &text));
+    assert_eq!(*third, m.mep_runs(None).unwrap());
+    assert_eq!(third.len(), first.len() - 1);
 }
