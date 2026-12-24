@@ -3286,7 +3286,7 @@ mod tests {
             ("cut", Some([-6.0, -6.0, -1.0, 6.0, 6.0, 1.0]), None),
             ("ghost", None, Some(ghost)),
         ];
-        for quality in [Quality::Low, Quality::Medium] {
+        for quality in [Quality::Off, Quality::Medium] {
             for (name, clip, cats) in views {
                 let look = Look { clip, cats, quality, ..Look::default() };
                 let Some(lean) = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look)) else { return };
