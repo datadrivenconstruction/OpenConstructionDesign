@@ -4,6 +4,7 @@ quiet
 frames 8
 run view.3d
 frames 8
+run view.gfx_quality
 run view.style_realistic
 sky noon
 cam 3,-7,3 4,0,1.6
