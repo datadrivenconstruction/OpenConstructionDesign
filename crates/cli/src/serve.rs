@@ -195,7 +195,7 @@ fn token(a: &ServeArgs) -> Result<Secret, String> {
 
 /// No window here: a call waits while the unsaved work of a large model is copied, so it gets
 /// its whole time to be picked up.
-fn limits() -> McpLimits {
+pub(crate) fn limits() -> McpLimits {
     let d = McpLimits::default();
     McpLimits { pickup_wait: d.call_wait, ..d }
 }
