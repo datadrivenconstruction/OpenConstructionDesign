@@ -192,6 +192,11 @@ impl SnapState {
         hit
     }
 
+    /// The cursor rests on a point and that rest has not fired yet: another tick is needed.
+    pub fn waiting(&self) -> bool {
+        matches!(self.rest, Some((_, _, false)))
+    }
+
     /// Clock tick with the current point hit (`None` over empty space). A rest of `DWELL_MS` on
     /// the same point captures it, or releases it when it is captured already; returns true then.
     pub fn dwell(&mut self, hit: Option<&SnapHit>, now_ms: u64) -> bool {
