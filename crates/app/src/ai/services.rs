@@ -185,6 +185,8 @@ struct Level {
     beams: [Vec<(P, P)>; 2],
     /// Connectors that look into a wall, true for a cable: what they are joined by runs inside it.
     in_wall: Vec<(P, bool)>,
+    /// Where the cables of the sockets placed so far bend, behind their walls.
+    bends: Vec<(P, P)>,
 }
 
 /// What a piece along a wall asks of its place.
@@ -523,6 +525,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             ceiling: [columns, fit::occupied(m, id, true)].concat(),
             beams: m.mep_beams_at(id)?,
             in_wall,
+            bends: vec![],
         });
         b.rooms.extend(here);
     }
@@ -584,6 +587,19 @@ impl Building {
         ok.then_some(bx)
     }
 
+    /// The place the bend of a cable takes behind the wall of a spot.
+    fn bend(s: &Spot, k: f64) -> (P, P) {
+        let c = add(s.p, s.u, k);
+        let q = [(-BEHIND, -0.06), (BEHIND, -0.06), (-BEHIND, -0.3), (BEHIND, -0.3)];
+        bounds(&q.map(|(x, y)| add(add(c, s.u, x), s.n, y)))
+    }
+
+    /// Whether a body leaves the cables that come through a wall their bend, on the wall itself or
+    /// on the one it meets in a corner.
+    fn leaves_bends(l: &Level, fit: &Fit, bx: &(P, P)) -> bool {
+        fit.body <= 0.0 || l.bends.iter().all(|o| apart(bx, o))
+    }
+
     /// Whether the pipes of a piece at a spot find their way in the wall and through the floor.
     fn suits(l: &Level, s: &Spot, fit: &Fit, gap: f64) -> bool {
         let dot = |a: P, b: P| a.0 * b.0 + a.1 * b.1;
@@ -596,9 +612,7 @@ impl Building {
         });
         // a cable and a body on the two sides of a thin wall are not opposite each other
         let behind = |k: &f64| {
-            let c = add(s.p, s.u, *k);
-            let q = [(-BEHIND, -0.06), (BEHIND, -0.06), (-BEHIND, -0.3), (BEHIND, -0.3)];
-            let bx = bounds(&q.map(|(x, y)| add(add(c, s.u, x), s.n, y)));
+            let bx = Self::bend(s, *k);
             l.floor.iter().all(|o| apart(&bx, o))
         };
         let clear = l.in_wall.iter().filter(|o| o.1 && fit.body > 0.0).all(|o| {
@@ -649,11 +663,14 @@ impl Building {
             let hit = [true, false].into_iter().find_map(|w0| {
                 let on = order.iter().filter(|i| way[**i] == w0);
                 let open: Vec<(Spot, (P, P))> = on.filter_map(|i| self.free(r, &all[*i], w, d).map(|b| (all[*i], b))).collect();
-                PORTS_APART.iter().find_map(|k| open.iter().find(|(s, _)| Self::suits(l, s, fit, *k))).or(open.first()).copied()
+                PORTS_APART.iter().find_map(|k| open.iter().find(|(s, b)| Self::suits(l, s, fit, *k) && Self::leaves_bends(l, fit, b))).or(open.first()).copied()
             });
             let Some((s, bx)) = hit else { break };
             self.levels[li].floor.push(bx);
             self.levels[li].in_wall.extend(fit.ports.iter().map(|k| (add(s.p, s.u, *k), fit.cable)));
+            if fit.cable {
+                self.levels[li].bends.extend(fit.ports.iter().map(|k| Self::bend(&s, *k)));
+            }
             out.push(s);
         }
         out
@@ -1281,6 +1298,7 @@ mod tests {
             ceiling: vec![],
             beams: [vec![], vec![]],
             in_wall: vec![],
+            bends: vec![],
         }
     }
 
@@ -1319,6 +1337,17 @@ mod tests {
         // its own pipes are not a cable
         l.in_wall = vec![((4.0, 4.95), false)];
         assert!(suits(&l, 4.2, &RADIATOR));
+    }
+
+    /// A radiator in the corner behind a socket: they stand on two walls, the bend still meets it.
+    #[test]
+    fn a_radiator_in_a_corner_leaves_the_bend_of_a_socket() {
+        let mut l = bare();
+        let socket = Spot { p: (19.95, 7.75), u: (0.0, 1.0), n: (-1.0, 0.0), wall: None };
+        l.bends.push(Building::bend(&socket, 0.0));
+        let on = |x: f64| ((x - 0.5, 7.75), (x + 0.5, 7.94));
+        assert!(!Building::leaves_bends(&l, &RADIATOR, &on(20.65)) && Building::leaves_bends(&l, &RADIATOR, &on(20.85)));
+        assert!(Building::leaves_bends(&l, &BASIN, &on(20.65)), "only a body close to the wall shuts it");
     }
 
     /// The pipe of a water entry goes up beside the window at the end of a corridor.

@@ -535,23 +535,26 @@ fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, 
 
 /// Plans of a power network at most: each sizes the carriers for the cables of the one before.
 /// Sections only grow, so it settles; a carrier still overfilled is named by the cable fill check.
-const SIZING_ROUNDS: u32 = 4;
+const SIZING_ROUNDS: u32 = 8;
+/// From this plan on every circuit gets the room of one step more, not only those that outgrew it.
+const AHEAD_FROM: u32 = 3;
 
 /// Takes the raised sections of the planned circuits into the cables the carriers are sized for;
 /// whether any outgrew them. The next plan runs elsewhere and may ask for one step more, so the
 /// carriers get room for it, but a circuit alone in a conduit gets no tray for that.
-fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, sections: &[f64]) -> bool {
+fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, sections: &[f64], round: u32) -> bool {
     let mut grown = false;
     for (_, c) in &build.circuits {
         let Some(k) = specs.iter().position(|s| c.devices.first().is_some_and(|d| s.devices.contains(d))) else { continue };
         specs[k].cable = specs[k].cable.max(c.cable);
         let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) else { continue };
-        if carrier::cable_area(c.cable, c.poles) > *a + 1e-6 {
-            let now = carrier::cable_area(c.cable, c.poles);
+        let now = carrier::cable_area(c.cable, c.poles);
+        let outgrown = now > *a + 1e-6;
+        if outgrown || round >= AHEAD_FROM {
             let next = sections.iter().find(|x| **x > c.cable + 1e-9).map(|x| carrier::cable_area(*x, c.poles));
             let alike = |n: &f64| carrier::carrier(*n).domain == carrier::carrier(now).domain;
-            *a = next.filter(alike).unwrap_or(now);
-            grown = true;
+            *a = a.max(next.filter(alike).unwrap_or(now));
+            grown |= outgrown;
         }
     }
     grown
@@ -2512,7 +2515,7 @@ impl Model {
             hang_circuits(&mut out.build, specs.clone(), &out.metrics.failed);
             self.size_planned(&mut out.build)?;
             // the carriers were sized for the cables as they were: thicker ones plan them again
-            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build, &sections) {
+            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build, &sections, round) {
                 return Ok(out);
             }
             round += 1;
@@ -2547,7 +2550,10 @@ impl Model {
             self.size_planned(&mut build)?;
             let mut grown = false;
             for (req, specs) in reqs.iter_mut().zip(&mut circuits) {
-                grown |= carry_grown(req, specs, &build, &sections);
+                grown |= carry_grown(req, specs, &build, &sections, round);
+            }
+            if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                eprintln!("MEP-SIZING round {round}: cables outgrew their carriers {grown}");
             }
             if round == SIZING_ROUNDS || !grown {
                 return Ok((build, notes));
