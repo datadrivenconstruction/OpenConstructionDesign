@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI-agenten har matat in: {list}. Bekräfta värdena eller ange egna.",
  "materials.mat.confirm_agent": "Bekräfta agentens värden",
  "materials.run_values_agent": "Vissa materialvärden i dessa resultat har matats in av AI-agenten och är inte bekräftade.",
- "materials.run_values_unsourced": "Vissa materialvärden i dessa resultat saknar källa."
+ "materials.run_values_unsourced": "Vissa materialvärden i dessa resultat saknar källa.",
+ "materials.mat.value_catalogue": "{value} (från programmets katalog över uppbyggnader)"
 }

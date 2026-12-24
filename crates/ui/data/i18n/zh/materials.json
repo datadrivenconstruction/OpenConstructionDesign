@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI 代理填写了：{list}。请确认这些数值或填写您自己的数值。",
  "materials.mat.confirm_agent": "确认代理填写的数值",
  "materials.run_values_agent": "这些结果中的部分材料数值由 AI 代理填写，尚未确认。",
- "materials.run_values_unsourced": "这些结果中的部分材料数值没有来源。"
+ "materials.run_values_unsourced": "这些结果中的部分材料数值没有来源。",
+ "materials.mat.value_catalogue": "{value}（来自程序的构造做法目录）"
 }

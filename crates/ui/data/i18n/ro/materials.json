@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Agentul IA a introdus: {list}. Confirmați aceste valori sau introduceți-le pe ale dvs.",
  "materials.mat.confirm_agent": "Confirmă valorile agentului",
  "materials.run_values_agent": "Unele valori de material din aceste rezultate au fost introduse de agentul IA și nu sunt confirmate.",
- "materials.run_values_unsourced": "Unele valori de material din aceste rezultate sunt fără sursă."
+ "materials.run_values_unsourced": "Unele valori de material din aceste rezultate sunt fără sursă.",
+ "materials.mat.value_catalogue": "{value} (din catalogul de alcătuiri al programului)"
 }

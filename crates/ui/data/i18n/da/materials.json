@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI-agenten har indtastet: {list}. Bekræft værdierne, eller indtast dine egne.",
  "materials.mat.confirm_agent": "Bekræft agentens værdier",
  "materials.run_values_agent": "Nogle materialeværdier i disse resultater er indtastet af AI-agenten og ikke bekræftet.",
- "materials.run_values_unsourced": "Nogle materialeværdier i disse resultater er uden kilde."
+ "materials.run_values_unsourced": "Nogle materialeværdier i disse resultater er uden kilde.",
+ "materials.mat.value_catalogue": "{value} (fra programmets katalog over opbygninger)"
 }

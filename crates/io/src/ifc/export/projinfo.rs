@@ -112,6 +112,10 @@ pub(super) fn review_pset(c: &mut Ctx, project: u32, model: &Model) {
         if i.lacks_weight {
             rows.push((format!("{}.own_weight", i.kind), "not_counted".to_string()));
         }
+        if !i.origin.is_empty() {
+            let codes: Vec<&str> = i.origin.iter().map(|k| k.trim_start_matches("materials.run_values_")).collect();
+            rows.push((format!("{}.material_origin", i.kind), codes.join(",")));
+        }
         if !by.is_empty() {
             rows.push((format!("{}.by", i.kind), by.to_string()));
             rows.push((format!("{}.date", i.kind), date.to_string()));

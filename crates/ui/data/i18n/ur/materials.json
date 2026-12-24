@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI ایجنٹ نے درج کیا: {list}۔ ان قدروں کی تصدیق کریں یا اپنی قدریں درج کریں۔",
  "materials.mat.confirm_agent": "ایجنٹ کی قدروں کی تصدیق کریں",
  "materials.run_values_agent": "ان نتائج میں مواد کی کچھ قدریں AI ایجنٹ نے درج کی ہیں اور ان کی تصدیق نہیں ہوئی۔",
- "materials.run_values_unsourced": "ان نتائج میں مواد کی کچھ قدریں بغیر ماخذ ہیں۔"
+ "materials.run_values_unsourced": "ان نتائج میں مواد کی کچھ قدریں بغیر ماخذ ہیں۔",
+ "materials.mat.value_catalogue": "{value} (پروگرام کے ساختی تہوں کے کیٹلاگ سے)"
 }

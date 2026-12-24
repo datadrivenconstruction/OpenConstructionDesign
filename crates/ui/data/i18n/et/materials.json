@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Tehisaru agent sisestas: {list}. Kinnitage need väärtused või sisestage enda omad.",
  "materials.mat.confirm_agent": "Kinnita agendi väärtused",
  "materials.run_values_agent": "Mõned nende tulemuste materjaliväärtused sisestas tehisaru agent ja need on kinnitamata.",
- "materials.run_values_unsourced": "Mõned nende tulemuste materjaliväärtused on allikata."
+ "materials.run_values_unsourced": "Mõned nende tulemuste materjaliväärtused on allikata.",
+ "materials.mat.value_catalogue": "{value} (programmi tarindite kataloogist)"
 }

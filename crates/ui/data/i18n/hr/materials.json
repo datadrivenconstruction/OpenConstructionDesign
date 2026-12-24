@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI agent je unio: {list}. Potvrdite te vrijednosti ili unesite svoje.",
  "materials.mat.confirm_agent": "Potvrdi agentove vrijednosti",
  "materials.run_values_agent": "Neke vrijednosti materijala u ovim rezultatima unio je AI agent i nisu potvrđene.",
- "materials.run_values_unsourced": "Neke vrijednosti materijala u ovim rezultatima su bez izvora."
+ "materials.run_values_unsourced": "Neke vrijednosti materijala u ovim rezultatima su bez izvora.",
+ "materials.mat.value_catalogue": "{value} (iz programskog kataloga slojeva)"
 }

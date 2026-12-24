@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI 에이전트가 입력함: {list}. 이 값을 확인하거나 직접 입력하세요.",
  "materials.mat.confirm_agent": "에이전트의 값 확인",
  "materials.run_values_agent": "이 결과의 일부 재료 값은 AI 에이전트가 입력했으며 확인되지 않았습니다.",
- "materials.run_values_unsourced": "이 결과의 일부 재료 값은 출처가 없습니다."
+ "materials.run_values_unsourced": "이 결과의 일부 재료 값은 출처가 없습니다.",
+ "materials.mat.value_catalogue": "{value} (프로그램의 구성 카탈로그에서)"
 }

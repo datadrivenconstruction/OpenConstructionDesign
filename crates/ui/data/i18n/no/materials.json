@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "KI-agenten la inn: {list}. Bekreft verdiene eller legg inn dine egne.",
  "materials.mat.confirm_agent": "Bekreft agentens verdier",
  "materials.run_values_agent": "Noen materialverdier i disse resultatene er lagt inn av KI-agenten og ikke bekreftet.",
- "materials.run_values_unsourced": "Noen materialverdier i disse resultatene er uten kilde."
+ "materials.run_values_unsourced": "Noen materialverdier i disse resultatene er uten kilde.",
+ "materials.mat.value_catalogue": "{value} (fra programmets katalog over oppbygninger)"
 }
