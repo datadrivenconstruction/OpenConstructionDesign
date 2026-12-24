@@ -95,9 +95,7 @@ touched. The server listens on `127.0.0.1` only.
 <tr><td width="118" valign="top"><b>You get</b></td><td>Marks and ratings in the model, and sheet <b>A-10 Door schedule</b>, shown below as the editor opens it.</td></tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-dark.webp"><img src="docs/images/readme/agents/mcp.webp" alt="The run on one card: how the agent connects, the shortened request, the tools it called, the time, and the Level 2 plan with numbered rooms, doors and windows" width="100%"></picture></p>
-
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-sheet-dark.webp"><img src="docs/images/readme/agents/mcp-sheet.webp" alt="The sheet the agent made, opened in the editor: Level 2 plan with marks and dimensions, and beside it the door schedule with fire ratings" width="100%"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-dark.webp"><img src="docs/images/readme/agents/mcp.webp" alt="The run on one card: how the agent connects, the shortened request, the tools it called, the time, and two parts of the sheet it made, as the editor draws them: the Level 2 plan and the filled door schedule" width="100%"></picture></p>
 
 <details>
 <summary><b>The full request</b></summary>
@@ -147,10 +145,10 @@ only, also with version 2.1.0. It is the second run, with a more exact request t
 <tr><td width="118" valign="top"><b>You type</b></td><td><i>Add a steel entrance canopy by the entrance door: columns on base plates with bolts, beams, purlins and a roof deck with a slight fall. Anchors reach at least 150 mm into the footings and 80 mm into the wall.</i> (shortened, full text below)</td></tr>
 <tr><td width="118" valign="top"><b>The agent does</b></td><td>Writes <code>canopy.lua</code>, runs it, reads what <code>ddc check</code> reports and repairs, in 4 rounds. Then it cuts the anchor holes with <code>ddc tool</code>.</td></tr>
 <tr><td width="118" valign="top"><b>Time</b></td><td><b>650 s</b>, from starting the agent to its last word. The request came with a short hint sheet on the Lua functions.</td></tr>
-<tr><td width="118" valign="top"><b>You get</b></td><td>The canopy in the <code>.ddc</code> model, and a script you can keep, change and run again.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>The canopy in the <code>.ddc</code> model, and a script you can keep, change and run again. For the picture, each footing was joined into one body by hand afterwards.</td></tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/script-dark.webp"><img src="docs/images/readme/agents/script.webp" alt="The run on one card: the shortened request, the script and commands the agent ran, the time, and the steel canopy with a close view of a column base" width="100%"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/script-dark.webp"><img src="docs/images/readme/agents/script.webp" alt="The run on one card: the shortened request, the script and commands the agent ran, the time, and the steel canopy over the entrance door with a close view of a base plate" width="100%"></picture></p>
 
 <details>
 <summary><b>The full request</b></summary>
