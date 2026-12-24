@@ -100,3 +100,13 @@ fn revolve_axis_builds_a_solid_with_its_volume() {
     };
     assert!(e.to_string().contains("revolve_axis"), "{e}");
 }
+
+#[test]
+fn a_short_inclined_revolve_axis_keeps_its_direction() {
+    let r = run("part('w', revolve_axis({{0.004, 0}, {0.01, 0}, {0.01, 0.002}, {0.004, 0.002}}, vec3(0, 0, 0), vec3(0.004, 0.007, 0.004)), 'steel')");
+    let json = serde_json::to_value(&r.env).unwrap();
+    let form = &json["groups"][0]["ops"][0]["form"];
+    let d = |k: &str| form["axis_b"][k].as_f64().unwrap() - form["axis_a"][k].as_f64().unwrap();
+    let len = (d("x").powi(2) + d("y").powi(2) + d("z").powi(2)).sqrt();
+    assert!(len >= 0.999, "{form}");
+}

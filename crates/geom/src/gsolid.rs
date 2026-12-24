@@ -1109,7 +1109,8 @@ pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
                 .map(|p| d.cross(*p - *axis_o).abs())
                 .fold(0.0, f64::max);
             let full = full_turn(da);
-            let k = (da / step_for(rmax, sag)).ceil().max(2.0) as usize;
+            // a small turned part stays round: never off its circle by more than 0.5 % of the radius
+            let k = (da / step_for(rmax, sag.min(rmax * 0.005))).ceil().max(2.0) as usize;
             let ao = v3(axis_o.x, axis_o.y, 0.0);
             let ad = v3(d.x, d.y, 0.0);
             let rot = |q: V2, phi: f64| {
