@@ -13,7 +13,8 @@ the check with the ERP link; a crate written `<crate>!` also runs all its tests 
 It writes DIR/<group>.json (what was built) and DIR/<group>.tar (the test binaries, the binaries
 the tests start, the build script outputs), with paths relative to the checkout, so a runner with the same checkout path unpacks them into place.
 
-`run` unpacks the tar and runs shard k of n: a crate with weights in tools/ci_shard.py is cut into
+`run` unpacks the tar and runs shard k of n. The lib binary of a crate in ci_shard.CUT is cut into parts
+and each part gets a shard of its own (the last ones of the group). A crate with weights in tools/ci_shard.py is cut into
 its units exactly as ci_shard.py cuts it, every other crate is one unit. Units that tools/ci_timing.json
 measures above ci_shard.SPLIT_MIN minutes are cut into parts `key#i/p`: the shard lists the tests of the
 binary (`--list`) and runs the test modules of its part as name filters (split_filters); modules that a
@@ -38,7 +39,7 @@ import known_tests
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # measured test minutes of a whole crate on windows-latest (gate run 47305044370); unlisted: 1
 CRATE_MIN = {
-    "ddc-io": 12.5, "ddc-model": 10.4, "ddc-script": 6.6, "ddc-geom": 4.3, "ddc-render": 3.7,
+    "ddc-io": 12.5, "ddc-model": 10.4, "ddc-script": 6.6, "ddc-geom": 4.3, "ddc-render": 32.0,
     "ddc-cli": 2.4, "ddc-ai": 1.4, "ddc-fem": 1.3, "ddc-ui": 1.2, "ddc-bridge-proto": 1.1,
 }
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
@@ -47,7 +48,7 @@ GROUPS = {
     # ddc-cli builds and tests in its own job beside the app build, which it no longer lengthens
     "cli": ("test ddc-cli", "ddc-cli!", 0),
     # link adds the elements.parquet writer and the contract check to the run of ddc-io
-    "libs": ("build libs", "ddc-io+link ddc-render ddc-ui ddc-ai ddc-script bigfile-bench", 2),
+    "libs": ("build libs", "ddc-io+link ddc-render ddc-ui ddc-ai ddc-script bigfile-bench", 4),
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
     # mock-erp runs the link client against the in-process ERP
     "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 2),
@@ -177,7 +178,10 @@ def crate_units(pkg, tier):
         return None  # cut by ci_shard.assign
     if not ci_tiers.runs_crate(crate, tier):
         return []
-    return [(crate, crate, "crate", None, CRATE_MIN.get(crate, 1.0))]
+    w, p = CRATE_MIN.get(crate, 1.0), ci_shard.CUT.get(crate)
+    if p:
+        return [(crate, f"lib#{i}/{p}", "lib", None, w / p) for i in range(1, p + 1)] + [(crate, "others", "others", None, 0.1)]
+    return [(crate, crate, "crate", None, w)]
 
 
 def shard_of(manifest, k, n, tier):
@@ -195,8 +199,14 @@ def shard_of(manifest, k, n, tier):
         print(f"shard {k}/{n} of {crate}, about {load[k - 1]:.0f} min: " + " ".join(u[0] for u in units))
         return [(crate, units)]
     shards, load = [[] for _ in range(n)], [0.0] * n
+    parts = [u for u in whole if u[2] == "lib"]
+    free = n - len(parts) if n > len(parts) else 0
+    if free:
+        for i, u in enumerate(parts, free):
+            shards[i], load[i] = [u], u[4]
+        whole = [u for u in whole if u not in parts]
     for u in sorted(whole, key=lambda u: (-u[4], u[0])):
-        i = min(range(n), key=lambda j: (load[j], j))
+        i = min(range(free or n), key=lambda j: (load[j], j))
         shards[i].append(u)
         load[i] += u[4]
     print(f"shard {k}/{n}, about {load[k - 1]:.0f} min: " + " ".join(u[0] for u in shards[k - 1]))
@@ -330,7 +340,10 @@ def calls(entry, units, crate, tier, lister=listed):
     out = []
     for key, kind, arg in units:
         got = []
-        if kind == "crate":
+        if kind == "others":
+            cut2 = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
+            got = [(e, list(cut2)) for e in exes if e["kind"] != "lib"]
+        elif kind == "crate":
             cut2 = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
             got = [(e, list(cut2)) for e in exes]
         elif kind == "lib":
@@ -464,7 +477,9 @@ def matrix(full):
                 continue
             builds.append({"os": os_, "name": g, "title": title, "crates": crates})
             label = "ddc-app" if g == "app" else g
-            tests += [{"os": os_, "crate": label, "group": g, "shard": f"{k}/{n}"} for k in range(1, n + 1)]
+            own = [c for c in (s.partition("+")[0] for s in crates.split()) for _ in range(ci_shard.CUT.get(c, 0))]
+            names = [label] * (n - len(own)) + own
+            tests += [{"os": os_, "crate": names[k - 1], "group": g, "shard": f"{k}/{n}"} for k in range(1, n + 1)]
     return builds, tests
 
 
