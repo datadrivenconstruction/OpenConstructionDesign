@@ -31,17 +31,12 @@ fn house() -> (Editor, [i64; 2], [i64; 2]) {
     (ed, walls, doors)
 }
 
-/// One call by the scripted model under `scope`: (plan items, the tool's answer is an error, text).
-fn run(ed: &mut Editor, scope: Option<Vec<ElKey>>, name: &str, args: J) -> (usize, bool, String) {
-    let p = ScriptedProvider::new(vec![
-        vec![Script::Tool { name: name.into(), args }],
-        vec![Script::Text("done".into())],
-    ]);
-    let cfg = SessionCfg {
-        provider: p.clone(),
+fn cfg(provider: Arc<ScriptedProvider>) -> SessionCfg {
+    SessionCfg {
+        provider,
         profile: ddc_ai::fake::profile(),
         limits: ddc_ai::Limits::default(),
-        session: "edit-scope".into(),
+        session: format!("edit-scope-{:?}", std::thread::current().id()),
         allow_snapshots: Default::default(),
         extra_generators: vec![],
         extra_rules: vec![],
@@ -49,9 +44,17 @@ fn run(ed: &mut Editor, scope: Option<Vec<ElKey>>, name: &str, args: J) -> (usiz
         confirm_ttl: CONFIRM_TTL,
         target: ddc_ai::catalog::Target::Main,
         auto_replan: false,
-    };
+    }
+}
+
+/// One call by the scripted model under `scope`: (plan items, the tool's answer is an error, text).
+fn run(ed: &mut Editor, scope: Option<Vec<ElKey>>, name: &str, args: J) -> (usize, bool, String) {
+    let p = ScriptedProvider::new(vec![
+        vec![Script::Tool { name: name.into(), args }],
+        vec![Script::Text("done".into())],
+    ]);
     let view = crate::ai::headless::plain_view(ed);
-    let mut s = UiSession::start(ed, cfg, view.clone()).unwrap();
+    let mut s = UiSession::start(ed, cfg(p.clone()), view.clone()).unwrap();
     assert!(s.wait_idle(ed, WAIT), "the session did not open");
     s.set_scope(scope);
     s.send_turn(ed, "open into the corridor".into(), view, ddc_ai::Mode::Propose).unwrap();
@@ -107,6 +110,68 @@ fn a_change_to_anything_else_is_refused_and_leaves_no_item() {
         let (items, error, text) = run(&mut ed, scope.clone(), name, args.clone());
         assert!(error && items == 0 && text.contains("limited to"), "{name} {args}: {items} {text}");
     }
+}
+
+fn form(w: f64) -> J {
+    json!({"kind": "extrude",
+           "profile": {"shape": "rect", "w": {"v": w, "unit": "m"}, "h": {"v": 1.0, "unit": "m"}},
+           "frame": {"origin": {"x": 0, "y": 20, "z": 0, "unit": "m"}, "x": {"x": 1, "y": 0, "z": 0}, "z": {"x": 0, "y": 0, "z": 1}},
+           "start": {"v": 0.0, "unit": "m"}, "end": {"v": 2.0, "unit": "m"}})
+}
+
+fn geometry(ops: J) -> J {
+    json!({"title": "Shape", "level": "L0", "ops": ops})
+}
+
+/// A solid drafted by the same call the model uses, then applied: its key.
+fn with_solid(ed: &mut Editor) -> ElKey {
+    let p = ScriptedProvider::new(vec![
+        vec![Script::Tool { name: "create_geometry".into(), args: geometry(json!([{"action": "solid", "form": form(2.0)}])) }],
+        vec![Script::Text("done".into())],
+    ]);
+    let view = crate::ai::headless::plain_view(ed);
+    let mut s = UiSession::start(ed, cfg(p), view.clone()).unwrap();
+    assert!(s.wait_idle(ed, WAIT));
+    s.send_turn(ed, "a block".into(), view, ddc_ai::Mode::Propose).unwrap();
+    assert!(s.wait_idle(ed, WAIT));
+    s.review(Some(s.plan_rev()));
+    assert!(s.wait_idle(ed, WAIT));
+    s.apply(ed).unwrap();
+    s.end();
+    let id = ed.model.sql().query_row("SELECT id FROM solid", [], |r| r.get(0)).unwrap();
+    ("solid".to_string(), id)
+}
+
+/// "Make it wider": a geometry operation on the selected element drafts.
+#[test]
+fn a_geometry_operation_on_the_selection_drafts() {
+    let (mut ed, ..) = house();
+    let solid = with_solid(&mut ed);
+    let op = json!([{"action": "reshape", "target": format!("solid:{}", solid.1), "form": form(2.2)}]);
+    let (items, error, text) = run(&mut ed, Some(vec![solid]), "create_geometry", geometry(op));
+    assert!(!error && items == 1, "{text}");
+}
+
+#[test]
+fn a_geometry_call_that_writes_elsewhere_or_builds_loose_is_refused_whole() {
+    let (mut ed, walls, _) = house();
+    let solid = with_solid(&mut ed);
+    let reshape = json!({"action": "reshape", "target": format!("solid:{}", solid.1), "form": form(2.2)});
+    let loose = json!({"action": "solid", "form": form(1.0)});
+    let wall_scope = Some(vec![("wall".to_string(), walls[0])]);
+    for (scope, ops) in [(wall_scope, json!([reshape.clone()])), (Some(vec![solid.clone()]), json!([reshape, loose]))] {
+        let (items, error, text) = run(&mut ed, scope, "create_geometry", geometry(ops.clone()));
+        assert!(error && items == 0 && text.contains("limited to"), "{ops}: {items} {text}");
+    }
+}
+
+#[test]
+fn a_script_is_refused_under_a_limit() {
+    let (mut ed, walls, _) = house();
+    let scope = Some(vec![("wall".to_string(), walls[0])]);
+    let script = json!({"title": "S", "script": "part(\"p\", extrude(profile.rect(1, 1), vec3(0, 0, 0), vec3(0, 0, 1)), \"concrete\")"});
+    let (items, error, text) = run(&mut ed, scope, "run_script", script);
+    assert!(error && items == 0, "{text}");
 }
 
 #[test]

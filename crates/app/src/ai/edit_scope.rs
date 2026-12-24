@@ -8,6 +8,7 @@ use super::modify_plan::ToolAct;
 use super::plan::{PlanOp, Targets};
 use crate::editor::Sel;
 use ddc_model::{ElKey, Model, RowDiff, RowKind};
+use serde_json::Value as J;
 use std::collections::BTreeSet;
 
 /// The element keys of a selection; what has no key of its own (annotations) is left out.
@@ -42,6 +43,8 @@ pub enum Named<'a> {
     /// Elements by id or the selection; the caller resolves and checks them.
     Targets(&'a Targets),
     One(ElKey),
+    /// Geometry operations; [`geometry_targets`] says what they write to.
+    Geometry(u32, &'a [J]),
     /// Only makes new things; what it made is checked afterwards.
     Nothing,
     /// May write anywhere: not available while the edit is limited to a selection.
@@ -62,6 +65,7 @@ pub fn named(op: &PlanOp) -> Named<'_> {
         PlanOp::Tool(ToolAct::ElemSet { table, id, .. })
         | PlanOp::Tool(ToolAct::ElemType { table, id, .. })
         | PlanOp::Tool(ToolAct::FamilySwap { table, id, .. }) => one(table, *id),
+        PlanOp::Geometry { slot0, ops } => Named::Geometry(*slot0, ops),
         PlanOp::Create { .. }
         | PlanOp::NewType(_)
         | PlanOp::NewTypeRoles(..)
@@ -73,13 +77,71 @@ pub fn named(op: &PlanOp) -> Named<'_> {
     }
 }
 
+/// References of one operation: existing elements into `ids`, earlier operations into `news`.
+/// `false` when it holds a reference that cannot be checked here.
+fn refs(v: &J, ids: &mut Vec<ElKey>, news: &mut Vec<u64>) -> bool {
+    match v {
+        J::Object(o) => match o.get("by").and_then(J::as_str) {
+            Some("id") => {
+                let cat = o.get("cat").and_then(J::as_str).unwrap_or_default();
+                let Some(id) = o.get("id").and_then(J::as_i64) else { return false };
+                ids.push((super::sets::table_of(cat).to_string(), id));
+                true
+            }
+            Some("new") => o.get("slot").and_then(J::as_u64).map(|s| news.push(s)).is_some(),
+            Some("part") => o.get("of").is_some_and(|x| refs(x, ids, news)),
+            Some(_) => false,
+            // the level a new thing stands on is where it is, not what is written
+            None => o.iter().filter(|(k, _)| *k != "level").all(|(_, x)| refs(x, ids, news)),
+        },
+        J::Array(a) => a.iter().all(|x| refs(x, ids, news)),
+        _ => true,
+    }
+}
+
+/// The existing elements a geometry call writes to. `None` when an operation is not tied to any
+/// of them, neither itself nor as the operand of one that is: it would build something loose.
+pub fn geometry_targets(slot0: u32, ops: &[J]) -> Option<Vec<ElKey>> {
+    let list = super::geo_tools::geo_ops(slot0, ops).ok()?;
+    let mut all = vec![];
+    // (own slot, names an element, slots it uses)
+    let mut parts: Vec<(Option<u64>, bool, Vec<u64>)> = vec![];
+    for op in &list {
+        let v = serde_json::to_value(op).ok()?;
+        if v.get("op").and_then(J::as_str) != Some("geometry") {
+            return None;
+        }
+        let (mut ids, mut news) = (vec![], vec![]);
+        if !refs(&v, &mut ids, &mut news) {
+            return None;
+        }
+        parts.push((v.get("slot").and_then(J::as_u64), !ids.is_empty(), news));
+        all.extend(ids);
+    }
+    loop {
+        let tied: BTreeSet<u64> = parts.iter().filter(|p| p.1).flat_map(|p| p.2.iter().copied().chain(p.0)).collect();
+        let mut more = false;
+        for p in parts.iter_mut().filter(|p| !p.1) {
+            if p.0.is_some_and(|s| tied.contains(&s)) || p.2.iter().any(|s| tied.contains(s)) {
+                p.1 = true;
+                more = true;
+            }
+        }
+        if !more {
+            break;
+        }
+    }
+    parts.iter().all(|p| p.1).then_some(all)
+}
+
 fn is_element(table: &str) -> bool {
-    crate::elem::FAMILIES.iter().any(|f| f.table == table)
+    matches!(table, "freeform" | "steel_conn") || crate::elem::FAMILIES.iter().any(|f| f.table == table)
 }
 
 /// The element a written row would change outside the scope, if any. `before` and `after` are
-/// [`closure`] around the write.
-pub fn outside(r: &RowDiff, before: &BTreeSet<ElKey>, after: &BTreeSet<ElKey>) -> Option<ElKey> {
+/// [`closure`] around the write. `geometry`: a call whose every operation is tied to the scope;
+/// what it makes is its result, and it may change nothing else.
+pub fn outside(r: &RowDiff, before: &BTreeSet<ElKey>, after: &BTreeSet<ElKey>, geometry: bool) -> Option<ElKey> {
     let owner = r.owner.clone()?;
     if r.secondary() {
         return None;
@@ -92,10 +154,10 @@ pub fn outside(r: &RowDiff, before: &BTreeSet<ElKey>, after: &BTreeSet<ElKey>) -
         return None;
     }
     match r.kind {
-        RowKind::Created => (!after.contains(&owner)).then_some(owner),
+        RowKind::Created => (!geometry && !after.contains(&owner)).then_some(owner),
         RowKind::Deleted => (!before.contains(&owner)).then_some(owner),
-        // not named by the operation: the model moved it along
-        RowKind::Changed => None,
+        // not named by an edit: the model moved it along
+        RowKind::Changed => (geometry && !before.contains(&owner) && !after.contains(&owner)).then_some(owner),
     }
 }
 

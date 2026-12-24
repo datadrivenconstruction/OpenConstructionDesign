@@ -1096,6 +1096,10 @@ impl Core {
             Named::Targets(t) => self.resolve_target(t).map_err(|e| e.0)?.iter().map(super::sets::Key::el).collect(),
             Named::One(k) => vec![k],
             Named::Nothing => vec![],
+            Named::Geometry(slot0, ops) => match super::edit_scope::geometry_targets(slot0, ops) {
+                Some(keys) => keys,
+                None => return Err(self.scope_refusal(scope, &[])),
+            },
             Named::Anywhere => return Err(self.scope_refusal(scope, &[])),
         };
         let beyond: Vec<_> = asked.into_iter().filter(|k| !inside.contains(k)).collect();
@@ -1179,6 +1183,7 @@ impl Core {
             );
             return Err(no_effect_text(&skips));
         }
+        let geometry = matches!(op, PlanOp::Geometry { .. });
         let mut tally = plan::ItemTally::new(&steps);
         let mut beyond: Vec<ddc_model::ElKey> = vec![];
         let read = match &limit {
@@ -1186,7 +1191,7 @@ impl Core {
                 self.ed
                     .model
                     .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |page| {
-                        beyond.extend(page.rows.iter().filter_map(|r| super::edit_scope::outside(r, before, &after)));
+                        beyond.extend(page.rows.iter().filter_map(|r| super::edit_scope::outside(r, before, &after, geometry)));
                         tally.add(&page)
                     })
                     .map_err(|e| e.to_string())
@@ -1231,6 +1236,10 @@ impl Core {
         let counts = tally.finish(&self.plan, &touched);
         let made: HashSet<ddc_model::ElKey> =
             steps.iter().flat_map(super::exec::created_keys).collect();
+        // a converted or cut element lives on in what the call made of it
+        if let (true, Some(scope)) = (geometry, &mut self.scope) {
+            scope.extend(made.iter().cloned());
+        }
         self.plan.next_item = id;
         self.plan.units.insert(id, self.ed.tool.units);
         self.plan.steps.push((id, steps));

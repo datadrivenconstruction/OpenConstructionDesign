@@ -9,6 +9,8 @@ pub mod agent_draft_card;
 pub mod ask_bar;
 pub mod asks;
 mod edit_words;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod edit_words_tests;
 pub use edit_words::{draw as edit_words_ui, open as edit_words_open};
 pub mod attach_ui;
 pub mod audit_ui;
