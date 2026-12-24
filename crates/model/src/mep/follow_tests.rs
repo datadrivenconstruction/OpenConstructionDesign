@@ -502,3 +502,37 @@ fn a_new_plan_reads_what_another_connection_wrote() {
     drop((a, b));
     let _ = std::fs::remove_file(&path);
 }
+
+/// The plan moves a free device, draws a run by hand from it and moves it again.
+fn draw_between_moves(kept: bool) -> Vec<RunSpec> {
+    let (mut m, l, sa, comp, _) = diffuser_on_main();
+    let mut free = m.component(comp).unwrap();
+    free.at.0 = 6.0;
+    let other = m.add_component(&free).unwrap();
+    super::follow::OFF.with(|o| o.set(!kept));
+    let (drawn, torn) = with_deferred_follow(|| {
+        apply(&mut m, |m| {
+            let shift = |m: &mut Model, dx: f64| -> Result<_, Error> {
+                let mut s = m.component(other)?;
+                s.at.0 += dx;
+                m.mep_update_device(other, &s)
+            };
+            shift(m, 0.25)?;
+            let q = m.component_ports(Some(other))?[0].at;
+            let pts = vec![q, (q.0, q.1, q.2 + 0.3), (q.0 + 2.0, q.1, q.2 + 0.3)];
+            let drawn = m.add_mep_run(&duct(sa, l, pts))?;
+            shift(m, 0.5)?;
+            Ok(drawn)
+        })
+        .unwrap()
+    });
+    super::follow::OFF.with(|o| o.set(false));
+    assert!(torn.is_empty(), "{torn:?}");
+    assert!(joined(&m, other, drawn), "{:?}", m.mep_run(drawn).unwrap().points);
+    m.mep_runs(None).unwrap().into_iter().map(|id| m.mep_run(id).unwrap()).collect()
+}
+
+#[test]
+fn a_run_drawn_by_hand_in_the_middle_of_a_plan_is_followed_by_the_next_move() {
+    assert_eq!(draw_between_moves(true), draw_between_moves(false));
+}

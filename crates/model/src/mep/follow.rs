@@ -9,7 +9,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{apply_slope, Domain, SystemKind};
@@ -18,7 +18,7 @@ use super::check::min_fall;
 use super::inline::{fits, inline_pairs, RunEnds};
 use super::manual::{port_row, same_net};
 use super::{
-    check_edit, nearest_on, p3, parse_points, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL,
+    check_edit, nearest_on, p3, parse_points, read_run, MepIssue, PortLink, RunSpec, WorldPort, PORT_TOL, TOL,
 };
 use crate::ops::Inv;
 use crate::{CompHost, CompSpec, Error, Model, Placement, Target};
@@ -78,11 +78,17 @@ pub struct Torn {
 pub(crate) struct RunCache(Mutex<Kept>);
 
 #[derive(Default)]
-struct Kept {
+pub(super) struct Kept {
     session: u64,
     epoch: u64,
     at: usize,
     runs: HashMap<i64, RunSpec>,
+    writes: (u64, u64),
+    /// Ends of all runs, until any run is written.
+    pub(super) ends: Option<Arc<RunEnds>>,
+    links: Option<Arc<Vec<PortLink>>>,
+    /// Cable points sorted by x.
+    cables: Option<Arc<Vec<V3>>>,
 }
 
 /// Debug: kept runs are compared with their rows, one answer in [`CHECK_EVERY`]: a run is asked
@@ -98,29 +104,46 @@ pub fn check_run_cache(on: bool) {
 }
 
 impl Model {
-    /// [`read_run`], answered from the rows kept while a plan runs.
-    pub(super) fn run_now(&self, id: i64) -> Result<RunSpec, Error> {
+    /// What a running plan keeps, brought up to the rows written since; None outside a plan.
+    pub(super) fn kept(&self) -> Result<Option<MutexGuard<'_, Kept>>, Error> {
         let session = SESSION.with(Cell::get);
         #[cfg(test)]
         let session = if OFF.with(Cell::get) { 0 } else { session };
         if session == 0 {
-            return read_run(&self.db, id);
+            return Ok(None);
         }
         let mut k = self.run_cache.0.lock().unwrap_or_else(|e| e.into_inner());
         {
             let t = self.tracker.lock().map_err(|_| Error::Invalid("change journal unavailable".into()))?;
             let (epoch, written, at) = t.runs_after(k.epoch, k.at);
+            let writes = t.follow_writes();
             if k.session != session || k.epoch != epoch {
                 k.runs.clear();
+                (k.ends, k.links, k.cables) = (None, None, None);
             } else {
-                for row in written {
-                    k.runs.remove(row);
+                if !written.is_empty() {
+                    k.ends = None;
+                    for row in written {
+                        k.runs.remove(row);
+                    }
+                }
+                if k.writes.0 != writes.0 {
+                    k.links = None;
+                }
+                if k.writes.1 != writes.1 {
+                    k.cables = None;
                 }
             }
-            (k.session, k.epoch, k.at) = (session, epoch, at);
+            (k.session, k.epoch, k.at, k.writes) = (session, epoch, at, writes);
         }
+        Ok(Some(k))
+    }
+
+    /// [`read_run`], answered from the rows kept while a plan runs.
+    pub(super) fn run_now(&self, id: i64) -> Result<RunSpec, Error> {
+        let Some(mut k) = self.kept()? else { return read_run(&self.db, id) };
         if let Some(s) = k.runs.get(&id) {
-            if CHECK.load(Ordering::Relaxed) && ANSWERS.fetch_add(1, Ordering::Relaxed) % CHECK_EVERY == 0 {
+            if sampled() {
                 assert_eq!(*s, read_run(&self.db, id)?, "stale run {id}");
             }
             return Ok(s.clone());
@@ -129,6 +152,46 @@ impl Model {
         k.runs.insert(id, s.clone());
         Ok(s)
     }
+
+    /// Every connection of a port.
+    fn links_now(&self) -> Result<Arc<Vec<PortLink>>, Error> {
+        if let Some(l) = self.kept()?.and_then(|k| k.links.clone()) {
+            if sampled() {
+                assert!(*l == self.mep_port_links(None)?, "stale port links");
+            }
+            return Ok(l);
+        }
+        let l = Arc::new(self.mep_port_links(None)?);
+        if let Some(mut k) = self.kept()? {
+            k.links = Some(l.clone());
+        }
+        Ok(l)
+    }
+
+    /// [`Self::cable_points`] sorted by x.
+    fn cables_now(&self) -> Result<Arc<Vec<V3>>, Error> {
+        let read = || -> Result<Vec<V3>, Error> {
+            let mut c = self.cable_points()?;
+            c.sort_by(|a, b| a.x.total_cmp(&b.x));
+            Ok(c)
+        };
+        if let Some(c) = self.kept()?.and_then(|k| k.cables.clone()) {
+            if sampled() {
+                assert!(*c == read()?, "stale cables");
+            }
+            return Ok(c);
+        }
+        let c = Arc::new(read()?);
+        if let Some(mut k) = self.kept()? {
+            k.cables = Some(c.clone());
+        }
+        Ok(c)
+    }
+}
+
+/// One kept answer in [`CHECK_EVERY`] is due for comparing, while [`check_run_cache`] is on.
+pub(super) fn sampled() -> bool {
+    CHECK.load(Ordering::Relaxed) && ANSWERS.fetch_add(1, Ordering::Relaxed) % CHECK_EVERY == 0
 }
 
 thread_local! {
@@ -747,24 +810,15 @@ impl Model {
 
     /// Those of `ports` a run end or a cable piece sits on, or that a system is linked to.
     fn joined_ports(&self, ports: Vec<WorldPort>) -> Result<Vec<WorldPort>, Error> {
-        let mut ends: Vec<V3> = self.cable_points()?;
-        for id in self.mep_runs(None)? {
-            let Ok(r) = self.run_now(id) else { continue };
-            let p = r.pts();
-            if p.len() >= 2 {
-                ends.extend([p[0], p[p.len() - 1]]);
-            }
-        }
-        ends.sort_by(|a, b| a.x.total_cmp(&b.x));
-        let linked: HashSet<(i64, String)> =
-            self.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
+        let (cables, ends, links) = (self.cables_now()?, self.run_ends()?, self.links_now()?);
+        let linked: HashSet<(i64, &str)> = links.iter().map(|l| (l.comp, l.connector.as_str())).collect();
         let sat_on = |p: V3| {
-            let from = ends.partition_point(|e| e.x < p.x - PORT_TOL);
-            ends[from..].iter().take_while(|e| e.x <= p.x + PORT_TOL).any(|e| (*e - p).len() < PORT_TOL)
+            let from = cables.partition_point(|e| e.x < p.x - PORT_TOL);
+            ends.any_at(p) || cables[from..].iter().take_while(|e| e.x <= p.x + PORT_TOL).any(|e| (*e - p).len() < PORT_TOL)
         };
         Ok(ports
             .into_iter()
-            .filter(|p| sat_on(at(p.at)) || linked.contains(&(p.comp, p.name.clone())))
+            .filter(|p| sat_on(at(p.at)) || linked.contains(&(p.comp, p.name.as_str())))
             .collect())
     }
 
@@ -854,7 +908,7 @@ impl Model {
         let mut mv: Vec<Move> = vec![];
         let mut sized: Vec<(WorldPort, WorldPort)> = vec![];
         let mut pairs: Vec<(WorldPort, WorldPort)> = vec![];
-        let mut ends: Option<RunEnds> = None;
+        let mut ends: Option<Arc<RunEnds>> = None;
         for (done, b) in before.iter().enumerate() {
             step(done, before.len())?;
             let a = match self.world_port(b.comp, &b.name) {
@@ -893,9 +947,9 @@ impl Model {
         }
         if pairs.iter().any(|(b, a)| (at(a.at) - at(b.at)).len() > TOL) {
             let links = self
-                .mep_port_links(None)?
-                .into_iter()
-                .map(|l| ((l.comp, l.connector), l.system))
+                .links_now()?
+                .iter()
+                .map(|l| ((l.comp, l.connector.clone()), l.system))
                 .collect();
             unflip(&mut pairs, &links);
         }

@@ -6,11 +6,13 @@
 //! connector has another size gets a short piece of that size, and the network puts the reducer
 //! between the two.
 
+use std::sync::Arc;
+
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{apply_slope, part_roll, transition_length, Domain, PipeMaterial, Section, Shape};
 
 use super::check::nominal_mm;
-use super::follow::{at, followed, is_held, warn};
+use super::follow::{at, followed, is_held, sampled, warn};
 use super::manual::{accepts, link_port, same_net};
 use super::split::{resized, NewSize};
 use super::{invalid, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
@@ -121,6 +123,7 @@ fn part_of(s: &RunSpec, whole: &[V3], v: Vec<V3>, caps: (bool, bool)) -> RunSpec
 }
 
 /// One end of a run; `far` is the other end of a straight one.
+#[derive(PartialEq)]
 pub(super) struct RunEnd {
     pub(super) at: V3,
     pub(super) far: Option<V3>,
@@ -129,6 +132,7 @@ pub(super) struct RunEnd {
 }
 
 /// Run ends sorted by x, to be asked by place.
+#[derive(PartialEq)]
 pub(super) struct RunEnds(Vec<RunEnd>);
 
 impl RunEnds {
@@ -176,7 +180,21 @@ struct Gap {
 
 impl Model {
     /// The ends of all runs, read once.
-    pub(super) fn run_ends(&self) -> Result<RunEnds, Error> {
+    pub(super) fn run_ends(&self) -> Result<Arc<RunEnds>, Error> {
+        if let Some(e) = self.kept()?.and_then(|k| k.ends.clone()) {
+            if sampled() {
+                assert!(*e == self.read_run_ends()?, "stale run ends");
+            }
+            return Ok(e);
+        }
+        let e = Arc::new(self.read_run_ends()?);
+        if let Some(mut k) = self.kept()? {
+            k.ends = Some(e.clone());
+        }
+        Ok(e)
+    }
+
+    fn read_run_ends(&self) -> Result<RunEnds, Error> {
         let mut out = vec![];
         for run in self.mep_runs(None)? {
             let Ok(s) = self.run_now(run) else { continue };

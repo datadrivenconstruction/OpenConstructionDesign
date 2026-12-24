@@ -74,6 +74,9 @@ pub(crate) struct Tracker {
     run_log: Vec<i64>,
     /// Grows when `run_log` no longer tells all that changed.
     run_epoch: u64,
+    /// Rows of `mep_port` and of `elec_cable` written.
+    port_writes: u64,
+    cable_writes: u64,
 }
 
 /// What a drawing is made of, for [`crate::Model::drawn_rev`].
@@ -185,6 +188,11 @@ impl Tracker {
             }
             self.run_log.push(rowid);
         }
+        match table {
+            "mep_port" => self.port_writes += 1,
+            "elec_cable" => self.cable_writes += 1,
+            _ => {}
+        }
         if !sheet_only(table) {
             self.drawn_before.get_or_insert(self.drawn);
             self.last_drawn += 1;
@@ -255,6 +263,10 @@ impl Tracker {
     pub(crate) fn runs_after(&self, epoch: u64, at: usize) -> (u64, &[i64], usize) {
         let new = if epoch == self.run_epoch { &self.run_log[at.min(self.run_log.len())..] } else { &[] };
         (self.run_epoch, new, self.run_log.len())
+    }
+    /// Grows with every row written to the two tables; [`Self::runs_after`] tells of rollbacks.
+    pub(crate) fn follow_writes(&self) -> (u64, u64) {
+        (self.port_writes, self.cable_writes)
     }
     fn push(&mut self, t: Arc<str>, rowid: i64) {
         if self.log.len() >= WINDOW {
