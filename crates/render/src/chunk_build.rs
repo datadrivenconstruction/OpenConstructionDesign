@@ -252,6 +252,18 @@ pub(crate) fn inline_budget(last: Option<(web_time::Duration, web_time::Duration
         .map_or(INLINE_FRAME, |drawn| (drawn / 2).clamp(INLINE_FRAME, INLINE_MAX))
 }
 
+/// The drawing time a build goes by, from what it kept and the last pause. The browser queues frames
+/// ahead of the card, so a short pause says little: a long one counts on, losing an eighth a pump.
+pub(crate) fn drawn_time(
+    kept: web_time::Duration,
+    interval: web_time::Duration,
+    built: web_time::Duration,
+) -> web_time::Duration {
+    let drawn = interval.saturating_sub(built);
+    let kept = kept - kept / 8;
+    if drawn < INLINE_AWAY { drawn.max(kept) } else { kept }
+}
+
 /// Worker threads; stopped on `Drop`. Without threads (failed to start) tasks
 /// run in place.
 pub(crate) struct Workers {
@@ -560,6 +572,21 @@ mod tests {
         assert!(!w.has_room(1, since, INLINE_MAX, false, false), "the next piece would not fit");
         w.shared.last_us.store(0, Ordering::Relaxed);
         assert!(!w.has_room(1, since, INLINE_MAX, true, false), "built data waits for its upload");
+    }
+
+    #[test]
+    fn a_long_pause_counts_for_the_following_pumps() {
+        let ms = web_time::Duration::from_millis;
+        let budget = |d| inline_budget(Some((d, ms(0))));
+        assert_eq!(drawn_time(ms(0), ms(700), ms(250)), ms(450), "the last build is not drawing time");
+        let mut kept = drawn_time(ms(0), ms(520), ms(0));
+        kept = drawn_time(kept, ms(21), ms(0));
+        assert!(budget(kept) >= ms(200), "frames queued ahead of the card: {kept:?}");
+        assert_eq!(drawn_time(ms(0), ms(60_000), ms(0)), ms(0), "back from a hidden tab");
+        for _ in 0..40 {
+            kept = drawn_time(kept, ms(16), ms(0));
+        }
+        assert_eq!((kept, budget(kept)), (ms(16), INLINE_FRAME), "one hitch passes");
     }
 
     #[test]
