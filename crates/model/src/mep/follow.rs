@@ -122,16 +122,16 @@ impl Model {
                 (k.ends, k.links, k.cables) = (None, None, None);
             } else {
                 if !written.is_empty() {
-                    k.ends = None;
+                    
                     for row in written {
                         k.runs.remove(row);
                     }
                 }
                 if k.writes.0 != writes.0 {
-                    k.links = None;
+                    
                 }
                 if k.writes.1 != writes.1 {
-                    k.cables = None;
+                    
                 }
             }
             (k.session, k.epoch, k.at, k.writes) = (session, epoch, at, writes);
