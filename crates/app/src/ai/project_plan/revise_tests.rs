@@ -535,9 +535,7 @@ fn a_device_moved_after_a_revision_in_one_plan_is_followed_on_apply_as_in_the_dr
         let mut spec = draft.model.component(id).unwrap();
         spec.at.0 += 0.05;
         let mut moved = vec![];
-        let (res, _) = ddc_model::with_deferred_follow(|| {
-            compiling(&mut draft, |cx| crate::ai::plan::push(cx, &mut moved, ModelStep::Comp { id, spec }).map(|_| ()))
-        });
+        let res = compiling(&mut draft, |cx| crate::ai::plan::push(cx, &mut moved, ModelStep::Comp { id, spec }).map(|_| ()));
         if res.is_ok() && all_runs(&draft) != before {
             steps.extend(moved);
             followed = true;
