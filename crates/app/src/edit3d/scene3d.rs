@@ -497,7 +497,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
         c.at.retain(|k, _| k.0 != "mesh");
     }
     let ed: &Editor = ed;
-    let key = (ed.level, ed.scene_origin().key(), ed.rooms3d_pref, ed.detail.nosing.to_bits());
+    let key = (ed.level, ed.scene_origin().key(), false, ed.detail.nosing.to_bits());
     if c.key != Some(key) || c.targets.len() > (crate::scene_ids::SPAN / 2) as usize {
         c.slot.clear();
         c.slot_epoch += 1;
