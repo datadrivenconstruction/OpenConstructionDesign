@@ -481,3 +481,24 @@ fn the_runs_a_plan_keeps_give_what_reading_them_again_gives() {
         assert!(few < all, "plan {i}: {few} reads against {all}");
     }
 }
+
+#[test]
+fn a_new_plan_reads_what_another_connection_wrote() {
+    let path = std::env::temp_dir().join(format!("ddc_run_cache_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let file = path.to_string_lossy().into_owned();
+    let mut a = Model::open(&file).unwrap();
+    let l = a.add_level("L1", 0.0).unwrap();
+    let sa = a.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let id = a.add_mep_run(&duct(sa, l, vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)])).unwrap();
+    let first = with_deferred_follow(|| a.run_now(id).unwrap()).0;
+    let mut b = Model::open_copy(&file).unwrap();
+    let mut s = first.clone();
+    s.section.insulation = 0.02;
+    b.update_mep_run(id, &s).unwrap();
+    let second = with_deferred_follow(|| a.run_now(id).unwrap()).0;
+    assert_eq!(second, b.mep_run(id).unwrap());
+    assert_ne!(second, first);
+    drop((a, b));
+    let _ = std::fs::remove_file(&path);
+}
