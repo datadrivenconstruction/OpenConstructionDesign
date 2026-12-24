@@ -47,6 +47,7 @@ pub struct PlanView {
     pub clash_marks: Vec<(V2, V2, u8)>,
     /// Editing, box selection and Tab, isolation, dimensions (`modify_tools`).
     pub b: crate::modify_tools::Lane,
+    body: crate::plan_body_drag::BodyDrag,
     /// Selected placed dimension and the drag of its line.
     pub dims: crate::modify_tools::dims::DimSel,
     /// Selected tags and the drag of their heads or elbow; the menu of the selected annotation.
@@ -162,6 +163,7 @@ impl Default for PlanView {
             warn_walls: vec![],
             clash_marks: vec![],
             b: Default::default(),
+            body: Default::default(),
             dims: Default::default(),
             tag_sel: Default::default(),
             ann_menu: None,
@@ -713,6 +715,12 @@ impl PlanView {
                 ed.input(Input::Release(ad.pointer([p.x, p.y]), Btn::Left));
             }
         }
+        let body_free = rect_mode
+            && ed.wall_mode() == Mode::Select
+            && !self.b.busy(ed)
+            && !ed.tool_armed()
+            && ed.sketch.is_none();
+        self.body.frame(ui, &resp, ed, &self.b.vis, &to_w, 8.0 / self.scale, body_free);
         // snaps to the underlay; a click traces a line or picks in the recognition preview
         let segs = self.drawings.snap_segs(ed.level);
         ed.tool.lp.layers = self.drawings.snap_layers(ed.level);
@@ -3555,3 +3563,7 @@ mod dim_tests;
 #[cfg(test)]
 #[path = "plan_view_nav_tests.rs"]
 mod nav_tests;
+
+#[cfg(test)]
+#[path = "plan_body_drag_tests.rs"]
+mod body_drag_tests;
