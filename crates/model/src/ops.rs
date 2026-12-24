@@ -718,6 +718,17 @@ impl Model {
         self.settle_in(false)
     }
 
+    /// Under a hold, for a step that reads derived tables: the owed recompute now, the hold
+    /// goes on. Nothing owed: nothing runs.
+    pub fn settle_owed(&mut self) -> Result<(), Error> {
+        if !self.regen.held || !self.regen.owed {
+            return Ok(());
+        }
+        let settled = self.settle_derived();
+        self.hold_derived();
+        settled
+    }
+
     /// `quiet`: for a file whose last session ended between held operations and their
     /// recompute. The undo commands join the last operation's record, so the undo steps stay.
     pub(crate) fn settle_in(&mut self, quiet: bool) -> Result<(), Error> {

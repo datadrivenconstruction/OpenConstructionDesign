@@ -911,7 +911,7 @@ impl Model {
         let mut out = vec![];
         for id in ids {
             let (fam, res, _) = self.component_built(id, ddc_geom::component::Lod::Coarse)?;
-            let pl = self.component_quantities(id)?.placement;
+            let pl = self.placement_now(id)?;
             let ports = fam
                 .ports(&res)
                 .map_err(|e| Error::Invalid(format!("component {id}: {e}")))?;

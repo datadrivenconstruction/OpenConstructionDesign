@@ -372,7 +372,6 @@ impl Model {
         if self.mep_runs(None)?.is_empty() {
             return Ok(());
         }
-        self.place_ports(comps)?;
         for &c in comps {
             self.seat(c, false, None)?;
         }
@@ -434,7 +433,7 @@ impl Model {
         // floor by default only and takes the height of its run
         let floor_equipment = fam.hosting == Hosting::Floor && fam.category == Category::Equipment;
         let kinds = self.system_kinds()?;
-        let origin = at(self.component_quantities(comp)?.placement.origin);
+        let origin = at(self.placement_now(comp)?.origin);
         let mut best: Option<(f64, Seat)> = None;
         for run in runs {
             let Ok(s) = read_run(&self.db, run) else { continue };
@@ -526,7 +525,7 @@ impl Model {
             }
         }
 
-        let old = self.component_quantities(comp)?.placement;
+        let old = self.placement_now(comp)?;
         let (turn, _) = turn_onto([out.x, out.y, out.z], [axis.x, axis.y, axis.z]);
         let own = Placement { mirror: false, ..old }.matrix();
         let mut r = [[0.0; 3]; 3];
