@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.2 (unreleased)
 
+- On Windows with DirectX 12 the window no longer stands still while graphics programs for a style are compiled: the view goes on in the plain style, with a progress card that can be cancelled.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
 - Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
 - The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.

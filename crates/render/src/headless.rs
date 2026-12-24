@@ -2195,6 +2195,45 @@ mod tests {
         assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
     }
 
+    /// A window's renderer compiles beside its frames: the first realistic frame is the plain one,
+    /// and the picture it settles on is that of a renderer which built everything where asked.
+    #[test]
+    fn pipelines_built_beside_the_frames_end_in_the_same_picture() {
+        let (s, cam) = box_on_plate();
+        let picture = |beside: bool| -> Option<Vec<u8>> {
+            let mut v = match Views::new(&s, 1, (128, 64)) {
+                Ok(v) => v,
+                Err(e) => {
+                    gpu_skipped(&e);
+                    return None;
+                }
+            };
+            if !v.r.hdr_available() {
+                gpu_skipped("the adapter refuses HDR targets");
+                return None;
+            }
+            if beside {
+                v.r.jobs.start_using();
+            }
+            v.fx = Some(realistic_fx(8, true));
+            v.r.accum_cap = None;
+            let mut pic = v.frame(std::slice::from_ref(&cam)).remove(0);
+            assert_eq!(v.r.jobs.pending() > 0, beside, "the HDR programs are not waited for");
+            let started = std::time::Instant::now();
+            let mut rest = 0;
+            while rest < crate::perf::LADDER + 8 {
+                pic = v.frame(std::slice::from_ref(&cam)).remove(0);
+                rest = if v.r.jobs.pending() == 0 { rest + 1 } else { 0 };
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                assert!(started.elapsed().as_secs() < 300, "a job never ends");
+            }
+            assert_eq!(v.r.accumulated(), 8);
+            Some(pic)
+        };
+        let (Some(at_once), Some(beside)) = (picture(false), picture(true)) else { return };
+        assert!(diff(&at_once, &beside) <= 2, "the same picture in the end");
+    }
+
     /// The sun's map is drawn once per still frame: the samples move the sun within its disc
     /// for the shading only, so 8 samples cost one shadow pass, not eight.
     #[test]

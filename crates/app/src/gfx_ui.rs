@@ -458,11 +458,11 @@ thread_local! {
     static WARM: std::cell::Cell<Warm> = std::cell::Cell::default();
 }
 
-/// In the browser the programs of a 3D view or of a style are linked in the background: frames go
-/// on until they are in use, with a card meanwhile. Cancel goes back to the shaded style.
+/// In the browser and in a DX12 window the programs of a 3D view or of a style are built in the
+/// background: frames go on until they are in use, with a card meanwhile. Cancel goes back to the shaded style.
 pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
     const LOOK: &[&str] = &["web_files.look"];
-    if !crate::web_files::in_browser() {
+    if !crate::web_files::in_browser() && !ddc_render::prelink::active() {
         return;
     }
     let mut w = WARM.get();

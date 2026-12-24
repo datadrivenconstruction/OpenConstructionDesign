@@ -801,7 +801,29 @@ fn build_pipeline(device: &wgpu::Device, p: P) -> wgpu::RenderPipeline {
 }
 
 #[cfg(feature = "gpu")]
-/// All of `ps` at once, one thread each: the DX12 shader compiler takes ~0.2 s per pipeline on
+/// All of `ps` at once, one thread each and no error scope: the scope stack belongs to the
+/// device, so a thread beside the frames must not push one.
+fn build_threads(device: &wgpu::Device, ps: &[P]) -> Vec<wgpu::RenderPipeline> {
+    std::thread::scope(|s| {
+        let hs: Vec<_> = ps.iter().map(|&p| s.spawn(move || build_pipeline(device, p))).collect();
+        hs.into_iter()
+            .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    })
+}
+
+#[cfg(feature = "gpu")]
+/// [`scoped`] for what may run on a job's thread: there a rejection goes to the device's handler.
+pub(crate) fn guarded<T>(device: &wgpu::Device, job: bool, f: impl FnOnce() -> T) -> (T, bool) {
+    if job && cfg!(not(target_arch = "wasm32")) {
+        (f(), true)
+    } else {
+        scoped(device, wgpu::ErrorFilter::Validation, f)
+    }
+}
+
+#[cfg(feature = "gpu")]
+/// [`build_threads`] inside one error scope: the DX12 shader compiler takes ~0.2 s per pipeline on
 /// one core. Error scopes belong to the device, not the thread, so one scope covers the batch;
 /// `None` if anything in it was rejected (the caller then builds one by one to see what).
 fn build_parallel(device: &wgpu::Device, ps: &[P]) -> Option<Vec<wgpu::RenderPipeline>> {
@@ -810,15 +832,7 @@ fn build_parallel(device: &wgpu::Device, ps: &[P]) -> Option<Vec<wgpu::RenderPip
         return None;
     }
     device.push_error_scope(wgpu::ErrorFilter::Validation);
-    let out: Vec<wgpu::RenderPipeline> = std::thread::scope(|s| {
-        let hs: Vec<_> = ps
-            .iter()
-            .map(|&p| s.spawn(move || build_pipeline(device, p)))
-            .collect();
-        hs.into_iter()
-            .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-            .collect()
-    });
+    let out = build_threads(device, ps);
     pollster::block_on(device.pop_error_scope())
         .is_none()
         .then_some(out)
@@ -933,10 +947,14 @@ impl MainSet {
         module: &wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
+        job: bool,
     ) -> Self {
         let ps = Self::descs(layout, module, samples, format);
-        let built = build_parallel(device, &ps)
-            .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
+        let built = if job && cfg!(not(target_arch = "wasm32")) {
+            build_threads(device, &ps)
+        } else {
+            build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect())
+        };
         let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
             built.try_into().unwrap_or_else(|_| unreachable!("six descriptors"));
         Self {
@@ -1026,8 +1044,10 @@ impl MainSet {
 pub struct Renderer {
     sets: Vec<MainSet>,
     failed_samples: Vec<(u32, wgpu::TextureFormat)>,
-    /// The last `ensure_set` found its programs still being linked (browser only).
+    /// The last `ensure_set` found its programs still being built.
     linking: bool,
+    /// Pipelines built beside the frames, see [`Renderer::compile_in_background`].
+    pub(crate) jobs: crate::prelink::Jobs,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
@@ -1476,6 +1496,7 @@ impl Renderer {
             sets: warm_sets,
             failed_samples: vec![],
             linking: false,
+            jobs: Default::default(),
             shader,
             main_layout,
             real_layout,
@@ -1967,6 +1988,15 @@ impl Renderer {
         Mat4::orthographic_rh(xlo.x, xhi.x, xlo.y, xhi.y, -lo.z + pad, -hi.z - pad) * view
     }
 
+    /// For a window on DX12, whose shader compiler holds a frame for tens of seconds: the pipelines
+    /// asked for later are compiled on threads of their own while frames go on in the plain style.
+    /// Scripts and exports leave it off, their first frame has to be the finished one.
+    pub fn compile_in_background(&mut self, device: &wgpu::Device) {
+        if is_dx12(device) {
+            self.jobs.start_using();
+        }
+    }
+
     /// The pipelines for a sample count and frame format, built once; `None` if the device
     /// rejected them.
     fn ensure_set(&mut self, device: &wgpu::Device, samples: u32, format: wgpu::TextureFormat) -> Option<usize> {
@@ -1976,10 +2006,10 @@ impl Renderer {
         if self.failed_samples.contains(&(samples, format)) {
             return None;
         }
-        let built = crate::prelink::staged(&format!("set {samples} {format:?}"), || {
-            scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader, samples, format)
-            })
+        let (dev, layout, module) = (device.clone(), self.main_layout.clone(), self.shader.clone());
+        let job = self.jobs.on();
+        let built = self.jobs.staged(&format!("set {samples} {format:?}"), move || {
+            guarded(&dev, job, || MainSet::build(&dev, &layout, &module, samples, format, job))
         });
         let Some((set, ok)) = built else {
             self.linking = true;
@@ -1997,11 +2027,13 @@ impl Renderer {
     fn ensure_ghost(&mut self, device: &wgpu::Device, set: usize) -> bool {
         if self.sets[set].ghost.is_none() && !self.sets[set].ghost_failed {
             let (samples, format) = (self.sets[set].samples, self.sets[set].format);
-            let built = crate::prelink::staged(&format!("ghost {samples} {format:?}"), || {
-                scoped(device, wgpu::ErrorFilter::Validation, || {
+            let (dev, layout, module) = (device.clone(), self.main_layout.clone(), self.shader.clone());
+            let job = self.jobs.on();
+            let built = self.jobs.staged(&format!("ghost {samples} {format:?}"), move || {
+                guarded(&dev, job, || {
                     let faces = P {
-                        layout: &self.main_layout,
-                        module: &self.shader,
+                        layout: &layout,
+                        module: &module,
                         entry: ("vs_ghost", Some("fs_ghost")),
                         mesh: true,
                         topology: wgpu::PrimitiveTopology::TriangleList,
@@ -2010,7 +2042,7 @@ impl Renderer {
                         bias: Default::default(),
                         samples,
                     };
-                    build_pipeline(device, faces)
+                    build_pipeline(&dev, faces)
                 })
             });
             let Some((p, ok)) = built else {
@@ -2059,11 +2091,13 @@ impl Renderer {
         let Some((_, module)) = &self.real_module else {
             return false;
         };
-        let built = crate::prelink::staged(&format!("real {samples} {format:?}"), || {
-            scoped(device, wgpu::ErrorFilter::Validation, || {
+        let (dev, layout, module) = (device.clone(), self.real_layout.clone(), module.clone());
+        let job = self.jobs.on();
+        let built = self.jobs.staged(&format!("real {samples} {format:?} {looks:?}"), move || {
+            guarded(&dev, job, || {
                 let faces = P {
-                    layout: &self.real_layout,
-                    module,
+                    layout: &layout,
+                    module: &module,
                     entry: ("vs_real", Some("fs_real")),
                     mesh: true,
                     topology: wgpu::PrimitiveTopology::TriangleList,
@@ -2080,7 +2114,7 @@ impl Renderer {
                     bias: Default::default(),
                     ..faces
                 });
-                (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
+                (build_pipeline(&dev, faces), glass.map(|g| build_pipeline(&dev, g)))
             })
         });
         // shaded until the programs are linked
@@ -2280,8 +2314,9 @@ impl Renderer {
         // an exposure or picture settings of the view's own take the sky along: only the
         // accumulation path paints it
         let own_exposure = u.grade[2][3] > 0.5 && ((u.grade_exposure() - 1.0).abs() > 1e-4 || u.grade[1][3] > 0.5);
-        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
-        let fmt = if hdr { HDR } else { FRAME };
+        let mut hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
+        let mut fmt = if hdr { HDR } else { FRAME };
+        let mut asked = asked;
         let mut fx;
         // each failed allocation narrows the limits, so this ends; after a failure with an older
         // frame in place, that frame goes on and its size and sample count rule
@@ -2292,6 +2327,12 @@ impl Renderer {
             if self.ensure_set(device, fx.samples, fmt).is_none() {
                 if self.linking {
                     self.unrest();
+                    // a desktop window goes on with the plain sets, which came with the renderer
+                    if self.jobs.on() && cfg!(not(target_arch = "wasm32")) && (asked.realistic || hdr) {
+                        (asked.realistic, asked.bloom, asked.accum) = (false, false, 1);
+                        (hdr, fmt) = (false, FRAME);
+                        continue;
+                    }
                     return;
                 }
                 if hdr {
@@ -2526,7 +2567,7 @@ impl Renderer {
         let oit = fx.oit
             && self.chunks.has_glass()
             && !hdr_glass
-            && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size);
+            && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size, &mut self.jobs);
         if hdr_glass || !fx.oit {
             self.oit_view = Default::default();
         }
