@@ -1342,9 +1342,11 @@ mod tests {
         let text = format!("steps between neighbours over 48, 24 and 8, mean grey: {hard:?} plain, {soft:?} supersampled, {off:?} with it off\n");
         // not eprintln!: the test harness swallows that of a passing test
         let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
-        let softer = |n: usize| n < hard.0;
-        assert!(softer(soft.0), "{text}");
+        // measured on the software device: 354 plain, 117 supersampled; mean grey within 0.03
+        let softer = |n: usize| n * 2 < hard.0;
+        assert!(hard.0 > 100 && softer(soft.0), "{text}");
         assert!(!softer(off.0), "without supersampling the picture must not pass: {text}");
+        assert!((soft.3 - hard.3).abs() < 0.2, "a faded or partly blank picture has fewer steps too: {text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

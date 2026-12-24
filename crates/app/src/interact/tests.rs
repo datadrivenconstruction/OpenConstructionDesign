@@ -859,8 +859,11 @@ fn a_rest_after_a_long_stillness_takes_its_full_time() {
     let mut ed = editor();
     ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0))]);
     assert!(script::arm(&mut ed, "WA"));
-    crate::plan_view::timed_move(&mut ed, 0, Input::Move(v2(3.0, 3.0).into()));
+    // a grid point is a point to rest on as well
+    ed.tool.grid_on = false;
+    crate::plan_view::timed_move(&mut ed, 0, Input::Move(v2(4.4, 3.3).into()));
     Interaction::update(&mut ed, Input::Tick(0));
+    assert!(!ed.tool.dwelling(), "open space: {:?}", ed.tool.snap());
     crate::plan_view::timed_move(&mut ed, 5000, Input::Move(v2(6.0, 0.0).into()));
     Interaction::update(&mut ed, Input::Tick(5000));
     assert!(ed.tool.snap_state.acquired_points().is_empty(), "captured without a rest");
