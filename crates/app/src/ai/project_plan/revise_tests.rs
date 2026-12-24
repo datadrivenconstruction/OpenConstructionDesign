@@ -561,3 +561,18 @@ fn a_project_created_and_revised_in_one_plan_applies_as_drafted() {
     runs.sort_unstable();
     assert_eq!(runs, real.model.mep_runs(None).unwrap(), "one record for every run");
 }
+
+/// Probe only: does a higher storey alone fail, with no services at all?
+#[test]
+fn probe212_higher_storeys_without_services() {
+    let mut ed = editor();
+    for height in [3.0, 3.3] {
+        let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        let steps = compiling(&mut ed, |cx| compile_one(cx, &op).map_err(|e| e.0));
+        println!("PROBE212 {height}: {:?}", steps.as_ref().err());
+        let base_head = ed.model.change_head();
+        let plan = crate::ai::plan::CompiledPlan { base_head, steps: std::sync::Arc::new(steps.unwrap()) };
+        crate::ai::exec::apply(&mut ed, &plan).unwrap();
+    }
+}
