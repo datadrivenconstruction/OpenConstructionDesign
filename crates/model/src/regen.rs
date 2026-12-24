@@ -479,13 +479,13 @@ fn exists(db: &Connection, table: &str) -> Result<bool, Error> {
     )
 }
 
-/// Measured: a large edit costs a full recompute and a tenth more when it is openings (they reach
-/// walls of every level) or when it is half the model; many new walls in a big model stay partial.
+/// Measured: partial is no faster for many openings or columns (they reach walls of every level)
+/// nor for half the model and more; many new walls in a big model are far faster partial.
 fn full_is_cheaper(db: &Connection, rows: &HashMap<String, HashSet<i64>>, n: usize) -> Result<bool, Error> {
     if n <= SMALL_ROWS {
         return Ok(false);
     }
-    if rows.get("opening").is_some_and(|v| v.len() > SMALL_ROWS) {
+    if ["opening", "col"].iter().any(|t| rows.get(*t).is_some_and(|v| v.len() > SMALL_ROWS)) {
         return Ok(true);
     }
     // `element` holds only the parametric elements: each kind has its own table
