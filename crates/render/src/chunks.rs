@@ -2451,6 +2451,7 @@ impl Chunks {
             self.workers = Some(Workers::new());
         }
         let since = web_time::Instant::now();
+        let first = self.busy.is_none();
         let budget = crate::chunk_build::inline_budget(self.busy.map(|(t, built)| (since.duration_since(t), built)));
         let mut batch: Vec<ProtoJob> = vec![];
         let mut batch_tris = 0usize;
@@ -2501,7 +2502,7 @@ impl Chunks {
                                 continue;
                             }
                             let waiting = !self.ready.is_empty();
-                            if !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting)) {
+                            if !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting, first)) {
                                 deferred += 1;
                                 continue;
                             }
@@ -2527,7 +2528,7 @@ impl Chunks {
                         continue;
                     };
                     let waiting = !self.ready.is_empty();
-                    if p.job[l] || !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting)) {
+                    if p.job[l] || !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting, first)) {
                         deferred += 1;
                         continue;
                     }
