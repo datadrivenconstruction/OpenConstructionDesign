@@ -138,8 +138,9 @@ pub(crate) fn png(project: &Path, plan_of: Option<String>, yaw: f32, pitch: f32,
     let made = crate::guarded(|| match &a.plan {
         Some(level) => plan(&a, level),
         None => solid(&a),
-    })?;
-    *VIEW_LEVEL.lock().map_err(|e| e.to_string())? = None;
+    });
+    crate::export::reset_view();
+    let made = made?;
     Ok((made.png, made.w, made.h))
 }
 

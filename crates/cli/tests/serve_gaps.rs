@@ -112,6 +112,10 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     for f in ["house.ifc", "house-2.ifc", "house.pdf"] {
         assert!(d.join("exports").join(f).is_file(), "{f}");
     }
+    // a page per level, also after a plan picture was made
+    let pdf = std::fs::read(d.join("exports").join("house.pdf")).unwrap();
+    let pages = pdf.windows(12).filter(|w| w.starts_with(b"/Type /Page") && w[11] != b's').count();
+    assert_eq!(pages, 2);
     let (err, text) = s.text("export_ifc", json!({"file": "../out.ifc"}));
     assert!(err && text.contains("plain file name") && !d.join("out.ifc").exists(), "{text}");
     // nothing sends a client to a command line

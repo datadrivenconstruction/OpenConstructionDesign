@@ -24,19 +24,39 @@ pub(crate) fn stamp(p: &Path) -> Stamp {
     std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()))
 }
 
+/// What this run last wrote to `--out`.
+#[derive(Default)]
+pub(crate) struct Saved {
+    pub stamp: Stamp,
+    /// No change was made since.
+    pub current: bool,
+}
+
 pub(crate) struct Files<'a> {
     /// The project the server was started on; never written.
     pub input: Option<&'a Path>,
     pub out: Option<&'a Path>,
     pub force: bool,
-    /// What `out` was when this run last wrote it.
-    pub mine: &'a mut Stamp,
+    pub saved: &'a mut Saved,
 }
 
 impl Files<'_> {
     /// `out` may be written: nothing is there, or what is there is what this run wrote.
     pub(crate) fn may_write(&self, out: &Path) -> bool {
-        self.force || !out.exists() || (self.mine.is_some() && stamp(out) == *self.mine)
+        self.force || !out.exists() || (self.saved.stamp.is_some() && stamp(out) == self.saved.stamp)
+    }
+
+    /// The project with the queued work into `out`; with everything undone again, the project
+    /// as it was, so that `out` never keeps discarded work.
+    pub(crate) fn write(&mut self, live: &LiveProject, out: &Path) -> Result<(), String> {
+        match self.input {
+            Some(i) if live.queued() == 0 => {
+                std::fs::copy(i, out).map_err(|e| format!("{}: {e}", out.display()))?;
+            }
+            _ => live.save_copy(out)?,
+        }
+        *self.saved = Saved { stamp: stamp(out), current: true };
+        Ok(())
     }
 
     fn folder(&self) -> Result<PathBuf, String> {
@@ -70,6 +90,10 @@ fn snapshot(live: &LiveProject, input: Option<&Path>) -> Result<Snapshot, String
     Ok(Snapshot { path, made: true })
 }
 
+pub(crate) fn handles(name: &str) -> bool {
+    PICTURES.contains(&name) || EXPORTS.contains(&name) || SAVES.contains(&name) || name == "draft_status"
+}
+
 /// `None`: not one of these tools.
 pub(crate) fn answer(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) -> Option<ToolOutcome> {
     let done = if PICTURES.contains(&name) {
@@ -79,7 +103,11 @@ pub(crate) fn answer(live: &LiveProject, name: &str, args: &Value, files: &mut F
     } else if SAVES.contains(&name) {
         save(live, files)
     } else if name == "draft_status" {
-        let state = if live.queued() == 0 { "none" } else { "open" };
+        let state = match (files.saved.current, live.queued()) {
+            (true, _) => "applied",
+            (false, 0) => "none",
+            _ => "open",
+        };
         Ok(ToolOutcome::ok(json!({"queued": live.queued(), "last": {"state": state}}).to_string()))
     } else {
         return None;
@@ -89,15 +117,15 @@ pub(crate) fn answer(live: &LiveProject, name: &str, args: &Value, files: &mut F
 
 fn save(live: &LiveProject, files: &mut Files<'_>) -> Result<ToolOutcome, String> {
     let out = files.out.ok_or("start the server with --out <new.ddc> to save")?;
-    if live.queued() == 0 {
+    if live.queued() == 0 && files.saved.stamp.is_none() {
         return Err("nothing to save yet: no change was made".into());
     }
     if !files.may_write(out) {
         return Err(format!("{} is somebody else's file and is kept; restart with another --out", out.display()));
     }
-    live.save_copy(out)?;
-    *files.mine = stamp(out);
-    Ok(ToolOutcome::ok(json!({"state": "applied", "saved_to": out.display().to_string()}).to_string()))
+    files.write(live, out)?;
+    let v = json!({"state": "applied", "saved_to": out.display().to_string(), "note": "written at once: this server has no window and no confirm card"});
+    Ok(ToolOutcome::ok(v.to_string()))
 }
 
 /// A plain name in the `exports` folder; a name that is taken gets a number.
@@ -148,29 +176,37 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     if export::is_sheet_format(fmt) {
         export::add_auto_sheets(&mut loaded.model)?;
     }
-    let warnings = export::write_from(&loaded.model, fmt, &out, Some(&snap.path), false)?;
+    let warnings = export::write_from(&loaded.model, fmt, &out, Some(&snap.path), false);
+    export::reset_view();
+    // the command line's advice means nothing to a client
+    let warnings = warnings.map_err(|e| if e.contains("--") { "the model has no level or sheet to print".to_string() } else { e })?;
     Ok(ToolOutcome::ok(json!({"written": out.display().to_string(), "warnings": warnings}).to_string()))
 }
 
 /// Compass names and camera presets as the yaw and pitch `ddc render` takes.
 fn camera(args: &Value) -> (f32, f32) {
+    // the renderer's yaw is counter-clockwise from +X, a compass bearing clockwise from north
+    let from_bearing = |b: f32| 90.0 - b;
     let c = if args["camera"].is_object() { &args["camera"] } else { &args["pose"] };
     let (mut yaw, mut pitch) = match c["preset"].as_str() {
-        Some("top") => (0.0, 89.0),
-        Some("front") => (0.0, 0.0),
-        Some("back") => (180.0, 0.0),
-        Some("left") => (270.0, 0.0),
-        Some("right") => (90.0, 0.0),
-        _ => (35.0, 30.0),
+        Some("top") => (-90.0, 89.0),
+        Some("front") => (-90.0, 0.0),
+        Some("back") => (90.0, 0.0),
+        Some("left") => (180.0, 0.0),
+        Some("right") => (0.0, 0.0),
+        _ => (-126.0, 34.0),
     };
     let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
     if let Some(i) = c["compass"].as_str().and_then(|w| names.iter().position(|n| n.eq_ignore_ascii_case(w))) {
-        yaw = i as f32 * 45.0;
+        yaw = from_bearing(i as f32 * 45.0);
     }
     if c["top"].as_bool() == Some(true) {
-        pitch = 89.0;
+        (yaw, pitch) = (-90.0, 89.0);
     }
-    yaw = c["yaw"].as_f64().or_else(|| c["iso"].as_f64()).map_or(yaw, |v| v as f32);
+    if let Some(b) = c["iso"].as_f64() {
+        (yaw, pitch) = (from_bearing(b as f32), 35.0);
+    }
+    yaw = c["yaw"].as_f64().map_or(yaw, |v| v as f32);
     pitch = c["pitch"].as_f64().map_or(pitch, |v| v as f32);
     (yaw, pitch)
 }
@@ -202,7 +238,16 @@ fn picture(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) 
         None => format!("3D from yaw {yaw} deg, pitch {pitch} deg"),
     };
     let (png, width, height) = crate::render::png(&snap.path, plan, yaw, pitch, size)?;
-    let mut o = ToolOutcome::ok(json!({"view": what, "width": width, "height": height}).to_string());
+    let ignored: Vec<&str> = ["region", "scale", "underlay", "target", "highlight", "labels"]
+        .into_iter()
+        .filter(|k| !args[*k].is_null())
+        .chain(["rect", "cut", "eye_h"].into_iter().filter(|k| !pose[*k].is_null()))
+        .collect();
+    let mut v = json!({"view": what, "width": width, "height": height});
+    if !ignored.is_empty() {
+        v["ignored"] = json!({"fields": ignored, "why": "the whole view is drawn without the editor window"});
+    }
+    let mut o = ToolOutcome::ok(v.to_string());
     o.images = vec![ImageData { mime: "image/png", bytes: Arc::new(png), width, height }];
     Ok(o)
 }
@@ -219,6 +264,13 @@ pub(crate) fn for_client(name: &str, error: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_eye_stands_on_the_side_asked_for() {
+        for (args, yaw) in [(json!({"pose": {"compass": "N"}}), 90.0), (json!({"pose": {"compass": "E"}}), 0.0), (json!({"camera": {"preset": "front"}}), -90.0), (json!({}), -126.0)] {
+            assert_eq!(camera(&args).0, yaw, "{args}");
+        }
+    }
 
     #[test]
     fn exports_take_plain_names_and_never_an_existing_file() {

@@ -17,7 +17,7 @@ use ddc_ai::{Secret, ToolOutcome};
 use ddc_app::ai::headless::LiveProject;
 use serde_json::json;
 
-use crate::served::{self, Files, Stamp};
+use crate::served::{self, Files, Saved};
 use crate::{EXIT_FAILED, EXIT_OK};
 
 pub const USAGE: &str = "ddc tool serve [--project <in.ddc>] [--out <out.ddc>] [--force] [--port N] [--token-file <file>]
@@ -239,8 +239,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
     let _ = out.flush();
     let closed = stdin_closed();
     let mut calls = 0usize;
-    // what --out was when this run last saved it
-    let mut mine: Stamp = None;
+    let mut saved_out = Saved::default();
     // writes since the last copy of the unsaved work
     let (mut fresh, mut last) = (0usize, Instant::now());
     while !closed.load(Ordering::SeqCst) {
@@ -258,7 +257,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         if !call.gate.start() {
             continue;
         }
-        let mut files = Files { input: a.project.as_deref(), out: a.out.as_deref(), force: a.force, mine: &mut mine };
+        let mut files = Files { input: a.project.as_deref(), out: a.out.as_deref(), force: a.force, saved: &mut saved_out };
         let o = match served::answer(&live, &call.name, &call.args, &mut files) {
             Some(o) => o,
             None => match crate::tool::check(&call.name, &call.args) {
@@ -276,6 +275,9 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         let wrote = !o.is_error && ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit | Kind::Session));
         let _ = call.reply.send(o);
         if wrote {
+            if !served::handles(&call.name) {
+                saved_out.current = false;
+            }
             fresh += 1;
             last = Instant::now();
             if fresh >= KEEP_EVERY {
@@ -288,12 +290,12 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
     let queued = live.queued();
     let mut recovery = None;
     let (saved, error) = match (&a.out, &mut spare) {
-        (Some(o), Some(spare)) if queued > 0 => {
-            let files = Files { input: a.project.as_deref(), out: Some(o), force: a.force, mine: &mut mine };
+        (Some(o), Some(spare)) if queued > 0 || saved_out.stamp.is_some() => {
+            let mut files = Files { input: a.project.as_deref(), out: Some(o), force: a.force, saved: &mut saved_out };
             let done = if !files.may_write(o) {
                 Err(format!("{} appeared while serving and is kept (--force replaces it)", o.display()))
             } else {
-                live.save_copy(o)
+                files.write(&live, o)
             };
             match done {
                 Ok(()) => {
