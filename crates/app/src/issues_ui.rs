@@ -7,6 +7,7 @@
 use crate::ai::ui::kit::{self, space, Button, Tone};
 use crate::shell::report_win::{encode_png, fit};
 use crate::remarks::{self, Cmd};
+use crate::scene_origin::SceneOrigin;
 use crate::shell::EditorApp;
 use crate::ui_kit::{cancel_button, DialogSize};
 use ddc_geom::v2;
@@ -290,11 +291,12 @@ fn notify_created(app: &mut EditorApp, title: &str) {
 // ---- camera ----
 
 fn camera_now(app: &EditorApp, screen_h: f32) -> Option<Viewpoint> {
-    let z = app.ed.elevation;
+    // a viewpoint is in model coordinates, the camera in the scene's
+    let origin = app.ed.scene_origin();
     let o = if app.view3d {
         let c = &app.view.camera;
         Orbit {
-            target: [c.target.x as f64, c.target.y as f64, c.target.z as f64 + z],
+            target: origin.to_world(c.target),
             yaw: c.yaw as f64,
             pitch: c.pitch as f64,
             distance: c.distance as f64,
@@ -305,7 +307,7 @@ fn camera_now(app: &EditorApp, screen_h: f32) -> Option<Viewpoint> {
         // the plan as a top-down orthographic camera whose frame height is the visible height
         let visible = (screen_h as f64 / app.plan.scale.max(1e-6)).max(0.1);
         Orbit {
-            target: [app.plan.center.x, app.plan.center.y, z],
+            target: [app.plan.center.x, app.plan.center.y, origin.z],
             yaw: -std::f64::consts::FRAC_PI_2,
             pitch: std::f64::consts::FRAC_PI_2,
             distance: visible * 0.5 / (PLAN_FOV * 0.5).tan(),
@@ -319,14 +321,14 @@ fn camera_now(app: &EditorApp, screen_h: f32) -> Option<Viewpoint> {
         v.aspect = aspect;
     }
     if app.view3d {
-        v.clip = planes_of(&app.view.clip(), z);
+        v.clip = planes_of(&app.view.clip(), origin);
     }
     v.is_valid().then_some(v)
 }
 
 /// The view's cut as clip planes in model coordinates (z from the project zero).
-fn planes_of(cut: &ddc_render::Clip, z: f64) -> Vec<ClipPlane> {
-    let w = |p: Vec3| [p.x as f64, p.y as f64, p.z as f64 + z];
+fn planes_of(cut: &ddc_render::Clip, origin: SceneOrigin) -> Vec<ClipPlane> {
+    let w = |p: Vec3| origin.to_world(p);
     // an upright box goes out exactly; a turned one and the slanted plane as half-spaces
     let upright = cut.bx.filter(|_| cut.turn == 0.0);
     let mut out = upright.map_or_else(Vec::new, |b| ClipPlane::of_box(w(b.min), w(b.max)));
@@ -342,10 +344,10 @@ fn planes_of(cut: &ddc_render::Clip, z: f64) -> Vec<ClipPlane> {
 /// left out (the view holds one slanted plane).
 fn cut_of(
     v: &Viewpoint,
-    elevation: f64,
+    origin: SceneOrigin,
     bounds: Option<Aabb>,
 ) -> (ddc_render::Clip, usize) {
-    let scene = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - elevation) as f32);
+    let scene = |p: [f64; 3]| origin.to_scene(p);
     let (mut straight, mut slanted): (Vec<ClipPlane>, Vec<ClipPlane>) =
         v.clip.iter().cloned().partition(|p| !p.is_oblique());
     let mut turn = 0.0;
@@ -368,7 +370,7 @@ fn cut_of(
         clip: straight,
         ..v.clone()
     };
-    let bx = section_of(&only, elevation, bounds).0;
+    let bx = section_of(&only, origin, bounds).0;
     let plane = slanted
         .first()
         .and_then(|p| ddc_render::HalfSpace::through(scene(p.at), scene_dir(p.dir)));
@@ -382,7 +384,7 @@ fn scene_dir(d: [f64; 3]) -> Vec3 {
 
 /// The section box of a view's clip planes in scene coordinates; open sides end at the model
 /// bounds. Planes that are not axis-aligned cannot be shown and are counted.
-fn section_of(v: &Viewpoint, elevation: f64, bounds: Option<Aabb>) -> (Option<Aabb>, usize) {
+fn section_of(v: &Viewpoint, origin: SceneOrigin, bounds: Option<Aabb>) -> (Option<Aabb>, usize) {
     let Some(b) = clip_box(&v.clip) else {
         return (None, 0);
     };
@@ -397,7 +399,7 @@ fn section_of(v: &Viewpoint, elevation: f64, bounds: Option<Aabb>) -> (Option<Aa
     let mut lo = [0f32; 3];
     let mut hi = [0f32; 3];
     for i in 0..3 {
-        let dz = if i == 2 { elevation } else { 0.0 };
+        let dz = [origin.x, origin.y, origin.z][i];
         let (Some(a), Some(c)) = (
             side(b.min[i] - dz, bounds.map(|m| m.min[i]), true),
             side(b.max[i] - dz, bounds.map(|m| m.max[i]), false),
@@ -417,7 +419,7 @@ fn section_of(v: &Viewpoint, elevation: f64, bounds: Option<Aabb>) -> (Option<Aa
 }
 
 fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
-    let z = app.ed.elevation;
+    let origin = app.ed.scene_origin();
     let hint = app.view.camera.distance as f64;
     let Some(o) = v.to_orbit(hint) else {
         return false;
@@ -429,7 +431,7 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
         return true;
     }
     let c = &mut app.view.camera;
-    c.target = Vec3::new(o.target[0] as f32, o.target[1] as f32, (o.target[2] - z) as f32);
+    c.target = origin.to_scene(o.target);
     c.yaw = o.yaw as f32;
     c.pitch = (o.pitch as f32).clamp(-ddc_render::nav::PITCH_TOP, ddc_render::nav::PITCH_TOP);
     c.distance = (o.distance as f32).max(1e-3);
@@ -440,7 +442,7 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
     app.view.nav.origin = Some(app.ed.scene_origin());
     app.view.keep_camera();
     app.view3d = true;
-    let (cut, oblique) = cut_of(v, z, app.scene.bounds);
+    let (cut, oblique) = cut_of(v, origin, app.scene.bounds);
     app.view.section_box = cut.bx;
     app.view.section_plane = None;
     app.view.turn = cut.turn;
@@ -1596,7 +1598,7 @@ mod tests {
             ..Viewpoint::default()
         };
         assert_eq!(v.clip.len(), 6);
-        assert_eq!(section_of(&v, z, None), (Some(b), 0));
+        assert_eq!(section_of(&v, SceneOrigin::level(z), None), (Some(b), 0));
     }
 
     #[test]
@@ -1610,10 +1612,10 @@ mod tests {
         };
         for cut in [cut, ddc_render::Clip { turn: 0.0, ..cut }, ddc_render::Clip { bx: None, turn: 0.0, ..cut }] {
             let v = Viewpoint {
-                clip: planes_of(&cut, z),
+                clip: planes_of(&cut, SceneOrigin::level(z)),
                 ..Viewpoint::default()
             };
-            let (got, left) = cut_of(&v, z, None);
+            let (got, left) = cut_of(&v, SceneOrigin::level(z), None);
             assert_eq!(left, 0, "{cut:?}");
             assert_eq!(got.bx.is_some(), cut.bx.is_some());
             assert!((got.turn - cut.turn).abs() < 1e-5);
@@ -1622,6 +1624,18 @@ mod tests {
                 assert_eq!(got.keeps(p), cut.keeps(p), "{p:?} {cut:?}");
             }
         }
+    }
+
+    /// The file keeps model coordinates: a cut in the scene of a model 500 km away goes out far
+    /// away and comes back as it was.
+    #[test]
+    fn a_far_viewpoint_keeps_model_coordinates_and_returns_the_same_cut() {
+        let far = SceneOrigin { x: 500_000.0, y: 5_800_000.0, z: 3.0 };
+        let cut = ddc_render::Clip::from(Some(bx([-1.0, 2.0, 0.5], [4.0, 6.0, 3.25])));
+        let clip = planes_of(&cut, far);
+        assert!(clip.iter().all(|p| p.at[0] > 499_000.0 && p.at[1] > 5_799_000.0), "{clip:?}");
+        let v = Viewpoint { clip, ..Viewpoint::default() };
+        assert_eq!(cut_of(&v, far, None), (cut, 0));
     }
 
     #[test]
@@ -1637,11 +1651,11 @@ mod tests {
             ..Viewpoint::default()
         };
         let model = bx([-10.0, -10.0, -3.0], [10.0, 10.0, 9.0]);
-        let (got, oblique) = section_of(&v, 0.0, Some(model));
+        let (got, oblique) = section_of(&v, SceneOrigin::default(), Some(model));
         assert_eq!(oblique, 1);
         assert_eq!(got, Some(bx([0.0, 0.0, -4.0], [5.0, 5.0, 2.0])));
-        assert_eq!(section_of(&v, 0.0, None).0, None, "an open side needs the model bounds");
-        assert_eq!(section_of(&Viewpoint::default(), 0.0, Some(model)), (None, 0));
+        assert_eq!(section_of(&v, SceneOrigin::default(), None).0, None, "an open side needs the model bounds");
+        assert_eq!(section_of(&Viewpoint::default(), SceneOrigin::default(), Some(model)), (None, 0));
     }
 
     fn app() -> EditorApp {
