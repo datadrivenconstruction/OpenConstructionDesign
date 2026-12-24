@@ -323,7 +323,7 @@ fn split_planes(mesh: &mut Mesh) -> Vec<u32> {
                 Some(s) => !std::mem::replace(&mut flat_done[s], true),
                 // the far corner of the smaller one on the bigger one's plane: a needle's own normal is noise
                 None => {
-                    let (big, unit, other) = if lm >= ln { (j, n * (1.0 / ln), i) } else { (i, m * (1.0 / lm), j) };
+                    let (big, unit, other) = if lm >= ln { (i, m * (1.0 / lm), j) } else { (j, n * (1.0 / ln), i) };
                     let o = mesh.positions[mesh.triangles[big][0] as usize];
                     let far = mesh.triangles[other].iter().map(|&v| unit.dot(mesh.positions[v as usize] - o).abs());
                     far.fold(0.0, f64::max) <= 1e-7 && m.dot(n) > 0.0
