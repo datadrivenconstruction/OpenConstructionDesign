@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The first 3D picture of web_3 for several bundles in turns: ab_3d.py ROUNDS name=dir ..."""
+import json
+import pathlib
+import statistics
+import subprocess
+import sys
+import time
+
+from playwright.sync_api import sync_playwright
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import editor_test as et  # noqa: E402
+
+COUNT = r"""(() => {
+  const G = WebGL2RenderingContext.prototype;
+  const S = window.__c = { linked: 0, link_ms: 0, shader_bytes: 0 };
+  let gen = 0, drawn = -1, tick = 0;
+  const reset = () => Object.assign(S, { draws: 0, tris: 0, passes: 0, uploaded: 0, frames: {} });
+  reset(); window.__reset = reset;
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = f => raf(t => { tick++; return f(t); });
+  const wrap = (name, fn) => { const o = G[name]; G[name] = function (...a) { return fn.call(this, o, a); }; };
+  wrap('bindFramebuffer', function (o, a) { if (a[0] !== this.READ_FRAMEBUFFER) gen++; return o.apply(this, a); });
+  const timed = function (o, a) { const t = performance.now(); const r = o.apply(this, a); S.link_ms += performance.now() - t; return r; };
+  wrap('linkProgram', function (o, a) { S.linked++; return timed.call(this, o, a); });
+  wrap('getProgramParameter', timed);
+  wrap('getShaderParameter', timed);
+  wrap('shaderSource', function (o, a) { S.shader_bytes += a[1].length; return o.apply(this, a); });
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
+    wrap(name, function (o, a) {
+      const count = name.startsWith('drawArrays') ? a[2] : a[1];
+      const times = name === 'drawArraysInstanced' ? a[3] : name === 'drawElementsInstanced' ? a[4] : 1;
+      const tris = a[0] === this.TRIANGLES ? count / 3 * times : 0;
+      S.draws++; S.tris += tris;
+      if (gen !== drawn) { S.passes++; drawn = gen; }
+      const f = S.frames[tick] ||= [0, 0]; f[0]++; f[1] += tris;
+      return o.apply(this, a);
+    });
+  wrap('bufferSubData', function (o, a) {
+    const d = a[2], size = d.BYTES_PER_ELEMENT || 1;
+    S.uploaded += a[4] ? a[4] * size : d.byteLength - (a[3] || 0) * size;
+    return o.apply(this, a);
+  });
+  wrap('bufferData', function (o, a) { if (typeof a[1] !== 'number') S.uploaded += a[4] || a[1].byteLength; return o.apply(this, a); });
+  wrap('texSubImage2D', function (o, a) { if (a.length > 7) S.uploaded += a[4] * a[5] * 4; return o.apply(this, a); });
+  wrap('texSubImage3D', function (o, a) { if (a.length > 9) S.uploaded += a[5] * a[6] * a[7] * 4; return o.apply(this, a); });
+})();"""
+
+ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+
+
+def one(play, path, shot):
+    browser = play.chromium.launch(args=ARGS)
+    try:
+        t = et.T(browser, path, None, set())
+        ctx = t.context(et.WIDE)
+        ctx.add_init_script(COUNT)
+        start = time.time()
+        p = t.demo(ctx)
+        load = time.time() - start
+        p.g.set_default_timeout(600_000)
+        before = p.ev("JSON.stringify([window.__c.linked, window.__c.link_ms])")
+        p.ev("window.__reset()")
+        f0 = p.screen()["frame"]
+        t0 = time.time()
+        p.key("Control+3")
+        while p.screen()["frame"] <= f0:
+            p.g.wait_for_timeout(50)
+        first = time.time() - t0
+        editor = p.settle(0.8, 600)["frame"] - f0
+        settled = time.time() - t0
+        t1 = time.time()
+        p.g.screenshot(path=shot, timeout=600_000)
+        read = time.time() - t1
+        c = p.ev("window.__c")
+        linked0, ms0 = json.loads(before)
+        frames = [(d, int(n)) for _, (d, n) in sorted(c["frames"].items(), key=lambda k: int(k[0]))]
+        return {
+            "load_s": load, "first_frame_s": first, "settled_s": settled, "shot_s": read, "total_s": settled + read,
+            "editor_frames": editor, "drawn_frames": len(frames), "draws": c["draws"], "triangles": int(c["tris"]),
+            "passes": c["passes"], "programs_at_load": linked0, "programs_at_3d": c["linked"] - linked0,
+            "link_ms_load": ms0, "link_ms_3d": c["link_ms"] - ms0, "shader_bytes": c["shader_bytes"],
+            "uploaded_3d": c["uploaded"],
+        }, frames
+    finally:
+        browser.close()
+
+
+def main():
+    rounds = int(sys.argv[1])
+    bundles = [a.split("=", 1) for a in sys.argv[2:]]
+    results = {name: [] for name, _ in bundles}
+    with sync_playwright() as play:
+        for i in range(rounds):
+            for name, path in bundles:
+                r, frames = one(play, pathlib.Path(path).resolve(), f"shots/{name}-{i}.png")
+                results[name].append(r)
+                print(i, name, json.dumps({k: round(v, 2) for k, v in r.items()}), flush=True)
+                if i == 0:
+                    print(i, name, "frames (draws, triangles):", frames, flush=True)
+    print("\nmedian [min .. max]")
+    for key in results[bundles[0][0]][0]:
+        row = []
+        for name, _ in bundles:
+            v = [r[key] for r in results[name]]
+            row.append(f"{name} {statistics.median(v):.1f} [{min(v):.1f} .. {max(v):.1f}]")
+        print(f"{key:18}", " | ".join(row), flush=True)
+    for name, path in bundles:
+        run = subprocess.run(
+            [sys.executable, str(HERE / "editor_test.py"), path, "--only", "web_3_plan_3d_switch_and_the_project_tree",
+             "--shots", f"shots/web3-{name}"],
+            capture_output=True, text=True, timeout=900,
+        )
+        print(f"\n== web_3 itself, {name}: exit {run.returncode}")
+        print("\n".join((run.stdout + run.stderr).splitlines()[-12:]), flush=True)
+
+
+if __name__ == "__main__":
+    main()

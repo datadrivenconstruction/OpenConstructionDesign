@@ -1,0 +1,84 @@
+name: web3d-ab
+run-name: 2.1.1 FIRST web_3 first 3D picture, bundles in turns
+on:
+  push:
+    branches: [fix/web3d-ab]
+permissions:
+  contents: read
+  actions: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tag: cand5, ref: 6e7c89ffd4aff13753e863b4e31ee147aa83d268 }
+          - { tag: lean, ref: af573dba632c5a50d69ffec167d030d4caa88901 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - name: toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.95.0
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
+          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          curl -sSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: web-bundle
+          save-if: false
+      - name: build bundle
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          BUNDLE_JOBS: "4"
+          PYTHON: python3
+        run: bash tools/web/build_bundle.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.tag }}
+          path: dist/web-editor
+          retention-days: 3
+  measure:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle-cand5
+          path: ${{ runner.temp }}/cand5
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle-lean
+          path: ${{ runner.temp }}/lean
+      - name: v2.1.0 bundle of its own gate run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51203226404 -R "$GITHUB_REPOSITORY" -n web-editor-bundle -D "$RUNNER_TEMP/v210"
+      - name: browser
+        run: |
+          pip install -q playwright pillow
+          python3 -m playwright install --with-deps chromium > /dev/null
+      - name: A B C in turns
+        run: |
+          nproc
+          mkdir -p shots
+          python3 -u tools/web/ab_3d.py 5 v210="$RUNNER_TEMP/v210" cand5="$RUNNER_TEMP/cand5" lean="$RUNNER_TEMP/lean" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web3d-ab
+          path: |
+            ab.log
+            shots
+          retention-days: 7
