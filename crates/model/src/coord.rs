@@ -863,8 +863,6 @@ impl Model {
         })
     }
 
-    /// Takes the assignees and comments of the issues made from this test's groups, as they come
-    /// back from another program, into the clashes of those groups. Says how many clashes changed.
     /// Whether an issue of this project was made from a group of the test.
     pub fn coord_has_issues(&self, test: &str) -> Result<bool, Error> {
         let all = self.coord_clashes(test)?;
@@ -878,6 +876,8 @@ impl Model {
         Ok(false)
     }
 
+    /// Takes the assignees and comments of the issues made from this test's groups, as they come
+    /// back from another program, into the clashes of those groups. Says how many clashes changed.
     pub fn coord_take_issues(&self, test: &str) -> Result<usize, Error> {
         let all = self.coord_clashes(test)?;
         let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
