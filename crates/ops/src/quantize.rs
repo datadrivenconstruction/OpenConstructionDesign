@@ -150,6 +150,17 @@ mod tests {
     }
 
     #[test]
+    fn a_radian_value_keeps_its_angle() {
+        for deg in [1.0, 20.0, 30.0, 90.0, 360.0, -45.0] {
+            let r = f64::to_radians(deg);
+            let mut j = serde_json::to_value(crate::Angle::rad(r)).unwrap();
+            walk(&mut j);
+            let a: crate::Angle = serde_json::from_value(j).unwrap();
+            assert!((a.to_rad() - r).abs() < 1e-9, "{deg}: {a:?}");
+        }
+    }
+
+    #[test]
     fn only_machine_actors_are_snapped() {
         assert!(Actor::Ai {
             session: "s".into(),

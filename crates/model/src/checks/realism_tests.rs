@@ -82,6 +82,20 @@ fn a_curved_member_without_a_bend_type_is_flagged() {
 }
 
 #[test]
+fn a_bent_or_mitred_tube_or_bar_needs_no_bend_type() {
+    for shape in [Shape::Hollow, Shape::Bar] {
+        for radius in [0.0, 0.05, 8.0] {
+            let i = one(|i| {
+                let mut m = member(1, &[[0.0; 3], [5.0, 0.0, 0.0]]);
+                (m.shape, m.radius) = (shape, Some(radius));
+                i.members.push(m);
+            });
+            assert_eq!(count(&i, K_BENT) + count(&i, K_RADIUS), 0, "{shape:?} {radius}");
+        }
+    }
+}
+
+#[test]
 fn typed_bend_needs_the_table_radius() {
     let mk = |r: f64, method| {
         one(|i| {
@@ -176,6 +190,7 @@ fn slivers_between_boxes() {
         })
     };
     assert_eq!(count(&mk(0.0), K_SLIVER), 0);
+    assert_eq!(count(&mk(0.000224), K_SLIVER), 0, "the input grid's own gap");
     assert_eq!(count(&mk(0.0005), K_SLIVER), 1);
     assert_eq!(count(&mk(0.002), K_SLIVER), 0);
 }
@@ -624,4 +639,16 @@ fn a_beam_resting_on_a_stone_pier_has_met_its_node() {
     post.frame.o = v3(0.0, 0.05, 0.0);
     m.add_solid(&post).unwrap();
     assert_eq!(left_over(&m, &[K_AXIS]), Vec::<String>::new());
+}
+
+#[test]
+fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
+    for (material, flagged) in [("glass", 1), ("Laminated glass #9fb4c2", 1), ("Glass wool", 0)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let square = Section::polygon(vec![v2(0.0, 0.0), v2(0.4, 0.0), v2(0.4, 0.4), v2(0.0, 0.4)]);
+        let form = Form::Extrusion { profile: square, start: 0.0, end: 3.0 };
+        m.add_solid(&solid(l, material, form)).unwrap();
+        assert_eq!(bent_count(&m, K_GLASS), flagged, "{material}");
+    }
 }
