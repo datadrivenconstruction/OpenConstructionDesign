@@ -21,6 +21,13 @@ on:
         description: "print the preview tag that would be created; create nothing"
         type: boolean
         default: false
+      only:
+        description: "run only these test groups (app, cli, libs, libs-any; space separated) and nothing else: to measure or repeat a group. Never a green gate"
+        default: ''
+      fill_cache:
+        description: "save the build caches of this ref (else only main saves: what other refs save pushes the caches of main out)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -32,6 +39,8 @@ env:
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
   PREVIEW_BASE: "1.5.0"
+  # every ref reads the caches of main, no other ref reads those of a branch
+  CACHE_WRITE: ${{ github.ref == 'refs/heads/main' || inputs.fill_cache == true }}
 
 jobs:
   plan:
@@ -41,9 +50,11 @@ jobs:
     outputs:
       full: ${{ steps.t.outputs.full }}
       os: ${{ steps.t.outputs.os }}
-      builds: ${{ steps.m.outputs.builds }}
-      tests: ${{ steps.m.outputs.tests }}
+      groups: ${{ steps.m.outputs.groups }}
+      caches: ${{ steps.m.outputs.caches }}
       done: ${{ steps.done.outputs.skip || (inputs.tier == 'perf' && 'true') || '' }}
+      # the long jobs beside the test groups
+      rest: ${{ !(steps.done.outputs.skip == 'true' || inputs.tier == 'perf' || inputs.only) }}
       prior: ${{ steps.done.outputs.prior }}
       prior_url: ${{ steps.done.outputs.url }}
     permissions:
@@ -67,7 +78,8 @@ jobs:
       - id: m
         env:
           FULL: ${{ steps.t.outputs.full }}
-        run: python3 tools/ci_archive.py matrix "$FULL" >> "$GITHUB_OUTPUT"
+          ONLY: ${{ inputs.only }}
+        run: python3 tools/ci_archive.py matrix "$FULL" $ONLY >> "$GITHUB_OUTPUT"
       # A push to main of a commit that is already green, and a nightly run of a commit that already has a
       # finished full verdict (red stays red in gate-ok), do not repeat the long jobs.
       # The names and the supply chain always run: a new advisory can turn an unchanged commit red.
@@ -117,17 +129,18 @@ jobs:
   # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once per group,
   # every crate with its own features as before (tools/ci_archive.py matrix); the test jobs download
   # them and only run tests. tools/ci_shard.py cuts ddc-app; ddc-cli runs in its own build job.
-  build:
+  # One pair of jobs per group, so that its tests start when its own build ends.
+  build-app:
     name: ${{ matrix.title }} (${{ matrix.os }})
     needs: plan
-    if: needs.plan.outputs.done != 'true'
+    if: needs.plan.outputs.done != 'true' && fromJSON(needs.plan.outputs.groups)['app']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.builds) }}
-    steps:
+        include: ${{ fromJSON(needs.plan.outputs.groups)['app'].builds }}
+    steps: &build-steps
       - uses: actions/checkout@v4
       - name: toolchain
         shell: bash
@@ -147,12 +160,16 @@ jobs:
         with:
           shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ matrix.name == 'app' && 'ddc-app' || matrix.name }}
           cache-on-failure: true
+          save-if: ${{ env.CACHE_WRITE }}
       # shared with branch-check: what main compiled is fetched there instead of compiled again
       - uses: mozilla-actions/sccache-action@v0.0.9
       - name: build
         shell: bash
         env:
           SCCACHE_GHA_ENABLED: "true"
+          SCCACHE_GHA_RW_MODE: ${{ env.CACHE_WRITE == 'true' && 'READ_WRITE' || 'READ_ONLY' }}
+          # the server ends after 10 idle minutes and its counters with it
+          SCCACHE_IDLE_TIMEOUT: "0"
           RUSTC_WRAPPER: sccache
         # the stats of the server this step used: what the build took from the cache and what it compiled
         run: |
@@ -176,23 +193,23 @@ jobs:
           path: target/test-images
           if-no-files-found: ignore
 
-  test:
+  test-app:
     name: test ${{ matrix.crate }} ${{ matrix.shard }} (${{ matrix.os }})
-    needs: [plan, build]
-    # a red ddc-cli in the build job must not hide the other tests; a missing archive fails here
-    if: ${{ !cancelled() && needs.plan.outputs.done != 'true' }}
+    needs: [plan, build-app]
+    # a missing archive fails here
+    if: ${{ !cancelled() && needs.plan.outputs.done != 'true' && fromJSON(needs.plan.outputs.groups)['app'] }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.tests) }}
-    env:
+        include: ${{ fromJSON(needs.plan.outputs.groups)['app'].tests }}
+    env: &test-env
       # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
       # finds no adapter, or no reference picture, fails instead of passing unseen
       DDC_REQUIRE_GPU: "1"
       DDC_GOLDEN_REQUIRE: "1"
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@v4
       - name: system libraries
         if: runner.os == 'Linux'
@@ -221,11 +238,90 @@ jobs:
           path: target/test-images
           if-no-files-found: ignore
 
+  build-libs:
+    name: ${{ matrix.title }} (${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.done != 'true' && fromJSON(needs.plan.outputs.groups)['libs']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.groups)['libs'].builds }}
+    steps: *build-steps
+
+  test-libs:
+    name: test ${{ matrix.crate }} ${{ matrix.shard }} (${{ matrix.os }})
+    needs: [plan, build-libs]
+    # a missing archive fails here
+    if: ${{ !cancelled() && needs.plan.outputs.done != 'true' && fromJSON(needs.plan.outputs.groups)['libs'] }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.groups)['libs'].tests }}
+    env: *test-env
+    steps: *test-steps
+
+  build-any:
+    name: ${{ matrix.title }} (${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.done != 'true' && fromJSON(needs.plan.outputs.groups)['libs-any']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.groups)['libs-any'].builds }}
+    steps: *build-steps
+
+  test-any:
+    name: test ${{ matrix.crate }} ${{ matrix.shard }} (${{ matrix.os }})
+    needs: [plan, build-any]
+    # a missing archive fails here
+    if: ${{ !cancelled() && needs.plan.outputs.done != 'true' && fromJSON(needs.plan.outputs.groups)['libs-any'] }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.groups)['libs-any'].tests }}
+    env: *test-env
+    steps: *test-steps
+
+  build-cli:
+    name: ${{ matrix.title }} (${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.done != 'true' && fromJSON(needs.plan.outputs.groups)['cli']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.groups)['cli'].builds }}
+    steps: *build-steps
+
+  # A landed commit is already green, so its run skips the builds; the caches that every branch reads are
+  # still filled here. Nothing waits for this job.
+  cache:
+    name: fill the cache ${{ matrix.name }} (${{ matrix.os }}, non-blocking)
+    needs: plan
+    continue-on-error: true
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.caches)[needs.plan.outputs.done == 'true' && 'all' || 'unbuilt'] }}
+    steps: *build-steps
+
   # The generator is frozen: its tests run whole and unchanged, and report without blocking.
   generator:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
     # after the blocking builds, so that it takes no machine from them; a red build does not stop it
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build-app, build-libs, build-any, build-cli, clippy, wasm, release-budgets]
     # nightly, a full manual run, or a pull request with the label `gen`
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
     continue-on-error: true
@@ -255,7 +351,7 @@ jobs:
   # Timing measurements and heavy matrices: they run and report, and block nothing.
   heavy:
     name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build-app, build-libs, build-any, build-cli, clippy, wasm, release-budgets]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
@@ -297,7 +393,7 @@ jobs:
   wasm:
     name: browser build check (wasm32)
     needs: plan
-    if: needs.plan.outputs.done != 'true'
+    if: needs.plan.outputs.rest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -334,7 +430,7 @@ jobs:
   web-editor:
     name: browser editor tests
     needs: plan
-    if: needs.plan.outputs.done != 'true'
+    if: needs.plan.outputs.rest == 'true'
     uses: ./.github/workflows/web-editor-tests.yml
 
   # Speed budgets the gate holds in a release build, best of their samples: only the test binary
@@ -342,7 +438,7 @@ jobs:
   release-budgets:
     name: release budgets
     needs: plan
-    if: needs.plan.outputs.done != 'true'
+    if: needs.plan.outputs.rest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -370,7 +466,7 @@ jobs:
 
   uq:
     name: uq quality bench (advisory)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build-app, build-libs, build-any, build-cli, clippy, wasm, release-budgets]
     # in full runs only: the score never blocks
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: windows-latest
@@ -397,7 +493,7 @@ jobs:
   clippy:
     name: clippy (warnings allowed)
     needs: plan
-    if: needs.plan.outputs.done != 'true'
+    if: needs.plan.outputs.rest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -429,7 +525,7 @@ jobs:
 
   macos-check:
     name: macOS build check (beta, advisory)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build-app, build-libs, build-any, build-cli, clippy, wasm, release-budgets]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 90
@@ -462,7 +558,7 @@ jobs:
   gate-ok:
     name: gate ok
     if: always()
-    needs: [plan, names, build, test, clippy, supply, wasm, web-editor, release-budgets]
+    needs: [plan, names, build-app, build-libs, build-any, build-cli, test-app, test-libs, test-any, clippy, supply, wasm, web-editor, release-budgets]
     runs-on: ubuntu-latest
     steps:
       - shell: bash
@@ -471,6 +567,7 @@ jobs:
           for r in "${{ needs.plan.result }}" "${{ needs.names.result }}" "${{ needs.supply.result }}"; do
             [ "$r" = success ] || { echo "gate: $r"; exit 1; }
           done
+          if [ -n "${{ inputs.only }}" ]; then echo "gate: only ${{ inputs.only }} ran, this is no gate"; exit 1; fi
           # the long jobs are skipped together, and only when plan found a verdict of the same commit
           want=success
           if [ "${{ needs.plan.outputs.done }}" = true ]; then
@@ -478,7 +575,7 @@ jobs:
             if [ "${{ needs.plan.outputs.prior }}" = failure ]; then echo "gate: this commit is already red: ${{ needs.plan.outputs.prior_url }}"; exit 1; fi
             echo "already checked, see plan"
           fi
-          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.release-budgets.result }}"; do
+          for r in "${{ needs.build-app.result }}" "${{ needs.build-libs.result }}" "${{ needs.build-any.result }}" "${{ needs.build-cli.result }}" "${{ needs.test-app.result }}" "${{ needs.test-libs.result }}" "${{ needs.test-any.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.release-budgets.result }}"; do
             [ "$r" = "$want" ] || { echo "gate: $r"; exit 1; }
           done
 

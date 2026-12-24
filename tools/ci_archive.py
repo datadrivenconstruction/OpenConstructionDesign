@@ -5,7 +5,7 @@
   python tools/ci_archive.py build <group> --out DIR [--tier T] <crate[+features]>...
   python tools/ci_archive.py run   <group> <k>/<n> --dir DIR [--tier T]
   python tools/ci_archive.py plan  <group> <k>/<n> --dir DIR [--tier T]
-  python tools/ci_archive.py matrix <full: true|false>   GitHub outputs builds= and tests= for ci.yml
+  python tools/ci_archive.py matrix <full: true|false> [group]...   GitHub outputs groups= and caches= for ci.yml
 
 `build` runs, per crate and with that crate's own features (as its own CI job did before),
 `cargo test -p <crate> --no-run`, the build of every other target, the doctests and, for ddc-cli,
@@ -483,6 +483,18 @@ def matrix(full):
     return builds, tests
 
 
+def outputs(full, only=()):
+    """`groups`: {group: {builds, tests}} for the job pair of each group (only the named ones);
+    `caches`: the builds whose caches a landing fills, all of them or those the gate does not build."""
+    if unknown := set(only) - set(GROUPS):
+        sys.exit(f"ci_archive: no such group: {' '.join(sorted(unknown))}")
+    builds, tests = matrix(full)
+    groups = {g: {"builds": [b for b in builds if b["name"] == g], "tests": [t for t in tests if t["group"] == g]}
+              for g in GROUPS if not only or g in only}
+    unbuilt = [{"os": LINUX, "name": "app", "title": "", "crates": "ddc-app"}]  # what branch-check restores
+    return {"groups": groups, "caches": {"unbuilt": unbuilt, "all": matrix(False)[0] + unbuilt}}
+
+
 def opt(argv, name, default=None):
     if name in argv:
         i = argv.index(name)
@@ -500,10 +512,9 @@ def main(argv):
     if tier not in ci_tiers.TIERS:
         sys.exit(f"ci_archive: bad tier {tier!r}")
     out, d = opt(argv, "--out"), opt(argv, "--dir")
-    if len(argv) == 3 and argv[1] == "matrix":
-        builds, tests = matrix(argv[2] == "true")
-        print("builds=" + json.dumps(builds))
-        print("tests=" + json.dumps(tests))
+    if len(argv) >= 3 and argv[1] == "matrix":
+        for k, v in outputs(argv[2] == "true", argv[3:]).items():
+            print(f"{k}={json.dumps(v)}")
         return 0
     if len(argv) >= 4 and argv[1] == "build" and out:
         return build(argv[2], out, tier, argv[3:])

@@ -60,7 +60,7 @@ REQUIRED = ("plan", "licence and trademark lint (required)", "clippy (warnings a
             "supply chain (required)", "browser build check (wasm32)", "gate ok")
 # report without blocking, or run only for a preview
 ADVISORY = ("non-blocking report", "generator ", "timing and heavy ", "uq quality bench", "fmt (advisory)", "macOS build check",
-            "preview plan", "preview release")
+            "preview plan", "preview release", "fill the cache ")
 GATE, FULL = ("windows-latest",), ("windows-latest", "ubuntu-latest")
 
 

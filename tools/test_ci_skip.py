@@ -75,6 +75,7 @@ WANT = {"test": 2, "generator": 1, "heavy": 1}
 def gate(**change):
     out = [job(n) for n in ci_skip.REQUIRED] + [job(f"test ddc-{c} (windows-latest)") for c in "ab"]
     out += [job("generator ${{ x }} (non-blocking)", "skipped"), job("timing and heavy ${{ x }}", "skipped"),
+            job("fill the cache ${{ x }} (${{ y }}, non-blocking)", "skipped"),
             job("macOS build check (beta, advisory)", "skipped"), job("fmt (advisory)", "failure")]
     for j in out:
         j["conclusion"] = change.get(j["name"], j["conclusion"])
