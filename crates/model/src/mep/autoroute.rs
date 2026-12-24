@@ -2174,6 +2174,22 @@ impl Model {
                     tree = t;
                 }
             }
+            // a storey whose board hangs on nothing is dark: the board goes before the main then
+            let board = |t: &Tree| req.cabling.as_ref().is_some_and(|c| t.failed.iter().any(|i| c.of[*i].is_none()));
+            if sized && board(&tree) {
+                for bend_cost in [rules.bend_cost, table.variants[1].bend_cost] {
+                    stop()?;
+                    let first = Rules { far_first: true, bend_cost, ..rules.clone() };
+                    let _s = crate::perf::span("mep.tree_again");
+                    let t = route3d::route_tree_sized(&ix, &first, &source, &targets, &mut others.clone(), sizing);
+                    if t.failed.len() < tree.failed.len() {
+                        tree = t;
+                    }
+                    if !board(&tree) {
+                        break;
+                    }
+                }
+            }
             stop()?;
             if !tree.failed.is_empty() && part.is_none() {
                 // the rules of house and head height must not cost a target its route

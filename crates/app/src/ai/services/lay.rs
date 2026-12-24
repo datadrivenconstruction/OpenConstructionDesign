@@ -818,6 +818,12 @@ impl Run<'_, '_, '_> {
             ));
         }
         let ids = self.place(&puts)?;
+        if tracing() {
+            for (p, id) in puts.iter().zip(&ids).filter(|(p, _)| matches!(p.role, "board" | "radiator" | "socket")) {
+                let s = &p.spec.place;
+                eprintln!("MEP-PUT {} comp:{id} level {} host {:?} at {:.2?}", p.role, s.level, s.host, s.at);
+            }
+        }
         for (i, name, port) in sources {
             if let Some(n) = nets.iter_mut().find(|n| n.name == name) {
                 n.source = Some((ids[i], port.to_string()));
