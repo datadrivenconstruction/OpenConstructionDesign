@@ -132,6 +132,11 @@ pub enum ModelStep {
         id: i64,
         spec: CompSpec,
     },
+    /// A component a revision places again: the revision writes its runs itself, none follows.
+    Place {
+        id: i64,
+        spec: CompSpec,
+    },
     Family {
         def: String,
         overwrite: bool,
@@ -474,6 +479,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         }
         ModelStep::Comp { id, spec } => {
             m.mep_update_device(*id, spec)?;
+            vec![]
+        }
+        ModelStep::Place { id, spec } => {
+            m.update_component(*id, spec)?;
             vec![]
         }
         ModelStep::Family { def, overwrite } => {
