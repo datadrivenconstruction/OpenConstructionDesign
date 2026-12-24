@@ -436,3 +436,94 @@ fn walls_and_a_picked_floor_moved_together_stay_bound() {
     assert!(f.has_corner(13.0, 0.0) && f.has_corner(6.0, 4.0));
     assert!(in_step(&f.m, f.slab));
 }
+
+#[test]
+fn a_floor_moved_with_a_wall_it_does_not_follow_stays_where_it_was_put() {
+    // a floor picked from walls, one drawn along them, one with an arc in its sketch
+    for form in 0..3 {
+        let mut f = fx();
+        if form == 1 {
+            f.slab = drawn_floor(&mut f);
+        } else if form == 2 {
+            let mut sk = square();
+            sk.curves[2] = SketchCurve::Arc { c: v2(3.0, 4.0), r: 3.0, a0: 0.0, sweep: std::f64::consts::PI };
+            f.m.finish_sketch(f.host(), &sk).unwrap();
+        }
+        let far = wall(&mut f.m, f.lv, f.wt, (20.0, 0.0), (25.0, 0.0));
+        let was = f.m.slab_rings(f.slab).unwrap();
+        let put: Vec<(f64, f64)> = was[0].iter().map(|p| (p.0 + 1.5, p.1 + 10.0)).collect();
+        let at = |f: &Fx, want: &[(f64, f64)]| {
+            let now = f.m.slab_rings(f.slab).unwrap().remove(0);
+            let same = now.len() == want.len() && now.iter().zip(want).all(|(p, q)| near(v2(p.0, p.1), q.0, q.1));
+            assert!(same, "form {form}: {now:?}, want {want:?}");
+        };
+        f.m.move_elements(&[Target::Slab(f.slab), Target::Wall(far)], (1.5, 10.0)).unwrap();
+        at(&f, &put);
+        assert!(f.states().iter().all(|s| s.1 != LinkState::Linked), "form {form}: {:?}", f.states());
+        // its old wall moves later: the floor stays
+        f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+        at(&f, &put);
+        f.m.undo().unwrap();
+        f.m.undo().unwrap();
+        at(&f, &was[0]);
+        assert!(f.states().iter().all(|s| s.1 == LinkState::Linked), "form {form}: {:?}", f.states());
+    }
+}
+
+#[test]
+fn a_floor_moved_with_some_of_its_walls_keeps_those_and_others_still_follow() {
+    let mut f = fx();
+    let other = drawn_floor(&mut f);
+    f.m.move_elements(&[Target::Slab(f.slab), Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+    // moved along two walls and with a third: only the edge on the fourth is off its wall
+    assert!(f.has_corner(1.0, 0.0) && f.has_corner(7.0, 4.0));
+    let st = f.states();
+    assert_eq!(st.iter().filter(|s| s.1 == LinkState::Linked).map(|s| s.0).collect::<Vec<_>>(), vec![0, 1, 2], "{st:?}");
+    // the floor that was not selected follows the wall
+    let ring = f.m.slab_rings(other).unwrap().remove(0);
+    assert_eq!(ring.iter().filter(|p| (p.0 - 7.1).abs() < 1e-9).count(), 2, "{ring:?}");
+    assert_eq!(ring.iter().filter(|p| (p.0 + 0.1).abs() < 1e-9).count(), 2, "{ring:?}");
+}
+
+/// The room with a corner added on its first edge, before the edge along the second wall.
+const FIVE: [(f64, f64); 5] = [(0.0, 0.0), (3.0, -1.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+
+fn add_corner(f: &mut Fx, in_sketch: bool) {
+    if in_sketch {
+        let c: Vec<V2> = FIVE.iter().map(|p| v2(p.0, p.1)).collect();
+        let sk = Sketch { curves: (0..5).map(|k| SketchCurve::Line { a: c[k], b: c[(k + 1) % 5] }).collect() };
+        f.m.finish_sketch(f.host(), &sk).unwrap();
+    } else {
+        f.m.set_slab_boundary(f.slab, &FIVE, &[]).unwrap();
+    }
+}
+
+#[test]
+fn a_wall_made_straight_again_finds_its_own_edge() {
+    for in_sketch in [false, true] {
+        let mut f = fx();
+        f.m.set_wall_bulge(f.walls[1], 0.2).unwrap();
+        assert_eq!(f.states()[1], (1, LinkState::Blocked));
+        add_corner(&mut f, in_sketch);
+        f.m.set_wall_bulge(f.walls[1], 0.0).unwrap();
+        assert!(FIVE.iter().all(|p| f.has_corner(p.0, p.1)), "in sketch {in_sketch}: {:?}", f.m.slab_rings(f.slab));
+        assert!(f.states().contains(&(2, LinkState::Linked)), "in sketch {in_sketch}: {:?}", f.states());
+        f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+        assert!(f.has_corner(7.0, 4.0) && f.has_corner(3.0, -1.0), "in sketch {in_sketch}: {:?}", f.m.slab_rings(f.slab));
+    }
+}
+
+#[test]
+fn the_warning_of_a_deleted_wall_stays_on_its_edge() {
+    for in_sketch in [false, true] {
+        let mut f = fx();
+        f.m.delete_wall(f.walls[1]).unwrap();
+        add_corner(&mut f, in_sketch);
+        let w = f.m.boundary_warnings(f.lv).unwrap();
+        let lost: Vec<_> = w.iter().filter(|w| w.state == LinkState::SourceLost).collect();
+        assert_eq!(lost.len(), 1, "in sketch {in_sketch}: {w:?}");
+        assert!(near(lost[0].a, 6.0, 0.0) && near(lost[0].b, 6.0, 4.0), "in sketch {in_sketch}: {w:?}");
+        f.m.undo().unwrap();
+        assert_eq!(f.states()[1], (1, LinkState::SourceLost));
+    }
+}

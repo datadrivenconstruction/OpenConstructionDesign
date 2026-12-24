@@ -457,6 +457,7 @@ impl Model {
             if !exists(db, kind, id)? {
                 return invalid(format!("no such {kind} {id}"));
             }
+            let before = crate::boundary_link::outline_of(db, kind, id)?;
             let mut inv = Inv::default().sql(
                 "DELETE FROM sketch WHERE host_kind=?1 AND host=?2",
                 vec![kind.to_string().into(), id.into()],
@@ -531,7 +532,7 @@ impl Model {
                 crate::cuts::check_in_host(db, id, &crate::cuts::opening_ring(sk)?)?;
             }
             let (inv, released) =
-                crate::boundary_link::on_finish(db, inv, (kind, id), sk, links, release)?;
+                crate::boundary_link::on_finish(db, inv, (kind, id), (&before, sk), links, release)?;
             Ok((released, id, inv))
         })
     }
