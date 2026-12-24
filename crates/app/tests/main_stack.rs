@@ -14,6 +14,8 @@ fn the_main_thread_of_the_app_has_16_mb_of_stack() {
     assert_eq!(u(optional, 2), 0x20b, "a 64-bit image");
     // SizeOfStackReserve
     let reserve = u(optional + 72, 8);
-    println!("main thread stack reserve: {reserve} bytes");
+    // written past the capture of the test harness, so a green run shows the number
+    use std::io::Write as _;
+    writeln!(std::io::stdout(), "main thread stack reserve: {reserve} bytes").unwrap();
     assert_eq!(reserve, 16 << 20);
 }
