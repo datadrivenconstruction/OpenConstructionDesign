@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Compressed chunk vertices, 8 bytes: position, 16 bits per axis inside the cluster of its body,
-//! and a 16-bit number of its normal. What repeats (element, tag, cluster offset, distinct normals)
-//! is in a small table per index run, read by the vertex shader. Positions lie on the chunk grid of
-//! 21 bits per axis: a body up to 1/32 of the chunk keeps every point of that grid; a larger one a
-//! grid 2^shift times coarser. Vertices are shared: u16 indices in runs of up to 65,536 vertices
+//! Compressed chunk vertices, 8 bytes: position, 16 bits per axis from the offset of its body,
+//! and a 16-bit number of its normal. What repeats (element, tag, offset, distinct normals) is in a
+//! small table per index run, read by the vertex shader. Every position is a point of the chunk grid
+//! of 21 bits per axis; a body wider than 16 bits keeps the high bits in the table too (2 B a
+//! vertex), never a coarser grid: rounding would open joints and make thin layers flicker. Vertices are shared: u16 indices in runs of up to 65,536 vertices
 //! (glass: u32, its order is re-sorted). The face normal is taken from the provoking vertex.
 
 #[cfg(feature = "gpu")]
@@ -23,7 +23,8 @@ const NONE: u32 = u32::MAX;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
 pub struct GpuVertex {
-    /// Position inside the cluster, in steps of `2^shift` chunk steps.
+    /// Position from the body's offset in the table, in its multiplier; in a body too large for
+    /// that, the low 16 bits of each axis (the high bits are in the table).
     pub q: [u16; 3],
     /// Number of the normal in the table of the run.
     pub n: u16,
@@ -40,30 +41,25 @@ pub struct Vert {
     pub tag: u32,
 }
 
-/// Cluster of a body on the chunk grid: `q = off + (v << shift)`. `off` is a multiple of
-/// `2^shift`: bodies of one shift share a lattice, so faces they share stay together.
+/// How the positions of a body are stored: every one decodes to its own point of the chunk grid,
+/// so a corner two bodies share stays one point. `q = off + v * mult`; `mult == 0`: the body is too
+/// wide for 16 bits, the table holds the high bits of every vertex (2 B each) and `off` is zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Frame {
     off: [u32; 3],
-    shift: u32,
+    mult: u32,
 }
 
-impl Frame {
-    fn of(lo: [u32; 3], hi: [u32; 3]) -> Self {
-        let mut shift = 0;
-        loop {
-            let off = lo.map(|v| (v >> shift) << shift);
-            if (0..3).all(|k| (hi[k] - off[k]) >> shift < u32::from(u16::MAX)) {
-                return Self { off, shift };
-            }
-            shift += 1;
-        }
-    }
+/// The high bits of one vertex, 5 per axis.
+fn high_bits(q: [u32; 3]) -> u16 {
+    (q[0] >> 16 | (q[1] >> 16) << 5 | (q[2] >> 16) << 10) as u16
+}
 
-    /// The nearest point of the cluster grid.
-    fn snap(&self, q: [u32; 3]) -> [u32; 3] {
-        let half = (1u32 << self.shift) >> 1;
-        [0, 1, 2].map(|k| self.off[k] + (((q[k] - self.off[k] + half) >> self.shift) << self.shift))
+fn gcd(a: u32, b: u32) -> u32 {
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
     }
 }
 
@@ -217,7 +213,8 @@ pub struct Stream {
     pub idx: Idx,
     pub segs: Vec<Seg>,
     /// Table of each run, as the vertex shader reads it: header (record texel, normal texel,
-    /// records), block index, records of 8 words (first vertex, element, tag, shift, offset), normals.
+    /// records), block index, records of 8 words (first vertex, element, tag, multiplier, offset, high-bit base), normals,
+    /// high bits of the vertices of wide bodies.
     pub tables: Vec<Vec<u32>>,
     /// The provoking vertex of a triangle is the last (GL), otherwise the first.
     pub last: bool,
@@ -257,7 +254,13 @@ impl Stream {
         let v = self.v[id as usize];
         let o = t[norms + v.n as usize];
         Vert {
-            q: [0, 1, 2].map(|a| rec[4 + a] + (u32::from(v.q[a]) << rec[3])),
+            q: if rec[3] == 0 {
+                let h = rec[7].wrapping_add(local) as usize;
+                let high = t[h / 2] >> ((h % 2) * 16);
+                [0, 1, 2].map(|a| u32::from(v.q[a]) | ((high >> (5 * a)) & 31) << 16)
+            } else {
+                [0, 1, 2].map(|a| rec[4 + a] + u32::from(v.q[a]) * rec[3])
+            },
             n: [o as u16 as i16, (o >> 16) as u16 as i16],
             element: rec[1],
             tag: rec[2],
@@ -290,7 +293,7 @@ struct Welder {
     wide: bool,
     last: bool,
     v: Vec<Vert>,
-    /// Cluster of every body, from the bounds of its input vertices.
+    /// Storage of every body, from its input vertices.
     frames: HashMap<u32, Frame>,
     /// Normal is taken (provoking vertex of at least one triangle or a line end).
     taken: Vec<bool>,
@@ -305,9 +308,9 @@ struct Welder {
 type Key = ([u32; 3], u32, u32);
 
 impl Welder {
-    fn new<'a>(deq: Deq, wide: bool, last: bool, input: impl Iterator<Item = &'a Vertex>) -> Self {
+    fn new<'a>(deq: Deq, wide: bool, last: bool, input: impl Iterator<Item = &'a Vertex> + Clone) -> Self {
         let mut boxes: HashMap<u32, ([u32; 3], [u32; 3])> = HashMap::new();
-        for x in input {
+        for x in input.clone() {
             let q = deq.quant(Vec3::from(x.pos));
             let b = boxes.entry(x.element).or_insert((q, q));
             for k in 0..3 {
@@ -315,8 +318,24 @@ impl Welder {
                 b.1[k] = b.1[k].max(q[k]);
             }
         }
+        let fits = |lo: [u32; 3], hi: [u32; 3], m: u32| (0..3).all(|k| (hi[k] - lo[k]) / m <= u32::from(u16::MAX));
+        // a wide body whose points share a step (the faces of a cube) still fits its 16 bits
+        let mut steps: HashMap<u32, u32> = boxes.iter().filter(|(_, (lo, hi))| !fits(*lo, *hi, 1)).map(|(&e, _)| (e, 0)).collect();
+        if !steps.is_empty() {
+            for x in input {
+                if let Some(g) = steps.get_mut(&x.element) {
+                    let (q, lo) = (deq.quant(Vec3::from(x.pos)), boxes[&x.element].0);
+                    *g = (0..3).fold(*g, |g, k| gcd(q[k] - lo[k], g));
+                }
+            }
+        }
+        let frame = |(e, (lo, hi)): (u32, ([u32; 3], [u32; 3]))| {
+            let mult = steps.get(&e).copied().unwrap_or(1);
+            let frame = if fits(lo, hi, mult) { Frame { off: lo, mult } } else { Frame { off: [0; 3], mult: 0 } };
+            (e, frame)
+        };
         Self {
-            frames: boxes.into_iter().map(|(e, (lo, hi))| (e, Frame::of(lo, hi))).collect(),
+            frames: boxes.into_iter().map(frame).collect(),
             deq,
             wide,
             last,
@@ -351,8 +370,7 @@ impl Welder {
     }
 
     fn key(&self, x: &Vertex) -> Key {
-        let q = self.frames[&x.element].snap(self.deq.quant(Vec3::from(x.pos)));
-        (q, x.element, x.tag)
+        (self.deq.quant(Vec3::from(x.pos)), x.element, x.tag)
     }
 
     fn add(&mut self, k: Key, n: Option<[i16; 2]>) -> u32 {
@@ -489,6 +507,9 @@ impl Welder {
             let mut normals: Vec<u32> = vec![];
             let mut records: Vec<u32> = vec![];
             let mut firsts: Vec<u32> = vec![];
+            // high bits of the vertices of wide bodies, and the records that point into them
+            let mut high: Vec<u16> = vec![];
+            let mut wide_records: Vec<(usize, u32)> = vec![];
             let mut prev = None;
             for (new, &old) in order.iter().enumerate() {
                 let v = verts[old as usize];
@@ -496,15 +517,21 @@ impl Welder {
                 if prev != Some((v.element, v.tag)) {
                     prev = Some((v.element, v.tag));
                     firsts.push(new as u32);
-                    records.extend([new as u32, v.element, v.tag, f.shift, f.off[0], f.off[1], f.off[2], 0]);
+                    if f.mult == 0 {
+                        wide_records.push((records.len() + 7, (high.len() as u32).wrapping_sub(new as u32)));
+                    }
+                    records.extend([new as u32, v.element, v.tag, f.mult, f.off[0], f.off[1], f.off[2], 0]);
                 }
                 let n = if coarse { v.n.map(round) } else { v.n };
                 let ni = *palette.entry(n).or_insert_with(|| {
                     normals.push(u32::from(n[0] as u16) | u32::from(n[1] as u16) << 16);
                     (normals.len() - 1) as u16
                 });
+                if f.mult == 0 {
+                    high.push(high_bits(v.q));
+                }
                 out[base + new] = GpuVertex {
-                    q: [0, 1, 2].map(|a| ((v.q[a] - f.off[a]) >> f.shift) as u16),
+                    q: [0, 1, 2].map(|a| ((v.q[a] - f.off[a]) / f.mult.max(1)) as u16),
                     n: ni,
                 };
             }
@@ -521,8 +548,14 @@ impl Welder {
                 t.push(r as u32);
             }
             t.resize(recs_at * 4, 0);
+            // half words counted from the start of the table
+            let high_at = (norms_at * 4 + normals.len()) as u32;
+            for (at, from) in wide_records {
+                records[at] = (high_at * 2).wrapping_add(from);
+            }
             t.extend(records);
             t.extend(normals);
+            t.extend(high.chunks(2).map(|p| u32::from(p[0]) | u32::from(*p.get(1).unwrap_or(&0)) << 16));
             t.resize(t.len().div_ceil(4) * 4, 0);
             tables.push(t);
         }
@@ -561,7 +594,7 @@ pub fn pack_lines(l: &[Vertex], deq: Deq) -> Stream {
     pack_edges(l, deq, &[])
 }
 
-/// Edges of the triangles `of`: each body takes the cluster of its faces, so an edge lies on them.
+/// Edges of the triangles `of`, stored the same way as their faces.
 pub fn pack_edges(l: &[Vertex], deq: Deq, of: &[Vertex]) -> Stream {
     let mut w = Welder::new(deq, false, false, of.iter().chain(l));
     l.chunks_exact(2).for_each(|s| w.line(s));
@@ -1285,6 +1318,96 @@ mod tests {
         drop(big);
         tables.flush(queue, 0);
         assert_eq!(tables.pages.len(), 1);
+    }
+
+    /// Two bodies of very different size: a corner they share decodes to one point, the chunk grid's
+    /// own, for faces (both index widths and provoking conventions) and for edges.
+    #[test]
+    fn a_corner_shared_by_a_wide_and_a_small_body_stays_one_point() {
+        let deq = Deq::of(&Aabb { min: Vec3::ZERO, max: Vec3::splat(64.0) });
+        // a 40 m wall and a 20 cm stub on its end face, at odd places of the grid
+        let x = 40.000_012_3;
+        let wall = Aabb { min: Vec3::new(0.000_041, 0.000_613, 0.000_277), max: Vec3::new(x, 0.300_731, 3.000_193) };
+        let stub = Aabb { min: Vec3::new(x, wall.min.y, wall.min.z), max: Vec3::new(x + 0.2, wall.max.y, wall.max.z) };
+        let (mut v, mut l) = (vec![], vec![]);
+        for (e, b) in [(1u32, wall), (2, stub)] {
+            let m = crate::chunks::box_mesh(&b, e, 9);
+            tri_vertices(&m, &mut v);
+            crease_vertices(&m, &mut l);
+        }
+        for (wide, last) in [(false, false), (false, true), (true, false)] {
+            for (s, src) in [(pack_tris(&v, deq, wide, last), &v), (pack_edges(&l, deq, &v), &l)] {
+                let mut shared = [vec![], vec![]];
+                for k in 0..s.count() {
+                    let p = s.at(s.vertex_of(k));
+                    let want = src.iter().filter(|w| w.element == p.element).any(|w| deq.quant(Vec3::from(w.pos)) == p.q);
+                    assert!(want, "body {}: {:?} is not a corner of its mesh", p.element, p.q);
+                    if (deq.pos(p.q).x - x).abs() < 0.01 {
+                        shared[p.element as usize - 1].push(p.q);
+                    }
+                }
+                for f in &mut shared {
+                    f.sort_unstable();
+                    f.dedup();
+                }
+                assert_eq!(shared[0].len(), 4);
+                assert_eq!(shared[0], shared[1]);
+            }
+        }
+    }
+
+    /// Numbers, not a limit: bytes of a small building and of a mixed model of many elements,
+    /// written past the output capture so two runs can be compared.
+    #[test]
+    fn vertex_bytes_of_a_building_and_of_a_mixed_model() {
+        let body = |v: &mut Vec<Vertex>, e: u32, at: Vec3, size: Vec3| {
+            tri_vertices(&crate::chunks::box_mesh(&Aabb { min: at, max: at + size }, e, 9), v);
+        };
+        let (mut building, mut e) = (vec![], 0);
+        let mut put = |v: &mut Vec<Vertex>, at: Vec3, size: Vec3| {
+            e += 1;
+            body(v, e, at, size);
+        };
+        // four floors: slab, outer walls, partitions, windows, columns
+        for f in 0..4 {
+            let z = f as f32 * 3.2;
+            put(&mut building, Vec3::new(0.0, 0.0, z), Vec3::new(40.0, 20.0, 0.25));
+            for (at, size) in [((0.0, 0.0), (40.0, 0.4)), ((0.0, 19.6), (40.0, 0.4)), ((0.0, 0.4), (0.4, 19.2)), ((39.6, 0.4), (0.4, 19.2))] {
+                put(&mut building, Vec3::new(at.0, at.1, z + 0.25), Vec3::new(size.0, size.1, 2.95));
+            }
+            for k in 0..24 {
+                put(&mut building, Vec3::new(3.0 + (k % 8) as f32 * 4.6, 2.0 + (k / 8) as f32 * 6.3, z + 0.25), Vec3::new(0.1, 5.0, 2.95));
+                put(&mut building, Vec3::new(1.0 + k as f32 * 1.6, -0.05, z + 1.1), Vec3::new(1.2, 0.5, 1.5));
+            }
+            for k in 0..12 {
+                put(&mut building, Vec3::new(2.0 + (k % 6) as f32 * 7.0, 6.0 + (k / 6) as f32 * 8.0, z + 0.25), Vec3::new(0.3, 0.3, 2.95));
+            }
+        }
+        // sixteen chunks of 16 m: short fittings, long curved runs, wavy surfaces
+        let mut chunks = vec![];
+        for c in 0..16u32 {
+            let o = Vec3::new((c % 4) as f32 * 16.0, (c / 4) as f32 * 16.0, 0.0);
+            let mut v = vec![];
+            for k in 0..600u32 {
+                let at = o + Vec3::new((k % 30) as f32 * 0.5, (k / 30) as f32 * 0.7, (k % 7) as f32 * 0.4);
+                let size = if k % 5 == 0 { Vec3::new(0.08, 6.0, 0.08) } else { Vec3::new(0.3, 0.2, 0.25) };
+                body(&mut v, c * 1000 + k + 1, at, size);
+            }
+            tri_vertices(&grid_mesh(40, 12.0, o + Vec3::new(1.0, 1.0, 3.0)), &mut v);
+            chunks.push(v);
+        }
+        for (name, parts) in [("building", vec![building]), ("mixed model", chunks)] {
+            let (mut bytes, mut verts, mut tris) = (0, 0, 0);
+            for v in &parts {
+                let s = pack_tris(v, Deq::of(&bounds(v)), false, false);
+                bytes += s.bytes();
+                verts += s.v.len();
+                tris += v.len() / 3;
+            }
+            use std::io::Write;
+            let line = format!("VERTEXBYTES {name}: {tris} tri, {verts} vertices, {bytes} B ({:.1} B/tri), 20-byte path {} B\n", bytes as f64 / tris as f64, verts * 20 + tris * 6);
+            let _ = std::io::stderr().write_all(line.as_bytes());
+        }
     }
 
     /// Bodies too long for the chunk grid still meet: the same shift is the same lattice.
