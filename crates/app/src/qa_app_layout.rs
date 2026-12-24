@@ -908,3 +908,43 @@ fn properties_follow_the_open_sheet() {
         }
     });
 }
+
+/// The toposolid tool panel as drawn stays over the Properties dock and cuts no text.
+#[test]
+fn qa_topo_tool_panel_stays_over_the_properties_dock() {
+    use crate::topo::Tool;
+    isolate();
+    let mut bad = vec![];
+    for lang in [Lang::En, Lang::De, Lang::Ru] {
+        for screen in [(1400.0, 900.0), (1600.0, 1000.0), (1920.0, 1080.0)] {
+            for tool in [Tool::Points, Tool::Region, Tool::Pad] {
+                let mut app: EditorApp = app_in(lang);
+                let (ctx, mut th) = driven_ctx();
+                let mut idle = step(&mut app, &ctx, &mut th, screen, vec![]);
+                for _ in 0..2 {
+                    idle = step(&mut app, &ctx, &mut th, screen, vec![]);
+                }
+                app.ed.topo.tool = Some(tool);
+                let mut p = step(&mut app, &ctx, &mut th, screen, vec![]);
+                for _ in 0..3 {
+                    p = step(&mut app, &ctx, &mut th, screen, vec![]);
+                }
+                let id = egui::Id::new(("ddc.dialog", "topo_tool"));
+                let tag = format!("{lang:?} {screen:?} {tool:?}");
+                let Some(r) = ctx.memory(|m| m.area_rect(id)) else {
+                    bad.push(format!("{tag}: no panel"));
+                    continue;
+                };
+                let view = app.chrome.fold.canvas.expect("the view area was drawn");
+                if r.left() < view.right() - 30.5 || r.right() > screen.0 + 0.5 {
+                    bad.push(format!("{tag}: panel {r:?} beside view {view:?}"));
+                }
+                let cut: Vec<_> = p.elided.iter().filter(|t| !idle.elided.contains(t)).collect();
+                if !cut.is_empty() {
+                    bad.push(format!("{tag}: cut {cut:?}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
