@@ -23,6 +23,7 @@
 
 <p align="center">
   <a href="#work-with-your-ai-agent">AI agents</a> &nbsp;·&nbsp;
+  <a href="#what-ai-agents-built">Projects</a> &nbsp;·&nbsp;
   <a href="#say-this-get-this">Example</a> &nbsp;·&nbsp;
   <a href="#draw-by-hand">Draw by hand</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
@@ -146,7 +147,24 @@ checkout; [guide](docs/python-api.md)).
 
 </details>
 
-<!-- SHOWCASE: "What AI agents built" goes here, one project after another as its picture set is approved. -->
+## What AI agents built
+
+AI agents wrote these models as Lua scripts, in several rounds of look, criticise and repair.
+
+### Plant room
+
+Two water-to-water heat pumps, a plate heat exchanger, two buffer vessels, pump sets, headers,
+valves and supports.
+
+<p align="center"><img src="docs/images/readme/show/plant-hero.webp" alt="Plant room: insulated pipes with flow arrows, flanged valves, pump sets on plinths, heat pumps and buffer vessels" width="100%"></p>
+<!-- PLANT: numbers, two joints, cut, drawing sheet and the command follow with the approved set. -->
+
+### Steel hall
+
+Welded and bolted trusses on rolled columns, with purlins, bracing and a crane runway.
+
+<p align="center"><img src="docs/images/readme/show/steel-hero.webp" alt="Steel hall from inside: trusses, columns with crane brackets, a yellow bridge crane and a glazed gable" width="100%"></p>
+<!-- STEEL: numbers, two joints, cut, drawing sheet and the command follow with the approved set. -->
 
 ## Say this, get this
 
