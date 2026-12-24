@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The first 3D picture of web_3 for several bundles in turns: ab_3d.py ROUNDS name=dir ..."""
+import base64
 import io
 import json
 import os
@@ -19,7 +20,7 @@ import editor_test as et  # noqa: E402
 
 COUNT = r"""(() => {
   const G = WebGL2RenderingContext.prototype;
-  const S = window.__c = { linked: 0, link_ms: 0, shader_bytes: 0 };
+  const S = window.__c = { linked: 0, link_ms: 0, shader_bytes: 0, up_ms: 0, draw_ms: 0 };
   let gen = 0, drawn = -1, tick = 0;
   const reset = () => Object.assign(S, { draws: 0, tris: 0, passes: 0, uploaded: 0, frames: {}, log: [] });
   let view = '', programs = 0, program = '';
@@ -44,13 +45,25 @@ COUNT = r"""(() => {
   };
   poll();
   new PerformanceObserver(l => { for (const e of l.getEntries()) window.__busy += e.duration; }).observe({ type: 'longtask' });
-  window.requestAnimationFrame = f => raf(t => { tick++; window.__at[tick] = performance.now(); const r = f(t); fence(tick); return r; });
+  window.__cost = {}; window.__end = {}; window.__shots = [];
+  const spent = () => [S.linked, S.link_ms, S.uploaded, S.up_ms, S.draw_ms];
+  window.requestAnimationFrame = f => raf(t => {
+    tick++; window.__at[tick] = performance.now(); const was = spent(); const r = f(t);
+    window.__end[tick] = performance.now(); window.__cost[tick] = spent().map((v, i) => v - was[i]); fence(tick);
+    // the canvas as this frame left it; only asked for in the pictures pass, which is not timed
+    if (window.__snap && window.__shots.length < 3 && (window.__tris[tick] || 0) > 100000) {
+      const c = document.createElement('canvas'); c.width = 800; c.height = 450;
+      c.getContext('2d').drawImage(gl.canvas, 0, 0, 800, 450); window.__shots.push([tick, c.toDataURL()]);
+    }
+    return r;
+  });
   const wrap = (name, fn) => { const o = G[name]; G[name] = function (...a) { return fn.call(this, o, a); }; };
   wrap('bindFramebuffer', function (o, a) { if (a[0] !== this.READ_FRAMEBUFFER) gen++; return o.apply(this, a); });
   const timed = function (o, a) { const t = performance.now(); const r = o.apply(this, a); S.link_ms += performance.now() - t; return r; };
   wrap('linkProgram', function (o, a) { S.linked++; return timed.call(this, o, a); });
   wrap('getProgramParameter', timed);
   wrap('getShaderParameter', timed);
+  wrap('compileShader', timed);
   wrap('viewport', function (o, a) { view = a[2] + 'x' + a[3]; return o.apply(this, a); });
   wrap('attachShader', function (o, a) { (a[0].__sh ||= []).push(a[1]); return o.apply(this, a); });
   wrap('useProgram', function (o, a) {
@@ -69,7 +82,7 @@ COUNT = r"""(() => {
       const e = S.log[S.log.length - 1];
       if (e) { e[2]++; e[3] += tris; if (!e[4].includes(program)) e[4].push(program); }
       const f = S.frames[tick] ||= [0, 0]; f[0]++; f[1] += tris;
-      return o.apply(this, a);
+      const t0 = performance.now(); const r = o.apply(this, a); S.draw_ms += performance.now() - t0; return r;
     });
   wrap('bufferSubData', function (o, a) {
     const d = a[2], size = d.BYTES_PER_ELEMENT || 1;
@@ -79,6 +92,10 @@ COUNT = r"""(() => {
   wrap('bufferData', function (o, a) { if (typeof a[1] !== 'number') S.uploaded += a[4] || a[1].byteLength; return o.apply(this, a); });
   wrap('texSubImage2D', function (o, a) { if (a.length > 7) S.uploaded += a[4] * a[5] * 4; return o.apply(this, a); });
   wrap('texSubImage3D', function (o, a) { if (a.length > 9) S.uploaded += a[5] * a[6] * a[7] * 4; return o.apply(this, a); });
+  for (const name of ['bufferData', 'bufferSubData', 'texSubImage2D', 'texSubImage3D']) {
+    const o = G[name];
+    G[name] = function (...a) { const t0 = performance.now(); const r = o.apply(this, a); S.up_ms += performance.now() - t0; return r; };
+  }
 })();"""
 
 ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
@@ -307,7 +324,68 @@ def main_complete(rounds, bundles):
               f" {cell(name, True, 'complete_s', 'input')} | {cell(name, False, 'complete_s')}", flush=True)
 
 
+PHASES = """(() => ({ at: window.__at, end: window.__end, cost: window.__cost, done: window.__done, frames: window.__c.frames,
+  log: window.__c.log.map(e => e.slice(0, 4)), q: window.__q, shots: window.__shots }))()"""
+
+
+def phases(play, path, tag, snap, watch=24):
+    """Every frame of the first `watch` seconds after Ctrl+3, with the same pointer input as complete()."""
+    browser = play.chromium.launch(args=ARGS)
+    try:
+        t = et.T(browser, path, None, set())
+        ctx = t.context(et.WIDE)
+        ctx.add_init_script(COUNT)
+        p = t.demo(ctx)
+        p.g.set_default_timeout(600_000)
+        p.ev(f"window.__reset(); window.__q = []; window.__done = {{}}; window.__tris = {{}}; window.__snap = {str(snap).lower()}")
+        start = p.ev("performance.now()")
+        t0, moves = time.time(), 0
+        p.key("Control+3")
+        while time.time() - t0 < watch:
+            p.g.wait_for_timeout(250)
+            moves += 1
+            p.g.mouse.move(600 + moves % 2, 500)
+        d = p.ev(PHASES)
+    finally:
+        browser.close()
+    for i, (tick, url) in enumerate(d["shots"]):
+        pathlib.Path(f"shots/{tag}-model{i}-tick{tick}.png").write_bytes(base64.b64decode(url.split(",", 1)[1]))
+    rows, gpu_free = [], start
+    for k in sorted(d["at"], key=int):
+        tick, at = int(k), d["at"][k]
+        if at < start or k not in d["end"]:
+            continue
+        draws, tris = d["frames"].get(k, [0, 0])
+        linked, link_ms, up, up_ms, draw_ms = d["cost"][k]
+        seen = [q for q in d["q"] if q[1] <= tick]
+        total = max([q[2] for q in d["q"]] or [0])
+        done = d["done"].get(k)
+        gpu = done and done - max(d["end"][k], gpu_free)
+        gpu_free = done or gpu_free
+        rows.append({"tick": tick, "at": round(at - start), "cpu": round(d["end"][k] - at), "link_n": linked, "link_ms": round(link_ms),
+                     "up_kb": round(up / 1024), "up_ms": round(up_ms), "draw_ms": round(draw_ms), "draws": draws, "tris": int(tris),
+                     "chunks": total - seen[-1][2] if seen else 0, "of": total, "shown": done and round(done - start), "gpu_ms": gpu and round(gpu),
+                     "passes": [f"{v}:{n}:{int(x)}" for t_, v, n, x in d["log"] if t_ == tick]})
+    return rows
+
+
+def main_phases(rounds, bundles):
+    pathlib.Path("shots").mkdir(exist_ok=True)
+    with sync_playwright() as play:
+        for i in range(rounds + 1):
+            for name, path in bundles:
+                tag = f"{name}-pictures" if i == rounds else f"{name}-{i}"
+                rows = phases(play, pathlib.Path(path).resolve(), tag, i == rounds)
+                print("phases", tag, json.dumps(rows), flush=True)
+                model = next((r for r in rows if r["tris"] > 100_000 and r["shown"]), None)
+                for r in rows:
+                    if (r["draws"] and (not model or r["tick"] <= model["tick"] + 3)) or r["tris"] > 100_000:
+                        print(tag, " ".join(f"{k}={v}" for k, v in r.items()), flush=True)
+
+
 def main():
+    if sys.argv[1] == "--phases":
+        return main_phases(int(sys.argv[2]), [a.split("=", 1) for a in sys.argv[3:]])
     if sys.argv[1] == "--complete":
         return main_complete(int(sys.argv[2]), [a.split("=", 1) for a in sys.argv[3:]])
     rounds = int(sys.argv[1])
