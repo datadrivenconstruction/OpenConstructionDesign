@@ -12,6 +12,7 @@ pub mod ai_photo;
 pub mod ai_profile;
 pub mod args;
 pub mod cmd;
+pub mod deliver;
 pub mod export;
 pub mod family_export;
 #[cfg(feature = "link")]
@@ -43,6 +44,9 @@ pub mod tool;
 use serde_json::{json, Value};
 
 /// Exit codes: everything done, partly done, nothing done (or bad usage).
+/// `ddc guide`: also the AGENTS.md of the download.
+pub const GUIDE: &str = include_str!("../../../packaging/AGENTS.md");
+
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_PARTIAL: i32 = 1;
 pub const EXIT_FAILED: i32 = 2;
@@ -109,11 +113,16 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       first, so ifc carries IfcProjectedCRS and IfcMapConversion.
       ddc:1.6 or ddc:1.7 saves the project for that earlier release; each table or column it
       has no place for is printed as a warning with the rows it held.
+  ddc guide
+      How an AI agent works with these commands, from connecting to the hand-over.
+  ddc deliver <file> --to <folder> [--name <name>] [--export <fmt>]... [--open] [--force]
+      The hand-over: <folder>/<name>.ddc and the named exports, nothing else; --open starts the
+      editor on it. The last line is the path of the project file. Exit 0 delivered, 1 not opened.
   ddc info <file> [--verify] [--json]
       Element counts by category, levels and import warnings. --verify also runs the integrity
       check of a .ddc and compares its content with the checksum its last save wrote, without
       changing the file; exit 2 when they differ or the file is damaged.
-  ddc check <file> [--fail-on error|warning|never] [--motion] [--json]
+  ddc check <file> [--fail-on error|warning|never] [--motion] [--pictures] [--json]
       Run the model checks; exit 1 when a finding reaches the --fail-on level (default error).
   ddc ifc-diff <a.ifc> <b.ifc> [--json]
       Compare two IFC files by GlobalId: classes, attributes, property and quantity sets,
@@ -202,7 +211,7 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       (build with --features ai) The editor's MCP server over stdin and stdout for an AI client
       that starts a program: reads the current token itself and answers at once, also while the
       editor is closed.
-  ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--core | --compact]
+  ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--compact | --core]
       (build with --features ai) The same tools with no editor, on a copy of the project; changes
       are saved to --out or <project>-agent.ddc, never over an existing file.
 

@@ -44,6 +44,7 @@ pub enum Cmd {
     #[cfg(feature = "link")]
     Publish(crate::publish::Args),
     AiProfile(crate::ai_profile::Args),
+    Deliver(crate::deliver::Args),
     Site(crate::site::SiteArgs),
     Material(crate::material::Args),
     #[cfg(feature = "ai")]
@@ -71,6 +72,16 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     // commands with their own options parse the rest themselves
     let asks_help = argv.get(1..).unwrap_or_default().iter().any(|w| w == "--help" || w == "-h");
     match argv.first().and_then(|a| a.to_str()) {
+        Some("guide") => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::GUIDE.into()), json: false, quiet: false });
+        }
+        Some("deliver") if asks_help => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::deliver::USAGE.into()), json: false, quiet: false });
+        }
+        Some("deliver") => {
+            let (a, json, quiet) = crate::deliver::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::Deliver(a), json, quiet });
+        }
         #[cfg(feature = "ai")]
         Some("render") if asks_help => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::render::USAGE.into()), json: false, quiet: false });
@@ -159,6 +170,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut exports = vec![];
     let (mut out, mut level, mut allow_many) = (None, None, false);
     let mut motion = false;
+    let mut pictures = false;
     let mut max_ops = None;
     let (mut brief, mut force, mut allow_unreviewed) = (None, false, false);
     let (mut in_place, mut verify) = (false, false);
@@ -200,6 +212,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--fail-on" => fail_on = crate::check::FailOn::parse(&it.next().ok_or("--fail-on needs error, warning or never")?.to_string_lossy())?,
             "--allow-many" => allow_many = true,
             "--motion" => motion = true,
+            "--pictures" => pictures = true,
             "--max-ops" => {
                 let hard = ddc_script::OPS_HARD;
                 let v = it.next().ok_or(format!("--max-ops needs a number from 1 to {hard}"))?.to_string_lossy().into_owned();
@@ -298,7 +311,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         "check" => {
             no_export()?;
-            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on, motion })
+            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on, motion, pictures })
         }
         "ifc-diff" => {
             no_export()?;
