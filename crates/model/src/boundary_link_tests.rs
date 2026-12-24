@@ -521,6 +521,8 @@ fn a_floor_mirrored_onto_itself_keeps_every_edge_with_a_wall_that_stands_there()
     let mut f = fx();
     f.m.mirror_elements(&[Target::Slab(f.slab), Target::Wall(f.walls[3])], (3.0, 2.0), (3.0, 3.0), false).unwrap();
     assert_eq!(of(&f)[3], on(3));
+    // the edge of wall 1 left it, and the one that lies there now is held by wall 3
+    assert_eq!(of(&f)[1], Some((1, LinkState::Released)));
 }
 
 #[test]
