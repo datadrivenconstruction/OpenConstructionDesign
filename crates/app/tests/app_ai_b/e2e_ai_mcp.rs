@@ -1586,3 +1586,27 @@ fn an_agents_draft_of_the_picture_alone_applies() {
     assert_eq!(applied, [("ok", None)]);
     assert!(r.session.agent_draft(ACTOR).is_none(), "the card is gone");
 }
+
+/// render_plan over the underlay shows the picture that is still in the agent's draft.
+#[test]
+fn an_agent_sees_its_plan_over_the_drafted_picture_before_apply() {
+    let mut r = Rig::new();
+    r.ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+    let png = include_bytes!("../../../../tests/shots/plan-fidelity/house.png").to_vec();
+    let file = ddc_app::ai::attach::from_bytes("plan.png", png, 3).unwrap();
+    r.session.set_attachments(vec![Arc::new(file)], vec![]);
+    let reading = json!({"walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3]],
+        "doors": [], "windows": [], "rooms": [["Hall", 2, 2]], "furniture": [], "stairs": []});
+    let (reply, is_error) = r.call("plan_from_image", json!({"title": "Plan", "id": 3, "plan": reading, "width_m": 10}));
+    assert!(!is_error, "{reply}");
+    let mut shown = |underlay: bool| {
+        r.agent(move |c| {
+            let call = json!({"name": "render_plan", "arguments": {"underlay": underlay}});
+            let reply = c.request("tools/call", call).unwrap().json();
+            let blocks = reply["result"]["content"].as_array().cloned().unwrap_or_default();
+            let picture = blocks.iter().find(|b| b["type"] == "image").map(|b| b["data"].clone());
+            picture.unwrap_or_else(|| panic!("{reply}"))
+        })
+    };
+    assert!(shown(true) != shown(false), "the picture shows under the walls");
+}

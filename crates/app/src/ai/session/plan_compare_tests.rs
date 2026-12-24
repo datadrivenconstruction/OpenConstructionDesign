@@ -416,16 +416,3 @@ fn a_draft_of_the_picture_alone_applies() {
     let (held, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
     assert_eq!(held.list.len(), 1);
 }
-
-#[test]
-fn a_render_over_the_underlay_shows_the_drafted_picture_before_apply() {
-    let (picture, reading) = drawn_house();
-    let (mut r, _) = drafted(picture, json!({"plan": reading}));
-    r.allow_pictures();
-    let mut shown = |underlay: bool| {
-        let o = r.call("render_plan", &json!({"underlay": underlay}));
-        assert!(!o.is_error, "{}", o.text);
-        o.images[0].bytes.to_vec()
-    };
-    assert!(shown(true) != shown(false), "the picture shows under the walls");
-}
