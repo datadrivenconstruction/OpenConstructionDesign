@@ -19,6 +19,7 @@
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
+//!   family-export-demo  a library component, selected, with its export dialog open
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
@@ -183,6 +184,7 @@ const ACTIONS: &[&str] = &[
     "ai-ask",
     "ids-demo",
     "select-room",
+    "family-export-demo",
     "click-demo",
     "area-demo",
     "site-demo",
@@ -1240,6 +1242,7 @@ pub fn run(
             "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),
             "ai-ask" => crate::ai::ui::demo::ask(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ids-demo" => crate::ai::ui::ids::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "family-export-demo" => crate::family_export_ui::demo(&mut app).map_err(|e| err(&e))?,
             "select-room" => {
                 let id = app
                     .ed
