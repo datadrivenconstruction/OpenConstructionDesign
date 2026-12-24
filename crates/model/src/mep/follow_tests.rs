@@ -428,3 +428,56 @@ fn device_steps_of_a_plan_wait_for_one_recompute_and_give_the_same_model() {
         assert_eq!(one_by_one.len(), planned.len());
     }
 }
+
+/// Two diffusers on a main, edited by one plan that also changes the routes: with the runs kept
+/// and read anew each time.
+fn one_plan(kept: bool, change: fn(&mut Model, i64, i64, i64)) -> (Vec<RunSpec>, u64) {
+    let (mut m, l, sa, comp, _) = diffuser_on_main();
+    let other = m.mep_place(&diffuser(l, sa, 6.0)).unwrap();
+    super::follow::OFF.with(|o| o.set(!kept));
+    let before = RUN_READS.with(std::cell::Cell::get);
+    let torn = with_deferred_follow(|| {
+        apply(&mut m, |m| {
+            let shift = |m: &mut Model, c: i64, dx: f64| {
+                let mut s = m.component(c)?;
+                s.at.0 += dx;
+                m.mep_update_device(c, &s)
+            };
+            shift(m, comp, 0.5)?;
+            change(m, l, sa, other.runs[0]);
+            shift(m, comp, 0.25)?;
+            shift(m, other.comp, 0.5)
+        })
+        .unwrap();
+    })
+    .1;
+    let reads = RUN_READS.with(std::cell::Cell::get) - before;
+    super::follow::OFF.with(|o| o.set(false));
+    assert!(torn.is_empty(), "{torn:?}");
+    let runs = m.mep_runs(None).unwrap().into_iter().map(|id| m.mep_run(id).unwrap()).collect();
+    (runs, reads)
+}
+
+#[test]
+fn the_runs_a_plan_keeps_give_what_reading_them_again_gives() {
+    let plans: [fn(&mut Model, i64, i64, i64); 3] = [
+        // a route added at a device that moves next
+        |m, l, sa, _| {
+            m.mep_place(&diffuser(l, sa, 4.5)).unwrap();
+        },
+        // a route deleted first
+        |m, _, _, stub| m.delete_mep_run(stub).unwrap(),
+        // a route changed by hand
+        |m, _, _, stub| {
+            let mut s = m.mep_run(stub).unwrap();
+            s.section.insulation = 0.02;
+            m.update_mep_run(stub, &s).unwrap();
+        },
+    ];
+    for (i, change) in plans.into_iter().enumerate() {
+        let (slow, all) = one_plan(false, change);
+        let (fast, few) = one_plan(true, change);
+        assert_eq!(fast, slow, "plan {i}");
+        assert!(few < all, "plan {i}: {few} reads against {all}");
+    }
+}

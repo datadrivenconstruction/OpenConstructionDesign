@@ -179,7 +179,7 @@ impl Model {
     pub(super) fn run_ends(&self) -> Result<RunEnds, Error> {
         let mut out = vec![];
         for run in self.mep_runs(None)? {
-            let Ok(s) = read_run(&self.db, run) else { continue };
+            let Ok(s) = self.run_now(run) else { continue };
             let q = s.pts();
             if q.len() < 2 {
                 continue;

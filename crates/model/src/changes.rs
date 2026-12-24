@@ -11,7 +11,7 @@
 //! with thousands of rows per transaction (quantity recomputation) is written as a single `WHOLE` entry.
 //! Only the `main` database, without internal `sqlite_*` tables.
 
-use rusqlite::hooks::{Action, AuthAction, AuthContext, Authorization};
+use rusqlite::hooks::{Action, AuthAction, AuthContext, Authorization, TransactionOperation};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -70,6 +70,10 @@ pub(crate) struct Tracker {
     last_drawn: u64,
     /// Rows the update hook reported.
     noted: u64,
+    /// Rows of `mep_run` written, in order, for a reader that keeps them ([`Self::runs_after`]).
+    run_log: Vec<i64>,
+    /// Grows when `run_log` no longer tells all that changed.
+    run_epoch: u64,
 }
 
 /// What a drawing is made of, for [`crate::Model::drawn_rev`].
@@ -175,6 +179,12 @@ impl Tracker {
             self.tx_deleted.insert(t.clone());
         }
         self.pending.push((t, rowid));
+        if table == "mep_run" {
+            if self.run_log.len() >= WINDOW {
+                self.runs_lost();
+            }
+            self.run_log.push(rowid);
+        }
         if !sheet_only(table) {
             self.drawn_before.get_or_insert(self.drawn);
             self.last_drawn += 1;
@@ -234,6 +244,17 @@ impl Tracker {
         self.pending.clear();
         self.tx_tables.clear();
         self.tx_deleted.clear();
+        self.runs_lost();
+    }
+    /// Rows went back without the update hook saying which.
+    fn runs_lost(&mut self) {
+        self.run_epoch += 1;
+        self.run_log.clear();
+    }
+    /// The epoch, the runs written since `at` of that epoch, and the number to ask with next.
+    pub(crate) fn runs_after(&self, epoch: u64, at: usize) -> (u64, &[i64], usize) {
+        let new = if epoch == self.run_epoch { &self.run_log[at.min(self.run_log.len())..] } else { &[] };
+        (self.run_epoch, new, self.run_log.len())
     }
     fn push(&mut self, t: Arc<str>, rowid: i64) {
         if self.log.len() >= WINDOW {
@@ -370,7 +391,15 @@ pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mut
     // DROP TABLE also asks for Delete on the table, right after its own action; IGNORE there
     // would silently skip the DROP.
     let mut dropping = false;
+    let h = t.clone();
     db.authorizer(Some(move |ctx: AuthContext<'_>| match ctx.action {
+        // a savepoint taken back fires no hook
+        AuthAction::Savepoint { operation: TransactionOperation::Rollback, .. } => {
+            if let Ok(mut g) = h.lock() {
+                g.runs_lost();
+            }
+            Authorization::Allow
+        }
         AuthAction::DropTable { .. } | AuthAction::DropTempTable { .. } => {
             dropping = true;
             Authorization::Allow

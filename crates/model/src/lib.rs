@@ -618,7 +618,7 @@ pub use mep::{
 };
 pub use mep::{as_routed, CableInput, CableRules, Conductor, RuleFinding, Standard};
 pub use mep::{auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, CurrentSource, CABLE_MODEL_NOTE, CableSized, Feeder, SingleLine};
-pub use mep::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
+pub use mep::{check_run_cache, take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
 pub use mep::{
     mep_country_for_lang, mep_std_profiles, MepProfile, MepRepair, StdProfile, StdRule, DRAIN_SLOPE,
     DRAIN_TURN, INS_COLD, INS_WARM, WATER_SPEED,
@@ -897,6 +897,7 @@ pub struct Model {
     pub(crate) rebar_cache: rebar::Cache,
     /// Service connections and the whole network until the next file change.
     pub(crate) net_cache: mep::NetCache,
+    pub(crate) run_cache: mep::RunCache,
     /// Drawn plans, sections and elevations of the last model states.
     pub(crate) view_cache: views_kept::Kept,
     /// View graphics driven by the change journal: editing one element does not recompute all of them.
@@ -1104,6 +1105,7 @@ impl Model {
             regen: Default::default(),
             rebar_cache: Default::default(),
             net_cache: Default::default(),
+            run_cache: Default::default(),
             view_cache: Default::default(),
             paint_cache: Default::default(),
             plant_rank: Default::default(),

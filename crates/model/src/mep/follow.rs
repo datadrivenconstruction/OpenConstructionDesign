@@ -8,6 +8,8 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{apply_slope, Domain, SystemKind};
@@ -70,7 +72,67 @@ pub struct Torn {
     pub misfit: Option<(String, String)>,
 }
 
+/// The runs a plan's follow has read, so a device costs the rows written since the last one
+/// and not the whole model again. Kept only inside [`with_deferred_follow`].
+#[derive(Default)]
+pub(crate) struct RunCache(Mutex<Kept>);
+
+#[derive(Default)]
+struct Kept {
+    session: u64,
+    epoch: u64,
+    at: usize,
+    runs: HashMap<i64, RunSpec>,
+}
+
+/// Debug: every kept run is compared with the row it stands for.
+static CHECK: AtomicBool = AtomicBool::new(false);
+static SESSIONS: AtomicU64 = AtomicU64::new(0);
+
+/// For tests: every answer of the run cache is checked against the database from now on.
+pub fn check_run_cache(on: bool) {
+    CHECK.store(on, Ordering::Relaxed);
+}
+
+impl Model {
+    /// [`read_run`], answered from the rows kept while a plan runs.
+    pub(super) fn run_now(&self, id: i64) -> Result<RunSpec, Error> {
+        let session = SESSION.with(Cell::get);
+        #[cfg(test)]
+        let session = if OFF.with(Cell::get) { 0 } else { session };
+        if session == 0 {
+            return read_run(&self.db, id);
+        }
+        let mut k = self.run_cache.0.lock().unwrap_or_else(|e| e.into_inner());
+        {
+            let t = self.tracker.lock().map_err(|_| Error::Invalid("change journal unavailable".into()))?;
+            let (epoch, written, at) = t.runs_after(k.epoch, k.at);
+            if k.session != session || k.epoch != epoch {
+                k.runs.clear();
+            } else {
+                for row in written {
+                    k.runs.remove(row);
+                }
+            }
+            (k.session, k.epoch, k.at) = (session, epoch, at);
+        }
+        if let Some(s) = k.runs.get(&id) {
+            if CHECK.load(Ordering::Relaxed) {
+                assert_eq!(format!("{s:?}"), format!("{:?}", read_run(&self.db, id)?), "stale run {id}");
+            }
+            return Ok(s.clone());
+        }
+        let s = self.run_now(id)?;
+        k.runs.insert(id, s.clone());
+        Ok(s)
+    }
+}
+
 thread_local! {
+    /// The running [`with_deferred_follow`], 0 outside one.
+    static SESSION: Cell<u64> = const { Cell::new(0) };
+    #[cfg(test)]
+    pub(super) static OFF: Cell<bool> = const { Cell::new(false) };
     static FOLLOWED: Cell<bool> = const { Cell::new(false) };
     static PROBLEMS: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
     static WARNED: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
@@ -90,9 +152,11 @@ pub fn with_deferred_follow<R>(f: impl FnOnce() -> R) -> (R, Vec<Torn>) {
     impl Drop for Restore {
         fn drop(&mut self) {
             DEFERRED.with(|d| d.borrow_mut().take());
+            SESSION.with(|s| s.set(0));
         }
     }
     DEFERRED.with(|d| *d.borrow_mut() = Some(vec![]));
+    SESSION.with(|s| s.set(SESSIONS.fetch_add(1, Ordering::Relaxed) + 1));
     let _restore = Restore;
     let r = f();
     (r, DEFERRED.with(|d| d.borrow_mut().take()).unwrap_or_default())
@@ -386,7 +450,7 @@ impl Model {
     fn touched_systems(&self, pts: &[V3], along: &[V3], own: Option<i64>) -> Vec<i64> {
         let mut out: Vec<i64> = own.into_iter().collect();
         for id in self.mep_runs(None).unwrap_or_default() {
-            let Ok(r) = read_run(&self.db, id) else {
+            let Ok(r) = self.run_now(id) else {
                 continue;
             };
             let p = r.pts();
@@ -474,7 +538,7 @@ impl Model {
             if oid == id || skip.contains(&oid) {
                 continue;
             }
-            let o = read_run(&self.db, oid)?;
+            let o = self.run_now(oid)?;
             if !same_net(o.section.domain, dom) || o.points.len() < 2 {
                 continue;
             }
@@ -522,7 +586,7 @@ impl Model {
             if skip.contains(&id) || is_held(id) {
                 continue;
             }
-            let mut s = read_run(&self.db, id)?;
+            let mut s = self.run_now(id)?;
             let orig: Vec<V3> = s.points.iter().map(|p| at(*p)).collect();
             let n = orig.len();
             if n < 2 {
@@ -680,7 +744,7 @@ impl Model {
     fn joined_ports(&self, ports: Vec<WorldPort>) -> Result<Vec<WorldPort>, Error> {
         let mut ends: Vec<V3> = self.cable_points()?;
         for id in self.mep_runs(None)? {
-            let Ok(r) = read_run(&self.db, id) else { continue };
+            let Ok(r) = self.run_now(id) else { continue };
             let p = r.pts();
             if p.len() >= 2 {
                 ends.extend([p[0], p[p.len() - 1]]);
@@ -865,7 +929,7 @@ impl Model {
         let mut unfit: Vec<(i64, WorldPort)> = vec![];
         for (b, a) in sized {
             for id in ends.ids(at(b.at), b.domain) {
-                if !is_held(id) && fits(&read_run(&self.db, id)?, &b) {
+                if !is_held(id) && fits(&self.run_now(id)?, &b) {
                     unfit.push((id, a.clone()));
                 }
             }
@@ -898,7 +962,7 @@ impl Model {
         let cables = self.cable_points()?;
         let mut others = vec![];
         for id in self.mep_runs(None)? {
-            let s = read_run(&self.db, id)?;
+            let s = self.run_now(id)?;
             if s.points.len() >= 2 {
                 others.push((id, s.section.domain, s.pts()));
             }
@@ -1093,7 +1157,7 @@ impl Model {
             if oid == id {
                 continue;
             }
-            let o = read_run(&self.db, oid)?;
+            let o = self.run_now(oid)?;
             if !same_net(o.section.domain, dom) || o.points.len() < 2 {
                 continue;
             }
