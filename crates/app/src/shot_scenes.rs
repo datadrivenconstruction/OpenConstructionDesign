@@ -1139,6 +1139,26 @@ pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String
     ed.adopt_untitled(m, Some(l1)).map_err(e)
 }
 
+/// Materials to judge realistic pictures on: a clay tile roof, painted and bare steel, two wooden tables.
+fn looks(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let st = m.add_slab_type("Tiles", &[LayerSpec { material: "Clay roof tile".into(), thickness: 0.2 }]).map_err(e)?;
+    let kind = RoofKind::Footprint { ring: rect(0.0, 0.0, 6.0, 4.0), slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    m.add_roof(&RoofSpec { level, slab_type: st, offset: 2.6, overhang: 0.3, fascia: 0.2, kind }).map_err(e)?;
+    for (i, name) in ["Painted steel", "Steel", "Paint blue"].into_iter().enumerate() {
+        let ct = m.add_member_type(name, &MemberShape::Rect { b: 0.5, h: 0.5 }, name).map_err(e)?;
+        column(m, level, ct, (7.5 + i as f64, 0.0)).map_err(e)?;
+    }
+    let table = m.load_library_family("Table").map_err(e)?;
+    let ct = m.comp_types(table).map_err(e)?.first().ok_or("no type")?.0;
+    for x in [1.5, 4.0] {
+        m.add_component(&ddc_model::CompSpec::at(level, ct, x, -2.0)).map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -1147,6 +1167,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "topo" => topo(ed)?,
         "struct" => structure(ed)?,
         "roof_edges" => roof_edges(ed)?,
+        "looks" => looks(ed)?,
         "solids" => solids(ed)?,
         "edged_stones" => edged_stones(ed)?,
         "ifc" => ifc(ed)?,
