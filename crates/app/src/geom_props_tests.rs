@@ -544,6 +544,8 @@ fn every_row_changes_geometry_and_undoes_exactly() {
             fx.ids[r.kind]
         };
         let ed = &mut fx.ed;
+        // a separator has a 3D body only with "rooms in 3D" on; every other row keeps the default
+        ed.rooms3d_pref = r.kind == "room_sep";
         if r.key == "geom.landing" {
             // the landing depth only exists on a U stair (an L landing is as wide as the flight)
             let mut st = ed.model.stair(id).unwrap();

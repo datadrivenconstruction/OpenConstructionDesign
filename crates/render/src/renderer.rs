@@ -69,6 +69,8 @@ pub struct FrameUniforms {
     pub cats: [[f32; 4]; 4],
     /// Daylight indoors (`room::Room`): panes, bounced share, exposure, on; then two rows per pane.
     pub room: [[f32; 4]; crate::room::ROWS],
+    /// Colour + 1 of each painted texture layer (`TextureSet::paint_rows`). Set by `Renderer::prepare`.
+    pub paint: crate::texture::PaintRows,
     /// Sunlight of the realistic style, linear RGB; w: exposure factor of the sky in use
     /// (`with_atmosphere`), applied by `Renderer::prepare`.
     pub sun: [f32; 4],
@@ -243,6 +245,7 @@ impl FrameUniforms {
             style: [0.0, 0.45, 0.0, cam.eye_offset()],
             cats: [[1.0; 4]; 4],
             room: [[0.0; 4]; crate::room::ROWS],
+            paint: [[0; 4]; crate::texture::MAX_LAYERS / 4],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
             csm: [Mat4::IDENTITY.to_cols_array_2d(); crate::cascades::MAX_CASCADES],
@@ -1034,6 +1037,9 @@ pub struct Renderer {
     real_layout: wgpu::PipelineLayout,
     tex: crate::texture_gpu::TextureBank,
     tex_seen: u64,
+    /// Revision and rows of the painted layers: the flat styles need them without any picture.
+    paint_seen: u64,
+    paint: crate::texture::PaintRows,
     anchor_seen: u64,
     /// Meshes of the last scene whose round bodies are not yet looked for.
     round_src: Option<(Vec<std::sync::Arc<crate::scene::SceneMesh>>, Vec<crate::chunks::Instanced>)>,
@@ -1481,6 +1487,8 @@ impl Renderer {
             real_layout,
             tex,
             tex_seen: 0,
+            paint_seen: 0,
+            paint: [[0; 4]; crate::texture::MAX_LAYERS / 4],
             anchor_seen: 0,
             round_src: Some((scene.meshes.clone(), scene.instanced.clone())),
             round_cache: Default::default(),
@@ -2394,6 +2402,12 @@ impl Renderer {
         }
         let mut u = (*u).with_selection_set(self.sel.ranges(), self.sel.generation()).with_jitter(self.nudge.0, self.nudge.1, full);
         u.sel_n[3] = self.anim.state.tag();
+        if let Some((rev, set)) = crate::texture::current(self.paint_seen) {
+            self.paint_seen = rev;
+            self.paint = set.paint_rows();
+            self.unrest();
+        }
+        u.paint = self.paint;
         let l = Vec3::from_slice(&u.light_dir[..3]);
         let inv_vp = Mat4::from_cols_array_2d(&u.inv_view_proj);
         u.light_vp = self
