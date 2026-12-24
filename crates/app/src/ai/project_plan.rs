@@ -2619,6 +2619,15 @@ pub fn compile(
     // circular facade runs become arc walls before any slot is counted
     let (merged, curved) = super::gen_arcs::merge(&b.project);
     let (spec, p) = (&b.spec, &merged);
+    eprintln!("PROBE plan storeys {} footprint {:?} lifts cars {} wanted {} zones {} persons {}", p.storeys.len(), p.footprint, p.lifts.cars, p.lifts.wanted, p.lifts.zones, p.lifts.persons);
+    if let Some(s) = p.storeys.get(2) {
+        eprintln!("PROBE storey2 slab {:?}", s.layout.slab);
+        eprintln!("PROBE storey2 shafts {:?}", s.layout.shafts);
+        eprintln!("PROBE storey2 stairs {:?}", s.layout.stairs);
+        for r in &s.layout.rooms {
+            eprintln!("PROBE storey2 room {} at {:?}", r.name, r.point);
+        }
+    }
     let mech = project::mech::design(spec, p).map(|m| project::mech::model::content(p, &m));
     let prev = load(&cx.ed.model, &op.pid)?;
     let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
