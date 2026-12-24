@@ -279,3 +279,65 @@ fn ifc_export_digest() {
         eprintln!("IFC-DIGEST n={n} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
     }
 }
+
+/// Everything a reader gets from the sample: entity counts, and the rows its import makes.
+#[test]
+fn a_placement_without_axis_loses_nothing() {
+    let path = std::env::temp_dir().join(format!("ddc_ifc_axis_{}.ifc", std::process::id()));
+    crate::ifc::export_ifc_file(&office(1_500, 8, 6), &path, "digest.ifc", None).unwrap();
+    let new = std::fs::read_to_string(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    let z = new.lines().find(|l| l.ends_with("=IFCDIRECTION((0.,0.,1.));")).expect("no +z");
+    let z = &z[..z.find('=').unwrap()];
+    let mut old = String::with_capacity(new.len() + 100_000);
+    let (mut restored, mut types) = (0, std::collections::BTreeMap::<&str, usize>::new());
+    for l in new.split_inclusive('\n') {
+        if let Some((_, r)) = l.split_once('=') {
+            *types.entry(r.split('(').next().unwrap_or_default()).or_default() += 1;
+        }
+        match l.trim_end().strip_suffix(",$,$);").filter(|h| h.contains("=IFCAXIS2PLACEMENT3D(#")) {
+            Some(head) => {
+                restored += 1;
+                old.push_str(&format!("{head},{z},$);{}", &l[l.trim_end().len()..]));
+            }
+            None => old.push_str(l),
+        }
+    }
+    for (t, n) in &types {
+        eprintln!("IFC-TYPE {t} {n}");
+    }
+    eprintln!("IFC-AXIS restored={restored} of {}", types["IFCAXIS2PLACEMENT3D"]);
+    // the pins of the exporter before the change: nothing else differs, not one entity or value
+    let (lines, bytes, ordered, multiset) = digest_of(old.as_bytes(), old.len() as u64);
+    assert_eq!((lines, bytes, ordered.as_str(), multiset), (69_223, 4_404_443, "23d7c8936eb510d5", 10_440_273_219_927_416_091));
+    let read = |text: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut m, text.as_bytes()).unwrap();
+        m
+    };
+    let (a, b) = (read(&new), read(&old));
+    let dump = |m: &Model, t: &str| -> Vec<String> {
+        let mut q = m.sql().prepare(&format!("SELECT * FROM \"{t}\"")).unwrap();
+        let n = q.column_count();
+        let mut rows: Vec<String> = q
+            .query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join("|")))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        rows.sort();
+        rows
+    };
+    let mut q = a.sql().prepare("SELECT name FROM sqlite_master WHERE type='table'").unwrap();
+    let tables: Vec<String> = q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let mut differ = vec![];
+    for t in &tables {
+        let (x, y) = (dump(&a, t), dump(&b, t));
+        eprintln!("IFC-ROWS {t} {} {}", x.len(), y.len());
+        if x != y {
+            differ.push(t.clone());
+        }
+    }
+    eprintln!("IFC-DIFFER {differ:?}");
+    assert!(dump(&a, "wall").len() > 0);
+    assert!(differ.iter().all(|t| t.contains("log") || t.contains("meta") || t.contains("undo")), "{differ:?}");
+}
