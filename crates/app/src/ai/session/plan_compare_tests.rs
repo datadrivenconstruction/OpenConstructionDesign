@@ -421,8 +421,7 @@ fn a_draft_of_the_picture_alone_applies() {
 fn a_render_over_the_underlay_shows_the_drafted_picture_before_apply() {
     let (picture, reading) = drawn_house();
     let (mut r, _) = drafted(picture, json!({"plan": reading}));
-    r.core_mut().images = true;
-    r.core_mut().allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    r.allow_pictures();
     let mut shown = |underlay: bool| {
         let o = r.call("render_plan", &json!({"underlay": underlay}));
         assert!(!o.is_error, "{}", o.text);

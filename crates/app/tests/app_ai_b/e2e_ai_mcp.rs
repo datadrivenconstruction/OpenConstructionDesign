@@ -1580,5 +1580,9 @@ fn an_agents_draft_of_the_picture_alone_applies() {
     let (hash, top) = (live_hash(&r.ed.model), r.ed.model.op_top().unwrap());
     r.apply(ACTOR).unwrap();
     assert_eq!((live_hash(&r.ed.model), r.ed.model.op_top().unwrap()), (hash, top));
+    // no step of its own, so a later undo_step cannot take back the one before
+    let rows = r.ed.model.audit_list(0, 500).unwrap();
+    let applied: Vec<_> = rows.iter().filter(|e| e.2.event == "apply").map(|e| (e.2.status.as_str(), e.2.op_seq)).collect();
+    assert_eq!(applied, [("ok", None)]);
     assert!(r.session.agent_draft(ACTOR).is_none(), "the card is gone");
 }

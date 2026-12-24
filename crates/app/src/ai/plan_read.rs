@@ -581,7 +581,7 @@ fn unsure_doors(at: &[J]) -> J {
 }
 
 fn not_read(parts: &[&str]) -> J {
-    json!({"what": "not read", "name": parts.join(", "), "reason": "required steps of a plan from a picture: give their rows in plan ([] when the drawing shows none) or draft them, and tell the person; not done until then"})
+    json!({"what": "not read", "name": parts.join(", "), "reason": "required: give their rows in plan ([] if none are drawn) or draft them; tell the person, not done before"})
 }
 
 /// Metres per pixel from the scale the person gave; `width_m` and `height_m` there measure the
@@ -629,7 +629,8 @@ fn lay_and_compare(c: &mut Core, cx: &CallCx<'_>, a: &J, level: i64, walls: &[pl
         match given.unwrap_or_else(|| plan_compare::scale_of_reading(c, &bytes, (w, h), walls)) {
             Ok(m) => args["width_m"] = json!(f64::from(w) * m),
             Err(why) => {
-                check.push(json!({"what": "picture", "reason": format!("not laid under the plan, scale uncertain: {why}. Ask the person for one printed dimension and call place_underlay with compare true and calibrate + length_m before saying done")}));
+                check.push(json!({"what": "picture", "reason": format!("scale uncertain: {why}; ask for a printed dimension")}));
+                check.push(json!({"what": "picture", "reason": "then call place_underlay with compare true, calibrate and length_m before saying done"}));
                 return none;
             }
         }

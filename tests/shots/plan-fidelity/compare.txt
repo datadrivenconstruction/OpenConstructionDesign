@@ -11,6 +11,6 @@ shot plan.png
 shot overlay.png ai
 run view.3d
 fit
-cam 4,-7,9 4,3,0
+cam 4,15,9 4,4,0
 frames 10
 shot terrace3d.png

@@ -45,11 +45,11 @@ fn a_door_is_hung_by_compass_and_room_whatever_way_its_wall_runs() {
     let ed = Editor::new_in_memory().unwrap();
     let mut r = PureRun::of_editor(&ed, "hand");
     two_rooms(&mut r);
-    // wall:n4 is the partition (drawn southward), wall:n0 the south wall (drawn westward)
+    // wall:n5 is the partition (drawn southward), wall:n1 the south wall (drawn westward)
     let doors = [
-        json!({"wall": "wall:n4", "along": 2.0, "hinge": "south", "opens_into": "101"}),
-        json!({"wall": "wall:n0", "along": 5.6, "hinge": "west", "opens_into": "Hall"}),
-        json!({"wall": "wall:n0", "along": 1.5, "hinge": "east", "opens_into": "outside"}),
+        json!({"wall": "wall:n5", "along": 2.0, "hinge": "south", "opens_into": "101"}),
+        json!({"wall": "wall:n1", "along": 5.6, "hinge": "west", "opens_into": "Hall"}),
+        json!({"wall": "wall:n1", "along": 1.5, "hinge": "east", "opens_into": "outside"}),
     ];
     let said = call(&mut r, "create_elements", json!({"title": "doors", "cat": "door", "items": doors}));
     for line in ["opens west into 101 Hall, hinge south", "opens north into 101 Hall, hinge west", "opens south outside, hinge east"] {
@@ -64,7 +64,7 @@ fn words_that_do_not_fit_add_no_door_and_say_what_would() {
     let mut r = PureRun::of_editor(&ed, "hand_bad");
     two_rooms(&mut r);
     for (field, word, hint) in [("opens_into", "102", "101 Hall"), ("hinge", "north", "give west or east")] {
-        let mut door = json!({"wall": "wall:n0", "along": 5.6});
+        let mut door = json!({"wall": "wall:n1", "along": 5.6});
         door[field] = json!(word);
         let o = r.call("create_elements", &json!({"title": "d", "cat": "door", "items": [door]}));
         assert!(o.is_error && o.text.contains(hint), "{}", o.text);
@@ -77,15 +77,15 @@ fn flip_openings_takes_the_wanted_state_per_door_and_still_toggles() {
     let ed = Editor::new_in_memory().unwrap();
     let mut r = PureRun::of_editor(&ed, "hand_each");
     two_rooms(&mut r);
-    let doors = [json!({"wall": "wall:n4", "along": 2.0}), json!({"wall": "wall:n0", "along": 5.6})];
+    let doors = [json!({"wall": "wall:n5", "along": 2.0}), json!({"wall": "wall:n1", "along": 5.6})];
     call(&mut r, "create_elements", json!({"title": "doors", "cat": "door", "items": doors}));
     let each = [
-        json!({"ref": "door:n7", "opens_into": "101"}),
-        json!({"ref": "door:n8", "opens_into": "101", "hinge": "west"}),
+        json!({"ref": "door:n8", "opens_into": "101"}),
+        json!({"ref": "door:n9", "opens_into": "101", "hinge": "west"}),
     ];
     let said = call(&mut r, "flip_openings", json!({"title": "as drawn", "each": each}));
     assert!(said.contains("opens west into 101 Hall") && said.contains("opens north into 101 Hall, hinge west"), "{said}");
-    let said = call(&mut r, "flip_openings", json!({"title": "toggle", "target": {"refs": ["door:n8"]}, "flip": "hand"}));
+    let said = call(&mut r, "flip_openings", json!({"title": "toggle", "target": {"refs": ["door:n9"]}, "flip": "hand"}));
     assert!(said.contains("hinge east"), "{said}");
     assert_eq!(swings(&applied(ed, r)), [(true, false), (true, false)]);
 }
@@ -95,7 +95,7 @@ fn a_room_and_a_scene_take_door_hands_too() {
     let ed = Editor::new_in_memory().unwrap();
     let mut r = PureRun::of_editor(&ed, "hand_room");
     let door = json!({"wall_side": "south", "hinge": "east", "opens_into": "outside"});
-    let said = call(&mut r, "create_room", json!({"title": "room", "rect": [0, 0, 4, 3], "doors": [door]}));
+    let said = call(&mut r, "create_room", json!({"title": "room", "level": "Level 1", "rect": [0, 0, 4, 3], "doors": [door]}));
     assert!(said.contains("opens south outside, hinge east"), "{said}");
     let room = json!({"name": "Store", "polygon": [[10, 0], [14, 0], [14, 3], [10, 3]], "doors": [{"edge": 0, "hinge": "west", "opens_into": "Store"}]});
     let said = call(&mut r, "author_scene", json!({"title": "scene", "rooms": [room]}));
@@ -107,7 +107,7 @@ fn check_layout_compares_the_rooms_with_the_schedule_and_lists_the_hands() {
     let ed = Editor::new_in_memory().unwrap();
     let mut r = PureRun::of_editor(&ed, "as_drawn");
     two_rooms(&mut r);
-    call(&mut r, "create_elements", json!({"title": "d", "cat": "door", "items": [{"wall": "wall:n4", "along": 2.0}]}));
+    call(&mut r, "create_elements", json!({"title": "d", "cat": "door", "items": [{"wall": "wall:n5", "along": 2.0}]}));
     let expect = [json!({"room": "101", "area": 30.0}), json!({"room": "103", "area": 5.0})];
     let said = call(&mut r, "check_layout", json!({"inventory": true, "expect": expect}));
     let v: J = serde_json::from_str(&said).unwrap();
@@ -135,7 +135,7 @@ fn a_room_name_on_both_sides_of_a_door_picks_neither() {
     let ed = Editor::new_in_memory().unwrap();
     let mut r = PureRun::of_editor(&ed, "hand_twins");
     two_rooms_named(&mut r, "Bedroom", "Bedroom");
-    let door = json!([{"wall": "wall:n4", "along": 2.0, "opens_into": "Bedroom"}]);
+    let door = json!([{"wall": "wall:n5", "along": 2.0, "opens_into": "Bedroom"}]);
     let o = r.call("create_elements", &json!({"title": "d", "cat": "door", "items": door}));
     assert!(o.is_error && o.text.contains("both sides") && o.text.contains("101") && o.text.contains("102"), "{}", o.text);
 }
@@ -145,7 +145,7 @@ fn the_item_that_hangs_the_doors_is_named_and_goes_with_them() {
     let ed = Editor::new_in_memory().unwrap();
     let mut r = PureRun::of_editor(&ed, "hand_item");
     two_rooms(&mut r);
-    let doors = [json!({"wall": "wall:n4", "along": 2.0, "opens_into": "101"})];
+    let doors = [json!({"wall": "wall:n5", "along": 2.0, "opens_into": "101"})];
     let said = call(&mut r, "create_elements", json!({"title": "doors", "cat": "door", "items": doors}));
     assert!(said.contains("hands_item"), "{said}");
     let items = &mut r.core_mut().plan.items;

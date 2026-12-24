@@ -1501,14 +1501,11 @@ impl Core {
         // no visible change means no undo step: the run_op would have nothing to record; a
         // verified mark is a real step the card does not list as a row (value_src is not diffed)
         let marks_only = !touched.all && touched.rows.contains_key(ddc_model::value_src::TABLE);
-        let compiled = if diff.is_empty() && !marks_only {
-            CompiledPlan {
-                base_head: self.live_head,
-                steps: Arc::new(vec![]),
-            }
-        } else {
-            self.plan.compiled(self.live_head)
-        };
+        let mut compiled = self.plan.compiled(self.live_head);
+        if diff.is_empty() && !marks_only {
+            // a drafted picture is no row of the diff and is still to be laid
+            compiled.steps = Arc::new(compiled.steps.iter().filter(|s| matches!(s, exec::ModelStep::Picture(_))).cloned().collect());
+        }
         let mut main_issues = if self.target == catalog::Target::Main {
             vec![]
         } else {

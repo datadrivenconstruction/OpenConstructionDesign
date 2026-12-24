@@ -17,6 +17,8 @@ use std::sync::{mpsc, Arc, OnceLock};
 pub struct PureRun {
     core: Core,
     head: u64,
+    /// Tools that show pictures may be called.
+    sees: bool,
     // the core sends to these until it is dropped; the conversation is not used
     _conv: Conversation,
     from: mpsc::Receiver<super::FromWorker>,
@@ -49,6 +51,7 @@ impl PureRun {
         Ok(PureRun {
             core,
             head,
+            sees: false,
             _conv: conv,
             from,
             _to: to,
@@ -64,7 +67,7 @@ impl PureRun {
             actor: "pure",
             lang: self.core.lang,
         };
-        self.core.call_tool(name, args, &cx, false)
+        self.core.call_tool(name, args, &cx, self.sees)
     }
 
     /// The steps of every item so far, as the card's Apply would run them.
@@ -157,6 +160,7 @@ impl PureRun {
 
     /// The calls may return pictures, as to a model the person allowed to see them.
     pub(crate) fn allow_pictures(&mut self) {
+        self.sees = true;
         self.core.images = true;
         self.core.allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
     }
