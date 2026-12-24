@@ -669,6 +669,24 @@ impl LevelPick {
     }
 }
 
+/// Moves the levels. The records nobody touched since Apply take the rows as the move leaves
+/// them: what a level rewrites in the walls on it is not a hand edit.
+fn settle_levels(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync, pick: &mut LevelPick) -> Result<(), PlanError> {
+    let mut untouched = vec![];
+    for (rel, r) in sy.prev.recs.iter().filter(|(_, r)| r.row != 0) {
+        if row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row) {
+            untouched.push(*rel);
+        }
+    }
+    pick.settle(cx, out)?;
+    for rel in untouched {
+        if let Some(r) = sy.prev.recs.get_mut(&rel) {
+            r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
+        }
+    }
+    Ok(())
+}
+
 /// After the elements moved: own levels no storey uses go (a level that holds elements
 /// the project did not make stays and is named on the card), the rest take their names.
 fn tidy_levels(
@@ -2555,7 +2573,7 @@ pub fn compile(
         };
         lows.push(low);
     }
-    pick.settle(cx, out)?;
+    settle_levels(cx, out, &mut sy, &mut pick)?;
     let mut own = std::mem::take(&mut pick.own);
     let used: Vec<i64> = pick.claimed.iter().copied().collect();
     let sys = structure::system(spec.design.structure);
