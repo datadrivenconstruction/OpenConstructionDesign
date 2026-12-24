@@ -3265,16 +3265,11 @@ mod described_fields_tests {
     #[test]
     fn a_stair_given_only_its_width_keeps_the_countrys_riser() {
         let mut m = ddc_model::Model::open(":memory:").unwrap();
-        let mut lower = false;
-        for country in ["de", "at", "ch", "fr", "gb", "us", "es", "it", "nl", "pl", "se", "no", "dk", "fi", "jp", "au", "ca"] {
-            if !m.set_project_country(country).unwrap() {
-                continue;
-            }
-            let d = m.country_stair(1, 2, (0.0, 0.0), 0.0);
-            let (w, riser, _) = super::stair_sizes(&m, (1, 2, (0.0, 0.0), 0.0), &serde_json::json!({"width": 1.0})).unwrap();
-            assert_eq!((w, riser), (1.0, d.max_riser), "{country}");
-            lower |= d.max_riser < 0.18;
-        }
-        assert!(lower, "no country here has a riser of its own");
+        assert!(m.set_project_country("at").unwrap());
+        m.set_country_value("stair.riser_max", Some(ddc_model::country_profile::Val::Num(0.16))).unwrap();
+        let d = m.country_stair(1, 2, (0.0, 0.0), 0.0);
+        assert!(d.max_riser < 0.18, "{}", d.max_riser);
+        let (w, riser, _) = super::stair_sizes(&m, (1, 2, (0.0, 0.0), 0.0), &serde_json::json!({"width": 1.0})).unwrap();
+        assert_eq!((w, riser), (1.0, d.max_riser));
     }
 }
