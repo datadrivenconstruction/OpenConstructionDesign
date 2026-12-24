@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Pysähtyi kohdassa {what}, jätetty pois: {left}.",
+ "ai.stopped.person": "Pysäytit sen, jätetty pois: {left}.",
+ "ai.stopped.calls": "näitä kutsuja ei suoritettu: {calls}",
+ "ai.stopped.rest": "pyynnön loppuosa, se jäi kesken",
+ "ai.cost.chat_total": "koko keskustelu: {n} tokenia",
+ "ai.cost.price_date": "hinnat {date}",
+ "ai.cost.estimated": "Palvelin ei ilmoittanut kulutusta: tokenit lasketaan tekstin koon mukaan eikä hintaa näytetä.",
+ "ai.cost.no_price": "ei hintaa",
+ "ai.cost.price_old": "Hinnat ovat yli 90 päivää vanhoja; tarkista ne palveluntarjoajalta.",
+ "ai.settings.price_date": "Hinnat päivältä",
+ "ai.settings.price_date_bad": "Kirjoita päivämäärä muodossa VVVV-KK-PP.",
+ "ai.settings.limits_unknown": "Ennen jokaista pyyntöä sen koko arvioidaan lähetettävästä tekstistä, ja vastaus pidetään jäljellä olevan rajoissa. Ennalta ei tiedetä: miten palveluntarjoaja laskee tokenit, välimuistialennuksia eikä muita maksuja, joten raja voi ylittyä hieman; ensimmäinen pyyntö lähetetään, vaikka jo sen teksti ylittäisi tokenirajan. Ilman hintoja kustannusraja ei pysäytä mitään; toinen malli ilman hintoja lasketaan rajaan päämallin hinnalla."
+}

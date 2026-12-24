@@ -3551,5 +3551,17 @@
 "xl.msg.tag_x_is_removed_with_x_x": "7e9f4bf3",
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
-"xlsx_scope.cat_stairs": "801d7859"
+"xlsx_scope.cat_stairs": "801d7859",
+ "ai.stopped.line": "2aa7566d",
+ "ai.stopped.person": "bcdd326c",
+ "ai.stopped.calls": "c432a978",
+ "ai.stopped.rest": "908cb5af",
+ "ai.cost.chat_total": "63e47e62",
+ "ai.cost.price_date": "2c23d243",
+ "ai.cost.estimated": "2f6b499a",
+ "ai.cost.no_price": "0908ff33",
+ "ai.cost.price_old": "793e2d90",
+ "ai.settings.price_date": "b6c4a9a4",
+ "ai.settings.price_date_bad": "eacdc65b",
+ "ai.settings.limits_unknown": "a66495bb"
 }
