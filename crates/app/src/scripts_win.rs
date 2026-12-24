@@ -301,7 +301,7 @@ fn body(
         let r = ui.add_enabled_ui(why.is_none(), |ui| {
             secondary_button(ui, c.t("view_cmds.scripts.preview"))
         });
-        if r.inner.why_text(why.as_deref().unwrap_or_default()).clicked() {
+        if r.inner.why_hover(why.as_deref().unwrap_or_default()).clicked() {
             acts.push(Act::Preview);
         }
         if secondary_button(ui, c.t("view_cmds.scripts.add")).clicked() {

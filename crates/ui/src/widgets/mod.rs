@@ -59,6 +59,19 @@ pub fn icon_button(
     on: bool,
     tip: &str,
 ) -> egui::Response {
+    icon_button_why(ui, icons, th, icon, on, tip, "")
+}
+
+/// [`icon_button`] whose tooltip also says `why` while it is disabled.
+pub fn icon_button_why(
+    ui: &mut Ui,
+    icons: &mut IconCache,
+    th: &Theme,
+    icon: &str,
+    on: bool,
+    tip: &str,
+    why: &str,
+) -> egui::Response {
     let d = th.d();
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(d.control + 4.0), Sense::click());
     paint_state(ui, th, rect, &resp, on);
@@ -66,7 +79,8 @@ pub fn icon_button(
     icons.paint(ui, &icon_name(icon, on), th.icon_px(), ic, icon_ink(ui, th, on));
     let (title, keys) = split_tip(tip);
     icon_button_info(ui, &resp, title);
-    rich_tooltip(resp, th, title, "", keys)
+    let why = if ui.is_enabled() { "" } else { why };
+    rich_tooltip_reason(resp, th, title, "", keys, why)
 }
 
 /// An icon button is a named button for assistive technology and the layout checks: its tip
@@ -813,6 +827,31 @@ mod tip_tests {
             let other = t.iter().any(|x| ["Ctrl", "Strg", "Cmd"].contains(&x.as_str()) && x != want);
             assert!(!other, "{mac} {lang:?}: {t:?}");
         }
+    }
+
+    #[test]
+    fn a_disabled_icon_button_shows_why_in_its_tooltip() {
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        let ctx = crate::theme::headless_ctx();
+        let mut icons = IconCache::default();
+        let mut anchor = egui::Rect::NOTHING;
+        let mut drawn = String::new();
+        for (n, t) in [1.0, 1.1, 1.3, 1.7, 2.0].iter().enumerate() {
+            let ev = if n == 0 { vec![] } else { vec![egui::Event::PointerMoved(anchor.center())] };
+            let input = egui::RawInput { events: ev, time: Some(*t), ..Default::default() };
+            let out = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    ui.disable();
+                    anchor = icon_button_why(ui, &mut icons, &th, "undo", false, "Undo", "Nothing to undo").rect;
+                });
+            });
+            for s in &out.shapes {
+                if let egui::Shape::Text(t) = &s.shape {
+                    drawn.push_str(t.galley.text());
+                }
+            }
+        }
+        assert!(drawn.contains("Nothing to undo"), "{drawn}");
     }
 
     #[test]

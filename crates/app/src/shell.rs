@@ -1922,7 +1922,7 @@ impl EditorApp {
         };
         let s = &mut self.sh;
         crate::off_why::greyed(ui, enabled, |ui| {
-            widgets::icon_button(ui, &mut s.icons, &s.theme, &icon, on, &tip)
+            widgets::icon_button_why(ui, &mut s.icons, &s.theme, &icon, on, &tip, &why)
         })
         .inner.why_text(&why)
     }

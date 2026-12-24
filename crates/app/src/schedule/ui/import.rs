@@ -272,7 +272,7 @@ impl View {
                 if n > 0 {
                     apply = crate::ui_kit::primary_action(ui, label, None);
                 } else {
-                    crate::ui_kit::primary_button(ui, label, false).why_off("busy");
+                    crate::ui_kit::primary_button(ui, label, false).why_off("unchanged");
                 }
                 if crate::ui_kit::cancel_button(ui, crate::tr("sched_import.cancel", &[])).clicked() {
                     cancel = true;

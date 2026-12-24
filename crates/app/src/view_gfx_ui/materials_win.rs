@@ -782,7 +782,7 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
         None => {
             ui.horizontal(|ui| {
                 // a conflict is answered first: Apply would overwrite the changed material
-                apply = ui_kit::primary_button(ui, t("view_gfx.apply"), !d.conflict).why_off("in_use").why_off("errors").clicked();
+                apply = ui_kit::primary_button(ui, t("view_gfx.apply"), !d.conflict).why_hover(t("materials.mat.conflict")).clicked();
                 let del = ui_kit::danger_button(ui, t("view_gfx.delete"), total == 0);
                 if total > 0 {
                     del.why_hover(crate::tr(
