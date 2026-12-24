@@ -336,7 +336,8 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         let z0 = level_z(m, s.level);
         let dims = bbox_dims(&q.bbox);
         let min_ext = dims.iter().copied().fold(f64::MAX, f64::min);
-        let glass = s.material.to_lowercase().contains("glass") || s.material.to_lowercase().contains("glaz");
+        // the class of the name, so that glass wool or foam glass is insulation, not glazing
+        let glass = crate::material_look::look_of(&s.material).is_some_and(|l| l.key == "glass");
         let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass };
         let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
         if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {

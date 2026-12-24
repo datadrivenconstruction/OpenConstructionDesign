@@ -640,3 +640,15 @@ fn a_beam_resting_on_a_stone_pier_has_met_its_node() {
     m.add_solid(&post).unwrap();
     assert_eq!(left_over(&m, &[K_AXIS]), Vec::<String>::new());
 }
+
+#[test]
+fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
+    for (material, flagged) in [("glass", 1), ("Laminated glass #9fb4c2", 1), ("Glass wool", 0)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let square = Section::polygon(vec![v2(0.0, 0.0), v2(0.4, 0.0), v2(0.4, 0.4), v2(0.0, 0.4)]);
+        let form = Form::Extrusion { profile: square, start: 0.0, end: 3.0 };
+        m.add_solid(&solid(l, material, form)).unwrap();
+        assert_eq!(bent_count(&m, K_GLASS), flagged, "{material}");
+    }
+}
