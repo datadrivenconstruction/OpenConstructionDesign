@@ -57,5 +57,6 @@
  "project.repair.failed.body": "कोई प्रति नहीं लिखी गई: {detail}। मूल फ़ाइल नहीं बदलती।",
  "project.repair.saved_file": "प्रति सहेजी गई फ़ाइल से बनती है; बिना सहेजे बदलाव इसमें नहीं होते।",
  "project.repair.also": "इनके साथ हटाए गए: {list}।",
- "project.repair.checking": "खराब संख्याएँ खोजी जा रही हैं…"
+ "project.repair.checking": "खराब संख्याएँ खोजी जा रही हैं…",
+ "project.repair.unchecked": "JSON या पाठ फ़ील्ड के भीतर की संख्याएँ और खाली वैकल्पिक फ़ील्ड जाँचे नहीं जाते।"
 }

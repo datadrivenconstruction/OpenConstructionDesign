@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Nem készült másolat: {detail}. Az eredeti fájl nem változik.",
  "project.repair.saved_file": "A másolat a mentett fájlból készül; a nem mentett módosítások nincsenek benne.",
  "project.repair.also": "Velük együtt eltávolítva: {list}.",
- "project.repair.checking": "Sérült számok keresése…"
+ "project.repair.checking": "Sérült számok keresése…",
+ "project.repair.unchecked": "A JSON- és szövegmezőkben lévő számokat és az üres nem kötelező mezőket a program nem ellenőrzi."
 }

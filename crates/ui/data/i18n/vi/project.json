@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Không có bản sao nào được ghi: {detail}. Tệp gốc không thay đổi.",
  "project.repair.saved_file": "Bản sao được tạo từ tệp đã lưu; các thay đổi chưa lưu không có trong đó.",
  "project.repair.also": "Đã xóa cùng với chúng: {list}.",
- "project.repair.checking": "Đang tìm số bị hỏng…"
+ "project.repair.checking": "Đang tìm số bị hỏng…",
+ "project.repair.unchecked": "Số nằm trong trường JSON hoặc văn bản và trường tùy chọn để trống không được kiểm tra."
 }

@@ -57,5 +57,6 @@
  "project.repair.failed.body": "لم تُكتب أي نسخة: {detail}. لا يتغير الملف الأصلي.",
  "project.repair.saved_file": "تُنشأ النسخة من الملف كما حُفظ؛ التغييرات غير المحفوظة ليست فيها.",
  "project.repair.also": "أُزيل معها: {list}.",
- "project.repair.checking": "جارٍ البحث عن الأرقام التالفة…"
+ "project.repair.checking": "جارٍ البحث عن الأرقام التالفة…",
+ "project.repair.unchecked": "لا تُفحص الأرقام داخل حقول JSON أو النص ولا الحقول الاختيارية الفارغة."
 }

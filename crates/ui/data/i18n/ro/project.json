@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Nu a fost scrisă nicio copie: {detail}. Fișierul original nu este modificat.",
  "project.repair.saved_file": "Copia se face din fișierul salvat; modificările nesalvate nu sunt în ea.",
  "project.repair.also": "Eliminate împreună cu ele: {list}.",
- "project.repair.checking": "Se caută numere deteriorate…"
+ "project.repair.checking": "Se caută numere deteriorate…",
+ "project.repair.unchecked": "Numerele din câmpurile JSON sau text și câmpurile opționale goale nu sunt verificate."
 }

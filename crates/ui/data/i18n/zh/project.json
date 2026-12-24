@@ -57,5 +57,6 @@
  "project.repair.failed.body": "未写入任何副本：{detail}。原文件不会更改。",
  "project.repair.saved_file": "副本基于已保存的文件生成，不包含未保存的更改。",
  "project.repair.also": "一并删除：{list}。",
- "project.repair.checking": "正在查找损坏的数值…"
+ "project.repair.checking": "正在查找损坏的数值…",
+ "project.repair.unchecked": "不检查 JSON 或文本字段中的数值以及空的可选字段。"
 }

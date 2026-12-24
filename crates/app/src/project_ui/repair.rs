@@ -127,6 +127,7 @@ pub(super) fn lines(c: &Catalog, affected: &[Affected], opened: bool) -> Vec<Str
     if opened && of(true).next().is_some() {
         v.push(c.t("project.repair.saved_file"));
     }
+    v.push(c.t("project.repair.unchecked"));
     if of(false).next().is_some() {
         let l = list(c, of(false).map(|a| (a.table.as_str(), a.id)));
         v.push(c.tf("project.repair.manual", &[("list", l.as_str())]));

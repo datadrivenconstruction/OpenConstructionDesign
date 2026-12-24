@@ -57,5 +57,6 @@
  "project.repair.failed.body": "コピーは書き込まれませんでした: {detail}。元のファイルは変更されません。",
  "project.repair.saved_file": "コピーは保存済みのファイルから作成されます。未保存の変更は含まれません。",
  "project.repair.also": "一緒に削除: {list}。",
- "project.repair.checking": "壊れた数値を確認中…"
+ "project.repair.checking": "壊れた数値を確認中…",
+ "project.repair.unchecked": "JSON やテキスト欄内の数値と、空の任意項目は検査されません。"
 }

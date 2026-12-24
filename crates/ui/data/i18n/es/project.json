@@ -57,5 +57,6 @@
  "project.repair.failed.body": "No se escribió ninguna copia: {detail}. El archivo original no cambia.",
  "project.repair.saved_file": "La copia se hace a partir del archivo guardado; los cambios sin guardar no están en ella.",
  "project.repair.also": "Eliminado junto con ellos: {list}.",
- "project.repair.checking": "Buscando números dañados…"
+ "project.repair.checking": "Buscando números dañados…",
+ "project.repair.unchecked": "No se comprueban los números dentro de campos JSON o de texto ni los campos opcionales vacíos."
 }

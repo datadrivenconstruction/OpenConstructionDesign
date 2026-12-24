@@ -57,5 +57,6 @@
  "project.repair.failed.body": "কোনো অনুলিপি লেখা হয়নি: {detail}। মূল ফাইল বদলায় না।",
  "project.repair.saved_file": "অনুলিপিটি সংরক্ষিত ফাইল থেকে তৈরি হয়; অসংরক্ষিত পরিবর্তন এতে থাকে না।",
  "project.repair.also": "এগুলোর সঙ্গে সরানো হয়েছে: {list}।",
- "project.repair.checking": "ক্ষতিগ্রস্ত সংখ্যা খোঁজা হচ্ছে…"
+ "project.repair.checking": "ক্ষতিগ্রস্ত সংখ্যা খোঁজা হচ্ছে…",
+ "project.repair.unchecked": "JSON বা লেখার ঘরের ভেতরের সংখ্যা এবং খালি ঐচ্ছিক ঘর পরীক্ষা করা হয় না।"
 }

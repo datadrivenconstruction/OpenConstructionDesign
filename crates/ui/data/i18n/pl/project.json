@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Nie zapisano żadnej kopii: {detail}. Oryginalny plik pozostaje bez zmian.",
  "project.repair.saved_file": "Kopia powstaje z zapisanego pliku; niezapisane zmiany nie są w niej zawarte.",
  "project.repair.also": "Usunięto razem z nimi: {list}.",
- "project.repair.checking": "Wyszukiwanie uszkodzonych liczb…"
+ "project.repair.checking": "Wyszukiwanie uszkodzonych liczb…",
+ "project.repair.unchecked": "Liczby w polach JSON i tekstowych oraz puste pola opcjonalne nie są sprawdzane."
 }

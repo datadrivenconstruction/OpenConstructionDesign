@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Хуулбар бичигдээгүй: {detail}. Эх файл өөрчлөгдөхгүй.",
  "project.repair.saved_file": "Хуулбарыг хадгалсан файлаас хийнэ; хадгалаагүй өөрчлөлт түүнд орохгүй.",
  "project.repair.also": "Тэдгээртэй хамт хасагдсан: {list}.",
- "project.repair.checking": "Гэмтсэн тоог хайж байна…"
+ "project.repair.checking": "Гэмтсэн тоог хайж байна…",
+ "project.repair.unchecked": "JSON болон текст талбар доторх тоо, хоосон заавал биш талбарыг шалгахгүй."
 }

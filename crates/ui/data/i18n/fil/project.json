@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Walang kopyang naisulat: {detail}. Hindi babaguhin ang orihinal na file.",
  "project.repair.saved_file": "Ginagawa ang kopya mula sa naka-save na file; wala rito ang mga pagbabagong hindi pa nase-save.",
  "project.repair.also": "Inalis kasama ng mga ito: {list}.",
- "project.repair.checking": "Hinahanap ang mga sirang numero…"
+ "project.repair.checking": "Hinahanap ang mga sirang numero…",
+ "project.repair.unchecked": "Hindi sinusuri ang mga numero sa loob ng JSON o text na field at ang mga bakanteng opsyonal na field."
 }

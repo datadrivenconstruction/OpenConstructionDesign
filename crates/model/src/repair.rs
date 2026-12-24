@@ -72,8 +72,6 @@ const REMOVERS: &[(&str, Remover)] = &[
 
 /// Things that go with their host but are never left out on their own; counted for the report.
 const HOSTED: &[&str] = &[
-    "rebar",
-    "tag",
     "anno",
     "panel_system",
     "shell_elem",

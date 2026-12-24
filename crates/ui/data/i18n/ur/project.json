@@ -57,5 +57,6 @@
  "project.repair.failed.body": "کوئی کاپی نہیں لکھی گئی: {detail}۔ اصل فائل تبدیل نہیں ہوتی۔",
  "project.repair.saved_file": "کاپی محفوظ شدہ فائل سے بنتی ہے؛ غیر محفوظ تبدیلیاں اس میں نہیں ہوتیں۔",
  "project.repair.also": "ان کے ساتھ ہٹائے گئے: {list}۔",
- "project.repair.checking": "خراب اعداد تلاش ہو رہے ہیں…"
+ "project.repair.checking": "خراب اعداد تلاش ہو رہے ہیں…",
+ "project.repair.unchecked": "JSON یا متنی خانوں کے اندر کے اعداد اور خالی اختیاری خانے نہیں جانچے جاتے۔"
 }

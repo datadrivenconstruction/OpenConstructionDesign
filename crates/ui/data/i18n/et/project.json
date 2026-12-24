@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Koopiat ei kirjutatud: {detail}. Algfaili ei muudeta.",
  "project.repair.saved_file": "Koopia tehakse salvestatud failist; salvestamata muudatusi selles pole.",
  "project.repair.also": "Koos nendega eemaldati: {list}.",
- "project.repair.checking": "Rikutud arvude otsimine…"
+ "project.repair.checking": "Rikutud arvude otsimine…",
+ "project.repair.unchecked": "JSON- ja tekstiväljadel olevaid arve ning tühje valikulisi välju ei kontrollita."
 }

@@ -57,5 +57,6 @@
  "project.repair.failed.body": "Не е записано копие: {detail}. Оригиналният файл не се променя.",
  "project.repair.saved_file": "Копието се прави от записания файл; незаписаните промени не са в него.",
  "project.repair.also": "Премахнато заедно с тях: {list}.",
- "project.repair.checking": "Търсене на повредени числа…"
+ "project.repair.checking": "Търсене на повредени числа…",
+ "project.repair.unchecked": "Числата в JSON или текстови полета и празните незадължителни полета не се проверяват."
 }
