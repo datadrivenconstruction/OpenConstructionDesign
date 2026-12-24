@@ -1010,6 +1010,20 @@ fn update(
     Ok(id)
 }
 
+/// Slabs the project made or still brings to the plan. One changed by hand is not among them: it
+/// stays where it is, and a stair under it has to open it.
+fn own_slabs(cx: &CompileCx<'_>, sy: &Sync) -> Result<Vec<i64>, PlanError> {
+    let made = |rel: &u32| sy.fresh.contains(rel);
+    let mut out: Vec<i64> =
+        sy.recs.iter().filter(|(rel, r)| r.table == "slab" && made(rel)).map(|(_, r)| r.id).collect();
+    for r in sy.prev.recs.iter().filter(|(rel, r)| r.table == "slab" && !made(rel)).map(|(_, r)| r) {
+        if row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row) {
+            out.push(r.id);
+        }
+    }
+    Ok(out)
+}
+
 fn flush(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -1020,8 +1034,7 @@ fn flush(
         return Ok(());
     };
     let elems: Vec<NewElem> = run.iter().map(|w| w.elem.clone()).collect();
-    let slabs: Vec<i64> =
-        sy.prev.recs.values().chain(sy.recs.values()).filter(|r| r.table == "slab").map(|r| r.id).collect();
+    let slabs = if elems.iter().any(|e| matches!(e, NewElem::GenStair { .. })) { own_slabs(cx, sy)? } else { vec![] };
     compile_create_in(cx, sy.slot0 + first.rel, &elems, Some(&slabs), out)?;
     for w in run.drain(..) {
         let id = cx.slots.get(&(sy.slot0 + w.rel)).copied().unwrap_or(0);
