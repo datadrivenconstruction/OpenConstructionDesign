@@ -145,7 +145,52 @@ def report(crate, o, unfinished, timing, out=None):
     return 1 if red else 0
 
 
+def probe_times():
+    """Tower revise (40 to 41) and H01/H11: v2.1.0 and this branch in turns (probe branch only)."""
+    import statistics
+    import time
+    env_base = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target"))
+    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-base", "6e551e7f"], check=True)
+    sides = [("v2.1.0", "../probe-base", env_base), ("repair", ".", dict(os.environ))]
+    base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast"]
+    tower = ["--test", "e2e_ai_project", "--", "--nocapture", "--exact",
+             "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"]
+    h01 = ["--test", "app_ai_b", "--", "--nocapture", "e2e_ai_h01_tower"]
+    log = open("check.log", "ab")
+
+    def say(text):
+        print(text, flush=True)
+        log.write((text + "\n").encode())
+        log.flush()
+
+    for name, cwd, env in sides:
+        for target in ("e2e_ai_project", "app_ai_b"):
+            rc = subprocess.run(base + ["--test", target, "--no-run"], cwd=cwd, env=env).returncode
+            say(f"PROBE built {name} {target} exit {rc}")
+    got = {}
+    for label, args, rounds in (("tower", tower, 5), ("h01", h01, 3)):
+        for i in range(rounds):
+            for name, cwd, env in sides:
+                began = time.time()
+                p = subprocess.run(base + args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                log.write(p.stdout)
+                secs = time.time() - began
+                turns = re.findall(rb"PROBE turn (?:idle true|done true) after (\d+) ms", p.stdout)
+                revise = int(turns[-1]) / 1000 if label == "tower" and len(turns) >= 2 else None
+                got.setdefault((label, name), []).append(revise if label == "tower" else secs)
+                say(f"PROBE time {label} {i + 1} {name} exit {p.returncode} revise {revise} total {secs:.1f} s")
+                if label == "h01":
+                    for line in re.findall(rb".*(?:apply timing|ai\.handler|was stopped).*", p.stdout)[:40]:
+                        say("PROBE h01 " + line.decode(errors="replace")[:300])
+    for (label, name), v in got.items():
+        v = [x for x in v if x is not None]
+        say(f"PROBE median {label} {name} {statistics.median(v) if v else None} of {v}")
+    return 1
+
+
 def main(argv):
+    if argv[1:3] == ["run", "ddc-app"]:
+        return probe_times()
     head = argv[1:argv.index("--")] if "--" in argv else []
     if len(head) not in (2, 4) or head[0] != "run" or (len(head) == 4 and head[2] != "--out"):
         sys.exit(__doc__)
