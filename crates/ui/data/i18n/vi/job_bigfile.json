@@ -52,5 +52,6 @@
  "ai.stage.family_types": "kiểm tra các kiểu",
  "ai.stage.family_connectors": "kiểm tra các đầu nối",
  "ai.stage.family_tests": "chạy các phép thử",
- "ai.stage.family_limits": "thử các giới hạn"
+ "ai.stage.family_limits": "thử các giới hạn",
+ "job.title.repair": "Đang lưu bản sao đã sửa"
 }

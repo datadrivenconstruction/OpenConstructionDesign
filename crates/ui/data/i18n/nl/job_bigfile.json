@@ -52,5 +52,6 @@
  "ai.stage.family_types": "typen controleren",
  "ai.stage.family_connectors": "aansluitingen controleren",
  "ai.stage.family_tests": "tests uitvoeren",
- "ai.stage.family_limits": "grenzen proberen"
+ "ai.stage.family_limits": "grenzen proberen",
+ "job.title.repair": "Gerepareerde kopie wordt opgeslagen"
 }

@@ -261,6 +261,7 @@ mod phase_dates;
 mod journal_walk;
 pub mod xlsx_rec;
 mod project;
+mod repair;
 mod project_info;
 mod project_logo;
 mod purge;
@@ -683,6 +684,7 @@ pub use phases::{
     PhaseShow, PhaseStatus, ViewKey, ViewPhase, DEFAULT_PHASES, FILE_STATED, PHASED, STATUS_NOT_GIVEN,
     put_phase_in_batch, phases_in_batch, Renovation,
 };
+pub use repair::{affected_elements, save_repaired_copy, Affected, Repair};
 pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
     save_project_file, LockError, OpenedCopy, ProjectError, ProjectLock, PROJECT_EXT, RENAME_WAIT,
@@ -945,6 +947,14 @@ impl Model {
     /// away the work saved in it.
     pub(crate) fn open_ours(path: &str) -> Result<Self, Error> {
         Self::open_with(path, true, true)
+    }
+
+    /// Without the guard on bad numbers and the integrity check it sits in: only for the private
+    /// copy that a repair works on (`repair`).
+    pub(crate) fn open_unguarded(path: &str) -> Result<Self, Error> {
+        let db = Connection::open(path)?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        Self::adopt_conn(db, Some(path), true)
     }
 
     /// Own fresh copy of an already verified file (`PlanCopies::work`): skips the full `quick_check`,

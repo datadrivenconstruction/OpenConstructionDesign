@@ -52,5 +52,6 @@
  "ai.stage.family_types": "בדיקת הטיפוסים",
  "ai.stage.family_connectors": "בדיקת המחברים",
  "ai.stage.family_tests": "הרצת הבדיקות",
- "ai.stage.family_limits": "ניסוי הגבולות"
+ "ai.stage.family_limits": "ניסוי הגבולות",
+ "job.title.repair": "שומר עותק מתוקן"
 }

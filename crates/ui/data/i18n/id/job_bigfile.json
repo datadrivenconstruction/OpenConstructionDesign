@@ -52,5 +52,6 @@
  "ai.stage.family_types": "memeriksa tipe",
  "ai.stage.family_connectors": "memeriksa konektor",
  "ai.stage.family_tests": "menjalankan uji",
- "ai.stage.family_limits": "mencoba batas"
+ "ai.stage.family_limits": "mencoba batas",
+ "job.title.repair": "Menyimpan salinan yang diperbaiki"
 }

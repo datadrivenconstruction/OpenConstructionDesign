@@ -44,5 +44,19 @@
  "project.orphans.title": "Foi mantida uma cópia de trabalho",
  "project.orphans.body": "Após a falha, uma cópia de trabalho das suas edições não pôde ser convertida num instantâneo de gravação automática, por exemplo porque o disco está cheio. Nada foi eliminado: a cópia está em “{folder}”. É um arquivo de projeto: copie-o para outro local com a extensão .ddc e abra-o.",
  "project.orphans.stranded_title": "Parte de uma cópia de trabalho foi afastada",
- "project.orphans.stranded_body": "Uma cópia de trabalho não pôde ser totalmente afastada, por isso parte dela está guardada em separado. Nada foi eliminado. O arquivo .ddc principal permanece na pasta de trabalho; estes arquivos pertencem-lhe e contêm as alterações mais recentes (não os elimine):\n{paths}\nAs cópias de trabalho mantidas estão em:\n{folder}"
+ "project.orphans.stranded_body": "Uma cópia de trabalho não pôde ser totalmente afastada, por isso parte dela está guardada em separado. Nada foi eliminado. O arquivo .ddc principal permanece na pasta de trabalho; estes arquivos pertencem-lhe e contêm as alterações mais recentes (não os elimine):\n{paths}\nAs cópias de trabalho mantidas estão em:\n{folder}",
+ "project.repair.title": "Números danificados no projeto",
+ "project.repair.button": "Salvar uma cópia reparada…",
+ "project.repair.found": "Estes elementos contêm um número infinito ou um valor que não é um número: {list}.",
+ "project.repair.plan": "A cópia é salva sem eles e sem o que pertence a eles, com o histórico de desfazer vazio. O arquivo original não é alterado.",
+ "project.repair.manual": "Não é possível reparar automaticamente: {list}.",
+ "project.repair.more": "e mais {count}",
+ "project.repair.name": "{name} (reparado)",
+ "project.repair.done": "Cópia reparada salva como {name}. Excluídos: {list}.",
+ "project.repair.failed.title": "A cópia reparada não foi salva",
+ "project.repair.failed.body": "Nenhuma cópia foi gravada: {detail}. O arquivo original não é alterado.",
+ "project.repair.saved_file": "A cópia é feita a partir do arquivo salvo; as alterações não salvas não estão nela.",
+ "project.repair.also": "Removido junto com eles: {list}.",
+ "project.repair.checking": "Procurando números danificados…",
+ "project.repair.unchecked": "Os números dentro de campos JSON ou de texto e os campos opcionais vazios não são verificados."
 }

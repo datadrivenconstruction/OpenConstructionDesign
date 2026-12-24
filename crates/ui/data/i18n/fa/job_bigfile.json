@@ -52,5 +52,6 @@
  "ai.stage.family_types": "بررسی نوع‌ها",
  "ai.stage.family_connectors": "بررسی اتصال‌دهنده‌ها",
  "ai.stage.family_tests": "اجرای آزمون‌ها",
- "ai.stage.family_limits": "آزمودن حدها"
+ "ai.stage.family_limits": "آزمودن حدها",
+ "job.title.repair": "در حال ذخیرهٔ نسخهٔ ترمیم‌شده"
 }

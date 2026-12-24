@@ -52,5 +52,6 @@
  "ai.stage.family_types": "перевірка типів",
  "ai.stage.family_connectors": "перевірка з'єднувачів",
  "ai.stage.family_tests": "виконання тестів",
- "ai.stage.family_limits": "проба меж"
+ "ai.stage.family_limits": "проба меж",
+ "job.title.repair": "Збереження виправленої копії"
 }

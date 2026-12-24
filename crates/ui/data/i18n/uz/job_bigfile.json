@@ -52,5 +52,6 @@
  "ai.stage.family_types": "turlar tekshirilmoqda",
  "ai.stage.family_connectors": "ulagichlar tekshirilmoqda",
  "ai.stage.family_tests": "sinovlar bajarilmoqda",
- "ai.stage.family_limits": "chegaralar sinalmoqda"
+ "ai.stage.family_limits": "chegaralar sinalmoqda",
+ "job.title.repair": "Tuzatilgan nusxa saqlanmoqda"
 }

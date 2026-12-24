@@ -44,5 +44,19 @@
  "project.orphans.title": "Se conservó una copia de trabajo",
  "project.orphans.body": "Tras el fallo, no se pudo convertir una copia de trabajo de sus cambios en una instantánea de autoguardado, por ejemplo por falta de espacio en disco. No se eliminó nada: la copia está en “{folder}”. Es un archivo de proyecto: cópielo a otro lugar con la extensión .ddc y ábralo.",
  "project.orphans.stranded_title": "Parte de una copia de trabajo se apartó",
- "project.orphans.stranded_body": "No se pudo apartar por completo una copia de trabajo, así que parte de ella está guardada por separado. No se eliminó nada. El archivo .ddc principal permanece en la carpeta de trabajo; estos archivos le pertenecen y contienen sus últimos cambios (no los elimine):\n{paths}\nLas copias de trabajo conservadas están en:\n{folder}"
+ "project.orphans.stranded_body": "No se pudo apartar por completo una copia de trabajo, así que parte de ella está guardada por separado. No se eliminó nada. El archivo .ddc principal permanece en la carpeta de trabajo; estos archivos le pertenecen y contienen sus últimos cambios (no los elimine):\n{paths}\nLas copias de trabajo conservadas están en:\n{folder}",
+ "project.repair.title": "Números dañados en el proyecto",
+ "project.repair.button": "Guardar una copia reparada…",
+ "project.repair.found": "Estos elementos contienen un número infinito o que no es un número: {list}.",
+ "project.repair.plan": "La copia se guarda sin ellos ni lo que les pertenece, con el historial de deshacer vacío. El archivo original no cambia.",
+ "project.repair.manual": "No se pueden reparar automáticamente: {list}.",
+ "project.repair.more": "y {count} más",
+ "project.repair.name": "{name} (reparado)",
+ "project.repair.done": "Copia reparada guardada como {name}. Se omitió: {list}.",
+ "project.repair.failed.title": "No se guardó la copia reparada",
+ "project.repair.failed.body": "No se escribió ninguna copia: {detail}. El archivo original no cambia.",
+ "project.repair.saved_file": "La copia se hace a partir del archivo guardado; los cambios sin guardar no están en ella.",
+ "project.repair.also": "Eliminado junto con ellos: {list}.",
+ "project.repair.checking": "Buscando números dañados…",
+ "project.repair.unchecked": "No se comprueban los números dentro de campos JSON o de texto ni los campos opcionales vacíos."
 }

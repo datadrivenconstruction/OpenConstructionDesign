@@ -52,5 +52,6 @@
  "ai.stage.family_types": "kontrollerar typerna",
  "ai.stage.family_connectors": "kontrollerar anslutningarna",
  "ai.stage.family_tests": "kör testerna",
- "ai.stage.family_limits": "provar gränserna"
+ "ai.stage.family_limits": "provar gränserna",
+ "job.title.repair": "Sparar en reparerad kopia"
 }

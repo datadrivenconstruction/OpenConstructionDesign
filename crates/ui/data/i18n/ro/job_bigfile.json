@@ -52,5 +52,6 @@
  "ai.stage.family_types": "se verifică tipurile",
  "ai.stage.family_connectors": "se verifică conectorii",
  "ai.stage.family_tests": "se rulează testele",
- "ai.stage.family_limits": "se încearcă limitele"
+ "ai.stage.family_limits": "se încearcă limitele",
+ "job.title.repair": "Se salvează o copie reparată"
 }

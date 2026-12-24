@@ -52,5 +52,6 @@
  "ai.stage.family_types": "tarkistetaan tyyppejä",
  "ai.stage.family_connectors": "tarkistetaan liittimiä",
  "ai.stage.family_tests": "ajetaan testejä",
- "ai.stage.family_limits": "kokeillaan rajoja"
+ "ai.stage.family_limits": "kokeillaan rajoja",
+ "job.title.repair": "Tallennetaan korjattua kopiota"
 }

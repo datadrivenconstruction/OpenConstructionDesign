@@ -52,5 +52,6 @@
  "ai.stage.family_types": "kontrollerer typerne",
  "ai.stage.family_connectors": "kontrollerer tilslutningerne",
  "ai.stage.family_tests": "kører testene",
- "ai.stage.family_limits": "prøver grænserne"
+ "ai.stage.family_limits": "prøver grænserne",
+ "job.title.repair": "Gemmer en repareret kopi"
 }

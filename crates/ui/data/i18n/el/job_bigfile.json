@@ -52,5 +52,6 @@
  "ai.stage.family_types": "έλεγχος των τύπων",
  "ai.stage.family_connectors": "έλεγχος των συνδέσμων",
  "ai.stage.family_tests": "εκτέλεση των δοκιμών",
- "ai.stage.family_limits": "δοκιμή των ορίων"
+ "ai.stage.family_limits": "δοκιμή των ορίων",
+ "job.title.repair": "Αποθήκευση επιδιορθωμένου αντιγράφου"
 }

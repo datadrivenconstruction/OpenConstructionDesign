@@ -52,5 +52,6 @@
  "ai.stage.family_types": "controllo dei tipi",
  "ai.stage.family_connectors": "controllo dei connettori",
  "ai.stage.family_tests": "esecuzione delle prove",
- "ai.stage.family_limits": "prova dei limiti"
+ "ai.stage.family_limits": "prova dei limiti",
+ "job.title.repair": "Salvataggio di una copia riparata"
 }

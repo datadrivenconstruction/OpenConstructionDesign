@@ -52,5 +52,6 @@
  "ai.stage.family_types": "正在检查类型",
  "ai.stage.family_connectors": "正在检查接口",
  "ai.stage.family_tests": "正在运行测试",
- "ai.stage.family_limits": "正在尝试极限值"
+ "ai.stage.family_limits": "正在尝试极限值",
+ "job.title.repair": "正在保存修复后的副本"
 }

@@ -44,5 +44,19 @@
  "project.orphans.title": "Ish nusxasi saqlab qolindi",
  "project.orphans.body": "Halokatdan keyin tahrirlarning ish nusxasini avtosaqlash nusxasiga aylantirib bo'lmadi, masalan, disk to'lib qolgani uchun. Hech narsa o'chirilmadi: nusxa “{folder}” papkasida. Bu loyiha fayli: uni boshqa joyga .ddc kengaytmasi bilan ko'chirib oching.",
  "project.orphans.stranded_title": "Ish nusxasining bir qismi chetga ko'chirildi",
- "project.orphans.stranded_body": "Ish nusxasining bir qismini to'liq ko'chirib bo'lmadi, shuning uchun bir qismi alohida saqlangan. Hech narsa o'chirilmadi. Asosiy .ddc fayl ish papkasida qoladi; bu fayllar unga tegishli va uning so'nggi o'zgarishlarini saqlaydi (ularni o'chirmang):\n{paths}\nSaqlangan ish nusxalari joylashgan papka:\n{folder}"
+ "project.orphans.stranded_body": "Ish nusxasining bir qismini to'liq ko'chirib bo'lmadi, shuning uchun bir qismi alohida saqlangan. Hech narsa o'chirilmadi. Asosiy .ddc fayl ish papkasida qoladi; bu fayllar unga tegishli va uning so'nggi o'zgarishlarini saqlaydi (ularni o'chirmang):\n{paths}\nSaqlangan ish nusxalari joylashgan papka:\n{folder}",
+ "project.repair.title": "Loyihada shikastlangan sonlar bor",
+ "project.repair.button": "Tuzatilgan nusxani saqlash…",
+ "project.repair.found": "Bu elementlarda cheksiz son yoki son bo‘lmagan qiymat bor: {list}.",
+ "project.repair.plan": "Nusxa ularsiz va ularga tegishli narsalarsiz, bo‘sh bekor qilish tarixi bilan saqlanadi. Asl fayl o‘zgarmaydi.",
+ "project.repair.manual": "Avtomatik tuzatib bo‘lmaydi: {list}.",
+ "project.repair.more": "va yana {count} ta",
+ "project.repair.name": "{name} (tuzatilgan)",
+ "project.repair.done": "Tuzatilgan nusxa {name} nomi bilan saqlandi. Chiqarib tashlandi: {list}.",
+ "project.repair.failed.title": "Tuzatilgan nusxa saqlanmadi",
+ "project.repair.failed.body": "Nusxa yozilmadi: {detail}. Asl fayl o‘zgarmaydi.",
+ "project.repair.saved_file": "Nusxa saqlangan fayldan tayyorlanadi; saqlanmagan o‘zgarishlar unda yo‘q.",
+ "project.repair.also": "Ular bilan birga olib tashlandi: {list}.",
+ "project.repair.checking": "Shikastlangan sonlar qidirilmoqda…",
+ "project.repair.unchecked": "JSON yoki matn maydonlaridagi sonlar va bo‘sh ixtiyoriy maydonlar tekshirilmaydi."
 }

@@ -52,5 +52,6 @@
  "ai.stage.family_types": "проверка типов",
  "ai.stage.family_connectors": "проверка соединителей",
  "ai.stage.family_tests": "выполнение тестов",
- "ai.stage.family_limits": "проба предельных значений"
+ "ai.stage.family_limits": "проба предельных значений",
+ "job.title.repair": "Сохранение исправленной копии"
 }
