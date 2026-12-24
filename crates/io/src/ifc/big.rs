@@ -83,6 +83,7 @@ fn why(ctl: &Progress, e: ImportError) -> ImportError {
 }
 
 fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    let before = ddc_model::source::file::stat_of(path).ok();
     ctl.phase("job.stage.read", 0.0, 0.45);
     let tmp = if is_zip_file(path)? {
         Some(unzip_to_temp(path)?)
@@ -124,6 +125,10 @@ fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
+    // edited while it was read: no hash, so the watcher sees the file as changed
+    if let Some(f) = pl.file.as_mut().filter(|f| Some(f.stamp.stat) != before) {
+        f.stamp.hash.clear();
+    }
     crate::ifc::laps::mark("hash");
     Ok(pl)
 }
@@ -163,11 +168,9 @@ pub fn commit_plan_ctl(
     if ctl.is_cancelled() {
         return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    let r = commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl));
-    if ctl.is_cancelled() {
-        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
-    }
-    r
+    // a stop that comes after the commit must not report an unchanged project
+    commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl))
+        .map_err(|e| why(ctl, e))
 }
 
 fn commit_policy_ctl(
@@ -231,11 +234,7 @@ pub(super) fn import_path_with(
     if ctl.is_cancelled() {
         return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    let r = commit_policy_ctl(model, &pl, policy, Some(ctl));
-    if ctl.is_cancelled() {
-        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
-    }
-    let rep = r?;
+    let rep = commit_policy_ctl(model, &pl, policy, Some(ctl)).map_err(|e| why(ctl, e))?;
     ctl.finish();
     Ok(rep)
 }

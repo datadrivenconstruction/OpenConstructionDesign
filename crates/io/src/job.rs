@@ -160,7 +160,11 @@ impl Progress {
 
     /// The same flag as a kernel cancel token (`ddc_geom::cancel::scope`).
     pub fn token(&self) -> ddc_geom::cancel::Token {
-        ddc_geom::cancel::Token::from_flag(self.cancel.clone())
+        let t = ddc_geom::cancel::Token::from_flag(self.cancel.clone());
+        match &self.also {
+            Some(a) => t.following(a.clone()),
+            None => t,
+        }
     }
 
     /// New stage `key` covering `[lo, hi]` of the whole job; counters, unit and detail restart.
