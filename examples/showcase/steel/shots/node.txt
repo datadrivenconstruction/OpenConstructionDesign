@@ -9,8 +9,8 @@ run view.gfx_quality
 run ui.clean_screen
 frames 8
 sky off
-cam 1.15,2.2,1.45 0,0,0.86 
-render reset preset=final sun=135/45 softness=3 ao_strength=1.4 ao_radius=0.5 focal=70 dof=2.5/2.8
+cam 1.35,2.6,1.55 0,0,0.88 
+render reset preset=final sun=135/45 softness=3 ao_strength=1.4 ao_radius=0.5 focal=70 dof=2.95/2.8
 frames 80
 shot node.png
 cam 0.0,3.0,0.92 0,0,0.92 

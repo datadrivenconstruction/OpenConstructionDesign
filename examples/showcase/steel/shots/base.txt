@@ -9,7 +9,7 @@ run view.gfx_quality
 run ui.clean_screen
 frames 8
 sky off
-cam 3.6,-4.4,4.6 0,0,1.55 
+cam 4.6,-5.6,5.0 0,0,1.35 
 render reset preset=final sun=200/55 softness=2 ao_strength=1.5 focal=75
 frames 80
 shot base.png

@@ -1,9 +1,10 @@
 -- Long-span steel hall: welded and bolted trusses on rolled columns, purlins, bracing, crane runway,
 -- sandwich cladding, glazed gable, and its joints. Geometry demonstration only, not a structural design.
 --   ddc run --new steel_hall.lua --out hall.ddc --allow-many --param scene=1
--- scene: 1 hall, 2 truss node on trestles, 3 column base with the foundation cut open
+-- scene: 1 hall, 2 truss node on trestles, 3 column base with the foundation cut open,
+--        4 the node laid flat for its drawing: ddc tool --batch drawing.json --project d.ddc --out drawing.ddc
 
-local scene   = param("scene", 3, {min = 1, max = 3})
+local scene   = param("scene", 3, {min = 1, max = 4})
 local span    = param("span", "36 m", {min = "18 m", max = "48 m"})
 local bay     = param("bay", "6 m", {min = "4 m", max = "9 m"})
 local bays    = param("bays", 10, {min = 3, max = 14})
@@ -89,17 +90,19 @@ local function isec(h, b, tw, tf, r)
   return p
 end
 -- hollow square / rectangle: outer radius 2t, inner t; one hairline seam on the bottom face
+-- facets per corner: two on the drawing sheet, so the corner lines are drawn
+local corner = scene == 4 and 2 or 5
 local function rhs(h, b, t)
   local p, ro, ri, s = {}, 2 * t, t, 0.0001
   local function ring(hh, bb, r, rev)
     local c = {{bb - r, -hh + r, -pi / 2}, {bb - r, hh - r, 0}, {-bb + r, hh - r, pi / 2}, {-bb + r, -hh + r, pi}}
     if not rev then
       p[#p + 1] = {s, -hh}
-      for i = 1, 4 do arcpts(p, c[i][1], c[i][2], r, c[i][3], c[i][3] + pi / 2, 5) end
+      for i = 1, 4 do arcpts(p, c[i][1], c[i][2], r, c[i][3], c[i][3] + pi / 2, corner) end
       p[#p + 1] = {-s, -hh}
     else
       p[#p + 1] = {-s, -hh}
-      for i = 4, 1, -1 do arcpts(p, c[i][1], c[i][2], r, c[i][3] + pi / 2, c[i][3], 5) end
+      for i = 4, 1, -1 do arcpts(p, c[i][1], c[i][2], r, c[i][3] + pi / 2, c[i][3], corner) end
       p[#p + 1] = {s, -hh}
     end
   end
@@ -699,7 +702,10 @@ local function sidewalls()
       local x = s * wall_x
       local out = X * s
       local z, i = 0.30, 0
-      bar("plinth", {{0, 0.2}, {0.2, 0.2}, {0.2, 0.3}, {0, 0.3}}, V(x, 0, 0), V(x, bay, 0), out, Z, CONC)
+      bar("plinth", {{0, 0}, {0.2, 0}, {0.2, 0.3}, {0, 0.3}}, V(x, 0.27, 0), V(x, bay - 0.27, 0), out, Z, CONC)
+      for _, y in ipairs{0, bay - 0.27} do -- the plinth steps out around the base plates
+        bar("plinth", {{0.16, 0}, {0.26, 0}, {0.26, 0.3}, {0.16, 0.3}}, V(x, y, 0), V(x, y + 0.27, 0), out, Z, CONC)
+      end
       while z < col_top - 0.01 do
         local h = math.min(1.0, col_top - z)
         if col_top - z - h < 0.2 then h = col_top - z end
@@ -830,6 +836,35 @@ local function floor_()
   end)
 end
 
+-- material waiting to be fixed: purlins and roof panels on timber bearers, walkway lines
+local function site_stock()
+  group("site stock", function()
+    local function box(name, x0, y0, z0, x1, y1, z1, mat)
+      prism(name, {V(x0, y0, z0), V(x1, y0, z0), V(x1, y1, z0), V(x0, y1, z0)}, Z * (z1 - z0), mat)
+    end
+    local x, y = -6.5, 9.0
+    for level = 0, 2 do
+      local z = 0.002 + level * 0.30
+      for _, dy in ipairs{0.8, 3.0, 5.2} do box("bearer", x - 0.1, y + dy, z, x + 1.5, y + dy + 0.12, z + 0.10, "timber #a9875f") end
+      for i = 0, 6 - level do
+        local cx = x + 0.05 + level * 0.09 + i * 0.19
+        bar("stacked purlin IPE 200", IPE200, V(cx, y, z + 0.20), V(cx, y + 6.0, z + 0.20), X, Z, PAINT)
+      end
+    end
+    local px, py = 7.6, 11.0
+    for _, dy in ipairs{0.5, 2.9, 5.3} do box("bearer", px, py + dy, 0.002, px + 1.0, py + dy + 0.12, 0.102, "timber #a9875f") end
+    for k = 0, 6 do
+      local z = 0.102 + k * 0.127
+      box("stacked panel skin", px, py, z, px + 1.0, py + 6.0, z + 0.006, SKIN)
+      box("stacked panel core", px + 0.004, py + 0.004, z + 0.006, px + 0.996, py + 5.996, z + 0.120, CORE)
+      box("stacked panel skin", px, py, z + 0.120, px + 1.0, py + 6.0, z + 0.126, SKIN)
+    end
+    for _, lx in ipairs{-12.6, -12.4, 12.4, 12.6} do
+      box("floor line", lx - 0.05, 0, 0.002, lx + 0.05, length - 0.5, 0.008, CRANE)
+    end
+  end)
+end
+
 -- office mezzanine along the left wall: beams with end plates on the columns
 local function mezzanine()
   group("mezzanine", function()
@@ -877,12 +912,8 @@ local function mezzanine()
   end)
 end
 
--- ------------------------------------------------------------------ scenes
-if scene == 1 then
-  frames(); crane(); purlins(); mezzanine(); roof(); sidewalls(); gable(); bracing(); floor_()
-elseif scene == 2 then
-  -- one bottom chord node of the truss, set on two trestles
-  group("truss node", function()
+-- one bottom chord node of the truss: chord stub, gusset, the three web members
+local function node_parts()
     local wp = V(0, 0, 0.62)
     bar("bottom chord SHS 160x8", BOT, wp - X * 1.05, wp + X * 1.05, Y, Z, PAINT)
     local dirs = {{unit(V(-0.80, 0, 0.60)), S_DIAG, 0.1143, 0.005}, {Z, S_POST, 0.0889, 0.004},
@@ -895,6 +926,20 @@ elseif scene == 2 then
       webs[#webs + 1] = {d, m[2]}
     end
     gusset(wp, X, Z, 0.080, webs, 2)
+end
+
+-- ------------------------------------------------------------------ scenes
+if scene == 1 then
+  frames(); crane(); purlins(); mezzanine(); site_stock(); roof(); sidewalls(); gable(); bracing(); floor_()
+elseif scene == 4 then
+  -- the same node laid flat for the workshop drawing: its plane becomes the plan
+  local flat = translate(V(0, 0, 0.5)) * rot_x(deg(-90))
+  for _, f in ipairs(collect(node_parts)) do part(f.name, transform(f.form, flat), f.material) end
+elseif scene == 2 then
+  -- one bottom chord node of the truss, set on two trestles
+  group("truss node", function()
+    node_parts()
+    local wp = V(0, 0, 0.62)
     for _, x in ipairs{-0.82, 0.82} do
       local top = wp.z - 0.080
       prism("trestle head", {V(x - 0.06, -0.20, top - 0.08), V(x + 0.06, -0.20, top - 0.08), V(x + 0.06, 0.20, top - 0.08),
