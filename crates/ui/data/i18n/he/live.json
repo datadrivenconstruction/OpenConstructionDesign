@@ -19,5 +19,11 @@
  "live.join.failed": "לא ניתן להצטרף: {why}",
  "live.join.no_address": "כתובת השרת לא נמצאה",
  "live.join.no_name": "הזן את שמך",
- "live.join.insecure": "ללא TLS: האסימון וכל עריכה עוברים ברשת ללא הצפנה. השתמש ב-wss://."
+ "live.join.insecure": "ללא TLS: האסימון וכל עריכה עוברים ברשת ללא הצפנה. השתמש ב-wss://.",
+ "live.join.other_project": "זה אינו אותו פרויקט כמו בהפעלה. דבר לא שונה.",
+ "live.join.other_state": "עותק הפרויקט הזה שונה מזה שבו התחילה ההפעלה. דבר לא שונה.",
+ "live.lost.conflict": "השינוי שלך ב־{items} לא נשמר: {user} שינה אותו קודם.",
+ "live.lost.undo": "לא בוטל: {items} שונה מאז.",
+ "live.lost.unshared": "לא שותף עם ההפעלה: {items}",
+ "live.lost.link": "החיבור להפעלה אבד. השינויים שלך נשארים בקובץ זה ואינם משותפים."
 }

@@ -19,5 +19,11 @@
  "live.join.failed": "Kunne ikke bli med: {why}",
  "live.join.no_address": "Fant ikke serveradressen",
  "live.join.no_name": "Skriv inn navnet ditt",
- "live.join.insecure": "Ingen TLS: token og hver endring går ukryptert over nettet. Bruk wss://."
+ "live.join.insecure": "Ingen TLS: token og hver endring går ukryptert over nettet. Bruk wss://.",
+ "live.join.other_project": "Dette er ikke samme prosjekt som i økten. Ingenting ble endret.",
+ "live.join.other_state": "Denne kopien av prosjektet avviker fra starten av økten. Ingenting ble endret.",
+ "live.lost.conflict": "Endringen din av {items} ble ikke beholdt: {user} endret det først.",
+ "live.lost.undo": "Ikke angret: {items} er endret siden.",
+ "live.lost.unshared": "Ikke delt med økten: {items}",
+ "live.lost.link": "Forbindelsen til økten er brutt. Endringene dine blir i denne filen og deles ikke."
 }

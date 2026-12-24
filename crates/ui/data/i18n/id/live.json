@@ -19,5 +19,11 @@
  "live.join.failed": "Tidak dapat bergabung: {why}",
  "live.join.no_address": "Alamat server tidak ditemukan",
  "live.join.no_name": "Masukkan nama Anda",
- "live.join.insecure": "Tanpa TLS: token dan setiap suntingan melewati jaringan tanpa enkripsi. Gunakan wss://."
+ "live.join.insecure": "Tanpa TLS: token dan setiap suntingan melewati jaringan tanpa enkripsi. Gunakan wss://.",
+ "live.join.other_project": "Ini bukan proyek yang sama dengan di sesi. Tidak ada yang diubah.",
+ "live.join.other_state": "Salinan proyek ini berbeda dari awal sesi. Tidak ada yang diubah.",
+ "live.lost.conflict": "Perubahan Anda pada {items} tidak disimpan: {user} mengubahnya lebih dulu.",
+ "live.lost.undo": "Tidak diurungkan: {items} sudah diubah sejak itu.",
+ "live.lost.unshared": "Tidak dibagikan ke sesi: {items}",
+ "live.lost.link": "Koneksi ke sesi terputus. Perubahan Anda tetap di berkas ini dan tidak dibagikan."
 }

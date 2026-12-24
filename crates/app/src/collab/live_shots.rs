@@ -72,10 +72,12 @@ fn live_shots() {
     let tokens = std::sync::Arc::new(BTreeMap::from([("t".to_string(), Role::Editor)]));
     let hub = std::sync::Arc::new(std::sync::Mutex::new(ddc_relay::Hub::default()));
     let url = format!("ws://{}", ddc_relay::ws::serve_ws("127.0.0.1:0", hub, tokens).unwrap());
+    // one project at both: a session refuses anything else
+    let project = Editor::new_in_memory().unwrap().model.to_bytes().unwrap();
     let mut apps: Vec<EditorApp> = [("Ana", 5), ("Ben", 1)]
         .iter()
         .map(|(u, slot)| {
-            let ed = Editor::new_in_memory().unwrap();
+            let ed = Editor::seeded(ddc_model::Model::from_bytes(&project).unwrap()).unwrap();
             let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
             crate::collab::live_win::fill_join(&mut app, &url, "t", u, *slot);
             crate::collab::live_win::press_join(&mut app).unwrap();

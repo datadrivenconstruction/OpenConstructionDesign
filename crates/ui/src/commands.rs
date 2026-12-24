@@ -285,6 +285,11 @@ impl Registry {
         }
         r
     }
+    /// Takes `id` out of the ribbon and the palette; its handler still runs.
+    pub fn remove(&mut self, id: &str) {
+        self.cmds.retain(|c| c.id != id);
+        self.by_id = self.cmds.iter().enumerate().rev().map(|(i, c)| (c.id.clone(), i)).collect();
+    }
     /// Command a click on `id` actually runs (follows `alias`).
     pub fn resolve<'a>(&'a self, id: &'a str) -> &'a str {
         match self.get(id).and_then(|c| c.alias.as_deref()) {

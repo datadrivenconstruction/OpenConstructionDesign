@@ -19,5 +19,11 @@
  "live.join.failed": "Pridruživanje nije uspjelo: {why}",
  "live.join.no_address": "Adresa poslužitelja nije pronađena",
  "live.join.no_name": "Unesite ime",
- "live.join.insecure": "Bez TLS-a: token i svaka izmjena idu mrežom nešifrirano. Koristite wss://."
+ "live.join.insecure": "Bez TLS-a: token i svaka izmjena idu mrežom nešifrirano. Koristite wss://.",
+ "live.join.other_project": "Ovo nije isti projekt kao u sesiji. Ništa nije promijenjeno.",
+ "live.join.other_state": "Ova kopija projekta razlikuje se od početne u sesiji. Ništa nije promijenjeno.",
+ "live.lost.conflict": "Vaša izmjena {items} nije zadržana: {user} ju je promijenio prije.",
+ "live.lost.undo": "Nije poništeno: {items} je u međuvremenu promijenjeno.",
+ "live.lost.unshared": "Nije podijeljeno sa sesijom: {items}",
+ "live.lost.link": "Veza sa sesijom je prekinuta. Vaše izmjene ostaju u ovoj datoteci i ne dijele se."
 }

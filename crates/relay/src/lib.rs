@@ -47,6 +47,11 @@ pub enum Up<E> {
         copy: String,
         #[serde(default)]
         tab: String,
+        /// The project and its state: a session takes only the same ones.
+        #[serde(default)]
+        project: String,
+        #[serde(default)]
+        state: String,
     },
     /// Leaving with nothing unsent; `local` is the newest edit this copy made.
     Done { local: u64 },
@@ -96,6 +101,8 @@ pub struct Hub {
     locks: HashMap<String, usize>,
     slots: slots::Slots,
     next_id: usize,
+    /// Project and starting state of the session, from the first editor who named them.
+    base: Option<(String, String)>,
 }
 
 fn line(d: &Down<Value>) -> String {
@@ -126,7 +133,7 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
         let _ = out.send(line(&Down::Denied { reason: reason.into() }));
     };
     let Some(first) = frames.next() else { return };
-    let Ok(Up::Hello { token, user, since, copy, tab }) = serde_json::from_str::<Up<Value>>(&first) else {
+    let Ok(Up::Hello { token, user, since, copy, tab, project, state }) = serde_json::from_str::<Up<Value>>(&first) else {
         return deny("hello expected");
     };
     let Some(&role) = tokens.get(&token) else {
@@ -134,6 +141,15 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
     };
     let id = {
         let mut h = hub.lock().unwrap();
+        match h.base.clone() {
+            Some((p, _)) if p != project => return deny("other-project"),
+            Some((_, s)) if since == 0 && s != state => return deny("other-state"),
+            Some(_) if since > h.log.len() as u64 => return deny("history-lost"),
+            Some(_) => {}
+            None if project.is_empty() => {}
+            None if !h.log.is_empty() || role != Role::Editor => return deny("no-session"),
+            None => h.base = Some((project, state)),
+        }
         let id = h.next_id;
         h.next_id += 1;
         let slot = if role == Role::Editor && !copy.is_empty() {

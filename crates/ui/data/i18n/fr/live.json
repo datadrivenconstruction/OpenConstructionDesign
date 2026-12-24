@@ -19,5 +19,11 @@
  "live.join.failed": "Impossible de rejoindre : {why}",
  "live.join.no_address": "Adresse du serveur introuvable",
  "live.join.no_name": "Saisissez votre nom",
- "live.join.insecure": "Sans TLS : le jeton et chaque modification circulent en clair. Utilisez wss://."
+ "live.join.insecure": "Sans TLS : le jeton et chaque modification circulent en clair. Utilisez wss://.",
+ "live.join.other_project": "Ce n’est pas le même projet que celui de la session. Rien n’a été modifié.",
+ "live.join.other_state": "Cette copie du projet diffère de celle du début de la session. Rien n’a été modifié.",
+ "live.lost.conflict": "Votre modification de {items} n’a pas été conservée : {user} l’a modifié avant vous.",
+ "live.lost.undo": "Non annulé : {items} a été modifié depuis.",
+ "live.lost.unshared": "Non partagé avec la session : {items}",
+ "live.lost.link": "La connexion à la session est perdue. Vos modifications restent dans ce fichier et ne sont pas partagées."
 }

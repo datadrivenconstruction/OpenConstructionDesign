@@ -19,5 +19,11 @@
  "live.join.failed": "Nem sikerült csatlakozni: {why}",
  "live.join.no_address": "A szerver címe nem található",
  "live.join.no_name": "Adja meg a nevét",
- "live.join.insecure": "TLS nélkül: a token és minden módosítás titkosítatlanul megy át a hálózaton. Használjon wss://-t."
+ "live.join.insecure": "TLS nélkül: a token és minden módosítás titkosítatlanul megy át a hálózaton. Használjon wss://-t.",
+ "live.join.other_project": "Ez nem ugyanaz a projekt, mint a munkamenetben. Semmi sem változott.",
+ "live.join.other_state": "A projekt e másolata eltér a munkamenet kiinduló állapotától. Semmi sem változott.",
+ "live.lost.conflict": "A(z) {items} módosítása nem maradt meg: {user} előbb módosította.",
+ "live.lost.undo": "Nincs visszavonva: {items} azóta megváltozott.",
+ "live.lost.unshared": "Nincs megosztva a munkamenettel: {items}",
+ "live.lost.link": "A kapcsolat a munkamenettel megszakadt. A módosításai ebben a fájlban maradnak, és nem osztódnak meg."
 }

@@ -19,5 +19,11 @@
  "live.join.failed": "无法加入：{why}",
  "live.join.no_address": "找不到服务器地址",
  "live.join.no_name": "请输入名字",
- "live.join.insecure": "未使用 TLS：令牌和每次编辑都以明文在网络上传输。请使用 wss://。"
+ "live.join.insecure": "未使用 TLS：令牌和每次编辑都以明文在网络上传输。请使用 wss://。",
+ "live.join.other_project": "这不是会话中的同一项目。未做任何更改。",
+ "live.join.other_state": "此项目副本与会话开始时的版本不同。未做任何更改。",
+ "live.lost.conflict": "您对 {items} 的更改未保留：{user} 先做了修改。",
+ "live.lost.undo": "未撤销：{items} 之后已被更改。",
+ "live.lost.unshared": "未与会话共享：{items}",
+ "live.lost.link": "与会话的连接已断开。您的更改保留在此文件中，不会共享。"
 }

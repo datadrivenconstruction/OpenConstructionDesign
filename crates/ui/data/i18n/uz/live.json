@@ -19,5 +19,11 @@
  "live.join.failed": "Qo‘shilib bo‘lmadi: {why}",
  "live.join.no_address": "Server manzili topilmadi",
  "live.join.no_name": "Ismingizni kiriting",
- "live.join.insecure": "TLS yo‘q: token va har bir tahrir tarmoqda shifrlanmagan holda o‘tadi. wss:// dan foydalaning."
+ "live.join.insecure": "TLS yo‘q: token va har bir tahrir tarmoqda shifrlanmagan holda o‘tadi. wss:// dan foydalaning.",
+ "live.join.other_project": "Bu seansdagi loyiha emas. Hech narsa o‘zgartirilmadi.",
+ "live.join.other_state": "Loyihaning bu nusxasi seans boshlangan nusxadan farq qiladi. Hech narsa o‘zgartirilmadi.",
+ "live.lost.conflict": "{items} bo‘yicha o‘zgarishingiz saqlanmadi: {user} avvalroq o‘zgartirdi.",
+ "live.lost.undo": "Bekor qilinmadi: {items} o‘shandan beri o‘zgargan.",
+ "live.lost.unshared": "Seansga ulashilmadi: {items}",
+ "live.lost.link": "Seans bilan aloqa uzildi. O‘zgarishlaringiz shu faylda qoladi va ulashilmaydi."
 }

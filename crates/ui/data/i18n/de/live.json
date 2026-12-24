@@ -19,5 +19,11 @@
  "live.join.failed": "Beitritt fehlgeschlagen: {why}",
  "live.join.no_address": "Serveradresse nicht gefunden",
  "live.join.no_name": "Namen eingeben",
- "live.join.insecure": "Ohne TLS: Token und alle Änderungen gehen unverschlüsselt über das Netz. Verwenden Sie wss://."
+ "live.join.insecure": "Ohne TLS: Token und alle Änderungen gehen unverschlüsselt über das Netz. Verwenden Sie wss://.",
+ "live.join.other_project": "Dies ist nicht dasselbe Projekt wie in der Sitzung. Nichts wurde geändert.",
+ "live.join.other_state": "Diese Projektkopie weicht vom Ausgangsstand der Sitzung ab. Nichts wurde geändert.",
+ "live.lost.conflict": "Ihre Änderung an {items} wurde nicht übernommen: {user} hat es zuerst geändert.",
+ "live.lost.undo": "Nicht rückgängig gemacht: {items} wurde seitdem geändert.",
+ "live.lost.unshared": "Nicht mit der Sitzung geteilt: {items}",
+ "live.lost.link": "Die Verbindung zur Sitzung ist unterbrochen. Ihre Änderungen bleiben in dieser Datei und werden nicht geteilt."
 }

@@ -19,5 +19,11 @@
  "live.join.failed": "Liitumine ebaõnnestus: {why}",
  "live.join.no_address": "Serveri aadressi ei leitud",
  "live.join.no_name": "Sisesta oma nimi",
- "live.join.insecure": "TLS puudub: luba ja iga muudatus liiguvad võrgus krüptimata. Kasuta wss://."
+ "live.join.insecure": "TLS puudub: luba ja iga muudatus liiguvad võrgus krüptimata. Kasuta wss://.",
+ "live.join.other_project": "See pole sama projekt mis seansis. Midagi ei muudetud.",
+ "live.join.other_state": "See projekti koopia erineb seansi algseisust. Midagi ei muudetud.",
+ "live.lost.conflict": "Teie muudatust ({items}) ei säilitatud: {user} muutis seda enne.",
+ "live.lost.undo": "Ei võetud tagasi: {items} on vahepeal muudetud.",
+ "live.lost.unshared": "Seansiga ei jagatud: {items}",
+ "live.lost.link": "Ühendus seansiga katkes. Teie muudatused jäävad sellesse faili ja neid ei jagata."
 }

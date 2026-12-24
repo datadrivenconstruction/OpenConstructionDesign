@@ -19,5 +19,11 @@
  "live.join.failed": "Hindi makasali: {why}",
  "live.join.no_address": "Hindi nahanap ang address ng server",
  "live.join.no_name": "Ilagay ang pangalan mo",
- "live.join.insecure": "Walang TLS: dumadaan sa network nang hindi naka-encrypt ang token at bawat edit. Gamitin ang wss://."
+ "live.join.insecure": "Walang TLS: dumadaan sa network nang hindi naka-encrypt ang token at bawat edit. Gamitin ang wss://.",
+ "live.join.other_project": "Hindi ito ang proyektong nasa sesyon. Walang binago.",
+ "live.join.other_state": "Iba ang kopyang ito sa pinagsimulan ng sesyon. Walang binago.",
+ "live.lost.conflict": "Hindi itinago ang pagbabago mo sa {items}: nauna si {user}.",
+ "live.lost.undo": "Hindi na-undo: nabago na ang {items}.",
+ "live.lost.unshared": "Hindi naibahagi sa sesyon: {items}",
+ "live.lost.link": "Naputol ang koneksiyon sa sesyon. Mananatili sa file na ito ang mga pagbabago mo at hindi ibabahagi."
 }

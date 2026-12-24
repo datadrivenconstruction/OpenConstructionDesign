@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use ddc_model::live::{Peer, Role};
+use ddc_model::live::{Identity, Lost, Peer, Role};
 use ddc_ops::Envelope;
 
 use crate::editor::Editor;
@@ -46,6 +46,35 @@ impl Live {
         Ok(Live { peer: Peer::connect(addr, token, user, since)?, user: user.into() })
     }
 
+    /// Joins with the open project: only the same project in the same state is let in, and every
+    /// edit of the editor travels. Nothing is written when refused.
+    pub fn join_project(url: &str, token: &str, user: &str, ed: &mut Editor, since: u64) -> Result<Live, String> {
+        let mut id: Identity = ed.model.live_identity().map_err(|e| e.to_string())?;
+        let path = ed.project.path().map(|p| p.display().to_string()).unwrap_or_default();
+        id.copy = format!("{user}|{path}");
+        let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH);
+        id.tab = now.map_or(0, |d| d.as_nanos()).to_string();
+        let mut peer = Peer::connect_for(url, token, user, since, &id)?;
+        peer.send_own(&mut ed.model, &[]);
+        ed.shared_undo = Some(0);
+        Ok(Live { peer, user: user.into() })
+    }
+
+    /// What did not get into the shared model since the last call.
+    pub fn take_lost(&mut self) -> Vec<Lost> {
+        self.peer.take_lost()
+    }
+
+    pub fn lost_link(&self) -> bool {
+        self.peer.lost_link()
+    }
+
+    /// Stops noting edits and gives the editor its own undo back.
+    pub fn end(ed: &mut Editor) {
+        ed.shared_undo = None;
+        let _ = ed.model.live_unwatch();
+    }
+
     pub fn role(&self) -> Role {
         self.peer.role
     }
@@ -61,7 +90,14 @@ impl Live {
 
     /// Own edit: in the model and on screen now, ordered by the relay later.
     pub fn edit(&mut self, ed: &mut Editor, env: &Envelope, claims: &[&str]) -> Result<u64, String> {
-        let local = self.peer.edit(&mut ed.model, env, claims)?;
+        let local = if self.peer.shares_edits() {
+            self.peer.send_own(&mut ed.model, &[]);
+            ed.model.apply_envelope(env).map_err(|e| e.to_string())?;
+            self.peer.send_own(&mut ed.model, claims);
+            0
+        } else {
+            self.peer.edit(&mut ed.model, env, claims)?
+        };
         ed.reload().map_err(|e| e.to_string())?;
         Ok(local)
     }
@@ -69,6 +105,16 @@ impl Live {
     /// Takes in what arrived, waiting up to `wait` until seq `until` is applied; reloads the
     /// editor when the model changed. Returns seqs the model refused (alike on every peer).
     pub fn tick(&mut self, ed: &mut Editor, until: u64, wait: Duration) -> Result<Vec<u64>, String> {
+        // an edit half done is not sent, and nothing is put under it
+        if !ed.model.sql().is_autocommit() || crate::ai::apply_job::away() {
+            return Ok(vec![]);
+        }
+        if let Some(n) = ed.shared_undo.as_mut().map(std::mem::take) {
+            for _ in 0..n {
+                self.peer.send_own(&mut ed.model, &[]);
+                self.peer.undo_rows(&ed.model)?;
+            }
+        }
         let head = ed.model.change_head();
         let refused = self.peer.pump(&mut ed.model, until, wait);
         if let Some(why) = self.peer.denied() {
@@ -77,13 +123,24 @@ impl Live {
         if ed.model.change_head() != head {
             ed.reload().map_err(|e| e.to_string())?;
         }
-        Ok(refused)
+        match self.peer.broken() {
+            Some(why) => Err(why.to_string()),
+            None => Ok(refused),
+        }
     }
 
     /// Takes back this person's newest edit in the session; it leaves the model when the relay
     /// orders the undo (next `tick`), with everyone's later edits re-applied over it.
-    pub fn undo(&mut self) -> Result<bool, String> {
+    pub fn undo(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        if self.peer.shares_edits() {
+            self.peer.send_own(&mut ed.model, &[]);
+            return self.peer.undo_rows(&ed.model);
+        }
         Ok(self.peer.undo_mine()?.is_some())
+    }
+
+    pub fn broken(&self) -> bool {
+        self.peer.broken().is_some()
     }
 
     /// Colour slot shown to the others (sent with the next presence); none: from the name.

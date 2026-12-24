@@ -44,6 +44,10 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("mgr.design_options", options_win::open);
     a.register_command("file.versions", versions_win::start);
     a.register_command("data.live_join", live_win::open_join);
+    // out of sight until it is safe to use; `DDC_LIVE_SESSION` shows it
+    if !cfg!(test) && std::env::var_os("DDC_LIVE_SESSION").is_none() {
+        a.sh.reg.remove("data.live_join");
+    }
 }
 
 /// What a collab window shows right now (read-only view for e2e runs).

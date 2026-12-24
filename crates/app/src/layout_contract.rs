@@ -8563,8 +8563,9 @@ fn live_window(lang: Lang) {
     let tokens = std::collections::BTreeMap::from([("t".to_string(), Role::Editor)]);
     let relay = Relay::start("127.0.0.1:0", tokens).unwrap();
     let mut app = app_in(lang);
+    let id = app.ed.model.live_identity().unwrap();
     crate::collab::live_win::join(&mut app, relay.addr, "t", "me", 0).unwrap();
-    let mut other = Peer::connect(relay.addr, "t", "Maximiliane Oberhausen-Waldkirchner", 0).unwrap();
+    let mut other = Peer::connect_for(&format!("tcp://{}", relay.addr), "t", "Maximiliane Oberhausen-Waldkirchner", 0, &id).unwrap();
     let mut scratch = ddc_model::Model::open(":memory:").unwrap();
     other.presence([1.0, 2.0, 0.0], vec!["wall:12".into(), "wall:14".into()]).unwrap();
     let mut env = ddc_ops::Envelope::new(ddc_ops::Actor::User, "claim");
@@ -8634,8 +8635,9 @@ fn live_presence_goes_out_and_held_walls_are_outlined() {
     let spec = ddc_model::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: app.ed.level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
     let wall = app.ed.model.add_wall(&spec).unwrap();
     app.ed.reload().unwrap();
+    let id = app.ed.model.live_identity().unwrap();
     crate::collab::live_win::join(&mut app, relay.addr, "t", "ana", 0).unwrap();
-    let mut ben = Peer::connect(relay.addr, "t", "ben", 0).unwrap();
+    let mut ben = Peer::connect_for(&format!("tcp://{}", relay.addr), "t", "ben", 0, &id).unwrap();
     let mut scratch = ddc_model::Model::open(":memory:").unwrap();
     let key = format!("wall:{wall}");
     let mut env = ddc_ops::Envelope::new(ddc_ops::Actor::User, "claim");

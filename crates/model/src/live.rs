@@ -30,6 +30,10 @@ use std::time::Duration;
 
 use ddc_ops::Envelope;
 pub use ddc_relay::{Role, Tokens};
+pub use sync::{Identity, Lost, WireDelta};
+
+#[path = "live_sync.rs"]
+mod sync;
 
 use crate::Model;
 
@@ -39,6 +43,8 @@ use crate::Model;
 pub enum LiveEdit {
     /// Global seq of the edit to take back; peers ignore it unless the sender made that edit.
     Undo { undo: u64 },
+    /// Rows the author's editor changed, on the state after seq `rows_base`.
+    Rows { rows_base: u64, delta: sync::WireDelta },
     Env(Envelope),
 }
 
@@ -96,6 +102,11 @@ pub struct Peer {
     base: u64,
     /// Own entries an undo was already sent for.
     undo_sent: Vec<u64>,
+    /// The relay has let this peer in.
+    welcomed: bool,
+    /// The connection ended.
+    lost_link: bool,
+    sync: sync::Sync,
 }
 
 impl Peer {
@@ -107,8 +118,27 @@ impl Peer {
     /// `ws://` / `wss://` (TLS) URL of a relay, or `tcp://host:port`. Check
     /// [`crate::live_wire::insecure`] first: the token travels in the first frame.
     pub fn connect_url(url: &str, token: &str, user: &str, since: u64) -> Result<Peer, String> {
+        Peer::open(url, token, user, since, None)
+    }
+
+    /// [`Peer::connect_url`] for a project: the relay lets in only the same project in the same
+    /// state, and ordinary edits travel ([`Peer::send_own`]).
+    pub fn connect_for(url: &str, token: &str, user: &str, since: u64, id: &Identity) -> Result<Peer, String> {
+        Peer::open(url, token, user, since, Some(id))
+    }
+
+    fn open(url: &str, token: &str, user: &str, since: u64, id: Option<&Identity>) -> Result<Peer, String> {
         let (mut out, lines) = crate::live_wire::open(url)?;
-        let hello = Up::Hello { token: token.into(), user: user.into(), since, copy: String::new(), tab: String::new() };
+        let i = id.cloned().unwrap_or_default();
+        let hello = Up::Hello {
+            token: token.into(),
+            user: user.into(),
+            since,
+            copy: i.copy,
+            tab: i.tab,
+            project: i.project,
+            state: i.state,
+        };
         write_up(&mut out, &hello)?;
         let mut peer = Peer {
             out,
@@ -127,14 +157,19 @@ impl Peer {
             log: Vec::new(),
             base: since,
             undo_sent: Vec::new(),
+            welcomed: false,
+            lost_link: false,
+            sync: sync::Sync { on: id.is_some(), ..Default::default() },
         };
         // the browser cannot block: its welcome (or denial) arrives with a later pump
         if cfg!(target_arch = "wasm32") {
             return Ok(peer);
         }
         match peer.next(Some(Duration::from_secs(10))) {
-            Some(Down::Welcome { role, .. }) => {
+            Some(Down::Welcome { role, slot, .. }) => {
                 peer.role = role;
+                peer.sync.slot = slot;
+                peer.welcomed = true;
                 Ok(peer)
             }
             Some(Down::Denied { reason }) => Err(reason),
@@ -153,7 +188,13 @@ impl Peer {
             #[cfg(not(target_arch = "wasm32"))]
             let line = match wait {
                 Some(w) => self.rx.recv_timeout(w).ok()?,
-                None => self.rx.try_recv().ok()?,
+                None => match self.rx.try_recv() {
+                    Ok(l) => l,
+                    Err(e) => {
+                        self.lost_link |= e == std::sync::mpsc::TryRecvError::Disconnected;
+                        return None;
+                    }
+                },
             };
             #[cfg(target_arch = "wasm32")]
             let line = {
@@ -164,6 +205,11 @@ impl Peer {
                 return Some(d);
             }
         }
+    }
+
+    /// Whether the connection ended.
+    pub fn lost_link(&self) -> bool {
+        self.lost_link
     }
 
     /// Sends an edit; it reaches the model only through [`Peer::pump`], in global order.
@@ -213,6 +259,8 @@ impl Peer {
         let ok = match &edit {
             LiveEdit::Env(env) => model.apply_envelope(env).is_ok(),
             LiveEdit::Undo { undo } => self.take_back(model, &user, *undo),
+            // only a session with an identity takes rows
+            LiveEdit::Rows { .. } => false,
         };
         let on = ok && matches!(edit, LiveEdit::Env(_));
         self.log.push(Entry { user, edit, on, undone: false });
@@ -245,7 +293,7 @@ impl Peer {
 
     /// Own edits not yet ordered by the relay.
     pub fn pending(&self) -> usize {
-        self.pending.len()
+        self.pending.len() + self.pending_rows()
     }
 
     fn rewind(&mut self, model: &mut Model) {
@@ -276,9 +324,18 @@ impl Peer {
     /// Returns the seqs whose envelope the model refused (identically on every peer).
     pub fn pump(&mut self, model: &mut Model, until: u64, wait: Duration) -> Vec<u64> {
         let mut rejected = Vec::new();
+        self.send_own(model, &[]);
         loop {
             let Some(d) = self.next((self.applied < until).then_some(wait)) else { return rejected };
             match d {
+                Down::Seq { seq, user, local, env } if seq == self.applied + 1 && self.sync.on => {
+                    self.send_own(model, &[]);
+                    if !self.ordered(model, seq, &user, local, &env) {
+                        rejected.push(seq);
+                    }
+                    self.log.push(Entry { user, edit: env, on: false, undone: false });
+                    self.applied = seq;
+                }
                 Down::Seq { seq, user, local, env } if seq == self.applied + 1 => {
                     // the ordered edit goes under the own pending ones, which then rebase on it
                     self.rewind(model);
@@ -294,6 +351,7 @@ impl Peer {
                 }
                 Down::Seq { .. } => {}
                 Down::Refused { local, reason } => {
+                    self.refused_own(model, local, &reason);
                     if self.pending.iter().any(|p| p.0 == local) {
                         self.rewind(model);
                         self.pending.retain(|p| p.0 != local);
@@ -312,7 +370,12 @@ impl Peer {
                 Down::Left { user } => {
                     self.presence.remove(&user);
                 }
-                Down::Welcome { role, .. } => self.role = role,
+                Down::Welcome { role, slot, .. } => {
+                    self.role = role;
+                    self.sync.slot = slot;
+                    self.welcomed = true;
+                    self.send_own(model, &[]);
+                }
                 Down::Denied { reason } => self.denied = Some(reason),
             }
         }
@@ -327,3 +390,7 @@ fn write_up(s: &mut crate::live_wire::Out, up: &Up) -> Result<(), String> {
 #[cfg(test)]
 #[path = "live_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "live_sync_tests.rs"]
+mod sync_tests;

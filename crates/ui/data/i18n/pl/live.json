@@ -19,5 +19,11 @@
  "live.join.failed": "Nie udało się dołączyć: {why}",
  "live.join.no_address": "Nie znaleziono adresu serwera",
  "live.join.no_name": "Wpisz imię",
- "live.join.insecure": "Bez TLS: token i każda zmiana idą przez sieć niezaszyfrowane. Użyj wss://."
+ "live.join.insecure": "Bez TLS: token i każda zmiana idą przez sieć niezaszyfrowane. Użyj wss://.",
+ "live.join.other_project": "To nie jest ten sam projekt co w sesji. Nic nie zmieniono.",
+ "live.join.other_state": "Ta kopia projektu różni się od początkowej w sesji. Nic nie zmieniono.",
+ "live.lost.conflict": "Zmiana {items} nie została zachowana: {user} zmienił to wcześniej.",
+ "live.lost.undo": "Nie cofnięto: {items} zmieniono w międzyczasie.",
+ "live.lost.unshared": "Nie udostępniono w sesji: {items}",
+ "live.lost.link": "Utracono połączenie z sesją. Zmiany zostają w tym pliku i nie są udostępniane."
 }

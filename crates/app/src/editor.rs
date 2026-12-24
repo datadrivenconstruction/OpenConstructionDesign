@@ -365,6 +365,8 @@ pub struct Editor {
     pub(crate) loose_rails: crate::status::Kept,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
+    /// Some in a live session: Undo asks the session to take back an own edit; the count waits.
+    pub(crate) shared_undo: Option<u32>,
     /// The reference drawings that go on sheets and in print.
     pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
@@ -616,6 +618,7 @@ impl Editor {
             room_watch: Default::default(),
             loose_rails: Default::default(),
             undo_kept: vec![],
+            shared_undo: None,
             underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
@@ -1857,6 +1860,10 @@ impl Editor {
             self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
             return;
         }
+        if let Some(n) = self.shared_undo.as_mut() {
+            *n += 1;
+            return;
+        }
         self.undo_kept.clear();
         self.grip.last = None;
         // an undone nudge must not be merged into by the next arrow press
@@ -1963,6 +1970,11 @@ impl Editor {
     pub fn redo(&mut self) {
         if crate::ai::apply_job::away() {
             self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
+            return;
+        }
+        // the own undo stack does not know the others' edits
+        if self.shared_undo.is_some() {
+            self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.nothing_redo", &[]));
             return;
         }
         self.grip.last = None;

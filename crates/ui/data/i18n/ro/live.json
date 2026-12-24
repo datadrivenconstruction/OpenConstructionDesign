@@ -19,5 +19,11 @@
  "live.join.failed": "Nu s-a putut alătura: {why}",
  "live.join.no_address": "Adresa serverului nu a fost găsită",
  "live.join.no_name": "Introduceți numele",
- "live.join.insecure": "Fără TLS: tokenul și fiecare modificare trec necriptate prin rețea. Folosiți wss://."
+ "live.join.insecure": "Fără TLS: tokenul și fiecare modificare trec necriptate prin rețea. Folosiți wss://.",
+ "live.join.other_project": "Nu este același proiect ca în sesiune. Nu s-a modificat nimic.",
+ "live.join.other_state": "Această copie a proiectului diferă de cea de la începutul sesiunii. Nu s-a modificat nimic.",
+ "live.lost.conflict": "Modificarea dvs. la {items} nu a fost păstrată: {user} a modificat primul.",
+ "live.lost.undo": "Neanulat: {items} a fost modificat între timp.",
+ "live.lost.unshared": "Nepartajat cu sesiunea: {items}",
+ "live.lost.link": "Conexiunea cu sesiunea s-a pierdut. Modificările rămân în acest fișier și nu sunt partajate."
 }

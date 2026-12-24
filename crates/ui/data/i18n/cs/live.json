@@ -19,5 +19,11 @@
  "live.join.failed": "Připojení se nezdařilo: {why}",
  "live.join.no_address": "Adresa serveru nebyla nalezena",
  "live.join.no_name": "Zadejte jméno",
- "live.join.insecure": "Bez TLS: token i každá úprava jdou sítí nešifrovaně. Použijte wss://."
+ "live.join.insecure": "Bez TLS: token i každá úprava jdou sítí nešifrovaně. Použijte wss://.",
+ "live.join.other_project": "Toto není stejný projekt jako v relaci. Nic se nezměnilo.",
+ "live.join.other_state": "Tato kopie projektu se liší od té, se kterou relace začala. Nic se nezměnilo.",
+ "live.lost.conflict": "Vaše změna {items} nebyla zachována: {user} ji změnil dříve.",
+ "live.lost.undo": "Nevráceno: {items} se mezitím změnilo.",
+ "live.lost.unshared": "Nesdíleno s relací: {items}",
+ "live.lost.link": "Spojení s relací bylo ztraceno. Vaše změny zůstávají v tomto souboru a nesdílejí se."
 }

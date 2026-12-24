@@ -19,5 +19,11 @@
  "live.join.failed": "Impossibile partecipare: {why}",
  "live.join.no_address": "Indirizzo del server non trovato",
  "live.join.no_name": "Inserisci il tuo nome",
- "live.join.insecure": "Senza TLS: il token e ogni modifica viaggiano in chiaro. Usa wss://."
+ "live.join.insecure": "Senza TLS: il token e ogni modifica viaggiano in chiaro. Usa wss://.",
+ "live.join.other_project": "Non è lo stesso progetto della sessione. Nulla è stato modificato.",
+ "live.join.other_state": "Questa copia del progetto differisce da quella iniziale della sessione. Nulla è stato modificato.",
+ "live.lost.conflict": "La modifica a {items} non è stata mantenuta: {user} lo ha modificato prima.",
+ "live.lost.undo": "Non annullato: {items} è stato modificato nel frattempo.",
+ "live.lost.unshared": "Non condiviso con la sessione: {items}",
+ "live.lost.link": "La connessione alla sessione è persa. Le modifiche restano in questo file e non vengono condivise."
 }

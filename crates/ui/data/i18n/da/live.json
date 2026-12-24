@@ -19,5 +19,11 @@
  "live.join.failed": "Kunne ikke deltage: {why}",
  "live.join.no_address": "Serveradressen blev ikke fundet",
  "live.join.no_name": "Indtast dit navn",
- "live.join.insecure": "Ingen TLS: token og hver ændring sendes ukrypteret over nettet. Brug wss://."
+ "live.join.insecure": "Ingen TLS: token og hver ændring sendes ukrypteret over nettet. Brug wss://.",
+ "live.join.other_project": "Dette er ikke samme projekt som i sessionen. Intet blev ændret.",
+ "live.join.other_state": "Denne kopi af projektet afviger fra den, sessionen startede med. Intet blev ændret.",
+ "live.lost.conflict": "Din ændring af {items} blev ikke beholdt: {user} ændrede det først.",
+ "live.lost.undo": "Ikke fortrudt: {items} er ændret siden.",
+ "live.lost.unshared": "Ikke delt med sessionen: {items}",
+ "live.lost.link": "Forbindelsen til sessionen er afbrudt. Dine ændringer bliver i denne fil og deles ikke."
 }

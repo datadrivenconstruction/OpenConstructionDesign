@@ -19,5 +19,11 @@
  "live.join.failed": "Katılınamadı: {why}",
  "live.join.no_address": "Sunucu adresi bulunamadı",
  "live.join.no_name": "Adınızı girin",
- "live.join.insecure": "TLS yok: belirteç ve her düzenleme ağda şifresiz gider. wss:// kullanın."
+ "live.join.insecure": "TLS yok: belirteç ve her düzenleme ağda şifresiz gider. wss:// kullanın.",
+ "live.join.other_project": "Bu, oturumdaki projeyle aynı değil. Hiçbir şey değiştirilmedi.",
+ "live.join.other_state": "Projenin bu kopyası oturumun başladığı kopyadan farklı. Hiçbir şey değiştirilmedi.",
+ "live.lost.conflict": "{items} üzerindeki değişikliğiniz korunmadı: {user} önce değiştirdi.",
+ "live.lost.undo": "Geri alınmadı: {items} o zamandan beri değişti.",
+ "live.lost.unshared": "Oturumla paylaşılmadı: {items}",
+ "live.lost.link": "Oturum bağlantısı koptu. Değişiklikleriniz bu dosyada kalır ve paylaşılmaz."
 }

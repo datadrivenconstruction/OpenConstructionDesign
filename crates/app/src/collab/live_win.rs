@@ -14,6 +14,9 @@ use web_time::Instant;
 
 use ddc_geom::v2;
 
+use ddc_model::live::Lost;
+use ddc_ui::notify::Level;
+
 use super::live::{Live, Person};
 use crate::shell::EditorApp;
 
@@ -29,6 +32,8 @@ pub struct LiveState {
     pub(crate) live: Option<Live>,
     open: bool,
     error: Option<String>,
+    /// The lost connection was already reported.
+    cut: bool,
     join: JoinForm,
     /// Last presence sent: when, cursor, selection.
     sent: Option<(Instant, [f64; 3], Vec<String>)>,
@@ -75,7 +80,9 @@ pub fn press_join(a: &mut EditorApp) -> Result<(), String> {
     if user.is_empty() {
         return Err(crate::tr("live.join.no_name", &[]));
     }
-    let live = Live::join_url(&url, &token, &user, 0)?;
+    leave(a);
+    a.collab.live.join = JoinForm { open: true, addr: url.clone(), token: token.clone(), user: user.clone(), slot, error: None };
+    let live = Live::join_project(&url, &token, &user, &mut a.ed, 0).map_err(|e| reason(&e))?;
     let st = &mut a.collab.live;
     st.live = Some(live);
     st.open = true;
@@ -88,9 +95,32 @@ pub fn press_join(a: &mut EditorApp) -> Result<(), String> {
     Ok(())
 }
 
+/// The words for the relay's reason.
+fn reason(why: &str) -> String {
+    match why {
+        "other-project" => crate::tr("live.join.other_project", &[]),
+        "other-state" | "no-session" | "history-lost" => crate::tr("live.join.other_state", &[]),
+        other => other.to_string(),
+    }
+}
+
+fn lost_text(l: &Lost) -> String {
+    let list = |v: &[String]| v.join(", ");
+    match l {
+        Lost::Conflict { by, items } => {
+            crate::tr("live.lost.conflict", &[("user", by.as_str()), ("items", list(items).as_str())])
+        }
+        Lost::Undo { items } => crate::tr("live.lost.undo", &[("items", list(items).as_str())]),
+        Lost::NotShared { items, why } => {
+            let s = crate::tr("live.lost.unshared", &[("items", list(items).as_str())]);
+            if why.is_empty() { s } else { format!("{s} ({why})") }
+        }
+    }
+}
+
 /// Joins a session; the panel opens.
 pub fn join(a: &mut EditorApp, addr: SocketAddr, token: &str, user: &str, since: u64) -> Result<(), String> {
-    let live = Live::join(addr, token, user, since)?;
+    let live = Live::join_project(&format!("tcp://{addr}"), token, user, &mut a.ed, since).map_err(|e| reason(&e))?;
     let st = &mut a.collab.live;
     st.live = Some(live);
     st.open = true;
@@ -105,6 +135,9 @@ pub fn session(a: &mut EditorApp) -> Option<&mut Live> {
 
 /// Leaves the session; the model keeps everything applied so far.
 pub fn leave(a: &mut EditorApp) {
+    if a.collab.live.live.is_some() {
+        Live::end(&mut a.ed);
+    }
     a.collab.live = LiveState::default();
 }
 
@@ -121,11 +154,27 @@ pub fn frame(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
         // a refused token ends the session: back to the join form with the reason
         if live.denied() {
             st.live = None;
+            Live::end(&mut a.ed);
             st.join.open = true;
-            st.join.error = Some(e);
+            st.join.error = Some(reason(&e));
+            return;
+        }
+        if live.broken() {
+            st.live = None;
+            Live::end(&mut a.ed);
+            a.sh.toasts.push(Level::Warning, crate::tr("live.lost.link", &[]), None);
             return;
         }
         st.error = Some(e);
+    }
+    for l in live.take_lost() {
+        let text = lost_text(&l);
+        st.error = Some(text.clone());
+        a.sh.toasts.push(Level::Warning, text, None);
+    }
+    if live.lost_link() && !st.cut {
+        st.cut = true;
+        a.sh.toasts.push(Level::Warning, crate::tr("live.lost.link", &[]), None);
     }
     if let Err(e) = send_presence(&mut st.sent, live, a) {
         st.error = Some(e);
@@ -171,7 +220,7 @@ pub fn frame(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
         });
     st.open = open;
     if undo {
-        if let Err(e) = live.undo() {
+        if let Err(e) = live.undo(&mut a.ed) {
             st.error = Some(e);
         }
     }

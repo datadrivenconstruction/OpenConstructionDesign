@@ -19,5 +19,11 @@
  "live.join.failed": "Could not join: {why}",
  "live.join.no_address": "The server address was not found",
  "live.join.no_name": "Enter your name",
- "live.join.insecure": "No TLS: the token and every edit cross the network unencrypted. Use wss://."
+ "live.join.insecure": "No TLS: the token and every edit cross the network unencrypted. Use wss://.",
+ "live.join.other_project": "This is not the same project as in the session. Nothing was changed.",
+ "live.join.other_state": "This copy of the project differs from the one the session started with. Nothing was changed.",
+ "live.lost.conflict": "Your change to {items} was not kept: {user} changed it first.",
+ "live.lost.undo": "Not undone: {items} was changed since.",
+ "live.lost.unshared": "Not shared with the session: {items}",
+ "live.lost.link": "The connection to the session was lost. Your changes stay in this file and are not shared."
 }

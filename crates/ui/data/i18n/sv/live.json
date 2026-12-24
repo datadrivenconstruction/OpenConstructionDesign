@@ -19,5 +19,11 @@
  "live.join.failed": "Kunde inte gå med: {why}",
  "live.join.no_address": "Serveradressen hittades inte",
  "live.join.no_name": "Ange ditt namn",
- "live.join.insecure": "Ingen TLS: token och varje ändring går okrypterat över nätet. Använd wss://."
+ "live.join.insecure": "Ingen TLS: token och varje ändring går okrypterat över nätet. Använd wss://.",
+ "live.join.other_project": "Det här är inte samma projekt som i sessionen. Inget ändrades.",
+ "live.join.other_state": "Den här kopian av projektet skiljer sig från sessionens start. Inget ändrades.",
+ "live.lost.conflict": "Din ändring av {items} behölls inte: {user} ändrade det först.",
+ "live.lost.undo": "Inte ångrat: {items} har ändrats sedan dess.",
+ "live.lost.unshared": "Inte delat med sessionen: {items}",
+ "live.lost.link": "Anslutningen till sessionen bröts. Dina ändringar finns kvar i den här filen och delas inte."
 }

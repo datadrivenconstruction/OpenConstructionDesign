@@ -19,5 +19,11 @@
  "live.join.failed": "Liittyminen epäonnistui: {why}",
  "live.join.no_address": "Palvelimen osoitetta ei löytynyt",
  "live.join.no_name": "Anna nimesi",
- "live.join.insecure": "Ei TLS:ää: tunnus ja jokainen muokkaus kulkevat verkossa salaamattomina. Käytä wss://."
+ "live.join.insecure": "Ei TLS:ää: tunnus ja jokainen muokkaus kulkevat verkossa salaamattomina. Käytä wss://.",
+ "live.join.other_project": "Tämä ei ole sama projekti kuin istunnossa. Mitään ei muutettu.",
+ "live.join.other_state": "Tämä projektin kopio poikkeaa istunnon lähtötilasta. Mitään ei muutettu.",
+ "live.lost.conflict": "Muutostasi ({items}) ei säilytetty: {user} muutti sitä ensin.",
+ "live.lost.undo": "Ei kumottu: {items} on muuttunut sen jälkeen.",
+ "live.lost.unshared": "Ei jaettu istuntoon: {items}",
+ "live.lost.link": "Yhteys istuntoon katkesi. Muutoksesi jäävät tähän tiedostoon eikä niitä jaeta."
 }

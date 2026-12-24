@@ -351,6 +351,16 @@ impl Model {
         self.watch(slot)
     }
 
+    /// Makes the tables a session makes on first use: before two models are compared.
+    pub(crate) fn live_prepare(&mut self) -> Result<(), Error> {
+        prepare(&self.db)
+    }
+
+    /// Whether changed rows are noted: false after the model was opened anew.
+    pub fn live_watching(&self) -> bool {
+        watching(&self.db).unwrap_or(false)
+    }
+
     fn watch(&mut self, slot: Option<u16>) -> Result<(), Error> {
         self.db.execute_batch(
             "CREATE TEMP TABLE live_touched(t TEXT NOT NULL, r INTEGER NOT NULL, old TEXT, PRIMARY KEY(t,r)) WITHOUT ROWID;

@@ -19,5 +19,11 @@
  "live.join.failed": "Không thể tham gia: {why}",
  "live.join.no_address": "Không tìm thấy địa chỉ máy chủ",
  "live.join.no_name": "Nhập tên của bạn",
- "live.join.insecure": "Không có TLS: mã và mọi chỉnh sửa đi qua mạng không mã hóa. Hãy dùng wss://."
+ "live.join.insecure": "Không có TLS: mã và mọi chỉnh sửa đi qua mạng không mã hóa. Hãy dùng wss://.",
+ "live.join.other_project": "Đây không phải dự án trong phiên. Không có gì thay đổi.",
+ "live.join.other_state": "Bản sao dự án này khác với lúc bắt đầu phiên. Không có gì thay đổi.",
+ "live.lost.conflict": "Thay đổi của bạn ở {items} không được giữ: {user} đã sửa trước.",
+ "live.lost.undo": "Chưa hoàn tác: {items} đã được sửa sau đó.",
+ "live.lost.unshared": "Không chia sẻ với phiên: {items}",
+ "live.lost.link": "Mất kết nối với phiên. Thay đổi của bạn vẫn ở trong tệp này và không được chia sẻ."
 }

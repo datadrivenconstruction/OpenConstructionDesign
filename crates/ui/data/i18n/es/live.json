@@ -19,5 +19,11 @@
  "live.join.failed": "No se pudo unir: {why}",
  "live.join.no_address": "No se encontró la dirección del servidor",
  "live.join.no_name": "Escriba su nombre",
- "live.join.insecure": "Sin TLS: el token y cada cambio viajan sin cifrar. Use wss://."
+ "live.join.insecure": "Sin TLS: el token y cada cambio viajan sin cifrar. Use wss://.",
+ "live.join.other_project": "No es el mismo proyecto que el de la sesión. No se cambió nada.",
+ "live.join.other_state": "Esta copia del proyecto difiere de la que inició la sesión. No se cambió nada.",
+ "live.lost.conflict": "Su cambio en {items} no se conservó: {user} lo cambió antes.",
+ "live.lost.undo": "No se deshizo: {items} se cambió después.",
+ "live.lost.unshared": "No compartido con la sesión: {items}",
+ "live.lost.link": "Se perdió la conexión con la sesión. Sus cambios quedan en este archivo y no se comparten."
 }
