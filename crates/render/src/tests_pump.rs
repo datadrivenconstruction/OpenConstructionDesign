@@ -104,7 +104,9 @@ fn a_build_reaches_the_last_piece_without_input() {
         let woken = crate::perf::WAKES.with(std::cell::Cell::get);
         c.cull(vp, (1000, 1000), eye, None);
         c.pump(&rig.device, &rig.queue);
-        if crate::perf::WAKES.with(std::cell::Cell::get) == woken && !c.frame_stats().polling {
+        let asked = crate::perf::WAKES.with(std::cell::Cell::get) > woken;
+        assert!(asked || c.frame_stats().pending == 0, "frame {frame}: pieces missing, no frame asked for");
+        if !asked && !c.frame_stats().polling {
             break;
         }
     }

@@ -2036,6 +2036,7 @@ impl Renderer {
         });
         let Some((set, ok)) = built else {
             self.linking = true;
+            crate::perf::wake();
             return None;
         };
         if !ok {
@@ -2065,6 +2066,8 @@ impl Renderer {
                 scoped(device, wgpu::ErrorFilter::Validation, || self.build_geo(device, need))
             });
             let Some((geo, ok)) = built else {
+                // only a next frame can take the linked programs, and nothing else may ask for it
+                crate::perf::wake();
                 self.unrest();
                 return covers;
             };

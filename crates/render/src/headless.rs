@@ -599,6 +599,28 @@ mod tests {
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
     mod edges_tests;
 
+    /// In the browser a frame that meets a program still being linked stops short of the build
+    /// queue; it has to ask for the next one itself or the model stays unfinished.
+    #[test]
+    fn a_frame_waiting_for_programs_asks_for_the_next_one() {
+        let b = Aabb { min: Vec3::ZERO, max: Vec3::ONE };
+        let scene = Scene::new(vec![crate::chunks::box_mesh(&b, 0, 0)]);
+        let Some(mut v) = crate::test_env::gpu_or_skip(Views::new(&scene, 1, (64, 64))) else { return };
+        let cam = OrbitCamera::default();
+        crate::prelink::LINKING.set(8);
+        let mut met = 0;
+        for _ in 0..16 {
+            let (held, woken) = (crate::prelink::LINKING.get(), crate::perf::WAKES.with(std::cell::Cell::get));
+            v.frame(std::slice::from_ref(&cam));
+            if crate::prelink::LINKING.get() < held {
+                met += 1;
+                assert!(crate::perf::WAKES.with(std::cell::Cell::get) > woken, "waiting for programs, no frame asked for");
+            }
+        }
+        crate::prelink::LINKING.set(0);
+        assert!(met > 0, "no program was ever waited for");
+    }
+
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
     /// slot with a submit of its own, then all composited (as egui paints after all prepares).
     struct Views {
