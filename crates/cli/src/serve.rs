@@ -240,6 +240,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
     let closed = stdin_closed();
     let mut calls = 0usize;
     let mut saved_out = Saved::default();
+    let mut said = String::new();
     // writes since the last copy of the unsaved work
     let (mut fresh, mut last) = (0usize, Instant::now());
     while !closed.load(Ordering::SeqCst) {
@@ -278,6 +279,8 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         if live.queued() != before || ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit) && !o.is_error) {
             saved_out.current = false;
         }
+        let mut o = o;
+        served::once(&mut said, &mut o.text);
         let _ = call.reply.send(o);
         if wrote {
             fresh += 1;

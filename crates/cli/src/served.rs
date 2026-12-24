@@ -253,6 +253,20 @@ fn picture(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) 
     Ok(o)
 }
 
+/// The same findings said again after the next call cost the client tokens and tell nothing new.
+pub(crate) fn once(last: &mut String, reply: &mut String) {
+    let Ok(mut v) = serde_json::from_str::<Value>(reply) else { return };
+    let Some(note) = v["critic"].as_str() else { return };
+    // the first line counts the cycles
+    let findings = note.split_once('\n').map_or(note, |x| x.1).to_string();
+    if *last == findings {
+        v["critic"] = json!("critic: the same findings as in the reply before");
+        *reply = v.to_string();
+    } else {
+        *last = findings;
+    }
+}
+
 /// An argument error said to a client that has no command line.
 pub(crate) fn for_client(name: &str, error: &str) -> String {
     let said = error.replace(&format!("ddc tool show {name}"), &format!("describe_tool {{\"name\":\"{name}\"}} shows the arguments"));
@@ -265,6 +279,16 @@ pub(crate) fn for_client(name: &str, error: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_finding_is_said_in_full_once() {
+        let mut last = String::new();
+        for (cycle, short) in [(1, false), (2, true)] {
+            let mut r = json!({"ok": 1, "critic": format!("critic cycle {cycle}/3: fix\n- [check] x")}).to_string();
+            once(&mut last, &mut r);
+            assert_eq!(r.contains("same findings"), short, "{r}");
+        }
+    }
 
     #[test]
     fn the_eye_stands_on_the_side_asked_for() {

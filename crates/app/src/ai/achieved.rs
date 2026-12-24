@@ -562,6 +562,12 @@ mod tests {
     }
 
     #[test]
+    fn a_flat_roofs_overhang_is_in_its_outline() {
+        assert!(super::in_own_words("roof", &json!({"overhang": 0.3}))["overhang"].is_null());
+        assert_eq!(super::in_own_words("roof", &json!({"overhang": 0.3, "slope": 30}))["overhang"], 0.3);
+    }
+
+    #[test]
     fn a_length_is_metres_or_the_projects_unit_for_the_whole_item() {
         use Units::{Imperial, Metric};
         assert_eq!(check(json!({"height": 2700, "width": 900}), json!({"height": 2.7, "width": 0.9}), Metric), None);

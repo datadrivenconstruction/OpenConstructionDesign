@@ -1893,6 +1893,12 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
+    if let Some(least) = a["severity"].as_str() {
+        found.retain(|f| {
+            let s = severity(f.severity);
+            s == "error" || (least == "warning" && s != "info")
+        });
+    }
     found.sort_by_key(|f| f.severity);
     let by_kind = by_cause(&mut found);
     let total = true_total(&found);

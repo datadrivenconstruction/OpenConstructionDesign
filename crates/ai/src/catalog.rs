@@ -326,6 +326,7 @@ fn run_checks() -> Schema {
             )),
         ),
         ("offset", opt(desc("Skip this many findings: the next page, as next.offset of the reply gives it", int()))),
+        ("severity", opt(desc("Least severity listed: error, or warning (with errors); left out: everything", enum_(&["error", "warning"])))),
     ])
 }
 
