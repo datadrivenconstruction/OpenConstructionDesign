@@ -620,7 +620,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         reflections: style == VisualStyle::Realistic,
         live_ssr: style == VisualStyle::Realistic && moving && b.ao == AoMode::Ultra,
         // Balanced and up; safe graphics runs as Speed
-        oit: b.looks,
+        oit: false,
     }
 }
 
