@@ -1336,10 +1336,10 @@ mod tests {
             // the shaded ground has colours of its own, so the steps at the lines are counted
             let luma: Vec<i32> = buf.chunks(4).map(|p| (i32::from(p[0]) + i32::from(p[1]) + i32::from(p[2])) / 3).collect();
             let steps = |over: i32| luma.chunks(320).flat_map(|r| r.windows(2)).filter(|w| (w[0] - w[1]).abs() > over).count();
-            (steps(48), steps(24), steps(8))
+            (steps(48), steps(24), steps(8), luma.iter().sum::<i32>() as f64 / luma.len() as f64)
         };
         let (hard, soft, off) = (shoot("1"), shoot("3"), shoot("1"));
-        let text = format!("steps between neighbours over 48, 24 and 8: {hard:?} plain, {soft:?} supersampled, {off:?} with it off\n");
+        let text = format!("steps between neighbours over 48, 24 and 8, mean grey: {hard:?} plain, {soft:?} supersampled, {off:?} with it off\n");
         // not eprintln!: the test harness swallows that of a passing test
         let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
         let softer = |n: usize| n < hard.0;

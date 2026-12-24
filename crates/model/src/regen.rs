@@ -306,8 +306,8 @@ pub(crate) struct Index {
     pub(crate) owed: bool,
     /// The change number the model was opened at: its derived tables are as its file has them.
     opened: Option<u64>,
-    /// The last journal step the file had when it was opened.
-    opened_seq: i64,
+    /// The last journal step the copy of the running check has; `None`: no copy made yet.
+    copy_seq: Option<i64>,
     /// An undo put old figures back since: the rows need not be those the worker reads.
     rebased: bool,
     /// The derived tables are what this version computes ([`sealed`], or a full recompute).
@@ -354,11 +354,11 @@ impl Index {
     }
 
     /// After an undo down to step `seq` that put old figures back. A check still running stays
-    /// right only while every undone step is newer than the opened file.
+    /// right only while every undone step is newer than the copy it reads.
     pub(crate) fn old_again(&self, opened: Option<u64>, seq: i64) -> Index {
         Index {
-            checking: self.checking && seq > self.opened_seq,
-            opened_seq: self.opened_seq,
+            checking: self.checking && self.copy_seq.is_none_or(|c| seq > c),
+            copy_seq: self.copy_seq,
             rebased: true,
             ..Index::old_at(opened)
         }
@@ -1224,7 +1224,6 @@ impl crate::Model {
             return Ok(());
         }
         self.regen.opened = Some(self.change_head());
-        self.regen.opened_seq = self.db.query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0))?;
         self.regen.trusted = is_sealed(&self.db)?;
         // a newer file is only named: its figures are not called old
         self.regen.stale = !self.regen.trusted
@@ -1254,7 +1253,7 @@ impl crate::Model {
                 held_after: was.held_after,
                 owed: was.owed,
                 opened: was.opened,
-                opened_seq: was.opened_seq,
+                copy_seq: was.copy_seq,
                 rebased: was.rebased,
                 trusted: was.trusted,
                 checking: was.checking,
@@ -1275,6 +1274,14 @@ impl crate::Model {
     /// till then they count as right.
     pub fn derived_checking(&mut self) {
         self.regen.checking = true;
+        self.regen.copy_seq = None;
+    }
+
+    /// The copy that check reads.
+    pub fn derived_copy(&mut self) -> Result<crate::WorkerCopy, Error> {
+        let copy = self.worker_copy()?;
+        self.regen.copy_seq = Some(self.db.query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0))?);
+        Ok(copy)
     }
 
     /// For a writer that changes the stamps of journal rows and nothing else: the mark of
@@ -1335,7 +1342,7 @@ impl crate::Model {
             held_after: was.held_after,
             owed: was.owed,
             opened: was.opened,
-            opened_seq: was.opened_seq,
+            copy_seq: was.copy_seq,
             trusted: was.trusted,
             checking: was.checking,
             stale: was.stale,

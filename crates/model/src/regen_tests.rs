@@ -1163,7 +1163,7 @@ fn the_answer_of_the_check_still_counts_after_an_undo_during_it() {
     let mut m = Model::from_bytes(&bytes).unwrap();
     m.derived_checking();
     let mut warm = None;
-    m.worker_copy().unwrap().derived_current(&mut || true, &mut |i| warm = Some(i)).unwrap();
+    m.derived_copy().unwrap().derived_current(&mut || true, &mut |i| warm = Some(i)).unwrap();
     m.set_wall_axis(w, (0.0, 0.0), (8.0, 0.0)).unwrap();
     m.set_wall_axis(w, (0.0, 0.0), (7.0, 0.0)).unwrap();
     m.undo().unwrap();
@@ -1182,9 +1182,25 @@ fn the_answer_of_the_check_does_not_cover_figures_from_before_the_file() {
     m.sql().execute_batch("PRAGMA user_version=0").unwrap();
     let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     m.derived_checking();
+    let _copy = m.derived_copy().unwrap();
     m.undo().unwrap();
     m.derived_checked(true);
     assert!(m.old_figures(), "the worker compared other figures than these");
+}
+
+#[test]
+fn an_edit_made_before_the_copy_and_undone_after_it_is_not_covered_by_the_check() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    m.derived_checking();
+    m.set_wall_axis(w, (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.undo().unwrap();
+    assert!(m.derived_awaits(), "nothing was copied yet");
+    m.set_wall_axis(w, (0.0, 0.0), (7.0, 0.0)).unwrap();
+    let _copy = m.derived_copy().unwrap();
+    m.undo().unwrap();
+    m.derived_checked(true);
+    assert!(m.old_figures(), "the worker compared the edited model");
 }
 
 #[test]

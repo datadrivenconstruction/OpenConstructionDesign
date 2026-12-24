@@ -853,6 +853,21 @@ fn a_rest_is_timed_from_the_move() {
     assert_eq!(ed.tool.snap_state.acquired_points(), vec![v2(6.0, 0.0)]);
 }
 
+/// The frames of a still pointer send no ticks: a rest begun after them is not already over.
+#[test]
+fn a_rest_after_a_long_stillness_takes_its_full_time() {
+    let mut ed = editor();
+    ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0))]);
+    assert!(script::arm(&mut ed, "WA"));
+    crate::plan_view::timed_move(&mut ed, 0, Input::Move(v2(3.0, 3.0).into()));
+    Interaction::update(&mut ed, Input::Tick(0));
+    crate::plan_view::timed_move(&mut ed, 5000, Input::Move(v2(6.0, 0.0).into()));
+    Interaction::update(&mut ed, Input::Tick(5000));
+    assert!(ed.tool.snap_state.acquired_points().is_empty(), "captured without a rest");
+    Interaction::update(&mut ed, Input::Tick(5300));
+    assert_eq!(ed.tool.snap_state.acquired_points(), vec![v2(6.0, 0.0)]);
+}
+
 #[test]
 fn nested_session_esc_returns_to_parent() {
     let mut ed = editor();
