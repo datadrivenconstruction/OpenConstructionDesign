@@ -630,6 +630,10 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     let d = textureLoad(depth_tex, at, 0).x;
     let id = textureLoad(id_tex, at, 0).x;
     if (hi > 0.0) {
+        // Behind the face of its own body seen at this very pixel: hidden. The window below allows
+        // for slope only, and a step or a handle of the same element widens it past a thin part.
+        // The share of a pixel is for curved bodies, whose next facet lies a little off the edge.
+        if (z < d && id == i.elem && behind_plane(textureLoad(id_tex, at, 0), i.world, tol, -0.05 * px)) { return 0.0; }
         if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
         if (id == i.elem) { return z; }
