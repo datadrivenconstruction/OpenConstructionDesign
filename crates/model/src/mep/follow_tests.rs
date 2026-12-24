@@ -529,6 +529,7 @@ fn draw_between_moves(kept: bool) -> Vec<RunSpec> {
         .unwrap()
     });
     super::follow::OFF.with(|o| o.set(false));
+    assert!(!kept, "PROBE shows what the kept side printed");
     assert!(torn.is_empty(), "{torn:?}");
     assert!(joined(&m, other, drawn), "{:?}", m.mep_run(drawn).unwrap().points);
     m.mep_runs(None).unwrap().into_iter().map(|id| m.mep_run(id).unwrap()).collect()
