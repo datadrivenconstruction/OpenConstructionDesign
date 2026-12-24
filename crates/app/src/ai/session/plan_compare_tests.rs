@@ -247,3 +247,55 @@ fn a_scale_of_the_person_wins_over_the_walls() {
     let (lo, hi) = placed[0].underlay.bbox().unwrap();
     assert!((hi.0 - lo.0 - 10.3).abs() < 0.1, "{:?} {reply}", (lo, hi));
 }
+
+fn seeing(picture: Vec<u8>, ed: &Editor, sees: bool) -> PureRun {
+    let mut r = with_picture(ed, "drawn.png", picture);
+    r.core_mut().images = sees;
+    r.core_mut().allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    r
+}
+
+fn blue(png: &[u8]) -> usize {
+    let (_, _, rgba) = crate::mat_tex::decode_image(png).unwrap();
+    rgba.chunks_exact(4).filter(|p| p[..3] == [0, 90, 255]).count()
+}
+
+/// A model that sees gets our plan in blue over the picture, from the draft and later from the
+/// check on the built model; one that does not is told nothing was looked at.
+#[test]
+fn the_overlay_comes_to_a_model_that_sees_and_is_said_missing_to_one_that_does_not() {
+    let (picture, reading) = drawn_house();
+    let call_plan = json!({"title": "Plan", "id": 1, "plan": reading});
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut r = seeing(picture.clone(), &ed, true);
+    let o = r.call("plan_from_image", &call_plan);
+    assert!(!o.is_error, "{}", o.text);
+    assert!(!o.images.is_empty() && o.text.contains("look_before_done"), "{}", o.text);
+    for i in &o.images {
+        assert!(i.width <= 900 && i.height <= 900 && blue(&i.bytes) > 500, "{}x{}", i.width, i.height);
+    }
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+
+    let later = json!({"id": 1, "width_m": 10.3, "compare": true});
+    let o = seeing(picture.clone(), &ed, true).call("place_underlay", &later);
+    assert!(!o.is_error && !o.images.is_empty() && o.text.contains("tiles"), "{}", o.text);
+
+    let o = seeing(picture, &ed, false).call("place_underlay", &later);
+    assert!(!o.is_error && o.images.is_empty() && o.text.contains("not made by eye"), "{}", o.text);
+}
+
+/// A reading a quarter longer one way than the picture shows: no scale is taken from it.
+#[test]
+fn walls_that_disagree_ask_for_a_dimension_instead_of_a_scale() {
+    let (picture, mut reading) = drawn_house();
+    for w in reading["walls"].as_array_mut().unwrap() {
+        for k in [1, 3] {
+            w[k] = json!(w[k].as_f64().unwrap() * 1.25);
+        }
+    }
+    reading["doors"] = json!([]);
+    let (mut r, reply) = drafted(picture, json!({"plan": reading}));
+    let text = reply.to_string();
+    assert!(text.contains("scale uncertain") && text.contains("printed dimension"), "{text}");
+    assert!(r.core_mut().placed.is_empty(), "{text}");
+}

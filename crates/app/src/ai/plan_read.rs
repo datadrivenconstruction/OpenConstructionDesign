@@ -647,6 +647,11 @@ fn put_compared(o: &mut Out, compared: &J) {
     let Some(list) = compared["differences"].as_array() else { return };
     o.put("difference_count", &compared["difference_count"]);
     o.list("differences", list);
+    for k in ["px_per_m", "aligned", "tiles", "look_before_done", "not_compared_by_eye"] {
+        if !compared[k].is_null() {
+            o.put(k, &compared[k]);
+        }
+    }
     o.put("before_done", &json!("the picture lies under the plan: tell the person these differences, or that there are none, before saying done"));
 }
 
@@ -909,6 +914,9 @@ fn read_turn(
             reply.push_str("\n- ");
             reply.push_str(&super::fmt::clip(&check_line(v), 200));
         }
+    }
+    if r["differences"].is_array() {
+        reply.push_str("\n- the comparison was not made by eye: look at the picture under the plan");
     }
     for d in r["differences"].as_array().into_iter().flatten().take(20) {
         reply.push_str("\n- ");

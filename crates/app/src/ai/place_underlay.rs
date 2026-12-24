@@ -118,10 +118,12 @@ pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
         ),
     };
     // a comparison without an anchor finds where the picture's walls lie on ours
+    let mut aligned = !a["anchor"].is_null();
     if compare && a["anchor"].is_null() {
         let walls = super::plan_compare::model_walls(c, level)?;
         if let Some(s) = read.as_ref().ok().and_then(|r| super::plan_compare::shift_between(&r.walls, &walls, 0.3)) {
             at = s;
+            aligned = true;
         }
     }
     let shift = (at.0 - anchor_px.0 * m, at.1 - (f64::from(h) - anchor_px.1) * m);
@@ -141,15 +143,21 @@ pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
         return Ok(o.finish().into());
     }
     let report = super::plan_compare::compare(c, level, &a["plan"], read.ok(), shift, a["tolerance"].as_f64())?;
-    let image = super::plan_compare::picture(c, &placed, m, &report)?;
-    o.put("difference_count", &json!(report.differences.len()));
-    o.list("differences", &report.rows());
-    if !report.not_compared.is_empty() {
-        o.put("not_compared", &json!(report.not_compared));
+    o.put("px_per_m", &json!((1000.0 / m).round() / 1000.0));
+    if !aligned {
+        o.put("aligned", &json!("no: the walls of the picture were not met, so it may lie shifted; give anchor"));
     }
-    let acc = super::verify_view::access(c)?;
-    let (images, facts) = super::verify_view::deliver(acc, image)?;
-    o.put("view", &facts);
+    // a picture goes only to a model that takes pictures, with the person's permission
+    let mut images = vec![];
+    if c.images && c.allow_snapshots.load(std::sync::atomic::Ordering::Relaxed) {
+        let at: Vec<(f64, f64)> = report.differences.iter().map(|d| d.at).collect();
+        let (tiles, places) = super::plan_overlay::tiles(c, &placed, m, &at)?;
+        o.put("tiles", &J::from(places));
+        o.put("look_before_done", &json!(super::plan_overlay::LOOK));
+        images = tiles;
+    } else {
+        o.put("not_compared_by_eye", &json!(super::plan_overlay::NOT_BY_EYE));
+    }
     Ok(Done { reply: o.finish(), images })
 }
 

@@ -2,16 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `place_underlay` with `compare`: a level of the model against a plan picture. The picture's
 //! facts are the caller's reading (`plan`), or else the deterministic read of its walls, doors
-//! and windows. Differences come back as a numbered list and as marks on our plan drawn over it.
+//! and windows. Differences come back as a numbered list, marked on the tiles of `plan_overlay`.
 
 use super::hand::Hand;
-use super::place_underlay::Placed;
-use super::session::{encode_png, Core};
+use super::session::Core;
 use super::{fmt, plan_extras, plan_fix};
-use ddc_ai::ImageData;
 use ddc_io::plan_image::{read_plan, Gray, ImageScale};
 use serde_json::{json, Value as J};
-use std::sync::Arc;
 
 type P = (f64, f64);
 
@@ -280,6 +277,25 @@ fn facts_of_reading(plan: &J, model: &[Line], tol: f64) -> Result<Facts, String>
     })
 }
 
+/// Where every piece of furniture and equipment of the level stands.
+pub fn furniture(c: &Core, level: i64) -> Result<Vec<P>, String> {
+    // a wall-hosted piece keeps x along the wall and y to its left
+    rows(
+        c,
+        "SELECT p.x, p.y, w.ax, w.ay, w.bx, w.by FROM comp p LEFT JOIN wall w ON w.id=p.host_wall WHERE p.level=?1 ORDER BY p.id",
+        level,
+        |r| {
+            let (x, y): (f64, f64) = (r.get(0)?, r.get(1)?);
+            let (Some(ax), Some(ay), Some(bx), Some(by)) = (r.get::<_, Option<f64>>(2)?, r.get::<_, Option<f64>>(3)?, r.get::<_, Option<f64>>(4)?, r.get::<_, Option<f64>>(5)?) else {
+                return Ok((x, y));
+            };
+            let l = (bx - ax).hypot(by - ay).max(1e-9);
+            let u = ((bx - ax) / l, (by - ay) / l);
+            Ok((ax + u.0 * x - u.1 * y, ay + u.1 * x + u.0 * y))
+        },
+    )
+}
+
 fn model_facts(c: &Core, level: i64) -> Result<Facts, String> {
     let m = &c.ed.model;
     let openings: Vec<(i64, bool, f64)> = rows(
@@ -298,21 +314,7 @@ fn model_facts(c: &Core, level: i64) -> Result<Facts, String> {
     for (id, name) in rooms {
         named.push((name, m.room_quantities(id).map_err(err)?.map_or(0.0, |q| q.area)));
     }
-    // a wall-hosted piece keeps x along the wall and y to its left
-    let furniture = rows(
-        c,
-        "SELECT p.x, p.y, w.ax, w.ay, w.bx, w.by FROM comp p LEFT JOIN wall w ON w.id=p.host_wall WHERE p.level=?1 ORDER BY p.id",
-        level,
-        |r| {
-            let (x, y): (f64, f64) = (r.get(0)?, r.get(1)?);
-            let (Some(ax), Some(ay), Some(bx), Some(by)) = (r.get::<_, Option<f64>>(2)?, r.get::<_, Option<f64>>(3)?, r.get::<_, Option<f64>>(4)?, r.get::<_, Option<f64>>(5)?) else {
-                return Ok((x, y));
-            };
-            let l = (bx - ax).hypot(by - ay).max(1e-9);
-            let u = ((bx - ax) / l, (by - ay) / l);
-            Ok((ax + u.0 * x - u.1 * y, ay + u.1 * x + u.0 * y))
-        },
-    )?;
+    let furniture = furniture(c, level)?;
     let stairs = rows(c, "SELECT x, y FROM stair WHERE level=?1 ORDER BY id", level, |r| Ok((r.get(0)?, r.get(1)?)))?;
     let points: Vec<(i64, f64, f64)> = rows(
         c,
@@ -336,7 +338,7 @@ fn model_facts(c: &Core, level: i64) -> Result<Facts, String> {
 }
 
 /// The outer ring of every floor slab of the level.
-fn floors(c: &Core, level: i64) -> Result<Vec<Vec<P>>, String> {
+pub fn floors(c: &Core, level: i64) -> Result<Vec<Vec<P>>, String> {
     let points: Vec<(i64, f64, f64)> = rows(
         c,
         "SELECT v.slab, v.x, v.y FROM slab_vertex v JOIN slab s ON s.id=v.slab WHERE s.level=?1 AND v.ring=0 ORDER BY v.slab, v.idx",
@@ -455,10 +457,13 @@ pub struct Report {
 pub fn compare(c: &Core, level: i64, plan: &J, read: Option<PictureRead>, shift: P, tol: Option<f64>) -> Result<Report, String> {
     let tol = tol.filter(|t| *t > 0.0 && t.is_finite()).unwrap_or(TOLERANCE);
     let built = model_facts(c, level)?;
-    let drawn = if plan.is_object() {
-        facts_of_reading(plan, &built.walls, tol)?
-    } else {
-        facts_of_picture(read.ok_or("the picture does not read as a plan: pass your own reading as plan")?, shift)
+    let drawn = match read {
+        _ if plan.is_object() => facts_of_reading(plan, &built.walls, tol)?,
+        Some(r) => facts_of_picture(r, shift),
+        None => {
+            let not_compared = vec!["everything: the picture does not read as a plan, pass your own reading as plan"];
+            return Ok(Report { differences: vec![], not_compared });
+        }
     };
     let mut out = vec![];
     walls_differ(&drawn.walls, &built.walls, tol, &mut out);
@@ -507,70 +512,6 @@ impl Report {
     }
 }
 
-/// Columns of the digits 0..9 in a 3 x 5 grid, top row first.
-const DIGITS: [u16; 10] = [0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF];
-const MARK: [u8; 4] = [220, 20, 60, 255];
-
-fn dot(px: &mut [u8], w: u32, h: u32, x: i64, y: i64) {
-    if x >= 0 && y >= 0 && x < i64::from(w) && y < i64::from(h) {
-        let i = (y as usize * w as usize + x as usize) * 4;
-        px[i..i + 4].copy_from_slice(&MARK);
-    }
-}
-
-/// A ring round `(x, y)` with its number beside it.
-fn mark(px: &mut [u8], w: u32, h: u32, (x, y): (i64, i64), n: usize) {
-    const R: i64 = 14;
-    for dy in -R..=R {
-        for dx in -R..=R {
-            let d = dx * dx + dy * dy;
-            if d <= R * R && d >= (R - 3) * (R - 3) {
-                dot(px, w, h, x + dx, y + dy);
-            }
-        }
-    }
-    for (k, ch) in n.to_string().bytes().enumerate() {
-        let bits = DIGITS[usize::from(ch - b'0')];
-        for row in 0..5 {
-            for col in 0..3 {
-                if bits >> (14 - (row * 3 + col)) & 1 == 1 {
-                    for (a, b) in (0..3).flat_map(|a| (0..3).map(move |b| (a, b))) {
-                        dot(px, w, h, x + R + 2 + k as i64 * 12 + col * 3 + a, y - R + row * 3 + b);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Our plan drawn over the placed picture at the picture's own scale, the differences marked.
-pub fn picture(c: &Core, placed: &Arc<Placed>, m_per_px: f64, report: &Report) -> Result<ImageData, String> {
-    let level = placed.level;
-    let (mut lo, mut hi) = placed.underlay.bbox().ok_or("the picture has no bounds")?;
-    for p in model_walls(c, level)?.iter().flat_map(|w| [w.a, w.b]) {
-        lo = (lo.0.min(p.0), lo.1.min(p.1));
-        hi = (hi.0.max(p.0), hi.1.max(p.1));
-    }
-    let req = super::render_req::PlanReq {
-        level,
-        region: Some([lo.0 - 0.5, lo.1 - 0.5, hi.0 + 0.5, hi.1 + 0.5]),
-        scale: (1.0 / m_per_px).clamp(super::render_req::MIN_SCALE, super::render_req::MAX_SCALE),
-    };
-    let r = super::render_off::plan_with(&c.ed, c.view.units, &req, std::slice::from_ref(placed))?;
-    let (w, h, mut rgba) = crate::mat_tex::decode_image(&r.out.image.bytes).ok_or("the drawn plan does not decode")?;
-    let [x0, y0, x1, y1] = r.region;
-    let k = (f64::from(w) / (x1 - x0)).min(f64::from(h) / (y1 - y0));
-    for (i, d) in report.differences.iter().enumerate().take(MOST) {
-        if d.at.0.is_finite() {
-            let x = f64::from(w) / 2.0 + (d.at.0 - (x0 + x1) / 2.0) * k;
-            let y = f64::from(h) / 2.0 - (d.at.1 - (y0 + y1) / 2.0) * k;
-            mark(&mut rgba, w, h, (x.round() as i64, y.round() as i64), i + 1);
-        }
-    }
-    let png = encode_png(&rgba, w, h)?;
-    Ok(ImageData { mime: "image/png", bytes: Arc::new(png), width: w, height: h })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -598,12 +539,5 @@ mod tests {
         walls_differ(&whole, &halves[..1], 0.15, &mut out);
         assert_eq!(out.len(), 1);
         assert!(out[0].what.starts_with("wall drawn, not in the model"), "{}", out[0].what);
-    }
-
-    #[test]
-    fn a_mark_and_its_number_stay_inside_the_picture() {
-        let mut px = vec![255u8; 40 * 40 * 4];
-        mark(&mut px, 40, 40, (39, 0), 12);
-        assert!(px.chunks_exact(4).any(|p| p == MARK));
     }
 }
