@@ -365,15 +365,18 @@ fn roof_spec(m: &mut Model, run: &mut Run, el: &NewEl) -> Result<RoofSpec, Fail>
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
         None => default_slab_type(m)?,
     };
-    let spec = RoofSpec {
-        level: lv,
-        slab_type,
-        offset: f.len_or("offset", 0.0)?,
-        overhang: f.len_or("overhang", 0.0)?,
-        fascia: f.len_or("fascia", 0.0)?,
-        kind: RoofKind::Footprint { ring, slopes, mansard: None },
+    let (overhang, fascia) = (f.len_or("overhang", 0.0)?, f.len_or("fascia", 0.0)?);
+    // A footprint roof needs a sloped edge; a flat one is a level slope arrow, which has no eaves.
+    let kind = if deg == 0.0 {
+        if overhang != 0.0 || fascia != 0.0 {
+            return Err(bad_value("a flat roof takes no `overhang` or `fascia`: draw the outline to its outer edge")
+                .at("/el/slope"));
+        }
+        RoofKind::Arrow { tail: ring[0], head: ring[1], rise: 0.0, ring }
+    } else {
+        RoofKind::Footprint { ring, slopes, mansard: None }
     };
-    Ok(spec)
+    Ok(RoofSpec { level: lv, slab_type, offset: f.len_or("offset", 0.0)?, overhang, fascia, kind })
 }
 
 fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
