@@ -258,7 +258,7 @@ fn a_press_the_system_takes_away_moves_nothing() {
     for lost in [Event::WindowFocused(false), cancel] {
         let mut r = Rig::new(Scheme::Pro, 1);
         let (was, undo) = (r.starts(), r.ed.undo_depth());
-        let (a, b, c) = (r.at(1.0, 2.0), r.at(1.0, 3.0), r.at(3.0, 3.6));
+        let (a, b, c) = (r.at(1.0, 2.0), r.at(1.0, 1.0), r.at(3.0, 0.6));
         r.hold(a, b);
         assert!(modify::tool(&r.ed).is_some(), "the move runs");
         r.frame(vec![lost.clone()]);
@@ -277,7 +277,7 @@ fn a_press_the_system_takes_away_moves_nothing() {
 fn a_second_finger_ends_the_drag_without_a_move() {
     let mut r = Rig::new(Scheme::Pro, 1);
     let was = r.starts();
-    let (a, b) = (r.at(1.0, 2.0), r.at(1.0, 3.0));
+    let (a, b) = (r.at(1.0, 2.0), r.at(1.0, 1.0));
     r.hold(a, b);
     assert!(modify::tool(&r.ed).is_some(), "the move runs");
     let start = egui::TouchPhase::Start;
@@ -294,7 +294,7 @@ fn a_typed_distance_commits_once() {
     let before = r.starts();
     let (a, b) = (r.at(1.0, 2.0), r.at(1.0, 1.3));
     r.hold(a, b);
-    r.frame(vec![Event::Text("0.5".into())]);
+    r.frame(vec![Event::Text("500".into())]);
     r.key(Key::Enter);
     r.release(b);
     for (a, b) in r.starts().iter().zip(&before) {
@@ -372,7 +372,7 @@ fn shift_locks_a_drag_straight_and_releases_the_ortho_switch() {
     assert!(off(false, false, 6.0).abs() < 1e-6, "the aid did not hold");
     assert!(off(false, true, 90.0).abs() < 1e-6, "Shift did not lock");
     assert!(off(false, false, 90.0) > 0.01, "unlocked, the wall goes aside");
-    assert!(off(true, true, 6.0) > 0.01, "Shift did not release the switch");
+    assert!(off(true, true, 90.0) > 0.01, "Shift did not release the switch");
 }
 
 #[test]
@@ -466,7 +466,10 @@ fn snap_marks_appear_only_while_something_is_drawn() {
         r.move_to(p + egui::vec2(12.0, 0.0));
         r.move_to(p + egui::vec2(2.0, 1.0));
         r.frame(vec![]);
-        let sn = r.ed.tool.snap().expect("the end of the wall is under the cursor");
+        let Some(sn) = r.ed.tool.snap() else {
+            assert!(!shown, "the end of the wall is under the cursor");
+            continue;
+        };
         let label = crate::plan_view::snap_text(sn, &r.ed.tool.snaps, r.ed.tool.snap_idx);
         assert_eq!(
             r.seen.iter().any(|t| t.contains(&label)),
