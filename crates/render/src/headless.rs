@@ -3270,7 +3270,7 @@ mod tests {
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
     }
 
-    /// The lean programs of a view draw what the full ones draw: plain, cut and with a ghost.
+    /// The lean programs of a view draw what the full ones draw.
     #[test]
     fn lean_programs_draw_the_same_pixels() {
         let scene = Scene::new(vec![

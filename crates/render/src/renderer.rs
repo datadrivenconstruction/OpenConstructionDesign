@@ -737,7 +737,6 @@ impl Looks {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Feat {
     cut: bool,
-    ghosts: bool,
     /// `SUN_MAPS` of common.wgsl.
     sun: u8,
 }
@@ -750,7 +749,7 @@ thread_local! {
 
 #[cfg(feature = "gpu")]
 impl Feat {
-    const FULL: Self = Self { cut: true, ghosts: true, sun: 2 };
+    const FULL: Self = Self { cut: true, sun: 2 };
 
     fn of(u: &FrameUniforms, fx: &FrameFx, drawn_cascades: f32) -> Self {
         #[cfg(test)]
@@ -764,16 +763,16 @@ impl Feat {
         } else {
             1
         };
-        Self { cut: u.is_cut(), ghosts: u.has_ghosts(), sun }
+        Self { cut: u.is_cut(), sun }
     }
 
     fn covers(self, need: Self) -> bool {
-        (self.cut || !need.cut) && (self.ghosts || !need.ghosts) && self.sun >= need.sun
+        (self.cut || !need.cut) && self.sun >= need.sun
     }
 
-    fn constants(self) -> [(&'static str, f64); 3] {
+    fn constants(self) -> [(&'static str, f64); 2] {
         let b = |v: bool| f64::from(u8::from(v));
-        [("HAS_CUT", b(self.cut)), ("HAS_GHOSTS", b(self.ghosts)), ("SUN_MAPS", f64::from(self.sun))]
+        [("HAS_CUT", b(self.cut)), ("SUN_MAPS", f64::from(self.sun))]
     }
 }
 
@@ -1493,8 +1492,8 @@ impl Renderer {
         let bloom0_layout = pl(&[&frame_bgl, &layouts.bloom0]);
         let present_layout = pl(&[&frame_bgl, &layouts.present]);
         let tri = wgpu::PrimitiveTopology::TriangleList;
-        // the standard view: nothing cut, no ghosts; cascades where the adapter is likely to use them
-        let start = Feat { cut: false, ghosts: false, sun: if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 } };
+        // the standard view: nothing cut; cascades where the adapter is likely to use them
+        let start = Feat { cut: false, sun: if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 } };
         let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &shader, start);
         let ssao_p = P {
             feat: Feat::FULL,
@@ -2135,7 +2134,7 @@ impl Renderer {
         if !self.spare.contains_key(&need) {
             // a leaner set is only a gain: never built in the middle of a drag
             // nor, on a real card, for the shadow level alone: the start would pay a second link
-            let sun_only = self.feat.cut == need.cut && self.feat.ghosts == need.ghosts && !self.cpu;
+            let sun_only = self.feat.cut == need.cut && !self.cpu;
             if self.refused.contains(&need) || (covers && (sun_only || self.chunks.moving())) {
                 return covers;
             }
