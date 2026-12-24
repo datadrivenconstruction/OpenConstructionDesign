@@ -432,3 +432,68 @@ fn recomputes_of_a_grouped_edit_do_not_grow_with_the_devices() {
     let (_, one_by_one, ..) = edited(6, false);
     assert!(one_by_one.0 + one_by_one.1 > many.0 + many.1, "{one_by_one:?} against {many:?}");
 }
+
+/// Two diffusers joined by one run of three points, both moved in one grouped edit.
+fn moved_pair(slope: f64) {
+    let (mut m, l) = model();
+    // the level route is 3 m along x and 2 m along y: the far diffuser hangs lower by the fall
+    let drop = slope / 100.0 * 5.0;
+    let devices: Vec<i64> = [(2.0, 2.0, 2.7), (5.0, 4.0, 2.7 - drop)]
+        .into_iter()
+        .map(|(x, y, z)| {
+            let mut place = crate::CompSpec::at(l, 0, x, y);
+            place.at.2 = z;
+            let spec = DeviceSpec {
+                family: "Supply Diffuser".into(),
+                ty: "600x600".into(),
+                place,
+                system: None,
+                flow: None,
+            };
+            m.mep_place(&spec).unwrap().comp
+        })
+        .collect();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let port = |m: &Model, c: i64| {
+        let p = m.component_ports(Some(c)).unwrap()[0].at;
+        v3(p.0, p.1, p.2)
+    };
+    let (a, b) = (port(&m, devices[0]), port(&m, devices[1]));
+    let section = Section::new(Domain::Duct, Shape::Round { d: 0.2 });
+    let mut spec = RunSpec::new(sa, l, section, vec![(a.x, a.y, a.z), (b.x, a.y, a.z), (b.x, b.y, b.z)]);
+    spec.slope = slope;
+    let run = m.add_mep_run(&spec).unwrap();
+    let before = m.mep_run(run).unwrap().pts();
+    assert!((before[2] - b).len() < PORT_TOL, "drawn from port to port: {before:?}");
+    let by = v3(0.4, 0.3, 0.0);
+    let edits: Vec<(i64, crate::CompSpec)> = devices
+        .iter()
+        .map(|&c| {
+            let mut s = m.component(c).unwrap();
+            s.at.0 += by.x;
+            s.at.1 += by.y;
+            (c, s)
+        })
+        .collect();
+    apply(&mut m, |m| m.mep_update_devices(&edits)).unwrap();
+    assert_eq!(m.mep_runs(None).unwrap(), vec![run], "no run added or lost");
+    let r = m.mep_run(run).unwrap();
+    let after = r.pts();
+    assert!((after[0] - port(&m, devices[0])).len() < PORT_TOL, "start on its connector: {after:?}");
+    assert!((after[after.len() - 1] - port(&m, devices[1])).len() < PORT_TOL, "end on its connector: {after:?}");
+    assert!((r.slope - slope).abs() < 1e-3, "slope {} kept as {slope}", r.slope);
+    assert_eq!(after.len(), 3, "no jog added: {after:?}");
+    for (now, was) in after.iter().zip(&before) {
+        assert!((*now - (*was + by)).len() < 2e-3, "no point left behind: {before:?} -> {after:?}");
+    }
+}
+
+#[test]
+fn a_run_between_two_devices_moved_together_goes_with_them() {
+    moved_pair(0.0);
+}
+
+#[test]
+fn a_sloped_run_between_two_devices_moved_together_keeps_its_fall() {
+    moved_pair(2.0);
+}
