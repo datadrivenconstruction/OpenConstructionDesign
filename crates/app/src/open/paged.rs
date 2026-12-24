@@ -359,7 +359,7 @@ mod tests {
         };
         let scene = Scene::new(vec![tri(1, 0.0), tri(2, 100.0)]);
         let path = std::env::temp_dir().join(format!("ddc-{name}-{}.view", std::process::id()));
-        std::fs::write(&path, ddc_render::viewfile::encode_extra(&scene, 7, &[0; 4])).expect("write");
+        std::fs::write(&path, ddc_render::viewfile::encode_extra(&scene, 7, &[0; 8])).expect("write");
         let stamp = (0, 0, 0, false, false, false, 0);
         let (mut p, first, _) = Paged::open(&path, 7, stamp, 0).expect("open");
         assert!(p.pager.busy(), "nothing left to lose");
@@ -405,7 +405,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("ddc-paged-{}.view", std::process::id()));
         std::fs::write(
             &path,
-            ddc_render::viewfile::encode_extra(&scene, 7, &[0; 4]),
+            ddc_render::viewfile::encode_extra(&scene, 7, &[0; 8]),
         )
         .expect("write");
         let stamp = (0, 0, 0, false, false, false, 0);

@@ -344,6 +344,7 @@ fn scene_sels(ed: &Editor, scene: &Scene) -> Vec<(u32, Sel)> {
 fn put_extra(targets: &[Target], sels: &[(u32, Sel)]) -> Vec<u8> {
     let mut out = (targets.len() as u32).to_le_bytes().to_vec();
     out.extend(put_targets(targets));
+    out.extend(put_looks(&crate::mat_tex::parts()));
     for &(e, s) in sels {
         let (tag, id, k) = match s {
             Sel::Wall(id) => (0u8, id, 0),
@@ -364,11 +365,42 @@ fn put_extra(targets: &[Target], sels: &[(u32, Sel)]) -> Vec<u8> {
     out
 }
 
+/// Looks of component parts: a cached opening composes nothing that would note them.
+fn put_looks(looks: &[crate::mat_tex::LookTex]) -> Vec<u8> {
+    let mut out = (looks.len() as u32).to_le_bytes().to_vec();
+    for l in looks {
+        out.push(l.texture.len() as u8);
+        out.extend_from_slice(l.texture.as_bytes());
+        out.extend_from_slice(&l.rgb);
+        for v in [l.tile_m, l.roughness, l.metallic] {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    out
+}
+
+/// The looks at the start of `b` and what follows them.
+fn read_looks(b: &[u8]) -> Option<(Vec<crate::mat_tex::LookTex>, &[u8])> {
+    let n = u32::from_le_bytes(b.get(..4)?.try_into().ok()?);
+    let mut b = &b[4..];
+    let mut out = Vec::new();
+    for _ in 0..n {
+        let len = usize::from(*b.first()?);
+        let name = b.get(1..1 + len)?;
+        let v = b.get(1 + len..1 + len + 15)?;
+        let f = |i: usize| Some(f32::from_le_bytes(v.get(i..i + 4)?.try_into().ok()?));
+        let texture = ddc_model::material_look::LOOKS.iter().find(|l| l.texture.as_bytes() == name)?.texture;
+        out.push(crate::mat_tex::LookTex { texture, rgb: [v[0], v[1], v[2]], tile_m: f(3)?, roughness: f(7)?, metallic: f(11)? });
+        b = &b[1 + len + 15..];
+    }
+    Some((out, b))
+}
+
 pub(super) fn read_extra(b: &[u8]) -> Option<(Vec<Target>, HashMap<u32, Sel>)> {
     let n = u32::from_le_bytes(b.get(..4)?.try_into().ok()?) as usize;
     let end = n.checked_mul(TARGET)?.checked_add(4)?;
     let targets = read_targets(b.get(4..end)?)?;
-    let rest = &b[end..];
+    let (looks, rest) = read_looks(&b[end..])?;
     if rest.len() % SEL != 0 {
         return None;
     }
@@ -391,6 +423,7 @@ pub(super) fn read_extra(b: &[u8]) -> Option<(Vec<Target>, HashMap<u32, Sel>)> {
             Some((e, s))
         })
         .collect::<Option<_>>()?;
+    crate::mat_tex::note_looks(&looks);
     Some((targets, sels))
 }
 
@@ -620,6 +653,7 @@ struct Built {
     cache: scene3d::Cache,
     scene: Scene,
     targets: Vec<Target>,
+    looks: Vec<crate::mat_tex::LookTex>,
 }
 
 fn build(copy: ddc_model::WorkerCopy, s: Snap, c: &Progress) -> Option<Built> {
@@ -650,7 +684,10 @@ fn build(copy: ddc_model::WorkerCopy, s: Snap, c: &Progress) -> Option<Built> {
         out
     });
     // a stopped kernel loop gives half a scene
-    (!c.is_cancelled()).then(|| Built { big: std::mem::take(&mut ed.big), cache, scene, targets })
+    (!c.is_cancelled()).then(|| {
+        let looks = crate::mat_tex::parts();
+        Built { big: std::mem::take(&mut ed.big), cache, scene, targets, looks }
+    })
 }
 
 struct Building {
@@ -815,6 +852,7 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
         return out;
     };
     built.big.rebase(b.head);
+    crate::mat_tex::note_looks(&built.looks);
     built.big.lang = ed.big.lang;
     built.big.edit = ed.big.edit.take();
     ed.big = built.big;
@@ -1632,5 +1670,112 @@ mod tests {
             phase(want, "glb", t);
             println!("VIEWFILE-GLB elements={elements} glb={glb}");
         }
+    }
+
+    /// A small project's app with a paged opening of its own picture, as a large file gives it.
+    fn paged_app(tag: &str, rooms3d: bool) -> crate::shell::EditorApp {
+        use crate::elem::big_model::{storey, types};
+        let d = tmp(tag);
+        let file = d.join("walls.ddc");
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let ty = types(&mut m);
+        let lv = m.add_level("L0", 0.0).unwrap();
+        storey(&mut m, lv, ty, 3, 2);
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.open_project(&file).unwrap();
+        let mut a = crate::shell::EditorApp::with_rooms(ed, None, "t".into(), rooms3d);
+        a.view3d = true;
+        let (scene, targets) = scene3d::compose_with(&mut a.ed, &mut Default::default());
+        let extra = put_extra(&targets, &scene_sels(&a.ed, &scene));
+        let view = d.join("paged.view");
+        std::fs::write(&view, ddc_render::viewfile::encode_extra(&scene, 7, &extra)).unwrap();
+        let head = a.ed.model.change_head();
+        let (paged, _, sels) = crate::open::paged::Paged::open(&view, 7, stamp(&a.ed), head).expect("paged");
+        a.ed.big.cached = sels;
+        a.opening = None;
+        a.paged = Some(Box::new(paged));
+        a
+    }
+
+    #[test]
+    fn paged_pages_stay_with_rooms_in_3d_on() {
+        let mut a = paged_app("paged-rooms", true);
+        let revision = a.ed.revision;
+        let start = Instant::now();
+        while a.paged.as_ref().is_some_and(|p| !p.exact()) {
+            assert!(start.elapsed() < Duration::from_secs(120), "the build never came");
+            a.prepare_3d(None, &crate::ui_kit::light());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        a.prepare_3d(None, &crate::ui_kit::light());
+        assert_eq!(a.ed.revision, revision, "the preference was applied after the reading");
+        assert!(a.paged.is_some(), "the pages were dropped");
+    }
+
+    #[test]
+    fn paged_view_only_keeps_its_colours_after_a_material_edit() {
+        let mut a = paged_app("paged-colour", false);
+        let p = a.paged.as_mut().expect("paged");
+        (p.warm, p.view_only) = (None, Some(1));
+        a.prepare_3d(None, &crate::ui_kit::light());
+        let before = crate::mat_tex::published_keys();
+        assert!(!before.is_empty(), "nothing published");
+        for (_, name) in a.ed.model.all_wall_layer_materials().unwrap() {
+            let spec = ddc_model::MaterialSpec {
+                name: name.clone(),
+                color: Some(0x1F_9A_3C),
+                hatch: "none".into(),
+                density: None,
+                conductivity: None,
+                specific_heat: None,
+                note: String::new(),
+            };
+            let row = a.ed.model.material(&name).ok().map(|r| ddc_model::MaterialSpec { color: spec.color, ..r.spec });
+            match row {
+                Some(r) => a.ed.model.set_material(&name, &r).map(drop),
+                None => a.ed.model.add_material(&spec).map(drop),
+            }
+            .unwrap();
+        }
+        a.ed.reload().unwrap();
+        a.prepare_3d(None, &crate::ui_kit::light());
+        crate::mat_tex::layers(&a.ed);
+        assert!(a.paged.is_some(), "the pages were dropped");
+        assert_eq!(crate::mat_tex::published_keys(), before, "old pages under new numbers");
+        a.paged = None;
+        a.prepare_3d(None, &crate::ui_kit::light());
+        crate::mat_tex::layers(&a.ed);
+        assert_ne!(crate::mat_tex::published_keys(), before, "the edit never arrived");
+    }
+
+    #[test]
+    fn viewcache_a_cached_opening_knows_the_looks_of_component_parts() {
+        let d = tmp("part-looks");
+        let file = d.join("table.ddc");
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let family = m.load_library_family("Table").unwrap();
+        let ty = m.comp_types(family).unwrap()[0].0;
+        m.add_component(&ddc_model::CompSpec::at(lv, ty, 1.0, 1.0)).unwrap();
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        let views = d.join("view_cache");
+        // a thread of its own each time: the looks noted are kept per thread
+        let opening = |cached: bool| {
+            let open = || {
+                let mut ed = Editor::new_in_memory().unwrap();
+                ed.open_project(&file).unwrap();
+                let mut first = first_scene_in(Some(views.clone()), PARTS_ABOVE, &mut ed, &mut Default::default());
+                assert_eq!(first.cached, cached);
+                assert!(cached || first.writing.wait(), "not written");
+                crate::mat_tex::parts()
+            };
+            std::thread::scope(|s| s.spawn(open).join().unwrap())
+        };
+        let fresh = opening(false);
+        assert!(!fresh.is_empty(), "the table has no look");
+        assert_eq!(opening(true), fresh);
     }
 }

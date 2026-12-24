@@ -538,7 +538,16 @@ fn after_combo(ctx: &egui::Context, now: f64) -> bool {
 }
 
 impl EditorApp {
-    pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+    pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+        #[cfg(test)]
+        crate::layout_contract::own_folder();
+        let rooms3d = Prefs::load().rooms_3d;
+        Self::with_rooms(ed, rs, backend, rooms3d)
+    }
+
+    /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;
+    /// applied by the first frame instead it would count as another view and drop the pages.
+    pub(crate) fn with_rooms(mut ed: Editor, rs: Option<&RenderState>, backend: String, rooms3d: bool) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
         ed.set_mode(crate::wall_tool::Mode::Select);
@@ -547,6 +556,7 @@ impl EditorApp {
         e3.cache.inst.enable();
         // the scene the view file holds follows the style the first frame draws in
         let style = crate::gfx_ui::opening_style(&ed);
+        ed.rooms3d_pref = rooms3d;
         ed.big.plants_fine = style == ddc_render::VisualStyle::Realistic;
         let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
         let (scene, e3_ext) = (first.scene, first.targets);
@@ -683,6 +693,7 @@ impl EditorApp {
             settings_page: 0,
             force_chooser: false,
         };
+        app.prefs.rooms_3d = rooms3d;
         for r in REGISTER {
             r(&mut app);
         }

@@ -1,4 +1,5 @@
 # count, file, method; see check.py
+# paged.rs, paging.rs and viewcache.rs: only a view file starts these, and the page has none (first_scene)
 1 crates/ai/src/convo.rs std::thread::sleep
 1 crates/ai/src/http.rs std::sync::mpsc::Receiver::recv_timeout
 1 crates/ai/src/mcp/rpc.rs std::sync::mpsc::Receiver::recv
@@ -25,6 +26,9 @@
 1 crates/app/src/headless_file.rs std::thread::sleep
 1 crates/app/src/links_ui/bench.rs std::thread::Scope::spawn
 1 crates/app/src/open/build.rs std::thread::sleep
+1 crates/app/src/open/paged.rs std::thread::spawn
+1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
+1 crates/app/src/open/viewcache.rs std::thread::sleep
 1 crates/app/src/pointcloud.rs std::thread::sleep
 1 crates/app/src/report_shot.rs std::thread::sleep
 1 crates/app/src/save/job.rs std::thread::sleep
@@ -58,3 +62,5 @@
 1 crates/render/src/chunk_build.rs std::thread::JoinHandle::join
 1 crates/render/src/chunks.rs std::thread::Scope::spawn
 1 crates/render/src/renderer.rs std::thread::Scope::spawn
+1 crates/view/src/paging.rs std::sync::mpsc::Receiver::recv
+1 crates/view/src/paging.rs std::thread::spawn

@@ -1685,6 +1685,7 @@ impl EditorApp {
                 full = true;
             }
         }
+        crate::mat_tex::hold(self.paged.as_ref().is_some_and(|p| !p.exact()));
         let cut = self.view.clip();
         let paged = self.paged.as_mut().and_then(|p| {
             let selected = self.view.sel_cache.ranges(&self.ed);
