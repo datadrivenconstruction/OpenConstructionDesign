@@ -1,0 +1,14 @@
+# post crop=40,192,40,88
+size 2000x1360
+open joint.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run ui.clean_screen
+frames 8
+run view.gfx_quality
+cam 1.55,1.75,1.95 -0.05,0,1.04
+sky off
+render reset preset=final sun=68/38 softness=1.2 sun_strength=1.6 sky_strength=0.7 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.35 focal=70 dof=2.6/3.5
+shot joint.png

@@ -1,19 +1,19 @@
-# post width=1920
-size 2560x1440
+# post crop=40,192,40,88
+size 2000x1360
 open base.ddc
 quiet
 run view.3d
 frames 8
 run view.style_realistic
-run view.gfx_quality
 run ui.clean_screen
 frames 8
+run view.gfx_quality
+cam 1.75,-1.90,2.13 0.14,-0.06,1.89
 sky off
-cam 4.6,-5.6,5.0 0,0,1.35 
-render reset preset=final sun=200/55 softness=2 ao_strength=1.5 focal=75
-frames 80
+render reset preset=final sun=135/42 softness=1.2 sun_strength=1.5 sky_strength=0.7 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.35 focal=75 dof=2.5/4
+shot baseq.png
+run view.gfx_lite
+cam 6.0,-7.6,6.3 0,0,1.40
+sky off
+render reset preset=final sun=135/42 softness=1.2 sun_strength=1.5 sky_strength=0.7 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.8 focal=70 dof=10.8/2.8
 shot base.png
-cam 1.6,-2.2,3.2 0,0,1.9 
-render reset preset=final sun=200/55 softness=2 ao_strength=1.5 focal=75
-frames 80
-shot base-close.png

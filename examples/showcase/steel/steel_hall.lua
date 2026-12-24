@@ -1,11 +1,12 @@
 -- Long-span steel hall: welded and bolted trusses on rolled columns, purlins, bracing, crane runway,
 -- sandwich cladding, glazed gable, and its joints. Geometry demonstration only, not a structural design.
 --   ddc run --new examples/showcase/steel/steel_hall.lua --out hall.ddc
--- other scenes: --param scene=2 (3, 4)
+-- other scenes: --param scene=2 (3, 4, 5)
 -- scene: 1 hall, 2 truss node on trestles, 3 column base with the foundation cut open,
+--        5 beam to column end plate joint,
 --        4 the node laid flat for its drawing: ddc tool --batch drawing.json --project d.ddc --out drawing.ddc
 
-local scene   = param("scene", 1, {min = 1, max = 4})
+local scene   = param("scene", 1, {min = 1, max = 5})
 local span    = param("span", "36 m", {min = "18 m", max = "48 m"})
 local bay     = param("bay", "6 m", {min = "4 m", max = "9 m"})
 local bays    = param("bays", 10, {min = 3, max = 14})
@@ -16,11 +17,19 @@ local panels  = param("panels", 12, {min = 6, max = 16})
 local roofed  = param("roof_from", 3, {min = 0, max = 14})   -- bays left open, under construction
 local detail  = param("full_frames", 3, {min = 0, max = 6}) -- frames with every washer and weld
 
-local PAINT, GALV = "steel #3f474f", "steel #aeb3b7"
-local WELD, CRANE = "steel #505963", "steel #c4912f"
+-- "coating" picks the plain paint look; the close-up studies wear a lighter primer so that edges read
+local function coat(rgb) return "steel coating " .. rgb end
+material{name = "steel coating", roughness = 0.42, metallic = 0.2}
+material{name = "zinc coating", roughness = 0.5, metallic = 0.45}
+local function zinc(rgb) return "zinc coating " .. rgb end
+local PAINT, GALV = coat(scene == 1 and "#46505a" or (scene == 2 or scene == 5) and "#5d7285" or "#98a6b4"), zinc((scene == 2 or scene == 5) and "#9aa1a7" or (scene == 3 and "#a3aab0" or "#c2c7cb"))
+local WASH = zinc((scene == 2 or scene == 5) and "#80878e" or "#90969c")
+local WELD, CRANE = coat(scene == 1 and "#505963" or (scene == 3 and "#7f8c99" or "#54687a")), coat("#c9992c")
 local SKIN, CORE = "aluminium #d8d9d5", "insulation #c9b98a"
-local CONC, GROUT = "concrete #b3afa6", "concrete #8d8981"
-local GLASS, GASKET, BAR = "glass #a9c2cf", "rubber #222326", "steel #7a5a48"
+-- "coating" again: the concrete textures of 2.1.0 are too coarse for a close view
+material{name = "concrete coating", roughness = 0.9, metallic = 0}
+local CONC, GROUT = "concrete coating #a9a69f", "grout coating #d4d1c8"
+local GLASS, GASKET, BAR = "glass #a9c2cf", "rubber #222326", coat("#6d5f58")
 
 local V = vec3
 local X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
@@ -132,8 +141,28 @@ local function repeated(name, n, step, fn)
 end
 
 -- fillet weld: triangle of leg s along a-b, legs towards u and v
+local close = scene == 2 or scene == 3 or scene == 5
 local function weld(a, b, u, v, s)
-  s = math.max(s, 0.008)
+  s = math.max(s, 0.008) * (scene == 3 and 1.3 or 1)
+  local len = (b - a):length()
+  if close and len > 0.03 then -- laid bead: rippled, run out at both ends, mostly buried in the parts
+    local c = a + (u + v) * (s * 0.16)
+    local n, R = math.floor(len / 0.0045), math.max(s * 0.56, 0.0054)
+    local p = {{0, 0}, {R * 0.55, 0}}
+    for i = 1, n - 1 do p[#p + 1] = {R * (0.92 + 0.12 * ((i * 7 + i // 3) % 5) / 4), len * i / n} end
+    p[#p + 1] = {R * 0.55, len}; p[#p + 1] = {0, len}
+    return emit("weld", revolve_axis(p, c, c + (b - a)), WELD)
+  end
+  if false then
+    local p = {a, a + u * s}
+    for i = 1, 5 do
+      local t = i / 6
+      local bulge = s * 0.14 * sin(pi * t)
+      p[#p + 1] = a + u * (s * (1 - t) + bulge) + v * (s * t + bulge)
+    end
+    p[#p + 1] = a + v * s
+    return prism("weld", p, b - a, WELD)
+  end
   prism("weld", {a, a + u * s, a + v * s}, b - a, WELD)
 end
 -- round fillet weld about an axis (nut, rod or tube on a plate)
@@ -153,7 +182,7 @@ local function hexpts(c, n, af, turn)
 end
 -- hexagon with the 30 degree chamfer of a real head, standing on c along n
 local function hex(name, c, n, af, h, turn, mat)
-  local cap_h = h >= 0.014 and 0.0052 or 0
+  local cap_h = h >= 0.012 and 0.0052 or 0
   prism(name, hexpts(c, n, af, turn), n * (h - cap_h), mat)
   if cap_h > 0 then
     emit(name .. " chamfer", revolve_axis({{0, 0}, {af * 0.5, 0}, {af * 0.42, cap_h}, {0, cap_h}},
@@ -162,13 +191,13 @@ local function hex(name, c, n, af, h, turn, mat)
 end
 local function wash_t(d) return math.max(0.0052, d * 0.15) end
 local function washer(c, n, d)
-  emit("washer", extrude(profile.ring(d * 0.93, d * 0.5), c, c + n * wash_t(d)), GALV)
+  emit("washer", extrude(profile.ring(d * 0.93, d * 0.5), c, c + n * wash_t(d)), WASH)
 end
-local function thread(c, n, d, len) -- V thread rings from c along n
-  local p, pitch = {{0, 0}, {d / 2, 0}}, d * 0.125
+local function thread(c, n, d, len, coarse) -- V thread rings from c along n
+  local p, pitch = {{0, 0}, {d / 2, 0}}, d * (coarse or 0.125)
   local k = math.floor(len / pitch)
   for i = 0, k - 1 do
-    p[#p + 1] = {d * 0.43, (i + 0.5) * pitch}
+    p[#p + 1] = {d * (coarse and 0.39 or 0.43), (i + 0.5) * pitch}
     p[#p + 1] = {d / 2, (i + 1) * pitch}
   end
   p[#p + 1] = {d * 0.38, k * pitch + pitch * 0.6}
@@ -188,7 +217,7 @@ local function bolt_forms(at, n, grip, d, lod, turn)
   emit("shank", extrude(profile.circle(d / 2), at - n * t, at + n * (grip + t)), GALV)
   washer(at + n * grip, n, d)
   hex("nut", at + n * (grip + t), n, af, d * 0.8, (turn or 0) + 0.35, GALV)
-  thread(at + n * (grip + t + d * 0.8), n, d, d * 0.45)
+  thread(at + n * (grip + t + d * 0.8), n, d, d * ((scene == 2 or scene == 5) and 0.8 or 0.45), (scene == 2 or scene == 5) and 0.18)
 end
 
 local bolts = {} -- forms of one bolt per size and direction, moved into each hole
@@ -227,42 +256,52 @@ local TG, TS = 0.012, 0.012 -- gusset and spade thickness
 local SW = 0.160            -- spade width
 
 -- half of a slotted tube end: the slot plane holds the axis, the gap takes the spade
+-- hollow round section with a 0.2 mm seam, fine enough to shade round
+local function pipe(r, t)
+  local p = {}
+  for i = 0, 96 do p[#p + 1] = {r * cos(0.002 + i * (2 * pi - 0.004) / 96), r * sin(0.002 + i * (2 * pi - 0.004) / 96)} end
+  for i = 96, 0, -1 do p[#p + 1] = {(r - t) * cos(0.002 + i * (2 * pi - 0.004) / 96), (r - t) * sin(0.002 + i * (2 * pi - 0.004) / 96)} end
+  return profile.polygon(p)
+end
 local function halftube(a, b, d, side, r, t)
   local e2, e1 = Y * side, unit(d:cross(Y))
-  local g = TS / 2
+  local g, N = TS / 2, scene == 2 and 48 or 12
   local a0, a1 = math.asin(g / r), math.asin(g / (r - t))
   local p = {}
-  for i = 0, 12 do
-    local q = a0 + (pi - 2 * a0) * i / 12
+  for i = 0, N do
+    local q = a0 + (pi - 2 * a0) * i / N
     p[#p + 1] = a + e1 * (r * cos(q)) + e2 * (r * sin(q))
   end
-  for i = 12, 0, -1 do
-    local q = a1 + (pi - 2 * a1) * i / 12
+  for i = N, 0, -1 do
+    local q = a1 + (pi - 2 * a1) * i / N
     p[#p + 1] = a + e1 * ((r - t) * cos(q)) + e2 * ((r - t) * sin(q))
   end
   prism("slotted end", p, b - a, PAINT)
+  local cap = {}
+  for i = 0, N do cap[i + 1] = p[i + 1] end
+  prism("closing plate", cap, unit(b - a) * -0.008, PAINT)
 end
 
 -- The end of a web member at working point wp: direction d (in the XZ plane), tube CHS od x t,
 -- the spade welded into its slot and bolted to the gusset. Returns the point where the tube starts.
-local function webend(wp, d, od, t, s0, lod)
+local function webend(wp, d, od, t, s0, lod, cut)
   local r, L = od / 2, 0.17
   local q = unit(d:cross(Y))        -- in-plane normal of the member
   local off = Y * (TG / 2 + TS / 2) -- the tube axis sits on the spade, beside the gusset
   local function P(s, v) return wp + d * s + q * v + off end
   local e = s0 - 0.21
-  plate_("spade plate", {P(e, -SW / 2 + 0.012), P(e + 0.012, -SW / 2), P(s0, -SW / 2), P(s0 + L, -r * 0.55),
-    P(s0 + L, r * 0.55), P(s0, SW / 2), P(e + 0.012, SW / 2), P(e, SW / 2 - 0.012)}, Y, TS, PAINT)
+  plate_("spade plate", {P(e, -SW / 2 + 0.012), P(e + 0.012, -SW / 2), P(s0, -SW / 2), P(s0 + L, -r - 0.006),
+    P(s0 + L, r + 0.006), P(s0, SW / 2), P(e + 0.012, SW / 2), P(e, SW / 2 - 0.012)}, Y, TS, PAINT)
   if lod == 0 then return P(s0, 0) end -- far frames: the tube simply takes the spade
-  halftube(P(s0, 0), P(s0 + L, 0), d, 1, r, t)
+  if not cut then halftube(P(s0, 0), P(s0 + L, 0), d, 1, r, t) end
   halftube(P(s0, 0), P(s0 + L, 0), d, -1, r, t)
   if lod > 0 then
     local g = TS / 2
     local h = sqrt(r * r - g * g) - 0.002
     for _, sv in ipairs{-1, 1} do
-      for _, sy in ipairs{-1, 1} do
+      for _, sy in ipairs(cut and {-1} or {-1, 1}) do
         weld(P(s0 + 0.004, sv * h) + Y * (sy * TS / 2), P(s0 + L - 0.004, sv * h) + Y * (sy * TS / 2),
-          Y * sy, q * sv, 0.006)
+          Y * sy, q * sv, scene == 2 and 0.010 or 0.006)
       end
     end
   end
@@ -298,7 +337,7 @@ local function gusset(wp, along, into, ch, webs, lod)
   if lod > 0 then
     for _, sy in ipairs{-1, 1} do
       weld(wp + along * (a_min - 0.03) + into * ch + Y * (sy * TG / 2),
-        wp + along * (a_max + 0.03) + into * ch + Y * (sy * TG / 2), into, Y * sy, 0.008)
+        wp + along * (a_max + 0.03) + into * ch + Y * (sy * TG / 2), into, Y * sy, scene == 2 and 0.012 or 0.008)
     end
   end
 end
@@ -426,19 +465,19 @@ end
 -- ------------------------------------------------------------------ column base and foundation
 local function anchor(c, lod) -- c: on the foundation top (z = 0), plate from 0.05 to 0.09
   local d = 0.036
-  emit("anchor bolt M36", extrude(profile.circle(d / 2), c - Z * 0.78, c + Z * 0.135), GALV)
+  emit("anchor bolt M36", extrude(profile.circle(d / 2), c - Z * 0.78, c + Z * 0.153), GALV)
   if lod == 0 then
     return
   end
   -- levelling nut and washer in the grout, under the base plate
   washer(c + Z * 0.05, Z * -1, d)
   hex("levelling nut", c + Z * (0.05 - wash_t(d)), Z * -1, 0.055, 0.029, 0.1, GALV)
-  local pw = 0.045
+  local pw = 0.052
   local function q(sx, sy) return c + V(sx * pw, sy * pw, 0.090) end
-  prism("washer plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, Z * 0.010, GALV)
-  hex("anchor nut", c + Z * 0.100, Z, 0.055, 0.029, 0.2, GALV)
-  hex("lock nut", c + Z * 0.129, Z, 0.055, 0.018, 0.6, GALV)
-  thread(c + Z * 0.147, Z, d, 0.040)
+  prism("washer plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, Z * 0.016, WASH)
+  hex("anchor nut", c + Z * 0.106, Z, 0.055, 0.029, 0.2, GALV)
+  hex("lock nut", c + Z * 0.135, Z, 0.055, 0.018, 0.6, GALV)
+  thread(c + Z * 0.153, Z, d, 0.070, scene == 3 and 0.2)
   -- end plate and nut anchoring the foot of the bolt
   hex("foot nut", c - Z * 0.780, Z, 0.055, 0.029, 0, BAR)
   local function f(sx, sy) return c + V(sx * 0.06, sy * 0.06, -0.751) end
@@ -523,10 +562,14 @@ local function footing(c, cut)
   end
   for k = 0, 7 do
     local z = -0.08 - k * 0.14
-    rebar("link d10", {q(-0.495, -0.395, z), q(0.495, -0.395, z), q(0.495, 0.395, z), q(-0.495, 0.395, z)}, 0.010, true)
+    rebar("link d10", {q(0.495, -0.395, z), q(0.495, 0.395, z), q(-0.495, 0.395, z), q(-0.495, -0.395, z)}, 0.010, true)
+    local at = q(0.495, -0.395, z)
+    for i, u in ipairs{V(-0.22, 0.975, 0), V(-0.975, 0.22, 0)} do -- 135 degree hooks
+      emit("link hook d10", extrude(profile.circle(0.005), at, at + u * 0.11 - Z * (0.008 * i)), BAR)
+    end
   end
   for i = 0, 14 do
-    local x = -1.12 + i * 0.16
+    local x = -1.10 + i * 0.16 -- clear of the starter bars
     rebar("bottom bar d16", {q(x, -0.98, -1.55), q(x, -0.98, -1.732), q(x, 0.98, -1.732), q(x, 0.98, -1.55)}, 0.016)
     rebar("top bar d12", {q(x, -0.98, -1.17), q(x, 0.98, -1.17)}, 0.012)
   end
@@ -590,7 +633,7 @@ local function crane()
       end
     end
     -- travelling bridge: box girder, end carriages with wheels, trolley and hook
-    local y, z = 4 * bay + 2.4, rail_z + 0.40
+    local y, z = 2 * bay + 4.0, rail_z + 0.40
     for _, s in ipairs{-1, 1} do
       local x = s * rail_x
       for _, dy in ipairs{-1.2, 1.2} do
@@ -606,7 +649,7 @@ local function crane()
       emit("trolley wheel", extrude(profile.circle(0.09), q(0.3, b - 0.04, 0.42), q(0.3, b + 0.04, 0.42)), GALV)
     end
     prism("hoist body", {q(-0.42, -0.30, 0.05), q(0.42, -0.30, 0.05), q(0.42, 0.30, 0.05), q(-0.42, 0.30, 0.05)}, Z * 0.34, PAINT)
-    emit("hoist drum", extrude(profile.circle(0.14), q(-0.34, 0, -0.10), q(0.34, 0, -0.10)), PAINT)
+    emit("hoist drum", extrude(profile.circle(0.14), q(-0.34, 0, -0.09), q(0.34, 0, -0.09)), PAINT)
     for _, a in ipairs{-0.07, 0.07} do
       emit("wire rope", extrude(profile.circle(0.007), q(a, 0, -0.10), q(a, 0, -3.0)), GALV)
     end
@@ -618,6 +661,38 @@ local function crane()
     end
     table.insert(hk, 1, q(0, 0, -3.32))
     for i = 1, #hk - 1 do emit("hook", extrude(profile.circle(0.025), hk[i], hk[i + 1]), GALV) end
+    -- service walkway on one side of the girder, cable festoon on the other
+    local function deck(name, x0, y0, z0, x1, y1, z1, mat)
+      prism(name, {V(x0, y0, z0), V(x1, y0, z0), V(x1, y1, z0), V(x0, y1, z0)}, Z * (z1 - z0), mat)
+    end
+    local xe, zw = rail_x - 0.6, z + 0.50
+    deck("walkway grating", -xe, y - 0.91, zw, xe, y - 0.21, zw + 0.03, coat("#4a5058"))
+    deck("toe board", -xe, y - 0.91, zw + 0.03, xe, y - 0.90, zw + 0.13, CRANE)
+    for i = 0, 16 do
+      local px = -xe + 0.02 + i * (2 * xe - 0.04) / 16
+      emit("walkway post", extrude(profile.rect(0.04, 0.04), V(px, y - 0.87, zw + 0.03), V(px, y - 0.87, zw + 1.10)), CRANE)
+    end
+    for _, h in ipairs{0.60, 1.10} do
+      local yr = y - (h < 1 and 0.828 or 0.87) -- the knee rail runs beside the posts
+      emit("walkway rail", extrude(profile.circle(0.022), V(-xe, yr, zw + h), V(xe, yr, zw + h)), CRANE)
+    end
+    deck("festoon track", -rail_x + 0.3, y + 0.21, z + 0.62, tx, y + 0.27, z + 0.68, GALV)
+    local n = math.floor((tx + rail_x - 0.3) / 0.9)
+    for i = 0, n - 1 do
+      local x0, w = -rail_x + 0.3 + i * 0.9, (tx + rail_x - 0.3) / n
+      x0 = -rail_x + 0.3 + i * w
+      local prev = V(x0, y + 0.25, z + 0.62)
+      for j = 1, 6 do
+        local p = V(x0 + w * j / 6, y + 0.25, z + 0.62 - 0.42 * sin(pi * j / 6))
+        emit("festoon cable", extrude(profile.circle(0.012), prev, p), coat("#26282b"))
+        prev = p
+      end
+    end
+    -- a floor beam on two slings, on its way up
+    bar("lifted beam IPE 400", IPE400, q(-3.0, 0, -5.4), q(3.0, 0, -5.4), Y, Z, PAINT)
+    for _, dx in ipairs{-2.2, 2.2} do
+      emit("sling", extrude(profile.circle(0.012), q(0, 0, -3.62), q(dx, 0, -5.2)), BAR)
+    end
   end)
 end
 
@@ -645,14 +720,19 @@ local function purlins()
       bar("purlin IPE 200", IPE200, c, c + Y * bay, l.u, l.up, PAINT)
     end
   end)
+  for _, l in ipairs(lines) do -- short overhangs past the gable frames
+    local c = l.top + l.up * 0.100
+    for _, y in ipairs{-0.12, length} do bar("purlin IPE 200", IPE200, c + Y * y, c + Y * (y + 0.12), l.u, l.up, PAINT) end
+  end
   local function cleats(bolted)
     return function()
       for _, l in ipairs(lines) do
         local top, u, up = l.top, l.u, l.up
         local function q(a, b) return top + u * a + up * b end
-        plate_("purlin cleat", {q(0.006, 0), q(0.066, 0), q(0.066, 0.02), q(0.012, 0.15), q(0.006, 0.15)}, Y, 0.008, PAINT)
+        local function c(y, h) return top + u * 0.0068 + up * h + Y * y end
+        plate_("purlin cleat", {c(-0.09, 0), c(0.09, 0), c(0.09, 0.14), c(0.07, 0.16), c(-0.07, 0.16), c(-0.09, 0.14)}, u, 0.008, PAINT)
         if bolted then
-          for _, dy in ipairs{-0.06, 0.06} do bolt(q(0.006, 0.075) + Y * dy - u * 0.0116, u, 0.0196, 0.012, 1) end
+          for _, dy in ipairs{-0.055, 0.055} do bolt(top - u * 0.0028 + up * 0.10 + Y * dy, u, 0.0136, 0.012, 1) end
         end
       end
     end
@@ -722,8 +802,8 @@ local function sidewalls()
             end
             bar("transom", {{0, 0}, {0.10, 0}, {0.10, 0.04}, {0, 0.04}}, V(x, y0, z), V(x, y1, z), out, Z, PAINT)
           else
-            bar("wall panel", {{0, 0.003}, {0.10, 0.003}, {0.10, h - 0.012}, {0.09, h - 0.012}, {0.09, h - 0.003},
-              {0.012, h - 0.003}, {0.012, h - 0.012}, {0, h - 0.012}}, V(x, y0, z), V(x, y1, z), out, Z, SKIN)
+            bar("wall panel", {{0, 0}, {0.10, 0}, {0.10, h}, {0, h}}, V(x, y0, z), V(x, y1, z), out, Z, SKIN)
+            bar("panel joint", {{-0.006, h - 0.014}, {0, h - 0.014}, {0, h}, {-0.006, h}}, V(x, y0, z), V(x, y1, z), out, Z, coat("#a4a7a6"))
           end
         end
         z = z + h
@@ -735,7 +815,7 @@ end
 
 local MULLION = rhs(0.14, 0.07, 0.004)
 local TRANSOM = {{0, -0.03}, {0.09, -0.03}, {0.09, 0.03}, {0, 0.03}}
-local SEAL = {{0, 0}, {0.03, 0}, {0.03, 0.012}, {0, 0.012}}
+local SEAL = {{0, 0}, {0.03, 0}, {0.03, 0.017}, {0, 0.017}}
 local function gable()
   group("glazed gable", function()
     local y = length + 0.27
@@ -755,10 +835,10 @@ local function gable()
         local zl = zs[j + 1] and zs[j + 1] or htop(x0)
         local zr = zs[j + 1] and zs[j + 1] or htop(x1)
         local function q(x, z) return V(x, y + 0.055, z) end
-        local xa, xb = x0 + 0.045, x1 - 0.045
+        local xa, xb = x0 + 0.035, x1 - 0.035
         prism("glazing unit", {q(xa, za + 0.045), q(xb, za + 0.045), q(xb, zr - 0.045), q(xa, zl - 0.045)}, Y * 0.028, GLASS)
         bar("transom", TRANSOM, V(x0 + 0.035, y - 0.02, za), V(x1 - 0.035, y - 0.02, za), Y, Z, PAINT)
-        bar("gasket", SEAL, V(xa, y + 0.055, za + 0.036), V(xb, y + 0.055, za + 0.036), Y, Z, GASKET)
+        bar("gasket", SEAL, V(xa, y + 0.055, za + 0.029), V(xb, y + 0.055, za + 0.029), Y, Z, GASKET)
       end
     end
     bar("gable plinth", {{0, 0}, {0.3, 0}, {0.3, 0.15}, {0, 0.15}}, V(-wall_x, length + 0.12, 0), V(wall_x, length + 0.12, 0), Y, Z, CONC)
@@ -769,12 +849,128 @@ local function gable()
   end)
 end
 
+-- the shop floor in use: stair, welding bay, gas trolley, a truss on stands, a personnel door
+local function workshop()
+  group("workshop", function()
+    local function box(name, x0, y0, z0, x1, y1, z1, mat)
+      prism(name, {V(x0, y0, z0), V(x1, y0, z0), V(x1, y1, z0), V(x0, y1, z0)}, Z * (z1 - z0), mat)
+    end
+    local function tube(name, a, b, r, mat) emit(name, extrude(profile.circle(r), a, b), mat) end
+    local dark, red, green, black = coat("#3d434a"), coat("#7d4b44"), coat("#4d6055"), coat("#26282b")
+
+    -- stair to the mezzanine
+    local xr, y0 = -span / 2 + 0.245 + 4.2, 2 * bay + 0.15
+    local rise_, going, n = 3.86 / 19, 0.26, 19
+    for _, x in ipairs{xr - 1.05, xr - 0.04} do
+      prism("stair stringer", {V(x, y0, 3.86), V(x, y0, 3.56), V(x, y0 + n * going - 0.35, 0.002),
+        V(x, y0 + n * going + 0.05, 0.002), V(x, y0 + n * going + 0.05, 0.18)}, X * 0.04, PAINT)
+      for i = 1, n - 1, 3 do
+        local y, z = y0 + (i + 0.5) * going, 3.86 - (i + 0.5) * rise_
+        emit("stair post", extrude(profile.rect(0.04, 0.04), V(x + 0.02, y, z), V(x + 0.02, y, z + 1.05)), dark)
+      end
+      tube("handrail", V(x + 0.02, y0 + 1.5 * going, 3.86 - 1.5 * rise_ + 1.05),
+        V(x + 0.02, y0 + 16.5 * going, 3.86 - 16.5 * rise_ + 1.05), 0.024, GALV)
+    end
+    for i = 1, n - 1 do
+      local y, z = y0 + (i - 1) * going, 3.86 - i * rise_
+      box("stair tread", xr - 1.01, y, z - 0.04, xr - 0.04, y + going + 0.02, z, coat("#6d737a"))
+    end
+
+    -- welding table with vice and power source
+    local tx, ty = 2.2, 13.0
+    box("welding table top", tx, ty, 0.84, tx + 2.0, ty + 1.0, 0.87, dark)
+    for _, x in ipairs{tx + 0.05, tx + 1.89} do
+      for _, y in ipairs{ty + 0.05, ty + 0.89} do box("table leg", x, y, 0.002, x + 0.06, y + 0.06, 0.84, dark) end
+    end
+    box("table shelf", tx + 0.11, ty + 0.11, 0.25, tx + 1.89, ty + 0.89, 0.27, dark)
+    box("vice base", tx + 1.7, ty + 0.08, 0.87, tx + 1.9, ty + 0.24, 0.93, black)
+    box("vice jaw", tx + 1.72, ty + 0.05, 0.93, tx + 1.88, ty + 0.11, 1.03, black)
+    box("vice jaw", tx + 1.72, ty + 0.17, 0.93, tx + 1.88, ty + 0.23, 1.03, black)
+    for i = 0, 2 do
+      box("offcut", tx + 0.25 + i * 0.16, ty + 0.2, 0.87, tx + 0.33 + i * 0.16, ty + 0.8, 0.91, PAINT)
+    end
+    box("welding source", tx + 2.35, ty + 0.2, 0.12, tx + 2.85, ty + 0.9, 0.78, red)
+    box("source panel", tx + 2.40, ty + 0.19, 0.50, tx + 2.80, ty + 0.2, 0.72, black)
+    for _, x in ipairs{tx + 2.35, tx + 2.81} do
+      for _, y in ipairs{ty + 0.3, ty + 0.8} do
+        tube("castor", V(x, y, 0.062), V(x + 0.04, y, 0.062), 0.060, black)
+      end
+    end
+
+    -- gas trolley: two cylinders, regulators, hoses
+    local gx, gy = 5.9, 12.4
+    for i, col in ipairs{red, green} do
+      local c = V(gx + (i - 1) * 0.27, gy, 0.10)
+      emit("gas cylinder", revolve_axis({{0, 0}, {0.115, 0}, {0.115, 1.22}, {0.10, 1.30}, {0.06, 1.36}, {0.035, 1.38},
+        {0.035, 1.44}, {0, 1.44}}, c, c + Z), col)
+      tube("regulator", c + V(0, -0.07, 1.47), c + V(0, 0.03, 1.47), 0.035, GALV)
+      emit("valve", revolve_axis({{0, 0}, {0.022, 0}, {0.022, 0.07}, {0, 0.07}}, c + Z * 1.44, c + Z * 2.44), GALV)
+    end
+    box("trolley base", gx - 0.16, gy - 0.16, 0.07, gx + 0.43, gy + 0.16, 0.10, dark)
+    for _, x in ipairs{gx - 0.15, gx + 0.42} do tube("trolley post", V(x, gy + 0.14, 0.10), V(x, gy + 0.14, 1.60), 0.018, dark) end
+    tube("trolley handle", V(gx - 0.15, gy + 0.14, 1.60), V(gx + 0.42, gy + 0.14, 1.60), 0.018, dark)
+    box("cylinder strap", gx - 0.15, gy + 0.115, 0.85, gx + 0.42, gy + 0.13, 0.90, dark)
+    for _, x in ipairs{gx - 0.22, gx + 0.43} do tube("trolley wheel", V(x, gy + 0.08, 0.102), V(x + 0.06, gy + 0.08, 0.102), 0.10, black) end
+
+    -- a roof truss segment being assembled on two stands
+    local ya, yb, h, x0, x1 = 20.0, 21.7, 0.90, -4.5, 3.0
+    bar("chord on stands", BOT, V(x0, ya, h), V(x1, ya, h), Y, Z, PAINT)
+    bar("chord on stands", BOT, V(x0, yb, h), V(x1, yb, h), Y, Z, PAINT)
+    for i = 0, 6 do
+      local xa, xb = x0 + 0.2 + i * 1.02, x0 + 0.2 + (i + 1) * 1.02
+      local p, q = V(xa, i % 2 == 0 and ya or yb, h), V(xb, i % 2 == 0 and yb or ya, h)
+      tube("web on stands", p, q, 0.045, PAINT)
+    end
+    for _, x in ipairs{x0 + 0.9, x1 - 0.9} do
+      box("stand rail", x - 0.05, ya - 0.2, h - 0.16, x + 0.05, yb + 0.2, h - 0.08, CRANE)
+      for _, y in ipairs{ya - 0.18, yb + 0.12} do
+        box("stand leg", x - 0.03, y, 0.002, x + 0.03, y + 0.06, h - 0.16, CRANE)
+        box("stand foot", x - 0.25, y - 0.02, 0.002, x + 0.25, y + 0.08, 0.032, CRANE)
+      end
+    end
+
+    -- personnel door with a vision panel and a lamp over it
+    local wx = -(span / 2 + 0.245)
+    local function on_wall(name, d, ya_, za, yb_, zb_, mat) box(name, wx, ya_, za, wx + d, yb_, zb_, mat) end
+    on_wall("door frame", 0.08, 19.9, 0.30, 19.98, 2.50, dark)
+    on_wall("door frame", 0.08, 21.02, 0.30, 21.10, 2.50, dark)
+    on_wall("door frame", 0.08, 19.98, 2.42, 21.02, 2.50, dark)
+    on_wall("door leaf", 0.04, 19.98, 0.30, 21.02, 2.42, green)
+    box("door glazing", wx + 0.04, 20.3, 1.5, wx + 0.05, 20.7, 2.15, "glass #dfeaf0")
+    box("door handle", wx + 0.04, 20.08, 1.30, wx + 0.09, 20.22, 1.34, GALV)
+    box("door step", wx, 19.9, 0.002, wx + 0.45, 21.1, 0.30, CONC)
+    on_wall("lamp", 0.16, 20.25, 2.66, 20.75, 2.82, "light panel #fff1d0")
+  end)
+end
+
+local function yard()
+  group("yard", function()
+    local function box(name, x0, y0, z0, x1, y1, z1, mat)
+      prism(name, {V(x0, y0, z0), V(x1, y0, z0), V(x1, y1, z0), V(x0, y1, z0)}, Z * (z1 - z0), mat)
+    end
+    local y0 = length + 0.42
+    box("yard paving", -34, y0, -0.20, 34, y0 + 40, -0.02, "concrete paving #b9b5ac")
+    local y = y0 + 16
+    box("neighbour wall", -30, y, -0.02, 30, y + 0.3, 7.4, "render #d6d1c6")
+    box("neighbour coping", -30.05, y - 0.05, 7.4, 30.05, y + 0.35, 7.55, coat("#70767c"))
+    for x = -27, 27, 4.5 do
+      box("neighbour pier", x - 0.2, y - 0.12, -0.02, x + 0.2, y, 7.4, "render #c9c3b6")
+      box("neighbour window", x + 1.2, y - 0.04, 4.6, x + 3.3, y, 5.8, coat("#56646f"))
+    end
+    box("neighbour gate", -2.6, y - 0.05, -0.02, 2.6, y, 4.2, coat("#8a9096"))
+    for x = -20, 18, 0.8 do
+      if x < -4 or x > 4 then box("clipped hedge", x, y - 2.2, -0.02, x + 0.8, y - 1.5, 0.95, "hedge #5c7247") end
+    end
+  end)
+end
+
 local function bracing()
   group("bracing", function()
     local function rod(a, b, d) -- tension rod with a fork plate at each end and a turnbuckle
       local u = unit(b - a)
-      emit("bracing rod", extrude(profile.circle(d / 2), a + u * 0.25, b - u * 0.25), GALV)
       local m = (a + b) * 0.5
+      emit("bracing rod", extrude(profile.circle(d / 2), a + u * 0.25, m - u * 0.13), GALV)
+      emit("bracing rod", extrude(profile.circle(d / 2), m + u * 0.13, b - u * 0.25), GALV)
       emit("turnbuckle", extrude(profile.chs(d * 2.2, d * 0.5), m - u * 0.15, m + u * 0.15), GALV)
       for _, e in ipairs{{a, u}, {b, u * -1}} do
         emit("rod fork", extrude(profile.rect(d * 2.4, d * 0.6), e[1] + e[2] * 0.10, e[1] + e[2] * 0.27), PAINT)
@@ -792,8 +988,8 @@ local function bracing()
       end
       for k = 0, bays - 1 do
         for _, z in ipairs{zb, ztop(xf) + 0.22} do
-          emit("eaves strut CHS 139.7x5", extrude(profile.chs(0.1397, 0.005), V(s * span / 2, k * bay + 0.16, z - (z > zb and 0 or 0)),
-            V(s * span / 2, (k + 1) * bay - 0.16, z)), PAINT)
+          emit("eaves strut CHS 139.7x5", extrude(profile.chs(0.1397, 0.005), V(s * span / 2, k * bay + 0.006, z - (z > zb and 0 or 0)),
+            V(s * span / 2, (k + 1) * bay - 0.006, z)), PAINT)
         end
       end
     end
@@ -814,8 +1010,8 @@ local function bracing()
     local px2 = (xf - 0.02) / (panels / 2)
     for _, i in ipairs{-2, 2} do
       for k = 0, bays - 1 do
-        emit("bottom chord tie CHS 88.9x4", extrude(profile.chs(0.0889, 0.004), V(i * px2, k * bay + 0.09, zb - 0.02),
-          V(i * px2, (k + 1) * bay - 0.09, zb - 0.02)), PAINT)
+        emit("bottom chord tie CHS 88.9x4", extrude(profile.chs(0.0889, 0.004), V(i * px2, k * bay + 0.08, zb - 0.02),
+          V(i * px2, (k + 1) * bay - 0.08, zb - 0.02)), PAINT)
       end
     end
   end)
@@ -832,7 +1028,22 @@ local function floor_()
         local y1 = (j + 1) * bay - 0.004
         local function q(x, y) return V(x, y, -0.197) end
         local p = {q(a, y0 + 0.004), q(b, y0 + 0.004), q(b, y1), q(a, y1)}
-        prism("floor slab 200", p, Z * 0.199, "concrete #a29e96")
+        prism("floor slab 200", p, Z * 0.199, coat("#a5a299"))
+      end
+    end
+  end)
+end
+
+local function lights()
+  group("lighting", function()
+    local lens = "lens coating #f4f2ea"
+    for k = 1, bays - 1 do
+      for _, x in ipairs{-9, 0, 9} do
+        local top = V(x, k * bay, zb - 0.08)
+        emit("hanger", extrude(profile.circle(0.012), top - Z * 0.55, top), GALV)
+        emit("luminaire", revolve_axis({{0, 0}, {0.23, 0}, {0.22, 0.05}, {0.09, 0.16}, {0.05, 0.22}, {0, 0.22}},
+          top - Z * 0.77, top), coat("#2e3237"))
+        emit("lens", revolve_axis({{0, 0}, {0.19, 0}, {0.19, 0.02}, {0, 0.02}}, top - Z * 0.79, top), lens)
       end
     end
   end)
@@ -856,15 +1067,42 @@ local function site_stock()
     local px, py = 7.6, 11.0
     for _, dy in ipairs{0.5, 2.9, 5.3} do box("bearer", px, py + dy, 0.002, px + 1.0, py + dy + 0.12, 0.102, "timber #a9875f") end
     for k = 0, 6 do
-      local z = 0.102 + k * 0.127
+      local z = 0.102 + k * 0.126
       box("stacked panel skin", px, py, z, px + 1.0, py + 6.0, z + 0.006, SKIN)
       box("stacked panel core", px + 0.004, py + 0.004, z + 0.006, px + 0.996, py + 5.996, z + 0.120, CORE)
       box("stacked panel skin", px, py, z + 0.120, px + 1.0, py + 6.0, z + 0.126, SKIN)
     end
-    for _, lx in ipairs{-12.6, -12.4, 12.4, 12.6} do
-      box("floor line", lx - 0.05, 0, 0.002, lx + 0.05, length - 0.5, 0.008, CRANE)
+    for _, lx in ipairs{-12.3, 12.3} do
+      box("walkway", lx - 0.55, 0, 0.002, lx + 0.55, length - 0.5, 0.008, coat("#6f8a78"))
+      for _, e in ipairs{-0.6, 0.6} do box("floor line", lx + e - 0.05, 0, 0.002, lx + e + 0.05, length - 0.5, 0.008, CRANE) end
     end
   end)
+end
+
+-- beam to column flange: end plate, eight M20, welds, stiffeners in the column; xa = flange face
+local function beamjoint(xa, xe, y, z, lod)
+  bar("mezzanine beam IPE 400", IPE400, V(xa + 0.020, y, z), V(xe, y, z), Y, Z, PAINT)
+  local function q(sy, sz) return V(xa + 0.010, y + sy * 0.10, z + sz) end
+  plate_("end plate", {q(-1, -0.28), q(1, -0.28), q(1, 0.24), q(-1, 0.24)}, X, 0.020, PAINT)
+  for _, sz in ipairs{-0.238, -0.150, -0.060, 0.135} do
+    for _, sy in ipairs{-0.055, 0.055} do
+      bolt(V(xa - 0.023, y + sy, z + sz), X, 0.043, 0.020, lod, sz * 30)
+    end
+  end
+  for _, s in ipairs{-1, 1} do
+    for _, sf in ipairs{-0.193, 0.193} do
+      weld(V(xa + 0.020, y + s * 0.004, z + sf), V(xa + 0.020, y + s * 0.085, z + sf), X, Z * (sf > 0 and 1 or -1), 0.007)
+      if lod == 2 then
+            for _, w in ipairs{-1, 1} do
+              weld(V(xa - 0.023, y + s * 0.033, z + sf + w * 0.0075), V(xa - 0.023, y + s * 0.145, z + sf + w * 0.0075), X * -1, Z * w, 0.006)
+              weld(V(xa - 0.040, y + s * 0.006, z + sf + w * 0.0075), V(xa - 0.450, y + s * 0.006, z + sf + w * 0.0075), Y * s, Z * w, 0.006)
+            end
+          end
+plate_("web stiffener", {V(xa - 0.023, y + s * 0.006, z + sf), V(xa - 0.467, y + s * 0.006, z + sf),
+        V(xa - 0.467, y + s * 0.145, z + sf), V(xa - 0.023, y + s * 0.145, z + sf)}, Z, 0.015, PAINT)
+    end
+    weld(V(xa + 0.020, y + s * 0.0043, z - 0.18), V(xa + 0.020, y + s * 0.0043, z + 0.18), X, Y * s, 0.006)
+  end
 end
 
 -- office mezzanine along the left wall: beams with end plates on the columns
@@ -874,22 +1112,7 @@ local function mezzanine()
     local xb = xa + 4.2
     for k = 0, 2 do
       local y = k * bay
-      bar("mezzanine beam IPE 400", IPE400, V(xa + 0.020, y, z), V(xb - 0.095, y, z), Y, Z, PAINT)
-      local function q(sy, sz) return V(xa + 0.010, y + sy * 0.10, z + sz) end
-      plate_("end plate", {q(-1, -0.28), q(1, -0.28), q(1, 0.24), q(-1, 0.24)}, X, 0.020, PAINT)
-      for _, sz in ipairs{-0.238, -0.150, -0.060, 0.135} do
-        for _, sy in ipairs{-0.055, 0.055} do
-          bolt(V(xa + 0.020, y + sy, z + sz), X * -1, 0.043, 0.020, k == 0 and 2 or 1, sz * 30)
-        end
-      end
-      for _, s in ipairs{-1, 1} do
-        for _, sf in ipairs{-0.193, 0.193} do
-          weld(V(xa + 0.020, y + s * 0.004, z + sf), V(xa + 0.020, y + s * 0.085, z + sf), X, Z * (sf > 0 and 1 or -1), 0.007)
-          plate_("web stiffener", {V(xa - 0.023, y + s * 0.006, z + sf), V(xa - 0.467, y + s * 0.006, z + sf),
-            V(xa - 0.467, y + s * 0.145, z + sf), V(xa - 0.023, y + s * 0.145, z + sf)}, Z, 0.015, PAINT)
-        end
-        weld(V(xa + 0.020, y + s * 0.0043, z - 0.18), V(xa + 0.020, y + s * 0.0043, z + 0.18), X, Y * s, 0.006)
-      end
+      beamjoint(xa, xb - 0.095, y, z, k == 0 and 2 or 1)
       bar("mezzanine post HEA 200", HEA200, V(xb, y, 0), V(xb, y, z + 0.20), Y, X, PAINT)
       local function f(sx, sy) return V(xb + sx * 0.17, y + sy * 0.17, 0) end
       prism("post base plate", {f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)}, Z * 0.025, PAINT)
@@ -906,7 +1129,7 @@ local function mezzanine()
     prism("floor deck", {q(xa, -0.15), q(xb + 0.15, -0.15), q(xb + 0.15, 2 * bay + 0.15), q(xa, 2 * bay + 0.15)}, Z * 0.06, "timber #b08a62")
     for i = 0, 8 do
       local y = i * bay / 4
-      emit("guard post", extrude(profile.rect(0.04, 0.04), V(xb + 0.11, y, z + 0.26), V(xb + 0.11, y, z + 1.36)), PAINT)
+      emit("guard post", extrude(profile.rect(0.04, 0.04), V(xb + 0.11, y, z + 0.26), V(xb + 0.11, y, z + 1.383)), PAINT)
     end
     for _, r in ipairs{{0.80, 0.043}, {1.383, 0}} do -- mid rail beside the posts, top rail on them
       emit("guard rail", extrude(profile.circle(0.024), V(xb + 0.11 + r[2], 0, z + r[1]), V(xb + 0.11 + r[2], 2 * bay, z + r[1])), GALV)
@@ -916,15 +1139,16 @@ end
 
 -- one bottom chord node of the truss: chord stub, gusset, the three web members
 local function node_parts()
-    local wp = V(0, 0, 0.62)
+    local wp = V(0, 0, 0.36)
     bar("bottom chord SHS 160x8", BOT, wp - X * 1.05, wp + X * 1.05, Y, Z, PAINT)
     local dirs = {{unit(V(-0.80, 0, 0.60)), S_DIAG, 0.1143, 0.005}, {Z, S_POST, 0.0889, 0.004},
                   {unit(V(0.80, 0, 0.60)), S_DIAG, 0.1143, 0.005}}
     local webs = {}
     for _, m in ipairs(dirs) do
       local d = m[1]
-      local pa = webend(wp, d, m[3], m[4], m[2], 2)
-      emit("web member", extrude(profile.chs(m[3], m[4]), pa, wp + d * 1.15 + Y * 0.012), PAINT)
+            local pa = webend(wp, d, m[3], m[4], m[2], 2, false)
+      local far = wp + d * 1.15 + Y * 0.012
+      emit("web member", extrude(scene == 2 and pipe(m[3] / 2, m[4]) or profile.chs(m[3], m[4]), pa, far), PAINT)
       webs[#webs + 1] = {d, m[2]}
     end
     gusset(wp, X, Z, 0.080, webs, 2)
@@ -932,31 +1156,42 @@ end
 
 -- ------------------------------------------------------------------ scenes
 if scene == 1 then
-  frames(); crane(); purlins(); mezzanine(); site_stock(); roof(); sidewalls(); gable(); bracing(); floor_()
+  frames(); crane(); purlins(); mezzanine(); site_stock(); roof(); sidewalls(); gable(); bracing(); floor_(); yard(); workshop(); lights()
 elseif scene == 4 then
   -- the same node laid flat for the workshop drawing: its plane becomes the plan
   local flat = translate(V(0, 0, 0.5)) * rot_x(deg(-90))
   for _, f in ipairs(collect(node_parts)) do part(f.name, transform(f.form, flat), f.material) end
+elseif scene == 5 then
+  -- beam to column end plate joint, stubs standing in the studio
+  group("beam to column joint", function()
+    bar("column HEA 500", HEA500, V(-0.245, 0, 0), V(-0.245, 0, 1.75), Y, X, PAINT)
+    beamjoint(0, 0.85, 0, 1.05, 2)
+    local ground = coat("#5b5f65")
+    prism("studio floor", {V(-7, -6, -0.1), V(7, -6, -0.1), V(7, 6, -0.1), V(-7, 6, -0.1)}, Z * 0.1, ground)
+    prism("backdrop", {V(-7, -6, 0), V(7, -6, 0), V(7, -5.9, 0), V(-7, -5.9, 0)}, Z * 5, ground)
+    prism("backdrop side", {V(-4, -5.9, 0), V(-3.9, -5.9, 0), V(-3.9, 6, 0), V(-4, 6, 0)}, Z * 5, ground)
+  end)
 elseif scene == 2 then
   -- one bottom chord node of the truss, set on two trestles
   group("truss node", function()
     node_parts()
-    local wp = V(0, 0, 0.62)
-    for _, x in ipairs{-0.82, 0.82} do
-      local top = wp.z - 0.080
-      prism("trestle head", {V(x - 0.06, -0.20, top - 0.08), V(x + 0.06, -0.20, top - 0.08), V(x + 0.06, 0.20, top - 0.08),
-        V(x - 0.06, 0.20, top - 0.08)}, Z * 0.08, "timber #9b7650")
-      for _, y in ipairs{-0.16, 0.16} do
-        prism("trestle leg", {V(x - 0.03, y - 0.03, 0), V(x + 0.03, y - 0.03, 0), V(x + 0.03, y + 0.03, 0),
-          V(x - 0.03, y + 0.03, 0)}, Z * (top - 0.08), "timber #9b7650")
-      end
+    for _, x in ipairs{-0.93, 0.93} do
+      prism("support block", {V(x - 0.06, -0.12, 0), V(x + 0.06, -0.12, 0), V(x + 0.06, 0.12, 0), V(x - 0.06, 0.12, 0)},
+        Z * 0.28, coat("#3c4045"))
     end
-    prism("workshop floor", {V(-6, -4, -0.1), V(6, -4, -0.1), V(6, 6, -0.1), V(-6, 6, -0.1)}, Z * 0.1, "concrete #8f8c86")
+    local ground = coat("#5b5f65")
+    prism("studio floor", {V(-9, -5, -0.1), V(9, -5, -0.1), V(9, 7, -0.1), V(-9, 7, -0.1)}, Z * 0.1, ground)
+    prism("backdrop", {V(-9, -5, 0), V(9, -5, 0), V(9, -4.9, 0), V(-9, -4.9, 0)}, Z * 5, ground)
   end)
 else
   group("column base", function()
     local c = V(0, 0, 1.88) -- lifted so that the whole foundation is seen
     footing(c, true)
     base(c, 1, 2, true, 0.95)
+    -- the same dark studio as the node study
+    local ground = coat("#5b5f65")
+    prism("studio floor", {V(-8, -8, -0.1), V(8, -8, -0.1), V(8, 8, -0.1), V(-8, 8, -0.1)}, Z * 0.1, ground)
+    prism("backdrop", {V(-8, 5.9, 0), V(8, 5.9, 0), V(8, 6, 0), V(-8, 6, 0)}, Z * 8, ground)
+    prism("backdrop side", {V(-6, -8, 0), V(-5.9, -8, 0), V(-5.9, 5.9, 0), V(-6, 5.9, 0)}, Z * 8, ground)
   end)
 end
