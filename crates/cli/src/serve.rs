@@ -17,6 +17,7 @@ use ddc_ai::{Secret, ToolOutcome};
 use ddc_app::ai::headless::LiveProject;
 use serde_json::json;
 
+use crate::served::{self, Files, Saved};
 use crate::{EXIT_FAILED, EXIT_OK};
 
 pub const USAGE: &str = "ddc tool serve [--project <in.ddc>] [--out <out.ddc>] [--force] [--port N] [--token-file <file>]
@@ -263,6 +264,8 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
     let _ = out.flush();
     let closed = stdin_closed();
     let mut calls = 0usize;
+    let mut saved_out = Saved::default();
+    let mut said = String::new();
     // writes since the last copy of the unsaved work
     let (mut fresh, mut last) = (0usize, Instant::now());
     while !closed.load(Ordering::SeqCst) {
@@ -280,12 +283,29 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         if !call.gate.start() {
             continue;
         }
-        let o = match crate::tool::check(&call.name, &call.args) {
-            Ok(()) => live.invoke(&call.name, &call.args),
-            Err(e) => ToolOutcome::error(e),
+        let mut files = Files { input: a.project.as_deref(), out: a.out.as_deref(), force: a.force, saved: &mut saved_out };
+        let before = live.queued();
+        let o = match served::answer(&live, &call.name, &call.args, &mut files) {
+            Some(o) => o,
+            None => match crate::tool::check(&call.name, &call.args) {
+                Ok(()) => {
+                    let mut o = live.invoke(&call.name, &call.args);
+                    if o.is_error {
+                        o.text = served::for_client(&call.name, &o.text);
+                    }
+                    o
+                }
+                Err(e) => ToolOutcome::error(served::for_client(&call.name, &e)),
+            },
         };
         calls += 1;
         let wrote = !o.is_error && ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit | Kind::Session));
+        // a read of a session changes nothing, a dropped or new item does
+        if live.queued() != before || ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit) && !o.is_error) {
+            saved_out.current = false;
+        }
+        let mut o = o;
+        served::once(&mut said, &mut o.text);
         let _ = call.reply.send(o);
         if wrote {
             fresh += 1;
@@ -300,11 +320,12 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
     let queued = live.queued();
     let mut recovery = None;
     let (saved, error) = match (&a.out, &mut spare) {
-        (Some(o), Some(spare)) if queued > 0 => {
-            let done = if !a.force && o.exists() {
+        (Some(o), Some(spare)) if queued > 0 || saved_out.stamp.is_some() => {
+            let mut files = Files { input: a.project.as_deref(), out: Some(o), force: a.force, saved: &mut saved_out };
+            let done = if !files.may_write(o) {
                 Err(format!("{} appeared while serving and is kept (--force replaces it)", o.display()))
             } else {
-                live.save_copy(o)
+                files.write(&live, o)
             };
             match done {
                 Ok(()) => {

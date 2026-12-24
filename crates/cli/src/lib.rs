@@ -36,6 +36,8 @@ pub mod render;
 #[cfg(feature = "ai")]
 pub mod serve;
 #[cfg(feature = "ai")]
+mod served;
+#[cfg(feature = "ai")]
 pub mod tool;
 
 use serde_json::{json, Value};

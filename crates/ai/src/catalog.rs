@@ -326,6 +326,7 @@ fn run_checks() -> Schema {
             )),
         ),
         ("offset", opt(desc("Skip this many findings: the next page, as next.offset of the reply gives it", int()))),
+        ("severity", opt(desc("Least severity listed: error, or warning (with errors); left out: everything", enum_(&["error", "warning"])))),
     ])
 }
 
@@ -3818,9 +3819,13 @@ pub fn schemas_at(ceiling: Tier, images: bool) -> Vec<ToolSchema> {
 }
 
 pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
-    (s.input)().validate(args).map_err(|e| match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
-        Some(h) => format!("{e}; {}", h.2),
-        None => e,
+    let input = (s.input)();
+    input.validate(args).map_err(|e| {
+        let e = match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
+            Some(h) => format!("{e}; {}", h.2),
+            None => e,
+        };
+        format!("{e}; call shape: {}", input.sample(""))
     })
 }
 
@@ -4862,6 +4867,18 @@ mod tests {
         ok("edit_type", json!({ "title": "t", "type": "mep_system:2", "sizes": [{ "domain": "duct", "shape": "rect", "from": "300x200", "to": "400x200" }] }));
         ok("edit_type", json!({ "title": "t", "ref": "stair:4", "name": "St 180", "params": [{ "name": "Riser max", "value": "180" }] }));
         ok("discard_option", json!({ "id": 3 }));
+    }
+
+    #[test]
+    fn every_tool_shows_a_call_shape_that_it_accepts() {
+        for s in catalog() {
+            let shape = (s.input)().sample("");
+            assert_eq!((s.input)().validate(&shape), Ok(()), "{} {shape}", s.name);
+            let e = validate(s, &json!({"no_such_argument": 1})).unwrap_err();
+            assert!(e.contains("call shape: {"), "{}: {e}", s.name);
+        }
+        let e = validate(spec("delete_elements"), &json!({"title": "x", "refs": ["wall:1"]})).unwrap_err();
+        assert!(e.contains(r#""target":{"refs":["wall:12"]}"#), "{e}");
     }
 
     #[test]

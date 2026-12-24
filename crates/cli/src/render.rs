@@ -132,6 +132,18 @@ fn solid(a: &Args) -> Result<Made, String> {
     Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: String::new() })
 }
 
+/// The picture of a project as PNG bytes with its size.
+pub(crate) fn png(project: &Path, plan_of: Option<String>, yaw: f32, pitch: f32, size: Option<u32>) -> Result<(Vec<u8>, u32, u32), String> {
+    let a = Args { project: project.to_path_buf(), plan: plan_of, yaw, pitch, size, out: None };
+    let made = crate::guarded(|| match &a.plan {
+        Some(level) => plan(&a, level),
+        None => solid(&a),
+    });
+    crate::export::reset_view();
+    let made = made?;
+    Ok((made.png, made.w, made.h))
+}
+
 fn work(a: &Args) -> Result<(PathBuf, Made), String> {
     if !a.project.is_file() {
         return Err(format!("no project file {}", a.project.display()));

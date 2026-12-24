@@ -787,7 +787,13 @@ fn refuse_unknown_fields(cat: &str, o: &J) -> Result<(), String> {
     let mut all: Vec<&str> = known.to_vec();
     all.extend(["level", "type"]);
     if let Some(k) = m.keys().find(|k| !all.contains(&k.as_str())) {
-        let near = ddc_ai::schema::closest_name(k, &all).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
+        let near = match ddc_ai::schema::closest_name(k, &all) {
+            _ if super::tools_read::is_edit_field(cat, k) => {
+                format!("{k} is set after creation: update_elements {{\"title\": \"Set {k}\", \"target\": {{\"refs\": [\"{cat}:ID\"]}}, \"set\": {{\"{k}\": value}}}}; ")
+            }
+            Some(n) => format!("did you mean {n}? "),
+            None => String::new(),
+        };
         return Err(format!(
             "unknown field {} for a {cat}: {near}{cat} takes {} (describe_category {cat})",
             fmt::clip(k, 40),
@@ -970,7 +976,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             let top_level = level_of(c, o, "top_level", dl)?;
             let origin = p2(&o["origin"], "origin")?;
             let angle = f(o, "angle", 0.0)?.to_radians();
-            if o["shape"].is_null() {
+            let plain = ["shape", "width", "max_riser", "landing", "top_offset"].iter().all(|k| o[*k].is_null());
+            if plain {
                 NewElem::Stair { level, top_level, origin, angle }
             } else {
                 NewElem::GenStair {
@@ -979,7 +986,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                     top_offset: f(o, "top_offset", 0.0)?,
                     origin,
                     angle,
-                    shape: stair_shape(o)?,
+                    shape: if o["shape"].is_null() { ddc_model::StairShape::Straight } else { stair_shape(o)? },
                     width: f(o, "width", 1.2)?,
                     max_riser: f(o, "max_riser", 0.18)?,
                     landing: f(o, "landing", 1.2)?,
@@ -1198,7 +1205,8 @@ fn place_fitted(
             let one = || -> Result<_, String> { Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?)) };
             one().map_err(|e| if list.len() > 1 { of_item(i, &e) } else { e })
         })
-        .collect::<Result<Vec<_>, String>>()?
+        .collect::<Result<Vec<_>, String>>()
+        .map_err(|e| CmdError::wire(ErrorCode::InvalidArgs, e))?
         .into_iter()
         .unzip();
     let mut placed = a.clone();
@@ -3200,5 +3208,22 @@ mod tests {
         let note = v["note"].as_str().unwrap_or_default();
         assert!(note.contains("Save") && !note.contains("Apply to"), "{note}");
         assert_ne!(v["note"], json!(crate::ai::session::AWAITING_APPLY));
+    }
+}
+
+#[cfg(test)]
+mod described_fields_tests {
+    /// What `describe_category` lists for creating is what `create_elements` takes.
+    #[test]
+    fn every_described_create_field_is_accepted() {
+        let cats = ["wall", "door", "window", "floor", "room", "column", "beam", "comp", "ceiling", "roof", "stair", "mep", "curtain"];
+        for cat in cats {
+            let described = super::super::tools_read::category_fields(cat).unwrap();
+            for line in described["create"].as_array().unwrap() {
+                let name = line.as_str().unwrap().split([' ', ':', ',']).next().unwrap();
+                let item = serde_json::json!({ name: 1 });
+                assert!(super::refuse_unknown_fields(cat, &item).is_ok(), "{cat}: {name}");
+            }
+        }
     }
 }

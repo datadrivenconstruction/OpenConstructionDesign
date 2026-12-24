@@ -518,6 +518,13 @@ pub static VIEW_LEVEL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(
 /// Sheets made for `--view`: the only ones written.
 static VIEW_SHEETS: std::sync::Mutex<Option<Vec<i64>>> = std::sync::Mutex::new(None);
 
+/// Forgets the view and picture width of an earlier export in the same process.
+pub(crate) fn reset_view() {
+    *VIEW_LEVEL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *VIEW_SHEETS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *PICTURE_WIDTH.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// Reads `plan:<level>` of `--view`.
 pub fn parse_view(v: &str) -> Result<String, String> {
     match v.split_once(':') {
