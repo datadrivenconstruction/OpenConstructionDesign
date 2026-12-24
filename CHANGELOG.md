@@ -19,6 +19,14 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
 
+### AI agents (MCP and `ddc`)
+
+- `ddc mcp stdio` works with no editor window: it serves the whole tool list on a copy of the project, answers the handshake before the project is loaded, saves changes by itself, never over an existing file, and does not save a mass deletion.
+- Over MCP without a window an agent can take plan and 3D pictures, export IFC, PDF, XLSX and energy files and save the project.
+- `ddc deliver` hands over one project file and the named exports into a result folder, all or nothing, and names the views to look at. A project that fails its own check is not handed over; `ddc check --pictures` draws the same views.
+- `ddc guide` explains how an agent connects, builds, looks, checks and hands over; the download carries it as AGENTS.md.
+- Refused tool calls show a shape that is accepted. An opening sized in millimetres is answered with the value in metres, a pattern spacing may be a plain length, check results can list errors or warnings only, and a room made without a number gets the next free one.
+
 ### Realistic view
 
 - Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
