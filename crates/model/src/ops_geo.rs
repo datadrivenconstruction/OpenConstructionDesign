@@ -489,7 +489,7 @@ fn body_spec(m: &Model, run: &Run, meta: &GeoMeta, form: &Form, void: bool) -> R
             Err(unsupported("a body that follows an element cannot cut or be cut"))
         }
         GeoPlan::Solid { spec, .. } => Ok(solid(spec)),
-        GeoPlan::Mass(mut spec) => {
+        GeoPlan::Mass(mut spec, _) => {
             spec.void = void;
             Ok(spec)
         }

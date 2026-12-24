@@ -15,6 +15,8 @@ use super::realism::{
 };
 use std::collections::HashMap;
 
+use crate::mat_mech::mech_defaults;
+use crate::solids::SolidIfc;
 use crate::{Error, Model};
 
 /// Sag of sampled arcs, m: the axis stays within 0.1 mm of the true curve.
@@ -242,6 +244,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         radius,
         bend: t.bend,
         ecc: t.ecc,
+        bearing: true,
     };
     match form {
         Form::Extrusion { profile, start, end } | Form::Edged { profile, start, end, .. } => {
@@ -336,6 +339,9 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         let glass = s.material.to_lowercase().contains("glass") || s.material.to_lowercase().contains("glaz");
         let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass };
         let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
+        if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {
+            mb.bearing = load_bearing(s.ifc.as_ref(), &s.material, si, &tags);
+        }
         if let Some(si) = b.info {
             // a tube's size is its outside; its wall counts only when below what is rolled
             let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL { si.min_side } else { si.thin };
@@ -349,6 +355,26 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         inp.members.extend(b.member);
     }
     Ok(())
+}
+
+/// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
+/// material, a bent tag or a thin rolled section does, so stones, bricks and finishes are left out.
+fn load_bearing(ifc: Option<&SolidIfc>, material: &str, si: &SectionInfo, tags: &Tags) -> bool {
+    match ifc.map(|c| c.class.as_str()) {
+        Some("IfcColumn" | "IfcBeam" | "IfcMember" | "IfcPile") => return true,
+        None | Some("IfcBuildingElementProxy") => {}
+        Some(_) => return false,
+    }
+    let base = tags_of(material).0;
+    let frame = ["steel", "aluminium", "timber", "concrete", "concrete_light"];
+    let class = mech_defaults(&base).map(|d| d.class);
+    // a wedge or ragged stone also counts as an open shape: rolled walls are far thinner
+    let rolled = class.is_none() && si.shape != Shape::Bar && si.thin < 0.2 * si.min_side;
+    rolled
+        || tags.bend.is_some()
+        || class.is_some_and(|c| frame.contains(&c))
+        // grades the material defaults do not name
+        || ["s275", "s420", "s460"].iter().any(|g| base.to_lowercase().contains(g))
 }
 
 /// Plates with what they join, bolts with edge distance and pitch.

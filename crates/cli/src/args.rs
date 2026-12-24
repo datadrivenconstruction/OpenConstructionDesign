@@ -159,6 +159,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut exports = vec![];
     let (mut out, mut level, mut allow_many) = (None, None, false);
     let mut motion = false;
+    let mut max_ops = None;
     let (mut brief, mut force, mut allow_unreviewed) = (None, false, false);
     let (mut in_place, mut verify) = (false, false);
     let mut metrics = None;
@@ -199,6 +200,12 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--fail-on" => fail_on = crate::check::FailOn::parse(&it.next().ok_or("--fail-on needs error, warning or never")?.to_string_lossy())?,
             "--allow-many" => allow_many = true,
             "--motion" => motion = true,
+            "--max-ops" => {
+                let hard = ddc_script::OPS_HARD;
+                let v = it.next().ok_or(format!("--max-ops needs a number from 1 to {hard}"))?.to_string_lossy().into_owned();
+                let n = v.parse::<u64>().ok().filter(|n| (1..=hard).contains(n));
+                max_ops = Some(n.ok_or(format!("--max-ops {v}: expected a number from 1 to {hard}"))?);
+            }
             "--after" => {
                 let v = it.next().ok_or("--after needs a journal seq")?.to_string_lossy().into_owned();
                 after = v.parse::<i64>().ok().filter(|n| *n >= 0).ok_or(format!("--after {v}: expected a journal seq (0 or more)"))?;
@@ -354,6 +361,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                 params,
                 level,
                 allow_many,
+                max_ops,
                 levels: levels.unwrap_or(1),
                 force,
                 update,

@@ -11,7 +11,7 @@ use super::plan::{push, CompileCx, PlanError, PlanOp};
 use super::session::{Core, Done};
 use ddc_ai::CallCx;
 use ddc_ops::{Cat, Envelope, Op, Ref};
-use ddc_script::{GeoScript, Link, RunOpts, Sandbox, ScriptError, ScriptRun};
+use ddc_script::{ErrorKind, GeoScript, LimitKind, Link, RunOpts, Sandbox, ScriptError, ScriptRun};
 use serde_json::{json, Map, Value as J};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -63,7 +63,7 @@ pub fn run(
     params: &J,
     allow_many: bool,
 ) -> Result<ScriptRun, String> {
-    run_at(ed, level_of(ed)?, script, params, allow_many)
+    run_at(ed, level_of(ed)?, script, params, allow_many, false).map_err(|e| e.1)
 }
 
 /// The level a recipe was built on: that of its first element still in the model.
@@ -91,13 +91,23 @@ fn run_at(
     script: &str,
     params: &J,
     allow_many: bool,
-) -> Result<ScriptRun, String> {
+    raised: bool,
+) -> Result<ScriptRun, (Option<LimitKind>, String)> {
     let mut opts = RunOpts::new(level, params.clone());
     opts.limits.allow_many = allow_many;
-    opts.world = ddc_script::World::for_script(script, &ed.model)?;
-    let r = Sandbox.run(script, &opts).map_err(script_err)?;
+    if raised {
+        opts.limits.set_ops(ddc_script::OPS_HARD);
+    }
+    opts.world = ddc_script::World::for_script(script, &ed.model).map_err(|e| (None, e))?;
+    let r = Sandbox.run(script, &opts).map_err(|e| {
+        let limit = match e.kind {
+            ErrorKind::Limit(k) => Some(k),
+            _ => None,
+        };
+        (limit, script_err(e))
+    })?;
     if let Some(i) = r.env.check().first() {
-        return Err(format!("script output failed the envelope check: {i:?}"));
+        return Err((None, format!("script output failed the envelope check: {i:?}")));
     }
     Ok(r)
 }
@@ -414,7 +424,16 @@ pub fn rerun_item(
     })?;
     let new_params = merged(&old_params, params)?;
     let level = recipe_level(ed, id)?;
-    let old = run_at(ed, level.clone(), &rec.script, &old_params, true)?;
+    // the usual limits first: raised ones only for a recipe that needs them (`ddc run --max-ops`),
+    // so one that loops on new params is still refused at once
+    let (old, raised) = match run_at(ed, level.clone(), &rec.script, &old_params, true, false) {
+        Ok(r) => (r, false),
+        Err((Some(LimitKind::Ops | LimitKind::Cpu), _)) => {
+            let again = run_at(ed, level.clone(), &rec.script, &old_params, true, true);
+            (again.map_err(|e| e.1)?, true)
+        }
+        Err((_, e)) => return Err(e),
+    };
     if old.hash != rec.hash {
         return Err(format!(
             "recipe {id} no longer builds what it built (stored hash {}, now {}): the script, \
@@ -423,8 +442,10 @@ pub fn rerun_item(
             &old.hash[..old.hash.len().min(12)]
         ));
     }
+    // a script given now keeps the default limits
+    let raised = raised && script.is_none();
     let script = script.map_or_else(|| rec.script.clone(), str::to_string);
-    let new = run_at(ed, level, &script, &new_params, true)?;
+    let new = run_at(ed, level, &script, &new_params, true, raised).map_err(|e| e.1)?;
     let links = ed
         .model
         .recipe_parts(id)
@@ -640,6 +661,58 @@ mod tests {
         let mm = |r: &rusqlite::Row, i| r.get::<_, f64>(i).map(|x| (x * 1000.0).round() as i64);
         let rows = st.query_map([], |r| Ok([mm(r, 0)?, mm(r, 1)?, mm(r, 2)?, mm(r, 3)?, mm(r, 4)?])).unwrap();
         Ok(rows.map(Result::unwrap).collect())
+    }
+
+    #[test]
+    fn a_recipe_built_under_a_raised_ops_limit_can_be_rerun() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "ring");
+        let script = "part('p', extrude(profile.rect(0.2, 0.2), vec3(0, 0, 0), vec3(2, 0, 0)))";
+        let o = run.call("run_script", &json!({"title": "p", "script": script}));
+        assert!(!o.is_error, "{}", o.text);
+        crate::ai::exec::apply(&mut ed, &run.compiled()).unwrap();
+        // as `ddc run --max-ops` leaves it: the same parts, after more lines than the default allows
+        ed.model
+            .sql()
+            .execute("UPDATE recipe SET script = 'for i = 1, 300000 do\nend\n' || script", [])
+            .unwrap();
+        let id = ed.model.recipes().unwrap()[0].id;
+        rerun_item(&ed, id, &json!({}), false, None).map(|_| ()).unwrap();
+    }
+
+    /// An applied one-part recipe whose loop runs `param('n')` times.
+    fn looping_recipe() -> (crate::editor::Editor, i64) {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "loop");
+        let script = "for i = 1, param('n', 1, {min = 1}) do\nend\npart('p', extrude(profile.rect(0.2, 0.2), vec3(0, 0, 0), vec3(2, 0, 0)))";
+        let o = run.call("run_script", &json!({"title": "p", "script": script}));
+        assert!(!o.is_error, "{}", o.text);
+        crate::ai::exec::apply(&mut ed, &run.compiled()).unwrap();
+        let id = ed.model.recipes().unwrap()[0].id;
+        (ed, id)
+    }
+
+    #[test]
+    fn params_that_make_a_stored_recipe_loop_are_refused_at_the_usual_limit() {
+        let (ed, id) = looping_recipe();
+        let e = rerun_item(&ed, id, &json!({"n": 300000}), false, None).map(|_| ()).unwrap_err();
+        assert!(e.contains("operations limit of 200000"), "{e}");
+    }
+
+    #[test]
+    fn an_endless_stored_recipe_stops_on_cancel() {
+        let (ed, id) = looping_recipe();
+        ed.model
+            .sql()
+            .execute("UPDATE recipe SET script = 'while true do end\n' || script", [])
+            .unwrap();
+        let t = ddc_geom::cancel::Token::new()
+            .until(web_time::Instant::now() + std::time::Duration::from_millis(100));
+        let e = ddc_geom::cancel::scope(&t, || rerun_item(&ed, id, &json!({}), false, None).map(|_| ()))
+            .unwrap_err();
+        assert!(e.contains("cancelled"), "{e}");
     }
 
     fn lua(script: &str) -> Result<Vec<[i64; 5]>, String> {

@@ -284,3 +284,43 @@ fn a_mistyped_param_is_an_error_also_when_a_script_is_unchanged() {
     assert_ne!(o.status.code(), Some(0), "{}", text(&o));
     assert!(text(&o).contains("is not a parameter of any of the scripts"), "{}", text(&o));
 }
+
+#[test]
+fn max_ops_raises_the_operations_limit_within_a_bound() {
+    let d = tmp("max_ops");
+    let long = script(
+        &d,
+        "long.lua",
+        &format!("local x = 0\nfor i = 1, 300000 do\n  x = x + 1\nend\n{}", rows(&["a"], 0.0)),
+    );
+    let out = d.join("out.ddc");
+    let run = |extra: &[&str]| {
+        let mut args = vec!["run", "--new", s(&long), "--out", s(&out), "--force"];
+        args.extend(extra);
+        ddc(&args)
+    };
+    let o = run(&[]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("operations limit of 200000") && text(&o).contains("--max-ops"), "{}", text(&o));
+    let o = run(&["--max-ops", "250000"]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("operations limit of 250000"), "{}", text(&o));
+    let o = run(&["--max-ops", "1000000"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert_eq!(names(&out), ["a"]);
+    for bad in ["0", "many", "20000001"] {
+        let o = run(&["--max-ops", bad]);
+        assert_ne!(o.status.code(), Some(0));
+        assert!(text(&o).contains("20000000"), "{bad}: {}", text(&o));
+    }
+}
+
+#[test]
+fn a_full_revolve_builds() {
+    let d = tmp("ring");
+    let sc = script(&d, "ring.lua", "part('ring', revolve(profile.rect(0.2, 0.2), vec3(0, 0, 0), 3, deg(360)))\n");
+    let out = d.join("out.ddc");
+    let o = ddc(&["run", "--new", s(&sc), "--out", s(&out)]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert_eq!(solids(&out).len(), 1);
+}

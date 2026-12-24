@@ -2497,9 +2497,18 @@ pub(crate) fn follow_shifted(db: &Connection, ids: &[i64]) -> Result<Inv, Error>
 
 impl Model {
     pub fn add_mass(&mut self, s: &MassSpec) -> Result<i64, Error> {
+        self.add_mass_painted(s, "")
+    }
+
+    /// A new form with every face painted `material` (empty: unpainted), as one undo step.
+    pub(crate) fn add_mass_painted(&mut self, s: &MassSpec, material: &str) -> Result<i64, Error> {
         let s = &prepare(&self.db, s, None)?;
+        let faces = if material.is_empty() { Default::default() } else { s.form.eval()?.tags() };
         self.op("mass_add", |db| {
             let id = write(db, s, None)?;
+            for face in &faces {
+                db.execute("INSERT INTO mass_paint VALUES (?1,?2,?3)", params![id, *face, material])?;
+            }
             let inv = Inv::default()
                 .delete("mass_paint", "mass", id)
                 .delete("mass", "id", id);
