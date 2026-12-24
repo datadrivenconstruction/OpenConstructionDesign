@@ -422,6 +422,48 @@ fn envelope_boolean_cut_keeps_link() {
 }
 
 #[test]
+fn a_second_cut_goes_on_and_the_part_can_still_be_moved() {
+    let mut m = model();
+    let lv = m.add_level("geo-L1", 1.0).unwrap();
+    let cut = |tool| Op::Geometry(GeoOp::Boolean { kind: BoolKind::Cut, a: Ref::slot(1), b: Tool::Ref { of: Ref::slot(tool) }, keep_tool: true });
+    let shift = Op::Transform {
+        target: Targets::one(Ref::slot(1)),
+        xf: Xform::Move { by: ddc_ops::V3::m(0.0, 0.0, 0.25) },
+        copy: false,
+    };
+    let ops = vec![
+        geo_mass(1, lv, extrude(square(4.0), 0.0)),
+        geo_mass(2, lv, extrude(square(1.0), 1.0)),
+        geo_mass(3, lv, extrude(square(1.0), -1.0)),
+        cut(2),
+        cut(3),
+        shift,
+    ];
+    let r = m.apply_envelope(&envelope(vec![group(1, &[], ops)])).unwrap();
+    let (_, a) = slot_id(&r, 1);
+    let first = m.boolean_dependents(a).unwrap();
+    assert_eq!(first.len(), 1, "the second cut takes the first result, not the part again");
+    assert_eq!(m.boolean_dependents(first[0]).unwrap().len(), 1);
+}
+
+#[test]
+fn set_layers_gives_a_wall_the_type_of_its_new_build_up() {
+    let mut m = model();
+    let r = m.apply_envelope(&building()).unwrap();
+    let v = serde_json::json!({"layers": [{"material": "masonry", "thickness": 0.3}], "type": null});
+    let set = Op::Set {
+        target: Targets::one(r.created[2].1.clone()),
+        fields: vec![Field::new("layers", ddc_ops::Value::plain(v))],
+    };
+    m.apply_envelope(&envelope(vec![group(1, &[], vec![set])])).unwrap();
+    let n: i64 = m
+        .db
+        .query_row("SELECT count(*) FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE t.name='Wall 300 masonry'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[test]
 fn envelope_convert_reports_loss() {
     let mut m = model();
     let lv = m.add_level("geo-L1", 1.0).unwrap();
