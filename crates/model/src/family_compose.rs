@@ -1010,7 +1010,10 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         }
         None => {
             for (path, n) in out {
-                problem(p, path, "unit", format!("{n} has no unit"), Some(NO_UNIT_FIX.into()));
+                // a number in the wrong place of an outline reads as one without a unit
+                let usage = path.rsplit('/').find_map(ddc_geom::component::signature);
+                let fix = usage.map_or_else(|| NO_UNIT_FIX.to_string(), |u| format!("{NO_UNIT_FIX}; the outline is {u}"));
+                problem(p, path, "unit", format!("{n} has no unit"), Some(fix));
             }
         }
     }

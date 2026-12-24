@@ -717,8 +717,9 @@ fn close_to(topic: &str) -> Vec<&'static Topic> {
 
 fn topic_answer(t: &str) -> Option<ToolOutcome> {
     if t == FAMILY_TOOL {
-        let text = format!("Parts:\n{}\n{FAMILY_COMPOSE_HELP}", ddc_model::family_parts::index().join("\n"));
-        return Some(ToolOutcome::ok(json!({"topic": t, "kind": "note", "text": text}).to_string()));
+        let mut out = json!({"topic": t, "kind": "note"});
+        add_family_help(&mut out);
+        return Some(ToolOutcome::ok(out.to_string()));
     }
     if let Some(r) = recipe(t) {
         let mut out = json!({"recipe": t, "kind": "note", "text": r});

@@ -194,7 +194,7 @@ impl Checks {
     }
 
     /// Takes the worker's result when it is there; shows count, time and cancel until then.
-    fn family_progress(&mut self, ui: &mut Ui, m: &Model, cat: &Catalog) {
+    fn family_progress(&mut self, ui: &mut Ui, m: &Model, th: &ddc_ui::Theme, cat: &Catalog) {
         let Some(run) = &self.family else { return };
         match run.rx.try_recv() {
             Ok(measured) => {
@@ -217,7 +217,7 @@ impl Checks {
                 let (done, total, secs) = (done.to_string(), run.total.to_string(), run.started.elapsed().as_secs().to_string());
                 ui.horizontal_wrapped(|ui| {
                     ui.label(cat.tf("fam.val.rule_progress", &[("done", &done), ("total", &total), ("s", &secs)]));
-                    if ui.button(cat.t("job.cancel")).clicked() {
+                    if Button::quiet(&cat.t("job.cancel")).show(ui, th).clicked() {
                         run.token.cancel();
                     }
                 });
@@ -338,7 +338,7 @@ pub fn tab(
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
-    st.checks.family_progress(ui, &cx.ed.model, cx.cat);
+    st.checks.family_progress(ui, &cx.ed.model, cx.th, cx.cat);
     if !shares_with_findings(&st.checks) || st.checks.ids.has_report() {
         // nothing but a note below the sections: one scroll, so no section header is cut off
         let run = egui::ScrollArea::vertical()
@@ -397,7 +397,7 @@ pub fn tab(
 /// The tab for a parent that scrolls: the sections and the findings in one column, no scroll
 /// area of their own.
 pub fn flat(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>, hot: &mut Option<Vec<ElKey>>) {
-    st.checks.family_progress(ui, &cx.ed.model, cx.cat);
+    st.checks.family_progress(ui, &cx.ed.model, cx.th, cx.cat);
     super::requirements::section(ui, &mut st.checks.reqs, cx, acts, hot);
     ui.separator();
     super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
@@ -638,7 +638,7 @@ mod tests {
 
     #[test]
     fn family_rules_are_measured_off_the_ui_thread_with_a_count() {
-        let def = "family T\nparam D length = 5mm\nextrude A circle(0, 0, D) z(0, 1mm)\nrule D >= 8mm\n";
+        let def = "family T\nparam D length type 5mm\nextrude A circle(0, 0, D) z(0, 1mm)\nrule D >= 8mm\n";
         let input = RuleInput { def: def.into(), type_values: vec![], values: vec![] };
         let stamp = Stamp { project: None, revision: 1 };
         let run = FamilyRun::start(stamp, vec![], vec![(7, input)]);

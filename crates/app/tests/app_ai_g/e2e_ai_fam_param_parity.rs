@@ -131,7 +131,7 @@ fn a_bare_number_for_any_family_length_is_metres() {
 #[test]
 fn a_value_that_breaks_a_family_rule_is_refused_with_the_rule() {
     const BUSH: &str = "family Bush\ncategory generic\nparam S length type 100mm\nparam D length type 50mm\n\
-        extrude Plate rect(0, 0, S, D) z(0, 20mm)\nrule D < S\ntype \"T1\" S=100mm D=50mm\n";
+        extrude Plate rect(0, 0, S, D) z(0, 20mm)\nrule D < S\ntype \"T1\" S=100mm, D=50mm\n";
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
     let fid = ed.model.load_family(BUSH).unwrap();

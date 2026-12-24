@@ -4,7 +4,7 @@ use super::{family_rules_touched, run_with_build, CheckScope};
 use crate::{CompSpec, Model};
 use ddc_geom::component::Lod;
 
-const OLD: &str = "family Peg\ncategory generic\nhost none\nparam D length = 10mm\n\
+const OLD: &str = "family Peg\ncategory generic\nhost none\nparam D length instance 10mm\n\
 extrude Body circle(0, 0, D / 2) z(0, 20mm)\ntype \"A\"\n";
 
 #[test]

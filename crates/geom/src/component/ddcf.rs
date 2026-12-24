@@ -334,12 +334,14 @@ pub(super) fn rank(head: &str) -> u8 {
         "ref" => 12,
         "refline" | "dim" | "eq" | "align" | "angle" => 13,
         "type" => 14,
-        "extrude" | "revolve" | "sweep" | "blend" | "loft" | "mesh" | "feature" | "plant" | "hole" | "thread" => 15,
-        "symbol" => 16,
-        "connector" => 17,
-        "visible" | "origin" | "nest" | "group" | "joint" | "pattern" | "mate" => 18,
-        "tolerance" | "stack" | "surface" | "datum" | "gtol" => 18,
-        "recipe" | "work" | "resource" | "rule" => 19,
+        "extrude" | "revolve" | "sweep" | "blend" | "loft" | "mesh" | "feature" | "plant" => 15,
+        // after the bodies they cut
+        "hole" | "thread" => 16,
+        "symbol" => 17,
+        "connector" => 18,
+        "visible" | "origin" | "nest" | "group" | "joint" | "pattern" | "mate" => 19,
+        "tolerance" | "stack" | "surface" | "datum" | "gtol" => 19,
+        "recipe" | "work" | "resource" | "rule" => 20,
         "begin" => 30,
         _ => UNRANKED,
     }
@@ -347,7 +349,7 @@ pub(super) fn rank(head: &str) -> u8 {
 
 /// Rank of a head the printer does not know; `ddcf_every_operator_has_a_rank` keeps every
 /// parser statement off it.
-pub(super) const UNRANKED: u8 = 20;
+pub(super) const UNRANKED: u8 = 21;
 
 struct Item {
     rank: u8,

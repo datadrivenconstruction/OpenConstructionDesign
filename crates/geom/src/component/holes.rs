@@ -159,6 +159,7 @@ pub(super) fn parse_thread(rest: &str) -> Result<(String, Thread), String> {
     const USE: &str = "thread <hole or body> M8x1.25 [length(l)] [real] [left] [start] [depth(h)] [crest(w)] [root(w)] [runout(l)]";
     let it = items_thread(rest);
     let [target, size, clauses @ ..] = it.as_slice() else { return Err(USE.into()) };
+    // num-lint: stored family text, mm
     let num = |s: &str| s.parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0);
     let (d, pitch) = size
         .strip_prefix('M')
