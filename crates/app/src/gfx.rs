@@ -114,8 +114,7 @@ pub fn instance_with(pick: Pick, flags: wgpu::InstanceFlags) -> wgpu::Instance {
 fn dxc_in(dir: &std::path::Path) -> Option<wgpu::Dx12Compiler> {
     let dll = dir.join("dxcompiler.dll");
     let path = dll.is_file().then(|| dll.to_string_lossy().into_owned())?;
-    // wgpu 25 asks a second library for the validator: the compiler has its own since 1.8.2505
-    // and signs with it, so dxil.dll is not shipped
+    // both paths one file: wgpu 25 wants a validator library, the compiler carries its own (1.8.2505+)
     Some(wgpu::Dx12Compiler::DynamicDxc {
         dxc_path: path.clone(),
         dxil_path: path,
@@ -141,7 +140,13 @@ fn backend_options(backends: wgpu::Backends) -> wgpu::BackendOptions {
 
 #[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
 fn usable_dxc() -> Option<wgpu::Dx12Compiler> {
-    let c = dxc_in(std::env::current_exe().ok()?.parent()?)?;
+    usable_in(std::env::current_exe().ok()?.parent()?)
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+/// The compiler of `dir`, when it is there and works; None keeps FXC, with no word to the person.
+fn usable_in(dir: &std::path::Path) -> Option<wgpu::Dx12Compiler> {
+    let c = dxc_in(dir)?;
     builds_a_pipeline(&c, false).then_some(c)
 }
 
@@ -640,6 +645,20 @@ mod dxc_tests {
         assert!(super::dxc_in(&dir).is_none());
         std::fs::write(dir.join("dxcompiler.dll"), b"x").unwrap();
         assert!(super::dxc_in(&dir).is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn dxc_missing_or_broken_leaves_fxc_at_once() {
+        let dir = std::env::temp_dir().join(format!("ddc_dxc_gone_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let t = std::time::Instant::now();
+        assert!(super::usable_in(&dir).is_none(), "no library");
+        assert!(t.elapsed().as_millis() < 500, "no device is opened to find that out");
+        std::fs::write(dir.join("dxcompiler.dll"), b"not a library").unwrap();
+        // returns, so no system box waited for a click
+        assert!(super::usable_in(&dir).is_none(), "a library that does not load");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
