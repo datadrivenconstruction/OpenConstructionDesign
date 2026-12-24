@@ -701,6 +701,10 @@ fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
     assert_eq!(tiny("aluminium", flat(0.0015)), 0, "sheet");
     assert_eq!(tiny("rubber", flat(0.002)), 0, "gasket");
     assert_eq!(tiny("aluminium", tube(0.0012)), 0, "hollow profile");
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_solid(&solid(l, "steel", Form::Extrusion { profile: tube(0.001), start: 0.0, end: 0.03 })).unwrap();
+    assert_eq!(left_over(&m, &[K_TINY]), Vec::<String>::new(), "a bushing");
     for mat in ["steel", "aluminium", "concrete", ""] {
         assert_eq!(tiny(mat, flat(0.0002)), 1, "a sliver of a cut, {mat:?}");
     }
