@@ -9,8 +9,10 @@
 use crate::editor::Editor;
 use crate::expr_field::{eval, Dom, Scope};
 use crate::shell::EditorApp;
-use crate::units::{DecimalMark, InputError, Units, INCH, PAIR_SEP};
+use crate::units::{decimals_of, fmt_fixed_mark, fmt_num_lang, DecimalMark, InputError, Units, INCH, PAIR_SEP};
 use crate::wall_tool::{Event, Key, Mode};
+use ddc_ui::i18n::Lang;
+use ddc_ui::widgets::field::NumberFormat;
 use egui;
 use std::cell::RefCell;
 
@@ -287,6 +289,39 @@ fn tool_waits(app: &EditorApp) -> bool {
     app.ed.tool_armed() || app.ed.opening_mode || app.active_command().is_some()
 }
 
+/// A length exactly as it was read, in the field unit: a fraction of a millimetre is never rounded
+/// away. No digit groups, so the shown number typed again reads the same.
+fn len_read(m: f64, u: Units, lang: Lang) -> String {
+    let mark = if NumberFormat::for_lang(lang).decimal == ',' { DecimalMark::Comma } else { DecimalMark::Point };
+    let v = if u == Units::Metric { m * 1000.0 } else { m / INCH };
+    let n = fmt_fixed_mark(v, decimals_of(v), mark);
+    match u {
+        Units::Metric => format!("{n}\u{a0}{}", crate::tr_str_in(lang, "unit_fmt.unit.mm")),
+        Units::Imperial => format!("{n}\""),
+    }
+}
+
+/// What a typed point or distance is read as, shown before Enter; `None` for a command word and for
+/// a line that is not a whole point yet.
+pub fn read_back(text: &str, u: Units, lang: Lang) -> Option<String> {
+    let Ok(Line::Point(p)) = parse(text, u, &|_| false) else { return None };
+    Some(match p {
+        Pt::Pair { x, y, rel, hash } => {
+            let lead = match (rel, hash) {
+                (true, _) => "@",
+                (false, true) => "#",
+                (false, false) => "",
+            };
+            format!("= {lead}{} ; {}", len_read(x, u, lang), len_read(y, u, lang))
+        }
+        Pt::Polar { len, ang } => {
+            let l = len.map(|l| len_read(l, u, lang));
+            let a = ang.map(|a| format!("< {}\u{b0}", fmt_num_lang(a, decimals_of(a), lang)));
+            format!("= {}", l.into_iter().chain(a).collect::<Vec<_>>().join(" "))
+        }
+    })
+}
+
 /// Runs one line; returns the note to show.
 pub fn submit(app: &mut EditorApp, text: &str, ai: bool) -> String {
     let t = text.trim();
@@ -379,7 +414,10 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
         app.run(sheet);
     }
     let hint = if st.ai { crate::tr("cmdl.hint_ai", &[]) } else { crate::tr("cmdl.hint", &[]) };
-    let note_w = if st.note.is_empty() { 0.0 } else { ui.available_width() * 0.35 };
+    let (units, lang) = (app.ed.tool.units, app.sh.cat.lang);
+    let point = !st.ai && tool_waits(app);
+    let read = |st: &State| if point && !st.ai { read_back(&st.text, units, lang) } else { None };
+    let note_w = if st.note.is_empty() && read(&st).is_none() { 0.0 } else { ui.available_width() * 0.35 };
     let id = egui::Id::new(FIELD_ID);
     let r = ui.add(
         egui::TextEdit::singleline(&mut st.text)
@@ -417,7 +455,9 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
         // the next point or command is typed straight on
         ui.memory_mut(|m| m.request_focus(id));
     }
-    if !st.note.is_empty() {
+    if let Some(t) = read(&st) {
+        ui.label(egui::RichText::new(ddc_ui::rtl::display(&t).into_owned()).color(th.c("text.primary")));
+    } else if !st.note.is_empty() {
         ui.label(egui::RichText::new(&st.note).color(th.c("text.secondary")));
     } else if !app.sh.echo.is_empty() {
         ui.label(egui::RichText::new(&app.sh.echo).color(th.c("text.secondary")));
@@ -616,5 +656,51 @@ mod tests {
         s.forward();
         s.forward();
         assert_eq!(s.text, "");
+    }
+
+    /// `1.200` is 1.2 mm here in every language: the line says so before Enter.
+    #[test]
+    fn a_typed_point_is_shown_as_read_before_enter() {
+        let r = |t: &str, l: Lang| read_back(t, Units::Metric, l).map(|s| s.replace('\u{a0}', " "));
+        assert_eq!(r("1.200", Lang::De).as_deref(), Some("= 1,2 mm"));
+        assert_eq!(r("1.200", Lang::En).as_deref(), Some("= 1.2 mm"));
+        assert_eq!(r("1200", Lang::De).as_deref(), Some("= 1200 mm"));
+        assert_eq!(r("@1.200;-500", Lang::De).as_deref(), Some("= @1,2 mm ; -500 mm"));
+        assert_eq!(r("#3000*2;0", Lang::De).as_deref(), Some("= #6000 mm ; 0 mm"));
+        assert_eq!(r("1.5m<22.5", Lang::De).as_deref(), Some("= 1500 mm < 22,5\u{b0}"));
+        assert_eq!(read_back("1.2", Units::Imperial, Lang::En).as_deref(), Some("= 1.2\""));
+        for t in ["", "WA", "1000;", "#5", "-200", "make a hall"] {
+            assert_eq!(r(t, Lang::De), None, "{t}");
+        }
+        // the text shown for a whole number is the text that gives it
+        for &lang in Lang::ALL {
+            let shown = read_back("1200", Units::Metric, lang).unwrap();
+            assert!(shown.starts_with("= 1200\u{a0}"), "{lang:?}: {shown}");
+        }
+    }
+
+    /// The bar itself draws it, and not while the line goes to the assistant.
+    #[test]
+    fn the_bar_shows_the_value_while_it_is_typed() {
+        let mut a = app();
+        a.sh.cat = ddc_ui::i18n::Catalog::new(Lang::De);
+        for (ai, tool, want) in [(false, true, true), (true, true, false), (false, false, false)] {
+            a.ed.opening_mode = tool;
+            ST.with(|s| *s.borrow_mut() = State { text: "1.200;0".into(), ai, ..Default::default() });
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut shown = String::new();
+            for _ in 0..2 {
+                let out = ctx.run(egui::RawInput::default(), |ctx| panel(&mut a, ctx));
+                shown = out
+                    .shapes
+                    .iter()
+                    .filter_map(|c| if let egui::Shape::Text(t) = &c.shape { Some(t.galley.text().to_string()) } else { None })
+                    .collect::<Vec<_>>()
+                    .join("|");
+            }
+            assert_eq!(shown.contains("= 1,2\u{a0}mm ; 0\u{a0}mm"), want, "{shown}");
+        }
+        ST.with(|s| *s.borrow_mut() = State::default());
     }
 }
