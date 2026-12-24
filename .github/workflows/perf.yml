@@ -280,7 +280,7 @@ jobs:
             code=${PIPESTATUS[0]}
             if [ "$code" != 0 ]; then echo "SIZE $n stopped, exit $code"; failed=1; continue; fi
             f="$RUNNER_TEMP/view/m$n.ddc"
-            run() { echo "$1 m$n"; /usr/bin/time -f "$1 m$n wall_s=%e peak_kb=%M" timeout 20m target/release/ddc-app --bench "$f" --frames "$2" || failed=1; }
+            run() { echo "$1 m$n"; /usr/bin/time -f "$1 m$n wall_s=%e peak_kb=%M" timeout 5m target/release/ddc-app --bench "$f" --frames "$2" || failed=1; }
             run COMPOSED 30
             DDC_BENCH_VIEW_CACHE=1 run VIEW-CACHE-FIRST 1
             DDC_BENCH_VIEW_CACHE=1 run VIEW-CACHE-SECOND 30

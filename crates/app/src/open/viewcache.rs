@@ -1499,6 +1499,7 @@ mod tests {
             let file = out.join(format!("m{want}.ddc"));
             let t = Instant::now();
             let mut m = ddc_model::Model::open(":memory:").unwrap();
+            ddc_model::perf::enable(true);
             let ty = types(&mut m);
             let mut k = 0;
             while count(&m) < want {
@@ -1506,6 +1507,10 @@ mod tests {
                 let (floor, mut step, mut steps) = (Instant::now(), Instant::now(), String::new());
                 let mut done = |what: &str| {
                     steps += &format!(" {what}_ms={}", ms(step));
+                    // which recompute the step took and where its time went
+                    let spans: Vec<String> =
+                        ddc_model::perf::take().iter().map(|p| format!("{}={:.0}x{}", p.name, p.ms, p.calls)).collect();
+                    println!("VIEWFILE-SPANS want={want} {what} {}", spans.join(" "));
                     step = Instant::now();
                 };
                 let lv = m.add_level(&format!("L{k}"), f64::from(k) * 3.5).unwrap();
@@ -1523,6 +1528,8 @@ mod tests {
             }
             let elements = count(&m);
             phase(want, "build", t);
+            ddc_model::perf::enable(false);
+            ddc_model::perf::take();
             let t = Instant::now();
             m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
             drop(m);
