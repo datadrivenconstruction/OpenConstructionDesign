@@ -147,6 +147,7 @@
         "additionalProperties": false,
         "properties": {
           "case": {
+            "description": "Only this load case, by name; every case when left out",
             "maxLength": 80,
             "type": "string"
           },
@@ -20563,9 +20564,11 @@
             "type": "string"
           },
           "to": {
+            "description": "line: metres from the start where the load ends; with from",
             "type": "number"
           },
           "unit": {
+            "description": "Unit of value: area kN/m2 or psf; line kN/m or plf; point kN or lbf",
             "enum": [
               "kN/m2",
               "psf",

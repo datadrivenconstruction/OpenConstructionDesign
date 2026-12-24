@@ -1497,14 +1497,14 @@ fn set_loads() -> Schema {
         ("action", desc("set: put or change the load on every element of target; delete: take loads off", enum_(&["set", "delete"]))),
         ("kind", opt(desc("area: slabs; line: walls, beams, braces; point: beams, braces", enum_(&["area", "line", "point"])))),
         ("value", opt(desc("Downward and above zero, in unit; the person's own, else give assumption", num()))),
-        ("unit", opt(enum_(&["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"]))),
+        ("unit", opt(desc("Unit of value: area kN/m2 or psf; line kN/m or plf; point kN or lbf", enum_(&["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"])))),
         ("case", opt(desc("Load case name; delete: every case when left out", str_max(80)))),
         ("category", opt(desc("Needed when the case is new", enum_(&[
             "permanent", "imposed_residential", "imposed_office", "imposed_assembly", "imposed_storage",
             "imposed_roof", "imposed_shopping", "imposed_traffic", "snow",
         ])))),
         ("from", opt(desc("line: metres from the start; with to; the whole length when both are left out", num()))),
-        ("to", opt(num())),
+        ("to", opt(desc("line: metres from the start where the load ends; with from", num()))),
         ("at", opt(desc("point: metres from the start", num()))),
         ("assumption", opt(desc("Only for a value you assume yourself: what it rests on, truthfully", str_max(200)))),
         ("add_on_top", opt(desc("set: write also where a filter load of the same case already acts; only when the person wants both", bool_()))),
@@ -1514,7 +1514,7 @@ fn set_loads() -> Schema {
 fn list_loads() -> Schema {
     obj(vec![
         ("elements", opt(desc("Refs such as floor:3 or wall:7; every element when left out", arr_max(str_(), 500)))),
-        ("case", opt(str_max(80))),
+        ("case", opt(desc("Only this load case, by name; every case when left out", str_max(80)))),
     ])
 }
 
@@ -4146,6 +4146,8 @@ mod tests {
             "rename_view",
             "convert_meshes",
             "set_value_source",
+            // a load change replaces or removes what an element carried
+            "set_loads",
             // a sized member gets another section
             "size_members",
             // a material change replaces the look of what is there
@@ -4264,6 +4266,7 @@ mod tests {
         "panel_schedule",
         "get_context",
         "list_levels",
+        "list_clashes",
         "list_loads",
         "list_materials",
         "list_types",

@@ -98,11 +98,15 @@ Reply with the family text only, no code fence. Sizes carry units. Parameterise 
 vary; give at least one type. Every visible body has mat(...) from the list, spelled the \
 same. Bodies touch, nothing floats.\n\n";
 
-/// The reference without the part about tools; features and rules shrink to one line, as the
-/// request is held to its token budget.
-fn reference() -> String {
+/// The reference without the part about tools; features and rules shrink to one line, and the
+/// recipe lines are sent only with a family that has them: the request has a token budget.
+fn reference(recipes: bool) -> String {
     const SHORT: &str = "Also `hole H cuts(B) at(x,y,z) dir(-z) d(D) through`, `rule wall all >= 1mm`.\n\n";
     let all = DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..]);
+    let all = match all.find("## Recipes and rights") {
+        Some(i) if !recipes => &all[..i],
+        _ => all,
+    };
     match (all.find("Features (keep"), all.find("## Reference planes")) {
         (Some(a), Some(b)) if a < b => format!("{}{SHORT}{}", &all[..a], &all[b..]),
         _ => all.to_string(),
@@ -121,8 +125,9 @@ fn names(list: &[String]) -> String {
     shown.join(", ")
 }
 
-fn system() -> Message {
-    Message::text(Role::System, format!("{RULES}{}", reference()))
+fn system(family: &str) -> Message {
+    let recipes = family.lines().any(|l| l.trim_start().starts_with("recipe "));
+    Message::text(Role::System, format!("{RULES}{}", reference(recipes)))
 }
 
 /// The whole request: system rules with the reference, and the brief.
@@ -135,7 +140,7 @@ pub fn messages(ask: &Ask) -> Vec<Message> {
         user.push_str(&format!("Change this family, keep its name:\n{}\n", b.trim()));
     }
     user.push_str(&format!("Brief: {}", ask.brief.trim()));
-    vec![system(), Message::text(Role::User, user)]
+    vec![system(ask.base.as_deref().unwrap_or_default()), Message::text(Role::User, user)]
 }
 
 /// Estimated tokens of the messages of a request.
@@ -163,7 +168,7 @@ pub fn repair_messages(text: &str, findings: &J) -> Vec<Message> {
             user.push_str(&format!("{}| {l}\n", i + 1));
         }
     }
-    vec![system(), Message::text(Role::User, user)]
+    vec![system(text), Message::text(Role::User, user)]
 }
 
 /// The family text of an answer: without a code fence and any words before the family line.
