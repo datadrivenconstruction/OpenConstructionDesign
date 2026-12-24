@@ -11,8 +11,8 @@ import time
 
 V210 = "cc89bfbf6"
 REPAIR = "49bfd71f"
-LABEL = "H11"
-TEST = "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"
+LABEL = "H01"
+TEST = "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle"
 # the job ends at 120 min, checkout and setup come first
 BUDGET = 100 * 60
 
