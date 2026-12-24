@@ -4,7 +4,7 @@
 //! round corner halls that join their corridor ends; a stepped block (set back, podium or
 //! cantilever) is two variants of the bar, one above the other, their stairs on one axis.
 
-use super::build::{build_bar, build_bar_ends, build_bar_one_stair, place, place_fit};
+use super::build::{build_bar, build_bar_ends, build_bar_far, build_bar_one_stair, place, place_fit};
 use super::design::Massing;
 use super::facade;
 use super::limits::BAND_DEPTH;
@@ -398,6 +398,19 @@ fn merge(into: &mut PStorey, part: PStorey, grids: bool) {
 /// more than a storey's own stair slots, one stair per wing is tried first, then two; the first
 /// with which the joined floor, whose people share all the stairs, needs no more is kept.
 fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
+    let p = shared_stairs(spec, base)?;
+    if p.copies < 2 || !super::fire::wings_short(spec, &p) {
+        return Ok(p);
+    }
+    // the joined floor asks for a stair at the free wing ends that a wing alone does not
+    let east = |s: &ProjectSpec| build_bar_far(s, true);
+    match joined(spec, base, &|s| build_bar_far(s, false), Some(&east)) {
+        Ok(q) if !super::fire::wings_short(spec, &q) => Ok(q),
+        _ => Ok(p),
+    }
+}
+
+fn shared_stairs(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
     let p = joined(spec, base, &build_bar, None)?;
     let n = p.storeys.iter().map(|s| s.layout.stairs.len()).max().unwrap_or(0);
     if n > (slots::STAIRS_OWN as usize).max(p.copies as usize) {
