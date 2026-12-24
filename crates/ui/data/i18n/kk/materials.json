@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (өз мәні)",
  "materials.mat.typical_check": "Типтік мәндерді нақты өнім бойынша тексеру керек.",
  "materials.mat.density_none": "берілмеген, өз салмағы есепке алынбайды",
- "materials.run_no_density": "Кемінде бір материалдың тығыздығы берілмеген: оның өз салмағы бұл нәтижелерде есепке алынбаған."
+ "materials.run_no_density": "Кемінде бір материалдың тығыздығы берілмеген: оның өз салмағы бұл нәтижелерде есепке алынбаған.",
+ "materials.mat.value_agent": "{value} (ЖИ агенті енгізген, расталмаған)",
+ "materials.mat.value_unsourced": "{value}, дереккөзсіз",
+ "materials.mat.source_none": "дереккөзсіз",
+ "materials.mat.agent_note": "ЖИ агенті енгізді: {list}. Бұл мәндерді растаңыз немесе өз мәндеріңізді енгізіңіз.",
+ "materials.mat.confirm_agent": "Агент мәндерін растау",
+ "materials.run_values_agent": "Осы нәтижелердегі кейбір материал мәндерін ЖИ агенті енгізген және олар расталмаған.",
+ "materials.run_values_unsourced": "Осы нәтижелердегі кейбір материал мәндерінің дереккөзі жоқ."
 }

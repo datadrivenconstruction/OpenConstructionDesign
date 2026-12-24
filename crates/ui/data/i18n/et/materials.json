@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (oma)",
  "materials.mat.typical_check": "Tüüpilisi väärtusi tuleb tegeliku toote jaoks kontrollida.",
  "materials.mat.density_none": "määramata, omakaalu ei võeta arvesse",
- "materials.run_no_density": "Vähemalt ühe materjali tihedus oli määramata: selle omakaalu ei ole neis tulemustes arvestatud."
+ "materials.run_no_density": "Vähemalt ühe materjali tihedus oli määramata: selle omakaalu ei ole neis tulemustes arvestatud.",
+ "materials.mat.value_agent": "{value} (sisestas tehisaru agent, kinnitamata)",
+ "materials.mat.value_unsourced": "{value}, allikata",
+ "materials.mat.source_none": "allikata",
+ "materials.mat.agent_note": "Tehisaru agent sisestas: {list}. Kinnitage need väärtused või sisestage enda omad.",
+ "materials.mat.confirm_agent": "Kinnita agendi väärtused",
+ "materials.run_values_agent": "Mõned nende tulemuste materjaliväärtused sisestas tehisaru agent ja need on kinnitamata.",
+ "materials.run_values_unsourced": "Mõned nende tulemuste materjaliväärtused on allikata."
 }

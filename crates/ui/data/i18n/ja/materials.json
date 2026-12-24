@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value}（入力値）",
  "materials.mat.typical_check": "代表的な値は実際の製品について確認が必要です。",
  "materials.mat.density_none": "未設定、自重は考慮されません",
- "materials.run_no_density": "少なくとも 1 つの材料の密度が未設定でした。その自重はこの結果に含まれていません。"
+ "materials.run_no_density": "少なくとも 1 つの材料の密度が未設定でした。その自重はこの結果に含まれていません。",
+ "materials.mat.value_agent": "{value}（AI エージェントが入力、未確認）",
+ "materials.mat.value_unsourced": "{value}、出典なし",
+ "materials.mat.source_none": "出典なし",
+ "materials.mat.agent_note": "AI エージェントが入力した値: {list}。これらを確認するか、ご自身の値を入力してください。",
+ "materials.mat.confirm_agent": "エージェントの値を確認",
+ "materials.run_values_agent": "この結果の材料値の一部は AI エージェントが入力したもので、未確認です。",
+ "materials.run_values_unsourced": "この結果の材料値の一部には出典がありません。"
 }

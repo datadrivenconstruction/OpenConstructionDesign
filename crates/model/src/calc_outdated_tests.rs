@@ -165,3 +165,18 @@ fn a_run_without_a_density_says_that_own_weight_is_missing() {
     assert!(!m.calc_run_warnings(&modal).unwrap().contains(&"materials.run_no_density"));
     assert_eq!(modal.notes()[0].key, "calc.no_density");
 }
+
+#[test]
+fn a_run_says_which_material_values_are_the_agents_or_have_no_source() {
+    let mut m = frame();
+    let run = store(&m, json!({ "materials": m.frame_materials().unwrap() }), None);
+    let said = |m: &Model| m.calc_run_origin_warnings(&run).unwrap();
+    give(&mut m, MatKey::Yield, 235e6);
+    assert!(said(&m).is_empty(), "{:?}", said(&m));
+    let set = |source: &str| [MatSet { key: MatKey::Yield, si: Some(355e6), source: source.into() }];
+    m.set_material_values("Steel", &set("")).unwrap();
+    assert_eq!(said(&m), ["materials.run_values_unsourced"]);
+    m.set_material_values_by_agent("Steel", &set("sheet 2")).unwrap();
+    assert_eq!(said(&m), ["materials.run_values_agent"]);
+    assert!(m.calc_run_warnings(&run).unwrap().contains(&"materials.run_values_agent"));
+}

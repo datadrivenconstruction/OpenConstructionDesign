@@ -89,16 +89,46 @@ fn calc_values_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let name = mat(m, id)?.name;
     let now = ddc_model::material_values_to_json(&m.material_values(&name)?);
     if let Some(o) = v.as_object_mut() {
+        let mut dropped = o.remove("entered_by_ai").is_some();
         for k in o.remove("unconfirmed").iter().filter_map(J::as_array).flatten().filter_map(J::as_str) {
-            if o.get(k) == now.get(k) {
-                o.remove(k);
+            if o.get(k).and_then(J::as_f64) == now[k].as_f64() {
+                dropped |= o.remove(k).is_some();
             }
         }
-        if o.is_empty() {
+        // a listed source sent back beside another number was not given for that number
+        let stale: Vec<String> = (o.get("source").and_then(J::as_object).into_iter().flatten())
+            .filter(|(k, s)| now["source"].get(k.as_str()) == Some(*s))
+            .filter(|(k, _)| o.get(k.as_str()).is_some_and(|x| x.as_f64() != now[k.as_str()].as_f64()))
+            .map(|(k, _)| k.clone())
+            .collect();
+        if let Some(src) = o.get_mut("source").and_then(J::as_object_mut) {
+            src.retain(|k, _| !stale.contains(k));
+        }
+        if dropped && o.keys().all(|k| k == "source") {
             return Ok(());
         }
     }
-    m.set_material_values(&name, &ddc_model::material_values_from_json(&v)?)
+    // this field is what an AI agent writes through: the user's own way is the material card
+    m.set_material_values_by_agent(&name, &ddc_model::material_values_from_json(&v)?)
+}
+
+/// The density field, written by the same agent tools.
+fn density_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let v = opt_num(t)?;
+    // sending back what is there is not storing it
+    if v == mat(m, id)?.density {
+        return Ok(());
+    }
+    let key = ddc_model::MatKey::Density;
+    if let Some(si) = v.filter(|v| key.check(*v).is_ok()) {
+        let name = mat(m, id)?.name;
+        let set = ddc_model::MatSet { key, si: Some(si), source: String::new() };
+        return m.set_material_values_by_agent(&name, &[set]);
+    }
+    mat_edit(m, id, |s| {
+        s.density = v;
+        Ok(())
+    })
 }
 
 fn texture_of(m: &Model, id: i64) -> Result<Option<MaterialTexture>, Error> {
@@ -332,13 +362,7 @@ pub static FIELDS: &[Field] = &[
         s.hatch = t.trim().to_string();
         Ok(())
     })),
-    field!("material", "density", "number", "kg/m3 or none", [], |m, id| Ok(show_opt(mat(m, id)?.density)), |m, id, t| {
-        let v = opt_num(t)?;
-        mat_edit(m, id, |s| {
-            s.density = v;
-            Ok(())
-        })
-    }),
+    field!("material", "density", "number", "kg/m3 or none", [], |m, id| Ok(show_opt(mat(m, id)?.density)), density_set),
     field!("material", "conductivity", "number", "W/(m K) or none", [], |m, id| Ok(show_opt(mat(m, id)?.conductivity)), |m, id, t| {
         let v = opt_num(t)?;
         mat_edit(m, id, |s| {
@@ -354,7 +378,7 @@ pub static FIELDS: &[Field] = &[
         })
     }),
     field!("material", "calc_values", "list",
-        "JSON e_gpa, poisson, yield_mpa, density_kg_m3, source (where the person has them from): only values the person gave or confirmed, never a guess; null clears", [],
+        "JSON e_gpa, poisson, yield_mpa, density_kg_m3, source (where the person has them from): only values the person gave or confirmed, never a guess; null clears. Shown as entered by the AI agent until the person confirms", [],
         |m, id| Ok(ddc_model::material_values_to_json(&m.material_values(&mat(m, id)?.name)?).to_string()), calc_values_set),
     field!("material", "note", "text", "", [], |m, id| Ok(mat(m, id)?.note), |m, id, t| mat_edit(m, id, |s| {
         s.note = t.to_string();

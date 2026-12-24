@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (saját)",
  "materials.mat.typical_check": "A jellemző értékeket a tényleges termékre ellenőrizni kell.",
  "materials.mat.density_none": "nincs megadva, az önsúly nincs figyelembe véve",
- "materials.run_no_density": "Legalább egy anyag sűrűsége nem volt megadva: az önsúlya nincs figyelembe véve ezekben az eredményekben."
+ "materials.run_no_density": "Legalább egy anyag sűrűsége nem volt megadva: az önsúlya nincs figyelembe véve ezekben az eredményekben.",
+ "materials.mat.value_agent": "{value} (az MI-ügynök adta meg, nincs megerősítve)",
+ "materials.mat.value_unsourced": "{value}, forrás nélkül",
+ "materials.mat.source_none": "forrás nélkül",
+ "materials.mat.agent_note": "Az MI-ügynök megadta: {list}. Erősítse meg ezeket az értékeket, vagy adja meg a sajátjait.",
+ "materials.mat.confirm_agent": "Az ügynök értékeinek megerősítése",
+ "materials.run_values_agent": "Az eredmények egyes anyagértékeit az MI-ügynök adta meg, és nincsenek megerősítve.",
+ "materials.run_values_unsourced": "Az eredmények egyes anyagértékei forrás nélküliek."
 }

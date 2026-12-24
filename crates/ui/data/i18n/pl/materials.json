@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (własna)",
  "materials.mat.typical_check": "Wartości typowe trzeba sprawdzić dla rzeczywistego wyrobu.",
  "materials.mat.density_none": "nie podano, ciężar własny nie jest uwzględniany",
- "materials.run_no_density": "Gęstość co najmniej jednego materiału nie była podana: jego ciężar własny nie jest uwzględniony w tych wynikach."
+ "materials.run_no_density": "Gęstość co najmniej jednego materiału nie była podana: jego ciężar własny nie jest uwzględniony w tych wynikach.",
+ "materials.mat.value_agent": "{value} (wpisane przez agenta AI, niepotwierdzone)",
+ "materials.mat.value_unsourced": "{value}, bez źródła",
+ "materials.mat.source_none": "bez źródła",
+ "materials.mat.agent_note": "Agent AI wpisał: {list}. Potwierdź te wartości lub wpisz własne.",
+ "materials.mat.confirm_agent": "Potwierdź wartości agenta",
+ "materials.run_values_agent": "Niektóre wartości materiałów w tych wynikach wpisał agent AI i nie są potwierdzone.",
+ "materials.run_values_unsourced": "Niektóre wartości materiałów w tych wynikach są bez źródła."
 }

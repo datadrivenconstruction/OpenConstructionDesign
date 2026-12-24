@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (tự nhập)",
  "materials.mat.typical_check": "Giá trị điển hình phải được kiểm tra theo sản phẩm thực tế.",
  "materials.mat.density_none": "chưa đặt, trọng lượng bản thân không được tính",
- "materials.run_no_density": "Khối lượng riêng của ít nhất một vật liệu chưa được đặt: trọng lượng bản thân của nó không được tính trong các kết quả này."
+ "materials.run_no_density": "Khối lượng riêng của ít nhất một vật liệu chưa được đặt: trọng lượng bản thân của nó không được tính trong các kết quả này.",
+ "materials.mat.value_agent": "{value} (tác nhân AI nhập, chưa xác nhận)",
+ "materials.mat.value_unsourced": "{value}, không có nguồn",
+ "materials.mat.source_none": "không có nguồn",
+ "materials.mat.agent_note": "Tác nhân AI đã nhập: {list}. Hãy xác nhận các giá trị này hoặc nhập giá trị của bạn.",
+ "materials.mat.confirm_agent": "Xác nhận giá trị của tác nhân",
+ "materials.run_values_agent": "Một số giá trị vật liệu trong kết quả này do tác nhân AI nhập và chưa được xác nhận.",
+ "materials.run_values_unsourced": "Một số giá trị vật liệu trong kết quả này không có nguồn."
 }
