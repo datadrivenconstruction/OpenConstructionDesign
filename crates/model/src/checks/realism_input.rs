@@ -75,6 +75,8 @@ pub struct SectionInfo {
     /// Mean wall thickness of a thin-walled section: twice the area over the perimeter.
     pub thin: f64,
     pub centroid: V2,
+    /// Two legs: exactly two adjacent sides of the bounding box are faces of the outline.
+    pub angle: bool,
 }
 
 /// Whether an outline turns both ways, as every rolled open section does.
@@ -90,6 +92,25 @@ fn reentrant(pts: &[V2]) -> bool {
         right |= cross < -tol;
     }
     left && right
+}
+
+/// Whether two adjacent sides of the box of `pts`, and no other, are each mostly one edge.
+fn two_legs(pts: &[V2], lo: V2, hi: V2) -> bool {
+    let (w, h) = (hi.x - lo.x, hi.y - lo.y);
+    let tol = 1e-6 * w.max(h);
+    let edge = |on: &dyn Fn(V2) -> bool, span: &dyn Fn(V2, V2) -> f64, full: f64| {
+        (0..pts.len()).any(|i| {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            on(a) && on(b) && span(a, b) >= 0.8 * full
+        })
+    };
+    let dx = |a: V2, b: V2| (a.x - b.x).abs();
+    let dy = |a: V2, b: V2| (a.y - b.y).abs();
+    let bottom = edge(&|p| p.y - lo.y <= tol, &dx, w);
+    let top = edge(&|p| hi.y - p.y <= tol, &dx, w);
+    let left = edge(&|p| p.x - lo.x <= tol, &dy, h);
+    let right = edge(&|p| hi.x - p.x <= tol, &dy, h);
+    (bottom != top) && (left != right)
 }
 
 pub fn section_info(s: &Section) -> Option<SectionInfo> {
@@ -128,7 +149,7 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
     } else {
         Shape::Bar
     };
-    Some(SectionInfo { shape, depth: w.max(h), min_side, thin, centroid })
+    Some(SectionInfo { shape, depth: w.max(h), min_side, thin, centroid, angle: two_legs(&pts, lo, hi) })
 }
 
 fn world(f: &Frame, z0: f64, p: V3) -> [f64; 3] {
@@ -257,6 +278,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
     let mk = |si: &SectionInfo, axis: Vec<[f64; 3]>, closed: bool, radius: Option<f64>| Member {
         key: key.clone(),
         shape: si.shape,
+        angle: si.angle && si.shape == Shape::Open,
         depth: si.depth,
         axis,
         closed,

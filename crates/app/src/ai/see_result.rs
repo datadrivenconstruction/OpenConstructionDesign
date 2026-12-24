@@ -176,7 +176,7 @@ fn look_on(c: &mut Core, can_see: bool, last: bool, before: Option<&Marks>, ctl:
     let mut rules: BTreeMap<&str, usize> = BTreeMap::new();
     if !changed.is_empty() {
         let scope = CheckScope::Elements(changed.keys().cloned().collect());
-        for f in realism::critique(&c.ed.model, &scope).unwrap_or_default() {
+        for f in realism::faults(&c.ed.model, &scope).unwrap_or_default() {
             if f.msg_key != MORE_KEY {
                 *rules.entry(f.rule).or_default() += 1;
             }

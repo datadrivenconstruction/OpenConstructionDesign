@@ -19,6 +19,7 @@ fn member(id: i64, pts: &[[f64; 3]]) -> Member {
     Member {
         key: key("solid", id),
         shape: Shape::Open,
+        angle: false,
         depth: 0.2,
         axis: pts.to_vec(),
         closed: false,
@@ -697,6 +698,9 @@ fn fittings_and_machine_parts_are_not_frame_members() {
         }
         let miss = left_over(&m, &[K_AXIS]).len();
         let listed = left_over(&m, &[K_FIXING]);
+        // the note is no task: a correct cleat leaves the critic nothing to correct
+        let tasks = faults(&m, &CheckScope::All).unwrap();
+        assert!(tasks.iter().all(|f| f.msg_key != K_FIXING), "{tasks:?}");
         assert_eq!(listed.len(), usize::from(miss == 0), "{listed:?}");
         assert!(listed.iter().all(|f| f.contains("solid:")), "{listed:?}");
         miss
@@ -737,6 +741,8 @@ fn fittings_and_machine_parts_are_not_frame_members() {
     assert_eq!(carrying(square(0.02), 3.0, &boards), (1, 0), "a bar with boards on both faces");
     let decked = [((0.02, 3.02), (-0.5, 0.5), (3.1, 3.2)), ((0.02, 3.02), (0.05, 0.06), (2.95, 3.05))];
     assert_eq!(carrying(i_section(), 3.0, &decked), (1, 0), "a beam with a deck and a packing");
+    let walled = [((0.02, 3.02), (-0.5, 0.5), (3.1, 3.2)), ((0.02, 3.02), (0.05, 0.15), (2.5, 3.5))];
+    assert_eq!(carrying(i_section(), 3.0, &walled), (1, 0), "an edge beam with a deck and a wall");
     // a triangular bead turned round a tube is no rolled section
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();

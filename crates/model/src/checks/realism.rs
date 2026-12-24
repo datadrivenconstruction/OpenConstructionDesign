@@ -123,6 +123,8 @@ pub struct Member {
     pub shape: Shape,
     /// Largest section dimension.
     pub depth: f64,
+    /// An angle section, the only kind that can be a fixing.
+    pub angle: bool,
     /// Axis points; arcs are sampled finely enough for 0.1 mm of sag.
     pub axis: Vec<[f64; 3]>,
     pub closed: bool,
@@ -525,13 +527,13 @@ fn lies_along(m: &Member, p: &Mesh) -> Option<V3> {
     (2 * count > STATIONS && way.len() > 1e-9).then(|| way * (1.0 / way.len()))
 }
 
-/// A cleat or connection angle, however long: the small part between two others. Both are at
+/// A cleat or connection angle, however long: an angle section between two others. Both are at
 /// least twice its section, run along it and bear on faces at an angle to each other; covers,
 /// boards and packings do not. In doubt it is a member.
 fn is_fixing(inp: &Input, m: &Member, cells: &BoxCells) -> bool {
     /// The other part's section over the fixing's, at least.
     const LARGER: f64 = 2.0;
-    if m.axis.len() != 2 {
+    if m.axis.len() != 2 || !m.angle {
         return false;
     }
     let Some(own) = inp.parts.iter().find(|p| p.key == m.key) else { return false };
@@ -543,7 +545,11 @@ fn is_fixing(inp: &Input, m: &Member, cells: &BoxCells) -> bool {
     let mut ways: Vec<V3> = vec![];
     for k in around {
         let o = &inp.parts[k];
-        let larger = o.volume / longest(&o.bbox) >= LARGER * section;
+        // a member's own length: the box of a diagonal one is shorter than it
+        let run = inp.members.iter().find(|x| x.key == o.key).map(|x| {
+            x.axis.windows(2).map(|w| dot(sub(w[1], w[0]), sub(w[1], w[0])).sqrt()).sum::<f64>()
+        });
+        let larger = o.volume / run.unwrap_or_else(|| longest(&o.bbox)) >= LARGER * section;
         if o.key == m.key || !larger || box_gap(&own.bbox, &o.bbox) > AXIS_TOL {
             continue;
         }
@@ -625,7 +631,11 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
     }
     if !taken.is_empty() {
         let keys: Vec<ElKey> = taken.iter().map(|&i| inp.members[i].key.clone()).collect();
-        let ids = keys.iter().map(name).collect::<Vec<_>>().join(", ");
+        // the text goes into an AI's context: the first few stand for a long list
+        let mut ids = keys.iter().take(10).map(name).collect::<Vec<_>>().join(", ");
+        if keys.len() > 10 {
+            ids.push_str(", …");
+        }
         let count = keys.len();
         out.push(issue(
             Severity::Info,
@@ -999,6 +1009,13 @@ fn into_findings(
         }
     }
     sink.done();
+}
+
+/// The critique without its information notes: what there is to correct.
+pub fn faults(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
+    let mut v = critique(m, scope)?;
+    v.retain(|f| f.severity != Severity::Info);
+    Ok(v)
 }
 
 /// The registered rule: the pure checks over the solids, rebar and stairs of the model.
