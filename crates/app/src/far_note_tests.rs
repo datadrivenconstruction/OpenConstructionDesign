@@ -25,6 +25,25 @@ fn far_upstairs(m: &mut Model) {
     }
 }
 
+/// The fixture the warning tests had before the origin followed the model. The note said
+/// "5000 km" for it then; now the wall is drawn about its own origin and there is no note.
+#[test]
+fn a_single_wall_5000_km_out_no_longer_warns() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layer = [LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let wall_type = ed.model.add_wall_type("W far", &layer).unwrap();
+    let level = ed.model.add_level("Far storey", 3.0).unwrap();
+    let (a, b) = ((5_000_000.0, 5_000_000.0), (5_000_005.0, 5_000_000.0));
+    ed.model
+        .add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+        .unwrap();
+    ed.reload().unwrap();
+    assert_eq!((ed.plan_origin.x, ed.plan_origin.y), (5_000_000.0, 5_000_000.0));
+    let mut app = app(ed);
+    crate::project_ui::after_swap(&mut app);
+    assert_eq!(warnings(&app), Vec::<String>::new());
+}
+
 fn app(ed: Editor) -> EditorApp {
     EditorApp::new(ed, None, "test".into())
 }
