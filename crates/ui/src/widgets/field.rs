@@ -559,28 +559,6 @@ pub fn parse_number(s: &str, nf: NumberFormat) -> Option<f64> {
     crate::numparse::parse(joined.as_deref().unwrap_or(s), decimal_mark(nf)).ok()
 }
 
-/// `buf`, the text `shown` perhaps typed into since, without the group marks that were shown: a
-/// digit added to `1.200` must not leave `1.2000`. Typed characters stay as they are.
-fn without_shown_groups(shown: &str, buf: &str, group: Option<char>) -> String {
-    let (old, new): (Vec<char>, Vec<char>) = (shown.chars().collect(), buf.chars().collect());
-    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
-    let room = old.len().min(new.len()) - head;
-    let tail = old
-        .iter()
-        .rev()
-        .zip(new.iter().rev())
-        .take(room)
-        .take_while(|(a, b)| a == b)
-        .count();
-    let typed = head..new.len() - tail;
-    let keep = |i: usize, c: char| typed.contains(&i) || Some(c) != group;
-    new.iter()
-        .enumerate()
-        .filter(|(i, c)| keep(*i, **c))
-        .map(|(_, c)| *c)
-        .collect()
-}
-
 /// A number being edited. `at_focus` is what the field showed untouched: text equal to it is no
 /// edit, so a value with more precision than the field displays stays as stored.
 #[derive(Clone, Default)]
@@ -741,11 +719,11 @@ impl<'a> NumberField<'a> {
         if out.response.has_focus() {
             let mut at_focus = match at_focus {
                 Some(a) => a,
-                None => {
-                    // a key of the pass that gave focus is already in the text
-                    buf = without_shown_groups(&shown, &buf, format.group);
+                None if buf == shown => {
+                    buf = plain.clone();
                     plain
                 }
+                None => shown,
             };
             let (up, down, mult) = ui.input(|i| {
                 (
