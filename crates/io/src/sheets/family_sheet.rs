@@ -19,6 +19,7 @@ use ddc_model::{DsetSheet, ElKey, Model, SheetDef};
 
 use super::assembly::{parse_assembly_key, AssemblyOptions, AssemblyPlan, ISO_PITCH, ISO_YAW};
 use super::dset_blocks::given;
+use super::family_place::{Rect, Taken};
 use super::output::stamp_from_project;
 use super::set::Ctx;
 use super::table::{wrap, Layout, Table};
@@ -126,7 +127,7 @@ pub(super) fn plan(m: &Model, s: &Subject, key: String, opt: &AssemblyOptions, c
         sheet: DsetSheet { key: "assembly".into(), def, viewports: vec![], schedules: vec![] },
         parts: drawn.rows,
         iso: None,
-        warnings: drawn.warnings,
+        warnings: [drawn.warnings, drawn.states].concat(),
     })
 }
 
@@ -363,7 +364,7 @@ fn arrow(pen: &mut Pen, tip: [f64; 2], dir: [f64; 2]) {
 }
 
 /// A horizontal dimension from `x0` to `x1` at height `y`, its witness lines from `from`.
-fn dim_across(pen: &mut Pen, x0: f64, x1: f64, from: f64, y: f64, s: &str) {
+fn dim_across(pen: &mut Pen, x0: f64, x1: f64, from: f64, y: f64, s: &str) -> Rect {
     for x in [x0, x1] {
         pen.line(vec![[x, from - 1.0], [x, y - 1.5]], false, 0.18, DIMS);
     }
@@ -372,10 +373,12 @@ fn dim_across(pen: &mut Pen, x0: f64, x1: f64, from: f64, y: f64, s: &str) {
     arrow(pen, [x1, y], [1.0, 0.0]);
     let w = super::text_w(s, TEXT);
     pen.text([(x0 + x1 - w) / 2.0, y + 0.8], TEXT, 0.0, s, DIMS);
+    let over = ((w - (x1 - x0)) / 2.0).max(0.5);
+    [x0 - over, y - 1.0, x1 + over, y + 0.8 + TEXT]
 }
 
 /// The same upright, on the line `x`.
-fn dim_up(pen: &mut Pen, y0: f64, y1: f64, from: f64, x: f64, s: &str) {
+fn dim_up(pen: &mut Pen, y0: f64, y1: f64, from: f64, x: f64, s: &str) -> Rect {
     for y in [y0, y1] {
         pen.line(vec![[from - 1.0, y], [x - 1.5, y]], false, 0.18, DIMS);
     }
@@ -384,6 +387,8 @@ fn dim_up(pen: &mut Pen, y0: f64, y1: f64, from: f64, x: f64, s: &str) {
     arrow(pen, [x, y1], [0.0, 1.0]);
     let w = super::text_w(s, TEXT);
     pen.text([x - 0.8, (y0 + y1 - w) / 2.0], TEXT, 90.0, s, DIMS);
+    let over = ((w - (y1 - y0)) / 2.0).max(0.5);
+    [x - 0.8 - TEXT, y0 - over, x + 1.0, y1 + over]
 }
 
 /// The sizes of the family that have their own tolerance and hold two planes apart, along `axis`:
@@ -452,32 +457,42 @@ fn symbol(pen: &mut Pen, c: [f64; 2], kind: &str) {
     }
 }
 
-/// Callouts of one view: each in the upper left of the cell with a leader to its point.
-fn callouts(pen: &mut Pen, cell: [f64; 4], notes: &[([f64; 2], Note)]) {
+/// Callouts of one view, each beside the outline near its point. One with no clear place left
+/// is stacked in the upper left of the cell.
+fn callouts(pen: &mut Pen, taken: &mut Taken, view: Rect, cell: Rect, notes: &[([f64; 2], Note)]) {
     let mut top = cell[3] - 3.0;
     for (p, note) in notes {
-        let x = cell[0] + 2.0;
+        let size = match note {
+            Note::Text(s) => (super::text_w(s, TEXT), TEXT + 1.0),
+            Note::Datum(_) => (5.0, 5.0),
+            Note::Frame { value, datums, .. } => {
+                (6.0 + super::text_w(value, TEXT) + 2.0 + 5.0 * datums.len() as f64, 5.0)
+            }
+        };
+        let underlined = matches!(note, Note::Text(_));
+        let ([x, y, x1, _], from) = taken.place(view, cell, *p, size, underlined).unwrap_or_else(|| {
+            let (x, y) = (cell[0] + 2.0, top - size.1);
+            top = y - 1.5;
+            let from = [x + size.0, if underlined { y } else { y + size.1 / 2.0 }];
+            ([x, y, x + size.0, y + size.1], from)
+        });
         match note {
             Note::Text(s) => {
-                let end = x + super::text_w(s, TEXT);
-                pen.text([x, top], TEXT, 0.0, s, NOTES);
-                pen.line(vec![[x, top - 0.8], [end, top - 0.8], *p], false, 0.13, NOTES);
-                arrow(pen, *p, towards([end, top - 0.8], *p));
-                top -= 4.0;
+                pen.text([x, y + 0.8], TEXT, 0.0, s, NOTES);
+                let other = if from[0] > x + 0.1 { x } else { x1 };
+                pen.line(vec![[other, y], from, *p], false, 0.13, NOTES);
+                arrow(pen, *p, towards(from, *p));
             }
             Note::Datum(letter) => {
-                let y = top - 2.7;
                 boxed(pen, [x, y], 5.0, 5.0);
                 pen.text([x + 2.5 - super::text_w(letter, TEXT) / 2.0, y + 1.3], TEXT, 0.0, letter, NOTES);
-                let d = towards([x + 5.0, y + 2.5], *p);
+                let d = towards(from, *p);
                 let base = |side: f64| [p[0] - d[1] * side, p[1] + d[0] * side];
                 let apex = [p[0] - d[0] * 2.0, p[1] - d[1] * 2.0];
                 pen.fill(vec![vec![base(1.2), apex, base(-1.2)]], 0, NOTES);
-                pen.line(vec![[x + 5.0, y + 2.5], apex], false, 0.13, NOTES);
-                top -= 6.5;
+                pen.line(vec![from, apex], false, 0.13, NOTES);
             }
             Note::Frame { kind, value, datums } => {
-                let y = top - 2.7;
                 let cells = [6.0, super::text_w(value, TEXT) + 2.0].into_iter().chain(datums.iter().map(|_| 5.0));
                 let mut at = x;
                 for (i, w) in cells.enumerate() {
@@ -492,9 +507,8 @@ fn callouts(pen: &mut Pen, cell: [f64; 4], notes: &[([f64; 2], Note)]) {
                     }
                     at += w;
                 }
-                pen.line(vec![[at, y + 2.5], *p], false, 0.13, NOTES);
-                arrow(pen, *p, towards([at, y + 2.5], *p));
-                top -= 6.5;
+                pen.line(vec![from, *p], false, 0.13, NOTES);
+                arrow(pen, *p, towards(from, *p));
             }
         }
     }
@@ -763,6 +777,9 @@ pub(super) struct Drawn {
     /// Everything stands inside the frame and clear of the title block.
     pub fits: bool,
     pub warnings: Vec<String>,
+    /// What the mates leave open or say twice: printed with the notes, told to whoever makes
+    /// the sheet, and no warning of the sheet itself.
+    pub states: Vec<String>,
 }
 
 /// Draws the sheet of `s` into `marks` within `area`.
@@ -854,9 +871,7 @@ pub(super) fn draw(
         pen.line(vec![[x, y], [(x + 4.0).min(x1), y]], false, 0.25, NOTES);
         x += 6.0;
     }
-    for x in [x0 - 3.0, x1 + 1.0] {
-        pen.text([x, y - TITLE / 2.0], TITLE, 0.0, "A", NOTES);
-    }
+    let mut taken = Taken::default();
 
     // overall sizes, then the toleranced ones further out
     for (v, at, across, up, across_axis, up_axis) in [
@@ -866,19 +881,28 @@ pub(super) fn draw(
     ] {
         let lo = at.p([v.bb[0], v.bb[1]]);
         let hi = at.p([v.bb[2], v.bb[3]]);
-        dim_across(&mut pen, lo[0], hi[0], lo[1], lo[1] - 5.0, &w.len(across));
-        dim_up(&mut pen, lo[1], hi[1], lo[0], lo[0] - 5.0, &w.len(up));
+        taken.busy.push(dim_across(&mut pen, lo[0], hi[0], lo[1], lo[1] - 5.0, &w.len(across)));
+        taken.busy.push(dim_up(&mut pen, lo[1], hi[1], lo[0], lo[0] - 5.0, &w.len(up)));
         let k = 1000.0 / at.scale;
         if let Some((axis, zero)) = across_axis {
             for (i, (a, b, text)) in toleranced(s, &w, axis, zero).into_iter().enumerate() {
-                dim_across(&mut pen, lo[0] + a * k, lo[0] + b * k, lo[1], lo[1] - 9.5 - i as f64 * 4.5, &text);
+                let y = lo[1] - 9.5 - i as f64 * 4.5;
+                taken.busy.push(dim_across(&mut pen, lo[0] + a * k, lo[0] + b * k, lo[1], y, &text));
             }
         }
         if let Some((axis, zero)) = up_axis {
             for (i, (a, b, text)) in toleranced(s, &w, axis, zero).into_iter().enumerate() {
-                dim_up(&mut pen, lo[1] + a * k, lo[1] + b * k, lo[0], lo[0] - 9.5 - i as f64 * 4.5, &text);
+                let x = lo[0] - 9.5 - i as f64 * 4.5;
+                taken.busy.push(dim_up(&mut pen, lo[1] + a * k, lo[1] + b * k, lo[0], x, &text));
             }
         }
+    }
+
+    // the letters of the section stand clear of the dimensions
+    let size = (super::text_w("A", TITLE), TITLE);
+    for (from, step) in [(x0 - 3.0, -1.0), (x1 + 1.0, 1.0)] {
+        let x = taken.clear_x(from, step, y - TITLE / 2.0, size);
+        pen.text([x, y - TITLE / 2.0], TITLE, 0.0, "A", NOTES);
     }
 
     // hole callouts on the view that looks along the hole, surface callouts where the face is an edge
@@ -921,7 +945,11 @@ pub(super) fn draw(
         }
     }
     for (k, c) in [cell(0, 0), cell(1, 0), cell(0, 1)].into_iter().enumerate() {
-        callouts(&mut pen, c, &on[k]);
+        let (v, at) = views[k];
+        let (lo, hi) = (at.p([v.bb[0], v.bb[1]]), at.p([v.bb[2], v.bb[3]]));
+        // the title under the view
+        let inside = [c[0], c[1] + TITLE + 3.0, c[2], c[3]];
+        callouts(&mut pen, &mut taken, [lo[0], lo[1], hi[0], hi[1]], inside, &on[k]);
     }
 
     let marks_at: Vec<([f64; 2], usize)> = s
@@ -955,7 +983,8 @@ pub(super) fn draw(
         let rect = layout.part(&mut pen, [tables_x, y], &t.swatches, 0..n, &t.title, SCHED);
         y = rect[1] - 4.0;
     }
-    let (lines, mut warnings) = notes(s, &w)?;
+    let (lines, states) = notes(s, &w)?;
+    let mut warnings: Vec<String> = vec![];
     warnings.extend(unknown.iter().map(|at| w.t("fsheet.noface").replace("{at}", at)));
     for note in lines {
         for line in wrap(&note, TEXT, TABLE_W) {
@@ -964,7 +993,7 @@ pub(super) fn draw(
         }
     }
     fits &= y >= floor;
-    Ok(Drawn { scale, rows, fits, warnings })
+    Ok(Drawn { scale, rows, fits, warnings, states })
 }
 
 /// The axis a named plane lies across, in the family (`part` `None`) or in a nested family.

@@ -125,6 +125,18 @@ fn a_family_sheet_has_views_parts_holes_tolerances_and_the_chain() {
 }
 
 #[test]
+fn a_part_left_free_by_its_mates_is_a_note_and_no_warning_of_the_sheet() {
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let (mut m, keys) = jig();
+    let (id, plan) = make_assembly_sheet(&mut m, &keys, &AssemblyOptions::default(), &ctx).unwrap();
+    assert!(plan.warnings.iter().any(|w| w.contains("is free")), "{:?}", plan.warnings);
+    let sheet = compose_sheet(&m, id, &ctx).unwrap();
+    assert!(sheet.warnings.is_empty(), "{:?}", sheet.warnings);
+    assert!(texts(&sheet.drawing).contains("is free"));
+}
+
+#[test]
 fn the_family_sheet_is_in_inches_when_the_project_is() {
     let t = words();
     let mut ctx = ctx_for(&t, &none);

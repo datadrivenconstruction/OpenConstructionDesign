@@ -1274,7 +1274,9 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 let a = -(*rot as f32).to_radians();
                 let asc = px * 0.9;
                 let tl = p + Vec2::new(asc * a.sin(), -asc * a.cos());
-                painter.add(egui::epaint::TextShape::new(tl, g, t.cut).with_angle(a));
+                let mut text = egui::epaint::TextShape::new(tl, g, t.cut).with_angle(a);
+                fit_text(&mut text, ddc_io::sheets::text_width(s, *h) as f32 * k);
+                painter.add(text);
             }
         }
     }
@@ -4273,5 +4275,36 @@ mod tests {
         }
         frame(vec![]);
         assert_eq!(cen(), fitted, "a double middle click did not fit the sheet");
+    }
+}
+
+/// Glyphs snap to whole pixels at small sizes and a line grows past the room the sheet gave it:
+/// shrink it to the measured width.
+fn fit_text(text: &mut egui::epaint::TextShape, width: f32) {
+    let got = text.galley.size().x;
+    if width > 0.0 && got > width * 1.01 {
+        let scaling = width / got;
+        let translation = text.pos.to_vec2() * (1.0 - scaling);
+        text.transform(egui::emath::TSTransform { scaling, translation });
+    }
+}
+
+#[cfg(test)]
+mod fit_text_tests {
+    #[test]
+    fn a_line_on_screen_keeps_within_its_measured_width() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |c| {
+            let s = "100 × 60 × 10".to_string();
+            let font = egui::FontId::proportional(5.5);
+            let g = c.fonts(|f| f.layout_no_wrap(s, font, egui::Color32::BLACK));
+            let pos = egui::pos2(100.0, 40.0);
+            let mut text = egui::epaint::TextShape::new(pos, g, egui::Color32::BLACK);
+            let want = text.galley.size().x * 0.8;
+            super::fit_text(&mut text, want);
+            assert!((text.galley.size().x - want).abs() < 0.5, "{}", text.galley.size().x);
+            assert!((text.pos - pos).length() < 1e-3);
+        });
     }
 }
