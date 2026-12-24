@@ -134,7 +134,7 @@ impl<'a> Button<'a> {
         {
             ui.end_row();
         }
-        let r = ui.add_enabled_ui(enabled, |ui| inner.show(ui, th)).inner;
+        let r = crate::off_why::greyed(ui, enabled, |ui| inner.show(ui, th)).inner;
         #[cfg(test)]
         probe::push(probe::Seen {
             label: label.to_string(),

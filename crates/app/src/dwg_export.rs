@@ -441,7 +441,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                     kit::dialog_footer(ui, |ui| {
                         let text = c.t(if run.is_cancelling() { "job.cancelling" } else { "job.cancel" });
                         let off = run.is_cancelling();
-                        cancel = ui.add_enabled_ui(!off, |ui| kit::secondary_button(ui, text)).inner.clicked();
+                        cancel = crate::off_why::gate(ui, !off, "busy", |ui| kit::secondary_button(ui, text)).inner.clicked();
                     });
                 }
             });

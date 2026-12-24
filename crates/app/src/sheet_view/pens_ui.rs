@@ -4,6 +4,7 @@
 //! scale range, checked as typed with the reason beside every refused value. Save, Delete,
 //! Export and Import call the same `ddc_io::sheets` functions as the assistant's `pen_set`.
 
+use crate::off_why::Why as _;
 use super::*;
 use ddc_io::sheets::{PenIssue, PenRow, PenSet, PEN_ROWS_MAX, PEN_TEXT_COLS, PEN_WEIGHT_COLS};
 use ddc_ui::widgets::{self, Button};
@@ -291,7 +292,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
                 let want = btn.width(ui, &th);
                 let btn = btn.min_width(want);
                 let r = ui.add_enabled_ui(!one, |ui| btn.show(ui, &th)).inner;
-                let r = r.on_disabled_hover_text(msg(ru, "pens.row.remove.one", &[]));
+                let r = r.why_hover(msg(ru, "pens.row.remove.one", &[]));
                 if r.on_hover_text(msg(ru, "pens.row.remove.tip", &[])).clicked() {
                     remove = Some(i);
                 }
@@ -308,7 +309,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     let r = ui
         .add_enabled_ui(!full, |ui| Button::secondary(&msg(ru, "pens.row.add", &[])).small().show(ui, &th))
         .inner
-        .on_disabled_hover_text(msg(ru, "pens.row.add.full", &[("max", &max)]));
+        .why_hover(msg(ru, "pens.row.add.full", &[("max", &max)]));
     if r.on_hover_text(msg(ru, "pens.row.add.tip", &[])).clicked() {
         e.add_row();
         changed = true;
@@ -361,7 +362,7 @@ pub(super) fn pens_window(
             ui,
             |ui| {
                 let r = kit::danger_button(ui, msg(ru, "pens.delete", &[]), e.old.is_some())
-                    .on_disabled_hover_text(msg(ru, "pens.delete.new", &[]));
+                    .why_hover(msg(ru, "pens.delete.new", &[]));
                 if r.on_hover_text(msg(ru, "pens.delete.tip", &[])).clicked() {
                     e.confirm_delete = true;
                 }
@@ -377,7 +378,7 @@ pub(super) fn pens_window(
                 let r = ui
                     .add_enabled_ui(blocked.is_none(), |ui| kit::secondary_button(ui, msg(ru, "pens.export", &[])))
                     .inner
-                    .on_disabled_hover_text(why);
+                    .why_hover(why);
                 if r.on_hover_text(msg(ru, "pens.export.tip", &[])).clicked() {
                     export_now = true;
                 }

@@ -3,6 +3,7 @@
 //! Type dialog: Family · Type · Rename · parameter table
 //! (Name | Value | Formula | Unit) · "Structure…" for multilayer types · preview · OK/Cancel/Apply.
 //! Editing a wall type produces an `Edit` batch (one model operation, one undo step).
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
 use crate::units::{display_length, edit_length, parse_edit_length, Units};
@@ -956,13 +957,12 @@ pub fn window(
                                 .show(ui, th)
                         })
                         .inner;
-                    if r.on_disabled_hover_text(hook).clicked() {
+                    if r.why_hover(hook).clicked() {
                         dup = true;
                     }
                     ui.end_row();
                     key_cell(ui, th, Role::Label, l_name, kw);
-                    let out = ui
-                        .add_enabled_ui(d.editable(), |ui| {
+                    let out = crate::off_why::gate(ui, d.editable(), "locked", |ui| {
                             widgets::TextField::new(&mut d.name)
                                 .id_salt("c.td.name")
                                 .width(vw)
@@ -1065,7 +1065,7 @@ pub fn window(
                     })
                     .inner;
                 apply_now = r
-                    .on_disabled_hover_text(crate::tr_str(ru, "type_dialog.typedial.this_type_cannot_be"))
+                    .why_hover(crate::tr_str(ru, "type_dialog.typedial.this_type_cannot_be"))
                     .clicked();
             });
         });
@@ -1347,8 +1347,7 @@ fn structure(
                                     ddc_ui::theme::radius::SM,
                                     mat_color(th, &l.material),
                                 );
-                                let r = ui
-                                    .add_enabled_ui(edit, |ui| {
+                                let r = crate::off_why::gate(ui, edit, "locked", |ui| {
                                         widgets::dropdown(
                                             ui,
                                             th,
@@ -1368,7 +1367,7 @@ fn structure(
                                 }
                             });
                             if custom {
-                                ui.add_enabled_ui(edit, |ui| {
+                                crate::off_why::gate(ui, edit, "locked", |ui| {
                                     widgets::TextField::new(&mut l.material)
                                         .id_salt(("c.td.mat.text", i))
                                         .width(mat_w)
@@ -1382,7 +1381,7 @@ fn structure(
                         });
                         ui.vertical(|ui| {
                             line(ui, &mut |ui| {
-                                ui.add_enabled_ui(edit, |ui| {
+                                crate::off_why::gate(ui, edit, "locked", |ui| {
                                     widgets::TextField::new(&mut l.thickness)
                                         .id_salt(("c.td.th", i))
                                         .width(layout::PROP_VALUE)

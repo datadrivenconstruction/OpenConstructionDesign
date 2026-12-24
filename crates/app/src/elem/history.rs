@@ -6,6 +6,7 @@
 //! "Timeline to family" (`mass.timeline_family`) turns the timeline into a component family
 //! whose parameters are the timeline's, read back from the stored family to confirm.
 
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::units::display_length;
@@ -368,14 +369,14 @@ fn features(
                     });
                     ui.horizontal(|ui| {
                         if ui
-                            .add_enabled(i > 0, egui::Button::new("\u{25b2}"))
+                            .add_enabled(i > 0, egui::Button::new("\u{25b2}")).why_off("end")
                             .on_hover_text(tr("features.up", &[]))
                             .clicked()
                         {
                             *todo = Some(TlEdit::Move(n.id, i - 1));
                         }
                         if ui
-                            .add_enabled(i < last, egui::Button::new("\u{25bc}"))
+                            .add_enabled(i < last, egui::Button::new("\u{25bc}")).why_off("end")
                             .on_hover_text(tr("features.down", &[]))
                             .clicked()
                         {
@@ -405,7 +406,7 @@ fn features(
                                     ddc_ui::widgets::MenuTone::Normal,
                                     free,
                                 );
-                                let r = if free { r } else { r.on_disabled_hover_text(tr("mass_family.needs_faces", &[])) };
+                                let r = if free { r } else { r.why_hover(tr("mass_family.needs_faces", &[])) };
                                 if r.clicked() {
                                     *todo = Some(TlEdit::Modify(n.id, k.to_string()));
                                     ui.close();

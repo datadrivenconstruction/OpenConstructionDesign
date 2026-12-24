@@ -1191,7 +1191,7 @@ impl Drawings {
                 });
             }
         }
-        ui.add_enabled_ui(n > 0 && self.edit.draw.is_none(), |ui| {
+        crate::off_why::gate(ui, n > 0 && self.edit.draw.is_none(), "pick", |ui| {
             ui.horizontal(|ui| {
                 ui.add(
                     egui::DragValue::new(&mut self.edit.modify.dist)

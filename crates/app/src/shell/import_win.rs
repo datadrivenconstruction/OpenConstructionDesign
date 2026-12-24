@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The Import window as one designed sequence in one frame: pick, progress with stages, calm
 //! result. File row, body zone and footer keep their size and place in every state.
+use crate::off_why::Why as _;
 use super::{drawing_win, tasks_ui, EditorApp};
 use crate::import::{entry_for, Entry};
 use crate::tr;
@@ -363,10 +364,10 @@ impl EditorApp {
                 kit::dialog_footer(ui, |ui| match state {
                     Phase::Pick => {
                         let why = blocked(&self.import_path, &entries);
-                        let go = kit::primary_button(ui, tr("dlg.imp.go", &[]), why.is_none());
+                        let go = kit::primary_button(ui, tr("dlg.imp.go", &[]), why.is_none()).why_text(why.as_deref().unwrap_or_default());
                         // loads a model: a click, never Enter from the path field
                         let go = match &why {
-                            Some(w) => go.on_disabled_hover_text(w.as_str()),
+                            Some(w) => go.why_hover(w.as_str()),
                             None => go,
                         };
                         if go.clicked() {
@@ -392,7 +393,7 @@ impl EditorApp {
                         } else {
                             "job.cancel"
                         };
-                        let r = ui.add_enabled_ui(can && !cancelling, |ui| {
+                        let r = crate::off_why::gate(ui, can && !cancelling, "busy", |ui| {
                             Button::secondary(&tr(label, &[]))
                                 .min_width(CANCEL_W)
                                 .show(ui, &th)
@@ -509,7 +510,7 @@ impl EditorApp {
                 } else {
                     let has = !self.dev_key.trim().is_empty();
                     ask = kit::primary_button(ui, tr("dlg.imp.trust", &[]), has)
-                        .on_disabled_hover_text(tr("dlg.imp.key_empty", &[]))
+                        .why_hover(tr("dlg.imp.key_empty", &[]))
                         .clicked();
                     back = kit::cancel_button(ui, tr("dlg.close", &[])).clicked();
                 }

@@ -4,6 +4,7 @@
 //! with phase, count, time and Cancel, groups with a status filter, next and previous, and each
 //! clash shown in a section box.
 
+use crate::off_why::Why as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -296,7 +297,7 @@ fn rules_editor(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cm
         mm_field(ui, &format!("{}, mm", t("clash.clearance")), &mut w.clearance_mm);
         ui.checkbox(&mut d.rules.within_source, t("links.coord.within"));
         let ok = !d.name.trim().is_empty();
-        if ui.add_enabled_ui(ok, |ui| kit::secondary_button(ui, t("clash.save"))).inner.clicked() {
+        if crate::off_why::gate(ui, ok, "name", |ui| kit::secondary_button(ui, t("clash.save"))).inner.clicked() {
             let mut test = d.clone();
             test.name = test.name.trim().to_string();
             test.rules.tolerance = w.tolerance_mm / 1000.0;
@@ -643,7 +644,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
             ui.weak(t("links.coord.need_who"));
         }
         let r = ui.add_enabled_ui(ok, |ui| kit::secondary_button(ui, label)).inner;
-        if r.on_disabled_hover_text(t("links.coord.need_who")).clicked() {
+        if r.why_hover(t("links.coord.need_who")).clicked() {
             cmds.push(Cmd::Status {
                 test: w.test.clone(),
                 pairs: pairs.clone(),

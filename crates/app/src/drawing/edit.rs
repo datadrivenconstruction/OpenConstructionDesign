@@ -605,12 +605,12 @@ impl Drawings {
             let th = ddc_ui::theme::of(ui.ctx());
             ui.horizontal(|ui| {
                 ui.label(crate::tr("dwg_edit.draw_points", &[("n", &n.to_string())]));
-                ui.add_enabled_ui(n >= 2, |ui| {
+                crate::off_why::gate(ui, n >= 2, "pick", |ui| {
                     if ddc_ui::widgets::Button::primary(&tr("dwg_edit.finish")).show(ui, &th).clicked() {
                         status = Some(self.draw_finish(false).unwrap_or_else(|e| e));
                     }
                 });
-                ui.add_enabled_ui(n >= 3, |ui| {
+                crate::off_why::gate(ui, n >= 3, "pick", |ui| {
                     if ddc_ui::widgets::Button::secondary(&tr("dwg_edit.close")).show(ui, &th).clicked() {
                         status = Some(self.draw_finish(true).unwrap_or_else(|e| e));
                     }

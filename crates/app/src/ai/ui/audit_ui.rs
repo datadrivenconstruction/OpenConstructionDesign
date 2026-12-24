@@ -4,6 +4,7 @@
 //! step is still in the undo log selects and frames the elements it touched; Revert of an older
 //! step asks first and names how many elements change; the model is only read until the yes.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{logic, Action, Cx, PanelUi};
 use crate::editor::Sel;
@@ -341,7 +342,7 @@ fn row(
                     .small()
                     .enabled(ready)
                     .tooltip(&tip, "")
-                    .show(ui, th)
+                    .show(ui, th).why_off("history")
                     .clicked()
                 {
                     acts.push(if state == logic::UndoState::Ready {

@@ -4,6 +4,7 @@
 //! non-table part of the properties panel: live measured geometry and the shape fields that
 //! depend on the roof form (edge slopes, break, depth, rise).
 
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::units::display_length;
 use crate::{tr, ui_kit};
@@ -302,7 +303,7 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     let edit = ui
         .add_enabled(footprint, egui::Button::new(tr("elem.roof.edit_footprint", &[])))
         .on_hover_text(tip.clone())
-        .on_disabled_hover_text(tip)
+        .why_hover(tip)
         .clicked();
     if edit {
         crate::sketch_mode::begin(ed, ddc_model::SketchHost::Roof(id));

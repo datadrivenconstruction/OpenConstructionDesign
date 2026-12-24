@@ -4,6 +4,7 @@
 //! window (mode, play, amplitude) and the overlay that draws the analytical members displaced by
 //! the chosen shape. Only the picture is scaled; nothing here is written to the project.
 
+use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -235,7 +236,7 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
                 (true, false) => cat.t("calc.modal.play_tip"),
             };
             let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th));
-            if hit.inner.clicked() {
+            if hit.inner.why_text(&tip).clicked() {
                 v.playing = !v.playing;
             }
             let (_, rate) = playback(s.periods.get(v.mode).copied().unwrap_or(0.0));
@@ -244,7 +245,7 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
             let _ = ui
                 .add_enabled(v.on, egui::Slider::new(&mut v.amp, AMP_RANGE).logarithmic(true).suffix(" m").max_decimals(2))
                 .on_hover_text(cat.t("calc.modal.amp_tip"))
-                .on_disabled_hover_text(cat.t("calc.modal.amp_off"));
+                .why_hover(cat.t("calc.modal.amp_off"));
         });
         if v.on && v.reduced {
             cx.text(ui, &cat.t("calc.modal.motion_static"), sem.text_secondary);

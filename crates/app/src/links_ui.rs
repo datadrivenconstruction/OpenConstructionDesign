@@ -8,6 +8,7 @@
 //! `ed.tool.link_walls` (`sync_snaps`). Loads run in a queue, no more than
 //! `max_loads()` in parallel; the link cache is the `<project>.links` folder next to the project (`cache`).
 
+use crate::off_why::Why as _;
 use crate::scene_origin::SceneOrigin;
 use crate::ui_kit as kit;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -852,8 +853,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                             ui.horizontal(|ui| {
                                 let can = can_apply(refused, &draft, &l.xf);
                                 let label = t("links.apply");
-                                let clicked = ui
-                                    .add_enabled_ui(can, |ui| {
+                                let clicked = crate::off_why::gate(ui, can, if draft == l.xf { "unchanged" } else { "errors" }, |ui| {
                                         if can {
                                             ddc_ui::widgets::Button::primary(&label).show(ui, &th)
                                         } else {
@@ -873,7 +873,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                                 if ui
                                     .add_enabled_ui(can, |ui| kit::secondary_button(ui, clash))
                                     .inner
-                                    .on_disabled_hover_text(t("dlg.links.clash_off"))
+                                    .why_hover(t("dlg.links.clash_off"))
                                     .clicked()
                                 {
                                     acts.push(Act::Clash(l.id));

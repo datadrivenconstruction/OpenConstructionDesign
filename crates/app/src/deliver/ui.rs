@@ -427,7 +427,7 @@ fn files_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, r: &mut Review) {
         widgets::checkbox(ui, th, &mut o.ifc, &t("deliver.ifc"));
         let mut at = SCHEMAS.iter().position(|s| s.0 == o.schema).unwrap_or(0);
         let items: Vec<&str> = SCHEMAS.iter().map(|s| s.1).collect();
-        ui.add_enabled_ui(o.ifc, |ui| {
+        crate::off_why::gate(ui, o.ifc, "option", |ui| {
             if widgets::dropdown(ui, th, "deliver.schema", &mut at, &items, None).changed() {
                 o.schema = SCHEMAS[at].0;
             }

@@ -5,6 +5,7 @@
 //! version and the open model, go to the compare window; Restore asks first. The assistant's
 //! `list_versions` reads `listing`, its `restore_version` opens the same confirmation.
 
+use crate::off_why::Why as _;
 use std::path::{Path, PathBuf};
 
 use ddc_model::versions::{self, Keep, Version};
@@ -369,10 +370,10 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
                         {
                             acts.with_model = Some(r.version.path.clone());
                         }
-                        let b = kit::danger_button(ui, c.t("versions.restore_ask"), restore_why.is_none());
+                        let b = kit::danger_button(ui, c.t("versions.restore_ask"), restore_why.is_none()).why_text(restore_why.as_deref().unwrap_or_default());
                         match &restore_why {
                             Some(why) => {
-                                b.on_disabled_hover_text(why.as_str());
+                                b.why_hover(why.as_str());
                             }
                             None => {
                                 if b.on_hover_text(c.t("versions.hint.restore")).clicked() {
@@ -414,7 +415,7 @@ fn confirm(ui: &mut egui::Ui, a: &EditorApp, v: &Version, folder: Option<&String
     }
     let mut out = None;
     kit::dialog_footer(ui, |ui| {
-        if kit::confirm_danger_button(ui, c.t("versions.restore"), why.is_none()).clicked() {
+        if kit::confirm_danger_button(ui, c.t("versions.restore"), why.is_none()).why_text(why.as_deref().unwrap_or_default()).clicked() {
             out = Some(true);
         }
         if kit::cancel_button(ui, c.t("versions.cancel")).clicked() {

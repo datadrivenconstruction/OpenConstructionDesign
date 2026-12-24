@@ -5,6 +5,7 @@
 //! updated file (3-way merge), conflict dialog, export of local changes
 //! (XLSX delta, IFC with the original GlobalIds). Model edits go through `Editor::run_op`.
 
+use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -526,7 +527,7 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
                         if ui
                             .add_enabled_ui(s.conflicts > 0, |ui| Button::quiet(&c).show(ui, &th))
                             .inner
-                            .on_disabled_hover_text(cat.t("src.cf.none"))
+                            .why_hover(cat.t("src.cf.none"))
                             .clicked()
                         {
                             act = Some(Act::Conflicts(s.source.clone()));

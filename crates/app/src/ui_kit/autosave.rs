@@ -109,7 +109,7 @@ pub fn autosave_section(
     // each field is named by its row label
     let names: Vec<String> = ROWS.iter().map(|r| cat.t(r[0])).collect();
     row(ui, ROWS[0], &mut |ui| {
-        ui.add_enabled_ui(on, |ui| {
+        crate::off_why::gate(ui, on, "option", |ui| {
             let id = ("ddc.autosave.min", names[0].as_str());
             let v = &mut p.autosave_min;
             out.changed |= count(ui, th, cat, id, v, (1.0, 60.0), &min, |x| x as u32);
@@ -117,7 +117,7 @@ pub fn autosave_section(
     });
     let edits = word(cat, "autosave_status.unit.edits", u64::from(p.autosave_edits));
     row(ui, ROWS[1], &mut |ui| {
-        ui.add_enabled_ui(on, |ui| {
+        crate::off_why::gate(ui, on, "option", |ui| {
             let id = ("ddc.autosave.edits", names[1].as_str());
             let v = &mut p.autosave_edits;
             out.changed |= count(ui, th, cat, id, v, (0.0, 10_000.0), &edits, |x| x as u32);
@@ -125,7 +125,7 @@ pub fn autosave_section(
     });
     let copies = word(cat, "autosave_status.unit.copies", p.autosave_keep as u64);
     row(ui, ROWS[2], &mut |ui| {
-        ui.add_enabled_ui(on, |ui| {
+        crate::off_why::gate(ui, on, "option", |ui| {
             let mut k = p.autosave_keep as f64;
             let salt = "ddc.autosave.keep";
             if int_field(ui, th, cat, salt, &names[2], &mut k, (1.0, 50.0), &copies) {
@@ -136,7 +136,7 @@ pub fn autosave_section(
     });
     row(ui, ROWS[3], &mut |ui| {
         let hint = p.autosave_folder().map(|d| d.display().to_string()).unwrap_or_default();
-        ui.add_enabled_ui(on, |ui| {
+        crate::off_why::gate(ui, on, "option", |ui| {
             // the button is capped at the room left, so the field leaves it its full width
             let browse = cat.t("autosave.browse");
             let text_w = ui

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Panel frame: header, context strip, the dialog and the composer pinned under it.
 
+use crate::off_why::Why as _;
 use super::budget;
 use super::card;
 use super::kit::{self, space, Button};
@@ -461,7 +462,7 @@ fn quick_rows(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, can_send: bool, acts: 
         .small()
         .enabled(can_send)
         .tooltip(&cat.t("ai.quick.tip"), "")
-        .show(ui, th)
+        .show(ui, th).why_off("name")
         .clicked()
     {
         st.recall.reset();

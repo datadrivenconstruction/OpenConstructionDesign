@@ -3,6 +3,7 @@
 //! Materials browser: searchable list, material card, replace a material across the whole model.
 //! Edits accumulate in a draft and are applied with one button (one undo step).
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 
 use ddc_model::{Material, MaterialSpec, LIB_HATCH_PREFIX, MATERIAL_HATCHES};
@@ -562,8 +563,7 @@ fn list_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
     let can_add = !st.new_name.trim().is_empty();
     let mut go = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let b = ui
-            .add_enabled_ui(can_add, |ui| Button::secondary(&add_label).show(ui, &th))
+        let b = crate::off_why::gate(ui, can_add, "name", |ui| Button::secondary(&add_label).show(ui, &th))
             .inner;
         go = b.clicked();
         let out = TextField::new(&mut st.new_name)
@@ -736,8 +736,7 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
         });
         let can = !replace_to.is_empty();
         let label_replace = t("view_gfx.mat.replace");
-        let go = ui
-            .add_enabled_ui(can, |ui| Button::secondary(&label_replace).show(ui, &th))
+        let go = crate::off_why::gate(ui, can, "pick", |ui| Button::secondary(&label_replace).show(ui, &th))
             .inner;
         if go.clicked() {
             d.error = None;
@@ -784,10 +783,10 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
         None => {
             ui.horizontal(|ui| {
                 // a conflict is answered first: Apply would overwrite the changed material
-                apply = ui_kit::primary_button(ui, t("view_gfx.apply"), !d.conflict).clicked();
+                apply = ui_kit::primary_button(ui, t("view_gfx.apply"), !d.conflict).why_hover(t("materials.mat.conflict")).clicked();
                 let del = ui_kit::danger_button(ui, t("view_gfx.delete"), total == 0);
                 if total > 0 {
-                    del.on_disabled_hover_text(crate::tr(
+                    del.why_hover(crate::tr(
                         "materials.mat.delete_refused",
                         &[("n", &total.to_string())],
                     ));

@@ -83,7 +83,7 @@ impl EditorApp {
             let id = ui.id().with("file.menu");
             let open = egui::Popup::is_id_open(ui.ctx(), id.with("popup"));
             let enabled = !self.project_ui.modal();
-            ui.add_enabled_ui(enabled, |ui| {
+            crate::off_why::gate(ui, enabled, "window", |ui| {
                 let m = shell_kit::MenuTitle {
                     id,
                     name: &name,
@@ -2045,6 +2045,7 @@ impl EditorApp {
             }
             Some(Tab::View(id)) => self.open_view(id),
             Some(Tab::Close(id)) => self.close_view(id),
+            Some(Tab::Rename(id)) => self.row_rename(super::tree_ux::Target::View(id)),
             Some(Tab::CloseSet(kind, anchor)) => {
                 let order: Vec<i64> = titles.iter().map(|v| v.0).collect();
                 let set = tab_strip::close_set(kind, &order, anchor);
@@ -2219,6 +2220,8 @@ enum Tab {
     D3,
     View(i64),
     Close(i64),
+    /// Double click on a view's tab: the browser's inline rename of that view.
+    Rename(i64),
     /// Context-menu close of several view tabs; the anchor is the tab the menu was opened on.
     CloseSet(tab_strip::CloseKind, Option<i64>),
     /// One of the AI tabs at the start of the bar.
@@ -2348,6 +2351,11 @@ fn view_tabs(
         }
         if resp.clicked() && !closed {
             out = Some(tab);
+        }
+        if let Tab::View(vid) = tab {
+            if resp.double_clicked() && !closed {
+                out = Some(Tab::Rename(vid));
+            }
         }
         let anchor = if let Tab::View(v) = tab { Some(v) } else { None };
         resp.context_menu(|ui| {
@@ -3011,4 +3019,52 @@ mod lane_c_tests {
 pub(crate) fn weight_text(m: crate::editor::wall_mass::WallMass) -> String {
     let t = crate::unit_text::mass_ui_d(m.kg, if m.kg >= 1000.0 { 2 } else { 0 });
     if m.missing > 0 { format!("\u{2265}\u{a0}{t}") } else { t }
+}
+
+#[cfg(test)]
+mod title_double_click_tests {
+    use super::*;
+
+    #[test]
+    fn a_double_click_on_a_view_tab_asks_to_rename_the_view() {
+        let ctx = egui::Context::default();
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let t = crate::ui_kit::light();
+        let mut icons = ddc_ui::icons::IconCache::default();
+        let views = [(7, "Section A".to_string())];
+        let mut time = 0.0;
+        let mut frame = |events: Vec<egui::Event>| {
+            time += 0.05;
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 200.0));
+            let input = egui::RawInput { screen_rect: Some(screen), time: Some(time), events, ..Default::default() };
+            let mut act = None;
+            let out = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    act = view_tabs(ui, &t, &cat, &mut icons, "Plan", &views, Tab::Plan, None).1;
+                });
+            });
+            (act, out)
+        };
+        let (_, out) = frame(vec![]);
+        let at = out
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(g) if g.galley.text() == "Section A" => Some(g.pos + g.galley.size() / 2.0),
+                _ => None,
+            })
+            .expect("the tab's name is painted");
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        frame(vec![egui::Event::PointerMoved(at)]);
+        let mut acts = Vec::new();
+        for pressed in [true, false, true, false] {
+            acts.push(frame(vec![button(pressed)]).0);
+        }
+        assert!(matches!(acts.last(), Some(Some(Tab::Rename(7)))));
+    }
 }

@@ -4,6 +4,7 @@
 //! the element. New elements can be unticked and removed together, through the same delete as
 //! the Delete key: it names what goes along, asks when that is much, and is one undo step.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::result_tabs::{self, Count, ResultInfo, BODY_MAX};
 use super::{Action, Cx};
@@ -167,7 +168,7 @@ fn element(
         .small()
         .enabled(part != Part::Deleted)
         .tooltip(&tip, "")
-        .show(ui, th);
+        .show(ui, th).why_off("deleted");
     if part == Part::Deleted {
         return;
     }
@@ -210,7 +211,7 @@ fn foot(
             } else {
                 "ai_result.changed.remove_none.tip"
             });
-            let b = Button::secondary(&label).small().enabled(n > 0).tooltip(&tip, "").show(ui, th);
+            let b = Button::secondary(&label).small().enabled(n > 0).tooltip(&tip, "").show(ui, th).why_off("empty");
             if n > 0 && b.hovered() {
                 *hot = Some(unticked(st, r));
             }
@@ -239,7 +240,7 @@ fn foot(
             .small()
             .enabled(r.on_stack)
             .tooltip(&tip, "")
-            .show(ui, th)
+            .show(ui, th).why_off("history")
             .clicked()
         {
             acts.push(back_pressed());

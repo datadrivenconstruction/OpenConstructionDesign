@@ -4,6 +4,7 @@
 //! step that tags rooms, doors and windows, lays the sheets out and fills the title blocks.
 //! A second run updates the same sheets.
 
+use crate::off_why::Why as _;
 use super::props::pick_row;
 use super::*;
 use crate::doc_lang::AsLang;
@@ -679,7 +680,7 @@ fn pens_actions(ui: &mut egui::Ui, app: &mut EditorApp, ru: bool, d: &mut DsetDi
         let r = ui
             .add_enabled_ui(saved, |ui| widgets::Button::secondary(&msg(ru, "pens.edit", &[])).small().show(ui, &th))
             .inner
-            .on_disabled_hover_text(msg(ru, "pens.edit.none", &[]));
+            .why_hover(msg(ru, "pens.edit.none", &[]));
         if r.on_hover_text(msg(ru, "pens.edit.tip", &[])).clicked() {
             if let Ok(Some(p)) = io::pen_set(&app.ed.model, &d.pens) {
                 d.editor = Some(super::pens_ui::PenEditor::of(p));

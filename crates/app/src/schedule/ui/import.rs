@@ -4,6 +4,7 @@
 //! and only its key sheet and this schedule's sheet; the UI thread plans it and shows the
 //! preview. A book saved again after the preview is read anew before anything is applied.
 
+use crate::off_why::Why as _;
 use super::*;
 use crate::jobs::{Job, Poll, Progress};
 use crate::schedule::xlsx_in::{self, Key};
@@ -271,7 +272,7 @@ impl View {
                 if n > 0 {
                     apply = crate::ui_kit::primary_action(ui, label, None);
                 } else {
-                    crate::ui_kit::primary_button(ui, label, false);
+                    crate::ui_kit::primary_button(ui, label, false).why_off("unchanged");
                 }
                 if crate::ui_kit::cancel_button(ui, crate::tr("sched_import.cancel", &[])).clicked() {
                     cancel = true;

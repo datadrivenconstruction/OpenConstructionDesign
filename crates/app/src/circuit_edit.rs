@@ -507,8 +507,7 @@ fn form(
     let problems = d.problems();
     ui.horizontal(|ui| {
         let dirty = d.dirty();
-        let apply = ui
-            .add_enabled_ui(dirty && problems.is_empty(), |ui| {
+        let apply = crate::off_why::gate(ui, dirty && problems.is_empty(), "errors", |ui| {
                 Button::primary(&cat.t("ce.apply")).show(ui, th)
             })
             .inner;
@@ -516,7 +515,7 @@ fn form(
             let (id, spec) = (d.id, d.to_spec());
             acts.push(op(move |m| m.update_circuit(id, &spec)));
         }
-        let rev = ui.add_enabled_ui(dirty, |ui| Button::secondary(&cat.t("ce.revert")).show(ui, th));
+        let rev = crate::off_why::gate(ui, dirty, "unchanged", |ui| Button::secondary(&cat.t("ce.revert")).show(ui, th));
         if rev.inner.clicked() {
             *d = Draft::new(row);
             *msg = None;
@@ -617,7 +616,7 @@ fn form(
                 .width(th.d().row * NUM_W)
                 .show(ui, th);
             let own = (d.loads[k] - d.fam[k]).abs() > 1e-9;
-            ui.add_enabled_ui(own, |ui| {
+            crate::off_why::gate(ui, own, "unchanged", |ui| {
                 if Button::quiet(&cat.t("ce.reset")).show(ui, th).clicked() {
                     d.reset_load(k);
                 }

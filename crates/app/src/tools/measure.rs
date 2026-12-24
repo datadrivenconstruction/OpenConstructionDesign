@@ -609,7 +609,7 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
                         let here = r.at.filter(|_| views.contains(&r.view));
                         let zoom = crate::tr("measure.zoom", &[]);
                         let button = ui.add_enabled_ui(here.is_some(), |ui| whole(Button::secondary(&zoom), ui, &th)).inner;
-                        if button.on_disabled_hover_text(crate::tr("measure.zoom_elsewhere", &[])).clicked() {
+                        if crate::off_why::Why::why_hover(button, crate::tr("measure.zoom_elsewhere", &[])).clicked() {
                             if let Some(at) = here {
                                 ctx.data_mut(|d| d.insert_temp(zoom_id(salt), at));
                             }

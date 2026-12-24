@@ -5,6 +5,7 @@
 //! What the bar offers in each state is a pure function (`toolbar_items`, `visible_tabs`), so it is
 //! tested without a frame.
 
+use crate::off_why::Why as _;
 use super::*;
 use ddc_ui::theme::{control, space};
 use ddc_ui::widgets::{self, Button, MenuTone, Tone};
@@ -180,8 +181,7 @@ fn tool_tip(
 /// Quiet button with the tool's icon that opens a menu.
 fn menu_trigger(ui: &mut egui::Ui, th: &Theme, it: &ToolItem, label: &str) -> egui::Response {
     let ctx = ui.ctx().clone();
-    let r = ui
-        .add_enabled_ui(it.enabled, |ui| {
+    let r = crate::off_why::greyed(ui, it.enabled, |ui| {
             widgets::with_icons(&ctx, |icons| {
                 let b = Button::quiet(label).small();
                 match it.id.icon() {
@@ -190,7 +190,7 @@ fn menu_trigger(ui: &mut egui::Ui, th: &Theme, it: &ToolItem, label: &str) -> eg
                 }
             })
         })
-        .inner;
+        .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
     tool_tip(r, th, it, label)
 }
 
@@ -204,13 +204,12 @@ fn icon_tool(
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
     let icon = it.id.icon().unwrap_or("close");
-    let r = ui
-        .add_enabled_ui(it.enabled, |ui| {
+    let r = crate::off_why::greyed(ui, it.enabled, |ui| {
             widgets::with_icons(&ctx, |icons| {
                 widgets::icon_button(ui, icons, th, icon, on, "")
             })
         })
-        .inner;
+        .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
     tool_tip(r, th, it, title)
 }
 
@@ -225,11 +224,10 @@ fn bar_icon(
     reason: &str,
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
-    let r = ui
-        .add_enabled_ui(enabled, |ui| {
+    let r = crate::off_why::greyed(ui, enabled, |ui| {
             widgets::with_icons(&ctx, |icons| widgets::icon_button(ui, icons, th, icon, false, ""))
         })
-        .inner;
+        .inner.why_text(reason);
     let reason = if enabled { "" } else { reason };
     widgets::rich_tooltip_reason(r, th, title, desc, "", reason)
 }
@@ -481,11 +479,10 @@ impl View {
         let names: Vec<&str> = labels.iter().map(String::as_str).collect();
         let t = &mut self.tabs[self.cat.index()];
         let mut i = opts.iter().position(|m| *m == t.phase).unwrap_or(0);
-        let r = ui
-            .add_enabled_ui(it.enabled, |ui| {
+        let r = crate::off_why::greyed(ui, it.enabled, |ui| {
                 widgets::dropdown(ui, th, "ddc.sch.phase", &mut i, &names, None)
             })
-            .inner;
+            .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
         let changed = r.changed();
         let title = crate::tr(it.id.label_key(), &[]);
         tool_tip(r, th, it, &title);

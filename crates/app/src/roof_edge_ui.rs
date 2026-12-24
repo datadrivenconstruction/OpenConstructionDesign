@@ -4,6 +4,7 @@
 //! properties of an existing profile/lantern/soffit/wedge, the level's element list and the
 //! profile section editor. Values are in display units (`units`); the model stores metres.
 
+use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use ddc_ui::theme::{self, control, space};
 use ddc_ui::widgets::{self, Button, TextField};
@@ -752,7 +753,7 @@ const NO_W: f32 = control::HIT_MIN;
 /// Square icon button; false clicks while disabled.
 fn icon_btn(ui: &mut egui::Ui, th: &Theme, icon: &str, enabled: bool, tip: &str) -> bool {
     let ctx = ui.ctx().clone();
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::gate(ui, enabled, "end", |ui| {
         widgets::with_icons(&ctx, |icons| {
             widgets::icon_button(ui, icons, th, icon, false, tip)
         })
@@ -764,7 +765,7 @@ fn icon_btn(ui: &mut egui::Ui, th: &Theme, icon: &str, enabled: bool, tip: &str)
 /// Quiet destructive delete icon (danger glyph on hover); false clicks while disabled.
 fn icon_del(ui: &mut egui::Ui, th: &Theme, enabled: bool, tip: &str) -> bool {
     let ctx = ui.ctx().clone();
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::gate(ui, enabled, "minimum", |ui| {
         widgets::with_icons(&ctx, |icons| {
             widgets::icon_button_danger(ui, icons, th, "delete", tip)
         })
@@ -1214,7 +1215,7 @@ fn profile_window(
                 save = true;
             }
             if kit::danger_button(ui, t("roof_edge.delete"), state == ProfileDel::Ok && !pe.armed)
-                .on_disabled_hover_text(del_reason.as_str())
+                .why_hover(del_reason.as_str())
                 .clicked()
             {
                 del = Some(DelAct::Ask);

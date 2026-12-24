@@ -4,6 +4,7 @@
 //! numeric section-box bounds, walk-mode hint, temporary-categories badge,
 //! category visibility/transparency window, orbit pivot marker.
 
+use crate::off_why::Why as _;
 use super::{Action, CatRule, TempCats, CATS};
 use crate::ui_kit as kit;
 use crate::ui_kit::length_drag;
@@ -474,8 +475,7 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
                     .desired_width(th.d().control * 6.0),
             );
             let ok = !v.nav.save_name.trim().is_empty();
-            let b = ui
-                .add_enabled_ui(ok, |ui| {
+            let b = crate::off_why::gate(ui, ok, "name", |ui| {
                     ddc_ui::widgets::Button::secondary(&save)
                         .small()
                         .show(ui, th)
@@ -894,7 +894,7 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
                 // the category name is the checkbox label, so it carries an accessible name
                 ddc_ui::widgets::checkbox(ui, &th, &mut r.visible, &name);
                 let mut t = r.transparency as u32;
-                ui.add_enabled(r.visible, egui::Slider::new(&mut t, 0..=90).suffix(" %"));
+                ui.add_enabled(r.visible, egui::Slider::new(&mut t, 0..=90).suffix(" %")).why_off("option");
                 r.transparency = t as u8;
                 if r == CatRule::default() {
                     v.nav.rules.remove(c);

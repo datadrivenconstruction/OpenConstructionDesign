@@ -151,9 +151,9 @@ pub fn toolbar(ui: &mut egui::Ui, th: &Theme, diff: &DiffState, rep: &Report, bo
     let any = diff.shown() > 0;
     let mut msg = None;
     ui.horizontal(|ui| {
-        let copy = ui.add_enabled_ui(any, |ui| Button::quiet(t("xlw.copy_list")).show(ui, th)).inner;
+        let copy = crate::off_why::gate(ui, any, "empty", |ui| Button::quiet(t("xlw.copy_list")).show(ui, th)).inner;
         let copy = copy.on_hover_text(t("xlw.copy_list_tip"));
-        let save = ui.add_enabled_ui(any, |ui| Button::quiet(t("xlw.save_list")).show(ui, th)).inner;
+        let save = crate::off_why::gate(ui, any, "empty", |ui| Button::quiet(t("xlw.save_list")).show(ui, th)).inner;
         let save = save.on_hover_text(t("xlw.save_list_tip"));
         if !copy.clicked() && !save.clicked() {
             return;

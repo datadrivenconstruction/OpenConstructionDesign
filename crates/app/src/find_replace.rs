@@ -5,6 +5,7 @@
 //! element and brings it into view; replacing is one `run_op`, so one undo step. Pinned elements
 //! and locked values are shown as such and refused with a count.
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -592,11 +593,10 @@ fn body(
             let clicked = if f.primary {
                 primary_click_tip(ui, label, (!f.enabled).then_some(why.as_str()), &tip)
             } else {
-                let r = ui
-                    .add_enabled_ui(f.enabled, |ui| {
+                let r = crate::off_why::greyed(ui, f.enabled, |ui| {
                         ddc_ui::widgets::Button::secondary(&label).show(ui, &th)
                     })
-                    .inner;
+                    .inner.why_hover(why.as_str());
                 let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
                 r.clicked()
             };

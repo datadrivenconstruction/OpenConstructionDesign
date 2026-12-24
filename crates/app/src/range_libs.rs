@@ -763,7 +763,7 @@ fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pat
         .map(|k| t(&format!("draw_quality.lib.seg.{}", k.key())))
         .collect();
     let kind_refs: Vec<&str> = kinds.iter().map(String::as_str).collect();
-    ui.add_enabled_ui(!locked, |ui| {
+    crate::off_why::gate(ui, !locked, "locked", |ui| {
         let name_label = t("draw_quality.lib.name");
         widgets::prop_row(ui, th, &name_label, |ui| {
             text_field(ui, cx, "pname", &name_label, &mut st.pat.name, "", NAME_W);
@@ -861,7 +861,7 @@ fn hatch_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, hats:
     let th = cx.th;
     let ru = cx.ru;
     let t = |k: &str| t(ru, k);
-    ui.add_enabled_ui(!locked, |ui| {
+    crate::off_why::gate(ui, !locked, "locked", |ui| {
         let name_label = t("draw_quality.lib.name");
         widgets::prop_row(ui, th, &name_label, |ui| {
             text_field(ui, cx, "hname", &name_label, &mut st.hat.name, "", NAME_W);

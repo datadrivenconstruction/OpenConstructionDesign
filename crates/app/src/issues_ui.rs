@@ -4,6 +4,7 @@
 //! priority, assignee, due date, comments, go to the saved view), the "new issue" dialog with a
 //! screenshot, and BCF import and export. Every write goes through `remarks::apply`: one undo step.
 
+use crate::off_why::Why as _;
 use crate::ai::ui::kit::{self, space, Button, Tone};
 use crate::shell::report_win::{encode_png, fit};
 use crate::remarks::{self, Cmd};
@@ -658,7 +659,7 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                 }
                 ui.add_space(space::SM);
                 kit::caption(ui, th, &c.tf("issues.new.linked", &[("n", n.as_str())]));
-                ui.add_enabled_ui(have_shot, |ui| {
+                crate::off_why::gate(ui, have_shot, "empty", |ui| {
                     widgets::checkbox(ui, th, form_snap, &c.t("issues.new.snapshot"));
                 });
                 kit::caption(ui, th, &c.t("issues.new.view_note"));
@@ -814,7 +815,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
             if Button::secondary(&c.t(key))
                 .small()
                 .enabled(total > 0)
-                .show(ui, th)
+                .show(ui, th).why_off("empty")
                 .clicked()
             {
                 acts.push(Act::Export(v));
@@ -919,7 +920,7 @@ fn draw_row(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &m
             let label = c.t(&format!("issues.mark.kind.{}", k.word()));
             let needs = matches!(k, MarkupKind::Text | MarkupKind::Stamp) && st.mark_text.trim().is_empty();
             let tip = if needs { c.t("issues.mark.need_text") } else { why.clone() };
-            if Button::secondary(&label).small().enabled(!needs).tooltip(&tip, "").show(ui, th).clicked() {
+            if Button::secondary(&label).small().enabled(!needs).tooltip(&tip, "").show(ui, th).why_text(&tip).clicked() {
                 acts.push(Act::Draw(k));
             }
         }
@@ -1077,7 +1078,7 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
         if Button::secondary(&c.t("issues.detail.save"))
             .small()
             .enabled(e.changed() && !e.title.trim().is_empty() && !due_bad)
-            .show(ui, th)
+            .show(ui, th).why_off("unchanged")
             .clicked()
         {
             acts.push(Act::Save);
@@ -1110,7 +1111,7 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
             if Button::primary(&c.t("issues.detail.goto"))
                 .small()
                 .enabled(n > 0 || e.topic.viewpoint.is_some())
-                .show(ui, th)
+                .show(ui, th).why_off("empty")
                 .clicked()
             {
                 acts.push(Act::Goto);
@@ -1159,7 +1160,7 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
         if Button::secondary(&c.t("issues.detail.post"))
             .small()
             .enabled(!e.comment.trim().is_empty())
-            .show(ui, th)
+            .show(ui, th).why_off("name")
             .clicked()
         {
             acts.push(Act::Comment);

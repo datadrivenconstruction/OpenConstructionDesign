@@ -493,7 +493,7 @@ fn footer(
             } else {
                 c.t("job.cancel")
             };
-            let r = ui.add_enabled_ui(!v.cancelling, |ui| {
+            let r = crate::off_why::gate(ui, !v.cancelling, "busy", |ui| {
                 Button::secondary(&label).min_width(BTN_W).show(ui, th)
             });
             if r.inner.clicked() {

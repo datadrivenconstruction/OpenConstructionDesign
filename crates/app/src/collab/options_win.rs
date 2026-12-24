@@ -3,6 +3,7 @@
 //! Project options window: sets and options, what the current plan and 3D show, enabling selection,
 //! accept and delete (with confirmation: they delete elements).
 
+use crate::off_why::Why as _;
 use std::sync::{Arc, Mutex};
 
 use ddc_model::{Error, Model, OptionSet, ViewKey};
@@ -246,8 +247,7 @@ fn set_group(
             let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
             let ready = !typed.trim().is_empty();
             let label = c.t("options.add");
-            let clicked = ui
-                .add_enabled_ui(ready, |ui| Button::secondary(&label).show(ui, th))
+            let clicked = crate::off_why::gate(ui, ready, "name", |ui| Button::secondary(&label).show(ui, th))
                 .inner
                 .clicked();
             if submit(ready, clicked, enter) {
@@ -349,7 +349,7 @@ fn option_row(
                     .add_enabled_ui(why.is_none(), |ui| Button::quiet(&label).show(ui, th))
                     .inner;
                 let add = match why {
-                    Some(k) => add.on_disabled_hover_text(c.t(k)),
+                    Some(k) => add.why_hover(c.t(k)),
                     None => add,
                 };
                 if add.clicked() {
@@ -480,8 +480,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
                 let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
                 let ready = !w.new_set.trim().is_empty();
                 let label = c.t("options.add_set");
-                let clicked = ui
-                    .add_enabled_ui(ready, |ui| Button::primary(&label).show(ui, th))
+                let clicked = crate::off_why::gate(ui, ready, "name", |ui| Button::primary(&label).show(ui, th))
                     .inner
                     .clicked();
                 if submit(ready, clicked, enter) {
@@ -498,7 +497,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
                 let moved = if has_sel {
                     moved.on_hover_text(c.t("options.to_main_hint"))
                 } else {
-                    moved.on_disabled_hover_text(c.t("options.select_first"))
+                    moved.why_hover(c.t("options.select_first"))
                 };
                 if moved.clicked() {
                     acts.push(Act::RemoveSelection);

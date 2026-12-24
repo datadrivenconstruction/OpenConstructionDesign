@@ -376,7 +376,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
             if n_sel == 0 {
                 d.selection = false;
                 widgets::radio(ui, th, true, &all);
-                ui.add_enabled_ui(false, |ui| widgets::radio(ui, th, false, &sel));
+                crate::off_why::gate(ui, false, "pick", |ui| widgets::radio(ui, th, false, &sel));
             } else if let Some(i) = widgets::radio_group(ui, th, &[&all, &sel], usize::from(d.selection)) {
                 d.selection = i == 1;
             }

@@ -249,7 +249,7 @@ impl EditorApp {
             .max_rect(fit.group)
             .layout(egui::Layout::left_to_right(egui::Align::Center));
         ui.scope_builder(b, |ui| {
-            ui.add_enabled_ui(enabled, |ui| {
+            crate::off_why::gate(ui, enabled, "window", |ui| {
                 let g = lc::mode_group(ui, &s.theme, &mut s.icons, &segs, sel, &btn, open, fit.fit);
                 view = g.view;
                 clicked = g.button.clicked();

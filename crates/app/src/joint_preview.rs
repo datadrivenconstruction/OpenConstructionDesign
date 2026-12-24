@@ -3,6 +3,7 @@
 //! The joints of a family moved to look at them: a view state, never the model, until the person
 //! chooses "Set as position". Sliders, Play and one 3D handle on the path of the chosen joint.
 
+use crate::off_why::Why as _;
 use ddc_geom::component::drag;
 use ddc_geom::component::joint::{JointKind, Rigid};
 use ddc_geom::component::{Built, Motion};
@@ -468,18 +469,16 @@ impl JointPreview {
             let label = crate::tr(if self.playing() { "fe.joint.stop" } else { "fe.joint.play" }, &[]);
             let r = ui.add_enabled_ui(!still, |ui| Button::secondary(&label).show(ui, &th)).inner;
             self.play_button = Some(r.rect);
-            if still {
-                r.on_disabled_hover_text(crate::tr("fe.joint.reduced", &[]));
-            } else if r.clicked() {
+            if r.why_hover(crate::tr("fe.joint.reduced", &[])).clicked() {
                 self.toggle_play(ui.input(|i| i.time));
                 ui.ctx().request_repaint();
             }
             let changed = self.changed();
             if save {
                 let r = ui.add_enabled_ui(changed, |ui| Button::primary(&crate::tr("fe.joint.set", &[])).show(ui, &th)).inner;
-                ask = r.on_hover_text(crate::tr("fe.joint.set_tip", &[])).clicked();
+                ask = r.on_hover_text(crate::tr("fe.joint.set_tip", &[])).why_off("unchanged").clicked();
             }
-            if ui.add_enabled_ui(changed, |ui| Button::quiet(&crate::tr("fe.joint.reset", &[])).show(ui, &th)).inner.clicked() {
+            if crate::off_why::gate(ui, changed, "unchanged", |ui| Button::quiet(&crate::tr("fe.joint.reset", &[])).show(ui, &th)).inner.clicked() {
                 self.reset();
             }
         });

@@ -71,7 +71,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
         ed.joint_view.stop();
         ui.label(crate::tr("fe.joint.plan", &[]));
     }
-    if ui.add_enabled_ui(seen, |ui| ed.joint_view.rows(ui, units, true)).inner {
+    let why = || crate::tr("fe.joint.plan", &[]);
+    if crate::off_why::gate_text(ui, seen, why, |ui| ed.joint_view.rows(ui, units, true)).inner {
         let positions = ed.joint_view.unsaved();
         match ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.comp_set_joints(first, &positions)))) {
             Ok(()) => ed.revision += 1,

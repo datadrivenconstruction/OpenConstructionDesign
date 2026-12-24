@@ -4,6 +4,7 @@
 //! the duration of every step, and a readable reason when one failed. The card only shows what
 //! happened; nothing in it runs a tool or applies anything.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space};
 use super::logic;
 use super::Cx;
@@ -896,7 +897,7 @@ pub fn outcome(
             for p in &parts {
                 kit::say(ui, th, p, Role::Caption, "text.primary");
             }
-            let b = kit::Button::secondary(&label).small().enabled(off.is_none()).tooltip(&tip, "").show(ui, th);
+            let b = kit::Button::secondary(&label).small().enabled(off.is_none()).tooltip(&tip, "").show(ui, th).why_text(&tip);
             if b.clicked() {
                 acts.push(match o {
                     Outcome::Draft { .. } => super::Action::Zoom(keys.clone()),

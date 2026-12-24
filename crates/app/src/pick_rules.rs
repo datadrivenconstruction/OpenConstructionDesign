@@ -5,6 +5,7 @@
 //! The status bar category filter and the "select pinned" toggle narrow it, and items hidden
 //! in the view (temporary, permanent, phase, graphics, view range) never reach it.
 
+use crate::off_why::Why as _;
 use crate::edit3d::pick::{Hit3, Target};
 use crate::editor::{Editor, Sel};
 use crate::isolate::Vis;
@@ -276,7 +277,7 @@ pub fn filter_menu(
         });
     ui.separator();
     if ui
-        .add_enabled(n > 0, egui::Button::new(c.t("pick_rules.filter.all")))
+        .add_enabled(n > 0, egui::Button::new(c.t("pick_rules.filter.all"))).why_off("empty")
         .clicked()
     {
         out = Some(BTreeSet::new());

@@ -6,6 +6,7 @@
 //! files, similar families). The preview has a detail level and a finish colour.
 //! The mode and the open modules are remembered for the session.
 
+use crate::off_why::Why as _;
 use std::sync::Arc;
 
 use super::library_win::{
@@ -615,10 +616,10 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: 
     ui.add_space(space::SM);
     let what = pick_of(e, ty.as_deref());
     ui.horizontal(|ui| {
-        let insert = kit::primary_button(ui, cat.t("complib.card.insert"), what.is_some());
+        let insert = kit::primary_button(ui, cat.t("complib.card.insert"), what.is_some()).why_off("pick");
         let insert = insert
             .on_hover_text(cat.t("complib.place_tip"))
-            .on_disabled_hover_text(cat.t("complib.card.insert_off"));
+            .why_hover(cat.t("complib.card.insert_off"));
         if insert.clicked() {
             lib.place = what;
         }

@@ -487,7 +487,7 @@ fn form(ui: &mut egui::Ui, th: &Theme, s: &mut ParamSpec, ru: bool) {
                             egui::Layout::left_to_right(egui::Align::Center),
                             |ui| {
                                 ui.set_min_width(cell);
-                                ui.add_enabled_ui(ok, |ui| {
+                                crate::off_why::gate(ui, ok, "no_types", |ui| {
                                     widgets::checkbox(ui, th, &mut on, category_name(c, ru))
                                 })
                                 .inner

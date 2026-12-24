@@ -5,6 +5,7 @@
 //! step, results as room parameters that schedules list. The command `mep.room_loads` only opens
 //! the window at that button.
 
+use crate::off_why::Why as _;
 use std::sync::{Arc, Mutex};
 
 use ddc_model::room_loads::{LoadParamNames, LoadsWritten, RoomLoad};
@@ -209,7 +210,7 @@ fn review_block(
         let tip = if ok { cat.t("calc.review.mark_tip") } else { cat.t("calc.review.mark_off") };
         let label = cat.t("calc.review.mark");
         let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::primary(&label).tooltip(&tip, "").show(ui, th));
-        if hit.inner.clicked() {
+        if hit.inner.why_text(&tip).clicked() {
             let (by, date, scope, hash) = (rv.by.trim().to_string(), today(), scope.to_string(), hash.clone());
             acts.push(crate::hvac_values::op(move |m| {
                 let h = match &hash {
@@ -232,7 +233,7 @@ fn review_block(
             let tip = if ok { cat.t("calc.review.clear_tip") } else { cat.t("calc.review.clear_off") };
             let label = cat.t("calc.review.clear");
             let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th));
-            if hit.inner.clicked() {
+            if hit.inner.why_text(&tip).clicked() {
                 let (by, why, date, scope) = (rv.by.trim().to_string(), rv.reason.trim().to_string(), today(), scope.to_string());
                 rv.reason.clear();
                 acts.push(crate::hvac_values::op(move |m| {

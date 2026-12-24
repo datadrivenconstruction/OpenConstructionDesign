@@ -5,6 +5,7 @@
 //! elevation derives itself (room tags, level marks, grid bubbles). One press, move and release is
 //! one undo step; the picture comes from the model again, so what is on screen is what is saved.
 
+use crate::off_why::Why as _;
 use super::dims::{self, DimSel};
 use super::tag_hand::{self, TagSel};
 use crate::editor::{Editor, OpFn};
@@ -403,7 +404,7 @@ impl MarkSel {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_min_width(220.0);
                     let resp = menu_item(ui, &th, &crate::tr("annot.menu.mark_reset", &[]), "", MenuTone::Normal, ok);
-                    let resp = if ok { resp } else { resp.on_disabled_hover_text(crate::tr("annot.menu.no_mark_shift", &[])) };
+                    let resp = if ok { resp } else { resp.why_hover(crate::tr("annot.menu.no_mark_shift", &[])) };
                     if ok {
                         tag_hand::focus_row(ui, &resp);
                     }

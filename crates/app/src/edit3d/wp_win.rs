@@ -4,6 +4,7 @@
 //! plane on a level with an offset, on a reference plane, on a picked face or through three
 //! points. The plane is view state: no model edit, no undo step.
 
+use crate::off_why::Why as _;
 use super::plane::{Source, WorkPlane, World};
 use super::{Edit3d, Tool};
 use crate::editor::{Editor, OpFn};
@@ -359,7 +360,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
             if kit::secondary_button(ui, cat.t("orient_cube.wp.use")).clicked() {
                 act = Some(Act::Named);
             }
-            if kit::danger_button(ui, cat.t("orient_cube.wp.delete"), saved).clicked() {
+            if kit::danger_button(ui, cat.t("orient_cube.wp.delete"), saved).why_off("unsaved").clicked() {
                 act = Some(Act::Delete);
             }
         });
@@ -374,7 +375,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
             .show(ui, &th);
     });
     let can = !w.name.trim().is_empty();
-    if ui.add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("orient_cube.wp.save"))).inner.clicked() {
+    if crate::off_why::gate(ui, can, "name", |ui| kit::secondary_button(ui, cat.t("orient_cube.wp.save"))).inner.clicked() {
         act = Some(Act::Save);
     }
     ui.add_space(space::SM);

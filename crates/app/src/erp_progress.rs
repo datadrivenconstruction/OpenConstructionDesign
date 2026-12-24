@@ -4,6 +4,7 @@
 //! 4D playback over the ERP dates, the card of the selected element and "Open in ERP". Read only
 //! after the person agreed to the ERP address; the values are shown, never edited here.
 
+use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -292,7 +293,7 @@ fn draw(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     let busy = s.job.is_some();
     let r = ui.add_enabled_ui(!busy, |ui| Button::secondary(&c.t("erp_status.ask")).small().tooltip(&c.t("erp_status.ask_tip"), "").show(ui, th));
     if busy {
-        r.inner.on_disabled_hover_text(c.t("erp_revs.busy"));
+        r.inner.why_hover(c.t("erp_revs.busy"));
         note(ui, a, &c.t("erp_revs.busy"));
     } else if r.inner.clicked() {
         acts.push(Act::Ask);
@@ -374,7 +375,7 @@ fn card(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
         Some(u) if r.inner.clicked() => acts.push(Act::Open(u)),
         Some(_) => {}
         None => {
-            r.inner.on_disabled_hover_text(c.t("erp_status.open_off"));
+            r.inner.why_hover(c.t("erp_status.open_off"));
         }
     }
 }

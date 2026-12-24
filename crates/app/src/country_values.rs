@@ -327,7 +327,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) 
             w.msg = None;
         }
         let (save, tip) = (cx.cat.t("country.file_save"), cx.cat.t("country.file_save_tip"));
-        let r = ui.add_enabled_ui(data.own > 0, |ui| Button::quiet(&save).tooltip(&tip, "").show(ui, cx.th)).inner;
+        let r = crate::off_why::gate(ui, data.own > 0, "empty", |ui| Button::quiet(&save).tooltip(&tip, "").show(ui, cx.th)).inner;
         if r.clicked() {
             w.file = Some(Office::Save);
         }

@@ -4,6 +4,7 @@
 //! per specification how many elements pass and per element what is missing or wrong. The
 //! assistant's `check_ids` runs the same check.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Tone};
 use super::requirements::{hot_row, wrapped};
 use super::{Action, Cx, PanelUi};
@@ -217,7 +218,7 @@ fn view(
             .small()
             .enabled(source.is_some())
             .tooltip(&tip, "")
-            .show(ui, th)
+            .show(ui, th).why_off("empty")
             .clicked()
         {
             acts.push(Action::Ids(Do::Check));
@@ -300,14 +301,14 @@ fn tools(ui: &mut Ui, st: &IdsState, (th, cat): (&Theme, &Catalog), acts: &mut V
             .small()
             .enabled(failing)
             .tooltip(&tip, "")
-            .show(ui, th)
+            .show(ui, th).why_off("empty")
             .clicked()
         {
             acts.push(Action::Ids(Do::Issues));
         }
         let have = !st.issues.is_empty();
         let tip = if have { cat.t("ids.bcf_tip") } else { cat.t("ids.bcf_off") };
-        if Button::secondary(&cat.t("ids.bcf")).small().enabled(have).tooltip(&tip, "").show(ui, th).clicked() {
+        if Button::secondary(&cat.t("ids.bcf")).small().enabled(have).tooltip(&tip, "").show(ui, th).why_text(&tip).clicked() {
             acts.push(Action::Ids(Do::SaveBcf));
         }
         if Button::secondary(&cat.t("ids.colour"))

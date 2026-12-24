@@ -6,6 +6,7 @@
 //! rebound silently. A different hash shows a strip with Update model / Compare / Ignore this
 //! version. Nothing here changes the model without a click.
 
+use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
@@ -432,7 +433,7 @@ fn strip_ui(
                             let label = cat.t(key);
                             let r = if *tone == Tone::Accent {
                                 let enabled = !(busy && *key == "src.watch.update");
-                                crate::ui_kit::primary_button(ui, label, enabled)
+                                crate::ui_kit::primary_button(ui, label, enabled).why_off("busy")
                             } else {
                                 Button::quiet(&label).show(ui, &th)
                             };

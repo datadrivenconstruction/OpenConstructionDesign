@@ -3,6 +3,7 @@
 //! "Clashes" window: sets A and B (categories, level, selection), tolerance, hard or clearance;
 //! a threaded check with progress; a table of pairs grouped with statuses and comments (stored
 //! in the project); "Show" — plan and 3D with isolation and highlight; quick fixes; report.
+use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use crate::units::{self, Units};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
@@ -1230,7 +1231,7 @@ impl EditorApp {
                             acts.push(Act::Run);
                         }
                         if let Some(k) = tol_err.or(busy.then_some("clash.motion.busy")) {
-                            r.on_disabled_hover_text(t(k));
+                            r.why_hover(t(k));
                         }
                     }
                 });
@@ -1261,7 +1262,7 @@ impl EditorApp {
                         w.filter = idx.checked_sub(1).map(|p| ClashStatus::ALL[p]);
                     }
                     if !has_items {
-                        pick.on_disabled_hover_text(&need);
+                        pick.why_hover(&need);
                     }
                     let more = t("clash_list.export");
                     let ctx = ui.ctx().clone();
@@ -1273,7 +1274,7 @@ impl EditorApp {
                         })
                         .inner;
                     if !has_items {
-                        menu_btn.clone().on_disabled_hover_text(&need);
+                        menu_btn.clone().why_hover(&need);
                     }
                     egui::Popup::menu(&menu_btn).show(|ui| {
                         if widgets::menu_item(
@@ -1323,11 +1324,8 @@ impl EditorApp {
                     // the path check cannot follow a part whose formulas give no bound
                     let any = w.unchecked.iter().any(|u| !u.unbounded);
                     let r = ui.add_enabled_ui(any, |ui| Button::quiet(&t("clash.motion.run")).show(ui, th)).inner;
-                    if r.clicked() {
+                    if r.why_hover(t("clash.motion.unbounded")).clicked() {
                         acts.push(Act::RunMotion);
-                    }
-                    if !any {
-                        r.on_disabled_hover_text(t("clash.motion.unbounded"));
                     }
                 }
                 if !w.blocked.is_empty() && Button::quiet(&self.blocked_title(w)).show(ui, th).clicked() {
@@ -1550,8 +1548,7 @@ impl EditorApp {
                     .error(gap_err.is_some())
                     .error_text(&err_text)
                     .show(ui, th);
-                let r = ui
-                    .add_enabled_ui(gap_err.is_none() && block.is_none(), |ui| {
+                let r = crate::off_why::gate(ui, gap_err.is_none() && block.is_none(), "errors", |ui| {
                         Button::secondary(&self.t("clash_list.apply_fix")).show(ui, th)
                     })
                     .inner;
@@ -1564,7 +1561,7 @@ impl EditorApp {
                     acts.push(Act::Fix(p.clone(), kind));
                 }
                 if let Some(k) = gap_err.or(block) {
-                    r.on_disabled_hover_text(self.t(k));
+                    r.why_hover(self.t(k));
                 }
             });
             let kind = match w.fix {
@@ -1587,7 +1584,7 @@ impl EditorApp {
                     })
                     .inner;
                 let r = if let Some(k) = gap_err.or(block) {
-                    r.on_disabled_hover_text(self.t(k))
+                    r.why_hover(self.t(k))
                 } else {
                     r.on_hover_text(self.t("clash_list.fix_all_hint"))
                 };

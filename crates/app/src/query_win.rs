@@ -210,7 +210,7 @@ fn body(
             }
         }
         let can_save = found.is_some();
-        let r = ui.add_enabled_ui(can_save, |ui| secondary_button(ui, c.t("view_cmds.query.save")));
+        let r = crate::off_why::gate(ui, can_save, "empty", |ui| secondary_button(ui, c.t("view_cmds.query.save")));
         if r.inner.clicked() {
             acts.push(Act::Save);
         }
