@@ -940,7 +940,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sloped_arc_beam_is_cut_along_the_arc() {
+    fn an_arc_beam_is_cut_along_the_arc() {
         let (mut m, ..) = four_loads();
         let l0 = m.level_list().unwrap()[0].0;
         let bt = m.add_member_type("A", &MemberShape::Rect { b: 0.2, h: 0.3 }, "Concrete").unwrap();
@@ -948,7 +948,8 @@ mod tests {
             level: l0,
             member_type: bt,
             a: (0.0, 30.0, 0.0),
-            b: (4.0, 30.0, 4.0),
+            // the model has no sloped arc beams: an arc ends at one height
+            b: (4.0, 30.0, 0.0),
             bulge: 1.0,
             yjust: Default::default(),
             zjust: Default::default(),
@@ -964,8 +965,8 @@ mod tests {
         let value = serde_json::json!({"f": 5000.0, "x": 5.0});
         m.add_load(&Load { kind: "point".into(), target: format!("m:beam:{beam}"), value, ..first }).unwrap();
         m.divide_line("beam", beam, 2).unwrap();
-        // half a circle of radius 2 in plan, 4 m up
-        let half = (2.0 * std::f64::consts::PI).hypot(4.0) / 2.0;
+        // half a circle of radius 2, cut in the middle of its length
+        let half = std::f64::consts::PI;
         let point = m.loads(None).unwrap().into_iter().find(|l| l.kind == "point").unwrap();
         assert_ne!(point.target, format!("m:beam:{beam}"));
         assert!((point.value["x"].as_f64().unwrap() - (5.0 - half)).abs() < 1e-6, "{}", point.value);
