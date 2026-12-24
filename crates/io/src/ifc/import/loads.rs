@@ -16,7 +16,7 @@ use crate::ifc::loads_common::{map_target, ACTIONS, CASE_SET, COMBO_SET, KINDS, 
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::words::said;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PCase {
     pub guid: String,
     pub row: J,
@@ -26,7 +26,7 @@ pub struct PCase {
     pub loads: Vec<(String, J)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PCombo {
     pub guid: String,
     /// `terms` of the row are (case name, factor).
@@ -34,7 +34,7 @@ pub struct PCombo {
     pub origin: String,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct PLoads {
     pub cases: Vec<PCase>,
     pub combos: Vec<PCombo>,
