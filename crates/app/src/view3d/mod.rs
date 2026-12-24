@@ -397,6 +397,11 @@ impl Default for Nav {
 }
 
 impl Nav {
+    /// The next frame reads the view's settings from the model again.
+    pub(crate) fn reread_view(&mut self) {
+        self.north_rev = u64::MAX;
+    }
+
     pub fn t<'a>(&'a self, k: &'a str) -> &'a str {
         self.labels.get(k)
     }

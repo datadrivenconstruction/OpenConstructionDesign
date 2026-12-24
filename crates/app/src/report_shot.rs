@@ -927,7 +927,7 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
         app.view.boxed.clear();
         // the words of the frame before: the view reads its own settings again
         app.view.render_words = None;
-        app.view.nav.north_rev = app.ed.revision.wrapping_sub(1);
+        app.view.nav.reread_view();
         app.view.nav.set_view_hidden(Default::default());
         app.view.nav.current = None;
         app.view.nav.temp = None;
