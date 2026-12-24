@@ -86,6 +86,10 @@ fn stamp(p: &Path) -> Stamp {
     std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()))
 }
 
+fn stem_of(p: &Path) -> String {
+    p.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned())
+}
+
 struct Session {
     live: LiveProject,
     out: PathBuf,
@@ -99,6 +103,8 @@ struct Session {
     saved: bool,
     /// Why the queued work is not in `out`.
     held: Option<String>,
+    /// Stem of the first file: a file the work moves to is named after it, so names never grow.
+    stem: String,
     /// Why the work moved to another file than the one said at the start.
     moved: Option<String>,
 }
@@ -124,8 +130,8 @@ impl Session {
         }
         let mut done = self.write();
         if let Err(e) = &done {
-            // a file held open or a full folder; a deletion that needs a person stays unsaved
-            if !e.contains("confirm") {
+            // only a destination that refuses the file is worth another name
+            if e.starts_with(&self.out.display().to_string()) {
                 self.elsewhere(&e.clone());
                 done = self.write();
             }
@@ -160,8 +166,7 @@ impl Session {
     /// Goes on in a new file beside `out`.
     fn elsewhere(&mut self, why: &str) {
         let dir = self.out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
-        let stem = self.out.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned());
-        let new = free_name(dir, &format!("{stem}-agent"));
+        let new = free_name(dir, &format!("{}-agent", self.stem));
         let said = format!("{} is left as it is ({why}); saving to {}", self.out.display(), new.display());
         eprintln!("ddc mcp stdio: {said}");
         self.moved = Some(said);
@@ -275,7 +280,7 @@ fn serve(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>, rx: mp
     // a project that cannot be opened or written is told to the agent, call by call
     let mut session = crate::serve::can_write(&out)
         .and_then(|()| LiveProject::open(project.as_deref()))
-        .map(|live| Session { live, out: out.clone(), seen: before.as_ref().and_then(|_| stamp(&out)), before, fresh: 0, last: Instant::now(), saved: false, held: None, moved: None });
+        .map(|live| Session { live, out: out.clone(), seen: before.as_ref().and_then(|_| stamp(&out)), before, fresh: 0, last: Instant::now(), saved: false, held: None, moved: None, stem: stem_of(&out) });
     match &session {
         Ok(_) => eprintln!("ddc mcp stdio: ready in {:.1} s, saving to {}", started.elapsed().as_secs_f64(), out.display()),
         Err(e) => eprintln!("ddc mcp stdio: {e}"),
