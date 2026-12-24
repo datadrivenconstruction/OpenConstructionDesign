@@ -75,7 +75,8 @@ pub(super) fn units(c: &mut Ctx, model: &Model, len: u32) -> Result<Vec<u32>, St
         if l != 0 {
             els.push(c.s.add("IFCDERIVEDUNITELEMENT", &[r(len), l.to_string()]));
         }
-        out.push(c.s.add("IFCDERIVEDUNIT", &[list(&els), s(kind), s(NONE)]));
+        // the fourth is IFC4X3's Name, cut again for IFC4
+        out.push(c.s.add("IFCDERIVEDUNIT", &[list(&els), s(kind), s(NONE), s(NONE)]));
     }
     Ok(out)
 }
@@ -202,7 +203,7 @@ pub(super) fn write(c: &mut Ctx, model: &Model, view: &View) -> Result<Vec<u32>,
             rows.push((
                 format!("Load:{}", l.id),
                 json!({"id": l.id, "kind": l.kind, "target": target, "frame": l.frame, "dir": l.dir,
-                       "value": l.value, "grp": l.grp, "locked": l.locked, "src": l.src, "why": l.why}),
+                       "value": l.value, "grp": l.grp, "locked": l.locked, "src": l.src, "why": l.why, "was": l.target}),
             ));
             if !legacy {
                 action(c, l, view, &mut actions, &mut loose);

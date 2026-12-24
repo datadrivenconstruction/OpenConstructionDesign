@@ -276,7 +276,11 @@ pub(super) fn commit(
         if let (true, None, None, Some(src)) = (mine, mapped, have, r["id"].as_i64()) {
             // renamed here: one of its loads is still exactly the file's
             for (_, l) in &c.loads {
-                let target = resolve(db, source, text_of(l, "target"), &mut vec![])?;
+                // the elements may have come in again from this file: the key as written
+                let target = match l["was"].as_str() {
+                    Some(t) => t.to_string(),
+                    None => resolve(db, source, text_of(l, "target"), &mut vec![])?,
+                };
                 let still: bool = db.query_row(
                     "SELECT EXISTS(SELECT 1 FROM load WHERE id=?1 AND lcase=?2 AND kind=?3 AND target=?4 AND dir=?5 AND value=?6)",
                     params![l["id"].as_i64(), src, text_of(l, "kind"), target, text_of(l, "dir"), l["value"].to_string()],
@@ -340,10 +344,20 @@ pub(super) fn commit(
                 continue;
             }
             if let (true, None, Some(src)) = (mine, same, l["id"].as_i64()) {
-                // the row the file was written from, edited since
+                let was = l["was"].as_str().unwrap_or(&target);
+                // the row the file was written from, as it was or edited since
+                let unchanged: bool = db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM load WHERE id=?1 AND lcase=?2 AND kind=?3 AND target=?4 AND frame=?5 AND dir=?6 AND value=?7)",
+                    params![src, id, text_of(l, "kind"), was, text_of(l, "frame"), text_of(l, "dir"), value],
+                    |r| r.get(0),
+                )?;
+                if unchanged {
+                    map.insert(at, json!(src));
+                    continue;
+                }
                 let edited: bool = db.query_row(
                     "SELECT EXISTS(SELECT 1 FROM load WHERE id=?1 AND lcase=?2 AND kind=?3 AND target=?4)",
-                    params![src, id, text_of(l, "kind"), target],
+                    params![src, id, text_of(l, "kind"), was],
                     |r| r.get(0),
                 )?;
                 if edited {
