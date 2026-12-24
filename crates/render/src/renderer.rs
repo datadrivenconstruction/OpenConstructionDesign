@@ -1102,7 +1102,7 @@ impl MainSet {
                 none,
             ),
             mp(
-                ("vs", Some("fs_line")),
+                ("vs_line", Some("fs_line")),
                 true,
                 wgpu::PrimitiveTopology::LineList,
                 blend,
