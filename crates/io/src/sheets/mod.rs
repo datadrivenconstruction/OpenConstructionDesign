@@ -28,6 +28,8 @@ mod dset_area;
 mod dset_audit;
 mod dset_blocks;
 mod dset_check;
+mod dset_step;
+pub use dset_step::{finish, paced, poll, Over};
 mod dset_callout;
 mod dset_content;
 mod dset_count;
@@ -105,7 +107,7 @@ pub use view_level::Zero;
 pub use dset::building_crop;
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
-    plan_drawing_set, section_through, tag_levels,
+    plan_drawing_set, plan_drawing_set_stepped, section_through, tag_levels,
     left_out, not_enlarged, scope_of, set_levels, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
 };
 pub use dset_audit::{audit_set, audit_tables, loose_axes, AuditReport, Finding, FINDINGS};
@@ -116,7 +118,7 @@ pub use assembly::{
     assembly_key, family_keys, make_assembly_sheet, parse_assembly_key, plan_assembly, AssemblyIso, AssemblyOptions, AssemblyPlan, PARTS as ASSEMBLY_PARTS,
 };
 pub use dset_content::{member_types, Content, MemberType};
-pub use dset_count::{counting, views_measured};
+pub use dset_count::{counting, views_measured, Counter, Tell};
 pub use dset_country::North;
 pub use draw_std::{
     dash_for, dash_runs, profile_of_country, profiles as graphic_standards, screen_width, title_standard, DashRun, DrawStd, HATCH_GREY,

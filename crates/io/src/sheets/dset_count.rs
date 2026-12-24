@@ -23,16 +23,30 @@ thread_local! {
 
 /// Runs `f`; `tell` hears the steps of a set planned in it on this thread.
 pub fn counting<T>(tell: Tell, f: impl FnOnce() -> T) -> T {
-    struct Restore(Option<Count>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let prev = self.0.take();
-            COUNT.with(|c| *c.borrow_mut() = prev);
-        }
+    Counter::new(tell).within(f)
+}
+
+/// The count of one set, kept from one piece of a stepped plan to the next.
+pub struct Counter(Option<Count>);
+
+impl Counter {
+    pub fn new(tell: Tell) -> Counter {
+        Counter(Some(Count { tell, done: 0, total: 0 }))
     }
-    let prev = COUNT.with(|c| c.borrow_mut().replace(Count { tell, done: 0, total: 0 }));
-    let _restore = Restore(prev);
-    f()
+
+    /// [`counting`] that goes on where the last call left off.
+    pub fn within<T>(&mut self, f: impl FnOnce() -> T) -> T {
+        struct Restore<'a>(&'a mut Option<Count>, Option<Count>);
+        impl Drop for Restore<'_> {
+            fn drop(&mut self) {
+                let prev = self.1.take();
+                *self.0 = COUNT.with(|c| std::mem::replace(&mut *c.borrow_mut(), prev));
+            }
+        }
+        let prev = COUNT.with(|c| std::mem::replace(&mut *c.borrow_mut(), self.0.take()));
+        let _restore = Restore(&mut self.0, prev);
+        f()
+    }
 }
 
 /// Views composed on this thread to measure them, each once per scale: the work of a set.
@@ -90,6 +104,20 @@ fn change(f: impl FnOnce(&mut Count)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_count_in_pieces_goes_on_where_it_stopped() {
+        let seen = Rc::new(RefCell::new(vec![]));
+        let to = seen.clone();
+        let mut count = Counter::new(Rc::new(move |d, t| to.borrow_mut().push((d, t))));
+        count.within(|| {
+            start(2);
+            step();
+        });
+        step();
+        count.within(step);
+        assert_eq!(*seen.borrow(), [(0, 2), (1, 2), (2, 2)]);
+    }
 
     #[test]
     fn the_count_never_passes_its_total_and_ends_with_its_scope() {

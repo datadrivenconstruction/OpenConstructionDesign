@@ -221,6 +221,55 @@ pub struct Job<T> {
     /// A cooperative job: a frame's worth of steps per poll, the result goes out through the sender.
     #[cfg(target_arch = "wasm32")]
     stepper: Option<(Stepper<T>, std::sync::mpsc::Sender<Result<T, String>>)>,
+    /// Browser: a job polled once a frame, whether its card was drawn, and where its result goes.
+    #[cfg(target_arch = "wasm32")]
+    local: Option<(bool, parked::Parked, std::sync::mpsc::Sender<Result<T, String>>)>,
+}
+
+/// Work that gives the thread back between its steps.
+pub type LocalFuture<T> = std::pin::Pin<Box<dyn std::future::Future<Output = Result<T, String>>>>;
+
+/// Browser: the future of a job stays in a thread local, so that the job can sit in a `static`.
+#[cfg(target_arch = "wasm32")]
+mod parked {
+    use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
+
+    /// One poll; true once the result is sent.
+    type Step = Box<dyn FnMut() -> bool>;
+
+    thread_local! {
+        static STEPS: RefCell<HashMap<u64, Step>> = RefCell::new(HashMap::new());
+        static NEXT: Cell<u64> = const { Cell::new(0) };
+    }
+
+    /// Owns a parked step: dropping it drops the future.
+    pub struct Parked(u64);
+
+    impl Parked {
+        pub fn new(step: Step) -> Parked {
+            let id = NEXT.with(|n| n.replace(n.get() + 1));
+            STEPS.with(|s| s.borrow_mut().insert(id, step));
+            Parked(id)
+        }
+
+        pub fn poll(&self) -> bool {
+            // taken out for the call: the work may start a job of its own
+            let Some(mut step) = STEPS.with(|s| s.borrow_mut().remove(&self.0)) else { return false };
+            let done = step();
+            if !done {
+                STEPS.with(|s| s.borrow_mut().insert(self.0, step));
+            }
+            done
+        }
+    }
+
+    impl Drop for Parked {
+        fn drop(&mut self) {
+            let step = STEPS.with(|s| s.borrow_mut().remove(&self.0));
+            drop(step);
+        }
+    }
 }
 
 impl<T: Send + 'static> Job<T> {
@@ -257,6 +306,8 @@ impl<T: Send + 'static> Job<T> {
                 eta: Eta::default(),
                 deferred: Some((false, run)),
                 stepper: None,
+                #[cfg(target_arch = "wasm32")]
+                local: None,
             };
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -293,6 +344,30 @@ impl<T: Send + 'static> Job<T> {
             deferred: None,
             #[cfg(target_arch = "wasm32")]
             stepper: None,
+            #[cfg(target_arch = "wasm32")]
+            local: None,
+        }
+    }
+
+    /// Runs the future `make` returns: to its end on a thread of its own, or in the browser one
+    /// poll per frame, so the card repaints and Cancel drops it between two steps.
+    pub fn spawn_local<F>(title: &'static str, make: F) -> Self
+    where
+        T: 'static,
+        F: FnOnce(Arc<Progress>) -> LocalFuture<T> + Send + 'static,
+    {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self::spawn(title, move |c| ddc_io::sheets::finish(make(c.clone())))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let (mut job, tx) = Self::outside(title);
+            let mut work = make(job.ctl.clone());
+            let done = tx.clone();
+            let step = move || ddc_io::sheets::poll(work.as_mut()).map(|r| done.send(r)).is_some();
+            job.local = Some((false, parked::Parked::new(Box::new(step)), tx));
+            job
         }
     }
 
@@ -321,6 +396,8 @@ impl<T: Send + 'static> Job<T> {
                 eta: Eta::default(),
                 deferred: None,
                 stepper: Some((stepper, tx)),
+                #[cfg(target_arch = "wasm32")]
+                local: None,
             }
         }
     }
@@ -341,6 +418,8 @@ impl<T> Job<T> {
             deferred: None,
             #[cfg(target_arch = "wasm32")]
             stepper: None,
+            #[cfg(target_arch = "wasm32")]
+            local: None,
         };
         (job, tx)
     }
@@ -604,6 +683,14 @@ impl<T> Job<T> {
             if let Some(r) = s.frame(steps::FRAME_BUDGET, &mut || t0.elapsed().as_secs_f64()) {
                 let _ = tx.send(r);
                 self.stepper = None;
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some((shown, work, tx)) = self.local.take() {
+            if self.ctl.is_cancelled() {
+                let _ = tx.send(Err(CANCELLED.to_string()));
+            } else if !(shown && work.poll()) {
+                self.local = Some((true, work, tx));
             }
         }
         let t = self.elapsed();

@@ -337,7 +337,7 @@ pub fn mark_prefix(lang: Lang) -> ddc_model::MarkPrefix {
 }
 
 /// Tags the levels the set draws and plans it on `m`; words in the document language `lang`.
-fn tag_and_plan(
+async fn tag_and_plan(
     m: &mut ddc_model::Model,
     o: &DsetOptions,
     lang: Lang,
@@ -356,7 +356,7 @@ fn tag_and_plan(
         text: &text,
         refs: None,
     };
-    Ok(io::plan_drawing_set(m, o, &ctx).map_err(sheet_error)?.plan)
+    Ok(io::plan_drawing_set_stepped(m, o, &ctx).await.map_err(sheet_error)?.plan)
 }
 
 fn tag(m: &mut ddc_model::Model, lang: Lang, axes: bool) -> Result<(), ddc_model::Error> {
@@ -383,7 +383,7 @@ pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Re
     let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
     op_in(ed, ru, move |m| {
         m.atomic("drawing_set", |m| {
-            let p = tag_and_plan(m, &o, lang, &tables, units)?;
+            let p = io::finish(tag_and_plan(m, &o, lang, &tables, units))?;
             m.apply_drawing_set(&p)?;
             Ok(())
         })
@@ -403,13 +403,14 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
     let base = app.ed.model.change_head();
     let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()), forced: o.scale.is_some() || o.paper.is_some() };
     let axes = o.axes;
-    crate::export_job::start_copy(
+    crate::export_job::start_copy_steps(
         app,
         "dset.dlg.title",
         DSET_STAGES,
         None,
-        move |ed, c| {
-            let tables = set_tables(ed);
+        move |mut ed, c| {
+            let work = async move {
+            let tables = set_tables(&ed);
             let units = lu(ed.tool.units);
             let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
             // the card shows how many views are done of how many
@@ -418,8 +419,11 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
                 card.set_total(total as u64);
                 card.set(done as u64);
             });
-            io::counting(tell, || ed.model.atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units)))
-                .map_err(|e| err_text(ru, &e))
+            // the copy is thrown away: no transaction around the tags
+            let planned = Counted(io::Counter::new(tell), Box::pin(tag_and_plan(&mut ed.model, &o, lang, &tables, units)));
+            planned.await.map_err(|e| err_text(ru, &e))
+            };
+            Box::pin(Paced(Box::pin(work)))
         },
         move |app, r| write_planned(app, r, base, added, axes, ui),
     )
@@ -935,4 +939,31 @@ pub(super) fn dset_window(
         }
     }
     keep && open
+}
+
+/// The planner's count of views, heard on each poll.
+struct Counted<F>(io::Counter, std::pin::Pin<Box<F>>);
+
+impl<F: std::future::Future> std::future::Future for Counted<F> {
+    type Output = F::Output;
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<F::Output> {
+        let Counted(count, work) = &mut *self;
+        count.within(|| work.as_mut().poll(cx))
+    }
+}
+
+/// In the browser, gives the frame back once a poll has run [`crate::web_files::FRAME_BUDGET`].
+struct Paced<F>(std::pin::Pin<Box<F>>);
+
+impl<F: std::future::Future> std::future::Future for Paced<F> {
+    type Output = F::Output;
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<F::Output> {
+        // a desktop job has a thread of its own: no stage is cut and run again there
+        if cfg!(not(target_arch = "wasm32")) {
+            return self.0.as_mut().poll(cx);
+        }
+        let t0 = web_time::Instant::now();
+        let over: io::Over = std::rc::Rc::new(move |attempt: u32| t0.elapsed() >= crate::web_files::FRAME_BUDGET * (1 << attempt.min(16)));
+        io::paced(over, || self.0.as_mut().poll(cx))
+    }
 }
