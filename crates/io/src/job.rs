@@ -105,6 +105,11 @@ impl Progress {
         self.cancel.store(true, Ordering::Relaxed);
     }
 
+    /// Whether a person asked ([`Progress::cancel`]), not only the clock.
+    pub fn asked(&self) -> bool {
+        self.asked.load(Ordering::Relaxed)
+    }
+
     pub fn is_cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
     }

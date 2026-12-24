@@ -209,3 +209,18 @@ fn a_tool_call_out_of_time_then_cancelled_on_the_card_leaves_the_draft() {
     }
     assert!(back > 0, "never taken back");
 }
+
+#[test]
+fn a_cancel_after_the_work_takes_the_step_back_and_the_clock_there_does_not() {
+    use crate::ai::tool_progress::before_end;
+    let wall = json!({"title": "t", "cat": "wall", "items": [{"a": [0, 0], "b": [6, 0]}]});
+    let mut r = run("late_cancel");
+    before_end(Box::new(|_, p| p.cancel()));
+    let o = r.call("create_elements", &wall);
+    assert!(o.is_error && r.core_mut().plan.items.is_empty(), "{}", o.text);
+
+    let mut r = run("late_clock");
+    before_end(Box::new(|t, _| t.expire()));
+    let o = r.call("create_elements", &wall);
+    assert!(!o.is_error && r.core_mut().plan.items.len() == 1, "{}", o.text);
+}

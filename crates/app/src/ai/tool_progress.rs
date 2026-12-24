@@ -108,6 +108,27 @@ pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
     p
 }
 
+#[cfg(test)]
+type BeforeEnd = Box<dyn FnOnce(&ddc_geom::cancel::Token, &Progress)>;
+
+#[cfg(test)]
+thread_local! {
+    static BEFORE_END: std::cell::RefCell<Option<BeforeEnd>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Test hook: `f` runs once, after the work of the next call on this thread and before its end.
+#[cfg(test)]
+pub fn before_end(f: BeforeEnd) {
+    BEFORE_END.with(|h| *h.borrow_mut() = Some(f));
+}
+
+#[cfg(test)]
+pub fn run_before_end(tok: &ddc_geom::cancel::Token, ctl: &Progress) {
+    if let Some(f) = BEFORE_END.with(|h| h.borrow_mut().take()) {
+        f(tok, ctl);
+    }
+}
+
 /// A call longer than this is stopped: the turn goes on with the reason, the draft stays (#57).
 pub const CALL_MAX: Duration = ddc_ai::limits::TOOL_TIME.dur();
 /// The same for [`BIG`] tools.
