@@ -376,7 +376,7 @@ pub fn read_with(bytes: &[u8], report: &mut dyn FnMut(usize, usize) -> bool) -> 
     let mut u: Vec<_> = unknown.into_iter().collect();
     u.sort();
     for (t, n) in u {
-        warnings.push(format!("{n} × {t} not tessellated"));
+        warnings.push(crate::words::said("io.w.compImpNotTessellated", &[("n", &n.to_string()), ("type", &t)]));
     }
     Ok(Source {
         name,

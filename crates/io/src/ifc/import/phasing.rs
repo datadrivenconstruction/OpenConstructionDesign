@@ -4,6 +4,7 @@
 //! the phase asked for, else the current one (most files are designs of new buildings). With no
 //! phase asked for, another program's elements are marked as having no status given.
 
+use crate::words::text_with;
 use ddc_model::{ElemPhase, Model, Phase, Renovation, FILE_STATED, PHASED, STATUS_NOT_GIVEN};
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -223,6 +224,7 @@ pub(in crate::ifc) fn around(
         return commit(model);
     }
     let rest = default_phase(model, pl, &phases)?;
+    let lang = super::report_lang(model);
     let mut rep = model.with_current_phase(rest, commit).map_err(err)??;
     let name = |id: i64| phases.iter().find(|p| p.id == id).map_or("", |p| p.name.as_str());
     let mut unknown = vec![];
@@ -231,20 +233,17 @@ pub(in crate::ifc) fn around(
             Some(said) => {
                 let got = of(said, &phases, rest, &mut unknown);
                 match said.status {
-                    Some(s) => format!("status {} in the file", s.ifc()),
-                    None => format!("built in {} by the file", name(got.created)),
+                    Some(s) => text_with(&lang, "io.w.ifcImpStatusIn", &[("status", s.ifc())]),
+                    None => text_with(&lang, "io.w.ifcImpBuiltIn", &[("phase", name(got.created))]),
                 }
             }
-            None if leaves_unstated(pl) => format!(
-                "no status in the file: shown as {} and written without a status (to state one for all, edit_phases with refs [\"all\"], or name the phase at import)",
-                name(rest)
-            ),
-            None => format!("no status in the file, taken as {}", name(rest)),
+            None if leaves_unstated(pl) => text_with(&lang, "io.w.ifcImpNoStatusShown", &[("phase", name(rest))]),
+            None => text_with(&lang, "io.w.ifcImpNoStatusTaken", &[("phase", name(rest))]),
         };
         *rep.phases.entry(line).or_default() += 1;
     }
     for n in unknown {
-        rep.warnings.push(format!("phase {n} of the file is not in this project: its elements follow their status"));
+        rep.warnings.push(text_with(&lang, "io.w.ifcImpPhaseUnknown", &[("phase", &n.to_string())]));
     }
     Ok(rep)
 }

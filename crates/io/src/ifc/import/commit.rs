@@ -1686,10 +1686,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     close_rooms(db, pl, &lv, &mut lk.sync.warnings)?;
     lk.bury()?;
     if lk.phases_kept > 0 {
-        lk.sync.warnings.push(format!(
-            "phases: {} elements changed both in the file and here since the last import; yours are kept",
-            lk.phases_kept
-        ));
+        lk.sync.warnings.push(crate::words::said("io.w.ifcImpPhasesKept", &[("n", &lk.phases_kept.to_string())]));
     }
     if !unmatched.is_empty() {
         lk.sync.warnings.push(added_again(db, &lk.source, &unmatched, kept)?);

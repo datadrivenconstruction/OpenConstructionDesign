@@ -120,7 +120,7 @@ pub fn read_path_with(path: &Path, axes: Axes, report: &mut dyn FnMut(usize, usi
         tris.extend(p.body.tris.iter().map(|t| t.map(|i| i + base)));
     }
     if !MeshBody::new(pos, tris).map(|b| b.welded().closed()).unwrap_or(false) {
-        s.warnings.push("the meshes are not closed together: the volume is 0".into());
+        s.warnings.push(crate::words::said("io.w.compImpNotClosed", &[]));
     }
     Ok(s)
 }

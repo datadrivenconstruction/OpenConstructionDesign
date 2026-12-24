@@ -385,7 +385,7 @@ pub(crate) fn build_ifc(
     mesh_stage(c, &mut model)?;
     st.mark("meshes");
     c.phase("job.stage.prepare", 0.97, 1.0);
-    let mut notes = rep.changes();
+    let mut notes = ddc_io::words::saying_in(crate::ui_lang().code(), || rep.changes());
     notes.extend(rep.not_native().into_iter().map(|(class, n, why)| format!("{n} {class}: {why}")));
     notes.extend(rep.warnings.iter().cloned());
     super::summary::record(&mut model, &path, rep.skipped.clone(), &notes, notes.len());

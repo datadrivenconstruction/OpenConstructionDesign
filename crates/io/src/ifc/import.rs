@@ -173,22 +173,21 @@ impl ImportReport {
             + self.components + self.mep_runs + self.meshes + self.columns + self.beams
             + self.roofs + self.ceilings + self.stairs + self.ramps + self.railings + self.footings;
         // metric files are exact decimals of a metre; only the imperial ones are worth a line
-        for (unit, metres) in [("inches", 0.0254), ("feet", 0.3048)] {
+        for (key, metres) in [("io.w.ifcImpInches", 0.0254), ("io.w.ifcImpFeet", 0.3048)] {
             if (self.length_unit - metres).abs() < 1e-9 {
-                v.push(format!("{elements} elements: lengths converted from {unit} to metres"));
+                v.push(crate::words::said(key, &[("n", &elements.to_string())]));
             }
         }
         for (class, n) in &self.by_height {
-            v.push(format!("{n} {class}: in no storey of the file, put on a storey by height"));
+            v.push(crate::words::said("io.w.ifcImpByHeight", &[("n", &n.to_string()), ("class", class)]));
         }
         for (how, n) in &self.phases {
-            v.push(format!("{n} elements: {how}"));
+            v.push(crate::words::said("io.w.ifcImpPhaseLine", &[("n", &n.to_string()), ("how", how)]));
         }
         if self.open_joints > 0 {
-            v.push(format!(
-                "{} places: pipe or duct runs meet with no fitting in the file, kept as separate runs with an open joint and no elbow added (to join two, clear their {} property)",
-                self.open_joints,
-                ddc_model::OPEN_JOINT
+            v.push(crate::words::said(
+                "io.w.ifcImpOpenJoints",
+                &[("n", &self.open_joints.to_string()), ("property", ddc_model::OPEN_JOINT)],
             ));
         }
         v
@@ -5068,7 +5067,8 @@ pub fn import_ifc_path(model: &mut Model, path: &Path) -> Result<ImportReport, I
 pub fn import_ifc_path_as(model: &mut Model, path: &Path, phase: &str) -> Result<ImportReport, ImportError> {
     let stat = ddc_model::source::file::stat_of(path).ok();
     let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
-    let mut pl = plan_bytes(&b)?;
+    let lang = report_lang(model);
+    let mut pl = crate::words::saying_in(&lang, || plan_bytes(&b))?;
     pl.file = IfcFile::from_bytes(path, &b, stat);
     pl.phase_choice = Some(phase.to_string());
     import_plan(model, pl, ddc_model::source::Policy::default())
