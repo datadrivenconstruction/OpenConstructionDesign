@@ -1,0 +1,24 @@
+# post crop=240,90,360,130 width=1920
+size 2880x1620
+open tower.ddc
+quiet
+run view.3d
+run view.style_realistic
+run view.gfx_lite
+run ui.clean_screen
+sky evening
+cam -168,-232,74 2,-2,64
+render reset preset=final sun=238/17 focal=42 vertical=on softness=2 ao_strength=0.8 ao_radius=1.0 ssr=on
+shot hero.png
+sky evening
+cam -68,-92,24 -12,-12,28
+render reset preset=final sun=235/22 focal=75 vertical=on softness=2 ao_strength=0.8 ao_radius=1.0 ssr=on
+shot facade.png
+sky morning
+cam -32,-62,4 -1,-15,8
+render reset preset=final sun=215/28 focal=32 vertical=on softness=2 ao_strength=0.8 ao_radius=1.0 ssr=on
+shot entrance.png
+sky overcast
+cam -31,-31,1.7 -12,-10,34
+render reset preset=final focal=28 vertical=off ev=0.3 ao_strength=0.8 ao_radius=1.0 ssr=on
+shot worm.png

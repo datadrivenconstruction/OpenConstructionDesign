@@ -60,7 +60,9 @@ local M = {
   lit      = "Paint lit ceiling #ffd9a0",
   wood     = "Paint desk oak #b88a5c",
   chip     = "Paint chipboard #b79a72",
-  cglass   = "Paint context glazing #8e9ba5",
+  cglass   = "Paint context glazing #6f808c",
+  context2 = "Paint context warm #c6b9a9",
+  context3 = "Paint context cool #b4bac0",
   foam     = "Paint foam #2e3033",
   sealant  = "Paint sealant #26272a",
   butyl    = "Paint butyl #111214",
@@ -473,14 +475,14 @@ local function context()
   flat("pavement", PX0, -36, -42, 30, 0.03, M.paver)
   flat("pavement", 42, -36, PX1, 30, 0.03, M.paver)
   -- carriageway base around it
-  flat("street", -620, -420, 620, PY0, 0.02, M.asphalt)
-  flat("street", -620, PY1, 620, 640, 0.02, M.asphalt)
-  flat("street", -620, PY0, PX0, PY1, 0.02, M.asphalt)
-  flat("street", PX1, PY0, 620, PY1, 0.02, M.asphalt)
+  flat("street", -900, -420, 900, PY0, 0.02, M.asphalt)
+  flat("street", -900, PY1, 900, 1000, 0.02, M.asphalt)
+  flat("street", -900, PY0, PX0, PY1, 0.02, M.asphalt)
+  flat("street", PX1, PY0, 900, PY1, 0.02, M.asphalt)
   local SX, SY, W = 14, 14, PX1 - PX0
   local D = PY1 - PY0
-  for i = -5, 5 do
-    for j = -3, 5 do
+  for i = -7, 7 do
+    for j = -3, 9 do
       local x0, y0 = PX0 + i * (W + SX), PY0 + j * (D + SY)
       local x1, y1 = x0 + W, y0 + D
       -- lane lines in the streets left of and below the block
@@ -497,18 +499,37 @@ local function context()
             local bw, bd = (W - 8) / nx - 4, (D - 8) / 2 - 4
             local bx, by = x0 + 6 + n * (bw + 4), y0 + 6 + m * (bd + 4)
             local nf
-            if j < 0 then nf = 2 + math.floor(rnd() * 3)
+            if j < 0 and i <= 0 then nf = 2
+            elseif j < 0 then nf = 2 + math.floor(rnd() * 3)
             else nf = 4 + math.floor(rnd() * 8) end
+            local tone = ({M.context, M.context2, M.context3})[1 + math.floor(rnd() * 3)]
             if near then
+              local top = 0.09 + nf * 3.6
               for k = 0, nf - 1 do
                 local z = 0.09 + k * 3.6
                 box("context glazing", bx + 0.35, by + 0.35, z, bx + bw - 0.35, by + bd - 0.35, z + 2.3, M.cglass)
-                box("context storey band", bx, by, z + 2.3, bx + bw, by + bd, z + 3.6, M.context)
+                box("context storey band", bx, by, z + 2.3, bx + bw, by + bd, z + 3.6, tone)
               end
-              local top = 0.09 + nf * 3.6
-              box("context plant room", bx + bw * 0.25, by + bd * 0.3, top, bx + bw * 0.6, by + bd * 0.7, top + 2.4, M.context)
+              -- piers turn the bands into windows
+              local px, py = math.floor(bw / 3.6), math.floor(bd / 3.6)
+              for q = 0, px do
+                local x = bx + q * (bw - 0.5) / px
+                box("context pier", x, by - 0.05, 0.09, x + 0.5, by + 0.3, top, tone)
+                box("context pier", x, by + bd - 0.3, 0.09, x + 0.5, by + bd + 0.05, top, tone)
+              end
+              for q = 1, py - 1 do
+                local y = by + q * (bd - 0.5) / py
+                box("context pier", bx - 0.05, y, 0.09, bx + 0.3, y + 0.5, top, tone)
+                box("context pier", bx + bw - 0.3, y, 0.09, bx + bw + 0.05, y + 0.5, top, tone)
+              end
+              box("context attic", bx + 0.6, by + 0.6, top, bx + bw - 0.6, by + bd - 0.6, top + 0.9, tone)
+              box("context plant room", bx + bw * 0.25, by + bd * 0.3, top + 0.9, bx + bw * 0.6, by + bd * 0.7, top + 3.2, M.context)
+              for q = 0, 2 do
+                local x = bx + bw * 0.65 + q * 1.6
+                if x + 1.2 < bx + bw - 1 then box("context roof unit", x, by + bd * 0.3, top + 0.9, x + 1.2, by + bd * 0.55, top + 1.9, M.context3) end
+              end
             else
-              box("context volume", bx, by, 0.09, bx + bw, by + bd, 0.09 + nf * 3.4, M.context)
+              box("context volume", bx, by, 0.09, bx + bw, by + bd, 0.09 + nf * 3.4, tone)
             end
           end
         end

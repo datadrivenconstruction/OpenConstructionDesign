@@ -1,0 +1,18 @@
+# post crop=360,150,360,170 width=1600
+size 2880x1620
+open joint.ddc
+quiet
+run view.3d
+run view.style_realistic
+run view.gfx_lite
+run ui.clean_screen
+sky off
+cam 3.4,1.5,1.0 0.0,-0.12,-0.28
+render reset preset=final sun=55/38 softness=3 ao_strength=0.8 ao_radius=0.6 focal=70
+shot node.png
+cam 2.6,1.1,0.75 0.1,0.04,0.0
+render reset preset=final sun=55/38 softness=3 ao_strength=0.8 ao_radius=0.6 focal=135
+shot slabedge.png
+cam 4.2,0.9,0.55 0.3,0.02,-0.2
+render reset preset=final sun=55/38 softness=3 ao_strength=0.8 ao_radius=0.6 focal=100
+shot section.png

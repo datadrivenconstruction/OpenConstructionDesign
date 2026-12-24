@@ -1,0 +1,12 @@
+# post crop=360,150,360,170 width=1600
+size 2880x1620
+open sample.ddc
+quiet
+run view.3d
+run view.style_realistic
+run view.gfx_lite
+run ui.clean_screen
+sky off
+cam 0.55,0.815,0.76 0.0,0.18,0.04
+render reset preset=final sun=55/38 softness=3 ao_strength=0.8 ao_radius=0.6 focal=92
+shot mullion.png
