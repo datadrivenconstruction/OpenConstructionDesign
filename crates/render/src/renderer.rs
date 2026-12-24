@@ -1304,7 +1304,8 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{body}").into()),
             })
         };
-        let shader = module("ddc-mesh", include_str!("mesh.wgsl"));
+        let old = std::env::var_os("DDC_PROBE_OLD").is_some();
+        let shader = module("ddc-mesh", if old { include_str!("mesh_old.wgsl") } else { include_str!("mesh.wgsl") });
         let post = module("ddc-post", include_str!("post.wgsl"));
         let frag = wgpu::ShaderStages::FRAGMENT;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {

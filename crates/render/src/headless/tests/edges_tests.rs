@@ -184,3 +184,23 @@ fn frame_with_edges_costs_a_bounded_ratio() {
     eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
     assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
 }
+
+#[test]
+fn probe_edges_old_and_new() {
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let (bs, bcam) = box_on_plate();
+    let pics = |old: bool| {
+        if old { std::env::set_var("DDC_PROBE_OLD", "1") } else { std::env::remove_var("DDC_PROBE_OLD") }
+        let mut v = Views::new(&s, 1, (256, 128)).expect("adapter");
+        v.r.redraw_at_rest = true;
+        v.fx = Some(fx(true, true));
+        v.frame(std::slice::from_ref(&cam));
+        let big = v.frame(std::slice::from_ref(&cam)).remove(0);
+        (big, shot(&bs, &bcam, fx(true, true)).expect("box"))
+    };
+    let (a, b) = (pics(true), pics(false));
+    std::env::remove_var("DDC_PROBE_OLD");
+    eprintln!("PROBE RESULT old against new: 10k {} px, box {} px", changed(&a.0, &b.0), changed(&a.1, &b.1));
+}
