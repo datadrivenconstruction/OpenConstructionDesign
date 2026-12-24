@@ -46,6 +46,13 @@ fn volume(ed: &Editor, table: &str, id: i64) -> f64 {
     crate::ai::rows::sql_rows(&ed.model, &sql, |r| r.get::<_, f64>(0))[0]
 }
 
+/// The example of the guide, exactly as written there.
+fn guide_example() -> J {
+    let text = ddc_ai::toolset::FAMILY_COMPOSE_HELP.split_once("lengths in mm: ").expect("the guide keeps its example").1;
+    let mut values = serde_json::Deserializer::from_str(text).into_iter::<J>();
+    values.next().expect("a value").expect("json")
+}
+
 /// The guide's arched window: the outline of its void is the hole in the wall.
 #[test]
 fn an_arched_window_cuts_an_arched_hole() {
@@ -56,14 +63,7 @@ fn an_arched_window_cuts_an_arched_hole() {
     let wall = ed.model.add_wall(&wall).unwrap();
     ed.reload().unwrap();
     let solid = volume(&ed, "wall", wall);
-    let family = json!({"name": "Arched Window", "category": "window", "host": "wall", "unit": "mm",
-        "params": [{"name": "Width", "type": "length", "default": 1000},
-            {"name": "Height", "type": "length", "default": 1500},
-            {"name": "Sill", "type": "length", "default": 900}],
-        "forms": [{"name": "Opening", "void": true, "dir": "y", "z": [-300, 300],
-                "extrude": {"poly": [[-500, 0], [500, 0], [500, 1000], {"arc": [180, 0, 1000]}]}},
-            {"name": "Sill board", "extrude": {"rect": [-500, -100, 500, 100]}, "z": [0, 40], "mat": "Wood"}],
-        "types": [{"name": "Std", "values": {}}]});
+    let family = guide_example();
     run(&mut ed, vec![define(family), place("window", json!({"wall": wall, "along": 2.5, "type": "Arched Window/Std"}))]);
     // 1 m x 1 m plus a half disc of radius 0.5
     let area = 1.0 + std::f64::consts::PI * 0.125;
@@ -86,4 +86,8 @@ fn an_arched_entrance_beam_is_a_family() {
     // two equal arcs 250 apart over a span of 3 m, 200 deep
     let v = volume(&ed, "comp", beam);
     assert!((v - 0.15).abs() < 0.003, "{v} m3");
+    // straight edges would be 0.25 high: the rise of the arc adds 0.5
+    let sql = format!("SELECT z1 - z0 FROM comp_qty WHERE comp={beam}");
+    let height = crate::ai::rows::sql_rows(&ed.model, &sql, |r| r.get::<_, f64>(0))[0];
+    assert!((height - 0.75).abs() < 0.01, "{height} m high");
 }
