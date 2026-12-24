@@ -10,13 +10,24 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      probes: ${{ steps.p.outputs.probes }}
+      count: ${{ steps.p.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          echo "probes=$(jq -c . tools/web/ab_probes.json)" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq length tools/web/ab_probes.json)" >> "$GITHUB_OUTPUT"
   build:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { tag: cand5, ref: 6e7c89ffd4aff13753e863b4e31ee147aa83d268 }
-          - { tag: lean, ref: af573dba632c5a50d69ffec167d030d4caa88901 }
+        include: ${{ fromJSON(needs.plan.outputs.probes) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -48,23 +59,23 @@ jobs:
           path: dist/web-editor
           retention-days: 3
   measure:
-    needs: build
+    needs: [plan, build]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: bundle-cand5
-          path: ${{ runner.temp }}/cand5
-      - uses: actions/download-artifact@v4
-        with:
-          name: bundle-lean
-          path: ${{ runner.temp }}/lean
-      - name: v2.1.0 bundle of its own gate run
+      - name: bundles already built, and the probes of this run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 51203226404 -R "$GITHUB_REPOSITORY" -n web-editor-bundle -D "$RUNNER_TEMP/v210"
+        run: |
+          B="$RUNNER_TEMP/bundles"
+          gh run download 51203226404 -R "$GITHUB_REPOSITORY" -n web-editor-bundle -D "$B/v210"
+          gh run download 51486736788 -R "$GITHUB_REPOSITORY" -n bundle-cand5 -D "$B/cand5"
+          gh run download 51486736788 -R "$GITHUB_REPOSITORY" -n bundle-lean -D "$B/lean"
+          for tag in $(jq -r '.[].tag' tools/web/ab_probes.json); do
+            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "bundle-$tag" -D "$B/$tag" || echo "no bundle for $tag"
+          done
       - name: browser
         run: |
           pip install -q playwright pillow
@@ -73,7 +84,11 @@ jobs:
         run: |
           nproc
           mkdir -p shots
-          python3 -u tools/web/ab_3d.py 5 v210="$RUNNER_TEMP/v210" cand5="$RUNNER_TEMP/cand5" lean="$RUNNER_TEMP/lean" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
+          args=()
+          for d in "$RUNNER_TEMP"/bundles/{v210,cand5,lean} $(jq -r '.[].tag' tools/web/ab_probes.json | sed "s|^|$RUNNER_TEMP/bundles/|"); do
+            [ -f "$d/index.html" ] && args+=("$(basename "$d")=$d")
+          done
+          python3 -u tools/web/ab_3d.py 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

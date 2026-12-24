@@ -17,7 +17,8 @@ COUNT = r"""(() => {
   const G = WebGL2RenderingContext.prototype;
   const S = window.__c = { linked: 0, link_ms: 0, shader_bytes: 0 };
   let gen = 0, drawn = -1, tick = 0;
-  const reset = () => Object.assign(S, { draws: 0, tris: 0, passes: 0, uploaded: 0, frames: {} });
+  const reset = () => Object.assign(S, { draws: 0, tris: 0, passes: 0, uploaded: 0, frames: {}, log: [] });
+  let view = '', programs = 0, program = '';
   reset(); window.__reset = reset;
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = f => raf(t => { tick++; return f(t); });
@@ -27,14 +28,23 @@ COUNT = r"""(() => {
   wrap('linkProgram', function (o, a) { S.linked++; return timed.call(this, o, a); });
   wrap('getProgramParameter', timed);
   wrap('getShaderParameter', timed);
-  wrap('shaderSource', function (o, a) { S.shader_bytes += a[1].length; return o.apply(this, a); });
+  wrap('viewport', function (o, a) { view = a[2] + 'x' + a[3]; return o.apply(this, a); });
+  wrap('attachShader', function (o, a) { (a[0].__sh ||= []).push(a[1]); return o.apply(this, a); });
+  wrap('useProgram', function (o, a) {
+    const p = a[0];
+    if (p) { p.__name ||= 'p' + (++programs) + ':' + ((p.__sh || [])[1]?.__len || 0); program = p.__name; }
+    return o.apply(this, a);
+  });
+  wrap('shaderSource', function (o, a) { a[0].__len = a[1].length; S.shader_bytes += a[1].length; return o.apply(this, a); });
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
     wrap(name, function (o, a) {
       const count = name.startsWith('drawArrays') ? a[2] : a[1];
       const times = name === 'drawArraysInstanced' ? a[3] : name === 'drawElementsInstanced' ? a[4] : 1;
       const tris = a[0] === this.TRIANGLES ? count / 3 * times : 0;
       S.draws++; S.tris += tris;
-      if (gen !== drawn) { S.passes++; drawn = gen; }
+      if (gen !== drawn) { S.passes++; drawn = gen; S.log.push([tick, view, 0, 0, [], S.uploaded]); }
+      const e = S.log[S.log.length - 1];
+      if (e) { e[2]++; e[3] += tris; if (!e[4].includes(program)) e[4].push(program); }
       const f = S.frames[tick] ||= [0, 0]; f[0]++; f[1] += tris;
       return o.apply(this, a);
     });
@@ -57,12 +67,15 @@ def one(play, path, shot):
         t = et.T(browser, path, None, set())
         ctx = t.context(et.WIDE)
         ctx.add_init_script(COUNT)
+        why = []
+        ctx.on("console", lambda m: why.append(m.text) if m.text.startswith("why:") else None)
         start = time.time()
         p = t.demo(ctx)
         load = time.time() - start
         p.g.set_default_timeout(600_000)
         before = p.ev("JSON.stringify([window.__c.linked, window.__c.link_ms])")
         p.ev("window.__reset()")
+        why.clear()
         f0 = p.screen()["frame"]
         t0 = time.time()
         p.key("Control+3")
@@ -83,7 +96,7 @@ def one(play, path, shot):
             "passes": c["passes"], "programs_at_load": linked0, "programs_at_3d": c["linked"] - linked0,
             "link_ms_load": ms0, "link_ms_3d": c["link_ms"] - ms0, "shader_bytes": c["shader_bytes"],
             "uploaded_3d": c["uploaded"],
-        }, frames
+        }, (frames, c["log"], why)
     finally:
         browser.close()
 
@@ -95,11 +108,17 @@ def main():
     with sync_playwright() as play:
         for i in range(rounds):
             for name, path in bundles:
-                r, frames = one(play, pathlib.Path(path).resolve(), f"shots/{name}-{i}.png")
+                r, (frames, log, why) = one(play, pathlib.Path(path).resolve(), f"shots/{name}-{i}.png")
                 results[name].append(r)
                 print(i, name, json.dumps({k: round(v, 2) for k, v in r.items()}), flush=True)
                 if i == 0:
                     print(i, name, "frames (draws, triangles):", frames, flush=True)
+                    ticks = sorted({e[0] for e in log})
+                    for tick, view, draws, tris, programs, uploaded in log:
+                        print(f"pass {name} frame {ticks.index(tick):2} {view:>10} draws {draws:4} tris {int(tris):8}"
+                              f" uploaded_so_far {uploaded:9} {' '.join(programs)}")
+                    for line in why:
+                        print(name, line)
     print("\nmedian [min .. max]")
     for key in results[bundles[0][0]][0]:
         row = []
