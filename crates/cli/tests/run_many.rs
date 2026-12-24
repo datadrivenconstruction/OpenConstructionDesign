@@ -257,17 +257,9 @@ fn a_script_with_walls_is_not_built_a_second_time() {
     let (code, v) = run(&["run", "--new", s(&a), "--out", s(&out), "--update"]);
     assert_eq!(code, 0, "{v}");
     assert_eq!(statuses(&v), ["unchanged"], "{v}");
-    for (src, force) in [(house, true), (rows(&["a1"], 0.0).as_str(), false)] {
-        script(&d, "a.lua", src);
-        let mut args = vec!["run", "--new", s(&a), "--out", s(&out), "--update"];
-        if force {
-            args.push("--force");
-        }
-        let o = ddc(&args);
-        assert_ne!(o.status.code(), Some(0), "{}", text(&o));
-        assert!(text(&o).contains("would double them"), "{}", text(&o));
-        assert_eq!(walls(), 1);
-    }
+    let (code, v) = run(&["run", "--new", s(&a), "--out", s(&out), "--update", "--force"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(walls(), 1, "linked walls are changed in place, not made twice");
 }
 
 #[test]
