@@ -38,6 +38,10 @@ fn p3(p: V3) -> (f64, f64, f64) {
 /// present on every run of such a joint, empty where only another run ends on its side.
 pub const OPEN_JOINT: &str = "DDC_Mep.OpenJoint";
 
+/// Words of [`OPEN_JOINT`] beside "start" and "end": the port at the start and at the end of the
+/// run is connected to the port it meets, as the imported file states.
+pub const OPEN_LINKED: [&str; 2] = ["port0", "port1"];
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunSpec {
     pub system: i64,

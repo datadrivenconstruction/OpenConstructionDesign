@@ -336,6 +336,9 @@ fn site_zone_and_type_objects_are_kept() {
         // slab type property sets: `type_objects_keep_their_property_sets`
         let l: Vec<_> = lost_of(&src, &first, kept).into_iter().filter(|l| !l.contains(" IFCSLABTYPE pset ")).collect();
         assert!(l.is_empty(), "{name}: {}", l.join("\n"));
+        let second = reexport(&reexport(&src, schema), schema);
+        let l = lost_of(&src, &second, &DERIVED);
+        assert!(l.is_empty(), "{name}, second round trip: {}", l.join("\n"));
         // the site and its map conversion as the file gave them
         let site = first.lines().find(|l| l.contains("IFCSITE('23sFQGRy90RxVbRHD9iSE2'")).unwrap_or_default();
         assert!(site.contains(",'environment - site',"), "{name}: site name in {site}");

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use ddc_model::{Error, Snapshots};
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::{PMep, Plan, Rd};
+use super::{PMep, PVal, Plan, Rd};
 use crate::ifc::reader::StepFile;
 
 /// How far a port may lie from its run end in the file, m.
@@ -335,6 +335,43 @@ impl DevicePortSink for StoredPorts<'_> {
             }
         }
         Ok(true)
+    }
+}
+
+/// Two run ends the file connects port to port with no fitting: the network keeps them apart, so
+/// the connection is written to their open joint and the export can state it again.
+pub(super) fn keep_open_links(pl: &mut Plan) {
+    let mut open: HashMap<usize, usize> = HashMap::new();
+    for (i, e) in pl.elems.iter().enumerate() {
+        if e.kind == "mep_run" && e.props.iter().any(|p| p.key == ddc_model::OPEN_JOINT) {
+            open.insert(e.index, i);
+        }
+    }
+    let is_open = |pl: &Plan, run: &usize, end: u8| {
+        let Some(e) = open.get(run).map(|i| &pl.elems[*i]) else { return false };
+        let word = if end == 0 { "start" } else { "end" };
+        e.props.iter().any(|p| {
+            p.key == ddc_model::OPEN_JOINT && matches!(&p.value, PVal::Text(v) if v.split(',').any(|x| x == word))
+        })
+    };
+    let mut linked: Vec<(usize, u8)> = vec![];
+    for l in &pl.mep_links {
+        if let (PEnd::Run { run: a, end: x }, PEnd::Run { run: b, end: y }) = (&l.a, &l.b) {
+            if is_open(pl, a, *x) && is_open(pl, b, *y) {
+                linked.extend([(*a, *x), (*b, *y)]);
+            }
+        }
+    }
+    for (run, end) in linked {
+        let word = ddc_model::OPEN_LINKED[usize::from(end)];
+        for p in &mut pl.elems[open[&run]].props {
+            if let (true, PVal::Text(v)) = (p.key == ddc_model::OPEN_JOINT, &mut p.value) {
+                if !v.split(',').any(|x| x == word) {
+                    v.push(',');
+                    v.push_str(word);
+                }
+            }
+        }
     }
 }
 

@@ -895,13 +895,14 @@ fn copy_sides(
     dup_side(db, s, "rebar_cover", ("host_kind", "host"), k)?;
     if table == "mep_run" {
         // the start stays with the first part, the end goes to the second: the cut itself is joined
-        for (row, gone) in [(id, "end"), (new, "start")] {
+        let [port0, port1] = crate::mep::OPEN_LINKED;
+        for (row, gone, port) in [(id, "end", port1), (new, "start", port0)] {
             if row == id {
                 s.save(db, "prop", "ref", id)?;
             }
             db.execute(
-                "UPDATE prop SET value=trim(replace(value,?3,''),',') WHERE kind='mep_run' AND ref=?1 AND key=?2",
-                params![row, crate::mep::OPEN_JOINT, gone],
+                "UPDATE prop SET value=trim(replace(replace(value,?3,''),?4,''),',') WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                params![row, crate::mep::OPEN_JOINT, gone, port],
             )?;
         }
     }

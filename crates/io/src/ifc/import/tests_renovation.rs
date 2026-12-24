@@ -281,6 +281,7 @@ fn segments_that_meet_without_a_fitting_are_not_cut_back() {
     assert!(net.fittings.is_empty(), "an elbow the file does not have");
     let text = export(&m);
     assert!(!text.contains("IFCPIPEFITTING("));
+    assert!(!text.contains("IFCRELCONNECTSPORTS("), "a connection the file does not state");
     let mut again = Model::open(":memory:").unwrap();
     import_ifc(&mut again, text.as_bytes()).unwrap();
     assert!(again.mep_network(None).unwrap().fittings.is_empty());
