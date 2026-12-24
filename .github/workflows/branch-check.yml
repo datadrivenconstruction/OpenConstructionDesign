@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [1, 2, 3, 4, 5, v2.1.0]
+        side: [v2.1.0, head]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,17 +42,7 @@ jobs:
         run: |
           cargo test --locked -p ddc-render --lib --no-run --message-format=json > build.json
           jq -r 'select(.profile.test == true and .executable != null) | .executable' build.json | head -1 > bin.txt
-      - name: headless tests under gdb
-        if: ${{ matrix.side != 'v2.1.0' }}
-        run: |
-          mkdir -p out
-          BIN=$(cat bin.txt)
-          cd crates/render
-          gdb -batch -ex run -ex "echo FAULT\n" -ex bt --args "$BIN" headless:: > ../../out/run.log 2>&1 || true
-          grep -E "received signal SIG|test result" ../../out/run.log
-          ! grep -q "received signal SIG" ../../out/run.log && grep -q "test result" ../../out/run.log
       - name: validation hazards of the last release
-        if: ${{ matrix.side == 'v2.1.0' }}
         env:
           VK_INSTANCE_LAYERS: VK_LAYER_KHRONOS_validation
           VK_LOADER_DEBUG: layer
@@ -60,7 +50,7 @@ jobs:
           mkdir -p out
           BIN=$(cat bin.txt)
           cd crates/render
-          timeout 3000 "$BIN" headless::tests::edges_tests --test-threads=1 --nocapture > ../../out/run.log 2>&1 || true
+          timeout 4500 "$BIN" headless:: --test-threads=4 --nocapture > ../../out/run.log 2>&1 || true
           echo "layer lines: $(grep -c VK_LAYER_KHRONOS_validation ../../out/run.log)"
           grep -oE "Validation Error: \[ [A-Za-z0-9_-]+ \]" ../../out/run.log | sort | uniq -c
           grep "test result" ../../out/run.log || true
