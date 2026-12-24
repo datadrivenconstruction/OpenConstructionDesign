@@ -20,7 +20,7 @@ impl Rig {
     /// Two walls 4 m long at y = 0 and y = 2, the first `selected` of them selected.
     fn new(scheme: Scheme, selected: usize) -> Rig {
         nav_scheme::set(scheme);
-        let mut ed = Editor::new_in_memory().unwrap();
+        let mut ed = Editor::new_as_app().unwrap();
         crate::modify_tools::tests::walls(
             &mut ed,
             &[((0.0, 2.0), (4.0, 2.0)), ((0.0, 0.0), (4.0, 0.0))],
