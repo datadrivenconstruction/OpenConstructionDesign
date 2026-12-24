@@ -1502,6 +1502,43 @@ mod tests {
     }
 
     #[test]
+    fn the_schedule_takes_the_decimal_mark_of_the_language() {
+        let row = RebarRow {
+            mark: "1".into(),
+            shape: "straight",
+            d: 0.012,
+            grade: "B500".into(),
+            dims: String::new(),
+            hooks: String::new(),
+            count: 2,
+            length: 1.234,
+            total_length: 2.47,
+            unit_mass: 0.888,
+            weight: 2.2,
+        };
+        for (ru, want) in [(false, ["1.234", "2.47", "0.888", "2.2"]), (true, ["1,234", "2,47", "0,888", "2,2"])] {
+            crate::with_test_lang(ru, || {
+                let ctx = egui::Context::default();
+                ctx.set_fonts(ddc_ui::theme::font_definitions());
+                let mut seen = vec![];
+                for _ in 0..3 {
+                    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            schedule_ui(ui, std::slice::from_ref(&row), &[]);
+                        });
+                        seen = crate::web_probe::painted(ctx);
+                    });
+                }
+                for w in want {
+                    assert!(seen.iter().any(|p| p.text == w), "{w} is not in the schedule");
+                }
+                let total = seen.iter().any(|p| p.text.contains(want[3]) && p.text != want[3]);
+                assert!(total, "the total has no {}", want[3]);
+            });
+        }
+    }
+
+    #[test]
     fn schedule_with_rows_keeps_grid() {
         let row = RebarRow {
             mark: "1".into(),

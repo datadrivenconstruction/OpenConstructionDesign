@@ -202,9 +202,49 @@ fn a_stored_run_without_its_mass_parts_never_answers() {
     let mut new = other.calc_run(h.id).expect("run").expect("stored");
     new.status = "suspect".into();
     new.stats["lost"] = 17280.0.into();
-    let line = super::done_text(&new);
+    let line = super::done_text(&ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En), &new);
     assert!(line.contains("17.3") && !line.contains('{'), "the status line names the lost tonnes: {line}");
     assert!(new.notes().iter().all(|n| n.key != "calc.modal.old_mass"), "{:?}", new.notes());
+}
+
+/// A run suspect for every reason there is: the longest notice.
+fn suspect_run() -> ddc_model::CalcRun {
+    let mut m = sample();
+    footings(&mut m);
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let mut r = m.calc_run(g.id).expect("run").expect("stored");
+    r.status = "suspect".into();
+    r.stats["lost"] = 17280.0.into();
+    r.stats["edge_slabs"] = serde_json::json!([101, 102, 103, 104, 105, 106, 107]);
+    r.stats["balanced"] = false.into();
+    r
+}
+
+#[test]
+fn the_notice_of_a_run_takes_the_decimal_mark_of_the_language() {
+    let r = suspect_run();
+    let t = count_and_period(&r.stats).1;
+    for (lang, mark, tonnes) in [(ddc_ui::Lang::En, '.', "17.3"), (ddc_ui::Lang::De, ',', "17,3")] {
+        let line = done_text(&ddc_ui::i18n::Catalog::new(lang), &r);
+        let period = format!("{t:.3}").replace('.', &mark.to_string());
+        assert!(line.contains(tonnes) && line.contains(&period), "{line}");
+    }
+}
+
+#[test]
+fn the_longest_notice_of_a_run_is_shown_whole_in_every_language() {
+    let r = suspect_run();
+    for &lang in ddc_ui::Lang::ALL {
+        let cat = ddc_ui::i18n::Catalog::new(lang);
+        let mut q = ddc_ui::notify::Toasts::default();
+        q.push(ddc_ui::notify::Level::Warning, done_text(&cat, &r), None);
+        let p = crate::layout_contract::probe_id(egui::Id::new("ddc.toasts"), |c| {
+            ddc_ui::widgets::toasts::show(c, &ddc_ui::theme::of(c), &cat, &mut q, 24.0);
+        });
+        assert!(p.text.iter().any(|t| t.chars().count() > 40), "{}: no notice", lang.code());
+        let cut: Vec<_> = p.text.iter().filter(|t| t.ends_with('…')).chain(&p.elided).collect();
+        assert!(cut.is_empty(), "{}: {cut:?}", lang.code());
+    }
 }
 
 #[test]
