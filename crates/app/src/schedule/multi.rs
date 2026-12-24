@@ -340,7 +340,13 @@ fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, building: bool) -> Multi {
             cats.push(c);
         }
     }
-    let parts: Vec<Table> = cats.iter().map(|&c| super::build_scoped(ed, c, lang, building)).collect();
+    let parts: Vec<Table> = cats
+        .iter()
+        .map(|&c| match building {
+            true => super::build_building_in(ed, c, lang),
+            false => super::build_level(ed, c, lang, ed.level),
+        })
+        .collect();
     let mut cols = vec![super::col(
         "cat",
         tl(lang, "schm.col.cat"),

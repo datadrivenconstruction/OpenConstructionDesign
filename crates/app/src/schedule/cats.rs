@@ -340,7 +340,7 @@ pub fn count(ed: &Editor, cat: Cat) -> usize {
             .map_or(0, |r| r.len());
     }
     if cat == Cat::Zones {
-        return build(ed, cat, Lang::En).1.len();
+        return build(ed, cat, Lang::En, ed.level).1.len();
     }
     let Some(t) = cat.table() else { return 0 };
     if cat.basic() {
@@ -423,7 +423,7 @@ fn datums(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
 
 /// Rebar of the level, one row per set, sorted by host and set; the numbers add up in the
 /// group subtotals and the totals. The bending schedule by mark stays in the rebar dialog.
-fn rebar(ed: &Editor, lang: Lang) -> (Vec<Col>, Vec<Row>) {
+fn rebar(ed: &Editor, lang: Lang, level: i64) -> (Vec<Col>, Vec<Row>) {
     use crate::editor::Sel;
     use crate::scene_ids::EXT_REBAR;
     let t = |k: &str| tl(lang, k);
@@ -440,7 +440,7 @@ fn rebar(ed: &Editor, lang: Lang) -> (Vec<Col>, Vec<Row>) {
     ];
     let rows = ed
         .model
-        .rebar_set_schedule(Some(ed.level))
+        .rebar_set_schedule(Some(level))
         .unwrap_or_default()
         .into_iter()
         .map(|r| {
@@ -547,9 +547,9 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
     cols.push(col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No));
 }
 
-pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
+pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Row>) {
     if cat == Cat::Rebar {
-        return rebar(ed, lang);
+        return rebar(ed, lang, level);
     }
     if matches!(cat, Cat::Grids | Cat::RefPlanes) {
         return datums(ed, cat, lang);
@@ -562,7 +562,7 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
     let coded: Vec<bool> = cols.iter().map(|c| CODED.contains(&c.key.as_str())).collect();
     let n = cols.len();
     let got = ed.model.sql().prepare(sql).and_then(|mut st| {
-        st.query_map([ed.level], |r| {
+        st.query_map([level], |r| {
             (0..n)
                 .map(|i| r.get::<_, Value>(i))
                 .collect::<Result<Vec<_>, _>>()

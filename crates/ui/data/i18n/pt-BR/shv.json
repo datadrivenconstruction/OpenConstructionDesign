@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "edifício inteiro",
+ "shv.scope": "Escopo",
  "shv.plan": "Planta",
  "shv.schedule": "Quantitativo",
  "shv.active_view_drag_the_frame_sides_t": "Vista ativa · arraste as bordas do quadro para recortar · Esc para sair",

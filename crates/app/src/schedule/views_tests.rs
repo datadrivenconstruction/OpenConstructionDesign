@@ -213,3 +213,50 @@ fn a_category_schedule_printed_on_a_sheet_has_a_footer_with_its_sums() {
     assert!(last[0].contains('4'), "the label counts the rows: {last:?}");
     assert_eq!(last[len].replace(|c: char| !c.is_ascii_digit(), ""), "20000", "{last:?}");
 }
+
+#[test]
+fn a_placed_schedule_lists_the_levels_of_its_scope_and_says_which() {
+    use crate::schedule::{split_scope, Scope};
+    let mut e = Editor::new_in_memory().unwrap();
+    let ground = e.level;
+    let first = e.model.add_level("First", 3.0).unwrap();
+    let second = e.model.add_level("Second", 6.0).unwrap();
+    // one wall on the ground, two on the first floor, three on the second
+    for (n, level) in [ground, first, second].into_iter().enumerate() {
+        for k in 0..=n {
+            let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(?1,1,0,?2,4,?2,0,3,0)";
+            e.model.sql().execute(q, [level as f64, k as f64]).unwrap();
+        }
+    }
+    e.reload().unwrap();
+    e.level = first;
+    e.reload().unwrap();
+    let rows = |e: &Editor, key: &str| sheet_view::schedule_table(e, key).unwrap().rows.len();
+    let title = |e: &Editor, key: &str| sheet_view::schedule_table(e, key).unwrap().title;
+    assert_eq!(rows(&e, "walls~all"), 6);
+    assert!(title(&e, "walls~all").ends_with("(whole building)"), "{}", title(&e, "walls~all"));
+    assert_eq!(rows(&e, &format!("walls~{second}")), 3);
+    assert!(title(&e, &format!("walls~{second}")).ends_with("(Second)"));
+    assert_eq!(rows(&e, &format!("walls~{ground}+{second}")), 4);
+    // placed before there was a scope: the level on screen, as it showed, and it says so
+    assert_eq!(rows(&e, "walls"), 2);
+    assert!(title(&e, "walls").ends_with("(First)"), "{}", title(&e, "walls"));
+    assert_eq!(split_scope("walls~all"), ("walls", Some(Scope::Building)));
+    // a new placement is offered for the whole building, curtain walls included
+    let offered: Vec<String> = sheet_view::place_items(&e, false)
+        .into_iter()
+        .filter_map(|i| match i.0 {
+            Payload::Schedule(k) => Some(k),
+            _ => None,
+        })
+        .collect();
+    for key in ["walls~all", "slabs~all", "curtains~all"] {
+        assert!(offered.iter().any(|k| k == key), "{key}: {offered:?}");
+    }
+    let s = sheet(&mut e);
+    sheet_view::place(&mut e, s, &Payload::Schedule("walls~all".into()), (100.0, 100.0), 0.0).unwrap();
+    let id = e.model.schedule_places(s).unwrap()[0].0;
+    e.model.set_schedule_place_key(id, &format!("walls~{ground}")).unwrap();
+    assert_eq!(places(&e, s), vec![format!("walls~{ground}")]);
+    assert_eq!(rows(&e, &places(&e, s)[0]), 1);
+}

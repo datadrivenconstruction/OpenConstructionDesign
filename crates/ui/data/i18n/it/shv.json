@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "intero edificio",
+ "shv.scope": "Ambito",
  "shv.plan": "Pianta",
  "shv.schedule": "Prospetto",
  "shv.active_view_drag_the_frame_sides_t": "Vista attiva · trascina i lati del riquadro per ritagliare · Esc per uscire",

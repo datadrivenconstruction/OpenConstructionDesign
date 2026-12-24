@@ -422,54 +422,119 @@ pub fn build(ed: &Editor, cat: Cat) -> Table {
 
 /// Same, with shared columns (phases, parameters) in the UI language (`ru`).
 pub fn build_in(ed: &Editor, cat: Cat, ru: impl AsLang) -> Table {
-    build_scoped(ed, cat, ru.lang(), false)
+    build_level(ed, cat, ru.lang(), ed.level)
 }
 
-/// The schedule a sheet carries: rooms, doors and windows of every level, lowest level first,
-/// as a building's drawing set lists them; the other categories as on the current level.
+/// Which levels a schedule lists. A placed schedule keeps it in its key: `walls~all`,
+/// `walls~1+3`; a key without it was placed before and shows what it showed then.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Scope {
+    Building,
+    Levels(Vec<i64>),
+}
+
+/// Before the levels in the key of a placed schedule.
+pub const SCOPE_MARK: char = '~';
+
+/// `walls~1+3` → ("walls", levels 1 and 3); a key without a scope, or with one that cannot be
+/// read, has none.
+pub fn split_scope(key: &str) -> (&str, Option<Scope>) {
+    let Some((base, s)) = key.split_once(SCOPE_MARK) else {
+        return (key, None);
+    };
+    if s == "all" {
+        return (base, Some(Scope::Building));
+    }
+    let ids: Result<Vec<i64>, _> = s.split('+').map(str::parse).collect();
+    (base, ids.ok().map(Scope::Levels))
+}
+
+/// The key that keeps `scope`; terrain and datums have no level and keep none.
+pub fn scoped_key(cat: Cat, base: &str, scope: &Scope) -> String {
+    if !cat.of_level() {
+        return base.to_string();
+    }
+    match scope {
+        Scope::Building => format!("{base}{SCOPE_MARK}all"),
+        Scope::Levels(ids) => {
+            let ids: Vec<String> = ids.iter().map(i64::to_string).collect();
+            format!("{base}{SCOPE_MARK}{}", ids.join("+"))
+        }
+    }
+}
+
+impl Scope {
+    /// What a schedule placed without a scope lists: rooms, doors and windows the whole
+    /// building, the other categories the level the editor stands on.
+    pub fn unsaid(ed: &Editor, cat: Cat) -> Scope {
+        match cat {
+            Cat::Rooms | Cat::Doors | Cat::Windows => Scope::Building,
+            _ => Scope::Levels(vec![ed.level]),
+        }
+    }
+
+    /// Its levels that exist, lowest first.
+    fn levels(&self, ed: &Editor) -> Vec<i64> {
+        let mut all = ed.levels();
+        all.sort_by(|a, b| a.2.total_cmp(&b.2));
+        let listed = |id: &i64| match self {
+            Scope::Building => true,
+            Scope::Levels(ids) => ids.contains(id),
+        };
+        all.into_iter().map(|l| l.0).filter(listed).collect()
+    }
+
+    /// The scope as a reader sees it: «whole building» or the names of the levels.
+    pub fn words(&self, ed: &Editor, lang: Lang) -> String {
+        if *self == Scope::Building {
+            return tl(lang, "shv.scope_all");
+        }
+        let all = ed.levels();
+        let names: Vec<String> = self.levels(ed).iter().filter_map(|id| all.iter().find(|l| l.0 == *id)).map(|l| l.1.clone()).collect();
+        match names.is_empty() {
+            true => "\u{2014}".into(),
+            false => names.join(", "),
+        }
+    }
+}
+
+/// The table a sheet set carries without being told a scope.
 pub fn build_building(ed: &Editor, cat: Cat) -> Table {
     build_building_in(ed, cat, crate::doc_lang::doc_lang(&ed.model))
 }
 
 /// Same, the titles and words in `lang`.
 pub fn build_building_in(ed: &Editor, cat: Cat, lang: Lang) -> Table {
-    build_scoped(ed, cat, lang, true)
+    build_scope(ed, cat, lang, &Scope::unsaid(ed, cat))
 }
 
-/// The category's table of every level, lowest first, once per language, in one walk: a file lists
-/// the whole building, not the level the editor happens to stand on. The editor is back on its own
-/// level and selection afterwards.
-pub fn build_all_levels<const N: usize>(ed: &mut Editor, cat: Cat, langs: [Lang; N]) -> [Table; N] {
-    if matches!(cat, Cat::Rooms | Cat::Doors | Cat::Windows) {
-        return langs.map(|l| build_building_in(ed, cat, l));
+/// The category's table of the levels of `scope`, lowest first.
+pub fn build_scope(ed: &Editor, cat: Cat, lang: Lang, scope: &Scope) -> Table {
+    if !cat.of_level() {
+        return build_level(ed, cat, lang, ed.level);
     }
-    let (home, picked) = (ed.level, ed.selection.clone());
-    let mut levels = ed.levels();
-    levels.sort_by(|a, b| a.2.total_cmp(&b.2));
-    let mut all: [Option<Table>; N] = langs.map(|_| None);
+    let mut all: Option<Table> = None;
     let mut seen = std::collections::HashSet::new();
-    for (id, _, _) in levels {
-        ed.set_level(id);
-        let mut fresh = vec![];
-        for (have, lang) in all.iter_mut().zip(langs) {
-            let t = build_scoped(ed, cat, lang, false);
-            if fresh.is_empty() {
-                // an element without a level (terrain) shows on every level: listed once
-                fresh = t.rows.iter().map(|r| seen.insert((r.id, r.sub))).collect();
-            }
-            match have {
-                Some(a) => join_level(a, t, &fresh),
-                None => *have = Some(t),
-            }
+    for level in scope.levels(ed) {
+        let t = build_level(ed, cat, lang, level);
+        let fresh: Vec<bool> = t.rows.iter().map(|r| seen.insert((r.id, r.sub))).collect();
+        match all.as_mut() {
+            Some(a) => join_level(a, t, &fresh),
+            None => all = Some(t),
         }
     }
-    ed.set_level(home);
-    ed.selection = picked;
-    let mut langs = langs.into_iter();
-    all.map(|t| {
-        let l = langs.next().unwrap_or(Lang::En);
-        t.unwrap_or_else(|| build_scoped(ed, cat, l, false))
+    all.unwrap_or_else(|| {
+        let mut t = build_level(ed, cat, lang, ed.level);
+        t.rows.clear();
+        t.row_phase.clear();
+        t
     })
+}
+
+/// The category's table of every level, once per language: a file lists the whole building,
+/// not the level the editor happens to stand on.
+pub fn build_all_levels<const N: usize>(ed: &mut Editor, cat: Cat, langs: [Lang; N]) -> [Table; N] {
+    langs.map(|l| build_scope(ed, cat, l, &Scope::Building))
 }
 
 /// The `fresh` rows of `t` under those of `a`, value by value under the same column.
@@ -569,7 +634,21 @@ pub fn build_pair(ed: &Editor, cat: Cat) -> (Table, Table) {
     (en, ru)
 }
 
-fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
+pub(crate) fn build_level(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> Table {
+    // the editor keeps the elements of its own level loaded; another level is read for the table
+    let here = level == ed.level;
+    let far_walls = (!here && matches!(cat, Cat::Walls)).then(|| ed.walls_on(level).unwrap_or_default());
+    let walls = far_walls.as_deref().unwrap_or(&ed.walls);
+    let far_openings = (!here && matches!(cat, Cat::Walls | Cat::Doors | Cat::Windows)).then(|| {
+        let on: std::collections::HashSet<i64> = ed.walls_on(level).unwrap_or_default().iter().map(|w| w.id).collect();
+        let mut all = ed.openings_all().unwrap_or_default();
+        all.retain(|o| on.contains(&o.wall));
+        all
+    });
+    let openings = far_openings.as_deref().unwrap_or(&ed.openings);
+    let other = (!here && matches!(cat, Cat::Curtains | Cat::Panels | Cat::Slabs)).then(|| crate::editor::cw::load(&ed.model, level));
+    let curtains = other.as_ref().map_or(ed.curtains.as_slice(), |l| l.curtains.as_slice());
+    let slabs = other.as_ref().map_or(ed.slabs.as_slice(), |l| l.slabs.as_slice());
     use Edit as E;
     use Kind as K;
     let mut cols;
@@ -587,10 +666,10 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 by_type.entry(ty.id).or_insert(ty); // the first of equal ids, as `find` took it
             }
             let mut ops_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
-            for o in ed.openings.iter().map(visit) {
+            for o in openings.iter().map(visit) {
                 *ops_of.entry(o.wall).or_insert(0) += 1;
             }
-            for w in &ed.walls {
+            for w in walls.iter() {
                 let ty = by_type.get(&w.wall_type).copied();
                 let len = wall_length(w);
                 let ops = ops_of.get(&w.id).copied().unwrap_or(0);
@@ -617,13 +696,6 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
         Cat::Doors | Cat::Windows => {
             cols = base_cols(cat, lang).expect("openings have base columns");
             let door = cat == Cat::Doors;
-            let every;
-            let openings = if building {
-                every = ed.openings_all().unwrap_or_default();
-                &every
-            } else {
-                &ed.openings
-            };
             for o in openings
                 .iter()
                 .filter(|o| o.kind == if door { OpKind::Door } else { OpKind::Window })
@@ -659,7 +731,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 col("gross", tl(lang, "sched.col.gross_area"), K::Area, E::No),
                 col("mull", tl(lang, "sched.col.mullion_len"), K::Len, E::No),
             ];
-            for c in &ed.curtains {
+            for c in curtains {
                 let q = &c.qty;
                 rows.push(Row {
                     sel: Some(Sel::Curtain(c.id)),
@@ -692,7 +764,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 col("area", tl(lang, "sched.col.area"), K::Area, E::No),
             ];
             cols[2].choices = PANEL_KINDS.iter().map(|k| panel_label_in(*k, lang)).collect();
-            for c in &ed.curtains {
+            for c in curtains {
                 for (k, cell) in c.layout.layout.cells.iter().enumerate() {
                     let p = c.layout.panels.get(k).cloned().unwrap_or_default();
                     rows.push(Row {
@@ -714,7 +786,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
         }
         Cat::Slabs => {
             cols = base_cols(cat, lang).expect("slabs have base columns");
-            for s in &ed.slabs {
+            for s in slabs {
                 rows.push(Row {
                     sel: Some(Sel::Slab(s.id)),
                     id: s.id,
@@ -739,11 +811,11 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                     "SELECT r.id, r.number, r.name, r.height, q.area, q.perimeter, q.volume, \
                      COALESCE((SELECT p.value FROM prop p WHERE p.kind='room' AND p.ref=r.id AND p.key='RoomKind'), '') \
                      FROM room r LEFT JOIN room_qty q ON q.room=r.id \
-                     WHERE ?2 OR r.level=?1 \
+                     WHERE r.level=?1 \
                      ORDER BY (SELECT elevation FROM level l WHERE l.id=r.level), r.id",
                 )
                 .and_then(|mut st| {
-                    st.query_map(rusqlite::params![ed.level, building], |r| {
+                    st.query_map(rusqlite::params![level], |r| {
                         Ok((
                             r.get::<_, i64>(0)?,
                             r.get::<_, String>(1)?,
@@ -775,7 +847,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 });
             }
         }
-        c => (cols, rows) = cats::build(ed, c, lang),
+        c => (cols, rows) = cats::build(ed, c, lang, level),
     }
     let mut tb = Table {
         cat,

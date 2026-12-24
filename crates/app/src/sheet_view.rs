@@ -473,14 +473,25 @@ impl Finish {
     }
 }
 
+/// The title of a placed schedule with the levels it lists, so that one level is not read as
+/// the whole house.
+fn scoped_title(ed: &Editor, c: Cat, scope: &schedule::Scope, lang: Lang) -> String {
+    match c.of_level() {
+        true => format!("{} ({})", c.title_in(lang), scope.words(ed, lang)),
+        false => c.title_in(lang),
+    }
+}
+
 /// A category schedule as printed, and the one it is printed from.
 fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)> {
-    let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key)?;
+    let (base, scope) = schedule::split_scope(key);
+    let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
-    let mut tb = schedule::build_building_in(ed, c, lang);
+    let scope = scope.unwrap_or_else(|| schedule::Scope::unsaid(ed, c));
+    let mut tb = schedule::build_scope(ed, c, lang, &scope);
     on_paper(&mut tb);
     let t = io::Table {
-        title: c.title_in(lang),
+        title: scoped_title(ed, c, &scope, lang),
         header: tb.cols.iter().map(|k| schedule::header_in(k, u, lang)).collect(),
         rows: tb
             .rows
@@ -975,7 +986,9 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
     }
     for c in Cat::ALL {
         let label = format!("{}: {}", tr(ru, "shv.schedule"), c.title_in(crate::flag_lang(ru)));
-        out.push((Payload::Schedule(schedule_key(c)), label, String::new()));
+        // a schedule placed now lists the whole building
+        let key = schedule::scoped_key(c, &schedule_key(c), &schedule::Scope::Building);
+        out.push((Payload::Schedule(key), label, String::new()));
     }
     let keys = std::iter::once(io::SHEET_LIST.to_string())
         .chain(
@@ -1006,8 +1019,10 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         return schedule::views::title(ed, key)
             .unwrap_or_else(|| msg(ru, "schv.missing", &[]));
     }
-    if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key) {
-        return c.title_in(crate::flag_lang(ru));
+    let (base, scope) = schedule::split_scope(key);
+    if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base) {
+        let scope = scope.unwrap_or_else(|| schedule::Scope::unsaid(ed, c));
+        return scoped_title(ed, c, &scope, crate::flag_lang(ru));
     }
     let list = msg(ru, "sheets.item.sheet_list", &[]);
     if key == io::SHEET_LIST {
@@ -2314,6 +2329,7 @@ fn detail_field(
 /// Splitting the selected schedule: column height (0 means down to the frame bottom) and gap.
 fn schedule_bar(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, ru: bool, st: &mut Sheets, pid: i64) {
     use ddc_ui::widgets::{NumberField, NumberFormat};
+    scope_menu(ui, ed, ru, pid);
     let cur = ed.model.schedule_split(pid).unwrap_or_default();
     let mut b = match st.split_buf {
         Some((i, s)) if i == pid => s,
@@ -2349,6 +2365,45 @@ fn schedule_bar(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, ru: bool, st: &m
     }
     let editing = h.response.has_focus() || g.response.has_focus();
     st.split_buf = editing.then_some((pid, b));
+}
+
+/// The levels the selected schedule lists: the whole building or the ticked ones.
+fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
+    use schedule::Scope;
+    let Ok(key) = ed.model.schedule_place_key(pid) else { return };
+    // the part of the rows and the total line stay as they are
+    let (head, tail) = key.split_at(key.find(['#', '@']).unwrap_or(key.len()));
+    let (base, scope) = schedule::split_scope(head);
+    let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) else { return };
+    let scope = scope.unwrap_or_else(|| Scope::unsaid(ed, c));
+    let lang = crate::flag_lang(ru);
+    let mut new = None;
+    ui.label(msg(ru, "shv.scope", &[]));
+    ui.menu_button(scope.words(ed, lang), |ui| {
+        if ui.radio(scope == Scope::Building, Scope::Building.words(ed, lang)).clicked() {
+            new = Some(Scope::Building);
+        }
+        for (id, name, _) in ed.levels() {
+            let mut ids = match &scope {
+                Scope::Levels(v) => v.clone(),
+                Scope::Building => vec![],
+            };
+            let mut on = ids.contains(&id);
+            if ui.checkbox(&mut on, name).changed() {
+                ids.retain(|x| *x != id);
+                ids.extend(on.then_some(id));
+                if !ids.is_empty() {
+                    new = Some(Scope::Levels(ids));
+                }
+            }
+        }
+    });
+    if let Some(s) = new {
+        let key = format!("{}{tail}", schedule::scoped_key(c, base, &s));
+        if let Err(e) = op_in(ed, ru, move |m| m.set_schedule_place_key(pid, &key)) {
+            ed.say(Severity::Error, e);
+        }
+    }
 }
 
 fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &mut Place) -> bool {

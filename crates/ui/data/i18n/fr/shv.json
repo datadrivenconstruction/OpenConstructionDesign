@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "tout le bâtiment",
+ "shv.scope": "Portée",
  "shv.plan": "Plan",
  "shv.schedule": "Tableau",
  "shv.active_view_drag_the_frame_sides_t": "Vue active · faites glisser les côtés du cadre pour recadrer · Échap pour quitter",

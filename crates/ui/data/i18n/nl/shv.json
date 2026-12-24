@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "hele gebouw",
+ "shv.scope": "Bereik",
  "shv.plan": "Plattegrond",
  "shv.schedule": "Lijst",
  "shv.active_view_drag_the_frame_sides_t": "Actieve weergave · sleep de randen van het kader om bij te snijden · Esc om te sluiten",

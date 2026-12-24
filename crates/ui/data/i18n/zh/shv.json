@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "整栋建筑",
+ "shv.scope": "范围",
  "shv.plan": "平面",
  "shv.schedule": "明细表",
  "shv.active_view_drag_the_frame_sides_t": "当前视图 · 拖动框边进行裁剪 · Esc 退出",
