@@ -1161,7 +1161,7 @@ struct ViewState {
 
 #[cfg(feature = "gpu")]
 // uniforms, size, chunk generation, upload epoch, selection-set generation
-type RestKey = (Vec<u8>, (u32, u32), u64, u64, u32);
+type RestKey = (Vec<u8>, (u32, u32), u64, u64, u32, u32);
 
 #[cfg(feature = "gpu")]
 fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
@@ -1820,9 +1820,15 @@ impl Renderer {
     }
 
     /// Frame and memory limits for the actual adapter.
+    /// Every edge line on any adapter, as pictures that are kept are drawn (export, video, report).
+    pub fn set_all_edges(&mut self, all: bool) {
+        self.chunks.inst_edge_px = if self.cpu && !all { crate::chunks::SOFT_INST_EDGE_PX } else { 0.0 };
+    }
+
     pub fn set_adapter(&mut self, info: &wgpu::AdapterInfo) {
         let class = crate::perf::GpuClass::of(info.device_type);
         self.cpu = class == crate::perf::GpuClass::Cpu;
+        self.set_all_edges(false);
         self.accum_cap = self.cpu.then_some(crate::accum::ACCUM_FRAMES_CPU);
         self.chunks.set_gpu_class(class);
         // GL takes flat values from the last vertex of a triangle, the others — from the first
@@ -2545,6 +2551,7 @@ impl Renderer {
             self.chunks.generation(),
             self.chunks.upload_epoch(),
             self.sel.generation(),
+            self.chunks.inst_edge_px.to_bits(),
         );
         self.points.sync(device, queue, self.points_next.as_ref());
         self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);

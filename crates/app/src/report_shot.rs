@@ -657,6 +657,18 @@ fn mean(sum: &[u32], n: u32) -> Vec<u8> {
 }
 
 #[cfg(not(feature = "gui"))]
+fn all_edges(rs: &RenderState, _: bool) {
+    match *rs {}
+}
+
+#[cfg(feature = "gui")]
+fn all_edges(rs: &RenderState, all: bool) {
+    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
+        r.set_all_edges(all);
+    }
+}
+
+#[cfg(not(feature = "gui"))]
 fn nudge(rs: &RenderState, _: (f32, f32)) {
     match *rs {}
 }
@@ -676,7 +688,10 @@ fn capture_smooth(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smoot
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
     let _ = shot::take_failure();
+    // a saved picture draws every edge line, the live view may not
+    all_edges(rs, true);
     let r = capture_clean(rs, app, want, smooth, step);
+    all_edges(rs, false);
     app.chrome.fold.clean = clean;
     match shot::take_failure() {
         Some(e) => Err(format!("offscreen rendering failed: {e}")),
