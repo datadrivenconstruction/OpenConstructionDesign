@@ -359,8 +359,7 @@ fn with_the_switch_off_a_far_model_is_shown_in_world_coordinates() {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
     let wall_type = ed.types[0].id;
-    let wall = ed
-        .model
+    ed.model
         .add_wall(&ddc_model::WallSpec {
             a: (500_000.0, 5_800_000.0),
             b: (500_008.0, 5_800_000.0),
@@ -372,10 +371,10 @@ fn with_the_switch_off_a_far_model_is_shown_in_world_coordinates() {
         })
         .unwrap();
     ed.reload().unwrap();
-    let seen = points(&mut ed, Target::new(Cat::Wall, wall));
+    let seen = scene_points(&ed);
     let o = ed.scene_origin();
     assert_eq!((o.x, o.y, ed.shown_origin().x, ed.shown_origin().y), (0.0, 0.0, 0.0, 0.0));
-    assert!(!seen.is_empty() && seen.iter().all(|p| p.x > 499_000.0 && p.y > 5_799_000.0));
+    assert!(!seen.is_empty() && seen.iter().all(|p| p[0] > 499_000.0 && p[1] > 5_799_000.0));
 }
 
 #[test]
