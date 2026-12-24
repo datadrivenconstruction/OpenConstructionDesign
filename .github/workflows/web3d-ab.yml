@@ -1,5 +1,5 @@
 name: web3d-ab
-run-name: 2.1.1 FIRST building visible, five rounds, v2.1.0 v ddd33a55 v 0bab3789
+run-name: 2.1.1 FIRST split of Ctrl+3 to building visible, the bundles of speed run 51570100541
 on:
   push:
     branches: [fix/web3d-ab]
@@ -76,8 +76,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           B="$RUNNER_TEMP/bundles"
-          jq -r --arg me "$GITHUB_RUN_ID" '.[] | "\(.tag) \(.run // $me)"' tools/web/ab_probes.json | while read -r tag run; do
-            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "bundle-$tag" -D "$B/$tag" || echo "no bundle for $tag"
+          jq -r --arg me "$GITHUB_RUN_ID" '.[] | "\(.tag) \(.run // $me) \(.artifact // ("bundle-" + .tag))"' tools/web/ab_probes.json | while read -r tag run art; do
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$art" -D "$B/$tag" || echo "no bundle for $tag"
           done
       - name: browser
         run: |
@@ -88,7 +88,15 @@ jobs:
         run: |
           sha256sum "$RUNNER_TEMP"/bundles/*/ddc_web_editor_bg.wasm | tee wasm.sha256
           [ -z "$(cut -d' ' -f1 wasm.sha256 | sort | uniq -d)" ] || { echo "two bundles hold the same wasm"; exit 1; }
-      - name: in turns, five rounds with and without the same input
+      - name: sizes on the wire
+        run: |
+          pip install -q brotli
+          for d in "$RUNNER_TEMP"/bundles/*; do
+            find "$d" -type f | sort | while read -r f; do
+              echo "size $(basename "$d") ${f#"$d"/} raw $(stat -c %s "$f") gzip $(gzip -9 -c "$f" | wc -c) br $(python3 -c 'import brotli,sys;print(len(brotli.compress(open(sys.argv[1],"rb").read(),quality=9)))' "$f")"
+            done
+          done 2>&1 | tee sizes.log
+      - name: in turns, five rounds, every frame
         run: |
           nproc
           mkdir -p shots
@@ -98,7 +106,7 @@ jobs:
             [ -f "$d/manifest.json" ] && args+=("$tag=$d")
           done
           echo "${args[@]}"
-          python3 -u tools/web/ab_3d.py --complete 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
+          python3 -u tools/web/ab_3d.py --phases 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -106,5 +114,6 @@ jobs:
           path: |
             ab.log
             wasm.sha256
+            sizes.log
             shots
           retention-days: 7
