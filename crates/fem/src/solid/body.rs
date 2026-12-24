@@ -229,7 +229,8 @@ impl Body {
         Ok(b)
     }
 
-    /// Separate solids. A closed surface around a hollow inside turns inwards and does not count.
+    /// Solids that hang together by more than a point. A closed surface around a hollow inside
+    /// turns inwards and does not count.
     pub fn pieces(&self) -> usize {
         fn root(up: &mut [usize], mut i: usize) -> usize {
             while up[i] != i {
@@ -238,18 +239,16 @@ impl Body {
             }
             i
         }
-        let mut up: Vec<usize> = (0..self.p.len()).collect();
-        for t in &self.t {
-            for k in 1..3 {
-                let (a, b) = (root(&mut up, t[0]), root(&mut up, t[k]));
-                up[a.max(b)] = a.min(b);
-            }
+        let mut up: Vec<usize> = (0..self.t.len()).collect();
+        for &[x, y] in self.edges.values() {
+            let (a, b) = (root(&mut up, x), root(&mut up, y));
+            up[a.max(b)] = a.min(b);
         }
         let c = self.p[self.t[0][0]];
         let mut volume: BTreeMap<usize, f64> = BTreeMap::new();
-        for t in &self.t {
+        for (i, t) in self.t.iter().enumerate() {
             let p = t.map(|v| sub(self.p[v], c));
-            *volume.entry(root(&mut up, t[0])).or_default() += dot(p[0], cross(p[1], p[2]));
+            *volume.entry(root(&mut up, i)).or_default() += dot(p[0], cross(p[1], p[2]));
         }
         volume.values().filter(|&&v| v > 0.0).count()
     }

@@ -197,6 +197,15 @@ fn two_bodies_in_one_part_are_named() {
 }
 
 #[test]
+fn two_blocks_that_touch_in_one_point_are_two_pieces() {
+    let (mut x, mut t) = prism_tris(&rect(0.0, 0.0, 10.0, 10.0), None, 10.0);
+    let n = x.len();
+    t.extend(t.clone().iter().map(|t| t.map(|v| v + n)));
+    x.extend(x.clone().iter().map(|&p| add(p, [10.0; 3])));
+    assert_eq!(Body::new(&x, &t).expect("a body").pieces(), 2);
+}
+
+#[test]
 fn a_hollow_inside_is_no_second_piece() {
     let (mut x, mut t) = prism_tris(&rect(0.0, 0.0, 30.0, 20.0), None, 20.0);
     let (y, s) = prism_tris(&rect(10.0, 6.0, 20.0, 14.0), None, 8.0);
