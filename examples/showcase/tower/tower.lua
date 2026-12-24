@@ -55,7 +55,11 @@ local M = {
   wool     = "insulation wool #c9b16a",
   pa       = "plastic polyamide #34363a",
   red      = "paint firestop #b4553a",
+  chip     = "timber chipboard #b79a72",
 }
+-- Facade, finishes and fittings hang off the structure: the material tag `;ecc` tells `ddc check`
+-- that their ends are not frame nodes.
+for k, v in pairs(M) do M[k] = v .. ";ecc" end
 
 -- ---- plan outline ----
 local function sgn(x) return x < 0 and -1 or 1 end
@@ -119,23 +123,44 @@ local function stations(dense, step)
 end
 
 -- outward normal and roll of a vertical profile at station i (profile +y points out)
+local frames = setmetatable({}, {__mode = "k"})
 local function frame_at(st, i)
-  local n = #st
-  local p, q = st[(i - 2) % n + 1], st[i % n + 1]
-  local dx, dy = q[1] - p[1], q[2] - p[2]
-  local l = math.sqrt(dx * dx + dy * dy)
-  local nx, ny = dy / l, -dx / l
-  return nx, ny, math.atan(ny, nx) - math.pi / 2
+  local f = frames[st]
+  if not f then
+    f = {}; frames[st] = f
+    for j = 1, #st do
+      local p, q = st[(j - 2) % #st + 1], st[j % #st + 1]
+      local dx, dy = q[1] - p[1], q[2] - p[2]
+      local l = math.sqrt(dx * dx + dy * dy)
+      f[j] = {dy / l, -dx / l, math.atan(-dx / l, dy / l) - math.pi / 2}
+    end
+  end
+  return f[i][1], f[i][2], f[i][3]
 end
 
-local function ring_pts(st, z)
-  local pts = {}
-  for i = 1, #st do pts[i] = V(st[i][1], st[i][2], z) end
-  return pts
+-- a band of width w and height h centred on the outline: two half rings extruded upwards
+local bands = setmetatable({}, {__mode = "k"})
+local function band(st, w)
+  bands[st] = bands[st] or {}
+  if bands[st][w] then return bands[st][w] end
+  local n, halves = #st, {}
+  local half = math.floor(n / 2)
+  for _, r in ipairs{{1, half + 1}, {half + 1, n + 1}} do
+    local out, back = {}, {}
+    for i = r[1], r[2] do
+      local j = (i - 1) % n + 1
+      local nx, ny = frame_at(st, j)
+      out[#out + 1] = {st[j][1] + nx * w / 2, st[j][2] + ny * w / 2}
+      back[#back + 1] = {st[j][1] - nx * w / 2, st[j][2] - ny * w / 2}
+    end
+    for i = #back, 1, -1 do out[#out + 1] = back[i] end
+    halves[#halves + 1] = out
+  end
+  bands[st][w] = halves
+  return halves
 end
-
 local function ring(name, st, z, w, h, mat)
-  return part(name, sweep(polyline(ring_pts(st, z), true), profile.rect(w, h)), mat)
+  for _, pts in ipairs(band(st, w)) do prism(name, pts, z - h / 2, z + h / 2, mat) end
 end
 
 local function plate_ring(name, a, b, cx, off, z, th, mat)
@@ -154,9 +179,11 @@ local function footprint(k)
 end
 
 -- ---- curtain wall of one storey ----
+local fins = {}
 local function fin_profile(d)
-  return profile.polygon{{-0.022, 0.085}, {0.022, 0.085}, {0.016, 0.085 + d * 0.72},
+  fins[d] = fins[d] or profile.polygon{{-0.022, 0.085}, {0.022, 0.085}, {0.016, 0.085 + d * 0.72},
     {0.008, 0.085 + d}, {-0.008, 0.085 + d}, {-0.016, 0.085 + d * 0.72}}
+  return fins[d]
 end
 
 local function fin_depth_at(i, n)
@@ -227,7 +254,8 @@ local function terrace(k, z, a0, b0, cx0, a1, b1, cx1)
   while y < b0 do
     local x = -a0 + cx0
     while x < a0 + cx0 do
-      if within(a0, b0, cx0, -0.6, x + 0.6, y + 0.3) and not upper(x + 0.6, y + 0.3) then
+      if within(a0, b0, cx0, -0.6, x + 0.6, y + 0.3) and not (upper(x + 0.6, y + 0.3) or upper(x, y) or upper(x + 1.2, y + 0.6)
+          or upper(x, y + 0.6) or upper(x + 1.2, y)) then
         box("terrace paver", x + 0.005, y + 0.005, z + 0.14, x + 1.195, y + 0.595, z + 0.19, M.paver)
       end
       x = x + 1.2
@@ -238,7 +266,7 @@ local function terrace(k, z, a0, b0, cx0, a1, b1, cx1)
   for i = 1, #beds, 2 do
     local p, q = beds[i], beds[i % #beds + 1]
     if not upper(p[1], p[2]) and not upper(q[1], q[2]) then
-      part("terrace planter", extrude(profile.rect(0.6, 0.55), V(p[1], p[2], z + 0.46), V(q[1], q[2], z + 0.46)), M.stone)
+      part("terrace planter", extrude(profile.rect(0.6, 0.55), V(p[1], p[2], z + 0.465), V(q[1], q[2], z + 0.465)), M.stone)
       part("terrace hedge", extrude(profile.rect(0.48, 0.42), V(p[1], p[2], z + 0.93), V(q[1], q[2], z + 0.93)), M.hedge)
     end
   end
@@ -270,7 +298,7 @@ local function crown(z, a, b, cx)
     end
     for j = -1, 1, 2 do
       local c = V(x, j * 1.8, z + 3.0)
-      part("fan cowl", revolve_axis({{0.62, 0}, {0.7, 0}, {0.7, 0.45}, {0.66, 0.5}, {0.62, 0.45}}, c, c + V(0, 0, 1)), M.dsteel)
+      part("fan cowl", extrude(profile.ring(0.7, 0.62), c, c + V(0, 0, 0.5)), M.dsteel)
       rod("fan hub", c, c + V(0, 0, 0.3), 0.16, M.dsteel)
     end
     rod("duct", V(x + 2.6, -3, z + 0.9), V(x + 2.6, 3, z + 0.9), 0.35, M.alu)
@@ -299,8 +327,8 @@ local function lobby()
   local x = -A + 0.4
   while x < A - 0.4 do
     local function slat(y0, y1) if y1 - y0 > 0.3 then box("soffit slat", x - 0.05, y0, LH - 0.42, x + 0.05, y1, LH - 0.36, M.timber) end end
-    local yo, yi = half_y(A, B, -0.25, x), half_y(A, B, -2.85, x)
-    if yi > 0 then slat(-yo, -yi); slat(yi, yo) else slat(-yo, yo) end
+    local yo, yi = half_y(A, B, -0.25, x), half_y(A, B, -2.7, x)
+    if yi > 0.05 then slat(-yo, -yi); slat(yi, yo) else slat(-yo, yo) end
     x = x + 0.22
   end
   local col = stations(superellipse(A, B, 0, -0.9), module_w)
@@ -332,25 +360,32 @@ local function canopy()
   box("canopy fascia back", x0, y1 - 0.09, z, x1, y1, z + 0.36, M.frame)
   for i = 0, 6 do
     local x = x0 + i * (x1 - x0) / 6
-    box("canopy beam", x - 0.045, y0 + 0.09, z + 0.06, x + 0.045, y1 - 0.09, z + 0.3, M.frame)
+    box("canopy beam", x - 0.045, y0 + 0.09, z + 0.1, x + 0.045, y1 - 0.09, z + 0.3, M.frame)
   end
   for i = 0, 5 do
     local x = x0 + i * (x1 - x0) / 6
     box("canopy roof panel", x + 0.02, y0 + 0.1, z + 0.3, x + (x1 - x0) / 6 - 0.02, y1 - 0.1, z + 0.33, M.alu)
   end
+  local yc, columns = y0 + 0.55, {-7.4, -2.5, 2.5, 7.4}
+  for _, y in ipairs{y0 + 0.18, yc, (y0 + y1) / 2, y1 - 0.35} do
+    box("canopy rail", x0, y - 0.07, z + 0.06, x1, y + 0.07, z + 0.1, M.frame)
+  end
   local x = x0 + 0.12
   while x < x1 - 0.08 do
-    box("canopy soffit slat", x, y0 + 0.11, z + 0.02, x + 0.09, y1 - 0.11, z + 0.06, M.timber)
+    local cut = false
+    for _, cx in ipairs(columns) do cut = cut or math.abs(x + 0.045 - cx) < 0.14 end
+    for _, r in ipairs(cut and {{y0 + 0.11, yc - 0.1}, {yc + 0.1, y1 - 0.11}} or {{y0 + 0.11, y1 - 0.11}}) do
+      box("canopy soffit slat", x, r[1], z + 0.02, x + 0.09, r[2], z + 0.06, M.timber)
+    end
     x = x + 0.14
   end
-  for _, cx in ipairs{-7.4, -2.5, 2.5, 7.4} do
+  for _, cx in ipairs(columns) do
     local c = V(cx, y0 + 0.55, 0)
     box("canopy base plate", cx - 0.17, y0 + 0.38, 0, cx + 0.17, y0 + 0.72, 0.025, M.steel)
     for sx = -1, 1, 2 do for sy = -1, 1, 2 do
       rod("anchor bolt", V(cx + sx * 0.12, y0 + 0.55 + sy * 0.12, 0.025), V(cx + sx * 0.12, y0 + 0.55 + sy * 0.12, 0.07), 0.016, M.dsteel)
     end end
-    part("canopy column", extrude(profile.chs(mm(168), mm(10)), c, c + V(0, 0, z)), M.frame)
-    box("canopy column beam", cx - 0.07, y0 + 0.09, z + 0.0, cx + 0.07, y1 - 0.09, z + 0.06, M.frame)
+    part("canopy column", extrude(profile.chs(mm(168), mm(10)), c, c + V(0, 0, z + 0.06)), M.frame)
   end
 end
 
@@ -470,7 +505,10 @@ local function tower()
   local a, b, cx = footprint(floors)
   plate_ring("roof slab", a, b, cx, -0.16, top, 0.3, M.slab)
   crown(top, a, b, cx)
-  box("core", cx - 7.5, -4.5, LH, cx + 7.5, 4.5, top + 3.4, M.core)
+  for s = -1, 1, 2 do
+    box("core wall", cx - 7.5, s * 4.5 - 0.15, LH, cx + 7.5, s * 4.5 + 0.15, top + 3.4, M.core)
+    box("core wall", cx + s * 7.5 - 0.15, -4.35, LH, cx + s * 7.5 + 0.15, 4.35, top + 3.4, M.core)
+  end
   columns(a, b, cx, LH, top, 6, -1.1, 0.3, M.slab, "perimeter column")
 end
 
@@ -497,7 +535,7 @@ local function joint()
     part(name, extrude(profile.polygon(pts), c, c + axis * th), mat)
   end
   local function washer(c, axis, ro, ri, th)
-    part("washer", revolve_axis({{ri, 0}, {ro, 0}, {ro, th}, {ri, th}}, c, c + axis), M.alu)
+    part("washer", extrude(profile.ring(ro, ri), c, c + axis * th), M.alu)
   end
 
   -- reinforced concrete slab with bars and a cast-in channel along the edge
@@ -530,21 +568,21 @@ local function joint()
     -- T-head bolt in the channel, serrated washer and nut on the base plate
     box("T bolt head", bx + x - 0.02, -0.14, -0.02, bx + x + 0.02, -0.1, -0.004, M.dsteel)
     rod("T bolt", V(bx + x, -0.12, -0.012), V(bx + x, -0.12, 0.052), 0.008, M.dsteel)
-    washer(V(bx + x, -0.12, 0.013), up, 0.022, 0.0085, 0.006)
+    washer(V(bx + x, -0.12, 0.013), up, 0.022, 0.008, 0.006)
     hex("nut", V(bx + x, -0.12, 0.019), up, 0.026, 0.014, M.dsteel)
   end
   for _, x in ipairs{-0.07, 0.07} do
     for _, z in ipairs{0.03, 0.085} do
-      washer(V(bx + x, 0.045 - 0.004, z), out, 0.016, 0.0065, 0.004)
-      hex("bracket screw", V(bx + x, 0.033, z), out, 0.019, 0.008, M.dsteel)
+      washer(V(bx + x, 0.045 - 0.006, z), out, 0.015, 0.0065, 0.006)
+      hex("bracket screw", V(bx + x, 0.031, z), out, 0.019, 0.008, M.dsteel)
     end
   end
 
   -- fire stop: mineral wool on a galvanised tray, intumescent coat, smoke seal
-  bar("fire stop tray", X0, X1, 0.0, 0.1185, -0.206, -0.2035, M.steel)
-  bar("fire stop tray flange", X0, X1, 0.0, 0.0025, -0.203, -0.14, M.steel)
-  bar("fire stop mineral wool", X0, X1, 0.003, 0.118, -0.2035, -0.05, M.wool)
-  bar("intumescent coating", X0, X1, 0.003, 0.118, -0.05, -0.046, M.red)
+  bar("fire stop tray", X0, X1, 0.0, 0.118, -0.206, -0.2035, M.steel)
+  bar("fire stop tray flange", X0, X1, 0.0, 0.002, -0.2035, -0.14, M.steel)
+  bar("fire stop mineral wool", X0, X1, 0.002, 0.118, -0.2035, -0.05, M.wool)
+  bar("intumescent coating", X0, X1, 0.002, 0.118, -0.051, -0.046, M.red)
 
   -- unitised split mullion: two chambered halves with a labyrinth of seals
   for s = -1, 1, 2 do
@@ -584,7 +622,7 @@ local function joint()
     bar("thermal break", x0, x1, 0.19, 0.212, zc - 0.015, zc - 0.009, M.pa)
     bar("thermal break", x0, x1, 0.19, 0.212, zc + 0.009, zc + 0.015, M.pa)
     bar("glazing nose", x0, x1, 0.212, 0.216, zc - 0.015, zc + 0.015, M.alu)
-    bar("insulating foam", x0, x1, 0.191, 0.211, zc - 0.009, zc + 0.009, M.wool)
+    bar("insulating foam", x0, x1, 0.19, 0.212, zc - 0.009, zc + 0.009, M.wool)
     for _, dz in ipairs{-0.026, 0.02} do
       bar("inner gasket", x0, x1, 0.216, 0.221, zc + dz, zc + dz + 0.006, M.rubber)
       bar("outer gasket", x0, x1, 0.255, 0.261, zc + dz, zc + dz + 0.006, M.rubber)
@@ -607,7 +645,7 @@ local function joint()
       local l, h = zz(0.0, 0.008)
       bar("secondary seal", x0, x1, 0.229, 0.245, l, h, M.rubber)
       l, h = zz(0.008, 0.016)
-      tube_x("warm edge spacer", x0, x1, 0.2295, 0.2445, l, h, 0.0012, M.alu)
+      tube_x("warm edge spacer", x0, x1, 0.229, 0.245, l, h, 0.0012, M.alu)
     end
   end
   for _, r in ipairs{{X0, -0.038}, {0.038, X1}} do
@@ -620,9 +658,9 @@ local function joint()
     -- spandrel: toughened pane, ventilated gap, insulated back pan
     bar("spandrel pane", g0, g1, 0.245, 0.255, head + 0.012, sill - 0.012, M.spandrel)
     bar("spandrel insulation", x0 + 0.004, x1 - 0.004, 0.123, 0.205, head + 0.036, sill - 0.036, M.wool)
-    bar("back pan", x0, x1, 0.12, 0.123, head + 0.033, sill - 0.033, M.steel)
-    bar("back pan flange", x0, x1, 0.123, 0.205, sill - 0.036, sill - 0.033, M.steel)
-    bar("back pan flange", x0, x1, 0.123, 0.205, head + 0.033, head + 0.036, M.steel)
+    bar("back pan", x0, x1, 0.12, 0.123, head + 0.032, sill - 0.032, M.steel)
+    bar("back pan flange", x0, x1, 0.123, 0.205, sill - 0.035, sill - 0.032, M.steel)
+    bar("back pan flange", x0, x1, 0.123, 0.205, head + 0.032, head + 0.035, M.steel)
   end
 
   -- raised floor on pedestals, carpet, perimeter closer
@@ -637,10 +675,10 @@ local function joint()
   end
   -- the floor finish is cut back over the bracket so the joint below it can be read
   for y = -1.35, -0.45, 0.6 do
-    bar("floor tile", X0, XF, y + 0.002, y + 0.598, 0.11, 0.143, "timber chipboard #b79a72")
+    bar("floor tile", X0, XF, y + 0.002, y + 0.598, 0.11, 0.143, M.chip)
     bar("carpet tile", X0, XF, y + 0.002, y + 0.598, 0.143, 0.15, M.carpet)
   end
-  bar("floor tile", X0, XF, -0.148, 0.062, 0.118, 0.143, "timber chipboard #b79a72")
+  bar("floor tile", X0, XF, -0.148, 0.062, 0.118, 0.143, M.chip)
   bar("carpet tile", X0, XF, -0.148, 0.062, 0.143, 0.15, M.carpet)
   bar("edge seal", X0, XF, 0.062, 0.085, 0.12, 0.146, M.rubber)
 
