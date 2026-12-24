@@ -41,6 +41,5 @@ jobs:
         shell: bash
         run: |
           git fetch --depth 1 origin fix/dxc2-212 && git checkout -q FETCH_HEAD
-          bash packaging/windows/fetch_dxc.sh "$RUNNER_TEMP/dxc"
-          ls "$RUNNER_TEMP/dxc"
-          DDC_DXC_DIR="$(cygpath -w "$RUNNER_TEMP/dxc")" cargo test --release -p ddc-app dxc_ -- --nocapture 2>&1 | grep -E "DXC|dxc_|error|test result"
+          rm dxc/bin/x64/dxil.dll
+          DDC_DXC_DIR="$(cygpath -w "$PWD/dxc/bin/x64")" cargo test --release -p ddc-app dxc_ -- --nocapture 2>&1 | grep -E "DXC|dxc_|error|test result"
