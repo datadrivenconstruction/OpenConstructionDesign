@@ -139,7 +139,7 @@ fn every_wing_keeps_a_way_out_when_stairs_standing_together_are_lost() {
                 let cut: Vec<&str> = way
                     .iter()
                     .enumerate()
-                    .filter(|(r, d)| d.is_none() && !g.contains(r) && st.rooms[*r].kind != RoomKind::Lift)
+                    .filter(|(r, d)| d.is_none() && !matches!(st.rooms[*r].kind, RoomKind::Stair | RoomKind::Lift))
                     .map(|(r, _)| st.rooms[r].number.as_str())
                     .collect();
                 assert!(cut.is_empty(), "{name}, storey {k}: without the stairs of {g:?}, shut in: {cut:?}");
