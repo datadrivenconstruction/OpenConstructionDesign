@@ -21,6 +21,10 @@ COUNT = r"""(() => {
   let view = '', programs = 0, program = '';
   reset(); window.__reset = reset;
   const raf = window.requestAnimationFrame.bind(window);
+  let prev = 0;
+  window.__gap = 0;
+  const beat = t => { if (prev) window.__gap = Math.max(window.__gap, t - prev); prev = t; raf(beat); };
+  raf(beat);
   window.requestAnimationFrame = f => raf(t => { tick++; return f(t); });
   const wrap = (name, fn) => { const o = G[name]; G[name] = function (...a) { return fn.call(this, o, a); }; };
   wrap('bindFramebuffer', function (o, a) { if (a[0] !== this.READ_FRAMEBUFFER) gen++; return o.apply(this, a); });
@@ -76,6 +80,7 @@ def one(play, path, shot):
         before = p.ev("JSON.stringify([window.__c.linked, window.__c.link_ms])")
         p.ev("window.__reset()")
         why.clear()
+        p.ev("window.__gap = 0")
         f0 = p.screen()["frame"]
         t0 = time.time()
         p.key("Control+3")
@@ -87,11 +92,38 @@ def one(play, path, shot):
         t1 = time.time()
         p.g.screenshot(path=shot, timeout=600_000)
         read = time.time() - t1
+        def building():
+            return next((x["t"] for x in p.screen()["texts"] if x["t"].startswith("Building 3D")), "")
+
+        line = building()
+        complete = settled
+        if line:
+            last, since = -1, time.time()
+            while building() and time.time() - since < 60:
+                frame = p.screen()["frame"]
+                if frame != last:
+                    last, since = frame, time.time()
+                p.g.wait_for_timeout(200)
+            if building():
+                complete = -1.0  # nothing wakes the build without input
+            else:
+                p.settle(0.8, 600)
+                p.g.screenshot(path=shot.replace(".png", "-complete.png"), timeout=600_000)
+                complete = time.time() - t0
+        print(f"at the shot: {line or 'no Building line'}", flush=True)
+        gap = p.ev("window.__gap")
         c = p.ev("window.__c")
+        p.g.wait_for_timeout(1000)
+        before_idle = len(p.ev("window.__c.frames"))
+        p.g.wait_for_timeout(5000)
+        idle = len(p.ev("window.__c.frames")) - before_idle
         linked0, ms0 = json.loads(before)
         frames = [(d, int(n)) for _, (d, n) in sorted(c["frames"].items(), key=lambda k: int(k[0]))]
         return {
             "load_s": load, "first_frame_s": first, "settled_s": settled, "shot_s": read, "total_s": settled + read,
+            "complete_at_shot": 0 if line else 1, "complete_s": complete if line else settled + read,
+            "last_frame_tris": frames[-1][1],
+            "longest_gap_ms": gap, "idle_frames_5s": idle,
             "editor_frames": editor, "drawn_frames": len(frames), "draws": c["draws"], "triangles": int(c["tris"]),
             "passes": c["passes"], "programs_at_load": linked0, "programs_at_3d": c["linked"] - linked0,
             "link_ms_load": ms0, "link_ms_3d": c["link_ms"] - ms0, "shader_bytes": c["shader_bytes"],
