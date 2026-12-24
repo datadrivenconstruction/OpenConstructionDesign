@@ -431,8 +431,9 @@ local function context()
     {-74, 90, 30, 26, 62},
   }
   for _, b in ipairs(v) do
-    box("context volume", b[1] - b[3] / 2, b[2] - b[4] / 2, -0.6, b[1] + b[3] / 2, b[2] + b[4] / 2, b[5], M.context)
-    box("context parapet", b[1] - b[3] / 2 + 0.6, b[2] - b[4] / 2 + 0.6, b[5], b[1] + b[3] / 2 - 0.6, b[2] + b[4] / 2 - 0.6, b[5] + 1.2, M.context)
+    local x, y, h = b[1] * 1.45, b[2] * 1.45, b[5] * 0.55
+    box("context volume", x - b[3] / 2, y - b[4] / 2, -0.6, x + b[3] / 2, y + b[4] / 2, h, M.context)
+    box("context parapet", x - b[3] / 2 + 0.6, y - b[4] / 2 + 0.6, h, x + b[3] / 2 - 0.6, y + b[4] / 2 - 0.6, h + 1.2, M.context)
   end
   -- a low pale skyline far behind closes the horizon
   for i = -9, 9 do
@@ -472,7 +473,7 @@ end
 
 -- ---- the facade joint at a slab edge, 1:1; x along the facade, y outwards, z up ----
 local function joint()
-  local X0, X1 = -0.75, 0.42
+  local X0, X1, XF = -0.75, 0.42, -0.2
   local ZB, ZT = -1.45, 1.05
   local sill, head = 0.17, -0.78
   -- a bar running along the facade (cut at X1), section y0..y1 x z0..z1
@@ -567,10 +568,11 @@ local function joint()
     box("interlock gasket", f0, 0.246, ZB, f1, 0.258, ZT, M.rubber)
   end
   -- extruded fin with three chambers on its own carrier
+  local ZF = 0.55 -- the fin is broken off here so the mullion head and the fin chambers show
   box("fin carrier", -0.026, 0.29, ZB, 0.026, 0.298, ZT, M.alu)
-  tube_z("fin chamber", -0.024, 0.024, 0.298, 0.42, ZB, ZT, 0.003, M.fin)
-  tube_z("fin chamber", -0.018, 0.018, 0.42, 0.54, ZB, ZT, 0.003, M.fin)
-  tube_z("fin chamber", -0.011, 0.011, 0.54, 0.64, ZB, ZT, 0.003, M.fin)
+  tube_z("fin chamber", -0.024, 0.024, 0.298, 0.42, ZB, ZF, 0.003, M.fin)
+  tube_z("fin chamber", -0.018, 0.018, 0.42, 0.54, ZB, ZF, 0.003, M.fin)
+  tube_z("fin chamber", -0.011, 0.011, 0.54, 0.64, ZB, ZF, 0.003, M.fin)
 
   -- transoms, glazing units and spandrel between mullions, on both sides of the mullion
   local function transom(x0, x1, zc)
@@ -623,20 +625,21 @@ local function joint()
   -- raised floor on pedestals, carpet, perimeter closer
   local x = -0.66
   for y = -1.26, -0.3, 0.6 do
-    for x = -0.55, 0.3, 0.6 do
+    for x = -0.65, 0.3, 0.45 do
       box("pedestal base", x - 0.05, y - 0.05, 0, x + 0.05, y + 0.05, 0.006, M.steel)
       rod("pedestal stud", V(x, y, 0.006), V(x, y, 0.104), 0.01, M.steel)
       hex("pedestal nut", V(x, y, 0.06), up, 0.03, 0.01, M.steel)
       box("pedestal head", x - 0.045, y - 0.045, 0.104, x + 0.045, y + 0.045, 0.11, M.steel)
     end
   end
+  -- the floor finish is cut back over the bracket so the joint below it can be read
   for y = -1.35, -0.45, 0.6 do
-    bar("floor tile", X0, X1, y + 0.002, y + 0.598, 0.11, 0.143, "timber chipboard #b79a72")
-    bar("carpet tile", X0, X1, y + 0.002, y + 0.598, 0.143, 0.15, M.carpet)
+    bar("floor tile", X0, XF, y + 0.002, y + 0.598, 0.11, 0.143, "timber chipboard #b79a72")
+    bar("carpet tile", X0, XF, y + 0.002, y + 0.598, 0.143, 0.15, M.carpet)
   end
-  bar("floor tile", X0, X1, -0.148, 0.062, 0.118, 0.143, "timber chipboard #b79a72")
-  bar("carpet tile", X0, X1, -0.148, 0.062, 0.143, 0.15, M.carpet)
-  bar("edge seal", X0, X1, 0.062, 0.085, 0.12, 0.146, M.rubber)
+  bar("floor tile", X0, XF, -0.148, 0.062, 0.118, 0.143, "timber chipboard #b79a72")
+  bar("carpet tile", X0, XF, -0.148, 0.062, 0.143, 0.15, M.carpet)
+  bar("edge seal", X0, XF, 0.062, 0.085, 0.12, 0.146, M.rubber)
 
   -- suspended ceiling: hangers, carrier channels, boards, shadow gap
   local cz = head - 0.03
