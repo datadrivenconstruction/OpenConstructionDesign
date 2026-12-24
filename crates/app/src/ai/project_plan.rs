@@ -788,9 +788,6 @@ struct Sync {
     recs: BTreeMap<u32, Rec>,
     /// Walls changed by hand since Apply: the revision leaves them, and the openings they hold.
     held: BTreeSet<i64>,
-    /// Floors and ceilings linked to walls and untouched by hand: a wall the revision moves takes
-    /// them along, which is no hand edit.
-    follow: BTreeSet<u32>,
     /// Slots created or changed now: their rows are hashed at the end.
     fresh: BTreeSet<u32>,
     roles: BTreeMap<u32, WallRole>,
@@ -1158,16 +1155,14 @@ fn sync_group(
             continue;
         };
         cx.slots.insert(slot, r.id);
-        // moved along by its walls: written again as designed
-        let followed = now != r.row && sy.follow.contains(&w.rel);
-        if now != r.row && !followed {
+        if now != r.row {
             if intent != r.intent {
                 let why = "changed by hand after Apply: kept as it is, the revision would \
                            change it";
                 skip(cx, &r.table, r.id, why);
             }
             sy.recs.insert(w.rel, r);
-        } else if intent == r.intent && !followed {
+        } else if intent == r.intent {
             sy.recs.insert(w.rel, r);
         } else {
             let id = update(cx, out, sy, &w, r.id)?;
@@ -1194,21 +1189,6 @@ fn held_walls(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<i64>, Pla
         }
     }
     Ok(held)
-}
-
-fn following(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<u32>, PlanError> {
-    let mut out = BTreeSet::new();
-    for (rel, r) in recs.iter().filter(|(_, r)| r.row != 0) {
-        let host = match r.table.as_str() {
-            "slab" => ddc_model::SketchHost::Slab(r.id),
-            "ceiling" => ddc_model::SketchHost::Ceiling(r.id),
-            _ => continue,
-        };
-        if !m.boundary_links(host)?.is_empty() && row_hash(m, &r.table, r.id)? == Some(r.row) {
-            out.insert(*rel);
-        }
-    }
-    Ok(out)
 }
 
 fn host_of(m: &Model, opening: i64) -> Result<Option<i64>, PlanError> {
@@ -1292,7 +1272,7 @@ fn delete_gone(
     for (rel, r) in gone {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
-            Some(now) if now != r.row && !sy.follow.contains(&rel) => {
+            Some(now) if now != r.row => {
                 let why = "changed by hand after Apply: kept although the revision removes it";
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
@@ -2618,7 +2598,7 @@ fn write_values(
         push(cx, out, ModelStep::Edits(swings))?;
     }
     // rows as this item leaves them, after swings and finishes: neither reads as a hand edit
-    for rel in sy.fresh.union(&sy.follow).copied().collect::<Vec<_>>() {
+    for rel in sy.fresh.clone() {
         if let Some(r) = sy.recs.get_mut(&rel) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
         }
@@ -2648,7 +2628,6 @@ pub fn compile(
         prev,
         recs: BTreeMap::new(),
         held: BTreeSet::new(),
-        follow: BTreeSet::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),
@@ -2686,7 +2665,6 @@ pub fn compile(
     }
     settle_levels(cx, out, &mut sy, &mut pick)?;
     sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
-    sy.follow = following(&cx.ed.model, &sy.prev.recs)?;
     let mut own = std::mem::take(&mut pick.own);
     let used: Vec<i64> = pick.claimed.iter().copied().collect();
     let sys = structure::system(spec.design.structure);
