@@ -10,11 +10,12 @@ The built-in AI chat, one real run of the released application, a cloud model wi
 Ask level "Ask me" (every plan waits for Apply). Request 1, verbatim:
 > Furnish offices 202, 203, 204 and 207 on Level 2: desks with chairs along the windows and a cabinet in each room, clear of the doors. Everything is decided, do not ask questions.
 55 s from Enter to the settled draft (includes the one-time consent tap and 8 s of settling): 12 components,
-"Draft preview - model unchanged". Apply: 12 changes, one Undo. Then ask level "Just do it", request 2:
-> Put a furniture schedule on a new sheet.
-88 s: sheet A-901. `ddc check`: 11 errors, 35 warnings, 7 notes before; 11, 34, 10 after. No new errors.
-step-schedule-office is the application's own Components schedule of the saved result (12 rows), opened by hand.
-Known: the table on sheet A-901 shows only its header (PDF export says "no data"), so the sheet is not shown.
+"Draft preview - model unchanged". Apply: 12 changes, one Undo. `ddc check`: no new errors or warnings; 3 new
+notes (the new furniture types have no type mark), one warning less.
+The schedule in step-schedule-office was NOT made by the AI request: it is the application's Components schedule
+of the saved result (12 rows), opened in the application by hand. A second request in the same run asked for a
+furniture schedule on a sheet; the sheet's table stayed empty, so it is not shown as a result.
+agents/editor.webp puts three parts of the one preview screenshot together (plan, draft banner, plan card).
 The cabinets came out as 2.4 m storage racks.
 Spend, the provider's own figure: 0.31 USD for this run. Three earlier attempts are not shown, 1.10 USD:
 a supply-air request applied 20 changes but added 10 clashes (0.37); the same with a preview stopped part way
