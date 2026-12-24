@@ -245,7 +245,7 @@ pub fn show_clear(
                                     let rows = if t.level == Level::Error {
                                         TEXT_ROWS
                                     } else {
-                                        note_rows(room, shown.len(), row_h)
+                                        note_rows(room, 0 * shown.len(), row_h)
                                     };
                                     super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), rows);
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
