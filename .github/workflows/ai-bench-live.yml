@@ -3,10 +3,13 @@ name: ai-bench-live
 # ddc_model::family_fidelity::SET, one turn each (the tools' own repair loop may correct a
 # refused draft inside it). Without the secret the job ends with one line and is green.
 # Secrets: UQ_ANTHROPIC_KEY, else DDC_ANTHROPIC_KEY (provider anthropic), UQ_OPENROUTER_KEY (provider openrouter).
-run-name: ai-bench-live ${{ inputs.branch }} ${{ inputs.provider }}${{ inputs.only && format(' [{0}]', inputs.only) || '' }}
+run-name: ai-bench-live ${{ inputs.bench }} ${{ inputs.branch }} ${{ inputs.provider }}${{ inputs.only && format(' [{0}]', inputs.only) || '' }}
 on:
   workflow_dispatch:
     inputs:
+      bench:
+        description: family (30 family requests) or quality (the real tasks of uq_bench)
+        default: family
       branch:
         description: branch to measure
         default: fix/ai-bench-live-208
@@ -18,7 +21,7 @@ on:
         description: model id; empty = the app's default for the provider
         default: ''
       only:
-        description: request keys, comma separated (default all 30)
+        description: request keys (family) or task ids (quality), comma separated; empty = all
         default: ''
       cap_usd:
         description: stop starting requests after this many dollars (needs prices)
@@ -95,9 +98,16 @@ jobs:
           [ -n "$UQ_PRICES" ] && export UQ_CAP="${{ inputs.cap_usd }}"
           export UQ_LEDGER="$PWD/out/uq.jsonl" FAMBENCH_OUT="$PWD/out/fambench.jsonl" FAMBENCH_SUMMARY="$PWD/out/summary.md"
           set +e
-          cargo test -p ddc-app --test app_ai_c --locked family_bench_live -- --nocapture --exact e2e_uq::fam_bench::family_bench_live 2>&1 | grep -E "^FAMBENCH |test result|error(\[|:)" | tee out/log.txt
+          if [ "${{ inputs.bench }}" = quality ]; then
+            test=e2e_uq::uq_bench
+            export UQ_REFUSED="$PWD/out/refused.jsonl"
+          else
+            test=e2e_uq::fam_bench::family_bench_live
+          fi
+          cargo test -p ddc-app --test app_ai_c --locked "$test" -- --nocapture --exact "$test" 2>&1 | grep --line-buffered -E "^(FAMBENCH|UQ) |UQ provider error|test result|panicked|error(\[|:)" | tee out/log.txt
           code=${PIPESTATUS[0]}
-          [ -f out/summary.md ] && cat out/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "the bench wrote no summary (test exit $code)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f out/summary.md ]; then cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else grep "^UQ LIVE " out/log.txt >> "$GITHUB_STEP_SUMMARY" || echo "the bench wrote no summary (test exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
           exit $code
       - uses: actions/upload-artifact@v4
         if: always() && steps.key.outputs.run == 'true'
