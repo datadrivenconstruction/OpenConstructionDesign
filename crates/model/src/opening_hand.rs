@@ -7,7 +7,7 @@ use crate::true_north::{plan_dir, side_dir};
 use crate::{Error, Model};
 use ddc_geom::{v2, V2};
 
-pub const COMPASS: [&str; 4] = ["north", "south", "east", "west"];
+pub const HAND_SIDES: [&str; 4] = ["north", "south", "east", "west"];
 
 /// One door or window as a plan shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,7 +75,7 @@ impl HandSite {
     /// The compass side nearest the plan direction `d`.
     pub fn side_of(&self, d: V2) -> &'static str {
         let dot = |s: &str| self.dir(s).map_or(f64::MIN, |v| v.x * d.x + v.y * d.y);
-        COMPASS.iter().copied().fold("north", |best, s| if dot(s) > dot(best) + 1e-9 { s } else { best })
+        HAND_SIDES.iter().copied().fold("north", |best, s| if dot(s) > dot(best) + 1e-9 { s } else { best })
     }
 
     /// The room beside the opening: `sign` 1 left of the wall, -1 right of it.
