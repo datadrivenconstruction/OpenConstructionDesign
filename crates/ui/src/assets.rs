@@ -49,6 +49,11 @@ pub fn get(path: &str) -> Option<&'static [u8]> {
     None
 }
 
+/// Whether `path` has arrived; unlike `get` it asks for nothing.
+pub fn has(path: &str) -> bool {
+    reg().lock().unwrap_or_else(|e| e.into_inner()).files.contains_key(path)
+}
+
 /// A fetched bundle file; kept for the session (a few per language).
 pub fn add(path: &str, bytes: Vec<u8>) {
     let mut r = reg().lock().unwrap_or_else(|e| e.into_inner());
