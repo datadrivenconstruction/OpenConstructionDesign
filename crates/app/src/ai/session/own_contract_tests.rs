@@ -171,3 +171,41 @@ fn a_tool_call_out_of_time_is_whole_in_the_draft_or_not_there() {
     }
     assert!(kept > 0 && back > 0, "kept {kept}, taken back {back}");
 }
+
+#[test]
+fn a_tool_call_out_of_time_then_cancelled_on_the_card_leaves_the_draft() {
+    use ddc_geom::cancel;
+    use std::{cell::Cell, rc::Rc};
+    let mut back = 0;
+    for n in 1..100_000 {
+        let mut r = run("time_cancel");
+        let slot = r.core_mut().tools_now.clone();
+        let c0 = cancel::commit_checks();
+        let at_trip = Rc::new(Cell::new(None));
+        let seen = at_trip.clone();
+        cancel::expire_at(Some(cancel::checks() + n));
+        cancel::after_expiry(Some(Box::new(move || {
+            if let Some(p) = crate::ai::tool_progress::current(&slot) {
+                seen.set(Some(cancel::commit_checks()));
+                p.cancel();
+            }
+        })));
+        let o = r.call("create_elements", &json!({"title": "t", "cat": "wall", "items": [{"a": [0, 0], "b": [6, 0]}]}));
+        let done = !cancel::trip_pending();
+        cancel::trip_at(None);
+        cancel::after_expiry(None);
+        let items = r.core_mut().plan.items.len();
+        if o.is_error {
+            assert_eq!(items, 0, "check {n}: {}", o.text);
+            back += 1;
+        } else {
+            assert_eq!(items, 1, "check {n}: {}", o.text);
+            // kept only when the change was committed before the person asked
+            assert!(at_trip.get().is_none_or(|c| c > c0), "check {n}: committed after Cancel");
+            if !done {
+                break;
+            }
+        }
+    }
+    assert!(back > 0, "never taken back");
+}

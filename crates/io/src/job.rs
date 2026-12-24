@@ -20,6 +20,8 @@ struct Phase {
 #[derive(Debug)]
 pub struct Progress {
     cancel: Arc<AtomicBool>,
+    /// Only [`Progress::cancel`] sets it: a time box writes `cancel` through the token too.
+    asked: Arc<AtomicBool>,
     done: AtomicU64,
     total: AtomicU64,
     phase: Mutex<Phase>,
@@ -37,6 +39,7 @@ impl Default for Progress {
     fn default() -> Self {
         Self {
             cancel: Arc::new(AtomicBool::new(false)),
+            asked: Arc::new(AtomicBool::new(false)),
             done: AtomicU64::new(0),
             total: AtomicU64::new(0),
             phase: Mutex::new(Phase {
@@ -94,10 +97,11 @@ impl Progress {
 
     /// Own counters, the same cancel: for a step inside a counted one.
     pub fn child(&self) -> Self {
-        Self { cancel: self.cancel.clone(), ..Self::default() }
+        Self { cancel: self.cancel.clone(), asked: self.asked.clone(), ..Self::default() }
     }
 
     pub fn cancel(&self) {
+        self.asked.store(true, Ordering::Relaxed);
         self.cancel.store(true, Ordering::Relaxed);
     }
 
@@ -112,7 +116,7 @@ impl Progress {
 
     /// The same flag as a kernel cancel token (`ddc_geom::cancel::scope`).
     pub fn token(&self) -> ddc_geom::cancel::Token {
-        ddc_geom::cancel::Token::from_flag(self.cancel.clone())
+        ddc_geom::cancel::Token::from_flags(self.cancel.clone(), self.asked.clone())
     }
 
     /// New stage `key` covering `[lo, hi]` of the whole job; counters, unit and detail restart.
@@ -254,6 +258,23 @@ mod tests {
         let f = p.cancel_flag();
         p.cancel();
         assert!(f.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn a_cancel_after_the_time_ran_out_still_refuses_the_commit() {
+        use ddc_geom::cancel::{before_commit, scope};
+        let p = Progress::new();
+        let tok = p.token();
+        tok.expire();
+        assert!(!scope(&tok, before_commit), "only the clock: whole work is committed");
+        p.cancel();
+        assert!(scope(&tok, before_commit), "expired, then cancelled");
+
+        let p = Progress::new();
+        let tok = p.token();
+        p.child().cancel();
+        tok.expire();
+        assert!(scope(&tok, before_commit), "cancelled on a child, then expired");
     }
 
     #[test]

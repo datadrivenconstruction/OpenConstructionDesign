@@ -45,6 +45,12 @@ impl Token {
         Self { flag: f, ..Self::default() }
     }
 
+    /// [`Token::from_flag`] where the owner of the flag also says when a person asked: the clock
+    /// writes `flag` too, so it cannot tell that by itself.
+    pub fn from_flags(flag: Arc<AtomicBool>, asked: Arc<AtomicBool>) -> Self {
+        Self { flag, asked, ..Self::default() }
+    }
+
     /// This token with an end: the first look after `at` cancels it for every clone. It needs no
     /// second thread, so the browser build keeps the same time limits.
     pub fn until(&self, at: Instant) -> Self {
@@ -137,6 +143,8 @@ thread_local! {
     static TRIP_AT: Cell<Option<u64>> = const { Cell::new(None) };
     /// The trip is the clock running out, not a cancel.
     static TRIP_LATE: Cell<bool> = const { Cell::new(false) };
+    /// Test hook: what happens right after the clock ran out by a trip.
+    static AFTER_EXPIRY: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
 }
 
 type Listener = std::rc::Rc<dyn Fn(&'static str, usize, usize)>;
@@ -230,6 +238,9 @@ fn poll(stops: fn(&Token) -> bool) -> bool {
             TRIP_AT.with(|a| a.set(None));
             if TRIP_LATE.with(|a| a.get()) {
                 t.expire();
+                if let Some(f) = AFTER_EXPIRY.with(|a| a.borrow_mut().take()) {
+                    f();
+                }
             } else {
                 t.cancel();
             }
@@ -304,6 +315,11 @@ pub fn trip_at(n: Option<u64>) {
 pub fn expire_at(n: Option<u64>) {
     trip_at(n);
     TRIP_LATE.with(|a| a.set(true));
+}
+
+/// Test hook: `f` runs once, right after the next [`expire_at`] trip.
+pub fn after_expiry(f: Option<Box<dyn FnOnce()>>) {
+    AFTER_EXPIRY.with(|a| *a.borrow_mut() = f);
 }
 
 /// Test hook: a trip is set and has not happened yet.
