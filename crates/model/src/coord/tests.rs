@@ -151,6 +151,19 @@ fn a_group_makes_one_issue_with_its_view_and_elements() {
 }
 
 #[test]
+fn a_tolerance_drops_shallow_overlaps_but_not_a_pass_through_a_thin_plate() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.02;
+    let hits = |x_to: f64, thick: f64| {
+        let pipe = boxed("mech", "p", "pipe", [0.0, 0.0, 1.0], [x_to, 0.05, 1.05]);
+        let plate = boxed("struct", "s", "wall", [1.0, -1.0, 0.0], [1.0 + thick, 1.0, 2.0]);
+        coord_find(&t, &[pipe, plate], &go).unwrap().len()
+    };
+    assert_eq!(hits(2.0, 0.01), 1, "through a plate thinner than the tolerance");
+    assert_eq!(hits(1.01, 0.3), 0, "sunk into a thick wall by less than the tolerance");
+}
+
+#[test]
 fn a_changed_rule_or_set_never_reads_as_fixed() {
     let m = Model::open(":memory:").unwrap();
     let mut t = test_of("mech", "struct");

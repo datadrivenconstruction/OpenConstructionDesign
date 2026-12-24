@@ -382,6 +382,15 @@ fn nearest(a: &Body, b: &Body, within: f64, stop: &dyn Fn() -> bool) -> Option<(
     best.get()
 }
 
+/// `a` enters `b` by one face and leaves by the opposite one with its whole cross-section.
+fn goes_through(a: (P3, P3), b: (P3, P3)) -> bool {
+    (0..3).any(|k| {
+        a.0[k] < b.0[k] - CONTACT
+            && a.1[k] > b.1[k] + CONTACT
+            && (0..3).filter(|&n| n != k).all(|n| a.0[n] >= b.0[n] - CONTACT && a.1[n] <= b.1[n] + CONTACT)
+    })
+}
+
 /// All clashes of `test` among `elems`, ordered by the pair. `progress(done, total)` returning
 /// `false` stops with [`Error::Cancelled`], so a part result is never merged.
 pub fn coord_find(
@@ -437,9 +446,12 @@ pub fn coord_find(
             let (one, two) = (std::slice::from_ref(&x.body), std::slice::from_ref(&y.body));
             let (lo, hi, gap, overlap) = match clash_deep(one, two, contact, 1).first() {
                 Some(h) => {
-                    // a thin body passes `clash_deep` by touching: the tolerance is asked of the overlap itself
-                    let shallow = |k: usize| r.tolerance > CONTACT && h.max[k] - h.min[k] <= r.tolerance;
-                    if (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under || shallow(k)) {
+                    // a thin body passes `clash_deep` by touching: the tolerance is asked of the overlap
+                    // itself, unless one body goes right through the other
+                    let shallow = r.tolerance > CONTACT
+                        && (0..3).any(|k| h.max[k] - h.min[k] <= r.tolerance)
+                        && !boxes[i].zip(boxes[j]).is_some_and(|(a, b)| goes_through(a, b) || goes_through(b, a));
+                    if shallow || (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
                         continue;
                     }
                     (h.min, h.max, 0.0, true)
