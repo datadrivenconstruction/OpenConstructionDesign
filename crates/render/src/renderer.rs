@@ -2831,12 +2831,19 @@ impl Renderer {
             pass.set_bind_group(2, &self.tex.bg, &[]);
         }
         work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
-        let lines = if self.soft_lines { &pipes.lines_soft } else { &pipes.lines };
+        // `lines_soft` writes no depth: the ground goes first, or it would paint over the lines
+        let soft = self.soft_lines && !xray;
+        if q != Quality::Off && soft {
+            pass.set_pipeline(&pipes.ground);
+            pass.draw(0..6, 0..1);
+        }
+        let lines = if soft { &pipes.lines_soft } else { &pipes.lines };
         pass.set_pipeline(if xray { &pipes.xray_lines } else { lines });
         // the drawing aids stay out of a picture
         work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
         self.points.draw(&mut pass, key.samples, key.format());
-        if q != Quality::Off {
+        // after the lines, which hide it by their depth
+        if q != Quality::Off && !soft {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }
