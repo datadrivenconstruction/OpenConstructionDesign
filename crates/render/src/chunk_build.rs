@@ -318,14 +318,14 @@ impl Workers {
 
     /// Whether one more task may go out. With threads the queue is short (the next frame decides
     /// the order). Without (the browser) a task runs inside `push`: the frame takes them for
-    /// one a frame, more while another as long as the last one still fits `budget`, and no more
+    /// two a frame, more while another as long as the last one still fits `budget`, and no more
     /// while built data waits for its upload.
     pub fn has_room(&self, jobs: usize, since: web_time::Instant, budget: web_time::Duration, waiting_upload: bool) -> bool {
         if self.alive > 0 {
             jobs < self.max_jobs()
         } else {
             let last = web_time::Duration::from_micros(self.shared.last_us.load(Ordering::Relaxed));
-            jobs == 0 || (!waiting_upload && since.elapsed() + last < budget)
+            jobs == 0 || (!waiting_upload && (jobs < 2 || since.elapsed() + last < budget))
         }
     }
 
@@ -547,11 +547,11 @@ mod tests {
         assert_eq!(inline_budget(Some((ms(2000), none))), INLINE_MAX);
         assert_eq!(inline_budget(Some((ms(60_000), none))), INLINE_FRAME, "back from a hidden tab");
         let (w, since) = (Workers::inline(), web_time::Instant::now() - ms(20));
-        assert!(w.has_room(0, since, INLINE_FRAME, false), "one piece a frame, always");
-        assert!(!w.has_room(1, since, INLINE_FRAME, false));
-        assert!(w.has_room(1, since, INLINE_MAX, false), "a slow view goes on");
+        assert!(w.has_room(1, since, INLINE_FRAME, false), "two pieces however long the first took");
+        assert!(!w.has_room(2, since, INLINE_FRAME, false));
+        assert!(w.has_room(2, since, INLINE_MAX, false), "a slow view goes on");
         w.shared.last_us.store(300_000, Ordering::Relaxed);
-        assert!(!w.has_room(1, since, INLINE_MAX, false), "the next piece would not fit");
+        assert!(!w.has_room(2, since, INLINE_MAX, false), "the next piece would not fit");
         w.shared.last_us.store(0, Ordering::Relaxed);
         assert!(!w.has_room(1, since, INLINE_MAX, true), "built data waits for its upload");
     }
