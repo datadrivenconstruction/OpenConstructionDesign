@@ -1,0 +1,8 @@
+size 1280x720
+scene tower
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+frames 20
+shot bars.png
