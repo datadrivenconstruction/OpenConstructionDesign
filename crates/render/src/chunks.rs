@@ -2755,6 +2755,11 @@ impl Chunks {
         n
     }
 
+    /// Some chunk holds a hovered or selected element.
+    pub(crate) fn has_hot(&self) -> bool {
+        !self.hot.is_empty()
+    }
+
     pub fn has_glass(&self) -> bool {
         self.visible
             .iter()

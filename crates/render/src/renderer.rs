@@ -128,6 +128,14 @@ pub const POST_LIVE: u32 = 8;
 /// Bloom levels of a moving frame; a still frame builds the whole chain.
 const LIVE_BLOOM_LEVELS: usize = 4;
 
+/// Whether the pre-pass draws the model. A draft has no edges, outlines or occlusion to read it,
+/// but the lines of a hovered or selected element are still tested against it (picking itself
+/// casts rays and needs no picture).
+#[cfg(feature = "gpu")]
+fn prepass_model(draft: bool, hot: bool) -> bool {
+    !draft || hot
+}
+
 /// `FrameUniforms::look` of a frame: outline width in pixels grows with the frame height (a 4K
 /// frame keeps the line weight of a 1080p one); fold edges only when the level pays for them.
 pub fn edge_look(height: u32, folds: bool) -> [f32; 4] {
@@ -2758,7 +2766,9 @@ impl Renderer {
             let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
-            work.prepass = self.chunks.draw_prepass(&mut pass);
+            if prepass_model(draft, self.chunks.has_hot()) {
+                work.prepass = self.chunks.draw_prepass(&mut pass);
+            }
             // ground in depth: occlusion at wall bases and a silhouette outline on it
             pass.set_pipeline(&self.prepass_ground);
             pass.draw(0..6, 0..1);
@@ -3054,4 +3064,14 @@ fn depth_pass<'a>(
         timestamp_writes: None,
         occlusion_query_set: None,
     })
+}
+
+#[cfg(all(test, feature = "gpu"))]
+mod draft_tests {
+    #[test]
+    fn a_draft_prepasses_the_model_only_for_a_marked_element() {
+        assert!(super::prepass_model(false, false), "a full frame is as before");
+        assert!(!super::prepass_model(true, false));
+        assert!(super::prepass_model(true, true), "hover and selection keep their lines");
+    }
 }
