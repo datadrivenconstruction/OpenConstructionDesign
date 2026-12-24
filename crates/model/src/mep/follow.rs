@@ -179,7 +179,9 @@ fn defer(t: Torn) {
 
 /// Runs `f` while runs `held` never follow a moved end: a locked storey keeps its runs in place
 /// and the moved run parts from them.
-pub fn with_held_runs<R>(held: Vec<i64>, f: impl FnOnce() -> R) -> R {
+pub fn with_held_runs<R>(mut held: Vec<i64>, f: impl FnOnce() -> R) -> R {
+    // sorted: a plan holds thousands of runs, and every follow asks about every run
+    held.sort();
     let prev = HELD.with(|h| h.replace(held));
     struct Restore(Vec<i64>);
     impl Drop for Restore {
@@ -218,7 +220,7 @@ pub(super) fn followed() {
 
 /// Run `id` stays as it is: its storey is locked.
 pub(super) fn is_held(id: i64) -> bool {
-    HELD.with(|h| h.borrow().contains(&id))
+    HELD.with(|h| h.borrow().binary_search(&id).is_ok())
 }
 
 /// The same place and turn: what moved the connectors is the type, a size or the definition.
