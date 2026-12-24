@@ -1882,6 +1882,7 @@ impl Renderer {
         let class = crate::perf::GpuClass::of(info.device_type);
         self.cpu = class == crate::perf::GpuClass::Cpu;
         self.accum_cap = self.cpu.then_some(crate::accum::ACCUM_FRAMES_CPU);
+        self.chunks.inst_edge_px = if self.cpu { crate::chunks::SOFT_INST_EDGE_PX } else { 0.0 };
         self.chunks.set_gpu_class(class);
         // GL takes flat values from the last vertex of a triangle, the others — from the first
         self.chunks

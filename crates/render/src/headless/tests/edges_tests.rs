@@ -184,3 +184,30 @@ fn frame_with_edges_costs_a_bounded_ratio() {
     eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
     assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
 }
+
+/// What a software adapter leaves out (edges of instanced elements a pixel or two wide) does not
+/// show: the same picture as with every line, from the whole model and from closer.
+#[test]
+fn edges_left_out_on_a_software_adapter_change_no_pixel() {
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return gpu_skipped("no picture") };
+    v.r.redraw_at_rest = true;
+    v.fx = Some(fx(true, true));
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let far = cam.distance;
+    for k in [1.0, 0.5, 0.2] {
+        cam.distance = far * k;
+        let mut frame = |px: f32| {
+            v.r.chunks.inst_edge_px = px;
+            for _ in 0..2 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            v.frame(std::slice::from_ref(&cam)).remove(0)
+        };
+        let (all, few) = (frame(0.0), frame(crate::chunks::SOFT_INST_EDGE_PX));
+        let n = changed(&all, &few);
+        eprintln!("software edges at {k} of the fit distance: {n} px differ");
+        assert_eq!(n, 0, "at {k} of the fit distance");
+    }
+}

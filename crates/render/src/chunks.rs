@@ -32,6 +32,16 @@ pub const CHUNK_TRIS: usize = 400_000;
 /// A chunk smaller than this many pixels is not drawn; edges — only on chunks larger than `EDGE_PX`.
 pub const LOD_PX: f32 = 1.5;
 pub const EDGE_PX: f32 = 24.0;
+/// A software adapter sets up every line it is given: instanced elements narrower than this on screen,
+/// whose outlines add nothing to the picture, get none there ([`Chunks::inst_edge_px`]).
+pub const SOFT_INST_EDGE_PX: f32 = 2.0;
+
+/// The largest axis scale of the placements (`rows` — [`inst_row`]).
+#[cfg(feature = "gpu")]
+fn widest_scale(rows: &[[f32; 16]]) -> f32 {
+    let len = |r: &[f32; 16], k: usize| Vec3::new(r[k], r[k + 1], r[k + 2]).length_squared();
+    rows.iter().fold(0.0f32, |s, r| s.max(len(r, 0)).max(len(r, 4)).max(len(r, 8))).sqrt()
+}
 
 /// Placement of a repeated body.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1300,6 +1310,8 @@ pub struct Chunks {
     residency: Residency,
     motion: Motion,
     pub cfg: PerfConfig,
+    /// Least screen size, px, of an instanced element that keeps its edges; 0 — every one does.
+    pub inst_edge_px: f32,
     generation: u64,
     epoch: u64,
     total_tris: u64,
@@ -1353,6 +1365,7 @@ impl Default for Chunks {
             residency: Residency::new(cfg.gpu_budget),
             motion: Motion::default(),
             cfg,
+            inst_edge_px: 0.0,
             generation: 0,
             epoch: 0,
             total_tris: 0,
@@ -2071,6 +2084,7 @@ impl Chunks {
         let k = if moving { cfg.moving_scale } else { 1.0 };
         let min_px = if lean { cfg.cull_px * k } else { 0.0 };
         let (mut culled, mut lod, mut occluded) = (0usize, 0usize, 0usize);
+        let edge_px = self.inst_edge_px;
         let mut cands: Vec<(f32, u32)> = vec![];
         let list = &self.list;
         let hot = &self.hot;
@@ -2269,10 +2283,16 @@ impl Chunks {
                                 self.residency.set_rank(p.keys[l], size);
                                 let prepass = !c.glass && l != p.box_level && pre < pre_limit;
                                 pre += u64::from(prepass);
+                                // `c.bounds` gives the nearest placement, so none wider is missed
+                                let edges = edges
+                                    && l == 0
+                                    && (is_hot
+                                        || edge_px <= 0.0
+                                        || perf::px_per_m_near(&vp, &c.bounds, eye, pxf) * p.diag * widest_scale(rows) >= edge_px);
                                 visible.push(Draw {
                                     chunk: i,
                                     level: p.gpu[l].clone(),
-                                    edges: edges && l == 0,
+                                    edges,
                                     prepass,
                                     dist,
                                 });
