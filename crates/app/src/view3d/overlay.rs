@@ -288,7 +288,11 @@ pub fn show(
     // navigation hint: until the first action in this view (an armed tool is one)
     v.nav.hint_used |= v.modelling;
     v.nav.hint_waits = false;
-    if !v.nav.hint_used && empty.is_none() {
+    // a pulled grip is where the eye is: the strip does not lie under it
+    if grip_held(&ctx) {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
+    }
+    if !v.nav.hint_used && empty.is_none() && !grip_held(&ctx) {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         v.nav.hint_used = acted;
@@ -360,6 +364,24 @@ pub fn show(
 
 /// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas
 /// corner (its bottom margin, frame margins and one control row), with a small gap.
+fn grip_id() -> egui::Id {
+    egui::Id::new("ddc.v3d.grip_held")
+}
+
+/// A grip or a dimension arrow is held this frame; the view's overlays are drawn before it is
+/// known, so they read it on the next one.
+pub(crate) fn note_grip(ctx: &egui::Context) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(grip_id(), pass));
+    // one more frame after the release brings the strip back
+    ctx.request_repaint();
+}
+
+fn grip_held(ctx: &egui::Context) -> bool {
+    let now = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<u64>(grip_id())).is_some_and(|p| p + 1 >= now)
+}
+
 pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
     canvas_bottom - (space::SM + 2.0 * space::XS + control + space::XS)
 }

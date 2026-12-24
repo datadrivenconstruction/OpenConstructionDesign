@@ -615,7 +615,12 @@ impl EditorApp {
             // the 3D view's own toolbar row at the top stays free
             bounds.min.y = (bounds.min.y + k::BUTTON + 2.0 * k::INSET).min(bounds.max.y);
         }
-        let sel = self.selection_screen();
+        let mut sel = self.selection_screen();
+        if self.view3d {
+            // the dimension labels and grips of the selection count as part of it
+            let dims = crate::keep_clear::of(&crate::keep_clear::marks(ctx), &[crate::keep_clear::Mark::Dim], area);
+            sel = sel.map(|s| dims.into_iter().fold(s, Rect::union));
+        }
         // the bar's height of the last pass: a two-row bar needs more room above the selection
         let h_key = bar_id.with("h");
         let h = ctx.data(|d| d.get_temp::<f32>(h_key)).unwrap_or(k::CTXBAR_H);

@@ -50,6 +50,8 @@ pub struct DimDrag {
     refused: Option<(String, f64, String)>,
     active: Option<Grab>,
     hits: Vec<Rect>,
+    /// Labels and grips of the last frame: what floating bars keep off.
+    covers: Vec<Rect>,
     /// Ends of the arrows not shown on a small body: the view leaves a press there alone.
     hidden: Vec<Rect>,
     /// On a small body: the pointer, or the focus, chose last.
@@ -133,6 +135,10 @@ impl DimDrag {
     /// Whether the keys belong to an arrow, not to the view behind it.
     pub fn takes_keys(&self) -> bool {
         self.active.is_some() || self.focused
+    }
+
+    pub fn covers(&self) -> &[Rect] {
+        &self.covers
     }
 
     /// The note to say elsewhere: over the view it would cover a grip or a label.
@@ -302,6 +308,7 @@ impl DimDrag {
         let out = self.commit();
         self.hits.clear();
         self.hidden.clear();
+        self.covers.clear();
         self.focused = false;
         let mut drawn: Vec<Drawn> = vec![];
         let body = [&self.shape, &self.base].into_iter().flatten().map(|s| screen_box(s, project)).fold(Rect::NOTHING, Rect::union);
@@ -377,7 +384,7 @@ impl DimDrag {
         let kept = self.refused.as_ref().map(|(name, v, why)| (name.clone(), format!("{}\n{why}", crate::tr("fe.drag.kept", &[("name", name), ("value", &length(*v))]))));
         let pulled = self.active.as_ref().and_then(|a| self.handles.get(a.index)).map(|h| h.param.clone());
         let note = kept.or_else(|| self.broken.clone().map(|why| (pulled.unwrap_or_default(), why)));
-        self.unplaced = paint_arrows(ui.ctx(), &painter, clip, body, drawn, note, font);
+        (self.unplaced, self.covers) = paint_arrows(ui.ctx(), &painter, clip, body, drawn, note, font);
         if self.active.as_ref().is_some_and(|a| a.released) {
             ui.ctx().request_repaint();
         }
@@ -420,14 +427,16 @@ struct Drawn {
 /// The arrows with an outline that shows on any body, then labels and the note where they cover
 /// no grip and not each other; the others fade while one is dragged. `note`: (parameter, text).
 /// Returns the note when no free room was left for it.
-fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: Rect, mut drawn: Vec<Drawn>, note: Option<(String, String)>, font: FontId) -> Option<String> {
+fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: Rect, mut drawn: Vec<Drawn>, note: Option<(String, String)>, font: FontId) -> (Option<String>, Vec<Rect>) {
     let th = ddc_ui::theme::of(ctx);
     let paper = th.c("canvas.paper");
     let dragging = drawn.iter().any(|d| d.active);
     drawn.sort_by_key(|d| !d.hot);
     let fade = |d: &Drawn, c: Color32| if dragging && !d.active { c.gamma_multiply(0.4) } else { c };
     let col = |d: &Drawn| fade(d, if d.hot { th.c("accent") } else { th.c("text.primary") });
-    let galleys: Vec<_> = drawn.iter().map(|d| painter.layout(d.label.clone(), font.clone(), col(d), 220.0)).collect();
+    // a label is read, not only seen: the others step back to the secondary colour, not to a tint
+    let ink = |d: &Drawn| if dragging && !d.active { th.c("text.secondary") } else { col(d) };
+    let galleys: Vec<_> = drawn.iter().map(|d| painter.layout(d.label.clone(), font.clone(), ink(d), 220.0)).collect();
     let at: Vec<_> = drawn.iter().zip(&galleys).map(|(d, g)| (d.b, d.b - d.a, g.size() + Vec2::splat(6.0))).collect();
     let lines: Vec<[Pos2; 2]> = drawn.iter().map(|d| [d.a, d.b]).collect();
     let grips: Vec<Rect> = drawn.iter().map(|d| Rect::from_center_size(d.b, Vec2::splat(if d.hot { 2.0 * TOUCH * 0.6 } else { 14.0 }))).collect();
@@ -474,13 +483,13 @@ fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: 
     }
     for ((d, galley), r) in drawn.iter().zip(galleys).zip(&places) {
         let Some(r) = *r else { continue };
-        painter.rect_filled(r, 3.0, fade(d, paper));
-        painter.galley(r.min + Vec2::splat(3.0), galley, col(d));
+        painter.rect_filled(r, 3.0, paper);
+        painter.galley(r.min + Vec2::splat(3.0), galley, ink(d));
     }
     if let Some((galley, at)) = note {
         text_plate(painter, at, galley, th.c("error"), paper);
     }
-    unplaced
+    (unplaced, places.into_iter().flatten().chain(grips).collect())
 }
 
 fn text_plate(p: &egui::Painter, at: Pos2, galley: Arc<egui::Galley>, col: Color32, back: Color32) {
@@ -498,7 +507,7 @@ fn arrow(p: &egui::Painter, a: Pos2, b: Pos2, st: Stroke) {
     }
 }
 
-const SMALL_DEMO: &str = "family Box\ncategory furniture\nparam Width length instance 200mm\nparam Height length instance 200mm\nextrude Body rect(-Width/2, 0mm, Width/2, 150mm) z(0mm, Height)\n";
+const SMALL_DEMO: &str = "family Box\ncategory furniture\nparam Width length instance 200mm\nparam Height length instance 200mm\nextrude Body rect(-Width/2, 0mm, Width/2, 150mm) z(0mm, Height)\ntype \"200\" Width=200mm\n";
 
 const PLAIN: &str = "family Plain\ncategory furniture\nextrude Body rect(-300mm, 0mm, 300mm, 400mm) z(100mm, 800mm)\nextrude Leg rect(-300mm, 0mm, -250mm, 50mm) z(0mm, 100mm)\n";
 
@@ -547,3 +556,7 @@ pub fn demo(app: &mut crate::shell::EditorApp, arg: &str) -> Result<(), String> 
 #[cfg(test)]
 #[path = "dim_drag_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "dim_drag_look_tests.rs"]
+mod look_tests;

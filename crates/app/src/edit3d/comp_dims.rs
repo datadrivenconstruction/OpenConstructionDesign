@@ -106,6 +106,12 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
             }
         }
     }
+    // the arrows are not drawn while the scope is asked: nothing of them to keep off then
+    if c.pending.is_none() {
+        for r in c.dims.covers() {
+            crate::keep_clear::note(ui.ctx(), crate::keep_clear::Mark::Dim, *r);
+        }
+    }
     let why = c.dims.unplaced().map(|w| w.replace('\n', ": "));
     say(c, ed, why);
     ask(ui.ctx(), c, ed);

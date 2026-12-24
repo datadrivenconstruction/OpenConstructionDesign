@@ -271,12 +271,19 @@ fn select_param(s: &mut Session, f: &Family, p: &ddc_geom::component::Param) {
         .unwrap_or_default();
 }
 
+/// A fixed column at least `min` wide that also holds its header whole, sort arrow included.
+fn head_w(ui: &egui::Ui, th: &Theme, title: &str, min: f32) -> f32 {
+    let font = th.font(ddc_ui::theme::Role::TableHeader);
+    let text = ui.fonts(|f| f.layout_no_wrap(title.to_owned(), font, egui::Color32::WHITE).size().x);
+    min.max((text + 2.0 * th.d().pad_x + space::LG).ceil())
+}
+
 fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family) {
     let titles = ["fe.col.name", "fe.col.kind", "fe.col.scope", "fe.col.value"].map(|h| cat.t(h));
     let cols = [
         text_col(&titles[0]),
-        text_col(&titles[1]).fixed(110.0),
-        text_col(&titles[2]).fixed(90.0),
+        text_col(&titles[1]).fixed(head_w(ui, th, &titles[1], 110.0)),
+        text_col(&titles[2]).fixed(head_w(ui, th, &titles[2], 90.0)),
         text_col(&titles[3]).fixed(150.0),
     ];
     let kinds: Vec<String> = f.params.iter().map(|p| kind_text(cat, p.kind)).collect();
@@ -2306,5 +2313,24 @@ mod tests {
         assert!(block.contains("AXES.iter()") && block.contains("fe.apply"), "{block}");
         assert!(!block.contains("hint(ui"), "the help is a hover, not a line");
         assert!(src.contains("on_hover_text(&help)"));
+    }
+}
+
+#[cfg(test)]
+mod head_tests {
+    #[test]
+    fn the_parameter_table_headers_are_whole() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let th = ddc_ui::Theme::new(ddc_ui::theme::Mode::Light, ddc_ui::theme::Density::Compact);
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::De);
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let scope = super::head_w(ui, &th, &cat.t("fe.col.scope"), 90.0);
+                let kind = super::head_w(ui, &th, &cat.t("fe.col.kind"), 110.0);
+                assert!(scope > 90.0, "the word does not fit the least width: {scope}");
+                // the name column of the narrowest editor keeps room
+                assert!(470.0 - kind - scope - 150.0 >= 80.0, "{kind} {scope}");
+            });
+        });
     }
 }

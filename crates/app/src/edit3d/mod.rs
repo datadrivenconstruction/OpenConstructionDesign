@@ -604,6 +604,9 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     let one = one.filter(|_| !ed.joint_view.changed());
     comp_dims::show(ui, &mut e.comp_dims, view, ed, one, rect);
     joint_view::show(ui, view, scene, ed, rect, e.tool == Tool::Select);
+    if e.drag.is_some() || e.comp_dims.dims.dragging() {
+        crate::view3d::overlay::note_grip(ui.ctx());
+    }
     view.e3 = e;
     // map data shown in 3D names its sources there too, as its licence asks
     let v = ui.visuals();

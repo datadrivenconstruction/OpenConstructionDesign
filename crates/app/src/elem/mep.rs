@@ -370,12 +370,7 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     let note = crate::edit3d::comp_dims::note(ui.ctx(), id);
     if let Ok(q) = ed.model.component_quantities(id) {
         // a size being dragged: the stored number is the old one
-        let volume = match note.and_then(|n| n.changing) {
-            Some(Some(v)) => format!("{} ({})", crate::unit_text::vol_ui(v), tr("fe.drag.preview", &[])),
-            Some(None) => tr("fe.drag.changing", &[]),
-            None => crate::unit_text::vol_ui(q.volume),
-        };
-        ui_kit::kv_num(ui, &tr("props.volume", &[]), volume);
+        volume_row(ui, note.and_then(|n| n.changing), q.volume);
     }
     if note.is_some_and(|n| n.no_arrows) {
         egui::CollapsingHeader::new(tr("fe.adjust.short", &[])).id_salt("comp_dims_why").show(ui, |ui| {
@@ -385,8 +380,50 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     true
 }
 
+/// The volume of one instance. "Preview" goes with the label: a long value cell would widen
+/// the panel and push digits out of sight.
+fn volume_row(ui: &mut egui::Ui, changing: Option<Option<f64>>, stored: f64) {
+    let name = tr("props.volume", &[]);
+    ui_kit::props(ui, "comp.volume", |ui| match changing {
+        Some(Some(v)) => ui_kit::kv_num(ui, &format!("{name} ({})", tr("fe.drag.preview", &[])), crate::unit_text::vol_ui(v)),
+        Some(None) => ui_kit::kv(ui, &name, tr("fe.drag.changing", &[])),
+        None => ui_kit::kv_num(ui, &name, crate::unit_text::vol_ui(stored)),
+    });
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_previewed_volume_keeps_every_digit_inside_a_narrow_panel() {
+        for width in [227.0_f32, 300.0] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            let mut used = 0.0;
+            let mut texts = vec![];
+            for _ in 0..3 {
+                let out = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::Area::new(egui::Id::new("vol")).fixed_pos(egui::Pos2::ZERO).show(ctx, |ui| {
+                        ui.set_max_width(width);
+                        super::volume_row(ui, Some(Some(0.253)), 0.169);
+                        used = ui.min_rect().width();
+                    });
+                });
+                texts = out
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.visual_bounding_rect())),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            assert!(used <= width + 0.5, "{width}: the row takes {used}");
+            let at = |w: &str| texts.iter().find(|t| t.0 == w).unwrap_or_else(|| panic!("{width}: no {w:?} in {texts:?}")).1;
+            let (number, unit) = (at("0.253"), at("m\u{b3}"));
+            assert!(number.left() >= 0.0 && unit.right() <= width + 0.5, "{width}: {number:?} {unit:?}");
+            assert!((number.center().y - unit.center().y).abs() < 4.0, "{width}: {number:?} {unit:?}");
+        }
+    }
+
     use super::*;
     use crate::editor::OpFn;
     use crate::geom_props::tests::fixture;
