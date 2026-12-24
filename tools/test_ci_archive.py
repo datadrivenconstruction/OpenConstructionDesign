@@ -202,6 +202,39 @@ class Timing(unittest.TestCase):
             self.assertGreater(units[key]["tests"], 0, key)
 
 
+class Cut(unittest.TestCase):
+    """The lib of a crate in ci_shard.CUT runs in parts, each in a shard of its own."""
+
+    def test_the_parts_have_their_own_shards_and_run_every_test_once(self):
+        pk = lambda n: {"name": n, "version": "1.0.0", "manifest_path": f"/x/{n}/Cargo.toml", "targets": []}
+        exes = {"ddc-render": [{"kind": "lib", "name": "ddc_render", "path": "render"},
+                               {"kind": "test", "name": "later", "path": "later"}],
+                "ddc-io": [{"kind": "lib", "name": "ddc_io", "path": "io"}],
+                "ddc-ui": [{"kind": "lib", "name": "ddc_ui", "path": "ui"}]}
+        man = {c: {"pkg": pk(c), "exes": e, "bins": {}} for c, e in exes.items()}
+        names = [f"headless::tests::t{i}" for i in range(60)] + [f"city::tests::t{i}" for i in range(9)] + ["a::b", "a::b_more"]
+        n, p = a.GROUPS["libs"][2], ci_shard.CUT["ddc-render"]
+        runs = {}
+        for k in range(1, n + 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                plan = a.shard_of(man, k, n, "fast")
+            if k > n - p:
+                self.assertEqual([c for c, _ in plan], ["ddc-render"], k)
+            for c, units in plan:
+                for exe, args in a.calls(man[c], units, c, "fast", lambda entry, e: names):
+                    runs.setdefault(exe["path"], []).append(libtest(names, args))
+        self.assertEqual(set(runs), {"render", "later", "io", "ui"})
+        want = libtest(names, a.ci_tiers.skips("ddc-render", "fast"))
+        self.assertEqual(len(runs["render"]), p)
+        self.assertEqual(sorted(x for s in runs["render"] for x in s), sorted(want))
+        self.assertEqual(len(runs["later"]), 1)
+
+    def test_the_matrix_names_the_jobs_of_the_cut_crate(self):
+        _, tests = a.matrix(False)
+        libs = [(t["crate"], t["shard"]) for t in tests if t["group"] == "libs"]
+        self.assertEqual(libs, [("libs", "1/4"), ("libs", "2/4"), ("ddc-render", "3/4"), ("ddc-render", "4/4")])
+
+
 class Matrix(unittest.TestCase):
     OLD = {"ddc-bridge-proto", "ddc-model", "ddc-geom", "ddc-solver", "ddc-io", "ddc-render", "ddc-ui", "ddc-ai",
            "ddc-ops", "ddc-fem", "ddc-calc", "ddc-cli", "ddc-script", "ddc-link", "bigfile-bench", "ddc-app"}
