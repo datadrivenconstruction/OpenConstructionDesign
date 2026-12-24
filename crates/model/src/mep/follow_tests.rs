@@ -632,3 +632,23 @@ fn kept_ends_see_a_run_drawn_by_hand_in_the_same_step() {
         .unwrap()
     });
 }
+
+#[test]
+fn a_move_with_nothing_to_pull_keeps_what_the_plan_has_read() {
+    let (mut m, _, _, comp, _) = diffuser_on_main();
+    let mut free = m.component(comp).unwrap();
+    free.at.0 = 6.0;
+    let other = m.add_component(&free).unwrap();
+    let epoch = |m: &Model| m.tracker.lock().unwrap().runs_after(0, 0).0;
+    with_deferred_follow(|| {
+        apply(&mut m, |m| {
+            let before = epoch(m);
+            let mut s = m.component(other)?;
+            s.at.0 += 0.25;
+            m.mep_update_device(other, &s)?;
+            assert_eq!(epoch(m), before, "a step of one operation rolls nothing back");
+            Ok(())
+        })
+        .unwrap()
+    });
+}

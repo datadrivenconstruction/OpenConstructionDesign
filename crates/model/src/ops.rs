@@ -967,6 +967,8 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
         })?
         .collect::<Result<_, _>>()?;
     if rows.len() < 2 {
+        // dropping the scope would roll it back, and a plan would forget all it has read
+        tx.commit()?;
         return Ok(());
     }
     let sealed = crate::regen::is_sealed(&tx)?;
