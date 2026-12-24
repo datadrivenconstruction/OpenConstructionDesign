@@ -206,7 +206,8 @@ struct Published {
 }
 
 struct Cached {
-    rev: u64,
+    /// Editor and its revision.
+    rev: (u64, u64),
     /// Component looks known when the layers were collected.
     parts: usize,
     /// Keys of the slots: a slot edit does not bump the revision of the cache key alone.
@@ -650,7 +651,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     let hit = CACHE.with(|c| {
         c.borrow()
             .as_ref()
-            .filter(|c| c.rev == ed.revision && c.parts == parts && c.keys == keys)
+            .filter(|c| c.rev == (ed.uid, ed.revision) && c.parts == parts && c.keys == keys)
             .map(|c| (c.layers.clone(), c.srcs.clone(), c.all_keys.clone()))
     });
     if let Some((l, srcs, all)) = hit {
@@ -799,7 +800,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     publish(ed, &srcs, &all);
     CACHE.with(|c| {
         *c.borrow_mut() = Some(Cached {
-            rev: ed.revision,
+            rev: (ed.uid, ed.revision),
             parts,
             keys,
             layers: out.clone(),

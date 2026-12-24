@@ -535,8 +535,12 @@ mod tests {
         assert_eq!(ids(&first.scene), ids(&second.scene));
         assert_eq!(first.scene.triangle_count(), second.scene.triangle_count());
         assert_eq!(first.targets, second.targets);
+        // a change composes again
+        b.elevation += 3.0;
+        assert!(!first_scene_in(Some(views.clone()), &mut b, &mut Default::default()).cached);
         // nothing was composed, yet the textures and set colours reach the renderer; the thread
         // is new so that the first opening's publication cannot stand in
+        drop(b); // the project file is locked while open
         let published = std::thread::scope(|s| {
             let again = s.spawn(|| {
                 let mut c = open();
@@ -546,9 +550,6 @@ mod tests {
             again.join().unwrap()
         });
         assert!(published > 0, "no layers were published");
-        // a change composes again
-        b.elevation += 3.0;
-        assert!(!first_scene_in(Some(views), &mut b, &mut Default::default()).cached);
     }
 
     #[test]
