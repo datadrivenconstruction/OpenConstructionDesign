@@ -82,6 +82,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done. Planning a set is faster.
 - Sheets of a drawing set now follow edits made on other storeys.
 - The project keeps its display units, metric or feet and inches, and the editor, sheets, DWG and the command line follow them. A US sheet standard with ANSI and ARCH papers is in the sheet dialogs.
+- **Angles given in radians are applied as given.** An angle given in radians by a script, a connected agent or the assistant could be applied 57.3 times too large, or was refused, as with roof slopes in scripts. Elements already placed this way are not changed, so please check their rotation. Family parameters in feet or inches whose default names no unit now keep their size too.
 - **Number fields read numbers the way the interface language writes them.** In German, Italian, Spanish, Dutch and other languages that write 1.234,5, a typed 1.200 mm could be stored as 1.2 mm and 1,125 as 1125; it is now 1200 and 1.125. Values saved earlier are not altered, so please check sizes typed this way. The command line, expressions, family values, filters and imported workbooks read numbers as before: there 1.200 still means 1.2.
 - XLSX export can be limited to roofs, stairs and grids as well.
 - Files that already exist are kept when the assistant delivers documents: the new file gets a free name, unless you tick Replace.
