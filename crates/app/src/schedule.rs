@@ -459,16 +459,28 @@ pub fn scoped_key(cat: Cat, base: &str, scope: &Scope) -> String {
     if !cat.of_level() {
         return base.to_string();
     }
-    match scope {
-        Scope::Building => format!("{base}{SCOPE_MARK}all"),
-        Scope::Levels(ids) => {
-            let ids: Vec<String> = ids.iter().map(i64::to_string).collect();
-            format!("{base}{SCOPE_MARK}{}", ids.join("+"))
-        }
+    format!("{base}{SCOPE_MARK}{}", scope.suffix())
+}
+
+/// What a placed key names: without its part of the rows, its total line and its levels.
+pub fn bare_key(key: &str) -> &str {
+    let key = key.split('@').next().unwrap_or(key);
+    let key = key.strip_suffix(ddc_io::sheets::TOTAL_KEY).unwrap_or(key);
+    match split_scope(key) {
+        (base, Some(_)) => base,
+        _ => key,
     }
 }
 
 impl Scope {
+    /// What follows the mark in a placed key.
+    pub(crate) fn suffix(&self) -> String {
+        match self {
+            Scope::Building => "all".into(),
+            Scope::Levels(ids) => ids.iter().map(i64::to_string).collect::<Vec<_>>().join("+"),
+        }
+    }
+
     /// What a schedule placed without a scope lists: rooms, doors and windows the whole
     /// building, the other categories the level the editor stands on.
     pub fn unsaid(ed: &Editor, cat: Cat) -> Scope {
@@ -534,8 +546,9 @@ pub fn build_scope(ed: &Editor, cat: Cat, lang: Lang, scope: &Scope) -> Table {
     let mut all: Option<Table> = None;
     let mut seen = std::collections::HashSet::new();
     let mut levels = std::collections::HashMap::new();
+    let every = matches!(cat, Cat::Walls | Cat::Doors | Cat::Windows).then(|| ed.openings_all().unwrap_or_default());
     for level in scope.levels(ed) {
-        let t = build_level(ed, cat, lang, level);
+        let t = build_level_with(ed, cat, lang, level, every.as_deref());
         let fresh: Vec<bool> = t.rows.iter().map(|r| seen.insert((r.id, r.sub))).collect();
         for (r, _) in t.rows.iter().zip(&fresh).filter(|(_, f)| **f) {
             levels.entry(r.id).or_insert(level);
@@ -577,6 +590,10 @@ fn count_on(ed: &Editor, cat: Cat, level: i64) -> usize {
 pub fn count_scope(ed: &Editor, cat: Cat, scope: &Scope) -> usize {
     if !cat.of_level() {
         return count(ed, cat);
+    }
+    // a zone over two levels is one row, as in the table
+    if cat == Cat::Zones {
+        return build_scope(ed, cat, Lang::En, scope).rows.len();
     }
     scope.levels(ed).into_iter().map(|l| count_on(ed, cat, l)).sum()
 }
@@ -685,15 +702,25 @@ pub fn build_pair(ed: &Editor, cat: Cat, scope: &Scope) -> (Table, Table) {
 }
 
 pub(crate) fn build_level(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> Table {
+    build_level_with(ed, cat, lang, level, None)
+}
+
+/// [`build_level`] with every opening of the model already read, for a walk over many levels.
+fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option<&[crate::opening_tool::Placed]>) -> Table {
     // the editor keeps the elements of its own level loaded; another level is read for the table
     let here = level == ed.level;
-    let far_walls = (!here && matches!(cat, Cat::Walls)).then(|| ed.walls_on(level).unwrap_or_default());
+    let far_walls = (!here && matches!(cat, Cat::Walls | Cat::Doors | Cat::Windows)).then(|| ed.walls_on(level).unwrap_or_default());
     let walls = far_walls.as_deref().unwrap_or(&ed.walls);
-    let far_openings = (!here && matches!(cat, Cat::Walls | Cat::Doors | Cat::Windows)).then(|| {
-        let on: std::collections::HashSet<i64> = ed.walls_on(level).unwrap_or_default().iter().map(|w| w.id).collect();
-        let mut all = ed.openings_all().unwrap_or_default();
-        all.retain(|o| on.contains(&o.wall));
-        all
+    let far_openings = far_walls.as_ref().map(|far| {
+        let on: std::collections::HashSet<i64> = far.iter().map(|w| w.id).collect();
+        match every {
+            Some(all) => all.iter().filter(|o| on.contains(&o.wall)).cloned().collect(),
+            None => {
+                let mut all = ed.openings_all().unwrap_or_default();
+                all.retain(|o| on.contains(&o.wall));
+                all
+            }
+        }
     });
     let openings = far_openings.as_deref().unwrap_or(&ed.openings);
     let other = (!here && matches!(cat, Cat::Curtains | Cat::Panels | Cat::Slabs)).then(|| crate::editor::cw::load(&ed.model, level));
@@ -1711,7 +1738,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
         let (here, selected) = (ed.level, ed.selection.clone());
         ed.set_level(level);
         if ed.level == level {
-            let near = Table { cat: tb.cat, cols: vec![c.clone()], rows: vec![r.clone()], row_phase: vec![], levels: Default::default(), scope: Default::default(), phases: tb.phases.clone(), levels: Default::default(), scope: String::new() };
+            let near = Table { cat: tb.cat, cols: vec![c.clone()], rows: vec![r.clone()], row_phase: vec![], phases: tb.phases.clone(), levels: Default::default(), scope: String::new() };
             apply_edit(ed, &near, 0, 0, text);
             ed.set_level(here);
             ed.selection = selected;

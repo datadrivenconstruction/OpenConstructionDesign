@@ -26,7 +26,7 @@ pub fn key(d: &MultiDef) -> String {
 
 /// The view a sheet key names among `defs`.
 pub fn find_key<'a>(defs: &'a [MultiDef], key: &str) -> Option<&'a MultiDef> {
-    let rest = key.split('@').next()?.strip_prefix(PREFIX)?;
+    let rest = crate::schedule::bare_key(key).strip_prefix(PREFIX)?;
     if let Some(name) = rest.strip_prefix("n:") {
         return defs.iter().find(|d| d.name == name);
     }
@@ -166,7 +166,7 @@ pub fn remove(ed: &mut Editor, key: &str) -> Result<String, String> {
         m.set_schedule_defs(&text)?;
         for (sheet, _) in m.sheets()? {
             for (pid, p) in m.schedule_places(sheet)? {
-                if p.schedule.split('@').next() == Some(k.as_str()) {
+                if crate::schedule::bare_key(&p.schedule) == k {
                     m.delete_schedule_place(pid)?;
                 }
             }
@@ -182,14 +182,17 @@ pub fn remove(ed: &mut Editor, key: &str) -> Result<String, String> {
 pub fn place_key(ed: &Editor, key: &str) -> Option<(String, Option<String>)> {
     let mut defs = list(ed);
     let d = find_key(&defs, key)?.clone();
+    // the placement keeps the levels the view lists now
+    let levels = d.scope().suffix();
+    let mark = crate::schedule::SCOPE_MARK;
     if d.id != 0 {
-        return Some((self::key(&d), None));
+        return Some((format!("{}{mark}{levels}", self::key(&d)), None));
     }
     let id = next_id(&defs);
     if let Some(x) = defs.iter_mut().find(|x| **x == d) {
         x.id = id;
     }
-    Some((format!("{PREFIX}{id}"), Some(multi::defs_to_text(&defs))))
+    Some((format!("{PREFIX}{id}{mark}{levels}"), Some(multi::defs_to_text(&defs))))
 }
 
 /// Name of the view a sheet key names; `None` when it was deleted.
@@ -208,13 +211,14 @@ pub fn sheet_table(ed: &Editor, key: &str, lang: Lang) -> Option<ddc_io::sheets:
         _ => (key, None),
     };
     let def = find_key(&defs, key)?;
-    let scope = scope.unwrap_or_else(|| def.scope());
-    Some(laid_table(ed, def, &scope, lang))
+    // placed before there was a scope: each category shows the levels it showed then
+    let scope = scope.or_else(|| (!def.levels.is_empty()).then(|| def.scope()));
+    Some(laid_table(ed, def, scope.as_ref(), lang))
 }
 
-pub fn laid_table(ed: &Editor, def: &MultiDef, scope: &crate::schedule::Scope, lang: Lang) -> ddc_io::sheets::Table {
+pub fn laid_table(ed: &Editor, def: &MultiDef, scope: Option<&crate::schedule::Scope>, lang: Lang) -> ddc_io::sheets::Table {
     let u = ed.tool.units;
-    let m = multi::build_scoped(ed, def, lang, scope);
+    let m = multi::build_def(ed, def, lang, scope);
     let laid = multi::lay(&m, u);
     // one category: its name is the title, a category column would repeat it on every row
     let single = def.cats.len() == 1 && !def.columns.iter().any(|c| *c == ColSpec::Param("cat".into()));
@@ -241,7 +245,7 @@ pub fn laid_table(ed: &Editor, def: &MultiDef, scope: &crate::schedule::Scope, l
         rows.push(line);
     }
     ddc_io::sheets::Table {
-        title: format!("{} ({})", def.name, scope.words(ed, lang)),
+        title: format!("{} ({})", def.name, multi::scope_words(ed, &def.cats, scope, lang)),
         header: cols.iter().map(|&j| header_in(&m.table.cols[j], u, lang)).collect(),
         rows,
         swatches: vec![],

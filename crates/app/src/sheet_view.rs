@@ -2377,24 +2377,25 @@ fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
         (b, Some(s)) => (b, Some(s)),
         _ => (head, None),
     };
-    let scope = match Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) {
-        Some(c) => scope.unwrap_or_else(|| Scope::unsaid(ed, c)),
+    let lang = crate::flag_lang(ru);
+    let (scope, words) = match Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) {
+        Some(c) => {
+            let s = scope.unwrap_or_else(|| Scope::unsaid(ed, c));
+            let words = s.words(ed, lang);
+            (s, words)
+        }
         None => {
             let defs = schedule::views::list(ed);
             let Some(def) = schedule::views::find_key(&defs, base) else { return };
-            scope.unwrap_or_else(|| def.scope())
+            let kept = scope.or_else(|| (!def.levels.is_empty()).then(|| def.scope()));
+            let words = schedule::multi::scope_words(ed, &def.cats, kept.as_ref(), lang);
+            (kept.unwrap_or_else(|| def.cats.first().map_or(Scope::Building, |&c| Scope::unsaid(ed, c))), words)
         }
     };
-    let lang = crate::flag_lang(ru);
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
-    let words = scope.words(ed, lang);
     ui.label(msg(ru, "shv.scope", &[]));
     let Some(s) = schedule::ui::toolbar::scope_menu(ui, lang, words.clone(), &words, &levels, &scope) else { return };
-    let ids = match &s {
-        Scope::Building => "all".to_string(),
-        Scope::Levels(v) => v.iter().map(i64::to_string).collect::<Vec<_>>().join("+"),
-    };
-    let key = format!("{base}{}{ids}{tail}", schedule::SCOPE_MARK);
+    let key = format!("{base}{}{}{tail}", schedule::SCOPE_MARK, s.suffix());
     if let Err(e) = op_in(ed, ru, move |m| m.set_schedule_place_key(pid, &key)) {
         ed.say(Severity::Error, e);
     }

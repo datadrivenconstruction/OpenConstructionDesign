@@ -92,7 +92,8 @@ fn a_view_on_a_sheet_draws_its_columns_filter_sort_and_total() {
     let lw = long_walls(&e);
     let d = create(&mut e, lw).unwrap();
     let t = sheet_view::schedule_table(&e, &key(&d)).expect("a view key is a sheet table");
-    assert_eq!(t.title, "Long walls (whole building)");
+    // a key without a scope is one placed before: the levels it showed then
+    assert_eq!(t.title, format!("Long walls ({})", e.level_name()));
     assert_eq!(t.header.len(), 3, "no category column on a one-category view: {:?}", t.header);
     assert_eq!(t.rows.len(), 3, "two walls and the total: {:?}", t.rows);
     let len = |r: &Vec<String>| r[2].replace(|c: char| !c.is_ascii_digit(), "");
@@ -110,7 +111,7 @@ fn a_view_placed_on_a_sheet_and_deleted_takes_its_placements_in_one_step() {
     let s = sheet(&mut e);
     sheet_view::place(&mut e, s, &Payload::Schedule(key(&d)), (100.0, 100.0), 0.0).unwrap();
     sheet_view::place(&mut e, s, &Payload::Schedule("walls".into()), (200.0, 100.0), 0.0).unwrap();
-    assert_eq!(places(&e, s), vec!["sched:1", "walls"]);
+    assert_eq!(places(&e, s), vec!["sched:1~all", "walls"]);
     let u0 = e.undo_len();
     assert_eq!(remove(&mut e, "sched:1").unwrap(), "Long walls");
     assert_eq!(e.undo_len(), u0 + 1, "the view and its placement go in one step");
@@ -118,7 +119,7 @@ fn a_view_placed_on_a_sheet_and_deleted_takes_its_placements_in_one_step() {
     assert_eq!(places(&e, s), vec!["walls"], "the category schedule stays");
     e.undo();
     assert_eq!(list(&e).len(), 1);
-    assert_eq!(places(&e, s), vec!["sched:1", "walls"]);
+    assert_eq!(places(&e, s), vec!["sched:1~all", "walls"]);
     assert!(remove(&mut e, "sched:7").is_err(), "an unknown view is refused");
 }
 
@@ -135,8 +136,8 @@ fn a_view_stored_without_a_number_gets_one_when_placed() {
     sheet_view::place(&mut e, s, &Payload::Schedule(k), (100.0, 100.0), 0.0).unwrap();
     assert_eq!(e.undo_len(), u0 + 1, "number and placement in one step");
     assert_eq!(list(&e)[0].id, 1);
-    assert_eq!(places(&e, s), vec!["sched:1"]);
-    assert_eq!(sheet_view::item_title(&e, "sched:1", false), "Old");
+    assert_eq!(places(&e, s), vec!["sched:1~all"]);
+    assert_eq!(sheet_view::item_title(&e, "sched:1~all", false), "Old");
 }
 
 #[test]
@@ -315,8 +316,28 @@ fn the_window_its_files_and_a_view_follow_the_scope_of_a_three_level_house() {
     let def = MultiDef { name: "All walls".into(), cats: vec![Cat::Walls], columns: vec![crate::schedule::multi::ColSpec::Param("len".into())], ..Default::default() };
     let d = create(&mut e, def).unwrap();
     let sheet_of = |e: &Editor, key: &str| sheet_view::schedule_table(e, key).unwrap();
-    let all = sheet_of(&e, &key(&d));
+    // placed before there was a scope: walls of the level on screen, as they showed
+    let old = sheet_of(&e, &key(&d));
+    assert_eq!((old.title.as_str(), old.rows.len()), ("All walls (First)", 2));
+    // a placement made now keeps the whole building
+    let s = sheet(&mut e);
+    sheet_view::place(&mut e, s, &Payload::Schedule(key(&d)), (100.0, 100.0), 0.0).unwrap();
+    let placed = places(&e, s);
+    assert_eq!(placed, vec![format!("{}~all", key(&d))]);
+    let all = sheet_of(&e, &placed[0]);
     assert_eq!((all.title.as_str(), all.rows.len()), ("All walls (whole building)", 6));
     let one = sheet_of(&e, &format!("{}~{second}", key(&d)));
     assert_eq!((one.title.as_str(), one.rows.len()), ("All walls (Second)", 3));
+}
+
+#[test]
+fn a_view_keeps_the_levels_it_names() {
+    let mut e = room();
+    let mut d = long_walls(&e);
+    d.levels = vec![e.level];
+    let d = create(&mut e, d).unwrap();
+    assert_eq!(find(&e, &key(&d)).map(|x| x.levels), Some(vec![e.level]));
+    let s = sheet(&mut e);
+    sheet_view::place(&mut e, s, &Payload::Schedule(key(&d)), (100.0, 100.0), 0.0).unwrap();
+    assert_eq!(places(&e, s), vec![format!("{}~{}", key(&d), e.level)]);
 }
