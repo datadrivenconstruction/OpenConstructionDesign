@@ -3210,3 +3210,20 @@ mod tests {
         assert_ne!(v["note"], json!(crate::ai::session::AWAITING_APPLY));
     }
 }
+
+#[cfg(test)]
+mod described_fields_tests {
+    /// What `describe_category` lists for creating is what `create_elements` takes.
+    #[test]
+    fn every_described_create_field_is_accepted() {
+        let cats = ["wall", "door", "window", "floor", "room", "column", "beam", "comp", "ceiling", "roof", "stair", "mep", "curtain"];
+        for cat in cats {
+            let described = super::super::tools_read::category_fields(cat).unwrap();
+            for line in described["create"].as_array().unwrap() {
+                let name = line.as_str().unwrap().split([' ', ':', ',']).next().unwrap();
+                let item = serde_json::json!({ name: 1 });
+                assert!(super::refuse_unknown_fields(cat, &item).is_ok(), "{cat}: {name}");
+            }
+        }
+    }
+}
