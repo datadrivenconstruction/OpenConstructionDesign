@@ -849,6 +849,37 @@ mod tests {
         std::fs::write(dir.join(format!("{name}.png")), png).unwrap();
     }
 
+    /// A red layer 0.3 mm proud of a 60 m wall, seen close: the wall never breaks through it.
+    #[test]
+    fn a_thin_layer_on_a_long_wall_stays_in_front() {
+        let at = |x: f32, z: f32, proud: f32| [x, x * 0.0117 - proud, z];
+        let mut wall = SceneMesh { element: 1, tag: crate::scene::tag_rgb([150, 150, 150], false), ..Default::default() };
+        // vertices every 25 cm: rounding them to any coarser grid moves some past the layer
+        for k in 0..=240 {
+            let x = k as f32 * 0.25 - 30.0;
+            wall.positions.extend([at(x, 0.0, 0.0), at(x, 3.0, 0.0)]);
+        }
+        for k in 0..240u32 {
+            let a = k * 2;
+            wall.triangles.extend([[a, a + 2, a + 3], [a, a + 3, a + 1]]);
+        }
+        let layer = quad_mesh(2, crate::scene::tag_rgb([200, 20, 20], false), [at(-5.0, 0.0, 0.0003), at(5.0, 0.0, 0.0003), at(5.0, 3.0, 0.0003), at(-5.0, 3.0, 0.0003)]);
+        let s = Scene::new(vec![wall, layer]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 4.0, scene_radius: 31.0, ..Default::default() };
+        let size = (640, 480);
+        let mut v = match Views::new(&s, 1, size) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        review_png("thin_layer_60m", size, &px);
+        let grey = (160..320)
+            .flat_map(|y| (40..600).map(move |x| (y * 640 + x) * 4))
+            .filter(|&i| i32::from(px[i]) < i32::from(px[i + 1]) + 40)
+            .count();
+        assert_eq!(grey, 0, "pixels of the wall show through the layer");
+    }
+
     /// Many boxes seen through narrow gaps, 1x and 4x: culled and unculled agree at rest and in the
     /// first frame after the camera jumps.
     #[test]
