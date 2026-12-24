@@ -1004,7 +1004,7 @@ fn update(
                     ModelStep::Edits(vec![Edit::Column { id, spec: specs.remove(0) }])
                 }
                 ModelStep::Comps { mut specs, .. } if specs.len() == 1 => {
-                    ModelStep::Comp { id, spec: specs.remove(0) }
+                    ModelStep::Place { id, spec: specs.remove(0) }
                 }
                 _ => return Err(format!("a {} is not updated in place", w.table).into()),
             };

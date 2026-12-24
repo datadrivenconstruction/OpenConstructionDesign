@@ -507,7 +507,8 @@ impl Viewport {
         self.nav.deco.wake = Some(ui.ctx().clone());
         // and so does the renderer's queue; set here, not by the host: the browser has no `main`
         let waker = ui.ctx().clone();
-        ddc_render::perf::set_waker(move || waker.request_repaint());
+        // one frame per wake: `request_repaint` asks for two
+        ddc_render::perf::set_waker(move || waker.request_repaint_after(std::time::Duration::from_millis(1)));
         let stats = ddc_render::perf::published();
         let input = jumped || resp.dragged() || ui.input(|i| !i.events.is_empty());
         let wants = crate::view3d::settle::Wants {

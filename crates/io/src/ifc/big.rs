@@ -169,6 +169,58 @@ pub fn commit_plan_with(
     commit_policy_ctl(model, pl, policy, None)
 }
 
+/// What a re-import of a plan would delete.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Gone {
+    /// `(table, id)` of the imported elements the file no longer has and nobody changed here.
+    pub elements: Vec<(String, i64)>,
+    /// Gone from the file but changed here: they stay, as conflicts.
+    pub kept_edited: usize,
+}
+
+/// Runs the re-import of `pl` with deletion on and rolls it all back: `model` is unchanged.
+/// Fails as the commit would, the mass-change refusal included.
+pub fn gone_by(model: &mut Model, pl: &Plan) -> Result<Gone, ImportError> {
+    const DRY: &str = "dry run";
+    let policy = ddc_model::source::Policy { delete_removed: true, allow_mass_change: false };
+    let mut found = None;
+    let run = model.batch_walls_edit_bulk::<()>("wall_import_ifc", |db, snaps| {
+        let lives = |kind: &str, id: i64| -> Result<bool, ddc_model::Error> {
+            Ok(db.query_row(&format!("SELECT count(*) FROM \"{kind}\" WHERE id=?1"), [id], |r| r.get::<_, i64>(0))? > 0)
+        };
+        let edited = || -> Result<i64, ddc_model::Error> {
+            Ok(db.query_row("SELECT count(*) FROM src_conflict WHERE field='*'", [], |r| r.get(0))?)
+        };
+        let mut before: Vec<(String, String, String, i64)> = vec![];
+        {
+            let mut st = db.prepare("SELECT source, guid, kind, ref FROM ext_ref")?;
+            for row in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))? {
+                let row: (String, String, String, i64) = row?;
+                if ddc_model::source::DELETABLE.contains(&row.2.as_str()) && lives(&row.2, row.3)? {
+                    before.push(row);
+                }
+            }
+        }
+        let conflicts = edited()?;
+        super::import::commit_with_ctl(db, snaps, pl, policy, None)?;
+        let mut gone = Gone { elements: vec![], kept_edited: (edited()? - conflicts).max(0) as usize };
+        let mut still = db.prepare("SELECT count(*) FROM ext_ref WHERE source=?1 AND guid=?2")?;
+        for (source, guid, kind, id) in before {
+            let linked: i64 = still.query_row([&source, &guid], |r| r.get(0))?;
+            if linked == 0 && !lives(&kind, id)? {
+                gone.elements.push((kind, id));
+            }
+        }
+        found = Some(gone);
+        Err(ddc_model::Error::Invalid(DRY.into()))
+    });
+    match (found, run) {
+        (Some(g), _) => Ok(g),
+        (None, Err(e)) => Err(ImportError::Model(e.to_string())),
+        (None, Ok(())) => Ok(Gone::default()),
+    }
+}
+
 /// [`commit_plan`] counting written elements (N of the plan's) with their category on `ctl`;
 /// a cancel rolls the whole commit back.
 pub fn commit_plan_ctl(

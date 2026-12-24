@@ -34,6 +34,10 @@ pub mod plane;
 pub mod plan_route;
 mod ports;
 #[cfg(test)]
+#[path = "game_pick_tests.rs"]
+mod game_pick_tests;
+
+#[cfg(test)]
 #[path = "nav_scheme_tests.rs"]
 mod nav_scheme_tests;
 pub mod ramp3d;
@@ -280,6 +284,8 @@ struct Reclick {
     level: i64,
     target: Option<Target>,
     ray: Ray,
+    /// The clicked point, model z: what was seen there is what gets selected.
+    at: Vec3,
     gen: u64,
     frames: u8,
 }
@@ -2020,6 +2026,7 @@ impl Edit3d {
             level,
             target,
             ray: Ray { origin: r.origin + dz, dir: r.dir },
+            at: p + dz,
             gen: self.gen,
             frames: 0,
         });
@@ -2068,10 +2075,20 @@ impl Edit3d {
         let t = rc
             .target
             .filter(|t| bodies.of(*t).is_some())
+            .or_else(|| {
+                let at = rc.at - Vec3::Z * ed.elevation as f32;
+                let seen = bodies.hits_at(scene, &r, &full, at);
+                crate::pick_rules::choose(&crate::pick_rules::filter3(ed, seen), 0).map(|h| h.target)
+            })
             .or_else(|| exact_target(ed, bodies, scene, Some(&r), &full, 0));
         if t.is_some() {
             self.click_select(ed, t, false);
         }
+    }
+
+    /// A click made `level` active and its element is not selected yet.
+    pub fn awaits_click(&self, level: i64) -> bool {
+        self.reclick.as_ref().is_some_and(|r| r.level == level)
     }
 
     fn click_select(&mut self, ed: &mut Editor, t: Option<Target>, add: bool) {

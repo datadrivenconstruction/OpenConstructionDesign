@@ -915,7 +915,7 @@ impl Model {
         let mut out = vec![];
         for id in ids {
             let (fam, res, _) = self.component_built(id, ddc_geom::component::Lod::Coarse)?;
-            let pl = self.component_quantities(id)?.placement;
+            let pl = self.placement_now(id)?;
             let ports = fam
                 .ports(&res)
                 .map_err(|e| Error::Invalid(format!("component {id}: {e}")))?;
@@ -1937,7 +1937,7 @@ mod follow;
 mod inline;
 mod ends;
 pub(crate) use follow::step as follow_step;
-pub use follow::{take_follow_problems, with_held_runs, with_more_held_runs, FollowGhost};
+pub use follow::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
 mod manual;
 mod plan_lines;
 mod resize;

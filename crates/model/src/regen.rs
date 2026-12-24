@@ -663,7 +663,18 @@ impl Plan {
                 continue;
             }
             if ids.contains(&crate::changes::WHOLE) {
-                return Ok(None);
+                // a batch too long for the tracker to list: connections rebuild only where their
+                // key changed, so all of them (and those with issues left) stand for the list
+                if t != "steel_conn" {
+                    return Ok(None);
+                }
+                let mut st = db.prepare(
+                    "SELECT id FROM steel_conn UNION SELECT ref FROM struct_issue WHERE kind='steel_conn'",
+                )?;
+                for id in st.query_map([], |r| r.get::<_, i64>(0))? {
+                    p.conns.insert(id?);
+                }
+                continue;
             }
             match t {
                 "wall" => p.walls.extend(ids),

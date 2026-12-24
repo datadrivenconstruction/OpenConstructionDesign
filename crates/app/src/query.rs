@@ -753,6 +753,8 @@ fn qnum(key: &str, v: &str, u: Units) -> Option<f64> {
 
 /// [`qnum`] with the decimal mark given; an ambiguous `1,5` in the point locale is refused.
 fn qnum_mark(key: &str, v: &str, u: Units, mark: DecimalMark) -> Option<f64> {
+    // filter text: a point stays a decimal, as in its plain numbers
+    let _filter = crate::units::plain_points();
     let t = v.trim();
     if !LENGTHS.contains(&key) {
         return parse_locale_number(t, mark).ok();

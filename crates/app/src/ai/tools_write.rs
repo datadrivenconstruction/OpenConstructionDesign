@@ -372,6 +372,10 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
     if !a.skipped.is_empty() {
         o.put("skipped", &J::from(a.skipped.clone()));
     }
+    let open = super::rel_value::torn_answer(&c.ed.model, &c.plan.torn);
+    if !open.is_empty() {
+        o.put("not_connected", &J::from(open));
+    }
     o.finish().into()
 }
 
@@ -1638,7 +1642,7 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
     }))
 }
 
-fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+pub(super) fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let target = target_of(c, &a["target"])?;
     let mut asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
     let deleted = |v: &super::plan::PlanView| -> Vec<(ddc_model::ElKey, String)> {

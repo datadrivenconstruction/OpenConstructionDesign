@@ -34,3 +34,14 @@ service of its own.
 - No window needed: give the agent the command `ddc mcp stdio --compact --project house.ddc` (or
   `--out new.ddc` for an empty project). The same tools work on a copy; changes are saved to
   `--out` or `house-agent.ddc`, never over an existing file.
+
+## Connecting another program
+
+**Check connection** in the AI settings, or `ddc mcp check`, connects the way a client does and
+says what is wrong and what to do next. For a client that starts a program, give it
+`ddc mcp stdio`; it answers the handshake while the editor is closed.
+
+With the compact tool list (`--compact` or `?tools=compact`) a connected program can send up to 50
+independent calls in one request. A connected program can write the sheets
+as PDF and an .xlsx file without replacing existing files, and set the display units. Saving the
+project is only offered: it happens when you click.

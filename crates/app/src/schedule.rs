@@ -1005,7 +1005,7 @@ fn cell_num(text: &str, k: Kind, u: Units, mark: DecimalMark) -> Result<f64, boo
     let v = match k {
         Kind::Len => parse_edit_length_lang(text, u, &ExprScope::none(), mark)
             .map_err(|e| matches!(e, InputError::CommaDecimal)),
-        _ => typed_num(text.trim().trim_end_matches('%'), mark)
+        _ => crate::units::parse_field_number(text.trim().trim_end_matches('%'), mark)
             .map_err(|e| e == NumError::CommaDecimal),
     }?;
     if v.is_finite() {
@@ -1060,6 +1060,7 @@ fn unit_factor(k: Kind, unit: &str) -> Option<f64> {
 /// a number with a unit word ("3 m", "12 ft²") is converted. `unit` stands in when the text
 /// has none (the other end of `a..b`).
 fn operand(rest: &str, k: Kind, u: Units, mark: DecimalMark, unit: Option<&str>) -> Option<f64> {
+    let _filter = crate::units::plain_points();
     let (num, own) = split_unit(rest);
     let word = if own.is_empty() { unit.unwrap_or("") } else { own };
     if !word.is_empty() {
