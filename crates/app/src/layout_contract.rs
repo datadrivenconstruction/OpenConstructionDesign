@@ -8500,6 +8500,15 @@ fn sb_overflow(
 
 en_ru!(status_bar_clicks, status_bar_clicks_en, status_bar_clicks_ru);
 
+/// Probe, never to be merged: forty passes in one run, beside the other layout tests.
+#[test]
+fn zz_probe_status_bar_clicks_en_forty_times() {
+    for i in 1..=40 {
+        status_bar_clicks(Lang::En);
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("PROBE status bar pass {i} ok\n").as_bytes());
+    }
+}
+
 /// Texts of `p` that still hold a stored (not joined) Arabic letter.
 fn loose_arabic(p: &Probe) -> Vec<&String> {
     let loose = |t: &str| t.chars().any(|c| matches!(c as u32, 0x621..=0x63a | 0x641..=0x64a));
