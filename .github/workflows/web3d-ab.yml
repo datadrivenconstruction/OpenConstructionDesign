@@ -78,6 +78,10 @@ jobs:
         run: |
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
+      - name: every bundle is its own wasm
+        run: |
+          sha256sum "$RUNNER_TEMP"/bundles/*/ddc_web_editor_bg.wasm | tee wasm.sha256
+          [ -z "$(cut -d' ' -f1 wasm.sha256 | sort | uniq -d)" ] || { echo "two bundles hold the same wasm"; exit 1; }
       - name: A B C in turns
         env:
           NO_WEB3: "1"
@@ -95,5 +99,6 @@ jobs:
           name: web3d-ab
           path: |
             ab.log
+            wasm.sha256
             shots
           retention-days: 7
