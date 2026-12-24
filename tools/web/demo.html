@@ -248,20 +248,23 @@
   // a language's texts and script font, each only when needed; a file that does not arrive leaves English
   function bytesOf(path) {
     if (!files.has(path)) files.set(path, (async () => {
+      // a failed answer is not kept: the next ask fetches again
+      const none = () => (files.delete(path), null);
       try {
-        const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
-        if (!f) return null;
+        const m = (await manifest) ?? (await (manifest = fetch(at("manifest.json")).then((r) => (r.ok ? r.json() : null), () => null)));
+        const f = m?.files?.find((x) => x.path === path && x.load === "on_demand");
+        if (!f) return none();
         const r = await fetch(at(path));
-        if (!r.ok) return null;
+        if (!r.ok) return none();
         const b = new Uint8Array(await r.arrayBuffer());
         if (globalThis.crypto?.subtle) {
           const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", b));
-          if ([...sum].map((x) => x.toString(16).padStart(2, "0")).join("") !== f.sha256) return null;
+          if ([...sum].map((x) => x.toString(16).padStart(2, "0")).join("") !== f.sha256) return none();
         }
         return b;
       } catch (e) {
         console.warn(`${path}: ${e}`);
-        return null;
+        return none();
       }
     })());
     return files.get(path);

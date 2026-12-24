@@ -420,7 +420,7 @@ function aiReply(m, call, tools) {
   }
 }
 
-const loading = { got: 0, total: 0, watch: null, abort: null };
+const loading = { got: 0, total: 0, locked: false, watch: new Set(), abort: null };
 let manifestAsked = null;
 /** The bundle's manifest, asked once; a failed answer is asked again next time. */
 function bundleManifest() {
@@ -441,6 +441,7 @@ export function preload() {
   if (!wasmReady) {
     loading.abort = new AbortController();
     loading.got = loading.total = 0;
+    loading.locked = false;
     wasmReady = loadWasm(loading.abort.signal);
     wasmReady.catch(() => {
       wasmReady = null; // a failed fetch is tried again by mount()
@@ -453,7 +454,7 @@ async function loadWasm(signal) {
   const url = new URL("./ddc_web_editor_bg.wasm", import.meta.url);
   bundleManifest().then((m) => {
     loading.total = m?.files?.find((f) => f.path === "ddc_web_editor_bg.wasm")?.bytes || 0;
-    loading.watch?.();
+    loading.watch.forEach((paint) => paint());
   });
   let r = null;
   try {
@@ -462,12 +463,16 @@ async function loadWasm(signal) {
     if (signal.aborted) throw e;
   }
   // no readable stream here: the loader fetches by itself, without a percentage
-  if (!r?.ok || !r.body?.pipeThrough) return init({ module_or_path: url });
+  if (!r?.ok || !r.body?.pipeThrough) {
+    loading.locked = true; // the loader's own fetch cannot be stopped
+    loading.watch.forEach((paint) => paint());
+    return init({ module_or_path: url });
+  }
   const counted = r.body.pipeThrough(
     new TransformStream({
       transform(chunk, out) {
         loading.got += chunk.length;
-        loading.watch?.();
+        loading.watch.forEach((paint) => paint());
         out.enqueue(chunk);
       },
     }),
@@ -486,11 +491,12 @@ function loadCard(element, abort) {
     const starting = all > 0 && loading.got >= all;
     const pct = all ? Math.min(100, Math.floor((loading.got / all) * 100)) : 0;
     label.textContent = starting ? t.start : t.editor.replace("{pct}", String(pct));
+    const locked = starting || loading.locked;
     if (starting || !all) bar.removeAttribute("value");
     else bar.setAttribute("value", String(pct));
-    button.setAttribute("aria-disabled", String(starting));
-    button.setAttribute("title", starting ? t.wait : t.cancel);
-    button.style.opacity = starting ? "0.55" : "1";
+    button.setAttribute("aria-disabled", String(locked));
+    button.setAttribute("title", locked ? t.wait : t.cancel);
+    button.style.opacity = locked ? "0.55" : "1";
   };
   const show = () => {
     box = document.createElement("div");
@@ -509,14 +515,14 @@ function loadCard(element, abort) {
     button.style.cssText = "min-width:44px;min-height:44px;padding:6px 16px;font:inherit;cursor:pointer";
     button.addEventListener("click", () => {
       if (again) again();
-      else if (!(loading.total && loading.got >= loading.total)) abort();
+      else if (!loading.locked && !(loading.total && loading.got >= loading.total)) abort();
     });
     box.append(label, bar, button);
     element.appendChild(box);
     paint();
   };
   const timer = setTimeout(show, busyMs());
-  loading.watch = paint;
+  loading.watch.add(paint);
   return {
     retry() {
       if (!box) show();
@@ -532,7 +538,7 @@ function loadCard(element, abort) {
     },
     end() {
       clearTimeout(timer);
-      loading.watch = null;
+      loading.watch.delete(paint);
       box?.remove();
     },
   };
