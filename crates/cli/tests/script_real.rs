@@ -30,3 +30,11 @@ fn a_roof_takes_its_slope_on_a_new_project() {
         assert_eq!(count(&m, "SELECT count(*) FROM roof"), 1, "{slope}");
     }
 }
+
+#[test]
+fn a_built_in_family_is_placed_without_loading_it_first() {
+    let m = build("place_family{family = 'Table', at = vec3(1, 2, 0), rotation = deg(90)}");
+    assert_eq!(count(&m, "SELECT count(*) FROM comp"), 1);
+    let turn: f64 = m.sql().query_row("SELECT rotation FROM comp", [], |r| r.get(0)).unwrap();
+    assert!((turn - std::f64::consts::FRAC_PI_2).abs() < 1e-9, "{turn}");
+}

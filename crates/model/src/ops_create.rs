@@ -264,6 +264,12 @@ fn comp_spec(m: &mut Model, run: &mut Run, el: &NewEl, old: Option<CompSpec>) ->
     }
     let lv = resolve_as(m, run, level, Cat::Level).map_err(|e| e.at("/el/level"))?;
     let (_, elev) = level_row(m, lv)?;
+    // a built-in family is loaded by the first instance that names it
+    if let Ref::Name { name, .. } = family {
+        if crate::library_source(name).is_some() {
+            m.load_library_family(name)?;
+        }
+    }
     let fam = named(&m.families()?, family, "loaded family").map_err(|e| e.at("/el/family"))?;
     let types = m.comp_types(fam)?;
     let ctype = match ty {
