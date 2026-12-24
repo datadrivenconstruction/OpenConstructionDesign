@@ -79,3 +79,21 @@ fn wall_bodies_under_a_cross_gable_roof_do_not_pierce_it() {
     }
     assert!(bad.is_empty(), "(slope, overhang, wall, above its top, above the roof): {bad:?}");
 }
+
+#[test]
+fn the_check_names_a_wall_that_rises_above_its_roof() {
+    for (slope, overhang) in [(22.0, 0.0), (45.0, 0.5), (52.0, 0.8)] {
+        let (mut m, _, walls) = house(slope, overhang);
+        // eaves, gables and the walls under the valley rise to the roof and no further
+        let clean = m.cut_warnings().unwrap();
+        assert!(clean.is_empty(), "{slope} {overhang}: {:?}", clean.iter().map(|w| &w.message).collect::<Vec<_>>());
+        let top = m.wall_top_profile(walls[0]).unwrap().unwrap();
+        let mut high = top.clone();
+        high[0].1 += 1.5;
+        m.set_wall_top_profile(walls[0], Some(&high)).unwrap();
+        let found = m.cut_warnings().unwrap();
+        assert_eq!(found.len(), 1, "{slope} {overhang}");
+        assert_eq!((found[0].table, found[0].id), ("wall", walls[0]));
+        assert!(found[0].message.contains("above roof"), "{}", found[0].message);
+    }
+}
