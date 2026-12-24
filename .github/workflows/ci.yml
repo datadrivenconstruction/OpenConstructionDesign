@@ -274,10 +274,6 @@ jobs:
     name: perf budgets
     needs: plan
     if: inputs.tier == 'perf'
-    # a called job may not ask for more than its caller grants, even one that is skipped here
-    permissions:
-      contents: read
-      actions: read
     uses: ./.github/workflows/perf.yml
 
   wasm:

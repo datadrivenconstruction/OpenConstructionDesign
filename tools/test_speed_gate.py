@@ -30,26 +30,31 @@ class Verdict(unittest.TestCase):
         self.assertTrue(sg.judge(row([10] * 5, [None] * 5))[0].startswith("RED"))
         self.assertTrue(sg.judge(row([10, 10], [10] * 2 + [None] * 3))[0].startswith("RED"))
         self.assertEqual(sg.judge(row([10] * 5, [10] * 3 + [None] * 2))[0], "ok")
-        rows = sg.named({"tower": row([10] * 5, [None] * 5)}, sg.NATIVE_ROWS[:1], ["cand run 1: No space left"])
+        rows = sg.named({"tower": row([10] * 5, [None] * 5)}, sg.TOWER_ROWS, ["cand run 1: No space left"])
         self.assertIn("machine failed", sg.table(rows)[0])
-        rows = sg.named({"tower": row([10] * 5, [None] * 5)}, sg.NATIVE_ROWS[:1], ["cand run 1: hung"])
-        self.assertEqual(sg.table(rows)[1], [sg.NATIVE_ROWS[0][0]])
+        rows = sg.named({"tower": row([10] * 5, [None] * 5)}, sg.TOWER_ROWS, ["cand run 1: hung"])
+        self.assertEqual(sg.table(rows)[1], [sg.TOWER_ROWS[0][0]])
 
     def test_a_candidate_killed_for_memory_while_measured_is_red_and_says_so(self):
         lost = {"tower": row([10] * 5, [None] * 5)}
         said = sg.cause("running 1 test\nerror: out of memory (killed by signal 9)\n")
-        text, red, _ = sg.table(sg.named(lost, sg.NATIVE_ROWS[:1], [f"cand run 1: {said}"]))
-        self.assertEqual(red, [sg.NATIVE_ROWS[0][0]])
+        text, red, _ = sg.table(sg.named(lost, sg.TOWER_ROWS, [f"cand run 1: {said}"]))
+        self.assertEqual(red, [sg.TOWER_ROWS[0][0]])
         self.assertIn("out of memory", text)
         # the release killed too: the machine had no memory
         both = [f"base run 1: {said}", f"cand run 1: {said}"]
-        self.assertEqual(sg.table(sg.named(lost, sg.NATIVE_ROWS[:1], both))[1], [])
+        self.assertEqual(sg.table(sg.named(lost, sg.TOWER_ROWS, both))[1], [])
         # while building it stays the machine's failure
         with tempfile.TemporaryDirectory() as d:
             log = os.path.join(d, "build.log")
             with open(log, "w") as f:
                 f.write("error: could not compile `ddc-app`\n  (signal: 9, SIGKILL: kill)\n")
-            self.assertEqual(sg.table(sg.named(lost, sg.NATIVE_ROWS[:1], [f"cand run 1: {sg.not_built(log)}"]))[1], [])
+            self.assertEqual(sg.table(sg.named(lost, sg.TOWER_ROWS, [f"cand run 1: {sg.not_built(log)}"]))[1], [])
+
+    def test_a_picture_is_complete_only_without_label_with_all_triangles_and_at_rest(self):
+        self.assertTrue(sg.is_complete(True, False, 500_000, 500_000))
+        for still, label, tris in ((False, False, 500_000), (True, True, 500_000), (True, False, 450_000)):
+            self.assertFalse(sg.is_complete(still, label, tris, 500_000))
 
     def test_without_release_values_a_row_is_neither_red_nor_green_and_says_why(self):
         for r in (row([None] * 5, [None] * 5), row([None] * 5, [10] * 5)):
@@ -63,7 +68,7 @@ class Verdict(unittest.TestCase):
             log, out, one, two = (os.path.join(d, n) for n in ("log", "out.json", "a", "b"))
             with open(log, "w") as f:
                 f.write("Compiling x\nerror[E0425]: no such thing\n  --> a.rs\n")
-            self.assertEqual(sg.main(["fail", "native", log, "--out", out]), 0)
+            self.assertEqual(sg.main(["fail", "tower", log, "--out", out]), 0)
             self.assertIn("E0425", sg.table(json.load(open(out)))[0])
             for path, text in ((one, "a"), (two, "a")):
                 with open(path, "w") as f:

@@ -3,11 +3,11 @@
 """Speed of a candidate against the last release, measured in turns on one machine (perf.yml).
 
   speed_gate.py web    --base BUNDLE --cand BUNDLE --harness CAND/tools/web --cache DIR --out FILE
-  speed_gate.py native --base-bin DIR --cand-bin DIR --base-tree DIR --cand-tree DIR --cache DIR --out FILE
+  speed_gate.py native --only tower|open --base-bin DIR --cand-bin DIR --base-tree DIR --cand-tree DIR --cache DIR --out FILE
   speed_gate.py patch  TREE                  (prints the time of every AI turn of the tower test)
-  speed_gate.py fail   web|native LOG --out FILE   (rows of a job that could not build)
+  speed_gate.py fail   web|tower|open LOG --out FILE   (rows of a job that could not build)
   speed_gate.py same   BASE CAND             (exit 1 when two build results have equal sha256)
-  speed_gate.py table  WEB NATIVE [--summary F]    (exit 1 when a row is red)
+  speed_gate.py table  WEB TOWER OPEN [--summary F]    (exit 1 when a row is red)
 
 A row is red when the candidate's median is more than 15 % over the release's, or when the release
 has values and the candidate has none in most runs. Without release values, when the machine itself
@@ -15,6 +15,7 @@ failed, or with a release spread over 10 %, it is not conclusive. The reason is 
 """
 import argparse
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -33,8 +34,9 @@ WEB_ROWS = [("browser first frame s", "first"), ("browser complete 3D picture s"
             ("browser longest frame ms", "gap")]
 TOWER = "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"
 OPEN = "open_time_of_big_files_per_stage_within_budget"
-NATIVE_ROWS = [("AI call: tower 40 to 41 floors s", "tower"), ("open a 100k-element IFC s", "open"),
-               ("save that project s", "save")]
+TOWER_ROWS = [("AI call: tower 40 to 41 floors s", "tower")]
+OPEN_ROWS = [("open a 100k-element IFC s", "open"), ("save that project s", "save")]
+GROUPS = {"web": WEB_ROWS, "tower": TOWER_ROWS, "open": OPEN_ROWS}
 
 
 def spread(values):
@@ -140,24 +142,54 @@ def named(rows, names, errors=()):
     return out
 
 
-# marks the animation frames that drew, and the time between frames
+# per animation frame: whether it drew, its triangles, its time; and the time between frames
 COUNT = r"""(() => {
   const G = WebGL2RenderingContext.prototype;
   let tick = 0, prev = 0;
-  window.__drawn = {}; window.__gaps = [];
+  window.__drawn = {}; window.__tris = {}; window.__at = {}; window.__gaps = [];
   const raf = window.requestAnimationFrame.bind(window);
   const beat = t => { if (prev) window.__gaps.push([t - prev, tick]); prev = t; raf(beat); };
   raf(beat);
-  window.requestAnimationFrame = f => raf(t => { tick++; return f(t); });
+  window.requestAnimationFrame = f => raf(t => { window.__at[++tick] = t; return f(t); });
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
     const o = G[name];
-    G[name] = function (...a) { window.__drawn[tick] = 1; return o.apply(this, a); };
+    G[name] = function (...a) {
+      const count = name.startsWith('drawArrays') ? a[2] : a[1];
+      const times = name === 'drawArraysInstanced' ? a[3] : name === 'drawElementsInstanced' ? a[4] : 1;
+      window.__drawn[tick] = 1;
+      if (a[0] === this.TRIANGLES) window.__tris[tick] = (window.__tris[tick] || 0) + count / 3 * times;
+      return o.apply(this, a);
+    };
   }
 })();"""
 
+# [(time, triangles)] of the frames that drew the model
+MODEL = r"""Object.keys(window.__tris).map(Number).sort((a, b) => a - b).filter(t => window.__tris[t] > 100000)
+  .map(t => [window.__at[t + 1] || window.__at[t], window.__tris[t]])"""
+
+# where "Building 3D N / M" is painted at 1600x900; it is not in the text of ed.screen()
+LABEL = {"x": 270, "y": 808, "width": 190, "height": 32}
+WATCH = 90  # seconds without input that the picture is given
+STALL = 20  # seconds without an app frame after which it will not change any more
+
+
+def labelled(crop, reference):
+    from PIL import Image, ImageChops
+    a, b = (Image.open(io.BytesIO(x)).convert("L") for x in (crop, reference))
+    return sum(v > 40 for v in ImageChops.difference(a, b).getdata()) > 40
+
+
+def is_complete(still, labelled_at_end, triangles, reference):
+    """The picture as it stood without input against the one reached with it."""
+    return bool(still and not labelled_at_end and reference and abs(triangles - reference) <= 0.01 * reference)
+
 
 def first_3d(play, et, bundle):
-    """The demo building, Ctrl+3: first frame, complete picture (read back), longest drawn frame."""
+    """Ctrl+3 and no input: first frame, longest drawn frame, time of the complete picture.
+
+    The method of tools/web/ab_3d.py (fix/web3d-ab): complete only if, left alone, the label is gone,
+    the last model frame has the reference triangles and the screenshot does not change. The reference
+    is taken in the same session afterwards, by moving the pointer until the build ends."""
     browser = play.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                          "--ignore-gpu-blocklist"])
     try:
@@ -167,36 +199,50 @@ def first_3d(play, et, bundle):
         ctx.add_init_script(COUNT)
         p = t.demo(ctx)
         p.g.set_default_timeout(600_000)
-        p.ev("window.__drawn = {}; window.__gaps = []")
+        if not wide:
+            p.g.set_viewport_size({"width": 1600, "height": 900})
+            p.settle(0.8, 600)
+        p.ev("window.__drawn = {}; window.__tris = {}; window.__gaps = []")
+        start = p.ev("performance.now()")
         f0 = p.screen()["frame"]
         t0 = time.time()
         p.key("Control+3")
         while p.screen()["frame"] <= f0:
             p.g.wait_for_timeout(50)
         first = time.time() - t0
-        p.settle(0.8, 600)
-
-        def building():
-            return any(x["t"].startswith("Building 3D") for x in p.screen()["texts"])
-
-        if building():
-            last, since = -1, time.time()
-            while building() and time.time() - since < 60:
-                frame = p.screen()["frame"]
-                if frame != last:
-                    last, since = frame, time.time()
-                p.g.wait_for_timeout(200)
-            never = bool(building())
-            if not never:
-                p.settle(0.8, 600)
-        else:
-            never = False
-        p.g.screenshot(timeout=600_000)
-        complete = time.time() - t0
+        last, since = None, time.time()
+        while time.time() - t0 < WATCH:
+            p.g.wait_for_timeout(1000)
+            frame = p.screen()["frame"]
+            if frame != last:
+                last, since = frame, time.time()
+            elif time.time() - since > STALL:
+                break
         gap = p.ev("Math.max(0, ...window.__gaps.filter(g => window.__drawn[g[1]]).map(g => g[0]))")
-        if never:
-            return {"first": first, "gap": gap, "error": "the 3D picture was never complete without input"}
-        return {"first": first, "complete": complete, "gap": gap}
+        model = p.ev(MODEL)
+        shot = p.g.screenshot(timeout=600_000)
+        p.g.wait_for_timeout(3000)
+        still = shot == p.g.screenshot(timeout=600_000)
+        crop = p.g.screenshot(clip=LABEL, timeout=600_000)
+
+        key, quiet, began, i = None, time.time(), time.time(), 0
+        while time.time() - began < 60 and (time.time() - began < 10 or time.time() - quiet < 5):
+            p.g.mouse.move(600 + (i % 30) * 4, 500 + (i % 7) * 4)
+            i += 1
+            p.g.wait_for_timeout(150)
+            now = ((p.ev(MODEL) or [[0, 0]])[-1][1], p.g.screenshot(clip=LABEL, timeout=600_000))
+            if now != key:
+                key, quiet = now, time.time()
+        p.g.mouse.move(5, 5)
+        p.settle(2, 600)
+        reference = (p.ev(MODEL) or [[0, 0]])[-1][1]
+        end = p.g.screenshot(clip=LABEL, timeout=600_000)
+
+        got = {"first": first, "gap": gap}
+        if not is_complete(still, labelled(crop, end), model[-1][1] if model else 0, reference):
+            return {**got, "error": "the 3D picture was never complete without input"}
+        got["complete"] = (next(at for at, n in model if n >= 0.99 * reference) - start) / 1000
+        return got
     finally:
         browser.close()
 
@@ -319,17 +365,16 @@ def native(a):
             return got
         return turns(sides, measure, a.cache, name)
 
-    rows, errors = once("tower", "app", ["--exact", TOWER], tower_time)
-    more, other = once("open", "io", [OPEN], open_times)
-    rows.update(more)
-    return named(rows, NATIVE_ROWS, errors + other)
+    what = {"tower": ("app", ["--exact", TOWER], tower_time), "open": ("io", [OPEN], open_times)}
+    rows, errors = once(a.only, *what[a.only])
+    return named(rows, GROUPS[a.only], errors)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["web", "native", "patch", "fail", "same", "table"])
     ap.add_argument("files", nargs="*")
-    for name in ("base", "cand", "harness", "cache", "out", "base-bin", "cand-bin", "base-tree", "cand-tree",
+    for name in ("only", "base", "cand", "harness", "cache", "out", "base-bin", "cand-bin", "base-tree", "cand-tree",
                  "summary"):
         ap.add_argument(f"--{name}")
     a = ap.parse_args(argv)
@@ -339,7 +384,7 @@ def main(argv=None):
     if a.what == "same":
         return same(*a.files)
     if a.what == "fail":
-        names = WEB_ROWS if a.files[0] == "web" else NATIVE_ROWS
+        names = GROUPS[a.files[0]]
         log = pathlib.Path(a.files[1])
         said = cause(log.read_text(errors="replace")) if log.exists() else "no log"
         pathlib.Path(a.out).write_text(json.dumps(named({}, names, [f"the job stopped without a result: {said}"])))
@@ -350,9 +395,8 @@ def main(argv=None):
         print(table(rows)[0])
         return 0
     rows = {}
-    for f, names in zip(a.files, (WEB_ROWS, NATIVE_ROWS)):
+    for f, (job, names) in zip(a.files, GROUPS.items()):
         p = pathlib.Path(f)
-        job = "browser" if names is WEB_ROWS else "native"
         lost = [f"no result file from the {job} job (see its log)"]
         rows.update(json.loads(p.read_text()) if p.exists() else named({}, names, lost))
     text, red, unsure = table(rows)

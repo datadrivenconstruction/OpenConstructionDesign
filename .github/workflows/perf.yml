@@ -4,8 +4,8 @@ run-name: ${{ inputs.speed && format('speed {0} against {1}', inputs.speed, inpu
 # MeshSet::from_model, in release: median of 3 runs, machine-speed calibration (tools/perf_gate.py).
 # The same script reports, without a limit, the time of noting read sets and of wall_flags.
 # Nightly on main, by hand for one branch, or from ci.yml with tier=perf; never in the gate.
-# speed-web and speed-native: the last release and a candidate measured in turns (tools/speed_gate.py),
-# one table, red above +15 %. Nightly when main changed; on demand with `speed`.
+# speed-*: the last release and a candidate measured in turns (tools/speed_gate.py), one table,
+# red above +15 %. Nightly when main changed; on demand with `speed`. No job passes 45 minutes.
 on:
   schedule:
     - cron: '40 1 * * *'
@@ -250,13 +250,16 @@ jobs:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
         run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
 
-  speed-web:
-    name: speed against the release (browser)
+  # which release, which candidate, and whether there is anything new to measure
+  speed-plan:
+    name: speed against the release (plan)
     if: ${{ github.event_name == 'schedule' || inputs.speed }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 10
+    outputs:
+      base: ${{ steps.p.outputs.base }}
+      cand: ${{ steps.p.outputs.cand }}
+      due: ${{ steps.done.outputs.cache-hit != 'true' }}
     steps:
       - name: nothing new on main since the last nightly table
         id: done
@@ -267,10 +270,9 @@ jobs:
           key: speed-done-${{ github.sha }}
           lookup-only: true
       - uses: actions/checkout@v4
-        if: steps.done.outputs.cache-hit != 'true'
-      - name: the release and the candidate
-        if: steps.done.outputs.cache-hit != 'true'
+      - id: p
         env:
+          GH_TOKEN: ${{ github.token }}
           CAND: ${{ inputs.speed || github.sha }}
           BASE: ${{ inputs.speed_base }}
         run: |
@@ -278,213 +280,275 @@ jobs:
           for side in "base $base" "cand $CAND"; do
             set -- $side
             git fetch -q --depth 1 origin "$2"
-            git worktree add -q --detach "../speed-$1" FETCH_HEAD
-            echo "$1: $2 $(git -C ../speed-$1 rev-parse HEAD)"
+            sha=$(git rev-parse 'FETCH_HEAD^{commit}')
+            echo "$1: $2 $sha"
+            echo "$1=$sha" >> "$GITHUB_OUTPUT"
           done
-          echo "BASE_SHA=$(git -C ../speed-base rev-parse HEAD)" >> "$GITHUB_ENV"
+
+  speed-web-build:
+    name: speed against the release (bundle ${{ matrix.side }})
+    needs: speed-plan
+    if: ${{ needs.speed-plan.outputs.due == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [base, cand]
+    steps:
+      - uses: actions/checkout@v4
+      - name: the release and the candidate
+        env:
+          BASE_SHA: ${{ needs.speed-plan.outputs.base }}
+          CAND_SHA: ${{ needs.speed-plan.outputs.cand }}
+        run: |
+          for side in "base $BASE_SHA" "cand $CAND_SHA"; do
+            set -- $side
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "../speed-$1" "$2"
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the release's bundle of an earlier night
+        id: kept
+        if: ${{ matrix.side == 'base' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: out/bundle
+          key: speed-bundle-${{ needs.speed-plan.outputs.base }}
       - name: toolchain
-        if: steps.done.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-      - uses: actions/setup-python@v5
-        if: steps.done.outputs.cache-hit != 'true'
-        with:
-          python-version: "3.12"
-      - name: what the release left here before
-        if: steps.done.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v4
-        with:
-          path: speed-cache
-          key: speed-web-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
-          restore-keys: speed-web-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-
       - uses: mozilla-actions/sccache-action@v0.0.9
-        if: steps.done.outputs.cache-hit != 'true'
       - name: compile cache (hits by content, never by file times)
-        if: steps.done.outputs.cache-hit != 'true'
         run: |
           echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
-      - name: both bundles
-        id: build
-        continue-on-error: true
-        if: steps.done.outputs.cache-hit != 'true'
+      - name: the bundle
+        if: steps.kept.outputs.cache-hit != 'true'
         env:
+          SIDE: ${{ matrix.side }}
           CC_wasm32_unknown_unknown: clang
           AR_wasm32_unknown_unknown: llvm-ar
           BUNDLE_JOBS: "4"
           PYTHON: python3
         run: |
-          rustup target add wasm32-unknown-unknown
-          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
           set -o pipefail
-          build() {
-            (
-              export CARGO_TARGET_DIR="$PWD/target-$1"
-              cd "../speed-$1"
-              want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
-              curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
-              WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" bash tools/web/build_bundle.sh
-            )
-          }
-          if [ ! -f speed-cache/bundle/manifest.json ]; then
-            build base 2>&1 | tee build-base.log
-            mkdir -p speed-cache && cp -r ../speed-base/dist/web-editor speed-cache/bundle
-            rm -rf target-base
-          fi
-          build cand 2>&1 | tee build-cand.log
-      - name: the two bundles are different programs
-        if: steps.done.outputs.cache-hit != 'true' && hashFiles('speed-cache/bundle/manifest.json') != ''
+          mkdir -p out
+          {
+            rustup target add wasm32-unknown-unknown
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
+            cd "../speed-$SIDE"
+            want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+            curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+            WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" bash tools/web/build_bundle.sh
+          } 2>&1 | tee "out/build-$SIDE.log"
+          cp -r "../speed-$SIDE/dist/web-editor" out/bundle
+      - name: keep the release's bundle
+        if: ${{ matrix.side == 'base' && steps.kept.outputs.cache-hit != 'true' && hashFiles('out/bundle/manifest.json') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: out/bundle
+          key: speed-bundle-${{ needs.speed-plan.outputs.base }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-bundle-${{ matrix.side }}
+          path: out
+          retention-days: 3
+
+  speed-web:
+    name: speed against the release (browser)
+    needs: [speed-plan, speed-web-build]
+    if: ${{ !cancelled() && needs.speed-plan.outputs.due == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: the release and the candidate
+        env:
+          BASE_SHA: ${{ needs.speed-plan.outputs.base }}
+          CAND_SHA: ${{ needs.speed-plan.outputs.cand }}
         run: |
+          for side in "base $BASE_SHA" "cand $CAND_SHA"; do
+            set -- $side
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "../speed-$1" "$2"
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: speed-bundle-*
+          path: in
+      - name: the release's times of earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-cache/times
+          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ github.run_id }}
+          restore-keys: speed-times-web-${{ needs.speed-plan.outputs.base }}-
+      - name: the two bundles are different programs
+        run: |
+          cp in/speed-bundle-*/build-*.log . 2>/dev/null || true
+          a=in/speed-bundle-base/bundle/ddc_web_editor_bg.wasm b=in/speed-bundle-cand/bundle/ddc_web_editor_bg.wasm
+          git -C ../speed-cand fetch -q --depth 1 origin "${{ needs.speed-plan.outputs.base }}"
           # sources that differ only outside the programs may well give one program
-          [ -f ../speed-cand/dist/web-editor/manifest.json ] || exit 0
-          git -C ../speed-cand diff --quiet "$BASE_SHA" HEAD -- crates Cargo.toml Cargo.lock ||
-            python3 tools/speed_gate.py same speed-cache/bundle/ddc_web_editor_bg.wasm ../speed-cand/dist/web-editor/ddc_web_editor_bg.wasm
+          git -C ../speed-cand diff --quiet "${{ needs.speed-plan.outputs.base }}" HEAD -- crates Cargo.toml Cargo.lock ||
+            [ ! -f $a ] || [ ! -f $b ] || python3 tools/speed_gate.py same $a $b
       - name: browser rows, in turns
-        if: steps.done.outputs.cache-hit != 'true'
         run: |
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
-          python3 -u tools/speed_gate.py web --base speed-cache/bundle --cand ../speed-cand/dist/web-editor \
+          python3 -u tools/speed_gate.py web --base in/speed-bundle-base/bundle --cand in/speed-bundle-cand/bundle \
             --harness ../speed-cand/tools/web --cache speed-cache/times --out speed-web.json
-      - name: keep what the release left
-        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' && hashFiles('speed-cache/**') != '' }}
+      - name: keep the release's times of this machine
+        if: ${{ !cancelled() && hashFiles('speed-cache/times/**') != '' }}
         uses: actions/cache/save@v4
         with:
-          path: speed-cache
-          key: speed-web-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          path: speed-cache/times
+          key: speed-times-web-${{ needs.speed-plan.outputs.base }}-${{ github.run_id }}
       - name: a result file on every exit
-        if: always() && steps.done.outputs.cache-hit != 'true'
+        if: always()
         run: |
           [ -f speed-web.json ] || python3 tools/speed_gate.py fail web build-cand.log --out speed-web.json
       - uses: actions/upload-artifact@v4
-        if: always() && steps.done.outputs.cache-hit != 'true'
+        if: always()
         with:
-          name: speed-web
+          name: speed-rows-web
           path: speed-web.json
           retention-days: 7
 
   speed-native:
-    name: speed against the release (native, table)
-    if: ${{ github.event_name == 'schedule' || inputs.speed }}
+    name: speed against the release (${{ matrix.part }})
+    needs: speed-plan
+    if: ${{ needs.speed-plan.outputs.due == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # the browser job's rows are downloaded while this run is still going
-    permissions:
-      contents: read
-      actions: read
     env:
-      GH_TOKEN: ${{ github.token }}
       CARGO_PROFILE_DEV_DEBUG: "0"
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tower, open]
     steps:
-      - name: nothing new on main since the last nightly table
-        id: done
-        if: ${{ github.event_name == 'schedule' }}
-        uses: actions/cache/restore@v4
-        with:
-          path: speed-done
-          key: speed-done-${{ github.sha }}
-          lookup-only: true
       - uses: actions/checkout@v4
-        if: steps.done.outputs.cache-hit != 'true'
       - name: the release and the candidate
-        if: steps.done.outputs.cache-hit != 'true'
         env:
-          CAND: ${{ inputs.speed || github.sha }}
-          BASE: ${{ inputs.speed_base }}
+          BASE_SHA: ${{ needs.speed-plan.outputs.base }}
+          CAND_SHA: ${{ needs.speed-plan.outputs.cand }}
         run: |
-          base=${BASE:-$(gh release view --json tagName -q .tagName)}
-          for side in "base $base" "cand $CAND"; do
+          for side in "base $BASE_SHA" "cand $CAND_SHA"; do
             set -- $side
             git fetch -q --depth 1 origin "$2"
-            git worktree add -q --detach "../speed-$1" FETCH_HEAD
-            echo "$1: $2 $(git -C ../speed-$1 rev-parse HEAD)"
+            git worktree add -q --detach "../speed-$1" "$2"
           done
-          echo "BASE_SHA=$(git -C ../speed-base rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: toolchain
-        if: steps.done.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-      - uses: actions/setup-python@v5
-        if: steps.done.outputs.cache-hit != 'true'
-        with:
-          python-version: "3.12"
-      - name: what the release left here before
-        if: steps.done.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v4
-        with:
-          path: speed-cache
-          key: speed-native-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
-          restore-keys: speed-native-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-
       - uses: mozilla-actions/sccache-action@v0.0.9
-        if: steps.done.outputs.cache-hit != 'true'
       - name: compile cache (hits by content, never by file times)
-        if: steps.done.outputs.cache-hit != 'true'
         run: |
           echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+      - name: the release's times of earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-cache/times
+          key: speed-times-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}-${{ github.run_id }}
+          restore-keys: speed-times-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}-
+      - name: the release's test program of an earlier night
+        uses: actions/cache/restore@v4
+        with:
+          path: speed-cache/bin
+          key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
       - name: both test programs
         id: build
         continue-on-error: true
-        if: steps.done.outputs.cache-hit != 'true'
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          echo "START=$(date +%s)" >> "$GITHUB_ENV"
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
           python3 tools/speed_gate.py patch ../speed-base
           python3 tools/speed_gate.py patch ../speed-cand
-          keep() { # side name cargo-args...
-            local side=$1 name=$2; shift 2
-            (export CARGO_TARGET_DIR="$PWD/target-$side"; cd "../speed-$side" && cargo test --locked --no-run --message-format=json-render-diagnostics "$@") > build.json &&
-            mkdir -p "speed-bin/$side" &&
-            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$side/$name"
+          if [ "$PART" = tower ]; then args="-p ddc-app --test e2e_ai_project"; else args="--release -p ddc-io --lib"; fi
+          keep() { # side
+            (export CARGO_TARGET_DIR="$PWD/target-$1"; cd "../speed-$1" && cargo test --locked --no-run --message-format=json-render-diagnostics $args) > build.json &&
+            mkdir -p "speed-bin/$1" &&
+            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open("build.json")) if m.get("executable") and m["profile"]["test"]][-1])')" "speed-bin/$1/$PART"
           }
           for side in base cand; do
-            if [ $side = base ] && [ -x speed-cache/bin/tower ] && [ -x speed-cache/bin/open ]; then
+            if [ $side = base ] && [ -x "speed-cache/bin/$PART" ]; then
               mkdir -p speed-bin && cp -r speed-cache/bin speed-bin/base
               continue
             fi
-            # one program that does not build must not take the other with it
-            keep $side tower -p ddc-app --test e2e_ai_project 2> >(tee "build-$side-tower.log" >&2) || true
-            keep $side open --release -p ddc-io --lib 2> >(tee "build-$side-open.log" >&2) || true
+            keep $side 2> >(tee "build-$side-$PART.log" >&2) || true
             rm -rf "target-$side"  # the program is copied out; the runner's disk holds one side at a time
           done
-          [ ! -d speed-bin/base ] || { mkdir -p speed-cache && rm -rf speed-cache/bin && cp -r speed-bin/base speed-cache/bin; }
-      - name: the two test programs are different
-        if: steps.done.outputs.cache-hit != 'true'
-        run: |
-          git -C ../speed-cand diff --quiet "$BASE_SHA" HEAD -- crates Cargo.toml Cargo.lock || {
-            for name in tower open; do
-              [ ! -f speed-bin/base/$name ] || [ ! -f speed-bin/cand/$name ] ||
-                python3 tools/speed_gate.py same speed-bin/base/$name speed-bin/cand/$name
-            done
-          }
-      - name: native rows, in turns
-        if: steps.done.outputs.cache-hit != 'true'
-        run: |
-          python3 -u tools/speed_gate.py native --base-bin speed-bin/base --cand-bin speed-bin/cand \
-            --base-tree ../speed-base --cand-tree ../speed-cand --cache speed-cache/times --out speed-native.json
-      - name: keep what the release left
-        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' && hashFiles('speed-cache/**') != '' }}
+          [ ! -x "speed-bin/base/$PART" ] || { rm -rf speed-cache/bin && mkdir -p speed-cache && cp -r speed-bin/base speed-cache/bin; }
+      - name: keep the release's test program
+        if: ${{ hashFiles('speed-cache/bin/**') != '' }}
         uses: actions/cache/save@v4
         with:
-          path: speed-cache
-          key: speed-native-${{ env.BASE_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
-      - name: one table
-        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
+          path: speed-cache/bin
+          key: speed-bin-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}
+      - name: the two test programs are different
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          # the browser job runs beside this one: wait for its rows, inside this job's 45 minutes
-          until gh run download "$GITHUB_RUN_ID" -n speed-web -D web 2>download.log; do
-            [ $(( $(date +%s) - ${START:-0} )) -lt 2400 ] || { echo "::warning::no browser rows: $(cat download.log)"; break; }
-            sleep 30
-          done
-          python3 tools/speed_gate.py table web/speed-web.json speed-native.json --summary "$GITHUB_STEP_SUMMARY"
+          git -C ../speed-cand fetch -q --depth 1 origin "${{ needs.speed-plan.outputs.base }}"
+          git -C ../speed-cand diff --quiet "${{ needs.speed-plan.outputs.base }}" HEAD -- crates Cargo.toml Cargo.lock ||
+            [ ! -f speed-bin/base/$PART ] || [ ! -f speed-bin/cand/$PART ] ||
+            python3 tools/speed_gate.py same speed-bin/base/$PART speed-bin/cand/$PART
+      - name: rows, in turns
+        run: |
+          python3 -u tools/speed_gate.py native --only ${{ matrix.part }} --base-bin speed-bin/base --cand-bin speed-bin/cand \
+            --base-tree ../speed-base --cand-tree ../speed-cand --cache speed-cache/times --out speed-${{ matrix.part }}.json
+      - name: keep the release's times of this machine
+        if: ${{ !cancelled() && hashFiles('speed-cache/times/**') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: speed-cache/times
+          key: speed-times-${{ matrix.part }}-${{ needs.speed-plan.outputs.base }}-${{ github.run_id }}
+      - name: a result file on every exit
+        if: always()
+        run: |
+          [ -f speed-${{ matrix.part }}.json ] || python3 tools/speed_gate.py fail ${{ matrix.part }} build-cand-${{ matrix.part }}.log --out speed-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-rows-${{ matrix.part }}
+          path: speed-${{ matrix.part }}.json
+          retention-days: 7
+
+  speed-table:
+    name: speed against the release (table)
+    needs: [speed-plan, speed-web, speed-native]
+    if: ${{ !cancelled() && needs.speed-plan.outputs.due == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: speed-rows-*
+          path: rows
+          merge-multiple: true
+      - name: one table
+        run: |
+          python3 tools/speed_gate.py table rows/speed-web.json rows/speed-tower.json rows/speed-open.json --summary "$GITHUB_STEP_SUMMARY"
       - name: main is measured
-        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.done.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         run: date > speed-done
       - uses: actions/cache/save@v4
-        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.done.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         with:
           path: speed-done
           key: speed-done-${{ github.sha }}
