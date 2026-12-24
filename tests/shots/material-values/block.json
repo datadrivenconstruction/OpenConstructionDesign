@@ -1,0 +1,1 @@
+{"prompt": "A two-storey apartment block", "calls": [["generate_project", {"spec": {"typology": "apartment_section", "floors": 2}, "pack": "de"}]]}
