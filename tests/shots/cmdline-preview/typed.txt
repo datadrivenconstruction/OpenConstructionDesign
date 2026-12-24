@@ -2,6 +2,7 @@
 size 1600x1000
 click-demo wall
 fit
+run arch.wall
 frames 20
 tap 700,959
 type @1.200;-500

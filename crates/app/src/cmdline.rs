@@ -415,7 +415,8 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     }
     let hint = if st.ai { crate::tr("cmdl.hint_ai", &[]) } else { crate::tr("cmdl.hint", &[]) };
     let (units, lang) = (app.ed.tool.units, app.sh.cat.lang);
-    let read = |st: &State| read_back(&st.text, units, lang).filter(|_| false);
+    let point = !st.ai && tool_waits(app);
+    let read = |st: &State| if point && !st.ai { read_back(&st.text, units, lang).filter(|_| false) } else { None };
     let note_w = if st.note.is_empty() && read(&st).is_none() { 0.0 } else { ui.available_width() * 0.35 };
     let id = egui::Id::new(FIELD_ID);
     let r = ui.add(
@@ -683,7 +684,8 @@ mod tests {
     fn the_bar_shows_the_value_while_it_is_typed() {
         let mut a = app();
         a.sh.cat = ddc_ui::i18n::Catalog::new(Lang::De);
-        for (ai, want) in [(false, true), (true, false)] {
+        for (ai, tool, want) in [(false, true, true), (true, true, false), (false, false, false)] {
+            a.ed.opening_mode = tool;
             ST.with(|s| *s.borrow_mut() = State { text: "1.200;0".into(), ai, ..Default::default() });
             let ctx = egui::Context::default();
             ddc_ui::theme::install_fonts(&ctx);
