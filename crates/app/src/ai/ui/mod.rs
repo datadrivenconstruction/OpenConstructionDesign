@@ -2712,7 +2712,9 @@ fn zoom(app: &mut EditorApp, b: &Aabb, level: Option<i64>) {
     }
     let (w, h) = (f64::from(b.max.x - b.min.x), f64::from(b.max.y - b.min.y));
     let span = (w.max(h) * 1.2).max(1.0);
-    app.plan.center = v2(f64::from(b.min.x) + w / 2.0, f64::from(b.min.y) + h / 2.0);
+    // the box is a scene box, the plan is in the world
+    let o = app.ed.plan_origin;
+    app.plan.center = v2(f64::from(b.min.x) + o.x + w / 2.0, f64::from(b.min.y) + o.y + h / 2.0);
     app.plan.scale = (320.0 / span).clamp(20.0, 2000.0);
     let pane = crate::ai::session::view_rect();
     if let Some(p) = pane {

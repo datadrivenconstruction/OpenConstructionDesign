@@ -424,7 +424,8 @@ fn harvest(ed: &mut Editor, wanted: &HashMap<ElKey, RowKind>, out: &mut PreviewS
             let kind = wanted[&key];
             let mut own = own_outline(ed, &key);
             if own.len() < 2 {
-                own = hull_of(&body.positions);
+                let o = ed.plan_origin;
+                own = hull_of(&body.positions).into_iter().map(|(x, y)| (x + o.x, y + o.y)).collect();
             }
             let mut b = Aabb::EMPTY;
             body.positions.iter().for_each(|p| b.grow(Vec3::from(*p)));
@@ -451,8 +452,8 @@ fn harvest(ed: &mut Editor, wanted: &HashMap<ElKey, RowKind>, out: &mut PreviewS
             }
             let mut b = Aabb::EMPTY;
             for (x, y) in &own {
-                b.grow(Vec3::new(*x as f32, *y as f32, dz));
-                b.grow(Vec3::new(*x as f32, *y as f32, dz + ed.height as f32));
+                b.grow(ed.plan_origin.at(*x, *y, dz));
+                b.grow(ed.plan_origin.at(*x, *y, dz + ed.height as f32));
             }
             grow_box(&mut out.boxes, key, &b);
             out.marks.push(PlanMark {
@@ -952,7 +953,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     paint_loose_hot(p, ed, &hot, shown().as_deref(), ov, to_s);
     if super::ui::card::cover().is_some() {
         let z = ed.elevation as f32;
-        let picks = selected_centres(p.ctx(), ed).into_iter().map(|c| (to_s(c), [c.x as f32, c.y as f32, z]));
+        let picks = selected_centres(p.ctx(), ed).into_iter().map(|c| (to_s(c), ed.plan_origin.at(c.x, c.y, z).to_array()));
         paint_selected(p, rect, false, ov, picks.collect());
     }
     let Some(set) = shown() else {
@@ -964,7 +965,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     }
     paint_covered(p, rect, false, &set, ov, &|b| {
         let c = (b.min + b.max) * 0.5;
-        Some(to_s(v2(f64::from(c.x), f64::from(c.y))))
+        Some(to_s(v2(f64::from(c.x) + ed.plan_origin.x, f64::from(c.y) + ed.plan_origin.y)))
     });
     let mut budget = HATCH_FRAME_MAX;
     let pulse = if hot.is_empty() {
@@ -1036,8 +1037,8 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     if set.omitted > 0 {
         if let Some(b) = &set.bounds {
             let (a, c) = (
-                to_s(v2(f64::from(b.min.x), f64::from(b.min.y))),
-                to_s(v2(f64::from(b.max.x), f64::from(b.max.y))),
+                to_s(v2(f64::from(b.min.x) + ed.plan_origin.x, f64::from(b.min.y) + ed.plan_origin.y)),
+                to_s(v2(f64::from(b.max.x) + ed.plan_origin.x, f64::from(b.max.y) + ed.plan_origin.y)),
             );
             let frame = Rect::from_two_pos(a, c);
             let line = vec![
