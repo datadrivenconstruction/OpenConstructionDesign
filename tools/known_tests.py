@@ -152,13 +152,13 @@ def probe_h01():
     towers = ["a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes",
               "a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey"]
     h01 = "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle"
-    runs = [("alone 40to41", "e2e_ai_project", ["--exact", towers[0]]),
-            ("alone 41to64", "e2e_ai_project", ["--exact", towers[1]]),
-            ("towers together", "e2e_ai_project", ["--exact", *towers]),
-            ("alone h01", "app_ai_b", ["--exact", h01])]
-    for label, target, rest in runs:
+    runs = [(f"{mode} {n} floors", mode, "e2e_ai_project", ["--exact", towers[0]])
+            for mode, n in (("debug", 10), ("debug", 20), ("debug", 40), ("release", 10), ("release", 20), ("release", 40))]
+    for label, mode, target, rest in runs:
         began = time.time()
-        p = subprocess.Popen(base + [target, "--", "--nocapture", *rest], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        os.environ["PROBE_FLOORS"] = label.split()[1]
+        cmd = base[:2] + (["--release"] if mode == "release" else []) + base[2:]
+        p = subprocess.Popen(cmd + [target, "--", "--nocapture", *rest], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         with open("check.log", "ab") as log:
             log.write(f"PROBE start '{label}'\n".encode())
             for raw in iter(p.stdout.readline, b""):
