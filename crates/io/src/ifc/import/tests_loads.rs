@@ -237,8 +237,11 @@ fn a_load_the_view_cannot_attach_is_named_and_the_analysis_model_lists_its_group
     assert!(warnings.iter().any(|w| w.contains(&format!("{id} (filter:roofs)"))), "{warnings:?}");
     assert!(ifc.contains(".LOADING_3D.,$,(#"), "LoadedBy: {ifc}");
     let opts = IfcOptions { schema: IfcSchema::Ifc2x3, ..Default::default() };
-    let (_, warnings) = export_ifc_with(&m, &opts).unwrap();
+    let (old, warnings) = export_ifc_with(&m, &opts).unwrap();
     assert!(warnings.iter().any(|w| w.contains("IFC2X3") && w.contains("filter:roofs")), "{warnings:?}");
+    // IFC2X3 has no Name on a derived unit
+    let units: Vec<&str> = old.lines().filter(|l| l.contains("=IFCDERIVEDUNIT(")).collect();
+    assert!(!units.is_empty() && units.iter().all(|l| !l.ends_with(".,$,$);")), "{units:?}");
 }
 
 #[test]
