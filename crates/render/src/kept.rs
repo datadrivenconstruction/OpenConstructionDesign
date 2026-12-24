@@ -8,8 +8,6 @@ use web_time::{Duration, Instant};
 
 /// The wait for a drawn frame that counts as slow when two come in a row.
 const SLOW: Duration = Duration::from_millis(250);
-/// The wait that counts as slow at once.
-const VERY_SLOW: Duration = Duration::from_millis(500);
 /// Time from a kept picture to the first one in between; each further one takes twice as long.
 const FIRST_GAP: Duration = Duration::from_secs(4);
 
@@ -52,8 +50,9 @@ impl KeptPicture {
         // the time between a drawn frame and the next, without its own CPU work, is the card's
         if let Some((at, cpu, true)) = self.last {
             let wait = now.saturating_duration_since(at).saturating_sub(cpu);
+            // two in a row: one long wait is as likely a pause in the page
             self.long = if wait > SLOW { self.long.saturating_add(1) } else { 0 };
-            self.slow |= wait > VERY_SLOW || self.long >= 2;
+            self.slow |= self.long >= 2;
         }
         #[cfg(test)]
         {
@@ -102,6 +101,13 @@ mod tests {
         for at in [0, 16, 32, 332, 348, 364] {
             assert!(!k.keep(t + ms(at), F), "at {at}");
         }
+        // nor is one long pause, or the tab being away for a while
+        for gap in [3000, 60_000] {
+            let mut k = KeptPicture::default();
+            for at in [0, 16, 32, 32 + gap, 48 + gap, 64 + gap] {
+                assert!(!k.keep(t + ms(at), F), "gap {gap}, at {at}");
+            }
+        }
         // a frame whose time is its own CPU work is not waiting for the card
         let mut k = KeptPicture::default();
         for i in 0..5 {
@@ -132,13 +138,14 @@ mod tests {
         let t = Instant::now();
         let mut k = KeptPicture::default();
         assert!(!k.keep(t, F));
-        assert!(k.keep(t + ms(2000), F), "one very slow frame is enough");
+        assert!(!k.keep(t + ms(2000), F), "one long wait is not enough");
+        assert!(k.keep(t + ms(4000), F));
         // kept frames follow each other fast: the picture stays for 4 s, then 8, then 16
         let at: Vec<u128> = (1..1000u32)
-            .filter(|&i| !k.keep(t + ms(2000) + ms(50) * i, F))
-            .map(|i| (2000 + 50 * i) as u128)
+            .filter(|&i| !k.keep(t + ms(4000) + ms(50) * i, F))
+            .map(|i| (4000 + 50 * i) as u128)
             .collect();
-        assert_eq!(at, [4000, 12000, 28000]);
+        assert_eq!(at, [6000, 14000, 30000]);
     }
 
     #[test]
@@ -147,12 +154,13 @@ mod tests {
         let s = Duration::from_secs(1);
         let mut k = KeptPicture::default();
         k.keep(t, F);
-        assert!(k.keep(t + s, F));
-        assert!(!k.keep(t + s + s / 10, Frame { only_uploads: false, ..F }), "camera or selection");
-        assert!(k.keep(t + s + s / 5, F));
-        assert!(!k.keep(t + s + s / 4, Frame { building: false, ..F }), "the queue is empty");
+        k.keep(t + s, F);
+        assert!(k.keep(t + s * 2, F));
+        assert!(!k.keep(t + s * 2 + s / 10, Frame { only_uploads: false, ..F }), "camera or selection");
+        assert!(k.keep(t + s * 2 + s / 5, F));
+        assert!(!k.keep(t + s * 2 + s / 4, Frame { building: false, ..F }), "the queue is empty");
         // the next build starts from scratch
-        assert!(!k.keep(t + s * 2, F));
+        assert!(!k.keep(t + s * 4, F));
     }
 
     #[test]
