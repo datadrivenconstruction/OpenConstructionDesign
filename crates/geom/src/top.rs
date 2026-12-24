@@ -453,6 +453,18 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 mod tests {
     use super::*;
 
+    /// A needle's own normal is noise: flatness is measured from the bigger triangle beside it.
+    #[test]
+    fn a_needle_stays_in_the_face_of_its_neighbour() {
+        let mut mesh = Mesh {
+            positions: vec![v3(0.0, 0.0, 0.0), v3(10.0, 0.0, 0.0), v3(5.0, -1e-6, 1e-12), v3(5.0, 5.0, 0.0)],
+            triangles: vec![[1, 0, 2], [0, 1, 3]],
+            face_of: vec![2, 2],
+        };
+        split_planes(&mut mesh);
+        assert_eq!(mesh.face_of[0], mesh.face_of[1]);
+    }
+
     fn rect(x0: f64, x1: f64, y0: f64, y1: f64) -> Vec<V2> {
         vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]
     }
