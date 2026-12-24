@@ -221,7 +221,7 @@ pub(crate) fn back_to(db: &Connection, was: &Tables) -> Result<Inv, Error> {
 }
 
 /// Rows of one statement; SQLite takes 32766 values.
-const ROWS: usize = 500;
+const ROWS: usize = 1;
 
 /// Inserts the rows of an emptied table, many to a statement: a statement per row made the SQL
 /// text the larger part of the undo step, and of the file.

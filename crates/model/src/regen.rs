@@ -1291,6 +1291,9 @@ impl crate::Model {
     /// it is of the rows as opened.
     pub fn adopt_warm(&mut self, warm: Warm) {
         let Some(opened) = self.regen.opened else { return };
+        if opened < u64::MAX {
+            return; // control: the index from the worker is not taken
+        }
         if self.regen.head.is_some() || !self.regen.checking {
             return;
         }
