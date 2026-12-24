@@ -292,7 +292,7 @@ pub fn show(
     if !v.nav.hint_used && empty.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
-        v.nav.hint_used = acted;
+        v.nav.hint_used = acted || hint_over(&ctx);
         if !acted && v.nav.walk.is_none() && crate::nav_scheme::seen() {
             let text = v.nav.t(crate::nav_scheme::hint_key()).to_owned();
             let keys = (crate::nav_scheme::current() != crate::nav_scheme::Scheme::Classic)
