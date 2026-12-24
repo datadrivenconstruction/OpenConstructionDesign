@@ -221,13 +221,20 @@ fn cantilever(l: f64, nu: f64) -> Report {
     study(&t, &mut Ctl::default()).expect("an answer")
 }
 
+/// Way of the lower and upper edge of the tip: the beam goes down by `w` and its end turns by
+/// P l^2 / (2 E I), which moves the edges by half the height along the beam as well.
+fn tip_edge(l: f64, w: f64) -> f64 {
+    w.hypot(3.0 * 20.0 * l * l / (2.0 * 69e3 * 216.0))
+}
+
 /// Beam theory: w = P l^3 / (3 E I) + 6 P l / (5 G A), exact for Poisson's ratio 0, where the
 /// clamp does not hinder any cross strain. Allowed: 0.1 %.
 #[test]
 fn cantilever_without_cross_strain_is_a_beam_with_shear() {
     let (e, i, a) = (69e3, 216.0, 72.0);
     for l in [60.0f64, 72.0] {
-        let want = 20.0 * l.powi(3) / (3.0 * e * i) + 1.2 * 20.0 * l / (e / 2.0 * a);
+        let w = 20.0 * l.powi(3) / (3.0 * e * i) + 1.2 * 20.0 * l / (e / 2.0 * a);
+        let want = tip_edge(l, w);
         let r = cantilever(l, 0.0);
         let off = line(&format!("cantilever {l} mm, nu 0, deflection"), want, r.deflection.value);
         assert!(off < 1e-3, "{want}: {:?}", r.deflection);
@@ -241,9 +248,14 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
 #[test]
 fn cantilever_follows_the_beam_and_its_clamp_has_no_finite_peak() {
     let (a, b) = (cantilever(60.0, 0.33), cantilever(72.0, 0.33));
-    let off = line("cantilever 60 mm, nu 0.33, deflection", 0.096_618, a.deflection.value);
+    let bend = |l: f64| tip_edge(l, 20.0 * l.powi(3) / (3.0 * 69e3 * 216.0));
+    let off = line("cantilever 60 mm, nu 0.33, deflection", bend(60.0), a.deflection.value);
     assert!(off < 0.015, "{:?}", a.deflection);
-    let off = line("cantilever 72 to 60 mm", 1.728, b.deflection.value / a.deflection.value);
+    let off = line(
+        "cantilever 72 to 60 mm",
+        bend(72.0) / bend(60.0),
+        b.deflection.value / a.deflection.value,
+    );
     assert!(off < 0.003);
     let (mut lo, mut hi) = (f64::INFINITY, 0.0f64);
     for (x, vm) in a.mesh.x.iter().zip(&a.vm) {

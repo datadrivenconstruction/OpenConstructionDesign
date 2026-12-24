@@ -187,9 +187,27 @@ fn pattern(n: usize, t: &[[usize; 10]]) -> (Vec<usize>, Vec<u32>) {
     (ptr, col)
 }
 
+/// Inverse of the diagonal block of node `i` in the group `own`. Half the row sum of the
+/// couplings to other groups is added: with it the sweeps are positive definite on any mesh.
+fn damped_inverse(k: &Matrix, i: usize, own: std::ops::Range<usize>) -> [f64; 9] {
+    let a = k.a[k.slot(i, i)];
+    let mut m = [[a[0], a[1], a[2]], [a[3], a[4], a[5]], [a[6], a[7], a[8]]];
+    for e in k.ptr[i]..k.ptr[i + 1] {
+        if !own.contains(&(k.col[e] as usize)) {
+            for (r, m) in m.iter_mut().enumerate() {
+                m[r] += 0.5 * k.a[e][3 * r..3 * r + 3].iter().map(|v| v.abs()).sum::<f64>();
+            }
+        }
+    }
+    let (m, d) = adjugate(m);
+    let mut o = [0.0; 9];
+    (0..9).for_each(|q| o[q] = m[q / 3][q % 3] / d);
+    o
+}
+
 struct Precond<'a> {
     k: &'a Matrix,
-    /// Inverse of the diagonal blocks.
+    /// Inverse of the diagonal blocks, damped by the couplings between groups.
     inv: Vec<[f64; 9]>,
     groups: Vec<usize>,
     /// Rigid motions of the clusters at each node, zero where it is held.
@@ -206,15 +224,6 @@ impl<'a> Precond<'a> {
         parts: &[(usize, usize)],
         room: usize,
     ) -> Result<Precond<'a>, SolidError> {
-        let inv = (0..k.n)
-            .map(|i| {
-                let a = k.a[k.slot(i, i)];
-                let (m, d) = adjugate([[a[0], a[1], a[2]], [a[3], a[4], a[5]], [a[6], a[7], a[8]]]);
-                let mut o = [0.0; 9];
-                (0..9).for_each(|q| o[q] = m[q / 3][q % 3] / d);
-                o
-            })
-            .collect();
         let mut groups = vec![0];
         for g in 1..=GROUPS {
             let end = parts[(parts.len() * g).div_ceil(GROUPS) - 1].1;
@@ -222,6 +231,10 @@ impl<'a> Precond<'a> {
                 groups.push(end);
             }
         }
+        let inv = groups
+            .windows(2)
+            .flat_map(|g| (g[0]..g[1]).map(move |i| damped_inverse(k, i, g[0]..g[1])))
+            .collect();
         let mut modes = vec![[[0.0; 6]; 3]; k.n];
         let mut cluster = vec![0; k.n];
         for (g, &(l, h)) in parts.iter().enumerate() {

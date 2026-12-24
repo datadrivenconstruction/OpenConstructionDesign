@@ -247,6 +247,10 @@ fn one(
 
 pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
     let (mat, yield_stress) = check(t)?;
+    let n = t.body.pieces();
+    if n != 1 {
+        return Err(SolidError::Pieces(n));
+    }
     let h = t.h.unwrap_or_else(|| first_size(t.body));
     if !(h.is_finite() && h > 0.0) {
         return Err(SolidError::Value("element size"));

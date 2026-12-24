@@ -229,6 +229,31 @@ impl Body {
         Ok(b)
     }
 
+    /// Separate solids. A closed surface around a hollow inside turns inwards and does not count.
+    pub fn pieces(&self) -> usize {
+        fn root(up: &mut [usize], mut i: usize) -> usize {
+            while up[i] != i {
+                up[i] = up[up[i]];
+                i = up[i];
+            }
+            i
+        }
+        let mut up: Vec<usize> = (0..self.p.len()).collect();
+        for t in &self.t {
+            for k in 1..3 {
+                let (a, b) = (root(&mut up, t[0]), root(&mut up, t[k]));
+                up[a.max(b)] = a.min(b);
+            }
+        }
+        let c = self.p[self.t[0][0]];
+        let mut volume: BTreeMap<usize, f64> = BTreeMap::new();
+        for t in &self.t {
+            let p = t.map(|v| sub(self.p[v], c));
+            *volume.entry(root(&mut up, t[0])).or_default() += dot(p[0], cross(p[1], p[2]));
+        }
+        volume.values().filter(|&&v| v > 0.0).count()
+    }
+
     /// Fills `face`; returns the sharp edges.
     fn find_faces(&mut self) -> Vec<(usize, usize)> {
         let lim = SMOOTH_DEG.to_radians().cos();

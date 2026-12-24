@@ -197,6 +197,18 @@ fn two_bodies_in_one_part_are_named() {
 }
 
 #[test]
+fn a_hollow_inside_is_no_second_piece() {
+    let (mut x, mut t) = prism_tris(&rect(0.0, 0.0, 30.0, 20.0), None, 20.0);
+    let (y, s) = prism_tris(&rect(10.0, 6.0, 20.0, 14.0), None, 8.0);
+    let n = x.len();
+    x.extend(y.iter().map(|&p| add(p, [0.0, 0.0, 6.0])));
+    t.extend(s.iter().map(|&[a, b, c]| [a + n, c + n, b + n]));
+    let b = Body::new(&x, &t).expect("a body");
+    assert!((b.volume - (12000.0 - 640.0)).abs() < 1e-6, "{}", b.volume);
+    assert_eq!(b.pieces(), 1);
+}
+
+#[test]
 fn every_phase_reports_and_can_be_stopped() {
     let b = prism(&rect(0.0, 0.0, 30.0, 12.0), None, 6.0);
     let mut t = steel(&b);
