@@ -530,3 +530,27 @@ fn the_slab_thickness_grip_of_a_far_model_is_in_the_scene() {
     assert!(!grips.is_empty());
     assert!(grips.iter().all(|g| g.pos.x.abs() < 100.0 && g.pos.y.abs() < 100.0 && g.anchor.x.abs() < 100.0));
 }
+
+/// Prints the read time on a file of half a gigabyte of meshes (past the test capture).
+#[test]
+fn the_bounds_of_a_half_gigabyte_of_meshes_are_timed() {
+    let ed = Editor::new_in_memory().unwrap();
+    // 100 meshes of 4.8 MB
+    for k in 0..100 {
+        add_mesh(&ed, 500_000.0 + f64::from(k), 5_800_000.0, 200_000);
+    }
+    let path = std::env::temp_dir().join(format!("ddc_mesh_bounds_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let path_str = path.to_str().unwrap();
+    ed.model.sql().execute("VACUUM INTO ?1", [path_str]).unwrap();
+    drop(ed);
+    let model = ddc_model::Model::open(path_str).unwrap();
+    let started = std::time::Instant::now();
+    let bounds = crate::scene_origin::plan_bounds(&model).unwrap();
+    let took = started.elapsed();
+    drop(model);
+    let _ = std::fs::remove_file(&path);
+    let line = format!("MESH-BOUNDS-TIME 100 meshes 480 MB: {} ms\n", took.as_millis());
+    std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes()).unwrap();
+    assert_eq!(bounds, [[500_000.0, 5_800_000.0], [500_099.0, 5_800_000.0]]);
+}
