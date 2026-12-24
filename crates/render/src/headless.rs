@@ -1748,7 +1748,9 @@ mod tests {
                 let [r, g, b] = px(&img, 55, 24);
                 seen.push(i32::from(r) - i32::from(g.max(b)));
             }
-            assert!(seen[0] < 30 && seen[1] > 60, "{style:?}: redness without and with paint {seen:?}");
+            // x-ray is see-through: the background dilutes the paint
+            let least = if matches!(style, VisualStyle::XRay) { 20 } else { 60 };
+            assert!(seen[0] < 30 && seen[1] > least, "{style:?}: redness without and with paint {seen:?}");
         }
     }
 

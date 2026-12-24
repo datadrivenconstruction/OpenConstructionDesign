@@ -246,7 +246,7 @@ fn a_component_wears_its_material_colour() {
     let level = ed.level;
     let id = ed.model.add_component(&ddc_model::CompSpec::at(level, ctype, 0.0, 0.0)).unwrap();
     assert!(!drawn(&mut ed), "the probe colour before it is set");
-    let used = ed.model.element_materials().unwrap();
+    let used = ed.model.material_uses().unwrap();
     let names: Vec<String> = used.into_iter().filter(|u| u.0 == "comp" && u.1 == id).map(|u| u.2).collect();
     assert!(!names.is_empty(), "the sink names its material");
     for name in names {
@@ -348,7 +348,7 @@ fn a_roof_shows_a_painted_layer_under_an_unpainted_finish() {
     let seen = drawn_colours(&mut ed);
     assert!(seen.contains(&rgb(colour(2))), "{seen:?}");
     assert!(seen.contains(&crate::editor::opening_fill::STEEL), "the gutters stay metal: {seen:?}");
-    paint_as(&mut ed, "membrane", PROBE);
+    paint(&mut ed, "membrane");
     let seen = drawn_colours(&mut ed);
     assert!(seen.contains(&rgb(PROBE)) && seen.contains(&crate::editor::opening_fill::STEEL), "{seen:?}");
 }

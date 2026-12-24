@@ -381,6 +381,8 @@ pub struct Editor {
     pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
     pub revision: u64,
+    /// Tells editors apart for caches keyed by `revision`, which every editor counts from zero.
+    pub(crate) uid: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
     /// Tags and dimensions per level, see `tags_on` and `dims_on`.
@@ -633,6 +635,10 @@ impl Editor {
             undo_kept: vec![],
             underlays: Default::default(),
             revision: 0,
+            uid: {
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            },
             joint_view: Default::default(),
             levels_memo: Default::default(),
             ann_memo: Default::default(),
