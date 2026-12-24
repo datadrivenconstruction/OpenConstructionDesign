@@ -527,3 +527,69 @@ fn the_warning_of_a_deleted_wall_stays_on_its_edge() {
         assert_eq!(f.states()[1], (1, LinkState::SourceLost));
     }
 }
+
+#[test]
+fn an_edge_of_an_arc_wall_moved_away_does_not_come_back_with_a_straight_wall() {
+    for by in [(1.5, 10.0), (0.0, 10.0)] {
+        let mut f = fx();
+        f.m.set_wall_bulge(f.walls[1], 0.2).unwrap();
+        assert_eq!(f.states()[1], (1, LinkState::Blocked));
+        f.m.move_elements(&[Target::Slab(f.slab)], by).unwrap();
+        let put = f.m.slab_rings(f.slab).unwrap();
+        f.m.set_wall_bulge(f.walls[1], 0.0).unwrap();
+        assert_eq!(f.m.slab_rings(f.slab).unwrap(), put, "{by:?}");
+        f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+        assert_eq!(f.m.slab_rings(f.slab).unwrap(), put, "{by:?}");
+        for _ in 0..3 {
+            f.m.undo().unwrap();
+        }
+        assert!(f.has_corner(6.0, 0.0) && f.has_corner(6.0, 4.0), "{by:?}");
+        assert_eq!(f.states()[1], (1, LinkState::Blocked), "{by:?}");
+    }
+}
+
+#[test]
+fn a_blocked_floor_moved_away_does_not_jump_back() {
+    // 4 m is the depth of the room: one edge lands where another one was
+    for up in [10.0, 4.0] {
+        let mut f = fx();
+        // past the opposite wall: the outline would turn over, so the floor stays
+        f.m.set_wall_axis(f.walls[1], (-1.0, 0.0), (-1.0, 4.0)).unwrap();
+        assert!(f.states().iter().all(|s| s.1 == LinkState::Blocked), "{:?}", f.states());
+        f.m.move_elements(&[Target::Slab(f.slab)], (0.0, up)).unwrap();
+        let put = f.m.slab_rings(f.slab).unwrap();
+        f.m.set_wall_axis(f.walls[1], C[1], C[2]).unwrap();
+        assert_eq!(f.m.slab_rings(f.slab).unwrap(), put, "{up}");
+    }
+}
+
+#[test]
+fn an_arc_wall_and_its_floor_moved_together_stay_bound() {
+    let mut f = fx();
+    f.m.set_wall_bulge(f.walls[1], 0.2).unwrap();
+    let mut all: Vec<Target> = f.walls.iter().map(|&w| Target::Wall(w)).collect();
+    all.push(Target::Slab(f.slab));
+    f.m.move_elements(&all, (1.5, 10.0)).unwrap();
+    assert_eq!(f.states()[1], (1, LinkState::Blocked));
+    f.m.set_wall_bulge(f.walls[1], 0.0).unwrap();
+    f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
+    assert!(f.has_corner(8.5, 10.0) && f.has_corner(8.5, 14.0), "{:?}", f.m.slab_rings(f.slab));
+}
+
+#[test]
+fn a_sketch_drawn_away_along_a_wall_counts_its_released_edges() {
+    let mut f = fx();
+    // 10 m up along the walls on the sides: still on their lines, no longer beside them
+    let up: Vec<V2> = C.iter().map(|p| v2(p.0, p.1 + 10.0)).collect();
+    let sk = Sketch { curves: (0..4).map(|k| SketchCurve::Line { a: up[k], b: up[(k + 1) % 4] }).collect() };
+    assert_eq!(f.m.finish_linked_sketch(f.host(), &sk, &[]).unwrap(), 4);
+    assert!(f.states().iter().all(|s| s.1 != LinkState::Linked), "{:?}", f.states());
+}
+
+#[test]
+fn an_unreadable_sketch_does_not_refuse_other_work() {
+    let mut f = fx();
+    f.m.delete_wall(f.walls[1]).unwrap();
+    f.m.db.execute("UPDATE sketch SET data='?' WHERE host_kind='slab' AND host=?1", [f.slab]).unwrap();
+    f.m.add_level("L2", 3.0).unwrap();
+}
