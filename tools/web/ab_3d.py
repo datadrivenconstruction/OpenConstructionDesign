@@ -191,6 +191,9 @@ def complete(play, path, tag, limit=90, stall=20):
         t = et.T(browser, path, None, set())
         ctx = t.context(et.WIDE)
         ctx.add_init_script(COUNT)
+        said = []
+        ctx.on("console", lambda m: said.append(f"console {m.type}: {m.text[:300]}") if m.type in ("error", "warning") else None)
+        ctx.on("weberror", lambda e: said.append(f"pageerror: {str(e.error)[:300]}"))
         p = t.demo(ctx)
         p.g.set_default_timeout(600_000)
         p.ev("window.__reset(); window.__busy = 0")
@@ -208,6 +211,21 @@ def complete(play, path, tag, limit=90, stall=20):
             elif time.time() - since > stall and now > stall + 10:
                 break
         model = p.ev(PROBE)[5]
+
+        def state(when):
+            frame = p.ev(PROBE)[0]
+            crop = p.g.screenshot(clip=LABEL, timeout=600_000)
+            print(f"state {tag} {when}: app_frame={frame} t={time.time() - t0:.0f}s ddc_error={p.ev('String(window.ddc.error || null)')}"
+                  f" label_crop={read(crop) or '-'}", flush=True)
+            return frame
+
+        state("watch ended")
+        p.g.wait_for_timeout(30_000)
+        asleep = state("30s later, still no input")
+        for k in range(20):
+            p.g.mouse.move(600 + k * 4, 500)
+            p.g.wait_for_timeout(250)
+        print(f"state {tag} new app frames from the mouse: {state('after 5s of mouse') - asleep}", flush=True)
         first = p.g.screenshot(path=f"shots/{tag}.png", timeout=600_000)
         p.g.wait_for_timeout(3000)
         still = first == p.g.screenshot(timeout=600_000)
@@ -223,6 +241,9 @@ def complete(play, path, tag, limit=90, stall=20):
         p.settle(2, 600)
         p.g.screenshot(path=f"shots/{tag}-after-input.png", timeout=600_000)
         ref_crop, ref = p.g.screenshot(clip=LABEL, timeout=600_000), p.ev(PROBE)[4]
+        for line in said[:40]:
+            print("said", tag, line, flush=True)
+        print("said", tag, f"{len(said)} errors/warnings/pageerrors", flush=True)
         drawn = 0
         for now, frame, drew, b, tris, crop in samples:
             print(f"sec {tag} t={now:5.1f} frames_drawn={drew:3} (+{drew - drawn}) app_frame={frame} busy_ms={b:6.0f}"
