@@ -593,8 +593,6 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     crate::site_ctx::paint_attribution(&ui.painter_at(rect), rect, ed, ink, Some(back));
 }
 
-}
-
 /// The 3D view as a view adapter: camera and rectangle of the frame, scene measured from `o`, work plane `plane` of the scene.
 pub fn adapter(
     cam: &ddc_render::OrbitCamera,
