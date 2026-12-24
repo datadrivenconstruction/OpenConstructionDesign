@@ -357,7 +357,7 @@ impl Peer {
                     }
                     self.log.push(Entry { user, edit: env, on: false, undone: false });
                     self.applied = seq;
-                    self.release(model);
+                    self.release_held(model);
                     self.flush();
                 }
                 Down::Seq { seq, user, local, env } if seq == self.applied + 1 => {

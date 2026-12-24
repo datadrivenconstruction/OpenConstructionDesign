@@ -106,7 +106,7 @@ impl Live {
             }
         }
         let used = taken.is_some();
-        let mut peer = match taken {
+        let peer = match taken {
             Some((mut p, replay)) => {
                 if let Some(r) = &waiting {
                     p.restore(&mut ed.model, r, replay);

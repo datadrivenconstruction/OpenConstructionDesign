@@ -233,7 +233,7 @@ pub(super) struct Sync {
     done: BTreeMap<u64, Done>,
     lost: Vec<Lost>,
     /// The model was replaced or cannot be noted: the session cannot go on.
-    broken: Option<String>,
+    pub broken: Option<String>,
 }
 
 impl Peer {
@@ -472,12 +472,12 @@ impl Peer {
                 held: replay,
             });
         }
-        self.release(model);
+        self.release_held(model);
     }
 
     /// Puts back the kept edits whose turn has come: an edit goes over the log it was made on,
     /// which may hold what it edits.
-    pub(super) fn release(&mut self, model: &mut Model) {
+    pub(super) fn release_held(&mut self, model: &mut Model) {
         for p in self
             .sync
             .pending
