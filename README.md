@@ -135,6 +135,42 @@ run with ddc 2.1.0.
 
 <!-- Captions and element counts are provisional: they follow the finished model and its picture. -->
 
+### Plant room
+
+<p align="center"><img src="docs/images/readme/show/plant-hero.webp" alt="Plant room" width="100%"></p>
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/readme/show/plant-joint.webp" alt="A flanged joint" width="100%"><br><b>A flanged joint</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/plant-cut.webp" alt="Cut open" width="100%"><br><b>Cut open</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/plant-drawing.webp" alt="Plan" width="100%"><br><b>Plan</b></td>
+</tr>
+</table>
+
+Two water-to-water heat pumps, a plate heat exchanger, two buffer vessels, pump sets, headers, valves and supports. 2,849 elements. It is not a finished design.
+
+```sh
+ddc run --new examples/showcase/plant/plant_room.lua --out plant_room.ddc --allow-many
+```
+
+### Gear reducer
+
+<p align="center"><img src="docs/images/readme/show/gearbox-hero.webp" alt="Gear reducer" width="100%"></p>
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/readme/show/gearbox-joint.webp" alt="Gear mesh" width="100%"><br><b>Gear mesh</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/gearbox-cut.webp" alt="Opened up" width="100%"><br><b>Opened up</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/gearbox-drawing.webp" alt="Drawing" width="100%"><br><b>Drawing</b></td>
+</tr>
+</table>
+
+Not only buildings: a two-stage helical reducer with involute teeth, stepped shafts, bearings, seals and a split housing. 607 elements. No strength calculation is made or implied.
+
+```sh
+ddc run --new examples/showcase/gearbox/gearbox.lua --out gearbox.ddc
+```
+
 ### Office tower
 
 <p align="center"><img src="docs/images/readme/show/tower-hero.webp" alt="Office tower" width="100%"></p>
