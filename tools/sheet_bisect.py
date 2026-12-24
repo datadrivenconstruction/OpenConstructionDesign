@@ -50,8 +50,19 @@ def rows(c, extra=False, tag=None):
     if tag:
         (OUT / tag).mkdir(exist_ok=True)
         env["SHEET_SVG_DIR"] = str(OUT / tag)
-    r = subprocess.run(["cargo", "test", "-p", "ddc-io", "--test", "golden_sheets"], cwd=WT, env=env,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    def run():
+        return subprocess.run(["cargo", "test", "-p", "ddc-io", "--test", "golden_sheets"], cwd=WT, env=env,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+    r = run()
+    # a commit that does not build gets the later commit that repaired the build
+    fix = os.environ.get("FIX")
+    if r.returncode and fix:
+        diff = subprocess.run(["git", "diff", f"{fix}~1", fix, "--", "crates"], cwd=ROOT, check=True, capture_output=True).stdout
+        if subprocess.run(["git", "apply", "--3way"], cwd=WT, input=diff).returncode == 0:
+            r = run()
+        else:
+            git("reset", "-q", "--hard", cwd=WT)
     got = None
     if r.returncode == 0:
         got = {}
@@ -87,7 +98,7 @@ def search(chain, a, b, ra, rb, depth=0):
         base = git("merge-base", parents[0], side)
         sub = [base] + git("rev-list", "--first-parent", "--reverse", f"{base}..{side}").splitlines()
         rx, ry = rows(base), rows(side)
-        if len(sub) > 1 and rx is not None and ry is not None and depth < 3:
+        if len(sub) > 1 and rx is not None and ry is not None and depth < 4:
             say(f"inside {chain[b][:9]}: {len(sub) - 1} steps {base[:9]}..{side[:9]}")
             search(sub, 0, len(sub) - 1, rx, ry, depth + 1)
 

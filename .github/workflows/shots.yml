@@ -85,8 +85,9 @@ jobs:
         timeout-minutes: 280
         shell: bash
         env:
-          OLD: cb2b8a6b3
-          NEW: 730a85189
+          OLD: 8d14d0718
+          FIX: 2de0563a7
+          NEW: b6b4f04649
         run: python tools/sheet_bisect.py
       - uses: actions/upload-artifact@v4
         if: always()
