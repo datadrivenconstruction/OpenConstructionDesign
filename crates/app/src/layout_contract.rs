@@ -8883,3 +8883,35 @@ fn a_right_to_left_form_has_its_names_on_the_right() {
         }
     }
 }
+
+/// A cell that gets wider after the first frames takes the room: the versions list cut its
+/// second button to nothing.
+#[test]
+fn a_right_to_left_grid_grows_when_its_content_does() {
+    use crate::ui_kit::GridExt as _;
+    const LONG: &str = "a long action that needs its room";
+    let ctx = egui::Context::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0));
+    let mut width = 0.0;
+    for frame in 0..8 {
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    egui::Grid::new("t.grow").num_columns(2).show_sided(ui, "t.grow", |ui| {
+                        ui.label("name");
+                        ui.horizontal(|ui| {
+                            let text = if frame < 4 { "go" } else { LONG };
+                            width = ui.add(egui::Label::new(text).truncate()).rect.width();
+                        });
+                        ui.end_row();
+                    });
+                });
+            });
+        });
+    }
+    assert!(width > 150.0, "the cell stayed {width} wide");
+}

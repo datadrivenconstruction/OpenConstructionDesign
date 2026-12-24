@@ -466,9 +466,16 @@ impl GridExt for egui::Grid {
         // the caller's salt, not the place in the window: a row appearing above moves nothing
         let key = ui.id().with((salt, "ddc.grid.width"));
         let was = ui.data(|d| d.get_temp::<f32>(key));
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-            // the first frame has no width yet: the grid takes the whole line to measure itself
-            ui.add_space(was.map_or(0.0, |w| (ui.available_width() - w).max(0.0)));
+        // the first frame has no width yet: the grid takes the whole line to measure itself
+        let mut room = ui.available_rect_before_wrap();
+        let line = ui.available_width();
+        room.min.x += was.map_or(0.0, |w| (line - w).max(0.0));
+        // moved, not narrowed: confined to last frame's width a cell that grew is squeezed for good
+        room.max.x = room.min.x + line;
+        let lay = egui::UiBuilder::new()
+            .max_rect(room)
+            .layout(egui::Layout::left_to_right(egui::Align::Min));
+        ui.scope_builder(lay, |ui| {
             let out = self.show(ui, add);
             let now = out.response.rect.width();
             if was.is_none_or(|w| (now - w).abs() > 0.5) {

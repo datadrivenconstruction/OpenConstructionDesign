@@ -13,8 +13,9 @@ mode select
 fit
 frames 4
 shot plan_drawn.png
-# the partition is dragged sideways, then the right wall is picked and its end pulled a little aside
-drag-at 4,2.5 5,2.5 12
+# the partition is picked and dragged sideways, then the right wall is picked and its end pulled a little aside
+at 4,1.5
+drag-at 4,1.5 5,1.5 12
 frames 4
 shot plan_partition_moved.png
 at 8,2
