@@ -468,7 +468,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             vec![]
         }
         ModelStep::Comp { id, spec } => {
-            m.mep_update_device(*id, spec)?;
+            m.update_component(*id, spec)?;
             vec![]
         }
         ModelStep::Family { def, overwrite } => {
