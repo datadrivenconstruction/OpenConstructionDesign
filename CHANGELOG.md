@@ -145,6 +145,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A model more than about 16 km from the origin gets a warning. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **Nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - In stepped-back buildings (ziggurat form) the longest escape route of a generated plan can be longer than in 2.1.0. Check the escape routes of such plans.
 - On computers without a graphics card, showing the edges of the model is still slow, though faster than in 2.1.0.
+- On computers without a graphics card, for example virtual machines or remote desktop, the 3D view may pause for a few seconds at the first section cut and when shadows are switched on.
 - Building services, cable sizes, structure and sprinklers from the program or the assistant are preliminary and need a qualified engineer.
 
 ## 2.1.0 (2026-12-23)
