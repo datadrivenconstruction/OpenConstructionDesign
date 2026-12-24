@@ -148,6 +148,8 @@ pub mod readset;
 pub mod reqbook;
 pub mod rows;
 pub mod session;
+#[cfg(feature = "gui")]
+pub(crate) mod shot_tool;
 pub mod section_text;
 pub mod self_check;
 pub mod see_result;
