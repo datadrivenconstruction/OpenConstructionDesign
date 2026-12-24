@@ -652,3 +652,47 @@ fn a_move_with_nothing_to_pull_keeps_what_the_plan_has_read() {
         .unwrap()
     });
 }
+
+/// A plan that moves a device whose stub it holds, with the pass-by on or off; `drawn` adds a run
+/// by hand from the same connector first. The model, what was noted and the moves passed by.
+fn held_move(follow_all: bool, drawn: bool) -> (Vec<(String, Vec<String>)>, Vec<Torn>, u64) {
+    let (mut m, l, sa, comp, stub) = diffuser_on_main();
+    // the plan's own: what stood before the hand drew
+    let held = m.mep_runs(None).unwrap();
+    assert!(held.contains(&stub));
+    if drawn {
+        let q = m.component_ports(Some(comp)).unwrap()[0].at;
+        let pts = vec![q, (q.0, q.1, q.2 + 0.3), (q.0 + 2.0, q.1, q.2 + 0.3)];
+        m.add_mep_run(&duct(sa, l, pts)).unwrap();
+    }
+    super::follow::FOLLOW_ALL.with(|f| f.set(follow_all));
+    let before = super::follow::PASSED_BY.with(std::cell::Cell::get);
+    let (_, torn) = with_deferred_follow(|| {
+        with_held_runs(held, || {
+            apply(&mut m, |m| {
+                let mut s = m.component(comp)?;
+                s.at.0 += 0.5;
+                m.mep_update_device(comp, &s)
+            })
+            .unwrap()
+        })
+    });
+    super::follow::FOLLOW_ALL.with(|f| f.set(false));
+    let passed = super::follow::PASSED_BY.with(std::cell::Cell::get) - before;
+    let torn = m.torn_runs(&torn).unwrap();
+    (everything(&m), torn, passed)
+}
+
+#[test]
+fn a_move_with_only_held_runs_is_passed_by_and_gives_the_same_model() {
+    let (fast, slow) = (held_move(false, false), held_move(true, false));
+    assert_eq!((&fast.0, &fast.1), (&slow.0, &slow.1));
+    assert_eq!((fast.2, slow.2), (1, 0));
+}
+
+#[test]
+fn a_run_drawn_by_hand_at_a_held_device_still_follows_it() {
+    let (fast, slow) = (held_move(false, true), held_move(true, true));
+    assert_eq!((&fast.0, &fast.1), (&slow.0, &slow.1));
+    assert_eq!(fast.2, 0, "a run that is not held was passed by");
+}

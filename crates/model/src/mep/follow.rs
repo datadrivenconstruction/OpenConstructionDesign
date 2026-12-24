@@ -231,6 +231,10 @@ thread_local! {
     static SESSION: Cell<u64> = const { Cell::new(0) };
     #[cfg(test)]
     pub(super) static OFF: Cell<bool> = const { Cell::new(false) };
+    #[cfg(test)]
+    pub(super) static FOLLOW_ALL: Cell<bool> = const { Cell::new(false) };
+    #[cfg(test)]
+    pub(super) static PASSED_BY: Cell<u64> = const { Cell::new(0) };
     static FOLLOWED: Cell<bool> = const { Cell::new(false) };
     static PROBLEMS: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
     static WARNED: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
@@ -1168,7 +1172,8 @@ impl Model {
         let stood = self.placement_now(id)?;
         self.mep_group("comp_edit", |m| {
             m.update_component(id, s)?;
-            if m.ports_before(&[id]) == all {
+            let after = m.ports_before(&[id]);
+            if after == all || m.nothing_follows(id, &stood, &all, &after)? {
                 return Ok(());
             }
             let before = m.joined_ports(all)?;
@@ -1179,6 +1184,31 @@ impl Model {
             m.reseat(&before, &was)?;
             m.follow_ports(&before, &was)
         })
+    }
+
+    /// Whether following device `id` would write and name nothing: it moved or turned (so no unit
+    /// is reseated), it kept every connector (so none is relinked or lost), and where they were
+    /// lie no cable and only held runs, which never follow.
+    fn nothing_follows(&self, id: i64, stood: &Placement, before: &[WorldPort], after: &[WorldPort]) -> Result<bool, Error> {
+        #[cfg(test)]
+        if FOLLOW_ALL.with(Cell::get) {
+            return Ok(false);
+        }
+        if same_place(stood, &self.placement_now(id)?) || !before.iter().all(|b| after.iter().any(|a| a.name == b.name)) {
+            return Ok(false);
+        }
+        let (ends, cables) = (self.run_ends()?, self.cables_now()?);
+        let free = before.iter().all(|b| {
+            let p = at(b.at);
+            let from = cables.partition_point(|e| e.x < p.x - PORT_TOL);
+            ends.ids(p, b.domain).into_iter().all(is_held)
+                && !cables[from..].iter().take_while(|e| e.x <= p.x + PORT_TOL).any(|e| (*e - p).len() < PORT_TOL)
+        });
+        #[cfg(test)]
+        if free {
+            PASSED_BY.with(|n| n.set(n.get() + 1));
+        }
+        Ok(free)
     }
 
     /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
