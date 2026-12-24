@@ -204,3 +204,46 @@ fn a_railing_along_an_arc_is_built_curved_everywhere() {
         assert!(along.is_some_and(|n| n > 8), "{tool}: the path goes out along the arc, {along:?}");
     }
 }
+
+/// The drawn 8 x 4 m test plan at 100 px/m with a metre of paper round it, and its reading.
+fn drawn_house() -> (Vec<u8>, J) {
+    let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let drawn = SynthPlan {
+        walls: vec![
+            w((0.0, 0.0), (8.0, 0.0), 0.3),
+            w((8.0, 0.0), (8.0, 4.0), 0.3),
+            w((8.0, 4.0), (0.0, 4.0), 0.3),
+            w((0.0, 4.0), (0.0, 0.0), 0.3),
+            w((4.0, 0.0), (4.0, 4.0), 0.12),
+        ],
+        openings: vec![o(4, 1.5, 0.9, true), o(0, 5.25, 1.5, false)],
+    };
+    let (img, _) = drawn.render(100.0, 1.0, WallStyle::Filled);
+    let reading = json!({
+        "walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3], [4, 0, 4, 4, 0.12]],
+        "doors": [[4, 1.95, 0.9]],
+        "windows": [[6, 0, 1.5]],
+    });
+    (img.to_png().unwrap(), reading)
+}
+
+fn drafted(picture: Vec<u8>, extra: J) -> (PureRun, J) {
+    let mut r = with_picture(&Editor::new_in_memory().unwrap(), "drawn.png", picture);
+    let mut args = json!({"title": "Plan", "id": 1});
+    for (k, v) in extra.as_object().unwrap() {
+        args[k.as_str()] = v.clone();
+    }
+    let reply = call(&mut r, "plan_from_image", args);
+    (r, reply)
+}
+
+/// `width_m` of the call is the drawn plan's, 8.3 m of ink, not the 10.3 m picture's.
+#[test]
+fn a_scale_of_the_person_wins_over_the_walls() {
+    let (picture, reading) = drawn_house();
+    let (mut r, reply) = drafted(picture, json!({"plan": reading, "width_m": 8.3}));
+    let placed = r.core_mut().placed.clone();
+    let (lo, hi) = placed[0].underlay.bbox().unwrap();
+    assert!((hi.0 - lo.0 - 10.3).abs() < 0.1, "{:?} {reply}", (lo, hi));
+}

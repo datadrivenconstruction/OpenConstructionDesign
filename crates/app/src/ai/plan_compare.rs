@@ -179,22 +179,44 @@ pub fn read_picture(c: &Core, bytes: &[u8], m_per_px: f64) -> Result<PictureRead
 }
 
 /// Metres per pixel of the picture found by laying its walls on the walls of a reading, which
-/// is in metres; none when they do not meet.
-pub fn scale_of_reading(c: &Core, bytes: &[u8], (w, h): (u32, u32), walls: &[Line]) -> Option<f64> {
+/// is in metres; an error says why it cannot be trusted.
+pub fn scale_of_reading(c: &Core, bytes: &[u8], (w, h): (u32, u32), walls: &[Line]) -> Result<f64, String> {
+    // the reach of the walls along x and along y
     let span = |l: &[Line]| {
         let p = || l.iter().flat_map(|w| [w.a, w.b]);
         let of = |f: fn(P) -> f64| p().map(f).fold(f64::MIN, f64::max) - p().map(f).fold(f64::MAX, f64::min);
-        (!l.is_empty()).then(|| of(|q| q.0) + of(|q| q.1))
+        if l.is_empty() {
+            (0.0, 0.0)
+        } else {
+            (of(|q| q.0), of(|q| q.1))
+        }
     };
-    let real = span(walls)?;
+    let real = span(walls);
     // the plan is taken to fill most of the picture, then measured again at what that gives
-    let mut m = real / (0.8 * f64::from(w + h));
-    let mut read = read_picture(c, bytes, m).ok()?;
+    let mut m = (real.0 + real.1) / (0.8 * f64::from(w + h));
+    let mut read = read_picture(c, bytes, m)?;
     for _ in 0..2 {
-        m *= real / span(&read.walls).filter(|s| *s > 0.0)?;
-        read = read_picture(c, bytes, m).ok()?;
+        let drawn = span(&read.walls);
+        if drawn.0 + drawn.1 <= 0.0 {
+            return Err("no walls read on the picture".into());
+        }
+        m *= (real.0 + real.1) / (drawn.0 + drawn.1);
+        read = read_picture(c, bytes, m)?;
     }
-    shift_between(&read.walls, walls, 0.3).map(|_| m)
+    let drawn = span(&read.walls);
+    if real.0 > 1.0 && real.1 > 1.0 && drawn.0 > 1.0 && drawn.1 > 1.0 {
+        let (x, y) = (real.0 / drawn.0, real.1 / drawn.1);
+        if (x / y - 1.0).abs() > 0.03 {
+            return Err(format!("the walls disagree: across they give a scale {:.0}% off the one along", (x / y - 1.0).abs() * 100.0));
+        }
+    }
+    let s = shift_between(&read.walls, walls, 0.3).ok_or("the walls of the picture do not meet those of the plan")?;
+    let moved: Vec<Line> = read.walls.iter().map(|w| Line { a: add(w.a, s), b: add(w.b, s) }).collect();
+    let met = walls.iter().filter(|w| covered(w, &moved, 0.3) >= 0.6).count();
+    if met * 10 < walls.len() * 6 {
+        return Err(format!("only {met} of {} walls lie on the picture's", walls.len()));
+    }
+    Ok(m)
 }
 
 fn facts_of_picture(r: PictureRead, s: P) -> Facts {

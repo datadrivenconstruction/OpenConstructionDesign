@@ -584,6 +584,22 @@ fn not_read(parts: &[&str]) -> J {
     json!({"what": "not read", "name": parts.join(", "), "reason": "required steps of a plan from a picture: give their rows in plan ([] when the drawing shows none) or draft them, and tell the person; not done until then"})
 }
 
+/// Metres per pixel from the scale the person gave; `width_m` and `height_m` there measure the
+/// drawn plan, not the picture.
+fn given_scale(c: &Core, a: &J, bytes: &[u8], (w, h): (u32, u32)) -> Result<f64, String> {
+    let scale = image_scale(a)?;
+    Ok(match scale {
+        ImageScale::PxPerM(k) => 1.0 / k,
+        ImageScale::Dpi { dpi, ratio } => ratio * 0.0254 / dpi,
+        _ => {
+            let (_, _, rgba) = crate::mat_tex::decode_image(bytes).ok_or("the picture does not decode")?;
+            let g = Gray::from_rgba(w, h, &rgba).ok_or("the picture is empty")?;
+            let types = wall_types(&c.ed.model).map_err(|e| e.to_string())?;
+            1.0 / read_plan(&g, &scale, &types, None)?.px_per_m
+        }
+    })
+}
+
 /// Lays the picture under the drafted plan and compares them: the differences to tell the person
 /// before saying done, and the overlay. A file that is no picture has nothing to lay.
 fn lay_and_compare(c: &mut Core, cx: &CallCx<'_>, a: &J, level: i64, walls: &[plan_compare::Line], check: &mut Vec<J>) -> (J, Vec<ddc_ai::ImageData>) {
@@ -596,19 +612,27 @@ fn lay_and_compare(c: &mut Core, cx: &CallCx<'_>, a: &J, level: i64, walls: &[pl
     if a["plan"].is_object() {
         args["plan"] = a["plan"].clone();
     }
-    let pos = |k: &str| a[k].as_f64().filter(|x| *x > 0.0);
+    // a scale or dimension of the person wins; only without one is it measured on the walls
+    let pdf_ratio = a["scale"].as_f64().filter(|r| f.kind == Kind::Pdf && *r > 0.0);
+    let given = if has_picture_scale(a) {
+        Some(given_scale(c, a, &bytes, (w, h)))
+    } else {
+        pdf_ratio.and_then(|r| {
+            let (_, rect) = scan_picture_rect(f.bytes.as_deref()?, page - 1)?;
+            Some(Ok((rect[2] - rect[0]) / f64::from(w) * r / 1000.0))
+        })
+    };
     if a["calibrate"].is_array() {
         args["calibrate"] = a["calibrate"].clone();
         args["length_m"] = a["length_m"].clone();
-    } else if let Some(width) = pos("width_m")
-        .or_else(|| pos("px_per_m").map(|k| f64::from(w) / k))
-        .or_else(|| Some(f64::from(w) * 0.0254 * pos("scale")? / pos("dpi")?))
-        .or_else(|| plan_compare::scale_of_reading(c, &bytes, (w, h), walls).map(|m| f64::from(w) * m))
-    {
-        args["width_m"] = json!(width);
     } else {
-        check.push(json!({"what": "picture", "reason": "not laid under the plan, its scale is not found: call place_underlay with compare true and calibrate + length_m (two ends of a printed dimension) before saying done"}));
-        return none;
+        match given.unwrap_or_else(|| plan_compare::scale_of_reading(c, &bytes, (w, h), walls)) {
+            Ok(m) => args["width_m"] = json!(f64::from(w) * m),
+            Err(why) => {
+                check.push(json!({"what": "picture", "reason": format!("not laid under the plan, scale uncertain: {why}. Ask the person for one printed dimension and call place_underlay with compare true and calibrate + length_m before saying done")}));
+                return none;
+            }
+        }
     }
     match super::place_underlay::place_underlay(c, &args, cx) {
         Ok(done) => (serde_json::from_str(&done.reply.text).unwrap_or_default(), done.images),
