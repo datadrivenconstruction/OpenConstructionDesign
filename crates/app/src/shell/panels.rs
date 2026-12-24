@@ -308,7 +308,7 @@ impl EditorApp {
                             fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
                         }
                         ddc_ui::widgets::help_button(ui, "panel.browser", &format!("{}  ·  F1", s.cat.t("help.panel_btn")));
-                        moved = dock_place::grip(ui, th, &s.cat, &mut s.icons, place.spot);
+                        moved = dock_place::grip(ui, th, &s.cat, &mut s.icons, place.spot, None);
                     });
                 });
                 fold |= hit.double_clicked() && !float;
@@ -892,14 +892,17 @@ impl EditorApp {
                 if !compact {
                     ddc_ui::widgets::help_button(ui, "panel.properties", &help_tip);
                 }
-                moved = dock_place::grip(ui, th, c, icons, spot);
+                // the move menu is a word where the head has room for it beside "Hide" and "ERP"
+                let move_word = c.t("dock.move.word");
+                let move_w = ddc_ui::widgets::Button::quiet(&move_word).small().width(ui, th);
+                let beside = hide_button().width(ui, th) + erp_button().width(ui, th) + 2.0 * ui.spacing().item_spacing.x;
+                let wide = ui.available_width() >= move_w + beside;
+                moved = dock_place::grip(ui, th, c, icons, spot, wide.then_some(move_word.as_str()));
                 // hiding is said in words, in the head or in the row below it
-                if !float {
-                    if ui.available_width() >= hide_button().width(ui, th) + erp_button().width(ui, th) + ui.spacing().item_spacing.x {
-                        fold |= hide_button().show(ui, th).clicked();
-                    } else {
-                        hide_below = true;
-                    }
+                if ui.available_width() >= hide_button().width(ui, th) + erp_button().width(ui, th) + ui.spacing().item_spacing.x {
+                    fold |= hide_button().show(ui, th).clicked();
+                } else {
+                    hide_below = true;
                 }
                 if ui.available_width() >= erp_button().width(ui, th) {
                     erp = erp_button().show(ui, th).clicked();
