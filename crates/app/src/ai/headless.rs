@@ -647,7 +647,7 @@ fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Re
 }
 
 /// The pictures `place_underlay` put under the plan, stored in the project beside the drawings it holds.
-fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
+pub(super) fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
     if placed.is_empty() {
         return Ok(());
     }
@@ -657,6 +657,24 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
             ds.remove(k);
         }
         ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+    }
+    ds.persist(&mut ed.model).map(|_| ())
+}
+
+/// The pictures of an applied draft, laid beside what the project holds.
+pub(super) fn store_drafted(ed: &mut Editor, steps: &[crate::ai::exec::ModelStep]) -> Result<(), String> {
+    let (mut ds, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    let mut new = false;
+    for s in steps {
+        let crate::ai::exec::ModelStep::Picture(p) = s else { continue };
+        let held = ds.list.iter().map(|d| (d.name.as_str(), d.level, &d.u));
+        if let Some(p) = crate::ai::place_underlay::beside(held, p) {
+            ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+            new = true;
+        }
+    }
+    if !new {
+        return Ok(());
     }
     ds.persist(&mut ed.model).map(|_| ())
 }
@@ -672,6 +690,7 @@ fn apply_and_save(
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
     store_placed(ed, &run.placed())?;
+    store_drafted(ed, &compiled.steps)?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
         session: format!("tool-{}", ddc_model::process_id()),

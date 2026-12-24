@@ -1089,13 +1089,17 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     let a = &a;
     let before = super::hand::openings(&c.ed.model);
     let (slot0, added, placed, notes) = create_fitted(c, a, cx)?;
-    give_hands(c, a, cx, norm_cat(word).unwrap_or(word), slot0, added.id)?;
+    let hung = give_hands(c, a, cx, norm_cat(word).unwrap_or(word), slot0, added.id)?;
     for (i, v) in arcs {
         let set = json!({"title": title_of(a), "ref": format!("roof:n{}", slot0 + i), "name": "arcs", "value": v.to_string()});
         super::elem_tools::elem_set(c, &set, cx).map_err(|e| format!("vault arcs: {e}"))?;
     }
     let n = placed["items"].as_array().map_or(0, Vec::len) as u32;
-    let done = super::hand::report_new(&c.ed.model, &before, reply(c, &added));
+    let mut done = super::hand::report_new(&c.ed.model, &before, reply(c, &added));
+    if let Some(item) = hung {
+        let line = format!("item {item} sets the hinges and swings asked for; it goes with item {}", added.id);
+        done.reply.text = super::modify_cmds::with_field(&done.reply.text, "hands_item", &line);
+    }
     let done = super::field_check::warn(done, norm_cat(word).unwrap_or(word), a);
     let done = read_back(c, done, &placed, slot0..slot0 + n);
     let table = match norm_cat(word) {
@@ -1117,9 +1121,9 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
 
 /// `hinge` and `opens_into` of door and window items, set on the new openings; words that do
 /// not fit take the openings back.
-fn give_hands(c: &mut Core, a: &J, cx: &CallCx<'_>, cat: &str, slot0: u32, created: u32) -> Result<(), String> {
+fn give_hands(c: &mut Core, a: &J, cx: &CallCx<'_>, cat: &str, slot0: u32, created: u32) -> Result<Option<u32>, String> {
     if !matches!(cat, "door" | "window") {
-        return Ok(());
+        return Ok(None);
     }
     let mut asks = vec![];
     for (i, item) in a["items"].as_array().into_iter().flatten().enumerate() {
@@ -1129,16 +1133,18 @@ fn give_hands(c: &mut Core, a: &J, cx: &CallCx<'_>, cat: &str, slot0: u32, creat
         }
     }
     if asks.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     let op = PlanOp::Tool(super::modify_plan::ToolAct::Hand(asks));
-    if let Err(e) = c.add_item(title_of(a), why_of(a), op, cx.actor) {
-        c.plan.items.retain(|i| i.id != created);
-        c.plan.slot_owner.retain(|_, owner| *owner != created);
-        c.replan().map_err(|e| e.to_string())?;
-        return Err(e);
+    match c.add_item(title_of(a), why_of(a), op, cx.actor) {
+        Ok(item) => Ok(Some(item.0)),
+        Err(e) => {
+            c.plan.items.retain(|i| i.id != created);
+            c.plan.slot_owner.retain(|_, owner| *owner != created);
+            c.replan().map_err(|e| e.to_string())?;
+            Err(e)
+        }
     }
-    Ok(())
 }
 
 /// Placement findings on new elements, one English line each: a stair running out of its

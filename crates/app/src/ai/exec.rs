@@ -63,6 +63,8 @@ pub enum NewResolved {
 
 #[derive(Clone)]
 pub enum ModelStep {
+    /// Changes no rows: whoever applies the plan lays the picture, so a draft left out lays none.
+    Picture(std::sync::Arc<super::place_underlay::Placed>),
     Edits(Vec<Edit>),
     Walls {
         specs: Vec<WallSpec>,
@@ -433,6 +435,7 @@ fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
 /// Runs a step; the ids it created, in spec order.
 fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
     Ok(match s {
+        ModelStep::Picture(_) => vec![],
         ModelStep::Edits(e) => {
             apply_edits_as_panel(m, e)?;
             vec![]

@@ -48,14 +48,24 @@ fn chords(points: &[J], closed: bool) -> Result<Vec<J>, String> {
             .map_err(|_| format!("no arc runs from [{}, {}] through [{}, {}] to [{}, {}]", a.x, a.y, m.x, m.y, b.x, b.y))?;
         let step = 2.0 * (1.0 - (SAG / arc.radius).min(1.0)).acos();
         let parts = ((arc.sweep.abs() / step.max(1e-3)).ceil() as usize).clamp(4, 96);
-        // a path keeps its rise: z runs evenly along the arc
+        // a path keeps its rise: z runs along the arc, through the middle point's when it has one
         let z = prev.get(2).and_then(J::as_f64).zip(next.get(2).and_then(J::as_f64));
+        let turned = ((m.y - arc.center.y).atan2(m.x - arc.center.x) - arc.start) * arc.sweep.signum();
+        let tm = (turned.rem_euclid(std::f64::consts::TAU) / arc.sweep.abs()).clamp(1e-6, 1.0 - 1e-6);
+        let zm = via.get(2).and_then(J::as_f64);
         for k in 1..parts {
             let t = k as f64 / parts as f64;
             let q = arc.point_at(arc.length() * t);
             let (x, y) = ((q.x * 1e6).round() / 1e6, (q.y * 1e6).round() / 1e6);
             out.push(match z {
-                Some((z0, z1)) => json!([x, y, z0 + (z1 - z0) * t]),
+                Some((z0, z1)) => {
+                    let z = match zm {
+                        Some(zm) if t <= tm => z0 + (zm - z0) * t / tm,
+                        Some(zm) => zm + (z1 - zm) * (t - tm) / (1.0 - tm),
+                        None => z0 + (z1 - z0) * t,
+                    };
+                    json!([x, y, z])
+                }
                 None => json!([x, y]),
             });
         }
@@ -77,6 +87,15 @@ mod tests {
             let at = |k: usize| p[k].as_f64().unwrap();
             assert!(((at(0) - 2.0).hypot(at(1)) - 2.0).abs() < 1e-3 && (at(2) - 1.0).abs() < 1e-9 && at(1) > -1e-9, "{p}");
         }
+    }
+
+    #[test]
+    fn a_path_rises_through_the_height_of_its_middle_point() {
+        let mut call = json!({"items": [{"path": [[0, 0, 1], {"arc": [2, 2, 5]}, [4, 0, 1]]}]});
+        expand(&mut call).unwrap();
+        let path = call["items"][0]["path"].as_array().unwrap();
+        let top = path.iter().filter_map(|p| p[2].as_f64()).fold(f64::MIN, f64::max);
+        assert!(top > 4.5 && top <= 5.0, "{path:?}");
     }
 
     #[test]

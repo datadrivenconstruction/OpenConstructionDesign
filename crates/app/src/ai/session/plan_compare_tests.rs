@@ -34,6 +34,15 @@ fn blank() -> Vec<u8> {
     ddc_io::plan_image::Gray::new(40, 30).to_png().unwrap()
 }
 
+/// The pictures the draft lays when it is applied.
+fn drafted_pictures(r: &PureRun) -> Vec<std::sync::Arc<crate::ai::place_underlay::Placed>> {
+    let pick = |s: &crate::ai::exec::ModelStep| match s {
+        crate::ai::exec::ModelStep::Picture(p) => Some(p.clone()),
+        _ => None,
+    };
+    r.compiled().steps.iter().filter_map(pick).collect()
+}
+
 /// The house drafted from `plan` and applied.
 fn built(plan: &J) -> (Editor, J) {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -167,7 +176,9 @@ fn a_plan_from_a_picture_comes_with_the_picture_under_it_and_the_differences() {
     let o = r.call("plan_from_image", &json!({"title": "Plan", "id": 1, "plan": plan}));
     assert!(!o.is_error, "{}", o.text);
     let reply: J = serde_json::from_str(&o.text).unwrap_or_else(|_| panic!("{}", o.text));
-    assert_eq!(r.core_mut().placed.len(), 1, "{reply}");
+    assert!(r.core_mut().placed.is_empty(), "nothing is placed before Apply: {reply}");
+    assert_eq!(drafted_pictures(&r).len(), 1, "{reply}");
+    assert!(reply["with_apply"].is_string(), "{reply}");
     assert_eq!(reply["difference_count"], 1, "{reply}");
     assert!(reply["differences"][0]["what"] == "furniture drawn, not in the model", "{reply}");
 }
@@ -243,7 +254,7 @@ fn drafted(picture: Vec<u8>, extra: J) -> (PureRun, J) {
 fn a_scale_of_the_person_wins_over_the_walls() {
     let (picture, reading) = drawn_house();
     let (mut r, reply) = drafted(picture, json!({"plan": reading, "width_m": 8.3}));
-    let placed = r.core_mut().placed.clone();
+    let placed = drafted_pictures(&r);
     let (lo, hi) = placed[0].underlay.bbox().unwrap();
     assert!((hi.0 - lo.0 - 10.3).abs() < 0.1, "{:?} {reply}", (lo, hi));
 }
@@ -297,5 +308,88 @@ fn walls_that_disagree_ask_for_a_dimension_instead_of_a_scale() {
     let (mut r, reply) = drafted(picture, json!({"plan": reading}));
     let text = reply.to_string();
     assert!(text.contains("scale uncertain") && text.contains("printed dimension"), "{text}");
-    assert!(r.core_mut().placed.is_empty(), "{text}");
+    assert!(drafted_pictures(&r).is_empty() && r.core_mut().placed.is_empty(), "{text}");
+}
+
+/// A picture a person placed and calibrated stays as it is: the draft's goes beside it on Apply.
+#[test]
+fn a_drafted_picture_comes_with_apply_and_takes_no_place() {
+    let (picture, reading) = drawn_house();
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut own = with_picture(&ed, "drawn.png", picture.clone());
+    call(&mut own, "place_underlay", json!({"id": 1, "width_m": 5.0}));
+    crate::ai::headless::store_placed(&mut ed, &own.placed()).unwrap();
+    let mut r = with_picture(&ed, "drawn.png", picture);
+    let reply = call(&mut r, "plan_from_image", json!({"title": "Plan", "id": 1, "plan": reading}));
+    assert!(reply["kept"].is_string(), "{reply}");
+    assert!(r.core_mut().placed.is_empty(), "{reply}");
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    crate::ai::headless::store_drafted(&mut ed, &r.compiled().steps).unwrap();
+    let (held, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    let names: Vec<&str> = held.list.iter().map(|d| d.name.as_str()).collect();
+    assert_eq!(names, ["drawn.png", "drawn.png (2)"], "{reply}");
+    let (lo, hi) = held.list[0].u.bbox().unwrap();
+    assert!((hi.0 - lo.0 - 5.0).abs() < 1e-6, "the person's placing is untouched");
+}
+
+/// The same drawn house built a quarter turn round: compared in the turned frame.
+#[test]
+fn a_turned_picture_is_compared_in_the_turned_frame() {
+    let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let drawn = SynthPlan {
+        walls: vec![
+            w((0.0, 0.0), (8.0, 0.0), 0.3),
+            w((8.0, 0.0), (8.0, 4.0), 0.3),
+            w((8.0, 4.0), (0.0, 4.0), 0.3),
+            w((0.0, 4.0), (0.0, 0.0), 0.3),
+            w((4.0, 0.0), (4.0, 4.0), 0.12),
+        ],
+        openings: vec![o(4, 1.5, 0.9, true), o(0, 5.25, 1.5, false)],
+    };
+    let (img, shift) = drawn.render(100.0, 1.0, WallStyle::Filled);
+    let turned = json!({
+        "walls": [[0, 0, 0, 8, 0.3], [0, 8, -4, 8, 0.3], [-4, 8, -4, 0, 0.3], [-4, 0, 0, 0, 0.3], [0, 4, -4, 4, 0.12]],
+        "doors": [[-1.95, 4, 0.9]],
+        "windows": [[0, 6, 1.5]],
+    });
+    let (ed, _) = built(&turned);
+    let (wide, high) = (img.w as f64, img.h);
+    let mut r = with_picture(&ed, "drawn.png", img.to_png().unwrap());
+    let anchor = json!({"px": [0, high], "at": [shift.1, -shift.0]});
+    let args = json!({"id": 1, "width_m": wide / 100.0, "rotation": 90, "anchor": anchor, "compare": true});
+    let found = call(&mut r, "place_underlay", args);
+    assert_eq!(found["difference_count"], 0, "{found}");
+}
+
+/// Laid far off, nothing meets: that is said, not listed as if everything differed.
+#[test]
+fn a_picture_that_meets_no_wall_is_said_not_to_compare() {
+    let (picture, reading) = drawn_house();
+    let (ed, _) = built(&reading);
+    let mut r = with_picture(&ed, "drawn.png", picture);
+    let anchor = json!({"px": [0, 0], "at": [100, 100]});
+    let found = call(&mut r, "place_underlay", json!({"id": 1, "width_m": 10.3, "anchor": anchor, "compare": true}));
+    assert!(found["not_matched"].is_string() && found["difference_count"].is_null(), "{found}");
+}
+
+#[test]
+fn a_reading_without_walls_says_so_instead_of_a_scale_of_nothing() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut r = PureRun::of_editor(&ed, "no_walls");
+    let why = crate::ai::plan_compare::scale_of_reading(r.core_mut(), &blank(), (40, 30), &[]).unwrap_err();
+    assert!(why.contains("the reading has no walls"), "{why}");
+}
+
+#[test]
+fn a_curved_wall_is_compared_along_its_arc() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut r = PureRun::of_editor(&ed, "arc_wall");
+    let items = json!([{"a": [0, 0], "b": [6, 0], "bulge": 0.5}]);
+    call(&mut r, "create_elements", json!({"title": "w", "cat": "wall", "items": items}));
+    let level = r.core_mut().ed.levels()[0].0;
+    let walls = crate::ai::plan_compare::model_walls(r.core_mut(), level).unwrap();
+    assert!(walls.len() == 1 && walls[0].len() > 4, "{}", walls.len());
+    // a bulge of 0.5 over a 6 m chord: radius 3.75, the middle 1.5 m off the chord
+    assert!(walls[0].iter().any(|l| l.a.1.abs() > 1.3), "the chords follow the arc");
 }

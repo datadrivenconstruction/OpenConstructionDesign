@@ -1130,7 +1130,7 @@ impl Core {
         };
         let touched = self.ed.model.changes_since(head);
         // a valid call that writes nothing is reported, never kept as an empty item
-        if touched.is_empty() {
+        if touched.is_empty() && !matches!(op, PlanOp::Tool(super::modify_plan::ToolAct::Picture(_))) {
             self.plan.slots = slots;
             self.plan.slot_owner.retain(|_, owner| *owner != id);
             self.audit_as(
@@ -3268,6 +3268,15 @@ impl UiSession {
         self.send(m);
     }
 
+    /// The pictures of an applied draft go under the plan, beside what is there.
+    fn lay_pictures(&mut self, applied: &plan::CompiledPlan) {
+        for s in applied.steps.iter() {
+            if let super::exec::ModelStep::Picture(p) = s {
+                self.events.push_back(UiEvent::View(super::view_tools::ViewCmd::PlaceBeside(p.clone())));
+            }
+        }
+    }
+
     /// Apply stays off until the worker confirms it recompiled with these ticks.
     pub fn set_checked(&mut self, list: Vec<(u32, bool)>) {
         self.acked_send(ToWorker::SetChecked(list));
@@ -3729,7 +3738,7 @@ impl UiSession {
         // the agent's own prompt never reaches the app: the record names the draft instead
         let src = self.source_of(&p.items, &format!("{actor}#{}", d.number), "");
         match super::apply_verify::apply_verified_src(ed, &p.compiled, None, Some(src), &shown, &audit, ru) {
-            Ok(None) => {}
+            Ok(None) => self.lay_pictures(&p.compiled),
             Ok(Some(e)) => self.events.push_back(UiEvent::Failed(e)),
             Err(e) => {
                 let status = if matches!(e, AiError::Stale | AiError::Diverged(_)) {
@@ -4080,7 +4089,7 @@ impl UiSession {
             _ => Err(AiError::Internal("the Apply lost its write".to_string())),
         };
         match res {
-            Ok(None) => {}
+            Ok(None) => self.lay_pictures(&p.compiled),
             Ok(Some(e)) => self.events.push_back(UiEvent::Failed(e)),
             Err(AiError::Diverged(t)) => {
                 // the draft stays; a new copy re-previews it against the model as it is now

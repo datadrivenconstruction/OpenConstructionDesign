@@ -7,6 +7,8 @@
 use super::hand::Hand;
 use super::session::Core;
 use super::{fmt, plan_extras, plan_fix};
+use ddc_geom::arc::ArcAxis;
+use ddc_geom::{v2, Tol};
 use ddc_io::plan_image::{read_plan, Gray, ImageScale};
 use serde_json::{json, Value as J};
 
@@ -34,7 +36,8 @@ struct Gap {
 
 #[derive(Default)]
 struct Facts {
-    walls: Vec<Line>,
+    /// Each wall as the straight pieces it runs along: one, or the chords of an arc.
+    walls: Vec<Vec<Line>>,
     gaps: Vec<Gap>,
     /// Name, printed area (0 when none).
     rooms: Option<Vec<(String, f64)>>,
@@ -83,28 +86,76 @@ fn covered(l: &Line, others: &[Line], tol: f64) -> f64 {
     hits as f64 / n as f64
 }
 
+/// Walls whose ends vote for a shift; in a larger plan the longest ones speak for it.
+const MOST_WALLS: usize = 1000;
+/// Cells of the vote looked at closely.
+const PEAKS: usize = 32;
+
+/// The distinct ends of the longest walls: the same choice on both sides, however they are listed.
+fn ends_of(l: &[Line]) -> Vec<P> {
+    let mut walls: Vec<(i64, Line)> = l.iter().map(|w| ((dist(w.a, w.b) * 20.0).round() as i64, *w)).collect();
+    walls.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.a.0.total_cmp(&b.1.a.0)).then(a.1.a.1.total_cmp(&b.1.a.1)));
+    let mut seen = std::collections::BTreeSet::new();
+    let ends = walls.iter().take(MOST_WALLS).flat_map(|w| [w.1.a, w.1.b]);
+    ends.filter(|p| seen.insert(((p.0 * 100.0).round() as i64, (p.1 * 100.0).round() as i64))).collect()
+}
+
+fn cell(p: P, side: f64) -> (i64, i64) {
+    ((p.0 / side).floor() as i64, (p.1 / side).floor() as i64)
+}
+
+fn around(c: (i64, i64)) -> impl Iterator<Item = (i64, i64)> {
+    (-1..=1).flat_map(move |x| (-1..=1).map(move |y| (c.0 + x, c.1 + y)))
+}
+
 /// The shift that lays the most ends of `from` on ends of `to`; none when fewer than three meet.
+/// Every pair of ends votes for its shift on a grid, and only the fullest cells are tried.
 pub fn shift_between(from: &[Line], to: &[Line], tol: f64) -> Option<P> {
-    let ends = |l: &[Line]| l.iter().flat_map(|w| [w.a, w.b]).take(240).collect::<Vec<P>>();
-    let (from, to) = (ends(from), ends(to));
-    let mut best: Option<(usize, f64, P)> = None;
-    for f in from.iter().take(40) {
+    let (from, to) = (ends_of(from), ends_of(to));
+    let side = tol.max(0.05);
+    let mut votes: std::collections::HashMap<(i64, i64), (u32, f64, f64)> = Default::default();
+    for f in &from {
         for t in &to {
             let s = (t.0 - f.0, t.1 - f.1);
-            let near: Vec<P> = from
-                .iter()
-                .filter_map(|q| {
-                    let q = add(*q, s);
-                    to.iter().find(|t| dist(q, **t) <= tol).map(|t| (t.0 - q.0, t.1 - q.1))
-                })
-                .collect();
-            let (n, size) = (near.len(), s.0.hypot(s.1));
-            if best.is_none_or(|b| n > b.0 || (n == b.0 && size < b.1)) {
-                // the middle of what met, not the one pair it started from
-                let k = n.max(1) as f64;
-                let mean = near.iter().fold((0.0, 0.0), |a, d| add(a, *d));
-                best = Some((n, size, (s.0 + mean.0 / k, s.1 + mean.1 / k)));
-            }
+            let v = votes.entry(cell(s, side)).or_default();
+            *v = (v.0 + 1, v.1 + s.0, v.2 + s.1);
+        }
+    }
+    // a shift on the edge of a cell is split between neighbours, so a peak counts them too
+    let mut peaks: Vec<(u32, (i64, i64), P)> = votes
+        .keys()
+        .map(|&k| {
+            let n: u32 = around(k).filter_map(|c| votes.get(&c)).map(|v| v.0).sum();
+            let own = votes[&k];
+            let mid = (own.1 / f64::from(own.0), own.2 / f64::from(own.0));
+            (n, k, mid)
+        })
+        .collect();
+    peaks.sort_by(|a, b| b.0.cmp(&a.0).then(a.2 .0.hypot(a.2 .1).total_cmp(&b.2 .0.hypot(b.2 .1))).then(a.1.cmp(&b.1)));
+    let reach = 1.5 * side;
+    let mut grid: std::collections::HashMap<(i64, i64), Vec<P>> = Default::default();
+    for t in &to {
+        grid.entry(cell(*t, reach)).or_default().push(*t);
+    }
+    // how far each end of `from`, moved by `s`, is off the nearest end within `within`
+    let met = |s: P, within: f64| -> Vec<P> {
+        let off = |q: &P| -> Option<P> {
+            let q = add(*q, s);
+            let near = around(cell(q, reach)).filter_map(|c| grid.get(&c)).flatten();
+            let t = near.min_by(|a, b| dist(q, **a).total_cmp(&dist(q, **b)))?;
+            (dist(q, *t) <= within).then_some((t.0 - q.0, t.1 - q.1))
+        };
+        from.iter().filter_map(off).collect()
+    };
+    let mut best: Option<(usize, f64, P)> = None;
+    for (_, _, s) in peaks.into_iter().take(PEAKS) {
+        let near = met(s, reach);
+        let k = near.len().max(1) as f64;
+        let mean = near.iter().fold((0.0, 0.0), |a, d| add(a, *d));
+        let s = (s.0 + mean.0 / k, s.1 + mean.1 / k);
+        let (n, size) = (met(s, tol).len(), s.0.hypot(s.1));
+        if best.is_none_or(|b| n > b.0 || (n == b.0 && size < b.1)) {
+            best = Some((n, size, s));
         }
     }
     best.filter(|b| b.0 >= 3).map(|b| b.2)
@@ -143,16 +194,43 @@ fn rows<T>(c: &Core, sql: &str, level: i64, f: impl Fn(&rusqlite::Row<'_>) -> ru
     out
 }
 
-pub fn model_walls(c: &Core, level: i64) -> Result<Vec<Line>, String> {
-    rows(c, "SELECT ax, ay, bx, by FROM wall WHERE level=?1 ORDER BY id", level, |r| {
-        Ok(Line { a: (r.get(0)?, r.get(1)?), b: (r.get(2)?, r.get(3)?) })
+/// Each wall of the level as straight pieces: a curved one as chords that stay on its arc.
+pub fn model_walls(c: &Core, level: i64) -> Result<Vec<Vec<Line>>, String> {
+    rows(c, "SELECT ax, ay, bx, by, bulge FROM wall WHERE level=?1 ORDER BY id", level, |r| {
+        let (a, b, bulge): (P, P, f64) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?), r.get(4)?);
+        let arc = (bulge != 0.0).then(|| ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).ok()).flatten();
+        let Some(arc) = arc else { return Ok(vec![Line { a, b }]) };
+        let parts = ((arc.sweep.abs() / 0.2).ceil() as usize).clamp(2, 64);
+        let at = |k: usize| {
+            let p = arc.point_at(arc.length() * k as f64 / parts as f64);
+            (p.x, p.y)
+        };
+        Ok((0..parts).map(|k| Line { a: at(k), b: at(k + 1) }).collect())
     })
+}
+
+pub fn flat(walls: &[Vec<Line>]) -> Vec<Line> {
+    walls.iter().flatten().copied().collect()
 }
 
 /// The deterministic read of the picture, in metres from its lower left corner.
 pub struct PictureRead {
     pub walls: Vec<Line>,
     gaps: Vec<(bool, P, f64)>,
+}
+
+impl PictureRead {
+    /// Turned by `deg` about its lower left corner, as a picture laid rotated is.
+    pub fn turn(&mut self, deg: f64) {
+        let (s, c) = deg.to_radians().sin_cos();
+        let t = |p: P| (p.0 * c - p.1 * s, p.0 * s + p.1 * c);
+        for w in &mut self.walls {
+            (w.a, w.b) = (t(w.a), t(w.b));
+        }
+        for g in &mut self.gaps {
+            g.1 = t(g.1);
+        }
+    }
 }
 
 pub fn read_picture(c: &Core, bytes: &[u8], m_per_px: f64) -> Result<PictureRead, String> {
@@ -189,6 +267,9 @@ pub fn scale_of_reading(c: &Core, bytes: &[u8], (w, h): (u32, u32), walls: &[Lin
         }
     };
     let real = span(walls);
+    if real.0 + real.1 <= 0.0 {
+        return Err("the reading has no walls, so no scale can be found from it".into());
+    }
     // the plan is taken to fill most of the picture, then measured again at what that gives
     let mut m = (real.0 + real.1) / (0.8 * f64::from(w + h));
     let mut read = read_picture(c, bytes, m)?;
@@ -218,7 +299,7 @@ pub fn scale_of_reading(c: &Core, bytes: &[u8], (w, h): (u32, u32), walls: &[Lin
 
 fn facts_of_picture(r: PictureRead, s: P) -> Facts {
     Facts {
-        walls: r.walls.iter().map(|w| Line { a: add(w.a, s), b: add(w.b, s) }).collect(),
+        walls: r.walls.iter().map(|w| vec![Line { a: add(w.a, s), b: add(w.b, s) }]).collect(),
         gaps: r.gaps.into_iter().map(|(door, mid, width)| Gap { door, mid: add(mid, s), width, hand: None, id: 0 }).collect(),
         ..Facts::default()
     }
@@ -256,7 +337,7 @@ fn facts_of_reading(plan: &J, model: &[Line], tol: f64) -> Result<Facts, String>
         .collect::<Vec<_>>();
     let given = |k: &str| plan[k].is_array();
     Ok(Facts {
-        walls: walls.iter().map(|w| Line { a: add(w.a, s), b: add(w.b, s) }).collect(),
+        walls: walls.iter().map(|w| vec![Line { a: add(w.a, s), b: add(w.b, s) }]).collect(),
         gaps,
         rooms: given("rooms").then_some(rooms),
         furniture: given("furniture").then(|| plan_extras::furniture(plan).iter().filter_map(|f| f.as_ref().ok()).map(|f| add(f.at, s)).collect()),
@@ -371,17 +452,42 @@ fn kind(door: bool) -> &'static str {
     }
 }
 
-fn walls_differ(drawn: &[Line], built: &[Line], tol: f64, out: &mut Vec<Difference>) {
-    let mid = |l: &Line| ((l.a.0 + l.b.0) / 2.0, (l.a.1 + l.b.1) / 2.0);
-    for w in drawn.iter().filter(|w| covered(w, built, tol) < 0.8) {
-        out.push(diff(format!("wall drawn, not in the model, {:.2} m long", dist(w.a, w.b)), mid(w)));
-    }
-    for w in built.iter().filter(|w| covered(w, drawn, tol) < 0.8) {
-        out.push(diff(format!("wall in the model, not drawn, {:.2} m long", dist(w.a, w.b)), mid(w)));
+/// The share of a whole wall, straight or curved, that runs along `others`; its length too.
+fn wall_covered(w: &[Line], others: &[Line], tol: f64) -> (f64, f64) {
+    let len: f64 = w.iter().map(|l| dist(l.a, l.b)).sum();
+    let on: f64 = w.iter().map(|l| covered(l, others, tol) * dist(l.a, l.b)).sum();
+    (on / len.max(1e-9), len)
+}
+
+fn walls_differ(drawn: &[Vec<Line>], built: &[Vec<Line>], tol: f64, out: &mut Vec<Difference>) {
+    for (walls, others, what) in [(drawn, flat(built), "wall drawn, not in the model"), (built, flat(drawn), "wall in the model, not drawn")] {
+        for w in walls {
+            let (on, len) = wall_covered(w, &others, tol);
+            if let (true, Some(m)) = (on < 0.8, w.get(w.len() / 2)) {
+                let at = if w.len() % 2 == 1 { ((m.a.0 + m.b.0) / 2.0, (m.a.1 + m.b.1) / 2.0) } else { m.a };
+                out.push(diff(format!("{what}, {len:.2} m long"), at));
+            }
+        }
     }
 }
 
-fn gaps_differ(c: &Core, drawn: &[Gap], built: &[Gap], tol: f64, out: &mut Vec<Difference>) -> Result<(), String> {
+/// Why the two plans cannot be compared, when they do not lie on each other at all: a list of
+/// differences would then name everything.
+fn unmatched(drawn: &[Vec<Line>], built: &[Vec<Line>], tol: f64) -> Option<&'static str> {
+    if built.is_empty() {
+        return Some("the model has no walls on this level: nothing to compare with yet");
+    }
+    let share = |walls: &[Vec<Line>], others: Vec<Line>| {
+        let on = walls.iter().filter(|w| wall_covered(w, &others, tol).0 >= 0.6).count();
+        on as f64 / walls.len().max(1) as f64
+    };
+    (share(drawn, flat(built)).max(share(built, flat(drawn))) < 0.5)
+        .then_some("the walls of the drawing do not meet those of the model, so no differences are listed: give an anchor (place_underlay) or the reading in the model's metres (plan)")
+}
+
+/// True when a drawn hand could not tell the sides apart, so only the hinge was compared.
+fn gaps_differ(c: &Core, drawn: &[Gap], built: &[Gap], tol: f64, out: &mut Vec<Difference>) -> Result<bool, String> {
+    let mut alike = false;
     let (pairs, missing, extra) = pair_up(drawn, built, (2.0 * tol).max(0.3), |a, b| dist(a.mid, b.mid));
     let m = &c.ed.model;
     let site = super::hand::site(m)?;
@@ -396,7 +502,9 @@ fn gaps_differ(c: &Core, drawn: &[Gap], built: &[Gap], tol: f64, out: &mut Vec<D
         }
         let Some((hinge, into)) = &d.hand else { continue };
         let now = m.opening_swing(b.id).map_err(err)?;
-        let want = Hand { hinge: Some(hinge.to_lowercase()), opens_into: Some(into.clone()) };
+        let both = super::hand::fits_both(m, &site, b.id, into);
+        alike |= both;
+        let want = Hand { hinge: Some(hinge.to_lowercase()), opens_into: (!both).then(|| into.clone()) };
         let said = super::hand::words(m, &site, b.id).unwrap_or_default();
         match super::hand::swing_of(m, &site, b.id, &want, now) {
             Ok(s) if s == now => {}
@@ -410,7 +518,7 @@ fn gaps_differ(c: &Core, drawn: &[Gap], built: &[Gap], tol: f64, out: &mut Vec<D
     for k in extra {
         out.push(diff(format!("{} in the model, not drawn", kind(built[k].door)), built[k].mid));
     }
-    Ok(())
+    Ok(alike)
 }
 
 fn rooms_differ(drawn: &[(String, f64)], built: &[(String, f64)], out: &mut Vec<Difference>) {
@@ -451,6 +559,8 @@ fn places_differ<T>(what: &str, drawn: &[T], built: &[T], d: impl Fn(&T, &T) -> 
 pub struct Report {
     pub differences: Vec<Difference>,
     pub not_compared: Vec<&'static str>,
+    /// Set when no list could be made at all.
+    pub unmatched: Option<&'static str>,
 }
 
 /// The model's `level` against `plan`, else against `read` laid at `shift`.
@@ -458,17 +568,22 @@ pub fn compare(c: &Core, level: i64, plan: &J, read: Option<PictureRead>, shift:
     let tol = tol.filter(|t| *t > 0.0 && t.is_finite()).unwrap_or(TOLERANCE);
     let built = model_facts(c, level)?;
     let drawn = match read {
-        _ if plan.is_object() => facts_of_reading(plan, &built.walls, tol)?,
+        _ if plan.is_object() => facts_of_reading(plan, &flat(&built.walls), tol)?,
         Some(r) => facts_of_picture(r, shift),
         None => {
             let not_compared = vec!["everything: the picture does not read as a plan, pass your own reading as plan"];
-            return Ok(Report { differences: vec![], not_compared });
+            return Ok(Report { differences: vec![], not_compared, unmatched: None });
         }
     };
+    if let Some(why) = unmatched(&drawn.walls, &built.walls, tol) {
+        return Ok(Report { differences: vec![], not_compared: vec![], unmatched: Some(why) });
+    }
     let mut out = vec![];
     walls_differ(&drawn.walls, &built.walls, tol, &mut out);
-    gaps_differ(c, &drawn.gaps, &built.gaps, tol, &mut out)?;
     let mut not_compared = vec![];
+    if gaps_differ(c, &drawn.gaps, &built.gaps, tol, &mut out)? {
+        not_compared.push("the side a door opens to between rooms of one name");
+    }
     if drawn.gaps.iter().all(|g| g.hand.is_none()) && built.gaps.iter().any(|g| g.door) {
         not_compared.push("door swings");
     }
@@ -494,7 +609,7 @@ pub fn compare(c: &Core, level: i64, plan: &J, read: Option<PictureRead>, shift:
             out.push(diff("terrace drawn, not in the model", *t));
         }
     }
-    Ok(Report { differences: out, not_compared })
+    Ok(Report { differences: out, not_compared, unmatched: None })
 }
 
 impl Report {
@@ -530,13 +645,23 @@ mod tests {
     }
 
     #[test]
+    fn a_thousand_walls_listed_in_any_order_are_still_laid_on_each_other() {
+        let at = |i: usize| i as f64 * 2.0 + ((i * i) % 7) as f64 * 0.13;
+        let model: Vec<Line> = (0..1000).map(|i| line((at(i), 0.0), (at(i), 3.0 + (i % 11) as f64 * 0.37))).collect();
+        let drawn: Vec<Line> = model.iter().rev().map(|w| line(add(w.a, (-5.0, 2.0)), add(w.b, (-5.0, 2.0)))).collect();
+        let s = shift_between(&drawn, &model, 0.15).expect("every wall meets");
+        assert!(dist(s, (5.0, -2.0)) < 1e-6, "{s:?}");
+    }
+
+    #[test]
     fn a_split_wall_is_the_same_wall_and_a_half_drawn_one_is_not() {
         let whole = [line((0.0, 0.0), (6.0, 0.0))];
         let halves = [line((0.0, 0.0), (3.0, 0.0)), line((3.0, 0.0), (6.0, 0.0))];
+        let each = |l: &[Line]| l.iter().map(|w| vec![*w]).collect::<Vec<_>>();
         let mut out = vec![];
-        walls_differ(&whole, &halves, 0.15, &mut out);
+        walls_differ(&each(&whole), &each(&halves), 0.15, &mut out);
         assert!(out.is_empty());
-        walls_differ(&whole, &halves[..1], 0.15, &mut out);
+        walls_differ(&each(&whole), &each(&halves[..1]), 0.15, &mut out);
         assert_eq!(out.len(), 1);
         assert!(out[0].what.starts_with("wall drawn, not in the model"), "{}", out[0].what);
     }

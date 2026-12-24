@@ -225,6 +225,8 @@ fn loads_step(
 /// An act with no element target: levels and automatic rooms.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAct {
+    /// A picture that goes under the plan when the draft is applied.
+    Picture(std::sync::Arc<super::place_underlay::Placed>),
     AddLevel { name: String, elevation: f64 },
     /// The georeference (`Model::edit_georef`); a value left out stays.
     Georef(ddc_model::GeoEdit),
@@ -1724,6 +1726,10 @@ pub fn compile_tool(
     let s = match a {
         ToolAct::AuthorScene(s) => return compile_scene(cx, s, out),
         ToolAct::Hand(asks) => return compile_hands(cx, asks, out),
+        ToolAct::Picture(p) => {
+            push(cx, out, ModelStep::Picture(p.clone()))?;
+            return Ok(());
+        }
         ToolAct::AddLevel { name, elevation } => {
             ToolStep::AddLevel { name: name.trim().to_string(), elevation: *elevation }
         }

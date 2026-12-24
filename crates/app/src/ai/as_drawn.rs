@@ -66,6 +66,14 @@ fn differences(rooms: &[Room], expect: &[J], tolerance: f64) -> Result<(Vec<Stri
     Ok((out, total))
 }
 
+/// A list of at most `MOST` lines, with the total named when some are left out.
+fn cut(out: &mut Vec<(&'static str, J)>, key: &'static str, total: &'static str, lines: Vec<String>) {
+    out.push((key, json!(lines.iter().take(MOST).collect::<Vec<_>>())));
+    if lines.len() > MOST {
+        out.push((total, json!(format!("{} in all, the first {MOST} listed: ask by level for the rest", lines.len()))));
+    }
+}
+
 /// The extra fields of a `check_layout` answer: `inventory` and `expect`.
 pub fn fields(m: &Model, level: Option<i64>, a: &J) -> Result<Vec<(&'static str, J)>, String> {
     let mut out = vec![];
@@ -81,17 +89,16 @@ pub fn fields(m: &Model, level: Option<i64>, a: &J) -> Result<Vec<(&'static str,
         let tolerance = a["tolerance"].as_f64().filter(|t| *t >= 0.0).unwrap_or(TOLERANCE);
         let (lines, expected) = differences(&rooms, expect, tolerance)?;
         out.push(("expected_area_m2", json!((expected * 100.0).round() / 100.0)));
-        out.push(("differences", json!(lines.iter().take(MOST).collect::<Vec<_>>())));
+        cut(&mut out, "differences", "differences_total", lines);
     }
     if !inventory {
         return Ok(out);
     }
     let lines: Vec<String> = rooms
         .iter()
-        .take(MOST)
         .map(|r| format!("{} {} {:.2} m2", fmt::text(&r.number), fmt::text(&r.name), r.area))
         .collect();
-    out.push(("rooms", json!(lines)));
+    cut(&mut out, "rooms", "rooms_total", lines);
     let site = super::hand::site(m)?;
     let on: Vec<(i64, i64, bool)> = super::hand::openings(m).into_iter().filter(|o| level.is_none_or(|l| l == o.1)).collect();
     let hands: Vec<String> = on
@@ -119,6 +126,6 @@ pub fn fields(m: &Model, level: Option<i64>, a: &J) -> Result<Vec<(&'static str,
         );
     }
     out.push(("counts", J::Object(counts)));
-    out.push(("doors", json!(hands.iter().take(MOST).collect::<Vec<_>>())));
+    cut(&mut out, "doors", "doors_total", hands);
     Ok(out)
 }

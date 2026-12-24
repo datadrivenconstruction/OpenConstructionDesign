@@ -121,7 +121,11 @@ pub fn swing_of(m: &Model, site: &Site, id: i64, hand: &Hand, now: Swing) -> Res
         };
     } else {
         s.side = match (l.filter(|x| x.named(&word)), r.filter(|x| x.named(&word))) {
-            (Some(_), _) => false,
+            (Some(a), Some(b)) => {
+                let (to_a, to_b) = (site.geo.side_of(f.left()), site.geo.side_of(f.left() * -1.0));
+                return Err(format!("opens_into {}: it names both sides of this opening, {} to the {to_a} and {} to the {to_b}; give {}", fmt::text(into), a.said(), b.said(), sides()));
+            }
+            (Some(_), None) => false,
             (_, Some(_)) => true,
             _ => {
                 let at: Vec<String> = [l, r].iter().flatten().map(|x| x.said()).collect();
@@ -131,6 +135,14 @@ pub fn swing_of(m: &Model, site: &Site, id: i64, hand: &Hand, now: Swing) -> Res
         };
     }
     Ok(s)
+}
+
+/// Whether `word` names the rooms on both sides of opening `id`, so that it picks neither.
+pub fn fits_both(m: &Model, site: &Site, id: i64, word: &str) -> bool {
+    let Ok(f) = m.opening_frame(id) else { return false };
+    let word = word.to_lowercase();
+    let named = |sign: f64| site.geo.beside(&f, sign).and_then(|id| site.rooms.get(&id)).is_some_and(|r| r.named(&word));
+    named(1.0) && named(-1.0)
 }
 
 /// "opens north into 105 Bedroom, hinge west"; None for an empty opening.

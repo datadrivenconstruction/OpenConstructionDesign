@@ -124,6 +124,8 @@ pub enum ViewCmd {
     OpenSample,
     /// A picture placed under the plan of a level (`place_underlay`).
     PlaceUnderlay(Arc<super::place_underlay::Placed>),
+    /// The same, never in place of another drawing.
+    PlaceBeside(Arc<super::place_underlay::Placed>),
     /// Opens Version history with the question to restore this kept version.
     AskRestore(std::path::PathBuf),
     /// Stores the assistant's modal run in the open project (unless it holds one for the same

@@ -634,7 +634,7 @@ fn lay_and_compare(c: &mut Core, cx: &CallCx<'_>, a: &J, level: i64, walls: &[pl
             }
         }
     }
-    match super::place_underlay::place_underlay(c, &args, cx) {
+    match super::place_underlay::lay(c, &args, cx, Some(a["title"].as_str().unwrap_or("Plan"))) {
         Ok(done) => (serde_json::from_str(&done.reply.text).unwrap_or_default(), done.images),
         Err(e) => {
             check.push(json!({"what": "picture", "reason": format!("not compared: {}", super::fmt::clip(&e, 160))}));
@@ -644,15 +644,19 @@ fn lay_and_compare(c: &mut Core, cx: &CallCx<'_>, a: &J, level: i64, walls: &[pl
 }
 
 fn put_compared(o: &mut Out, compared: &J) {
-    let Some(list) = compared["differences"].as_array() else { return };
-    o.put("difference_count", &compared["difference_count"]);
-    o.list("differences", list);
-    for k in ["px_per_m", "aligned", "tiles", "look_before_done", "not_compared_by_eye"] {
+    if compared.is_null() {
+        return;
+    }
+    if let Some(list) = compared["differences"].as_array() {
+        o.put("difference_count", &compared["difference_count"]);
+        o.list("differences", list);
+    }
+    for k in ["not_matched", "not_compared", "underlay", "with_apply", "kept", "px_per_m", "aligned", "tiles", "look_before_done", "not_compared_by_eye"] {
         if !compared[k].is_null() {
             o.put(k, &compared[k]);
         }
     }
-    o.put("before_done", &json!("the picture lies under the plan: tell the person these differences, or that there are none, before saying done"));
+    o.put("before_done", &json!("tell the person these differences, that there are none, or that the drawing could not be compared, before saying done"));
 }
 
 /// Hangs the doors the reading is sure of; the others are listed, never left silently.
