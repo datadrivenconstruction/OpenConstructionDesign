@@ -1720,11 +1720,7 @@ impl EditorApp {
                                     .color(th.c("text.primary")),
                             );
                             ui.add_space(4.0);
-                            ui.label(
-                                RichText::new(lead.as_str())
-                                    .font(th.font(Role::Body))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &lead, th.font(Role::Body), th.c("text.secondary"));
                             ui.add_space(16.0);
                             let gap = 8.0;
                             let tw = (ui.available_width() - 2.0 * gap) / 3.0;
@@ -1778,7 +1774,7 @@ impl EditorApp {
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
                                     let tg = widgets::elide(
                                         ui,
-                                        &shaped(title),
+                                        title,
                                         th.font(Role::BodyStrong),
                                         th.c("text.primary"),
                                         tw - 24.0,
@@ -1832,18 +1828,10 @@ impl EditorApp {
                                 }
                             });
                             ui.add_space(16.0 - 6.0 * spare);
-                            ui.label(
-                                RichText::new(recent_title.as_str())
-                                    .font(th.font(Role::Caption))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &recent_title, th.font(Role::Caption), th.c("text.secondary"));
                             ui.add_space(6.0);
                             if recent.is_empty() {
-                                ui.label(
-                                    RichText::new(recent_empty.as_str())
-                                        .font(th.font(Role::Body))
-                                        .color(th.c("text.disabled")),
-                                );
+                                widgets::text::state_label(ui, &recent_empty, th.font(Role::Body), th.c("text.disabled"));
                             }
                             for path in recent.iter().take(4) {
                                 let (r, resp) = ui.allocate_exact_size(

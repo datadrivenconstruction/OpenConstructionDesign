@@ -14,6 +14,8 @@ struct Win {
     size: egui::Vec2,
     t: f64,
     named: Vec<(String, Rect)>,
+    /// The accessible words of the labels.
+    words: Vec<String>,
     shapes: Vec<egui::Shape>,
 }
 
@@ -25,7 +27,7 @@ impl Win {
         a.chrome.onboard.quiet = true;
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
-        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![], shapes: vec![] };
+        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![], words: vec![], shapes: vec![] };
         w.idle();
         assert!(w.a.plan.welcome, "{size:?}: the card is drawn on an empty plan");
         w
@@ -52,6 +54,8 @@ impl Win {
                 Some((n.label()?.to_string(), r))
             });
             self.named = named.collect();
+            let labels = u.nodes.iter().filter(|(_, n)| n.role() == egui::accesskit::Role::Label);
+            self.words = labels.filter_map(|(_, n)| n.value().or(n.label()).map(String::from)).collect();
         }
     }
 
@@ -304,7 +308,7 @@ fn the_start_card_reads_from_the_right_in_arabic() {
 }
 
 #[test]
-fn the_card_links_are_named_by_the_words_as_written() {
+fn the_card_links_and_lines_are_named_by_the_words_as_written() {
     for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar, ddc_ui::Lang::He] {
         let mut w = Win::new((1280.0, 800.0));
         w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
@@ -312,6 +316,10 @@ fn the_card_links_are_named_by_the_words_as_written() {
         for key in ["welcome.tutorial", "welcome.wall"] {
             let plain = w.a.sh.cat.t(key);
             assert!(w.named.iter().any(|(n, _)| *n == plain), "{lang:?}: no {plain:?} in {:?}", w.named);
+        }
+        for key in ["welcome.lead", "welcome.recent", "welcome.recent_empty"] {
+            let plain = w.a.sh.cat.t(key);
+            assert!(w.words.contains(&plain), "{lang:?}: no {plain:?} in {:?}", w.words);
         }
     }
 }
