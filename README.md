@@ -51,10 +51,10 @@ Press **Ctrl+J** and say what you need. The answer is a draft in your model, not
 <tr><td width="118" valign="top"><b>The agent does</b></td><td>Reads the model, plans 12 components and shows them in green on the plan.</td></tr>
 <tr><td width="118" valign="top"><b>Time</b></td><td><b>55 s</b> from Enter to the finished draft. Earlier tries with other requests are not shown.</td></tr>
 <tr><td width="118" valign="top"><b>You decide</b></td><td><b>Apply</b> or <b>Reject</b>. Apply is one undo step; until then the model stays as it was.</td></tr>
-<tr><td width="118" valign="top"><b>You get</b></td><td>Desks, chairs and storage units in the model, which you can move and edit by hand.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>Desks, chairs and storage units in the model, which you can move and edit by hand. <code>ddc check</code>: no new errors or warnings.</td></tr>
 </table>
 
-<p align="center"><img src="docs/images/readme/story/step-preview-office.webp" alt="The draft: 12 new components in green on the Level 2 plan, with the buttons Apply and Reject and the note that the model is unchanged" width="415"> <img src="docs/images/readme/story/step-apply-office.webp" alt="After Apply: the furniture is part of the plan, and the assistant panel shows 12 applied changes and an Undo button" width="415"></p>
+<p align="center"><img src="docs/images/readme/agents/editor.webp" alt="The run on one card: the request, the time, and three parts of one screenshot: the Level 2 plan with 12 new components in green, the draft banner with Apply and Reject, and the plan card of the assistant" width="100%"></p>
 
 Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assistant.md).
 
