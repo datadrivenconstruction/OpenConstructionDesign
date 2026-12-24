@@ -50,6 +50,7 @@ fn try_step(
         prev: Stored { recs: prev.clone(), ..Stored::default() },
         recs: BTreeMap::new(),
         held: BTreeSet::new(),
+        follow: BTreeSet::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),

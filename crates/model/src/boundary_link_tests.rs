@@ -133,7 +133,7 @@ fn a_floor_drawn_along_walls_follows_them() {
     assert_eq!(outer.iter().filter(|p| (p.0 - 28.1).abs() < 1e-9).count(), 2, "{outer:?}");
     assert_eq!(outer.iter().filter(|p| (p.0 - 19.9).abs() < 1e-9).count(), 2, "{outer:?}");
     // a free outline is nobody's
-    let free = vec![(20.0, 0.0), (22.0, 0.0), (22.0, 2.0)];
+    let free = vec![(20.0, 50.0), (22.0, 50.0), (22.0, 52.0)];
     let free = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer: free, holes: vec![] }).unwrap();
     assert_eq!(f.m.link_edges_on_walls(SketchHost::Slab(free)).unwrap(), 0);
 }
@@ -353,9 +353,9 @@ fn a_roof_is_not_bound_so_its_form_stays() {
     let mut f = fx();
     let st = f.m.add_slab_type("g", &[LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
     let ring = vec![(-0.1, -0.1), (6.1, -0.1), (6.1, 4.1), (-0.1, 4.1)];
-    let flat = crate::RoofKind::Footprint { ring, slopes: vec![None; 4], mansard: None };
+    let pitched = crate::RoofKind::Footprint { ring, slopes: vec![Some(20.0), None, Some(20.0), None], mansard: None };
     let extruded = crate::RoofKind::Extrusion { a: (0.0, 0.0), b: (6.0, 0.0), profile: vec![(0.0, 0.0), (3.0, 1.0), (6.0, 0.0)], depth: 4.0 };
-    for kind in [flat, extruded] {
+    for kind in [pitched, extruded] {
         let spec = crate::RoofSpec { level: f.lv, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.0, kind };
         let roof = f.m.add_roof(&spec).unwrap();
         assert_eq!(f.m.link_edges_on_walls(SketchHost::Roof(roof)).unwrap(), 0);

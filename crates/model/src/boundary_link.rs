@@ -501,6 +501,19 @@ fn on(c: Option<&SketchCurve>, line: (V2, V2)) -> bool {
     matches!(c, Some(&SketchCurve::Line { a, b }) if on_line(a, line) && on_line(b, line))
 }
 
+fn wall_length(db: &Connection, wall: i64) -> Result<f64, Error> {
+    let sql = "SELECT bx-ax, by-ay FROM wall WHERE id=?1";
+    let d: Option<V2> = db.query_row(sql, [wall], |r| Ok(v2(r.get(0)?, r.get(1)?))).optional()?;
+    Ok(d.map_or(0.0, |d| d.len()))
+}
+
+/// A straight curve runs along some of the first `l` metres of `line`, where its wall stands.
+fn beside(c: Option<&SketchCurve>, (o, u): (V2, V2), l: f64) -> bool {
+    let Some(&SketchCurve::Line { a, b }) = c else { return false };
+    let (x, y) = ((a - o).dot(u), (b - o).dot(u));
+    x.max(y).min(l) - x.min(y).max(0.0) > TOL
+}
+
 /// Tables that say which hosts an operation edited itself.
 pub(crate) const WATCH: [&str; 4] = ["slab_vertex", "ceiling_vertex", "shaft_vertex", "sketch"];
 
@@ -628,7 +641,9 @@ fn rematch(db: &Connection, edits: &Edits, mut inv: Inv, kind: &str, id: i64) ->
                 continue;
             }
         };
-        let free = |k: &usize| !taken.contains(k) && on(sk.curves.get(*k), line);
+        let l = wall_length(db, e.link.wall)?;
+        // beside the wall, not only on its line: a floor moved away along a wall has left it
+        let free = |k: &usize| !taken.contains(k) && on(sk.curves.get(*k), line) && beside(sk.curves.get(*k), line, l);
         let found = Some(e.link.edge).filter(free).or_else(|| (0..sk.curves.len()).find(free));
         match found {
             Some(k) => {
