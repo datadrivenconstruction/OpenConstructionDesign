@@ -83,6 +83,17 @@ fn an_arched_window_cuts_an_arched_hole() {
     }
 }
 
+/// Wider than the arch can spring above the sill, the example is refused, not built crossed.
+#[test]
+fn the_guide_window_too_wide_for_its_height_is_refused() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_arch");
+    let mut family = guide_example();
+    family["params"][0]["default"] = json!(3000);
+    let o = run.call("define_family", &json!({"title": "Too wide", "family": family}));
+    assert!(o.is_error && o.text.contains("Width / 2"), "{}", o.text);
+}
+
 /// An arched beam over a porch is a family too: a side outline with two arcs, extruded across.
 #[test]
 fn an_arched_entrance_beam_is_a_family() {
