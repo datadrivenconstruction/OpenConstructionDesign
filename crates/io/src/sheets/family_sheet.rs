@@ -897,9 +897,9 @@ pub(super) fn draw(
     }
 
     // the letters of the section stand clear of the dimensions
-    let size = (super::text_w("A", TITLE), TITLE);
+    let letter = (super::text_w("A", TITLE), TITLE);
     for (from, step) in [(x0 - 3.0, -1.0), (x1 + 1.0, 1.0)] {
-        let x = taken.clear_x(from, step, y - TITLE / 2.0, size);
+        let x = taken.clear_x(from, step, y - TITLE / 2.0, letter);
         pen.text([x, y - TITLE / 2.0], TITLE, 0.0, "A", NOTES);
     }
 
