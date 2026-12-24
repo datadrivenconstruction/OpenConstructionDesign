@@ -112,13 +112,18 @@ fn rows(db: &Connection, only: Option<i64>) -> Result<Vec<Row>, Error> {
         .collect()
 }
 
+// one row by its key: "?1 IS NULL OR id=?1" would read the whole table for each
+const ONE_ROW: &str = "SELECT id, level, kind, members, params FROM steel_conn WHERE id=?1";
+const ALL_ROWS: &str = "SELECT id, level, kind, members, params FROM steel_conn ORDER BY id";
+
 /// Every row, a row that cannot be read as its id and the reason.
 fn rows_each(db: &Connection, only: Option<i64>) -> Result<Vec<Result<Row, (i64, Error)>>, Error> {
-    let mut st = db.prepare_cached(
-        "SELECT id, level, kind, members, params FROM steel_conn          WHERE ?1 IS NULL OR id=?1 ORDER BY id",
-    )?;
+    let mut st = db.prepare_cached(match only {
+        Some(_) => ONE_ROW,
+        None => ALL_ROWS,
+    })?;
     let raw: Vec<(i64, i64, String, String, String)> = st
-        .query_map([only], |r| {
+        .query_map(rusqlite::params_from_iter(only), |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
         })?
         .collect::<Result<_, _>>()?;
@@ -1256,6 +1261,16 @@ fn sorted(m: &[(String, i64)]) -> Vec<(String, i64)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn one_connection_is_found_by_its_key_not_by_reading_all() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch(super::DDL).unwrap();
+        let how: String = db
+            .query_row(&format!("EXPLAIN QUERY PLAN {}", super::ONE_ROW), [1], |r| r.get(3))
+            .unwrap();
+        assert!(how.starts_with("SEARCH"), "{how}");
+    }
+
     use super::*;
 
     fn spec() -> SteelConnSpec {
