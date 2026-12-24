@@ -3487,7 +3487,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("apply_fix", "Plan: apply the fixes of check findings or of a clash group.", apply_fix).with_effect(Effect::Overwrites).at_version(3),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
     read("list_clashes", "Saved clash tests and the groups of one: status, person and comments. The model is not changed.", list_clashes),
-    propose("review_clashes", "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.", review_clashes),
+    propose("review_clashes", "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.", review_clashes).with_effect(Effect::Overwrites),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue).at_version(2),
     propose("edit_wall_type", "Plan: add, remove or resize one layer of a wall type. Placed walls of the type keep their core centre or exterior face; the reply counts them.", edit_wall_type),
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
@@ -4120,6 +4120,8 @@ mod tests {
             "discard_option",
             "apply_fix",
             "define_rule",
+            // a review replaces the saved status and person of a clash group
+            "review_clashes",
             // an undo removes what the step added; a redo brings it back
             "undo_step",
             "redo_step",

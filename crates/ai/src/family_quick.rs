@@ -99,7 +99,7 @@ vary; give at least one type. Every visible body has mat(...) from the list, spe
 same. Bodies touch, nothing floats.\n\n";
 
 /// The reference without the part about tools; features and rules shrink to one line, and the
-/// recipe lines are sent only with a family that has them: the request has a token budget.
+/// recipe syntax is sent only when [`wants_recipes`]: the request has a token budget.
 fn reference(recipes: bool) -> String {
     const SHORT: &str = "Also `hole H cuts(B) at(x,y,z) dir(-z) d(D) through`, `rule wall all >= 1mm`.\n\n";
     let all = DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..]);
@@ -125,8 +125,15 @@ fn names(list: &[String]) -> String {
     shown.join(", ")
 }
 
-fn system(family: &str) -> Message {
-    let recipes = family.lines().any(|l| l.trim_start().starts_with("recipe "));
+/// The family has lines of the recipe format, or the brief asks for a recipe.
+fn wants_recipes(family: &str, brief: &str) -> bool {
+    const HEADS: [&str; 4] = ["recipe ", "license ", "author ", "provenance "];
+    const ASKED: [&str; 10] = ["recipe", "rezept", "receta", "recette", "ricetta", "receita", "рецепт", "وصفة", "レシピ", "配方"];
+    let brief = brief.to_lowercase();
+    family.lines().any(|l| HEADS.iter().any(|h| l.trim_start().starts_with(h))) || ASKED.iter().any(|w| brief.contains(w))
+}
+
+fn system(recipes: bool) -> Message {
     Message::text(Role::System, format!("{RULES}{}", reference(recipes)))
 }
 
@@ -140,7 +147,7 @@ pub fn messages(ask: &Ask) -> Vec<Message> {
         user.push_str(&format!("Change this family, keep its name:\n{}\n", b.trim()));
     }
     user.push_str(&format!("Brief: {}", ask.brief.trim()));
-    vec![system(ask.base.as_deref().unwrap_or_default()), Message::text(Role::User, user)]
+    vec![system(wants_recipes(ask.base.as_deref().unwrap_or_default(), &ask.brief)), Message::text(Role::User, user)]
 }
 
 /// Estimated tokens of the messages of a request.
@@ -168,7 +175,7 @@ pub fn repair_messages(text: &str, findings: &J) -> Vec<Message> {
             user.push_str(&format!("{}| {l}\n", i + 1));
         }
     }
-    vec![system(text), Message::text(Role::User, user)]
+    vec![system(wants_recipes(text, "")), Message::text(Role::User, user)]
 }
 
 /// The family text of an answer: without a code fence and any words before the family line.

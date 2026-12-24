@@ -10487,7 +10487,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "review_clashes",
       "input": {
         "additionalProperties": false,
