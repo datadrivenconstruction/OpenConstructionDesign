@@ -35,16 +35,41 @@ impl Links {
     }
 }
 
+/// The checked drafts of the conversation, oldest first, and the names of those let go.
+#[derive(Debug, Default)]
+pub struct Drafts {
+    kept: Vec<(String, String)>,
+    gone: std::collections::BTreeSet<String>,
+}
+
+/// How a draft that is no longer kept is read again.
+const REREAD: &str = "these drafts are no longer kept: if one was loaded into the project, read it with family_read name; otherwise write its text again with family_draft";
+
 impl Core {
     pub fn keep_draft(&mut self, id: &str, text: &str) {
-        if self.fam_drafts.len() >= KEPT && !self.fam_drafts.contains_key(id) {
-            self.fam_drafts.pop_first();
+        let d = &mut self.fam_drafts;
+        d.gone.remove(id);
+        d.kept.retain(|k| k.0 != id);
+        d.kept.push((id.to_string(), text.to_string()));
+        while d.kept.len() > KEPT {
+            let old = d.kept.remove(0);
+            d.gone.insert(old.0);
         }
-        self.fam_drafts.insert(id.to_string(), text.to_string());
     }
 
     pub fn kept_draft(&self, id: &str) -> Option<String> {
-        self.fam_drafts.get(id).cloned()
+        self.fam_drafts.kept.iter().find(|k| k.0 == id).map(|k| k.1.clone())
+    }
+
+    /// For a reply to the agent: which drafts were let go; `None` while all are kept.
+    pub(super) fn forgotten_drafts(&self) -> Option<J> {
+        let gone = &self.fam_drafts.gone;
+        (!gone.is_empty()).then(|| json!({ "names": gone, "note": REREAD }))
+    }
+
+    /// Why `id` cannot be read, when it was a draft that was let go.
+    pub(super) fn forgotten(&self, id: &str) -> Option<String> {
+        self.fam_drafts.gone.contains(id).then(|| format!("draft {}: {REREAD}", fmt::text(id)))
     }
 }
 
@@ -130,6 +155,9 @@ pub fn family_quick(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         queued: false,
     });
     let mut o = Out::new(c.max_chars);
+    if let Some(f) = c.forgotten_drafts() {
+        o.put("forgotten_drafts", &f);
+    }
     o.put("draft_id", &json!(d.name))
         .put("status", &json!("draft"))
         .put("in_project", &json!(false))

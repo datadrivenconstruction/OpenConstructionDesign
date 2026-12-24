@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Peatatud kohas {what}, välja jäetud: {left}.",
+ "ai.stopped.person": "Teie peatatud, välja jäetud: {left}.",
+ "ai.stopped.calls": "neid väljakutseid ei käivitatud: {calls}",
+ "ai.stopped.rest": "ülejäänud päring, seda ei lõpetatud",
+ "ai.cost.chat_total": "kogu vestlus: {n} märki",
+ "ai.cost.price_date": "hinnad seisuga {date}",
+ "ai.cost.estimated": "Server ei teatanud kasutust: märgid loetakse teksti suuruse järgi ja hinda ei näidata.",
+ "ai.cost.no_price": "hind puudub",
+ "ai.cost.price_old": "Need hinnad on üle 90 päeva vanad; kontrollige neid teenusepakkuja juures.",
+ "ai.settings.price_date": "Hinnad seisuga",
+ "ai.settings.price_date_bad": "Kirjutage kuupäev kujul AAAA-KK-PP.",
+ "ai.settings.limits_unknown": "Enne iga päringut hinnatakse selle suurust saadetava teksti järgi ja vastus hoitakse ülejäänu piires. Ette ei ole teada: kuidas teenusepakkuja märke loeb, vahemälu soodustused ega muud tasud, seega võib piiri veidi ületada; esimene päring saadetakse ka siis, kui juba selle tekst ületab märgipiiri. Ilma hindadeta ei peata rahaline piir midagi; hindadeta teine mudel arvestatakse piiri jaoks põhimudeli hinnaga."
+}

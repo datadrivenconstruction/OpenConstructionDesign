@@ -645,6 +645,8 @@ pub struct PanelUi {
     pub usage: UsageTotals,
     /// Cost of one step at most and the money left (when the server reports it); once per session.
     pub estimate: crate::ai::headless::Estimate,
+    /// The day the connection's prices were set, for the meter's tooltip.
+    price_date: Option<String>,
     balance_rx: Option<std::sync::mpsc::Receiver<crate::ai::headless::Estimate>>,
     pub tool_running: bool,
     /// Timestamps of the running turn; `stream_status` makes the status row of them.
@@ -1484,6 +1486,7 @@ impl PanelUi {
                 Ok(u) => {
                     with_session(|s| *s = Some(u));
                     self.estimate = Default::default();
+                    self.price_date.clone_from(&p.price_date);
                     self.balance_rx = connect::balance_job(app, &p, host.clone());
                     self.session_host = host;
                     self.session_profile = p.id.clone();

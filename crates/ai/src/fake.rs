@@ -485,6 +485,7 @@ pub fn profile() -> Profile {
         max_output_tokens: 4096,
         price_in_per_mtok: None,
         price_out_per_mtok: None,
+        price_date: None,
         executor: None,
         reach: None,
         effort: Default::default(),

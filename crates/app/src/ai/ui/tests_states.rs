@@ -68,6 +68,7 @@ fn profile() -> Profile {
         max_output_tokens: 1000,
         price_in_per_mtok: None,
         price_out_per_mtok: None,
+        price_date: None,
         executor: None,
         reach: None,
         effort: Default::default(),

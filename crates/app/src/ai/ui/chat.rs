@@ -2319,11 +2319,28 @@ fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     kit::row_wrapped(ui, |ui| {
         super::cost_stop::meter_items(ui, st, cx, acts);
         if let Some(t) = &meter {
-            let tip = super::cost_view::meter_tip(cat, &st.journal.steps);
-            let r = kit::say(ui, th, t, Role::Numeric, "text.secondary");
-            if !tip.is_empty() {
-                r.on_hover_text(tip);
+            let mut tip = super::cost_view::meter_tip(cat, &st.journal.steps);
+            let mut t = t.clone();
+            if st.usage.unpriced {
+                t = format!("{t} \u{b7} {}", cat.t("ai.cost.no_price"));
             }
+            if st.usage.estimated {
+                t = format!("\u{2248} {t}");
+                tip = format!("{tip}\n{}", cat.t("ai.cost.estimated"));
+            }
+            if let Some(date) = &st.price_date {
+                tip = format!("{tip}\n{}", cat.tf("ai.cost.price_date", &[("date", date)]));
+                if ddc_ai::profile::price_is_old(date, &ddc_ai::profile::price_day()) {
+                    tip = format!("{tip}\n{}", cat.t("ai.cost.price_old"));
+                }
+            }
+            let r = kit::say(ui, th, &t, Role::Numeric, "text.secondary");
+            if !tip.is_empty() {
+                r.on_hover_text(tip.trim());
+            }
+        }
+        if let Some(t) = super::cost_view::chat_total(cat, &st.usage) {
+            kit::say(ui, th, &t, Role::Numeric, "text.secondary");
         }
         if let Some(c) = &cap {
             let color = if c.over { "warning" } else { "text.secondary" };

@@ -681,7 +681,7 @@ pub struct Core {
     /// Requests a tool made itself, until the conversation takes them.
     pub side: Vec<ddc_ai::family_quick::SideStep>,
     /// Texts of checked family drafts by id, for `load_family` with `draft`.
-    pub fam_drafts: BTreeMap<String, String>,
+    pub fam_drafts: super::quick_family::Drafts,
     /// Set by `SetRun`: whether the run applies its plan by itself.
     pub run_apply: Option<bool>,
     pub run_own: Result<(i64, String), String>,
@@ -2099,7 +2099,15 @@ impl Core {
             }
         };
         self.ask_check(&res, conv);
+        self.say_left_out(&res, conv.left_out());
         self.after_turn(res, kept, last);
+    }
+
+    /// A turn stopped with work left says so at the end of its answer.
+    fn say_left_out(&mut self, res: &Result<TurnEnd, ddc_ai::ProviderError>, unrun: &[String]) {
+        if let Some(line) = res.as_ref().ok().and_then(|end| stopped_line(end, unrun)) {
+            self.send(FromWorker::Text(format!("\n\n{line}")));
+        }
     }
 
     /// "Just do it": a turn that only asked gets one more turn that decides with defaults.
@@ -2161,6 +2169,7 @@ impl Core {
             conv.resume_turn(&mut *self, &mut on_event)
         };
         self.ask_check(&res, conv);
+        self.say_left_out(&res, conv.left_out());
         self.after_turn(res, w.kept, last);
     }
 
@@ -2221,7 +2230,7 @@ impl Core {
         if let Some(u) = last {
             entry.tok_in = u.turn.input_tokens;
             entry.tok_out = u.turn.output_tokens;
-            entry.cost = u.cost;
+            entry.cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
         }
         self.send(FromWorker::Audit(entry));
         if matches!(res, Ok(TurnEnd::Cancelled)) {
@@ -3933,7 +3942,7 @@ impl UiSession {
         if let Some(u) = self.usage {
             e.tok_in = u.turn.input_tokens;
             e.tok_out = u.turn.output_tokens;
-            e.cost = u.cost;
+            e.cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
         }
         audit_write(&ed.model, &e);
     }
@@ -5073,5 +5082,33 @@ mod tests {
     fn png_has_the_signature() {
         let bytes = encode_png(&[0, 0, 0, 255], 1, 1).unwrap();
         assert_eq!(&bytes[..4], &[0x89, b'P', b'N', b'G']);
+    }
+}
+
+/// "Stopped ..., left out: ...": the calls a stop left unrun, else the unfinished rest of the
+/// request. `None` for an answered turn and for the person's own stop with nothing unrun.
+fn stopped_line(end: &TurnEnd, unrun: &[String]) -> Option<String> {
+    let mut names: Vec<(&str, usize)> = Vec::new();
+    for n in unrun {
+        match names.iter_mut().find(|x| x.0 == n) {
+            Some(x) => x.1 += 1,
+            None => names.push((n, 1)),
+        }
+    }
+    let list = names.iter().map(|(n, k)| {
+        let key = crate::ai::ui::logic::tool_key(n);
+        let name = crate::tr(&key, &[]);
+        let name = if name == key { n.to_string() } else { name };
+        if *k > 1 { format!("{name} \u{d7}{k}") } else { name }
+    });
+    let calls = (!unrun.is_empty()).then(|| crate::tr("ai.stopped.calls", &[("calls", &list.collect::<Vec<_>>().join(", "))]));
+    match end {
+        TurnEnd::Answered => None,
+        TurnEnd::Cancelled => calls.map(|left| crate::tr("ai.stopped.person", &[("left", &left)])),
+        TurnEnd::LimitHit(w) => {
+            let what = crate::tr(crate::ai::ui::logic::turn_limit_name(w), &[]);
+            let left = calls.unwrap_or_else(|| crate::tr("ai.stopped.rest", &[]));
+            Some(crate::tr("ai.stopped.line", &[("what", &what), ("left", &left)]))
+        }
     }
 }
