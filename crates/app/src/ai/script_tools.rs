@@ -650,6 +650,40 @@ mod tests {
         rerun_item(&ed, id, &json!({}), false, None).map(|_| ()).unwrap();
     }
 
+    /// An applied one-part recipe whose loop runs `param('n')` times.
+    fn looping_recipe() -> (crate::editor::Editor, i64) {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "loop");
+        let script = "for i = 1, param('n', 1, {min = 1}) do\nend\npart('p', extrude(profile.rect(0.2, 0.2), vec3(0, 0, 0), vec3(2, 0, 0)))";
+        let o = run.call("run_script", &json!({"title": "p", "script": script}));
+        assert!(!o.is_error, "{}", o.text);
+        crate::ai::exec::apply(&mut ed, &run.compiled()).unwrap();
+        let id = ed.model.recipes().unwrap()[0].id;
+        (ed, id)
+    }
+
+    #[test]
+    fn params_that_make_a_stored_recipe_loop_are_refused_at_the_usual_limit() {
+        let (ed, id) = looping_recipe();
+        let e = rerun_item(&ed, id, &json!({"n": 300000}), false, None).map(|_| ()).unwrap_err();
+        assert!(e.contains("operations limit of 200000"), "{e}");
+    }
+
+    #[test]
+    fn an_endless_stored_recipe_stops_on_cancel() {
+        let (ed, id) = looping_recipe();
+        ed.model
+            .sql()
+            .execute("UPDATE recipe SET script = 'while true do end\n' || script", [])
+            .unwrap();
+        let t = ddc_geom::cancel::Token::new()
+            .until(web_time::Instant::now() + std::time::Duration::from_millis(100));
+        let e = ddc_geom::cancel::scope(&t, || rerun_item(&ed, id, &json!({}), false, None).map(|_| ()))
+            .unwrap_err();
+        assert!(e.contains("cancelled"), "{e}");
+    }
+
     fn lua(script: &str) -> Result<Vec<[i64; 5]>, String> {
         walls_after("run_script", json!({"title": "wall", "script": script}))
     }
