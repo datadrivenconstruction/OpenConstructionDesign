@@ -188,7 +188,7 @@ def one(play, path, shot):
 # where "Building 3D N / M" is painted at 1600x900
 LABEL = {"x": 270, "y": 808, "width": 190, "height": 32}
 STATE = """(() => ({ frame: JSON.parse(window.ddc.ed.screen() || '{"frame":0}').frame, q: window.__q, l: window.__l,
-  done: window.__done, tris: window.__tris, now: performance.now(), error: String(window.ddc.error || ''),
+  done: window.__done, tris: window.__tris, log: window.__c.log.map(e => e.slice(0, 4)), now: performance.now(), error: String(window.ddc.error || ''),
   stopped: !!document.querySelector('#ddc-editor-stopped'), lost: window.__lost || 0 }))()"""
 
 
@@ -252,8 +252,11 @@ def complete(play, path, tag, hand=False, limit=150):
         first, done = finished(s)
         total = max([q[2] for q in s["q"]] or [0])
         left = s["q"][-1][2] if s["q"] else None
+        # "building visible": the first presented frame whose colour pass (no shadow map, no panels) holds the building
+        solid = {str(k) for k, view, _, tris in s["log"] if tris >= 100_000 and not view.startswith(("512x", "1024x", "2048x", "1600x900"))}
+        building = min((v for k, v in s["done"].items() if k in solid), default=None)
         still = max((v for k, v in s["done"].items() if s["tris"].get(k, 0) > 100_000), default=None)
-        result = {"first_s": first and round(first / 1000, 2), "complete_s": done and round(done / 1000, 2),
+        result = {"building_s": building and round((building - start) / 1000, 2), "first_s": first and round(first / 1000, 2), "complete_s": done and round(done / 1000, 2),
                   "still_s": still and not hand and round((still - start) / 1000, 2), "built": None if left is None else total - left,
                   "chunks": total, "queue_left": left}
         shot_a = p.g.screenshot(path=f"shots/{tag}.png", timeout=600_000)
@@ -316,12 +319,17 @@ def main_complete(rounds, bundles):
         return text
 
     print("\nseconds after Ctrl+3 as presented by the GPU, median [min .. max]; percent against the first bundle")
-    print("version | first picture | still, no input | N of total, queue left when still | complete, same input | complete, no input")
+    print("version | BUILDING VISIBLE, same input | building visible, no input | first >100k any pass, same input | first >100k any pass, no input | still, no input | N of total, queue left when still | complete, same input | complete, no input")
     for name, _ in bundles:
         rs = results[name, False]
         state = " ".join(sorted({f"{r['built']}/{r['chunks']} q{r['queue_left']}" for r in rs}))
-        print(f"{name} | {cell(name, False, 'first_s', 'first')} | {cell(name, False, 'still_s')} | {state} |"
+        print(f"{name} | {cell(name, True, 'building_s', 'bi')} | {cell(name, False, 'building_s', 'bn')} |"
+              f" {cell(name, True, 'first_s', 'fi')} | {cell(name, False, 'first_s', 'fn')} | {cell(name, False, 'still_s')} | {state} |"
               f" {cell(name, True, 'complete_s', 'input')} | {cell(name, False, 'complete_s')}", flush=True)
+    print("\nsingle values in run order, seconds")
+    for key in ("building_s", "first_s", "complete_s"):
+        for (name, hand), rs in results.items():
+            print(f"{key} {name} {'same input' if hand else 'no input'}: {[r[key] for r in rs]}", flush=True)
 
 
 PHASES = """(() => ({ at: window.__at, end: window.__end, cost: window.__cost, done: window.__done, frames: window.__c.frames,

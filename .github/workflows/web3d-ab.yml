@@ -1,5 +1,5 @@
 name: web3d-ab
-run-name: 2.1.1 FIRST does the 3D model complete with no input
+run-name: 2.1.1 FIRST building visible, five rounds, v2.1.0 v ddd33a55 v 0bab3789
 on:
   push:
     branches: [fix/web3d-ab]
@@ -88,7 +88,7 @@ jobs:
         run: |
           sha256sum "$RUNNER_TEMP"/bundles/*/ddc_web_editor_bg.wasm | tee wasm.sha256
           [ -z "$(cut -d' ' -f1 wasm.sha256 | sort | uniq -d)" ] || { echo "two bundles hold the same wasm"; exit 1; }
-      - name: in turns, the phases up to the first pictures
+      - name: in turns, five rounds with and without the same input
         run: |
           nproc
           mkdir -p shots
@@ -98,7 +98,7 @@ jobs:
             [ -f "$d/manifest.json" ] && args+=("$tag=$d")
           done
           echo "${args[@]}"
-          python3 -u tools/web/ab_3d.py --phases 3 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
+          python3 -u tools/web/ab_3d.py --complete 5 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
