@@ -18,7 +18,6 @@
   <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?label=release&style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?label=release&style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Latest release"></picture></a>
   <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?label=downloads&style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?label=downloads&style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Downloads"></picture></a>
   <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/licence-AGPL--3.0-lightgrey?style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/badge/licence-AGPL--3.0-lightgrey?style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Licence: AGPL-3.0"></picture></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/datadrivenconstruction/OpenConstructionDesign/ci.yml?branch=main&label=CI&style=flat-square&labelColor=22272E"><img src="https://img.shields.io/github/actions/workflow/status/datadrivenconstruction/OpenConstructionDesign/ci.yml?branch=main&label=CI&style=flat-square&labelColor=F0F0ED" alt="CI status"></picture></a>
 </p>
 
 <p align="center">
@@ -76,14 +75,33 @@ paste it into your client:
 ddc tool serve --project house.ddc --out house2.ddc --port 47622 --token-file token.txt
 ```
 
+With the editor open, the work arrives as a draft for **Apply**. Without a window it is saved to
+`--out`, and your input file is not touched. The server listens on `127.0.0.1` only.
+
+**A recorded run.** A command line agent, connected to the office sample:
+
 <table>
-<tr><td width="118" valign="top"><b>You type</b></td><td>Your request, in your own client.</td></tr>
-<tr><td width="118" valign="top"><b>The agent does</b></td><td>Finds the tools it needs, creates levels, walls, openings, stairs and sheets, and runs the model checks.</td></tr>
-<tr><td width="118" valign="top"><b>You decide</b></td><td>With the editor open the work arrives as a draft for <b>Apply</b>. Without a window it is saved to <code>--out</code>; your input file is not touched.</td></tr>
-<tr><td width="118" valign="top"><b>Stays local</b></td><td>The server listens on <code>127.0.0.1</code> only. You can revoke a client's token in one click.</td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td><i>Prepare the door package: number the rooms level by level, mark every door and window, set a 30 minute fire rating on the doors into the stair rooms, and put a door schedule on a new A3 sheet with the Level 2 plan beside it.</i></td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>80 tool calls: it reads the model, numbers the rooms, tags doors and windows, sets the ratings, builds the schedule and lays out the sheet.</td></tr>
+<tr><td width="118" valign="top"><b>Time</b></td><td><b>149 s</b> on the first try, from starting the agent to its last word. The project was already loaded.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>Marks and ratings in the model, and sheet <b>A-10 Door schedule</b>.</td></tr>
 </table>
 
-<!-- RUN mcp: waiting for FACTS.md of the agent-route run (request, client, seconds, picture) -->
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-dark.webp"><img src="docs/images/readme/agents/mcp.webp" alt="The run on one card: how the agent connects, the shortened request, the tools it called, the time, and the Level 2 plan with numbered rooms, doors and windows" width="100%"></picture></p>
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-sheet-dark.webp"><img src="docs/images/readme/agents/mcp-sheet.webp" alt="The sheet the agent made: Level 2 plan with marks and dimensions, and beside it the door schedule with fire ratings" width="100%"></picture></p>
+
+<details>
+<summary><b>The full request</b></summary>
+<br>
+
+> You are connected to an office building project (4 levels, rooms, walls, doors, windows, structure, pipes and ducts) through the OpenConstructionDesign MCP server. Prepare the door package:
+> 1. Number the rooms level by level and mark every door and window.
+> 2. Set a 30 minute fire rating on the doors that open into the stair rooms.
+> 3. Create a door schedule (mark, level, room, width, height, fire rating) and put it on a new A3 sheet "A-10 Door schedule", with the Level 2 plan beside it.
+> 4. Run the checks and report in 5 lines what you changed. Work only through the MCP tools; do not ask questions.
+
+</details>
 
 ### 3. An agent without MCP
 
@@ -151,20 +169,52 @@ checkout; [guide](docs/python-api.md)).
 
 AI agents wrote these models as Lua scripts, in several rounds of look, criticise and repair.
 
+### Hillside house
+
+Two storeys on a gentle slope: a concrete base, a cantilevered timber box above and a terrace on joists.
+
+<p align="center"><img src="docs/images/readme/show/house-hero.webp" alt="Two-storey house at dusk: timber-clad upper floor over a glazed living room, terrace with furniture, planted garden" width="100%"></p>
+
+### Office tower, the facade joint
+
+A 30-storey tower with a unitised curtain wall. This is where the facade meets the floor slab.
+
+<p align="center"><img src="docs/images/readme/show/tower-joint.webp" alt="Cut through the slab edge: cast-in anchor channel, bolted bracket, aluminium mullion, mineral wool, red fire stop and double glazing" width="100%"></p>
+
 ### Plant room
 
-Two water-to-water heat pumps, a plate heat exchanger, two buffer vessels, pump sets, headers,
-valves and supports.
+Heat pumps, buffer vessels, pump sets and headers. On the right, one pump cut open.
 
-<p align="center"><img src="docs/images/readme/show/plant-hero.webp" alt="Plant room: insulated pipes with flow arrows, flanged valves, pump sets on plinths, heat pumps and buffer vessels" width="100%"></p>
-<!-- PLANT: numbers, two joints, cut, drawing sheet and the command follow with the approved set. -->
+<table><tr>
+<td width="50%" valign="top"><img src="docs/images/readme/show/plant-hero.webp" alt="Plant room: insulated pipes, flanged valves, pump sets on plinths, heat pumps and buffer vessels"></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/plant-cut.webp" alt="Pump and motor cut open: impeller, shaft, coupling and windings on a base frame"></td>
+</tr></table>
 
 ### Steel hall
 
-Welded and bolted trusses on rolled columns, with purlins, bracing and a crane runway.
+Trusses on rolled columns, with bracing and a crane runway. On the right, a column base with its
+foundation cut open.
 
-<p align="center"><img src="docs/images/readme/show/steel-hero.webp" alt="Steel hall from inside: trusses, columns with crane brackets, a yellow bridge crane and a glazed gable" width="100%"></p>
-<!-- STEEL: numbers, two joints, cut, drawing sheet and the command follow with the approved set. -->
+<table><tr>
+<td width="50%" valign="top"><img src="docs/images/readme/show/steel-hero.webp" alt="Steel hall from inside: roof trusses, columns, a yellow crane girder, racks and a glazed gable"></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/steel-base.webp" alt="Column base: base plate with anchor bolts on a concrete foundation, cut open to show the reinforcement cage"></td>
+</tr></table>
+
+### Gear reducer
+
+Two helical stages with involute teeth, stepped shafts and rolling bearings. On the right, its
+sheet, drawn by script.
+
+<table><tr>
+<td width="50%" valign="top"><img src="docs/images/readme/show/gearbox-hero.webp" alt="Two-stage helical gear reducer with the housing cut open: gears, shafts, bearings and bolts"></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/gearbox-drawing.webp" alt="Drawing of the gear reducer: section in the shaft plane, end view, dimensions and parts list"></td>
+</tr></table>
+
+### Timber reading hall
+
+Tree columns in glued laminated timber branch into a coffered roof. The steel node, seen in the building.
+
+<p align="center"><img src="docs/images/readme/show/timber-node.webp" alt="Steel node at the head of a glulam column: four branches rise from it to a coffered timber roof with skylights" width="100%"></p>
 
 ## Say this, get this
 
@@ -294,8 +344,8 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 |---|---|---|
 | `.ddc` project (SQLite) | yes, from every earlier release | yes |
 | IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
-| `.dwg` (R13 and newer) | yes | sheets |
-| `.dxf` | yes | no |
+| `.dwg` | R13 to R2018 and later: lines, polylines, curves, hatches, text, dimensions, leaders, tables, blocks with attributes | sheets as DWG R2000: lines, polylines, arcs, circles, hatches, text, blocks with attributes |
+| `.dxf` | text and binary, the same entities as DWG | no |
 | PDF | as an underlay | sheets |
 | SVG | no | sheets |
 | XLSX | yes, parameter round trip | parameters, estimate workbook, COBie |
