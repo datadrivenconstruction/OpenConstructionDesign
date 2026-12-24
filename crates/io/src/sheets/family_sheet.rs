@@ -146,7 +146,7 @@ pub(super) fn redraw(
     let spread = def
         .fields
         .get(EXPLODE_FIELD)
-        .and_then(|v| v.trim().replace(',', ".").parse::<f64>().ok())
+        .and_then(|v| ddc_model::parse_stored(v))
         .filter(|v| v.is_finite() && (0.0..=10.0).contains(v))
         .unwrap_or(1.0);
     let area = SheetArea::of_def(m, def)?;
