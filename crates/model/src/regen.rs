@@ -488,7 +488,7 @@ fn new_empty_level(db: &Connection, idx: &Index, id: i64) -> Result<bool, Error>
     let cols: Vec<(String, String)> = db
         .prepare_cached(
             "SELECT m.name, c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c \
-             WHERE m.type='table' AND c.name IN ('level','top_level','floor_level','base_level')",
+             WHERE m.type='table' AND c.name IN ('level','top_level','floor_level')",
         )?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
