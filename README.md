@@ -26,10 +26,9 @@
 </p>
 
 <p align="center">
-  <a href="#what-you-can-make">What you can make</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#say-this-get-this">AI example</a> ·
-  <a href="#who-it-is-for">Who it is for</a> ·
+  <a href="#work-with-your-ai-agent">Work with your AI agent</a> ·
+  <a href="#what-ai-agents-built">What AI agents built</a> ·
+  <a href="#draw-by-hand">Draw by hand</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#formats">Formats</a> ·
   <a href="#videos">Videos</a> ·
@@ -38,46 +37,26 @@
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
 
-## What you can make
+<p align="center"><b>You and your AI agent work on one real model.</b></p>
+<!-- MEASURED FACT: one sentence from the final recorded run, with what the time covers. No number before it arrives. -->
 
-Buildings, structures, building services and drawings in one model. These models were made with
-OpenConstructionDesign:
+## Work with your AI agent
 
-<p align="center"><img src="docs/images/pj-stadium.webp" alt="Football stadium bowl under a ring roof, with parking and planting" width="100%"><br><b>Stadium</b></p>
+<p align="center">
+  <picture>
+    <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/ways-dark-phone.svg">
+    <source media="(max-width: 700px)" srcset="docs/images/readme/ways-light-phone.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/ways-dark.svg">
+    <img src="docs/images/readme/ways-light.svg" alt="Three ways to work with an AI agent: in the editor with a preview and Apply, your own agent through MCP, or Lua scripts that are run and checked. All three work on one .ddc model, which exports IFC, DWG, PDF and XLSX." width="100%">
+  </picture>
+</p>
 
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/pj-tower.webp" alt="Steel diagrid tower on a podium with a pool terrace" width="100%"><br><b>Diagrid tower on a podium</b></td>
-<td width="50%" valign="top"><img src="docs/images/pj-housing.webp" alt="Six-storey U-shaped housing block around a garden court" width="100%"><br><b>Six-storey housing block</b></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/mep-process-plant.webp" alt="Process plant: storage tanks, reactor, column, pumps and heat exchangers on a steel pipe rack" width="100%"><br><b>Process plant with a pipe rack</b></td>
-<td width="50%" valign="top"><img src="docs/images/mep-housing-layers.webp" alt="Housing block in four steps: architecture, supply air, supply and extract air, fixtures and appliances" width="100%"><br><b>Building services, layer by layer</b></td>
-</tr>
-</table>
+### In the editor
 
-### Build a model from a script
+Press **Ctrl+J** and say what you need. The change arrives as a preview, and your model stays as it
+is until you press **Apply**. Apply is one undo step.
 
-The [examples](examples) folder has Lua scripts for `ddc`, the command-line tool in every download.
-Running them needs no AI and no account. Open the finished `.ddc` file in the editor.
-
-```sh
-ddc run --new examples/stadium.lua --out stadium.ddc
-```
-
-An apartment block can also start from one short [brief](examples/apartment_block.json). The built-in
-generator makes it without AI. It is a first draft: `ddc check` still reports clashes to resolve.
-
-```sh
-ddc gen --brief examples/apartment_block.json --out block.ddc
-```
-
-## How it works
-
-Draw by hand, or describe what you need. An AI change arrives as a preview, and your model stays as
-it is until you press **Apply**. The three pictures are one short run in the editor.
-
-**1. Describe it** (or draw it). Press **Ctrl+J** and say what you need.
+**1. Describe it.**
 
 <p align="center"><img src="docs/images/readme/story/step-describe.webp" alt="An empty plan with the AI assistant open and the request typed: a small house, four outer walls and one partition" width="720"></p>
 
@@ -89,110 +68,7 @@ it is until you press **Apply**. The three pictures are one short run in the edi
 
 <p align="center"><img src="docs/images/readme/story/step-apply.webp" alt="After Apply: the walls are in the model, the panel reports 5 applied changes with Undo, and the properties show Export to XLSX" width="720"></p>
 
-### Or draw it
-
-Draw walls, place openings, and the 3D view is already there.
-
-<p align="center"><img src="docs/images/readme/story/draw-clip.webp" alt="Clip: four walls are drawn on a plan, a door and windows are placed, and the room is shown in 3D" width="720"></p>
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/story/draw-plan.webp" alt="Before: a floor plan with four walls, a door and windows" width="100%"><br><b>You draw the plan</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/story/draw-3d.webp" alt="After: the same walls, door and windows as a 3D model" width="100%"><br><b>You get the 3D model</b></td>
-</tr>
-</table>
-
-## Say this, get this
-
-This comes from the [product film](https://www.youtube.com/watch?v=A9-fgQRr7X8): four AI models were
-each given the same three prompts in an empty project. It was recorded with version 2.0.3.
-The first prompt began:
-
-> Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
-> 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns…
-
-<p align="center"><img src="docs/images/readme/story/eiffel-orbit.webp" alt="Clip from the film: an orbit around the steel Eiffel Tower model built by one of the AI models, then a close view of a base shoe" width="720"></p>
-
-<details>
-<summary><b>The full first prompt and the results of all four runs</b></summary>
-<br>
-
-> Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
-> 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns; this turn: the
-> four masonry piers and foundations, the four curved lattice legs from the ground up to the first
-> platform at 57.6 m, the large decorative arches between the legs, and the first platform deck with
-> its perimeter girders and railing. Model the legs as real lattice: four corner chords per leg with
-> diagonal and horizontal bracing from structural steel beams and columns, the batter of the legs
-> following the real curve. Use beams, columns, slabs and railings, wrought iron coloured in the brown
-> Eiffel paint; no lofted solids, keep this turn under 6,000 elements so the editor stays fast. Add
-> levels Ground and First Platform. Render it from the south-west and the ground to check, then list
-> the changes and the element counts.
-
-| Model, three turns | AI time | Steel members |
-|---|---|---|
-| Claude Opus 5.5 | 29:51 | 6,384 |
-| Claude Fable 5.2 | 112:20 | 4,086 |
-| GPT-6.3 Astra | 10:30 | 4,764 |
-| DeepSeek V4.1 Flash | 62:19 | 2,491 |
-
-Figures as shown in the film (AI time from the audit log). One run each, so it is an example, not a
-benchmark. Another run may differ.
-
-</details>
-
-The film also shows a set of 9 drawing sheets for a house that an AI model made.
-
-<p align="center"><img src="docs/images/readme/story/sheet-ai.webp" alt="Frame from the film: part of a drawing sheet with dimensions and room areas, one of nine sheets made by an AI model" width="720"></p>
-
-## Who it is for
-
-**Architects.** Plans, sections, sheets and a 3D view from one model.
-[Get started](docs/user/getting-started.md).
-
-**Engineers.** Structure, building services and model checks. Results are preliminary and need your
-review. [User guide](docs/USER_GUIDE.md).
-
-**Builders and estimators.** Quantities, XLSX estimate workbooks and a link to
-[OpenConstructionERP](https://github.com/datadrivenconstruction/OpenConstructionERP) for pricing.
-
-**Developers and agent authors.** A command line, Lua, Python and MCP on the same tools.
-[Agents](#for-ai-agents-mcp).
-
-## Quick start
-
-### For users
-
-1. Get the editor from the [latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest), or ask for the free [browser demo](https://openconstructiondesign.com/demo/) (it sends
-   a link to your email; the form asks for your name and company).
-2. Draw with the ribbon, or press **Ctrl+J** and describe what you need, for example
-   *"two-storey house, 120 m², three bedrooms"*.
-3. Check the preview, press **Apply**, then export IFC, PDF sheets or an XLSX estimate workbook.
-
-New to the editor? Read [Getting started](docs/user/getting-started.md).
-
-<details>
-<summary><b>Downloads by platform, first start, system requirements</b></summary>
-<br>
-
-| Platform | Files in the release | Notes |
-|---|---|---|
-| **Windows** x64 | `…-windows-x64-setup.exe`, `…-windows-x64.zip` | The zip needs no install: unzip and run `ddc-app.exe`. Primary platform. |
-| **macOS** Apple silicon and Intel (beta) | `.dmg`, `.tar.gz` | Built by CI, not yet tested on a Mac, ad-hoc signed, not notarized. |
-| **Linux** x64 | `.tar.gz` | Built on Ubuntu 22.04 (glibc 2.35), X11 or Wayland. |
-| **Linux** ARM64 (beta) | `.tar.gz` | Built by CI, not yet tested on ARM hardware. |
-| **Browser** | [online demo](https://openconstructiondesign.com/demo/) | WebAssembly, WebGL2 or WebGPU; touch and small screens are view only. |
-
-- The downloads are not code-signed yet, so the system warns once. Windows: **More info → Run anyway**.
-  macOS: **System Settings → Privacy & Security → Open Anyway**, or
-  `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
-- If the window does not open or the view looks broken, start `ddc-app --safe-graphics`.
-- Graphics: Direct3D 12, Vulkan or OpenGL on Windows, Metal on macOS.
-- Every package also contains the `ddc` command-line tool. Each release ships `SHA256SUMS.txt` and
-  `AV-SCAN.txt`, a ClamAV scan of every download.
-
-</details>
-
-### For AI agents (MCP)
+### Your own agent, through MCP
 
 **Editor open:** turn on **MCP server** in the AI settings and copy the client config it shows. It
 listens on `127.0.0.1:47621` only, with a token you can revoke in one click.
@@ -238,6 +114,187 @@ checkout; [guide](docs/python-api.md)).
 
 </details>
 
+`ddc tool serve` saves when its input closes; nobody presses Apply there.
+
+### Scripts and command line
+
+The agent writes a Lua script, runs it, reads the check findings, repairs the script and runs it
+again. A run writes a new file and leaves its input as it is.
+
+```sh
+ddc run --new script.lua --out model.ddc
+ddc check model.ddc
+```
+
+<!-- WATCH AN AGENT WORK: add "## Watch an agent work", the clip and the measured time line when they exist. -->
+
+## What AI agents built
+
+AI agents wrote these models as Lua scripts, in several rounds of look, criticise and repair. They
+run with ddc 2.1.0.
+
+<!-- Captions and element counts are provisional: they follow the finished model and its picture. -->
+
+### Office tower
+
+<p align="center"><img src="docs/images/readme/show/tower-hero.webp" alt="Office tower" width="100%"></p>
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/readme/show/tower-joint.webp" alt="Curtain wall joint" width="100%"><br><b>Curtain wall joint</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/tower-cut.webp" alt="Typical floor" width="100%"><br><b>Typical floor</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/tower-drawing.webp" alt="Floor plan" width="100%"><br><b>Floor plan</b></td>
+</tr>
+</table>
+
+A 30-storey office tower with a unitised curtain wall. 8,703 elements.
+
+```sh
+ddc run --new examples/showcase/tower/tower.lua --out shell.ddc --allow-many
+ddc run shell.ddc examples/showcase/tower/tower.lua --out tower.ddc --allow-many --param view=site
+```
+
+### Steel hall
+
+<p align="center"><img src="docs/images/readme/show/steel-hero.webp" alt="Steel hall" width="100%"></p>
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/readme/show/steel-joint.webp" alt="One truss joint" width="100%"><br><b>One truss joint</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/steel-cut.webp" alt="Column base and foundation" width="100%"><br><b>Column base and foundation</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/steel-drawing.webp" alt="Section" width="100%"><br><b>Section</b></td>
+</tr>
+</table>
+
+Welded and bolted trusses on rolled columns, purlins, bracing and a crane runway. 8,410 elements.
+
+```sh
+ddc run --new examples/showcase/steel/steel_hall.lua --out hall.ddc
+```
+
+### Timber hall
+
+<p align="center"><img src="docs/images/readme/show/timber-hero.webp" alt="Timber hall" width="100%"></p>
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/readme/show/timber-joint.webp" alt="One tree joint" width="100%"><br><b>One tree joint</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/timber-cut.webp" alt="The joint taken apart" width="100%"><br><b>The joint taken apart</b></td>
+<td width="33%" valign="top"><img src="docs/images/readme/show/timber-drawing.webp" alt="Section" width="100%"><br><b>Section</b></td>
+</tr>
+</table>
+
+Glued laminated timber: tree columns branching into a coffered roof. 15,289 elements.
+
+```sh
+ddc run --new examples/showcase/timber/timber_hall.lua --out timber.ddc
+```
+
+They show geometry, not checked designs.
+
+## Say this, get this
+
+This comes from the [product film](https://www.youtube.com/watch?v=A9-fgQRr7X8): four AI models were
+each given the same three prompts in an empty project. It was recorded with version 2.0.3.
+The first prompt began:
+
+> Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
+> 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns…
+
+<p align="center"><img src="docs/images/readme/story/eiffel-orbit.webp" alt="Clip from the film: an orbit around the steel Eiffel Tower model built by one of the AI models, then a close view of a base shoe" width="720"></p>
+
+<details>
+<summary><b>The full first prompt and the results of all four runs</b></summary>
+<br>
+
+> Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
+> 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns; this turn: the
+> four masonry piers and foundations, the four curved lattice legs from the ground up to the first
+> platform at 57.6 m, the large decorative arches between the legs, and the first platform deck with
+> its perimeter girders and railing. Model the legs as real lattice: four corner chords per leg with
+> diagonal and horizontal bracing from structural steel beams and columns, the batter of the legs
+> following the real curve. Use beams, columns, slabs and railings, wrought iron coloured in the brown
+> Eiffel paint; no lofted solids, keep this turn under 6,000 elements so the editor stays fast. Add
+> levels Ground and First Platform. Render it from the south-west and the ground to check, then list
+> the changes and the element counts.
+
+| Model, three turns | AI time | Steel members |
+|---|---|---|
+| Claude Opus 5.5 | 29:51 | 6,384 |
+| Claude Fable 5.2 | 112:20 | 4,086 |
+| GPT-6.3 Astra | 10:30 | 4,764 |
+| DeepSeek V4.1 Flash | 62:19 | 2,491 |
+
+Figures as shown in the film (AI time from the audit log). One run each, so it is an example, not a
+benchmark. Another run may differ.
+
+</details>
+
+The film also shows a set of 9 drawing sheets for a house that an AI model made.
+
+<p align="center"><img src="docs/images/readme/story/sheet-ai.webp" alt="Frame from the film: part of a drawing sheet with dimensions and room areas, one of nine sheets made by an AI model" width="720"></p>
+
+## Draw by hand
+
+Draw walls, place openings, and the 3D view is already there.
+
+<p align="center"><img src="docs/images/readme/story/draw-clip.webp" alt="Clip: four walls are drawn on a plan, a door and windows are placed, and the room is shown in 3D" width="720"></p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/readme/story/draw-plan.webp" alt="Before: a floor plan with four walls, a door and windows" width="100%"><br><b>You draw the plan</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/story/draw-3d.webp" alt="After: the same walls, door and windows as a 3D model" width="100%"><br><b>You get the 3D model</b></td>
+</tr>
+</table>
+
+## Who it is for
+
+**Architects.** Plans, sections, sheets and a 3D view from one model.
+[Get started](docs/user/getting-started.md).
+
+**Engineers.** Structure, building services and model checks. Results are preliminary and need your
+review. [User guide](docs/USER_GUIDE.md).
+
+**Builders and estimators.** Quantities, XLSX estimate workbooks and a link to
+[OpenConstructionERP](https://github.com/datadrivenconstruction/OpenConstructionERP) for pricing.
+
+**Developers and agent authors.** A command line, Lua, Python and MCP on the same tools.
+[Agents](#work-with-your-ai-agent).
+
+## Quick start
+
+### For users
+
+1. Get the editor from the [latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest), or ask for the free [browser demo](https://openconstructiondesign.com/demo/) (it sends
+   a link to your email; the form asks for your name and company).
+2. Draw with the ribbon, or press **Ctrl+J** and describe what you need, for example
+   *"two-storey house, 120 m², three bedrooms"*.
+3. Check the preview, press **Apply**, then export IFC, PDF sheets or an XLSX estimate workbook.
+
+New to the editor? Read [Getting started](docs/user/getting-started.md).
+
+<details>
+<summary><b>Downloads by platform, first start, system requirements</b></summary>
+<br>
+
+| Platform | Files in the release | Notes |
+|---|---|---|
+| **Windows** x64 | `…-windows-x64-setup.exe`, `…-windows-x64.zip` | The zip needs no install: unzip and run `ddc-app.exe`. Primary platform. |
+| **macOS** Apple silicon and Intel (beta) | `.dmg`, `.tar.gz` | Built by CI, not yet tested on a Mac, ad-hoc signed, not notarized. |
+| **Linux** x64 | `.tar.gz` | Built on Ubuntu 22.04 (glibc 2.35), X11 or Wayland. |
+| **Linux** ARM64 (beta) | `.tar.gz` | Built by CI, not yet tested on ARM hardware. |
+| **Browser** | [online demo](https://openconstructiondesign.com/demo/) | WebAssembly, WebGL2 or WebGPU; touch and small screens are view only. |
+
+- The downloads are not code-signed yet, so the system warns once. Windows: **More info → Run anyway**.
+  macOS: **System Settings → Privacy & Security → Open Anyway**, or
+  `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
+- If the window does not open or the view looks broken, start `ddc-app --safe-graphics`.
+- Graphics: Direct3D 12, Vulkan or OpenGL on Windows, Metal on macOS.
+- Every package also contains the `ddc` command-line tool. Each release ships `SHA256SUMS.txt` and
+  `AV-SCAN.txt`, a ClamAV scan of every download.
+
+</details>
+
 ### For developers
 
 You need Git, a C compiler (MSVC build tools on Windows) and Rust 1.89 or newer via
@@ -271,15 +328,6 @@ Details: [building](docs/BUILDING.md) · [architecture](docs/ARCHITECTURE.md) ·
 | **Interface** | 45 languages, English as source and fallback; Solid, Lines and Classic icon styles; a Touch density. |
 
 </details>
-
-## How it connects
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/flow-dark.svg">
-    <img src="docs/images/readme/flow-light.svg" alt="You, the AI assistant and agents or scripts all work through one catalog of editing tools on one .ddc project file; AI and MCP changes are drafts until Apply. IFC, DWG, DXF, STEP, glTF, XLSX, BCF and IDS go in; IFC, PDF, SVG, DWG, XLSX, BCF, GLB, STEP and gbXML come out; OpenConstructionERP is linked both ways" width="640">
-  </picture>
-</p>
 
 ## Formats
 
