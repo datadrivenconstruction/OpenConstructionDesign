@@ -68,7 +68,8 @@ permissions:
   contents: read
 concurrency:
   # one run per branch: a newer check replaces the older one, whatever its other inputs (os: both runs both)
-  group: branch-check-${{ inputs.compile_only && 'compile-' || inputs.batch && 'batch-' || '' }}${{ inputs.branch || github.ref }}
+  # a batch has a group of its own: its list is longer than the 400 characters a group name may have
+  group: branch-check-${{ inputs.compile_only && 'compile-' || '' }}${{ inputs.batch && format('batch-{0}', github.run_id) || inputs.branch || github.ref }}
   cancel-in-progress: true
 env:
   # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
