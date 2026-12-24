@@ -154,6 +154,16 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
         was.get(&k).copied().flatten().filter(|&i| old[i].what.class == n.what.class)
     };
     let mut of: Vec<Option<usize>> = new.iter().enumerate().map(named).collect();
+    // a name from one end only holds where no place speaks against it
+    let one_end = |w: &What| w.sides.is_some_and(|k| k % 2 == 1);
+    if new.iter().zip(&of).any(|(n, i)| i.is_some() && one_end(&n.what)) {
+        let (of_old, of_new) = places(old, new);
+        for (j, i) in of.iter_mut().enumerate().filter(|(j, _)| one_end(&new[*j].what)) {
+            *i = i.filter(|&i| {
+                (of_new[j].is_empty() || of_new[j].contains(&i)) && (of_old[i].is_empty() || of_old[i].contains(&j))
+            });
+        }
+    }
     let done: HashSet<usize> = of.iter().flatten().copied().collect();
     let left: Vec<usize> = (0..old.len()).filter(|i| !done.contains(i)).collect();
     let open: Vec<usize> = (0..new.len()).filter(|&j| of[j].is_none()).collect();
@@ -268,12 +278,27 @@ mod tests {
         let on = |sides: u64, points: &[P3]| One { what: What { class: 1, key: None, sides: Some(sides) }, points: points.to_vec() };
         const FAR: [P3; 2] = [(9.0, 9.0, 3.0), (9.0, 14.0, 3.0)];
         // each stands where the other one stood
-        assert_eq!(of(&[on(1, &A), on(2, &B)], &[on(1, &B), on(2, &A)]), [Some(0), Some(1)]);
-        assert_eq!(of(&[on(1, &A)], &[on(1, &FAR)]), [Some(0)]);
-        assert_eq!(of(&[on(1, &A)], &[on(1, &FAR), on(1, &B)]), [None, None], "twice");
-        assert_eq!(pair(&[on(1, &A)], &[on(1, &FAR)], &HashSet::from([1])), [None], "a standing run has it");
+        assert_eq!(of(&[on(2, &A), on(4, &B)], &[on(2, &B), on(4, &A)]), [Some(0), Some(1)]);
+        assert_eq!(of(&[on(2, &A)], &[on(2, &FAR)]), [Some(0)]);
+        assert_eq!(of(&[on(2, &A)], &[on(2, &FAR), on(2, &B)]), [None, None], "twice");
+        assert_eq!(pair(&[on(2, &A)], &[on(2, &FAR)], &HashSet::from([2])), [None], "a standing run has it");
         // a branch more between them: the place decides
-        assert_eq!(of(&[on(1, &A)], &[on(3, &A)]), [Some(0)]);
+        assert_eq!(of(&[on(2, &A)], &[on(6, &A)]), [Some(0)]);
+    }
+
+    /// From one connector to an open end, the first run cut in two: the names move on by one.
+    #[test]
+    fn a_name_from_one_end_gives_way_to_the_place() {
+        let on = |sides: u64, a: f64, b: f64| One {
+            what: What { class: 1, key: None, sides: Some(sides) },
+            points: vec![(a, 0.0, 3.0), (b, 0.0, 3.0)],
+        };
+        let old = [on(1, 0.0, 4.0), on(3, 4.0, 8.0), on(5, 8.0, 12.0)];
+        let new = [on(1, 0.0, 1.0), on(3, 1.0, 4.0), on(5, 4.0, 8.0), on(7, 8.0, 12.0)];
+        assert_eq!(of(&old, &new), [None, Some(0), Some(1), Some(2)]);
+        // moved away as a whole it is known by the name
+        let far = |o: &One| One { points: o.points.iter().map(|p| (p.0, 9.0, p.2)).collect(), ..o.clone() };
+        assert_eq!(of(&old, &old.iter().map(far).collect::<Vec<_>>()), [Some(0), Some(1), Some(2)]);
     }
 
     /// The runs of a tower, 250 to a storey on 100 storeys, all a little longer.

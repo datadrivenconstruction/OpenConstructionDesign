@@ -142,7 +142,10 @@ fn what_of(sy: &Sync, ports: Option<&Ports>, sys: SysRef, name: &str, s: &RunSpe
     What {
         class,
         key: (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}"))),
-        sides: (sides[0] != "open" || sides[1] != "open").then(|| fnv(&format!("{class:x}|{}|{}", sides[0], sides[1]))),
+        sides: match sides.each_ref().map(|s| s == "open") {
+            [true, true] => None,
+            open => Some((fnv(&format!("{class:x}|{}|{}", sides[0], sides[1])) & !1) | u64::from(open != [false, false])),
+        },
     }
 }
 
@@ -162,45 +165,46 @@ struct Part<'a> {
 /// How the note on a replaced run begins: it is listed before, and beyond the limit of, the rest.
 pub(in crate::ai) const REPLACED: &str = "replaced by the revision with another number";
 
-/// Edits made by hand on a run that its row does not show. The builder writes none of them.
-fn hand_edits(m: &Model, id: i64) -> Result<Vec<String>, PlanError> {
+/// Edits made by hand on a run or device that its row does not show. The builder writes none of them.
+pub(super) fn hand_edits(m: &Model, table: &str, id: i64) -> Result<Vec<String>, PlanError> {
     let mut out: Vec<String> = vec![];
-    for (table, sql) in [
+    for (of, sql) in [
         (
             "prop",
             "SELECT key || ' = ' || COALESCE(CAST(value AS TEXT),'') || unit FROM prop \
-             WHERE kind='mep_run' AND ref=?1 AND substr(key,1,13)<>'DDC_Identity.' ORDER BY key",
+             WHERE kind=?2 AND ref=?1 AND substr(key,1,13)<>'DDC_Identity.' ORDER BY key",
         ),
         (
             "pparam_val",
             "SELECT p.name || ' = ' || COALESCE(CAST(v.value AS TEXT),'') FROM pparam_val v \
-             JOIN pparam p ON p.id=v.param WHERE v.kind='mep_run' AND v.ref=?1 ORDER BY p.name",
+             JOIN pparam p ON p.id=v.param WHERE v.kind=?2 AND v.ref=?1 ORDER BY p.name",
         ),
-        ("el_pin", "SELECT 'pin' FROM el_pin WHERE kind='mep_run' AND ref=?1"),
-        ("param_lock", "SELECT 'lock on ' || name FROM param_lock WHERE tbl='mep_run' AND id=?1 ORDER BY name"),
-        ("option_member", "SELECT 'design option' FROM option_member WHERE kind='mep_run' AND ref=?1"),
-        ("group_member", "SELECT 'group' FROM group_member WHERE kind='mep_run' AND ref=?1"),
-        ("value_source", "SELECT 'source of ' || name FROM value_source WHERE tbl='mep_run' AND id=?1 ORDER BY name"),
+        ("el_pin", "SELECT 'pin' FROM el_pin WHERE kind=?2 AND ref=?1"),
+        ("param_lock", "SELECT 'lock on ' || name FROM param_lock WHERE tbl=?2 AND id=?1 ORDER BY name"),
+        ("option_member", "SELECT 'design option' FROM option_member WHERE kind=?2 AND ref=?1"),
+        ("group_member", "SELECT 'group' FROM group_member WHERE kind=?2 AND ref=?1"),
+        ("value_source", "SELECT 'source of ' || name FROM value_source WHERE tbl=?2 AND id=?1 ORDER BY name"),
         (
             "elem_phase",
-            "SELECT 'demolished' FROM elem_phase WHERE kind='mep_run' AND ref=?1 AND demolished IS NOT NULL",
+            "SELECT 'demolished' FROM elem_phase WHERE kind=?2 AND ref=?1 AND demolished IS NOT NULL",
         ),
+        ("dim", "SELECT 'tag' FROM dim WHERE kind='tag' AND ?2='comp' AND refs='H c ' || ?1"),
     ] {
         let has = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1";
-        if m.sql().prepare_cached(has)?.query_row([table], |r| r.get::<_, i64>(0))? == 0 {
+        if m.sql().prepare_cached(has)?.query_row([of], |r| r.get::<_, i64>(0))? == 0 {
             continue;
         }
         let mut st = m.sql().prepare_cached(sql)?;
-        for x in st.query_map([id], |r| r.get::<_, String>(0))? {
+        for x in st.query_map(rusqlite::params![id, table], |r| r.get::<_, String>(0))? {
             out.push(x?);
         }
     }
     Ok(out)
 }
 
-/// Deletes a stored run or circuit; a run edited by hand is named with what it carried.
-fn drop_run(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
-    let notes = if r.table == "mep_run" { hand_edits(&cx.ed.model, r.id)? } else { vec![] };
+/// Deletes a stored element; a run or device edited by hand is named with what it carried.
+pub(super) fn drop_run(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
+    let notes = if matches!(r.table.as_str(), "mep_run" | "comp") { hand_edits(&cx.ed.model, &r.table, r.id)? } else { vec![] };
     delete(cx, out, r)?;
     if !notes.is_empty() {
         let why = format!("{REPLACED} or removed; its edits made by hand go with it: {}", notes.join(", "));

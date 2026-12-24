@@ -250,7 +250,8 @@ pub struct What {
     pub class: u64,
     /// The connectors the ends of a run serve.
     pub key: Option<u64>,
-    /// The nearest connector on each side of a run, and how many runs away it is.
+    /// The nearest connector on each side of a run, and how many runs away it is. Odd when one
+    /// side has none: such a name counts from one end only, so a run more there moves it on.
     pub sides: Option<u64>,
 }
 
@@ -1311,7 +1312,7 @@ fn delete_gone(
                         skip(cx, "opening", r.id, &why);
                         sy.recs.insert(rel, r);
                     }
-                    None => delete(cx, out, &r)?,
+                    None => net::drop_run(cx, out, &r)?,
                 }
             }
         }

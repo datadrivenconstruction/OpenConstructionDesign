@@ -19,8 +19,9 @@ struct Was {
 }
 
 /// The slot of every stored device, and whether another device is planned there.
-/// `new`: name and place of the planned ones by slot; `size`: slots of a storey.
-fn slots_of(old: &[Was], new: &[(u64, String)], size: usize) -> Vec<(usize, bool)> {
+/// `new`: name and place of the planned ones by slot; `size`: slots of a storey; `touched`: a
+/// person worked on the stored device, which never becomes another one.
+fn slots_of(old: &[Was], new: &[(u64, String)], size: usize, touched: impl Fn(usize) -> bool) -> Vec<(usize, bool)> {
     let mut to: Vec<Option<(usize, bool)>> = vec![None; old.len()];
     let mut taken = vec![false; size];
     let mut names: HashMap<u64, VecDeque<usize>> = HashMap::new();
@@ -44,19 +45,22 @@ fn slots_of(old: &[Was], new: &[(u64, String)], size: usize) -> Vec<(usize, bool
             taken[j] = true;
         }
     }
-    // the rest stay where they are, as another device of the plan or to be deleted
-    for (t, o) in to.iter_mut().zip(old).filter(|(t, _)| t.is_none()) {
-        if !taken[o.slot] && !(o.gone && o.name.is_some() && o.slot < new.len()) {
-            *t = Some((o.slot, o.name.is_some() && o.slot < new.len()));
-            taken[o.slot] = true;
+    // the rest stay where they are, as another device of the plan or to be deleted; one a person
+    // worked on or deleted leaves the slots of the plan
+    let leaves: Vec<bool> = (0..old.len()).map(|i| to[i].is_none() && old[i].name.is_some() && (old[i].gone || touched(i))).collect();
+    for (i, t) in to.iter_mut().enumerate().filter(|(_, t)| t.is_none()) {
+        let slot = old[i].slot;
+        if !taken[slot] && !(leaves[i] && slot < new.len()) {
+            *t = Some((slot, old[i].name.is_some() && slot < new.len()));
+            taken[slot] = true;
         }
     }
     let (mut inner, mut outer) = (0, new.len());
-    for (t, o) in to.iter_mut().zip(old).filter(|(t, _)| t.is_none()) {
+    for (i, t) in to.iter_mut().enumerate().filter(|(_, t)| t.is_none()) {
         while inner < new.len() && taken[inner] {
             inner += 1;
         }
-        if inner < new.len() && !o.gone {
+        if inner < new.len() && !leaves[i] && !old[i].gone {
             *t = Some((inner, true));
             taken[inner] = true;
             continue;
@@ -114,7 +118,13 @@ pub(super) fn follow(m: &Model, sy: &mut Sync, p: &GProject, keys: &BTreeMap<u32
         for (rel, _) in &recs {
             sy.prev.recs.remove(rel);
         }
-        for ((_, r), (slot, other)) in recs.into_iter().zip(slots_of(&old, &new, size as usize)) {
+        let touched = |i: usize| {
+            let r: &Rec = &recs[i].1;
+            let as_made = row_hash(m, "comp", r.id).is_ok_and(|now| now == Some(r.row));
+            !(as_made && net::hand_edits(m, "comp", r.id).is_ok_and(|e| e.is_empty()))
+        };
+        let to = slots_of(&old, &new, size as usize, touched);
+        for ((_, r), (slot, other)) in recs.into_iter().zip(to) {
             if other {
                 sy.other.insert(r.id);
             }
@@ -142,31 +152,40 @@ mod tests {
     fn a_device_more_moves_no_record_to_a_neighbour() {
         let old = [was(0, 1, "bed|lamp"), was(1, 2, "bed|air"), was(2, 3, "bath|air")];
         let new = plan(&[(1, "bed|lamp"), (9, "bed|desk"), (2, "bed|air"), (3, "bath|air")]);
-        assert_eq!(slots_of(&old, &new, 8), [(0, false), (2, false), (3, false)]);
+        assert_eq!(slots_of(&old, &new, 8, |_| false), [(0, false), (2, false), (3, false)]);
         // and one less
         let new = plan(&[(2, "bed|air"), (3, "bath|air")]);
-        assert_eq!(slots_of(&old, &new, 8), [(2, false), (0, false), (1, false)]);
+        assert_eq!(slots_of(&old, &new, 8, |_| false), [(2, false), (0, false), (1, false)]);
     }
 
     #[test]
     fn a_device_of_another_type_is_the_same_device() {
         let old = [was(0, 1, "bed|air"), was(1, 2, "bath|air")];
         let new = plan(&[(7, "bath|air"), (8, "bed|air")]);
-        assert_eq!(slots_of(&old, &new, 8), [(1, false), (0, false)]);
+        assert_eq!(slots_of(&old, &new, 8, |_| false), [(1, false), (0, false)]);
     }
 
     #[test]
     fn a_device_the_plan_no_longer_has_becomes_another_one_and_says_so() {
         let old = [was(0, 1, "bed|lamp"), was(1, 2, "bed|air")];
         let new = plan(&[(2, "bed|air"), (9, "bath|air")]);
-        assert_eq!(slots_of(&old, &new, 8), [(1, true), (0, false)]);
+        assert_eq!(slots_of(&old, &new, 8, |_| false), [(1, true), (0, false)]);
+    }
+
+    #[test]
+    fn a_device_a_person_worked_on_never_becomes_another_one() {
+        let old = [was(0, 1, "bed|lamp"), was(1, 2, "bed|air")];
+        let new = plan(&[(9, "bed|desk"), (2, "bed|air")]);
+        assert_eq!(slots_of(&old, &new, 8, |i| i == 0), [(2, false), (1, false)]);
+        let new = plan(&[(2, "bed|air"), (9, "bed|desk")]);
+        assert_eq!(slots_of(&old, &new, 8, |i| i == 0), [(2, false), (0, false)]);
     }
 
     #[test]
     fn devices_without_names_stay_in_their_slots() {
         let old: Vec<Was> = (0..4).map(|slot| Was { slot, ..Was::default() }).collect();
         let new = plan(&[(1, "a"), (2, "b"), (3, "c")]);
-        assert_eq!(slots_of(&old, &new, 8), [(0, false), (1, false), (2, false), (3, false)]);
+        assert_eq!(slots_of(&old, &new, 8, |_| false), [(0, false), (1, false), (2, false), (3, false)]);
     }
 
     #[test]
@@ -174,8 +193,8 @@ mod tests {
         let gone = |slot, name| Was { slot, name: Some(name), place: None, gone: true };
         let old = [gone(0, 1), was(1, 2, "bed|air")];
         let new = plan(&[(9, "bed|desk"), (1, "bed|lamp"), (2, "bed|air")]);
-        assert_eq!(slots_of(&old, &new, 8), [(1, false), (2, false)]);
+        assert_eq!(slots_of(&old, &new, 8, |_| false), [(1, false), (2, false)]);
         let new = plan(&[(9, "bed|desk"), (2, "bed|air")]);
-        assert_eq!(slots_of(&old, &new, 8), [(2, false), (1, false)]);
+        assert_eq!(slots_of(&old, &new, 8, |_| false), [(2, false), (1, false)]);
     }
 }

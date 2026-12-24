@@ -828,6 +828,54 @@ fn a_higher_storey_keeps_every_outlet_with_its_tag_and_its_system() {
     assert_eq!(connections(&ed), connections(&fresh), "connected as in a house built so");
 }
 
+/// Another device is planned in the slot of one: a device nobody touched becomes it, one moved by
+/// hand stays beside it, and one with a note goes and is named.
+#[test]
+fn a_device_a_person_worked_on_does_not_become_another_one() {
+    for work in ["none", "moved", "note"] {
+        let mut ed = editor();
+        house_of(&mut ed, two_floors(3.0));
+        let mut p = build_on(&ed.model, &two_floors(3.0)).unwrap().project;
+        let keys = key_map(&p, 1);
+        let first = slots::fixture_base(slots::storey_block(0, p.basements.len()));
+        let fixtures = &mut p.storeys[0].layout.fixtures;
+        let family = |k: &str, f: &str| format!("{}|{f}", k.rsplit_once("/fx-").unwrap().0);
+        let places: Vec<String> = (first..).zip(fixtures.iter()).map(|(rel, f)| family(&keys[&rel], f.family)).collect();
+        let once = |x: &String| places.iter().filter(|y| *y == x).count() == 1;
+        let i = (0..places.len()).find(|&i| keys[&(first + i as u32)].contains("/room-") && once(&places[i]) && fixtures[i].wall.is_none()).unwrap();
+        let room = places[i].split('|').next().unwrap().to_string();
+        let j = (0..places.len()).find(|&j| !places.contains(&format!("{room}|{}", fixtures[j].family))).unwrap();
+        (fixtures[i].family, fixtures[i].ty) = (fixtures[j].family, fixtures[j].ty);
+        let n = fixtures.len() as u32;
+        let rel = first + i as u32;
+        let mut prev = load(&ed.model, "P1").unwrap().recs;
+        prev.retain(|k, _| (first..first + slots::FIXTURES_PER_STOREY).contains(k));
+        let id = prev[&rel].id;
+        if work == "moved" {
+            let mut spec = ed.model.component(id).unwrap();
+            spec.at.0 += 0.05;
+            ed.model.mep_update_device(id, &spec).unwrap();
+        } else if work == "note" {
+            ed.model.set_prop("comp", id, "Note", Some((Value::Text("mine".into()), ""))).unwrap();
+        }
+        let keys = key_map(&p, 1);
+        let asked: BTreeSet<u32> = (first..first + n).collect();
+        let (mut slot, mut other) = (None, false);
+        let (_, skips) = step(&mut ed, &prev, |cx, sy| {
+            devices::follow(&cx.ed.model, sy, &p, &keys)?;
+            slot = sy.prev.recs.iter().find(|(_, r)| r.id == id).map(|(rel, _)| *rel);
+            other = sy.other.contains(&id);
+            delete_gone(cx, &mut vec![], sy, &asked)
+        });
+        let stands = ed.model.component(id).is_ok();
+        let named = skips.iter().any(|s| s.starts_with(&format!("comp {id}:")));
+        match work {
+            "none" => assert_eq!((slot, other, stands, named), (Some(rel), true, true, false)),
+            _ => assert_eq!((slot, other, stands, named), (Some(first + n), false, work == "moved", true), "{work}: {skips:?}"),
+        }
+    }
+}
+
 #[test]
 fn a_duct_sized_by_hand_stays_as_it_is_when_the_storey_grows() {
     let mut ed = editor();
