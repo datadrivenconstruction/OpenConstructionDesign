@@ -1489,3 +1489,33 @@ fn sheet_files_of_the_binary_carry_the_rows_of_a_placed_schedule() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+/// A project saved before views and placements carried levels: a Components view with none,
+/// placed by its bare key, its elements above the first level.
+#[cfg(feature = "ai")]
+#[test]
+fn an_old_saved_components_view_prints_the_elements_of_an_upper_level() {
+    use ddc_io::attach::{extract, Kind};
+    let d = tmp("old-view");
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_level("L0", 0.0).unwrap();
+    let upper = m.add_level("L1", 3.0).unwrap();
+    let def = "family TallUnit\ncategory furniture\nhost none\ntype \"P\"\n\
+               extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm)\n";
+    let fam = m.load_family(def).unwrap();
+    let ct = m.comp_types(fam).unwrap()[0].0;
+    m.add_component(&ddc_model::CompSpec::at(upper, ct, 1.0, 1.0)).unwrap();
+    let views = r#"{"v":1,"schedules":[{"id":1,"name":"Furniture","cats":["components"],"columns":[{"col":"family"}]}]}"#;
+    m.set_schedule_defs(views).unwrap();
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-901", "Furniture")).unwrap();
+    let place = ddc_model::SchedulePlace { sheet, schedule: "sched:1".into(), pos: (20.0, 250.0) };
+    m.add_schedule_place(&place).unwrap();
+    let project = d.join("old.ddc");
+    m.save_project_to(&project, &mut |_, _| Ok(())).unwrap();
+    let pdf = d.join("old.pdf");
+    let o = ddc(&["open", s(&project), "--export", "pdf", s(&pdf)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let text = extract(Kind::Pdf, &std::fs::read(&pdf).unwrap()).unwrap().pages.join("\n");
+    assert!(text.contains("TallUnit"), "no row of the upper level in {text}");
+    let _ = std::fs::remove_dir_all(d);
+}

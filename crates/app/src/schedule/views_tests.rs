@@ -341,3 +341,41 @@ fn a_view_keeps_the_levels_it_names() {
     sheet_view::place(&mut e, s, &Payload::Schedule(key(&d)), (100.0, 100.0), 0.0).unwrap();
     assert_eq!(places(&e, s), vec![format!("{}~{}", key(&d), e.level)]);
 }
+
+/// What the editor places names its levels: a bare key would print whatever level is open.
+#[test]
+fn every_category_schedule_the_editor_places_names_its_levels() {
+    let mut e = Editor::new_in_memory().unwrap();
+    let s = sheet(&mut e);
+    let keys: Vec<String> = sheet_view::place_items(&e, false)
+        .into_iter()
+        .filter_map(|i| match i.0 {
+            Payload::Schedule(k) => Some(k),
+            _ => None,
+        })
+        .collect();
+    for c in Cat::ALL.into_iter().filter(|c| c.of_level()) {
+        let want = format!("{}~all", sheet_view::schedule_key(c));
+        assert!(keys.contains(&want), "{want}: {keys:?}");
+        sheet_view::place(&mut e, s, &Payload::Schedule(want.clone()), (100.0, 100.0), 0.0).unwrap();
+        assert!(places(&e, s).contains(&want), "{want}");
+    }
+}
+
+/// A bare key whose open level holds nothing lists the building, and every name of it says so.
+#[test]
+fn a_bare_schedule_of_an_empty_level_lists_the_building_and_says_so() {
+    let mut e = Editor::new_in_memory().unwrap();
+    let ground = e.level;
+    let upper = e.model.add_level("Upper", 3.0).unwrap();
+    let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(?1,1,0,0,4,0,0,3,0)";
+    e.model.sql().execute(q, [upper]).unwrap();
+    e.reload().unwrap();
+    assert_eq!(e.level, ground);
+    let t = sheet_view::schedule_table(&e, "walls").unwrap();
+    assert_eq!(t.rows.len(), 1);
+    let all = crate::schedule::Scope::Building.words(&e, Lang::En);
+    assert!(t.title.ends_with(&format!("({all})")), "{}", t.title);
+    let name = sheet_view::item_title(&e, "walls", false);
+    assert!(name.ends_with(&format!("({all})")), "{name}");
+}
