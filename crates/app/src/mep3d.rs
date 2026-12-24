@@ -245,9 +245,9 @@ impl Big {
             || ch.rows.keys().any(|t| !NON_ARCH.contains(&t.as_str()))
     }
 
-    /// Model change, level and elevation bits of the last scene.
-    pub(crate) fn built_at(&self) -> Option<(u64, i64, u64)> {
-        Some((self.head?, self.key?.0, self.key?.1[2]))
+    /// Model change, level and origin bits of the last scene.
+    pub(crate) fn built_at(&self) -> Option<(u64, i64, [u64; 3])> {
+        Some((self.head?, self.key?.0, self.key?.1))
     }
 
     fn lang(&self) -> Lang {

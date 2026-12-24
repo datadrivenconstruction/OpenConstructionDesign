@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The notice for a model far from the origin: the 3D scene holds world coordinates in f32,
-//! so there they are rounded. The stored f64 values are not affected.
+//! The notice for what one scene origin cannot serve: parts so far from it that the f32 scene
+//! rounds them. The stored f64 values are not affected.
 
 use crate::editor::Editor;
+use crate::scene_origin::SceneOrigin;
 use crate::shell::EditorApp;
 use ddc_ui::notify::Level;
 use std::cell::RefCell;
@@ -17,82 +18,28 @@ thread_local! {
     static SHOWN: RefCell<HashSet<PathBuf>> = RefCell::new(HashSet::new());
 }
 
-/// Plan coordinates of every storey, by table.
-const COLUMNS: [(&str, &str); 22] = [
-    ("wall", "ax,ay,bx,by"),
-    ("curtain_wall", "ax,ay,bx,by"),
-    ("beam", "ax,ay,bx,by"),
-    ("brace", "ax,ay,bx,by"),
-    ("truss", "ax,ay,bx,by"),
-    ("grid", "ax,ay,bx,by"),
-    ("strip_footing", "ax,ay,bx,by"),
-    ("col", "x,y"),
-    ("comp", "x,y"),
-    ("stair", "x,y"),
-    ("iso_footing", "x,y"),
-    ("topo_point", "x,y"),
-    ("slab_vertex", "x,y"),
-    ("ceiling_vertex", "x,y"),
-    ("roof_vertex", "x,y"),
-    ("railing_vertex", "x,y"),
-    ("shaft_vertex", "x,y"),
-    ("beam_system_vertex", "x,y"),
-    ("raft_vertex", "x,y"),
-    ("room", "px,py"),
-    ("comp_qty", "x0,y0,x1,y1"),
-    ("solid_qty", "x0,y0,x1,y1"),
-];
-
-/// Largest |x| or |y| of the model, all storeys, metres.
+/// Farthest |x| or |y| of the model from its scene origin, all storeys, metres.
 fn farthest(ed: &Editor) -> f64 {
-    let db = ed.model.sql();
-    let mut d = 0.0_f64;
-    for (table, columns) in COLUMNS {
-        let abs: Vec<String> = columns.split(',').map(|c| format!("ABS({c})")).collect();
-        let sql = format!("SELECT MAX(MAX({})) FROM {table}", abs.join(","));
-        if let Ok(Some(v)) = db.query_row(&sql, [], |r| r.get::<_, Option<f64>>(0)) {
-            d = d.max(v);
-        }
-    }
-    // pipe and duct runs: "x y z;x y z"
-    if let Ok(mut st) = db.prepare("SELECT points FROM mep_run") {
-        if let Ok(rows) = st.query_map([], |r| r.get::<_, String>(0)) {
-            for points in rows.flatten() {
-                for p in points.split(';') {
-                    let xy = p.split_whitespace().take(2);
-                    d = xy.filter_map(ddc_model::parse_invariant).fold(d, |d, v| d.max(v.abs()));
-                }
-            }
-        };
-    }
-    // imported meshes: the first vertex is enough, a body is small beside such a distance
-    if let Ok(mut st) = db.prepare("SELECT substr(positions, 1, 16) FROM mesh") {
-        if let Ok(rows) = st.query_map([], |r| r.get::<_, Vec<u8>>(0)) {
-            for blob in rows.flatten() {
-                for v in blob.chunks_exact(8) {
-                    let mut b = [0u8; 8];
-                    b.copy_from_slice(v);
-                    d = d.max(f64::from_le_bytes(b).abs());
-                }
-            }
-        };
-    }
-    d
+    let o = ed.plan_origin;
+    crate::scene_origin::plan_bounds(&ed.model).map_or(0.0, |[lo, hi]| {
+        [hi[0] - o.x, o.x - lo[0], hi[1] - o.y, o.y - lo[1]].into_iter().fold(0.0, f64::max)
+    })
 }
 
 /// The same for what the window draws beside the model: underlays of all levels and links.
 fn placed(a: &EditorApp) -> f64 {
+    let o = a.ed.plan_origin;
     a.plan
         .drawings
         .list
         .iter()
         .filter_map(|d| d.fit_bbox())
         .flat_map(|(lo, hi)| [lo, hi])
-        .fold(a.links.farthest(), |d, p| d.max(p.x.abs()).max(p.y.abs()))
+        .fold(a.links.farthest([o.x, o.y]), |d, p| d.max((p.x - o.x).abs()).max((p.y - o.y).abs()))
 }
 
 /// Point clouds, by one point of each.
-fn scanned() -> f64 {
+fn scanned(o: SceneOrigin) -> f64 {
     crate::pointcloud::clouds()
         .iter()
         .filter(|e| e.r.visible)
@@ -101,7 +48,7 @@ fn scanned() -> f64 {
             let p = c.pos.first()?;
             Some(e.r.place(std::array::from_fn(|k| c.origin[k] + f64::from(p[k]))))
         })
-        .fold(0.0_f64, |d, p| d.max(p[0].abs()).max(p[1].abs()))
+        .fold(0.0_f64, |d, p| d.max((p[0] - o.x).abs()).max((p[1] - o.y).abs()))
 }
 
 /// Gap between neighbouring f32 values at distance `d`, metres.
@@ -151,7 +98,7 @@ pub(crate) fn swapped(a: &mut EditorApp) {
 
 /// Something came into the open project: an import, a link, an underlay, a point cloud.
 pub(crate) fn arrived(a: &mut EditorApp) {
-    let d = farthest(&a.ed).max(placed(a)).max(scanned());
+    let d = farthest(&a.ed).max(placed(a)).max(scanned(a.ed.plan_origin));
     toast(a, d);
 }
 
@@ -169,17 +116,12 @@ mod tests {
         }];
         let wall_type = ed.model.add_wall_type("W far", &layer).unwrap();
         let level = ed.level;
-        ed.model
-            .add_wall(&WallSpec {
-                a: (off, off),
-                b: (off + 5.0, off),
-                level,
-                base_offset: 0.0,
-                height: 3.0,
-                wall_type,
-                offset0: None,
-            })
-            .unwrap();
+        // the opposite wall keeps the scene origin at zero
+        for (a, b) in [((off, off), (off + 5.0, off)), ((-off, -off), (-off - 5.0, -off))] {
+            ed.model
+                .add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+                .unwrap();
+        }
         ed.reload().unwrap();
         ed
     }

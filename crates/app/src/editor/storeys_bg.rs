@@ -324,9 +324,17 @@ impl Editor {
 
     /// Elevation the 3D picture on screen is measured from.
     pub(crate) fn scene_elevation(&self) -> f64 {
+        self.scene_built().z
+    }
+
+    /// Origin the 3D picture on screen was built at.
+    pub(crate) fn scene_built(&self) -> crate::scene_origin::SceneOrigin {
         match self.big.built_at() {
-            Some((_, _, z)) if self.big.storeys.waiting() => f64::from_bits(z),
-            _ => self.elevation,
+            Some((_, _, o)) if self.big.storeys.waiting() => {
+                let [x, y, z] = o.map(f64::from_bits);
+                crate::scene_origin::SceneOrigin { x, y, z }
+            }
+            _ => self.scene_origin(),
         }
     }
 
@@ -335,7 +343,7 @@ impl Editor {
         self.big.storeys.bg.old.as_ref().map(|o| &o.1)
     }
 
-    fn note_old(&self, st: &mut super::level_scenes::LevelScenes, built: Option<(u64, i64, u64)>) {
+    fn note_old(&self, st: &mut super::level_scenes::LevelScenes, built: Option<(u64, i64, [u64; 3])>) {
         let others = st.bg.partial && st.by.values().any(|s| s.stale);
         let at = (self.model.change_head(), self.level);
         if !st.bg.waiting {

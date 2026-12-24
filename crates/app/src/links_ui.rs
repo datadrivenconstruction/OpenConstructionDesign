@@ -140,13 +140,13 @@ pub struct State {
 
 impl State {
     /// Largest |x| or |y| of the shown links' bodies in host coordinates, metres.
-    pub(crate) fn farthest(&self) -> f64 {
+    pub(crate) fn farthest(&self, from: [f64; 2]) -> f64 {
         let mut d = 0.0_f64;
         for l in self.list.iter().filter(|l| l.visible) {
             let Some(ld) = self.loaded.get(&l.id) else { continue };
             for p in ld.data.source.shapes.iter().flat_map(|s| &s.places) {
                 let q = l.xf.apply(*p);
-                d = d.max(q[0].abs()).max(q[1].abs());
+                d = d.max((q[0] - from[0]).abs()).max((q[1] - from[1]).abs());
             }
         }
         d

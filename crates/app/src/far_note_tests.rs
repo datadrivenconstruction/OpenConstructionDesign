@@ -15,16 +15,14 @@ fn far_upstairs(m: &mut Model) {
     }];
     let wall_type = m.add_wall_type("W far", &layer).unwrap();
     let level = m.add_level("Far storey", 3.0).unwrap();
-    m.add_wall(&WallSpec {
-        a: (5_000_000.0, 5_000_000.0),
-        b: (5_000_005.0, 5_000_000.0),
-        level,
-        base_offset: 0.0,
-        height: 3.0,
-        wall_type,
-        offset0: None,
-    })
-    .unwrap();
+    for (a, b) in [
+        ((5_000_000.0, 5_000_000.0), (5_000_005.0, 5_000_000.0)),
+        // the opposite wall keeps the scene origin at zero: one origin cannot serve both
+        ((-5_000_000.0, -5_000_000.0), (-5_000_000.0, -4_999_995.0)),
+    ] {
+        m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+    }
 }
 
 fn app(ed: Editor) -> EditorApp {
@@ -59,7 +57,8 @@ fn a_far_mesh_imported_into_the_open_project_warns() {
     let obj = dir.join("far.obj");
     std::fs::write(
         &obj,
-        "v 5000000 5000000 0\nv 5000001 5000000 0\nv 5000000 5000001 0\nf 1 2 3\n",
+        "v 5000000 5000000 0\nv 5000001 5000000 0\nv 5000000 5000001 0\nf 1 2 3\n\
+         o other\nv -5000000 -5000000 0\nv -4999999 -5000000 0\nv -5000000 -4999999 0\nf 4 5 6\n",
     )
     .unwrap();
     let mut a = app(Editor::new_in_memory().unwrap());
@@ -106,4 +105,21 @@ fn the_headless_report_lists_the_warning_as_table_id_problem() {
     });
     assert!(found, "{v}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_single_far_building_is_drawn_about_its_own_origin_without_a_notice() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    let (a, b) = ((500_000.0, 5_800_000.0), (500_006.0, 5_800_000.0));
+    ed.model
+        .add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+        .unwrap();
+    ed.reload().unwrap();
+    assert_eq!((ed.plan_origin.x, ed.plan_origin.y), (500_000.0, 5_800_000.0));
+    let scene = ed.scene();
+    let mut points = scene.meshes.iter().flat_map(|m| m.positions.iter()).peekable();
+    assert!(points.peek().is_some());
+    assert!(points.all(|p| p[0].abs() < 100.0 && p[1].abs() < 100.0));
+    assert_eq!(crate::far_note::text(&ed, ddc_ui::i18n::Lang::En), None);
 }

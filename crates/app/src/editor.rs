@@ -794,6 +794,7 @@ impl Editor {
     /// Re-reads types, walls and quantities from the model; refreshes snaps and the plan.
     pub fn reload(&mut self) -> Result<(), ddc_model::Error> {
         self.scoped_key = None;
+        self.follow_model();
         self.reload_model()?;
         self.scoped_key = scoped::key(self);
         self.struct_reload();

@@ -77,7 +77,87 @@ impl SceneOrigin {
     }
 }
 
+/// Plan coordinates of every storey, by table: x and y in turn.
+const COLUMNS: [(&str, &str); 22] = [
+    ("wall", "ax,ay,bx,by"),
+    ("curtain_wall", "ax,ay,bx,by"),
+    ("beam", "ax,ay,bx,by"),
+    ("brace", "ax,ay,bx,by"),
+    ("truss", "ax,ay,bx,by"),
+    ("grid", "ax,ay,bx,by"),
+    ("strip_footing", "ax,ay,bx,by"),
+    ("col", "x,y"),
+    ("comp", "x,y"),
+    ("stair", "x,y"),
+    ("iso_footing", "x,y"),
+    ("topo_point", "x,y"),
+    ("slab_vertex", "x,y"),
+    ("ceiling_vertex", "x,y"),
+    ("roof_vertex", "x,y"),
+    ("railing_vertex", "x,y"),
+    ("shaft_vertex", "x,y"),
+    ("beam_system_vertex", "x,y"),
+    ("raft_vertex", "x,y"),
+    ("room", "px,py"),
+    ("comp_qty", "x0,y0,x1,y1"),
+    ("solid_qty", "x0,y0,x1,y1"),
+];
+
+/// Plan bounds `[min, max]` of everything the model places, all storeys.
+pub(crate) fn plan_bounds(model: &ddc_model::Model) -> Option<[[f64; 2]; 2]> {
+    let db = model.sql();
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    let mut add = |axis: usize, v: f64| {
+        if v.is_finite() {
+            (lo[axis], hi[axis]) = (lo[axis].min(v), hi[axis].max(v));
+        }
+    };
+    for (table, columns) in COLUMNS {
+        for (i, c) in columns.split(',').enumerate() {
+            let sql = format!("SELECT MIN({c}), MAX({c}) FROM {table}");
+            let row = db.query_row(&sql, [], |r| Ok((r.get::<_, Option<f64>>(0)?, r.get::<_, Option<f64>>(1)?)));
+            if let Ok((Some(a), Some(b))) = row {
+                add(i % 2, a);
+                add(i % 2, b);
+            }
+        }
+    }
+    // pipe and duct runs "x y z;x y z" and imported meshes: one vertex is enough, a body is small
+    // beside the distances that matter here
+    if let Ok(mut st) = db.prepare("SELECT points FROM mep_run") {
+        if let Ok(rows) = st.query_map([], |r| r.get::<_, String>(0)) {
+            for points in rows.flatten() {
+                let first = points.split(';').next().unwrap_or_default();
+                for (axis, v) in first.split_whitespace().take(2).enumerate() {
+                    if let Some(v) = ddc_model::parse_invariant(v) {
+                        add(axis, v);
+                    }
+                }
+            }
+        };
+    }
+    if let Ok(mut st) = db.prepare("SELECT substr(positions, 1, 16) FROM mesh") {
+        if let Ok(rows) = st.query_map([], |r| r.get::<_, Vec<u8>>(0)) {
+            for blob in rows.flatten() {
+                for (axis, v) in blob.chunks_exact(8).enumerate() {
+                    let mut b = [0u8; 8];
+                    b.copy_from_slice(v);
+                    add(axis, f64::from_le_bytes(b));
+                }
+            }
+        };
+    }
+    (lo[0] <= hi[0] && lo[1] <= hi[1]).then_some([lo, hi])
+}
+
 impl Editor {
+    /// Moves the scene origin after the model, seldom: see [`SceneOrigin::follow`].
+    pub(crate) fn follow_model(&mut self) {
+        if let Some([lo, hi]) = plan_bounds(&self.model) {
+            self.plan_origin = self.plan_origin.follow([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]);
+        }
+    }
+
     /// Origin of this model's 3D scene: in height, the current level.
     pub fn scene_origin(&self) -> SceneOrigin {
         SceneOrigin { z: self.elevation, ..self.plan_origin }
@@ -85,7 +165,7 @@ impl Editor {
 
     /// Origin the 3D scene on screen was built at (its level may still be on the way).
     pub fn shown_origin(&self) -> SceneOrigin {
-        SceneOrigin { z: self.scene_elevation(), ..self.plan_origin }
+        self.scene_built()
     }
 }
 

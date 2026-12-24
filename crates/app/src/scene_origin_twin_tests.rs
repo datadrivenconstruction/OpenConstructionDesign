@@ -437,3 +437,36 @@ fn grid_axes_and_the_opening_ray_of_a_far_model_are_taken_in_the_scene() {
     let o = ed.plan_origin.to_world(Vec3::new(2.6, -5.0, 1.5));
     assert!(crate::opening_tool::void_under_ray(&ed, o, [0.0, 1.0, 0.0], f64::INFINITY).is_some());
 }
+
+#[test]
+fn opening_a_far_building_draws_the_picture_of_the_near_one() {
+    let points = |x: f64, y: f64| {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (level, wall_type) = (ed.level, ed.types[0].id);
+        for (a, b) in [((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0))] {
+            let (a, b) = ((a.0 + x, a.1 + y), (b.0 + x, b.1 + y));
+            ed.model
+                .add_wall(&ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+                .unwrap();
+        }
+        ed.reload().unwrap();
+        // in the frame of the building itself
+        let o = ed.plan_origin;
+        scene_points(&ed)
+            .into_iter()
+            .map(|p| {
+                let w = o.to_world(Vec3::from_array(p));
+                [w[0] - x, w[1] - y, w[2]]
+            })
+            .collect::<Vec<_>>()
+    };
+    let near = points(0.0, 0.0);
+    assert!(!near.is_empty());
+    for (x, y) in [(500_000.0, 5_800_000.0), (-5_000_000.0, 5_000_000.0)] {
+        let far = points(x, y);
+        assert_eq!(far.len(), near.len());
+        let off = near.iter().zip(&far).flat_map(|(n, f)| (0..3).map(move |i| (n[i] - f[i]).abs()));
+        let off = off.fold(0.0, f64::max);
+        assert!(off < 1e-4, "{x} {y}: {off} m");
+    }
+}

@@ -738,7 +738,15 @@ impl Edit3d {
             // the plane is in the scene frame: a level change or a moved origin does not move it in the world
             self.plane.origin = ed.shown_origin().to_scene(self.plane_at.to_world(self.plane.origin));
         }
-        self.plane_at = ed.shown_origin();
+        let shown = ed.shown_origin();
+        if (self.plane_at.x, self.plane_at.y) != (shown.x, shown.y) {
+            // points picked so far are of the old scene frame
+            self.set_tool(self.tool);
+            if let Some(c) = &mut self.create {
+                c.pts.clear();
+            }
+        }
+        self.plane_at = shown;
         self.rect = Some(rect);
         view.capture =
             self.tool == Tool::Box || self.drag.is_some() || crate::mass_tools::capturing(ed);
