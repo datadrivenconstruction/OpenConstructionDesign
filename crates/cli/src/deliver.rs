@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use ddc_model::{LockError, ProjectLock};
+use ddc_model::{LockError, ProjectLock, Verified};
 
 use crate::export::{self, Format};
 use crate::{guarded_in, load, EXIT_FAILED, EXIT_OK, EXIT_PARTIAL, LOG_SCHEMA};
@@ -131,16 +131,21 @@ fn swap(stage: &Path, folder: &Path, names: &[OsString]) -> Result<(), String> {
         }
     }
     let Some(why) = failed else { return Ok(()) };
+    // every file is tried, then what stayed behind is said
+    let mut stuck = vec![];
     for (n, had) in done.into_iter().rev() {
         let out = folder.join(n);
         if !stage.join(n).exists() {
             let _ = std::fs::remove_file(&out);
         }
         if had && std::fs::rename(old.join(n), &out).is_err() {
-            return Err(format!("{why}; the previous {} is in {}", out.display(), old.display()));
+            stuck.push(out.display().to_string());
         }
     }
-    Err(why)
+    if stuck.is_empty() {
+        return Err(why);
+    }
+    Err(format!("{why}; the previous {} is in {}", stuck.join(", "), old.display()))
 }
 
 fn deliver(a: &Args) -> Result<Delivered, String> {
@@ -156,6 +161,17 @@ fn deliver(a: &Args) -> Result<Delivered, String> {
             return Err(format!("deliver: two exports would write {file}"));
         }
         wanted.push((fmt, file));
+    }
+    // the delivered copy gets a fresh sum: a file that fails its own must not get through
+    if a.input.extension().is_some_and(|x| x.eq_ignore_ascii_case("ddc")) && a.input.is_file() {
+        let bad = |why: String| {
+            format!("deliver: {} fails its own check ({why}): see `ddc info \"{}\" --verify`", a.input.display(), a.input.display())
+        };
+        match ddc_model::verify_file(&a.input) {
+            Ok(Verified::Mismatch { .. }) => return Err(bad("the content changed since it was saved".into())),
+            Err(e) => return Err(bad(e.to_string())),
+            Ok(_) => {}
+        }
     }
     let mut loaded = guarded_in("deliver", || load::load(&a.input))?;
     std::fs::create_dir_all(&a.to).map_err(|e| format!("{}: {e}", a.to.display()))?;
