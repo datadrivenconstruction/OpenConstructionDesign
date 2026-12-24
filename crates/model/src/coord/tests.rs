@@ -164,6 +164,33 @@ fn a_tolerance_drops_shallow_overlaps_but_not_a_pass_through_a_thin_plate() {
 }
 
 #[test]
+fn a_tolerance_keeps_a_sloped_or_turned_pass_through_a_thin_partition() {
+    let mut t = test_of("mech", "struct");
+    t.rules.tolerance = 0.1;
+    let turned = |mut e: CoordElem, deg: f64| {
+        let (s, c) = deg.to_radians().sin_cos();
+        for p in &mut e.body.pos {
+            let (x, y) = (p[0] - 1.0, p[1]);
+            (p[0], p[1]) = (1.0 + c * x - s * y, s * x + c * y);
+        }
+        e
+    };
+    let sloped = |mut e: CoordElem| {
+        for p in &mut e.body.pos {
+            p[2] += 0.25 * p[0];
+        }
+        e
+    };
+    let pipe = |x_to: f64| boxed("mech", "p", "pipe", [0.0, 0.0, 1.0], [x_to, 0.05, 1.05]);
+    let wall = || boxed("struct", "s", "wall", [1.0, -1.0, 0.0], [1.01, 1.0, 3.0]);
+    let hits = |p: CoordElem, w: CoordElem| coord_find(&t, &[p, w], &go).unwrap().len();
+    assert_eq!(hits(sloped(pipe(2.0)), wall()), 1, "a sloped drain");
+    assert_eq!(hits(pipe(2.0), turned(wall(), 45.0)), 1, "at 45 degrees in plan");
+    assert_eq!(hits(turned(pipe(2.0), 30.0), turned(wall(), 30.0)), 1, "a building turned in plan");
+    assert_eq!(hits(turned(pipe(1.005), 30.0), turned(wall(), 30.0)), 0, "stopped inside the partition");
+}
+
+#[test]
 fn a_changed_rule_or_set_never_reads_as_fixed() {
     let m = Model::open(":memory:").unwrap();
     let mut t = test_of("mech", "struct");
