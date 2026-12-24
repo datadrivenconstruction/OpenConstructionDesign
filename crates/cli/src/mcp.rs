@@ -4,12 +4,10 @@
 //! The check is the same code as the button in the editor's AI settings.
 
 use std::ffi::OsString;
-use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use ddc_ai::mcp::check::{self, local_token, stored_settings};
-use ddc_ai::mcp::stdio::run_following;
 
 use crate::{EXIT_FAILED, EXIT_OK, EXIT_PARTIAL};
 
@@ -28,7 +26,8 @@ stdio  The editor's MCP server for an AI client that starts a program and speaks
        stdout: give it the command `ddc mcp stdio`. It reads the current token itself (so a renewed
        token needs no change in the client), answers the handshake at once even while the editor
        is closed, and then offers one tool, connection_status, that says what is wrong. The tools
-       of the editor appear when it runs. --core lists ten tools, --compact the core tools and
+       of the editor appear when it runs. A second tool, open_project_file, takes a path and serves
+       the whole list on that file without the editor. --core lists ten tools, --compact the core tools and
        find_tools, describe_tool, use_tool.
        With --project or --out no editor is needed: the same tools work on a copy of the project
        (--out alone: a new empty one). The handshake is answered at once, and changes are saved by
@@ -121,10 +120,9 @@ pub fn stdio(a: &McpArgs) -> i32 {
     if a.project.is_some() || a.out.is_some() {
         return crate::local::run(a);
     }
-    let port = port_of(a);
-    let (stdin, stdout) = (io::stdin(), io::stdout());
-    match run_following(port, a.compact, a.core, &local_token, &mut stdin.lock(), &mut stdout.lock()) {
-        Ok(()) => EXIT_OK,
+    match crate::local::bridge(port_of(a), a) {
+        Ok(true) => EXIT_OK,
+        Ok(false) => EXIT_FAILED,
         Err(e) => {
             eprintln!("mcp stdio: {e}");
             EXIT_FAILED

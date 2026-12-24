@@ -12,8 +12,9 @@ use std::time::Duration;
 use web_time::Instant;
 
 use ddc_ai::catalog::Kind;
-use ddc_ai::mcp::stdio::StdioConfig;
-use ddc_ai::mcp::{self, McpConfig};
+use ddc_ai::mcp::check::local_token;
+use ddc_ai::mcp::stdio::{Opened, StdioConfig};
+use ddc_ai::mcp::{self, McpCall, McpConfig};
 use ddc_ai::{Secret, ToolOutcome};
 use ddc_app::ai::headless::LiveProject;
 use serde_json::{json, Value};
@@ -81,6 +82,8 @@ impl<W: Write> Write for Noted<W> {
 struct Session {
     live: LiveProject,
     out: PathBuf,
+    /// The copy kept of a file that is saved into, to put back when everything is taken back.
+    before: Option<PathBuf>,
     /// Writes since the last save.
     fresh: usize,
     last: Instant,
@@ -95,7 +98,10 @@ impl Session {
         if self.live.queued() == 0 {
             // everything was taken back: the file of this run holds nothing that still stands
             if std::mem::take(&mut self.saved) {
-                let _ = std::fs::remove_file(&self.out);
+                let _ = match &self.before {
+                    Some(b) => std::fs::copy(b, &self.out).map(|_| ()),
+                    None => std::fs::remove_file(&self.out),
+                };
             }
             self.held = None;
             return;
@@ -158,48 +164,52 @@ impl Session {
     }
 }
 
-/// Runs until stdin closes. Returns the process exit code; stdout carries only the protocol.
-pub fn run(a: &McpArgs) -> i32 {
-    let fail = |e: String| {
-        eprintln!("ddc mcp stdio: {e}");
-        EXIT_FAILED
-    };
-    let out = target(a.project.as_deref(), a.out.as_deref());
-    let token = match mcp::generate_token() {
-        Ok(t) => t,
-        Err(e) => return fail(format!("token: {e}")),
-    };
-    let (tx, rx) = mpsc::channel();
-    let server = McpConfig { port: 0, token: Secret::new(mcp::reveal(&token)) };
-    let handle = match mcp::serve_with(server, crate::serve::limits(), tx) {
-        Ok(h) => h,
-        Err(e) => return fail(format!("cannot listen on 127.0.0.1: {e}")),
-    };
-    let from = a.project.as_ref().map_or_else(|| "a new empty project".to_string(), |p| format!("a copy of {}", p.display()));
-    let note = format!(
-        "No editor window: these tools work on {from}. Changes are saved by themselves to {} (request_apply saves at once; the input is never written). There is no Apply click to wait for. Run `ddc guide` for the steps.",
-        out.display()
-    );
-    let cfg = StdioConfig { port: handle.port(), token, compact: a.compact, core: a.core };
-    let closed = Arc::new(AtomicBool::new(false));
-    let done = closed.clone();
-    let bridge = std::thread::Builder::new().name("mcp-stdio".into()).spawn(move || {
-        let mut output = Noted { out: io::stdout(), line: vec![], note };
-        let r = mcp::stdio::run(&cfg, &mut io::stdin().lock(), &mut output);
-        done.store(true, Ordering::SeqCst);
-        r
-    });
-    let bridge = match bridge {
-        Ok(b) => b,
-        Err(e) => return fail(format!("cannot start: {e}")),
-    };
+/// The server of one project file, on its own thread.
+struct Local {
+    port: u16,
+    token: Secret,
+    stop: Arc<AtomicBool>,
+    thread: std::thread::JoinHandle<bool>,
+}
 
+impl Local {
+    /// The port answers at once; the project opens behind it and calls wait for it.
+    fn start(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>) -> Result<Local, String> {
+        let token = mcp::generate_token().map_err(|e| format!("token: {e}"))?;
+        let (tx, rx) = mpsc::channel();
+        let server = McpConfig { port: 0, token: Secret::new(mcp::reveal(&token)) };
+        let handle = mcp::serve_with(server, crate::serve::limits(), tx).map_err(|e| format!("cannot listen on 127.0.0.1: {e}"))?;
+        let port = handle.port();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = stop.clone();
+        // the tools need the stack the command line gives its own commands
+        let thread = std::thread::Builder::new()
+            .name("mcp-project".into())
+            .stack_size(16 << 20)
+            .spawn(move || {
+                let good = serve(project, out, before, rx, &stopped);
+                handle.stop();
+                good
+            })
+            .map_err(|e| format!("cannot start: {e}"))?;
+        Ok(Local { port, token, stop, thread })
+    }
+
+    /// Saves what is left; false when work could not be saved.
+    fn end(self) -> bool {
+        self.stop.store(true, Ordering::SeqCst);
+        self.thread.join().unwrap_or(false)
+    }
+}
+
+fn serve(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>, rx: mpsc::Receiver<McpCall>, stop: &AtomicBool) -> bool {
+    let from = project.as_ref().map_or_else(|| "a new empty project".to_string(), |p| format!("a copy of {}", p.display()));
     let started = Instant::now();
     eprintln!("ddc mcp stdio: opening {from}");
     // a project that cannot be opened or written is told to the agent, call by call
     let mut session = crate::serve::can_write(&out)
-        .and_then(|()| LiveProject::open(a.project.as_deref()))
-        .map(|live| Session { live, out: out.clone(), fresh: 0, last: Instant::now(), saved: false, held: None });
+        .and_then(|()| LiveProject::open(project.as_deref()))
+        .map(|live| Session { live, out: out.clone(), before, fresh: 0, last: Instant::now(), saved: false, held: None });
     match &session {
         Ok(_) => eprintln!("ddc mcp stdio: ready in {:.1} s, saving to {}", started.elapsed().as_secs_f64(), out.display()),
         Err(e) => eprintln!("ddc mcp stdio: {e}"),
@@ -227,27 +237,94 @@ pub fn run(a: &McpArgs) -> i32 {
                         s.save();
                     }
                 }
-                if closed.load(Ordering::SeqCst) {
+                if stop.load(Ordering::SeqCst) {
                     break;
                 }
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
-    handle.stop();
-    let mut code = EXIT_OK;
-    if let Ok(s) = &mut session {
-        if s.fresh > 0 {
-            s.save();
+    match &mut session {
+        Ok(s) => {
+            if s.fresh > 0 {
+                s.save();
+            }
+            s.held.is_none()
         }
-        if s.held.is_some() {
-            code = EXIT_FAILED;
-        }
+        Err(_) => true,
     }
-    match bridge.join() {
-        Ok(Ok(())) => code,
+}
+
+fn note(project: Option<&Path>, out: &Path) -> String {
+    let from = project.map_or_else(|| "a new empty project".to_string(), |p| format!("a copy of {}", p.display()));
+    format!(
+        "No editor window: these tools work on {from}. Changes are saved by themselves to {} (request_apply saves at once). There is no Apply click to wait for. Run `ddc guide` for the steps.",
+        out.display()
+    )
+}
+
+/// `--project`/`--out`: runs until stdin closes. Returns the process exit code; stdout carries
+/// only the protocol.
+pub fn run(a: &McpArgs) -> i32 {
+    let fail = |e: String| {
+        eprintln!("ddc mcp stdio: {e}");
+        EXIT_FAILED
+    };
+    let out = target(a.project.as_deref(), a.out.as_deref());
+    let local = match Local::start(a.project.clone(), out.clone(), None) {
+        Ok(l) => l,
+        Err(e) => return fail(e),
+    };
+    let cfg = StdioConfig { port: local.port, token: Secret::new(mcp::reveal(&local.token)), compact: a.compact, core: a.core };
+    let mut output = Noted { out: io::stdout(), line: vec![], note: note(a.project.as_deref(), &out) };
+    let bridged = mcp::stdio::run(&cfg, &mut io::stdin().lock(), &mut output);
+    match (local.end(), bridged) {
+        (true, Ok(())) => EXIT_OK,
+        (_, Err(e)) => fail(e.to_string()),
         _ => EXIT_FAILED,
     }
+}
+
+/// Where `open_project_file` works: the file to copy, the file to save into and the copy kept.
+type Chosen = (Option<PathBuf>, PathBuf, Option<PathBuf>);
+
+fn choose(path: &Path, overwrite: bool) -> Result<Chosen, String> {
+    if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ddc")) {
+        return Err(format!("{}: give a path that ends in .ddc", path.display()));
+    }
+    if !path.exists() {
+        return Ok((None, path.to_path_buf(), None));
+    }
+    let project = Some(path.to_path_buf());
+    if !overwrite {
+        return Ok((project, target(Some(path), None), None));
+    }
+    let stem = path.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned());
+    let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let before = free_name(dir, &format!("{stem}-before-agent"));
+    std::fs::copy(path, &before).map_err(|e| format!("{}: {e}", before.display()))?;
+    Ok((project, path.to_path_buf(), Some(before)))
+}
+
+/// No file named: the bridge to the editor window, which starts its own server when the agent
+/// asks for a file while the editor is closed.
+pub fn bridge(port: u16, a: &McpArgs) -> io::Result<bool> {
+    let mut local: Option<Local> = None;
+    let mut open = |args: &Value| -> Result<Opened, String> {
+        let path = args["path"].as_str().filter(|p| !p.trim().is_empty()).ok_or("open_project_file needs a path")?;
+        let (project, out, before) = choose(Path::new(path), args["overwrite"].as_bool().unwrap_or(false))?;
+        let mut text = note(project.as_deref(), &out);
+        if let Some(b) = &before {
+            text += &format!(" The file as it was is kept in {}.", b.display());
+        }
+        let started = Local::start(project, out, before)?;
+        let token = Secret::new(mcp::reveal(&started.token));
+        let port = started.port;
+        local = Some(started);
+        Ok(Opened { port, token, text })
+    };
+    mcp::stdio::run_offering(port, a.compact, a.core, &local_token, &mut open, &mut io::stdin().lock(), &mut io::stdout().lock())?;
+    Ok(local.is_none_or(Local::end))
 }
 
 #[cfg(test)]
