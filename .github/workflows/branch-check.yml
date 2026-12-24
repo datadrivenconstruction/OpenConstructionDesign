@@ -56,6 +56,16 @@ jobs:
           echo "layer lines: $(grep -c VK_LAYER_KHRONOS_validation ../../out/run.log)"
           grep -oE "Validation Error: \[ [A-Za-z0-9_-]+ \]" ../../out/run.log | sort | uniq -c
           grep "test result" ../../out/run.log || true
+      # no layer: the wall time of the glass tests, side against side on the same runner image
+      - name: glass frame time
+        run: |
+          BIN=$(cat bin.txt)
+          cd crates/render
+          for i in 1 2 3 4 5; do
+            a=$(date +%s%N)
+            "$BIN" --exact headless::tests::crossing_glass_panes_look_the_same_in_either_draw_order headless::tests::hundreds_of_near_glass_panes_do_not_vanish headless::tests::the_nearer_glass_pane_rules_the_colour_at_room_distances --test-threads=1 >/dev/null 2>&1 || true
+            echo "GLASSTIME $(( ($(date +%s%N) - a) / 1000000 )) ms" | tee -a ../../out/time.log
+          done
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
