@@ -18,7 +18,7 @@
  "ui_tour.props.title": "Egenskaber",
  "ui_tour.ribbon.body": "Her ligger alle værktøjer, samlet i faner. Hold musen over en knap for at se, hvad den gør, eller tryk F1 over den for at læse dens hjælpeside.",
  "ui_tour.ribbon.title": "Båndet",
- "ui_tour.skip": "Spring rundvisningen over",
+ "ui_tour.skip": "Spring over",
  "ui_tour.welcome.body": "En kort rundvisning på skærmen: otte stop, cirka et minut. Du kan altid springe den over med Esc og starte den igen fra hjælpevinduet.",
  "ui_tour.welcome.title": "Velkommen til editoren",
  "help.panel_btn": "Hjælp til dette panel"

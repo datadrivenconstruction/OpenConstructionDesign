@@ -90,7 +90,7 @@
  "draw_quality.lib.amp": "Өндөр",
  "draw_quality.lib.remove": "Хасах",
  "draw_quality.lib.add_seg": "Сегмент нэмэх",
- "draw_quality.lib.add_family": "Шугамын бүлэг нэмэх",
+ "draw_quality.lib.add_family": "Шугамын бүл нэмэх",
  "draw_quality.lib.copy": "Засахаар хуулах",
  "draw_quality.lib.copy_suffix": "хуулбар",
  "draw_quality.lib.save": "Хадгалах",
@@ -111,7 +111,7 @@
  "draw_quality.lib.err.reserved": "Энэ нэр захиалагдсан байна",
  "draw_quality.lib.err.no_segs": "Дор хаяж нэг сегмент нэмнэ үү",
  "draw_quality.lib.err.seg": "Сегментийн урт 0.1–500 мм хооронд байх ёстой",
- "draw_quality.lib.err.no_fams": "Дор хаяж нэг шугамын бүлэг нэмнэ үү",
+ "draw_quality.lib.err.no_fams": "Дор хаяж нэг шугамын бүл нэмнэ үү",
  "draw_quality.lib.err.dashes": "Зураас нь зайгаар тусгаарлагдсан тоонууд байх ёстой",
  "draw_quality.lib.err.family": "Зай 0-ээс их байх ёстой, зураас сөрөг байж болохгүй",
  "draw_quality.lib.hatch_of": "{name} (сан)"

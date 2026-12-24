@@ -1,5 +1,5 @@
 {
- "ai.tool.export_pdf": "Exportando planos a PDF",
+ "ai.tool.export_pdf": "Exportando láminas a PDF",
  "ai.tool.export_xlsx": "Exportando un archivo XLSX",
  "ai.tool.save_project": "Ofreciendo guardar el proyecto",
  "ai.save_project.offer": "¿Guardar el proyecto {file}?",

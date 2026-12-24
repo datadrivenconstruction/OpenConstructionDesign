@@ -98,7 +98,7 @@
  "ids.rep.description": "বিবরণ",
  "ids.rep.element": "উপাদান",
  "ids.rep.elements": "যাচাই করা উপাদান",
- "ids.rep.facet": "দিক",
+ "ids.rep.facet": "ফ্যাসেট",
  "ids.rep.failing": "অনুত্তীর্ণ",
  "ids.rep.failures": "ব্যর্থতা",
  "ids.rep.found": "পাওয়া গেছে",
@@ -119,7 +119,7 @@
  "ids.rep.summary": "সারসংক্ষেপ",
  "ids.rep.table": "সারণি",
  "ids.rep.title": "IDS যাচাই প্রতিবেদন",
- "ids.rep.unknown_col": "অজানা দিক",
+ "ids.rep.unknown_col": "অজানা ফ্যাসেট",
  "ids.search": "নাম দিয়ে খুঁজুন",
  "ids.search_tip": "শুধু সেই স্পেসিফিকেশন দেখান যার নামে এই টেক্সট আছে"
 }

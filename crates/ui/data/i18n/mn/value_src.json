@@ -46,6 +46,6 @@
  "value_source.tip.page": "Хуудас {n}",
  "value_source.tip.conf": "Итгэлцэл {p}%",
  "value_source.tip.att": "Хавсаргасан баримт #{id}",
- "value_source.precise": "AI гэр бүл: хэмжээ бүр эх сурвалжаа нэрлэнэ",
- "value_source.precise_hint": "AI туслах хэмжээ бүр хаанаас ирснийг заах ёстой. Үүнгүй гэр бүлийг татгалзана."
+ "value_source.precise": "AI бүл: хэмжээ бүр эх сурвалжаа нэрлэнэ",
+ "value_source.precise_hint": "AI туслах хэмжээ бүр хаанаас ирснийг заах ёстой. Үүнгүй бүлийг татгалзана."
 }
