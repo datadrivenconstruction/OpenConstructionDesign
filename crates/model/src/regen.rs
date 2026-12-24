@@ -299,6 +299,8 @@ pub(crate) struct Index {
     /// This transaction's regeneration succeeded: `promote` after commit makes the index valid.
     fresh: bool,
     /// Operations leave the recompute to `Model::settle_derived` (`Model::hold_derived`).
+    /// The last journal number before the held operations.
+    pub(crate) held_after: Option<i64>,
     pub(crate) held: bool,
     /// An operation skipped its recompute while held: the next recompute covers its rows.
     pub(crate) owed: bool,
@@ -352,6 +354,11 @@ impl Index {
         Index { stale: self.stale, ..Index::default() }
     }
 
+    /// [`Self::remember`] took the tables and no step has used them yet.
+    pub(crate) fn has_snapshot(&self) -> bool {
+        self.was.is_some()
+    }
+
     /// The stored figures are old ones.
     pub(crate) fn has_old(&self) -> bool {
         self.stale
@@ -366,7 +373,7 @@ impl Index {
     }
 
     /// The next step recomputes old figures as a whole, so it has a list of changes to say.
-    pub(crate) fn replaces_old(&self) -> bool {
+    fn replaces_old(&self) -> bool {
         self.stale && !(self.checking && self.head.is_some())
     }
 
@@ -1196,7 +1203,7 @@ impl crate::Model {
     pub(crate) fn adopt_derived(&mut self) -> Result<(), Error> {
         if stamp(&self.db)? == OWED {
             // a file that cannot be written still opens; the mark stays and the editor says it
-            if self.settle_in(true).is_err() {
+            if self.settle_in(true, None).is_err() {
                 self.regen.owed = true;
             }
             return Ok(());
@@ -1228,6 +1235,7 @@ impl crate::Model {
             let was = std::mem::take(&mut self.regen);
             self.regen = Index {
                 held: was.held,
+                held_after: was.held_after,
                 owed: was.owed,
                 opened: was.opened,
                 trusted: was.trusted,
@@ -1306,6 +1314,7 @@ impl crate::Model {
         self.regen = Index {
             head: Some(opened),
             held: was.held,
+            held_after: was.held_after,
             owed: was.owed,
             opened: was.opened,
             trusted: was.trusted,

@@ -1187,6 +1187,80 @@ fn a_rollback_over_held_edits_keeps_old_figures() {
     assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
 }
 
+#[test]
+fn old_figures_are_fresh_or_as_stored_after_any_edits_undos_and_crashes() {
+    for seed in 1..=8u64 {
+        let mut r = Rng(seed * 7919);
+        let (mut m, b) = base();
+        let at = |y: f64, len: f64| WallSpec { a: (0.0, y), b: (len, y), ..wall(&mut Rng(4), &b) };
+        let w: Vec<i64> = (0..3).map(|i| m.add_wall(&at(20.0 * i as f64, 10.0)).unwrap()).collect();
+        let layer = m.add_layer("notes", 7, "CONTINUOUS", 0.25).unwrap();
+        m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+        let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+        let top = |m: &Model| -> i64 { m.sql().query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0)).unwrap() };
+        let first = top(&m);
+        let mut stored = std::collections::BTreeMap::from([(first, snapshot(m.sql()).unwrap())]);
+        // edits that an undo took back, to be made again
+        let mut undone: Vec<(usize, f64)> = vec![];
+        let edit = |m: &mut Model, (i, len): (usize, f64)| m.set_wall_axis(w[i], (0.0, 20.0 * i as f64), (len, 20.0 * i as f64)).unwrap();
+        let mut said = vec![];
+        for step in 0..20 {
+            let what = r.below(8);
+            said.push(what);
+            let pick = (r.below(3), r.f(4.0, 9.0));
+            match what {
+                0 => edit(&mut m, pick),
+                1 => {
+                    m.add_text(layer, None, (0.0, 0.0), 2.5, 0.0, "note").unwrap();
+                }
+                2 => {
+                    m.hold_derived();
+                    for i in 0..2 {
+                        edit(&mut m, ((pick.0 + i) % 3, pick.1));
+                        stored.insert(top(&m), snapshot(m.sql()).unwrap());
+                    }
+                    m.settle_derived().unwrap();
+                }
+                3 if top(&m) > first => {
+                    m.undo().unwrap();
+                    undone.push(pick);
+                }
+                4 => {
+                    let to: Vec<i64> = stored.range(..top(&m)).map(|x| *x.0).collect();
+                    if !to.is_empty() {
+                        m.rollback_to(to[r.below(to.len())]).unwrap();
+                    }
+                }
+                5 => {
+                    if let Some(again) = undone.pop() {
+                        edit(&mut m, again);
+                    }
+                }
+                6 => m.derived_checking(),
+                // the program stops inside a held run and the file is opened again
+                7 => {
+                    m.hold_derived();
+                    edit(&mut m, pick);
+                    m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+                }
+                _ => {}
+            }
+            let now = snapshot(m.sql()).unwrap();
+            // a step taken is what it stored; after one is taken back the figures are judged
+            let kept = stored.get(&top(&m)).is_some_and(|s| diff(&now, s).is_none());
+            if matches!(what, 3 | 4) && !kept {
+                let mut full = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+                full.recalculate().unwrap();
+                let off = diff(&now, &snapshot(full.sql()).unwrap());
+                assert!(off.is_none(), "seed {seed} step {step} {said:?}: {off:?}");
+            }
+            if matches!(what, 0 | 1 | 2 | 5 | 7) {
+                stored.insert(top(&m), now);
+            }
+        }
+    }
+}
+
 /// Not a check: what an edit made while old figures are checked adds on the window's thread
 /// (the tables read before the step and compared after it), by the number of walls.
 /// `--nocapture` shows the lines; 16 ms is one frame at 60 Hz.

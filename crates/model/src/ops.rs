@@ -548,8 +548,7 @@ impl Model {
             // `settle_derived` recomputes once for the rows of every held operation
             self.regen.owed = true;
             crate::regen::mark_owed(&tx)?;
-            // nothing computed yet, so an undo has old figures as they were
-            if self.regen.has_old() { crate::old_figures::kept(inv) } else { inv }
+            inv
         } else if crate::derives(kind) {
             let _r = crate::perf::span("model.op.regen");
             crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(inv)
@@ -709,6 +708,10 @@ impl Model {
     /// (joins, rooms, quantities) to [`Self::settle_derived`]: a long run of operations then
     /// recomputes each neighbourhood once instead of once per operation. Undo still recomputes.
     pub fn hold_derived(&mut self) {
+        if !self.regen.held {
+            let top = self.db.query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0));
+            self.regen.held_after = top.ok();
+        }
         self.regen.held = true;
     }
 
@@ -717,15 +720,16 @@ impl Model {
     /// does). The derived tables end as they would have op by op. Nothing held: no record.
     pub fn settle_derived(&mut self) -> Result<(), Error> {
         self.regen.held = false;
+        let held_after = self.regen.held_after.take();
         if !std::mem::take(&mut self.regen.owed) {
             return Ok(());
         }
-        self.settle_in(false)
+        self.settle_in(false, held_after)
     }
 
     /// `quiet`: for a file whose last session ended between held operations and their
     /// recompute. The undo commands join the last operation's record, so the undo steps stay.
-    pub(crate) fn settle_in(&mut self, quiet: bool) -> Result<(), Error> {
+    pub(crate) fn settle_in(&mut self, quiet: bool, held_after: Option<i64>) -> Result<(), Error> {
         let _s = crate::perf::span("model.settle_derived");
         crate::struct_ext::clear_stash();
         let res = (|| -> Result<(), Error> {
@@ -750,7 +754,11 @@ impl Model {
                 old: None,
                 new: None,
             };
-            let inv = self.regen.with_old(&tx, inv)?;
+            let marked = self.regen.has_snapshot();
+            let mut inv = self.regen.with_old(&tx, inv)?;
+            if let (true, Some(seq)) = (marked, held_after) {
+                inv = crate::old_figures::held_note(inv, seq);
+            }
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
             if ddc_geom::cancel::requested() {
@@ -818,6 +826,7 @@ impl Model {
             })?;
         // only this step's notes: a failed earlier undo rolled its own back
         take_kept();
+        let mark = crate::changes::tx_mark(&self.tracker);
         run_inv(&tx, &inv, Some(&*self.tracker))?;
         tx.execute("DELETE FROM op WHERE seq=?1", [seq])?;
         crate::ai_audit::note_undo(&tx, seq)?;
@@ -828,12 +837,15 @@ impl Model {
             self.kept_old();
             return Ok(());
         }
-        // a step that never computed must not replace old figures by being undone
-        if self.regen.replaces_old() && !crate::derives(&kind) {
+        if self.regen.has_old() {
             crate::regen::set_stamp(&tx, 0)?;
-            tx.commit()?;
-            self.adopt_struct();
-            return Ok(());
+            if keeps_figures(&self.tracker, &kind, mark) {
+                tx.commit()?;
+                self.adopt_struct();
+                return Ok(());
+            }
+            // all of it and said, also while the check runs: never old and new figures mixed
+            self.regen = crate::regen::Index::old_at(None);
         }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
@@ -863,6 +875,7 @@ impl Model {
         let mut n = 0;
         // `restored`: a step brought old figures back; `dirty`: one older than that computed
         let (mut restored, mut dirty) = (false, false);
+        let mut held_after = None;
         loop {
             let top = tx.query_row(
                 "SELECT seq, inv, kind FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
@@ -875,13 +888,15 @@ impl Model {
                 Err(e) => return Err(e.into()),
             };
             take_kept();
+            let mark = crate::changes::tx_mark(&self.tracker);
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
             if crate::old_figures::replaced_old(&inv) {
                 (restored, dirty) = (true, false);
+                held_after = crate::old_figures::held_after(&inv);
             } else {
-                dirty |= crate::derives(&kind);
+                dirty |= !(held_after.is_some_and(|h| s > h) || keeps_figures(&self.tracker, &kind, mark));
             }
             n += 1;
         }
@@ -889,7 +904,7 @@ impl Model {
             return Ok(0);
         }
         crate::struct_ext::clear_stash();
-        if !dirty && (restored || self.regen.replaces_old()) {
+        if !dirty && (restored || self.regen.has_old()) {
             crate::regen::set_stamp(&tx, 0)?;
             tx.commit()?;
             if restored {
@@ -899,8 +914,9 @@ impl Model {
             }
             return Ok(n);
         }
-        if restored {
-            // older steps were taken back on top of the restored figures: all of it again
+        if restored || self.regen.has_old() {
+            // some step here may have changed what figures are made of: all of it again
+            crate::regen::set_stamp(&tx, 0)?;
             self.regen = crate::regen::Index::old_at(None);
         }
         crate::walls::LENIENT.with(|l| l.set(true));
@@ -913,6 +929,13 @@ impl Model {
         self.adopt_struct();
         Ok(n)
     }
+}
+
+/// Taking back a step of `kind` leaves old figures right: listed, and it wrote no row since
+/// `mark` that a recompute reads (merged steps carry the kind of one of them).
+fn keeps_figures(tracker: &std::sync::Mutex<crate::changes::Tracker>, kind: &str, mark: Option<(u64, usize)>) -> bool {
+    crate::old_figures::KEEPS.contains(&kind)
+        && mark.is_some_and(|m| crate::changes::quiet_since(tracker, m, crate::regen::unread))
 }
 
 /// Puts `inv` before the undo commands of the last operation.
