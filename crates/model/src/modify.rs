@@ -1794,31 +1794,6 @@ pub fn take_left_open() -> Vec<(i64, Stayed)> {
     v
 }
 
-thread_local! {
-    static MOVED_ALONG: std::cell::RefCell<std::collections::BTreeSet<i64>> = const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
-}
-
-/// Walls that wall moves and reshapes took along on this thread since the last take.
-pub fn take_moved_along() -> Vec<i64> {
-    MOVED_ALONG.with(|l| std::mem::take(&mut *l.borrow_mut())).into_iter().collect()
-}
-
-/// The walls of `axes` that get another axis, without those the caller named itself.
-fn taken_along(db: &Connection, axes: &[(i64, P, P)], own: &[i64]) -> Result<Vec<i64>, Error> {
-    let mut out = vec![];
-    for &(id, a, b) in axes.iter().filter(|x| !own.contains(&x.0)) {
-        let w = wall_row(db, id)?;
-        if len(sub(a, w.a)) > 1e-9 || len(sub(b, w.b)) > 1e-9 {
-            out.push(id);
-        }
-    }
-    Ok(out)
-}
-
-fn note_along(v: &[i64]) {
-    MOVED_ALONG.with(|l| l.borrow_mut().extend(v));
-}
-
 fn note_left(v: &[(i64, Stayed)]) {
     LEFT_OPEN.with(|l| l.borrow_mut().extend_from_slice(v));
 }
@@ -2039,111 +2014,7 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
             out.axes.push((n, ea, eb));
         }
     }
-    follow_feet(db, &straight, &mut out)?;
     Ok(out)
-}
-
-/// Walls ending on the body of a wall in the plan whose foot its new axis no longer reaches. Where
-/// the wall's own line meets the new axis it is lengthened or shortened to it; past the end of a
-/// shortened wall it keeps its direction and travels to that end, like a neighbour at a corner.
-fn follow_feet(db: &Connection, straight: &[(i64, P, P)], out: &mut Reshape) -> Result<(), Error> {
-    let at = |p: P, q: P| len(sub(p, q)) <= JOIN_TOL;
-    let now = |axes: &[(i64, P, P)], o: &(i64, P, P)| axes.iter().find(|x| x.0 == o.0).copied().unwrap_or(*o);
-    let mut i = 0;
-    // grows as walls follow; each wall is in it once
-    while i < out.axes.len() {
-        let (h, a, b) = out.axes[i];
-        i += 1;
-        let was = wall_row(db, h)?;
-        if was.bulge.abs() > 1e-9 || len(sub(was.b, was.a)) < 1e-9 || len(sub(b, a)) < 1e-9 {
-            continue;
-        }
-        for n in straight.iter().filter(|o| o.0 != h) {
-            for end_b in [false, true] {
-                let foot = if end_b { n.2 } else { n.1 };
-                if seg_dist(foot, was.a, was.b) > JOIN_TOL || at(foot, was.a) || at(foot, was.b) {
-                    continue;
-                }
-                let (_, na, nb) = now(&out.axes, n);
-                let (e, o) = if end_b { (nb, na) } else { (na, nb) };
-                if seg_dist(e, a, b) <= JOIN_TOL || out.stayed.iter().any(|x| x.0 == n.0) {
-                    continue;
-                }
-                let node: Vec<Met> = straight
-                    .iter()
-                    .filter(|w| at(w.1, foot) || at(w.2, foot))
-                    .map(|&(wall, a, b)| Met { wall, end_b: at(b, foot), a, b })
-                    .collect();
-                // still held by another wall that runs on under the foot
-                let held = straight.iter().any(|w| {
-                    let (_, wa, wb) = now(&out.axes, w);
-                    w.0 != h && w.0 != n.0 && !node.iter().any(|m| m.wall == w.0) && seg_dist(e, wa, wb) <= JOIN_TOL
-                });
-                if held {
-                    continue;
-                }
-                if crate::wall_spline::refuse_piece(db, n.0).is_err() || join_off(db, n.0, end_b)? {
-                    out.stayed.push((n.0, Stayed::JoinOff));
-                    continue;
-                }
-                if pinned(db, "wall", n.0)? {
-                    out.stayed.push((n.0, Stayed::Pinned));
-                    continue;
-                }
-                let (dn, dh) = (sub(e, o), sub(b, a));
-                let c = cross(dn, dh);
-                if c.abs() < 1e-9 * len(dn) * len(dh) {
-                    out.stayed.push((n.0, Stayed::NoRoom));
-                    continue;
-                }
-                let np = add(o, scale(dn, cross(sub(a, o), dh) / c));
-                let planned = out.axes.iter().any(|x| x.0 == n.0);
-                let plan = if seg_dist(np, a, b) <= JOIN_TOL {
-                    let (ea, eb) = if end_b { (na, np) } else { (np, nb) };
-                    if len(sub(np, o)) < 1e-3 || dot(sub(np, o), dn) <= 0.0 {
-                        Err(Stayed::NoRoom)
-                    } else {
-                        blocked(db, n.0, ea, eb)?.map_or(Ok(vec![(n.0, ea, eb)]), Err)
-                    }
-                } else if planned {
-                    // it already travelled with its other end
-                    Err(Stayed::NoRoom)
-                } else {
-                    let q = if len(sub(np, a)) < len(sub(np, b)) { a } else { b };
-                    let (d, u) = (sub(q, foot), unit(sub(n.2, n.1)));
-                    let m = Met { wall: n.0, end_b, a: n.1, b: n.2 };
-                    neighbour_axes(db, &m, q, sub(d, scale(u, dot(d, u))), o, &node, &out.axes)?
-                };
-                match plan {
-                    Ok(p) if !lies_on_another(&p[0], straight, &out.axes) => {
-                        for x in p {
-                            match out.axes.iter_mut().find(|y| y.0 == x.0) {
-                                Some(y) => *y = x,
-                                None => out.axes.push(x),
-                            }
-                        }
-                    }
-                    Ok(_) => out.stayed.push((n.0, Stayed::NoRoom)),
-                    Err(why) => out.stayed.push((n.0, why)),
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Whether the new axis `x` would run inside another wall for more than a point.
-fn lies_on_another(x: &(i64, P, P), straight: &[(i64, P, P)], axes: &[(i64, P, P)]) -> bool {
-    let (l, u) = (len(sub(x.2, x.1)), unit(sub(x.2, x.1)));
-    straight.iter().filter(|o| o.0 != x.0).any(|o| {
-        let (a, b) = axes.iter().find(|y| y.0 == o.0).map_or((o.1, o.2), |y| (y.1, y.2));
-        let (da, db) = (sub(a, x.1), sub(b, x.1));
-        if cross(u, da).abs() > JOIN_TOL || cross(u, db).abs() > JOIN_TOL {
-            return false;
-        }
-        let (ta, tb) = (dot(u, da), dot(u, db));
-        ta.max(tb).min(l) - ta.min(tb).max(0.0) > JOIN_TOL
-    })
 }
 
 /// New axes of the neighbour `m` and of the walls that follow its shift, or why it stays.
@@ -2208,10 +2079,8 @@ impl Model {
             }
         }
         let ts: Vec<Target> = plan.axes.iter().map(|x| Target::Wall(x.0)).collect();
-        let along = taken_along(&self.db, &plan.axes, &[id])?;
         let stayed = self.mep_follow("wall_axis", &ts, false, |m| m.write_reshape(id, plan))?;
         note_left(&stayed);
-        note_along(&along);
         Ok(stayed)
     }
 
@@ -2261,10 +2130,9 @@ impl Model {
     /// Move by vector `v`.
     pub fn move_elements(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
         // a refused preview is a refused move: the move itself says why
-        let own: Vec<i64> = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).collect();
-        let (left, along) = match self.move_preview(ts, v) {
-            Ok(axes) => (left_behind(&self.db, &axes)?, taken_along(&self.db, &axes, &own)?),
-            Err(_) => (vec![], vec![]),
+        let left = match self.move_preview(ts, v) {
+            Ok(axes) => left_behind(&self.db, &axes)?,
+            Err(_) => vec![],
         };
         self.mep_follow("wall_move", ts, false, |m| {
             m.modify("wall_move", |db, s| {
@@ -2275,7 +2143,6 @@ impl Model {
             })
         })?;
         note_left(&left);
-        note_along(&along);
         Ok(())
     }
 
