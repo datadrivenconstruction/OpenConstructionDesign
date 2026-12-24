@@ -155,6 +155,12 @@ fn watch_git() {
 }
 
 fn main() {
+    // the window and every Apply done in a frame run on the main thread, which Windows gives
+    // 1 MB; the reserve is address space only, so no memory is taken until it is used
+    let target = |k: &str| std::env::var(k).unwrap_or_default();
+    if target("CARGO_CFG_TARGET_OS") == "windows" && target("CARGO_CFG_TARGET_ENV") == "msvc" {
+        println!("cargo:rustc-link-arg-bin=ddc-app=/STACK:16777216");
+    }
     println!("cargo:rerun-if-env-changed=DDC_BUILD_COMMIT");
     println!("cargo:rerun-if-env-changed=DDC_BUILD_DATE");
     println!("cargo:rerun-if-changed=build.rs");
