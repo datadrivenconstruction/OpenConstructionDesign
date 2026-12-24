@@ -461,6 +461,19 @@ fn set_layers_gives_a_wall_the_type_of_its_new_build_up() {
         .query_row("SELECT count(*) FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE t.name='Wall 300 masonry'", [], |r| r.get(0))
         .unwrap();
     assert_eq!(n, 1);
+    // the same name with other layers: the type is rewritten when these walls are all it has
+    let v = serde_json::json!({"layers": [{"material": "masonry", "thickness": 0.4}],
+        "type": Ref::name(Cat::WallType, "Wall 300 masonry")});
+    let set = Op::Set {
+        target: Targets::one(r.created[2].1.clone()),
+        fields: vec![Field::new("layers", ddc_ops::Value::plain(v))],
+    };
+    m.apply_envelope(&envelope(vec![group(1, &[], vec![set])])).unwrap();
+    let t: f64 = m
+        .db
+        .query_row("SELECT l.thickness FROM wall w JOIN wall_type_layer l ON l.wtype=w.wtype", [], |r| r.get(0))
+        .unwrap();
+    assert!((t - 0.4).abs() < 1e-9, "{t}");
 }
 
 #[test]
