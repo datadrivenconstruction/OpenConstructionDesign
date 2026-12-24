@@ -708,7 +708,13 @@ fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
     for mat in ["steel", "aluminium", "concrete", ""] {
         assert_eq!(tiny(mat, flat(0.0002)), 1, "a sliver of a cut, {mat:?}");
     }
-    for mat in ["concrete", ""] {
+    for mat in ["concrete", "", "xyz123"] {
         assert_eq!(tiny(mat, flat(0.003)), 1, "{mat:?}");
+    }
+    for mat in ["EPDM", "neoprene", "PTFE", "Seal rubber", "Brass"] {
+        assert_eq!(tiny(mat, flat(0.002)), 0, "{mat}");
+    }
+    for mat in ["S275", "S460"] {
+        assert_eq!(tiny(mat, tube(0.0015)), 1, "{mat}: walled below catalogue");
     }
 }

@@ -380,17 +380,18 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
     Ok(())
 }
 
-/// Whether a part of this material and section exists a millimetre thin: any named material but
+/// Whether a part of this material and section exists a millimetre thin: any known material but
 /// the bulk ones (a part given none gets concrete), except a steel tube of 1 m or more walled below catalogue
 /// (a short one is a sleeve or bushing).
 fn comes_thin(material: &str, si: Option<&SectionInfo>, size: f64) -> bool {
     const BULK: [&str; 10] =
         ["concrete", "masonry", "brick", "stone", "gravel", "soil", "paving", "asphalt", "grass", "water"];
     let base = tags_of(material).0;
-    if base.is_empty() || crate::material_look::look_of(&base).is_some_and(|l| BULK.contains(&l.key)) {
+    let (look, mech) = (crate::material_look::look_of(&base), mech_defaults(&base));
+    if (look.is_none() && mech.is_none()) || look.is_some_and(|l| BULK.contains(&l.key)) {
         return false;
     }
-    let steel = mech_defaults(&base).is_some_and(|d| d.class == "steel");
+    let steel = mech.is_some_and(|d| d.class == "steel") || is_grade(&base);
     !(steel && size >= 1.0 && si.is_some_and(|s| s.shape == Shape::Hollow && s.thin < MIN_WALL))
 }
 
@@ -410,8 +411,12 @@ fn load_bearing(ifc: Option<&SolidIfc>, material: &str, si: &SectionInfo, tags: 
     rolled
         || tags.bend.is_some()
         || class.is_some_and(|c| frame.contains(&c))
-        // grades the material defaults do not name
-        || ["s275", "s420", "s460"].iter().any(|g| base.to_lowercase().contains(g))
+        || is_grade(&base)
+}
+
+/// Structural steel grades the material defaults do not name.
+fn is_grade(material: &str) -> bool {
+    ["s275", "s420", "s460"].iter().any(|g| material.to_lowercase().contains(g))
 }
 
 /// Plates with what they join, bolts with edge distance and pitch.
