@@ -1106,6 +1106,8 @@ pub struct Renderer {
     /// What the last frame drew: uniforms (camera, style, section box), size, chunk generation
     /// and uploads, selection generation.
     rest_key: Option<RestKey>,
+    /// Foliage time of the still frame being gathered.
+    still_wind: f32,
     /// Frames actually drawn (the resting ones skipped are not counted).
     redraws: u64,
     /// Sun shadow maps drawn.
@@ -1135,6 +1137,7 @@ struct ViewState {
     hiz: Option<crate::hiz::HizCapture>,
     last_cam: Option<(Mat4, Vec3)>,
     rest_key: Option<RestKey>,
+    still_wind: f32,
     motion: crate::perf::Motion,
     fx: Option<FrameFx>,
     /// The frame's bind groups hold this view's own shadow map.
@@ -1528,6 +1531,7 @@ impl Renderer {
             shadow_key: None,
             shadow_base: None,
             rest_key: None,
+            still_wind: 0.0,
             redraws: 0,
             shadow_draws: 0,
             work: Work::default(),
@@ -1570,6 +1574,7 @@ impl Renderer {
                     hiz: self.hiz.is_some().then(|| crate::hiz::HizCapture::new(device)),
                     last_cam: None,
                     rest_key: None,
+                    still_wind: 0.0,
                     motion: Default::default(),
                     fx: self.fx,
                     shadow_map: None,
@@ -1592,6 +1597,7 @@ impl Renderer {
             hiz: std::mem::replace(&mut self.hiz, next.hiz),
             last_cam: self.last_cam.take(),
             rest_key: self.rest_key.take(),
+            still_wind: self.still_wind,
             motion,
             fx: std::mem::replace(&mut self.fx, next.fx),
             shadow_map: std::mem::replace(&mut self.shadow_map, next.shadow_map),
@@ -1606,6 +1612,7 @@ impl Renderer {
         self.frame = next.frame;
         self.last_cam = next.last_cam;
         self.rest_key = next.rest_key;
+        self.still_wind = next.still_wind;
         self.bg_epoch = next.bg_epoch;
         self.view = slot;
         // the selection texture was re-created while this view was parked
@@ -2510,8 +2517,11 @@ impl Renderer {
         let live = fx.shadows_live && (!self.chunks.is_big() || self.chunks.settled());
         // the map stands for another plain sun or content: a change, not a sample
         let base_due = self.shadow && self.shadow_base != Some(shadow_base) && (live || self.shadow_key.is_none());
+        // the running foliage time is no change of the picture: it would restart the still at every frame
+        let mut timeless = u;
+        timeless.wind[1] = 0.0;
         let rest = (
-            bytemuck::bytes_of(&u).to_vec(),
+            bytemuck::bytes_of(&timeless).to_vec(),
             size,
             self.chunks.generation(),
             self.chunks.upload_epoch(),
@@ -2537,6 +2547,12 @@ impl Renderer {
         self.points_drawn = self.points.rev();
         let same = self.rest_key.as_ref() == Some(&rest) && !points_new && !oit_new;
         self.rest_key = Some(rest);
+        // every sample of a still shows the crowns where its first one had them
+        if same {
+            u.wind[1] = self.still_wind;
+        } else {
+            self.still_wind = u.wind[1];
+        }
         // a full idle frame is already on screen: the same passes over the whole model would give the same pixels
         // every view keeps its own frame, so a resting pane is never drawn again; on the
         // accumulation path the still frame gathers samples up to `accum_max` first

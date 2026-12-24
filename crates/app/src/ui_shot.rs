@@ -1276,6 +1276,17 @@ pub fn run(
                     r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 2);
                 }
                 let mut px = r.pass(&mut app, vec![], r.frames);
+                // a still realistic view gathers one sample per painted frame: paint until it has them all
+                for _ in 0..512 {
+                    let gathering = {
+                        let egui = r.rs.renderer.read();
+                        egui.callback_resources.get::<ddc_render::Renderer>().is_some_and(|x| x.accumulating())
+                    };
+                    if !gathering {
+                        break;
+                    }
+                    px = r.pass(&mut app, vec![], 2);
+                }
                 let mut size = r.size;
                 if canvas {
                     let at = crate::ai::session::view_rect().ok_or_else(|| err("shot canvas: no drawing area on screen"))?;

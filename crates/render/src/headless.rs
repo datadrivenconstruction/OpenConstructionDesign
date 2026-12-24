@@ -2195,6 +2195,26 @@ mod tests {
         assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
     }
 
+    /// The crowns' sway must not restart a still frame at every new one.
+    #[test]
+    fn swaying_crowns_do_not_keep_a_still_frame_at_one_sample() {
+        let (s, cam) = box_on_plate();
+        let mut v = match Views::new(&s, 1, (128, 64)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        if !v.r.hdr_available() {
+            return gpu_skipped("the adapter refuses HDR targets");
+        }
+        v.fx = Some(crate::graphics::FrameFx { wind: crate::graphics::WIND_SWAY, ..realistic_fx(8, false) });
+        v.r.accum_cap = None;
+        for _ in 0..crate::perf::LADDER + 8 {
+            v.frame(std::slice::from_ref(&cam));
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert_eq!(v.r.accumulated(), 8);
+    }
+
     /// The sun's map is drawn once per still frame: the samples move the sun within its disc
     /// for the shading only, so 8 samples cost one shadow pass, not eight.
     #[test]
