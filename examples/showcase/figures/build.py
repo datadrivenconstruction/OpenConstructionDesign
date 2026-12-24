@@ -4,7 +4,8 @@
 #   python build.py <path to ddc> [work folder]
 import json, os, shutil, subprocess, sys, tempfile
 sys.dont_write_bytecode = True
-import ddcf, person
+import numpy as np
+import ddcf, person, tree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -29,10 +30,17 @@ def studio(ddc, out, families, work):
 
 LIMIT = 195_000  # longest family text ddc takes in one call
 
+def pieces(parts, step=2400):
+    """Big meshes in pieces; an even count keeps the two triangles of a leaf together."""
+    for m, V, F in parts:
+        for i in range(0, len(F), step):
+            used, inv = np.unique(F[i:i + step], return_inverse=True)
+            yield m, V[used], inv.reshape(-1, 3)
+
 def split(family, name, parts, palette, folder):
     """As few families as the length limit allows; they share one insertion point."""
     groups = [[]]
-    for p in parts:
+    for p in pieces(parts):
         if groups[-1] and len(family(name, groups[-1] + [p], palette)) > LIMIT:
             groups.append([])
         groups[-1].append(p)
@@ -51,4 +59,7 @@ if __name__ == '__main__':
     fam = []
     for name, pal, x in (('Figure A', person.COLOUR, -0.55), ('Figure A model', person.MODEL, 0.55)):
         fam += [(t, [(x, 0, 0)]) for t in split(ddcf.family, name, parts, pal, HERE)]
+    for name, cards, x in (('Birch A', True, -3.2), ('Birch A leaves', False, 3.2)):
+        t = tree.Tree(3).parts(cards)
+        fam += [(f, [(x, 4.0, 0)]) for f in split(ddcf.family, name, t, tree.COLOUR, HERE)]
     studio(ddc, os.path.join(HERE, 'figures.ddc'), fam, work)

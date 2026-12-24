@@ -40,12 +40,14 @@ def family(name, parts, palette, category='entourage'):
         by.setdefault(m, []).append((V, F))
     s = [f'family {name}', f'category {category}', 'host floor']
     for i, m in enumerate(by):
-        s.append(f'param M{i} material type "{name} {m} #{palette[m]}"')
+        # the renderer takes a material that starts with "Foliage" as leaves (cards, soft light)
+        label = f'{m} {name}' if m.startswith('Foliage') else f'{name} {m}'
+        s.append(f'param M{i} material type "{label} #{palette[m]}"')
     s.append('type "Default"')
     for i, (m, chunks) in enumerate(by.items()):
         off = np.cumsum([0] + [len(c[0]) for c in chunks])
         V = np.concatenate([c[0] for c in chunks])
         F = np.concatenate([c[1] + off[k] for k, c in enumerate(chunks)])
-        s.append(f'mesh B{i} data({encode(*ordered(V, F))}) mat(M{i}) show(coarse, medium, fine, 3d, elev)')
+        s.append(f'mesh B{i} data({encode(*((V, F) if m.startswith('Foliage') else ordered(V, F)))}) mat(M{i}) show(coarse, medium, fine, 3d, elev)')
     s.append('symbol loop(-250mm,-200mm, 250mm,-200mm, 250mm,200mm, -250mm,200mm)')
     return '\n'.join(s) + '\n'

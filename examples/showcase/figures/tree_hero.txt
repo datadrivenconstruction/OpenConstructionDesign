@@ -1,0 +1,23 @@
+# post crop=0,0,0,0 width=1800
+size 2560x1440
+open ../examples/showcase/figures/figures.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky overcast
+cam -3.2,-17,1.7 -3.2,4,3.3
+render reset preset=final focal=70 vertical=on softness=3 ao_strength=1.2 haze_distance=0 ev=0.3
+frames 80
+shot tree_cards.png
+cam 3.2,-17,1.7 3.2,4,3.3
+render reset preset=final focal=70 vertical=on softness=3 ao_strength=1.2 haze_distance=0 ev=0.3
+frames 80
+shot tree_leaves.png
+cam -0.6,-7,1.6 0.6,1.5,1.7
+render reset preset=final focal=40 vertical=on softness=3 ao_strength=1.2 haze_distance=0 ev=0.3
+frames 80
+shot together.png
