@@ -10,10 +10,10 @@ frames 8
 run view.gfx_quality
 cam 1.75,-1.90,2.13 0.14,-0.06,1.89
 sky off
-render reset preset=final sun=135/42 softness=1.2 sun_strength=1.5 sky_strength=0.7 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.35 focal=75 dof=2.5/4
+render reset preset=final sun=128/55 softness=1.6 sun_strength=1.7 sky_strength=1.0 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.35 focal=75 dof=2.5/4
 shot baseq.png
 run view.gfx_lite
-cam 6.0,-7.6,6.3 0,0,1.40
+cam 6.4,-8.1,6.3 0,0,1.17
 sky off
-render reset preset=final sun=135/42 softness=1.2 sun_strength=1.5 sky_strength=0.7 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.8 focal=70 dof=10.8/2.8
+render reset preset=final sun=128/55 softness=1.6 sun_strength=1.7 sky_strength=1.0 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.8 focal=70 dof=10.8/2.8
 shot base.png

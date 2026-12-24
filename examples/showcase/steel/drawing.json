@@ -3,7 +3,7 @@
 "tool": "set_view_props",
 "args": {
 "view": "level:1",
-"scale": 5,
+"scale": 8,
 "detail": "fine",
 "cut": 2.0,
 "title": "scale"
@@ -15,7 +15,7 @@
 "mode": "linear",
 "refs": [
 [
--1.05,
+-0.6,
 0.28
 ],
 [
@@ -23,13 +23,13 @@
 0.28
 ],
 [
-1.05,
+0.6,
 0.28
 ]
 ],
 "at": [
 0,
-0.1
+0.0
 ],
 "title": "chord"
 }
@@ -54,7 +54,7 @@
 ],
 "at": [
 0,
-0.19
+0.15
 ],
 "title": "first bolts"
 }
@@ -87,7 +87,7 @@
 ],
 "at": [
 0,
-1.06
+1.14
 ],
 "title": "bolts across"
 }
@@ -111,7 +111,7 @@
 ]
 ],
 "at": [
--0.92,
+-0.72,
 0.36
 ],
 "title": "chord depth"
@@ -136,7 +136,7 @@
 ]
 ],
 "at": [
-0.62,
+0.56,
 0.36
 ],
 "title": "post bolts"
@@ -147,16 +147,16 @@
 "args": {
 "kind": "leader",
 "at": [
--0.95,
-0.86
+-0.55,
+0.96
 ],
 "to": [
 -0.372,
 0.589
 ],
-"text": "B1  2x4 M20 bolts\nwith washer and nut",
+"text": "B1  2x4 M20",
 "align": "right",
-"title": "B1  2x4 M20 bolts\nwith washer "
+"title": "B1  2x4 M20"
 }
 },
 {
@@ -164,16 +164,16 @@
 "args": {
 "kind": "leader",
 "at": [
-0.4,
-0.88
+0.2,
+1.02
 ],
 "to": [
 -0.04,
 0.675
 ],
-"text": "B2  4 M20 bolts",
+"text": "B2  4 M20",
 "align": "left",
-"title": "B2  4 M20 bolts"
+"title": "B2  4 M20"
 }
 },
 {
@@ -181,16 +181,16 @@
 "args": {
 "kind": "leader",
 "at": [
-0.12,
+0.55,
 0.92
 ],
 "to": [
 0.16,
 0.63
 ],
-"text": "P1  gusset PL 12",
+"text": "P1  PL 12",
 "align": "left",
-"title": "P1  gusset PL 12"
+"title": "P1  PL 12"
 }
 },
 {
@@ -198,16 +198,16 @@
 "args": {
 "kind": "leader",
 "at": [
-0.98,
-0.66
+0.6,
+0.58
 ],
 "to": [
-0.496,
-0.732
+0.448,
+0.696
 ],
-"text": "D1  CHS 114.3x5\nslotted end, spade PL 12",
+"text": "D1  CHS 114.3x5",
 "align": "left",
-"title": "D1  CHS 114.3x5\nslotted end, s"
+"title": "D1  CHS 114.3x5"
 }
 },
 {
@@ -215,12 +215,12 @@
 "args": {
 "kind": "leader",
 "at": [
--0.45,
-1.08
+-0.18,
+1.02
 ],
 "to": [
 0,
-0.94
+0.88
 ],
 "text": "V1  CHS 88.9x4",
 "align": "right",
@@ -232,11 +232,11 @@
 "args": {
 "kind": "leader",
 "at": [
-0.35,
-0.12
+0.34,
+0.08
 ],
 "to": [
-0.55,
+0.46,
 0.36
 ],
 "text": "BC  SHS 160x8",
@@ -249,8 +249,8 @@
 "args": {
 "kind": "leader",
 "at": [
--0.55,
-0.12
+-0.34,
+0.08
 ],
 "to": [
 -0.2,
@@ -266,10 +266,10 @@
 "args": {
 "kind": "text",
 "at": [
--1.05,
--0.02
+-0.66,
+-0.14
 ],
-"text": "TRUSS NODE, BOTTOM CHORD   1:5   dimensions in mm\ngeometry study, not a structural design",
+"text": "TRUSS NODE, BOTTOM CHORD   1:8   dimensions in mm\ngeometry study, not a structural design",
 "title": "title"
 }
 },
@@ -279,7 +279,7 @@
 "views": [
 "level:1"
 ],
-"scale": 5,
+"scale": 8,
 "paper": "A2",
 "name": "Truss node",
 "hide": [

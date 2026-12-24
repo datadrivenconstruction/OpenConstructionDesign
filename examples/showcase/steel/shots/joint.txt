@@ -8,7 +8,7 @@ run view.style_realistic
 run ui.clean_screen
 frames 8
 run view.gfx_quality
-cam 1.55,1.75,1.95 -0.05,0,1.04
+cam 1.80,0.68,1.22 0.02,0,0.945
 sky off
-render reset preset=final sun=68/38 softness=1.2 sun_strength=1.6 sky_strength=0.7 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.35 focal=70 dof=2.6/3.5
+render reset preset=final sun=72/58 softness=1.2 sun_strength=2.0 sky_strength=1.1 contrast=1.1 vignette=0.5 auto=on ao_strength=0.9 ao_radius=0.35 focal=85 dof=1.9/5.6
 shot joint.png

@@ -14,22 +14,28 @@ local zb      = param("bottom_chord", "10 m", {min = "7 m", max = "14 m"})
 local depth   = param("eaves_depth", "2 m", {min = "1.2 m", max = "3.5 m"})
 local slope   = param("roof_slope", 0.06, {min = 0.02, max = 0.2})
 local panels  = param("panels", 12, {min = 6, max = 16})
+local glazing = param("gable_glazed", 0.35, {min = 0, max = 1}) -- gable being glazed from the left
 local roofed  = param("roof_from", 3, {min = 0, max = 14})   -- bays left open, under construction
 local detail  = param("full_frames", 3, {min = 0, max = 6}) -- frames with every washer and weld
 
 -- "coating" picks the plain paint look; the close-up studies wear a lighter primer so that edges read
-local function coat(rgb) return "steel coating " .. rgb end
+local close = scene == 2 or scene == 3 or scene == 5
+local function coat(rgb) return (close and "enamel " or "steel coating ") .. rgb end
+material{name = "enamel", roughness = 0.45, metallic = 0.15}
+material{name = "zn", roughness = 0.42, metallic = 0.6}
+material{name = "cem", roughness = 0.95, metallic = 0}
+material{name = "glass", opacity = 0.02, roughness = 0.02, metallic = 0}
 material{name = "steel coating", roughness = 0.42, metallic = 0.2}
 material{name = "zinc coating", roughness = 0.5, metallic = 0.45}
-local function zinc(rgb) return "zinc coating " .. rgb end
+local function zinc(rgb) return (close and "zn " or "zinc coating ") .. rgb end
 local PAINT, GALV = coat(scene == 1 and "#46505a" or (scene == 2 or scene == 5) and "#5d7285" or "#98a6b4"), zinc((scene == 2 or scene == 5) and "#9aa1a7" or (scene == 3 and "#a3aab0" or "#c2c7cb"))
 local WASH = zinc((scene == 2 or scene == 5) and "#80878e" or "#90969c")
 local WELD, CRANE = coat(scene == 1 and "#505963" or (scene == 3 and "#7f8c99" or "#54687a")), coat("#c9992c")
 local SKIN, CORE = "aluminium #d8d9d5", "insulation #c9b98a"
 -- "coating" again: the concrete textures of 2.1.0 are too coarse for a close view
 material{name = "concrete coating", roughness = 0.9, metallic = 0}
-local CONC, GROUT = "concrete coating #a9a69f", "grout coating #d4d1c8"
-local GLASS, GASKET, BAR = "glass #a9c2cf", "rubber #222326", coat("#6d5f58")
+local CONC, GROUT = close and "cem #aaa79f" or "concrete coating #a9a69f", close and "cem #d6d2c6" or "grout coating #d4d1c8"
+local GLASS, GASKET, BAR = "glass #b9d0da", "rubber #222326", coat("#6d5f58")
 
 local V = vec3
 local X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
@@ -141,16 +147,20 @@ local function repeated(name, n, step, fn)
 end
 
 -- fillet weld: triangle of leg s along a-b, legs towards u and v
-local close = scene == 2 or scene == 3 or scene == 5
 local function weld(a, b, u, v, s)
   s = math.max(s, 0.008) * (scene == 3 and 1.3 or 1)
   local len = (b - a):length()
   if close and len > 0.03 then -- laid bead: rippled, run out at both ends, mostly buried in the parts
     local c = a + (u + v) * (s * 0.16)
-    local n, R = math.floor(len / 0.0045), math.max(s * 0.56, 0.0054)
-    local p = {{0, 0}, {R * 0.55, 0}}
-    for i = 1, n - 1 do p[#p + 1] = {R * (0.92 + 0.12 * ((i * 7 + i // 3) % 5) / 4), len * i / n} end
-    p[#p + 1] = {R * 0.55, len}; p[#p + 1] = {0, len}
+    local R = math.max(s * 0.56, 0.0056)
+    local function rnd(i) local v = sin(i * 12.9898 + len * 78.233) * 43758.5453; return v - math.floor(v) end
+    local p, z, i = {{0, 0}, {R * 0.5, 0}}, 0.002, 0
+    while z < len - 0.008 do
+      local step, r = 0.003 + 0.005 * rnd(i), R * (0.92 + 0.22 * rnd(i + 0.5))
+      p[#p + 1] = {math.max(r * 0.84, 0.0051), z}; p[#p + 1] = {r, z + step * 0.55}; p[#p + 1] = {r * 0.97, z + step * 0.85}
+      z, i = z + step, i + 1
+    end
+    p[#p + 1] = {R * 0.5, len}; p[#p + 1] = {0, len}
     return emit("weld", revolve_axis(p, c, c + (b - a)), WELD)
   end
   if false then
@@ -191,14 +201,26 @@ local function hex(name, c, n, af, h, turn, mat)
 end
 local function wash_t(d) return math.max(0.0052, d * 0.15) end
 local function washer(c, n, d)
+  if close then
+    local x, y = frame(n)
+    local p = {}
+    for i = 1, 48 do local a = i * pi / 24; p[i] = c + x * (d * 0.93 * cos(a)) + y * (d * 0.93 * sin(a)) end
+    return prism("washer", p, n * wash_t(d), WASH)
+  end
   emit("washer", extrude(profile.ring(d * 0.93, d * 0.5), c, c + n * wash_t(d)), WASH)
 end
 local function thread(c, n, d, len, coarse) -- V thread rings from c along n
   local p, pitch = {{0, 0}, {d / 2, 0}}, d * (coarse or 0.125)
   local k = math.floor(len / pitch)
   for i = 0, k - 1 do
-    p[#p + 1] = {d * (coarse and 0.39 or 0.43), (i + 0.5) * pitch}
-    p[#p + 1] = {d / 2, (i + 1) * pitch}
+    if coarse then -- flat crest and root with steep flanks: each turn shades as its own band
+      for _, v in ipairs{{0.34, 0.05}, {0.34, 0.40}, {0.5, 0.50}, {0.5, 0.90}, {0.34, 1}} do
+        p[#p + 1] = {d * v[1], (i + v[2]) * pitch}
+      end
+    else
+      p[#p + 1] = {d * 0.43, (i + 0.5) * pitch}
+      p[#p + 1] = {d / 2, (i + 1) * pitch}
+    end
   end
   p[#p + 1] = {d * 0.38, k * pitch + pitch * 0.6}
   p[#p + 1] = {0, k * pitch + pitch * 0.6}
@@ -217,7 +239,7 @@ local function bolt_forms(at, n, grip, d, lod, turn)
   emit("shank", extrude(profile.circle(d / 2), at - n * t, at + n * (grip + t)), GALV)
   washer(at + n * grip, n, d)
   hex("nut", at + n * (grip + t), n, af, d * 0.8, (turn or 0) + 0.35, GALV)
-  thread(at + n * (grip + t + d * 0.8), n, d, d * ((scene == 2 or scene == 5) and 0.8 or 0.45), (scene == 2 or scene == 5) and 0.18)
+  thread(at + n * (grip + t + d * 0.8), n, d, d * ((scene == 2 or scene == 5) and 1.25 or 0.45), (scene == 2 or scene == 5) and 0.25)
 end
 
 local bolts = {} -- forms of one bolt per size and direction, moved into each hole
@@ -527,8 +549,12 @@ local function footing(c, cut)
   end
   block("grout 50", 0.430, 0.300, 0.0, 0.050, GROUT)
   block("pedestal", 0.550, 0.450, -1.10, 0.0, CONC)
-  block("foundation pad", 1.20, 1.05, -1.80, -1.10, CONC)
+  block("foundation pad", 1.20, 1.05, -1.728, -1.10, CONC)
+  local keep = cut
+  cut = false
+  block("foundation bed", 1.20, 1.05, -1.80, -1.728, CONC)
   block("blinding", 1.30, 1.15, -1.88, -1.80, GROUT)
+  cut = keep
   -- round bar through points with bend radius rb
   local function rebar(name, pts, d, closed)
     local rb, path = 3 * d, {}
@@ -571,12 +597,12 @@ local function footing(c, cut)
   for i = 0, 14 do
     local x = -1.10 + i * 0.16 -- clear of the starter bars
     rebar("bottom bar d16", {q(x, -0.98, -1.55), q(x, -0.98, -1.732), q(x, 0.98, -1.732), q(x, 0.98, -1.55)}, 0.016)
-    rebar("top bar d12", {q(x, -0.98, -1.17), q(x, 0.98, -1.17)}, 0.012)
+    rebar("top bar d12", {q(x, (cut and x > 0) and -0.05 or -0.98, -1.17), q(x, 0.98, -1.17)}, 0.012)
   end
   for i = 0, 12 do
     local y = -0.96 + i * 0.16
     rebar("bottom bar d16", {q(-1.13, y, -1.54), q(-1.13, y, -1.716), q(1.13, y, -1.716), q(1.13, y, -1.54)}, 0.016)
-    rebar("top bar d12", {q(-1.13, y, -1.155), q(1.13, y, -1.155)}, 0.012)
+    rebar("top bar d12", {q(-1.13, y, -1.155), q((cut and y < 0) and 0.05 or 1.13, y, -1.155)}, 0.012)
   end
 end
 
@@ -836,7 +862,9 @@ local function gable()
         local zr = zs[j + 1] and zs[j + 1] or htop(x1)
         local function q(x, z) return V(x, y + 0.055, z) end
         local xa, xb = x0 + 0.035, x1 - 0.035
-        prism("glazing unit", {q(xa, za + 0.045), q(xb, za + 0.045), q(xb, zr - 0.045), q(xa, zl - 0.045)}, Y * 0.028, GLASS)
+        if i < glazing * n or j == #zs then
+          prism("glazing unit", {q(xa, za + 0.045), q(xb, za + 0.045), q(xb, zr - 0.045), q(xa, zl - 0.045)}, Y * 0.028, GLASS)
+        end
         bar("transom", TRANSOM, V(x0 + 0.035, y - 0.02, za), V(x1 - 0.035, y - 0.02, za), Y, Z, PAINT)
         bar("gasket", SEAL, V(xa, y + 0.055, za + 0.029), V(xb, y + 0.055, za + 0.029), Y, Z, GASKET)
       end
@@ -951,15 +979,15 @@ local function yard()
     local y0 = length + 0.42
     box("yard paving", -34, y0, -0.20, 34, y0 + 40, -0.02, "concrete paving #b9b5ac")
     local y = y0 + 16
-    box("neighbour wall", -30, y, -0.02, 30, y + 0.3, 7.4, "render #d6d1c6")
+    box("neighbour wall", -30, y, -0.02, 30, y + 0.3, 7.4, "render #a8988a")
     box("neighbour coping", -30.05, y - 0.05, 7.4, 30.05, y + 0.35, 7.55, coat("#70767c"))
     for x = -27, 27, 4.5 do
-      box("neighbour pier", x - 0.2, y - 0.12, -0.02, x + 0.2, y, 7.4, "render #c9c3b6")
-      box("neighbour window", x + 1.2, y - 0.04, 4.6, x + 3.3, y, 5.8, coat("#56646f"))
+      box("neighbour pier", x - 0.2, y - 0.12, -0.02, x + 0.2, y, 7.4, "render #7f746a")
+      box("neighbour window", x + 1.2, y - 0.04, 4.6, x + 3.3, y, 5.8, coat("#27333d"))
     end
-    box("neighbour gate", -2.6, y - 0.05, -0.02, 2.6, y, 4.2, coat("#8a9096"))
+    box("neighbour gate", -2.6, y - 0.05, -0.02, 2.6, y, 4.2, coat("#454c53"))
     for x = -20, 18, 0.8 do
-      if x < -4 or x > 4 then box("clipped hedge", x, y - 2.2, -0.02, x + 0.8, y - 1.5, 0.95, "hedge #5c7247") end
+      if x < -4 or x > 4 then box("clipped hedge", x, y - 2.2, -0.02, x + 0.8, y - 1.5, 0.95, "hedge #3f5c33") end
     end
   end)
 end
@@ -1012,6 +1040,63 @@ local function bracing()
       for k = 0, bays - 1 do
         emit("bottom chord tie CHS 88.9x4", extrude(profile.chs(0.0889, 0.004), V(i * px2, k * bay + 0.08, zb - 0.02),
           V(i * px2, (k + 1) * bay - 0.08, zb - 0.02)), PAINT)
+      end
+    end
+  end)
+end
+
+local function fittings()
+  group("racking", function()
+    local x0, x1 = wall_x - 4.6, wall_x - 3.5
+    local up, beamc, box_ = coat("#2b4a6f"), coat("#c4621f"), {"timber #a98154", "cardboard carton #b59a72", "enamel #5d6b63"}
+    local function box(n, ax, ay, az, bx, by, bz, mat)
+      prism(n, {V(ax, ay, az), V(bx, ay, az), V(bx, by, az), V(ax, by, az)}, Z * (bz - az), mat)
+    end
+    local made = {}
+    local function rackbay(k)
+      local y = 0
+      for _, x in ipairs{x0, x1} do
+        box("rack upright", x - 0.04, y - 0.05, 0, x + 0.04, y + 0.05, 4.6, up)
+      end
+      for j = 0, 3 do box("rack tie", x0 + 0.04, y - 0.02, 0.3 + j * 1.3, x1 - 0.04, y + 0.02, 0.36 + j * 1.3, up) end
+      if k < 9 then
+        for j = 1, 3 do
+          local z = j * 1.35
+          for _, x in ipairs{x0, x1} do box("rack beam", x - 0.03, y + 0.05, z, x + 0.03, y + 2.75, z + 0.10, beamc) end
+        end
+        for j = 0, 3 do
+          local z = j == 0 and 0 or j * 1.35 + 0.10
+          for i = 0, 1 do
+            if (k * 7 + j * 3 + i) % 5 ~= 0 then
+              local a = y + 0.18 + i * 1.3
+              box("pallet deck", x0 - 0.05, a, z + 0.10, x1 + 0.05, a + 1.1, z + 0.144, "timber #b48d5e")
+              for _, o in ipairs{0, 0.5, 1.0} do box("pallet block", x0 - 0.05, a + o, z, x1 + 0.05, a + o + 0.1, z + 0.10, "timber #a07a4c") end
+              local hh = 0.55 + 0.15 * ((k + i + j) % 4)
+              box("load", x0, a + 0.05, z + 0.144, x1, a + 1.05, z + 0.144 + hh, box_[(k + i * 2 + j) % 3 + 1])
+            end
+          end
+        end
+      end
+    end
+    for k = 0, 9 do
+      local v = k == 9 and 9 or k % 3
+      made[v] = made[v] or collect(function() rackbay(v) end)
+      place(define_component("rack bay " .. (k + 1), made[v]), V(0, 12 + k * 2.8, 0))
+    end
+  end)
+  group("cable trays", function()
+    for _, side in ipairs{-1, 1} do
+      local x = side * (span / 2 - 0.245)
+      local z = 2.55
+      for _, o in ipairs{0.02, 0.32} do
+        local a = x - side * o
+        emit("tray rail", extrude(profile.rect(0.012, 0.07), V(a - side * 0.006, 0, z), V(a - side * 0.006, length, z)), GALV)
+      end
+      parts("tray rung", pattern_linear(extrude(profile.rect(0.03, 0.012), V(x - side * 0.038, 0.2, z - 0.02),
+        V(x - side * 0.314, 0.2, z - 0.02)), math.floor(length / 0.4), V(0, 0.4, 0)), GALV)
+      for i = 0, 3 do
+        local a = x - side * (0.08 + i * 0.055)
+        emit("cable", extrude(profile.circle(0.018), V(a, 0.1, z + 0.004), V(a, length - 0.1, z + 0.004)), GASKET)
       end
     end
   end)
@@ -1081,6 +1166,7 @@ end
 
 -- beam to column flange: end plate, eight M20, welds, stiffeners in the column; xa = flange face
 local function beamjoint(xa, xe, y, z, lod)
+  local weldz = lod == 2 and {-0.2, -0.1865, 0.1865, 0.2} or {-0.193, 0.193}
   bar("mezzanine beam IPE 400", IPE400, V(xa + 0.020, y, z), V(xe, y, z), Y, Z, PAINT)
   local function q(sy, sz) return V(xa + 0.010, y + sy * 0.10, z + sz) end
   plate_("end plate", {q(-1, -0.28), q(1, -0.28), q(1, 0.24), q(-1, 0.24)}, X, 0.020, PAINT)
@@ -1090,8 +1176,12 @@ local function beamjoint(xa, xe, y, z, lod)
     end
   end
   for _, s in ipairs{-1, 1} do
+    for _, wz in ipairs(weldz) do
+      local dir = Z * ((wz == -0.2 or wz == 0.1865) and -1 or 1)
+      if lod < 2 then dir = Z * (wz > 0 and 1 or -1) end
+      weld(V(xa + 0.020, y + s * 0.0045, z + wz), V(xa + 0.020, y + s * 0.089, z + wz), X, dir, lod == 2 and 0.010 or 0.007)
+    end
     for _, sf in ipairs{-0.193, 0.193} do
-      weld(V(xa + 0.020, y + s * 0.004, z + sf), V(xa + 0.020, y + s * 0.085, z + sf), X, Z * (sf > 0 and 1 or -1), 0.007)
       if lod == 2 then
             for _, w in ipairs{-1, 1} do
               weld(V(xa - 0.023, y + s * 0.033, z + sf + w * 0.0075), V(xa - 0.023, y + s * 0.145, z + sf + w * 0.0075), X * -1, Z * w, 0.006)
@@ -1140,14 +1230,15 @@ end
 -- one bottom chord node of the truss: chord stub, gusset, the three web members
 local function node_parts()
     local wp = V(0, 0, 0.36)
-    bar("bottom chord SHS 160x8", BOT, wp - X * 1.05, wp + X * 1.05, Y, Z, PAINT)
+    local half = scene == 4 and 0.60 or 1.05
+    bar("bottom chord SHS 160x8", BOT, wp - X * half, wp + X * half, Y, Z, PAINT)
     local dirs = {{unit(V(-0.80, 0, 0.60)), S_DIAG, 0.1143, 0.005}, {Z, S_POST, 0.0889, 0.004},
                   {unit(V(0.80, 0, 0.60)), S_DIAG, 0.1143, 0.005}}
     local webs = {}
     for _, m in ipairs(dirs) do
       local d = m[1]
             local pa = webend(wp, d, m[3], m[4], m[2], 2, false)
-      local far = wp + d * 1.15 + Y * 0.012
+      local far = wp + d * (scene == 4 and 0.66 or 1.15) + Y * 0.012
       emit("web member", extrude(scene == 2 and pipe(m[3] / 2, m[4]) or profile.chs(m[3], m[4]), pa, far), PAINT)
       webs[#webs + 1] = {d, m[2]}
     end
@@ -1156,7 +1247,7 @@ end
 
 -- ------------------------------------------------------------------ scenes
 if scene == 1 then
-  frames(); crane(); purlins(); mezzanine(); site_stock(); roof(); sidewalls(); gable(); bracing(); floor_(); yard(); workshop(); lights()
+  frames(); crane(); purlins(); mezzanine(); site_stock(); roof(); sidewalls(); gable(); bracing(); floor_(); yard(); workshop(); lights(); fittings()
 elseif scene == 4 then
   -- the same node laid flat for the workshop drawing: its plane becomes the plan
   local flat = translate(V(0, 0, 0.5)) * rot_x(deg(-90))
@@ -1165,7 +1256,7 @@ elseif scene == 5 then
   -- beam to column end plate joint, stubs standing in the studio
   group("beam to column joint", function()
     bar("column HEA 500", HEA500, V(-0.245, 0, 0), V(-0.245, 0, 1.75), Y, X, PAINT)
-    beamjoint(0, 0.85, 0, 1.05, 2)
+    beamjoint(0, 0.11, 0, 1.05, 2)
     local ground = coat("#5b5f65")
     prism("studio floor", {V(-7, -6, -0.1), V(7, -6, -0.1), V(7, 6, -0.1), V(-7, 6, -0.1)}, Z * 0.1, ground)
     prism("backdrop", {V(-7, -6, 0), V(7, -6, 0), V(7, -5.9, 0), V(-7, -5.9, 0)}, Z * 5, ground)
