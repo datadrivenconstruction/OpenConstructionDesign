@@ -4,7 +4,7 @@
 
   python tools/ci_timing.py <job log>... [--out tools/ci_timing.json] [--source TEXT]
 
-Each log is the raw log of one `test ddc-app k/n` job of the gate (`gh api repos/<repo>/actions/jobs/<id>/logs`).
+Each log is the raw log of one `test ddc-app k/n` or `test ddc-render k/n` job of the gate (`gh api repos/<repo>/actions/jobs/<id>/logs`).
 A unit is timed from the line `Running <kind> <name>` of its binary to its `test result:` line;
 units are keyed as ci_shard.units names them, a lib unit by its first filter. Units of several
 logs are added. Refresh the file from the shard logs of a green gate when the shards drift apart.
@@ -43,7 +43,7 @@ def parse(text):
             last = cur["at"]
             continue
         m = re.search(r" test (\S+) \.\.\. (ok|FAILED)$", line)
-        if m and cur and crate in ci_shard.WEIGHTS and last and stamp(line):
+        if m and cur and (crate in ci_shard.WEIGHTS or crate in ci_shard.CUT) and last and stamp(line):
             # tests run in parallel: the time since the previous result line is charged to this test
             tests = out.setdefault(crate + TESTS, {})
             tests[m.group(1)] = tests.get(m.group(1), 0) + (stamp(line) - last).total_seconds()
@@ -53,11 +53,11 @@ def parse(text):
             cur["args"] = line.split(".exe ", 1)[1].split()
             continue
         m = re.search(r"test result: \w+\. (\d+) passed.*finished in", line)
-        if m and cur and crate in ci_shard.WEIGHTS and cur["at"] and stamp(line):
+        if m and cur and (crate in ci_shard.WEIGHTS or crate in ci_shard.CUT) and cur["at"] and stamp(line):
             args = cur["args"] or [""]
             # a split part starts with a sub-filter of its group (`ai::x::` of `ai::`): longest prefix wins
             hits = [(len(g[0]), k) for k, g in ci_shard.LIB_GROUPS.get(crate, {}).items() if args[0].startswith(g[0])]
-            key = {"lib": max(hits)[1] if hits else "lib:rest", "bin": "bin:" + cur["name"]}.get(cur["kind"], cur["name"])
+            key = {"lib": "lib" if crate in ci_shard.CUT else max(hits)[1] if hits else "lib:rest", "bin": "bin:" + cur["name"]}.get(cur["kind"], cur["name"])
             u = out.setdefault(crate, {}).setdefault(key, {"s": 0, "tests": 0})
             u["s"] += round((stamp(line) - cur["at"]).total_seconds())
             u["tests"] += int(m.group(1))
