@@ -58,7 +58,7 @@ Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assista
 ### 2. Your own agent, over MCP
 
 Any client that speaks MCP over HTTP can connect. It gets the same catalog as the built-in
-assistant: 220 tools in version 2.1.0, 89 that read the model and 131 that change it.
+assistant: 221 tools in version 2.1.1, 89 that read the model and 132 that change it.
 
 **With the editor open.** Turn on **MCP server** in the AI settings, copy the setup it shows and
 paste it into your client:
@@ -74,6 +74,9 @@ paste it into your client:
 ```sh
 ddc tool serve --project house.ddc --out house2.ddc --port 47622 --token-file token.txt
 ```
+
+`ddc mcp check` tests the connection to the editor and says what to do next. A client that starts a
+program instead of opening an address gets the command `ddc mcp stdio`.
 
 With the editor open, the work arrives as a draft for **Apply**. Without a window it is saved to
 `--out`, and your input file is not touched. The server listens on `127.0.0.1` only.
@@ -132,13 +135,32 @@ $ ddc check portal.ddc
 0 errors, 0 warnings, 0 notes in portal.ddc
 ```
 
+**A recorded run.** The same agent on the same office, this time with files and the `ddc` command only:
+
 <table>
-<tr><td width="118" valign="top"><b>You type</b></td><td>Your request, to any agent with a shell.</td></tr>
-<tr><td width="118" valign="top"><b>The agent does</b></td><td>Writes the script, runs it, reads what the audit and the check report, repairs, runs again.</td></tr>
-<tr><td width="118" valign="top"><b>You get</b></td><td>A <code>.ddc</code> model to open in the editor, and a script you can keep, change and run again.</td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td><i>Add a steel entrance canopy by the entrance door: columns on base plates with bolts, beams, purlins and a roof deck with a slight fall. Anchors reach at least 150 mm into the footings and 80 mm into the wall.</i></td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>Writes <code>canopy.lua</code>, runs it, reads what <code>ddc check</code> reports and repairs, in 4 rounds. Then it cuts the anchor holes with <code>ddc tool</code>.</td></tr>
+<tr><td width="118" valign="top"><b>Time</b></td><td><b>650 s</b>, from starting the agent to its last word. The request came with a short hint sheet on the Lua functions.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>The canopy in the <code>.ddc</code> model, and a script you can keep, change and run again.</td></tr>
 </table>
 
-<!-- RUN script: waiting for the recorded run (request, rounds, seconds, picture) -->
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/script-dark.webp"><img src="docs/images/readme/agents/script.webp" alt="The run on one card: the shortened request, the script and commands the agent ran, the time, and the steel canopy with a close view of a column base" width="100%"></picture></p>
+
+<details>
+<summary><b>The full request</b></summary>
+<br>
+
+> office.ddc in this folder is a 4-level office building, footprint about 18 x 12 m, ground level at z=0. You have no MCP server, only the command line tool ./ddc (run ./ddc --help, ./ddc run --help, ./ddc info office.ddc) and files.
+>
+> Task: add a steel entrance canopy on the facade that has the entrance door: columns on base plates with bolts, beams fixed to the columns, purlins and a roof deck with a slight fall, clear of the door swing. Write it as a Lua script canopy.lua, run it on the project with ./ddc run office.ddc canopy.lua --out office_canopy.ddc, verify with ./ddc check office_canopy.ddc and fix until your new parts cause no errors.
+>
+> Lua notes (units metres): part("name", form, "steel #5a626a"); extrude(profile, vec3(x,y,z), vec3(x,y,z)); extrude({{x,y},..}, vec3(0,0,z0), vec3(0,0,z1)) extrudes a plan outline; profile.shs(b,t), profile.rect(w,h), profile.named("IPE 160"); member{from=,to=,profile="HEA 120",role="column"}; plate{outline={{x,y,z},..},thickness=0.015,material="S355"}; bolt{at=vec3,dir=vec3(0,0,1),grip=0.015,diameter=0.016}. Bodies must touch (no floating parts, no gaps under 1 mm).
+>
+> The fixings must be real: every anchor passes through its base plate and reaches at least 150 mm into the footing concrete, and every wall fixing reaches at least 80 mm into the wall (cut holes so that nothing overlaps). Verify these depths from your geometry and state them. For any warning your parts cause in check, fix it or say why it is expected.
+>
+> Finish with 5 lines: what you built, how many script rounds, the check result.
+
+</details>
 
 <details>
 <summary><b>Single tools from the command line, and Python</b></summary>
@@ -215,7 +237,9 @@ AI models each got the same three prompts in an empty project. The first one beg
 > Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
 > 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns…
 
-<p align="center"><img src="docs/images/readme/story/eiffel-orbit.webp" alt="Clip from the film: an orbit around the steel Eiffel Tower model built by one of the AI models, then a close view of a base shoe" width="100%"></p>
+<p align="center"><img src="docs/images/readme/story/eiffel-levels.webp" alt="One of the finished towers after three prompts: the 3D model from the front, and beside it the east elevation from its own drawing sheet with the levels from 0 to 330 m" width="100%"></p>
+
+One of the finished towers after the third prompt, and the elevation from its own drawing sheet.
 
 <details>
 <summary><b>The full first prompt</b></summary>
@@ -233,10 +257,6 @@ AI models each got the same three prompts in an empty project. The first one beg
 > the changes and the element counts.
 
 </details>
-
-In the same film an AI model makes a set of nine drawing sheets for a house.
-
-<p align="center"><img src="docs/images/readme/story/sheet-ai.webp" alt="Frame from the film: part of a drawing sheet with dimensions and room areas, one of nine sheets made by an AI model" width="100%"></p>
 
 ## Draw by hand
 
