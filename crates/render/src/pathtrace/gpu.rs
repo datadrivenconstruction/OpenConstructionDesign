@@ -422,10 +422,16 @@ mod tests {
             y(*a).total_cmp(&y(*b))
         }).unwrap();
         let outside = cam.clone();
-        for (view, cut, night) in [("whole", false, false), ("cut", true, false), ("inside", false, false), ("night", false, true)] {
-            let cam = if view == "inside" { inside.clone() } else { outside.clone() };
+        for (view, cut, night) in [("whole", false, false), ("cut", true, false), ("inside", false, false), ("night", false, true), ("low", false, false), ("far", false, false)] {
+            let cam = match view {
+                "inside" => inside.clone(),
+                "low" => crate::OrbitCamera { pitch: 0.1, ..outside.clone() },
+                "far" => crate::OrbitCamera { pitch: 0.2, distance: 60.0, ..outside.clone() },
+                _ => outside.clone(),
+            };
             let sun = night.then_some(crate::sun::SunAt { latitude: 48.0, day: 172, hour: 0.5 });
-            let meshes = crate::pathtrace::tests::house(cut.then_some((boxed[5], crate::style::cap_tag(fill))));
+            let mut meshes = crate::pathtrace::tests::house(cut.then_some((boxed[5], crate::style::cap_tag(fill))));
+            meshes.remove(0); // the house's own ground: the ground of the view is under test
             let scene = crate::Scene::new(meshes);
             let clip = cut.then_some(boxed);
             let look = Look { clip, sun, ..Look::default() };
@@ -433,7 +439,7 @@ mod tests {
             let u = crate::FrameUniforms::new(&cam, w as f32 / h as f32, None)
                 .with_clip(clip.map(|b| crate::Aabb { min: Vec3::new(b[0], b[1], b[2]), max: Vec3::new(b[3], b[4], b[5]) }));
             let u = match sun { Some(at) => u.with_sun(at), None => u };
-            let sc = PtScene::build_cut(&scene, Some(Cut::of(&u))).unwrap();
+            let sc = PtScene::build_cut(&scene, Some(Cut::of(&u).with_ground(&scene, &u))).unwrap();
             let l = Vec3::new(u.light_dir[0], u.light_dir[1], u.light_dir[2]);
             let mut sky = crate::pathtrace::Sky::clear(if night { Vec3::Z } else { -l });
             if night {
