@@ -239,9 +239,12 @@ fn split(el: &NewEl) -> (Vec<Field>, Option<Ref>, NewEl) {
     let text = |n: &str, v: &str| Field::new(n, OpValue { v: J::from(v), unit: None });
     let (mut fields, mut ty_of, mut rest) = (vec![], None, el.clone());
     match &mut rest {
-        NewEl::Wall { a: Place::At { p: a }, b: Place::At { p: b }, height, ty, .. } => {
+        NewEl::Wall { a: Place::At { p: a }, b: Place::At { p: b }, height, ty, fields: own, .. } => {
             let (pa, pb) = (a.to_m(), b.to_m());
             fields = vec![m("ax", pa[0]), m("ay", pa[1]), m("bx", pb[0]), m("by", pb[1]), m("height", height.to_m())];
+            if let Some(i) = own.iter().position(|f| f.name == "layers") {
+                fields.push(own.remove(i));
+            }
             ty_of = ty.take();
             (*a, *b) = (P3::m(0.0, 0.0, pa[2]), P3::m(0.0, 0.0, pb[2]));
             *height = ddc_ops::Len::m(0.0);
@@ -295,11 +298,18 @@ fn patch(old: &Op, new: &Op, made: &Op, target: &Ref) -> Option<Vec<Op>> {
         return None;
     }
     let mut ops = vec![];
-    let fields: Vec<Field> = fb.into_iter().filter(|f| !fa.contains(f)).collect();
+    // a wall's layers and their type name go together: the type may not exist yet
+    let built = fb.iter().find(|f| f.name == "layers").filter(|f| ta != tb || !fa.contains(f));
+    let typed = built.is_some();
+    if let Some(f) = built {
+        let v = serde_json::json!({"layers": f.value.v, "type": serde_json::to_value(&tb).ok()?});
+        ops.push(Op::Set { target: to(), fields: vec![Field::new("layers", OpValue { v, unit: None })] });
+    }
+    let fields: Vec<Field> = fb.into_iter().filter(|f| f.name != "layers" && !fa.contains(f)).collect();
     if !fields.is_empty() {
         ops.push(Op::Set { target: to(), fields });
     }
-    if let Some(ty) = tb.filter(|t| ta.as_ref() != Some(t)) {
+    if let Some(ty) = tb.filter(|t| !typed && ta.as_ref() != Some(t)) {
         ops.push(Op::SetType { target: to(), to: ty });
     }
     Some(ops)

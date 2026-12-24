@@ -129,6 +129,16 @@ fn rerun_replaces_a_sweep_that_becomes_an_extrusion() {
 }
 
 #[test]
+fn rerun_reshapes_a_wall_whose_layers_changed() {
+    let src = "local t = param('t', '200 mm')\n\
+               wall{a = vec3(0,0,0), b = vec3(4,0,0), height = 3, layers = {{material = 'masonry', thickness = t}}}";
+    let old = run_with(src, json!({})).unwrap();
+    let new = run_with(src, json!({"t": "300 mm"})).unwrap();
+    let p = plan(&old, &new, Cat::Wall).unwrap();
+    assert_eq!((p.reshaped.len(), p.replaced.len()), (1, 0), "{p:?}");
+}
+
+#[test]
 fn rerun_refuses_to_change_a_boolean_mass_and_keeps_an_unchanged_one() {
     let src = "local h = param('h', '2 m')\n\
                local a = part('a', extrude(profile.rect(0.4, 0.4), vec3(0,0,0), vec3(0,0,h)))\n\

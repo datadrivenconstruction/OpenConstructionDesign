@@ -80,7 +80,7 @@ fn wall(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
             let material = l.text("material", "")?;
             let thickness = l.len_in("thickness", 0.0, 0.0005, 5.0)?;
             l.done()?;
-            if material.is_empty() {
+            if material.is_empty() || thickness <= 0.0 {
                 return err("wall layer: needs material and thickness, e.g. {material = \"masonry\", thickness = \"250 mm\"}");
             }
             layers.push(serde_json::json!({"material": material, "thickness": thickness}));

@@ -158,6 +158,13 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
             }
             return Ok(());
         }
+        // a wall build-up: {layers, type}, the type found or made as on creation
+        if f.name == "layers" && f.value.v.is_object() {
+            let ty: Option<Ref> = serde_json::from_value(f.value.v["type"].clone())
+                .map_err(|e| bad_value(format!("`layers`: bad type: {e}")))?;
+            let id = super::layered_wall_type(m, ty.as_ref(), &f.value.v["layers"])?;
+            return super::set_type(m, run, t, &Ref::id(Cat::WallType, id));
+        }
     }
     let din = din277_fields(m, fields)?;
     let fields: &[Field] = din.as_deref().unwrap_or(fields);
