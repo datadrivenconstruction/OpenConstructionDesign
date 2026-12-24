@@ -29,9 +29,22 @@ COUNT = r"""(() => {
   window.__gaps = [];
   const beat = t => { if (prev) window.__gaps.push([t - prev, tick]); prev = t; raf(beat); };
   raf(beat);
-  window.__at = {}; window.__busy = 0;
+  window.__at = {}; window.__busy = 0; window.__q = []; window.__l = []; window.__done = {}; window.__tris = {};
+  let gl = null, fences = [];
+  window.__ddcq = p => window.__q.push([performance.now(), tick, p]);
+  window.__ddcl = (p, t) => window.__l.push([performance.now(), tick, p, t]);
+  // one fence per frame that drew, made as soon as the frame is submitted
+  const fence = k => { if (gl && window.__tris[k] !== undefined) { fences.push([k, gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)]); gl.flush(); } };
+  const poll = () => {
+    fences = fences.filter(([k, f]) => {
+      if (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED) return true;
+      window.__done[k] = performance.now(); gl.deleteSync(f); return false;
+    });
+    setTimeout(poll, 20);
+  };
+  poll();
   new PerformanceObserver(l => { for (const e of l.getEntries()) window.__busy += e.duration; }).observe({ type: 'longtask' });
-  window.requestAnimationFrame = f => raf(t => { tick++; window.__at[tick] = performance.now(); return f(t); });
+  window.requestAnimationFrame = f => raf(t => { tick++; window.__at[tick] = performance.now(); const r = f(t); fence(tick); return r; });
   const wrap = (name, fn) => { const o = G[name]; G[name] = function (...a) { return fn.call(this, o, a); }; };
   wrap('bindFramebuffer', function (o, a) { if (a[0] !== this.READ_FRAMEBUFFER) gen++; return o.apply(this, a); });
   const timed = function (o, a) { const t = performance.now(); const r = o.apply(this, a); S.link_ms += performance.now() - t; return r; };
@@ -51,7 +64,7 @@ COUNT = r"""(() => {
       const count = name.startsWith('drawArrays') ? a[2] : a[1];
       const times = name === 'drawArraysInstanced' ? a[3] : name === 'drawElementsInstanced' ? a[4] : 1;
       const tris = a[0] === this.TRIANGLES ? count / 3 * times : 0;
-      S.draws++; S.tris += tris;
+      S.draws++; S.tris += tris; gl = this; window.__tris[tick] = (window.__tris[tick] || 0) + tris;
       if (gen !== drawn) { S.passes++; drawn = gen; S.log.push([tick, view, 0, 0, [], S.uploaded]); }
       const e = S.log[S.log.length - 1];
       if (e) { e[2]++; e[3] += tris; if (!e[4].includes(program)) e[4].push(program); }
@@ -157,26 +170,15 @@ def one(play, path, shot):
 
 # where "Building 3D N / M" is painted at 1600x900
 LABEL = {"x": 270, "y": 808, "width": 190, "height": 32}
-# [app frames drawn, frames that drew, main-thread busy ms, time of the last model frame, its triangles]
-PROBE = """(() => { const f = {}; for (const [t, , , n] of window.__c.log) f[t] = (f[t] || 0) + n;
-  const m = Object.keys(f).map(Number).sort((a, b) => a - b).filter(t => f[t] > 100000), t = m[m.length - 1];
-  return [JSON.parse(window.ddc.ed.screen() || '{"frame":0}').frame, Object.keys(window.__c.frames).length,
-          window.__busy, t ? window.__at[t + 1] || window.__at[t] : 0, t ? f[t] : 0,
-          m.map(k => [window.__at[k + 1] || window.__at[k], f[k]])]; })()"""
+STATE = """(() => ({ frame: JSON.parse(window.ddc.ed.screen() || '{"frame":0}').frame, q: window.__q, l: window.__l,
+  done: window.__done, tris: window.__tris, now: performance.now(), error: String(window.ddc.error || ''),
+  stopped: !!document.querySelector('#ddc-editor-stopped'), lost: window.__lost || 0 }))()"""
 
 
-def labelled(crop, ref):
-    from PIL import Image, ImageChops
-    a, b = (Image.open(io.BytesIO(x)).convert("L") for x in (crop, ref))
-    return sum(1 for v in ImageChops.difference(a, b).getdata() if v > 40) > 40
-
-
-def read(crop):
-    """The label as tesseract reads it: "45/54", or "" when there is no label."""
+def read(png):
+    """The label in a screenshot as tesseract reads it: "45/54", or "" when there is none."""
     from PIL import Image
-    if not shutil.which("tesseract"):
-        return "?"
-    im = Image.open(io.BytesIO(crop)).convert("L")
+    im = Image.open(io.BytesIO(png)).convert("L").crop((LABEL["x"], LABEL["y"], LABEL["x"] + LABEL["width"], LABEL["y"] + LABEL["height"]))
     out = io.BytesIO()
     im.resize((im.width * 5, im.height * 5), Image.LANCZOS).save(out, "PNG")
     text = subprocess.run(["tesseract", "-", "-", "--psm", "7"], input=out.getvalue(), capture_output=True).stdout.decode(errors="replace")
@@ -184,77 +186,71 @@ def read(crop):
     return f"{m[1]}/{m[2]}" if m else ""
 
 
-def complete(play, path, tag, limit=90, stall=20):
-    """Ctrl+3, then no input at all; afterwards the pointer is moved to get the reference picture."""
+def complete(play, path, tag, limit=90):
+    """Ctrl+3, then no input. Complete = the renderer's queue reported empty and the GPU done with that frame."""
     browser = play.chromium.launch(args=ARGS)
     try:
         t = et.T(browser, path, None, set())
         ctx = t.context(et.WIDE)
         ctx.add_init_script(COUNT)
         said = []
-        ctx.on("console", lambda m: said.append(f"console {m.type}: {m.text[:300]}") if m.type in ("error", "warning") else None)
-        ctx.on("weberror", lambda e: said.append(f"pageerror: {str(e.error)[:300]}"))
+        ctx.on("console", lambda m: said.append(f"console {m.type}: {m.text[:600]}") if m.type in ("error", "warning") else None)
+        ctx.on("weberror", lambda e: said.append(f"pageerror: {str(e.error)[:600]}"))
+        ctx.add_init_script("window.__lost = 0; addEventListener('webglcontextlost', () => window.__lost++, true);")
         p = t.demo(ctx)
         p.g.set_default_timeout(600_000)
-        p.ev("window.__reset(); window.__busy = 0")
-        t0, start = time.time(), p.ev("performance.now()")
+        p.ev("window.__reset(); window.__q = []; window.__l = []; window.__done = {}; window.__tris = {}")
+        start = p.ev("performance.now()")
+        t0 = time.time()
         p.key("Control+3")
-        samples, last, since, busy = [], None, time.time(), 0
+
+        def finished(s):
+            """(ms of the first model picture, ms of the complete one or None) as presented after Ctrl+3."""
+            shown = sorted((int(k), v) for k, v in s["done"].items())
+            tick, first = next(((k, v) for k, v in shown if s["tris"].get(str(k), 0) > 100_000), (None, None))
+            busy = [i for i, q in enumerate(s["q"]) if q[2] > 0]
+            end = next((q for q in s["q"][busy[-1] + 1 if busy else 0:] if q[2] == 0 and tick and q[1] >= tick), None)
+            last = next((v for k, v in shown if end and k >= end[1]), None)  # the GPU works in order
+            return (first and first - start), (last and last - start)
+
+        last, since = -1, time.time()
         while time.time() - t0 < limit:
-            p.g.wait_for_timeout(max(50, int(1000 * (len(samples) + 1 - (time.time() - t0)))))
-            frame, drew, total_busy, _, tris, _ = p.ev(PROBE)
-            now = time.time() - t0
-            samples.append((now, frame, drew, total_busy - busy, tris, p.g.screenshot(clip=LABEL, timeout=600_000)))
-            busy = total_busy
-            if frame != last:
-                last, since = frame, time.time()
-            elif time.time() - since > stall and now > stall + 10:
+            p.g.wait_for_timeout(500)
+            s = p.ev(STATE)
+            if s["frame"] != last:
+                last, since = s["frame"], time.time()
+            elif finished(s)[1] and time.time() - since > 8:
                 break
-        model = p.ev(PROBE)[5]
-
-        def state(when):
-            frame = p.ev(PROBE)[0]
-            crop = p.g.screenshot(clip=LABEL, timeout=600_000)
-            print(f"state {tag} {when}: app_frame={frame} t={time.time() - t0:.0f}s ddc_error={p.ev('String(window.ddc.error || null)')}"
-                  f" label_crop={read(crop) or '-'}", flush=True)
-            return frame
-
-        state("watch ended")
-        p.g.wait_for_timeout(30_000)
-        asleep = state("30s later, still no input")
+        shot_a = p.g.screenshot(path=f"shots/{tag}.png", timeout=600_000)
+        p.g.wait_for_timeout(6000)
+        shot_b = p.g.screenshot(timeout=600_000)
+        s = p.ev(STATE)
+        first, done = finished(s)
+        line = s["l"][-1] if s["l"] else None
+        says = f"{line[3] - line[2]}/{line[3]}" if line and line[3] >= 20 and line[2] else "-"
+        for sec in range(int((s["now"] - start) / 1000) + 1):
+            upto = [q for q in s["q"] if q[0] - start < (sec + 1) * 1000]
+            here = [q for q in upto if q[0] - start >= sec * 1000]
+            drawn = sum(1 for k, v in s["done"].items() if sec * 1000 <= v - start < (sec + 1) * 1000)
+            total = max([q[2] for q in s["q"]] or [0])
+            if here or drawn:
+                print(f"sec {tag} t={sec:3} renderer_frames={len(here)} presented={drawn} chunks={total - upto[-1][2] if upto else 0}/{total}", flush=True)
+        result = {"first_s": first and round(first / 1000, 2), "complete_s": done and round(done / 1000, 2),
+                  "queue_left": s["q"][-1][2] if s["q"] else None, "chunks": max([q[2] for q in s["q"]] or [0]),
+                  "app_line": says, "shot_line": read(shot_a) or "-", "shot_line_6s_later": read(shot_b) or "-",
+                  "shots_equal": shot_a == shot_b, "app_frame": s["frame"], "stopped": s["stopped"], "context_lost": s["lost"]}
+        p.g.wait_for_timeout(10_000)
+        before = p.ev(STATE)["frame"]
         for k in range(20):
             p.g.mouse.move(600 + k * 4, 500)
             p.g.wait_for_timeout(250)
-        print(f"state {tag} new app frames from the mouse: {state('after 5s of mouse') - asleep}", flush=True)
-        first = p.g.screenshot(path=f"shots/{tag}.png", timeout=600_000)
         p.g.wait_for_timeout(3000)
-        still = first == p.g.screenshot(timeout=600_000)
-        i, quiet, last, t1 = 0, time.time(), None, time.time()
-        while time.time() - t1 < 60 and (time.time() - t1 < 10 or time.time() - quiet < 5):
-            p.g.mouse.move(600 + (i % 30) * 4, 500 + (i % 7) * 4)
-            i += 1
-            p.g.wait_for_timeout(150)
-            key = (p.ev(PROBE)[4], p.g.screenshot(clip=LABEL, timeout=600_000))
-            if key != last:
-                last, quiet = key, time.time()
-        p.g.mouse.move(5, 5)
-        p.settle(2, 600)
-        p.g.screenshot(path=f"shots/{tag}-after-input.png", timeout=600_000)
-        ref_crop, ref = p.g.screenshot(clip=LABEL, timeout=600_000), p.ev(PROBE)[4]
-        for line in said[:40]:
-            print("said", tag, line, flush=True)
-        print("said", tag, f"{len(said)} errors/warnings/pageerrors", flush=True)
-        drawn = 0
-        for now, frame, drew, b, tris, crop in samples:
-            print(f"sec {tag} t={now:5.1f} frames_drawn={drew:3} (+{drew - drawn}) app_frame={frame} busy_ms={b:6.0f}"
-                  f" label={read(crop) if labelled(crop, ref_crop) else '-'} model_tris={int(tris)}", flush=True)
-            drawn = drew
-        tail = samples[-3:]
-        done = still and not any(labelled(x[5], ref_crop) for x in tail) and abs(tail[-1][4] - ref) <= 0.01 * ref
-        at = next((when for when, n in model if n >= 0.99 * ref), None) if done else None
-        return {"complete_s": round((at - start) / 1000, 2) if at else None, "end_label": read(samples[-1][5]) if labelled(samples[-1][5], ref_crop) else "-",
-                "end_tris": int(tail[-1][4]), "reference_tris": int(ref), "reference_label": read(ref_crop) or "-",
-                "picture_still": still, "frames_drawn": samples[-1][2], "busy_s": round(busy / 1000, 1), "watched_s": round(samples[-1][0], 1)}
+        result["frames_from_mouse"] = p.ev(STATE)["frame"] - before
+        result["shot_line_after_mouse"] = read(p.g.screenshot(path=f"shots/{tag}-mouse.png", timeout=600_000)) or "-"
+        for message in said[:20]:
+            print("said", tag, message, flush=True)
+        result["errors"] = len(said)
+        return result
     finally:
         browser.close()
 
@@ -267,12 +263,17 @@ def main_complete(rounds, bundles):
                 r = complete(play, pathlib.Path(path).resolve(), f"{name}-{i}")
                 results[name].append(r)
                 print("run", i, name, json.dumps(r), flush=True)
-    print("\ncomplete with no input, seconds after Ctrl+3")
+    print("\nseconds after Ctrl+3, no input, as presented by the GPU")
+    base = {}
     for name, rs in results.items():
-        times = [r["complete_s"] for r in rs if r["complete_s"] is not None]
-        med = f"median {statistics.median(times):.1f} [{min(times):.1f} .. {max(times):.1f}]" if times else "no time"
-        print(f"{name}: complete {len(times)}/{len(rs)}, {med}, never complete {len(rs) - len(times)};"
-              f" end labels {[r['end_label'] for r in rs]}; frames {[r['frames_drawn'] for r in rs]}", flush=True)
+        cells = []
+        for key in ("first_s", "complete_s"):
+            v = [r[key] for r in rs if r[key] is not None]
+            med = statistics.median(v) if v else None
+            base.setdefault(key, med)
+            over = f"{100 * (med / base[key] - 1):+.0f} %" if med and base[key] else "n/a"
+            cells.append(f"{key} {med and round(med, 1)} [{v and min(v)} .. {v and max(v)}] {over}, {len(rs) - len(v)} never")
+        print(f"{name}: {' | '.join(cells)} | app line {[r['app_line'] for r in rs]} shot line {[r['shot_line'] for r in rs]}", flush=True)
 
 
 def main():
