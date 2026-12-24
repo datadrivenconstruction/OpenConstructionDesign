@@ -363,11 +363,12 @@ mod tests {
         for ortho in [false, true] {
             let cam = crate::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.3), distance: 4.0, scene_radius: 4.0, ortho, ..Default::default() };
             let (w, h) = (96u32, 64u32);
-            let look = Look::default();
+            // no ground and no shadow on it: only the model differs from the empty picture
+            let look = Look { quality: crate::Quality::Off, ..Look::default() };
             let full = render_rgba(&scene, &cam, (w, h), &look).unwrap();
             let none = render_rgba(&crate::Scene::new(vec![]), &cam, (w, h), &look).unwrap();
             let f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, crate::pathtrace::Sky::uniform(1.0));
-            let (mut both, mut either) = (0, 0);
+            let (mut both, mut either, mut seen) = (0, 0, [0, 0]);
             for y in 0..h {
                 for x in 0..w {
                     let sx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
@@ -376,12 +377,13 @@ mod tests {
                     let traced = sc.closest(Vec3::from(f.eye), d, f32::INFINITY).is_some();
                     let i = (y * w + x) as usize * 4;
                     let drawn = full.rgba[i..i + 3] != none.rgba[i..i + 3];
+                    seen = [seen[0] + usize::from(traced), seen[1] + usize::from(drawn)];
                     both += usize::from(traced && drawn);
                     either += usize::from(traced || drawn);
                 }
             }
             assert!(either > 100, "ortho {ortho}: only {either} model pixels");
-            assert!(both * 100 > either * 80, "ortho {ortho}: {both} of {either} model pixels agree");
+            assert!(both * 100 > either * 80, "ortho {ortho}: {both} of {either} model pixels agree, traced and drawn {seen:?}");
         }
     }
 

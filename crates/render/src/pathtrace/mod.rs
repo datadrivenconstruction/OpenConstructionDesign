@@ -95,6 +95,8 @@ pub fn palette(t: u32) -> [f32; 3] {
         23 => [0.68, 0.65, 0.58],
         24 => [0.74, 0.66, 0.58],
         25 => [0.38, 0.58, 0.76],
+        26 => [0.042, 0.198, 0.665],
+        27 => [0.254, 0.274, 0.301],
         _ => match t % 4 {
             0 => [0.86, 0.85, 0.82],
             1 => [0.70, 0.66, 0.60],
@@ -300,6 +302,14 @@ impl PtScene {
 
     /// `build_cut` that refuses more than `max` triangles, counted after the cut.
     pub fn build_limited(s: &Scene, cut: Option<Cut>, max: usize) -> Result<PtScene, BuildError> {
+        // nothing to clip away: refused before any copy
+        if cut.is_none() {
+            let plain: usize = s.meshes.iter().map(|m| m.triangles.len()).sum();
+            let placed: usize = s.instanced.iter().map(|g| g.proto.triangles.len() * g.inst.len()).sum();
+            if plain + placed > max {
+                return Err(BuildError::TooBig { tris: plain + placed });
+            }
+        }
         let mut b = Builder { cut, max, ..Builder::default() };
         for m in &s.meshes {
             b.add(m, Mat4::IDENTITY, m.element);
@@ -1114,8 +1124,8 @@ mod tests {
             assert_eq!(got.to_vec(), rgb, "palette case {k}");
             seen += 1;
         }
-        // 12 named cases and the `t % 4` cases 0..2 (3 is `default`)
-        assert_eq!(seen, 15);
+        // 14 named cases and the `t % 4` cases 0..2 (3 is `default`)
+        assert_eq!(seen, 17);
         assert_eq!(palette(103), [0.58, 0.62, 0.68]);
         let real = include_str!("../realistic.wgsl");
         let sf = &real[real.find("fn surface(").unwrap()..];
