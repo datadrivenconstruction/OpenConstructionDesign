@@ -3,6 +3,7 @@
 //! Connections, project policy and the MCP policy. The key goes from a password field straight to
 //! the OS store; afterwards the form only knows whether one is stored. No `Debug` on this state.
 
+use crate::ui_kit::GridExt as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{connect, keys, logic, simple, Action, Cx, PanelUi};
 use crate::ai::{validate, AiError};
@@ -981,7 +982,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
         .num_columns(2)
         .spacing([space::SM, space::XS])
         .striped(false)
-        .show(ui, |ui| {
+        .show_sided(ui, |ui| {
             row(ui, cx, &cat.t("ai.settings.name"), |ui| {
                 text_field(ui, &mut p.name)
             });
@@ -1063,7 +1064,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
             .num_columns(2)
             .spacing([space::SM, space::XS])
             .striped(false)
-            .show(ui, |ui| {
+            .show_sided(ui, |ui| {
                 row_tip(
                     ui,
                     cx,
@@ -1508,7 +1509,7 @@ fn simple_page(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context, 
     egui::Grid::new("ddc.ai.simple_form")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_sided(ui, |ui| {
             row(ui, cx, &cat.t("ai.simple.provider"), |ui| {
                 if pick(ui, cx, "ddc.ai.simple_provider", &mut i, &names, 1.0) && i > 0 {
                     picked = Some(i - 1);
@@ -1545,7 +1546,7 @@ fn simple_cloud(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, v: &simple::Vendor) 
     egui::Grid::new("ddc.ai.simple_cloud")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_sided(ui, |ui| {
             row(ui, cx, &cat.t("ai.settings.key"), |ui| {
                 ui.vertical(|ui| {
                     let hint = cat.t(if stored { "ai.settings.key_stored" } else { "ai.settings.key_hint" });
@@ -1630,7 +1631,7 @@ fn simple_local(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context)
     egui::Grid::new("ddc.ai.simple_local")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_sided(ui, |ui| {
             row(ui, cx, &cat.t("ai.settings.model"), |ui| {
                 if pick(ui, cx, "ddc.ai.simple_local_model", &mut i, &names, 1.0) && i > 0 {
                     picked = Some(i - 1);
@@ -1755,7 +1756,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     egui::Grid::new("ddc.ai.settings_limits")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_sided(ui, |ui| {
             limit_field(
                 ui,
                 cx,

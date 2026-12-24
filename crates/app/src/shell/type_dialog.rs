@@ -3,6 +3,7 @@
 //! Type dialog: Family · Type · Rename · parameter table
 //! (Name | Value | Formula | Unit) · "Structure…" for multilayer types · preview · OK/Cancel/Apply.
 //! Editing a wall type produces an `Edit` batch (one model operation, one undo step).
+use crate::ui_kit::GridExt as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
 use crate::units::{display_length, edit_length, parse_edit_length, Units};
@@ -932,7 +933,7 @@ pub fn window(
                 .min_col_width(0.0)
                 .min_row_height(th.d().control)
                 .spacing([space::MD, space::SM])
-                .show(ui, |ui| {
+                .show_sided(ui, |ui| {
                     key_cell(ui, th, Role::Label, l_fam, kw);
                     let mut fi = FAMS.iter().position(|f| *f == d.fam).unwrap_or(0);
                     let r = widgets::dropdown(ui, th, "c.td.fam", &mut fi, &fam_items, Some(vw));
@@ -1296,7 +1297,7 @@ fn structure(
             egui::Grid::new("c.td.layers")
                 .num_columns(5)
                 .spacing([space::MD, space::XS])
-                .show(ui, |ui| {
+                .show_sided(ui, |ui| {
                     for h in [
                         crate::tr_str(ru, "type_dialog.typedial.h_num"),
                         crate::tr_str(ru, "type_dialog.typedial.h_function"),

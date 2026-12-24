@@ -5,6 +5,7 @@
 //! circuits in the group, breaker and cable cross-section overrides. Cable-schedule rules are
 //! recomputed from the draft; "Apply" is one undo step (`update_circuit`).
 
+use crate::ui_kit::GridExt as _;
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -533,7 +534,7 @@ fn form(
         }
     });
     ui.add_space(space::SM);
-    egui::Grid::new(("ce_grid", d.id)).num_columns(2).show(ui, |ui| {
+    egui::Grid::new(("ce_grid", d.id)).num_columns(2).show_sided(ui, |ui| {
         let lbl = cat.t("ce.f.name");
         let lr = ui.label(&lbl);
         TextField::new(&mut d.spec.name)
@@ -602,7 +603,7 @@ fn form(
 
     ui.add_space(space::SM);
     ui.label(RichText::new(cat.t("ce.devices")).color(th.sem().text_secondary));
-    egui::Grid::new(("ce_dev", d.id)).num_columns(3).show(ui, |ui| {
+    egui::Grid::new(("ce_dev", d.id)).num_columns(3).show_sided(ui, |ui| {
         for k in 0..d.loads.len() {
             let dev = &d.spec.devices[k];
             let cap = ui.label(cat.tf(

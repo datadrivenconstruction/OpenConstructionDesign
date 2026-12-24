@@ -3,6 +3,7 @@
 //! The "Systems" window: a list of systems with status, flow and sizes by run, fixtures and their
 //! connections, check findings in plain words. Edits go only through `run_op`.
 
+use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
 
 use ddc_model::{MepDeviceRow, MepIssue, MepSystemCheck, Model, SystemKind};
@@ -560,7 +561,7 @@ fn table(
             egui::Grid::new(id)
                 .striped(true)
                 .num_columns(cols)
-                .show(ui, |ui| {
+                .show_sided(ui, |ui| {
                     if range.start == 0 {
                         header(ui);
                         ui.end_row();

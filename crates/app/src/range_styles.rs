@@ -3,6 +3,7 @@
 //! Cut and projection line styles per category of the plan, with halftone. The live plan and the
 //! sheets read the same overrides (`range_layer`, `ViewStyle`). Apply is one undo step.
 
+use crate::ui_kit::GridExt as _;
 use ddc_model::drawq::{LineStyle, PatternLib, PenTable, StyleMap, StyleOverride};
 use ddc_model::ViewKey;
 use ddc_ui::theme::space;
@@ -205,7 +206,7 @@ pub fn show(
 ) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.label(t(ru, "draw_quality.styles.hint"));
-    egui::Grid::new("draw_quality.styles").striped(true).show(ui, |ui| {
+    egui::Grid::new("draw_quality.styles").striped(true).show_sided(ui, |ui| {
         ui.label(t(ru, "draw_quality.styles.category"));
         ui.label(t(ru, "draw_quality.styles.cut"));
         ui.label("");

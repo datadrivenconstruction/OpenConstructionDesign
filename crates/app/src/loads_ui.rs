@@ -3,6 +3,7 @@
 //! Loads in the interface: the section of the selected elements, the list of load cases and the
 //! values drawn in plan and 3D. Stored loads are downward, in Pa, N/m or N.
 
+use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -449,7 +450,7 @@ fn input(ui: &mut egui::Ui, label: &str, text: &mut String) -> bool {
 fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, cases: &[LoadCase]) {
     let u = ed.tool.units;
     let mut enter = false;
-    egui::Grid::new("ddc.loads.form").num_columns(2).show(ui, |ui| {
+    egui::Grid::new("ddc.loads.form").num_columns(2).show_sided(ui, |ui| {
         ui.label(cat.t("struct_loads.case"));
         if f.editing {
             ui.label(&f.case);
@@ -620,7 +621,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
         .scroll_body()
         .show(ctx, |ui| {
             let order = ui_kit::grid_order::<4>(ui);
-            ui_kit::grid_at_start(ui, "ddc.loads.cases", |ui| egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show(ui, |ui| {
+            egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show_sided(ui, |ui| {
                 for c in cases.iter() {
                     let mut changed = None;
                     for column in order {
@@ -631,11 +632,9 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                                 r.widget_info(|| {
                                     egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, cat.t("struct_loads.name"))
                                 });
+                                // only an edited name is written: a new category may already stand in `changed`
                                 if r.lost_focus() && *name != c.name {
-                                    changed = Some(c.clone());
-                                }
-                                if let Some(case) = changed.as_mut() {
-                                    case.name = name.trim().to_string();
+                                    changed.get_or_insert_with(|| c.clone()).name = name.trim().to_string();
                                 }
                             }
                             1 => {
@@ -671,7 +670,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                         st.names.remove(&id);
                     }
                 }
-            }));
+            });
             if let Some(e) = &st.error {
                 let said = cat.tf_iso("struct_loads.refused", &[("why", e)]);
                 ui.colored_label(ui.visuals().error_fg_color, ddc_ui::rtl::display(&said));

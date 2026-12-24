@@ -396,25 +396,33 @@ pub fn column<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egu
     ui.with_layout(egui::Layout::top_down(side), add)
 }
 
-/// A grid where lines start on the right: egui would leave it against the left edge, so it is
-/// pushed over by the width it had last frame.
-pub fn grid_at_start<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) -> egui::InnerResponse<R>) -> R {
-    if !ui.layout().prefer_right_to_left() {
-        return add(ui).inner;
-    }
-    let key = ui.id().with((id, "ddc.grid.width"));
-    let was = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(0.0);
-    ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-        ui.add_space((ui.available_width() - was).max(0.0));
-        let out = add(ui);
-        let now = out.response.rect.width();
-        if (now - was).abs() > 0.5 {
-            ui.data_mut(|d| d.insert_temp(key, now));
-            ui.ctx().request_repaint();
+/// `Grid::show` for every window: egui hands a grid the direction of its lines, and laid out
+/// right to left its first row lands off the screen. Read right to left the grid keeps its
+/// columns, runs left to right and stands against the right edge, by the width it had last frame.
+pub trait GridExt {
+    fn show_sided<R>(self, ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R>;
+}
+
+impl GridExt for egui::Grid {
+    fn show_sided<R>(self, ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+        if !ui.layout().prefer_right_to_left() {
+            return self.show(ui, add);
         }
-        out.inner
-    })
-    .inner
+        let key = ui.next_auto_id().with("ddc.grid.width");
+        let was = ui.data(|d| d.get_temp::<f32>(key));
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+            // the first frame has no width yet: the grid takes the whole line to measure itself
+            ui.add_space(was.map_or(0.0, |w| (ui.available_width() - w).max(0.0)));
+            let out = self.show(ui, add);
+            let now = out.response.rect.width();
+            if was.is_none_or(|w| (now - w).abs() > 0.5) {
+                ui.data_mut(|d| d.insert_temp(key, now));
+                ui.ctx().request_repaint();
+            }
+            out
+        })
+        .inner
+    }
 }
 
 /// Layout of a row filled from its far end: the button first, the field takes the rest.
@@ -946,7 +954,7 @@ pub fn props_at(ui: &mut egui::Ui, id: &str, kw: f32, add: impl FnOnce(&mut egui
         .min_row_height(row_h(ui))
         // rows carry their own air (`form::row_h`): fields of adjacent rows keep 4 points apart
         .spacing([GAP, 0.0])
-        .show(ui, add);
+        .show_sided(ui, add);
 }
 
 /// Values use the same font as labels (its digits have equal width — verified by a test).

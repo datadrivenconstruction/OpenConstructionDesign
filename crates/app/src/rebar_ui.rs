@@ -5,6 +5,7 @@
 //! analytics display, its warnings, element supports/offsets, and JSON export.
 //! Edits go through `Editor::run_op` (one action is one undo step); lengths in windows are mm.
 
+use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -1174,7 +1175,7 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
                 egui::Grid::new("r1.sched")
                     .striped(true)
                     .num_columns(11)
-                    .show(ui, |ui| {
+                    .show_sided(ui, |ui| {
                         for k in [
                             "rebar.col.mark",
                             "rebar.col.shape",

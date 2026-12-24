@@ -4,6 +4,7 @@
 //! scale range, checked as typed with the reason beside every refused value. Save, Delete,
 //! Export and Import call the same `ddc_io::sheets` functions as the assistant's `pen_set`.
 
+use crate::ui_kit::GridExt as _;
 use super::*;
 use ddc_io::sheets::{PenIssue, PenRow, PenSet, PEN_ROWS_MAX, PEN_TEXT_COLS, PEN_WEIGHT_COLS};
 use ddc_ui::widgets::{self, Button};
@@ -238,7 +239,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     ui.add_space(space::SM);
     let n = e.set.rows.len();
     egui::ScrollArea::horizontal().id_salt("pens.table").show(ui, |ui| {
-        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show(ui, |ui| {
+        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, |ui| {
             // a header wraps inside its column: a long word of another language never widens the table
             let head = |ui: &mut egui::Ui, key: &str| {
                 ui.scope(|ui| {

@@ -4,6 +4,7 @@
 //! applying (added / changed / deleted, cell list, errors with addresses like `Sheet!A1`).
 //! Live link: while the window is open the workbook is polled once a second; once it is saved
 //! the preview is rebuilt, no wizard. Unknown columns become parameter suggestions.
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -1707,7 +1708,7 @@ impl EditorApp {
                 ui.add(egui::Label::new(t("xlcell.intro")).wrap());
                 ui.add_space(SP_SM);
                 egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    egui::Grid::new("xlcell_notes").striped(true).show(ui, |ui| {
+                    egui::Grid::new("xlcell_notes").striped(true).show_sided(ui, |ui| {
                         for h in ["xlcell.col_sheet", "xlcell.col_row", "xlcell.col_col", "xlcell.col_id", "xlcell.col_what"] {
                             ui.label(RichText::new(t(h)).strong());
                         }

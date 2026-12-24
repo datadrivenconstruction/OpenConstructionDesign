@@ -3,6 +3,7 @@
 //! Autosave and recovery: model snapshots by time and edit count,
 //! a status bar indicator, a settings window, the "Recovery" dialog at startup and
 //! crash capture (the panic hook writes a note, the shell flushes a snapshot).
+use crate::ui_kit::GridExt as _;
 use super::recover_rows::{self as rows, Danger, Ev, ListState, Nav};
 use super::EditorApp;
 use crate::jobs::{Job, Poll};
@@ -1657,7 +1658,7 @@ impl EditorApp {
                 egui::Grid::new("ddc.autosave.grid")
                     .num_columns(2)
                     .spacing([space::LG, space::MD])
-                    .show(ui, |ui| {
+                    .show_sided(ui, |ui| {
                         let mut host = |ui: &mut egui::Ui,
                                         keys: [&'static str; 2],
                                         add: &mut dyn FnMut(&mut egui::Ui)| {

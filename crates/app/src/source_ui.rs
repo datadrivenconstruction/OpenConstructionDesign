@@ -5,6 +5,7 @@
 //! updated file (3-way merge), conflict dialog, export of local changes
 //! (XLSX delta, IFC with the original GlobalIds). Model edits go through `Editor::run_op`.
 
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -578,7 +579,7 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
             if let Some(last) = &a.src.last {
                 ui.separator();
                 ui.label(RichText::new(cat.t("src.panel.last")).strong());
-                egui::Grid::new("src_last").num_columns(2).show(ui, |ui| {
+                egui::Grid::new("src_last").num_columns(2).show_sided(ui, |ui| {
                     for (k, n) in last {
                         ui.label(cat.t(&format!("src.stat.{k}")));
                         ui.label(n.to_string());
@@ -668,7 +669,7 @@ fn element(
             ui.weak(cat.t("src.el.native"));
         }
         Some(p) => {
-            egui::Grid::new("src_prov").num_columns(2).show(ui, |ui| {
+            egui::Grid::new("src_prov").num_columns(2).show_sided(ui, |ui| {
                 ui.label(cat.t("src.el.id"));
                 ui.label(p.guid.as_str());
                 ui.end_row();
@@ -701,7 +702,7 @@ fn element(
                         egui::Grid::new("src_diff")
                             .num_columns(3)
                             .striped(true)
-                            .show(ui, |ui| {
+                            .show_sided(ui, |ui| {
                                 ui.label(RichText::new(cat.t("src.c.field")).strong());
                                 ui.label(RichText::new(cat.t("src.c.base")).strong());
                                 ui.label(RichText::new(cat.t("src.c.mine")).strong());
@@ -752,7 +753,7 @@ fn element(
                         egui::Grid::new(("src_pg", g))
                             .num_columns(3)
                             .striped(true)
-                            .show(ui, |ui| {
+                            .show_sided(ui, |ui| {
                                 for p in ps {
                                     param_row(ui, cat, kind, id, p, edit, act);
                                     ui.end_row();

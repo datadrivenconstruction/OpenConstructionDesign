@@ -8776,3 +8776,32 @@ fn right_to_left_windows_have_their_labels_on_the_right() {
         at_right(&p, "loads", name);
     });
 }
+
+/// egui lays a grid out from the direction of its lines: right to left its first row would be
+/// drawn off the screen.
+#[test]
+fn right_to_left_grids_stay_inside_their_window() {
+    use crate::ui_kit::GridExt as _;
+    let p = crate::with_test_locale(Lang::Ar, || {
+        probe("t.mirror_grid", |ctx| {
+            let d = crate::ui_kit::Dialog::new("t.mirror_grid", "Title", crate::ui_kit::DialogSize::Tool);
+            d.show(ctx, |ui| {
+                egui::Grid::new("t.grid").num_columns(2).show_sided(ui, |ui| {
+                    for row in [["a1", "a2"], ["b1", "b2"]] {
+                        for cell in row {
+                            ui.label(cell);
+                        }
+                        ui.end_row();
+                    }
+                });
+            });
+        })
+    });
+    let w = p.inner.expect("the window");
+    for t in ["a1", "a2", "b1", "b2"] {
+        let r = painted(&p, t);
+        assert!(w.expand(1.0).contains_rect(r), "{t} {r:?} outside {w:?}");
+    }
+    let edge = painted(&p, "a2").right();
+    assert!(w.right() - edge < 48.0, "the grid ends at {edge}, not at the right of {w:?}");
+}
