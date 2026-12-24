@@ -169,9 +169,9 @@
   [
    "set_material",
    {
-    "title": "Colour of Masonry",
-    "name": "Masonry",
-    "color": "#D9C7A0"
+    "title": "Colour of gypsum",
+    "name": "gypsum",
+    "color": "#9D3930"
    }
   ],
   [
