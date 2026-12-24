@@ -1052,9 +1052,22 @@ pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String
     ed.adopt_untitled(m, Some(l1)).map_err(e)
 }
 
+fn far_house(ed: &mut Editor, x: f64, y: f64) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    for (a, b) in [((0.0, 0.0), (8.0, 0.0)), ((8.0, 0.0), (8.0, 6.0)), ((8.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0)), ((3.0, 0.0), (3.0, 6.0))] {
+        let (a, b) = ((a.0 + x, a.1 + y), (b.0 + x, b.1 + y));
+        ed.model.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
+        "far-near" => far_house(ed, 0.0, 0.0)?,
+        "far-500" => far_house(ed, 500_000.0, 200_000.0)?,
+        "far-5800" => far_house(ed, 500_000.0, 5_800_000.0)?,
         "trees" => trees(ed)?,
         "all3d" => all3d(ed)?,
         "topo" => topo(ed)?,
