@@ -279,3 +279,11 @@ fn ifc_export_digest() {
         eprintln!("IFC-DIGEST n={n} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
     }
 }
+
+#[test]
+fn ifc_probe_dump() {
+    for l in crate::ifc::export_ifc(&office(1_500, 8, 6)).unwrap().lines() {
+        eprintln!("IFC-LINE {l}");
+    }
+    panic!("probe: shows the printed lines");
+}
