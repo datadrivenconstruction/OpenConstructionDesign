@@ -108,3 +108,34 @@ fn a_failed_delivery_leaves_the_last_one_whole() {
     assert_eq!(listing(&d).iter().filter(|n| n.starts_with(".ddc-deliver")).count(), 0);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn force_never_deletes_a_folder_of_that_name() {
+    let d = tmp("folder");
+    let work = d.join("w.ddc").to_string_lossy().into_owned();
+    ddc(&["new", &work, "--quiet"]);
+    let to = d.join("r");
+    std::fs::create_dir_all(to.join("house.pdf")).unwrap();
+    std::fs::write(to.join("house.pdf").join("notes.txt"), b"mine").unwrap();
+    let (o, c) = ddc(&["deliver", &work, "--to", &to.to_string_lossy(), "--name", "house", "--export", "pdf", "--force"]);
+    assert!(c == 2 && o.contains("is a folder"), "{o}");
+    assert_eq!(std::fs::read(to.join("house.pdf").join("notes.txt")).unwrap(), b"mine");
+    assert_eq!(listing(&to).len(), 1);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_delivery_from_an_older_format_verifies() {
+    let d = tmp("older");
+    let now = d.join("now.ddc").to_string_lossy().into_owned();
+    ddc(&["new", &now, "--levels", "2", "--quiet"]);
+    let old = d.join("old.ddc").to_string_lossy().into_owned();
+    let (o, c) = ddc(&["open", &now, "--export", "ddc:1.6", &old]);
+    assert_eq!(c, 0, "{o}");
+    let to = d.join("r");
+    let (o, c) = ddc(&["deliver", &old, "--to", &to.to_string_lossy()]);
+    assert_eq!(c, 0, "{o}");
+    let (o, c) = ddc(&["info", &to.join("old.ddc").to_string_lossy(), "--verify"]);
+    assert_eq!(c, 0, "{o}");
+    let _ = std::fs::remove_dir_all(&d);
+}

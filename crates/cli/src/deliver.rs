@@ -97,12 +97,13 @@ struct Delivered {
 
 /// A new folder beside `folder` (same drive, so the last step is a rename), else inside it.
 fn stage_for(folder: &Path) -> Result<PathBuf, String> {
-    let name = format!(".ddc-deliver-{}", std::process::id());
-    let beside = folder.parent().map(|p| p.join(&name));
-    for d in beside.into_iter().chain([folder.join(&name)]) {
-        let _ = std::fs::remove_dir_all(&d);
-        if std::fs::create_dir(&d).is_ok() {
-            return Ok(d);
+    // only a folder made here is ever removed
+    for n in 0..20 {
+        let name = format!(".ddc-deliver-{}-{n}", std::process::id());
+        for d in folder.parent().map(|p| p.join(&name)).into_iter().chain([folder.join(&name)]) {
+            if std::fs::create_dir(&d).is_ok() {
+                return Ok(d);
+            }
         }
     }
     Err(format!("{}: nothing can be written here; choose another --to", folder.display()))
@@ -135,8 +136,8 @@ fn swap(stage: &Path, folder: &Path, names: &[OsString]) -> Result<(), String> {
         if !stage.join(n).exists() {
             let _ = std::fs::remove_file(&out);
         }
-        if had {
-            let _ = std::fs::rename(old.join(n), &out);
+        if had && std::fs::rename(old.join(n), &out).is_err() {
+            return Err(format!("{why}; the previous {} is in {}", out.display(), old.display()));
         }
     }
     Err(why)
@@ -161,7 +162,11 @@ fn deliver(a: &Args) -> Result<Delivered, String> {
     let folder = std::path::absolute(&a.to).map_err(|e| format!("{}: {e}", a.to.display()))?;
     let stage = stage_for(&folder)?;
     let done = fill(a, &project, &wanted, &mut loaded, &stage, &folder);
-    let _ = std::fs::remove_dir_all(&stage);
+    // a previous file that could not be put back stays where the error says it is
+    let kept = done.is_err() && std::fs::read_dir(stage.join(".old")).is_ok_and(|mut r| r.next().is_some());
+    if !kept {
+        let _ = std::fs::remove_dir_all(&stage);
+    }
     done
 }
 
@@ -201,6 +206,10 @@ fn fill(
         let out = folder.join(n);
         if export::same_file(&out, &a.input) {
             return Err(format!("deliver: {} is the input itself: choose another folder or --name", out.display()));
+        }
+        // --force replaces files only: a folder of that name is somebody's work
+        if out.exists() && !out.is_file() {
+            return Err(format!("deliver: {} is a folder: choose another --to or --name", out.display()));
         }
         export::check_new(&out, &[], a.force)?;
         if out.is_file() && out.extension().is_some_and(|x| x == "ddc") {
