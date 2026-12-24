@@ -429,7 +429,9 @@ mod tests {
                 let name = format!("{name}_{view}");
                 std::fs::write(dir.join(format!("{name}_{w}x{h}.rgba")), p).unwrap();
                 let hex: String = p.chunks(4).flat_map(|c| [c[0], c[1], c[2]]).map(|b| format!("{b:02x}")).collect();
-                println!("PICTURE {name} {w}x{h} {hex}");
+                // written past the test capture, so that a full run shows it too
+                use std::io::Write;
+                let _ = writeln!(std::io::stdout(), "\nPICTURE {name} {w}x{h} {hex}");
             }
             if cut {
                 let near = |p: &[u8]| p.chunks(4).filter(|c| (0..3).all(|i| c[i].abs_diff(fill[i]) < 24)).count();
