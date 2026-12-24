@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The first 3D picture of web_3 for several bundles in turns: ab_3d.py ROUNDS name=dir ..."""
 import json
+import os
 import pathlib
 import statistics
 import subprocess
@@ -66,14 +67,14 @@ ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-
 
 
 def full_frames(log):
-    """Frames that ran every program the last model frame ran."""
+    """Ticks of the frames that ran every program the last model frame ran."""
     frames = {}
     for tick, _, _, tris, programs, _ in log:
         f = frames.setdefault(tick, [set(), 0])
         f[0].update(programs)
         f[1] += tris
     model = [frames[t] for t in sorted(frames) if frames[t][1] > 100_000]
-    return sum(model[-1][0] <= f[0] for f in model) if model else 0
+    return [t for t, f in frames.items() if model and model[-1][0] <= f[0]]
 
 
 def one(play, path, shot):
@@ -122,9 +123,10 @@ def one(play, path, shot):
                 p.g.screenshot(path=shot.replace(".png", "-complete.png"), timeout=600_000)
                 complete = time.time() - t0
         print(f"at the shot: {line or 'no Building line'}", flush=True)
-        gaps = sorted(p.ev("(() => { const drawn = new Set(Object.keys(window.__c.frames).map(Number));"
-                           " const top = new Map(); for (const [d, t] of window.__gaps) if (drawn.has(t)) top.set(t, Math.max(d, top.get(t) || 0));"
-                           " return [...top.values()]; })()")) or [0]
+        by_tick = dict(p.ev("(() => { const drawn = new Set(Object.keys(window.__c.frames).map(Number));"
+                            " const top = new Map(); for (const [d, t] of window.__gaps) if (drawn.has(t)) top.set(t, Math.max(d, top.get(t) || 0));"
+                            " return [...top]; })()"))
+        gaps = sorted(by_tick.values()) or [0]
         gap, gap95 = gaps[-1], gaps[min(len(gaps) - 1, int(0.95 * len(gaps)))]
         c = p.ev("window.__c")
         p.g.wait_for_timeout(1000)
@@ -132,12 +134,13 @@ def one(play, path, shot):
         p.g.wait_for_timeout(5000)
         idle = len(p.ev("window.__c.frames")) - before_idle
         linked0, ms0 = json.loads(before)
+        full = full_frames(c["log"])
         frames = [(d, int(n)) for _, (d, n) in sorted(c["frames"].items(), key=lambda k: int(k[0]))]
         return {
             "load_s": load, "first_frame_s": first, "settled_s": settled, "shot_s": read, "total_s": settled + read,
             "complete_at_shot": 0 if line else 1, "complete_s": complete if line else settled + read,
             "last_frame_tris": frames[-1][1],
-            "full_frames": full_frames(c["log"]), "longest_gap_ms": gap, "p95_gap_ms": gap95, "idle_frames_5s": idle,
+            "full_frames": len(full), "ms_per_full_frame": statistics.median([by_tick[t] for t in full if t in by_tick] or [0]), "longest_gap_ms": gap, "p95_gap_ms": gap95, "idle_frames_5s": idle,
             "editor_frames": editor, "drawn_frames": len(frames), "draws": c["draws"], "triangles": int(c["tris"]),
             "passes": c["passes"], "programs_at_load": linked0, "programs_at_3d": c["linked"] - linked0,
             "link_ms_load": ms0, "link_ms_3d": c["link_ms"] - ms0, "shader_bytes": c["shader_bytes"],
@@ -172,7 +175,7 @@ def main():
             v = [r[key] for r in results[name]]
             row.append(f"{name} {statistics.median(v):.1f} [{min(v):.1f} .. {max(v):.1f}]")
         print(f"{key:18}", " | ".join(row), flush=True)
-    for name, path in bundles:
+    for name, path in [] if os.environ.get("NO_WEB3") else bundles:
         run = subprocess.run(
             [sys.executable, str(HERE / "editor_test.py"), path, "--only", "web_3_plan_3d_switch_and_the_project_tree",
              "--shots", f"shots/web3-{name}"],
