@@ -362,8 +362,6 @@ pub fn show(
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
 }
 
-/// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas
-/// corner (its bottom margin, frame margins and one control row), with a small gap.
 fn grip_id() -> egui::Id {
     egui::Id::new("ddc.v3d.grip_held")
 }
@@ -382,6 +380,8 @@ fn grip_held(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<u64>(grip_id())).is_some_and(|p| p + 1 >= now)
 }
 
+/// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas
+/// corner (its bottom margin, frame margins and one control row), with a small gap.
 pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
     canvas_bottom - (space::SM + 2.0 * space::XS + control + space::XS)
 }
