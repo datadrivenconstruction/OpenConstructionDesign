@@ -438,7 +438,7 @@ impl Answer {
         let (edge, _) = last.edge_stress?;
         Some(format!(
             "{EDGE_PEAK} The finest mesh shows {} MPa there, the stress stated is the highest \
-             farther than {} mm from it.",
+             farther than {} mm from all sharp edges and rims of held sides.",
             n4(edge * 1e-6),
             n4(self.report.blind * 1e3)
         ))

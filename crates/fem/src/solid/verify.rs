@@ -236,7 +236,12 @@ fn drop_of_end(r: &Report, l: f64) -> f64 {
 
 /// Beam theory: w = P l^3 / (3 E I) + 6 P l / (5 G A), close for Poisson's ratio 0, where the
 /// clamp does not hinder any cross strain. Allowed: 0.1 %. The range speaks of the mesh, not of
-/// the beam formula: the range of meshes twice and three times as coarse has to hold the answer of the fine one.
+/// the beam formula: the range of coarser meshes has to hold the answer of the fine one.
+///
+/// Its width is 2 * [`WIDEN`] * error. The strain x z of the beam is linear within a cell but for a
+/// rest of about s^2 / (2 l t) of the energy norm, s the edge, t = 6 the height. Edges of 3.4 and
+/// 3.9 mm (mean square, finest mesh of 6 and 9 mm) give 1.6 and 2.1 % for 60 mm, a width of 5 and
+/// 7 %. Allowed is less, 3 and 4 %. The mesh of 9 mm misses that with 4.12 %: open, see WIDEN.
 #[test]
 fn cantilever_without_cross_strain_is_a_beam_with_shear() {
     let (e, i, a) = (69e3, 216.0, 72.0);
@@ -251,7 +256,7 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
         let (d, near) = (r.deflection, 1e-4 * want);
         assert!(d.lo - near <= want && want <= d.hi + near, "{want}: {d:?}");
         let fine = r.deflection.value;
-        for (h, wide) in [(6.0, 0.03), (9.0, 0.042)] {
+        for (h, wide) in [(6.0, 0.03), (9.0, 0.04)] {
             let c = cantilever(l, 0.0, h).deflection;
             assert!(c.settled && c.lo <= fine && fine <= c.hi, "{fine} at {h} mm: {c:?}");
             line(&format!("cantilever {l} mm, nu 0, {h} mm mesh, high end"), fine, c.hi);

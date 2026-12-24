@@ -30,7 +30,13 @@ const CAUTION: f64 = 1.25;
 ///   diagonal of the part; the stress outside depends on it;
 /// - cases covered: those three, a hollow ball (the rule for the movement was chosen on it) and a
 ///   thick plate on gliding sides (nothing was chosen on it). Not covered against an exact range:
-///   notches and fillets, thin walls, Poisson's ratio near 0.5, meshes coarser than in the tests.
+///   notches and fillets, thin walls, Poisson's ratio near 0.5, meshes coarser than in the tests;
+/// - RED: `cantilever_without_cross_strain_is_a_beam_with_shear`. The movement range of the beam
+///   of 60 mm on the mesh of 9 mm is 4.12 % wide, allowed 4 %. In a trial calculation the edges
+///   there were 3.9 mm where the wall asks for 2.65 mm: a mesh that keeps to the asked size is the
+///   way out, not a smaller factor or a wider limit;
+/// - the limits of 3 and 4 % in that test were 1 and 2 % while the movement took the square of the
+///   error. They rest on an estimate of the order of the error, no proof; it stands at the test.
 pub const WIDEN: f64 = 1.6;
 /// Growth from the first to the last mesh above which a peak at a sharp edge is no noise.
 const GROWTH: f64 = 1.05;
