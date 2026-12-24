@@ -657,15 +657,14 @@ fn fs_line_soft(i: VOut) -> @location(0) vec4<f32> {
     let id = textureLoad(id_tex, at, 0).x;
     // an edge in front of its own element at this pixel is seen: no need to look around
     if (!(id == i.elem && z >= d)) {
-        // well behind another element: hidden. `discard` alone does not end the shader on this adapter
+        // well behind another element: hidden. No depth is written here, so a clear colour draws
+        // nothing; `discard` would not end the shader on this adapter
         if (id != i.elem && id != GROUND_ID && d > z * LINE_HIDDEN) {
-            discard;
             return vec4<f32>(0.0);
         }
         let want = line_depth(i, z, px);
         // where the lifted depth passes and the depth of the edge would not, the edge is hidden
         if (want <= 0.0 || (want < d && i.clip.z >= d)) {
-            discard;
             return vec4<f32>(0.0);
         }
     }
