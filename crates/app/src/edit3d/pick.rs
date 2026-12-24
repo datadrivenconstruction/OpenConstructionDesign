@@ -605,9 +605,6 @@ impl Bodies {
         // shifted while still f64, like the grid bodies they sit on
         let o = ed.scene_origin();
         let lines: Vec<_> = lines.into_iter().map(|(id, l)| (id, l.into_iter().map(|q| (q.0 - o.x, q.1 - o.y)).collect())).collect();
-        let o = ed.plan_origin;
-        let lines: Vec<(i64, Vec<(f64, f64)>)> =
-            lines.into_iter().map(|(id, pts)| (id, pts.into_iter().map(|p| o.plan(p)).collect())).collect();
         self.add_grid_lines(&lines);
     }
 
