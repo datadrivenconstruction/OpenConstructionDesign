@@ -381,7 +381,7 @@ pub(super) fn runs(
             .sql()
             .query_row(
                 "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
-                (id, ddc_model::OPEN_JOINT),
+                rusqlite::params![id, ddc_model::OPEN_JOINT],
                 |r| r.get(0),
             )
             .ok();
