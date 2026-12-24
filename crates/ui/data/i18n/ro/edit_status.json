@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Peretele #{id} este fixat: a rămas pe loc, iar colțul este deschis",
  "edit_status.corner.join_off": "Peretele #{id} nu se poate îmbina aici: a rămas pe loc, iar colțul este deschis",
  "edit_status.corner.no_room": "Peretele #{id} ar tăia un element găzduit sau ar dispărea: a rămas pe loc, iar colțul este deschis",
- "edit_status.corner.pinned_hosted": "Peretele #{id} are un element fixat: a rămas pe loc, iar colțul este deschis"
+ "edit_status.corner.pinned_hosted": "Peretele #{id} are un element fixat: a rămas pe loc, iar colțul este deschis",
+ "edit_status.corner.curved": "Peretele #{id} este curb și nu se prelungește: a rămas pe loc, iar colțul este deschis"
 }

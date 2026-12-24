@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Vegg #{id} er låst: den ble stående, og hjørnet er åpent",
  "edit_status.corner.join_off": "Vegg #{id} kan ikke kobles her: den ble stående, og hjørnet er åpent",
  "edit_status.corner.no_room": "Vegg #{id} ville kutte et innebygd element eller forsvinne: den ble stående, og hjørnet er åpent",
- "edit_status.corner.pinned_hosted": "Vegg #{id} har et låst element: den ble stående, og hjørnet er åpent"
+ "edit_status.corner.pinned_hosted": "Vegg #{id} har et låst element: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.curved": "Vegg #{id} er buet og forlenges ikke: den ble stående, og hjørnet er åpent"
 }

@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "벽 #{id}이(가) 고정되어 있어 그대로 두었고 모서리가 열렸습니다",
  "edit_status.corner.join_off": "벽 #{id}은(는) 여기서 결합할 수 없어 그대로 두었고 모서리가 열렸습니다",
  "edit_status.corner.no_room": "벽 #{id}에 설치된 요소가 잘리거나 벽이 사라지므로 그대로 두었고 모서리가 열렸습니다",
- "edit_status.corner.pinned_hosted": "벽 #{id}에 고정된 요소가 있어 그대로 두었고 모서리가 열렸습니다"
+ "edit_status.corner.pinned_hosted": "벽 #{id}에 고정된 요소가 있어 그대로 두었고 모서리가 열렸습니다",
+ "edit_status.corner.curved": "벽 #{id}은(는) 곡선이라 연장되지 않아 그대로 두었고 모서리가 열렸습니다"
 }

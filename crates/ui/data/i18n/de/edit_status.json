@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Wand #{id} ist fixiert: Sie bleibt stehen, die Ecke ist offen",
  "edit_status.corner.join_off": "Wand #{id} darf hier nicht verbunden werden: Sie bleibt stehen, die Ecke ist offen",
  "edit_status.corner.no_room": "Wand #{id} würde ein eingebautes Element schneiden oder verschwinden: Sie bleibt stehen, die Ecke ist offen",
- "edit_status.corner.pinned_hosted": "Wand #{id} trägt ein fixiertes Element: Sie bleibt stehen, die Ecke ist offen"
+ "edit_status.corner.pinned_hosted": "Wand #{id} trägt ein fixiertes Element: Sie bleibt stehen, die Ecke ist offen",
+ "edit_status.corner.curved": "Wand #{id} ist gebogen und wird nicht verlängert: Sie bleibt stehen, die Ecke ist offen"
 }

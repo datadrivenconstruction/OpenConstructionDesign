@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Zid #{id} je prikvačen: ostao je na mjestu i kut je otvoren",
  "edit_status.corner.join_off": "Zid #{id} ne smije se ovdje spojiti: ostao je na mjestu i kut je otvoren",
  "edit_status.corner.no_room": "Zid #{id} presjekao bi ugrađeni element ili nestao: ostao je na mjestu i kut je otvoren",
- "edit_status.corner.pinned_hosted": "Zid #{id} nosi prikvačen element: ostao je na mjestu i kut je otvoren"
+ "edit_status.corner.pinned_hosted": "Zid #{id} nosi prikvačen element: ostao je na mjestu i kut je otvoren",
+ "edit_status.corner.curved": "Zid #{id} je zakrivljen i ne produljuje se: ostao je na mjestu i kut je otvoren"
 }

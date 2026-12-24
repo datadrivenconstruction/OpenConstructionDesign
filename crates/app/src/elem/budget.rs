@@ -208,6 +208,76 @@ fn elem_undo_50k() {
     report("undo", 150.0, samples);
 }
 
+/// One pointer move while a wall end is pulled on a level of `n` walls, in groups of five that are
+/// joined to each other. The target is what 2.1.1 needs in the same run for a part of that move
+/// alone: it read every wall of the level twice.
+fn pull_wall_end(n: usize) {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let layer = [LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let wall_type = m.add_wall_type("W c0", &layer).unwrap();
+    let (groups, row) = (n / 5, 40);
+    let mut pulled = (0, (0.0, 0.0));
+    for g in 0..groups {
+        let (x, y) = ((g % row) as f64 * 8.0, (g / row) as f64 * 8.0);
+        let axes = [
+            ((0.0, 0.0), (6.0, 0.0)),
+            ((6.0, 0.0), (6.0, 5.0)),
+            ((3.0, 0.0), (3.0, 5.0)),
+            ((0.0, 5.0), (6.0, 5.0)),
+            ((3.0, 2.0), (6.0, 2.0)),
+        ];
+        for (i, (a, b)) in axes.into_iter().enumerate() {
+            let (a, b) = ((x + a.0, y + a.1), (x + b.0, y + b.1));
+            let spec = WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            let id = m.add_wall(&spec).unwrap();
+            if i == 0 && g == groups / 2 {
+                pulled = (id, a);
+            }
+        }
+    }
+    let (id, a) = pulled;
+    let read = || {
+        let mut st = m.sql().prepare_cached("SELECT id,ax,ay,bx,by,bulge FROM wall WHERE id<>?1 AND level=?2 ORDER BY id").unwrap();
+        let rows = st.query_map([id, level], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?))
+        });
+        assert_eq!(rows.unwrap().map(|w| w.unwrap()).collect::<Vec<_>>().len(), groups * 5 - 1);
+    };
+    let mut before: Vec<f64> = (0..51)
+        .map(|_| {
+            let t = Instant::now();
+            read();
+            read();
+            t.elapsed().as_secs_f64()
+        })
+        .collect();
+    before.sort_by(f64::total_cmp);
+    let samples = (0..51)
+        .map(|i| {
+            let to = (a.0 + 6.0 + 0.01 * i as f64, a.1 + 0.01 * i as f64 + 0.01);
+            let t = Instant::now();
+            let axes = m.reshape_preview(id, a, to).unwrap();
+            let secs = t.elapsed().as_secs_f64();
+            assert!(axes.len() > 1, "nothing followed the pull");
+            secs
+        })
+        .collect();
+    report(&format!("pull a wall end of {n}"), before[before.len() / 2] * 1e3, samples);
+}
+
+#[test]
+#[ignore = "release budget, run by tools/bench.ps1"]
+fn pull_wall_end_1k() {
+    pull_wall_end(1_000);
+}
+
+#[test]
+#[ignore = "release budget, run by tools/bench.ps1"]
+fn pull_wall_end_5k() {
+    pull_wall_end(5_000);
+}
+
 /// A door width commit on the 50k grid (`DDC_BENCH_SIDE=100`: 10k walls) patches the opening
 /// list instead of reloading every wall.
 #[test]

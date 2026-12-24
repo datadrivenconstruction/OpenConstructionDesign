@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Ściana #{id} jest przypięta: została na miejscu, narożnik jest otwarty",
  "edit_status.corner.join_off": "Ściana #{id} nie może się tu łączyć: została na miejscu, narożnik jest otwarty",
  "edit_status.corner.no_room": "Ściana #{id} przecięłaby osadzony element lub zniknęłaby: została na miejscu, narożnik jest otwarty",
- "edit_status.corner.pinned_hosted": "Ściana #{id} ma przypięty element: została na miejscu, narożnik jest otwarty"
+ "edit_status.corner.pinned_hosted": "Ściana #{id} ma przypięty element: została na miejscu, narożnik jest otwarty",
+ "edit_status.corner.curved": "Ściana #{id} jest łukowa i nie jest wydłużana: została na miejscu, narożnik jest otwarty"
 }

@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Seinä #{id} on lukittu: se pysyi paikallaan ja kulma jäi auki",
  "edit_status.corner.join_off": "Seinää #{id} ei saa liittää tässä: se pysyi paikallaan ja kulma jäi auki",
  "edit_status.corner.no_room": "Seinä #{id} leikkaisi upotetun osan tai katoaisi: se pysyi paikallaan ja kulma jäi auki",
- "edit_status.corner.pinned_hosted": "Seinässä #{id} on lukittu osa: se pysyi paikallaan ja kulma jäi auki"
+ "edit_status.corner.pinned_hosted": "Seinässä #{id} on lukittu osa: se pysyi paikallaan ja kulma jäi auki",
+ "edit_status.corner.curved": "Seinä #{id} on kaareva eikä sitä pidennetä: se pysyi paikallaan ja kulma jäi auki"
 }

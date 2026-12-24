@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Naka-pin ang pader #{id}: nanatili ito at bukas ang kanto",
  "edit_status.corner.join_off": "Hindi puwedeng magdugtong dito ang pader #{id}: nanatili ito at bukas ang kanto",
  "edit_status.corner.no_room": "Mapuputol ng pader #{id} ang nakakabit na elemento o mawawala ito: nanatili ito at bukas ang kanto",
- "edit_status.corner.pinned_hosted": "May naka-pin na elemento sa pader #{id}: nanatili ito at bukas ang kanto"
+ "edit_status.corner.pinned_hosted": "May naka-pin na elemento sa pader #{id}: nanatili ito at bukas ang kanto",
+ "edit_status.corner.curved": "Nakakurba ang pader #{id} at hindi pinahahaba: nanatili ito at bukas ang kanto"
 }

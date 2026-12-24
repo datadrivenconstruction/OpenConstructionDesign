@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Dinding #{id} disematkan: tetap di tempat dan sudutnya terbuka",
  "edit_status.corner.join_off": "Dinding #{id} tidak boleh tersambung di sini: tetap di tempat dan sudutnya terbuka",
  "edit_status.corner.no_room": "Dinding #{id} akan memotong elemen yang menempel atau hilang: tetap di tempat dan sudutnya terbuka",
- "edit_status.corner.pinned_hosted": "Dinding #{id} memiliki elemen yang disematkan: tetap di tempat dan sudutnya terbuka"
+ "edit_status.corner.pinned_hosted": "Dinding #{id} memiliki elemen yang disematkan: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.curved": "Dinding #{id} melengkung dan tidak diperpanjang: tetap di tempat dan sudutnya terbuka"
 }

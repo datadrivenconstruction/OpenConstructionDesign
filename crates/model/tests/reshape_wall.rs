@@ -140,6 +140,7 @@ fn a_neighbour_that_may_not_follow_stays_and_is_named() {
                 door(&mut m, n, 0.1);
             }
             Stayed::PinnedHosted => unreachable!("a_pinned_door_keeps_its_wall_and_not_the_pull"),
+            Stayed::Curved => unreachable!("an_arc_wall_on_the_lost_part_is_named"),
         }
         assert_eq!(m.reshape_wall(p, (0.0, 0.0), (4.0, 0.5)).unwrap(), vec![(n, why)]);
         close(axis(&m, p).1, (4.0, 0.5));
@@ -413,7 +414,7 @@ fn an_arc_wall_on_the_lost_part_is_named() {
     let p = wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0));
     let arc = wall(&mut m, l, t, (4.0, 0.0), (4.0, 3.0));
     m.set_wall_bulge(arc, 0.3).unwrap();
-    assert_eq!(m.reshape_wall(p, (0.0, 0.0), (3.0, 0.0)).unwrap(), vec![(arc, Stayed::JoinOff)]);
+    assert_eq!(m.reshape_wall(p, (0.0, 0.0), (3.0, 0.0)).unwrap(), vec![(arc, Stayed::Curved)]);
     close(axis(&m, arc).0, (4.0, 0.0));
 }
 
@@ -427,6 +428,38 @@ fn a_partition_does_not_pass_a_door_of_the_wall_it_ends_on() {
     assert_eq!(m.reshape_wall(p, (0.0, 0.0), (3.0, 0.0)).unwrap(), vec![(stem, Stayed::NoRoom)]);
     close(axis(&m, stem).1, (8.0, 6.0));
     assert!((along(&m, o) - 5.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_partition_does_not_pass_an_element_fixed_to_the_wall_it_ends_on() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (10.0, 0.0));
+    let stem = wall(&mut m, l, t, (8.0, 0.0), (8.0, 6.0));
+    let top = wall(&mut m, l, t, (0.0, 6.0), (10.0, 6.0));
+    m.sql()
+        .execute(
+            "INSERT INTO comp(level,ctype,x,y,z,rotation,mirror,host_wall,vals) VALUES(?1,1,5.0,0.0,1.0,0.0,0,?2,'')",
+            [l, top],
+        )
+        .unwrap();
+    assert_eq!(m.reshape_wall(p, (0.0, 0.0), (3.0, 0.0)).unwrap(), vec![(stem, Stayed::NoRoom)]);
+    close(axis(&m, stem).1, (8.0, 6.0));
+}
+
+#[test]
+fn a_pull_sees_what_was_written_since_the_last_one() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0));
+    let to = |m: &Model| m.reshape_preview(p, (0.0, 0.0), (5.0, 1.0)).unwrap().len();
+    assert_eq!(to(&m), 1);
+    let n = wall(&mut m, l, t, (5.0, 0.0), (5.0, 4.0));
+    assert_eq!(to(&m), 2);
+    m.set_wall_axis(n, (6.0, 0.0), (6.0, 4.0)).unwrap();
+    assert_eq!(to(&m), 1);
+    m.undo().unwrap();
+    assert_eq!(to(&m), 2);
+    m.undo().unwrap();
+    assert_eq!(to(&m), 1);
 }
 
 struct Rng(u64);
@@ -506,6 +539,12 @@ fn branches(m: &mut Model, l: i64, t: i64, r: &mut Rng) -> Vec<i64> {
         if room > 0.0 && r.below(2) == 0 {
             door(m, w, 0.1 + room * r.of(&[0.0, 0.3, 0.7, 1.0]));
         }
+    }
+    // a curved branch near the end that is pulled
+    if r.below(4) == 0 {
+        let arc = wall(m, l, t, (9.5, 0.0), (9.5, 2.0));
+        m.set_wall_bulge(arc, 0.2).unwrap();
+        ids.push(arc);
     }
     let odd = ids[r.below(ids.len())];
     if odd != ids[0] && r.below(3) == 0 {

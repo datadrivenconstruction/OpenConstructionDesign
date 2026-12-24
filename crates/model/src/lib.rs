@@ -425,6 +425,7 @@ mod views3d;
 mod walls;
 mod opening_gaps;
 pub use opening_gaps::{GapRef, OpeningGap};
+mod wall_near;
 mod wall_spline;
 mod work_planes;
 pub use work_planes::{NamedPlane, WORK_PLANES_KEY};
@@ -939,6 +940,8 @@ pub struct Model {
     pub(crate) serial: u64,
     /// Which parts the path check has cleared, and at which state of the model.
     pub(crate) swing_seen: family_motion::Seen,
+    /// The walls of the level a wall end was last pulled on.
+    pub(crate) level_walls: wall_near::Kept,
 }
 
 impl Model {
@@ -1152,6 +1155,7 @@ impl Model {
             serial: trial::next_serial(),
             finite_bg: Default::default(),
             swing_seen: Default::default(),
+            level_walls: Default::default(),
         };
         m.adopt_derived()?;
         // last: the triggers above are made on the table, not on the view that hides

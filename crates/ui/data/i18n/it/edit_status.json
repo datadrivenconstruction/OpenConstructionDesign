@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Il muro #{id} è bloccato: resta dov'è e l'angolo è aperto",
  "edit_status.corner.join_off": "Il muro #{id} non può unirsi qui: resta dov'è e l'angolo è aperto",
  "edit_status.corner.no_room": "Il muro #{id} taglierebbe un elemento ospitato o scomparirebbe: resta dov'è e l'angolo è aperto",
- "edit_status.corner.pinned_hosted": "Il muro #{id} ha un elemento bloccato: resta dov'è e l'angolo è aperto"
+ "edit_status.corner.pinned_hosted": "Il muro #{id} ha un elemento bloccato: resta dov'è e l'angolo è aperto",
+ "edit_status.corner.curved": "Il muro #{id} è curvo e non viene allungato: resta dov'è e l'angolo è aperto"
 }

@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "Væg #{id} er fastlåst: den blev stående, og hjørnet er åbent",
  "edit_status.corner.join_off": "Væg #{id} må ikke samles her: den blev stående, og hjørnet er åbent",
  "edit_status.corner.no_room": "Væg #{id} ville skære et indbygget element eller forsvinde: den blev stående, og hjørnet er åbent",
- "edit_status.corner.pinned_hosted": "Væg #{id} bærer et fastlåst element: den blev stående, og hjørnet er åbent"
+ "edit_status.corner.pinned_hosted": "Væg #{id} bærer et fastlåst element: den blev stående, og hjørnet er åbent",
+ "edit_status.corner.curved": "Væg #{id} er buet og forlænges ikke: den blev stående, og hjørnet er åbent"
 }

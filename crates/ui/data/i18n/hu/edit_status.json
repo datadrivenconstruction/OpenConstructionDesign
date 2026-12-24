@@ -42,5 +42,6 @@
  "edit_status.corner.pinned": "A(z) #{id} fal rögzítve van: a helyén maradt, a sarok nyitott",
  "edit_status.corner.join_off": "A(z) #{id} fal itt nem csatlakozhat: a helyén maradt, a sarok nyitott",
  "edit_status.corner.no_room": "A(z) #{id} fal elvágna egy beépített elemet vagy eltűnne: a helyén maradt, a sarok nyitott",
- "edit_status.corner.pinned_hosted": "A(z) #{id} falon rögzített elem van: a helyén maradt, a sarok nyitott"
+ "edit_status.corner.pinned_hosted": "A(z) #{id} falon rögzített elem van: a helyén maradt, a sarok nyitott",
+ "edit_status.corner.curved": "A(z) #{id} fal íves, ezért nem hosszabbodik: a helyén maradt, a sarok nyitott"
 }

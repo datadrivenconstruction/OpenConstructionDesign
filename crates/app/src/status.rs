@@ -63,6 +63,7 @@ pub fn left_open_text(left: &[(i64, ddc_model::Stayed)]) -> Option<String> {
             Stayed::JoinOff => "edit_status.corner.join_off",
             Stayed::NoRoom => "edit_status.corner.no_room",
             Stayed::PinnedHosted => "edit_status.corner.pinned_hosted",
+            Stayed::Curved => "edit_status.corner.curved",
         };
         crate::tr(key, &[("id", wall.to_string().as_str())])
     });
