@@ -656,6 +656,12 @@ fn mean(sum: &[u32], n: u32) -> Vec<u8> {
     sum.iter().map(|v| ((v + n / 2) / n) as u8).collect()
 }
 
+#[cfg(not(feature = "gui"))]
+fn nudge(rs: &RenderState, _: (f32, f32)) {
+    match *rs {}
+}
+
+#[cfg(feature = "gui")]
 fn nudge(rs: &RenderState, to: (f32, f32)) {
     if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
         r.set_nudge(to.0, to.1);
