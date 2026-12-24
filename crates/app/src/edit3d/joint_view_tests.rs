@@ -94,7 +94,7 @@ fn a_multi_selection_is_asked_about_its_joints_once() {
 #[test]
 fn a_saved_position_says_what_the_last_check_met_on_the_way_to_it() {
     let (mut ed, id) = doors(1, 1);
-    let rod = ed.model.load_family("family Rod\nextrude Rod circle(0, 0, 2mm) z(0, 2000mm)\n").unwrap();
+    let rod = ed.model.load_family("family Rod\nextrude Rod circle(0, 0, 2mm) z(0, 2000mm)\ntype \"Standard\"\n").unwrap();
     let rod = ed.model.comp_types(rod).unwrap()[0].0;
     let (s, c) = 64f64.to_radians().sin_cos();
     let rod = ed.model.add_component(&CompSpec::at(ed.level, rod, 0.5 + 0.85 * c, 0.1 + 0.85 * s)).unwrap();

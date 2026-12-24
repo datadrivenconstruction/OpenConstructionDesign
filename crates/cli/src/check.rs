@@ -174,7 +174,7 @@ mod motion_tests {
     fn check_says_which_moving_part_was_not_checked() {
         let mut m = ddc_model::Model::open(":memory:").unwrap();
         let level = m.add_level("M0", 0.0).unwrap();
-        let fam = m.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n").unwrap();
+        let fam = m.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\ntype \"Standard\"\n").unwrap();
         let ty = m.comp_types(fam).unwrap()[0].0;
         let id = m.add_component(&ddc_model::CompSpec::at(level, ty, 0.0, 0.0)).unwrap();
         let text = motion_lines(&motion_parts(&m).unwrap());

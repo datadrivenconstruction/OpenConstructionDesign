@@ -161,7 +161,7 @@ fn a_mirrored_sliding_door_slides_the_other_way_in_the_file() {
     let wall = b.wall();
     let fam = b
         .m
-        .load_family("ddcf 4\nfamily Slider\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(0, 0, Width, 40mm) z(10mm, Height)\nextrude Cut void rect(0, -200mm, Width, 200mm) z(0, Height)\njoint Pull slide moves(Leaf) dir(x) range(0, 700mm)\n")
+        .load_family("ddcf 4\nfamily Slider\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(0, 0, Width, 40mm) z(10mm, Height)\nextrude Cut void rect(0, -200mm, Width, 200mm) z(0, Height)\njoint Pull slide moves(Leaf) dir(x) range(0, 700mm)\ntype \"Standard\"\n")
         .unwrap();
     let t = b.m.comp_types(fam).unwrap()[0].0;
     // the two hinge sides: one of the two placements is the mirror of the other
