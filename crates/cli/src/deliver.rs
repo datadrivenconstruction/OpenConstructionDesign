@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
+use ddc_model::{LockError, ProjectLock};
+
 use crate::export::{self, Format};
 use crate::{guarded_in, load, EXIT_FAILED, EXIT_OK, EXIT_PARTIAL, LOG_SCHEMA};
 
@@ -15,7 +17,8 @@ pub const USAGE: &str = "ddc deliver <project> --to <folder> [--name <name>] [--
 
 Hands the finished work over: <folder>/<name>.ddc and one file for each --export (pdf, ifc,
 dwg, xlsx, estimate, cobie, step, gbxml, ...), nothing else. They are made in a temporary folder
-first: when one fails, nothing is put into <folder>. A model without sheets gets a plan sheet per
+beside <folder> and moved in at the end: when anything fails, <folder> stays as it was, also with
+--force. The project is handed over without cloud permissions and the AI journal. A model without sheets gets a plan sheet per
 level in the drawing exports. --name defaults to the input's name. An existing file is kept unless
 --force. --open then starts the editor (ddc-app beside this program, or DDC_APP) on the
 project. The last line printed is the path of the project file: give it to the person.
@@ -90,7 +93,54 @@ struct Delivered {
     warnings: Vec<String>,
 }
 
-fn deliver(a: &Args, stage: &Path) -> Result<Delivered, String> {
+/// A new folder beside `folder` (same drive, so the last step is a rename), else inside it.
+fn stage_for(folder: &Path) -> Result<PathBuf, String> {
+    let name = format!(".ddc-deliver-{}", std::process::id());
+    let beside = folder.parent().map(|p| p.join(&name));
+    for d in beside.into_iter().chain([folder.join(&name)]) {
+        let _ = std::fs::remove_dir_all(&d);
+        if std::fs::create_dir(&d).is_ok() {
+            return Ok(d);
+        }
+    }
+    Err(format!("{}: nothing can be written here; choose another --to", folder.display()))
+}
+
+/// Moves `names` from `stage` into `folder`, all of them or none.
+fn swap(stage: &Path, folder: &Path, names: &[OsString]) -> Result<(), String> {
+    let old = stage.join(".old");
+    std::fs::create_dir_all(&old).map_err(|e| format!("{}: {e}", old.display()))?;
+    let mut done: Vec<(&OsString, bool)> = vec![];
+    let mut failed = None;
+    for n in names {
+        let out = folder.join(n);
+        let had = out.exists();
+        if had {
+            if let Err(e) = std::fs::rename(&out, old.join(n)) {
+                failed = Some(format!("{} is in use or cannot be replaced: {e}", out.display()));
+                break;
+            }
+        }
+        done.push((n, had));
+        if let Err(e) = std::fs::rename(stage.join(n), &out) {
+            failed = Some(format!("{}: {e}", out.display()));
+            break;
+        }
+    }
+    let Some(why) = failed else { return Ok(()) };
+    for (n, had) in done.into_iter().rev() {
+        let out = folder.join(n);
+        if !stage.join(n).exists() {
+            let _ = std::fs::remove_file(&out);
+        }
+        if had {
+            let _ = std::fs::rename(old.join(n), &out);
+        }
+    }
+    Err(why)
+}
+
+fn deliver(a: &Args) -> Result<Delivered, String> {
     let name = match &a.name {
         Some(n) => n.clone(),
         None => a.input.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned()),
@@ -105,14 +155,32 @@ fn deliver(a: &Args, stage: &Path) -> Result<Delivered, String> {
         wanted.push((fmt, file));
     }
     let mut loaded = guarded_in("deliver", || load::load(&a.input))?;
-    std::fs::create_dir_all(stage).map_err(|e| format!("{}: {e}", stage.display()))?;
-    loaded.model.snapshot_to(&stage.join(&project)).map_err(|e| format!("the project could not be saved: {e}"))?;
+    std::fs::create_dir_all(&a.to).map_err(|e| format!("{}: {e}", a.to.display()))?;
+    let folder = std::path::absolute(&a.to).map_err(|e| format!("{}: {e}", a.to.display()))?;
+    let stage = stage_for(&folder)?;
+    let done = fill(a, &project, &wanted, &mut loaded, &stage, &folder);
+    let _ = std::fs::remove_dir_all(&stage);
+    done
+}
+
+fn fill(
+    a: &Args,
+    project: &str,
+    wanted: &[(Format, String)],
+    loaded: &mut load::Loaded,
+    stage: &Path,
+    folder: &Path,
+) -> Result<Delivered, String> {
+    loaded
+        .model
+        .save_shared_copy(&stage.join(project), false, &mut |_, _| Ok(()))
+        .map_err(|e| format!("the project could not be saved: {e}"))?;
     let mut warnings = loaded.warnings.clone();
     // after the project is saved: the sheets made for the drawings stay out of it
     if wanted.iter().any(|(f, _)| export::is_sheet_format(*f)) {
         export::add_auto_sheets(&mut loaded.model)?;
     }
-    for (fmt, file) in &wanted {
+    for (fmt, file) in wanted {
         let out = stage.join(file);
         let w = guarded_in("deliver", || export::write_from(&loaded.model, *fmt, &out, Some(&a.input), false))?;
         warnings.extend(w.into_iter().map(|w| format!("{file}: {w}")));
@@ -124,23 +192,24 @@ fn deliver(a: &Args, stage: &Path) -> Result<Delivered, String> {
         .filter(|e| e.path().is_file())
         .map(|e| e.file_name())
         .collect();
-    names.sort_by_key(|n| (n.to_str() != Some(project.as_str()), n.clone()));
-    std::fs::create_dir_all(&a.to).map_err(|e| format!("{}: {e}", a.to.display()))?;
-    let folder = std::path::absolute(&a.to).map_err(|e| format!("{}: {e}", a.to.display()))?;
+    names.sort_by_key(|n| (n.to_str() != Some(project), n.clone()));
+    // held until the new files are in: the editor cannot open one half-way
+    let mut claims = vec![];
     for n in &names {
         let out = folder.join(n);
         if export::same_file(&out, &a.input) {
             return Err(format!("deliver: {} is the input itself: choose another folder or --name", out.display()));
         }
         export::check_new(&out, &[], a.force)?;
+        if out.is_file() && out.extension().is_some_and(|x| x == "ddc") {
+            claims.push(ProjectLock::acquire(&out).map_err(|e| match e {
+                LockError::Busy => format!("deliver: {} is open in the editor: close it there or choose another --name", out.display()),
+                LockError::Io(e) => format!("{}: {e}", out.display()),
+            })?);
+        }
     }
-    let mut files = vec![];
-    for n in &names {
-        let out = folder.join(n);
-        std::fs::copy(stage.join(n), &out).map_err(|e| format!("{}: {e}", out.display()))?;
-        files.push(out);
-    }
-    Ok(Delivered { files, warnings })
+    swap(stage, folder, &names)?;
+    Ok(Delivered { files: names.iter().map(|n| folder.join(n)).collect(), warnings })
 }
 
 /// Starts the editor on `file` and leaves it running.
@@ -185,11 +254,7 @@ fn detach(c: &mut std::process::Command) {
 
 /// Returns (stdout text, exit code).
 pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
-    let stage = std::env::temp_dir().join(format!("ddc_deliver_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&stage);
-    let done = deliver(a, &stage);
-    let _ = std::fs::remove_dir_all(&stage);
-    let d = match done {
+    let d = match deliver(a) {
         Ok(d) => d,
         Err(e) if json_out => {
             return (json!({"schema": LOG_SCHEMA, "command": "deliver", "exit": EXIT_FAILED, "error": e}).to_string(), EXIT_FAILED)
