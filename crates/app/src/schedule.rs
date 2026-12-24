@@ -490,6 +490,15 @@ impl Scope {
         }
     }
 
+    /// The levels a placed key lists when it names none: the open level, as such sheets always
+    /// showed, but the building for components and where that level would leave a bare header.
+    pub fn placed(ed: &Editor, cat: Cat) -> Scope {
+        match Scope::unsaid(ed, cat) {
+            Scope::Levels(_) if cat.of_level() && (cat == Cat::Components || count(ed, cat) == 0) => Scope::Building,
+            s => s,
+        }
+    }
+
     /// The scope of level `names` as the model spells them; none: the whole building.
     pub fn named(ed: &Editor, names: &[String]) -> Result<Scope, String> {
         if names.is_empty() {
