@@ -66,7 +66,7 @@ pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
 }
 
 pub(super) fn seps(ed: &Editor, level: i64) -> Vec<Part> {
-    let Some(code) = code_of("room_sep").filter(|_| ed.rooms3d_pref) else {
+    let Some(code) = code_of("room_sep") else {
         return vec![];
     };
     let m = &ed.model;
