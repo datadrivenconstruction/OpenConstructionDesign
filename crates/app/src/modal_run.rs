@@ -194,11 +194,12 @@ pub fn count_and_period(stats: &serde_json::Value) -> (usize, f64) {
 }
 
 /// The status line after a run: its first period, and why the run is suspect.
-pub fn done_text(r: &ddc_model::CalcRun) -> String {
+pub fn done_text(cat: &ddc_ui::i18n::Catalog, r: &ddc_model::CalcRun) -> String {
+    let num = |v, places| crate::units::fmt_num_lang(v, places, cat.lang);
     let (n, t) = count_and_period(&r.stats);
-    let mut out = crate::tr("modal.done", &[("n", &n.to_string()), ("t", &format!("{t:.3}"))]);
+    let mut out = cat.tf("modal.done", &[("n", &n.to_string()), ("t", &num(t, 3))]);
     for x in r.notes().iter().filter(|x| x.key.starts_with("calc.suspect")) {
-        out = format!("{out} {}", x.fill(&crate::tr(x.key, &[]), &x.names, |t| format!("{t:.1}")));
+        out = format!("{out} {}", x.fill(&cat.t(x.key), &x.names, |t| num(t, 1)));
     }
     out
 }
@@ -212,7 +213,8 @@ fn show(a: &mut EditorApp, mode: Option<usize>, id: i64) {
         v.want = mode;
     });
     if let Ok(Some(r)) = a.ed.model.calc_run(id) {
-        a.ed.say(Severity::Warning, done_text(&r));
+        let text = done_text(&a.sh.cat, &r);
+        a.ed.say(Severity::Warning, text);
     }
 }
 

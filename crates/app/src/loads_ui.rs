@@ -53,11 +53,11 @@ fn length_unit(u: Units) -> (&'static str, f64) {
     }
 }
 
-/// Up to `places` decimals, no trailing zeros.
+/// Up to `places` decimals, no trailing zeros, in the decimal mark of the interface language.
 pub fn number(v: f64, places: usize) -> String {
-    let s = format!("{v:.places$}");
-    match s.contains('.') {
-        true => s.trim_end_matches('0').trim_end_matches('.').to_string(),
+    let s = crate::units::fmt_fixed_mark(v, places, crate::units::ui_decimal_mark());
+    match s.contains(['.', ',']) {
+        true => s.trim_end_matches('0').trim_end_matches(['.', ',']).to_string(),
         false => s,
     }
 }
@@ -984,6 +984,19 @@ mod tests {
         // two 6 x 6 m slabs at 3 and 2 kN/m2: 180 kN
         assert_eq!(totals(&differ)["Live"], 180_000.0);
         assert_eq!(labels(&differ, Units::Metric)[&("slab".to_string(), 1)], "3\u{a0}kN/m\u{b2}");
+    }
+
+    /// "1.234" in a German field was read back as 1234.
+    #[test]
+    fn struct_loads_numbers_take_the_decimal_mark_of_the_language() {
+        use crate::units::{set_ui_decimal_mark, DecimalMark};
+        for (mark, text) in [(DecimalMark::Point, "1.234"), (DecimalMark::Comma, "1,234")] {
+            set_ui_decimal_mark(mark);
+            assert_eq!(number(1.234, 3), text);
+            assert_eq!(parse_number(&number(1.234, 3)), Some(1.234));
+            assert_eq!(number(3.0, 2), "3");
+        }
+        set_ui_decimal_mark(DecimalMark::Point);
     }
 
     #[test]

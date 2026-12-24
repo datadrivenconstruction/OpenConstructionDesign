@@ -255,13 +255,13 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
         let mut numbers_done = false;
         let (u, loc) = (active_units(), Loc::of(crate::ui_is_ru()));
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
+            kit::stack(ui, |ui| {
                 let salt = st.name.clone();
                 numbers_done = numbers(ui, &salt, &mut st.scale, &mut st.rot, u, loc);
             });
             if let Some(id) = preview(ui.ctx(), st) {
                 ui.add_space(ui.spacing().item_spacing.x);
-                ui.vertical(|ui| {
+                kit::stack(ui, |ui| {
                     ui.image((id, egui::vec2(side * 2.0, side * 2.0)));
                     ui.weak(t("mat_texture.tex.preview"));
                 });
@@ -285,7 +285,7 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
     let lid = ui.label(&file_l).id;
     ui.horizontal(|ui| {
         // Browse takes its own width at the right edge, the path field the rest
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(kit::from_far_end(ui), |ui| {
             let browse = t("mat_texture.tex.browse");
             if Button::quiet(&browse).show(ui, &th).clicked() || crate::file_pick::ready("ui:texture") {
                 if let Some(p) = crate::file_pick::Dlg::new()

@@ -377,6 +377,44 @@ pub fn wrapping_keys<R>(add: impl FnOnce() -> R) -> R {
     out
 }
 
+/// A column of a row, its lines starting on the side that row starts from.
+pub fn stack<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
+    ui.with_layout(egui::Layout::top_down(side), add).inner
+}
+
+/// Layout of a row filled from its far end: the button first, the field takes the rest.
+pub fn from_far_end(ui: &egui::Ui) -> egui::Layout {
+    match ui.layout().prefer_right_to_left() {
+        true => egui::Layout::left_to_right(egui::Align::Center),
+        false => egui::Layout::right_to_left(egui::Align::Center),
+    }
+}
+
+/// True where the lines of `ui` start on the right: property rows are mirrored there.
+fn mirrored(ui: &egui::Ui) -> bool {
+    let l = ui.layout();
+    l.main_dir() == egui::Direction::TopDown && l.horizontal_align() == egui::Align::Max
+}
+
+/// The row a property is drawn in where rows are mirrored: name at the right, then value, unit.
+fn mirrored_row(ui: &mut egui::Ui) -> Option<egui::Ui> {
+    if !mirrored(ui) {
+        return None;
+    }
+    let size = egui::vec2(ui.available_width(), row_h(ui));
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+    row.spacing_mut().item_spacing = egui::vec2(GAP, 0.0);
+    Some(row)
+}
+
+/// True inside a [`mirrored_row`].
+fn in_mirrored_row(ui: &egui::Ui) -> bool {
+    ui.layout().main_dir() == egui::Direction::RightToLeft
+}
+
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
 fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
     key_spill(ui, k, 0.0)
@@ -390,9 +428,10 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
     // the narrow panel gives the key less than its least width: a label it cannot hold is not
     // cut but takes the whole row, above its value
-    let narrow = w < ddc_ui::theme::layout::PROP_KEY_MIN;
+    let rtl = in_mirrored_row(ui);
+    let narrow = !rtl && w < ddc_ui::theme::layout::PROP_KEY_MIN;
     let mut full = g.elided && narrow;
-    if g.elided && WRAP_KEYS.with(|x| x.get()) {
+    if g.elided && !rtl && WRAP_KEYS.with(|x| x.get()) {
         // lines break at spaces only: a column narrower than one of the words gives way too
         full = narrow || k.split_whitespace().any(|word| key_galley(ui, word, w, c).elided);
         let wrap = if full { w + GAP + WIDGET_W } else { w };
@@ -412,14 +451,20 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
         ui,
         w,
         h,
-        egui::Layout::left_to_right(egui::Align::Center),
+        match rtl {
+            true => egui::Layout::right_to_left(egui::Align::Center),
+            false => egui::Layout::left_to_right(egui::Align::Center),
+        },
         |ui| {
             let elided = g.elided;
             #[cfg(test)]
             let rows = g.rows.len();
             let size = egui::vec2(g.size().x.min(w), g.size().y);
             let (mut r, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
-            r.max.x = r.min.x + g.size().x;
+            match rtl {
+                true => r.min.x = r.max.x - g.size().x,
+                false => r.max.x = r.min.x + g.size().x,
+            }
             #[cfg(test)]
             ui.ctx().data_mut(|d| {
                 d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, rows, elided))
@@ -847,6 +892,13 @@ pub fn props_gutter_end(ui: &egui::Ui) {
 /// [`props`] with the key column width given by the caller.
 pub fn props_at(ui: &mut egui::Ui, id: &str, kw: f32, add: impl FnOnce(&mut egui::Ui)) {
     ui.data_mut(|d| d.insert_temp(egui::Id::new("ddc.props.key_w"), kw));
+    if mirrored(ui) {
+        ui.push_id((id, kw.to_bits()), |ui| {
+            no_gap(ui, Gap::Rows);
+            add(ui);
+        });
+        return;
+    }
     // a grid places cells by the widths of its last frame: a new key width starts a new grid, or
     // the rows would overflow the panel for a frame when the scroll bar comes in, and widen it
     egui::Grid::new((id, kw.to_bits()))
@@ -900,7 +952,10 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
     cell(
         ui,
         UNIT_W,
-        egui::Layout::left_to_right(egui::Align::Center),
+        match in_mirrored_row(ui) {
+            true => egui::Layout::right_to_left(egui::Align::Center),
+            false => egui::Layout::left_to_right(egui::Align::Center),
+        },
         |ui| {
             ui.label(RichText::new(ddc_ui::rtl::display(unit)).color(c));
         },
@@ -910,6 +965,9 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
 /// Text value: right-aligned across the value and unit columns (long names do not widen
 /// the grid).
 pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv(&mut row, k, v);
+    }
     key(ui, k);
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
@@ -921,9 +979,12 @@ pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
     let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, col));
     job.wrap = egui::text::TextWrapping::truncate_at_width(max);
     let g = ui.fonts(|f| f.layout_job(job));
-    let right = r.right() + GAP + UNIT_W;
+    let x = match in_mirrored_row(ui) {
+        true => r.left() - GAP - UNIT_W,
+        false => r.right() + GAP + UNIT_W - g.size().x,
+    };
     ui.painter().galley(
-        egui::pos2(right - g.size().x, r.center().y - g.size().y / 2.0),
+        egui::pos2(x, r.center().y - g.size().y / 2.0),
         g,
         col,
     );
@@ -946,19 +1007,24 @@ pub fn kv_widget_w<R>(
     want: f32,
     add: impl FnOnce(&mut egui::Ui, f32) -> R,
 ) -> R {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_widget_w(&mut row, k, want, add);
+    }
     let label = key(ui, k).rect;
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
-    let room = (r.min.x - label.right() - GAP).max(0.0);
+    let rtl = in_mirrored_row(ui);
+    let room = if rtl { label.left() - r.max.x } else { r.min.x - label.right() };
+    let room = (room - GAP).max(0.0);
     let w = want.clamp(WIDGET_W, WIDGET_W + room);
     let span = egui::Rect::from_min_size(
-        egui::pos2(r.min.x + WIDGET_W - w, r.min.y),
+        egui::pos2(if rtl { r.max.x - WIDGET_W } else { r.min.x + WIDGET_W - w }, r.min.y),
         egui::vec2(w, h),
     );
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(span)
-            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+            .layout(from_far_end(ui)),
     );
     // a bare combo box fills the column too, like the kit dropdowns given WIDGET_W
     child.spacing_mut().combo_width = w;
@@ -1027,6 +1093,9 @@ pub const WIDGET_W: f32 = VAL_W + GAP + UNIT_W;
 
 /// Numeric row: value right-aligned, unit in a separate column.
 pub fn kv_num(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_num(&mut row, k, v);
+    }
     let v = v.into();
     let (n, u) = split_unit(&v);
     // a short number leaves most of its right-aligned cell empty: a long label may use it
@@ -1107,6 +1176,9 @@ pub fn kv_edit(
     unit: &str,
     tip: &str,
 ) -> Option<String> {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_edit(&mut row, k, buf, unit, tip);
+    }
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
     let r = cell(
@@ -1143,6 +1215,9 @@ pub fn kv_text(
     hint: &str,
     align: egui::Align,
 ) -> egui::Response {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_text(&mut row, k, buf, unit, tip, hint, align);
+    }
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
     let r = cell(
@@ -1183,6 +1258,9 @@ pub fn kv_length_hint(
     tip: &str,
     hint: &str,
 ) -> Option<f64> {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_length_hint(&mut row, k, buf, u, tip, hint);
+    }
     let label = key(ui, k).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     let mut out = None;
     let cur = parse_edit_length(buf, u);
@@ -1401,6 +1479,9 @@ pub fn kv_field(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: N
 /// [`kv_field`] in an explicit language (no global read).
 #[allow(clippy::too_many_arguments)]
 pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str, ru: bool) -> bool {
+    if let Some(mut row) = mirrored_row(ui) {
+        return kv_field_lang(&mut row, salt, k, v, kind, lo, hi, unit, ru);
+    }
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
     let done = cell(

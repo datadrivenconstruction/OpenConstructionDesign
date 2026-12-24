@@ -12,6 +12,7 @@ use super::materials_win::{num_text, parse_num};
 use super::{run, t};
 use crate::editor::Editor;
 use crate::ui_kit;
+use crate::units::{ui_decimal_mark, DecimalMark};
 
 /// Rows of the section; the density has its row in the card above.
 const ROWS: [(MatKey, &str, &str); 3] = [
@@ -30,6 +31,8 @@ struct St {
     /// The user has typed in the source box, also if it now reads as before.
     typed: bool,
     error: Option<String>,
+    /// The decimal mark the texts are written in.
+    mark: Option<DecimalMark>,
 }
 
 thread_local! {
@@ -60,9 +63,10 @@ fn sources(v: &[MatValue]) -> String {
 
 fn sync(st: &mut St, ed: &Editor, name: &str) {
     let now: Vec<MatValue> = ed.model.material_values(name).map(Vec::from).unwrap_or_default();
-    if st.name != name || st.seen != now {
+    let mark = Some(ui_decimal_mark());
+    if st.name != name || st.seen != now || st.mark != mark {
         let text = if now.is_empty() { Default::default() } else { texts(&now) };
-        *st = St { name: name.into(), text, source: sources(&now), seen: now, typed: false, error: None };
+        *st = St { name: name.into(), text, source: sources(&now), seen: now, typed: false, error: None, mark };
     }
 }
 
@@ -87,7 +91,7 @@ fn agent_list(v: &[MatValue]) -> Option<String> {
     let one = |v: &MatValue| {
         let label = ROWS.iter().find(|r| r.0 == v.key).map_or("view_gfx.mat.density", |r| r.1);
         let source = if v.source.is_empty() { t("materials.mat.source_none") } else { v.source.clone() };
-        let number = v.si.map_or_else(String::new, |x| v.key.shown(x).to_string());
+        let number = num_text(v.si.map(|x| v.key.shown(x)));
         format!("{} {number} ({source})", t(label))
     };
     let list: Vec<String> = v.iter().filter(|v| v.agent).map(one).collect();
@@ -111,7 +115,8 @@ fn commit(ed: &mut Editor, st: &mut St, i: usize) {
     };
     let si = v.map(|v| v * key.scale());
     if let Some(Err(ddc_model::Error::Field(e))) = si.map(|x| key.check(x)) {
-        let args = e.args();
+        let shown = |v: String| ddc_model::num_text::parse_invariant(&v).map_or(v, |x| num_text(Some(x)));
+        let args: Vec<_> = e.args().into_iter().map(|(k, v)| (k, shown(v))).collect();
         let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
         st.error = Some(format!("{}: {}", t(label), crate::tr(e.key(), &args)));
         return;
@@ -143,7 +148,7 @@ fn used(ed: &Editor, material: &str) -> String {
     let Ok(Some([e, g, density])) = ed.model.frame_material(material) else {
         return t("materials.mat.calc_none");
     };
-    let gpa = |v: f64| format!("{} {}", (v / 1e6).round() / 1e3, t("materials.unit.gpa"));
+    let gpa = |v: f64| format!("{} {}", num_text(Some((v / 1e6).round() / 1e3)), t("materials.unit.gpa"));
     let typical = ed.model.frame_material_typical(material).unwrap_or([true; 3]);
     let values = ed.model.material_values(material).ok();
     let mark_of = |v: String, typical: bool, keys: &[MatKey]| {
@@ -168,7 +173,11 @@ fn used(ed: &Editor, material: &str) -> String {
         }
     };
     let kg = match density > 0.0 {
-        true => mark_of(format!("{density} {}", t("view_gfx.unit.density")), typical[2], &[MatKey::Density]),
+        true => mark_of(
+            format!("{} {}", num_text(Some(density)), t("view_gfx.unit.density")),
+            typical[2],
+            &[MatKey::Density],
+        ),
         false => t("materials.mat.density_none"),
     };
     let (e, g) = (mark_of(gpa(e), typical[0], &[MatKey::E]), mark_of(gpa(g), typical[1], &[MatKey::E, MatKey::Poisson]));
@@ -177,6 +186,22 @@ fn used(ed: &Editor, material: &str) -> String {
         true => format!("{line} {}", t("materials.mat.typical_check")),
         false => line,
     }
+}
+
+/// The source over the whole width of the card; a longer one wraps, so all of it can be read.
+fn source_field(ui: &mut egui::Ui, text: &mut String) -> egui::Response {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let label = ui.weak(t("materials.mat.value_source"));
+    let field = ddc_ui::widgets::text_area(text, &th)
+        .id_salt("materials.mat.value_source")
+        .desired_rows(1)
+        .desired_width(f32::INFINITY)
+        .return_key(None::<egui::KeyboardShortcut>);
+    let r = ui.add(field).labelled_by(label.id);
+    if r.changed() {
+        *text = text.replace(['\r', '\n'], " ");
+    }
+    r
 }
 
 pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
@@ -190,7 +215,7 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
         }
         ui.add(egui::Label::new(egui::RichText::new(t("materials.mat.calc_use")).weak()).wrap());
         ui.add(egui::Label::new(egui::RichText::new(used(ed, material)).weak()).wrap());
-        let (mut row, mut source) = (None, false);
+        let mut row = None;
         ui_kit::props(ui, "materials.mat.calc", |ui| {
             for (i, (_, key, unit)) in ROWS.into_iter().enumerate() {
                 let (name, unit) = (t(key), if unit.is_empty() { String::new() } else { t(unit) });
@@ -199,11 +224,10 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
                     row = Some(i);
                 }
             }
-            let name = t("materials.mat.value_source");
-            let r = ui_kit::kv_text(ui, &name, &mut st.source, "", &name, "", egui::Align::Min);
-            st.typed |= r.changed();
-            source = r.lost_focus();
         });
+        let r = source_field(ui, &mut st.source);
+        st.typed |= r.changed();
+        let source = r.lost_focus() || (r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
         if let Some(i) = row {
             commit(ed, st, i);
         }
@@ -220,7 +244,7 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
             }
         }
         if let Some(d) = to_confirm(st).filter(|_| !st.seen.iter().any(|v| v.agent && v.key == MatKey::Density)) {
-            let (value, unit) = (d.to_string(), t("view_gfx.unit.density"));
+            let (value, unit) = (num_text(Some(d)), t("view_gfx.unit.density"));
             ui_kit::warn_note(ui, crate::tr("materials.mat.density_typical", &[("value", &value), ("unit", &unit)]));
             if ui_kit::secondary_button(ui, t("materials.mat.confirm")).clicked() {
                 let set = MatSet { key: MatKey::Density, si: Some(d), source: typed_source(st) };
@@ -263,6 +287,49 @@ mod tests {
         ed.undo();
         sync(&mut st, &ed, "Zz Steel");
         assert_eq!(st.text, ["", "", ""]);
+    }
+
+    #[test]
+    fn numbers_are_shown_and_read_with_the_decimal_mark_of_the_language() {
+        crate::units::set_ui_decimal_mark(DecimalMark::Comma);
+        let (mut ed, mut st) = opened("Timber Zz");
+        assert!(used(&ed, "Timber Zz").contains("0,688 "), "{}", used(&ed, "Timber Zz"));
+        st.text[1] = "0,35".into();
+        commit(&mut ed, &mut st, 1);
+        assert_eq!(st.error, None);
+        sync(&mut st, &ed, "Timber Zz");
+        assert_eq!((st.seen[1].si, st.text[1].as_str()), (Some(0.35), "0,35"));
+        let rev = ed.revision;
+        commit(&mut ed, &mut st, 1);
+        assert_eq!(ed.revision, rev, "leaving the field writes nothing");
+        st.text[1] = "0,75".into();
+        commit(&mut ed, &mut st, 1);
+        assert!(st.error.take().is_some_and(|e| e.contains("0,75") && !e.contains("0.")));
+        crate::units::set_ui_decimal_mark(DecimalMark::Point);
+        sync(&mut st, &ed, "Timber Zz");
+        assert_eq!(st.text[1], "0.35", "the text follows a change of language");
+    }
+
+    #[test]
+    fn a_long_source_is_shown_whole() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        ctx.set_fonts(ddc_ui::theme::font_definitions());
+        let height = |text: &str| {
+            let (mut text, mut h) = (text.to_string(), 0.0);
+            for _ in 0..2 {
+                let _ = ctx.run(egui::RawInput::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        ui.set_max_width(400.0);
+                        let r = source_field(ui, &mut text);
+                        assert!(r.rect.width() <= 400.5, "{}", r.rect.width());
+                        h = r.rect.height();
+                    });
+                });
+            }
+            h
+        };
+        let long = "Certificate 7 of the supplier, page 12, table of the mean values, ".repeat(4);
+        assert!(height(&long) > 2.5 * height("Certificate 7"), "it wraps over several lines");
     }
 
     #[test]
