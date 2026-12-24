@@ -65,6 +65,17 @@ COUNT = r"""(() => {
 ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 
 
+def full_frames(log):
+    """Frames that ran every program the last model frame ran."""
+    frames = {}
+    for tick, _, _, tris, programs, _ in log:
+        f = frames.setdefault(tick, [set(), 0])
+        f[0].update(programs)
+        f[1] += tris
+    model = [frames[t] for t in sorted(frames) if frames[t][1] > 100_000]
+    return sum(model[-1][0] <= f[0] for f in model) if model else 0
+
+
 def one(play, path, shot):
     browser = play.chromium.launch(args=ARGS)
     try:
@@ -126,7 +137,7 @@ def one(play, path, shot):
             "load_s": load, "first_frame_s": first, "settled_s": settled, "shot_s": read, "total_s": settled + read,
             "complete_at_shot": 0 if line else 1, "complete_s": complete if line else settled + read,
             "last_frame_tris": frames[-1][1],
-            "longest_gap_ms": gap, "p95_gap_ms": gap95, "idle_frames_5s": idle,
+            "full_frames": full_frames(c["log"]), "longest_gap_ms": gap, "p95_gap_ms": gap95, "idle_frames_5s": idle,
             "editor_frames": editor, "drawn_frames": len(frames), "draws": c["draws"], "triangles": int(c["tris"]),
             "passes": c["passes"], "programs_at_load": linked0, "programs_at_3d": c["linked"] - linked0,
             "link_ms_load": ms0, "link_ms_3d": c["link_ms"] - ms0, "shader_bytes": c["shader_bytes"],
