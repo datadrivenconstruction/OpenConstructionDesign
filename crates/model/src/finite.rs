@@ -777,6 +777,19 @@ mod tests {
                 .min()
                 .unwrap()
         };
+        // probe, not for merge: the same two opens in both orders
+        for round in 0..6 {
+            let (a, b) = if round % 2 == 0 {
+                let a = time(&sealed, "pa");
+                (a, time(&foreign, "pb"))
+            } else {
+                let b = time(&foreign, "pb");
+                (time(&sealed, "pa"), b)
+            };
+            use std::io::Write;
+            let first = if round % 2 == 0 { "sealed" } else { "both" };
+            let _ = writeln!(std::io::stderr(), "PROBE round={round} first={first} sealed={a:?} both={b:?}");
+        }
         let fast = time(&sealed, "fast");
         let slow = time(&foreign, "slow");
         eprintln!("open of 1.5M rows: sealed {fast:?}, both scans {slow:?}");
