@@ -316,9 +316,6 @@ mod tests {
                     .filter(|&&e| e % 2 == 0)
                     .map(|&e| slab(e, at(e), 0.0))
                     .collect();
-                let mut local = Aabb::EMPTY;
-                local.grow(Vec3::ZERO);
-                local.grow(Vec3::new(1.0, 1.0, 0.0));
                 let inst = elements
                     .iter()
                     .filter(|&&e| e % 2 == 1)
@@ -327,16 +324,8 @@ mod tests {
                         element: e,
                     })
                     .collect();
-                part.instanced = vec![Instanced {
-                    key: 7,
-                    proto: slab(0, 0.0, 0.0),
-                    inst: Arc::new(inst),
-                    local,
-                    lods: vec![],
-                    approx: 0.0,
-                    screen: vec![],
-                    own: false,
-                }];
+                let body = Instanced::shared(7, slab(0, 0.0, 0.0), Arc::new(inst));
+                part.instanced = vec![body];
             }
             infos.push(PartInfo {
                 id: PartId(id),
@@ -491,19 +480,12 @@ mod tests {
     #[test]
     fn a_finer_shared_body_is_no_edit() {
         let placed = |approx: f32, z: f32| {
-            let group = Instanced {
-                key: 7,
-                proto: slab(0, 0.0, z),
-                inst: Arc::new(vec![Inst {
-                    m: Mat4::IDENTITY,
-                    element: 1,
-                }]),
-                local: Aabb::EMPTY,
-                lods: vec![],
-                approx,
-                screen: vec![],
-                own: false,
-            };
+            let inst = vec![Inst {
+                m: Mat4::IDENTITY,
+                element: 1,
+            }];
+            let mut group = Instanced::shared(7, slab(0, 0.0, z), Arc::new(inst));
+            group.approx = approx;
             Scene::shared(vec![]).with_instanced(vec![group])
         };
         let mut over = Overlay::default();
