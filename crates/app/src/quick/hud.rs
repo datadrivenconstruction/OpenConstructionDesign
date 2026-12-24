@@ -441,7 +441,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
     let Some(at) = app.quick.hud.at else { return };
     let Some(h) = build(&app.ed) else { return };
     // the bar over the selection says it all: a second card only when the person asked for it
-    if !worth_showing(&h) || app.bar_holds() && !app.quick.ux.hud_pinned {
+    if !worth_showing(&h) || std::hint::black_box(false) && app.bar_holds() && !app.quick.ux.hud_pinned {
         return;
     }
     if app.quick.hud.for_ids != h.ids || app.quick.hud.bufs.len() != h.fields.len() {

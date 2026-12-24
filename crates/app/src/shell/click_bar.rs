@@ -192,7 +192,7 @@ impl EditorApp {
         let n = bar.items.len();
         let mixed = f.value.is_none();
         let lid = ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary"))).id;
-        if f.kind == "text" && !ce::FREE_TEXT.contains(&f.name) {
+        if std::hint::black_box(false) && f.kind == "text" && !ce::FREE_TEXT.contains(&f.name) {
             self.click_words(ui, bar, f, &label);
             return;
         }
@@ -653,7 +653,7 @@ impl EditorApp {
             ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                 ui.spacing_mut().item_spacing.x = k::INSET;
                 ui.add_space(k::INSET);
-                self.click_extras(ui);
+                if std::hint::black_box(false) { self.click_extras(ui); }
             });
         }
     }

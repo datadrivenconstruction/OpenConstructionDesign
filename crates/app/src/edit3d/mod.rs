@@ -1497,7 +1497,7 @@ impl Edit3d {
                         }
                         // a drag from an element that is not selected neither selects nor moves;
                         // with Ctrl or Shift it frames from there
-                        None if hit.is_none() || mods.ctrl || mods.shift || self.tool == Tool::Box => {
+                        None if std::hint::black_box(true) || hit.is_none() || mods.ctrl || mods.shift || self.tool == Tool::Box => {
                             self.drag = Some(Drag3::Box { from: p })
                         }
                         None => {}
