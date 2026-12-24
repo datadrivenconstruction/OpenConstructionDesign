@@ -932,4 +932,42 @@ mod tests {
         });
         assert_eq!(n, 3, "a component looks at the three openings of its wall");
     }
+
+    #[test]
+    fn a_family_door_is_drawn_by_its_own_plan_symbol_not_a_generic_arc() {
+        let (mut m, short) = model();
+        let (level, wall_type): (i64, i64) =
+            m.sql().query_row("SELECT level, wtype FROM wall WHERE id=?1", [short], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let w = m
+            .add_wall(&WallSpec { a: (0.0, 5.0), b: (30.0, 5.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        // no symbol lines and no joints: only the IFC operation says how the leaf moves
+        let bare = |name: &str, ifc: &str| {
+            format!("ddcf 4\nfamily {name}\ncategory door\nhost wall\n{ifc}param Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-450mm, -20mm, 450mm, 20mm) z(0, Height)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\ntype \"Standard\"\n")
+        };
+        let mut put = |m: &mut Model, f: i64, x: f64| {
+            let t = m.comp_types(f).unwrap()[0].0;
+            m.add_opening_component(w, t, x, Swing::default()).unwrap().0
+        };
+        for (k, name) in ["Single Swing Door", "Pocket Door", "Sliding Door"].into_iter().enumerate() {
+            let f = m.load_library_family(name).unwrap();
+            put(&mut m, f, 3.0 + 4.0 * k as f64);
+        }
+        let f = m.load_family(&bare("Bare Sliding", "ifc IfcDoor SLIDING_TO_LEFT\n")).unwrap();
+        put(&mut m, f, 15.0);
+        let f = m.load_family(&bare("Bare Swing", "")).unwrap();
+        let swings = put(&mut m, f, 18.0);
+        let plain = m
+            .add_opening(w, &OpeningSpec { along: 22.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() })
+            .unwrap();
+        let prims = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap().prims;
+        let mut arcs: Vec<i64> =
+            prims.iter().filter_map(|p| match p { crate::ViewPrim::DoorSwing { opening, .. } => Some(*opening), _ => None }).collect();
+        let mut leaves: Vec<i64> =
+            prims.iter().filter_map(|p| match p { crate::ViewPrim::DoorLeaf { opening, .. } => Some(*opening), _ => None }).collect();
+        arcs.sort();
+        leaves.sort();
+        assert_eq!(arcs, [swings, plain]);
+        assert_eq!(leaves, [swings, plain]);
+    }
 }
