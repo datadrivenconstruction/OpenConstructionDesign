@@ -761,8 +761,12 @@ mod tests {
             l.split(',').nth(3).and_then(|v| v.parse().ok()).expect("a number")
         };
         let rho = m.material("Concrete").unwrap().spec.density.expect("concrete density");
-        for (weight, volume) in [("GrossWeight", "GrossVolume"), ("NetWeight", "NetVolume")] {
-            assert!((said(weight) - said(volume) * rho).abs() < 1.0, "{weight} {} {volume} {}", said(weight), said(volume));
+        let net: f64 = m
+            .sql()
+            .query_row("SELECT volume FROM member_qty WHERE kind='beam' AND ref=?1", [beam], |r| r.get(0))
+            .unwrap();
+        for (weight, volume) in [("GrossWeight", 0.3 * 0.5 * 4.0), ("NetWeight", net)] {
+            assert!((said(weight) - volume * rho).abs() < 1.0, "{weight} {} of {volume} m3", said(weight));
         }
         assert!(said("NetWeight") < said("GrossWeight"));
     }
