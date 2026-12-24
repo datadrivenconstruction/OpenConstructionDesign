@@ -3212,6 +3212,34 @@ mod tests {
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
     }
 
+    /// The lean programs of a view draw what the full ones draw: plain, cut and with a ghost.
+    #[test]
+    fn lean_programs_draw_the_same_pixels() {
+        let scene = Scene::new(vec![
+            block(1, [150, 160, 130], [-6.0, -6.0, -0.2], [6.0, 6.0, 0.0]),
+            block(2, [180, 90, 60], [-2.0, -1.0, 0.0], [0.0, 1.0, 2.4]),
+            block(3, [90, 120, 170], [0.8, -0.6, 0.0], [2.0, 0.6, 1.2]),
+        ]);
+        let cam = OrbitCamera { target: glam::Vec3::new(0.0, 0.0, 0.8), distance: 11.0, scene_radius: 8.0, ..Default::default() };
+        let mut ghost = [1.0; 16];
+        ghost[0] = -0.3;
+        let views = [
+            ("plain", None, None),
+            ("cut", Some([-6.0, -6.0, -1.0, 6.0, 6.0, 1.0]), None),
+            ("ghost", None, Some(ghost)),
+        ];
+        for quality in [Quality::Low, Quality::Medium] {
+            for (name, clip, cats) in views {
+                let look = Look { clip, cats, quality, ..Look::default() };
+                let Some(lean) = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look)) else { return };
+                crate::renderer::FULL_PROGRAMS.set(true);
+                let full = render_rgba(&scene, &cam, (240, 160), &look);
+                crate::renderer::FULL_PROGRAMS.set(false);
+                assert!(lean.rgba == full.unwrap().rgba, "{name} {quality:?}");
+            }
+        }
+    }
+
     fn block(element: u32, rgb: [u8; 3], a: [f32; 3], b: [f32; 3]) -> SceneMesh {
         let p = |i: usize| [if i & 1 == 0 { a[0] } else { b[0] }, if i & 2 == 0 { a[1] } else { b[1] }, if i & 4 == 0 { a[2] } else { b[2] }];
         let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
