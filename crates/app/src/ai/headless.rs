@@ -440,8 +440,12 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             if let Some(p) = s.plan() {
                 deletes = run_end::deletes(&ed.model, p);
             }
+            let drafted = s.plan().map(|p| p.compiled.steps.clone());
             match s.apply(ed) {
                 Ok(op) => {
+                    if let Some(Err(e)) = drafted.map(|steps| store_drafted(ed, &steps)) {
+                        failed = Some(format!("apply: {e}"));
+                    }
                     r.applied = Some(op);
                     s.wait_idle(ed, req.turn_timeout);
                 }
@@ -681,14 +685,17 @@ pub(super) fn store_drafted(ed: &mut Editor, steps: &[crate::ai::exec::ModelStep
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(
+pub(super) fn apply_and_save(
     ed: &mut Editor,
     run: &crate::ai::session::pure_exec::PureRun,
     compiled: crate::ai::plan::CompiledPlan,
     out: &Path,
 ) -> Result<(), String> {
     let titles = run.titles().join("; ");
-    crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    let pictures = crate::ai::exec::pictures_only(&compiled.steps);
+    if !pictures {
+        crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    }
     store_placed(ed, &run.placed())?;
     store_drafted(ed, &compiled.steps)?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
@@ -698,7 +705,7 @@ fn apply_and_save(
         event: "apply".to_string(),
         plan: Some(format!("steps={}", compiled.steps.len())),
         text: crate::ai::plan::audit_text(&titles, ""),
-        op_seq: ed.model.op_top().ok(),
+        op_seq: ed.model.op_top().ok().filter(|_| !pictures),
         status: "ok".to_string(),
         ..ddc_model::AuditEntry::default()
     };

@@ -764,6 +764,12 @@ pub fn apply_merge_verified(
     apply_merge_verified_src(ed, p, merge, None, check)
 }
 
+/// A plan of pictures alone writes no row of the model, and a journal step without one is
+/// refused: whoever applies only lays them.
+pub fn pictures_only(steps: &[ModelStep]) -> bool {
+    !steps.is_empty() && steps.iter().all(|s| matches!(s, ModelStep::Picture(_)))
+}
+
 /// Parameter cells the plan writes: (table, id, parameter), once each, in plan order.
 pub fn param_cells(steps: &[ModelStep]) -> Vec<(String, i64, String)> {
     let mut out: Vec<(String, i64, String)> = vec![];
@@ -927,6 +933,9 @@ pub fn apply_merge_verified_src(
     src: Option<ddc_model::ValueSrc>,
     check: &mut dyn FnMut(&mut Editor, i64) -> Result<(), AiError>,
 ) -> Result<Option<AiError>, AiError> {
+    if pictures_only(&p.steps) {
+        return Ok(None);
+    }
     let (pending, op) = apply_begin(ed, p, merge, src)?;
     let step = ddc_model::perf::span("editor.run_op.model");
     let wrote = crate::editor::op_write(&mut ed.model, &op);

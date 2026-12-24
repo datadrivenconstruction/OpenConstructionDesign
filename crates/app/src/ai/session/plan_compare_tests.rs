@@ -393,3 +393,40 @@ fn a_curved_wall_is_compared_along_its_arc() {
     // a bulge of 0.5 over a 6 m chord: radius 3.75, the middle 1.5 m off the chord
     assert!(walls[0].iter().any(|l| l.a.1.abs() > 1.3), "the chords follow the arc");
 }
+
+/// Only the picture's line left ticked: it applies without a model step, in the editor and in a
+/// headless run, which then still saves the file.
+#[test]
+fn a_draft_of_the_picture_alone_applies() {
+    let (picture, reading) = drawn_house();
+    let (mut r, reply) = drafted(picture, json!({"plan": reading}));
+    for i in &mut r.core_mut().plan.items {
+        i.checked = matches!(i.op, crate::ai::plan::PlanOp::Tool(crate::ai::modify_plan::ToolAct::Picture(_)));
+    }
+    r.core_mut().replan().unwrap();
+    assert_eq!(drafted_pictures(&r).len(), 1, "{reply}");
+    let mut ed = Editor::new_in_memory().unwrap();
+    let top = ed.model.op_top().unwrap();
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    assert_eq!(ed.model.op_top().unwrap(), top);
+    let out = std::env::temp_dir().join(format!("ddc_picture_alone_{}.ddcp", std::process::id()));
+    crate::ai::headless::apply_and_save(&mut ed, &r, r.compiled(), &out).unwrap();
+    assert!(out.exists());
+    let _ = std::fs::remove_file(&out);
+    let (held, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    assert_eq!(held.list.len(), 1);
+}
+
+#[test]
+fn a_render_over_the_underlay_shows_the_drafted_picture_before_apply() {
+    let (picture, reading) = drawn_house();
+    let (mut r, _) = drafted(picture, json!({"plan": reading}));
+    r.core_mut().images = true;
+    r.core_mut().allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut shown = |underlay: bool| {
+        let o = r.call("render_plan", &json!({"underlay": underlay}));
+        assert!(!o.is_error, "{}", o.text);
+        o.images[0].bytes.to_vec()
+    };
+    assert!(shown(true) != shown(false), "the picture shows under the walls");
+}

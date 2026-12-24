@@ -4022,7 +4022,7 @@ impl UiSession {
         // read before the write: a failed read after the commit must not undo the bookkeeping
         let top = ed.model.op_top()?;
         let mut job = ApplyJob { p: p.clone(), by, top, stamp: None, begun: Err(AiError::Stale), write: None };
-        if self.stale {
+        if self.stale || super::exec::pictures_only(&p.compiled.steps) {
             return Ok(job);
         }
         // checked against the base copy the card was diffed with; no copy: refused
@@ -4072,7 +4072,10 @@ impl UiSession {
     ) -> Result<i64, AiError> {
         let _s = ddc_model::perf::span("apply.total");
         let ApplyJob { p, by, top, stamp, begun, write } = job;
+        // nothing to write: the pictures are laid below, unless the model moved on
+        let pictures = !self.stale && super::exec::pictures_only(&p.compiled.steps);
         let res = match (begun, write, done) {
+            (Err(_), None, None) if pictures => Ok(None),
             (Err(e), _, _) => Err(e),
             (Ok(b), Some(w), Some(done)) => {
                 let r = super::apply_verify::finish(ed, b.pending, &w, done, &p.compiled, &b.audit, b.ru);
@@ -4124,7 +4127,9 @@ impl UiSession {
             .collect::<Vec<_>>()
             .join("; ");
         let text = plan::audit_text(&title, &why);
-        self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
+        // no model step, so none for a later undo_step to find: undoing the drawing takes it back
+        let step = (!pictures).then_some(op_seq);
+        self.audit_apply(ed, "user", step, &p.compiled, "ok", text, &by);
         self.head = ed.model.change_head();
         // a failed read leaves the copy short of the records: a fresh copy replaces it
         let stamped = stamp.and_then(|(before, src)| match before.changed(&ed.model) {
