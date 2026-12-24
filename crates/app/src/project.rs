@@ -386,12 +386,19 @@ fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
     let snap = ddc_model::autosave_file(work, &virt, 1)?;
     ddc_model::check_snapshot(&snap)?;
     if matches!(probe_project(&snap), Err(ProjectError::NotProject(_))) {
-        // a crash in the middle of an Open: no model ever reached this file
+        let bare = no_tables(&snap);
         let _ = std::fs::remove_file(&snap);
-        return Ok(());
+        // a crash in the middle of an Open: no model ever reached this file; one with tables is kept
+        return if bare { Ok(()) } else { Err(Error::Invalid("not a project".into())) };
     }
     mark_undecided(autosave, project.as_deref())?;
     Ok(())
+}
+
+fn no_tables(path: &Path) -> bool {
+    rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .and_then(|db| db.query_row("SELECT count(*) FROM sqlite_schema", [], |r| r.get::<_, i64>(0)))
+        .is_ok_and(|n| n == 0)
 }
 
 /// Files beside a working copy that belong to it; committed pages may still sit in the WAL.
@@ -1590,6 +1597,23 @@ mod tests {
         assert!(sweep_dir(&work, &auto).kept.is_empty());
         assert!(!w.exists() && !discard_mark(&w).exists());
         assert!(side_snaps(&auto).is_empty());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_working_file_with_content_and_no_meta_table_is_kept() {
+        let d = dir("sweepnometa");
+        let (work, auto) = (d.join("work"), d.join("auto"));
+        std::fs::create_dir_all(&work).unwrap();
+        let w = work.join("1-0-10.ddc");
+        rusqlite::Connection::open(&w)
+            .unwrap()
+            .execute_batch("CREATE TABLE element(id INTEGER); INSERT INTO element VALUES(7);")
+            .unwrap();
+        let bytes = std::fs::read(&w).unwrap();
+        let swept = sweep_dir(&work, &auto);
+        assert_eq!(swept.kept.len(), 1);
+        assert_eq!(std::fs::read(&swept.kept[0]).unwrap(), bytes, "not one byte lost");
         let _ = std::fs::remove_dir_all(d);
     }
 

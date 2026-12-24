@@ -218,7 +218,7 @@ fn hatch_options(current: &str, lib: &[String]) -> Vec<(String, String)> {
 }
 
 fn num_text(v: Option<f64>) -> String {
-    v.map_or(String::new(), |x| x.to_string())
+    v.map_or(String::new(), |x| crate::units::field_text(x.to_string()))
 }
 
 /// Empty — unset; a comma is accepted as the decimal separator.
@@ -227,7 +227,7 @@ fn parse_num(s: &str) -> Result<Option<f64>, ()> {
     if s.is_empty() {
         return Ok(None);
     }
-    crate::units::parse_locale_number(s, crate::units::ui_decimal_mark())
+    crate::units::parse_field_number(s, crate::units::ui_decimal_mark())
         .ok()
         .filter(|x| x.is_finite() && *x >= 0.0)
         .map(Some)

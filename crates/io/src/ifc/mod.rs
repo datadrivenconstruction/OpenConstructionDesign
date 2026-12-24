@@ -28,7 +28,7 @@ mod steel_frame_tests;
 mod validate;
 mod zip;
 
-pub use big::{commit_plan, commit_plan_ctl, commit_plan_with, import_ifc_path_ctl, plan_file};
+pub use big::{commit_plan, commit_plan_ctl, commit_plan_with, gone_by, import_ifc_path_ctl, plan_file, Gone};
 
 /// Removes the mesh spools that dead processes left in `dir`; returns how many.
 pub fn sweep_spools(dir: &std::path::Path) -> usize {

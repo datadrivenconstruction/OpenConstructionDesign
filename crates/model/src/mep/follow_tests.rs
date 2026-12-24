@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-use super::follow::{move_end, take_follow_problems};
+use super::follow::{move_end, take_follow_problems, with_deferred_follow};
 use super::*;
 
 fn close(a: f64, b: f64, eps: f64) -> bool {
@@ -275,6 +275,36 @@ fn a_held_move_the_run_cannot_follow_is_refused_and_tears_nothing() {
     assert!(joined(&m, comp, stub));
 }
 
+// Inside a plan the run may be moved or removed by a later step: the step goes through and the
+// run that still stands open at the end is named.
+#[test]
+fn a_plan_step_the_run_cannot_follow_goes_through_and_the_run_is_named() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let before = m.mep_run(stub).unwrap();
+    let (r, torn) = with_deferred_follow(|| apply(&mut m, |m| m.move_elements(&[crate::Target::Component(comp)], (0.0, -2.0))));
+    r.unwrap();
+    assert_eq!(m.mep_run(stub).unwrap(), before, "the run keeps its place");
+    let open = m.torn_runs(&torn).unwrap();
+    assert_eq!(open.iter().map(|t| (t.run, t.comp, t.gone)).collect::<Vec<_>>(), [(Some(stub), comp, false)]);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, stub), "one undo step");
+    assert!(m.torn_runs(&torn).unwrap().is_empty(), "back on its connector");
+}
+
+#[test]
+fn a_run_a_later_step_of_the_plan_removes_is_not_named() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let (r, torn) = with_deferred_follow(|| {
+        apply(&mut m, |m| {
+            m.move_elements(&[crate::Target::Component(comp)], (0.0, -2.0))?;
+            m.delete_mep_run(stub)
+        })
+    });
+    r.unwrap();
+    assert!(!torn.is_empty());
+    assert!(m.torn_runs(&torn).unwrap().is_empty());
+}
+
 /// Two ducts joined at (5,0,3): the first runs along x, the second along y.
 fn two_ducts() -> (Model, i64, i64) {
     let (mut m, l) = model();
@@ -329,4 +359,72 @@ fn typing_a_length_moves_the_end_and_the_joined_run_follows() {
     m.undo().unwrap();
     assert_eq!(m.mep_run(a).unwrap().points[1], (5.0, 0.0, 3.0));
     assert_eq!(m.mep_run(b).unwrap().points[0], (5.0, 0.0, 3.0));
+}
+
+/// Every row of every table but the history, without stamps and unique ids.
+fn everything(m: &Model) -> Vec<(String, Vec<String>)> {
+    let strings = |sql: &str| -> Vec<String> {
+        let mut st = m.sql().prepare(sql).unwrap();
+        let r = st.query_map([], |r| r.get(0)).unwrap();
+        r.map(Result::unwrap).collect()
+    };
+    let skip = |n: &str| ["guid", "uid", "time", "stamp", "created"].iter().any(|w| n.contains(w));
+    strings("SELECT name FROM sqlite_master WHERE type='table' AND sql NOT LIKE '%VIRTUAL%' AND name NOT LIKE 'sqlite%' ORDER BY name")
+        .into_iter()
+        .filter(|t| t != "op" && t != "meta" && !t.starts_with("ai_") && !skip(t))
+        .map(|t| {
+            let mut cols = strings(&format!("SELECT name FROM pragma_table_info('{t}')"));
+            cols.retain(|c| !skip(c));
+            let list = cols.iter().map(|c| format!("quote(\"{c}\")")).collect::<Vec<_>>().join("||'|'||");
+            let rows = strings(&format!("SELECT {list} FROM \"{t}\" ORDER BY 1"));
+            (t, rows)
+        })
+        .collect()
+}
+
+/// Five diffusers with stubs on one main, then each edited in a step of its own inside one plan.
+/// `dy` moves them; the recompute counters are those of the steps alone.
+fn planned_steps(dy: f64, grouped: bool) -> (Vec<(String, Vec<String>)>, (u64, u64)) {
+    let (mut m, l, sa, comp, _) = diffuser_on_main();
+    let mut comps = vec![comp];
+    for x in [4.0, 5.0, 6.0, 7.0] {
+        comps.push(m.mep_place(&diffuser(l, sa, x)).unwrap().comp);
+    }
+    let edits: Vec<(i64, crate::CompSpec)> = comps
+        .iter()
+        .map(|&c| {
+            let mut s = m.component(c).unwrap();
+            s.at.1 += dy;
+            (c, s)
+        })
+        .collect();
+    let mut spent = (0, 0);
+    let steps = |m: &mut Model| -> Result<(), Error> {
+        let was = crate::regen::stats();
+        edits.iter().try_for_each(|(c, s)| m.mep_update_device(*c, s))?;
+        let now = crate::regen::stats();
+        spent = (now.0 - was.0, now.1 - was.1);
+        Ok(())
+    };
+    if grouped {
+        let (r, torn) = with_deferred_follow(|| apply(&mut m, steps));
+        r.unwrap();
+        assert!(torn.is_empty());
+    } else {
+        m.step(steps).unwrap();
+    }
+    (everything(&m), spent)
+}
+
+#[test]
+fn device_steps_of_a_plan_wait_for_one_recompute_and_give_the_same_model() {
+    for dy in [0.0, 0.3] {
+        let (one_by_one, _) = planned_steps(dy, false);
+        let (planned, spent) = planned_steps(dy, true);
+        assert_eq!(spent, (0, 0), "(partial, full) recomputes between the steps, moved {dy}");
+        for ((table, a), (other, b)) in one_by_one.iter().zip(&planned) {
+            assert_eq!((table, a), (other, b), "moved {dy}, table {table}");
+        }
+        assert_eq!(one_by_one.len(), planned.len());
+    }
 }

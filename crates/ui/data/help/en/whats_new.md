@@ -1,5 +1,23 @@
 # What's new
 
+## 2.1.1
+- First start: Choose how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. My setup brings back your own panels and mouse.
+- Mouse and panels: In the standard navigation the left button selects, the middle one pans, Shift with it orbits; the old scheme stays in the settings. The project browser and properties dock at a side, at the bottom or float.
+- Editing by hand: Dimensions, tags, level marks and grips are moved by hand, with keys and a menu. A project with a dimension edited this way needs 2.1.1 or newer.
+- 3D section: Lay a section plane on any face and turn the section box. Cuts are filled and hatched by material, and saved views keep the plane.
+- Measuring: Any visible body is measured in 3D: distance, angle, area, volume, coordinates and radius. Saved measurements are listed and copied.
+- Services: Show building services in 3D by system. Pipes, ducts and cables follow a device you move or replace. Connections are not checked for clashes.
+- Cable sizes: Circuits that share a run are now counted together, so sizes in regenerated buildings can grow. An electrical engineer must confirm them.
+- Clashes and links: More kinds of elements are checked by their shape, and linked models bring all of them. Clash counts can change.
+- Drawings and units: Large views are drawn in parts with match lines, section lines may jog, and a project can use feet and inches with US sheets.
+- Families: Sweeps along arcs and helices with real threads, rounded and chamfered edges, names in any script, and checks of every type that can be cancelled.
+- Realistic view: Finer sun shadows, better glass, real relief of the built-in textures, and an export of the 3D view as .glb for rendering programs.
+- AI connection: Check connection says what is wrong and what to do. Connected AI programs can write PDF and XLSX files; saving the project waits for your click.
+- IFC weights: Weights of files in grams or tonnes are now read in kilograms. Import such a file again.
+- Large models: A plan redraws only the walls that changed, and large imported models can be searched by their properties.
+- Generator: Generating an older building again can move sprinklers, pipes and stairs. A saved model stays as it is.
+- Far from the origin: A model more than about 16 km away gets a warning. The 3D precision there is not fixed yet.
+
 ## 2.1.0
 - Cable currents are calculated: The program now calculates cable currents with its own thermal model, so results may differ from 2.0.8 and your cables stay as they are. An electrical engineer must confirm the values.
 - Coordinate systems: 619 coordinate systems in the Site window; national shift and height grids are downloaded when needed and credited.

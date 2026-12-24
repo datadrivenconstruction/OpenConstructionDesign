@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} แถวไม่ได้ถูกเขียน: ยังไม่มีรูปแบบ IFC",
  "deliver.err.folder": "ไม่สามารถสร้างโฟลเดอร์ {dir}:",
  "deliver.err.no_sheets": "โครงการไม่มีแผ่นงานที่จะพิมพ์ เปิดชุดแบบแล้วรันอีกครั้ง",
+ "deliver.err.empty_over_full": "ยังไม่ได้บันทึก: โมเดลว่างเปล่า และไฟล์มีเนื้อหาอยู่แล้ว ไฟล์ไม่ได้ถูกแตะต้อง",
  "deliver.toast.done": "ไฟล์พร้อมแล้วใน {dir}",
  "deliver.toast.failed": "มีไฟล์บางส่วนที่ไม่ได้ถูกเขียน",
  "deliver.toast.show": "แสดง",
  "deliver.job.ifc": "กำลังเขียนไฟล์ IFC",
  "deliver.card.after": "หลังใช้ จะเขียนไฟล์เหล่านี้",
- "deliver.card.folder": "ไปยัง {dir}"
+ "deliver.card.folder": "ไปยัง {dir}",
+ "deliver.busy": "ไม่ได้เขียนไฟล์: การส่งมอบอื่นยังทำงานอยู่ เมื่อเสร็จแล้วให้เปิด ไฟล์ > แบบและไฟล์",
+ "deliver.done.undo_keeps": "การเลิกทำไม่ลบไฟล์เหล่านี้",
+ "deliver.card.exists": "มี {name} อยู่แล้ว: จะเก็บไว้ และไฟล์ใหม่จะได้ชื่อที่ยังว่าง",
+ "deliver.card.replace": "แทนที่ {name}",
+ "deliver.busy_apply": "ไม่ได้นำไปใช้: การส่งมอบอื่นยังทำงานอยู่ เมื่อเสร็จแล้วให้นำไปใช้อีกครั้ง"
 }

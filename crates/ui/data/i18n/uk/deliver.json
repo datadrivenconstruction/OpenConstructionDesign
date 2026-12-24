@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} рядків не записано: для них ще немає форми IFC.",
  "deliver.err.folder": "Не вдалося створити папку {dir}:",
  "deliver.err.no_sheets": "У проєкті немає аркушів для друку. Увімкніть комплект креслень і запустіть знову.",
+ "deliver.err.empty_over_full": "Нічого не збережено: модель порожня, а файл уже містить дані. Файл не змінено.",
  "deliver.toast.done": "Файли готові в {dir}",
  "deliver.toast.failed": "Деякі файли не записано",
  "deliver.toast.show": "Показати",
  "deliver.job.ifc": "Запис файлу IFC",
  "deliver.card.after": "Після застосування записати ці файли",
- "deliver.card.folder": "до {dir}"
+ "deliver.card.folder": "до {dir}",
+ "deliver.busy": "Файли не записано: ще триває інша видача. Коли вона завершиться, відкрийте Файл > Креслення та файли.",
+ "deliver.done.undo_keeps": "Скасування не видаляє ці файли.",
+ "deliver.card.exists": "{name} уже є: його збережено, новий файл отримає вільну назву",
+ "deliver.card.replace": "Замінити {name}",
+ "deliver.busy_apply": "Не застосовано: ще триває інша видача. Застосуйте знову, коли вона завершиться."
 }

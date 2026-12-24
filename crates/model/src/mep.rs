@@ -911,7 +911,7 @@ impl Model {
         let mut out = vec![];
         for id in ids {
             let (fam, res, _) = self.component_built(id, ddc_geom::component::Lod::Coarse)?;
-            let pl = self.component_quantities(id)?.placement;
+            let pl = self.placement_now(id)?;
             let ports = fam
                 .ports(&res)
                 .map_err(|e| Error::Invalid(format!("component {id}: {e}")))?;
@@ -954,6 +954,38 @@ impl Model {
             .iter()
             .map(|&i| read_run(&self.db, i))
             .collect::<Result<_, _>>()?;
+        self.network_of(ids, specs, ports)
+    }
+
+    /// Systems whose network cannot be built (no room for a fitting, too many branches), with
+    /// the reason: such a file exports no IFC and draws no services.
+    pub fn mep_unbuildable(&self) -> Result<Vec<String>, Error> {
+        let whole = match self.network_now() {
+            Ok(_) => return Ok(vec![]),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(e) => e,
+        };
+        let mut out = vec![];
+        for s in self.mep_systems()? {
+            match self.mep_network(Some(s.id)) {
+                Ok(_) => {}
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => out.push(format!("system {}: {e}", s.name)),
+            }
+        }
+        if out.is_empty() {
+            out.push(whole.to_string());
+        }
+        Ok(out)
+    }
+
+    /// The network of the runs `ids` (in id order) as `specs` describe them, stored or not.
+    pub(crate) fn network_of(
+        &self,
+        ids: Vec<i64>,
+        specs: Vec<RunSpec>,
+        ports: &[WorldPort],
+    ) -> Result<MepNetwork, Error> {
         // consecutive coinciding points give zero-length segments: the direction is NaN in all fittings
         let mut pts: Vec<Vec<V3>> = specs.iter().map(|s| dedup_pts(s.pts())).collect();
         // ends one over the other in plan are one joint: a slope drops the end of the first run,
@@ -1879,7 +1911,7 @@ mod follow;
 mod inline;
 mod ends;
 pub(crate) use follow::step as follow_step;
-pub use follow::{take_follow_problems, with_held_runs, FollowGhost};
+pub use follow::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
 mod manual;
 mod plan_lines;
 mod resize;

@@ -320,6 +320,48 @@ impl Body {
         }
     }
 
+    /// The body itself, without its section fills.
+    pub fn for_solid_tris(&self, scene: &Scene, f: impl FnMut([Vec3; 3])) {
+        self.tris(scene, false, f);
+    }
+
+    /// Triangles of the section fill `hit` lies on, empty when it lies on the body. A layered
+    /// element has a fill per layer: all of them in that plane make the one cut face.
+    pub fn fill_at(&self, scene: &Scene, hit: &Hit3) -> Vec<[Vec3; 3]> {
+        let size = hit.point.abs().max_element();
+        let tol = 2e-3f32.max(size * 8.0 * f32::EPSILON);
+        let fills: Vec<Vec<[Vec3; 3]>> = self
+            .fills(scene)
+            .into_iter()
+            .filter_map(|mi| scene.meshes.get(mi))
+            .map(|m| {
+                m.triangles
+                    .iter()
+                    .filter_map(|t| {
+                        let g = |i: u32| m.positions.get(i as usize).map(|p| Vec3::from(*p));
+                        Some([g(t[0])?, g(t[1])?, g(t[2])?])
+                    })
+                    .collect()
+            })
+            .collect();
+        let normal = |[a, b, c]: [Vec3; 3]| (b - a).cross(c - a).normalize_or_zero();
+        let in_plane = |t: [Vec3; 3]| {
+            let n = normal(t);
+            n.dot(hit.normal).abs() > 0.99 && n.dot(hit.point - t[0]).abs() <= tol
+        };
+        let under = |t: [Vec3; 3]| {
+            let (n, [a, b, c]) = (normal(t), t);
+            in_plane(t)
+                && [(a, b), (b, c), (c, a)].iter().all(|&(u, v)| {
+                    n.dot((v - u).normalize_or_zero().cross(hit.point - u)) >= -tol
+                })
+        };
+        if !fills.iter().flatten().any(|&t| under(t)) {
+            return vec![];
+        }
+        fills.into_iter().flatten().filter(|&t| in_plane(t)).collect()
+    }
+
     /// Every triangle of the body (broken indices are skipped).
     pub fn for_tris(&self, scene: &Scene, f: impl FnMut([Vec3; 3])) {
         self.tris(scene, true, f);
@@ -1038,6 +1080,25 @@ impl Bodies {
         // an element made of several bodies (meshes + instances) gives one hit, the nearest
         let mut seen = HashSet::new();
         out.retain(|h| seen.insert(h.target));
+        out
+    }
+
+    /// Pickable hits at the point `at` of the ray, whatever stands in front of it.
+    pub fn hits_at(&self, scene: &Scene, r: &Ray, q: &Query, at: Vec3) -> Vec<Hit3> {
+        let mut out: Vec<Hit3> = vec![];
+        for i in self.cands(scene, q, |ix| ix.along(r)) {
+            let b = &self.list[i];
+            let Some(target) = b.target else { continue };
+            if ray_aabb(r, &b.aabb).is_none() {
+                continue;
+            }
+            if let Some((t, normal)) = b.nearest(scene, r, &|t| (r.at(t) - at).length() < 0.05) {
+                out.push(Hit3 { body: i, target, t, point: r.at(t), normal });
+            }
+        }
+        // the surface nearest to the clicked point first: a wall does not win over the floor at its base
+        let off = |h: &Hit3| (h.point - at).length();
+        out.sort_by(|a, b| self.list[a.body].rank.cmp(&self.list[b.body].rank).then(off(a).total_cmp(&off(b))));
         out
     }
 

@@ -1,5 +1,5 @@
 {
- "cmdl.mode_cmd": "Εντ.",
+ "cmdl.mode_cmd": "Εντολή",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Εντολές ή βοηθός AI (Ctrl+J)",
  "cmdl.hint": "Εντολή ή συντόμευση (WA, DO, MV, RO, ?), σημείο #x;y, @dx;dy, d<γωνία. Ctrl+J: ρωτήστε τον βοηθό AI",

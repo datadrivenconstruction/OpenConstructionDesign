@@ -1,0 +1,15 @@
+# narrow and wide window: the panels, the 3D hint beside the section box, the measure mode
+size 1280x720
+sample-demo house
+frames 6
+shot plan_1280.png
+run view.3d
+run view.section_box
+frames 8
+shot box3d_1280.png
+run e3d.measure.area
+frames 6
+shot measure_1280.png
+run ui.style.ai
+frames 12
+shot ai_1280.png

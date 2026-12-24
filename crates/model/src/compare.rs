@@ -412,7 +412,7 @@ impl Model {
     /// Hash of the model data (excluding derived tables and the journal): rows in rowid order, rowid included.
     /// `meta` counts by key (saved filters and other user keys); view state, the project
     /// identity and import bookkeeping there are left out ([`content_meta_key`]).
-    /// Equal hashes mean byte-for-byte equal content.
+    /// Equal hashes mean equal rows; an empty table counts as a missing one.
     pub fn content_hash(&self) -> Result<u64, Error> {
         content_hash_db(&self.db)
     }
@@ -484,17 +484,24 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
         .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
     let mut h = Sum(0xcbf2_9ce4_8422_2325);
     for n in names {
-        h.bytes(n.as_bytes());
         let mut st = db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
         let width = st.column_count();
         let mut rows = st.query([])?;
+        // a table made on first use and still empty counts as a missing one
+        let mut any = false;
         while let Some(r) = rows.next()? {
-            h.word(0x524f_57); // row start: an empty table differs from one empty row
+            if !any {
+                h.bytes(n.as_bytes());
+                any = true;
+            }
+            h.word(0x524f_57); // row start
             for i in 0..width {
                 h.value(r.get_ref(i)?);
             }
         }
-        h.word(0x454e_44);
+        if any {
+            h.word(0x454e_44);
+        }
     }
     // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
     for (k, v) in crate::changes::user_meta(db, "main")? {

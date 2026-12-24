@@ -165,6 +165,8 @@ pub enum ModelStep {
     },
     /// Properties set (or with `None` removed) on elements or records.
     Props(Vec<PropSet>),
+    /// Runs that do not follow their devices in the steps up to the next `Hold`.
+    Hold(Vec<i64>),
     /// Doors and windows given their type, with a mark of its prefix when they have none.
     OpeningTypes(Vec<(i64, ddc_model::DoorWindowTypeSpec)>),
     /// A stair, shaft, grid or roof brought to a new spec in place: the id stays.
@@ -427,6 +429,11 @@ fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
 
 /// Runs a step; the ids it created, in spec order.
 fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
+    // these read bodies and placements of the derived tables: an element a step before them
+    // moved or made has to be in there
+    if matches!(s, ModelStep::ClashFix(_) | ModelStep::DrawingTags(..) | ModelStep::DrawingSet(_)) {
+        m.settle_owed()?;
+    }
     Ok(match s {
         ModelStep::Edits(e) => {
             apply_edits_as_panel(m, e)?;
@@ -519,6 +526,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             m.set_props(&sets)?;
             vec![]
         }
+        ModelStep::Hold(_) => vec![],
         ModelStep::OpeningTypes(t) => {
             m.type_openings(t)?;
             vec![]
@@ -783,7 +791,10 @@ fn run_stamped(
     let _s = ddc_model::perf::span("apply.steps");
     // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
     let held = super::storey_lock::before(m, None)?.runs();
-    ddc_model::with_held_runs(held, || run_steps(m, steps, src))
+    let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src)));
+    r?;
+    // no card stands before a tool, a batch or a changed model: the error takes the step back
+    super::rel_value::refuse_misfit(m, &torn)
 }
 
 fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSrc>) -> Result<(), Error> {
@@ -802,13 +813,15 @@ fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSr
 /// whatever step writes them, and the last part when the steps are done.
 fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     if !PROGRESS.with(|c| c.borrow().is_some()) {
-        return m.with_derived_held(|m| steps.iter().try_for_each(|s| exec(m, s)));
+        let mut own: &[i64] = &[];
+        return m.with_derived_held(|m| steps.iter().try_for_each(|s| exec_held(m, s, &mut own)));
     }
     let step = std::rc::Rc::new(std::cell::Cell::new(0usize));
     let n = steps.len();
     let at = step.clone();
     let sink = Box::new(move |rows| report(Part { rows, step: at.get(), steps: n, last: false }));
     let (r, rows) = ddc_model::with_row_progress(APPLY_PART, sink, || {
+        let mut own: &[i64] = &[];
         m.with_derived_held(|m| {
             for (i, s) in steps.iter().enumerate() {
                 // a Cancel on the progress card: the journal entry takes back the steps written
@@ -816,7 +829,7 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
                     return Err(Error::Cancelled);
                 }
                 step.set(i + 1);
-                exec(m, s)?;
+                exec_held(m, s, &mut own)?;
             }
             Ok(())
         })
@@ -824,6 +837,15 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     r?;
     report(Part { rows, step: n, steps: n, last: true });
     Ok(())
+}
+
+/// One step of an Apply, holding the runs of the last `Hold` as the draft did for that item.
+fn exec_held<'a>(m: &mut Model, s: &'a ModelStep, own: &mut &'a [i64]) -> Result<(), Error> {
+    if let ModelStep::Hold(runs) = s {
+        *own = runs;
+        return Ok(());
+    }
+    ddc_model::with_more_held_runs(own, || exec(m, s))
 }
 
 /// Written rows after which an Apply reports a part.
@@ -1129,6 +1151,31 @@ mod tests {
         assert_eq!(ed.model.op_top().unwrap(), top + 1, "the nine are one step");
         ed.undo();
         assert_eq!(walls(&ed), 0, "one undo takes the whole turn back");
+    }
+
+    /// Without a card (`ddc tool`, batch) Apply itself refuses a run left too large.
+    #[test]
+    fn a_run_left_too_large_for_its_connector_fails_the_apply() {
+        use ddc_model::{CompSpec, DeviceSpec, PipeMaterial::Steel, RunSpec, TypeKind, TypeRef};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (l, m) = (ed.level, &mut ed.model);
+        let cw = m.add_mep_system("CW", ddc_geom::mep::SystemKind::ColdWater).unwrap();
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 200, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]).unwrap()).unwrap();
+        let mut place = CompSpec::at(l, 0, 5.0, 0.0);
+        place.at.2 = 2.92;
+        let device = DeviceSpec { family: "Linear Valve".into(), ty: "DN200".into(), place, system: None, flow: None };
+        let valve = m.mep_place(&device).unwrap().comp;
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 25, vec![(4.7, 0.0, 3.0), (4.7, 3.0, 3.0)]).unwrap()).unwrap();
+        let ty = m.component(valve).unwrap().ctype;
+        let family: i64 = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [ty], |r| r.get(0)).unwrap();
+        let small = m.comp_type_id(family, "DN100").unwrap().unwrap();
+        let (top, pushes) = (ed.model.op_top().unwrap(), ed.pushes);
+        let step = ModelStep::Retype { table: "comp", ids: vec![valve], ty: TypeRef::new(TypeKind::Comp, small) };
+        let p = plan(&ed, vec![step]);
+        let e = format!("{:?}", apply(&mut ed, &p).unwrap_err());
+        assert!(e.contains("\u{d8}200 \u{2192} \u{d8}100 mm"), "{e}");
+        assert_eq!(ed.model.component(valve).unwrap().ctype, ty, "rolled back whole");
+        assert_eq!((ed.model.op_top().unwrap(), ed.pushes), (top, pushes), "no undo step");
     }
 
     #[test]
@@ -1469,5 +1516,55 @@ mod tests {
         ed.redo();
         assert_eq!(src_rows(&ed.model), applied, "redo re-adds the same rows");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A device a plan moved is, for a later step of the same plan, where it stands now.
+    #[test]
+    fn a_clash_fix_after_a_moved_device_in_one_plan_sees_it_where_it_stands() {
+        use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+        use ddc_model::{BulkMode, ClashParams, ClashSide, DeviceSpec};
+
+        // a pipe at y = 4 and a diffuser 2 m beside it
+        let scene = || {
+            let mut m = Model::open(":memory:").unwrap();
+            let l = m.add_level("L1", 0.0).unwrap();
+            let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+            let section = Section::new(Domain::Pipe, Shape::Round { d: 0.1 });
+            let run = m
+                .add_mep_run(&RunSpec::new(cw, l, section, vec![(0.0, 4.0, 2.75), (8.0, 4.0, 2.75)]))
+                .unwrap();
+            let mut place = CompSpec::at(l, 0, 3.0, 2.0);
+            place.at.2 = 2.7;
+            let device = DeviceSpec {
+                family: "Supply Diffuser".into(),
+                ty: "600x600".into(),
+                place,
+                system: None,
+                flow: None,
+            };
+            let comp = m.mep_place(&device).unwrap().comp;
+            let mut spec = m.component(comp).unwrap();
+            spec.at.1 = 4.0;
+            (m, run, comp, spec)
+        };
+        let pipes_and_devices = ClashParams {
+            a: ClashSide::cats(&["pipe"]),
+            b: ClashSide::cats(&["comp"]),
+            ..ClashParams::default()
+        };
+
+        let (mut one, run, comp, spec) = scene();
+        one.mep_update_device(comp, &spec).unwrap();
+        let hits = one.clash_find(&pipes_and_devices).unwrap();
+        let key = one.clash_group_key(&hits[0].a, &hits[0].b).unwrap();
+        let fix = ClashFix::Bulk { key, mode: BulkMode::JogUp, gap: 0.05 };
+        one.apply_clash_fix(&fix).unwrap();
+        assert!(one.mep_run(run).unwrap().points.len() > 2, "the pipe went over the device");
+
+        let (mut planned, ..) = scene();
+        let steps = [ModelStep::Comp { id: comp, spec }, ModelStep::ClashFix(fix)];
+        ddc_model::with_deferred_follow(|| exec_all(&mut planned, &steps)).0.unwrap();
+        assert_eq!(planned.mep_run(run).unwrap(), one.mep_run(run).unwrap());
+        assert_eq!(planned.component(comp).unwrap(), one.component(comp).unwrap());
     }
 }

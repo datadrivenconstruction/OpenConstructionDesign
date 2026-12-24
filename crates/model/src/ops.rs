@@ -562,7 +562,7 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
@@ -718,6 +718,17 @@ impl Model {
         self.settle_in(false)
     }
 
+    /// Under a hold, for a step that reads derived tables: the owed recompute now, the hold
+    /// goes on. Nothing owed: nothing runs.
+    pub fn settle_owed(&mut self) -> Result<(), Error> {
+        if !self.regen.held || !self.regen.owed {
+            return Ok(());
+        }
+        let settled = self.settle_derived();
+        self.hold_derived();
+        settled
+    }
+
     /// `quiet`: for a file whose last session ended between held operations and their
     /// recompute. The undo commands join the last operation's record, so the undo steps stay.
     pub(crate) fn settle_in(&mut self, quiet: bool) -> Result<(), Error> {
@@ -731,7 +742,7 @@ impl Model {
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
-                if ddc_geom::cancel::requested() {
+                if ddc_geom::cancel::before_commit() {
                     return Err(Error::Cancelled);
                 }
                 tx.commit()?;
@@ -744,7 +755,7 @@ impl Model {
             };
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
-            if ddc_geom::cancel::requested() {
+            if ddc_geom::cancel::before_commit() {
                 return Err(Error::Cancelled);
             }
             tx.commit()?;
@@ -811,7 +822,7 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }

@@ -1,5 +1,5 @@
 {
- "cmdl.mode_cmd": "Kom.",
+ "cmdl.mode_cmd": "Polecenie",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Polecenia lub asystent AI (Ctrl+J)",
  "cmdl.hint": "Polecenie lub skrót (WA, DO, MV, RO, ?), punkt #x;y, @dx;dy, d<kąt. Ctrl+J: zapytaj asystenta AI",

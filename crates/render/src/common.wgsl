@@ -33,6 +33,11 @@ struct U {
     cut_turn: vec4<f32>,    // turn of the box about Z: cos, sin, centre xy
 };
 @group(0) @binding(0) var<uniform> u: U;
+
+// Left out of the programs of a view that has no use for it (`Feat`): a software rasteriser pays for
+// code a uniform only switches off, and the same pixels come out either way.
+override HAS_CUT: bool = true;
+override SUN_MAPS: u32 = 2u; // 0 no sun shadows, 1 a single map, 2 cascades
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
 @group(0) @binding(1) var sel_tex: texture_2d<u32>;
 
@@ -88,6 +93,7 @@ fn is_hovered(e: u32) -> bool {
 }
 
 fn clipped(p: vec3<f32>) -> bool {
+    if (!HAS_CUT) { return false; }
     // f32 gets coarser with distance, as in clip::tolerance
     let t = max(1e-4, max(abs(p.x), max(abs(p.y), abs(p.z))) * 4.8e-7);
     // a turned box is tested in its own axes

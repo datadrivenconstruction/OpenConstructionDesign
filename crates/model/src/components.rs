@@ -1646,6 +1646,19 @@ impl Model {
             .ok_or_else(|| Error::Invalid(format!("component {id} has no quantities")))
     }
 
+    /// Where instance `id` stands now: while a hold leaves `comp_qty` behind the rows, from the
+    /// rows, by the function that fills `comp_qty`.
+    pub(crate) fn placement_now(&self, id: i64) -> Result<Placement, Error> {
+        if !self.regen.owed {
+            return Ok(self.component_quantities(id)?.placement);
+        }
+        rows(&self.db, "WHERE c.id=?1", Some(id))?
+            .pop()
+            .as_ref()
+            .and_then(placement)
+            .ok_or_else(|| Error::Invalid(format!("component {id} has no quantities")))
+    }
+
     /// Schedule: rows by (family, type, id) with all parameter values.
     pub fn component_schedule(&self) -> Result<Vec<ScheduleRow>, Error> {
         let mut cache = Cache::default();

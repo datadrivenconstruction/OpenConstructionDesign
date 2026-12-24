@@ -542,6 +542,7 @@ fn plan_in(
     formulas: &HashSet<(usize, usize)>,
     key: Option<&Key>,
 ) -> Result<Plan, String> {
+    let _file = crate::units::plain_points();
     use crate::shell::xlsx_project::{origin_of, Origin};
     let warn = match key.map(|k| origin_of(&ed.model, k.project)) {
         None => Some(crate::tr("sched_import.no_key", &[])),
@@ -777,6 +778,7 @@ fn plan_in(
 
 /// Write the planned cells as one op (one undo step); refused cells add to the counts.
 pub fn apply(ed: &mut Editor, tb: &Table, p: &Plan) -> Outcome {
+    let _file = crate::units::plain_points();
     let mut o = if p.cells.is_empty() {
         Outcome::default()
     } else {
@@ -938,6 +940,30 @@ mod tests {
         let jl2 = tb2.cols.iter().position(|c| c.key == "len").unwrap();
         assert_eq!(tb2.rows.iter().find(|r| r.id == a).unwrap().vals[jl2], tb.rows[0].vals[jl2]);
         assert_eq!(val(&e, b, "h"), h0);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_book_reads_the_same_in_german_as_before() {
+        use crate::units::{set_ui_decimal_mark, DecimalMark};
+        let old = ui_decimal_mark();
+        let mut e = walls();
+        let (tb, p, sheet, mut grid) = exported(&e, "de");
+        let (a, b) = (tb.rows[0].id, tb.rows[1].id);
+        let (jl, jh) = (col_of(&grid, &tb, "len"), col_of(&grid, &tb, "h"));
+        let (ra, rb) = (row_of(&grid, a), row_of(&grid, b));
+        grid[ra][jl] = SheetCell::Text("7.250 m".into());
+        grid[rb][jh] = SheetCell::Text("3.125 m".into());
+        set_ui_decimal_mark(DecimalMark::Comma);
+        let o = crate::with_test_locale(crate::units::Lang::De, || {
+            let pl = plan(&e, &tb, Units::Metric, &sheet, &grid).unwrap();
+            assert_eq!(pl.changed(), 2, "{:?}", pl.refusals);
+            apply(&mut e, &tb, &pl)
+        });
+        set_ui_decimal_mark(old);
+        assert_eq!(o.done, 2, "{:?}", e.status);
+        assert!((len(&e, a) - 7.25).abs() < 1e-9, "{:?}", val(&e, a, "len"));
+        assert_eq!(val(&e, b, "h"), Val::N(3.125));
         let _ = std::fs::remove_file(&p);
     }
 

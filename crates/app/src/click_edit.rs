@@ -288,7 +288,7 @@ pub fn to_si(kind: &str, text: &str, u: crate::units::Units) -> Result<String, S
         return Err(crate::tr("click.err.empty", &[]));
     }
     let num = |t: &str| {
-        crate::units::parse_locale_number(t, crate::units::ui_decimal_mark())
+        crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
             .ok()
             .filter(|v| v.is_finite())
             .ok_or_else(|| crate::tr("click.err.number", &[]))

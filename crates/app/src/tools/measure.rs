@@ -177,6 +177,14 @@ impl MeasureTool {
         self.picks.is_empty() && self.snaps.get(self.snap_idx).is_none_or(|s| s.kind != SnapKind::Endpoint)
     }
 
+    /// Over a section a mode that needs faces becomes Distance: its strip offers no other such
+    /// mode, so every click would be refused.
+    pub fn fit_section(&mut self) {
+        if !section_takes(self.mode) {
+            *self = MeasureTool::new(Mode::Distance);
+        }
+    }
+
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> MeasureOut {
         // the model may have changed under a still cursor (undo, another level): snap anew
         self.snaps.clear();
@@ -293,6 +301,9 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
             }
         }
     }
+    let picks = tool.picks.points(&ed.model);
+    let picks: Vec<Pos2> = picks.iter().map(|q| to_s(ddc_geom::v2(q[0], q[1]))).collect();
+    paint_picks(p, &picks, Some(to_s(tool.cursor)), t);
     if let Some(txt) = tool.lens(ed, r) {
         p.text(
             to_s(tool.cursor) + egui::vec2(16.0, 16.0),
@@ -303,6 +314,23 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
         );
     }
 }
+
+/// What is picked so far: a ring on each point and a line from the last one to the cursor.
+pub fn paint_picks(p: &egui::Painter, picks: &[Pos2], cursor: Option<Pos2>, t: &Tokens) {
+    let col = t.ov().warning;
+    for w in picks.windows(2) {
+        p.line_segment([w[0], w[1]], Stroke::new(1.0, col));
+    }
+    if let (Some(last), Some(c)) = (picks.last(), cursor) {
+        p.line_segment([*last, c], Stroke::new(1.0, col));
+    }
+    for &at in picks {
+        p.circle_stroke(at, PICK_RING, Stroke::new(1.5, col));
+    }
+}
+
+/// Radius of the ring on a picked point, px.
+pub const PICK_RING: f32 = 5.0;
 
 /// The point of a section drawing within `r` (metres) of `w`: a line's end first, then its
 /// middle, then the nearest point on it.
@@ -447,7 +475,8 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     let names: Vec<&str> = names.iter().map(String::as_str).collect();
                     let current = mode_name(mode);
                     let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(usize::MAX);
-                    let w = dropdown_want(ui, &th, &names, MODE_W);
+                    // the frame and chevron take a few points more than `dropdown_want` counts
+                    let w = dropdown_want(ui, &th, &names, MODE_W) + 2.0 * ddc_ui::theme::space::SM;
                     let salted = ("measure_mode", salt);
                     if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));
@@ -579,15 +608,16 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
                         ui.label(&r.view_name);
                         let here = r.at.filter(|_| views.contains(&r.view));
                         let zoom = crate::tr("measure.zoom", &[]);
-                        if ui.add_enabled_ui(here.is_some(), |ui| Button::secondary(&zoom).show(ui, &th)).inner.clicked() {
+                        let button = ui.add_enabled_ui(here.is_some(), |ui| whole(Button::secondary(&zoom), ui, &th)).inner;
+                        if button.on_disabled_hover_text(crate::tr("measure.zoom_elsewhere", &[])).clicked() {
                             if let Some(at) = here {
                                 ctx.data_mut(|d| d.insert_temp(zoom_id(salt), at));
                             }
                         }
-                        if Button::quiet(&crate::tr("ai.chat.copy", &[])).show(ui, &th).clicked() {
+                        if whole(Button::quiet(&crate::tr("ai.chat.copy", &[])), ui, &th).clicked() {
                             copied = Some(r.value.clone());
                         }
-                        if Button::quiet(&crate::tr("annot_text.legend.delete", &[])).show(ui, &th).clicked() {
+                        if whole(Button::quiet(&crate::tr("annot_text.legend.delete", &[])), ui, &th).clicked() {
                             gone = Some(r.id);
                         }
                         ui.end_row();
@@ -607,6 +637,13 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
     if !open {
         ctx.data_mut(|d| d.insert_temp(flag, false));
     }
+}
+
+/// A button in a grid cell at its label's full width: it would fit itself to the column's last
+/// width, and the column would then never grow past it.
+fn whole(b: Button, ui: &mut egui::Ui, th: &ddc_ui::Theme) -> egui::Response {
+    let w = b.width(ui, th);
+    b.min_width(w).show(ui, th)
 }
 
 /// The list window with two saved measurements, for the layout contract.
@@ -712,6 +749,12 @@ fn paint(p: &egui::Painter, ed: &Editor, view: ViewKey, to_s: &dyn Fn([f64; 3]) 
         let at = match pts.as_slice() {
             [] => continue,
             [a] => *a,
+            // an angle from points: both sides, the value at the corner
+            [a, b, c] if i.spec.kind == MeasureKind::Angle => {
+                p.line_segment([*a, *b], Stroke::new(1.0, col));
+                p.line_segment([*b, *c], Stroke::new(1.0, col));
+                *b
+            }
             [a, b, ..] => {
                 p.line_segment([*a, *b], Stroke::new(1.0, col));
                 a.lerp(*b, 0.5)
@@ -1014,6 +1057,30 @@ mod tests {
         assert_eq!(tool.edit.as_ref().map(|e| e.id), Some(id));
         assert!(matches!(tool.escape(), MeasureOut::Nothing));
         assert!(tool.edit.is_none(), "the first Esc closes the field, the tool stays");
+    }
+
+    #[test]
+    fn area_mode_over_a_section_becomes_distance() {
+        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Area);
+        tool.fit_section();
+        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Distance);
+        tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
+        tool.fit_section();
+        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Angle);
+    }
+
+    /// A section has no sides to pick: an angle there is three points, the second the corner.
+    #[test]
+    fn an_angle_from_points_takes_the_corner_as_the_second() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let view = ViewKey::Plan(ed.level);
+        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
+        assert!(matches!(tool.click_point(&mut ed, view, [1.0, 0.0, 0.0]), MeasureOut::Nothing));
+        assert!(matches!(tool.click_point(&mut ed, view, [0.0, 0.0, 0.0]), MeasureOut::Nothing));
+        assert!(matches!(tool.click_point(&mut ed, view, [0.0, 0.0, 1.0]), MeasureOut::Done));
+        let saved = ed.model.measures_in_view(view).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert!(matches!(saved[0].value, MeasureValue::Ok(v) if (v - 90.0).abs() < 1e-6), "{:?}", saved[0].value);
     }
 
     #[test]

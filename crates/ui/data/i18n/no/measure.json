@@ -24,6 +24,7 @@
  "measure.keep": "Behold kjeden",
  "measure.copied": "Kopiert: {value}",
  "measure.hint.3d": "Klikk for å måle · hold Q: hurtigverdi · Tab: neste snapp · Del: slett · Esc: avbryt",
+ "measure.hint.next": "Klikk på neste punkt eller flate · Esc: avbryt valget",
  "measure.point": "Punktets koordinater",
  "measure.radius": "Radius og diameter",
  "measure.level_zero": "over kote null",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Legemet omslutter ikke noe volum",
  "measure.overlap": "overlappende deler kan være talt to ganger",
  "measure.zoom": "Zoom til",
+ "measure.zoom_elsewhere": "Åpne visningen der målingen ble gjort",
  "measure.copy_table": "Kopier som tabell",
  "measure.list_empty": "Ingen lagrede mål ennå"
 }

@@ -147,6 +147,8 @@ pub struct Report {
     pub items: Vec<String>,
     /// Blocking issues of the card; `issue_lines` words them.
     pub blocked: Vec<crate::ai::validate::PlanIssue>,
+    /// The runs the plan leaves unconnected; `open_run_lines` words them.
+    pub open_runs: Vec<crate::ai::validate::PlanIssue>,
     pub tokens_in: u64,
     pub tokens_out: u64,
     pub cost: Option<f64>,
@@ -253,9 +255,17 @@ fn open(project: Option<&Path>) -> Result<Editor, String> {
 
 /// The blocking issues as the card words them, in the language of a locale code (`en`, `de_DE`).
 pub fn issue_lines(r: &Report, lang: &str) -> Vec<String> {
+    worded(&r.blocked, lang)
+}
+
+/// `open_runs` in the words of the card.
+pub fn open_run_lines(r: &Report, lang: &str) -> Vec<String> {
+    worded(&r.open_runs, lang)
+}
+
+fn worded(list: &[crate::ai::validate::PlanIssue], lang: &str) -> Vec<String> {
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::from_code(lang));
-    r.blocked
-        .iter()
+    list.iter()
         .map(|i| crate::ai::ui::logic::issue_text(&cat, i))
         .collect()
 }
@@ -396,6 +406,12 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             .filter(|i| i.level == crate::ai::validate::IssueLevel::Block)
             .cloned()
             .collect();
+        r.open_runs = p
+            .issues
+            .iter()
+            .filter(|i| i.level == crate::ai::validate::IssueLevel::Warn && i.text_key.starts_with("ai.issue.torn_"))
+            .cloned()
+            .collect();
     }
     r.waits = crate::ai::ask_level::plan_waits(&s, ed, r.ask_level);
     // a plan a limit cut short is not applied unless asked for: it may lack parts
@@ -460,6 +476,7 @@ fn result_lines(r: &Report, failed: Option<&str>, undo: bool, deleted: &[String]
         let why = if failed.is_some() { "refused" } else { "only planned" };
         out.push(format!("Not applied ({why}), {} item(s): {titles}", r.items.len()));
     }
+    out.extend(open_run_lines(r, "en"));
     out.extend(r.undone.iter().cloned());
     if undo && r.undone.is_empty() {
         out.push("Nothing was undone: an undo needs --apply --out, no other changes, and a run that ends on its own".into());
@@ -542,7 +559,7 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
             }
         }
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        match apply_and_save(&mut ed, &run, out) {
+        match apply_and_save(&mut ed, &run, run.compiled(), out) {
             Ok(()) => r.saved = true,
             Err(e) => {
                 r.text = e;
@@ -625,8 +642,12 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun, out: &Path) -> Result<(), String> {
-    let compiled = run.compiled();
+fn apply_and_save(
+    ed: &mut Editor,
+    run: &crate::ai::session::pure_exec::PureRun,
+    compiled: crate::ai::plan::CompiledPlan,
+    out: &Path,
+) -> Result<(), String> {
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
     store_placed(ed, &run.placed())?;
@@ -676,13 +697,32 @@ impl LiveProject {
         o
     }
 
-    /// Applies the queue to the project and saves it to `out`. False: nothing was queued.
-    pub fn finish(mut self, out: &Path) -> Result<bool, String> {
-        let Some(run) = self.run.as_ref() else { return Ok(false) };
-        if run.items() == 0 {
-            return Ok(false);
+    /// The queue applied to a copy of the project, saved to `out` through a temporary file.
+    /// The session goes on: it can be called again.
+    pub fn save_copy(&self, out: &Path) -> Result<(), String> {
+        static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let run = self.run.as_ref().ok_or("the project session is closed")?;
+        if self.ed.model.plan_stale(run.compiled().base_head) {
+            return Err("apply: the project changed under the queued work".to_string());
         }
-        apply_and_save(&mut self.ed, run, out).map(|_| true)
+        let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let copy = ddc_model::temp_dir().join(format!("ddc_serve_{}_{n}.ddc", ddc_model::process_id()));
+        let _ = std::fs::remove_file(&copy);
+        let done = self
+            .ed
+            .model
+            .snapshot_to(&copy)
+            .map_err(|e| format!("snapshot: {e}"))
+            .and_then(|()| {
+                let mut ed = open(None)?;
+                ed.open_project(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+                // the copy counts its changes afresh: the plan is of its content, by another count
+                let mut compiled = run.compiled();
+                compiled.base_head = ed.model.change_head();
+                apply_and_save(&mut ed, run, compiled, out)
+            });
+        let _ = std::fs::remove_file(&copy);
+        done
     }
 }
 
@@ -742,7 +782,7 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
                 rep.error = Some(format!("call {} failed: nothing was applied or saved", n + 1));
             }
         }
-        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, out) {
+        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, run.compiled(), out) {
             Ok(()) => rep.saved = true,
             Err(e) => rep.error = Some(e),
         },
@@ -915,6 +955,36 @@ mod tests {
             last.iter().any(|x| matches!(x, ddc_ai::Part::Text(t) if t.starts_with("This is your last step"))),
             "the step limit asks for the final report"
         );
+    }
+
+    #[test]
+    fn a_run_the_applied_plan_leaves_unconnected_is_named_in_the_report() {
+        use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+        use ddc_model::{CompSpec, DeviceSpec, RunSpec};
+        let mut ed = editor();
+        let l = ed.model.add_level("Duct level", 0.0).unwrap();
+        let sa = ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+        let main = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
+        // runs far away keep the one left open under a quarter of all
+        for y in [0.0, 20.0, 30.0, 40.0] {
+            ed.model.add_mep_run(&RunSpec::new(sa, l, main, vec![(0.0, y, 2.9), (8.0, y, 2.9)])).unwrap();
+        }
+        let mut place = CompSpec::at(l, 0, 3.0, 2.0);
+        place.at.2 = 2.7;
+        let d = ed.model.mep_place(&DeviceSpec { family: "Supply Diffuser".into(), ty: "600x600".into(), place, system: Some(sa), flow: None }).unwrap();
+        ed.reload().unwrap();
+        // onto the main: the stub has no way to follow
+        let step = Script::Tool {
+            name: "move_elements".into(),
+            args: json!({"title": "Onto the main", "target": {"refs": [format!("comp:{}", d.comp)]}, "by": [0, -2]}),
+        };
+        let p = ScriptedProvider::new(vec![vec![step], vec![Script::Text("done".into())]]);
+        let r = run(&mut ed, &req(p, true));
+        assert!(r.applied.is_some() && r.blocked.is_empty(), "{r:?}");
+        let named = open_run_lines(&r, "en");
+        assert_eq!(named.len(), 1, "{r:?}");
+        assert!(named[0].contains(&d.runs[0].to_string()) && named[0].contains("Duct level"), "{named:?}");
+        assert!(r.result.contains(&named[0]), "{:?}", r.result);
     }
 
     #[test]

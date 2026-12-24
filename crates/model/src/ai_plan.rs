@@ -777,7 +777,7 @@ impl Model {
             };
             seal(&self.db, self.ai_option_head()?)?;
             // a stopped recompute leaves figures of a part of the work
-            if ddc_geom::cancel::requested() {
+            if ddc_geom::cancel::before_commit() {
                 return Err(Error::Cancelled);
             }
             let current = self.regen.current_in_tx(&self.tracker);

@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Jarak terbesar dari kepala ke dinding sebelum sudut dibiarkan tidak tercakup.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler ke dinding, minimum",
  "gen.rule.fire.head_wall_min.desc": "Jarak minimum dari kepala ke dinding agar semprotan tidak terhalang.",
+ "gen.rule.fire.head_gain_min.title": "Perolehan kisi sprinkler lebih rapat",
+ "gen.rule.fire.head_gain_min.desc": "Bagian ruangan yang harus ditambahkan cakupannya oleh kisi lebih rapat untuk menggantikan yang terbaik, bila masih ada titik terbuka.",
  "gen.rule.fire.head_drop.title": "Turunan sprinkler",
  "gen.rule.fire.head_drop.desc": "Jarak kepala pendent di bawah soffit pelat.",
  "gen.rule.fire.density.title": "Densitas sprinkler",

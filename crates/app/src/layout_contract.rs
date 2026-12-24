@@ -4721,7 +4721,7 @@ fn find<'a>(p: &'a Probe, label: &str) -> Option<&'a Control> {
     })
 }
 
-/// A click on the open tab keeps the band and its captions; only the pin button folds it.
+/// A click on the open tab keeps the band and its captions; the pin button or a double click folds it.
 #[test]
 fn ribbon_click_on_the_open_tab_keeps_the_band() {
     for lang in [Lang::En, Lang::De] {
@@ -4730,6 +4730,8 @@ fn ribbon_click_on_the_open_tab_keeps_the_band() {
         let name = r.tab_name("arch");
         let tab = find(&p, &name).unwrap_or_else(|| panic!("{lang:?}: no tab {name:?}")).rect.center();
         r.click(tab);
+        // two separate clicks: back to back they are a double click
+        r.settle(30);
         r.click(tab);
         let p = r.settle(2);
         assert!(!r.rb.collapsed, "{lang:?}: a click on the open tab folded the band");
@@ -4738,6 +4740,10 @@ fn ribbon_click_on_the_open_tab_keeps_the_band() {
         // the pin button names what it does
         let fold = r.cat.t("ribbon.collapse");
         assert!(find(&p, &fold).is_some(), "{lang:?}: no button named {fold:?}");
+        r.settle(30);
+        r.click(tab);
+        r.click(tab);
+        assert!(r.rb.collapsed, "{lang:?}: a double click on a tab folds the band");
     }
 }
 
@@ -5404,6 +5410,21 @@ fn browser_many_long_names_en() {
 fn browser_many_long_names_ru() {
     browser_many(Lang::Ru, crate::shell::dock_ui::BROWSER_W);
     browser_many(Lang::Ru, crate::shell::dock_ui::BROWSER_MIN_W);
+}
+
+/// The browser's own captions read whole at the default width. The level name is short here, so
+/// any cut text is a caption.
+#[test]
+fn browser_captions_read_whole_de_ru() {
+    let width = crate::shell::dock_ui::BROWSER_W;
+    for lang in [Lang::De, Lang::Ru] {
+        let mut app = app_neutral(lang);
+        let p = browser_probe(&mut app, width);
+        assert!(!p.spans.is_empty(), "{lang:?}: nothing drawn");
+        assert!(p.elided.is_empty(), "{lang:?} {width}: cut {:?}", p.elided);
+        let out: Vec<_> = p.spans.iter().filter(|(_, r)| r.right() > width + EPS).collect();
+        assert!(out.is_empty(), "{lang:?} {width}: leaves the panel {out:?}");
+    }
 }
 
 /// Content of a scrolled browser column: three sections of 30 rows.
@@ -8353,6 +8374,21 @@ fn status_bar_clicks(lang: Lang) {
             });
             assert!(tip, "{salt} {lang:?} {screen:?}: no tooltip on hover");
             run(&mut app, vec![egui::Event::PointerMoved(win.center_top())]);
+            // a chip that arrived while the tooltip was up (a task, a message) moves its
+            // neighbours: aim at the bar as it is now, once two frames agree on it
+            let mut aim = sb_rects(&ctx);
+            let mut settled = false;
+            for _ in 0..FRAMES * 10 {
+                run(&mut app, vec![]);
+                let now = sb_rects(&ctx);
+                settled = now == aim;
+                aim = now;
+                if settled {
+                    break;
+                }
+            }
+            assert!(settled, "{salt} {lang:?} {screen:?}: the bar never holds still: {aim:?}");
+            let r = aim.iter().find(|x| x.0 == salt).map_or(r, |x| x.1);
             for ev in sb_click(r.center()) {
                 run(&mut app, ev);
             }
@@ -8373,7 +8409,12 @@ fn status_bar_clicks(lang: Lang) {
                 })
                 .collect();
             let at = ctx.layer_id_at(r.center());
-            assert_eq!(open, menu && enabled, "{tag}: menu open state; top {at:?}, areas {over:?}");
+            assert_eq!(
+                open,
+                menu && enabled,
+                "{tag}: menu open state; top {at:?}, areas {over:?}; aimed {r:?} in {aim:?}, now {:?}",
+                sb_rects(&ctx)
+            );
             if open {
                 let pr = egui::AreaState::load(&ctx, pid).expect("menu area").rect();
                 assert!(win.contains_rect(pr), "{tag}: menu {pr:?} leaves the window");
@@ -8560,4 +8601,107 @@ en_ru!(versions_window, versions_window_en, versions_window_ru);
 #[test]
 fn versions_window_ar() {
     versions_window(Lang::Ar);
+}
+
+/// Painted texts that a line end cuts in the middle of a word.
+fn mid_word_breaks(shape: &egui::Shape, out: &mut Vec<String>) {
+    match shape {
+        egui::Shape::Text(t) => {
+            for w in t.galley.rows.windows(2) {
+                let end = w[0].row.glyphs.last().map(|g| g.chr);
+                let next = w[1].row.glyphs.first().map(|g| g.chr);
+                if end.is_some_and(|c| !c.is_whitespace()) && next.is_some_and(|c| !c.is_whitespace()) {
+                    out.push(t.galley.text().to_owned());
+                }
+            }
+        }
+        egui::Shape::Vec(v) => v.iter().for_each(|s| mid_word_breaks(s, out)),
+        _ => {}
+    }
+}
+
+/// Properties of the 3D view, 240 points wide on a 1280 or 1366 window and 280 on a 1920 one:
+/// a label too long for its column wraps at spaces or takes the row above its field.
+#[test]
+fn render_labels_never_break_inside_a_word() {
+    const KEYS: [&str; 19] = [
+        "preset", "edges", "exposure", "auto_exposure", "white_balance", "curve", "contrast", "saturation",
+        "vignette", "bloom", "sun", "sun_strength", "sky_strength", "turbidity", "shadow_softness",
+        "ao_radius", "ao_strength", "focal", "vertical",
+    ];
+    for lang in [Lang::En, Lang::De, Lang::Ru, Lang::Ar] {
+        for panel in [crate::shell::fold::PROPS_COMPACT_W, crate::ui_kit::PROPS_W] {
+            let labels: Vec<String> = KEYS.iter().map(|k| crate::tr_in(lang, &format!("render_pro.{k}"), &[])).collect();
+            let ctx = font_ctx();
+            let mut shapes = vec![];
+            for _ in 0..3 {
+                let out = ctx.run(Default::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        in_column(ui, panel, |ui| {
+                            egui::ScrollArea::vertical().max_height(f32::INFINITY).show(ui, |ui| {
+                                crate::ui_kit::props(ui, "word_breaks", |ui| {
+                                    crate::ui_kit::wrapping_keys(|| {
+                                        for label in &labels {
+                                            let mut v = 1.0;
+                                            let kind = crate::ui_kit::NumKind::Plain { decimals: 2, step: 0.1 };
+                                            crate::ui_kit::kv_field(ui, egui::Id::new(label), label, &mut v, kind, 0.0, 9.0, "K");
+                                        }
+                                    });
+                                });
+                            });
+                        });
+                    });
+                });
+                shapes = out.shapes;
+            }
+            let mut broken = vec![];
+            shapes.iter().for_each(|c| mid_word_breaks(&c.shape, &mut broken));
+            assert!(broken.is_empty(), "{lang:?}, panel {panel}: broken inside a word: {broken:?}");
+        }
+    }
+}
+
+/// The content column of a Properties panel `panel` wide, as a child: a panel's own ui stays
+/// full width and cannot be narrowed.
+fn in_column(ui: &mut egui::Ui, panel: f32, add: impl FnOnce(&mut egui::Ui)) {
+    let w = panel - 2.0 * ddc_ui::theme::space::MD;
+    ui.allocate_ui(egui::vec2(w, 700.0), |ui| {
+        assert!((ui.available_width() - w).abs() < 1.0, "the column is {w} wide");
+        add(ui);
+    });
+}
+
+/// The view rows of Properties read whole in German, in the compact panel and the usual one.
+#[test]
+fn view_labels_are_whole_in_german() {
+    for panel in [crate::shell::fold::PROPS_COMPACT_W, crate::ui_kit::PROPS_W] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ctx = font_ctx();
+        let mut texts = vec![];
+        crate::with_test_locale(Lang::De, || {
+            for _ in 0..3 {
+                let out = ctx.run(Default::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        in_column(ui, panel, |ui| {
+                            let shown = crate::view_props::Shown { px_per_m: Some(50.0), section_box: false };
+                            crate::view_props::panel(ui, &mut ed, ddc_model::ViewKey::ThreeD, &shown);
+                        });
+                    });
+                });
+                texts = out.shapes;
+            }
+        });
+        let want = crate::tr_in(Lang::De, "view_props.template", &[]);
+        let whole = |s: &egui::Shape| matches!(s, egui::Shape::Text(t) if t.galley.text() == want && !t.galley.elided);
+        let mut all = vec![];
+        texts.iter().for_each(|c| flat(&c.shape, &mut all));
+        assert!(all.iter().any(|s| whole(s)), "panel {panel}: no whole {want:?}");
+    }
+}
+
+fn flat<'a>(s: &'a egui::Shape, out: &mut Vec<&'a egui::Shape>) {
+    match s {
+        egui::Shape::Vec(v) => v.iter().for_each(|s| flat(s, out)),
+        s => out.push(s),
+    }
 }

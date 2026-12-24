@@ -61,6 +61,12 @@ pub struct RunOutcome {
     pub checks: Vec<CaseCheck>,
     /// ok | suspect
     pub status: &'static str,
+    /// Largest load of a case, or mass of the modal run, that found no support, kg.
+    pub lost: f64,
+    /// Loads, apart from the lost ones, and reactions balance in every case and combination.
+    pub balanced: bool,
+    /// Slabs whose edges take the load of other columns under them.
+    pub edge_slabs: Vec<i64>,
     pub run_id: Option<i64>,
     pub issues: Vec<Issue>,
     pub modal: Option<crate::seismic::ModalOutcome>,
@@ -79,17 +85,20 @@ fn rel_mask(r: &[bool; 6]) -> String {
     r.iter().map(|x| if *x { 'P' } else { 'F' }).collect()
 }
 
-/// Canonical JSON of the solver input (keys, frame, options); also the `input` blob.
-pub fn input_json(inp: &CalcInput, opt: &Options) -> J {
-    let fr = &inp.frame;
-    let load = |l: &FLoad| match l {
+fn load(l: &FLoad) -> J {
+    match l {
         FLoad::Node { node, f } => json!(["node", node, f]),
         FLoad::Point { member, a, f, m, axes } => json!(["point", member, a, f, m, ax(*axes)]),
         FLoad::Dist { member, a, b, w1, w2, axes } => {
             json!(["dist", member, a, b, w1, w2, ax(*axes)])
         }
         FLoad::SelfWeight { dir, g } => json!(["sw", dir, g]),
-    };
+    }
+}
+
+/// Canonical JSON of the solver input (keys, frame, options); also the `input` blob.
+pub fn input_json(inp: &CalcInput, opt: &Options) -> J {
+    let fr = &inp.frame;
     let orient = |o: &Orient| match o {
         Orient::Auto => json!(["auto"]),
         Orient::Vector(v) => json!(["v", v]),
@@ -277,11 +286,16 @@ fn rel(res: &[f64; 6], fscale: f64, mscale: f64) -> f64 {
     (fr / fscale).max(mr / mscale)
 }
 
-/// Input JSON with the modal settings: the hash changes when they do.
+/// Input JSON with the modal settings and the loads that become mass: the hash changes when they do.
 pub fn hashed_json(inp: &CalcInput, opt: &Options, modal: Option<&crate::seismic::ModalSpec>) -> J {
     let mut j = input_json(inp, opt);
     if let (Some(m), Some(o)) = (modal, j.as_object_mut()) {
         o.insert("modal".into(), m.json());
+        let mass = inp.mass.iter().map(|m| {
+            let loads: Vec<J> = m.loads.iter().map(load).collect();
+            json!({ "loads": loads, "walls": m.info.walls, "lost": m.info.lost })
+        });
+        o.insert("mass_loads".into(), mass.collect());
     }
     j
 }
@@ -317,17 +331,23 @@ pub fn solve_input_modal(
         .map(|p| (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt())
         .fold(1.0, f64::max);
     let mut checks = vec![];
+    let (mut lost, mut balanced) = (0.0f64, true);
     for (c, info) in sol.cases.iter().zip(&inp.cases) {
         let (fs, ms) = (info.scale, info.scale * ext);
         let eq = &c.equilibrium;
         let mut d = [0.0; 6];
         let mut cons = [0.0; 6];
+        let mut open = [0.0; 6];
         for k in 0..6 {
             d[k] = info.applied[k] - eq.load[k];
         }
         for k in 0..3 {
             cons[k] = info.intended[k] - info.applied[k] - info.walls[k];
+            open[k] = cons[k] - info.lost[k];
         }
+        lost = lost.max(crate::norm3(info.lost) / crate::G);
+        let gap = rel(&open, fs, ms).max(rel(&d, fs, ms)).max(eq.relative);
+        balanced &= gap <= EQ_TOL;
         checks.push(CaseCheck {
             name: c.name.clone(),
             fem_relative: eq.relative,
@@ -337,6 +357,7 @@ pub fn solve_input_modal(
         });
     }
     for c in &sol.combos {
+        balanced &= c.equilibrium.relative <= EQ_TOL;
         checks.push(CaseCheck {
             name: c.name.clone(),
             fem_relative: c.equilibrium.relative,
@@ -349,22 +370,38 @@ pub fn solve_input_modal(
         .iter()
         .map(|c| c.fem_relative.max(c.applied_relative).max(c.conservation))
         .fold(0.0, f64::max);
-    let status = if worst <= EQ_TOL { "ok" } else { "suspect" };
     let mut issues = inp.issues.clone();
     let modal = match modal.map(|m| crate::seismic::solve_modal(&inp, opt, m)) {
-        Some(Ok(o)) => Some(o),
+        Some(Ok(o)) => {
+            lost = lost.max(o.mass.lost);
+            let new = |i: &&Issue| !inp.issues.contains(i);
+            issues.extend(inp.mass_issues.iter().filter(new).cloned());
+            Some(o)
+        }
         Some(Err(e)) => {
             issues.push(Issue::warn("modal_failed", "modal", e));
             None
         }
         None => None,
     };
+    let mut edge_slabs: Vec<i64> = issues
+        .iter()
+        .filter(|i| i.code == crate::loads::EDGES_TAKE_ALL)
+        .filter_map(|i| i.key.rsplit(':').next()?.parse().ok())
+        .collect();
+    edge_slabs.sort_unstable();
+    edge_slabs.dedup();
+    let sound = worst <= EQ_TOL && lost <= 0.0 && edge_slabs.is_empty();
+    let status = if sound { "ok" } else { "suspect" };
     Ok(RunOutcome {
         input: inp,
         input_hash: hash,
         solution: sol,
         checks,
         status,
+        lost,
+        balanced,
+        edge_slabs,
         run_id: None,
         issues,
         modal,
@@ -437,6 +474,10 @@ pub fn run(model: &Model, o: &RunOptions) -> Result<RunOutcome, CalcError> {
             .map(|(n, _)| out.input.node_keys[*n].clone()).collect::<Vec<_>>(),
         "warnings": out.issues.iter().map(|i| json!({ "code": i.code, "key": i.key,
             "note": i.note })).collect::<Vec<_>>(),
+        "lost": out.lost,
+        "balanced": out.balanced,
+        "edge_slabs": out.edge_slabs,
+        "no_density": out.input.no_density,
         "modal": out.modal.as_ref().map(crate::seismic::modal_stats),
     });
     let blobs = result_blobs(&out);

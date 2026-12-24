@@ -27,6 +27,7 @@
  "api.cmd.mass_to_family": "मास टाइमलाइन से कॉम्पोनेंट फ़ैमिली बनाएँ",
  "api.cmd.set_georef": "जियोरेफरेंस सेट करें: आधार बिंदु, घूर्णन, स्केल, निर्देशांक प्रणाली",
  "api.cmd.set_project_units": "IFC फ़ाइलों के लिए परियोजना की लंबाई की इकाई सेट करें",
+ "api.cmd.set_display_units": "प्रदर्शन इकाइयाँ सेट करें: मीट्रिक या इंपीरियल (फ़ुट-इंच)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "किसी व्यू में श्रेणी दिखाएँ या छिपाएँ",

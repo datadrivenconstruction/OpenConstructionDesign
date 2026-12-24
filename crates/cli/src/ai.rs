@@ -49,10 +49,11 @@ pub struct AiArgs {
 pub const USAGE: &str = "\
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
       [--budget-usd <N>] [--project-cap-usd <N>] [--max-tokens <N>] [--max-time-s <N>] [--ai-unlimited]
-      [--auto-continue <N>] [--apply] [--apply-partial] [--allow-large] [--timeout-s <N>]
+      [--auto-continue <N>] [--apply] [--force] [--apply-partial] [--allow-large] [--timeout-s <N>]
       [--accept-family] [--accept-unasked] [--ask-level just_do|balanced|ask_more]
       The editor's assistant without the window. The plan is printed; with --apply it is applied
-      as one undo step and the project saved to --out (the input is never overwritten).
+      as one undo step and the project saved to --out (the input is never overwritten; an
+      existing --out is kept unless --force).
       --profile: a connection file (as in ai_profiles.json) or a stored connection
       (ddc ai-profile list). The key: DDC_AI_KEY, else the system key store.
       --budget-usd stops the run when its cost at the connection prices reaches N.
@@ -79,7 +80,7 @@ pub const USAGE: &str = "\
 
 /// `rest` is what follows `ai`; gives the command, `--json` and `--quiet`.
 pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
-    let (mut json, mut quiet) = (false, false);
+    let (mut json, mut quiet, mut force) = (false, false, false);
     let mut a = AiArgs {
         timeout_s: 1800,
         ..AiArgs::default()
@@ -91,6 +92,7 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
         match w.as_str() {
             "--json" => json = true,
             "--quiet" | "-q" => quiet = true,
+            "--force" | "--overwrite" => force = true,
             "--project" => a.project = Some(value(it, "--project")?.into()),
             "--out" | "-o" => a.out = Some(value(it, "--out")?.into()),
             "--profile" => a.profile = value(it, "--profile")?,
@@ -142,6 +144,11 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
     }
     if a.project.is_some() && a.project == a.out {
         return Err("--out must differ from --project".into());
+    }
+    // before the run: a paid answer must not end on a file that is replaced or cannot be written
+    if let Some(o) = a.out.as_deref().filter(|_| a.apply || a.accept_family) {
+        crate::export::check_new(o, &[], force)?;
+        crate::serve::can_write(o)?;
     }
     Ok((a, json, quiet))
 }
@@ -306,6 +313,9 @@ pub fn render(a: &AiArgs, r: &Report, lang: &str) -> String {
     for b in headless::issue_lines(r, lang) {
         t.push_str(&format!("blocked: {b}\n"));
     }
+    for o in headless::open_run_lines(r, lang) {
+        t.push_str(&format!("open: {o}\n"));
+    }
     let cost = r
         .cost
         .map(|c| format!(", cost {}", money(c)))
@@ -354,6 +364,7 @@ pub fn report_json(a: &AiArgs, r: &Report, code: i32) -> serde_json::Value {
                      "balance": r.estimate.balance.map(|b| json!({"account": b.account, "key": b.key}))},
         "answer": r.answer, "items": r.items,
         "blocked": headless::issue_lines(r, "en"),
+        "open_runs": headless::open_run_lines(r, "en"),
         "tokens_in": r.tokens_in, "tokens_out": r.tokens_out, "cost": r.cost,
         "result": r.result, "undone": r.undone,
         "drafts": r.drafts.iter().map(|d| json!({"name": d.name, "diff": d.diff, "unasked": d.unasked,
@@ -561,6 +572,17 @@ mod tests {
         assert_eq!(exit_of(&r, false), EXIT_PARTIAL);
         r.limit = Some("wall");
         assert!(render(&AiArgs::default(), &r, "en").contains("600 s"));
+    }
+
+    #[test]
+    fn a_run_left_unconnected_is_in_the_text_and_the_json() {
+        use ddc_app::ai::validate::{IssueLevel, PlanIssue};
+        let mut r = Report::default();
+        r.open_runs = vec![PlanIssue { level: IssueLevel::Warn, item: None, el: None, text_key: "ai.issue.torn_gone", args: vec!["7".into(), "Level 2".into(), "Outlet #9".into()], names: vec![] }];
+        let line = &headless::open_run_lines(&r, "en")[0];
+        assert!(line.contains('7') && line.contains("Level 2") && line.contains("Outlet #9"), "{line}");
+        assert!(render(&AiArgs::default(), &r, "en").contains(&format!("open: {line}")));
+        assert_eq!(report_json(&AiArgs::default(), &r, 0)["open_runs"][0], line.as_str());
     }
 
     #[test]

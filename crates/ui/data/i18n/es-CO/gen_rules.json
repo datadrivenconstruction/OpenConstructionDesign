@@ -313,6 +313,8 @@
  "gen.rule.fire.head_area.desc": "Área de piso que puede cubrir un rociador; la malla se traza de modo que ningún rociador atienda más.",
  "gen.rule.fire.head_wall_max.desc": "Mayor distancia de un rociador a un muro antes de que una esquina quede sin cubrir.",
  "gen.rule.fire.head_wall_min.desc": "Menor distancia de un rociador a un muro para que no se bloquee la descarga.",
+ "gen.rule.fire.head_gain_min.title": "Ganancia de una malla de rociadores más densa",
+ "gen.rule.fire.head_gain_min.desc": "Parte del recinto que una malla más densa debe cubrir de más para reemplazar a la mejor, cuando deja un punto sin cubrir.",
  "gen.rule.fire.head_drop.title": "Bajante del rociador",
  "gen.rule.fire.head_drop.desc": "Distancia de un rociador colgante bajo la cara inferior de la losa.",
  "gen.rule.fire.density.desc": "Densidad de agua de diseño sobre el piso; con el área por rociador da el caudal de un rociador.",

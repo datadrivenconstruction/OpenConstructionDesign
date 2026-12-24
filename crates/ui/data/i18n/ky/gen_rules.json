@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Бурч жабылбай калганга чейин баштан дубалга чейинки эң чоң аралык.",
  "gen.rule.fire.head_wall_min.title": "Спринклерден дубалга, эң аз",
  "gen.rule.fire.head_wall_min.desc": "Чачыратуу бөгөттөлбөш үчүн баштан дубалга чейинки эң аз аралык.",
+ "gen.rule.fire.head_gain_min.title": "Жыш спринклер торунун утушу",
+ "gen.rule.fire.head_gain_min.desc": "Ачык жер калганда, эң жакшы торду алмаштыруу үчүн жыш тор бөлмөнүн кошумча жабышы керек болгон үлүшү.",
  "gen.rule.fire.head_drop.title": "Спринклер түшүрүү",
  "gen.rule.fire.head_drop.desc": "Асма башынын плита астынан төмөн аралыгы.",
  "gen.rule.fire.density.title": "Спринклер тыгыздыгы",

@@ -225,6 +225,10 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
         "changes",
         &json!({"created": added.1 .0, "changed": added.1 .1, "deleted": added.1 .2}),
     );
+    let open = super::rel_value::torn_answer(&c.ed.model, &c.plan.torn);
+    if !open.is_empty() {
+        o.put("not_connected", &J::from(open));
+    }
     let kept = skipped(c, added.0);
     if !kept.is_empty() {
         o.put("kept_hand_edits", &J::from(kept));
@@ -456,6 +460,10 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     o.put("changed_fields", &json!(fields));
     o.put("created_before", &json!(before));
     o.put("created_after", &json!(after));
+    let open = super::rel_value::torn_answer(&c.ed.model, &c.plan.torn);
+    if !open.is_empty() {
+        o.put("not_connected", &J::from(open));
+    }
     let kept = skipped(c, id);
     if !kept.is_empty() {
         o.put("kept_hand_edits", &J::from(kept));

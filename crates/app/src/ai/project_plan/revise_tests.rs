@@ -499,3 +499,67 @@ fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
     runs.sort_unstable();
     assert_eq!(runs, m.mep_runs(None).unwrap(), "one record for every run");
 }
+
+/// One item as the draft runs it; its steps.
+fn item(ed: &mut Editor, floors: u32, height: f64) -> Vec<ModelStep> {
+    let input = json!({"typology": "house", "floors": floors, "services": true, "floor_height": height});
+    let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| compile_one(cx, &op).map_err(|e| e.0)).unwrap()
+}
+
+fn all_runs(ed: &Editor) -> String {
+    let m = &ed.model;
+    let runs: Vec<(i64, RunSpec)> = m.mep_runs(None).unwrap().into_iter().map(|i| (i, m.mep_run(i).unwrap())).collect();
+    format!("{runs:?}")
+}
+
+fn applied(ed: &mut Editor, steps: Vec<ModelStep>) {
+    let base_head = ed.model.change_head();
+    let plan = crate::ai::plan::CompiledPlan { base_head, steps: std::sync::Arc::new(steps) };
+    crate::ai::exec::apply(ed, &plan).unwrap();
+}
+
+/// A device moved after a revision in the same plan takes its run along on Apply as in the draft.
+#[test]
+fn a_device_moved_after_a_revision_in_one_plan_is_followed_on_apply_as_in_the_draft() {
+    let (mut draft, mut real) = (editor(), editor());
+    for ed in [&mut draft, &mut real] {
+        let steps = item(&mut editor(), 2, 3.0);
+        applied(ed, steps);
+    }
+    let mut steps = item(&mut draft, 2, 3.3);
+    let devices: Vec<i64> = load(&draft.model, "P1").unwrap().recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
+    let mut followed = false;
+    for id in devices {
+        let (top, before) = (draft.model.op_top().unwrap(), all_runs(&draft));
+        let mut spec = draft.model.component(id).unwrap();
+        spec.at.0 += 0.05;
+        let mut moved = vec![];
+        let (res, _) = ddc_model::with_deferred_follow(|| {
+            compiling(&mut draft, |cx| crate::ai::plan::push(cx, &mut moved, ModelStep::Comp { id, spec }).map(|_| ()))
+        });
+        if res.is_ok() && all_runs(&draft) != before {
+            steps.extend(moved);
+            followed = true;
+            break;
+        }
+        draft.model.rollback_to(top).unwrap();
+    }
+    assert!(followed, "no device of the house has a run that follows it");
+    applied(&mut real, steps);
+    assert_eq!(all_runs(&real), all_runs(&draft));
+}
+
+/// A project created and revised in one plan lands as the draft showed it.
+#[test]
+fn a_project_created_and_revised_in_one_plan_applies_as_drafted() {
+    let (mut draft, mut real) = (editor(), editor());
+    let mut steps = item(&mut draft, 2, 3.0);
+    steps.extend(item(&mut draft, 2, 3.3));
+    applied(&mut real, steps);
+    assert_eq!(all_runs(&real), all_runs(&draft));
+    let recs = load(&real.model, "P1").unwrap().recs;
+    let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    runs.sort_unstable();
+    assert_eq!(runs, real.model.mep_runs(None).unwrap(), "one record for every run");
+}

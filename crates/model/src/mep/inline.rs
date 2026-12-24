@@ -276,6 +276,17 @@ impl Model {
         }
     }
 
+    /// Nominal size of run `id` and of the connector it ends on, mm, while the run is the
+    /// larger one and does not fit it: the state [`Model::fit_end`] refuses.
+    pub fn mep_misfit(&self, id: i64, comp: i64, connector: &str) -> Option<(f64, f64)> {
+        let s = read_run(&self.db, id).ok()?;
+        let port = self.world_port(comp, connector).ok()?;
+        let pts = s.pts();
+        let on = [pts.first()?, pts.last()?].iter().any(|e| (**e - at(port.at)).len() < PORT_TOL);
+        let (port_mm, run_mm) = (port.size * 1000.0, nominal_mm(&s));
+        (on && !fits(&s, &port) && port_mm <= run_mm).then_some((run_mm, port_mm))
+    }
+
     fn fit_to(&mut self, id: i64, s: &RunSpec, new: &RunSpec, near: V3) -> Result<(), Error> {
         let feeder: i64 =
             self.db.query_row("SELECT count(*) FROM mep_port WHERE stub=?1", [id], |r| r.get(0))?;
@@ -361,7 +372,6 @@ impl Model {
         if self.mep_runs(None)?.is_empty() {
             return Ok(());
         }
-        self.place_ports(comps)?;
         for &c in comps {
             self.seat(c, false, None)?;
         }
@@ -423,7 +433,7 @@ impl Model {
         // floor by default only and takes the height of its run
         let floor_equipment = fam.hosting == Hosting::Floor && fam.category == Category::Equipment;
         let kinds = self.system_kinds()?;
-        let origin = at(self.component_quantities(comp)?.placement.origin);
+        let origin = at(self.placement_now(comp)?.origin);
         let mut best: Option<(f64, Seat)> = None;
         for run in runs {
             let Ok(s) = read_run(&self.db, run) else { continue };
@@ -515,7 +525,7 @@ impl Model {
             }
         }
 
-        let old = self.component_quantities(comp)?.placement;
+        let old = self.placement_now(comp)?;
         let (turn, _) = turn_onto([out.x, out.y, out.z], [axis.x, axis.y, axis.z]);
         let own = Placement { mirror: false, ..old }.matrix();
         let mut r = [[0.0; 3]; 3];

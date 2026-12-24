@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "بیشترین فاصله آب‌پاش تا دیوار پیش از آنکه گوشه‌ای بدون پوشش بماند.",
  "gen.rule.fire.head_wall_min.title": "آب‌پاش تا دیوار، کمترین",
  "gen.rule.fire.head_wall_min.desc": "کمترین فاصله آب‌پاش تا دیوار تا پاشش مسدود نشود.",
+ "gen.rule.fire.head_gain_min.title": "سود شبکه متراکم‌تر آبفشان",
+ "gen.rule.fire.head_gain_min.desc": "سهمی از اتاق که شبکه متراکم‌تر باید بیشتر پوشش دهد تا جای بهترین را بگیرد، وقتی نقطه‌ای بدون پوشش می‌ماند.",
  "gen.rule.fire.head_drop.title": "آویز آب‌پاش",
  "gen.rule.fire.head_drop.desc": "فاصله آب‌پاش آویز زیر سطح زیرین دال.",
  "gen.rule.fire.density.title": "چگالی آب‌پاش",

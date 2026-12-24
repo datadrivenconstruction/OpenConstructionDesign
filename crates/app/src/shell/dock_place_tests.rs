@@ -8,10 +8,11 @@ use crate::editor::Editor;
 use egui::{pos2, vec2, Rect};
 
 fn run(a: &mut EditorApp, ctx: &egui::Context, w: f32, h: f32, frames: u32) {
-    for i in 0..frames {
+    for _ in 0..frames {
+        // the clock goes on from the context's last pass: a second call must not turn it back
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h))),
-            time: Some(1.0 + f64::from(i) * 0.1),
+            time: Some(ctx.input(|i| i.time) + 0.1),
             ..Default::default()
         };
         let _ = ctx.run(input, |c| a.ui(c, None));
@@ -187,9 +188,11 @@ fn an_update_keeps_the_window_and_a_layout_reset_takes_the_small_one() {
 #[test]
 fn a_released_drag_of_narrow_properties_keeps_its_width() {
     let (c, mut a, ctx) = canvas(1366.0, 768.0, |_| {});
-    drag(&mut a, &ctx, pos2(c.right(), c.center().y), vec2(-20.0, 0.0));
+    // the handle reaches both sides of the edge; on the edge itself the view area is under it too
+    drag(&mut a, &ctx, pos2(c.right() + 2.0, c.center().y), vec2(-20.0, 0.0));
     let w = a.prefs.props_width;
-    assert!(a.prefs.props_own && w > 241.0 && w < 279.0, "{w}");
+    let own = a.prefs.props_own;
+    assert!(own && w > 241.0 && w < 279.0, "{w} own={own} canvas {c:?} -> {:?}", a.chrome.fold.canvas);
     let after = a.chrome.fold.canvas.expect("canvas");
     assert!((1366.0 - after.right() - w).abs() < 2.0, "{w}: {after:?}");
 }
@@ -371,4 +374,36 @@ fn the_tip_card_and_the_hint_strip_stay_off_the_model() {
             assert!(!sel.intersects(hint), "the hint strip lies on the selection: {hint:?} {sel:?}");
         }
     }
+}
+
+/// The recent commands stand above the 3D mouse hint, in every language and window size.
+#[test]
+fn the_recent_commands_never_lie_on_the_mouse_hint() {
+    use ddc_ui::i18n::Lang;
+    let mut shared = 0;
+    for lang in [Lang::En, Lang::Ru, Lang::De, Lang::Ar] {
+        for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+            // with a selection the strip moves off it; here it stays at the bottom, where the bar is
+            a.ed.selection.clear();
+            a.run("view.3d");
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 2);
+            // the strip shows for a few seconds after a use it has not seen yet
+            ddc_ui::frecency::note("view.style_realistic");
+            run(&mut a, &ctx, w, h, 10);
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let hint = hint.flatten().expect("the mouse hint is drawn");
+            let bar = a.sbar.recent.rect().expect("the recent commands are drawn");
+            assert!(!bar.intersects(hint), "{lang:?} {w}x{h}: recent commands {bar:?} on the hint {hint:?}");
+            shared += usize::from(bar.right() > hint.left() && bar.left() < hint.right());
+        }
+    }
+    assert!(shared > 0, "no window puts the bar and the hint in one column");
+    crate::set_ui_lang(Lang::En);
 }

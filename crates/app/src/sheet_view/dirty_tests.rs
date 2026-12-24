@@ -4,6 +4,9 @@
 
 use super::*;
 
+/// The id of the test's own wall type: a new project already has wall types.
+const W: &str = "(SELECT id FROM wall_type WHERE name='W')";
+
 /// Two levels, a wall on each, and a sheet with one plan of the lower level.
 fn two_levels() -> (Editor, i64, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -13,9 +16,9 @@ fn two_levels() -> (Editor, i64, i64, i64) {
         .sql()
         .execute_batch(&format!(
             "INSERT INTO wall_type(name) VALUES ('W');
-             INSERT INTO wall_type_layer(wtype,pos,material,thickness) VALUES (1,0,'x',0.2);
-             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l1},1,0,0,5,0,0,3);
-             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},1,0,0,5,0,0,3);"
+             INSERT INTO wall_type_layer(wtype,pos,material,thickness) VALUES ({W},0,'x',0.2);
+             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l1},{W},0,0,5,0,0,3);
+             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},{W},0,0,5,0,0,3);"
         ))
         .unwrap();
     let s = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
@@ -48,7 +51,7 @@ fn edit_on_another_level_keeps_the_layout() {
     let a = composed(&mut st, &ed, s).unwrap();
     assert_eq!(st.layouts, 1);
     sql(&ed, &format!("UPDATE wall SET bx=bx+1 WHERE level={l2}"));
-    sql(&ed, &format!("INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},1,1,1,2,2,0,3)"));
+    sql(&ed, &format!("INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},{W},1,1,2,2,0,3)"));
     let b = composed(&mut st, &ed, s).unwrap();
     assert_eq!(st.layouts, 1, "an edit on level 2 laid the level-1 sheet out again");
     assert!(Rc::ptr_eq(&a, &b));
@@ -85,10 +88,10 @@ fn a_row_moved_off_or_onto_the_shown_level_lays_out_again() {
 
 #[test]
 fn edit_of_a_table_without_a_level_lays_out_again() {
-    let (ed, s, _, _) = two_levels();
+    let (ed, s, l1, _) = two_levels();
     let mut st = Sheets::default();
     composed(&mut st, &ed, s).unwrap();
-    sql(&ed, "UPDATE level SET name='Ground'");
+    sql(&ed, &format!("UPDATE level SET name='Ground' WHERE id={l1}"));
     composed(&mut st, &ed, s).unwrap();
     assert_eq!(st.layouts, 2);
     sql(&ed, "UPDATE sheet SET id=id");
@@ -133,7 +136,7 @@ fn a_typical_floor_sheet_follows_a_room_of_an_upper_storey() {
     for (id, l, n) in [(1, l1, "101"), (2, l2, "201")] {
         sql(&ed, &format!(
             "INSERT INTO room(id,level,name,number,px,py,height) VALUES ({id},{l},'Office','{n}',2,2,3);
-             INSERT INTO room_qty(room,area,perimeter,volume,rings) VALUES ({id},10,14,30,'');"
+             INSERT INTO room_qty(room,area,perimeter,volume,rings) VALUES ({id},10,14,30,'[]');"
         ));
     }
     mark(&mut ed, s, &[(ddc_model::DSET_LEVELS, format!("{l1},{l2}"))]);

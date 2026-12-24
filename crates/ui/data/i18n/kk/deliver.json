@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n} жол жазылмады: оларда әлі IFC түрі жоқ.",
  "deliver.err.folder": "{dir} қалтасын жасау мүмкін емес:",
  "deliver.err.no_sheets": "Жобада басып шығаруға парақтар жоқ. Сызбалар жинағын қосып, қайта іске қосыңыз.",
+ "deliver.err.empty_over_full": "Ештеңе сақталмады: модель бос, ал файлда мазмұн бар. Файл өзгерген жоқ.",
  "deliver.toast.done": "Файлдар {dir} қалтасында дайын",
  "deliver.toast.failed": "Кейбір файлдар жазылмады",
  "deliver.toast.show": "Көрсету",
  "deliver.job.ifc": "IFC файлы жазылуда",
  "deliver.card.after": "Қолданғаннан кейін мына файлдарды жазу",
- "deliver.card.folder": "{dir} қалтасына"
+ "deliver.card.folder": "{dir} қалтасына",
+ "deliver.busy": "Файлдар жазылмады: басқа тапсыру әлі жүріп жатыр. Ол аяқталғанда Файл > Сызбалар мен файлдар ашыңыз.",
+ "deliver.done.undo_keeps": "Болдырмау бұл файлдарды жоймайды.",
+ "deliver.card.exists": "{name} бар: ол сақталады, жаңа файл бос атау алады",
+ "deliver.card.replace": "{name} ауыстыру",
+ "deliver.busy_apply": "Қолданылмады: басқа тапсыру әлі жүріп жатыр. Ол аяқталғанда қайта қолданыңыз."
 }

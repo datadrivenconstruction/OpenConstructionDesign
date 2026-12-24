@@ -547,8 +547,17 @@ fn row(
     clickable: bool,
 ) -> bool {
     let sem = th.sem();
+    let num = grp(n, ru);
+    let ng = shell_kit::elided(ui, &num, th.font(Role::Numeric), sem.text_secondary, 80.0);
+    // a long category name takes a second line instead of being cut
+    let max = (ui.available_width() - ng.size().x - 24.0).max(40.0);
+    let font = th.font(Role::Body);
+    let text = ddc_ui::rtl::display_wrapped(label, ddc_ui::i18n::rtl(), max, |t| {
+        ui.painter().layout_no_wrap(t.to_owned(), font.clone(), sem.text_primary).size().x
+    });
+    let lg = ui.painter().layout_no_wrap(text, font, sem.text_primary);
     let (rect, resp) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), ROW_H),
+        Vec2::new(ui.available_width(), ROW_H.max(lg.size().y + 6.0)),
         if clickable {
             Sense::click()
         } else {
@@ -558,20 +567,11 @@ fn row(
     if clickable && resp.hovered() {
         ui.painter().rect_filled(rect, 4.0, sem.bg_hover);
     }
-    let num = grp(n, ru);
-    let ng = shell_kit::elided(ui, &num, th.font(Role::Numeric), sem.text_secondary, 80.0);
     let nx = rect.right() - 8.0 - ng.size().x;
     ui.painter().galley(
         egui::pos2(nx, rect.center().y - ng.size().y * 0.5),
         ng,
         sem.text_secondary,
-    );
-    let lg = shell_kit::elided(
-        ui,
-        label,
-        th.font(Role::Body),
-        sem.text_primary,
-        (nx - rect.left() - 16.0).max(40.0),
     );
     ui.painter().galley(
         egui::pos2(rect.left() + 8.0, rect.center().y - lg.size().y * 0.5),

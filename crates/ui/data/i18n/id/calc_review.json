@@ -15,5 +15,11 @@
  "calc.review.kind.structural": "Analisis struktur",
  "calc.review.kind.heating": "Beban pemanasan dan pendinginan",
  "calc.review.report.checked": "Diperiksa oleh",
- "calc.review.report.changed": "Berubah sejak pemeriksaan oleh"
+ "calc.review.report.changed": "Berubah sejak pemeriksaan oleh",
+ "calc.no_density": "Massa jenis belum diisi: {names}. Berat sendiri material ini tidak dihitung dalam hasil ini.",
+ "calc.modal.mass_basis": "Termasuk massa: berat sendiri kolom, balok, dan pelat, serta beban permanen. Tidak termasuk massa: beban variabel, dinding, dan {m} t pelat serta beban yang tidak bertumpu pada rangka.",
+ "calc.modal.old_mass": "Usang: hasil modal ini berasal dari versi sebelumnya dan tidak memuat berat sendiri pelat. Periode dan gaya gempa bisa terlalu kecil. Jalankan lagi analisis modal dan mintalah insinyur memeriksa hasilnya.",
+ "calc.suspect_lost": "Periksa hasil ini: {m} t pelat dan beban tidak menemukan tumpuan dan tidak termasuk di dalamnya.",
+ "calc.suspect_balance": "Periksa hasil ini: beban dan reaksi tidak seimbang.",
+ "calc.suspect_edges": "Periksa hasil ini: pelat {names} seluruhnya atau sebagian besar dipikul balok tepi atau dindingnya. Kolom lain di bawahnya menerima beban terlalu kecil: jangan merancang kolom itu dengan hasil ini."
 }
