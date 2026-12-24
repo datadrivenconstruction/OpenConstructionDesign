@@ -85,11 +85,14 @@ struct Kept {
     runs: HashMap<i64, RunSpec>,
 }
 
-/// Debug: every kept run is compared with the row it stands for.
+/// Debug: kept runs are compared with their rows, one answer in [`CHECK_EVERY`]: a run is asked
+/// for hundreds of times in a big plan, and comparing each time costs what keeping them saves.
 static CHECK: AtomicBool = AtomicBool::new(false);
+static ANSWERS: AtomicU64 = AtomicU64::new(0);
+const CHECK_EVERY: u64 = 61;
 static SESSIONS: AtomicU64 = AtomicU64::new(0);
 
-/// For tests: every answer of the run cache is checked against the database from now on.
+/// For tests: answers of the run cache are sampled against the database from now on.
 pub fn check_run_cache(on: bool) {
     CHECK.store(on, Ordering::Relaxed);
 }
@@ -117,8 +120,8 @@ impl Model {
             (k.session, k.epoch, k.at) = (session, epoch, at);
         }
         if let Some(s) = k.runs.get(&id) {
-            if CHECK.load(Ordering::Relaxed) {
-                assert_eq!(format!("{s:?}"), format!("{:?}", read_run(&self.db, id)?), "stale run {id}");
+            if CHECK.load(Ordering::Relaxed) && ANSWERS.fetch_add(1, Ordering::Relaxed) % CHECK_EVERY == 0 {
+                assert_eq!(*s, read_run(&self.db, id)?, "stale run {id}");
             }
             return Ok(s.clone());
         }

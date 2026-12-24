@@ -1193,7 +1193,7 @@ fn a_curtain_facade_exports_plates_and_mullions_with_the_spandrel_row_solid() {
 
 #[test]
 fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
-    // every run the plan's follow keeps is compared with its row here
+    // the runs the plan's follow keeps are sampled against their rows here
     ddc_model::check_run_cache(true);
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 40, "floor_height": 3.6});
