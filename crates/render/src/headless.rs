@@ -1521,8 +1521,6 @@ mod tests {
         assert!(i32::from(img[k]) > i32::from(img[k + 2]) + 40, "red glass shows: {:?}", &img[k..k + 4]);
     }
 
-    /// Views of different size keep their own glass targets (none is made again from frame to
-    /// frame), and a view whose glass goes the realistic HDR way holds none.
     /// Glass frames under the Khronos validation layer, in processes of their own (the layer is
     /// picked by environment): no write may follow another without a barrier that covers it.
     #[test]
@@ -1552,6 +1550,8 @@ mod tests {
         assert_eq!(hazards, 0, "{at}");
     }
 
+    /// Views of different size keep their own glass targets (none is made again from frame to
+    /// frame), and a view whose glass goes the realistic HDR way holds none.
     #[test]
     fn glass_targets_belong_to_their_view_and_only_where_used() {
         let (s, cam) = stacked_panes([220, 40, 40], [40, 60, 220]);
