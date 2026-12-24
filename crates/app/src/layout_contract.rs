@@ -8359,6 +8359,21 @@ fn status_bar_clicks(lang: Lang) {
             });
             assert!(tip, "{salt} {lang:?} {screen:?}: no tooltip on hover");
             run(&mut app, vec![egui::Event::PointerMoved(win.center_top())]);
+            // a chip that arrived while the tooltip was up (a task, a message) moves its
+            // neighbours: aim at the bar as it is now, once two frames agree on it
+            let mut aim = sb_rects(&ctx);
+            let mut settled = false;
+            for _ in 0..FRAMES * 10 {
+                run(&mut app, vec![]);
+                let now = sb_rects(&ctx);
+                settled = now == aim;
+                aim = now;
+                if settled {
+                    break;
+                }
+            }
+            assert!(settled, "{salt} {lang:?} {screen:?}: the bar never holds still: {aim:?}");
+            let r = aim.iter().find(|x| x.0 == salt).map_or(r, |x| x.1);
             for ev in sb_click(r.center()) {
                 run(&mut app, ev);
             }
@@ -8379,7 +8394,12 @@ fn status_bar_clicks(lang: Lang) {
                 })
                 .collect();
             let at = ctx.layer_id_at(r.center());
-            assert_eq!(open, menu && enabled, "{tag}: menu open state; top {at:?}, areas {over:?}");
+            assert_eq!(
+                open,
+                menu && enabled,
+                "{tag}: menu open state; top {at:?}, areas {over:?}; aimed {r:?} in {aim:?}, now {:?}",
+                sb_rects(&ctx)
+            );
             if open {
                 let pr = egui::AreaState::load(&ctx, pid).expect("menu area").rect();
                 assert!(win.contains_rect(pr), "{tag}: menu {pr:?} leaves the window");
