@@ -4,9 +4,21 @@ Released OpenConstructionDesign 2.1.0, 24.12.2026. Project: the built-in office 
 (`ddc-app --ui-shot` step `sample-demo office`): 4 levels, rooms, doors, windows, structure, pipes, ducts.
 `ddc check` on the untouched project: 11 errors (9 beam/duct clashes, 2 open MEP systems), 35 warnings, 7 notes.
 
-## story/step-describe-office.webp
-Typed, NOT sent (no model ran for this picture). Level 2 plan with the permit drawing set, assistant panel open.
-Request: see "Pending steps" below.
+## agents/editor.webp, story/step-describe|preview|apply|schedule-office.webp
+The built-in AI chat, one real run of the released application, a cloud model with the user's own key
+(client and model names: ask the coordinator). Level 2 plan, permit drawing set, assistant panel over the plan.
+Ask level "Ask me" (every plan waits for Apply). Request 1, verbatim:
+> Furnish offices 202, 203, 204 and 207 on Level 2: desks with chairs along the windows and a cabinet in each room, clear of the doors. Everything is decided, do not ask questions.
+55 s from Enter to the settled draft (includes the one-time consent tap and 8 s of settling): 12 components,
+"Draft preview - model unchanged". Apply: 12 changes, one Undo. Then ask level "Just do it", request 2:
+> Put a furniture schedule on a new sheet.
+88 s: sheet A-901. `ddc check`: 11 errors, 35 warnings, 7 notes before; 11, 34, 10 after. No new errors.
+step-schedule-office is the application's own Components schedule of the saved result (12 rows), opened by hand.
+Known: the table on sheet A-901 shows only its header (PDF export says "no data"), so the sheet is not shown.
+The cabinets came out as 2.4 m storage racks.
+Spend, the provider's own figure: 0.31 USD for this run. Three earlier attempts are not shown, 1.10 USD:
+a supply-air request applied 20 changes but added 10 clashes (0.37); the same with a preview stopped part way
+(0.35); furniture and schedule in one request left an incomplete plan (0.38). Total 1.41 USD of a 5 USD limit.
 
 ## agents/mcp.webp, mcp-dark.webp, mcp-sheet.webp, mcp-sheet-dark.webp
 Client: an outside command line coding agent with MCP support (client and model names: ask the coordinator),
@@ -42,54 +54,11 @@ were errors (13 of them commands outside the allowed list). After the script, `d
 8 anchor holes in the wall. canopy.lua: 138 lines.
 `ddc check`: 11 errors, 35 warnings, 7 notes before and after. Anchors: 200 mm into the footings, 100 mm into
 the wall (measured by the agent in an OBJ export). Client's own cost figure: 1.79 USD (subscription).
-Known: the footings are split into blocks around the holes, the 8 hole cutters show as bodies in OBJ exports,
+Changed by hand after the run, for the pictures: each footing, drawn by the script as a base and a slotted
+top, is now one body with four round holes (two `mass` bodies and 8 `void` cuts through `ddc tool
+create_geometry`). `ddc check` after that: 11/35/7, as before. Not part of the 650 s or of the client's figures.
+Known: base plates still show the slot lines, the hole cutters show as bodies in OBJ exports,
 footings sit in unexcavated terrain, no gutter, nothing structurally sized.
 
 ## Card text
 "Asked (shortened)" on the cards condenses the requests above; numbers and commands are from the run logs.
-
-## Pending steps (a) typed, (b) preview, (c) applied
-Not run: the application's cloud connection answered "Key limit exceeded (total limit), $15.00 of $15.00". Tried again after money was added (one one-line question): the same answer, the key's total limit. Spent: 0 USD.
-Ready to run: `python C:/tmp/d2e/showcase/render_local.py C:/tmp/d2e/story212 s.txt` with APPDATA set to
-C:/tmp/d2e/story212/appdata (a copy of the profile list holding only the chosen entry; the key stays in the system store).
-Estimate, not measured: 0.3 to 1.5 USD per attempt at 2 / 10 USD per million tokens. Script:
-```
-size 1920x1080
-scale 1.25
-open office.ddc
-quiet
-drawing-set permit
-level Level 2
-run view.plan
-quiet
-key ctrl+J
-ai-ask just_do
-fit
-view 17.5,6.2,23
-frames 8
-type Level 2 offices have no air yet. Run a supply branch from the corridor duct into rooms 202, 203, 204 and 207, with two ceiling diffusers in each, then tag them and put an air terminal schedule on a new sheet.
-frames 8
-quiet
-shot step-describe.png
-key enter
-frames 10
-frames 40
-shot consent.png
-point 1094,581
-frames 4
-tap 1094,581
-frames 6
-frames 6
-ai-wait 800
-quiet
-shot step-preview.png
-ai-apply optional
-sleep 3000
-quiet
-frames 8
-shot step-apply.png
-save ../../office_ai.ddc
-open-sheet 9
-frames 8
-shot step-sheet.png
-```
