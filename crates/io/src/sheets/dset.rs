@@ -2146,7 +2146,7 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
     let whole = std::rc::Rc::new(i.draw.clone());
     // the least a part was seen to take beside its crop, mm: across and down, where not cut and where cut
     let mut around: [[Option<f64>; 2]; 2] = Default::default();
-    let filled = lay.m.filled_categories()?;
+    let filled = lay.m.filled_categories().map_err(me)?;
     for count in 2..=MOST_PARTS {
         for ny in (1..=count).filter(|ny| count % ny == 0) {
             let nx = count / ny;
