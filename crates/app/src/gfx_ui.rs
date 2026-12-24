@@ -472,7 +472,7 @@ impl Warm {
             (self.card, self.cancelled) = (false, false);
         } else if !busy {
             // another style chosen after a cancel is a new wish: its programs get a card again
-            if self.cancelled && self.look != Some(look) {
+            if self.cancelled && self.look.is_none_or(|l| l.0 != look.0) {
                 (self.card, self.cancelled) = (false, false);
             }
             if !self.card {
@@ -560,6 +560,16 @@ mod warm_tests {
         assert_eq!(turn(true, Realistic), Card::Leave);
         assert_eq!(turn(false, Realistic), Card::Shade, "closed while waiting: cancelled");
         assert_eq!(turn(false, Shaded), Card::Leave);
+        let act = w.card(true, false, (Shaded, false));
+        assert_eq!(act, Card::Leave, "another view, same style: the cancel stands");
+        w.look = Some((Shaded, false));
+        let mut turn = |busy, style| {
+            let act = w.card(true, busy, (style, false));
+            if act != Card::Shade {
+                w.look = Some((style, false));
+            }
+            act
+        };
         assert_eq!(turn(false, Realistic), Card::Put, "chosen again: shown, not snapped back");
         assert_eq!(turn(true, Realistic), Card::Leave);
     }
