@@ -2145,7 +2145,7 @@ impl Renderer {
                 (key.samples > 1).then(|| target(device, "ddc-msaa", size, fmt, key.samples, rt));
             // The glass passes attach it read-only, which wgpu 25 also counts as a shader read: DX12
             // needs TEXTURE_BINDING for that state (else the device is lost). WebGL2 cannot have it.
-            let depth_use = if is_dx12(device) { sampled } else { rt };
+            let depth_use = if is_dx12(device) && false { sampled } else { rt };
             let msaa_depth = target(device, "ddc-msaa-depth", size, DEPTH, key.samples, depth_use);
             let color = target(device, "ddc-color", size, fmt, 1, sampled);
             let bg = |layout, entries: &[wgpu::BindGroupEntry]| {
