@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_io::gltf::{json, Props, Scene as Gltf, Value};
+use crate::scene_origin::SceneOrigin;
 use ddc_model::{Lod, MepPart, Model};
 use ddc_render::glam::Vec3;
 use ddc_render::scene::{TAG_GLASS, TAG_RGB, TAG_TRANSLUCENT, TAG_WINDOW};
@@ -282,11 +283,8 @@ fn lift(positions: &[[f32; 3]], dz: f32) -> Vec<[f32; 3]> {
     positions.iter().map(|p| [p[0], p[1], p[2] + dz]).collect()
 }
 
-fn mesh_positions(m: &ddc_geom::mesh::Mesh) -> Vec<[f32; 3]> {
-    m.positions
-        .iter()
-        .map(|p| [p.x as f32, p.y as f32, p.z as f32])
-        .collect()
+fn mesh_positions(m: &ddc_geom::mesh::Mesh, o: SceneOrigin) -> Vec<[f32; 3]> {
+    m.positions.iter().map(|p| o.to_scene([p.x, p.y, p.z]).to_array()).collect()
 }
 
 /// Model row of a provider's body. Roofs, stairs and railings have no editor selection.
@@ -592,7 +590,7 @@ impl Steps {
         let names: HashMap<i64, &str> = self.levels.iter().map(|l| (l.0, l.1.as_str())).collect();
     let m = &ed.model;
 
-    let (solids, bad) = crate::solid_scene::parts(m, None, Default::default());
+    let (solids, bad) = crate::solid_scene::parts(m, None, ed.plan_origin);
     issues.extend(bad.into_iter().map(|(id, e)| format!("solid {id}: {e}")));
     for p in solids.iter().filter(|p| !p.void) {
         let o = Owner {
@@ -610,7 +608,7 @@ impl Steps {
     }
 
     let mut bodies = vec![];
-    crate::mass_tools::scene_meshes(m, Default::default(), &mut bodies);
+    crate::mass_tools::scene_meshes(m, ed.plan_origin, &mut bodies);
     for b in &bodies {
         let b: &SceneMesh = b;
         let o = Owner {
@@ -664,7 +662,7 @@ impl Steps {
             mats,
             &o,
             tag_rgb(ri.color, shell),
-            &mesh_positions(&b.mesh),
+            &mesh_positions(&b.mesh, ed.plan_origin),
             &b.mesh.triangles,
         );
     }
@@ -682,7 +680,9 @@ impl Steps {
     // one node set per shared mesh and category
     let mut by: BTreeMap<(usize, &str), Vec<([f32; 16], Value)>> = BTreeMap::new();
     for i in &cs.instances {
-        let r = i.matrix();
+        let mut r = i.matrix();
+        r[3] -= ed.plan_origin.x;
+        r[7] -= ed.plan_origin.y;
         let f = |k: usize| r[k] as f32;
         let place = [
             f(0),
@@ -725,7 +725,8 @@ impl Steps {
     for (&(k, cat), places) in &by {
         let mat = material(&mut g, cat, 0);
         let name = format!("{cat} x{}", places.len());
-        let at = mesh_positions(&cs.meshes[k]);
+        // a shared mesh is in the component's own frame: its placement carries the position
+        let at = mesh_positions(&cs.meshes[k], SceneOrigin::default());
         match part_runs(&mut g, m, cat, &cs.meshes[k], (&cs.materials[k], &cs.colors[k])) {
             Some((tris, split)) => g.add_split_instances(&name, mat, (&at, &tris), split, places),
             None => g.add_instances(&name, mat, &at, &cs.meshes[k].triangles, places),
@@ -734,6 +735,7 @@ impl Steps {
 
     issues.sort();
     issues.dedup();
+    g.offset = [ed.plan_origin.x, ed.plan_origin.y, 0.0];
     Ok(Export { gltf: g, issues })
 }
 }
@@ -791,6 +793,27 @@ mod tests {
         let n = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
         assert_eq!(&bytes[16..20], b"JSON");
         serde_json::from_slice(&bytes[20..20 + n]).unwrap()
+    }
+
+    /// The file places a far model where it is: small numbers in the nodes, the position in the
+    /// root node, so nothing is rounded to half a metre.
+    #[test]
+    fn a_far_model_is_exported_at_its_model_coordinates() {
+        let (x, y) = (500_000.0, 5_800_000.0);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (level, wall_type) = (ed.level, ed.types[0].id);
+        ed.model
+            .add_wall(&WallSpec { a: (x, y), b: (x + 6.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        ed.plan_origin = SceneOrigin { x, y, z: 0.0 };
+        ed.reload().unwrap();
+        let g = build(&mut ed, "t").unwrap().gltf;
+        assert_eq!(g.offset, [x, y, 0.0]);
+        let along = g.nodes.iter().flat_map(|n| g.meshes[n.mesh].positions.iter().map(|p| p[0] + n.translation[0]));
+        let (lo, hi) = along.fold((f32::MAX, f32::MIN), |a, v| (a.0.min(v), a.1.max(v)));
+        assert!(lo.abs() < 0.5 && (hi - 6.0).abs() < 0.5, "{lo}..{hi}");
+        let root = &glb_json(&ddc_io::gltf::write_glb(&g).unwrap())["nodes"][0];
+        assert_eq!(root["translation"], ddc_io::gltf::json!([x, 0.0, -y]));
     }
 
     #[test]

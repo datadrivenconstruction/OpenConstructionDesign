@@ -122,6 +122,9 @@ pub struct Scene {
     pub nodes: Vec<Node>,
     pub camera: Option<Camera>,
     pub sun: Option<Sun>,
+    /// Where the coordinates above are measured from, in model axes: moves the root node, so large
+    /// coordinates do not pass through f32.
+    pub offset: [f64; 3],
     shapes: HashMap<u64, Vec<usize>>,
 }
 
@@ -708,6 +711,11 @@ pub fn write_glb_with(scene: &Scene, opts: &Options) -> Result<Vec<u8>, String> 
         nodes.push(json!({"name": "Sun", "matrix": frame_matrix(x, y, z, [0.0; 3]).map(num),
             "extensions": {"KHR_lights_punctual": {"light": 0}}}));
         used.push("KHR_lights_punctual");
+    }
+    if scene.offset != [0.0; 3] {
+        // the root is turned about X: model (x, y, z) is (x, z, -y) out here
+        let [x, y, z] = scene.offset;
+        nodes[0]["translation"] = json!([x, z, -y]);
     }
     if nodes.len() > 1 {
         nodes[0]["children"] = json!((1..nodes.len()).collect::<Vec<_>>());

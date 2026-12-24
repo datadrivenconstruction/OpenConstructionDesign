@@ -44,7 +44,6 @@ const LEFT: &[(&str, usize)] = &[
     ("edit3d/xform.rs", 2),
     ("edit3d/xform_fuzz.rs", 2),
     ("freeform_edit3d.rs", 1),
-    ("gltf_export.rs", 1),
     ("interact/adapter.rs", 2),
     ("issues_ui.rs", 2),
     ("layout_contract.rs", 1),
