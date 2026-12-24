@@ -5,7 +5,9 @@
 //! with its limits. Nothing is filled in: a value that nobody gave is asked for.
 
 use ddc_fem::solid::v3::{bounds, dist, dot, mul, P3};
-use ddc_fem::solid::{study, Body, Ctl, Hold, Limits, Load, Range, Report, SolidError, Task};
+use ddc_fem::solid::{
+    study, Body, BodyFault, Ctl, Hold, Limits, Load, Range, Report, SolidError, Task,
+};
 use ddc_geom::mesh::Mesh;
 use ddc_model::{check_material_values, material_values_from_json, MatKey, MatSet, Model};
 use serde_json::{json, Value};
@@ -276,6 +278,18 @@ pub struct Answer {
     held: Vec<usize>,
 }
 
+/// The reason in words; bodies that only look joined are answered with the way to join them.
+pub(crate) fn told(e: SolidError) -> String {
+    match e {
+        SolidError::Pieces(_) | SolidError::Body(BodyFault::Unmerged { .. }) => format!(
+            "{e}: unite them first. Model each body as a mass, select the masses and run the \
+             command Union (mass.union), then ask for the new mass. Bodies that do not touch \
+             can not be calculated as one part"
+        ),
+        e => e.to_string(),
+    }
+}
+
 /// Works on the given body (metres). `Err` is a sentence for the user.
 pub fn solve_body(
     ask: &Ask,
@@ -316,7 +330,7 @@ pub fn solve_body(
             v.join(", no ")
         ),
         SolidError::Value("loaded face") => "a load acts on a held side or on none".to_string(),
-        e => e.to_string(),
+        e => told(e),
     })?;
     Ok(Answer { ask: ask.clone(), values, report, body, held })
 }
@@ -324,7 +338,7 @@ pub fn solve_body(
 /// The part of the open project that the question names.
 pub fn run(model: &Model, ask: &Ask, limits: Limits, ctl: &mut Ctl) -> Result<Answer, String> {
     let solid = model.joined_body(&ask.kind, ask.id).map_err(|e| e.to_string())?;
-    let body = body_of(&solid.to_mesh()).map_err(|e| e.to_string())?;
+    let body = body_of(&solid.to_mesh()).map_err(told)?;
     let values = project_values(model, &ask.material).map_err(|e| e.to_string())?;
     let values = values.with(&ask.values).map_err(|e| e.to_string())?;
     solve_body(ask, body, values, limits, ctl)

@@ -206,6 +206,16 @@ fn two_blocks_that_touch_in_one_point_are_two_pieces() {
 }
 
 #[test]
+fn two_blocks_with_one_common_side_are_named_as_not_merged() {
+    let (mut x, mut t) = prism_tris(&rect(0.0, 0.0, 10.0, 10.0), None, 10.0);
+    let n = x.len();
+    t.extend(t.clone().iter().map(|t| t.map(|v| v + n)));
+    x.extend(x.clone().iter().map(|&p| add(p, [10.0, 0.0, 0.0])));
+    let e = Body::new(&x, &t).err();
+    assert!(matches!(e, Some(BodyFault::Unmerged { at }) if at[0] == 10.0), "{e:?}");
+}
+
+#[test]
 fn a_hollow_inside_is_no_second_piece() {
     let (mut x, mut t) = prism_tris(&rect(0.0, 0.0, 30.0, 20.0), None, 20.0);
     let (y, s) = prism_tris(&rect(10.0, 6.0, 20.0, 14.0), None, 8.0);

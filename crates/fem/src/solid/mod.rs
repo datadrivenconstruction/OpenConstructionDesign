@@ -110,7 +110,7 @@ pub enum SolidError {
     Value(&'static str),
     /// The held faces leave the part free to move or turn.
     NotHeld,
-    /// The body is in several separate pieces.
+    /// Several bodies, apart, touching or overlapping, that are not merged into one.
     Pieces(usize),
     /// The element size asks for more points than the memory limit allows.
     TooFine {
@@ -142,6 +142,10 @@ impl std::fmt::Display for SolidError {
             SolidError::Body(BodyFault::Open { edges, at }) => {
                 write!(f, "the part is not closed: {edges} open edges, first at {}", place(at))
             }
+            SolidError::Body(BodyFault::Unmerged { at }) => {
+                write!(f, "the part consists of bodies that meet at {} ", place(at))?;
+                write!(f, "and are not merged into one")
+            }
             SolidError::Body(BodyFault::Twisted { at }) => {
                 write!(f, "the sides of the part are turned against each other at {}", place(at))
             }
@@ -153,7 +157,9 @@ impl std::fmt::Display for SolidError {
             SolidError::NotHeld => {
                 write!(f, "the part can still move or turn: hold one more face")
             }
-            SolidError::Pieces(n) => write!(f, "the part is in {n} separate pieces"),
+            SolidError::Pieces(n) => {
+                write!(f, "the part consists of {n} bodies that are not merged into one")
+            }
             SolidError::TooFine { points } => {
                 write!(f, "the element size is too small: more than {points} points")
             }

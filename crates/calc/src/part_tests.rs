@@ -178,6 +178,39 @@ fn values_of_the_question_go_first_and_are_checked() {
 }
 
 #[test]
+fn bodies_that_only_look_joined_are_answered_with_the_command_that_unites_them() {
+    let (m, part) = bar();
+    let given = json!({ "e_gpa": 69, "poisson": 0.33, "yield_mpa": 200 });
+    let a = Ask::from_json(&json!({
+        "element": part, "material": "Alloy", "values": given, "held": ["left"],
+        "loads": [{ "on": "right", "force_n": [0, 0, -20] }], "size": 0.003,
+    }))
+    .expect("a question");
+    let solid = m.joined_body("mass", a.id).expect("a solid").to_mesh();
+    // the second bar overlaps the first one by half, then it shares one side with it
+    for shift in [0.03, 0.06] {
+        let mut both = solid.clone();
+        let n = both.positions.len() as u32;
+        both.positions.extend(solid.positions.iter().map(|&p| {
+            let mut p = p;
+            p.x += shift;
+            p
+        }));
+        both.triangles.extend(solid.triangles.iter().map(|t| t.map(|v| v + n)));
+        let e = body_of(&both).map_err(told).and_then(|b| {
+            let v = project_values(&m, &a.material).expect("a material");
+            let v = v.with(&a.values).expect("values");
+            solve_body(&a, b, v, Limits::default(), &mut Ctl::default())
+        });
+        let e = e.err().expect("two bodies");
+        for word in ["not merged into one", "Union", "mass.union"] {
+            assert!(e.contains(word), "{word} is not in: {e}");
+        }
+        assert!(!e.contains("separate") && !e.contains("not closed"), "{e}");
+    }
+}
+
+#[test]
 fn sides_are_found_by_word_and_by_point() {
     let (m, part) = bar();
     let id = ask(&part).id;

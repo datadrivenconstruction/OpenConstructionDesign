@@ -22,6 +22,10 @@ pub enum BodyFault {
         edges: usize,
         at: P3,
     },
+    /// Closed bodies that share whole edges or sides; a point where they meet.
+    Unmerged {
+        at: P3,
+    },
     /// Neighbouring triangles run in opposite directions.
     Twisted {
         at: P3,
@@ -186,6 +190,9 @@ impl Body {
         let first = edge_map(&t);
         let open: Vec<_> = first.iter().filter(|(_, v)| v.len() != 2).collect();
         if let Some((&(a, b), _)) = open.first() {
+            if open.iter().all(|(_, v)| v.len() % 2 == 0) {
+                return Err(BodyFault::Unmerged { at: lerp(p[a], p[b], 0.5) });
+            }
             return Err(BodyFault::Open { edges: open.len(), at: lerp(p[a], p[b], 0.5) });
         }
         drop_needles(&p, &mut t, tol)?;
