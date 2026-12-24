@@ -1377,11 +1377,13 @@ impl Renderer {
     }
 
     /// `new` for a known adapter: a software rasteriser and the browser start on lean programs.
+    /// Not on DX12: a window there compiles on job threads, whose errors a rebuild would take.
     pub fn new_on(device: &wgpu::Device, t: Targets, scene: &Scene, info: &wgpu::AdapterInfo) -> Self {
         let cpu = crate::perf::GpuClass::of(info.device_type) == crate::perf::GpuClass::Cpu;
         // the standard view: nothing cut; a single shadow map on GL and in the browser
         let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
-        let start = if cpu || cfg!(target_arch = "wasm32") { Feat { cut: false, sun } } else { Feat::FULL };
+        let lean = (cpu && info.backend != wgpu::Backend::Dx12) || cfg!(target_arch = "wasm32");
+        let start = if lean { Feat { cut: false, sun } } else { Feat::FULL };
         let mut r = Self::with_start(device, t, scene, start);
         r.set_adapter(info);
         r
@@ -2205,9 +2207,12 @@ impl Renderer {
             if self.refused.contains(&need) || (covers && (sun_only || self.chunks.moving())) {
                 return covers;
             }
-            let built = crate::prelink::staged(&format!("programs {need:?}"), || {
-                scoped(device, wgpu::ErrorFilter::Validation, || self.build_geo(device, need))
-            });
+            let build = || scoped(device, wgpu::ErrorFilter::Validation, || self.build_geo(device, need));
+            // the browser links beside its frames; elsewhere this set is built where it is asked for
+            #[cfg(target_arch = "wasm32")]
+            let built = crate::prelink::staged(&format!("programs {need:?}"), build);
+            #[cfg(not(target_arch = "wasm32"))]
+            let built = Some(build());
             let Some((geo, ok)) = built else {
                 self.unrest();
                 return covers;
@@ -3384,7 +3389,8 @@ mod feat_tests {
             Err(e) => return crate::reveal_export::gpu_skipped(&e),
         };
         let builds = |kind| {
-            let info = wgpu::AdapterInfo { device_type: kind, ..rig.info.clone() };
+            // only what `new_on` reads: the device itself stays the rig's
+            let info = wgpu::AdapterInfo { device_type: kind, backend: wgpu::Backend::Vulkan, ..rig.info.clone() };
             let mut r = Renderer::new_on(&rig.device, rig.targets(), &super::Scene::new(Vec::new()), &info);
             // shadows on without and with a cut, then the first cut without shadows
             for (cut, sun) in [(false, 1), (false, 2), (true, 2), (true, 1), (true, 0), (false, 0)] {
