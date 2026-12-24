@@ -274,7 +274,6 @@ impl Tree {
         me
     }
 
-    /// Nearest hit of the ray past `eps`: distance and the triangle's normal.
     /// Nearest hit along `d`: distance, normal and the triangle.
     fn ray(&self, o: V3, d: V3) -> Option<(f64, V3, Tri)> {
         let mut best: Option<(f64, V3, Tri)> = None;
