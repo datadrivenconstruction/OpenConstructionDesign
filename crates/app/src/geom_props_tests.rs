@@ -529,6 +529,8 @@ fn every_row_changes_geometry_and_undoes_exactly() {
     let mut fx = fixture();
     // grids and reference planes have 3D bodies only where the view shows them
     fx.ed.model.set_view_category_visible(ddc_model::ViewKey::ThreeD, "grid", true).unwrap();
+    // and rooms and separators only with "rooms in 3D" on
+    fx.ed.rooms3d_pref = true;
     let room = fx.ids["room"];
     let mut cache = Cache::default();
     let sets = rebar_sets(&mut fx);
