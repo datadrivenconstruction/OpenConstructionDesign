@@ -98,12 +98,21 @@ pub const MAX_VISIBLE: usize = 3;
 /// What the toast stack returns when "+N" is clicked: the host opens the notification center.
 pub const HISTORY_CMD: &str = "notify.history";
 pub const LIFE: f64 = 4.0;
+/// Longest life of a message that goes by itself.
+pub const LIFE_MAX: f64 = 20.0;
 pub const HISTORY_CAP: usize = 200;
 pub const LIFE_ACTION: f64 = 6.0;
 /// A choice toast waits longer: reading a title, a line and three buttons takes time.
 pub const LIFE_CHOICE: f64 = 12.0;
 /// Errors stay until dismissed (the person must be able to read and copy them).
 pub const LIFE_ERROR: f64 = f64::INFINITY;
+
+/// Seconds a message of `chars` characters stays, `least` or more: a second for every 15 beyond
+/// 60, at most [`LIFE_MAX`].
+pub fn reading_life(chars: usize, least: f64) -> f64 {
+    let read = LIFE + chars.saturating_sub(60) as f64 / 15.0;
+    read.clamp(least, LIFE_MAX.max(least))
+}
 
 #[derive(Default)]
 pub struct Toasts {
@@ -180,7 +189,10 @@ impl Toasts {
             .rev()
             .find(|t| t.text == text && t.level == level && t.action.is_none())
         {
-            t.details = Some(details.into());
+            let details = details.into();
+            let chars = t.text.chars().count() + details.chars().count();
+            t.left = t.left.max(reading_life(chars, LIFE));
+            t.details = Some(details);
         }
     }
     /// Toast with a bold title, a muted line and a row of buttons; the command of the clicked
@@ -298,8 +310,8 @@ impl Toasts {
         // an error must be readable to the end, an action needs time to reach
         let life = match (level, &action) {
             (Level::Error, _) => LIFE_ERROR,
-            (_, Some(_)) => LIFE_ACTION,
-            _ => LIFE,
+            (_, Some(_)) => reading_life(text.chars().count(), LIFE_ACTION),
+            _ => reading_life(text.chars().count(), LIFE),
         };
         if let Some(t) = self.live.iter_mut().find(|t| {
             t.text == text
@@ -533,6 +545,27 @@ mod tests {
         let mut q = Toasts::default();
         q.push(Level::Info, "fyi", None);
         q.tick(LIFE - 0.1, None);
+        assert_eq!(q.live.len(), 1);
+        q.tick(0.2, None);
+        assert!(q.live.is_empty());
+    }
+
+    #[test]
+    fn a_long_message_stays_long_enough_to_be_read() {
+        assert_eq!(reading_life(0, LIFE), 4.0);
+        assert_eq!(reading_life(60, LIFE), 4.0);
+        assert_eq!(reading_life(75, LIFE), 5.0);
+        assert_eq!(reading_life(210, LIFE), 14.0);
+        assert_eq!(reading_life(5000, LIFE), 20.0);
+        assert_eq!(reading_life(10, LIFE_ACTION), LIFE_ACTION);
+        assert_eq!(reading_life(210, LIFE_ACTION), 14.0);
+        let mut q = Toasts::default();
+        q.push(Level::Warning, "x".repeat(210), None);
+        q.tick(13.9, None);
+        assert_eq!(q.live.len(), 1);
+        // the same message again starts anew
+        q.push(Level::Warning, "x".repeat(210), None);
+        q.tick(13.9, None);
         assert_eq!(q.live.len(), 1);
         q.tick(0.2, None);
         assert!(q.live.is_empty());
