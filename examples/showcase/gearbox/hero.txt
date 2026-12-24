@@ -1,0 +1,19 @@
+# post width=1920
+size 2560x1440
+open gearbox.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky off
+cam 0.93,-0.79,0.85 0.00,0.13,0.12
+render reset preset=final sun=200/55 softness=2 ao_strength=1.5 ao_radius=0.3 focal=70 edges=on
+frames 90
+shot hero.png
+cam 0.55,-0.45,1.15 0.00,0.13,0.11
+render reset preset=final sun=200/55 softness=2 ao_strength=1.5 ao_radius=0.3 focal=70 edges=on
+frames 90
+shot hero-top.png

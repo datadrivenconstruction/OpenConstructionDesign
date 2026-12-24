@@ -1,0 +1,7 @@
+size 2560x1810
+open ../examples/showcase/gearbox/drawing.ddc
+quiet
+frames 8
+open-sheet 1
+frames 20
+shot drawing.png
