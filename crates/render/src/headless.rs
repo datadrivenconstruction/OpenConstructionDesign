@@ -854,17 +854,18 @@ mod tests {
     fn a_thin_layer_on_a_long_wall_stays_in_front() {
         let at = |x: f32, z: f32, proud: f32| [x, x * 0.0117 - proud, z];
         let mut wall = SceneMesh { element: 1, tag: crate::scene::tag_rgb([150, 150, 150], false), ..Default::default() };
-        for k in 0..=60 {
-            let x = k as f32 - 30.0;
+        // vertices every 25 cm: rounding them to any coarser grid moves some past the layer
+        for k in 0..=240 {
+            let x = k as f32 * 0.25 - 30.0;
             wall.positions.extend([at(x, 0.0, 0.0), at(x, 3.0, 0.0)]);
         }
-        for k in 0..60u32 {
+        for k in 0..240u32 {
             let a = k * 2;
             wall.triangles.extend([[a, a + 2, a + 3], [a, a + 3, a + 1]]);
         }
         let layer = quad_mesh(2, crate::scene::tag_rgb([200, 20, 20], false), [at(-5.0, 0.0, 0.0003), at(5.0, 0.0, 0.0003), at(5.0, 3.0, 0.0003), at(-5.0, 3.0, 0.0003)]);
         let s = Scene::new(vec![wall, layer]);
-        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 2.5, scene_radius: 31.0, ..Default::default() };
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 4.0, scene_radius: 31.0, ..Default::default() };
         let size = (640, 480);
         let mut v = match Views::new(&s, 1, size) {
             Ok(v) => v,
@@ -873,7 +874,7 @@ mod tests {
         let px = v.frame(std::slice::from_ref(&cam)).remove(0);
         review_png("thin_layer_60m", size, &px);
         let grey = (160..320)
-            .flat_map(|y| (160..480).map(move |x| (y * 640 + x) * 4))
+            .flat_map(|y| (40..600).map(move |x| (y * 640 + x) * 4))
             .filter(|&i| i32::from(px[i]) < i32::from(px[i + 1]) + 40)
             .count();
         assert_eq!(grey, 0, "pixels of the wall show through the layer");
