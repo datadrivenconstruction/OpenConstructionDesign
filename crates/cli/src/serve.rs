@@ -6,7 +6,7 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 use web_time::Instant;
@@ -100,7 +100,8 @@ pub(crate) fn can_write(out: &Path) -> Result<(), String> {
         return Err(no("the file is read-only".into()));
     }
     let mut probe = out.as_os_str().to_owned();
-    probe.push(format!(".probe-{}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    probe.push(format!(".probe-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     let probe = PathBuf::from(probe);
     std::fs::OpenOptions::new().write(true).create_new(true).open(&probe).map_err(|e| no(e.to_string()))?;
     let _ = std::fs::remove_file(&probe);
