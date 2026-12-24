@@ -352,6 +352,11 @@ impl Index {
         Index { stale: self.stale, ..Index::default() }
     }
 
+    /// The stored figures are old ones.
+    pub(crate) fn has_old(&self) -> bool {
+        self.stale
+    }
+
     /// Before a step that recomputes, while the figures are old. Sealed: an earlier step of
     /// this transaction already replaced them.
     pub(crate) fn remember(&mut self, db: &Connection) -> Result<(), Error> {
@@ -361,7 +366,7 @@ impl Index {
     }
 
     /// The next step recomputes old figures as a whole, so it has a list of changes to say.
-    fn replaces_old(&self) -> bool {
+    pub(crate) fn replaces_old(&self) -> bool {
         self.stale && !(self.checking && self.head.is_some())
     }
 

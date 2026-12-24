@@ -173,6 +173,11 @@ fn derived(t: &str) -> bool {
     crate::regen::DERIVED.contains(&t) && !t.starts_with("wall_spline")
 }
 
+/// `inv` of a step that left old figures alone: its undo computes nothing either.
+pub(crate) fn kept(inv: Inv) -> Inv {
+    inv.sql(MARK, vec![])
+}
+
 /// Commands that make the model `was` again. They run after the step's own undo commands, so
 /// each holds also where those already did its work. A derived table is emptied and filled
 /// whole: later steps, undone before this one, have moved its rows.

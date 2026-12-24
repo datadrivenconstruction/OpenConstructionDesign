@@ -1157,6 +1157,36 @@ fn undo_of_an_edit_made_while_old_figures_are_checked_brings_them_back() {
     assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
 }
 
+#[test]
+fn undo_of_a_note_on_old_figures_computes_nothing() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    let was = crate::old_figures::tables(m.sql()).unwrap();
+    let top: i64 = m.sql().query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0)).unwrap();
+    let layer = m.add_layer("notes", 7, "CONTINUOUS", 0.25).unwrap();
+    m.add_text(layer, None, (0.0, 0.0), 2.5, 0.0, "note").unwrap();
+    m.undo().unwrap();
+    assert!(m.old_figures());
+    m.rollback_to(top).unwrap();
+    assert!(m.old_figures() && volume(&m, w) > 0.0);
+    assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+}
+
+#[test]
+fn a_rollback_over_held_edits_keeps_old_figures() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    let was = crate::old_figures::tables(m.sql()).unwrap();
+    let top: i64 = m.sql().query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0)).unwrap();
+    m.hold_derived();
+    m.set_wall_axis(w, (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.set_wall_axis(w, (0.0, 0.0), (7.0, 0.0)).unwrap();
+    m.settle_derived().unwrap();
+    m.rollback_to(top).unwrap();
+    assert!(m.old_figures());
+    assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+}
+
 /// Not a check: what an edit made while old figures are checked adds on the window's thread
 /// (the tables read before the step and compared after it), by the number of walls.
 /// `--nocapture` shows the lines; 16 ms is one frame at 60 Hz.

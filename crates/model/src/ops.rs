@@ -548,7 +548,8 @@ impl Model {
             // `settle_derived` recomputes once for the rows of every held operation
             self.regen.owed = true;
             crate::regen::mark_owed(&tx)?;
-            inv
+            // nothing computed yet, so an undo has old figures as they were
+            if self.regen.has_old() { crate::old_figures::kept(inv) } else { inv }
         } else if crate::derives(kind) {
             let _r = crate::perf::span("model.op.regen");
             crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(inv)
@@ -805,11 +806,11 @@ impl Model {
         let _s = crate::perf::span("model.undo");
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
-        let (seq, inv): (i64, String) = tx
+        let (seq, inv, kind): (i64, String, String) = tx
             .query_row(
-                "SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1",
+                "SELECT seq, inv, kind FROM op ORDER BY seq DESC LIMIT 1",
                 [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .map_err(|e| match e {
                 rusqlite::Error::QueryReturnedNoRows => Error::NothingToUndo,
@@ -825,6 +826,13 @@ impl Model {
             crate::regen::set_stamp(&tx, 0)?;
             tx.commit()?;
             self.kept_old();
+            return Ok(());
+        }
+        // a step that never computed must not replace old figures by being undone
+        if self.regen.replaces_old() && !crate::derives(&kind) {
+            crate::regen::set_stamp(&tx, 0)?;
+            tx.commit()?;
+            self.adopt_struct();
             return Ok(());
         }
         crate::walls::LENIENT.with(|l| l.set(true));
@@ -853,15 +861,15 @@ impl Model {
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let mut n = 0;
-        // `old`: the oldest step taken back is the one that replaced old figures
-        let (mut old, mut restored) = (false, false);
+        // `restored`: a step brought old figures back; `dirty`: one older than that computed
+        let (mut restored, mut dirty) = (false, false);
         loop {
             let top = tx.query_row(
-                "SELECT seq, inv FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
+                "SELECT seq, inv, kind FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
                 [seq],
-                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
             );
-            let (s, inv) = match top {
+            let (s, inv, kind) = match top {
                 Ok(t) => t,
                 Err(rusqlite::Error::QueryReturnedNoRows) => break,
                 Err(e) => return Err(e.into()),
@@ -870,18 +878,25 @@ impl Model {
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
-            old = crate::old_figures::replaced_old(&inv);
-            restored |= old;
+            if crate::old_figures::replaced_old(&inv) {
+                (restored, dirty) = (true, false);
+            } else {
+                dirty |= crate::derives(&kind);
+            }
             n += 1;
         }
         if n == 0 {
             return Ok(0);
         }
         crate::struct_ext::clear_stash();
-        if old {
+        if !dirty && (restored || self.regen.replaces_old()) {
             crate::regen::set_stamp(&tx, 0)?;
             tx.commit()?;
-            self.kept_old();
+            if restored {
+                self.kept_old();
+            } else {
+                self.adopt_struct();
+            }
             return Ok(n);
         }
         if restored {
