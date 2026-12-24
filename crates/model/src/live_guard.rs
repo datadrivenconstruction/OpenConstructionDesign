@@ -73,8 +73,13 @@ impl Model {
     /// Step `seq` left the log: its number may be given out again.
     pub(crate) fn live_forget(&mut self, seq: i64) -> Result<(), Error> {
         if self.live_guarded()? {
+            // a batch that reached further back keeps covering its earlier steps
             self.db
-                .execute("DELETE FROM live_mine WHERE hi>=?1", [seq])?;
+                .execute("DELETE FROM live_mine WHERE lo>=?1-1", [seq])?;
+            self.db
+                .execute("UPDATE live_mine SET hi=?1-1 WHERE hi>=?1", [seq])?;
+            self.db
+                .execute("UPDATE live_theirs SET at=?1-1 WHERE at>=?1", [seq])?;
             self.db
                 .execute("UPDATE live_mark SET top=min(top,?1-1)", [seq])?;
         }
