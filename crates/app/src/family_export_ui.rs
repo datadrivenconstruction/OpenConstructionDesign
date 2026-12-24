@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use ddc_geom::component::{Family, Value};
+use ddc_geom::component::{Family, Hosting, Value};
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::Button;
 use egui::RichText;
@@ -172,6 +172,24 @@ fn open_selected(app: &mut EditorApp) {
         Some(s) => open(s),
         None => app.ed.status = Some(crate::tr("fam_export.nothing", &[])),
     }
+}
+
+/// For pictures: places a library family, selects it and opens the dialog.
+pub(crate) fn demo(app: &mut EditorApp) -> Result<(), String> {
+    let def = ddc_model::library_sources()
+        .into_iter()
+        .find(|s| Family::parse(s).is_ok_and(|f| f.hosting == Hosting::None && !f.types.is_empty()))
+        .ok_or("no library family without a host")?;
+    let level = app.ed.level;
+    let m = &mut app.ed.model;
+    let family = m.load_family(def).map_err(|e| e.to_string())?;
+    let ctype = m.comp_types(family).map_err(|e| e.to_string())?.first().ok_or("no type")?.0;
+    let comp = m.add_component(&ddc_model::CompSpec::at(level, ctype, 0.0, 0.0)).map_err(|e| e.to_string())?;
+    app.ed.reload().map_err(|e| e.to_string())?;
+    app.plan.fit(&app.ed);
+    app.ed.selection = vec![Sel::Comp(comp)];
+    open_selected(app);
+    Ok(())
 }
 
 pub fn register(app: &mut EditorApp) {

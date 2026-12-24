@@ -1,0 +1,5 @@
+# the export dialog of a selected component
+size 1280x800
+family-export-demo
+frames 4
+shot export_1280.png
