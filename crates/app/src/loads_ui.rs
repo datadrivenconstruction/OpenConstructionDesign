@@ -63,7 +63,13 @@ pub fn number(v: f64, places: usize) -> String {
 }
 
 pub fn parse_number(s: &str) -> Option<f64> {
-    s.trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite())
+    use ddc_ui::numparse::{parse, DecimalMark, NumError};
+    let (t, mark) = (s.trim(), crate::units::ui_decimal_mark());
+    // "62,5" can only be a decimal, also where the point is the mark
+    match parse(t, mark) {
+        Err(NumError::CommaDecimal) => parse(t, DecimalMark::Comma).ok(),
+        v => v.ok(),
+    }
 }
 
 /// The elements of the selection that can carry a load.

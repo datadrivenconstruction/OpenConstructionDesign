@@ -245,6 +245,12 @@ fn list_levels(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(o.finish().into())
 }
 
+
+/// Two decimals, as the load cases window and the write card say it.
+fn tonnes(force: f64) -> J {
+    fmt::num((force / 9806.65 * 100.0).round() / 100.0)
+}
+
 /// Stored gravity loads element by element, with who set each and the tonnes per load case.
 fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let wanted: Option<Vec<(String, i64)>> = a["elements"].as_array().map(|refs| {
@@ -283,7 +289,7 @@ fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         };
         items.push(json!({"element": format!("{cat}:{}", r.element), "case": r.case, "category": r.category,
             "kind": r.kind, "value": fmt::num(si / 1000.0), "unit": unit, "who": who, "why": r.why,
-            "tonnes": fmt::num(r.force / 9806.65)}));
+            "tonnes": tonnes(r.force)}));
         if let (Some(q), Some(item)) = (&r.filter, items.last_mut()) {
             item["from_filter"] = json!(q);
         }
@@ -295,7 +301,7 @@ fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         }
     }
     let totals: Vec<J> =
-        per_case.iter().map(|c| json!({"case": c.0, "tonnes": fmt::num(c.1 / 9806.65)})).collect();
+        per_case.iter().map(|c| json!({"case": c.0, "tonnes": tonnes(c.1)})).collect();
     let mut o = out(c);
     o.put("totals_downwards", &J::Array(totals));
     let unresolved: Vec<&String> = filters.iter().filter(|f| f.1.is_err()).map(|f| &f.0).collect();
