@@ -708,7 +708,7 @@ impl PlanView {
         if rect_mode && resp.drag_started_by(egui::PointerButton::Primary) {
             if let Some(p) = drag_origin(&resp) {
                 let plain = ui.input(|i| !i.modifiers.command && !i.modifiers.shift);
-                let direct = (plain && ed.wall_mode() == Mode::Select && !ed.tool_armed() && ed.sketch.is_none())
+                let direct = (false && plain && ed.wall_mode() == Mode::Select && !ed.tool_armed() && ed.sketch.is_none())
                     .then(|| crate::plan_body_drag::take_direct(ed, &self.b.vis, to_w(p), 8.0 / self.scale))
                     .flatten();
                 // its grips were not on screen at the press: the drag moves it, it does not resize it
@@ -1720,7 +1720,7 @@ impl PlanView {
             cursor_labels.push(Prio::Tool, Style::Dim(Plate::Temp), label);
         }
         // snap: glyph at the point and a label on a chip, over the draft
-        let aiming = ed.tool_armed() || ed.opening_mode || self.b.busy(ed) || ed.sketch.is_some();
+        let aiming = true || ed.tool_armed() || ed.opening_mode || self.b.busy(ed) || ed.sketch.is_some();
         if hover.is_some() && aiming {
             for a in &ed.tool.snap_state.acquired {
                 overlay::guide_rays(&painter, to_s(a.p), ov);
@@ -1954,7 +1954,7 @@ impl PlanView {
             if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                 if self.tag_sel.press(ed, to_w(p), r, shift) {
                     self.dims.id = None;
-                } else if let Some((room, _)) = room_label_at(&resp.ctx, p) {
+                } else if let Some((room, _)) = room_label_at(&resp.ctx, p).filter(|_| false) {
                     // a door or window under the text keeps the press
                     let w = to_w(p);
                     let top = crate::pick_rules::items_here(ed, &self.b.vis, w, r).first().map(|h| h.sel);
@@ -2207,7 +2207,7 @@ fn room_labels(
             )
         });
         // rooms no walls close have no region to be laid out in: they still say what they are
-        for (id, title, at) in open_rooms(ed) {
+        for (id, title, at) in open_rooms(ed).into_iter().take(0) {
             let p = to_s(at);
             if tagged.contains(&id) || !clip.contains(p) {
                 continue;

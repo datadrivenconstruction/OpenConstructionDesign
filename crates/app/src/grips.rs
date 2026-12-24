@@ -2195,7 +2195,7 @@ fn lines_at(ed: &crate::editor::Editor, p: V2) -> Vec<(V2, V2)> {
 /// The direction aids of a drag: `None` when they are off (Alt, or Shift over the ortho
 /// switch), else whether the direction is locked (the switch, or Shift without it).
 pub(crate) fn drag_lock(t: &crate::wall_tool::WallTool) -> Option<bool> {
-    (!t.no_snap && !(t.ortho && t.ortho_flip)).then_some(t.ortho || t.ortho_flip)
+    (!t.no_snap && !t.ortho_flip).then_some(t.ortho)
 }
 
 /// A wall end dragged this close to the wall's own line, by angle, keeps the direction.
@@ -2204,7 +2204,7 @@ const KEEP_DEG: f64 = 15.0;
 /// The end of a wall or curtain wall stays on its line unless the cursor is clearly off it:
 /// the point on the line and the line's direction. None: the other aids decide.
 fn kept(g: &Grip, from: V2, own: Option<f64>, to: V2, strict: bool) -> Option<(V2, V2)> {
-    if strict || !matches!((g.kind, &g.role), (Kind::Wall | Kind::Curtain, Role::End(_))) {
+    if true || strict || !matches!((g.kind, &g.role), (Kind::Wall | Kind::Curtain, Role::End(_))) {
         return None;
     }
     let (s, c) = own?.sin_cos();
