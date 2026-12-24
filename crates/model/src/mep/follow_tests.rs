@@ -598,3 +598,14 @@ fn kept_answers_are_dropped_when_a_savepoint_is_taken_back() {
     assert_eq!(*second.1, before.1);
     assert_eq!(second.2, before.2);
 }
+
+#[test]
+fn kept_run_ids_see_a_run_added_in_the_plan() {
+    let (mut m, l, sa, _, _) = diffuser_on_main();
+    let run = duct(sa, l, vec![(0.0, 5.0, 2.9), (2.0, 5.0, 2.9)]);
+    let (first, second) = reread(&mut m, |m| m.run_ids_now().unwrap(), |m| {
+        m.add_mep_run(&run).unwrap();
+    });
+    assert_eq!(*second, m.mep_runs(None).unwrap());
+    assert_eq!(second.len(), first.len() + 1);
+}

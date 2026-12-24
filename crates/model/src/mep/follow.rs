@@ -84,7 +84,8 @@ pub(super) struct Kept {
     at: usize,
     runs: HashMap<i64, RunSpec>,
     writes: (u64, u64),
-    /// Ends of all runs, until any run is written.
+    /// Ids of all runs, and their ends, until any run is written.
+    ids: Option<Arc<Vec<i64>>>,
     pub(super) ends: Option<Arc<RunEnds>>,
     links: Option<Arc<Vec<PortLink>>>,
     /// Cable points sorted by x.
@@ -119,10 +120,10 @@ impl Model {
             let writes = t.follow_writes();
             if k.session != session || k.epoch != epoch {
                 k.runs.clear();
-                (k.ends, k.links, k.cables) = (None, None, None);
+                (k.ids, k.ends, k.links, k.cables) = (None, None, None, None);
             } else {
                 if !written.is_empty() {
-                    k.ends = None;
+                    (k.ids, k.ends) = (None, None);
                     for row in written {
                         k.runs.remove(row);
                     }
@@ -151,6 +152,21 @@ impl Model {
         let s = read_run(&self.db, id)?;
         k.runs.insert(id, s.clone());
         Ok(s)
+    }
+
+    /// Every run by id, as [`Self::mep_runs`] lists them.
+    pub(super) fn run_ids_now(&self) -> Result<Arc<Vec<i64>>, Error> {
+        if let Some(i) = self.run_kept()?.and_then(|k| k.ids.clone()) {
+            if sampled() {
+                assert!(*i == self.mep_runs(None)?, "stale run ids");
+            }
+            return Ok(i);
+        }
+        let i = Arc::new(self.mep_runs(None)?);
+        if let Some(mut k) = self.run_kept()? {
+            k.ids = Some(i.clone());
+        }
+        Ok(i)
     }
 
     /// Every connection of a port.
@@ -648,7 +664,11 @@ impl Model {
         let mut kinds: Option<Vec<(i64, SystemKind)>> = None;
         let mut by_x: Vec<usize> = (0..moves.len()).collect();
         by_x.sort_by(|&a, &b| moves[a].0.x.total_cmp(&moves[b].0.x));
-        let ids = self.mep_runs(None)?;
+        let ids = self.run_ids_now()?;
+        // a plan that holds every run has nothing to follow: nothing below is read for it
+        if ids.iter().all(|&id| is_held(id)) {
+            return Ok(out);
+        }
         for (done, &id) in ids.iter().enumerate() {
             step(done, ids.len())?;
             if skip.contains(&id) || is_held(id) {
