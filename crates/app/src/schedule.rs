@@ -490,12 +490,31 @@ impl Scope {
         }
     }
 
-    /// The levels a placed key lists when it names none: the open level, as such sheets always
-    /// showed, but the building for components and where that level would leave a bare header.
+    /// The levels a placed key lists when it names none, the same in the app and in `ddc` whatever
+    /// level is open: the level a project opens on; the building for components and where that
+    /// level would leave a bare header.
     pub fn placed(ed: &Editor, cat: Cat) -> Scope {
-        match Scope::unsaid(ed, cat) {
-            Scope::Levels(_) if cat.of_level() && (cat == Cat::Components || count(ed, cat) == 0) => Scope::Building,
-            s => s,
+        let said = Scope::unsaid(ed, cat);
+        if said == Scope::Building || !cat.of_level() {
+            return said;
+        }
+        let level = crate::bigfile::open_level(&ed.model).unwrap_or(ed.level);
+        let table = match cat {
+            Cat::Panels => Some("curtain_wall"),
+            c => c.table(),
+        };
+        let listed = match (cat, table) {
+            (Cat::Components, _) => false,
+            (Cat::Rebar | Cat::Zones, _) => cats::count_on(ed, cat, level) > 0,
+            (_, Some(t)) => {
+                let q = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE level=?1)");
+                ed.model.sql().query_row(&q, [level], |r| r.get(0)).unwrap_or(false)
+            }
+            _ => false,
+        };
+        match listed {
+            true => Scope::Levels(vec![level]),
+            false => Scope::Building,
         }
     }
 

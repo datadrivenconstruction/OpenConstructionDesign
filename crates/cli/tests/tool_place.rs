@@ -140,7 +140,7 @@ fn a_stair_out_of_its_shaft_is_named_in_the_reply() {
 #[test]
 fn a_schedule_placed_by_the_sheet_tool_names_its_levels() {
     let p = Project::new("sheet-keys", None);
-    p.tool(0, Some(1), "edit_sheets", json!({"sheet": "A-900", "views": ["walls", "components", "columns"]}));
+    p.tool(0, Some(1), "edit_sheets", json!({"title": "Schedules", "sheet": "A-900", "views": ["walls", "components", "columns"]}));
     let m = Model::open(&s(&p.file(1))).unwrap();
     let mut st = m.sql().prepare("SELECT schedule FROM sheet_schedule ORDER BY schedule").unwrap();
     let keys: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
