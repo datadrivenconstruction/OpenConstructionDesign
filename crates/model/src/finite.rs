@@ -703,7 +703,8 @@ mod tests {
         let (p, work) = (saved("oldstamp", 0), tmp("oldstamp-open"));
         let opened = |p: &Path| {
             let m = open_copy_of(p, &work).expect("opens");
-            (m.change_head(), m.sql().total_changes(), m)
+            // each model numbers its changes from a base of its own
+            (m.change_head() & ((1 << 40) - 1), m.sql().total_changes(), m)
         };
         let (head, changes, m) = opened(&p);
         drop(m);
