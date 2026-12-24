@@ -34,6 +34,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("history_recent", super::history::history_recent),
     ("mark_checkpoint", mark_checkpoint),
     ("build_state", super::build_state::build_state),
+    ("list_clashes", super::coord_tool::list),
     ("measure", super::measure_tool::measure),
     ("measure_list", super::measure_tool::measure_list),
     ("measure_eval", super::measure_tool::measure_eval),

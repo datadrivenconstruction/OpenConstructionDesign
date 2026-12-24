@@ -817,6 +817,34 @@ pub struct PlanState {
     pub origin: HashMap<u32, u32>,
 }
 
+/// Rows of the plan's slots, by the category a reference names.
+pub struct SlotRefs<'a> {
+    plan: &'a PlanState,
+    /// Rows each item made, read once.
+    made: std::cell::RefCell<HashMap<u32, HashSet<ElKey>>>,
+}
+
+impl SlotRefs<'_> {
+    /// The row slot `n` made; `None` when it made another kind of element than `cat`, whose row
+    /// number would name a stranger.
+    pub fn row(&self, cat: &str, n: u32) -> Option<i64> {
+        let id = *self.plan.slots.get(&n)?;
+        let Some(want) = ref_cat(cat).map(table_of).filter(|t| !t.is_empty()) else { return Some(id) };
+        let Some(owner) = self.plan.slot_owner.get(&n) else { return Some(id) };
+        let item = self.plan.items.iter().find(|i| i.id == *owner);
+        if let Some(PlanOp::Create { slot0, items, .. }) = item.map(|i| &i.op) {
+            let new = n.checked_sub(*slot0).and_then(|i| items.get(i as usize));
+            return new.is_none_or(|e| table_of(e.cat()) == want).then_some(id);
+        }
+        let mut all = self.made.borrow_mut();
+        let made = all.entry(*owner).or_insert_with(|| {
+            let steps = self.plan.steps.iter().filter(|s| s.0 == *owner).flat_map(|s| s.1.iter());
+            steps.flat_map(super::exec::created_keys).collect()
+        });
+        (made.is_empty() || made.contains(&(want.to_string(), id))).then_some(id)
+    }
+}
+
 impl PlanState {
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
@@ -883,6 +911,11 @@ impl PlanState {
             }
         }
         None
+    }
+
+    /// Reads `cat:nK` references of this plan.
+    pub fn slot_refs(&self) -> SlotRefs<'_> {
+        SlotRefs { plan: self, made: Default::default() }
     }
 
     /// Dependencies from slots plus parameters this item writes by name.
@@ -1565,16 +1598,17 @@ fn type_of_table(table: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// `cat:nK` in a text value with K a slot of this plan becomes `cat:ID`, the row it made.
-pub(super) fn with_slot_ids(text: &str, slots: &HashMap<u32, i64>) -> String {
+/// `cat:nK` in a text value becomes `cat:ID` where `row` knows the row slot K made as a `cat`.
+pub(super) fn with_slot_ids(text: &str, row: &dyn Fn(&str, u32) -> Option<i64>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(i) = rest.find(":n") {
         let (head, tail) = rest.split_at(i);
         let digits: String = tail[2..].chars().take_while(char::is_ascii_digit).collect();
-        let named = head.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+        let cat = head.rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next().unwrap_or_default();
+        let named = cat.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
         out.push_str(head);
-        match digits.parse::<u32>().ok().filter(|_| named).and_then(|n| slots.get(&n)) {
+        match digits.parse::<u32>().ok().filter(|_| named).and_then(|n| row(cat, n)) {
             Some(id) => {
                 out.push_str(&format!(":{id}"));
                 rest = &tail[2 + digits.len()..];
@@ -1601,7 +1635,7 @@ fn compile_assign(
     // a roof's walls or join may name elements of this plan: wall:n4 is the row slot 4 became
     for a in set.iter_mut().filter(|a| matches!(a.key.as_str(), "walls" | "join")) {
         if let query::Val::Lit(text) = &mut a.val {
-            *text = with_slot_ids(text, cx.slots);
+            *text = with_slot_ids(text, &|_, n| cx.slots.get(&n).copied());
         }
     }
     let mut edits: Vec<Edit> = din277_assign(&mut set, &mut defs)?.into_iter().collect();
@@ -1882,7 +1916,9 @@ fn route_fam_params<'a>(
     out: &mut Vec<ModelStep>,
 ) -> Result<Vec<&'a query::Assign>, PlanError> {
     let mut left = vec![];
-    let mut changed: std::collections::BTreeMap<(i64, i64), Vec<(String, String)>> = Default::default();
+    let mut steps = vec![];
+    // by component and family: the values set, and how the call wrote them
+    let mut changed: std::collections::BTreeMap<(i64, i64), (Vec<(String, String)>, Vec<String>)> = Default::default();
     for a in fields {
         let mut rest = false;
         for k in keys {
@@ -1911,6 +1947,7 @@ fn route_fam_params<'a>(
                     super::fmt::text(&p.name)
                 )));
             };
+            let given = format!("{}={}", p.name, super::fmt::text(text));
             let text = match (p.kind.is_text(), a.val.clone()) {
                 (true, _) => text.clone(),
                 (false, query::Val::Metres(x)) => format!("{x}m"),
@@ -1923,9 +1960,11 @@ fn route_fam_params<'a>(
                     }
                 }
             };
-            changed.entry((k.id, fid)).or_default().push((p.name.clone(), text.clone()));
+            let of = changed.entry((k.id, fid)).or_default();
+            of.0.push((p.name.clone(), text.clone()));
+            of.1.push(given);
             let step = super::modify_plan::ToolStep::FamParam { inst: k.id, fid, name: p.name.clone(), text };
-            push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
+            steps.push(ModelStep::Tool { step, expect: vec![] });
             cx.declared.insert(k.el());
             routed.insert((k.el(), a.key.clone()));
         }
@@ -1933,13 +1972,16 @@ fn route_fam_params<'a>(
             left.push(a);
         }
     }
-    for ((inst, fid), values) in changed {
+    // before the steps: a pushed step has already changed the copy the rules are read on
+    for ((inst, fid), (values, given)) in changed {
         let broken = crate::fam_params_ui::rules_broken_by(&cx.ed.model, inst, fid, &values);
         if !broken.is_empty() {
-            let given: Vec<String> = values.iter().map(|(n, v)| format!("{n}={v}")).collect();
             let msg = format!("{}: {}", given.join(", "), broken.join("; "));
             return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, msg)));
         }
+    }
+    for s in steps {
+        push(cx, out, s)?;
     }
     Ok(left)
 }
@@ -4012,10 +4054,18 @@ mod slot_id_tests {
     #[test]
     fn plan_slots_in_a_value_become_the_rows_they_made() {
         let slots: HashMap<u32, i64> = [(5, 41), (7, 43)].into_iter().collect();
-        assert_eq!(with_slot_ids("wall:n5, wall:n7", &slots), "wall:41, wall:43");
-        assert_eq!(with_slot_ids("wall:12, wall:n9", &slots), "wall:12, wall:n9", "no such slot: as written");
-        assert_eq!(with_slot_ids("roof:n5", &slots), "roof:41");
-        assert_eq!(with_slot_ids("none", &slots), "none");
-        assert_eq!(with_slot_ids(":n5", &slots), ":n5", "no category before it");
+        let ids = |t: &str| with_slot_ids(t, &|_, n| slots.get(&n).copied());
+        assert_eq!(ids("wall:n5, wall:n7"), "wall:41, wall:43");
+        assert_eq!(ids("wall:12, wall:n9"), "wall:12, wall:n9", "no such slot: as written");
+        assert_eq!(ids("roof:n5"), "roof:41");
+        assert_eq!(ids("none"), "none");
+        assert_eq!(ids(":n5"), ":n5", "no category before it");
+    }
+
+    #[test]
+    fn a_slot_is_read_only_as_the_kind_it_made() {
+        let kinds = [(5, ("wall", 41)), (6, ("steel_conn", 1))];
+        let row = |cat: &str, n: u32| kinds.iter().find(|k| k.0 == n && k.1 .0 == cat).map(|k| k.1 .1);
+        assert_eq!(with_slot_ids("(steel_conn:n6), steel_conn:n5", &row), "(steel_conn:1), steel_conn:n5");
     }
 }
