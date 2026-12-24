@@ -185,6 +185,8 @@ jobs:
           DDC_BIG_LEVELS: ${{ inputs.big_levels }}
         run: |
           nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
+          exe=$(cargo test --release --locked -p ddc-model --lib --no-run --message-format=json | python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])')
+          echo "REGEN-LIMIT binary commit=$(git rev-parse HEAD) sha256=$(sha256sum "$exe" | cut -d' ' -f1)"
           cargo test -q --release --locked -p ddc-model --lib -- --ignored --nocapture bench_partial_against_full 2>&1 | grep --line-buffered -E "REGEN-LIMIT|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
         if: ${{ !inputs.open_time && !inputs.family && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
