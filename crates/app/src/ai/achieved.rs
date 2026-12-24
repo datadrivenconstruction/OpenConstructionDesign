@@ -498,6 +498,12 @@ fn in_own_words(cat: &str, o: &J) -> J {
     if cat == "shaft" && o["ring"].is_null() && o["outer"].is_array() {
         o["ring"] = o["outer"].clone();
     }
+    // a flat roof takes its overhang into the outline; only a sloped one holds it as a number
+    if cat == "roof" && o["vault"].is_null() && o["slope"].as_f64().unwrap_or(0.0) == 0.0 {
+        if let Some(m) = o.as_object_mut() {
+            m.remove("overhang");
+        }
+    }
     o
 }
 
