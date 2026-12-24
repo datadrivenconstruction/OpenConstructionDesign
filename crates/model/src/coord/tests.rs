@@ -92,6 +92,21 @@ fn an_unloaded_source_fixes_nothing_and_accepted_keeps_who_and_why() {
 }
 
 #[test]
+fn an_accepted_clash_that_is_gone_stays_accepted_and_is_counted_so() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(2));
+    let pair = ("mech/duct".to_string(), "struct/b0".to_string());
+    assert_eq!(m.coord_accept("t", std::slice::from_ref(&pair), true, "ann", "sleeve on site").unwrap(), 1);
+    // both sources loaded and nothing found: the other pair is fixed, the decision stays
+    let sum = m.coord_store("t", vec![], &both()).unwrap();
+    assert_eq!(sum, CoordRun { run: 2, accepted: 1, fixed: 1, ..CoordRun::default() });
+    let all = m.coord_clashes("t").unwrap();
+    let c = all.iter().find(|c| c.b.id == "b0").unwrap();
+    assert_eq!((c.status, c.by.as_str(), c.why.as_str(), c.last_run), (CoordStatus::Accepted, "ann", "sleeve on site", 1));
+}
+
+#[test]
 fn many_hits_of_one_element_are_one_group() {
     let m = Model::open(":memory:").unwrap();
     m.coord_save_test(&test_of("mech", "struct")).unwrap();
