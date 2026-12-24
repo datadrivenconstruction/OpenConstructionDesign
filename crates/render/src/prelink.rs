@@ -53,11 +53,12 @@ mod native {
     pub(super) static STARTED: AtomicU32 = AtomicU32::new(0);
     pub(super) static ENDED: AtomicU32 = AtomicU32::new(0);
 
-    /// Counts a job as ended however its thread ends.
+    /// Counts a job as ended however its thread ends, and wakes the window to collect it.
     pub(super) struct Ended;
     impl Drop for Ended {
         fn drop(&mut self) {
             ENDED.fetch_add(1, SeqCst);
+            crate::perf::wake();
         }
     }
 
@@ -128,6 +129,8 @@ impl Jobs {
                     Box::new(make()) as Box<dyn std::any::Any + Send>
                 });
                 self.running.insert(key.to_string(), job);
+                // the card is put up on the next frame, also in a window that was idle
+                crate::perf::wake();
                 None
             }
         }

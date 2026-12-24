@@ -482,6 +482,12 @@ pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
             w.card = true;
             let wait: crate::web_files::Step = Box::new(|_, ctl| {
                 let now = ddc_render::prelink::waiting();
+                if now.is_none() {
+                    // closed by itself: programs asked for before the next frame are no cancel
+                    let mut w = WARM.get();
+                    w.card = false;
+                    WARM.set(w);
+                }
                 if let Some((done, all)) = now {
                     ctl.set_total(all.into());
                     ctl.set(done.into());

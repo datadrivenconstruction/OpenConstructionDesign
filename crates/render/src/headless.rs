@@ -2199,8 +2199,10 @@ mod tests {
     /// and the picture it settles on is that of a renderer which built everything where asked.
     #[test]
     fn pipelines_built_beside_the_frames_end_in_the_same_picture() {
-        let (s, cam) = box_on_plate();
-        let picture = |beside: bool| -> Option<Vec<u8>> {
+        let (mut s, cam) = box_on_plate();
+        let cats = (0..s.meshes.len()).map(|k| if k == 0 { 0 } else { 4 }).collect();
+        s = s.with_cats(cats);
+        let picture = |beside: bool, accum: u32, ghost: bool| -> Option<Vec<u8>> {
             let mut v = match Views::new(&s, 1, (128, 64)) {
                 Ok(v) => v,
                 Err(e) => {
@@ -2215,10 +2217,16 @@ mod tests {
             if beside {
                 v.r.jobs.start_using();
             }
-            v.fx = Some(realistic_fx(8, true));
+            // one sample without bloom keeps to the plain frame format, without textures
+            v.fx = Some(crate::graphics::FrameFx { textures: false, ..realistic_fx(accum, accum > 1) });
+            v.cats = ghost.then(|| {
+                let mut c = [1.0; 16];
+                c[4] = -0.3;
+                c
+            });
             v.r.accum_cap = None;
             let mut pic = v.frame(std::slice::from_ref(&cam)).remove(0);
-            assert_eq!(v.r.jobs.pending() > 0, beside, "the HDR programs are not waited for");
+            assert_eq!(v.r.jobs.pending() > 0, beside, "the new programs are not waited for");
             let started = std::time::Instant::now();
             let mut rest = 0;
             while rest < crate::perf::LADDER + 8 {
@@ -2227,11 +2235,13 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(2));
                 assert!(started.elapsed().as_secs() < 300, "a job never ends");
             }
-            assert_eq!(v.r.accumulated(), 8);
+            assert_eq!(v.r.accumulated(), accum);
             Some(pic)
         };
-        let (Some(at_once), Some(beside)) = (picture(false), picture(true)) else { return };
-        assert!(diff(&at_once, &beside) <= 2, "the same picture in the end");
+        for (accum, ghost) in [(8, false), (8, true), (1, false), (1, true)] {
+            let (Some(at_once), Some(beside)) = (picture(false, accum, ghost), picture(true, accum, ghost)) else { return };
+            assert!(diff(&at_once, &beside) <= 2, "the same picture in the end: {accum} samples, ghost {ghost}");
+        }
     }
 
     /// The sun's map is drawn once per still frame: the samples move the sun within its disc

@@ -823,6 +823,12 @@ pub(crate) fn guarded<T>(device: &wgpu::Device, job: bool, f: impl FnOnce() -> T
 }
 
 #[cfg(feature = "gpu")]
+/// Whether the device took all of `ps`: a job built them without a scope, so ask on this thread.
+pub(crate) fn sound(device: &wgpu::Device, ps: &[&wgpu::RenderPipeline]) -> bool {
+    scoped(device, wgpu::ErrorFilter::Validation, || ps.iter().for_each(|p| drop(p.get_bind_group_layout(0)))).1
+}
+
+#[cfg(feature = "gpu")]
 /// [`build_threads`] inside one error scope: the DX12 shader compiler takes ~0.2 s per pipeline on
 /// one core. Error scopes belong to the device, not the thread, so one scope covers the batch;
 /// `None` if anything in it was rejected (the caller then builds one by one to see what).
@@ -2015,6 +2021,7 @@ impl Renderer {
             self.linking = true;
             return None;
         };
+        let ok = ok && (!job || sound(device, &[&set.mesh, &set.glass, &set.lines, &set.ground, &set.xray, &set.xray_lines]));
         if !ok {
             self.failed_samples.push((samples, format));
             return None;
@@ -2049,7 +2056,8 @@ impl Renderer {
                 self.unrest();
                 return false;
             };
-            if ok {
+            self.unrest();
+            if ok && (!job || sound(device, &[&p])) {
                 self.sets[set].ghost = Some(p);
             } else {
                 self.sets[set].ghost_failed = true;
@@ -2122,7 +2130,8 @@ impl Renderer {
             self.unrest();
             return false;
         };
-        if !ok {
+        self.unrest();
+        if !ok || (job && !sound(device, &[&p].into_iter().chain(glass.as_ref()).collect::<Vec<_>>())) {
             self.limits.realistic = false;
             self.health.realistic_failed = true;
             return false;
@@ -2559,8 +2568,12 @@ impl Renderer {
             self.sel.generation(),
         );
         self.points.sync(device, queue, self.points_next.as_ref());
-        self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
-        self.cut.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
+        let points = self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH, &mut self.jobs);
+        let cut = self.cut.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH, &mut self.jobs);
+        // one that was built beside the frames is not in the resting picture yet
+        if (points || cut) && self.jobs.on() {
+            self.unrest();
+        }
         // order-independent glass, except where the realistic HDR glass (its glint above white) applies:
         // decided before anything is allocated for it
         let hdr_glass = real && u.style[0] <= 3.5 && self.sets[set].real_glass.is_some();

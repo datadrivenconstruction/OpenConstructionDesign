@@ -7,7 +7,7 @@
 //! One target per pass because WebGL2 has no per-target blend states. Where the device refuses
 //! the targets or pipelines (GL without float targets) `ensure` says no and the ordered glass of
 //! the main pass stays.
-use super::{build_pipeline, guarded, scoped, target, P, DEPTH};
+use super::{build_pipeline, guarded, scoped, sound, target, P, DEPTH};
 
 const ACCUM: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const REVEAL: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
@@ -174,7 +174,7 @@ impl Oit {
             let Some(((accum, reveal, resolve), ok)) = made else {
                 return false;
             };
-            if !ok {
+            if !ok || (job && !sound(device, &[&accum, &reveal, &resolve])) {
                 self.failed = true;
                 return false;
             }
