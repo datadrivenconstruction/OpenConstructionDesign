@@ -105,7 +105,7 @@ pub fn check_run_cache(on: bool) {
 
 impl Model {
     /// What a running plan keeps, brought up to the rows written since; None outside a plan.
-    pub(super) fn kept(&self) -> Result<Option<MutexGuard<'_, Kept>>, Error> {
+    pub(super) fn run_kept(&self) -> Result<Option<MutexGuard<'_, Kept>>, Error> {
         let session = SESSION.with(Cell::get);
         #[cfg(test)]
         let session = if OFF.with(Cell::get) { 0 } else { session };
@@ -141,7 +141,7 @@ impl Model {
 
     /// [`read_run`], answered from the rows kept while a plan runs.
     pub(super) fn run_now(&self, id: i64) -> Result<RunSpec, Error> {
-        let Some(mut k) = self.kept()? else { return read_run(&self.db, id) };
+        let Some(mut k) = self.run_kept()? else { return read_run(&self.db, id) };
         if let Some(s) = k.runs.get(&id) {
             if sampled() {
                 assert_eq!(*s, read_run(&self.db, id)?, "stale run {id}");
@@ -155,14 +155,14 @@ impl Model {
 
     /// Every connection of a port.
     pub(super) fn links_now(&self) -> Result<Arc<Vec<PortLink>>, Error> {
-        if let Some(l) = self.kept()?.and_then(|k| k.links.clone()) {
+        if let Some(l) = self.run_kept()?.and_then(|k| k.links.clone()) {
             if sampled() {
                 assert!(*l == self.mep_port_links(None)?, "stale port links");
             }
             return Ok(l);
         }
         let l = Arc::new(self.mep_port_links(None)?);
-        if let Some(mut k) = self.kept()? {
+        if let Some(mut k) = self.run_kept()? {
             k.links = Some(l.clone());
         }
         Ok(l)
@@ -175,14 +175,14 @@ impl Model {
             c.sort_by(|a, b| a.x.total_cmp(&b.x));
             Ok(c)
         };
-        if let Some(c) = self.kept()?.and_then(|k| k.cables.clone()) {
+        if let Some(c) = self.run_kept()?.and_then(|k| k.cables.clone()) {
             if sampled() {
                 assert!(*c == read()?, "stale cables");
             }
             return Ok(c);
         }
         let c = Arc::new(read()?);
-        if let Some(mut k) = self.kept()? {
+        if let Some(mut k) = self.run_kept()? {
             k.cables = Some(c.clone());
         }
         Ok(c)
@@ -822,7 +822,7 @@ impl Model {
             .collect())
     }
 
-    fn cable_points(&self) -> Result<Vec<V3>, Error> {
+    pub(super) fn cable_points(&self) -> Result<Vec<V3>, Error> {
         let mut st = self.db.prepare("SELECT points FROM elec_cable")?;
         let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         Ok(rows.iter().filter_map(|t| parse_points(t)).flatten().map(at).collect())

@@ -181,14 +181,14 @@ struct Gap {
 impl Model {
     /// The ends of all runs, read once.
     pub(super) fn run_ends(&self) -> Result<Arc<RunEnds>, Error> {
-        if let Some(e) = self.kept()?.and_then(|k| k.ends.clone()) {
+        if let Some(e) = self.run_kept()?.and_then(|k| k.ends.clone()) {
             if sampled() {
                 assert!(*e == self.read_run_ends()?, "stale run ends");
             }
             return Ok(e);
         }
         let e = Arc::new(self.read_run_ends()?);
-        if let Some(mut k) = self.kept()? {
+        if let Some(mut k) = self.run_kept()? {
             k.ends = Some(e.clone());
         }
         Ok(e)
