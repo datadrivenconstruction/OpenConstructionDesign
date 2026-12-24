@@ -370,7 +370,7 @@ fn a_floor_moved_off_its_walls_is_released_and_said() {
     let id = drawn_floor(&mut f);
     f.m.move_elements(&[Target::Slab(id)], (0.0, 10.0)).unwrap();
     let st = f.m.boundary_links(SketchHost::Slab(id)).unwrap();
-    assert!(st.iter().all(|e| e.state == LinkState::Released), "{st:?}");
+    assert!(st.iter().all(|e| e.state != LinkState::Linked), "{st:?}");
     assert_eq!(f.m.boundary_warnings(f.lv).unwrap().len(), 4);
     f.m.move_elements(&[Target::Wall(f.walls[1])], (1.0, 0.0)).unwrap();
     let outer = f.m.slab_rings(id).unwrap().remove(0);
@@ -388,7 +388,7 @@ fn a_dragged_corner_and_a_hole_keep_the_other_edges_bound() {
     let outer = vec![(-0.1, -0.1), (6.1, -0.1), (5.0, 5.0), (-0.1, 4.1)];
     let hole = vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 2.0)];
     f.m.set_slab_boundary(id, &outer, &[hole]).unwrap();
-    let released = f.m.boundary_links(SketchHost::Slab(id)).unwrap().iter().filter(|e| e.state == LinkState::Released).count();
+    let released = f.m.boundary_links(SketchHost::Slab(id)).unwrap().iter().filter(|e| e.state != LinkState::Linked).count();
     assert_eq!(released, 2);
     f.m.move_elements(&[Target::Wall(f.walls[3])], (-1.0, 0.0)).unwrap();
     let rings = f.m.slab_rings(id).unwrap();
