@@ -442,3 +442,26 @@ fn a_plan_does_not_change_with_the_last_bits_of_its_footprint() {
         assert!(rooms(nudge) == exact, "nudged by {nudge:e}: another plan");
     }
 }
+
+#[test]
+fn a_ziggurat_measures_the_same_wherever_it_stands() {
+    let at = |x: f64| {
+        let mut b = bench("form_ziggurat");
+        b.spec["origin"] = json!([x, 0.0]);
+        suite::measure(&b)
+    };
+    let home = at(0.0);
+    assert!(home.refused.is_none(), "{:?}", home.refused);
+    let mut bad = vec![];
+    for x in [1.0, 10_000.0] {
+        let there = at(x);
+        assert!(there.refused.is_none(), "{x} m: {:?}", there.refused);
+        for (id, a) in home.metrics.iter().filter(|m| m.0.to_string() != suite::RUNTIME) {
+            let b = there.metrics.get(id).copied().flatten();
+            if a.is_some() != b.is_some() || (a.unwrap_or(0.0) - b.unwrap_or(0.0)).abs() > 0.05 {
+                bad.push(format!("{x} m: {id} {a:?} -> {b:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "other measures:\n{}", bad.join("\n"));
+}
