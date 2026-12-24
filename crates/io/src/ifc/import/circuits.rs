@@ -41,7 +41,7 @@ pub(super) fn read(
         let pts = kv.get("Points").and_then(|t| ddc_model::parse_points(t)).filter(|p| p.len() >= 2);
         match (kv.get("CircuitGuid"), pts) {
             (Some(g), Some(p)) => cables.entry(g.clone()).or_default().push(p),
-            _ => warnings.push(format!("cable {}: no circuit or axis, skipped", guid_of(id))),
+            _ => warnings.push(crate::words::said("io.w.ifcImpCableSkipped", &[("name", &guid_of(id).to_string())])),
         }
     }
     let mut out = vec![];
@@ -58,7 +58,7 @@ pub(super) fn read(
             .unwrap_or_default()
             .to_string();
         let Some(&panel) = kv.get("PanelGuid").and_then(|g| by_guid.get(g)) else {
-            warnings.push(format!("circuit '{name}': its panel is not an imported component"));
+            warnings.push(crate::words::said("io.w.ifcImpCircuitNoPanel", &[("name", &name.to_string())]));
             continue;
         };
         let kind = kv
@@ -77,9 +77,7 @@ pub(super) fn read(
         let rules = ddc_model::CableRules::shared();
         let mut voltage = num("Voltage", if poles == 3 { 400.0 } else { 230.0 });
         if poles == 3 && !(380.0..=420.0).contains(&voltage) {
-            warnings.push(format!(
-                "circuit '{name}': three poles at {voltage} V, taken as 400 V line voltage"
-            ));
+            warnings.push(crate::words::said("io.w.ifcImpCircuitVoltage", &[("name", &name.to_string()), ("v", &voltage.to_string())]));
             voltage = 400.0;
         }
         let load_type = kv
@@ -133,19 +131,14 @@ pub(super) fn read(
                     let load = loads.get(&key).and_then(|l| l.trim().parse::<f64>().ok());
                     let load = match load {
                         Some(l) if !(l.is_finite() && l >= 0.0) => {
-                            warnings.push(format!(
-                                "circuit '{name}': load {l} of {key} is not a number from zero up, \
-                                 the family value is used"
-                            ));
+                            warnings.push(crate::words::said("io.w.ifcImpCircuitLoad", &[("name", &name.to_string()), ("load", &l.to_string()), ("key", &key.to_string())]));
                             None
                         }
                         l => l,
                     };
                     devices.push((comp, conn.to_string(), load));
                 }
-                None => warnings.push(format!(
-                    "circuit '{name}': device {guid} is not an imported component"
-                )),
+                None => warnings.push(crate::words::said("io.w.ifcImpCircuitDevice", &[("name", &name.to_string()), ("device", &guid.to_string())])),
             }
         }
         out.push(PCircuit {
@@ -231,10 +224,7 @@ pub(super) fn apply(
             |r| r.get(0),
         )?;
         if taken > 0 {
-            warnings.push(format!(
-                "circuit '{}': way {number} of its panel is taken, skipped",
-                c.name
-            ));
+            warnings.push(crate::words::said("io.w.ifcImpCircuitWayTaken", &[("name", &c.name), ("n", &number.to_string())]));
             continue;
         }
         db.execute(

@@ -13,6 +13,9 @@ mod gsolid;
 pub use gsolid::PSolid;
 mod host_voids;
 mod matdef;
+mod loads;
+#[cfg(test)]
+mod tests_loads;
 mod mep_links;
 mod phasing;
 mod project;
@@ -587,6 +590,7 @@ pub struct Plan {
     pub ours: bool,
     /// Source entities and relations the plan has no place for.
     pub foreign: Vec<crate::ifc::foreign::Unit>,
+    pub loads: loads::PLoads,
     /// Materials with a colour or physical values; they become rows only when the name is new.
     pub materials: Vec<PMaterial>,
     pub levels: Vec<PLevel>,
@@ -1803,12 +1807,12 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     let elev_mode = storey_elevation_mode(&cand);
     if elev_mode == ElevMode::Attr {
         pl.report.warnings.push(
-            "storeys: placements are flat, levels taken from the Elevation attribute".into(),
+            crate::words::said("io.w.ifcImpStoreysFlat", &[]),
         );
     } else if elev_mode == ElevMode::PlacementWarn {
         pl.report
             .warnings
-            .push("storeys: placement and Elevation disagree, placement used".into());
+            .push(crate::words::said("io.w.ifcImpStoreysDisagree", &[]));
     }
     for (id, placed, attr) in cand {
         let Some(e) = f.get(id) else { continue };
@@ -2398,7 +2402,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 });
             }
             // the opening keeps a plain door or window
-            Err(why) => pl.report.warnings.push(format!("{} #{id}: component not read: {why}", f.type_of(id).unwrap_or_default())),
+            Err(why) => pl.report.warnings.push(crate::words::said("io.w.ifcImpComponentUnread", &[("type", f.type_of(id).unwrap_or_default()), ("id", &id.to_string()), ("why", why)])),
         }
     }
     for (id, ty) in f.iter() {
@@ -2750,7 +2754,12 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             "duplicate GlobalId: {repeats} element(s) repeat another's id; all are imported, the repeats get a new id on export"
         ));
     }
-    pl.foreign = foreign::collect(f, &mut rd, &units, &pl);
+    pl.loads = loads::read(f, &props, &mut pl.report.warnings);
+    let mut kept = vec![];
+    pl.foreign = foreign::collect(f, &mut rd, &units, &pl, &mut kept);
+    kept.sort();
+    kept.dedup();
+    pl.report.warnings.extend(kept);
     Ok(pl)
 }
 
@@ -3836,11 +3845,11 @@ fn fit_openings(pl: &mut Plan) {
         let (z0, z1) = (o.sill.max(0.0), (o.sill + o.height).min(top - 1e-9));
         if !(u1 - u0 > 0.01 && z1 - z0 > 0.01) {
             o.width = 0.0;
-            warnings.push(format!("opening{who}: outside its wall, skipped"));
+            warnings.push(crate::words::said("io.w.ifcImpOpeningOutside", &[("who", &who)]));
             continue;
         }
         (o.along, o.width, o.sill, o.height) = (u0, u1 - u0, z0, z1 - z0);
-        warnings.push(format!("opening{who}: past its wall, cut back to the wall"));
+        warnings.push(crate::words::said("io.w.ifcImpOpeningCut", &[("who", &who)]));
     }
     pl.report.warnings.extend(warnings);
 }
@@ -3894,9 +3903,7 @@ fn repaired_profile(
     loop {
         let bad_hole = match ddc_geom::Profile::new(outer.clone(), holes.clone(), tol) {
             Ok(p) => {
-                pl.report.warnings.push(format!(
-                    "#{id}: outline repaired (points cleaned, {dropped} hole(s) dropped)"
-                ));
+                pl.report.warnings.push(crate::words::said("io.w.ifcImpOutlineRepaired", &[("id", &id.to_string()), ("n", &dropped.to_string())]));
                 return Ok(p);
             }
             Err(E::HoleOutside { hole }) => hole,
@@ -4956,11 +4963,14 @@ fn unique(db: &Connection, table: &str, name: &str) -> Result<String, rusqlite::
 
 /// Imports IFC bytes into the model as one undoable operation.
 pub fn import_ifc(model: &mut Model, bytes: &[u8]) -> Result<ImportReport, ImportError> {
-    import_plan(
-        model,
-        plan_bytes(bytes)?,
-        ddc_model::source::Policy::default(),
-    )
+    let lang = report_lang(model);
+    let pl = crate::words::saying_in(&lang, || plan_bytes(bytes))?;
+    import_plan(model, pl, ddc_model::source::Policy::default())
+}
+
+/// The language of an import's report: the model's, else the caller's.
+pub(in crate::ifc) fn report_lang(model: &Model) -> String {
+    crate::words::model_lang(model, &crate::words::saying())
 }
 
 /// Commits a plan as one undo step: a re-import of the same project merges with the last import
@@ -4971,13 +4981,15 @@ pub fn import_plan(
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
     phasing::around(model, &pl, |model| {
-        let sync = model
-            .batch_walls_edit("wall_import_ifc", |db, snaps| {
+        let lang = report_lang(model);
+        let sync = crate::words::saying_in(&lang, || {
+            model.batch_walls_edit("wall_import_ifc", |db, snaps| {
                 let sync = commit::commit_with(db, snaps, &pl, policy)?;
                 apply_project_info(db, snaps, &pl)?;
                 Ok(sync)
             })
-            .map_err(|e| ImportError::Model(e.to_string()))?;
+        })
+        .map_err(|e| ImportError::Model(e.to_string()))?;
         let mut rep = pl.report.clone();
         sync.fill(&mut rep);
         Ok(rep)
@@ -5037,7 +5049,8 @@ pub fn import_ifc_file_with(
     if cfg!(target_arch = "wasm32") {
         let stat = ddc_model::source::file::stat_of(path).ok();
         let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
-        let mut pl = plan_bytes(&b)?;
+        let lang = report_lang(model);
+        let mut pl = crate::words::saying_in(&lang, || plan_bytes(&b))?;
         pl.file = IfcFile::from_bytes(path, &b, stat);
         return import_plan(model, pl, policy);
     }

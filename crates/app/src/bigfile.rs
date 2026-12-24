@@ -476,10 +476,11 @@ pub fn start(a: &mut EditorApp, path: PathBuf) {
         "ifc" | "ifczip" => {
             let p = path.clone();
             let mp = model_file(a);
+            let lang = crate::ui_lang().code();
             Running::Ifc(
                 path.clone(),
                 Job::spawn("job.title.import", move |c: &Arc<Progress>| {
-                    let pl = ddc_io::ifc::plan_file(&p, c).map_err(|e| e.to_string())?;
+                    let pl = ddc_io::words::saying_in(lang, || ddc_io::ifc::plan_file(&p, c)).map_err(|e| e.to_string())?;
                     let Some((mp, since)) = mp else {
                         return Ok(IfcDone::Plan(Arc::new(pl)));
                     };

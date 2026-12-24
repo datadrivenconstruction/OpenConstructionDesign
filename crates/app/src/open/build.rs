@@ -368,7 +368,7 @@ pub(crate) fn build_ifc(
     let mut st = Stages::new(&path);
     // before the plan: its mesh spool takes the same share of the free memory
     bound_cache();
-    let pl = ddc_io::ifc::plan_file(&path, c).map_err(|e| e.to_string())?;
+    let pl = ddc_io::words::saying_in(crate::ui_lang().code(), || ddc_io::ifc::plan_file(&path, c)).map_err(|e| e.to_string())?;
     check(c)?;
     st.mark("read");
     let hash = pl.file.as_ref().map(|f| f.stamp.hash.clone());
