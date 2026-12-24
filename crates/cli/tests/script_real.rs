@@ -28,6 +28,8 @@ fn a_roof_takes_its_slope_on_a_new_project() {
             "roof{{outline = {{vec3(0,0,0), vec3(8,0,0), vec3(8,6,0), vec3(0,6,0)}}, slope = {slope}}}"
         ));
         assert_eq!(count(&m, "SELECT count(*) FROM roof"), 1, "{slope}");
+        let sloped = count(&m, "SELECT count(*) FROM roof_vertex WHERE slope > 0");
+        assert_eq!(sloped, if slope == "0" { 0 } else { 4 }, "{slope}");
     }
 }
 
