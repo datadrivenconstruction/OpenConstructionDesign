@@ -37,7 +37,6 @@ struct U {
 // Left out of the programs of a view that has no use for it (`Feat`): a software rasteriser pays for
 // code a uniform only switches off, and the same pixels come out either way.
 override HAS_CUT: bool = true;
-override HAS_GHOSTS: bool = true;
 override SUN_MAPS: u32 = 2u; // 0 no sun shadows, 1 a single map, 2 cascades
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
 @group(0) @binding(1) var sel_tex: texture_2d<u32>;
@@ -132,7 +131,6 @@ fn cat_cov(tag: u32) -> f32 {
 
 // some category is drawn as a ghost (`TempCats::Focus`)
 fn ghosts_on() -> bool {
-    if (!HAS_GHOSTS) { return false; }
     let z = vec4<f32>(0.0);
     return any(u.cats[0] < z) || any(u.cats[1] < z) || any(u.cats[2] < z) || any(u.cats[3] < z);
 }
