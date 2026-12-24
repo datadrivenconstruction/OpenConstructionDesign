@@ -5,12 +5,15 @@
   "artifact": "speed-bundle-base"
  },
  {
-  "tag": "cand10",
-  "run": "51570100541",
-  "artifact": "speed-bundle-cand"
+  "tag": "da9a7dc5",
+  "ref": "da9a7dc543f5aa4ccc002ababaae7d207e54a1a0"
  },
  {
-  "tag": "first",
-  "run": "51556079751"
+  "tag": "two",
+  "ref": "a0117b6024274cae2adebf0bf3f31185bd0dac9a"
+ },
+ {
+  "tag": "kept",
+  "ref": "b594b918b180224e706987cced305dc87e93c073"
  }
 ]

@@ -1,5 +1,5 @@
 name: web3d-ab
-run-name: 2.1.1 FIRST every frame to the complete picture, v2.1.0 v ddd33a55 v 0bab3789
+run-name: 2.1.1 FIRST building visible and complete picture, v2.1.0 v da9a7dc5 v a0117b60 v b594b918
 on:
   push:
     branches: [fix/web3d-ab]
@@ -96,7 +96,7 @@ jobs:
               echo "size $(basename "$d") ${f#"$d"/} raw $(stat -c %s "$f") gzip $(gzip -9 -c "$f" | wc -c) br $(python3 -c 'import brotli,sys;print(len(brotli.compress(open(sys.argv[1],"rb").read(),quality=9)))' "$f")"
             done
           done 2>&1 | tee sizes.log
-      - name: in turns, five rounds, every frame
+      - name: in turns, seven rounds, to the complete picture
         run: |
           nproc
           mkdir -p shots
@@ -107,7 +107,7 @@ jobs:
             [ -f "$d/manifest.json" ] && args+=("$tag=$d")
           done
           echo "${args[@]}"; [ "${#args[@]}" -ge 2 ] || { echo "bundles missing"; exit 1; }
-          python3 -u tools/web/ab_3d.py --phases 7 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
+          python3 -u tools/web/ab_3d.py --complete 7 "${args[@]}" 2>&1 | tee ab.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
