@@ -297,6 +297,8 @@ pub enum ToolStep {
     Georef(ddc_model::GeoEdit),
     LengthUnit(Option<String>),
     DisplayUnits(String),
+    /// Says that the density of a material row just made is the build-up catalogue's.
+    CatalogueDensity { name: String, si: f64 },
     MepFitting(crate::fitting_insert::Fit),
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
@@ -910,6 +912,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::LengthUnit(u) => {
             m.set_project_length_unit(u.as_deref())?;
+            Ok(vec![])
+        }
+        ToolStep::CatalogueDensity { name, si } => {
+            m.set_material_density_from_catalogue(name, *si)?;
             Ok(vec![])
         }
         ToolStep::DisplayUnits(u) => {

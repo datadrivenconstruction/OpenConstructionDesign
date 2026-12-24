@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "סוכן הבינה המלאכותית הזין: {list}. אשרו את הערכים או הזינו ערכים משלכם.",
  "materials.mat.confirm_agent": "אישור ערכי הסוכן",
  "materials.run_values_agent": "חלק מערכי החומרים בתוצאות אלה הוזנו על ידי סוכן הבינה המלאכותית ולא אושרו.",
- "materials.run_values_unsourced": "חלק מערכי החומרים בתוצאות אלה הם ללא מקור."
+ "materials.run_values_unsourced": "חלק מערכי החומרים בתוצאות אלה הם ללא מקור.",
+ "materials.mat.value_catalogue": "{value} (מקטלוג המבנים השכבתיים של התוכנה)"
 }

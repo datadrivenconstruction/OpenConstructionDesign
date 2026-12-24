@@ -151,8 +151,15 @@ fn used(ed: &Editor, material: &str) -> String {
         if from.iter().any(|v| v.agent) {
             return crate::tr("materials.mat.value_agent", &[("value", &v)]);
         }
+        if from.iter().any(|v| v.catalogue) {
+            return crate::tr("materials.mat.value_catalogue", &[("value", &v)]);
+        }
         if typical {
             return crate::tr("materials.mat.value_typical", &[("value", &v)]);
+        }
+        // "own" is the person's word only; what merely stands in the project has no source
+        if !from.iter().any(|v| v.given) {
+            return crate::tr("materials.mat.value_unsourced", &[("value", &v)]);
         }
         let own = crate::tr("materials.mat.value_own", &[("value", &v)]);
         match from.iter().any(|v| v.given && v.source.is_empty()) {
@@ -279,6 +286,17 @@ mod tests {
         sync(&mut st, &ed, "Steel plate Zz");
         let v = &st.seen[MatKey::Density as usize];
         assert_eq!((v.given, v.source.as_str()), (true, ""));
+    }
+
+    #[test]
+    fn a_figure_nobody_gave_is_never_called_the_persons_own() {
+        let (mut ed, _) = opened("Steel Zz");
+        let spec = ddc_model::MaterialSpec { density: Some(1234.0), ..ddc_model::material_defaults("Steel Zz") };
+        ed.model.set_material("Steel Zz", &spec).unwrap();
+        let line = used(&ed, "Steel Zz");
+        let kg = format!("1234 {}", t("view_gfx.unit.density"));
+        assert!(!line.contains(&crate::tr("materials.mat.value_own", &[("value", &kg)])), "{line}");
+        assert!(line.contains(&crate::tr("materials.mat.value_unsourced", &[("value", &kg)])), "{line}");
     }
 
     #[test]

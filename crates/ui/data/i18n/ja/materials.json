@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "AI エージェントが入力した値: {list}。これらを確認するか、ご自身の値を入力してください。",
  "materials.mat.confirm_agent": "エージェントの値を確認",
  "materials.run_values_agent": "この結果の材料値の一部は AI エージェントが入力したもので、未確認です。",
- "materials.run_values_unsourced": "この結果の材料値の一部には出典がありません。"
+ "materials.run_values_unsourced": "この結果の材料値の一部には出典がありません。",
+ "materials.mat.value_catalogue": "{value}（プログラムの構成カタログから）"
 }

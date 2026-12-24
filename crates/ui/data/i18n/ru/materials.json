@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "ИИ-агент внёс: {list}. Подтвердите эти значения или введите свои.",
  "materials.mat.confirm_agent": "Подтвердить значения агента",
  "materials.run_values_agent": "Часть значений материалов в этих результатах внесена ИИ-агентом и не подтверждена.",
- "materials.run_values_unsourced": "Часть значений материалов в этих результатах без источника."
+ "materials.run_values_unsourced": "Часть значений материалов в этих результатах без источника.",
+ "materials.mat.value_catalogue": "{value} (из каталога конструкций программы)"
 }

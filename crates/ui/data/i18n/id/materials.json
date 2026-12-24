@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Agen AI memasukkan: {list}. Konfirmasi nilai ini atau masukkan nilai Anda sendiri.",
  "materials.mat.confirm_agent": "Konfirmasi nilai dari agen",
  "materials.run_values_agent": "Sebagian nilai material pada hasil ini dimasukkan agen AI dan belum dikonfirmasi.",
- "materials.run_values_unsourced": "Sebagian nilai material pada hasil ini tanpa sumber."
+ "materials.run_values_unsourced": "Sebagian nilai material pada hasil ini tanpa sumber.",
+ "materials.mat.value_catalogue": "{value} (dari katalog susunan lapisan program)"
 }

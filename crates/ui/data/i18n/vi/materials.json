@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Tác nhân AI đã nhập: {list}. Hãy xác nhận các giá trị này hoặc nhập giá trị của bạn.",
  "materials.mat.confirm_agent": "Xác nhận giá trị của tác nhân",
  "materials.run_values_agent": "Một số giá trị vật liệu trong kết quả này do tác nhân AI nhập và chưa được xác nhận.",
- "materials.run_values_unsourced": "Một số giá trị vật liệu trong kết quả này không có nguồn."
+ "materials.run_values_unsourced": "Một số giá trị vật liệu trong kết quả này không có nguồn.",
+ "materials.mat.value_catalogue": "{value} (từ danh mục cấu tạo lớp của chương trình)"
 }

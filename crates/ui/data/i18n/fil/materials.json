@@ -35,5 +35,6 @@
  "materials.mat.agent_note": "Inilagay ng AI agent: {list}. Kumpirmahin ang mga halagang ito o ilagay ang sa iyo.",
  "materials.mat.confirm_agent": "Kumpirmahin ang mga halaga ng agent",
  "materials.run_values_agent": "Ang ilang halaga ng materyal sa mga resultang ito ay inilagay ng AI agent at hindi pa kumpirmado.",
- "materials.run_values_unsourced": "Ang ilang halaga ng materyal sa mga resultang ito ay walang pinagmulan."
+ "materials.run_values_unsourced": "Ang ilang halaga ng materyal sa mga resultang ito ay walang pinagmulan.",
+ "materials.mat.value_catalogue": "{value} (mula sa katalogo ng mga buo ng programa)"
 }
