@@ -20,12 +20,16 @@ use crate::{ElKey, Error, Model};
 pub const AXIS_TOL: f64 = 0.001;
 /// Parts thinner than this in any direction are not buildable, m.
 pub const MIN_PART: f64 = 0.005;
+/// A part of a material that comes as sheet or thin profile may be this thin, m.
+pub const MIN_SHEET: f64 = 0.0005;
 /// Walls of hollow and open sections below this are not buildable (the thinnest catalogue
 /// hollow sections have 2 mm walls; CHS 48.3x4 handrails and CHS 42.4x3.2 posts are standard), m.
 pub const MIN_WALL: f64 = 0.002;
-/// Gaps between parts: 0 < g < SLIVER_MAX is a sliver; below `TOUCH` the parts touch, m.
+/// Gaps between parts: GRID_GAP < g < SLIVER_MAX is a sliver, m.
 pub const SLIVER_MAX: f64 = 0.001;
-pub const TOUCH: f64 = 1e-6;
+/// Faces meant to meet can end this far apart: machine input is put on a 0.1 mm grid, point by
+/// point and length by length.
+const GRID_GAP: f64 = 0.0003;
 /// A plate may be this many times thicker than the thinnest element it joins.
 pub const PLATE_RATIO_MAX: f64 = 4.0;
 /// Bolt diameters of the catalog series, mm.
@@ -141,6 +145,8 @@ pub struct Part {
     pub area: f64,
     /// The material is glazing.
     pub glass: bool,
+    /// Its material and section may be as thin as `MIN_SHEET`.
+    pub thin_ok: bool,
     /// Thinnest extent: section side or length, whichever is smaller.
     pub min_dim: f64,
     pub mesh: Option<Arc<Mesh>>,
@@ -404,6 +410,8 @@ fn rule_bent(inp: &Input, out: &mut Vec<Issue>) {
         let Some(r) = m.radius else { continue };
         let at = mid(&m.axis);
         match m.bend {
+            // tubes and bars are bent or mitred as a matter of course: elbows, rails, hoops
+            None if m.shape != Shape::Open => {}
             None => out.push(issue(
                 Severity::Error,
                 vec![m.key.clone()],
@@ -532,14 +540,15 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
 
 fn rule_tiny(inp: &Input, out: &mut Vec<Issue>) {
     for p in &inp.parts {
-        if p.min_dim < MIN_PART {
+        let floor = if p.thin_ok { MIN_SHEET } else { MIN_PART };
+        if p.min_dim < floor {
             out.push(issue(
                 Severity::Error,
                 vec![p.key.clone()],
                 Some(center(&p.bbox)),
                 K_TINY,
                 vec![("name", name(&p.key)), ("size", txt(p.min_dim))],
-                Some(Measure::new(mm(p.min_dim), mm(MIN_PART), "mm")),
+                Some(Measure::new(mm(p.min_dim), mm(floor), "mm")),
             ));
         }
     }
@@ -558,7 +567,7 @@ fn rule_sliver(inp: &Input, out: &mut Vec<Issue>) {
             _ => Some(box_gap(&a.bbox, &b.bbox)),
         };
         let Some(g) = gap else { continue };
-        if g > TOUCH && g < SLIVER_MAX {
+        if g > GRID_GAP && g < SLIVER_MAX {
             out.push(issue(
                 Severity::Warning,
                 vec![a.key.clone(), b.key.clone()],

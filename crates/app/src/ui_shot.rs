@@ -82,7 +82,7 @@
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
 //!   nav pro|game|classic|first|changed   the mouse scheme; `first`: the first-start card, `changed`: the note for old users
-//!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
+//!   hide-cats A B    these categories hidden in 3D, as `report-shot --hide-cat` names them; none: all shown
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
 //!   material-card [NAME]  the materials window on that card (the frame's first material), at its values for calculations
 //!   material-values [NAME] {JSON}   values given for a material (all of the frame without NAME)
@@ -734,7 +734,7 @@ pub fn run(
                 }
             }
             "hide-cats" => {
-                let cats: std::collections::BTreeSet<String> = s.arg.split_whitespace().map(String::from).collect();
+                let cats = step_cats(&s.arg).map_err(|e| err(&e))?;
                 app.view.nav.temp = (!cats.is_empty()).then_some(crate::view3d::TempCats::Hide(cats));
             }
             "sky" => {
@@ -1702,5 +1702,26 @@ shot b.png").unwrap_err().contains("line 2"));
             assert!(len > 1000, "{} is {len} bytes", p.display());
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// The argument of `hide-cats`: spaces or commas, the names `--hide-cat` takes; a name the view
+/// does not know stops the run instead of hiding nothing.
+fn step_cats(arg: &str) -> Result<std::collections::BTreeSet<String>, String> {
+    let list = arg.split_whitespace().collect::<Vec<_>>().join(",");
+    if list.is_empty() || list == "none" {
+        return Ok(Default::default());
+    }
+    Ok(crate::report_shot::hide_cats(&list)?.into_iter().collect())
+}
+
+#[cfg(test)]
+mod hide_cats_tests {
+    #[test]
+    fn a_step_names_categories_as_people_write_them() {
+        let got = super::step_cats("roofs, walls pipe").unwrap();
+        assert_eq!(got.into_iter().collect::<Vec<_>>(), ["mep", "other", "wall"]);
+        assert!(super::step_cats("none").unwrap().is_empty());
+        assert!(super::step_cats("teapot").is_err());
     }
 }

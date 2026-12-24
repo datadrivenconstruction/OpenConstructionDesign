@@ -3,7 +3,7 @@
 //! Correctness of what a script builds: booleans the model accepts, honest param bounds, a
 //! run-wide copy budget, and rerun plans that never ask the model for the impossible.
 
-use ddc_ops::{Actor, Cat, GeoOp, Op, Ref};
+use ddc_ops::{Actor, Cat, GeoOp, Op, Ref, Targets};
 use ddc_script::{rerun_envelope, ErrorKind, GeoScript, Link, RunOpts, Sandbox, ScriptError};
 use ddc_script::ScriptRun;
 use serde_json::json;
@@ -126,6 +126,26 @@ fn rerun_replaces_a_sweep_that_becomes_an_extrusion() {
     let b = run("part('m', extrude(profile.rect(0.1, 0.1), vec3(0,0,0), vec3(0,0,3)))").unwrap();
     let p = plan(&a, &b, Cat::Solid).unwrap();
     assert_eq!((p.reshaped.len(), p.replaced.len()), (1, 0));
+}
+
+#[test]
+fn rerun_reshapes_a_wall_whose_layers_changed() {
+    let src = "local t = param('t', '200 mm')\n\
+               wall{a = vec3(0,0,0), b = vec3(4,0,0), height = 3, layers = {{material = 'masonry', thickness = t}}}";
+    let old = run_with(src, json!({})).unwrap();
+    let new = run_with(src, json!({"t": "300 mm"})).unwrap();
+    let p = plan(&old, &new, Cat::Wall).unwrap();
+    assert_eq!((p.reshaped.len(), p.replaced.len()), (1, 0), "{p:?}");
+
+    let two = "local t = param('t', '200 mm')\n\
+               for y = 0, 4, 4 do\n\
+               wall{a = vec3(0,y,0), b = vec3(4,y,0), height = 3, type = 'Outer', layers = {{material = 'masonry', thickness = t}}}\n\
+               end";
+    let old = run_with(two, json!({})).unwrap();
+    let new = run_with(two, json!({"t": "300 mm"})).unwrap();
+    let env = plan(&old, &new, Cat::Wall).unwrap().env.unwrap();
+    let all: Vec<&Op> = env.groups.iter().flat_map(|g| g.ops.iter()).collect();
+    assert!(matches!(all.as_slice(), [Op::Set { target: Targets::Refs { refs }, .. }] if refs.len() == 2), "{all:?}");
 }
 
 #[test]

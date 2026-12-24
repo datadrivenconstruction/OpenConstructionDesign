@@ -409,3 +409,18 @@ fn cut_bodies_reopen_undo_and_export() {
     drop((m, back));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A second boolean on a part works on the result of the first, and every closed body keeps the
+/// part's material through it.
+#[test]
+fn two_cuts_of_one_part_both_stay() {
+    const CUTS: &str = "boolean('cut', a, extrude(profile.rect(0.2, 0.6), vec3(1,0,-1), vec3(1,0,3)))\n\
+        boolean('cut', a, extrude(profile.rect(0.2, 0.6), vec3(2,0,-1), vec3(2,0,3)))";
+    let bar = "extrude(profile.rect(3, 1), vec3(0,0,0), vec3(0,0,1))";
+    let m = build(&format!("local a = part('a', transform({bar}, translate(vec3(1.5,0,0))), 'stone')\n{CUTS}"));
+    // 3 x 1 x 1 less two 0.2 x 0.6 holes through
+    near(result_volume(&m), 3.0 - 2.0 * 0.2 * 0.6, 1e-6, "both holes");
+    let result = m.mass_measures().unwrap().iter().map(|x| x.mass).max().unwrap();
+    let faces = m.mass_faces(result).unwrap();
+    assert!(faces.iter().all(|f| f.material.as_deref() == Some("stone")), "{faces:?}");
+}

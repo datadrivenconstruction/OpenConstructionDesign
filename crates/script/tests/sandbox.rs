@@ -418,3 +418,8 @@ fn cancel_stops_an_endless_script_long_before_its_limits() {
     stopper.join().unwrap();
     assert_eq!(e.message, "cancelled", "{e}");
 }
+
+#[test]
+fn a_thin_part_of_a_named_material_is_built() {
+    run("part('gasket', extrude(profile.ring(0.05, 0.03), vec3(0,0,0), vec3(0,0,0.001)), 'rubber')").unwrap();
+}
