@@ -233,8 +233,13 @@ jobs:
   # The view file against the project and GLB, then the application's own bench on the same
   # project twice: composed as always, and from the view file. Software adapter: GPU times only compare.
   view-file:
-    name: view file (release)
+    name: view file (${{ matrix.size }})
     if: ${{ !!inputs.view_file }}
+    strategy:
+      # a job for each size: one that runs out of time loses nothing of the others
+      fail-fast: false
+      matrix:
+        size: ${{ fromJSON(format('[{0}]', inputs.view_file || '0')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -261,11 +266,10 @@ jobs:
         run: |
           cargo test -q --release --locked -p ddc-app --lib --no-run
           cargo build -q --release --locked -p ddc-app
-      # one size after the other, smallest first: what a small size gave stays if a large one runs out
       - name: projects, load times and the application bench
         timeout-minutes: 200
         env:
-          SIZES: ${{ inputs.view_file }}
+          SIZES: ${{ matrix.size }}
           DDC_VIEW_OUT: ${{ runner.temp }}/view
           XDG_DATA_HOME: ${{ runner.temp }}/view-data
         run: |

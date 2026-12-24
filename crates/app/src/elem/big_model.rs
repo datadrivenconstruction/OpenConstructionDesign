@@ -23,6 +23,18 @@ const STOREY: f64 = 3.5;
 
 /// Adds one storey; returns its walls.
 pub(crate) fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usize, ny: usize) -> Vec<i64> {
+    storey_marked(m, level, types, nx, ny, &mut |_| {})
+}
+
+/// [`storey`] that says when each kind of element is in.
+pub(crate) fn storey_marked(
+    m: &mut Model,
+    level: i64,
+    types: (i64, i64, i64),
+    nx: usize,
+    ny: usize,
+    done: &mut dyn FnMut(&'static str),
+) -> Vec<i64> {
     let (wt, st, mt) = types;
     let wall = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
     let at = |i: usize, j: usize| (i as f64 * CX, j as f64 * CY);
@@ -40,6 +52,7 @@ pub(crate) fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usiz
         }
     }
     let ids = m.add_walls(&walls).unwrap();
+    done("walls");
     let open = |along, width, sill, height, kind: &str| OpeningSpec { along, width, sill, height, kind: kind.into() };
     let ops: Vec<_> = ids
         .iter()
@@ -52,6 +65,7 @@ pub(crate) fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usiz
         })
         .collect();
     m.add_openings_with(&ops).unwrap();
+    done("openings");
     let cols: Vec<_> = (0..=nx)
         .flat_map(|i| (0..=ny).map(move |j| (i, j)))
         .map(|(i, j)| ColumnSpec {
@@ -67,9 +81,11 @@ pub(crate) fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usiz
         })
         .collect();
     m.add_columns(&cols).unwrap();
+    done("columns");
     let (w, h) = at(nx, ny);
     m.add_slab(&SlabSpec { level, slab_type: st, offset: 0.0, outer: vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], holes: vec![] })
         .unwrap();
+    done("slab");
     let rooms: Vec<_> = (0..nx)
         .flat_map(|i| (0..ny).map(move |j| (i, j)))
         .map(|(i, j)| RoomSpec {
@@ -81,6 +97,7 @@ pub(crate) fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usiz
         })
         .collect();
     m.add_rooms(&rooms).unwrap();
+    done("rooms");
     ids
 }
 

@@ -1483,7 +1483,7 @@ mod tests {
     #[ignore = "heavy, release: perf.yml with view_file set"]
     fn view_file_at_scale() {
         use std::io::Write as _;
-        use crate::elem::big_model::{count, storey, types, NX, NY};
+        use crate::elem::big_model::{count, storey_marked, types, NX, NY};
         let out = std::env::var_os("DDC_VIEW_OUT").map_or_else(|| tmp("scale"), PathBuf::from);
         std::fs::create_dir_all(&out).unwrap();
         let sizes = std::env::var("DDC_VIEW_ELEMENTS").unwrap_or_else(|_| "90000".into());
@@ -1502,14 +1502,31 @@ mod tests {
             let ty = types(&mut m);
             let mut k = 0;
             while count(&m) < want {
+                // a line per storey: a build that grows faster than the model shows in it
+                let (floor, mut step, mut steps) = (Instant::now(), Instant::now(), String::new());
+                let mut done = |what: &str| {
+                    steps += &format!(" {what}_ms={}", ms(step));
+                    step = Instant::now();
+                };
                 let lv = m.add_level(&format!("L{k}"), f64::from(k) * 3.5).unwrap();
-                storey(&mut m, lv, ty, NX, NY);
+                done("level");
+                storey_marked(&mut m, lv, ty, NX, NY, &mut done);
                 k += 1;
+                println!(
+                    "VIEWFILE-FLOOR want={want} floor={k} elements={} floor_s={:.1} total_s={:.1} peak_mb={}{steps}",
+                    count(&m),
+                    floor.elapsed().as_secs_f64(),
+                    t.elapsed().as_secs_f64(),
+                    peak_mb(),
+                );
+                std::io::stdout().flush().ok();
             }
             let elements = count(&m);
+            phase(want, "build", t);
+            let t = Instant::now();
             m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
             drop(m);
-            phase(want, "generate", t);
+            phase(want, "save", t);
 
             let t = Instant::now();
             let mut ed = Editor::new_in_memory().unwrap();
