@@ -880,7 +880,7 @@ mod tests {
         assert_eq!(grey, 0, "pixels of the wall show through the layer");
     }
 
-    /// Numbers, not a limit: a frame of a fine sheet on a tiny target (so the vertex stage is what
+    /// Numbers, not a limit: a frame of a fine sheet on a small target (so the vertex stage is what
     /// costs), as many small bodies and as one wide body, written past the output capture.
     #[test]
     fn vertex_stage_time_of_small_and_of_wide_bodies() {
@@ -909,13 +909,15 @@ mod tests {
         for (name, parts) in [("small bodies", true), ("one wide body", false)] {
             let s = Scene::new(sheet(parts));
             let cam = OrbitCamera { target: Vec3::new(8.0, 8.0, 0.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 1.2, distance: 30.0, scene_radius: 12.0, ..Default::default() };
-            let mut v = match Views::new(&s, 1, (16, 16)) {
+            let mut v = match Views::new(&s, 1, (128, 128)) {
                 Ok(v) => v,
                 Err(e) => return gpu_skipped(&e),
             };
             v.frame(std::slice::from_ref(&cam));
             let mut ms: Vec<f64> = (0..15)
-                .map(|_| {
+                .map(|i| {
+                    // a new view every time, or the last picture is shown again without the vertex stage
+                    let cam = OrbitCamera { yaw: cam.yaw + 1e-3 * (i + 1) as f32, ..cam };
                     let t = web_time::Instant::now();
                     v.frame(std::slice::from_ref(&cam));
                     t.elapsed().as_secs_f64() * 1e3

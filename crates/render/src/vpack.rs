@@ -1446,7 +1446,10 @@ mod tests {
             tri_vertices(&grid_mesh(40, 12.0, o + Vec3::new(1.0, 1.0, 3.0)), &mut v);
             chunks.push(v);
         }
-        for (name, parts) in [("building", vec![building]), ("mixed model", chunks)] {
+        // the sheet of the byte pin: one wide curved body with smooth normals
+        let mut sheet = vec![];
+        tri_vertices(&grid_mesh(100, 16.0, Vec3::ZERO), &mut sheet);
+        for (name, parts) in [("smooth sheet", vec![sheet]), ("building", vec![building]), ("mixed model", chunks)] {
             let (mut bytes, mut verts, mut tris) = (0, 0, 0);
             for v in &parts {
                 let s = pack_tris(v, Deq::of(&bounds(v)), false, false);
