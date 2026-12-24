@@ -2786,7 +2786,8 @@ mod tests {
             Ok(v) => v,
             Err(e) => return gpu_skipped(&e),
         };
-        v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(1, false) });
+        // two samples: only the HDR path paints the sky and the meadow behind the model
+        v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(2, false) });
         v.sky = Some(crate::style::SkyPreset::Noon);
         let clear = v.frame(std::slice::from_ref(&cam)).remove(0);
         v.tweak = |u| u.with_air(1.0, 0.5, 1.5);
