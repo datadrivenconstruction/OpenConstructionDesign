@@ -444,6 +444,13 @@ console.log(JSON.stringify(said));
             r = self.runs[name]
             self.assertEqual((r["offered"], r["loaded"], r["sent"]), (True, ["load_model"], True), name)
 
+    def test_a_refused_model_too_big_for_a_copy_leaves_the_older_one(self):
+        r = self.runs["checks_too_big"]
+        self.assertEqual((r["had"], r["left"], r["told"]), ([40], [40], True))
+
+    def test_an_edit_the_page_was_about_to_leave_stays_unsaved(self):
+        self.assertTrue(self.runs["checks_stay"]["dirty"])
+
     def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
         r = self.runs["other_tab_open"]
         self.assertFalse(r["offered"], "its tab is still open")

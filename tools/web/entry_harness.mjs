@@ -54,7 +54,7 @@ const listeners = new Set();
 function page(width) {
   globalThis.window = {
     innerWidth: width,
-    addEventListener: (_, f) => listeners.add(f),
+    addEventListener: (type, f) => { f.type = type; listeners.add(f); },
     removeEventListener: (_, f) => listeners.delete(f),
   };
   globalThis.matchMedia = () => ({ matches: true }); // a fine pointer
@@ -1132,6 +1132,40 @@ out.push(await withLocks([], () => run(mount, "two_copies", 1400, async ({ h, po
 }
 // what the question says about the copy: edits it misses, a newer draft, nothing when it is the stored draft
 const shelf = (o) => { globalThis.localStorage = { ...o, get length() { return Object.keys(o).length; }, key: (i) => Object.keys(o)[i], getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = v; }, removeItem: (k) => { delete o[k]; } }; return o; };
+
+// a refused model over the limit of the local copy: the older copy stays, and the page says there is none of the rest
+out.push(await run(mount, "checks_too_big", 1400, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true, "en"));
+  await answerFiles(h, posted, 0);
+  await until(() => !card(el));
+  ed.pkgSize = 40;
+  ed.rev = 2; ed.change(2);
+  await until(() => copies().length);
+  const had = copies().map((r) => r.bytes.length);
+  ed.noPackage = true;
+  ed.rev = 3; ed.change(3);
+  await until(() => el.children.some((c) => c.attrs.role === "alert" && !c.removed && /cannot keep a copy/.test(c.textContent)));
+  const told = el.children.some((c) => c.attrs.role === "alert" && !c.removed && /cannot keep a copy/.test(c.textContent));
+  const left = copies().map((r) => r.bytes.length);
+  h.unmount();
+  return { had, left, told };
+}, { __DDC_SNAP_MAX: 50, __DDC_NOTE_MS: 50 }));
+
+// the browser is about to leave before the editor told of a refused edit, and the person stays
+out.push(await run(mount, "checks_stay", 1400, async ({ h, ed, posted, el, last }) => {
+  h.post(open("edit", true, true, "en"));
+  await answerFiles(h, posted, 0);
+  await until(() => !card(el));
+  ed.noPackage = true;
+  ed.rev = 2;
+  // only the browser's question: a page that stays gets no pagehide
+  for (const f of [...listeners]) if (f.type === "beforeunload") f({ type: "beforeunload", preventDefault: () => {} });
+  ed.change(2);
+  await sleep(20);
+  const dirty = last("dirty")?.dirty ?? false;
+  h.unmount();
+  return { dirty };
+}));
 
 // the publish checks refuse the package: the edit is in the local copy all the same, for a tab that
 // is killed, a page that goes and a phone, and comes back as the model it was

@@ -1214,11 +1214,13 @@ export async function mount(element, host) {
     await keepLocally(b);
   }
 
-  /** Too big a package leaves no copy (and drops the old one). */
+  /** Too big a package leaves no copy (and drops the old one, which the ERP save replaces). */
   async function keepLocally(b) {
     const key = ownKey(b.open);
     let ok = false;
-    if (b.pkg.length > snapMax()) {
+    if (b.plain && b.pkg.length > snapMax()) {
+      console.warn(`ddc editor: model of ${b.pkg.length} bytes is over the local copy limit; an older copy stays`);
+    } else if (b.pkg.length > snapMax()) {
       console.warn(`ddc editor: draft of ${b.pkg.length} bytes is over the local copy limit; it is kept in the ERP only`);
       await snaps.del(key);
     } else {
@@ -1245,7 +1247,9 @@ export async function mount(element, host) {
       // too slow for a closing page: there the browser asks. Nobody asks when the host drops the editor
       // A small package is slow only on a busy machine, and is built all the same
       if (browser && st.cost > leaveMax() && st.size > quickBytes()) return false;
-      marks.set(ownKey()); // the editor tells of an edit with its next frame, which may never come
+      // the editor tells of an edit with its next frame, which may never come; the person may also stay
+      if (browser && !st.dirty) edited();
+      else marks.set(ownKey());
       const b = buildCopy();
       return b.pkg.length <= snapMax() && snaps.putNow(record(b));
     } catch {
