@@ -648,6 +648,42 @@ mod tests {
         }
         assert!(bad.is_empty(), "(rise, thickness, windows, wall, above the top, closed): {bad:?}");
     }
+
+    /// An arc wall between two straight ones, with and without a window, under a kinked sloped top.
+    #[test]
+    fn arc_wall_bodies_stay_under_their_top() {
+        use crate::arc::{arc_bodies, arc_walls, ArcAxis};
+        use crate::layered::{Layer, Opening, Strip};
+        let tol = crate::math::Tol::default();
+        let strip = |a, b| Strip { a, b, layers: vec![Layer::new(0.4)], offset0: -0.2, base: 3.0, height: 9.0 };
+        let strips = [strip(v2(0.0, 0.0), v2(8.0, 0.0)), strip(v2(8.0, 0.0), v2(8.0, 6.0)), strip(v2(0.0, 6.0), v2(0.0, 0.0))];
+        let mut bad = vec![];
+        for bulge in [0.2, -0.2, 0.6] {
+            let ax = ArcAxis::new(strips[0].a, strips[0].b, bulge, tol).unwrap();
+            let l = ax.length();
+            let walls = arc_walls(&strips, &[bulge, 0.0, 0.0], tol).unwrap();
+            let top = [(0.0, 3.0), (l * 0.4, 5.5), (l, 3.2)];
+            for windows in [false, true] {
+                let ops = if windows { vec![Opening { along: 1.5, width: 1.2, sill: 0.7, height: 1.2 }] } else { vec![] };
+                for body in arc_bodies(&strips[0], bulge, &walls.rings[0], &ops, tol).unwrap().iter().flatten() {
+                    let mut m = body.as_ref().unwrap().mesh.clone();
+                    let closed = m.is_watertight();
+                    apply_arc(&mut m, &ax, 3.0, 9.0, &top);
+                    let over = m
+                        .triangles
+                        .iter()
+                        .flatten()
+                        .map(|&v| m.positions[v as usize])
+                        .map(|p| p.z - 3.0 - height_at(&top, ax.param_of(v2(p.x, p.y)).clamp(0.0, l)))
+                        .fold(0.0, f64::max);
+                    if over > 1e-6 || (closed && !m.is_watertight()) {
+                        bad.push((bulge, windows, over, closed, m.is_watertight()));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "(bulge, windows, above the top, closed before, closed after): {bad:?}");
+    }
 }
 
 /// Like [`apply`] for a wall with an arc axis: u is the length along the axis, profile kinks are radial planes.
