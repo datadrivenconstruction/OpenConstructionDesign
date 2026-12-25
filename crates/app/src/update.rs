@@ -888,7 +888,7 @@ struct State {
     note: bool,
     note_here: bool,
     note_closed: bool,
-    /// Requests start but never leave, without their delay (tests).
+    /// Requests start but never leave (tests).
     rehearsal: bool,
     /// The user chose a frequency at some time.
     asked: Option<bool>,
@@ -901,7 +901,7 @@ struct State {
     /// Screenshot scene of the start card: as after a manual check while checks are off.
     card_forced: bool,
     /// First frame of this run: the automatic check counts its delay from here.
-    first_frame: Option<web_time::Instant>,
+    first_frame: Option<f64>,
     /// Version of the popup on screen.
     popup: Option<String>,
     /// Version whose popup was closed or used: back at the next start.
@@ -1730,10 +1730,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         let up = if untold(st) {
             st.first_frame = None;
             0
-        } else if st.rehearsal {
-            AUTO_DELAY_SECS
         } else {
-            st.first_frame.get_or_insert_with(web_time::Instant::now).elapsed().as_secs()
+            let t = ctx.input(|i| i.time);
+            (t - *st.first_frame.get_or_insert(t)) as u64
         };
         let (auto, manual) = decide_at(freq, last, now, st.started, st.want_manual, up);
         if up >= AUTO_DELAY_SECS {
