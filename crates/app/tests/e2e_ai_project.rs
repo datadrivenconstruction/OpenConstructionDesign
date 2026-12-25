@@ -645,6 +645,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     ed.reload().unwrap();
     let before = live_hash(&ed.model);
     let stand9 = stands(&ed);
+    let all9 = diag_all(&ed);
 
     // the guard asks before anything is deleted, and declining leaves the model as it was
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
@@ -696,6 +697,15 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         .partition(|(el, k)| had.contains(&(el.0.as_str(), k.as_str())));
     let moved: Vec<_> = stay.iter().filter(|(el, k)| keys12.get(*el) != Some(*k)).collect();
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
+    diag_lost("revise", &all9, &diag_all(&ed));
+    let now = stands(&ed);
+    for (el, a) in stand9.iter().filter(|(el, _)| !now.contains_key(*el)).step_by(9) {
+        let near = now
+            .iter()
+            .filter(|(e, b)| e.0 == el.0 && !stand9.contains_key(*e) && a.0 == b.0 && a.1 == b.1)
+            .min_by_key(|(_, b)| (a.3.iter().zip(&b.3).map(|(x, y)| (x - y).abs()).sum::<f64>() * 1000.0) as i64);
+        eprintln!("WENT {el:?} {} {:?} {:?} nearest new {:?}", a.0, a.1, a.3, near.map(|n| (&n.1 .1, &n.1 .3)));
+    }
     // the row of a key that is gone is reused in the same place only, or deleted and counted
     let stand12 = stands(&ed);
     let mut fate: BTreeMap<(&str, &str), usize> = BTreeMap::new();
@@ -1078,13 +1088,15 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
         .unwrap()
     };
     let rows_before: Vec<Vec<String>> = tables.iter().map(|t| rows(&ed, t)).collect();
+    let all = diag_all(&ed);
     turn(&mut s, &mut ed, "taller floors", Mode::Propose);
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
-    assert_eq!(reply["changes"]["deleted"], 0, "{reply}");
-    apply_and_check(&mut s, &mut ed);
+    apply_revision_and_check(&mut s, &mut ed);
+    diag_lost("taller", &all, &diag_all(&ed));
+    assert_eq!(reply["changes"]["deleted"], 0, "{:?}", reply["changes"]);
     for (k, t) in tables.iter().enumerate() {
         assert_eq!(ids(&ed.model, t), before[k], "{t} ids");
     }
@@ -1596,6 +1608,36 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
         for (w, a, b) in &walls {
             let d = seg(p, *a, *b);
             assert!(d > r + 0.2, "tree {t}: crown {r:.2} m reaches wall {w} {d:.2} m away");
+        }
+    }
+}
+
+/// id -> row text, by table.
+fn diag_all(ed: &Editor) -> BTreeMap<&'static str, BTreeMap<i64, String>> {
+    let tables = ["wall", "opening", "comp", "slab", "room", "stair", "shaft", "grid", "roof", "col", "curtain_wall", "railing", "elec_circuit"];
+    let mut out = BTreeMap::new();
+    for t in tables {
+        let Ok(mut st) = ed.model.sql().prepare(&format!("SELECT * FROM {t} ORDER BY id")) else { continue };
+        let n = st.column_count();
+        let rows = st
+            .query_map([], |r| {
+                let text = (0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join(";");
+                Ok((r.get(0)?, text))
+            })
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        out.insert(t, rows);
+    }
+    out
+}
+
+fn diag_lost(what: &str, a: &BTreeMap<&'static str, BTreeMap<i64, String>>, b: &BTreeMap<&'static str, BTreeMap<i64, String>>) {
+    for (t, rows) in a {
+        let lost: Vec<&String> = rows.iter().filter(|(i, _)| !b[t].contains_key(i)).map(|x| x.1).collect();
+        if !lost.is_empty() {
+            let short: Vec<String> = lost.iter().take(2).map(|x| x.chars().take(220).collect()).collect();
+            eprintln!("LOST {what} {t}: {} of {} {short:?}", lost.len(), rows.len());
         }
     }
 }
