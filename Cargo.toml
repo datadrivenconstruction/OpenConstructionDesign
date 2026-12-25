@@ -28,6 +28,9 @@ keyring = { version = "3", default-features = false, features = ["windows-native
 
 # Fuzz/mutation runs: release speed with overflow and debug assertions on.
 # browser bundle (tools/web/build_bundle.sh): same code, smaller wasm; desktop builds keep `release`
+[profile.test]
+opt-level = 3
+
 [profile.web]
 inherits = "release"
 opt-level = "s"
