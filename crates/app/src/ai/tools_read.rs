@@ -1549,9 +1549,6 @@ fn schedule_rows<'a>(
         None => None,
     };
     let of_cat = |r: &Row| r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
-    if let Some(q) = &filter {
-        keys_of_category(all, of_cat, w, &q.expr)?;
-    }
     let f = filter.as_ref().map(|q| query::Filter::new(&q.expr, &env));
     let scope = super::sched_tool::scope_arg(&c.ed, a)?;
     // the matches of every level are counted on the way past
@@ -1567,6 +1564,10 @@ fn schedule_rows<'a>(
         }
     };
     let hits = matching(all, cx, wanted)?;
+    // only an empty answer is doubted: `key!=x` and `a or b` match elements that lack a key
+    if let Some(q) = filter.as_ref().filter(|_| every.get() == 0) {
+        keys_of_category(all, of_cat, w, &q.expr)?;
+    }
     Ok((hits, every.get()))
 }
 
@@ -1592,9 +1593,9 @@ fn keys_of_category(all: &[Row], of_cat: impl Fn(&Row) -> bool, word: &str, e: &
         return Ok(());
     }
     Err(format!(
-        "unknown filter column {}: no element of category {} has it, so the filter would match nothing",
-        missing.join(", "),
-        fmt::text(word)
+        "unknown filter column: no element of category {} has a value for {}, so the filter would match nothing",
+        fmt::text(word),
+        missing.join(", ")
     ))
 }
 

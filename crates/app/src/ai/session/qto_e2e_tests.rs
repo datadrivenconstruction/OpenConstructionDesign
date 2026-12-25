@@ -472,9 +472,13 @@ fn a_slab_filter_reads_the_area_and_names_a_column_slabs_lack() {
     assert_eq!(v["total"].as_i64(), Some(1), "{v}");
     let (v, _) = call(&ed, "qto_slab_vol", "schedule", json!({"cat": "slab", "filter": "volume>1"}));
     assert_eq!(v["total"].as_i64(), Some(2), "{v}");
-    let (v, _) = call(&ed, "qto_slab_sill", "schedule", json!({"cat": "slab", "filter": "sill>0"}));
-    let said = v.to_string();
-    assert!(v["total"].is_null() && said.contains("unknown filter column") && said.contains("sill"), "{v}");
+    // a column slabs lack refuses only an answer that would be empty
+    for (id, filter, total) in [("qto_slab_ne", "sill!=1", 2), ("qto_slab_or", "area>40 or sill>0", 1)] {
+        let (v, _) = call(&ed, id, "schedule", json!({"cat": "slab", "filter": filter}));
+        assert_eq!(v["total"].as_i64(), Some(total), "{filter}: {v}");
+    }
+    let o = PureRun::of_editor(&ed, "qto_slab_sill").call("schedule", &json!({"cat": "slab", "filter": "sill>0"}));
+    assert!(o.is_error && o.text.contains("unknown filter column") && o.text.contains("sill"), "{}", o.text);
 }
 
 /// Runs one write tool as the chat makes it and applies it to `ed`.
