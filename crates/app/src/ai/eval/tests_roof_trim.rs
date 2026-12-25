@@ -253,3 +253,79 @@ fn an_l_hip_opened_at_a_valley_corner_reaches_the_model_piece_by_piece() {
         assert!((z1 - z0 - 0.05 * tan).abs() < 1e-6, "piece {:?} rises {} over 5 cm, not {}", q.ring, z1 - z0, 0.05 * tan);
     }
 }
+
+/// Probe, never merged: the time of a small edit on a storey of ten gable houses whose windows
+/// stand above the eaves.
+#[test]
+fn time_of_an_edit_beside_ten_gable_houses() {
+    use ddc_geom::top::{EXACT, MODE};
+    use ddc_model::{Edit, LayerSpec, OpeningSpec, RoofKind, RoofSpec, WallSpec};
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut ed = editor();
+    let level = ed.level;
+    let layer = |material: &str, thickness| LayerSpec { material: material.into(), thickness };
+    let wall_type = ed.model.add_wall_type("W3", &[layer("Plaster", 0.02), layer("Brick", 0.3), layer("Board", 0.02)]).unwrap();
+    let slab_type = ed.model.add_slab_type("R", &[layer("Rafters", 0.2)]).unwrap();
+    let wall = |a, b, height| WallSpec { a, b, level, base_offset: 0.0, height, wall_type, offset0: None };
+    let win = |along| OpeningSpec { along, width: 0.9, sill: 0.9, height: 1.2, kind: "window".into() };
+    let mut window = 0;
+    for k in 0..10 {
+        let x = 7.0 * f64::from(k);
+        let ring = vec![(x, 0.0), (x + 6.0, 0.0), (x + 6.0, 10.0), (x, 10.0)];
+        for i in 0..4 {
+            let w = ed.model.add_wall(&wall(ring[i], ring[(i + 1) % 4], 5.0)).unwrap();
+            if i % 2 == 0 {
+                window = ed.model.add_opening(w, &win(1.8)).unwrap();
+                ed.model.add_opening(w, &win(3.3)).unwrap();
+            }
+        }
+        let kind = RoofKind::Footprint { ring, slopes: vec![None, Some(45.0), None, Some(45.0)], mansard: None };
+        ed.model.add_roof(&RoofSpec { level, slab_type, offset: 1.2, overhang: 0.3, fascia: 0.0, kind }).unwrap();
+    }
+    let far = ed.model.add_wall(&wall((0.0, 30.0), (5.0, 30.0), 3.0)).unwrap();
+    ed.reload().unwrap();
+    let tops = ed.walls.iter().filter(|w| w.top.is_some()).count();
+    let mut out = format!("walls {}, with a roof top {tops}\n", ed.walls.len());
+    let mut n = 0;
+    let mut timed = |ed: &mut Editor, what: &str, mode: u8| {
+        MODE.store(mode, Relaxed);
+        let _ = ed.scene();
+        let (mut edit, mut scene) = (vec![], vec![]);
+        EXACT.store(0, Relaxed);
+        for _ in 0..9 {
+            n += 1;
+            let t = std::time::Instant::now();
+            if what == "window" {
+                ed.model.update_opening(window, &win(1.8 + 0.001 * f64::from(n % 50))).unwrap();
+            } else {
+                let y = 30.0 + 0.01 * f64::from(n);
+                ed.model.apply_edits(&[Edit::Wall { id: far, spec: wall((0.0, y), (5.0, y), 3.0), bulge: 0.0 }]).unwrap();
+            }
+            ed.reload().unwrap();
+            edit.push(t.elapsed().as_secs_f64() * 1e3);
+            let t = std::time::Instant::now();
+            let s = ed.scene();
+            scene.push(t.elapsed().as_secs_f64() * 1e3);
+            assert!(!s.meshes.is_empty());
+        }
+        edit.sort_by(f64::total_cmp);
+        scene.sort_by(f64::total_cmp);
+        out += &format!(
+            "{what}, mode {mode}: model and reload {:.1} ms, scene {:.1} ms (from {:.1} to {:.1}), bodies cut exactly per edit {}\n",
+            edit[4],
+            scene[4],
+            scene[0],
+            scene[8],
+            EXACT.load(Relaxed) / 9
+        );
+    };
+    for _ in 0..2 {
+        for what in ["far wall", "window"] {
+            for mode in [1, 2, 0] {
+                timed(&mut ed, what, mode);
+            }
+        }
+    }
+    MODE.store(0, Relaxed);
+    panic!("measured (1 = the plain way of 2.1.1, 2 = exact, 0 = exact with memo):\n{out}");
+}

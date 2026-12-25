@@ -505,6 +505,13 @@ struct Memo {
 /// 8-byte words in one half of the memo: 16 MB.
 const HALF: usize = 1 << 21;
 
+/// Probe: 0 as shipped, 1 the plain way only, 2 without the memo.
+pub static MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub static EXACT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+fn mode() -> u8 {
+    MODE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static MEMO: LazyLock<Mutex<Memo>> = LazyLock::new(Default::default);
 
 impl Memo {
@@ -543,6 +550,10 @@ fn memo_key(mesh: &Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f64, f6
 fn cut_once(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height: f64, top: &[(f64, f64)], cuts: &[f64], eps: f64) -> bool {
     #[cfg(test)]
     if tests::NO_MEMO.get() {
+        return cut_above(mesh, top_v, a, dir, base, height, top, cuts, eps);
+    }
+    EXACT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if mode() == 2 {
         return cut_above(mesh, top_v, a, dir, base, height, top, cuts, eps);
     }
     let memo = || MEMO.lock().unwrap_or_else(|e| e.into_inner());
@@ -593,7 +604,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     let inside = |u: f64| u > lo + eps && u < hi - eps;
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| inside(u)).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= eps);
-    if needs_exact_cut(mesh, &top_v, a, dir, base, top, &cuts, (ez, eps)) {
+    if mode() != 1 && needs_exact_cut(mesh, &top_v, a, dir, base, top, &cuts, (ez, eps)) {
         if cut_once(mesh, &top_v, a, dir, base, height, top, &cuts, eps) {
             join_planes(mesh, &planes);
             return;
@@ -644,7 +655,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     // slice points inside a side face stayed at the old height: refill it from its outline
     crate::face_fill::refill_faces(mesh, &top_v, n0);
     // a side whose outline touches itself (openings with a common corner) is not filled again
-    if !above_lid && !stays_under(mesh, a, dir, base, top, (ez, eps)) {
+    if mode() != 1 && !above_lid && !stays_under(mesh, a, dir, base, top, (ez, eps)) {
         let (mut exact, lid) = whole;
         if cut_once(&mut exact, &lid, a, dir, base, height, top, &cuts, eps) {
             *mesh = exact;
