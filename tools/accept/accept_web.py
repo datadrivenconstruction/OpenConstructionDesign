@@ -1,7 +1,7 @@
 """Browser edition acceptance: py -3 accept_web.py 1.6.1-web.1 DIR_WITH_RELEASE_FILES [SHOTS_DIR]
 DIR is an unpacked bundle (manifest.json in it; the signature check is left out), or holds OpenConstructionDesign-v<version>-web.zip, its .minisig and latest-web.json. Nothing leaves localhost.
 One json line per check: results/web_<version>.jsonl. Exit 1 when a check failed."""
-import base64, hashlib, json, shutil, sys, threading, time, zipfile
+import base64, hashlib, json, math, shutil, struct, sys, threading, time, zipfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "web"))
@@ -23,6 +23,47 @@ RES = (HERE / "results" / f"web_{VER}.jsonl").open("w", encoding="utf-8")
 PUB = "RWRQEsHei00Jv06/bIbP+9IlcrI3E27xptCjoSaZ294rMpY+bhmkGiP/"  # from web-erp-release.yml
 bad = 0
 MESH_EXPORT = {"STL": (992, 608), "STEP": (992, 688), "3MF": (992, 716)}  # the Export button of the options dialog
+# name: (row of the export submenu, file name ending, first bytes)
+EXPORTS = {
+    "IFC 4.3": (0, ".ifc", b"ISO-10303-21"), "IFC 2x3": (1, ".ifc", b"ISO-10303-21"), "glTF": (2, ".glb", b"glTF"),
+    "Render scene": (3, ".glb", b"glTF"), "Render scene instanced": (4, ".glb", b"glTF"),
+    "STL": (5, ".stl", None),  # binary STL has a free 80 byte header: stl_is_the_wall() reads the body
+    "OBJ": (6, ".obj.zip", b"PK"), "STEP": (7, ".step", b"ISO-10303-21"), "3MF": (8, ".3mf", b"PK"),
+}
+ASKS_OPTIONS = ("STL", "OBJ", "STEP", "3MF")
+
+
+def glb_json(b):
+    return json.loads(b[20:20 + struct.unpack("<I", b[12:16])[0]])
+
+
+def stl_is_the_wall(b):
+    """Binary STL of the one wall, 5 x 0.2 x 3 m, written in millimetres; raises when it is not."""
+    assert not b.startswith((b"glTF", b"PK", b"ISO-10303", b"solid")), "another format"
+    n = struct.unpack("<I", b[80:84])[0]
+    assert n >= 12 and len(b) == 84 + 50 * n, f"size does not fit {n} triangles"
+    v = [struct.unpack_from("<3f", b, 84 + 50 * t + 12 + 12 * k) for t in range(n) for k in range(3)]
+    assert all(math.isfinite(c) for p in v for c in p), "vertex not finite"
+    size = sorted(max(p[i] for p in v) - min(p[i] for p in v) for i in range(3))
+    assert abs(size[0] - 200) < 1 and abs(size[1] - 3000) < 1 and abs(size[2] - 5000) < 50, f"size {size}"
+    return f"{n} triangles, {[round(x) for x in size]} mm"
+
+
+def is_that_export(name, b):
+    """What tells the three glTF exports and the STL apart from one another; raises on a wrong file."""
+    if name == "STL":
+        return stl_is_the_wall(b)
+    if name in ("glTF", "Render scene", "Render scene instanced"):
+        j = glb_json(b)
+        view = bool(j.get("cameras")) and any(x.get("name") == "View" for x in j["nodes"])
+        assert view == (name != "glTF"), f"camera of the view: {view}"
+        need = j.get("extensionsRequired", [])
+        assert not need, f"requires {need}"  # one wall: nothing to instance
+        return "with the view camera" if view else "no camera"
+    if name.startswith("IFC"):
+        schema = b[:2000].split(b"FILE_SCHEMA", 1)[1][:30]
+        assert (b"IFC4X3" if name == "IFC 4.3" else b"IFC2X3") in schema, f"schema {schema}"
+    return ""
 
 
 def rec(check, ok, evidence):
@@ -156,43 +197,74 @@ with sync_playwright() as p:
         f.unlink()
     load(); draw(); time.sleep(3)
     downloads.clear()
-    START = {"IFC 4.3": b"ISO-10303-21", "IFC 2x3": b"ISO-10303-21", "glTF": b"glTF", "STL": b"", "OBJ": b"PK", "STEP": b"ISO-10303-21", "3MF": b"PK"}
-
     def got(a, name):
         out = []
         for d in downloads[a:]:
             f = WORK / d.suggested_filename
             d.save_as(str(f)); b = f.read_bytes()
+            _, ending, magic = EXPORTS[name]
             try:
+                assert d.suggested_filename.endswith(ending), f"file name is not {ending}"
+                assert magic is None or b.startswith(magic), f"starts with {b[:12]!r}"
                 say = opens(f)
+                say = "; ".join(x for x in (say, is_that_export(name, b)) if x)
+                ok = len(b) > 100
             except Exception as e:
-                say = "DOES NOT OPEN " + repr(e)[:150]
-            out.append((d.suggested_filename, len(b), len(b) > 100 and b.startswith(START[name]) and not say.startswith("DOES NOT"), say))
+                say, ok = "WRONG FILE " + repr(e)[:150], False
+            out.append((d.suggested_filename, len(b), ok, say))
         return out
 
-    tried = {}
-    # file menu "Save as / Export" submenu, in the order shown; the mesh formats ask for options first
-    # a click can fall into a long frame of the software renderer and be lost: one retry, named in the evidence
-    for i, name in enumerate(START):
+    def export(name):
         a = len(downloads)
+        row = 190 + 28 * EXPORTS[name][0]
         for attempt in (1, 2):
             click(246, 20); click(290, 190)
-            if i == 0 and attempt == 1:
+            if name == "IFC 4.3" and attempt == 1:
                 shot("08_export_menu")
-            click(600, 190 + 28 * (i + 2 * (i >= 3)))
+            click(600, row)
             time.sleep(2)
             shot(f"09_{name.replace(' ', '')}" + ("_retry" if attempt == 2 else ""))
-            if i >= 3 and len(downloads) == a:
+            if name in ASKS_OPTIONS and len(downloads) == a:
                 click(*MESH_EXPORT.get(name, MESH_EXPORT["STL"])); time.sleep(3)
                 shot(f"09_{name}_pressed" + ("_retry" if attempt == 2 else ""))
             key("Escape", .4); key("Escape", .4)
             if len(downloads) > a:
                 break
-        tried[name] = got(a, name)
+        out = got(a, name)
         if attempt == 2:
-            tried[name] = [(f + " (second try)", n, ok, say) for f, n, ok, say in tried[name]]
-    for name, v in tried.items():
-        rec(f"export {name} gives a file", len(v) == 1 and v[0][2], v or "no file")
+            out = [(f + " (second try)", n, ok, say) for f, n, ok, say in out]
+        rec(f"export {name} gives a file", len(out) == 1 and out[0][2], out or "no file")
+
+    # file menu "Save as / Export" submenu; the mesh formats ask for options first
+    # a click can fall into a long frame of the software renderer and be lost: one retry, named in the evidence
+    for name in EXPORTS:
+        export(name)
+    # the status bar promises "two letters run a command": W, A with no tool on arms a straight wall tool
+    # (it also gives the second wall that instancing needs)
+    key("Escape", .4); key("Escape", .4)
+    click(570, 650); g.mouse.move(800, 650); click(970, 650)
+    idle = walls()
+    key("Escape", .4); g.keyboard.type("wa", delay=200); time.sleep(1)
+    click(570, 650); g.mouse.move(800, 650); click(970, 650)
+    key("Escape", .4); key("Escape", .4)
+    two = walls()
+    lengths = [abs(line(i)[2] - line(i)[0]) for i in (1, 2)] if two == 2 else []
+    shot("13_second_wall")
+    rec("typed WA arms the straight wall tool", idle == 1 and two == 2 and all(abs(x - 5) < .05 for x in lengths),
+        f"walls before typing {idle}, after {two}, lengths {lengths}")
+    a = len(downloads)
+    click(246, 20); click(290, 190); click(600, 190 + 28 * EXPORTS["Render scene instanced"][0]); time.sleep(3)
+    key("Escape", .4); key("Escape", .4)
+    said = "no file"
+    if len(downloads) == a + 1:
+        f = WORK / "instanced_two.glb"
+        downloads[a].save_as(str(f))
+        try:
+            opens(f)
+            said = glb_json(f.read_bytes()).get("extensionsRequired", [])
+        except Exception as e:
+            said = "WRONG FILE " + repr(e)[:150]
+    rec("instanced render scene of two walls requires GPU instancing", said == ["EXT_mesh_gpu_instancing"], said)
     # what the browser cannot make must be grey or say why: looked at in the pictures
     click(246, 20); click(290, 190); g.mouse.move(600, 190 + 28 * 9); time.sleep(1.5); shot("11_pdf_row")
     key("Escape", .4); key("Escape", .4)
