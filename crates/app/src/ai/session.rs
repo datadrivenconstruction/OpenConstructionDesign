@@ -283,6 +283,7 @@ pub enum FromWorker {
     /// One model step of the turn, for the step feed and the journal export.
     Step(ddc_ai::StepRecord),
     Audit(AuditEntry),
+    /// With `NeedSync`, that one goes first: who sends again on reading the error gets a new copy.
     Failed(AiError),
     Idle,
     /// The worker started a turn by itself (`replan::auto_text`): busy until its `Idle`.
@@ -1228,8 +1229,8 @@ impl Core {
                     .and_then(|_| self.ed.reload().map_err(AiError::from));
                 if let Err(u) = undone {
                     self.broken = true;
-                    self.send(FromWorker::Failed(u));
                     self.send(FromWorker::NeedSync);
+                    self.send(FromWorker::Failed(u));
                 }
                 self.plan.slots = slots;
                 self.plan.slot_owner.retain(|_, owner| *owner != id);
@@ -1351,8 +1352,8 @@ impl Core {
             };
             if let Err(e) = back {
                 self.broken = true;
-                self.send(FromWorker::Failed(e));
                 self.send(FromWorker::NeedSync);
+                self.send(FromWorker::Failed(e));
             }
         });
     }
@@ -1798,8 +1799,8 @@ impl Core {
                 self.publish_shown();
             }
             Err(e) => {
-                self.send(FromWorker::Failed(e));
                 self.send(FromWorker::NeedSync);
+                self.send(FromWorker::Failed(e));
                 self.publish_shown();
             }
         }
@@ -1827,8 +1828,8 @@ impl Core {
             Ok(()) => self.live_head = head,
             // the head stays behind: what needs the applied model waits for the fresh copy
             Err(e) => {
-                self.send(FromWorker::Failed(e.into()));
                 self.send(FromWorker::NeedSync);
+                self.send(FromWorker::Failed(e.into()));
             }
         }
         drop(promote);
@@ -2649,8 +2650,8 @@ impl Core {
         });
         self.broken = res.is_err();
         if let Err(e) = res {
-            self.send(FromWorker::Failed(e));
             self.send(FromWorker::NeedSync);
+            self.send(FromWorker::Failed(e));
         }
         self.publish();
     }

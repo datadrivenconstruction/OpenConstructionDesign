@@ -263,7 +263,9 @@ fn a_copy_that_missed_the_applys_records_does_not_answer_for_the_applied_model()
     let v: J = serde_json::from_str(&out.text).unwrap();
     assert!(out.is_error, "answered from a copy without the applied wall: {v}");
     assert_eq!((&v["reason"], &v["code"]), (&json!("model_changed"), &json!("busy")), "{v}");
-    r.until("the failure was not reported", |s| s.force_sync.then_some(()));
+    let failed = |e: &UiEvent| matches!(e, UiEvent::Failed(_));
+    r.until("the failure was not reported", |s| s.events.iter().any(failed).then_some(()));
+    assert!(r.s.force_sync, "whoever sees the error gets a new copy with the next message");
     assert_eq!(r.failures(), 1);
 
     drop(reader);
