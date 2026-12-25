@@ -699,9 +699,11 @@ fn settle_levels(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync
         }
     }
     pick.settle(cx, out)?;
-    for rel in untouched {
-        if let Some(r) = sy.prev.recs.get_mut(&rel) {
-            r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
+    for recs in [&mut sy.prev.recs, &mut sy.recs] {
+        for rel in &untouched {
+            if let Some(r) = recs.get_mut(rel) {
+                r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
+            }
         }
     }
     Ok(())
@@ -2820,7 +2822,6 @@ pub fn compile(
         };
         lows.push(low);
     }
-    settle_levels(cx, out, &mut sy, &mut pick)?;
     sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
     let mut own = std::mem::take(&mut pick.own);
     let used: Vec<i64> = pick.claimed.iter().copied().collect();
@@ -2849,6 +2850,8 @@ pub fn compile(
     let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
     devices::follow(&cx.ed.model, &mut sy, p, &keys)?;
     delete_gone(cx, out, &mut sy, &asked)?;
+    // a level comes down only once the storeys that go no longer reach up to it
+    settle_levels(cx, out, &mut sy, &mut pick)?;
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
     // flat roof: the deck sits on the walls, the exterior walls rise past it as a parapet
