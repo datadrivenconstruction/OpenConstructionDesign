@@ -2719,7 +2719,12 @@ mod tests {
                 let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
                 // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
                 let typed = if latin { ch.to_lowercase().to_string() } else { "\u{444}".to_string() };
-                frame(&mut a, &ctx, 0.1 * (n + 1) as f64, vec![letter(key), egui::Event::Text(typed)]);
+                // released, or egui reports the second M of "MM" as a repeat
+                let mut up = letter(key);
+                if let egui::Event::Key { pressed, .. } = &mut up {
+                    *pressed = false;
+                }
+                frame(&mut a, &ctx, 0.1 * (n + 1) as f64, vec![letter(key), egui::Event::Text(typed), up]);
             }
             let left = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
             frame(&mut a, &ctx, 0.4, vec![]);
