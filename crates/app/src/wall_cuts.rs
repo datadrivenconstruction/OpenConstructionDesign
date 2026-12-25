@@ -360,6 +360,7 @@ impl WallCuts {
         height: f64,
         tol: Tol,
     ) -> WallCut {
+        let sp = ddc_model::perf::span("cut.join");
         let joined = join_with(strips, prefs, tol).ok();
         let mut uncut = vec![];
         let fps: Vec<Vec<Vec<Profile>>> = strips
@@ -379,6 +380,8 @@ impl WallCuts {
             .as_ref()
             .map(|j| j.fillers.iter().map(|f| Filler { ring: f.clone(), zb: 0.0, zt: height }).collect())
             .unwrap_or_default();
+        drop(sp);
+        let _sp = ddc_model::perf::span("cut.bodies");
         let (walls, filled, mut skipped) =
             cut_walls_by(strips, &fps, ops, slabs, &fillers, tol, |wall, ring, zb, zt, cutters| {
                 self.piece(wall, ring, (zb, zt), cutters, tol)
