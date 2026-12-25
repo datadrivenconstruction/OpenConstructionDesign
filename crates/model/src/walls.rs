@@ -1449,16 +1449,14 @@ pub(crate) fn join_walls(
     let ddc_geom::join_tolerant::TolerantArcs { walls, left_out } =
         ddc_geom::join_tolerant::arc_walls_tolerant(strips, bulges, prefs, tol)?;
     let mut pairs = left_out.pairs;
-    let mut undrawn = vec![];
+    // degenerate even alone: no footprint (not «butt ends used»)
+    let undrawn: Vec<usize> = (0..walls.rings.len()).filter(|&i| walls.rings[i].is_empty()).collect();
     for (i, e) in left_out.walls {
         // one bad wall (imported data) must not hide the level; broken input is still refused
         if bad_strip(&e).is_none() {
             return Err(e);
         }
-        // degenerate even alone: no footprint (not «butt ends used»)
-        if walls.rings[i].is_empty() {
-            undrawn.push(i);
-        } else {
+        if !walls.rings[i].is_empty() {
             pairs.push((i, i));
         }
     }

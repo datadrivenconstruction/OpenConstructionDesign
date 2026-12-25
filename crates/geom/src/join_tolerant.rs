@@ -17,7 +17,8 @@ use crate::wall_edit::{EndPrefs, JoinKind};
 /// What a tolerant join left out.
 #[derive(Debug, Default)]
 pub struct LeftOut {
-    /// Walls whose common joint is not built: the second one has a square end there.
+    /// Walls whose common joint is not built: the second one has a square end there, or both ends
+    /// square where the two still do not fit.
     pub pairs: Vec<(usize, usize)>,
     /// Walls that cannot stand in the join at all, with the reason: solved alone, square ends.
     pub walls: Vec<(usize, JoinError)>,
@@ -97,6 +98,14 @@ fn relax<T>(
                     let kind = slot.map_or(JoinKind::Miter, |p| p.kind);
                     *slot = Some(EndPrefs { kind, allowed: false });
                 }
+            } else if let Some(&(_, second)) = left
+                .pairs
+                .iter()
+                .find(|p| (p.0 == b || p.1 == b) && kept.contains(&p.1) && !out.contains(&p.1))
+            {
+                // the same two walls again, in each other's way beside the open end
+                changed.push(strip_box(&strips[second], tol));
+                out.push(second);
             } else {
                 left.walls.push((b, remap(err, &kept)));
                 out.push(b);
@@ -104,6 +113,11 @@ fn relax<T>(
         }
         kept.retain(|i| !out.contains(i));
     }
+}
+
+/// Walls of `0..n` that are not in the ascending `kept`.
+fn alone(n: usize, kept: &[usize]) -> impl Iterator<Item = usize> + '_ {
+    (0..n).filter(|i| kept.binary_search(i).is_err())
 }
 
 fn meet(a: &Bbox, b: &Bbox) -> bool {
@@ -124,7 +138,7 @@ pub fn join_tolerant(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<
         }
         if bad.is_empty() { Ok((j, fps)) } else { Err(Faults(bad)) }
     })?;
-    if left_out.walls.is_empty() {
+    if kept.len() == strips.len() {
         return Ok(Tolerant { joined, footprints: fps, left_out });
     }
     let mut pieces: Vec<_> = strips.iter().map(plain_pieces).collect();
@@ -133,7 +147,7 @@ pub fn join_tolerant(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<
         pieces[i] = p;
         footprints[i] = f;
     }
-    for &(i, _) in &left_out.walls {
+    for i in alone(strips.len(), &kept) {
         footprints[i] = layer_footprints(&strips[i], &pieces[i], i, tol).unwrap_or_default();
     }
     let filler_owners = joined.filler_owners.iter().map(|&(w, l)| (kept[w], l)).collect();
@@ -156,14 +170,14 @@ pub fn arc_walls_tolerant(
         let bs: Vec<f64> = kept.iter().map(|&i| bulge(i)).collect();
         arc_walls_all(ss, &bs, ps, tol)
     })?;
-    if left_out.walls.is_empty() {
+    if kept.len() == strips.len() {
         return Ok(TolerantArcs { walls: joined, left_out });
     }
     let mut rings = vec![vec![]; strips.len()];
     for (&i, r) in kept.iter().zip(joined.rings) {
         rings[i] = r;
     }
-    for &(i, _) in &left_out.walls {
+    for i in alone(strips.len(), &kept) {
         if let Ok(mut alone) = arc_walls(&strips[i..=i], &[bulge(i)], tol) {
             rings[i] = alone.rings.remove(0);
         }
@@ -253,6 +267,20 @@ mod tests {
         assert_eq!(t.left_out.pairs, vec![(0, 1)]);
         assert_eq!(t.joined.pieces[1][0][0][0], None);
         assert!(t.joined.pieces[2][0][0][0].is_some());
+    }
+
+    /// Two walls in a sharp wedge lie in each other along their whole length: opening the common end
+    /// is not enough, the second one stands alone, and it is still one pair.
+    #[test]
+    fn a_wedge_of_two_walls_is_one_pair() {
+        let tol = Tol::default();
+        let left = |a, b| Strip { offset0: 0.0, ..wall(a, b, 0.2) };
+        let strips = [left(v2(0., 0.), v2(1., 0.)), left(v2(1., 0.), v2(0., 0.1))];
+        let t = join_tolerant(&strips, &[], tol).unwrap();
+        assert_eq!(t.left_out.pairs, vec![(0, 1)]);
+        assert!(t.left_out.walls.is_empty(), "{:?}", t.left_out);
+        assert!(area(&t, 0) > 0.0 && area(&t, 1) > 0.0);
+        same_as_arcs(&strips, &t);
     }
 
     /// Far faults are independent: as many as there are, each is settled on its own.
