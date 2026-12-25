@@ -906,6 +906,10 @@ pub fn mesh_boolean_after(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol, a_checked: b
     // loops they hold boundary + 2 * holes - 2 triangles, so repeated cuts stay linear
     let all = vec![true; out.positions.len()];
     crate::face_fill::refill_flat_faces(&mut out, &all, 0);
+    #[cfg(test)]
+    if crate::top::MODE.get() == 2 {
+        crate::face_fill::turn_flat_faces(&mut out);
+    }
     flip_caps(&mut out, tol.length);
     if !out.is_watertight() {
         return Err(MeshBoolError::OpenResult);

@@ -162,6 +162,21 @@ fn turn_flat(pos: &[V3], tris: &mut [[u32; 3]]) {
     }
 }
 
+/// [`turn_flat`] in every face of a mesh.
+pub(crate) fn turn_flat_faces(mesh: &mut Mesh) {
+    let mut by_face = BTreeMap::<u32, Vec<usize>>::new();
+    for (i, &f) in mesh.face_of.iter().enumerate() {
+        by_face.entry(f).or_default().push(i);
+    }
+    for at in by_face.values() {
+        let mut ts: Vec<[u32; 3]> = at.iter().map(|&i| mesh.triangles[i]).collect();
+        turn_flat(&mesh.positions, &mut ts);
+        for (&i, t) in at.iter().zip(ts) {
+            mesh.triangles[i] = t;
+        }
+    }
+}
+
 /// Boundary loops of a triangle set: directed edges without a matching reverse edge, chained.
 /// None for a non-manifold boundary (a vertex with two outgoing boundary edges).
 fn boundary_loops(tris: &[[u32; 3]]) -> Option<Vec<Vec<u32>>> {

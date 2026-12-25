@@ -153,6 +153,16 @@ pub fn area_under(top: &[(f64, f64)], u0: f64, u1: f64, z0: f64, z1: f64) -> f64
     total
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static MODE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static WHY: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) };
+}
+#[cfg(test)]
+fn why(s: String) {
+    WHY.with(|w| w.borrow_mut().push(s));
+}
+
 fn u_of(p: V3, a: V2, dir: V2) -> f64 {
     (v2(p.x, p.y) - a).dot(dir)
 }
@@ -478,11 +488,30 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
         let f = if upright { step } else { lid };
         space.face_of.extend([f, f]);
     }
-    let Ok(cut) = crate::csg2::mesh_boolean(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default()) else { return false };
+    #[cfg(test)]
+    if MODE.get() == 3 || MODE.get() == 4 {
+        crate::face_fill::turn_flat_faces(&mut local);
+    }
+    let cut = crate::csg2::mesh_boolean(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default());
+    #[cfg(test)]
+    {
+        let h = |t: &[u32; 3]| {
+            let p = t.map(|i| local.positions[i as usize]);
+            let l = (0..3).map(|k| (p[(k + 1) % 3] - p[k]).len()).fold(0.0, f64::max);
+            (p[1] - p[0]).cross(p[2] - p[0]).len() / l.max(1e-300)
+        };
+        let flat: Vec<String> = local.triangles.iter().filter(|t| h(t) <= 1e-6).map(|t| format!("{:.1e} {:?}", h(t), t.map(|i| local.positions[i as usize]).map(|p| (p.x, p.y, p.z)))).collect();
+        why(format!("{:?} flat {} of {}: {}", cut.as_ref().err(), flat.len(), local.triangles.len(), flat.iter().take(3).cloned().collect::<Vec<_>>().join(" ; ")));
+    }
+    let Ok(cut) = cut else { return false };
     if cut.mesh.triangles.is_empty() {
         return false;
     }
     *mesh = cut.mesh;
+    #[cfg(test)]
+    if MODE.get() == 1 || MODE.get() == 4 {
+        crate::face_fill::turn_flat_faces(mesh);
+    }
     for p in &mut mesh.positions {
         *p = own.get(&bits(*p)).copied().unwrap_or_else(|| {
             let q = a + dir * p.x + n * p.y;
@@ -525,6 +554,8 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| inside(u)).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= eps);
     if needs_exact_cut(mesh, &top_v, a, dir, base, top, &cuts, (ez, eps)) {
+        #[cfg(test)]
+        why("needed".into());
         if cut_above(mesh, &top_v, a, dir, base, height, top, &cuts, eps) {
             join_planes(mesh, &planes);
             return;
@@ -577,6 +608,8 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     // a side whose outline touches itself (openings with a common corner) is not filled again
     if !above_lid && !stays_under(mesh, a, dir, base, top, (ez, eps)) {
         let (mut exact, lid) = whole;
+        #[cfg(test)]
+        why("not under".into());
         if cut_above(&mut exact, &lid, a, dir, base, height, top, &cuts, eps) {
             *mesh = exact;
         } else {
@@ -1038,12 +1071,31 @@ mod tests {
             };
             bodies.push(Body { t: [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)], height: [2.7, 3.0, 6.0, 9.0][pick(4)], top, base, ops, miter, turned: pick(2) == 1 });
         }
-        let bad: Vec<String> = std::thread::scope(|s| {
-            let parts: Vec<_> = bodies.chunks(bodies.len().div_ceil(4)).map(|part| s.spawn(move || part.iter().filter_map(Body::fault).collect::<Vec<_>>())).collect();
-            parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
-        });
-        let some: Vec<&str> = bad.iter().step_by((bad.len() / 25).max(1)).map(String::as_str).collect();
-        assert!(bad.is_empty(), "{} of {} bodies:\n{}", bad.len(), bodies.len(), some.join("\n"));
+        for mode in [1, 2, 3, 4, 0] {
+            let bad: Vec<String> = std::thread::scope(|s| {
+                let parts: Vec<_> = bodies
+                    .chunks(bodies.len().div_ceil(4))
+                    .map(|part| {
+                        s.spawn(move || {
+                            MODE.set(mode);
+                            part.iter()
+                                .filter_map(|b| {
+                                    WHY.with(|w| w.borrow_mut().clear());
+                                    let f = b.fault()?;
+                                    Some(format!("{f}\n      {}", WHY.with(|w| w.borrow().join("\n      "))))
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                    })
+                    .collect();
+                parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
+            });
+            println!("DIAG mode {mode}: {} of {} bad", bad.len(), bodies.len());
+            for b in bad.iter().take(14) {
+                println!("DIAG {b}");
+            }
+        }
+        panic!("DIAG done");
     }
 
     /// An arc wall between two straight ones, with and without a window, under a kinked sloped top.
