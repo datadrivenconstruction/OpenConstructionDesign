@@ -581,6 +581,9 @@ fn side_by_side(m: &Member, o: &Member) -> bool {
     s.max(t).min(lv) - s.min(t).max(0.0) > m.depth.max(o.depth)
 }
 
+/// Room a cut-back end may leave to the face, for an end plate and its bolts, m.
+const END_GAP_MAX: f64 = 0.05;
+
 /// Whether the end `end` of an axis coming from `from` is cut back to the face of the straight
 /// member `o` of mesh `body`: its line runs on to the node, and the end is not inside the body.
 fn cut_back(end: [f64; 3], from: [f64; 3], o: &Member, body: &Mesh) -> bool {
@@ -599,7 +602,7 @@ fn cut_back(end: [f64; 3], from: [f64; 3], o: &Member, body: &Mesh) -> bool {
         return false;
     }
     let face = body.positions.iter().map(|&q| (q - foot).dot(out) / out.len()).fold(0.0, f64::max);
-    out.len() >= face - AXIS_TOL
+    out.len() >= face - AXIS_TOL && out.len() <= face + END_GAP_MAX
 }
 
 fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
@@ -640,11 +643,12 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                     break;
                 }
                 // any body can be what an end rests on, only a frame member can be missed
+                // asked of every member in reach, so the answer does not hang on their order
+                if o.bearing && d <= reach(o) && cut(m, o)[side] {
+                    touching = true;
+                    break;
+                }
                 if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
-                    if cut(m, o)[side] {
-                        touching = true;
-                        break;
-                    }
                     // the other one ends at this one's face, or only runs beside it
                     if side_by_side(m, o) || cut(o, m).contains(&true) {
                         continue;

@@ -10,9 +10,8 @@ use ddc_geom::gsolid::{Form, Frame, Path3, Section};
 use ddc_geom::{v3, V2, V3};
 
 use super::realism::{
-    min_bend_radius,
-    near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair, AXIS_TOL,
-    MIN_WALL,
+    min_bend_radius, near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair,
+    AXIS_TOL, MIN_WALL,
 };
 use std::collections::HashMap;
 
@@ -26,6 +25,8 @@ const MAX_ARC_PTS: usize = 2000;
 /// A joint turning the axis by more than this is a sharp bend, rad.
 const KINK: f64 = 0.5 * std::f64::consts::PI / 180.0;
 /// An extrusion shorter than this many section depths is a block, not a member.
+/// Largest outside radius of a turned or cast body, m: beyond it a full ring is a rolled one.
+const TURNED_RADIUS_MAX: f64 = 0.5;
 const MEMBER_ASPECT: f64 = 3.0;
 /// A frame member spans between nodes. Anything shorter or thinner than this is a piece of a
 /// fitting or a machine (pin, weld bead, washer, cage bar), with no node to meet and no mill.
@@ -310,8 +311,14 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         Form::Revolve { profile, axis_o, axis_d, start, end } => {
             info = section_info(profile);
             if let Some(si) = info {
-                // a full turn tighter than a bar can be bent even hot is a turned or cast body
-                let turned = |r: f64, closed: bool| closed && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot);
+                // a full turn of machine size, tighter than a bar bends even hot, is a turned or cast
+                // body; one the author calls bent is judged as bent
+                let turned = |r: f64, closed: bool| {
+                    closed
+                        && t.bend.is_none()
+                        && r + 0.5 * si.depth <= TURNED_RADIUS_MAX
+                        && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot)
+                };
                 let ring = revolve_axis(&si, *axis_o, *axis_d, *start, *end);
                 if let Some((axis, r, closed)) = ring.filter(|x| !turned(x.1, x.2)) {
                     let w = axis.iter().map(|p| world(frame, z0, *p)).collect();

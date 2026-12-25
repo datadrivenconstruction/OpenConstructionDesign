@@ -674,6 +674,16 @@ fn a_full_turn_too_tight_to_bend_is_a_turned_part() {
     assert_eq!(turned(&cover, full), 0, "a turned cover");
     assert_eq!(turned(&casing, full), 0, "a casing");
     assert_eq!(turned(&casing, full / 2.0), 1, "a half of it is a bent piece");
+    // a ring the author calls bent keeps its radius, and a large rolled ring its finding
+    let ring = |mat: &str, profile: Section, radius: f64, key: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let form = Form::Revolve { profile, axis_o: v2(-radius, 0.0), axis_d: v2(0.0, 1.0), start: 0.0, end: full };
+        m.add_solid(&solid(l, mat, form)).unwrap();
+        left_over(&m, &[key]).len()
+    };
+    assert_eq!(ring("S355;bent=hot", i_section(), 0.3, K_RADIUS), 1, "bent too tight");
+    assert_eq!(ring("S355", i_section(), 1.9, K_BENT), 1, "an I ring 3.8 m across");
 }
 
 #[test]
@@ -691,6 +701,14 @@ fn a_beam_cut_back_to_a_column_face_has_met_its_node() {
     assert_eq!(beam_from(0.265, 0.0), 0, "room for an end plate");
     assert_eq!(beam_from(0.265, 0.02), 1, "its line passes the column axis");
     assert_eq!(beam_from(0.02, 0.0), 1, "drawn short inside the column");
+    // along the column's 0.3 side the face is at 0.15: 140 mm of air is no end plate
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_solid(&solid(l, "S355", Form::Extrusion { profile: rect(0.5, 0.3), start: 0.0, end: 4.0 })).unwrap();
+    let mut b = solid(l, "S355", Form::Extrusion { profile: rect(0.16, 0.16), start: 0.0, end: 3.0 });
+    b.frame = Frame { o: v3(0.0, 0.29, 3.0), x: v3(-1.0, 0.0, 0.0), y: v3(0.0, 0.0, 1.0), z: v3(0.0, 1.0, 0.0) };
+    m.add_solid(&b).unwrap();
+    assert_eq!(left_over(&m, &[K_AXIS]).len(), 1, "short of the face");
 }
 
 #[test]
