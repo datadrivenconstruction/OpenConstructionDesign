@@ -99,7 +99,7 @@ fn why(ctl: &Progress, e: ImportError) -> ImportError {
 /// its own text.
 fn stream_options(size: u64) -> StreamOptions {
     let full = StreamOptions::default();
-    let pages = (size / (8 * full.page as u64)).clamp(8, full.pages as u64) as usize;
+    let pages = (size / (4 * full.page as u64)).clamp(8, full.pages as u64) as usize;
     let leaves = (size / 16).clamp(2 << 20, full.leaves as u64) as usize;
     StreamOptions { pages, leaves, tolerant: true, ..full }
 }
@@ -348,7 +348,7 @@ mod tests {
         };
         assert_eq!(of(1), (8, 2));
         assert_eq!(of(29), (8, 2));
-        assert_eq!(of(128), (16, 8));
+        assert_eq!(of(128), (32, 8));
         assert_eq!(of(4096), (64, 16));
     }
 
