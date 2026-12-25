@@ -209,6 +209,40 @@ pub fn mesh_distance(a: &Mesh, b: &Mesh) -> Option<Closest> {
     Some(best)
 }
 
+/// `mesh_distance` for a caller that only cares below `limit`: the answer is never above it, and
+/// only the triangles near the other mesh are compared, so fine meshes are still measured.
+pub fn mesh_gap_below(a: &Mesh, b: &Mesh, limit: f64) -> Option<f64> {
+    let (mut ta, mut tb) = (tris(a), tris(b));
+    if ta.is_empty() || tb.is_empty() {
+        return None;
+    }
+    let around = |t: &[[V3; 3]]| {
+        t.iter().map(bounds).reduce(|a, b| {
+            (std::array::from_fn(|k| a.0[k].min(b.0[k])), std::array::from_fn(|k| a.1[k].max(b.1[k])))
+        })
+    };
+    let (ba, bb) = (around(&ta)?, around(&tb)?);
+    ta.retain(|t| box_gap(&bounds(t), &bb) < limit);
+    tb.retain(|t| box_gap(&bounds(t), &ba) < limit);
+    if (ta.len() as u64) * (tb.len() as u64) > MAX_PAIRS {
+        return None;
+    }
+    let boxes: Vec<_> = tb.iter().map(bounds).collect();
+    let mut best = limit;
+    for x in &ta {
+        let bx = bounds(x);
+        for (y, by) in tb.iter().zip(&boxes) {
+            if box_gap(&bx, by) < best {
+                best = best.min(tri_pair(x, y).dist);
+                if best == 0.0 {
+                    return Some(best);
+                }
+            }
+        }
+    }
+    Some(best)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,6 +282,13 @@ mod tests {
     fn empty_mesh_has_no_distance() {
         let e = Mesh { positions: vec![], triangles: vec![], face_of: vec![] };
         assert!(mesh_distance(&e, &slab(0.0, 1.0)).is_none());
+    }
+
+    #[test]
+    fn the_gap_below_a_limit_is_the_distance_cut_off_there() {
+        let at = |z: f64| mesh_gap_below(&slab(0.0, 1.0), &slab(z, z + 1.0), 0.001).unwrap();
+        assert!((at(1.0005) - 0.0005).abs() < 1e-12);
+        assert_eq!((at(1.25), at(1.0), at(0.5)), (0.001, 0.0, 0.0));
     }
 
     #[test]

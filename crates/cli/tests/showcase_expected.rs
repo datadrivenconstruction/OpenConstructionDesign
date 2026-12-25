@@ -135,6 +135,9 @@ fn showcase_scripts_leave_only_the_listed_findings() {
             before = Some(file.clone());
         }
         let file = file.as_str();
+        let old = std::time::Instant::now();
+        Command::new(env!("CARGO_BIN_EXE_ddc")).args(["check", file, "--json", "--quiet"]).env("DDC_OLD_GAPS", "1").output().unwrap();
+        _ = writeln!(std::io::stderr(), "COUNT {script} {param}: old rule checked in {:.1?}", old.elapsed());
         let started = std::time::Instant::now();
         let (out, _) = ddc(&["check", file, "--json", "--quiet"]);
         _ = writeln!(std::io::stderr(), "COUNT {script} {param}: checked in {:.1?}", started.elapsed());
