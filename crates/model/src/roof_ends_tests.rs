@@ -596,3 +596,87 @@ fn a_top_set_by_hand_keeps_its_place_when_a_joined_wall_moves() {
     assert!((ddc_geom::top::height_at(&top, 3.0) - 5.0).abs() < 1e-6, "{top:?}");
     assert!((ddc_geom::top::height_at(&top, 0.0) - 3.5).abs() < 1e-6, "{top:?}");
 }
+
+const HOUSE: [P; 4] = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+
+fn flat_roof(h: &mut House, ring: &[P], overhang: f64) -> i64 {
+    h.roof(ring, &[0, 1, 2, 3], 30.0, overhang)
+}
+
+#[test]
+fn parapets_keep_their_top_when_a_flat_roof_is_drawn_to_their_axis() {
+    for roof_first in [false, true] {
+        let mut h = house(0.38, 0.2);
+        if roof_first {
+            flat_roof(&mut h, &HOUSE, 0.0);
+        }
+        let walls = h.ring(&HOUSE, 4.0);
+        let inner = h.wall((5.0, 0.0), (5.0, 8.0), 4.0);
+        if !roof_first {
+            flat_roof(&mut h, &HOUSE, 0.0);
+        }
+        assert!(walls.iter().all(|&w| h.top(w).is_none()), "roof first {roof_first}: {:?}", h.rows());
+        assert!(h.top(inner).is_some(), "a wall inside ends at the roof, roof first {roof_first}");
+    }
+    // a roof that runs on over the walls covers them, and a lower wall still reaches the roof
+    for (height, overhang) in [(4.0, 0.6), (2.7, 0.0)] {
+        let mut h = house(0.38, 0.2);
+        let walls = h.ring(&HOUSE, height);
+        flat_roof(&mut h, &HOUSE, overhang);
+        assert!(walls.iter().all(|&w| h.top(w).is_some()), "{height} {overhang}: {:?}", h.rows());
+    }
+}
+
+/// What the rule must not touch: high walls around the usual roofs still end at them, with a low
+/// garden wall at a corner and with a wing under its own roof.
+#[test]
+fn high_walls_of_a_house_still_end_at_its_roof() {
+    let l_shape = [(0.0, 0.0), (12.0, 0.0), (12.0, 6.0), (6.0, 6.0), (6.0, 12.0), (0.0, 12.0)];
+    for (ring, open) in [(&HOUSE[..], &[1, 3][..]), (&HOUSE, &[]), (&HOUSE, &[1, 2, 3]), (&l_shape, &[]), (&l_shape, &[1, 4])] {
+        for overhang in [0.0, 0.6] {
+            let mut h = house(0.38, 0.2);
+            let walls = h.ring(ring, 9.0);
+            h.wall((0.0, 0.0), (0.0, -5.0), 1.0);
+            h.roof(ring, open, 35.0, overhang);
+            assert!(walls.iter().all(|&w| h.top(w).is_some()), "{} {open:?} {overhang}: {:?}", ring.len(), h.rows());
+        }
+    }
+    let mut h = house(0.38, 0.2);
+    let mut walls = h.ring(&HOUSE, 9.0);
+    let wing = [(10.0, 2.0), (16.0, 2.0), (16.0, 6.0), (10.0, 6.0)];
+    walls.extend(h.ring(&wing, 9.0));
+    h.roof(&HOUSE, &[], 35.0, 0.6);
+    let low = RoofSpec { offset: 2.5, ..h.spec(&wing, &[], 35.0, 0.6) };
+    h.m.add_roof(&low).unwrap();
+    assert!(walls.iter().all(|&w| h.top(w).is_some()), "{:?}", h.rows());
+}
+
+/// A file of an older version holds the cut tops; they come back with an edit of the wall or the
+/// roof, in one undo step, and not before.
+#[test]
+fn a_cut_parapet_of_an_older_file_comes_back_when_it_or_its_roof_is_edited() {
+    for edit in ["wall", "roof"] {
+        let mut h = house(0.38, 0.2);
+        crate::roof_auto::OLDER.set(true);
+        let walls = h.ring(&HOUSE, 4.0);
+        let roof = flat_roof(&mut h, &HOUSE, 0.0);
+        crate::roof_auto::OLDER.set(false);
+        let before = h.rows();
+        assert!(walls.iter().all(|&w| h.top(w).is_some()), "{before:?}");
+        // far away, and next to the parapet: the parapet stays as the file has it
+        h.wall((40.0, 0.0), (45.0, 0.0), 3.0);
+        h.wall((5.0, 0.0), (5.0, 8.0), 4.0);
+        assert_eq!(h.rows()[..4], before[..], "{edit}");
+        let before = h.rows();
+        if edit == "wall" {
+            h.m.set_wall_axis(walls[0], (0.0, 0.0), (9.9, 0.0)).unwrap();
+            assert!(h.top(walls[0]).is_none() && h.top(walls[2]).is_some(), "{:?}", h.rows());
+        } else {
+            let spec = RoofSpec { offset: 2.9, ..h.spec(&HOUSE, &[0, 1, 2, 3], 30.0, 0.0) };
+            h.m.update_roof(roof, &spec).unwrap();
+            assert!(walls.iter().all(|&w| h.top(w).is_none()), "{:?}", h.rows());
+        }
+        h.m.undo().unwrap();
+        assert_eq!(h.rows(), before, "{edit}: one undo");
+    }
+}
