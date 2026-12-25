@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "fri elementände",
  "rebar.an.issue.short": "elementet är för kort",
  "rebar.an.issue.close_nodes": "noder ligger nära varandra men är inte sammanslagna",
- "rebar.an.issue.unsupported": "ingen väg till ett stöd",
- "rebar.host.pile": "Påle",
- "rebar.host.raft": "Grundplatta",
- "rebar.host.strip_footing": "Bandgrund"
+ "rebar.an.issue.unsupported": "ingen väg till ett stöd"
 }

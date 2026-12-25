@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "সদস্যের মুক্ত প্রান্ত",
  "rebar.an.issue.short": "সদস্য খুব ছোট",
  "rebar.an.issue.close_nodes": "নোডগুলো কাছাকাছি কিন্তু একত্র করা হয়নি",
- "rebar.an.issue.unsupported": "কোনো সাপোর্টে পৌঁছানোর পথ নেই",
- "rebar.host.pile": "পাইল",
- "rebar.host.raft": "র‍্যাফট ফাউন্ডেশন",
- "rebar.host.strip_footing": "স্ট্রিপ ফুটিং"
+ "rebar.an.issue.unsupported": "কোনো সাপোর্টে পৌঁছানোর পথ নেই"
 }

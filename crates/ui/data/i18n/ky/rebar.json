@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "элементтин эркин учу",
  "rebar.an.issue.short": "элемент өтө кыска",
  "rebar.an.issue.close_nodes": "түйүндөр жакын, бирок бириктирилген эмес",
- "rebar.an.issue.unsupported": "таянычка жол жок",
- "rebar.host.pile": "Казык",
- "rebar.host.raft": "Плиталуу фундамент",
- "rebar.host.strip_footing": "Тилке негиз"
+ "rebar.an.issue.unsupported": "таянычка жол жок"
 }

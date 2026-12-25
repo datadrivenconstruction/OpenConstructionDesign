@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "extremidade livre do elemento",
  "rebar.an.issue.short": "elemento curto demais",
  "rebar.an.issue.close_nodes": "nós próximos, mas não unidos",
- "rebar.an.issue.unsupported": "sem caminho até um apoio",
- "rebar.host.pile": "Estaca",
- "rebar.host.raft": "Ensoleiramento",
- "rebar.host.strip_footing": "Sapata corrida"
+ "rebar.an.issue.unsupported": "sem caminho até um apoio"
 }

@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "सदस्य का खुला सिरा",
  "rebar.an.issue.short": "सदस्य बहुत छोटा है",
  "rebar.an.issue.close_nodes": "नोड पास हैं पर मर्ज नहीं हुए",
- "rebar.an.issue.unsupported": "किसी सपोर्ट तक रास्ता नहीं",
- "rebar.host.pile": "पाइल",
- "rebar.host.raft": "राफ़्ट नींव",
- "rebar.host.strip_footing": "पट्टी फ़ुटिंग"
+ "rebar.an.issue.unsupported": "किसी सपोर्ट तक रास्ता नहीं"
 }

@@ -91,7 +91,7 @@ jobs:
   names:
     name: licence and trademark lint (required)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -110,6 +110,15 @@ jobs:
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
       - run: python tools/test_release_ready.py
+      - run: python tools/test_net_files.py
+      # for the test jobs, which start much later; without it they ask the servers themselves
+      - name: files from the net
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: ./.github/actions/net-cache
+        with:
+          fill: 'true'
       - run: python tools/test_compile_lane.py
       - run: python tools/test_ci_order.py
 
@@ -206,6 +215,8 @@ jobs:
         with:
           name: tests-${{ matrix.group }}-${{ matrix.os }}
           path: ci-archive
+      - uses: ./.github/actions/net-cache
+        continue-on-error: true
       - name: test shard
         shell: bash
         run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
