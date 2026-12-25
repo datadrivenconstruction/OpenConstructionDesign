@@ -167,6 +167,61 @@ fn isolate_numbers(line: &str) -> String {
     out
 }
 
+thread_local! {
+    /// Hebrew lines and words as `reorder_line` wrote them. Arabic shows by its letter forms that it is
+    /// ordered already; Hebrew looks the same either way, so the draw pass needs this memory.
+    static VISUAL: std::cell::RefCell<(std::collections::HashSet<String>, std::collections::HashSet<String>)> = Default::default();
+}
+
+/// The Hebrew words of two letters and more in `s`, points and accents left out.
+fn hebrew_words(s: &str) -> Vec<String> {
+    let bare: String = s.chars().filter(|c| !matches!(*c as u32, 0x591..=0x5BD | 0x5BF..=0x5C7)).collect();
+    bare.split(|c: char| !matches!(c as u32, 0x5D0..=0x5EA)).filter(|w| w.chars().count() > 1).map(str::to_owned).collect()
+}
+
+fn note_visual(out: &str) {
+    let words = hebrew_words(out);
+    if words.is_empty() {
+        return;
+    }
+    VISUAL.with(|v| {
+        let (lines, known) = &mut *v.borrow_mut();
+        if known.len() > 50_000 || lines.len() > 50_000 {
+            lines.clear();
+            known.clear();
+        }
+        lines.insert(out.to_owned());
+        // "no" and "to" are each other backwards and both common: a word alone proves nothing
+        known.extend(words.into_iter().filter(|w| w != "לא" && w != "אל"));
+    });
+}
+
+/// (Hebrew words in `s`, how many of them came out of `reorder_line`).
+fn hebrew_seen(s: &str) -> (usize, usize) {
+    let words = hebrew_words(s);
+    let seen = VISUAL.with(|v| {
+        let (lines, known) = &*v.borrow();
+        if s.split('\n').all(|l| lines.contains(l)) {
+            words.len()
+        } else {
+            words.iter().filter(|w| known.contains(*w)).count()
+        }
+    });
+    (words.len(), seen)
+}
+
+/// Hebrew still in typing order: no more than half of its words are known to be ordered.
+pub(crate) fn logical_hebrew(s: &str) -> bool {
+    let (words, seen) = hebrew_seen(s);
+    words > 0 && seen * 2 <= words
+}
+
+/// Hebrew that a caller has ordered already.
+pub(crate) fn visual_hebrew(s: &str) -> bool {
+    let (words, seen) = hebrew_seen(s);
+    seen * 2 > words
+}
+
 /// Visual (left-to-right drawing) order of one line of logical text; `base_rtl` is the paragraph direction.
 pub fn reorder_line(line: &str, base_rtl: bool) -> String {
     use unicode_bidi::{BidiInfo, Level};
@@ -199,6 +254,7 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
             }
         }
     }
+    note_visual(&out);
     out
 }
 
@@ -239,6 +295,11 @@ pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
     if is_shaped(s) {
         return Cow::Borrowed(s);
     }
+    // Hebrew has no shaped forms: every word ordered before means the whole line was
+    let (words, seen) = hebrew_seen(s);
+    if words > 0 && seen == words && !crate::rtl_pass::unshaped(s) {
+        return Cow::Borrowed(s);
+    }
     let shaped = shape_arabic(s);
     Cow::Owned(shaped.split('\n').map(|l| reorder_line(l, base_rtl)).collect::<Vec<_>>().join("\n"))
 }
@@ -274,6 +335,34 @@ mod tests {
 
     fn s(cps: &[u32]) -> String {
         cps.iter().filter_map(|c| char::from_u32(*c)).collect()
+    }
+
+    /// Mixed Hebrew lines: letters turn, everything read left to right stays whole.
+    #[test]
+    fn mixed_hebrew_lines_keep_numbers_and_latin_whole() {
+        assert_eq!(display_for("שלום עולם", true), "םלוע םולש");
+        for (line, whole) in [
+            ("שטח 12.5 m²", "12.5"),
+            ("קובץ plan.ifc", "plan.ifc"),
+            ("קיצור (Ctrl+K) לחיפוש", "Ctrl+K"),
+            ("ראה https://example.com/a/b", "https://example.com/a/b"),
+        ] {
+            let shown = display_for(line, true);
+            assert!(shown.contains(whole), "{line:?}: {shown:?}");
+        }
+        assert!(display_for("(שלום)", true) == "(םולש)", "brackets keep facing their word");
+        assert_eq!(display_for("שלום\nעולם", true), "םולש\nםלוע", "lines keep their order");
+    }
+
+    #[test]
+    fn hebrew_is_known_as_ordered_only_after_it_was_ordered() {
+        assert!(logical_hebrew("תפריט ראשי"));
+        let shown = display_for("תפריט ראשי", true).into_owned();
+        assert!(visual_hebrew(&shown) && !logical_hebrew(&shown));
+        assert!(logical_hebrew("תפריט ראשי"), "ordering a text does not mark its source");
+        assert!(!logical_hebrew("Level 1"));
+        let _ = display_for("אל תציג", true);
+        assert!(logical_hebrew("לא"), "a word that reads as another backwards is not taken for ordered");
     }
 
     #[test]
