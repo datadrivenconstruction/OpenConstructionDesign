@@ -548,7 +548,7 @@ impl EditorApp {
     /// `saved`: the settings text of the last visit, as a browser keeps it.
     pub fn with_saved(ed: Editor, rs: Option<&RenderState>, backend: String, saved: Option<&str>) -> Self {
         let Some(prefs) = saved.map(Prefs::parse) else { return Self::new(ed, rs, backend) };
-        let mut app = Self::with_rooms(ed, rs, backend, prefs.rooms_3d);
+        let mut app = Self::new(ed, rs, backend);
         app.prefs = prefs;
         app
     }
