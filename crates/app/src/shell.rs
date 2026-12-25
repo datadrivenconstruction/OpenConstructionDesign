@@ -545,6 +545,14 @@ impl EditorApp {
         Self::with_rooms(ed, rs, backend, rooms3d)
     }
 
+    /// `saved`: the settings text of the last visit, as a browser keeps it.
+    pub fn with_saved(ed: Editor, rs: Option<&RenderState>, backend: String, saved: Option<&str>) -> Self {
+        let Some(prefs) = saved.map(Prefs::parse) else { return Self::new(ed, rs, backend) };
+        let mut app = Self::with_rooms(ed, rs, backend, prefs.rooms_3d);
+        app.prefs = prefs;
+        app
+    }
+
     /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;
     /// applied by the first frame instead it would count as another view and drop the pages.
     pub(crate) fn with_rooms(mut ed: Editor, rs: Option<&RenderState>, backend: String, rooms3d: bool) -> Self {

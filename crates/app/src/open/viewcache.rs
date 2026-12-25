@@ -1714,6 +1714,21 @@ mod tests {
         assert!(a.paged.is_some(), "the pages were dropped");
     }
 
+    #[test]
+    fn a_browsers_saved_rooms_choice_is_in_the_first_scene() {
+        use crate::{prefs::Prefs, shell::EditorApp};
+        for on in [true, false] {
+            let saved = Prefs { rooms_3d: on, ..Prefs::default() }.text();
+            let mut a = EditorApp::with_saved(Editor::new_in_memory().unwrap(), None, "t".into(), Some(&saved));
+            assert_eq!(a.prefs.rooms_3d, on);
+            a.view3d = true;
+            let revision = a.ed.revision;
+            a.prepare_3d(None, &crate::ui_kit::light());
+            assert_eq!(a.ed.revision, revision, "rooms {on}: applied after the first scene");
+            assert_eq!(a.ed.rooms3d_pref, on);
+        }
+    }
+
     /// Gives every wall layer material a colour of its own.
     fn colour_the_walls(a: &mut crate::shell::EditorApp) {
         for (_, name) in a.ed.model.all_wall_layer_materials().unwrap() {
