@@ -43,14 +43,14 @@ fn the_infill_of_a_wall_node_ends_under_the_roof() {
     });
     let (scene, issues) = e.scene_report();
     assert!(issues.is_empty(), "{issues:?}");
-    let infill: Vec<&SceneMesh> = scene.meshes.iter().filter(|m| m.element == crate::scene_ids::EDITOR_MISC && m.tag == 3).collect();
+    let infill: Vec<&SceneMesh> = scene.meshes.iter().map(|m| &**m).filter(|m| m.element == crate::scene_ids::EDITOR_MISC && m.tag == 3).collect();
     assert!(!infill.is_empty(), "three walls leave a gap at their node");
     let roof = e.model.roof_geometry(r).unwrap();
     for p in infill.iter().flat_map(|m| &m.positions) {
         let z = roof.underside_at(v2(p[0] as f64, p[1] as f64), 0.0).unwrap();
         assert!((p[2] as f64) < z, "infill at {p:?} stands above the roof at {z}");
     }
-    let drawn: f64 = scene.meshes.iter().filter(|m| m.element < 3).chain(infill).map(volume).sum();
+    let drawn: f64 = scene.meshes.iter().map(|m| &**m).filter(|m| m.element < 3).chain(infill).map(volume).sum();
     let counted: f64 = e.model.sql().query_row("SELECT SUM(volume) FROM wall_qty", [], |x| x.get(0)).unwrap();
     assert!((drawn - counted).abs() < 1e-3, "{drawn} m3 drawn, {counted} m3 in the quantities");
 }
@@ -91,10 +91,10 @@ fn the_infill_of_a_node_reaches_the_top_of_its_tallest_wall() {
     e.reload().unwrap();
     let (scene, issues) = e.scene_report();
     assert!(issues.is_empty(), "{issues:?}");
-    let infill: Vec<&SceneMesh> = scene.meshes.iter().filter(|m| m.element == crate::scene_ids::EDITOR_MISC && m.tag == 3).collect();
+    let infill: Vec<&SceneMesh> = scene.meshes.iter().map(|m| &**m).filter(|m| m.element == crate::scene_ids::EDITOR_MISC && m.tag == 3).collect();
     let top = infill.iter().flat_map(|m| &m.positions).fold(f64::MIN, |z, p| z.max(p[2] as f64));
     assert!((top - 3.0).abs() < 1e-6, "the infill ends at {top}");
-    let drawn: f64 = scene.meshes.iter().filter(|m| m.element < 3).chain(infill).map(volume).sum();
+    let drawn: f64 = scene.meshes.iter().map(|m| &**m).filter(|m| m.element < 3).chain(infill).map(volume).sum();
     let counted: f64 = e.model.sql().query_row("SELECT SUM(volume) FROM wall_qty", [], |x| x.get(0)).unwrap();
     assert!((drawn - counted).abs() < 1e-3, "{drawn} m3 drawn, {counted} m3 in the quantities");
 }
