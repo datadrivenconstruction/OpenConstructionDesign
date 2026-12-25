@@ -135,7 +135,7 @@ pub(crate) fn drop_element(
             for w in walls {
                 snaps.save(db, "wall", "id", w)?;
             }
-            db.execute("UPDATE wall SET top_roof=NULL WHERE top_roof=?1", [id])?;
+            db.execute("UPDATE wall SET top_roof=NULL, top_auto=0 WHERE top_roof=?1", [id])?;
             let inv = crate::roof_edge::drop_roof(db, Inv::default(), id)?;
             snaps.push(crate::sketch::drop_owned(db, inv, "roof", id)?);
         }
