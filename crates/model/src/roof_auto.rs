@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Wall tops by rule: a straight wall whose flat top reaches the roof and whose axis lies under
-//! it gets a top following the roof underside (`wall.top_auto = 1`, `top_roof` is the roof over
-//! most of the axis). Stretches under several roofs (joints, extensions) take the lowest of the
-//! undersides; stretches outside the roof stay flat at `height`. Editing/deleting a roof and
-//! adding/moving a wall recompute the attachment in the same operation; an attachment released
-//! by hand (`top_auto = 2`) is left alone by the rule.
+//! Wall tops by rule: a straight wall whose flat top reaches the roof and whose axis lies under it
+//! gets a top following the roof underside (`wall.top_auto = 1`, `top_roof` is the roof over most
+//! of the axis). Stretches under several roofs (joints, extensions) take the lowest of the
+//! undersides; stretches outside the roof stay flat at `height`. The profile runs on past the axis
+//! ends as far as a corner joint reaches. Editing/deleting a roof and adding/moving a wall
+//! recompute the attachment in the same operation; an attachment released by hand (`top_auto = 2`)
+//! is left alone by the rule.
 
 use ddc_geom::roof::Roof;
 use ddc_geom::v2;
@@ -87,7 +88,8 @@ impl Cand {
     }
 }
 
-/// Project rules: how far a wall top may be below the roof, the share of the axis under it, the minimum height.
+/// Project rules: how far a wall top may be below the roof, the share of the axis under it, the
+/// minimum height.
 struct Rules {
     reach: f64,
     min_cover: f64,
@@ -175,7 +177,8 @@ fn newton(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, [mut u, mut v]: [f64; 2
     None
 }
 
-/// Parameters of the surface point above (x, y): Newton from the previous solution, otherwise a global search.
+/// Parameters of the surface point above (x, y): Newton from the previous solution, otherwise a
+/// global search.
 fn locate(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, prev: Option<[f64; 2]>) -> Option<[f64; 2]> {
     let (u0, u1) = sf.domain_u();
     let (v0, v1) = sf.domain_v();
@@ -200,7 +203,8 @@ fn locate(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, prev: Option<[f64; 2]>)
 const EDGE: f64 = 1e-5;
 
 /// The shell underside along the wall axis as continuous stretches: sampled at a step of at most
-/// 0.1 m; gaps outside the surface, outside the trim and on steep spots (near-horizontal normal) break a stretch.
+/// 0.1 m; gaps outside the surface, outside the trim and on steep spots (near-horizontal normal)
+/// break a stretch.
 fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
     let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
     debug_assert!(c.bulge == 0.0);
@@ -508,8 +512,56 @@ fn z_at(s: &[f64; 4], u: f64) -> f64 {
     s[1] + (s[3] - s[1]) * (u - s[0]) / (s[2] - s[0])
 }
 
+/// The top past an axis end, `reach` m along the wall (`start`: before the start), as (u, h) in
+/// ascending u. A corner joint carries the body there; the top follows `r` down and never rises
+/// above `end`, the height at the axis end. Past the edge of the roof its last slope goes on.
+fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, reach: f64, end: f64, slope: f64) -> Vec<(f64, f64)> {
+    let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
+    let len = (b - a).len();
+    let d = (b - a) * (reach / len);
+    let (p, q, u0) = if start { (a - d, a, -reach) } else { (b, b + d, len) };
+    let ext = Cand { a: (p.x, p.y), b: (q.x, q.y), ..*c };
+    // distance from the axis end outward -> height
+    let mut run: Vec<(f64, f64)> = segments(r, &ext, core)
+        .iter()
+        .flat_map(|s| [(s[0], s[1]), (s[2], s[3])])
+        .map(|(u, z)| (if start { reach - u } else { u }, z - c.base))
+        .collect();
+    if start {
+        run.reverse();
+    }
+    // only what joins the end without a gap belongs to the same stretch of roof
+    let mut out = vec![(0.0, end)];
+    for (k, &(u, h)) in run.iter().enumerate() {
+        let prev = if k == 0 { 0.0 } else { run[k - 1].0 };
+        if u - prev > EPS && k % 2 == 0 {
+            break;
+        }
+        out.push((u, h));
+    }
+    let &(u, h) = out.last().unwrap_or(&(0.0, end));
+    if reach - u > EPS {
+        let fall = if out.len() > 2 {
+            let (v, g) = out[out.len() - 2];
+            if u - v > EPS { (h - g) / (u - v) } else { 0.0 }
+        } else {
+            slope
+        };
+        out.push((reach, h + fall.min(0.0) * (reach - u)));
+    }
+    let mut out = clamp_top(&out, 0.0, reach, end);
+    if start {
+        out.reverse();
+        out.iter_mut().for_each(|p| p.0 = -p.0);
+    } else {
+        out.iter_mut().for_each(|p| p.0 += u0);
+    }
+    out
+}
+
 /// Top profile (u, h above the bottom) by the lowest of the roofs; None means the wall is not under a roof.
-fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, f64)]) -> Option<(Vec<(f64, f64)>, i64)> {
+/// `now`: how far a corner joint carries a wall past its axis end; None gives the shape of older versions.
+fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, f64)], now: Option<f64>) -> Option<(Vec<(f64, f64)>, i64)> {
     let len = c.len();
     if len < EPS {
         return None;
@@ -549,33 +601,39 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     us.dedup_by(|x, y| (*x - *y).abs() < EPS);
     let flat = c.base + c.height;
     let mut pts: Vec<(f64, f64)> = vec![];
+    let mut push = |u: f64, z: f64| {
+        let h = z - c.base;
+        match pts.last() {
+            Some(l) if (l.0 - u).abs() < EPS && (l.1 - h).abs() < EPS => {}
+            _ => pts.push((u, h)),
+        }
+    };
     let mut cover = 0.0;
     let mut by_roof: Vec<(i64, f64)> = vec![];
-    for w in us.windows(2) {
-        let (ua, ub) = (w[0], w[1]);
-        let m = (ua + ub) / 2.0;
-        let best = segs
-            .iter()
-            .filter(|(_, s)| s[0] - EPS <= m && m <= s[2] + EPS)
-            .min_by(|x, y| z_at(&x.1, m).total_cmp(&z_at(&y.1, m)));
-        let (za, zb) = match best {
-            Some((r, s)) => {
-                cover += ub - ua;
-                match by_roof.iter_mut().find(|e| e.0 == *r) {
-                    Some(e) => e.1 += ub - ua,
-                    None => by_roof.push((*r, ub - ua)),
-                }
-                (z_at(s, ua), z_at(s, ub))
+    let spans: Vec<(f64, f64, Option<&(i64, [f64; 4])>)> = us
+        .windows(2)
+        .map(|w| {
+            let m = (w[0] + w[1]) / 2.0;
+            let best = segs
+                .iter()
+                .filter(|(_, s)| s[0] - EPS <= m && m <= s[2] + EPS)
+                .min_by(|x, y| z_at(&x.1, m).total_cmp(&z_at(&y.1, m)));
+            (w[0], w[1], best)
+        })
+        .collect();
+    for &(ua, ub, best) in &spans {
+        if let Some((r, s)) = best {
+            cover += ub - ua;
+            match by_roof.iter_mut().find(|e| e.0 == *r) {
+                Some(e) => e.1 += ub - ua,
+                None => by_roof.push((*r, ub - ua)),
             }
-            None => (flat, flat),
-        };
-        for (u, z) in [(ua, za), (ub, zb)] {
-            let h = z - c.base;
-            match pts.last() {
-                Some(l) if (l.0 - u).abs() < EPS && (l.1 - h).abs() < EPS => {}
-                _ => pts.push((u, h)),
-            }
+            push(ua, z_at(s, ua));
+            push(ub, z_at(s, ub));
+            continue;
         }
+        push(ua, flat);
+        push(ub, flat);
     }
     // the wall is below the minimum height everywhere (the roof is under its base): not under this roof
     if cover < rl.min_cover * len || pts.iter().all(|p| p.1 < rl.min_height - EPS) {
@@ -590,6 +648,25 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
         // a profile needs a positive height: a zero minimum still leaves a hair
         p.1 = p.1.max(rl.min_height).max(1e-6);
     }
+    let joint = now.unwrap_or(0.0).min(len);
+    if c.bulge == 0.0 && joint > EPS {
+        let least = rl.min_height.max(1e-6);
+        let mut side = |start: bool| {
+            let span = if start { spans.first() } else { spans.last() };
+            let (Some((_, _, Some((id, s)))), Some(&end)) = (span, if start { pts.first() } else { pts.last() }) else { return };
+            let Some(r) = roofs.iter().find(|r| r.id == *id) else { return };
+            let slope = (s[3] - s[1]) / (s[2] - s[0]) * if start { -1.0 } else { 1.0 };
+            let more = past_end(r, c, core, start, joint, end.1, slope);
+            if more.iter().all(|p| p.1 >= end.1 - 1e-6) {
+                return;
+            }
+            let more = more.into_iter().map(|p| (p.0, p.1.max(least)));
+            pts = if start { more.chain(pts.iter().copied()).collect() } else { pts.iter().copied().chain(more).collect() };
+        };
+        side(true);
+        side(false);
+        pts.dedup_by(|x, y| (x.0 - y.0).abs() < EPS && (x.1 - y.1).abs() < EPS);
+    }
     // collinear points
     let mut i = 1;
     while i + 1 < pts.len() {
@@ -602,6 +679,15 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     }
     let primary = by_roof.iter().max_by(|x, y| x.1.total_cmp(&y.1))?.0;
     Some((pts, primary))
+}
+
+/// The thickest wall in use, m: no square corner carries a wall further past its axis end.
+fn thickest(db: &Connection) -> Result<f64, Error> {
+    Ok(db.query_row(
+        "SELECT ifnull(max(t), 0.0) FROM (SELECT total(thickness) AS t FROM wall_type_layer WHERE wtype IN (SELECT wtype FROM wall) GROUP BY wtype)",
+        [],
+        |r| r.get(0),
+    )?)
 }
 
 fn release(db: &Connection, inv: Inv, w: i64) -> Result<Inv, Error> {
@@ -701,13 +787,33 @@ fn bottom(c: &Ctx) -> Option<f64> {
 }
 
 /// Attaches by the rule and recomputes the walls driven by it (all or `only`).
-pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Result<Inv, Error> {
+pub(crate) fn sync(db: &Connection, inv: Inv, only: Option<&[i64]>) -> Result<Inv, Error> {
+    sync_after(db, inv, only, None)
+}
+
+/// [`sync`] of all walls after `roof` was drawn or edited.
+pub(crate) fn sync_roof(db: &Connection, inv: Inv, roof: i64) -> Result<Inv, Error> {
+    sync_after(db, inv, None, Some(roof))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tops are written in the shape of older versions, as a file of theirs holds them.
+    pub(crate) static OLDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `edited`: the roof this follows.
+fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, edited: Option<i64>) -> Result<Inv, Error> {
     let roofs = bases(db)?;
     let cands = candidates(db, only)?;
     if cands.is_empty() {
         return Ok(inv);
     }
     let rl = rules(db);
+    let joint = thickest(db)?;
+    let now = Some(joint);
+    #[cfg(test)]
+    let now = now.filter(|_| !OLDER.get());
     let mut cache: std::collections::HashMap<i64, Option<Ctx>> = Default::default();
     let mut floor_cache: Option<Vec<Floor>> = None;
     // many walls at once: every roof's plan box goes into a grid, so a wall meets only the roofs
@@ -778,16 +884,27 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
             }
             floor_caps(floor_cache.as_deref().unwrap_or(&[]), &c, &rl)
         };
-        let got = if near.is_empty() { None } else { profile(&c, &near, false, &rl, &caps) };
+        let shape = |l: &Cand, near: &[&Ctx], now: Option<f64>| {
+            let (top, primary) = profile(l, near, false, &rl, &caps, now)?;
+            let text = crate::walls::top_profile_text(&top);
+            // the wall core follows the underside of the roof's bearing layer; if it matches the finish, there is no separate one
+            let core = profile(l, near, true, &rl, &caps, now).map(|p| crate::walls::top_profile_text(&p.0)).filter(|t| *t != text);
+            Some((text, core, primary))
+        };
+        let got = if near.is_empty() { None } else { shape(&c, &near, now) };
         match got {
-            Some((top, primary)) => {
-                let text = crate::walls::top_profile_text(&top);
-                // the wall core follows the underside of the roof's bearing layer; if it matches the finish, there is no separate one
-                let core = profile(&c, &near, true, &rl, &caps)
-                    .map(|p| crate::walls::top_profile_text(&p.0))
-                    .filter(|t| *t != text);
-                if c.auto == 1 && c.top_roof == (primary > 0).then_some(primary) && same_top(db, c.id, &text, core.as_deref())? {
-                    continue;
+            Some((text, core, primary)) => {
+                if c.auto == 1 {
+                    if c.top_roof == (primary > 0).then_some(primary) && same_top(db, c.id, &text, core.as_deref())? {
+                        continue;
+                    }
+                    // a top in the older shape changes with its own wall or roof, not with others
+                    let touched = only.is_some() || edited.is_some_and(|r| near_ids.contains(&r));
+                    if let (false, Some((text, core, _))) = (touched, shape(&c, &near, None)) {
+                        if same_top(db, c.id, &text, core.as_deref())? {
+                            continue;
+                        }
+                    }
                 }
                 inv = snap(db, inv, c.id)?;
                 db.execute(
