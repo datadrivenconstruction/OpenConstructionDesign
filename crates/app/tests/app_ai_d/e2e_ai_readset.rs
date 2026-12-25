@@ -427,6 +427,29 @@ fn the_automatic_turn_drafts_whatever_the_last_mode() {
     assert_eq!(plan_of(&s).items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![2]);
 }
 
+/// A drafted, not yet applied building is generator work: its tools stay offered although
+/// the model now has walls.
+#[test]
+fn a_drafted_building_keeps_the_whole_building_tools() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true);
+    let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
+    let brief = json!({"spec": {"typology": "office", "floors": 2}});
+    let mut turns = script(vec![tool("generate_project", brief)]);
+    turns.extend(script(vec![]));
+    let provider = ddc_ai::fake::ScriptedProvider::new(turns);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "a small office", ddc_ai::Mode::Propose);
+    assert_eq!(plan_of(&s).items.len(), 1, "the building is drafted");
+    let asked = provider.requests().len();
+    let level = ed.level;
+    add_wall(&mut ed, level, (40.0, 0.0), (46.0, 0.0));
+    turn(&mut s, &mut ed, "change it", ddc_ai::Mode::Propose);
+    let sent = &provider.requests()[asked];
+    for n in ddc_ai::toolset::BUILD_LATE {
+        assert!(sent.tools.iter().any(|t| t.name == n), "{n}");
+    }
+}
+
 /// The filter ignores letter case: a level renamed to "l2" joins `level=L2`, so the item is hit.
 /// A rename to any other name leaves it alone.
 #[test]

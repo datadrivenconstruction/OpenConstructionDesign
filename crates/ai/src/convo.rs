@@ -1572,7 +1572,7 @@ impl Conversation {
                         self.hinted.remove(g);
                         self.loaded.insert(g.to_string());
                     } else if toolset::BUILD_LATE.contains(&c.name.as_str()) {
-                        self.loaded.insert(c.name.clone());
+                        self.loaded.extend(toolset::BUILD_LATE.map(String::from));
                     }
                     self.dispatch(&c.name, args, mode, host)
                 };

@@ -181,7 +181,7 @@ impl Drop for GeneratorToolsScope {
 
 /// Core tools a model worked by hand gets through `load_tools` instead of with every request:
 /// their schemas would leave a long edit no room under the turn limit.
-pub const BUILD_LATE: [&str; 3] = ["generate_project", "revise_project", "replan_items"];
+pub const BUILD_LATE: [&str; 2] = ["generate_project", "revise_project"];
 
 fn late(name: &str) -> bool {
     BUILD_LATE.contains(&name)
@@ -1038,6 +1038,15 @@ pub fn meta_call_in(
                 added.push(s.name);
             }
             tools.push(s.name);
+            // one brings the other: a drafted building is repaired by revise_project
+            if late(s.name) {
+                for o in BUILD_LATE.iter().filter(|o| **o != s.name) {
+                    if loaded.insert(o.to_string()) {
+                        added.push(o);
+                        tools.push(o);
+                    }
+                }
+            }
         }
         for g in list {
             let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {

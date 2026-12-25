@@ -495,10 +495,15 @@ fn whole_building_tools_wait_for_load_tools_once_walls_are_drawn_by_hand() {
     };
     let load = call("load_tools", json!({"tools": ["generate_project"]}));
     let sent = ask(&mut small_house(), vec![load, say("Loaded.")]);
-    assert_eq!(offered(&sent[0]), [false; 3]);
-    assert_eq!(offered(&sent[1]), [true, false, false], "loaded by name");
+    assert_eq!(offered(&sent[0]), [false; 2]);
+    assert_eq!(offered(&sent[1]), [true; 2], "loaded by name, both");
+    assert!(sent[0].tools.iter().any(|t| t.name == "replan_items"), "drafting stays in the core");
+    let _off = ddc_ai::toolset::generator_tools_scope(false);
+    let sent = ask(&mut small_house(), vec![say("Generator off.")]);
+    assert!(sent[0].tools.iter().all(|t| !t.description.contains("whole building, load")));
+    let _on = ddc_ai::toolset::generator_tools_scope(true);
     let sent = ask(&mut editor(), vec![say("Nothing yet.")]);
-    assert_eq!(offered(&sent[0]), [true; 3]);
+    assert_eq!(offered(&sent[0]), [true; 2]);
 }
 
 /// T7.4: a clear request keeps its own language; a short or mixed one gets the interface language.
