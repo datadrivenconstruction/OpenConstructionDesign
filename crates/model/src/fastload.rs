@@ -13,7 +13,7 @@ use rusqlite::{CachedStatement, Connection, Params, Row};
 
 use crate::{Error, Model, Snapshots};
 
-/// Statement cache entries during a bulk load (the default 16 thrashes on importers).
+/// Statement cache entries of a model connection (the default 16 is less than one wall or importer needs).
 pub(crate) const STMT_CACHE: usize = 256;
 
 /// Page cache of a bulk load, KiB. On a file-backed model SQLite spills dirty pages to the
