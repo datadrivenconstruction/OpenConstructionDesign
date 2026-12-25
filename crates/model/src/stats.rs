@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Model totals for the inspector: per level and for the whole model.
 
-use rusqlite::{params, OptionalExtension};
+use rusqlite::params;
 
 use crate::{Error, Model};
 
