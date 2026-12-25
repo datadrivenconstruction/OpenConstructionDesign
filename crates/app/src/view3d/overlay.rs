@@ -333,7 +333,7 @@ pub fn show(
             } else if let Some((lines, plate)) = sel.and_then(|s| {
                 let lang = v.nav.labels_lang?;
                 let logical = crate::tr_in(lang, crate::nav_scheme::hint_key(), &[]);
-                hint_wrapped(&ctx, &logical, lang.is_rtl(), rect, base, box_rect, bar_rect, s)
+                hint_wrapped(&ctx, &logical, lang.is_rtl(), rect, base, box_rect, bar_rect, s, &cards)
             }) {
                 // an area of its own: the one-line size stays known for the next frame
                 let at = egui::pos2(plate.center().x, plate.bottom());
@@ -467,6 +467,7 @@ fn hint_wrapped(
     panel: Option<egui::Rect>,
     bar: egui::Rect,
     sel: egui::Rect,
+    cards: &[egui::Rect],
 ) -> Option<(String, egui::Rect)> {
     let edge = space::XS + stroke::HAIRLINE;
     let room = view.right() - space::SM - (sel.right() + space::XS);
@@ -484,7 +485,8 @@ fn hint_wrapped(
         && !panel.is_some_and(|b| plate.intersects(b))
         && !plate.intersects(bar)
         && !plate.intersects(super::cube::zone(view))
-        && !plate.intersects(sel);
+        && !plate.intersects(sel)
+        && !cards.iter().any(|c| plate.intersects(*c));
     free.then_some((text, plate))
 }
 
