@@ -8,6 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
 - Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner. In an existing project a wall takes the new top when it or its roof is edited.
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
+- The part of a straight wall outside a pitched roof now follows the roof instead of standing above it.
 - The model check names a wall that rises above the roof it is attached to.
 
 ## 2.1.1 (2026-12-24)

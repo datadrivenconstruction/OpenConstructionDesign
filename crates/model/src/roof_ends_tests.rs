@@ -211,3 +211,37 @@ fn an_arc_wall_is_not_drawn_higher_than_before() {
         }
     }
 }
+
+/// A stretch past the roof comes down to the roof beside it, whatever the height of the wall.
+#[test]
+fn a_wall_running_out_from_under_the_roof_does_not_rise_above_it() {
+    for roof_first in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let early = roof_first.then(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.0));
+        // along the ridge, along the eave and across the slopes
+        let walls = [h.wall((-3.0, 4.0), (13.0, 4.0), 9.0), h.wall((-2.0, 0.0), (12.0, 0.0), 9.0), h.wall((5.0, -2.0), (5.0, 10.0), 9.0)];
+        let roof = early.unwrap_or_else(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.0));
+        let g = h.m.roof_geometry(roof).unwrap();
+        let ridge = 3.0 + 4.0 * 35f64.to_radians().tan();
+        for (w, most) in walls.into_iter().zip([ridge, 3.0, 3.0]) {
+            let past: Vec<f64> = h.points(&[w])[0].iter().filter(|p| g.surface_at(v2(p.x, p.y)).is_none()).map(|p| p.z).collect();
+            let high = past.iter().copied().fold(f64::MIN, f64::max);
+            assert!(past.len() > 4 && high <= most + 1e-3, "roof first {roof_first}, wall {w}: {high} m past the roof, {most} m beside it");
+        }
+    }
+}
+
+/// Where the next storey's slab lies over the stretch past the roof, the wall still carries it.
+#[test]
+fn a_stretch_past_the_roof_keeps_its_height_under_a_slab() {
+    let mut h = house(0.3, 0.2);
+    let l1 = h.m.add_level("L1", 4.0).unwrap();
+    let slab_type = h.slab_type;
+    h.m.add_slab(&crate::SlabSpec { level: l1, slab_type, offset: 0.0, outer: vec![(10.0, 0.0), (14.0, 0.0), (14.0, 8.0), (10.0, 8.0)], holes: vec![] }).unwrap();
+    let w = h.wall((2.0, 2.0), (14.0, 2.0), 4.0);
+    // a single slope that falls towards the slab
+    h.roof(&SQUARE, &[0, 2, 3], 5.0, 0.0);
+    let top = h.top(w).expect("two thirds under the roof");
+    assert!((ddc_geom::top::height_at(&top, 11.0) - 4.0).abs() < 1e-6, "{top:?}");
+    assert!(ddc_geom::top::height_at(&top, 7.0) < 3.2, "{top:?}");
+}
