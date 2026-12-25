@@ -4,7 +4,7 @@
 //! must not be answered from the copy before that change.
 
 use super::*;
-use ddc_ai::fake::ScriptedProvider;
+use ddc_ai::fake::{Script, ScriptedProvider};
 use ddc_model::{LayerSpec, WallSpec};
 
 const WAIT: Duration = Duration::from_secs(60);
@@ -14,6 +14,7 @@ struct Rig {
     ed: Editor,
     s: UiSession,
     wall_type: i64,
+    provider: Arc<ScriptedProvider>,
 }
 
 impl Rig {
@@ -23,8 +24,9 @@ impl Rig {
         let layer = LayerSpec { material: "concrete".into(), thickness: 0.2 };
         let wall_type = ed.model.add_wall_type("W", &[layer]).unwrap();
         add(&mut ed, wall_type, 1.0);
+        let provider = ScriptedProvider::new(vec![vec![Script::Text("Done.".into())]]);
         let cfg = SessionCfg {
-            provider: ScriptedProvider::new(vec![]),
+            provider: provider.clone(),
             profile: ddc_ai::fake::profile(),
             limits: ddc_ai::Limits::default(),
             session: "late-sync".into(),
@@ -39,7 +41,7 @@ impl Rig {
         let view = crate::ai::headless::plain_view(&ed);
         let mut s = UiSession::start(&ed, cfg, view).unwrap();
         assert!(s.wait_idle(&mut ed, WAIT), "the session did not open");
-        Rig { ed, s, wall_type }
+        Rig { ed, s, wall_type, provider }
     }
 
     fn wall(&mut self, y: f64) -> i64 {
@@ -71,6 +73,19 @@ impl Rig {
 
     fn answer(&mut self, rx: mpsc::Receiver<ToolOutcome>) -> ToolOutcome {
         self.until("no answer", |_| rx.try_recv().ok())
+    }
+
+    fn say(&mut self) -> Result<(), AiError> {
+        let view = crate::ai::headless::plain_view(&self.ed);
+        self.s.send_turn(&self.ed, "How many walls are there?".into(), view, Mode::ReadOnly)
+    }
+
+    fn turn_over(&mut self) {
+        self.until("the turn did not end", |s| (!s.busy).then_some(()));
+    }
+
+    fn failures(&self) -> usize {
+        self.s.events.iter().filter(|e| matches!(e, UiEvent::Failed(_))).count()
     }
 
     fn ready(&mut self) {
@@ -156,6 +171,7 @@ fn a_copy_that_cannot_be_made_leaves_the_agents_call_undone() {
     // no copy of a database can be written inside a transaction
     r.ed.model.sql().execute_batch("BEGIN").unwrap();
     let read = r.ask("query_spatial", count());
+    assert_eq!(r.failures(), 1, "one call tells the person once");
     let write = r.ask("delete_elements", delete(late));
     assert!(!r.s.sync_out, "no copy went out");
     r.ed.model.sql().execute_batch("ROLLBACK").unwrap();
@@ -190,4 +206,39 @@ fn a_second_copy_landing_after_an_apply_does_not_hold_the_session() {
     r.s.on_message(FromWorker::Synced { head: sent }, &mut r.ed);
     assert_eq!(r.s.head, applied);
     assert!(!r.s.sync_out, "nothing is on its way, so Apply must not wait");
+}
+
+#[test]
+fn a_chat_turn_is_not_sent_when_no_copy_can_be_made() {
+    let mut r = Rig::new();
+    r.wall(2.0);
+    r.ed.model.sql().execute_batch("BEGIN").unwrap();
+    let res = r.say();
+    r.ed.model.sql().execute_batch("ROLLBACK").unwrap();
+    assert!(matches!(res, Err(AiError::Model(_))), "{res:?}");
+    assert!(!r.s.busy, "the person can send again");
+    assert_eq!(r.failures(), 0, "the caller shows the error it got");
+
+    r.say().unwrap();
+    r.turn_over();
+    assert_eq!(r.provider.requests().len(), 1, "only the turn on the good copy was asked");
+    assert_eq!(r.failures(), 0);
+}
+
+#[test]
+fn a_chat_turn_behind_a_failed_refresh_asks_the_provider_nothing() {
+    let mut r = Rig::new();
+    r.wall(2.0);
+    r.s.asked = r.ed.model.change_head();
+    r.s.sync_out = true;
+    let gone = ddc_model::temp_dir().join("no-such-copy.db");
+    r.s.send(ToWorker::Sync { source: SourceCopy::Done(gone), head: r.s.asked, changes: None });
+    r.say().unwrap();
+    r.turn_over();
+    assert!(r.provider.requests().is_empty(), "the turn did not run on the old copy");
+    assert_eq!(r.failures(), 1, "the person hears why");
+
+    r.say().unwrap();
+    r.turn_over();
+    assert_eq!(r.provider.requests().len(), 1, "the next turn brings a good copy");
 }
