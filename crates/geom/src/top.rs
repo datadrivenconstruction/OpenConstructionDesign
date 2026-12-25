@@ -478,7 +478,15 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
         let f = if upright { step } else { lid };
         space.face_of.extend([f, f]);
     }
-    let Ok(cut) = crate::csg2::mesh_boolean(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default()) else { return false };
+    // a cut body, often cut above before its bottom: rounding may fold a needle of it, no reason to refuse
+    let cut = match crate::csg2::mesh_boolean_after(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default(), true) {
+        Ok(cut) => cut,
+        Err(_e) => {
+            #[cfg(test)]
+            tests::WHY.set(format!("{_e:?}"));
+            return false;
+        }
+    };
     if cut.mesh.triangles.is_empty() {
         return false;
     }
@@ -611,6 +619,7 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 mod tests {
     use super::*;
 
+    thread_local!(pub(super) static WHY: std::cell::Cell<String> = const { std::cell::Cell::new(String::new()) });
     // the exact cut refused a body and the plain way took over
     thread_local!(pub(super) static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
@@ -952,7 +961,7 @@ mod tests {
             // a stretch as low as the tolerance may go away as a whole
             let tol = if top.iter().any(|p| p.1 < 1e-5) { 1e-4 } else { 1e-6 };
             let ok = over <= 1e-6 && volume.abs() <= tol && side <= tol && closed && !refused && face <= ids + if self.base.is_empty() { 1 } else { 2 };
-            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {was} {closed} refused {refused} faces {ids} {face}: {self:?}"))
+            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {was} {closed} refused {refused} {} faces {ids} {face}: {self:?}", WHY.take()))
         }
     }
 
