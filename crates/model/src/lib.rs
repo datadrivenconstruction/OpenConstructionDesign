@@ -785,6 +785,9 @@ pub use zones::{ZoneSpec, ZONE_KINDS};
 
 pub type ElementId = i64;
 
+/// Probe: openings do not follow while this is set.
+pub static WELL_PASS_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// File format version written by this build.
 pub const SCHEMA_VERSION: i64 = schema::VERSION;
 

@@ -683,6 +683,9 @@ fn storey_gone(db: &Connection, shaft: i64, inv: &Inv) -> Result<bool, Error> {
 }
 
 fn any(db: &Connection) -> Result<bool, Error> {
+    if crate::WELL_PASS_OFF.load(std::sync::atomic::Ordering::Relaxed) {
+        return Ok(false);
+    }
     let sql = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='well_stair') OR EXISTS(SELECT 1 FROM prop WHERE kind='well_ramp') \
                OR EXISTS(SELECT 1 FROM prop WHERE kind='stair_well')";
     Ok(db.prepare_cached(sql)?.query_row([], |r| r.get(0))?)

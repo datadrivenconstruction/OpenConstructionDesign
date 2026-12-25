@@ -25,6 +25,8 @@ pub mod link;
 #[cfg(test)]
 mod app2_fx;
 #[cfg(test)]
+mod well_time_tests;
+#[cfg(test)]
 mod btn_fix_tests;
 #[cfg(test)]
 mod number_fields_tests;
