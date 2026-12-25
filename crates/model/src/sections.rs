@@ -841,7 +841,7 @@ impl Model {
             .filter(|d| {
                 let w = d.1.positions.iter().map(|p| v2(-u.y, u.x).dot(v2(p.x, p.y) - a));
                 let (lo, hi) = w.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
-                !is_cut && hi >= 0.0 && (!spec.far_clip || lo <= spec.depth)
+                !is_cut && hi >= lo
             })
             .collect();
         drains.iter().for_each(|d| add(&d.1));

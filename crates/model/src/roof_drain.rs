@@ -202,8 +202,8 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], hol
         let (nn, mid) = (v2(dir.y, -dir.x), (a + b) * 0.5);
         // the open side of the edge; the centre decides only where both sides are alike
         let right = match (under(mid + nn * 0.01), under(mid - nn * 0.01)) {
-            (true, false) => false,
-            (false, true) => true,
+            (true, false) if n < 0.0 => false,
+            (false, true) if n < 0.0 => true,
             _ => nn.dot(mid - c) >= 0.0,
         };
         if right { nn } else { -nn }

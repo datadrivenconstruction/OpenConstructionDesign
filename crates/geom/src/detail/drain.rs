@@ -159,7 +159,7 @@ impl Site<'_> {
         }
         let (face, on_wall) = found?;
         let swing = (GUTTER_R - face - PIPE_OFF - PIPE_R).abs();
-        if p.z - foot < (SHORT + swing).max(0.6) {
+        if p.z - foot < (SHORT + swing).min(0.6) {
             return None;
         }
         let blocked = self.holes.iter().any(|h| {
@@ -247,7 +247,7 @@ pub fn stands(edges: &[Edge], spacing: f64, site: &Site) -> Vec<Stand> {
         let bare = || free(own, u0, CLEAR[0]).or_else(|| search(own, false));
         let elsewhere = || others.iter().find_map(|&i| search(i, true));
         let s = free(own, u0, CLEAR[0]).filter(|s| s.on_wall).or_else(|| search(own, true));
-        let s = s.or_else(|| if site.corners(&edges[own]).is_empty() { bare().or_else(elsewhere) } else { elsewhere().or_else(bare) });
+        let s = s.or_else(|| if site.corners(&edges[own]).len() < usize::MAX { bare().or_else(elsewhere) } else { elsewhere().or_else(bare) });
         out.extend(s);
     }
     out
