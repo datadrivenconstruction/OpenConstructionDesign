@@ -25,6 +25,10 @@ class Failed(Exception):
     pass
 
 
+class Down(Failed):
+    """The server did not answer, not even the last time."""
+
+
 def listed(path=LIST):
     """[(group, sha256, url)]"""
     with open(path, encoding="utf-8") as f:
@@ -36,15 +40,15 @@ def read_url(url):
         return r.read()
 
 
-def download(url, sha, read=read_url, sleep=time.sleep):
-    for pause in (*PAUSES, None):
+def download(url, sha, read=read_url, sleep=time.sleep, pauses=PAUSES):
+    for pause in (*pauses, None):
         try:
             data = read(url)
             break
         except (OSError, http.client.HTTPException) as e:
             gone = isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code not in (408, 429)
             if gone or pause is None:
-                raise Failed(f"cannot fetch {url}: {e}") from e
+                raise (Failed if gone else Down)(f"cannot fetch {url}: {e}") from e
             print(f"{url}: {e}; again in {pause} s", file=sys.stderr, flush=True)
             sleep(pause)
     got = hashlib.sha256(data).hexdigest()
@@ -81,10 +85,29 @@ def get(url, dest, sha=None, **how):
 
 
 def fill(folder, groups, **how):
-    for group, sha, url in listed():
-        if group in groups and cached(folder, sha) is None:
-            write(os.path.join(folder, sha), download(url, sha, **how))
-            print(f"fetched {url}", flush=True)
+    """Fetches what is missing. Every host is asked once before any is asked again, so that one that hangs
+    does not use up the time of the others; ends in Failed when a file is still missing."""
+    todo = [(s, u) for g, s, u in listed() if g in groups and cached(folder, s) is None]
+    failed = []
+    for pauses in ((), PAUSES):
+        later, down = [], set()
+        for sha, url in todo:
+            host = url.split("/")[2]
+            if host in down:
+                later.append((sha, url, f"not asked, {host} is down: {url}"))
+                continue
+            try:
+                write(os.path.join(folder, sha), download(url, sha, pauses=pauses, **how))
+                print(f"fetched {url}", flush=True)
+            except Down as e:
+                down.add(host)
+                later.append((sha, url, str(e)))
+            except Failed as e:
+                failed.append(str(e))
+        todo = [(s, u) for s, u, _ in later]
+    failed += [why for _, _, why in later]
+    if failed:
+        raise Failed("\n".join(["files missing:", *failed]))
 
 
 def main(argv):
