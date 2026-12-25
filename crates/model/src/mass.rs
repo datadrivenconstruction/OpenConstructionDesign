@@ -1337,7 +1337,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         None => vec![],
     };
     let base = match bulge == 0.0 {
-        true => crate::cuts::base_profile(db, &mut crate::cuts::Shapes::default(), id)?.filter(|b| !b.is_empty()),
+        true => crate::cuts::base_profile(db, &mut bulk.shapes, id)?.filter(|b| !b.is_empty()),
         false => None,
     };
     let low = base.iter().flatten().fold(0.0, |m: f64, p| m.min(p.1));
@@ -1505,6 +1505,7 @@ pub(crate) struct Bulk {
     levels: HashMap<i64, Rc<crate::walls::LevelWalls>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
+    shapes: crate::cuts::Shapes,
     /// A pass over many elements: every join is read once instead of a query per element.
     many: bool,
 }
@@ -2294,7 +2295,7 @@ fn dump(db: &Connection, sql: &str, id: i64, out: &mut String) -> Result<(), Err
 }
 
 /// Source data of an element's solid (everything it depends on), for the cut cache key.
-fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
+fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::Shapes) -> Result<String, Error> {
     let mut s = format!("{kind}:{id}\n");
     dump(db, "SELECT id,elevation FROM level ORDER BY id", id, &mut s)?;
     let qs: &[&str] = match kind {
@@ -2336,8 +2337,10 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     }
     if kind == "wall" {
         // the bottom comes from a slab or a profile; "core, bottom" sets apart what earlier versions kept
-        let base = crate::cuts::base_profile(db, &mut crate::cuts::Shapes::default(), id)?;
-        s.push_str(&format!("core, bottom|{base:?}\n"));
+        let base = crate::cuts::base_profile(db, shapes, id)?;
+        let wtype: Option<i64> = db.query_row("SELECT wtype FROM wall WHERE id=?1", [id], |r| r.get(0)).optional()?;
+        let core = wtype.map(|t| crate::layer_core::wall_core(db, t)).transpose()?;
+        s.push_str(&format!("core, bottom|{core:?}|{base:?}\n"));
     }
     Ok(s)
 }
@@ -2444,9 +2447,9 @@ fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
             "col" | "beam" => "UPDATE member_qty SET volume=volume*?1 WHERE ref=?2 AND kind=?3",
             _ => continue,
         };
-        let mut src = element_sig(db, &kind, id)?;
+        let mut src = element_sig(db, &kind, id, &mut bulk.shapes)?;
         for (k, i) in cutters_in(db, &kind, id, &mut bulk)? {
-            src.push_str(&element_sig(db, &k, i)?);
+            src.push_str(&element_sig(db, &k, i, &mut bulk.shapes)?);
         }
         let key = cache_key(&src, 0.0, &[]);
         let hit: Option<(String, String)> = db
