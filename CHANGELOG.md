@@ -12,6 +12,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The volume of a stair counts its landings, stringers and post once in the stair schedule, in the elements for the ERP and in the volumes of a demolition phase; before, they were added twice, which doubled a spiral stair. These volumes get smaller in existing projects. IFC, the quantities by material and the drawings had the right volume.
 - IFC: the gross volume of a wall with a trimmed top or raised bottom is that of the built wall. Before, it came from the drawn height, and on gable walls it could be smaller than the net volume.
 - **Net volumes of walls with columns change in existing projects, and with joined columns they get larger.** A column joined to a wall was taken out of the wall's volume twice; now it comes off once, joined or not, and only up to the trimmed top of a wall under a roof, in the schedules, the estimate, the workbook, the elements for the ERP and IFC. The figures change with the first recalculation or edit.
+- **A wall joined with a beam, a slab or another element keeps its real shape in existing projects.** Its core under a lined roof ended at the lining, and a raised or lowered bottom was ignored, so its 3D body was wrong and its net volume slightly off. The volume now also follows when the slab under the wall gets a slope.
 
 ## 2.1.2 (unreleased)
 

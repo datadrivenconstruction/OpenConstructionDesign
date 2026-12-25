@@ -1296,12 +1296,13 @@ fn member_kind(kind: &str) -> &str {
 /// world coordinates.
 pub type ElementPart = (i64, Body);
 
-/// Wall layer solids: the layer footprint after joints from bottom to top, top by profile, minus openings.
+/// Wall layer solids: the layer footprint after joints from bottom to top, each under its own top
+/// (core or finish) and above the raised bottom, minus openings.
 fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPart>, Error> {
-    type Row = (i64, f64, f64, f64, f64, f64, f64, Option<String>);
-    let (level, ax, ay, bx, by, h, bulge, top): Row = db
+    type Row = (i64, f64, f64, f64, f64, f64, f64, Option<String>, Option<String>, i64);
+    let (level, ax, ay, bx, by, h, bulge, top, top_core, wtype): Row = db
         .query_row(
-            "SELECT level,ax,ay,bx,by,height,bulge,top_profile FROM wall WHERE id=?1",
+            "SELECT level,ax,ay,bx,by,height,bulge,top_profile,top_core,wtype FROM wall WHERE id=?1",
             [id],
             |r| {
                 Ok((
@@ -1313,6 +1314,8 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
                     r.get(5)?,
                     r.get(6)?,
                     r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
                 ))
             },
         )
@@ -1326,16 +1329,22 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     let dir = v2(bx - ax, by - ay) * (1.0 / len);
     let nrm = v2(-dir.y, dir.x);
     let lw = bulk.level_walls(db, level)?;
-    let top = top
-        .as_deref()
-        .and_then(crate::walls::parse_top_profile)
-        .filter(|t| !t.is_empty());
+    let line = |t: Option<String>| t.as_deref().and_then(crate::walls::parse_top_profile).filter(|t| !t.is_empty());
+    let finish_top = line(top);
+    let core_top = line(top_core).filter(|_| finish_top.is_some());
+    let core = match core_top {
+        Some(_) => crate::layer_core::wall_core(db, wtype)?,
+        None => vec![],
+    };
+    let base = match bulge == 0.0 {
+        true => crate::cuts::base_profile(db, &mut crate::cuts::Shapes::default(), id)?.filter(|b| !b.is_empty()),
+        false => None,
+    };
+    let low = base.iter().flatten().fold(0.0, |m: f64, p| m.min(p.1));
     let arc = (bulge != 0.0)
         .then(|| ddc_geom::arc::ArcAxis::new(a, v2(bx, by), bulge, ddc_geom::Tol::default()).ok())
         .flatten();
-    let hmax = top
-        .as_ref()
-        .map_or(h, |t| t.iter().map(|p| p.1).fold(h, f64::max));
+    let hmax = finish_top.iter().chain(&core_top).flatten().map(|p| p.1).fold(h, f64::max);
     let ops: Vec<(f64, f64, f64, f64)> = db
         .prepare_cached("SELECT along,width,sill,height FROM opening WHERE wall=?1 \
              AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id")?
@@ -1350,6 +1359,10 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     let mut out = vec![];
     for (_, k, rings, z0, _) in lw.layers.iter().filter(|l| l.0 == id) {
         let (k, z0) = (*k, *z0);
+        let top = match (&core_top, usize::try_from(k).ok().and_then(|k| core.get(k))) {
+            (Some(c), Some(true)) => Some(c),
+            _ => finish_top.as_ref(),
+        };
         let mut rings: Vec<Vec<V2>> = rings.iter().filter(|r| r.len() >= 3).cloned().collect();
         rings.sort_by(|p, q| poly::area(q).abs().total_cmp(&poly::area(p).abs()));
         let Some(first) = rings.first() else {
@@ -1358,7 +1371,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         let sign = poly::area(first) > 0.0;
         let (mut body, mut holes) = (Body::default(), Body::default());
         for r in &rings {
-            let p = gm::extrude(r, z0, hmax);
+            let p = gm::extrude(r, z0 + low, hmax - low);
             if (poly::area(r) > 0.0) == sign {
                 body = body.union(&p, TOL);
             } else {
@@ -1368,24 +1381,24 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         if !holes.is_empty() {
             body = body.subtract(&holes, TOL);
         }
-        if let (Some(t), Some(ax)) = (&top, &arc) {
+        if let (Some(t), Some(ax)) = (top, &arc) {
             body = arc_trim(&body, ax, t, z0, hmax, w);
-        } else if let Some(t) = &top {
-            // keep what is under the top polyline (heights over the wall base)
+        } else if top.is_some() || base.is_some() {
+            // keep what is between the bottom and top polylines (heights over the wall base)
             let (u0, u1) = (-len - 10.0, 2.0 * len + 10.0);
-            let mut ring = vec![at(u0, -w, z0 - 1.0), at(u1, -w, z0 - 1.0)];
-            ring.push(at(u1, -w, z0 + t.last().map_or(h, |p| p.1)));
-            ring.extend(t.iter().rev().map(|p| at(p.0, -w, z0 + p.1)));
-            ring.push(at(u0, -w, z0 + t.first().map_or(h, |p| p.1)));
+            let edge = |l: &[(f64, f64)]| -> Vec<V3> {
+                let ends = (l.first().map_or(0.0, |p| p.1), l.last().map_or(0.0, |p| p.1));
+                let mut v = vec![at(u0, -w, z0 + ends.0)];
+                v.extend(l.iter().map(|p| at(p.0, -w, z0 + p.1)));
+                v.push(at(u1, -w, z0 + ends.1));
+                v
+            };
+            let mut ring = edge(base.as_deref().unwrap_or(&[(0.0, -1.0)]));
+            let flat = [(0.0, h)];
+            ring.extend(edge(top.map_or(&flat[..], |t| t.as_slice())).into_iter().rev());
             ring.dedup_by(|p, q| (*p - *q).len() < 1e-9);
             let keep = gm::prism(&ring, v3(nrm.x, nrm.y, 0.0) * (2.0 * w));
             body = body.boolean(&keep, BoolOp::Intersect, TOL);
-        } else if hmax > h + 1e-12 {
-            body = body.boolean(
-                &gm::cuboid(v3(-1e5, -1e5, z0 - 1.0), v3(1e5, 1e5, z0 + h)),
-                BoolOp::Intersect,
-                TOL,
-            );
         }
         for &(along, width, sill, oh) in &ops {
             if width <= 0.0 || oh <= 0.0 {
@@ -2320,6 +2333,11 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     };
     for q in qs {
         dump(db, q, id, &mut s)?;
+    }
+    if kind == "wall" {
+        // the bottom comes from a slab or a profile; "core, bottom" sets apart what earlier versions kept
+        let base = crate::cuts::base_profile(db, &mut crate::cuts::Shapes::default(), id)?;
+        s.push_str(&format!("core, bottom|{base:?}\n"));
     }
     Ok(s)
 }
