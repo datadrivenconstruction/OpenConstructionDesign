@@ -963,13 +963,15 @@ pub(in crate::ifc) fn commit_with_ctl(
         let top = link.map_or(w.top.as_deref(), |t| t.top.as_deref()).map(ddc_model::top_profile_text);
         let core = link.and_then(|t| t.core.as_deref()).map(ddc_model::top_profile_text);
         let auto = link.map_or(0, |t| t.auto);
+        let mut before: Option<i64> = None;
         let id = match lk.existing("wall", i)? {
             Some(id) => {
+                before = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [id], |r| r.get(0))?;
                 // a file that states no link takes one away only together with the top it gave
                 let states = link.is_some() || loose.contains(&i);
                 let (keep_top, keep_link) = if states { (false, false) } else { kept_top(db, id, w)? };
                 if keep_link {
-                    silent.push((i, db.query_row("SELECT top_roof FROM wall WHERE id=?1", [id], |r| r.get(0))?));
+                    silent.push((i, before));
                 }
                 exec(
                     db,
@@ -1035,6 +1037,14 @@ pub(in crate::ifc) fn commit_with_ctl(
                 };
                 lk.wall_base(i, id, f, old.unwrap_or_else(|| ddc_model::source::enc(&none)));
             }
+        } else if before.is_some() {
+            // the link goes with the top: one kept against the file keeps its roof
+            exec(
+                db,
+                "UPDATE wall SET top_roof=?2 WHERE id=?1 AND top_roof IS NULL AND top_profile IS NOT NULL \
+                 AND top_profile IS NOT ?3",
+                params![id, before, top],
+            )?;
         }
         wl.push(id);
     }
