@@ -338,7 +338,7 @@ pub(super) fn write(
         let wall_turn = match (next_wall, next_stored) {
             (None, None) => break,
             (Some(w), Some(b)) => w <= b,
-            (w, None) => w.is_some(),
+            (w, _) => w.is_some(),
         };
         let stored = if !wall_turn || next_stored == next_wall { by.next() } else { None };
         let ((k, id), sets) = match walls.next_if(|_| wall_turn) {
