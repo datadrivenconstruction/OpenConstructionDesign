@@ -8,7 +8,7 @@ use crate::{e2e_ai_common, e2e_common};
 
 use ddc_ai::registry::{self, ErrorCode};
 use ddc_ai::ToolOutcome;
-use ddc_app::editor::Editor;
+use ddc_app::editor::{Editor, OpFn};
 use ddc_model::ColumnSpec;
 use e2e_ai_common::*;
 use e2e_common::{assert_same, dump_except};
@@ -184,6 +184,10 @@ fn annotate_plans_matches_auto_dimensions_and_tag_all() {
         |f| json!({"title": "Annotate", "levels": [lv(f.ground)]}),
         |t| {
             assert!(matches!(dim_auto(&mut t.ed), AnnOut::Done(_)));
+            // the tool also chains the openings the command leaves loose, those in partitions
+            let lv = t.ed.level;
+            let loose = OpFn(std::sync::Arc::new(move |m| m.dimension_loose_openings(lv).map(|_| ())));
+            t.ed.run_op(loose).unwrap();
             assert!(matches!(TagAllDlg::default().commit(&mut t.ed), AnnOut::Done(_)));
         },
     );
