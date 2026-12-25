@@ -97,7 +97,6 @@ pub fn fill_loops(pos: &[V3], loops: &[Vec<u32>]) -> Option<Vec<[u32; 3]>> {
     // exact cover: no folded triangle and the signed sum equals the region
     let eps = 1e-9 * ext * ext;
     let mut got = 0.0;
-    turn_flat(pos, &mut out);
     for t in &out {
         let [a, b, c] = t.map(|i| proj(pos[i as usize]));
         let s = (b - a).cross(c - a) * 0.5;
@@ -233,7 +232,11 @@ fn refill(mesh: &mut Mesh, touched: &[bool], from: usize, check: bool) -> usize 
         let Some(loops) = boundary_loops(ts) else {
             continue;
         };
-        if let Some(t) = fill_loops(&mesh.positions, &loops) {
+        if let Some(mut t) = fill_loops(&mesh.positions, &loops) {
+            // a boolean result keeps its few triangles: turned ones multiply over repeated cuts
+            if !check {
+                turn_flat(&mesh.positions, &mut t);
+            }
             // a curved face whose boundary happens to be planar (a sphere cap cut by one
             // plane) passes the loop check; every vertex of the face must lie in that plane
             if !check || face_in_plane(&mesh.positions, ts, &loops) {
