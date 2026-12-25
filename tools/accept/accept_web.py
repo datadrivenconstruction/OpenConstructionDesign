@@ -9,7 +9,7 @@ from opens import opens
 from serve import serve
 from settle import wait_model_loaded
 from nacl.signing import VerifyKey
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 VER, REL = sys.argv[1].lstrip("v"), Path(sys.argv[2])
@@ -146,7 +146,7 @@ with sync_playwright() as p:
         g.goto(f"http://127.0.0.1:{port}/host.html")
         g.wait_for_function("window.T && (T.ready || T.error)", timeout=180000)
         until("the first picture", lambda: ev("!!T.error || T.ed.first_frame_ms() > 0"))
-        until("the host's draft read", lambda: ev("!!T.error || !!T.draftSent || T.log.indexOf('read_file') < 0"))
+        until("the host's draft read", lambda: ev("!!T.error || !!T.draftSent || !T.log.some(x => x.startsWith('read_file'))"))
         frames(5)
 
     def move(x, y):
@@ -271,6 +271,7 @@ with sync_playwright() as p:
             if name in ASKS_OPTIONS and len(downloads) == a:
                 click(*MESH_EXPORT.get(name, MESH_EXPORT["STL"]))
             until(f"the {name} file", lambda: len(downloads) > a)
+            frames(30)
             key("Escape"); key("Escape")
             out = got(a, name)
             rec(f"export {name} gives a file", len(out) == 1 and out[0][2], out or "no file")
@@ -323,13 +324,16 @@ with sync_playwright() as p:
         key("Escape"); key("Escape")
         rec("PDF and XLSX: see pictures 11 and 12", None, "grey row or a reason in the status line")
         shot("10_after_exports")
-    except Stuck as e:
-        shot("99_stuck")
+    except (Stuck, Error) as e:
+        last = log = "unknown"
         try:
+            shot("99_stuck")
+            log = ev("T.log.slice(-3)")
             last = state()
         except Exception as x:
             last = repr(x)[:200]
-        rec(f"waited for {e}", False, f"picture 99_stuck; last state and status line: {last}; log {ev('T.log.slice(-3)')}")
+        what = f"waited for {e}" if isinstance(e, Stuck) else f"browser error {str(e)[:200]}"
+        rec(what, False, f"picture 99_stuck; last state and status line: {last}; log {log}")
     rec("no request left localhost", not outside, outside[:3] or "none")
     rec("no console errors in the whole run", not errs, errs[:5])
     c.close()
