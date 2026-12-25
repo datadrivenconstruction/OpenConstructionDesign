@@ -552,9 +552,49 @@ pub fn decimal_mark(nf: NumberFormat) -> crate::numparse::DecimalMark {
 }
 
 /// Parses user input by the shared locale rules of [`crate::numparse`]: groups of three only,
-/// the minus may be typographic, an English «1,5» is refused rather than guessed.
+/// the minus may be typographic, an English «1,5» is refused rather than guessed, «1.200» is a
+/// thousand two hundred where a point groups thousands.
 pub fn parse_number(s: &str, nf: NumberFormat) -> Option<f64> {
-    crate::numparse::parse(s, decimal_mark(nf)).ok()
+    let joined = (nf.group == Some('.')).then(|| crate::numparse::join_point_groups(s));
+    crate::numparse::parse(joined.as_deref().unwrap_or(s), decimal_mark(nf)).ok()
+}
+
+/// Takes the group marks of the text `shown` out of `buf`, the same text perhaps typed into since:
+/// a digit added to `1.200` must not leave `1.2000`. Typed characters stay as they are, the caret
+/// and the selection keep their digits.
+fn drop_shown_groups(ctx: &egui::Context, id: Id, shown: &str, buf: &mut String, group: char) {
+    use egui::text::{CCursor, CCursorRange};
+    let (old, new): (Vec<char>, Vec<char>) = (shown.chars().collect(), buf.chars().collect());
+    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let room = old.len().min(new.len()) - head;
+    let tail = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take(room)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let typed = head..new.len() - tail;
+    let keep: Vec<bool> = new
+        .iter()
+        .enumerate()
+        .map(|(i, c)| *c != group || typed.contains(&i))
+        .collect();
+    *buf = new
+        .iter()
+        .zip(&keep)
+        .filter(|(_, k)| **k)
+        .map(|(c, _)| *c)
+        .collect();
+    if let Some(mut st) = egui::TextEdit::load_state(ctx, id) {
+        if let Some(r) = st.cursor.char_range() {
+            let at =
+                |c: CCursor| CCursor::new(keep.iter().take(c.index).filter(|k| **k).count());
+            let r = CCursorRange::two(at(r.secondary), at(r.primary));
+            st.cursor.set_char_range(Some(r));
+            st.store(ctx, id);
+        }
+    }
 }
 
 /// A number being edited. `at_focus` is what the field showed untouched: text equal to it is no
@@ -717,11 +757,13 @@ impl<'a> NumberField<'a> {
         if out.response.has_focus() {
             let mut at_focus = match at_focus {
                 Some(a) => a,
-                None if buf == shown => {
-                    buf = plain.clone();
+                None => {
+                    // a key of the pass that gave focus is already in the text
+                    if let Some(g) = format.group {
+                        drop_shown_groups(ui.ctx(), out.response.id, &shown, &mut buf, g);
+                    }
                     plain
                 }
-                None => shown,
             };
             let (up, down, mult) = ui.input(|i| {
                 (

@@ -2,7 +2,7 @@
  "ai.tool.self_check": "Перевіряю зображення результату",
  "ai.tool.set_loads": "Задаю навантаження",
  "ai.tool.list_loads": "Читаю навантаження",
- "ai.tool.set_display_units": "Задаю одиниці відображення",
+ "ai.tool.set_display_units": "Налаштування одиниць відображення",
  "ai.tool.list_clashes": "Читаю групи перетинів",
  "ai.tool.review_clashes": "Готую розгляд перетинів",
  "ai.tool.add_annotation": "Додавання анотації",

@@ -3,7 +3,7 @@
  "ai.save_project.offer": "Να αποθηκευτεί το έργο {file};",
  "ai.save_project.save": "Αποθήκευση έργου",
  "ai.save_project.sent": "Η αποθήκευση ξεκίνησε",
- "ai.tool.export_pdf": "Εξαγωγή φύλλων σε PDF",
+ "ai.tool.export_pdf": "Εξαγωγή των φύλλων σε PDF",
  "ai.tool.export_xlsx": "Εξαγωγή αρχείου XLSX",
  "ai.tool.save_project": "Πρόταση αποθήκευσης του έργου"
 }

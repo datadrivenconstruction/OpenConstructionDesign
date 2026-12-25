@@ -271,6 +271,20 @@ fn every_button_of_the_start_card_is_on_top_and_clickable() {
     }
 }
 
+/// Longer words make the view rows taller: the button must still stand inside the panel.
+#[test]
+fn the_draw_wall_button_is_above_the_fold_in_longer_languages() {
+    for lang in [ddc_ui::Lang::De, ddc_ui::Lang::Ru] {
+        let mut w = Win::new((1280.0, 800.0));
+        w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+        crate::with_test_locale(lang, || w.idle());
+        let label = w.a.sh.cat.t("empty.props.action");
+        let r = w.find(&label).unwrap_or_else(|| panic!("{lang:?}: no {label} in {:?}", w.named));
+        let panel = egui::containers::panel::PanelState::load(&w.ctx, egui::Id::new("ddc-props")).expect("the dock").rect;
+        assert!(r.bottom() <= panel.bottom(), "{lang:?}: {r:?} is below {panel:?}");
+    }
+}
+
 #[test]
 fn the_card_comes_back_when_the_picked_tool_is_left() {
     for size in SIZES {

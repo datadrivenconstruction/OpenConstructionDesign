@@ -114,11 +114,18 @@ fn id_contour_fades_on_elements_a_few_pixels_wide() {
 /// strong outliers. The picture of the run is written to `$OCD_GOLDEN_OUT` (default
 /// `target/golden_new` of the workspace) whenever the reference is missing; the test then fails. To
 /// make the reference: look at that file, then commit it to `tests/golden` (or run with
-/// `OCD_UPDATE_GOLDEN=1`, which writes it there).
+/// `OCD_UPDATE_GOLDEN=1`, which writes it there). The Windows software adapter rasterises lines its
+/// own way and has its own reference, held to the same limits.
 #[test]
 fn golden_box_on_plate_with_edges() {
-    let Some(pic) = frame(true, true) else { return gpu_skipped("no picture") };
-    let name = "edges_box_160x100.rgba";
+    let (s, cam) = box_on_plate();
+    let Ok(mut v) = Views::new(&s, 1, (160, 100)) else { return gpu_skipped("no picture") };
+    let name = match v.class {
+        crate::perf::GpuClass::Cpu if cfg!(windows) => "edges_box_160x100.windows.rgba",
+        _ => "edges_box_160x100.rgba",
+    };
+    v.fx = Some(fx(true, true));
+    let pic = v.frame(std::slice::from_ref(&cam)).remove(0);
     let krate = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let path = krate.join("tests/golden").join(name);
     // DDC_GOLDEN_UPDATE: branch-check with `bless`, whose artifact holds `tests/golden`

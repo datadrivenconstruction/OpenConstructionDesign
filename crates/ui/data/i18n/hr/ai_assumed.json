@@ -9,6 +9,6 @@
  "ai.assumed.small": "Upozorenje: neki elementi ili temelji premali su za svoje opterećenje; napomene odgovora ih navode.",
  "ai.assumed.founded": "Preskočeni stupovi i zidovi jer već imaju temelje: {n}. Dimenzioniranje iz starije verzije može biti premalo: izbrišite stare temelje i pokrenite ponovno.",
  "ai.assumed.lost": "Upozorenje: opterećenje ploče ili krova nije našlo oslonac i nije ni u jednoj od ovih dimenzija; napomene odgovora ga navode.",
- "ai.assumed.prelim_wind": "Vjetar {v} kN/m² kako je zadano. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti.",
- "ai.assumed.prelim_wind_walls": "Zadan je vjetar {v} kN/m², ali napravljeni su samo posmični zidovi, a zidovi se ne provjeravaju na vjetar. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti."
+ "ai.assumed.prelim_wind": "Vjetar {v} kN/m² prema zadanom. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti.",
+ "ai.assumed.prelim_wind_walls": "Zadan je vjetar {v} kN/m², ali izrađeni su samo posmični zidovi, a zidovi se ne provjeravaju na vjetar. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti."
 }

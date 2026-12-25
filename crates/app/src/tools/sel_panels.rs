@@ -7,7 +7,7 @@ use crate::editor::{Editor, Sel};
 use crate::selection;
 use crate::units::{DecimalMark, InputError, Units};
 use ddc_ui::theme::{control, space, Role};
-use ddc_ui::widgets::{self, field::NumberFormat, Button};
+use ddc_ui::widgets::{self, Button};
 use ddc_ui::Theme;
 use std::collections::HashSet;
 
@@ -183,7 +183,7 @@ pub fn count_field(ui: &mut egui::Ui, th: &Theme, ru: bool, n: &mut usize) -> bo
     let err = crate::tr_lang(ru, "offset_opts.count_bad", &[("min", &lo), ("max", &hi)]);
     let lr = caption(ui, th, &label);
     let mut v = *n as f64;
-    let nf = if ru { NumberFormat::RU } else { NumberFormat::EN };
+    let nf = crate::units::flag_format(ru);
     let out = widgets::NumberField::new("ux55e.dist.count", &mut v, nf)
         .labelled_by(lr.id, &label)
         .error_text(&err)
@@ -248,7 +248,7 @@ pub fn len_field(
     max: f64,
     allow_zero: bool,
 ) -> bool {
-    let mark = DecimalMark::for_ru(ru);
+    let mark = crate::units::flag_mark(ru);
     let unit = match u {
         Units::Metric => crate::tr_lang(ru, "unit_fmt.unit.mm", &[]),
         Units::Imperial => String::new(),

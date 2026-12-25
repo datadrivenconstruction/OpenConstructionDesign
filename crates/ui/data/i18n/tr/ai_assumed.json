@@ -9,6 +9,6 @@
  "ai.assumed.small": "Uyarı: bazı elemanlar veya temeller yüklerine göre küçük; yanıttaki notlar onları adlandırır.",
  "ai.assumed.founded": "Temeli olduğu için atlanan kolon ve duvarlar: {n}. Eski bir sürümün boyutlandırması küçük olabilir: eski temelleri silip yeniden çalıştırın.",
  "ai.assumed.lost": "Uyarı: bir döşeme veya çatının yükü mesnet bulamadı ve bu ölçülerin hiçbirinde yok; yanıttaki notlar onu adlandırır.",
- "ai.assumed.prelim_wind": "Rüzgâr {v} kN/m² verildiği gibi. Deprem ve vinç yükleri yok. Ön hesaptır, bir mühendis kontrol etmelidir.",
- "ai.assumed.prelim_wind_walls": "{v} kN/m² rüzgâr verildi, ancak yalnızca perde duvarlar oluşturuldu ve duvarlar rüzgâr için kontrol edilmez. Deprem ve vinç yükleri yok. Ön hesaptır, bir mühendis kontrol etmelidir."
+ "ai.assumed.prelim_wind": "Verildiği gibi rüzgâr {v} kN/m². Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir.",
+ "ai.assumed.prelim_wind_walls": "Rüzgâr {v} kN/m² verildi, ancak yalnızca perde duvarlar oluşturuldu ve duvarlar rüzgâra karşı kontrol edilmez. Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir."
 }

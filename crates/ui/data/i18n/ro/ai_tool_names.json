@@ -2,7 +2,7 @@
  "ai.tool.self_check": "Verific imaginile rezultatului",
  "ai.tool.set_loads": "Se setează încărcările",
  "ai.tool.list_loads": "Se citesc încărcările",
- "ai.tool.set_display_units": "Se setează unitățile de afișare",
+ "ai.tool.set_display_units": "Setare unități de afișare",
  "ai.tool.list_clashes": "Citirea grupurilor de coliziuni",
  "ai.tool.review_clashes": "Pregătirea analizei coliziunilor",
  "ai.tool.add_annotation": "Se adaugă o adnotare",

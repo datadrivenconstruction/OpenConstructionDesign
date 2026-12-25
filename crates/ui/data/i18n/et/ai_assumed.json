@@ -9,6 +9,6 @@
  "ai.assumed.small": "Hoiatus: mõned elemendid või vundamendid on koormuse jaoks liiga väikesed; vastuse märkused nimetavad need.",
  "ai.assumed.founded": "Vahele jäetud postid ja seinad, sest neil on juba vundament: {n}. Vanema versiooni dimensioonimine võib olla liiga väike: kustutage vanad vundamendid ja käivitage uuesti.",
  "ai.assumed.lost": "Hoiatus: vahelae või katuse koormus ei leidnud tuge ega ole üheski neist mõõtudest; vastuse märkused nimetavad selle.",
- "ai.assumed.prelim_wind": "Tuul {v} kN/m² vastavalt antule. Maavärina- ja kraanakoormusteta. Esialgne, insener peab kontrollima.",
- "ai.assumed.prelim_wind_walls": "Anti tuul {v} kN/m², kuid loodi ainult jäikusseinad ja seinu tuulele ei kontrollita. Maavärina- ja kraanakoormusteta. Esialgne, insener peab kontrollima."
+ "ai.assumed.prelim_wind": "Tuul {v} kN/m² nagu antud. Maavärina ja kraana koormusteta. Esialgne, insener peab kontrollima.",
+ "ai.assumed.prelim_wind_walls": "Anti tuul {v} kN/m², kuid loodi ainult jäikusseinad ja seinu tuulele ei kontrollita. Maavärina ja kraana koormusteta. Esialgne, insener peab kontrollima."
 }
