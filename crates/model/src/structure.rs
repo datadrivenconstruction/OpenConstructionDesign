@@ -1087,7 +1087,7 @@ pub(crate) fn apply(
         let cut = b.cut.min(q.volume.max(0.0));
         ins.execute(params![b.kind, b.id, q.length, q.volume - cut, q.surface, cut])?;
     }
-    Ok(())
+    Ok(taken)
 }
 
 /// Plan extents of a beam axis (to find slabs for deduction).
