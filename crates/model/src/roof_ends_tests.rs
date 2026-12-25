@@ -218,12 +218,12 @@ fn a_wall_running_out_from_under_the_roof_does_not_rise_above_it() {
     for roof_first in [false, true] {
         let mut h = house(0.3, 0.2);
         let early = roof_first.then(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.0));
-        // along the ridge, along the eave and across the slopes
-        let walls = [h.wall((-3.0, 4.0), (13.0, 4.0), 9.0), h.wall((-2.0, 0.0), (12.0, 0.0), 9.0), h.wall((5.0, -2.0), (5.0, 10.0), 9.0)];
+        // along the ridge, along a slope and across the slopes
+        let walls = [h.wall((-3.0, 4.0), (13.0, 4.0), 9.0), h.wall((-2.0, 1.5), (12.0, 1.5), 9.0), h.wall((5.0, -2.0), (5.0, 10.0), 9.0)];
         let roof = early.unwrap_or_else(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.0));
         let g = h.m.roof_geometry(roof).unwrap();
         let ridge = 3.0 + 4.0 * 35f64.to_radians().tan();
-        for (w, most) in walls.into_iter().zip([ridge, 3.0, 3.0]) {
+        for (w, most) in walls.into_iter().zip([ridge, 3.0 + 1.65 * 35f64.to_radians().tan(), 3.0]) {
             let past: Vec<f64> = h.points(&[w])[0].iter().filter(|p| g.surface_at(v2(p.x, p.y)).is_none()).map(|p| p.z).collect();
             let high = past.iter().copied().fold(f64::MIN, f64::max);
             assert!(past.len() > 4 && high <= most + 1e-3, "roof first {roof_first}, wall {w}: {high} m past the roof, {most} m beside it");
@@ -595,6 +595,25 @@ fn a_top_set_by_hand_keeps_its_place_when_a_joined_wall_moves() {
     let top = h.top(walls[1]).unwrap();
     assert!((ddc_geom::top::height_at(&top, 3.0) - 5.0).abs() < 1e-6, "{top:?}");
     assert!((ddc_geom::top::height_at(&top, 0.0) - 3.5).abs() < 1e-6, "{top:?}");
+}
+
+/// A tall wall that stands alone, or free at one end, beside a lean-to roof: nothing shows that
+/// its stretch past the roof belongs to the low house, so it keeps its height.
+#[test]
+fn a_free_wall_beside_a_lean_to_roof_keeps_its_height_past_it() {
+    let lean = [(2.0, -3.0), (8.0, -3.0), (8.0, 0.0), (2.0, 0.0)];
+    for (overhang, corner) in [(0.0, false), (0.0, true), (0.3, false), (0.3, true)] {
+        let mut h = house(0.38, 0.2);
+        let w = h.wall((0.0, 0.0), (10.0, 0.0), 9.0);
+        if corner {
+            h.wall((0.0, 0.0), (0.0, 8.0), 9.0);
+        }
+        h.roof(&lean, &[1, 2, 3], 15.0, overhang);
+        let top = h.top(w).expect("the part under the roof is cut");
+        for x in [1.0, 9.0] {
+            assert!((ddc_geom::top::height_at(&top, x) - 9.0).abs() < 1e-6, "{overhang} {corner}: {top:?}");
+        }
+    }
 }
 
 /// A lean-to roof under a part of a tall facade cuts that part only: the walls that go on from the
