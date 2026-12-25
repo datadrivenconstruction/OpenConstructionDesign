@@ -149,7 +149,8 @@ pub(crate) fn gpu() -> Result<Rc<RenderState>, String> {
 fn own_gpu() -> Result<Rc<RenderState>, String> {
     // the picture ahead may lose the device: asked for only once it is done
     let _one = one_picture();
-    Ok(Rc::new(shot::own_renderer(&gpu()?)))
+    let rs = gpu()?;
+    Ok(Rc::new(shot::own_renderer(&rs)))
 }
 
 /// A private editor over a copy of the scratch model, so the render cannot touch the original.
