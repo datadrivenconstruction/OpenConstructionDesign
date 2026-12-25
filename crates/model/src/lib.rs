@@ -843,9 +843,11 @@ pub(crate) fn derives(kind: &str) -> bool {
 
 /// The text of a database failure with its extended result code, which SQLite's own text leaves out.
 fn db_text(e: &rusqlite::Error) -> String {
-    match e.sqlite_extended_error_code() {
-        Some(code) => format!("{e} (sqlite {code})"),
-        None => e.to_string(),
+    match e {
+        // a trigger speaks in our own words ("element is pinned"): a refusal, not a failure
+        rusqlite::Error::SqliteFailure(f, _) if f.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER => e.to_string(),
+        rusqlite::Error::SqliteFailure(f, _) | rusqlite::Error::SqlInputError { error: f, .. } => format!("{e} (sqlite {})", f.extended_code),
+        _ => e.to_string(),
     }
 }
 

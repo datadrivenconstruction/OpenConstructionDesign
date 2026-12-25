@@ -92,13 +92,15 @@ thread_local! {
     static LOGGED: std::cell::RefCell<std::collections::BTreeSet<String>> = const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
 }
 
-/// The real text of a database error for the log: without the SQL statement, which may hold values of the project.
+/// The real text of a database error for the log: without the SQL statement or the file path, which may name the project.
 fn log_text(e: &str) -> String {
     let e = e.trim();
     let code = e.rfind(" (sqlite ").map_or("", |i| &e[i..]);
     let body = &e[..e.len() - code.len()];
     // rusqlite writes a refused statement as "<message> in <sql> at offset <n>"
     let body = if body.contains(" at offset ") { body.split(" in ").next().unwrap_or(body) } else { body };
+    const OPEN: &str = "unable to open database file";
+    let body = body.find(OPEN).map_or(body, |i| &body[..i + OPEN.len()]);
     format!("{body}{code}")
 }
 
@@ -175,8 +177,26 @@ mod tests {
         humanize("x: UNIQUE constraint failed: wall.id (sqlite 1555)", false);
         let logged: Vec<String> = LOGGED.with(|l| l.borrow().iter().cloned().collect());
         assert_eq!(logged, ["UNIQUE constraint failed: wall.id (sqlite 1555)"]);
-        let with_sql = "near \"x\": syntax error in SELECT id FROM wall WHERE name='Miller' at offset 9 (sqlite 1)";
-        assert_eq!(log_text(with_sql), "near \"x\": syntax error (sqlite 1)");
+        let with_sql = ddc_model::Error::from(rusqlite::Error::SqlInputError {
+            error: rusqlite::ffi::Error::new(1),
+            msg: "near \"x\": syntax error".into(),
+            sql: "SELECT id FROM wall WHERE name='Miller'".into(),
+            offset: 9,
+        });
+        assert_eq!(log_text(&with_sql.to_string()), "near \"x\": syntax error (sqlite 1)");
+        assert_eq!(log_text(&failure(14, "unable to open database file: C:/Miller/House.ddc")), "unable to open database file (sqlite 14)");
+    }
+
+    fn failure(code: i32, text: &str) -> String {
+        ddc_model::Error::from(rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), Some(text.into()))).to_string()
+    }
+
+    #[test]
+    fn a_pinned_element_is_a_refusal_and_not_a_database_error() {
+        crate::lang_on_this_thread(false);
+        let shown = humanize(&format!("x: {}", failure(1811, "element is pinned: col")), false);
+        assert_eq!(shown, "x: element is pinned: col");
+        assert!(LOGGED.with(|l| l.borrow().is_empty()));
     }
 
     #[test]
