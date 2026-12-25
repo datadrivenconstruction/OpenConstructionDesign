@@ -1002,3 +1002,17 @@ fn tag_elements_tags_and_numbers_as_the_tag_and_number_tools_do() {
     let o = run_tags(&mut ed, json!({"action": "number", "refs": [format!("wall:{}", w[0])], "start": "1"}));
     assert!(o.is_error, "a wall has no mark to number: {}", o.text);
 }
+
+#[test]
+fn a_field_that_is_not_there_is_called_missing_and_a_computed_one_unchangeable() {
+    let fx = crate::geom_props::tests::fixture();
+    let (ed, ids) = (fx.ed, fx.ids);
+    let target = json!({"refs": [format!("wall:{}", ids["wall"])]});
+    let mut r = PureRun::of_editor(&ed, "uni_missing_field");
+    let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"Zone code": "A1"}}));
+    assert!(o.is_error, "{}", o.text);
+    assert!(o.text.contains("has no field or parameter") && o.text.contains("add_param {"), "{}", o.text);
+    assert!(o.text.contains(r#""ptype":"text""#) && !o.text.contains("cannot be changed"), "{}", o.text);
+    let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"volume": "3"}}));
+    assert!(o.is_error && !o.text.contains("has no field or parameter"), "{}", o.text);
+}

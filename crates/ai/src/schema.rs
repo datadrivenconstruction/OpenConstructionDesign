@@ -315,6 +315,39 @@ impl Schema {
         }
     }
 
+    /// The schema of one argument of an object.
+    pub(crate) fn field(&self, name: &str) -> Option<&Schema> {
+        match self {
+            Schema::Obj(fields) => fields.iter().find(|f| f.0 == name).map(|f| &f.1),
+            _ => None,
+        }
+    }
+
+    /// What a value of this shape is, in words, with its description (where units are stated).
+    pub(crate) fn expects(&self) -> String {
+        match self {
+            Schema::Any => "any value".into(),
+            Schema::Str | Schema::StrMax(_) => "a string".into(),
+            Schema::Num | Schema::Geo => "a number".into(),
+            Schema::Int { .. } => "a whole number".into(),
+            Schema::Bool => "true or false".into(),
+            Schema::Enum(values) => format!("one of {}", values.join(", ")),
+            Schema::Arr { item, .. } => format!("a list, each item {}", item.expects()),
+            Schema::Obj(fields) => {
+                let names: Vec<&str> = fields.iter().map(|f| f.0).collect();
+                format!("an object with {}", names.join(", "))
+            }
+            Schema::Map | Schema::Shown(_) => "an object".into(),
+            Schema::OneOf(options) => options.iter().map(Schema::expects).collect::<Vec<_>>().join(", or "),
+            Schema::Opt(inner) => inner.expects(),
+            Schema::Desc(text, inner) => {
+                // enough for the unit and an example, never a whole manual
+                let short: String = text.chars().take(160).collect();
+                format!("{} ({short})", inner.expects())
+            }
+        }
+    }
+
     /// The smallest arguments of this shape, filled with example values: what an error shows.
     pub fn sample(&self, name: &str) -> J {
         match self {
