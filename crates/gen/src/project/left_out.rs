@@ -46,7 +46,9 @@ pub fn without_devices(p: &GProject, gone: &BTreeSet<DeviceAt>) -> WithoutDevice
             }
         }
         let runs = if sys == SvcSys::Power { &mut q.services.elec } else { &mut q.services.water };
-        for d in cut_back(runs, |r| r, |_, r| r, sys, &lost, &live) {
+        // no device feeds the water and the drains; a board that goes leaves the way of the flow open
+        let narrow = sys != SvcSys::Power || !p.services.boards.iter().any(|b| gone.contains(&b.at));
+        for d in cut_back(runs, |r| r, |_, r| r, (sys, narrow), &lost, &live) {
             uncut.entry(d).or_default().push(sys);
         }
     }
@@ -61,7 +63,7 @@ pub fn without_devices(p: &GProject, gone: &BTreeSet<DeviceAt>) -> WithoutDevice
                 live.push(c);
             }
         }
-        for d in cut_back(runs, |r| &r.run, |r, run| GFireRun { run, ..r.clone() }, SvcSys::Fire, &lost, &live) {
+        for d in cut_back(runs, |r| &r.run, |r, run| GFireRun { run, ..r.clone() }, (SvcSys::Fire, false), &lost, &live) {
             uncut.entry(d).or_default().push(SvcSys::Fire);
         }
         links.retain(|l| !gone.contains(&(l.storey, l.fixture)));
@@ -99,12 +101,13 @@ const ROUNDS: usize = 3;
 
 /// Cuts the runs of `sys` in `all` back from the connectors `lost` to where they serve `live` ones.
 /// Gives the devices whose cut the fittings would not take: their runs stay as designed, a pipe
-/// that ends where one was with a cap.
+/// that ends where one was with a cap. With `narrow` a piece the fittings refuse may take the size
+/// of what it still carries: only where every lost connector took from the runs, never fed them.
 fn cut_back<T: Clone>(
     all: &mut Vec<T>,
     run: impl Fn(&T) -> &GRun,
     with: impl Fn(&T, GRun) -> T,
-    sys: SvcSys,
+    (sys, narrow): (SvcSys, bool),
     lost: &[(DeviceAt, V3)],
     live: &[V3],
 ) -> BTreeSet<DeviceAt> {
@@ -125,6 +128,9 @@ fn cut_back<T: Clone>(
         let cut = pruned(&runs, &off, &on);
         if fits(&cut) {
             return Some(cut);
+        }
+        if !narrow {
+            return None;
         }
         let cut = narrowed(&runs, cut);
         fits(&cut).then_some(cut)
@@ -260,18 +266,28 @@ fn pruned(runs: &[&GRun], lost: &[V3], live: &[V3]) -> Vec<(usize, GRun)> {
     };
     let storeys: BTreeSet<usize> = start.iter().flat_map(|&n| &net.arms[n]).map(|a| runs[net.edges[a.0].0].storey).collect();
     back(&mut on, start);
-    // the mains of a sprinklered storey close in loops and end in caps, which nothing leads back
-    // from: with its last head the storey goes, unless the rest is fed through it
+    // the mains of a sprinklered storey lie level, close in loops and end in caps, which nothing
+    // leads back from: with its last head they go, unless the rest is fed through them
+    let level = |e: usize| net.edges[e].1.iter().any(|q| (q.x - net.edges[e].1[0].x).hypot(q.y - net.edges[e].1[0].y) > TOL);
     for k in storeys {
-        let mains: Vec<usize> = (0..net.edges.len()).filter(|&e| on[e] && runs[net.edges[e].0].sys == SvcSys::Fire && runs[net.edges[e].0].storey == k).collect();
-        if mains.is_empty() || mains.iter().any(|&e| net.edges[e].2.iter().any(|&n| live[n])) {
-            continue;
-        }
-        let mut less = on.clone();
-        mains.iter().for_each(|&e| less[e] = false);
-        if parts_of(&net, &less, &live) == parts_of(&net, &on, &live) {
-            on = less;
-            back(&mut on, mains.iter().flat_map(|&e| net.edges[e].2).collect());
+        let mut mains: Vec<usize> = (0..net.edges.len())
+            .filter(|&e| on[e] && level(e) && runs[net.edges[e].0].sys == SvcSys::Fire && runs[net.edges[e].0].storey == k)
+            .collect();
+        while let Some(e) = mains.pop() {
+            let (mut part, mut i) = (vec![e], 0);
+            while i < part.len() {
+                let ends = net.edges[part[i]].2;
+                let (near, far): (Vec<usize>, Vec<usize>) = mains.iter().partition(|&&m| net.edges[m].2.iter().any(|n| ends.contains(n)));
+                part.extend(near);
+                mains = far;
+                i += 1;
+            }
+            let mut less = on.clone();
+            part.iter().for_each(|&e| less[e] = false);
+            if !part.iter().any(|&e| net.edges[e].2.iter().any(|&n| live[n])) && parts_of(&net, &less, &live) == parts_of(&net, &on, &live) {
+                on = less;
+                back(&mut on, part.iter().flat_map(|&e| net.edges[e].2).collect());
+            }
         }
     }
     let mut out = vec![];
@@ -331,7 +347,7 @@ fn narrowed(was: &[&GRun], mut cut: Vec<(usize, GRun)>) -> Vec<(usize, GRun)> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{build_project, parse_spec};
+    use super::super::{build_project, parse_spec, FireRun};
     use super::*;
     use ddc_geom::mep::PipeMaterial;
 
@@ -371,13 +387,18 @@ mod tests {
         let basin = of(50, (1.5, 0.28, 0.0), (0.0, 0.28, 0.0));
         let (wc, tap) = (v3(0.0, 2.0, 0.0), v3(1.5, 0.28, 0.0));
         let ends = [v3(0.0, 0.0, -2.0), v3(0.0, 0.0, 2.0)];
-        let mut now = vec![main, stack.clone(), basin.clone()];
+        let designed = vec![main, stack.clone(), basin.clone()];
+        let mut now = designed.clone();
         let live = [tap, ends[0], ends[1]];
-        assert!(cut_back(&mut now, |r| r, |_, r| r, SvcSys::Sanitary, &[((0, 0), wc)], &live).is_empty());
+        assert!(cut_back(&mut now, |r| r, |_, r| r, (SvcSys::Sanitary, true), &[((0, 0), wc)], &live).is_empty());
         let short = now.iter().find(|r| **r != stack && **r != basin).expect("the piece to the stack");
         assert_eq!((short.pipe, &short.section), (basin.pipe, &basin.section));
         assert_eq!(short.points.iter().map(|q| (mm(q.0), mm(q.1))).collect::<Vec<_>>(), [(0.0, 0.28), (0.0, 0.0)]);
         assert!(now.contains(&stack) && now.contains(&basin) && now.len() == 3);
+        // where the lost one may have fed the others, the size stays and the run with it
+        let mut now = designed.clone();
+        assert_eq!(cut_back(&mut now, |r| r, |_, r| r, (SvcSys::Sanitary, false), &[((0, 0), wc)], &live), BTreeSet::from([(0, 0)]));
+        assert_eq!(now.iter().map(|r| (&r.points, r.pipe)).collect::<Vec<_>>(), designed.iter().map(|r| (&r.points, r.pipe)).collect::<Vec<_>>());
     }
 
     fn links(p: &GProject) -> Vec<(SvcSys, DeviceAt, &'static str)> {
@@ -456,8 +477,21 @@ mod tests {
         assert_eq!(without_devices(&p, &BTreeSet::new()).project, p);
     }
 
-    /// One head, then every head of the upper storey, then a pump set: the riser still feeds
-    /// the storey below, and the pump set is named as one that fed others.
+    /// Sprinkler runs are never resized: each keeps the pipe of a designed run it lies on.
+    fn sizes_stay(p: &GProject, w: &WithoutDevices) {
+        let all = |p: &GProject| -> Vec<GRun> { p.fire.runs.iter().chain(p.fire.standpipes.iter().flat_map(|s| &s.runs)).map(|r| r.run.clone()).collect() };
+        let was = all(p);
+        for r in all(&w.project) {
+            let on = |q: &GRun| q.pipe == r.pipe && q.section == r.section && r.points.iter().all(|x| q.points.windows(2).any(|s| {
+                let (a, b, x) = (v3(s[0].0, s[0].1, s[0].2), v3(s[1].0, s[1].1, s[1].2), v3(x.0, x.1, x.2));
+                (a - x).len() + (x - b).len() - (a - b).len() < 1e-6
+            }));
+            assert!(was.iter().any(on), "{:?} {:?} is no designed run", r.pipe, r.points);
+        }
+    }
+
+    /// One head, then every head of a storey, then a pump set: the riser still feeds the other
+    /// storey, and the pump set is named as one that fed others.
     #[test]
     fn sprinklers_without_some_heads_keep_the_riser_and_the_others() {
         let v = serde_json::json!({"typology": "office", "floors": 2, "sprinklers": true, "rules": {"layout.search_ms": 0}});
@@ -473,8 +507,30 @@ mod tests {
         let w = check(&p, &upper);
         assert!(w.project.fire.runs.iter().all(|r| r.run.storey != 1), "pipes without a head on the upper storey");
         assert!(!w.project.fire.runs.is_empty());
+        // the riser starts at the pump set of the lower storey: only the riser is left there
+        let lower: BTreeSet<DeviceAt> = heads.iter().copied().filter(|d| d.0 == 0).collect();
+        let w = check(&p, &lower);
+        let left: Vec<_> = w.project.fire.runs.iter().filter(|r| r.run.storey == 0).map(|r| r.kind).collect();
+        assert!(!left.is_empty() && left.iter().all(|k| *k == FireRun::Riser), "{left:?}");
+        assert!(w.project.fire.runs.iter().any(|r| r.run.storey == 1));
+        sizes_stay(&p, &w);
         let w = check(&p, &BTreeSet::from([pumps[0]]));
+        sizes_stay(&p, &w);
         assert_eq!(w.sources, BTreeSet::from([pumps[0]]));
+    }
+
+    /// With the last head of a building of one storey nothing is left to the pump set.
+    #[test]
+    fn sprinklers_of_one_storey_without_heads_leave_no_pipe() {
+        let v = serde_json::json!({"typology": "office", "floors": 1, "sprinklers": true, "rules": {"layout.search_ms": 0}});
+        let p = build_project(&parse_spec(&v).unwrap()).unwrap();
+        let pumps: BTreeSet<DeviceAt> = p.fire.links.iter().filter(|l| l.connector == "Outlet").map(|l| (l.storey, l.fixture)).collect();
+        let heads: BTreeSet<DeviceAt> = p.fire.links.iter().map(|l| (l.storey, l.fixture)).filter(|d| !pumps.contains(d)).collect();
+        assert!(!pumps.is_empty() && !heads.is_empty() && !p.fire.runs.is_empty());
+        let w = without_devices(&p, &heads);
+        assert!(w.uncut.is_empty(), "{:?}", w.uncut);
+        assert!(w.project.fire.runs.is_empty(), "{:?}", w.project.fire.runs);
+        assert!(w.project.fire.links.iter().all(|l| pumps.contains(&(l.storey, l.fixture))));
     }
 
     /// A riser of the fire service with a valve on every storey.
@@ -485,6 +541,7 @@ mod tests {
         let s = p.fire.standpipes.first().expect("a standpipe");
         let top = *s.valves.last().unwrap();
         let w = check(&p, &BTreeSet::from([top]));
+        sizes_stay(&p, &w);
         assert_eq!(w.project.fire.standpipes[0].links.len(), s.links.len() - 1);
         assert_eq!(w.project.fire.standpipes.len(), p.fire.standpipes.len());
     }
@@ -500,7 +557,7 @@ mod tests {
         assert_eq!(svc::net_faults(&refs, &[src, lost, live]), Vec::<String>::new());
         let mut now = all.clone();
         let of = |d: usize| (0, d);
-        assert_eq!(cut_back(&mut now, |r| r, |_, r| r, SvcSys::Cold, &[(of(1), lost)], &[src, live]), BTreeSet::from([of(1)]));
+        assert_eq!(cut_back(&mut now, |r| r, |_, r| r, (SvcSys::Cold, true), &[(of(1), lost)], &[src, live]), BTreeSet::from([of(1)]));
         assert_eq!(now.iter().map(|r| r.caps).collect::<Vec<_>>(), [(false, false), (false, true), (false, false)]);
         assert_eq!(now.iter().map(|r| &r.points).collect::<Vec<_>>(), all.iter().map(|r| &r.points).collect::<Vec<_>>());
     }
@@ -515,7 +572,7 @@ mod tests {
         let mut now = vec![main.clone(), bent(at, (2.0, 0.0, 0.0)), bent(at, (1.0, 0.2, 0.0)), tap];
         let lost = [((0, 1), v3(2.0, 0.0, 0.0)), ((0, 2), v3(-5.0, 2.0, 0.0))];
         let live = [v3(-9.0, 0.0, 0.0), v3(1.0, 0.2, 0.0)];
-        assert_eq!(cut_back(&mut now, |r| r, |_, r| r, SvcSys::Cold, &lost, &live), BTreeSet::from([(0, 1)]));
+        assert_eq!(cut_back(&mut now, |r| r, |_, r| r, (SvcSys::Cold, true), &lost, &live), BTreeSet::from([(0, 1)]));
         assert_eq!(now.iter().map(|r| r.caps).collect::<Vec<_>>(), [(false, false), (false, true), (false, false)]);
         assert_eq!(now[0].points, main.points);
     }
