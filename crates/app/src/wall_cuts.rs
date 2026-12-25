@@ -29,23 +29,31 @@ const HALF: usize = 2 << 20;
 const HALF: usize = 8 << 20;
 
 /// Values by their full key, bounded in size: past `half` words the older generation goes, and
-/// what is asked for again moves to the younger one. A value larger than that is a generation of
-/// its own, so a huge storey drawn again is still known.
+/// what is asked for again moves to the younger one. Values larger than `half` stand apart, the
+/// last used of them up to `2 * half` words together, and never push the others out.
 struct Memo<V> {
     new: HashMap<Vec<u64>, (V, usize)>,
     old: HashMap<Vec<u64>, (V, usize)>,
+    /// Last used at the end.
+    large: Vec<(Vec<u64>, V, usize)>,
     words: usize,
     half: usize,
 }
 
 impl<V: Clone> Memo<V> {
     fn new(half: usize) -> Self {
-        Memo { new: HashMap::new(), old: HashMap::new(), words: 0, half }
+        Memo { new: HashMap::new(), old: HashMap::new(), large: vec![], words: 0, half }
     }
 
     fn get(&mut self, key: &[u64]) -> Option<V> {
         if let Some((v, _)) = self.new.get(key) {
             return Some(v.clone());
+        }
+        if let Some(i) = self.large.iter().position(|l| l.0 == key) {
+            let l = self.large.remove(i);
+            let v = l.1.clone();
+            self.large.push(l);
+            return Some(v);
         }
         let (k, (v, words)) = self.old.remove_entry(key)?;
         self.insert(k, v.clone(), words);
@@ -61,7 +69,18 @@ impl<V: Clone> Memo<V> {
     }
 
     fn insert(&mut self, key: Vec<u64>, v: V, words: usize) {
-        if self.words + words > self.half && !self.new.is_empty() {
+        if words > 2 * self.half {
+            return;
+        }
+        if words > self.half {
+            self.large.retain(|l| l.0 != key);
+            self.large.push((key, v, words));
+            while self.large.iter().map(|l| l.2).sum::<usize>() > 2 * self.half {
+                self.large.remove(0);
+            }
+            return;
+        }
+        if self.words + words > self.half {
             self.old = std::mem::take(&mut self.new);
             self.words = 0;
         }
@@ -537,13 +556,13 @@ impl WallCuts {
         std::mem::take(&mut *lock(&self.built)).into_iter().collect()
     }
 
-    /// Words held by the stores, by their own count.
+    /// Words held by the stores (storeys, pieces, voids), by their own count.
     #[cfg(test)]
-    pub fn words(&self) -> usize {
+    pub fn sizes(&self) -> [usize; 3] {
         fn of<V>(m: &Memo<V>) -> usize {
-            m.words + m.old.values().map(|v| v.1).sum::<usize>()
+            m.words + m.old.values().map(|v| v.1).sum::<usize>() + m.large.iter().map(|l| l.2).sum::<usize>()
         }
-        of(&lock(&self.storeys)) + of(&lock(&self.pieces)) + of(&lock(&self.voids))
+        [of(&lock(&self.storeys)), of(&lock(&self.pieces)), of(&lock(&self.voids))]
     }
 }
 
@@ -821,17 +840,17 @@ mod tests {
         let c = WallCuts::default();
         let many: Vec<Body> = (0..200).map(|i| block(4.0 + 0.001 * f64::from(i), 5.0, 2.0)).collect();
         let one = c.voids(many.clone());
-        let before = c.words();
+        let before = c.sizes().iter().sum::<usize>();
         assert_eq!(c.voids(many.clone()).id, one.id, "the same list");
         assert_ne!(c.voids(many[1..].to_vec()).id, one.id, "another list");
-        let after_other = c.words();
+        let after_other = c.sizes().iter().sum::<usize>();
         assert!(after_other > before && one.id != 0);
         let s = wall(0.0, 6.0);
         let how = Shape { a: s.a, dir: s.dir(), base: 0.0, height: 3.0, arc: None, top: None, foot: None, voids: &one };
         let m = block(0.0, 6.0, 3.0).to_mesh();
         let shaped = c.shaped(0, &m, &how, Tol::default());
         let key_and_body = 7 * m.positions.len().max(1) + 7 * m.triangles.len() + 2 * mesh_words(&shaped.mesh) + 64;
-        assert!(c.words() - after_other <= key_and_body, "{} words for a piece", c.words() - after_other);
+        assert!(c.sizes().iter().sum::<usize>() - after_other <= key_and_body, "{} words for a piece", c.sizes().iter().sum::<usize>() - after_other);
     }
 
     /// A body built under a stop may be partial: it is given back, never kept.
@@ -858,13 +877,30 @@ mod tests {
             assert!(m.words <= 10_000 && m.new.len() + m.old.len() <= 2 * 10_000 / 150, "at {k}");
         }
         assert_eq!(m.get(&[1; 50]), None, "out of use");
-        m.put(vec![7; 9_990], 7, 100);
-        for _ in 0..3 {
-            assert_eq!(m.get(&[7; 9_990]), Some(7), "larger than a generation");
-            assert_eq!(m.get(&[0; 50]), Some(0));
+    }
+
+    /// A value larger than a generation is known again and pushes nothing out.
+    #[test]
+    fn a_large_value_leaves_the_others_known() {
+        // three small values fill a generation: a turn of the generations by the large one loses some
+        let mut m = Memo::new(1_000);
+        let keys: [Vec<u64>; 4] = [vec![1; 300], vec![2; 1_500], vec![3; 300], vec![4; 300]];
+        for pass in 0..4 {
+            for (i, k) in keys.iter().enumerate() {
+                let known = m.get(k);
+                assert_eq!(known, (pass > 0).then_some(i), "pass {pass}, value {i}");
+                if known.is_none() {
+                    m.put(k.clone(), i, 10);
+                }
+            }
         }
-        m.put(vec![8; 9_990], 8, 100);
-        m.put(vec![9; 9_990], 9, 100);
-        assert_eq!(m.new.len() + m.old.len(), 2, "one large value per generation");
+        for k in 5..50 {
+            m.put(vec![k; 1_500], 0, 10);
+            assert!(m.large.iter().map(|l| l.2).sum::<usize>() <= 2_000, "bounded");
+        }
+        m.put(vec![9; 2_500], 0, 10);
+        assert_eq!(m.get(&[9; 2_500]), None, "over the limit of large values");
+        assert_eq!(m.get(&[49; 1_500]), Some(0), "and the others stay");
+        assert_eq!(m.get(&keys[0]), Some(0));
     }
 }
