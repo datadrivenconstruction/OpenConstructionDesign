@@ -246,7 +246,7 @@ fn stored_text(raw: Option<String>, mark: DecimalMark) -> String {
 /// A limit or a price typed in the UI's number format. `Ok(None)` for an empty field; the error
 /// is the catalog key of the refusal. Zero is allowed (a limit of 0 means no limit).
 pub(super) fn parse_amount(text: &str, mark: DecimalMark) -> Result<Option<f64>, &'static str> {
-    match units::parse_locale_number(text.trim(), mark) {
+    match units::parse_field_number(text.trim(), mark) {
         Ok(v) if v < 0.0 => Err("ai.settings.num_negative"),
         Ok(v) => Ok(Some(v)),
         Err(NumError::Empty) => Ok(None),

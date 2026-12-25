@@ -721,6 +721,8 @@ pub struct PanelUi {
     pub asks: asks::AskState,
     /// The docked panel: its context chips sit with the input.
     pub chips_at_input: bool,
+    /// The chat mode draws the chips above its dialog: the input draws none.
+    pub chips_above: bool,
     pub audit_open: bool,
     pub audit: Vec<(i64, i64, AuditEntry)>,
     pub audit_ui: audit_ui::AuditUi,
@@ -1770,6 +1772,8 @@ impl PanelUi {
                 self.log.push(Entry::Note(logic::cut_applied_key(what)));
                 self.chat_dirty = true;
             }
+            // applied before the words field can see the plan: the limit is done with all the same
+            self.scope_had_plan = self.scope.is_some();
             self.apply(app);
         }
     }

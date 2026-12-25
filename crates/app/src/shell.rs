@@ -305,8 +305,12 @@ pub struct EditorApp {
     host_base: Option<crate::links_ui::HostBase>,
     /// The scene read from the view file at start, for the first 3D frame.
     pub(crate) opening: Option<crate::open::viewcache::Opening>,
+    /// The picture of a large cached opening, paged while the model is only looked at.
+    pub(crate) paged: Option<Box<crate::open::paged::Paged>>,
     /// Waits for the view file to be written when the program ends.
-    _view_write: crate::open::viewcache::Writing,
+    pub(crate) view_write: crate::open::viewcache::Writing,
+    /// A cached picture is up and the model is being composed behind it.
+    pub(crate) warm: Option<crate::open::viewcache::Warm>,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
@@ -461,7 +465,7 @@ pub struct EditorApp {
 #[cfg(feature = "gui")]
 pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
     let samples = rs_samples(rs);
-    let mut r = Renderer::new(
+    let mut r = Renderer::new_on(
         &rs.device,
         Targets {
             color: rs.target_format,
@@ -469,6 +473,7 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
             samples,
         },
         scene,
+        &rs.adapter.get_info(),
     );
     let four = [
         wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -487,7 +492,6 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         &rs.device,
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
-    r.set_adapter(&rs.adapter.get_info());
     // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
     let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
     r.set_placement_cull(&rs.device, down);
@@ -534,17 +538,34 @@ fn after_combo(ctx: &egui::Context, now: f64) -> bool {
 }
 
 impl EditorApp {
-    pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+    pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+        #[cfg(test)]
+        crate::layout_contract::own_folder();
+        let rooms3d = Prefs::load().rooms_3d;
+        Self::with_rooms(ed, rs, backend, rooms3d)
+    }
+
+    /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;
+    /// applied by the first frame instead it would count as another view and drop the pages.
+    pub(crate) fn with_rooms(mut ed: Editor, rs: Option<&RenderState>, backend: String, rooms3d: bool) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
         ed.set_mode(crate::wall_tool::Mode::Select);
         crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
+        // the scene the view file holds follows the style the first frame draws in
+        let style = crate::gfx_ui::opening_style(&ed);
+        ed.rooms3d_pref = rooms3d;
+        ed.big.plants_fine = style == ddc_render::VisualStyle::Realistic;
         let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
         let (scene, e3_ext) = (first.scene, first.targets);
         // the first 3D frame takes a cached scene as it is instead of composing it again
-        let opening = first.cached.then(|| (crate::open::viewcache::stamp(&ed), scene.clone(), e3_ext.clone()));
+        let parts = first.parts;
+        let opening = (first.cached && first.paged.is_none()).then(|| {
+            let stamp = crate::open::viewcache::stamp(&ed);
+            crate::open::viewcache::Opening::new(stamp, scene.clone(), e3_ext.clone(), parts)
+        });
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -555,7 +576,9 @@ impl EditorApp {
         let mut app = Self {
             keys2,
             opening,
-            _view_write: first.writing,
+            paged: first.paged,
+            view_write: first.writing,
+            warm: None,
             seq: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -592,6 +615,7 @@ impl EditorApp {
             plan: PlanView::default(),
             view: {
                 let mut v = Viewport::new();
+                v.nav.style = style;
                 v.e3 = e3;
                 v
             },
@@ -669,6 +693,7 @@ impl EditorApp {
             settings_page: 0,
             force_chooser: false,
         };
+        app.prefs.rooms_3d = rooms3d;
         for r in REGISTER {
             r(&mut app);
         }
@@ -1643,6 +1668,9 @@ impl EditorApp {
             return;
         }
         let cat = &self.sh.cat;
+        let rtl = cat.lang.is_rtl();
+        // shaped before layout: the end-of-pass net keeps the width of the unjoined letters
+        let shaped = |s: &str| ddc_ui::rtl::display_for(s, rtl).into_owned();
         let tile = |id: &str| {
             let c = self.sh.reg.get(id);
             let keys = c
@@ -1707,7 +1735,9 @@ impl EditorApp {
                         let scroll = egui::ScrollArea::vertical()
                             .max_height(max_h)
                             .min_scrolled_height(max_h);
-                        scroll.kit_show(ui, |ui| {
+                        // read right to left, lines start on the right and rows run from there
+                        let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+                        scroll.kit_show(ui, |ui| ui.with_layout(egui::Layout::top_down(side), |ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             ui.label(
                                 RichText::new(crate::brand::PRODUCT)
@@ -1715,11 +1745,7 @@ impl EditorApp {
                                     .color(th.c("text.primary")),
                             );
                             ui.add_space(4.0);
-                            ui.label(
-                                RichText::new(lead.as_str())
-                                    .font(th.font(Role::Body))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &lead, th.font(Role::Body), th.c("text.secondary"));
                             ui.add_space(16.0);
                             let gap = 8.0;
                             let tw = (ui.available_width() - 2.0 * gap) / 3.0;
@@ -1727,12 +1753,15 @@ impl EditorApp {
                             let subs: Vec<_> = tiles
                                 .iter()
                                 .map(|(_, _, sub)| {
-                                    ui.painter().layout(
-                                        sub.clone(),
-                                        th.font(Role::Caption),
-                                        th.c("text.secondary"),
-                                        tw - 24.0,
-                                    )
+                                    let (font, color) = (th.font(Role::Caption), th.c("text.secondary"));
+                                    let width = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
+                                    let text = match rtl {
+                                        true => ddc_ui::rtl::display_wrapped(sub, true, tw - 24.0, width),
+                                        false => sub.clone(),
+                                    };
+                                    let mut job = egui::text::LayoutJob::simple(text, font.clone(), color, tw - 24.0);
+                                    job.halign = side;
+                                    ui.painter().layout_job(job)
                                 })
                                 .collect();
                             let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
@@ -1766,21 +1795,23 @@ impl EditorApp {
                                         r.min + egui::vec2(12.0, 12.0),
                                         egui::Vec2::splat(px),
                                     );
+                                    let ic = ddc_ui::widgets::ribbon::mirror(rtl, r, ic);
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
-                                    let tg = widgets::elide(
-                                        ui,
-                                        title,
-                                        th.font(Role::BodyStrong),
-                                        th.c("text.primary"),
-                                        tw - 24.0,
-                                    );
+                                    // ordered for the card's own language, then cut as `widgets::elide` cuts
+                                    let fmt = egui::TextFormat::simple(th.font(Role::BodyStrong), th.c("text.primary"));
+                                    let mut job = egui::text::LayoutJob::single_section(shaped(title), fmt);
+                                    job.wrap = egui::text::TextWrapping::truncate_at_width((tw - 24.0).max(1.0));
+                                    let tg = ui.painter().layout_job(job);
+                                    let tx = if rtl { r.right() - 12.0 - tg.size().x } else { r.left() + 12.0 };
                                     ui.painter().galley(
-                                        r.min + egui::vec2(12.0, 44.0),
+                                        egui::pos2(tx, r.top() + 44.0),
                                         tg,
                                         th.c("text.primary"),
                                     );
+                                    // a right-aligned galley is placed by its right edge
+                                    let sx = if rtl { r.right() - 12.0 } else { r.left() + 12.0 };
                                     ui.painter().galley(
-                                        r.min + egui::vec2(12.0, 64.0),
+                                        egui::pos2(sx, r.top() + 64.0),
                                         sub,
                                         th.c("text.secondary"),
                                     );
@@ -1788,7 +1819,13 @@ impl EditorApp {
                                         widgets::paint_keycaps(
                                             ui.painter(),
                                             th,
-                                            egui::pos2(r.right() - 10.0, r.top() + 22.0),
+                                            egui::pos2(
+                                                match rtl {
+                                                    true => r.left() + 10.0 + widgets::keycaps_width(ui.painter(), th, keys),
+                                                    false => r.right() - 10.0,
+                                                },
+                                                r.top() + 22.0,
+                                            ),
                                             keys,
                                         );
                                     }
@@ -1803,29 +1840,21 @@ impl EditorApp {
                             });
                             ui.add_space(12.0 - 4.0 * spare);
                             ui.horizontal(|ui| {
-                                if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&tutorial), &tutorial).clicked() {
                                     fire.push("help.tutorial".into());
                                     close = true;
                                 }
                                 ui.label(RichText::new("·").color(th.c("text.disabled")));
-                                if crate::ui_kit::link(ui, start_wall.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&start_wall), &start_wall).clicked() {
                                     fire.push("arch.wall".into());
                                     close = true;
                                 }
                             });
                             ui.add_space(16.0 - 6.0 * spare);
-                            ui.label(
-                                RichText::new(recent_title.as_str())
-                                    .font(th.font(Role::Caption))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &recent_title, th.font(Role::Caption), th.c("text.secondary"));
                             ui.add_space(6.0);
                             if recent.is_empty() {
-                                ui.label(
-                                    RichText::new(recent_empty.as_str())
-                                        .font(th.font(Role::Body))
-                                        .color(th.c("text.disabled")),
-                                );
+                                widgets::text::state_label(ui, &recent_empty, th.font(Role::Body), th.c("text.disabled"));
                             }
                             for path in recent.iter().take(4) {
                                 let (r, resp) = ui.allocate_exact_size(
@@ -1862,11 +1891,15 @@ impl EditorApp {
                             );
                             // keycap hints, left to right
                             let mut x = r.left();
-                            for (keys, what) in hints {
+                            for (keys, what) in &hints {
+                                let at = |x: f32, w: f32| {
+                                    let part = egui::Rect::from_x_y_ranges(x..=x + w, r.y_range());
+                                    ddc_ui::widgets::ribbon::mirror(rtl, r, part)
+                                };
                                 let p = ui.painter();
                                 let kw = widgets::keycaps_width(p, th, keys);
                                 let tg = p.layout_no_wrap(
-                                    what,
+                                    shaped(what),
                                     th.font(Role::Caption),
                                     th.c("text.secondary"),
                                 );
@@ -1875,15 +1908,15 @@ impl EditorApp {
                                 if x + kw + 4.0 + tw > r.right() {
                                     break;
                                 }
-                                widgets::paint_keycaps(p, th, egui::pos2(x + kw, r.center().y), keys);
+                                widgets::paint_keycaps(p, th, egui::pos2(at(x, kw).right(), r.center().y), keys);
                                 p.galley(
-                                    egui::pos2(x + kw + 4.0, r.center().y - tg.size().y / 2.0),
+                                    egui::pos2(at(x + kw + 4.0, tw).left(), r.center().y - tg.size().y / 2.0),
                                     tg,
                                     th.c("text.secondary"),
                                 );
                                 x += kw + 4.0 + tw + 16.0;
                             }
-                        });
+                        }));
                     });
             });
         if close {
@@ -2068,6 +2101,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         .file_name()
         .map_or(path.to_string(), |n| n.to_string_lossy().into_owned());
     let inner = r.shrink2(egui::vec2(pad, 0.0));
+    let rtl = ui.layout().prefer_right_to_left();
     let ng = widgets::elide(
         ui,
         &name,
@@ -2076,8 +2110,9 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         inner.width() * 0.6,
     );
     let name_w = ng.size().x;
+    let nx = if rtl { inner.right() - name_w } else { inner.left() };
     ui.painter().galley(
-        egui::pos2(inner.left(), r.center().y - ng.size().y / 2.0),
+        egui::pos2(nx, r.center().y - ng.size().y / 2.0),
         ng,
         th.c("text.primary"),
     );
@@ -2094,7 +2129,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
     let shown = crate::ui_kit::banner::mid_ellipsis(path, |s| width(s) <= room);
     let pg = ui.painter().layout_no_wrap(shown, font.clone(), color);
     ui.painter().galley(
-        egui::pos2(inner.right() - pg.size().x, r.center().y - pg.size().y / 2.0),
+        egui::pos2(if rtl { inner.left() } else { inner.right() - pg.size().x }, r.center().y - pg.size().y / 2.0),
         pg,
         color,
     );

@@ -7,7 +7,7 @@
 //! One target per pass because WebGL2 has no per-target blend states. Where the device refuses
 //! the targets or pipelines (GL without float targets) `ensure` says no and the ordered glass of
 //! the main pass stays.
-use super::{build_pipeline, scoped, target, P, DEPTH};
+use super::{build_pipeline, scoped, target, Feat, P, DEPTH};
 
 const ACCUM: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const REVEAL: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
@@ -140,6 +140,7 @@ impl Oit {
                         drop(target(device, "ddc-oit-probe", (4, 4), f, samples, wgpu::TextureUsages::RENDER_ATTACHMENT));
                     }
                     let pane = |entry, color, blend| P {
+                        feat: Feat::FULL,
                         layout: main_layout,
                         module: &built.mesh,
                         entry: ("vs", Some(entry)),
@@ -154,6 +155,7 @@ impl Oit {
                     let accum = pane("fs_oit_accum", ACCUM, blend(wgpu::BlendFactor::One, wgpu::BlendFactor::One));
                     let reveal = pane("fs_oit_reveal", REVEAL, blend(wgpu::BlendFactor::Zero, wgpu::BlendFactor::OneMinusSrc));
                     let resolve = P {
+                        feat: Feat::FULL,
                         layout: &built.layout,
                         module: &built.resolve,
                         entry: ("vs_oit", Some("fs_oit_resolve")),
@@ -250,7 +252,9 @@ impl Oit {
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth,
-                    depth_ops: None,
+                    // not read-only: wgpu stores a read-only depth all the same, a write the layout
+                    // change before the pass does not cover (the pipelines never write it)
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,

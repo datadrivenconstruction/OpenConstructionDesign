@@ -1,4 +1,10 @@
 {
+ "ai.reimport.delete_title": "{file}: xóa các phần tử không còn trong tệp ({n}); đã sửa ở đây và được giữ lại: {edited}",
  "ai.issue.mass_delete": "Sẽ xóa {0} trên {1} phần tử. Người dùng phải xác nhận việc này",
- "ai.issue.wipe": "Kế hoạch sẽ xóa toàn bộ {1} phần tử của mô hình (đã xóa {0}). Không bao giờ được áp dụng trong một bước"
+ "ai.issue.wipe": "Kế hoạch sẽ xóa toàn bộ {1} phần tử của mô hình (đã xóa {0}). Không bao giờ được áp dụng trong một bước",
+ "ai.issue.torn_blocked": "Tuyến {0} ({1}) nằm nguyên chỗ, không được nối: không thể đi theo {2}",
+ "ai.issue.torn_cable": "Một cáp trên {0} không được nối: đầu nối của {1} không còn",
+ "ai.issue.torn_gone": "Tuyến {0} ({1}) nằm nguyên chỗ, không được nối: đầu nối của {2} không còn",
+ "ai.issue.torn_many": "{0} trên {1} tuyến sẽ không được nối. Người dùng phải xác nhận",
+ "ai.issue.torn_more": "Còn {0} tuyến nữa không được nối"
 }

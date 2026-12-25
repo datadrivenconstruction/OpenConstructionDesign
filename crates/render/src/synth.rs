@@ -483,6 +483,68 @@ pub fn bench_on(
     ))
 }
 
+/// What a camera path cost: an orbit that closes in on the scene.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PathCost {
+    /// From the first `update` to the end of the first frame, ms.
+    pub first_picture_ms: f64,
+    /// Medians over the frames, `update` included, ms.
+    pub cpu_p50_ms: f64,
+    pub frame_p50_ms: f64,
+    /// The largest of any frame.
+    pub draws: u64,
+    pub triangles: u64,
+    pub gpu_bytes: u64,
+}
+
+/// `update` gets the camera of each frame and answers with a new scene when it has one.
+pub fn path_bench(
+    size: (u32, u32),
+    frames: u32,
+    mut update: impl FnMut(glam::Mat4, glam::Vec3, (u32, u32)) -> Option<Scene>,
+) -> Result<PathCost, String> {
+    let rig = pollster::block_on(rig(env_backends(), size, Quality::Off, VisualStyle::default()))?;
+    let mut r = Renderer::new(&rig.device, rig.targets(), &Scene::default());
+    let aspect = size.0 as f32 / size.1 as f32;
+    let mut cam = crate::camera::OrbitCamera::default();
+    let t = Instant::now();
+    let first = update(cam.view_proj(aspect), cam.eye(), size).ok_or("no first scene")?;
+    cam.fit(&first.bounds.ok_or("an empty scene")?, aspect);
+    r.set_scene(&rig.device, &first);
+    drop(first);
+    rig.frame(&mut r, &cam);
+    let mut out = PathCost {
+        first_picture_ms: t.elapsed().as_secs_f64() * 1000.0,
+        ..PathCost::default()
+    };
+    let (mut cpu, mut total) = (vec![], vec![]);
+    let far = cam.distance;
+    for f in 0..frames {
+        let k = f as f32 / frames.max(2) as f32;
+        cam.yaw += 0.02;
+        cam.distance = far * (1.0 - 0.9 * k);
+        let t = Instant::now();
+        if let Some(s) = update(cam.view_proj(aspect), cam.eye(), size) {
+            r.set_scene(&rig.device, &s);
+        }
+        let upd = t.elapsed().as_secs_f64() * 1000.0;
+        let (ms, c) = rig.frame(&mut r, &cam);
+        cpu.push(upd + c);
+        total.push(upd + ms);
+        let s = r.chunks.frame_stats();
+        out.draws = out.draws.max(s.draws);
+        out.triangles = out.triangles.max(s.triangles);
+        out.gpu_bytes = out.gpu_bytes.max(r.chunks.gpu_bytes());
+    }
+    let p50 = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.get(v.len() / 2).copied().unwrap_or(0.0)
+    };
+    out.cpu_p50_ms = p50(&mut cpu);
+    out.frame_p50_ms = p50(&mut total);
+    Ok(out)
+}
+
 pub(crate) fn env_backends() -> wgpu::Backends {
     wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY)
 }

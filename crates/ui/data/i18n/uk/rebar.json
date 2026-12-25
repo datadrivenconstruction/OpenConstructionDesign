@@ -57,6 +57,9 @@
  "rebar.host.wall": "Стіна",
  "rebar.host.slab": "Перекриття",
  "rebar.host.footing": "Фундамент",
+ "rebar.host.raft": "Фундаментна плита",
+ "rebar.host.strip_footing": "Стрічковий фундамент",
+ "rebar.host.pile": "Паля",
  "rebar.host.brace": "Розкіс",
  "rebar.host.node": "Вузол",
  "rebar.add": "Додати",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "вільний кінець елемента",
  "rebar.an.issue.short": "елемент занадто короткий",
  "rebar.an.issue.close_nodes": "вузли близько, але не об’єднані",
- "rebar.an.issue.unsupported": "немає шляху до опори",
- "rebar.host.pile": "Паля",
- "rebar.host.raft": "Фундаментна плита",
- "rebar.host.strip_footing": "Стрічковий фундамент"
+ "rebar.an.issue.unsupported": "немає шляху до опори"
 }

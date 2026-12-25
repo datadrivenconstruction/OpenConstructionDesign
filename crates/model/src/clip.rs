@@ -1376,7 +1376,8 @@ fn closure(
             .collect::<Result<Vec<_>, _>>()?;
         for (id, refs, auto) in rows {
             let t: Vec<(&str, i64)> = refs.split(';').flat_map(ref_targets).collect();
-            if auto == 0 && !t.is_empty() && t.iter().all(|(k, i)| contains(&set, k, *i)) {
+            // the chains round the facades (1) are made anew, never copied
+            if auto != 1 && !t.is_empty() && t.iter().all(|(k, i)| contains(&set, k, *i)) {
                 set.entry("dim").or_default().insert(id);
             }
         }

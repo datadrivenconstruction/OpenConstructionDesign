@@ -21,7 +21,7 @@
  "calc.modal.old_mass": "Nieaktualne: ten wynik modalny pochodzi z wcześniejszej wersji i nie obejmuje ciężaru własnego płyt. Okresy i siły sejsmiczne mogą być za małe. Uruchom analizę modalną ponownie i zleć sprawdzenie wyniku inżynierowi.",
  "calc.suspect_lost": "Sprawdź ten wynik: {m} t płyt i obciążeń nie znalazło podpory i brakuje ich w wyniku.",
  "calc.suspect_balance": "Sprawdź ten wynik: obciążenia i reakcje nie są w równowadze.",
- "calc.suspect_edges": "Sprawdź ten wynik: obciążenie z płyt {names} przechodzi w całości lub w większości na belki krawędziowe lub ściany. Inne słupy pod nimi otrzymują za małe obciążenie: nie wymiaruj ich na tej podstawie.",
+ "calc.suspect_edges": "Sprawdź ten wynik: płyty {names} są przekazywane w całości lub w większości na belki krawędziowe lub ściany. Inne słupy pod nimi otrzymują za małe obciążenie: nie wymiaruj ich na tej podstawie.",
  "calc.modal.amp": "Amplituda",
  "calc.modal.amp_off": "Najpierw włącz Pokaż w 3D.",
  "calc.modal.amp_tip": "Największe rysowane przemieszczenie w metrach; skalowany jest tylko obraz, nie wynik.",

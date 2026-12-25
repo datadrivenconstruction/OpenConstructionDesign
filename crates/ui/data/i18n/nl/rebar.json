@@ -57,6 +57,9 @@
  "rebar.host.wall": "Wand",
  "rebar.host.slab": "Vloer",
  "rebar.host.footing": "Fundering",
+ "rebar.host.raft": "Plaatfundering",
+ "rebar.host.strip_footing": "Strokenfundering",
+ "rebar.host.pile": "Paal",
  "rebar.host.brace": "Verband",
  "rebar.host.node": "Knooppunt",
  "rebar.add": "Toevoegen",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "vrij staafeinde",
  "rebar.an.issue.short": "staaf is te kort",
  "rebar.an.issue.close_nodes": "knooppunten liggen dicht bij elkaar maar zijn niet samengevoegd",
- "rebar.an.issue.unsupported": "geen verbinding naar een steunpunt",
- "rebar.host.pile": "Paal",
- "rebar.host.raft": "Funderingsplaat",
- "rebar.host.strip_footing": "Strookfundering"
+ "rebar.an.issue.unsupported": "geen verbinding naar een steunpunt"
 }

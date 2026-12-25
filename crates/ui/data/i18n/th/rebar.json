@@ -57,6 +57,9 @@
  "rebar.host.wall": "ผนัง",
  "rebar.host.slab": "พื้น",
  "rebar.host.footing": "ฐานราก",
+ "rebar.host.raft": "ฐานรากแพ",
+ "rebar.host.strip_footing": "ฐานรากแถบ",
+ "rebar.host.pile": "เสาเข็ม",
  "rebar.host.brace": "ค้ำยัน",
  "rebar.host.node": "โหนด",
  "rebar.add": "เพิ่ม",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "ปลายชิ้นส่วนอิสระ",
  "rebar.an.issue.short": "ชิ้นส่วนสั้นเกินไป",
  "rebar.an.issue.close_nodes": "โหนดอยู่ใกล้กันแต่ยังไม่ได้รวมเข้าด้วยกัน",
- "rebar.an.issue.unsupported": "ไม่มีเส้นทางไปยังจุดรองรับ",
- "rebar.host.pile": "เสาเข็ม",
- "rebar.host.raft": "ฐานรากแพ",
- "rebar.host.strip_footing": "ฐานรากแถบ"
+ "rebar.an.issue.unsupported": "ไม่มีเส้นทางไปยังจุดรองรับ"
 }

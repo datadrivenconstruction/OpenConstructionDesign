@@ -3769,6 +3769,114 @@ mod tests {
         assert_eq!((gables, eaves), (2, 2));
     }
 
+    /// A gable house with a window in every wall: the drawn bodies, the wall quantities and the
+    /// solids of the exported file hold the same volume.
+    #[test]
+    fn drawn_walls_quantities_and_file_agree_under_a_gable_roof() {
+        use ddc_geom::layered::{join, layer_footprints, Layer, Opening, Strip};
+        use ddc_model::{RoofKind, RoofSpec};
+        const LAYERS: [f64; 3] = [0.02, 0.24, 0.12];
+        let tol = ddc_geom::Tol::default();
+        let total: f64 = LAYERS.iter().sum();
+        let win = Opening { along: 3.0, width: 1.2, sill: 0.8, height: 1.4 };
+        let gap = win.width * win.height * total;
+        for height in [3.0, 9.0] {
+            let mut m = Model::open(":memory:").unwrap();
+            let lv = m.add_level("L1", 0.0).unwrap();
+            let layer = |t: f64| LayerSpec { material: "Brick".into(), thickness: t };
+            let wt = m.add_wall_type("ext", &LAYERS.map(layer)).unwrap();
+            let st = m.add_slab_type("Roof", &[layer(0.2)]).unwrap();
+            let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+            let walls: Vec<i64> = (0..4)
+                .map(|i| {
+                    let spec = WallSpec { a: p[i], b: p[(i + 1) % 4], level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None };
+                    m.add_wall(&spec).unwrap()
+                })
+                .collect();
+            for &w in &walls {
+                let o = ddc_model::OpeningSpec { along: win.along, width: win.width, sill: win.sill, height: win.height, kind: "window".into() };
+                m.add_opening(w, &o).unwrap();
+            }
+            let kind = RoofKind::Footprint { ring: p.to_vec(), slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None };
+            m.add_roof(&RoofSpec { level: lv, slab_type: st, offset: 3.0, overhang: 0.6, fascia: 0.0, kind }).unwrap();
+
+            let qty: Vec<f64> = walls
+                .iter()
+                .map(|w| m.sql().query_row("SELECT sum(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap())
+                .collect();
+
+            let tops: Vec<Vec<(f64, f64)>> = walls.iter().map(|&w| m.wall_top_profile(w).unwrap().expect("under the roof")).collect();
+            let strips: Vec<Strip> = (0..4)
+                .map(|i| {
+                    let (a, b) = (p[i], p[(i + 1) % 4]);
+                    let rise = tops[i].iter().fold(height, |h, q| h.max(q.1));
+                    let layers = LAYERS.iter().map(|&t| Layer::new(t)).collect();
+                    Strip { a: v2(a.0, a.1), b: v2(b.0, b.1), layers, offset0: -total / 2.0, base: 0.0, height: rise }
+                })
+                .collect();
+            let joined = join(&strips, tol).unwrap();
+            let fps: Vec<_> = strips.iter().enumerate().map(|(i, s)| layer_footprints(s, &joined.pieces[i], i, tol).unwrap()).collect();
+            let wins: [Vec<Opening>; 4] = std::array::from_fn(|_| vec![win]);
+            let cut = ddc_geom::cut::cut_walls(&strips, &fps, &wins, &[], &[], tol);
+            for i in 0..4 {
+                let s = &strips[i];
+                let drawn: f64 = cut.walls[i]
+                    .iter()
+                    .flatten()
+                    .map(|b| {
+                        let mut mesh = b.as_ref().unwrap().mesh.clone();
+                        ddc_geom::top::apply(&mut mesh, s.a, s.dir(), s.base, s.height, &tops[i]);
+                        mesh.volume()
+                    })
+                    .sum();
+                assert!((drawn - qty[i]).abs() < 1e-6, "height {height}, wall {i}: {drawn} m3 drawn, {} m3 in the quantities", qty[i]);
+            }
+
+            let t = export_ifc(&m).unwrap();
+            let e = step_entities(&t);
+            let num = |a: &str| a.trim().parse::<f64>().unwrap_or(f64::NAN);
+            let pts = |id: u32| -> Vec<(f64, f64)> {
+                refs(&e[&id].1[0])
+                    .iter()
+                    .map(|q| {
+                        let c: Vec<f64> = e[q].1[0].trim_matches(|ch| ch == '(' || ch == ')').split(',').map(num).collect();
+                        (c[0], c[1])
+                    })
+                    .collect()
+            };
+            // outline of an extruded solid
+            let outline = |id: u32| pts(refs(&e[&refs(&e[&id].1[0])[0]].1[2])[0]);
+            let mut file: Vec<f64> = e
+                .values()
+                .filter(|v| v.0 == "IFCWALL")
+                .map(|w| {
+                    refs(&w.1[6])
+                        .iter()
+                        .flat_map(|id| refs(&e[id].1[2]))
+                        .filter(|id| e[id].0 == "IFCSHAPEREPRESENTATION" && e[id].1[1].contains("Body"))
+                        .flat_map(|id| refs(&e[&id].1[3]))
+                        .map(|id| {
+                            let b = &e[&id];
+                            assert!(b.0 == "IFCBOOLEANRESULT" && b.1[0].contains(".INTERSECTION."), "{}", b.0);
+                            // the plan outline, as high as the wall's elevation allows at each point
+                            let plan: Vec<_> = outline(refs(&b.1[1])[0]).iter().map(|q| v2(q.0, q.1)).collect();
+                            let side = outline(refs(&b.1[2])[0]);
+                            let top: Vec<_> = side[2..side.len() - 1].iter().rev().copied().collect();
+                            ddc_geom::top::integral(&plan[..plan.len() - 1], v2(0.0, 0.0), v2(1.0, 0.0), &top).abs()
+                        })
+                        .sum()
+                })
+                .collect();
+            let mut gross: Vec<f64> = qty.iter().map(|q| q + gap).collect();
+            file.sort_by(f64::total_cmp);
+            gross.sort_by(f64::total_cmp);
+            assert_eq!(file.len(), 4);
+            for (f, g) in file.iter().zip(&gross) {
+                assert!((f - g).abs() < 1e-3, "height {height}: {file:?} m3 in the file, {gross:?} m3 in the model");
+            }
+        }
+    }
+
     #[test]
     fn an_arc_wall_with_a_top_profile_is_clipped_in_sectors() {
         let mut m = Model::open(":memory:").unwrap();

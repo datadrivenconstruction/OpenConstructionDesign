@@ -1,12 +1,12 @@
 name: ci
 on:
   # Pull requests and manual runs get the required gate: Windows only, no generator, no heavy or
-  # timing tests. The full suite (every test, Windows and Linux, macOS) runs every 3 hours; the
+  # timing tests. The full suite (every test, Windows and Linux, macOS) runs once a night; the
   # generator and the heavy tests also report there without blocking anything. Pushes to main run
   # the same gate. After a green scheduled run on main a preview tag and release are made, only
-  # inside the publish window (see tools/preview_tag.py).
+  # inside the publish window (see tools/preview_tag.py); the hour leaves 4 h of that window.
   schedule:
-    - cron: '0 */3 * * *'
+    - cron: '17 1 * * *'
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**', 'site/**']
@@ -44,6 +44,8 @@ jobs:
       builds: ${{ steps.m.outputs.builds }}
       tests: ${{ steps.m.outputs.tests }}
       done: ${{ steps.done.outputs.skip || (inputs.tier == 'perf' && 'true') || '' }}
+      prior: ${{ steps.done.outputs.prior }}
+      prior_url: ${{ steps.done.outputs.url }}
     permissions:
       contents: read
       actions: read
@@ -66,7 +68,8 @@ jobs:
         env:
           FULL: ${{ steps.t.outputs.full }}
         run: python3 tools/ci_archive.py matrix "$FULL" >> "$GITHUB_OUTPUT"
-      # A push to main or a timer run of a commit that is already green does not repeat the long jobs.
+      # A push to main of a commit that is already green, and a nightly run of a commit that already has a
+      # finished full verdict (red stays red in gate-ok), do not repeat the long jobs.
       # The names and the supply chain always run: a new advisory can turn an unchanged commit red.
       # A push that changes what the build cache depends on runs, because only main fills that cache.
       # Any error leaves the answer empty or false, and then everything runs.
@@ -82,12 +85,13 @@ jobs:
             git fetch -q --depth=1 origin "$BEFORE"
             git diff --quiet "$BEFORE" HEAD -- Cargo.lock ':(glob)**/Cargo.toml' rust-toolchain.toml .cargo .github || { echo "the build setup changed"; exit 0; }
           fi
-          python3 tools/ci_skip.py green "$SCOPE" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          mode=green; [ "$SCOPE" = gate ] || mode=finished
+          python3 tools/ci_skip.py "$mode" "$SCOPE" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   names:
     name: licence and trademark lint (required)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -105,6 +109,18 @@ jobs:
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
+      - run: python tools/test_release_ready.py
+      - run: python tools/test_net_files.py
+      # for the test jobs, which start much later; without it they ask the servers themselves
+      - name: files from the net
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: ./.github/actions/net-cache
+        with:
+          fill: 'true'
+      - run: python tools/test_compile_lane.py
+      - run: python tools/test_ci_order.py
 
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
   # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once per group,
@@ -199,6 +215,8 @@ jobs:
         with:
           name: tests-${{ matrix.group }}-${{ matrix.os }}
           path: ci-archive
+      - uses: ./.github/actions/net-cache
+        continue-on-error: true
       - name: test shard
         shell: bash
         run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
@@ -217,9 +235,10 @@ jobs:
   # The generator is frozen: its tests run whole and unchanged, and report without blocking.
   generator:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
-    needs: plan
+    # after the blocking builds, so that it takes no machine from them; a red build does not stop it
+    needs: [plan, build, clippy, wasm, release-budgets]
     # nightly, a full manual run, or a pull request with the label `gen`
-    if: needs.plan.outputs.done != 'true' && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen'))
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
     continue-on-error: true
     runs-on: windows-latest
     timeout-minutes: 120
@@ -247,8 +266,8 @@ jobs:
   # Timing measurements and heavy matrices: they run and report, and block nothing.
   heavy:
     name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)
-    needs: plan
-    if: needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true'
+    needs: [plan, build, clippy, wasm, release-budgets]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -362,9 +381,9 @@ jobs:
 
   uq:
     name: uq quality bench (advisory)
-    needs: plan
+    needs: [plan, build, clippy, wasm, release-budgets]
     # in full runs only: the score never blocks
-    if: needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 90
     # Reports the AI build quality score; a low score never blocks.
@@ -421,8 +440,8 @@ jobs:
 
   macos-check:
     name: macOS build check (beta, advisory)
-    needs: plan
-    if: needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true'
+    needs: [plan, build, clippy, wasm, release-budgets]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 90
     continue-on-error: true
@@ -459,15 +478,37 @@ jobs:
     steps:
       - shell: bash
         run: |
+          echo "Generator, timing/heavy, uq and macOS jobs block nothing and may still run: see the job 'non-blocking report'." >> "$GITHUB_STEP_SUMMARY"
           for r in "${{ needs.plan.result }}" "${{ needs.names.result }}" "${{ needs.supply.result }}"; do
             [ "$r" = success ] || { echo "gate: $r"; exit 1; }
           done
-          # the long jobs are skipped together, and only when plan found the same commit green
+          # the long jobs are skipped together, and only when plan found a verdict of the same commit
           want=success
-          if [ "${{ needs.plan.outputs.done }}" = true ]; then want=skipped; echo "already green, see plan"; fi
+          if [ "${{ needs.plan.outputs.done }}" = true ]; then
+            want=skipped
+            if [ "${{ needs.plan.outputs.prior }}" = failure ]; then echo "gate: this commit is already red: ${{ needs.plan.outputs.prior_url }}"; exit 1; fi
+            echo "already checked, see plan"
+          fi
           for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.release-budgets.result }}"; do
             [ "$r" = "$want" ] || { echo "gate: $r"; exit 1; }
           done
+
+  # gate-ok does not wait for the jobs that block nothing, so their red is told here, in the same run.
+  nonblocking:
+    name: non-blocking report
+    needs: [plan, gate-ok, generator, heavy, uq, macos-check]
+    if: ${{ always() && needs.plan.outputs.full == 'true' && needs.plan.outputs.done != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_skip.py nonblocking "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Nightly preview: only a scheduled run on main (or a dry run by hand, which creates nothing).
   # Needs the gate green and a commit without a preview tag; then takes the next free
@@ -526,9 +567,11 @@ jobs:
   preview-release:
     name: preview release
     needs: preview-plan
-    if: needs.preview-plan.outputs.create == 'true'
+    # !cancelled(): the long jobs skipped by plan would otherwise skip this one too, and the tag has no release
+    if: ${{ !cancelled() && needs.preview-plan.result == 'success' && needs.preview-plan.outputs.create == 'true' }}
     permissions:
       contents: write
+      actions: read
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.preview-plan.outputs.tag }}

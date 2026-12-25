@@ -57,6 +57,9 @@
  "rebar.host.wall": "קיר",
  "rebar.host.slab": "רצפה",
  "rebar.host.footing": "יסוד",
+ "rebar.host.raft": "פלטת יסוד",
+ "rebar.host.strip_footing": "יסוד עובר",
+ "rebar.host.pile": "כלונס",
  "rebar.host.brace": "מהמב",
  "rebar.host.node": "צומת",
  "rebar.add": "הוסף",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "קצה אלמנט חופשי",
  "rebar.an.issue.short": "האלמנט קצר מדי",
  "rebar.an.issue.close_nodes": "צמתים קרובים אך לא מאוחדים",
- "rebar.an.issue.unsupported": "אין נתיב לתמיכה",
- "rebar.host.pile": "כלונס",
- "rebar.host.raft": "רפסודה",
- "rebar.host.strip_footing": "יסוד רציף"
+ "rebar.an.issue.unsupported": "אין נתיב לתמיכה"
 }

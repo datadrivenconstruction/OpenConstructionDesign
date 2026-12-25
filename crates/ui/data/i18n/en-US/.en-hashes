@@ -132,7 +132,7 @@
 "first_card.card.less": "1ff4995b",
 "first_card.card.more": "1942901a",
 "fmenu.export.dwg": "6db0f3db",
-"gen.none_hint": "d56658e8",
+"gen.none_hint": "6a06bfb3",
 "gen.none_hint_web": "260c3f44",
 "help_sample.bathroom": "220c75a2",
 "help_sample.beam_200x400": "76038a02",
@@ -351,5 +351,7 @@
 "ai.assumed.skipped": "4bf70cb1",
 "ai.assumed.small": "98390bfa",
 "ai.assumed.founded": "eeb810e8",
-"ai.assumed.lost": "b1963e44"
+"ai.assumed.lost": "b1963e44",
+"v3d.stale.rebuild": "21b07862",
+"v3d.stale.line": "4dc7d69f"
 }

@@ -642,6 +642,11 @@ impl Row {
     }
 }
 
+/// Whether a filter on `key` has anything to read on `r`.
+pub fn carries(r: &Row, key: &str) -> bool {
+    r.num(key).is_some() || r.text(key).is_some()
+}
+
 /// Levels by elevation and units for comparison.
 pub struct Env {
     pub levels: Vec<(i64, String)>,
@@ -753,6 +758,8 @@ fn qnum(key: &str, v: &str, u: Units) -> Option<f64> {
 
 /// [`qnum`] with the decimal mark given; an ambiguous `1,5` in the point locale is refused.
 fn qnum_mark(key: &str, v: &str, u: Units, mark: DecimalMark) -> Option<f64> {
+    // filter text: a point stays a decimal, as in its plain numbers
+    let _filter = crate::units::plain_points();
     let t = v.trim();
     if !LENGTHS.contains(&key) {
         return parse_locale_number(t, mark).ok();
@@ -1510,17 +1517,18 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
     out.extend(query_rows(
         ed,
         "SELECT s.id, s.level, t.name, s.offset,
-            (SELECT coalesce(sum(thickness), 0) FROM slab_type_layer WHERE stype=s.stype)
+            (SELECT coalesce(sum(thickness), 0) FROM slab_type_layer WHERE stype=s.stype),
+            (SELECT area FROM slab_qty WHERE slab=s.id ORDER BY pos LIMIT 1),
+            (SELECT sum(volume) FROM slab_qty WHERE slab=s.id)
          FROM slab s JOIN slab_type t ON t.id=s.stype ORDER BY s.id",
         |r| {
-            Ok(row(
-                Sel::Slab(r.get(0)?),
-                "floor",
-                r.get(1)?,
-                r.get(2)?,
-                String::new(),
-                vec![("offset", r.get(3)?), ("thickness", r.get(4)?)],
-            ))
+            let mut nums = vec![("offset", r.get(3)?), ("thickness", r.get(4)?)];
+            for (k, i) in [("area", 5), ("volume", 6)] {
+                if let Some(x) = r.get::<_, Option<f64>>(i)? {
+                    nums.push((k, x));
+                }
+            }
+            Ok(row(Sel::Slab(r.get(0)?), "floor", r.get(1)?, r.get(2)?, String::new(), nums))
         },
     ));
     out.extend(query_rows(

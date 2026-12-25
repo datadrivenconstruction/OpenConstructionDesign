@@ -1,0 +1,206 @@
+{
+ "prompt": "A house under a cross-gable roof",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       12,
+       0
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       12,
+       0
+      ],
+      "b": [
+       12,
+       6
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       12,
+       6
+      ],
+      "b": [
+       6,
+       6
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       6,
+       6
+      ],
+      "b": [
+       6,
+       11
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       6,
+       11
+      ],
+      "b": [
+       0,
+       11
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       0,
+       11
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        12,
+        6
+       ],
+       [
+        6,
+        6
+       ],
+       [
+        6,
+        11
+       ],
+       [
+        0,
+        11
+       ]
+      ],
+      "offset": 3.0,
+      "slope": 35,
+      "overhang": 0.5
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Gable ends",
+    "target": {
+     "refs": [
+      "roof:n7"
+     ]
+    },
+    "set": {
+     "slopes": [
+      35,
+      null,
+      35,
+      35,
+      null,
+      35
+     ]
+    }
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Walls to the roof",
+    "target": {
+     "refs": [
+      "roof:n7"
+     ]
+    },
+    "set": {
+     "walls": "wall:n1,wall:n2,wall:n3,wall:n4,wall:n5,wall:n6"
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Windows",
+    "cat": "window",
+    "items": [
+     {
+      "wall": "wall:n1",
+      "along": 6.0,
+      "width": 1.2,
+      "height": 1.1,
+      "sill": 0.6
+     },
+     {
+      "wall": "wall:n2",
+      "along": 3.0,
+      "width": 1.2,
+      "height": 1.1,
+      "sill": 0.6
+     },
+     {
+      "wall": "wall:n3",
+      "along": 3.0,
+      "width": 1.2,
+      "height": 1.1,
+      "sill": 0.6
+     },
+     {
+      "wall": "wall:n4",
+      "along": 2.5,
+      "width": 1.2,
+      "height": 1.1,
+      "sill": 0.6
+     },
+     {
+      "wall": "wall:n5",
+      "along": 3.0,
+      "width": 1.2,
+      "height": 1.1,
+      "sill": 0.6
+     },
+     {
+      "wall": "wall:n6",
+      "along": 5.5,
+      "width": 1.2,
+      "height": 1.1,
+      "sill": 0.6
+     }
+    ]
+   }
+  ]
+ ]
+}

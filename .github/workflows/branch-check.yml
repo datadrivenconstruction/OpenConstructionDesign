@@ -1,6 +1,6 @@
 name: branch-check
 # the run title names the branch and the mode, so a queue of runs can be told apart
-run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
+run-name: ${{ inputs.compile_only && 'compile ' || '' }}${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
 # Checks a development branch merged onto the current main: tests of the changed crates,
 # a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
 # as the artifact `failures` so the release side can compare it with the known failures. Failed
@@ -9,6 +9,8 @@ run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '
 # has its own artifact `failures-without` and never changes the verdict of the branch.
 # `branch` may name several branches (and `without` as many refs, `-` for none): one job per side
 # each; the artifacts of the second and later branches end in -2, -3, ...
+# With `compile_only` nothing is tested: one ubuntu job type-checks the named branches one after
+# another (tools/compile_lane.py), so that a compile error is known before a test run is queued.
 on:
   # started by hand only: a full run on every push kept the runners from the check of main
   workflow_dispatch:
@@ -44,6 +46,10 @@ on:
         description: "also the whole-app suites of tests/cross.txt whenever app code is tested (ddc-app changed or app_filter given)"
         type: boolean
         default: true
+      compile_only:
+        description: only `cargo check` of every branch, one ubuntu job, goes on after a red one; the other inputs are ignored
+        type: boolean
+        default: false
       mac_pack:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
@@ -56,7 +62,7 @@ permissions:
   contents: read
 concurrency:
   # a re-dispatch of the same check replaces the old one; another os, gate or without ref runs beside it
-  group: branch-check-${{ inputs.branch || github.ref }}-${{ inputs.os }}-${{ inputs.gate }}-${{ inputs.without }}
+  group: branch-check-${{ inputs.compile_only && 'compile-' || '' }}${{ inputs.branch || github.ref }}-${{ inputs.os }}-${{ inputs.gate }}-${{ inputs.without }}
   cancel-in-progress: true
 env:
   # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
@@ -65,7 +71,53 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
+  compile-lane:
+    name: compile lane
+    if: ${{ inputs.compile_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # the lane moves the checkout from branch to branch: run the tool of the dispatched ref from outside it
+      - name: keep the tool
+        shell: bash
+        run: |
+          cp tools/compile_lane.py "$RUNNER_TEMP/compile_lane.py"
+          git config user.name check && git config user.email check@local
+          git checkout -q -f --detach origin/main
+          echo "main_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev clang llvm
+      # type-check artifacts have their own cache: the test caches hold compiled libraries under other keys
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: compile-lane
+          cache-on-failure: true
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: check every branch
+        shell: bash
+        env:
+          BRANCHES: ${{ inputs.branch }}
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
+          SCCACHE_IDLE_TIMEOUT: "0"
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+        run: |
+          read -r -a bs <<< "$BRANCHES"
+          python "$RUNNER_TEMP/compile_lane.py" "$main_sha" "${bs[@]}"
+
   plan:
+    if: ${{ !inputs.compile_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -98,6 +150,12 @@ jobs:
           OS: ${{ inputs.os || 'auto' }}
         run: |
           git config user.name check && git config user.email check@local
+          # a branch that only collides with the README of main takes that one; any other conflict stays red
+          merge_main() {
+            git merge --no-edit -q "$main_sha" && return 0
+            [ "$(git diff --name-only --diff-filter=U)" = README.md ] || { git merge --abort || true; return 1; }
+            git checkout -q --theirs README.md && git add README.md && git commit -q --no-edit
+          }
           main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
           read -r -a bs <<< "$BRANCHES"; read -r -a ws <<< "$WITHOUT"
           [ ${#ws[@]} -le ${#bs[@]} ] || { echo "::error::more without refs than branches"; exit 1; }
@@ -107,9 +165,9 @@ jobs:
             w="${ws[$((i-1))]:--}"
             ref=$(git rev-parse -q --verify "origin/$b^{commit}" || git rev-parse -q --verify "$b^{commit}") || { echo "::error::no such ref: $b"; exit 1; }
             git checkout -q -f --detach "$ref"
-            if git merge --no-edit -q "$main_sha"; then
+            if merge_main; then
               pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
-            else git merge --abort || true; pk=""; fi
+            else pk=""; fi
             [ -z "$CRATES" ] || pk="$CRATES"
             [ "$GATE" != true ] || pk="ddc-ui ddc-ai"
             pk=$(echo $pk)
@@ -164,7 +222,13 @@ jobs:
         run: |
           git config user.name check && git config user.email check@local
           echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          git merge --no-edit -q "$main_sha" || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
+          # a branch that only collides with the README of main takes that one; any other conflict stays red
+          merge_main() {
+            git merge --no-edit -q "$main_sha" && return 0
+            [ "$(git diff --name-only --diff-filter=U)" = README.md ] || { git merge --abort || true; return 1; }
+            git checkout -q --theirs README.md && git add README.md && git commit -q --no-edit
+          }
+          merge_main || { echo "conflict with main" > conflict.txt; exit 1; }
       - uses: actions/setup-python@v5
         id: python
         with:
@@ -230,6 +294,38 @@ jobs:
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
           # the server ends after 10 idle minutes and its counters with it; long test runs are idle
           echo "SCCACHE_IDLE_TIMEOUT=0" >> "$GITHUB_ENV"
+      # the files of tools/net_files.txt that tests and validators read; list and tool of the dispatched ref, as an
+      # older branch has none. Without the cache each of them is fetched where it is needed
+      - name: list of files from the net
+        id: net
+        if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
+        shell: bash
+        run: |
+          for f in net_files.py net_files.txt; do git show "$GITHUB_SHA:tools/$f" > "$RUNNER_TEMP/$f"; done
+          echo "key=net-files-$(git rev-parse "$GITHUB_SHA:tools/net_files.txt")" >> "$GITHUB_OUTPUT"
+          echo "DDC_NET_CACHE=$GITHUB_WORKSPACE/.net-cache" >> "$GITHUB_ENV"
+      - id: net_kept
+        if: ${{ !cancelled() && steps.net.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: .net-cache
+          key: ${{ steps.net.outputs.key }}
+          enableCrossOsArchive: true
+      - name: files from the net
+        id: net_fill
+        if: ${{ !cancelled() && steps.net.outcome == 'success' && steps.net_kept.outputs.cache-hit != 'true' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        run: python "$RUNNER_TEMP/net_files.py" fill .net-cache tests tools
+      - if: ${{ !cancelled() && steps.net_fill.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .net-cache
+          key: ${{ steps.net.outputs.key }}
+          enableCrossOsArchive: true
       - name: app filter
         id: setup
         if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
@@ -397,7 +493,7 @@ jobs:
             echo "== independent DWG reader $DWG_READER"
             (python -m pip install -q lxml || true) &&
             python tools/test_dwg_external_check.py &&
-            curl -fsSL -o "$lr.tar.xz" "https://github.com/LibreDWG/libredwg/releases/download/$DWG_READER/libredwg-$DWG_READER.tar.xz" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://github.com/LibreDWG/libredwg/releases/download/$DWG_READER/libredwg-$DWG_READER.tar.xz" "$lr.tar.xz" "$DWG_READER_SHA256" &&
             echo "$DWG_READER_SHA256  $lr.tar.xz" | sha256sum -c - &&
             mkdir -p "$lr" && tar -xJf "$lr.tar.xz" -C "$lr" --strip-components=1 &&
             (cd "$lr" && ./configure -q --disable-bindings --disable-shared --disable-werror --enable-trace CFLAGS="-O0 -std=gnu11 -fwrapv -fno-strict-aliasing -Wno-error" > configure.log && make -s -j"$(nproc)" -C src > make.log && make -s -C programs dwgread dwg2dxf >> make.log) &&
@@ -422,13 +518,13 @@ jobs:
           (
             echo "== independent energy validators"
             sudo apt-get install -y -q libxml2-utils &&
-            curl -fsSL -o "$RUNNER_TEMP/gbxml.xsd" "https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/${GBXML_XSD_COMMIT}/GreenBuildingXML_Ver7.03.xsd" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/${GBXML_XSD_COMMIT}/GreenBuildingXML_Ver7.03.xsd" "$RUNNER_TEMP/gbxml.xsd" &&
             test "$(wc -c < "$RUNNER_TEMP/gbxml.xsd")" -gt 100000 &&
             cargo test -p ddc-cli --features link --test energy -- --nocapture &&
             rm -f "$RUNNER_TEMP/energy_bad" &&
             test "$(ls "$DDC_ENERGY_OUT"/*.gbxml | wc -l)" -ge 2 &&
             for f in "$DDC_ENERGY_OUT"/*.gbxml; do xmllint --noout --schema "$RUNNER_TEMP/gbxml.xsd" "$f" || touch "$RUNNER_TEMP/energy_bad"; done;
-            curl -fsSL -o "$RUNNER_TEMP/ep.tar.gz" "https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/${ENERGYPLUS_TAR}" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/${ENERGYPLUS_TAR}" "$RUNNER_TEMP/ep.tar.gz" &&
             mkdir -p "$RUNNER_TEMP/ep" && tar -xzf "$RUNNER_TEMP/ep.tar.gz" -C "$RUNNER_TEMP/ep" --strip-components=1 &&
             test "$(ls "$DDC_ENERGY_OUT"/*.idf | wc -l)" -ge 2 &&
             for f in "$DDC_ENERGY_OUT"/*.idf; do
@@ -457,7 +553,7 @@ jobs:
           jar="$RUNNER_TEMP/odfvalidator.jar"; out="$RUNNER_TEMP/odt"; rc=0
           {
             echo "== independent ODF validator $ODFVALIDATOR"
-            curl -fsSL -o "$jar" "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/$ODFVALIDATOR/odfvalidator-$ODFVALIDATOR-jar-with-dependencies.jar" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/$ODFVALIDATOR/odfvalidator-$ODFVALIDATOR-jar-with-dependencies.jar" "$jar" &&
             echo "$ODFVALIDATOR_SHA256  $jar" | sha256sum -c - &&
             test "$(ls "$out"/*.odt | wc -l)" -ge 2 &&
             for f in "$out"/*.odt; do
@@ -477,7 +573,8 @@ jobs:
           {
             echo "== glTF-Validator"
             d="$RUNNER_TEMP/glb"; n=$(ls "$d"/*.glb 2>/dev/null | wc -l); echo "files: $n"; [ "$n" -gt 0 ] &&
-            (cd "$RUNNER_TEMP" && npm install --no-save --silent gltf-validator@2.0.0-dev.3.10) &&
+            python "$RUNNER_TEMP/net_files.py" get https://registry.npmjs.org/gltf-validator/-/gltf-validator-2.0.0-dev.3.10.tgz "$RUNNER_TEMP/gltf-validator.tgz" &&
+            (cd "$RUNNER_TEMP" && npm install --no-save --silent ./gltf-validator.tgz) &&
             DIR="$d" NODE_PATH="$RUNNER_TEMP/node_modules" node -e '
               const v=require("gltf-validator"),fs=require("fs"),d=process.env.DIR;
               (async()=>{let bad=0;
@@ -543,7 +640,7 @@ jobs:
   without:
     name: without ${{ matrix.without }} vs ${{ matrix.branch }}
     needs: [plan, check]
-    if: ${{ !cancelled() && needs.plan.outputs.pairs != '[]' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.pairs != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -581,7 +678,7 @@ jobs:
 
   mac-pack:
     name: macOS pack check
-    if: ${{ inputs.mac_pack }}
+    if: ${{ inputs.mac_pack && !inputs.compile_only }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

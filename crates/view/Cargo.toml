@@ -18,6 +18,11 @@ default = ["gpu"]
 gpu = ["ddc-render/gpu"]
 
 [[example]]
+name = "paging_bench"
+test = true
+required-features = ["gpu"]
+
+[[example]]
 name = "viewer"
 # `cargo test` runs the example's own test, so it cannot rot
 test = true

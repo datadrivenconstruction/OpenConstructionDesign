@@ -450,6 +450,64 @@ pub(crate) fn own_wall_depths(db: &Connection) -> Result<HashMap<(i64, i64), f64
     Ok(out)
 }
 
+/// Walls attached to a roof whose stored top stands above that roof's top surface: a hand-set
+/// top, or one kept because the edited roof no longer gave a new one. Judged on the axis, so the
+/// face of a thick wall down the slope is no finding.
+pub(crate) fn rising_walls(db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
+    type Row = (i64, i64, V2, V2, f64, String);
+    let rows: Vec<Row> = db
+        .prepare(
+            "SELECT w.top_roof, w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, \
+             w.top_profile FROM wall w JOIN level l ON l.id = w.level \
+             WHERE w.top_roof IS NOT NULL AND w.top_profile IS NOT NULL AND w.bulge=0 \
+             ORDER BY w.top_roof, w.id",
+        )?
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, v2(r.get(2)?, r.get(3)?), v2(r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    let mut last: Option<(i64, Option<(Roof, f64)>)> = None;
+    for (id, wall, a, b, base, text) in rows {
+        if last.as_ref().map(|l| l.0) != Some(id) {
+            let built = load(db, id).and_then(|s| {
+                let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
+                Ok((crate::roof_edge::shape(db, id, &s)?, t))
+            });
+            last = Some((id, built.ok()));
+        }
+        let Some((roof, t)) = last.as_ref().and_then(|l| l.1.as_ref()) else { continue };
+        let (Some(top), len) = (crate::walls::parse_top_profile(&text), (b - a).len()) else { continue };
+        if len < 1e-9 {
+            continue;
+        }
+        let mut us: Vec<f64> = roof.underside_along(a, b, *t).iter().chain(&top).map(|p| p.0).collect();
+        us.extend([0.0, len]);
+        us.retain(|u| (0.0..=len).contains(u));
+        us.sort_by(f64::total_cmp);
+        // inside each piece, next to its ends: a step has two values on the break itself
+        let mut worst: Option<(f64, f64)> = None;
+        for w in us.windows(2).filter(|w| w[1] - w[0] > 1e-6) {
+            for k in [0.001, 0.5, 0.999] {
+                let u = w[0] + (w[1] - w[0]) * k;
+                let Some(z) = roof.surface_at(a + (b - a) * (u / len)) else { continue };
+                let over = base + ddc_geom::top::height_at(&top, u) - z;
+                if over > 0.01 && worst.is_none_or(|x| over > x.0) {
+                    worst = Some((over, u));
+                }
+            }
+        }
+        if let Some((over, u)) = worst {
+            out.push(crate::ElementWarning {
+                table: "wall",
+                id: wall,
+                message: format!("rises {over:.2} m above roof {id} it is attached to, {u:.2} m from its start"),
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// Recomputes the profiles of walls attached to roof `id` (with snapshots for undo).
 pub(crate) fn reattach(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Error> {
     let walls = ids(db, "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id", id)?;
@@ -541,7 +599,7 @@ impl Model {
             let inv = Inv::default()
                 .delete("roof_vertex", "roof", id)
                 .delete("roof", "id", id);
-            let inv = crate::roof_auto::sync(db, inv, None)?;
+            let inv = crate::roof_auto::sync_roof(db, inv, id)?;
             Ok((id, id, inv))
         })
     }
@@ -565,7 +623,7 @@ impl Model {
             let inv = crate::roof_edge::follow_roof(db, inv, id, &old, s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
-            let inv = crate::roof_auto::sync(db, inv, None)?;
+            let inv = crate::roof_auto::sync_roof(db, inv, id)?;
             Ok(((), id, inv))
         })
     }
@@ -598,7 +656,7 @@ impl Model {
             geometry_of(db, id, &s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
-            let inv = crate::roof_auto::sync(db, inv, None)?;
+            let inv = crate::roof_auto::sync_roof(db, inv, id)?;
             Ok(((), id, inv))
         })
     }

@@ -410,6 +410,15 @@ mod tests {
         ref Left x = 0\nref Right x = 800mm\n\
         extrude Plate rect(Left, 0, Right, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\n";
 
+    #[test]
+    fn a_family_value_keeps_the_point_as_decimal_in_german() {
+        let old = crate::units::ui_decimal_mark();
+        crate::units::set_ui_decimal_mark(crate::units::DecimalMark::Comma);
+        let got = crate::with_test_locale(ddc_ui::Lang::De, || value_src(Kind::Length, "1.200"));
+        crate::units::set_ui_decimal_mark(old);
+        assert_eq!(got, Ok("0.0012m".to_string()));
+    }
+
     fn fx() -> (Model, i64, i64) {
         let mut m = Model::open(":memory:").unwrap();
         let level = m.add_level("L1", 3.0).unwrap();

@@ -8,5 +8,7 @@
  "ai.assumed.skipped": "Elementos ignorados porque já têm armadura: {n}. O dimensionamento de uma versão anterior pode ser insuficiente: exclua a armadura antiga e execute novamente.",
  "ai.assumed.small": "Aviso: alguns elementos ou sapatas são pequenos para a carga; as notas da resposta os indicam.",
  "ai.assumed.founded": "Pilares e paredes ignorados porque já têm fundações: {n}. O dimensionamento de uma versão anterior pode ser insuficiente: exclua as fundações antigas e execute novamente.",
- "ai.assumed.lost": "Aviso: a carga de uma laje ou cobertura não encontrou apoio e não está em nenhuma destas dimensões; as notas da resposta a indicam."
+ "ai.assumed.lost": "Aviso: a carga de uma laje ou cobertura não encontrou apoio e não está em nenhuma destas dimensões; as notas da resposta a indicam.",
+ "ai.assumed.prelim_wind": "Vento {v} kN/m² conforme informado. Sem cargas de sismo ou de ponte rolante. Preliminar, um engenheiro precisa verificar.",
+ "ai.assumed.prelim_wind_walls": "Foi informado vento de {v} kN/m², mas só foram criadas paredes estruturais, e as paredes não são verificadas ao vento. Sem cargas de sismo ou de ponte rolante. Preliminar, um engenheiro precisa verificar."
 }

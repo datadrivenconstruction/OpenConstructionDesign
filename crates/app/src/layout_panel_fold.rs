@@ -363,13 +363,17 @@ fn a_new_profile_opens_the_browser_strip_by_mouse_and_keyboard() {
             let p = settle(&mut a, &ctx, &mut th);
             let chev = panel_fold::text(&a.sh.cat, d, false, None).unwrap().name;
             let name = a.sh.cat.t(d.name_key);
+            // the browser opened over the canvas is a window, whose chevron takes its words from
+            // the shared lookup; in a test build that one is not switched by the catalog
+            let over = panel_fold::text_with(&|k, a| crate::tr(k, a), d, false, Some(&name)).unwrap().name;
+            let opened = |p: &Probe| has_button(p, &chev) || has_button(p, &over);
             // the strip is the narrow one: a command button may carry the same name
             let strip = p.controls.iter().find(|c| c.role == Role::Button && c.label == name && c.rect.width() <= crate::shell::fold::RAIL_W + 0.5);
             let Some(at) = strip.map(|c| c.rect.center()) else {
                 bad.push(format!("{lang:?}: no strip named {name:?}"));
                 continue;
             };
-            if has_button(&p, &chev) {
+            if opened(&p) {
                 bad.push(format!("{lang:?}: the browser is open before it was asked for"));
             }
             if !by_key {
@@ -381,7 +385,7 @@ fn a_new_profile_opens_the_browser_strip_by_mouse_and_keyboard() {
                 bad.push(format!("{lang:?}: Tab never reaches the strip {name:?}"));
                 continue;
             }
-            if !has_button(&settle(&mut a, &ctx, &mut th), &chev) {
+            if !opened(&settle(&mut a, &ctx, &mut th)) {
                 let way = if by_key { "Enter" } else { "a click" };
                 let seen: Vec<_> = settle(&mut a, &ctx, &mut th)
                     .controls

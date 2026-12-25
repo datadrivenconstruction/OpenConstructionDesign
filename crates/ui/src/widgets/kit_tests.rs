@@ -407,6 +407,60 @@ fn tab_through_a_number_changes_nothing() {
     }
 }
 
+/// 1.200 clicked `from_right` points from the right end, the `first` text typed in the pass of the
+/// click and `then` in the next one: the number after Enter.
+fn typed_with_the_click(from_right: f32, first: &str, then: &str) -> f64 {
+    let nf = NumberFormat {
+        decimal: ',',
+        group: Some('.'),
+    };
+    let (ctx, th) = ready(Mode::Light, Density::Compact);
+    let mut v = 1200.0;
+    let mut pass = |events: Vec<Event>| {
+        let input = RawInput {
+            events,
+            ..Default::default()
+        };
+        num_pass(&ctx, &th, input, &mut v, 0, nf, false)
+    };
+    pass(vec![]);
+    let r = pass(vec![]).response.rect;
+    let pos = egui::pos2(r.right() - from_right, r.center().y);
+    pass(vec![Event::PointerMoved(pos)]);
+    let button = |pressed| Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    let out = pass(vec![button(true), button(false), Event::Text(first.into())]);
+    assert!(
+        out.response.has_focus() && out.changed,
+        "focus and digit came in one pass"
+    );
+    pass(vec![Event::Text(then.into())]);
+    pass(key(Key::Enter).events);
+    v
+}
+
+/// A slow pass can hold the press that gives focus and the first digit: the group mark shown until
+/// then must not turn 1.200 with a 0 added into 1.2.
+#[test]
+fn a_digit_in_the_pass_that_gives_focus_leaves_no_group_mark() {
+    assert_eq!(typed_with_the_click(1.0, "0", "0"), 120000.0);
+}
+
+/// Wherever the click lands, the second digit follows the first.
+#[test]
+fn the_caret_keeps_its_digit_when_the_group_mark_goes() {
+    let got: Vec<f64> = (0..20)
+        .map(|i| typed_with_the_click(1.0 + 3.0 * i as f32, "5", "6"))
+        .collect();
+    let right = [561200.0, 156200.0, 125600.0, 120560.0, 120056.0];
+    assert!(got.iter().all(|v| right.contains(v)), "{got:?}");
+    assert!(got.contains(&125600.0), "a click after the 2: {got:?}");
+}
+
 #[test]
 fn enter_on_an_untouched_number_changes_nothing() {
     let (ctx, th) = ready(Mode::Light, Density::Compact);
