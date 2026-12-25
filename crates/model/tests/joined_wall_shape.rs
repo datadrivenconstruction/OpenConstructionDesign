@@ -78,6 +78,31 @@ fn the_core_of_a_joined_wall_ends_under_the_roof_structure() {
 }
 
 #[test]
+fn another_core_layer_changes_the_volume_of_a_joined_wall() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let w = wall(&mut m, level);
+    let slab_type = m.add_slab_type("Roof", &[layer("Tiles", 0.05), layer("Rafters", 0.15), layer("Gypsum board", 0.02)]).unwrap();
+    let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+    let kind = RoofKind::Footprint { ring, slopes: vec![None, Some(35.0), None, Some(35.0)], mansard: None };
+    m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.4, fascia: 0.0, kind }).unwrap();
+    let ridge = m.wall_top_profile(w).unwrap().unwrap().iter().map(|p| p.1).fold(f64::MIN, f64::max);
+    // the beam reaches out of the wall: what it takes depends on the top of each layer
+    beam(&mut m, level, w, 3.0, ridge);
+    let same = |m: &Model, name: &str| {
+        for (k, (v, s)) in stored(m, w).into_iter().zip(body(m, w)).enumerate() {
+            assert!((v - s.0).abs() < 1e-6, "{name}, layer {k}: stored {v}, body {}", s.0);
+        }
+    };
+    same(&m, "brick core");
+    let was = stored(&m, w);
+    let wall_type = m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+    m.set_wall_layer_flags(wall_type, 1, true, None).unwrap();
+    assert!((stored(&m, w)[0] - was[0]).abs() > 1e-4, "the brick is no core now");
+    same(&m, "plaster core");
+}
+
+#[test]
 fn a_joined_wall_keeps_the_bottom_of_its_profile() {
     for (name, low) in [("raised", 0.5), ("lowered", -0.5)] {
         for top in [3.0, 4.0] {
