@@ -27,7 +27,8 @@ use ddc_model::{
 use rusqlite::types::Value;
 use rusqlite::OptionalExtension;
 use serde_json::{json, Value as J};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 mod dc_plan;
 mod net;
@@ -1836,21 +1837,64 @@ fn key_map(p: &GProject, building: u32) -> BTreeMap<u32, String> {
     m
 }
 
+fn key_of(m: &Model, table: &str, id: i64) -> Option<String> {
+    let sql = "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3";
+    let at = rusqlite::params![table, id, ddc_model::KEY_PROP];
+    m.sql().query_row(sql, at, |r| r.get::<_, Option<String>>(0)).ok().flatten()
+}
+
+/// Moves each record to the slot that now asks for its element's key: a revised plan shifts the
+/// indices. One whose key is gone keeps its slot, or goes past all slots if that one is taken.
+fn by_key(m: &Model, s: &mut Stored, keys: &BTreeMap<u32, String>) {
+    let at: HashMap<&str, u32> = keys.iter().map(|(rel, k)| (k.as_str(), *rel)).collect();
+    // the pieces of a spline wall are stored by slot in the head as well
+    let splines: BTreeSet<u32> = s.head["splines"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x["rels"].as_array())
+        .flatten()
+        .filter_map(|r| r.as_u64().map(|r| r as u32))
+        .collect();
+    let (mut recs, mut moving, mut left) = (BTreeMap::new(), vec![], vec![]);
+    for (rel, r) in std::mem::take(&mut s.recs) {
+        if r.table == "mep_run" || splines.contains(&rel) {
+            recs.insert(rel, r);
+            continue;
+        }
+        match key_of(m, &r.table, r.id).and_then(|k| at.get(k.as_str()).copied()) {
+            Some(to) if to == rel => {
+                recs.insert(rel, r);
+            }
+            Some(to) => moving.push((to, rel, r)),
+            None => left.push((rel, r)),
+        }
+    }
+    for (to, rel, r) in moving {
+        match recs.entry(to) {
+            Entry::Vacant(e) => {
+                e.insert(r);
+            }
+            Entry::Occupied(_) => left.push((rel, r)),
+        }
+    }
+    for (rel, r) in left {
+        let mut to = rel;
+        while recs.contains_key(&to) {
+            to += slots::TOTAL;
+        }
+        recs.insert(to, r);
+    }
+    s.recs = recs;
+}
+
 /// The key of every element a slot holds, written where the element carries another or none.
 /// An element changed by hand keeps its identity, so it is written too unless it already has it.
 fn key_props(m: &Model, sy: &Sync, keys: &BTreeMap<u32, String>) -> Vec<PropSet> {
     let mut out = vec![];
     for (rel, r) in &sy.recs {
         let Some(key) = keys.get(rel) else { continue };
-        let now: Option<String> = m
-            .sql()
-            .query_row(
-                "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
-                rusqlite::params![r.table, r.id, ddc_model::KEY_PROP],
-                |row| row.get::<_, Option<String>>(0),
-            )
-            .ok()
-            .flatten();
+        let now = key_of(m, &r.table, r.id);
         if now.as_deref() != Some(key.as_str()) {
             out.push(prop(&r.table, r.id, ddc_model::KEY_PROP, Some(Value::Text(key.clone()))));
         }
@@ -2688,7 +2732,9 @@ pub fn compile(
     let (merged, curved) = super::gen_arcs::merge(&b.project);
     let (spec, p) = (&b.spec, &merged);
     let mech = project::mech::design(spec, p).map(|m| project::mech::model::content(p, &m));
-    let prev = load(&cx.ed.model, &op.pid)?;
+    let mut prev = load(&cx.ed.model, &op.pid)?;
+    let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
+    by_key(&cx.ed.model, &mut prev, &keys);
     let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
     let params_changed = prev.head["input"]["params"] != op.input["params"];
     let mut sy = Sync {
@@ -2974,7 +3020,6 @@ pub fn compile(
         "splines": spline_recs,
         "shell": shell_head,
     });
-    let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
     write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)
 }
 
