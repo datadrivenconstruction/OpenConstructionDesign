@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "对照模型检查图纸",
  "api.cmd.dimension_view": "在剖面图或立面图上标注高度和宽度尺寸",
  "api.cmd.set_loads": "设置或删除构件上的荷载",
- "api.cmd.set_display_units": "设置显示单位：公制或英制（英尺-英寸）",
  "api.cmd.add_annotation": "向平面添加文字注释、引线、区域或点标记",
  "api.cmd.add_dims": "添加线性、角度或半径尺寸、连续尺寸或自动尺寸",
  "api.cmd.add_railing": "沿路径或在楼梯上添加栏杆",

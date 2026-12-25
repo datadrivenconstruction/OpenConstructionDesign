@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "ελεύθερο άκρο μέλους",
  "rebar.an.issue.short": "το μέλος είναι πολύ κοντό",
  "rebar.an.issue.close_nodes": "κόμβοι είναι κοντά αλλά δεν συγχωνεύθηκαν",
- "rebar.an.issue.unsupported": "δεν υπάρχει διαδρομή προς στήριξη",
- "rebar.host.pile": "Πάσσαλος",
- "rebar.host.raft": "Πλάκα θεμελίωσης",
- "rebar.host.strip_footing": "Πεδιλοδοκός"
+ "rebar.an.issue.unsupported": "δεν υπάρχει διαδρομή προς στήριξη"
 }

@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "serbest eleman ucu",
  "rebar.an.issue.short": "eleman çok kısa",
  "rebar.an.issue.close_nodes": "düğümler yakın ama birleştirilmemiş",
- "rebar.an.issue.unsupported": "mesnete giden yol yok",
- "rebar.host.pile": "Kazık",
- "rebar.host.raft": "Radye temel",
- "rebar.host.strip_footing": "Şerit temel"
+ "rebar.an.issue.unsupported": "mesnete giden yol yok"
 }

@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Kontrollera ritningarna mot modellen",
  "api.cmd.dimension_view": "Höjd- och breddmått på en sektion eller fasad",
  "api.cmd.set_loads": "Ange eller ta bort laster på element",
- "api.cmd.set_display_units": "Ange visningsenheter: metriska eller brittiska (fot-tum)",
  "api.cmd.add_annotation": "Lägg till textnot, hänvisning, område eller punktmarkering på en plan",
  "api.cmd.add_dims": "Lägg till linjära, vinkel- eller radiemått, måttkedjor eller automatiska mått",
  "api.cmd.add_railing": "Lägg till ett räcke längs en bana eller på en trappa",
