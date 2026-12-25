@@ -76,3 +76,25 @@ fn a_space_under_a_gable_has_the_body_its_volume_states() {
         .unwrap();
     assert!((h - 6.0).abs() < 1e-6 && (v - want).abs() < 1e-3, "read back: height {h}, volume {v} vs {want}");
 }
+
+/// The figure in the file and the body agree in an export right after opening a project whose
+/// volumes an older version stored as area times height.
+#[test]
+fn an_old_project_exported_as_it_opens_states_the_volume_of_the_body() {
+    let (m, room) = attic();
+    m.sql()
+        .execute_batch("UPDATE room_qty SET volume=area*(SELECT height FROM room WHERE id=room_qty.room); PRAGMA user_version=0")
+        .unwrap();
+    let old = m.room_quantities(room).unwrap().unwrap().volume;
+    let m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let t = export_ifc(&m).unwrap();
+    let (v, closed) = body(&t);
+    let stated: Vec<f64> = t
+        .lines()
+        .filter(|l| l.contains("IFCQUANTITYVOLUME('NetVolume'") || l.contains("IFCQUANTITYVOLUME('GrossVolume'"))
+        .filter_map(|l| numbers(l.split_once("Volume',").unwrap().1).last().copied())
+        .collect();
+    assert!(closed && v < old - 100.0, "body {v}, old figure {old}");
+    assert!(stated.iter().any(|s| (s - v).abs() < 1e-3), "no figure equals the body {v}: {stated:?}");
+    assert!(!stated.iter().any(|s| (s - old).abs() < 1e-3), "the old figure {old} is still stated: {stated:?}");
+}
