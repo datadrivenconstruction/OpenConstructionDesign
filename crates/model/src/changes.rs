@@ -821,7 +821,11 @@ mod tests {
             if write {
                 m.sql().execute("UPDATE level SET name='B'", []).unwrap();
             }
+            let state = || tracker.lock().map(|g| (g.txn, g.pending.len())).unwrap();
+            let open = state();
+            assert_eq!(open.1 > 0, write);
             drop(m);
+            assert_eq!(state(), open, "a hook ran while the connection closed");
             assert_eq!(std::sync::Arc::strong_count(&tracker), 1, "the hooks went with the model");
         }
     }
