@@ -470,7 +470,7 @@ pub fn folds(issue: &PlanIssue) -> bool {
 }
 
 /// Whether the card offers the large-plan confirm: the size cap is the only thing in the way
-/// (either gate; a mass deletion counts, a wipe does not), or the confirm is already on and the person may take it back.
+/// (either gate), or the confirm is already on and the person may take it back.
 pub fn allow_large_offer(
     issues: &[PlanIssue],
     main_issues: &[PlanIssue],

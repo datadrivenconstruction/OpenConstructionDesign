@@ -150,6 +150,15 @@ pub fn tool_results(p: &ScriptedProvider) -> Vec<(String, bool)> {
     out
 }
 
+/// [`apply_and_check`] for a revision that replaces much of the model: the person ticks "Allow large".
+pub fn apply_revision_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
+    if ddc_app::ai::receipt::mass_blocked(&plan_of(s).issues).is_some() {
+        s.allow_large(true);
+        assert!(s.wait_idle(ed, WAIT));
+    }
+    apply_and_check(s, ed)
+}
+
 /// The core of every scenario: the preview is what Apply did, in one undo step, undone exactly.
 /// An Apply over a second reports its times on stderr, past the test's output capture.
 pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
@@ -167,7 +176,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
             .filter(|i| i.level == ddc_app::ai::validate::IssueLevel::Block)
             .peekable();
         blocks.peek().is_some()
-            && blocks.all(|i| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.mass_delete"))
+            && blocks.all(|i| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large"))
     };
     if !s.can_apply() && size_only(&plan_of(s)) {
         s.allow_large(true);
