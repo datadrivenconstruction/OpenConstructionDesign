@@ -79,6 +79,7 @@ fn place() -> &'static Place {
 fn reset() {
     set_default_reach(Reach::Normal);
     set_profile_reach(None);
+    ddc_ai::limits::set_overrides([]);
 }
 
 /// The place held for one test, put back at the end.
