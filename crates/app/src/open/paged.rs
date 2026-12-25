@@ -124,7 +124,8 @@ impl Paged {
         });
         // the element index reads every box list: ready before the first selection asks for it
         let index = source.clone();
-        std::thread::spawn(move || index.parts_of(0));
+        // without the thread the first selection reads the lists itself
+        let _ = crate::jobs::spawn_guarded("paged-element-index", move || { index.parts_of(0); }, |_| {});
         let loader = Loader::new(source.clone(), BUDGET);
         let mut paged = Self {
             source,
