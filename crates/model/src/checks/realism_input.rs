@@ -10,6 +10,7 @@ use ddc_geom::gsolid::{Form, Frame, Path3, Section};
 use ddc_geom::{v3, V2, V3};
 
 use super::realism::{
+    min_bend_radius,
     near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair, AXIS_TOL,
     MIN_WALL,
 };
@@ -309,7 +310,10 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         Form::Revolve { profile, axis_o, axis_d, start, end } => {
             info = section_info(profile);
             if let Some(si) = info {
-                if let Some((axis, r, closed)) = revolve_axis(&si, *axis_o, *axis_d, *start, *end) {
+                // a full turn tighter than a bar can be bent even hot is a turned or cast body
+                let turned = |r: f64, closed: bool| closed && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot);
+                let ring = revolve_axis(&si, *axis_o, *axis_d, *start, *end);
+                if let Some((axis, r, closed)) = ring.filter(|x| !turned(x.1, x.2)) {
                     let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
                     member = Some(mk(&si, w, closed, Some(r)));
                 }

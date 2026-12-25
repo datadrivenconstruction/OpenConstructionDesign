@@ -654,6 +654,63 @@ fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
     }
 }
 
+fn rect(w: f64, h: f64) -> Section {
+    Section::polygon(vec![v2(-w / 2.0, -h / 2.0), v2(w / 2.0, -h / 2.0), v2(w / 2.0, h / 2.0), v2(-w / 2.0, h / 2.0)])
+}
+
+#[test]
+fn a_full_turn_too_tight_to_bend_is_a_turned_part() {
+    let turned = |pts: &[(f64, f64)], end: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let profile = Section::polygon(pts.iter().map(|&(x, y)| v2(x, y)).collect());
+        let form = Form::Revolve { profile, axis_o: v2(0.0, 0.0), axis_d: v2(0.0, 1.0), start: 0.0, end };
+        m.add_solid(&solid(l, "steel", form)).unwrap();
+        left_over(&m, &[K_BENT, K_RADIUS]).len()
+    };
+    let full = 2.0 * std::f64::consts::PI;
+    let cover = [(0.020, 0.0), (0.060, 0.0), (0.060, 0.006), (0.026, 0.006), (0.026, 0.030), (0.020, 0.030)];
+    let casing = [(0.14, 0.0), (0.24, 0.0), (0.24, 0.008), (0.148, 0.008), (0.148, 0.10), (0.14, 0.10)];
+    assert_eq!(turned(&cover, full), 0, "a turned cover");
+    assert_eq!(turned(&casing, full), 0, "a casing");
+    assert_eq!(turned(&casing, full / 2.0), 1, "a half of it is a bent piece");
+}
+
+#[test]
+fn a_beam_cut_back_to_a_column_face_has_met_its_node() {
+    let beam_from = |x: f64, y: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_solid(&solid(l, "S355", Form::Extrusion { profile: rect(0.5, 0.3), start: 0.0, end: 4.0 })).unwrap();
+        let mut b = beam(l, x, y, 4.0 - x, "S355");
+        b.form = Form::Extrusion { profile: rect(0.16, 0.16), start: 0.0, end: 4.0 - x };
+        m.add_solid(&b).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(beam_from(0.25, 0.0), 0, "on the face");
+    assert_eq!(beam_from(0.265, 0.0), 0, "room for an end plate");
+    assert_eq!(beam_from(0.265, 0.02), 1, "its line passes the column axis");
+    assert_eq!(beam_from(0.02, 0.0), 1, "drawn short inside the column");
+}
+
+#[test]
+fn members_side_by_side_meet_no_node() {
+    let pair = |w: f64, h: f64, mat: &str, len: f64, at: [f64; 3]| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        for [x, y, z] in [[0.0; 3], at] {
+            let mut s = solid(l, mat, Form::Extrusion { profile: rect(w, h), start: 0.0, end: len });
+            s.frame.o = v3(x, y, z);
+            m.add_solid(&s).unwrap();
+        }
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(pair(0.012, 0.012, "steel", 1.0, [0.03, 0.0, 0.0]), 0, "two handrail bars");
+    assert_eq!(pair(0.16, 0.04, "timber", 5.0, [0.0, 0.04, 0.0]), 0, "one on the other");
+    assert_eq!(pair(0.04, 0.16, "timber", 5.0, [0.04, 0.0, 0.0]), 0, "two lamellas");
+    assert_eq!(pair(0.012, 0.012, "steel", 1.0, [0.03, 0.0, 1.0]), 1, "a splice that misses");
+}
+
 #[test]
 fn faults_past_the_cap_keep_their_note() {
     let mut m = Model::open(":memory:").unwrap();

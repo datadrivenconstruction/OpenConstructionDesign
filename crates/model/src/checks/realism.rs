@@ -567,6 +567,41 @@ fn is_fixing(inp: &Input, m: &Member, cells: &BoxCells) -> bool {
     false
 }
 
+/// Whether two straight members run parallel past one another: such axes never meet at a node.
+fn side_by_side(m: &Member, o: &Member) -> bool {
+    let (&[a, b], &[c, d]) = (&m.axis[..], &o.axis[..]) else { return false };
+    let (u, v) = (sub(b, a), sub(d, c));
+    let (lu, lv) = (dot(u, u).sqrt(), dot(v, v).sqrt());
+    if lu < 1e-9 || lv < 1e-9 || (dot(u, v) / (lu * lv)).abs() < 1.0 - 1e-6 {
+        return false;
+    }
+    let at = |p: [f64; 3]| dot(sub(p, c), v) / lv;
+    let (s, t) = (at(a), at(b));
+    // further past each other than their sections: a lap or an offset splice stays a miss
+    s.max(t).min(lv) - s.min(t).max(0.0) > m.depth.max(o.depth)
+}
+
+/// Whether the end `end` of an axis coming from `from` is cut back to the face of the straight
+/// member `o` of mesh `body`: its line runs on to the node, and the end is not inside the body.
+fn cut_back(end: [f64; 3], from: [f64; 3], o: &Member, body: &Mesh) -> bool {
+    let &[c, d] = &o.axis[..] else { return false };
+    let point = |p: [f64; 3]| v3(p[0], p[1], p[2]);
+    let (e, c, d) = (point(end), point(c), point(d));
+    let (way, along) = (e - point(from), d - c);
+    if way.len() < 1e-9 || along.len() < 1e-9 {
+        return false;
+    }
+    let on = e + way * (2.0 * reach(o) / way.len());
+    let (p, node) = mesh_dist::closest_segments(e, on, c, d);
+    let foot = c + along * ((e - c).dot(along) / along.dot(along));
+    let out = e - foot;
+    if (p - node).len() > AXIS_TOL || out.len() < 1e-9 {
+        return false;
+    }
+    let face = body.positions.iter().map(|&q| (q - foot).dot(out) / out.len()).fold(0.0, f64::max);
+    out.len() >= face - AXIS_TOL
+}
+
 fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
     let mut cells = BoxCells::default();
     for (k, p) in inp.parts.iter().enumerate() {
@@ -575,6 +610,14 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
     let mut known: HashMap<usize, bool> = HashMap::new();
     let mut fixing = |i: usize| *known.entry(i).or_insert_with(|| is_fixing(inp, &inp.members[i], &cells));
     let grid = Grid::new(&inp.members);
+    let bodies: HashMap<&ElKey, &Mesh> =
+        inp.parts.iter().filter_map(|p| Some((&p.key, p.mesh.as_deref()?))).collect();
+    // an end of `m` cut back to the face of `o`
+    let cut = |m: &Member, o: &Member| {
+        let n = m.axis.len();
+        let Some(body) = bodies.get(&o.key) else { return [false; 2] };
+        [cut_back(m.axis[0], m.axis[1], o, body), cut_back(m.axis[n - 1], m.axis[n - 2], o, body)]
+    };
     let mut seen = std::collections::HashSet::new();
     // parts whose missed node went unreported because they are fixings
     let mut taken = std::collections::BTreeSet::new();
@@ -582,7 +625,7 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
         if !m.bearing || m.closed || m.ecc || m.axis.len() < 2 {
             continue;
         }
-        for end in [m.axis[0], m.axis[m.axis.len() - 1]] {
+        for (side, end) in [m.axis[0], m.axis[m.axis.len() - 1]].into_iter().enumerate() {
             let mut touching = false;
             let mut nearest: Option<(usize, f64)> = None;
             let mut passed = vec![];
@@ -598,6 +641,14 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                 }
                 // any body can be what an end rests on, only a frame member can be missed
                 if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
+                    if cut(m, o)[side] {
+                        touching = true;
+                        break;
+                    }
+                    // the other one ends at this one's face, or only runs beside it
+                    if side_by_side(m, o) || cut(o, m).contains(&true) {
+                        continue;
+                    }
                     if fixing(j) {
                         passed.push(j);
                     } else {
