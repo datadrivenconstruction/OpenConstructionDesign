@@ -176,6 +176,10 @@ class RealRuns(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(ci_skip.__file__)), "ci_runs_fixture.json"), encoding="utf-8") as f:
             self.runs = json.load(f)
+        for r in self.runs.values():
+            self.assertFalse(ci_skip.is_green([job(*j) for j in r["jobs"]], "gate", r["want"]))
+            # younger than both runs
+            r["jobs"].append(["browser editor tests / web acceptance", "success"])
 
     def green(self, scope, change=None, drop=()):
         r = self.runs[scope]
@@ -205,6 +209,15 @@ class RealRuns(unittest.TestCase):
                         self.assertFalse(self.green(scope, {n: bad}), (scope, n, bad))
             for n in ci_skip.REQUIRED:
                 self.assertFalse(self.green(scope, drop=[n]), (scope, n))
+
+
+    def test_the_jobs_required_by_name_are_in_the_workflows(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(ci_skip.__file__)))
+        text = {n: open(os.path.join(root, ".github", "workflows", n), encoding="utf-8").read() for n in ("ci.yml", "web-editor-tests.yml")}
+        for n in ci_skip.REQUIRED:
+            caller, _, called = n.partition(" / ")
+            self.assertTrue(f"    name: {caller}\n" in text["ci.yml"] or f"\n  {caller}:\n" in text["ci.yml"], n)
+            self.assertTrue(not called or f"    name: {called}\n" in text["web-editor-tests.yml"], n)
 
 
 class Finished(unittest.TestCase):
