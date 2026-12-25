@@ -75,8 +75,12 @@ class NetFiles(unittest.TestCase):
         rows = [("tests", "0" * 64, "https://down.example/a"), ("tests", "1" * 64, "https://down.example/b"), ("tests", SHA, URL)]
         with mock.patch.object(nf, "listed", return_value=rows):
             with self.assertRaisesRegex(nf.Failed, "(?s)cannot fetch https://down.example/a.*not asked.*/b"):
-                nf.fill(self.dir, ["tests"], **self.how(*[http(503)] * 4, DATA))
-        self.assertEqual((self.asked, nf.cached(self.dir, SHA)), (5, DATA))
+                nf.fill(self.dir, ["tests"], **self.how(http(503), DATA, *[http(503)] * 4))
+        self.assertEqual((self.asked, nf.cached(self.dir, SHA)), (6, DATA))
+
+    def test_a_server_that_comes_back_fills_everything(self):
+        nf.fill(self.dir, ["tests"], **self.how(http(503), TimeoutError(), DATA))
+        self.assertEqual((self.slept, nf.cached(self.dir, SHA)), ([5], DATA))
 
     def test_an_unlisted_url_is_refused(self):
         with self.assertRaisesRegex(nf.Failed, "not listed"):
