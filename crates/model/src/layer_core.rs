@@ -80,11 +80,13 @@ impl crate::Model {
 }
 
 /// Roof thickness from the top down to the underside of the structural layer, inclusive (layers top to bottom).
+/// On ties the lowest layer counts, so a wall does not run through the insulation up to the covering.
 pub(crate) fn roof_structure_depth(db: &Connection, stype: i64) -> Result<f64, Error> {
     let mut st = db.prepare_cached("SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos")?;
-    let layers: Vec<(String, f64)> = st.query_map([stype], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut layers: Vec<(String, f64)> = st.query_map([stype], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    layers.reverse();
     Ok(match core_index(db, &layers) {
-        Some(i) => layers[..=i].iter().map(|l| l.1).sum(),
+        Some(i) => layers[i..].iter().map(|l| l.1).sum(),
         None => 0.0,
     })
 }

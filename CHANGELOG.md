@@ -8,6 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The piece that fills the gap where three or more walls meet ends under the roof like the walls do.
 - Under a roof with a lining, the core of a curved wall reaches the roof structure in 3D, and sections show each wall layer at its own height.
 - Where three or more walls of different heights meet, the small infill between them goes up to the tallest one, in 3D and in the quantities.
+- Under a roof whose covering and lining are equally thick, a wall ends below the lining; before, its core ran through the insulation up to the covering. In an existing project the wall gets the new top, and a smaller volume, when it or its roof is edited.
 
 ## 2.1.2 (2026-12-25)
 
