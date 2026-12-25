@@ -1,0 +1,99 @@
+name: pair 200 walls
+# PROBE, not for merge: v2.1.1 and the repair without the statement cache, alternated on one runner
+on:
+  push:
+    branches: [fix/calls-probe-212-pair3]
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  pair:
+    name: pair (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - name: line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ccd52f67ced9d1638b54b764f11c8725caacc1ef
+          path: v211
+      - uses: actions/checkout@v4
+        with:
+          ref: e285e0847451aabe0b9d5168bc6a413a7bf210be
+          path: rep
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: compile both sides
+        shell: bash
+        run: |
+          export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          python - <<'PY'
+          for side in ['v211', 'rep']:
+              p = side + '/crates/app/tests/app_ai_b/e2e_ai_mcp.rs'
+              s = open(p, encoding='utf-8', newline='').read()
+              mark = '    assert!(last <= first * 4 + 2_000,'
+              assert s.count(mark) == 1, p
+              # written to the handle: libtest captures eprintln
+              line = '    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("\\nRATIO first {first} us, last {last} us, mean {} us, x{:.2}, limit {} us\\n", mean_work(s0, s_end), last as f64 / first as f64, first * 4 + 2_000).as_bytes());\n'
+              open(p, 'w', encoding='utf-8', newline='').write(s.replace(mark, line + mark))
+          PY
+          for d in v211 rep; do (cd $d && cargo test --locked -p ddc-app --test app_ai_b --no-run); done
+      - name: rounds, the test alone, then among the shard's tests
+        shell: bash
+        run: |
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          cat > pair.py <<'PY'
+          import os, signal, subprocess, sys, threading, time
+          base = ['cargo', 'test', '-p', 'ddc-app', '--locked', '--no-fail-fast', '--test', 'app_ai_b']
+          one = ['--', '--exact', 'e2e_ai_mcp::a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike']
+          sides = [('v211', 'v2.1.1'), ('rep', 'repair-no-cache')]
+          win = sys.platform == 'win32'
+          for mode, cmd, rounds in (('alone', base + one, 5), ('shard', base, 4)):
+              for i in range(1, rounds + 1):
+                  for side, name in (sides if i % 2 else sides[::-1]):
+                      t = time.time()
+                      p = subprocess.Popen(cmd, cwd=side, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=not win)
+                      def kill():
+                          if win:
+                              subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True)
+                          else:
+                              try:
+                                  os.killpg(p.pid, signal.SIGKILL)
+                              except ProcessLookupError:
+                                  pass
+                      guard = threading.Timer(2400, kill)
+                      guard.start()
+                      got = 'no figure'
+                      for raw in p.stdout:
+                          line = raw.decode('utf-8', 'replace').rstrip()
+                          if 'RATIO ' in line:
+                              got = line[line.index('RATIO '):]
+                              kill()
+                              break
+                      guard.cancel()
+                      p.wait()
+                      out = f'PAIR {mode} {name} round {i}: {got} ({time.time() - t:.0f} s)'
+                      print(out, flush=True)
+                      open('pairs.txt', 'a').write(out + '\n')
+                      time.sleep(10)
+          PY
+          python pair.py
+      - name: all figures
+        if: always()
+        shell: bash
+        run: cat pairs.txt
