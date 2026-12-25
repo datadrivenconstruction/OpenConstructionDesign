@@ -637,6 +637,33 @@ fn update_popup_never_covers_an_open_panel() {
     }
 }
 
+/// The card of the assistant takes the corner of the plan: the popup clears it and the panel.
+#[test]
+fn update_popup_clears_the_assistant_and_an_open_panel() {
+    use ddc_app::ai::ui::card;
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    for size in [egui::vec2(1600.0, 1000.0), egui::vec2(1920.0, 1080.0)] {
+        let mut w = Win::start(false);
+        w.size = size;
+        house(&mut w.a);
+        w.a.prefs.ai_panel_open = true;
+        w.frames(12);
+        assert!(w.shown(), "{size:?}: no popup");
+        let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+        let plan = w.a.chrome.fold.canvas.expect("a plan");
+        let cover = card::cover().expect("the card of the assistant");
+        assert!(size.x - plan.right() > 200.0, "{size:?}: no open panel, plan {plan:?}");
+        assert!(popup.right() <= plan.right(), "{size:?}: popup {popup:?} beyond the plan {plan:?}");
+        assert!(!popup.intersects(cover), "{size:?}: popup {popup:?} on the card {cover:?}");
+    }
+    // where nothing fits beside or above, the popup still stays in its room
+    let room = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1085.0, 768.0));
+    let input = Rect::from_min_max(egui::pos2(240.0, 60.0), egui::pos2(1060.0, 700.0));
+    let at = ddc_ui::widgets::toasts::corner(room, 50.0, egui::vec2(406.0, 100.0), &[input]);
+    assert!(at.x <= room.right() && at.y <= room.bottom(), "{at:?}");
+}
+
 /// New, Open and Import are whole and under no message.
 fn buttons_free(w: &Win, at: &str) {
     assert!(w.shown() && w.a.sh.toasts.live.len() == 2, "{at}: the popup and a message");
