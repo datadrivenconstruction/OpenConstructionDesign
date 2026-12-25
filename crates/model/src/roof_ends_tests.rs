@@ -245,3 +245,113 @@ fn a_stretch_past_the_roof_keeps_its_height_under_a_slab() {
     assert!((ddc_geom::top::height_at(&top, 11.0) - 4.0).abs() < 1e-6, "{top:?}");
     assert!(ddc_geom::top::height_at(&top, 7.0) < 3.2, "{top:?}");
 }
+
+/// The same ring with every edge `d` further out.
+fn out(ring: &[P; 4], d: f64) -> [P; 4] {
+    let [a, _, c, _] = *ring;
+    [(a.0 - d, a.1 - d), (c.0 + d, a.1 - d), (c.0 + d, c.1 + d), (a.0 - d, c.1 + d)]
+}
+
+/// A sloping roof drawn on the inner faces: the axes lie outside it, the walls still end at it.
+#[test]
+fn walls_around_a_roof_drawn_on_their_inner_faces_end_at_it() {
+    for (form, open) in [("gable", &[1, 3][..]), ("hip", &[]), ("shed", &[1, 2, 3])] {
+        for roof_first in [false, true] {
+            let mut h = house(0.38, 0.2);
+            let early = roof_first.then(|| h.roof(&SQUARE, open, 35.0, 0.0));
+            let walls = h.ring(&out(&SQUARE, 0.19), 9.0);
+            let roof = early.unwrap_or_else(|| h.roof(&SQUARE, open, 35.0, 0.0));
+            let g = h.m.roof_geometry(roof).unwrap();
+            for (i, points) in h.points(&walls).into_iter().enumerate() {
+                assert_eq!(h.m.wall_top_roof(walls[i]).unwrap(), Some(roof), "{form}, roof first {roof_first}: wall {i}");
+                for p in points {
+                    // the roof at the nearest point of its outline
+                    let at = v2(p.x.clamp(1e-6, 10.0 - 1e-6), p.y.clamp(1e-6, 8.0 - 1e-6));
+                    let z = g.surface_at(at).unwrap();
+                    assert!(p.z <= z + 1e-3, "{form}, roof first {roof_first}: wall {i} is {} m above the roof", p.z - z);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_wall_clear_of_the_roof_edge_is_not_cut() {
+    let mut h = house(0.38, 0.2);
+    let clear = h.wall((-0.25, -0.25), (10.0, -0.25), 9.0);
+    let across = h.wall((-6.0, 4.0), (-0.1, 4.0), 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    assert_eq!((h.top(clear), h.top(across)), (None, None));
+}
+
+/// Parapets: one released by hand beside a sloping roof, and any around a flat one.
+#[test]
+fn parapets_keep_their_top() {
+    let mut h = house(0.38, 0.2);
+    let ring = out(&SQUARE, 0.19);
+    let walls = h.ring(&ring, 9.0);
+    h.m.sql().execute("UPDATE wall SET top_auto=2 WHERE id=?1", [walls[1]]).unwrap();
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    let spec = h.spec(&SQUARE, &[1, 3], 40.0, 0.0);
+    h.m.update_roof(roof, &spec).unwrap();
+    assert_eq!(h.top(walls[1]), None, "released by hand");
+    assert!(h.top(walls[3]).is_some(), "the other gable wall follows the roof");
+
+    let mut h = house(0.38, 0.2);
+    let walls = h.ring(&ring, 4.0);
+    let kind = RoofKind::Arrow { ring: SQUARE.to_vec(), tail: (0.0, 0.0), head: (10.0, 0.0), rise: 0.2 };
+    let spec = RoofSpec { kind, ..h.spec(&SQUARE, &[], 0.0, 0.0) };
+    h.m.add_roof(&spec).unwrap();
+    assert!(walls.iter().all(|&w| h.top(w).is_none()), "a roof with a drainage fall is flat");
+}
+
+/// A file of an older version: its free walls beside a sloping roof stay whole while other
+/// parts of the project are edited.
+#[test]
+fn an_older_parapet_beside_a_roof_stays_until_that_wall_or_roof_is_edited() {
+    let mut h = house(0.38, 0.2);
+    crate::roof_auto::OLDER.set(true);
+    let walls = h.ring(&out(&SQUARE, 0.19), 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    crate::roof_auto::OLDER.set(false);
+    let old = h.rows();
+    assert!(walls.iter().all(|&w| h.top(w).is_none()));
+    let elsewhere: Vec<P> = SQUARE.iter().map(|p| (p.0 + 40.0, p.1)).collect();
+    h.roof(&elsewhere, &[1, 3], 35.0, 0.0);
+    h.wall((40.0, 0.0), (50.0, 0.0), 3.0);
+    assert_eq!(h.rows()[..4], old[..]);
+    h.m.undo().unwrap();
+    h.m.undo().unwrap();
+    let spec = h.spec(&SQUARE, &[1, 3], 36.0, 0.0);
+    h.m.update_roof(roof, &spec).unwrap();
+    assert!(walls.iter().all(|&w| h.top(w).is_some()));
+    h.m.undo().unwrap();
+    assert_eq!(h.rows(), old, "one undo");
+}
+
+/// A tall main building against a low annex: its wall belongs to the building behind it, in
+/// whatever order the parts are drawn.
+#[test]
+fn a_tall_building_beside_a_low_annex_roof_is_not_cut() {
+    let main = [(-9.19, -1.0), (-0.19, -1.0), (-0.19, 9.0), (-9.19, 9.0)];
+    for order in 0..3 {
+        let mut h = house(0.38, 0.2);
+        let mut walls = vec![];
+        if order == 0 {
+            walls = h.ring(&main, 9.0);
+        }
+        if order == 1 {
+            // the wall against the annex first, then the walls behind it
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+            walls = [1, 2, 3, 0].map(|i| h.wall(main[i], main[(i + 1) % 4], 9.0)).to_vec();
+        } else {
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+        }
+        if order == 2 {
+            walls = h.ring(&main, 9.0);
+        }
+        for w in walls {
+            assert_eq!(h.top(w), None, "order {order}: wall {w} of the main building");
+        }
+    }
+}
