@@ -520,8 +520,8 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
 /// its storey again. In memory only; the older half goes when the newer one is full.
 #[derive(Default)]
 struct Memo {
-    new: HashMap<Vec<u64>, Option<Mesh>>,
-    old: HashMap<Vec<u64>, Option<Mesh>>,
+    new: HashMap<Vec<u64>, Mesh>,
+    old: HashMap<Vec<u64>, Mesh>,
     words: usize,
 }
 
@@ -531,7 +531,7 @@ const HALF: usize = 1 << 21;
 static MEMO: LazyLock<Mutex<Memo>> = LazyLock::new(Default::default);
 
 impl Memo {
-    fn get(&mut self, key: &[u64]) -> Option<Option<Mesh>> {
+    fn get(&mut self, key: &[u64]) -> Option<Mesh> {
         if let Some(m) = self.new.get(key) {
             return Some(m.clone());
         }
@@ -540,8 +540,8 @@ impl Memo {
         Some(m)
     }
 
-    fn put(&mut self, key: Vec<u64>, m: Option<Mesh>) {
-        let words = key.len() + m.as_ref().map_or(0, |m| 3 * m.positions.len() + 2 * m.triangles.len());
+    fn put(&mut self, key: Vec<u64>, m: Mesh) {
+        let words = key.len() + 3 * m.positions.len() + 2 * m.triangles.len();
         if words > HALF {
             return;
         }
@@ -574,16 +574,15 @@ fn cut_once(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height: 
     }
     let memo = || MEMO.lock().unwrap_or_else(|e| e.into_inner());
     let key = memo_key(mesh, a, dir, base, height, top);
-    let known = memo().get(&key);
-    let m = known.unwrap_or_else(|| {
-        // unlocked: other threads build storeys meanwhile
-        let m = cut_above(mesh, top_v, a, dir, base, height, top, cuts, eps).then(|| mesh.clone());
-        memo().put(key, m.clone());
-        m
-    });
-    let done = m.is_some();
-    if let Some(m) = m {
+    if let Some(m) = memo().get(&key) {
         *mesh = m;
+        return true;
+    }
+    // unlocked: other threads build storeys meanwhile
+    let done = cut_above(mesh, top_v, a, dir, base, height, top, cuts, eps);
+    // a refusal is not kept: a stop of the work around it looks the same
+    if done {
+        memo().put(key, mesh.clone());
     }
     done
 }
@@ -1020,13 +1019,41 @@ mod tests {
 
         let mut memo = Memo::default();
         for k in 0..3000 {
-            memo.put(vec![k; 2000], Some(m.clone()));
-            assert!(memo.get(&vec![0; 2000]).is_some_and(|x| x.is_some_and(|x| same(&x, &m))), "in use: {k}");
+            memo.put(vec![k; 2000], m.clone());
+            assert!(memo.get(&vec![0; 2000]).is_some_and(|x| same(&x, &m)), "in use: {k}");
             assert!(memo.words <= HALF && memo.new.len() + memo.old.len() <= 2 * HALF / 2000);
         }
         assert!(memo.get(&vec![1; 2000]).is_none(), "out of use");
-        memo.put(vec![7; HALF + 1], None);
+        memo.put(vec![7; HALF + 1], m.clone());
         assert!(memo.get(&vec![7; HALF + 1]).is_none() && memo.get(&vec![0; 2000]).is_some(), "too big to keep");
+    }
+
+    /// A cut stopped with the work around it says nothing about the body: the next one is whole.
+    #[test]
+    fn a_stopped_cut_is_not_remembered() {
+        use crate::layered::Opening;
+        let win = Opening { along: 2.7, width: 1.2, sill: 0.9, height: 1.2 };
+        let top = vec![(0.0, 4.2), (3.3, 4.2), (3.3, 1.15), (LEN, 1.15)];
+        let body = Body { t: 0.27, height: 9.0, top, base: vec![], ops: vec![win], miter: (0.0, 0.0), turned: true };
+        let (uncut, _, a, dir) = body.build();
+        let build = |alone: bool| {
+            let mut m = uncut.clone();
+            NO_MEMO.set(alone);
+            REFUSED.set(false);
+            apply(&mut m, a, dir, 3.0, body.height, &body.top);
+            NO_MEMO.set(false);
+            (m, REFUSED.get())
+        };
+        let (whole, refused) = build(true);
+        assert!(!refused);
+        let stop = crate::cancel::Token::new();
+        stop.cancel();
+        let (_, refused) = crate::cancel::scope(&stop, || build(false));
+        assert!(refused, "the stop reaches the cut");
+        for _ in 0..2 {
+            let (m, refused) = build(false);
+            assert!(!refused && same(&m, &whole));
+        }
     }
 
     #[derive(Debug, Clone)]
