@@ -471,12 +471,33 @@ impl Writer<'_> {
         Ok(id)
     }
 
+    /// The place of shaft `old` in a group and its pin go to the shaft cut in its stead.
+    fn hand_over(&mut self, old: i64, new: Option<i64>) -> Result<(), Error> {
+        for table in ["group_member", "el_pin"] {
+            let args = [Value::Integer(old)];
+            let mut step = Inv::default();
+            if let Some(n) = new {
+                step = step.sql(&format!("DELETE FROM {table} WHERE kind='shaft' AND ref=?1"), vec![Value::Integer(n)]);
+            }
+            let step = step.restore_where(self.db, table, "kind='shaft' AND ref=?1", &args)?;
+            match new {
+                Some(n) => self.db.execute(&format!("UPDATE {table} SET ref=?2 WHERE kind='shaft' AND ref=?1"), [old, n])?,
+                None => self.db.execute(&format!("DELETE FROM {table} WHERE kind='shaft' AND ref=?1"), [old])?,
+            };
+            self.undo(step);
+        }
+        Ok(())
+    }
+
     /// Brings the shafts `own` of `h` to `plan`; the shafts it made.
     fn apply(&mut self, h: Host, margin: f64, own: &[i64], plan: &Plan) -> Result<Vec<i64>, Error> {
-        for id in own.iter().filter(|id| !plan.kept.contains(id)) {
-            self.drop_shaft(*id)?;
+        let gone: Vec<i64> = own.iter().copied().filter(|id| !plan.kept.contains(id)).collect();
+        let made: Vec<i64> = plan.new.iter().map(|s| self.add_shaft(s, h, margin)).collect::<Result<_, _>>()?;
+        for (i, &id) in gone.iter().enumerate() {
+            self.hand_over(id, made.get(i).copied())?;
+            self.drop_shaft(id)?;
         }
-        plan.new.iter().map(|s| self.add_shaft(s, h, margin)).collect()
+        Ok(made)
     }
 }
 
@@ -542,6 +563,7 @@ pub(crate) fn after_op(db: &Connection, rows: &Rows, clear: Option<f64>, inv: In
         let origins = h.origins(db, &inv)?;
         for l in ls.iter().filter(|l| l.host == h) {
             if !kept && untouched(db, l, &origins)? {
+                w.hand_over(l.shaft, None)?;
                 w.drop_shaft(l.shaft)?;
                 changed = true;
             } else {
@@ -654,6 +676,17 @@ pub(crate) fn copied(db: &Connection, pairs: &[(&str, i64, i64)]) -> Result<(), 
     Ok(())
 }
 
+/// Slab `new` was split off slab `old`, in a batch that undoes new `prop` rows itself: a well kept
+/// to the one is kept to both.
+pub(crate) fn slab_split(db: &Connection, old: i64, new: i64) -> Result<(), Error> {
+    db.execute(
+        "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) SELECT kind,ref,?2,value,unit FROM prop \
+         WHERE kind IN ('well_stair','well_ramp') AND key=?1",
+        params![format!("slab:{old}"), format!("slab:{new}")],
+    )?;
+    Ok(())
+}
+
 impl Model {
     /// The headroom wells are cut for, when an operation `kind` has to know it: country rules are
     /// too slow to read for every edit, so each well stores the number it was cut with.
@@ -674,9 +707,11 @@ impl Model {
         Ok(Some(self.stair_norm("")?.headroom_min.unwrap_or(CLEAR)))
     }
 
-    pub(crate) fn has_ramp_wells(&self) -> Result<bool, Error> {
-        let sql = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='well_ramp')";
-        Ok(self.db.prepare_cached(sql)?.query_row([], |r| r.get(0))?)
+    /// Whether an operation `kind` that otherwise changes no derived quantity can move a well, and
+    /// with it the area of the slabs.
+    pub(crate) fn moves_wells(&self, kind: &str) -> Result<bool, Error> {
+        let can = ["ramp_", "array_", "distribute_", "group_", "elem_type_", "option_", "ai_revert"];
+        Ok(can.iter().any(|p| kind.starts_with(p)) && any(&self.db)?)
     }
 
     /// Whether a shaft of the stair's well is no longer what it was cut as, or was deleted.

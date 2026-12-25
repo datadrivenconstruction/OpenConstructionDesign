@@ -449,8 +449,7 @@ impl Model {
         }
         crate::struct_ext::clear_stash();
         let headroom = self.well_headroom(kind)?;
-        // the well of a ramp takes area off the slabs
-        let derives = crate::derives(kind) || kind.starts_with("ramp_") && self.has_ramp_wells()?;
+        let derives = crate::derives(kind) || self.moves_wells(kind)?;
         if derives {
             self.cold_index()?;
         }
@@ -521,7 +520,13 @@ impl Model {
         // the wells of stairs and ramps, once everything that stands over them is in place
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::stair_well::follow::WATCH);
         let (inv, wells) = crate::stair_well::follow::after_op(&tx, &rows, headroom, inv)?;
-        let inv = if wells { crate::roof_auto::sync_batch(&tx, inv, &[], &[], &[])? } else { inv };
+        let inv = if wells {
+            // a group left without members goes with the well it held
+            let inv = crate::groups::after_op(&tx, inv)?;
+            crate::roof_auto::sync_batch(&tx, inv, &[], &[], &[])?
+        } else {
+            inv
+        };
         // solid attachments to deleted hosts are removed in the same entry
         let inv = if crate::changes::touch_of(&self.tracker).deleted(&crate::floor_loads::HOST_TABLES) {
             inv.then(crate::floor_loads::prune(&tx)?)

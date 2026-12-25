@@ -574,3 +574,62 @@ fn a_stair_kept_to_the_slabs_it_was_cut_in_opens_no_others() {
     m.move_elements(&[crate::Target::Stair(stair)], (1.0, 1.0)).unwrap();
     assert!(m.shaft_ids().unwrap().is_empty(), "whoever made the slab opens it");
 }
+
+#[test]
+fn a_floor_split_beside_the_stair_stays_open_whichever_part_is_new() {
+    for (a, b) in [((-2.0, 5.0), (10.0, 5.0)), ((10.0, 5.0), (-2.0, 5.0))] {
+        let (mut m, l1, l2, slab) = building(3.0);
+        let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+        // kept to the slabs it is cut in
+        assert_eq!(m.cut_stair_well_but(stair, SIDE, &[]).unwrap().len(), 1);
+        let (ids, was) = (m.shaft_ids().unwrap(), area(&m, slab));
+        let part = m.split_slab(slab, a, b).unwrap();
+        assert_eq!(m.shaft_ids().unwrap(), ids, "{a:?} to {b:?}");
+        assert!(is_clear(&m), "{:?}", headroom(&m));
+        assert!((area(&m, slab) + area(&m, part) - was).abs() < 1e-6);
+        m.move_elements(&[crate::Target::Stair(stair)], (1.0, 0.5)).unwrap();
+        assert!(is_clear(&m), "{:?}", headroom(&m));
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.shaft_ids().unwrap(), ids);
+        assert!((area(&m, slab) - was).abs() < 1e-9);
+        let part_rows: i64 = m
+            .sql()
+            .query_row("SELECT count(*) FROM prop WHERE key LIKE 'slab:%'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(part_rows, 1);
+    }
+}
+
+#[test]
+fn a_well_in_a_group_keeps_its_place_there() {
+    let (mut m, _, l2, _, stair) = welled();
+    let well = m.shaft_ids().unwrap()[0];
+    let (_, inst) = m.group_create("Stair", &[("stair", stair), ("shaft", well)]).unwrap();
+    m.update_level(l2, "L2", 3.6).unwrap();
+    let now = m.shaft_ids().unwrap();
+    assert_ne!(now, vec![well]);
+    assert_eq!(m.group_of("shaft", now[0]).unwrap(), Some(inst));
+    assert!(m.check_integrity().unwrap().is_empty());
+    m.undo().unwrap();
+    assert_eq!(m.group_of("shaft", well).unwrap(), Some(inst));
+    assert_eq!(m.group_of("shaft", now[0]).unwrap(), None);
+    assert!(m.check_integrity().unwrap().is_empty());
+}
+
+#[test]
+fn stairs_arrayed_along_a_line_take_their_openings_off_the_floor() {
+    let (mut m, _, _, slab, stair) = welled();
+    let was = area(&m, slab);
+    let path = [((1.0, 1.0), 0.0), ((1.0, 7.0), 0.0)];
+    let made = m
+        .array_path(&[crate::Target::Stair(stair)], (1.0, 1.0), &path, false, crate::PathCount::Count(3), false)
+        .unwrap();
+    assert_eq!(made.len(), 2);
+    assert_eq!(m.shaft_ids().unwrap().len(), 3);
+    assert!((area(&m, slab) - (100.0 - 3.0 * (100.0 - was))).abs() < 1e-6, "{}", area(&m, slab));
+    let cut: f64 = m.shaft_ids().unwrap().iter().flat_map(|s| m.shaft_cuts(*s).unwrap()).map(|c| c.area).sum();
+    assert!((cut - 3.0 * (100.0 - was)).abs() < 1e-6, "the stored cuts are of now: {cut}");
+    m.undo().unwrap();
+    assert!((area(&m, slab) - was).abs() < 1e-9);
+}
