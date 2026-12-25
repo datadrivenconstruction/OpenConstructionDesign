@@ -855,6 +855,25 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
 }
 
 #[test]
+fn every_planned_opening_is_built_on_new_and_added_storeys() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2});
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": spec})),
+        tool("revise_project", json!({"changes": {"floors": 3}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    for ask in ["two floors", "one more"] {
+        turn(&mut s, &mut ed, ask, Mode::Propose);
+        apply_and_check(&mut s, &mut ed);
+        let input = project_plan::stored(&ed.model).unwrap().last().unwrap().1["input"].clone();
+        let p = project_plan::build(&input).unwrap().project;
+        let planned: usize = p.storeys.iter().chain(&p.basements).map(|s| s.layout.openings.len()).sum();
+        assert_eq!(count(&ed.model, "opening"), planned as i64, "{ask}");
+    }
+}
+
+#[test]
 fn stairs_shafts_grids_and_the_roof_change_in_place() {
     let mut ed = editor();
     let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
