@@ -17,6 +17,8 @@ mod mep_links;
 mod project;
 mod routes;
 mod props;
+mod roof_exact;
+pub use roof_exact::RoofExtras;
 mod segments;
 mod source;
 pub(crate) mod spool;
@@ -472,6 +474,8 @@ pub struct Plan {
     pub roofs: Vec<PRoof>,
     /// Plan rings (counter-clockwise) cut into roofs as host openings: (roof index, ring).
     pub roof_holes: Vec<(usize, Vec<(f64, f64)>)>,
+    /// (roof index, what its `DDC_Roof` states beyond the row).
+    pub roof_extras: Vec<(usize, RoofExtras)>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -1949,6 +1953,19 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     let mut slab_ix: HashMap<u32, usize> = HashMap::new();
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
     let mut roof_ent: HashMap<u32, usize> = HashMap::new();
+    let mut lantern_holes: HashSet<u32> = HashSet::new();
+    let stated = roof_exact::Stated {
+        roofs: props
+            .keys()
+            .filter(|id| f.type_of(**id) == Some("IFCROOF"))
+            .filter_map(|id| {
+                let kv = pset(f, &props, *id, "DDC_Roof")?;
+                Some((kv.get("Id")?.trim().parse().ok()?, (*id, kv)))
+            })
+            .collect(),
+        storey_of: &storey_of,
+        ctx: &ctx,
+    };
     let mut room_ix: HashMap<u32, usize> = HashMap::new();
     let mut sep_ix: HashMap<u32, usize> = HashMap::new();
     let is_roof_part = |id: u32, e: &Entity| {
@@ -1986,8 +2003,23 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         if ty == "IFCROOF" {
             if let Some(kv) = pset(f, &props, id, "DDC_Roof") {
                 let n = pl.roofs.len();
-                match exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv) {
-                    Ok(()) => {
+                let exact = roof_exact::check(&mut rd, &mut pl, &stated, id, e, &kv)
+                    .and_then(|()| roof_exact::extras(&kv))
+                    .and_then(|x| exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv).map(|()| x));
+                match exact {
+                    Ok(x) => {
+                        for (_, ring) in &x.openings {
+                            pl.roof_holes.push((n, ring.clone()));
+                        }
+                        // the lantern and its hole come back with the roof
+                        if !x.skylights.is_empty() {
+                            let source = kv.get("Id").and_then(|v| v.trim().parse::<i64>().ok());
+                            for (w, o) in skylight_windows(f, &props, &filled_by, source) {
+                                done.insert(w);
+                                lantern_holes.insert(o);
+                            }
+                        }
+                        pl.roof_extras.push((n, x));
                         link(&mut pl, "roof", n, id, guid_of(id));
                         roof_ent.insert(id, n);
                         done.insert(id);
@@ -2138,6 +2170,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
     }
     for (id, h) in slab_voids {
+        if lantern_holes.contains(&id) {
+            continue;
+        }
         let (Some(e), Some(ty)) = (f.get(id), f.type_of(id)) else { continue };
         let hosts: Vec<host_voids::Host> = std::iter::once(h)
             .chain(parts_of.get(&h).into_iter().flatten().copied())
@@ -2602,6 +2637,18 @@ fn part_ids(f: &StepFile, kids_of: &HashMap<u32, Vec<u32>>, id: u32) -> Vec<(Str
         *at += 1;
     }
     out
+}
+
+/// (window, opening) of every lantern `DDC_Skylight` states for the roof with source id `roof`.
+fn skylight_windows(f: &StepFile, props: &HashMap<u32, Vec<u32>>, filled_by: &HashMap<u32, u32>, roof: Option<i64>) -> Vec<(u32, u32)> {
+    filled_by
+        .iter()
+        .filter_map(|(window, opening)| {
+            let kv = pset(f, props, *window, "DDC_Skylight")?;
+            let of = kv.get("Roof")?.trim().parse::<f64>().ok()?;
+            (Some(of as i64) == roof).then_some((*window, *opening))
+        })
+        .collect()
 }
 
 /// World mesh of a product's body representation.
@@ -4077,17 +4124,8 @@ fn exact_member(
     Ok(())
 }
 
-/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
-#[allow(clippy::too_many_arguments)]
-fn exact_roof(
-    rd: &Rd,
-    pl: &mut Plan,
-    type_ix: &mut HashMap<u32, usize>,
-    storey: Option<usize>,
-    ctx: &props::Ctx,
-    id: u32,
-    kv: &HashMap<String, String>,
-) -> Result<(), Why> {
+/// Offset, overhang, fascia and kind stated by `DDC_Roof`.
+fn roof_spec(kv: &HashMap<String, String>) -> Result<(f64, f64, f64, ddc_model::RoofKind), Why> {
     let bad = "bad DDC_Roof";
     let get = |k: &str| kv.get(k).map(String::as_str).ok_or(bad);
     let all = |t: &str| -> Result<Vec<f64>, Why> {
@@ -4139,8 +4177,41 @@ fn exact_roof(
                 depth,
             }
         }
+        "arrow" => {
+            let &[tx, ty, hx, hy, rise] = all(get("Arrow")?)?.as_slice() else {
+                return Err(bad);
+            };
+            let mut ring = vec![];
+            for v in get("Ring")?.split(';').filter(|t| !t.trim().is_empty()) {
+                let &[x, y] = all(v)?.as_slice() else {
+                    return Err(bad);
+                };
+                ring.push((x, y));
+            }
+            ddc_model::RoofKind::Arrow {
+                ring,
+                tail: (tx, ty),
+                head: (hx, hy),
+                rise,
+            }
+        }
         _ => return Err(bad),
     };
+    Ok((offset, overhang, fascia, kind))
+}
+
+/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
+#[allow(clippy::too_many_arguments)]
+fn exact_roof(
+    rd: &Rd,
+    pl: &mut Plan,
+    type_ix: &mut HashMap<u32, usize>,
+    storey: Option<usize>,
+    ctx: &props::Ctx,
+    id: u32,
+    kv: &HashMap<String, String>,
+) -> Result<(), Why> {
+    let (offset, overhang, fascia, kind) = roof_spec(kv)?;
     let st = slab_type_of(rd, pl, type_ix, ctx, id, 0.2, "Roof");
     let level = level_for(pl, storey, 0.0);
     pl.roofs.push(PRoof {

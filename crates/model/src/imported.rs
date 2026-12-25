@@ -10,7 +10,7 @@ use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
-use crate::{BeamSpec, CeilingSpec, ColumnSpec, Error, Model, RoofSpec};
+use crate::{BeamSpec, CeilingSpec, ColumnSpec, Error, Model, RoofSpec, SkylightSpec};
 
 /// Checked column insert (`id` = Some: replace that row in place).
 pub fn put_column(db: &Connection, s: &ColumnSpec, id: Option<i64>) -> Result<i64, Error> {
@@ -31,6 +31,36 @@ pub fn put_roof(db: &Connection, s: &RoofSpec, id: Option<i64>) -> Result<i64, E
 pub fn put_ceiling(db: &Connection, s: &CeilingSpec, id: Option<i64>) -> Result<i64, Error> {
     crate::shafts::check_ceiling(db, s, id)?;
     crate::shafts::write_ceiling(db, s, id)
+}
+
+/// Arcs and join of an extruded roof, as checked by the importer in a scratch model.
+pub fn put_roof_ext(db: &Connection, roof: i64, bulges: &[f64], w0: f64, join: Option<i64>) -> Result<(), Error> {
+    let text = serde_json::to_string(bulges)?;
+    db.execute(
+        "INSERT OR REPLACE INTO roof_ext(roof, bulges, w0, join_roof) VALUES (?1,?2,?3,?4)",
+        params![roof, text, w0, join],
+    )?;
+    Ok(())
+}
+
+/// Marks the roof opening with outline `sketch` as a dormer.
+pub fn put_roof_dormer(db: &Connection, roof: i64, sketch: &str) -> Result<(), Error> {
+    db.execute(
+        "UPDATE host_opening SET dormer=1 WHERE host_kind='roof' AND host=?1 AND id IN \
+         (SELECT host FROM sketch WHERE host_kind='host_opening' AND data=?2)",
+        params![roof, sketch],
+    )?;
+    Ok(())
+}
+
+/// Lantern of a roof; one already there is left as it is.
+pub fn put_skylight(db: &Connection, k: &SkylightSpec) -> Result<(), Error> {
+    db.execute(
+        "INSERT INTO skylight(roof, x, y, width, length, curb) SELECT ?1,?2,?3,?4,?5,?6 WHERE NOT EXISTS \
+         (SELECT 1 FROM skylight WHERE roof=?1 AND x=?2 AND y=?3 AND width=?4 AND length=?5)",
+        params![k.roof, k.center.0, k.center.1, k.width, k.length, k.curb],
+    )?;
+    Ok(())
 }
 
 /// Generic imported mesh (`mesh` row).

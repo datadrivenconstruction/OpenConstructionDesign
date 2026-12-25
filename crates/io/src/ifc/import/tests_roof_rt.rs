@@ -15,6 +15,7 @@ type Build = fn(&mut Model, i64, i64);
 #[derive(Debug)]
 struct Shot {
     roofs: usize,
+    kinds: Vec<std::mem::Discriminant<RoofKind>>,
     meshes: usize,
     volume: f64,
     area: f64,
@@ -56,6 +57,7 @@ fn shot(m: &Model) -> Shot {
     let q: Vec<_> = ids.iter().map(|&i| m.roof_quantities(i).unwrap()).collect();
     Shot {
         roofs: ids.len(),
+        kinds: ids.iter().map(|&i| std::mem::discriminant(&m.roof(i).unwrap().kind)).collect(),
         meshes: n,
         volume,
         area: q.iter().map(|q| q.geom.area).sum(),
@@ -81,6 +83,7 @@ fn same_body(a: &Shot, b: &Shot, what: &str) {
 
 fn same_roof(a: &Shot, b: &Shot, what: &str) {
     assert_eq!((b.roofs, b.meshes), (a.roofs, 0), "{what}: roofs, meshes");
+    assert_eq!(a.kinds, b.kinds, "{what}: kind of roof");
     same_body(a, b, what);
     close(a.area, b.area, 1e-3 * a.area, &format!("{what}: area"));
     for k in 0..3 {

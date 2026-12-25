@@ -204,7 +204,7 @@ pub(super) fn not_cut(pl: &mut Plan, id: u32, ty: &str, why: Why) {
 }
 
 /// Closed line sketch through `ring`.
-fn ring_sketch(ring: &[(f64, f64)]) -> ddc_geom::sketch::Sketch {
+pub(super) fn ring_sketch(ring: &[(f64, f64)]) -> ddc_geom::sketch::Sketch {
     let p = to2(ring);
     ddc_geom::sketch::Sketch {
         curves: (0..p.len())

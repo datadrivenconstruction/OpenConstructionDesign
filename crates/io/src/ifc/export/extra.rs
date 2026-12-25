@@ -480,6 +480,36 @@ pub(super) fn all(
                 ]);
             }
         }
+        fields.push(("Id", ftext(&id.to_string())));
+        if let Some((bulges, w0, join)) = model.roof_ext(id).map_err(e)? {
+            if !bulges.is_empty() || w0 != 0.0 {
+                let v: Vec<String> = std::iter::once(w0).chain(bulges).map(num).collect();
+                fields.push(("Arcs", ftext(&v.join(" "))));
+            }
+            if let Some(target) = join {
+                fields.push(("Join", ftext(&target.to_string())));
+            }
+        }
+        let openings: Vec<String> = model
+            .host_openings(ddc_model::OpeningHost::Roof(id))
+            .map_err(e)?
+            .iter()
+            .map(|o| {
+                let ring: Vec<String> = o.ring.iter().map(|p| format!("{} {}", num(p.0), num(p.1))).collect();
+                format!("{} {}", u8::from(o.dormer), ring.join(" "))
+            })
+            .collect();
+        if !openings.is_empty() {
+            fields.push(("Openings", ftext(&openings.join("|"))));
+        }
+        let mut lanterns = vec![];
+        for k in model.skylights(id).map_err(e)? {
+            let k = model.skylight(k).map_err(e)?;
+            lanterns.push([k.center.0, k.center.1, k.width, k.length, k.curb].map(num).join(" "));
+        }
+        if !lanterns.is_empty() {
+            fields.push(("Skylights", ftext(&lanterns.join("|"))));
+        }
         pset(c, "roof-pset", id, "DDC_Roof", ent, fields);
         if let Some(m) = mesh.as_ref() {
             let (gross, plan) = upper_areas(m);
