@@ -885,6 +885,7 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
         .unwrap()
     };
     let rows_before: Vec<Vec<String>> = tables.iter().map(|t| rows(&ed, t)).collect();
+    let slopes = edge_slopes(&ed);
     turn(&mut s, &mut ed, "taller floors", Mode::Propose);
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
@@ -895,9 +896,19 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
     for (k, t) in tables.iter().enumerate() {
         assert_eq!(ids(&ed.model, t), before[k], "{t} ids");
     }
-    // the stair climbs a taller floor and the roof is steeper: the rows did change
+    // the stair climbs a taller floor: its row did change
     assert_ne!(rows(&ed, "stair"), rows_before[0]);
-    assert_ne!(rows(&ed, "roof"), rows_before[3]);
+    // the roof stays on its level, which moved up, and every sloped edge of it is steeper
+    let now = edge_slopes(&ed);
+    assert_eq!(now.len(), slopes.len());
+    let sloped = slopes.iter().filter(|s| s.is_some()).count();
+    assert!(sloped > 0 && slopes.iter().zip(&now).filter(|(a, b)| b > a).count() == sloped, "{slopes:?} -> {now:?}");
+}
+
+/// Slope of every edge of the roofs, in order.
+fn edge_slopes(ed: &Editor) -> Vec<Option<f64>> {
+    let mut st = ed.model.sql().prepare("SELECT slope FROM roof_vertex ORDER BY roof, idx").unwrap();
+    st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
 }
 
 fn level_names(ed: &Editor) -> Vec<String> {
