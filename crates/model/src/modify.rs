@@ -1656,7 +1656,10 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
     for (wall, end_b, np) in follow_ends(&mut axes, joined, v)? {
         drag_end(db, s, wall, end_b, np)?;
     }
-    Ok(())
+    // the walls that followed stand elsewhere under the roof now, and so does the joined end of the moved one
+    let mut ids: Vec<i64> = axes.into_keys().collect();
+    ids.sort_unstable();
+    crate::roof_auto::retrim_after_xf(db, s, &ids, &[])
 }
 
 /// The new ends of the joined walls, in order; `axes` holds the current axis of every wall in
@@ -1709,14 +1712,15 @@ fn put_end(axes: &mut HashMap<i64, (P, P)>, wall: i64, end_b: bool, p: P) {
     }
 }
 
-/// Puts one end of a wall at `np`; openings keep their place on the plan.
+/// Puts one end of a wall at `np`; openings and a sloped top keep their place on the plan.
 fn drag_end(db: &Connection, s: &mut Snapshots, wall: i64, end_b: bool, np: P) -> Result<(), Error> {
     let w = wall_row(db, wall)?;
     save(db, s, Target::Wall(wall))?;
-    if end_b {
-        db.execute("UPDATE wall SET bx=?2,by=?3 WHERE id=?1", params![wall, np.0, np.1])?;
-    } else {
-        db.execute("UPDATE wall SET ax=?2,ay=?3 WHERE id=?1", params![wall, np.0, np.1])?;
+    // a sloped top keeps its heights at the same plan points
+    let (a, b) = if end_b { (w.a, np) } else { (np, w.b) };
+    let top = crate::walls::remapped_top(db, wall, a, b, None, None)?;
+    db.execute("UPDATE wall SET ax=?2,ay=?3,bx=?4,by=?5,top_profile=?6 WHERE id=?1", params![wall, a.0, a.1, b.0, b.1, top])?;
+    if !end_b {
         // along runs from the start: a moved start keeps the openings where they stand
         let shift = dot(sub(np, w.a), unit(sub(w.b, w.a)));
         db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
