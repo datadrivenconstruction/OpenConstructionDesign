@@ -184,9 +184,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         side: [release]
-        refs: [ccd52f67ced9d1638b54b764f11c8725caacc1ef 31a6710dcfb8b0cf9a67851775968f8b68421e58]
+        refs: [ccd52f67ced9d1638b54b764f11c8725caacc1ef 0a23952669ad60e5a81d53b024a4e2a550a8ce96]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 220
+    timeout-minutes: 350
     defaults:
       run:
         shell: bash
@@ -212,7 +212,7 @@ jobs:
           cache-workspace-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: build and measure every commit
-        timeout-minutes: 200
+        timeout-minutes: 335
         env:
           REFS: ${{ matrix.refs }}
         run: |
