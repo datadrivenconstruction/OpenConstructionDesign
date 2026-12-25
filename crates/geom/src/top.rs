@@ -8,6 +8,7 @@
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{LazyLock, Mutex};
 
 /// Height of the top above the wall bottom at axis point `u` (at a step, the left value).
 pub fn height_at(top: &[(f64, f64)], u: f64) -> f64 {
@@ -515,6 +516,74 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
     true
 }
 
+/// Bodies cut exactly before, by the bits of all that shapes them: an edit builds every wall of
+/// its storey again. In memory only; the older half goes when the newer one is full.
+#[derive(Default)]
+struct Memo {
+    new: HashMap<Vec<u64>, Option<Mesh>>,
+    old: HashMap<Vec<u64>, Option<Mesh>>,
+    words: usize,
+}
+
+/// 8-byte words in one half of the memo: 16 MB.
+const HALF: usize = 1 << 21;
+
+static MEMO: LazyLock<Mutex<Memo>> = LazyLock::new(Default::default);
+
+impl Memo {
+    fn get(&mut self, key: &[u64]) -> Option<Option<Mesh>> {
+        if let Some(m) = self.new.get(key) {
+            return Some(m.clone());
+        }
+        let (key, m) = self.old.remove_entry(key)?;
+        self.put(key, m.clone());
+        Some(m)
+    }
+
+    fn put(&mut self, key: Vec<u64>, m: Option<Mesh>) {
+        let words = key.len() + m.as_ref().map_or(0, |m| 3 * m.positions.len() + 2 * m.triangles.len());
+        if self.words + words > HALF {
+            self.old = std::mem::take(&mut self.new);
+            self.words = 0;
+        }
+        self.words += words;
+        self.new.insert(key, m);
+    }
+}
+
+/// All that [`cut_above`] reads: the marks of the top face, the cuts and `eps` follow from these.
+fn memo_key(mesh: &Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f64, f64)]) -> Vec<u64> {
+    let mut key = vec![mesh.positions.len() as u64, mesh.triangles.len() as u64];
+    key.extend([a.x, a.y, dir.x, dir.y, base, height].map(f64::to_bits));
+    key.extend(mesh.positions.iter().flat_map(|p| [p.x, p.y, p.z]).map(f64::to_bits));
+    key.extend(mesh.triangles.iter().flatten().chain(&mesh.face_of).map(|&i| u64::from(i)));
+    key.extend(top.iter().flat_map(|t| [t.0, t.1]).map(f64::to_bits));
+    key
+}
+
+/// [`cut_above`], done once for the same body.
+#[allow(clippy::too_many_arguments)]
+fn cut_once(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height: f64, top: &[(f64, f64)], cuts: &[f64], eps: f64) -> bool {
+    #[cfg(test)]
+    if tests::NO_MEMO.get() {
+        return cut_above(mesh, top_v, a, dir, base, height, top, cuts, eps);
+    }
+    let memo = || MEMO.lock().unwrap_or_else(|e| e.into_inner());
+    let key = memo_key(mesh, a, dir, base, height, top);
+    let known = memo().get(&key);
+    let m = known.unwrap_or_else(|| {
+        // unlocked: other threads build storeys meanwhile
+        let m = cut_above(mesh, top_v, a, dir, base, height, top, cuts, eps).then(|| mesh.clone());
+        memo().put(key, m.clone());
+        m
+    });
+    let done = m.is_some();
+    if let Some(m) = m {
+        *mesh = m;
+    }
+    done
+}
+
 /// Snaps the body top onto the polyline: cuts the mesh at the profile's kinks and steps and moves only
 /// the top-face vertices (z = `base + height`, normal up); other faces at the same
 /// elevation (the underside of a lintel above the wall) are left untouched. Mesh volume = [`integral`].
@@ -548,7 +617,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| inside(u)).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= eps);
     if needs_exact_cut(mesh, &top_v, a, dir, base, top, &cuts, (ez, eps)) {
-        if cut_above(mesh, &top_v, a, dir, base, height, top, &cuts, eps) {
+        if cut_once(mesh, &top_v, a, dir, base, height, top, &cuts, eps) {
             join_planes(mesh, &planes);
             return;
         }
@@ -600,7 +669,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     // a side whose outline touches itself (openings with a common corner) is not filled again
     if !above_lid && !stays_under(mesh, a, dir, base, top, (ez, eps)) {
         let (mut exact, lid) = whole;
-        if cut_above(&mut exact, &lid, a, dir, base, height, top, &cuts, eps) {
+        if cut_once(&mut exact, &lid, a, dir, base, height, top, &cuts, eps) {
             *mesh = exact;
         } else {
             #[cfg(test)]
@@ -635,6 +704,7 @@ mod tests {
     use super::*;
 
     thread_local!(pub(super) static WHY: std::cell::Cell<String> = const { std::cell::Cell::new(String::new()) });
+    thread_local!(pub(super) static NO_MEMO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
     // the exact cut refused a body and the plain way took over
     thread_local!(pub(super) static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
@@ -909,6 +979,50 @@ mod tests {
         over
     }
 
+    /// The same mesh to the last bit.
+    fn same(p: &Mesh, q: &Mesh) -> bool {
+        let bits = |m: &Mesh| m.positions.iter().flat_map(|p| [p.x, p.y, p.z]).map(f64::to_bits).collect::<Vec<_>>();
+        bits(p) == bits(q) && p.triangles == q.triangles && p.face_of == q.face_of
+    }
+
+    /// Whatever shapes a body, its last bit too, makes it another body in the memo; the memo
+    /// stays within its size and keeps what is asked for.
+    #[test]
+    fn the_memo_tells_every_change_of_a_body() {
+        use crate::layered::Opening;
+        let win = Opening { along: 3.0, width: 1.2, sill: 0.9, height: 1.2 };
+        let one = Body { t: 0.3, height: 9.0, top: vec![(0.0, 1.2), (4.5, 4.2), (LEN, 1.2)], base: vec![], ops: vec![win], miter: (1.0, 1.0), turned: true };
+        let next = |x: f64| f64::from_bits(x.to_bits() + 1);
+        let mut others = vec![one.clone(); 9];
+        others[1].t = 0.31;
+        others[2].height = 9.5;
+        others[3].top[1].1 = next(4.2);
+        others[4].top[1].0 = next(4.5);
+        others[5].ops[0].along = 3.1;
+        others[6].ops[0].height = 1.3;
+        others[7].miter.0 = 0.0;
+        others[8].turned = false;
+        let key = |b: &Body| {
+            let (m, _, a, dir) = b.build();
+            memo_key(&m, a, dir, 3.0, b.height, &b.top)
+        };
+        let keys: HashSet<Vec<u64>> = others.iter().map(key).collect();
+        assert_eq!(keys.len(), others.len());
+        let (m, _, a, dir) = one.build();
+        let mut raised = m.clone();
+        raised.face_of[0] += 1;
+        assert!(!keys.contains(&memo_key(&raised, a, dir, 3.0, 9.0, &one.top)) && !keys.contains(&memo_key(&m, a, dir, next(3.0), 9.0, &one.top)));
+        assert_eq!(others.iter().filter_map(Body::fault).collect::<Vec<_>>(), Vec::<String>::new());
+
+        let mut memo = Memo::default();
+        for k in 0..3000 {
+            memo.put(vec![k; 2000], Some(m.clone()));
+            assert!(memo.get(&vec![0; 2000]).is_some_and(|x| x.is_some_and(|x| same(&x, &m))), "in use: {k}");
+            assert!(memo.words <= HALF && memo.new.len() + memo.old.len() <= 2 * HALF / 2000);
+        }
+        assert!(memo.get(&vec![1; 2000]).is_none(), "out of use");
+    }
+
     #[derive(Debug, Clone)]
     struct Body {
         t: f64,
@@ -944,11 +1058,20 @@ mod tests {
 
         /// What is wrong with the body under its top.
         fn fault(&self) -> Option<String> {
-            let (mut m, ring, a, dir) = self.build();
-            let (was, ids) = (m.is_watertight(), m.face_of.iter().copied().max().unwrap_or(0));
+            let (uncut, ring, a, dir) = self.build();
+            let (was, ids) = (uncut.is_watertight(), uncut.face_of.iter().copied().max().unwrap_or(0));
             REFUSED.set(false);
-            apply(&mut m, a, dir, 3.0, self.height, &self.top);
-            apply_base(&mut m, a, dir, 3.0, &self.base);
+            // without the memo, then twice with it
+            let built = [true, false, false].map(|off| {
+                let mut m = uncut.clone();
+                NO_MEMO.set(off);
+                apply(&mut m, a, dir, 3.0, self.height, &self.top);
+                apply_base(&mut m, a, dir, 3.0, &self.base);
+                NO_MEMO.set(false);
+                m
+            });
+            let alike = built[1..].iter().all(|m| same(m, &built[0]));
+            let [_, _, m] = built;
             let refused = REFUSED.get();
             let floor: Vec<(f64, f64)> = self.base.iter().map(|&(u, z)| (u, -z)).collect();
             let area = |u0: f64, u1: f64, z0: f64, z1: f64| area_under(&self.top, u0, u1, z0, z1) - area_under(&self.base, u0, u1, z0, z1);
@@ -975,8 +1098,8 @@ mod tests {
             let face = m.face_of.iter().copied().max().unwrap_or(0);
             // a stretch as low as the tolerance may go away as a whole
             let tol = if top.iter().any(|p| p.1 < 1e-5) { 1e-4 } else { 1e-6 };
-            let ok = over <= 1e-6 && volume.abs() <= tol && side <= tol && closed && !refused && face <= ids + if self.base.is_empty() { 1 } else { 2 };
-            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {was} {closed} refused {refused} {} faces {ids} {face}: {self:?}", WHY.take()))
+            let ok = over <= 1e-6 && volume.abs() <= tol && side <= tol && closed && !refused && alike && face <= ids + if self.base.is_empty() { 1 } else { 2 };
+            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {was} {closed} refused {refused} {} alike {alike} faces {ids} {face}: {self:?}", WHY.take()))
         }
     }
 
