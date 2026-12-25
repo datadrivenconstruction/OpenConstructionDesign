@@ -3,8 +3,8 @@
 //! Wall tops by rule: a straight wall whose flat top reaches the roof and whose axis lies under it
 //! gets a top following the roof underside (`wall.top_auto = 1`, `top_roof` is the roof over most
 //! of the axis). Stretches under several roofs (joints, extensions) take the lowest of the
-//! undersides; stretches outside the roof stay flat at `height`, no higher than the roof beside
-//! them. The profile runs on past the axis ends as far as a corner joint reaches, and a wall
+//! undersides; stretches outside the roof stay flat at `height`, on the free end of a wall
+//! that runs through the house no higher than the roof beside them. The profile runs on past the axis ends as far as a corner joint reaches, and a wall
 //! thicker than the roof stays under its top on both faces. Editing/deleting a roof and
 //! adding/moving a wall recompute the attachment in the same operation; an attachment released by
 //! hand (`top_auto = 2`) is left alone by the rule.
@@ -538,6 +538,17 @@ fn z_at(s: &[f64; 4], u: f64) -> f64 {
     s[1] + (s[3] - s[1]) * (u - s[0]) / (s[2] - s[0])
 }
 
+/// How far a roof reaches past both sides of a wall that runs through its house, m: more than
+/// the usual overhang, with which a lean-to roof can reach behind the facade it leans on.
+const THROUGH: f64 = 1.0;
+
+/// The roof lies on both sides of the wall, not only against it.
+fn runs_through(r: &Ctx, c: &Cand) -> bool {
+    let long = |side: f64| segments_at(r, c, side, r.t, None).iter().map(|s| s[2] - s[0]).sum::<f64>();
+    let half = long(0.0) / 2.0;
+    long(c.faces[0] - THROUGH) > half && long(c.faces[1] + THROUGH) > half
+}
+
 /// Share of the roof thickness left over a wall face, so that no edge lies in the roof's surface.
 const COVER: f64 = 0.05;
 /// A drop across the wall steeper than this is a step between two parts of a roof, not a slope.
@@ -711,10 +722,10 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
             (w[0], w[1], best)
         })
         .collect();
-    // the top of the roof over a span at `u`, its end beside a stretch without a roof
+    // the top of a roof the wall runs through over a span at `u`, its end beside a stretch without a roof
     let lid = |span: Option<&(f64, f64, Option<&(i64, [f64; 4])>)>, u: f64| -> Option<f64> {
         let id = span?.2?.0;
-        let r = roofs.iter().find(|r| r.id == id)?;
+        let r = roofs.iter().find(|r| r.id == id).filter(|r| runs_through(r, c))?;
         let tops = segments_at(r, c, 0.0, 0.0, Some(0.0));
         let near = tops.iter().filter(|s| s[0] - 1e-6 <= u && u <= s[2] + 1e-6);
         near.map(|s| z_at(s, u.clamp(s[0], s[2]))).max_by(f64::total_cmp)
@@ -725,6 +736,7 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     };
     let from = spans.iter().take(1).filter(|s| corner(s, 0)).count();
     let to = spans.len() - spans.iter().skip(1).rev().take(1).filter(|s| corner(s, 1)).count();
+    let ends = spans.len();
     let spans = &spans[from..to];
     for (k, &(ua, ub, best)) in spans.iter().enumerate() {
         if let Some((r, s)) = best {
@@ -739,7 +751,12 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
         }
         let before = k.checked_sub(1).and_then(|i| lid(spans.get(i), ua));
         let after = lid(spans.get(k + 1), ub);
-        let beside = before.into_iter().chain(after).max_by(f64::total_cmp).filter(|_| now.is_some()).map_or(flat, |z| z.min(flat));
+        // where other walls go on from the stretch it is the facade of a building behind the roof
+        let first = k == 0 && from == 0;
+        let last = k + 1 == spans.len() && to == ends;
+        let met = |j: [f64; 2]| (j[0] > 0.0 && !last) || (j[1] > 0.0 && !first);
+        let free = now.is_some_and(|j| !met(j));
+        let beside = before.into_iter().chain(after).max_by(f64::total_cmp).filter(|_| free).map_or(flat, |z| z.min(flat));
         // under a slab of the next storey the wall still reaches the slab
         let mut cuts = vec![ua, ub];
         cuts.extend(caps.iter().flat_map(|q| [q.0, q.1]).filter(|u| *u > ua + EPS && *u < ub - EPS));
@@ -874,7 +891,8 @@ impl Lines {
         self.grid.query(around(pts, t.max(self.most) + EPS))
     }
 
-    /// How far the walls met at the start and the end of the axis of `c`, none of `but`, can carry its body on.
+    /// How far the walls met at the start and the end of the axis of `c`, none of `but`, can carry its body on;
+    /// 0 where it meets none.
     fn joints(&self, c: &Cand, but: Option<&std::collections::HashSet<i64>>) -> [f64; 2] {
         let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
         let (own, len) = (c.faces[1] - c.faces[0], (b - a).len());
@@ -894,7 +912,7 @@ impl Lines {
                 far = far.max(if c.bulge != 0.0 || o.arc {
                     own.max(o.t)
                 } else if sin < 0.05 {
-                    0.0 // in line: the bodies butt at the axis end
+                    f64::MIN_POSITIVE // in line: the bodies butt at the axis end, but the wall goes on
                 } else {
                     ((o.t + own * cos) / sin).min(2.0 * (o.t + own))
                 });
@@ -1286,7 +1304,8 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             }
             let ws = &levels[&c.level];
             let now = Some(ws.joints(&c, None)).filter(|_| !older);
-            closed = met_new.contains(&c.id) && now.is_some_and(|j| j != ws.joints(&c, Some(&new)));
+            closed = met_new.contains(&c.id)
+                && now.is_some_and(|j| j.iter().zip(ws.joints(&c, Some(&new))).any(|(j, was)| (j - was).abs() > EPS));
             if n < asked || c.auto == 1 {
                 got = shape(&c, &near, now);
             }
