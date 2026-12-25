@@ -1028,8 +1028,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             }
             if let (Some(ax), Some(t)) = (arc, arc_top) {
                 let len = ax.length();
+                let core = model.wall_core_top(w.id, w.wtype).map_err(|e| e.to_string())?;
+                // another line for the core layers: its own clip in every sector
+                let tc = (0..joined.rings[i].len()).find_map(|l| core.of(l, None));
                 let mut us = vec![0.0, len];
-                us.extend(t.iter().map(|q| q.0).filter(|u| *u > 1e-9 && *u < len - 1e-9));
+                us.extend(t.iter().chain(tc.into_iter().flatten()).map(|q| q.0).filter(|u| *u > 1e-9 && *u < len - 1e-9));
                 us.sort_by(f64::total_cmp);
                 us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
                 let step = (10f64.to_radians() * ax.radius).max(1e-3);
@@ -1053,7 +1056,13 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         let theta = e.dot(n).atan2(e.dot(d));
                         let clip = elevation_solid(&mut c, &[(0.0, h0), (ch, h1)], &[], ch, half, loc(p0), theta);
                         let rise = w.height.max(h0).max(h1);
-                        for layer in &joined.rings[i] {
+                        let own = tc.map(|t| {
+                            let (h0, h1) = (ddc_geom::top::height_at(t, s0 + 1e-7), ddc_geom::top::height_at(t, s1 - 1e-7));
+                            let clip = elevation_solid(&mut c, &[(0.0, h0), (ch, h1)], &[], ch, half, loc(p0), theta);
+                            (clip, w.height.max(h0).max(h1))
+                        });
+                        for (l, layer) in joined.rings[i].iter().enumerate() {
+                            let (clip, rise) = own.filter(|_| core.of(l, None).is_some()).unwrap_or((clip, rise));
                             for pr in layer {
                                 let mut ring = pr.tessellate(CHORD_SAG);
                                 if s0 > 1e-9 {
