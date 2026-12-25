@@ -1,0 +1,22 @@
+# Files of other publishers that checks need and the repository does not hold: <group> <sha256> <url>.
+# tools/net_files.py fetches them; sources and licences: DATA_LICENSES.md. `tests`: read by tests of ddc-io;
+# `tools`: test tools of the workflows; `large`: fetched each time, too large for the cache of Actions.
+tests 53b77fc9aa28f8ddf78abdde3978f9ee51ed3a1efdbf25a21e07ff20f17cc5ba https://raw.githubusercontent.com/buildingSMART/Standards-builds/49101e4091ce47cc3bbc2d9defd56d04cd1a0757/IFC/DEV/IFC4_3/HTML/IFC4X3_ADD2_DEV_20260526.exp
+tests 67069a6d6efe74f637249366f400f3192c03853c78d5a9c3eac2c78ede88364d https://www.ordnancesurvey.co.uk/documents/resources/OSTN15-OSGM15-DevelopersPack.zip
+tests 77d900e5da6e21bc6df04c119bd57c6d34fc15ace8cda705be66e4828b5fc6f7 https://crs.bkg.bund.de/crs/descrtrans/BeTA/BETA2007testdaten.csv
+tests 7653831191b424e715a906468962fc60071cfb71a3186b2a58f098bab8bf41de https://cdn.proj.org/nl_nsgi_rdtrans2018.tif
+tests f8e32c56bf8940fc3fefbc0e413eb4546633ed598b669c63856cddf8328992c0 https://cdn.proj.org/nl_nsgi_nlgeo2018.tif
+tests 46e681fcc7d022dde1db1f9d0a3426a9bfb1d4a151af69a81b3c30104c9388e2 https://cdn.proj.org/de_adv_BETA2007.tif
+tests 598f18324dea7f8e72421d18add7ac6228259adf91eeb335cc9c27d98484f7ac https://cdn.proj.org/de_bkg_gcg2016.tif
+tests 2b12094e8c043645d85ae5f08a475bdd342249a1ff3c15e38fef0090cd4c4723 https://cdn.proj.org/ch_swisstopo_CHENyx06_ETRS.tif
+tests ec9638c152f4519278b3e7a781d1a7c2769bd54de39accec099bd5036f4fd214 https://cdn.proj.org/ch_swisstopo_chgeo2004_ETRS89_LN02.tif
+tests eb5cb1823e66971189dfd20c65f3a2c507d600403772e9cc01c04f88d7e68cfa https://cdn.proj.org/be_ign_bd72lb72_etrs89lb08.tif
+tests 882340af95eaf5dbd46f7988092fbb84cde8dcbb712ce9764c667e64ead6aa4c https://cdn.proj.org/be_ign_hBG18.tif
+tests 0aa738b3e00fd2d64f8e3cd0e76034d4792374624fa0e133922433c9491bbf2a https://cdn.proj.org/fr_ign_ntf_r93.tif
+tests c5160019c9d2f64e0379e7725be795952b5005759e6f51e5322f6607af92a5a3 https://cdn.proj.org/se_lantmateriet_SWEN17_RH2000.tif
+tests 9c3e31dceb26b999131d55d396c46af0b153489e3b42a4273f565d1bdefd059c https://cdn.proj.org/ca_nrc_CGG2013n83.tif
+tools 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+tools 74d29fcd38d31dfa1906518c1cbfcc8a9999f2b88e4808d021a92b3e0a9c03ea https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/4541f229c2278a83094cafec9c619fddb430a641/GreenBuildingXML_Ver7.03.xsd
+tools 6809677e5f5d7f8a9f8bbfb70514d725308cf0ae316cd529d3bf550da3211c9b https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/0.12.0/odfvalidator-0.12.0-jar-with-dependencies.jar
+tools 4e03dbdc3bc0d1342afd5d2d7ae341a7e3474502ccb872b02dbbaddaee0fdec6 https://registry.npmjs.org/gltf-validator/-/gltf-validator-2.0.0-dev.3.10.tgz
+large 58f16ae5984095c2ef76f00b424a09c9142dcadccc355564352c57d065adc442 https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/EnergyPlus-24.2.0-e7ecb2d53b-Linux-Ubuntu22.04-x86_64.tar.gz

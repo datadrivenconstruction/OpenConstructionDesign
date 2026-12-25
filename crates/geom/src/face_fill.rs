@@ -108,6 +108,60 @@ pub fn fill_loops(pos: &[V3], loops: &[Vec<u32>]) -> Option<Vec<[u32; 3]>> {
     ((got - want).abs() <= eps.max(1e-9 * want.abs())).then_some(out)
 }
 
+/// Height below which a triangle is flat: a line with three points on it, m.
+const FLAT: f64 = 1e-6;
+
+/// Turns the shared side of a flat triangle and its neighbour, so that the point in the middle of
+/// the line becomes a corner of both new ones. The fill bridges points in a row (the sill of a
+/// window and a point of the wall's edge) with flat triangles; a drawing that skips those sees one
+/// face at the long side and draws it as an open edge. A flat triangle on the outline stays.
+fn turn_flat(pos: &[V3], tris: &mut [[u32; 3]]) {
+    // the longest side and the height above it
+    let shape = |t: &[u32; 3]| {
+        let p = t.map(|i| pos[i as usize]);
+        let side = |k: usize| (p[(k + 1) % 3] - p[k]).len();
+        let k = (0..3).max_by(|&a, &b| side(a).total_cmp(&side(b))).unwrap_or(0);
+        let l = side(k);
+        (k, if l > 0.0 { (p[1] - p[0]).cross(p[2] - p[0]).len() / l } else { 0.0 })
+    };
+    // each turn leaves one flat triangle less, so the rounds end
+    for _ in 0..tris.len() {
+        if !tris.iter().any(|t| shape(t).1 <= FLAT) {
+            return;
+        }
+        let mut at = HashMap::<(u32, u32), usize>::new();
+        for (i, t) in tris.iter().enumerate() {
+            for k in 0..3 {
+                at.insert((t[k], t[(k + 1) % 3]), i);
+            }
+        }
+        let mut used = vec![false; tris.len()];
+        let mut turned = false;
+        for i in 0..tris.len() {
+            let (k, h) = shape(&tris[i]);
+            if used[i] || h > FLAT {
+                continue;
+            }
+            let (p, q, r) = (tris[i][k], tris[i][(k + 1) % 3], tris[i][(k + 2) % 3]);
+            let Some(&j) = at.get(&(q, p)) else { continue };
+            if j == i || used[j] {
+                continue;
+            }
+            let Some(&d) = tris[j].iter().find(|&&v| v != p && v != q) else { continue };
+            let (a, b) = ([r, p, d], [d, q, r]);
+            if shape(&a).1 <= FLAT || shape(&b).1 <= FLAT {
+                continue;
+            }
+            (tris[i], tris[j]) = (a, b);
+            (used[i], used[j]) = (true, true);
+            turned = true;
+        }
+        if !turned {
+            return;
+        }
+    }
+}
+
 /// Boundary loops of a triangle set: directed edges without a matching reverse edge, chained.
 /// None for a non-manifold boundary (a vertex with two outgoing boundary edges).
 fn boundary_loops(tris: &[[u32; 3]]) -> Option<Vec<Vec<u32>>> {
@@ -178,7 +232,11 @@ fn refill(mesh: &mut Mesh, touched: &[bool], from: usize, check: bool) -> usize 
         let Some(loops) = boundary_loops(ts) else {
             continue;
         };
-        if let Some(t) = fill_loops(&mesh.positions, &loops) {
+        if let Some(mut t) = fill_loops(&mesh.positions, &loops) {
+            // a boolean result keeps its few triangles: turned ones multiply over repeated cuts
+            if !check {
+                turn_flat(&mesh.positions, &mut t);
+            }
             // a curved face whose boundary happens to be planar (a sphere cap cut by one
             // plane) passes the loop check; every vertex of the face must lie in that plane
             if !check || face_in_plane(&mesh.positions, ts, &loops) {

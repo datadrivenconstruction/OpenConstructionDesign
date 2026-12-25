@@ -16,6 +16,7 @@ use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl};
 use super::national::*;
 use super::vgrid::*;
 use super::web::{Cache, Fetch, Net, Run};
+use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -369,28 +370,61 @@ fn a_download_with_another_checksum_is_refused_and_not_kept() {
     assert_eq!(f.1.load(Ordering::SeqCst), 1);
 }
 
+/// One request; `Err((message, whether asking again may help))`.
+fn request(url: &str) -> Result<Vec<u8>, (String, bool)> {
+    let tls = native_tls::TlsConnector::new().map_err(|e| (e.to_string(), false))?;
+    let agent = ureq::AgentBuilder::new().tls_connector(Arc::new(tls)).timeout(std::time::Duration::from_secs(300)).build();
+    let r = agent.get(url).call().map_err(|e| {
+        let again = !matches!(&e, ureq::Error::Status(c, _) if *c < 500 && *c != 408 && *c != 429);
+        (e.to_string(), again)
+    })?;
+    let mut b = vec![];
+    std::io::Read::read_to_end(&mut r.into_reader(), &mut b).map_err(|e| (e.to_string(), true))?;
+    Ok(b)
+}
+
+fn download(url: &str) -> Result<Vec<u8>, String> {
+    for pause in [5, 20, 60] {
+        match request(url) {
+            Ok(b) => return Ok(b),
+            Err((e, false)) => return Err(e),
+            Err((e, true)) => eprintln!("{url}: {e}; again in {pause} s"),
+        }
+        std::thread::sleep(std::time::Duration::from_secs(pause));
+    }
+    request(url).map_err(|e| e.0)
+}
+
+/// The published files the required tests read: from `$DDC_NET_CACHE` (filled by `tools/net_files.py`)
+/// when it holds the listed content, else from their servers. The caller checks the SHA-256 again.
 pub(super) struct Http;
 
 impl Fetch for Http {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let tls = native_tls::TlsConnector::new().map_err(|e| e.to_string())?;
-        let agent = ureq::AgentBuilder::new().tls_connector(Arc::new(tls)).timeout(std::time::Duration::from_secs(300)).build();
-        let r = agent.get(url).call().map_err(|e| e.to_string())?;
-        let mut b = vec![];
-        std::io::Read::read_to_end(&mut r.into_reader(), &mut b).map_err(|e| e.to_string())?;
-        Ok(b)
+        let sha = include_str!("../../../../tools/net_files.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .map(|l| l.split_whitespace().collect::<Vec<_>>())
+            .find(|w| w.last() == Some(&url))
+            .map(|w| w[1])
+            .ok_or(format!("{url} is not listed in tools/net_files.txt"))?;
+        let kept = std::env::var_os("DDC_NET_CACHE").and_then(|d| std::fs::read(std::path::Path::new(&d).join(sha)).ok());
+        match kept.filter(|b| Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect::<String>() == sha) {
+            Some(b) => Ok(b),
+            None => download(url),
+        }
     }
     fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
         Err("no".into())
     }
 }
 
-/// `Http` that tells a server out of reach from a wrong result; both fail the test.
+/// Always the server itself; tells a server out of reach from a wrong result; both fail the test.
 struct Reached;
 
 impl Fetch for Reached {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        Ok(Http.get(url).unwrap_or_else(|e| panic!("not reached, nothing was compared: {url}: {e}")))
+        Ok(download(url).unwrap_or_else(|e| panic!("not reached, nothing was compared: {url}: {e}")))
     }
     fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
         Err("no".into())

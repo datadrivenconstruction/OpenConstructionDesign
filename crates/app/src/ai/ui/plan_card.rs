@@ -477,6 +477,9 @@ fn issues(
     for issue in sorted.iter().copied().filter(|i| i.level == IssueLevel::Block && !in_bar(i)) {
         issue_line(ui, cx, issue, acts, hot);
     }
+    for issue in sorted.iter().copied().filter(|i| i.level == IssueLevel::Warn && !logic::folds(i)) {
+        issue_line(ui, cx, issue, acts, hot);
+    }
     if let Some(sc) = plan.self_check {
         kit::caption(ui, th, &logic::self_check_text(cat, sc));
     }
@@ -484,7 +487,7 @@ fn issues(
     let warns: Vec<&PlanIssue> = sorted
         .iter()
         .copied()
-        .filter(|i| i.level == IssueLevel::Warn)
+        .filter(|i| logic::folds(i))
         .collect();
     let notes = warns.len() + usize::from(plan.flagged > 0) + usize::from(plan.truncated);
     let mut open = false;

@@ -3,6 +3,8 @@
 """Tests of tools/ci_skip.py: python tools/test_ci_skip.py"""
 import contextlib
 import io
+import json
+import os
 import unittest
 from unittest import mock
 
@@ -75,14 +77,14 @@ WANT = {"test": 2, "generator": 1, "heavy": 1}
 def gate(**change):
     out = [job(n) for n in ci_skip.REQUIRED] + [job(f"test ddc-{c} (windows-latest)") for c in "ab"]
     out += [job("generator ${{ x }} (non-blocking)", "skipped"), job("timing and heavy ${{ x }}", "skipped"),
-            job("macOS build check (beta, advisory)", "skipped"), job("fmt (advisory)", "failure")]
+            job("macOS build check (beta, advisory)", "skipped"), job("perf budgets", "skipped"), job("fmt (advisory)", "failure")]
     for j in out:
         j["conclusion"] = change.get(j["name"], j["conclusion"])
     return out
 
 
 def full():
-    out = [j for j in gate() if j["conclusion"] != "skipped"]
+    out = [j for j in gate() if j["conclusion"] != "skipped"] + [job("perf budgets", "skipped")]
     out += [job(f"test ddc-{c} (ubuntu-latest)") for c in "ab"]
     out += [job("generator ddc-gen 1/1 (non-blocking)", "failure")]
     return out + [job(f"timing and heavy ddc-a ({s}, non-blocking)") for s in (WIN, LIN)]
@@ -166,6 +168,121 @@ class Green(unittest.TestCase):
                                        ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
             n = ci_skip.units(f.read())
         self.assertTrue(n["test"] > 10 and n["generator"] > 3 and n["heavy"] > 3, n)
+
+
+class RealRuns(unittest.TestCase):
+    """The job lists of two green runs as GitHub gave them, with the job counts of their own ci.yml."""
+
+    def setUp(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(ci_skip.__file__)), "ci_runs_fixture.json"), encoding="utf-8") as f:
+            self.runs = json.load(f)
+        for r in self.runs.values():
+            self.assertFalse(ci_skip.is_green([job(*j) for j in r["jobs"]], "gate", r["want"]))
+            # younger than both runs
+            r["jobs"].append(["browser editor tests / web acceptance", "success"])
+
+    def green(self, scope, change=None, drop=()):
+        r = self.runs[scope]
+        js = [job(n, (change or {}).get(n, c)) for n, c in r["jobs"] if n not in drop]
+        self.assertTrue(set(change or {}) | set(drop) <= {n for n, _ in r["jobs"]})
+        return ci_skip.is_green(js, scope, r["want"])
+
+    def test_green_runs_are_green(self):
+        self.assertTrue(self.green("gate"))
+        self.assertTrue(self.green("full"))
+        for scope, r in self.runs.items():
+            self.assertIn(["perf budgets", "skipped"], r["jobs"])
+            self.assertTrue(ci_skip.is_finished([job(*j) for j in r["jobs"]], scope, r["want"]))
+
+    def test_only_a_skip_of_the_perf_budgets_is_no_gap(self):
+        for scope in self.runs:
+            for c in ("failure", "cancelled", "timed_out", None):
+                self.assertFalse(self.green(scope, {"perf budgets": c}), (scope, c))
+            js = [job(*j) for j in self.runs[scope]["jobs"]]
+            self.assertFalse(ci_skip.is_green(js + [job("perf budgets / perf budgets (release)", "skipped")], scope, self.runs[scope]["want"]))
+
+    def test_every_other_job_must_be_green(self):
+        for scope, r in self.runs.items():
+            for n, c in r["jobs"]:
+                if n != "perf budgets" and not n.startswith(ci_skip.ADVISORY):
+                    for bad in ("skipped", "cancelled", "failure"):
+                        self.assertFalse(self.green(scope, {n: bad}), (scope, n, bad))
+            for n in ci_skip.REQUIRED:
+                self.assertFalse(self.green(scope, drop=[n]), (scope, n))
+
+
+    def test_the_jobs_required_by_name_are_in_the_workflows(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(ci_skip.__file__)))
+        text = {n: open(os.path.join(root, ".github", "workflows", n), encoding="utf-8").read() for n in ("ci.yml", "web-editor-tests.yml")}
+        for n in ci_skip.REQUIRED:
+            caller, _, called = n.partition(" / ")
+            self.assertTrue(f"    name: {caller}\n" in text["ci.yml"] or f"\n  {caller}:\n" in text["ci.yml"], n)
+            self.assertTrue(not called or f"    name: {called}\n" in text["web-editor-tests.yml"], n)
+
+
+class Finished(unittest.TestCase):
+    def found(self, runs, js, scope="full"):
+        r = ci_skip.find_finished(runs, lambda i: js, SHA, "9", scope, WANT)
+        return r and (r[0]["id"], r[1])
+
+    def test_green_and_red_are_verdicts(self):
+        self.assertEqual(self.found([green()], full()), (1, "success"))
+        js = full()
+        [j.update(conclusion="failure") for j in js if j["name"] in ("test ddc-a (ubuntu-latest)", "gate ok")]
+        self.assertEqual(self.found([green(conclusion="failure")], js), (1, "failure"))
+
+    def test_an_unfinished_run_is_no_verdict(self):
+        for kw in ({"conclusion": "cancelled"}, {"conclusion": "timed_out"}, {"status": "in_progress", "conclusion": None},
+                   {"event": "pull_request"}, {"head_sha": "b" * 40}, {"id": 9}):
+            self.assertIsNone(self.found([green(**kw)], full()), kw)
+        for start in ("test ddc-a (ubuntu", "generator ", "timing and heavy ddc-a (ubuntu", "clippy", "gate ok"):
+            self.assertIsNone(self.found([green()], [j for j in full() if not j["name"].startswith(start)]), start)
+            for c in ("cancelled", "skipped", None):
+                js = full()
+                [j.update(conclusion=c) for j in js if j["name"].startswith(start)]
+                self.assertIsNone(self.found([green()], js), (start, c))
+
+    def test_a_red_of_a_job_that_runs_again_is_not_passed_on(self):
+        red = [green(conclusion="failure")]
+        skipped = lambda js: ci_skip.find_skipped(red, lambda i: js, SHA, "9", "full", WANT)[1]
+        for names, want in ((ci_skip.AGAIN[:1], "success"), (ci_skip.AGAIN, "success"),
+                            ((ci_skip.AGAIN[1], "test ddc-a (ubuntu-latest)"), "failure"), (("clippy (warnings allowed)",), "failure"), ((), "failure")):
+            js = full()
+            [j.update(conclusion="failure") for j in js if j["name"] in (*names, "gate ok")]
+            self.assertEqual(skipped(js), want, names)
+            # a release asks for the whole verdict of the run
+            self.assertEqual(self.found(red, js), (1, "failure"), names)
+        self.assertIsNone(ci_skip.find_skipped([], lambda i: [], SHA, "9", "full", WANT))
+
+    def test_a_skipped_night_passes_on_to_the_run_that_tested(self):
+        skipped = [job(n) for n in ci_skip.REQUIRED]
+        runs = [green(1, conclusion="failure"), green(2, conclusion="failure")]
+        red = full()
+        [j.update(conclusion="failure") for j in red if j["name"] == "gate ok"]
+        r = ci_skip.find_finished(runs, lambda i: skipped if i == 2 else red, SHA, "9", "full", WANT)
+        self.assertEqual((r[0]["id"], r[1]), (1, "failure"))
+
+    def test_output(self):
+        def out(*answers):
+            with mock.patch.object(ci_skip, "api", side_effect=answers), mock.patch.object(ci_skip, "units", return_value=WANT), \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()) as o:
+                ci_skip.main(["x", "finished", "full", "o/r", SHA, "9"])
+            return o.getvalue().split()
+
+        self.assertEqual(out([green()], full()), ["skip=true", "prior=success", "url=u1"])
+        self.assertEqual(out(OSError("no api")), ["skip=false"])
+
+
+class Nonblocking(unittest.TestCase):
+    def test_red_jobs_are_named_and_the_required_ones_left_out(self):
+        js = full() + [job("non-blocking report", None), job("preview plan", "skipped")]
+        lines = ci_skip.nonblocking(js)
+        self.assertEqual(lines[1:], ["- failure: fmt (advisory)", "- failure: generator ddc-gen 1/1 (non-blocking)"])
+        self.assertIn("2 of", lines[0])
+        self.assertEqual(len(ci_skip.nonblocking([job("generator a"), job("gate ok", "failure")])), 1)
+
+    def test_the_report_job_does_not_spoil_a_green_run(self):
+        self.assertTrue(ci_skip.is_green(full() + [job("non-blocking report", "skipped")], "full", WANT))
 
 
 if __name__ == "__main__":

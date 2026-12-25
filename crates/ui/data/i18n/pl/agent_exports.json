@@ -3,7 +3,7 @@
  "ai.tool.export_xlsx": "Eksport pliku XLSX",
  "ai.tool.save_project": "Propozycja zapisania projektu",
  "ai.save_project.offer": "Zapisać projekt {file}?",
- "ai.save_project.note": "Plik na dysku zostanie zastąpiony, wraz z Twoimi niezapisanymi zmianami.",
+ "ai.save_project.note": "Plik na dysku zostanie zastąpiony, łącznie z Twoimi niezapisanymi zmianami.",
  "ai.save_project.save": "Zapisz projekt",
  "ai.save_project.sent": "Rozpoczęto zapisywanie"
 }

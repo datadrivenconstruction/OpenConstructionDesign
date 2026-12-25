@@ -1025,6 +1025,29 @@ mod tests {
         assert!(!egui::Rect::from_min_size(at, size).intersects(full[0].1), "{at:?}");
     }
 
+    /// One pixel decides: with room for a button the HUD is drawn, with less it is not.
+    #[test]
+    fn a_view_narrower_than_a_button_has_no_hud() {
+        let size = egui::vec2(1280.0, 800.0);
+        let (mut a, ctx, mut t) = hud_app(size);
+        let (full, spot) = (a.quick.hud.canvas.unwrap(), a.quick.hud.rect.expect("the HUD is drawn"));
+        let least = 2.0 * EDGE + ddc_ui::theme::control::HIT_MIN;
+        for (width, seen) in [(least + 1.0, true), (least - 1.0, false), (4.0, false)] {
+            let view = egui::Rect::from_min_size(egui::pos2(spot.left(), full.top()), egui::vec2(width, full.height()));
+            // the second pass no longer knows the areas of the whole window, which could hide the HUD
+            for _ in 0..2 {
+                t += 0.05;
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                    time: Some(t),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |c| ui(&mut a, c, view, &mut vec![]));
+            }
+            assert_eq!(a.quick.hud.rect.is_some(), seen, "{view:?}: {}", state(&a, &ctx));
+        }
+    }
+
     #[test]
     fn the_hud_offers_the_menu_and_the_ai_at_every_width() {
         for size in [egui::vec2(1024.0, 768.0), egui::vec2(1280.0, 800.0), egui::vec2(1920.0, 1080.0)] {

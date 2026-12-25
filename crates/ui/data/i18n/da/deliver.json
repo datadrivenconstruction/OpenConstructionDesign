@@ -49,7 +49,7 @@
  "deliver.job.ifc": "Skriver IFC-filen",
  "deliver.card.after": "Efter Anvend skrives disse filer",
  "deliver.card.folder": "til {dir}",
- "deliver.busy": "Filer ikke skrevet: en anden levering kører stadig. Åbn Fil > Lever, når den er færdig.",
+ "deliver.busy": "Filerne blev ikke skrevet: en anden levering kører stadig. Åbn Filer > Tegninger og filer, når den er færdig.",
  "deliver.busy_apply": "Ikke anvendt: en anden levering kører stadig. Anvend igen, når den er færdig.",
  "deliver.card.exists": "{name} findes: den beholdes, den nye fil får et ledigt navn",
  "deliver.card.replace": "Erstat {name}",

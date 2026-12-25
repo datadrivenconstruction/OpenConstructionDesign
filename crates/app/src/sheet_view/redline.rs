@@ -48,7 +48,7 @@ fn auto_count(k: MarkupKind) -> Option<usize> {
 /// The value a dimension check states, read from its words with the decimal mark of the UI.
 fn stated(text: &str, ru: bool) -> Option<f64> {
     let t: String = text.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-')).collect();
-    ddc_ui::numparse::parse(t.trim_matches(|c| c == '.' || c == ','), ddc_ui::numparse::DecimalMark::for_ru(ru)).ok()
+    crate::units::parse_field_number(t.trim_matches(|c| c == '.' || c == ','), crate::units::flag_mark(ru)).ok()
 }
 
 /// The shape of a finished draft on sheet `sheet`, checked; the reason when it cannot be one.

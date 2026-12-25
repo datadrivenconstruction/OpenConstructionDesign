@@ -57,6 +57,9 @@
  "rebar.host.wall": "Stěna",
  "rebar.host.slab": "Deska",
  "rebar.host.footing": "Patka",
+ "rebar.host.raft": "Základová deska",
+ "rebar.host.strip_footing": "Základový pas",
+ "rebar.host.pile": "Pilota",
  "rebar.host.brace": "Ztužidlo",
  "rebar.host.node": "Uzel",
  "rebar.add": "Přidat",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "volný konec prutu",
  "rebar.an.issue.short": "prut je příliš krátký",
  "rebar.an.issue.close_nodes": "uzly jsou blízko, ale nesloučeny",
- "rebar.an.issue.unsupported": "žádná cesta k podpoře",
- "rebar.host.pile": "Pilota",
- "rebar.host.raft": "Základová deska",
- "rebar.host.strip_footing": "Pásový základ"
+ "rebar.an.issue.unsupported": "žádná cesta k podpoře"
 }

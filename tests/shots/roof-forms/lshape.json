@@ -1,0 +1,206 @@
+{
+ "prompt": "An L-shaped house under a roof with two gables",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       12,
+       0
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       12,
+       0
+      ],
+      "b": [
+       12,
+       6
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       12,
+       6
+      ],
+      "b": [
+       6,
+       6
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       6,
+       6
+      ],
+      "b": [
+       6,
+       11
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       6,
+       11
+      ],
+      "b": [
+       0,
+       11
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       0,
+       11
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 9.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        12,
+        6
+       ],
+       [
+        6,
+        6
+       ],
+       [
+        6,
+        11
+       ],
+       [
+        0,
+        11
+       ]
+      ],
+      "offset": 3.0,
+      "slope": 35,
+      "overhang": 0.4
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Roof form",
+    "target": {
+     "refs": [
+      "roof:n7"
+     ]
+    },
+    "set": {
+     "slopes": [
+      35,
+      null,
+      35,
+      35,
+      null,
+      35
+     ]
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Windows",
+    "cat": "window",
+    "items": [
+     {
+      "wall": "wall:n1",
+      "along": 3.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 9.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n2",
+      "along": 3.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 3.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n4",
+      "along": 2.5,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n5",
+      "along": 3.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n6",
+      "along": 2.75,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n6",
+      "along": 8.25,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     }
+    ]
+   }
+  ]
+ ]
+}

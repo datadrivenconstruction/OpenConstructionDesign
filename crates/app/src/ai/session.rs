@@ -162,6 +162,8 @@ pub enum ToWorker {
         mode: Mode,
     },
     SetChecked(Vec<(u32, bool)>),
+    /// The re-import this item belongs to did not land: it leaves the card.
+    DropItem(u32),
     SetVariant(u32),
     AllowLarge(bool),
     /// A run without a window: offers `undo_last`, says whether the plan is applied at the end,
@@ -1151,10 +1153,12 @@ impl Core {
             skips: vec![],
         };
         let span = ddc_model::perf::span("draft.compile");
-        let (compiled, compile_reads) = super::readset::record(|| plan::compile_one(&mut cx, &op));
+        let ((compiled, compile_reads), torn) =
+            ddc_model::with_deferred_follow(|| super::readset::record(|| plan::compile_one(&mut cx, &op)));
         drop(span);
         let declared = std::mem::take(&mut cx.declared);
         let skips = std::mem::take(&mut cx.skips);
+        self.plan.torn.extend(torn);
         let steps = match compiled {
             Ok(s) => s,
             Err(e) => {
@@ -1536,7 +1540,10 @@ impl Core {
         }
         let caps = validate::PlanCaps::read(&self.ed.model).under(&self.ed.model, self.reach);
         issues.extend(gate_issues_sized(&caps, self.target, &self.plan, tally.size));
-        let mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
+        let mut mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
+        let (torn, many) = super::rel_value::torn_issues(&self.ed.model, &self.plan.torn, self.plan.allow_large);
+        issues.extend(torn);
+        mass.extend(many);
         if self.target == catalog::Target::Main {
             issues.extend(mass.iter().cloned());
         }
@@ -1952,7 +1959,7 @@ impl Core {
             }
             _ => None,
         };
-        // still inside the call: a Cancel or the end of its time stops the look, the step stays whole
+        // still inside the call: a Cancel or the end of its time stops the look; only the latter keeps the step
         let (mut seen, mut views) = (None, vec![]);
         if ran.is_ok() && !stopped {
             let part = tok.part(Instant::now() + limit);
@@ -1969,17 +1976,25 @@ impl Core {
                 }
             }
         }
+        #[cfg(test)]
+        super::tool_progress::run_before_end(&tok, &ctl);
+        // a person's Cancel counts until the call has ended, heard by the work or not
+        let asked = cx.cancel.is_cancelled() || ctl.asked();
+        let stopped = stopped || (was.is_some() && asked);
         if let Some(b) = boxed {
             b.stop();
         }
         super::tool_progress::end_as(&self.tools_now, stopped || ran.is_err());
         let note = note.filter(|_| !tok.heard());
         if stopped {
+            let drafting = was.is_some();
             if let Some(was) = was {
                 self.restore_draft(was);
             }
-            return if cx.cancel.is_cancelled() {
-                CmdError::new(ErrorCode::Cancelled, "cancelled").outcome()
+            return if asked {
+                let kept = ". Nothing of this call is in the draft; the draft before it is kept.";
+                let text = format!("cancelled{}", if drafting { kept } else { "" });
+                CmdError::new(ErrorCode::Cancelled, text).outcome()
             } else {
                 CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome()
             };
@@ -2473,6 +2488,14 @@ impl Core {
                     if let Some(i) = self.plan.items.iter_mut().find(|i| i.id == id) {
                         i.checked = on;
                     }
+                }
+                self.refresh();
+            }
+            ToWorker::DropItem(id) => {
+                self.ack += 1;
+                self.plan.items.retain(|i| i.id != id);
+                if let Err(e) = self.replan() {
+                    self.send(FromWorker::Failed(e));
                 }
                 self.refresh();
             }
@@ -2984,6 +3007,8 @@ pub struct UiSession {
     busy: bool,
     stale: bool,
     sync_out: bool,
+    /// Card items waiting for their re-import to land; Apply is off until it has.
+    reimport_waits: Vec<u32>,
     next_sync: Option<Instant>,
     force_sync: bool,
     sent: u64,
@@ -3161,6 +3186,7 @@ impl UiSession {
             busy: true,
             stale: false,
             sync_out: false,
+            reimport_waits: vec![],
             next_sync: None,
             force_sync: false,
             sent: 0,
@@ -3988,6 +4014,7 @@ impl UiSession {
         };
         !p.blocked()
             && !p.main_gate_blocks()
+            && self.reimport_waits.is_empty()
             && p.ack == self.sent
             && !self.stale
             && !self.sync_out
@@ -4076,7 +4103,7 @@ impl UiSession {
         let Some(p) = self.plan.clone() else {
             return Err(AiError::EmptyPlan);
         };
-        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() {
+        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() || !self.reimport_waits.is_empty() {
             return Err(AiError::Busy);
         }
         // a revision the person has not seen is not the one they meant to apply
@@ -4248,6 +4275,15 @@ impl UiSession {
         // Save As moves the project: agents must see the new file at once
         self.tell_file(ed);
         self.step_worker();
+        if !self.reimport_waits.is_empty() {
+            for (id, landed) in crate::source_watch::take_settled() {
+                let before = self.reimport_waits.len();
+                self.reimport_waits.retain(|w| *w != id);
+                if !landed && self.reimport_waits.len() < before {
+                    self.acked_send(ToWorker::DropItem(id));
+                }
+            }
+        }
         loop {
             match self.rx.try_recv() {
                 Ok(m) => self.on_message(m, ed),
@@ -4451,7 +4487,14 @@ impl UiSession {
                 offer.model = ed.model.db_path();
                 crate::collab::offer(offer)
             }
-            FromWorker::Reimport(offer) => crate::source_watch::offer(offer),
+            FromWorker::Reimport(offer) => {
+                if let Some(id) = offer.item {
+                    // item numbers restart with a session: drop what an older one left
+                    let _ = crate::source_watch::take_settled();
+                    self.reimport_waits.push(id);
+                }
+                crate::source_watch::offer(offer);
+            }
             FromWorker::UndoAsked { seq } => self.events.push_back(UiEvent::UndoAsked(seq)),
         }
     }

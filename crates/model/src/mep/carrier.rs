@@ -169,6 +169,12 @@ impl Cabling {
         self.areas.iter().sum::<f64>() + self.feeder
     }
 
+    /// The most a riser carries: where the board and the main leave it at two places, the
+    /// circuits of the storey pass between them beside the feeders.
+    pub fn in_riser(&self) -> f64 {
+        self.areas.iter().sum::<f64>() + self.riser
+    }
+
     /// What passes a piece of the tree with the targets `down` beyond it: the circuits that
     /// serve them, or, with the board itself beyond, its feeder and the circuits serving others.
     pub fn carried(&self, down: &[usize]) -> f64 {

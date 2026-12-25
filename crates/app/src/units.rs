@@ -770,6 +770,64 @@ pub fn fmt_full(v: f64, mark: DecimalMark) -> String {
     }
 }
 
+thread_local! {
+    static PLAIN_POINTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// While it lives, a point in a number text of this thread is a decimal in every language:
+/// texts that come from a file or a filter, not from a number field.
+pub struct PlainPoints(bool);
+
+pub fn plain_points() -> PlainPoints {
+    PlainPoints(PLAIN_POINTS.with(|c| c.replace(true)))
+}
+
+impl Drop for PlainPoints {
+    fn drop(&mut self) {
+        PLAIN_POINTS.with(|c| c.set(self.0));
+    }
+}
+
+/// Decimal mark of the language an older `ru` flag stands for.
+pub fn flag_mark(ru: bool) -> DecimalMark {
+    DecimalMark::for_lang(crate::flag_lang(ru))
+}
+
+/// Number format of the language an older `ru` flag stands for.
+pub fn flag_format(ru: bool) -> NumberFormat {
+    NumberFormat::for_lang(crate::flag_lang(ru))
+}
+
+/// The interface language writes `1.234,5` and `mark` is its mark.
+fn points_group(mark: DecimalMark) -> bool {
+    mark == DecimalMark::Comma
+        && !PLAIN_POINTS.with(std::cell::Cell::get)
+        && flag_format(crate::ui_is_ru()).group == Some('.')
+}
+
+/// Text of a number field: `1.200` is a thousand two hundred where a point groups thousands.
+pub fn typed_groups(s: &str, mark: DecimalMark) -> std::borrow::Cow<'_, str> {
+    if points_group(mark) {
+        ddc_ui::numparse::join_point_groups(s)
+    } else {
+        s.into()
+    }
+}
+
+/// One plain number typed in a field, see [`typed_groups`].
+pub fn parse_field_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
+    parse_locale_number(&typed_groups(s, mark), mark)
+}
+
+/// A stored `1.234` as a field shows it, so that it reads back as the same number.
+pub fn field_text(stored: String) -> String {
+    if points_group(ui_decimal_mark()) {
+        stored.replace('.', ",")
+    } else {
+        stored
+    }
+}
+
 /// One plain number typed in the locale of `mark` (no units): `1,000.5` / `1 000,5`.
 pub fn parse_locale_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
     ddc_ui::numparse::parse(s, mark)
@@ -826,7 +884,8 @@ pub fn normalize_locale_numbers(s: &str, mark: DecimalMark, space_groups: bool) 
 /// Edit-box text without expressions to the canonical text `parse_length` reads: ft-in keeps its
 /// spaces (`5'-6 1/2"`), metric groups are glued and a trailing `mm` dropped.
 pub(crate) fn edit_text_canonical(s: &str, mark: DecimalMark) -> Result<String, InputError> {
-    let s = s.trim();
+    let s = typed_groups(s.trim(), mark);
+    let s = s.as_ref();
     if s.contains(['\'', '"', '/']) {
         let t = s.split_whitespace().collect::<Vec<_>>().join(" ");
         return normalize_locale_numbers(&t, mark, false);

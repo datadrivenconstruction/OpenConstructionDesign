@@ -284,6 +284,10 @@ mod roof_auto_tests;
 mod roof_edge;
 mod roof_xf;
 mod roofs;
+#[cfg(test)]
+mod roof_ends_tests;
+#[cfg(test)]
+mod roof_wall_tips_tests;
 mod room_bounds;
 mod rooms;
 pub mod floor_plan;
@@ -640,7 +644,7 @@ pub use mep::{
 };
 pub use mep::{as_routed, CableInput, CableRules, Conductor, RuleFinding, Standard};
 pub use mep::{auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, CurrentSource, CABLE_MODEL_NOTE, CableSized, Feeder, SingleLine};
-pub use mep::{take_follow_problems, with_held_runs, with_more_held_runs, FollowGhost};
+pub use mep::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
 pub use mep::{
     mep_country_for_lang, mep_std_profiles, MepProfile, MepRepair, StdProfile, StdRule, DRAIN_SLOPE,
     DRAIN_TURN, INS_COLD, INS_WARM, WATER_SPEED,
@@ -1110,6 +1114,8 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
+        // the default of 16 is fewer than one wall's queries: each was compiled anew for every wall
+        db.set_prepared_statement_cache_capacity(fastload::STMT_CACHE);
         // the bundled SQLite has no math functions; the check queries use sqrt
         db.create_scalar_function(
             "sqrt",

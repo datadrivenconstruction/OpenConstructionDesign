@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Chưa vẽ: {v} phần: vượt giới hạn khung hình của GPU này",
  "v3d.status.loading": "Đang tải hình học: một phần mô hình chưa hiện trên màn hình",
  "v3d.status.coarse": "Hình dạng đơn giản hóa: {v}: lưới chính xác chưa có trong bộ nhớ",
+ "v3d.status.view_only": "Chỉ xem đơn giản: không đủ bộ nhớ trống để chỉnh sửa (cần {v} GB); thay đổi, kể cả vật liệu và màu sắc, được lưu và hiện ở đây sau khi mở lại",
  "v3d.status.index": "Đang tạo chỉ mục chọn: chưa có rê chuột, bấm sẽ tìm trong tất cả",
  "v3d.status.refining": "Đang làm mịn góc nhìn: còn {v}",
  "v3d.status.families": "Họ được vẽ đơn giản hơn: {v}: vượt giới hạn tam giác, tệp xuất vẫn giữ đủ chi tiết"

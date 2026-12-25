@@ -337,6 +337,11 @@ mod tests {
         out
     }
 
+    /// The mark of ordered Hebrew: egui gives it no width and looks up no glyph.
+    fn unseen(c: char) -> bool {
+        c == crate::rtl::ORDERED
+    }
+
     fn covered(fd: &egui::FontDefinitions, family: &FontFamily, c: char) -> bool {
         fd.families[family].iter().any(|name| {
             let d = &fd.font_data[name];
@@ -357,7 +362,7 @@ mod tests {
             for fam in [FontFamily::Proportional, crate::theme::family(crate::theme::W_REGULAR)] {
                 let miss: Vec<char> = text
                     .chars()
-                    .filter(|c| !c.is_whitespace() && !c.is_control() && !covered(&fd, &fam, *c))
+                    .filter(|c| !c.is_whitespace() && !c.is_control() && !unseen(*c) && !covered(&fd, &fam, *c))
                     .collect();
                 assert!(miss.is_empty(), "{} lacks glyphs for {miss:?}", l.code());
             }
@@ -374,7 +379,7 @@ mod tests {
                     let text = crate::rtl::display_for(named.native_name(), l.is_rtl()).into_owned();
                     for fam in fd.families.keys() {
                         let miss: Vec<char> =
-                            text.chars().filter(|c| !c.is_whitespace() && !covered(&fd, fam, *c)).collect();
+                            text.chars().filter(|c| !c.is_whitespace() && !unseen(*c) && !covered(&fd, fam, *c)).collect();
                         assert!(miss.is_empty(), "{} list, {}: no glyph for {miss:?}", l.code(), named.code());
                     }
                 }
@@ -390,7 +395,7 @@ mod tests {
             let text = if l.is_rtl() { crate::rtl::display_for(&text, true).into_owned() } else { text };
             let mut miss: Vec<char> = text
                 .chars()
-                .filter(|c| !c.is_whitespace() && !c.is_control() && !covered(&fd, &FontFamily::Proportional, *c))
+                .filter(|c| !c.is_whitespace() && !c.is_control() && !unseen(*c) && !covered(&fd, &FontFamily::Proportional, *c))
                 .collect();
             miss.sort_unstable();
             miss.dedup();

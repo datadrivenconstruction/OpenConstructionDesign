@@ -49,9 +49,9 @@
  "deliver.job.ifc": "Menulis file IFC",
  "deliver.card.after": "Setelah Terapkan, tulis file ini",
  "deliver.card.folder": "ke {dir}",
- "deliver.busy": "Berkas tidak ditulis: penyerahan lain masih berjalan. Buka Berkas > Serahkan setelah selesai.",
+ "deliver.busy": "File tidak ditulis: penyerahan lain masih berjalan. Setelah selesai, buka File > Gambar dan file.",
  "deliver.busy_apply": "Tidak diterapkan: penyerahan lain masih berjalan. Terapkan lagi setelah selesai.",
- "deliver.card.exists": "{name} sudah ada: dipertahankan, berkas baru mendapat nama yang kosong",
+ "deliver.card.exists": "{name} sudah ada: dipertahankan, file baru mendapat nama yang belum dipakai",
  "deliver.card.replace": "Ganti {name}",
- "deliver.done.undo_keeps": "Urungkan tidak menghapus berkas ini."
+ "deliver.done.undo_keeps": "Urungkan tidak menghapus file-file ini."
 }
