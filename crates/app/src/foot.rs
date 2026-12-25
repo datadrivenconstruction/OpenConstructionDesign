@@ -18,11 +18,11 @@ pub fn note(ctx: &egui::Context, hud: &Hud) {
     let chips = [hud.name, hud.scale, hud.fit].into_iter().filter(|r| shown(*r)).reduce(Rect::union);
     let bar = Some(hud.bar).filter(|r| shown(*r));
     ctx.data_mut(|d| {
-        let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(id());
+        let v = d.get_temp_mut_or_default::<(u64, Vec<(Rect, bool)>)>(id());
         if v.0 != pass {
             *v = (pass, vec![]);
         }
-        v.1.extend(chips.into_iter().chain(bar));
+        v.1.extend(chips.map(|r| (r, true)).into_iter().chain(bar.map(|r| (r, false))));
     });
 }
 
@@ -30,18 +30,27 @@ pub fn note(ctx: &egui::Context, hud: &Hud) {
 pub fn note_rect(ctx: &egui::Context, r: Rect) {
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| {
-        let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(id());
+        let v = d.get_temp_mut_or_default::<(u64, Vec<(Rect, bool)>)>(id());
         if v.0 != pass {
             *v = (pass, vec![]);
         }
-        v.1.push(r);
+        v.1.push((r, true));
     });
 }
 
 /// What was reported this frame or the last one; nothing once no such view is drawn.
 pub fn rects(ctx: &egui::Context) -> Vec<Rect> {
+    noted(ctx).into_iter().map(|(r, _)| r).collect()
+}
+
+/// Of these, what can be clicked: all but the scale bars.
+pub fn clickable(ctx: &egui::Context) -> Vec<Rect> {
+    noted(ctx).into_iter().filter(|(_, click)| *click).map(|(r, _)| r).collect()
+}
+
+fn noted(ctx: &egui::Context) -> Vec<(Rect, bool)> {
     let pass = ctx.cumulative_pass_nr();
-    ctx.data(|d| d.get_temp::<(u64, Vec<Rect>)>(id()))
+    ctx.data(|d| d.get_temp::<(u64, Vec<(Rect, bool)>)>(id()))
         .filter(|(p, _)| *p + 1 >= pass)
         .map(|(_, v)| v)
         .unwrap_or_default()
