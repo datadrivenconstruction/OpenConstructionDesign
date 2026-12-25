@@ -474,6 +474,10 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::math::v3;
+
+    // the exact cut refused a body and the plain way took over
+    thread_local!(pub(super) static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
     /// A needle's own normal is noise: flatness is measured from the bigger triangle beside it.
     #[test]
@@ -751,6 +755,8 @@ mod tests {
         t: f64,
         height: f64,
         top: Vec<(f64, f64)>,
+        /// The line of its bottom, empty where it is level.
+        base: Vec<(f64, f64)>,
         ops: Vec<crate::layered::Opening>,
         miter: (f64, f64),
         turned: bool,
@@ -781,13 +787,21 @@ mod tests {
         fn fault(&self) -> Option<String> {
             let (mut m, ring, a, dir) = self.build();
             let (was, ids) = (m.is_watertight(), m.face_of.iter().copied().max().unwrap_or(0));
+            REFUSED.set(false);
             apply(&mut m, a, dir, 3.0, self.height, &self.top);
+            apply_base(&mut m, a, dir, 3.0, &self.base);
+            let refused = REFUSED.get();
+            let floor: Vec<(f64, f64)> = self.base.iter().map(|&(u, z)| (u, -z)).collect();
+            let area = |u0: f64, u1: f64, z0: f64, z1: f64| area_under(&self.top, u0, u1, z0, z1) - area_under(&self.base, u0, u1, z0, z1);
             let (top, n, h) = (&self.top, v2(-dir.y, dir.x), self.t / 2.0);
-            let gone: f64 = self.ops.iter().map(|o| area_under(top, o.along, o.along + o.width, o.sill, o.sill + o.height)).sum();
+            let gone: f64 = self.ops.iter().map(|o| area(o.along, o.along + o.width, o.sill, o.sill + o.height)).sum();
             let (mut over, mut sides) = (f64::NEG_INFINITY, [0.0; 2]);
             for tri in &m.triangles {
                 let p = tri.map(|i| m.positions[i as usize]);
                 over = over.max(above(top, p.map(|p| (u_of(p, a, dir), p.z - 3.0))));
+                if !floor.is_empty() {
+                    over = over.max(above(&floor, p.map(|p| (u_of(p, a, dir), 3.0 - p.z))));
+                }
                 let w = p.map(|p| (v2(p.x, p.y) - a).dot(n));
                 for (k, face) in [-h, h].into_iter().enumerate() {
                     if w.iter().all(|w| (w - face).abs() < 1e-6) {
@@ -795,15 +809,15 @@ mod tests {
                     }
                 }
             }
-            let volume = m.volume() - (integral(&ring, a, dir, top) - gone * self.t);
-            let side = [-h, h].map(|w| area_under(top, self.ends(w).0, self.ends(w).1, 0.0, 1e3) - gone);
+            let volume = m.volume() - (integral(&ring, a, dir, top) - integral(&ring, a, dir, &self.base) - gone * self.t);
+            let side = [-h, h].map(|w| area(self.ends(w).0, self.ends(w).1, 0.0, 1e3) - gone);
             let side = (sides[0] - side[0]).abs().max((sides[1] - side[1]).abs());
-            let closed = m.is_watertight() || !was;
+            let closed = was && m.is_watertight();
             let face = m.face_of.iter().copied().max().unwrap_or(0);
             // a stretch as low as the tolerance may go away as a whole
             let tol = if top.iter().any(|p| p.1 < 1e-5) { 1e-4 } else { 1e-6 };
-            let ok = over <= 1e-6 && volume.abs() <= tol && side <= tol && closed && face <= ids + 1;
-            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {closed} faces {ids} {face}: {self:?}"))
+            let ok = over <= 1e-6 && volume.abs() <= tol && side <= tol && closed && !refused && face <= ids + if self.base.is_empty() { 1 } else { 2 };
+            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {was} {closed} refused {refused} faces {ids} {face}: {self:?}"))
         }
     }
 
@@ -832,7 +846,8 @@ mod tests {
     /// Walls 1 to 60 cm thick under steps, gables, valleys, hips, lean-tos and knee walls, their low
     /// places from the bottom to above the heads of the openings; windows and doors moved over every
     /// kink, one or two, also touching at a corner. The body is closed, no point of it lies above
-    /// the top at its own place, volume and long sides are those of the outline less the openings.
+    /// the top at its own place, volume and long sides are those of the outline less the openings, and the exact cut refuses
+    /// none. Some stand on a stepped or sloped line.
     #[test]
     fn bodies_under_any_top_are_exact_wherever_the_openings_are() {
         use crate::layered::Opening;
@@ -857,13 +872,13 @@ mod tests {
                             }
                             let k = bodies.len();
                             let ops = vec![Opening { along, width: w, sill, height }];
-                            bodies.push(Body { t: thick[k % 5], height: 9.0, top: top.clone(), ops, miter: (1.0, 1.0), turned: k % 2 == 1 });
+                            bodies.push(Body { t: thick[k % 5], height: 9.0, top: top.clone(), base: vec![], ops, miter: (1.0, 1.0), turned: k % 2 == 1 });
                         }
                     }
                 }
                 // two windows with a corner in common
                 let ops = vec![Opening { along: 1.0, width: 1.0, sill: 0.9, height: 1.2 }, Opening { along: 2.0, width: 1.0, sill: 2.1, height: 0.5 }];
-                bodies.push(Body { t: 0.3, height: 9.0, top, ops, miter: (0.0, 1.0), turned: false });
+                bodies.push(Body { t: 0.3, height: 9.0, top, base: vec![], ops, miter: (0.0, 1.0), turned: false });
             }
         }
         for _ in 0..2000 {
@@ -881,7 +896,12 @@ mod tests {
                 })
                 .collect();
             let miter = ([-1.0, 0.0, 1.0][pick(3)], [-1.0, 0.0, 1.0][pick(3)]);
-            bodies.push(Body { t: [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)], height: [2.7, 3.0, 6.0, 9.0][pick(4)], top, ops, miter, turned: pick(2) == 1 });
+            let base = if low < 0.7 {
+                vec![]
+            } else {
+                [vec![], vec![], vec![(0.0, 0.0), (3.0, 0.0), (3.0, 0.3), (LEN, 0.3)], vec![(0.0, 0.5), (LEN, 0.1)]][pick(4)].clone()
+            };
+            bodies.push(Body { t: [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)], height: [2.7, 3.0, 6.0, 9.0][pick(4)], top, base, ops, miter, turned: pick(2) == 1 });
         }
         let bad: Vec<String> = std::thread::scope(|s| {
             let parts: Vec<_> = bodies.chunks(bodies.len().div_ceil(4)).map(|part| s.spawn(move || part.iter().filter_map(Body::fault).collect::<Vec<_>>())).collect();
