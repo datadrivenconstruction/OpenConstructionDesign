@@ -1139,6 +1139,40 @@ fn lone_opening_mirror_stays_hosted_and_turns_its_hand_or_side() {
     assert_eq!(db_hash(&f.m), h);
 }
 
+/// An opening moved or copied onto another one of its wall is refused and nothing changes; past it,
+/// above it, together with it, or away from an overlap the file already had is fine.
+#[test]
+fn an_opening_does_not_land_on_another() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (10.0, 0.0));
+    let (a, b) = (f.door(w, 1.0), f.door(w, 4.0));
+    let high = f.m.add_opening(w, &OpeningSpec { along: 7.0, width: 0.9, sill: 2.3, height: 0.5, kind: "window".into() }).unwrap();
+    let h = db_hash(&f.m);
+    let on = ModifyError::OpeningOverlap(a, b).to_string();
+    assert_eq!(f.m.move_elements(&[Target::Opening(a)], (2.5, 0.0)).unwrap_err().to_string(), on);
+    assert!(f.m.copy_elements(&[Target::Opening(a)], &[(3.0, 0.0)]).is_err());
+    assert!(f.m.copy_elements(&[Target::Opening(a)], &[(5.0, 0.0), (5.4, 0.0)]).is_err(), "two copies on each other");
+    assert!(f.m.array_linear(&[Target::Opening(a)], 3, Spacing::Step((0.5, 0.0))).is_err());
+    assert!(f.m.mirror_elements(&[Target::Opening(a)], (3.0, -1.0), (3.0, 1.0), false).is_err());
+    assert_eq!(db_hash(&f.m), h);
+
+    // edge to edge
+    f.m.move_elements(&[Target::Opening(a)], (2.1, 0.0)).unwrap();
+    close(f.along(a).1, 3.1);
+    // both at once: each passes over the other's old place
+    f.m.move_elements(&[Target::Opening(a), Target::Opening(b)], (0.5, 0.0)).unwrap();
+    close(f.along(b).1, 4.5);
+    // under the high window
+    f.m.move_elements(&[Target::Opening(b)], (2.5, 0.0)).unwrap();
+    close(f.along(b).1, f.along(high).1);
+
+    // an overlap saved earlier does not hold the opening in place
+    f.m.sql().execute("UPDATE opening SET along=6.8 WHERE id=?1", [a]).unwrap();
+    f.m.move_elements(&[Target::Opening(a)], (-0.2, 0.0)).unwrap();
+    f.m.move_elements(&[Target::Opening(a)], (-3.0, 0.0)).unwrap();
+    close(f.along(a).1, 3.6);
+}
+
 #[test]
 fn a_refused_lift_names_the_host_to_lift() {
     use crate::{Anchor, BraceSpec, ColumnSpec, MemberHost};
