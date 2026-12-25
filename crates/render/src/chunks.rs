@@ -38,7 +38,7 @@ pub const EDGE_PX: f32 = 24.0;
 /// than this on screen keeps only [`crate::vpack::SHORT_EDGES`] of its edges ([`Chunks::inst_edge_px`]).
 pub const SOFT_INST_EDGE_PX: f32 = 2.0;
 
-/// The largest axis scale of the placements (`rows` — [`inst_row`]).
+/// The largest axis scale of the placements (`rows`, see [`inst_row`]).
 #[cfg(feature = "gpu")]
 fn widest_scale(rows: &[[f32; 16]]) -> f32 {
     let len = |r: &[f32; 16], k: usize| Vec3::new(r[k], r[k + 1], r[k + 2]).length_squared();
@@ -1380,7 +1380,7 @@ pub struct Chunks {
     reserved: u64,
     motion: Motion,
     pub cfg: PerfConfig,
-    /// Screen size, px, under which an instanced element keeps only a few edges; 0 — none does.
+    /// Screen size, px, under which an instanced element keeps only a few edges; 0: none does.
     pub inst_edge_px: f32,
     generation: u64,
     epoch: u64,
