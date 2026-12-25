@@ -896,7 +896,6 @@ fn update(
     sy: &Sync,
     w: &Want,
     id: i64,
-    later: &mut Vec<Edit>,
 ) -> Result<i64, PlanError> {
     let edits = match &w.elem {
         NewElem::Wall {
@@ -1014,11 +1013,7 @@ fn update(
             return Ok(id);
         }
     };
-    if matches!(w.elem, NewElem::Wall { .. } | NewElem::Opening { .. }) {
-        later.extend(edits);
-    } else {
-        push(cx, out, ModelStep::Edits(edits))?;
-    }
+    push(cx, out, ModelStep::Edits(edits))?;
     cx.declared.insert((w.table.to_string(), id));
     Ok(id)
 }
@@ -1147,31 +1142,10 @@ fn sync_group(
     sy: &mut Sync,
     wants: Vec<Want>,
 ) -> Result<(), PlanError> {
-    // A storey's walls and openings are moved in one step: a wall shortened alone would be refused
-    // for an opening that has not moved yet. New walls come first, as openings may move to them.
-    let moved = |w: &Want| matches!(w.table, "wall" | "opening") && sy.prev.recs.contains_key(&w.rel);
-    let revised = wants.iter().any(|w| w.table == "wall" && moved(w));
-    let mut wants: Vec<(u8, Want)> = wants
-        .into_iter()
-        .map(|w| {
-            let at = if !revised { 0 } else if moved(&w) { 1 } else if w.table == "wall" { 0 } else { 2 };
-            (at, w)
-        })
-        .collect();
-    wants.sort_by_key(|w| w.0);
-    let mut later: Vec<Edit> = vec![];
     let mut run: Vec<Want> = vec![];
-    for (at, w) in wants {
-        if at == 2 && !later.is_empty() {
-            flush(cx, out, sy, &mut run)?;
-            push(cx, out, ModelStep::Edits(std::mem::take(&mut later)))?;
-        }
+    for w in wants {
         if let Some(role) = w.role {
             sy.roles.insert(w.rel, role);
-        }
-        // new walls still waiting in `run` have no id yet, and their openings would look hostless
-        if w.wall_rel.is_some() && run.last().is_some_and(|l| l.table == "wall") {
-            flush(cx, out, sy, &mut run)?;
         }
         let host_gone = w
             .wall_rel
@@ -1204,10 +1178,7 @@ fn sync_group(
             continue;
         };
         cx.slots.insert(slot, r.id);
-        // walls are judged by the rows from before this revision wrote anything: a new corner
-        // makes the roof rule rewrite its neighbours' tops
-        let by_hand = if r.table == "wall" && r.row != 0 { sy.held.contains(&r.id) } else { now != r.row };
-        if by_hand {
+        if now != r.row {
             if intent != r.intent {
                 let why = "changed by hand after Apply: kept as it is, the revision would \
                            change it";
@@ -1217,7 +1188,7 @@ fn sync_group(
         } else if intent == r.intent {
             sy.recs.insert(w.rel, r);
         } else {
-            let id = update(cx, out, sy, &w, r.id, &mut later)?;
+            let id = update(cx, out, sy, &w, r.id)?;
             cx.slots.insert(slot, id);
             let rec = Rec {
                 table: w.table.to_string(),
@@ -1230,11 +1201,7 @@ fn sync_group(
             sy.fresh.insert(w.rel);
         }
     }
-    flush(cx, out, sy, &mut run)?;
-    if !later.is_empty() {
-        push(cx, out, ModelStep::Edits(later))?;
-    }
-    Ok(())
+    flush(cx, out, sy, &mut run)
 }
 
 fn held_walls(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<i64>, PlanError> {
@@ -1325,24 +1292,15 @@ fn delete_gone(
     rails_off_gone_stairs(cx, sy, asked, &mut gone)?;
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| order(&g.1.table));
-    // read before anything goes: a deleted wall re-joins its neighbours, which is no hand edit
-    let mut stand = vec![];
     for (rel, r) in gone {
-        if let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? {
-            let by_hand = now != r.row;
-            stand.push((rel, r, by_hand));
-        }
-    }
-    for (rel, r, by_hand) in stand {
-        match by_hand {
-            true => {
+        match row_hash(&cx.ed.model, &r.table, r.id)? {
+            None => {}
+            Some(now) if now != r.row => {
                 let why = "changed by hand after Apply: kept although the revision removes it";
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
             }
-            // gone with one deleted before it
-            false if row_hash(&cx.ed.model, &r.table, r.id)?.is_none() => {}
-            false => {
+            Some(_) => {
                 let at = if r.table == "opening" { host_of(&cx.ed.model, r.id)? } else { None };
                 match at.filter(|w| sy.held.contains(w)) {
                     Some(wall) => {
@@ -2662,13 +2620,10 @@ fn write_values(
     if !swings.is_empty() {
         push(cx, out, ModelStep::Edits(swings))?;
     }
-    // rows as this item leaves them, after swings and finishes: neither reads as a hand edit.
-    // Nor does a top the roof rule rewrote on a wall the item did not write itself
-    for (rel, r) in sy.recs.iter_mut() {
-        if sy.fresh.contains(rel) {
+    // rows as this item leaves them, after swings and finishes: neither reads as a hand edit
+    for rel in sy.fresh.clone() {
+        if let Some(r) = sy.recs.get_mut(&rel) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
-        } else if r.table == "wall" && r.row != 0 && !sy.held.contains(&r.id) {
-            r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(r.row);
         }
     }
     sets.extend(recipe_props(sy, pid, head));
@@ -2731,20 +2686,8 @@ pub fn compile(
         };
         lows.push(low);
     }
-    sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
-    let runs = spline_keys(p, &curved);
-    let (kept_splines, absorbed) = drop_splines(cx, out, &mut sy, &runs)?;
-    let dc = ddc_gen::project::dc::design(spec, p);
-    let mut asked = asked_slots(p, mech.as_ref());
-    dc_plan::asked(&dc, &mut asked);
-    let timber = ddc_gen::project::timber::design(spec, p);
-    timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
-    if spec.site.terrain.is_some() {
-        asked.insert(slots::TERRAIN);
-    }
-    // before the levels move: a wall that goes would be left upside down under a lowered roof
-    delete_gone(cx, out, &mut sy, &asked)?;
     settle_levels(cx, out, &mut sy, &mut pick)?;
+    sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
     let mut own = std::mem::take(&mut pick.own);
     let used: Vec<i64> = pick.claimed.iter().copied().collect();
     let sys = structure::system(spec.design.structure);
@@ -2759,6 +2702,17 @@ pub fn compile(
     let ground_block = p.basements.len().checked_sub(1).map_or(0, slots::basement_block);
     let roof_type = |slope: f64| type_of(assembly::roof_use(slope), false);
     let flat_deck = types.get(&(Use::FlatRoof, false)).map_or(0.0, |t| t.0.thickness());
+    let runs = spline_keys(p, &curved);
+    let (kept_splines, absorbed) = drop_splines(cx, out, &mut sy, &runs)?;
+    let dc = ddc_gen::project::dc::design(spec, p);
+    let mut asked = asked_slots(p, mech.as_ref());
+    dc_plan::asked(&dc, &mut asked);
+    let timber = ddc_gen::project::timber::design(spec, p);
+    timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
+    if spec.site.terrain.is_some() {
+        asked.insert(slots::TERRAIN);
+    }
+    delete_gone(cx, out, &mut sy, &asked)?;
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
     // flat roof: the deck sits on the walls, the exterior walls rise past it as a parapet
@@ -2832,11 +2786,7 @@ pub fn compile(
                 sy.door_fires.insert(first + slots::OPENINGS + i as u32, f.minutes);
             }
         }
-        let mut groups = storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)?;
-        // walls and openings of a revision go through `sync_group` together
-        let openings = std::mem::take(&mut groups[1]);
-        groups[0].extend(openings);
-        for mut g in groups {
+        for mut g in storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)? {
             // the walls of a kept spline wall are its pieces: carried over as they are, never
             // edited one by one; a chord it absorbed is not made again
             for w in g.iter().filter(|w| absorbed.contains(&w.rel)) {
