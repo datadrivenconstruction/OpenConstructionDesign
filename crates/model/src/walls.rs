@@ -1762,20 +1762,9 @@ fn build_walls(
         if let Some(top) = &top {
             // an opening above the top is subtracted only for the part under the polyline (the protrusion is in check_integrity)
             // the wall core runs to the bottom of the roof's load-bearing layer, finishes to the bottom of the whole roof
-            let core_top: Option<Vec<(f64, f64)>> = db
-                .prepare_cached("SELECT top_core FROM wall WHERE id=?1")?
-                .query_row([walls[i].0], |r| r.get::<_, Option<String>>(0))?
-                .as_deref()
-                .and_then(parse_top_profile);
-            let core = match core_top {
-                Some(_) => crate::layer_core::wall_core(db, walls[i].1)?,
-                None => vec![],
-            };
+            let core = crate::layer_core::core_top(db, walls[i].0, walls[i].1)?;
             for (k, ((lq, rings), l)) in q.iter_mut().zip(fp).zip(&s.layers).enumerate() {
-                let top = match (&core_top, core.get(k)) {
-                    (Some(c), Some(true)) => c,
-                    _ => top,
-                };
+                let top = core.of(k, Some(top)).unwrap_or(top);
                 let under = |o: &Opening, p: f64, q: f64| {
                     ddc_geom::top::area_under(top, p, q, o.sill, o.sill + o.height)
                 };
@@ -1842,7 +1831,11 @@ fn build_walls(
     for (poly, &(w, l)) in fillers.iter().map(|(p, o)| (p, o)) {
         let area = ddc_geom::profile::signed_area(poly).abs();
         qtys[w][l].plan_area += area;
-        qtys[w][l].volume += match &tops[w] {
+        let core = match &tops[w] {
+            Some(_) => crate::layer_core::core_top(db, walls[w].0, walls[w].1)?,
+            None => Default::default(),
+        };
+        qtys[w][l].volume += match core.of(l, tops[w].as_ref()) {
             Some(t) if bulges[w] != 0.0 => {
                 match ddc_geom::arc::ArcAxis::new(strips[w].a, strips[w].b, bulges[w], tol) {
                     Ok(ax) => ddc_geom::top::integral_arc(poly, area, &ax, t),
