@@ -1,0 +1,85 @@
+name: pair 200 walls
+# PROBE, not for merge: v2.1.1 with and without the repair on one machine
+on:
+  push:
+    branches: [fix/calls-probe-212-pair]
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  pair:
+    name: pair (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - name: line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ccd52f67c
+          path: base
+          fetch-depth: 0
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ matrix.os }}-ddc-app
+          save-if: false
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: compile both sides
+        shell: bash
+        run: |
+          export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          python - <<'PY'
+          for p in ['crates/app/tests/app_ai_b/e2e_ai_mcp.rs', 'base/crates/app/tests/app_ai_b/e2e_ai_mcp.rs']:
+              s = open(p, encoding='utf-8', newline='').read()
+              mark = '    assert!(last <= first * 4 + 2_000,'
+              assert s.count(mark) == 1, p
+              line = '    eprintln!("RATIO first {first} us, last {last} us, x{:.2}, limit {} us", last as f64 / first as f64, first * 4 + 2_000);\n'
+              open(p, 'w', encoding='utf-8', newline='').write(s.replace(mark, line + mark))
+          PY
+          for d in base .; do (cd $d && cargo test --locked -p ddc-app --test app_ai_b --no-run); done
+      - name: the one test, five times each side
+        shell: bash
+        run: |
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          t=e2e_ai_mcp::a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike
+          for i in 1 2 3 4 5; do
+            for d in base .; do
+              side=$([ $d = base ] && echo without || echo with)
+              (cd $d && cargo test --locked -q -p ddc-app --test app_ai_b -- --exact $t --nocapture) > one.log 2>&1 || true
+              { echo "alone $side $i"; grep -E "RATIO|took|test result" one.log; } | tr '\n' ' ' | tee -a pairs.txt
+              echo | tee -a pairs.txt
+            done
+          done
+      - name: among the whole test binary
+        if: always()
+        timeout-minutes: 80
+        shell: bash
+        run: |
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          for d in . base; do
+            side=$([ $d = base ] && echo without || echo with)
+            (cd $d && cargo test --locked -p ddc-app --test app_ai_b -- --nocapture) > all_$side.log 2>&1 || true
+            echo "among $side:"; grep -E "RATIO|calls 180|^test result|^    e2e_|has been running for" all_$side.log | tail -n 25
+          done
+      - name: all ratios
+        if: always()
+        shell: bash
+        run: |
+          cat pairs.txt
+          for f in all_*.log; do [ -f "$f" ] && { echo "== $f"; grep -E "RATIO|calls 180|^test result" "$f"; }; done
