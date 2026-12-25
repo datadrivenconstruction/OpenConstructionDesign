@@ -3332,7 +3332,7 @@ mod feat_tests {
         let builds = |kind| {
             // only what `new_on` reads: the device itself stays the rig's
             let info = wgpu::AdapterInfo { device_type: kind, ..rig.info.clone() };
-            let mut r = Renderer::new_on(&rig.device, rig.targets(), &super::Scene::new(Vec::new()), &info);
+            let mut r = Renderer::new_on(&rig.device, rig.targets(), &Scene::new(Vec::new()), &info);
             // shadows on without and with a cut, then the first cut without shadows
             for (cut, sun) in [(false, 1), (false, 2), (true, 2), (true, 1), (true, 0), (false, 0)] {
                 assert!(r.ensure_feat(&rig.device, Feat { cut, sun }));
