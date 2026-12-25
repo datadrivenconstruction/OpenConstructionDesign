@@ -629,6 +629,8 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     }
 
     let t = Instant::now();
+    let all9: Vec<(&str, Vec<i64>)> = ["wall", "opening", "slab", "room", "stair", "shaft", "roof", "grid", "col", "beam", "comp", "curtain_wall", "railing", "mep_run", "elec_circuit", "toposolid", "level"].into_iter().map(|t| (t, ids(&ed.model, t))).collect();
+    let keys_before = generator_keys(&ed);
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
@@ -644,6 +646,12 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     );
     assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 12})));
     assert_eq!(count(&ed.model, "roof"), roofs_of(&json!({"typology": "apartment_section", "floors": 12})));
+    for (t, before) in &all9 {
+        let now = ids(&ed.model, t);
+        let lost: Vec<i64> = before.iter().copied().filter(|i| !now.contains(i)).collect();
+        let keys: Vec<&String> = keys_before.iter().filter(|k| k.0 .0 == *t && lost.contains(&k.0 .1)).map(|k| k.1).take(12).collect();
+        eprintln!("DIAG lost {t}: {} of {} first {:?} keys {keys:?}", lost.len(), before.len(), &lost[..lost.len().min(8)]);
+    }
     let walls12 = ids(&ed.model, "wall");
     let kept = walls9.iter().filter(|w| walls12.contains(w)).count();
     assert_eq!(kept, walls9.len(), "every wall of floors 1-9 keeps its id");
