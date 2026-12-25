@@ -214,7 +214,8 @@ fn a_room_under_a_dome() {
     let host = f.m.add_freeform(&spec).unwrap();
     let layers = vec![ShellLayer { name: "Cover".into(), material: "Cover".into(), thickness: T }];
     let s = f.m.shell_on_host(host, ShellKind::Roof, layers, ShellSide::Normal, vec![], "Dome roof").unwrap();
-    f.m.add_shell_elem(&s).unwrap();
+    let plain = f.volume();
+    let id = f.m.add_shell_elem(&s).unwrap();
     // the cover lies on the surface: the room ends at the surface itself
     let rho = (r * r + rise * rise) / (2.0 * rise);
     let n = 400;
@@ -226,7 +227,17 @@ fn a_room_under_a_dome() {
         }
     }
     want *= AREA / (n * n) as f64;
-    near(f.volume(), want, 4e-3 * want, "dome");
+    let under = f.volume();
+    near(under, want, 4e-3 * want, "dome");
+    f.m.delete_shell_elem(id).unwrap();
+    near(f.volume(), plain, 1e-9, "without the dome");
+    f.m.undo().unwrap();
+    near(f.volume(), under, 1e-9, "the dome is back");
+    let mut thick = s.clone();
+    thick.side = ShellSide::Reverse;
+    f.m.update_shell_elem(id, &thick).unwrap();
+    let lower = under - f.volume();
+    assert!(lower > AREA * T && lower < 1.2 * AREA * T, "the build-up turned inwards takes its thickness: {lower}");
 }
 
 /// The stored volumes as 2.1.1 computed them: area times height, without this version's mark.
