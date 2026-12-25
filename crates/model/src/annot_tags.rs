@@ -1011,8 +1011,9 @@ const LOOSE: i64 = 2;
 
 impl Model {
     /// Opening chains for the walls of `level` whose openings no other dimension refers to: the
-    /// chains round the facades leave partitions out. A repeat brings its earlier chains up to date;
-    /// those edited by hand stay. The ids of the new dimensions.
+    /// chains round the facades leave partitions out. A repeat brings its earlier chains up to date
+    /// and takes the place of the same dimension from a selected wall; those edited by hand stay.
+    /// The ids of the new dimensions.
     pub fn dimension_loose_openings(&mut self, level: i64) -> Result<Vec<i64>, Error> {
         // (id, edited by hand, what it is)
         let made: Vec<(i64, bool, String)> = {
@@ -1048,7 +1049,8 @@ impl Model {
         let mut walls: Vec<i64> = loose.into_iter().filter(|o| !held.contains(&o.0)).map(|o| o.1).collect();
         walls.dedup();
         let mut specs = wall_specs(&self.db, level, &walls)?;
-        let dealt = dealt_with(&self.db, level, LOOSE)?;
+        let mut dealt = dealt_with(&self.db, level, LOOSE)?;
+        dealt.extend(dealt_with(&self.db, level, 0)?);
         specs.retain(|s| s.refs.iter().any(|r| matches!(r, DimRef::OpeningEdge { .. })) && !dealt.contains(&refs_text(&s.refs)));
         let key = |s: &DimSpec| chain_key(&refs_text(&s.refs), [s.dir.0, s.dir.1, s.side, s.offset], s.tier);
         let wanted: BTreeSet<String> = specs.iter().map(&key).collect();
@@ -1059,6 +1061,18 @@ impl Model {
             }
         }
         specs.retain(|s| stand.insert(key(s)));
+        let again: BTreeSet<String> = specs.iter().map(|s| refs_text(&s.refs)).collect();
+        {
+            let mut st = self.db.prepare(
+                "SELECT id, refs FROM dim WHERE level=?1 AND auto=0 AND kind='linear' AND COALESCE(annot_hand,0)&1=0 ORDER BY id",
+            )?;
+            for row in st.query_map([level], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+                let (id, refs) = row?;
+                if again.contains(&refs) {
+                    stale.push(id);
+                }
+            }
+        }
         if specs.is_empty() && stale.is_empty() {
             return Ok(vec![]);
         }

@@ -484,4 +484,22 @@ fn a_second_door_in_a_partition_renews_its_chain() {
     dims(&mut m, lv);
     let left = at_openings(&m, lv, &[one]);
     assert!(left.windows(2).all(|w| w[0] != w[1]) && left.len() >= 2, "{left:?}");
+
+    // a chain asked for with the wall selected, one piece of it edited by hand
+    for edit in [false, true] {
+        let (mut m, lv, part, one) = start();
+        m.auto_dimension_walls(lv, &[part]).unwrap();
+        let of_one = |d: &Annot| d.spec.refs.iter().take(2).all(|r| matches!(r, DimRef::OpeningEdge { opening, .. } if *opening == one));
+        let width = m.dims(lv).unwrap().into_iter().find(of_one).expect("the width of the door");
+        if edit {
+            m.update_dim(width.id, &DimSpec { offset: width.spec.offset + 0.5, ..width.spec.clone() }).unwrap();
+        }
+        let two = m.add_opening(part, &door(2.0)).unwrap();
+        dims(&mut m, lv);
+        let now = at_openings(&m, lv, &[one, two]);
+        assert!(now.windows(2).all(|w| w[0] != w[1]), "edited {edit}: a dimension twice {now:?}");
+        assert!(whole.iter().all(|r| now.contains(r)), "edited {edit}: {now:?} of {whole:?}");
+        assert_eq!(m.dims(lv).unwrap().iter().any(|d| d.id == width.id), edit, "only the edited one stays itself");
+        assert!(dims(&mut m, lv).is_empty(), "edited {edit}");
+    }
 }
