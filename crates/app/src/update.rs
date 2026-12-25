@@ -1163,7 +1163,8 @@ fn corner_taken(app: &EditorApp, ctx: &egui::Context) -> bool {
         ddc_ui::theme::layout::TOAST_W + 3.0 * space::MD,
         app.chrome.tasks.toast_base + 2.0 * ddc_ui::widgets::toasts::CARD_H,
     );
-    let corner = egui::Rect::from_min_max(screen.max - room, screen.max);
+    let max = egui::pos2(app.popup_edge(ctx), screen.max.y);
+    let corner = egui::Rect::from_min_max(max - room, max);
     let windows: Vec<egui::Id> = ctx.memory(|m| {
         if m.top_modal_layer().is_some() {
             return vec![];

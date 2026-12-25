@@ -530,7 +530,7 @@ const LOW_PLAN: f32 = 480.0;
 /// The card of an empty model shows its title and captions from this height on.
 const TIGHT_CARD: f32 = 256.0;
 /// What that card always keeps, its one row and the links: a message over the popup may be tall.
-const ROW_CARD: f32 = 88.0;
+const ROW_CARD: f32 = 82.0;
 
 impl EditorApp {
     pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
@@ -1515,10 +1515,18 @@ impl EditorApp {
         let stack = stack.map_or(egui::vec2(ddc_ui::theme::layout::TOAST_W, widgets::toasts::CARD_H), |r| r.size());
         // the card of an empty model needs the height in a low plan: the popup may hide the scale
         let low = self.plan.welcome && area.height() < LOW_PLAN && self.update_popup_rect(ctx).is_some();
+        let edge = self.popup_edge(ctx);
         let s = &mut self.sh;
         let taken = if low { crate::foot::clickable(ctx) } else { crate::foot::rects(ctx) };
         let base = d.row + self.chrome.tasks.window_h;
-        let bottom = crate::foot::toast_base(ctx.screen_rect(), area, base, stack, &taken);
+        // the popup of a newer version stands beside an open panel, never over its buttons
+        let mut screen = ctx.screen_rect();
+        let mut keep = crate::ai::ui::card::toast_keep();
+        if false && edge < screen.right() && s.toasts.live.iter().any(crate::update::is_popup) {
+            keep.insert(0, egui::Rect::from_min_max(area.right_top(), egui::pos2(screen.right(), area.bottom())));
+            screen.max.x = edge;
+        }
+        let bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
@@ -1528,7 +1536,7 @@ impl EditorApp {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
         } else {
-            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &crate::ai::ui::card::toast_keep())
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &keep)
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {
@@ -1568,6 +1576,14 @@ impl EditorApp {
         self.ribbon_types_sync(ctx);
         // an open or import started by a command this frame shows its window in this frame
         load_win::window(self, ctx);
+    }
+
+    /// The right edge of the popup's room: that of the plan beside an open panel, else the window's.
+    pub(crate) fn popup_edge(&self, ctx: &egui::Context) -> f32 {
+        use ddc_ui::theme::{layout::TOAST_W, space::MD};
+        let right = ctx.screen_rect().right();
+        let plan = self.chrome.fold.canvas.filter(|_| !self.chrome.start.open);
+        plan.filter(|p| right - p.right() > 1.5 * fold::RAIL_W && p.width() > TOAST_W + 3.0 * MD).map_or(right, |p| p.right())
     }
 
     /// Where the popup of a newer version stands, while it does.
@@ -1652,7 +1668,7 @@ impl EditorApp {
         }
         // too low for its text: the buttons alone, in one row
         let tight = room.height() < area.height() && room.height() < TIGHT_CARD;
-        let pad = if tight { 8.0f32 } else { 24.0 };
+        let pad = if tight { 6.0f32 } else { 24.0 };
         let cat = &self.sh.cat;
         let tile = |id: &str| {
             let c = self.sh.reg.get(id);
@@ -1749,7 +1765,7 @@ impl EditorApp {
                                 })
                                 .collect();
                             let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
-                            let tile_h = if tight { 44.0 } else { (64.0 + sub_h + 12.0).max(88.0) };
+                            let tile_h = if tight { 40.0 } else { (64.0 + sub_h + 12.0).max(88.0) };
                             // a caption of two lines takes its line from the gaps below: the card
                             // keeps its size and covers no more of the plan
                             let spare = if tight { 1.0 } else { ((tile_h - 88.0) / 18.0).min(1.0) };
@@ -1776,7 +1792,7 @@ impl EditorApp {
                                     );
                                     let px = ddc_ui::theme::icon_size::MD;
                                     let ic = egui::Rect::from_min_size(
-                                        r.min + egui::vec2(12.0, 12.0),
+                                        r.min + egui::vec2(12.0, if tight { (tile_h - px) / 2.0 } else { 12.0 }),
                                         egui::Vec2::splat(px),
                                     );
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
@@ -1819,7 +1835,7 @@ impl EditorApp {
                                     }
                                 }
                             });
-                            ui.add_space(12.0 - 4.0 * spare);
+                            ui.add_space(if tight { 4.0 } else { 12.0 - 4.0 * spare });
                             ui.horizontal(|ui| {
                                 if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
                                     fire.push("help.tutorial".into());
