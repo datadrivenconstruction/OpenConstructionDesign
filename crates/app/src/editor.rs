@@ -55,6 +55,8 @@ mod wall_memo_tests;
 #[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
+mod wall_join_tests;
+#[cfg(test)]
 mod device_follow_tests;
 mod scoped_more;
 #[cfg(test)]
