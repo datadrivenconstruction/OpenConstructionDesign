@@ -23,11 +23,14 @@ fn conductivity(db: &Connection, material: &str) -> Option<f64> {
 
 /// Index of the thickest non-insulating layer (the topmost on ties); None if there are no layers.
 pub(crate) fn core_index(db: &Connection, layers: &[(String, f64)]) -> Option<usize> {
-    let lambda = insulation_lambda(db);
+    core_by(insulation_lambda(db), layers, |m| conductivity(db, m))
+}
+
+fn core_by(lambda: f64, layers: &[(String, f64)], conductivity: impl Fn(&str) -> Option<f64>) -> Option<usize> {
     let pick = |skip_insulation: bool| {
         let mut best: Option<(usize, f64)> = None;
         for (i, (m, t)) in layers.iter().enumerate() {
-            if skip_insulation && conductivity(db, m).is_some_and(|l| l < lambda) {
+            if skip_insulation && conductivity(m).is_some_and(|l| l < lambda) {
                 continue;
             }
             if best.is_none_or(|b| *t > b.1 + 1e-12) {
@@ -93,6 +96,11 @@ pub(crate) fn roof_structure_depth(db: &Connection, stype: i64) -> Result<f64, E
                 .is_some_and(|l| ["roof_tile", "slate", "ceramic", "roofing"].contains(&l.key))
     };
     let body = layers.len() - layers.iter().rev().take_while(|l| covers(l)).count();
-    let i = core_index(db, &layers[..body]).unwrap_or(0);
+    // a material without a row of its own has the values of its class
+    let own = |m: &str| -> Option<f64> {
+        db.query_row("SELECT conductivity FROM material WHERE name=?1", [m], |r| r.get(0))
+            .unwrap_or_else(|_| crate::material_defaults(m).conductivity)
+    };
+    let i = core_by(insulation_lambda(db), &layers[..body], own).unwrap_or(0);
     Ok(layers[i..].iter().map(|l| l.1).sum())
 }
