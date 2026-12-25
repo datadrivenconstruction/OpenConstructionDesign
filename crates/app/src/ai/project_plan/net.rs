@@ -260,6 +260,15 @@ pub(super) fn sync(
         }
     }
     let open: Vec<usize> = (0..free.len()).filter(|&j| free[j]).collect();
+    eprintln!("DIAG recs {what}: planned={} stored={} kept={} left={} hand={}", free.len(), stored(&*sy, &at).len(), kept.len(), left.len(), gone.len());
+    for r in build.runs.iter().take(3) {
+        eprintln!("DIAG spec {what}: {r:?}");
+    }
+    for (_, r) in left.iter().take(3) {
+        let was = cx.ed.model.mep_run(r.id).ok();
+        let near = was.as_ref().and_then(|w| build.runs.iter().find(|p| p.1.points.first().zip(w.points.first()).is_some_and(|(a, b)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01 && (a.2 - b.2).abs() < 0.01)));
+        eprintln!("DIAG left {what}: stored={was:?} planned={near:?}");
+    }
     let circs: Vec<usize> = (0..free_circs.len()).filter(|&i| free_circs[i]).collect();
 
     // what every planned run is: for the matcher, and for the records of the next revision
