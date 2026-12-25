@@ -712,6 +712,38 @@ fn a_beam_cut_back_to_a_column_face_has_met_its_node() {
 }
 
 #[test]
+fn a_column_or_mullion_running_on_past_a_joint_misses_nothing() {
+    // an I column ending at 3 m; the strut's axis lies 80 mm lower and starts at `x`
+    let strut = |x: f64, y: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut b = beam(l, x, y, 3.0, "S355");
+        b.frame.o = v3(x, y, 2.92);
+        b.form = Form::Extrusion { profile: rect(0.14, 0.14), start: 0.0, end: 3.0 };
+        m.add_solid(&b).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(strut(0.0025, 0.0), 0, "stopped on the web face");
+    assert_eq!(strut(0.0025, 0.02), 1, "passing the column axis");
+    assert_eq!(strut(0.02, 0.0), 1, "drawn short of the web");
+    // a mullion standing on the level of its transom's axis
+    let transom = |x: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let form = Form::Extrusion { profile: rect(0.07, 0.07), start: 0.15, end: 3.0 };
+        m.add_solid(&solid(l, "S355", form)).unwrap();
+        let mut b = beam(l, x, 0.0, 1.5, "S355");
+        b.frame.o = v3(x, 0.0, 0.15);
+        b.form = Form::Extrusion { profile: rect(0.07, 0.07), start: 0.0, end: 1.5 };
+        m.add_solid(&b).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(transom(0.035), 0, "stopped at the mullion face");
+    assert_eq!(transom(0.02), 1, "drawn short inside the mullion");
+}
+
+#[test]
 fn members_side_by_side_meet_no_node() {
     let pair = |w: f64, h: f64, mat: &str, len: f64, at: [f64; 3]| {
         let mut m = Model::open(":memory:").unwrap();

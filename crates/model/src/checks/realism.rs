@@ -584,25 +584,49 @@ fn side_by_side(m: &Member, o: &Member) -> bool {
 /// Room a cut-back end may leave to the face, for an end plate and its bolts, m.
 const END_GAP_MAX: f64 = 0.05;
 
-/// Whether the end `end` of an axis coming from `from` is cut back to the face of the straight
-/// member `o` of mesh `body`: its line runs on to the node, and the end is not inside the body.
-fn cut_back(end: [f64; 3], from: [f64; 3], o: &Member, body: &Mesh) -> bool {
-    let &[c, d] = &o.axis[..] else { return false };
+/// The way from the straight axis of `o` out to `end`, when the line of an axis coming from
+/// `from` runs on from there into that axis at an angle.
+fn runs_into(end: [f64; 3], from: [f64; 3], o: &Member) -> Option<(V3, V3)> {
+    let &[c, d] = &o.axis[..] else { return None };
     let point = |p: [f64; 3]| v3(p[0], p[1], p[2]);
     let (e, c, d) = (point(end), point(c), point(d));
     let (way, along) = (e - point(from), d - c);
-    if way.len() < 1e-9 || along.len() < 1e-9 {
-        return false;
+    if way.len() < 1e-9 || along.len() < 1e-9 || way.dot(along).abs() > (1.0 - 1e-6) * way.len() * along.len() {
+        return None;
     }
     let on = e + way * (2.0 * reach(o) / way.len());
     let (p, node) = mesh_dist::closest_segments(e, on, c, d);
     let foot = c + along * ((e - c).dot(along) / along.dot(along));
-    let out = e - foot;
-    if (p - node).len() > AXIS_TOL || out.len() < 1e-9 {
+    ((p - node).len() <= AXIS_TOL).then_some((foot, e - foot))
+}
+
+/// Whether the end `end` of an axis coming from `from` is cut back to the straight member `o` of
+/// mesh `body`: its line runs on to the node, and it stops on a face of the body, a web included,
+/// or just outside it.
+fn cut_back(end: [f64; 3], from: [f64; 3], o: &Member, body: &Mesh) -> bool {
+    let Some((foot, out)) = runs_into(end, from, o) else { return false };
+    if out.len() < 1e-9 {
         return false;
     }
+    let e = foot + out;
+    let on_face = body.triangles.iter().any(|tri| {
+        let [a, b, c] = tri.map(|i| body.positions[i as usize]);
+        // a face turned towards the end, not a cap the end happens to lie in
+        let normal = (b - a).cross(c - a);
+        normal.dot(out).abs() > std::f64::consts::FRAC_1_SQRT_2 * normal.len() * out.len()
+            && (mesh_dist::closest_on_triangle(e, a, b, c) - e).len() <= AXIS_TOL
+    });
     let face = body.positions.iter().map(|&q| (q - foot).dot(out) / out.len()).fold(0.0, f64::max);
-    out.len() >= face - AXIS_TOL && out.len() <= face + END_GAP_MAX
+    on_face || (out.len() >= face - AXIS_TOL && out.len() <= face + END_GAP_MAX)
+}
+
+/// Whether an end of `o` has come to `m` to make its node there; how well it does is judged
+/// from that end, and `m` running on past it misses nothing.
+fn comes_to(o: &Member, m: &Member) -> bool {
+    let n = o.axis.len();
+    [(o.axis[0], o.axis[1]), (o.axis[n - 1], o.axis[n - 2])]
+        .into_iter()
+        .any(|(end, from)| runs_into(end, from, m).is_some_and(|x| x.1.len() <= reach(m)))
 }
 
 fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
@@ -649,8 +673,8 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                     break;
                 }
                 if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
-                    // the other one ends at this one's face, or only runs beside it
-                    if side_by_side(m, o) || cut(o, m).contains(&true) {
+                    // the other one ends on this one, or only runs beside it
+                    if side_by_side(m, o) || comes_to(o, m) {
                         continue;
                     }
                     if fixing(j) {
