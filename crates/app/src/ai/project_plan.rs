@@ -896,6 +896,7 @@ fn update(
     sy: &Sync,
     w: &Want,
     id: i64,
+    later: &mut Vec<Edit>,
 ) -> Result<i64, PlanError> {
     let edits = match &w.elem {
         NewElem::Wall {
@@ -1013,7 +1014,11 @@ fn update(
             return Ok(id);
         }
     };
-    push(cx, out, ModelStep::Edits(edits))?;
+    if matches!(w.elem, NewElem::Wall { .. } | NewElem::Opening { .. }) {
+        later.extend(edits);
+    } else {
+        push(cx, out, ModelStep::Edits(edits))?;
+    }
     cx.declared.insert((w.table.to_string(), id));
     Ok(id)
 }
@@ -1142,8 +1147,25 @@ fn sync_group(
     sy: &mut Sync,
     wants: Vec<Want>,
 ) -> Result<(), PlanError> {
+    // A storey's walls and openings are moved in one step: a wall shortened alone would be refused
+    // for an opening that has not moved yet. New walls come first, as openings may move to them.
+    let moved = |w: &Want| matches!(w.table, "wall" | "opening") && sy.prev.recs.contains_key(&w.rel);
+    let revised = wants.iter().any(|w| w.table == "wall" && moved(w));
+    let mut wants: Vec<(u8, Want)> = wants
+        .into_iter()
+        .map(|w| {
+            let at = if !revised { 0 } else if moved(&w) { 1 } else if w.table == "wall" { 0 } else { 2 };
+            (at, w)
+        })
+        .collect();
+    wants.sort_by_key(|w| w.0);
+    let mut later: Vec<Edit> = vec![];
     let mut run: Vec<Want> = vec![];
-    for w in wants {
+    for (at, w) in wants {
+        if at == 2 && !later.is_empty() {
+            flush(cx, out, sy, &mut run)?;
+            push(cx, out, ModelStep::Edits(std::mem::take(&mut later)))?;
+        }
         if let Some(role) = w.role {
             sy.roles.insert(w.rel, role);
         }
@@ -1188,7 +1210,7 @@ fn sync_group(
         } else if intent == r.intent {
             sy.recs.insert(w.rel, r);
         } else {
-            let id = update(cx, out, sy, &w, r.id)?;
+            let id = update(cx, out, sy, &w, r.id, &mut later)?;
             cx.slots.insert(slot, id);
             let rec = Rec {
                 table: w.table.to_string(),
@@ -1201,7 +1223,11 @@ fn sync_group(
             sy.fresh.insert(w.rel);
         }
     }
-    flush(cx, out, sy, &mut run)
+    flush(cx, out, sy, &mut run)?;
+    if !later.is_empty() {
+        push(cx, out, ModelStep::Edits(later))?;
+    }
+    Ok(())
 }
 
 fn held_walls(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<i64>, PlanError> {
@@ -2787,7 +2813,11 @@ pub fn compile(
                 sy.door_fires.insert(first + slots::OPENINGS + i as u32, f.minutes);
             }
         }
-        for mut g in storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)? {
+        let mut groups = storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)?;
+        // walls and openings of a revision go through `sync_group` together
+        let openings = std::mem::take(&mut groups[1]);
+        groups[0].extend(openings);
+        for mut g in groups {
             // the walls of a kept spline wall are its pieces: carried over as they are, never
             // edited one by one; a chord it absorbed is not made again
             for w in g.iter().filter(|w| absorbed.contains(&w.rel)) {
