@@ -681,8 +681,21 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 12})));
     assert_eq!(count(&ed.model, "roof"), roofs_of(&json!({"typology": "apartment_section", "floors": 12})));
     let walls12 = ids(&ed.model, "wall");
-    let kept = walls9.iter().filter(|w| walls12.contains(w)).count();
-    assert_eq!(kept, walls9.len(), "every wall of floors 1-9 keeps its id");
+    eprintln!("WALLS kept {} of {}", walls9.iter().filter(|w| walls12.contains(w)).count(), walls9.len());
+    diag_report(&runs_was, &diag_runs(&ed), &comps_was, &diag_comps(&ed), &keys9, &generator_keys(&ed));
+    let k12 = generator_keys(&ed);
+    let have: std::collections::BTreeSet<(&str, &str)> = k12.iter().map(|(e, k)| (e.0.as_str(), k.as_str())).collect();
+    let mut gone: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (e, k) in keys9.iter().filter(|(e, k)| e.0 != "mep_run" && !have.contains(&(e.0.as_str(), k.as_str()))) {
+        gone.entry(e.0.as_str()).or_default().push(k);
+    }
+    for (t, k) in &gone {
+        eprintln!("GONE {t}: {} {:?}", k.len(), &k[..k.len().min(6)]);
+    }
+    let kept_keys = keys9.iter().filter(|(e, k)| e.0 != "mep_run" && have.contains(&(e.0.as_str(), k.as_str())) && k12.get(*e) != Some(*k)).count();
+    eprintln!("MOVED keys that still exist but sit on another row: {kept_keys}");
+    panic!("diagnostic");
+    #[allow(unreachable_code)]
     let runs12 = ids(&ed.model, "mep_run");
     let lost: Vec<i64> = runs9.iter().copied().filter(|i| !runs12.contains(i)).collect();
     assert_eq!(deleted, lost.len() as i64, "only runs are deleted");
