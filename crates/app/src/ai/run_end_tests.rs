@@ -489,7 +489,7 @@ fn whole_building_tools_wait_for_load_tools_once_walls_are_drawn_by_hand() {
         ddc_ai::toolset::BUILD_LATE.map(|n| q.tools.iter().any(|t| t.name == n))
     };
     let ask = |ed: &mut Editor, turns| {
-        let (q, p) = req("What is here?", turns);
+        let (q, p) = req("go", turns); // a question would be read only
         run_with(ed, &q, Extras::default());
         p.requests()
     };
