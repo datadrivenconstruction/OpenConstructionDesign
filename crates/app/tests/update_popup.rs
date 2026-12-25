@@ -590,6 +590,50 @@ fn update_popup_leaves_the_sample_button_in_sight_in_every_language() {
     }
 }
 
+/// The card of an empty model: New, Open, Import and its two links, whole and clear of the popup.
+fn card_in_sight(w: &Win, at: &str) {
+    assert!(w.shown(), "{at}: no popup");
+    let rect = |id: &str| w.ctx.memory(|m| m.area_rect(Id::new(id.to_owned())));
+    let (popup, card) = (rect("ddc.toasts").expect("messages"), rect("ddc.welcome").expect("a card"));
+    assert!(!card.intersects(popup), "{at}: card {card:?} under {popup:?}");
+    for key in ["start.new", "start.open", "welcome.import", "welcome.tutorial", "welcome.wall"] {
+        let label = w.a.sh.cat.t(key);
+        let shown = ddc_ui::rtl::display(&label).into_owned();
+        let found: Vec<_> = w.seen.iter().filter(|(t, r, _)| (*t == label || *t == shown) && card.contains_rect(*r)).collect();
+        assert!(found.iter().any(|(_, _, whole)| *whole), "{at}: {key} not whole, {found:?}, card {card:?}, popup {popup:?}");
+    }
+}
+
+#[test]
+fn update_popup_never_covers_the_card_of_an_empty_model() {
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    let low = ddc_app::win_geom::MIN;
+    let some: &[Lang] = &[Lang::En, Lang::De, Lang::Ar];
+    for (size, scale, langs) in [
+        (egui::vec2(1366.0, 768.0) / 1.5, 1.5, Lang::ALL),
+        (egui::vec2(low.0, low.1), 1.0, Lang::ALL),
+        (egui::vec2(1280.0, 720.0) / 1.5, 1.5, some),
+        (egui::vec2(1600.0, 1000.0) / 1.5, 1.5, some),
+        (egui::vec2(1366.0, 768.0), 1.0, some),
+        (egui::vec2(1600.0, 1000.0), 1.0, some),
+    ] {
+        let mut w = Win::start_as(false, Lang::En, scale);
+        w.size = size;
+        for lang in langs {
+            w.a.set_lang(*lang);
+            w.frames(6);
+            card_in_sight(&w, &format!("{lang:?}, {size:?}, scale {scale}"));
+        }
+        // closing the popup is not a click beside the card
+        w.a.set_lang(Lang::En);
+        w.frames(6);
+        w.click_cross();
+        w.frames(6);
+        assert!(!w.shown() && w.a.plan.welcome, "{size:?}: the card stays");
+    }
+}
+
 /// The line about the check at start, on the page or in the corner.
 fn told(w: &Win) -> bool {
     let line = w.a.sh.cat.t("update_check.start_line");
