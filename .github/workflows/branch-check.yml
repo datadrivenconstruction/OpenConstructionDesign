@@ -56,8 +56,12 @@ jobs:
             if [ "$kind" = :h01 ]; then
               git checkout -q -f "$s"
               rc=0
-              cargo test --locked -p ddc-app --test app_ai_b e2e_ai_h01_tower::h01_tower_through -- --nocapture > h01.log 2>&1 || rc=1
-              { echo "$v exit $rc"; grep -hE " mem |test result:|panicked|^error" h01.log; } | tee -a "$GITHUB_STEP_SUMMARY"
+              t=crates/app/tests/app_ai_b/e2e_ai_h01_tower.rs
+              # what is left once the test function has dropped everything, and after the allocator gave back its free pages
+              sed -i '/^fn h01_tower_through/,/^}/ s/^}$/    mem_note("H01", "returned");\n    unsafe extern "C" {\n        fn malloc_trim(pad: usize) -> std::ffi::c_int;\n    }\n    unsafe { malloc_trim(0) };\n    mem_note("H01", "trimmed");\n}/' "$t"
+              git diff --numstat
+              cargo test --locked -p ddc-app --test app_ai_b e2e_ai_h01_tower::h01_tower_through -- --nocapture 2>&1 | tee h01.log || rc=1
+              { echo "$v exit $rc"; grep -hE "mem |test result:|panicked|^error" h01.log | grep -v "mem sample"; } | tee -a "$GITHUB_STEP_SUMMARY"
               [ $rc = 0 ] || exit 1
               continue
             fi
