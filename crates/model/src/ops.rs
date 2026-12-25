@@ -461,7 +461,9 @@ impl Model {
             || kind.starts_with("shell_")
             || kind.starts_with("freeform_")
         {
-            crate::roof_auto::sync(&tx, inv, None)?
+            let shell = [-element];
+            let roofs = if matches!(kind, "shell_add" | "shell_edit") { &shell[..] } else { &[] };
+            crate::roof_auto::sync_batch(&tx, inv, &[], &[], roofs)?
         } else {
             inv
         };

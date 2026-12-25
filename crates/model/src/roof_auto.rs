@@ -721,7 +721,7 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     };
     // a wall that ends within a corner's depth past the roof has only its corner there
     let corner = |s: &(f64, f64, Option<&(i64, [f64; 4])>), end: usize| {
-        s.2.is_none() && s.1 - s.0 <= now.map_or(0.0, |j| j[end]) && !caps.iter().any(|q| q.0 < s.1 && q.1 > s.0)
+        s.2.is_none() && s.1 - s.0 <= now.map_or(0.0, |j| j[end] + EPS) && !caps.iter().any(|q| q.0 < s.1 && q.1 > s.0)
     };
     let from = spans.iter().take(1).filter(|s| corner(s, 0)).count();
     let to = spans.len() - spans.iter().skip(1).rev().take(1).filter(|s| corner(s, 1)).count();
@@ -903,7 +903,8 @@ impl Lines {
         })
     }
 
-    fn row(&self, id: i64, a: ddc_geom::V2, b: ddc_geom::V2, t: f64) -> Row {
+    /// The row of the wall `id`, as if the walls `but` were not there.
+    fn row(&self, id: i64, a: ddc_geom::V2, b: ddc_geom::V2, t: f64, but: Option<&std::collections::HashSet<i64>>) -> Row {
         let len = (b - a).len();
         let mut row = Row { lo: 0.0, hi: len, walls: vec![] };
         if len < EPS {
@@ -918,7 +919,7 @@ impl Lines {
                 let tol = t.max(o.t) + EPS;
                 let (p, q) = (o.a - a, o.b - a);
                 let (lo, hi) = (p.dot(dir).min(q.dot(dir)), p.dot(dir).max(q.dot(dir)));
-                if o.id == id || p.dot(left).abs().max(q.dot(left).abs()) > tol || lo > row.hi + tol || hi < row.lo - tol || row.walls.contains(&i) {
+                if o.id == id || but.is_some_and(|but| but.contains(&o.id)) || p.dot(left).abs().max(q.dot(left).abs()) > tol || lo > row.hi + tol || hi < row.lo - tol || row.walls.contains(&i) {
                     continue;
                 }
                 (row.lo, row.hi) = (row.lo.min(lo), row.hi.max(hi));
@@ -966,7 +967,7 @@ impl Lines {
                 if ids.contains(&o.id) || !overlaps(around(&[s.a, s.b], s.t.max(o.t)), around(&[o.a, o.b], 0.0)) || !out.insert(o.id) {
                     continue;
                 }
-                out.extend(self.row(o.id, o.a, o.b, o.t).walls.into_iter().map(|k| self.all[k].id));
+                out.extend(self.row(o.id, o.a, o.b, o.t, None).walls.into_iter().map(|k| self.all[k].id));
             }
         }
         out.into_iter().filter(|w| !ids.contains(w)).collect()
@@ -986,7 +987,7 @@ fn around(pts: &[ddc_geom::V2], by: f64) -> [f64; 4] {
 /// Only a wall of the building under the roof: walls meet it (or the row it stands in) from the
 /// roof's side and none from the other side. In doubt it keeps its top: a facade behind an annex,
 /// a fire wall, a wall that stands alone.
-/// `new`: the walls drawn or edited next to `c`; it is attached only when they are what shows it.
+/// `new`: the walls just drawn next to `c`; it is attached only when it takes them to show it.
 fn beside(ws: &Lines, c: &Cand, roofs: &[&Ctx], rl: &Rules, new: Option<&std::collections::HashSet<i64>>) -> Option<Cand> {
     let len = c.len();
     if c.bulge != 0.0 || len < EPS {
@@ -1006,9 +1007,13 @@ fn beside(ws: &Lines, c: &Cand, roofs: &[&Ctx], rl: &Rules, new: Option<&std::co
             if covered < rl.min_cover * len {
                 continue;
             }
-            let row = row.get_or_insert_with(|| ws.row(c.id, a, b, c.faces[1] - c.faces[0]));
+            let own = c.faces[1] - c.faces[0];
+            let row = row.get_or_insert_with(|| ws.row(c.id, a, b, own, None));
             let roof_side = left * out;
-            if ws.meets(c, row, left * -out, None) || !ws.meets(c, row, roof_side, None) || (new.is_some() && ws.meets(c, row, roof_side, new)) {
+            if ws.meets(c, row, left * -out, None) || !ws.meets(c, row, roof_side, None) {
+                continue;
+            }
+            if new.is_some() && ws.meets(c, &ws.row(c.id, a, b, own, new), roof_side, new) {
                 continue;
             }
             let d = left * to;
@@ -1124,17 +1129,23 @@ fn bottom(c: &Ctx) -> Option<f64> {
 
 /// Attaches by the rule and recomputes the walls driven by it (all or `only`).
 pub(crate) fn sync(db: &Connection, inv: Inv, only: Option<&[i64]>) -> Result<Inv, Error> {
-    sync_after(db, inv, only, only.unwrap_or(&[]), &[])
+    sync_after(db, inv, only, only.unwrap_or(&[]), &[], &[])
 }
 
 /// [`sync`] of all walls after `roof` was drawn or edited.
 pub(crate) fn sync_roof(db: &Connection, inv: Inv, roof: i64) -> Result<Inv, Error> {
-    sync_after(db, inv, None, &[], &[roof])
+    sync_after(db, inv, None, &[], &[], &[roof])
 }
 
-/// [`sync`] of all walls after a batch that drew or edited `walls` and `roofs`.
-pub(crate) fn sync_batch(db: &Connection, inv: Inv, walls: &[i64], roofs: &[i64]) -> Result<Inv, Error> {
-    sync_after(db, inv, None, walls, roofs)
+/// [`sync`] of the walls `ids`, just drawn.
+pub(crate) fn sync_new(db: &Connection, inv: Inv, ids: &[i64]) -> Result<Inv, Error> {
+    sync_after(db, inv, Some(ids), ids, ids, &[])
+}
+
+/// [`sync`] of all walls after a batch that drew or edited `walls` and `roofs` (a shell: its
+/// negative id); `new`: those of the walls that it drew.
+pub(crate) fn sync_batch(db: &Connection, inv: Inv, walls: &[i64], new: &[i64], roofs: &[i64]) -> Result<Inv, Error> {
+    sync_after(db, inv, None, walls, new, roofs)
 }
 
 #[cfg(test)]
@@ -1153,9 +1164,10 @@ fn older() -> bool {
     false
 }
 
-/// `own`, `edited`: the walls and roofs this follows. A free wall beside a roof is attached only
-/// when it or that roof was drawn or edited, so an older file keeps its parapets.
-fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], edited: &[i64]) -> Result<Inv, Error> {
+/// `own`, `edited`: the walls and roofs this follows, `new`: those of the walls just drawn. A free
+/// wall beside a roof is attached only when it or that roof was drawn or edited, or when a new wall
+/// closes its house, so an older file keeps its parapets.
+fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], new: &[i64], edited: &[i64]) -> Result<Inv, Error> {
     let roofs = bases(db)?;
     let mut cands = candidates(db, only)?;
     if cands.is_empty() {
@@ -1164,13 +1176,16 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
     let rl = rules(db);
     let asked = cands.len();
     let own: std::collections::HashSet<i64> = own.iter().copied().collect();
+    let new: std::collections::HashSet<i64> = new.iter().copied().collect();
     let mut levels: std::collections::HashMap<i64, Lines> = Default::default();
     let mut met: std::collections::HashSet<i64> = Default::default();
+    let mut met_new: std::collections::HashSet<i64> = Default::default();
     if !roofs.is_empty() && !own.is_empty() {
         let on: std::collections::BTreeSet<i64> = cands.iter().filter(|c| own.contains(&c.id)).map(|c| c.level).collect();
         for level in on {
             let ws = Lines::load(db, level)?;
             met.extend(ws.neighbours(&own));
+            met_new.extend(ws.neighbours(&new));
             levels.insert(level, ws);
         }
         if only.is_some() {
@@ -1260,8 +1275,8 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             let core = profile(l, near, true, &rl, &caps, now).map(|p| crate::walls::top_profile_text(&p.0)).filter(|t| *t != text);
             Some((text, core, primary))
         };
-        // a free wall that is only met by an edited one can become a wall beside a roof, no more
-        let by_other = c.auto == 0 && met.contains(&c.id);
+        // a free wall that is only met by a new one can become a wall beside a roof, no more
+        let by_other = c.auto == 0 && !own.contains(&c.id) && met_new.contains(&c.id);
         let mut got = None;
         if !near.is_empty() {
             if !levels.contains_key(&c.level) {
@@ -1275,7 +1290,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             if got.is_none() && now.is_some() {
                 let own_edit = own.contains(&c.id) || by_other;
                 let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || own_edit || edited.contains(&r.id)).collect();
-                let new = Some(&own).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
+                let new = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
                 got = beside(ws, &c, &may, &rl, new).and_then(|l| shape(&l, &may, now));
             }
         }
@@ -1352,7 +1367,7 @@ pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, wal
     }
     ids.sort_unstable();
     ids.dedup();
-    let inv = sync_after(db, Inv::default(), Some(&ids), walls, roofs)?;
+    let inv = sync_after(db, Inv::default(), Some(&ids), walls, &[], roofs)?;
     snaps.push_first(inv);
     Ok(())
 }
