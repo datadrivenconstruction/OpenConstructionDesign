@@ -59,7 +59,7 @@ def find(runs, jobs_of, sha, own, systems):
 
 REQUIRED = ("plan", "licence and trademark lint (required)", "clippy (warnings allowed)",
             "supply chain (required)", "browser build check (wasm32)", "release budgets",
-            "browser editor tests / web editor in a browser", "gate ok")
+            "browser editor tests / web editor in a browser", "browser editor tests / web acceptance", "gate ok")
 # runs only with tier=perf: its skip, by this exact name, is no gap; tools/release_ready.py asks for the perf run
 PERF = "perf budgets"
 # these run in every run, also when the long jobs are skipped

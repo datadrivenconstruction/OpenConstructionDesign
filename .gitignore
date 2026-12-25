@@ -18,3 +18,5 @@ tools/bigfile_bench/corpus.md
 *.pem
 # files of tools/net_files.txt kept by the workflows
 /.net-cache/
+tools/accept/work/
+tools/accept/results/
