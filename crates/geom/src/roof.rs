@@ -1309,6 +1309,11 @@ impl Roof {
         q
     }
 
+    /// Elevation of the roof's top surface over `p`; None outside its sloped faces.
+    pub fn surface_at(&self, p: V2) -> Option<f64> {
+        self.face_at(p).map(|f| plane_z(f, p))
+    }
+
     /// Sloped face above a plan point.
     fn face_at(&self, p: V2) -> Option<&RoofFace> {
         let sloped = || self.faces.iter().filter(|f| f.sloped);
