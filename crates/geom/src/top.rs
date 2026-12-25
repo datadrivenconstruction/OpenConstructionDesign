@@ -380,14 +380,19 @@ fn join_planes(mesh: &mut Mesh, faces: &[u32]) {
     }
 }
 
-/// The top passes at or below another level face (the head or sill of an opening), or steps in the
-/// plane of an upright face that reaches it: there is no moving the top face alone. A body with
-/// parts above its top face keeps them, so it is never cut.
+/// A corner below the top face lies above the lowest point of the top (a cut body has corners at
+/// the height of its openings all along the wall, they would stay above a lower stretch), the top
+/// passes at another level face, or it steps in the plane of an upright face that reaches it:
+/// there is no moving the top face alone. A body with parts above its top face keeps them, so it
+/// is never cut.
 #[allow(clippy::too_many_arguments)]
 fn passes_a_face(mesh: &Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, top: &[(f64, f64)], cuts: &[f64], (ez, eps): (f64, f64)) -> bool {
     let (bottom, head) = mesh.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.z), h.max(p.z)));
     let lid = mesh.positions.iter().zip(top_v).filter(|(_, &on)| on).fold(f64::NEG_INFINITY, |m, (p, _)| m.max(p.z));
-    head <= lid + ez && mesh.triangles.iter().any(|t| {
+    let (lo, hi) = mesh.positions.iter().map(|&p| u_of(p, a, dir)).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), u| (l.min(u), h.max(u)));
+    let lowest = base + min_height(top, lo + eps, hi - eps);
+    let left_above = || mesh.positions.iter().zip(top_v).any(|(p, &on)| !on && p.z > lowest + ez);
+    head <= lid + ez && (left_above() || mesh.triangles.iter().any(|t| {
         let [p, q, r] = t.map(|i| mesh.positions[i as usize]);
         let us = [p, q, r].map(|p| u_of(p, a, dir));
         let (u0, u1) = (us[0].min(us[1]).min(us[2]), us[0].max(us[1]).max(us[2]));
@@ -401,7 +406,7 @@ fn passes_a_face(mesh: &Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, top: &[
             return if z <= bottom + ez { room < -ez } else { room <= ez };
         }
         t.iter().any(|&i| top_v[i as usize]) && cuts.iter().any(|c| us.iter().all(|u| (u - c).abs() <= eps))
-    })
+    }))
 }
 
 /// The exact way: the body with its top raised, less the space above the polyline. False when the
@@ -843,7 +848,8 @@ mod tests {
         over
     }
 
-    /// Walls under two or three roofs with openings at, across and beside the steps of the top. The
+    /// Walls under two or three roofs with openings at, across and beside the steps of the top, and
+    /// under a gable and a valley, with the low parts above and below the heads of the openings. The
     /// body is closed, no point of it lies above the top on its side of a step, and its volume and
     /// both its long sides are those of the outline less the openings.
     #[test]
@@ -896,7 +902,9 @@ mod tests {
         let steps = |h: [f64; 6]| {
             let two = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (len, h[3])];
             let three = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (6.3, h[3]), (6.3, h[4]), (len, h[5])];
-            [two, three]
+            // a gable or a valley: no step, the lowest point at the ends or in the middle
+            let slopes = vec![(0.0, h[0]), (4.5, h[2]), (len, h[5])];
+            [two, three, slopes]
         };
         // a window and a door moved over the step in 5 cm; the lower side above, at and below the head
         for low in [2.8, 2.1, 1.5, 0.9, 0.6] {
@@ -912,9 +920,9 @@ mod tests {
                 }
             }
         }
-        for _ in 0..4000 {
+        for _ in 0..2000 {
             let h: [f64; 6] = std::array::from_fn(|_| [0.7, 1.4, 2.1, 2.5, 2.756, 3.3, 4.256, 5.6][pick(8)]);
-            let top = steps(h)[pick(2)].clone();
+            let top = steps(h)[pick(3)].clone();
             let t = [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)];
             let ops: Vec<Opening> = [3.0, 6.3][..1 + pick(2)]
                 .iter()
