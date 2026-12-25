@@ -4229,6 +4229,7 @@ impl UiSession {
         let text = plan::audit_text(&title, &why);
         self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
         self.head = ed.model.change_head();
+        crate::mem_trim::due();
         // a failed read leaves the copy short of the records: a fresh copy replaces it
         let stamped = stamp.and_then(|(before, src)| match before.changed(&ed.model) {
             Ok(cells) => (!cells.is_empty()).then_some((cells, src)),
@@ -4578,6 +4579,8 @@ impl Drop for UiSession {
     fn drop(&mut self) {
         // past the wait the worker is left alone: it lands nothing and removes its files itself
         self.finish(JOIN_WAIT);
+        // trimmed on a later frame, when the fields are gone too
+        crate::mem_trim::due();
     }
 }
 

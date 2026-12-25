@@ -1295,6 +1295,7 @@ impl BridgeUi {
 
 /// Once a frame from the shell. Does nothing at all until the person has turned the server on.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
+    crate::mem_trim::run_if_due();
     UI.with(|st| {
         let mut st = st.borrow_mut();
         st.load();
