@@ -470,14 +470,14 @@ pub fn folds(issue: &PlanIssue) -> bool {
 }
 
 /// Whether the card offers the large-plan confirm: the size cap is the only thing in the way
-/// (either gate), or the confirm is already on and the person may take it back.
+/// (either gate; a mass deletion counts, a wipe does not), or the confirm is already on and the person may take it back.
 pub fn allow_large_offer(
     issues: &[PlanIssue],
     main_issues: &[PlanIssue],
     allow_large: bool,
 ) -> bool {
     let all = || issues.iter().chain(main_issues);
-    let size = |i: &PlanIssue| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.torn_many");
+    let size = |i: &PlanIssue| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.mass_delete" | "ai.issue.torn_many");
     let block = |i: &&PlanIssue| i.level == IssueLevel::Block;
     allow_large || (all().filter(block).any(size) && all().filter(block).all(size))
 }
@@ -1581,6 +1581,8 @@ mod tests {
         let big = [iss(IssueLevel::Block, "ai.issue.too_large")];
         let other = [iss(IssueLevel::Block, "ai.issue.conflict")];
         assert!(!allow_large_offer(&other, &big, false));
+        let mass = [iss(IssueLevel::Block, "ai.issue.mass_delete"), iss(IssueLevel::Block, "ai.issue.delete_large")];
+        assert!(allow_large_offer(&mass, &[], false), "the card's own confirm lifts a mass deletion");
         let wipe = [iss(IssueLevel::Block, "ai.issue.wipe")];
         assert!(!allow_large_offer(&[], &wipe, false));
         assert!(!allow_large_offer(&[], &[], false));

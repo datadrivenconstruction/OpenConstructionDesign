@@ -167,7 +167,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
             .filter(|i| i.level == ddc_app::ai::validate::IssueLevel::Block)
             .peekable();
         blocks.peek().is_some()
-            && blocks.all(|i| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large"))
+            && blocks.all(|i| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.mass_delete"))
     };
     if !s.can_apply() && size_only(&plan_of(s)) {
         s.allow_large(true);
