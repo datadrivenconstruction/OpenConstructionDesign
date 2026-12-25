@@ -20,22 +20,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
+          fetch-depth: 20
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
         shell: bash
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test-windows-latest-ddc-app
           save-if: false
-      - run: cargo check -p ddc-app --locked --tests
+      # the box picture of this adapter, with and without the change under test
+      - run: |
+          set -e
+          mkdir -p probe
+          g=crates/render/tests/golden/edges_box_160x100.rgba
+          run() { cargo test -p ddc-render --lib --locked golden_box_on_plate_with_edges -- --nocapture 2>&1 | tee -a render.log; }
+          cp $g probe/reference.rgba
+          DDC_GOLDEN_UPDATE=1 run
+          cp $g probe/windows_change.rgba
+          git checkout -q 3eb5c1b0f -- crates/render
+          cp probe/reference.rgba $g
+          DDC_GOLDEN_UPDATE=1 run
+          cp $g probe/windows_base.rgba
         shell: bash
-        timeout-minutes: 50
-      - run: cargo test -p ddc-render --lib --locked --no-fail-fast -- vpack edges golden frame_with screen_space probe_short --nocapture --test-threads=1 2>&1 | tee render.log
-        if: always()
-        shell: bash
-        timeout-minutes: 60
+        timeout-minutes: 45
         env:
           DDC_REQUIRE_GPU: "1"
-          DDC_PROBE_OUT: ${{ github.workspace }}/probe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
