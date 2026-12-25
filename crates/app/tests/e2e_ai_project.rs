@@ -911,6 +911,8 @@ fn walls_the_roof_retops_are_not_read_as_hand_edits() {
         .sql()
         .execute("UPDATE wall SET height=height+0.25 WHERE id=?1", [wall])
         .unwrap();
+    // the quantities of the hand edit are part of the state one undo returns to
+    ed.model.settle_derived().unwrap();
     turn(&mut s, &mut ed, "steeper", Mode::Propose);
     apply_revision_and_check(&mut s, &mut ed);
     // the wall edited before the revision is still named, and none the roof retopped
