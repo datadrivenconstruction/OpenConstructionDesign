@@ -541,7 +541,7 @@ impl EditorApp {
     pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
-        let rooms3d = Prefs::load().rooms_3d;
+        let rooms3d = Prefs::read().rooms_3d;
         Self::with_rooms(ed, rs, backend, rooms3d)
     }
 

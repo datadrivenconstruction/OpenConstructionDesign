@@ -657,11 +657,27 @@ look.icons={}
 
     /// Read the settings file and apply the precision to the formatters.
     pub fn load() -> Self {
-        Self::load_from(crate::gfx::data_dir().map(|d| d.join("prefs.txt")))
+        Self::load_from(Self::default_path())
+    }
+
+    fn default_path() -> Option<PathBuf> {
+        crate::gfx::data_dir().map(|d| d.join("prefs.txt"))
+    }
+
+    /// The saved settings, only read: the settings in force in this process stay as they are.
+    pub fn read() -> Self {
+        Self::read_from(Self::default_path())
     }
 
     /// A damaged file falls back to `.bak` (notice queued); the damaged copy stays as `*.broken`.
     pub fn load_from(path: Option<PathBuf>) -> Self {
+        let p = Self::read_from(path);
+        p.apply();
+        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
+        p
+    }
+
+    fn read_from(path: Option<PathBuf>) -> Self {
         let s = path
             .as_ref()
             .and_then(|p| {
@@ -677,8 +693,6 @@ look.icons={}
         if first_start {
             p.nav_seen = false;
         }
-        p.apply();
-        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
         p
     }
 
