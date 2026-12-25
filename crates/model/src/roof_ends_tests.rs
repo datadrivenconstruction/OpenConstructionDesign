@@ -895,3 +895,21 @@ fn a_cut_parapet_of_an_older_file_comes_back_when_it_or_its_roof_is_edited() {
         assert_eq!(h.rows(), before, "{edit}: one undo");
     }
 }
+
+/// A wall piece that runs out from the house rises past a flat canopy beside it, and a roof drawn
+/// elsewhere does not bring it down to that canopy.
+#[test]
+fn a_piece_past_the_house_stays_above_a_canopy_when_a_far_roof_is_drawn() {
+    let mut h = house(0.38, 0.2);
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((0.0, 0.0), (0.0, -1.5), 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    let canopy = flat_spec(&h, &[(0.0, -1.5), (6.0, -1.5), (6.0, 0.0), (0.0, 0.0)], 2.5);
+    h.m.add_roof(&canopy).unwrap();
+    h.m.set_wall_axis(w, (0.0, 0.0), (0.0, -1.4)).unwrap();
+    let top = h.top(w).unwrap();
+    assert!((2.7..2.9).contains(&ddc_geom::top::height_at(&top, 1.3)), "{top:?}");
+    let before = h.rows();
+    h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
+    assert_eq!(h.rows(), before);
+}
