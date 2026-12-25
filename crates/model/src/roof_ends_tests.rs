@@ -769,10 +769,11 @@ fn a_low_wall_beside_the_house_leaves_a_trimmed_piece_alone() {
     }
 }
 
-/// The part past the roof comes down whether or not the wall is as high as the ridge.
+/// The part past the roof comes down whether or not the wall is as high as the ridge, also from the
+/// eave height: the roof is a little lower at its edge.
 #[test]
 fn a_gable_wall_lower_than_the_ridge_ends_at_the_roof_edge_too() {
-    for height in [4.5, 9.0] {
+    for height in [3.0, 4.5, 9.0] {
         let mut h = house(0.38, 0.2);
         for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 8.0)), ((10.0, 8.0), (0.0, 8.0))] {
             h.wall(a, b, height);
@@ -780,6 +781,26 @@ fn a_gable_wall_lower_than_the_ridge_ends_at_the_roof_edge_too() {
         let w = h.wall((0.0, 8.0), (0.0, -1.5), height);
         h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
         let top = h.top(w).unwrap();
-        assert!(ddc_geom::top::height_at(&top, 9.4) < 3.2, "{height} m high: {top:?}");
+        assert!((2.7..2.9).contains(&ddc_geom::top::height_at(&top, 9.4)), "{height} m high: {top:?}");
     }
+}
+
+/// An older roof that lies wholly below an upper storey does not stand in for that storey's own.
+#[test]
+fn a_piece_of_an_upper_storey_ends_at_its_own_roof() {
+    let mut h = house(0.38, 0.2);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    let mut upper = |a: P, b: P| {
+        let spec = WallSpec { a, b, level: h.level, base_offset: 6.2, height: 9.0, wall_type: h.wall_type, offset0: None };
+        h.m.add_wall(&spec).unwrap()
+    };
+    for i in 0..4 {
+        upper(SQUARE[i], SQUARE[(i + 1) % 4]);
+    }
+    let w = upper((0.0, 0.0), (0.0, -1.5));
+    let high = RoofSpec { offset: 9.2, ..h.spec(&SQUARE, &[1, 3], 35.0, 0.3) };
+    let roof = h.m.add_roof(&high).unwrap();
+    assert_eq!(h.m.wall_top_roof(w).unwrap(), Some(roof));
+    let top = h.top(w).unwrap();
+    assert!((2.7..2.9).contains(&ddc_geom::top::height_at(&top, 1.4)), "{top:?}");
 }
