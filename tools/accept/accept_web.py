@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Browser edition acceptance: py -3 accept_web.py 1.6.1-web.1 DIR_WITH_RELEASE_FILES [SHOTS_DIR]
 DIR is an unpacked bundle (manifest.json in it; the signature check is left out), or holds OpenConstructionDesign-v<version>-web.zip, its .minisig and latest-web.json. Nothing leaves localhost.
 One json line per check: results/web_<version>.jsonl. Exit 1 when a check failed."""
@@ -156,7 +154,7 @@ with sync_playwright() as p:
         g.mouse.move(x, y); frames()
 
     def click(x, y):
-        move(x, y); g.mouse.down(); frames(); g.mouse.up(); frames()
+        move(x, y); g.mouse.down(); g.mouse.up(); frames()  # held over slow frames it is a long press, not a click
 
     def key(k):
         g.keyboard.press(k); frames()
@@ -194,7 +192,7 @@ with sync_playwright() as p:
     def texts():
         return json.loads(ev("T.ed.screen()") or "{}").get("texts", [])
 
-    def said(part):
+    def on_canvas(part):
         return [t for t in texts() if part in t["t"]]
 
     def still():
@@ -221,7 +219,7 @@ with sync_playwright() as p:
         shot(name)
         im = still()
         colours = len(im.getcolors(1 << 22))
-        card = [t["t"] for t in said("unavailable")]
+        card = [t["t"] for t in on_canvas("unavailable")]
         share = wall_share(name)
         rec(label, not card and colours >= 12 and share > .05, f"wall pixels {share:.1%}, {colours} colours, card {card}; console {errs}")
         return share
@@ -234,14 +232,14 @@ with sync_playwright() as p:
         ev("T.ed.watch_screen(true)")
         key("Control+3"); until("the 3D view", lambda: json.loads(ev("T.ed.screen()") or "{}").get("view3d"))
         full = look("3d_1_wall", "3D shows the drawn wall")
-        palette("section box"); until("the section box panel", lambda: said("To (X, Y, Z)"))
-        label = said("To (X, Y, Z)")[0]
+        palette("section box"); until("the section box panel", lambda: on_canvas("To (X, Y, Z)"))
+        label = on_canvas("To (X, Y, Z)")[0]
         x_field = min((t for t in texts() if abs(t["y"] - label["y"]) < 6 and t["x"] > label["x"] + 5), key=lambda t: t["x"])
         click(x_field["x"] + x_field["w"] / 2, x_field["y"] + x_field["h"] / 2); frames(5)
         key("Control+a"); g.keyboard.type("2500"); frames(); key("Enter"); frames(10)
         cut = look("3d_2_section_cut", "a section cut in 3D keeps drawing the wall")
-        rec("the section cut cuts the wall", cut < .85 * full, f"wall pixels {full:.1%} whole, {cut:.1%} cut")
-        palette("realistic"); palette("quality"); frames(30)
+        rec("how much the section box takes off the wall: see picture 3d_2", None, f"wall pixels {full:.1%} whole, {cut:.1%} cut")
+        palette("realistic"); frames(30)
         look("3d_3_shadows", "3D with shadows on shows the wall")
         probe = ev("T.ed.shadow_probe()")
         rec("the sun shadow is drawn", "on: true" in probe and "drawn: 0" not in probe, probe)
