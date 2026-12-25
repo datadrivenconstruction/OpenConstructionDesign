@@ -803,7 +803,7 @@ fn riser_size(
         peak: p.riser.1,
         port: 0.0,
         count: p.riser.2,
-        cables: req.cabling.as_ref().map_or(0.0, |c| c.riser),
+        cables: req.cabling.as_ref().map_or(0.0, |c| c.in_riser()),
     })?;
     // never narrower than what runs into it; a flat main is wider than its riser
     Ok(if !req.flat && half(&own.0) < half(&trunk.0) { trunk } else { own })
@@ -3160,6 +3160,22 @@ mod board_tests {
         assert!(serves_more(&req, &tree(&[0]), &tree(&[1, 2])), "a net without a board counts its ends");
         req.cabling = Some(carrier::Cabling { of: of.clone(), ..carrier::Cabling::default() });
         assert!(!serves_more(&req, &tree(&[0]), &tree(&[1, 2])) && serves_more(&req, &tree(&[1, 2]), &tree(&[0])));
+    }
+
+    /// A board and its main may leave the riser at two places: between them pass the feeders of the
+    /// other storeys and every circuit of this one.
+    #[test]
+    fn a_riser_has_room_for_the_circuits_between_a_board_and_its_main() {
+        let mut req = NetReq::new("Power", SystemKind::Power, 1, RouteFrom::Riser { x: 0.0, y: 0.0 });
+        req.part = Some(LayoutPart { riser: (0.0, 20_000.0, 5), ..LayoutPart::default() });
+        let areas = vec![carrier::cable_area(4.0, 1); 17];
+        let one = carrier::cable_area(16.0, 3);
+        let c = carrier::Cabling { of: vec![None], feeder: one, riser: 4.0 * one, areas };
+        let (circuits, all) = (c.areas.iter().sum::<f64>(), c.all());
+        req.cabling = Some(c);
+        let trunk = size_for(&req, Load { cables: all, ..Load::default() }).unwrap();
+        let (w, h) = riser_size(&req, trunk).unwrap().0.shape.wh();
+        assert!(circuits + 4.0 * one <= carrier::cable_fill_limit() * w * h * 1e6 + 1e-6, "{w} x {h}");
     }
 
     /// Time that ends in a later round costs that round, not the plan that stood before it.
