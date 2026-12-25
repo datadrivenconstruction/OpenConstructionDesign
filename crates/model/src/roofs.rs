@@ -597,7 +597,7 @@ impl Model {
             let inv = Inv::default()
                 .delete("roof_vertex", "roof", id)
                 .delete("roof", "id", id);
-            let inv = crate::roof_auto::sync(db, inv, None)?;
+            let inv = crate::roof_auto::sync_roof(db, inv, id)?;
             Ok((id, id, inv))
         })
     }
@@ -621,7 +621,7 @@ impl Model {
             let inv = crate::roof_edge::follow_roof(db, inv, id, &old, s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
-            let inv = crate::roof_auto::sync(db, inv, None)?;
+            let inv = crate::roof_auto::sync_roof(db, inv, id)?;
             Ok(((), id, inv))
         })
     }
@@ -654,7 +654,7 @@ impl Model {
             geometry_of(db, id, &s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
-            let inv = crate::roof_auto::sync(db, inv, None)?;
+            let inv = crate::roof_auto::sync_roof(db, inv, id)?;
             Ok(((), id, inv))
         })
     }
