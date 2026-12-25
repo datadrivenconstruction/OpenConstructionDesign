@@ -1,4 +1,4 @@
-# Probe, never merged: render tests of the short edge form, its zoom series, and the app check.
+# Probe, never merged: the edge cost test five times, built and run as the gate does it.
 name: branch-check
 on:
   workflow_dispatch:
@@ -14,40 +14,62 @@ env:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
+    env:
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
-          fetch-depth: 20
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
         shell: bash
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: test-windows-latest-ddc-app
+          shared-key: test-windows-latest-libs
           save-if: false
-      # the box picture of this adapter, with and without the change under test
-      - run: |
-          set -e
-          mkdir -p probe
-          g=crates/render/tests/golden/edges_box_160x100.rgba
-          run() { cargo test -p ddc-render --lib --locked golden_box_on_plate_with_edges -- --nocapture 2>&1 | tee -a render.log; }
-          cp $g probe/reference.rgba
-          DDC_GOLDEN_UPDATE=1 run
-          cp $g probe/windows_change.rgba
-          git checkout -q 3eb5c1b0f -- crates/render
-          cp probe/reference.rgba $g
-          DDC_GOLDEN_UPDATE=1 run
-          cp $g probe/windows_base.rgba
+      - run: cargo check -p ddc-app --locked --tests
         shell: bash
-        timeout-minutes: 45
+        timeout-minutes: 50
+      - name: build as the gate
+        shell: bash
+        timeout-minutes: 40
+        run: python tools/ci_archive.py build libs --out ci-archive --tier fast ddc-render
+      # the gate's own shards: the cost test beside the other tests of its part
+      - name: five runs of the part with the cost test
+        shell: bash
+        timeout-minutes: 80
+        run: |
+          mkdir -p probe
+          part=
+          for k in 1 2 3 4; do
+            if python tools/ci_archive.py plan libs $k/4 --dir ci-archive --tier fast 2>&1 | grep -q ddc_render; then
+              python tools/ci_archive.py run libs $k/4 --dir ci-archive --tier fast 2>&1 | tee probe/part$k.log | grep "Cpu budget\|test result" || true
+              if grep -q "Cpu budget" probe/part$k.log; then part=$k; break; fi
+            fi
+          done
+          echo "cost test is in shard $part"
+          for i in 2 3 4 5; do
+            python tools/ci_archive.py run libs $part/4 --dir ci-archive --tier fast 2>&1 | tee probe/again$i.log | grep "Cpu budget\|test result\|panicked" || true
+          done
+          grep -h "Cpu budget\|frame_with_edges_costs\|golden_box\|short_edges\|test result\|panicked" probe/*.log || true
         env:
-          DDC_REQUIRE_GPU: "1"
+          RUST_TEST_NOCAPTURE: "1"
+      - name: five runs alone
+        if: always()
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          mkdir -p probe
+          for i in 1 2 3 4 5; do
+            cargo test -p ddc-render --lib --locked frame_with_edges_costs_a_bounded_ratio -- --nocapture 2>&1 | tee -a probe/alone.log | grep "Cpu budget\|test result\|panicked" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: probe
-          path: |
-            probe
-            render.log
+          path: probe
