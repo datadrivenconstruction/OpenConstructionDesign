@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::process::Command;
 use std::time::Instant;
 
-use ddc_model::{LayerSpec, Model, RoofKind, RoofSpec, WallSpec};
+use ddc_model::{ClashParams, ClashSide, LayerSpec, Model, RoofKind, RoofSpec, WallSpec};
 
 fn ddc(args: &[&str]) -> (String, i32) {
     let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).output().unwrap();
@@ -22,6 +22,34 @@ fn roof_warnings(m: &Model, say: &mut String) {
     *say += &format!("  PROBE roof warnings {} of {} in {ms} ms\n", roofs.len(), w.len());
     for w in roofs.iter().take(10) {
         *say += &format!("  PROBE   {} {}: {}\n", w.table, w.id, w.message);
+    }
+}
+
+/// What the automatic clash check finds today and with floors, roofs and beams added.
+fn clashes(m: &Model, say: &mut String) {
+    let wide = ClashParams {
+        a: ClashSide::cats(&["wall", "column", "beam", "slab", "roof"]),
+        b: ClashSide::cats(&["wall", "column", "beam", "slab", "roof"]),
+        ..ClashParams::default()
+    };
+    for (name, params) in [("today", ClashParams::structure()), ("wide", wide)] {
+        let t = Instant::now();
+        let hits = match m.clash_find(&params) {
+            Ok(h) => h,
+            Err(e) => {
+                *say += &format!("  PROBE clash {name} failed: {e:?}\n");
+                continue;
+            }
+        };
+        let mut pairs: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for h in &hits {
+            let one = format!("{}#{}/{}#{} {:.3}", h.a.0, h.a.1, h.b.0, h.b.1, h.volume);
+            pairs.entry(format!("{}-{}", h.a.0, h.b.0)).or_default().push(one);
+        }
+        *say += &format!("  PROBE clash {name} {} in {} ms\n", hits.len(), t.elapsed().as_millis());
+        for (pair, list) in pairs {
+            *say += &format!("  PROBE   {pair} x{}: {}\n", list.len(), list[..list.len().min(3)].join("; "));
+        }
     }
 }
 
@@ -69,6 +97,7 @@ fn probe() {
         }
         let m = Model::open(file).unwrap();
         roof_warnings(&m, &mut say);
+        clashes(&m, &mut say);
         let t = Instant::now();
         let (out, _) = ddc(&["check", file, "--json", "--quiet"]);
         let Ok(v) = serde_json::from_str::<serde_json::Value>(&out) else {
@@ -120,5 +149,6 @@ fn probe() {
     }
     say += "PROBE 100 houses\n";
     roof_warnings(&m, &mut say);
+    clashes(&m, &mut say);
     panic!("{say}");
 }
