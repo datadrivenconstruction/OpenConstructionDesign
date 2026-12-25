@@ -450,7 +450,7 @@ fn a_slab_schedule_covers_the_building_unless_levels_are_named() {
     // named levels say how many there are elsewhere; under a filter the number is of its matches
     for (id, args, name) in [
         ("qto_scope_x1", json!({"cat": "slab", "levels": ["L1"]}), "in_model"),
-        ("qto_scope_x2", json!({"cat": "slab", "levels": ["L1"], "filter": "area>10"}), "matching_in_model"),
+        ("qto_scope_x2", json!({"cat": "slab", "levels": ["L1"], "filter": "thickness>0"}), "matching_in_model"),
         ("qto_scope_x3", json!({"cat": "slab", "levels": ["L1"], "sort": {"col": "area"}}), "in_model"),
         ("qto_scope_x4", json!({"cat": "slab", "levels": ["L1"], "filters": {"area": ">10"}}), "matching_in_model"),
     ] {
