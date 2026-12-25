@@ -1,11 +1,11 @@
 name: branch-check
-run-name: IFC import peak by phase (probe)
-# probe, never merged: the peak memory test of each sha, with its figures printed
+run-name: scale budget peak memory by phase (probe)
+# probe, never merged: the 250k scale budget on Windows per commit, peak memory after each phase
 on:
   workflow_dispatch:
     inputs:
       shas:
-        description: shas to measure, space separated
+        description: JSON list of commits
         required: true
 permissions:
   contents: read
@@ -14,67 +14,35 @@ env:
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
-  peak:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+  scale:
+    name: peak ${{ matrix.sha }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: ${{ fromJSON(inputs.shas) }}
+    runs-on: windows-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      - name: toolchain and system libraries
+          ref: ${{ matrix.sha }}
+      - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: test-ubuntu-latest-ddc-app
+          shared-key: perf-windows-latest
           save-if: false
-      - uses: mozilla-actions/sccache-action@v0.0.9
       - name: measure
-        env:
-          SHAS: ${{ inputs.shas }}
-          SCCACHE_GHA_ENABLED: "true"
-          RUSTC_WRAPPER: sccache
         run: |
-          f=crates/app/tests/app_e2e_b/headless_import_disk.rs
-          imp=crates/io/src/ifc/import.rs
-          for v in $SHAS; do
-            s=${v%%:*}; kind=${v#"$s"}
-            git checkout -q -f "$s"
-            sed -i 's/^    let bound = 2 \* size + FIXED_OVERHEAD;$/    println!("PEAK {peak} size {size} phases {}", r["phases"]);\n&/' "$f"
-            if [ "$kind" = :check ]; then
-              git checkout -q -f "$s"
-              rc=0
-              cargo test --locked -p ddc-io > io.log 2>&1 || rc=1
-              cargo test --locked -p ddc-app --test app_e2e_b headless_import_disk:: -- --nocapture > app.log 2>&1 || rc=1
-              { echo "$v exit $rc"; grep -hE "test result:|FAILED|panicked|^error|decode_caches|every_path_import|headless_import_disk::" io.log app.log | grep -v "ok. 0 passed"; } | tee -a "$GITHUB_STEP_SUMMARY"
-              [ $rc = 0 ] || exit 1
-              continue
-            fi
-            if [ "$kind" = :h01 ]; then
-              git checkout -q -f "$s"
-              rc=0
-              t=crates/app/tests/app_ai_b/e2e_ai_h01_tower.rs
-              # what is left once the test function has dropped everything, and after the allocator gave back its free pages
-              sed -i '/^fn h01_tower_through/,/^}/ s/^}$/    mem_note("H01", "returned");\n    unsafe extern "C" {\n        fn malloc_trim(pad: usize) -> std::ffi::c_int;\n    }\n    unsafe { malloc_trim(0) };\n    mem_note("H01", "trimmed");\n}/' "$t"
-              git diff --numstat
-              cargo test --locked -p ddc-app --test app_ai_b e2e_ai_h01_tower::h01_tower_through -- --nocapture 2>&1 | tee h01.log || rc=1
-              { echo "$v exit $rc"; grep -hE "mem |test result:|panicked|^error" h01.log | grep -v "mem sample"; } | tee -a "$GITHUB_STEP_SUMMARY"
-              [ $rc = 0 ] || exit 1
-              continue
-            fi
-            case "$kind" in
-              :smallcache) sed -i 's/^        tolerant: true,$/        tolerant: true, pages: 8, leaves: 2 << 20,/' crates/io/src/ifc/big.rs ;;
-              :oldpath) sed -i '/^pub fn import_ifc_file_with/,/^}/ s/if cfg!(target_arch = "wasm32") {/if true {/' "$imp" ;;
-              :nomarks) sed -i 's/mark: Some(Mark::of(f, [a-z]*)),/mark: None,/' "$imp" ;;
-              :nophase) sed -i '/^pub(super) fn row(/,/{$/ s/{$/{\n    if phases.len() < usize::MAX { return Ok(false); }/' crates/io/src/ifc/import/phasing.rs
-                        sed -i 's/if phases.is_empty() {/if phases.len() < usize::MAX {/' crates/io/src/ifc/import/phasing.rs ;;
-              :noguard) sed -i 's/let Some((free, total)) = probe() else { return guard };/let Some((free, total)) = None::<(u64, u64)> else { return guard };/' crates/io/src/mem_guard.rs ;;
-            esac
-            echo "$v patched: $(git diff --numstat -- crates/io | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
-            for n in 1 2; do
-              cargo test -q --locked -p ddc-app --test app_e2e_b headless_import_disk::big_ifc_import_peak -- --nocapture 2>&1 | grep -E "PEAK|^error|test result|panicked" | sed "s/^/$v run$n: /" | tee -a "$GITHUB_STEP_SUMMARY" || true
-            done
-          done
+          export PYTHONIOENCODING=utf-8
+          sed -i 's/eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());/eprintln!("SCALE-PHASE {name} at {:.1} s peak {:?}", t0.elapsed().as_secs_f64(), crate::headless_file::peak_memory());/' crates/app/src/elem/scale_budget.rs
+          git diff --numstat
+          python tools/perf_budget.py --render --sizes 250000 || true
