@@ -428,17 +428,17 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
         }
         let node = point(ends[k].0, ends[k].1);
         end_grid.query(&end_boxes[k], &mut cand);
-        let group: Vec<usize> = cand
-            .iter()
-            .copied()
-            .filter(|&m| {
-                m >= k
-                    && !used[m]
-                    && !free(m)
-                    && !stacked(&strips[ends[k].0], &strips[ends[m].0], tol)
-                    && (point(ends[m].0, ends[m].1) - node).len() <= tol.length
-            })
-            .collect();
+        let mut group: Vec<usize> = vec![];
+        for &m in &cand {
+            if m >= k
+                && !used[m]
+                && !free(m)
+                && (point(ends[m].0, ends[m].1) - node).len() <= tol.length
+                && !group.iter().any(|&g| stacked(&strips[ends[g].0], &strips[ends[m].0], tol))
+            {
+                group.push(m);
+            }
+        }
         group.iter().for_each(|&m| used[m] = true);
         groups.push(group);
     }

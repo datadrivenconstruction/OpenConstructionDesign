@@ -288,6 +288,24 @@ mod tests {
         same_as_arcs(&strips, &t);
     }
 
+    /// A tall wall beside a lower one with a parapet on it: the two that stand one above the other
+    /// are no pair, in whatever order the walls were drawn.
+    #[test]
+    fn a_tall_wall_meets_a_wall_and_the_parapet_on_it() {
+        let tol = Tol::default();
+        let tall = Strip { height: 3.6, ..wall(v2(0., 0.), v2(0., 4.), 0.2) };
+        let low = wall(v2(0., 0.), v2(5., 0.), 0.2);
+        let parapet = Strip { base: 3.0, height: 0.6, ..low.clone() };
+        for strips in [
+            [tall.clone(), low.clone(), parapet.clone()],
+            [low.clone(), tall.clone(), parapet.clone()],
+            [parapet, low, tall],
+        ] {
+            let t = join_tolerant(&strips, &[], tol).unwrap();
+            assert!(t.left_out.is_empty(), "{:?}", t.left_out);
+        }
+    }
+
     /// One broken wall (no length) does not take the joints of the level with it.
     #[test]
     fn a_wall_without_length_is_left_out_alone() {
