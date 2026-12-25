@@ -134,7 +134,7 @@ fn drop_run(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result
     if !notes.is_empty() {
         let why = format!("{REPLACED} or removed; its edits made by hand go with it: {}", notes.join(", "));
         let skip = Skip { cat: r.table.clone(), id: r.id, why };
-        cx.skips.insert(0, skip);
+        drop(skip);
     }
     Ok(())
 }
