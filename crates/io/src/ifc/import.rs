@@ -5057,7 +5057,8 @@ pub fn import_ifc_file_with(
         pl.file = IfcFile::from_bytes(path, &b, stat);
         return import_plan(model, pl, policy);
     }
-    super::big::import_path_with(model, path, policy, &crate::job::Progress::new())
+    // the bulk page cache (up to 256 MiB) is for the app's background import of large files
+    super::big::import_path_with(model, path, policy, &crate::job::Progress::new(), false)
 }
 
 /// `.ifc` or `.ifczip` (first `.ifc` entry of the archive) into the model, one undo step.

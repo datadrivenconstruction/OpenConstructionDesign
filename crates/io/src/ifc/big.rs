@@ -166,7 +166,7 @@ pub fn commit_plan_with(
     pl: &Plan,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
-    commit_policy_ctl(model, pl, policy, None)
+    commit_policy_ctl(model, pl, policy, None, true)
 }
 
 /// [`commit_plan`] counting written elements (N of the plan's) with their category on `ctl`;
@@ -181,7 +181,7 @@ pub fn commit_plan_ctl(
         return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
     // a stop that comes after the commit must not report an unchanged project
-    commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl))
+    commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl), true)
         .map_err(|e| why(ctl, e))
 }
 
@@ -190,8 +190,9 @@ fn commit_policy_ctl(
     pl: &Plan,
     policy: ddc_model::source::Policy,
     ctl: Option<&Arc<Progress>>,
+    bulk: bool,
 ) -> Result<ImportReport, ImportError> {
-    super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl))
+    super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl, bulk))
 }
 
 fn commit_batch(
@@ -199,13 +200,19 @@ fn commit_batch(
     pl: &Plan,
     policy: ddc_model::source::Policy,
     ctl: Option<&Arc<Progress>>,
+    bulk: bool,
 ) -> Result<ImportReport, ImportError> {
     let run = |model: &mut Model| {
-        model.batch_walls_edit_bulk("wall_import_ifc", |db, snaps| {
+        let write = |db: &rusqlite::Connection, snaps: &mut ddc_model::Snapshots| {
             let sync = super::import::commit_with_ctl(db, snaps, pl, policy, ctl.map(|c| &**c))?;
             super::import::apply_project_info(db, snaps, pl)?;
             Ok(sync)
-        })
+        };
+        if bulk {
+            model.batch_walls_edit_bulk("wall_import_ifc", write)
+        } else {
+            model.batch_walls_edit("wall_import_ifc", write)
+        }
     };
     // after the last element the model derives its tables (component bodies and more): that
     // stretch counts what it has built, and a cancel stops it
@@ -241,7 +248,7 @@ pub fn import_ifc_path_ctl(
     path: &Path,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    import_path_with(model, path, ddc_model::source::Policy::default(), ctl)
+    import_path_with(model, path, ddc_model::source::Policy::default(), ctl, true)
 }
 
 pub(super) fn import_path_with(
@@ -249,6 +256,7 @@ pub(super) fn import_path_with(
     path: &Path,
     policy: ddc_model::source::Policy,
     ctl: &Arc<Progress>,
+    bulk: bool,
 ) -> Result<ImportReport, ImportError> {
     let lang = super::import::report_lang(model);
     let pl = crate::words::saying_in(&lang, || plan_file(path, ctl))?;
@@ -257,7 +265,7 @@ pub(super) fn import_path_with(
     if ctl.is_cancelled() {
         return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    let rep = commit_policy_ctl(model, &pl, policy, Some(ctl)).map_err(|e| why(ctl, e))?;
+    let rep = commit_policy_ctl(model, &pl, policy, Some(ctl), bulk).map_err(|e| why(ctl, e))?;
     ctl.finish();
     Ok(rep)
 }
