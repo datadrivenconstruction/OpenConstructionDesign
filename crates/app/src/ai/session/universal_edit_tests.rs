@@ -1016,3 +1016,18 @@ fn a_field_that_is_not_there_is_called_missing_and_a_computed_one_unchangeable()
     let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"volume": "3"}}));
     assert!(o.is_error && !o.text.contains("has no field or parameter"), "{}", o.text);
 }
+
+#[test]
+fn computed_values_are_not_offered_as_new_parameters_and_a_window_keeps_its_kind() {
+    let fx = crate::geom_props::tests::fixture();
+    let (ed, ids) = (fx.ed, fx.ids);
+    let mut r = PureRun::of_editor(&ed, "uni_computed_field");
+    let target = json!({"refs": [format!("wall:{}", ids["wall"])]});
+    for (name, value) in [("is_external", "true"), ("orientation", "north")] {
+        let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {name: value}}));
+        assert!(o.is_error && !o.text.contains("add_param {"), "{name}: {}", o.text);
+    }
+    let window = format!("opening:{}", ids["opening"]);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": window, "name": "Glazing code", "value": "A1"}));
+    assert!(o.is_error && o.text.contains(r#""cats":["window"]"#), "{}", o.text);
+}

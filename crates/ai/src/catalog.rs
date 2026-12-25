@@ -3827,6 +3827,8 @@ pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
         };
         // the argument at fault: what it takes, so the next call need not guess
         let at = e.strip_prefix("args.").map(|r| r.split(['.', ':', '[']).next().unwrap_or(r).to_string());
+        // a refused choice already lists the choices
+        let at = at.filter(|_| !e.contains("expected one of "));
         let takes = at.and_then(|n| input.field(&n).map(|f| format!("; {n} takes {}", f.expects())));
         format!("{e}{}; call shape: {}", takes.unwrap_or_default(), input.sample(""))
     })
@@ -4891,6 +4893,10 @@ mod tests {
             S::Any => None,
             S::Num | S::Geo | S::Int { .. } | S::Bool => Some(json!("x")),
             S::Opt(inner) | S::Desc(_, inner) => wrong(inner),
+            // one of several shapes: a value that none of them takes
+            S::OneOf(options) => {
+                [json!(true), json!("x"), json!(1.5)].into_iter().find(|v| options.iter().all(|o| o.validate(v).is_err()))
+            }
             _ => Some(json!(true)),
         }
     }
@@ -4907,7 +4913,8 @@ mod tests {
             let told = |args: &J, name: &str| {
                 let e = validate(s, args).expect_err(&format!("{} {name} {args}", s.name));
                 assert!(e.starts_with(&format!("args.{name}")), "{}: {e}", s.name);
-                assert!(e.contains(&format!("; {name} takes ")), "{}: {e}", s.name);
+                let takes = e.contains(&format!("; {name} takes ")) || e.contains("expected one of ");
+                assert!(takes, "{}: {e}", s.name);
                 assert!(e.contains("call shape: {"), "{}: {e}", s.name);
             };
             for (name, field) in fields {

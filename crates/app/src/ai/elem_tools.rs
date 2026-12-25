@@ -232,9 +232,13 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             let route = crate::elem::api::route_why(f.table, &name).map(|w| format!(" ({w})")).unwrap_or_default();
             let n = fmt::text(&name);
             // where no other tool holds this meaning, the parameter can be made
-            let make = if route.is_empty() {
-                let ptype = if value.trim().parse::<f64>().is_ok() { "number" } else { "text" };
-                let add = serde_json::json!({"title": format!("Add {n}"), "name": n, "ptype": ptype, "cats": [f.table]});
+            let computed = super::rows::ROW_ONLY.contains(&ddc_ai::names::key(&name).as_str());
+            let make = if route.is_empty() && !computed {
+                let ptype = super::plan::param_kind(&value, c.ed.tool.units).0;
+                // a door's or window's parameters are bound to its kind, not to "opening"
+                let opening = (f.table == "opening").then(|| c.ed.model.opening_kind(id).ok()).flatten();
+                let cat = opening.unwrap_or_else(|| f.table.to_string());
+                let add = serde_json::json!({"title": format!("Add {n}"), "name": n, "ptype": ptype, "cats": [cat]});
                 format!(" (expected: {ptype}); to make it: add_param {add}")
             } else {
                 String::new()

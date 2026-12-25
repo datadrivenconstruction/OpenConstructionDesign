@@ -717,6 +717,13 @@ fn place(ed: &Editor, out: &mut [Row]) {
 /// Property of an imported element: its IFC GlobalId in the file it came from.
 pub const GLOBAL_ID: &str = "globalid";
 
+/// Values the program computes and only adds to the rows: filters read them, nothing sets them.
+/// A name here is there, so a refusal never offers to make a parameter of it.
+pub(crate) const ROW_ONLY: [&str; 11] = [
+    FAMILY_CATEGORY, IS_EXTERNAL, INTERIOR, FACADE, ORIENTATION, ROOM, GLOBAL_ID, "phase", "phase_demolished",
+    "phase_status", "side",
+];
+
 /// `phase`, `phase_demolished` and `phase_status` of every element that has phases.
 fn phase_props(m: &Model, out: &mut [Row]) {
     let Ok(ix) = m.phase_index() else { return };
