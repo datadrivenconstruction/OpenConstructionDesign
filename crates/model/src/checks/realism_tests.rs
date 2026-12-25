@@ -293,14 +293,15 @@ fn stair_riser_and_tread_limits() {
 fn a_floor_or_wall_nothing_carries_is_floating() {
     let cube = |z0: f64, z1: f64| [0.0, 0.0, z0, 1.0, 1.0, z1];
     let judged = |built: Vec<(&str, i64, f64, f64)>, ground: f64| {
-        analyze(&one(|i| {
+        one(|i| {
             i.ground_z = Some(ground);
             i.built = built.iter().map(|b| (key(b.0, b.1), cube(b.2, b.3))).collect();
-        }))
+        })
     };
     let raised = judged(vec![("wall", 1, 0.0, 3.0), ("slab", 2, 5.0, 5.2)], 0.0);
-    assert_eq!(count(&raised, K_FLOAT), 1, "{raised:?}");
-    assert_eq!(raised[0].keys, vec![key("slab", 2)]);
+    let found = analyze(&raised);
+    assert_eq!(count(&raised, K_FLOAT), 1, "{found:?}");
+    assert_eq!(found[0].keys, vec![key("slab", 2)]);
     assert_eq!(count(&judged(vec![("wall", 1, 0.0, 3.0), ("slab", 2, 3.0, 3.2)], 0.0), K_FLOAT), 0);
     assert_eq!(count(&judged(vec![("wall", 1, 0.0, 3.0)], -3.0), K_FLOAT), 0, "a basement level below");
 }

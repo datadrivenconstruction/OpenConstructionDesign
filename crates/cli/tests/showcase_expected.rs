@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The showcase scripts pass `ddc check`, apart from the findings listed here by name.
+
+use std::collections::BTreeSet;
+use std::process::Command;
+
+use ddc_model::Model;
+use serde_json::Value;
+
+const BENT: &str = "ai.realism.bent_straight";
+const FLOATING: &str = "ai.realism.floating";
+
+/// Allowed findings of one view: finding kind and element name; `None` allows any name.
+type Allowed = &'static [(&'static str, Option<&'static str>)];
+
+/// Script under examples/showcase, its parameter, and what may be left.
+const VIEWS: &[(&str, &str, Allowed)] = &[
+    ("gearbox/gearbox", "", &[(BENT, Some("Cover 3B revolve"))]),
+    ("plant/plant_room", "scene=0", &[]),
+    (
+        "plant/plant_room",
+        "scene=1",
+        &[
+            (BENT, Some("suction nozzle polygon")),
+            (BENT, Some("volute casing polygon")),
+            (BENT, Some("fan cowl polygon")),
+        ],
+    ),
+    ("steel/steel_hall", "scene=1", &[]),
+    ("steel/steel_hall", "scene=3", &[]),
+    ("timber/timber_hall", "scene=hall", &[]),
+    ("timber/timber_hall", "scene=node", &[]),
+    ("timber/timber_hall", "scene=exploded", &[(FLOATING, None)]),
+    ("tower/tower", "view=tower", &[]),
+    ("tower/tower", "view=joint", &[]),
+];
+
+/// What is wrong with the findings of one view: an element not listed, or a listed one that is gone.
+fn judge(allowed: Allowed, found: &[(String, String, Vec<String>)]) -> Vec<String> {
+    let mut wrong = Vec::new();
+    let mut used = BTreeSet::new();
+    for (severity, kind, names) in found {
+        if severity == "info" {
+            continue;
+        }
+        let unnamed = [String::new()];
+        let names = if names.is_empty() { &unnamed[..] } else { names };
+        for name in names {
+            let hit = allowed.iter().position(|a| a.0 == kind && a.1.is_none_or(|n| n == name));
+            match hit {
+                Some(i) => _ = used.insert(i),
+                None => wrong.push(format!("{kind}: {name}")),
+            }
+        }
+    }
+    for (i, a) in allowed.iter().enumerate() {
+        if !used.contains(&i) {
+            wrong.push(format!("listed but no longer found: {}: {}", a.0, a.1.unwrap_or("any")));
+        }
+    }
+    wrong
+}
+
+#[test]
+fn a_name_outside_the_list_or_a_stale_entry_fails() {
+    let found = |kind: &str, name: &str| ("error".to_string(), kind.to_string(), vec![name.to_string()]);
+    let list: Allowed = &[(BENT, Some("Cover 3B revolve"))];
+    assert!(judge(list, &[found(BENT, "Cover 3B revolve")]).is_empty());
+    assert_eq!(judge(list, &[found(BENT, "Cover 3B revolve"), found(BENT, "Cover 2B revolve")]).len(), 1);
+    assert_eq!(judge(list, &[found(BENT, "Cover 3B revolve"), found(FLOATING, "Cover 3B revolve")]).len(), 1);
+    assert_eq!(judge(list, &[]).len(), 1, "a listed name that is gone is reported");
+}
+
+fn ddc(args: &[&str]) -> (String, i32) {
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).output().unwrap();
+    let text = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+    (text.into_owned(), o.status.code().unwrap_or(-1))
+}
+
+fn name_of(m: &Model, element: &Value) -> String {
+    let raw = element.as_str().map_or_else(|| element.to_string(), str::to_string);
+    let parts = raw.trim_matches(['(', ')', '[', ']']).split_once(',');
+    let name = parts.and_then(|(table, id)| {
+        let (table, id) = (table.trim().trim_matches('"'), id.trim());
+        let sql = format!("SELECT name FROM \"{table}\" WHERE id={id}");
+        m.sql().query_row(&sql, [], |r| r.get::<_, String>(0)).ok()
+    });
+    name.unwrap_or(raw)
+}
+
+#[test]
+fn showcase_scripts_leave_only_the_listed_findings() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/showcase");
+    let dir = std::env::temp_dir().join(format!("ddc-showcase-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut wrong = Vec::new();
+    for (i, (script, param, allowed)) in VIEWS.iter().enumerate() {
+        let path = format!("{root}/{script}.lua");
+        if !std::path::Path::new(&path).exists() {
+            eprintln!("not in this tree, not checked: {script}.lua");
+            continue;
+        }
+        let file = dir.join(format!("v{i}.ddc"));
+        let file = file.to_str().unwrap();
+        let mut args = vec!["run", "--new", &path, "--out", file, "--quiet"];
+        if !param.is_empty() {
+            args.extend(["--param", param]);
+        }
+        let (out, code) = ddc(&args);
+        assert_eq!(code, 0, "{script} {param}: {out}");
+        let (out, _) = ddc(&["check", file, "--json", "--quiet"]);
+        let v: Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("{script} {param}: {e}: {out}"));
+        let m = Model::open(file).unwrap();
+        let text = |f: &Value, k: &str| f[k].as_str().unwrap_or_default().to_string();
+        let found: Vec<_> = v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                let names = f["elements"].as_array().into_iter().flatten().map(|e| name_of(&m, e)).collect();
+                (text(f, "severity"), text(f, "message"), names)
+            })
+            .collect();
+        for w in judge(allowed, &found).into_iter().take(20) {
+            wrong.push(format!("{script} {param}: {w}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

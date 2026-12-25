@@ -134,7 +134,7 @@ fn probe() {
     for brief in ["apartment_block", "apartment_block_structure", "apartment_block_services"] {
         let file = dir.join(format!("{brief}.ddc"));
         let file = file.to_str().unwrap();
-        let (out, code) = ddc(&["gen", &format!("{root}{brief}.json"), "--out", file, "--quiet"]);
+        let (out, code) = ddc(&["gen", "--brief", &format!("{root}{brief}.json"), "--out", file, "--quiet"]);
         say += &format!("PROBE gen {brief} {code}\n");
         if code != 0 {
             say += &format!("  PROBE {}\n", out.chars().take(400).collect::<String>());
