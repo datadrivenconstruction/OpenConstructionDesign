@@ -992,9 +992,7 @@ fn volume_of(db: &Connection, kind: &str, id: i64) -> Result<f64, Error> {
             "' AND ref=?1"
         ),
         "beam" => "SELECT COALESCE(SUM(volume),0) FROM member_qty WHERE kind='beam' AND ref=?1",
-        "stair" => {
-            "SELECT COALESCE(SUM(volume+landing_volume+stringer_volume),0) FROM stair_qty WHERE stair=?1"
-        }
+        "stair" => "SELECT COALESCE(SUM(volume),0) FROM stair_qty WHERE stair=?1",
         "railing" => "SELECT COALESCE(SUM(volume),0) FROM railing_qty WHERE railing=?1",
         "comp" => "SELECT COALESCE(SUM(volume),0) FROM comp_qty WHERE comp=?1",
         "ramp" => return crate::ramps::volume(db, id),
