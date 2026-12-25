@@ -1114,12 +1114,18 @@ local function fittings()
         local a = x - side * o
         emit("tray rail", extrude(profile.rect(0.012, 0.07), V(a - side * 0.006, 0, z), V(a - side * 0.006, length, z)), GALV)
       end
-      parts("tray rung", pattern_linear(extrude(profile.rect(0.03, 0.012), V(x - side * 0.038, 0.2, z - 0.02),
-        V(x - side * 0.314, 0.2, z - 0.02)), math.floor(length / 0.4), V(0, 0.4, 0)), GALV)
+      parts("tray rung", pattern_linear(extrude(profile.rect(0.03, 0.012), V(x - side * 0.032, 0.2, z - 0.02),
+        V(x - side * 0.320, 0.2, z - 0.02)), math.floor(length / 0.4), V(0, 0.4, 0)), GALV)
       for i = 0, 3 do
         local a = x - side * (0.08 + i * 0.055)
         emit("cable", extrude(profile.circle(0.018), V(a, 0.1, z + 0.004), V(a, length - 0.1, z + 0.004)), GASKET)
       end
+      repeated("tray bracket " .. (side < 0 and "left" or "right"), bays + 1, V(0, bay, 0), function() -- under both rails, on every column flange
+        local function q(sy, sz) return V(x - side * 0.005, sy, z + sz) end
+        plate_("tray bracket plate", {q(-0.085, -0.155), q(0.085, -0.155), q(0.085, -0.035), q(-0.085, -0.035)}, X, 0.010, GALV)
+        emit("tray bracket arm", extrude(profile.rect(0.04, 0.05), V(x - side * 0.010, 0, z - 0.06), V(x - side * 0.345, 0, z - 0.06)), GALV)
+        for _, sy in ipairs{-0.055, 0.055} do bolt(V(x + side * 0.023, sy, z - 0.105), X * -side, 0.033, 0.012, 0) end
+      end)
     end
   end)
 end
