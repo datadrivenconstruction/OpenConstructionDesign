@@ -63,17 +63,16 @@ jobs:
           '''.replace("TREE", tree).replace("IDFIELD", "id_edges: on, " if ident else "")
           io.open(p, "w", encoding="utf-8", newline="\n").write(s[:-1] + t)
           PY
-          export CARGO_TARGET_DIR="$PWD/../t"
-          for spec in "v2.1.0 0" "v2.1.1 1" "origin/fix/edge-cost-212e 1"; do
+          for spec in "v2.1.1 1" "origin/fix/edge-cost-212e 1"; do
             set -- $spec
             name=$(basename $1)
             git worktree add -q --detach ../$name $1
             (cd ../$name && python ../inject.py $name $2)
           done
           for round in 1 2; do
-            for name in v2.1.0 v2.1.1 edge-cost-212e; do
+            for name in v2.1.1 edge-cost-212e; do
               echo "ROUND $round $name $(git -C ../$name rev-parse --short HEAD)"
-              (cd ../$name && timeout 2400 cargo test --locked -p ddc-render --lib -- probe_sizes --nocapture 2>&1 | grep -E "^PROBE|PROBE |^error|panicked|test result") || echo "FAILED $name"
+              (cd ../$name && CARGO_TARGET_DIR="$PWD/../t-$name" timeout 2400 cargo test --locked -p ddc-render --lib -- probe_sizes --nocapture 2>&1 | grep -E "^PROBE|PROBE |^error|panicked|test result") || echo "FAILED $name"
             done
           done 2>&1 | tee probe.log
       - uses: actions/upload-artifact@v4
