@@ -15,7 +15,7 @@ pub mod patch;
 mod reader;
 mod schema_entities;
 #[cfg(test)]
-mod schema_exp_test;
+pub(crate) mod schema_exp_test;
 mod schema_graph;
 mod ids_schema;
 mod schema_names_2x3;
