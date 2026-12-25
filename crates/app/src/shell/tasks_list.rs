@@ -290,7 +290,7 @@ mod tests {
     use std::sync::atomic::Ordering;
     use std::time::Duration;
 
-    const DELIVERY: usize = SOURCES.len() + 1;
+    const DELIVERY: usize = SOURCES.len() + 5;
 
     /// A delivery that no frame steps: nothing is written.
     fn delivery(shown: bool) {
