@@ -278,7 +278,18 @@ pub(crate) fn shaft_hits(g: &Roof, pieces: &[Vec<ddc_geom::V2>], t: f64, z0: f64
 
 /// A roof with cutouts: sketch openings and shafts that reach it in height.
 pub(crate) fn cut_geometry(db: &Connection, id: i64, s: &RoofSpec) -> Result<Roof, Error> {
-    let g = open_geometry(db, id, s)?;
+    with_shafts(db, open_geometry(db, id, s)?, s)
+}
+
+/// [`cut_geometry`] with the plain openings closed, dormers and shafts stay cut; `None` without plain openings.
+pub(crate) fn closed_geometry(db: &Connection, id: i64, s: &RoofSpec) -> Result<Option<Roof>, Error> {
+    if crate::cuts::openings_of(db, "roof", id)?.iter().all(|o| o.dormer) {
+        return Ok(None);
+    }
+    with_shafts(db, sketch_cuts(db, id, s, true)?, s).map(Some)
+}
+
+fn with_shafts(db: &Connection, g: Roof, s: &RoofSpec) -> Result<Roof, Error> {
     let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
     let mut out = g.clone();
     for (_, pieces, z0, z1) in crate::shafts::shaft_pieces(db)? {
@@ -293,8 +304,12 @@ pub(crate) fn cut_geometry(db: &Connection, id: i64, s: &RoofSpec) -> Result<Roo
 
 /// A roof with sketch openings (no shafts): an opening cuts slopes and landings, a dormer cuts slopes.
 pub(crate) fn open_geometry(db: &Connection, id: i64, s: &RoofSpec) -> Result<Roof, Error> {
+    sketch_cuts(db, id, s, false)
+}
+
+fn sketch_cuts(db: &Connection, id: i64, s: &RoofSpec, only_dormers: bool) -> Result<Roof, Error> {
     let mut g = crate::roof_edge::cut(db, id, s)?;
-    for o in crate::cuts::openings_of(db, "roof", id)? {
+    for o in crate::cuts::openings_of(db, "roof", id)?.into_iter().filter(|o| o.dormer || !only_dormers) {
         let ring: Vec<ddc_geom::V2> = o.ring.iter().map(|p| v2(p.0, p.1)).collect();
         for p in ddc_geom::poly::convex_pieces(&ring) {
             g = cut_roof(&g, &p, o.dormer);
