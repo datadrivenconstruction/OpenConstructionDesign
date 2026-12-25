@@ -531,6 +531,8 @@ const LOW_PLAN: f32 = 480.0;
 const TIGHT_CARD: f32 = 256.0;
 /// What that card always keeps, its one row and the links: a message over the popup may be tall.
 const ROW_CARD: f32 = 82.0;
+/// The narrowest plan that takes the popup of a newer version, then cut to its title.
+const POPUP_MIN_W: f32 = 232.0;
 
 impl EditorApp {
     pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
@@ -1521,8 +1523,11 @@ impl EditorApp {
         let base = d.row + self.chrome.tasks.window_h;
         // the popup of a newer version stands beside an open panel, never over its buttons
         let mut screen = ctx.screen_rect();
-        if s.toasts.live.iter().any(crate::update::is_popup) {
+        let mut room = screen;
+        s.toasts.one_line = false && s.toasts.live.iter().any(crate::update::is_popup);
+        if s.toasts.one_line {
             screen.max.x = screen.max.x.max(edge);
+            room = egui::Rect::from_min_max(area.min, screen.max);
         }
         let bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
@@ -1534,7 +1539,7 @@ impl EditorApp {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
         } else {
-            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, screen, &crate::ai::ui::card::toast_keep())
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, room, &crate::ai::ui::card::toast_keep())
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {
@@ -1578,10 +1583,9 @@ impl EditorApp {
 
     /// The right edge of the popup's room: that of the plan beside an open panel, else the window's.
     pub(crate) fn popup_edge(&self, ctx: &egui::Context) -> f32 {
-        use ddc_ui::theme::{layout::TOAST_W, space::MD};
         let right = ctx.screen_rect().right();
         let plan = self.chrome.fold.canvas.filter(|_| !self.chrome.start.open);
-        plan.filter(|p| right - p.right() > 1.5 * fold::RAIL_W && p.width() > TOAST_W + 3.0 * MD).map_or(right, |p| p.right())
+        plan.filter(|p| right - p.right() > 1.5 * fold::RAIL_W && p.width() > POPUP_MIN_W).map_or(right, |p| p.right())
     }
 
     /// Where the popup of a newer version stands, while it does.

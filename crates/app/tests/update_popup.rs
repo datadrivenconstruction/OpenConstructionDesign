@@ -664,6 +664,48 @@ fn update_popup_clears_the_assistant_and_an_open_panel() {
     assert!(at.x <= room.right() && at.y <= room.bottom(), "{at:?}");
 }
 
+/// At 1366 x 768 with the panel open the popup covers nothing of the assistant, wherever that
+/// stands; in the middle of the plan only the title fits, and it still opens and closes.
+#[test]
+fn update_popup_is_one_line_where_the_assistant_leaves_no_room() {
+    use ddc_app::ai::ui::{card, demo};
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for (place, line) in [("at12", false), ("at354", true), ("pinned", false), ("collapsed", false)] {
+            let mut w = Win::start_as(false, lang, 1.0);
+            w.size = egui::vec2(1366.0, 768.0);
+            house(&mut w.a);
+            demo::seed(&mut w.a, &format!("{place}:empty")).expect("a conversation");
+            w.frames(12);
+            let at = format!("{lang:?}, {place}");
+            assert!(w.shown(), "{at}: no popup");
+            let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+            let plan = w.a.chrome.fold.canvas.expect("a plan");
+            let right = if w.size.x - plan.right() < 60.0 { w.size.x } else { plan.right() };
+            assert!(popup.left() >= plan.left() && popup.right() <= right, "{at}: popup {popup:?} beyond the plan {plan:?}");
+            let keep = card::toast_keep();
+            assert!(place == "pinned" || !keep.is_empty(), "{at}: no assistant");
+            for k in keep {
+                assert!(!popup.intersects(k), "{at}: popup {popup:?} on {k:?}");
+            }
+            assert_eq!(popup.width() < 300.0, line, "{at}: popup {popup:?}");
+            if line {
+                w.click_whats_new();
+                assert!(update::dialog_open() && !w.shown(), "{at}: the title does not open the news");
+                w.escape();
+                let mut w = Win::start_as(false, lang, 1.0);
+                w.size = egui::vec2(1366.0, 768.0);
+                house(&mut w.a);
+                demo::seed(&mut w.a, "at354:empty").expect("a conversation");
+                w.frames(12);
+                w.click_cross();
+                assert!(!w.shown(), "{at}: the cross does not close it");
+            }
+        }
+    }
+}
+
 /// New, Open and Import are whole and under no message.
 fn buttons_free(w: &Win, at: &str) {
     assert!(w.shown() && w.a.sh.toasts.live.len() == 2, "{at}: the popup and a message");

@@ -143,16 +143,23 @@ impl ddc_ai::Provider for Paced {
 }
 
 /// `pinned:<demo>` and `collapsed:<demo>` seed the demo, then put the assistant in that mode;
-/// a bare name leaves the card open over the views.
+/// `at<points>:<demo>` stands the card that far from its corner; a bare name leaves it there.
 pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
     let (mode, name) = match which.split_once(':') {
         Some(("pinned", n)) => (Some(super::card::Mode::Pinned), n),
         Some(("collapsed", n)) => (Some(super::card::Mode::Collapsed), n),
+        Some((at, n)) if at.starts_with("at") => (Some(super::card::Mode::Card), n),
         _ => (None, which),
     };
     seed_in(app, name)?;
     if let Some(m) = mode {
-        with(|st| st.card.prefs.mode = m);
+        let at = which.strip_prefix("at").and_then(|r| r.split_once(':')).and_then(|(x, _)| x.parse().ok());
+        with(|st| {
+            st.card.prefs.mode = m;
+            if let Some(dx) = at {
+                st.card.prefs.place.dx = dx;
+            }
+        });
     }
     Ok(())
 }
