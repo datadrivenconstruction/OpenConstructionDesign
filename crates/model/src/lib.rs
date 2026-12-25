@@ -1102,7 +1102,7 @@ impl Model {
         }
         if !read_only {
             // copies too: the copy of a project that cannot be written has the old volumes
-            room_roof::renew_volumes(&db, false)?;
+            room_roof::renew_volumes(&db, false);
         }
         if let (Some(p), true) = (path, check) {
             stage::clean_stale_stages(p);
@@ -1132,7 +1132,7 @@ impl Model {
             mesh_edit::hide_merged_quantities(&m.db)?;
         }
         if read_only {
-            room_roof::renew_volumes(&m.db, true)?;
+            room_roof::renew_volumes(&m.db, true);
         }
         Ok(m)
     }

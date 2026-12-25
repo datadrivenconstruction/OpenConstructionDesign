@@ -245,6 +245,12 @@ fn a_room_under_a_dome() {
     }
     want *= AREA / (n * n) as f64;
     let under = f.volume();
+    // the body for picking has fewer facets and is nearly the same
+    let body = |b: std::collections::BTreeMap<i64, Option<ddc_geom::mesh::Mesh>>| b[&f.room].clone().unwrap();
+    let (fine, rough) = (body(f.m.room_bodies(f.level).unwrap()), body(f.m.room_bodies_rough(f.level).unwrap()));
+    near(fine.volume(), under, 1e-3 * under, "the body");
+    near(rough.volume(), under, 3e-2 * under, "the body for picking");
+    assert!(rough.triangles.len() * 2 < fine.triangles.len(), "{} of {}", rough.triangles.len(), fine.triangles.len());
     near(under, want, 4e-3 * want, "dome");
     f.m.delete_shell_elem(id).unwrap();
     near(f.volume(), plain, 1e-9, "without the dome");
@@ -327,6 +333,18 @@ fn a_project_of_an_older_version_opens_with_the_new_volumes_and_nothing_else_cha
     near(vol(&m, f.room), want, 1e-9, "after its undo");
 }
 
+/// A renewal that cannot be written keeps nobody from the project.
+#[test]
+fn a_project_opens_with_its_old_volumes_when_they_cannot_be_renewed() {
+    let (f, _) = two_houses();
+    as_before(f.m.sql());
+    f.m.sql()
+        .execute_batch("CREATE TRIGGER stop BEFORE UPDATE ON room_qty BEGIN SELECT RAISE(ABORT, 'no'); END")
+        .unwrap();
+    let m = Model::from_bytes(&f.m.to_bytes().unwrap()).unwrap();
+    near(m.room_quantities(f.room).unwrap().unwrap().volume, AREA * 6.0, 1e-9, "the figure it has");
+}
+
 #[test]
 fn tables_this_version_computed_are_not_touched_at_opening() {
     let (f, _) = two_houses();
@@ -355,6 +373,7 @@ fn a_project_that_cannot_be_written_reads_the_new_volumes() {
     let m = Model::open(p.to_str().unwrap()).unwrap();
     let read_only = m.sql().is_readonly(rusqlite::MAIN_DB).unwrap();
     let copy = m.worker_copy().unwrap().open().unwrap();
+    let problems = m.check_integrity().map(|v| v.len());
     let volumes = |v: &Rows| -> Vec<f64> {
         v.iter().map(|r| if let rusqlite::types::Value::Real(x) = r[1] { x } else { panic!("no number") }).collect()
     };
@@ -364,6 +383,7 @@ fn a_project_that_cannot_be_written_reads_the_new_volumes() {
     lock(false);
     std::fs::remove_file(&p).unwrap();
     assert!(read_only && same, "the file is only read: {read_only} {same}");
+    assert_eq!(problems.unwrap(), f.m.check_integrity().unwrap().len(), "the check of the model runs on it");
     assert_ne!(right, old);
     for v in [got, copied] {
         for (a, b) in volumes(&v).iter().zip(volumes(&right)) {

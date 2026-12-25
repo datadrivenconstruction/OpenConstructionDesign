@@ -68,6 +68,32 @@ fn meet(a: &[f64; 4], b: &[f64; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
+/// Plan points by square tiles, so a search looks only at what is near.
+struct Tiles {
+    o: V2,
+    s: f64,
+    n: usize,
+    lists: Vec<Vec<usize>>,
+}
+
+impl Tiles {
+    /// `n` tiles along the longer side of `b`; what lies outside is kept in the border tiles.
+    fn new(b: &[f64; 4], n: usize) -> Tiles {
+        let s = ((b[2] - b[0]).max(b[3] - b[1]) / n as f64).max(1e-3);
+        Tiles { o: v2(b[0], b[1]), s, n, lists: vec![vec![]; n * n] }
+    }
+
+    fn span(&self, lo: f64, hi: f64) -> std::ops::RangeInclusive<usize> {
+        let k = |v: f64| ((v / self.s).floor().max(0.0) as usize).min(self.n - 1);
+        k(lo)..=k(hi)
+    }
+
+    fn put(&mut self, id: usize, p: V2) {
+        let (i, j) = (*self.span(p.x - self.o.x, p.x - self.o.x).start(), *self.span(p.y - self.o.y, p.y - self.o.y).start());
+        self.lists[j * self.n + i].push(id);
+    }
+}
+
 fn is_convex(r: &[V2]) -> bool {
     let n = r.len();
     (0..n).all(|i| (r[(i + 1) % n] - r[i]).cross(r[(i + 2) % n] - r[(i + 1) % n]) >= 0.0)
@@ -92,18 +118,84 @@ fn pieces(ring: &[V2]) -> Vec<Vec<V2>> {
         .collect()
 }
 
+/// Convex piece of a roof face: its plan box, its outline and the plane of the underside.
+type Face = ([f64; 4], Vec<V2>, Plane);
+
+/// Puts the faces of one roof over a cell. A cell they cover without a gap becomes one cell a
+/// face; one covered in part is halved until few faces are left over it, so the number of cells
+/// grows with the faces and not with their square.
+fn cover(cell: Cell, faces: &[&Face], depth: u32, out: &mut Vec<Cell>, cut: &mut bool) {
+    let b = boxed(&cell.ring);
+    let (over, parts): (Vec<&Face>, Vec<Vec<V2>>) = faces
+        .iter()
+        .filter(|f| meet(&f.0, &b))
+        .map(|&f| (f, clip_convex(&cell.ring, &f.1)))
+        .filter(|(_, r)| real(r))
+        .unzip();
+    if over.is_empty() {
+        out.push(cell);
+        return;
+    }
+    let gap = area(&cell.ring) - parts.iter().map(|r| area(r)).sum::<f64>();
+    if gap.abs() <= THIN * perimeter(&cell.ring) * (over.len() + 1) as f64 {
+        for (f, ring) in over.iter().zip(parts) {
+            lower(Cell { ring, top: cell.top }, &f.2, out, cut);
+        }
+        return;
+    }
+    if over.len() > 6 && depth < 24 {
+        let (x, y) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+        let half = if b[2] - b[0] >= b[3] - b[1] { [1.0, 0.0, -x] } else { [0.0, 1.0, -y] };
+        let (r, q) = split(&cell.ring, &half);
+        for ring in [r, q].into_iter().filter(|r| real(r)) {
+            cover(Cell { ring, top: cell.top }, &over, depth + 1, out, cut);
+        }
+        return;
+    }
+    let mut cells = vec![cell];
+    for f in over {
+        let mut next = Vec::with_capacity(cells.len() + 4);
+        for cell in cells {
+            if !real(&clip_convex(&cell.ring, &f.1)) {
+                next.push(cell);
+                continue;
+            }
+            let mut inside = cell.ring;
+            for i in 0..f.1.len() {
+                let (a, b) = (f.1[i], f.1[(i + 1) % f.1.len()]);
+                let d = b - a;
+                let l = d.len();
+                if l <= 0.0 {
+                    continue;
+                }
+                let n = v2(d.y / l, -d.x / l);
+                let (keep, off) = split(&inside, &[n.x, n.y, -n.dot(a)]);
+                if real(&off) {
+                    next.push(Cell { ring: off, top: cell.top });
+                }
+                inside = keep;
+            }
+            if real(&inside) {
+                lower(Cell { ring: inside, top: cell.top }, &f.2, &mut next, cut);
+            }
+        }
+        cells = next;
+    }
+    out.append(&mut cells);
+}
+
 /// Puts the roof face over a cell that lies wholly under it; where the underside is below the
 /// floor nothing of the room is left.
-fn lower(cell: Cell, lid: &Lid, out: &mut Vec<Cell>, cut: &mut bool) {
-    let (low, high) = split(&cell.ring, &minus(&lid.under, &cell.top));
+fn lower(cell: Cell, under: &Plane, out: &mut Vec<Cell>, cut: &mut bool) {
+    let (low, high) = split(&cell.ring, &minus(under, &cell.top));
     if real(&high) {
         out.push(Cell { ring: high, top: cell.top });
     }
     if real(&low) {
         *cut = true;
-        let (_, left) = split(&low, &lid.under);
+        let (_, left) = split(&low, under);
         if real(&left) {
-            out.push(Cell { ring: left, top: lid.under });
+            out.push(Cell { ring: left, top: *under });
         }
     }
 }
@@ -119,26 +211,30 @@ fn above_floor(outer: &[V2], roof: &[Lid]) -> bool {
 /// The room over `rings` (outline, then holes) from `floor` up to `floor + h`, lowered to the
 /// undersides of `roofs` (the faces of each); None when no roof reaches into it: the room is a
 /// plain prism.
-pub fn under_roof(rings: &[Vec<V2>], floor: f64, h: f64, roofs: &[Vec<Lid>]) -> Option<UnderRoof> {
+pub fn under_roof(rings: &[Vec<V2>], floor: f64, h: f64, roofs: &[impl AsRef<[Lid]>]) -> Option<UnderRoof> {
     let (outer, holes) = rings.split_first()?;
     let o = *outer.first()?;
     let shift = |r: &[V2]| r.iter().map(|&p| p - o).collect::<Vec<V2>>();
     let local = |p: &Plane| [p[0], p[1], at(p, o) - floor];
     let (outer, holes): (Vec<V2>, Vec<Vec<V2>>) = (shift(outer), holes.iter().map(|r| shift(r)).collect());
-    let mut lids: Vec<Lid> = vec![];
+    let room = boxed(&rings[0]);
+    // the faces of each roof as convex pieces
+    let mut faces: Vec<Vec<Face>> = vec![];
     for roof in roofs {
         let near: Vec<Lid> = roof
+            .as_ref()
             .iter()
-            .filter(|l| meet(&boxed(&rings[0]), &boxed(&l.ring)))
+            .filter(|l| meet(&room, &boxed(&l.ring)))
             .map(|l| Lid { ring: shift(&l.ring), top: local(&l.top), under: local(&l.under) })
             .collect();
         // a face that is above the ceiling everywhere has nothing to lower
         let reaches = |l: &Lid| l.ring.iter().any(|&p| at(&l.under, p) < h - THIN);
         if near.iter().any(reaches) && above_floor(&outer, &near) {
-            lids.extend(near.into_iter().filter(reaches));
+            let low = near.iter().filter(|l| reaches(l));
+            faces.push(low.flat_map(|l| pieces(&l.ring).into_iter().map(move |p| (boxed(&p), p, l.under))).collect());
         }
     }
-    if lids.is_empty() {
+    if faces.is_empty() {
         return None;
     }
     let plan = area(&outer).abs() - holes.iter().map(|r| area(r).abs()).sum::<f64>();
@@ -150,36 +246,13 @@ pub fn under_roof(rings: &[Vec<V2>], floor: f64, h: f64, roofs: &[Vec<Lid>]) -> 
     };
     let mut cells: Vec<Cell> = first.into_iter().map(|ring| Cell { ring, top: [0.0, 0.0, h] }).collect();
     let mut cut = false;
-    for lid in &lids {
-        for piece in pieces(&lid.ring) {
-            let pb = boxed(&piece);
-            let mut next = Vec::with_capacity(cells.len() + 4);
-            for cell in cells {
-                if !meet(&pb, &boxed(&cell.ring)) || !real(&clip_convex(&cell.ring, &piece)) {
-                    next.push(cell);
-                    continue;
-                }
-                let mut inside = cell.ring;
-                for i in 0..piece.len() {
-                    let (a, b) = (piece[i], piece[(i + 1) % piece.len()]);
-                    let d = b - a;
-                    let l = d.len();
-                    if l <= 0.0 {
-                        continue;
-                    }
-                    let n = v2(d.y / l, -d.x / l);
-                    let (keep, off) = split(&inside, &[n.x, n.y, -n.dot(a)]);
-                    if real(&off) {
-                        next.push(Cell { ring: off, top: cell.top });
-                    }
-                    inside = keep;
-                }
-                if real(&inside) {
-                    lower(Cell { ring: inside, top: cell.top }, lid, &mut next, &mut cut);
-                }
-            }
-            cells = next;
+    for roof in &faces {
+        let all: Vec<&Face> = roof.iter().collect();
+        let mut next = Vec::with_capacity(cells.len() + all.len());
+        for cell in cells {
+            cover(cell, &all, 0, &mut next, &mut cut);
         }
+        cells = next;
     }
     cut.then_some(UnderRoof { o, cells, plan })
 }
@@ -256,12 +329,36 @@ impl Corners {
         }
     }
 
+    /// All corners by tile, about one in each.
+    fn tiles(&self) -> Tiles {
+        let mut t = Tiles::new(&boxed(&self.pts), ((self.pts.len() as f64).sqrt() as usize).clamp(1, 256));
+        for (i, &p) in self.pts.iter().enumerate() {
+            t.put(i, p);
+        }
+        t
+    }
+
     /// The corners strictly between `a` and `b`, in order.
-    fn between(&self, a: usize, b: usize) -> Vec<usize> {
+    fn between(&self, tiles: &Tiles, a: usize, b: usize) -> Vec<usize> {
         let (p, q) = (self.pts[a], self.pts[b]);
         let l = (q - p).len();
         let d = (q - p) * (1.0 / l.max(1e-300));
-        let mut on: Vec<(f64, usize)> = (0..self.pts.len())
+        // column by column of tiles, only the rows the edge passes there
+        let pad = 2.0 * WELD;
+        let e = q - p;
+        let cols = tiles.span(p.x.min(q.x) - pad - tiles.o.x, p.x.max(q.x) + pad - tiles.o.x);
+        let near = cols.flat_map(|i| {
+            let (y0, y1) = if e.x.abs() <= 4.0 * WELD {
+                (p.y, q.y)
+            } else {
+                let x = tiles.o.x + i as f64 * tiles.s;
+                let y = |x: f64| p.y + e.y * ((x - p.x) / e.x).clamp(0.0, 1.0);
+                (y(x - pad), y(x + tiles.s + pad))
+            };
+            let rows = tiles.span(y0.min(y1) - pad - tiles.o.y, y0.max(y1) + pad - tiles.o.y);
+            rows.flat_map(move |j| tiles.lists[j * tiles.n + i].iter().copied())
+        });
+        let mut on: Vec<(f64, usize)> = near
             .filter(|&v| v != a && v != b)
             .filter_map(|v| {
                 let w = self.pts[v] - p;
@@ -269,7 +366,7 @@ impl Corners {
                 (t > 0.0 && t < l && d.cross(w).abs() <= WELD).then_some((t, v))
             })
             .collect();
-        on.sort_by(|x, y| x.0.total_cmp(&y.0));
+        on.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
         on.into_iter().map(|x| x.1).collect()
     }
 }
@@ -395,12 +492,13 @@ fn steps(zs: &[f64], lo: usize, hi: usize) -> Vec<usize> {
 }
 
 fn refine(k: &Corners, rings: &mut [(Vec<usize>, Plane)]) {
+    let tiles = k.tiles();
     for (r, _) in rings.iter_mut() {
         let n = r.len();
         let mut out = Vec::with_capacity(n + 4);
         for i in 0..n {
             out.push(r[i]);
-            for v in k.between(r[i], r[(i + 1) % n]) {
+            for v in k.between(&tiles, r[i], r[(i + 1) % n]) {
                 if !r.contains(&v) && !out.contains(&v) {
                     out.push(v);
                 }
@@ -449,7 +547,7 @@ mod tests {
     #[test]
     fn a_roof_above_the_ceiling_leaves_a_plain_prism() {
         assert!(under_roof(&[rect(0., 0., 10., 8.)], 0.0, 1.9, &[gable()]).is_none());
-        assert!(under_roof(&[rect(0., 0., 10., 8.)], 0.0, 5.0, &[]).is_none());
+        assert!(under_roof(&[rect(0., 0., 10., 8.)], 0.0, 5.0, &[] as &[Vec<Lid>]).is_none());
         // a roof below the floor is not above the room
         assert!(under_roof(&[rect(0., 0., 10., 8.)], 7.0, 3.0, &[gable()]).is_none());
         // a roof beside the room
@@ -516,6 +614,78 @@ mod tests {
             .collect();
         let u = under_roof(&[far(rect(0., 0., 10., 8.))], 0.0, 6.0, &[lids]).unwrap();
         assert!((u.volume() - 240.0).abs() < 1e-6, "{}", u.volume());
+    }
+
+    /// A bowl turned over, z = 5 - (x² + y²) / 20, as `n` x `n` squares of two facets each.
+    fn bowl(n: usize, from: f64) -> Vec<Lid> {
+        let g = |i: usize| -7.0 + 14.0 * i as f64 / n as f64;
+        let z = |p: V2| 5.0 - (p.x * p.x + p.y * p.y) / 20.0;
+        let mut out = vec![];
+        for i in (0..n).filter(|&i| g(i) >= from) {
+            for j in 0..n {
+                let c = [v2(g(i), g(j)), v2(g(i + 1), g(j)), v2(g(i + 1), g(j + 1)), v2(g(i), g(j + 1))];
+                for t in [[0, 1, 2], [0, 2, 3]] {
+                    let [p, q, r] = t.map(|k| c[k]);
+                    let (u, w) = (q - p, r - p);
+                    let (du, dw, d) = (z(q) - z(p), z(r) - z(p), u.cross(w));
+                    let (a, b) = ((du * w.y - dw * u.y) / d, (u.x * dw - w.x * du) / d);
+                    out.push(lid(vec![p, q, r], [a, b, z(p) - a * p.x - b * p.y]));
+                }
+            }
+        }
+        out
+    }
+
+    /// Under a finely faceted roof, over the whole room or a part of it, the body is closed;
+    /// its number of cells grows with the facets and not with their square.
+    #[test]
+    fn a_fine_curved_roof_gives_a_closed_body() {
+        let r = [rect(-5.7, -5.3, 6.1, 5.9)];
+        // the mean of x² + y² over the room, exactly
+        let mean = |a: f64, b: f64| (b * b * b - a * a * a) / (3.0 * (b - a));
+        let over = |x0: f64| (6.1 - x0) * 11.2 * (5.0 - (mean(x0, 6.1) + mean(-5.3, 5.9)) / 20.0);
+        for n in [16, 64] {
+            for (from, want) in [(-7.0, over(-5.7)), (0.0, over(0.0) + 5.7 * 11.2 * 6.0)] {
+                let roof = bowl(n, from);
+                let t = std::time::Instant::now();
+                let u = under_roof(&r, 0.0, 6.0, &[&roof]).unwrap();
+                let v = u.volume();
+                let cut = t.elapsed();
+                let m = u.mesh(0.0).unwrap();
+                eprintln!("{} facets: {} cells, volume {cut:?}, mesh {:?}", roof.len(), u.cells.len(), t.elapsed() - cut);
+                assert!(m.is_watertight(), "{n} {from}");
+                assert!((m.volume() - v).abs() < 1e-3, "{n} {from}: {} vs {v}", m.volume());
+                let step = 14.0 / n as f64;
+                assert!((v - want).abs() < 11.8 * 11.2 * step * step / 40.0, "{n} {from}: {v} vs {want}");
+                assert!(u.cells.len() <= 2 * roof.len(), "{} cells under {} facets", u.cells.len(), roof.len());
+            }
+        }
+    }
+
+    /// The tiles find exactly the corners a look at all of them finds.
+    #[test]
+    fn corners_on_an_edge_are_all_found() {
+        let mut k = Corners::default();
+        let mut p = vec![];
+        for i in 0..40 {
+            for j in 0..40 {
+                p.push(k.plan(v2(i as f64 * 0.31 - 3.0, j as f64 * 0.17 + 2.0)));
+            }
+        }
+        let tiles = k.tiles();
+        for (a, b) in [(0, 39), (39, 0), (0, 1560), (1560, 0), (0, 1599), (1599, 0), (39, 1560), (5, 1205), (1205, 5), (3, 1203)] {
+            let (a, b) = (p[a], p[b]);
+            let (s, e) = (k.pts[a], k.pts[b] - k.pts[a]);
+            let mut want: Vec<(f64, usize)> = (0..k.pts.len())
+                .filter(|&v| v != a && v != b)
+                .map(|v| (e.dot(k.pts[v] - s) / e.len(), (e.cross(k.pts[v] - s) / e.len()).abs(), v))
+                .filter(|x| x.0 > 0.0 && x.0 < e.len() && x.1 <= WELD)
+                .map(|x| (x.0, x.2))
+                .collect();
+            want.sort_by(|x, y| x.0.total_cmp(&y.0));
+            assert!(!want.is_empty());
+            assert_eq!(k.between(&tiles, a, b), want.iter().map(|x| x.1).collect::<Vec<_>>(), "{a} {b}");
+        }
     }
 
     #[test]

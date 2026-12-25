@@ -2858,6 +2858,10 @@ fn spaces(
             c.room_rings.insert(id, q.rings);
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
+        if under.contains_key(&id) {
+            // the body ends at the roof; the height the room was given comes back from here
+            qto(c, g, "space-height-qto", id, "DDC_SpaceQuantities", sp, &[("RoomHeight", 0, h)]);
+        }
         // second-level boundaries: bounding walls (physical) and separators (virtual)
         for (k, b) in bounds.get(&id).into_iter().flatten().copied().enumerate() {
             let (el, kind, ext) = match b {

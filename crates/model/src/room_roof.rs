@@ -18,6 +18,8 @@ use crate::{Error, Model, ShellKind};
 
 /// Curved roofs as flat facets: within 5 mm of the surface, at most 64 rows of them.
 const CURVED: TessTol = TessTol { chord: 5e-3, angle: 0.2, max_per_dir: 64 };
+/// The same for a body that is only picked with the mouse.
+const ROUGH: TessTol = TessTol { chord: 5e-2, angle: 0.5, max_per_dir: 16 };
 
 enum Source {
     Roof(Box<RoofSpec>),
@@ -33,7 +35,7 @@ struct Near {
 }
 
 /// Roofs of the project; each is built only when a room lies under it.
-pub(crate) struct RoofLids(Vec<Near>);
+pub(crate) struct RoofLids(Vec<Near>, TessTol);
 
 fn boxed<'a>(pts: impl Iterator<Item = &'a (f64, f64)>, pad: f64) -> [f64; 4] {
     let b = pts.fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
@@ -67,7 +69,7 @@ impl RoofLids {
         for id in ids("shell_elem", "SELECT id FROM shell_elem WHERE kind='roof' ORDER BY id")? {
             out.push(Near { id, source: Source::Shell, bb: None, lids: OnceCell::new() });
         }
-        Ok(RoofLids(out))
+        Ok(RoofLids(out, CURVED))
     }
 
     /// The body of a room over `rings` from `floor` up to `floor + h`; None when no roof reaches
@@ -75,11 +77,11 @@ impl RoofLids {
     pub(crate) fn over(&self, db: &Connection, rings: &[Vec<(f64, f64)>], floor: f64, h: f64) -> Option<UnderRoof> {
         let outer = rings.first().filter(|r| r.len() >= 3)?;
         let r = boxed(outer.iter(), 0.0);
-        let above: Vec<Vec<Lid>> = self
+        let above: Vec<&Vec<Lid>> = self
             .0
             .iter()
             .filter(|n| n.bb.is_none_or(|b| b[0] < r[2] && r[0] < b[2] && b[1] < r[3] && r[1] < b[3]))
-            .map(|n| n.lids.get_or_init(|| n.build(db)).clone())
+            .map(|n| n.lids.get_or_init(|| n.build(db, &self.1)))
             .filter(|l| !l.is_empty())
             .collect();
         if above.is_empty() {
@@ -92,24 +94,24 @@ impl RoofLids {
 
 impl Near {
     /// Faces in world height. A roof that cannot be built covers nothing, as for the wall tops.
-    fn build(&self, db: &Connection) -> Vec<Lid> {
+    fn build(&self, db: &Connection, curved: &TessTol) -> Vec<Lid> {
         match &self.source {
             Source::Roof(s) => {
                 let t = crate::roofs::layer_sum(db, s.slab_type).unwrap_or(0.0);
                 crate::roofs::cut_geometry(db, self.id, s).map_or(vec![], |g| g.lids(t))
             }
-            Source::Shell => shell_lids(db, self.id).unwrap_or_default(),
+            Source::Shell => shell_lids(db, self.id, curved).unwrap_or_default(),
         }
     }
 }
 
-fn shell_lids(db: &Connection, id: i64) -> Result<Vec<Lid>, Error> {
+fn shell_lids(db: &Connection, id: i64, curved: &TessTol) -> Result<Vec<Lid>, Error> {
     let s = crate::shell_elem::read(db, id)?;
     if s.kind != ShellKind::Roof {
         return Ok(vec![]);
     }
     let z0: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
-    let m = tessellate_trimmed(&s.surface, &s.full_trim()?, &CURVED)
+    let m = tessellate_trimmed(&s.surface, &s.full_trim()?, curved)
         .map_err(|e| Error::Geom(format!("shell: {e}")))?
         .mesh;
     let (lo, hi) = s.offsets().iter().fold((0.0f64, 0.0f64), |b, o| (b.0.min(o.0), b.1.max(o.1)));
@@ -168,8 +170,14 @@ fn outdated(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
 
 /// As a project opens, before anything reads it and outside the undo history: room volumes of
 /// another version end at the roof. A project that cannot be written gets a temporary view in
-/// place of `room_qty`.
-pub(crate) fn renew_volumes(db: &Connection, read_only: bool) -> Result<(), Error> {
+/// place of `room_qty`. When this fails the project opens with the figures it has.
+pub(crate) fn renew_volumes(db: &Connection, read_only: bool) {
+    if let Err(e) = renew(db, read_only) {
+        eprintln!("room volumes under roofs not renewed: {e}");
+    }
+}
+
+fn renew(db: &Connection, read_only: bool) -> Result<(), Error> {
     let rows = outdated(db)?;
     if rows.is_empty() {
         return Ok(());
@@ -180,7 +188,7 @@ pub(crate) fn renew_volumes(db: &Connection, read_only: bool) -> Result<(), Erro
             db.execute("INSERT INTO temp.room_volume VALUES (?1,?2)", params![id, v])?;
         }
         db.execute_batch(
-            "CREATE TEMP VIEW room_qty AS SELECT q.room AS room, q.area AS area, q.perimeter AS perimeter, \
+            "CREATE TEMP VIEW room_qty AS SELECT q.rowid AS rowid, q.room AS room, q.area AS area, q.perimeter AS perimeter, \
              COALESCE(n.volume, q.volume) AS volume, q.rings AS rings \
              FROM main.room_qty q LEFT JOIN temp.room_volume n ON n.room=q.room",
         )?;
@@ -198,6 +206,15 @@ impl Model {
     /// Bodies of the level's rooms that a roof lowers, floor at height 0. A room without an entry
     /// is the prism of its outline and height; None: the roof leaves nothing of it.
     pub fn room_bodies(&self, level: i64) -> Result<BTreeMap<i64, Option<Mesh>>, Error> {
+        self.bodies(level, CURVED)
+    }
+
+    /// [`Self::room_bodies`] with curved roofs in few facets, for picking.
+    pub fn room_bodies_rough(&self, level: i64) -> Result<BTreeMap<i64, Option<Mesh>>, Error> {
+        self.bodies(level, ROUGH)
+    }
+
+    fn bodies(&self, level: i64, curved: TessTol) -> Result<BTreeMap<i64, Option<Mesh>>, Error> {
         let mut st = self.db.prepare_cached(
             "SELECT r.id, r.height, q.rings, l.elevation FROM room r JOIN room_qty q ON q.room=r.id \
              JOIN level l ON l.id=r.level WHERE r.level=?1 ORDER BY r.id",
@@ -208,7 +225,7 @@ impl Model {
         if rows.is_empty() {
             return Ok(out);
         }
-        let roofs = RoofLids::read(&self.db)?;
+        let roofs = RoofLids(RoofLids::read(&self.db)?.0, curved);
         for (id, h, rings, floor) in rows {
             let rings: Vec<Vec<(f64, f64)>> = serde_json::from_str(&rings)?;
             if let Some(u) = roofs.over(&self.db, &rings, floor, h) {

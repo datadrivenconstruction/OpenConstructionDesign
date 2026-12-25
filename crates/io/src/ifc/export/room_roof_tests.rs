@@ -68,13 +68,23 @@ fn a_space_under_a_gable_has_the_body_its_volume_states() {
     let (old, _) = export_ifc_with(&m, &IfcOptions { schema: IfcSchema::Ifc2x3, ..Default::default() }).unwrap();
     let rep = validate_ifc(old.as_bytes());
     assert!(rep.is_clean(), "{}", rep.brief(12));
-    let mut back = Model::open(":memory:").unwrap();
-    import_ifc(&mut back, t.as_bytes()).unwrap();
-    let (h, v): (f64, f64) = back
-        .sql()
-        .query_row("SELECT r.height, q.volume FROM room r JOIN room_qty q ON q.room=r.id", [], |r| Ok((r.get(0)?, r.get(1)?)))
-        .unwrap();
+    let read = |t: &str| -> (Model, f64, f64) {
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        let (h, v) = back
+            .sql()
+            .query_row("SELECT r.height, q.volume FROM room r JOIN room_qty q ON q.room=r.id", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        (back, h, v)
+    };
+    let (back, h, v) = read(&t);
     assert!((h - 6.0).abs() < 1e-6 && (v - want).abs() < 1e-3, "read back: height {h}, volume {v} vs {want}");
+    let own = |t: &str| t.matches("'DDC_SpaceQuantities'").count();
+    assert_eq!((own(&t), own(&export_ifc(&back).unwrap())), (1, 1), "the height is stated once, again after reading");
+    // the body of another program is what it is, whatever height its quantities state
+    let (_, h, _) = read(&t.replace("'DDC_SpaceQuantities'", "'Other'"));
+    let ridge = 3.0 - 0.2 / a.cos() + a.tan() * 4.0;
+    assert!((h - ridge).abs() < 1e-3, "height {h}, the body ends at {ridge}");
 }
 
 /// The figure in the file and the body agree in an export right after opening a project whose

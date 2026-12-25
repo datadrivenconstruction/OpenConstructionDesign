@@ -990,7 +990,7 @@ fn rooms(ed: &Editor, lv: i64) -> Vec<Part> {
     }
     let m = &ed.model;
     let mut out = vec![];
-    let mut under = m.room_bodies(lv).unwrap_or_default();
+    let mut under = m.room_bodies_rough(lv).unwrap_or_default();
     for r in &ed.rooms {
         if let Some(body) = under.remove(&r.id) {
             out.extend(body.map(|b| one(Cat::Room, 0, r.id, &[b], 0.0)));
