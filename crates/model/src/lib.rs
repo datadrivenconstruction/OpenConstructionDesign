@@ -263,6 +263,7 @@ mod roof_rules;
 pub use roof_rules::{rule_info as roof_rule_info, RoofRule, RULES as ROOF_RULES};
 #[cfg(test)]
 mod roof_auto_tests;
+mod roof_drain;
 mod roof_edge;
 mod roof_xf;
 mod roofs;

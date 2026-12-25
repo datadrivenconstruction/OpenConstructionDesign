@@ -7,6 +7,7 @@
 
 pub mod cache;
 pub mod door;
+pub mod drain;
 pub mod opening;
 pub mod plan;
 pub mod prim;

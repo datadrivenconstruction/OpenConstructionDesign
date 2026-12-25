@@ -184,9 +184,11 @@ static BUILTIN: [Builtin; 14] = [
             "shaft",
             "shaft_cut",
             "shaft_vertex",
-            // copings and downpipes follow the parapet walls and the ground level
+            // copings and downpipes follow the walls, their openings and the ground level
             "wall",
             "wall_type_layer",
+            "opening",
+            "curtain_wall",
             "level",
         ],
     ),
