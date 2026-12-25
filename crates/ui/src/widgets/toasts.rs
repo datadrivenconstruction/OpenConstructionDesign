@@ -151,10 +151,12 @@ pub fn fits(room: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> bool {
 }
 
 /// The width of the cards: whole, or the first title width that fits; the narrowest if none does.
-/// `whole` and `line` are the heights of the stack in both forms. Whole with nothing to keep off.
+/// `whole` and `line` are the heights of the stack in both forms. With nothing to
+/// keep off only the width counts: a low window does not cut it.
 pub fn width_in(room: Rect, bottom: f32, whole: f32, line: f32, keep: &[Rect]) -> f32 {
     let ok = |w: f32, h: f32| fits(room, bottom, Vec2::new(w + FRAME_W, h), keep);
-    if !keep.iter().any(|k| k.is_positive()) || ok(CARD_W, whole) {
+    let alone = !keep.iter().any(|k| k.is_positive());
+    if alone && CARD_W + FRAME_W + space::MD <= room.width() || ok(CARD_W, whole) {
         return CARD_W;
     }
     LINE_W.into_iter().find(|w| ok(*w, line)).unwrap_or(LINE_W[1])
@@ -417,6 +419,10 @@ mod tests {
         // the plan of a 1366 x 768 window with the right panel open
         let room = rect(40.0, 150.0, 1125.0, 740.0);
         assert_eq!(width(room, &[]), CARD_W);
+        assert_eq!(width(rect(40.0, 150.0, 1125.0, 200.0), &[]), CARD_W, "a low room");
+        let slim = rect(300.0, 150.0, 600.0, 740.0);
+        let got = width(slim, &[]);
+        assert!(got < CARD_W && fits(slim, 24.0, Vec2::new(got + FRAME_W, LINE_H), &[]), "a narrow plan: {got}");
         assert_eq!(width(room, &[rect(737.0, 162.0, 1113.0, 728.0)]), CARD_W, "beside the card in its corner");
         // the card at every place and width it can have there: something always fits
         for w in [320.0, 376.0, 488.0] {
