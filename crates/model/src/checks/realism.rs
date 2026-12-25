@@ -61,6 +61,8 @@ pub const PART_SIZE_MAX: f64 = 2000.0;
 pub const OUTLINE_MARGIN: f64 = 2.0;
 /// Parts may rest on the lowest level within this, m.
 pub const GROUND_TOL: f64 = 0.005;
+/// Gap up to which a drawn wall, floor, column or roof counts as carried.
+const BUILT_TOL: f64 = 0.05;
 const MAX_PAIRS: usize = 3_000_000;
 const EXACT_GAP_PAIRS: usize = 60_000;
 
@@ -200,6 +202,10 @@ pub struct Input {
     pub supports: Vec<[f64; 6]>,
     /// Walls, floors, columns and roofs: they carry parts too, and must themselves be carried.
     pub built: Vec<(ElKey, [f64; 6])>,
+    /// Built elements that start (a floor: ends) exactly on a level.
+    pub on_level: std::collections::HashSet<ElKey>,
+    /// Curtain walls widened to the floor edges they hold.
+    pub facades: Vec<[f64; 6]>,
     /// Top of the lowest level: parts resting here are grounded. `None` skips "floating".
     pub ground_z: Option<f64>,
 }
@@ -725,7 +731,16 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     // a basement or site level below zero does not lift the ground floor off the ground
     let built_ground = ground.max(0.0);
     let mut uf: Vec<usize> = (0..boxes.len()).collect();
-    for (i, j) in near_pairs(&boxes, AXIS_TOL) {
+    let pairs = near_pairs(&boxes, BUILT_TOL);
+    // a cut list would call carried floors floating
+    if pairs.len() >= MAX_PAIRS {
+        return;
+    }
+    for (i, j) in pairs {
+        // drawn walls and floors are not set out to the axis tolerance
+        if i < n && j < n && box_gap(&boxes[i], &boxes[j]) > AXIS_TOL {
+            continue;
+        }
         let (a, b) = (find(&mut uf, i), find(&mut uf, j));
         uf[a] = b;
     }
@@ -734,14 +749,16 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     for (k, s) in inp.supports.iter().enumerate() {
         supports.add(k, s);
     }
-    let on = |b: &[f64; 6], k: usize| box_gap(b, &inp.supports[k]) <= AXIS_TOL;
     for (i, b) in boxes.iter().enumerate() {
-        let on_support = || match supports.near(b, AXIS_TOL) {
-            Some(v) => v.into_iter().any(|k| on(b, k)),
-            None => (0..inp.supports.len()).any(|k| on(b, k)),
+        let tol = if i < n { AXIS_TOL } else { BUILT_TOL };
+        let on = |k: usize| box_gap(b, &inp.supports[k]) <= tol;
+        let on_support = || match supports.near(b, tol) {
+            Some(v) => v.into_iter().any(on),
+            None => (0..inp.supports.len()).any(on),
         };
-        let floor = if i < n { ground } else { built_ground };
-        if b[2] <= floor + GROUND_TOL || on_support() {
+        let on_facade = || i >= n && inp.facades.iter().any(|f| box_gap(b, f) <= BUILT_TOL);
+        let floor = if i < n { ground + GROUND_TOL } else { built_ground + GROUND_TOL.max(BUILT_TOL) };
+        if b[2] <= floor || on_support() || on_facade() {
             let r = find(&mut uf, i);
             grounded[r] = true;
         }
@@ -757,9 +774,15 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     for c in floating {
         let low = c.iter().copied().min_by(|&a, &b| boxes[a][2].total_cmp(&boxes[b][2]));
         let Some(low) = low else { continue };
-        let gap = boxes[low][2] - ground;
+        // a second building or a split level starts on its own level with nothing under it
+        if low >= n && inp.on_level.contains(key_of(low)) && !stands_over(&boxes, &inp.supports, &c, low) {
+            continue;
+        }
+        let gap = boxes[low][2] - if low < n { ground } else { built_ground };
+        // walls and floors are judged by their boxes alone: a warning, not an error
+        let severity = if c.iter().any(|&i| i >= n) { Severity::Warning } else { Severity::Error };
         out.push(issue(
-            Severity::Error,
+            severity,
             c.iter().take(5).map(|&i| key_of(i).clone()).collect(),
             Some(center(&boxes[low])),
             K_FLOAT,
@@ -767,6 +790,16 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
             Some(Measure::new(mm(gap), 0.0, "mm")),
         ));
     }
+}
+
+/// Is anything outside the group `c` modelled below its lowest member, in plan under the group?
+fn stands_over(boxes: &[[f64; 6]], supports: &[[f64; 6]], c: &[usize], low: usize) -> bool {
+    let under = |o: &[f64; 6]| {
+        o[2] < boxes[low][2] - BUILT_TOL
+            && c.iter().any(|&i| (0..2).all(|k| o[k] < boxes[i][k + 3] && o[k + 3] > boxes[i][k]))
+    };
+    let members: std::collections::HashSet<usize> = c.iter().copied().collect();
+    boxes.iter().enumerate().any(|(i, o)| !members.contains(&i) && under(o)) || supports.iter().any(under)
 }
 
 /// Mean thickness of a closed body: twice the volume over the surface (exact for a slab).
@@ -815,11 +848,14 @@ fn rule_mass(inp: &Input, out: &mut Vec<Issue>) {
 /// A body that sticks far out of the hull of the walls, slabs and columns: a gable turned flat
 /// onto a facade, a part placed in the wrong frame.
 fn rule_outline(inp: &Input, out: &mut Vec<Issue>) {
-    if inp.supports.len() < 4 {
+    // roofs overhang the walls, so they are left out
+    let walls = inp.built.iter().filter(|b| b.0 .0 != "roof").map(|b| &b.1);
+    let bounds: Vec<&[f64; 6]> = inp.supports.iter().chain(walls).collect();
+    if bounds.len() < 4 {
         return;
     }
     let mut hull = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
-    for s in &inp.supports {
+    for s in bounds {
         for k in 0..3 {
             hull[k] = hull[k].min(s[k]);
             hull[k + 3] = hull[k + 3].max(s[k + 3]);

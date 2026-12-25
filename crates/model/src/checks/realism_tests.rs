@@ -739,3 +739,180 @@ fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
         assert_eq!(tiny(mat, tube(0.0015)), 1, "{mat}: walled below catalogue");
     }
 }
+
+struct House {
+    m: Model,
+    level: i64,
+    wtype: i64,
+    stype: i64,
+}
+
+fn house() -> House {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let layer = |t: f64| [crate::LayerSpec { material: "Concrete".into(), thickness: t }];
+    let wtype = m.add_wall_type("W", &layer(0.2)).unwrap();
+    let stype = m.add_slab_type("S", &layer(0.15)).unwrap();
+    House { m, level, wtype, stype }
+}
+
+const RING: [(f64, f64); 4] = [(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+
+impl House {
+    fn wall(&mut self, a: (f64, f64), b: (f64, f64), height: f64, base_offset: f64) -> i64 {
+        let spec = crate::WallSpec { a, b, level: self.level, base_offset, height, wall_type: self.wtype, offset0: None };
+        self.m.add_wall(&spec).unwrap()
+    }
+
+    fn walls(&mut self, height: f64) {
+        for i in 0..4 {
+            self.wall(RING[i], RING[(i + 1) % 4], height, 0.0);
+        }
+    }
+
+    fn floor(&mut self, top: f64) {
+        let spec = crate::SlabSpec {
+            level: self.level,
+            slab_type: self.stype,
+            offset: top,
+            outer: RING.to_vec(),
+            holes: vec![],
+        };
+        self.m.add_slab(&spec).unwrap();
+    }
+
+    fn roof(&mut self, slopes: Vec<Option<f64>>) {
+        let kind = crate::RoofKind::Footprint { ring: RING.to_vec(), slopes, mansard: None };
+        let spec =
+            crate::RoofSpec { level: self.level, slab_type: self.stype, offset: 3.0, overhang: 0.5, fascia: 0.0, kind };
+        self.m.add_roof(&spec).unwrap();
+    }
+
+    fn hanging(&self) -> usize {
+        bent_count(&self.m, K_FLOAT)
+    }
+}
+
+#[test]
+fn the_building_outline_is_drawn_by_its_walls_and_floors() {
+    let mut h = house();
+    h.walls(3.0);
+    h.floor(3.0);
+    let with = |x: f64| {
+        let mut inp = super::realism_input::collect(&h.m).unwrap();
+        inp.parts.push(part(1, [x, 2.0, 0.0, x + 0.4, 2.4, 1.0], 1.0));
+        count(&inp, K_OUTSIDE)
+    };
+    assert_eq!(with(15.0), 1, "5 m past the walls");
+    assert_eq!(with(9.0), 0, "inside them");
+}
+
+#[test]
+fn a_column_nothing_carries_floats_and_one_on_the_floor_does_not() {
+    let mut h = house();
+    let shape = crate::MemberShape::Rect { b: 0.3, h: 0.3 };
+    let member_type = h.m.add_member_type("C300", &shape, "Concrete").unwrap();
+    let column = |base_offset: f64, at: (f64, f64)| crate::ColumnSpec {
+        level: h.level,
+        top_level: None,
+        member_type,
+        structural: true,
+        at,
+        base_offset,
+        top_offset: base_offset + 3.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let (standing, hung) = (column(0.0, (2.0, 2.0)), column(5.0, (20.0, 2.0)));
+    h.m.add_column(&standing).unwrap();
+    assert_eq!(h.hanging(), 0);
+    h.m.add_column(&hung).unwrap();
+    assert_eq!(h.hanging(), 1);
+}
+
+#[test]
+fn a_roof_rests_on_the_walls_trimmed_under_it() {
+    for slopes in [vec![Some(30.0); 4], vec![None; 4]] {
+        let mut h = house();
+        h.roof(slopes.clone());
+        assert_eq!(h.hanging(), 1, "no walls yet: {slopes:?}");
+        h.walls(4.0);
+        assert_eq!(h.hanging(), 0, "{slopes:?}");
+    }
+}
+
+#[test]
+fn small_drawing_gaps_and_a_raised_building_are_not_floating() {
+    let mut h = house();
+    h.walls(2.8);
+    h.floor(3.0);
+    assert_eq!(h.hanging(), 0, "a floor 5 cm above the walls");
+    let up = h.m.add_level("Terrace", 0.6).unwrap();
+    let spec = crate::WallSpec {
+        a: (30.0, 0.0),
+        b: (34.0, 0.0),
+        level: up,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: h.wtype,
+        offset0: None,
+    };
+    h.m.add_wall(&spec).unwrap();
+    assert_eq!(h.hanging(), 0, "a building that starts on its own level");
+    h.wall((40.0, 0.0), (44.0, 0.0), 3.0, 1.5);
+    assert_eq!(h.hanging(), 1, "a wall off its level with nothing under it");
+}
+
+fn through(m: &Model) -> Vec<(&'static str, i64)> {
+    let w = m.cut_warnings().unwrap();
+    w.into_iter().filter(|w| w.message.starts_with("stands through roof")).map(|w| (w.table, w.id)).collect()
+}
+
+#[test]
+fn walls_at_the_edge_of_a_shaft_through_the_roof_are_not_reported() {
+    let mut h = house();
+    h.roof(vec![None; 4]);
+    let top = h.m.add_level("L1", 6.0).unwrap();
+    let ring = [(4.0, 2.0), (6.0, 2.0), (6.0, 4.0), (4.0, 4.0)];
+    let walls: Vec<i64> = (0..4).map(|i| h.wall(ring[i], ring[(i + 1) % 4], 5.0, 0.0)).collect();
+    for w in &walls {
+        h.m.sql()
+            .execute("UPDATE wall SET top_profile=NULL, top_roof=NULL, top_auto=2, top_core=NULL WHERE id=?1", [w])
+            .unwrap();
+    }
+    assert_eq!(through(&h.m).len(), 4, "no shaft yet");
+    let shaft = crate::ShaftSpec { level: h.level, top_level: top, base_offset: 0.0, top_offset: 0.0, ring: ring.to_vec() };
+    h.m.add_shaft(&shaft).unwrap();
+    assert_eq!(through(&h.m), []);
+}
+
+#[test]
+fn a_curtain_wall_is_judged_against_the_slope_of_a_lean_to_roof() {
+    let mut h = house();
+    // one slope, rising from the eave along y = 0
+    h.roof(vec![Some(15.0), None, None, None]);
+    let section = crate::parse_section("r 0.05 0.1").unwrap();
+    let mut facade = |y: f64, height: f64| {
+        let spec = crate::CurtainSpec {
+            level: h.level,
+            name: "CW".into(),
+            a: (2.0, y),
+            b: (8.0, y),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height,
+            u: crate::GridLines::Spacing(1.5),
+            v: crate::GridLines::Spacing(1.0),
+            interior: section,
+            border: section,
+            lines: Default::default(),
+            top: vec![],
+        };
+        let id = h.m.add_curtain_wall(&spec).unwrap();
+        h.m.sql().execute("UPDATE curtain_wall SET top_profile=NULL WHERE id=?1", [id]).unwrap();
+        id
+    };
+    let _under_the_low_side = facade(0.5, 2.5);
+    let high = facade(5.0, 5.5);
+    assert_eq!(through(&h.m), [("curtain_wall", high)]);
+}

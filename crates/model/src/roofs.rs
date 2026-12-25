@@ -607,7 +607,8 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
         .filter_map(|id| {
             let s = load(db, id).ok()?;
             let t: f64 = layers(db, s.slab_type).ok()?.iter().map(|l| l.1).sum();
-            let roof = crate::roof_edge::shape(db, id, &s).ok()?;
+            // with its openings and shafts: what stands in a hole does not stand through
+            let roof = cut_geometry(db, id, &s).ok()?;
             let (mut lo, mut hi) = (v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN));
             for q in roof.faces.iter().flat_map(|f| &f.pts) {
                 (lo, hi) = (v2(lo.x.min(q.x), lo.y.min(q.y)), v2(hi.x.max(q.x), hi.y.max(q.y)));
@@ -665,11 +666,25 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
             out.push(crate::ElementWarning {
                 table: e.table,
                 id: e.id,
-                message: format!("stands through roof {roof}, {over:.2} m above it{at}"),
+                message: format!("stands through roof {roof}, {over:.2} m above it{at}; trim it to the roof, or cut an opening if it is meant to pass"),
             });
         }
     }
     Ok(out)
+}
+
+/// Box of roof `id` from the underside of its eaves to its ridge.
+pub(crate) fn bounds(db: &Connection, id: i64) -> Option<[f64; 6]> {
+    let s = load(db, id).ok()?;
+    let t: f64 = layers(db, s.slab_type).ok()?.iter().map(|l| l.1).sum();
+    let roof = crate::roof_edge::shape(db, id, &s).ok()?;
+    let mut b = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
+    for p in roof.faces.iter().flat_map(|f| &f.pts) {
+        // the eave point itself can fall just outside the faces
+        let under = roof.underside_at(v2(p.x, p.y), t).unwrap_or(p.z - 1.5 * t).min(p.z - t);
+        b = [b[0].min(p.x), b[1].min(p.y), b[2].min(under), b[3].max(p.x), b[4].max(p.y), b[5].max(p.z)];
+    }
+    (b[0] <= b[3]).then_some(b)
 }
 
 /// Recomputes the profiles of walls attached to roof `id` (with snapshots for undo).
