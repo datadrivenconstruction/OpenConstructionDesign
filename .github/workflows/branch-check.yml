@@ -47,6 +47,30 @@ jobs:
         run: |
           export PYTHONIOENCODING=utf-8
           sed -i 's/eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());/eprintln!("SCALE-PHASE {name} at {:.1} s peak {:?}", t0.elapsed().as_secs_f64(), crate::headless_file::peak_memory());/' crates/app/src/elem/scale_budget.rs
+          python - <<'PY'
+          # peak and working set at each export step where the peak rose by 8 MiB or more
+          p = 'crates/io/src/ifc/export.rs'
+          s = open(p, encoding='utf-8').read()
+          a = "fn to(&mut self, name: &'static str) {\n"
+          if a in s:
+              mark = """
+          #[repr(C)]
+          struct Pmc { cb: u32, faults: u32, peak: usize, now: usize, rest: [usize; 6] }
+          extern "system" {
+              fn GetCurrentProcess() -> isize;
+              fn K32GetProcessMemoryInfo(p: isize, c: *mut Pmc, n: u32) -> i32;
+          }
+          static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+          let mut c: Pmc = unsafe { std::mem::zeroed() };
+          c.cb = std::mem::size_of::<Pmc>() as u32;
+          unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+          if c.peak >= LAST.load(std::sync::atomic::Ordering::Relaxed) + (8 << 20) {
+              LAST.store(c.peak, std::sync::atomic::Ordering::Relaxed);
+              eprintln!("SCALE-PHASE lap before {name}: peak {} now {}", c.peak >> 20, c.now >> 20);
+          }
+          """
+              open(p, 'w', encoding='utf-8').write(s.replace(a, a + mark, 1))
+          PY
           git diff --numstat
           python tools/perf_budget.py --render --sizes "${{ inputs.size }}" 2>&1 | tee run.log || true
           grep -q "SCALE-PHASE ifc at .* peak" run.log
