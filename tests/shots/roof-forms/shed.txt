@@ -1,0 +1,20 @@
+# a house under a shed roof: walls drawn taller than the roof, with windows and joined corners, for before/after pictures of the wall tops
+size 1200x850
+ai-demo file:tests/shots/roof-forms/shed.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+run ui.clean_screen
+wait 4
+cam 24,-12.5,11 5,3.5,3.5
+frames 30
+shot shed-south-east.png
+cam -14,19.5,11 5,3.5,3.5
+frames 30
+shot shed-north-west.png
+cam 27,3.5,4 5,3.5,3.5
+frames 30
+shot shed-east.png

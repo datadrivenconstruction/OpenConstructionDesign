@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Kontrollér tegningerne mod modellen",
  "api.cmd.dimension_view": "Højde- og breddemål på et snit eller en facade",
  "api.cmd.set_loads": "Sæt eller fjern laster på elementer",
- "api.cmd.set_display_units": "Angiv visningsenheder: metriske eller britiske (fod-tommer)",
  "api.cmd.add_annotation": "Tilføj en tekstnote, henvisning, område eller punktkote til en plan",
  "api.cmd.add_dims": "Tilføj lineære, vinkel- eller radiusmål, målkæder eller automatiske mål",
  "api.cmd.add_railing": "Tilføj et gelænder langs en sti eller på en trappe",

@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "extrémité de barre libre",
  "rebar.an.issue.short": "la barre est trop courte",
  "rebar.an.issue.close_nodes": "des nœuds sont proches mais non fusionnés",
- "rebar.an.issue.unsupported": "aucun chemin jusqu'à un appui",
- "rebar.host.pile": "Pieu",
- "rebar.host.raft": "Radier",
- "rebar.host.strip_footing": "Semelle filante"
+ "rebar.an.issue.unsupported": "aucun chemin jusqu'à un appui"
 }
