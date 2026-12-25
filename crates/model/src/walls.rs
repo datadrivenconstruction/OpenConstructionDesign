@@ -682,9 +682,7 @@ impl Model {
                 ],
             )?;
             let id = db.last_insert_rowid();
-            let inv = Inv::default().delete("opening", "id", id);
-            let again = crate::roof_auto::opening_trims(db, id)?;
-            Ok((id, id, crate::roof_auto::sync_openings(db, inv, again.as_slice())?))
+            Ok((id, id, Inv::default().delete("opening", "id", id)))
         })
     }
 
@@ -713,7 +711,6 @@ impl Model {
             )?;
             let mut ids = Vec::with_capacity(os.len());
             let mut inv = Inv::default();
-            let mut again = vec![];
             for (wall, o, swing) in os {
                 if has.query_row([wall], |r| r.get::<_, i64>(0))? == 0 {
                     return invalid(&format!("opening: no wall {wall}"));
@@ -730,10 +727,8 @@ impl Model {
                 ])?;
                 let id = db.last_insert_rowid();
                 inv = inv.delete("opening", "id", id);
-                again.extend(crate::roof_auto::opening_trims(db, id)?);
                 ids.push(id);
             }
-            let inv = crate::roof_auto::sync_openings(db, inv, &again)?;
             let first = ids[0];
             Ok((ids, first, inv))
         })
@@ -779,7 +774,7 @@ impl Model {
         }
         self.op("wall_opening_update", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
-            let mut again: Vec<i64> = crate::roof_auto::opening_trims(db, id)?.into_iter().collect();
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             let n = db.execute(
                 "UPDATE opening SET along=?2,width=?3,sill=?4,height=?5,kind=?6 WHERE id=?1",
                 params![id, o.along, o.width, o.sill, o.height, o.kind],
@@ -794,8 +789,7 @@ impl Model {
                     params![id, s.side, s.hinge],
                 )?;
             }
-            again.extend(crate::roof_auto::opening_trims(db, id)?);
-            let inv = crate::roof_auto::sync_openings(db, inv, &again)?;
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
@@ -832,12 +826,12 @@ impl Model {
     pub fn delete_opening(&mut self, id: i64) -> Result<(), Error> {
         self.op("wall_opening_delete", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
-            let again = crate::roof_auto::opening_trims(db, id)?;
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             if db.execute("DELETE FROM opening WHERE id=?1", [id])? == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
             let inv = crate::sketch::drop_owned(db, inv, "opening", id)?;
-            let inv = crate::roof_auto::sync_openings(db, inv, again.as_slice())?;
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
