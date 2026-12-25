@@ -492,6 +492,8 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
     true
 }
 
+thread_local!(static MODE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) });
+
 /// Snaps the body top onto the polyline: cuts the mesh at the profile's kinks and steps and moves only
 /// the top-face vertices (z = `base + height`, normal up); other faces at the same
 /// elevation (the underside of a lintel above the wall) are left untouched. Mesh volume = [`integral`].
@@ -524,7 +526,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     let inside = |u: f64| u > lo + eps && u < hi - eps;
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| inside(u)).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= eps);
-    if needs_exact_cut(mesh, &top_v, a, dir, base, top, &cuts, (ez, eps)) {
+    if MODE.get() != 1 && (MODE.get() == 2 || needs_exact_cut(mesh, &top_v, a, dir, base, top, &cuts, (ez, eps))) {
         if cut_above(mesh, &top_v, a, dir, base, height, top, &cuts, eps) {
             join_planes(mesh, &planes);
             return;
@@ -575,7 +577,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     // slice points inside a side face stayed at the old height: refill it from its outline
     crate::face_fill::refill_faces(mesh, &top_v, n0);
     // a side whose outline touches itself (openings with a common corner) is not filled again
-    if !above_lid && !stays_under(mesh, a, dir, base, top, (ez, eps)) {
+    if MODE.get() != 1 && !above_lid && !stays_under(mesh, a, dir, base, top, (ez, eps)) {
         let (mut exact, lid) = whole;
         if cut_above(&mut exact, &lid, a, dir, base, height, top, &cuts, eps) {
             *mesh = exact;
@@ -610,6 +612,36 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn time_of_the_exact_cut() {
+        use crate::layered::Opening;
+        let win = |along| Opening { along, width: 1.2, sill: 0.9, height: 1.2 };
+        let gable = |low: f64| vec![(0.0, low), (4.5, low + 3.0), (LEN, low)];
+        let mut out = String::new();
+        for (name, low, ops) in [("2 windows, eave 2.6", 2.6, vec![win(1.5), win(5.5)]), ("5 windows, eave 2.6", 2.6, [0.6, 2.2, 3.9, 5.5, 7.1].map(win).to_vec()), ("2 windows, eave 1.2", 1.2, vec![win(2.8), win(5.0)])] {
+            let b = Body { t: 0.3, height: 9.0, top: gable(low), base: vec![], ops, miter: (1.0, 1.0), turned: true };
+            for round in 0..2 {
+                let mut spent = [0.0; 4];
+                let mut tris = [0; 4];
+                for (k, plain) in [None, Some(1), Some(2), Some(0)].into_iter().enumerate() {
+                    MODE.set(plain.unwrap_or(0));
+                    let from = std::time::Instant::now();
+                    for _ in 0..200 {
+                        let (mut m, _, a, dir) = b.build();
+                        if plain.is_some() {
+                            apply(&mut m, a, dir, 3.0, b.height, &b.top);
+                        }
+                        tris[k] = m.triangles.len();
+                    }
+                    spent[k] = from.elapsed().as_secs_f64() * 1e3;
+                }
+                out += &format!("{name}, round {round}, 200 bodies, ms: built {:.1}, with the plain way {:.1}, with the exact cut {:.1}, as shipped {:.1}; triangles {tris:?}\n", spent[0], spent[1], spent[2], spent[3]);
+            }
+        }
+        MODE.set(0);
+        panic!("measured:\n{out}");
+    }
 
     // the exact cut refused a body and the plain way took over
     thread_local!(pub(super) static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
