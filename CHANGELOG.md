@@ -10,6 +10,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
 - The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. A wall that runs out past the eave in line with a gable wall ends at the roof edge too, unless most of that line lies outside the roof, other walls go on from its end or another building stands beside it; in an existing project, edit the roof once, for example its overhang, to bring such walls to it. Any other wall near the edge of the roof keeps its height past it.
 - A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
+- A parapet higher than a flat roof keeps its height when the roof is drawn to its axis. In an existing project such a wall gets its height back when it or the roof is edited.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a wall that rises above the roof it is attached to.
 - A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
