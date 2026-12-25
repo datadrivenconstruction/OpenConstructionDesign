@@ -304,27 +304,34 @@ impl Model {
     }
 
     /// Gross volume of every trimmed or raised wall: its layers with their corner joints, before
-    /// openings, columns and joined elements are taken out. A plain prism is not in the map.
+    /// openings, columns and joined elements are taken out. A plain prism is not in the map; where
+    /// a level cannot be measured, its walls have their built face without the corner joints.
     pub fn built_wall_gross(&self) -> Result<std::collections::HashMap<i64, f64>, Error> {
+        let faces = self.wall_face_areas()?;
         let mut out: std::collections::HashMap<i64, f64> =
-            self.wall_face_areas()?.into_iter().filter_map(|(id, f)| Some((id, f.filled?))).collect();
+            faces.iter().filter_map(|(id, f)| Some((*id, f.filled?))).collect();
         if out.is_empty() {
             return Ok(out);
         }
         let mut st = self.db.prepare("SELECT id, level FROM wall")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
-        let mut used = std::collections::HashSet::new();
+        let mut used: std::collections::HashMap<i64, Vec<i64>> = Default::default();
         for row in rows {
             let (id, level) = row?;
             if out.contains_key(&id) {
-                used.insert(level);
+                used.entry(level).or_default().push(id);
             }
         }
         for (level, elevation) in crate::walls::levels(&self.db)? {
-            if !used.contains(&level) {
+            let Some(ids) = used.get(&level) else {
                 continue;
-            }
-            for (wall, _, _, _, volume) in crate::walls::level_walls(&self.db, level, elevation)?.rows {
+            };
+            // an undo may leave an opening outside its wall: that stops no export
+            let Ok(walls) = crate::walls::level_walls(&self.db, level, elevation) else {
+                out.extend(ids.iter().map(|id| (*id, faces[id].gross_volume)));
+                continue;
+            };
+            for (wall, _, _, _, volume) in walls.rows {
                 if let Some(v) = out.get_mut(&wall) {
                     *v += volume;
                 }
