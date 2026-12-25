@@ -192,7 +192,7 @@ with sync_playwright() as p:
     def texts():
         return json.loads(ev("T.ed.screen()") or "{}").get("texts", [])
 
-    def said(part):
+    def on_canvas(part):
         return [t for t in texts() if part in t["t"]]
 
     def still():
@@ -219,7 +219,7 @@ with sync_playwright() as p:
         shot(name)
         im = still()
         colours = len(im.getcolors(1 << 22))
-        card = [t["t"] for t in said("unavailable")]
+        card = [t["t"] for t in on_canvas("unavailable")]
         share = wall_share(name)
         rec(label, not card and colours >= 12 and share > .05, f"wall pixels {share:.1%}, {colours} colours, card {card}; console {errs}")
         return share
@@ -232,8 +232,8 @@ with sync_playwright() as p:
         ev("T.ed.watch_screen(true)")
         key("Control+3"); until("the 3D view", lambda: json.loads(ev("T.ed.screen()") or "{}").get("view3d"))
         full = look("3d_1_wall", "3D shows the drawn wall")
-        palette("section box"); until("the section box panel", lambda: said("To (X, Y, Z)"))
-        label = said("To (X, Y, Z)")[0]
+        palette("section box"); until("the section box panel", lambda: on_canvas("To (X, Y, Z)"))
+        label = on_canvas("To (X, Y, Z)")[0]
         x_field = min((t for t in texts() if abs(t["y"] - label["y"]) < 6 and t["x"] > label["x"] + 5), key=lambda t: t["x"])
         click(x_field["x"] + x_field["w"] / 2, x_field["y"] + x_field["h"] / 2); frames(5)
         key("Control+a"); g.keyboard.type("2500"); frames(); key("Enter"); frames(10)
