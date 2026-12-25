@@ -4484,8 +4484,24 @@ mod tests {
         assert!(issues.is_empty(), "{issues:?}");
         let clip = clip_box(&j.fillers[0], -0.5, 0.9, -0.1, 0.1);
         assert!(clip > 0.0);
+        // the filler is drawn with the wall that owns it: the walls less their own layers
+        let ops: Vec<_> = e.walls.iter().map(|w| if w.id == e.openings[0].wall { vec![(-0.5, 1.4)] } else { vec![] }).collect();
+        let ops: Vec<Vec<ddc_geom::layered::Opening>> = ops
+            .into_iter()
+            .map(|o| {
+                let cut = |(along, width)| ddc_geom::layered::Opening { along, width, sill: 0.0, height: 2.1 };
+                o.into_iter().map(cut).collect()
+            })
+            .collect();
+        let fps: Vec<_> = strips
+            .iter()
+            .enumerate()
+            .map(|(i, s)| ddc_geom::layered::layer_footprints(s, &j.pieces[i], i, tol).unwrap())
+            .collect();
+        let own = ddc_geom::cut::cut_walls(&strips, &fps, &ops, &[], &[], tol);
+        let layers: f64 = own.walls.iter().flatten().flatten().map(|b| b.as_ref().unwrap().volume).sum();
         near(
-            scene_volume(&sc, |el| el == u32::MAX - 1),
+            scene_volume(&sc, |el| (el as usize) < e.walls.len()) - layers,
             fa * h - clip * 2.1,
         );
     }

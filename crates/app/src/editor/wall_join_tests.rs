@@ -197,3 +197,43 @@ fn a_corner_keeps_its_mitre_when_no_wall_covers_or_it_was_chosen() {
     ed.reload().unwrap();
     mitred(&ed, (3.0, 1.2));
 }
+
+/// The piece between three walls that meet at a point is part of a wall: counted, drawn and
+/// exported with it, as high as that wall and no higher.
+#[test]
+fn the_piece_between_three_walls_belongs_to_a_wall() {
+    let star = |t: f64, h: [f64; 3]| -> Vec<W> {
+        let ends = [(5.0, 0.0), (-3.0, 3.0), (-3.0, -3.0)];
+        (0..3).map(|i| ((0.0, 0.0), ends[i], t, 0.0, h[i])).collect()
+    };
+    let corner = |t: f64| -> Vec<W> {
+        vec![
+            ((0.0, 0.0), (5.0, 0.0), 0.38, 0.0, 3.0),
+            ((0.0, 0.0), (0.0, 4.0), 0.38, 0.0, 3.0),
+            ((0.0, 0.0), (-3.0, -3.0), t, 0.0, 3.0),
+        ]
+    };
+    for (walls, top) in [
+        (star(0.2, [3.0; 3]), 3.0),
+        (star(0.38, [3.0; 3]), 3.0),
+        (star(0.2, [1.2; 3]), 1.2),
+        (star(0.2, [1.2, 1.2, 3.0]), 3.0),
+        (corner(0.1), 3.0),
+    ] {
+        let ed = level_of(&walls);
+        volumes(&ed);
+        let scene = ed.scene();
+        assert!(scene.meshes.iter().all(|m| m.element != crate::scene_ids::EDITOR_MISC), "{walls:?}");
+        // the node is filled up to the top of the highest wall
+        let at = ed.plan_origin.to_scene([0.0, 0.0, 0.0]);
+        let highest = scene
+            .meshes
+            .iter()
+            .filter(|m| m.element < 3)
+            .flat_map(|m| &m.positions)
+            .filter(|p| (p[0] - at.x).hypot(p[1] - at.y) < 0.6)
+            .map(|p| f64::from(p[2]))
+            .fold(f64::MIN, f64::max);
+        assert!((highest - top).abs() < 1e-4, "{walls:?}: {highest}");
+    }
+}
