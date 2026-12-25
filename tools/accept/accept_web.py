@@ -1,7 +1,7 @@
 """Browser edition acceptance: py -3 accept_web.py 1.6.1-web.1 DIR_WITH_RELEASE_FILES [SHOTS_DIR]
 DIR is an unpacked bundle (manifest.json in it; the signature check is left out), or holds OpenConstructionDesign-v<version>-web.zip, its .minisig and latest-web.json. Nothing leaves localhost.
 One json line per check: results/web_<version>.jsonl. Exit 1 when a check failed."""
-import base64, hashlib, json, math, os, shutil, struct, sys, threading, time, zipfile
+import base64, hashlib, io, json, math, os, shutil, struct, sys, threading, time, zipfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "web"))
@@ -9,6 +9,7 @@ from opens import opens
 from serve import serve
 from settle import wait_model_loaded
 from nacl.signing import VerifyKey
+from PIL import Image
 from playwright.sync_api import Error, sync_playwright
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -185,6 +186,64 @@ with sync_playwright() as p:
         until("the wall tool armed by the start card", lambda: state()["armed"])
         two_clicks(753)
 
+    # the 3D picture: a card instead of the model, or a blank canvas, must not pass
+    VIEW_3D = (270, 275, 1320, 770)  # the 3D canvas between the view bar and the floating bars
+
+    def texts():
+        return json.loads(ev("T.ed.screen()") or "{}").get("texts", [])
+
+    def said(part):
+        return [t for t in texts() if part in t["t"]]
+
+    def still():
+        """The picture of the page once two looks at it are the same."""
+        last = [b""]
+        def same():
+            now = g.screenshot()
+            ok, last[0] = now == last[0], now
+            return ok
+        until("the picture to stand still", same)
+        return Image.open(io.BytesIO(last[0])).convert("RGB").crop(VIEW_3D)
+
+    def wall_share(name):
+        """Share of the canvas that turns blue when everything is selected: the wall that is drawn."""
+        a = still()
+        key("Control+a"); until("the wall selected in 3D", lambda: len(json.loads(ev("T.ed.selection()"))) == 1)
+        b = still()
+        b.save(SHOTS / f"{name}_selected.png")
+        key("Escape"); until("nothing selected", lambda: not json.loads(ev("T.ed.selection()")))
+        blue = sum(1 for p, q in zip(a.getdata(), b.getdata()) if q[2] - q[0] > 40 and p[2] - p[0] <= 40)
+        return blue / (a.width * a.height)
+
+    def look(name, label):
+        shot(name)
+        im = still()
+        colours = len(im.getcolors(1 << 22))
+        card = [t["t"] for t in said("unavailable")]
+        share = wall_share(name)
+        rec(label, not card and colours >= 12 and share > .05, f"wall pixels {share:.1%}, {colours} colours, card {card}; console {errs}")
+        return share
+
+    def palette(command):
+        ev("T.ed.run_command('app.palette')"); frames(5)
+        g.keyboard.type(command); frames(5); key("Enter"); frames(5)
+
+    def check_3d():
+        ev("T.ed.watch_screen(true)")
+        key("Control+3"); until("the 3D view", lambda: json.loads(ev("T.ed.screen()") or "{}").get("view3d"))
+        full = look("3d_1_wall", "3D shows the drawn wall")
+        palette("section box"); until("the section box panel", lambda: said("To (X, Y, Z)"))
+        label = said("To (X, Y, Z)")[0]
+        x_field = min((t for t in texts() if abs(t["y"] - label["y"]) < 6 and t["x"] > label["x"] + 5), key=lambda t: t["x"])
+        click(x_field["x"] + x_field["w"] / 2, x_field["y"] + x_field["h"] / 2); frames(5)
+        key("Control+a"); g.keyboard.type("2500"); frames(); key("Enter"); frames(10)
+        cut = look("3d_2_section_cut", "a section cut in 3D keeps drawing the wall")
+        rec("the section cut cuts the wall", cut < .85 * full, f"wall pixels {full:.1%} whole, {cut:.1%} cut")
+        palette("realistic"); palette("quality"); frames(30)
+        look("3d_3_shadows", "3D with shadows on shows the wall")
+        probe = ev("T.ed.shadow_probe()")
+        rec("the sun shadow is drawn", "on: true" in probe and "drawn: 0" not in probe, probe)
+
     try:
         load()
         first = ev("T.ed.first_frame_ms()")
@@ -324,6 +383,9 @@ with sync_playwright() as p:
         key("Escape"); key("Escape")
         rec("PDF and XLSX: see pictures 11 and 12", None, "grey row or a reason in the status line")
         shot("10_after_exports")
+        for f in (WORK / "store").iterdir():
+            f.unlink()
+        load(); draw(); check_3d()
     except (Stuck, Error) as e:
         last = log = "unknown"
         try:
