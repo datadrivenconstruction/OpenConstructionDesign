@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The wall bodies the 3D view draws stay under the roof: no point of a wall stands more than
 //! `POKE` above the roof's top surface on the same vertical. The stored top profile alone does not
 //! show this: the drawn body is cut from it separately.
