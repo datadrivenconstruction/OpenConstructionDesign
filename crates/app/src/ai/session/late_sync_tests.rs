@@ -242,3 +242,34 @@ fn a_chat_turn_behind_a_failed_refresh_asks_the_provider_nothing() {
     r.turn_over();
     assert_eq!(r.provider.requests().len(), 1, "the next turn brings a good copy");
 }
+
+#[test]
+fn a_copy_that_missed_the_applys_records_does_not_answer_for_the_applied_model() {
+    let mut r = Rig::new();
+    let (_, work) = r.s.paths.clone().expect("the copies are open");
+    // a reader of the work copy holds its log, so the copy cannot become the new base
+    let reader = Model::open_copy(work.to_str().unwrap()).unwrap();
+    reader.sql().execute_batch("BEGIN; SELECT count(*) FROM wall;").unwrap();
+    let new = r.wall(2.0);
+    // what an Apply leaves
+    let head = r.ed.model.change_head();
+    r.s.head = head;
+    r.s.asked = head;
+    let src = ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 0);
+    let stamped = Some((vec![("wall".to_string(), new, "height".to_string())], src));
+    r.s.acked_send(ToWorker::Applied { head, op_seq: 0, stamped });
+    let read = r.ask("query_spatial", count());
+    let out = r.answer(read);
+    let v: J = serde_json::from_str(&out.text).unwrap();
+    assert!(out.is_error, "answered from a copy without the applied wall: {v}");
+    assert_eq!((&v["reason"], &v["code"]), (&json!("model_changed"), &json!("busy")), "{v}");
+    r.until("the failure was not reported", |s| s.force_sync.then_some(()));
+    assert_eq!(r.failures(), 1);
+
+    drop(reader);
+    r.until("no fresh copy came", |s| (!s.force_sync && !s.sync_out).then_some(()));
+    let again = r.ask("query_spatial", count());
+    let out = r.answer(again);
+    let seen: J = serde_json::from_str(&out.text).unwrap();
+    assert_eq!(seen["total"], 2, "{seen}");
+}

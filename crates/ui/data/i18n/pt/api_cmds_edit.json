@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Verificar os desenhos com o modelo",
  "api.cmd.dimension_view": "Cotas de altura e largura num corte ou alçado",
  "api.cmd.set_loads": "Definir ou remover cargas em elementos",
- "api.cmd.set_display_units": "Definir as unidades de apresentação: métricas ou imperiais (pés-polegadas)",
  "api.cmd.add_annotation": "Adicionar a uma planta uma nota, chamada, região ou cota de ponto",
  "api.cmd.add_dims": "Adicionar cotas lineares, angulares ou radiais, cadeias ou cotas automáticas",
  "api.cmd.add_railing": "Adicionar um guarda-corpo ao longo de um percurso ou numa escada",

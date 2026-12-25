@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Kontrolli jooniseid mudeli järgi",
  "api.cmd.dimension_view": "Kõrgus- ja laiusmõõdud lõikel või vaatel",
  "api.cmd.set_loads": "Määra või eemalda elementide koormused",
- "api.cmd.set_display_units": "Määra kuvaühikud: meetermõõdustik või imperiaalsed (jalad-tollid)",
  "api.cmd.add_annotation": "Lisage plaanile tekstimärkus, viitejoon, ala või kõrgusmärk",
  "api.cmd.add_dims": "Lisage joon-, nurga- või raadiusmõõte, mõõdukette või automaatmõõte",
  "api.cmd.add_railing": "Lisage piire mööda trajektoori või trepile",

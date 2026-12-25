@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "קצה אלמנט חופשי",
  "rebar.an.issue.short": "האלמנט קצר מדי",
  "rebar.an.issue.close_nodes": "צמתים קרובים אך לא מאוחדים",
- "rebar.an.issue.unsupported": "אין נתיב לתמיכה",
- "rebar.host.pile": "כלונס",
- "rebar.host.raft": "רפסודה",
- "rebar.host.strip_footing": "יסוד רציף"
+ "rebar.an.issue.unsupported": "אין נתיב לתמיכה"
 }
