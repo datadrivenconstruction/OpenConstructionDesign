@@ -1,21 +1,20 @@
-name: readme paths
+name: repository checks
+# ci.yml leaves out changes of text only; the lints and tool tests read the README and the changelog as well
 on:
   push:
     branches: [main]
-    paths: ['README.md', 'tools/readme_paths.py', 'crates/script/data/recipes/**', 'docs/**']
   pull_request:
-    paths: ['README.md', 'tools/readme_paths.py', 'crates/script/data/recipes/**', 'docs/**']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  readme-paths:
-    name: every path in README exists
+  checks:
+    name: lints and tool tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python tools/readme_paths.py
+      - run: python tools/repo_checks.py
