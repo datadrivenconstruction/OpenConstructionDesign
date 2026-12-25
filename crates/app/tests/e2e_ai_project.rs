@@ -907,12 +907,27 @@ fn walls_the_roof_retops_are_not_read_as_hand_edits() {
     apply_and_check(&mut s, &mut ed);
     assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), Vec::<String>::new());
     let wall = ids(&ed.model, "wall")[0];
-    ed.model
+    let sql = "SELECT ax, ay, bx, by, level, base_offset, height, wtype, offset0, bulge FROM wall WHERE id=?1";
+    let (mut spec, bulge) = ed
+        .model
         .sql()
-        .execute("UPDATE wall SET height=height+0.25 WHERE id=?1", [wall])
+        .query_row(sql, [wall], |r| {
+            let spec = ddc_model::WallSpec {
+                a: (r.get(0)?, r.get(1)?),
+                b: (r.get(2)?, r.get(3)?),
+                level: r.get(4)?,
+                base_offset: r.get(5)?,
+                height: r.get(6)?,
+                wall_type: r.get(7)?,
+                offset0: r.get(8)?,
+            };
+            Ok((spec, r.get(9)?))
+        })
         .unwrap();
-    // the quantities of the hand edit are part of the state one undo returns to
-    ed.model.settle_derived().unwrap();
+    spec.height += 0.25;
+    ed.model
+        .apply_edits(&[ddc_model::Edit::Wall { id: wall, spec, bulge }])
+        .unwrap();
     turn(&mut s, &mut ed, "steeper", Mode::Propose);
     apply_revision_and_check(&mut s, &mut ed);
     // the wall edited before the revision is still named, and none the roof retopped
