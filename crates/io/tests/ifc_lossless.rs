@@ -308,6 +308,78 @@ fn walls_under_a_roof_keep_their_height() {
     assert!(walls.is_empty(), "wall quantities after a round trip: {walls:?}");
 }
 
+/// Axis length and top of every wall, in the order of their axes.
+fn tops(m: &Model) -> Vec<(f64, Vec<(f64, f64)>)> {
+    let mut st = m.sql().prepare("SELECT id, ax, ay, bx, by FROM wall ORDER BY ax, ay, bx, by").unwrap();
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?))).unwrap();
+    rows.map(|r| r.unwrap())
+        .map(|(id, ax, ay, bx, by)| ((bx - ax).hypot(by - ay), m.wall_top_profile(id).unwrap().expect("under the roof")))
+        .collect()
+}
+
+fn assert_same_tops(what: &str, m: &Model, back: &Model) {
+    let (before, after) = (tops(m), tops(back));
+    assert_eq!(before.len(), after.len(), "{what}");
+    for ((len, a), (_, b)) in before.iter().zip(&after) {
+        for u in [-0.1, -0.05, 0.001, len / 3.0, len / 2.0, len - 0.001, len + 0.05, len + 0.1] {
+            let (x, y) = (ddc_geom::top::height_at(a, u), ddc_geom::top::height_at(b, u));
+            assert!((x - y).abs() < 1e-4, "{what}: at {u} m the top was {x}, it came back as {y}: {a:?}, {b:?}");
+        }
+    }
+}
+
+/// A corner carries the wall past the end of its axis; the top keeps its slope there, also in a
+/// project saved after the import and opened again.
+#[test]
+fn wall_tops_keep_their_slope_in_the_corners() {
+    let m = native();
+    assert!(tops(&m).iter().any(|(_, t)| t[0].0 < -0.05), "a top reaches past its axis");
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (first, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-ifc-corner-tops-{}-{schema:?}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("back.ddc");
+        let path = file.to_str().unwrap();
+        {
+            let mut back = Model::open(path).unwrap();
+            import_ifc(&mut back, first.as_bytes()).unwrap();
+            assert_same_tops(&format!("{schema:?} imported"), &m, &back);
+        }
+        let back = Model::open(path).unwrap();
+        assert_same_tops(&format!("{schema:?} opened again"), &m, &back);
+        drop(back);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Tops that end with the axis, as versions up to 2.1.1 wrote them, come back unchanged.
+#[test]
+fn wall_tops_that_end_with_the_axis_come_back_as_they_were() {
+    let mut m = native();
+    let ids: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    for id in ids {
+        let (len, t) = (m.wall_length(id).unwrap(), m.wall_top_profile(id).unwrap().expect("under the roof"));
+        let end = |u: f64| (u, ddc_geom::top::height_at(&t, u));
+        let mut cut = vec![end(0.0)];
+        cut.extend(t.iter().copied().filter(|p| p.0 > 1e-6 && p.0 < len - 1e-6));
+        cut.push(end(len));
+        m.set_wall_top_profile(id, Some(&cut)).unwrap();
+    }
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (first, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, first.as_bytes()).unwrap();
+        assert_same_tops(&format!("{schema:?}"), &m, &back);
+        for (len, t) in tops(&back) {
+            assert!(t[0].0 > -1e-6 && t[t.len() - 1].0 < len + 1e-6, "{schema:?}: no points past the axis: {t:?}");
+        }
+        assert_lossless("tops that end with the axis", &first, schema);
+    }
+}
+
 #[test]
 fn stairs_keep_their_properties() {
     const STAIR: [&str; 2] = ["IFCSTAIR", "IFCSTAIRFLIGHT"];

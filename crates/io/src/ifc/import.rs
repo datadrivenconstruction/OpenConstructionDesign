@@ -3236,11 +3236,13 @@ fn elevation_rings(rd: &mut Rd, e: &Entity, fr: &Frame) -> Vec<(Vec<V3>, V3)> {
 /// Top of a straight wall a→b (bottom at `z0`, flat top at `height`) cut by elevations
 /// extruded across it: the upper edge of the elevations over the wall, (u along the axis, h
 /// above the bottom); `None` when it is flat at `height` or no elevation runs across the wall.
+/// `reach`: the stretch of the axis line the body takes, past the axis ends in corners.
 fn elevation_top(
     a: (f64, f64),
     b: (f64, f64),
     z0: f64,
     height: f64,
+    reach: (f64, f64),
     elevations: &[(Vec<V3>, V3)],
 ) -> Option<Vec<(f64, f64)>> {
     let l = (b.0 - a.0).hypot(b.1 - a.1);
@@ -3270,8 +3272,9 @@ fn elevation_top(
         }
         best
     };
-    let mut us: Vec<f64> = vec![0.0, l];
-    us.extend(rings.iter().flatten().map(|p| p.0).filter(|u| *u > 1e-9 && *u < l - 1e-9));
+    let (u0, u1) = (reach.0.min(0.0), reach.1.max(l));
+    let mut us: Vec<f64> = vec![u0, u1];
+    us.extend(rings.iter().flatten().map(|p| p.0).filter(|u| *u > u0 + 1e-9 && *u < u1 - 1e-9));
     us.sort_by(f64::total_cmp);
     us.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
     // left and right limits at each vertex keep steps in the top
@@ -3287,6 +3290,13 @@ fn elevation_top(
             }
         }
     }
+    // a top flat past an axis end needs no point there
+    while prof.len() > 2 && prof[1].0 < 1e-9 && (prof[0].1 - prof[1].1).abs() < 1e-9 {
+        prof.remove(0);
+    }
+    while prof.len() > 2 && prof[prof.len() - 2].0 > l - 1e-9 && (prof[prof.len() - 1].1 - prof[prof.len() - 2].1).abs() < 1e-9 {
+        prof.pop();
+    }
     if prof.len() < 2
         || prof.iter().any(|p| !(p.1 > 1e-6))
         || prof.iter().all(|p| (p.1 - height).abs() < 1e-9)
@@ -3294,6 +3304,14 @@ fn elevation_top(
         return None;
     }
     Some(straight_runs(prof))
+}
+
+/// Stretch of the line a→b that `pts` take, in metres from a.
+fn along(a: (f64, f64), b: (f64, f64), pts: &[V3]) -> (f64, f64) {
+    let l = (b.0 - a.0).hypot(b.1 - a.1);
+    pts.iter()
+        .map(|p| ((p[0] - a.0) * (b.0 - a.0) + (p[1] - a.1) * (b.1 - a.1)) / l)
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), u| (lo.min(u), hi.max(u)))
 }
 
 /// Drops interior points of a profile that lie on a straight run.
@@ -3561,6 +3579,7 @@ fn wall(
         .map(|(o, n)| (fr.apply(o), fr.dir(n)))
         .collect();
     let elevations = elevation_rings(rd, e, &fr);
+    let single = segs.len() == 1;
     let mut ids = vec![];
     for (a, b, bulge) in segs {
         let (top, h) = if bulge == 0.0 && !planes.is_empty() {
@@ -3573,7 +3592,9 @@ fn wall(
                 Err(_) => (None, height),
             }
         } else if bulge == 0.0 && !elevations.is_empty() {
-            match elevation_top(a, b, zmin, height, &elevations) {
+            // several axis pieces share one body: each keeps to its own ends
+            let reach = if single { along(a, b, &pts) } else { (0.0, 0.0) };
+            match elevation_top(a, b, zmin, height, reach, &elevations) {
                 Some(t) => {
                     let h = t.iter().map(|p| p.1).fold(0.0, f64::max);
                     (Some(t), h)
