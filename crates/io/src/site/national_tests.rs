@@ -16,7 +16,6 @@ use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl};
 use super::national::*;
 use super::vgrid::*;
 use super::web::{Cache, Fetch, Net, Run};
-use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
