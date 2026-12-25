@@ -1078,9 +1078,21 @@ fn in_line(ws: &Lines, c: &Cand, roofs: &[&Ctx], rl: &Rules, new: Option<&std::c
     let left = v2(-dir.y, dir.x);
     let own = c.faces[1] - c.faces[0];
     let shows = |r: &Ctx, but: Option<&std::collections::HashSet<i64>>| {
+        let along = |row: &Row| {
+            let (p, q) = (a + dir * row.lo, a + dir * row.hi);
+            Cand { a: (p.x, p.y), b: (q.x, q.y), ..*c }
+        };
+        // a wall below the roof that does not stand under it (a fence, a garden wall) tells nothing
         let row = ws.row(c.id, a, b, own, but);
-        let (p, q) = (a + dir * row.lo, a + dir * row.hi);
-        let whole = Cand { a: (p.x, p.y), b: (q.x, q.y), ..*c };
+        let edge = segments(r, &along(&row), false).iter().fold(f64::INFINITY, |m, s| m.min(s[1]).min(s[3]));
+        let fence = |o: &Line| {
+            let l = Cand { a: (o.a.x, o.a.y), b: (o.b.x, o.b.y), ..*c };
+            o.top < edge && share(&segments(r, &l, false)) < rl.min_cover * l.len()
+        };
+        let mut none: std::collections::HashSet<i64> = but.cloned().unwrap_or_default();
+        none.extend(row.walls.iter().map(|&i| &ws.all[i]).filter(|o| fence(o)).map(|o| o.id));
+        let row = ws.row(c.id, a, b, own, Some(&none));
+        let whole = along(&row);
         let over = segments(r, &whole, false);
         if share(&over) < rl.min_cover * whole.len() {
             return false;
@@ -1095,10 +1107,10 @@ fn in_line(ws: &Lines, c: &Cand, roofs: &[&Ctx], rl: &Rules, new: Option<&std::c
             (false, true) => left,
             _ => return false,
         };
-        if ws.meets(c, &row, to * -1.0, but) || !ws.meets(c, &row, to, but) {
+        let there = |o: &Line| !none.contains(&o.id);
+        if ws.meets_one(c, &row, to * -1.0, |o| there(o) && !fence(o)) || !ws.meets_one(c, &row, to, there) {
             return false;
         }
-        let there = |o: &Line| !but.is_some_and(|but| but.contains(&o.id));
         let low = row.walls.iter().map(|&i| &ws.all[i]).any(|o| {
             let l = Cand { a: (o.a.x, o.a.y), b: (o.b.x, o.b.y), ..*c };
             let s = segments(r, &l, false);
@@ -1109,9 +1121,15 @@ fn in_line(ws: &Lines, c: &Cand, roofs: &[&Ctx], rl: &Rules, new: Option<&std::c
     for r in roofs.iter().filter(|r| sloping(r)) {
         let segs = segments(r, c, false);
         let (from, to) = segs.iter().fold((len, 0.0f64), |(p, q), s| (p.min(s[0]), q.max(s[2])));
-        // in one stretch, sticking out, and above the roof
+        // over the wall's base, in one stretch, and sticking out
         let out = [from > TOUCH, len - to > TOUCH];
-        if segs.is_empty() || out == [false; 2] || to - from - share(&segs) > 1e-6 || c.base + c.height < high(&segs) {
+        if high(&segs) <= c.base + rl.min_height.max(EPS) + EPS || out == [false; 2] || to - from - share(&segs) > 1e-6 {
+            continue;
+        }
+        // above the roof where it leaves it; a short piece above all of the roof over it, so that nothing rises
+        let flat = c.base + c.height;
+        let leaves = |e: usize| segs.iter().any(|s| if e == 0 { s[0] - from < EPS && flat > s[1] } else { to - s[2] < EPS && flat > s[3] });
+        if (share(&segs) < rl.min_cover * len && flat < high(&segs)) || (0..2).any(|e| out[e] && !leaves(e)) {
             continue;
         }
         let free = ws.joints(c, None).map(|j| j == 0.0);
