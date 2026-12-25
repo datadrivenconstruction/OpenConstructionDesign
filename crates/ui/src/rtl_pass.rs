@@ -74,8 +74,9 @@ struct Todo {
     rows: usize,
 }
 
-/// `fields` are the text fields of the shape's layer: Hebrew drawn in one stays as typed.
-fn find(shape: &Shape, fields: &[Rect], path: &mut Vec<usize>, out: &mut Vec<(Vec<usize>, Arc<LayoutJob>, usize)>, letters: &mut BTreeSet<char>) {
+/// `fields` are the text fields of the shape's layer: Hebrew drawn in one stays as typed. A long
+/// line scrolled in a field starts left of it, so what `clip` leaves visible is what counts.
+fn find(shape: &Shape, clip: Rect, fields: &[Rect], path: &mut Vec<usize>, out: &mut Vec<(Vec<usize>, Arc<LayoutJob>, usize)>, letters: &mut BTreeSet<char>) {
     if let Shape::Text(t) = shape {
         if !t.galley.text().is_ascii() {
             letters.extend(t.galley.text().chars().filter(|c| crate::i18n_fonts::foreign(*c)));
@@ -86,14 +87,14 @@ fn find(shape: &Shape, fields: &[Rect], path: &mut Vec<usize>, out: &mut Vec<(Ve
             if unshaped(t.galley.text())
                 || broken_visual(&t.galley)
                 || crate::rtl::logical_hebrew(t.galley.text())
-                    && !fields.iter().any(|f| f.contains(t.pos + egui::vec2(1.0, t.galley.size().y / 2.0))) =>
+                    && !fields.iter().any(|f| f.contains(t.galley.rect.translate(t.pos.to_vec2()).intersect(clip).center())) =>
         {
             out.push((path.clone(), t.galley.job.clone(), t.galley.rows.len()));
         }
         Shape::Vec(v) => {
             for (i, s) in v.iter().enumerate() {
                 path.push(i);
-                find(s, fields, path, out, letters);
+                find(s, clip, fields, path, out, letters);
                 path.pop();
             }
         }
@@ -185,7 +186,7 @@ fn shape_pass(ctx: &Context) {
             let own: Vec<Rect> = fields.iter().filter(|(l, _)| *l == layer).map(|(_, r)| *r).collect();
             for (idx, cs) in list.all_entries().enumerate() {
                 let mut found = vec![];
-                find(&cs.shape, &own, &mut vec![], &mut found, &mut letters);
+                find(&cs.shape, cs.clip_rect, &own, &mut vec![], &mut found, &mut letters);
                 todo.extend(found.into_iter().map(|(path, job, rows)| Todo { layer, idx, path, job, rows }));
             }
         }
@@ -290,7 +291,7 @@ mod tests {
         let got = drawn(|ui| {
             ui.label("הגדרות ממשק");
         });
-        assert!(got.iter().any(|t| t == "קשממ תורדגה"), "{got:?}");
+        assert!(got.iter().any(|t| t == "\u{2063}קשממ תורדגה\u{2063}"), "{got:?}");
     }
 
     #[test]
@@ -298,7 +299,7 @@ mod tests {
         let got = drawn(|ui| {
             ui.label(crate::rtl::display_for("מפלס ראשון", true).into_owned());
         });
-        assert!(got.iter().any(|t| t == "ןושאר סלפמ"), "{got:?}");
+        assert!(got.iter().any(|t| t == "\u{2063}ןושאר סלפמ\u{2063}"), "{got:?}");
     }
 
     #[test]
@@ -307,7 +308,7 @@ mod tests {
             let once = crate::rtl::display_for("קירות חוץ", true).into_owned();
             ui.label(crate::rtl::display_for(&once, true).into_owned());
         });
-        assert!(got.iter().any(|t| t == "ץוח תוריק"), "{got:?}");
+        assert!(got.iter().any(|t| t == "\u{2063}ץוח תוריק\u{2063}"), "{got:?}");
     }
 
     #[test]
@@ -315,8 +316,9 @@ mod tests {
         let got = drawn(|ui| {
             ui.text_edit_singleline(&mut String::from("חדר שינה"));
             ui.text_edit_multiline(&mut String::from("חלון צפוני"));
+            ui.add(egui::TextEdit::singleline(&mut String::from("שורה ארוכה מאוד")).desired_width(30.0));
         });
-        for typed in ["חדר שינה", "חלון צפוני"] {
+        for typed in ["חדר שינה", "חלון צפוני", "שורה ארוכה מאוד"] {
             assert!(got.iter().any(|t| t == typed), "{typed:?}: {got:?}");
         }
     }
