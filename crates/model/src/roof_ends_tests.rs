@@ -596,3 +596,29 @@ fn a_top_set_by_hand_keeps_its_place_when_a_joined_wall_moves() {
     assert!((ddc_geom::top::height_at(&top, 3.0) - 5.0).abs() < 1e-6, "{top:?}");
     assert!((ddc_geom::top::height_at(&top, 0.0) - 3.5).abs() < 1e-6, "{top:?}");
 }
+
+/// A lean-to roof under a part of a tall facade cuts that part only: the walls that go on from the
+/// ends show a building behind it. In whatever order it is drawn, in one piece or in two.
+#[test]
+fn a_facade_keeps_its_height_beside_a_lean_to_roof() {
+    let lean = [(0.0, -3.0), (10.0, -3.0), (10.0, 0.0), (0.0, 0.0)];
+    let one = [(-3.0, 0.0), (13.0, 0.0), (13.0, 9.0), (-3.0, 9.0)];
+    let two = [(-3.0, 0.0), (-1.0, 0.0), (13.0, 0.0), (13.0, 9.0), (-3.0, 9.0)];
+    for (ring, facade) in [(&one[..], 0), (&two[..], 1)] {
+        for (overhang, roof_first) in [(0.0, false), (0.0, true), (0.3, false), (0.3, true)] {
+            let mut h = house(0.38, 0.2);
+            if roof_first {
+                h.roof(&lean, &[1, 2, 3], 15.0, overhang);
+            }
+            let walls = h.ring(ring, 9.0);
+            if !roof_first {
+                h.roof(&lean, &[1, 2, 3], 15.0, overhang);
+            }
+            let top = h.top(walls[facade]).expect("the part under the roof is cut");
+            let start = ring[facade].0;
+            let at = |x: f64| ddc_geom::top::height_at(&top, x - start);
+            assert!((at(-0.6) - 9.0).abs() < 1e-6 && (at(12.0) - 9.0).abs() < 1e-6, "{facade} {overhang} {roof_first}: {top:?}");
+            assert!(at(5.0) < 5.0, "{facade} {overhang} {roof_first}: {top:?}");
+        }
+    }
+}
