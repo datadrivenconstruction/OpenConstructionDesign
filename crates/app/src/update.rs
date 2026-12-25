@@ -1082,7 +1082,7 @@ fn popup(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
             st.popup_hidden = Some(v);
         }
         let r = notice_in(st)?;
-        let wanted = st.forced || settings(st).freq != Freq::Never;
+        let wanted = st.forced;
         if held || st.dialog || !wanted || st.popup_hidden.as_ref() == Some(&r.version) {
             return None;
         }
