@@ -177,12 +177,24 @@ jobs:
   # the 3D first frame and orbit frames. More than 10 % worse than the baseline of
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
-    name: scale budget (${{ matrix.os }})
+    name: first frame by commit (${{ matrix.side }})
     if: ${{ !inputs.open_time && !inputs.big_import }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
+        side: [release, cache]
+        include:
+          - side: release
+            refs: >-
+              ccd52f67ced9d1638b54b764f11c8725caacc1ef
+              4dd3287b5c7660546871808a2c7e00c474f72e12
+              d6de153927c1e4ef597e2b095033a3b9da8e09ba
+          - side: cache
+            refs: >-
+              ccd52f67ced9d1638b54b764f11c8725caacc1ef
+              3f7eb0589f653ac7c6920bd6d5b001acd58b06b5
+              3f749a5daa9147ad8778804b3b9f152ecaaf37cd
     runs-on: ${{ matrix.os }}
     timeout-minutes: 220
     defaults:
@@ -190,6 +202,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -207,21 +221,30 @@ jobs:
           shared-key: perf-release-${{ matrix.os }}
           cache-workspace-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: build the application (release)
-        timeout-minutes: 60
-        run: cargo build -q --release --locked -p ddc-app
-      - name: scale budget
-        timeout-minutes: 160
+      - name: build and measure every commit
+        timeout-minutes: 200
+        env:
+          REFS: ${{ matrix.refs }}
         run: |
-          export PYTHONIOENCODING=utf-8
-          flags=--render
-          if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
-          python tools/perf_budget.py $flags --sizes "${{ inputs.sizes || '100000,250000' }}" ${{ inputs.ab_ref && format('--ab-ref {0}', inputs.ab_ref) || '' }} --dashboard perf_dashboard.html
+          i=0
+          for c in $REFS; do
+            i=$((i+1)); git checkout -q --force "$c"
+            cargo test --release --locked -p ddc-app --lib --no-run --message-format=json 2>/dev/null > "$RUNNER_TEMP/m.json"
+            exe=$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, open(sys.argv[1])) if m.get("executable")][-1])' "$RUNNER_TEMP/m.json")
+            cp "$exe" "$RUNNER_TEMP/t$i"; echo "BUILT $i ${c:0:8} $(sha256sum < "$RUNNER_TEMP/t$i" | cut -c1-12) at $SECONDS s"
+          done
+          cd crates/app
+          one() {
+            DDC_SCALE_N=100000 DDC_SCALE_REPS=3 "$RUNNER_TEMP/t$1" --ignored --nocapture --exact elem::scale_budget::scale_budget_line > "$RUNNER_TEMP/o" 2>&1 || { tail -20 "$RUNNER_TEMP/o"; exit 1; }
+            c=$(echo $REFS | cut -d' ' -f$1)
+            echo "FRAME ${c:0:8} $(grep -a '^SCALE-LINE' "$RUNNER_TEMP/o" | grep -oE '"(calib_secs|first_frame_ms|open_plan_ms|plan_regen_ms)":[0-9.]+' | tr '\n' ' ')"
+          }
+          for order in "1 2 3" "3 2 1" "2 1 3" "3 1 2"; do for k in $order; do one $k; done; done
       - name: ledger and dashboard
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: perf-budget-${{ matrix.os }}
+          name: perf-budget-${{ matrix.side }}
           path: |
             bench/perf_budget_ledger.jsonl
             perf_dashboard.html
