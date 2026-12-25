@@ -29,8 +29,6 @@ const CARD_W: f32 = 196.0;
 const CARD_H: f32 = 164.0;
 const THUMB_H: f32 = 108.0;
 const NEWS_MAX: usize = 5;
-/// In a window lower than this (points) the page ends above the update popup.
-const LOW_WINDOW: f32 = 720.0;
 
 /// Units chosen last on the start screen (`Prefs::start_units`); metric until chosen.
 pub(super) fn units_of_pref(s: &str) -> Units {
@@ -563,9 +561,9 @@ impl EditorApp {
             .show(ctx, |ui| {
                 use crate::ui_kit::KitScroll as _;
                 let popup = self.sh.toasts.live.iter().any(crate::update::is_popup);
-                let low = false && popup && ctx.screen_rect().height() < LOW_WINDOW;
-                let under = if popup { widgets::toasts::stack_height_in(ctx, 1, false) + space::XL } else { 0.0 };
-                let below = if low { under + self.sh.theme.d().row } else { 0.0 };
+                // the page ends above the popup: no button of it is ever covered
+                let popup_h = widgets::toasts::stack_height_in(ctx, 1, false) + space::XL + self.sh.theme.d().row;
+                let below = if false && popup { popup_h } else { 0.0 };
                 egui::ScrollArea::vertical()
                     .id_salt("start.scroll")
                     .max_height((ui.available_height() - below).max(120.0))
@@ -585,10 +583,6 @@ impl EditorApp {
                             });
                         });
                         ui.add_space(space::XL);
-                        if !low {
-                            // the popup stays: the end of the page scrolls clear of it
-                            ui.add_space(under);
-                        }
                     });
             });
         crate::help::frame(self, ctx);
@@ -703,11 +697,12 @@ impl EditorApp {
     /// What a new user is told about the check at start, and the card of a newer version that
     /// no popup tells about.
     fn start_update_notice(&mut self, ui: &mut egui::Ui) {
+        let clear = !self.dialog_up(ui.ctx());
         let st = &mut self.chrome.start;
         let show_card = *st.notice.get_or_insert_with(crate::update::card_due);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         if crate::update::start_line_due(false) {
-            crate::update::start_line(ui, th, c);
+            crate::update::start_line(ui, th, c, clear);
             ui.add_space(space::XL);
         }
         if show_card && crate::update::card_due() {

@@ -5,7 +5,7 @@
  "update_check.card.hide": "Ẩn",
  "update_check.card.hide.name": "Ẩn thông báo cho phiên bản {v}",
  "update_check.card.hide.tip": "Ẩn thông báo này cho đến khi có phiên bản mới hơn. Bạn có thể tắt kiểm tra phiên bản trong Cài đặt.",
- "update_check.start_line": "Mỗi lần khởi động, trình soạn thảo hỏi GitHub, tối đa mỗi ngày một lần, xem có bản phát hành mới hơn không. Bạn có thể tắt kiểm tra phiên bản trong Cài đặt.",
+ "update_check.start_line": "Khi khởi động, trình soạn thảo hỏi GitHub tối đa mỗi ngày một lần xem có phiên bản mới hơn không. Bạn có thể tắt kiểm tra phiên bản trong Cài đặt.",
  "update_check.toast.off": "Bạn có thể tắt kiểm tra phiên bản trong Cài đặt.",
  "update_check.card.nolines": "Mở trang phát hành để xem có gì mới.",
  "update_check.card.title": "Có phiên bản {v}"

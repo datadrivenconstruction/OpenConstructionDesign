@@ -5,7 +5,7 @@
  "update_check.card.hide": "Nascondi",
  "update_check.card.hide.name": "Nascondi l'avviso per la versione {v}",
  "update_check.card.hide.tip": "Nasconde questo avviso finché non esce una versione più recente. Puoi disattivare i controlli di aggiornamento nelle Impostazioni.",
- "update_check.start_line": "A ogni avvio l'editor chiede a GitHub, al massimo una volta al giorno, se esiste una release più recente. Puoi disattivare i controlli di aggiornamento nelle Impostazioni.",
+ "update_check.start_line": "All'avvio l'editor chiede a GitHub, al massimo una volta al giorno, se è disponibile una versione più recente. Puoi disattivare i controlli di aggiornamento nelle Impostazioni.",
  "update_check.toast.off": "Puoi disattivare i controlli di aggiornamento nelle Impostazioni.",
  "update_check.card.nolines": "Apri la pagina della release per vedere le novità.",
  "update_check.card.title": "È disponibile la versione {v}"
