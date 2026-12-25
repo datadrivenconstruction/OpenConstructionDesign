@@ -183,6 +183,7 @@ impl<'a> Linker<'a> {
 
     /// Three-way rule for one thing `DDC_Roof` states beyond the roof's row: the file's is
     /// written when the file changed it and it was not edited here since the last import.
+    #[allow(clippy::too_many_arguments)]
     fn stated_part(
         &mut self,
         guid: &str,
@@ -1421,6 +1422,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     crate::ifc::laps::mark("c_members");
     // model id of each planned roof
     let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
+    let extras: HashMap<usize, &super::RoofExtras> = pl.roof_extras.iter().map(|e| (e.0, &e.1)).collect();
+    let by_source: HashMap<&str, usize> = pl.roof_extras.iter().map(|e| (e.1.source.as_str(), e.0)).collect();
     for (k, r) in pl.roofs.iter().enumerate() {
         let s = ddc_model::RoofSpec {
             level: lv[r.level],
@@ -1441,9 +1444,9 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("roof", k)?;
         match ddc_model::put_roof(db, &s, ex) {
             Ok(id) => {
-                match pl.roof_extras.iter().find(|e| e.0 == k) {
+                match extras.get(&k) {
                     // the overhang per edge is part of the vertices the merge compares
-                    Some((_, x)) => {
+                    Some(x) => {
                         if ex.is_some() || !x.eaves.is_empty() {
                             ddc_model::put_roof_eaves(db, id, &x.eaves)?;
                         }
@@ -1468,10 +1471,13 @@ pub(in crate::ifc) fn commit_with_ctl(
             continue;
         }
         let pinned = lk.merge.blocked_by_pin(db, "roof", id)?;
-        let join = x.join.as_ref().and_then(|target| {
-            let at = pl.roof_extras.iter().find(|e| &e.1.source == target)?.0;
-            ru[at]
-        });
+        let mut join = x.join.as_deref().and_then(|g| by_source.get(g)).and_then(|at| ru[*at]);
+        // a target kept as edited here, or not rewritten, still stands under its old row
+        if join.is_none() {
+            if let Some((_, row)) = x.join.as_ref().and_then(|g| lk.linked.get(g)).filter(|l| l.0 == "roof") {
+                join = db.query_row("SELECT id FROM roof WHERE id=?1", [row], |r| r.get(0)).optional()?;
+            }
+        }
         if !pinned && x.join.is_some() && join.is_none() {
             lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
         }
