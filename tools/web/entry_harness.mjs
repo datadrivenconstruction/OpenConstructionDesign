@@ -868,6 +868,7 @@ for (const [name, rev] of [["leave_untold", 7], ["hide_untold", 7], ["leave_clea
 out.push(await run(mount, "copy_big", 1400, async ({ h, ed, posted, el, last }) => {
   h.post(open("edit", true, true));
   await answerFiles(h, posted, 0);
+  await until(() => !card(el)); // the open ends some frames after its last read
   // what the page shows while the first package of a slow model is built
   let saving = null;
   const plainBuild = ed.save_package;
@@ -895,6 +896,65 @@ out.push(await run(mount, "copy_soon", 1400, async ({ h, ed, posted, last }) => 
   h.unmount();
   return { early, built };
 }));
+
+// a phone with a big model: the save shows its card and still goes out
+out.push(await run(mount, "touch_big", 700, async ({ h, ed, posted, el, last }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  await until(() => !card(el)); // the open ends some frames after its last read
+  ed.sheet = { n: 2, remark: "", rows: ROWS };
+  ed.select(PICK2);
+  const field = control(el, 0);
+  field.value = "EI 90";
+  field.fire("change");
+  for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+  const saved = !!last("save");
+  h.unmount();
+  return { saved };
+}, { __DDC_BIG_BYTES: 1 }));
+
+// a slow model: the host drops the editor or opens another project, and nobody asks
+for (const name of ["slow_unmount", "slow_other_project"]) {
+  out.push(await run(mount, name, 1400, async ({ h, ed, posted }) => {
+    h.post(open("edit", true, true));
+    await answerFiles(h, posted, 0);
+    globalThis.__DDC_LEAVE_MAX = -1;
+    ed.rev = 2; ed.change(2);
+    if (name === "slow_unmount") h.unmount();
+    else {
+      const other = open("edit", false, true);
+      other.project.id = "00000000-14a8-430c-b3b9-9c6908fa75d7";
+      h.post(other);
+    }
+    for (let t = 0; t < 100 && !copies().length; t++) await sleep(20);
+    const left = copies().map((r) => r.project.split("#")[0]);
+    if (name !== "slow_unmount") h.unmount();
+    return { left };
+  }));
+}
+
+// a slow model while the new revision is read: a copy comes although no save does; and when it is not read
+for (const [name, wait] of [["slow_revision", 3000], ["failed_revision", 0]]) {
+  out.push(await run(mount, name, 1400, async ({ h, ed, posted }) => {
+    h.post(open("edit", true, true));
+    await answerFiles(h, posted, 0);
+    ed.rev = 2; ed.change(2);
+    const next = open("edit", false, true);
+    next.revision.revision_id = DRAFT;
+    const from = posted.length;
+    h.post(next);
+    await sleep(wait);
+    if (!wait) {
+      await until(() => posted.slice(from).some((m) => m.type === "read_file"));
+      const ask = posted.slice(from).find((m) => m.type === "read_file");
+      h.post({ bridge: 1, type: "file", request_id: ask.request_id, ok: false, error: { code: "network", message: "x" } });
+      for (let t = 0; t < 100 && !copies().length; t++) await sleep(20);
+    }
+    const left = copies().length;
+    h.unmount();
+    return { left };
+  }, { __DDC_QUICK_BYTES: 1 }));
+}
 
 // the page of the host drops the editor: the last edits get their copy too
 out.push(await run(mount, "unmount_dirty", 1400, async ({ h, ed, posted }) => {

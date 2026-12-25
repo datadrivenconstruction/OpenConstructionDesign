@@ -1069,12 +1069,13 @@ export async function mount(element, host) {
   }
 
   /** The page or the project is going away: the last edits get their copy at once. False: there may be none. */
-  function onLeave() {
+  function onLeave(browser = false) {
     if (st.gone || st.loading || !canWrite()) return true;
     try {
       const rev = ed.revision();
       if (st.copied === rev || (!st.dirty && rev === st.quiet)) return true;
-      if (st.cost > leaveMax()) return false; // the copy after the last pause stays, and the browser asks
+      // too slow for a closing page: there the browser asks. Nobody asks when the host drops the editor
+      if (browser && st.cost > leaveMax()) return false;
       marks.set(ownKey()); // the editor tells of an edit with its next frame, which may never come
       const b = build();
       return b.pkg.length <= snapMax() && snaps.putNow(record(b));
@@ -1085,7 +1086,7 @@ export async function mount(element, host) {
 
   /** The browser asks before it drops edits that neither the ERP nor this browser has for sure. */
   function onBeforeLeave(e) {
-    if (e?.type !== "beforeunload" || onLeave()) return;
+    if (e?.type !== "beforeunload" || onLeave(true)) return;
     e.preventDefault();
     e.returnValue = "";
   }
@@ -1120,9 +1121,10 @@ export async function mount(element, host) {
       if (!recs.length && !st.dirty) tell(restoreText(m.locale).missing.replace("{time}", timeText(at, m.locale)));
     }
     if (recs.length && !(st.asking && st.askedFor === recs[0].project)) {
+      const swapped = !!st.asking;
       st.asking?.remove();
       st.asking = null;
-      offerNext(m, recs);
+      offerNext(m, recs, swapped);
     }
     // the page before a reload may let go of its tab a little late: look once more
     if (held && !last) setTimeout(() => offerRestore(m, gen, stored, true).catch(() => {}), LOOK_AGAIN_MS);
@@ -1136,7 +1138,7 @@ export async function mount(element, host) {
     }
   }
 
-  function offerNext(m, recs) {
+  function offerNext(m, recs, swapped = false) {
     const rec = recs[0];
     if (!rec) return;
     // two clocks say little about which came first: the draft the copy was built on does
@@ -1180,7 +1182,10 @@ export async function mount(element, host) {
     element.appendChild(box);
     st.asking = box;
     applyMode(); // no edit lands on the model before the person has chosen
-    yes.focus?.();
+    if (swapped) { // a click meant for the question before it does not answer this one
+      yes.disabled = no.disabled = true;
+      setTimeout(() => { yes.disabled = no.disabled = false; yes.focus?.(); }, 1000);
+    } else yes.focus?.();
     const close = () => {
       box.remove();
       st.asking = null;
@@ -1220,7 +1225,7 @@ export async function mount(element, host) {
       if (op.shown) {
         op.step("build", {}, null, true);
         await frame(); // the card is drawn before the package build holds the page
-        if (st.gone || !st.dirty || !editable()) return;
+        if (st.gone || !st.dirty || !canWrite()) return;
       }
       const o = st.open;
       const id = st.draftId;
@@ -1352,6 +1357,8 @@ export async function mount(element, host) {
     const tip = m.revision;
     if (tip && tip.revision_id === st.draftId) {
       clearTimeout(st.timer);
+      st.saveDue = false;
+      copySoon();
       try {
         const rows = tip.files?.find((f) => f.role === "elements");
         const source = tip.files?.find((f) => f.role === "source");
@@ -1364,6 +1371,7 @@ export async function mount(element, host) {
       } catch (e) {
         if (st.gone || gen !== st.opens) return;
         console.error("ddc editor: the new revision was not read", e);
+        onLeave(); // nothing is written from here on
         st.broken = true;
         st.open = m;
         tell("Not saved: the new revision could not be read. The latest edits are only on this screen.");
@@ -1562,7 +1570,7 @@ export async function mount(element, host) {
   const onAway = () => {
     // a hidden page draws no frame, so the editor may not tell of its last edit
     if (!st.gone && !st.loading && !st.dirty && canWrite() && ed.revision() !== st.quiet) edited();
-    onLeave();
+    onLeave(true);
   };
   const onHide = () => (globalThis.document?.visibilityState === "visible" ? undefined : onAway());
   window.addEventListener("pagehide", onAway);
