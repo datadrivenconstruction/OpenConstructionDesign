@@ -235,7 +235,7 @@ fn refill(mesh: &mut Mesh, touched: &[bool], from: usize, check: bool) -> usize 
         };
         if let Some(mut t) = fill_loops(&mesh.positions, &loops) {
             // a boolean result keeps its few triangles: turned ones multiply over repeated cuts
-            if !check {
+            if false && !check {
                 turn_flat(&mesh.positions, &mut t);
             }
             // a curved face whose boundary happens to be planar (a sphere cap cut by one
