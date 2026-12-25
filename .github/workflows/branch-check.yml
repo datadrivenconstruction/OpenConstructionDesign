@@ -70,6 +70,35 @@ jobs:
           }
           """
               open(p, 'w', encoding='utf-8').write(s.replace(a, a + mark, 1))
+          # peak and working set inside the property-set step
+          E = 'crates/io/src/ifc/export.rs'
+          U = 'crates/io/src/ifc/export/userprops.rs'
+          e = open(E, encoding='utf-8').read()
+          u = open(U, encoding='utf-8').read()
+          e += """
+          pub(crate) fn probe_mem(tag: &str) {
+              #[repr(C)]
+              struct Pmc { cb: u32, faults: u32, peak: usize, now: usize, rest: [usize; 6] }
+              extern "system" {
+                  fn GetCurrentProcess() -> isize;
+                  fn K32GetProcessMemoryInfo(p: isize, c: *mut Pmc, n: u32) -> i32;
+              }
+              let mut c: Pmc = unsafe { std::mem::zeroed() };
+              c.cb = std::mem::size_of::<Pmc>() as u32;
+              unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+              eprintln!("SCALE-PHASE step {tag}: peak {} now {}", c.peak >> 20, c.now >> 20);
+          }
+          """
+          at = e.index('userprops::write(&mut c, model,')
+          start = e.rindex('\n', 0, at) + 1
+          end = e.index('\n', at) + 1
+          e = e[:start] + '    probe_mem("psets start");\n' + e[start:end] + '    probe_mem("psets end");\n' + e[end:]
+          for anchor, tag in [('    let mut cache = Cache::new();\n', 'psets map built'),
+                              ('    classify(c, &classes);\n', 'psets written'),
+                              ('    depth(c, model)\n', 'psets classified')]:
+              u = u.replace(anchor, '    super::probe_mem("' + tag + '");\n' + anchor, 1)
+          open(E, 'w', encoding='utf-8').write(e)
+          open(U, 'w', encoding='utf-8').write(u)
           PY
           git diff --numstat
           python tools/perf_budget.py --render --sizes "${{ inputs.size }}" 2>&1 | tee run.log || true
