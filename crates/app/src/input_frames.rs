@@ -3,25 +3,34 @@
 //! A button event lands where the button was: egui answers clicks, drags and snaps from the last
 //! pointer position of a frame, so what came after the button in a long frame waits for the next.
 
-use egui::{Event, Pos2};
+use egui::{Event, PointerButton, Pos2};
+
+/// egui's `max_click_dist`: a hand that moves less than this has not left the spot.
+const TREMOR: f32 = 6.0;
 
 /// Events held back for the next frame.
 #[derive(Default)]
 pub struct InputFrames {
     held: Vec<Event>,
-    /// A button is down.
-    down: bool,
+    /// Buttons that are down, with where each was pressed.
+    down: Vec<(PointerButton, Pos2)>,
 }
 
 impl InputFrames {
     /// Call once per frame from `eframe::App::raw_input_hook`.
     pub fn apply(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        if !self.held.is_empty() {
-            let new = std::mem::replace(&mut raw.events, std::mem::take(&mut self.held));
-            raw.events.extend(new);
+        let mut events = std::mem::take(&mut self.held);
+        events.append(&mut raw.events);
+        self.split(events, &mut raw.events);
+        // a held Ctrl or Shift may be up again by now: the click keeps the ones it was made with
+        let made_with = raw.events.iter().rev().find_map(|e| match e {
+            Event::PointerButton { modifiers, .. } => Some(*modifiers),
+            _ => None,
+        });
+        if let Some(m) = made_with {
+            raw.modifiers = m;
         }
-        if let Some(i) = self.cut(&raw.events) {
-            self.held = raw.events.split_off(i);
+        if !self.held.is_empty() {
             ctx.request_repaint();
         }
     }
@@ -30,34 +39,59 @@ impl InputFrames {
         !self.held.is_empty()
     }
 
-    /// The first event that must not share a frame with what precedes it.
-    fn cut(&mut self, events: &[Event]) -> Option<usize> {
-        // where the frame's button event was; the pointer stays there until the frame ends
-        let mut button = None;
+    /// Moves to `now` what may share this frame, keeps the rest.
+    fn split(&mut self, events: Vec<Event>, now: &mut Vec<Event>) {
+        // where the frame's last button event was, and a small move left for later
+        let mut button: Option<Pos2> = None;
+        let mut small = None;
         let mut dragged = false;
-        for (i, e) in events.iter().enumerate() {
-            match e {
-                Event::PointerButton { pos, pressed, .. } => {
-                    // a release in the frame of the drag would lose where the drag began
-                    if (*pressed && button.is_some()) || (!*pressed && dragged) {
-                        return Some(i);
+        let mut events = events.into_iter();
+        while let Some(e) = events.next() {
+            let wait = match &e {
+                Event::PointerButton { pos, button: b, pressed, .. } => {
+                    // a press elsewhere is a click of its own; a release in the frame of its drag
+                    // would lose where the drag began
+                    let wait = if *pressed { button.is_some_and(|p| p.distance(*pos) > TREMOR) } else { dragged };
+                    if !wait {
+                        self.down.retain(|d| d.0 != *b);
+                        if *pressed {
+                            self.down.push((*b, *pos));
+                        }
+                        button = Some(*pos);
+                        small = None;
                     }
-                    self.down = *pressed;
-                    button = Some(*pos);
+                    wait
                 }
-                Event::PointerMoved(p) => {
-                    if button.is_some_and(|b| b != *p) {
-                        return Some(i);
+                Event::PointerMoved(p) => match button {
+                    // within the spot: the pointer goes there next frame
+                    Some(at) if at.distance(*p) <= TREMOR => {
+                        small = (at != *p).then_some(e.clone());
+                        continue;
                     }
-                    dragged |= self.down && button.is_none();
-                }
-                Event::PointerGone | Event::Key { pressed: true, .. } | Event::Text(_) if button.is_some() => {
-                    return Some(i);
-                }
-                _ => {}
+                    Some(_) => true,
+                    None => {
+                        dragged |= self.down.iter().any(|d| d.1.distance(*p) > TREMOR);
+                        false
+                    }
+                },
+                Event::PointerGone
+                | Event::Key { pressed: true, .. }
+                | Event::Text(_)
+                | Event::Paste(_)
+                | Event::Copy
+                | Event::Cut
+                | Event::Ime(_) => button.is_some(),
+                _ => false,
+            };
+            if wait {
+                self.held.extend(small.take());
+                self.held.push(e);
+                self.held.extend(events);
+                return;
             }
+            now.push(e);
         }
-        None
+        self.held.extend(small);
     }
 }
 
@@ -69,7 +103,7 @@ mod tests {
     const B: Pos2 = egui::pos2(300.0, 200.0);
 
     fn button(p: Pos2, pressed: bool) -> Event {
-        Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+        Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
     }
 
     #[derive(Debug, Default)]
@@ -78,6 +112,7 @@ mod tests {
         double: usize,
         drag_from: Vec<(Pos2, Option<Pos2>)>,
         drag_to: Vec<Pos2>,
+        ctrl: Vec<bool>,
     }
 
     /// All `events` arrive before one frame; frames run until nothing is held.
@@ -95,13 +130,14 @@ mod tests {
                 events: feed.pop().unwrap_or_default(),
                 ..Default::default()
             };
-            t += 0.05;
+            t += 0.5; // a slow machine: longer than the double-click delay
             queue.apply(&ctx, &mut raw);
             let _ = ctx.run(raw, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let r = ui.allocate_response(ui.available_size(), egui::Sense::click_and_drag());
                     if r.clicked() {
                         seen.clicks.push((r.interact_pointer_pos().unwrap(), r.hover_pos()));
+                        seen.ctrl.push(ui.input(|i| i.modifiers.ctrl));
                     }
                     seen.double += usize::from(r.double_clicked());
                     if r.drag_started() {
@@ -140,7 +176,36 @@ mod tests {
     #[test]
     fn a_double_click_in_one_frame_is_a_double_click() {
         let s = long_frame(vec![button(A, true), button(A, false), button(A, true), button(A, false)]);
-        assert_eq!((s.clicks.len(), s.double), (2, 1), "{s:?}");
+        assert_eq!((s.clicks.len(), s.double), (1, 1), "{s:?}");
+    }
+
+    /// A hand is never still: a point of tremor makes neither a drag nor two single clicks.
+    #[test]
+    fn a_trembling_hand_still_clicks_and_double_clicks() {
+        let c = egui::pos2(51.0, 60.0);
+        let s = long_frame(vec![button(A, true), Event::PointerMoved(c), button(c, false), Event::PointerMoved(B)]);
+        assert_eq!(s.clicks, [(c, Some(c))], "{s:?}");
+        assert!(s.drag_from.is_empty(), "{s:?}");
+        let s = long_frame(vec![
+            button(A, true),
+            button(A, false),
+            Event::PointerMoved(c),
+            button(c, true),
+            button(c, false),
+        ]);
+        assert_eq!(s.double, 1, "{s:?}");
+    }
+
+    #[test]
+    fn a_held_click_keeps_its_modifiers() {
+        let ctrl = |p, pressed| Event::PointerButton {
+            pos: p,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::CTRL,
+        };
+        let s = long_frame(vec![ctrl(A, true), ctrl(A, false), Event::PointerMoved(B), ctrl(B, true), ctrl(B, false)]);
+        assert_eq!(s.ctrl, [true, true], "{s:?}");
     }
 
     #[test]
