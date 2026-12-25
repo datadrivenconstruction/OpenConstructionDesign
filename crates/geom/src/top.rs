@@ -421,7 +421,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
             // outline of both parts, so the refill keeps it
             for i in shared {
                 let z = &mut mesh.positions[i as usize].z;
-                if *z > base + hl.max(hr) {
+                if false && *z > base + hl.max(hr) {
                     *z = base + (hl + hr) / 2.0;
                 }
             }
