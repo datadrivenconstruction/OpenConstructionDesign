@@ -171,3 +171,106 @@ fn a_wall_that_keeps_its_shape_is_not_named() {
         assert!(v.is_empty(), "{what}: {v:?}");
     }
 }
+
+/// Lines of the report on walls given by their axis and body.
+fn said_of(walls: &[([f64; 2], [f64; 2], fn(&mut B) -> Vec<u32>)]) -> Vec<String> {
+    let mut b = B::new();
+    for (p, q, body) in walls {
+        let ax = b.polyline(&[&p[..], &q[..]]);
+        let axis = b.rep("Axis", "Curve2D", &[ax]);
+        let items = body(&mut b);
+        let shape = b.rep("Body", "CSG", &items);
+        let at = b.place([0.0; 3]);
+        b.product("IFCWALL", "north", at, &[axis, shape], ",$,$");
+    }
+    let p = plan_of(&b.finish("IFC4"));
+    assert_eq!(p.walls.len(), walls.len(), "{:?}", p.report);
+    p.report.warnings.into_iter().filter(|w| w.contains("simplified")).collect()
+}
+
+/// A partition 4 x 0.1 m under a slope, its body ending at the face of a wall 0.5 m thick.
+fn partition(b: &mut B) -> Vec<u32> {
+    let w = b.block([0.25, 4.0], [-0.05, 0.05], 0.0, 4.0);
+    vec![b.cut(w, [0.0, 0.0, 3.0], [-0.2, 0.0, 1.0], None)]
+}
+
+#[test]
+fn a_joint_with_another_wall_is_no_loss() {
+    let v = said_of(&[
+        ([0.0, 0.0], [4.0, 0.0], partition),
+        ([0.0, -3.0], [0.0, 3.0], |b| vec![b.block([-0.25, 0.25], [-3.0, 3.0], 0.0, 3.0)]),
+    ]);
+    assert!(v.is_empty(), "a thin wall at a thick one: {v:?}");
+    let v = said_of(&[([0.0, 0.0], [4.0, 0.0], partition)]);
+    assert!(v.len() == 1 && v[0].contains("0.25 m"), "the same end with no wall there: {v:?}");
+    // 1 m long, 0.4 m thick, axis on the outer face, one mitred corner
+    let v = said_of(&[([0.0, 0.0], [1.0, 0.0], |b| {
+        let w = b.block([0.0, 1.0], [0.0, 0.4], 0.0, 3.0);
+        vec![b.cut(w, [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], None)]
+    })]);
+    assert!(v.is_empty(), "a short wall: {v:?}");
+    // both corners mitred, the inner layer in two pieces beside a partition 0.1 m thick
+    let v = said_of(&[([0.0, 0.0], [4.0, 0.0], |b| {
+        [([-1.0, 5.0], [-0.25, 0.2]), ([-1.0, 1.9], [0.2, 0.25]), ([2.0, 5.0], [0.2, 0.25])]
+            .map(|(x, y)| {
+                let w = b.block(x, y, 0.0, 3.0);
+                let w = b.cut(w, [0.0; 3], [-1.0, 1.0, 0.0], None);
+                b.cut(w, [4.0, 0.0, 0.0], [1.0, 1.0, 0.0], None)
+            })
+            .to_vec()
+    })]);
+    assert!(v.is_empty(), "a layer in two pieces: {v:?}");
+}
+
+#[test]
+fn a_plain_body_shorter_than_its_axis_is_named() {
+    let v = said_of(&[([0.0, 0.0], [6.0, 0.0], |b| vec![b.block([0.0, 4.0], [-0.1, 0.1], 0.0, 3.0)])]);
+    assert!(v.len() == 1 && v[0].contains("2.00 m"), "{v:?}");
+}
+
+#[test]
+fn walls_of_our_own_export_come_back_without_a_word() {
+    use ddc_model::{LayerSpec, OpeningSpec, WallSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let mut kind = |n: &str, l: &[(&str, f64)]| {
+        let l: Vec<LayerSpec> = l.iter().map(|(m, t)| LayerSpec { material: (*m).into(), thickness: *t }).collect();
+        m.add_wall_type(n, &l).unwrap()
+    };
+    let outer = kind("outer", &[("Plaster", 0.02), ("Insulation", 0.16), ("Brick", 0.3), ("Gypsum", 0.02)]);
+    let inner = kind("inner", &[("Board", 0.1)]);
+    // the partition runs through the finish of the outer walls and cuts it in two
+    m.set_wall_layer_flags(outer, 3, false, Some(5)).unwrap();
+    m.set_wall_layer_flags(inner, 0, true, Some(1)).unwrap();
+    let c = [(0.0, 0.0), (9.0, 0.0), (9.0, 7.0), (0.0, 7.0)];
+    let mut axes: Vec<_> = (0..4).map(|i| (c[i], c[(i + 1) % 4], outer)).collect();
+    axes.extend([((4.0, 0.0), (4.0, 7.0), inner), ((0.0, 3.0), (4.0, 3.0), inner), ((4.0, 5.0), (5.0, 5.0), inner)]);
+    for (a, b, wall_type) in axes {
+        let w = m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+        if wall_type == outer {
+            let o = OpeningSpec { along: 1.5, width: 1.2, sill: 0.9, height: 1.4, kind: "window".into() };
+            m.add_opening(w, &o).unwrap();
+        }
+    }
+    let p = plan_of(&crate::ifc::export_ifc(&m).unwrap());
+    assert_eq!(p.walls.len(), 7, "{:?}", p.report);
+    let v: Vec<_> = p.report.warnings.iter().filter(|w| w.contains("simplified")).collect();
+    assert!(v.is_empty(), "{v:?}");
+}
+
+/// The native wall takes the width of the pilasters over its whole length.
+#[test]
+fn a_wall_with_pilasters_is_named() {
+    let one = said_of(&[([0.0, 0.0], [6.0, 0.0], |b| {
+        vec![b.block([0.0, 6.0], [-0.15, 0.15], 0.0, 3.0), b.block([2.0, 2.4], [0.15, 0.35], 0.0, 3.0)]
+    })]);
+    assert!(one.len() == 1 && one[0].contains("60 % more"), "{one:?}");
+    let two = said_of(&[([0.0, 0.0], [6.0, 0.0], |b| {
+        vec![
+            b.block([0.0, 6.0], [-0.15, 0.15], 0.0, 3.0),
+            b.block([1.0, 1.4], [0.15, 0.35], 0.0, 3.0),
+            b.block([4.0, 4.4], [0.15, 0.45], 0.0, 3.0),
+        ]
+    })]);
+    assert!(two.len() == 1 && two[0].contains("more volume"), "{two:?}");
+}
