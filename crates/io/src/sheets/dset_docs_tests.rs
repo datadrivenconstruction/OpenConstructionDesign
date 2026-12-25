@@ -1968,3 +1968,30 @@ fn the_axes_of_a_turned_building_are_checked_along_its_sides() {
     }
     assert_eq!(super::dset_audit::loose_axes(&m).unwrap(), ["Z"]);
 }
+
+/// Walls drawn above their trimmed tops do not make the building higher, and the building data on
+/// the sheet and the description give one height.
+#[test]
+fn the_building_height_ends_at_the_built_walls() {
+    use super::report::Fact;
+    use super::report_facts::{description, Facts};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    for i in 0..4 {
+        let s = ddc_model::WallSpec { a: p[i], b: p[(i + 1) % 4], level, base_offset: 0.0, height: 9.0, wall_type, offset0: None };
+        let w = m.add_wall(&s).unwrap();
+        let top = if i % 2 == 0 { vec![(0.0, 3.0), (10.0, 3.0)] } else { vec![(0.0, 3.0), (4.0, 5.8), (8.0, 3.0)] };
+        m.set_wall_top_profile(w, Some(&top)).unwrap();
+    }
+    let t = with_ctx(&m, |ctx| block(&m, super::dset_blocks::BUILDING, ctx)).unwrap().unwrap();
+    let h = t.rows.iter().find(|r| r[0] == "Height").map(|r| r[1].clone());
+    assert_eq!(h.as_deref(), Some("5800"));
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let given = ddc_model::DocTexts::default();
+    let all = description(&Facts::new(&m, &given, super::LengthUnits::Metric, &text)).unwrap();
+    let row = all.iter().flat_map(|s| &s.1).find(|r| r.id == "building.height").expect("height row");
+    assert!(matches!(&row.fact, Fact::Known(v) if v.starts_with("5.8")), "{:?}", row.fact);
+}
