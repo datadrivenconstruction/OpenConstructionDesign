@@ -1013,6 +1013,7 @@ fn a_field_that_is_not_there_is_called_missing_and_a_computed_one_unchangeable()
     assert!(o.is_error, "{}", o.text);
     assert!(o.text.contains("has no field or parameter") && o.text.contains("add_param {"), "{}", o.text);
     assert!(o.text.contains(r#""ptype":"text""#) && !o.text.contains("cannot be changed"), "{}", o.text);
+    assert!(o.text.contains(r#""name":"Zone code""#) && o.text.contains("parameter Zone code ("), "{}", o.text);
     let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"volume": "3"}}));
     assert!(o.is_error && !o.text.contains("has no field or parameter"), "{}", o.text);
 }
