@@ -16,7 +16,8 @@
        10,
        0
       ],
-      "height": 3.0
+      "height": 3.0,
+      "type": "Exterior 380"
      },
      {
       "a": [
@@ -27,7 +28,8 @@
        10,
        7
       ],
-      "height": 3.0
+      "height": 3.0,
+      "type": "Exterior 380"
      },
      {
       "a": [
@@ -38,7 +40,8 @@
        0,
        7
       ],
-      "height": 3.0
+      "height": 3.0,
+      "type": "Exterior 380"
      },
      {
       "a": [
@@ -49,7 +52,8 @@
        0,
        0
       ],
-      "height": 3.0
+      "height": 3.0,
+      "type": "Exterior 380"
      }
     ]
    }
@@ -81,7 +85,7 @@
       ],
       "offset": 3.0,
       "slope": 35,
-      "overhang": 0.4
+      "overhang": 0.6
      }
     ]
    }
