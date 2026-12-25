@@ -135,6 +135,8 @@ pub enum ModifyError {
     Degenerate(Target),
     #[error("opening {0} would fall outside its wall")]
     OpeningOutside(i64),
+    #[error("opening {0} would overlap opening {1}")]
+    OpeningOverlap(i64, i64),
     #[error("component {0} would fall outside its wall")]
     ComponentOutside(i64),
     #[error("point is not on wall {0}")]
@@ -710,6 +712,31 @@ fn ordered(ts: &[Target]) -> Vec<Target> {
     v
 }
 
+/// Pairs (opening of `ts`, another opening of its wall) that share a part of the wall face.
+fn opening_overlaps(db: &Connection, ts: &[Target]) -> Result<Vec<(i64, i64)>, Error> {
+    let mut out = vec![];
+    for t in ts {
+        let Target::Opening(id) = t else { continue };
+        let mut st = db.prepare_cached(
+            "SELECT o.id FROM opening m JOIN opening o ON o.wall=m.wall AND o.id<>m.id WHERE m.id=?1 \
+             AND o.along < m.along+m.width-1e-6 AND m.along < o.along+o.width-1e-6 \
+             AND o.sill < m.sill+m.height-1e-6 AND m.sill < o.sill+o.height-1e-6 ORDER BY o.id",
+        )?;
+        for o in st.query_map([id], |r| r.get(0))? {
+            out.push((*id, o?));
+        }
+    }
+    Ok(out)
+}
+
+/// Refuses openings of `ts` that now overlap another one and did not `before`.
+pub(crate) fn openings_clear(db: &Connection, ts: &[Target], before: &[(i64, i64)]) -> Result<(), Error> {
+    match opening_overlaps(db, ts)?.into_iter().find(|p| !before.contains(p)) {
+        Some((a, b)) => me(ModifyError::OpeningOverlap(a, b)),
+        None => Ok(()),
+    }
+}
+
 /// Applies `xf` to the elements (or to their copies when `copy`); new elements follow the order of `ts`.
 pub(crate) fn apply(
     db: &Connection,
@@ -719,6 +746,8 @@ pub(crate) fn apply(
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
     let ts = ordered(ts);
+    // copies are checked by the caller, once all are in place
+    let overlaps = if copy { vec![] } else { opening_overlaps(db, &ts)? };
     let mut shifted: Vec<i64> = vec![];
     let walls: Vec<i64> = ts
         .iter()
@@ -995,6 +1024,9 @@ pub(crate) fn apply(
     let pick = |f: fn(&Target) -> Option<i64>| moved.iter().filter_map(f).collect::<Vec<i64>>();
     let (ws, rs) = (pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None }), pick(|t| if let Target::Roof(r) = t { Some(*r) } else { None }));
     crate::roof_auto::retrim_after_xf(db, s, &ws, &rs)?;
+    if !copy {
+        openings_clear(db, &ts, &overlaps)?;
+    }
     Ok(out)
 }
 
@@ -2270,6 +2302,7 @@ impl Model {
             for v in vs {
                 out.extend(apply(db, s, ts, Xf::translate(*v), true)?);
             }
+            openings_clear(db, &out, &[])?;
             Ok(out)
         })
     }
@@ -2288,6 +2321,7 @@ impl Model {
                 let held = crate::groups::whole_instances(db, ts, copy)?;
                 let xf = Xf::rotate(c, angle);
                 let out = apply(db, s, ts, xf, copy)?;
+                openings_clear(db, &out, &[])?;
                 crate::groups::note_turn(db, s, &held, &xf)?;
                 Ok(out)
             })
@@ -2308,6 +2342,7 @@ impl Model {
                 let held = crate::groups::whole_instances(db, ts, copy)?;
                 let xf = Xf::mirror(a, b).ok_or(Error::Modify(ModifyError::Parallel))?;
                 let out = apply(db, s, ts, xf, copy)?;
+                openings_clear(db, &out, &[])?;
                 crate::groups::note_turn(db, s, &held, &xf)?;
                 Ok(out)
             })
@@ -2378,6 +2413,7 @@ impl Model {
                     true,
                 )?);
             }
+            openings_clear(db, &out, &[])?;
             Ok(out)
         })
     }
