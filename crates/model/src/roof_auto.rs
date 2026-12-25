@@ -4,9 +4,9 @@
 //! gets a top following the roof underside (`wall.top_auto = 1`, `top_roof` is the roof over most
 //! of the axis). Stretches under several roofs (joints, extensions) take the lowest of the
 //! undersides; stretches outside the roof stay flat at `height`. The profile runs on past the axis
-//! ends as far as a corner joint reaches. Editing/deleting a roof and adding/moving a wall
-//! recompute the attachment in the same operation; an attachment released by hand (`top_auto = 2`)
-//! is left alone by the rule.
+//! ends as far as a corner joint reaches, and a wall thicker than the roof stays under its top on
+//! both faces. Editing/deleting a roof and adding/moving a wall recompute the attachment in the
+//! same operation; an attachment released by hand (`top_auto = 2`) is left alone by the rule.
 
 use ddc_geom::roof::Roof;
 use ddc_geom::v2;
@@ -40,6 +40,8 @@ struct Cand {
     height: f64,
     auto: i64,
     top_roof: Option<i64>,
+    /// The faces across the axis, m to the left of it.
+    faces: [f64; 2],
 }
 
 /// A straight axis stretch: chord `a`->`b`, starting at length `u0`, `k` is axis length per chord length.
@@ -84,7 +86,7 @@ impl Cand {
 
     /// The stretch as a straight wall: its own bounds.
     fn straight(&self, p: &Piece) -> Cand {
-        Cand { id: self.id, a: p.a, b: p.b, bulge: 0.0, base: self.base, height: self.height, auto: self.auto, top_roof: self.top_roof }
+        Cand { id: self.id, a: p.a, b: p.b, bulge: 0.0, base: self.base, height: self.height, auto: self.auto, top_roof: self.top_roof, faces: self.faces }
     }
 }
 
@@ -204,8 +206,8 @@ const EDGE: f64 = 1e-5;
 
 /// The shell underside along the wall axis as continuous stretches: sampled at a step of at most
 /// 0.1 m; gaps outside the surface, outside the trim and on steep spots (near-horizontal normal)
-/// break a stretch.
-fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
+/// break a stretch. `depth` below the top of the stack, or its underside.
+fn shell_runs(sh: &Shell, c: &Cand, depth: Option<f64>) -> Vec<Vec<(f64, f64)>> {
     let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
     debug_assert!(c.bulge == 0.0);
     let len = (b - a).len();
@@ -226,7 +228,12 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
             return None;
         }
         // stack underside vertically above the point: the offset along the normal divided by its vertical component
-        let dz = if nrm.z > 0.0 { sh.lo_n.min(0.0) / nrm.z } else { sh.hi_n.max(0.0) / nrm.z };
+        let dz = match (depth, nrm.z > 0.0) {
+            (None, true) => sh.lo_n.min(0.0) / nrm.z,
+            (None, false) => sh.hi_n.max(0.0) / nrm.z,
+            (Some(d), true) => (sh.hi_n.max(0.0) - d) / nrm.z,
+            (Some(d), false) => (sh.lo_n.min(0.0) + d) / nrm.z,
+        };
         Some((uv, sh.z0 + sh.surf.point(uv[0], uv[1]).z + dz))
     };
     // the end of a stretch between a sample on the surface and its neighbour off it, so that the
@@ -340,7 +347,7 @@ fn snap(db: &Connection, inv: Inv, wall: i64) -> Result<Inv, Error> {
     Ok(Inv::default().restore(db, "wall", "id", wall)?.then(inv))
 }
 
-const CAND_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.top_auto, w.top_roof, w.bulge      FROM wall w JOIN level l ON l.id = w.level      WHERE (w.top_auto = 1 OR (w.top_auto = 0 AND w.top_profile IS NULL AND w.top_roof IS NULL))        AND w.id NOT IN (SELECT wall FROM wall_attach WHERE side='top')        AND w.id NOT IN (SELECT wall FROM wall_attach_level)        AND w.id NOT IN (SELECT wall FROM wall_profile)";
+const CAND_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.top_auto, w.top_roof, w.bulge, w.offset0, (SELECT total(thickness) FROM wall_type_layer WHERE wtype = w.wtype)      FROM wall w JOIN level l ON l.id = w.level      WHERE (w.top_auto = 1 OR (w.top_auto = 0 AND w.top_profile IS NULL AND w.top_roof IS NULL))        AND w.id NOT IN (SELECT wall FROM wall_attach WHERE side='top')        AND w.id NOT IN (SELECT wall FROM wall_attach_level)        AND w.id NOT IN (SELECT wall FROM wall_profile)";
 
 /// Free walls (neither attached yet nor released) and walls driven by the rule.
 fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error> {
@@ -354,6 +361,11 @@ fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error>
             auto: r.get(7)?,
             top_roof: r.get(8)?,
             bulge: r.get(9)?,
+            faces: {
+                let total: f64 = r.get(11)?;
+                let right = crate::walls::wall_offset0_or_centred(r.get(10)?, total);
+                [right, right + total]
+            },
         })
     };
     let mut out = vec![];
@@ -489,13 +501,24 @@ fn clamp_top(pts: &[(f64, f64)], u0: f64, u1: f64, hc: f64) -> Vec<(f64, f64)> {
 
 /// Segments (u0, z0, u1, z1) of the roof underside along the axis.
 fn segments(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
+    segments_at(r, c, 0.0, if core { r.ts } else { r.t }, None)
+}
+
+/// The same on the line `side` m to the left of the axis, `t` below the planes of the roof
+/// (`shell`: the depth in a shell, None is its underside).
+fn segments_at(r: &Ctx, c: &Cand, side: f64, t: f64, shell: Option<f64>) -> Vec<[f64; 4]> {
     // continuous roof stretches separately: the top does not extend across a cutout or void
     let mut runs: Vec<Vec<(f64, f64)>> = vec![];
     for pc in c.pieces() {
-        let sub = c.straight(&pc);
+        let mut sub = c.straight(&pc);
+        if side != 0.0 {
+            let d = v2(sub.b.0 - sub.a.0, sub.b.1 - sub.a.1);
+            let n = v2(-d.y, d.x) * (side / d.len());
+            (sub.a, sub.b) = ((sub.a.0 + n.x, sub.a.1 + n.y), (sub.b.0 + n.x, sub.b.1 + n.y));
+        }
         let part = match (&r.geom, &r.shell) {
-            (Some(g), _) => g.underside_runs(v2(sub.a.0, sub.a.1), v2(sub.b.0, sub.b.1), if core { r.ts } else { r.t }),
-            (None, Some(sh)) => shell_runs(sh, &sub),
+            (Some(g), _) => g.underside_runs(v2(sub.a.0, sub.a.1), v2(sub.b.0, sub.b.1), t),
+            (None, Some(sh)) => shell_runs(sh, &sub, shell),
             _ => vec![],
         };
         // stretch chord -> length along the axis
@@ -512,6 +535,67 @@ fn z_at(s: &[f64; 4], u: f64) -> f64 {
     s[1] + (s[3] - s[1]) * (u - s[0]) / (s[2] - s[0])
 }
 
+/// Share of the roof thickness left over a wall face, so that no edge lies in the roof's surface.
+const COVER: f64 = 0.05;
+/// A drop across the wall steeper than this is a step between two parts of a roof, not a slope.
+const STEEPEST: f64 = 4.0;
+
+/// The underside along the axis, kept below the top of the roof on both faces of the wall:
+/// across a slope the low face of a wall thicker than the roof would come out of it.
+fn covered(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
+    let mut segs = segments(r, c, core);
+    for side in c.faces {
+        // on a slope the face comes out only where |side| * sin(slope) is over the thickness
+        if segs.is_empty() || side.abs() <= (1.0 - COVER) * r.t {
+            continue;
+        }
+        let depth = COVER * r.t;
+        segs = below(segs, &segments_at(r, c, side, depth, Some(depth)), side.abs() * STEEPEST);
+    }
+    segs
+}
+
+/// `segs` lowered to `lid` where they rise above it by no more than `step`.
+fn below(segs: Vec<[f64; 4]>, lid: &[[f64; 4]], step: f64) -> Vec<[f64; 4]> {
+    let mut out = vec![];
+    for s in segs {
+        let mut us = vec![s[0], s[2]];
+        for l in lid {
+            let (lo, hi) = (l[0].max(s[0]), l[2].min(s[2]));
+            if hi - lo < EPS {
+                continue;
+            }
+            us.extend([lo, hi]);
+            let (p, q) = (z_at(&s, lo) - z_at(l, lo), z_at(&s, hi) - z_at(l, hi));
+            if p * q < 0.0 {
+                us.push(lo + (hi - lo) * p / (p - q));
+            }
+        }
+        us.sort_by(f64::total_cmp);
+        us.dedup_by(|x, y| (*x - *y).abs() < EPS);
+        let mut parts = vec![];
+        let mut cut = false;
+        for w in us.windows(2) {
+            let m = (w[0] + w[1]) / 2.0;
+            let low = lid.iter().filter(|l| l[0] <= m && m <= l[2]).min_by(|x, y| z_at(x, m).total_cmp(&z_at(y, m)));
+            let from = match low {
+                Some(l) if (EPS..=step).contains(&(z_at(&s, m) - z_at(l, m))) => {
+                    cut = true;
+                    l
+                }
+                _ => &s,
+            };
+            parts.push([w[0], z_at(from, w[0]), w[1], z_at(from, w[1])]);
+        }
+        if cut {
+            out.extend(parts);
+        } else {
+            out.push(s);
+        }
+    }
+    out
+}
+
 /// The top past an axis end, `reach` m along the wall (`start`: before the start), as (u, h) in
 /// ascending u. A corner joint carries the body there; the top follows `r` down and never rises
 /// above `end`, the height at the axis end. Past the edge of the roof its last slope goes on.
@@ -522,7 +606,7 @@ fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, reach: f64, end: f64, sl
     let (p, q, u0) = if start { (a - d, a, -reach) } else { (b, b + d, len) };
     let ext = Cand { a: (p.x, p.y), b: (q.x, q.y), ..*c };
     // distance from the axis end outward -> height
-    let mut run: Vec<(f64, f64)> = segments(r, &ext, core)
+    let mut run: Vec<(f64, f64)> = covered(r, &ext, core)
         .iter()
         .flat_map(|s| [(s[0], s[1]), (s[2], s[3])])
         .map(|(u, z)| (if start { reach - u } else { u }, z - c.base))
@@ -571,7 +655,7 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     let over = |s: &[[f64; 4]]| s.iter().any(|s| s[1].max(s[3]) > c.base + rl.min_height.max(EPS) + EPS);
     let segs: Vec<(i64, [f64; 4])> = roofs
         .iter()
-        .map(|r| (r.id, segments(r, c, core)))
+        .map(|r| (r.id, if now.is_some() { covered(r, c, core) } else { segments(r, c, core) }))
         .filter(|(_, s)| over(s))
         .flat_map(|(id, s)| s.into_iter().map(move |s| (id, s)))
         .collect();
