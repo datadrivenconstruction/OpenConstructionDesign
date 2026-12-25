@@ -80,3 +80,21 @@ fn the_core_of_an_arc_wall_is_drawn_up_to_the_roof_structure() {
         }
     }
 }
+
+/// The infill between two tall walls does not stop at the top of a low one drawn before them.
+#[test]
+fn the_infill_of_a_node_reaches_the_top_of_its_tallest_wall() {
+    let mut e = Editor::new_in_memory().unwrap();
+    let t = e.model.add_wall_type("Plain", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let specs = [((9.0, 3.0), 1.1), ((2.0, 6.0), 3.0), ((2.0, 1.5), 3.0)].map(|(b, height)| WallSpec { height, ..spec(&e, t, (5.0, 3.0), b) });
+    e.model.add_walls(&specs).unwrap();
+    e.reload().unwrap();
+    let (scene, issues) = e.scene_report();
+    assert!(issues.is_empty(), "{issues:?}");
+    let infill: Vec<&SceneMesh> = scene.meshes.iter().filter(|m| m.element == crate::scene_ids::EDITOR_MISC && m.tag == 3).collect();
+    let top = infill.iter().flat_map(|m| &m.positions).fold(f64::MIN, |z, p| z.max(p[2] as f64));
+    assert!((top - 3.0).abs() < 1e-6, "the infill ends at {top}");
+    let drawn: f64 = scene.meshes.iter().filter(|m| m.element < 3).chain(infill).map(volume).sum();
+    let counted: f64 = e.model.sql().query_row("SELECT SUM(volume) FROM wall_qty", [], |x| x.get(0)).unwrap();
+    assert!((drawn - counted).abs() < 1e-3, "{drawn} m3 drawn, {counted} m3 in the quantities");
+}
