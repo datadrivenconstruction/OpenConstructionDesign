@@ -667,7 +667,7 @@ fn input_group(
         let main = f.plan.is_none() && st.consent.is_none() && st.input.trim().is_empty();
         super::asks::actions(ui, st, cx, mode_of(st), main, acts);
         ui.add_space(space::XS);
-    } else if !f.busy && (st.scope.is_some() || st.chips_at_input && !planned) {
+    } else if !f.busy && (st.scope.is_some() && !st.chips_above || st.chips_at_input && !planned) {
         // the "Only:" limit holds while its plan stands: it stays in sight and can be lifted
         super::ctx_chips::strip(ui, st, cx, hot, acts);
         ui.add_space(space::XS);
