@@ -1,0 +1,79 @@
+name: pair 200 walls
+# PROBE, not for merge: the gate's shard of app_ai_b, v2.1.1 and 4dd3287b on one Windows runner
+on:
+  push:
+    branches: [fix/calls-probe-212-pair2]
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  pair:
+    name: pair (windows)
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - name: line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: 4dd3287b5c7660546871808a2c7e00c474f72e12
+          path: head
+      - uses: actions/checkout@v4
+        with:
+          ref: ccd52f67ced9d1638b54b764f11c8725caacc1ef
+          path: base
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: compile both sides
+        shell: bash
+        run: |
+          export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          python - <<'PY'
+          for side in ['base', 'head']:
+              p = side + '/crates/app/tests/app_ai_b/e2e_ai_mcp.rs'
+              s = open(p, encoding='utf-8', newline='').read()
+              mark = '    assert!(last <= first * 4 + 2_000,'
+              assert s.count(mark) == 1, p
+              # written to the handle: libtest captures eprintln
+              line = '    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("\\nRATIO first {first} us, last {last} us, x{:.2}, limit {} us\\n", last as f64 / first as f64, first * 4 + 2_000).as_bytes());\n'
+              open(p, 'w', encoding='utf-8', newline='').write(s.replace(mark, line + mark))
+          PY
+          for d in base head; do (cd $d && cargo test --locked -p ddc-app --test app_ai_b --no-run); done
+      - name: three rounds each, among the shard's tests
+        shell: bash
+        run: |
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          cat > pair.py <<'PY'
+          import subprocess, threading, time
+          cmd = ['cargo', 'test', '-p', 'ddc-app', '--locked', '--no-fail-fast', '--test', 'app_ai_b']
+          for i in (1, 2, 3):
+              for side, name in (('base', 'v2.1.1'), ('head', '4dd3287b')):
+                  t = time.time()
+                  p = subprocess.Popen(cmd, cwd=side, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                  kill = lambda: subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True)
+                  guard = threading.Timer(2400, kill)
+                  guard.start()
+                  got = 'no figure'
+                  for raw in p.stdout:
+                      line = raw.decode('utf-8', 'replace').rstrip()
+                      if 'RATIO ' in line:
+                          got = line[line.index('RATIO '):]
+                          kill()
+                          break
+                  guard.cancel()
+                  p.wait()
+                  out = f'PAIR {name} round {i}: {got} ({time.time() - t:.0f} s)'
+                  print(out, flush=True)
+                  open('pairs.txt', 'a').write(out + '\n')
+                  time.sleep(10)
+          PY
+          python pair.py
+      - name: all figures
+        if: always()
+        shell: bash
+        run: cat pairs.txt
