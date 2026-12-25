@@ -2,43 +2,19 @@ name: shots
 on:
   workflow_dispatch:
 jobs:
-  first-cut:
+  start-cost:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: build 2.1.1 and v2.1.0
+      - name: build
         shell: bash
         run: |
-          mkdir -p bin out
+          mkdir -p bin
           export CARGO_TARGET_DIR="$(cygpath -w "$PWD/target")"
-          newest() { ls -t $(find target/release -name 'first_cut_probe-*.exe') | head -1; }
-          cargo test --release -p ddc-render --test first_cut_probe --no-run
-          cp "$(newest)" bin/p211.exe
-          git fetch -q --depth 1 origin refs/tags/v2.1.0
-          git worktree add -q ../v210 FETCH_HEAD
-          mkdir -p ../v210/crates/render/tests
-          cp crates/render/tests/first_cut_probe.rs ../v210/crates/render/tests/
-          # 2.1.0 has no cascade count in its frame settings
-          f=../v210/crates/render/tests/first_cut_probe.rs
-          sed -i -e 's/fx.cascades, fx.realistic) = (false, 0, 1, false)/fx.realistic) = (false, 0, false)/' -e 's/(fx.shadow_px, fx.cascades) = (2048, 4)/fx.shadow_px = 2048/' $f
-          (cd ../v210 && cargo test --release -p ddc-render --test first_cut_probe --no-run)
-          cp "$(newest)" bin/p210.exe
+          cargo test --release -p ddc-render --test start_cost_probe --no-run
+          cp "$(ls -t $(find target/release -name 'start_cost_probe-*.exe') | head -1)" bin/start_cost.exe
       - uses: actions/upload-artifact@v4
         with:
           name: probe-exes
           path: bin
-      - name: plain
-        shell: bash
-        run: bash crates/render/tests/first_cut_probe.sh plain
-      - uses: actions/upload-artifact@v4
-        with:
-          name: numbers-plain
-          path: out
-      - name: realistic
-        shell: bash
-        run: bash crates/render/tests/first_cut_probe.sh real
-      - uses: actions/upload-artifact@v4
-        with:
-          name: numbers-all
-          path: out
