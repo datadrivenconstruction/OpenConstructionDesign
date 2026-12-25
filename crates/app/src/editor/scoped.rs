@@ -15,7 +15,7 @@ use crate::snap::SnapWall;
 use ddc_geom::{Tol, V2};
 use ddc_model::Model;
 use rusqlite::OptionalExtension;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Tables the scoped wall reload follows; others go to `scoped_more::FOLLOWED_MORE` or take
 /// the full reload. `room_qty`: a wall edit regenerates the rooms of its level, and
@@ -336,11 +336,15 @@ impl Editor {
             };
             let z = self.elevation + crate::plan_range::range(self).cut;
             let cut = cut_walls(&self.model);
+            let rel = crate::plan_range::range(self).cut;
+            let mut crossed: HashMap<usize, Vec<Vec<V2>>> =
+                super::crossed_outlines(&self.model, &ids, &strips, &bulges, &prefs, rel).into_iter().collect();
             for &i in &keep {
                 let k = all.binary_search(&i).expect("keep is part of all");
-                let fp = cut_plan(&self.model, cut.as_ref(), cur[k].id, z).unwrap_or_else(|| match &rings {
-                    Some(r) => r[k].clone(),
-                    None => wall_footprint(&strips[k], j.as_ref(), k),
+                let fp = cut_plan(&self.model, cut.as_ref(), cur[k].id, z).unwrap_or_else(|| match (crossed.remove(&k), &rings) {
+                    (Some(c), _) => c,
+                    (None, Some(r)) => r[k].clone(),
+                    (None, None) => wall_footprint(&strips[k], j.as_ref(), k),
                 });
                 plan.push((i, fp));
             }

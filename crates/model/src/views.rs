@@ -4,6 +4,7 @@
 //! with no paper quantities: line weights, text heights and dimension offsets are set by the sheet (ddc-io).
 
 use ddc_geom::arc::{ArcAxis, CHORD_SAG};
+use ddc_geom::crossing::{outline_at, outline_through, Cut};
 use ddc_geom::layered::{Layer, Strip};
 use ddc_geom::{v2, Tol};
 
@@ -325,13 +326,16 @@ fn ang(v: P) -> f64 {
     (a * 1e9).round() / 1e9 % 360.0
 }
 
+/// Walls of a level, their joined outlines, and what each gives up to the walls that cross it.
+pub(crate) type LoadedWalls = (Vec<WallRow>, ddc_geom::arc::Walls, Vec<Vec<Cut>>);
+
 /// Level walls by id and their joined layer outlines (joints use all walls of the level).
 pub(crate) fn load_walls(
     db: &rusqlite::Connection,
     level: i64,
     elev: f64,
     tol: Tol,
-) -> Result<(Vec<WallRow>, ddc_geom::arc::Walls), Error> {
+) -> Result<LoadedWalls, Error> {
     load_walls_at(db, level, elev, tol, None)
 }
 
@@ -373,7 +377,7 @@ pub(crate) fn load_walls_at(
     elev: f64,
     tol: Tol,
     cut: Option<f64>,
-) -> Result<(Vec<WallRow>, ddc_geom::arc::Walls), Error> {
+) -> Result<LoadedWalls, Error> {
     let mut walls: Vec<WallRow> = vec![];
     {
         let mut st = db.prepare(
@@ -474,10 +478,9 @@ pub(crate) fn load_walls_at(
         .collect();
     let ids: Vec<i64> = walls.iter().map(|w| w.id).collect();
     let prefs = crate::wall_edit::join_prefs(db, &ids)?;
-    let joined = crate::walls::join_tolerant(&strips, &bulges, &prefs, tol)
-        .map_err(geom)?
-        .0;
-    Ok((walls, joined))
+    let (joined, left_out) = crate::walls::join_tolerant(&strips, &bulges, &prefs, tol).map_err(geom)?;
+    let crossed = crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &left_out)?.cuts;
+    Ok((walls, joined, crossed))
 }
 
 impl Model {
@@ -521,8 +524,10 @@ impl Model {
         )?;
         let hosts: std::collections::HashSet<i64> =
             self.host_cuts()?.into_iter().filter(|h| h.1 == "wall").map(|h| h.2).collect();
-        let all = sets.iter().enumerate().flat_map(|(s, ((walls, joined), cut))| walls.iter().enumerate().map(move |(i, w)| (i, w, joined, *cut, s == 0)));
-        for (i, w, joined, cut_height, own) in all {
+        let all = sets.iter().enumerate().flat_map(|(s, ((walls, joined, crossed), cut))| {
+            walls.iter().enumerate().map(move |(i, w)| (i, w, joined, &crossed[i], *cut, s == 0))
+        });
+        for (i, w, joined, crossed, cut_height, own) in all {
             ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
             let rel = cut_height - w.base_offset;
             // under a roof the top follows the profile: cut where the wall is above the plane, "behind" it below
@@ -531,8 +536,9 @@ impl Model {
             if !(rel >= 0.0 && rel < hmax) {
                 // a low wall (parapet, upstand) is seen from above: its footprint as projection
                 if rel >= hmax && own {
-                    for pr in joined.rings[i].iter().flatten() {
-                        let r = pr.tessellate(CHORD_SAG);
+                    let rings = joined.rings[i].iter().enumerate();
+                    let rings = rings.flat_map(|(l, ps)| ps.iter().map(move |p| (l, p.tessellate(CHORD_SAG))));
+                    for r in rings.flat_map(|(l, r)| outline_through(&r, l, crossed)) {
                         for k in 0..r.len() {
                             let (a, b) = (r[k], r[(k + 1) % r.len()]);
                             prims.push(ViewPrim::Edge {
@@ -581,12 +587,8 @@ impl Model {
                 }
             }
             for (l, profs) in joined.rings[i].iter().enumerate().filter(|_| holed.is_none()) {
-                for pr in profs {
-                    let ring: Vec<P> = pr
-                        .tessellate(CHORD_SAG)
-                        .iter()
-                        .map(|p| (p.x, p.y))
-                        .collect();
+                for ring in profs.iter().flat_map(|pr| outline_at(&pr.tessellate(CHORD_SAG), l, crossed, z)) {
+                    let ring: Vec<P> = ring.iter().map(|p| (p.x, p.y)).collect();
                     // Solid axis intervals between openings: (-inf, s1], [e1, s2], ..., [en, +inf).
                     let mut lo: Option<f64> = None;
                     let mut cuts: Vec<(Option<f64>, Option<f64>)> = vec![];

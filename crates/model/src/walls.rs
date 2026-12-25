@@ -1270,8 +1270,7 @@ pub(crate) struct LevelWalls {
     pub undrawn: Vec<usize>,
     /// Wall ids by index.
     pub ids: Vec<i64>,
-    /// Layer rings: (wall, layer, plan rings, bottom, top), for column deduction.
-    pub layers: Vec<(i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64)>,
+    pub layers: Vec<WallLayer>,
     /// Joint fillers: (owner wall, its layer, plan ring); as high as the owner.
     pub fillers: Vec<(i64, i64, Vec<ddc_geom::V2>)>,
     /// The same per wall (a joint filler belongs to its owner), for partial recompute.
@@ -1569,6 +1568,7 @@ fn build_walls(
     } = join_walls(&strips, &bulges, &prefs, tol).map_err(geom)?;
     let lost: Vec<i64> = undrawn.iter().map(|&i| walls[i].0).collect();
     reject_undrawn(db, &lost)?;
+    let crossed = crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?;
     let leans: Vec<Lean> = walls
         .iter()
         .map(|w| effective_lean(db, w.0, w.5.is_some()))
@@ -1606,6 +1606,7 @@ fn build_walls(
                 rings.iter().map(|r| r.tessellate(CHORD_SAG)).collect(),
                 s.base,
                 s.base + s.height,
+                crossed.cuts[i].iter().filter(|c| c.layer == k).cloned().collect(),
             ));
         }
         if bulges[i] != 0.0 {
@@ -1728,6 +1729,13 @@ fn build_walls(
                         .sum();
                     lq.volume -= under;
                 }
+            }
+        }
+        // what a wall running through this one keeps; a wall that could not be measured stays at zero
+        if let Some(gone) = crossed.removed(i, &ops).filter(|_| q.iter().any(|lq| lq.plan_area > 0.0)) {
+            for (lq, (area, volume)) in q.iter_mut().zip(gone) {
+                lq.plan_area -= area;
+                lq.volume -= volume;
             }
         }
         qtys.push(q);
@@ -1948,8 +1956,9 @@ pub(crate) fn levels(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Wall layer rings: (wall, layer, plan rings, bottom, top), for column deduction.
-pub(crate) type WallLayer = (i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64);
+/// Wall layer: (wall, layer, plan rings, bottom, top, what walls running through it take out).
+/// The rings are whole, the cuts stand beside them.
+pub(crate) type WallLayer = (i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64, Vec<ddc_geom::crossing::Cut>);
 
 /// A recomputed wall level.
 pub(crate) struct RegenLevel {

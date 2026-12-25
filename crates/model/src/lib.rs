@@ -358,6 +358,7 @@ mod views_kept;
 mod area_std;
 pub mod din277;
 mod finishes;
+mod wall_cross;
 #[cfg(test)]
 mod wall_cross_tests;
 mod wall_edit;

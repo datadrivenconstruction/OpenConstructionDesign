@@ -3,6 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.3 (unreleased)
+
+- Walls that run through each other are no longer counted twice: quantities, 3D, plans, sections and IFC export give the shared space to one wall. The layer of higher priority stays, then the higher wall, then the one drawn first, over the height both have. Wall volumes of such projects become smaller. Walls taken out of the joints, leaning walls and stacked wall types are not cut.
+- An opening in the wall that stays is open through the wall it crosses; an opening in the other wall no longer cuts the one that stays.
+
 ## 2.1.2 (unreleased)
 
 - A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.

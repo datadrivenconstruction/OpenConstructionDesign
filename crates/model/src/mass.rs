@@ -1347,7 +1347,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         v3(p.x, p.y, z)
     };
     let mut out = vec![];
-    for (_, k, rings, z0, _) in lw.layers.iter().filter(|l| l.0 == id) {
+    for (_, k, rings, z0, _, crossed) in lw.layers.iter().filter(|l| l.0 == id) {
         let (k, z0) = (*k, *z0);
         let mut rings: Vec<Vec<V2>> = rings.iter().filter(|r| r.len() >= 3).cloned().collect();
         rings.sort_by(|p, q| poly::area(q).abs().total_cmp(&poly::area(p).abs()));
@@ -1388,6 +1388,13 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
                 BoolOp::Intersect,
                 TOL,
             );
+        }
+        for c in crossed {
+            let p = match c.is_flat() {
+                true => gm::extrude(&c.ring, c.lo.c, c.hi.c - c.lo.c),
+                false => Body::from_mesh(&c.mesh(), 0),
+            };
+            body = body.subtract(&p, TOL);
         }
         for &(along, width, sill, oh) in &ops {
             if width <= 0.0 || oh <= 0.0 {

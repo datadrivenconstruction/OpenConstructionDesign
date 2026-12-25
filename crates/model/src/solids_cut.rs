@@ -208,6 +208,8 @@ struct Host {
     layers: Vec<(i64, f64)>,
     bbox: (V3, V3),
     minus: Vec<Minus>,
+    /// Removed from one layer only: what walls running through the host keep.
+    crossed: Vec<ddc_geom::crossing::Cut>,
 }
 
 fn bb_overlap(a: (V3, V3), b: (V3, V3)) -> bool {
@@ -511,7 +513,7 @@ fn wall_hosts(
             Err(Error::Geom(_)) => continue,
             Err(e) => return Err(e),
         };
-        for (wall, pos, rings, z0, z1) in lw.layers {
+        for (wall, pos, rings, z0, z1, crossed) in lw.layers {
             let Some(w) = rows.iter().find(|w| w.id == wall) else {
                 continue;
             };
@@ -529,6 +531,7 @@ fn wall_hosts(
                 Some(h) => {
                     h.bbox = grow(h.bbox, bb);
                     h.prisms.push((pos, rings, z0, z1));
+                    h.crossed.extend(crossed);
                 }
                 None => {
                     let mut minus = w.openings(db)?;
@@ -547,6 +550,7 @@ fn wall_hosts(
                         layers: vec![],
                         bbox: bb,
                         minus,
+                        crossed,
                     });
                 }
             }
@@ -640,6 +644,7 @@ fn slab_hosts(
                     mesh: None,
                     layers: ls,
                     minus,
+                    crossed: vec![],
                 });
             }
             Some(pl) => {
@@ -654,6 +659,7 @@ fn slab_hosts(
                     mesh: Some(Arc::new(m)),
                     layers: ls,
                     minus,
+                    crossed: vec![],
                 });
             }
         }
@@ -713,6 +719,7 @@ fn roof_hosts(db: &Connection, grid: &Grid) -> Result<Vec<Host>, Error> {
             mesh: Some(Arc::new(m)),
             layers: ls,
             minus: vec![],
+            crossed: vec![],
         });
     }
     Ok(out)
@@ -1040,6 +1047,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
                 mesh: Some(m.clone()),
                 layers: vec![(0, 1.0)],
                 minus: vec![],
+                crossed: vec![],
             });
         }
     }
@@ -1059,7 +1067,13 @@ fn cut_host(db: &Connection, h: &Host, grid: &Grid, voids: &[Void]) -> Result<()
     if vs.is_empty() {
         return Ok(());
     }
-    let minus: Vec<Body> = h.minus.iter().map(Minus::body).collect();
+    let common: Vec<Body> = h.minus.iter().map(Minus::body).collect();
+    let crossed: Vec<(i64, Mesh)> = h.crossed.iter().map(|c| (c.layer as i64, c.mesh())).collect();
+    // what is already gone from a layer
+    let gone = |pos: i64| -> Vec<Body> {
+        let own = crossed.iter().filter(|c| c.0 == pos).map(|c| Body::Mesh(&c.1));
+        common.iter().copied().chain(own).collect()
+    };
     let vb: Vec<Body> = vs.iter().map(|v| Body::Mesh(&v.mesh)).collect();
     let host_bodies: Vec<(i64, Body, f64, f64)> = if h.prisms.is_empty() {
         match &h.mesh {
@@ -1087,6 +1101,7 @@ fn cut_host(db: &Connection, h: &Host, grid: &Grid, voids: &[Void]) -> Result<()
     let mut parts: Vec<(i64, f64, f64)> = vec![];
     for (pos, body, z0, z1) in &host_bodies {
         let hb = [*body];
+        let minus = gone(*pos);
         let dv = memo("vol", &hb, &minus, &vb, || {
             gsolid::boolean_volume(&hb, &minus, &vb)
         });
@@ -1134,8 +1149,9 @@ fn cut_host(db: &Connection, h: &Host, grid: &Grid, voids: &[Void]) -> Result<()
             let one = [vb[k]];
             host_bodies
                 .iter()
-                .map(|(_, body, _, _)| {
+                .map(|(pos, body, _, _)| {
                     let hb = [*body];
+                    let minus = gone(*pos);
                     memo("vol", &hb, &minus, &one, || {
                         gsolid::boolean_volume(&hb, &minus, &one)
                     })

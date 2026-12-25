@@ -236,6 +236,8 @@ pub struct WallCut {
     pub skipped: Vec<CutError>,
     /// Walls whose joined outline failed and are drawn without joins, with the reason.
     pub uncut: Vec<(usize, String)>,
+    /// Pairs left out of the join, `(i, i)` for a wall drawn without joins.
+    pub left_out: Vec<(usize, usize)>,
 }
 
 /// What brings a cut piece to its drawn form, in the order of the fields.
@@ -362,15 +364,15 @@ impl WallCuts {
         bad: Vec<CutError>,
         tol: Tol,
     ) -> WallCut {
-        let (fps, joined, uncut) = match join_tolerant(strips, prefs, tol) {
+        let (fps, joined, uncut, left_out) = match join_tolerant(strips, prefs, tol) {
             Ok(t) => {
                 let uncut = t.left_out.walls.iter().map(|(i, e)| (*i, e.to_string())).collect();
-                (t.footprints, Some(t.joined), uncut)
+                (t.footprints, Some(t.joined), uncut, t.left_out.all_pairs())
             }
             // never nothing: the walls as drawn, without joins
             Err(_) => {
                 let plain = |(i, s): (usize, &Strip)| layer_footprints(s, &plain_pieces(s), i, tol).unwrap_or_default();
-                (strips.iter().enumerate().map(plain).collect(), None, vec![])
+                (strips.iter().enumerate().map(plain).collect(), None, vec![], (0..strips.len()).map(|i| (i, i)).collect())
             }
         };
         let (rings, filler_owners) = joined.map(|j| (j.fillers, j.filler_owners)).unwrap_or_default();
@@ -387,7 +389,7 @@ impl WallCuts {
                 self.piece(wall, ring, (zb, zt), cutters, tol)
             });
         skipped.splice(0..0, bad);
-        WallCut { fps, fillers, filler_owners, walls, filled, skipped, uncut }
+        WallCut { fps, fillers, filler_owners, walls, filled, skipped, uncut, left_out }
     }
 
     /// A value of the piece store; `kind` in the key keeps the types apart. `words` is its size.

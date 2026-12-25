@@ -11,6 +11,7 @@ pub mod cable_group;
 /// Cooperative cancellation of long kernel work.
 pub mod cancel;
 pub mod component;
+pub mod crossing;
 pub mod csg;
 pub mod csg_check;
 pub mod csg_fast;

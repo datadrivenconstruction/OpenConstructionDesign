@@ -922,7 +922,7 @@ pub(crate) fn apply(
     }
     // walls go around columns
     if !plans.is_empty() {
-        for (wall, pos, rings, z0, z1) in walls.iter().copied().flatten() {
+        for (wall, pos, rings, z0, z1, crossed) in walls.iter().copied().flatten() {
             let wb = rings.iter().map(|r| bbox(r)).fold(
                 [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
                 |a, b| {
@@ -938,7 +938,10 @@ pub(crate) fn apply(
                 if !boxes_meet(wb, *bb) {
                     continue;
                 }
-                let v = region_overlap(rings, pieces) * ratio * z_overlap(*zr, (*z0, *z1));
+                // where another wall runs through, this one has nothing left to give
+                let both = (zr.0.max(*z0), zr.1.min(*z1));
+                let gone = ddc_geom::crossing::taken(rings, pieces, both, *pos as usize, crossed);
+                let v = region_overlap(rings, pieces) * ratio * z_overlap(*zr, (*z0, *z1)) - gone * ratio;
                 if v > 0.0 {
                     db.prepare_cached(
                         "UPDATE wall_qty SET volume = volume - ?3 WHERE wall=?1 AND pos=?2",

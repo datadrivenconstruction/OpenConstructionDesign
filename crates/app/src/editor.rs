@@ -936,11 +936,14 @@ impl Editor {
         // the scoped reload rebuilds footprints at the base: not for leaning walls
         self.plan_joined &= !leaning;
         let z = self.elevation + cut_rel;
+        let ids: Vec<i64> = self.walls.iter().map(|w| w.id).collect();
+        for (i, rings) in crossed_outlines(&self.model, &ids, &strips, &bulges, &prefs, cut_rel) {
+            self.plan[i] = rings;
+        }
         // one join scan per reload; only cut walls pay for a section
         #[cfg(test)]
         CUT_QUERIES.with(|c| c.set(c.get() + 1));
         let cut = scoped::cut_walls(&self.model);
-        let ids: Vec<i64> = self.walls.iter().map(|w| w.id).collect();
         for (i, id) in ids.into_iter().enumerate() {
             if let Some(rs) = scoped::cut_plan(&self.model, cut.as_ref(), id, z) {
                 self.plan[i] = rs;
@@ -2731,11 +2734,40 @@ impl Editor {
         let span = ddc_model::perf::span("scene.wall_meshes");
         let (fps, fillers) = (&wc.fps, &wc.fillers);
         let bulges: Vec<f64> = self.walls.iter().map(|w| w.bulge).collect();
-        let arcs = if bulges.iter().any(|&b| b != 0.0) {
-            ddc_geom::join_tolerant::arc_walls_tolerant(&strips, &bulges, &prefs, tol).ok().map(|t| t.walls)
+        let (arcs, arcs_left) = if bulges.iter().any(|&b| b != 0.0) {
+            ddc_geom::join_tolerant::arc_walls_tolerant(&strips, &bulges, &prefs, tol)
+                .ok()
+                .map(|t| (t.walls, t.left_out.all_pairs()))
+                .unzip()
         } else {
-            None
+            (None, None)
         };
+        // where walls run through each other: what each layer gives up to the wall that stays
+        let crossed = if ddc_geom::crossing::pairs(&strips, &bulges, tol).is_empty() {
+            Ok(vec![])
+        } else {
+            let ids: Vec<i64> = self.walls.iter().map(|w| w.id).collect();
+            let left = arcs_left.as_ref().unwrap_or(&wc.left_out);
+            let straight = || ddc_geom::arc::Walls {
+                rings: fps
+                    .iter()
+                    .map(|w| {
+                        let ring = |p: &ddc_geom::Profile| ddc_geom::arc::BulgeRing::from_polygon(p.outer.clone());
+                        w.iter().map(|l| l.iter().map(ring).collect()).collect()
+                    })
+                    .collect(),
+                fillers: fillers.iter().map(|f| f.ring.clone()).collect(),
+                filler_owners: wc.filler_owners.clone(),
+            };
+            match &arcs {
+                Some(w) => self.model.crossing_cuts(&ids, &strips, &bulges, w, left),
+                None => self.model.crossing_cuts(&ids, &strips, &bulges, &straight(), left),
+            }
+        };
+        let crossed = crossed.unwrap_or_else(|e| {
+            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
+            vec![]
+        });
         for e in &wc.skipped {
             issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
         }
@@ -2835,6 +2867,13 @@ impl Editor {
                     vec![]
                 }
             };
+            // a layer another wall runs through loses that prism too
+            let mut given: HashMap<usize, Vec<ddc_geom::csg::Body>> = HashMap::new();
+            for c in crossed.get(i).into_iter().flatten() {
+                given.entry(c.layer).or_insert_with(|| cutters.clone()).push(ddc_geom::csg::Body::from_mesh(&c.mesh(), 0));
+            }
+            let given: HashMap<usize, crate::wall_cuts::Voids> =
+                given.into_iter().map(|(l, b)| (l, self.wall_cuts.voids(b))).collect();
             let cutters = self.wall_cuts.voids(cutters);
             let bare = crate::wall_cuts::Shape {
                 a: s.a,
@@ -2851,7 +2890,12 @@ impl Editor {
                     (Some(c), Some(true)) => Some(c),
                     _ => top,
                 };
-                let how = crate::wall_cuts::Shape { top: t.map(|t| &t[..]), foot: base.map(|b| &b[..]), ..bare };
+                let how = crate::wall_cuts::Shape {
+                    top: t.map(|t| &t[..]),
+                    foot: base.map(|b| &b[..]),
+                    voids: given.get(&l).unwrap_or(&cutters),
+                    ..bare
+                };
                 self.wall_cuts.shaped(i, m, &how, tol)
             };
             let gone = |issues: &mut Vec<String>| {
@@ -2900,6 +2944,10 @@ impl Editor {
                     let all: Vec<_> = bodies.iter().filter_map(|b| (**b).as_ref().ok()).map(|b| shaped(&b.mesh, l)).collect();
                     // a prism wholly inside the hole is gone, its neighbours are the layer
                     let mut parts: Vec<&ddc_geom::mesh::Mesh> = all.iter().filter(|b| !b.gone).map(|b| &b.mesh).collect();
+                    // the wall running through took the whole layer
+                    if parts.is_empty() && given.contains_key(&l) {
+                        continue;
+                    }
                     if parts.is_empty() {
                         all.iter().for_each(|_| gone(&mut issues));
                         parts.extend(all.iter().map(|b| &b.mesh));
@@ -2912,6 +2960,10 @@ impl Editor {
                     match &**b {
                         Ok(b) => {
                             let b = shaped(&b.mesh, l);
+                            // the wall running through took the whole piece
+                            if b.gone && given.contains_key(&l) {
+                                continue;
+                            }
                             if b.gone {
                                 gone(&mut issues);
                             }
@@ -3114,6 +3166,41 @@ fn arc_rings(
             .collect(),
         t.left_out.is_empty(),
     ))
+}
+
+/// Plan outlines at the height `z` of the walls that give something up to a wall running through
+/// them, by their place in `strips`.
+fn crossed_outlines(
+    m: &Model,
+    ids: &[i64],
+    strips: &[Strip],
+    bulges: &[f64],
+    prefs: &[ddc_geom::layered::JoinPrefs],
+    z: f64,
+) -> Vec<(usize, Vec<Vec<V2>>)> {
+    let tol = Tol::default();
+    if ddc_geom::crossing::pairs(strips, bulges, tol).is_empty() {
+        return vec![];
+    }
+    let Ok(t) = ddc_geom::join_tolerant::arc_walls_tolerant(strips, bulges, prefs, tol) else {
+        return vec![];
+    };
+    let (joined, left_out) = (t.walls, t.left_out.all_pairs());
+    let Ok(cuts) = m.crossing_cuts(ids, strips, bulges, &joined, &left_out) else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for (i, cs) in cuts.iter().enumerate().filter(|c| !c.1.is_empty()) {
+        // a wall wholly under or over the plane shows its outline at the end next to it
+        let s = &strips[i];
+        let z = z.min(s.base + s.height - 1e-3).max(s.base + 1e-3);
+        let layers = joined.rings[i].iter().enumerate();
+        let rings = layers.flat_map(|(l, rs)| {
+            rs.iter().flat_map(move |r| ddc_geom::crossing::outline_at(&r.tessellate(CHORD_SAG), l, cs, z))
+        });
+        out.push((i, rings.collect()));
+    }
+    out
 }
 
 /// `footprints` and whether all strips are joined without error (arcs by the arc join,

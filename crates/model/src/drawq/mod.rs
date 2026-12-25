@@ -248,13 +248,14 @@ impl Model {
             let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |x| {
                 x.get(0)
             })?;
-            let (walls, joined) = crate::views::load_walls(db, level, elev, Tol::default())?;
+            let (walls, joined, crossed) = crate::views::load_walls(db, level, elev, Tol::default())?;
             for (i, w) in walls.iter().enumerate() {
                 if !over.contains(&w.id) {
                     continue;
                 }
-                for pr in joined.rings[i].iter().flatten() {
-                    let ring = pr.tessellate(CHORD_SAG);
+                let rings = joined.rings[i].iter().enumerate();
+                let rings = rings.flat_map(|(l, ps)| ps.iter().map(move |p| (l, p.tessellate(CHORD_SAG))));
+                for ring in rings.flat_map(|(l, r)| ddc_geom::crossing::outline_through(&r, l, &crossed[i])) {
                     for k in 0..ring.len() {
                         let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
                         v.prims.push(ViewPrim::Edge {

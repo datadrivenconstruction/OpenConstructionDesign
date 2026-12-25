@@ -489,9 +489,18 @@ pub fn cut_walls_by<T: Send>(
 ) -> (Vec<Vec<Vec<T>>>, Vec<T>, Vec<CutError>) {
     let mut skipped = vec![];
     let mut cutters: Vec<Cutter> = vec![];
+    // an opening belongs to its wall: where two walls run through each other it is no hole of the other
+    let mut owner: Vec<Option<usize>> = vec![];
+    let crossed = crate::crossing::overlapping(strips, footprints, tol);
+    let foreign = |wall: Option<usize>, owner: Option<usize>| {
+        wall.zip(owner).is_some_and(|(i, k)| crossed.contains(&(i.min(k), i.max(k))))
+    };
     for (k, c) in slabs.iter().enumerate() {
         match check_cutter(k, c) {
-            Ok(()) => cutters.push(c.clone()),
+            Ok(()) => {
+                cutters.push(c.clone());
+                owner.push(None);
+            }
             Err(e) => skipped.push(e),
         }
     }
@@ -504,6 +513,7 @@ pub fn cut_walls_by<T: Send>(
                 && o.height > 0.0;
             if ok {
                 cutters.push(opening_cutter(s, o));
+                owner.push(Some(i));
             } else {
                 skipped.push(CutError::BadOpening {
                     strip: i,
@@ -516,7 +526,7 @@ pub fn cut_walls_by<T: Send>(
     let grid = BoxGrid::new(&boxes);
     let one = |wall: Option<usize>, ring: &[V2], zb: f64, zt: f64, cand: &mut Vec<usize>| {
         grid.query(&bbox_of(ring, tol.length), cand);
-        let cs: Vec<&Cutter> = cand.iter().map(|&k| &cutters[k]).collect();
+        let cs: Vec<&Cutter> = cand.iter().filter(|&&k| !foreign(wall, owner[k])).map(|&k| &cutters[k]).collect();
         cut(wall, ring, zb, zt, &cs)
     };
     let idx: Vec<usize> = (0..strips.len().min(footprints.len())).collect();
