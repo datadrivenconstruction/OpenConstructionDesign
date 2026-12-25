@@ -1,0 +1,13 @@
+size 1600x1000
+scale 1
+sample-demo house
+frames 6
+update-demo toast
+sleep 1000
+frames 6
+shot editor.png
+reset
+update-demo card
+sleep 1000
+frames 6
+shot start.png
