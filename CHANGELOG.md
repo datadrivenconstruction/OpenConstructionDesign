@@ -10,6 +10,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The wall schedule shows the real height of a trimmed wall, member sizing takes its real weight, and the building height in the building data and in the description is that of the built walls and roofs.
 - **The area of walls in the quantities summary of the workbook (xlsx) is now their side area without openings**; before, it was the area they take in plan, about a fifteenth of it for a common wall. A book exported by an earlier version lists these cells as differences when it is imported; nothing in the project changes.
 - The volume of a stair counts its landings, stringers and post once in the stair schedule, in the elements for the ERP and in the volumes of a demolition phase; before, they were added twice, which doubled a spiral stair. These volumes get smaller in existing projects. IFC, the quantities by material and the drawings had the right volume.
+- IFC: the gross volume of a wall with a trimmed top or raised bottom is that of the built wall. Before, it came from the drawn height, and on gable walls it could be smaller than the net volume.
 
 ## 2.1.2 (unreleased)
 

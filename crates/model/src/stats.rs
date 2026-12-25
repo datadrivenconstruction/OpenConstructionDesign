@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Model totals for the inspector: per level and for the whole model.
 
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 
 use crate::{Error, Model};
 
@@ -161,6 +161,9 @@ pub struct WallFace {
     pub core_net: f64,
     /// Every layer's thickness times its own face, openings not taken out.
     pub gross_volume: f64,
+    /// Volume of a trimmed or raised wall with its corner joints, openings and cuts by joined
+    /// elements filled; `None` when it is a plain prism.
+    pub built_gross: Option<f64>,
     /// Highest point of the wall above its base.
     pub top: f64,
     /// Gross face over the axis length.
@@ -245,50 +248,78 @@ impl Model {
                 net,
                 core_net: net,
                 gross_volume: gross * w.thickness,
+                built_gross: None,
                 top: w.height,
                 mean_height: w.height,
             });
         }
         let top = w.top.clone().unwrap_or_else(|| vec![(0.0, w.height), (w.len, w.height)]);
-        let ops: Vec<[f64; 5]> = {
+        let ops: Vec<([f64; 5], bool)> = {
             let mut st = self.db.prepare_cached(
                 "SELECT o.along, o.width, o.sill, o.height, \
-                 COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height) \
-                 FROM opening o WHERE o.wall=?1",
+                 COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height), \
+                 EXISTS(SELECT 1 FROM opening_shape s WHERE s.opening=o.id) FROM opening o WHERE o.wall=?1",
             )?;
-            let rows = st.query_map([w.id], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?]))?;
+            let rows = st.query_map([w.id], |r| {
+                Ok(([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?], r.get(5)?))
+            })?;
             rows.collect::<Result<_, _>>()?
         };
         let low = base.iter().map(|p| p.1).fold(0.0, f64::min);
         let face = |top: &Line| {
             let high = top.iter().map(|p| p.1).fold(0.0, f64::max);
             let gross = face_area(top, &base, (0.0, w.len), (low, high));
-            let cut: f64 = ops
-                .iter()
-                .filter(|o| o[1] * o[3] > 0.0)
-                .map(|&[u, b, z, h, area]| area * face_area(top, &base, (u, u + b), (z, z + h)) / (b * h))
-                .sum();
-            (gross, (gross - cut).max(0.0))
+            // all openings, and those not cut by the shape of their family
+            let (mut cut, mut plain) = (0.0, 0.0);
+            for &([u, b, z, h, area], shaped) in ops.iter().filter(|(o, _)| o[1] * o[3] > 0.0) {
+                let a = area * face_area(top, &base, (u, u + b), (z, z + h)) / (b * h);
+                cut += a;
+                plain += if shaped { 0.0 } else { a };
+            }
+            (gross, (gross - cut).max(0.0), plain)
         };
-        let (gross, net) = face(&top);
+        let (gross, net, plain) = face(&top);
+        let mut filled = plain * w.thickness;
         let mut out = WallFace {
             gross,
             net,
             core_net: net,
             gross_volume: gross * w.thickness,
+            built_gross: None,
             top: ddc_geom::top::pieces(&top, 0.0, w.len).iter().map(|p| p.1.max(p.3)).fold(0.0, f64::max),
             mean_height: if w.len > 0.0 { gross / w.len } else { w.height },
         };
         if let Some(core) = &w.core {
-            let (core_gross, core_net) = face(core);
+            let (core_gross, core_net, core_plain) = face(core);
             out.core_net = core_net;
             let flags = self.wall_core_layers(w.wtype)?;
             let mut st = self.db.prepare_cached("SELECT thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
             let layers: Vec<f64> = st.query_map([w.wtype], |r| r.get(0))?.collect::<Result<_, _>>()?;
             let thick: f64 = layers.iter().zip(flags).filter(|(_, core)| *core).map(|(t, _)| t).sum();
             out.gross_volume += (core_gross - gross) * thick;
+            filled += (core_plain - plain) * thick;
         }
+        out.built_gross = Some(self.unjoined_volume(w.id)? + filled);
         Ok(out)
+    }
+
+    /// Net volume of a wall before joined elements and shaped openings were cut out of it.
+    fn unjoined_volume(&self, wall: i64) -> Result<f64, Error> {
+        let ratios: Option<String> = self
+            .db
+            .prepare_cached("SELECT ratios FROM join_cache WHERE kind='wall' AND ref=?1")?
+            .query_row([wall], |r| r.get(0))
+            .optional()?;
+        let ratios: Vec<(i64, f64)> = ratios.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default();
+        let mut st = self.db.prepare_cached("SELECT pos, volume FROM wall_qty WHERE wall=?1")?;
+        let rows = st.query_map([wall], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?;
+        let mut sum = 0.0;
+        for row in rows {
+            let (pos, v) = row?;
+            let left = ratios.iter().find(|r| r.0 == pos).map_or(1.0, |r| r.1);
+            sum += if left > 1e-9 { v / left } else { v };
+        }
+        Ok(sum)
     }
 
     /// Lowest wall base and highest point of the walls and roofs, m; `None` without walls.
