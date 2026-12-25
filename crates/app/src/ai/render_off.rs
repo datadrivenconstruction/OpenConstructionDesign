@@ -147,9 +147,9 @@ pub(crate) fn gpu() -> Result<Rc<RenderState>, String> {
 
 /// The shared device for one app, see `shot::own_renderer`.
 fn own_gpu() -> Result<Rc<RenderState>, String> {
-    let rs = gpu()?;
+    // the picture ahead may lose the device: asked for only once it is done
     let _one = one_picture();
-    Ok(Rc::new(shot::own_renderer(&rs)))
+    Ok(Rc::new(shot::own_renderer(&gpu()?)))
 }
 
 /// A private editor over a copy of the scratch model, so the render cannot touch the original.
@@ -939,6 +939,7 @@ mod tests {
         };
         let mut a = Shots::open(&scene(), Units::default()).unwrap();
         let before = shoot(&mut a);
+        assert!(before.chunks(4).any(|p| p != &before[..4]), "the first picture is one flat colour");
         let _b = Shots::open(&Editor::new_in_memory().unwrap(), Units::default()).unwrap();
         let after = shoot(&mut a);
         assert_eq!(before.len(), after.len());
