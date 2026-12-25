@@ -2100,7 +2100,7 @@ mod tests {
         u.shape = crate::StairShape::U { left: true, first: None, gap: 0.1 };
         u.stringer = Some((0.05, 0.3));
         let mut s = crate::StairSpec::straight(lv, up, (8.0, 0.0), 0.0);
-        s.shape = crate::StairShape::Spiral { radius: 1.2, core: 0.1, turn: 4.5 };
+        s.shape = crate::StairShape::Spiral { radius: 1.4, core: 0.1, turn: 4.5 };
         (s.max_riser, s.post) = (0.2, true);
         let made = [m.add_stair(&u).unwrap(), m.add_stair(&s).unwrap()];
         let want: f64 = made.iter().map(|id| m.stair_quantities(*id).unwrap().volume).sum();
