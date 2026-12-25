@@ -39,10 +39,19 @@ jobs:
           RUSTC_WRAPPER: sccache
         run: |
           f=crates/app/tests/app_e2e_b/headless_import_disk.rs
-          for s in $SHAS; do
+          imp=crates/io/src/ifc/import.rs
+          for v in $SHAS; do
+            s=${v%%:*}; kind=${v#"$s"}
             git checkout -q -f "$s"
             sed -i 's/^    let bound = 2 \* size + FIXED_OVERHEAD;$/    println!("PEAK {peak} size {size} phases {}", r["phases"]);\n&/' "$f"
+            case "$kind" in
+              :nomarks) sed -i 's/mark: Some(Mark::of(f, [a-z]*)),/mark: None,/' "$imp" ;;
+              :nophase) sed -i '/^pub(super) fn row(/,/{$/ s/{$/{\n    if phases.len() < usize::MAX { return Ok(false); }/' crates/io/src/ifc/import/phasing.rs
+                        sed -i 's/if phases.is_empty() {/if phases.len() < usize::MAX {/' crates/io/src/ifc/import/phasing.rs ;;
+              :noguard) sed -i 's/let Some((free, total)) = probe() else { return guard };/let Some((free, total)) = None::<(u64, u64)> else { return guard };/' crates/io/src/mem_guard.rs ;;
+            esac
+            echo "$v patched: $(git diff --numstat -- crates/io | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
             for n in 1 2; do
-              cargo test -q --locked -p ddc-app --test app_e2e_b headless_import_disk::big_ifc_import_peak -- --nocapture 2>&1 | grep -E "PEAK|^error|test result|panicked" | sed "s/^/$s run$n: /" | tee -a "$GITHUB_STEP_SUMMARY" || true
+              cargo test -q --locked -p ddc-app --test app_e2e_b headless_import_disk::big_ifc_import_peak -- --nocapture 2>&1 | grep -E "PEAK|^error|test result|panicked" | sed "s/^/$v run$n: /" | tee -a "$GITHUB_STEP_SUMMARY" || true
             done
           done
