@@ -10,5 +10,5 @@
  "ai.assumed.small": "Aviso: algunos elementos o zapatas son pequeños para su carga; las notas de la respuesta los nombran.",
  "ai.assumed.founded": "Pilares y muros omitidos porque ya tienen cimentación: {n}. El dimensionado de una versión anterior puede quedarse corto: borre la cimentación antigua y vuelva a ejecutar.",
  "ai.assumed.lost": "Aviso: la carga de un forjado o cubierta no encontró apoyo y no está en ninguna de estas dimensiones; las notas de la respuesta lo nombran.",
- "ai.assumed.prelim_wind_walls": "Se indicó un viento de {v} kN/m², pero solo se crearon muros de cortante, y los muros no se comprueban frente al viento. Sin cargas de sismo ni grúa. Preliminar, un ingeniero debe comprobarlo."
+ "ai.assumed.prelim_wind_walls": "Se indicó un viento de {v} kN/m², pero solo se crearon muros de cortante, y los muros no se comprueban a viento. Sin cargas sísmicas ni de grúa. Preliminar, debe revisarlo un ingeniero."
 }

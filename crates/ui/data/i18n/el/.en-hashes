@@ -813,7 +813,7 @@
 "gen.n.welfare": "b5f52818",
 "gen.n.workshop": "e660398e",
 "gen.n.yard_store": "8fa74706",
-"gen.none_hint": "d56658e8",
+"gen.none_hint": "6a06bfb3",
 "gen.none_hint_web": "260c3f44",
 "gen.project.apartment_section": "93d02372",
 "gen.project.house": "065aafde",
@@ -3629,7 +3629,7 @@
 "deliver.done.undo_keeps": "5333b5fe",
 "modal.err.no_mass": "c1704eac",
 "rebar.host.pile": "1bbdecd3",
-"rebar.host.raft": "2f095aba",
+"rebar.host.raft": "8653ae18",
 "rebar.host.strip_footing": "39878e65",
 "xlsx_scope.cat_stairs": "801d7859",
 "ribbon.pin": "f86ac186",
@@ -4386,5 +4386,12 @@
 "country.word.ground_b": "c3729703",
 "country.word.ground_c": "ee526b5b",
 "country.word.ground_d": "7c7647f5",
-"country.word.ground_e": "c79575a0"
+"country.word.ground_e": "c79575a0",
+"ai.issue.torn_blocked": "9df7c548",
+"ai.issue.torn_cable": "4f21a147",
+"ai.issue.torn_gone": "1155390f",
+"ai.issue.torn_many": "5eab2c2e",
+"ai.issue.torn_more": "5e62502a",
+"v3d.stale.rebuild": "21b07862",
+"v3d.stale.line": "4dc7d69f"
 }

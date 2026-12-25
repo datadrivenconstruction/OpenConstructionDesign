@@ -547,6 +547,10 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         // a newer file keeps its version: this build only adds what it knows to it
         [found.max(VERSION)],
     )?;
+    // a new model is this program's own: without the stamp its first save copies the file twice
+    if found == 0 {
+        crate::finite::stamp_writer(&tx)?;
+    }
     if found < VERSION {
         // written with a migration or a new file only: a current file opened stays untouched
         tx.execute(

@@ -9,6 +9,6 @@
  "ai.assumed.small": "Advarsel: noen deler eller fundamenter er for små for lasten; merknadene i svaret navngir dem.",
  "ai.assumed.founded": "Søyler og vegger hoppet over fordi de allerede har fundamenter: {n}. Dimensjonering fra en eldre versjon kan være for liten: slett de gamle fundamentene og kjør på nytt.",
  "ai.assumed.lost": "Advarsel: lasten fra et dekke eller tak fant ingen opplegg og er ikke med i noen av disse dimensjonene; merknadene i svaret navngir det.",
- "ai.assumed.prelim_wind": "Vind {v} kN/m² som angitt. Ingen jordskjelv- eller kranlaster. Foreløpig, en ingeniør må kontrollere.",
- "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² ble angitt, men det er bare laget avstivende vegger, og vegger kontrolleres ikke for vind. Ingen jordskjelv- eller kranlaster. Foreløpig, en ingeniør må kontrollere."
+ "ai.assumed.prelim_wind": "Vind {v} kN/m² som oppgitt. Ingen jordskjelv- eller kranlaster. Foreløpig, en ingeniør må kontrollere.",
+ "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² ble oppgitt, men bare avstivende vegger ble laget, og vegger kontrolleres ikke for vind. Ingen jordskjelv- eller kranlaster. Foreløpig, en ingeniør må kontrollere."
 }

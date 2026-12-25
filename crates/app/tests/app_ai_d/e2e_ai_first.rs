@@ -66,16 +66,21 @@ fn a_schedule_of_one_level_names_it_and_one_of_the_building_counts_all() {
         add_door(&mut ed, w2, 1.5 + 2.2 * f64::from(i));
     }
     ed.level = l1;
-    let calls = vec![
-        ("create_schedule", json!({"cat": "door", "levels": ["L2"]})),
-        ("create_schedule", json!({"cat": "door"})),
-    ];
-    let r = results(&mut ed, calls);
-    assert!(!r[0].1 && !r[1].1, "{} {}", r[0].2, r[1].2);
-    assert_eq!(r[0].0["scope"], json!({"covers": "levels", "levels": ["L2"]}), "{}", r[0].2);
-    assert_eq!(r[0].0["rows"], 12, "{}", r[0].2);
-    assert_eq!(r[1].0["scope"], json!({"covers": "building"}), "{}", r[1].2);
-    assert_eq!(r[1].0["rows"], 13, "{}", r[1].2);
+    let r = results(&mut ed, vec![("create_schedule", json!({"cat": "door"}))]);
+    assert!(!r[0].1, "{}", r[0].2);
+    // no `levels`: the whole building, since every schedule has a scope
+    let scope = &r[0].0["scope"];
+    assert_eq!(scope["covers"], "building", "{}", r[0].2);
+    assert_eq!(r[0].0["of"], 13, "{}", r[0].2);
+    assert!(scope["note"].is_null(), "{}", r[0].2);
+    for tool in ["create_schedule", "schedule"] {
+        let r = results(&mut ed, vec![(tool, json!({"cat": "door", "levels": ["Level 1"]}))]);
+        assert!(!r[0].1, "{}", r[0].2);
+        let scope = &r[0].0["scope"];
+        assert_eq!(scope["covers"], "levels", "{}", r[0].2);
+        assert_eq!(scope["in_model"], 13, "{}", r[0].2);
+        assert!(scope["note"].as_str().is_some_and(|n| n.contains("1 of 13")), "{}", r[0].2);
+    }
 }
 
 #[test]

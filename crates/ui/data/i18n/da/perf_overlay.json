@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Ikke tegnet: {v} dele: over billedgrænsen for denne grafikenhed",
  "v3d.status.loading": "Indlæser geometri: en del af modellen er ikke på skærmen endnu",
  "v3d.status.coarse": "Forenklede former: {v}: den nøjagtige mesh er ikke i hukommelsen",
+ "v3d.status.view_only": "Kun forenklet visning: ikke nok ledig hukommelse til redigering ({v} GB kræves); ændringer, også materialer og farver, gemmes og vises her efter genåbning",
  "v3d.status.index": "Pegeindeks bygges: ingen hover endnu, klik søger i alt",
  "v3d.status.refining": "Forfiner visningen: {v} tilbage",
  "v3d.status.families": "Familier tegnet enklere: {v}: over trekantgrænsen, eksporter beholder alle detaljer"

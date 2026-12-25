@@ -49,9 +49,9 @@
  "deliver.job.ifc": "IFC dosyası yazılıyor",
  "deliver.card.after": "Uygula'dan sonra bu dosyaları yaz",
  "deliver.card.folder": "{dir} klasörüne",
- "deliver.busy": "Dosyalar yazılmadı: başka bir teslim hâlâ sürüyor. Bittiğinde Dosya > Teslim et'i açın.",
- "deliver.busy_apply": "Uygulanmadı: başka bir teslim hâlâ sürüyor. Bittiğinde yeniden uygulayın.",
- "deliver.card.exists": "{name} zaten var: korunur, yeni dosya boştaki bir adı alır",
+ "deliver.busy": "Dosyalar yazılmadı: başka bir teslim hâlâ sürüyor. Bitince Dosya > Çizimler ve dosyalar'ı açın.",
+ "deliver.busy_apply": "Uygulanmadı: başka bir teslim hâlâ sürüyor. Bitince yeniden uygulayın.",
+ "deliver.card.exists": "{name} var: korunur, yeni dosya boş bir ad alır",
  "deliver.card.replace": "{name} dosyasını değiştir",
  "deliver.done.undo_keeps": "Geri al bu dosyaları silmez."
 }

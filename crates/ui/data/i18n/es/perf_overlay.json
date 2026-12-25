@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "No dibujadas: {v} partes; superan el límite por fotograma de esta GPU",
  "v3d.status.loading": "Cargando geometría: parte del modelo aún no está en pantalla",
  "v3d.status.coarse": "Formas simplificadas: {v}; la malla exacta no está en memoria",
+ "v3d.status.view_only": "Solo vista simplificada: no hay memoria libre suficiente para editar (se necesitan {v} GB); los cambios, incluidos materiales y colores, se guardan y se ven aquí al volver a abrir",
  "v3d.status.index": "El índice de selección se está creando: aún no hay resaltado; los clics buscan en todo",
  "v3d.status.refining": "Refinando la vista: quedan {v}",
  "v3d.status.families": "Familias dibujadas más simples: {v}; superan el límite de triángulos, las exportaciones conservan todo el detalle"

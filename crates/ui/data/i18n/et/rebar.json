@@ -57,6 +57,9 @@
  "rebar.host.wall": "Sein",
  "rebar.host.slab": "Plaat",
  "rebar.host.footing": "Vundamenttald",
+ "rebar.host.raft": "Plaatvundament",
+ "rebar.host.strip_footing": "Lintvundament",
+ "rebar.host.pile": "Vai",
  "rebar.host.brace": "Diagonaal",
  "rebar.host.node": "Sõlm",
  "rebar.add": "Lisa",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "vaba elemendi ots",
  "rebar.an.issue.short": "element on liiga lühike",
  "rebar.an.issue.close_nodes": "sõlmed on lähestikku, kuid ühendamata",
- "rebar.an.issue.unsupported": "toeni viivat teed pole",
- "rebar.host.pile": "Vai",
- "rebar.host.raft": "Vundamendiplaat",
- "rebar.host.strip_footing": "Lintvundament"
+ "rebar.an.issue.unsupported": "toeni viivat teed pole"
 }

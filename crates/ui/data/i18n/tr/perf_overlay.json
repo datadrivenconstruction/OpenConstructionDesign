@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Çizilmedi: {v} parça: bu GPU'nun kare sınırını aşıyor",
  "v3d.status.loading": "Geometri yükleniyor: modelin bir kısmı henüz ekranda değil",
  "v3d.status.coarse": "Basitleştirilmiş şekiller: {v}: tam ağ bellekte değil",
+ "v3d.status.view_only": "Yalnızca basitleştirilmiş görünüm: düzenleme için yeterli boş bellek yok ({v} GB gerekli); malzeme ve renkler dahil değişiklikler kaydedilir ve yeniden açınca burada görünür",
  "v3d.status.index": "Seçim indeksi oluşturuluyor: henüz üzerine gelme yok, tıklamalar her şeyi arar",
  "v3d.status.refining": "Görünüm iyileştiriliyor: {v} kaldı",
  "v3d.status.families": "Daha basit çizilen aileler: {v}: üçgen sınırının üzerinde, dışa aktarımlar tüm ayrıntıları korur"

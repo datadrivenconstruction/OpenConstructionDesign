@@ -57,6 +57,9 @@
  "rebar.host.wall": "Қабырға",
  "rebar.host.slab": "Плита",
  "rebar.host.footing": "Іргетас",
+ "rebar.host.raft": "Тақта іргетас",
+ "rebar.host.strip_footing": "Таспалы іргетас",
+ "rebar.host.pile": "Қада",
  "rebar.host.brace": "Тіреу",
  "rebar.host.node": "Түйін",
  "rebar.add": "Қосу",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "элементтің еркін ұшы",
  "rebar.an.issue.short": "элемент тым қысқа",
  "rebar.an.issue.close_nodes": "түйіндер жақын, бірақ біріктірілмеген",
- "rebar.an.issue.unsupported": "тіреуге жол жоқ",
- "rebar.host.pile": "Қада",
- "rebar.host.raft": "Плиталы іргетас",
- "rebar.host.strip_footing": "Жолақты іргетас"
+ "rebar.an.issue.unsupported": "тіреуге жол жоқ"
 }

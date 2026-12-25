@@ -1,4 +1,10 @@
 {
+ "ai.reimport.delete_title": "{file}: a fájlból hiányzó elemek törlése ({n}); itt módosított és megtartott: {edited}",
  "ai.issue.mass_delete": "{1} elemből {0} törlődne. Ezt a felhasználónak jóvá kell hagynia",
- "ai.issue.wipe": "A terv a modell mind a(z) {1} elemét törölné ({0} törölve). Egy lépésben soha nem kerül alkalmazásra"
+ "ai.issue.wipe": "A terv a modell mind a(z) {1} elemét törölné ({0} törölve). Egy lépésben soha nem kerül alkalmazásra",
+ "ai.issue.torn_blocked": "A(z) {0} nyomvonal ({1}) a helyén marad bekötetlenül: nem tudja követni ezt: {2}",
+ "ai.issue.torn_cable": "Egy kábel itt: {0} bekötetlen marad: a(z) {1} csatlakozója már nincs meg",
+ "ai.issue.torn_gone": "A(z) {0} nyomvonal ({1}) a helyén marad bekötetlenül: a(z) {2} csatlakozója már nincs meg",
+ "ai.issue.torn_many": "{1} nyomvonalból {0} bekötetlen maradna. Ezt a felhasználónak meg kell erősítenie",
+ "ai.issue.torn_more": "További {0} nyomvonal marad bekötetlen"
 }

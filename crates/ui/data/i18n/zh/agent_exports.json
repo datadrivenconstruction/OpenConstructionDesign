@@ -2,8 +2,8 @@
  "ai.tool.export_pdf": "正在将图纸导出为 PDF",
  "ai.tool.export_xlsx": "正在导出 XLSX 文件",
  "ai.tool.save_project": "正在建议保存项目",
- "ai.save_project.offer": "保存项目 {file}？",
- "ai.save_project.note": "磁盘上的文件将被替换，包括您自己尚未保存的更改。",
+ "ai.save_project.offer": "要保存项目 {file} 吗？",
+ "ai.save_project.note": "磁盘上的文件将被替换，包括您尚未保存的更改。",
  "ai.save_project.save": "保存项目",
  "ai.save_project.sent": "已开始保存"
 }

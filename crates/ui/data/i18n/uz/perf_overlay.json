@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Chizilmagan: {v} qism: bu GPU kadr chegarasidan oshgan",
  "v3d.status.loading": "Geometriya yuklanmoqda: modelning bir qismi hali ekranda emas",
  "v3d.status.coarse": "Soddalashtirilgan shakllar: {v}: aniq to'r xotirada yo'q",
+ "v3d.status.view_only": "Faqat soddalashtirilgan ko‘rinish: tahrirlash uchun bo‘sh xotira yetarli emas ({v} GB kerak); o‘zgarishlar, material va ranglar ham, saqlanadi va qayta ochilgach bu yerda ko‘rinadi",
  "v3d.status.index": "Tanlash indeksi qurilmoqda: hozircha sichqoncha ostida aniqlanmaydi, bosish hammasidan qidiradi",
  "v3d.status.refining": "Ko'rinish aniqlashtirilmoqda: {v} qoldi",
  "v3d.status.families": "Soddaroq chizilgan oilalar: {v}: uchburchaklar chegarasidan oshgan, eksportda barcha tafsilotlar saqlanadi"

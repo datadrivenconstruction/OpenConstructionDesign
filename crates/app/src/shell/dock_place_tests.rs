@@ -449,7 +449,7 @@ fn the_mouse_hint_never_lies_on_the_selection_card() {
 }
 
 /// The 3D mouse hint is timed by what was seen of it: a minute in which it is suppressed costs
-/// nothing, then it stands for twenty seconds and goes away by itself.
+/// nothing, then it stands for twenty seconds and is gone at the next frame.
 #[test]
 fn the_mouse_hint_is_timed_only_while_it_is_on_screen() {
     let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
@@ -483,5 +483,5 @@ fn the_mouse_hint_is_timed_only_while_it_is_on_screen() {
     let drawn: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
     assert!(drawn.flatten().is_some() && !a.view.nav.hint_used, "not on screen after the wait");
     second(&mut a, 12);
-    assert!(a.view.nav.hint_used, "the hint did not go away by itself");
+    assert!(a.view.nav.hint_used, "the hint stayed past its time");
 }

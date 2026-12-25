@@ -6,7 +6,7 @@
 
 use ddc_geom::V2;
 use ddc_io::drawing_model::Affine2;
-use ddc_ui::widgets::{self, Button, NumberField, NumberFormat, TextField};
+use ddc_ui::widgets::{self, Button, NumberField, TextField};
 use egui::{self, RichText};
 
 use super::history::Step;
@@ -255,9 +255,9 @@ impl Drawings {
         let (k, pk) = self.pick.clone().filter(|p| !p.1.is_empty())?;
         let c = self.pivot(k, Some(&pk));
         let th = ddc_ui::theme::of(ui.ctx());
-        let mark = DecimalMark::for_ru(ru);
+        let mark = crate::units::flag_mark(ru);
         let loc = (ru, mark);
-        let nf = if ru { NumberFormat::RU } else { NumberFormat::EN };
+        let nf = crate::units::flag_format(ru);
         let t = |key: &str| crate::tr_lang(ru, key, &[]);
         let mut status = None;
         let res = |r: Result<String, String>| r.unwrap_or_else(|e| e);

@@ -57,6 +57,9 @@
  "rebar.host.wall": "벽",
  "rebar.host.slab": "슬래브",
  "rebar.host.footing": "기초",
+ "rebar.host.raft": "매트 기초",
+ "rebar.host.strip_footing": "줄기초",
+ "rebar.host.pile": "말뚝",
  "rebar.host.brace": "브레이스",
  "rebar.host.node": "노드",
  "rebar.add": "추가",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "부재 끝이 자유단입니다",
  "rebar.an.issue.short": "부재가 너무 짧습니다",
  "rebar.an.issue.close_nodes": "노드가 가깝지만 병합되지 않았습니다",
- "rebar.an.issue.unsupported": "지지점까지 경로가 없습니다",
- "rebar.host.pile": "말뚝",
- "rebar.host.raft": "매트 기초",
- "rebar.host.strip_footing": "줄기초"
+ "rebar.an.issue.unsupported": "지지점까지 경로가 없습니다"
 }

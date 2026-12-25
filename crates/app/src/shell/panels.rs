@@ -199,7 +199,11 @@ impl EditorApp {
             let kx =
                 widgets::paint_keycaps(p, th, sr.right_center() - egui::vec2(6.0, 0.0), "Ctrl+K");
             let hint = self.sh.cat.t("app.search");
-            let g = p.layout_no_wrap(ddc_ui::rtl::display(&hint).into_owned(), th.font(Role::Body), sec);
+            let (font, rtl) = (th.font(Role::Body), self.sh.cat.lang.is_rtl());
+            let shown = fit_words(&hint, rtl, kx - 6.0 - (sr.left() + 30.0), |s| {
+                p.layout_no_wrap(s.to_owned(), font.clone(), sec).size().x
+            });
+            let g = p.layout_no_wrap(shown, font.clone(), sec);
             let clip = egui::Rect::from_min_max(sr.min, egui::pos2(kx - 6.0, sr.max.y));
             p.with_clip_rect(clip).galley(
                 egui::pos2(sr.left() + 30.0, sr.center().y - g.size().y / 2.0),
@@ -846,6 +850,7 @@ impl EditorApp {
             section_box: self.view.section_box.is_some(),
         };
         let mut view_act = None;
+        let mut view_below = false;
         let spot = self.place(Which::Props).spot;
         let float = spot == Spot::Float;
         let mut moved: Option<dock_place::Moved> = None;
@@ -946,6 +951,8 @@ impl EditorApp {
         if ed.selection.is_empty() {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
                 Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
+                // on an empty model the start action comes first: under the view rows it falls below the panel
+                None if !props_empty_has_model_ui(ui, ed) => view_below = true,
                 None => {
                     view_act = crate::view_props::panel(ui, ed, view_key, &shown);
                     crate::render_panel::panel(ui, ed, view_key);
@@ -1263,6 +1270,10 @@ impl EditorApp {
                 ed.set_mode(Mode::Polyline);
                 ed.tool.picked = true;
             }
+        }
+        if view_below {
+            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+            crate::render_panel::panel(ui, ed, view_key);
         }
         if export {
             self.xlsx_export();
@@ -1688,8 +1699,105 @@ impl EditorApp {
             || self.host_base.is_none();
         let links_rev = self.links.rev3d();
         let mut relink = self.scene_links != links_rev;
+        // a paged opening: the pages stay on the card, edits are drawn over them
+        let stamp = crate::open::viewcache::stamp(&self.ed);
+        // another level or view of the model numbers everything anew; until the model is composed
+        // the pages stay as they are, a view only picture for good: nothing composes on the window
+        let view_of = |s: crate::open::viewcache::Stamp| (s.1, s.2, s.3, s.4, s.5);
+        if let Some(p) = &mut self.paged {
+            use crate::open::paged::Came;
+            let came = p.warm_step(&mut self.ed, &mut self.view.e3.cache);
+            full |= came.is_some();
+            // released before anything composes: what it publishes is the new set
+            if p.exact() {
+                crate::mat_tex::hold(false);
+            }
+            p.stale |= came == Some(Came::Moved) || (p.exact() && p.stamp.0 != stamp.0);
+            p.stamp.0 = stamp.0;
+            let other_model = p.stamp.6 != stamp.6;
+            if other_model || came == Some(Came::Other) || (p.exact() && view_of(p.stamp) != view_of(stamp)) {
+                self.paged = None;
+                full = true;
+            } else if !p.exact() {
+                // 3D tools wait for the exact model
+                self.view.e3.tool = crate::edit3d::Tool::Select;
+            } else if self.view.e3.tool == crate::edit3d::Tool::Measure {
+                // measuring reads exact geometry only
+                self.paged = None;
+                full = true;
+            } else if p.stale && self.ed.model.sql().is_autocommit() {
+                // a draft in a transaction is not the model yet; an armed tool is no reason to wait
+                let (now, ext) =
+                    crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache);
+                p.follow(&now, ext);
+                p.stale = false;
+                full = true;
+            }
+        }
+        crate::mat_tex::hold(self.paged.as_ref().is_some_and(|p| !p.exact()));
+        let cut = self.view.clip();
+        let paged = self.paged.as_mut().and_then(|p| {
+            let selected = self.view.sel_cache.ranges(&self.ed);
+            let scene = p.step(&self.view.camera, &selected, &cut, full)?;
+            Some((scene, p.targets.clone()))
+        });
+        self.view.simplified = self.paged.as_ref().and_then(|p| match p.view_only {
+            Some(need) => {
+                let gb = format!("{:.1}", need as f64 / f64::from(1u32 << 30));
+                Some(crate::tr("v3d.status.view_only", &[("v", gb.as_str())]))
+            }
+            None => (p.simplified() > 0).then(|| {
+                crate::tr("v3d.status.coarse", &[("v", p.simplified().to_string().as_str())])
+            }),
+        });
+        let paged_new = paged.is_some();
+        // a cached opening comes first: the scene as read, or boxes until its parts are
+        use crate::open::viewcache::Frame;
+        let (mut ready, mut cached_wait, mut parts_arrived) = (None, false, false);
+        let stamp = crate::open::viewcache::stamp(&self.ed);
+        match crate::open::viewcache::frame(&mut self.opening, &stamp, full, self.ed.bg) {
+            Frame::Compose => {}
+            Frame::Rebuild => full = true,
+            Frame::Wait => cached_wait = true,
+            Frame::Show { scene, targets, parts } => {
+                (ready, parts_arrived, full) = (Some((scene, targets)), parts, true);
+                // boxes still waiting for their parts warm nothing up yet
+                let whole = self.opening.is_none() && self.ed.bg;
+                self.warm = whole.then(|| {
+                    let (scene, targets) = ready.clone().unwrap_or_default();
+                    crate::open::viewcache::Warm::new(stamp, self.ed.model.change_head(), scene, targets)
+                });
+            }
+        }
+        // the caches of a cached picture come from a worker; the picture stays meanwhile
+        if std::mem::take(&mut self.view.nav.rebuild) {
+            let behind = self.paged.as_mut().and_then(|p| p.warm.as_mut());
+            if let Some(w) = self.warm.as_mut().or(behind) {
+                w.rebuild();
+            }
+        }
+        let mut again = false;
+        if ready.is_none() && self.warm.is_some() && self.host_base.is_some() {
+            use crate::open::viewcache::Warmed;
+            // hide, isolate and phases act on the cached scene itself
+            let refilter = restyled || self.scene_vis != vkey || self.clash.dirty3d;
+            match crate::open::viewcache::warm(&mut self.warm, &mut self.ed, &mut self.view.e3.cache, refilter) {
+                Warmed::Idle => {}
+                Warmed::Wait => (full, cached_wait) = (false, true),
+                Warmed::Again { scene, targets } => {
+                    (ready, parts_arrived, full, again) = (Some((scene, targets)), true, true, true);
+                }
+                Warmed::Show { scene, targets } => {
+                    (ready, parts_arrived, full) = (Some((scene, targets)), true, true);
+                }
+                Warmed::Compose { .. } => (full, parts_arrived) = (true, true),
+            }
+        }
+        let behind = self.paged.as_ref().and_then(|p| p.warm.as_ref());
+        self.view.nav.stale = (self.warm.as_ref().or(behind)).and_then(crate::open::viewcache::Warm::stale);
         // a large model: its storeys come from a worker, the last picture stays meanwhile
-        if full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished() {
+        let storeys = full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished();
+        if self.paged.is_none() && ready.is_none() && !cached_wait && storeys {
             use crate::editor::storeys_bg::Step;
             match self.ed.storeys_step(full) {
                 Step::Same => {}
@@ -1700,12 +1808,12 @@ impl EditorApp {
                 }
             }
         }
-        if full || relink || self.scene_prev != prev {
+        if full || relink || paged_new || self.scene_prev != prev {
             let _span = crate::shot_timing::span("meshes");
             // base scene before 3D view decorations (box fills, styles): shape previews
             // are layered on it, not on the `view3d` result
-            let (mut meshes, inst) = if full || relink {
-                let reuse = if full {
+            let (mut meshes, inst) = if full || relink || paged_new {
+                let reuse = if full || paged_new {
                     None
                 } else {
                     self.host_base.as_ref().map(crate::links_ui::HostBase::scene)
@@ -1714,9 +1822,8 @@ impl EditorApp {
                     Some(sc) => sc,
                     None => {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
-                        let cached = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
-                        let (sc, ext) = match cached {
-                            Some((_, sc, ext)) => (sc, ext),
+                        let (sc, ext) = match paged.or_else(|| ready.take()) {
+                            Some(read) => read,
                             None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
                         };
                         self.scene_shown = None;
@@ -1748,14 +1855,21 @@ impl EditorApp {
             // the GPU and the selection index are updated by `view3d::sync` from the final scene
             let span = ddc_model::perf::span("frame3d.scene");
             self.scene = ddc_render::Scene::shared(meshes).with_instanced(inst);
+            if let Some(p) = &self.paged {
+                p.cover(&mut self.scene.bounds);
+            }
             drop(span);
             self.scene_prev = prev;
             if full {
-                self.scene_rev = self.ed.revision;
+                // an edit the cached scene does not show yet stays due
+                self.scene_rev = if again && self.scene_rev != self.ed.revision { u64::MAX } else { self.ed.revision };
                 self.scene_vis = vkey;
                 // the scene numbers elements anew, also at the same revision
                 self.view.sel_cache = Default::default();
-                self.view.refit();
+                // the parts of the picture already on screen keep the person's camera
+                if !parts_arrived {
+                    self.view.refit();
+                }
             }
         }
         if let Some(b) = self.clash.fit.take() {
@@ -2929,6 +3043,25 @@ fn props_empty_has_model_ui(ui: &egui::Ui, ed: &Editor) -> bool {
     v
 }
 
+/// `s` as displayed, whole where it fits `max`; otherwise ended with an ellipsis after the last
+/// word that fits (after the last letter in scripts written without spaces).
+fn fit_words(s: &str, rtl: bool, max: f32, mut width: impl FnMut(&str) -> f32) -> String {
+    let mut shown = |t: &str| {
+        let d = ddc_ui::rtl::display_for(t, rtl).into_owned();
+        (width(&d) <= max).then_some(d)
+    };
+    if let Some(d) = shown(s) {
+        return d;
+    }
+    let words = s.char_indices().rev().filter(|c| c.1 == ' ').map(|c| c.0);
+    let letters = s.char_indices().rev().map(|c| c.0);
+    words
+        .chain(letters)
+        .filter(|&i| i > 0)
+        .find_map(|i| shown(&format!("{}\u{2026}", s[..i].trim_end())))
+        .unwrap_or_default()
+}
+
 fn sch_level(warn: bool) -> Level {
     if warn {
         Level::Warning
@@ -3032,6 +3165,17 @@ mod lane_c_tests {
         cache = Some((ed.cache_key(), true));
         ed.revision += 1;
         assert!(!props_empty_has_model_cached(&ed, &mut cache), "recomputed after a change");
+    }
+
+    #[test]
+    fn a_hint_is_cut_between_words_and_never_inside_one() {
+        let width = |s: &str| s.chars().count() as f32;
+        assert_eq!(fit_words("Search commands", false, 15.0, width), "Search commands");
+        assert_eq!(fit_words("Search commands or ask", false, 20.0, width), "Search commands or\u{2026}");
+        assert_eq!(fit_words("Search commands", false, 9.0, width), "Search\u{2026}");
+        // no space to cut at: letters
+        assert_eq!(fit_words("abcdefgh", false, 4.0, width), "abc\u{2026}");
+        assert_eq!(fit_words("abc", false, 0.5, width), "");
     }
 
     #[test]

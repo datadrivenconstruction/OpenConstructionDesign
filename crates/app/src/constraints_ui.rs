@@ -801,6 +801,27 @@ mod tests {
         (bar, lines(&ed, &[id], plan, &to_s), plan)
     }
 
+    /// One pixel decides: with room for a button the bar is drawn, with less it is not.
+    #[test]
+    fn a_plan_narrower_than_a_button_has_no_bar() {
+        let least = 2.0 * ddc_ui::theme::space::MD + ddc_ui::theme::control::HIT_MIN;
+        for (width, seen) in [(least + 1.0, true), (least - 1.0, false), (4.0, false)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0))]);
+            ed.selection = vec![Sel::Wall(ed.walls[0].id)];
+            let ctx = font_ctx();
+            let plan = egui::Rect::from_min_size(egui::pos2(60.0, 100.0), egui::vec2(width, 500.0));
+            let to_s = |p: V2| egui::pos2(60.0 + p.x as f32, 100.0 + p.y as f32);
+            for _ in 0..3 {
+                let _ = ctx.run(input(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| toolbar(ui, &mut ed, plan, &to_s));
+                });
+            }
+            let bar = ctx.memory(|m| m.area_rect(egui::Id::new(BAR)));
+            assert_eq!(bar.is_some(), seen, "plan {width} wide: {bar:?}");
+        }
+    }
+
     #[test]
     fn the_bar_does_not_cover_the_selected_wall() {
         use ddc_ui::i18n::Lang;

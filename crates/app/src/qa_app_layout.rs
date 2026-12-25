@@ -637,16 +637,63 @@ fn qa_rtl_3d_hint_is_shaped_and_clears_the_section_box() {
         for _ in 0..4 {
             p = step(&mut app, &ctx, &mut th, screen, vec![]);
         }
-        if !p.text.contains(&want) {
+        // wrapped right-to-left lines read from the bottom of the string up
+        let whole = |t: &String| t.split('\n').rev().collect::<Vec<_>>().join(" ") == want;
+        if !p.text.iter().any(whole) {
             bad.push(format!("{screen:?}: hint not drawn as {want:?}"));
         }
         let get = |k: &str| ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new(k))).flatten();
+        let view = app.chrome.fold.canvas.expect("the view area was drawn");
+        if let Some(h) = get("layout.v3d_hint").filter(|h| !view.expand(0.5).contains_rect(*h)) {
+            bad.push(format!("{screen:?}: hint {h:?} leaves the view {view:?}"));
+        }
         match (get("layout.v3d_hint"), get("layout.v3d_box")) {
             (Some(h), Some(b)) if h.intersects(b) => bad.push(format!("{screen:?}: hint {h:?} over box {b:?}")),
             (Some(_), Some(_)) => {}
             (h, b) => {
                 let why = ctx.data(|d| d.get_temp::<String>(egui::Id::new("layout.v3d_hint_why")));
                 bad.push(format!("{screen:?}: hint {h:?} box {b:?} not both drawn; {why:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// With a selection that leaves no room for one line the 3D hint wraps, and stays painted frame
+/// after frame.
+#[test]
+fn qa_3d_hint_wraps_beside_a_large_selection_and_stays() {
+    isolate();
+    let want = ddc_ui::Catalog::new(Lang::De).t_in(Lang::De, crate::nav_scheme::hint_key());
+    let mut bad = vec![];
+    for screen in [(1366.0, 800.0), (1280.0, 720.0), (1024.0, 700.0)] {
+        let mut app: EditorApp = app_in(Lang::De);
+        app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(8.0, 0.0), 0.0)]);
+        let (ctx, mut th) = driven_ctx();
+        step(&mut app, &ctx, &mut th, screen, vec![]);
+        app.run("view.3d");
+        step(&mut app, &ctx, &mut th, screen, vec![]);
+        app.run("view.section_box");
+        for _ in 0..10 {
+            step(&mut app, &ctx, &mut th, screen, vec![]);
+        }
+        let place = |ctx: &egui::Context| {
+            ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new("layout.v3d_hint"))).flatten()
+        };
+        let settled = place(&ctx);
+        for frame in 0..3 {
+            let pass = ctx.cumulative_pass_nr();
+            let p = step(&mut app, &ctx, &mut th, screen, vec![]);
+            // only painted shapes are in the probe: a sizing pass leaves no text there
+            if !p.text.iter().any(|t| t.contains('\n') && t.replace('\n', " ") == want) {
+                bad.push(format!("{screen:?} frame {frame}: the wrapped hint is not painted"));
+            }
+            if settled.is_none() || place(&ctx) != settled {
+                bad.push(format!("{screen:?} frame {frame}: the hint moved: {settled:?} then {:?}", place(&ctx)));
+            }
+            let passes = ctx.cumulative_pass_nr() - pass;
+            if passes != 1 {
+                bad.push(format!("{screen:?} frame {frame}: {passes} passes, a measuring pass is still asked for"));
             }
         }
     }
@@ -860,4 +907,44 @@ fn properties_follow_the_open_sheet() {
             assert!(on_sheet.contains(&sheet) && !on_sheet.contains(&plan), "{screen:?}: {on_sheet:?}");
         }
     });
+}
+
+/// The toposolid tool panel as drawn stays over the Properties dock and cuts no text.
+#[test]
+fn qa_topo_tool_panel_stays_over_the_properties_dock() {
+    use crate::topo::Tool;
+    isolate();
+    let mut bad = vec![];
+    for lang in [Lang::En, Lang::De, Lang::Ru] {
+        for screen in [(1400.0, 900.0), (1600.0, 1000.0), (1920.0, 1080.0)] {
+            for tool in [Tool::Points, Tool::Region, Tool::Pad] {
+                let mut app: EditorApp = app_in(lang);
+                let (ctx, mut th) = driven_ctx();
+                let mut idle = step(&mut app, &ctx, &mut th, screen, vec![]);
+                for _ in 0..2 {
+                    idle = step(&mut app, &ctx, &mut th, screen, vec![]);
+                }
+                app.ed.topo.tool = Some(tool);
+                let mut p = step(&mut app, &ctx, &mut th, screen, vec![]);
+                for _ in 0..3 {
+                    p = step(&mut app, &ctx, &mut th, screen, vec![]);
+                }
+                let id = egui::Id::new(("ddc.dialog", "topo_tool"));
+                let tag = format!("{lang:?} {screen:?} {tool:?}");
+                let Some(r) = ctx.memory(|m| m.area_rect(id)) else {
+                    bad.push(format!("{tag}: no panel"));
+                    continue;
+                };
+                let view = app.chrome.fold.canvas.expect("the view area was drawn");
+                if r.left() < view.right() - 30.5 || r.right() > screen.0 + 0.5 {
+                    bad.push(format!("{tag}: panel {r:?} beside view {view:?}"));
+                }
+                let cut: Vec<_> = p.elided.iter().filter(|t| !idle.elided.contains(t)).collect();
+                if !cut.is_empty() {
+                    bad.push(format!("{tag}: cut {cut:?}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

@@ -57,6 +57,9 @@
  "rebar.host.wall": "Seinä",
  "rebar.host.slab": "Laatta",
  "rebar.host.footing": "Perustus",
+ "rebar.host.raft": "Laattaperustus",
+ "rebar.host.strip_footing": "Nauha-antura",
+ "rebar.host.pile": "Paalu",
  "rebar.host.brace": "Jäykiste",
  "rebar.host.node": "Solmu",
  "rebar.add": "Lisää",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "vapaa sauvan pää",
  "rebar.an.issue.short": "sauva on liian lyhyt",
  "rebar.an.issue.close_nodes": "solmut ovat lähellä mutta eivät ole yhdistyneet",
- "rebar.an.issue.unsupported": "ei polkua tukeen",
- "rebar.host.pile": "Paalu",
- "rebar.host.raft": "Pohjalaatta",
- "rebar.host.strip_footing": "Nauhaperustus"
+ "rebar.an.issue.unsupported": "ei polkua tukeen"
 }

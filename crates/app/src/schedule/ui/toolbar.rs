@@ -232,6 +232,10 @@ fn bar_icon(
     widgets::rich_tooltip_reason(r, th, title, desc, "", reason)
 }
 
+fn scope_button(text: &str) -> Button<'_> {
+    Button::secondary(text).small().menu()
+}
+
 /// A button naming the levels a schedule lists; its menu picks the whole building or ticked
 /// levels. The new scope, when one was picked.
 pub(crate) fn scope_menu(
@@ -244,7 +248,7 @@ pub(crate) fn scope_menu(
 ) -> Option<Scope> {
     let mut new = None;
     let th = ddc_ui::theme::of(ui.ctx());
-    let button = widgets::Button::secondary(text).small();
+    let button = scope_button(text);
     // a cut label brings its own tooltip with the whole text
     let r = match hover == text {
         true => button.show(ui, &th),
@@ -425,7 +429,7 @@ impl View {
         }
         let full = format!("{}: {}", tl(self.lang, "shv.scope"), self.level);
         ui.add_space(space::SM);
-        let fits = widgets::Button::secondary(&full).small().width(ui, th) <= ui.available_width();
+        let fits = scope_button(&full).width(ui, th) <= ui.available_width();
         let text = if fits { &full } else { &self.level };
         if let Some(s) = scope_menu(ui, self.lang, text, &full, &self.levels, &self.scope) {
             self.scope = s;

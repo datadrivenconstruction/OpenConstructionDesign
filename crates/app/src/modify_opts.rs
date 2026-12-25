@@ -70,11 +70,7 @@ pub fn clamp_count(n: f64) -> usize {
 
 /// Decimal and group separators of the UI language, for an explicit language flag.
 pub fn number_format(ru: bool) -> NumberFormat {
-    if ru {
-        NumberFormat::RU
-    } else {
-        NumberFormat::EN
-    }
+    crate::units::flag_format(ru)
 }
 
 /// Why a typed offset distance was not taken.
@@ -251,7 +247,7 @@ pub fn dist_field(
         Units::Imperial => String::new(),
     };
     let lr = caption(ui, th, &label);
-    let mark = DecimalMark::for_ru(ru);
+    let mark = crate::units::flag_mark(ru);
     let buf_id = ui.id().with("ux48f.dist.buf");
     let stored = ui.data(|d| d.get_temp::<String>(buf_id));
     let mut text = stored

@@ -294,7 +294,7 @@ impl Model {
             if bind {
                 inv = crate::constraints::bind_new_tops(db, inv, &[id])?;
             }
-            let inv = crate::roof_auto::sync(db, inv, Some(&[id]))?;
+            let inv = crate::roof_auto::sync_new(db, inv, &[id])?;
             Ok((id, id, inv))
         })
     }
@@ -645,7 +645,7 @@ impl Model {
             if bind {
                 inv = crate::constraints::bind_new_tops(db, inv, &ids)?;
             }
-            let inv = crate::roof_auto::sync(db, inv, Some(&ids))?;
+            let inv = crate::roof_auto::sync_new(db, inv, &ids)?;
             Ok((ids.clone(), ids[0], inv))
         })
     }

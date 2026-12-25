@@ -237,7 +237,9 @@ fn work(
             let mut row = |ui: &mut Ui, acts: &mut Vec<Action>| {
                 quick_requests(ui, cx, offer, has_plan, ready, acts)
             };
+            st.chips_above = connected;
             chat::dialog(ui, st, cx, icons, f, acts, hot, true, Some(&mut row));
+            st.chips_above = false;
         }
         AiMode::Build => build(ui, st, cx, icons, f, offer, pending, acts, hot),
         AiMode::Review => review(ui, st, cx, icons, f, acts, hot),

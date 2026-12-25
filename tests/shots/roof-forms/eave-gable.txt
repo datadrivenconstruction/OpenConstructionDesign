@@ -1,0 +1,17 @@
+# a house under a gable roof: walls as high as the eave, joined corners, no windows, for before/after pictures of the wall tops
+size 1200x850
+ai-demo file:tests/shots/roof-forms/eave-gable.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+run ui.clean_screen
+wait 12
+cam 24,-12.5,11 5,3.5,3.5
+frames 30
+shot eave-gable-south-east.png
+cam 11.3,-1.9,4.3 10,-0.1,2.95
+frames 30
+shot eave-gable-corner.png
