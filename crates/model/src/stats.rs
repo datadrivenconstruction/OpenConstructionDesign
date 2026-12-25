@@ -291,11 +291,6 @@ impl Model {
         Ok(out)
     }
 
-    /// Which layers of a wall type are its core, in the order of the layers.
-    pub fn wall_core_layers(&self, wtype: i64) -> Result<Vec<bool>, Error> {
-        crate::layer_core::wall_core(&self.db, wtype)
-    }
-
     /// Lowest wall base and highest point of the walls and roofs, m; `None` without walls.
     pub fn built_extent(&self) -> Result<Option<(f64, f64)>, Error> {
         let faces = self.wall_face_areas()?;
