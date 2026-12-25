@@ -349,6 +349,30 @@ fn a_column_in_a_crossing_gable_wall_is_taken_once() {
 }
 
 #[test]
+fn a_new_priority_measures_a_joined_wall_anew() {
+    let run = |priority: Option<u8>| {
+        let mut f = fx();
+        let strong = f.m.add_wall_type("Other", &[LayerSpec { material: "Brick".into(), thickness: T }]).unwrap();
+        let (a, b) = (f.wall(RUN), f.typed(ACROSS, strong));
+        let c = column(&mut f, (4.0, 2.5));
+        f.m.join_geometry(("wall", b), ("col", c)).unwrap();
+        let before = (f.volume(a), f.volume(b));
+        if let Some(p) = priority {
+            f.m.set_wall_layer_flags(strong, 0, true, Some(p)).unwrap();
+        }
+        (before, (f.volume(a), f.volume(b)), f.body(b))
+    };
+    let (before, after, _) = run(Some(1));
+    near(before.0 - after.0, T * T * 3.0, 1e-7, "the first wall gives way now");
+    let mut alone = fx();
+    let b = alone.wall(ACROSS);
+    let c = column(&mut alone, (4.0, 2.5));
+    alone.m.join_geometry(("wall", b), ("col", c)).unwrap();
+    near(after.1, alone.volume(b), 1e-7, "the other is whole, less its column");
+    near(run(None).1 .1, before.1, 1e-12, "nothing changed");
+}
+
+#[test]
 fn editing_one_wall_measures_the_others_anew() {
     let mut f = fx();
     let (a, b) = (f.wall(RUN), f.wall(ACROSS));

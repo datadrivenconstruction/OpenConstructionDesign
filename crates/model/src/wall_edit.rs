@@ -94,7 +94,7 @@ impl Drop for TableMemo {
     }
 }
 
-fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
     if let Some(known) = TABLE_MEMO.with_borrow(|t| t.as_ref().and_then(|m| m.get(name).copied())) {
         return Ok(known);
     }

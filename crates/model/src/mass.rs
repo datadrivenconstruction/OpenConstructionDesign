@@ -2330,6 +2330,15 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     for q in qs {
         dump(db, q, id, &mut s)?;
     }
+    if kind == "wall" {
+        // which wall gives way where two run through each other; the word sets earlier figures apart
+        s.push_str("crossed\n");
+        for t in ["wall_layer_flag", "wall_join", "wall_stack"] {
+            if crate::wall_edit::has_table(db, t)? {
+                dump(db, &format!("SELECT * FROM {t} ORDER BY 1,2"), id, &mut s)?;
+            }
+        }
+    }
     Ok(s)
 }
 
