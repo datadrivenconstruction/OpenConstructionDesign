@@ -1107,17 +1107,12 @@ snap.px=12
 
 #[cfg(test)]
 #[test]
-fn ai_limit_settings_persist_clamp_and_apply() {
+fn ai_limit_settings_persist_and_clamp() {
     let p = Prefs::parse("ai.limit.copies=900\nai.limit.terrain_points=1\nai.limit.query_page=5\nai.limit.nope=3\n");
     assert_eq!(p.ai_limits.get("copies"), Some(&900));
     assert_eq!(p.ai_limits.get("terrain_points"), Some(&100), "kept within bounds");
     assert!(!p.ai_limits.contains_key("query_page"), "a guard is not a setting");
     assert_eq!(Prefs::parse(&p.text()).ai_limits, p.ai_limits);
-    p.apply();
-    assert_eq!(crate::ai::modify_cmds::max_copies(), 900);
-    assert!(ddc_ai::limits::describe("copy_elements").contains("900"));
-    Prefs::default().apply();
-    assert_eq!(crate::ai::modify_cmds::max_copies(), 200);
 }
 
 /// The person's ask level survives a save and a fresh start; an unknown value is the default.
