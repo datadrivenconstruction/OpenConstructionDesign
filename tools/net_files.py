@@ -25,6 +25,10 @@ class Failed(Exception):
     pass
 
 
+class Down(Failed):
+    """The server did not answer, not even the last time."""
+
+
 def listed(path=LIST):
     """[(group, sha256, url)]"""
     with open(path, encoding="utf-8") as f:
@@ -44,7 +48,7 @@ def download(url, sha, read=read_url, sleep=time.sleep):
         except (OSError, http.client.HTTPException) as e:
             gone = isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code not in (408, 429)
             if gone or pause is None:
-                raise Failed(f"cannot fetch {url}: {e}") from e
+                raise (Failed if gone else Down)(f"cannot fetch {url}: {e}") from e
             print(f"{url}: {e}; again in {pause} s", file=sys.stderr, flush=True)
             sleep(pause)
     got = hashlib.sha256(data).hexdigest()
@@ -81,10 +85,24 @@ def get(url, dest, sha=None, **how):
 
 
 def fill(folder, groups, **how):
+    """Fetches what is missing; a file that fails does not keep the others away, but ends in Failed."""
+    failed, down = [], set()
     for group, sha, url in listed():
-        if group in groups and cached(folder, sha) is None:
+        if group not in groups or cached(folder, sha) is not None:
+            continue
+        host = url.split("/")[2]
+        if host in down:
+            failed.append(f"not asked, {host} is down: {url}")
+            continue
+        try:
             write(os.path.join(folder, sha), download(url, sha, **how))
             print(f"fetched {url}", flush=True)
+        except Failed as e:
+            failed.append(str(e))
+            if isinstance(e, Down):
+                down.add(host)
+    if failed:
+        raise Failed("\n".join(["files missing:", *failed]))
 
 
 def main(argv):
