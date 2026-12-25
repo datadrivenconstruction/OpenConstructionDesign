@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "wolny koniec pręta",
  "rebar.an.issue.short": "pręt jest za krótki",
  "rebar.an.issue.close_nodes": "węzły są blisko, ale nie połączone",
- "rebar.an.issue.unsupported": "brak drogi do podpory",
- "rebar.host.pile": "Pal",
- "rebar.host.raft": "Płyta fundamentowa",
- "rebar.host.strip_footing": "Ława fundamentowa"
+ "rebar.an.issue.unsupported": "brak drogi do podpory"
 }

@@ -16,7 +16,8 @@ partial or skipped run.
   python tools/ci_skip.py finished <gate|full> <owner/repo> <sha> <own run id>
 
 The nightly run's form: `skip=true` and `prior=success|failure` when a run of exactly this commit
-finished every job of the scope, green or red. A cancelled, partial or skipped run is no verdict.
+finished every job of the scope, green or red. `prior` is the verdict of the jobs that are skipped then:
+the names and the supply chain run again and count with their new result. A cancelled, partial or skipped run is no verdict.
 
   python tools/ci_skip.py nonblocking <owner/repo> <run id>
 
@@ -57,7 +58,12 @@ def find(runs, jobs_of, sha, own, systems):
 
 
 REQUIRED = ("plan", "licence and trademark lint (required)", "clippy (warnings allowed)",
-            "supply chain (required)", "browser build check (wasm32)", "gate ok")
+            "supply chain (required)", "browser build check (wasm32)", "release budgets",
+            "browser editor tests / web editor in a browser", "browser editor tests / web acceptance", "gate ok")
+# runs only with tier=perf: its skip, by this exact name, is no gap; tools/release_ready.py asks for the perf run
+PERF = "perf budgets"
+# these run in every run, also when the long jobs are skipped
+AGAIN = ("licence and trademark lint (required)", "supply chain (required)")
 # report without blocking, or run only for a preview
 ADVISORY = ("non-blocking report", "generator ", "timing and heavy ", "uq quality bench", "fmt (advisory)", "macOS build check",
             "preview plan", "preview release")
@@ -87,6 +93,7 @@ def units(ci_yml):
 
 def is_green(jobs, scope, want):
     """Every required job ran and is green; the number of test jobs is the one ci.yml asks for."""
+    jobs = [j for j in jobs if (j["name"], j["conclusion"]) != (PERF, "skipped")]
     by = {}
     for j in jobs:
         by.setdefault(j["name"], []).append(j["conclusion"])
@@ -152,6 +159,20 @@ def find_finished(runs, jobs_of, sha, own, scope, want):
     return None
 
 
+def without_again(jobs):
+    """The jobs as if those of AGAIN were green, and with them a `gate ok` that is red."""
+    if all(j["conclusion"] == "success" for j in jobs if j["name"] in AGAIN):
+        return jobs
+    return [{**j, "conclusion": "success"} if j["name"] in (*AGAIN, "gate ok") else j for j in jobs]
+
+
+def find_skipped(runs, jobs_of, sha, own, scope, want):
+    """As find_finished, with the verdict of the jobs that a run skips because of it."""
+    seen = {}
+    r = find_finished(runs, lambda i: seen.setdefault(i, jobs_of(i)), sha, own, scope, want)
+    return r and (r[0], "success" if is_green(without_again(seen[r[0]["id"]]), scope, want) else "failure")
+
+
 def nonblocking(jobs):
     """The lines of the report of the jobs that block nothing: every one that is not green, by name."""
     rest = [j for j in jobs if j["name"].startswith(ADVISORY) and not j["name"].startswith(("non-blocking report", "preview "))]
@@ -183,7 +204,7 @@ def main_green(argv):
 
 
 def main_finished(argv):
-    r = main_verdict(argv, find_finished)
+    r = main_verdict(argv, find_skipped)
     print(f"skip=true\nprior={r[1]}\nurl={r[0]['html_url']}" if r else "skip=false")
 
 

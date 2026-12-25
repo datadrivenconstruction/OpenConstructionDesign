@@ -284,6 +284,10 @@ mod roof_auto_tests;
 mod roof_edge;
 mod roof_xf;
 mod roofs;
+#[cfg(test)]
+mod roof_ends_tests;
+#[cfg(test)]
+mod roof_wall_tips_tests;
 mod room_bounds;
 mod rooms;
 pub mod floor_plan;

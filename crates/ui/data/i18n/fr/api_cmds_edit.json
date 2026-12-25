@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Vérifier les plans par rapport au modèle",
  "api.cmd.dimension_view": "Cotes de hauteur et de largeur sur une coupe ou une façade",
  "api.cmd.set_loads": "Définir ou supprimer les charges des éléments",
- "api.cmd.set_display_units": "Définir les unités d'affichage : métriques ou impériales (pieds-pouces)",
  "api.cmd.add_annotation": "Ajouter à un plan une note, une ligne de repère, une zone ou une cote ponctuelle",
  "api.cmd.add_dims": "Ajouter des cotes linéaires, angulaires ou radiales, des chaînes ou des cotes automatiques",
  "api.cmd.add_railing": "Ajouter un garde-corps le long d'un tracé ou sur un escalier",

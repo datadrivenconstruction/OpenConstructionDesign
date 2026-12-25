@@ -448,9 +448,7 @@ fn at_openings(m: &Model, lv: i64, of: &[i64]) -> Vec<String> {
 #[test]
 fn held_figures_leave_a_facade_door_dimensioned_once() {
     let (mut m, lv) = room_6x4(&[("concrete", 0.2)]);
-    let wall: i64 = m.sql().query_row("SELECT MIN(id) FROM wall", [], |r| r.get(0)).unwrap();
-    let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
-    let door = m.add_opening(wall, &door).unwrap();
+    let door: i64 = m.sql().query_row("SELECT id FROM opening WHERE kind='door'", [], |r| r.get(0)).unwrap();
     let loose = m
         .with_derived_held(|m| {
             m.auto_dimension(lv)?;

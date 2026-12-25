@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Verifică planșele față de model",
  "api.cmd.dimension_view": "Cote de înălțime și lățime pe o secțiune sau fațadă",
  "api.cmd.set_loads": "Setează sau elimină încărcările de pe elemente",
- "api.cmd.set_display_units": "Setează unitățile de afișare: metrice sau imperiale (picioare-inch)",
  "api.cmd.add_annotation": "Adăugați într-un plan o notă, o linie de referință, o zonă sau o cotă de nivel",
  "api.cmd.add_dims": "Adăugați cote liniare, unghiulare sau radiale, lanțuri sau cote automate",
  "api.cmd.add_railing": "Adăugați o balustradă de-a lungul unui traseu sau pe o scară",
