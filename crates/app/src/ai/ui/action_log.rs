@@ -174,6 +174,8 @@ mod tests {
             charged: Some(0.04),
             ms: 900,
             tools: vec!["create_walls".into(), "add_doors".into()],
+            loaded: 0,
+            fixed: 0,
         });
         let r = rec(false);
         let f = Finding {

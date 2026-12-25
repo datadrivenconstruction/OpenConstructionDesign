@@ -866,6 +866,15 @@ impl StepLink {
     }
 }
 
+/// What one model call read and wrote, for the log: input, its cached part, output, the tools
+/// offered and the tokens of the fixed part, then the tools it asked for.
+fn call_line(r: &ddc_ai::StepRecord) -> String {
+    format!(
+        "n={} in={} cached={} out={} loaded={} fixed={} ms={} tools={}",
+        r.n, r.tokens_in, r.tokens_cached, r.tokens_out, r.loaded, r.fixed, r.ms, r.tools.join(",")
+    )
+}
+
 /// The conversation's events as worker messages; `last` keeps the latest usage for the audit.
 fn turn_events<'a>(
     tx: mpsc::Sender<FromWorker>,
@@ -2999,6 +3008,8 @@ pub struct UiSession {
     endpoint: String,
     model_name: String,
     usage: Option<UsageTotals>,
+    /// One line per model call of the running turn; logged with the turn.
+    calls: Vec<String>,
     wake: Arc<OnceLock<egui::Context>>,
     head: u64,
     plan: Option<Arc<PlanView>>,
@@ -3179,6 +3190,7 @@ impl UiSession {
             endpoint,
             model_name,
             usage: None,
+            calls: vec![],
             wake,
             head,
             plan: None,
@@ -4363,7 +4375,10 @@ impl UiSession {
                 self.usage = Some(u);
                 self.events.push_back(UiEvent::Usage(u));
             }
-            FromWorker::Step(r) => self.events.push_back(UiEvent::Step(r)),
+            FromWorker::Step(r) => {
+                self.calls.push(call_line(&r));
+                self.events.push_back(UiEvent::Step(r));
+            }
             FromWorker::Sent(s) => self.events.push_back(UiEvent::Sent(SentEntry::now(
                 &self.endpoint,
                 &self.model_name,
@@ -4374,6 +4389,11 @@ impl UiSession {
                     self.events.push_back(UiEvent::AgentExpired);
                 }
                 audit_write(&ed.model, &e);
+                if e.event == "turn" && !self.calls.is_empty() {
+                    // counts and tool names only; the tokens stay out of the columns the totals add up
+                    let text = Some(std::mem::take(&mut self.calls).join("\n"));
+                    audit_write(&ed.model, &AuditEntry { event: "calls".into(), text, plan: None, tok_in: 0, tok_out: 0, cost: None, ..e });
+                }
             }
             FromWorker::Failed(e) => self.events.push_back(UiEvent::Failed(e)),
             FromWorker::Idle => self.busy = false,

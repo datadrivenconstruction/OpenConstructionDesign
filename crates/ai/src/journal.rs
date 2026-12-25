@@ -30,6 +30,9 @@ pub struct StepRecord {
     pub ms: u64,
     /// Tools the step asked for, in order (catalog names).
     pub tools: Vec<String>,
+    /// Tools offered in the request, and the estimated tokens of its fixed part.
+    pub loaded: u32,
+    pub fixed: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -115,6 +118,8 @@ mod tests {
             charged: None,
             ms: 120,
             tools: tools.iter().map(|t| t.to_string()).collect(),
+            loaded: 0,
+            fixed: 0,
         }
     }
 

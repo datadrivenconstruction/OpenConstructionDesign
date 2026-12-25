@@ -374,6 +374,8 @@ pub struct Conversation {
     unpriced: bool,
     /// Estimated tokens of the request in flight.
     sent_est: u64,
+    /// Tools in that request, and the estimated tokens of its fixed part (instructions, schemas).
+    sent_fixed: (u32, u64),
     /// Reported input over the estimate, from the last step: a server may count more.
     count_ratio: f64,
     /// Offers `undo_last` (a run without a window).
@@ -909,6 +911,7 @@ impl Conversation {
             reply_cap: 0,
             unpriced: false,
             sent_est: 0,
+            sent_fixed: (0, 0),
             count_ratio: 1.0,
             undo_tool: false,
             snapshots: None,
@@ -1286,6 +1289,8 @@ impl Conversation {
                 self.settle_turn(turn_start);
             }
             self.compact(tools_tokens, &mut turn_start);
+            let system: u64 = self.messages.iter().filter(|m| m.role == Role::System).flat_map(|m| m.parts.iter()).map(part_tokens).sum();
+            self.sent_fixed = (tools.len() as u32, tools_tokens + system);
             // a held answer is already paid for
             if self.held.is_none() {
                 match self.answer_room(turn, steps, tools_tokens) {
@@ -1845,6 +1850,8 @@ impl Conversation {
                 .step_started
                 .map_or(0, |t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64),
             tools: step.calls.iter().map(|c| tool_label(&c.name).to_string()).collect(),
+            loaded: self.sent_fixed.0,
+            fixed: self.sent_fixed.1,
         };
         // the money cap counts a guessed step too: it must not switch off
         self.last_step_cost = priced(self.profile.prices_for(self.role), u).or_else(|| cost_of(&self.profile, u)).unwrap_or(0.0);
@@ -1887,6 +1894,8 @@ impl Conversation {
             charged: s.usage.charged(),
             ms: s.ms,
             tools: Vec::new(),
+            loaded: 0,
+            fixed: 0,
         };
         self.journal.steps.push(rec.clone());
         ev(ConvoEvent::Step(rec));

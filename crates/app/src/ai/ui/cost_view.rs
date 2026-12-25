@@ -527,6 +527,8 @@ mod tests {
             charged: None,
             ms: 1,
             tools: vec![],
+            loaded: 0,
+            fixed: 0,
         }
     }
 
@@ -587,6 +589,8 @@ mod tests {
             charged,
             ms: 10,
             tools: vec!["create_walls".into()],
+            loaded: 0,
+            fixed: 0,
         }
     }
 

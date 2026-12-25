@@ -527,6 +527,8 @@ mod tests {
             charged: None,
             ms: 900,
             tools: vec!["create_geometry".into()],
+            loaded: 0,
+            fixed: 0,
         });
         j.end = Some("answered".into());
         let dir = std::env::temp_dir().join(format!("ddc_journal_{}", std::process::id()));

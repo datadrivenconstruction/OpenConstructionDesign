@@ -597,6 +597,13 @@ fn a_wrong_rule_in_run_checks_is_answered_and_the_turn_goes_on() {
     assert!(r.answer.contains("Checked"), "{}", r.answer);
     let log = ed.model.audit_list(0, 1000).unwrap();
     assert!(log.iter().any(|(_, _, e)| e.event == "turn" && e.status == "ok"), "{log:?}");
+    // one line per model call, so a turn that ran out of budget shows where it went
+    let calls = log.iter().find(|(_, _, e)| e.event == "calls").map(|(_, _, e)| e).expect("the calls are logged");
+    let lines: Vec<&str> = calls.text.as_deref().unwrap_or_default().lines().collect();
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert!(lines[0].starts_with("n=1 in=") && lines[0].ends_with("tools=run_checks"), "{lines:?}");
+    assert!(!lines[0].contains("loaded=0 ") && !lines[0].contains("fixed=0 "), "{lines:?}");
+    assert_eq!((calls.tok_in, calls.tok_out), (0, 0), "the totals count the turn once");
 }
 
 /// The browser's loop: nothing may check in place there, so a draft that arrives was checked a
