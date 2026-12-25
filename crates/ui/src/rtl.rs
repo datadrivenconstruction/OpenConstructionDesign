@@ -169,7 +169,7 @@ fn isolate_numbers(line: &str) -> String {
 
 /// Zero-width (egui draws nothing for it) around every ordered line with Hebrew. Arabic shows by
 /// its letter forms that it is ordered already; Hebrew looks the same either way.
-const ORDERED: char = '\u{2063}';
+pub(crate) const ORDERED: char = '\u{2063}';
 
 fn has_hebrew(s: &str) -> bool {
     s.chars().any(|c| matches!(c as u32, 0x5D0..=0x5EA))
