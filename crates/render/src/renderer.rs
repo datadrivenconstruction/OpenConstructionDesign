@@ -745,6 +745,8 @@ struct Feat {
 thread_local! {
     /// The full programs whatever the view needs, to compare pictures.
     pub(crate) static FULL_PROGRAMS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// `new_on` starts as in the browser, so that the lean programs are tested here too.
+    pub(crate) static LEAN_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(feature = "gpu")]
@@ -1349,14 +1351,29 @@ impl Renderer {
         Self::with_start(device, t, scene, Feat::FULL)
     }
 
-    /// `new` for a known adapter: a software rasteriser and the browser start on lean programs.
+    /// `new` for a known adapter. The browser starts on lean programs; a software rasteriser draws
+    /// with one shadow map and has all it needs for that from the start.
     pub fn new_on(device: &wgpu::Device, t: Targets, scene: &Scene, info: &wgpu::AdapterInfo) -> Self {
         let cpu = crate::perf::GpuClass::of(info.device_type) == crate::perf::GpuClass::Cpu;
         // the standard view: nothing cut; a single shadow map on GL and in the browser
         let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
-        let start = if cpu || cfg!(target_arch = "wasm32") { Feat { cut: false, sun } } else { Feat::FULL };
+        let browser = cfg!(target_arch = "wasm32");
+        #[cfg(test)]
+        let browser = browser || LEAN_START.get();
+        // cascade code costs a software rasteriser in every frame with a cut, and linking it
+        // later would hold the drawing thread for seconds
+        let software = cpu && !browser;
+        let start = match () {
+            _ if browser => Feat { cut: false, sun },
+            _ if software => Feat { cut: true, sun: 1 },
+            _ => Feat::FULL,
+        };
         let mut r = Self::with_start(device, t, scene, start);
         r.set_adapter(info);
+        if software {
+            r.lean = false;
+            r.limits.max_cascades = 1;
+        }
         r
     }
 
@@ -3315,9 +3332,10 @@ mod feat_tests {
         assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 
-    /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
+    /// The frame of the first cut, or of switching shadows on, links nothing on any adapter, and a
+    /// graphics card keeps every program and cascade: only a software rasteriser gives cascades up.
     #[test]
-    fn a_card_links_no_model_programs_after_the_start() {
+    fn no_adapter_links_model_programs_after_the_start() {
         let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
         let rig = match pollster::block_on(rig) {
             Ok(r) => r,
@@ -3332,9 +3350,23 @@ mod feat_tests {
             }
             r.geo_builds.get()
         };
-        assert_eq!(builds(wgpu::DeviceType::DiscreteGpu), 0);
-        assert_eq!(builds(wgpu::DeviceType::IntegratedGpu), 0);
-        // the counter does see the lean path of a software rasteriser
+        for kind in [wgpu::DeviceType::DiscreteGpu, wgpu::DeviceType::IntegratedGpu, wgpu::DeviceType::Cpu] {
+            assert_eq!(builds(kind), 0, "{kind:?}");
+        }
+        // the counter does see the lean start of the browser
+        super::LEAN_START.set(true);
         assert!(builds(wgpu::DeviceType::Cpu) > 0);
+        super::LEAN_START.set(false);
+
+        let start = |kind| {
+            let info = wgpu::AdapterInfo { device_type: kind, ..rig.info.clone() };
+            let r = Renderer::new_on(&rig.device, rig.targets(), &Scene::new(Vec::new()), &info);
+            (r.feat, r.limits.max_cascades)
+        };
+        let plain = Renderer::new(&rig.device, rig.targets(), &Scene::new(Vec::new()));
+        for kind in [wgpu::DeviceType::DiscreteGpu, wgpu::DeviceType::IntegratedGpu] {
+            assert_eq!(start(kind), (Feat::FULL, plain.limits.max_cascades), "{kind:?}");
+        }
+        assert_eq!(start(wgpu::DeviceType::Cpu), (Feat { cut: true, sun: 1 }, 1));
     }
 }

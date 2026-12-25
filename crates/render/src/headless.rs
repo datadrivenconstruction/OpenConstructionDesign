@@ -45,6 +45,16 @@ pub fn run_with(
     ))
 }
 
+/// A caller that names the cascades gets them, on a software rasteriser too.
+fn renderer_for(device: &wgpu::Device, t: Targets, scene: &Scene, info: &wgpu::AdapterInfo, cascades_named: bool) -> Renderer {
+    if !cascades_named {
+        return Renderer::new_on(device, t, scene, info);
+    }
+    let mut r = Renderer::new(device, t, scene);
+    r.set_adapter(info);
+    r
+}
+
 /// `run_with` at High quality with a given number of sun shadow cascades (frame timing).
 pub fn run_cascades(scene: &Scene, cam: &OrbitCamera, size: (u32, u32), frames: u32, cascades: u32) -> Result<Report, String> {
     pollster::block_on(run_async(scene, cam, size, frames, None, &[], (0, 0), Quality::High, Some(cascades)))
@@ -129,16 +139,8 @@ async fn run_async(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new_on(
-        &device,
-        Targets {
-            color: color_format,
-            depth: Some(depth_format),
-            samples: 1,
-        },
-        scene,
-        &adapter.get_info(),
-    );
+    let targets = Targets { color: color_format, depth: Some(depth_format), samples: 1 };
+    let mut renderer = renderer_for(&device, targets, scene, &adapter.get_info(), cascades.is_some());
     renderer.set_selection(std::sync::Arc::from(set.to_vec()));
     if let Some(n) = cascades {
         renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(quality) }));
@@ -448,16 +450,8 @@ fn render_bytes_on(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new_on(
-        device,
-        Targets {
-            color: color_format,
-            depth: Some(depth_format),
-            samples: 1,
-        },
-        scene,
-        info,
-    );
+    let targets = Targets { color: color_format, depth: Some(depth_format), samples: 1 };
+    let mut renderer = renderer_for(device, targets, scene, info, look.cascades.is_some());
     // a picture converges fully, on a software rasteriser too
     renderer.accum_cap = None;
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
@@ -3320,7 +3314,10 @@ mod tests {
         for quality in [Quality::Off, Quality::Medium] {
             for (name, clip, cats) in views {
                 let look = Look { clip, cats, quality, ..Look::default() };
-                let Some(lean) = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look)) else { return };
+                crate::renderer::LEAN_START.set(true);
+                let lean = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look));
+                crate::renderer::LEAN_START.set(false);
+                let Some(lean) = lean else { return };
                 crate::renderer::FULL_PROGRAMS.set(true);
                 let full = render_rgba(&scene, &cam, (240, 160), &look);
                 crate::renderer::FULL_PROGRAMS.set(false);
