@@ -1782,6 +1782,18 @@ mod tests {
     }
 
     #[test]
+    fn a_trimmed_wall_weighs_and_stands_as_built() {
+        let (mut m, _, _) = walled(0.2);
+        let id = m.wall_face_areas().unwrap().into_keys().min().unwrap();
+        let wall = |m: &Model| units_of(m, &Heavier::new()).into_iter().find(|u| u.kind == Kind::Wall && u.ids == [id]).unwrap();
+        let full = wall(&m);
+        m.set_wall_top_profile(id, Some(&[(0.0, 1.0), (3.0, 2.5), (6.0, 1.0)])).unwrap();
+        let cut = wall(&m);
+        assert!(near(cut.own, full.own * 1.75 / 3.5), "{} of {}", cut.own, full.own);
+        assert!(near(cut.h, 2.5), "{}", cut.h);
+    }
+
+    #[test]
     fn a_flat_slab_hands_its_whole_load_to_the_columns() {
         let (mut m, l0, l1, t) = model();
         for x in [0.0, 6.0, 12.0] {
