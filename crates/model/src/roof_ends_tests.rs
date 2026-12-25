@@ -1068,3 +1068,46 @@ fn an_older_wall_beside_an_opening_at_the_roof_edge_changes_only_with_its_own_ed
     h.m.update_roof(roof, &spec).unwrap();
     assert!(ddc_geom::top::height_at(&h.top(walls[1]).unwrap(), 1.9) < 5.0);
 }
+
+/// An opening only in the lower of two roofs: in it the wall rises on to the upper roof, which
+/// covers it there.
+#[test]
+fn a_wall_through_an_opening_of_the_lower_roof_reaches_the_upper_one() {
+    let start = || {
+        let mut h = house(0.2, 0.2);
+        h.ring(&SQUARE, 3.0);
+        let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+        (h, w)
+    };
+    let specs = |h: &House| {
+        let low = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        let mut high = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        high.offset = 4.5;
+        (low, high)
+    };
+    let alone = |upper: bool| {
+        let (mut h, w) = start();
+        let (low, high) = specs(&h);
+        h.m.add_roof(if upper { &high } else { &low }).unwrap();
+        h.top(w).unwrap()
+    };
+    let (under_low, under_high) = (alone(false), alone(true));
+    for upper_first in [false, true] {
+        let (mut h, w) = start();
+        let (low, high) = specs(&h);
+        let roof = if upper_first {
+            h.m.add_roof(&high).unwrap();
+            h.m.add_roof(&low).unwrap()
+        } else {
+            let low = h.m.add_roof(&low).unwrap();
+            h.m.add_roof(&high).unwrap();
+            low
+        };
+        opening(&mut h, roof, (4.0, 1.0), (6.0, 2.5), false);
+        let top = h.top(w).unwrap();
+        for (u, want) in [(0.5, &under_low), (1.2, &under_high), (2.3, &under_high), (3.0, &under_low), (6.0, &under_low)] {
+            let (got, want) = (ddc_geom::top::height_at(&top, u), ddc_geom::top::height_at(want, u));
+            assert!((got - want).abs() < 1e-6, "upper roof first {upper_first}, at {u}: {got} instead of {want}");
+        }
+    }
+}
