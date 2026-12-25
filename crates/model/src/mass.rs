@@ -13,11 +13,12 @@ use ddc_geom::csg::{ftag, tag_op, Body, BoolOp, LOCAL_BITS};
 use ddc_geom::poly;
 use ddc_geom::{mass as gm, v2, v3, Tol, V2, V3};
 use rusqlite::{params, Connection, OptionalExtension};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use serde_json::{json, Value};
 
 use crate::ops::Inv;
+use crate::structure::ColumnCut;
 use crate::{CurtainSpec, Error, GridLines, LineSections, Model, MullionSection, RoofKind};
 use crate::{RoofSpec, SlabSpec, WallSpec};
 
@@ -2213,7 +2214,7 @@ fn cache_key(form: &str, level: f64, zs: &[f64]) -> String {
 
 /// Form floors (only changed forms, by history and elevation key) and the volumes of elements
 /// cut by joins.
-pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
+pub(crate) fn regenerate(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     db.execute(
         "DELETE FROM mass_qty WHERE mass NOT IN (SELECT id FROM mass)",
         [],
@@ -2257,7 +2258,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
             params![id, key],
         )?;
     }
-    join_quantities(db)
+    join_quantities(db, taken)
 }
 
 /// Query rows as text (for the cache key); parameter `?1` is the id, if the query has one.
@@ -2345,11 +2346,48 @@ fn levels_changed(db: &Connection) -> Result<bool, Error> {
     Ok(old.is_some())
 }
 
+/// What columns took out of one wall layer: those joined to the wall and the others.
+#[derive(Default)]
+struct ColumnPart {
+    joined: f64,
+    free: f64,
+}
+
+/// [`ColumnPart`] by wall and layer.
+struct WallColumns(BTreeMap<i64, BTreeMap<i64, ColumnPart>>);
+
+impl WallColumns {
+    fn read(db: &Connection, taken: &[ColumnCut]) -> Result<Self, Error> {
+        let mut out: BTreeMap<i64, BTreeMap<i64, ColumnPart>> = BTreeMap::new();
+        if taken.is_empty() {
+            return Ok(Self(out));
+        }
+        let pairs: HashSet<(i64, i64)> = db
+            .prepare(
+                "SELECT winner, loser FROM geom_join WHERE winner_kind='col' AND loser_kind='wall' \
+                 UNION SELECT loser, winner FROM geom_join WHERE winner_kind='wall' AND loser_kind='col'",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for t in taken {
+            let part = out.entry(t.wall).or_default().entry(t.pos).or_default();
+            match pairs.contains(&(t.col, t.wall)) {
+                true => part.joined += t.volume,
+                false => part.free += t.volume,
+            }
+        }
+        Ok(Self(out))
+    }
+}
+
 /// Volumes of join losers are reduced by the cut part, per layer (quantities of walls,
 /// floors, roofs and members have just been fully recomputed). CSG runs only for
 /// changed pairs: layer fractions are kept in `join_cache`, keyed by the element's source data and
 /// that of its cutting solids.
-fn join_quantities(db: &Connection) -> Result<(), Error> {
+///
+/// `taken` is what upright columns took out of the walls before: a column joined to its wall is
+/// in the join already and is put back first.
+fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     let mut targets: Vec<(String, i64)> = vec![];
     let mut seen: HashSet<(String, i64)> = HashSet::new();
     for (w, l) in join_rows(db)? {
@@ -2367,6 +2405,16 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             "DELETE FROM join_cache WHERE kind=?1 AND ref=?2",
             params![c.0, c.1],
         )?;
+    }
+    let mut columns = WallColumns::read(db, taken)?;
+    // the wall stays whole where it cuts the column
+    for (wall, layers) in columns.0.iter().filter(|(w, _)| !seen.contains(&("wall".to_string(), **w))) {
+        for (pos, c) in layers.iter().filter(|(_, c)| c.joined > 0.0) {
+            db.execute(
+                "UPDATE wall_qty SET volume=volume+?1 WHERE wall=?2 AND pos=?3",
+                params![c.joined, wall, pos],
+            )?;
+        }
     }
     let mut bulk = Bulk::many();
     for (kind, id) in targets {
@@ -2390,7 +2438,7 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        let ratios: Vec<(i64, f64)> = match hit {
+        let mut ratios: Vec<(i64, f64)> = match hit {
             Some((k, r)) if k == key => serde_json::from_str(&r).unwrap_or_default(),
             _ => {
                 let (Ok(plain), Ok(cut)) = (
@@ -2398,6 +2446,8 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
                     joined_parts_in(db, &kind, id, &mut bulk),
                 ) else {
                     not_stopped()?;
+                    // no ratio is applied, so none may be kept
+                    db.execute("DELETE FROM join_cache WHERE kind=?1 AND ref=?2", params![kind, id])?;
                     continue;
                 };
                 let r: Vec<(i64, f64)> = plain
@@ -2415,6 +2465,17 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
                 r
             }
         };
+        if kind == "wall" {
+            for (pos, c) in columns.0.remove(&id).unwrap_or_default() {
+                let left = ratios.iter().find(|r| r.0 == pos).map_or(1.0, |r| r.1);
+                // the ratio is of the wall before any column; a column without a join comes off after it
+                db.execute(
+                    "UPDATE wall_qty SET volume=max(0.0,(volume+?1)*?2-?3) WHERE wall=?4 AND pos=?5",
+                    params![c.joined + c.free, left, c.free, id, pos],
+                )?;
+                ratios.retain(|r| r.0 != pos);
+            }
+        }
         for (pos, r) in ratios {
             match kind.as_str() {
                 "col" | "beam" => db.execute(sql, params![r, id, member_kind(&kind)])?,
