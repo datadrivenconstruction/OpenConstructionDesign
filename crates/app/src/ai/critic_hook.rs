@@ -242,12 +242,25 @@ fn not_before(c: &Core, mut mine: Vec<Finding>) -> (Vec<Finding>, usize) {
     (mine, gone)
 }
 
+/// A review costs as much as the draft is long, so a long draft gets one per 32nd part of it:
+/// the cost of a write stays flat. `request_apply` reviews what is left.
+pub fn critic_due(c: &Core) -> bool {
+    let new = c.plan.items.iter().filter(|i| i.id > c.critic_upto).count();
+    new == 0 || new >= c.plan.items.len() / 32
+}
+
+/// Writes of the draft that no review has seen yet.
+pub fn critic_behind(c: &Core) -> bool {
+    c.plan.items.iter().any(|i| i.id > c.critic_upto)
+}
+
 /// The text appended to the tool reply, or `None` when the draft is clean or the critic is off.
 pub fn critic_note(c: &mut Core) -> Option<String> {
     if !flag(c, POLICY_CRITIC) {
         return None;
     }
     let _s = ddc_model::perf::span("ai.critic");
+    c.critic_upto = c.plan.items.iter().map(|i| i.id).max().unwrap_or(0);
     let changed = c.draft_changes();
     let (all, checks) = critique_all(c);
     let (realism, older) = {
@@ -461,6 +474,25 @@ mod tests {
         c.critic_cycles = 0;
         c.critic_before = None;
         assert_eq!(critiques(&mut run, &solid(60.0)), 1);
+    }
+
+    #[test]
+    fn a_long_draft_is_reviewed_in_parts_and_whole_before_apply() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "critic_due");
+        let mut reviews = vec![];
+        for y in 0..80 {
+            let args = serde_json::json!({"title": format!("Wall {y}"), "cat": "wall", "items": [{"a": [0, y], "b": [5, y]}]});
+            let (o, phases) = ddc_model::perf::scoped(|| run.call("create_elements", &args));
+            assert!(!o.is_error, "{}", o.text);
+            reviews.push(phases.iter().any(|p| p.name == "ai.critic"));
+        }
+        assert!(reviews[..63].iter().all(|r| *r), "a short draft is reviewed at every write");
+        assert_eq!(reviews[64..].iter().filter(|r| **r).count(), 8, "every second write from 64 items on");
+        let c = run.core_mut();
+        assert!(critic_behind(c) == !reviews[79]);
+        critic_note(c);
+        assert!(!critic_behind(c));
     }
 
     #[test]

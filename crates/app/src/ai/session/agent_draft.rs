@@ -698,14 +698,26 @@ impl Core {
         } else {
             "the card is before the person; only their Apply writes the model"
         };
-        ToolOutcome::ok(reply(&[
+        let out = ToolOutcome::ok(reply(&[
             ("status", json!("awaiting_user")),
             ("draft", json!(v.number)),
             ("ops", json!(v.ops.len())),
             ("blocked", J::Array(blocked)),
             ("stale", json!(stale)),
             ("note", json!(note)),
-        ]))
+        ]));
+        self.late_critic(actor, out)
+    }
+
+    /// The reply that ends a series of writes carries the review of those not yet reviewed.
+    fn late_critic(&mut self, actor: &str, mut out: ToolOutcome) -> ToolOutcome {
+        let late = self.on_draft(actor, false, |c| {
+            crate::ai::critic_hook::critic_behind(c).then(|| crate::ai::critic_hook::critic_note(c)).flatten()
+        });
+        if let Ok(Some(note)) = late {
+            out.text = crate::ai::critic_hook::with_note(&out.text, &note, self.max_chars);
+        }
+        out
     }
 
     /// The agent's own `discard_draft` or the person's Discard: the copy never held it.

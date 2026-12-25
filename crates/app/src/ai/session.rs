@@ -670,6 +670,8 @@ pub struct Core {
     pub critic_last: Option<critic_hook::Seen>,
     /// The last whole-model critique by the change head it was taken at.
     pub critic_seen: Option<(u64, critic_hook::Seen)>,
+    /// The newest plan item the critic has reviewed (`critic_hook::critic_due`).
+    pub critic_upto: u32,
     /// The write, check, fix loop of family drafts; fresh at every request.
     pub fam_repair: ddc_ai::family_repair::RepairBook,
     /// Set while an external agent's `family_draft` runs: the draft is queued for the person.
@@ -1878,7 +1880,7 @@ impl Core {
         // an answer made without meeting the stop is whole and stays
         let stopped = tok.is_cancelled() && (ran.is_err() || tok.heard());
         let note = match &ran {
-            Ok(_) if critic_hook::is_checked_tool(name) && !tok.is_cancelled() => {
+            Ok(_) if critic_hook::is_checked_tool(name) && !tok.is_cancelled() && critic_hook::critic_due(self) => {
                 ddc_geom::cancel::scope(&tok, || critic_hook::critic_note(self))
             }
             _ => None,
@@ -2724,6 +2726,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         critic_before: None,
         critic_last: None,
         critic_seen: None,
+        critic_upto: 0,
         fam_repair: Default::default(),
         fam_from_agent: false,
         quick: quick_of,
