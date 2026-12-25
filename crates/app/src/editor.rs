@@ -2823,6 +2823,7 @@ impl Editor {
                     vec![]
                 }
             };
+            let cutters = self.wall_cuts.voids(cutters);
             let bare = crate::wall_cuts::Shape {
                 a: s.a,
                 dir: s.dir(),

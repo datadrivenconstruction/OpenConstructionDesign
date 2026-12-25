@@ -10,6 +10,7 @@
 
 use std::any::Any;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::arc::{arc_bodies, ArcAxis, BulgeRing};
@@ -28,7 +29,8 @@ const HALF: usize = 2 << 20;
 const HALF: usize = 8 << 20;
 
 /// Values by their full key, bounded in size: past `half` words the older generation goes, and
-/// what is asked for again moves to the younger one.
+/// what is asked for again moves to the younger one. A value larger than that is a generation of
+/// its own, so a huge storey drawn again is still known.
 struct Memo<V> {
     new: HashMap<Vec<u64>, (V, usize)>,
     old: HashMap<Vec<u64>, (V, usize)>,
@@ -59,10 +61,7 @@ impl<V: Clone> Memo<V> {
     }
 
     fn insert(&mut self, key: Vec<u64>, v: V, words: usize) {
-        if words > self.half {
-            return;
-        }
-        if self.words + words > self.half {
+        if self.words + words > self.half && !self.new.is_empty() {
             self.old = std::mem::take(&mut self.new);
             self.words = 0;
         }
@@ -231,7 +230,14 @@ pub struct Shape<'a> {
     pub arc: Option<&'a ArcAxis>,
     pub top: Option<&'a [(f64, f64)]>,
     pub foot: Option<&'a [(f64, f64)]>,
-    pub voids: &'a [Body],
+    pub voids: &'a Voids,
+}
+
+/// The bodies taken out of a wall, and their number in the store: a list of a hundred thousand
+/// polygons is one word in the key of each piece it cuts.
+pub struct Voids {
+    bodies: Vec<Body>,
+    id: usize,
 }
 
 /// A shaped piece. `gone`: the voids left nothing of it, and `mesh` is the piece before them.
@@ -247,6 +253,9 @@ pub struct WallCuts {
     pub on: bool,
     storeys: Mutex<Memo<Arc<WallCut>>>,
     pieces: Mutex<Memo<Kept>>,
+    voids: Mutex<Memo<usize>>,
+    /// Numbers given out by `voids`; one is never given twice, also after its list was dropped.
+    numbers: AtomicUsize,
     /// Walls built, not taken from a store, since the last [`WallCuts::take_built`].
     #[cfg(test)]
     built: Mutex<std::collections::BTreeSet<usize>>,
@@ -258,6 +267,8 @@ impl Default for WallCuts {
             on: true,
             storeys: Mutex::new(Memo::new(HALF)),
             pieces: Mutex::new(Memo::new(HALF)),
+            voids: Mutex::new(Memo::new(HALF / 4)),
+            numbers: AtomicUsize::new(0),
             #[cfg(test)]
             built: Default::default(),
         }
@@ -395,10 +406,26 @@ impl WallCuts {
         self.kept(wall, key, piece_words, || cut_prism(ring, zb, zt, &live, tol))
     }
 
+    /// `bodies` for [`Shape::voids`]: equal lists get the same number.
+    pub fn voids(&self, bodies: Vec<Body>) -> Voids {
+        if !self.on || bodies.is_empty() {
+            return Voids { bodies, id: 0 };
+        }
+        let mut k = Key(vec![]);
+        k.list(&bodies, Key::body);
+        let mut known = lock(&self.voids);
+        let id = known.get(&k.0).unwrap_or_else(|| {
+            let id = self.numbers.fetch_add(1, Ordering::Relaxed) + 1;
+            known.put(k.0, id, 1);
+            id
+        });
+        Voids { bodies, id }
+    }
+
     /// The piece `m` of wall `wall` under its top, on its foot and without its voids.
     pub fn shaped(&self, wall: usize, m: &Mesh, how: &Shape, tol: Tol) -> Arc<Shaped> {
         let Shape { a, dir, base, height, arc, top, foot, voids } = *how;
-        if top.is_none() && foot.is_none() && voids.is_empty() {
+        if top.is_none() && foot.is_none() && voids.bodies.is_empty() {
             return Arc::new(Shaped { mesh: m.clone(), gone: false });
         }
         let key = || {
@@ -410,7 +437,7 @@ impl WallCuts {
             k.opt(arc, Key::axis);
             k.opt(top, Key::line);
             k.opt(foot, Key::line);
-            k.list(voids, Key::body);
+            k.n(voids.id);
             k
         };
         self.kept(Some(wall), key, |s: &Shaped| mesh_words(&s.mesh), || {
@@ -424,11 +451,11 @@ impl WallCuts {
             if let Some(f) = foot {
                 ddc_geom::top::apply_base(&mut m, a, dir, base, f);
             }
-            if voids.is_empty() {
+            if voids.bodies.is_empty() {
                 return Shaped { mesh: m, gone: false };
             }
             let mut body = Body::from_mesh(&m, 0);
-            for c in voids {
+            for c in &voids.bodies {
                 body = body.subtract(c, tol);
             }
             let left = body.to_mesh();
@@ -510,13 +537,13 @@ impl WallCuts {
         std::mem::take(&mut *lock(&self.built)).into_iter().collect()
     }
 
-    /// Words held by both stores, by their own count.
+    /// Words held by the stores, by their own count.
     #[cfg(test)]
     pub fn words(&self) -> usize {
         fn of<V>(m: &Memo<V>) -> usize {
             m.words + m.old.values().map(|v| v.1).sum::<usize>()
         }
-        of(&lock(&self.storeys)) + of(&lock(&self.pieces))
+        of(&lock(&self.storeys)) + of(&lock(&self.pieces)) + of(&lock(&self.voids))
     }
 }
 
@@ -640,6 +667,7 @@ mod tests {
             let w = c.get(&[s.clone()], &[[None, None]], &ops, vec![], height, tol);
             let b = (*w.walls[0][0][0]).as_ref().expect("the piece is cut");
             let some = |l: &'_ [(f64, f64)]| !l.is_empty();
+            let voids = &c.voids(voids.to_vec());
             let how = Shape {
                 a: s.a,
                 dir: s.dir(),
@@ -689,6 +717,123 @@ mod tests {
         assert!(seen.len() > 60, "the inputs give different bodies: {}", seen.len());
     }
 
+    type Case = Box<dyn Fn(&WallCuts) -> String>;
+
+    /// Each case differs from the first in one input: all bodies differ, the store gives each its
+    /// own, and a second round builds nothing.
+    fn apart(what: &str, cases: Vec<Case>) {
+        let (c, mut off) = (WallCuts::default(), WallCuts::default());
+        off.on = false;
+        for round in 0..2 {
+            let mut seen = std::collections::HashMap::new();
+            for (i, case) in cases.iter().enumerate() {
+                let kept = case(&c);
+                assert_eq!(kept, case(&off), "{what}: case {i}, round {round}");
+                assert_eq!(seen.insert(kept, i), None, "{what}: case {i} has a body of its own");
+            }
+            assert_eq!(c.take_built().is_empty(), round == 1, "{what}: round {round}");
+        }
+    }
+
+    #[test]
+    fn a_cut_piece_is_told_apart_by_every_input() {
+        let ring = |x: f64| vec![v2(0.0, -0.1), v2(x, -0.1), v2(x, 0.1), v2(0.0, 0.1)];
+        let hole = |x: f64| vec![v2(x, -0.05), v2(x + 0.5, -0.05), v2(x + 0.5, 0.05), v2(x, 0.05)];
+        let part = |x: f64, z0, z1| Cutter { ring: vec![v2(-1.0, -1.0), v2(x, -1.0), v2(x, 1.0), v2(-1.0, 1.0)], holes: vec![], z0, z1 };
+        let holed = |x| Cutter { holes: vec![hole(x)], ..part(2.0, 1.0, 1.2) };
+        let inputs: Vec<(Vec<V2>, f64, f64, Vec<Cutter>)> = vec![
+            (ring(4.0), 0.0, 3.0, vec![part(2.0, 1.0, 1.2)]),
+            (ring(4.1), 0.0, 3.0, vec![part(2.0, 1.0, 1.2)]),
+            (ring(4.0), 0.1, 3.0, vec![part(2.0, 1.0, 1.2)]),
+            (ring(4.0), 0.0, 3.1, vec![part(2.0, 1.0, 1.2)]),
+            (ring(4.0), 0.0, 3.0, vec![]),
+            (ring(4.0), 0.0, 3.0, vec![part(2.1, 1.0, 1.2)]),
+            (ring(4.0), 0.0, 3.0, vec![part(2.0, 0.9, 1.2)]),
+            (ring(4.0), 0.0, 3.0, vec![part(2.0, 1.0, 1.3)]),
+            (ring(4.0), 0.0, 3.0, vec![part(2.0, 1.0, 1.2), part(3.0, 2.0, 2.2)]),
+            (ring(4.0), 0.0, 3.0, vec![holed(0.5)]),
+            (ring(4.0), 0.0, 3.0, vec![holed(0.6)]),
+        ];
+        let case = |(ring, zb, zt, cs): &(Vec<V2>, f64, f64, Vec<Cutter>), c: &WallCuts| {
+            format!("{:?}", c.piece(Some(0), ring, (*zb, *zt), &cs.iter().collect::<Vec<_>>(), Tol::default()))
+        };
+        apart("cut piece", inputs.into_iter().map(|i| Box::new(move |c: &WallCuts| case(&i, c)) as Case).collect());
+    }
+
+    #[test]
+    fn arc_and_leaning_walls_are_told_apart_by_every_input() {
+        let tol = Tol::default();
+        let s = wall(0.0, 6.0);
+        let raised = Strip { base: 0.2, ..s.clone() };
+        let high = Strip { height: 3.2, ..s.clone() };
+        let win = |along, sill| vec![Opening { along, width: 0.9, sill, height: 1.2 }];
+        let rings = |s: &Strip, b: f64| ddc_geom::arc::arc_walls_with(&[s.clone()], &[b], &[[None, None]], tol).expect("one arc wall").rings.remove(0);
+        let outline = |s: &Strip| layer_footprints(s, &plain_pieces(s), 0, tol).expect("one wall");
+        // its top as a neighbour would leave it: one end drawn in
+        let drawn_in = |s: &Strip, by: f64| Strip { b: v2(s.b.x - by, s.b.y), ..s.clone() };
+
+        let arc = |s: &Strip, b: f64, r: &Strip, ops: Vec<Opening>| -> Case {
+            let (s, r) = (s.clone(), rings(r, b));
+            Box::new(move |c| format!("{:?}", c.arc(0, &s, b, &r, &ops, tol)))
+        };
+        apart("arc wall", vec![
+            arc(&s, 0.2, &s, win(2.0, 0.9)),
+            arc(&s, 0.25, &s, win(2.0, 0.9)),
+            arc(&raised, 0.2, &s, win(2.0, 0.9)),
+            arc(&high, 0.2, &s, win(2.0, 0.9)),
+            arc(&s, 0.2, &Strip { offset0: -0.12, ..s.clone() }, win(2.0, 0.9)),
+            arc(&s, 0.2, &s, win(2.1, 0.9)),
+            arc(&s, 0.2, &s, win(2.0, 1.0)),
+            arc(&s, 0.2, &s, vec![]),
+        ]);
+
+        let l = Lean { angle: 0.1, top_scale: 0.8 };
+        let straight = |s: &Strip, l: Lean, foot: &Strip, top: Option<f64>, ops: Vec<Opening>| -> Case {
+            let (s, b, t) = (s.clone(), outline(foot), top.map(|by| outline(&drawn_in(foot, by))));
+            Box::new(move |c| format!("{:?}", c.leaning(0, &s, 0.0, &l, Feet::Straight(&b, t.as_deref()), &ops, tol)))
+        };
+        let bent = |b: f64, l: Lean, top: Option<f64>| -> Case {
+            let (s, r, t) = (s.clone(), rings(&s, 0.2), top.map(|by| rings(&drawn_in(&s, by), 0.2)));
+            Box::new(move |c| format!("{:?}", c.leaning(0, &s, b, &l, Feet::Arc(&r, t.as_deref()), &win(2.0, 0.9), tol)))
+        };
+        apart("leaning wall", vec![
+            straight(&s, l, &s, None, win(2.0, 0.9)),
+            straight(&raised, l, &s, None, win(2.0, 0.9)),
+            straight(&high, l, &s, None, win(2.0, 0.9)),
+            straight(&s, Lean { angle: 0.12, ..l }, &s, None, win(2.0, 0.9)),
+            straight(&s, Lean { top_scale: 0.7, ..l }, &s, None, win(2.0, 0.9)),
+            straight(&s, l, &drawn_in(&s, 0.3), None, win(2.0, 0.9)),
+            straight(&s, l, &s, Some(0.1), win(2.0, 0.9)),
+            straight(&s, l, &s, Some(0.2), win(2.0, 0.9)),
+            straight(&s, l, &s, None, win(2.1, 0.9)),
+            straight(&s, l, &s, None, vec![]),
+            bent(0.2, l, None),
+            bent(0.22, l, None),
+            bent(0.2, Lean { angle: 0.12, ..l }, None),
+            bent(0.2, l, Some(0.1)),
+            bent(0.2, l, Some(0.2)),
+        ]);
+    }
+
+    /// A void of any size costs a piece one word of key.
+    #[test]
+    fn a_large_void_is_kept_once() {
+        let c = WallCuts::default();
+        let many: Vec<Body> = (0..200).map(|i| block(4.0 + 0.001 * f64::from(i), 5.0, 2.0)).collect();
+        let one = c.voids(many.clone());
+        let before = c.words();
+        assert_eq!(c.voids(many.clone()).id, one.id, "the same list");
+        assert_ne!(c.voids(many[1..].to_vec()).id, one.id, "another list");
+        let after_other = c.words();
+        assert!(after_other > before && one.id != 0);
+        let s = wall(0.0, 6.0);
+        let how = Shape { a: s.a, dir: s.dir(), base: 0.0, height: 3.0, arc: None, top: None, foot: None, voids: &one };
+        let m = block(0.0, 6.0, 3.0).to_mesh();
+        let shaped = c.shaped(0, &m, &how, Tol::default());
+        let key_and_body = 7 * m.positions.len().max(1) + 7 * m.triangles.len() + 2 * mesh_words(&shaped.mesh) + 64;
+        assert!(c.words() - after_other <= key_and_body, "{} words for a piece", c.words() - after_other);
+    }
+
     /// A body built under a stop may be partial: it is given back, never kept.
     #[test]
     fn stopped_work_is_not_kept() {
@@ -714,7 +859,12 @@ mod tests {
         }
         assert_eq!(m.get(&[1; 50]), None, "out of use");
         m.put(vec![7; 9_990], 7, 100);
-        assert_eq!(m.get(&[7; 9_990]), None, "too big to keep");
-        assert_eq!(m.get(&[0; 50]), Some(0));
+        for _ in 0..3 {
+            assert_eq!(m.get(&[7; 9_990]), Some(7), "larger than a generation");
+            assert_eq!(m.get(&[0; 50]), Some(0));
+        }
+        m.put(vec![8; 9_990], 8, 100);
+        m.put(vec![9; 9_990], 9, 100);
+        assert_eq!(m.new.len() + m.old.len(), 2, "one large value per generation");
     }
 }

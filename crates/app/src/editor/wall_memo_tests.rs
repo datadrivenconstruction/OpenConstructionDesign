@@ -6,7 +6,7 @@
 use super::{Editor, OpFn};
 use crate::wall_cuts::WallCuts;
 use ddc_geom::wall_lean::Lean;
-use ddc_model::{Edit, LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, WallSpec};
+use ddc_model::{Edit, LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, SlabSpec, WallSpec};
 use std::sync::Arc;
 
 /// Walls per house: south, east, north, west, partition.
@@ -143,7 +143,9 @@ fn exact(ed: &Editor) -> (Vec<(u32, u32, Vec<[u32; 3]>, Vec<[u32; 3]>)>, Vec<Str
 /// The scene from the store equals the one built from nothing.
 fn check(ed: &mut Editor, what: &str) {
     let kept = exact(ed);
-    let store = std::mem::replace(&mut ed.wall_cuts, Arc::new(WallCuts { on: false, ..Default::default() }));
+    let mut anew = WallCuts::default();
+    anew.on = false;
+    let store = std::mem::replace(&mut ed.wall_cuts, Arc::new(anew));
     let fresh = exact(ed);
     ed.wall_cuts = store;
     assert_eq!(kept.1, fresh.1, "{what}: what the build says");
@@ -191,6 +193,21 @@ fn the_store_gives_what_a_build_from_nothing_gives() {
     check(&mut ed, "copied storey");
     ed.set_level(ground);
     check(&mut ed, "back on the ground floor");
+
+    // a slab through a plain house cuts its walls
+    let (x, y) = at(7);
+    let outer = vec![(x - 1.0, y - 1.0), (x + 4.0, y - 1.0), (x + 4.0, y + 11.0), (x - 1.0, y + 11.0)];
+    let slab = SlabSpec { level: ground, slab_type, offset: 2.5, outer, holes: vec![] };
+    let meshes = exact(&ed).0;
+    assert!(run(&mut ed, move |m| m.add_slab(&slab).map(|_| ())));
+    check(&mut ed, "slab through walls");
+    let after: std::collections::HashSet<_> = exact(&ed).0.into_iter().collect();
+    let in_house = |e: u32| (PER * 7..PER * 8).contains(&(e as usize));
+    assert!(meshes.iter().any(|m| in_house(m.0) && !after.contains(m)), "the slab cuts walls");
+    ed.undo();
+    check(&mut ed, "slab undone");
+    ed.redo();
+    check(&mut ed, "slab redone");
 
     // a roof deleted, taken back, deleted again
     let r = roofs[1];
