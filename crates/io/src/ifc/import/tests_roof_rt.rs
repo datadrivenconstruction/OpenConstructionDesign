@@ -481,3 +481,45 @@ fn local_edits_stay_when_the_same_file_comes_again() {
         }
     }
 }
+
+/// Pinning a roof does not forget what was deleted here.
+#[test]
+fn a_pinned_roof_keeps_the_memory_of_local_edits() {
+    for schema in SCHEMAS {
+        let t = text(&model(skylight), schema);
+        let mut dst = read(&t);
+        let roof = roof_ids(&dst)[0];
+        let lantern = dst.skylights(roof).unwrap()[0];
+        dst.delete_skylight(lantern).unwrap();
+        dst.pin(&[("roof", roof)]).unwrap();
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        dst.unpin(&[("roof", roof)]).unwrap();
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert!(dst.skylights(roof).unwrap().is_empty(), "{schema:?}");
+    }
+}
+
+/// A roof the user made from the imported mesh stays when the file now states a roof.
+#[test]
+fn a_roof_converted_here_from_the_mesh_stays() {
+    for schema in SCHEMAS {
+        let t = text(&model(vault), schema);
+        let mut dst = read(&without_our_sets(&t));
+        let mesh = dst.imported_meshes(None).unwrap()[0].id;
+        let level: i64 = dst.sql().query_row("SELECT id FROM level ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
+        let st = dst.add_slab_type("Own", &[LayerSpec { material: "Timber".into(), thickness: 0.2 }]).unwrap();
+        gable(&mut dst, level, st);
+        let roof = roof_ids(&dst)[0];
+        let db = dst.sql();
+        db.execute("UPDATE ext_ref SET kind='roof', ref=?1 WHERE kind='mesh' AND ref=?2", [roof, mesh]).unwrap();
+        db.execute("DELETE FROM mesh WHERE id=?1", [mesh]).unwrap();
+        db.execute(
+            "INSERT INTO prop(kind, ref, key, value, unit) VALUES ('roof', ?1, ?2, ?3, '')",
+            rusqlite::params![roof, ddc_model::CONVERTED_FROM, mesh],
+        )
+        .unwrap();
+        let mine = shot(&dst);
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        same_roof(&mine, &shot(&dst), &format!("{schema:?}"));
+    }
+}

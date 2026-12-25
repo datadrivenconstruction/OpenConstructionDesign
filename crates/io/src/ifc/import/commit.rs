@@ -189,6 +189,8 @@ impl<'a> Linker<'a> {
         id: i64,
         field: &str,
         theirs: String,
+        // pinned: nothing is written, the base still moves on
+        pinned: bool,
         here: &str,
         write: impl FnOnce(&Connection, &mut Snapshots) -> Result<(), Error>,
     ) -> Result<(), Error> {
@@ -202,6 +204,7 @@ impl<'a> Linker<'a> {
         let base = self.merge.base_value(db, guid, field)?;
         let was = self.merge.base_value(db, guid, &written)?;
         let apply = match &base {
+            _ if pinned => false,
             None => true,
             Some(b) if *b == theirs => false,
             Some(_) => {
@@ -214,12 +217,14 @@ impl<'a> Linker<'a> {
         };
         let after = if apply {
             write(db, &mut *self.snaps)?;
-            now(db)?
+            Some(now(db)?)
         } else {
-            was.unwrap_or_default()
+            was
         };
         self.merge.base_only(guid, "roof", id, field, theirs);
-        self.merge.base_only(guid, "roof", id, &written, after);
+        if let Some(after) = after {
+            self.merge.base_only(guid, "roof", id, &written, after);
+        }
         Ok(())
     }
 
@@ -1425,6 +1430,11 @@ pub(in crate::ifc) fn commit_with_ctl(
             fascia: r.fascia,
             kind: r.kind.clone(),
         };
+        // converted or merged here from its mesh: stays as edited
+        if let Some((t, id)) = lk.kept("roof", k)? {
+            lk.done_kept("roof", k, (&t, id))?;
+            continue;
+        }
         if lk.change_kind("roof", k)? {
             continue;
         }
@@ -1453,15 +1463,16 @@ pub(in crate::ifc) fn commit_with_ctl(
     for (k, x) in &pl.roof_extras {
         let Some(id) = ru[*k] else { continue };
         let guid = lk.elems.get(&("roof", *k)).map_or("", |e| e.0);
-        // deleted here, or pinned: nothing of it is written
-        if lk.zombies.contains(&("roof", id)) || lk.merge.blocked_by_pin(db, "roof", id)? {
+        // deleted here: nothing of it is written
+        if lk.zombies.contains(&("roof", id)) {
             continue;
         }
+        let pinned = lk.merge.blocked_by_pin(db, "roof", id)?;
         let join = x.join.as_ref().and_then(|target| {
             let at = pl.roof_extras.iter().find(|e| &e.1.source == target)?.0;
             ru[at]
         });
-        if x.join.is_some() && join.is_none() {
+        if !pinned && x.join.is_some() && join.is_none() {
             lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
         }
         let holes: Vec<_> = pl.roof_holes.iter().filter(|h| h.0 == *k).map(|h| (&h.1, h.2)).collect();
@@ -1470,6 +1481,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             id,
             "~openings",
             format!("{:?}", x.openings),
+            pinned,
             "SELECT group_concat(v, ';') FROM (SELECT o.dormer || s.data AS v FROM host_opening o \
              JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id \
              WHERE o.host_kind='roof' AND o.host=?1 ORDER BY v)",
@@ -1479,7 +1491,9 @@ pub(in crate::ifc) fn commit_with_ctl(
             guid,
             id,
             "~ext",
-            format!("{:?} {:?}", x.arcs, x.join),
+            // a join that could not be written is taken up again when its target comes back
+            format!("{:?} {:?} {}", x.arcs, x.join, join.is_some()),
+            pinned,
             "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1",
             |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join),
         )?;
@@ -1488,6 +1502,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             id,
             "~lanterns",
             format!("{:?}", x.skylights),
+            pinned,
             "SELECT group_concat(v, ';') FROM (SELECT x || ' ' || y || ' ' || width || ' ' || length || ' ' || curb AS v \
              FROM skylight WHERE roof=?1 ORDER BY v)",
             |db, snaps| super::host_voids::commit_roof_lanterns(db, snaps, id, x),
