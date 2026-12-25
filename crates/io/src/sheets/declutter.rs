@@ -47,8 +47,9 @@ impl<'a> Lines<'a> {
         const MOST: f64 = 128.0;
         const WIDE: usize = 512;
         let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
-        let whole = |b: &Box4| b.iter().all(|v| v.is_finite());
-        for b in segs.iter().map(box_of).filter(whole) {
+        // asked of the ends: the box of a line with one lost coordinate looks whole
+        let whole = |s: &Seg| s.0.iter().chain(&s.1).all(|v| v.is_finite());
+        for b in segs.iter().filter(|s| whole(s)).map(box_of) {
             for k in 0..2 {
                 lo[k] = lo[k].min(b[k]);
                 hi[k] = hi[k].max(b[k + 2]);
@@ -60,9 +61,9 @@ impl<'a> Lines<'a> {
         let step = [0, 1].map(|k| ((hi[k] - lo[k]) / MOST).max(CELL));
         let n = [0, 1].map(|k| ((hi[k] - lo[k]) / step[k]).floor() as usize + 1);
         let mut out = Lines { segs, lo, step, n, cells: vec![vec![]; n[0] * n[1]], wide: vec![] };
-        for (i, b) in segs.iter().map(box_of).enumerate() {
-            let [x0, y0, x1, y1] = out.span(b);
-            if !whole(&b) || (x1 - x0 + 1) * (y1 - y0 + 1) > WIDE {
+        for (i, s) in segs.iter().enumerate() {
+            let [x0, y0, x1, y1] = out.span(box_of(s));
+            if !whole(s) || (x1 - x0 + 1) * (y1 - y0 + 1) > WIDE {
                 out.wide.push(i as u32);
                 continue;
             }

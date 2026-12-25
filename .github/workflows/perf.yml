@@ -196,8 +196,17 @@ jobs:
           BEFORE: ${{ inputs.sections_before }}
         run: |
           export CARGO_TARGET_DIR="$PWD/target"
-          build() { (cd "$1" && cargo test --locked $2 -p ddc-app --test app_ai_d --no-run --message-format=json | python -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' | tr -d '\r'); }
-          time_of() { (cd "$2/crates/app" && "$3" section_sheet_times_of_the_tower --ignored --nocapture 2>&1 | grep -E "SECTION-TIME|test result|panicked|error|left:|right:" | sed "s/^/$1: /"; test ${PIPESTATUS[0]} -eq 0); }
+          # touched: cargo tells the two trees apart by the age of their files alone
+          build() { (cd "$1" && find crates -type f -exec touch {} + && cargo test --locked $2 -p ddc-app --test app_ai_d --no-run --message-format=json | python -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' | tr -d '\r'); }
+          # runs a program and tells its peak memory, by the slots of PROCESS_MEMORY_COUNTERS
+          peak='import ctypes, subprocess, sys
+          p = subprocess.Popen(sys.argv[1:])
+          p.wait()
+          m = (ctypes.c_size_t * 9)()
+          ok = ctypes.windll.kernel32.K32GetProcessMemoryInfo(ctypes.c_void_p(int(p._handle)), m, ctypes.sizeof(m))
+          print("PEAK-MEMORY", f"{m[1] >> 20} MB in RAM, {m[8] >> 20} MB asked for" if ok else "unknown", flush=True)
+          sys.exit(p.returncode)'
+          time_of() { (cd "$2/crates/app" && python -c "$peak" "$3" section_sheet_times_of_the_tower --ignored --nocapture 2>&1 | grep -E "SECTION-TIME|PEAK-MEMORY|test result|panicked|error|left:|right:" | sed "s/^/$1: /"; test ${PIPESTATUS[0]} -eq 0); }
           if [ -n "$BEFORE" ]; then
             git fetch -q --depth 1 origin "$BEFORE"
             git worktree add -q --detach ../before "$BEFORE"
@@ -206,7 +215,10 @@ jobs:
             flag=; [ "$kind" = test ] || flag=--release
             # both commits build to the same file name: each binary is copied aside
             cp "$(build . "$flag")" "$RUNNER_TEMP/after-$kind.exe"
-            [ -z "$BEFORE" ] || cp "$(build ../before "$flag")" "$RUNNER_TEMP/before-$kind.exe"
+            if [ -n "$BEFORE" ]; then
+              cp "$(build ../before "$flag")" "$RUNNER_TEMP/before-$kind.exe"
+              if cmp -s "$RUNNER_TEMP/before-$kind.exe" "$RUNNER_TEMP/after-$kind.exe"; then echo "error: one binary for both commits"; exit 1; fi
+            fi
             for k in 1 2 3 4 5; do
               [ -z "$BEFORE" ] || time_of "$kind before $k" ../before "$RUNNER_TEMP/before-$kind.exe"
               time_of "$kind after $k" . "$RUNNER_TEMP/after-$kind.exe"
