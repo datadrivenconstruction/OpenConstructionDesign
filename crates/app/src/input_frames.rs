@@ -196,6 +196,36 @@ mod tests {
         assert_eq!(s.double, 1, "{s:?}");
     }
 
+    /// Touch and pen as the windowing layers send them: the touch event, then the pointer it
+    /// stands for, and the pointer gone once lifted.
+    #[test]
+    fn a_tap_by_finger_or_pen_in_one_frame_is_one_click_at_its_place() {
+        for force in [None, Some(0.4)] {
+            let touch = |phase, pos| Event::Touch {
+                device_id: egui::TouchDeviceId(1),
+                id: egui::TouchId(1),
+                phase,
+                pos,
+                force,
+            };
+            let tap = |p| {
+                [
+                    touch(egui::TouchPhase::Start, p),
+                    Event::PointerMoved(p),
+                    button(p, true),
+                    touch(egui::TouchPhase::End, p),
+                    button(p, false),
+                    Event::PointerGone,
+                ]
+            };
+            let s = long_frame(tap(A).into());
+            assert_eq!(s.clicks.iter().map(|c| c.0).collect::<Vec<_>>(), [A], "{force:?} {s:?}");
+            assert!(s.drag_from.is_empty(), "{force:?} {s:?}");
+            let s = long_frame([tap(A), tap(B)].concat());
+            assert_eq!(s.clicks.iter().map(|c| c.0).collect::<Vec<_>>(), [A, B], "{force:?} {s:?}");
+        }
+    }
+
     #[test]
     fn a_held_click_keeps_its_modifiers() {
         let ctrl = |p, pressed| Event::PointerButton {
