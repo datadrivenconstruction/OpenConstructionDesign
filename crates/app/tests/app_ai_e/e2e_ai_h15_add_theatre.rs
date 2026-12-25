@@ -51,7 +51,7 @@ fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
     ]);
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "hospital wing, four floors", Mode::Propose);
-    apply_revision_and_check(&mut s, &mut ed);
+    apply_and_check(&mut s, &mut ed);
     // the storey's level by its name, not by where its elevation falls in the list
     let level: i64 = ed
         .model

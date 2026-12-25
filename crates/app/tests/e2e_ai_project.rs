@@ -578,7 +578,7 @@ fn standpipes_and_sprinklers_survive_each_others_sync() {
     );
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_revision_and_check(&mut s, &mut ed);
+    apply_and_check(&mut s, &mut ed);
     let first = fire_systems(&ed);
     let pipes = |m: &BTreeMap<String, i64>| m.iter().filter(|(n, _)| n.starts_with("Standpipe")).map(|x| *x.1).collect::<Vec<i64>>();
     let sp1 = pipes(&first);
@@ -605,7 +605,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     );
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_revision_and_check(&mut s, &mut ed);
+    apply_and_check(&mut s, &mut ed);
     let walls9 = ids(&ed.model, "wall");
     let kept9: Vec<(&str, Vec<i64>)> = ["stair", "shaft", "grid", "roof", "room", "opening"]
         .into_iter()
@@ -815,7 +815,7 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
     );
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_revision_and_check(&mut s, &mut ed);
+    apply_and_check(&mut s, &mut ed);
     assert!(project_plan::hand_edited(&ed.model).unwrap().is_empty(), "nothing edited yet");
     let room: i64 = ed
         .model
@@ -929,7 +929,7 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
     ]);
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "twelve", Mode::Propose);
-    apply_revision_and_check(&mut s, &mut ed);
+    apply_and_check(&mut s, &mut ed);
     let names12 = level_names(&ed);
     let roof12: i64 = ed
         .model
@@ -1206,7 +1206,7 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
     ]);
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "a tower", Mode::Propose);
-    apply_revision_and_check(&mut s, &mut ed);
+    apply_and_check(&mut s, &mut ed);
     for floors in [41, 64] {
         turn(&mut s, &mut ed, "more floors", Mode::Propose);
         let (last, err) = tool_results(&provider).last().cloned().unwrap();
