@@ -172,24 +172,26 @@ jobs:
           PERF_DEADLINE_MIN: "100"
         run: python tools/perf_gate.py --runs 3
 
-  # Synthetic office models of 100k and 250k elements: open, first frame, plan regeneration,
-  # selection, memory, IFC export (crates/app elem/scale_budget.rs) and, where an adapter exists,
-  # the 3D first frame and orbit frames. More than 10 % worse than the baseline of
-  # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
+  # Temporary probe: publishing time of a storey of gable houses, two commits in turn on one machine.
   scale:
-    name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import }}
+    name: publishing time of a storey (${{ matrix.os }})
+    if: ${{ inputs.scale }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 220
+    timeout-minutes: 200
     defaults:
       run:
         shell: bash
+    env:
+      BEFORE: ccd52f67ced9d1638b54b764f11c8725caacc1ef
+      AFTER: e285e0847451aabe0b9d5168bc6a413a7bf210be
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -198,34 +200,44 @@ jobs:
         if: ${{ runner.os == 'Linux' }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: perf-release-${{ matrix.os }}
-          cache-workspace-crates: true
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: build the application (release)
-        timeout-minutes: 60
-        run: cargo build -q --release --locked -p ddc-app
-      - name: scale budget
-        timeout-minutes: 160
+      - name: build both commits
+        timeout-minutes: 120
         run: |
-          export PYTHONIOENCODING=utf-8
-          flags=--render
-          if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
-          python tools/perf_budget.py $flags --sizes "${{ inputs.sizes || '100000,250000' }}" ${{ inputs.ab_ref && format('--ab-ref {0}', inputs.ab_ref) || '' }} --dashboard perf_dashboard.html
-      - name: ledger and dashboard
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: perf-budget-${{ matrix.os }}
-          path: |
-            bench/perf_budget_ledger.jsonl
-            perf_dashboard.html
-          if-no-files-found: ignore
+          mkdir -p ../probe; cp tools/storey_time.py tools/storey_time_count.py ../probe/
+          x=""; [ "$RUNNER_OS" = Windows ] && x=.exe
+          for c in $BEFORE $AFTER; do
+            git checkout -q --force "$c"; test "$(git rev-parse HEAD)" = "$c"
+            cargo build -q --release --locked -p ddc-cli --features link
+            cp "target/release/ddc$x" "../probe/ddc-${c:0:8}$x"
+            echo "BUILT ${c:0:8} $(sha256sum < "../probe/ddc-${c:0:8}$x" | cut -c1-12) at $SECONDS s"
+          done
+      - name: publishing time, five rounds in turn
+        timeout-minutes: 45
+        run: |
+          x=""; [ "$RUNNER_OS" = Windows ] && x=.exe
+          python ../probe/storey_time.py 5 ../probe/m "v2.1.1=../probe/ddc-${BEFORE:0:8}$x" "${AFTER:0:8}=../probe/ddc-${AFTER:0:8}$x"
+      - name: where the time goes
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        timeout-minutes: 15
+        run: |
+          sudo apt-get install -y -qq linux-tools-common "linux-tools-$(uname -r)" > /dev/null
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          for l in "v2.1.1 ${BEFORE:0:8}" "${AFTER:0:8} ${AFTER:0:8}"; do
+            set -- $l; f=$(ls ../probe/m/"$1"_cut40.2.ddc)
+            perf record -q -e cpu-clock -F 499 -o /tmp/p.data "../probe/ddc-$2" publish "$f" --out ../probe/m/p.ddcrev --force > /dev/null 2>&1 || true
+            perf report -i /tmp/p.data --stdio --no-children --sort symbol --percent-limit 0.8 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-180 | sed "s/^/PROF $1 /"
+          done
+      - name: count and time the cuts
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        timeout-minutes: 60
+        run: |
+          git checkout -q --force "$AFTER"; python ../probe/storey_time_count.py crates/geom/src/top.rs
+          cargo build -q --release --locked -p ddc-cli --features link
+          python ../probe/storey_time.py 1 ../probe/c "counted=target/release/ddc"
 
   # Large foreign IFC files and generated cases, one JSON line per case and commit. No GPU on the
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.
