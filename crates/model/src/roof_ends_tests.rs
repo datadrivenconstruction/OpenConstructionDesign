@@ -746,3 +746,40 @@ fn an_older_piece_in_line_with_the_house_changes_only_with_its_own_wall_or_roof(
     h.wall((30.0, 20.0), (40.0, 20.0), 3.0);
     assert_eq!(h.rows()[..before.len()], before[..]);
 }
+
+/// A garden wall or a fence below the roof says nothing about the house: drawn later, it does not
+/// give a trimmed piece its height back.
+#[test]
+fn a_low_wall_beside_the_house_leaves_a_trimmed_piece_alone() {
+    for (a, b) in [((0.0, 8.0), (0.0, 20.0)), ((0.0, 0.0), (-6.0, 0.0))] {
+        for later in [true, false] {
+            let mut h = house(0.38, 0.2);
+            h.ring(&SQUARE, 3.0);
+            if !later {
+                h.wall(a, b, 2.0);
+            }
+            let w = h.wall((0.0, 0.0), (0.0, -1.5), 9.0);
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+            if later {
+                h.wall(a, b, 2.0);
+            }
+            let top = h.top(w).unwrap_or_else(|| panic!("wall to {b:?}, drawn later {later}: the piece is not trimmed"));
+            assert!(ddc_geom::top::height_at(&top, 1.4) < 3.2, "wall to {b:?}, drawn later {later}: {top:?}");
+        }
+    }
+}
+
+/// The part past the roof comes down whether or not the wall is as high as the ridge.
+#[test]
+fn a_gable_wall_lower_than_the_ridge_ends_at_the_roof_edge_too() {
+    for height in [4.5, 9.0] {
+        let mut h = house(0.38, 0.2);
+        for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 8.0)), ((10.0, 8.0), (0.0, 8.0))] {
+            h.wall(a, b, height);
+        }
+        let w = h.wall((0.0, 8.0), (0.0, -1.5), height);
+        h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+        let top = h.top(w).unwrap();
+        assert!(ddc_geom::top::height_at(&top, 9.4) < 3.2, "{height} m high: {top:?}");
+    }
+}
