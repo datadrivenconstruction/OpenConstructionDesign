@@ -473,12 +473,12 @@ fn comes_thin(material: &str, si: Option<&SectionInfo>, size: f64) -> bool {
     !(steel && size >= 1.0 && si.is_some_and(|s| s.shape == Shape::Hollow && s.thin < MIN_WALL))
 }
 
-/// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
-/// material, a bent tag or a thin rolled section does, so stones, bricks and finishes are left out.
 fn is_member_class(ifc: Option<&SolidIfc>) -> bool {
     ifc.is_some_and(|c| matches!(c.class.as_str(), "IfcColumn" | "IfcBeam" | "IfcMember"))
 }
 
+/// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
+/// material, a bent tag or a thin rolled section does, so stones, bricks and finishes are left out.
 fn load_bearing(ifc: Option<&SolidIfc>, material: &str, si: &SectionInfo, tags: &Tags) -> bool {
     match ifc.map(|c| c.class.as_str()) {
         Some("IfcColumn" | "IfcBeam" | "IfcMember" | "IfcPile") => return true,
