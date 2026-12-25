@@ -217,7 +217,10 @@ fn points_in_a_row_leave_no_open_edge_inside_the_face() {
             pos.extend(at(&hole(x)));
             loops.push((n..n + 4).collect());
         }
-        let tris = fill_loops(&pos, &loops).expect("region fills");
+        let filled = fill_loops(&pos, &loops).expect("region fills");
+        let mut mesh = Mesh { positions: pos.clone(), face_of: vec![0; filled.len()], triangles: filled };
+        assert_eq!(refill_faces(&mut mesh, &vec![true; pos.len()], pos.len()), 1);
+        let tris = mesh.triangles;
         let mut faces = HashMap::<(u32, u32), usize>::new();
         for t in &tris {
             let p = t.map(|i| pos[i as usize]);
