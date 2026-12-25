@@ -9,6 +9,7 @@ mod e2e_common;
 
 use ddc_ai::fake::{Script, ScriptedProvider};
 use ddc_ai::Mode;
+use ddc_app::ai::project_plan;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use e2e_common::{count, dump_except, hash_of, ids};
@@ -802,7 +803,7 @@ fn a_revision_names_every_element_changed_since_apply() {
 /// brief, and a revision that changes the programme keeps it instead of refusing.
 #[test]
 fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
-    use ddc_app::ai::project_plan::{self, PinAt};
+    use ddc_app::ai::project_plan::PinAt;
     use ddc_gen::project::locks;
     let rooms = |beds: u32| {
         json!([{"kind": "living", "area": 25}, {"kind": "kitchen", "area": 12},
@@ -852,11 +853,41 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
     assert!(pinned[0].holds(&now, &b.spec, &b.project), "{now}");
     let beds = b.project.storeys[0].rooms.iter().filter(|r| r.kind == ddc_gen::project::RoomKind::Bedroom).count();
     assert_eq!(beds, 2);
-    assert_fills_follow(&ed);
 }
 
-/// Every door and window component sits in its opening.
-fn assert_fills_follow(ed: &Editor) {
+#[test]
+fn a_revision_moves_the_door_and_window_fills_with_their_openings() {
+    let rooms = |beds: u32| {
+        json!([{"kind": "living", "area": 25}, {"kind": "kitchen", "area": 12},
+               {"kind": "bedroom", "area": 14, "count": beds}, {"kind": "bath", "area": 5}, {"kind": "wc", "area": 2}])
+    };
+    let mut ed = editor();
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": {"typology": "house", "floors": 1, "rooms": rooms(3)}})),
+        tool("revise_project", json!({"changes": {"rooms": rooms(2)}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    assert!(ed.model.migrate_openings_to_components().unwrap() > 0);
+    // (opening, wall, along, sill) of the filled openings
+    let filled = |ed: &Editor| -> BTreeMap<i64, (i64, i64, i64)> {
+        let sql = "SELECT o.id, o.wall, CAST(o.along*1000 AS INTEGER), CAST(o.sill*1000 AS INTEGER) \
+                   FROM opening_comp l JOIN opening o ON o.id=l.opening";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?))))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let before = filled(&ed);
+    turn(&mut s, &mut ed, "two bedrooms", Mode::Propose);
+    apply_revision_and_check(&mut s, &mut ed);
+    let moved = filled(&ed)
+        .iter()
+        .filter(|(id, now)| before.get(id).is_some_and(|was| was.0 == now.0 && was != *now))
+        .count();
+    assert!(moved > 0, "no filled opening moved along its wall: {before:?}");
     let sql = "SELECT count(*) FROM opening_comp l JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening \
                WHERE abs(c.x-o.along-o.width/2)>0.001 OR abs(c.z-o.sill)>0.001";
     let off: i64 = ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap();
@@ -872,16 +903,17 @@ fn walls_the_roof_retops_are_not_read_as_hand_edits() {
         tool("revise_project", json!({"changes": {"roof": {"slope": 45}}})),
     );
     let mut s = start(&mut ed, cfg(provider.clone()));
-    for ask in ["make it", "steeper"] {
-        turn(&mut s, &mut ed, ask, Mode::Propose);
-        apply_and_check(&mut s, &mut ed);
-        assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), Vec::<String>::new(), "{ask}");
-    }
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), Vec::<String>::new());
     let wall = ids(&ed.model, "wall")[0];
     ed.model
         .sql()
         .execute("UPDATE wall SET height=height+0.25 WHERE id=?1", [wall])
         .unwrap();
+    turn(&mut s, &mut ed, "steeper", Mode::Propose);
+    apply_revision_and_check(&mut s, &mut ed);
+    // the wall edited before the revision is still named, and none the roof retopped
     assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), vec![format!("wall:{wall}")]);
 }
 
