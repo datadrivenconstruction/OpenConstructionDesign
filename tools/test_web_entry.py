@@ -353,8 +353,51 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(self.runs["offer_de"]["shown"]["buttons"], ["Wiederherstellen", "Verwerfen"])
 
     def test_no_offer_in_view_mode_or_for_a_stale_expired_or_foreign_copy(self):
-        for name in ["offer_none", "offer_view", "offer_stale", "offer_old_layout", "offer_expired"]:
+        for name in ["offer_none", "offer_view", "offer_old_layout", "offer_expired"]:
             self.assertFalse(self.runs[name].get("shown"), name)
+
+    def test_a_copy_older_than_the_stored_draft_is_offered_with_a_word_about_it(self):
+        # two clocks: the copy may hold edits the draft lacks, so it is never dropped unasked
+        self.assertIn("newer draft", self.runs["offer_stale"]["shown"]["body"])
+
+    def test_edits_get_their_copy_soon_and_without_a_second_build(self):
+        r = self.runs["copy_soon"]
+        self.assertTrue(r["early"], "before the save goes out")
+        self.assertEqual(r["built"], 1)
+
+    def test_edits_made_while_a_save_is_out_are_kept_and_saved_after_it(self):
+        for name in ["leave_while_saving", "copy_while_saving"]:
+            r = self.runs[name]
+            self.assertEqual(r["bytes"], [120], name)
+            self.assertEqual(r["after"], {"copies": 1, "dirty": True, "marked": 0}, name)
+            self.assertTrue(r["again"], name)
+        self.assertEqual(self.runs["unmount_dirty"]["copies"], 1)
+        self.assertEqual((self.runs["leave_untold"]["left"], self.runs["leave_clean"]["left"]), (1, 0))
+
+    def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
+        r = self.runs["other_tab_open"]
+        self.assertFalse(r["offered"], "its tab is still open")
+        self.assertEqual(r["during"], 2)
+        self.assertEqual(r["left"], ["a"])
+        self.assertEqual((self.runs["late_release"]["early"], self.runs["late_release"]["later"]), (False, True))
+        r = self.runs["two_copies"]
+        self.assertEqual(r["left"], ["a"], "only the copy that was shown goes")
+        self.assertTrue(r["next"], "the other one is offered next")
+
+    def test_the_question_says_what_the_copy_lacks(self):
+        self.assertIn("Edits made after that time are not in this copy", self.runs["says_later"]["body"])
+        self.assertNotIn("newer draft", self.runs["says_later"]["body"])
+        self.assertTrue(self.runs["says_nothing_more"]["body"].endswith("not saved to the ERP."))
+        self.assertIn("newer draft", self.runs["says_newer_draft"]["body"])
+        self.assertEqual((self.runs["same_as_stored"]["body"], self.runs["same_as_stored"]["left"]), (None, 0))
+        self.assertIsNone(self.runs["says_missing"]["body"])
+        self.assertIn("no copy of the last edits", self.runs["says_missing"]["told"][0])
+
+    def test_edits_that_are_nowhere_are_said_and_the_browser_asks_before_leaving(self):
+        r = self.runs["nowhere"]
+        self.assertEqual(r["asked"], 1)
+        self.assertIn("Keep this page open", r["told"][0])
+        self.assertEqual((r["after"], r["still"]), (0, 0), "saved: no question, no note")
 
     def test_restore_loads_the_copy_and_saves_it_on_the_same_draft_discard_forgets_it(self):
         yes, no = self.runs["answer_restore"], self.runs["answer_discard"]
