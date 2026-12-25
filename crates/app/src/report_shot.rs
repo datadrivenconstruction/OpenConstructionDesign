@@ -904,7 +904,13 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
     let out = fa.screenshot.clone().ok_or("no --screenshot path")?;
     let level = plan_level(&l.ed, fa.level.as_deref())?;
     let span = crate::shot_timing::span("app.init");
-    let mut app = EditorApp::new(l.ed, Some(rs), backend);
+    let (rs, mut app) = {
+        let _one = crate::ai::render_off::one_picture();
+        let rs = shot::own_renderer(rs);
+        let app = EditorApp::new(l.ed, Some(&rs), backend);
+        (rs, app)
+    };
+    let rs = &rs;
     drop(span);
     // the window's language rule: `--lang`, the saved choice, the system language
     let argv: Vec<String> = std::env::args().collect();

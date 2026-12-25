@@ -145,6 +145,13 @@ pub(crate) fn gpu() -> Result<Rc<RenderState>, String> {
     })
 }
 
+/// The shared device for one app, see `shot::own_renderer`.
+fn own_gpu() -> Result<Rc<RenderState>, String> {
+    let rs = gpu()?;
+    let _one = one_picture();
+    Ok(Rc::new(shot::own_renderer(&rs)))
+}
+
 /// A private editor over a copy of the scratch model, so the render cannot touch the original.
 /// Stops with `cancelled` between chunks of the copy and between opening steps once the work on
 /// this thread is asked to stop.
@@ -202,7 +209,7 @@ pub struct Shots {
 
 impl Shots {
     pub fn open(src: &Editor, units: Units) -> Result<Shots, String> {
-        let rs = gpu()?;
+        let rs = own_gpu()?;
         let (ed, file) = copy_at(src, units)?;
         let app = app_for(ed, &rs);
         Ok(Shots { rs, app, _file: file })
@@ -254,6 +261,8 @@ impl Drop for CaptureGuard {
 }
 
 fn app_for(ed: Editor, rs: &RenderState) -> EditorApp {
+    // error scopes belong to the device: programs built beside a picture would mix theirs with its own
+    let _one = one_picture();
     // the offscreen pictures never drew rooms, whatever the person at the window prefers
     let mut app = EditorApp::with_rooms(ed, Some(rs), "offscreen".to_string(), false);
     app.prefs.theme = "light".into();
@@ -558,7 +567,7 @@ fn plan_on(
 
 /// One drawing sheet as the sheet canvas paints it, fitted to its paper's shape.
 pub fn sheet(src: &Editor, units: Units, req: &rq::SheetReq) -> Result<ImageData, String> {
-    let rs = gpu()?;
+    let rs = own_gpu()?;
     let ed = copy_of(src, units)?;
     let size = rq::sheet_size(crate::sheet_view::paper_mm(&ed, req.sheet), req.max_px);
     let mut app = app_for(ed, &rs);
@@ -704,7 +713,7 @@ pub fn plan_pose_on(
     want: (u32, u32),
     ov: &Overlay<'_>,
 ) -> Result<(ImageData, (u32, u32)), String> {
-    let rs = gpu()?;
+    let rs = own_gpu()?;
     ed.set_level(level);
     ed.selection = ov.select.to_vec();
     let mut app = app_for(ed, &rs);
@@ -740,7 +749,7 @@ pub fn section_pose_on(
     want: (u32, u32),
     ov: &Overlay<'_>,
 ) -> Result<(ImageData, (u32, u32)), String> {
-    let rs = gpu()?;
+    let rs = own_gpu()?;
     ed.selection = ov.select.to_vec();
     let mut app = app_for(ed, &rs);
     app.open_view(view);
