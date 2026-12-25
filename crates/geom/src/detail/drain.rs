@@ -9,7 +9,7 @@ use crate::math::{v2, V2, V3};
 /// Clear distance between a pipe and the jamb of an opening; the second is taken where the first
 /// leaves no place on the edge.
 const CLEAR: [f64; 2] = [0.10, 0.02];
-/// Distance of a pipe at a corner from the axis of the wall round the corner.
+/// Distance of a pipe at a corner from the end of the facade.
 const CORNER: f64 = 0.15;
 /// Step of the search along an edge.
 const STEP: f64 = 0.05;
