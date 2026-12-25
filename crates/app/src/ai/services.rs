@@ -185,7 +185,7 @@ struct Level {
     beams: [Vec<(P, P)>; 2],
     /// Connectors that look into a wall, true for a cable: what they are joined by runs inside it.
     in_wall: Vec<(P, bool)>,
-    /// Where the cables of the sockets placed so far bend, behind their walls.
+    /// Where the cables of the sockets bend, behind their walls.
     bends: Vec<(P, P)>,
 }
 
@@ -510,6 +510,12 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         let (doors, windows) = (openings("door")?, openings("window")?);
         let columns = m.mep_columns_on(id)?;
         let in_wall = ports.iter().filter(|p| p.dir.2.abs() < 0.5 && (0.0..1.6).contains(&(p.at.2 - z)));
+        let bends = in_wall.clone().filter(|p| p.system == Some(SystemKind::Power));
+        let bends = bends.map(|p| {
+            let n = (-p.dir.0, -p.dir.1);
+            Building::bend(&Spot { p: (p.at.0, p.at.1), u: (n.1, -n.0), n, wall: None }, 0.0)
+        });
+        let bends = bends.collect();
         let in_wall = in_wall.map(|p| ((p.at.0, p.at.1), p.system == Some(SystemKind::Power))).collect();
         b.levels.push(Level {
             id,
@@ -525,7 +531,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             ceiling: [columns, fit::occupied(m, id, true)].concat(),
             beams: m.mep_beams_at(id)?,
             in_wall,
-            bends: vec![],
+            bends,
         });
         b.rooms.extend(here);
     }
