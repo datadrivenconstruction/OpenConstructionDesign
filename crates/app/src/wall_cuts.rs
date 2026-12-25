@@ -22,38 +22,38 @@ use ddc_geom::wall_edit::EndPrefs;
 use ddc_geom::wall_lean::Lean;
 use ddc_geom::{Profile, Tol, V2, V3};
 
-/// Words (8 bytes) in one generation of a store; a store holds two generations.
+/// Words (8 bytes) in one generation of a store; a store holds two generations. The pieces of
+/// 1,000 walls under roofs take 3.1M words and have to fit in one. A storey taken from its pieces
+/// again costs little, so storeys get less.
 #[cfg(target_arch = "wasm32")]
-const HALF: usize = 2 << 20;
+const PIECES: usize = 7 << 19;
 #[cfg(not(target_arch = "wasm32"))]
-const HALF: usize = 8 << 20;
+const PIECES: usize = 8 << 20;
+const STOREYS: usize = PIECES / 7;
+const VOIDS: usize = PIECES / 7;
 
 /// Values by their full key, bounded in size: past `half` words the older generation goes, and
-/// what is asked for again moves to the younger one. Values larger than `half` stand apart, the
-/// last used of them up to `2 * half` words together, and never push the others out.
+/// what is asked for again moves to the younger one. Of the values larger than `half` the last one
+/// is kept, up to `2 * half` words, apart from the others: it never pushes them out.
 struct Memo<V> {
     new: HashMap<Vec<u64>, (V, usize)>,
     old: HashMap<Vec<u64>, (V, usize)>,
-    /// Last used at the end.
-    large: Vec<(Vec<u64>, V, usize)>,
+    large: Option<(Vec<u64>, V, usize)>,
     words: usize,
     half: usize,
 }
 
 impl<V: Clone> Memo<V> {
     fn new(half: usize) -> Self {
-        Memo { new: HashMap::new(), old: HashMap::new(), large: vec![], words: 0, half }
+        Memo { new: HashMap::new(), old: HashMap::new(), large: None, words: 0, half }
     }
 
     fn get(&mut self, key: &[u64]) -> Option<V> {
         if let Some((v, _)) = self.new.get(key) {
             return Some(v.clone());
         }
-        if let Some(i) = self.large.iter().position(|l| l.0 == key) {
-            let l = self.large.remove(i);
-            let v = l.1.clone();
-            self.large.push(l);
-            return Some(v);
+        if let Some(l) = self.large.as_ref().filter(|l| l.0 == key) {
+            return Some(l.1.clone());
         }
         let (k, (v, words)) = self.old.remove_entry(key)?;
         self.insert(k, v.clone(), words);
@@ -73,11 +73,7 @@ impl<V: Clone> Memo<V> {
             return;
         }
         if words > self.half {
-            self.large.retain(|l| l.0 != key);
-            self.large.push((key, v, words));
-            while self.large.iter().map(|l| l.2).sum::<usize>() > 2 * self.half {
-                self.large.remove(0);
-            }
+            self.large = Some((key, v, words));
             return;
         }
         if self.words + words > self.half {
@@ -278,18 +274,23 @@ pub struct WallCuts {
     /// Walls built, not taken from a store, since the last [`WallCuts::take_built`].
     #[cfg(test)]
     built: Mutex<std::collections::BTreeSet<usize>>,
+    /// Ids of the walls the last scenes asked the database about, since [`WallCuts::take_read`].
+    #[cfg(test)]
+    read: Mutex<std::collections::BTreeSet<i64>>,
 }
 
 impl Default for WallCuts {
     fn default() -> Self {
         WallCuts {
             on: true,
-            storeys: Mutex::new(Memo::new(HALF)),
-            pieces: Mutex::new(Memo::new(HALF)),
-            voids: Mutex::new(Memo::new(HALF / 4)),
+            storeys: Mutex::new(Memo::new(STOREYS)),
+            pieces: Mutex::new(Memo::new(PIECES)),
+            voids: Mutex::new(Memo::new(VOIDS)),
             numbers: AtomicUsize::new(0),
             #[cfg(test)]
             built: Default::default(),
+            #[cfg(test)]
+            read: Default::default(),
         }
     }
 }
@@ -559,11 +560,21 @@ impl WallCuts {
         std::mem::take(&mut *lock(&self.built)).into_iter().collect()
     }
 
+    #[cfg(test)]
+    pub fn note_reads(&self, wall: i64, read: bool) {
+        lock(&self.read).extend(read.then_some(wall));
+    }
+
+    #[cfg(test)]
+    pub fn take_read(&self) -> Vec<i64> {
+        std::mem::take(&mut *lock(&self.read)).into_iter().collect()
+    }
+
     /// Words held by the stores (storeys, pieces, voids), by their own count.
     #[cfg(test)]
     pub fn sizes(&self) -> [usize; 3] {
         fn of<V>(m: &Memo<V>) -> usize {
-            m.words + m.old.values().map(|v| v.1).sum::<usize>() + m.large.iter().map(|l| l.2).sum::<usize>()
+            m.words + m.old.values().map(|v| v.1).sum::<usize>() + m.large.as_ref().map_or(0, |l| l.2)
         }
         [of(&lock(&self.storeys)), of(&lock(&self.pieces)), of(&lock(&self.voids))]
     }
@@ -899,7 +910,7 @@ mod tests {
         }
         for k in 5..50 {
             m.put(vec![k; 1_500], 0, 10);
-            assert!(m.large.iter().map(|l| l.2).sum::<usize>() <= 2_000, "bounded");
+            assert!(m.large.as_ref().is_some_and(|l| l.2 <= 2_000), "bounded");
         }
         m.put(vec![9; 2_500], 0, 10);
         assert_eq!(m.get(&[9; 2_500]), None, "over the limit of large values");

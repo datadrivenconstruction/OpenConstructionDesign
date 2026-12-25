@@ -2688,8 +2688,10 @@ impl Editor {
     /// `panes`: a pane also in an opening filled by a family, for scenes that draw no components.
     fn scene_in(&self, panes: bool) -> (Scene, Vec<String>) {
         let tol = Tol::default();
-        let strips: Vec<Strip> = self.walls.iter().map(|w| self.strip(w)).collect();
+        let sp = ddc_model::perf::span("w.strips");
+        let strips = self.strips(&self.walls);
         let prefs = self.join_prefs();
+        drop(sp);
         let lod = crate::view_gfx_ui::lod_3d(&self.model);
         let mut meshes = vec![];
         let mut issues = vec![];
@@ -2779,10 +2781,18 @@ impl Editor {
         };
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
+        // unreadable at once: every wall is asked by itself, and reports its own trouble
+        let sp = ddc_model::perf::span("w.extras");
+        let extras = self.model.wall_extras().ok();
+        drop(sp);
+        let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
-            let sp = ddc_model::perf::span("w.sweeps_and_tiers");
-            let (extra, stacked) = self.edit_meshes(i, s, openings(self.walls[i].id));
-            drop(sp);
+            let wid = self.walls[i].id;
+            let dressed = extras.as_ref().is_none_or(|x| x.dressed.contains(&wid));
+            let joined = extras.as_ref().is_none_or(|x| x.joined.contains(&wid));
+            #[cfg(test)]
+            self.wall_cuts.note_reads(wid, dressed || joined);
+            let (extra, stacked) = if dressed { self.edit_meshes(i, s, openings(wid)) } else { (vec![], false) };
             for m in &extra {
                 meshes.push(mesh(i as u32, 4, m));
             }
@@ -2813,14 +2823,18 @@ impl Editor {
                 .flatten();
             let base = self.walls[i].base.as_ref().filter(|_| bulges[i] == 0.0);
             // the wall core under a roof reaches the bottom of its bearing layer, the finish reaches the roof bottom
-            let sp = ddc_model::perf::span("w.core_top_read");
-            let core_top = self.model.wall_top_core(self.walls[i].id).ok().flatten().filter(|_| bulges[i] == 0.0);
-            let core = if core_top.is_some() { self.model.wall_core_layers(wt).unwrap_or_default() } else { vec![] };
-            drop(sp);
+            let core_top = match &extras {
+                Some(x) => x.core_tops.get(&wid).cloned(),
+                None => self.model.wall_top_core(wid).ok().flatten(),
+            }
+            .filter(|_| bulges[i] == 0.0);
+            let core: &[bool] = match core_top {
+                Some(_) => cores.entry(wt).or_insert_with(|| self.model.wall_core_layers(wt).unwrap_or_default()),
+                None => &[],
+            };
             // cut by a void or a joined element: each layer piece minus the cutters (level-relative)
-            let wid = self.walls[i].id;
-            let sp = ddc_model::perf::span("w.void_read");
-            let cutters: Vec<ddc_geom::csg::Body> = match self.model.cutter_bodies("wall", wid) {
+            let found = if joined { self.model.cutter_bodies("wall", wid) } else { Ok(vec![]) };
+            let cutters: Vec<ddc_geom::csg::Body> = match found {
                 Ok(cs) => cs
                     .into_iter()
                     .map(|c| c.translated(ddc_geom::math::v3(0.0, 0.0, -self.elevation)))
@@ -2830,7 +2844,6 @@ impl Editor {
                     vec![]
                 }
             };
-            drop(sp);
             let cutters = self.wall_cuts.voids(cutters);
             let bare = crate::wall_cuts::Shape {
                 a: s.a,
