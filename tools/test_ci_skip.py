@@ -190,6 +190,18 @@ class Finished(unittest.TestCase):
                 [j.update(conclusion=c) for j in js if j["name"].startswith(start)]
                 self.assertIsNone(self.found([green()], js), (start, c))
 
+    def test_a_red_of_a_job_that_runs_again_is_not_passed_on(self):
+        red = [green(conclusion="failure")]
+        skipped = lambda js: ci_skip.find_skipped(red, lambda i: js, SHA, "9", "full", WANT)[1]
+        for names, want in ((ci_skip.AGAIN[:1], "success"), (ci_skip.AGAIN, "success"),
+                            ((ci_skip.AGAIN[1], "test ddc-a (ubuntu-latest)"), "failure"), (("clippy (warnings allowed)",), "failure"), ((), "failure")):
+            js = full()
+            [j.update(conclusion="failure") for j in js if j["name"] in (*names, "gate ok")]
+            self.assertEqual(skipped(js), want, names)
+            # a release asks for the whole verdict of the run
+            self.assertEqual(self.found(red, js), (1, "failure"), names)
+        self.assertIsNone(ci_skip.find_skipped([], lambda i: [], SHA, "9", "full", WANT))
+
     def test_a_skipped_night_passes_on_to_the_run_that_tested(self):
         skipped = [job(n) for n in ci_skip.REQUIRED]
         runs = [green(1, conclusion="failure"), green(2, conclusion="failure")]
