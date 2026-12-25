@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Walls that follow a roof still do after our own IFC file is imported.
+
+use ddc_io::ifc::{export_ifc_with, import_ifc, IfcOptions, IfcSchema};
+use ddc_model::{LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, WallSpec};
+
+const SCHEMAS: [IfcSchema; 2] = [IfcSchema::Ifc4, IfcSchema::Ifc2x3];
+
+/// Profile, core, mode and place of its roof among the roofs, per wall.
+type Link = (Option<String>, Option<String>, i64, Option<usize>);
+
+fn links(m: &Model) -> Vec<Link> {
+    let mut st = m.sql().prepare("SELECT id FROM roof ORDER BY id").unwrap();
+    let roofs: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let mut st = m.sql().prepare("SELECT top_profile, top_core, top_auto, top_roof FROM wall ORDER BY id").unwrap();
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<i64>>(3)?))).unwrap();
+    rows.map(Result::unwrap)
+        .map(|(top, core, auto, roof)| (top, core, auto, roof.map(|r| roofs.iter().position(|x| *x == r).expect("its roof"))))
+        .collect()
+}
+
+fn linked(m: &Model) -> usize {
+    links(m).iter().filter(|l| l.3.is_some()).count()
+}
+
+fn text(m: &Model, schema: IfcSchema) -> String {
+    let opts = IfcOptions { schema, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+    export_ifc_with(m, &opts).unwrap().0
+}
+
+fn read(text: &str) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    m
+}
+
+fn slopes(deg: f64) -> RoofKind {
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    RoofKind::Footprint { ring, slopes: vec![Some(deg), None, Some(deg), None], mansard: None }
+}
+
+/// Four walls under a gable roof, a window in one gable; with `lined` the core ends above the finish.
+fn house(lined: bool) -> (Model, Vec<i64>, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.5).unwrap();
+    let layer = |n: &str, thickness| LayerSpec { material: n.into(), thickness };
+    let mut roof = vec![layer("Tiles", 0.05), layer("Rafters", 0.15)];
+    let mut wall = vec![layer("Brick", 0.2)];
+    if lined {
+        roof.push(layer("Board", 0.02));
+        wall.push(layer("Plaster", 0.02));
+    }
+    let slab_type = m.add_slab_type("Roof", &roof).unwrap();
+    let wall_type = m.add_wall_type("W", &wall).unwrap();
+    let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let walls: Vec<i64> = (0..4)
+        .map(|i| {
+            let s = WallSpec { level, wall_type, a: p[i], b: p[(i + 1) % 4], base_offset: 0.0, height: 3.0, offset0: None };
+            m.add_wall(&s).unwrap()
+        })
+        .collect();
+    let o = OpeningSpec { along: 3.0, width: 1.2, sill: 0.9, height: 1.4, kind: "window".into() };
+    m.add_opening(walls[1], &o).unwrap();
+    let s = RoofSpec { level, slab_type, offset: 3.0, overhang: 0.4, fascia: 0.0, kind: slopes(35.0) };
+    let roof = m.add_roof(&s).unwrap();
+    assert!(linked(&m) >= 2, "the gables follow the roof: {:?}", links(&m));
+    assert_eq!(links(&m).iter().any(|l| l.1.is_some()), lined, "own core top");
+    (m, walls, roof)
+}
+
+/// Moves the first entity of `class` up by `dz` through its placement, as another program would.
+fn raise(text: &str, class: &str, dz: f64) -> String {
+    let line = text.lines().find(|l| l.contains(&format!("={class}("))).expect("an entity");
+    let head = format!("{}=IFCLOCALPLACEMENT(", line.split(',').nth(5).expect("a placement"));
+    let mut moved = false;
+    let mut out = String::new();
+    for line in text.lines() {
+        match line.strip_prefix(&head).and_then(|r| r.split_once(',')) {
+            Some((parent, axis)) => {
+                moved = true;
+                let axis = axis.trim_end_matches(");");
+                out += &format!("#9000000=IFCCARTESIANPOINT((0.,0.,{dz:?}));\n#9000001=IFCAXIS2PLACEMENT3D(#9000000,$,$);\n");
+                out += &format!("#9000002=IFCLOCALPLACEMENT({parent},#9000001);\n{head}#9000002,{axis});\n");
+            }
+            None => {
+                out += line;
+                out.push('\n');
+            }
+        }
+    }
+    assert!(moved, "no placement");
+    out
+}
+
+#[test]
+fn walls_follow_the_same_roof_after_a_trip() {
+    for lined in [false, true] {
+        let (m, ..) = house(lined);
+        for schema in SCHEMAS {
+            let back = read(&text(&m, schema));
+            assert_eq!(links(&back), links(&m), "{schema:?} lined {lined}, first trip");
+            let again = read(&text(&back, schema));
+            assert_eq!(links(&again), links(&m), "{schema:?} lined {lined}, second trip");
+        }
+    }
+}
+
+#[test]
+fn a_steeper_roof_takes_its_walls_along_after_a_trip() {
+    for schema in SCHEMAS {
+        let (mut m, _, roof) = house(true);
+        let mut back = read(&text(&m, schema));
+        let was = links(&back);
+        for (m, id) in [(&mut m, roof), (&mut back, 0)] {
+            let id = if id == 0 { m.sql().query_row("SELECT id FROM roof", [], |r| r.get(0)).unwrap() } else { id };
+            let mut s = m.roof(id).unwrap();
+            s.kind = slopes(45.0);
+            m.update_roof(id, &s).unwrap();
+        }
+        assert_ne!(links(&back), was, "{schema:?}: the walls moved");
+        assert_eq!(links(&back), links(&m), "{schema:?}");
+    }
+}
+
+#[test]
+fn a_choice_made_by_hand_survives_the_trip() {
+    let (mut m, walls, roof) = house(false);
+    m.detach_wall_top(walls[1]).unwrap();
+    m.attach_wall_top(walls[3], roof).unwrap();
+    let want = links(&m);
+    assert_eq!((want[1].2, want[1].3), (2, None), "released");
+    assert_eq!((want[3].2, want[3].3), (0, Some(0)), "attached by hand");
+    for schema in SCHEMAS {
+        assert_eq!(links(&read(&text(&m, schema))), want, "{schema:?}");
+    }
+}
+
+#[test]
+fn a_file_without_our_properties_keeps_fixed_tops() {
+    let (m, ..) = house(true);
+    for schema in SCHEMAS {
+        let back = read(&text(&m, schema).replace("'DDC_", "'XXX_"));
+        assert!(links(&back).iter().all(|l| l.1.is_none() && l.2 == 0 && l.3.is_none()), "{schema:?}: {:?}", links(&back));
+        assert!(links(&back).iter().any(|l| l.0.is_some()), "{schema:?}: tops come from the bodies");
+    }
+}
+
+#[test]
+fn a_body_changed_elsewhere_is_not_linked() {
+    let (m, ..) = house(false);
+    assert!(links(&m)[0].3.is_some(), "the first wall follows the roof");
+    for schema in SCHEMAS {
+        let t = text(&m, schema);
+        assert_eq!(linked(&read(&raise(&t, "IFCROOF", 1.0))), 0, "{schema:?}: the roof was moved");
+        let wall = if t.contains("=IFCWALL(") { "IFCWALL" } else { "IFCWALLSTANDARDCASE" };
+        assert_eq!(linked(&read(&raise(&t, wall, 0.3))), linked(&m) - 1, "{schema:?}: one wall was moved");
+    }
+}
+
+#[test]
+fn importing_again_neither_loses_nor_revives_a_link() {
+    for schema in SCHEMAS {
+        let (mut m, walls, _) = house(true);
+        let t = text(&m, schema);
+        let mut back = read(&t);
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        assert_eq!(links(&back), links(&m), "{schema:?}: the same file again");
+
+        // another program changed one wall and dropped what it states: its body stands alone
+        let was = links(&m);
+        m.set_wall_top_profile(walls[1], Some(&[(0.0, 2.6), (8.0, 2.8)])).unwrap();
+        import_ifc(&mut back, text(&m, schema).replace("'DDC_WallTop'", "'XXX_WallTop'").as_bytes()).unwrap();
+        let now = links(&back);
+        assert_ne!(now[1].0, was[1].0, "{schema:?}: the changed wall");
+        assert_eq!((&now[1].1, now[1].2, now[1].3), (&None, 0, None), "{schema:?}: the changed wall");
+        assert_eq!((&now[0], &now[2], &now[3]), (&was[0], &was[2], &was[3]), "{schema:?}: the others");
+
+        // released here: the unchanged file does not attach it again
+        let mut back = read(&t);
+        let id: i64 = back.sql().query_row("SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 1", [], |r| r.get(0)).unwrap();
+        back.detach_wall_top(id).unwrap();
+        let want = links(&back);
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        assert_eq!(links(&back), want, "{schema:?}: released by hand");
+    }
+}
+
+#[test]
+fn a_model_without_a_roof_exports_no_wall_links() {
+    let (mut m, _, roof) = house(false);
+    assert!(text(&m, IfcSchema::Ifc4).contains("'DDC_WallTop'"));
+    m.delete_roof(roof).unwrap();
+    assert!(!text(&m, IfcSchema::Ifc4).contains("'DDC_WallTop'"));
+}
