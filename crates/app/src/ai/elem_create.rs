@@ -637,7 +637,9 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let mut s = RampSpec::new(level, Some(top), outline("path")?);
             (s.slope, s.landing, s.max_run) = crate::tools::ramp_numbers(m);
             m.fit_ramp(&mut s)?;
-            m.add_ramp(&s)
+            let id = m.add_ramp(&s)?;
+            let _ = m.cut_ramp_well(id, ddc_model::WELL_MARGIN);
+            Ok(id)
         }
         "iso_footing" => {
             let column = o["column"].as_i64();

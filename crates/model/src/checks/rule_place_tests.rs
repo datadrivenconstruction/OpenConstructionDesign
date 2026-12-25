@@ -102,3 +102,13 @@ fn the_storey_band_of_the_top_level_is_one_storey() {
     assert_eq!(m.storey_band(l1).unwrap(), (0.0, 3.0));
     assert_eq!(m.storey_band(l3).unwrap(), (6.0, 9.0));
 }
+
+#[test]
+fn an_opening_through_one_floor_is_no_case_round_the_stair() {
+    let (mut m, [l1, l2, _]) = three();
+    m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.5), 0.0)).unwrap();
+    // drawn by hand over the upper half of the flight, as deep as the floor
+    let ring = rect(3.0, 0.8, 6.0, 2.2);
+    m.add_shaft(&ShaftSpec { level: l2, top_level: l2, base_offset: -0.2, top_offset: 0.0, ring }).unwrap();
+    assert!(run(&m, "stair_outside_shaft").is_empty());
+}

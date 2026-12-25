@@ -232,7 +232,8 @@ impl CheckRule for StairOutsideShaft {
                 .collect();
             let pts: Vec<V2> = rings.iter().flatten().copied().collect();
             for (sid, ring, s0, s1) in &shafts {
-                if !(*s0 < z1 - 1e-6 && *s1 > z0 + 1e-6) {
+                // an opening through one floor is no case round the stair: a case goes up most of it
+                if s1.min(z1) - s0.max(z0) <= 0.5 * (z1 - z0) {
                     continue;
                 }
                 let off: Vec<f64> = pts.iter().map(|p| outside_by(*p, ring)).collect();

@@ -4,19 +4,22 @@
 //! meet them: one shaft per stretch (flight, landing or winder) whose treads have less than the
 //! clear height below the slab underside. The shafts are ordinary elements (edit, move, delete as
 //! any shaft) and they take the slab area and volume off in the quantities. `stair_norm` and
-//! `fit_stair_to_norm` bring a stair to the numbers of the project's country.
+//! `fit_stair_to_norm` bring a stair to the numbers of the project's country. `follow` keeps the
+//! wells with their stairs and ramps after every operation.
 
-use rusqlite::OptionalExtension;
+use ddc_geom::ramp::{Ramp, RampFlight};
 use ddc_geom::stair::{Shape, Stair, COMFORT, COMFORT_TARGET};
 use ddc_geom::{poly, v2, V2};
 
-use crate::ops::Inv;
-use crate::{Error, Model, ShaftSpec};
+use crate::{Error, Model};
+
+pub(crate) mod follow;
+use follow::Host;
 
 /// Clear height kept over the treads when the country names none, m.
-const CLEAR: f64 = 2.0;
-/// meta key: highest shaft id a stair well was given.
-const WELL_LAST: &str = "stair_well_last_id";
+pub(crate) const CLEAR: f64 = 2.0;
+/// Side clearance the tools leave between a stair or a ramp and the edge of its well, m.
+pub const WELL_MARGIN: f64 = 0.05;
 
 /// Limits of the project's country for a stair (the strictest when several apply).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -36,15 +39,6 @@ fn ccw(mut r: Vec<V2>) -> Vec<V2> {
         r.reverse();
     }
     r
-}
-
-/// A number that changes when a shaft outline does against its stair, to know a well edited
-/// by hand: the two moved, turned or mirrored together keep it.
-fn outline_mark(db: &rusqlite::Connection, shaft: i64, stair: i64) -> Result<f64, Error> {
-    let (x0, y0): (f64, f64) = db.query_row("SELECT x, y FROM stair WHERE id=?1", [stair], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let mut q = db.prepare("SELECT x, y FROM shaft_vertex WHERE shaft=?1")?;
-    let v: Vec<(f64, f64)> = q.query_map([shaft], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
-    Ok(v.iter().map(|p| (p.0 - x0).hypot(p.1 - y0)).map(|d| d * (d + 1.0)).sum())
 }
 
 /// A convex counter-clockwise ring moved out by `m` on every side.
@@ -123,116 +117,48 @@ fn stretches(st: &Stair, under: f64, top: f64, clear: f64, margin: f64) -> Vec<V
     out
 }
 
+/// [`stretches`] of a ramp: a flight from the point where the head would meet the slab to where
+/// the ramp has come out above it.
+fn ramp_stretches(r: &Ramp, under: f64, top: f64, clear: f64, margin: f64) -> Vec<Vec<V2>> {
+    let mut out = vec![];
+    for f in &r.flights {
+        let rise = f.z1 - f.z0;
+        if rise <= 1e-9 || f.len <= 1e-9 || f.z0 >= top - 1e-6 || f.z1 <= under - clear + 1e-9 {
+            continue;
+        }
+        let at = |z: f64| (z - f.z0) / rise * f.len;
+        let a = at(under - clear).max(0.0) - margin;
+        let b = at(top + r.def.thickness).min(f.len);
+        let part = RampFlight { start: f.start + f.dir * a, dir: f.dir, len: b - a, z0: f.z0, z1: f.z1 };
+        out.push(ccw(part.ring(r.def.width + 2.0 * margin)));
+    }
+    for l in &r.landings {
+        if l.top < top - 1e-6 && under - l.top < clear - 1e-9 {
+            out.push(grow(ccw(l.ring.clone()), margin));
+        }
+    }
+    out
+}
+
 impl Model {
-    /// Opens the slabs over stair `stair` where the head would meet them (clear height from the
-    /// country's `stair.headroom_min`, else 2 m); `margin` widens the opening on the sides, a
-    /// stringer is added to it. Returns the new shafts, one undo step; a stair with nothing over
-    /// it, or whose well is open already (by hand or by an earlier call), changes nothing.
+    /// Opens the slabs and ceilings over stair `stair` where the head would meet them (clear
+    /// height from the country's `stair.headroom_min`, else 2 m); `margin` widens the opening on
+    /// the sides, a stringer is added to it. Returns the new shafts, one undo step; nothing is cut
+    /// where nothing is over the stair or it is open already. From here on the well follows the
+    /// stair and what is built over it, until a hand changes or deletes it.
     pub fn cut_stair_well(&mut self, stair: i64, margin: f64) -> Result<Vec<i64>, Error> {
-        self.cut_stair_well_but(stair, margin, &[])
+        self.cut_well(Host::stair(stair), margin, None)
     }
 
     /// [`Model::cut_stair_well`] that leaves the slabs `but` alone: whoever made them opens them.
+    /// The well follows the stair in the slabs it was cut in, no others.
     pub fn cut_stair_well_but(&mut self, stair: i64, margin: f64, but: &[i64]) -> Result<Vec<i64>, Error> {
-        if !(margin.is_finite() && margin >= 0.0) {
-            return Err(Error::Invalid("stair well: margin must be 0 or more".into()));
-        }
-        let st = self.stair_layout(stair)?;
-        let margin_in = margin;
-        let margin = margin + st.stringer.map_or(0.0, |s| s.0);
-        let clear = self.stair_norm("")?.headroom_min.unwrap_or(CLEAR);
-        let slabs: Vec<(i64, i64, f64)> = {
-            let mut q = self.db.prepare("SELECT s.id, s.level, s.offset FROM slab s ORDER BY s.id")?;
-            let v = q
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-                .collect::<Result<Vec<_>, _>>()?;
-            v
-        };
-        let mut specs: Vec<ShaftSpec> = vec![];
-        for (id, level, offset) in slabs {
-            if but.contains(&id) {
-                continue;
-            }
-            let (top, t) = crate::sketch::slab_top_t(&self.db, id)?;
-            if t <= 0.0 {
-                continue;
-            }
-            let rings = stretches(&st, top - t, top, clear, margin);
-            if rings.is_empty() {
-                continue;
-            }
-            let Some(cut) = crate::cuts::slab_cut(&self.db, id)? else { continue };
-            for ring in rings {
-                let area = poly::area(&ring).abs();
-                if area < 1e-6 {
-                    continue;
-                }
-                // slab left under the stretch after the shafts and openings it has: none, no cut
-                let left: f64 = cut
-                    .pieces
-                    .iter()
-                    .map(|(o, hs)| {
-                        let host: Vec<Vec<V2>> = std::iter::once(o.clone()).chain(hs.iter().cloned()).collect();
-                        crate::cuts::overlap(&host, &ring)
-                    })
-                    .sum();
-                if left <= 1e-6 * area.max(1.0) {
-                    continue;
-                }
-                specs.push(ShaftSpec {
-                    level,
-                    top_level: level,
-                    base_offset: offset - t,
-                    top_offset: offset,
-                    ring: ring.iter().map(|p| (p.x, p.y)).collect(),
-                });
-            }
-        }
-        if specs.is_empty() {
-            return Ok(vec![]);
-        }
-        for s in &specs {
-            crate::shafts::check_shaft(&self.db, s, None)?;
-        }
-        self.op("shaft_add", |db| {
-            // a well id is never given twice, even after its shaft was deleted (SQLite would reuse it)
-            let key = rusqlite::types::Value::Text(WELL_LAST.into());
-            let mut inv = Inv::default()
-                .sql("DELETE FROM meta WHERE key=?1", vec![key.clone()])
-                .restore_where(db, "meta", "key=?1", &[key])?;
-            let mut last: i64 = db.query_row(
-                "SELECT MAX((SELECT COALESCE(MAX(id),0) FROM shaft), COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?1),0))",
-                [WELL_LAST],
-                |r| r.get(0),
-            )?;
-            let mut ids = vec![];
-            for s in &specs {
-                last += 1;
-                let id = crate::shafts::write_shaft(db, s, Some(last))?;
-                // the link a later edit of the stair follows: prop(kind, ref=shaft, key)
-                for (k, v) in [("stair", stair as f64), ("margin", margin_in)] {
-                    db.execute(
-                        "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES ('stair_well',?1,?2,?3,'')",
-                        rusqlite::params![id, k, v],
-                    )?;
-                }
-                db.execute(
-                    "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES ('stair_well',?1,'outline',?2,'')",
-                    rusqlite::params![id, outline_mark(db, id, stair)?],
-                )?;
-                inv = inv
-                    .sql("DELETE FROM prop WHERE kind='stair_well' AND ref=?1", vec![rusqlite::types::Value::Integer(id)])
-                    .delete("shaft_vertex", "shaft", id)
-                    .delete("shaft", "id", id);
-                ids.push(id);
-            }
-            db.execute(
-                "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)",
-                rusqlite::params![WELL_LAST, last],
-            )?;
-            let first = ids[0];
-            Ok((ids, first, inv))
-        })
+        self.cut_well(Host::stair(stair), margin, Some(but))
+    }
+
+    /// [`Model::cut_stair_well`] for a ramp.
+    pub fn cut_ramp_well(&mut self, ramp: i64, margin: f64) -> Result<Vec<i64>, Error> {
+        self.cut_well(Host::ramp(ramp), margin, None)
     }
 
     /// Stair limits of the project's country. `typology` ("house", "office", ...) picks the values
@@ -309,19 +235,7 @@ impl Model {
 }
 
 impl Model {
-    /// Shafts this stair's well was cut as, with the margin each was cut with; shafts since
-    /// deleted are not listed.
-    pub(crate) fn stair_wells(&self, stair: i64) -> Result<Vec<(i64, f64)>, Error> {
-        let mut q = self.db.prepare(
-            "SELECT p.ref, m.value FROM prop p JOIN prop m ON m.kind='stair_well' AND m.ref=p.ref AND m.key='margin'              JOIN shaft s ON s.id=p.ref              WHERE p.kind='stair_well' AND p.key='stair' AND p.value=?1 ORDER BY p.ref",
-        )?;
-        let v = q
-            .query_map([stair as f64], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(v)
-    }
-
-    /// Stairs that have a well, with their rise: read before levels move.
+    /// Stairs that have a well, with their rise.
     pub(crate) fn welled_rises(&self) -> Result<Vec<(i64, f64)>, Error> {
         let mut q = self.db.prepare(
             "SELECT t.id, b.elevation + t.top_offset - a.elevation - t.base_offset FROM stair t \
@@ -331,39 +245,5 @@ impl Model {
         )?;
         let v = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
         Ok(v)
-    }
-
-    /// Whether a shaft of the well is no longer the outline it was cut with.
-    pub(crate) fn well_edited(&self, stair: i64, wells: &[(i64, f64)]) -> Result<bool, Error> {
-        for &(shaft, _) in wells {
-            let sql = "SELECT value FROM prop WHERE kind='stair_well' AND ref=?1 AND key='outline'";
-            let cut: Option<f64> = self.db.query_row(sql, [shaft], |r| r.get(0)).optional()?;
-            // no mark: cut before marks were kept, so a hand's edit cannot be told apart
-            let Some(cut) = cut else { return Ok(true) };
-            if (cut - outline_mark(&self.db, shaft, stair)?).abs() > 1e-6 {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// A stair that climbs another height has another number of risers: its well is cut anew.
-    pub(crate) fn recut_wells(&mut self, before: &[(i64, f64)]) -> Result<(), Error> {
-        for &(stair, rise) in &self.welled_rises()? {
-            if before.iter().any(|b| b.0 == stair && (b.1 - rise).abs() < 1e-9) {
-                continue;
-            }
-            let wells = self.stair_wells(stair)?;
-            if self.stair_layout(stair).is_err() || self.well_edited(stair, &wells)? {
-                continue;
-            }
-            if let Some(&(_, margin)) = wells.first() {
-                for (w, _) in &wells {
-                    self.delete_shaft(*w)?;
-                }
-                self.cut_stair_well(stair, margin)?;
-            }
-        }
-        Ok(())
     }
 }

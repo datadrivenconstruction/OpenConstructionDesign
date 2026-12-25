@@ -322,6 +322,27 @@ fn ramp_by_axis_is_one_undo_and_escape_steps_back() {
 }
 
 #[test]
+fn a_ramp_opens_the_floor_over_it_in_the_same_undo_step() {
+    let mut e = ed();
+    let l2 = e.model.add_level("Floor 2", 3.0).unwrap();
+    let layers = [ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+    let st = e.model.add_slab_type("S200", &layers).unwrap();
+    let ring = vec![(-5.0, -5.0), (60.0, -5.0), (60.0, 5.0), (-5.0, 5.0)];
+    let spec = ddc_model::SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: ring, holes: vec![] };
+    e.model.add_slab(&spec).unwrap();
+    arm(&mut e, Kind::Ramp, Lang::En);
+    opts(&mut e).to_top = true;
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 40.0, 0.0);
+    enter(&mut e);
+    assert_eq!(count(&e, "ramp"), 1);
+    assert!(count(&e, "shaft") > 0, "the head would meet the floor: it is opened");
+    e.set_mode(Mode::Select);
+    e.undo();
+    assert_eq!((count(&e, "ramp"), count(&e, "shaft")), (0, 0), "one undo step takes both");
+}
+
+#[test]
 fn ramp_slope_follows_the_project_country() {
     let mut e = ed();
     arm(&mut e, Kind::Ramp, Lang::En);

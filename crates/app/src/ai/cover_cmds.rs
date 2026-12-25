@@ -801,7 +801,11 @@ pub fn run(m: &mut Model, op: &CoverOp) -> Result<Made, ddc_model::Error> {
             (RailingHost::Stair { stair, .. }, true) => rows("railing", m.add_stair_railings(*stair, spec)?),
             _ => rows("railing", [m.add_railing(spec)?]),
         },
-        CoverOp::Ramp(spec) => rows("ramp", [m.add_ramp(spec)?]),
+        CoverOp::Ramp(spec) => {
+            let id = m.add_ramp(spec)?;
+            let _ = m.cut_ramp_well(id, ddc_model::WELL_MARGIN);
+            rows("ramp", [id])
+        }
         CoverOp::Keynote { code, text } => {
             m.set_keynote(code, text.as_deref())?;
             vec![]

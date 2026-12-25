@@ -968,6 +968,7 @@ pub(crate) fn apply(
     if copy {
         s.watermark(db, "load")?;
         crate::floor_loads::copy(db, &loaded)?;
+        crate::stair_well::follow::copied(db, &loaded)?;
     }
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
