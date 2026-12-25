@@ -63,18 +63,29 @@ impl std::fmt::Display for Case {
     }
 }
 
-fn walls(ed: &mut Editor, ring: &Ring, wall_type: i64, height: f64) -> Vec<i64> {
+/// Walls along `ring`; wall `arc` bows 0.35 m outwards, inside an overhang of 0.6 m.
+fn walls(ed: &mut Editor, ring: &Ring, wall_type: i64, height: f64, arc: Option<usize>) -> Vec<i64> {
     let level = ed.level;
     (0..ring.len())
         .map(|i| {
             let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-            ed.model.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height, wall_type, offset0: None }).unwrap()
+            let spec = WallSpec { a, b, level, base_offset: 0.0, height, wall_type, offset0: None };
+            if arc == Some(i) {
+                ed.model.add_arc_wall(&spec, 0.7 / (b.0 - a.0).hypot(b.1 - a.1)).unwrap()
+            } else {
+                ed.model.add_wall(&spec).unwrap()
+            }
         })
         .collect()
 }
 
 /// The case's model and its walls, outline by outline.
 fn build(c: &Case) -> (Editor, Vec<Vec<i64>>) {
+    build_bowed(c, None)
+}
+
+/// [`build`] with wall `arc` of every outline bowed.
+fn build_bowed(c: &Case, arc: Option<usize>) -> (Editor, Vec<Vec<i64>>) {
     let mut ed = editor();
     let layers: Vec<LayerSpec> = c.layers.iter().map(|&thickness| LayerSpec { material: "masonry".into(), thickness }).collect();
     let wall_type = ed.model.add_wall_type("trim case", &layers).unwrap();
@@ -90,7 +101,7 @@ fn build(c: &Case) -> (Editor, Vec<Vec<i64>>) {
     if c.roof_first {
         roofs(&mut ed);
     }
-    let ids: Vec<Vec<i64>> = parts.iter().map(|(ring, _)| walls(&mut ed, ring, wall_type, c.height)).collect();
+    let ids: Vec<Vec<i64>> = parts.iter().map(|(ring, _)| walls(&mut ed, ring, wall_type, c.height, arc)).collect();
     if !c.roof_first {
         roofs(&mut ed);
     }
@@ -190,6 +201,7 @@ fn drawn_walls_of_any_build_up_and_at_eave_height_stay_under_the_roof() {
     for form in FORMS {
         let c = Case { form, roof_first: false, openings: false, overhang: 0.6, layers: LAYERED, height: 9.0 };
         cases.push(Case { height: EAVE, ..c });
+        cases.push(Case { height: EAVE, roof_first: true, openings: true, ..c });
         cases.push(Case { layers: &[0.2], ..c });
         // across a 70 degree slope a 500 mm wall is wider than the roof covers
         if form != "mansard" {
@@ -236,4 +248,14 @@ fn the_neighbours_of_a_wall_moved_under_the_roof_stay_under_it() {
         cases.push((format!("{c}, then wall 1 moved with its neighbours"), ed));
     }
     check(cases);
+}
+
+#[test]
+fn drawn_arc_walls_stay_under_the_roof() {
+    let c = Case { form: "gable", roof_first: false, openings: false, overhang: 0.6, layers: LAYERED, height: 9.0 };
+    let hip = Case { form: "hip", openings: true, ..c };
+    check([
+        (format!("{c}, gable end bowed"), build_bowed(&c, Some(1)).0),
+        (format!("{hip}, long side bowed"), build_bowed(&hip, Some(0)).0),
+    ]);
 }
