@@ -238,6 +238,13 @@ pub fn capturing() -> bool {
     CAPTURING.with(std::cell::Cell::get)
 }
 
+/// Runs `f` as while a picture is painted (tests: no graphics device).
+#[doc(hidden)]
+pub fn as_captured<R>(f: impl FnOnce() -> R) -> R {
+    let _quiet = CaptureGuard::on();
+    f()
+}
+
 pub(crate) struct CaptureGuard;
 
 impl CaptureGuard {
