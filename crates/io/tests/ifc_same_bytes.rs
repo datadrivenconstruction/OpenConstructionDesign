@@ -9,6 +9,19 @@ fn hash(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
 }
 
+/// The text with every random id replaced by the number of its first use.
+fn plain(t: &str) -> String {
+    let mut seen = std::collections::HashMap::new();
+    t.split('\'')
+        .map(|s| {
+            let id = s.len() == 22 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$');
+            let n = seen.len();
+            if id { format!("id{}", seen.entry(s.to_owned()).or_insert(n)) } else { s.to_owned() }
+        })
+        .collect::<Vec<_>>()
+        .join("'")
+}
+
 /// Straight and arc walls of one and three layers, with openings, hand tops and a node of three.
 fn model(layers: usize, roof: bool) -> Model {
     let mut m = Model::open(":memory:").unwrap();
@@ -53,7 +66,9 @@ fn print_the_hash_of_every_file() {
             for schema in [IfcSchema::Ifc2x3, IfcSchema::default()] {
                 let opts = IfcOptions { schema, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
                 let (t, _) = export_ifc_with(&model(layers, roof), &opts).unwrap();
+                let t = plain(&t);
                 let (u, _) = export_ifc_with(&model(layers, roof), &opts).unwrap();
+                let u = plain(&u);
                 out += &format!("HASH roof={roof} layers={layers} {:?} {:016x} bytes={} repeat={}\n", opts.schema, hash(&t), t.len(), t == u);
             }
         }
