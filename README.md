@@ -54,7 +54,7 @@ Press **Ctrl+J** and say what you need. The answer is a draft in your model, not
 <tr><td width="118" valign="top"><b>You get</b></td><td>Desks, chairs and cabinets in the model, which you can move and edit by hand. <code>ddc check</code>: no new errors or warnings.</td></tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/editor-dark.webp"><img src="docs/images/readme/agents/editor.webp" alt="The run on one card: the request, the time, the cost, and the Level 2 plan with the 12 new desks, chairs and cabinets" width="100%"></picture></p>
+<p align="center"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/agents/editor-dark-phone.webp"><source media="(max-width: 700px)" srcset="docs/images/readme/agents/editor-phone.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/editor-dark.webp"><img src="docs/images/readme/agents/editor.webp" alt="The run on one card: the request, the time, the cost, and the Level 2 plan with the 12 new desks, chairs and cabinets" width="100%"></picture></p>
 
 Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assistant.md).
 
@@ -95,7 +95,7 @@ touched. The server listens on `127.0.0.1` only.
 <tr><td width="118" valign="top"><b>You get</b></td><td>Marks and ratings in the model, and sheet <b>A-10 Door schedule</b>. Below: the plan and an extract of the door table, Level 2 rows and six of its columns, from the editor.</td></tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-dark.webp"><img src="docs/images/readme/agents/mcp.webp" alt="The run on one card: how the agent connects, the shortened request, the tools it called, the time, the cost, the Level 2 plan with numbered rooms and marked doors and windows, and the Level 2 rows of the door schedule" width="100%"></picture></p>
+<p align="center"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-dark-phone.webp"><source media="(max-width: 700px)" srcset="docs/images/readme/agents/mcp-phone.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/mcp-dark.webp"><img src="docs/images/readme/agents/mcp.webp" alt="The run on one card: how the agent connects, the shortened request, the tools it called, the time, the cost, the Level 2 plan with numbered rooms and marked doors and windows, and the Level 2 rows of the door schedule" width="100%"></picture></p>
 
 <details>
 <summary><b>The full request</b></summary>
@@ -148,7 +148,7 @@ only, also with version 2.1.1. It took one follow-up:
 <tr><td width="118" valign="top"><b>You get</b></td><td>The canopy in the <code>.ddc</code> model, and its 179-line script to keep and change. <code>ddc check</code>: no new errors or warnings.</td></tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/script-dark.webp"><img src="docs/images/readme/agents/script.webp" alt="The run on one card: the shortened request, the follow-up, the script and commands the agent ran, the time, the cost, and the steel canopy over the entrance door with a close view of a base plate" width="100%"></picture></p>
+<p align="center"><picture><source media="(max-width: 700px)" srcset="docs/images/readme/agents/script-phone.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/script-dark.webp"><img src="docs/images/readme/agents/script.webp" alt="The run on one card: the shortened request, the follow-up, the script and commands the agent ran, the time, the cost, and the steel canopy over the entrance door with a close view of a base plate" width="100%"></picture></p>
 
 <details>
 <summary><b>The full request</b></summary>
