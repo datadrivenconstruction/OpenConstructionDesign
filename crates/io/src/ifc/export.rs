@@ -3733,6 +3733,7 @@ mod tests {
     #[test]
     fn drawn_walls_quantities_and_file_agree_under_a_gable_roof() {
         use ddc_geom::layered::{join, layer_footprints, Layer, Opening, Strip};
+        use ddc_model::{RoofKind, RoofSpec};
         const LAYERS: [f64; 3] = [0.02, 0.24, 0.12];
         let tol = ddc_geom::Tol::default();
         let total: f64 = LAYERS.iter().sum();
