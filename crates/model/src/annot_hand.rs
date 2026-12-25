@@ -188,11 +188,11 @@ fn src_set(src: Option<&str>) -> BTreeSet<String> {
 
 /// Every reference list that a hand edited dimension of `level` stands for: its own and those it
 /// was made from. `auto`: only the dimensions the auto-dimensioning made.
-pub(crate) fn dealt_with(db: &Connection, level: i64, auto: bool) -> Result<BTreeSet<String>, Error> {
+pub(crate) fn dealt_with(db: &Connection, level: i64, auto: i64) -> Result<BTreeSet<String>, Error> {
     let mut st = db.prepare(
         "SELECT refs, annot_src FROM dim WHERE level=?1 AND auto=?2 AND kind='linear' AND COALESCE(annot_hand,0)&1=1",
     )?;
-    let rows = st.query_map(params![level, auto as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
+    let rows = st.query_map(params![level, auto], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
     let mut out = BTreeSet::new();
     for row in rows {
         let (refs, src) = row?;
@@ -219,7 +219,7 @@ fn absorb_source(db: &Connection, first: i64, second: i64) -> Result<(), Error> 
 fn write_spec(db: &Connection, id: i64, s: &DimSpec) -> Result<(), Error> {
     note_source(db, id, &refs_text(&s.refs))?;
     db.execute(
-        "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,
+        "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=CASE WHEN ?10=1 THEN max(auto,1) ELSE 0 END,
          annot_hand=COALESCE(annot_hand,0)|1,annot_ex=NULL,annot_ey=NULL WHERE id=?1",
         params![
             id,
@@ -535,7 +535,7 @@ impl Model {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             write_spec(db, id, &s1)?;
             let nid = super::super::insert(db, &s2)?;
-            db.execute("UPDATE dim SET annot_hand=1, annot_src=(SELECT annot_src FROM dim WHERE id=?1) WHERE id=?2", [id, nid])?;
+            db.execute("UPDATE dim SET annot_hand=1, (annot_src,auto)=(SELECT annot_src, auto FROM dim WHERE id=?1) WHERE id=?2", [id, nid])?;
             Ok((nid, nid, Inv::default().delete("dim", "id", nid).then(inv)))
         })
     }

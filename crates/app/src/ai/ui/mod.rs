@@ -721,6 +721,8 @@ pub struct PanelUi {
     pub asks: asks::AskState,
     /// The docked panel: its context chips sit with the input.
     pub chips_at_input: bool,
+    /// The chat mode draws the chips above its dialog: the input draws none.
+    pub chips_above: bool,
     pub audit_open: bool,
     pub audit: Vec<(i64, i64, AuditEntry)>,
     pub audit_ui: audit_ui::AuditUi,

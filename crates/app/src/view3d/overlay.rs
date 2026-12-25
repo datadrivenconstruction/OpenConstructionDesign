@@ -293,8 +293,9 @@ pub fn show(
     if !v.nav.hint_used && empty.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
-        v.nav.hint_used = acted;
-        if !acted && v.nav.walk.is_none() && crate::nav_scheme::seen() {
+        let seen = hint_seen(&ctx);
+        v.nav.hint_used = acted || seen >= HINT_S;
+        if !v.nav.hint_used && v.nav.walk.is_none() && crate::nav_scheme::seen() {
             let text = v.nav.t(crate::nav_scheme::hint_key()).to_owned();
             let keys = (crate::nav_scheme::current() != crate::nav_scheme::Scheme::Classic)
                 .then(|| v.nav.t("v3d.hint.nav_keys").to_owned());
@@ -324,7 +325,7 @@ pub fn show(
                 });
                 // the cards of the bottom corners (recent commands, messages) stand above the strip
                 crate::foot::note_rect(&ctx, r);
-                v.nav.hint_used = hint_over(&ctx);
+                hint_drawn(&ctx, seen);
                 ctx.data_mut(|d| {
                     d.insert_temp(size_id, r.size());
                     d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
@@ -342,9 +343,8 @@ pub fn show(
                         ui.add(egui::Label::new(lines).extend().halign(align));
                     });
                 });
-                // the cards of the bottom corners (recent commands, messages) stand above the strip
                 crate::foot::note_rect(&ctx, r);
-                v.nav.hint_used = hint_over(&ctx);
+                hint_drawn(&ctx, seen);
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
                 v.nav.hint_waits = true;
@@ -378,23 +378,26 @@ pub fn show(
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
 }
 
-/// How long the navigation hint is on screen when nothing is done in the view, s.
+/// How long the navigation hint is on screen when nothing is done in the view, s. It asks for no
+/// frame of its own, so an idle window stays asleep: the hint goes at the first frame after that.
 const HINT_S: f64 = 20.0;
 
-/// Call in each pass that draws the hint: true once it has been on screen for [`HINT_S`]. Time
-/// in which it was suppressed or had no room does not count.
-fn hint_over(ctx: &egui::Context) -> bool {
+fn hint_key() -> egui::Id {
+    egui::Id::new("ddc.v3d.hint.shown")
+}
+
+/// Seconds the hint has been on screen. Time in which it was suppressed or had no room does not
+/// count.
+fn hint_seen(ctx: &egui::Context) -> f64 {
     let (now, pass) = (ctx.input(|i| i.time), ctx.cumulative_pass_nr());
-    let id = egui::Id::new("ddc.v3d.hint.shown");
-    let (mut shown, at, last) = ctx.data(|d| d.get_temp::<(f64, f64, u64)>(id)).unwrap_or((0.0, now, pass));
-    if last + 1 == pass {
-        shown += now - at;
-    }
-    ctx.data_mut(|d| d.insert_temp(id, (shown, now, pass)));
-    if shown < HINT_S {
-        ctx.request_repaint_after(std::time::Duration::from_secs_f64(HINT_S - shown));
-    }
-    shown >= HINT_S
+    ctx.data(|d| d.get_temp::<(f64, f64, u64)>(hint_key()))
+        .map_or(0.0, |(shown, at, last)| if last + 1 == pass { shown + now - at } else { shown })
+}
+
+/// Call in each pass that draws the hint, with what [`hint_seen`] said in it.
+fn hint_drawn(ctx: &egui::Context, seen: f64) {
+    let at = (seen, ctx.input(|i| i.time), ctx.cumulative_pass_nr());
+    ctx.data_mut(|d| d.insert_temp(hint_key(), at));
 }
 
 /// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas
@@ -452,7 +455,7 @@ pub(crate) fn hint_spot(
 /// Least width worth wrapping the hint into.
 const HINT_WRAP_MIN: f32 = 200.0;
 
-/// The hint wrapped into the bottom corner right of the selection, clear of its toolbar and card, for when no one-line plate
+/// The hint wrapped into the bottom corner right of the selection, for when no one-line plate
 /// fits: the lines to draw and the plate they take. The line about other buttons is left out.
 #[allow(clippy::too_many_arguments)]
 fn hint_wrapped(
@@ -483,7 +486,7 @@ fn hint_wrapped(
         && !plate.intersects(bar)
         && !plate.intersects(super::cube::zone(view))
         && !plate.intersects(sel)
-        && !cards.iter().any(|c| plate.intersects(c.expand(space::XS * 0.5)));
+        && !cards.iter().any(|c| plate.intersects(*c));
     free.then_some((text, plate))
 }
 

@@ -1549,13 +1549,13 @@ fn schedule_rows<'a>(
         }
         None => None,
     };
+    let of_cat = |r: &Row| r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
     let f = filter.as_ref().map(|q| query::Filter::new(&q.expr, &env));
     let scope = super::sched_tool::scope_arg(&c.ed, a)?;
     // the matches of every level are counted on the way past
     let every = std::cell::Cell::new(0);
     let wanted = |r: &Row| {
-        let same = r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
-        if !(same && f.as_ref().is_none_or(|f| f.test(r))) {
+        if !(of_cat(r) && f.as_ref().is_none_or(|f| f.test(r))) {
             return false;
         }
         every.set(every.get() + 1);
@@ -1565,7 +1565,39 @@ fn schedule_rows<'a>(
         }
     };
     let hits = matching(all, cx, wanted)?;
+    // only an empty answer is doubted: `key!=x` and `a or b` match elements that lack a key
+    if let Some(q) = filter.as_ref().filter(|_| every.get() == 0) {
+        keys_of_category(all, of_cat, w, &q.expr)?;
+    }
     Ok((hits, every.get()))
+}
+
+/// A key that no element of the asked category holds would answer 0 as if nothing matched.
+fn keys_of_category(all: &[Row], of_cat: impl Fn(&Row) -> bool, word: &str, e: &query::Expr) -> Result<(), String> {
+    let mine: Vec<&Row> = all.iter().filter(|r| of_cat(r)).collect();
+    let Some(first) = mine.first() else { return Ok(()) };
+    let walls = matches!(first.cat, "wall" | "door" | "window" | "opening");
+    let mut asked = vec![];
+    query::compared_keys(e, &mut asked);
+    let missing: Vec<String> = asked
+        .into_iter()
+        .filter(|k| {
+            let k = k.as_str();
+            // an unmarked element, and the computed places of walls and openings, may rightly be absent
+            let optional = matches!(k, "category" | "level" | "mark" | rows::ROOM)
+                || (walls && matches!(k, rows::IS_EXTERNAL | rows::INTERIOR | rows::FACADE | rows::ORIENTATION));
+            !optional && !mine.iter().any(|r| query::carries(r, k))
+        })
+        .map(|k| fmt::text(&k))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "unknown filter column: no element of category {} has a value for {}, so the filter would match nothing",
+        fmt::text(word),
+        missing.join(", ")
+    ))
 }
 
 /// An empty room schedule while closed wall regions hold no room: the regions per level and
@@ -1694,6 +1726,11 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         let (en, ru) = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building);
         let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
         preset.scope = opts.scope.clone();
+        // recipe columns exist only where a listed component has a recipe, and `lay` skips an unknown one
+        if which == crate::schedule::Cat::Components && opts.scope != crate::schedule::Scope::Building {
+            let (en, ru) = crate::schedule::build_pair(&c.ed, which, &opts.scope);
+            super::sched_tool::preset_of(&en, &ru, a)?;
+        }
         let ord = preset.lay(&en, c.ed.tool.units).ord;
         in_model = ord.len();
         total = match &opts.scope {

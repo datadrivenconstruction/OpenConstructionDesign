@@ -768,7 +768,7 @@ impl Model {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             note_source(db, id, &refs_text(&s.refs))?;
             let n = db.execute(
-                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1",
+                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=CASE WHEN ?10=1 THEN max(auto,1) ELSE 0 END,annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1",
                 params![id, s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
             )?;
             if n == 0 {
@@ -827,7 +827,7 @@ impl Model {
             specs = grid_specs(level, &self.plan_grid_axes(level)?.into_iter().map(|g| g.0).collect::<Vec<_>>());
         }
         // a dimension the user edited stays as it is and is not made again
-        let kept = dealt_with(&self.db, level, true)?;
+        let kept = dealt_with(&self.db, level, 1)?;
         specs.retain(|s| s.kind != DimKind::Linear || !kept.contains(&refs_text(&s.refs)));
         self.op("dim_auto", |db| {
             let old: Vec<i64> = {

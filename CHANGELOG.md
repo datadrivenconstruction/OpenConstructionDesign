@@ -238,6 +238,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Building services, cable sizes, structure and sprinklers from the program or the assistant are preliminary and need a qualified engineer.
 
 ## 2.1.0 (2026-12-23)
+||||||| parent of a3a190111 (Bring the 2.1.1 work in line with main)
+## 2.1.0 (2026-12-22)
+## 2.1.0 (2026-12-22)
+## 2.1.0 (2026-12-23)
 
 ### Site and surroundings
 - The Site window offers 619 coordinate systems, found by name, code or zone, with the national shift and height grids of many countries. A grid is downloaded once when it is needed, and its source is credited in the window and in exports.

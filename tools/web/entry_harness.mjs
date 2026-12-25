@@ -143,6 +143,7 @@ async function run(mount, name, width, script, times = {}) {
   for (const k of ["__DDC_SNAP_MAX"]) globalThis[k] = times[k];
   const posted = [];
   const el = element();
+  globalThis.__ddc.el = el;
   const host = { post: (m) => posted.push(m) };
   const h = await mount(el, host);
   const ed = globalThis.__ddc.ed;
@@ -170,9 +171,12 @@ const open = (mode, draft, rows = false, locale = "de") => ({
   mode, locale, theme: "light", permissions: { can_edit: mode === "edit", can_accept: false }, ai: { available: true },
 });
 
+/** Answers the reads and returns when the opening is over: an edit made under its card is not an edit. */
 async function answerFiles(h, posted, from) {
   const done = new Set();
-  for (let i = 0; i < 8; i++) {
+  const opening = () => globalThis.__ddc.el.children.some((c) => c.attrs.role === "status" && !c.removed);
+  const end = performance.now() + 8000;
+  for (let i = 0; i < 8 || (opening() && performance.now() < end); i++) {
     await sleep(5);
     for (const m of posted.slice(from).filter((m) => m.type === "read_file" && !done.has(m))) {
       done.add(m);
@@ -514,7 +518,8 @@ for (const [name, noWorker] of [["worker_cancel", false], ["inline_cancel", true
     await until(() => !card(el)); // the open ends some frames after its last read
     ed.pkgSize = 32 * MIB;
     ed.rev = 2; ed.change(2);
-    const started = await until(() => Number(cardOf(el)?.value) > 0 && Number(cardOf(el)?.value) < 90, 20000);
+    const checking = (c) => !!c?.label.startsWith("Paket wird geprüft") && Number(c.value) > 0 && Number(c.value) < 90;
+    const started = await until(() => checking(cardOf(el)), 20000);
     const during = cardOf(el);
     card(el)?.children[2].click();
     await sleep(400);

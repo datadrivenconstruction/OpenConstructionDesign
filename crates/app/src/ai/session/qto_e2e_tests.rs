@@ -450,7 +450,7 @@ fn a_slab_schedule_covers_the_building_unless_levels_are_named() {
     // named levels say how many there are elsewhere; under a filter the number is of its matches
     for (id, args, name) in [
         ("qto_scope_x1", json!({"cat": "slab", "levels": ["L1"]}), "in_model"),
-        ("qto_scope_x2", json!({"cat": "slab", "levels": ["L1"], "filter": "area>10"}), "matching_in_model"),
+        ("qto_scope_x2", json!({"cat": "slab", "levels": ["L1"], "filter": "thickness>0"}), "matching_in_model"),
         ("qto_scope_x3", json!({"cat": "slab", "levels": ["L1"], "sort": {"col": "area"}}), "in_model"),
         ("qto_scope_x4", json!({"cat": "slab", "levels": ["L1"], "filters": {"area": ">10"}}), "matching_in_model"),
     ] {
@@ -463,6 +463,22 @@ fn a_slab_schedule_covers_the_building_unless_levels_are_named() {
     let (v, sent) = call(&ed, "qto_scope_xlsx", "export_schedule", json!({"cat": "slab"}));
     assert_eq!(v["total"].as_i64(), Some(2), "{v}");
     assert!(sent.iter().any(|m| matches!(m, FromWorker::ExportOffer { opts, .. } if opts.scope == crate::schedule::Scope::Building)));
+}
+
+#[test]
+fn a_slab_filter_reads_the_area_and_names_a_column_slabs_lack() {
+    let ed = slabs();
+    let (v, _) = call(&ed, "qto_slab_area", "schedule", json!({"cat": "slab", "filter": "area>40"}));
+    assert_eq!(v["total"].as_i64(), Some(1), "{v}");
+    let (v, _) = call(&ed, "qto_slab_vol", "schedule", json!({"cat": "slab", "filter": "volume>1"}));
+    assert_eq!(v["total"].as_i64(), Some(2), "{v}");
+    // a column slabs lack refuses only an answer that would be empty
+    for (id, filter, total) in [("qto_slab_ne", "sill!=1", 2), ("qto_slab_or", "area>40 or sill>0", 1)] {
+        let (v, _) = call(&ed, id, "schedule", json!({"cat": "slab", "filter": filter}));
+        assert_eq!(v["total"].as_i64(), Some(total), "{filter}: {v}");
+    }
+    let o = PureRun::of_editor(&ed, "qto_slab_sill").call("schedule", &json!({"cat": "slab", "filter": "sill>0"}));
+    assert!(o.is_error && o.text.contains("unknown filter column") && o.text.contains("sill"), "{}", o.text);
 }
 
 /// Runs one write tool as the chat makes it and applies it to `ed`.

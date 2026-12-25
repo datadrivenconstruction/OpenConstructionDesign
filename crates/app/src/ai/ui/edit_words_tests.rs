@@ -168,7 +168,8 @@ fn typed_change(level: AskLevel) {
         assert!(planned(), "no plan item: busy and items {state:?}, height {before} -> {now}, {asked} requests, {log}");
         let chip = Catalog::new(Lang::En).t("ai.sel_edit.only").replace("{only}", "");
         let p = sh.settle();
-        assert!(p.text.iter().any(|t| t.contains(chip.trim())), "the limit is shown");
+        let shown = p.text.iter().filter(|t| t.contains(chip.trim())).count();
+        assert_eq!(shown, 1, "the limit is shown once: {:?}", p.text);
         with_session(|s| {
             let u = s.as_mut().unwrap();
             u.review(Some(u.plan_rev()));

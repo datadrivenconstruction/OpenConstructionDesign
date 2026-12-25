@@ -571,8 +571,9 @@ mod tests {
                         egui::CentralPanel::default().show(ctx, |ui| {
                             let b = Button::secondary(label).small().menu();
                             want = b.width(ui, &th);
-                            ui.set_max_width(want - short);
-                            got = b.show(ui, &th).rect;
+                            // a child: the panel itself cannot get narrower than it is
+                            let room = Vec2::new(want - short, 40.0);
+                            got = ui.allocate_ui(room, |ui| b.show(ui, &th).rect).inner;
                         });
                     })
                 };
