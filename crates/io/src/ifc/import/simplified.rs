@@ -25,14 +25,14 @@ pub(super) fn note(rd: &mut Rd, pl: &mut Plan, walls: &HashMap<u32, (Vec<usize>,
     let (mut lines, mut more) = (vec![], 0);
     for id in ids {
         let Some(e) = f.get(id) else { continue };
-        if plain(rd, e) {
-            continue;
-        }
         let parts: Vec<(&PWall, &[&POpening])> = walls[&id]
             .0
             .iter()
             .map(|w| (&pl.walls[*w], holes.get(w).map_or(&[][..], |v| v.as_slice())))
             .collect();
+        if plain(rd, e, &parts) {
+            continue;
+        }
         let found = match parts.as_slice() {
             [(w, holes)] if w.bulge == 0.0 => straight(rd, pl, e, w, holes),
             _ => whole(rd, pl, e, &parts),
@@ -51,13 +51,19 @@ pub(super) fn note(rd: &mut Rd, pl: &mut Plan, walls: &HashMap<u32, (Vec<usize>,
     pl.report.warnings.extend(lines);
 }
 
-/// One upright extrusion of a wall footprint: nothing to lose.
-fn plain(rd: &mut Rd, e: &Entity) -> bool {
+/// One upright extrusion of a wall footprint as long as the axis: nothing to lose.
+fn plain(rd: &mut Rd, e: &Entity, parts: &[(&PWall, &[&POpening])]) -> bool {
+    let [(w, _)] = parts else { return false };
     let one = match rd.body_items(e).as_deref() {
         Ok(&[id]) => rd.f.type_of(id) == Some("IFCEXTRUDEDAREASOLID"),
         _ => false,
     };
-    one && extruded_axis(rd, e).is_ok()
+    if !one || w.bulge != 0.0 {
+        return false;
+    }
+    let (Ok((p, q, wide)), Ok(fr)) = (extruded_axis(rd, e), rd.product_frame(e)) else { return false };
+    let (u0, u1) = along(w.a, w.b, &[fr.apply(p), fr.apply(q)]);
+    u0.abs() <= wide && (u1 - axis_len(w)).abs() <= wide
 }
 
 fn straight(rd: &mut Rd, pl: &Plan, e: &Entity, w: &PWall, holes: &[&POpening]) -> Result<Option<String>, Why> {
@@ -68,17 +74,13 @@ fn straight(rd: &mut Rd, pl: &Plan, e: &Entity, w: &PWall, holes: &[&POpening]) 
     if let Some(v) = unread(&notes, holes.is_empty()) {
         return Ok(v);
     }
-    let spans: Vec<Span> = meshes.iter().filter_map(|m| side_span(m, a, d)).collect();
+    let spans = layer_spans(&meshes, a, d);
     if spans.is_empty() {
         return Ok(None);
     }
     let fold = |f: fn(f64, f64) -> f64, v: fn(&Span) -> f64| spans.iter().map(v).reduce(f).unwrap_or(0.0);
-    // between the joints of every layer; a body in pieces along the wall has no such stretch
-    let mut u = (fold(f64::max, |s| s.both.0), fold(f64::min, |s| s.both.1));
-    if u.1 - u.0 < l / 2.0 {
-        u = (fold(f64::min, |s| s.both.0), fold(f64::max, |s| s.both.1));
-    }
-    let u = (u.0.max(0.0), u.1.min(l));
+    // between the joints of every layer
+    let u = (fold(f64::max, |s| s.both.0).max(0.0), fold(f64::min, |s| s.both.1).min(l));
     let wide = width(w, &meshes);
     if u.1 - u.0 > 0.05 && wide > 1e-6 {
         let mut body = 0.0;
@@ -200,17 +202,46 @@ fn unread(notes: &[Why], no_openings: bool) -> Option<Option<String>> {
     (!notes.is_empty()).then(|| lost.then(|| "a cut of its body could not be read".into()))
 }
 
-/// Stretch of a body along the axis: `any` of its two sides, and `both` of them, which leaves
+/// Stretch of a layer along the axis: `any` of its two sides, and `both` of them, which leaves
 /// out the mitres.
 struct Span {
     any: (f64, f64),
     both: (f64, f64),
 }
 
-fn side_span(m: &Tri, a: V3, d: V3) -> Option<Span> {
+const NONE: (f64, f64) = (f64::INFINITY, f64::NEG_INFINITY);
+
+fn wider(r: (f64, f64), u: f64) -> (f64, f64) {
+    (r.0.min(u), r.1.max(u))
+}
+
+/// Spans of the layers: pieces of one layer, cut apart by a wall that runs into it, lie at the
+/// same place across the wall and count as one.
+fn layer_spans(meshes: &[Tri], a: V3, d: V3) -> Vec<Span> {
     let across = [-d[1], d[0], 0.0];
-    let none = (f64::INFINITY, f64::NEG_INFINITY);
-    let mut side = [none, none];
+    let mut found: Vec<((f64, f64), [(f64, f64); 2])> = vec![];
+    for m in meshes {
+        let at = m.p.iter().fold(NONE, |r, p| wider(r, dot(sub(*p, a), across)));
+        let side = sides(m, a, d, across);
+        match found.iter_mut().find(|(o, _)| (o.0 - at.0).abs() < 1e-3 && (o.1 - at.1).abs() < 1e-3) {
+            Some((_, s)) => {
+                for (k, r) in s.iter_mut().zip(side) {
+                    *k = (k.0.min(r.0), k.1.max(r.1));
+                }
+            }
+            None => found.push((at, side)),
+        }
+    }
+    found
+        .into_iter()
+        .map(|(_, [x, y])| Span { any: (x.0.min(y.0), x.1.max(y.1)), both: (x.0.max(y.0), x.1.min(y.1)) })
+        .filter(|s| s.both.0.is_finite() && s.both.1.is_finite())
+        .collect()
+}
+
+/// Stretch of the right and of the left side of a mesh along the axis.
+fn sides(m: &Tri, a: V3, d: V3, across: V3) -> [(f64, f64); 2] {
+    let mut side = [NONE, NONE];
     for t in &m.t {
         let [p, q, r] = t.map(|i| sub(m.p[i as usize], a));
         let n = cross(sub(q, p), sub(r, p));
@@ -220,13 +251,10 @@ fn side_span(m: &Tri, a: V3, d: V3) -> Option<Span> {
         }
         let k = &mut side[(s > 0.0) as usize];
         for u in [dot(p, d), dot(q, d), dot(r, d)] {
-            *k = (k.0.min(u), k.1.max(u));
+            *k = wider(*k, u);
         }
     }
-    let [x, y] = side;
-    let any = (x.0.min(y.0), x.1.max(y.1));
-    let both = (x.0.max(y.0), x.1.min(y.1));
-    (both.0.is_finite() && both.1.is_finite()).then_some(Span { any, both })
+    side
 }
 
 /// Width of the body across the axis.
