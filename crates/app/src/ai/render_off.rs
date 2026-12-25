@@ -944,8 +944,18 @@ mod tests {
         let _b = Shots::open(&Editor::new_in_memory().unwrap(), Units::default()).unwrap();
         let after = shoot(&mut a);
         assert_eq!(before.len(), after.len());
-        let off = before.iter().zip(&after).map(|(x, y)| u64::from(x.abs_diff(*y))).sum::<u64>() as f64 / before.len() as f64;
+        let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).map(|(x, y)| u64::from(x.abs_diff(*y))).sum::<u64>() as f64 / a.len() as f64;
+        let off = apart(&before, &after);
         assert!(off < 0.5, "the second picture lost the model: {off}");
+        // two pictures without the model are alike too
+        {
+            let _one = one_picture();
+            crate::shell::install_renderer(&a.rs, &ddc_render::Scene::new(vec![]));
+        }
+        let gone = shoot(&mut a);
+        assert_eq!(before.len(), gone.len());
+        let seen = apart(&before, &gone);
+        assert!(seen > 0.5, "the first picture had no model: {seen}");
     }
 
     #[test]
