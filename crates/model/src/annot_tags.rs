@@ -1029,16 +1029,20 @@ impl Model {
             v
         };
         let own: BTreeSet<i64> = made.iter().map(|d| d.0).collect();
-        let held: BTreeSet<i64> = self
-            .dims(level)?
-            .iter()
-            .filter(|d| !own.contains(&d.id))
-            .flat_map(|d| d.spec.refs.iter())
-            .filter_map(|r| match r {
-                DimRef::OpeningEdge { opening, .. } => Some(*opening),
-                _ => None,
-            })
-            .collect();
+        // from the rows, not `dims`: under `hold_derived` a new dimension has no figure yet
+        let held: BTreeSet<i64> = {
+            let mut st = self.db.prepare(&format!("SELECT {} FROM dim WHERE level=?1 ORDER BY id", super::COLS))?;
+            let rows = st.query_map([level], super::read_spec)?.collect::<Result<Vec<_>, _>>()?;
+            rows.into_iter()
+                .filter(|(id, _)| !own.contains(id))
+                .filter_map(|(_, s)| s)
+                .flat_map(|s| s.refs)
+                .filter_map(|r| match r {
+                    DimRef::OpeningEdge { opening, .. } => Some(opening),
+                    _ => None,
+                })
+                .collect()
+        };
         let loose: Vec<(i64, i64)> = {
             let mut st = self.db.prepare(
                 "SELECT o.id, o.wall FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 ORDER BY o.wall, o.id",
