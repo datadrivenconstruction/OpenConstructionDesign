@@ -41,6 +41,27 @@ impl WallLine {
     }
 }
 
+/// The bodies of the walls with their corners: two walls that end in one point fill it out to the
+/// outer faces of each other.
+fn bodies(walls: &[WallLine]) -> Vec<Body> {
+    let past = |i: usize, p: V2, d: V2| {
+        let ends = |o: &WallLine| (o.a - p).len() < 1e-3 || (o.b - p).len() < 1e-3;
+        let met = walls.iter().enumerate().filter(|(k, o)| *k != i && ends(o) && o.base < walls[i].reach && o.reach > walls[i].base);
+        met.map(|(_, o)| {
+            let u = (o.b - o.a) * (1.0 / (o.b - o.a).len().max(1e-9));
+            let across = v2(-u.y, u.x).dot(d);
+            // walls nearly in line have no corner to fill
+            if across.abs() < 0.3 { 0.0 } else { (o.right / across).max((o.right + o.t) / across) }
+        })
+        .fold(0.0, f64::max)
+    };
+    let whole = |(i, w): (usize, &WallLine)| {
+        let d = (w.b - w.a) * (1.0 / (w.b - w.a).len().max(1e-9));
+        Body { a: w.a - d * past(i, w.a, -d), b: w.b + d * past(i, w.b, d), ..w.body() }
+    };
+    walls.iter().enumerate().map(whole).collect()
+}
+
 /// Doors and windows of a wall: id of the wall, along, width, sill, height.
 type Openings = HashMap<i64, Vec<[f64; 4]>>;
 
@@ -208,7 +229,7 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], hol
     // only what is near this roof can be in the way of its pipes
     let (lo, hi) = lines.iter().flat_map(|l| [h(l.0), h(l.1)]).fold((c, c), |(s, t), p| (v2(s.x.min(p.x), s.y.min(p.y)), v2(t.x.max(p.x), t.y.max(p.y))));
     let near = |a: V2, b: V2| a.x.min(b.x) < hi.x + 2.0 && a.x.max(b.x) > lo.x - 2.0 && a.y.min(b.y) < hi.y + 2.0 && a.y.max(b.y) > lo.y - 2.0;
-    let bodies: Vec<Body> = walls.iter().filter(|w| near(w.a, w.b)).map(WallLine::body).collect();
+    let bodies = bodies(&walls.iter().filter(|w| near(w.a, w.b)).copied().collect::<Vec<_>>());
     let mut shut: Vec<Hole> = holes.iter().filter(|o| near(o.a, o.b)).copied().collect();
     shut.extend(walls.iter().filter(|w| near(w.a, w.b)).filter_map(pane));
     let site = Site { bodies: &bodies, holes: &shut, low };
@@ -499,11 +520,13 @@ mod tests {
                 let left = v2(-dir.y, dir.x);
                 let at: Vec<(f64, f64)> = f.iter().map(|q| ((*q - a).dot(dir), (*q - a).dot(left))).collect();
                 let (lo, hi) = at.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |s, q| (s.0.min(q.0), s.1.max(q.0)));
-                let inside = |q: &(f64, f64)| q.0 > 0.0 && q.0 < l && q.1 > faces.0 + 1e-6 && q.1 < faces.1 - 1e-6;
+                // the wall with its outer corners
+                let past = -faces.0;
+                let inside = |q: &(f64, f64)| q.0 > -past + 1e-6 && q.0 < l + past - 1e-6 && q.1 > faces.0 + 1e-6 && q.1 < faces.1 - 1e-6;
                 assert!(!at.iter().any(inside), "{name}: a pipe in wall {i}: {f:?}");
                 // the outside is to the right of a ring that runs anticlockwise
                 let off = at.iter().map(|q| faces.0 - q.1).fold(f64::INFINITY, f64::min);
-                if hi > 0.0 && lo < l && off > -1e-6 && off < 0.3 {
+                if hi > -past && lo < l + past && off > -1e-6 && off < 0.3 {
                     near = near.min(off);
                     for (_, [along, width, ..]) in doors.iter().filter(|o| o.0 == i) {
                         assert!(hi < *along || lo > along + width, "{name}: a pipe {lo:.2}..{hi:.2} across the opening at {along} of wall {i}");
@@ -554,7 +577,9 @@ mod tests {
         let at = |doors: &[(usize, [f64; 4])]| mid(&drained(&BOX, &shed, None, doors, Lod::Medium));
         assert!((at(&[]) - 5.0).abs() < 0.02);
         assert!((at(&[(0, [6.0, 1.0, 0.0, 2.1])]) - 5.0).abs() < 0.02, "a door beside it moves nothing");
-        assert!((at(&[(0, [4.6, 1.0, 0.0, 2.1])]) - 0.15).abs() < 0.02 || (at(&[(0, [4.6, 1.0, 0.0, 2.1])]) - 9.85).abs() < 0.02);
+        // 0.15 m from the outer corner of the house
+        let moved = (at(&[(0, [4.6, 1.0, 0.0, 2.1])]) - 5.0).abs();
+        assert!((moved - (5.0 + THICK / 2.0 - 0.15)).abs() < 0.02, "{moved} m from the middle");
     }
 
     #[test]

@@ -731,6 +731,8 @@ fn gable_elevation_draws_only_visible_lines() {
         .prims
         .iter()
         .filter_map(|p| match p {
+            // gutters and downpipes stand in front of the wall
+            ViewPrim::Edge { table: "roof", class: LineClass::Beyond, .. } => None,
             ViewPrim::Edge {
                 table,
                 element,
