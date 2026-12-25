@@ -692,3 +692,176 @@ fn an_unrelated_file_with_no_key_in_common_is_still_refused() {
     let r = prepare_merge(&mine.merge_lineage().unwrap(), &d.file("theirs.ddc"), &d.file("work"));
     assert!(matches!(r, Err(MergeError::NoCommonBase)), "{r:?}");
 }
+
+/// [`start`] with a floor 30 x 12 on a second level in the shared history: (mine, theirs, L1, L2, slab).
+fn floored(d: &Dir, stair: bool) -> (Model, Model, i64, i64, i64) {
+    let mut ids = (0, 0);
+    let (mine, theirs, c) = start_with(d, |m, c| {
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let st = m.add_slab_type("S", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 60.0), (30.0, 60.0), (30.0, 72.0), (0.0, 72.0)];
+        let slab = m.add_slab(&crate::SlabSpec { level: l2, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        if stair {
+            stair_at(m, c.level, l2, (2.0, 62.0));
+        }
+        ids = (l2, slab);
+    });
+    (mine, theirs, c.level, ids.0, ids.1)
+}
+
+fn stair_at(m: &mut Model, l1: i64, l2: i64, at: (f64, f64)) -> i64 {
+    let s = m.add_stair(&crate::StairSpec::straight(l1, l2, at, 0.0)).unwrap();
+    assert_eq!(m.cut_stair_well(s, 0.05).unwrap().len(), 1);
+    s
+}
+
+fn stairs(m: &Model) -> Vec<(i64, f64)> {
+    let mut st = m.db.prepare("SELECT id, x FROM stair ORDER BY x").unwrap();
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+    v
+}
+
+/// Where the shafts begin and end along x, from the left.
+fn wells(m: &Model) -> Vec<(f64, f64)> {
+    let mut v: Vec<(f64, f64)> = m
+        .shaft_ids()
+        .unwrap()
+        .iter()
+        .map(|s| m.shaft_ring(*s).unwrap().iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0))))
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v
+}
+
+fn open_area(m: &Model, slab: i64) -> f64 {
+    360.0 - m.slab_quantities(slab).unwrap()[0].area
+}
+
+/// Everything stored about wells.
+fn well_rows(m: &Model) -> Vec<String> {
+    let mut st = m
+        .db
+        .prepare("SELECT kind||' '||ref||' '||key||' '||value FROM prop WHERE kind IN ('well_stair','well_ramp','stair_well') ORDER BY 1")
+        .unwrap();
+    let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    v
+}
+
+fn merge_all(mine: &mut Model, d: &Dir, picks: &[(String, i64, Pick)]) -> MergeReport {
+    let p = prepare(mine, d);
+    let plan = mine.merge_preview(&p).unwrap();
+    let rep = mine.merge_apply(&p, &plan, picks).unwrap();
+    mine.assert_integrity();
+    rep
+}
+
+fn step(m: &mut Model, stair: i64, by: (f64, f64)) {
+    m.move_elements(&[crate::Target::Stair(stair)], by).unwrap();
+}
+
+fn same(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| (p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6)
+}
+
+#[test]
+fn an_opening_follows_its_own_stair_after_a_merge_and_never_a_foreign_one() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, l1, l2, slab) = floored(&d, false);
+    // the same id on both sides, two different stairs
+    let a = stair_at(&mut mine, l1, l2, (2.0, 62.0));
+    let b = stair_at(&mut theirs, l1, l2, (15.0, 62.0));
+    assert_eq!(a, b);
+    drop(theirs);
+    let (rows, one) = (well_rows(&mine), open_area(&mine, slab));
+    merge_all(&mut mine, &d, &[]);
+    let s = stairs(&mine);
+    assert_eq!((s.len(), s[0].0), (2, a));
+    let w = wells(&mine);
+    assert_eq!(w.len(), 2);
+    assert!((open_area(&mine, slab) - 2.0 * one).abs() < 1e-6);
+    step(&mut mine, s[1].0, (3.0, 1.0));
+    assert!(same(&wells(&mine), &[w[0], (w[1].0 + 3.0, w[1].1 + 3.0)]), "{:?}", wells(&mine));
+    step(&mut mine, s[0].0, (1.0, 1.0));
+    assert!(same(&wells(&mine), &[(w[0].0 + 1.0, w[0].1 + 1.0), (w[1].0 + 3.0, w[1].1 + 3.0)]));
+    assert!((open_area(&mine, slab) - 2.0 * one).abs() < 1e-6);
+    // the colleague's stair takes its well along when it goes
+    mine.delete_stair(s[1].0).unwrap();
+    assert_eq!(wells(&mine).len(), 1);
+    for _ in 0..4 {
+        mine.undo().unwrap();
+    }
+    assert_eq!(well_rows(&mine), rows);
+    assert!(same(&wells(&mine), &w[..1]));
+    assert!((open_area(&mine, slab) - one).abs() < 1e-6);
+}
+
+#[test]
+fn a_stair_a_colleague_moved_still_has_a_well_that_follows() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _, _, slab) = floored(&d, true);
+    let (s, w, one) = (stairs(&mine)[0].0, wells(&mine)[0], open_area(&mine, slab));
+    step(&mut theirs, s, (4.0, 1.0));
+    drop(theirs);
+    merge_all(&mut mine, &d, &[]);
+    assert!(same(&wells(&mine), &[(w.0 + 4.0, w.1 + 4.0)]), "{:?}", wells(&mine));
+    step(&mut mine, s, (2.0, 1.0));
+    assert!(same(&wells(&mine), &[(w.0 + 6.0, w.1 + 6.0)]), "{:?}", wells(&mine));
+    assert!((open_area(&mine, slab) - one).abs() < 1e-6);
+}
+
+#[test]
+fn a_stair_moved_on_both_sides_has_one_well_where_it_ends_up() {
+    for (pick, dx) in [(Pick::Mine, 3.0), (Pick::Theirs, 9.0)] {
+        let d = Dir::new();
+        let (mut mine, mut theirs, _, _, slab) = floored(&d, true);
+        let (s, w, one) = (stairs(&mine)[0].0, wells(&mine)[0], open_area(&mine, slab));
+        step(&mut mine, s, (3.0, 1.0));
+        step(&mut theirs, s, (9.0, 2.0));
+        drop(theirs);
+        merge_all(&mut mine, &d, &[("stair".to_string(), s, pick)]);
+        assert!(same(&wells(&mine), &[(w.0 + dx, w.1 + dx)]), "{pick:?}: {:?}", wells(&mine));
+        assert!((open_area(&mine, slab) - one).abs() < 1e-6);
+        step(&mut mine, s, (1.0, 1.0));
+        assert!(same(&wells(&mine), &[(w.0 + dx + 1.0, w.1 + dx + 1.0)]), "{pick:?}: {:?}", wells(&mine));
+    }
+}
+
+#[test]
+fn a_well_shut_or_a_stair_deleted_on_one_side_stays_so() {
+    // shut by the colleague
+    let d = Dir::new();
+    let (mut mine, mut theirs, ..) = floored(&d, true);
+    let s = stairs(&mine)[0].0;
+    let well = theirs.shaft_ids().unwrap()[0];
+    theirs.delete_shaft(well).unwrap();
+    drop(theirs);
+    merge_all(&mut mine, &d, &[]);
+    step(&mut mine, s, (2.0, 1.0));
+    assert!(wells(&mine).is_empty(), "{:?}", wells(&mine));
+
+    // shut on one side, moved with its stair on the other: mine stays
+    for shut_here in [true, false] {
+        let d = Dir::new();
+        let (mut mine, mut theirs, ..) = floored(&d, true);
+        let w = wells(&mine)[0];
+        let (shut, moved) = if shut_here { (&mut mine, &mut theirs) } else { (&mut theirs, &mut mine) };
+        shut.delete_shaft(well).unwrap();
+        step(moved, s, (4.0, 1.0));
+        drop(theirs);
+        merge_all(&mut mine, &d, &[]);
+        let want = if shut_here { vec![] } else { vec![(w.0 + 4.0, w.1 + 4.0)] };
+        assert!(same(&wells(&mine), &want), "{shut_here}: {:?}", wells(&mine));
+        step(&mut mine, s, (1.0, 1.0));
+        assert_eq!(wells(&mine).len(), want.len());
+    }
+
+    // deleted here, moved there: the well does not come without its stair
+    let d = Dir::new();
+    let (mut mine, mut theirs, ..) = floored(&d, true);
+    mine.delete_stair(s).unwrap();
+    step(&mut theirs, s, (4.0, 1.0));
+    drop(theirs);
+    merge_all(&mut mine, &d, &[("stair".to_string(), s, Pick::Mine)]);
+    assert!(stairs(&mine).is_empty() && wells(&mine).is_empty(), "{:?}", wells(&mine));
+    assert!(well_rows(&mine).is_empty());
+}

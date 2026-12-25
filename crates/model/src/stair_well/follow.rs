@@ -10,12 +10,13 @@
 //! without such rows is the user's and is never changed.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::Path;
 
 use ddc_geom::ramp::Ramp;
 use ddc_geom::stair::Stair;
 use ddc_geom::{poly, v2, V2};
 use rusqlite::types::Value;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
 use super::{ramp_stretches, stretches, CLEAR};
 use crate::ops::Inv;
@@ -429,6 +430,22 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// The rows of `l` for the shaft and host it became. `as_cut`: marked where the two end up,
+    /// otherwise its marks go on telling that a hand changed it.
+    fn link(&self, shaft: i64, h: Host, l: &Link, as_cut: bool) -> Result<(), Error> {
+        self.put("stair_well", shaft, h.table, h.id as f64)?;
+        self.put("stair_well", shaft, "margin", l.margin)?;
+        if as_cut {
+            return self.put("stair_well", shaft, "fresh", 1.0);
+        }
+        for (key, v) in [("outline", l.outline), ("span", l.span)] {
+            if let Some(v) = v {
+                self.put("stair_well", shaft, key, v)?;
+            }
+        }
+        Ok(())
+    }
+
     fn mark(&mut self, shaft: i64, h: Host, margin: f64) -> Result<(), Error> {
         self.clear_rows("stair_well", shaft)?;
         self.put("stair_well", shaft, h.table, h.id as f64)?;
@@ -632,6 +649,91 @@ fn any(db: &Connection) -> Result<bool, Error> {
     let sql = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='well_stair') OR EXISTS(SELECT 1 FROM prop WHERE kind='well_ramp') \
                OR EXISTS(SELECT 1 FROM prop WHERE kind='stair_well')";
     Ok(db.prepare_cached(sql)?.query_row([], |r| r.get(0))?)
+}
+
+/// The id here of a row of a merged file.
+fn id_here(db: &Connection, table: &str, their: i64) -> Result<i64, Error> {
+    let sql = "SELECT COALESCE((SELECT mine FROM temp.mg_map WHERE tbl=?1 AND their=?2),?2)";
+    Ok(db.prepare_cached(sql)?.query_row(params![table, their], |r| r.get(0))?)
+}
+
+/// [`state`] of a merged file with the slab ids of this one.
+fn state_here(db: &Connection, from: &Connection, h: Host, ls: &[Link]) -> Result<Option<State>, Error> {
+    let mut st = state(from, h, ls)?;
+    if let Some(only) = st.as_mut().and_then(|s| s.only.as_mut()) {
+        *only = only.iter().map(|&s| id_here(db, "slab", s)).collect::<Result<_, _>>()?;
+    }
+    Ok(st)
+}
+
+/// Whether the shafts of the well of `here` are others than those `h` had in the base of a merge.
+fn moved(db: &Connection, here: Host, mine: &[Link], h: Host, based: &[Link]) -> Result<bool, Error> {
+    let had: BTreeSet<i64> =
+        based.iter().filter(|l| l.host == h).map(|l| id_here(db, "shaft", l.shaft)).collect::<Result<_, _>>()?;
+    Ok(had != mine.iter().filter(|l| l.host == here).map(|l| l.shaft).collect())
+}
+
+/// Wells after a merge wrote its rows, while its id tables are there: a well that arrived follows
+/// the stair it was cut for, under the id that stair has here. `their`, `base`: the merged files.
+pub(crate) fn merged(db: &Connection, their: &Path, base: &Path, inv: Inv) -> Result<Inv, Error> {
+    let open = |p: &Path| Connection::open_with_flags(p, OpenFlags::SQLITE_OPEN_READ_ONLY);
+    let (their, base) = (open(their)?, open(base)?);
+    if !any(db)? && !any(&their)? {
+        return Ok(inv);
+    }
+    let mut w = Writer { db, inv: Inv::default() };
+    let (mine, theirs, based) = (links(db)?, links(&their)?, links(&base)?);
+    for h in stated(&their)?.into_iter().chain(theirs.iter().map(|l| l.host)).collect::<BTreeSet<_>>() {
+        let here = Host { table: h.table, id: id_here(db, h.table, h.id)? };
+        if !here.exists(db)? {
+            continue;
+        }
+        let new = state_here(db, &their, h, &theirs)?;
+        let old = state(db, here, &mine)?;
+        // changed on both sides: mine stays, and so does a well shut there that moved here
+        if new != old && (old.is_none() || old == state_here(db, &base, h, &based)?) {
+            let moved = moved(db, here, &mine, h, &based)?;
+            if let Some(st) = new.as_ref().filter(|s| !(s.off && moved)) {
+                w.set_state(here, st)?;
+            }
+        }
+    }
+    // the merge took these shafts away: no hand did
+    for l in mine.iter().filter(|l| !l.alive) {
+        w.clear_rows("stair_well", l.shaft)?;
+    }
+    let mut st = db.prepare(
+        "SELECT their FROM temp.mg_add WHERE tbl='shaft' UNION SELECT b FROM temp.mg_ch WHERE tbl='shaft' AND act IN (?1,?2)",
+    )?;
+    let came: Vec<i64> = st
+        .query_map([crate::merge::TAKE, crate::merge::RESTORE], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in came {
+        let shaft = id_here(db, "shaft", id)?;
+        if !Host::exists(Host { table: "shaft", id: shaft }, db)? {
+            continue;
+        }
+        let Some(l) = theirs.iter().find(|l| l.shaft == id) else {
+            // the user's own there
+            w.clear_rows("stair_well", shaft)?;
+            continue;
+        };
+        let origins: Vec<V2> = l.host.origin(&their)?.into_iter().collect();
+        let as_cut = l.fresh || untouched(&their, l, &origins)?;
+        let here = Host { table: l.host.table, id: id_here(db, l.host.table, l.host.id)? };
+        let off = |s: Option<State>| s.is_some_and(|s| s.off);
+        let shut = as_cut && off(state(db, here, &mine)?) && !off(state(&their, l.host, &theirs)?);
+        if here.exists(db)? && !shut {
+            w.clear_rows("stair_well", shaft)?;
+            w.link(shaft, here, l, as_cut)?;
+        } else if as_cut {
+            w.hand_over(shaft, None)?;
+            w.drop_shaft(shaft)?;
+        } else {
+            w.clear_rows("stair_well", shaft)?;
+        }
+    }
+    Ok(w.inv.then(inv))
 }
 
 /// Copies made in a batch that undoes new `prop` rows itself: a copied stair keeps its well as the

@@ -31,6 +31,7 @@ use serde_json::Value as J;
 use crate::source::Pick;
 use crate::{Error, Model, Snapshots};
 
+pub(crate) use analyze::{RESTORE, TAKE};
 pub(crate) use apply::{drop_row, HOSTED};
 pub use base::{prepare_merge, Lineage, MergeError};
 
@@ -225,8 +226,9 @@ impl Model {
             let a = analyze::analyze(db, p)?;
             let mut snaps = Snapshots::new();
             let mut rep = apply::apply(db, &mut snaps, p, &a, &picks)?;
+            let inv = crate::stair_well::follow::merged(db, &p.their, &p.base, snaps.into_inv())?;
             analyze::drop_temp(db)?;
-            let (marks, left, inv) = crate::view_hand::merge(db, snaps.into_inv())?;
+            let (marks, left, inv) = crate::view_hand::merge(db, inv)?;
             (rep.marks, rep.marks_left) = (marks, left);
             Ok((rep, 0, inv))
         });
