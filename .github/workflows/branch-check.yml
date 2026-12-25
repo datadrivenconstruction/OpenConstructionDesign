@@ -1,4 +1,4 @@
-# Probe, never merged: the edge cost test five times, built and run as the gate does it.
+# Probe, never merged: the frame with and without edges at three sizes, three trees, one machine.
 name: branch-check
 on:
   workflow_dispatch:
@@ -17,59 +17,67 @@ jobs:
     timeout-minutes: 150
     env:
       DDC_REQUIRE_GPU: "1"
-      DDC_GOLDEN_REQUIRE: "1"
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
+          fetch-depth: 0
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
         shell: bash
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test-windows-latest-libs
           save-if: false
-      - run: cargo check -p ddc-app --locked --tests
+      - name: build and measure
         shell: bash
-        timeout-minutes: 50
-      - name: build as the gate
-        shell: bash
-        timeout-minutes: 40
-        run: python tools/ci_archive.py build libs --out ci-archive --tier fast ddc-render
-      # the gate's own shards: the cost test beside the other tests of its part
-      - name: five runs of the part with the cost test
-        shell: bash
-        timeout-minutes: 80
         run: |
-          mkdir -p probe
-          part=
-          for k in 1 2 3 4; do
-            if python tools/ci_archive.py plan libs $k/4 --dir ci-archive --tier fast 2>&1 | grep -q ddc_render; then
-              python tools/ci_archive.py run libs $k/4 --dir ci-archive --tier fast 2>&1 | tee probe/part$k.log | grep "Cpu budget\|test result" || true
-              if grep -q "Cpu budget" probe/part$k.log; then part=$k; break; fi
-            fi
+          cat > ../inject.py <<'PY'
+          import sys, io
+          tree, ident = sys.argv[1], sys.argv[2] == "1"
+          p = "crates/render/src/headless.rs"
+          s = io.open(p, encoding="utf-8").read().rstrip()
+          assert s.endswith("}")
+          t = '''
+              #[test]
+              fn probe_sizes() {
+                  let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+                  for size in [(256u32, 128u32), (1600, 900), (1920, 1080)] {
+                      let mut v = Views::new(&s, 1, size).expect("no adapter");
+                      v.r.redraw_at_rest = true;
+                      let mut cam = OrbitCamera::default();
+                      cam.fit(&s.bounds.unwrap(), 2.0);
+                      let run = |v: &mut Views, on: bool| {
+                          v.fx = Some(crate::graphics::FrameFx { samples: 4, edges: on, contour: true, IDFIELD..crate::graphics::FrameFx::from_quality(Quality::High) });
+                          for _ in 0..3 { v.frame(std::slice::from_ref(&cam)); }
+                          let t = std::time::Instant::now();
+                          for _ in 0..6 { v.frame(std::slice::from_ref(&cam)); }
+                          t.elapsed().as_secs_f64() * 1000.0 / 6.0
+                      };
+                      let (mut off, mut on) = (f64::MAX, f64::MAX);
+                      for _ in 0..4 { off = off.min(run(&mut v, false)); on = on.min(run(&mut v, true)); }
+                      eprintln!("PROBE TREE {:?} {}x{}: without {off:.1} ms, with {on:.1} ms, ratio {:.2}", v.class, size.0, size.1, on / off);
+                  }
+              }
+          }
+          '''.replace("TREE", tree).replace("IDFIELD", "id_edges: on, " if ident else "")
+          io.open(p, "w", encoding="utf-8", newline="\n").write(s[:-1] + t)
+          PY
+          export CARGO_TARGET_DIR="$PWD/../t"
+          for spec in "v2.1.0 0" "v2.1.1 1" "origin/fix/edge-cost-212e 1"; do
+            set -- $spec
+            name=$(basename $1)
+            git worktree add -q --detach ../$name $1
+            (cd ../$name && python ../inject.py $name $2)
           done
-          echo "cost test is in shard $part"
-          for i in 2 3 4 5; do
-            python tools/ci_archive.py run libs $part/4 --dir ci-archive --tier fast 2>&1 | tee probe/again$i.log | grep "Cpu budget\|test result\|panicked" || true
-          done
-          grep -h "Cpu budget\|frame_with_edges_costs\|golden_box\|short_edges\|test result\|panicked" probe/*.log || true
-        env:
-          RUST_TEST_NOCAPTURE: "1"
-      - name: five runs alone
-        if: always()
-        shell: bash
-        timeout-minutes: 30
-        run: |
-          mkdir -p probe
-          for i in 1 2 3 4 5; do
-            cargo test -p ddc-render --lib --locked frame_with_edges_costs_a_bounded_ratio -- --nocapture 2>&1 | tee -a probe/alone.log | grep "Cpu budget\|test result\|panicked" || true
-          done
+          for round in 1 2; do
+            for name in v2.1.0 v2.1.1 edge-cost-212e; do
+              echo "ROUND $round $name $(git -C ../$name rev-parse --short HEAD)"
+              (cd ../$name && timeout 2400 cargo test --locked -p ddc-render --lib -- probe_sizes --nocapture 2>&1 | grep -E "^PROBE|PROBE |^error|panicked|test result") || echo "FAILED $name"
+            done
+          done 2>&1 | tee probe.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: probe
-          path: probe
+          path: probe.log
