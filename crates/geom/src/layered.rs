@@ -1634,6 +1634,11 @@ mod tests {
         s[0].height = 1.1;
         let j = join(&s, Tol::default()).unwrap();
         assert_eq!(j.filler_owners, vec![(1, 0)]);
+        // a finish on the low wall does not take it either
+        s[0].layers.push(Layer::with_priority(0.02, 5));
+        let j = join(&s, Tol::default()).unwrap();
+        assert!(!j.filler_owners.is_empty());
+        assert!(j.filler_owners.iter().all(|o| o.0 != 0), "{:?}", j.filler_owners);
     }
 
     #[test]
