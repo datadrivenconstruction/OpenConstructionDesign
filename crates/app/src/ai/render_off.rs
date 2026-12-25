@@ -914,6 +914,29 @@ mod tests {
         scan_under_the_plan(true);
     }
 
+    /// Two sessions draw in turn: opening the second must not take the model out of the first one's pictures.
+    #[test]
+    fn a_picture_keeps_its_model_when_another_one_is_opened() {
+        if !have_gpu() {
+            return;
+        }
+        let r = parse_3d(&json!({"max_px": 200})).unwrap();
+        let shoot = |s: &mut Shots| {
+            let png = s.view3d(&r).unwrap().out.image.bytes;
+            let mut d = png::Decoder::new(std::io::Cursor::new(&png[..])).read_info().unwrap();
+            let mut px = vec![0u8; d.output_buffer_size()];
+            d.next_frame(&mut px).unwrap();
+            px
+        };
+        let mut a = Shots::open(&scene(), Units::default()).unwrap();
+        let before = shoot(&mut a);
+        let _b = Shots::open(&Editor::new_in_memory().unwrap(), Units::default()).unwrap();
+        let after = shoot(&mut a);
+        assert_eq!(before.len(), after.len());
+        let off = before.iter().zip(&after).map(|(x, y)| u64::from(x.abs_diff(*y))).sum::<u64>() as f64 / before.len() as f64;
+        assert!(off < 0.5, "the second picture lost the model: {off}");
+    }
+
     #[test]
     fn render_3d_renders_the_whole_model_and_a_target() {
         if !have_gpu() {
