@@ -563,7 +563,7 @@ impl EditorApp {
             .show(ctx, |ui| {
                 use crate::ui_kit::KitScroll as _;
                 let popup = self.sh.toasts.live.iter().any(crate::update::is_popup);
-                let low = popup && ctx.screen_rect().height() < LOW_WINDOW;
+                let low = false && popup && ctx.screen_rect().height() < LOW_WINDOW;
                 let under = if popup { widgets::toasts::stack_height_in(ctx, 1, false) + space::XL } else { 0.0 };
                 let below = if low { under + self.sh.theme.d().row } else { 0.0 };
                 egui::ScrollArea::vertical()
