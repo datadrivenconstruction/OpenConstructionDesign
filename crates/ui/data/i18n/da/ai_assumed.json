@@ -10,5 +10,5 @@
  "ai.assumed.founded": "Søjler og vægge sprunget over, fordi de allerede har fundamenter: {n}. Dimensionering fra en ældre version kan være for lille: slet de gamle fundamenter, og kør igen.",
  "ai.assumed.lost": "Advarsel: lasten fra et dæk eller tag fandt ingen understøtning og indgår i ingen af disse dimensioner; svarets noter nævner det.",
  "ai.assumed.prelim_wind": "Vind {v} kN/m² som angivet. Ingen jordskælvs- eller kranlaster. Foreløbigt, en ingeniør skal kontrollere.",
- "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² blev angivet, men der er kun lavet stabiliserende vægge, og vægge eftervises ikke for vind. Ingen jordskælvs- eller kranlaster. Foreløbigt, en ingeniør skal kontrollere."
+ "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² blev angivet, men der blev kun lavet stabiliserende vægge, og vægge eftervises ikke for vind. Ingen jordskælvs- eller kranlaster. Foreløbigt, en ingeniør skal kontrollere."
 }

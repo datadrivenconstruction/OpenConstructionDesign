@@ -162,6 +162,8 @@ pub enum ToWorker {
         mode: Mode,
     },
     SetChecked(Vec<(u32, bool)>),
+    /// The re-import this item belongs to did not land: it leaves the card.
+    DropItem(u32),
     SetVariant(u32),
     AllowLarge(bool),
     /// A run without a window: offers `undo_last`, says whether the plan is applied at the end,
@@ -175,6 +177,8 @@ pub enum ToWorker {
     SetReference(Vec<ddc_ai::ImageData>),
     /// The `point_ctx` block of the next turn (from `point::message` without the text); `None` clears it.
     SetPoint(Option<String>),
+    /// The elements the next turns may change (`edit_scope`); `None` lifts the limit.
+    SetScope(Option<Vec<ddc_model::ElKey>>),
     /// The cheaper connection of the quick family, and whether the next turn starts with one.
     SetQuick(Option<ddc_ai::family_quick::Link>, bool),
     /// The next turn reads this attached file as a floor plan.
@@ -721,6 +725,9 @@ pub struct Core {
     pub reference: Vec<ddc_ai::ImageData>,
     /// The pointed-at context that goes before the text of the next turn only.
     point: Option<String>,
+    scope: Option<Vec<ddc_model::ElKey>>,
+    /// The limit as the window sent it.
+    scope_base: Option<Vec<ddc_model::ElKey>>,
     /// The attached file the next turn reads as a floor plan.
     plan_file: Option<u32>,
     /// A plan read for the person drafts rooms in closed spaces no label names too; the chat
@@ -1081,6 +1088,40 @@ impl Core {
         Ok(true)
     }
 
+    /// Refuses an operation that names something outside `scope`; else the scope with its parts.
+    fn scope_check(
+        &mut self,
+        scope: &[ddc_model::ElKey],
+        op: &PlanOp,
+    ) -> Result<(Vec<ddc_model::ElKey>, std::collections::BTreeSet<ddc_model::ElKey>), String> {
+        use super::edit_scope::{named, Named};
+        let inside = super::edit_scope::closure(&self.ed.model, scope)?;
+        let asked: Vec<ddc_model::ElKey> = match named(op) {
+            Named::Targets(t) => self.resolve_target(t).map_err(|e| e.0)?.iter().map(super::sets::Key::el).collect(),
+            Named::One(k) => vec![k],
+            Named::Nothing => vec![],
+            Named::Geometry(slot0, ops) => match super::edit_scope::geometry_targets(slot0, ops) {
+                Some(keys) => keys,
+                None => return Err(self.scope_refusal(scope, &[])),
+            },
+            Named::Anywhere => return Err(self.scope_refusal(scope, &[])),
+        };
+        let beyond: Vec<_> = asked.into_iter().filter(|k| !inside.contains(k)).collect();
+        if !beyond.is_empty() {
+            return Err(self.scope_refusal(scope, &beyond));
+        }
+        Ok((scope.to_vec(), super::edit_scope::with_annotations(&self.ed.model, &inside)?))
+    }
+
+    /// Says the refusal to the person in the chat; the returned text goes to the model.
+    fn scope_refusal(&mut self, scope: &[ddc_model::ElKey], beyond: &[ddc_model::ElKey]) -> String {
+        let only = super::edit_scope::names(scope);
+        let line = crate::tr("ai.sel_edit.refused", &[("only", &only)]);
+        self.send(FromWorker::Text(format!("\n\n{line}\n\n")));
+        let other = super::edit_scope::names(beyond);
+        format!("refused: the edit is limited to {only}; this would change {}", if other.is_empty() { "other things" } else { &other })
+    }
+
     /// Runs the operation on the scratch copy at once; a failure leaves neither item nor change.
     pub fn add_item(
         &mut self,
@@ -1095,6 +1136,10 @@ impl Core {
         depends_on.extend(self.plan.depends_on_created(&op, &self.sets));
         depends_on.sort_unstable();
         depends_on.dedup();
+        let limit = match self.scope.clone() {
+            Some(scope) => Some(self.scope_check(&scope, &op)?),
+            None => None,
+        };
         let head = self.ed.model.change_head();
         let top = self.ed.model.op_top().map_err(|e| e.to_string())?;
         let slots = self.plan.slots.clone();
@@ -1108,10 +1153,12 @@ impl Core {
             skips: vec![],
         };
         let span = ddc_model::perf::span("draft.compile");
-        let (compiled, compile_reads) = super::readset::record(|| plan::compile_one(&mut cx, &op));
+        let ((compiled, compile_reads), torn) =
+            ddc_model::with_deferred_follow(|| super::readset::record(|| plan::compile_one(&mut cx, &op)));
         drop(span);
         let declared = std::mem::take(&mut cx.declared);
         let skips = std::mem::take(&mut cx.skips);
+        self.plan.torn.extend(torn);
         let steps = match compiled {
             Ok(s) => s,
             Err(e) => {
@@ -1142,13 +1189,31 @@ impl Core {
             );
             return Err(no_effect_text(&skips));
         }
+        let geometry = matches!(op, PlanOp::Geometry { .. });
         let mut tally = plan::ItemTally::new(&steps);
-        let read = self
-            .ed
-            .model
-            .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |page| tally.add(&page));
+        let mut beyond: Vec<ddc_model::ElKey> = vec![];
+        let read = match &limit {
+            Some((scope, before)) => super::edit_scope::closure(&self.ed.model, scope).and_then(|after| {
+                self.ed
+                    .model
+                    .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |page| {
+                        beyond.extend(page.rows.iter().filter_map(|r| super::edit_scope::outside(r, before, &after, geometry)));
+                        tally.add(&page)
+                    })
+                    .map_err(|e| e.to_string())
+            }),
+            None => self
+                .ed
+                .model
+                .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |page| tally.add(&page))
+                .map_err(|e| e.to_string()),
+        };
+        let read = match (read, beyond.is_empty(), &limit) {
+            (Ok(_), false, Some((scope, _))) => Err(self.scope_refusal(scope, &beyond)),
+            (read, ..) => read.map(|_| ()),
+        };
         match read {
-            Ok(_) => {}
+            Ok(()) => {}
             Err(e) => {
                 // an item the model hears failed must not stay on the copy
                 let undone = self
@@ -1171,12 +1236,16 @@ impl Core {
                     plan::audit_text(&title, &why),
                     "failed",
                 );
-                return Err(e.to_string());
+                return Err(e);
             }
         };
         let counts = tally.finish(&self.plan, &touched);
         let made: HashSet<ddc_model::ElKey> =
             steps.iter().flat_map(super::exec::created_keys).collect();
+        // a converted or cut element lives on in what the call made of it
+        if let (true, Some(scope)) = (geometry, &mut self.scope) {
+            scope.extend(made.iter().cloned());
+        }
         self.plan.next_item = id;
         self.plan.units.insert(id, self.ed.tool.units);
         self.plan.steps.push((id, steps));
@@ -1471,7 +1540,10 @@ impl Core {
         }
         let caps = validate::PlanCaps::read(&self.ed.model).under(&self.ed.model, self.reach);
         issues.extend(gate_issues_sized(&caps, self.target, &self.plan, tally.size));
-        let mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
+        let mut mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
+        let (torn, many) = super::rel_value::torn_issues(&self.ed.model, &self.plan.torn, self.plan.allow_large);
+        issues.extend(torn);
+        mass.extend(many);
         if self.target == catalog::Target::Main {
             issues.extend(mass.iter().cloned());
         }
@@ -1824,11 +1896,15 @@ impl Core {
         if !catalog::allowed(spec, cx.mode, images) {
             return CmdError::new(ErrorCode::NotAllowed, "not_allowed").outcome();
         }
+        // writes that do not go through `add_item`
+        if self.scope.is_some() && (matches!(spec.kind, catalog::Kind::Export) || name == "restore_version" || name.contains("option")) {
+            return CmdError::new(ErrorCode::NotAllowed, "not available while the edit is limited to the selection").outcome();
+        }
         let named = catalog::aliased(spec, args);
         let args = named.as_ref().unwrap_or(args);
         // a read is asked about what this session queued by the refs its answers gave
         let mut real = matches!(spec.kind, catalog::Kind::Query | catalog::Kind::View).then(|| args.clone());
-        if real.as_mut().is_some_and(|a| !super::said::real_refs(a, &self.plan.slots)) {
+        if real.as_mut().is_some_and(|a| !super::said::real_refs(a, &self.plan.slot_refs())) {
             real = None;
         }
         let args = real.as_ref().unwrap_or(args);
@@ -1880,7 +1956,7 @@ impl Core {
             }
             _ => None,
         };
-        // still inside the call: a Cancel or the end of its time stops the look, the step stays whole
+        // still inside the call: a Cancel or the end of its time stops the look; only the latter keeps the step
         let (mut seen, mut views) = (None, vec![]);
         if ran.is_ok() && !stopped {
             let part = tok.part(Instant::now() + limit);
@@ -1897,17 +1973,25 @@ impl Core {
                 }
             }
         }
+        #[cfg(test)]
+        super::tool_progress::run_before_end(&tok, &ctl);
+        // a person's Cancel counts until the call has ended, heard by the work or not
+        let asked = cx.cancel.is_cancelled() || ctl.asked();
+        let stopped = stopped || (was.is_some() && asked);
         if let Some(b) = boxed {
             b.stop();
         }
         super::tool_progress::end_as(&self.tools_now, stopped || ran.is_err());
         let note = note.filter(|_| !tok.heard());
         if stopped {
+            let drafting = was.is_some();
             if let Some(was) = was {
                 self.restore_draft(was);
             }
-            return if cx.cancel.is_cancelled() {
-                CmdError::new(ErrorCode::Cancelled, "cancelled").outcome()
+            return if asked {
+                let kept = ". Nothing of this call is in the draft; the draft before it is kept.";
+                let text = format!("cancelled{}", if drafting { kept } else { "" });
+                CmdError::new(ErrorCode::Cancelled, text).outcome()
             } else {
                 CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome()
             };
@@ -2068,15 +2152,20 @@ impl Core {
             Some(b) => format!("{b}{text}"),
             None => text,
         };
-        let plan_file = self.plan_file.take().filter(|_| mode == Mode::Propose);
+        // a limited edit goes the plain way: no shortcut that places a family or reads a plan
+        let text = match &self.scope {
+            Some(s) => format!("{}{text}", super::edit_scope::brief(s)),
+            None => text,
+        };
+        let plan_file = self.plan_file.take().filter(|_| mode == Mode::Propose && self.scope.is_none());
         self.turn_t0 = Some(Instant::now());
         self.step_link.turn_begin();
         self.partial_begin();
-        let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
+        let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose && self.scope.is_none();
         let drawing = self.attachments.iter().any(|a| a.shared && (a.kind.is_drawing() || a.kind == ddc_io::attach::Kind::Image));
         let sel = super::tool_hints::selected(&self.view.selection);
         conv.preload(super::tool_hints::tools_for(&asked, ddc_ui::i18n::current(), &sel, drawing));
-        if plan_file.is_none() && self.exact_family(&asked, mode) {
+        if plan_file.is_none() && self.scope.is_none() && self.exact_family(&asked, mode) {
             self.after_turn(Ok(TurnEnd::Answered), kept, None);
             return;
         }
@@ -2399,6 +2488,14 @@ impl Core {
                 }
                 self.refresh();
             }
+            ToWorker::DropItem(id) => {
+                self.ack += 1;
+                self.plan.items.retain(|i| i.id != id);
+                if let Err(e) = self.replan() {
+                    self.send(FromWorker::Failed(e));
+                }
+                self.refresh();
+            }
             ToWorker::SetVariant(v) => {
                 self.ack += 1;
                 self.set_variant(v);
@@ -2417,6 +2514,7 @@ impl Core {
             ToWorker::SetReference(images) => {
                 self.reference = images;
             }
+            ToWorker::SetScope(sent) => super::edit_scope::relimit(&mut self.scope, &mut self.scope_base, sent),
             ToWorker::SetPoint(block) => {
                 self.point = block;
             }
@@ -2595,6 +2693,9 @@ impl ToolHost for Core {
     }
 
     fn undo_last(&mut self) -> ToolOutcome {
+        if self.scope.is_some() {
+            return ToolOutcome::error("not available while the edit is limited to the selection");
+        }
         if !self.plan.items.is_empty() {
             return ToolOutcome::error("the plan has items: drop them first, then undo");
         }
@@ -2748,6 +2849,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         rebase: None,
         reference: Vec::new(),
         point: None,
+        scope: None,
+        scope_base: None,
         plan_file: None,
         plan_spaces: false,
         attachments: Vec::new(),
@@ -2901,6 +3004,8 @@ pub struct UiSession {
     busy: bool,
     stale: bool,
     sync_out: bool,
+    /// Card items waiting for their re-import to land; Apply is off until it has.
+    reimport_waits: Vec<u32>,
     next_sync: Option<Instant>,
     force_sync: bool,
     sent: u64,
@@ -3078,6 +3183,7 @@ impl UiSession {
             busy: true,
             stale: false,
             sync_out: false,
+            reimport_waits: vec![],
             next_sync: None,
             force_sync: false,
             sent: 0,
@@ -3338,6 +3444,11 @@ impl UiSession {
     /// Goes before the turn on the same channel; the block is used by that turn only.
     pub fn set_point(&mut self, block: Option<String>) {
         self.send(ToWorker::SetPoint(block));
+    }
+
+    /// Goes before the turn on the same channel; see [`super::edit_scope`].
+    pub fn set_scope(&mut self, scope: Option<Vec<ddc_model::ElKey>>) {
+        self.send(ToWorker::SetScope(scope));
     }
 
     /// Goes before the turn on the same channel: that turn reads the file as a floor plan.
@@ -3917,6 +4028,7 @@ impl UiSession {
         };
         !p.blocked()
             && !p.main_gate_blocks()
+            && self.reimport_waits.is_empty()
             && p.ack == self.sent
             && !self.stale
             && !self.sync_out
@@ -4005,7 +4117,7 @@ impl UiSession {
         let Some(p) = self.plan.clone() else {
             return Err(AiError::EmptyPlan);
         };
-        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() {
+        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() || !self.reimport_waits.is_empty() {
             return Err(AiError::Busy);
         }
         // a revision the person has not seen is not the one they meant to apply
@@ -4182,6 +4294,15 @@ impl UiSession {
         // Save As moves the project: agents must see the new file at once
         self.tell_file(ed);
         self.step_worker();
+        if !self.reimport_waits.is_empty() {
+            for (id, landed) in crate::source_watch::take_settled() {
+                let before = self.reimport_waits.len();
+                self.reimport_waits.retain(|w| *w != id);
+                if !landed && self.reimport_waits.len() < before {
+                    self.acked_send(ToWorker::DropItem(id));
+                }
+            }
+        }
         loop {
             match self.rx.try_recv() {
                 Ok(m) => self.on_message(m, ed),
@@ -4385,7 +4506,14 @@ impl UiSession {
                 offer.model = ed.model.db_path();
                 crate::collab::offer(offer)
             }
-            FromWorker::Reimport(offer) => crate::source_watch::offer(offer),
+            FromWorker::Reimport(offer) => {
+                if let Some(id) = offer.item {
+                    // item numbers restart with a session: drop what an older one left
+                    let _ = crate::source_watch::take_settled();
+                    self.reimport_waits.push(id);
+                }
+                crate::source_watch::offer(offer);
+            }
             FromWorker::UndoAsked { seq } => self.events.push_back(UiEvent::UndoAsked(seq)),
         }
     }

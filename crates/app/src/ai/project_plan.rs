@@ -11,7 +11,7 @@ use super::gen_import;
 use super::modify_plan::ToolStep;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
 use super::plan::{
-    compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
+    compile_create_in, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
 };
 use super::rel_value::Skip;
 use ddc_gen::project::assembly::{self, Assembly, Use, WallUse};
@@ -881,6 +881,14 @@ fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(
     Ok(())
 }
 
+/// A rewrite that names no number leaves the one the room has.
+fn kept_number(m: &ddc_model::Model, room: i64, asked: &str) -> String {
+    if !asked.trim().is_empty() {
+        return asked.to_string();
+    }
+    m.sql().query_row("SELECT number FROM room WHERE id=?1", [room], |r| r.get(0)).unwrap_or_default()
+}
+
 /// Changes a stored element to what the builder asks now, in place: the id stays.
 fn update(
     cx: &mut CompileCx<'_>,
@@ -946,7 +954,7 @@ fn update(
             spec: RoomSpec {
                 level: *level,
                 name: name.clone(),
-                number: number.clone(),
+                number: kept_number(&cx.ed.model, id, number),
                 point: *point,
                 height: *height,
             },
@@ -996,7 +1004,7 @@ fn update(
                     ModelStep::Edits(vec![Edit::Column { id, spec: specs.remove(0) }])
                 }
                 ModelStep::Comps { mut specs, .. } if specs.len() == 1 => {
-                    ModelStep::Comp { id, spec: specs.remove(0) }
+                    ModelStep::Place { id, spec: specs.remove(0) }
                 }
                 _ => return Err(format!("a {} is not updated in place", w.table).into()),
             };
@@ -1010,6 +1018,20 @@ fn update(
     Ok(id)
 }
 
+/// Slabs the project made or still brings to the plan. One changed by hand is not among them: it
+/// stays where it is, and a stair under it has to open it.
+fn own_slabs(cx: &CompileCx<'_>, sy: &Sync) -> Result<Vec<i64>, PlanError> {
+    let made = |rel: &u32| sy.fresh.contains(rel);
+    let mut out: Vec<i64> =
+        sy.recs.iter().filter(|(rel, r)| r.table == "slab" && made(rel)).map(|(_, r)| r.id).collect();
+    for r in sy.prev.recs.iter().filter(|(rel, r)| r.table == "slab" && !made(rel)).map(|(_, r)| r) {
+        if row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row) {
+            out.push(r.id);
+        }
+    }
+    Ok(out)
+}
+
 fn flush(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -1020,7 +1042,8 @@ fn flush(
         return Ok(());
     };
     let elems: Vec<NewElem> = run.iter().map(|w| w.elem.clone()).collect();
-    compile_create(cx, sy.slot0 + first.rel, &elems, out)?;
+    let slabs = if elems.iter().any(|e| matches!(e, NewElem::GenStair { .. })) { own_slabs(cx, sy)? } else { vec![] };
+    compile_create_in(cx, sy.slot0 + first.rel, &elems, Some(&slabs), out)?;
     for w in run.drain(..) {
         let id = cx.slots.get(&(sy.slot0 + w.rel)).copied().unwrap_or(0);
         let intent = fnv(&format!("{:?}", w.elem));
@@ -3364,4 +3387,17 @@ fn splines(
         }
     }
     Ok(made_recs)
+}
+
+#[cfg(test)]
+mod kept_number_tests {
+    #[test]
+    fn a_rewrite_without_a_number_keeps_the_rooms_one() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let spec = ddc_model::RoomSpec { level: lv, name: "R".into(), number: "7".into(), point: (1.0, 1.0), height: 3.0 };
+        let room = m.add_room(&spec).unwrap();
+        assert_eq!(super::kept_number(&m, room, ""), "7");
+        assert_eq!(super::kept_number(&m, room, "8"), "8");
+    }
 }

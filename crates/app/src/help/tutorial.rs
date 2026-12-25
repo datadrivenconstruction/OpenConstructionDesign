@@ -6,7 +6,7 @@
 use crate::ui_kit as kit;
 use ddc_model::Model;
 use ddc_ui::{Catalog, Registry};
-use ddc_ui::theme::{control, layout, space, stroke, Role};
+use ddc_ui::theme::{control, space, stroke, Role};
 use ddc_ui::widgets::{self, Button};
 use ddc_ui::Theme;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -495,9 +495,9 @@ pub fn show(ctx: &egui::Context, t: &mut Tour, cat: &Catalog, reg: &Registry) ->
     )
     .open(&mut open)
     .collapsible(true)
-    .size([layout::DIALOG_HUD, 0.0])
+    .size([crate::ui_kit::dialog::HUD_W, 0.0])
     .show(ctx, |ui| {
-        ui.set_max_width(layout::DIALOG_HUD);
+        ui.set_max_width(crate::ui_kit::dialog::HUD_W);
         out = card(ui, &th, t, cat, reg);
     });
     if !open {

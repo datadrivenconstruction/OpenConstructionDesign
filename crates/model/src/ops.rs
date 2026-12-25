@@ -112,6 +112,13 @@ impl Snapshots {
     /// Inverse of a rewrite of rows the batch already changed: it undoes before the snapshots.
     pub(crate) fn push_first(&mut self, inv: Inv) {
         let inv = self.without_new_rows(inv);
+        // these rows hold their pre-batch state now: a `save` after the rewrite must not win over it
+        for (sql, args) in &inv.0 {
+            let table = sql.strip_prefix("INSERT OR REPLACE INTO ").and_then(|s| s.split_once("(rowid,"));
+            if let (Some((table, _)), Some(Value::Integer(r))) = (table, args.first()) {
+                self.3.insert((table.to_string(), *r));
+            }
+        }
         let cur = std::mem::take(&mut self.0);
         self.0 = inv.then(cur);
     }
@@ -461,7 +468,9 @@ impl Model {
             || kind.starts_with("shell_")
             || kind.starts_with("freeform_")
         {
-            crate::roof_auto::sync(&tx, inv, None)?
+            let shell = [-element];
+            let roofs = if matches!(kind, "shell_add" | "shell_edit") { &shell[..] } else { &[] };
+            crate::roof_auto::sync_batch(&tx, inv, &[], &[], roofs)?
         } else {
             inv
         };
@@ -732,6 +741,17 @@ impl Model {
         self.settle_in(false, held_after)
     }
 
+    /// Under a hold, for a step that reads derived tables: the owed recompute now, the hold
+    /// goes on. Nothing owed: nothing runs.
+    pub fn settle_owed(&mut self) -> Result<(), Error> {
+        if !self.regen.held || !self.regen.owed {
+            return Ok(());
+        }
+        let settled = self.settle_derived();
+        self.hold_derived();
+        settled
+    }
+
     /// `quiet`: for a file whose last session ended between held operations and their
     /// recompute. The undo commands join the last operation's record, so the undo steps stay.
     pub(crate) fn settle_in(&mut self, quiet: bool, held_after: Option<i64>) -> Result<(), Error> {
@@ -808,10 +828,11 @@ impl Model {
         take_kept()
     }
 
-    /// After an undo that put old figures back: nothing is computed till the next step.
-    fn kept_old(&mut self) {
+    /// After an undo down to step `seq` that put old figures back: nothing is computed till the
+    /// next step.
+    fn kept_old(&mut self, seq: i64) {
         let opened = Some(self.change_head());
-        self.regen = crate::regen::Index::old_at(opened);
+        self.regen = self.regen.old_again(opened, seq);
         self.adopt_struct();
     }
 
@@ -839,7 +860,7 @@ impl Model {
         if crate::old_figures::replaced_old(&inv) {
             crate::regen::set_stamp(&tx, 0)?;
             tx.commit()?;
-            self.kept_old();
+            self.kept_old(seq);
             return Ok(());
         }
         if self.regen.has_old() {
@@ -880,7 +901,7 @@ impl Model {
         let mut n = 0;
         // `restored`: a step brought old figures back; `dirty`: one older than that computed
         let (mut restored, mut dirty) = (false, false);
-        let mut held_after = None;
+        let (mut held_after, mut last) = (None, seq);
         loop {
             let top = tx.query_row(
                 "SELECT seq, inv, kind FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
@@ -897,6 +918,7 @@ impl Model {
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
+            last = s;
             if crate::old_figures::replaced_old(&inv) {
                 (restored, dirty) = (true, false);
                 held_after = crate::old_figures::held_after(&inv);
@@ -913,7 +935,7 @@ impl Model {
             crate::regen::set_stamp(&tx, 0)?;
             tx.commit()?;
             if restored {
-                self.kept_old();
+                self.kept_old(last);
             } else {
                 self.adopt_struct();
             }

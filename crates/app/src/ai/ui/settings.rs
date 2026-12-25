@@ -4,6 +4,7 @@
 //! the OS store; afterwards the form only knows whether one is stored. No `Debug` on this state.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{connect, keys, logic, simple, Action, Cx, PanelUi};
 use crate::ai::{validate, AiError};
@@ -245,7 +246,7 @@ fn stored_text(raw: Option<String>, mark: DecimalMark) -> String {
 /// A limit or a price typed in the UI's number format. `Ok(None)` for an empty field; the error
 /// is the catalog key of the refusal. Zero is allowed (a limit of 0 means no limit).
 pub(super) fn parse_amount(text: &str, mark: DecimalMark) -> Result<Option<f64>, &'static str> {
-    match units::parse_locale_number(text.trim(), mark) {
+    match units::parse_field_number(text.trim(), mark) {
         Ok(v) if v < 0.0 => Err("ai.settings.num_negative"),
         Ok(v) => Ok(Some(v)),
         Err(NumError::Empty) => Ok(None),
@@ -914,16 +915,21 @@ fn row(ui: &mut Ui, cx: &Cx<'_>, label: &str, add: impl FnOnce(&mut Ui)) {
 
 /// A row whose label explains, on hover, when to change the field.
 fn row_tip(ui: &mut Ui, cx: &Cx<'_>, label: &str, tip: Option<&str>, add: impl FnOnce(&mut Ui)) {
-    let r = ui.label(
-        egui::RichText::new(label)
-            .font(cx.th.font(FontRole::Label))
-            .color(cx.th.c("text.secondary")),
-    );
-    if let Some(t) = tip {
-        r.on_hover_text(t);
-    }
-    add(ui);
-    ui.end_row();
+    let mut add = Some(add);
+    crate::ui_kit::form_row(ui, |ui, name| {
+        if name {
+            let r = ui.label(
+                egui::RichText::new(label)
+                    .font(cx.th.font(FontRole::Label))
+                    .color(cx.th.c("text.secondary")),
+            );
+            if let Some(t) = tip {
+                r.on_hover_text(t);
+            }
+        } else if let Some(add) = add.take() {
+            add(ui);
+        }
+    });
 }
 
 /// A combo taking this share of what is left of the row.
@@ -940,7 +946,7 @@ fn number_field(
     unit_key: &str,
     err: Option<&str>,
 ) -> egui::Response {
-    ui.vertical(|ui| {
+    crate::ui_kit::column(ui, |ui| {
         let r = ui
             .horizontal(|ui| {
                 let r = ui.add(
@@ -982,7 +988,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
         .num_columns(2)
         .spacing([space::SM, space::XS])
         .striped(false)
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.settings_form", |ui| {
             row(ui, cx, &cat.t("ai.settings.name"), |ui| {
                 text_field(ui, &mut p.name)
             });
@@ -1064,7 +1070,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
             .num_columns(2)
             .spacing([space::SM, space::XS])
             .striped(false)
-            .show(ui, |ui| {
+            .show_form(ui, "ddc.ai.settings_advanced_form", |ui| {
                 row_tip(
                     ui,
                     cx,
@@ -1509,7 +1515,7 @@ fn simple_page(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context, 
     egui::Grid::new("ddc.ai.simple_form")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.simple_form", |ui| {
             row(ui, cx, &cat.t("ai.simple.provider"), |ui| {
                 if pick(ui, cx, "ddc.ai.simple_provider", &mut i, &names, 1.0) && i > 0 {
                     picked = Some(i - 1);
@@ -1546,9 +1552,9 @@ fn simple_cloud(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, v: &simple::Vendor) 
     egui::Grid::new("ddc.ai.simple_cloud")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.simple_cloud", |ui| {
             row(ui, cx, &cat.t("ai.settings.key"), |ui| {
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     let hint = cat.t(if stored { "ai.settings.key_stored" } else { "ai.settings.key_hint" });
                     keys::secret_edit(ui, &mut s.key, key_field_id(), &hint);
                     ui.horizontal(|ui| {
@@ -1631,7 +1637,7 @@ fn simple_local(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context)
     egui::Grid::new("ddc.ai.simple_local")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.simple_local", |ui| {
             row(ui, cx, &cat.t("ai.settings.model"), |ui| {
                 if pick(ui, cx, "ddc.ai.simple_local_model", &mut i, &names, 1.0) && i > 0 {
                     picked = Some(i - 1);
@@ -1756,7 +1762,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     egui::Grid::new("ddc.ai.settings_limits")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.settings_limits", |ui| {
             limit_field(
                 ui,
                 cx,

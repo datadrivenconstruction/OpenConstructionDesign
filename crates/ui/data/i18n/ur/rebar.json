@@ -57,6 +57,9 @@
  "rebar.host.wall": "دیوار",
  "rebar.host.slab": "سلیب",
  "rebar.host.footing": "فوٹنگ",
+ "rebar.host.raft": "رافٹ بنیاد",
+ "rebar.host.strip_footing": "پٹی بنیاد",
+ "rebar.host.pile": "پائل",
  "rebar.host.brace": "بریس",
  "rebar.host.node": "نوڈ",
  "rebar.add": "شامل کریں",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "ممبر کا آزاد سرا",
  "rebar.an.issue.short": "ممبر بہت چھوٹا ہے",
  "rebar.an.issue.close_nodes": "نوڈز قریب ہیں مگر ملائے نہیں گئے",
- "rebar.an.issue.unsupported": "کسی سپورٹ تک راستہ نہیں",
- "rebar.host.pile": "پائل",
- "rebar.host.raft": "رافٹ فاؤنڈیشن",
- "rebar.host.strip_footing": "پٹی بنیاد"
+ "rebar.an.issue.unsupported": "کسی سپورٹ تک راستہ نہیں"
 }

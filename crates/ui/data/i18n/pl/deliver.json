@@ -49,9 +49,9 @@
  "deliver.job.ifc": "Zapisywanie pliku IFC",
  "deliver.card.after": "Po zastosowaniu zapisz te pliki",
  "deliver.card.folder": "do {dir}",
- "deliver.busy": "Nie zapisano plików: trwa jeszcze inne przekazanie. Otwórz Plik > Dostarcz, gdy się zakończy.",
- "deliver.busy_apply": "Nie zastosowano: trwa jeszcze inne przekazanie. Zastosuj ponownie, gdy się zakończy.",
- "deliver.card.exists": "{name} już istnieje: zostaje zachowany, nowy plik dostanie wolną nazwę",
+ "deliver.busy": "Plików nie zapisano: trwa inne wydanie. Po jego zakończeniu otwórz Plik > Rysunki i pliki.",
+ "deliver.busy_apply": "Nie zastosowano: trwa inne wydanie. Zastosuj ponownie po jego zakończeniu.",
+ "deliver.card.exists": "{name} istnieje: zostaje, a nowy plik otrzyma wolną nazwę",
  "deliver.card.replace": "Zastąp {name}",
  "deliver.done.undo_keeps": "Cofnięcie nie usuwa tych plików."
 }

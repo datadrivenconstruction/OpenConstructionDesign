@@ -351,14 +351,14 @@ pub fn scope_words(ed: &Editor, cats: &[Cat], scope: Option<&super::Scope>, lang
     if let Some(s) = scope {
         return s.words(ed, lang);
     }
-    let each: Vec<(Cat, String)> = cats.iter().map(|&c| (c, super::Scope::unsaid(ed, c).words(ed, lang))).collect();
+    let each: Vec<(Cat, String)> = cats.iter().map(|&c| (c, super::Scope::placed(ed, c).words(ed, lang))).collect();
     match each.windows(2).all(|w| w[0].1 == w[1].1) {
         true => each.first().map_or_else(String::new, |e| e.1.clone()),
         false => each.iter().map(|(c, w)| format!("{}: {w}", c.title_in(lang))).collect::<Vec<_>>().join("; "),
     }
 }
 
-/// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::unsaid`]).
+/// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::placed`]).
 pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>) -> Multi {
     let u = ed.tool.units;
     let mut cats: Vec<Cat> = vec![];
@@ -369,7 +369,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
     }
     let parts: Vec<Table> = cats
         .iter()
-        .map(|&c| super::build_scope(ed, c, lang, &scope.cloned().unwrap_or_else(|| super::Scope::unsaid(ed, c))))
+        .map(|&c| super::build_scope(ed, c, lang, &scope.cloned().unwrap_or_else(|| super::Scope::placed(ed, c))))
         .collect();
     let mut cols = vec![super::col(
         "cat",

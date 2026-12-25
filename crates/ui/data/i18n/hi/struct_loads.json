@@ -25,9 +25,15 @@
  "struct_loads.name": "नाम",
  "struct_loads.delete_case": "केस और उसके लोड हटाएँ",
  "struct_loads.show": "लोड मान दिखाएँ",
- "struct_loads.bare": "{n} स्लैब पर कोई दर्ज लोड नहीं है।",
+ "struct_loads.bare": {
+  "one": "# स्लैब पर कोई दर्ज लोड नहीं है।",
+  "other": "# स्लैब पर कोई दर्ज लोड नहीं है।"
+ },
  "struct_loads.select": "उन्हें चुनें",
- "struct_loads.unread": "इस प्रोजेक्ट के {n} लोड गणना में नहीं लिए जाते।",
+ "struct_loads.unread": {
+  "one": "इस प्रोजेक्ट का # लोड गणना में नहीं लिया जाता।",
+  "other": "इस प्रोजेक्ट के # लोड गणना में नहीं लिए जाते।"
+ },
  "struct_loads.err_case": "लोड केस का नाम दर्ज करें।",
  "struct_loads.err_number": "0 से बड़ी संख्या दर्ज करें।",
  "struct_loads.err_position": "आरंभ से दूरी दर्ज करें, 0 या अधिक।",

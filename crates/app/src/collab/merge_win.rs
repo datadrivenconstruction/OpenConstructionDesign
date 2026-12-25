@@ -5,6 +5,7 @@
 //! says that deletions are not detected; a file with no key in common is refused. The assistant's
 //! `merge_copy` opens the same window with its picks set.
 
+use crate::ui_kit::GridExt as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -228,7 +229,7 @@ fn counts(ui: &mut egui::Ui, a: &EditorApp, plan: &MergePlan) {
     egui::Grid::new("ddc.merge.counts")
         .num_columns(5)
         .striped(true)
-        .show(ui, |ui| {
+        .show_sided(ui, "ddc.merge.counts", |ui| {
             for k in [
                 "",
                 "merge.added",

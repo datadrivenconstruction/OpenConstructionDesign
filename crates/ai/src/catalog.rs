@@ -326,6 +326,7 @@ fn run_checks() -> Schema {
             )),
         ),
         ("offset", opt(desc("Skip this many findings: the next page, as next.offset of the reply gives it", int()))),
+        ("severity", opt(desc("Least severity listed: error, or warning (with errors); left out: everything", enum_(&["error", "warning"])))),
     ])
 }
 
@@ -3446,7 +3447,7 @@ static CATALOG: &[ToolSpec] = &[
     read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(3),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
     read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
-    read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(3),
+    read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(4),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
     read("clash", "Find clashes between two groups of elements, also across linked models.", clash).at_version(2),
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
@@ -3843,9 +3844,13 @@ pub fn schemas_at(ceiling: Tier, images: bool) -> Vec<ToolSchema> {
 }
 
 pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
-    (s.input)().validate(args).map_err(|e| match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
-        Some(h) => format!("{e}; {}", h.2),
-        None => e,
+    let input = (s.input)();
+    input.validate(args).map_err(|e| {
+        let e = match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
+            Some(h) => format!("{e}; {}", h.2),
+            None => e,
+        };
+        format!("{e}; call shape: {}", input.sample(""))
     })
 }
 
@@ -4887,6 +4892,18 @@ mod tests {
         ok("edit_type", json!({ "title": "t", "type": "mep_system:2", "sizes": [{ "domain": "duct", "shape": "rect", "from": "300x200", "to": "400x200" }] }));
         ok("edit_type", json!({ "title": "t", "ref": "stair:4", "name": "St 180", "params": [{ "name": "Riser max", "value": "180" }] }));
         ok("discard_option", json!({ "id": 3 }));
+    }
+
+    #[test]
+    fn every_tool_shows_a_call_shape_that_it_accepts() {
+        for s in catalog() {
+            let shape = (s.input)().sample("");
+            assert_eq!((s.input)().validate(&shape), Ok(()), "{} {shape}", s.name);
+            let e = validate(s, &json!({"no_such_argument": 1})).unwrap_err();
+            assert!(e.contains("call shape: {"), "{}: {e}", s.name);
+        }
+        let e = validate(spec("delete_elements"), &json!({"title": "x", "refs": ["wall:1"]})).unwrap_err();
+        assert!(e.contains(r#""target":{"refs":["wall:12"]}"#), "{e}");
     }
 
     #[test]

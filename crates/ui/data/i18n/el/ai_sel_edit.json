@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Αλλαγή με λόγια: {only}",
+ "ai.sel_edit.hint": "π.χ. να ανοίγει προς τον διάδρομο",
+ "ai.sel_edit.send": "Αλλαγή",
+ "ai.sel_edit.cancel": "Άκυρο",
+ "ai.sel_edit.no_key": "Συνδέστε πρώτα ένα μοντέλο ΤΝ",
+ "ai.sel_edit.connect": "Σύνδεση",
+ "ai.sel_edit.busy": "Ο βοηθός εργάζεται ακόμη",
+ "ai.sel_edit.only": "Μόνο: {only}",
+ "ai.sel_edit.only_tip": "Ο βοηθός αλλάζει μόνο αυτά τα στοιχεία. Κάντε κλικ για άρση του περιορισμού.",
+ "ai.sel_edit.refused": "Χωρίς αλλαγή: η επεξεργασία περιορίζεται σε {only}."
+}

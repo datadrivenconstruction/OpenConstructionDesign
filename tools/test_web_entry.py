@@ -3,6 +3,7 @@
 """Bundle entry ddc-editor.js against the ERP bridge ddc-web-bridge/1: every message it posts passes
 the contract schema, and it behaves as the host expects (python -m unittest tools/test_web_entry.py).
 Needs node; the wasm module and the page are stand-ins (tools/web/entry_harness.mjs)."""
+import hashlib
 import json
 import shutil
 import subprocess
@@ -65,6 +66,27 @@ class WebEntry(unittest.TestCase):
     def test_a_file_that_cannot_be_had_is_told_to_the_editor(self):
         failed = {c[0] for c in self.calls("assets", "asset_failed")}
         self.assertEqual(failed, {"fonts/NotoSansSC.ttf", "i18n/xx.json", "i18n/none.json"})
+
+    def test_the_site_page_tells_the_editor_too(self):
+        # the page's own functions, with a stand-in fetch: one file arrives, one is offline, one is damaged
+        page = (WEB / "site.html").read_text(encoding="utf-8")
+        part = page[page.index("  async function bytesOf("):page.index("  try {\n    const sample")]
+        script = """
+const at = (p) => p, sha = "%s", said = [];
+const manifest = Promise.resolve({ files: ["ok", "off", "bad", "gone"].map((path) => ({ path, load: "on_demand", sha256: sha })) });
+const answer = { ok: "abc", bad: "abd" };
+globalThis.fetch = async (p) => {
+  if (p === "off") throw new Error("offline");
+  return p in answer ? new Response(answer[p]) : new Response("", { status: 404 });
+};
+console.warn = () => {};
+const ed = { add_asset: (p, b) => said.push(["add", p, b.length]), asset_failed: (p) => said.push(["failed", p]) };
+%s
+for (const p of ["ok", "off", "bad", "gone", "unknown"]) await asset(ed, p);
+console.log(JSON.stringify(said));
+""" % (hashlib.sha256(b"abc").hexdigest(), part)
+        out = subprocess.run(["node", "--input-type=module", "-"], input=script, capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [["add", "ok", 3]] + [["failed", p] for p in ("off", "bad", "gone", "unknown")])
 
     def test_the_project_keeps_its_name_after_the_load(self):
         for name, load in [("edit", "load_package"), ("view", "load_model")]:

@@ -25,9 +25,15 @@
  "struct_loads.name": "Name",
  "struct_loads.delete_case": "Lastfall und seine Lasten löschen",
  "struct_loads.show": "Lastwerte anzeigen",
- "struct_loads.bare": "{n} Decken haben keine eingegebene Last.",
+ "struct_loads.bare": {
+  "one": "# Decke hat keine eingegebene Last.",
+  "other": "# Decken haben keine eingegebene Last."
+ },
  "struct_loads.select": "Diese auswählen",
- "struct_loads.unread": "{n} Lasten dieses Projekts werden von der Berechnung nicht erfasst.",
+ "struct_loads.unread": {
+  "one": "# Last dieses Projekts wird von der Berechnung nicht erfasst.",
+  "other": "# Lasten dieses Projekts werden von der Berechnung nicht erfasst."
+ },
  "struct_loads.err_case": "Namen für den Lastfall eingeben.",
  "struct_loads.err_number": "Zahl größer als 0 eingeben.",
  "struct_loads.err_position": "Abstand vom Anfang eingeben, 0 oder mehr.",

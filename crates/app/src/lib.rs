@@ -27,6 +27,8 @@ mod app2_fx;
 #[cfg(test)]
 mod btn_fix_tests;
 #[cfg(test)]
+mod number_fields_tests;
+#[cfg(test)]
 mod sched_view_tests;
 #[cfg(test)]
 mod ux_layout_tests;
@@ -167,6 +169,8 @@ pub mod layer_split;
 pub mod mat_anchor;
 pub mod logo_ui;
 pub mod mat_tex;
+#[cfg(test)]
+mod material_colour_tests;
 pub use ddc_view::measure as measure_api;
 pub mod mep3d;
 pub mod circuit_edit;
@@ -219,6 +223,7 @@ pub mod plan_crop;
 pub mod plan_hud;
 pub mod plan_range;
 pub mod plan_view;
+mod plan_body_drag;
 pub mod wire_plan;
 pub mod room_label_fit;
 pub mod room_finish;
@@ -497,6 +502,10 @@ pub(crate) fn with_test_lang<R>(ru: bool, f: impl FnOnce() -> R) -> R {
 
 /// A catalog string by key in the current language; `{name}` in it comes from `args`.
 pub fn tr(key: &str, args: &[(&str, &str)]) -> String {
+    #[cfg(test)]
+    if let Some(l) = LOCALE_HERE.with(std::cell::Cell::get) {
+        return tr_in(l, key, args);
+    }
     if ui_lang_now() {
         tr_lang(true, key, args)
     } else {

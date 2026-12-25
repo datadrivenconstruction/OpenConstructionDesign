@@ -26,6 +26,10 @@ const MAX_ARC_PTS: usize = 2000;
 const KINK: f64 = 0.5 * std::f64::consts::PI / 180.0;
 /// An extrusion shorter than this many section depths is a block, not a member.
 const MEMBER_ASPECT: f64 = 3.0;
+/// A frame member spans between nodes. Anything shorter or thinner than this is a piece of a
+/// fitting or a machine (pin, weld bead, washer, cage bar), with no node to meet and no mill.
+const MEMBER_MIN_LENGTH: f64 = 0.5;
+const MEMBER_MIN_DEPTH: f64 = 0.01;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tags {
@@ -73,6 +77,21 @@ pub struct SectionInfo {
     pub centroid: V2,
 }
 
+/// Whether an outline turns both ways, as every rolled open section does.
+fn reentrant(pts: &[V2]) -> bool {
+    let n = pts.len();
+    let (mut left, mut right) = (false, false);
+    for i in 0..n {
+        let (a, b, c) = (pts[i], pts[(i + 1) % n], pts[(i + 2) % n]);
+        let (u, v) = ((b.x - a.x, b.y - a.y), (c.x - b.x, c.y - b.y));
+        let cross = u.0 * v.1 - u.1 * v.0;
+        let tol = 1e-6 * (u.0.hypot(u.1) * v.0.hypot(v.1));
+        left |= cross > tol;
+        right |= cross < -tol;
+    }
+    left && right
+}
+
 pub fn section_info(s: &Section) -> Option<SectionInfo> {
     let pts = s.outer.tessellate(1e-3);
     if pts.len() < 3 {
@@ -104,7 +123,7 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
     let min_side = w.min(h);
     let shape = if !s.holes.is_empty() {
         Shape::Hollow
-    } else if min_side > 0.0 && thin < 0.35 * min_side {
+    } else if min_side > 0.0 && thin < 0.35 * min_side && reentrant(&pts) {
         Shape::Open
     } else {
         Shape::Bar
@@ -254,9 +273,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
                 let (a, b) = (v3(c.x, c.y, *start), v3(c.x, c.y, *end));
                 let (wa, wb) = (world(frame, z0, a), world(frame, z0, b));
                 ext = Some((wa, [wb[0] - wa[0], wb[1] - wa[1], wb[2] - wa[2]]));
-                if (end - start).abs() >= MEMBER_ASPECT * si.depth {
-                    member = Some(mk(&si, vec![wa, wb], false, None));
-                }
+                member = Some(mk(&si, vec![wa, wb], false, None));
             }
         }
         Form::Sweep { profile, path } => {
@@ -278,6 +295,12 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         }
         _ => {}
     }
+    let member = member.filter(|m| {
+        let long: f64 = m.axis.windows(2).map(|w| (0..3).map(|k| (w[1][k] - w[0][k]).powi(2)).sum::<f64>().sqrt()).sum();
+        // no pin, bead, washer or bushing is a rolled open section, so its stubs still count
+        let floor = if m.shape == Shape::Open { 0.0 } else { MEMBER_MIN_LENGTH };
+        m.depth >= MEMBER_MIN_DEPTH && long >= floor.max(MEMBER_ASPECT * m.depth) - 1e-9
+    });
     Built { part, member, info, ext }
 }
 
@@ -336,12 +359,14 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         let z0 = level_z(m, s.level);
         let dims = bbox_dims(&q.bbox);
         let min_ext = dims.iter().copied().fold(f64::MAX, f64::min);
-        let glass = s.material.to_lowercase().contains("glass") || s.material.to_lowercase().contains("glaz");
-        let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass };
+        // the class of the name, so that glass wool or foam glass is insulation, not glazing
+        let glass = crate::material_look::look_of(&s.material).is_some_and(|l| l.key == "glass");
+        let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass, thin_ok: false };
         let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
         if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {
             mb.bearing = load_bearing(s.ifc.as_ref(), &s.material, si, &tags);
         }
+        b.part.thin_ok = comes_thin(&s.material, b.info.as_ref(), dims.iter().copied().fold(0.0, f64::max));
         if let Some(si) = b.info {
             // a tube's size is its outside; its wall counts only when below what is rolled
             let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL { si.min_side } else { si.thin };
@@ -355,6 +380,21 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         inp.members.extend(b.member);
     }
     Ok(())
+}
+
+/// Whether a part of this material and section exists a millimetre thin: any known material but
+/// the bulk ones (a part given none gets concrete), except a steel tube of 1 m or more walled below catalogue
+/// (a short one is a sleeve or bushing).
+fn comes_thin(material: &str, si: Option<&SectionInfo>, size: f64) -> bool {
+    const BULK: [&str; 10] =
+        ["concrete", "masonry", "brick", "stone", "gravel", "soil", "paving", "asphalt", "grass", "water"];
+    let base = tags_of(material).0;
+    let (look, mech) = (crate::material_look::look_of(&base), mech_defaults(&base));
+    if (look.is_none() && mech.is_none()) || look.is_some_and(|l| BULK.contains(&l.key)) {
+        return false;
+    }
+    let steel = mech.is_some_and(|d| d.class == "steel") || is_grade(&base);
+    !(steel && size >= 1.0 && si.is_some_and(|s| s.shape == Shape::Hollow && s.thin < MIN_WALL))
 }
 
 /// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
@@ -373,8 +413,12 @@ fn load_bearing(ifc: Option<&SolidIfc>, material: &str, si: &SectionInfo, tags: 
     rolled
         || tags.bend.is_some()
         || class.is_some_and(|c| frame.contains(&c))
-        // grades the material defaults do not name
-        || ["s275", "s420", "s460"].iter().any(|g| base.to_lowercase().contains(g))
+        || is_grade(&base)
+}
+
+/// Structural steel grades the material defaults do not name.
+fn is_grade(material: &str) -> bool {
+    ["s275", "s420", "s460"].iter().any(|g| material.to_lowercase().contains(g))
 }
 
 /// Plates with what they join, bolts with edge distance and pitch.

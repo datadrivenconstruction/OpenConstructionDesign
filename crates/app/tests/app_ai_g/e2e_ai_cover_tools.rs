@@ -182,7 +182,8 @@ fn phases_are_added_and_set_and_an_unknown_one_names_the_phases() {
 
 #[test]
 fn every_element_is_moved_to_a_phase_at_once_and_quantities_split_by_phase() {
-    let (mut ed, _) = fixture();
+    let (mut ed, level) = fixture();
+    add_wall(&mut ed, level, (0.0, 5.0), (10.0, 5.0));
     let calls = vec![
         ("edit_phases", json!({"title": "Stock", "action": "set", "refs": ["all"], "created": "Existing"})),
         ("edit_phases", json!({"title": "Dem", "action": "set", "refs": ["wall:1"], "demolished": "Demolition"})),
@@ -194,7 +195,14 @@ fn every_element_is_moved_to_a_phase_at_once_and_quantities_split_by_phase() {
         assert_eq!(ed.model.element_phase(table, id).unwrap().created, existing, "{table} {id}");
     }
     let (_s, p) = run(&mut ed, vec![tool("quantities", json!({"target": "wall", "group_by": "phase"}))]);
-    let text = format!("{:?}", tool_results(&p));
-    assert!(text.contains("demolished") && text.contains("existing"), "{text}");
+    let reply = parsed(&tool_results(&p)[0].0);
+    let mut groups: Vec<(&str, i64)> = reply["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| (g["key"].as_str().unwrap(), g["count"].as_i64().unwrap()))
+        .collect();
+    groups.sort_unstable();
+    assert_eq!(groups, [("demolished", 1), ("existing", 1)], "{reply}");
 }
 

@@ -20,6 +20,8 @@ const ENDED_KEPT: usize = 64;
 /// input, a turn), before `draft_status`, `request_apply` and `changeset_commit`. Until a card is
 /// drawn the UI knows it is behind (`FromWorker::AgentDrafts::late`) and refuses its Apply.
 pub(super) const VIEW_GAP: Duration = Duration::from_millis(100);
+/// A large draft's card costs more than `VIEW_GAP`: its gap grows with the cost, up to this.
+const VIEW_GAP_MAX: Duration = ddc_ai::limits::VIEW_GAP_MAX.dur();
 
 /// What the agent reads with every queued write.
 pub fn queued_note(number: u32) -> String {
@@ -170,6 +172,8 @@ pub(super) struct AgentDrafts {
     /// Connections whose card does not show their last write yet (drawn less than `VIEW_GAP` ago).
     view_late: Vec<String>,
     last_view: Option<Instant>,
+    /// What building the last card took.
+    view_cost: Duration,
     /// True while the worker runs an agent's call (see `Core::on_mcp`).
     pub(super) in_mcp: bool,
     /// A flush draws every card, however recent the last picture is.
@@ -320,13 +324,19 @@ impl Core {
         }
     }
 
+    /// Cards of a series take at most about a fifth of its time.
+    fn view_gap(&self) -> Duration {
+        (self.drafts.view_cost * 4).clamp(VIEW_GAP, VIEW_GAP_MAX)
+    }
+
     /// Time until a card that was left out must be drawn.
     pub(super) fn views_due(&self) -> Option<Duration> {
         if self.drafts.view_late.is_empty() {
             return None;
         }
-        let since = self.drafts.last_view.map_or(VIEW_GAP, |t| t.elapsed());
-        Some(VIEW_GAP.saturating_sub(since))
+        let gap = self.view_gap();
+        let since = self.drafts.last_view.map_or(gap, |t| t.elapsed());
+        Some(gap.saturating_sub(since))
     }
 
     /// Between two messages: a card whose time has come is drawn, however many calls are queued.
@@ -409,7 +419,7 @@ impl Core {
     /// Runs `f` with this connection's draft on the copy, then the chat's plan comes back.
     /// `picture`: the card is drawn again afterwards and the UI hears of it.
     /// During an agent's call the copy may stay on the draft for the next call, and the card is
-    /// drawn at most once per `VIEW_GAP` (and once after the last of a series).
+    /// drawn at most once per `view_gap` (and once after the last of a series).
     fn on_draft<R>(
         &mut self,
         actor: &str,
@@ -477,7 +487,7 @@ impl Core {
             d.number = self.drafts.next_number;
         }
         let hold = self.drafts.in_mcp && out.is_ok() && chat_empty && !self.broken;
-        let recent = self.drafts.last_view.is_some_and(|t| t.elapsed() < VIEW_GAP);
+        let recent = self.drafts.last_view.is_some_and(|t| t.elapsed() < self.view_gap());
         let defer = hold && !self.drafts.flushing && recent;
         if picture && out.is_ok() && d.history.is_none() {
             if defer && !self.plan.items.is_empty() {
@@ -488,6 +498,7 @@ impl Core {
                 self.drafts.view_late.retain(|a| a != actor);
                 d.view = None;
                 if !self.plan.items.is_empty() {
+                    let began = Instant::now();
                     let v = match self.build_view(true) {
                         Ok(v) => v,
                         Err(e) => {
@@ -495,6 +506,7 @@ impl Core {
                             self.undrawn(&self.plan)
                         }
                     };
+                    self.drafts.view_cost = began.elapsed();
                     d.view = Some(self.card(actor, d.number, v));
                 }
             }

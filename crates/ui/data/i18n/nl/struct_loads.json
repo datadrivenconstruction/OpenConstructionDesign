@@ -25,9 +25,15 @@
  "struct_loads.name": "Naam",
  "struct_loads.delete_case": "Het geval en zijn belastingen verwijderen",
  "struct_loads.show": "Belastingwaarden tonen",
- "struct_loads.bare": "{n} vloeren hebben geen ingevoerde belasting.",
+ "struct_loads.bare": {
+  "one": "# vloer heeft geen ingevoerde belasting.",
+  "other": "# vloeren hebben geen ingevoerde belasting."
+ },
  "struct_loads.select": "Selecteren",
- "struct_loads.unread": "{n} belastingen van dit project worden niet meegenomen in de berekening.",
+ "struct_loads.unread": {
+  "one": "# belasting van dit project wordt niet meegenomen in de berekening.",
+  "other": "# belastingen van dit project worden niet meegenomen in de berekening."
+ },
  "struct_loads.err_case": "Voer een naam in voor het belastingsgeval.",
  "struct_loads.err_number": "Voer een getal groter dan 0 in.",
  "struct_loads.err_position": "Voer de afstand vanaf het begin in, 0 of meer.",

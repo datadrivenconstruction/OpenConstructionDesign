@@ -8,6 +8,7 @@
 //! later. A zero-height first grid row carries the header texts, so a column is never narrower
 //! than its title. Text comes from an explicit language, never from the global one.
 
+use crate::ui_kit::GridExt as _;
 use ddc_ui::sem::{space, stroke};
 use ddc_ui::theme::{self, Role};
 use ddc_ui::widgets::{text::paint_in, Button};
@@ -115,10 +116,12 @@ pub(super) fn show(
     let row = th.d().row;
     let gap = ui.spacing().item_spacing.x;
     let (hr, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), row), Sense::hover());
-    let rel: Option<Vec<f32>> = prev
-        .as_ref()
-        .filter(|g| g.body.len() == n)
-        .map(|g| g.body.iter().map(|x| x - g.body[0]).collect());
+    // read right to left the rows stand against the right edge, and the names go with them
+    let turned = ui.layout().prefer_right_to_left();
+    let rel: Option<Vec<f32>> = prev.as_ref().filter(|g| g.body.len() == n).map(|g| {
+        let from = if turned { hr.left() } else { g.body[0] };
+        g.body.iter().map(|x| x - from).collect()
+    });
     let mut lefts = Vec::with_capacity(n);
     let mut next = hr.left();
     for (i, w) in widths.iter().enumerate() {
@@ -164,7 +167,7 @@ pub(super) fn show(
                 .max_col_width(cap)
                 .num_columns(n)
                 .striped(true)
-                .show(ui, |ui| {
+                .show_sided(ui, (id, "grid"), |ui| {
                     for w in &widths {
                         ui.allocate_space(egui::vec2(*w, 0.0));
                     }
@@ -334,6 +337,32 @@ mod tests {
     fn column_edges_of_header_and_rows_match_ru() {
         edges_match(&CAT_COLS, "t.cats", true);
         edges_match(&FILTER_COLS, "t.flts", true);
+    }
+
+    #[test]
+    fn column_names_stand_over_their_rows_right_to_left() {
+        let ctx = crate::layout_contract::font_ctx();
+        let mut th = Theme::new(Mode::Dark, Density::Compact);
+        for _ in 0..5 {
+            run(&ctx, &mut th, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.with_layout(egui::Layout::top_down(Align::Max), |ui| {
+                        show(ui, "t.rtl", &CAT_COLS, false, rows_h(ui, 10.0), |ui, rec| {
+                            for c in 0..CAT_COLS.len() {
+                                rec.at(ui, c);
+                                ui.label("1");
+                            }
+                            rec.end_row(ui);
+                        });
+                    });
+                });
+            });
+        }
+        let g = geo(&ctx, "t.rtl").expect("geo");
+        assert!(g.body[0] > g.view.left() + 100.0, "the rows did not turn: {:?}", g.body);
+        for (i, (h, b)) in g.head.iter().zip(&g.body).enumerate() {
+            assert!((h.left() - b).abs() < 0.5, "column {i}: {h:?} vs {b}");
+        }
     }
 
     fn elided(s: &egui::Shape, out: &mut Vec<String>) {

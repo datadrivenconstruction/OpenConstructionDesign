@@ -505,6 +505,7 @@ pub fn run_commands(app: &mut crate::shell::EditorApp, argv: &[String]) -> Resul
 #[test]
 fn a_frame_the_device_cannot_paint_is_an_error_with_its_cause() {
     let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+    let _one = crate::ai::render_off::one_picture();
     let wide = max_side(&rs) + 1;
     let ctx = egui::Context::default();
     let px = frame(&rs, &ctx, (wide, 16), 1.0, 1, None, |_, _| {});

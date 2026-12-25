@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Промяна с думи: {only}",
+ "ai.sel_edit.hint": "напр. да се отваря към коридора",
+ "ai.sel_edit.send": "Промени",
+ "ai.sel_edit.cancel": "Отказ",
+ "ai.sel_edit.no_key": "Първо свържете модел с ИИ",
+ "ai.sel_edit.connect": "Свържи",
+ "ai.sel_edit.busy": "Асистентът още работи",
+ "ai.sel_edit.only": "Само: {only}",
+ "ai.sel_edit.only_tip": "Асистентът променя само тези елементи. Щракнете, за да премахнете ограничението.",
+ "ai.sel_edit.refused": "Без промяна: тази редакция е ограничена до {only}."
+}

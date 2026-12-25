@@ -50,7 +50,7 @@ impl Depth {
             let (y0, y1) = (ys[0].min(ys[1]).min(ys[2]).max(0.0) as usize, ys[0].max(ys[1]).max(ys[2]).max(0.0) as usize);
             for y in y0..=y1.min(h - 1) {
                 for x in x0..=x1.min(w - 1) {
-                    let q = d.min + Vec2::new(x as f32, y as f32) * cell;
+                    let q = d.min + Vec2::new(cell * x as f32, cell * y as f32);
                     let a = ((p[1].y - p[2].y) * (q.x - p[2].x) + (p[2].x - p[1].x) * (q.y - p[2].y)) / den;
                     let b = ((p[2].y - p[0].y) * (q.x - p[2].x) + (p[0].x - p[2].x) * (q.y - p[2].y)) / den;
                     let c = 1.0 - a - b;
@@ -209,7 +209,7 @@ pub fn place(at: &[(Pos2, Vec2, Vec2)], body: Rect, arrows: &[[Pos2; 2]], grips:
             let (nx, ny) = (((inside.width() - size.x) / step).floor(), ((inside.height() - size.y) / step).floor());
             for y in 0..=ny.max(-1.0) as i32 {
                 for x in 0..=nx.max(-1.0) as i32 {
-                    let r = Rect::from_min_size(inside.min + Vec2::new(x as f32, y as f32) * step, size);
+                    let r = Rect::from_min_size(inside.min + Vec2::new(step * x as f32, step * y as f32), size);
                     let near = (r.clamp(tip) - tip).length();
                     if best.is_some_and(|b| near >= b.0) || !free(r) {
                         continue;

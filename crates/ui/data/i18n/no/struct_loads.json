@@ -25,9 +25,15 @@
  "struct_loads.name": "Navn",
  "struct_loads.delete_case": "Slett tilfellet og lastene",
  "struct_loads.show": "Vis lastverdier",
- "struct_loads.bare": "{n} dekker har ingen innlagt last.",
+ "struct_loads.bare": {
+  "one": "# dekke har ingen innlagt last.",
+  "other": "# dekker har ingen innlagt last."
+ },
  "struct_loads.select": "Velg dem",
- "struct_loads.unread": "{n} laster i dette prosjektet tas ikke med i beregningen.",
+ "struct_loads.unread": {
+  "one": "# last i dette prosjektet tas ikke med i beregningen.",
+  "other": "# laster i dette prosjektet tas ikke med i beregningen."
+ },
  "struct_loads.err_case": "Angi et navn på lasttilfellet.",
  "struct_loads.err_number": "Angi et tall større enn 0.",
  "struct_loads.err_position": "Angi avstanden fra starten, 0 eller mer.",

@@ -25,9 +25,13 @@
  "struct_loads.name": "ชื่อ",
  "struct_loads.delete_case": "ลบกรณีและน้ำหนักบรรทุกของกรณี",
  "struct_loads.show": "แสดงค่าน้ำหนักบรรทุก",
- "struct_loads.bare": "มีพื้น {n} แผ่นที่ยังไม่ได้ป้อนน้ำหนักบรรทุก",
+ "struct_loads.bare": {
+  "other": "มีพื้น # แผ่นที่ยังไม่ได้ป้อนน้ำหนักบรรทุก"
+ },
  "struct_loads.select": "เลือกพื้นเหล่านั้น",
- "struct_loads.unread": "น้ำหนักบรรทุก {n} รายการของโครงการนี้ไม่ถูกนำไปคำนวณ",
+ "struct_loads.unread": {
+  "other": "น้ำหนักบรรทุก # รายการของโครงการนี้ไม่ถูกนำไปคำนวณ"
+ },
  "struct_loads.err_case": "ป้อนชื่อกรณีน้ำหนักบรรทุก",
  "struct_loads.err_number": "ป้อนตัวเลขที่มากกว่า 0",
  "struct_loads.err_position": "ป้อนระยะจากจุดเริ่มต้น ตั้งแต่ 0 ขึ้นไป",

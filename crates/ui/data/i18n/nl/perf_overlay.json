@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Niet getekend: {v} onderdelen: boven de framelimiet van deze GPU",
  "v3d.status.loading": "Geometrie laden: een deel van het model staat nog niet op het scherm",
  "v3d.status.coarse": "Vereenvoudigde vormen: {v}: het exacte mesh staat niet in het geheugen",
+ "v3d.status.view_only": "Alleen vereenvoudigde weergave: te weinig vrij geheugen om te bewerken ({v} GB nodig); wijzigingen, ook materialen en kleuren, zijn opgeslagen en verschijnen hier na opnieuw openen",
  "v3d.status.index": "Selectie-index wordt opgebouwd: nog geen hover, klikken zoekt alles",
  "v3d.status.refining": "Weergave verfijnen: nog {v}",
  "v3d.status.families": "Eenvoudiger getekende families: {v}: boven de driehoekslimiet, exports behouden alle details"

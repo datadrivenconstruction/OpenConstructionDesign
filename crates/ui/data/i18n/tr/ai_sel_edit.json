@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Sözle değiştir: {only}",
+ "ai.sel_edit.hint": "ör. koridora doğru açılsın",
+ "ai.sel_edit.send": "Değiştir",
+ "ai.sel_edit.cancel": "İptal",
+ "ai.sel_edit.no_key": "Önce bir yapay zekâ modeli bağlayın",
+ "ai.sel_edit.connect": "Bağlan",
+ "ai.sel_edit.busy": "Yardımcı hâlâ çalışıyor",
+ "ai.sel_edit.only": "Yalnızca: {only}",
+ "ai.sel_edit.only_tip": "Yardımcı yalnızca bu öğeleri değiştirir. Sınırı kaldırmak için tıklayın.",
+ "ai.sel_edit.refused": "Değiştirilmedi: bu düzenleme {only} ile sınırlı."
+}

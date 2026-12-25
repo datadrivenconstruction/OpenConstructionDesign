@@ -203,6 +203,7 @@ pub fn rows_of_in(m: &Model, items: &[Item], u: Units, mark: DecimalMark) -> Vec
     let lists: Vec<Vec<Prop>> = items
         .iter()
         .map(|(k, id)| m.props(k, *id).unwrap_or_default())
+        .map(|l| l.into_iter().filter(|p| !ddc_model::is_import_note(&p.0)).collect())
         .collect();
     common_rows_in(&lists, u, mark)
 }
@@ -225,7 +226,7 @@ pub fn filter_rows(rows: &[Row], q: &str) -> Vec<usize> {
 /// Number typed by the user, read in the locale of `mark` (`1,250` is 1250 with a point mark and
 /// 1.25 with a comma mark); finite values only.
 fn plain_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
-    let c = ddc_ui::numparse::canonical(s, mark)?;
+    let c = ddc_ui::numparse::canonical(&units::typed_groups(s, mark), mark)?;
     ddc_model::parse_invariant(&c).ok_or(NumError::NotNumber)
 }
 
@@ -331,6 +332,9 @@ fn set_groups(ed: &mut Editor, groups: Vec<(Sql, Vec<Item>)>, key: &str, unit: &
     if groups.iter().all(|g| g.1.is_empty()) {
         return Ok(false);
     }
+    if ddc_model::is_import_note(key) {
+        return Err(Refuse::Locked);
+    }
     let (key, unit) = (key.to_string(), unit.to_string());
     let f = OpFn(Arc::new(move |m: &mut Model| {
         for (v, list) in groups.iter().filter(|g| !g.1.is_empty()) {
@@ -420,7 +424,7 @@ pub fn new_prop(set: &str, name: &str, value: &str, mark: DecimalMark) -> Result
     if matches!(word.as_str(), "inf" | "infinity" | "nan") {
         return Err(refuse());
     }
-    let v = match ddc_ui::numparse::canonical(value, mark) {
+    let v = match ddc_ui::numparse::canonical(&units::typed_groups(value, mark), mark) {
         Err(NumError::CommaDecimal) => return Err(Refuse::Comma(value.trim().to_string())),
         Err(_) => Sql::Text(value.to_string()),
         Ok(c) => match c.parse::<f64>() {
@@ -469,7 +473,7 @@ const DERIVED: [&str; 3] = ["IFC.", "Material.", "type."];
 
 /// Whether the row `key` may be removed (a stored property, not a derived one).
 pub fn removable(key: &str) -> bool {
-    !DERIVED.iter().any(|d| key.starts_with(d))
+    !DERIVED.iter().any(|d| key.starts_with(d)) && !ddc_model::is_import_note(key)
 }
 
 /// Whether the row gets the Remove context menu: editable and read-only rows alike.

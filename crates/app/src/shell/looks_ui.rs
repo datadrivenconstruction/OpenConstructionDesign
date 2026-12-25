@@ -81,6 +81,7 @@ impl EditorApp {
         p.theme = l.theme.clone();
         p.accent.clear();
         p.font = l.font.clone();
+        l.face().chosen();
         p.text_size = l.text_size;
         p.ui_scale = l.ui_scale;
         p.density = l.density.clone();
@@ -317,7 +318,10 @@ cmds! {
     h_accent_7 => "ui.accent.graphite", |a| accent(a, 7);
     h_accent_reset => "ui.accent.reset", |a| a.set_pref(|p| p.accent.clear());
     h_font_inter => "ui.font.inter", |a| a.set_pref(|p| p.font = "inter".into());
-    h_font_plex => "ui.font.plex", |a| a.set_pref(|p| p.font = "plex".into());
+    h_font_plex => "ui.font.plex", |a| {
+        UiFont::Plex.chosen();
+        a.set_pref(|p| p.font = "plex".into());
+    };
     h_font_system => "ui.font.system", |a| a.set_pref(|p| p.font = "system".into());
     h_text_up => "ui.text.larger", |a| text_step(a, true);
     h_text_down => "ui.text.smaller", |a| text_step(a, false);

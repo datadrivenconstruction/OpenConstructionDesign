@@ -9,6 +9,7 @@
 //! point and frame origin is shifted by the level elevation here.
 
 use ddc_geom::csg::BoolOp;
+use crate::mass::bool_link::latest_result;
 use ddc_geom::gsolid::{self, Frame as GFrame, Section as GSection};
 use ddc_geom::profile_cat::{self, PointList, ProfileSpec, Quantity};
 use ddc_geom::{v2, v3};
@@ -712,9 +713,14 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
             "geometry.boolean: a linked boolean keeps both operands; set keep_tool to true",
         ));
     }
+    // as part or tool, a part already cut stands for its result; edits still reach the operand
     let a_id = resolve_as(m, run, a, Cat::Mass)?;
+    let a_id = latest_result(&m.db, a_id)?;
     let b_id = match b {
-        Tool::Ref { of } => resolve_as(m, run, of, Cat::Mass)?,
+        Tool::Ref { of } => {
+            let id = resolve_as(m, run, of, Cat::Mass)?;
+            latest_result(&m.db, id)?
+        }
         Tool::Form { form } => {
             let level = host_level(m, "mass", a_id)?;
             let spec = body_spec(m, run, &tool_meta(level, "Tool"), form, false)?;

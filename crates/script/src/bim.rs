@@ -72,12 +72,30 @@ fn wall(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
     };
     let h = o.len_in("height", 3.0, 0.1, 1000.0)?;
     let ty = type_ref(&o, Cat::WallType)?;
+    let mut fields = vec![];
+    if let Some(list) = o.table("layers")? {
+        let mut layers = vec![];
+        for row in list.sequence_values::<Table>() {
+            let l = Opts::new("wall layer", Some(row?), lua)?;
+            let material = l.text("material", "")?;
+            let thickness = l.len_in("thickness", 0.0, 0.0005, 5.0)?;
+            l.done()?;
+            if material.is_empty() || thickness <= 0.0 {
+                return err("wall layer: needs material and thickness, e.g. {material = \"masonry\", thickness = \"250 mm\"}");
+            }
+            layers.push(serde_json::json!({"material": material, "thickness": thickness}));
+        }
+        if layers.is_empty() {
+            return err("wall: layers is a list, outside first, e.g. layers = {{material = \"masonry\", thickness = 0.25}}");
+        }
+        fields.push(Field::new("layers", OpValue::plain(serde_json::Value::from(layers))));
+    }
     o.done()?;
     if b.sub(a).len() < 0.01 {
         return err("wall: a and b are the same point");
     }
     let level = level(lua, "wall")?;
-    make(lua, "wall", Cat::Wall, NewEl::Wall { level, a: at(a), b: at(b), height: Len::m(h), top: None, ty, fields: vec![] })
+    make(lua, "wall", Cat::Wall, NewEl::Wall { level, a: at(a), b: at(b), height: Len::m(h), top: None, ty, fields })
 }
 
 /// `door` and `window` on a wall made by `wall{}`, centred `at` metres from the wall's start.

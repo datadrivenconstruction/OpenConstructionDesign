@@ -389,9 +389,9 @@ fn csm_inside(k: u32, p: vec3<f32>) -> f32 {
 fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     // the sun is below the horizon (`with_sun`): sky light only
     if (u.tone.y > 0.5) { return 0.0; }
-    if (u.params.w < 0.5) { return 1.0; }
+    if (SUN_MAPS == 0u || u.params.w < 0.5) { return 1.0; }
     let count = u32(clamp(u.csm_far.w, 1.0, 3.0));
-    if (count < 2u) {
+    if (SUN_MAPS < 2u || count < 2u) {
         lvp = u.light_vp;
         csm_i = 0.0;
         csm_n = 1.0;
@@ -574,6 +574,16 @@ fn palette(t: u32) -> vec3<f32> {
     }
 }
 
+// a face of a painted material wears its colour in the flat styles, whatever its class
+fn flat_colour(t: u32) -> vec3<f32> {
+    let l = tex_layer(t);
+    if (l > 0u && l <= 64u) {
+        let p = u.paint[(l - 1u) / 4u][(l - 1u) % 4u];
+        if (p > 0u) { return palette(0x40000000u | (p - 1u)); }
+    }
+    return palette(base_tag(t));
+}
+
 fn mark(c0: vec3<f32>, n: vec3<f32>, to_eye: vec3<f32>, selected: bool, hovered: bool, e: u32) -> vec3<f32> {
     // show-as-built recolour: fades from the track colour to the element's own
     let tn = anim_tint(e);
@@ -662,7 +672,7 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     // the world size of a pixel along the line, before any branch
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
-    o.color = shade(i);
+    o.color = line_ink(i);
     o.depth = line_depth(i, px);
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
@@ -739,6 +749,49 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
     return max(dx, dy);
 }
 
+// Edges and the ground grid, apart from `shade`: a software adapter runs every branch of the
+// function a fragment is in, so a line must not pay for the materials of a face.
+fn line_ink(i: VOut) -> vec4<f32> {
+    let p = picked(i);
+    let selected = p.x;
+    let hovered = p.y;
+    let dark = u.params.x;
+    if ((i.tag & 0xF0FFFFFFu) == 0x80000000u) {
+        if (clipped(i.world)) { discard; }
+        let ea = anim_alpha(i.elem);
+        if (ea < 1.0 && bayer4(i.clip.xy) > ea) { discard; }
+        if (u.fx.x < 0.5 && !selected && !hovered) { discard; }
+        // crease edges: selected one in accent, others thin, lighter in the dark theme
+        if (selected) { return vec4<f32>(u.accent.xyz, 1.0); }
+        if (hovered) { return vec4<f32>(u.hover.xyz, 1.0); }
+        var c = mix(vec3<f32>(0.10, 0.11, 0.13), vec3<f32>(0.04, 0.045, 0.055), dark);
+        // wireframe and x-ray in the dark theme: light edges over a dark background
+        if (dark > 0.5 && u.style.x > 2.5) { c = vec3<f32>(0.78, 0.81, 0.86); }
+        // a pixel wider than a few centimetres sees many members: thinner ink, no grey haze
+        let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
+        return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
+    }
+    // ground grid: thin, fades with distance from the look-at point (relative to camera distance)
+    // and where its lines come closer than a few pixels apart, which would beat into moire
+    let d = distance(i.world.xy, orbit_eye().xy);
+    let m = ground_px_m(i.clip.xy, i.world.z);
+    var fade = 1.0 - smoothstep(u.eye.w * 0.35, u.eye.w * 1.35, d);
+    if (i.tag == 0x80000001u) { fade = fade * (1.0 - smoothstep(0.12, 0.25, m)); }
+    if (i.tag == 0x80000002u) { fade = fade * (1.0 - smoothstep(0.6, 1.25, m)); }
+    switch (i.tag) {
+        case 0x80000001u: {
+            let c = mix(vec3<f32>(0.42, 0.45, 0.50), vec3<f32>(0.55, 0.60, 0.68), dark);
+            return vec4<f32>(c, mix(0.14, 0.07, dark) * fade);
+        }
+        case 0x80000002u: {
+            let c = mix(vec3<f32>(0.38, 0.41, 0.46), vec3<f32>(0.60, 0.65, 0.74), dark);
+            return vec4<f32>(c, mix(0.28, 0.15, dark) * fade);
+        }
+        case 0x80000003u: { return vec4<f32>(0.78, 0.28, 0.25, mix(0.75, 0.55, dark) * fade); }
+        default: { return vec4<f32>(0.28, 0.62, 0.32, mix(0.75, 0.55, dark) * fade); }
+    }
+}
+
 // Faces, edges and grid of the main pass.
 fn shade(i: VOut) -> vec4<f32> {
     let gx = dpdx(i.uv);
@@ -748,42 +801,7 @@ fn shade(i: VOut) -> vec4<f32> {
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
     let dark = u.params.x;
-    if (i.tag >= 0x80000000u) {
-        if ((i.tag & 0xF0FFFFFFu) == 0x80000000u) {
-            if (clipped(i.world)) { discard; }
-            let ea = anim_alpha(i.elem);
-            if (ea < 1.0 && bayer4(i.clip.xy) > ea) { discard; }
-            if (u.fx.x < 0.5 && !selected && !hovered) { discard; }
-            // crease edges: selected one in accent, others thin, lighter in the dark theme
-            if (selected) { return vec4<f32>(u.accent.xyz, 1.0); }
-            if (hovered) { return vec4<f32>(u.hover.xyz, 1.0); }
-            var c = mix(vec3<f32>(0.10, 0.11, 0.13), vec3<f32>(0.04, 0.045, 0.055), dark);
-            // wireframe and x-ray in the dark theme: light edges over a dark background
-            if (dark > 0.5 && u.style.x > 2.5) { c = vec3<f32>(0.78, 0.81, 0.86); }
-            // a pixel wider than a few centimetres sees many members: thinner ink, no grey haze
-            let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
-            return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
-        }
-        // ground grid: thin, fades with distance from the look-at point (relative to camera distance)
-        // and where its lines come closer than a few pixels apart, which would beat into moire
-        let d = distance(i.world.xy, orbit_eye().xy);
-        let m = ground_px_m(i.clip.xy, i.world.z);
-        var fade = 1.0 - smoothstep(u.eye.w * 0.35, u.eye.w * 1.35, d);
-        if (i.tag == 0x80000001u) { fade = fade * (1.0 - smoothstep(0.12, 0.25, m)); }
-        if (i.tag == 0x80000002u) { fade = fade * (1.0 - smoothstep(0.6, 1.25, m)); }
-        switch (i.tag) {
-            case 0x80000001u: {
-                let c = mix(vec3<f32>(0.42, 0.45, 0.50), vec3<f32>(0.55, 0.60, 0.68), dark);
-                return vec4<f32>(c, mix(0.14, 0.07, dark) * fade);
-            }
-            case 0x80000002u: {
-                let c = mix(vec3<f32>(0.38, 0.41, 0.46), vec3<f32>(0.60, 0.65, 0.74), dark);
-                return vec4<f32>(c, mix(0.28, 0.15, dark) * fade);
-            }
-            case 0x80000003u: { return vec4<f32>(0.78, 0.28, 0.25, mix(0.75, 0.55, dark) * fade); }
-            default: { return vec4<f32>(0.28, 0.62, 0.32, mix(0.75, 0.55, dark) * fade); }
-        }
-    }
+    if (i.tag >= 0x80000000u) { return line_ink(i); }
     if (clipped(i.world) || face_dropped(i.tag, i.clip.xy, i.elem)) { discard; }
     var tone = 1.0;
     if (is_card(i.tag)) {
@@ -808,7 +826,7 @@ fn shade(i: VOut) -> vec4<f32> {
     if (u.style.x > 0.5 && u.style.x < 1.5) {
         // consistent colours: category colour, slight per-face tint by slope, no shadows
         let k = 0.8 + 0.2 * abs(dot(n, normalize(vec3<f32>(0.35, 0.55, 0.76))));
-        return vec4<f32>(mark(palette(base_tag(i.tag)) * k, n, to_eye, selected, hovered, i.elem), 1.0);
+        return vec4<f32>(mark(flat_colour(i.tag) * k, n, to_eye, selected, hovered, i.elem), 1.0);
     }
 
     // hemisphere (sky/ground) + sun with soft transition and shadow + counter fill light
@@ -817,7 +835,7 @@ fn shade(i: VOut) -> vec4<f32> {
     let sun = wrap * sun_light(i.world, n);
     let fill = max(dot(n, normalize(vec3<f32>(0.6, 0.8, 0.3))), 0.0) * 0.10;
     let amb = u.light_dir.w;
-    var base = palette(base_tag(i.tag)) * tone;
+    var base = flat_colour(i.tag) * tone;
     // an imported service body has no system and so no colour: it still reads apart from a ghost
     if ((i.tag & 0xFF000000u) == 0x08000000u && ghosts_on()) { base = vec3<f32>(0.10, 0.36, 0.42); }
     var ao = ambient_occ_at(i.clip.xy, i.world);

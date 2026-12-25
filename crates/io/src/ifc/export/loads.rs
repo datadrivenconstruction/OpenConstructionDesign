@@ -59,7 +59,7 @@ pub(super) fn kept_loads(c: &mut Ctx, model: &Model) {
 /// The force and temperature units the actions are written in; empty without load data.
 pub(super) fn units(c: &mut Ctx, model: &Model, len: u32) -> Result<Vec<u32>, String> {
     let kept = crate::ifc::foreign::load(model.sql());
-    if !has_loads(model)? && !kept.iter().any(|u| u.class.starts_with("IFCSTRUCTURAL")) {
+    if !has_loads(model)? && !kept.iter().any(|u| crate::ifc::foreign::is_structural(&u.class)) {
         return Ok(vec![]);
     }
     let force = c.s.add("IFCSIUNIT", &[s("*"), s(".FORCEUNIT."), s(NONE), s(".NEWTON.")]);

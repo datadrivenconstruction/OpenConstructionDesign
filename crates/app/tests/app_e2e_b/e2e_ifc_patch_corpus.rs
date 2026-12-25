@@ -556,6 +556,7 @@ fn prop_cands(m: &Model, key: &str, numeric: bool, used: &HashSet<i64>) -> Vec<P
             continue;
         };
         if DERIVED.iter().any(|d| k.starts_with(d))
+            || ddc_model::is_import_note(&k)
             || (table == "wall" && used.contains(&id))
             || m.element_by_guid(key, &guid).ok().flatten().is_none()
         {

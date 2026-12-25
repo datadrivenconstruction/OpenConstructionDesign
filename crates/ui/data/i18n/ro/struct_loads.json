@@ -25,9 +25,17 @@
  "struct_loads.name": "Nume",
  "struct_loads.delete_case": "Șterge cazul și încărcările lui",
  "struct_loads.show": "Afișează valorile încărcărilor",
- "struct_loads.bare": "{n} plăci nu au nicio încărcare introdusă.",
+ "struct_loads.bare": {
+  "one": "# placă nu are nicio încărcare introdusă.",
+  "few": "# plăci nu au nicio încărcare introdusă.",
+  "other": "# de plăci nu au nicio încărcare introdusă."
+ },
  "struct_loads.select": "Selectează-le",
- "struct_loads.unread": "{n} încărcări din acest proiect nu sunt preluate de calcul.",
+ "struct_loads.unread": {
+  "one": "# încărcare din acest proiect nu este preluată de calcul.",
+  "few": "# încărcări din acest proiect nu sunt preluate de calcul.",
+  "other": "# de încărcări din acest proiect nu sunt preluate de calcul."
+ },
  "struct_loads.err_case": "Introduceți un nume pentru cazul de încărcare.",
  "struct_loads.err_number": "Introduceți un număr mai mare decât 0.",
  "struct_loads.err_position": "Introduceți distanța de la început, 0 sau mai mult.",

@@ -381,8 +381,12 @@ pub struct Editor {
     pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
     pub revision: u64,
+    /// Tells editors apart for caches keyed by `revision`, which every editor counts from zero.
+    pub(crate) uid: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Levels of placed schedules that name none, see `placed_scope`.
+    pub(crate) placed_memo: std::sync::Mutex<levels::PlacedMemo>,
     /// Tags and dimensions per level, see `tags_on` and `dims_on`.
     pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
@@ -462,6 +466,8 @@ pub struct Editor {
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
+    #[cfg(test)]
+    pub(crate) compose_delay: std::time::Duration,
     undo: Vec<Cmd>,
     redo: Vec<Cmd>,
     /// Entry id of each `undo` / `redo` step, index for index: the `pushes` count that made it.
@@ -633,8 +639,13 @@ impl Editor {
             undo_kept: vec![],
             underlays: Default::default(),
             revision: 0,
+            uid: {
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            },
             joint_view: Default::default(),
             levels_memo: Default::default(),
+            placed_memo: Default::default(),
             ann_memo: Default::default(),
             markers_memo: Default::default(),
             rev_top: 0,
@@ -676,6 +687,8 @@ impl Editor {
             heavy: None,
             index_job: Default::default(),
             bg: false,
+            #[cfg(test)]
+            compose_delay: Default::default(),
             undo: vec![],
             redo: vec![],
             undo_ids: vec![],
@@ -1446,16 +1459,16 @@ impl Editor {
     }
 
     /// Shaded colours of the finish layers of a wall type.
-    fn wall_finishes(&self, wt: i64) -> Vec<Option<[u8; 3]>> {
+    fn wall_finishes(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Vec<Option<[u8; 3]>> {
         let ms = self.model.wall_type_materials(wt).unwrap_or_default();
-        ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
+        ms.iter().map(|m| texl.finish(m)).collect()
     }
 
     /// Face tags of the first (right) and the last (left) layer of a wall type; `None` for a
     /// single layer, whose cross faces already look like its sides.
     pub(crate) fn wall_side_tags(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Option<[u32; 2]> {
         let n = self.type_by_id(wt)?.layers.len();
-        let f = (n > 1).then(|| self.wall_finishes(wt))?;
+        let f = (n > 1).then(|| self.wall_finishes(texl, wt))?;
         Some([0, n - 1].map(|l| wall_layer_tag(texl, wt, l, &f)))
     }
 
@@ -2784,7 +2797,7 @@ impl Editor {
             let layers = arc_cut.as_ref().unwrap_or(&cut.walls[i]);
             let wt = self.walls[i].wall_type;
             let mut wtag = |l: usize| {
-                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(wt));
+                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(&texl, wt));
                 wall_layer_tag(&texl, wt, l, f)
             };
             // sloped/stepped top: the body's upper vertices sit on the polyline
@@ -2994,6 +3007,9 @@ impl Editor {
 
 /// Face tag of layer `l` of a wall type: its texture, its finish colour or its library look.
 fn wall_layer_tag(texl: &crate::mat_tex::Layers, wt: i64, l: usize, finishes: &[Option<[u8; 3]>]) -> u32 {
+    if let Some(c) = texl.wall_rgb(wt, l) {
+        return ddc_render::tag_rgb(c, false);
+    }
     let t = texl.wall(wt, l);
     if t != l as u32 {
         return t;

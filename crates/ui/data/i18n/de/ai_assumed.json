@@ -10,5 +10,5 @@
  "ai.assumed.small": "Warnung: Einige Bauteile oder Fundamente sind für ihre Last zu klein; die Hinweise der Antwort nennen sie.",
  "ai.assumed.founded": "Übersprungene Stützen und Wände, weil sie schon Fundamente haben: {n}. Die Bemessung einer älteren Version kann zu klein sein: alte Fundamente löschen und erneut ausführen.",
  "ai.assumed.lost": "Warnung: Die Last einer Decke oder eines Dachs hat keine Auflagerung gefunden und steckt in keiner dieser Abmessungen; die Hinweise der Antwort nennen das Bauteil.",
- "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² wurde angegeben, es wurden aber nur aussteifende Wände erzeugt, und Wände werden nicht auf Wind nachgewiesen. Ohne Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen."
+ "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² wurde angegeben, es wurden jedoch nur Wandscheiben erzeugt, und Wände werden nicht auf Wind nachgewiesen. Keine Erdbeben- oder Kranlasten. Vorläufig, von einem Ingenieur zu prüfen."
 }

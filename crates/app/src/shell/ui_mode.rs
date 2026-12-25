@@ -189,6 +189,39 @@ pub fn ctxbar_anchor_h(sel: Option<Rect>, bounds: Rect, h: f32) -> (egui::Pos2, 
     }
 }
 
+fn stands_id() -> egui::Id {
+    egui::Id::new("ddc.ctxbar.stands")
+}
+
+/// The bar over the selection was drawn with its actions this frame or the last one.
+pub(crate) fn bar_stands(ctx: &egui::Context) -> bool {
+    let now = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<u64>(stands_id())).is_some_and(|p| p + 1 >= now)
+}
+
+/// [`ctxbar_anchor_h`], and where neither above nor below leaves the selection free, beside it;
+/// else the canvas edge.
+pub fn ctxbar_beside(sel: Option<Rect>, bounds: Rect, size: egui::Vec2) -> (egui::Pos2, Align2) {
+    let (at, pivot) = ctxbar_anchor_h(sel, bounds, size.y);
+    let Some(s) = sel.filter(|s| s.is_finite() && s.intersects(bounds)) else {
+        return (at, pivot);
+    };
+    let fits_over = s.top() - size.y >= bounds.top() || s.bottom() + size.y <= bounds.bottom();
+    if fits_over {
+        return (at, pivot);
+    }
+    let y = s.center().y.clamp(bounds.top() + size.y / 2.0, (bounds.bottom() - size.y / 2.0).max(bounds.top() + size.y / 2.0));
+    if s.right() + size.x <= bounds.right() {
+        let x = (s.right() + k::CTXBAR_OFFSET).min(bounds.right() - size.x);
+        (pos2(x, y), Align2::LEFT_CENTER)
+    } else if s.left() - size.x >= bounds.left() {
+        let x = (s.left() - k::CTXBAR_OFFSET).max(bounds.left() + size.x);
+        (pos2(x, y), Align2::RIGHT_CENTER)
+    } else {
+        (at, pivot)
+    }
+}
+
 /// One rail/dock/flyout button: plate by state, glyph, tooltip with mnemonic; true on click.
 #[allow(clippy::too_many_arguments)]
 fn btn(
@@ -626,9 +659,16 @@ impl EditorApp {
             bounds = tight;
         }
         let bp = super::bar_place::BarPrefs::parse(&self.prefs.ctx_bar);
+        let floor = crate::keep_clear::floor(ctx, bounds);
+        let above_row = Rect::from_min_max(bounds.min, pos2(bounds.max.x, floor.max(bounds.min.y)));
+        if floor - bounds.top() > 3.0 * h && (bp.pin.is_some() || clear(above_row) || !clear(bounds)) {
+            bounds.max.y = floor;
+        }
+        let w_key = bar_id.with("w");
+        let w = ctx.data(|d| d.get_temp::<f32>(w_key)).unwrap_or(k::BUTTON);
         let (at, pivot) = match bp.pin {
             Some(p) => super::bar_place::pinned(bounds, p),
-            None => ctxbar_anchor_h(sel, bounds, h),
+            None => ctxbar_beside(sel, bounds, vec2(w, h)),
         };
         let mut out = None;
         let mut chosen = None;
@@ -658,11 +698,37 @@ impl EditorApp {
             self.prefs.ctx_bar = c.text();
             self.prefs.save();
         }
-        ctx.data_mut(|d| d.insert_temp(h_key, shown.response.rect.height()));
+        if bp.mode != super::bar_place::BarMode::Hidden {
+            let pass = ctx.cumulative_pass_nr();
+            ctx.data_mut(|d| d.insert_temp(stands_id(), pass));
+        }
+        let size = shown.response.rect.size();
+        // the first pass of a new size placed it by the old one
+        if ctx.data(|d| d.get_temp::<f32>(h_key)) != Some(size.y) {
+            ctx.request_repaint();
+        }
+        ctx.data_mut(|d| {
+            d.insert_temp(h_key, size.y);
+            d.insert_temp(w_key, size.x);
+        });
         // floating bars such as the quick HUD find a spot beside it rather than hide under it
         crate::keep_clear::note_bar(ctx, shown.response.rect);
         self.click_edge_marks(ctx, shown.response.rect);
         fire.extend(out);
+    }
+
+    /// The bar over the selection is drawn and holds the selection's values: no second card,
+    /// lock row or copy of its commands elsewhere.
+    pub(crate) fn bar_holds(&self) -> bool {
+        self.sh.ribbon.context.is_some()
+            && !self.ed.selection.is_empty()
+            && !self.chrome_clean()
+            && super::bar_place::BarPrefs::parse(&self.prefs.ctx_bar).mode != super::bar_place::BarMode::Hidden
+    }
+
+    /// The bar is open with its values, the type among them.
+    pub(crate) fn bar_shows_type(&self) -> bool {
+        self.chrome.rail.click.more || super::bar_place::BarPrefs::parse(&self.prefs.ctx_bar).mode == super::bar_place::BarMode::Full
     }
 
     /// Screen box of the selection in the view it is drawn in: plan, or 3D when that is shown.

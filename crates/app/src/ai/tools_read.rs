@@ -34,6 +34,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("history_recent", super::history::history_recent),
     ("mark_checkpoint", mark_checkpoint),
     ("build_state", super::build_state::build_state),
+    ("list_clashes", super::coord_tool::list),
     ("measure", super::measure_tool::measure),
     ("measure_list", super::measure_tool::measure_list),
     ("measure_eval", super::measure_tool::measure_eval),
@@ -411,8 +412,8 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a JSON number in a length is metres, a text takes the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
-        "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
-        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation, rotation in deg turns the section about the run's axis (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
+        "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", "width (1.2)", "max_riser (0.18)", "landing (1.2)", "top_offset (0)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
+        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "dn (pipe)", "material (pipe)", "width and height (duct, tray)", "diameter (round duct, conduit)", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation, rotation in deg turns the section about the run's axis (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "bulge (arc from a to b, as a wall's; 0 straight)", "height", "name", "spacing [u,v]", "mullion [w,d]", "spandrel (solid band height)", level], "edit": ["level", "name", "offset", "base_offset", "height", "grid_u", "grid_v (spacing of the grid lines)", "mullion_w", "mullion_d", "border_w", "border_d", "panels [[u,v,kind],...] cells counted from 0, kind glazed|solid|door|window|empty", "mullions [[u|v,line,segment or null,section],...] one line or segment, section [w,d] or a diameter or none or default (back to the wall's own)"]}),
         "imported" => json!({"create": [], "edit": ["parameters only"]}),
         "solid" | "mass" => json!({"create": ["run_script: Lua part{} and blocks"], "edit": ["run_script"], "note": "type is the material name"}),
@@ -425,6 +426,35 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         v["units"] = json!(geometry);
         v
     })
+}
+
+/// `name` is among the fields `describe_category` lists for editing this category.
+pub(super) fn is_edit_field(cat: &str, name: &str) -> bool {
+    let Some(f) = category_fields(cat) else { return false };
+    let listed = f["edit"].as_array().into_iter().flatten().filter_map(J::as_str);
+    listed.flat_map(field_names).any(|w| w == name)
+}
+
+/// The words an entry of an edit list starts a field with: notes in brackets are not fields.
+fn field_names(entry: &str) -> Vec<String> {
+    let mut depth = 0i32;
+    let plain: String = entry
+        .chars()
+        .filter(|c| {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => return depth == 0,
+            }
+            false
+        })
+        .collect();
+    plain
+        .split([',', ':', ';'])
+        .flat_map(|p| p.split(" and "))
+        .filter_map(|p| p.split_whitespace().next())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Lazy schema of a type table (`wall_type`, ...): what the type tools accept.
@@ -470,7 +500,7 @@ fn describe_category(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
     if matches!(w.trim().to_lowercase().as_str(), "level" | "levels" | "storey" | "story") {
         let mut o = out(c);
         o.put("cat", &json!("level"));
-        o.put("fields", &json!({"list": "list_levels", "create": "create_level {name, elevation}",
+        o.put("fields", &json!({"list": "list_levels", "create": "create_level {title, name, elevation}",
             "edit": "edit_level {level, name, elevation}, or update_elements on level:N with set {name, elevation}", "delete": "delete_level"}));
         return Ok(o.finish().into());
     }
@@ -511,6 +541,10 @@ fn cell(m: &ddc_model::Model, r: &Row, field: &str, level: &dyn Fn(i64) -> Strin
         "bbox" => super::read_geom::bbox(m, r.cat, r.id()).unwrap_or(J::Null),
         "outline" => super::read_geom::outline(m, r.cat, r.id()).unwrap_or(J::Null),
         "axis" => super::read_geom::axis(m, r.cat, r.id()).unwrap_or(J::Null),
+        "wall" | "along" if matches!(r.cat, "door" | "window" | "opening") => m
+            .sql()
+            .query_row("SELECT wall, along FROM opening WHERE id=?1", rusqlite::params![r.id()], |q| Ok((q.get::<_, i64>(0)?, q.get::<_, f64>(1)?)))
+            .map_or(J::Null, |(w, along)| if field == "wall" { json!(format!("wall:{w}")) } else { fmt::num(along) }),
         _ => match row_value(r, field, level) {
             J::Null if r.cat == "comp" => family_cell(m, r.id(), field).unwrap_or(J::Null),
             v => v,
@@ -546,7 +580,7 @@ fn columns(fields: &[String]) -> Vec<String> {
 /// The asked columns no element of this model has, each with the nearest name: their cells are
 /// null for that reason, not because the value is empty.
 fn unknown_fields(ed: &crate::editor::Editor, fields: &[String]) -> Option<String> {
-    const OWN: [&str; 12] = ["ref", "cat", "category", "type", "lvl", "level", "name", "mark", "id", "bbox", "outline", "axis"];
+    const OWN: [&str; 14] = ["wall", "along", "ref", "cat", "category", "type", "lvl", "level", "name", "mark", "id", "bbox", "outline", "axis"];
     let known = plan::filter_key_names(ed);
     let mut all: Vec<&str> = OWN.to_vec();
     all.extend(known.iter().map(String::as_str));
@@ -1510,7 +1544,7 @@ fn schedule_rows<'a>(
     all: &'a [Row],
     a: &J,
     cx: &CallCx<'_>,
-) -> Result<Vec<&'a Row>, String> {
+) -> Result<(Vec<&'a Row>, usize), String> {
     let w = str_arg(a, "cat")?;
     let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let env = query::Env::tool(&c.ed);
@@ -1523,17 +1557,55 @@ fn schedule_rows<'a>(
         }
         None => None,
     };
+    let of_cat = |r: &Row| r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
     let f = filter.as_ref().map(|q| query::Filter::new(&q.expr, &env));
     let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+    // the matches of every level are counted on the way past
+    let every = std::cell::Cell::new(0);
     let wanted = |r: &Row| {
-        let same = r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
-        let here = match &scope {
+        if !(of_cat(r) && f.as_ref().is_none_or(|f| f.test(r))) {
+            return false;
+        }
+        every.set(every.get() + 1);
+        match &scope {
             crate::schedule::Scope::Building => true,
             crate::schedule::Scope::Levels(ids) => ids.contains(&r.level),
-        };
-        same && here && f.as_ref().is_none_or(|f| f.test(r))
+        }
     };
-    matching(all, cx, wanted)
+    let hits = matching(all, cx, wanted)?;
+    // only an empty answer is doubted: `key!=x` and `a or b` match elements that lack a key
+    if let Some(q) = filter.as_ref().filter(|_| every.get() == 0) {
+        keys_of_category(all, of_cat, w, &q.expr)?;
+    }
+    Ok((hits, every.get()))
+}
+
+/// A key that no element of the asked category holds would answer 0 as if nothing matched.
+fn keys_of_category(all: &[Row], of_cat: impl Fn(&Row) -> bool, word: &str, e: &query::Expr) -> Result<(), String> {
+    let mine: Vec<&Row> = all.iter().filter(|r| of_cat(r)).collect();
+    let Some(first) = mine.first() else { return Ok(()) };
+    let walls = matches!(first.cat, "wall" | "door" | "window" | "opening");
+    let mut asked = vec![];
+    query::compared_keys(e, &mut asked);
+    let missing: Vec<String> = asked
+        .into_iter()
+        .filter(|k| {
+            let k = k.as_str();
+            // an unmarked element, and the computed places of walls and openings, may rightly be absent
+            let optional = matches!(k, "category" | "level" | "mark" | rows::ROOM)
+                || (walls && matches!(k, rows::IS_EXTERNAL | rows::INTERIOR | rows::FACADE | rows::ORIENTATION));
+            !optional && !mine.iter().any(|r| query::carries(r, k))
+        })
+        .map(|k| fmt::text(&k))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "unknown filter column: no element of category {} has a value for {}, so the filter would match nothing",
+        fmt::text(word),
+        missing.join(", ")
+    ))
 }
 
 /// An empty room schedule while closed wall regions hold no room: the regions per level and
@@ -1568,7 +1640,8 @@ fn no_rooms_reply(c: &mut Core, cat: &str) -> Option<Done> {
 
 fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let all = rows::rows_for(&c.ed, a["filter"].as_str());
-    let hits = schedule_rows(c, &all, a, cx)?;
+    let (hits, in_model) = schedule_rows(c, &all, a, cx)?;
+    let filtered = a["filter"].is_string();
     if hits.is_empty() {
         if let Some(d) = no_rooms_reply(c, a["cat"].as_str().unwrap_or_default()) {
             return Ok(d);
@@ -1614,7 +1687,8 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .collect();
         let mut o = out(c);
         o.put("total", &json!(hits.len()));
-        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &super::sched_tool::scope_arg(&c.ed, a)?));
+        let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &scope, hits.len(), filtered, || in_model));
         o.put("group", &json!(g));
         o.list("groups", &list);
         return Ok(o.finish().into());
@@ -1630,7 +1704,8 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .map(|k| cell(model, r, k, &level))
             .collect::<Vec<J>>()
     });
-    let scope = super::sched_tool::scope_reply(&c.ed, &super::sched_tool::scope_arg(&c.ed, a)?);
+    let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+    let scope = super::sched_tool::scope_reply(&c.ed, &scope, total, filtered, || in_model);
     Ok(fmt::page_scoped(c.max_chars, set, total, None, None, Some(&scope), &cols, rows_iter, 0, PAGE).into())
 }
 
@@ -1648,22 +1723,44 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         title: fmt::text(a["title"].as_str().unwrap_or(&cat)),
         scope: super::sched_tool::scope_arg(&c.ed, a)?,
     };
-    let total;
+    let (total, in_model, filtered);
     if laid_out {
         if !a["filter"].is_null() || group.is_some() {
             return Err("with group_by, sort, filters or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
-        let (en, ru) = crate::schedule::build_pair(&c.ed, which, &opts.scope);
+        // one table of every level gives both counts
+        let (en, ru) = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building);
         let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
         preset.scope = opts.scope.clone();
-        total = preset.lay(&en, c.ed.tool.units).ord.len();
+        // recipe columns exist only where a listed component has a recipe, and `lay` skips an unknown one
+        if which == crate::schedule::Cat::Components && opts.scope != crate::schedule::Scope::Building {
+            let (en, ru) = crate::schedule::build_pair(&c.ed, which, &opts.scope);
+            super::sched_tool::preset_of(&en, &ru, a)?;
+        }
+        let ord = preset.lay(&en, c.ed.tool.units).ord;
+        in_model = ord.len();
+        total = match &opts.scope {
+            // a zone over two levels is one row, filed under the lower one
+            crate::schedule::Scope::Levels(_) if which == crate::schedule::Cat::Zones => {
+                let named = crate::schedule::build_pair(&c.ed, which, &opts.scope).0;
+                preset.lay(&named, c.ed.tool.units).ord.len()
+            }
+            crate::schedule::Scope::Levels(ids) if which.of_level() => ord
+                .iter()
+                .filter(|&&i| en.levels.get(&en.rows[i as usize].id).is_some_and(|l| ids.contains(l)))
+                .count(),
+            _ => in_model,
+        };
+        filtered = !preset.filters.is_empty();
         group = None;
         opts.preset = Some(preset);
     } else {
         let all = rows::rows_for(&c.ed, a["filter"].as_str());
-        total = schedule_rows(c, &all, a, cx)?.len();
+        let (hits, every) = schedule_rows(c, &all, a, cx)?;
+        (total, in_model) = (hits.len(), every);
+        filtered = a["filter"].is_string();
         super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref(), &opts.scope)?;
     }
     if total == 0 {
@@ -1671,7 +1768,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             return Ok(d);
         }
     }
-    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope);
+    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope, total, filtered, || in_model);
     c.send(FromWorker::ExportOffer {
         cat,
         filter: a["filter"].as_str().map(str::to_string),
@@ -1890,6 +1987,12 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
+    if let Some(least) = a["severity"].as_str() {
+        found.retain(|f| {
+            let s = severity(f.severity);
+            s == "error" || (least == "warning" && s != "info")
+        });
+    }
     found.sort_by_key(|f| f.severity);
     let by_kind = by_cause(&mut found);
     let total = true_total(&found);

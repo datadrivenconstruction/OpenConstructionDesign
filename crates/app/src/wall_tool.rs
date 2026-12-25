@@ -638,6 +638,11 @@ impl WallTool {
         }
     }
 
+    /// A rest on a point still runs its 300 ms.
+    pub fn dwelling(&self) -> bool {
+        self.snap_state.waiting()
+    }
+
     /// Shift+M and friends: only this kind answers until the next click (`None` clears it).
     pub fn set_snap_override(&mut self, kind: Option<SnapKind>) {
         self.snap_state.over = kind.map(crate::snap_core::Override);

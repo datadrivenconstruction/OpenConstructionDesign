@@ -9,6 +9,6 @@
  "ai.assumed.small": "Uwaga: niektóre elementy lub stopy są za małe na swoje obciążenie; wymieniają je uwagi w odpowiedzi.",
  "ai.assumed.founded": "Słupy i ściany pominięte, bo mają już fundamenty: {n}. Wymiarowanie ze starszej wersji może być za małe: usuń stare fundamenty i uruchom ponownie.",
  "ai.assumed.lost": "Uwaga: obciążenie stropu lub dachu nie znalazło podpory i nie jest ujęte w żadnym z tych wymiarów; wymieniają je uwagi w odpowiedzi.",
- "ai.assumed.prelim_wind": "Wiatr {v} kN/m² zgodnie z podanym. Bez obciążeń sejsmicznych i od suwnic. Wstępne, musi sprawdzić inżynier.",
- "ai.assumed.prelim_wind_walls": "Podano wiatr {v} kN/m², ale powstały tylko ściany usztywniające, a ściany nie są sprawdzane na wiatr. Bez obciążeń sejsmicznych i od suwnic. Wstępne, musi sprawdzić inżynier."
+ "ai.assumed.prelim_wind": "Wiatr {v} kN/m² zgodnie z podanym. Bez obciążeń sejsmicznych i od suwnic. Wynik wstępny, musi sprawdzić inżynier.",
+ "ai.assumed.prelim_wind_walls": "Podano wiatr {v} kN/m², ale powstały tylko ściany usztywniające, a ściany nie są sprawdzane na wiatr. Bez obciążeń sejsmicznych i od suwnic. Wynik wstępny, musi sprawdzić inżynier."
 }

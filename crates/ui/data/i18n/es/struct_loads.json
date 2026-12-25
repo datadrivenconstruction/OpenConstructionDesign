@@ -25,9 +25,15 @@
  "struct_loads.name": "Nombre",
  "struct_loads.delete_case": "Eliminar la hipótesis y sus cargas",
  "struct_loads.show": "Mostrar valores de carga",
- "struct_loads.bare": "{n} losas sin carga introducida.",
+ "struct_loads.bare": {
+  "one": "# losa sin carga introducida.",
+  "other": "# losas sin carga introducida."
+ },
  "struct_loads.select": "Seleccionarlas",
- "struct_loads.unread": "{n} cargas de este proyecto no entran en el cálculo.",
+ "struct_loads.unread": {
+  "one": "# carga de este proyecto no entra en el cálculo.",
+  "other": "# cargas de este proyecto no entran en el cálculo."
+ },
  "struct_loads.err_case": "Introduzca un nombre para la hipótesis.",
  "struct_loads.err_number": "Introduzca un número mayor que 0.",
  "struct_loads.err_position": "Introduzca la distancia desde el inicio, 0 o más.",

@@ -1158,6 +1158,52 @@ fn undo_of_an_edit_made_while_old_figures_are_checked_brings_them_back() {
 }
 
 #[test]
+fn the_answer_of_the_check_still_counts_after_an_undo_during_it() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    m.derived_checking();
+    let mut warm = None;
+    m.derived_copy().unwrap().derived_current(&mut || true, &mut |i| warm = Some(i)).unwrap();
+    m.set_wall_axis(w, (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.set_wall_axis(w, (0.0, 0.0), (7.0, 0.0)).unwrap();
+    m.undo().unwrap();
+    assert!(m.old_figures() && m.derived_awaits());
+    m.adopt_warm(warm.unwrap());
+    assert!(m.derived_unknown(), "the wall is not where the worker's index has it");
+    m.derived_checked(true);
+    assert!(!m.derived_unknown() && !m.old_figures());
+}
+
+#[test]
+fn the_answer_of_the_check_does_not_cover_figures_from_before_the_file() {
+    let (bytes, _) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    m.recalculate().unwrap();
+    m.sql().execute_batch("PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    m.derived_checking();
+    let _copy = m.derived_copy().unwrap();
+    m.undo().unwrap();
+    m.derived_checked(true);
+    assert!(m.old_figures(), "the worker compared other figures than these");
+}
+
+#[test]
+fn an_edit_made_before_the_copy_and_undone_after_it_is_not_covered_by_the_check() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    m.derived_checking();
+    m.set_wall_axis(w, (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.undo().unwrap();
+    assert!(m.derived_awaits(), "nothing was copied yet");
+    m.set_wall_axis(w, (0.0, 0.0), (7.0, 0.0)).unwrap();
+    let _copy = m.derived_copy().unwrap();
+    m.undo().unwrap();
+    m.derived_checked(true);
+    assert!(m.old_figures(), "the worker compared the edited model");
+}
+
+#[test]
 fn undo_of_a_note_on_old_figures_computes_nothing() {
     let (bytes, w) = old_project();
     let mut m = Model::from_bytes(&bytes).unwrap();
@@ -1284,4 +1330,108 @@ fn print_the_cost_of_the_table_snapshot_by_size() {
         felt = felt.or((ms > 16.0).then_some(n));
     }
     println!("table snapshot: over one frame from {felt:?} walls");
+}
+
+/// Columns, ring beams and diagonal braces: foot plates, pinned ends and gussets.
+fn joints() -> (Model, Vec<crate::SteelConnSpec>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let pipe = |d: f64, t: f64| ddc_geom::member::Shape::Pipe { d, t };
+    let col = m.add_member_type("CHS 168x8", &pipe(0.1683, 0.008), "S355").unwrap();
+    let ring = m
+        .add_member_type("IPE 200", &ddc_geom::member::Shape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355")
+        .unwrap();
+    let diag = m.add_member_type("CHS 76x4", &pipe(0.0761, 0.004), "S355").unwrap();
+    let at = [(0.0, 0.0), (3.0, 0.0), (3.0, 3.0), (0.0, 3.0)];
+    let cols: Vec<ColumnSpec> = at
+        .iter()
+        .map(|&at| ColumnSpec {
+            level: lv,
+            top_level: None,
+            member_type: col,
+            structural: true,
+            at,
+            base_offset: 0.0,
+            top_offset: 3.2,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .collect();
+    m.add_columns(&cols).unwrap();
+    let beams: Vec<BeamSpec> = (0..4)
+        .map(|i| {
+            let (a, b) = (at[i], at[(i + 1) % 4]);
+            BeamSpec {
+                top_level: None,
+                level: lv,
+                member_type: ring,
+                a: (a.0, a.1, 2.4),
+                b: (b.0, b.1, 2.4),
+                bulge: 0.0,
+                yjust: Default::default(),
+                zjust: Default::default(),
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: BeamJoin::None,
+                join_end: BeamJoin::None,
+            }
+        })
+        .collect();
+    m.add_beams(&beams).unwrap();
+    let braces: Vec<crate::BraceSpec> = (0..4)
+        .map(|i| {
+            let (a, b) = (at[i], at[(i + 1) % 4]);
+            crate::BraceSpec { level: lv, member_type: diag, a: (a.0, a.1, 0.3), b: (b.0, b.1, 2.0), start: None, end: None, rotation: 0.0 }
+        })
+        .collect();
+    m.add_braces(&braces).unwrap();
+    let specs = m.steel_conn_candidates(None, None).unwrap();
+    assert!(specs.len() > 6, "{specs:?}");
+    (m, specs)
+}
+
+fn rows_as_text(m: &Model, table: &str) -> Vec<String> {
+    let mut st = m.db.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+    let n = st.column_count();
+    st.query_map([], |r| {
+        Ok((0..n).map(|i| format!("{:?}|", r.get::<_, rusqlite::types::Value>(i))).collect::<String>())
+    })
+    .unwrap()
+    .map(Result::unwrap)
+    .collect()
+}
+
+#[test]
+fn a_batch_of_connections_too_long_to_list_regenerates_in_part() {
+    set_verify(true);
+    let batch = |few: bool| {
+        let (mut m, specs) = joints();
+        if few {
+            crate::changes::COALESCE_AT.with(|c| c.set(2));
+        }
+        let (partial, full) = stats();
+        // the batch and its recompute are one undo step, as the app makes it
+        let (ids, _) = m
+            .step(|m| {
+                m.hold_derived();
+                let ids = m.add_steel_conns(&specs)?;
+                m.settle_derived()?;
+                Ok(ids)
+            })
+            .unwrap();
+        assert_eq!(stats(), (partial + 1, full), "added");
+        crate::changes::COALESCE_AT.with(|c| c.set(1 << 12));
+        let rows: Vec<_> = ["steel_conn", "steel_conn_part", "solid", "solid_qty", "struct_issue"]
+            .iter()
+            .map(|t| rows_as_text(&m, t))
+            .collect();
+        assert!(!ids.is_empty() && !rows[2].is_empty());
+        // one undo step takes the batch back, derived tables as a full recompute has them
+        m.undo().unwrap();
+        assert!(rows_as_text(&m, "steel_conn").is_empty() && rows_as_text(&m, "solid").is_empty());
+        rows
+    };
+    assert_eq!(batch(true), batch(false));
+    set_verify(false);
 }

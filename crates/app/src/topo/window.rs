@@ -4,6 +4,7 @@
 //! angle, project base point, latitude/longitude), terrain properties (name, thickness,
 //! material), contour interval and the site report (cut, fill, area).
 
+use crate::ui_kit::GridExt as _;
 use super::{Tool, MATERIALS};
 use crate::editor::Editor;
 use crate::shell::EditorApp;
@@ -182,7 +183,8 @@ fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f6
             .step(s.step)
             .range(s.min, s.max)
             .unit(&s.unit)
-            .width(FIELD_W)
+            // a narrow panel gives the field less, the unit stays beside it
+            .width(FIELD_W.min((ui.available_width() - ddc_ui::theme::space::XXL).max(64.0)))
             .show(ui, th);
         if d != before {
             *v = d / s.scale;
@@ -209,10 +211,14 @@ fn text_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, buf: &mut S
 
 /// Dropdown row over translated items; true when the selection moved.
 pub(super) fn pick_row(ui: &mut egui::Ui, th: &Theme, label: &str, salt: &str, sel: &mut usize, items: &[String]) -> bool {
-    kit::labeled_row_id(ui, label, |ui, _| {
-        let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-        widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, None).changed()
-    })
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    let w = ui.available_width();
+    // a narrow panel has no room for a list beside its label: it goes under it, full width
+    if w < kit::ROW_LABEL_W + ddc_ui::theme::space::SM + ddc_ui::theme::control::DROPDOWN_W {
+        let name = ui.label(egui::RichText::new(label).color(th.sem().text_secondary));
+        return widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, Some(w)).labelled_by(name.id).changed();
+    }
+    kit::labeled_row_id(ui, label, |ui, _| widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, None).changed())
 }
 
 /// Right-aligned primary Apply; true when clicked.
@@ -269,8 +275,11 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
 /// where survey points are clicked (a click on the panel never reaches the canvas).
 pub fn tool_pos(screen: egui::Rect) -> egui::Pos2 {
     let w = ddc_ui::theme::layout::DIALOG_HUD;
-    egui::pos2((screen.right() - w - 4.0).max(screen.left()), screen.top() + 200.0)
+    egui::pos2((screen.right() - w).max(screen.left()), screen.top() + 200.0)
 }
+
+/// Content width of the tool panel: with the window's margins and border it is `DIALOG_HUD`.
+const TOOL_W: f32 = ddc_ui::theme::layout::DIALOG_HUD - 2.0 * (ddc_ui::theme::space::MD + ddc_ui::theme::stroke::HAIRLINE);
 
 fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
     let cat = &app.sh.cat;
@@ -285,6 +294,7 @@ fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
     let mut close = false;
     kit::Dialog::new("topo_tool", title, kit::DialogSize::Hud)
         .first_pos(tool_pos(ctx.screen_rect()))
+        .size([TOOL_W, 0.0])
         .show(ctx, |ui| {
             ui.label(egui::RichText::new(hint).weak());
             let o = &mut ed.topo.opts;
@@ -946,7 +956,7 @@ fn xyz_preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, head: &str, order: 
     egui::ScrollArea::horizontal().show(ui, |ui| {
         egui::Grid::new("topo.import.grid")
             .striped(true)
-            .show(ui, |ui| {
+            .show_sided(ui, "topo.import.grid", |ui| {
                 for k in 0..ncols {
                     let h = p
                         .header

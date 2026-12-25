@@ -1061,6 +1061,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             for &lv in levels {
                 if *dims {
                     made.extend(m.auto_dimension(lv)?.into_iter().map(|id| ("dim", id)));
+                    made.extend(m.dimension_loose_openings(lv)?.into_iter().map(|id| ("dim", id)));
                 }
                 if !cats.is_empty() {
                     made.extend(m.tag_all(lv, cats, *leader)?.into_iter().map(|id| ("dim", id)));

@@ -57,6 +57,9 @@
  "rebar.host.wall": "Хана",
  "rebar.host.slab": "Шал",
  "rebar.host.footing": "Суурь",
+ "rebar.host.raft": "Хавтан суурь",
+ "rebar.host.strip_footing": "Туузан суурь",
+ "rebar.host.pile": "Гадас",
  "rebar.host.brace": "Диагональ хүрээ",
  "rebar.host.node": "Зангилаа",
  "rebar.add": "Нэмэх",
@@ -117,8 +120,5 @@
  "rebar.an.issue.free_end": "гишүүний чөлөөт үзүүр",
  "rebar.an.issue.short": "гишүүн хэт богино",
  "rebar.an.issue.close_nodes": "зангилаанууд ойр боловч нэгдээгүй",
- "rebar.an.issue.unsupported": "тулгуур руу зам байхгүй",
- "rebar.host.pile": "Гадас",
- "rebar.host.raft": "Хавтан суурь",
- "rebar.host.strip_footing": "Зурвасан суурь"
+ "rebar.an.issue.unsupported": "тулгуур руу зам байхгүй"
 }

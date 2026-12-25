@@ -6,6 +6,7 @@
 //! the window at that button.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use std::sync::{Arc, Mutex};
 
 use ddc_model::room_loads::{LoadParamNames, LoadsWritten, RoomLoad};
@@ -281,7 +282,7 @@ fn table(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, w: &LoadsWritten) {
         cat.t("room_loads.col.per_area"),
         cat.t("room_loads.col.cooling"),
     ];
-    egui::Grid::new("room_loads.table").striped(true).num_columns(head.len()).show(ui, |ui| {
+    egui::Grid::new("room_loads.table").striped(true).num_columns(head.len()).show_sided(ui, "room_loads.table", |ui| {
         for h in &head {
             ui.strong(h);
         }

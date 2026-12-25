@@ -39,9 +39,10 @@ WEIGHTS = {
     },
     "ddc-app": {
         # a lib unit carries 3 min for building the lib tests; an entry for a tests/<dir>/main.rs
-        # binary replaces the sum of its members; app_ai_b and lib:ai_tower end in 1800 s timeouts
-        "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai": 15, "lib:ai_eval": 8, "lib:ai_tower": 33, "lib:rest": 9, "lib:tools": 5, "lib:shell": 5,
-        "app_ai_a": 1, "app_ai_b": 30.2, "app_ai_c": 1.5, "app_ai_d": 3, "app_ai_e": 1.5,
+        # binary replaces the sum of its members; lib:ai_tower has tests only with the feature generator
+        "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai": 15, "lib:ai_eval": 8, "lib:ai_tower": 0.5, "lib:rest": 9, "lib:tools": 5, "lib:shell": 5,
+        "filtered": 48, "app_ai_b:h01_tower": 37, "app_ai_b:h11_tower": 37,
+        "app_ai_a": 1, "app_ai_b": 3, "app_ai_c": 1.5, "app_ai_d": 3, "app_ai_e": 1.5,
         "app_ai_f": 3.4, "app_ai_g": 6, "app_e2e_a": 0.6, "app_e2e_b": 4.6, "app_e2e_c": 1.6,
         "command_invariants": 3, "e2e_ai_project": 5, "e2e_goal": 1, "e2e_ai_checkpoints": 0.6,
         "e2e_ai_invariants": 0.6, "e2e_ai_live": 0.4, "e2e_ai_flow": 0.3, "ai_contract": 0.1, "aifam_eval": 0.1, "big_bodies": 0.1,
@@ -54,6 +55,8 @@ WEIGHTS = {
         "link_erp_revisions": 0.1,
     },
 }
+# crates whose lib tests are one long binary: ci_archive.py cuts it by test module over jobs of their own
+CUT = {"ddc-render": 2}
 DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 1.5}
 
 # Measured seconds and test counts per unit of the last green gate (tools/ci_timing.py writes it);
@@ -95,6 +98,17 @@ LIB_GROUPS = {
     },
 }
 
+# Tests that need most of a runner's memory, each a unit and so a process of its own: what one leaves in
+# its process is not there for the next. {crate: {test binary: {unit key: full test name}}}
+SOLO = {
+    "ddc-app": {
+        "app_ai_b": {
+            "app_ai_b:h01_tower": "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle",
+            "app_ai_b:h11_tower": "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle",
+        },
+    },
+}
+
 
 def metadata(crate):
     out = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
@@ -122,6 +136,11 @@ def lib_args(groups, g):
     return (*groups[g], *(x for s in inner for x in ("--skip", s)))
 
 
+def solo_args(kind, arg):
+    """libtest arguments of a test of SOLO, or of the rest of its binary."""
+    return [arg[1], "--exact"] if kind == "solo" else [x for t in arg[1:] for x in ("--skip", t)]
+
+
 def units(pkg):
     """Every unit plain `cargo test -p <crate>` runs: (key, kind, arg)."""
     crate, on, out = pkg["name"], default_features(pkg), []
@@ -142,7 +161,12 @@ def units(pkg):
         elif kind == "bin" and t.get("test", True):
             out.append((f"bin:{t['name']}", "bin", t["name"]))
         elif kind == "test" and t.get("test", True):
-            out.append((t["name"], "test", t["name"]))
+            solo = SOLO.get(crate, {}).get(t["name"])
+            if solo:
+                out.append((t["name"], "test-rest", (t["name"], *solo.values())))
+                out += [(key, "solo", (t["name"], test)) for key, test in solo.items()]
+            else:
+                out.append((t["name"], "test", t["name"]))
         elif kind == "example":
             out.append(("examples", "examples", None))
     return list(dict.fromkeys(out))  # one examples unit however many examples
@@ -216,12 +240,15 @@ def assign(pkg, n, tier="all", split=False):
 def commands(crate, shard, build, tier="all"):
     base = ["cargo", "test", "-p", crate, "--locked", "--no-fail-fast"]
     cut = ci_tiers.skips(crate, tier)  # a fast run leaves out the tests of the other tiers
-    cmds, targets = [], []
+    cmds, targets, alone = [], [], []
     for _, kind, arg in shard:
         if kind == "lib":
             cmds.append(base + ["--lib"] + (["--", *arg, *cut] if arg else ["--", *cut] if cut else []))
         elif kind == "lib-rest":
             cmds.append(base + ["--lib", "--"] + [x for s in arg for x in ("--skip", s)] + cut)
+        elif kind in ("test-rest", "solo"):
+            cmds.append(base + ["--test", arg[0], "--", *solo_args(kind, arg), *cut])
+            alone += ["--test", arg[0]] if arg[0] not in alone else []
         elif kind == "filtered":
             cmds.append(base + ["--tests", "--", *arg])
         elif kind == "doc":
@@ -234,7 +261,7 @@ def commands(crate, shard, build, tier="all"):
         cmds.append(base + targets + (["--", *cut] if cut else []))
     if build:
         libs = any(k in ("lib", "lib-rest") for _, k, _ in shard)
-        tgt = ["--tests"] if any(k == "filtered" for _, k, _ in shard) else (["--lib"] if libs else []) + targets
+        tgt = ["--tests"] if any(k == "filtered" for _, k, _ in shard) else (["--lib"] if libs else []) + targets + alone
         cmds = [c for c in cmds if c[1] == "build"]
         if tgt:
             cmds.insert(0, ["cargo", "test", "-p", crate, "--locked", "--no-run"] + tgt)

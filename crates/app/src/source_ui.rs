@@ -6,6 +6,7 @@
 //! (XLSX delta, IFC with the original GlobalIds). Model edits go through `Editor::run_op`.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -32,6 +33,8 @@ const TITLE_CHARS: usize = 64;
 
 #[derive(Default)]
 pub struct State {
+    /// The running re-import the assistant started (source, its card item): it deletes nothing.
+    pub assistant: Option<(String, Option<u32>)>,
     pub panel: bool,
     pub conflicts: bool,
     /// Source the windows operate on (None — the last imported one).
@@ -87,6 +90,29 @@ fn pick_source<'s>(all: &'s [SourceInfo], want: Option<&str>) -> Option<&'s Sour
     match want {
         Some(s) => all.iter().find(|i| i.source == s),
         None => all.first(),
+    }
+}
+
+impl State {
+    pub fn job_running(&self) -> bool {
+        self.job.is_some()
+    }
+
+    /// The policy of the finished re-import of `source`: the window's checkboxes for the
+    /// person's own, neither deletion nor a mass change for the assistant's.
+    pub fn policy_for(&self, source: &str) -> Policy {
+        match &self.assistant {
+            Some((s, _)) if s == source => Policy::default(),
+            _ => policy(self),
+        }
+    }
+
+    /// The re-import of `source` ended: the session hears of the assistant's.
+    pub(crate) fn settle(&mut self, source: &str, landed: bool) {
+        if self.assistant.as_ref().is_some_and(|a| a.0 == source) {
+            let item = self.assistant.take().and_then(|a| a.1);
+            crate::source_watch::settled(item, landed);
+        }
     }
 }
 
@@ -263,6 +289,7 @@ pub(crate) fn reimport_path(a: &mut EditorApp, path: &Path, source: &str) {
     let Some((dir, trust)) = a.bridge_for(path) else {
         return status(a, "src.status.no_reader", &[]);
     };
+    a.src.assistant = None;
     let job = crate::import::Job::start(dir, trust, path.to_path_buf());
     a.src.job = Some((job, source.to_string()));
 }
@@ -280,7 +307,7 @@ fn apply_reimport(
     let how = ImportAs {
         file_key: Some(info.file_key),
         source: Some(info.source),
-        policy: policy(&a.src),
+        policy: a.src.policy_for(source),
     };
     let out: Arc<Mutex<Option<Report>>> = Arc::default();
     let (o, input2, frames) = (out.clone(), input.to_path_buf(), Arc::new(frames));
@@ -292,7 +319,9 @@ fn apply_reimport(
         }
         Ok(())
     }));
-    match a.ed.run_op(f) {
+    let ran = a.ed.run_op(f);
+    a.src.settle(source, ran.is_ok());
+    match ran {
         Ok(()) => {
             let r = out.lock().ok().and_then(|mut g| g.take());
             let pairs = r
@@ -579,11 +608,12 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
             if let Some(last) = &a.src.last {
                 ui.separator();
                 ui.label(RichText::new(cat.t("src.panel.last")).strong());
-                egui::Grid::new("src_last").num_columns(2).show(ui, |ui| {
+                egui::Grid::new("src_last").num_columns(2).show_form(ui, "src_last", |ui| {
                     for (k, n) in last {
-                        ui.label(cat.t(&format!("src.stat.{k}")));
-                        ui.label(n.to_string());
-                        ui.end_row();
+                        let k = cat.t(&format!("src.stat.{k}"));
+                        crate::ui_kit::form_row(ui, |ui, name| {
+                            ui.label(if name { k.clone() } else { n.to_string() });
+                        });
                     }
                 });
             }
@@ -669,30 +699,25 @@ fn element(
             ui.weak(cat.t("src.el.native"));
         }
         Some(p) => {
-            egui::Grid::new("src_prov").num_columns(2).show(ui, |ui| {
-                ui.label(cat.t("src.el.id"));
-                ui.label(p.guid.as_str());
-                ui.end_row();
+            egui::Grid::new("src_prov").num_columns(2).show_form(ui, "src_prov", |ui| {
+                let row = |ui: &mut egui::Ui, key: &str, value: egui::RichText| {
+                    crate::ui_kit::form_row(ui, |ui, name| {
+                        ui.label(if name { cat.t(key).into() } else { value.clone() });
+                    });
+                };
+                row(ui, "src.el.id", p.guid.as_str().into());
                 if let Some(g) = &p.ifc_guid {
-                    ui.label(cat.t("src.el.ifc"));
-                    ui.label(g.as_str());
-                    ui.end_row();
+                    row(ui, "src.el.ifc", g.as_str().into());
                 }
-                ui.label(cat.t("src.f.imported"));
-                ui.label(date(p.imported_at));
-                ui.end_row();
-                ui.label(cat.t("src.el.state"));
+                row(ui, "src.f.imported", date(p.imported_at).into());
                 let st = match (p.tracked, p.edited) {
                     (false, _) => cat.t("src.el.untracked"),
                     (true, true) => cat.t("src.el.edited"),
                     (true, false) => cat.t("src.el.same"),
                 };
-                if p.edited {
-                    ui.colored_label(ui.visuals().warn_fg_color, st);
-                } else {
-                    ui.label(st);
-                }
-                ui.end_row();
+                let st = egui::RichText::new(st);
+                let st = if p.edited { st.color(ui.visuals().warn_fg_color) } else { st };
+                row(ui, "src.el.state", st);
             });
             if p.edited {
                 let d = m.element_diff(kind, id).unwrap_or_default();
@@ -702,7 +727,7 @@ fn element(
                         egui::Grid::new("src_diff")
                             .num_columns(3)
                             .striped(true)
-                            .show(ui, |ui| {
+                            .show_sided(ui, "src_diff", |ui| {
                                 ui.label(RichText::new(cat.t("src.c.field")).strong());
                                 ui.label(RichText::new(cat.t("src.c.base")).strong());
                                 ui.label(RichText::new(cat.t("src.c.mine")).strong());
@@ -753,7 +778,7 @@ fn element(
                         egui::Grid::new(("src_pg", g))
                             .num_columns(3)
                             .striped(true)
-                            .show(ui, |ui| {
+                            .show_sided(ui, ("src_pg", g), |ui| {
                                 for p in ps {
                                     param_row(ui, cat, kind, id, p, edit, act);
                                     ui.end_row();

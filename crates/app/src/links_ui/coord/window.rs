@@ -13,7 +13,6 @@ use web_time::Instant;
 
 use ddc_model::coord::{coord_groups, CoordClash, CoordGroup, CoordSource, CoordStatus, CoordTest, GroupBy, HOST};
 use ddc_model::Model;
-use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, SceneMesh};
 use ddc_ui::widgets;
 
@@ -226,8 +225,8 @@ fn show(a: &mut EditorApp, w: &mut Win, i: usize) {
     if w.shown.is_none() {
         w.shown = Some(a.view.section_box);
     }
-    let z0 = a.ed.elevation;
-    let at = |p: [f64; 3], pad: f64| Vec3::new((p[0] + pad) as f32, (p[1] + pad) as f32, (p[2] - z0 + pad) as f32);
+    let o = a.ed.scene_origin();
+    let at = |p: [f64; 3], pad: f64| o.to_scene(p.map(|v| v + pad));
     let cut = Aabb { min: at(c.lo, -0.75), max: at(c.hi, 0.75) };
     let mut marks = vec![];
     if let Some(fed) = &w.fed {
@@ -237,7 +236,7 @@ fn show(a: &mut EditorApp, w: &mut Win, i: usize) {
                 marks.push(SceneMesh {
                     element,
                     tag: 4,
-                    positions: e.body.pos.iter().map(|q| [q[0] as f32, q[1] as f32, (q[2] - z0) as f32]).collect(),
+                    positions: e.body.pos.iter().map(|q| o.to_scene(*q).to_array()).collect(),
                     triangles: e.body.tri.clone(),
                 });
             }
@@ -923,7 +922,7 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         ed.reload().map_err(e)
     };
     draw(&mut app.ed, &[((0.0, 0.0), (10.0, 0.0))])?;
-    let dir = std::env::temp_dir().join(format!("ddc-coord-demo-{}", std::process::id()));
+    let dir = ddc_model::temp_dir().join(format!("ddc-coord-demo-{}", ddc_model::process_id()));
     std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
     let models: [(&str, &[((f64, f64), (f64, f64))]); 3] = [
         ("structure", &[((2.0, -2.0), (2.0, 2.0)), ((7.0, -2.0), (7.0, 2.0))]),

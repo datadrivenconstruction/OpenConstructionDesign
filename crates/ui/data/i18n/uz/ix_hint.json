@@ -24,7 +24,7 @@
  "ix.hint.edit": "tahrirlash",
  "ix.hint.drop": "shu yerga tashlang",
  "ix.hint.distance": "masofani kiriting",
- "ix.hint.drag_grip": "tutqichni sudrang",
+ "ix.hint.drag_grip": "tutqichni sudrang (Shift: to‘g‘ri, Alt: erkin)",
  "ix.hint.exact_value": "aniq qiymatni kiriting",
  "ix.hint.apply": "qo'llash",
  "ix.hint.move_vertex": "nuqtani ko'chirish",

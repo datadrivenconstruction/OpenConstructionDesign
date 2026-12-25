@@ -5,6 +5,7 @@
 //! category visibility/transparency window, orbit pivot marker.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::{Action, CatRule, TempCats, CATS};
 use crate::ui_kit as kit;
 use crate::ui_kit::length_drag;
@@ -292,14 +293,15 @@ pub fn show(
     if !v.nav.hint_used && empty.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
-        v.nav.hint_used = acted;
-        if !acted && v.nav.walk.is_none() && crate::nav_scheme::seen() {
+        let seen = hint_seen(&ctx);
+        v.nav.hint_used = acted || seen >= HINT_S;
+        if !v.nav.hint_used && v.nav.walk.is_none() && crate::nav_scheme::seen() {
             let text = v.nav.t(crate::nav_scheme::hint_key()).to_owned();
             let keys = (crate::nav_scheme::current() != crate::nav_scheme::Scheme::Classic)
                 .then(|| v.nav.t("v3d.hint.nav_keys").to_owned());
             let hint_id = id.with("v3d_hint");
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
-            // the size is kept here: a strip not drawn for a pass forgets its own
+            // the one-line size is kept here: a strip not drawn for a pass forgets its own
             let size_id = hint_id.with(("size", text.as_str()));
             let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
             let sel = crate::ui_kit::free_spot::selection(&ctx);
@@ -323,10 +325,27 @@ pub fn show(
                 });
                 // the cards of the bottom corners (recent commands, messages) stand above the strip
                 crate::foot::note_rect(&ctx, r);
+                hint_drawn(&ctx, seen);
                 ctx.data_mut(|d| {
                     d.insert_temp(size_id, r.size());
                     d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
                 });
+            } else if let Some((lines, plate)) = sel.and_then(|s| {
+                let lang = v.nav.labels_lang?;
+                let logical = crate::tr_in(lang, crate::nav_scheme::hint_key(), &[]);
+                hint_wrapped(&ctx, &logical, lang.is_rtl(), rect, base, box_rect, bar_rect, s, &cards)
+            }) {
+                // an area of its own: the one-line size stays known for the next frame
+                let at = egui::pos2(plate.center().x, plate.bottom());
+                let align = if v.nav.labels_lang.is_some_and(|l| l.is_rtl()) { egui::Align::Max } else { egui::Align::Min };
+                let r = ddc_ui::z::on_view(&ctx, hint_id.with("wrapped"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+                    frame(v.dark).show(ui, |ui| {
+                        ui.add(egui::Label::new(lines).extend().halign(align));
+                    });
+                });
+                crate::foot::note_rect(&ctx, r);
+                hint_drawn(&ctx, seen);
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
                 v.nav.hint_waits = true;
                 let why = format!("view {rect:?} size {size:?} bottom {base} panel {box_rect:?} bar {bar_rect:?} sel {sel:?} cards {cards:?}");
@@ -355,8 +374,57 @@ pub fn show(
     let acted = ui.rect_contains_pointer(rect) && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
     rects.extend(super::nav_ui::card(&ctx, id, v, rect, acted));
 
+    rects.extend(stale_line(v, &ctx, id.with("v3d_stale"), rect));
     let hover = ctx.pointer_hover_pos();
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
+}
+
+/// How long the navigation hint is on screen when nothing is done in the view, s. It asks for no
+/// frame of its own, so an idle window stays asleep: the hint goes at the first frame after that.
+const HINT_S: f64 = 20.0;
+
+fn hint_key() -> egui::Id {
+    egui::Id::new("ddc.v3d.hint.shown")
+}
+
+/// Seconds the hint has been on screen. Time in which it was suppressed or had no room does not
+/// count.
+fn hint_seen(ctx: &egui::Context) -> f64 {
+    let (now, pass) = (ctx.input(|i| i.time), ctx.cumulative_pass_nr());
+    ctx.data(|d| d.get_temp::<(f64, f64, u64)>(hint_key()))
+        .map_or(0.0, |(shown, at, last)| if last + 1 == pass { shown + now - at } else { shown })
+}
+
+/// Call in each pass that draws the hint, with what [`hint_seen`] said in it.
+fn hint_drawn(ctx: &egui::Context, seen: f64) {
+    let at = (seen, ctx.input(|i| i.time), ctx.cumulative_pass_nr());
+    ctx.data_mut(|d| d.insert_temp(hint_key(), at));
+}
+
+/// The lasting line of a picture that no longer matches the model, under the view bar.
+fn stale_line(v: &mut Viewport, ctx: &egui::Context, id: egui::Id, rect: egui::Rect) -> Option<egui::Rect> {
+    v.nav.stale_button = None;
+    let can = v.nav.stale?;
+    let dark = v.dark;
+    let r = egui::Area::new(id)
+        .order(ddc_ui::z::Z::Canvas.order())
+        .pivot(egui::Align2::CENTER_TOP)
+        .fixed_pos(rect.center_top() + egui::vec2(0.0, 48.0))
+        .show(ctx, |ui| {
+            let th = ddc_ui::theme::of(ui.ctx());
+            frame(dark).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add(egui::Label::new(v.nav.t("v3d.stale.line").to_owned()).extend());
+                    if can {
+                        let label = v.nav.t("v3d.stale.rebuild").to_owned();
+                        let b = ddc_ui::widgets::Button::secondary(&label).show(ui, &th);
+                        v.nav.stale_button = Some(b.rect);
+                        v.nav.rebuild |= b.clicked();
+                    }
+                });
+            });
+        });
+    Some(r.response.rect)
 }
 
 /// Bottom edge of the navigation hint: above the recent-commands bar that sits in the canvas
@@ -403,8 +471,50 @@ pub(crate) fn hint_spot(
     }
     beside.into_iter().chain(more).find(|&at| {
         let p = plate(at);
-        view.expand(0.5).contains_rect(p) && !panel.is_some_and(|b| p.intersects(b)) && !p.intersects(bar) && !taken(p)
+        view.expand(0.5).contains_rect(p)
+            && !panel.is_some_and(|b| p.intersects(b))
+            && !p.intersects(bar)
+            && !p.intersects(super::cube::zone(view))
+            && !taken(p)
     })
+}
+
+/// Least width worth wrapping the hint into.
+const HINT_WRAP_MIN: f32 = 200.0;
+
+/// The hint wrapped into the bottom corner right of the selection, for when no one-line plate
+/// fits: the lines to draw and the plate they take. The line about other buttons is left out.
+#[allow(clippy::too_many_arguments)]
+fn hint_wrapped(
+    ctx: &egui::Context,
+    logical: &str,
+    rtl: bool,
+    view: egui::Rect,
+    bottom: f32,
+    panel: Option<egui::Rect>,
+    bar: egui::Rect,
+    sel: egui::Rect,
+    cards: &[egui::Rect],
+) -> Option<(String, egui::Rect)> {
+    let edge = space::XS + stroke::HAIRLINE;
+    let room = view.right() - space::SM - (sel.right() + space::XS);
+    if room < HINT_WRAP_MIN {
+        return None;
+    }
+    let font = ddc_ui::theme::of(ctx).font(ddc_ui::theme::Role::Body);
+    let size_of = |t: &str| ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size());
+    let text = ddc_ui::rtl::display_wrapped(logical, rtl, room - 2.0 * edge, |t| size_of(t).x);
+    let size = size_of(&text) + egui::Vec2::splat(2.0 * edge);
+    let corner = egui::pos2(view.right() - space::SM, bottom);
+    let plate = egui::Rect::from_min_max(corner - size, corner);
+    let free = view.contains_rect(plate)
+        && plate.width() <= room + 0.5
+        && !panel.is_some_and(|b| plate.intersects(b))
+        && !plate.intersects(bar)
+        && !plate.intersects(super::cube::zone(view))
+        && !plate.intersects(sel)
+        && !cards.iter().any(|c| plate.intersects(*c));
+    free.then_some((text, plate))
 }
 
 /// Bottom edge of the navigation hint, lifted above the section box panel when its plate
@@ -613,7 +723,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     egui::Grid::new("v3d_box_grid")
         .num_columns(4)
         .spacing([space::SM, space::XXS])
-        .show(ui, |ui| {
+        .show_sided(ui, "v3d_box_grid", |ui| {
             for (key, hi) in [("v3d.box.min", false), ("v3d.box.max", true)] {
                 ui.label(v.nav.t(key).to_owned());
                 for k in 0..3 {
@@ -900,7 +1010,7 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
         .num_columns(2)
         .spacing([space::MD, space::XXS])
         .min_col_width((ctl * 5.0).max(check_w))
-        .show(ui, |ui| {
+        .show_sided(ui, "v3d_vg_grid", |ui| {
             ddc_ui::widgets::shell_kit::section_title(ui, &th, &vis);
             ddc_ui::widgets::shell_kit::section_title(ui, &th, &tr);
             ui.end_row();

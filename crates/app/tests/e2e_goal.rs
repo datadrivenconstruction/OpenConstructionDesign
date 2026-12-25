@@ -120,6 +120,23 @@ fn model_count(ed: &Editor, key: &str) -> i64 {
     }
 }
 
+/// The shafts by level range and size, for a count that does not agree.
+fn shafts(ed: &Editor) -> String {
+    let sql = "SELECT s.id, s.level, s.top_level, min(v.x), min(v.y), max(v.x), max(v.y) FROM shaft s \
+               JOIN shaft_vertex v ON v.shaft=s.id GROUP BY s.id ORDER BY s.id";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| {
+        let f = |i| r.get::<_, f64>(i);
+        Ok(format!(
+            "\n#{} levels {}-{} at {:.2},{:.2} to {:.2},{:.2}",
+            r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, f(3)?, f(4)?, f(5)?, f(6)?
+        ))
+    })
+    .unwrap()
+    .collect::<Result<_, _>>()
+    .unwrap()
+}
+
 /// Every count the builder promised is what the model holds after Apply.
 fn assert_counts(ed: &Editor, reply: &J, step: &str) -> BTreeMap<String, i64> {
     let counts = reply["project"]["counts"]
@@ -131,7 +148,8 @@ fn assert_counts(ed: &Editor, reply: &J, step: &str) -> BTreeMap<String, i64> {
         let want = v.as_i64().unwrap();
         // a two-storey house has no lift shaft; everything else every typology has
         assert!(want > 0 || k == "shafts", "{step}: {k} is {want}");
-        assert_eq!(model_count(ed, k), want, "{step}: {k} in the model");
+        let got = model_count(ed, k);
+        assert_eq!(got, want, "{step}: {k} in the model{}", if k == "shafts" { shafts(ed) } else { String::new() });
         out.insert(k.clone(), want);
     }
     out
@@ -282,6 +300,7 @@ fn check_drawings(
                 Some(base) => (base, true),
                 None => (k, false),
             };
+            let k = k.trim_end_matches("~all");
             let len = || schedule_table(ed, k).map_or(0, |x| x.rows.len());
             let n = match range {
                 // the total line stands after the last row of the model

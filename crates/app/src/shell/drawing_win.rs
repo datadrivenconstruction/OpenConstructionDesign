@@ -4,6 +4,7 @@
 //! panel with tracing, and the "Drawing → BIM" window (recognition, preview, block rules).
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use std::path::PathBuf;
 
@@ -950,7 +951,7 @@ impl EditorApp {
                 let kinds = [RuleKind::Door, RuleKind::Window, RuleKind::Ignore];
                 let kind_names: Vec<String> = kinds.iter().map(|k| kind_label(*k)).collect();
                 let kind_names: Vec<&str> = kind_names.iter().map(String::as_str).collect();
-                egui::Grid::new("dwg_rules").num_columns(5).show(ui, |ui| {
+                egui::Grid::new("dwg_rules").num_columns(5).show_sided(ui, "dwg_rules", |ui| {
                     let mask_hdr = crate::tr("dlg.dw.rule.mask", &[]);
                     let mask_id = ui.weak(mask_hdr.as_str()).id;
                     ui.weak(crate::tr("dlg.dw.rule.kind", &[]));

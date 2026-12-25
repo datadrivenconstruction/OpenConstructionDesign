@@ -241,6 +241,9 @@ fn score_cables(m: &Model, s: &mut Score) {
     s.cabled = fill.len();
     s.trays = fill.iter().filter(|f| f.domain.name() == "cable_tray").count();
     s.fullest = fill.iter().map(|f| f.fill).fold(0.0, f64::max);
+    for f in fill.iter().filter(|f| f.fill > ddc_model::cable_fill_limit() + 1e-6) {
+        println!("MEP-OVERFULL {f:?} {:?}", m.mep_run(f.run).unwrap().section);
+    }
     // circuits, cables and route metres per panel: a check that fewer pieces lose no service
     let mut panels: Vec<i64> = m.circuits(None).unwrap().iter().map(|c| c.spec.panel).collect();
     panels.dedup();

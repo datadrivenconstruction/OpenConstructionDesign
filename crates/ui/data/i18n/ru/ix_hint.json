@@ -24,7 +24,7 @@
  "ix.hint.edit": "править",
  "ix.hint.drop": "положить сюда",
  "ix.hint.distance": "ввести расстояние",
- "ix.hint.drag_grip": "тянуть ручку",
+ "ix.hint.drag_grip": "тянуть ручку (Shift: прямо, Alt: свободно)",
  "ix.hint.exact_value": "ввести точное значение",
  "ix.hint.apply": "применить",
  "ix.hint.move_vertex": "сдвинуть точку",

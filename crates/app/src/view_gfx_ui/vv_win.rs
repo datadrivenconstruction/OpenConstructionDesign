@@ -5,6 +5,7 @@
 //! linked template are locked. Also hosts the filter rule editor and the project object styles window.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
@@ -895,7 +896,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
         .collect();
     egui::Grid::new("f5.flt.rules")
         .num_columns(4)
-        .show(ui, |ui| {
+        .show_sided(ui, "f5.flt.rules", |ui| {
             for (i, r) in d.spec.rules.iter_mut().enumerate() {
                 let hint = rule_value::unit(r, &st.defs, units)
                     .map_or_else(|| t("view_gfx.flt.value_hint"), str::to_string);
@@ -1157,7 +1158,7 @@ pub(super) fn styles_window(ctx: &egui::Context, ed: &mut Editor) {
                         egui::Grid::new("f5.styles.grid")
                             .num_columns(5)
                             .striped(true)
-                            .show(ui, |ui| {
+                            .show_sided(ui, "f5.styles.grid", |ui| {
                                 header(ui, &vv_rows::CAT_COLS[..5]);
                                 for (cat, _) in GFX_CATEGORIES {
                                     let mut o = st.styles.get(cat).copied().unwrap_or_default();

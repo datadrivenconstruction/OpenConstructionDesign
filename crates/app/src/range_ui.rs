@@ -47,15 +47,11 @@ pub(crate) struct Loc {
 
 impl Loc {
     pub(crate) fn of(ru: bool) -> Self {
-        Self { ru, mark: DecimalMark::for_ru(ru) }
+        Self { ru, mark: crate::units::flag_mark(ru) }
     }
 
     pub(crate) fn format(self) -> NumberFormat {
-        if self.ru {
-            NumberFormat::RU
-        } else {
-            NumberFormat::EN
-        }
+        crate::units::flag_format(self.ru)
     }
 }
 
@@ -564,7 +560,7 @@ fn range_tab(
 ) {
     ui.horizontal_top(|ui| {
         elevation(ui, st, cols, ru);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             plane_fields(ui, st, units, Loc::of(ru));
             ui.add_space(ui.spacing().item_spacing.y);
             probe(ui, st, cols, ru);

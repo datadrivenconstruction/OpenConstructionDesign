@@ -25,9 +25,15 @@
  "struct_loads.name": "Nome",
  "struct_loads.delete_case": "Eliminar o caso e as suas cargas",
  "struct_loads.show": "Mostrar valores das cargas",
- "struct_loads.bare": "{n} lajes não têm carga introduzida.",
+ "struct_loads.bare": {
+  "one": "# laje não tem carga introduzida.",
+  "other": "# lajes não têm carga introduzida."
+ },
  "struct_loads.select": "Selecioná-las",
- "struct_loads.unread": "{n} cargas deste projeto não são consideradas no cálculo.",
+ "struct_loads.unread": {
+  "one": "# carga deste projeto não é considerada no cálculo.",
+  "other": "# cargas deste projeto não são consideradas no cálculo."
+ },
  "struct_loads.err_case": "Introduza um nome para o caso de carga.",
  "struct_loads.err_number": "Introduza um número superior a 0.",
  "struct_loads.err_position": "Introduza a distância desde o início, 0 ou mais.",

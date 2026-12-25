@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Promijeni riječima: {only}",
+ "ai.sel_edit.hint": "npr. otvaranje prema hodniku",
+ "ai.sel_edit.send": "Promijeni",
+ "ai.sel_edit.cancel": "Odustani",
+ "ai.sel_edit.no_key": "Najprije povežite model UI",
+ "ai.sel_edit.connect": "Poveži",
+ "ai.sel_edit.busy": "Pomoćnik još radi",
+ "ai.sel_edit.only": "Samo: {only}",
+ "ai.sel_edit.only_tip": "Pomoćnik mijenja samo ove elemente. Kliknite za uklanjanje ograničenja.",
+ "ai.sel_edit.refused": "Nepromijenjeno: ova je izmjena ograničena na {only}."
+}

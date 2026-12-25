@@ -52,6 +52,18 @@ pub fn marks(ctx: &egui::Context) -> Vec<(Mark, Rect)> {
     v
 }
 
+/// The top of the lowest row the views drew near the bottom of `area` (view name, scale): a
+/// floating bar stays above it.
+pub fn floor(ctx: &egui::Context, area: Rect) -> f32 {
+    let bid = bar_id(ctx);
+    let bar = ctx.data(|d| d.get_temp::<(u64, Rect)>(bid)).map(|b| b.1);
+    let low = area.bottom() - area.height() * 0.2;
+    marks(ctx)
+        .into_iter()
+        .filter(|(m, r)| *m == Mark::Row && Some(*r) != bar && r.top() > low && r.intersects(area))
+        .fold(area.bottom(), |y, (_, r)| y.min(r.top()))
+}
+
 fn bar_id(ctx: &egui::Context) -> Id {
     Id::new("ddc.canvas.keep_clear.bar").with(ctx.viewport_id())
 }

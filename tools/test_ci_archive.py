@@ -7,6 +7,7 @@ with the same libtest arguments."""
 import contextlib
 import io
 import os
+import re
 import sys
 import unittest
 
@@ -87,6 +88,35 @@ class Shards(unittest.TestCase):
         got = a.calls(entry, [("ddc-io", "crate", None)], "ddc-io", "fast")
         self.assertEqual([e["path"] for e, _ in got], [e["path"] for e in EXES[:3]])
         self.assertEqual({tuple(x) for _, x in got}, {tuple(a.ci_tiers.skips("ddc-io", "fast"))})
+
+
+class Solo(unittest.TestCase):
+    """The tests of ci_shard.SOLO run once, each in a process of its own, and never in the gate."""
+
+    def test_each_runs_alone_and_the_rest_runs_the_others(self):
+        for binary, solo in ci_shard.SOLO["ddc-app"].items():
+            names = [*solo.values(), *(t + "_more" for t in solo.values()), "other::a", "one"]
+            for tier in ("heavy", "all"):
+                runs = []
+                for shard in ci_shard.assign(APP, 4, tier)[0]:
+                    for path, args in cargo_pairs("ddc-app", [u for u in shard if u[1] != "filtered"], tier, EXES):
+                        if f"/{binary}-" in path:
+                            runs.append({args[0]} & set(names) if "--exact" in args else libtest(names, args))
+                for t in solo.values():
+                    self.assertEqual([r for r in runs if t in r], [{t}], tier)
+                rest = [r for r in runs if "one" in r]
+                self.assertEqual((len(runs), len(rest)), (len(solo) + 1, 1))
+            self.assertFalse([u for u in ci_shard.tier_units(APP, "fast") if u[0].startswith(binary)])
+
+    def test_the_names_are_tests_of_the_binary(self):
+        root = os.path.join(ci_shard.ci_tiers.ROOT, "crates", "app", "tests")
+        for binary, solo in ci_shard.SOLO["ddc-app"].items():
+            every = []
+            for m in ci_shard.members(os.path.join(root, binary, "main.rs")):
+                with open(os.path.join(root, binary, m + ".rs"), encoding="utf-8") as f:
+                    every += [f"{m}::{t}" for t in re.findall(r"#\[test\]\nfn (\w+)", f.read())]
+            for t in solo.values():
+                self.assertEqual([n for n in every if t in n], [t])  # the skip of the rest is a substring
 
 
 def fake_names(exe):
@@ -200,6 +230,39 @@ class Timing(unittest.TestCase):
         for key in ("lib:rest", "lib:ai", "lib:shell", "app_e2e_b"):
             self.assertGreater(units[key]["s"], 0, key)
             self.assertGreater(units[key]["tests"], 0, key)
+
+
+class Cut(unittest.TestCase):
+    """The lib of a crate in ci_shard.CUT runs in parts, each in a shard of its own."""
+
+    def test_the_parts_have_their_own_shards_and_run_every_test_once(self):
+        pk = lambda n: {"name": n, "version": "1.0.0", "manifest_path": f"/x/{n}/Cargo.toml", "targets": []}
+        exes = {"ddc-render": [{"kind": "lib", "name": "ddc_render", "path": "render"},
+                               {"kind": "test", "name": "later", "path": "later"}],
+                "ddc-io": [{"kind": "lib", "name": "ddc_io", "path": "io"}],
+                "ddc-ui": [{"kind": "lib", "name": "ddc_ui", "path": "ui"}]}
+        man = {c: {"pkg": pk(c), "exes": e, "bins": {}} for c, e in exes.items()}
+        names = [f"headless::tests::t{i}" for i in range(60)] + [f"city::tests::t{i}" for i in range(9)] + ["a::b", "a::b_more"]
+        n, p = a.GROUPS["libs"][2], ci_shard.CUT["ddc-render"]
+        runs = {}
+        for k in range(1, n + 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                plan = a.shard_of(man, k, n, "fast")
+            if k > n - p:
+                self.assertEqual([c for c, _ in plan], ["ddc-render"], k)
+            for c, units in plan:
+                for exe, args in a.calls(man[c], units, c, "fast", lambda entry, e: names):
+                    runs.setdefault(exe["path"], []).append(libtest(names, args))
+        self.assertEqual(set(runs), {"render", "later", "io", "ui"})
+        want = libtest(names, a.ci_tiers.skips("ddc-render", "fast"))
+        self.assertEqual(len(runs["render"]), p)
+        self.assertEqual(sorted(x for s in runs["render"] for x in s), sorted(want))
+        self.assertEqual(len(runs["later"]), 1)
+
+    def test_the_matrix_names_the_jobs_of_the_cut_crate(self):
+        _, tests = a.matrix(False)
+        libs = [(t["crate"], t["shard"]) for t in tests if t["group"] == "libs"]
+        self.assertEqual(libs, [("libs", "1/4"), ("libs", "2/4"), ("ddc-render", "3/4"), ("ddc-render", "4/4")])
 
 
 class Matrix(unittest.TestCase):

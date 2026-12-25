@@ -5,6 +5,7 @@
 //! planes, and the "Types" table with copy and paste of a spreadsheet range. Each change is one
 //! model op (`ddc_model::family_params`), so every instance follows and one undo reverts it.
 
+use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
 
 use ddc_geom::component::{Family, Kind, Value};
@@ -361,7 +362,7 @@ fn dim_to_param(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, ru: bool)
 
 fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     let t = &v.types;
-    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show(ui, |ui| {
+    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show_sided(ui, ("ddc.fam_params.types", v.fid), |ui| {
         ui.strong(tr_str(ru, "fam_params.type"));
         for c in &t.columns {
             ui.strong(v.family.label(&c.name));
@@ -408,6 +409,15 @@ mod tests {
         param Half length type = Width / 2\nparam Tag text instance \"A\"\nparam Finish text type \"Dark Oak\"\n\
         ref Left x = 0\nref Right x = 800mm\n\
         extrude Plate rect(Left, 0, Right, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\n";
+
+    #[test]
+    fn a_family_value_keeps_the_point_as_decimal_in_german() {
+        let old = crate::units::ui_decimal_mark();
+        crate::units::set_ui_decimal_mark(crate::units::DecimalMark::Comma);
+        let got = crate::with_test_locale(ddc_ui::Lang::De, || value_src(Kind::Length, "1.200"));
+        crate::units::set_ui_decimal_mark(old);
+        assert_eq!(got, Ok("0.0012m".to_string()));
+    }
 
     fn fx() -> (Model, i64, i64) {
         let mut m = Model::open(":memory:").unwrap();

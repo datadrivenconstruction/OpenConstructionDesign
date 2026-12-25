@@ -3,6 +3,7 @@
 //! Legends window: row contents, scale, sheet placement. Each action is one `run_op`.
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::{name_of, op, with};
 use crate::editor::Editor;
 use ddc_model::{AnnoView, LegendRow, LegendSwatch, RegionFill, SCALES};
@@ -467,7 +468,7 @@ fn rows(
     } else {
         egui::Grid::new("f4_leg_rows")
             .spacing([space::SM, space::XS])
-            .show(ui, |ui| {
+            .show_sided(ui, "f4_leg_rows", |ui| {
                 caption(ui, th, &h_kind);
                 let val_id = caption(ui, th, &h_val);
                 let lbl_id = caption(ui, th, &h_label);

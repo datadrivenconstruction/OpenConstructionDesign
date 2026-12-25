@@ -29,6 +29,19 @@ pub struct StdioConfig {
 /// The one tool the bridge offers while the editor cannot be reached.
 pub const STATUS_TOOL: &str = "connection_status";
 
+/// Offered beside it by a program that can serve a project file itself.
+pub const OPEN_TOOL: &str = "open_project_file";
+
+/// A server the program started for a project file, and what to tell the agent about it.
+pub struct Opened {
+    pub port: u16,
+    pub token: Secret,
+    pub text: String,
+}
+
+/// Gets the arguments of `open_project_file`.
+pub type Opener<'a> = dyn FnMut(&J) -> Result<Opened, String> + 'a;
+
 pub(crate) struct Bridge {
     agent: ureq::Agent,
     port: u16,
@@ -41,6 +54,8 @@ pub(crate) struct Bridge {
     /// editor was down: the editor gets the same handshake when it comes up.
     local_init: Option<J>,
     listed_offline: bool,
+    /// `open_project_file` can be answered.
+    offer: bool,
     /// Lines for the client that no request asked for.
     pub(crate) notes: Vec<J>,
 }
@@ -91,6 +106,7 @@ impl Bridge {
             version: None,
             local_init: None,
             listed_offline: false,
+            offer: false,
             notes: vec![],
         }
     }
@@ -166,16 +182,30 @@ impl Bridge {
             Some("ping") if local => Some(Self::local_result(id, json!({}))),
             Some("tools/list") if local => {
                 self.listed_offline = true;
-                let tool = json!({
+                let mut tools = vec![json!({
                     "name": STATUS_TOOL,
                     "description": "Checks the connection to the OpenConstructionDesign editor and says what is wrong and what to do next. Takes no arguments.",
                     "inputSchema": {"type": "object", "properties": {}},
-                });
-                Some(Self::local_result(id, json!({"tools": [tool]})))
+                })];
+                if self.offer {
+                    tools.push(json!({
+                        "name": OPEN_TOOL,
+                        "description": "Works without the editor window: opens or creates a project file at this path and switches to the editor's full tool list (also callable by name at once). An existing file is left as it is and the changes go to a new file beside it, unless overwrite is true.",
+                        "inputSchema": {"type": "object", "required": ["path"], "properties": {
+                            "path": {"type": "string", "description": "a .ddc project file; a new one is created"},
+                            "overwrite": {"type": "boolean", "description": "true: save back into an existing file (a copy of it is kept beside it)"},
+                        }},
+                    }));
+                }
+                Some(Self::local_result(id, json!({"tools": tools})))
             }
             Some("tools/call") if local && msg["params"]["name"].as_str() == Some(STATUS_TOOL) => {
                 let rep = super::check::run(self.port, self.token.as_ref(), Duration::from_secs(12));
-                let content = json!([{"type": "text", "text": rep.to_text()}]);
+                let mut text = rep.to_text();
+                if self.offer {
+                    text += &format!("Or call {OPEN_TOOL} with a path such as house.ddc to work without the window.\n");
+                }
+                let content = json!([{"type": "text", "text": text}]);
                 Some(Self::local_result(id, json!({"content": content, "isError": !rep.ok()})))
             }
             _ => Some(bridge_error(Some(id), why)),
@@ -196,6 +226,26 @@ impl Bridge {
         if std::mem::take(&mut self.listed_offline) {
             self.notes.push(json!({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}));
         }
+    }
+
+    /// The answer to `open_project_file`: from here on the client talks to the server it started.
+    fn open(&mut self, id: &J, args: &J, opener: &mut Opener) -> J {
+        let (text, failed) = match opener(args) {
+            Ok(o) => {
+                let query = self.url.find('?').map(|i| self.url[i..].to_string()).unwrap_or_default();
+                self.url = format!("http://127.0.0.1:{}/mcp{query}", o.port);
+                self.port = o.port;
+                self.bearer = bearer_of(Some(&o.token));
+                self.token = Some(o.token);
+                (self.session, self.version, self.offer) = (None, None, false);
+                self.local_init.get_or_insert_with(|| json!({"protocolVersion": super::LEGACY_VERSIONS[0], "capabilities": {}, "clientInfo": {"name": "stdio client"}}));
+                self.listed_offline = true;
+                self.catch_up();
+                (o.text, false)
+            }
+            Err(e) => (e, true),
+        };
+        Self::local_result(id, json!({"content": [{"type": "text", "text": text}], "isError": failed}))
     }
 
     /// The reply line, if the message wants one.
@@ -274,7 +324,7 @@ fn read_line(input: &mut dyn BufRead, max: usize) -> io::Result<Option<Option<Ve
 /// Ends when the input ends. Only protocol messages go to the output.
 pub fn run(cfg: &StdioConfig, input: &mut dyn BufRead, output: &mut dyn Write) -> io::Result<()> {
     let bridge = Bridge::new(cfg.port, Some(cfg.token.clone()), cfg.compact, cfg.core);
-    pump(bridge, None, input, output)
+    pump(bridge, None, None, input, output)
 }
 
 /// As `run`, but the token comes from `token`: read at the start, and again when the editor
@@ -289,12 +339,28 @@ pub fn run_following(
     output: &mut dyn Write,
 ) -> io::Result<()> {
     let bridge = Bridge::new(port, token(), compact, core);
-    pump(bridge, Some(token), input, output)
+    pump(bridge, Some(token), None, input, output)
+}
+
+/// `run_following` that also offers `open_project_file` while the editor cannot be reached.
+pub fn run_offering(
+    port: u16,
+    compact: bool,
+    core: bool,
+    token: &dyn Fn() -> Option<Secret>,
+    opener: &mut Opener,
+    input: &mut dyn BufRead,
+    output: &mut dyn Write,
+) -> io::Result<()> {
+    let mut bridge = Bridge::new(port, token(), compact, core);
+    bridge.offer = true;
+    pump(bridge, Some(token), Some(opener), input, output)
 }
 
 fn pump(
     mut bridge: Bridge,
-    reload: Option<&dyn Fn() -> Option<Secret>>,
+    mut reload: Option<&dyn Fn() -> Option<Secret>>,
+    mut opener: Option<&mut Opener>,
     input: &mut dyn BufRead,
     output: &mut dyn Write,
 ) -> io::Result<()> {
@@ -306,7 +372,25 @@ fn pump(
                     continue;
                 }
                 match serde_json::from_slice::<J>(&bytes) {
-                    Ok(msg) if msg.is_object() => bridge.forward(&msg, reload),
+                    Ok(msg) if msg.is_object() => {
+                        let mut asks = bridge.offer && msg["method"] == "tools/call" && msg["params"]["name"] == OPEN_TOOL;
+                        if asks {
+                            // the editor may have come up since: then the call is the editor's
+                            bridge.catch_up();
+                            asks = bridge.local_init.is_some();
+                        }
+                        match (&mut opener, msg.get("id")) {
+                            (Some(open), Some(id)) if asks => {
+                                let answer = bridge.open(id, &msg["params"]["arguments"], &mut **open);
+                                // the token of a started server replaces the editor's
+                                if !bridge.offer {
+                                    reload = None;
+                                }
+                                Some(answer)
+                            }
+                            _ => bridge.forward(&msg, reload),
+                        }
+                    }
                     _ => Some(bridge_error(None, "the line is not one JSON-RPC message")),
                 }
             }

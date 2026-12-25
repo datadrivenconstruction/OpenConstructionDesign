@@ -285,6 +285,10 @@ mod roof_auto_tests;
 mod roof_edge;
 mod roof_xf;
 mod roofs;
+#[cfg(test)]
+mod roof_ends_tests;
+#[cfg(test)]
+mod roof_wall_tips_tests;
 mod room_bounds;
 mod rooms;
 pub mod floor_plan;
@@ -627,7 +631,7 @@ pub use mep::replace_mep_run;
 pub use mep::{
     insert_mep_run, is_mep, parse_points, points_text, ClashFix, ClashHit, ClashInput, ClashItem,
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
-    MepPlanPrim, MepQty, MepSystem, RunSpec, OPEN_JOINT, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
+    MepPlanPrim, MepQty, MepSystem, RunSpec, OPEN_JOINT, open_links, with_open_links, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
 };
 pub use mep::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide, GIVE_WAY, SLEEVE_STEP};
 pub use mep::{end_heading, with_end_heading, with_length as with_run_length};
@@ -641,7 +645,7 @@ pub use mep::{
 };
 pub use mep::{as_routed, CableInput, CableRules, Conductor, RuleFinding, Standard};
 pub use mep::{auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, CurrentSource, CABLE_MODEL_NOTE, CableSized, Feeder, SingleLine};
-pub use mep::{take_follow_problems, with_held_runs, with_more_held_runs, FollowGhost};
+pub use mep::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
 pub use mep::{
     mep_country_for_lang, mep_std_profiles, MepProfile, MepRepair, StdProfile, StdRule, DRAIN_SLOPE,
     DRAIN_TURN, INS_COLD, INS_WARM, WATER_SPEED,
@@ -684,7 +688,7 @@ pub use params::{
 pub use journal_walk::{JournalWalk, WalkStep};
 pub use phase_dates::{parse_dates, Date, DATES_KEY};
 pub use phases::{
-    find_phase, status_of, std_phase_en, Demolition, ElemPhase, Phase, PhaseFilter, PhaseIndex,
+    find_phase, is_import_note, status_of, std_phase_en, Demolition, ElemPhase, Phase, PhaseFilter, PhaseIndex,
     PhaseShow, PhaseStatus, ViewKey, ViewPhase, DEFAULT_PHASES, FILE_STATED, PHASED, STATUS_NOT_GIVEN,
     put_phase_in_batch, phases_in_batch, Renovation,
 };
@@ -1112,6 +1116,8 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
+        // the default of 16 is fewer than one wall's queries: each was compiled anew for every wall
+        db.set_prepared_statement_cache_capacity(fastload::STMT_CACHE);
         // the bundled SQLite has no math functions; the check queries use sqrt
         db.create_scalar_function(
             "sqrt",

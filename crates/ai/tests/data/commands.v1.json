@@ -2213,6 +2213,14 @@
               }
             ]
           },
+          "severity": {
+            "description": "Least severity listed: error, or warning (with errors); left out: everything",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "type": "string"
+          },
           "since": {
             "description": "A checkpoint name from mark_checkpoint, or a token such as c:12: lists only findings the changes after it brought or cleared",
             "type": "string"
@@ -2280,7 +2288,7 @@
       "summary": "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.",
       "surface": "all",
       "text": "api.cmd.run_checks",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
