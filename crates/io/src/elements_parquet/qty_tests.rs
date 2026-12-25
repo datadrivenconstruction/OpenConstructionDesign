@@ -234,3 +234,17 @@ fn a_layered_wall_weighs_its_layers_or_says_no_density() {
     let r = &rows_of(&mut m, "IfcWall")[0];
     assert!(near(r.weight_kg, 24.0 * 0.25 * 2000.0), "{:?}", r.weight_kg);
 }
+
+#[test]
+fn a_stair_counts_its_landing_and_stringers_once() {
+    let (mut m, lv) = base();
+    let up = m.add_level("OG", 3.0).unwrap();
+    let mut u = ddc_model::StairSpec::straight(lv, up, (0.0, 0.0), 0.0);
+    u.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
+    u.stringer = Some((0.05, 0.3));
+    let id = m.add_stair(&u).unwrap();
+    let q = m.stair_quantities(id).unwrap();
+    assert!(q.landing_volume > 0.1 && q.stringer_volume > 0.01, "{q:?}");
+    let r = rows_of(&mut m, "IfcStair");
+    assert!(near(r[0].volume_m3, q.volume), "{:?}, want {}", r[0].volume_m3, q.volume);
+}
