@@ -2653,10 +2653,13 @@ fn write_values(
     if !swings.is_empty() {
         push(cx, out, ModelStep::Edits(swings))?;
     }
-    // rows as this item leaves them, after swings and finishes: neither reads as a hand edit
-    for rel in sy.fresh.clone() {
-        if let Some(r) = sy.recs.get_mut(&rel) {
+    // rows as this item leaves them, after swings and finishes: neither reads as a hand edit.
+    // Nor does a top the roof rule rewrote on a wall the item did not write itself
+    for (rel, r) in sy.recs.iter_mut() {
+        if sy.fresh.contains(rel) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
+        } else if r.table == "wall" && r.row != 0 && !sy.held.contains(&r.id) {
+            r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(r.row);
         }
     }
     sets.extend(recipe_props(sy, pid, head));

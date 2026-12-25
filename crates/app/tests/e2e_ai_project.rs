@@ -852,6 +852,37 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
     assert!(pinned[0].holds(&now, &b.spec, &b.project), "{now}");
     let beds = b.project.storeys[0].rooms.iter().filter(|r| r.kind == ddc_gen::project::RoomKind::Bedroom).count();
     assert_eq!(beds, 2);
+    assert_fills_follow(&ed);
+}
+
+/// Every door and window component sits in its opening.
+fn assert_fills_follow(ed: &Editor) {
+    let sql = "SELECT count(*) FROM opening_comp l JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening \
+               WHERE abs(c.x-o.along-o.width/2)>0.001 OR abs(c.z-o.sill)>0.001";
+    let off: i64 = ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap();
+    assert_eq!(off, 0, "fills left behind by their openings");
+}
+
+#[test]
+fn walls_the_roof_retops_are_not_read_as_hand_edits() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": spec})),
+        tool("revise_project", json!({"changes": {"roof": {"slope": 45}}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    for ask in ["make it", "steeper"] {
+        turn(&mut s, &mut ed, ask, Mode::Propose);
+        apply_and_check(&mut s, &mut ed);
+        assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), Vec::<String>::new(), "{ask}");
+    }
+    let wall = ids(&ed.model, "wall")[0];
+    ed.model
+        .sql()
+        .execute("UPDATE wall SET height=height+0.25 WHERE id=?1", [wall])
+        .unwrap();
+    assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), vec![format!("wall:{wall}")]);
 }
 
 #[test]

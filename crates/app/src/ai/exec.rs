@@ -438,7 +438,10 @@ fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
             .collect();
         m.apply_edits(edits)?;
         for (id, spec) in panel {
-            m.update_opening(id, &spec)?;
+            // one the same step deletes is gone by now
+            if host(m, id).is_some() {
+                m.update_opening(id, &spec)?;
+            }
         }
         return Ok(());
     }
