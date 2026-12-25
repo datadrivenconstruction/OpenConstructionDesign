@@ -63,7 +63,8 @@ pub const OUTLINE_MARGIN: f64 = 2.0;
 /// Parts may rest on the lowest level within this, m.
 pub const GROUND_TOL: f64 = 0.005;
 const MAX_PAIRS: usize = 3_000_000;
-const EXACT_GAP_PAIRS: usize = 60_000;
+/// Mesh pairs measured for gaps in one run; the rest are counted as not measured.
+const EXACT_GAP_PAIRS: usize = 500_000;
 
 /// Section class for the bend table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -220,6 +221,7 @@ pub const K_BENT: &str = "ai.realism.bent_straight";
 pub const K_RADIUS: &str = "ai.realism.bend_radius";
 pub const K_AXIS: &str = "ai.realism.axis_miss";
 pub const K_FIXING: &str = "ai.realism.taken_as_fixing";
+pub const K_UNMEASURED: &str = "ai.realism.gaps_unmeasured";
 pub const K_TINY: &str = "ai.realism.tiny_part";
 pub const K_SLIVER: &str = "ai.realism.sliver_gap";
 pub const K_PLATE: &str = "ai.realism.plate_thick";
@@ -238,10 +240,10 @@ pub const K_SIZE: &str = "ai.realism.part_size";
 pub const K_OUTSIDE: &str = "ai.realism.outside_outline";
 
 /// Every message key of the pure rules.
-pub const KEYS: [&str; 20] = [
+pub const KEYS: [&str; 21] = [
     K_BENT, K_RADIUS, K_AXIS, K_TINY, K_SLIVER, K_PLATE, K_BOLT_D, K_BOLT_HOLE, K_BOLT_EDGE,
     K_BOLT_PITCH, K_COVER, K_STIRRUP, K_RISER, K_TREAD, K_FLOAT, K_GLASS, K_BULK, K_SIZE,
-    K_OUTSIDE, K_FIXING,
+    K_OUTSIDE, K_FIXING, K_UNMEASURED,
 ];
 
 fn name(k: &ElKey) -> String {
@@ -752,14 +754,27 @@ fn rule_tiny(inp: &Input, out: &mut Vec<Issue>) {
 }
 
 fn rule_sliver(inp: &Input, out: &mut Vec<Issue>) {
+    slivers(inp, EXACT_GAP_PAIRS, out);
+}
+
+/// `cap` mesh pairs are measured. Boxes of shaped parts lie closer than the parts themselves, so
+/// past it a pair is neither a gap nor passed: it is counted.
+pub(super) fn slivers(inp: &Input, cap: usize, out: &mut Vec<Issue>) {
     let boxes: Vec<[f64; 6]> = inp.parts.iter().map(|p| p.bbox).collect();
     let mut exact = 0usize;
+    let mut skipped = 0usize;
+    let mut first = None;
     for (i, j) in near_pairs(&boxes, SLIVER_MAX) {
         let (a, b) = (&inp.parts[i], &inp.parts[j]);
         let gap = match (&a.mesh, &b.mesh) {
-            (Some(x), Some(y)) if exact < EXACT_GAP_PAIRS => {
+            (Some(x), Some(y)) if exact < cap => {
                 exact += 1;
                 mesh_dist::mesh_distance(x, y).map(|c| c.dist)
+            }
+            (Some(_), Some(_)) => {
+                skipped += 1;
+                first.get_or_insert((i, j));
+                None
             }
             _ => Some(box_gap(&a.bbox, &b.bbox)),
         };
@@ -774,6 +789,17 @@ fn rule_sliver(inp: &Input, out: &mut Vec<Issue>) {
                 Some(Measure::new(mm(g), mm(SLIVER_MAX), "mm")),
             ));
         }
+    }
+    if let Some((i, j)) = first {
+        let (a, b) = (&inp.parts[i], &inp.parts[j]);
+        out.push(issue(
+            Severity::Info,
+            vec![a.key.clone(), b.key.clone()],
+            Some(center(&a.bbox)),
+            K_UNMEASURED,
+            vec![("count", skipped.to_string())],
+            Some(Measure::new(skipped as f64, 0.0, "")),
+        ));
     }
 }
 
@@ -1099,7 +1125,7 @@ fn into_findings(
 /// The critique without the fixing note: what there is to correct, the cap note included.
 pub fn faults(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
     let mut v = critique(m, scope)?;
-    v.retain(|f| f.msg_key != K_FIXING);
+    v.retain(|f| f.msg_key != K_FIXING && f.msg_key != K_UNMEASURED);
     Ok(v)
 }
 
