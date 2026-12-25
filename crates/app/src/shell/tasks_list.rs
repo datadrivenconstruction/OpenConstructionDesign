@@ -21,7 +21,22 @@ pub struct Quiet {
     pub open: fn(&mut EditorApp),
 }
 
+/// The bar shows the first that runs: what the person started stands before view building.
 pub const QUIET: &[Quiet] = &[
+    Quiet {
+        source: Source {
+            view: |_| crate::ai::ui::unseen_turn(),
+            cancel: crate::ai::ui::stop_turn,
+        },
+        open: crate::ai::ui::open_panel,
+    },
+    Quiet {
+        source: Source {
+            view: |_| crate::deliver::ui::unseen_run(),
+            cancel: |_| crate::deliver::ui::stop(),
+        },
+        open: |_| crate::deliver::ui::show_again(),
+    },
     Quiet {
         source: Source {
             view: |a| a.paged.as_ref().and_then(|p| p.view()),
@@ -57,20 +72,6 @@ pub const QUIET: &[Quiet] = &[
             cancel: |a| a.view_write.cancel(),
         },
         open: |_| {},
-    },
-    Quiet {
-        source: Source {
-            view: |_| crate::ai::ui::unseen_turn(),
-            cancel: crate::ai::ui::stop_turn,
-        },
-        open: crate::ai::ui::open_panel,
-    },
-    Quiet {
-        source: Source {
-            view: |_| crate::deliver::ui::unseen_run(),
-            cancel: |_| crate::deliver::ui::stop(),
-        },
-        open: |_| crate::deliver::ui::show_again(),
     },
     Quiet {
         source: Source {
@@ -290,7 +291,7 @@ mod tests {
     use std::sync::atomic::Ordering;
     use std::time::Duration;
 
-    const DELIVERY: usize = SOURCES.len() + 5;
+    const DELIVERY: usize = SOURCES.len() + 1;
 
     /// A delivery that no frame steps: nothing is written.
     fn delivery(shown: bool) {
