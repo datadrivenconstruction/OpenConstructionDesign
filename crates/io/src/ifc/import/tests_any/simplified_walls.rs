@@ -257,3 +257,20 @@ fn walls_of_our_own_export_come_back_without_a_word() {
     let v: Vec<_> = p.report.warnings.iter().filter(|w| w.contains("simplified")).collect();
     assert!(v.is_empty(), "{v:?}");
 }
+
+/// The native wall takes the width of the pilasters over its whole length.
+#[test]
+fn a_wall_with_pilasters_is_named() {
+    let one = said_of(&[([0.0, 0.0], [6.0, 0.0], |b| {
+        vec![b.block([0.0, 6.0], [-0.15, 0.15], 0.0, 3.0), b.block([2.0, 2.4], [0.15, 0.35], 0.0, 3.0)]
+    })]);
+    assert!(one.len() == 1 && one[0].contains("60 % more"), "{one:?}");
+    let two = said_of(&[([0.0, 0.0], [6.0, 0.0], |b| {
+        vec![
+            b.block([0.0, 6.0], [-0.15, 0.15], 0.0, 3.0),
+            b.block([1.0, 1.4], [0.15, 0.35], 0.0, 3.0),
+            b.block([4.0, 4.4], [0.15, 0.45], 0.0, 3.0),
+        ]
+    })]);
+    assert!(two.len() == 1 && two[0].contains("more volume"), "{two:?}");
+}
