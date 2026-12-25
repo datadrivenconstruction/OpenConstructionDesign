@@ -233,7 +233,10 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             let n = fmt::text(&name);
             // where no other tool holds this meaning, the parameter can be made
             let computed = super::rows::ROW_ONLY.contains(&ddc_ai::names::key(&name).as_str());
-            let make = if route.is_empty() && !computed {
+            if computed && route.is_empty() {
+                return format!("{n} is computed by the program from the model, filters only read it; elem_describe lists what can be set on {}:{id}: {have}", f.table);
+            }
+            let make = if route.is_empty() {
                 let ptype = super::plan::param_kind(&value, c.ed.tool.units).0;
                 // a door's or window's parameters are bound to its kind, not to "opening"
                 let opening = (f.table == "opening").then(|| c.ed.model.opening_kind(id).ok()).flatten();

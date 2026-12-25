@@ -1027,6 +1027,9 @@ fn computed_values_are_not_offered_as_new_parameters_and_a_window_keeps_its_kind
         let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {name: value}}));
         assert!(o.is_error && !o.text.contains("add_param {"), "{name}: {}", o.text);
     }
+    let wall = format!("wall:{}", ids["wall"]);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": wall, "name": "is_external", "value": "true"}));
+    assert!(o.is_error && o.text.contains("computed by the program") && !o.text.contains("has no parameter"), "{}", o.text);
     let window = format!("opening:{}", ids["opening"]);
     let o = r.call("elem_set", &json!({"title": "t", "ref": window, "name": "Glazing code", "value": "A1"}));
     assert!(o.is_error && o.text.contains(r#""cats":["window"]"#), "{}", o.text);
