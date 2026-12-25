@@ -5,7 +5,7 @@
  "update_check.card.hide": "Peida",
  "update_check.card.hide.name": "Peida teade versiooni {v} kohta",
  "update_check.card.hide.tip": "Peidab selle teate, kuni ilmub uuem versioon. Versioonikontrolli saab seadetes välja lülitada.",
- "update_check.start_line": "Redaktor küsib iga käivitamisel GitHubilt, kas on uuem väljalase, kõige rohkem kord päevas. Versioonikontrolli saab seadetes välja lülitada.",
+ "update_check.start_line": "Käivitumisel küsib redaktor GitHubilt kõige rohkem kord päevas, kas uuem versioon on saadaval. Versioonikontrolli saab seadetes välja lülitada.",
  "update_check.toast.off": "Versioonikontrolli saab seadetes välja lülitada.",
  "update_check.card.nolines": "Ava väljaande leht, et näha, mis on uut.",
  "update_check.card.title": "Versioon {v} on saadaval"

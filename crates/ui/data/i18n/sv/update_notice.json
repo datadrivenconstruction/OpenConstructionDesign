@@ -5,7 +5,7 @@
  "update_check.card.hide": "Dölj",
  "update_check.card.hide.name": "Dölj meddelandet för version {v}",
  "update_check.card.hide.tip": "Döljer meddelandet tills en nyare version kommer. Du kan stänga av versionskontrollen i Inställningar.",
- "update_check.start_line": "Vid varje start frågar editorn GitHub, högst en gång per dag, om en nyare utgåva finns. Du kan stänga av versionskontrollen i Inställningar.",
+ "update_check.start_line": "När editorn startar frågar den GitHub högst en gång per dag om det finns en nyare version. Du kan stänga av versionskontrollen i Inställningar.",
  "update_check.toast.off": "Du kan stänga av versionskontrollen i Inställningar.",
  "update_check.card.nolines": "Öppna utgivningssidan för att se vad som är nytt.",
  "update_check.card.title": "Version {v} finns"

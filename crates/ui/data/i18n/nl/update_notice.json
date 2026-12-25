@@ -5,7 +5,7 @@
  "update_check.card.hide": "Verbergen",
  "update_check.card.hide.name": "De melding voor versie {v} verbergen",
  "update_check.card.hide.tip": "Verbergt deze melding tot er een nieuwere versie uitkomt. Je kunt updatecontroles uitschakelen in Instellingen.",
- "update_check.start_line": "Bij elke start vraagt de editor aan GitHub, hooguit één keer per dag, of er een nieuwere release bestaat. Je kunt updatecontroles uitschakelen in Instellingen.",
+ "update_check.start_line": "Bij het starten vraagt de editor hooguit één keer per dag aan GitHub of er een nieuwere versie is. Je kunt updatecontroles uitschakelen in Instellingen.",
  "update_check.toast.off": "Je kunt updatecontroles uitschakelen in Instellingen.",
  "update_check.card.nolines": "Open de releasepagina om te zien wat er nieuw is.",
  "update_check.card.title": "Versie {v} is beschikbaar"

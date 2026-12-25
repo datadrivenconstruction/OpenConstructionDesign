@@ -7,6 +7,6 @@
  "update_check.card.hide": "Ocultar",
  "update_check.card.hide.name": "Ocultar el aviso de la versión {v}",
  "update_check.card.hide.tip": "Oculta el aviso hasta que salga una versión más reciente. Puede desactivar la comprobación en Ajustes.",
- "update_check.start_line": "En cada inicio, el editor pregunta a GitHub, como máximo una vez al día, si existe una versión más reciente. Puede desactivar la comprobación de actualizaciones en Ajustes.",
+ "update_check.start_line": "Al iniciarse, el editor pregunta a GitHub, como máximo una vez al día, si hay una versión más reciente. Puede desactivar la comprobación de actualizaciones en Ajustes.",
  "update_check.toast.off": "Puede desactivar la comprobación de actualizaciones en Ajustes."
 }
