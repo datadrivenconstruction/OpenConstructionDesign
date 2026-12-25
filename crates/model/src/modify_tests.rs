@@ -1139,6 +1139,35 @@ fn lone_opening_mirror_stays_hosted_and_turns_its_hand_or_side() {
     assert_eq!(db_hash(&f.m), h);
 }
 
+/// An opening of an arc wall slides along the arc to the place nearest to where it was dragged.
+#[test]
+fn an_opening_slides_along_its_arc_wall() {
+    use std::f64::consts::PI;
+    let mut f = fx();
+    // half circle r = 5 about the origin, counter-clockwise from (5, 0)
+    let w = f.wall((5.0, 0.0), (-5.0, 0.0));
+    f.m.set_wall_bulge(w, 1.0).unwrap();
+    let l = 5.0 * PI;
+    let d = f.door(w, l / 4.0 - 0.45);
+    let h = db_hash(&f.m);
+    // middle of the door at 45 degrees, dragged to the top of the arc
+    let q = 5.0 * 0.5f64.sqrt();
+    f.m.move_elements(&[Target::Opening(d)], (-q, 5.0 - q)).unwrap();
+    assert_eq!(f.along(d).0, w);
+    close(f.along(d).1, l / 2.0 - 0.45);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h);
+    // straight off the wall: it stays where it is
+    f.m.move_elements(&[Target::Opening(d)], (q, q)).unwrap();
+    close(f.along(d).1, l / 4.0 - 0.45);
+    // past the wall end, or to the centre of the arc, where no place is nearest
+    let h = db_hash(&f.m);
+    let e = f.m.move_elements(&[Target::Opening(d)], (5.0 - q, -q)).unwrap_err();
+    assert_eq!(e.to_string(), ModifyError::OpeningOutside(d).to_string());
+    assert!(f.m.move_elements(&[Target::Opening(d)], (-q, -q)).is_err());
+    assert_eq!(db_hash(&f.m), h);
+}
+
 #[test]
 fn a_refused_lift_names_the_host_to_lift() {
     use crate::{Anchor, BraceSpec, ColumnSpec, MemberHost};
