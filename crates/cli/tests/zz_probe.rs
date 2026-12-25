@@ -131,6 +131,30 @@ fn probe() {
         }
     }
 
+    for brief in ["apartment_block", "apartment_block_structure", "apartment_block_services"] {
+        let file = dir.join(format!("{brief}.ddc"));
+        let file = file.to_str().unwrap();
+        let (out, code) = ddc(&["gen", &format!("{root}{brief}.json"), "--out", file, "--quiet"]);
+        say += &format!("PROBE gen {brief} {code}\n");
+        if code != 0 {
+            say += &format!("  PROBE {}\n", out.chars().take(400).collect::<String>());
+            continue;
+        }
+        let m = Model::open(file).unwrap();
+        roof_warnings(&m, &mut say);
+        clashes(&m, &mut say);
+        let (out, _) = ddc(&["check", file, "--json", "--quiet"]);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap_or_default();
+        let floating: Vec<String> = v["findings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|f| f["message"] == "ai.realism.floating")
+            .map(|f| f["elements"].to_string())
+            .collect();
+        say += &format!("  PROBE check {} floating {}: {}\n", v["counts"], floating.len(), floating[..floating.len().min(10)].join("; "));
+    }
+
     // 100 gable houses in a row: 400 walls under 100 roofs, for the time of the warnings
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L0", 0.0).unwrap();

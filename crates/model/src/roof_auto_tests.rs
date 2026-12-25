@@ -48,8 +48,8 @@ impl Fix {
 #[test]
 fn a_wall_standing_through_a_roof_is_said_once_whether_attached_or_not() {
     let mut f = fix();
-    // eaves at 3 m over a 10 x 6 m outline, flat
-    let roof = f.roof(footprint(vec![None; 4]), 0.0);
+    // eaves at 3 m over a 10 x 6 m outline, hipped
+    let roof = f.roof(footprint(vec![Some(30.0); 4]), 0.0);
     let through = |f: &Fix| -> Vec<(i64, String)> {
         let w = f.m.cut_warnings().unwrap();
         w.into_iter().filter(|w| w.message.contains("roof")).map(|w| (w.id, w.message)).collect()
