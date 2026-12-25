@@ -1,6 +1,6 @@
 name: branch-check
 # the run title names the branch and the mode, so a queue of runs can be told apart
-run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
+run-name: ${{ inputs.base == 'none' && 'PROBE NO-MAIN-MERGE (not a proof) ' || '' }}${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
 # Checks a development branch merged onto the current main: tests of the changed crates,
 # a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
 # as the artifact `failures` so the release side can compare it with the known failures. Failed
