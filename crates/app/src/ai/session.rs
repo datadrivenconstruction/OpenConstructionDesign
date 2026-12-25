@@ -4889,6 +4889,8 @@ fn applied_seq(
 mod bigmodel_tests;
 #[cfg(test)]
 mod partial_tests;
+#[cfg(test)]
+mod late_sync_tests;
 
 #[cfg(test)]
 mod opening_type_name_tests;

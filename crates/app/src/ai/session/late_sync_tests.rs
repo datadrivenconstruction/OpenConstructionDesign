@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The model changes while a refresh of the worker's copy is on its way: an agent's next call
+//! must not be answered from the copy before that change.
+
+use super::*;
+use crate::editor::Editor;
+use ddc_ai::fake::ScriptedProvider;
+use ddc_model::{LayerSpec, WallSpec};
+
+const WAIT: Duration = Duration::from_secs(60);
+const ACTOR: &str = "mcp:t";
+
+struct Rig {
+    ed: Editor,
+    s: UiSession,
+    wall_type: i64,
+}
+
+impl Rig {
+    /// One wall in the model and in the worker's copy.
+    fn new() -> Rig {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layer = LayerSpec { material: "concrete".into(), thickness: 0.2 };
+        let wall_type = ed.model.add_wall_type("W", &[layer]).unwrap();
+        add(&mut ed, wall_type, 1.0);
+        let cfg = SessionCfg {
+            provider: ScriptedProvider::new(vec![]),
+            profile: ddc_ai::fake::profile(),
+            limits: ddc_ai::Limits::default(),
+            session: "late-sync".into(),
+            allow_snapshots: Default::default(),
+            extra_generators: vec![],
+            extra_rules: vec![],
+            keep_text: false,
+            confirm_ttl: CONFIRM_TTL,
+            target: ddc_ai::catalog::Target::Main,
+            auto_replan: false,
+        };
+        let view = crate::ai::headless::plain_view(&ed);
+        let mut s = UiSession::start(&ed, cfg, view).unwrap();
+        assert!(s.wait_idle(&mut ed, WAIT), "the session did not open");
+        Rig { ed, s, wall_type }
+    }
+
+    fn wall(&mut self, y: f64) -> i64 {
+        add(&mut self.ed, self.wall_type, y)
+    }
+
+    fn walls(&self) -> usize {
+        self.ed.walls.len()
+    }
+
+    /// Sent as the bridge sends it; nothing is pumped, so a refresh on its way stays on its way.
+    fn ask(&mut self, name: &str, args: J) -> mpsc::Receiver<ToolOutcome> {
+        let (tx, rx) = mpsc::channel();
+        self.s.mcp_call(&self.ed, McpCall::new("t", name, args, tx), None);
+        rx
+    }
+
+    fn until<T>(&mut self, what: &str, mut got: impl FnMut(&mut UiSession) -> Option<T>) -> T {
+        let end = Instant::now() + WAIT;
+        loop {
+            self.s.pump_core(&mut self.ed);
+            if let Some(v) = got(&mut self.s) {
+                return v;
+            }
+            assert!(Instant::now() < end, "{what}");
+            thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    fn answer(&mut self, rx: mpsc::Receiver<ToolOutcome>) -> ToolOutcome {
+        self.until("no answer", |_| rx.try_recv().ok())
+    }
+
+    fn ready(&mut self) {
+        self.until("the session did not settle", |s| s.agent_ready().then_some(()));
+    }
+}
+
+fn add(ed: &mut Editor, wall_type: i64, y: f64) -> i64 {
+    let spec = WallSpec { a: (0.0, y), b: (5.0, y), level: ed.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let id = ed.model.add_walls(&[spec]).unwrap()[0];
+    ed.reload().unwrap();
+    id
+}
+
+fn count() -> J {
+    json!({"inside": {"box": {"min": [-1, -1, -10], "max": [6, 20, 20]}}, "cats": ["wall"]})
+}
+
+fn delete(wall: i64) -> J {
+    json!({"title": "Delete", "target": {"refs": [format!("wall:{wall}")]}})
+}
+
+#[test]
+fn a_change_during_a_refresh_reaches_the_agents_next_calls() {
+    let mut r = Rig::new();
+    r.wall(2.0);
+    let before = r.ask("query_spatial", count());
+    assert!(r.s.sync_out, "the first refresh is on its way");
+    let late = r.wall(3.0);
+    let read = r.ask("query_spatial", count());
+    let write = r.ask("delete_elements", delete(late));
+
+    let out = r.answer(before);
+    assert!(!out.is_error, "{}", out.text);
+    let out = r.answer(read);
+    let seen: J = serde_json::from_str(&out.text).unwrap();
+    assert_eq!(seen["total"], 3, "the wall drawn during the refresh is there: {seen}");
+    let out = r.answer(write);
+    assert!(!out.is_error, "the write finds the new wall: {}", out.text);
+    r.ready();
+    assert!(!r.s.agent_draft_stale(&r.ed, ACTOR), "the draft stands on the current model");
+
+    // the model moves on once more: the person's Apply of what was shown writes nothing
+    let rev = r.s.agent_draft(ACTOR).unwrap().rev;
+    r.wall(4.0);
+    let res = r.s.apply_agent_draft(&mut r.ed, ACTOR, rev);
+    assert!(matches!(res, Err(AiError::Stale)), "{res:?}");
+    assert_eq!(r.walls(), 4);
+}
