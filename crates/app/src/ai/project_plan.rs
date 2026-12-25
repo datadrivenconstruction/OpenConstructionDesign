@@ -1843,8 +1843,22 @@ fn key_of(m: &Model, table: &str, id: i64) -> Option<String> {
     m.sql().query_row(sql, at, |r| r.get::<_, Option<String>>(0)).ok().flatten()
 }
 
+/// The storey block and kind of element a keyed slot is for.
+fn family(rel: u32) -> Option<(u32, u32)> {
+    let at = |base: u32, size: u32, n: u32| (rel >= base && rel < base + n * size).then(|| (rel - base) / size);
+    if let Some(b) = at(slots::FIXTURES, slots::FIXTURES_PER_STOREY, slots::LOW_STOREYS) {
+        return Some((b, u32::MAX));
+    }
+    if let Some(b) = at(slots::TALL_FIXTURES, slots::FIXTURES_PER_STOREY, slots::TALL_BLOCKS) {
+        return Some((slots::LOW_STOREYS + b, u32::MAX));
+    }
+    let (b, off) = slots::locate(rel)?;
+    let kinds = [slots::OPENINGS, slots::ROOMS, slots::SLAB, slots::STAIRS, slots::SHAFTS, slots::GRIDS, slots::COLUMNS];
+    Some((b, kinds.iter().filter(|k| off >= **k).count() as u32))
+}
+
 /// Moves each record to the slot that now asks for its element's key: a revised plan shifts the
-/// indices. One whose key is gone keeps its slot, or goes past all slots if that one is taken.
+/// indices. A row whose key is gone is reused for a new element of its kind and storey.
 fn by_key(m: &Model, s: &mut Stored, keys: &BTreeMap<u32, String>) {
     let at: HashMap<&str, u32> = keys.iter().map(|(rel, k)| (k.as_str(), *rel)).collect();
     // the pieces of a spline wall are stored by slot in the head as well
@@ -1880,6 +1894,10 @@ fn by_key(m: &Model, s: &mut Stored, keys: &BTreeMap<u32, String>) {
     }
     for (rel, r) in left {
         let mut to = rel;
+        if recs.contains_key(&to) {
+            let free = keys.keys().copied().filter(|k| !recs.contains_key(k) && family(*k) == family(rel));
+            to = free.min_by_key(|k| k.abs_diff(rel)).filter(|_| family(rel).is_some()).unwrap_or(to);
+        }
         while recs.contains_key(&to) {
             to += slots::TOTAL;
         }
