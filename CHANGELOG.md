@@ -15,6 +15,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
 - The part of a straight wall outside a pitched roof now follows the roof instead of standing above it.
 - A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
+- A parapet higher than a flat roof keeps its height when the roof is drawn to its axis, and so does the facade of a building when the roof of a low annex is. In an existing project such a wall gets its height back when it or the roof is edited.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a wall that rises above the roof it is attached to.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.

@@ -829,6 +829,8 @@ struct Line {
     b: ddc_geom::V2,
     t: f64,
     arc: bool,
+    /// Elevation of the drawn height, whatever cuts it.
+    top: f64,
 }
 
 /// The walls of a level, found by place.
@@ -852,7 +854,7 @@ impl Lines {
         READS.with(|n| n.set(n.get() + 1));
         let mut st = db.prepare_cached("SELECT wtype, total(thickness) FROM wall_type_layer GROUP BY wtype")?;
         let types: std::collections::HashMap<i64, f64> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
-        let mut st = db.prepare_cached("SELECT id, ax, ay, bx, by, wtype, bulge FROM wall WHERE level=?1")?;
+        let mut st = db.prepare_cached("SELECT w.id, w.ax, w.ay, w.bx, w.by, w.wtype, w.bulge, l.elevation + w.base_offset + w.height FROM wall w JOIN level l ON l.id = w.level WHERE w.level=?1")?;
         let all: Vec<Line> = st
             .query_map([level], |r| {
                 Ok(Line {
@@ -861,6 +863,7 @@ impl Lines {
                     b: v2(r.get(3)?, r.get(4)?),
                     t: types.get(&r.get(5)?).copied().unwrap_or(0.0),
                     arc: r.get::<_, f64>(6)? != 0.0,
+                    top: r.get(7)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -933,11 +936,16 @@ impl Lines {
 
     /// Another wall, none of `but`, meets the wall `c` or its row and goes on to the side `to`.
     fn meets(&self, c: &Cand, row: &Row, to: ddc_geom::V2, but: Option<&std::collections::HashSet<i64>>) -> bool {
+        self.meets_one(c, row, to, |o| !but.is_some_and(|but| but.contains(&o.id)))
+    }
+
+    /// The same for a wall that is `like` the one sought.
+    fn meets_one(&self, c: &Cand, row: &Row, to: ddc_geom::V2, like: impl Fn(&Line) -> bool) -> bool {
         let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
         let dir = (b - a) * (1.0 / (b - a).len());
         let own = c.faces[1] - c.faces[0];
         self.near(&[a + dir * row.lo, a + dir * row.hi], own).into_iter().map(|i| &self.all[i]).any(|o| {
-            if o.id == c.id || but.is_some_and(|but| but.contains(&o.id)) {
+            if o.id == c.id {
                 return false;
             }
             let tol = own.max(o.t) + EPS;
@@ -953,7 +961,7 @@ impl Lines {
             } else {
                 q
             };
-            near.dot(to).abs() <= tol && (row.lo - tol..=row.hi + tol).contains(&near.dot(dir))
+            near.dot(to).abs() <= tol && (row.lo - tol..=row.hi + tol).contains(&near.dot(dir)) && like(o)
         })
     }
 
@@ -1026,6 +1034,47 @@ fn beside(ws: &Lines, c: &Cand, roofs: &[&Ctx], rl: &Rules, new: Option<&std::co
         }
     }
     None
+}
+
+/// The wall belongs to more than the house under the roof `r` and rises past it, though the roof
+/// reaches its axis: a parapet around a flat roof, the facade of a building behind a low annex.
+/// `but`: judged as if these walls were not there.
+fn rises_past(ws: &Lines, c: &Cand, r: &Ctx, near: &[&Ctx], rl: &Rules, but: Option<&std::collections::HashSet<i64>>) -> bool {
+    let len = c.len();
+    if len < EPS || segments(r, c, false).is_empty() {
+        return false;
+    }
+    let top = c.base + c.height;
+    let share = |s: Vec<[f64; 4]>| s.iter().map(|s| s[2] - s[0]).sum::<f64>();
+    let high = |r: &Ctx| segments_at(r, c, 0.0, 0.0, Some(0.0)).iter().fold(f64::NEG_INFINITY, |m, s| m.max(s[1]).max(s[3]));
+    if !sloping(r) {
+        let ends = |to: f64| near.iter().all(|o| share(segments_at(o, c, to, o.t, None)) < rl.min_cover * len);
+        return top > high(r) + TOUCH && (ends(c.faces[0] - TOUCH) || ends(c.faces[1] + TOUCH));
+    }
+    if c.bulge != 0.0 {
+        return false;
+    }
+    // the wall between two houses follows their roofs, unless one of them lies wholly below the other
+    let lid = high(r);
+    let level_with = |o: &&&Ctx| {
+        let s = segments(o, c, false);
+        o.id != r.id && !s.is_empty() && s.iter().any(|s| s[1].min(s[3]) <= lid)
+    };
+    if near.iter().any(|o| level_with(&o)) {
+        return false;
+    }
+    let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
+    let dir = (b - a) * (1.0 / len);
+    let left = v2(-dir.y, dir.x);
+    let row = ws.row(c.id, a, b, c.faces[1] - c.faces[0], but);
+    let under = |o: &Line| {
+        let l = Cand { a: (o.a.x, o.a.y), b: (o.b.x, o.b.y), bulge: 0.0, ..*c };
+        share(segments(r, &l, false)) >= rl.min_cover * l.len()
+    };
+    let there = |o: &Line| !but.is_some_and(|but| but.contains(&o.id));
+    [left, left * -1.0].into_iter().any(|to| {
+        ws.meets_one(c, &row, to, |o| there(o) && o.top >= top - TOUCH && !under(o)) && !ws.meets_one(c, &row, to, |o| there(o) && under(o))
+    })
 }
 
 fn release(db: &Connection, inv: Inv, w: i64) -> Result<Inv, Error> {
@@ -1288,7 +1337,31 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             let now = Some(ws.joints(&c, None)).filter(|_| !older);
             closed = met_new.contains(&c.id) && now.is_some_and(|j| j != ws.joints(&c, Some(&new)));
             if n < asked || c.auto == 1 {
-                got = shape(&c, &near, now);
+                // a top cut by an older version comes back only with an edit of its wall or roof,
+                // or when the wall just drawn shows what the wall belongs to
+                let touched = c.auto == 0 || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
+                let past = |but| -> Vec<i64> {
+                    let ids = near.iter().filter(|r| now.is_some() && rises_past(ws, &c, r, &near, &rl, but));
+                    ids.map(|r| r.id).collect()
+                };
+                let all = past(None);
+                let without = |ids: &[i64]| -> Vec<&Ctx> { near.iter().copied().filter(|r| !ids.contains(&r.id)).collect() };
+                if !touched && !all.is_empty() {
+                    if let Some((text, core, primary)) = shape(&c, &without(&all), now) {
+                        if c.top_roof == (primary > 0).then_some(primary) && same_top(db, c.id, &text, core.as_deref())? {
+                            continue;
+                        }
+                    }
+                }
+                let over = if touched {
+                    without(&all)
+                } else if met_new.contains(&c.id) {
+                    let known = past(Some(&new));
+                    without(&all.iter().copied().filter(|r| !known.contains(r)).collect::<Vec<_>>())
+                } else {
+                    near.clone()
+                };
+                got = shape(&c, &over, now);
             }
             if got.is_none() && now.is_some() {
                 let own_edit = own.contains(&c.id) || by_other;
