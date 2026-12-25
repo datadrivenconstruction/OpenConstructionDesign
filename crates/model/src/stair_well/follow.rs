@@ -688,25 +688,37 @@ fn any(db: &Connection) -> Result<bool, Error> {
     Ok(db.prepare_cached(sql)?.query_row([], |r| r.get(0))?)
 }
 
-/// The id here of a row of a merged file.
-fn id_here(db: &Connection, table: &str, their: i64) -> Result<i64, Error> {
-    let sql = "SELECT COALESCE((SELECT mine FROM temp.mg_map WHERE tbl=?1 AND their=?2),?2)";
+/// The id here of a row of a merged file; None for a new row the merge left out, whose number may
+/// be that of another element here.
+fn id_here(db: &Connection, table: &str, their: i64) -> Result<Option<i64>, Error> {
+    let sql = "SELECT COALESCE((SELECT mine FROM temp.mg_map WHERE tbl=?1 AND their=?2), \
+               CASE WHEN EXISTS(SELECT 1 FROM temp.mg_add WHERE tbl=?1 AND their=?2) THEN NULL ELSE ?2 END)";
     Ok(db.prepare_cached(sql)?.query_row(params![table, their], |r| r.get(0))?)
+}
+
+/// The host `h` of a merged file as it is here, None when it is not.
+fn host_here(db: &Connection, h: Host) -> Result<Option<Host>, Error> {
+    let Some(id) = id_here(db, h.table, h.id)? else { return Ok(None) };
+    let here = Host { table: h.table, id };
+    Ok(here.exists(db)?.then_some(here))
 }
 
 /// [`state`] of a merged file with the slab ids of this one.
 fn state_here(db: &Connection, from: &Connection, h: Host, ls: &[Link]) -> Result<Option<State>, Error> {
     let mut st = state(from, h, ls)?;
     if let Some(only) = st.as_mut().and_then(|s| s.only.as_mut()) {
-        *only = only.iter().map(|&s| id_here(db, "slab", s)).collect::<Result<_, _>>()?;
+        *only = only.iter().filter_map(|&s| id_here(db, "slab", s).transpose()).collect::<Result<_, _>>()?;
     }
     Ok(st)
 }
 
 /// Whether the shafts of the well of `here` are others than those `h` had in the base of a merge.
 fn moved(db: &Connection, here: Host, mine: &[Link], h: Host, based: &[Link]) -> Result<bool, Error> {
-    let had: BTreeSet<i64> =
-        based.iter().filter(|l| l.host == h).map(|l| id_here(db, "shaft", l.shaft)).collect::<Result<_, _>>()?;
+    let had: BTreeSet<i64> = based
+        .iter()
+        .filter(|l| l.host == h)
+        .filter_map(|l| id_here(db, "shaft", l.shaft).transpose())
+        .collect::<Result<_, _>>()?;
     let has: BTreeSet<i64> = mine.iter().filter(|l| l.host == here).map(|l| l.shaft).collect();
     Ok(had != has)
 }
@@ -725,19 +737,25 @@ pub(crate) fn merged(db: &Connection, their: &Path, base: &Path, inv: Inv) -> Re
     let mut w = Writer { db, inv: Inv::default() };
     let (mine, theirs, based) = (links(db)?, links(&their)?, links(&base)?);
     for h in stated(&their)?.into_iter().chain(theirs.iter().map(|l| l.host)).collect::<BTreeSet<_>>() {
-        let here = Host { table: h.table, id: id_here(db, h.table, h.id)? };
-        if !here.exists(db)? {
-            continue;
-        }
-        let new = state_here(db, &their, h, &theirs)?;
-        let old = state(db, here, &mine)?;
-        // changed on both sides: mine stays, and so does a well shut there that moved here
-        if new != old && (old.is_none() || old == state_here(db, &base, h, &based)?) {
-            let moved = moved(db, here, &mine, h, &based)?;
-            if let Some(st) = new.as_ref().filter(|s| !(s.off && moved)) {
-                w.set_state(here, st)?;
+        let Some(here) = host_here(db, h)? else { continue };
+        let Some(mut new) = state_here(db, &their, h, &theirs)? else { continue };
+        if let Some(old) = state(db, here, &mine)? {
+            let was = state_here(db, &base, h, &based)?;
+            // any edit stores the headroom in a file from before it was kept: no decision about the well
+            if was.as_ref().map_or(true, |b| b.clear != old.clear) {
+                new.clear = old.clear.or(new.clear);
+            }
+            let kept_as = |s: &State| State { clear: None, ..s.clone() };
+            let same = was.as_ref().map(kept_as) == Some(kept_as(&old));
+            // changed on both sides: mine stays, and so does a well shut there that moved here
+            if !same || new.off && moved(db, here, &mine, h, &based)? {
+                new = State { clear: new.clear, ..old.clone() };
+            }
+            if new == old {
+                continue;
             }
         }
+        w.set_state(here, &new)?;
     }
     // the merge took these shafts away: no hand did
     for l in mine.iter().filter(|l| !l.alive) {
@@ -750,7 +768,7 @@ pub(crate) fn merged(db: &Connection, their: &Path, base: &Path, inv: Inv) -> Re
         .query_map([crate::merge::TAKE, crate::merge::RESTORE], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for id in came {
-        let shaft = id_here(db, "shaft", id)?;
+        let Some(shaft) = id_here(db, "shaft", id)? else { continue };
         if !Host::exists(Host { table: "shaft", id: shaft }, db)? {
             continue;
         }
@@ -761,12 +779,17 @@ pub(crate) fn merged(db: &Connection, their: &Path, base: &Path, inv: Inv) -> Re
         };
         let origins: Vec<V2> = l.host.origin(&their)?.into_iter().collect();
         let as_cut = l.fresh || untouched(&their, l, &origins)?;
-        let here = Host { table: l.host.table, id: id_here(db, l.host.table, l.host.id)? };
         let off = |s: Option<State>| s.is_some_and(|s| s.off);
-        let shut = as_cut && off(state(db, here, &mine)?) && !off(state(&their, l.host, &theirs)?);
-        if here.exists(db)? && !shut {
+        let mut here = host_here(db, l.host)?;
+        if let (Some(h), true) = (here, as_cut) {
+            // shut here
+            if off(state(db, h, &mine)?) && !off(state(&their, l.host, &theirs)?) {
+                here = None;
+            }
+        }
+        if let Some(h) = here {
             w.clear_rows("stair_well", shaft)?;
-            w.link(shaft, here, l, as_cut)?;
+            w.link(shaft, h, l, as_cut)?;
         } else if as_cut {
             w.hand_over(shaft, None)?;
             w.drop_shaft(shaft)?;
