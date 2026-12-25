@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Time of export, post-pass, validation and import on 10k walls (printed; run in release).
 
+use std::io::Write;
 use std::time::Instant;
 
 use ddc_io::ifc::{self, IfcOptions, IfcSchema};
@@ -53,6 +54,12 @@ fn ten_thousand_walls_timing() {
     let t = Instant::now();
     let rep = ifc::import_ifc(&mut back, raw.as_bytes()).unwrap();
     line += &format!(", import {:?}, {} bytes", t.elapsed(), raw.len());
-    eprintln!("{line}");
+    let gable = ddc_model::top_profile_text(&[(0.0, 3.0), (0.75, 3.6), (1.5, 3.0)]);
+    m.sql().execute("UPDATE wall SET top_profile=?1", [gable]).unwrap();
+    let t = Instant::now();
+    ifc::export_ifc(&m).unwrap();
+    line += &format!(", export under gable tops {:?}", t.elapsed());
+    // not by a print macro: the test harness hides those of a passing test
+    writeln!(std::io::stderr(), "{line}").unwrap();
     assert_eq!(rep.walls, 10_000);
 }
