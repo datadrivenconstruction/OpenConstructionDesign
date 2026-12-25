@@ -165,6 +165,7 @@ pub struct StairQty {
     pub flight_volume: f64,
     pub landing_volume: f64,
     pub stringer_volume: f64,
+    /// The whole stair: flights, landings and stringers.
     pub volume: f64,
     /// Plan area of treads and landings.
     pub walk_area: f64,

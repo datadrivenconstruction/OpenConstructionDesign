@@ -297,7 +297,7 @@ const SPECS: &[Spec] = &[
         disc: "architecture",
         tkey: "stair",
         sql: "SELECT s.id, s.level, 'Stair', s.kind, s.material, q.run, NULL, NULL, \
-              q.volume + q.landing_volume + q.stringer_volume, NULL, \
+              q.volume, NULL, \
               NULL,NULL,NULL,NULL,NULL,NULL FROM stair s LEFT JOIN stair_qty q ON q.stair=s.id ORDER BY s.id",
     },
     Spec {
