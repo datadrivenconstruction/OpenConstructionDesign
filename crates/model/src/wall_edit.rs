@@ -396,8 +396,7 @@ pub(crate) fn wall_tiers(
         return Ok(None);
     }
     let stack: Option<i64> = db
-        .prepare_cached("SELECT stack FROM wall_stack WHERE wall=?1")?
-        .query_row([wall], |r| {
+        .query_row("SELECT stack FROM wall_stack WHERE wall=?1", [wall], |r| {
             r.get(0)
         })
         .optional()?;
@@ -486,7 +485,7 @@ pub(crate) fn structure_of(db: &Connection, wtype: i64, height: f64) -> Result<S
     } else {
         "SELECT layer, z0, z1, material, NULL, NULL FROM wall_region WHERE wtype=?1 ORDER BY idx"
     };
-    let mut st = db.prepare_cached(sql)?;
+    let mut st = db.prepare(sql)?;
     let raw: Vec<(usize, f64, f64, usize, Option<i64>, Option<i64>)> = st
         .query_map([wtype], |r| {
             Ok((
@@ -523,7 +522,9 @@ pub(crate) fn structure_of(db: &Connection, wtype: i64, height: f64) -> Result<S
         s.regions = regions;
     }
     let wr: Option<(String, String, String, usize, usize)> = if has_table(db, "wall_wrap")? {
-        db.prepare_cached("SELECT at_inserts, at_ends, wraps, core0, core1 FROM wall_wrap WHERE wtype=?1")?.query_row([wtype],
+        db.query_row(
+            "SELECT at_inserts, at_ends, wraps, core0, core1 FROM wall_wrap WHERE wtype=?1",
+            [wtype],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()?
