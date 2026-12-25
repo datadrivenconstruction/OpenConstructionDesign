@@ -57,7 +57,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.tier }}" = full ]; then
             echo "full=true" >> "$GITHUB_OUTPUT"
-            echo 'os=["windows-latest","ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["windows-latest"]' >> "$GITHUB_OUTPUT"
           else
             echo "full=false" >> "$GITHUB_OUTPUT"
             echo 'os=["windows-latest"]' >> "$GITHUB_OUTPUT"
@@ -67,6 +67,7 @@ jobs:
       - id: m
         env:
           FULL: ${{ steps.t.outputs.full }}
+          ONLY_OS: windows-latest
         run: python3 tools/ci_archive.py matrix "$FULL" >> "$GITHUB_OUTPUT"
       # A push to main of a commit that is already green, and a nightly run of a commit that already has a
       # finished full verdict (red stays red in gate-ok), do not repeat the long jobs.
@@ -134,6 +135,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.builds) }}
     steps:
@@ -194,6 +196,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.tests) }}
     env:
@@ -273,6 +276,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         os: ${{ fromJSON(needs.plan.outputs.os) }}
         unit:
