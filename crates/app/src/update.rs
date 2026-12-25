@@ -7,7 +7,7 @@
 //! Off until the user says yes; the Help command works whatever the setting is.
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
-use ddc_ui::notify::{Level, ToastAction};
+use ddc_ui::notify::{Level, Toast, ToastAction, Toasts};
 use ddc_ui::theme::{icon_size, space, Role};
 use ddc_ui::widgets::surface::spinner;
 use ddc_ui::widgets::{with_icons, Button, Tone};
@@ -75,7 +75,7 @@ pub struct Settings {
     pub last: u64,
     /// Newest version already announced (an automatic check or the dialog).
     pub seen: String,
-    /// Version the user chose to skip: no toast and no pill for it.
+    /// Version the user chose to skip: no popup and no pill for it.
     pub skip: String,
     /// Version of the last run; empty on a fresh install.
     pub ran: String,
@@ -774,32 +774,33 @@ pub fn highlight(summary: &str) -> String {
 /// Toast commands; the shell hands any id with this prefix to [`fire`].
 pub const CMD_PREFIX: &str = "update.";
 pub const CMD_NEWS: &str = "update.whats_new";
-pub const CMD_LATER: &str = "update.later";
-pub const CMD_SKIP: &str = "update.skip";
+pub const CMD_DOWNLOAD: &str = "update.download";
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum ToastAct {
     News,
-    Later,
-    Skip,
+    Download,
 }
 
 pub fn toast_act(cmd: &str) -> Option<ToastAct> {
     match cmd {
         CMD_NEWS => Some(ToastAct::News),
-        CMD_LATER => Some(ToastAct::Later),
-        CMD_SKIP => Some(ToastAct::Skip),
+        CMD_DOWNLOAD => Some(ToastAct::Download),
         _ => None,
     }
 }
 
-/// The three choices of the "new version" toast, primary first.
+/// The choices of the "new version" popup, primary first; its cross hides it for this run.
 pub fn toast_actions(c: &Catalog) -> Vec<ToastAction> {
     vec![
         ToastAction::new(c.t("update_check.toast.news"), CMD_NEWS, true),
-        ToastAction::new(c.t("update_check.later"), CMD_LATER, false),
-        ToastAction::new(c.t("update_check.skip"), CMD_SKIP, false),
+        ToastAction::new(c.t("update_check.card.download"), CMD_DOWNLOAD, false),
     ]
+}
+
+/// Whether `t` is the popup of a newer version.
+pub fn is_popup(t: &Toast) -> bool {
+    t.actions.iter().any(|a| a.command == CMD_DOWNLOAD)
 }
 
 pub fn open_url(url: &str) -> std::io::Result<()> {
@@ -848,9 +849,15 @@ struct State {
     ask_forced: bool,
     /// First frame of this run: the automatic check counts its delay from here.
     first_frame: Option<web_time::Instant>,
+    /// Version of the popup on screen.
+    popup: Option<String>,
+    /// Version whose popup was closed or used: back at the next start.
+    popup_hidden: Option<String>,
+    /// Version written to the messages in this run.
+    popup_told: Option<String>,
 }
 
-static ST: Mutex<State> = Mutex::new(State {
+const FRESH: State = State {
     settings: None,
     started: false,
     want_manual: false,
@@ -871,7 +878,12 @@ static ST: Mutex<State> = Mutex::new(State {
     forced: false,
     ask_forced: false,
     first_frame: None,
-});
+    popup: None,
+    popup_hidden: None,
+    popup_told: None,
+};
+
+static ST: Mutex<State> = Mutex::new(FRESH);
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     let mut g = ST.lock().unwrap_or_else(|e| e.into_inner());
@@ -947,13 +959,14 @@ fn open_release(st: &mut State) {
         return;
     };
     st.dialog = true;
+    st.popup_hidden = Some(r.version.clone());
     st.result = Some(Outcome {
         status: Status::Newer(r),
         unfit_below: st.floor.clone(),
     });
 }
 
-/// "Skip this version": no toast, no pill for `v` until a newer one comes.
+/// "Skip this version": no popup, no pill for `v` until a newer one comes.
 fn skip_version(st: &mut State, v: &str) {
     let s = settings(st);
     s.skip = v.to_string();
@@ -1013,17 +1026,103 @@ pub fn fire(app: &mut EditorApp, cmd: &str) -> bool {
     };
     match a {
         ToastAct::News => with(open_release),
-        ToastAct::Later => {}
-        ToastAct::Skip => with(|st| {
-            let v = st.release.as_ref().map(|r| r.version.clone());
-            let v = v.or_else(|| Some(settings(st).seen.clone()).filter(|s| !s.is_empty()));
-            if let Some(v) = v {
-                skip_version(st, &v);
-            }
-        }),
+        ToastAct::Download => run_card(app, CardAct::Download),
     }
     app.sh.toasts.dismiss_command(cmd);
     true
+}
+
+/// The update dialog stands open: it owns Escape.
+pub fn dialog_open() -> bool {
+    with(|st| st.dialog)
+}
+
+/// Whether a request is under way.
+pub fn checking() -> bool {
+    with(|st| st.job.is_some())
+}
+
+/// Forgets this run as a restart does; the stored files stay (tests).
+#[doc(hidden)]
+pub fn restart() {
+    with(|st| *st = FRESH);
+}
+
+/// A dialog stands over the window, or a window in the corner of the messages.
+fn corner_taken(app: &EditorApp, ctx: &egui::Context) -> bool {
+    let screen = ctx.screen_rect();
+    let room = egui::vec2(
+        ddc_ui::theme::layout::TOAST_W + 3.0 * space::MD,
+        app.chrome.tasks.toast_base + 2.0 * ddc_ui::widgets::toasts::CARD_H,
+    );
+    let corner = egui::Rect::from_min_max(screen.max - room, screen.max);
+    let windows: Vec<egui::Id> = ctx.memory(|m| {
+        if m.top_modal_layer().is_some() {
+            return vec![];
+        }
+        let over = |l: &egui::LayerId| m.area_rect(l.id).is_some_and(|r| r.intersects(corner));
+        m.areas().visible_layer_ids().into_iter().filter(over).map(|l| l.id).collect()
+    });
+    ctx.memory(|m| m.top_modal_layer().is_some()) || windows.iter().any(|w| ddc_ui::z::is_window(ctx, *w))
+}
+
+/// Keeps the popup of a newer version last among the messages, from the first frame of every
+/// run until it is closed or used; it steps aside while `in_use` or a dialog needs the room.
+fn popup(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
+    let live = app.sh.toasts.live.iter().any(is_popup);
+    app.sh.toasts.live.retain(|t| !is_popup(t));
+    let shot = crate::ai::render_off::capturing();
+    let held = shot || in_use || corner_taken(app, ctx);
+    let due = with(|st| {
+        if shot && !live {
+            // a private copy of the window: the person's popup is not its to touch
+            return None;
+        }
+        if let Some(v) = st.popup.take().filter(|_| !live) {
+            st.popup_hidden = Some(v);
+        }
+        let r = notice_in(st)?;
+        let wanted = st.forced || settings(st).freq != Freq::Never;
+        if held || st.dialog || !wanted || st.popup_hidden.as_ref() == Some(&r.version) {
+            return None;
+        }
+        st.popup = Some(r.version.clone());
+        let first = st.popup_told != st.popup;
+        st.popup_told = st.popup.clone();
+        Some((r, first))
+    });
+    if let Some((r, first)) = due {
+        push_popup(&mut app.sh.toasts, &app.sh.cat, &r, first);
+    }
+}
+
+/// Built anew each frame: it follows the language and lets passing messages go first.
+fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
+    let text = ddc_ui::notify::sentence_case(c.tf("update_check.toast.title", &[("v", r.version.as_str())]));
+    if first {
+        q.record(Level::Info, text.clone());
+    }
+    q.live.push(Toast {
+        text,
+        level: Level::Info,
+        action: None,
+        command: None,
+        count: 1,
+        left: f64::INFINITY,
+        details: Some(highlight(&r.summary)).filter(|d| !d.is_empty()),
+        entry: None,
+        step: false,
+        actions: toast_actions(c),
+    });
+}
+
+/// Per frame of the start window: the popup and the dialog it opens. Checks run in the editor.
+pub fn start_frame(app: &mut EditorApp, ctx: &egui::Context) {
+    popup(app, ctx, false);
+    let view = with(|st| (st.dialog && st.job.is_none()).then(|| st.result.clone()));
+    if let Some(result) = view {
+        dialog(app, ctx, false, result);
+    }
 }
 
 /// Pill geometry, every value a token on the 4-pt grid: a small control's height centred in the
@@ -1547,6 +1646,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 // the dialog announced it: the mark stays
                 if let Status::Newer(r) = &o.status {
                     settings(st).seen = r.version.clone();
+                    st.popup_hidden = Some(r.version.clone());
                 }
                 st.result = Some(o);
             } else {
@@ -1569,7 +1669,6 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             st.news.clone(),
         )
     });
-    // the card and the mark tell about a newer version: no toast repeats it
     for n in said {
         if let Note::Unfit { version, floor } = n {
             let msg = app.sh.cat.tf(
@@ -1582,9 +1681,13 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     if let Some(r) = news {
         news_dialog(app, ctx, &r);
     }
-    let Some((busy, result)) = view else {
-        return;
-    };
+    popup(app, ctx, quiet);
+    if let Some((busy, result)) = view {
+        dialog(app, ctx, busy, result);
+    }
+}
+
+fn dialog(app: &mut EditorApp, ctx: &egui::Context, busy: bool, result: Option<Outcome>) {
     let mut act: Option<Act> = None;
     let mut skip_hit = false;
     let mut open = true;
@@ -1678,10 +1781,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     match act {
         Some(Act::Check) => with(|st| start(st, ctx, true)),
         Some(Act::Close) => with(|st| st.dialog = false),
-        Some(Act::Skip(v)) => {
-            with(|st| skip_version(st, &v));
-            app.sh.toasts.dismiss_command(CMD_SKIP);
-        }
+        Some(Act::Skip(v)) => with(|st| skip_version(st, &v)),
         Some(Act::Open(u)) => {
             if open_url(&u).is_err() {
                 let msg = app.sh.cat.t("update_check.open_failed");
@@ -1778,17 +1878,12 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         st.dialog = scene == "dialog";
         st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
         st.news = (scene == "news").then(|| rel.clone());
+        (st.popup, st.popup_hidden) = (None, None);
     });
     // card, ask and hidden are the start window; mark is the editor corner
     if ["card", "ask", "hidden"].contains(&scene) {
         app.prefs.onboarded = true;
         app.open_start();
-    }
-    if scene == "toast" {
-        let c = &app.sh.cat;
-        let title = c.tf("update_check.toast.title", &[("v", "9.0.0")]);
-        let acts = toast_actions(c);
-        app.sh.toasts.push_choice(Level::Info, title, Some(highlight(&rel.summary)), acts);
     }
     Ok(())
 }
@@ -1798,6 +1893,7 @@ pub fn demo_reset() {
     with(|st| {
         (st.dialog, st.result, st.news, st.release) = (false, None, None, None);
         (st.forced, st.ask_forced) = (false, false);
+        (st.popup, st.popup_hidden, st.popup_told) = (None, None, None);
     });
 }
 
@@ -2091,7 +2187,7 @@ mod tests {
             assert_eq!(a.iter().filter(|a| a.primary).count(), 1);
             assert!(a[0].primary, "What's new leads");
             let acts: Vec<_> = a.iter().map(|a| toast_act(&a.command)).collect();
-            assert_eq!(acts, [Some(ToastAct::News), Some(ToastAct::Later), Some(ToastAct::Skip)]);
+            assert_eq!(acts, [Some(ToastAct::News), Some(ToastAct::Download)]);
             for x in &a {
                 assert!(x.command.starts_with(CMD_PREFIX));
                 assert!(!x.label.is_empty() && !x.label.starts_with("update_check"), "{}", x.label);
@@ -2181,12 +2277,6 @@ mod tests {
                     let ed = crate::editor::Editor::new_in_memory().unwrap();
                     let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
                     app.prefs.theme = theme.into();
-                    if scene == "toast" {
-                        let c = &app.sh.cat;
-                        let title = c.tf("update_check.toast.title", &[("v", "9.0.0")]);
-                        let acts = toast_actions(c);
-                        app.sh.toasts.push_choice(Level::Info, title, Some(highlight(&rel.summary)), acts);
-                    }
                     let ctx = egui::Context::default();
                     let size = ((1200.0 * scale) as u32, (720.0 * scale) as u32);
                     let px = crate::shot::frame(&rs, &ctx, size, scale, 8, None, |c, _| {
@@ -2202,7 +2292,7 @@ mod tests {
                 }
             }
         }
-        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None, booted: false, memo: None, asked: None, want_auto: false, quiet: false, fresh: false, forced: false, ask_forced: false, first_frame: None });
+        with(|st| *st = FRESH);
     }
 
     /// The notice in every state: start card, question card and editor mark, light and dark,

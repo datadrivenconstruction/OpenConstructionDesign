@@ -499,6 +499,7 @@ impl EditorApp {
             || self.chrome.onboard.open
             || self.import_open
             || project_seam::modal(self)
+            || crate::update::dialog_open()
             || ctx.memory(|m| m.top_modal_layer().is_some())
     }
 
@@ -580,6 +581,10 @@ impl EditorApp {
                             });
                         });
                         ui.add_space(space::XL);
+                        if self.sh.toasts.live.iter().any(crate::update::is_popup) {
+                            // it stays: the end of the page scrolls clear of it
+                            ui.add_space(widgets::toasts::stack_height_in(ctx, 1, false) + space::XL);
+                        }
                     });
             });
         crate::help::frame(self, ctx);
@@ -587,6 +592,7 @@ impl EditorApp {
         self.blocking_window(ctx);
         self.recover_window(ctx);
         project_seam::frame(self, ctx);
+        crate::update::start_frame(self, ctx);
         self.status_to_toast();
         let d = self.sh.theme.d();
         let s = &mut self.sh;
@@ -606,6 +612,8 @@ impl EditorApp {
                 if let Some(e) = self.sh.toasts.fired_entry.take() {
                     self.step_toast_entry(cmd == "edit.undo", e);
                 }
+            } else if cmd.starts_with(crate::update::CMD_PREFIX) {
+                crate::update::fire(self, &cmd);
             } else if self.sh.reg.get(&cmd).is_some() {
                 self.run(&cmd);
             }
