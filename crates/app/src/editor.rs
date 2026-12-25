@@ -14,7 +14,7 @@ use crate::snap::{closest_on_segment, dot};
 use crate::status::Severity;
 use crate::units::Units;
 use crate::wall_tool::{Event, Key, Mode, Outcome, WallTool};
-use ddc_geom::arc::{arc_bodies, CHORD_SAG};
+use ddc_geom::arc::CHORD_SAG;
 use ddc_geom::layered::{layer_footprints, layer_solids, plain_pieces, Layer, Strip};
 use ddc_geom::{v2, Tol, V2};
 use ddc_model::{LayerFn, LayerSpec, Model, OpeningSpec, Swing, WallSpec};
@@ -50,6 +50,8 @@ pub mod structx;
 #[cfg(test)]
 mod addcommit;
 pub(crate) mod scoped;
+#[cfg(test)]
+mod wall_memo_tests;
 #[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
@@ -2686,7 +2688,7 @@ impl Editor {
     /// `panes`: a pane also in an opening filled by a family, for scenes that draw no components.
     fn scene_in(&self, panes: bool) -> (Scene, Vec<String>) {
         let tol = Tol::default();
-        let strips: Vec<Strip> = self.walls.iter().map(|w| self.strip(w)).collect();
+        let strips = self.strips(&self.walls);
         let prefs = self.join_prefs();
         let lod = crate::view_gfx_ui::lod_3d(&self.model);
         let mut meshes = vec![];
@@ -2727,14 +2729,14 @@ impl Editor {
             issues.push(crate::tr("edit_status.diag.piece", &[("id", id.as_str()), ("l", "0"), ("k", "0"), ("e", e.as_str())]));
         }
         let span = ddc_model::perf::span("scene.wall_meshes");
-        let (fps, fillers, cut) = (&wc.fps, &wc.fillers, &wc.cut);
+        let (fps, fillers) = (&wc.fps, &wc.fillers);
         let bulges: Vec<f64> = self.walls.iter().map(|w| w.bulge).collect();
         let arcs = if bulges.iter().any(|&b| b != 0.0) {
             ddc_geom::join_tolerant::arc_walls_tolerant(&strips, &bulges, &prefs, tol).ok().map(|t| t.walls)
         } else {
             None
         };
-        for e in &cut.skipped {
+        for e in &wc.skipped {
             issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
         }
         // wall and opening bodies are built from their level: the origin is taken off in plan only
@@ -2771,8 +2773,16 @@ impl Editor {
         };
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
+        // unreadable at once: every wall is asked by itself, and reports its own trouble
+        let extras = self.model.wall_extras().ok();
+        let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
-            let (extra, stacked) = self.edit_meshes(i, s, openings(self.walls[i].id));
+            let wid = self.walls[i].id;
+            let dressed = extras.as_ref().is_none_or(|x| x.dressed.contains(&wid));
+            let joined = extras.as_ref().is_none_or(|x| x.joined.contains(&wid));
+            #[cfg(test)]
+            self.wall_cuts.note_reads(wid, dressed || joined);
+            let (extra, stacked) = if dressed { self.edit_meshes(i, s, openings(wid)) } else { (vec![], false) };
             for m in &extra {
                 meshes.push(mesh(i as u32, 4, m));
             }
@@ -2782,16 +2792,16 @@ impl Editor {
             }
             let mut plain: Option<Vec<Vec<ddc_geom::Solid>>> = None;
             let arc_cut = match (&arcs, bulges[i] != 0.0) {
-                (Some(w), true) if !w.rings[i].is_empty() => match arc_bodies(s, bulges[i], &w.rings[i], &ops[i], tol) {
-                    Ok(b) => Some(b),
+                (Some(w), true) if !w.rings[i].is_empty() => match &*self.wall_cuts.arc(i, s, bulges[i], &w.rings[i], &ops[i], tol) {
+                    Ok(b) => Some(b.clone()),
                     Err(e) => {
-                        issues.push(crate::tr("edit_status.diag.arc", &[("id", self.walls[i].id.to_string().as_str()), ("e", e.to_string().as_str())]));
+                        issues.push(crate::tr("edit_status.diag.arc", &[("id", self.walls[i].id.to_string().as_str()), ("e", e.as_str())]));
                         None
                     }
                 },
                 _ => None,
             };
-            let layers = arc_cut.as_ref().unwrap_or(&cut.walls[i]);
+            let layers = arc_cut.as_ref().unwrap_or(&wc.walls[i]);
             let wt = self.walls[i].wall_type;
             let mut wtag = |l: usize| {
                 let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(&texl, wt));
@@ -2804,28 +2814,18 @@ impl Editor {
                 .flatten();
             let base = self.walls[i].base.as_ref().filter(|_| bulges[i] == 0.0);
             // the wall core under a roof reaches the bottom of its bearing layer, the finish reaches the roof bottom
-            let core_top = self.model.wall_top_core(self.walls[i].id).ok().flatten().filter(|_| bulges[i] == 0.0);
-            let core = if core_top.is_some() { self.model.wall_core_layers(wt).unwrap_or_default() } else { vec![] };
-            let shaped = |m: &ddc_geom::mesh::Mesh, l: usize| {
-                let mut m = m.clone();
-                let t = match (&core_top, core.get(l)) {
-                    (Some(c), Some(true)) => Some(c),
-                    _ => top,
-                };
-                if let Some(t) = t {
-                    match &arc_ax {
-                        Some(ax) => ddc_geom::top::apply_arc(&mut m, ax, s.base, s.height, t),
-                        None => ddc_geom::top::apply(&mut m, s.a, s.dir(), s.base, s.height, t),
-                    }
-                }
-                if let Some(b) = base {
-                    ddc_geom::top::apply_base(&mut m, s.a, s.dir(), s.base, b);
-                }
-                m
+            let core_top = match &extras {
+                Some(x) => x.core_tops.get(&wid).cloned(),
+                None => self.model.wall_top_core(wid).ok().flatten(),
+            }
+            .filter(|_| bulges[i] == 0.0);
+            let core: &[bool] = match core_top {
+                Some(_) => cores.entry(wt).or_insert_with(|| self.model.wall_core_layers(wt).unwrap_or_default()),
+                None => &[],
             };
             // cut by a void or a joined element: each layer piece minus the cutters (level-relative)
-            let wid = self.walls[i].id;
-            let cutters: Vec<ddc_geom::csg::Body> = match self.model.cutter_bodies("wall", wid) {
+            let found = if joined { self.model.cutter_bodies("wall", wid) } else { Ok(vec![]) };
+            let cutters: Vec<ddc_geom::csg::Body> = match found {
                 Ok(cs) => cs
                     .into_iter()
                     .map(|c| c.translated(ddc_geom::math::v3(0.0, 0.0, -self.elevation)))
@@ -2835,25 +2835,31 @@ impl Editor {
                     vec![]
                 }
             };
-            let carve = |m: ddc_geom::mesh::Mesh, issues: &mut Vec<String>| {
-                if cutters.is_empty() {
-                    return m;
-                }
-                let mut body = ddc_geom::csg::Body::from_mesh(&m, 0);
-                for c in &cutters {
-                    body = body.subtract(c, tol);
-                }
-                let out = body.to_mesh();
-                if out.triangles.is_empty() {
-                    issues.push(crate::tr("edit_status.diag.cut_empty", &[("id", wid.to_string().as_str())]));
-                    m
-                } else {
-                    out
-                }
+            let cutters = self.wall_cuts.voids(cutters);
+            let bare = crate::wall_cuts::Shape {
+                a: s.a,
+                dir: s.dir(),
+                base: s.base,
+                height: s.height,
+                arc: arc_ax.as_ref(),
+                top: None,
+                foot: None,
+                voids: &cutters,
+            };
+            let shaped = |m: &ddc_geom::mesh::Mesh, l: usize| {
+                let t = match (&core_top, core.get(l)) {
+                    (Some(c), Some(true)) => Some(c),
+                    _ => top,
+                };
+                let how = crate::wall_cuts::Shape { top: t.map(|t| &t[..]), foot: base.map(|b| &b[..]), ..bare };
+                self.wall_cuts.shaped(i, m, &how, tol)
+            };
+            let gone = |issues: &mut Vec<String>| {
+                issues.push(crate::tr("edit_status.diag.cut_empty", &[("id", wid.to_string().as_str())]));
             };
             for f in owned {
-                let (f, b, l) = (&fillers[f], &cut.fillers[f], wc.filler_owners[f].1);
-                let body = match b {
+                let (f, b, l) = (&fillers[f], &wc.filled[f], wc.filler_owners[f].1);
+                let body = match &**b {
                     Ok(b) => Some(b.mesh.clone()),
                     Err(e) => {
                         issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
@@ -2867,59 +2873,49 @@ impl Editor {
                     }
                 };
                 // a filler wholly inside a hole of its wall is gone
-                let mut lost = vec![];
-                let m = body.map(|m| carve(shaped(&m, l), &mut lost));
-                if let Some(m) = m.filter(|m| lost.is_empty() && !m.triangles.is_empty()) {
-                    meshes.push(mesh(i as u32, wtag(l), &m));
+                if let Some(b) = body.map(|m| shaped(&m, l)).filter(|b| !b.gone && !b.mesh.triangles.is_empty()) {
+                    meshes.push(mesh(i as u32, wtag(l), &b.mesh));
                 }
             }
             if stacked {
                 continue;
             }
             if !leans[i].is_plain() {
-                let lm = match (&arcs, bulges[i] != 0.0) {
-                    (Some(w), true) => {
-                        let top = top_arcs.as_ref().map(|t| &t.rings[i][..]);
-                        let b = &w.rings[i];
-                        ddc_geom::wall_lean::ring_meshes(s, bulges[i], &leans[i], b, top, &ops[i], tol)
-                    }
-                    _ => {
-                        let top = top_fps.get(i).filter(|t| !t.is_empty()).map(|t| &t[..]);
-                        ddc_geom::wall_lean::layer_meshes(s, &leans[i], &fps[i], top, &ops[i], tol)
-                    }
+                let feet = match (&arcs, bulges[i] != 0.0) {
+                    (Some(w), true) => crate::wall_cuts::Feet::Arc(&w.rings[i], top_arcs.as_ref().map(|t| &t.rings[i][..])),
+                    _ => crate::wall_cuts::Feet::Straight(&fps[i], top_fps.get(i).filter(|t| !t.is_empty()).map(|t| &t[..])),
                 };
-                for (l, m) in lm {
-                    let m = carve(m, &mut issues);
-                    meshes.push(mesh(i as u32, wtag(l), &m));
+                for (l, m) in self.wall_cuts.leaning(i, s, bulges[i], &leans[i], feet, &ops[i], tol).iter() {
+                    let b = self.wall_cuts.shaped(i, m, &bare, tol);
+                    if b.gone {
+                        gone(&mut issues);
+                    }
+                    meshes.push(mesh(i as u32, wtag(*l), &b.mesh));
                 }
                 continue;
             }
             for (l, bodies) in layers.iter().enumerate() {
                 // an arc layer is a row of prisms: one mesh, so their joints draw no edge lines
-                if arc_cut.is_some() && bodies.iter().all(Result::is_ok) {
-                    let mut lost = vec![];
-                    let mut parts: Vec<ddc_geom::mesh::Mesh> = vec![];
-                    for b in bodies.iter().flatten() {
-                        let n = lost.len();
-                        let m = carve(shaped(&b.mesh, l), &mut lost);
-                        // a prism wholly inside the hole is gone, its neighbours are the layer
-                        if lost.len() == n {
-                            parts.push(m);
-                        }
-                    }
+                if arc_cut.is_some() && bodies.iter().all(|b| b.is_ok()) {
+                    let all: Vec<_> = bodies.iter().filter_map(|b| (**b).as_ref().ok()).map(|b| shaped(&b.mesh, l)).collect();
+                    // a prism wholly inside the hole is gone, its neighbours are the layer
+                    let mut parts: Vec<&ddc_geom::mesh::Mesh> = all.iter().filter(|b| !b.gone).map(|b| &b.mesh).collect();
                     if parts.is_empty() {
-                        issues.append(&mut lost);
-                        parts.extend(bodies.iter().flatten().map(|b| shaped(&b.mesh, l)));
+                        all.iter().for_each(|_| gone(&mut issues));
+                        parts.extend(all.iter().map(|b| &b.mesh));
                     }
-                    let one = ddc_geom::mesh_ops::merge(&parts.iter().collect::<Vec<_>>());
+                    let one = ddc_geom::mesh_ops::merge(&parts);
                     meshes.push(mesh(i as u32, wtag(l), &one));
                     continue;
                 }
                 for (k, b) in bodies.iter().enumerate() {
-                    match b {
+                    match &**b {
                         Ok(b) => {
-                            let m = carve(shaped(&b.mesh, l), &mut issues);
-                            meshes.push(mesh(i as u32, wtag(l), &m));
+                            let b = shaped(&b.mesh, l);
+                            if b.gone {
+                                gone(&mut issues);
+                            }
+                            meshes.push(mesh(i as u32, wtag(l), &b.mesh));
                         }
                         Err(e) => {
                             issues.push(crate::tr(
