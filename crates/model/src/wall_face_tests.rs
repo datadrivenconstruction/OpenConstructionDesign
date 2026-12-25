@@ -72,3 +72,25 @@ fn an_arc_wall_is_measured_along_its_arc() {
     m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (l / 2.0, 2.5), (l, 1.0)])).unwrap();
     assert!(near(m.wall_face_areas().unwrap()[&w].gross, 1.75 * l));
 }
+
+#[test]
+fn the_face_names_its_real_top_and_volume() {
+    let (mut m, w, _) = wall(9.0);
+    let f = m.wall_face(w).unwrap().unwrap();
+    assert!(near(f.top, 9.0) && near(f.mean_height, 9.0) && near(f.gross_volume, 54.0 * 0.3), "{f:?}");
+    m.set_wall_top_profile(w, Some(&GABLE)).unwrap();
+    let f = m.wall_face(w).unwrap().unwrap();
+    assert!(near(f.top, 4.0) && near(f.mean_height, 3.5) && near(f.gross_volume, 21.0 * 0.3), "{f:?}");
+    assert_eq!(f, m.wall_face_areas().unwrap()[&w]);
+    assert_eq!(m.built_extent().unwrap(), Some((0.0, 4.0)));
+    assert_eq!(m.wall_face(w + 1).unwrap(), None);
+    // the core runs 0.2 m above the finishes, up to the bearing layer of the roof
+    let sql = "UPDATE wall SET top_profile='0 3;6 3', top_core='0 3.2;6 3.2' WHERE id=?1";
+    m.sql().execute(sql, [w]).unwrap();
+    let f = m.wall_face(w).unwrap().unwrap();
+    let wtype: i64 = m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+    let core = m.wall_core_layers(wtype).unwrap();
+    assert_eq!(core, [true, false]);
+    assert!(near(f.net, 18.0 - 3.69) && near(f.core_net, 19.2 - 3.69), "{f:?}");
+    assert!(near(f.gross_volume, 19.2 * 0.2 + 18.0 * 0.1), "{f:?}");
+}

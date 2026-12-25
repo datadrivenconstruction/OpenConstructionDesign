@@ -6,6 +6,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.3 (unreleased)
 
 - The IFC import names a wall it had to simplify and says by how much its volume differs from the file: notches and low parts, gables cut by a solid or drawn as a side view or as faces, tops that slope across the wall, shortened ends, cuts from below. Before, such walls came in as plain walls with no warning. The walls themselves are read as before.
+- **Side areas of walls under a roof get smaller in existing projects.** The side area is now the area of the built wall, under its trimmed top and above a raised bottom, in the summary, the wall schedule, the estimate, the elements for the ERP, the IFC quantities and the answers of the assistant. Before, it was the length times the drawn height, up to several times too much for walls drawn high and trimmed by the roof. An opening is taken out only where it lies inside the wall. Check estimates that price such walls by area. Walls without a trimmed top or raised bottom keep their numbers.
+- The wall schedule shows the real height of a trimmed wall, member sizing takes its real weight, and the building height in the building data and in the description is that of the built walls and roofs.
 
 ## 2.1.2 (unreleased)
 

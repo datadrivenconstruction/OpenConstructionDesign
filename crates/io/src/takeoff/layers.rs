@@ -9,7 +9,7 @@
 //! quantity table holds (holes already taken out). The rows travel in `props` of the element row
 //! as the JSON text `DDC_Layers`; `ddc-elements/1` itself gains no column.
 
-use std::collections::HashMap;
+use std::collections::hash_map::{Entry, HashMap};
 
 use ddc_model::{LayerFn, Model};
 use serde_json::json;
@@ -137,15 +137,12 @@ struct Cat {
     sql: &'static str,
 }
 
-// id, level, type name, layer pos, material, thickness, qty area, qty volume, then for walls
-// ax ay bx by bulge height, the opening area and the type id
+// id, level, type name, layer pos, material, thickness, qty area, qty volume, then for walls the type id
 const CATS: &[Cat] = &[
     Cat {
         etype: "Wall",
         table: "wall",
-        sql: "SELECT w.id, w.level, t.name, l.pos, l.material, l.thickness, NULL, q.volume, \
-              w.ax, w.ay, w.bx, w.by, COALESCE(w.bulge,0), w.height, \
-              (SELECT COALESCE(SUM(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.wall=w.id), w.wtype \
+        sql: "SELECT w.id, w.level, t.name, l.pos, l.material, l.thickness, NULL, q.volume, w.wtype \
               FROM wall w JOIN wall_type t ON t.id=w.wtype \
               JOIN wall_type_layer l ON l.wtype=w.wtype \
               LEFT JOIN wall_qty q ON q.wall=w.id AND q.pos=l.pos ORDER BY w.id, l.pos",
@@ -222,6 +219,11 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
             Err(e) => return Err(format!("{} layers: {e}", c.table)),
         };
         let all_keys = m.element_keys().map_err(|e| e.to_string())?;
+        let faces = match c.table {
+            "wall" => m.wall_face_areas().map_err(|e| e.to_string())?,
+            _ => HashMap::new(),
+        };
+        let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
         for v in rows {
             let id = i(&v[0]).ok_or("element id is not an integer")?;
             let material = s(&v[4]).unwrap_or_default();
@@ -230,13 +232,14 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
             }
             let thickness = f(&v[5]).unwrap_or(0.0).max(0.0);
             let net = if c.table == "wall" {
-                let g = |k: usize| f(&v[k]).unwrap_or(0.0);
-                let len = ddc_geom::arc::axis_length(
-                    ddc_geom::v2(g(8), g(9)),
-                    ddc_geom::v2(g(10), g(11)),
-                    g(12),
-                );
-                (len * g(13) - g(14)).max(0.0)
+                let wtype = i(&v[8]).unwrap_or(0);
+                let flags = match cores.entry(wtype) {
+                    Entry::Occupied(e) => e.into_mut(),
+                    Entry::Vacant(e) => e.insert(m.wall_core_layers(wtype).map_err(|e| e.to_string())?),
+                };
+                let at = i(&v[3]).and_then(|p| usize::try_from(p).ok()).and_then(|p| flags.get(p));
+                let core = at.copied().unwrap_or(false);
+                faces.get(&id).map_or(0.0, |f| if core { f.core_net } else { f.net })
             } else {
                 f(&v[6]).unwrap_or(0.0).max(0.0)
             };
@@ -254,7 +257,7 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
                 .map(|mt| CostSuggestion::new(&mt, quantity_for_unit(&mt.item.unit, Some(net), Some(volume), None, None, mass)));
             let layer_index = i(&v[3]).unwrap_or(0);
             let stored = match c.table {
-                "wall" => i(&v[15]).and_then(|t| roles.get(&(t, layer_index)).copied()),
+                "wall" => i(&v[8]).and_then(|t| roles.get(&(t, layer_index)).copied()),
                 _ => None,
             };
             let (function, source) = match stored {
