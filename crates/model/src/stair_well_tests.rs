@@ -771,3 +771,38 @@ fn the_wells_of_floor_and_ceiling_keep_their_own_places_in_a_group() {
     assert_eq!((key(&m, up), key(&m, low)), (up, low));
     assert!(m.is_pinned("shaft", up).unwrap() && !m.is_pinned("shaft", low).unwrap());
 }
+
+#[test]
+fn a_floor_that_follows_a_distributed_wall_off_the_stair_closes_its_opening() {
+    use crate::{EdgeLink, LinkFace, SketchHost};
+    use ddc_geom::sketch::{Sketch, SketchCurve};
+    let (mut m, _, l2, slab, _) = welled();
+    let was = area(&m, slab);
+    let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let mut wall = |x: f64| {
+        m.add_wall(&crate::WallSpec {
+            a: (x, -1.0),
+            b: (x, 9.0),
+            level: l2,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap()
+    };
+    let (a, w, b) = (wall(-7.0), wall(9.0), wall(10.0));
+    let c = [v2(-1.0, -1.0), v2(9.0, -1.0), v2(9.0, 9.0), v2(-1.0, 9.0)];
+    let curves = (0..4).map(|k| SketchCurve::Line { a: c[k], b: c[(k + 1) % 4] }).collect();
+    let link = EdgeLink { edge: 1, wall: w, face: LinkFace::Axis, offset: 0.0 };
+    m.finish_linked_sketch(SketchHost::Slab(slab), &Sketch { curves }, &[link]).unwrap();
+    assert!((area(&m, slab) - was).abs() < 1e-6);
+    let ids = m.shaft_ids().unwrap();
+    // the wall and the edge on it go to x = 1.5, short of the treads that need the well
+    m.distribute_between(a, b, &[crate::Target::Wall(w)]).unwrap();
+    assert!(m.shaft_ids().unwrap().is_empty());
+    assert!((area(&m, slab) - 25.0).abs() < 1e-6, "{}", area(&m, slab));
+    m.undo().unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), ids);
+    assert!((area(&m, slab) - was).abs() < 1e-6);
+}
