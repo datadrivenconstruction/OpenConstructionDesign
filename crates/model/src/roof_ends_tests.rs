@@ -913,3 +913,155 @@ fn a_piece_past_the_house_stays_above_a_canopy_when_a_far_roof_is_drawn() {
     h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
     assert_eq!(h.rows(), before);
 }
+
+fn window(along: f64, width: f64, sill: f64, height: f64) -> crate::OpeningSpec {
+    crate::OpeningSpec { along, width, sill, height, kind: "window".into() }
+}
+
+fn cut_openings(h: &House) -> Vec<String> {
+    crate::walls::openings_above_top(h.m.sql()).unwrap().into_iter().map(|o| o.1).collect()
+}
+
+/// A wall that runs 1.2 m out from under the eave, across the slopes.
+const ACROSS: (P, P) = ((5.0, 8.0), (5.0, -1.5));
+
+/// A window past the roof that does not fit under the roof edge: its stretch keeps the height of
+/// the wall, the rest is trimmed as without it. In whatever order the parts are drawn.
+#[test]
+fn a_stretch_past_the_roof_does_not_come_down_onto_its_window() {
+    let build = |order: usize, spec: Option<&crate::OpeningSpec>| {
+        let mut h = house(0.38, 0.2);
+        let early = (order == 2).then(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.3));
+        let w = h.wall(ACROSS.0, ACROSS.1, 9.0);
+        if let (0, Some(o)) = (order, spec) {
+            h.m.add_opening(w, o).unwrap();
+        }
+        if early.is_none() {
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+        }
+        match spec {
+            Some(o) if order == 3 => h.m.apply_edits(&[crate::Edit::NewOpening { wall: w, spec: o.clone(), swing: Default::default() }]).unwrap(),
+            Some(o) if order > 0 => {
+                h.m.add_opening(w, o).unwrap();
+            }
+            _ => {}
+        }
+        (h, w)
+    };
+    let bare = {
+        let (h, w) = build(1, None);
+        h.top(w).unwrap()
+    };
+    let at = ddc_geom::top::height_at;
+    assert!(at(&bare, 9.0) < 3.0, "{bare:?}");
+    for order in 0..4 {
+        let (h, w) = build(order, Some(&window(8.4, 0.6, 0.9, 1.2)));
+        assert_eq!(h.top(w).unwrap(), bare, "order {order}: a window that fits changes nothing");
+        for sill in [2.5, 5.0] {
+            let tall = window(8.4, 0.6, sill, 1.2);
+            let (mut h, w) = build(order, Some(&tall));
+            let top = h.top(w).unwrap();
+            for u in [0.0, 2.0, 4.0, 6.0, 8.2] {
+                assert!((at(&top, u) - at(&bare, u)).abs() < 1e-6, "order {order}, sill {sill}, under the roof at {u}: {top:?}");
+            }
+            assert!([8.4, 9.0, 9.4].iter().all(|u| (at(&top, *u) - 9.0).abs() < 1e-6), "order {order}, sill {sill}: {top:?}");
+            assert!(cut_openings(&h).is_empty(), "order {order}, sill {sill}: {:?}", cut_openings(&h));
+
+            // lowered, moved in a batch or deleted, the window lets the stretch come down; undo brings both back
+            let before = h.rows();
+            let id: i64 = h.m.sql().query_row("SELECT id FROM opening", [], |r| r.get(0)).unwrap();
+            let low = window(8.4, 0.6, 0.9, 1.2);
+            for step in 0..4 {
+                match step {
+                    0 => h.m.update_opening(id, &low).unwrap(),
+                    1 => h.m.apply_edits(&[crate::Edit::Opening { id, wall: w, spec: low.clone() }]).unwrap(),
+                    2 => h.m.apply_edits(&[crate::Edit::Delete { table: "opening", id }]).unwrap(),
+                    _ => h.m.delete_opening(id).unwrap(),
+                }
+                assert_eq!(h.top(w).unwrap(), bare, "order {order}, sill {sill}, step {step}");
+                h.m.undo().unwrap();
+                assert_eq!(h.rows(), before, "order {order}, sill {sill}, step {step}: one undo");
+            }
+            h.m.update_opening(id, &low).unwrap();
+            h.m.update_opening(id, &tall).unwrap();
+            assert_eq!(h.rows(), before, "order {order}, sill {sill}: lowered and raised again");
+        }
+    }
+}
+
+/// The same wall in a file of an older version, edited afterwards: the window still fits.
+#[test]
+fn an_older_window_past_the_roof_still_fits_after_an_edit() {
+    let mut h = house(0.38, 0.2);
+    crate::roof_auto::OLDER.set(true);
+    let w = h.wall(ACROSS.0, ACROSS.1, 9.0);
+    let o = h.m.add_opening(w, &window(8.4, 0.6, 2.5, 1.2)).unwrap();
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    crate::roof_auto::OLDER.set(false);
+    let old = h.rows();
+    assert!(cut_openings(&h).is_empty());
+    for step in 0..5 {
+        match step {
+            0 => h.m.set_wall_axis(w, (5.1, 8.0), (5.1, -1.5)).unwrap(),
+            1 => {
+                let spec = h.spec(&SQUARE, &[1, 3], 36.0, 0.3);
+                h.m.update_roof(roof, &spec).unwrap();
+            }
+            2 => {
+                let spec = RoofSpec { offset: 3.1, ..h.spec(&SQUARE, &[1, 3], 35.0, 0.3) };
+                h.m.update_roof(roof, &spec).unwrap();
+            }
+            3 => h.m.update_opening(o, &window(8.4, 0.6, 2.55, 1.2)).unwrap(),
+            _ => {
+                h.wall((30.0, 0.0), (34.0, 0.0), 3.0);
+            }
+        }
+        let top = h.top(w).unwrap();
+        assert!((ddc_geom::top::height_at(&top, 9.0) - 9.0).abs() < 1e-6, "step {step}: {top:?}");
+        assert!(cut_openings(&h).is_empty(), "step {step}: {:?}", cut_openings(&h));
+        h.m.undo().unwrap();
+        assert_eq!(h.rows(), old, "step {step}: one undo");
+    }
+}
+
+/// Walls that only touch the roof, or run out in line with the house, were never cut before: they
+/// come down to the roof only where their openings fit under it.
+#[test]
+fn a_wall_beside_the_roof_does_not_come_down_onto_its_window() {
+    for (sill, whole) in [(0.9, false), (6.5, true)] {
+        for window_first in [false, true] {
+            let mut h = house(0.38, 0.2);
+            let walls = h.ring(&out(&SQUARE, 0.19), 9.0);
+            let o = window(3.5, 1.0, sill, 1.2);
+            if window_first {
+                h.m.add_opening(walls[1], &o).unwrap();
+            }
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+            if !window_first {
+                h.m.add_opening(walls[1], &o).unwrap();
+            }
+            assert_eq!(h.top(walls[1]).is_none(), whole, "sill {sill}, window first {window_first}");
+            assert!([0, 2, 3].iter().all(|&i| h.top(walls[i]).is_some()), "the other walls end at the roof");
+            assert!(cut_openings(&h).is_empty(), "sill {sill}, window first {window_first}: {:?}", cut_openings(&h));
+        }
+    }
+    // in line with the gable: past the roof, and across its edge
+    for (o, trimmed) in [(window(0.5, 0.6, 2.5, 1.2), true), (window(0.05, 0.6, 2.5, 1.2), false)] {
+        for window_first in [false, true] {
+            let mut h = house(0.38, 0.2);
+            h.ring(&SQUARE, 3.0);
+            let w = h.wall((0.0, 0.0), (0.0, -1.5), 9.0);
+            if window_first {
+                h.m.add_opening(w, &o).unwrap();
+            }
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+            if !window_first {
+                h.m.add_opening(w, &o).unwrap();
+            }
+            let top = h.top(w);
+            assert_eq!(top.is_some(), trimmed, "window first {window_first}: {top:?}");
+            assert!(top.map_or(true, |t| (ddc_geom::top::height_at(&t, 1.0) - 9.0).abs() < 1e-6));
+            assert!(cut_openings(&h).is_empty(), "window first {window_first}: {:?}", cut_openings(&h));
+        }
+    }
+}
