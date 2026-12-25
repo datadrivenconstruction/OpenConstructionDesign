@@ -62,7 +62,7 @@ pub const OUTLINE_MARGIN: f64 = 2.0;
 /// Parts may rest on the lowest level within this, m.
 pub const GROUND_TOL: f64 = 0.005;
 /// Gap up to which a drawn wall, floor, column or roof counts as carried.
-const BUILT_TOL: f64 = 0.05;
+const BUILT_TOL: f64 = 0.05 + 1e-6;
 const MAX_PAIRS: usize = 3_000_000;
 const EXACT_GAP_PAIRS: usize = 60_000;
 

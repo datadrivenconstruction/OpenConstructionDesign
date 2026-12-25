@@ -781,8 +781,7 @@ impl House {
         self.m.add_slab(&spec).unwrap();
     }
 
-    fn roof(&mut self, slopes: Vec<Option<f64>>) {
-        let kind = crate::RoofKind::Footprint { ring: RING.to_vec(), slopes, mansard: None };
+    fn roof(&mut self, kind: crate::RoofKind) {
         let spec =
             crate::RoofSpec { level: self.level, slab_type: self.stype, offset: 3.0, overhang: 0.5, fascia: 0.0, kind };
         self.m.add_roof(&spec).unwrap();
@@ -791,6 +790,15 @@ impl House {
     fn hanging(&self) -> usize {
         bent_count(&self.m, K_FLOAT)
     }
+}
+
+fn hip() -> crate::RoofKind {
+    crate::RoofKind::Footprint { ring: RING.to_vec(), slopes: vec![Some(30.0); 4], mansard: None }
+}
+
+fn flat() -> crate::RoofKind {
+    let profile = vec![(0.0, 0.0), (11.0, 0.0)];
+    crate::RoofKind::Extrusion { a: (-0.5, -0.5), b: (10.5, -0.5), profile, depth: 7.0 }
 }
 
 #[test]
@@ -832,12 +840,12 @@ fn a_column_nothing_carries_floats_and_one_on_the_floor_does_not() {
 
 #[test]
 fn a_roof_rests_on_the_walls_trimmed_under_it() {
-    for slopes in [vec![Some(30.0); 4], vec![None; 4]] {
+    for kind in [hip(), flat()] {
         let mut h = house();
-        h.roof(slopes.clone());
-        assert_eq!(h.hanging(), 1, "no walls yet: {slopes:?}");
+        h.roof(kind.clone());
+        assert_eq!(h.hanging(), 1, "no walls yet: {kind:?}");
         h.walls(4.0);
-        assert_eq!(h.hanging(), 0, "{slopes:?}");
+        assert_eq!(h.hanging(), 0, "{kind:?}");
     }
 }
 
@@ -871,7 +879,7 @@ fn through(m: &Model) -> Vec<(&'static str, i64)> {
 #[test]
 fn walls_at_the_edge_of_a_shaft_through_the_roof_are_not_reported() {
     let mut h = house();
-    h.roof(vec![None; 4]);
+    h.roof(flat());
     let top = h.m.add_level("L1", 6.0).unwrap();
     let ring = [(4.0, 2.0), (6.0, 2.0), (6.0, 4.0), (4.0, 4.0)];
     let walls: Vec<i64> = (0..4).map(|i| h.wall(ring[i], ring[(i + 1) % 4], 5.0, 0.0)).collect();
@@ -890,7 +898,8 @@ fn walls_at_the_edge_of_a_shaft_through_the_roof_are_not_reported() {
 fn a_curtain_wall_is_judged_against_the_slope_of_a_lean_to_roof() {
     let mut h = house();
     // one slope, rising from the eave along y = 0
-    h.roof(vec![Some(15.0), None, None, None]);
+    let slopes = vec![Some(15.0), None, None, None];
+    h.roof(crate::RoofKind::Footprint { ring: RING.to_vec(), slopes, mansard: None });
     let section = crate::parse_section("r 0.05 0.1").unwrap();
     let mut facade = |y: f64, height: f64| {
         let spec = crate::CurtainSpec {
