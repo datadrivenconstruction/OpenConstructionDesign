@@ -185,6 +185,13 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("git/refs", flow)
         self.assertNotIn("git tag", flow)
 
+    def test_only_a_trial_prebuild_is_not_scanned(self):
+        jobs = workflow("release.yml")
+        scan = jobs.split("\n  av-scan:\n")[1].split("\n  manifest:\n")[0]
+        self.assertIn("needs.build-linux-arm64.result != 'failure' && !(inputs.sha && startsWith(inputs.tag, 'v0.0.1-trial.')) }}", scan)
+        self.assertEqual(jobs.count("v0.0.1-trial."), 1)
+        self.assertIn("inputs.sha && needs.av-scan.result == 'success'", jobs.split("\n  manifest:\n")[1])
+
     def test_the_nightly_preview_grants_what_the_called_release_asks_for(self):
         called = workflow("ci.yml").split("\n  preview-release:\n")[1]
         for wanted in ("contents: write", "actions: read"):
