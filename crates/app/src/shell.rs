@@ -305,8 +305,12 @@ pub struct EditorApp {
     host_base: Option<crate::links_ui::HostBase>,
     /// The scene read from the view file at start, for the first 3D frame.
     pub(crate) opening: Option<crate::open::viewcache::Opening>,
+    /// The picture of a large cached opening, paged while the model is only looked at.
+    pub(crate) paged: Option<Box<crate::open::paged::Paged>>,
     /// Waits for the view file to be written when the program ends.
-    _view_write: crate::open::viewcache::Writing,
+    pub(crate) view_write: crate::open::viewcache::Writing,
+    /// A cached picture is up and the model is being composed behind it.
+    pub(crate) warm: Option<crate::open::viewcache::Warm>,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
@@ -534,17 +538,34 @@ fn after_combo(ctx: &egui::Context, now: f64) -> bool {
 }
 
 impl EditorApp {
-    pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+    pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+        #[cfg(test)]
+        crate::layout_contract::own_folder();
+        let rooms3d = Prefs::load().rooms_3d;
+        Self::with_rooms(ed, rs, backend, rooms3d)
+    }
+
+    /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;
+    /// applied by the first frame instead it would count as another view and drop the pages.
+    pub(crate) fn with_rooms(mut ed: Editor, rs: Option<&RenderState>, backend: String, rooms3d: bool) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
         ed.set_mode(crate::wall_tool::Mode::Select);
         crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
+        // the scene the view file holds follows the style the first frame draws in
+        let style = crate::gfx_ui::opening_style(&ed);
+        ed.rooms3d_pref = rooms3d;
+        ed.big.plants_fine = style == ddc_render::VisualStyle::Realistic;
         let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
         let (scene, e3_ext) = (first.scene, first.targets);
         // the first 3D frame takes a cached scene as it is instead of composing it again
-        let opening = first.cached.then(|| (crate::open::viewcache::stamp(&ed), scene.clone(), e3_ext.clone()));
+        let parts = first.parts;
+        let opening = (first.cached && first.paged.is_none()).then(|| {
+            let stamp = crate::open::viewcache::stamp(&ed);
+            crate::open::viewcache::Opening::new(stamp, scene.clone(), e3_ext.clone(), parts)
+        });
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -555,7 +576,9 @@ impl EditorApp {
         let mut app = Self {
             keys2,
             opening,
-            _view_write: first.writing,
+            paged: first.paged,
+            view_write: first.writing,
+            warm: None,
             seq: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -592,6 +615,7 @@ impl EditorApp {
             plan: PlanView::default(),
             view: {
                 let mut v = Viewport::new();
+                v.nav.style = style;
                 v.e3 = e3;
                 v
             },
@@ -669,6 +693,7 @@ impl EditorApp {
             settings_page: 0,
             force_chooser: false,
         };
+        app.prefs.rooms_3d = rooms3d;
         for r in REGISTER {
             r(&mut app);
         }

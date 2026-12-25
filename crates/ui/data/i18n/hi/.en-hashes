@@ -5896,5 +5896,7 @@
 "ai.issue.torn_cable": "4f21a147",
 "ai.issue.torn_gone": "1155390f",
 "ai.issue.torn_many": "5eab2c2e",
-"ai.issue.torn_more": "5e62502a"
+"ai.issue.torn_more": "5e62502a",
+"v3d.stale.rebuild": "21b07862",
+"v3d.stale.line": "4dc7d69f"
 }

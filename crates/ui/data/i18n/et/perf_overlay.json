@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Ei joonistata: {v} osa; ületab selle GPU kaadripiiri",
  "v3d.status.loading": "Geomeetria laadimine: osa mudelist ei ole veel ekraanil",
  "v3d.status.coarse": "Lihtsustatud kujud: {v}; täpne võrk ei ole mälus",
+ "v3d.status.view_only": "Ainult lihtsustatud vaade: muutmiseks pole piisavalt vaba mälu (vaja {v} GB); muudatused, ka materjalid ja värvid, salvestatakse ja on siin näha pärast uuesti avamist",
  "v3d.status.index": "Valikuindeks koostatakse: hiirega ülelibisemist veel ei ole, klõpsud otsivad kõike",
  "v3d.status.refining": "Vaate täpsustamine: jäänud {v}",
  "v3d.status.families": "Lihtsamalt joonistatud perekonnad: {v}; üle kolmnurkade piiri, eksport säilitab kõik detailid"

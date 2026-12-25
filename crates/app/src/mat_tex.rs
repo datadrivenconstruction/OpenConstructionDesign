@@ -277,6 +277,41 @@ thread_local! {
     static PARTS: RefCell<std::collections::BTreeMap<String, LookTex>> = const { RefCell::new(std::collections::BTreeMap::new()) };
     static IMAGES: RefCell<HashMap<String, Option<TexLayer>>> = RefCell::new(HashMap::new());
     static PUBLISHED: RefCell<Published> = RefCell::new(Published::default());
+    /// The last set asked for, and the one kept on the renderer while it is held.
+    static ASKED: RefCell<Set> = RefCell::default();
+    static HELD: RefCell<Option<Set>> = const { RefCell::new(None) };
+}
+
+type Set = (Vec<Src>, Vec<String>);
+
+/// Pages of a view file carry the layer numbers of the set they were written under: while they
+/// are on screen the renderer keeps that set, so a material edit cannot give them wrong colours.
+pub(crate) fn hold(on: bool) {
+    HELD.with(|h| {
+        let mut h = h.borrow_mut();
+        match on {
+            true if h.is_none() => *h = Some(ASKED.with(|a| a.borrow().clone())),
+            true => {}
+            false => *h = None,
+        }
+    });
+}
+
+/// The looks of component parts noted so far, for the view file and from a worker.
+pub(crate) fn parts() -> Vec<LookTex> {
+    PARTS.with(|p| p.borrow().values().copied().collect())
+}
+
+/// Takes over looks noted elsewhere: by the composing that wrote a view file, or by a worker.
+pub(crate) fn note_looks(looks: &[LookTex]) {
+    for &t in looks {
+        if t.texture == "wood" {
+            ddc_render::grain::mark(t.rgb);
+        }
+        PARTS.with(|p| {
+            p.borrow_mut().entry(t.key()).or_insert(t);
+        });
+    }
 }
 
 /// Notes the library look of a component part, so the realistic style can draw its texture.
@@ -284,13 +319,7 @@ pub fn note_part(r: &ddc_model::material_look::Resolved) {
     if r.look.texture.is_empty() {
         return;
     }
-    let t = LookTex::of(r);
-    if t.texture == "wood" {
-        ddc_render::grain::mark(t.rgb);
-    }
-    PARTS.with(|p| {
-        p.borrow_mut().entry(t.key()).or_insert(t);
-    });
+    note_looks(&[LookTex::of(r)]);
 }
 
 fn parts_known() -> usize {
@@ -812,12 +841,22 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
 }
 
 #[cfg(test)]
+pub(crate) fn published_keys() -> Vec<String> {
+    PUBLISHED.with(|p| p.borrow().keys.clone())
+}
+
+#[cfg(test)]
 pub(crate) fn published_layers() -> usize {
     PUBLISHED.with(|p| p.borrow().keys.len())
 }
 
 /// Publishes the layers, or an empty set once none is left.
 fn publish(ed: &Editor, srcs: &[Src], keys: &[String]) {
+    let held = HELD.with(|h| h.borrow().clone());
+    if held.is_none() {
+        ASKED.with(|a| *a.borrow_mut() = (srcs.to_vec(), keys.to_vec()));
+    }
+    let (srcs, keys) = held.as_ref().map_or((srcs, keys), |(s, k)| (s.as_slice(), k.as_slice()));
     if srcs.is_empty() {
         if PUBLISHED.with(|p| !p.borrow().keys.is_empty()) {
             texture::publish(TextureSet::default());

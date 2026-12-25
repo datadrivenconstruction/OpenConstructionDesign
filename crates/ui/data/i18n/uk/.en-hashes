@@ -4389,5 +4389,7 @@
 "ai.save_project.sent": "b956eb6f",
 "ai.tool.export_pdf": "49afdd7a",
 "ai.tool.export_xlsx": "836dc2ea",
-"ai.tool.save_project": "039d569c"
+"ai.tool.save_project": "039d569c",
+"v3d.stale.rebuild": "21b07862",
+"v3d.stale.line": "4dc7d69f"
 }

@@ -2832,5 +2832,7 @@
 "room_loads.run_tip": "7864fe15",
 "room_loads.stale": "2a229e2f",
 "room_loads.summary": "7c041684",
-"room_loads.unheated": "49400493"
+"room_loads.unheated": "49400493",
+"v3d.stale.rebuild": "21b07862",
+"v3d.stale.line": "4dc7d69f"
 }

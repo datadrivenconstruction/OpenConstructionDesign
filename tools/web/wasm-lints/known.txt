@@ -1,4 +1,5 @@
 # count, file, method; see check.py
+# paged.rs, paging.rs and viewcache.rs: only a view file starts these, and the page has none (first_scene)
 1 crates/ai/src/convo.rs std::thread::sleep
 1 crates/ai/src/http.rs std::sync::mpsc::Receiver::recv_timeout
 1 crates/ai/src/mcp/rpc.rs std::sync::mpsc::Receiver::recv
@@ -26,7 +27,15 @@
 1 crates/app/src/links_ui/bench.rs std::thread::Scope::spawn
 1 crates/app/src/links_ui/coord.rs std::thread::sleep
 1 crates/app/src/open/build.rs std::thread::sleep
+<<<<<<< 682a61b11c46376dc71a7754c12d665524e9f24a
 1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
+||||||| 3eb5c1b0f
+=======
+1 crates/app/src/open/paged.rs std::thread::spawn
+1 crates/app/src/open/viewcache.rs std::process::id
+1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
+1 crates/app/src/open/viewcache.rs std::thread::sleep
+>>>>>>> c36aa8e3
 1 crates/app/src/pointcloud.rs std::thread::sleep
 1 crates/app/src/report_shot.rs std::thread::sleep
 1 crates/app/src/save/job.rs std::thread::sleep
@@ -61,6 +70,6 @@
 1 crates/render/src/chunk_build.rs std::sync::Condvar::wait
 1 crates/render/src/chunk_build.rs std::thread::JoinHandle::join
 1 crates/render/src/chunks.rs std::thread::Scope::spawn
-1 crates/render/src/city/pool.rs std::sync::Condvar::wait
-1 crates/render/src/city/pool.rs std::thread::JoinHandle::join
 1 crates/render/src/renderer.rs std::thread::Scope::spawn
+1 crates/view/src/paging.rs std::sync::mpsc::Receiver::recv
+1 crates/view/src/paging.rs std::thread::spawn

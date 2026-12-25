@@ -7,7 +7,6 @@ pub mod accum;
 pub mod anchor;
 pub mod buflimit;
 pub mod camera;
-pub mod city;
 #[cfg(feature = "gpu")]
 pub mod gfx_probe;
 pub mod graphics;
