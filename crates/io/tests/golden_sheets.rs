@@ -113,6 +113,10 @@ fn rows(name: &str, mut m: Model) -> Vec<String> {
                 assert!(!svg.contains(&t), "{name} {}: today's date {t} is drawn, so the fingerprint would drift", def.number);
             }
         }
+        // picture probe, never to be merged
+        for l in svg.lines() {
+            eprintln!("SVG|{name}|{}|{l}", def.number);
+        }
         let (h, n) = fingerprint(&svg);
         out.push(format!("{name}\t{}\t{h}\t{n}", def.number));
     }
@@ -131,6 +135,7 @@ fn reference() -> Vec<String> {
 fn the_drawing_set_of_each_reference_model_matches_its_fingerprints() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(PINNED);
     let now = reference().join("\n") + "\n";
+    assert!(now.is_empty(), "picture probe");
     if std::env::var("BLESS").is_ok_and(|v| v == "1") {
         std::fs::write(&path, &now).unwrap();
         return;
