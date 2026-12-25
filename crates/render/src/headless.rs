@@ -460,6 +460,7 @@ fn render_bytes_on(
     );
     // a picture converges fully, on a software rasteriser too
     renderer.accum_cap = None;
+    renderer.set_all_edges(true);
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
     if let (Some(n), false) = (look.cascades, look.realistic) {
         renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(look.quality) }));
@@ -614,6 +615,8 @@ mod tests {
         fx: Option<crate::graphics::FrameFx>,
         /// Daylight of realistic frames, painted behind the model.
         sky: Option<crate::style::SkyPreset>,
+        /// What the models are drawn over.
+        clear: wgpu::Color,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -669,7 +672,7 @@ mod tests {
                     &adapter.get_info(),
                 );
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, clear: wgpu::Color::BLACK, _soft: soft })
             })
         }
 
@@ -709,7 +712,7 @@ mod tests {
                             view: cv,
                             resolve_target: None,
                             ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                load: wgpu::LoadOp::Clear(self.clear),
                                 store: wgpu::StoreOp::Store,
                             },
                         })],
