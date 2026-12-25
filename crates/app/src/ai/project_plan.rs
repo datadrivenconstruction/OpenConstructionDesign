@@ -1169,10 +1169,6 @@ fn sync_group(
         if let Some(role) = w.role {
             sy.roles.insert(w.rel, role);
         }
-        // new walls still waiting in `run` have no id yet, and their openings would look hostless
-        if w.wall_rel.is_some() && run.last().is_some_and(|l| l.table == "wall") {
-            flush(cx, out, sy, &mut run)?;
-        }
         let host_gone = w
             .wall_rel
             .is_some_and(|r| !cx.slots.contains_key(&(sy.slot0 + r)));
