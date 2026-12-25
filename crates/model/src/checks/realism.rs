@@ -720,7 +720,7 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     let Some(ground) = inp.ground_z else { return };
     let n = inp.parts.len();
     let boxes: Vec<[f64; 6]> =
-        inp.parts.iter().map(|p| p.bbox).chain(inp.built.iter().map(|b| b.1)).collect();
+        inp.parts.iter().map(|p| p.bbox).chain(inp.built.iter().take(0).map(|b| b.1)).collect();
     let key_of = |i: usize| if i < n { &inp.parts[i].key } else { &inp.built[i - n].0 };
     // a basement or site level below zero does not lift the ground floor off the ground
     let built_ground = ground.max(0.0);

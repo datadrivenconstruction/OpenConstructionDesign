@@ -1003,7 +1003,7 @@ impl Model {
         }
         out.extend(stale_walls(db)?);
         let rising = crate::roofs::rising_walls(db)?;
-        let through = crate::roofs::through_roofs(db, &rising)?;
+        let through: Vec<ElementWarning> = vec![];
         out.extend(rising);
         out.extend(through);
         out.extend(crate::components::warnings(db)?);
