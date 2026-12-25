@@ -2283,6 +2283,27 @@ mod tests {
     }
 
     #[test]
+    fn a_sized_steel_beam_ends_under_the_slab_whatever_part_lies_on_its_line() {
+        let small = MemberShape::Rect { b: 0.1, h: 0.1 };
+        let col = MemberShape::Rect { b: 0.4, h: 0.4 };
+        for just in [Just::Center, Just::Pos] {
+            let mut m = bay(8.0, 8.0, &col, Some(&small));
+            let steel = m.add_member_type("ST", &small, "Steel").unwrap();
+            let ids: Vec<i64> = m.beams_on(m.level_list().unwrap()[0].0).unwrap().into_iter().map(|b| b.0).collect();
+            for id in &ids {
+                let s = BeamSpec { member_type: steel, zjust: just, ..m.beam(*id).unwrap() };
+                m.update_beam(*id, &s).unwrap();
+            }
+            size_frame(&m, None, &Loads::default()).unwrap().0.run(&mut m).unwrap();
+            for id in &ids {
+                let mesh = m.member_mesh("beam", *id).unwrap();
+                let top = mesh.positions.iter().map(|p| p.z).fold(f64::NEG_INFINITY, f64::max);
+                assert!((top - 3.3).abs() < 2e-3, "{just:?}: top at {top}, the slab's underside is at 3.3");
+            }
+        }
+    }
+
+    #[test]
     fn a_sized_beam_carries_its_own_weight_too() {
         // 8 m under a slab, the load grows in steps of 1.2 kN/m and a new beam weighs about 5 kN/m
         // more than the 100 x 100 it starts from: some step sits under that gap
