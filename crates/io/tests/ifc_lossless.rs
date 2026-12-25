@@ -380,6 +380,29 @@ fn wall_tops_that_end_with_the_axis_come_back_as_they_were() {
     }
 }
 
+/// A file written by version 2.1.1: two eave walls and two gables under a roof of 30 degrees. The
+/// expected tops and volumes are those of the project it was exported from.
+#[test]
+fn a_gable_house_of_version_2_1_1_keeps_its_tops_and_volumes() {
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, sample("gable_house_2_1_1.ifc").as_bytes()).unwrap();
+    let mut st = m.sql().prepare("SELECT w.id, SUM(q.volume) FROM wall w JOIN wall_qty q ON q.wall=w.id GROUP BY w.id").unwrap();
+    let rows: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+    assert_eq!(rows.len(), 4);
+    let (eave, ridge) = (2.769059892, 3.923760431);
+    for (id, volume) in rows {
+        let (len, top) = (m.wall_length(id).unwrap(), m.wall_top_profile(id).unwrap().expect("under the roof"));
+        let gable = len < 4.5;
+        let mid = if gable { ridge } else { eave };
+        for (u, h) in [(0.0, eave), (len / 2.0, mid), (len, eave)] {
+            let got = ddc_geom::top::height_at(&top, u);
+            assert!((got - h).abs() < 1e-6, "wall {id} at {u} m: {got}, not {h}: {top:?}");
+        }
+        let want = if gable { 2.67693568 } else { 2.76905989 };
+        assert!((volume - want).abs() < 1e-6, "wall {id}: {volume} m3, not {want}");
+    }
+}
+
 #[test]
 fn stairs_keep_their_properties() {
     const STAIR: [&str; 2] = ["IFCSTAIR", "IFCSTAIRFLIGHT"];

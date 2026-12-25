@@ -3290,6 +3290,10 @@ fn elevation_top(
             }
         }
     }
+    // past an axis end the top may run out to the bottom: a hair above it keeps the slope
+    for p in prof.iter_mut().filter(|p| p.0 < -1e-9 || p.0 > l + 1e-9) {
+        p.1 = p.1.max(1e-4);
+    }
     // a top flat past an axis end needs no point there
     while prof.len() > 2 && prof[1].0 < 1e-9 && (prof[0].1 - prof[1].1).abs() < 1e-9 {
         prof.remove(0);
