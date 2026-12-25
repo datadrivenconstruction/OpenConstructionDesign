@@ -668,23 +668,31 @@ fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, joint: f64, (at, end): (
     out
 }
 
-/// The underside `r` would have over its plain openings where the wall runs under `r` on both sides
-/// of them and no roof of `segs` lies over it: what the wall's top follows there.
-fn across_openings(r: &Ctx, c: &Cand, core: bool, segs: &[(i64, [f64; 4])]) -> Vec<[f64; 4]> {
+/// The underside `r` would have over its plain openings, where `r` cuts the wall on both sides of
+/// them: what the wall's top follows there. Not where a roof of `segs` or a slab of `caps` lies over it.
+fn across_openings(r: &Ctx, c: &Cand, core: bool, segs: &[(i64, [f64; 4])], caps: &[(f64, f64, f64)]) -> Vec<[f64; 4]> {
     let Some(closed) = &r.closed else { return vec![] };
-    let own = || segs.iter().filter(|s| s.0 == r.id).map(|s| s.1);
-    let lo = own().map(|s| s[0]).fold(f64::INFINITY, f64::min);
-    let hi = own().map(|s| s[2]).fold(f64::NEG_INFINITY, f64::max);
+    let mut own: Vec<[f64; 4]> = segs.iter().filter(|s| s.0 == r.id).map(|s| s.1).collect();
+    own.sort_by(|x, y| x[0].total_cmp(&y[0]));
+    let whole = covered(closed, c, core);
+    let taken: Vec<(f64, f64)> = segs.iter().map(|s| (s.1[0], s.1[2])).chain(caps.iter().map(|q| (q.0, q.1))).collect();
     let mut out = vec![];
-    for s in covered(closed, c, core) {
-        let (from, to) = (s[0].max(lo), s[2].min(hi));
-        let mut us = vec![from, to];
-        us.extend(segs.iter().flat_map(|q| [q.1[0], q.1[2]]).filter(|u| *u > from && *u < to));
-        us.sort_by(f64::total_cmp);
-        for w in us.windows(2).filter(|w| w[0] >= from && w[1] <= to && w[1] - w[0] > 1e-6) {
-            let m = (w[0] + w[1]) / 2.0;
-            if !segs.iter().any(|q| q.1[0] <= m && m <= q.1[2]) {
-                out.push([w[0], z_at(&s, w[0]), w[1], z_at(&s, w[1])]);
+    for (from, to) in own.windows(2).map(|w| (w[0][2], w[1][0])).filter(|g| g.1 - g.0 > 1e-6) {
+        let parts: Vec<([f64; 4], f64, f64)> =
+            whole.iter().map(|s| (*s, s[0].max(from), s[2].min(to))).filter(|p| p.2 - p.1 > EPS).collect();
+        // a dormer, a shaft or the roof's own edge takes a part of the gap
+        if parts.iter().map(|p| p.2 - p.1).sum::<f64>() < to - from - 1e-6 {
+            continue;
+        }
+        for (s, lo, hi) in parts {
+            let mut us = vec![lo, hi];
+            us.extend(taken.iter().flat_map(|q| [q.0, q.1]).filter(|u| *u > lo && *u < hi));
+            us.sort_by(f64::total_cmp);
+            for w in us.windows(2).filter(|w| w[1] - w[0] > EPS) {
+                let m = (w[0] + w[1]) / 2.0;
+                if !taken.iter().any(|q| q.0 <= m && m <= q.1) {
+                    out.push([w[0], z_at(&s, w[0]), w[1], z_at(&s, w[1])]);
+                }
             }
         }
     }
@@ -712,14 +720,12 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
         return None;
     }
     // no roof lies there: these stretches do not count as covered
-    let mut bridged: Vec<[f64; 4]> = vec![];
-    if now.is_some() && across {
-        for r in roofs {
-            let more = across_openings(r, c, core, &segs);
-            segs.extend(more.iter().map(|s| (r.id, *s)));
-            bridged.extend(more);
-        }
-    }
+    let bridged: Vec<(i64, [f64; 4])> = roofs
+        .iter()
+        .filter(|_| now.is_some() && across)
+        .flat_map(|r| across_openings(r, c, core, &segs, caps).into_iter().map(|s| (r.id, s)))
+        .collect();
+    segs.extend(&bridged);
     let mut us = vec![0.0, len];
     for (_, s) in &segs {
         us.push(s[0]);
@@ -782,7 +788,7 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     for (k, &(ua, ub, best)) in spans.iter().enumerate() {
         if let Some((r, s)) = best {
             let m = (ua + ub) / 2.0;
-            if !bridged.iter().any(|b| b[0] <= m && m <= b[2]) {
+            if !bridged.iter().any(|(_, b)| b[0] <= m && m <= b[2]) {
                 cover += ub - ua;
                 match by_roof.iter_mut().find(|e| e.0 == *r) {
                     Some(e) => e.1 += ub - ua,
@@ -1447,8 +1453,8 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
         let mut got = None;
         // a new wall made a corner with this one
         let mut closed = false;
-        // the top of versions that left it at full height in every opening
-        let mut unbridged = None;
+        // the tops of versions that left it at full height in every opening
+        let mut unbridged = vec![];
         if !near.is_empty() {
             if !levels.contains_key(&c.level) {
                 levels.insert(c.level, Lines::load(db, c.level)?);
@@ -1481,7 +1487,8 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
                 }
             }
             if !touched && near.iter().any(|r| r.closed.is_some()) {
-                unbridged = trimmed_as(&over, false);
+                let axis = beside(ws, &c, &may, &rl, but);
+                unbridged.extend([trimmed_as(&over, false), trimmed_as(&near, false), axis.and_then(|l| shape_as(&l, &may, now, false))]);
             }
             if got.is_none() && now.is_some() {
                 got = beside(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &may, now));
@@ -1497,7 +1504,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
                     let touched = closed || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
                     if !touched {
                         let mut kept = false;
-                        for (text, core, _) in [shape(&c, &near, None), unbridged].into_iter().flatten() {
+                        for (text, core, _) in std::iter::once(shape(&c, &near, None)).chain(unbridged).flatten() {
                             kept = kept || same_top(db, c.id, &text, core.as_deref())?;
                         }
                         if kept {
