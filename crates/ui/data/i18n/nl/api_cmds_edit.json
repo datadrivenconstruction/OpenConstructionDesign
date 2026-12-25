@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Tekeningen controleren met het model",
  "api.cmd.dimension_view": "Hoogte- en breedtematen op een doorsnede of gevelaanzicht",
  "api.cmd.set_loads": "Belastingen op elementen instellen of verwijderen",
- "api.cmd.set_display_units": "De weergave-eenheden instellen: metrisch of imperiaal (voet-inch)",
  "api.cmd.add_annotation": "Een tekstnotitie, verwijzing, gebied of hoogtemarkering aan een plattegrond toevoegen",
  "api.cmd.add_dims": "Lineaire, hoek- of straalmaten, maatketens of automatische maten toevoegen",
  "api.cmd.add_railing": "Een hekwerk langs een pad of op een trap toevoegen",

@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Provjeri nacrte prema modelu",
  "api.cmd.dimension_view": "Visinske i širinske kote na presjeku ili pročelju",
  "api.cmd.set_loads": "Postavi ili ukloni opterećenja elemenata",
- "api.cmd.set_display_units": "Postavi jedinice prikaza: metričke ili imperijalne (stope-inči)",
  "api.cmd.add_annotation": "Dodaj na tlocrt tekstnu napomenu, pokaznu liniju, područje ili visinsku kotu",
  "api.cmd.add_dims": "Dodaj linearne, kutne ili radijalne kote, lance ili automatske kote",
  "api.cmd.add_railing": "Dodaj ogradu uzduž putanje ili na stubište",

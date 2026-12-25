@@ -284,6 +284,10 @@ mod roof_auto_tests;
 mod roof_edge;
 mod roof_xf;
 mod roofs;
+#[cfg(test)]
+mod roof_ends_tests;
+#[cfg(test)]
+mod roof_wall_tips_tests;
 mod room_bounds;
 mod rooms;
 pub mod floor_plan;
@@ -1110,6 +1114,8 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
+        // the default of 16 is fewer than one wall's queries: each was compiled anew for every wall
+        db.set_prepared_statement_cache_capacity(fastload::STMT_CACHE);
         // the bundled SQLite has no math functions; the check queries use sqrt
         db.create_scalar_function(
             "sqrt",

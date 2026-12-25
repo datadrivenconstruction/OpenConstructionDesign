@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "malayang dulo ng member",
  "rebar.an.issue.short": "masyadong maikli ang member",
  "rebar.an.issue.close_nodes": "magkalapit ang nodes pero hindi pinagsama",
- "rebar.an.issue.unsupported": "walang daan papunta sa support",
- "rebar.host.pile": "Pile",
- "rebar.host.raft": "Raft na pundasyon",
- "rebar.host.strip_footing": "Tuloy-tuloy na pundasyon"
+ "rebar.an.issue.unsupported": "walang daan papunta sa support"
 }

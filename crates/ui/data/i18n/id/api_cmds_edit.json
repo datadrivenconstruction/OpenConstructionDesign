@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Periksa gambar terhadap model",
  "api.cmd.dimension_view": "Dimensi tinggi dan lebar pada potongan atau tampak",
  "api.cmd.set_loads": "Tetapkan atau hapus beban pada elemen",
- "api.cmd.set_display_units": "Atur satuan tampilan: metrik atau imperial (kaki-inci)",
  "api.cmd.add_annotation": "Tambahkan catatan teks, garis penunjuk, area, atau elevasi titik pada denah",
  "api.cmd.add_dims": "Tambahkan dimensi linear, sudut, atau radius, rantai dimensi, atau dimensi otomatis",
  "api.cmd.add_railing": "Tambahkan pagar di sepanjang jalur atau pada tangga",

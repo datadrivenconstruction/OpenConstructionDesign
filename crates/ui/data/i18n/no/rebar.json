@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "fri elementende",
  "rebar.an.issue.short": "elementet er for kort",
  "rebar.an.issue.close_nodes": "noder ligger nær hverandre, men er ikke slått sammen",
- "rebar.an.issue.unsupported": "ingen vei til et opplegg",
- "rebar.host.pile": "Pel",
- "rebar.host.raft": "Fundamentplate",
- "rebar.host.strip_footing": "Stripefundament"
+ "rebar.an.issue.unsupported": "ingen vei til et opplegg"
 }

@@ -1814,13 +1814,11 @@ impl EditorApp {
                                     );
                                     let ic = ddc_ui::widgets::ribbon::mirror(rtl, r, ic);
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
-                                    let tg = widgets::elide(
-                                        ui,
-                                        title,
-                                        th.font(Role::BodyStrong),
-                                        th.c("text.primary"),
-                                        tw - 24.0,
-                                    );
+                                    // ordered for the card's own language, then cut as `widgets::elide` cuts
+                                    let fmt = egui::TextFormat::simple(th.font(Role::BodyStrong), th.c("text.primary"));
+                                    let mut job = egui::text::LayoutJob::single_section(shaped(title), fmt);
+                                    job.wrap = egui::text::TextWrapping::truncate_at_width((tw - 24.0).max(1.0));
+                                    let tg = ui.painter().layout_job(job);
                                     let tx = if rtl { r.right() - 12.0 - tg.size().x } else { r.left() + 12.0 };
                                     ui.painter().galley(
                                         egui::pos2(tx, r.top() + 44.0),

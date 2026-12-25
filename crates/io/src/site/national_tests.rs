@@ -3,7 +3,7 @@
 //! National grids against the publishers' own reference results.
 //!
 //! Great Britain: the Ordnance Survey OSTN15/OSGM15 test files, 40 points each way, read with
-//! the grid from the published developers pack (downloaded and checked by its SHA-256; the test
+//! the grid from the published developers pack (tools/net_files.py, checked by its SHA-256; the test
 //! files are not copied into the repository). OS gives results to 1 mm; its NTv2 user guide
 //! states agreement of implementations "at the 0.001 m level".
 //! Switzerland: 14 positions of our own, computed by swisstopo's own service REFRAME and kept with
@@ -369,28 +369,50 @@ fn a_download_with_another_checksum_is_refused_and_not_kept() {
     assert_eq!(f.1.load(Ordering::SeqCst), 1);
 }
 
+/// One request; `Err((message, whether asking again may help))`.
+fn request(url: &str) -> Result<Vec<u8>, (String, bool)> {
+    let tls = native_tls::TlsConnector::new().map_err(|e| (e.to_string(), false))?;
+    let agent = ureq::AgentBuilder::new().tls_connector(Arc::new(tls)).timeout(std::time::Duration::from_secs(300)).build();
+    let r = agent.get(url).call().map_err(|e| {
+        let again = !matches!(&e, ureq::Error::Status(c, _) if *c < 500 && *c != 408 && *c != 429);
+        (e.to_string(), again)
+    })?;
+    let mut b = vec![];
+    std::io::Read::read_to_end(&mut r.into_reader(), &mut b).map_err(|e| (e.to_string(), true))?;
+    Ok(b)
+}
+
+fn download(url: &str) -> Result<Vec<u8>, String> {
+    for pause in [5, 20, 60] {
+        match request(url) {
+            Ok(b) => return Ok(b),
+            Err((e, false)) => return Err(e),
+            Err((e, true)) => eprintln!("{url}: {e}; again in {pause} s"),
+        }
+        std::thread::sleep(std::time::Duration::from_secs(pause));
+    }
+    request(url).map_err(|e| e.0)
+}
+
+/// The published files the required tests read, never from their servers; a missing file is an error.
+/// The caller checks the SHA-256 again.
 pub(super) struct Http;
 
 impl Fetch for Http {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let tls = native_tls::TlsConnector::new().map_err(|e| e.to_string())?;
-        let agent = ureq::AgentBuilder::new().tls_connector(Arc::new(tls)).timeout(std::time::Duration::from_secs(300)).build();
-        let r = agent.get(url).call().map_err(|e| e.to_string())?;
-        let mut b = vec![];
-        std::io::Read::read_to_end(&mut r.into_reader(), &mut b).map_err(|e| e.to_string())?;
-        Ok(b)
+        crate::ifc::schema_exp_test::net_file(url, &[])
     }
     fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
         Err("no".into())
     }
 }
 
-/// `Http` that tells a server out of reach from a wrong result; both fail the test.
+/// Always the server itself; tells a server out of reach from a wrong result; both fail the test.
 struct Reached;
 
 impl Fetch for Reached {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        Ok(Http.get(url).unwrap_or_else(|e| panic!("not reached, nothing was compared: {url}: {e}")))
+        Ok(download(url).unwrap_or_else(|e| panic!("not reached, nothing was compared: {url}: {e}")))
     }
     fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
         Err("no".into())
