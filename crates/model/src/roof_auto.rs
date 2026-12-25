@@ -3,8 +3,8 @@
 //! Wall tops by rule: a straight wall whose flat top reaches the roof and whose axis lies under it
 //! gets a top following the roof underside (`wall.top_auto = 1`, `top_roof` is the roof over most
 //! of the axis). Stretches under several roofs (joints, extensions) take the lowest of the
-//! undersides; stretches outside the roof stay flat at `height`, on a free wall end no higher
-//! than the roof beside them. The profile runs on past the axis ends as far as a corner joint reaches, and a wall
+//! undersides; stretches outside the roof stay flat at `height`, on the free end of a wall
+//! that runs through the house no higher than the roof beside them. The profile runs on past the axis ends as far as a corner joint reaches, and a wall
 //! thicker than the roof stays under its top on both faces. Editing/deleting a roof and
 //! adding/moving a wall recompute the attachment in the same operation; an attachment released by
 //! hand (`top_auto = 2`) is left alone by the rule.
@@ -538,6 +538,17 @@ fn z_at(s: &[f64; 4], u: f64) -> f64 {
     s[1] + (s[3] - s[1]) * (u - s[0]) / (s[2] - s[0])
 }
 
+/// How far a roof reaches past both sides of a wall that runs through its house, m: more than
+/// the usual overhang, with which a lean-to roof can reach behind the facade it leans on.
+const THROUGH: f64 = 1.0;
+
+/// The roof lies on both sides of the wall, not only against it.
+fn runs_through(r: &Ctx, c: &Cand) -> bool {
+    let long = |side: f64| segments_at(r, c, side, r.t, None).iter().map(|s| s[2] - s[0]).sum::<f64>();
+    let half = long(0.0) / 2.0;
+    long(c.faces[0] - THROUGH) > half && long(c.faces[1] + THROUGH) > half
+}
+
 /// Share of the roof thickness left over a wall face, so that no edge lies in the roof's surface.
 const COVER: f64 = 0.05;
 /// A drop across the wall steeper than this is a step between two parts of a roof, not a slope.
@@ -711,10 +722,10 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
             (w[0], w[1], best)
         })
         .collect();
-    // the top of the roof over a span at `u`, its end beside a stretch without a roof
+    // the top of a roof the wall runs through over a span at `u`, its end beside a stretch without a roof
     let lid = |span: Option<&(f64, f64, Option<&(i64, [f64; 4])>)>, u: f64| -> Option<f64> {
         let id = span?.2?.0;
-        let r = roofs.iter().find(|r| r.id == id)?;
+        let r = roofs.iter().find(|r| r.id == id).filter(|r| runs_through(r, c))?;
         let tops = segments_at(r, c, 0.0, 0.0, Some(0.0));
         let near = tops.iter().filter(|s| s[0] - 1e-6 <= u && u <= s[2] + 1e-6);
         near.map(|s| z_at(s, u.clamp(s[0], s[2]))).max_by(f64::total_cmp)
