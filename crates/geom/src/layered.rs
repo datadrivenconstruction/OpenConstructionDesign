@@ -349,19 +349,53 @@ pub const REACH_K: f64 = 4.0;
 /// `join` with join overrides: disallow (the end joins neither at a corner, nor at a T, nor at a 3+ node),
 /// corner type for two walls (butt / miter / square), overshoot limit at an acute angle.
 pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Joined, JoinError> {
+    join_all(strips, prefs, tol).map_err(Faults::first)
+}
+
+/// A joint that cannot be built, with the wall ends of its node (none when the fault is of one wall).
+#[derive(Debug)]
+pub(crate) struct Fault {
+    pub err: JoinError,
+    pub ends: Vec<(usize, bool)>,
+}
+
+/// All faults of a join in a fixed order; never empty.
+#[derive(Debug)]
+pub(crate) struct Faults(pub Vec<Fault>);
+
+impl From<JoinError> for Faults {
+    fn from(err: JoinError) -> Self {
+        Faults(vec![Fault { err, ends: vec![] }])
+    }
+}
+
+impl Faults {
+    pub fn first(mut self) -> JoinError {
+        self.0.swap_remove(0).err
+    }
+}
+
+/// Walls one above the other share no height: they neither meet at a node nor carry each other's ends.
+fn stacked(x: &Strip, y: &Strip, tol: Tol) -> bool {
+    let under = |lo: &Strip, hi: &Strip| lo.base + lo.height <= hi.base + tol.length;
+    x.height > tol.length && y.height > tol.length && (under(x, y) || under(y, x))
+}
+
+/// `join_with` that reports every node it cannot solve, not only the first.
+pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Joined, Faults> {
     for (i, s) in strips.iter().enumerate() {
         let finite = [s.a.x, s.a.y, s.b.x, s.b.y, s.offset0, s.base, s.height]
             .iter()
             .all(|v| v.is_finite())
             && s.layers.iter().all(|l| l.thickness.is_finite());
         if !finite {
-            return Err(JoinError::NonFinite { strip: i });
+            return Err(JoinError::NonFinite { strip: i }.into());
         }
         if s.length() <= tol.length {
-            return Err(JoinError::ZeroLength { strip: i });
+            return Err(JoinError::ZeroLength { strip: i }.into());
         }
         if s.layers.is_empty() {
-            return Err(JoinError::NoLayers { strip: i });
+            return Err(JoinError::NoLayers { strip: i }.into());
         }
     }
     let point = |i: usize, at_b: bool| if at_b { strips[i].b } else { strips[i].a };
@@ -401,6 +435,7 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
                 m >= k
                     && !used[m]
                     && !free(m)
+                    && !stacked(&strips[ends[k].0], &strips[ends[m].0], tol)
                     && (point(ends[m].0, ends[m].1) - node).len() <= tol.length
             })
             .collect();
@@ -435,8 +470,15 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
     let mut cuts: Vec<Cut> = vec![];
     let mut fillers = vec![];
     let mut filler_owners = vec![];
-    for o in outs {
-        let o = o?;
+    let mut faults = vec![];
+    for (group, o) in groups.iter().zip(outs) {
+        let o = match o {
+            Ok(o) => o,
+            Err(err) => {
+                faults.push(Fault { err, ends: group.iter().map(|&m| ends[m]).collect() });
+                continue;
+            }
+        };
         for (i, at_b, c) in o.caps {
             caps[i][at_b as usize] = c;
         }
@@ -445,6 +487,9 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
             fillers.push(f);
             filler_owners.push(owner);
         }
+    }
+    if !faults.is_empty() {
+        return Err(Faults(faults));
     }
     let pieces = build_pieces(strips, &caps, &cuts, tol)?;
     Ok(Joined {
@@ -512,7 +557,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
 }
 
 /// Wall bounding box over the extreme faces, expanded by the tolerance.
-fn strip_box(s: &Strip, tol: Tol) -> Bbox {
+pub(crate) fn strip_box(s: &Strip, tol: Tol) -> Bbox {
     let bounds = s.bounds();
     let (lo, hi) = (bounds[0], bounds[bounds.len() - 1]);
     let n = s.normal();
@@ -1103,6 +1148,9 @@ fn tee(
             Some((e, s)) if e == j => s,
             _ => &strips[j],
         };
+        if stacked(own, host, tol) {
+            continue;
+        }
         let (d, n) = (host.dir(), host.normal());
         let rel = node - host.a;
         let along = rel.x * d.x + rel.y * d.y;

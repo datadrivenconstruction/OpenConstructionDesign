@@ -157,8 +157,8 @@ pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>)
             .map(|w| ([w.a.x, w.a.y], [w.b.x, w.b.y]))
             .collect();
         let strips_all = ed.strips(&ed.walls);
-        let mut starts = match ddc_geom::layered::join_with(&strips_all, &ed.join_prefs(), ddc_geom::Tol::default()) {
-            Ok(j) => face_starts(&strips_all, &j),
+        let mut starts = match ddc_geom::join_tolerant::join_tolerant(&strips_all, &ed.join_prefs(), ddc_geom::Tol::default()) {
+            Ok(t) => face_starts(&strips_all, &t.joined),
             Err(_) => Vec::new(),
         };
         // an arc wall keeps its axis start: its pattern runs round the arc

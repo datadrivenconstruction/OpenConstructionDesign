@@ -8,7 +8,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::cut::{check_cutter, cut_walls, CutError, Cuts, Cutter, Filler};
-use ddc_geom::layered::{join_with, layer_footprints, plain_pieces, JoinPrefs, Opening, Strip};
+use ddc_geom::join_tolerant::join_tolerant;
+use ddc_geom::layered::{layer_footprints, plain_pieces, JoinPrefs, Opening, Strip};
 use ddc_geom::{Profile, Tol};
 
 /// Inputs kept at most; a new one past this clears the store.
@@ -104,21 +105,17 @@ fn compute(
     height: f64,
     tol: Tol,
 ) -> WallCut {
-    let joined = join_with(strips, prefs, tol).ok();
-    let mut uncut = vec![];
-    let fps: Vec<Vec<Vec<Profile>>> = strips
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let plain = plain_pieces(s);
-            let pieces = joined.as_ref().map_or(&plain, |j| &j.pieces[i]);
-            layer_footprints(s, pieces, i, tol).unwrap_or_else(|e| {
-                // never nothing: the wall as drawn, without joins
-                uncut.push((i, e.to_string()));
-                layer_footprints(s, &plain, i, tol).unwrap_or_default()
-            })
-        })
-        .collect();
+    let (fps, joined, uncut) = match join_tolerant(strips, prefs, tol) {
+        Ok(t) => {
+            let uncut = t.left_out.walls.iter().map(|(i, e)| (*i, e.to_string())).collect();
+            (t.footprints, Some(t.joined), uncut)
+        }
+        // never nothing: the walls as drawn, without joins
+        Err(_) => {
+            let plain = |(i, s): (usize, &Strip)| layer_footprints(s, &plain_pieces(s), i, tol).unwrap_or_default();
+            (strips.iter().enumerate().map(plain).collect(), None, vec![])
+        }
+    };
     let fillers: Vec<Filler> = joined
         .as_ref()
         .map(|j| {

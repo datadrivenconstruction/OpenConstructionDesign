@@ -2730,7 +2730,7 @@ impl Editor {
         let (fps, fillers, cut) = (&wc.fps, &wc.fillers, &wc.cut);
         let bulges: Vec<f64> = self.walls.iter().map(|w| w.bulge).collect();
         let arcs = if bulges.iter().any(|&b| b != 0.0) {
-            ddc_geom::arc::arc_walls_with(&strips, &bulges, &prefs, tol).ok()
+            ddc_geom::join_tolerant::arc_walls_tolerant(&strips, &bulges, &prefs, tol).ok().map(|t| t.walls)
         } else {
             None
         };
@@ -2759,19 +2759,13 @@ impl Editor {
         };
         // arc walls: the top join solved with the concentric arcs of the top
         let top_arcs = match &arcs {
-            Some(_) if lean_any => ddc_geom::arc::arc_walls_with(&ts, &tb, &prefs, tol).ok(),
+            Some(_) if lean_any => {
+                ddc_geom::join_tolerant::arc_walls_tolerant(&ts, &tb, &prefs, tol).ok().map(|t| t.walls)
+            }
             _ => None,
         };
         let top_fps: Vec<Vec<Vec<ddc_geom::Profile>>> = if lean_any {
-            let tj = ddc_geom::layered::join_with(&ts, &prefs, tol).ok();
-            ts.iter()
-                .enumerate()
-                .map(|(i, t)| {
-                    let plain = plain_pieces(t);
-                    let pc = tj.as_ref().map_or(&plain, |j| &j.pieces[i]);
-                    layer_footprints(t, pc, i, tol).unwrap_or_default()
-                })
-                .collect()
+            ddc_geom::join_tolerant::join_tolerant(&ts, &prefs, tol).map(|t| t.footprints).unwrap_or_default()
         } else {
             vec![]
         };
@@ -2787,7 +2781,7 @@ impl Editor {
             }
             let mut plain: Option<Vec<Vec<ddc_geom::Solid>>> = None;
             let arc_cut = match (&arcs, bulges[i] != 0.0) {
-                (Some(w), true) => match arc_bodies(s, bulges[i], &w.rings[i], &ops[i], tol) {
+                (Some(w), true) if !w.rings[i].is_empty() => match arc_bodies(s, bulges[i], &w.rings[i], &ops[i], tol) {
                     Ok(b) => Some(b),
                     Err(e) => {
                         issues.push(crate::tr("edit_status.diag.arc", &[("id", self.walls[i].id.to_string().as_str()), ("e", e.to_string().as_str())]));
@@ -3089,16 +3083,17 @@ fn footprints(
 }
 
 /// Footprints of the first `n` strips when the level has arc walls: every wall, straight ones
-/// too, comes from the arc join; None if it fails.
+/// too, comes from the arc join, and whether nothing was left out of it; None if it fails.
 fn arc_rings(
     strips: &[Strip],
     bulges: &[f64],
     prefs: &[ddc_geom::layered::JoinPrefs],
     n: usize,
-) -> Option<Vec<Vec<Vec<V2>>>> {
-    let w = ddc_geom::arc::arc_walls_with(strips, bulges, prefs, Tol::default()).ok()?;
-    Some(
-        w.rings
+) -> Option<(Vec<Vec<Vec<V2>>>, bool)> {
+    let t = ddc_geom::join_tolerant::arc_walls_tolerant(strips, bulges, prefs, Tol::default()).ok()?;
+    Some((
+        t.walls
+            .rings
             .iter()
             .take(n)
             .map(|layers| {
@@ -3109,7 +3104,8 @@ fn arc_rings(
                     .collect()
             })
             .collect(),
-    )
+        t.left_out.is_empty(),
+    ))
 }
 
 /// `footprints` and whether all strips are joined without error (arcs by the arc join,
@@ -3124,18 +3120,18 @@ fn footprints_joined(
     let tol = Tol::default();
     let arcs = bulges.iter().any(|&b| b != 0.0);
     if arcs {
-        if let Some(rings) = arc_rings(strips, bulges, prefs, n) {
-            return (rings, true);
+        if let Some(out) = arc_rings(strips, bulges, prefs, n) {
+            return out;
         }
     }
-    let joined = ddc_geom::layered::join_with(strips, prefs, tol).ok();
+    let joined = ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol).ok();
     let rings = strips
         .iter()
         .take(n)
         .enumerate()
-        .map(|(i, s)| wall_footprint(s, joined.as_ref(), i))
+        .map(|(i, s)| wall_footprint(s, joined.as_ref().map(|t| &t.joined), i))
         .collect();
-    (rings, !arcs && joined.is_some())
+    (rings, !arcs && joined.is_some_and(|t| t.left_out.is_empty()))
 }
 
 /// Layer outlines of strip `i` of a join (plain ends without one).
