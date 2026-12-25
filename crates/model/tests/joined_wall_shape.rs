@@ -98,6 +98,7 @@ fn another_core_layer_changes_the_volume_of_a_joined_wall() {
     let was = stored(&m, w);
     let wall_type = m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
     m.set_wall_layer_flags(wall_type, 1, true, None).unwrap();
+    m.set_wall_layer_flags(wall_type, 0, false, None).unwrap();
     assert!((stored(&m, w)[0] - was[0]).abs() > 1e-4, "the brick is no core now");
     same(&m, "plaster core");
 }
