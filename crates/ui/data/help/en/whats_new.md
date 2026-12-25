@@ -1,5 +1,17 @@
 # What's new
 
+## 2.1.2
+- Spikes: Straight walls under a pitched roof no longer shoot up in thin spikes at their ends and around windows; no edit is needed.
+- Walls end at the roof: Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.
+- Existing projects: Opening a file changes no wall top. Move the wall or change its roof to get the new top; one undo takes it back.
+- Thick walls: A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
+- Inner walls: The free end of a straight inner wall that runs out from under a pitched roof now follows the roof.
+- Walls at the roof edge: A straight wall touching the edge from outside is trimmed when it or the roof is drawn or edited, if its house stands under that roof. Fire walls and parapets stay.
+- Moved walls: Moving a wall under a finished roof trims the walls that follow it again.
+- Model check: It names a straight wall that rises above the roof it is attached to.
+- Many walls: Calls of the assistant and of connected AI programs are faster on a level with many walls.
+- Small parts: Without a graphics card, very small repeated parts (under 2 px on screen) now show only four of their edges while you work; exported pictures, video and reports show all.
+
 ## 2.1.1
 - Check sizes from 2.0.7 to 2.1.0: Members, foundations and reinforcement sized with these versions could come out too small. The update changes nothing in your project: delete the old foundations and reinforcement, run the three sizings again and have an engineer check the result.
 - Typed numbers: In languages that write 1.234,5, a typed 1.200 mm could be stored as 1.2 mm; it is now 1200. Values saved earlier stay as they are, so check sizes typed this way.

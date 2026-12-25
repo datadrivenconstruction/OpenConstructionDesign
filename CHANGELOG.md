@@ -3,15 +3,23 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.2 (unreleased)
+## 2.1.2 (2026-12-25)
+
+**Walls now end at the roof.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof. The model check names a straight wall that rises above the roof it is attached to.
 
 - Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
-- Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner. In an existing project a wall takes the new top when it or its roof is edited.
+- Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
 - The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. A wall near the edge of the roof keeps its height past it.
 - A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
-- The model check names a wall that rises above the roof it is attached to.
+- The model check names a straight wall that rises above the roof it is attached to.
+- Calls of the assistant and of connected AI programs are faster on a level with many walls.
+- On a computer without a graphics card, very small repeated parts (under 2 px on screen) now show only four of their edges while you work; exported pictures, video and reports show all edges.
+
+### Known limits
+
+- In rare cases the exact cut of a wall under a roof fails, and a part of the wall can still show above the roof.
 
 ## 2.1.1 (2026-12-24)
 

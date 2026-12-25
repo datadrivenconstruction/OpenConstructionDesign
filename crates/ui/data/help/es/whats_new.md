@@ -1,5 +1,17 @@
 # Novedades
 
+## 2.1.2
+- Puntas: Los muros rectos bajo una cubierta inclinada ya no la atraviesan con puntas finas en sus extremos y alrededor de las ventanas; sin editar nada.
+- Los muros terminan en la cubierta: Los muros rectos que se unen en una esquina bajo una cubierta inclinada la siguen hasta el borde exterior de la esquina.
+- Proyectos existentes: Abrir un archivo no cambia la coronación de ningún muro. Mueva el muro o cambie su cubierta para obtener la nueva; un solo deshacer la revierte.
+- Muros gruesos: Un muro recto más grueso que la cubierta inclinada que tiene encima ya no sobresale de ella por su cara baja.
+- Muros interiores: El extremo libre de un muro interior recto que sale de debajo de una cubierta inclinada sigue ahora la cubierta.
+- Muros en el borde de la cubierta: Un muro recto que toca el borde desde fuera se recorta al dibujar o editar el muro o la cubierta, si su casa está bajo esa cubierta. Los muros cortafuegos y los petos se mantienen.
+- Muros movidos: Al mover un muro bajo una cubierta terminada, los muros que lo siguen se vuelven a recortar.
+- Comprobación del modelo: Nombra un muro recto que sobrepasa la cubierta a la que está unido.
+- Muchos muros: Las llamadas del asistente y de los programas de IA conectados son más rápidas en una planta con muchos muros.
+- Piezas pequeñas: Sin tarjeta gráfica, las piezas repetidas muy pequeñas (menos de 2 px en pantalla) muestran ahora solo cuatro aristas mientras trabaja; las imágenes exportadas, el vídeo y los informes las muestran todas.
+
 ## 2.1.1
 - Revise lo dimensionado con 2.0.7 a 2.1.0: Los elementos, cimentaciones y armaduras dimensionados con esas versiones podían quedar demasiado pequeños. La actualización no cambia nada en su proyecto: borre las cimentaciones y armaduras antiguas, repita los tres cálculos y haga revisar el resultado por un ingeniero.
 - Números escritos: Un 1.200 mm escrito a mano podía guardarse como 1,2 mm; ahora es 1200. Los valores guardados antes no cambian, así que revise las medidas escritas de este modo.

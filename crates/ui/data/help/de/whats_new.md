@@ -1,5 +1,17 @@
 # Neuigkeiten
 
+## 2.1.2
+- Spitzen: Gerade Wände unter einem geneigten Dach schießen an ihren Enden und um Fenster nicht mehr als dünne Spitzen durch das Dach; eine Bearbeitung ist nicht nötig.
+- Wände enden am Dach: Gerade Wände, die unter einem geneigten Dach an einer Ecke zusammentreffen, folgen ihm bis zur Außenkante der Ecke.
+- Bestehende Projekte: Das Öffnen ändert keine Wandoberkante. Verschieben Sie die Wand oder ändern Sie ihr Dach, um die neue zu erhalten; ein Rückgängig nimmt es zurück.
+- Dicke Wände: Eine gerade Wand, die dicker ist als das geneigte Dach darüber, tritt an ihrer niedrigen Seite nicht mehr aus dem Dach.
+- Innenwände: Das freie Ende einer geraden Innenwand, die unter einem geneigten Dach hervorläuft, folgt jetzt dem Dach.
+- Wände am Dachrand: Eine gerade Wand, die den Rand von außen berührt, wird gekappt, wenn sie oder das Dach gezeichnet oder bearbeitet wird und ihr Haus unter diesem Dach steht. Brandwände und Attiken bleiben.
+- Verschobene Wände: Wird eine Wand unter einem fertigen Dach verschoben, werden die mitgehenden Wände wieder gekappt.
+- Modellprüfung: Sie nennt eine gerade Wand, die über das Dach hinausragt, an das sie angeschlossen ist.
+- Viele Wände: Aufrufe des Assistenten und verbundener KI-Programme sind auf einem Geschoss mit vielen Wänden schneller.
+- Kleine Teile: Ohne Grafikkarte zeigen sehr kleine wiederholte Teile (unter 2 px am Bildschirm) beim Arbeiten nur noch vier Kanten; exportierte Bilder, Videos und Berichte zeigen alle.
+
 ## 2.1.1
 - Bemessungen aus 2.0.7 bis 2.1.0 prüfen: Damit bemessene Bauteile, Fundamente und Bewehrung konnten zu klein ausfallen. Das Update ändert im Projekt nichts: Löschen Sie alte Fundamente und Bewehrung, führen Sie die drei Bemessungen neu aus und lassen Sie das Ergebnis von einem Ingenieur prüfen.
 - Eingetippte Zahlen: Ein eingetipptes 1.200 mm konnte als 1,2 mm gespeichert werden; jetzt sind es 1200. Früher gespeicherte Werte bleiben unverändert, prüfen Sie daher so eingegebene Maße.
