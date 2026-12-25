@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "свободен край на елемент",
  "rebar.an.issue.short": "елементът е твърде къс",
  "rebar.an.issue.close_nodes": "възлите са близо, но не са обединени",
- "rebar.an.issue.unsupported": "няма път до опора",
- "rebar.host.pile": "Пилот",
- "rebar.host.raft": "Фундаментна плоча",
- "rebar.host.strip_footing": "Ивична основа"
+ "rebar.an.issue.unsupported": "няма път до опора"
 }

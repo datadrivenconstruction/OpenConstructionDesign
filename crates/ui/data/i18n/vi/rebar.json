@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "đầu thanh tự do",
  "rebar.an.issue.short": "thanh quá ngắn",
  "rebar.an.issue.close_nodes": "các nút gần nhau nhưng chưa được gộp",
- "rebar.an.issue.unsupported": "không có đường tới gối đỡ",
- "rebar.host.pile": "Cọc",
- "rebar.host.raft": "Móng bè",
- "rebar.host.strip_footing": "Móng băng"
+ "rebar.an.issue.unsupported": "không có đường tới gối đỡ"
 }

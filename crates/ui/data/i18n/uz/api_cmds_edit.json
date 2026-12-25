@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Chizmalarni model bilan solishtirib tekshirish",
  "api.cmd.dimension_view": "Qirqim yoki fasadda balandlik va kenglik o'lchamlari",
  "api.cmd.set_loads": "Elementlarga yuk belgilash yoki olib tashlash",
- "api.cmd.set_display_units": "Koʻrsatish birliklarini oʻrnatish: metrik yoki imperial (fut-dyuym)",
  "api.cmd.add_annotation": "Planga matnli izoh, chiqarma chiziq, soha yoki balandlik belgisini qo'shish",
  "api.cmd.add_dims": "Chiziqli, burchakli yoki radial o'lchamlar, zanjirlar yoki avtomatik o'lchamlar qo'shish",
  "api.cmd.add_railing": "Yo'l bo'ylab yoki zinaga panjara qo'shish",

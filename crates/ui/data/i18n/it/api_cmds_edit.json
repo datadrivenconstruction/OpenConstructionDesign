@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Verificare le tavole rispetto al modello",
  "api.cmd.dimension_view": "Quote di altezza e larghezza su una sezione o un prospetto",
  "api.cmd.set_loads": "Imposta o rimuovi i carichi sugli elementi",
- "api.cmd.set_display_units": "Imposta le unità di visualizzazione: metriche o imperiali (piedi-pollici)",
  "api.cmd.add_annotation": "Aggiungere a una pianta una nota, una linea guida, un'area o una quota di punto",
  "api.cmd.add_dims": "Aggiungere quote lineari, angolari o radiali, catene o quote automatiche",
  "api.cmd.add_railing": "Aggiungere una ringhiera lungo un percorso o su una scala",

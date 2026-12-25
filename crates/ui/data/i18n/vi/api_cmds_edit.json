@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Kiểm tra bản vẽ theo mô hình",
  "api.cmd.dimension_view": "Kích thước chiều cao và chiều rộng trên mặt cắt hoặc mặt đứng",
  "api.cmd.set_loads": "Gán hoặc xóa tải trọng trên cấu kiện",
- "api.cmd.set_display_units": "Đặt đơn vị hiển thị: hệ mét hoặc hệ Anh (foot-inch)",
  "api.cmd.add_annotation": "Thêm ghi chú văn bản, đường dẫn, vùng tô hoặc ký hiệu điểm vào mặt bằng",
  "api.cmd.add_dims": "Thêm kích thước thẳng, góc hoặc bán kính, chuỗi kích thước hoặc kích thước tự động",
  "api.cmd.add_railing": "Thêm lan can dọc một đường dẫn hoặc trên cầu thang",

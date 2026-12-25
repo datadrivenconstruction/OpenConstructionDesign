@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Tarkista piirustukset mallia vasten",
  "api.cmd.dimension_view": "Korkeus- ja leveysmitat leikkaukseen tai julkisivuun",
  "api.cmd.set_loads": "Aseta tai poista rakenneosien kuormat",
- "api.cmd.set_display_units": "Aseta näyttöyksiköt: metrinen tai brittiläinen (jalat-tuumat)",
  "api.cmd.add_annotation": "Lisää pohjaan tekstihuomautus, viiteviiva, alue tai korkomerkintä",
  "api.cmd.add_dims": "Lisää lineaarisia, kulma- tai sädemittoja, mittaketjuja tai automaattisia mittoja",
  "api.cmd.add_railing": "Lisää kaide polkua pitkin tai portaaseen",
