@@ -472,6 +472,14 @@ fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
     let before = ed.model.components(None).unwrap().len();
     let r = run_with(&mut ed, &q, Extras::default());
     let used: u64 = script.requests().iter().map(|s| now_tokens(s) as u64 + STEP_OUT).sum();
+    // probe only, never to be merged
+    for (n, q) in script.requests().iter().enumerate() {
+        let tools: Vec<String> = q.tools.iter().map(|t| format!("{}={}", t.name, json!([t.name, t.description, t.input_schema]).to_string().len())).collect();
+        eprintln!("PROBE {n} total={} tools={}", now_tokens(q), tools.join(","));
+        let parts: Vec<String> = q.messages.iter().flat_map(|m| &m.parts).map(|p| format!("{p:?}")).collect();
+        eprintln!("PROBE {n} parts={:?}", parts.iter().map(String::len).collect::<Vec<_>>());
+        if n == 0 || n == 4 { for t in &parts { eprintln!("PROBE {n} part {t}"); } }
+    }
     println!("furnishing: {} requests, {used} tokens", script.requests().len());
     assert_eq!((r.limit, r.failed.as_deref(), r.held_partial), (None, None, false), "{used} tokens: {}", r.answer);
     assert_eq!(script.remaining(), 0, "the turn ran to its answer");
