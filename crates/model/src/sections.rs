@@ -1348,7 +1348,7 @@ impl Model {
                     (v2(1.0, 0.0), v2(0.0, 1.0))
                 };
                 let a = v2(w.a.0, w.a.1);
-                let top = match &w.top {
+                let top_of = |l: usize| match w.core.of(l, w.top.as_ref()) {
                     Some(t) => Zfn {
                         o: a,
                         z: base,
@@ -1408,10 +1408,11 @@ impl Model {
                     })
                     .collect();
                 for (l, profs) in joined.rings[i].iter().enumerate() {
+                    let top = top_of(l);
                     for pr in profs {
                         let r = pr.tessellate(ddc_geom::arc::CHORD_SAG);
                         // the arc top along the axis length is split into sectors, each with a flat top
-                        let parts = match (&w.arc, &w.top) {
+                        let parts = match (&w.arc, w.core.of(l, w.top.as_ref())) {
                             (Some(ax), Some(t)) => arc_sectors(ax, t, &r, base),
                             _ => vec![(r, top.clone())],
                         };

@@ -178,6 +178,8 @@ pub(crate) struct WallRow {
     pub(crate) arc: Option<ArcAxis>,
     /// Top polyline (u, h above the bottom), None means flat.
     pub(crate) top: Option<Vec<(f64, f64)>>,
+    /// Top of the core layers where it differs from `top`.
+    pub(crate) core: crate::CoreTop,
     /// Bottom polyline (u, dz above the bottom), None means flat.
     pub(crate) base: Option<Vec<(f64, f64)>>,
 }
@@ -418,6 +420,10 @@ pub(crate) fn load_walls_at(
                 mats: layers.iter().map(|l| l.0.clone()).collect(),
                 thick: layers.iter().map(|l| l.1).collect(),
                 arc,
+                core: match top {
+                    Some(_) => crate::layer_core::core_top(db, id, wt)?,
+                    None => Default::default(),
+                },
                 top: top.as_deref().and_then(crate::walls::parse_top_profile),
                 base: if bulge == 0.0 {
                     crate::cuts::base_profile(db, &mut shapes, id)?
