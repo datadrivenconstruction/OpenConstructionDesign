@@ -747,8 +747,11 @@ fn corner_override(
     out
 }
 
-/// Owner of a node filler: the most important layer, ties broken by lower indices.
+/// Owner of a node filler: by layer priority, then the wall with the highest top (the filler
+/// ends with it), then lower indices.
 fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
+    // to a micrometre: rounding of base + height does not choose
+    let top = |s: usize| ((strips[s].base + strips[s].height) * 1e6).round();
     ends.iter()
         .flat_map(|e| {
             strips[e.strip]
@@ -757,7 +760,10 @@ fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
                 .enumerate()
                 .map(move |(h, l)| (l.priority, e.strip, h))
         })
-        .min_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)))
+        .min_by(|x, y| {
+            let by_top = top(y.1).total_cmp(&top(x.1));
+            y.0.cmp(&x.0).then(by_top).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2))
+        })
         .map(|(_, s, h)| (s, h))
         .unwrap_or((ends[0].strip, 0))
 }
