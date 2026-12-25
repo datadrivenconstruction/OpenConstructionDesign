@@ -295,7 +295,7 @@ jobs:
           # the server ends after 10 idle minutes and its counters with it; long test runs are idle
           echo "SCCACHE_IDLE_TIMEOUT=0" >> "$GITHUB_ENV"
       # the files of tools/net_files.txt that tests and validators read; list and tool of the dispatched ref, as an
-      # older branch has none. Without the cache each of them is fetched where it is needed
+      # older branch has none. Tests never fetch: a file that does not come fails the tests that read it
       - name: list of files from the net
         id: net
         if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
