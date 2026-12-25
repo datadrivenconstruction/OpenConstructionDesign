@@ -1416,23 +1416,24 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             let own_edit = own.contains(&c.id) || by_other;
             let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || own_edit || edited.contains(&r.id)).collect();
             let but = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
-            let mut over = near.clone();
-            if now.is_some() {
-                over.retain(|r| !parapet(&c, r, &near, &rl));
-                // a top cut by an older version comes back only with an edit of its wall or roof
-                let touched = c.auto == 0 || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
-                if !touched && over.len() < near.len() {
-                    if let Some((text, core, primary)) = shape(&c, &over, now) {
-                        if c.top_roof == (primary > 0).then_some(primary) && same_top(db, c.id, &text, core.as_deref())? {
-                            continue;
-                        }
+            let trimmed = |over: &[&Ctx]| {
+                let line = now.and_then(|_| in_line(ws, &c, &may, &rl, but)).and_then(|l| shape(&l, over, now));
+                line.or_else(|| if n < asked || c.auto == 1 { shape(&c, over, now) } else { None })
+            };
+            let over: Vec<&Ctx> = near.iter().copied().filter(|r| now.is_none() || !parapet(&c, r, &near, &rl)).collect();
+            got = trimmed(&over);
+            // a top cut by an older version comes back only with an edit of its wall or roof
+            let touched = c.auto == 0 || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
+            if !touched && over.len() < near.len() {
+                let kept = match &got {
+                    Some((text, core, primary)) => {
+                        c.top_roof == (*primary > 0).then_some(*primary) && same_top(db, c.id, text, core.as_deref())?
                     }
-                    over = near.clone();
+                    None => false,
+                };
+                if !kept {
+                    got = trimmed(&near);
                 }
-                got = in_line(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &over, now));
-            }
-            if got.is_none() && (n < asked || c.auto == 1) {
-                got = shape(&c, &over, now);
             }
             if got.is_none() && now.is_some() {
                 got = beside(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &may, now));
