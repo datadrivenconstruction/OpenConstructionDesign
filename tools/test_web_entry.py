@@ -389,8 +389,79 @@ console.log(JSON.stringify(said));
         self.assertEqual(self.runs["offer_de"]["shown"]["buttons"], ["Wiederherstellen", "Verwerfen"])
 
     def test_no_offer_in_view_mode_or_for_a_stale_expired_or_foreign_copy(self):
-        for name in ["offer_none", "offer_view", "offer_stale", "offer_old_layout", "offer_expired"]:
+        for name in ["offer_none", "offer_view", "offer_old_layout", "offer_expired"]:
             self.assertFalse(self.runs[name].get("shown"), name)
+
+    def test_a_copy_older_than_the_stored_draft_is_offered_with_a_word_about_it(self):
+        # two clocks: the copy may hold edits the draft lacks, so it is never dropped unasked
+        self.assertIn("newer draft", self.runs["offer_stale"]["shown"]["body"])
+
+    def test_edits_get_their_copy_soon_and_without_a_second_build(self):
+        r = self.runs["copy_soon"]
+        self.assertTrue(r["early"], "before the save goes out")
+        self.assertGreaterEqual(self.runs["copy_big"]["after"], 1400, "a big model waits for the pause a save waits for")
+        self.assertEqual(self.runs["copy_big"]["built"], 1, "the save makes the copy")
+        self.assertIn("Paket wird erstellt", self.runs["copy_big"]["saving"], "and says so before the page stops")
+        self.assertEqual(r["built"], 1)
+
+    def test_edits_made_while_a_save_is_out_are_kept_and_saved_after_it(self):
+        for name in ["leave_while_saving", "copy_while_saving"]:
+            r = self.runs[name]
+            self.assertEqual(r["bytes"], [120], name)
+            self.assertEqual(r["after"], {"copies": 1, "dirty": True, "marked": 0}, name)
+            self.assertTrue(r["again"], name)
+            self.assertEqual(r["base"], "2026-11-16T10:00:00Z", "the save that went through is not a newer draft")
+        self.assertEqual(self.runs["unmount_dirty"]["copies"], 1)
+        self.assertEqual((self.runs["leave_untold"]["left"], self.runs["leave_clean"]["left"]), (1, 0))
+        self.assertTrue(self.runs["hide_untold"]["dirty"], "and it is saved")
+
+    def test_a_copy_does_not_depend_on_the_database_write_of_a_page_that_goes(self):
+        self.assertEqual((self.runs["leave_database_lost"]["asked"], self.runs["leave_database_lost"]["left"]), (0, 1))
+        self.assertEqual((self.runs["leave_offered"]["offered"], self.runs["leave_offered"]["left"]), (True, 0))
+        self.assertEqual((self.runs["leave_too_big"]["asked"], self.runs["leave_too_big"]["left"]), (1, 0))
+        self.assertEqual((self.runs["leave_too_slow"]["asked"], self.runs["leave_too_slow"]["built"]), (1, 0))
+        busy = self.runs["leave_busy_machine"]
+        self.assertEqual((busy["asked"], busy["left"]), (0, 1), "a small package is slow only on a busy machine")
+
+    def test_a_big_or_slow_model_never_loses_edits_without_a_word(self):
+        self.assertTrue(self.runs["touch_big"]["saved"], "a phone saves it too")
+        for name in ["slow_unmount", "slow_other_project"]:
+            self.assertEqual(self.runs[name]["left"], ["746402cb-14a8-430c-b3b9-9c6908fa75d7"], name)
+        for name in ["slow_revision", "failed_revision"]:
+            self.assertEqual(self.runs[name]["left"], 1, name)
+
+    def test_an_edit_made_during_a_failed_save_is_copied_before_the_next_try(self):
+        r = self.runs["copy_after_failed_save"]
+        self.assertEqual((r["copied"], r["saves"]), (1, 1))
+
+    def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
+        r = self.runs["other_tab_open"]
+        self.assertFalse(r["offered"], "its tab is still open")
+        self.assertEqual(r["during"], 2)
+        self.assertEqual(r["left"], ["a"])
+        self.assertEqual((self.runs["late_release"]["early"], self.runs["late_release"]["later"]), (False, True))
+        self.assertEqual((self.runs["late_newest"]["first"], self.runs["late_newest"]["loaded"]), (True, [30, 77]))
+        r = self.runs["two_copies"]
+        self.assertEqual(r["left"], ["a"], "only the copy that was shown goes")
+        self.assertTrue(r["next"], "the other one is offered next")
+
+    def test_the_question_says_what_the_copy_lacks(self):
+        self.assertIn("Edits made after that time are not in this copy", self.runs["says_later"]["body"])
+        self.assertNotIn("newer draft", self.runs["says_later"]["body"])
+        self.assertTrue(self.runs["says_nothing_more"]["body"].endswith("not saved to the ERP."))
+        self.assertIn("newer draft", self.runs["says_newer_draft"]["body"])
+        self.assertIn("newer draft", self.runs["says_first_draft"]["body"], "it was made before any draft, whatever the clocks say")
+        self.assertIn("Another revision", self.runs["says_published"]["body"])
+        self.assertNotIn("Another revision", self.runs["says_newer_draft"]["body"])
+        self.assertEqual((self.runs["same_as_stored"]["body"], self.runs["same_as_stored"]["left"]), (None, 0))
+        self.assertIsNone(self.runs["says_missing"]["body"])
+        self.assertIn("no copy of the last edits", self.runs["says_missing"]["told"][0])
+
+    def test_edits_that_are_nowhere_are_said_and_the_browser_asks_before_leaving(self):
+        r = self.runs["nowhere"]
+        self.assertEqual(r["asked"], 1)
+        self.assertIn("Keep this page open", r["told"][0])
+        self.assertEqual((r["after"], r["still"]), (0, 0), "saved: no question, no note")
 
     def test_restore_loads_the_copy_and_saves_it_on_the_same_draft_discard_forgets_it(self):
         yes, no = self.runs["answer_restore"], self.runs["answer_discard"]
