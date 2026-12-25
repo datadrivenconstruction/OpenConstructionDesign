@@ -2691,6 +2691,8 @@ mod tests {
             }
         }
         assert!(table.iter().any(|(s, _)| s == "WA"), "{table:?}");
+        // one editor alive at a time: a second one opens a window that takes the keys
+        drop(probe);
         // a command that asks for a file answers "cancelled" instead of opening a dialog
         crate::file_pick::script_picks(vec![]);
         let mut wrong = vec![];
@@ -2702,6 +2704,8 @@ mod tests {
                 frame(&mut by_ribbon, &ctx, 0.0, vec![]);
                 by_ribbon.run(id);
                 frame(&mut by_ribbon, &ctx, 0.1, vec![]);
+                let want = state(&by_ribbon);
+                drop(by_ribbon);
 
                 let mut by_keys = app();
                 by_keys.ed.set_mode(Mode::Select);
@@ -2724,7 +2728,7 @@ mod tests {
                 }
                 let left = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
                 frame(&mut by_keys, &ctx, 0.4, vec![]);
-                let (want, got) = (state(&by_ribbon), state(&by_keys));
+                let got = state(&by_keys);
                 if left || want != got {
                     wrong.push(format!("{seq} {id} latin={latin} text_left={left} {gate}: {got} / ribbon {want}"));
                 }
