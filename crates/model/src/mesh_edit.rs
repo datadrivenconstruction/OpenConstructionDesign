@@ -7,6 +7,8 @@
 //! stores the BLOB). A converted element is tagged with the `ddc.converted_from` property:
 //! re-importing the BIM data updates it instead of inserting the mesh again.
 
+use std::sync::OnceLock;
+
 use ddc_geom::member::{Just, Shape};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_fit::{self, Candidate, Fit, Kind, Options};
@@ -1531,29 +1533,42 @@ pub(crate) fn stored_load(db: &Connection) -> Result<(usize, usize), Error> {
     Ok((used, out))
 }
 
-/// Meshes in a section/elevation along a→u: the section by plane d = 0 (fill) and edges in the band
-/// d ∈ [0, far] (d is to the left of the view line). Coordinates (s, z), like other view elements.
-/// `occ` holds the faces of every body of the view: an edge behind any of them is hidden.
-pub(crate) fn section_prims(
-    meshes: &[(i64, Mesh)],
-    a: V2,
-    u: V2,
-    far: Option<f64>,
-    is_cut: bool,
-    prims: &mut Vec<ViewPrim>,
-    grow: &mut dyn FnMut(V2),
-    occ: &Occluders,
-) {
-    if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ) {
-        for (id, m) in meshes {
-            c.add("mesh", *id, "", m, prims, grow);
-        }
+/// Lines of a body in the model's own coordinates.
+pub(crate) type Lines = Vec<(V3, V3)>;
+
+/// The lines a view may show of a body: none of one with too many triangles, only its cut is drawn.
+fn own_edges(m: &Mesh) -> Lines {
+    if m.triangles.len() > EDGE_TRIS {
+        return vec![];
+    }
+    mesh_ops::edges(m, EDGE_COS, TOL)
+}
+
+/// A body of a view: a stored mesh, a stair, a plant or a component the plane cuts.
+pub(crate) struct Shown<'a> {
+    pub table: &'static str,
+    pub id: i64,
+    pub material: &'a str,
+    pub mesh: &'a Mesh,
+    /// Where its [`own_edges`] are kept for the next view; None: nowhere.
+    pub edges: Option<&'a OnceLock<Lines>>,
+}
+
+impl<'a> Shown<'a> {
+    pub fn of(b: &'a (&'static str, i64, String, Mesh), edges: Option<&'a OnceLock<Lines>>) -> Self {
+        Shown { table: b.0, id: b.1, material: &b.2, mesh: &b.3, edges }
+    }
+
+    pub fn stored(b: &'a (i64, Mesh), edges: Option<&'a OnceLock<Lines>>) -> Self {
+        Shown { table: "mesh", id: b.0, material: "", mesh: &b.1, edges }
     }
 }
 
-/// Other bodies (stairs) cut and seen the same way as stored meshes: (table, id, material, mesh).
-pub(crate) fn section_bodies<'a>(
-    bodies: impl IntoIterator<Item = &'a (&'static str, i64, String, Mesh)>,
+/// Bodies in a section/elevation along a→u: the section by plane d = 0 (fill) and edges in the band
+/// d ∈ [0, far] (d is to the left of the view line). Coordinates (s, z), like other view elements.
+/// `occ` holds the faces of every body of the view: an edge behind any of them is hidden.
+pub(crate) fn section_bodies(
+    bodies: &[Shown],
     a: V2,
     u: V2,
     far: Option<f64>,
@@ -1563,8 +1578,8 @@ pub(crate) fn section_bodies<'a>(
     occ: &Occluders,
 ) {
     if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ) {
-        for (t, id, mat, m) in bodies {
-            c.add(t, *id, mat, m, prims, grow);
+        for b in bodies {
+            c.add(b, prims, grow);
         }
     }
 }
@@ -1604,23 +1619,15 @@ impl<'a> Cutter<'a> {
         })
     }
 
-    /// Cut fill and seen edges of one body; false when it lies wholly outside the view depth.
-    fn add(
-        &mut self,
-        table: &'static str,
-        id: i64,
-        material: &str,
-        m: &Mesh,
-        prims: &mut Vec<ViewPrim>,
-        grow: &mut dyn FnMut(V2),
-    ) -> bool {
+    /// Cut fill and seen edges of one body; nothing of one wholly outside the view depth.
+    fn add(&mut self, b: &Shown, prims: &mut Vec<ViewPrim>, grow: &mut dyn FnMut(V2)) {
+        let Shown { table, id, material, mesh: m, edges } = *b;
         let (a, u, n, far, is_cut) = (self.a, self.u, self.n, self.far, self.is_cut);
         let pl = &self.pl;
         let occ = &mut self.occ;
         let all = self.all;
         let sz = |p: V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
         let dd = |p: V3| (v2(p.x, p.y) - a).dot(n);
-        let tris = m.triangles.len();
         let (lo, hi) = m
             .positions
             .iter()
@@ -1628,7 +1635,7 @@ impl<'a> Cutter<'a> {
                 (x.min(dd(*p)), y.max(dd(*p)))
             });
         if hi < 0.0 || lo > far {
-            return false;
+            return;
         }
         let at = crate::sections::cut_depth(lo, hi).filter(|_| is_cut);
         let cut = at.is_some();
@@ -1637,7 +1644,7 @@ impl<'a> Cutter<'a> {
             let pl = if d > 0.0 {
                 let o = a + n * d;
                 let Some(p) = Plane::vertical(o, o + u) else {
-                    return true;
+                    return;
                 };
                 shifted = p;
                 &shifted
@@ -1680,15 +1687,20 @@ impl<'a> Cutter<'a> {
                 }
             }
         }
-        if tris > EDGE_TRIS {
-            return true;
-        }
         let class = if cut || !is_cut {
             LineClass::Projection
         } else {
             LineClass::Beyond
         };
-        for (p, q) in mesh_ops::edges(m, EDGE_COS, TOL) {
+        let own;
+        let edges = match edges {
+            Some(e) => e.get_or_init(|| own_edges(m)),
+            None => {
+                own = own_edges(m);
+                &own
+            }
+        };
+        for &(p, q) in edges {
             let Some((p, q)) = clip(p, q, &dd, 0.0, far) else {
                 continue;
             };
@@ -1714,7 +1726,6 @@ impl<'a> Cutter<'a> {
                 }
             }
         }
-        true
     }
 }
 

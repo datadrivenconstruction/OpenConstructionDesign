@@ -5,12 +5,16 @@
 //! (s, z) coordinates: s is along the view line from `a`, z is the absolute level, m.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
+use ddc_geom::csg::Body;
+use ddc_geom::layered::par_map;
 use ddc_geom::section::{self, ArcVoid, Frame, Prism, Void, Zfn};
 use ddc_geom::{v2, Tol, V2};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::curtain::PanelKind;
+use crate::mesh_edit::{Lines, Shown};
 use crate::ops::Inv;
 use crate::perf::timed;
 use crate::views::{load_walls, GridAxis, LineClass, PlanView, Side, ViewPrim};
@@ -326,11 +330,25 @@ pub(crate) struct Stock {
     sc: Scene,
     stairs: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
     plants: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
-    comps: [std::sync::OnceLock<Comps>; 3],
+    comps: [OnceLock<Comps>; 3],
     stored: Vec<(i64, ddc_geom::mesh::Mesh)>,
     solids: Vec<(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)>,
     bodies: ViewBodies,
     site: std::collections::HashSet<(&'static str, i64)>,
+    fixed: OnceLock<Fixed>,
+}
+
+/// What every view takes from the bodies whichever way it looks. The lists go as those of [`Stock`].
+struct Fixed {
+    /// Lines of the meshes, worked out by the first view that reaches the mesh.
+    stored: Vec<OnceLock<Lines>>,
+    stairs: Vec<OnceLock<Lines>>,
+    plants: Vec<OnceLock<Lines>>,
+    /// Lines of the cut parts, element after element.
+    parts: Vec<Lines>,
+    structural: Vec<(Body, Lines)>,
+    /// Faces of the structural members, then of the cut parts: they hide what is behind them.
+    faces: Vec<[ddc_geom::V3; 3]>,
 }
 
 /// Components at one detail level and the scene prisms drawn beside them; None: all of them.
@@ -350,7 +368,7 @@ struct Drawn {
 /// Bodies drawn from their own geometry in a view: walls and slabs cut by joints (per layer) and
 /// structural members, roofs, forms.
 struct ViewBodies {
-    parts: Vec<(&'static str, i64, Vec<(i64, ddc_geom::csg::Body)>)>,
+    parts: Vec<(&'static str, i64, Vec<(i64, Body)>)>,
     structural: Vec<(&'static str, i64, ddc_geom::mesh::Mesh)>,
 }
 
@@ -379,8 +397,35 @@ impl Stock {
                 structural: self.bodies.structural.iter().filter(|b| has(b.0, b.1)).cloned().collect(),
             },
             site: self.site.iter().filter(|s| has(s.0, s.1)).copied().collect(),
+            fixed: Default::default(),
         }
     }
+
+    /// Nothing in here looks at the stop of the caller, so what is kept is always whole.
+    fn fixed(&self) -> &Fixed {
+        self.fixed.get_or_init(|| timed("section.bodies.edges", || {
+            let lines = |b: &Body| b.feature_edges(1e-7, 0.966);
+            let parts: Vec<&Body> = self.bodies.parts.iter().flat_map(|p| p.2.iter().map(|b| &b.1)).collect();
+            let structural = par_map(&self.bodies.structural, |s| {
+                let b = Body::from_mesh(&s.2, 0);
+                let l = lines(&b);
+                (b, l)
+            });
+            let cut = par_map(&parts, |b| (lines(b), triangles(&b.to_mesh())));
+            let mut faces: Vec<_> = self.bodies.structural.iter().flat_map(|s| triangles(&s.2)).collect();
+            let mut parts = vec![];
+            for (l, f) in cut {
+                parts.push(l);
+                faces.extend(f);
+            }
+            let later = |n: usize| vec![OnceLock::new(); n];
+            Fixed { stored: later(self.stored.len()), stairs: later(self.stairs.len()), plants: later(self.plants.len()), parts, structural, faces }
+        }))
+    }
+}
+
+fn triangles(m: &ddc_geom::mesh::Mesh) -> Vec<[ddc_geom::V3; 3]> {
+    m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])).collect()
 }
 
 impl Model {
@@ -396,6 +441,7 @@ impl Model {
                 solids: crate::solids::view_meshes(&self.db)?,
                 bodies: self.view_bodies()?,
                 site: self.site_elements()?,
+                fixed: Default::default(),
             })
         }))
     }
@@ -569,7 +615,7 @@ impl Model {
     }
 
     /// Each layer keeps its own material in the cut: by element table, element and layer place.
-    fn layer_materials(&self, parts: &[(&'static str, i64, Vec<(i64, ddc_geom::csg::Body)>)]) -> Result<HashMap<(&'static str, i64, i64), String>, Error> {
+    fn layer_materials(&self, parts: &[(&'static str, i64, Vec<(i64, Body)>)]) -> Result<HashMap<(&'static str, i64, i64), String>, Error> {
         let mut out = HashMap::new();
         for (table, sql) in [
             ("wall", "SELECT w.id, l.pos, l.material FROM wall w JOIN wall_type_layer l ON l.wtype=w.wtype"),
@@ -602,10 +648,11 @@ impl Model {
         is_cut: bool,
         grow: &mut dyn FnMut(V2),
         pre: &ViewBodies,
+        fixed: &Fixed,
         occ: &ddc_geom::section::Occluders,
     ) -> Result<(), Error> {
         let ViewBodies { parts: cut_parts, structural } = pre;
-        let mut bodies: Vec<(&'static str, i64, String, ddc_geom::csg::Body)> = vec![];
+        let mut bodies: Vec<(&'static str, i64, String, &Body, &Lines)> = vec![];
         // the material of an uncut body stays with the cut parts that take its place
         let mut uncut: HashMap<(&str, i64), Option<String>> = cut_parts.iter().map(|p| ((p.0, p.1), None)).collect();
         prims.retain(|p| match p {
@@ -620,29 +667,25 @@ impl Model {
             _ => true,
         });
         let layers = self.layer_materials(cut_parts)?;
+        let mut lines = fixed.parts.iter();
         for (table, id, parts) in cut_parts {
             let fallback = uncut.get_mut(&(*table, *id)).and_then(Option::take);
-            for (pos, b) in parts {
+            for ((pos, b), l) in parts.iter().zip(&mut lines) {
                 let mat = layers.get(&(*table, *id, *pos)).or(fallback.as_ref());
-                bodies.push((*table, *id, mat.map_or_else(|| "concrete".to_string(), String::clone), b.clone()));
+                bodies.push((*table, *id, mat.map_or_else(|| "concrete".to_string(), String::clone), b, l));
             }
         }
-        for (table, id, mesh) in structural {
+        for ((table, id, _), (b, l)) in structural.iter().zip(&fixed.structural) {
             let mat = if *table == "mass" { "mass" } else { "concrete" };
-            bodies.push((
-                *table,
-                *id,
-                mat.into(),
-                ddc_geom::csg::Body::from_mesh(mesh, 0),
-            ));
+            bodies.push((*table, *id, mat.into(), b, l));
         }
         let n = v2(-u.y, u.x);
         let c = n.dot(a);
         let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
         // the hidden lines of thousands of members are the long part of a view of a frame
-        let seen: Vec<Vec<(V2, V2)>> = ddc_geom::layered::par_map(&bodies, |(_, _, _, b)| {
+        let seen: Vec<Vec<(V2, V2)>> = par_map(&bodies, |(_, _, _, _, lines)| {
             let mut out = vec![];
-            for (p, q) in b.feature_edges(1e-7, 0.966) {
+            for &(p, q) in lines.iter() {
                 // an edge that runs through the plane or past the depth shows the part between
                 let w = |p: ddc_geom::V3| n.dot(v2(p.x, p.y)) - c;
                 let near = if is_cut { -1e-9 } else { f64::NEG_INFINITY };
@@ -651,7 +694,7 @@ impl Model {
             }
             out
         });
-        for ((table, id, mat, b), seen) in bodies.into_iter().zip(seen) {
+        for ((table, id, mat, b, _), seen) in bodies.into_iter().zip(seen) {
             let Some((lo, hi)) = b.bbox() else { continue };
             let ws = [lo.x, hi.x].map(|x| [lo.y, hi.y].map(|y| n.dot(v2(x, y)) - c));
             let (w0, w1) = ws
@@ -664,7 +707,7 @@ impl Model {
             let at = cut_depth(w0, w1);
             let crossed = at.is_some();
             if let (true, Some(d)) = (is_cut, at) {
-                for r in ddc_geom::mass::vertical_rings(&b, a + n * d, u) {
+                for r in ddc_geom::mass::vertical_rings(b, a + n * d, u) {
                     r.iter().for_each(|p| grow(*p));
                     prims.push(ViewPrim::SectionCut {
                         table,
@@ -808,7 +851,8 @@ impl Model {
             }
             None => &all,
         };
-        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, site } = stock;
+        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, site, fixed: _ } = stock;
+        let fixed = stock.fixed();
         let Comps { bodies: comps, rest } = self.view_comps(stock, lod);
         let (prisms, arcs, meta) = rest.as_ref().map_or((&sc.prisms, &sc.arcs, &sc.meta), |d| (&d.prisms, &d.arcs, &d.meta));
         let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
@@ -822,7 +866,7 @@ impl Model {
             let (lo, hi) = d.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
             is_cut && lo < 0.0 && hi > 0.0
         };
-        let (garden, plants): (Vec<_>, Vec<_>) = plants.iter().partition(|p| built && site.contains(&(p.0, p.1)) && !passed(&p.3));
+        let (garden, plants): (Vec<_>, Vec<_>) = plants.iter().zip(&fixed.plants).partition(|(p, _)| built && site.contains(&(p.0, p.1)) && !passed(&p.3));
         let (cut_comps, seen_comps) = comps.split(a, u, if spec.far_clip { spec.depth } else { f64::INFINITY });
         // faces of every body hide the edges of the others (the prisms bring their own)
         let mut tris: Vec<[ddc_geom::V3; 3]> = vec![];
@@ -830,12 +874,11 @@ impl Model {
             tris.extend(m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])))
         };
         stored.iter().for_each(|(_, m)| add(m));
-        stairs.iter().chain(plants.iter().copied()).chain(&cut_comps).for_each(|b| add(&b.3));
+        stairs.iter().chain(plants.iter().map(|p| p.0)).chain(&cut_comps).for_each(|b| add(&b.3));
         let used: usize = stored.iter().map(|s| s.1.triangles.len()).sum();
         let hides = hiding_solids(solids, cap.saturating_sub(used));
         solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
-        vb.structural.iter().for_each(|b| add(&b.2));
-        vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
+        tris.extend_from_slice(&fixed.faces);
         let left = cap.saturating_sub(tris.len());
         comps.faces(&seen_comps, left, &mut tris);
         let fr = Frame {
@@ -903,15 +946,15 @@ impl Model {
             comps.panes(&seen_comps, occ, &mut prims);
         }
         timed("section.hidden.meshes", || {
-            crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-            crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-            crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-            crate::mesh_edit::section_bodies(&cut_comps, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+            let mut shown: Vec<Shown> = stored.iter().zip(&fixed.stored).map(|(b, e)| Shown::stored(b, Some(e))).collect();
+            shown.extend(stairs.iter().zip(&fixed.stairs).chain(plants).map(|(b, e)| Shown::of(b, Some(e))));
+            shown.extend(cut_comps.iter().map(|b| Shown::of(b, None)));
+            crate::mesh_edit::section_bodies(&shown, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         });
         timed("section.hidden.components", || {
             comps.draw(&seen_comps, occ, if is_cut { LineClass::Beyond } else { LineClass::Projection }, &mut prims, &mut grow);
         });
-        for (tb, el, _, m) in &garden {
+        for ((tb, el, _, m), _) in &garden {
             for (p, q) in plant_outline(m, &fr) {
                 for (a, b) in occ.visible(p, q, 1e6, 1e6) {
                     grow(a);
@@ -943,7 +986,7 @@ impl Model {
                 b: (l.b.x, l.b.y),
             });
         }
-        timed("section.hidden.members", || self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, occ))?;
+        timed("section.hidden.members", || self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, fixed, occ))?;
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
         let mep = if only.is_some() {

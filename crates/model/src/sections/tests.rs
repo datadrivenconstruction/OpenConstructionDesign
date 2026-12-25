@@ -968,3 +968,40 @@ fn every_cut_wall_keeps_its_own_layers_in_a_section() {
     let mid = |p: &&ViewPrim| matches!(p, ViewPrim::SectionCut { table: "wall", element, rings, .. } if *element != walls[8] && rings.iter().any(|q| q.1 < 0.9) && rings.iter().any(|q| q.1 > 2.1));
     assert_eq!(v.prims.iter().filter(mid).count(), 0);
 }
+
+/// The cut walls with a mesh, a solid and a form in every bay: what a view draws in each way.
+fn crowded() -> Model {
+    use ddc_geom::gsolid::{Form as Shape, Frame, Section};
+    let (mut m, _) = cut_layered_walls(9);
+    let l: i64 = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+    let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
+    for k in 0..12 {
+        let y = f64::from(k) * 0.7;
+        let mesh = ddc_geom::mass::extrude(&rect(4.8, y + 0.1, 5.6, y + 0.4), 0.2, 1.1).to_mesh();
+        m.add_mesh(Some(l), "Block", &format!("m{k}"), &mesh).unwrap();
+        let form = Shape::Extrusion { profile: Section::polygon(rect(4.5, y + 0.2, 5.2, y + 0.5)), start: 1.0, end: 1.7 };
+        m.add_solid(&crate::SolidSpec { level: l, name: format!("s{k}"), void: false, material: "concrete".into(), frame: Frame::default(), form, ifc: None }).unwrap();
+        let form = crate::Form::Cuboid { lo: (3.0, y + 0.1, 0.5), hi: (3.5 + y / 4.0, y + 0.5, 1.4) };
+        m.add_mass(&crate::MassSpec { level: l, name: format!("f{k}"), void: false, inplace: true, form }).unwrap();
+    }
+    m
+}
+
+fn across(x: f64) -> SectionSpec {
+    SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (x, -1.0), b: (x, 9.0), depth: 6.0, far_clip: true, steps: vec![] }
+}
+
+#[test]
+fn a_view_does_not_depend_on_the_views_drawn_before_it() {
+    let m = crowded();
+    let drawn = |m: &Model, s: &SectionSpec| format!("{:?}", m.section_view(s, &[]).unwrap().prims);
+    let specs = [across(5.0), elevation_south(), SectionSpec { a: (11.0, 2.1), b: (-1.0, 2.1), ..across(0.0) }];
+    for table in ["wall", "mesh", "solid", "mass"] {
+        let lines = |s: &SectionSpec| m.section_view(s, &[]).unwrap().count(|p| matches!(p, ViewPrim::Edge { table: t, .. } if *t == table));
+        assert!(specs.iter().map(lines).sum::<usize>() > 0, "no line of a {table}");
+    }
+    let after: Vec<String> = specs.iter().map(|s| drawn(&m, s)).collect();
+    for (s, a) in specs.iter().zip(after) {
+        assert!(drawn(&crowded(), s) == a, "{:?} {:?} alone is another drawing", s.kind, s.a);
+    }
+}

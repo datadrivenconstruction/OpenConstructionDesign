@@ -898,6 +898,7 @@ fn section_prims_db(
     grow: &mut dyn FnMut(V2),
 ) -> Result<(), Error> {
     let meshes = stored_meshes(db)?;
-    section_prims(&meshes, a, u, far, is_cut, prims, grow, &Default::default());
+    let shown: Vec<Shown> = meshes.iter().map(|m| Shown::stored(m, None)).collect();
+    section_bodies(&shown, a, u, far, is_cut, prims, grow, &Default::default());
     Ok(())
 }
