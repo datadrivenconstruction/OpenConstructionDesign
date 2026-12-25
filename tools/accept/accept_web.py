@@ -57,6 +57,7 @@ def is_that_export(name, b):
         j = glb_json(b)
         view = bool(j.get("cameras")) and any(x.get("name") == "View" for x in j["nodes"])
         assert view == (name != "glTF"), f"camera of the view: {view}"
+        assert view or "cameras" not in j, "a camera in the plain export"
         need = j.get("extensionsRequired", [])
         assert not need, f"requires {need}"  # one wall: nothing to instance
         return "with the view camera" if view else "no camera"
@@ -252,19 +253,22 @@ with sync_playwright() as p:
     shot("13_second_wall")
     rec("typed WA arms the straight wall tool", idle == 1 and two == 2 and all(abs(x - 5) < .05 for x in lengths),
         f"walls before typing {idle}, after {two}, lengths {lengths}")
-    a = len(downloads)
-    click(246, 20); click(290, 190); click(600, 190 + 28 * EXPORTS["Render scene instanced"][0]); time.sleep(3)
-    key("Escape", .4); key("Escape", .4)
-    said = "no file"
-    if len(downloads) == a + 1:
-        f = WORK / "instanced_two.glb"
-        downloads[a].save_as(str(f))
-        try:
-            opens(f)
-            said = glb_json(f.read_bytes()).get("extensionsRequired", [])
-        except Exception as e:
-            said = "WRONG FILE " + repr(e)[:150]
-    rec("instanced render scene of two walls requires GPU instancing", said == ["EXT_mesh_gpu_instancing"], said)
+    said = "not checked: no second wall"
+    if two == 2:
+        a = len(downloads)
+        click(246, 20); click(290, 190); click(600, 190 + 28 * EXPORTS["Render scene instanced"][0]); time.sleep(3)
+        key("Escape", .4); key("Escape", .4)
+        said = "no file"
+        if len(downloads) == a + 1:
+            f = WORK / "instanced_two.glb"
+            downloads[a].save_as(str(f))
+            try:
+                opens(f)
+                said = glb_json(f.read_bytes()).get("extensionsRequired", [])
+            except Exception as e:
+                said = "WRONG FILE " + repr(e)[:150]
+    rec("instanced render scene of two walls requires GPU instancing", said == ["EXT_mesh_gpu_instancing"],
+        f"{said}; wall lengths {lengths}")
     # what the browser cannot make must be grey or say why: looked at in the pictures
     click(246, 20); click(290, 190); g.mouse.move(600, 190 + 28 * 9); time.sleep(1.5); shot("11_pdf_row")
     key("Escape", .4); key("Escape", .4)
