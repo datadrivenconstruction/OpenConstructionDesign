@@ -15,7 +15,7 @@ import release_ready as rr
 import test_ci_skip as fx
 
 SHA, OTHER, TAG = "a" * 40, "b" * 40, "v9.9.9"
-FILES = ("x-windows-x64.zip", "x-setup.exe", "x-linux-x64.tar.gz")
+FILES = tuple("x" + end for end in rr.REQUIRED_FILES)
 
 
 def draft(folder, sha=SHA, **built):
@@ -113,8 +113,24 @@ class Publish(unittest.TestCase):
             json.dump(made, f)
         write_scan(self.folder, made["files"])
         self.refused("no file ending in -linux-x64")
+        self.assertEqual(self.world.changes, [])
         os.remove(os.path.join(self.folder, rr.SCAN))
         self.refused("not complete")
+
+    def test_every_missing_package_is_named(self):
+        ends = ("-linux-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz")
+        for end in ends:
+            os.remove(os.path.join(self.folder, "x" + end))
+        made = rr.manifest(TAG, {"sha": SHA, "cargo_lock": "l", "toolchain": "t", "workflow": "w"}, self.folder)
+        with open(os.path.join(self.folder, rr.MANIFEST), "w") as f:
+            json.dump(made, f)
+        write_scan(self.folder, made["files"])
+        self.refused("\n".join(f"no file ending in {end}" for end in ends))
+
+    def test_the_packages_are_those_the_workflow_makes(self):
+        flow = workflow("release.yml").replace("${{ matrix.arch }}", "arm64")
+        for end in rr.REQUIRED_FILES:
+            self.assertIn(end.replace("-x64-beta", "-arm64-beta"), flow)
 
     def test_a_scan_that_is_not_clean(self):
         with open(os.path.join(self.folder, rr.MANIFEST)) as f:

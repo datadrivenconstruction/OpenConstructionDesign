@@ -22,7 +22,8 @@ import tempfile
 import ci_skip
 
 MANIFEST, SCAN = "BUILD.json", "AV-SCAN.txt"
-REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz")
+REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz", "-linux-arm64-beta.tar.gz",
+                  "-macos-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz", "-macos-x64-beta.dmg")
 MARK = re.compile(r"<!-- prebuilt ([0-9a-f]{40}) -->")
 
 
@@ -55,6 +56,11 @@ def manifest(tag, built_from, folder):
     return {"tag": tag, **built_from, "files": files}
 
 
+def missing(files):
+    """The packages of a release that `files` lacks: a job can end green or be switched off without its file."""
+    return [end for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+
+
 def problems(folder, tag, expected):
     """Why the downloaded draft in `folder` must not be published; empty when it may."""
     try:
@@ -67,7 +73,7 @@ def problems(folder, tag, expected):
         return [f"the draft is not complete: {type(e).__name__}: {e}"]
     out = [f"{k}: the draft was built from {made.get(k)!r}, now it is {v!r}"
            for k, v in {"tag": tag, **expected}.items() if made.get(k) != v]
-    out += [f"no file ending in {end}" for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+    out += [f"no file ending in {end}" for end in missing(files)]
     here = set(os.listdir(folder)) - {MANIFEST, SCAN}
     out += [f"{n}: missing" for n in sorted(set(files) - here)]
     out += [f"{n}: not in {MANIFEST}" for n in sorted(here - set(files))]
@@ -143,6 +149,8 @@ def main(argv):
             data = manifest(tag, inputs(sha), folder)
             with open(os.path.join(folder, MANIFEST), "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1)
+            for end in missing(data["files"]):
+                print(f"::warning::no file ending in {end}: the tag will not publish this draft")
         elif cmd == "publish":
             print("action=" + publish(*args))
         else:
