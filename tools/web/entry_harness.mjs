@@ -136,7 +136,7 @@ function plain(m) {
 
 async function run(mount, name, width, script, times = {}) {
   page(width);
-  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS", "__DDC_PARTING_MAX"]) globalThis[k] = times[k];
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS", "__DDC_PARTING_MAX", "__DDC_LEAVE_MAX", "__DDC_QUICK_BYTES", "__DDC_BIG_BYTES"]) globalThis[k] = times[k];
   globalThis.Worker = times.noWorker ? undefined : FakeWorker;
   globalThis.__ddc = { calls: [] };
   globalThis.__rows = new Map();
@@ -842,14 +842,15 @@ for (const [name, wait] of [["leave_while_saving", 0], ["copy_while_saving", 900
     const after = { copies: copies().length, dirty: last("dirty")?.dirty, marked: globalThis.__ddc.calls.filter((c) => c[0] === "mark_saved").length };
     for (let t = 0; t < 100 && last("save") === first; t++) await sleep(50);
     const again = last("save") !== first;
+    const base = copies()[0]?.base;
     h.unmount();
-    return { bytes, after, again };
+    return { bytes, after, again, base };
   }));
 }
 
 // the page goes before the editor has told of the edit; a page without edits leaves no copy
-for (const [name, rev] of [["leave_untold", 7], ["leave_clean", null]]) {
-  out.push(await run(mount, name, 1400, async ({ h, ed, posted }) => {
+for (const [name, rev] of [["leave_untold", 7], ["hide_untold", 7], ["leave_clean", null]]) {
+  out.push(await run(mount, name, 1400, async ({ h, ed, posted, last }) => {
     h.post(open("edit", true, true));
     await answerFiles(h, posted, 0);
     await sleep(30);
@@ -857,10 +858,29 @@ for (const [name, rev] of [["leave_untold", 7], ["leave_clean", null]]) {
     for (const f of [...listeners]) f({ type: "pagehide" });
     await sleep(30);
     const left = copies().length;
+    const dirty = last("dirty")?.dirty ?? false;
     h.unmount();
-    return { left };
+    return { left, dirty };
   }));
 }
+
+// a big model is not built again in the short pauses of drawing
+out.push(await run(mount, "copy_big", 1400, async ({ h, ed, posted, el, last }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  // what the page shows while the first package of a slow model is built
+  let saving = null;
+  const plainBuild = ed.save_package;
+  ed.save_package = (...a) => { saving ??= cardOf(el)?.label ?? ""; return plainBuild.apply(ed, a); };
+  ed.rev = 2; ed.change(2);
+  const at = Date.now();
+  while (!globalThis.__ddc.calls.some((c) => c[0] === "save_package") && Date.now() - at < 9000) await sleep(20);
+  const after = Date.now() - at;
+  for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+  const built = globalThis.__ddc.calls.filter((c) => c[0] === "save_package").length;
+  h.unmount();
+  return { after, built, saving };
+}, { __DDC_QUICK_BYTES: 1, __DDC_BUSY_MS: 0, __DDC_BIG_BYTES: 1 }));
 
 // the copy does not wait for the save
 out.push(await run(mount, "copy_soon", 1400, async ({ h, ed, posted, last }) => {
@@ -940,6 +960,23 @@ out.push(await withLocks([], () => run(mount, "two_copies", 1400, async ({ h, po
     h.unmount();
     return { early, later };
   })));
+  // an older copy is offered meanwhile: the newest one takes its place
+  held.push("a");
+  out.push(await withLocks(held, () => run(mount, "late_newest", 1400, async ({ h, posted, el }) => {
+    globalThis.__rows.set(`${PROJECT}#a`, seed({ project: `${PROJECT}#a` }));
+    globalThis.__rows.set(`${PROJECT}#b`, seed({ project: `${PROJECT}#b`, at: Date.now() - 9e6, bytes: new Uint8Array(55) }));
+    h.post(open("edit", true, true, "en"));
+    await answerFiles(h, posted, 0);
+    await sleep(40);
+    const first = dialog(el);
+    held.length = 0;
+    for (let t = 0; t < 100 && dialog(el) === first; t++) await sleep(50);
+    pressIn(dialog(el), "restore");
+    await sleep(5);
+    const loaded = globalThis.__ddc.calls.filter((c) => c[0] === "load_package").map((c) => c[1]);
+    h.unmount();
+    return { first: !!first, loaded };
+  })));
 }
 // what the question says about the copy: edits it misses, a newer draft, nothing when it is the stored draft
 const shelf = (o) => { globalThis.localStorage = { ...o, get length() { return Object.keys(o).length; }, key: (i) => Object.keys(o)[i], getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = v; }, removeItem: (k) => { delete o[k]; } }; return o; };
@@ -948,6 +985,8 @@ for (const [name, rec, mark] of [
   ["says_later", { at: Date.now() - 60000 }, Date.now() - 50000],
   ["says_nothing_more", { at: Date.now() - 60000, base: "2026-11-15T10:42:00Z" }, 0],
   ["says_newer_draft", { at: Date.now() - 60000, base: "2026-11-14T10:42:00Z" }, 0],
+  ["says_first_draft", { at: Date.now() + 9e8, base: null }, 0],
+  ["says_published", { at: Date.now() - 60000, base: "2026-11-15T10:42:00Z", parent: "00000000-4a5b-4c6d-8e7f-0a1b2c3d4e5f" }, 0],
   ["same_as_stored", { bytes: new Uint8Array(30) }, 0],
   ["says_missing", null, Date.now() - 50000],
 ]) {
@@ -990,7 +1029,7 @@ out.push(await run(mount, "nowhere", 1400, async ({ h, ed, posted, el, last }) =
 
 // the browser drops the database write of a page that goes: the copy in local storage is offered,
 // and it goes with Discard; a package too big for it makes the browser ask first
-for (const [name, max] of [["leave_database_lost", undefined], ["leave_too_big", 10]]) {
+for (const [name, max] of [["leave_database_lost", undefined], ["leave_too_big", 10], ["leave_too_slow", 11]]) {
   const had = globalThis.localStorage;
   const kept = shelf({});
   out.push(await run(mount, name, 1400, async ({ h, ed, posted }) => {
@@ -998,12 +1037,19 @@ for (const [name, max] of [["leave_database_lost", undefined], ["leave_too_big",
     h.post(open("edit", true, true));
     await answerFiles(h, posted, 0);
     await sleep(30);
+    if (name === "leave_too_slow") { // one copy was built, and it took longer than a page that goes may wait
+      ed.rev = 6; ed.change(6);
+      await sleep(500);
+      globalThis.__DDC_LEAVE_MAX = -1;
+      globalThis.__ddc.calls.length = 0;
+    }
     ed.rev = 7; ed.change(7);
     let asked = 0;
     for (const type of ["beforeunload", "pagehide"]) for (const f of [...listeners]) f({ type, preventDefault: () => asked++ });
     const left = Object.keys(kept).filter((k) => k.startsWith("ddc-editor-leaving:")).length;
+    const built = globalThis.__ddc.calls.filter((c) => c[0] === "save_package").length;
     h.unmount();
-    return { asked, left };
+    return { asked, left, built };
   }, { __DDC_PARTING_MAX: max }));
   if (!max) out.push(await run(mount, "leave_offered", 1400, async ({ h, posted, el }) => {
     h.post(open("edit", true, true, "en"));

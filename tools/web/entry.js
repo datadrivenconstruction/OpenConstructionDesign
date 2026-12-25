@@ -35,6 +35,8 @@ const SNAP_VERSION = 1;
 const SNAP_MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 const COPY_MS = 300; // idle time after an edit before its local copy
 const QUICK_MS = 50; // a package that takes longer to build waits for the pause a save waits for
+const leaveMax = () => globalThis.__DDC_LEAVE_MAX ?? 1000; // a package slower than this to build does not hold up a page that goes
+const quickBytes = () => globalThis.__DDC_QUICK_BYTES ?? 1024 * 1024; // a loaded model above this counts as slow until one build has shown
 const COPY_SHARE = 10; // building copies takes at most this fraction (1/n) of the time
 const noteAfterMs = () => globalThis.__DDC_NOTE_MS ?? 5000; // neither the ERP nor this browser has the edits for this long: say so
 const LOOK_AGAIN_MS = 3000;
@@ -46,22 +48,22 @@ const snapMax = () => globalThis.__DDC_SNAP_MAX ?? 32 * 1024 * 1024; // the ERP 
 
 const RESTORE_TEXT = {
   ar: { title: "استعادة العمل غير المحفوظ؟", body: "يحتفظ هذا المتصفح بتعديلات من {time} لم تُحفظ في نظام ERP.", restore: "استعادة", discard: "تجاهل", failed: "تعذّرت استعادة النسخة المحفوظة.",
-    newer: "يحتوي نظام ERP على مسودة أحدث؛ الاستعادة تستبدلها.", later: "التعديلات التي أُجريت بعد ذلك الوقت ليست في هذه النسخة.",
+    newer: "يحتوي نظام ERP على مسودة أحدث؛ الاستعادة تستبدلها.", published: "نُشرت مراجعة أخرى من المشروع بعد إنشاء هذه النسخة؛ الاستعادة تعيد الحالة الأقدم مع هذه التعديلات.", later: "التعديلات التي أُجريت بعد ذلك الوقت ليست في هذه النسخة.",
     missing: "لا توجد في هذا المتصفح نسخة من التعديلات الأخيرة ({time}). تحقّق من وجودها في النموذج.", nocopy: "لم تُحفظ أحدث التعديلات في نظام ERP، ولا يستطيع هذا المتصفح الاحتفاظ بنسخة منها. أبقِ هذه الصفحة مفتوحة حتى يكتمل الحفظ." },
   de: { title: "Nicht gespeicherte Arbeit wiederherstellen?", body: "Dieser Browser enthält Änderungen vom {time}, die nicht im ERP gespeichert wurden.", restore: "Wiederherstellen", discard: "Verwerfen", failed: "Die gesicherte Kopie konnte nicht wiederhergestellt werden.",
-    newer: "Im ERP liegt ein neuerer Entwurf; Wiederherstellen ersetzt ihn.", later: "Änderungen nach diesem Zeitpunkt sind nicht in dieser Kopie.",
+    newer: "Im ERP liegt ein neuerer Entwurf; Wiederherstellen ersetzt ihn.", published: "Seit dieser Kopie wurde eine andere Revision des Projekts veröffentlicht; Wiederherstellen bringt den älteren Stand mit diesen Änderungen zurück.", later: "Änderungen nach diesem Zeitpunkt sind nicht in dieser Kopie.",
     missing: "Dieser Browser hat keine Kopie der letzten Änderungen ({time}). Prüfen Sie, ob sie im Modell enthalten sind.", nocopy: "Die letzten Änderungen sind nicht im ERP gespeichert, und dieser Browser kann keine Kopie behalten. Lassen Sie diese Seite offen, bis gespeichert ist." },
   en: { title: "Restore unsaved work?", body: "This browser holds edits from {time} that were not saved to the ERP.", restore: "Restore", discard: "Discard", failed: "The saved copy could not be restored.",
-    newer: "The ERP holds a newer draft; Restore replaces it.", later: "Edits made after that time are not in this copy.",
+    newer: "The ERP holds a newer draft; Restore replaces it.", published: "Another revision of the project was published since this copy; Restore brings back the older state with these edits.", later: "Edits made after that time are not in this copy.",
     missing: "This browser has no copy of the last edits ({time}). Check whether they are in the model.", nocopy: "The latest edits are not saved to the ERP, and this browser cannot keep a copy of them. Keep this page open until they are saved." },
   es: { title: "¿Restaurar el trabajo sin guardar?", body: "Este navegador conserva cambios del {time} que no se guardaron en el ERP.", restore: "Restaurar", discard: "Descartar", failed: "No se pudo restaurar la copia guardada.",
-    newer: "El ERP tiene un borrador más reciente; Restaurar lo reemplaza.", later: "Los cambios posteriores a esa hora no están en esta copia.",
+    newer: "El ERP tiene un borrador más reciente; Restaurar lo reemplaza.", published: "Desde esta copia se publicó otra revisión del proyecto; Restaurar recupera el estado anterior con estos cambios.", later: "Los cambios posteriores a esa hora no están en esta copia.",
     missing: "Este navegador no tiene copia de los últimos cambios ({time}). Compruebe si están en el modelo.", nocopy: "Los últimos cambios no se han guardado en el ERP y este navegador no puede conservar una copia. Mantenga esta página abierta hasta que se guarden." },
   ja: { title: "未保存の作業を復元しますか？", body: "このブラウザには、ERP に保存されていない {time} の編集内容があります。", restore: "復元", discard: "破棄", failed: "保存されたコピーを復元できませんでした。",
-    newer: "ERP にはより新しい下書きがあります。復元するとその下書きは置き換えられます。", later: "この時刻より後の編集は、このコピーに含まれていません。",
+    newer: "ERP にはより新しい下書きがあります。復元するとその下書きは置き換えられます。", published: "このコピーの作成後に、プロジェクトの別のリビジョンが公開されました。復元すると、これらの編集を含む以前の状態に戻ります。", later: "この時刻より後の編集は、このコピーに含まれていません。",
     missing: "このブラウザには最後の編集（{time}）のコピーがありません。モデルに反映されているか確認してください。", nocopy: "最新の編集は ERP に保存されておらず、このブラウザにもコピーを保存できません。保存されるまでこのページを開いたままにしてください。" },
   ru: { title: "Восстановить несохранённую работу?", body: "В этом браузере есть правки от {time}, не сохранённые в ERP.", restore: "Восстановить", discard: "Удалить", failed: "Не удалось восстановить сохранённую копию.",
-    newer: "В ERP есть более новый черновик; восстановление заменит его.", later: "Правок, сделанных после этого времени, в этой копии нет.",
+    newer: "В ERP есть более новый черновик; восстановление заменит его.", published: "После создания этой копии опубликована другая ревизия проекта; восстановление вернёт прежнее состояние с этими правками.", later: "Правок, сделанных после этого времени, в этой копии нет.",
     missing: "В этом браузере нет копии последних правок ({time}). Проверьте, есть ли они в модели.", nocopy: "Последние правки не сохранены в ERP, и этот браузер не может сохранить их копию. Не закрывайте страницу, пока они не сохранятся." },
 };
 const RTL = new Set(["ar", "he", "fa", "ur"]);
@@ -234,6 +236,7 @@ const NOTE_CSS = "position:absolute;inset:auto 16px 16px 16px;padding:12px;backg
 // start (no Worker, a blob: script blocked) the same code runs on the page in short slices.
 const WORKER_SLICE = 2 * 1024 * 1024;
 const BIG_BYTES = 4 * 1024 * 1024; // above this the progress card shows at once, not after the delay
+const bigBytes = () => globalThis.__DDC_BIG_BYTES ?? BIG_BYTES;
 const workerSlice = () => globalThis.__DDC_WORKER_SLICE ?? WORKER_SLICE;
 const workerMin = () => globalThis.__DDC_WORKER_MIN ?? 1024 * 1024; // smaller packages are hashed in place
 const busyMs = () => globalThis.__DDC_BUSY_MS ?? 400; // a step shorter than this shows no card
@@ -597,6 +600,7 @@ export async function mount(element, host) {
     tab: newId(),
     built: null, // the last package and what it was built from: {rev, id, open, pkg}
     cost: 0, // ms the last package took
+    saveDue: false, // a save is scheduled
     copied: -1, // revision the local copy holds
     copyAt: 0, // when the last copy was built
     copyTimer: 0,
@@ -987,6 +991,7 @@ export async function mount(element, host) {
 
   function schedule(ms) {
     clearTimeout(st.timer);
+    st.saveDue = true;
     st.timer = setTimeout(save, ms);
   }
 
@@ -995,8 +1000,8 @@ export async function mount(element, host) {
   function edited() {
     setDirty(true);
     marks.set(ownKey());
-    copySoon();
     schedule(Math.max(0, Math.min(AUTOSAVE_MS, st.dirtyAt + longestMs() - Date.now())));
+    copySoon();
   }
 
   /** The package of the model as it is now; the one built last serves again while nothing changed. */
@@ -1029,6 +1034,7 @@ export async function mount(element, host) {
 
   async function copyNow() {
     if (st.gone || !st.dirty || !canWrite() || st.copied === ed.revision()) return;
+    if (st.cost > QUICK_MS && st.saveDue && !st.saving) return; // that save makes the copy, and it can show its progress
     let b;
     try {
       b = build();
@@ -1068,6 +1074,7 @@ export async function mount(element, host) {
     try {
       const rev = ed.revision();
       if (st.copied === rev || (!st.dirty && rev === st.quiet)) return true;
+      if (st.cost > leaveMax()) return false; // the copy after the last pause stays, and the browser asks
       marks.set(ownKey()); // the editor tells of an edit with its next frame, which may never come
       const b = build();
       return b.pkg.length <= snapMax() && snaps.putNow(record(b));
@@ -1090,7 +1097,8 @@ export async function mount(element, host) {
 
   /** After a load: unsaved work of this project from an earlier session is offered back, never applied unasked. */
   async function offerRestore(m, gen, stored, last = false) {
-    if (gen !== st.opens || st.gone || st.dirty || !editable()) return;
+    const may = () => gen === st.opens && !st.gone && !st.dirty && (!!st.asking || editable());
+    if (!may()) return;
     const live = await liveTabs();
     // a tab that is still open keeps its own work
     const theirs = (key) => key !== ownKey(m) && !!live?.has(key.split("#")[1]);
@@ -1104,17 +1112,20 @@ export async function mount(element, host) {
       if (stored && sameBytes(bytesOf(rec.bytes), stored)) await forget(rec.project); // the ERP has exactly this
       else recs.push(rec);
     }
-    if (gen !== st.opens || st.gone || !editable()) return;
+    if (!may()) return;
     const lone = marks.keys(m.project.id).filter((k) => !theirs(k) && !recs.some((r) => r.project === k));
     if (lone.length && live) {
       const at = Math.max(...lone.map(marks.get));
       lone.forEach(marks.drop);
       if (!recs.length && !st.dirty) tell(restoreText(m.locale).missing.replace("{time}", timeText(at, m.locale)));
     }
-    if (st.dirty) return;
-    if (recs.length) offerNext(m, recs);
+    if (recs.length && !(st.asking && st.askedFor === recs[0].project)) {
+      st.asking?.remove();
+      st.asking = null;
+      offerNext(m, recs);
+    }
     // the page before a reload may let go of its tab a little late: look once more
-    else if (held && !last) setTimeout(() => offerRestore(m, gen, stored, true).catch(() => {}), LOOK_AGAIN_MS);
+    if (held && !last) setTimeout(() => offerRestore(m, gen, stored, true).catch(() => {}), LOOK_AGAIN_MS);
   }
 
   function timeText(at, locale) {
@@ -1131,7 +1142,10 @@ export async function mount(element, host) {
     // two clocks say little about which came first: the draft the copy was built on does
     const saved = Date.parse(m.draft?.updated_at ?? "");
     const base = Date.parse(rec.base ?? "");
-    const newer = Number.isFinite(saved) && (Number.isFinite(base) ? saved !== base : saved >= rec.at);
+    const newer = Number.isFinite(saved) && ("base" in rec ? saved !== base : saved >= rec.at); // up to 2.1.1: no base
+    const tip = m.revision?.revision_id ?? null;
+    const published = "parent" in rec && (rec.parent ?? null) !== tip;
+    st.askedFor = rec.project;
     const lang = String(m.locale || "en").toLowerCase().split(/[-_]/)[0];
     const t = restoreText(m.locale);
     const dark = m.theme === "dark";
@@ -1147,6 +1161,7 @@ export async function mount(element, host) {
     const lines = [t.body.replace("{time}", timeText(rec.at, m.locale))];
     if (marks.get(rec.project) > rec.at) lines.push(t.later);
     if (newer) lines.push(t.newer);
+    if (published) lines.push(t.published);
     body.textContent = lines.join(" ");
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px;margin-top:10px;flex-wrap:wrap";
@@ -1186,7 +1201,8 @@ export async function mount(element, host) {
         tell(t.failed);
         return;
       }
-      st.draftId = rec.draft || st.draftId;
+      // a draft that has become the revision since does not take edits any more
+      st.draftId = rec.draft && rec.draft !== tip ? rec.draft : newId();
       st.quiet = ed.revision();
       st.from = rec.project;
       marks.drop(rec.project);
@@ -1195,6 +1211,7 @@ export async function mount(element, host) {
   }
 
   async function save() {
+    st.saveDue = false;
     if (st.gone || !st.dirty || !canWrite()) return;
     if (st.saving) return schedule(AUTOSAVE_MS);
     st.saving = true;
@@ -1224,7 +1241,7 @@ export async function mount(element, host) {
       }
       if (st.copied !== rev) await keepLocally(b);
       if (st.built === b) st.built = null; // its bytes go out with the message
-      st.bigPkg = pkg.length >= BIG_BYTES;
+      st.bigPkg = pkg.length >= bigBytes();
       let package_sha256;
       try {
         ({ hex: package_sha256, bytes: pkg } = await hashing.run(pkg, op));
@@ -1261,6 +1278,8 @@ export async function mount(element, host) {
           st.from = null;
         } else {
           st.dirtyAt = Date.now();
+          st.copied = -1; // the copy names the draft it builds on, and that is this save now
+          copySoon();
           schedule(AUTOSAVE_MS);
         }
       } else if (!FINAL.has(r.error?.code) && !draftChanged(r.error)) {
@@ -1386,6 +1405,7 @@ export async function mount(element, host) {
     tell("");
     const gen = (st.loading = st.opens);
     clearTimeout(st.timer);
+    st.saveDue = false;
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
     st.loc = m.locale || "en";
@@ -1446,6 +1466,8 @@ export async function mount(element, host) {
         if (gen !== st.loading || st.gone) return;
         ed.load_package(pkg);
         stored = pkg;
+        st.cost = pkg.length > quickBytes() ? QUICK_MS + 1 : 0;
+        st.bigPkg = pkg.length >= bigBytes();
         st.draftId = m.draft.revision_id;
       } else {
         if (tipModel) {
@@ -1453,6 +1475,8 @@ export async function mount(element, host) {
           if (gen !== st.loading || st.gone) return;
           ed.load_model(tipModel);
         }
+        st.cost = tipModel?.length > quickBytes() ? QUICK_MS + 1 : 0;
+        st.bigPkg = tipModel?.length >= bigBytes();
         st.draftId = newId();
       }
       // a load resets the project: its name comes back with every open, also after a reload
@@ -1535,8 +1559,13 @@ export async function mount(element, host) {
     return aiReply(r.status === "confirmed" ? { status: "failed", error: { message: "the ERP sent no reply" } } : r);
   }
   // a hidden tab may be closed without another event
-  const onHide = () => (globalThis.document?.visibilityState === "visible" ? undefined : onLeave());
-  window.addEventListener("pagehide", onLeave);
+  const onAway = () => {
+    // a hidden page draws no frame, so the editor may not tell of its last edit
+    if (!st.gone && !st.loading && !st.dirty && canWrite() && ed.revision() !== st.quiet) edited();
+    onLeave();
+  };
+  const onHide = () => (globalThis.document?.visibilityState === "visible" ? undefined : onAway());
+  window.addEventListener("pagehide", onAway);
   window.addEventListener("visibilitychange", onHide);
   window.addEventListener("beforeunload", onBeforeLeave);
   const onResize = () => {
@@ -1606,7 +1635,7 @@ export async function mount(element, host) {
       hashing.close();
       stopTouch();
       st.sheet?.box.remove();
-      window.removeEventListener("pagehide", onLeave);
+      window.removeEventListener("pagehide", onAway);
       window.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onBeforeLeave);
       releaseTab();
