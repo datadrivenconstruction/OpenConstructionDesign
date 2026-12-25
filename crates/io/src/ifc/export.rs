@@ -1054,15 +1054,17 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         // the sector's frame: x along its chord, in the wall frame
                         let e = p1 - p0;
                         let theta = e.dot(n).atan2(e.dot(d));
-                        let clip = elevation_solid(&mut c, &[(0.0, h0), (ch, h1)], &[], ch, half, loc(p0), theta);
-                        let rise = w.height.max(h0).max(h1);
+                        let common = (0..joined.rings[i].len()).any(|l| core.of(l, None).is_none()).then(|| {
+                            let clip = elevation_solid(&mut c, &[(0.0, h0), (ch, h1)], &[], ch, half, loc(p0), theta);
+                            (clip, w.height.max(h0).max(h1))
+                        });
                         let own = tc.map(|t| {
                             let (h0, h1) = (ddc_geom::top::height_at(t, s0 + 1e-7), ddc_geom::top::height_at(t, s1 - 1e-7));
                             let clip = elevation_solid(&mut c, &[(0.0, h0), (ch, h1)], &[], ch, half, loc(p0), theta);
                             (clip, w.height.max(h0).max(h1))
                         });
                         for (l, layer) in joined.rings[i].iter().enumerate() {
-                            let (clip, rise) = own.filter(|_| core.of(l, None).is_some()).unwrap_or((clip, rise));
+                            let Some((clip, rise)) = (if core.of(l, None).is_some() { own } else { common }) else { continue };
                             for pr in layer {
                                 let mut ring = pr.tessellate(CHORD_SAG);
                                 if s0 > 1e-9 {
