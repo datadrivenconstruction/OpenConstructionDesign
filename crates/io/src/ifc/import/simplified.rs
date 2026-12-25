@@ -79,8 +79,14 @@ fn straight(rd: &mut Rd, pl: &Plan, e: &Entity, w: &PWall, holes: &[&POpening]) 
         return Ok(None);
     }
     let fold = |f: fn(f64, f64) -> f64, v: fn(&Span) -> f64| spans.iter().map(v).reduce(f).unwrap_or(0.0);
-    // between the joints of every layer
-    let u = (fold(f64::max, |s| s.both.0).max(0.0), fold(f64::min, |s| s.both.1).min(l));
+    // between the joints of every layer; a short part, a pilaster say, is no layer
+    let inner = spans
+        .iter()
+        .filter(|s| s.both.1 - s.both.0 >= l / 2.0)
+        .map(|s| s.both)
+        .reduce(|r, s| (r.0.max(s.0), r.1.min(s.1)));
+    let u = inner.unwrap_or_else(|| (fold(f64::min, |s| s.both.0), fold(f64::max, |s| s.both.1)));
+    let u = (u.0.max(0.0), u.1.min(l));
     let wide = width(w, &meshes);
     if u.1 - u.0 > 0.05 && wide > 1e-6 {
         let mut body = 0.0;
