@@ -1062,7 +1062,7 @@ pub fn compose_stamped(
         let bb = vp.view.bbox;
         // what a section cuts is drawn as it meets, each shared line once
         let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. }));
-        let joined = cuts.then(|| ddc_model::cut_join::join(&vp.view.prims));
+        let joined = cuts.then(|| ddc_model::perf::timed("sheet.joints", || ddc_model::cut_join::join(&vp.view.prims)));
         let prims = joined.as_ref().map_or(&vp.view.prims, |j| &j.prims);
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
         let sheet_c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
@@ -1196,6 +1196,7 @@ pub fn compose_stamped(
                         lines.push(f);
                     }
                     if let Some((w, h)) = *cut {
+                        let _lap = ddc_model::perf::span("sheet.names");
                         // a section names a room where its tag fits the room's cut on paper, clear of
                         // the stairs and slabs in it: in full, else shorter
                         let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
@@ -1356,6 +1357,7 @@ pub fn compose_stamped(
                     if vp.scale >= POCHE_FROM && !quiet(p) {
                         pen.fill(rs.clone(), set::POCHE_GRAY, CUT);
                     } else if vp.scale < POCHE_FROM {
+                        let _lap = ddc_model::perf::span("sheet.hatches");
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
@@ -1572,7 +1574,7 @@ pub fn compose_stamped(
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
-        declutter::break_lines(pen.out, k, first);
+        ddc_model::perf::timed("sheet.gaps", || declutter::break_lines(pen.out, k, first));
         if !vp.title.is_empty() {
             let s = format!("{}  {}", vp.title, scale_text(vp.scale, spec.units));
             let th = wt.tag + 1.5;

@@ -42,13 +42,32 @@ pub fn span(name: &'static str) -> Span {
     Span((global || own).then(|| (name, Instant::now(), global)))
 }
 
-fn add(acc: &mut Vec<Phase>, name: &'static str, ms: f64) {
+/// Runs `f` as phase `name`.
+pub fn timed<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
+    let _s = span(name);
+    f()
+}
+
+/// Notes `n` things made as calls of phase `name`, without time.
+pub fn count(name: &'static str, n: usize) {
+    let n = n as u64;
+    if SCOPES.load(Ordering::Relaxed) > 0 {
+        OWN.with(|o| o.borrow_mut().as_mut().map(|v| add(v, name, 0.0, n)));
+    }
+    if ON.load(Ordering::Relaxed) {
+        if let Ok(mut acc) = ACC.lock() {
+            add(&mut acc, name, 0.0, n);
+        }
+    }
+}
+
+fn add(acc: &mut Vec<Phase>, name: &'static str, ms: f64, calls: u64) {
     match acc.iter_mut().find(|p| p.name == name) {
         Some(p) => {
             p.ms += ms;
-            p.calls += 1;
+            p.calls += calls;
         }
-        None => acc.push(Phase { name, ms, calls: 1 }),
+        None => acc.push(Phase { name, ms, calls }),
     }
 }
 
@@ -59,11 +78,11 @@ impl Drop for Span {
         };
         let ms = t.elapsed().as_secs_f64() * 1000.0;
         if SCOPES.load(Ordering::Relaxed) > 0 {
-            OWN.with(|o| o.borrow_mut().as_mut().map(|v| add(v, name, ms)));
+            OWN.with(|o| o.borrow_mut().as_mut().map(|v| add(v, name, ms, 1)));
         }
         if global {
             if let Ok(mut acc) = ACC.lock() {
-                add(&mut acc, name, ms);
+                add(&mut acc, name, ms, 1);
             }
         }
     }
@@ -181,6 +200,18 @@ mod tests {
         let on = got.iter().find(|p| p.name == "perf.test.on").unwrap();
         assert_eq!(on.calls, 2);
         assert!(on.ms >= 0.0);
+    }
+
+    #[test]
+    fn a_scope_counts_things_made() {
+        let (r, got) = scoped(|| {
+            count("perf.test.made", 3);
+            timed("perf.test.work", || count("perf.test.made", 4));
+            7
+        });
+        assert_eq!(r, 7);
+        let calls = |n: &str| got.iter().find(|p| p.name == n).map(|p| p.calls);
+        assert_eq!((calls("perf.test.made"), calls("perf.test.work")), (Some(7), Some(1)));
     }
 
     #[test]

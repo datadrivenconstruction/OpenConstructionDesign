@@ -175,16 +175,80 @@ fn audit(label: &str, mut ed: Editor) {
     assert!(bad.is_empty(), "{label}: {} problems in {} sheets:\n{}", bad.len(), ids.len(), bad.join("\n"));
 }
 
-#[test]
-fn dset_real_office_tower() {
-    let ed = generated(json!({
+fn office_tower() -> Editor {
+    generated(json!({
         "typology": "office",
         "floors": 12,
         "footprint": {"polygon": [[0, 0], [45, 0], [45, 45], [0, 45]]},
         "lifts": 4,
         "design": {"facade": "curtain"}
-    }));
-    audit("office_tower", ed);
+    }))
+}
+
+#[test]
+fn dset_real_office_tower() {
+    audit("office_tower", office_tower());
+}
+
+/// FNV-1a of every mark in drawing order, each number to its last bit.
+fn marks_hash(c: &ddc_io::sheets::Composed) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in format!("{:?}", c.drawing.marks).bytes() {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// The section sheets of the tower: time and stages of the first drawing, of the same sheet again
+/// and of one after an edit, and the same marks on one and on eight threads.
+#[test]
+#[ignore = "heavy, alone on the machine: perf.yml with sections=true"]
+fn section_sheet_times_of_the_tower() {
+    let mut ed = office_tower();
+    let (mut s, _) = long_run(&mut ed, vec![tool("create_drawing_set", json!({"title": "Drawings", "language": "en"}))]);
+    apply(&mut s, &mut ed);
+    drop(s);
+    let (wall, h): (i64, f64) = ed.model.sql().query_row("SELECT id, height FROM wall ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let edit = |ed: &Editor, h: f64| ed.model.sql().execute("UPDATE wall SET height = ?2 WHERE id = ?1", (wall, h)).unwrap();
+    let sheets: Vec<(i64, String)> = ed
+        .model
+        .sheets()
+        .unwrap()
+        .into_iter()
+        .filter(|(_, s)| s.fields.get("dset").is_some_and(|k| k.starts_with("section")))
+        .map(|(id, s)| (id, s.number))
+        .collect();
+    assert!(!sheets.is_empty(), "the set has no section");
+    let mut bad: Vec<String> = vec![];
+    for (id, number) in &sheets {
+        let mut same = |a: &str, b: String, what: &str| {
+            if a != b {
+                bad.push(format!("{number} {what}: {a} became {b}"));
+            }
+        };
+        let draw = |what: &str| {
+            let t = Instant::now();
+            let (c, laps) = ddc_model::perf::scoped(|| compose_doc(&ed, *id).unwrap());
+            let ms = t.elapsed().as_millis();
+            let hash = marks_hash(&c);
+            let laps: Vec<String> = laps.iter().map(|l| format!("{} {:.0} ms x{}", l.name, l.ms, l.calls)).collect();
+            eprintln!("SECTION-TIME {number} {what} {ms} ms, {} marks {hash}; {}", c.drawing.marks.len(), laps.join(", "));
+            hash
+        };
+        let first = draw("first");
+        same(&first, draw("again"), "again");
+        edit(&ed, h + 0.01);
+        let edited = draw("edited");
+        for n in [1, 8] {
+            // the write drops what was kept, the model stays the same
+            edit(&ed, h + 0.01);
+            let what = if n == 1 { "one thread" } else { "eight threads" };
+            same(&edited, ddc_geom::layered::on_threads(n, || draw(what)), what);
+        }
+        edit(&ed, h);
+        same(&first, draw("back"), "the edit taken back");
+    }
+    assert!(bad.is_empty(), "{}", bad.join("; "));
 }
 
 #[test]
