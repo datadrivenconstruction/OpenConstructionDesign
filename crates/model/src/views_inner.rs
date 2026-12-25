@@ -294,6 +294,7 @@ mod tests {
             thick: vec![0.2],
             arc,
             top: None,
+            core: Default::default(),
             base: None,
         }
     }

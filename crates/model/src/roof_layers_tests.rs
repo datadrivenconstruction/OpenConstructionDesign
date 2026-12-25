@@ -44,3 +44,21 @@ fn a_section_cuts_each_wall_layer_at_its_own_top() {
         assert!((plaster - finish).abs() < 2e-3, "bulge {bulge}: the finish is cut at {plaster}, its top is {finish}");
     }
 }
+
+/// Covering and lining of one thickness: the wall ends under the lining, not at the covering.
+#[test]
+fn a_wall_does_not_run_through_the_insulation_of_a_roof() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+    let slab_type = m.add_slab_type("Roof", &[layer("tile", 0.02), layer("insulation", 0.2), layer("wood", 0.02)]).unwrap();
+    let wall_type = m.add_wall_type("W", &[layer("Brick", 0.2), layer("Plaster", 0.02)]).unwrap();
+    let w = m.add_wall(&WallSpec { a: (2.0, 2.0), b: (8.0, 2.0), level, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0); 4], mansard: None };
+    m.add_roof(&RoofSpec { level, slab_type, offset: 2.5, overhang: 0.4, fascia: 0.0, kind }).unwrap();
+    let finish = m.wall_top_profile(w).unwrap().unwrap();
+    let core = m.wall_top_core(w).unwrap().unwrap_or_else(|| finish.clone());
+    let (core, finish) = (height_at(&core, 3.0), height_at(&finish, 3.0));
+    assert!((core - finish).abs() < 1e-6, "the core stands {} m inside the roof", core - finish);
+}
