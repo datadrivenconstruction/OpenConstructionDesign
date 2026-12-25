@@ -53,9 +53,13 @@ jobs:
               [ $rc = 0 ] || exit 1
               continue
             fi
-            if [ "$kind" = :h01 ]; then
+            if [ "$kind" = :h01 ] || [ "$kind" = :h01live ]; then
               git checkout -q -f "$s"
               rc=0
+              if [ "$kind" = :h01live ]; then
+                # every memory line after a heap trim: what is live, not what the allocator keeps
+                sed -i 's/^pub fn mem_note(test: &str, phase: &str) {$/&\n    unsafe extern "C" {\n        fn malloc_trim(pad: usize) -> std::ffi::c_int;\n    }\n    unsafe { malloc_trim(0) };/' crates/app/tests/e2e_ai_common/mod.rs
+              fi
               t=crates/app/tests/app_ai_b/e2e_ai_h01_tower.rs
               # what is left once the test function has dropped everything, and after the allocator gave back its free pages
               sed -i '/^fn h01_tower_through/,/^}/ s/^}$/    mem_note("H01", "returned");\n    unsafe extern "C" {\n        fn malloc_trim(pad: usize) -> std::ffi::c_int;\n    }\n    unsafe { malloc_trim(0) };\n    mem_note("H01", "trimmed");\n}/' "$t"
