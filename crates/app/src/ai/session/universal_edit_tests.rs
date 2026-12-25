@@ -1002,3 +1002,24 @@ fn tag_elements_tags_and_numbers_as_the_tag_and_number_tools_do() {
     let o = run_tags(&mut ed, json!({"action": "number", "refs": [format!("wall:{}", w[0])], "start": "1"}));
     assert!(o.is_error, "a wall has no mark to number: {}", o.text);
 }
+
+#[test]
+fn one_call_reads_several_elements_and_one_reads_a_floor_to_furnish() {
+    let fx = crate::geom_props::tests::fixture();
+    let (ed, ids) = (fx.ed, fx.ids);
+    let mut r = PureRun::of_editor(&ed, "uni_floor_read");
+    let refs = [format!("wall:{}", ids["wall"]), format!("window:{}", ids["opening"]), "wall:999999".to_string()];
+    let o = r.call("get_element", &json!({"refs": refs}));
+    assert!(!o.is_error, "{}", o.text);
+    assert!(o.text.contains(&refs[0]) && o.text.contains(&refs[1]) && o.text.contains(r#""error""#), "{}", o.text);
+    let o = r.call("get_element", &json!({}));
+    assert!(o.is_error && o.text.contains("refs"), "{}", o.text);
+    let level = ed.levels()[0].0;
+    let o = r.call("model_summary", &json!({"level": level, "budget": 6000}));
+    assert!(!o.is_error, "{}", o.text);
+    for part in [r#""walls":"#, r#""doors":"#, r#""glazing_runs":"#, r#""families":"#, &refs[0]] {
+        assert!(o.text.contains(part), "{part}: {}", o.text);
+    }
+    let o = r.call("model_summary", &json!({"level": 999999}));
+    assert!(o.is_error && o.text.contains("list_levels"), "{}", o.text);
+}

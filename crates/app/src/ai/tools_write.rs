@@ -528,6 +528,8 @@ fn type_named(c: &Core, name: &str) -> Result<ElRef, String> {
     match hits.len() {
         1 => Ok(hits.remove(0)),
         0 => {
+            // the ones written most like it come first
+            all.sort_by_key(|t| super::materials::distance(&want, &ddc_ai::names::key(t.split_once(' ').map_or(t.as_str(), |x| x.1))));
             all.truncate(12);
             Err(bad(format!(
                 "no type named {}: give a reference such as wall_type:3 (list_types shows them); some: {}",

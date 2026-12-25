@@ -1045,8 +1045,44 @@ fn raw_card(c: &mut Core, text: &str, cat: &str, table: &str, id: i64) -> Result
     Ok(o.finish().into())
 }
 
+/// Place and size of several elements in one call; parameters are read one element at a time.
+fn get_elements(c: &mut Core, refs: &[String]) -> Result<Done, String> {
+    let mut items = vec![];
+    let mut seen: Vec<Key> = vec![];
+    for text in refs {
+        let item = locate(c, text).map(|(all, i)| {
+            let row = &all[i];
+            let id = row.id();
+            seen.push(rows::key_of(row));
+            let mut o = json!({"ref": rows::key_of(row).text(), "cat": row.cat, "level": row.level, "type": row.ty, "name": row.name});
+            for (k, n) in &row.nums {
+                o[*k] = fmt::num(*n);
+            }
+            for (k, v) in [
+                ("bbox", super::read_geom::bbox(&c.ed.model, row.cat, id)),
+                ("outline", super::read_geom::outline(&c.ed.model, row.cat, id)),
+                ("axis", super::read_geom::axis(&c.ed.model, row.cat, id)),
+            ] {
+                if let Some(v) = v {
+                    o[k] = v;
+                }
+            }
+            o
+        });
+        items.push(item.unwrap_or_else(|why| json!({"ref": fmt::text(text), "error": why})));
+    }
+    c.reads.keys(c.ed.model.sql(), &seen);
+    let mut o = out(c);
+    o.list("elements", &items);
+    Ok(o.finish().into())
+}
+
 fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let text = str_arg(a, "ref")?;
+    let refs = str_list(&a["refs"]);
+    if !refs.is_empty() {
+        return get_elements(c, &refs);
+    }
+    let text = a["ref"].as_str().ok_or("give ref (one element, such as door:5) or refs (a list of them)")?;
     if let Some((word, n)) = text.split_once(':') {
         if let (Ok(table), Ok(id)) = (plan::type_table(word), n.trim().parse::<i64>()) {
             return raw_card(c, text.trim(), table, table, id);
@@ -1303,6 +1339,9 @@ fn get_card(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    if let Some(level) = a["level"].as_i64() {
+        return super::level_layout::reply(c, level);
+    }
     let tokens = a["budget"]
         .as_u64()
         .map_or(card::SUMMARY_TOKENS, |n| n.min(1_000_000) as usize);
