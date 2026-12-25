@@ -29,6 +29,7 @@ impl Model {
             }
             v => return Err(Error::Invalid(format!("snapshot of format {v:?}"))),
         }
+        db.set_prepared_statement_cache_capacity(crate::fastload::STMT_CACHE);
         Ok(Model {
             db,
             tracker: Default::default(),
