@@ -5,14 +5,15 @@
 - Walls under roofs: Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.
 - Existing projects: Opening a file changes no wall top. Move the wall or change its roof to get the new top; one undo takes it back.
 - Thick walls: A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
-- Inner walls: The free end of a straight inner wall that runs out from under a pitched roof now follows the roof.
-- Gable side: The top of a straight wall running past the eave in line with a gable wall now comes down to the height of the roof edge in the usual cases. Existing projects: change the roof's "Offset from level" and set it back by hand, not with Undo.
-- Walls at the roof edge: A straight wall touching the edge from outside is trimmed when it or the roof is drawn or edited, if its house stands under that roof. Fire walls and parapets stay.
+- Inner walls: The free end of a straight inner wall that runs out from under a pitched roof now follows the roof. Where a door, window or opening in the part outside the roof would no longer fit, that part keeps its height.
+- Gable side: The top of a straight wall running past the eave in line with a gable wall now comes down to the height of the roof edge in the usual cases. Existing projects: change the roof's "Offset from level" and set it back by hand, not with Undo. Where a door, window or opening in the part outside the roof would no longer fit, that part keeps its height.
+- Walls at the roof edge: A straight wall touching the edge from outside is trimmed when it or the roof is drawn or edited, if its house stands under that roof. Fire walls and parapets stay. With a door, window or opening that would no longer fit, the whole wall keeps its height.
 - Moved walls: Moving a wall under a finished roof trims the walls that follow it again.
 - Parapets: A parapet higher than a flat roof keeps its height when the roof is drawn to its axis. Existing projects: change the roof's "Offset from level" a little and set it back by hand, not with Undo.
 - Copings and pipes: Copings and rainwater pipes no longer float above a pitched roof whose walls it trims.
 - Model check: It names a straight wall that rises above the roof it is attached to.
 - IFC: A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
+- Many walls: Calls of the assistant and of connected AI programs are faster on a level with many walls.
 - Small parts: Without a graphics card, the live view draws edges of repeated parts smaller than two pixels on screen with fewer lines.
 
 ## 2.1.1

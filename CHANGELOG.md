@@ -5,24 +5,29 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.2 (2026-12-25)
 
-**Straight walls under pitched roofs are trimmed to the roof; exceptions are under Known limits.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
+**Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
 
 - Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
 - Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
-- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. The top of a straight wall that runs out past the eave in line with a gable wall comes down to the height of the roof edge too, unless most of that line lies outside the roof, other walls go on from its end or another building stands beside it; in an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo) to bring such walls to it. Any other wall near the edge of the roof keeps its height past it.
-- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
+- A thick wall under a pitched roof now ends below the roof surface at its outer face too, so its top can be lower than in 2.1.1. This happens at ordinary roof angles too, when the wall is thick and the roof is thin (measured: 116 mm for a 0.5 m wall under a 0.10 m roof at 45 degrees), and it can be more on steeper roofs. A window or door whose head is within that strip is reported as "opening above wall top", and the model cannot be published to the ERP until you lower the opening or raise the roof. A project from 2.1.1 is affected only after the wall or its roof is edited or a new wall joins it at a corner.
+- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. The top of a straight wall that runs out past the eave in line with a gable wall comes down to the height of the roof edge too, unless most of that line lies outside the roof, other walls go on from its end or another building stands beside it; in an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo) to bring such walls to it. Any other wall near the edge of the roof keeps its height past it. Where a door, window or opening in the part outside the roof would no longer fit, that part keeps its height.
+- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay. With a door, window or opening that would no longer fit, the whole wall keeps its height.
 - A parapet higher than a flat roof keeps its height when the roof is drawn to its axis. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and such walls get their height back.
 - Copings and rainwater pipes no longer float above a pitched roof whose walls it trims.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a straight wall that rises above the roof it is attached to.
 - A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
+- Calls of the assistant and of connected AI programs are faster on a level with many walls.
 - On a computer without a graphics card, the live view draws edges of repeated parts smaller than two pixels on screen with fewer lines.
+- On the start screen the update cards are only as tall as their content; before, the row of buttons stretched down the rest of the window. In the update dialog the warning text now stands beside its icon, not over it.
 
 ### Known limits
 
 - In rare cases the exact cut of a wall under a roof fails, and a part of the wall can still show above the roof.
+- The section box does not cut the model in the browser edition yet. The desktop app is affected only where it has to draw with software OpenGL (for example a virtual machine without Vulkan or DirectX 12).
 - A wall that passes under a plain opening in a roof can still stand up through it.
+- Publishing a storey takes longer when its walls are cut by a roof. Measured against 2.1.1 on GitHub runners, medians of six: a storey of 10 test houses 1.2 s → 1.5 s on Windows and 0.29 s → 0.46 s on Ubuntu; 40 houses 2.4 s → 3.7 s and 0.53 s → 1.20 s. Without cut walls the time is unchanged.
 
 ## 2.1.1 (2026-12-24)
 
