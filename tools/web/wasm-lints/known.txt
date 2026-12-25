@@ -28,15 +28,10 @@
 1 crates/app/src/links_ui/bench.rs std::thread::Scope::spawn
 1 crates/app/src/links_ui/coord.rs std::thread::sleep
 1 crates/app/src/open/build.rs std::thread::sleep
-<<<<<<< 682a61b11c46376dc71a7754c12d665524e9f24a
-1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
-||||||| 3eb5c1b0f
-=======
 1 crates/app/src/open/paged.rs std::thread::spawn
 1 crates/app/src/open/viewcache.rs std::process::id
 1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
 1 crates/app/src/open/viewcache.rs std::thread::sleep
->>>>>>> c36aa8e3
 1 crates/app/src/pointcloud.rs std::thread::sleep
 1 crates/app/src/report_shot.rs std::thread::sleep
 1 crates/app/src/save/job.rs std::thread::sleep
