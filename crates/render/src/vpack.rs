@@ -166,9 +166,51 @@ pub struct Stream {
     pub segs: Vec<Seg>,
     /// The provoking vertex of a triangle is the last (GL), otherwise the first.
     pub last: bool,
+    /// Lines only: positions in `idx` of the few edges a body too small for all of them keeps
+    /// (empty: it draws them all).
+    pub short: Vec<u32>,
+}
+
+/// Edges a small placement keeps ([`Stream::with_short`]).
+pub const SHORT_EDGES: usize = 4;
+
+/// [`SHORT_EDGES`] of the segments `l` (two vertices each), numbered in pairs: the longest, then
+/// each time the one that is long and farthest from those taken, so they do not gather on one side.
+pub fn short_edges(l: &[Vertex]) -> Vec<usize> {
+    let n = l.len() / 2;
+    if n <= SHORT_EDGES {
+        return vec![];
+    }
+    let ends = |k: usize| (Vec3::from(l[2 * k].pos), Vec3::from(l[2 * k + 1].pos));
+    let len = |k: usize| ends(k).0.distance(ends(k).1);
+    let mid = |k: usize| (ends(k).0 + ends(k).1) * 0.5;
+    let mut far = vec![f32::INFINITY; n];
+    let mut taken: Vec<usize> = vec![];
+    while taken.len() < SHORT_EDGES {
+        let score = |k: usize| if taken.is_empty() { len(k) } else { len(k) * far[k] };
+        // the first of equals, so the choice does not depend on the order of the comparison
+        let best = (0..n).filter(|k| !taken.contains(k)).fold(None, |b: Option<usize>, k| match b {
+            Some(b) if score(b) >= score(k) => Some(b),
+            _ => Some(k),
+        });
+        let Some(best) = best else { break };
+        taken.push(best);
+        let at = mid(best);
+        for (k, d) in far.iter_mut().enumerate() {
+            *d = d.min(mid(k).distance(at));
+        }
+    }
+    taken.sort_unstable();
+    taken
 }
 
 impl Stream {
+    /// Notes the edges of `l` (the list this stream was packed from) a small placement keeps.
+    pub fn with_short(mut self, l: &[Vertex]) -> Self {
+        self.short = short_edges(l).into_iter().flat_map(|k| [2 * k as u32, 2 * k as u32 + 1]).collect();
+        self
+    }
+
     pub fn count(&self) -> u32 {
         match &self.idx {
             Idx::U16(i) => i.len() as u32,
@@ -180,7 +222,7 @@ impl Stream {
             Idx::U16(i) => i.len() as u64 * 2,
             Idx::U32(i) => i.len() as u64 * 4,
         };
-        self.v.len() as u64 * GPU_VERTEX_BYTES + idx
+        self.v.len() as u64 * GPU_VERTEX_BYTES + idx + self.short.len() as u64 * 2
     }
     /// Vertex number of the `k`-th index in the whole stream.
     pub fn vertex_of(&self, k: u32) -> u32 {
@@ -379,6 +421,7 @@ impl Welder {
             idx,
             segs: self.segs,
             last: self.last,
+            short: vec![],
         }
     }
 }
@@ -413,6 +456,8 @@ pub(crate) struct StreamGpu {
     format: wgpu::IndexFormat,
     segs: Vec<Seg>,
     pub count: u32,
+    /// Index buffer and count of [`Stream::short`].
+    short: Option<(wgpu::Buffer, u32)>,
 }
 
 #[cfg(feature = "gpu")]
@@ -439,13 +484,36 @@ impl StreamGpu {
             data,
             wgpu::BufferUsages::INDEX | index_extra,
         )?;
+        // one segment and 16-bit indices: what every body small enough to matter has
+        let short = match (&s.idx, s.segs.len()) {
+            (Idx::U16(i), 1) if !s.short.is_empty() => {
+                let few: Vec<u16> = s.short.iter().map(|&p| i[p as usize]).collect();
+                Some((crate::chunks::try_buffer(device, label, bytemuck::cast_slice(&few), wgpu::BufferUsages::INDEX)?, few.len() as u32))
+            }
+            _ => None,
+        };
         Ok(Self {
+            short,
             verts,
             index,
             format,
             segs: s.segs.clone(),
             count: s.count(),
         })
+    }
+
+    /// [`StreamGpu::draw`] of the few edges of [`Stream::short`], all of them without any.
+    pub(crate) fn draw_short(&self, pass: &mut wgpu::RenderPass<'_>, inst: std::ops::Range<u32>) -> u32 {
+        let (Some((few, n)), Some(s)) = (&self.short, self.segs.first()) else {
+            return self.draw(pass, inst);
+        };
+        if inst.is_empty() {
+            return 0;
+        }
+        pass.set_index_buffer(few.slice(..), wgpu::IndexFormat::Uint16);
+        pass.set_vertex_buffer(0, self.verts.slice(u64::from(s.base) * GPU_VERTEX_BYTES..));
+        pass.draw_indexed(0..*n, 0, inst);
+        1
     }
 
     /// Draws the stream; the placements buffer (slot 1) is set by the caller.
@@ -823,5 +891,29 @@ mod tests {
         assert!(l.is_empty());
         crease_vertices(&soup_blob(crate::scene::tag_rgb([60, 120, 50], false), 1.0), &mut l);
         assert!(!l.is_empty());
+    }
+
+    #[test]
+    fn the_short_edges_of_a_plate_are_not_all_on_one_side() {
+        // a thin plate: four long edges along x, four along y, four through its thickness
+        let (hx, hy, hz) = (0.3f32, 0.2, 0.005);
+        let mut l = vec![];
+        let mut seg = |a: [f32; 3], b: [f32; 3]| {
+            for p in [a, b] {
+                l.push(Vertex { pos: p, normal: [0.0, 0.0, 1.0], element: 1, tag: 0 });
+            }
+        };
+        for (u, w) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            seg([-hx, u * hy, w * hz], [hx, u * hy, w * hz]);
+            seg([u * hx, -hy, w * hz], [u * hx, hy, w * hz]);
+            seg([u * hx, w * hy, -hz], [u * hx, w * hy, hz]);
+        }
+        let few = short_edges(&l);
+        assert_eq!(few.len(), SHORT_EDGES);
+        for axis in 0..2 {
+            let mid = |k: &usize| l[2 * k].pos[axis] + l[2 * k + 1].pos[axis];
+            assert!(few.iter().any(|k| mid(k) > 0.0) && few.iter().any(|k| mid(k) < 0.0), "axis {axis}: {few:?}");
+        }
+        assert!(short_edges(&l[..8]).is_empty(), "a body of four edges keeps them all");
     }
 }
