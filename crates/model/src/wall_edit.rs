@@ -1114,8 +1114,10 @@ impl Model {
                 )?;
             }
             let mut holes: Vec<FacadeHole> = vec![];
+            let mut left = vec![];
             for &(id, along, width, sill, height, swing) in &c.openings {
                 inv = Inv::default().restore(db, "opening", "id", id)?.then(inv);
+                left.extend(crate::roof_auto::opening_leaves(db, id)?);
                 // the opening kind does not change: an empty opening stays empty
                 let n = db.execute(
                     "UPDATE opening SET along=?2,width=?3,sill=?4,height=?5 WHERE id=?1 AND wall=?6",
@@ -1198,6 +1200,7 @@ impl Model {
                 )?;
                 inv = inv.delete("opening", "id", db.last_insert_rowid());
             }
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), wall, inv))
         })
     }
