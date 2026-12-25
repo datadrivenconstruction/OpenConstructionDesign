@@ -747,8 +747,8 @@ fn corner_override(
     out
 }
 
-/// Owner of a node filler: by layer priority, then the wall with the highest top (the filler
-/// ends with it), then lower indices.
+/// Owner of a node filler: the wall with the highest top, then by layer priority (the filler
+/// ends with its owner), then lower indices.
 fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
     // to a micrometre: rounding of base + height does not choose
     let top = |s: usize| ((strips[s].base + strips[s].height) * 1e6).round();
@@ -762,7 +762,7 @@ fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
         })
         .min_by(|x, y| {
             let by_top = top(y.1).total_cmp(&top(x.1));
-            y.0.cmp(&x.0).then(by_top).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2))
+            by_top.then(y.0.cmp(&x.0)).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2))
         })
         .map(|(_, s, h)| (s, h))
         .unwrap_or((ends[0].strip, 0))
