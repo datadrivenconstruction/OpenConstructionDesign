@@ -3,6 +3,8 @@
  "ai.issue.mass_delete": "{0} din {1} elemente ar fi șterse. Utilizatorul trebuie să confirme acest lucru",
  "ai.issue.wipe": "Planul ar șterge toate cele {1} elemente ale modelului ({0} șterse). Nu se aplică niciodată dintr-un singur pas",
  "ai.issue.delete_allowed": "Elemente care vor fi șterse: {0}",
+ "ai.issue.runs_rebuilt": "{0} trasee generate de țevi și tubulaturi sunt refăcute în locuri noi, se creează {1} noi. Modificate manual: {2}. Fixate și păstrate: {3}",
+ "ai.issue.runs_noted": "Sunt înlocuite, iar modificările făcute manual dispar odată cu ele: {0}",
  "ai.plan.delete_allow": "Permite ștergerea elementelor: {n}",
  "ai.issue.torn_blocked": "Traseul {0} ({1}) rămâne pe loc neconectat: nu poate urma {2}",
  "ai.issue.torn_cable": "Un cablu de pe {0} rămâne neconectat: conectorul elementului {1} nu mai există",

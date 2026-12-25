@@ -3,6 +3,8 @@
  "ai.issue.mass_delete": "Poistettaisiin {0}/{1} elementtiä. Henkilön on vahvistettava tämä",
  "ai.issue.wipe": "Suunnitelma poistaisi kaikki {1} mallin elementtiä ({0} poistettu). Sitä ei koskaan toteuteta yhdellä kertaa",
  "ai.issue.delete_allowed": "Poistettavia elementtejä: {0}",
+ "ai.issue.runs_rebuilt": "{0} generoitua putki- ja kanavaosuutta rakennetaan uusiin paikkoihin, {1} uutta luodaan. Käsin muutettuja: {2}. Kiinnitettyjä, jotka säilyvät: {3}",
+ "ai.issue.runs_noted": "Korvataan, ja käsin tehdyt muutokset poistuvat niiden mukana: {0}",
  "ai.plan.delete_allow": "Salli elementtien poisto: {n}",
  "ai.issue.torn_blocked": "Reitti {0} ({1}) jää paikalleen kytkemättä: se ei voi seurata kohdetta {2}",
  "ai.issue.torn_cable": "Kaapeli tasolla {0} jää kytkemättä: kohteen {1} liitintä ei enää ole",

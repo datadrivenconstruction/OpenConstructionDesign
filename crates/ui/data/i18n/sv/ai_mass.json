@@ -3,6 +3,8 @@
  "ai.issue.mass_delete": "{0} av {1} element skulle raderas. Detta måste bekräftas av användaren",
  "ai.issue.wipe": "Planen skulle radera alla {1} element i modellen ({0} raderade). Den tillämpas aldrig i ett enda steg",
  "ai.issue.delete_allowed": "Element som tas bort: {0}",
+ "ai.issue.runs_rebuilt": "{0} genererade rör- och kanalsträckor byggs om på nya platser, {1} nya skapas. Ändrade för hand: {2}. Fästa och behållna: {3}",
+ "ai.issue.runs_noted": "Ersätts, och ändringarna gjorda för hand försvinner med dem: {0}",
  "ai.plan.delete_allow": "Tillåt borttagning av element: {n}",
  "ai.issue.torn_blocked": "Sträckan {0} ({1}) ligger kvar utan anslutning: den kan inte följa {2}",
  "ai.issue.torn_cable": "En kabel på {0} är utan anslutning: kontakten på {1} finns inte längre",

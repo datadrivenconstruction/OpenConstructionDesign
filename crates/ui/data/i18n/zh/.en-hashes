@@ -103,6 +103,8 @@
 "ai.issue.loose_end": "1a5d71fe",
 "ai.issue.mass_delete": "bf2dc396",
 "ai.issue.not_followed": "3b4da2f3",
+"ai.issue.runs_noted": "dad15417",
+"ai.issue.runs_rebuilt": "29924222",
 "ai.issue.wipe": "2afb7679",
 "ai.items.group.tip": "5c5ee03f",
 "ai.journal.executor": "5ff0d702",

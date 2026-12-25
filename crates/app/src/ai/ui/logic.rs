@@ -466,7 +466,8 @@ pub fn sorted_issues(issues: &[PlanIssue]) -> Vec<&PlanIssue> {
 
 /// A warning that goes behind the card's notes line. A run left not connected stays in view.
 pub fn folds(issue: &PlanIssue) -> bool {
-    issue.level == IssueLevel::Warn && !issue.text_key.starts_with("ai.issue.torn")
+    let asked = ["ai.issue.torn", "ai.issue.runs_"].iter().any(|k| issue.text_key.starts_with(k));
+    issue.level == IssueLevel::Warn && !asked
 }
 
 /// Whether the card offers the large-plan confirm: the size cap is the only thing in the way

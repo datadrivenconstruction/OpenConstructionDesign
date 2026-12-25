@@ -35,6 +35,8 @@
 "ai.issue.delete_allowed": "5329d63b",
 "ai.issue.loose_end": "1a5d71fe",
 "ai.issue.not_followed": "3b4da2f3",
+"ai.issue.runs_noted": "dad15417",
+"ai.issue.runs_rebuilt": "29924222",
 "ai.plan.delete_allow": "d085edfe",
 "ai.quick.create": "803588e1",
 "ai.quick.done": "2f5a4f93",

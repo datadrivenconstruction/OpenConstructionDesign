@@ -1562,6 +1562,10 @@ impl Core {
                 });
             }
         }
+        // a deletion the person has to confirm says which runs are only drawn anew
+        if !validate::mass_issues_of(&self.ed.model, &tally, false).is_empty() || tally.size.deleted > caps.delete_above {
+            issues.extend(super::rel_value::run_issues(&self.plan, tally.of_table("mep_run")));
+        }
         issues.extend(super::rel_value::skip_issues(&self.plan));
         issues.extend(validate::truncation_issues(shown_rows, scan.total));
         self.note_variant_audit(&issues);

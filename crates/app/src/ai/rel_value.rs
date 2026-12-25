@@ -198,6 +198,39 @@ pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssu
     (out, many)
 }
 
+/// What the question about a mass deletion says of the runs: how many are rebuilt and made, how
+/// many of those carry edits made by hand (named here) and how many pinned ones stay.
+pub fn run_issues(st: &PlanState, (deleted, created): (usize, usize)) -> Vec<PlanIssue> {
+    if deleted == 0 {
+        return vec![];
+    }
+    let mut noted: Vec<String> = vec![];
+    let (mut pinned, mut hand) = (0usize, 0usize);
+    for it in st.items.iter().filter(|it| it.checked) {
+        for s in st.skips.get(&it.id).into_iter().flatten().filter(|s| s.cat == "mep_run") {
+            if s.why.starts_with(super::project_plan::REPLACED) {
+                let edits = s.why.split_once("go with it: ").map_or("", |x| x.1);
+                noted.push(format!("{} ({edits})", s.id));
+            } else if s.why.starts_with("changed by hand") {
+                hand += 1;
+            } else if s.why.starts_with("pinned") {
+                pinned += 1;
+            }
+        }
+    }
+    let warn = |text_key, args| PlanIssue { level: IssueLevel::Warn, item: None, el: None, text_key, args, names: vec![] };
+    let mut out = vec![];
+    // fewer new runs than old ones is a removal, which "rebuilt" would hide
+    if created >= deleted {
+        let counts = [deleted, created, noted.len() + hand, pinned].map(|n| n.to_string()).to_vec();
+        out.push(warn("ai.issue.runs_rebuilt", counts));
+    }
+    if !noted.is_empty() {
+        out.push(warn("ai.issue.runs_noted", vec![noted.join(", ")]));
+    }
+    out
+}
+
 /// Card warnings for the elements the plan's items skipped.
 pub fn skip_issues(st: &PlanState) -> Vec<PlanIssue> {
     let mut out = vec![];

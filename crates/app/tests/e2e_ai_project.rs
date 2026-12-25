@@ -600,10 +600,17 @@ fn standpipes_and_sprinklers_survive_each_others_sync() {
 fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let mut ed = editor();
     let spec = json!({"typology": "apartment_section", "floors": 9});
-    let provider = two_turns(
-        tool("generate_project", json!({"spec": spec})),
-        tool("revise_project", json!({"changes": {"floors": 12}})),
-    );
+    let revise = || vec![tool("revise_project", json!({"changes": {"floors": 12}}))];
+    let done = || vec![Script::Text("done".to_string())];
+    // the revision is asked for twice: declined first, then applied
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": spec}))],
+        done(),
+        revise(),
+        done(),
+        revise(),
+        done(),
+    ]);
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "make it", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
@@ -629,6 +636,29 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         assert_eq!(have, count(&ed.model, kind), "every {kind} has a key");
     }
 
+    // a note made by hand on some runs, a pin on others
+    let runs9 = ids(&ed.model, "mep_run");
+    let noted: Vec<i64> = runs9.iter().copied().step_by(40).collect();
+    let pinned: Vec<i64> = runs9.iter().copied().skip(20).step_by(40).collect();
+    for id in &noted {
+        ed.model.set_prop("mep_run", *id, "Note", Some((rusqlite::types::Value::Text("check".into()), ""))).unwrap();
+    }
+    for id in &pinned {
+        ed.model.pin(&[("mep_run", *id)]).unwrap();
+    }
+    ed.reload().unwrap();
+    let before = live_hash(&ed.model);
+
+    // the guard asks before anything is deleted, and declining leaves the model as it was
+    turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
+    assert!(!s.can_apply(), "the deletion is not asked about");
+    let asked = plan_of(&s);
+    let size = |k: &str| matches!(k, "ai.issue.mass_delete" | "ai.issue.delete_large");
+    assert!(asked.issues.iter().any(|i| size(i.text_key)), "{:?}", asked.issues);
+    s.reject();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(live_hash(&ed.model), before, "declined, and the model changed");
+
     let t = Instant::now();
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
     let results = tool_results(&provider);
@@ -637,6 +667,10 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let reply = parsed(last);
     assert_eq!(reply["project_id"], "P1", "{reply}");
     let deleted = reply["changes"]["deleted"].as_i64().unwrap();
+    let plan = plan_of(&s);
+    let said = |key: &str| plan.issues.iter().find(|i| i.text_key == key).map(|i| i.args.clone());
+    let counts = said("ai.issue.runs_rebuilt").expect("the question says what happens to the runs");
+    let named = said("ai.issue.runs_noted").map_or_else(String::new, |a| a[0].clone());
     apply_revision_and_check(&mut s, &mut ed);
     eprintln!(
         "gen1 timing e2e: revise 9 -> 12 storeys {:.0} ms, changes {}",
@@ -648,7 +682,14 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let walls12 = ids(&ed.model, "wall");
     let kept = walls9.iter().filter(|w| walls12.contains(w)).count();
     assert_eq!(kept, walls9.len(), "every wall of floors 1-9 keeps its id");
-    assert_eq!(deleted, 0, "nothing is deleted and created again");
+    let runs12 = ids(&ed.model, "mep_run");
+    let lost: Vec<i64> = runs9.iter().copied().filter(|i| !runs12.contains(i)).collect();
+    assert_eq!(deleted, lost.len() as i64, "only runs are deleted");
+    assert_eq!(counts[0], lost.len().to_string(), "{counts:?}");
+    let gone: Vec<&i64> = pinned.iter().filter(|i| !runs12.contains(i)).collect();
+    assert!(gone.is_empty(), "pinned runs lost: {gone:?}");
+    let unnamed: Vec<&i64> = noted.iter().filter(|i| lost.contains(i) && !named.contains(&format!("{i} ("))).collect();
+    assert!(unnamed.is_empty(), "noted runs lost without being named: {unnamed:?} in {named}");
     // the roof moves up and the top floor's stairs and shafts reach new levels: in place
     for (t, before) in &kept9 {
         let now = ids(&ed.model, t);
@@ -659,11 +700,13 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let keys12 = generator_keys(&ed);
     let moved: Vec<_> = keys9
         .iter()
-        .filter(|(el, k)| keys12.get(*el) != Some(*k))
+        // a run that is replaced takes its key with it
+        .filter(|(el, k)| (el.0 != "mep_run" || keys12.contains_key(*el)) && keys12.get(*el) != Some(*k))
         .collect();
     // the old top floor gains its stair and the roof key stays: nothing may change key
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
     ed.undo();
+    assert_eq!(live_hash(&ed.model), before, "one undo restores all");
     assert_eq!(count(&ed.model, "stair"), stairs9);
     assert_eq!(count(&ed.model, "level"), levels9);
     assert_eq!(ids(&ed.model, "wall"), walls9);
