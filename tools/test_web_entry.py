@@ -374,6 +374,11 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(self.runs["unmount_dirty"]["copies"], 1)
         self.assertEqual((self.runs["leave_untold"]["left"], self.runs["leave_clean"]["left"]), (1, 0))
 
+    def test_a_copy_does_not_depend_on_the_database_write_of_a_page_that_goes(self):
+        self.assertEqual((self.runs["leave_database_lost"]["asked"], self.runs["leave_database_lost"]["left"]), (0, 1))
+        self.assertEqual((self.runs["leave_offered"]["offered"], self.runs["leave_offered"]["left"]), (True, 0))
+        self.assertEqual((self.runs["leave_too_big"]["asked"], self.runs["leave_too_big"]["left"]), (1, 0))
+
     def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
         r = self.runs["other_tab_open"]
         self.assertFalse(r["offered"], "its tab is still open")

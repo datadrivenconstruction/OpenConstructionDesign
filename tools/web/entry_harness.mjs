@@ -136,7 +136,7 @@ function plain(m) {
 
 async function run(mount, name, width, script, times = {}) {
   page(width);
-  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS"]) globalThis[k] = times[k];
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS", "__DDC_PARTING_MAX"]) globalThis[k] = times[k];
   globalThis.Worker = times.noWorker ? undefined : FakeWorker;
   globalThis.__ddc = { calls: [] };
   globalThis.__rows = new Map();
@@ -987,6 +987,38 @@ out.push(await run(mount, "nowhere", 1400, async ({ h, ed, posted, el, last }) =
   h.unmount();
   return { asked, told, after, still };
 }, { __DDC_NOTE_MS: 50 }));
+
+// the browser drops the database write of a page that goes: the copy in local storage is offered,
+// and it goes with Discard; a package too big for it makes the browser ask first
+for (const [name, max] of [["leave_database_lost", undefined], ["leave_too_big", 10]]) {
+  const had = globalThis.localStorage;
+  const kept = shelf({});
+  out.push(await run(mount, name, 1400, async ({ h, ed, posted }) => {
+    globalThis.__rows.full = true;
+    h.post(open("edit", true, true));
+    await answerFiles(h, posted, 0);
+    await sleep(30);
+    ed.rev = 7; ed.change(7);
+    let asked = 0;
+    for (const type of ["beforeunload", "pagehide"]) for (const f of [...listeners]) f({ type, preventDefault: () => asked++ });
+    const left = Object.keys(kept).filter((k) => k.startsWith("ddc-editor-leaving:")).length;
+    h.unmount();
+    return { asked, left };
+  }, { __DDC_PARTING_MAX: max }));
+  if (!max) out.push(await run(mount, "leave_offered", 1400, async ({ h, posted, el }) => {
+    h.post(open("edit", true, true, "en"));
+    await answerFiles(h, posted, 0);
+    await sleep(40);
+    const box = dialog(el);
+    const offered = !!box;
+    if (box) pressIn(box, "discard");
+    await sleep(40);
+    const left = Object.keys(kept).filter((k) => k.startsWith("ddc-editor-leaving:")).length;
+    h.unmount();
+    return { offered, left };
+  }));
+  globalThis.localStorage = had;
+}
 
 // a host with its own AI settings (open.ai.chat): the panel's envelopes go out as is, replies come back as is
 out.push(await run(mount, "erp_chat", 1400, async ({ h, ed, last }) => {

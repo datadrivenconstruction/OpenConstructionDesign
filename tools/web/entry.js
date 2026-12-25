@@ -39,6 +39,8 @@ const COPY_SHARE = 10; // building copies takes at most this fraction (1/n) of t
 const noteAfterMs = () => globalThis.__DDC_NOTE_MS ?? 5000; // neither the ERP nor this browser has the edits for this long: say so
 const LOOK_AGAIN_MS = 3000;
 const MARK = "ddc-editor-edited:"; // local storage: time of the last edit of a record's key
+const PARTING = "ddc-editor-leaving:"; // local storage: the copy a page wrote while it went
+const partingMax = () => globalThis.__DDC_PARTING_MAX ?? 1536 * 1024; // local storage holds about 5 MB for the whole site
 const TAB_LOCK = "ddc-editor-tab:";
 const snapMax = () => globalThis.__DDC_SNAP_MAX ?? 32 * 1024 * 1024; // the ERP takes 64 MiB; one copy per project
 
@@ -64,6 +66,41 @@ const RESTORE_TEXT = {
 };
 const RTL = new Set(["ar", "he", "fa", "ur"]);
 const restoreText = (locale) => RESTORE_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || RESTORE_TEXT.en;
+
+/** Copies in local storage: written before the call returns, while a database write of a page that
+ * goes can be lost with it. Small packages only. */
+const parting = {
+  put(rec) {
+    if (rec.bytes.length > partingMax()) return false;
+    try {
+      let s = "";
+      for (let i = 0; i < rec.bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, rec.bytes.subarray(i, i + 0x8000));
+      globalThis.localStorage.setItem(PARTING + rec.project, JSON.stringify({ ...rec, bytes: btoa(s) }));
+      return true;
+    } catch {
+      return false; // storage off or full
+    }
+  },
+  drop(key) { try { globalThis.localStorage?.removeItem(PARTING + key); } catch { /* storage off */ } },
+  get(key) {
+    try {
+      const rec = JSON.parse(globalThis.localStorage.getItem(PARTING + key));
+      return { ...rec, project: key, bytes: Uint8Array.from(atob(rec.bytes), (c) => c.charCodeAt(0)) };
+    } catch {
+      return null;
+    }
+  },
+  keys: (project) => localKeys(PARTING, project),
+};
+
+function localKeys(prefix, project) {
+  try {
+    const s = globalThis.localStorage;
+    return Array.from({ length: s?.length ?? 0 }, (_, i) => s.key(i)).filter((k) => k?.startsWith(`${prefix}${project}#`)).map((k) => k.slice(prefix.length));
+  } catch {
+    return [];
+  }
+}
 
 /** The copies as one mount uses them. The database stays open: a page that is going away has no time to open it. */
 function snapStore() {
@@ -106,14 +143,25 @@ function snapStore() {
       }
     });
   };
-  const del = (key) => run("readwrite", (s) => s.delete(key));
+  const del = (key) => {
+    parting.drop(key);
+    return run("readwrite", (s) => s.delete(key));
+  };
   return {
     open,
     del,
-    put: (rec) => run("readwrite", (s) => s.put(rec)),
-    /** Written without waiting for anything: for a page that is going away. */
+    async put(rec) {
+      const ok = await run("readwrite", (s) => s.put(rec));
+      if (ok && !(parting.get(rec.project)?.at > rec.at)) parting.drop(rec.project);
+      return ok;
+    },
+    /** Written without waiting for anything, for a page that is going away; true when the copy is there for sure. */
     putNow(rec) {
-      if (!ready) return void this.put(rec);
+      const kept = parting.put(rec);
+      if (!ready) {
+        run("readwrite", (s) => s.put(rec));
+        return kept;
+      }
       try {
         const tx = ready.transaction(SNAP_STORE, "readwrite");
         tx.objectStore(SNAP_STORE).put(rec);
@@ -121,14 +169,17 @@ function snapStore() {
       } catch {
         // the copy before it stays
       }
+      return kept;
     },
     /** The usable copies of a project, newest first; expired ones go. */
     async all(project) {
       const keys = await run("readonly", (s) => s.getAllKeys());
       const out = [];
-      for (const key of Array.isArray(keys) ? keys : []) {
+      for (const key of new Set([...(Array.isArray(keys) ? keys : []), ...parting.keys(project)])) {
         if (key !== project && !String(key).startsWith(`${project}#`)) continue;
-        const rec = await run("readonly", (s) => s.get(key));
+        const slow = await run("readonly", (s) => s.get(key));
+        const last = parting.get(key);
+        const rec = last && !(slow?.at > last.at) ? last : slow;
         if (!rec || rec === true) continue;
         const ok = rec.v === SNAP_VERSION && rec.bytes?.length > 0 && Number.isFinite(rec.at) && Date.now() - rec.at < SNAP_MAX_AGE_MS;
         if (ok) out.push(rec);
@@ -149,12 +200,7 @@ const marks = {
   set(key) { try { globalThis.localStorage?.setItem(MARK + key, String(Date.now())); } catch { /* storage off or full */ } },
   drop(key) { try { globalThis.localStorage?.removeItem(MARK + key); } catch { /* storage off */ } },
   get(key) { try { return Number(globalThis.localStorage?.getItem(MARK + key)) || 0; } catch { return 0; } },
-  keys(project) {
-    try {
-      const s = globalThis.localStorage;
-      return Array.from({ length: s?.length ?? 0 }, (_, i) => s.key(i)).filter((k) => k?.startsWith(`${MARK}${project}#`)).map((k) => k.slice(MARK.length));
-    } catch { return []; }
-  },
+  keys: (project) => localKeys(MARK, project),
 };
 
 /** Tabs that are open now; null where the browser cannot tell (a page over plain http). */
@@ -554,7 +600,6 @@ export async function mount(element, host) {
     copied: -1, // revision the local copy holds
     copyAt: 0, // when the last copy was built
     copyTimer: 0,
-    nocopy: false, // this browser did not take the last copy
     noteTimer: 0,
     from: null, // the restored copy: it goes once this tab has its own
     base: null, // the ERP's time of the draft these edits build on
@@ -1007,7 +1052,6 @@ export async function mount(element, host) {
       if (!ok) console.warn("ddc editor: no local copy of the unsaved work (storage unavailable or full)");
     }
     if (st.gone || st.open !== b.open) return;
-    st.nocopy = !ok;
     clearTimeout(st.noteTimer);
     if (!ok) {
       st.noteTimer = setTimeout(() => st.dirty && !st.gone && tell(restoreText(st.loc).nocopy), noteAfterMs());
@@ -1018,23 +1062,23 @@ export async function mount(element, host) {
     st.from = null;
   }
 
-  /** The page or the project is going away: the last edits get their copy at once. */
+  /** The page or the project is going away: the last edits get their copy at once. False: there may be none. */
   function onLeave() {
-    if (st.gone || st.loading || !canWrite()) return;
+    if (st.gone || st.loading || !canWrite()) return true;
     try {
       const rev = ed.revision();
-      if (st.copied === rev || (!st.dirty && rev === st.quiet)) return;
+      if (st.copied === rev || (!st.dirty && rev === st.quiet)) return true;
       marks.set(ownKey()); // the editor tells of an edit with its next frame, which may never come
       const b = build();
-      if (b.pkg.length <= snapMax()) snaps.putNow(record(b));
+      return b.pkg.length <= snapMax() && snaps.putNow(record(b));
     } catch {
-      // the copy before it stays
+      return false; // the copy before it stays
     }
   }
 
-  /** The browser asks before it drops edits that neither the ERP nor this browser has. */
+  /** The browser asks before it drops edits that neither the ERP nor this browser has for sure. */
   function onBeforeLeave(e) {
-    if (e?.type !== "beforeunload" || st.gone || !st.dirty || !st.nocopy) return;
+    if (e?.type !== "beforeunload" || onLeave()) return;
     e.preventDefault();
     e.returnValue = "";
   }
@@ -1332,7 +1376,6 @@ export async function mount(element, host) {
     clearTimeout(st.noteTimer);
     st.copied = -1;
     st.built = st.from = null;
-    st.nocopy = false;
     st.base = m.draft?.updated_at ?? null;
     let stored = null;
     st.opens++;
