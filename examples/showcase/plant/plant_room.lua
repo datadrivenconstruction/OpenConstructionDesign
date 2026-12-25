@@ -722,9 +722,9 @@ local function pipe(o)
 end
 
 -- reinforcing collar where a branch leaves a header
-local function tee(p, u, header_dn, dn)
+local function tee(p, u, header_dn, dn, out)
   local h, d = DN[header_dn], DN[dn]
-  cyl(p + u * (h.c * 0.79), p + u * (h.c + 0.035), d.c + 0.012, ALUD, "tee collar", d.c - 0.004)
+  cyl(p + u * (h.c * 0.79), p + u * (h.c + (out or 0.035)), d.c + 0.012, ALUD, "tee collar", d.c - 0.004)
 end
 
 local function dished(p, u, dn)
@@ -1343,7 +1343,7 @@ for _, hx in ipairs{1.65, 3.55} do
        fit = {{1, 0.24, "flex"}, {1, 0.7, "gate", X}}, name = "brine out"}
   tee(V(x, Ybe, 3.38), Z * -1, 125, 80)
 end
-joint(V(4.55, S1Y, ZA), X, 125)
+joint(V(4.36, S1Y, ZA), X, 125)
 
 -- set 1 discharge back to the exchanger
 dished(V(P1[1] - 0.2, S1Y, ZA), X * -1, 125)
@@ -1387,7 +1387,7 @@ for _, hx in ipairs{1.65, 3.55} do
   local xr = hx + 0.4
   pipe{pts = {V(xr, Ycr, HPZ + 0.085), V(xr, Ycr, 2.68)}, dn = 80, band = RET, reverse = true,
        fit = {{1, 0.22, "flex"}, {1, 0.571, "strainer", X}}, name = "hp return"}
-  tee(V(xr, Ycr, 2.68), Z * -1, 100, 80)
+  tee(V(xr, Ycr, 2.68), Z * -1, 100, 80, 0.012) -- short: the strainer bolts end just below it
 end
 for _, x in ipairs{B1X, B2X} do
   for _, q in ipairs{{Ycf, 2.30}, {Ycr, 0.62}} do
