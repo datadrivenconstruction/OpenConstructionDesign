@@ -782,7 +782,8 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                 let ty = by_type.get(&w.wall_type).copied();
                 let len = wall_length(w);
                 let ops = ops_of.get(&w.id).copied().unwrap_or(0);
-                let face = faces.get(&w.id).copied().unwrap_or_default();
+                let flat = ddc_model::WallFace { gross: len * w.height, net: len * w.height, top: w.height, ..Default::default() };
+                let face = faces.get(&w.id).copied().unwrap_or(flat);
                 rows.push(Row {
                     sel: Some(Sel::Wall(w.id)),
                     id: w.id,
