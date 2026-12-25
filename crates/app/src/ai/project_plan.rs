@@ -1325,15 +1325,24 @@ fn delete_gone(
     rails_off_gone_stairs(cx, sy, asked, &mut gone)?;
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| order(&g.1.table));
+    // read before anything goes: a deleted wall re-joins its neighbours, which is no hand edit
+    let mut stand = vec![];
     for (rel, r) in gone {
-        match row_hash(&cx.ed.model, &r.table, r.id)? {
-            None => {}
-            Some(now) if now != r.row => {
+        if let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? {
+            let by_hand = now != r.row;
+            stand.push((rel, r, by_hand));
+        }
+    }
+    for (rel, r, by_hand) in stand {
+        match by_hand {
+            true => {
                 let why = "changed by hand after Apply: kept although the revision removes it";
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
             }
-            Some(_) => {
+            // gone with one deleted before it
+            false if row_hash(&cx.ed.model, &r.table, r.id)?.is_none() => {}
+            false => {
                 let at = if r.table == "opening" { host_of(&cx.ed.model, r.id)? } else { None };
                 match at.filter(|w| sy.held.contains(w)) {
                     Some(wall) => {
