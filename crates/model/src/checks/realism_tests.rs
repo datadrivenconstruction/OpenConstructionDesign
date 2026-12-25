@@ -718,6 +718,26 @@ fn a_section_swept_once_round_a_fine_ring_is_a_turned_part() {
     assert_eq!(swept("S355;bent=hot", casing(), 0.19, 96, 1.0, false, K_RADIUS), 1, "bent by its author");
     // the section carried 0.6 m outwards of a small path is a large ring
     assert_eq!(swept("S355", wall(-0.6, 0.3), 0.19, 96, 1.0, false, K_BENT), 1, "an offset section");
+    // an angle rolled into a ring and classed as a member is not excused, swept or revolved
+    let pts = (0..=96).map(|i| 2.0 * std::f64::consts::PI * f64::from(i % 96) / 96.0);
+    let path = Path3::polyline(pts.map(|a| v3(0.4 * a.cos(), 0.4 * a.sin(), 1.0)).collect());
+    let ring = Form::Revolve {
+        profile: wall(0.0, 0.0),
+        axis_o: v2(-0.4, 0.0),
+        axis_d: v2(0.0, 1.0),
+        start: 0.0,
+        end: 2.0 * std::f64::consts::PI,
+    };
+    for form in [Form::Sweep { profile: wall(0.0, 0.0), path }, ring] {
+        for (class, want) in [(None, 0), (Some("IfcMember"), 1)] {
+            let mut m = Model::open(":memory:").unwrap();
+            let l = m.add_level("L1", 0.0).unwrap();
+            let mut s = solid(l, "S355", form.clone());
+            s.ifc = class.map(|c| crate::solids::SolidIfc::new(c, None).unwrap());
+            m.add_solid(&s).unwrap();
+            assert_eq!(left_over(&m, &[K_BENT]).len(), want, "{class:?}");
+        }
+    }
 }
 
 #[test]

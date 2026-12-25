@@ -245,9 +245,10 @@ fn rodrigues(p: V3, o: V3, k: V3, a: f64) -> V3 {
 }
 
 /// A full turn of machine size, tighter than a bar bends even hot, is a turned or cast body; one
-/// the author calls bent is judged as bent.
-fn turned(si: &SectionInfo, t: &Tags, r: f64) -> bool {
-    t.bend.is_none()
+/// the author calls bent, or classes as a frame member, is judged as bent.
+fn turned(si: &SectionInfo, t: &Tags, member_class: bool, r: f64) -> bool {
+    !member_class
+        && t.bend.is_none()
         && r + 0.5 * si.depth <= TURNED_RADIUS_MAX
         && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot)
 }
@@ -321,7 +322,7 @@ struct Built {
     ext: Option<([f64; 3], [f64; 3])>,
 }
 
-fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part: Part) -> Built {
+fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, member_class: bool, part: Part) -> Built {
     let mut member = None;
     let mut info = None;
     let mut ext = None;
@@ -351,7 +352,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         Form::Sweep { profile, path } => {
             info = section_info(profile);
             if let Some(si) = info {
-                if !ring_radius(&si, path).is_some_and(|r| turned(&si, t, r)) {
+                if !ring_radius(&si, path).is_some_and(|r| turned(&si, t, member_class, r)) {
                     let (axis, radius) = path_axis(path);
                     let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
                     member = Some(mk(&si, w, false, radius));
@@ -362,7 +363,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
             info = section_info(profile);
             if let Some(si) = info {
                 let ring = revolve_axis(&si, *axis_o, *axis_d, *start, *end);
-                if let Some((axis, r, closed)) = ring.filter(|x| !(x.2 && turned(&si, t, x.1))) {
+                if let Some((axis, r, closed)) = ring.filter(|x| !(x.2 && turned(&si, t, member_class, x.1))) {
                     let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
                     member = Some(mk(&si, w, closed, Some(r)));
                 }
@@ -437,7 +438,7 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         // the class of the name, so that glass wool or foam glass is insulation, not glazing
         let glass = crate::material_look::look_of(&s.material).is_some_and(|l| l.key == "glass");
         let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass, thin_ok: false };
-        let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
+        let mut b = build(key, &s.form, &s.frame, z0, &tags, is_member_class(s.ifc.as_ref()), part);
         if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {
             mb.bearing = load_bearing(s.ifc.as_ref(), &s.material, si, &tags);
         }
@@ -474,6 +475,10 @@ fn comes_thin(material: &str, si: Option<&SectionInfo>, size: f64) -> bool {
 
 /// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
 /// material, a bent tag or a thin rolled section does, so stones, bricks and finishes are left out.
+fn is_member_class(ifc: Option<&SolidIfc>) -> bool {
+    ifc.is_some_and(|c| matches!(c.class.as_str(), "IfcColumn" | "IfcBeam" | "IfcMember"))
+}
+
 fn load_bearing(ifc: Option<&SolidIfc>, material: &str, si: &SectionInfo, tags: &Tags) -> bool {
     match ifc.map(|c| c.class.as_str()) {
         Some("IfcColumn" | "IfcBeam" | "IfcMember" | "IfcPile") => return true,
