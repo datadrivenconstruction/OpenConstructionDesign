@@ -110,6 +110,7 @@ jobs:
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
       - run: python tools/test_release_ready.py
+      - run: python tools/test_repo_checks.py
       - run: python tools/test_net_files.py
       # for the test jobs, which start much later
       - name: files from the net
