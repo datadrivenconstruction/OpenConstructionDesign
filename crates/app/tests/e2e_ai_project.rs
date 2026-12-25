@@ -638,6 +638,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
 
     // a note made by hand on some runs, a pin on others
     let runs9 = ids(&ed.model, "mep_run");
+    let (runs_was, comps_was) = (diag_runs(&ed), diag_comps(&ed));
     let noted: Vec<i64> = runs9.iter().copied().step_by(40).collect();
     let pinned: Vec<i64> = runs9.iter().copied().skip(20).step_by(40).collect();
     for id in &noted {
@@ -707,6 +708,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         .filter(|(el, k)| (el.0 != "mep_run" || keys12.contains_key(*el)) && keys12.get(*el) != Some(*k))
         .collect();
     // the old top floor gains its stair and the roof key stays: nothing may change key
+    diag_report(&runs_was, &diag_runs(&ed), &comps_was, &diag_comps(&ed), &keys9, &keys12);
     let mut of: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     for (el, _) in &moved {
         let n = of.entry(el.0.as_str()).or_default();
@@ -724,6 +726,134 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     assert_eq!(count(&ed.model, "stair"), stairs9);
     assert_eq!(count(&ed.model, "level"), levels9);
     assert_eq!(ids(&ed.model, "wall"), walls9);
+}
+
+/// id -> (system, level), size, points over the level.
+type DiagRun = ((String, String), String, Vec<[f64; 3]>);
+/// id -> (type, level, x, y, z, rotation)
+type DiagComp = (i64, String, [f64; 4]);
+
+fn diag_runs(ed: &Editor) -> BTreeMap<i64, DiagRun> {
+    let sql = "SELECT r.id, s.name, l.name, l.elevation, r.domain||' '||r.shape||' '||r.w||'x'||r.h||' wall '||r.wall||' ins '||r.insulation||' lin '||r.lining||' dn '||IFNULL(r.dn,'-'), r.points FROM mep_run r JOIN mep_system s ON s.id=r.system JOIN level l ON l.id=r.level";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| {
+        let z: f64 = r.get(3)?;
+        let text: String = r.get(5)?;
+        let pts = text
+            .split(';')
+            .filter(|p| !p.trim().is_empty())
+            .map(|p| {
+                let v: Vec<f64> = p.split_whitespace().map(|x| x.parse().unwrap()).collect();
+                [v[0], v[1], v[2] - z]
+            })
+            .collect();
+        Ok((r.get(0)?, ((r.get(1)?, r.get(2)?), r.get(4)?, pts)))
+    })
+    .unwrap()
+    .map(|r| r.unwrap())
+    .collect()
+}
+
+fn diag_comps(ed: &Editor) -> BTreeMap<i64, DiagComp> {
+    let sql = "SELECT c.id, c.ctype, l.name, c.x, c.y, c.z, c.rotation FROM comp c JOIN level l ON l.id=c.level";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, [r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?]))))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect()
+}
+
+fn diag_report(
+    was: &BTreeMap<i64, DiagRun>,
+    now: &BTreeMap<i64, DiagRun>,
+    cwas: &BTreeMap<i64, DiagComp>,
+    cnow: &BTreeMap<i64, DiagComp>,
+    k9: &BTreeMap<(String, i64), String>,
+    k12: &BTreeMap<(String, i64), String>,
+) {
+    let apart = |a: &[[f64; 3]], b: &[[f64; 3]]| -> f64 {
+        if a.len() != b.len() {
+            return f64::INFINITY;
+        }
+        let way = |rev: bool| {
+            (0..a.len())
+                .map(|i| {
+                    let q = b[if rev { b.len() - 1 - i } else { i }];
+                    (0..3).map(|j| (a[i][j] - q[j]).abs()).fold(0.0, f64::max)
+                })
+                .fold(0.0, f64::max)
+        };
+        way(false).min(way(true))
+    };
+    let lost: Vec<i64> = was.keys().copied().filter(|i| !now.contains_key(i)).collect();
+    let mut free: Vec<i64> = now.keys().copied().filter(|i| !was.contains_key(i)).collect();
+    let mut left = lost.clone();
+    for (name, size_too) in [("identical in place and size", true), ("same place, other size", false)] {
+        let mut hit: Vec<(i64, i64)> = vec![];
+        left.retain(|o| {
+            let a = &was[o];
+            let found = free.iter().position(|n| {
+                let b = &now[n];
+                a.0 == b.0 && apart(&a.2, &b.2) < 0.01 && (!size_too || a.1 == b.1)
+            });
+            found.map(|i| hit.push((*o, free.remove(i)))).is_none()
+        });
+        eprintln!("RUNS {name}: {}", hit.len());
+        for (o, n) in hit.iter().take(3) {
+            eprintln!("  {o} -> {n} {:?} was {} {:?} now {} {:?}", was[o].0, was[o].1, was[o].2, now[n].1, now[n].2);
+        }
+    }
+    eprintln!("RUNS really moved: {} of {} replaced ({} drawn)", left.len(), lost.len(), free.len());
+    let mut shown = 0;
+    let (mut near, mut none) = (0, 0);
+    for o in &left {
+        let a = &was[o];
+        let best = now
+            .iter()
+            .filter(|(i, b)| !was.contains_key(i) && a.0 == b.0)
+            .map(|(i, b)| (apart(&a.2, &b.2), *i))
+            .min_by(|x, y| x.0.total_cmp(&y.0));
+        match best {
+            None => none += 1,
+            Some((d, _)) if d < 0.1 => near += 1,
+            _ => {}
+        }
+        if shown < 3 {
+            shown += 1;
+            eprintln!("  {o} {:?} {} {:?} nearest {:?}", a.0, a.1, a.2, best.map(|(d, i)| (d, i, &now[&i].1, &now[&i].2)));
+        }
+    }
+    eprintln!("RUNS moved: nearest under 0.1 m {near}, no run of that system and storey {none}");
+    let same = |a: &DiagComp, b: &DiagComp| a.0 == b.0 && a.1 == b.1 && (0..4).all(|j| (a.2[j] - b.2[j]).abs() < 0.01);
+    let mut of: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (el, k) in k9.iter().filter(|(el, k)| el.0 == "comp" && k12.get(*el) != Some(*k)) {
+        let Some(a) = cwas.get(&el.1) else { continue };
+        let holder = k12.iter().find(|(e, v)| e.0 == "comp" && *v == k).map(|x| x.0 .1);
+        let twin = cnow.iter().find(|(i, b)| **i == el.1 && same(a, b)).or_else(|| cnow.iter().find(|(_, b)| same(a, b)));
+        let (what, note) = match twin {
+            Some((&i, _)) => {
+                let key = k12.get(&("comp".to_string(), i));
+                let what = match (i == el.1, key == Some(k)) {
+                    (true, _) => "same piece, same id, other key text",
+                    (false, true) => "same piece, other id, same key",
+                    (false, false) => "same piece, other id and other key",
+                };
+                (what, format!("id {} -> {i}, key {k} -> {key:?}", el.1))
+            }
+            None => (
+                "no piece of that type at that place",
+                format!("id {} type {} {} {:?} key {k}, old key on {holder:?} {:?}", el.1, a.0, a.1, a.2, holder.and_then(|i| cnow.get(&i))),
+            ),
+        };
+        of.entry(what).or_default().push(note);
+    }
+    eprintln!("COMPS {} -> {}", cwas.len(), cnow.len());
+    for (what, list) in of {
+        eprintln!("COMPS {what}: {}", list.len());
+        for x in list.iter().take(3) {
+            eprintln!("  {x}");
+        }
+    }
 }
 
 /// Generator key by (table, element id).
