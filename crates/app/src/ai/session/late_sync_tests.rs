@@ -148,3 +148,46 @@ fn a_failed_refresh_leaves_the_agents_call_undone_until_the_next_one() {
     let seen: J = serde_json::from_str(&out.text).unwrap();
     assert_eq!(seen["total"], 2, "the next call brings a good copy: {seen}");
 }
+
+#[test]
+fn a_copy_that_cannot_be_made_leaves_the_agents_call_undone() {
+    let mut r = Rig::new();
+    let late = r.wall(2.0);
+    // no copy of a database can be written inside a transaction
+    r.ed.model.sql().execute_batch("BEGIN").unwrap();
+    let read = r.ask("query_spatial", count());
+    let write = r.ask("delete_elements", delete(late));
+    assert!(!r.s.sync_out, "no copy went out");
+    r.ed.model.sql().execute_batch("ROLLBACK").unwrap();
+    for rx in [read, write] {
+        let out = r.answer(rx);
+        let v: J = serde_json::from_str(&out.text).unwrap();
+        assert!(out.is_error, "{v}");
+        assert_eq!((&v["reason"], &v["code"]), (&json!("model_changed"), &json!("busy")), "{v}");
+    }
+    assert!(r.s.agent_draft(ACTOR).is_none(), "nothing was drafted");
+
+    let again = r.ask("query_spatial", count());
+    let out = r.answer(again);
+    let seen: J = serde_json::from_str(&out.text).unwrap();
+    assert_eq!(seen["total"], 2, "{seen}");
+}
+
+#[test]
+fn a_second_copy_landing_after_an_apply_does_not_hold_the_session() {
+    let mut r = Rig::new();
+    r.wall(2.0);
+    let sent = r.ed.model.change_head();
+    r.s.asked = sent;
+    r.s.sync_out = true;
+    r.s.on_message(FromWorker::Synced { head: sent }, &mut r.ed);
+    assert!(!r.s.sync_out);
+    // what an Apply leaves
+    r.wall(3.0);
+    let applied = r.ed.model.change_head();
+    r.s.head = applied;
+    r.s.asked = applied;
+    r.s.on_message(FromWorker::Synced { head: sent }, &mut r.ed);
+    assert_eq!(r.s.head, applied);
+    assert!(!r.s.sync_out, "nothing is on its way, so Apply must not wait");
+}

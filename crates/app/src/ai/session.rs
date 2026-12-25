@@ -3507,7 +3507,9 @@ impl UiSession {
         self.agent_out += 1;
         // never the chat's switch: its yes, or a local chat provider, is not this agent's
         let pictures = super::ui::connect::snapshots_on(&ed.model);
-        self.send(ToWorker::Mcp { call, pictures, need: self.asked });
+        // still stale: the copy could not be made, and the one the worker has is not enough
+        let need = if ed.model.plan_stale(self.asked) { ed.model.change_head() } else { self.asked };
+        self.send(ToWorker::Mcp { call, pictures, need });
     }
 
     /// A refresh on its way does not count for a change made after it was sent.
@@ -4396,14 +4398,15 @@ impl UiSession {
                 self.events.push_back(UiEvent::Preparing { done, total })
             }
             FromWorker::Synced { head } => {
-                self.head = head;
+                // a second copy of the same state can land after an Apply has moved the head on
+                self.head = self.head.max(head);
                 if let Some(p) = self.plan.as_ref().filter(|_| self.sync_out) {
                     // the recompiled card follows this message: its rows are compared with these
                     self.track.on_synced(crate::ai::ui::plan_delta::keyed(&p.items, &p.diff));
                     self.events.push_back(UiEvent::Replanned);
                 }
                 self.asked = self.asked.max(head);
-                self.sync_out = head < self.asked;
+                self.sync_out = self.head < self.asked;
             }
             FromWorker::NeedSync => {
                 self.sync_out = false;
