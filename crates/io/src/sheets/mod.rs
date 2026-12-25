@@ -1415,7 +1415,7 @@ pub fn compose_stamped(
                             pen.fill(rs.clone(), 255, CUT);
                         }
                         let core = joined.as_ref().is_some_and(|j| j.core[at]);
-                        if let Some(step) = line_roles::core_step(vp.scale).filter(|_| core && !quiet(p)) {
+                        if let Some(step) = line_roles::core_step(vp.scale, material).filter(|_| core && !quiet(p)) {
                             for s in hatch_rings(&rs, 45.0, step) {
                                 pen.line(s.to_vec(), false, wt.hatch, HATCH);
                             }
