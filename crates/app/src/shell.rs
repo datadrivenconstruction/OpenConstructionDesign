@@ -1521,10 +1521,8 @@ impl EditorApp {
         let base = d.row + self.chrome.tasks.window_h;
         // the popup of a newer version stands beside an open panel, never over its buttons
         let mut screen = ctx.screen_rect();
-        let mut keep = crate::ai::ui::card::toast_keep();
-        if false && edge < screen.right() && s.toasts.live.iter().any(crate::update::is_popup) {
-            keep.insert(0, egui::Rect::from_min_max(area.right_top(), egui::pos2(screen.right(), area.bottom())));
-            screen.max.x = edge;
+        if s.toasts.live.iter().any(crate::update::is_popup) {
+            screen.max.x = screen.max.x.max(edge);
         }
         let bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
@@ -1536,7 +1534,7 @@ impl EditorApp {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
         } else {
-            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &keep)
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, screen, &crate::ai::ui::card::toast_keep())
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {
