@@ -161,9 +161,9 @@ pub struct WallFace {
     pub core_net: f64,
     /// Every layer's thickness times its own face, openings not taken out.
     pub gross_volume: f64,
-    /// Volume of a trimmed or raised wall with its corner joints, openings and cuts by joined
-    /// elements filled; `None` when it is a plain prism.
-    pub built_gross: Option<f64>,
+    /// Volume of the openings in a trimmed or raised wall, those cut by the shape of their family
+    /// left out; `None` when the wall is a plain prism.
+    pub filled: Option<f64>,
     /// Highest point of the wall above its base.
     pub top: f64,
     /// Gross face over the axis length.
@@ -248,7 +248,7 @@ impl Model {
                 net,
                 core_net: net,
                 gross_volume: gross * w.thickness,
-                built_gross: None,
+                filled: None,
                 top: w.height,
                 mean_height: w.height,
             });
@@ -285,7 +285,7 @@ impl Model {
             net,
             core_net: net,
             gross_volume: gross * w.thickness,
-            built_gross: None,
+            filled: None,
             top: ddc_geom::top::pieces(&top, 0.0, w.len).iter().map(|p| p.1.max(p.3)).fold(0.0, f64::max),
             mean_height: if w.len > 0.0 { gross / w.len } else { w.height },
         };
@@ -299,27 +299,38 @@ impl Model {
             out.gross_volume += (core_gross - gross) * thick;
             filled += (core_plain - plain) * thick;
         }
-        out.built_gross = Some(self.unjoined_volume(w.id)? + filled);
+        out.filled = Some(filled);
         Ok(out)
     }
 
-    /// Net volume of a wall before joined elements and shaped openings were cut out of it.
-    fn unjoined_volume(&self, wall: i64) -> Result<f64, Error> {
-        let ratios: Option<String> = self
-            .db
-            .prepare_cached("SELECT ratios FROM join_cache WHERE kind='wall' AND ref=?1")?
-            .query_row([wall], |r| r.get(0))
-            .optional()?;
-        let ratios: Vec<(i64, f64)> = ratios.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default();
-        let mut st = self.db.prepare_cached("SELECT pos, volume FROM wall_qty WHERE wall=?1")?;
-        let rows = st.query_map([wall], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?;
-        let mut sum = 0.0;
-        for row in rows {
-            let (pos, v) = row?;
-            let left = ratios.iter().find(|r| r.0 == pos).map_or(1.0, |r| r.1);
-            sum += if left > 1e-9 { v / left } else { v };
+    /// Gross volume of every trimmed or raised wall: its layers with their corner joints, before
+    /// openings, columns and joined elements are taken out. A plain prism is not in the map.
+    pub fn built_wall_gross(&self) -> Result<std::collections::HashMap<i64, f64>, Error> {
+        let mut out: std::collections::HashMap<i64, f64> =
+            self.wall_face_areas()?.into_iter().filter_map(|(id, f)| Some((id, f.filled?))).collect();
+        if out.is_empty() {
+            return Ok(out);
         }
-        Ok(sum)
+        let mut st = self.db.prepare("SELECT id, level FROM wall")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut used = std::collections::HashSet::new();
+        for row in rows {
+            let (id, level) = row?;
+            if out.contains_key(&id) {
+                used.insert(level);
+            }
+        }
+        for (level, elevation) in crate::walls::levels(&self.db)? {
+            if !used.contains(&level) {
+                continue;
+            }
+            for (wall, _, _, _, volume) in crate::walls::level_walls(&self.db, level, elevation)?.rows {
+                if let Some(v) = out.get_mut(&wall) {
+                    *v += volume;
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Lowest wall base and highest point of the walls and roofs, m; `None` without walls.

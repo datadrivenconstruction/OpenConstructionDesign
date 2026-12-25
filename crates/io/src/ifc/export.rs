@@ -729,6 +729,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         ids.into_iter().zip(all).collect()
     };
     let faces = model.wall_face_areas().map_err(|e| e.to_string())?;
+    let built_gross = model.built_wall_gross().map_err(|e| e.to_string())?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -1368,7 +1369,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             // quantities (equal to the model's wall_qty)
             let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
             let face = faces.get(&w.id).copied().unwrap_or_default();
-            let gross = face.built_gross.unwrap_or(area * w.height);
+            let gross = built_gross.get(&w.id).copied().unwrap_or(area * w.height);
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
             };
