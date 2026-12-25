@@ -71,6 +71,13 @@ class NetFiles(unittest.TestCase):
         with open(dest, "rb") as f:
             self.assertEqual(f.read(), DATA)
 
+    def test_one_missing_file_does_not_keep_the_others_away(self):
+        rows = [("tests", "0" * 64, "https://down.example/a"), ("tests", "1" * 64, "https://down.example/b"), ("tests", SHA, URL)]
+        with mock.patch.object(nf, "listed", return_value=rows):
+            with self.assertRaisesRegex(nf.Failed, "(?s)cannot fetch https://down.example/a.*not asked.*/b"):
+                nf.fill(self.dir, ["tests"], **self.how(*[http(503)] * 4, DATA))
+        self.assertEqual((self.asked, nf.cached(self.dir, SHA)), (5, DATA))
+
     def test_an_unlisted_url_is_refused(self):
         with self.assertRaisesRegex(nf.Failed, "not listed"):
             nf.get(URL + "b", os.path.join(self.dir, "out"), **self.how())
