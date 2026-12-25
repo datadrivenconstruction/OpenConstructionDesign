@@ -930,6 +930,7 @@ mod tests {
         };
         let mut a = Shots::open(&scene(), Units::default()).unwrap();
         let before = shoot(&mut a);
+        assert!(before.chunks(4).any(|p| p != &before[..4]), "the first picture is one flat colour");
         let _b = Shots::open(&Editor::new_in_memory().unwrap(), Units::default()).unwrap();
         let after = shoot(&mut a);
         assert_eq!(before.len(), after.len());
