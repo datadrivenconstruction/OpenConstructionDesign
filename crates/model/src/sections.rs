@@ -835,9 +835,16 @@ impl Model {
         solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
-        if !is_cut {
-            drains.iter().for_each(|d| add(&d.1));
-        }
+        // the drainage of the roofs before the viewer and within the view depth
+        let drains: Vec<&(i64, ddc_geom::mesh::Mesh)> = drains
+            .iter()
+            .filter(|d| {
+                let w = d.1.positions.iter().map(|p| v2(-u.y, u.x).dot(v2(p.x, p.y) - a));
+                let (lo, hi) = w.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
+                !is_cut && hi >= 0.0 && (!spec.far_clip || lo <= spec.depth)
+            })
+            .collect();
+        drains.iter().for_each(|d| add(&d.1));
         let left = cap.saturating_sub(tris.len());
         comps.faces(&seen_comps, left, &mut tris);
         let fr = Frame {
@@ -943,7 +950,7 @@ impl Model {
         }
         self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, occ)?;
         if !is_cut {
-            drain_prims(drains, &fr, occ, &mut prims, &mut grow);
+            drain_prims(&drains, &fr, occ, &mut prims, &mut grow);
         }
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
@@ -1134,7 +1141,7 @@ fn hiding_solids(solids: &[(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)],
 
 /// The drainage of the roofs in an elevation, by its outline. Its lines are `Beyond`: the contour of
 /// the building and the height of its eaves are read from the projected ones.
-fn drain_prims(drains: &[(i64, ddc_geom::mesh::Mesh)], f: &Frame, occ: &section::Occluders, prims: &mut Vec<ViewPrim>, grow: &mut dyn FnMut(V2)) {
+fn drain_prims(drains: &[&(i64, ddc_geom::mesh::Mesh)], f: &Frame, occ: &section::Occluders, prims: &mut Vec<ViewPrim>, grow: &mut dyn FnMut(V2)) {
     let n = v2(-f.u.y, f.u.x);
     let w = |p: ddc_geom::V3| n.dot(v2(p.x, p.y) - f.o);
     let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - f.o).dot(f.u), p.z);

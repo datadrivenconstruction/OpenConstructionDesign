@@ -19,8 +19,8 @@ const BEHIND: f64 = 1.0;
 const PAST: f64 = 0.6;
 /// Least distance between two pipes of a roof.
 const APART: f64 = 0.4;
-/// Shortest pipe.
-const SHORT: f64 = 0.6;
+/// Shortest pipe down a wall; one that swings back to the wall needs its offset more.
+const SHORT: f64 = 0.44;
 
 /// A straight piece of a wall: its axis, the offsets of its faces to the left of a -> b, its height.
 #[derive(Clone, Copy, Debug)]
@@ -158,7 +158,8 @@ impl Site<'_> {
             foot = (self.low)(q + e.out * (face + PIPE_OFF + PIPE_R), p.z);
         }
         let (face, on_wall) = found?;
-        if p.z - foot < SHORT {
+        let swing = (GUTTER_R - face - PIPE_OFF - PIPE_R).abs();
+        if p.z - foot < (SHORT + swing).max(0.6) {
             return None;
         }
         let blocked = self.holes.iter().any(|h| {
@@ -206,7 +207,8 @@ impl Site<'_> {
 
 /// The downpipes of the edges, one per `spacing` of their length. A pipe stands in the middle of
 /// its share; where an opening or a wall is in the way, at the nearest free corner of the facade,
-/// then at the nearest free place of the edge, then of another edge. No free place: no pipe.
+/// then at the nearest free place of the edge, then of another edge. Away from the walls it stands
+/// only on an edge without a facade, or where no wall has a free place. No free place: no pipe.
 pub fn stands(edges: &[Edge], spacing: f64, site: &Site) -> Vec<Stand> {
     let plan: Vec<(V2, V2, V2)> = edges.iter().map(|e| (flat(e.a), flat(e.b), e.out)).collect();
     let mut out: Vec<Stand> = vec![];
@@ -242,12 +244,10 @@ pub fn stands(edges: &[Edge], spacing: f64, site: &Site) -> Vec<Stand> {
             (flat(e.a) + e.dir() * u - p).len()
         };
         others.sort_by(|&i, &j| far(i).total_cmp(&far(j)));
-        let s = free(own, u0, CLEAR[0])
-            .filter(|s| s.on_wall)
-            .or_else(|| search(own, true))
-            .or_else(|| free(own, u0, CLEAR[0]))
-            .or_else(|| search(own, false))
-            .or_else(|| others.iter().find_map(|&i| search(i, true)));
+        let bare = || free(own, u0, CLEAR[0]).or_else(|| search(own, false));
+        let elsewhere = || others.iter().find_map(|&i| search(i, true));
+        let s = free(own, u0, CLEAR[0]).filter(|s| s.on_wall).or_else(|| search(own, true));
+        let s = s.or_else(|| if site.corners(&edges[own]).is_empty() { bare().or_else(elsewhere) } else { elsewhere().or_else(bare) });
         out.extend(s);
     }
     out
@@ -294,5 +294,24 @@ mod tests {
         let front = wall(v2(0.0, 0.0), v2(10.0, 0.0));
         let all = Hole { a: v2(-1.0, 0.0), b: v2(11.0, 0.0), z0: 0.0, z1: 2.1 };
         assert!(one(&[front], &[all], &|_, _| 0.0).is_empty());
+    }
+
+    #[test]
+    fn a_pipe_that_swings_back_to_the_wall_has_the_room_for_it() {
+        let front = Body { a: v2(0.0, 0.3), b: v2(10.0, 0.3), ..wall(v2(0.0, 0.0), v2(0.0, 0.0)) };
+        let e = Edge { inset: 0.8, ..eave(10.0) };
+        // 0.6 m from the edge to the face
+        let room = |foot: f64| stands(&[e], 20.0, &Site { bodies: &[front], holes: &[], low: &|_, _| foot }).len();
+        assert_eq!((room(2.2), room(1.9)), (0, 1));
+    }
+
+    #[test]
+    fn a_shut_facade_sends_its_pipe_to_the_next_wall() {
+        let glass = Hole { a: v2(-1.0, 0.0), b: v2(10.5, 0.0), z0: 0.0, z1: 2.9 };
+        let back = Edge { a: v3(0.0, 8.5, 3.0), b: v3(8.0, 8.5, 3.0), out: v2(0.0, 1.0), inset: 0.5 };
+        let bodies = [wall(v2(0.0, 0.0), v2(10.0, 0.0)), wall(v2(0.0, 8.0), v2(10.0, 8.0))];
+        // the edge runs 2 m past its shut facade: no wall there
+        let s = stands(&[eave(12.0), back], 20.0, &Site { bodies: &bodies, holes: &[glass], low: &|_, _| 0.0 });
+        assert!(s.len() == 1 && s[0].edge == 1 && s[0].on_wall, "{s:?}");
     }
 }

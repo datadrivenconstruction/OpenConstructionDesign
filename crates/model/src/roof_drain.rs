@@ -185,9 +185,10 @@ fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
 
 /// Edge details of one roof from its outline lines (absolute z), the walls and the ground:
 /// copings on the parapets around it, rain heads and downpipes through them; gutters and
-/// downpipes on the eaves of a roof without parapets. `low` as in [`Site`].
+/// downpipes on the eaves of a roof without parapets. `under(p)`: the roof covers the point `p`.
+/// `low` as in [`Site`].
 #[allow(clippy::too_many_arguments)]
-fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], holes: &[Hole], taken: &mut [bool], low: &dyn Fn(V2, f64) -> f64, r: &DetailRules, lod: Lod) -> Detail {
+fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], holes: &[Hole], taken: &mut [bool], under: &dyn Fn(V2) -> bool, low: &dyn Fn(V2, f64) -> f64, r: &DetailRules, lod: Lod) -> Detail {
     let mut d = Detail::default();
     if lines.is_empty() {
         return d;
@@ -198,18 +199,27 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], hol
     let top = lines.iter().map(|l| l.0.z.max(l.1.z)).fold(f64::MIN, f64::max);
     let outward = |a: V2, b: V2| {
         let dir = (b - a) * (1.0 / (b - a).len().max(1e-12));
-        let nn = v2(dir.y, -dir.x);
-        if nn.dot((a + b) * 0.5 - c) >= 0.0 {
-            nn
-        } else {
-            -nn
-        }
+        let (nn, mid) = (v2(dir.y, -dir.x), (a + b) * 0.5);
+        // the open side of the edge; the centre decides only where both sides are alike
+        let right = match (under(mid + nn * 0.01), under(mid - nn * 0.01)) {
+            (true, false) => false,
+            (false, true) => true,
+            _ => nn.dot(mid - c) >= 0.0,
+        };
+        if right { nn } else { -nn }
     };
     let outline: Vec<(V2, V2)> = lines
         .iter()
         .filter(|l| matches!(l.2, LineKind::Eave | LineKind::Rake))
         .map(|l| (h(l.0), h(l.1)))
         .collect();
+    // a parapet stands beside the outline: its outer side is that of the outline next to it
+    let outer = |w: &WallLine| {
+        let (mid, d) = ((w.a + w.b) * 0.5, (w.b - w.a) * (1.0 / (w.b - w.a).len().max(1e-12)));
+        let along = outline.iter().filter(|(a, b)| (*b - *a).cross(d).abs() < 0.1 * (*b - *a).len());
+        let next = along.min_by(|p, q| seg_dist(mid, p.0, p.1).total_cmp(&seg_dist(mid, q.0, q.1)));
+        next.map_or_else(|| outward(w.a, w.b), |(a, b)| outward(*a, *b))
+    };
     // a parapet: a wall along the outline that starts below the roof and stands above it
     let mut parapets: Vec<WallLine> = vec![];
     for (i, w) in walls.iter().enumerate() {
@@ -223,8 +233,7 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], hol
         }
     }
     for w in &parapets {
-        let mid = (w.a + w.b) * 0.5;
-        roof::coping(&mut d, w.a, w.b, w.top, w.t, r.coping_overhang, c - mid, lod);
+        roof::coping(&mut d, w.a, w.b, w.top, w.t, r.coping_overhang, -outer(w), lod);
     }
     // only what is near this roof can be in the way of its pipes
     let (lo, hi) = lines.iter().flat_map(|l| [h(l.0), h(l.1)]).fold((c, c), |(s, t), p| (v2(s.x.min(p.x), s.y.min(p.y)), v2(t.x.max(p.x), t.y.max(p.y))));
@@ -237,7 +246,7 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], hol
         // the outlets run through the parapet just above the roof surface
         let z = top + 0.1;
         let at = |p: V2| v3(p.x, p.y, z - 0.25);
-        let edges: Vec<Edge> = parapets.iter().map(|w| Edge { a: at(w.a), b: at(w.b), out: outward(w.a, w.b), inset: 0.0 }).collect();
+        let edges: Vec<Edge> = parapets.iter().map(|w| Edge { a: at(w.a), b: at(w.b), out: outer(w), inset: 0.0 }).collect();
         for s in stands(&edges, r.downpipe_spacing, &site) {
             let (o, w) = (edges[s.edge].out, &parapets[s.edge]);
             let face = h(s.p) + o * face_of(w, o);
@@ -300,6 +309,12 @@ fn rules(db: &Connection) -> DetailRules {
     DetailRules::from_lookup(|id| of[id].as_f64().or_else(|| of[id]["value"].as_f64()))
 }
 
+/// The extent of a roof in plan.
+fn extent(g: &Roof) -> (V2, V2) {
+    let none = (v2(f64::INFINITY, f64::INFINITY), v2(f64::NEG_INFINITY, f64::NEG_INFINITY));
+    g.faces.iter().flat_map(|f| &f.pts).fold(none, |(s, t), p| (v2(s.x.min(p.x), s.y.min(p.y)), v2(t.x.max(p.x), t.y.max(p.y))))
+}
+
 impl Model {
     /// Gutters, rain heads and downpipes of every roof, one body for each roof.
     pub(crate) fn roof_drains(&self) -> Vec<(i64, Mesh)> {
@@ -312,33 +327,42 @@ impl Model {
             return vec![];
         }
         let r = rules(&self.db);
-        let all = levels.into_iter().flat_map(|lv| self.roof_edge_details(lv, &r, Lod::Medium));
-        all.filter_map(|(id, d)| Some((id, d.parts.into_iter().find(|p| p.0 == Mat::Metal)?.1))).collect()
+        let all = self.edge_details(&levels, &r, Lod::Medium);
+        all.into_iter().filter_map(|(id, d)| Some((id, d.parts.into_iter().find(|p| p.0 == Mat::Metal)?.1))).collect()
     }
 
     /// Edge details of the level's roofs, absolute: copings, gutters, rain heads and downpipes.
     pub fn roof_edge_details(&self, level: i64, r: &DetailRules, lod: Lod) -> Vec<(i64, Detail)> {
+        self.edge_details(&[level], r, lod)
+    }
+
+    fn edge_details(&self, levels: &[i64], r: &DetailRules, lod: Lod) -> Vec<(i64, Detail)> {
         let roofs: Vec<(i64, i64)> = self
             .db
             .prepare("SELECT id, level FROM roof ORDER BY id")
             .and_then(|mut st| st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
             .unwrap_or_default();
-        if roofs.iter().all(|q| q.1 != level) {
+        if roofs.iter().all(|q| !levels.contains(&q.1)) {
             return vec![];
         }
         let shapes: Vec<(i64, i64, Roof)> = roofs.into_iter().filter_map(|(id, lv)| Some((id, lv, self.roof_geometry(id).ok()?))).collect();
         let ((mut walls, holes), ground) = (walls(&self.db), ground(&self.db));
         walls.extend(glazing(&self.db));
-        let mut taken = vec![false; walls.len()];
+        let boxes: Vec<(V2, V2)> = shapes.iter().map(|s| extent(&s.2)).collect();
         let mut out = vec![];
-        for (id, _, g) in shapes.iter().filter(|s| s.1 == level) {
-            let Ok(spec) = self.roof(*id) else { continue };
-            // a pipe over a lower roof ends on it
-            let low = |p: V2, z: f64| {
-                let under = shapes.iter().filter(|s| s.0 != *id).filter_map(|s| s.2.surface_at(p)).filter(|s| *s < z);
-                under.fold(ground, f64::max)
-            };
-            out.push((*id, edges_of(&g.edges(), spec.overhang, &walls, &holes, &mut taken, &low, r, lod)));
+        for level in levels {
+            let mut taken = vec![false; walls.len()];
+            for (k, (id, _, g)) in shapes.iter().enumerate().filter(|s| s.1 .1 == *level) {
+                let Ok(spec) = self.roof(*id) else { continue };
+                let (lo, hi) = boxes[k];
+                let meets = |b: &(V2, V2)| b.0.x < hi.x + 2.0 && b.1.x > lo.x - 2.0 && b.0.y < hi.y + 2.0 && b.1.y > lo.y - 2.0;
+                let others: Vec<&Roof> = (0..shapes.len()).filter(|&i| i != k && meets(&boxes[i])).map(|i| &shapes[i].2).collect();
+                let plans: Vec<Vec<V2>> = g.faces.iter().map(|f| f.pts.iter().map(|q| v2(q.x, q.y)).collect()).collect();
+                let under = |p: V2| plans.iter().any(|f| ddc_geom::predicates::point_in_ring(p, f) > 0);
+                // a pipe over a lower roof ends on it
+                let low = |p: V2, z: f64| others.iter().filter_map(|s| s.surface_at(p)).filter(|s| *s < z).fold(ground, f64::max);
+                out.push((*id, edges_of(&g.edges(), spec.overhang, &walls, &holes, &mut taken, &under, &low, r, lod)));
+            }
         }
         out
     }
@@ -375,7 +399,7 @@ mod tests {
         let mut taken = vec![false; walls.len()];
         for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
             taken.iter_mut().for_each(|t| *t = false);
-            let e = edges_of(&ring(20.0, 10.0, 9.3), 0.0, &walls, &[], &mut taken, &|_, _| 0.0, &r, lod);
+            let e = edges_of(&ring(20.0, 10.0, 9.3), 0.0, &walls, &[], &mut taken, &|_| false, &|_, _| 0.0, &r, lod);
             assert_eq!(copings(&e), 4, "{lod:?}");
             assert!(e.is_closed());
             let metal = e.parts.iter().find(|p| p.0 == Mat::Metal).unwrap();
@@ -385,7 +409,7 @@ mod tests {
             assert!(metal.1.positions.iter().all(|p| p.x < -0.1 || p.x > 20.1 || p.y < -0.1 || p.y > 10.1 || p.z > 9.2));
         }
         // a wall already coped by a neighbour roof is not coped twice
-        let e = edges_of(&ring(20.0, 10.0, 9.3), 0.0, &walls, &[], &mut taken, &|_, _| 0.0, &r, Lod::Medium);
+        let e = edges_of(&ring(20.0, 10.0, 9.3), 0.0, &walls, &[], &mut taken, &|_| false, &|_, _| 0.0, &r, Lod::Medium);
         assert_eq!(copings(&e), 0);
     }
 
@@ -395,7 +419,7 @@ mod tests {
         let front = WallLine { glass: true, ..wall(v2(0.0, 0.0), v2(20.0, 0.0), 0.0, 4.0) };
         // pipe points: metal in front of the facade line, below the gutter
         let on_front = |walls: &[WallLine]| {
-            let e = edges_of(&ring(20.0, 10.0, 4.0), 0.0, walls, &[], &mut vec![false; walls.len()], &|_, _| 0.0, &r, Lod::Medium);
+            let e = edges_of(&ring(20.0, 10.0, 4.0), 0.0, walls, &[], &mut vec![false; walls.len()], &|_| false, &|_, _| 0.0, &r, Lod::Medium);
             e.parts.iter().filter(|p| p.0 != Mat::Stone).flat_map(|p| p.1.positions.iter()).filter(|q| q.y < -0.01 && q.x > 1.0 && q.x < 19.0 && q.z < 2.0).count()
         };
         let solid = WallLine { glass: false, ..front };
@@ -410,12 +434,12 @@ mod tests {
         lines.push((v3(4.0, 4.0, 8.0), v3(12.0, 4.0, 8.0), LineKind::Ridge));
         let walls = box_walls(3.0, 6.0);
         let mut taken = vec![false; walls.len()];
-        let e = edges_of(&lines, 0.4, &walls, &[], &mut taken, &|_, _| 0.0, &r, Lod::Medium);
+        let e = edges_of(&lines, 0.4, &walls, &[], &mut taken, &|_| false, &|_, _| 0.0, &r, Lod::Medium);
         assert_eq!(copings(&e), 0);
         assert!(e.is_closed() && !e.is_plain_box());
         let few = DetailRules { downpipe_spacing: 40.0, ..r };
         let mut t2 = vec![false; walls.len()];
-        let fewer = edges_of(&lines, 0.4, &walls, &[], &mut t2, &|_, _| 0.0, &few, Lod::Medium);
+        let fewer = edges_of(&lines, 0.4, &walls, &[], &mut t2, &|_| false, &|_, _| 0.0, &few, Lod::Medium);
         assert!(fewer.shells() < e.shells(), "fewer downpipes for a longer share");
     }
 
@@ -474,6 +498,10 @@ mod tests {
 
     /// Walls of 0.38 m along `ring` under one roof 3 m up; `doors`: wall, along, width, sill, height.
     fn drained(ring: &[(f64, f64)], slopes: &[Option<f64>], offset0: Option<f64>, doors: &[(usize, [f64; 4])], lod: Lod) -> Detail {
+        drained_by(ring, slopes, offset0, doors, lod, &DetailRules::default())
+    }
+
+    fn drained_by(ring: &[(f64, f64)], slopes: &[Option<f64>], offset0: Option<f64>, doors: &[(usize, [f64; 4])], lod: Lod, r: &DetailRules) -> Detail {
         use crate::{LayerSpec, OpeningSpec, RoofKind, RoofSpec, WallSpec};
         let mut m = Model::open(":memory:").unwrap();
         let level = m.add_level("L1", 0.0).unwrap();
@@ -490,7 +518,7 @@ mod tests {
         }
         let kind = RoofKind::Footprint { ring: ring.to_vec(), slopes: slopes.to_vec(), mansard: None };
         m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.6, fascia: 0.0, kind }).unwrap();
-        m.roof_edge_details(level, &DetailRules::default(), lod).remove(0).1
+        m.roof_edge_details(level, r, lod).remove(0).1
     }
 
     /// The feet of the pipes: their points below 0.5 m, pipe by pipe.
@@ -537,9 +565,40 @@ mod tests {
         }
     }
 
+    /// Every gutter hangs outside the edge of a roof that reaches 0.6 m past `ring`.
+    fn gutters_outside(name: &str, ring: &[(f64, f64)], d: &Detail) {
+        let p: Vec<V2> = ring.iter().map(|q| v2(q.0, q.1)).collect();
+        let metal: Vec<V3> = d.parts.iter().filter(|p| p.0 == Mat::Metal).flat_map(|p| p.1.positions.iter().copied()).collect();
+        let top = metal.iter().map(|q| q.z).fold(f64::MIN, f64::max);
+        for q in metal.iter().filter(|q| q.z > top - 0.05) {
+            let at = v2(q.x, q.y);
+            let off = (0..p.len()).map(|i| seg_dist(at, p[i], p[(i + 1) % p.len()])).fold(f64::INFINITY, f64::min);
+            assert!(ddc_geom::predicates::point_in_ring(at, &p) < 0 && off > 0.6 - 1e-3, "{name}: a gutter over the roof at {at:?}");
+        }
+    }
+
     const S: Option<f64> = Some(35.0);
     const BOX: [(f64, f64); 4] = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
     const ELL: [(f64, f64); 6] = [(0.0, 0.0), (12.0, 0.0), (12.0, 5.0), (5.0, 5.0), (5.0, 10.0), (0.0, 10.0)];
+    const COURT: [(f64, f64); 8] = [(0.0, 0.0), (12.0, 0.0), (12.0, 10.0), (8.0, 10.0), (8.0, 4.0), (4.0, 4.0), (4.0, 10.0), (0.0, 10.0)];
+
+    /// The eaves of a court drain into the court, down its walls.
+    #[test]
+    fn a_house_round_a_court_drains_into_the_court() {
+        let r = DetailRules { downpipe_spacing: 5.0, ..DetailRules::default() };
+        let door = |i: usize| (i, [if i == 4 { 1.5 } else { 2.5 }, 1.0, 0.0, 2.1]);
+        for (what, doors) in [("plain", vec![]), ("doors", vec![door(3), door(4), door(5)])] {
+            for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+                let d = drained_by(&COURT, &[S; 8], None, &doors, lod, &r);
+                let name = format!("court, {what}, {lod:?}");
+                // 60.8 m of eaves
+                check(&name, &COURT, (-THICK / 2.0, THICK / 2.0), &doors, &d, 13);
+                gutters_outside(&name, &COURT, &d);
+                let inside = feet(&d).iter().filter(|f| f[0].x > 4.0 && f[0].x < 8.0 && f[0].y > 4.0).count();
+                assert!(inside >= 2, "{name}: {inside} pipes in the court");
+            }
+        }
+    }
 
     #[test]
     fn pipes_stand_outside_the_walls_and_beside_their_openings() {
@@ -561,6 +620,7 @@ mod tests {
                         let d = drained(ring, slopes, Some(right), &doors, lod);
                         assert!(d.is_closed());
                         check(&format!("{name}, {what}, {lod:?}, {right}"), ring, (right, right + THICK), &doors, &d, pipes);
+                        gutters_outside(name, ring, &d);
                     }
                 }
             }
@@ -622,7 +682,7 @@ mod tests {
         m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.6, fascia: 0.0, kind }).unwrap();
         let foot = feet(&m.roof_edge_details(level, &DetailRules::default(), Lod::Medium).remove(0).1).remove(0);
         let x = foot.iter().map(|q| q.x).sum::<f64>() / foot.len() as f64;
-        let lines = |a: (f64, f64), b: (f64, f64)| -> Vec<(LineClass, f64, f64)> {
+        let lines = |m: &Model, a: (f64, f64), b: (f64, f64)| -> Vec<(LineClass, f64, f64)> {
             let spec = SectionSpec { kind: ViewKind::Elevation, name: "E".into(), a, b, depth: 30.0, far_clip: false, steps: vec![] };
             let v = m.section_view(&spec, &[]).unwrap();
             let of = |p: &ViewPrim| match p {
@@ -632,12 +692,19 @@ mod tests {
             v.prims.iter().flat_map(of).collect()
         };
         // looking north at the eave: the view runs from west to east
-        let front = lines((-3.0, -5.0), (13.0, -5.0));
+        let front = lines(&m, (-3.0, -5.0), (13.0, -5.0));
         let pipe: Vec<_> = front.iter().filter(|p| p.2 < 1.0).collect();
         assert!(!pipe.is_empty(), "the pipe is drawn");
         assert!(pipe.iter().all(|p| p.0 == LineClass::Beyond && (p.1 - 3.0 - x).abs() < 0.2), "at {x}: {pipe:?}");
         assert!(front.iter().filter(|p| p.0 == LineClass::Projection).all(|p| p.2 > 2.0), "the eaves are the lowest line of the roof");
         // from behind the house hides it
-        assert!(lines((13.0, 13.0), (-3.0, 13.0)).iter().all(|p| p.2 > 1.0));
+        assert!(lines(&m, (13.0, 13.0), (-3.0, 13.0)).iter().all(|p| p.2 > 1.0));
+        // a roof behind the viewer adds no drainage and hides none
+        let ring = BOX.iter().map(|p| (p.0, p.1 - 20.0)).collect();
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(15.0), None, None, None], mansard: None };
+        m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.6, fascia: 0.0, kind }).unwrap();
+        assert_eq!(m.roof_drains().len(), 2);
+        let beyond = |v: Vec<(LineClass, f64, f64)>| v.into_iter().filter(|p| p.0 == LineClass::Beyond).collect::<Vec<_>>();
+        assert_eq!(beyond(lines(&m, (-3.0, -5.0), (13.0, -5.0))), beyond(front));
     }
 }
