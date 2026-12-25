@@ -1111,3 +1111,65 @@ fn a_wall_through_an_opening_of_the_lower_roof_reaches_the_upper_one() {
         }
     }
 }
+
+/// Reports how long edits of a large house under one roof take; it stops with the figures.
+#[test]
+fn speed_probe_roof_edits_on_a_large_house_with_roof_openings() {
+    use std::time::Instant;
+    let ring = [(0.0, 0.0), (60.0, 0.0), (60.0, 40.0), (0.0, 40.0)];
+    let mut report = String::new();
+    for openings in [0, 8, 40] {
+        let mut h = house(0.2, 0.2);
+        h.ring(&ring, 3.0);
+        let mut walls = vec![];
+        for x in 1..20 {
+            for y in 0..4 {
+                let (x, y) = (f64::from(x) * 3.0, f64::from(y) * 10.0);
+                walls.push(h.wall((x, y), (x, y + 10.0), 30.0));
+            }
+        }
+        for y in 1..8 {
+            for x in 0..6 {
+                let (x, y) = (f64::from(x) * 10.0, f64::from(y) * 5.0);
+                walls.push(h.wall((x, y), (x + 10.0, y), 30.0));
+            }
+        }
+        let roof = h.roof(&ring, &[1, 3], 35.0, 0.3);
+        let mut add = 0.0;
+        for i in 0..openings {
+            let (x, y) = (f64::from(i % 10 + 1) * 6.0 - 3.0, f64::from(i / 10) * 10.0 + 2.0);
+            let t = Instant::now();
+            opening(&mut h, roof, (x - 0.6, y), (x + 0.6, y + 1.4), false);
+            add += t.elapsed().as_secs_f64() * 1e3;
+        }
+        let mut times = [vec![], vec![], vec![]];
+        for i in 0..5 {
+            let mut spec = h.spec(&ring, &[1, 3], 35.0, 0.3);
+            spec.offset = 3.0 + 0.05 * f64::from(i % 2 + 1);
+            let t = Instant::now();
+            h.m.update_roof(roof, &spec).unwrap();
+            times[0].push(t.elapsed().as_secs_f64() * 1e3);
+            let end = 9.9 - 0.01 * f64::from(i);
+            let t = Instant::now();
+            h.m.set_wall_axis(walls[0], (3.0, 0.0), (3.0, end)).unwrap();
+            times[1].push(t.elapsed().as_secs_f64() * 1e3);
+            let t = Instant::now();
+            h.m.set_wall_axis(walls[41], (33.0, 10.0), (33.0, 10.0 + end)).unwrap();
+            times[2].push(t.elapsed().as_secs_f64() * 1e3);
+        }
+        let mid = |v: &mut Vec<f64>| {
+            v.sort_by(f64::total_cmp);
+            v[2]
+        };
+        let [r, w, m] = &mut times;
+        report += &format!(
+            "\nopenings {openings}, walls {}: roof edit {:.1} ms, first wall {:.1} ms, middle wall {:.1} ms, one opening added {:.1} ms",
+            walls.len() + 4,
+            mid(r),
+            mid(w),
+            mid(m),
+            add / f64::from(openings.max(1))
+        );
+    }
+    panic!("SPEED{report}");
+}
