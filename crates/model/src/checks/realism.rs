@@ -725,17 +725,19 @@ fn find(uf: &mut [usize], mut i: usize) -> usize {
 fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     let Some(ground) = inp.ground_z else { return };
     let n = inp.parts.len();
-    let boxes: Vec<[f64; 6]> =
+    let mut boxes: Vec<[f64; 6]> =
         inp.parts.iter().map(|p| p.bbox).chain(inp.built.iter().map(|b| b.1)).collect();
+    let mut pairs = near_pairs(&boxes, BUILT_TOL);
+    let mut held = inp.supports.clone();
+    // a cut list would call carried floors floating: then walls and floors only carry the parts
+    if pairs.len() >= MAX_PAIRS {
+        held.extend(boxes.split_off(n));
+        pairs = near_pairs(&boxes, AXIS_TOL);
+    }
     let key_of = |i: usize| if i < n { &inp.parts[i].key } else { &inp.built[i - n].0 };
     // a basement or site level below zero does not lift the ground floor off the ground
     let built_ground = ground.max(0.0);
     let mut uf: Vec<usize> = (0..boxes.len()).collect();
-    let pairs = near_pairs(&boxes, BUILT_TOL);
-    // a cut list would call carried floors floating
-    if pairs.len() >= MAX_PAIRS {
-        return;
-    }
     for (i, j) in pairs {
         // drawn walls and floors are not set out to the axis tolerance
         if i < n && j < n && box_gap(&boxes[i], &boxes[j]) > AXIS_TOL {
@@ -746,15 +748,15 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     }
     let mut grounded = vec![false; boxes.len()];
     let mut supports = BoxCells::default();
-    for (k, s) in inp.supports.iter().enumerate() {
+    for (k, s) in held.iter().enumerate() {
         supports.add(k, s);
     }
     for (i, b) in boxes.iter().enumerate() {
         let tol = if i < n { AXIS_TOL } else { BUILT_TOL };
-        let on = |k: usize| box_gap(b, &inp.supports[k]) <= tol;
+        let on = |k: usize| box_gap(b, &held[k]) <= tol;
         let on_support = || match supports.near(b, tol) {
             Some(v) => v.into_iter().any(on),
-            None => (0..inp.supports.len()).any(on),
+            None => (0..held.len()).any(on),
         };
         let on_facade = || i >= n && inp.facades.iter().any(|f| box_gap(b, f) <= BUILT_TOL);
         let floor = if i < n { ground + GROUND_TOL } else { built_ground + GROUND_TOL.max(BUILT_TOL) };
@@ -775,7 +777,7 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
         let low = c.iter().copied().min_by(|&a, &b| boxes[a][2].total_cmp(&boxes[b][2]));
         let Some(low) = low else { continue };
         // a second building or a split level starts on its own level with nothing under it
-        if low >= n && inp.on_level.contains(key_of(low)) && !stands_over(&boxes, &inp.supports, &c, low) {
+        if low >= n && inp.on_level.contains(key_of(low)) && !stands_over(&boxes, n, &held, &c, low) {
             continue;
         }
         let gap = boxes[low][2] - if low < n { ground } else { built_ground };
@@ -793,13 +795,14 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
 }
 
 /// Is anything outside the group `c` modelled below its lowest member, in plan under the group?
-fn stands_over(boxes: &[[f64; 6]], supports: &[[f64; 6]], c: &[usize], low: usize) -> bool {
+fn stands_over(boxes: &[[f64; 6]], n: usize, supports: &[[f64; 6]], c: &[usize], low: usize) -> bool {
     let under = |o: &[f64; 6]| {
         o[2] < boxes[low][2] - BUILT_TOL
             && c.iter().any(|&i| (0..2).all(|k| o[k] < boxes[i][k + 3] && o[k + 3] > boxes[i][k]))
     };
     let members: std::collections::HashSet<usize> = c.iter().copied().collect();
-    boxes.iter().enumerate().any(|(i, o)| !members.contains(&i) && under(o)) || supports.iter().any(under)
+    // parts do not count: a buried pipe is no floor to stand on
+    boxes.iter().enumerate().skip(n).any(|(i, o)| !members.contains(&i) && under(o)) || supports.iter().any(under)
 }
 
 /// Mean thickness of a closed body: twice the volume over the surface (exact for a slab).

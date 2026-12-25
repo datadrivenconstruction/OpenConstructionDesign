@@ -925,3 +925,14 @@ fn a_curtain_wall_is_judged_against_the_slope_of_a_lean_to_roof() {
     let high = facade(5.0, 5.5);
     assert_eq!(through(&h.m), [("curtain_wall", high)]);
 }
+
+#[test]
+fn too_many_near_pairs_leave_the_parts_still_judged() {
+    // 2500 bodies in one place: more near pairs than are listed
+    let mut inp = floating(&vec![(1, 0.0, 1.0); 2500], vec![]);
+    inp.parts.push(part(2, [50.0, 0.0, 5.0, 51.0, 1.0, 6.0], 1.0));
+    inp.built = vec![(key("slab", 3), [80.0, 0.0, 5.0, 81.0, 1.0, 5.2])];
+    let found = analyze(&inp);
+    let f: Vec<_> = found.iter().filter(|x| x.msg_key == K_FLOAT).map(|x| x.keys.clone()).collect();
+    assert_eq!(f, [vec![key("solid", 2)]]);
+}
