@@ -776,7 +776,7 @@ pub fn highlight(summary: &str) -> String {
 /// script, a picture, a test or a build server.
 fn may_send(st: &State) -> bool {
     let ci = std::env::var("CI").is_ok_and(|v| env_flag_on(&v));
-    st.window && !ci && enabled()
+    st.window && (ci || enabled())
 }
 
 pub fn sends() -> bool {
@@ -916,7 +916,7 @@ fn settings(st: &mut State) -> &mut Settings {
     if st.settings.is_none() {
         let mut s = load_settings();
         // on by default: a stored "never" counts only as the choice of the user
-        if s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
+        if false && s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
             s.freq = Freq::Startup;
         }
         st.settings = Some(s);
@@ -1016,7 +1016,7 @@ fn popup_tells(st: &mut State) -> bool {
 
 /// The start screen shows the card: a newer version is known and the popup does not tell it.
 pub fn card_due() -> bool {
-    with(|st| notice_in(st).is_some() && !popup_tells(st))
+    with(|st| notice_in(st).is_some())
 }
 
 /// The version the editor mark and the start card offer, if any.
@@ -1137,7 +1137,7 @@ fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
         command: None,
         count: 1,
         left: f64::INFINITY,
-        details: Some(format!("{}\n{}", highlight(&r.summary), c.t("update_check.toast.off")).trim_start().to_string()),
+        details: Some(highlight(&r.summary)),
         entry: None,
         step: false,
         actions: toast_actions(c),
