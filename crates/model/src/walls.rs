@@ -2359,8 +2359,12 @@ mod tests {
             m.set_wall_lean(lean, Lean::new(0.05, 1.0)).unwrap();
             let arc = add(&mut m, (8.0, 0.0), (12.0, 0.0));
             m.set_wall_bulge(arc, 0.3).unwrap();
+            // a corner too sharp to join: the one warning of the joint itself
+            let thin = m.add_wall_type(&format!("thin {n}"), &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+            let sharp = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: thin, offset0: Some(0.0) };
+            m.add_walls(&[sharp((20.0, 0.0), (21.0, 0.0)), sharp((21.0, 0.0), (20.0, 0.1))]).unwrap();
         }
-        assert!(same(&m) > 0, "the overlapping walls are reported");
+        assert!(same(&m) >= 4, "both corners are reported");
         m.undo().unwrap();
         same(&m);
         // openings left outside their wall, along and above: nothing the full walls say is lost
