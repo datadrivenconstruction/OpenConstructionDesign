@@ -94,6 +94,23 @@ fn a_column_stays_in_the_gross_volume_of_a_trimmed_wall() {
     }
 }
 
+/// An undo can leave an opening above its wall; the level cannot be measured then.
+#[test]
+fn an_opening_outside_its_wall_does_not_stop_the_export() {
+    let (mut m, w) = wall();
+    m.set_wall_top_profile(w, Some(&[(0.0, 3.0), (3.0, 5.0), (6.0, 3.0)])).unwrap();
+    let (level, wall_type) = m
+        .sql()
+        .query_row("SELECT level, wtype FROM wall WHERE id=?1", [w], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    let spec = WallSpec { a: (0.0, 5.0), b: (6.0, 5.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let flat = m.add_wall(&spec).unwrap();
+    let o = OpeningSpec { along: 2.0, width: 1.0, sill: 0.9, height: 1.0, kind: "window".into() };
+    m.add_opening(flat, &o).unwrap();
+    m.sql().execute("UPDATE opening SET sill=2.5 WHERE wall=?1", [flat]).unwrap();
+    check(&m, "gable beside it", 24.0);
+}
+
 #[test]
 fn walls_under_a_lined_roof_and_trimmed_arcs_have_no_less_gross_than_net() {
     let mut m = Model::open(":memory:").unwrap();
