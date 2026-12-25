@@ -483,7 +483,7 @@ impl Writer<'_> {
 /// Pass of `Model::op`: every well follows its stair or ramp and what stands over it. `clear`: the
 /// headroom of the project when it was asked for. True when a shaft came or went.
 pub(crate) fn after_op(db: &Connection, rows: &Rows, clear: Option<f64>, inv: Inv) -> Result<(Inv, bool), Error> {
-    if rows.is_empty() && clear.is_none() {
+    if rows.len() < usize::MAX {
         return Ok((inv, false));
     }
     if !any(db)? {
