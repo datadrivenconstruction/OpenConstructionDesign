@@ -8,7 +8,7 @@ use super::tests::editor;
 use crate::editor::Editor;
 use ddc_geom::roof::Roof;
 use ddc_geom::{v2, V2};
-use ddc_model::{LayerSpec, OpeningSpec, RoofKind, RoofSpec, WallSpec};
+use ddc_model::{LayerSpec, OpeningSpec, RoofKind, RoofSpec, Target, WallSpec};
 
 const POKE: f64 = 1e-3;
 /// A wall face this close beside a roof edge is judged by that edge.
@@ -219,6 +219,19 @@ fn drawn_walls_edited_after_the_roof_stay_under_it() {
         ed.model.set_wall_axis(w[1], b, ring[2]).unwrap();
         ed.model.set_wall_axis(w[n - 1], ring[n - 1], a).unwrap();
         cases.push((format!("{c}, then wall 1 moved in"), ed));
+    }
+    check(cases);
+}
+
+/// Moving one wall drags the ends of its neighbours to the new corners: their tops follow too.
+#[test]
+fn the_neighbours_of_a_wall_moved_under_the_roof_stay_under_it() {
+    let mut cases = vec![];
+    for form in FORMS {
+        let c = Case { form, roof_first: false, openings: false, overhang: 0.6, layers: LAYERED, height: 9.0 };
+        let (mut ed, ids) = build(&c);
+        ed.model.move_elements(&[Target::Wall(ids[0][0])], (0.0, 1.0)).unwrap();
+        cases.push((format!("{c}, then wall 1 moved with its neighbours"), ed));
     }
     check(cases);
 }
