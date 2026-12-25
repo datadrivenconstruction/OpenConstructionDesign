@@ -40,8 +40,8 @@ def read_url(url):
         return r.read()
 
 
-def download(url, sha, read=read_url, sleep=time.sleep):
-    for pause in (*PAUSES, None):
+def download(url, sha, read=read_url, sleep=time.sleep, pauses=PAUSES):
+    for pause in (*pauses, None):
         try:
             data = read(url)
             break
@@ -85,22 +85,27 @@ def get(url, dest, sha=None, **how):
 
 
 def fill(folder, groups, **how):
-    """Fetches what is missing; a file that fails does not keep the others away, but ends in Failed."""
-    failed, down = [], set()
-    for group, sha, url in listed():
-        if group not in groups or cached(folder, sha) is not None:
-            continue
-        host = url.split("/")[2]
-        if host in down:
-            failed.append(f"not asked, {host} is down: {url}")
-            continue
-        try:
-            write(os.path.join(folder, sha), download(url, sha, **how))
-            print(f"fetched {url}", flush=True)
-        except Failed as e:
-            failed.append(str(e))
-            if isinstance(e, Down):
+    """Fetches what is missing. Every host is asked once before any is asked again, so that one that hangs
+    does not use up the time of the others; ends in Failed when a file is still missing."""
+    todo = [(s, u) for g, s, u in listed() if g in groups and cached(folder, s) is None]
+    failed = []
+    for pauses in ((), PAUSES):
+        later, down = [], set()
+        for sha, url in todo:
+            host = url.split("/")[2]
+            if host in down:
+                later.append((sha, url, f"not asked, {host} is down: {url}"))
+                continue
+            try:
+                write(os.path.join(folder, sha), download(url, sha, pauses=pauses, **how))
+                print(f"fetched {url}", flush=True)
+            except Down as e:
                 down.add(host)
+                later.append((sha, url, str(e)))
+            except Failed as e:
+                failed.append(str(e))
+        todo = [(s, u) for s, u, _ in later]
+    failed += [why for _, _, why in later]
     if failed:
         raise Failed("\n".join(["files missing:", *failed]))
 
