@@ -363,6 +363,9 @@ class WebEntry(unittest.TestCase):
     def test_edits_get_their_copy_soon_and_without_a_second_build(self):
         r = self.runs["copy_soon"]
         self.assertTrue(r["early"], "before the save goes out")
+        self.assertGreaterEqual(self.runs["copy_big"]["after"], 1400, "a big model waits for the pause a save waits for")
+        self.assertEqual(self.runs["copy_big"]["built"], 1, "the save makes the copy")
+        self.assertIn("Paket wird erstellt", self.runs["copy_big"]["saving"], "and says so before the page stops")
         self.assertEqual(r["built"], 1)
 
     def test_edits_made_while_a_save_is_out_are_kept_and_saved_after_it(self):
@@ -371,13 +374,16 @@ class WebEntry(unittest.TestCase):
             self.assertEqual(r["bytes"], [120], name)
             self.assertEqual(r["after"], {"copies": 1, "dirty": True, "marked": 0}, name)
             self.assertTrue(r["again"], name)
+            self.assertEqual(r["base"], "2026-11-16T10:00:00Z", "the save that went through is not a newer draft")
         self.assertEqual(self.runs["unmount_dirty"]["copies"], 1)
         self.assertEqual((self.runs["leave_untold"]["left"], self.runs["leave_clean"]["left"]), (1, 0))
+        self.assertTrue(self.runs["hide_untold"]["dirty"], "and it is saved")
 
     def test_a_copy_does_not_depend_on_the_database_write_of_a_page_that_goes(self):
         self.assertEqual((self.runs["leave_database_lost"]["asked"], self.runs["leave_database_lost"]["left"]), (0, 1))
         self.assertEqual((self.runs["leave_offered"]["offered"], self.runs["leave_offered"]["left"]), (True, 0))
         self.assertEqual((self.runs["leave_too_big"]["asked"], self.runs["leave_too_big"]["left"]), (1, 0))
+        self.assertEqual((self.runs["leave_too_slow"]["asked"], self.runs["leave_too_slow"]["built"]), (1, 0))
 
     def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
         r = self.runs["other_tab_open"]
@@ -385,6 +391,7 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(r["during"], 2)
         self.assertEqual(r["left"], ["a"])
         self.assertEqual((self.runs["late_release"]["early"], self.runs["late_release"]["later"]), (False, True))
+        self.assertEqual((self.runs["late_newest"]["first"], self.runs["late_newest"]["loaded"]), (True, [30, 77]))
         r = self.runs["two_copies"]
         self.assertEqual(r["left"], ["a"], "only the copy that was shown goes")
         self.assertTrue(r["next"], "the other one is offered next")
@@ -394,6 +401,9 @@ class WebEntry(unittest.TestCase):
         self.assertNotIn("newer draft", self.runs["says_later"]["body"])
         self.assertTrue(self.runs["says_nothing_more"]["body"].endswith("not saved to the ERP."))
         self.assertIn("newer draft", self.runs["says_newer_draft"]["body"])
+        self.assertIn("newer draft", self.runs["says_first_draft"]["body"], "it was made before any draft, whatever the clocks say")
+        self.assertIn("Another revision", self.runs["says_published"]["body"])
+        self.assertNotIn("Another revision", self.runs["says_newer_draft"]["body"])
         self.assertEqual((self.runs["same_as_stored"]["body"], self.runs["same_as_stored"]["left"]), (None, 0))
         self.assertIsNone(self.runs["says_missing"]["body"])
         self.assertIn("no copy of the last edits", self.runs["says_missing"]["told"][0])
