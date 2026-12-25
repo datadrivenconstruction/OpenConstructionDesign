@@ -297,6 +297,8 @@ impl Model {
             let mut inv = Inv::default();
             let mut seen = HashSet::new();
             let mut news: Vec<(&str, &str, i64)> = vec![];
+            // openings that may have kept a wall top up
+            let mut left = vec![];
             let mut marks: Vec<(String, u32, i64)> = vec![];
             let mut defs: Option<Vec<crate::ParamDef>> = None;
             let (mut gone_walls, mut gone_slabs) = (vec![], vec![]);
@@ -537,6 +539,7 @@ impl Model {
                     }
                     "opening" => {
                         inv = snap(db, inv, &mut seen, "opening", "id", *id)?;
+                        left.extend(crate::roof_auto::opening_leaves(db, *id)?);
                         let n = exec(db, "DELETE FROM opening WHERE id=?1", [id])?;
                         changed(n, "opening", *id)?;
                     }
@@ -547,6 +550,7 @@ impl Model {
                     }
                     Edit::Opening { id, wall, spec: o } => {
                         inv = snap(db, inv, &mut seen, "opening", "id", *id)?;
+                        left.extend(crate::roof_auto::opening_leaves(db, *id)?);
                         let n = exec(
                             db,
                             "UPDATE opening SET along=?2,width=?3,sill=?4,height=?5,kind=?6,wall=?7 \
@@ -767,6 +771,7 @@ impl Model {
             } else {
                 Inv::default()
             };
+            let trimmed = crate::roof_auto::sync_openings(db, trimmed, None, left)?;
             // Deletes of new rows go first: a new row may reuse an id freed by a deletion.
             let mut undo = Inv::default();
             for (t, c, id) in news {

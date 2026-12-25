@@ -458,6 +458,8 @@ impl Model {
         // the component of a door or window goes with its opening and stays linked to it
         let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
         let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
+        // whoever wrote an opening: a wall top trimmed below it goes back up
+        let inv = crate::roof_auto::sync_openings(&tx, inv, wrote.get("opening").into_iter().flatten().copied(), None)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(

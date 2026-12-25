@@ -340,10 +340,12 @@ fn place(
                     db.query_row("SELECT along FROM opening WHERE id=?1", [id], |r| r.get(0))?;
                 if (cur - s.along).abs() > EPS {
                     inv = inv.restore(db, "opening", "id", id)?;
+                    let left = crate::roof_auto::opening_leaves(db, id)?;
                     db.execute(
                         "UPDATE opening SET along=?2 WHERE id=?1",
                         params![id, s.along],
                     )?;
+                    inv = crate::roof_auto::sync_openings(db, inv, [id], left)?;
                 }
             }
             Member::Comp(id) => {

@@ -752,6 +752,7 @@ pub(crate) fn apply(
     } else {
         crate::datum_xf::followers(db, &ts)?
     };
+    let mut left = vec![];
     for &t in &ts {
         let (table, id0) = table_of(t);
         if matches!(t, Target::Room(r) if zoned.contains(&r)) {
@@ -760,6 +761,9 @@ pub(crate) fn apply(
         if let Target::Opening(o) = t {
             if walls.contains(&host_of(db, o)?) {
                 continue; // goes along with its host
+            }
+            if !copy {
+                left.extend(crate::roof_auto::opening_leaves(db, o)?);
             }
         }
         if let Target::Component(c) = t {
@@ -995,6 +999,7 @@ pub(crate) fn apply(
     let pick = |f: fn(&Target) -> Option<i64>| moved.iter().filter_map(f).collect::<Vec<i64>>();
     let (ws, rs) = (pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None }), pick(|t| if let Target::Roof(r) = t { Some(*r) } else { None }));
     crate::roof_auto::retrim_after_xf(db, s, &ws, &rs)?;
+    s.push_first(crate::roof_auto::sync_openings(db, Default::default(), None, left)?);
     Ok(out)
 }
 

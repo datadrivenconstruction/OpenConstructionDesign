@@ -35,6 +35,19 @@ pub fn frame(
     match *rs {}
 }
 
+/// A saved picture draws every edge line; the live view on a software adapter may not.
+#[cfg(feature = "gui")]
+pub fn all_edges(rs: &RenderState, all: bool) {
+    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
+        r.set_all_edges(all);
+    }
+}
+
+#[cfg(not(feature = "gui"))]
+pub fn all_edges(rs: &RenderState, _: bool) {
+    match *rs {}
+}
+
 #[cfg(feature = "gui")]
 /// Headless render state shaped like the window's (same formats, MSAA and depth).
 pub fn render_state(pick: Pick) -> Result<RenderState, String> {
