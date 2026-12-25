@@ -82,8 +82,8 @@ fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
         return Some(("io", vec![]));
     }
     let low = s.to_ascii_lowercase();
-    // the browser page keeps the model view-only while it loads or asks about unsaved work
-    if low.contains("readonly database") {
+    // plain code 8 is a model set to view-only; its extended codes (a moved or locked file) are real failures
+    if low.contains("readonly database") && low.contains("(sqlite 8)") {
         return Some(("view_only", vec![]));
     }
     if low.contains("sqlite") || low.contains("constraint failed") || low.contains("database") {
@@ -132,7 +132,8 @@ pub fn humanize(status: &str, ru: bool) -> String {
     let Some((key, args)) = classify(tail) else {
         return status.to_string();
     };
-    if key == "internal" {
+    // off the web page a file without write rights gives the same plain code
+    if key == "internal" || (key == "view_only" && cfg!(not(target_arch = "wasm32"))) {
         log_internal(tail);
     }
     let args: Vec<(&str, String)> = args
@@ -204,7 +205,16 @@ mod tests {
         let shown = humanize(&format!("x: {refused}"), false);
         assert_eq!(shown, format!("x: {}", crate::tr("err.view_only", &[])));
         assert!(!shown.contains("err.view_only") && shown.contains("viewing only"), "{shown}");
-        assert!(LOGGED.with(|l| l.borrow().is_empty()), "no failure, nothing to report");
+        assert_eq!(LOGGED.with(|l| l.borrow().len()), 1, "the desktop keeps the cause");
+    }
+
+    #[test]
+    fn a_working_file_that_was_moved_away_stays_a_database_error() {
+        crate::lang_on_this_thread(false);
+        let shown = humanize(&format!("x: {}", failure(1032, "attempt to write a readonly database")), false);
+        assert_eq!(shown, format!("x: {}", crate::tr("err.internal", &[])));
+        let logged: Vec<String> = LOGGED.with(|l| l.borrow().iter().cloned().collect());
+        assert_eq!(logged, ["attempt to write a readonly database (sqlite 1032)"]);
     }
 
     #[test]
