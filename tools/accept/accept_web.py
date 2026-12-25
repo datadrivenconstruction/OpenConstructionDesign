@@ -1,7 +1,7 @@
 """Browser edition acceptance: py -3 accept_web.py 1.6.1-web.1 DIR_WITH_RELEASE_FILES [SHOTS_DIR]
 DIR is an unpacked bundle (manifest.json in it; the signature check is left out), or holds OpenConstructionDesign-v<version>-web.zip, its .minisig and latest-web.json. Nothing leaves localhost.
 One json line per check: results/web_<version>.jsonl. Exit 1 when a check failed."""
-import base64, hashlib, json, math, shutil, struct, sys, threading, time, zipfile
+import base64, hashlib, json, math, os, shutil, struct, sys, threading, time, zipfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "web"))
@@ -118,6 +118,9 @@ with sync_playwright() as p:
     g.on("download", lambda d: downloads.append(d))
     g.on("request", lambda r: not r.url.startswith((f"http://127.0.0.1:{port}/", "data:", "blob:")) and outside.append(r.url))
     ev = g.evaluate
+    cpu = float(os.environ.get("ACCEPT_CPU", "1"))
+    c.new_cdp_session(g).send("Emulation.setCPUThrottlingRate", {"rate": cpu})
+    rec("CPU throttling of the page", None, f"{cpu:g}x")
 
     # every step waits for what the editor shows, never for time: slow frames only make it slower
     def frames(n=3):
