@@ -5,7 +5,7 @@
 //! that carries more keeps the place, one material reads as one body, the layers of an element
 //! are parted by a thin line, and nothing behind the plane shows through a cut face.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::poly::{area, subtract};
 use ddc_geom::predicates::point_in_ring;
@@ -306,6 +306,8 @@ pub fn join(prims: &[ViewPrim]) -> Joined {
     // the element a carrying layer cuts right through ends there: a stub of it left inside the
     // stronger element, between its layers, belongs to that element
     let mut ends: HashSet<((&str, i64), (&str, i64))> = HashSet::new();
+    let mut of: HashMap<(&str, i64), Vec<&Region>> = HashMap::new();
+    whole.iter().for_each(|r| of.entry((r.table, r.element)).or_default().push(r));
     for (i, r) in whole.iter().enumerate().filter(|(_, r)| r.fabric && r.core) {
         for &j in &near[i] {
             let o = &whole[j];
@@ -314,7 +316,7 @@ pub fn join(prims: &[ViewPrim]) -> Joined {
             }
             let Some(mut parts) = cut_by(r, &[o]).filter(|p| p.len() > 1) else { continue };
             parts.sort_by(|a, b| size(b).total_cmp(&size(a)));
-            let stub = |p: &Rings| within(p).is_some_and(|q| whole.iter().any(|w| w.same(o) && w.holds(q)));
+            let stub = |p: &Rings| within(p).is_some_and(|q| of[&(o.table, o.element)].iter().any(|w| w.holds(q)));
             if parts[1..].iter().any(stub) {
                 ends.insert(((r.table, r.element), (o.table, o.element)));
             }

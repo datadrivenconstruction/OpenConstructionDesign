@@ -27,6 +27,78 @@ pub(super) fn crosses(s: &Seg, b: Box4) -> bool {
     clip_seg(s.0, s.1, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some()
 }
 
+fn box_of(s: &Seg) -> Box4 {
+    [s.0[0].min(s.1[0]), s.0[1].min(s.1[1]), s.0[0].max(s.1[0]), s.0[1].max(s.1[1])]
+}
+
+/// Lines of a view by the cells their boxes touch, for the many rooms that ask for those about them.
+pub(super) struct Lines<'a> {
+    segs: &'a [Seg],
+    lo: [f64; 2],
+    step: [f64; 2],
+    n: [usize; 2],
+    cells: Vec<Vec<u32>>,
+    /// Lines over more than `WIDE` cells: every question looks at them.
+    wide: Vec<u32>,
+}
+
+impl<'a> Lines<'a> {
+    pub(super) fn of(segs: &'a [Seg]) -> Self {
+        const MOST: f64 = 128.0;
+        const WIDE: usize = 512;
+        let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+        let whole = |b: &Box4| b.iter().all(|v| v.is_finite());
+        for b in segs.iter().map(box_of).filter(whole) {
+            for k in 0..2 {
+                lo[k] = lo[k].min(b[k]);
+                hi[k] = hi[k].max(b[k + 2]);
+            }
+        }
+        if lo[0] > hi[0] {
+            (lo, hi) = ([0.0; 2], [0.0; 2]);
+        }
+        let step = [0, 1].map(|k| ((hi[k] - lo[k]) / MOST).max(CELL));
+        let n = [0, 1].map(|k| ((hi[k] - lo[k]) / step[k]).floor() as usize + 1);
+        let mut out = Lines { segs, lo, step, n, cells: vec![vec![]; n[0] * n[1]], wide: vec![] };
+        for (i, b) in segs.iter().map(box_of).enumerate() {
+            let [x0, y0, x1, y1] = out.span(b);
+            if !whole(&b) || (x1 - x0 + 1) * (y1 - y0 + 1) > WIDE {
+                out.wide.push(i as u32);
+                continue;
+            }
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    out.cells[y * n[0] + x].push(i as u32);
+                }
+            }
+        }
+        out
+    }
+
+    fn span(&self, b: Box4) -> [usize; 4] {
+        [0, 1, 2, 3].map(|i| {
+            let k = i % 2;
+            (((b[i] - self.lo[k]) / self.step[k]).floor().max(0.0) as usize).min(self.n[k] - 1)
+        })
+    }
+
+    /// The lines that cross `b`, in the order of the view.
+    pub(super) fn across(&self, b: Box4) -> Vec<&'a Seg> {
+        /// Rounding of the cut itself, mm.
+        const NEAR: f64 = 1e-3;
+        let [x0, y0, x1, y1] = self.span([b[0] - NEAR, b[1] - NEAR, b[2] + NEAR, b[3] + NEAR]);
+        let mut on = self.wide.clone();
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                on.extend(&self.cells[y * self.n[0] + x]);
+            }
+        }
+        on.sort_unstable();
+        on.dedup();
+        on.into_iter().map(|i| &self.segs[i as usize]).filter(|s| crosses(s, b)).collect()
+    }
+}
+
 /// Edges of everything a view cuts, on paper: no tag and no figure stands on them.
 pub(super) fn cut_edges(prims: &[ViewPrim], tf: &dyn Fn((f64, f64)) -> [f64; 2]) -> Vec<Seg> {
     let mut out = vec![];
@@ -95,7 +167,7 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
 /// stand off stairs and slabs the view cuts and beside the doors behind it.
 /// A search stopped halfway has no place: the caller then ends with an error.
-pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
+pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &Lines, cut: &Lines) -> [f64; 2] {
     shift_counted(r, at, room, soft, cut).0
 }
 
@@ -150,12 +222,9 @@ impl Under {
 }
 
 /// [`shift_in`] and how many lines it looked at: bounded by the reach, not by the room's size.
-fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize, usize) {
+fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &Lines, cut: &Lines) -> ([f64; 2], usize, usize) {
     let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
-    let near = |v: &[Seg]| -> Vec<(Seg, Box4)> {
-        let bx = |s: &Seg| [s.0[0].min(s.1[0]), s.0[1].min(s.1[1]), s.0[0].max(s.1[0]), s.0[1].max(s.1[1])];
-        v.iter().filter(|s| crosses(s, all)).map(|s| (*s, bx(s))).collect()
-    };
+    let near = |v: &Lines| -> Vec<(Seg, Box4)> { v.across(all).into_iter().map(|s| (*s, box_of(s))).collect() };
     let span = |lo: f64, hi: f64| ((lo / STEP).ceil() as i64, (hi / STEP).floor() as i64);
     let (x, y) = (span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]), span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]));
     if x.0 > x.1 || y.0 > y.1 {
@@ -649,15 +718,53 @@ mod tests {
         let r = [-5.0, -4.0, 5.0, 4.0];
         let stair = [([-20.0, -10.0], [0.0, 5.0])];
         let door = [([-4.0, -15.0], [-4.0, 6.0]), ([4.0, -15.0], [4.0, 6.0])];
-        assert_eq!(shift_in(r, [0.0, 0.0], [40.0, 30.0], &[], &[]), [0.0, 0.0]);
+        assert_eq!(shift_in(r, [0.0, 0.0], [40.0, 30.0], &Lines::of(&[]), &Lines::of(&[])), [0.0, 0.0]);
         // a room 200 km wide is searched no further than a name may stand from its middle
         let wall = ([0.0, -1e9], [0.0, 1e9]);
-        let (d, seen, places) = shift_counted(r, [0.0, 0.0], [2e9, 2e9], &[], &[wall; 9]);
+        let (d, seen, places) = shift_counted(r, [0.0, 0.0], [2e9, 2e9], &Lines::of(&[]), &Lines::of(&[wall; 9]));
         assert!(d[0].abs() > 1.0 && places < 100_000 && seen < 9 * 100_000, "{d:?} after {places} places, {seen} lines");
-        let d = shift_in(r, [0.0, 0.0], [40.0, 30.0], &door, &stair);
+        let d = shift_in(r, [0.0, 0.0], [40.0, 30.0], &Lines::of(&door), &Lines::of(&stair));
         let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
         assert!(!stair.iter().chain(&door).any(|s| crosses(s, b)), "{d:?}");
         assert!(b[0] >= -20.0 && b[2] <= 20.0 && b[1] >= -15.0 && b[3] <= 15.0, "{b:?}");
+    }
+
+    #[test]
+    fn the_lines_across_a_box_are_those_of_a_look_at_every_line() {
+        let mut seed = 88_172_645_463_325_252u64;
+        let mut rnd = |a: f64, b: f64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            a + (b - a) * ((seed >> 11) as f64 / (1u64 << 53) as f64)
+        };
+        // on a grid of 5 mm, so that lines and boxes touch and lie on the edges of the cells
+        let mut segs: Vec<Seg> = vec![];
+        for k in 0..900 {
+            let a = [rnd(-300.0, 900.0), rnd(-200.0, 600.0)];
+            let long = if k % 30 == 0 { 2000.0 } else { 40.0 };
+            let (dx, dy) = (rnd(-long, long), rnd(-long, long));
+            let d = [[dx, 0.0], [0.0, dy], [dx, dy], [0.0, 0.0]][k % 4];
+            let snap = |v: f64| if k % 3 == 0 { v } else { (v / 5.0).round() * 5.0 };
+            segs.push((a.map(snap), [snap(a[0] + d[0]), snap(a[1] + d[1])]));
+        }
+        let far = ([-1e9, 7.0], [1e9, 7.0]);
+        let lost = ([f64::NAN, 1.0], [5.0, 1.0]);
+        let mut found = 0;
+        for segs in [vec![], segs.clone(), [segs, vec![far, lost]].concat()] {
+            let by = Lines::of(&segs);
+            for k in 0..400 {
+                let (x, y) = (rnd(-400.0, 1000.0), rnd(-300.0, 700.0));
+                let (w, h) = (rnd(0.0, 90.0), rnd(0.0, 60.0));
+                let snap = |v: f64| if k % 2 == 0 { v } else { (v / 5.0).round() * 5.0 };
+                let b = [x, y, x + w, y + h].map(snap);
+                // as text: a line without a place is not equal to itself
+                let all: Vec<&Seg> = segs.iter().filter(|s| crosses(s, b)).collect();
+                assert_eq!(format!("{:?}", by.across(b)), format!("{all:?}"), "{b:?}");
+                found += all.len();
+            }
+        }
+        assert!(found > 1000, "{found} lines found");
     }
 
     /// Every place priced with every line: the rule the search follows, and the lines it looks at.
@@ -695,7 +802,7 @@ mod tests {
         let (mut looks, mut plain) = (0, 0);
         // a cut line on the very edge of the clearance
         let sill = [([-20.0, -3.1], [20.0, -3.1])];
-        assert_eq!(shift_in([-5.0, -3.6, 5.0, 4.4], [0.0, 0.0], [40.0, 30.0], &[], &sill), [0.0, 2.0]);
+        assert_eq!(shift_in([-5.0, -3.6, 5.0, 4.4], [0.0, 0.0], [40.0, 30.0], &Lines::of(&[]), &Lines::of(&sill)), [0.0, 2.0]);
         for k in 0..120 {
             // two rooms of three have everything on a grid, as drawings do: equal prices, touching edges
             let snap = |v: f64| match k % 3 {
@@ -718,7 +825,7 @@ mod tests {
                     .collect()
             };
             let (soft, cut) = (lines(k), lines(k / 4));
-            let (d, n, _) = shift_counted(r, at, room, &soft, &cut);
+            let (d, n, _) = shift_counted(r, at, room, &Lines::of(&soft), &Lines::of(&cut));
             let (want, all) = every_place(r, at, room, &soft, &cut);
             assert_eq!(d, want, "room {k}");
             (looks, plain) = (looks + n, plain + all);

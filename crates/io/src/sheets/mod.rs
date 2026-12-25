@@ -1124,6 +1124,8 @@ pub fn compose_stamped(
         let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
         let soft = declutter::seen_edges(prims, &quiet, &tf);
+        // only the rooms of a section ask for them
+        let (walls_by, soft_by) = (std::cell::OnceCell::new(), std::cell::OnceCell::new());
         // the background of a building drawing goes first, so the building covers it
         let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
         for (at, p) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))) {
@@ -1197,6 +1199,8 @@ pub fn compose_stamped(
                     }
                     if let Some((w, h)) = *cut {
                         let _lap = ddc_model::perf::span("sheet.names");
+                        let walls = walls_by.get_or_init(|| declutter::Lines::of(&walls));
+                        let soft = soft_by.get_or_init(|| declutter::Lines::of(&soft));
                         // a section names a room where its tag fits the room's cut on paper, clear of
                         // the stairs and slabs in it: in full, else shorter
                         let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
@@ -1211,15 +1215,14 @@ pub fn compose_stamped(
                             if r[2] - r[0] > room[0] || r[3] - r[1] > room[1] {
                                 continue;
                             }
-                            let d = declutter::shift_in(r, tf(*pos), room, &soft, &walls);
+                            let d = declutter::shift_in(r, tf(*pos), room, soft, walls);
                             // a search stopped halfway has no place for the name
                             dset::go_on()?;
                             for (q, _) in &mut tag.lines {
                                 *q = [q[0] + d[0], q[1] + d[1]];
                             }
                             let r = tag.rect();
-                            let under = |v: &[declutter::Seg]| v.iter().filter(|s| declutter::crosses(s, r)).count();
-                            let price = (under(&walls), under(&soft));
+                            let price = (walls.across(r).len(), soft.across(r).len());
                             if best.as_ref().is_none_or(|b| if form == 3 { b.0 .0 > price.0 } else { b.0 > price }) {
                                 best = Some((price, tag));
                             }
