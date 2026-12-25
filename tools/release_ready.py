@@ -140,7 +140,8 @@ def perf_verdict(repo, sha):
 def need_perf(repo, sha, verdict=perf_verdict):
     got = verdict(repo, sha)
     if got != "success":
-        raise Refused(f"no green perf run of {sha} (found: {got}); start ci.yml with tier=perf on this commit")
+        raise Refused(f"no green perf run of {sha} (found: {got}); start ci.yml with tier=perf from "
+                      "a second branch at this commit: on the same branch it cancels a FULL run still going")
 
 
 def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict):
