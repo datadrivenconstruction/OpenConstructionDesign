@@ -958,6 +958,26 @@ mod tests {
         assert!(seen > 0.5, "the first picture had no model: {seen}");
     }
 
+    /// The same without pictures: other tests may put a model back in time, or reopen the device.
+    #[cfg(feature = "gui")]
+    #[test]
+    fn two_sessions_never_share_a_renderer() {
+        if !have_gpu() {
+            return;
+        }
+        let open = || Shots::open(&Editor::new_in_memory().unwrap(), Units::default()).unwrap();
+        for _ in 0..5 {
+            let gen = shared_gen();
+            let (x, y) = (open(), open());
+            if gen == 0 || shared_gen() != gen {
+                continue; // another test dropped the device between the two
+            }
+            assert!(!std::sync::Arc::ptr_eq(&x.rs.renderer, &y.rs.renderer), "two sessions share one renderer");
+            return;
+        }
+        panic!("the shared device was reopened in each of five tries");
+    }
+
     #[test]
     fn render_3d_renders_the_whole_model_and_a_target() {
         if !have_gpu() {
