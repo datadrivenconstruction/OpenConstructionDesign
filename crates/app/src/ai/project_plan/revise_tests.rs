@@ -57,6 +57,7 @@ fn try_step(
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
         given: BTreeSet::new(),
+        own_key: Default::default(),
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
     };

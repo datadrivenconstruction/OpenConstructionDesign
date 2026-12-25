@@ -803,6 +803,8 @@ struct Sync {
     door_fires: BTreeMap<u32, u32>,
     /// Runs that are an element of this step: kept, written over or built.
     given: BTreeSet<i64>,
+    /// Rows changed by hand that keep the key they have, see `by_key`.
+    own_key: BTreeSet<(String, i64)>,
     /// Connectors of the components the networks link: key, name and place, see `net`.
     ports: BTreeMap<i64, Vec<(String, String, same::P3)>>,
     /// The storey of each level of the plan.
@@ -1843,23 +1845,74 @@ fn key_of(m: &Model, table: &str, id: i64) -> Option<String> {
     m.sql().query_row(sql, at, |r| r.get::<_, Option<String>>(0)).ok().flatten()
 }
 
-/// The storey block and kind of element a keyed slot is for.
-fn family(rel: u32) -> Option<(u32, u32)> {
-    let at = |base: u32, size: u32, n: u32| (rel >= base && rel < base + n * size).then(|| (rel - base) / size);
-    if let Some(b) = at(slots::FIXTURES, slots::FIXTURES_PER_STOREY, slots::LOW_STOREYS) {
-        return Some((b, u32::MAX));
-    }
-    if let Some(b) = at(slots::TALL_FIXTURES, slots::FIXTURES_PER_STOREY, slots::TALL_BLOCKS) {
-        return Some((slots::LOW_STOREYS + b, u32::MAX));
-    }
-    let (b, off) = slots::locate(rel)?;
-    let kinds = [slots::OPENINGS, slots::ROOMS, slots::SLAB, slots::STAIRS, slots::SHAFTS, slots::GRIDS, slots::COLUMNS];
-    Some((b, kinds.iter().filter(|k| off >= **k).count() as u32))
+/// How far apart two plans may put the same element.
+const SAME_PLACE: f64 = 0.1;
+
+/// An element of a storey's layout: what it is, where it stands, the slot of its host wall.
+struct Place {
+    kind: String,
+    points: Vec<(f64, f64)>,
+    host: Option<u32>,
 }
 
-/// Moves each record to the slot that now asks for its element's key: a revised plan shifts the
-/// indices. A row whose key is gone is reused for a new element of its kind and storey.
-fn by_key(m: &Model, s: &mut Stored, keys: &BTreeMap<u32, String>) {
+impl Place {
+    fn same(&self, other: &Place) -> bool {
+        let near = |a: &(f64, f64), b: &(f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) <= SAME_PLACE;
+        let (a, b) = (&self.points, &other.points);
+        // a wall drawn the other way round is the same wall
+        self.kind == other.kind
+            && a.len() == b.len()
+            && (a.iter().zip(b).all(|(a, b)| near(a, b)) || a.iter().zip(b.iter().rev()).all(|(a, b)| near(a, b)))
+    }
+}
+
+/// The walls, openings, rooms and fixtures of a plan by slot; the block of a slot is its floor.
+fn places(p: &GProject) -> BTreeMap<u32, (u32, Place)> {
+    let mut out = BTreeMap::new();
+    for (k, s) in p.blocks() {
+        let (block, l) = (slots::block_base(k), &s.layout);
+        let mut put = |rel: u32, kind: String, points: Vec<(f64, f64)>, host: Option<usize>| {
+            let host = host.map(|w| block + slots::WALLS + w as u32);
+            out.insert(rel, (k, Place { kind, points, host }));
+        };
+        for (i, w) in l.walls.iter().enumerate() {
+            put(block + slots::WALLS + i as u32, format!("wall {:?}", w.role), vec![w.a, w.b], None);
+        }
+        for (i, o) in l.openings.iter().enumerate() {
+            let Some(w) = l.walls.get(o.wall) else { continue };
+            let t = (o.along + o.width / 2.0) / (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1).max(1e-9);
+            let at = (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t);
+            let kind = if o.door { "door" } else { "window" };
+            put(block + slots::OPENINGS + i as u32, kind.to_string(), vec![at], Some(o.wall));
+        }
+        for (i, r) in l.rooms.iter().enumerate() {
+            put(block + slots::ROOMS + i as u32, "room".to_string(), r.polygon.clone(), None);
+        }
+        for (i, f) in l.fixtures.iter().enumerate() {
+            let kind = format!("{} {}", f.family, f.ty);
+            put(slots::fixture_base(k) + i as u32, kind, vec![f.at], f.wall);
+        }
+    }
+    out
+}
+
+/// Records moved to the slots of a revised plan, which shifts the indices.
+struct Rekeyed {
+    recs: BTreeMap<u32, Rec>,
+    /// Rows changed or deleted by hand that now stand for a slot of another key: theirs stays.
+    own_key: BTreeSet<(String, i64)>,
+}
+
+/// Moves each record to the slot that asks for its element's key. A row whose key is gone is
+/// reused only for an element of its kind on its floor, in its place and on its host; any other
+/// goes past all slots, where `delete_gone` finds it.
+fn by_key(
+    m: &Model,
+    s: &Stored,
+    keys: &BTreeMap<u32, String>,
+    old: &BTreeMap<u32, (u32, Place)>,
+    new: &BTreeMap<u32, (u32, Place)>,
+) -> Result<Rekeyed, PlanError> {
     let at: HashMap<&str, u32> = keys.iter().map(|(rel, k)| (k.as_str(), *rel)).collect();
     // the pieces of a spline wall are stored by slot in the head as well
     let splines: BTreeSet<u32> = s.head["splines"]
@@ -1870,40 +1923,67 @@ fn by_key(m: &Model, s: &mut Stored, keys: &BTreeMap<u32, String>) {
         .flatten()
         .filter_map(|r| r.as_u64().map(|r| r as u32))
         .collect();
-    let (mut recs, mut moving, mut left) = (BTreeMap::new(), vec![], vec![]);
-    for (rel, r) in std::mem::take(&mut s.recs) {
+    let (mut recs, mut keyed, mut unkeyed, mut gone) = (BTreeMap::new(), vec![], vec![], vec![]);
+    for (&rel, r) in &s.recs {
         if r.table == "mep_run" || splines.contains(&rel) {
-            recs.insert(rel, r);
+            recs.insert(rel, r.clone());
             continue;
         }
-        match key_of(m, &r.table, r.id).and_then(|k| at.get(k.as_str()).copied()) {
-            Some(to) if to == rel => {
-                recs.insert(rel, r);
-            }
-            Some(to) => moving.push((to, rel, r)),
-            None => left.push((rel, r)),
+        match key_of(m, &r.table, r.id) {
+            None => unkeyed.push((rel, r.clone())),
+            Some(k) => match at.get(k.as_str()) {
+                Some(&to) => keyed.push((to, rel, r.clone())),
+                None => gone.push((rel, r.clone())),
+            },
         }
     }
-    for (to, rel, r) in moving {
+    // a record keeps its own slot before another moves in
+    keyed.sort_by_key(|k| (k.0 != k.1, k.1));
+    for (to, rel, r) in keyed {
         match recs.entry(to) {
             Entry::Vacant(e) => {
                 e.insert(r);
             }
-            Entry::Occupied(_) => left.push((rel, r)),
+            Entry::Occupied(_) => gone.push((rel, r)),
         }
     }
-    for (rel, r) in left {
+    let past = |recs: &BTreeMap<u32, Rec>, rel: u32| {
         let mut to = rel;
-        if recs.contains_key(&to) {
-            let free = keys.keys().copied().filter(|k| !recs.contains_key(k) && family(*k) == family(rel));
-            to = free.min_by_key(|k| k.abs_diff(rel)).filter(|_| family(rel).is_some()).unwrap_or(to);
-        }
-        while recs.contains_key(&to) {
+        while to < slots::TOTAL || recs.contains_key(&to) {
             to += slots::TOTAL;
         }
+        to
+    };
+    for (rel, r) in unkeyed {
+        let to = if recs.contains_key(&rel) { past(&recs, rel) } else { rel };
         recs.insert(to, r);
     }
-    s.recs = recs;
+    // walls first: an opening is reused only on the row of its old host
+    gone.sort_by_key(|g| (g.1.table != "wall", g.0));
+    let mut own_key = BTreeSet::new();
+    for (rel, r) in gone {
+        let same = old.get(&rel).and_then(|(floor, was)| {
+            let host = was.host.map(|h| s.recs.get(&h).map(|x| x.id));
+            new.iter().find(|(to, (f, is))| {
+                f == floor
+                    && keys.contains_key(*to)
+                    && !recs.contains_key(*to)
+                    && was.same(is)
+                    && is.host.map(|h| recs.get(&h).map(|x| x.id)) == host
+            })
+        });
+        let to = match same {
+            Some((&to, _)) => {
+                if row_hash(m, &r.table, r.id)? != Some(r.row) {
+                    own_key.insert((r.table.clone(), r.id));
+                }
+                to
+            }
+            None => past(&recs, rel),
+        };
+        recs.insert(to, r);
+    }
+    Ok(Rekeyed { recs, own_key })
 }
 
 /// The key of every element a slot holds, written where the element carries another or none.
@@ -1912,6 +1992,9 @@ fn key_props(m: &Model, sy: &Sync, keys: &BTreeMap<u32, String>) -> Vec<PropSet>
     let mut out = vec![];
     for (rel, r) in &sy.recs {
         let Some(key) = keys.get(rel) else { continue };
+        if sy.own_key.contains(&(r.table.clone(), r.id)) {
+            continue;
+        }
         let now = key_of(m, &r.table, r.id);
         if now.as_deref() != Some(key.as_str()) {
             out.push(prop(&r.table, r.id, ddc_model::KEY_PROP, Some(Value::Text(key.clone()))));
@@ -2752,7 +2835,13 @@ pub fn compile(
     let mech = project::mech::design(spec, p).map(|m| project::mech::model::content(p, &m));
     let mut prev = load(&cx.ed.model, &op.pid)?;
     let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
-    by_key(&cx.ed.model, &mut prev, &keys);
+    let mut own_key = BTreeSet::new();
+    if !prev.recs.is_empty() {
+        let was = build_on(&cx.ed.model, &prev.head["input"]).map_err(PlanError)?;
+        let was = places(&super::gen_arcs::merge(&was.project).0);
+        let moved = by_key(&cx.ed.model, &prev, &keys, &was, &places(p))?;
+        (prev.recs, own_key) = (moved.recs, moved.own_key);
+    }
     let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
     let params_changed = prev.head["input"]["params"] != op.input["params"];
     let mut sy = Sync {
@@ -2767,6 +2856,7 @@ pub fn compile(
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
         given: BTreeSet::new(),
+        own_key,
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
     };
