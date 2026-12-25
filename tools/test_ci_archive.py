@@ -7,6 +7,7 @@ with the same libtest arguments."""
 import contextlib
 import io
 import os
+import re
 import sys
 import unittest
 
@@ -87,6 +88,35 @@ class Shards(unittest.TestCase):
         got = a.calls(entry, [("ddc-io", "crate", None)], "ddc-io", "fast")
         self.assertEqual([e["path"] for e, _ in got], [e["path"] for e in EXES[:3]])
         self.assertEqual({tuple(x) for _, x in got}, {tuple(a.ci_tiers.skips("ddc-io", "fast"))})
+
+
+class Solo(unittest.TestCase):
+    """The tests of ci_shard.SOLO run once, each in a process of its own, and never in the gate."""
+
+    def test_each_runs_alone_and_the_rest_runs_the_others(self):
+        for binary, solo in ci_shard.SOLO["ddc-app"].items():
+            names = [*solo.values(), *(t + "_more" for t in solo.values()), "other::a", "one"]
+            for tier in ("heavy", "all"):
+                runs = []
+                for shard in ci_shard.assign(APP, 4, tier)[0]:
+                    for path, args in cargo_pairs("ddc-app", [u for u in shard if u[1] != "filtered"], tier, EXES):
+                        if f"/{binary}-" in path:
+                            runs.append({args[0]} & set(names) if "--exact" in args else libtest(names, args))
+                for t in solo.values():
+                    self.assertEqual([r for r in runs if t in r], [{t}], tier)
+                rest = [r for r in runs if "one" in r]
+                self.assertEqual((len(runs), len(rest)), (len(solo) + 1, 1))
+            self.assertFalse([u for u in ci_shard.tier_units(APP, "fast") if u[0].startswith(binary)])
+
+    def test_the_names_are_tests_of_the_binary(self):
+        root = os.path.join(ci_shard.ci_tiers.ROOT, "crates", "app", "tests")
+        for binary, solo in ci_shard.SOLO["ddc-app"].items():
+            every = []
+            for m in ci_shard.members(os.path.join(root, binary, "main.rs")):
+                with open(os.path.join(root, binary, m + ".rs"), encoding="utf-8") as f:
+                    every += [f"{m}::{t}" for t in re.findall(r"#\[test\]\nfn (\w+)", f.read())]
+            for t in solo.values():
+                self.assertEqual([n for n in every if t in n], [t])  # the skip of the rest is a substring
 
 
 def fake_names(exe):

@@ -204,16 +204,10 @@ fn a_box_search_pages_and_counts_first() {
     let rest = r.call("query_spatial", json!({"inside": all, "cats": ["wall"], "limit": 3, "offset": 3}));
     assert_eq!(rest["returned"].as_u64(), Some(1), "{rest}");
     r.refused("query_spatial", json!({"inside": {"box": {"min": [1, 1], "max": [2, 2]}}}));
-    // the shared index is rebuilt when the model changes
+    // an idle session takes the changed model with the next call, and the shared index is rebuilt
     let level = r.ed.level;
     add_wall(&mut r.ed, level, (0.0, 1.0), (1.0, 1.0));
-    let until = Instant::now() + WAIT;
-    while r.ed.model.plan_stale(r.session.head()) {
-        r.bridge.pump(&mut r.session, &r.ed, None);
-        r.session.pump_core(&mut r.ed);
-        assert!(Instant::now() < until);
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(r.ed.model.plan_stale(r.session.head()));
     let after = r.call("query_spatial", json!({"inside": all, "cats": ["wall"]}));
     assert_eq!(after["total"].as_u64(), Some(5), "{after}");
 }

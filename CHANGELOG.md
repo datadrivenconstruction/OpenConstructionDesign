@@ -11,6 +11,13 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Switching "rooms in 3D" now updates the 3D view at once.
 - Roofs with the default roofing or membrane finish are a lighter grey in 3D and no longer look black.
 - A realistic view at rest now gathers all its samples, in the window and in scripted screenshots: smoother edges and shadows without the fine dot pattern. Before, the swaying of the crowns restarted the picture at every frame; the crowns now sway while something in the view moves and stand still while it rests.
+- Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
+- Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner. In an existing project a wall takes the new top when it or its roof is edited.
+- A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
+- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. A wall near the edge of the roof keeps its height past it.
+- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
+- Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
+- The model check names a wall that rises above the roof it is attached to.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
 - Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
 - The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.

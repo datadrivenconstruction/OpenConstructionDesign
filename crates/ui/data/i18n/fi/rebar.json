@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "vapaa sauvan pää",
  "rebar.an.issue.short": "sauva on liian lyhyt",
  "rebar.an.issue.close_nodes": "solmut ovat lähellä mutta eivät ole yhdistyneet",
- "rebar.an.issue.unsupported": "ei polkua tukeen",
- "rebar.host.pile": "Paalu",
- "rebar.host.raft": "Pohjalaatta",
- "rebar.host.strip_footing": "Nauhaperustus"
+ "rebar.an.issue.unsupported": "ei polkua tukeen"
 }

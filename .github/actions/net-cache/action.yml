@@ -1,0 +1,31 @@
+name: net-cache
+description: >-
+  Restores the files of tools/net_files.txt (groups tests and tools) and names their folder in DDC_NET_CACHE.
+  With fill, a missing cache is filled and saved, only when every file came with its checksum.
+inputs:
+  fill:
+    description: fetch what is missing and save it
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: |
+        echo "key=net-files-$(git rev-parse HEAD:tools/net_files.txt)" >> "$GITHUB_OUTPUT"
+        echo "DDC_NET_CACHE=$GITHUB_WORKSPACE/.net-cache" >> "$GITHUB_ENV"
+    - id: kept
+      uses: actions/cache/restore@v4
+      with:
+        path: .net-cache
+        key: ${{ steps.key.outputs.key }}
+        enableCrossOsArchive: true
+    - if: inputs.fill == 'true' && steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      run: python tools/net_files.py fill .net-cache tests tools
+    - if: inputs.fill == 'true' && steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: .net-cache
+        key: ${{ steps.key.outputs.key }}
+        enableCrossOsArchive: true
