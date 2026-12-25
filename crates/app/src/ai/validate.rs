@@ -539,6 +539,7 @@ fn reused_id_issues(m: &Model, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIs
 pub fn validate(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssue> {
     let m = &ed.model;
     let mut out = vec![];
+    let s = ddc_model::perf::span("v.integrity");
     match m.integrity_regressions(&base.issues) {
         Ok(list) => {
             for i in list {
@@ -559,14 +560,24 @@ pub fn validate(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssu
             vec![String::new(), String::new(), e.to_string()],
         )),
     }
+    drop(s);
+    let s = ddc_model::perf::span("v.rows");
     out.extend(row_issues(m, base, diff));
+    drop(s);
+    let s = ddc_model::perf::span("v.wall_warn");
     if let Ok(now) = m.wall_warnings() {
         new_warnings(now, &base.wall_warn, "ai.issue.wall_warning", &mut out);
     }
+    drop(s);
+    let s = ddc_model::perf::span("v.cut_warn");
     if let Ok(now) = m.cut_warnings() {
         new_warnings(now, &base.cut_warn, "ai.issue.cut_warning", &mut out);
     }
+    drop(s);
+    let s = ddc_model::perf::span("v.rooms");
     room_issues(m, base, diff, &mut out);
+    drop(s);
+    let _s = ddc_model::perf::span("v.loose");
     loose_issues(m, base, &mut out);
     out
 }
