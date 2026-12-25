@@ -1032,9 +1032,9 @@ pub fn fire(app: &mut EditorApp, cmd: &str) -> bool {
     true
 }
 
-/// The update dialog stands open: it owns Escape.
+/// The start window shows the update dialog (none while a check runs): it owns Escape.
 pub fn dialog_open() -> bool {
-    with(|st| st.dialog)
+    with(|st| st.dialog && st.job.is_none())
 }
 
 /// Whether a request is under way.
