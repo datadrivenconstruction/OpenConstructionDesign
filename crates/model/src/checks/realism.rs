@@ -758,23 +758,23 @@ fn rule_sliver(inp: &Input, out: &mut Vec<Issue>) {
 }
 
 /// `cap` mesh pairs are measured. Boxes of shaped parts lie closer than the parts themselves, so
-/// past it a pair is neither a gap nor passed: it is counted.
+/// a pair of meshes left unmeasured is neither a gap nor passed: it is counted. A pair without two
+/// meshes is judged by its boxes; `near_pairs` itself stops at `MAX_PAIRS`.
 pub(super) fn slivers(inp: &Input, cap: usize, out: &mut Vec<Issue>) {
     let boxes: Vec<[f64; 6]> = inp.parts.iter().map(|p| p.bbox).collect();
     let mut exact = 0usize;
     let mut skipped = 0usize;
-    let mut first = None;
     for (i, j) in near_pairs(&boxes, SLIVER_MAX) {
         let (a, b) = (&inp.parts[i], &inp.parts[j]);
         let gap = match (&a.mesh, &b.mesh) {
-            (Some(x), Some(y)) if exact < cap => {
+            (Some(x), Some(y)) => {
+                let measured = (exact < cap).then(|| mesh_dist::mesh_gap_below(x, y, SLIVER_MAX));
                 exact += 1;
-                mesh_dist::mesh_distance(x, y).map(|c| c.dist)
-            }
-            (Some(_), Some(_)) => {
-                skipped += 1;
-                first.get_or_insert((i, j));
-                None
+                let measured = measured.flatten();
+                if measured.is_none() {
+                    skipped += 1;
+                }
+                measured
             }
             _ => Some(box_gap(&a.bbox, &b.bbox)),
         };
@@ -790,16 +790,8 @@ pub(super) fn slivers(inp: &Input, cap: usize, out: &mut Vec<Issue>) {
             ));
         }
     }
-    if let Some((i, j)) = first {
-        let (a, b) = (&inp.parts[i], &inp.parts[j]);
-        out.push(issue(
-            Severity::Info,
-            vec![a.key.clone(), b.key.clone()],
-            Some(center(&a.bbox)),
-            K_UNMEASURED,
-            vec![("count", skipped.to_string())],
-            Some(Measure::new(skipped as f64, 0.0, "")),
-        ));
+    if skipped > 0 {
+        out.push(issue(Severity::Info, vec![], None, K_UNMEASURED, vec![("count", skipped.to_string())], None));
     }
 }
 
@@ -1110,6 +1102,18 @@ fn into_findings(
     id: &'static str,
     out: &mut Vec<Finding>,
 ) {
+    // about the whole model: neither a scope nor the finding cap may hide it
+    let (notes, issues): (Vec<_>, Vec<_>) = issues.into_iter().partition(|i| i.msg_key == K_UNMEASURED);
+    out.extend(notes.into_iter().map(|i| Finding {
+        rule: id,
+        severity: i.severity,
+        elements: i.keys,
+        at: i.at,
+        msg_key: i.msg_key,
+        args: i.args,
+        fix: Fix::None,
+        measure: i.measure,
+    }));
     let mut sink = Sink::new(out, id);
     for i in issues {
         if !i.keys.iter().any(|k| w.has(&k.0, k.1)) {

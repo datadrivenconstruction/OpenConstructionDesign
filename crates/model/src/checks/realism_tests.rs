@@ -993,4 +993,8 @@ fn past_the_measuring_cap_a_close_pair_is_counted_not_judged() {
     let gap = shaped(0.0004, 0.0004);
     assert_eq!(judged(&gap, 1).iter().map(|f| f.0).collect::<Vec<_>>(), [K_SLIVER]);
     assert_eq!(judged(&gap, 0), [(K_UNMEASURED, "1".to_string())]);
+    // a pair that cannot be measured is counted too
+    let mut empty = shaped(0.0004, 0.07);
+    empty.parts[1].mesh = Some(std::sync::Arc::new(Mesh { positions: vec![], triangles: vec![], face_of: vec![] }));
+    assert_eq!(judged(&empty, 1), [(K_UNMEASURED, "1".to_string())]);
 }
