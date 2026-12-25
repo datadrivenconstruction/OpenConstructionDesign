@@ -218,9 +218,15 @@ fn a_wall_running_out_from_under_the_roof_does_not_rise_above_it() {
     for roof_first in [false, true] {
         let mut h = house(0.3, 0.2);
         let early = roof_first.then(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.0));
+        // on the eave: looks like a facade behind a lean-to roof, so its ends keep their height
+        let eave = h.wall((-2.0, 0.0), (12.0, 0.0), 9.0);
         // along the ridge, along a slope and across the slopes
         let walls = [h.wall((-3.0, 4.0), (13.0, 4.0), 9.0), h.wall((-2.0, 1.5), (12.0, 1.5), 9.0), h.wall((5.0, -2.0), (5.0, 10.0), 9.0)];
         let roof = early.unwrap_or_else(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.0));
+        let top = h.top(eave).unwrap();
+        for (x, whole) in [(1.0, true), (7.0, false), (13.0, true)] {
+            assert_eq!((ddc_geom::top::height_at(&top, x) - 9.0).abs() < 1e-6, whole, "{top:?}");
+        }
         let g = h.m.roof_geometry(roof).unwrap();
         let ridge = 3.0 + 4.0 * 35f64.to_radians().tan();
         for (w, most) in walls.into_iter().zip([ridge, 3.0 + 1.65 * 35f64.to_radians().tan(), 3.0]) {
@@ -381,6 +387,25 @@ fn an_older_parapet_stays_when_the_walls_next_to_it_are_edited() {
         h.m.undo().unwrap();
         assert_eq!(h.rows(), old, "one undo");
     }
+}
+
+/// A wall drawn on in line from one end of a wall of an older file makes no corner with it.
+#[test]
+fn an_older_top_stays_when_a_wall_is_drawn_in_line_with_it() {
+    let mut h = house(0.3, 0.2);
+    crate::roof_auto::OLDER.set(true);
+    let w = h.wall((2.0, 4.0), (14.0, 4.0), 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    crate::roof_auto::OLDER.set(false);
+    let old = h.rows();
+    let past = |h: &House| ddc_geom::top::height_at(&h.top(w).unwrap(), 11.0);
+    assert!((past(&h) - 9.0).abs() < 1e-6);
+    h.wall((-3.0, 4.0), (2.0, 4.0), 3.0);
+    assert_eq!(h.rows()[0], old[0]);
+    h.m.undo().unwrap();
+    let spec = WallSpec { a: (2.0, 4.0), b: (14.0, 4.0), level: h.level, base_offset: 0.0, height: 9.5, wall_type: h.wall_type, offset0: None };
+    h.m.apply_edits(&[crate::Edit::Wall { id: w, spec, bulge: 0.0 }]).unwrap();
+    assert!(past(&h) < 9.0, "its own edit brings the free end down");
 }
 
 /// The side of a house drawn in pieces, the middle one before the piece that joins it to the
