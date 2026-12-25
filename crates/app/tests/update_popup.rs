@@ -572,7 +572,13 @@ fn person(start_screen: bool) -> Win {
     w
 }
 
+/// Whether a request starts once the delay is over; never before that.
 fn asks_now(w: &mut Win) -> bool {
+    w.frames(3);
+    w.t += update::AUTO_DELAY_SECS as f64 - 5.0;
+    w.frames(3);
+    assert!(!update::checking(), "asked before the delay was over");
+    w.t += 5.0;
     w.frames(3);
     update::checking()
 }
@@ -638,6 +644,8 @@ fn update_first_request_waits_for_the_line_after_a_start_with_a_file() {
     assert!(!asks_now(&mut w) && !note(&w), "during a tool");
     (0..4).for_each(|_| w.escape());
     assert!(note(&w), "after the tool");
+    assert!(!update::checking(), "the delay counts from the telling");
+    assert!(asks_now(&mut w), "after the tool");
     // its button leads to the settings
     w.frames(10);
     w.click_choice(update::CMD_NOTE);
@@ -666,7 +674,7 @@ fn update_line_stands_in_the_first_start_steps() {
     let _g = alone();
     left(None, false);
     let mut w = person(true);
-    std::fs::remove_file(folder().join("update_told.txt")).unwrap();
+    let _ = std::fs::remove_file(folder().join("update_told.txt"));
     update::restart();
     update::rehearse();
     w.a.open_onboarding(ddc_app::shell::onboard::STEP_FOCUS);
