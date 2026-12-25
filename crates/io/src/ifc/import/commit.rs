@@ -138,6 +138,17 @@ fn kind_key(kind: &str) -> &'static str {
 }
 
 impl<'a> Linker<'a> {
+    fn guid(&self, kind: &'static str, index: usize) -> Option<&'a str> {
+        self.elems.get(&(kind, index)).map(|e| e.0).filter(|g| !g.is_empty())
+    }
+
+    /// What the file says of a wall field that is not written with its row.
+    fn wall_base(&mut self, index: usize, id: i64, field: &str, value: serde_json::Value) {
+        if let Some(g) = self.guid("wall", index) {
+            self.merge.base_only(g, "wall", id, field, value);
+        }
+    }
+
     fn tick(&self, kind: &str) -> Result<(), Error> {
         let Some(c) = self.ctl else { return Ok(()) };
         c.add(1);
@@ -872,6 +883,9 @@ pub(in crate::ifc) fn commit_with_ctl(
     crate::ifc::laps::mark("c_setup");
     let mut wl = vec![];
     let tops: HashMap<usize, &super::WallTop> = pl.wall_tops.iter().map(|t| (t.0, &t.1)).collect();
+    let loose: HashSet<usize> = pl.wall_loose.iter().copied().collect();
+    let was_roof: HashSet<i64> = lk.linked.values().filter(|l| l.0 == "roof").map(|l| l.1).collect();
+    let mut silent: Vec<usize> = vec![];
     for (i, w) in pl.walls.iter().enumerate() {
         let link = tops.get(&i);
         let top = link.map_or(w.top.as_deref(), |t| t.top.as_deref()).map(ddc_model::top_profile_text);
@@ -880,7 +894,11 @@ pub(in crate::ifc) fn commit_with_ctl(
         let id = match lk.existing("wall", i)? {
             Some(id) => {
                 // a file that states no link takes one away only together with the top it gave
-                let (keep_top, keep_link) = if link.is_some() { (false, false) } else { kept_top(db, id, w)? };
+                let states = link.is_some() || loose.contains(&i);
+                let (keep_top, keep_link) = if states { (false, false) } else { kept_top(db, id, w)? };
+                if keep_link {
+                    silent.push(i);
+                }
                 exec(
                     db,
                     "UPDATE wall SET level=?2,wtype=?3,ax=?4,ay=?5,bx=?6,by=?7,base_offset=?8,height=?9,\
@@ -936,6 +954,16 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
         };
         lk.done("wall", i, id)?;
+        if silent.last() == Some(&i) {
+            // the file says nothing of the link: what it said before stays the base
+            for (f, none) in [("top_auto", SqlValue::Integer(0)), ("top_core", SqlValue::Null), ("top_roof", SqlValue::Null)] {
+                let old = match lk.guid("wall", i) {
+                    Some(g) => lk.merge.base_value(db, g, f)?,
+                    None => None,
+                };
+                lk.wall_base(i, id, f, old.unwrap_or_else(|| ddc_model::source::enc(&none)));
+            }
+        }
         wl.push(id);
     }
     crate::ifc::laps::mark("c_walls");
@@ -1426,9 +1454,15 @@ pub(in crate::ifc) fn commit_with_ctl(
              WHERE id=?1 AND top_auto=?3 AND top_profile IS ?4",
             params![wl[*i], roof, t.auto, top],
         )?;
-        if let Some((guid, _)) = lk.elems.get(&("wall", *i)).copied().filter(|e| !e.0.is_empty()) {
-            let base = ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer));
-            lk.merge.base_only(guid, "wall", wl[*i], "top_roof", base);
+        lk.wall_base(*i, wl[*i], "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
+    }
+    // a link kept above ends with a roof that this file no longer brings as one
+    for i in silent {
+        let now: Option<i64> = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [wl[i]], |r| r.get(0))?;
+        if now.is_some_and(|r| was_roof.contains(&r) && !ru.contains(&Some(r))) {
+            exec(db, "UPDATE wall SET top_roof=NULL, top_auto=0 WHERE id=?1", [wl[i]])?;
+            lk.wall_base(i, wl[i], "top_roof", ddc_model::source::enc(&SqlValue::Null));
+            lk.wall_base(i, wl[i], "top_auto", ddc_model::source::enc(&SqlValue::Integer(0)));
         }
     }
     for (k, c) in pl.ceilings.iter().enumerate() {

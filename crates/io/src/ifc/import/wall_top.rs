@@ -79,6 +79,7 @@ pub(super) fn stated(w: &PWall, elevation: f64, kv: &HashMap<String, String>) ->
             }
         }
         (None, Some(_)) => return None,
+        (None, None) if kv.contains_key("Roof") => return None,
         (None, None) => {}
     }
     let auto = kv.get("Auto")?.trim().parse().ok().filter(|a| (0..=2).contains(a))?;

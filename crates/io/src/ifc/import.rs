@@ -480,6 +480,8 @@ pub struct Plan {
     pub roof_extras: Vec<(usize, RoofExtras)>,
     /// (wall index, the top and roof its `DDC_WallTop` states), where the body agrees.
     pub wall_tops: Vec<(usize, WallTop)>,
+    /// Walls whose `DDC_WallTop` their body or roof does not confirm.
+    pub wall_loose: Vec<usize>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -1813,8 +1815,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 }
                 if let (&[w], Some(kv)) = (v.0.as_slice(), pset(f, &props, id, wall_top::SET)) {
                     let own = &pl.walls[w];
-                    if let Some(t) = wall_top::stated(own, pl.levels[own.level].elevation, &kv) {
-                        pl.wall_tops.push((w, t));
+                    match wall_top::stated(own, pl.levels[own.level].elevation, &kv) {
+                        Some(t) => pl.wall_tops.push((w, t)),
+                        None => pl.wall_loose.push(w),
                     }
                 }
                 wall_ix.insert(id, v);
@@ -2617,7 +2620,10 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.report.wall_types = pl.types.len();
     // a roof that did not come back as stated drives no wall
     let roofs: HashSet<&str> = pl.roof_extras.iter().map(|x| x.1.source.as_str()).collect();
-    pl.wall_tops.retain(|t| t.1.roof.as_deref().is_none_or(|r| roofs.contains(r)));
+    let (tops, loose): (Vec<_>, Vec<_>) =
+        std::mem::take(&mut pl.wall_tops).into_iter().partition(|t| t.1.roof.as_deref().is_none_or(|r| roofs.contains(r)));
+    pl.wall_tops = tops;
+    pl.wall_loose.extend(loose.into_iter().map(|t| t.0));
     pl.report.walls = pl.walls.len();
     pl.report.openings = pl.openings.iter().filter(|o| o.width > 0.0).count();
     pl.report.slabs = pl.slabs.len();

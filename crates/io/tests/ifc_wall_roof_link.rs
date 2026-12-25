@@ -186,6 +186,68 @@ fn importing_again_neither_loses_nor_revives_a_link() {
     }
 }
 
+fn again(m: &mut Model, text: &str) {
+    import_ifc(m, text.as_bytes()).unwrap();
+}
+
+/// A file as another program or an earlier version would write it: it states no wall links.
+fn silent(text: &str) -> String {
+    text.replace("'DDC_WallTop'", "'XXX_WallTop'")
+}
+
+fn release_second(m: &mut Model) {
+    let id: i64 = m.sql().query_row("SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 1", [], |r| r.get(0)).unwrap();
+    m.detach_wall_top(id).unwrap();
+}
+
+#[test]
+fn a_silent_file_in_between_does_not_revive_a_released_wall() {
+    for schema in SCHEMAS {
+        let t = text(&house(true).0, schema);
+        for first in [silent(&t), t.clone()] {
+            let mut back = read(&first);
+            release_second(&mut back);
+            let want = links(&back)[1].clone();
+            assert_eq!((&want.0, want.2, want.3), (&None, 2, None));
+            again(&mut back, &silent(&t));
+            assert_eq!(links(&back)[1], want, "{schema:?}: the silent file");
+            again(&mut back, &t);
+            assert_eq!(links(&back)[1], want, "{schema:?}: the file with links");
+        }
+    }
+}
+
+#[test]
+fn a_silent_file_keeps_a_link_only_until_the_body_changes() {
+    for schema in SCHEMAS {
+        let (mut m, walls, _) = house(true);
+        let t = text(&m, schema);
+        let mut back = read(&t);
+        again(&mut back, &silent(&t));
+        assert_eq!(links(&back), links(&m), "{schema:?}: the same bodies");
+        m.set_wall_top_profile(walls[1], Some(&[(0.0, 2.6), (8.0, 2.8)])).unwrap();
+        again(&mut back, &silent(&text(&m, schema)));
+        let now = &links(&back)[1];
+        assert_eq!((&now.1, now.2, now.3), (&None, 0, None), "{schema:?}: another body");
+    }
+}
+
+#[test]
+fn no_wall_follows_a_roof_that_the_second_import_replaced() {
+    for schema in SCHEMAS {
+        let t = text(&house(true).0, schema);
+        for moved in [raise(&t, "IFCROOF", 1.0), silent(&raise(&t, "IFCROOF", 1.0))] {
+            let mut back = read(&t);
+            again(&mut back, &moved);
+            // also fails on a link to a roof that is gone
+            assert_eq!(linked(&back), 0, "{schema:?}: the roof was moved");
+            assert!(links(&back).iter().all(|l| l.2 == 0), "{schema:?}: {:?}", links(&back));
+            again(&mut back, &t);
+            assert_eq!(linked(&back), linked(&read(&t)), "{schema:?}: the roof is back");
+        }
+    }
+}
+
 #[test]
 fn a_model_without_a_roof_exports_no_wall_links() {
     let (mut m, _, roof) = house(false);
