@@ -817,6 +817,14 @@ fn ring_hits_box(r: &[V2], b: [f64; 4]) -> bool {
     })
 }
 
+/// Volume an upright column took out of a wall layer.
+pub(crate) struct ColumnCut {
+    pub wall: i64,
+    pub pos: i64,
+    pub col: i64,
+    pub volume: f64,
+}
+
 /// Plan section of a vertical column: convex pieces, area correction, extents, z.
 pub(crate) type ColPlan = (Vec<Vec<V2>>, f64, [f64; 4], (f64, f64));
 /// A flat slab: id, rings, top, layer thicknesses (top to bottom).
@@ -838,7 +846,7 @@ pub(crate) fn regenerate(
     db: &Connection,
     walls: &[&[crate::walls::WallLayer]],
     rewritten: &std::collections::HashSet<i64>,
-) -> Result<(Vec<Built>, Vec<f64>, Option<Vec<(i64, SlabBox)>>), Error> {
+) -> Result<(Vec<Built>, Vec<f64>, Option<Vec<(i64, SlabBox)>>, Vec<ColumnCut>), Error> {
     db.execute("DELETE FROM member_qty", [])?;
     let has: i64 = db.query_row(
         "SELECT (SELECT count(*) FROM col) + (SELECT count(*) FROM beam)",
@@ -846,7 +854,7 @@ pub(crate) fn regenerate(
         |r| r.get(0),
     )?;
     if has == 0 {
-        return Ok((vec![], vec![], None));
+        return Ok((vec![], vec![], None, vec![]));
     }
     let mut built = build_all(db)?;
     let joins: Vec<f64> = built.iter().map(|b| b.cut).collect();
@@ -860,12 +868,12 @@ pub(crate) fn regenerate(
     let plans: Vec<(usize, &ColPlan)> = plans.iter().map(|(i, p)| (*i, p)).collect();
     let sub: Vec<&FlatSlab> = slabs.iter().filter(|s| rewritten.contains(&s.0)).collect();
     let all: Vec<&FlatSlab> = slabs.iter().collect();
-    apply(db, &mut built, &plans, walls, &sub, &all, None)?;
+    let taken = apply(db, &mut built, &plans, walls, &sub, &all, None)?;
     let boxes = slabs
         .iter()
         .filter_map(|s| slab_box(s).map(|b| (s.0, b)))
         .collect();
-    Ok((built, joins, Some(boxes)))
+    Ok((built, joins, Some(boxes), taken))
 }
 
 /// Deductions and `member_qty` over the recompute area. `plans` are all vertical columns (index into
@@ -880,7 +888,8 @@ pub(crate) fn apply(
     sub: &[&FlatSlab],
     cut: &[&FlatSlab],
     members: Option<&std::collections::HashSet<(&'static str, i64)>>,
-) -> Result<(), Error> {
+) -> Result<Vec<ColumnCut>, Error> {
+    let mut taken = vec![];
     let redo = |b: &Built| members.map_or(true, |s| s.contains(&(b.kind, b.id)));
     // columns and slabs
     for &(i, (pieces, ratio, bb, zr)) in plans {
@@ -934,7 +943,7 @@ pub(crate) fn apply(
                     ]
                 },
             );
-            for &(_, (pieces, ratio, bb, zr)) in plans {
+            for &(i, (pieces, ratio, bb, zr)) in plans {
                 if !boxes_meet(wb, *bb) {
                     continue;
                 }
@@ -944,6 +953,7 @@ pub(crate) fn apply(
                         "UPDATE wall_qty SET volume = volume - ?3 WHERE wall=?1 AND pos=?2",
                     )?
                     .execute(params![wall, pos, v])?;
+                    taken.push(ColumnCut { wall: *wall, pos: *pos, col: built[i].id, volume: v });
                 }
             }
         }
