@@ -1517,6 +1517,17 @@ pub(crate) fn level_walls(
     build_walls(db, elevation, &walls, None)
 }
 
+/// The joint of one level's walls without their quantities: all `wall_warnings` reads. Every
+/// write computes the quantities of the walls it changes and fails if it cannot.
+fn level_joints(db: &Connection, level: i64, elevation: f64) -> Result<LevelWalls, Error> {
+    let walls: Vec<WallRow> = {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let rows = st.query_map([level], wall_row)?;
+        rows.collect::<Result<_, _>>()?
+    };
+    build_walls(db, elevation, &walls, Some(&Default::default()))
+}
+
 /// Height above the level at which rooms see the walls (area computation height).
 pub const ROOM_CUT: f64 = 1.2;
 
@@ -2179,12 +2190,19 @@ impl Model {
     /// Wall warnings: a corner joint was not built (walls overlap), the wall
     /// is shown with straight ends.
     pub fn wall_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+        self.warnings_of(level_joints)
+    }
+
+    fn warnings_of(
+        &self,
+        joint: fn(&Connection, i64, f64) -> Result<LevelWalls, Error>,
+    ) -> Result<Vec<ElementWarning>, Error> {
         let mut out = vec![];
         for (level, elevation) in levels(&self.db)? {
             if self.stopped() {
                 return Err(Error::Cancelled);
             }
-            let lw = match level_walls(&self.db, level, elevation) {
+            let lw = match joint(&self.db, level, elevation) {
                 Ok(lw) => lw,
                 // a wall written past the editor (zero length, degenerate footprint) is what
                 // this report is for: name the walls that fail alone, do not fail the check
@@ -2269,6 +2287,42 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         assert!(rows(&m).is_empty());
+    }
+
+    #[test]
+    fn warnings_of_the_joint_alone_are_those_of_the_full_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let t = m.add_wall_type("ext", &layers()).unwrap();
+        let same = |m: &Model| {
+            let w = m.wall_warnings().unwrap();
+            assert_eq!(w, m.warnings_of(level_walls).unwrap());
+            w.len()
+        };
+        for (n, elevation) in [("L1", 0.0), ("L2", 3.0)] {
+            let level = m.add_level(n, elevation).unwrap();
+            let mut add = |m: &mut Model, a: (f64, f64), b: (f64, f64)| {
+                m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 2.8, wall_type: t, offset0: None }).unwrap()
+            };
+            let host = add(&mut m, (0.0, 0.0), (6.0, 0.0));
+            add(&mut m, (6.0, 0.0), (6.0, 4.0));
+            add(&mut m, (3.0, 0.0), (3.0, 4.0));
+            add(&mut m, (1.0, 0.05), (5.0, 0.05)); // lies on the first
+            add(&mut m, (0.0, 2.0), (6.0, 2.0)); // crosses
+            let top = add(&mut m, (0.0, 6.0), (6.0, 6.0));
+            m.set_wall_top_profile(top, Some(&[(0.0, 2.0), (6.0, 3.0)])).unwrap();
+            m.add_opening(top, &op_spec("void", 2.0, 1.0, 0.0, 1.5)).unwrap();
+            m.add_opening(host, &op_spec("void", 1.5, 0.8, 0.0, 2.0)).unwrap();
+            let lean = add(&mut m, (0.0, 9.0), (6.0, 9.0));
+            m.set_wall_lean(lean, Lean::new(0.05, 1.0)).unwrap();
+            let arc = add(&mut m, (8.0, 0.0), (12.0, 0.0));
+            m.set_wall_bulge(arc, 0.3).unwrap();
+        }
+        assert!(same(&m) > 0, "the overlapping walls are reported");
+        m.undo().unwrap();
+        same(&m);
+        // a wall written past the editor: the level fails and each wall is tried alone
+        m.sql().execute("UPDATE wall SET bx=ax, by=ay WHERE id=(SELECT min(id) FROM wall)", []).unwrap();
+        assert!(same(&m) > 0);
     }
 
     #[test]
