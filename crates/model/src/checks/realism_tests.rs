@@ -967,3 +967,30 @@ fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
         assert_eq!(tiny(mat, tube(0.0015)), 1, "{mat}: walled below catalogue");
     }
 }
+
+/// Two shaped parts whose boxes lie `box_gap` apart while the shapes lie `gap` apart.
+fn shaped(box_gap: f64, gap: f64) -> Input {
+    one(|i| {
+        let mut a = part(1, [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], 1.0);
+        a.mesh = Some(std::sync::Arc::new(cube(0.0, 1.0)));
+        let mut b = part(2, [1.0 + box_gap, 0.0, 0.0, 2.0 + gap, 1.0, 1.0], 1.0);
+        b.mesh = Some(std::sync::Arc::new(cube(1.0 + gap, 2.0 + gap)));
+        i.parts.extend([a, b]);
+    })
+}
+
+#[test]
+fn past_the_measuring_cap_a_close_pair_is_counted_not_judged() {
+    let judged = |inp: &Input, cap: usize| {
+        let mut out = vec![];
+        slivers(inp, cap, &mut out);
+        out.iter().map(|i| (i.msg_key, i.args.last().unwrap().1.clone())).collect::<Vec<_>>()
+    };
+    // boxes 0.4 mm apart, shapes 70 mm apart
+    let apart = shaped(0.0004, 0.07);
+    assert_eq!(judged(&apart, 1), []);
+    assert_eq!(judged(&apart, 0), [(K_UNMEASURED, "1".to_string())]);
+    let gap = shaped(0.0004, 0.0004);
+    assert_eq!(judged(&gap, 1).iter().map(|f| f.0).collect::<Vec<_>>(), [K_SLIVER]);
+    assert_eq!(judged(&gap, 0), [(K_UNMEASURED, "1".to_string())]);
+}

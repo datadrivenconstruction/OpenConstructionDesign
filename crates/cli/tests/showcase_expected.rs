@@ -135,7 +135,9 @@ fn showcase_scripts_leave_only_the_listed_findings() {
             before = Some(file.clone());
         }
         let file = file.as_str();
+        let started = std::time::Instant::now();
         let (out, _) = ddc(&["check", file, "--json", "--quiet"]);
+        _ = writeln!(std::io::stderr(), "COUNT {script} {param}: checked in {:.1?}", started.elapsed());
         let v: Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("{script} {param}: {e}: {out}"));
         let m = Model::open(file).unwrap();
         let text = |f: &Value, k: &str| f[k].as_str().unwrap_or_default().to_string();

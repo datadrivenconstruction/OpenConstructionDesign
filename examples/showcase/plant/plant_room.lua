@@ -412,7 +412,7 @@ function FIT.joint() return 0.11 end
 function FIT.bfv() return 0.16 end
 function FIT.gate(d) return 2 * d.f * 0.85 + 0.05 end
 function FIT.check() return 0.20 end
-function FIT.strainer(d) return 0.20 + d.r end
+function FIT.strainer(d) return 0.20 + d.r * 1.75 end
 function FIT.flex() return 0.24 end
 function FIT.plain() return 0 end
 
@@ -488,9 +488,9 @@ function DRAW.strainer(c, u, dn, h, skip) -- Y strainer, basket leg down and dow
   cyl(c - u * (L / 2), c + u * (L / 2), d.r + 0.014, CAST, "strainer body")
   local down = h
   local leg = (u + down * 1.0):unit()
-  -- a valve bolted on behind it: the leg starts further back and is longer, clear of the valve body
-  local a = c - u * (skip and 0.06 or 0.03)
-  local b = a + leg * (d.r * 2.6 + (skip and 0.13 or 0.07))
+  -- the leg starts far enough back to pass the flange behind it, its cover comes off below the flanges
+  local a = c - u * (d.r * 1.3 + 0.012)
+  local b = a + leg * (d.r * 2.6 + 0.13)
   cyl(a, b, d.r + 0.011, CAST, "strainer leg")
   cyl(b - leg * 0.001, b + leg * 0.018, d.r + 0.034, CAST, "strainer flange")
   cyl(b + leg * 0.018, b + leg * 0.038, d.r + 0.034, CAST, "strainer cap")
@@ -596,7 +596,7 @@ local function clad_run(a, u, s0, s1, d, col, capa, capb)
   if side.y > 0.1 then side = side * -1 end
   local sn = (up + side * 0.9):unit()
   if s1 - s0 < 0.3 then return end
-  cyl(p0 + sn * d.c + u * 0.013, p1 + sn * d.c - u * 0.014, 0.0045, ALUD, "long seam")
+  cyl(p0 + sn * d.c + u * 0.012, p1 + sn * d.c - u * 0.014, 0.0045, ALUD, "long seam")
   local function rivet(p, dir) cyl(p + dir * (d.c - 0.002), p + dir * (d.c + 0.006), 0.00578, BOLT, "blind rivet") end -- the head meets the edge of the bands beside it
   local e1 = perp(u)
   local e2 = u:cross(e1)
@@ -722,9 +722,9 @@ local function pipe(o)
 end
 
 -- reinforcing collar where a branch leaves a header
-local function tee(p, u, header_dn, dn)
+local function tee(p, u, header_dn, dn, out)
   local h, d = DN[header_dn], DN[dn]
-  cyl(p + u * (h.c * 0.79), p + u * (h.c + 0.035), d.c + 0.012, ALUD, "tee collar", d.c - 0.004)
+  cyl(p + u * (h.c * 0.79), p + u * (h.c + (out or 0.035)), d.c + 0.012, ALUD, "tee collar", d.c - 0.004)
 end
 
 local function dished(p, u, dn)
@@ -1343,7 +1343,7 @@ for _, hx in ipairs{1.65, 3.55} do
        fit = {{1, 0.24, "flex"}, {1, 0.7, "gate", X}}, name = "brine out"}
   tee(V(x, Ybe, 3.38), Z * -1, 125, 80)
 end
-joint(V(4.55, S1Y, ZA), X, 125)
+joint(V(4.36, S1Y, ZA), X, 125)
 
 -- set 1 discharge back to the exchanger
 dished(V(P1[1] - 0.2, S1Y, ZA), X * -1, 125)
@@ -1386,8 +1386,8 @@ for _, hx in ipairs{1.65, 3.55} do
   gully(ex, HPY0 - 0.02)
   local xr = hx + 0.4
   pipe{pts = {V(xr, Ycr, HPZ + 0.085), V(xr, Ycr, 2.68)}, dn = 80, band = RET, reverse = true,
-       fit = {{1, 0.22, "flex"}, {1, 0.575, "strainer", X}}, name = "hp return"}
-  tee(V(xr, Ycr, 2.68), Z * -1, 100, 80)
+       fit = {{1, 0.22, "flex"}, {1, 0.571, "strainer", X}}, name = "hp return"}
+  tee(V(xr, Ycr, 2.68), Z * -1, 100, 80, 0.012) -- short: the strainer bolts end just below it
 end
 for _, x in ipairs{B1X, B2X} do
   for _, q in ipairs{{Ycf, 2.30}, {Ycr, 0.62}} do
@@ -1420,14 +1420,14 @@ local function pump_set(xs, y0, sy, band_col, dz)
     local suction = y0 - 0.45
     -- header, strainer, valve, rubber joint, pump: flange to flange
     pipe{pts = {V(x, sy, ZA), V(x, suction - 0.003, ZA)}, dn = 100, name = "suction",
-         fit = {{1, -0.481, "strainer", Z * -1, "b"}, {1, -0.296, "bfv", Z, "b"}, {1, -0.12, "flex", nil, "b"}}}
+         fit = {{1, -0.3525 - FIT.strainer(DN[100]) / 2, "strainer", Z * -1, "b"}, {1, -0.296, "bfv", Z, "b"}, {1, -0.12, "flex", nil, "b"}}}
     tee(V(x, sy, ZA), Y, 125, 100)
     local dy = y0 - 0.30
     pipe{pts = {V(x, dy, ZA + 0.303), V(x, dy, dz)}, dn = 100, band = band_col, name = "discharge",
          fit = {{1, 0.12, "flex", nil, "a"}, {1, 0.3395, "check", Y * -1, "a"}, {1, 0.66, "bfv", Y * -1}},
          taps = {{1, 0.88, "gauge", Y * -1, Y * -1}}}
     tee(V(x, dy, dz), Z * -1, 125, 100)
-    gauge(V(x - DN[100].r, suction - 0.135 - 0.11, ZA), X * -1, FR, 0.045)
+    gauge(V(x, suction - 0.3555 - FIT.strainer(DN[100]) / 2, ZA + DN[100].r + 0.012), Z, FR, 0.045) -- on the strainer body
     -- motor cable in a flexible conduit down from the tray
     end
     if stage == 6 then
