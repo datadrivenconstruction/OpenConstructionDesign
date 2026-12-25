@@ -8,13 +8,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use ddc_geom::csg::Body;
-use ddc_geom::layered::par_map;
+use ddc_geom::layered::par_blocks;
 use ddc_geom::section::{self, ArcVoid, Frame, Prism, Void, Zfn};
 use ddc_geom::{v2, Tol, V2};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::curtain::PanelKind;
-use crate::mesh_edit::{Lines, Shown};
+use crate::mesh_edit::{Lines, Shown, LEAST};
 use crate::ops::Inv;
 use crate::perf::timed;
 use crate::views::{load_walls, GridAxis, LineClass, PlanView, Side, ViewPrim};
@@ -406,12 +406,12 @@ impl Stock {
         self.fixed.get_or_init(|| timed("section.bodies.edges", || {
             let lines = |b: &Body| b.feature_edges(1e-7, 0.966);
             let parts: Vec<&Body> = self.bodies.parts.iter().flat_map(|p| p.2.iter().map(|b| &b.1)).collect();
-            let structural = par_map(&self.bodies.structural, |s| {
+            let structural = par_blocks(LEAST, &self.bodies.structural, |s| {
                 let b = Body::from_mesh(&s.2, 0);
                 let l = lines(&b);
                 (b, l)
             });
-            let cut = par_map(&parts, |b| (lines(b), triangles(&b.to_mesh())));
+            let cut = par_blocks(LEAST, &parts, |b| (lines(b), triangles(&b.to_mesh())));
             let mut faces: Vec<_> = self.bodies.structural.iter().flat_map(|s| triangles(&s.2)).collect();
             let mut parts = vec![];
             for (l, f) in cut {
@@ -683,40 +683,39 @@ impl Model {
         let c = n.dot(a);
         let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
         // the hidden lines of thousands of members are the long part of a view of a frame
-        let seen: Vec<Vec<(V2, V2)>> = par_map(&bodies, |(_, _, _, _, lines)| {
-            let mut out = vec![];
+        let drawn = par_blocks(LEAST, &bodies, |(_, _, _, b, lines)| {
+            let (lo, hi) = b.bbox()?;
+            let ws = [lo.x, hi.x].map(|x| [lo.y, hi.y].map(|y| n.dot(v2(x, y)) - c));
+            let (w0, w1) = ws.iter().flatten().fold((f64::MAX, f64::MIN), |(p, q), v| (p.min(*v), q.max(*v)));
+            if w1 < 0.0 || w0 > depth {
+                return None;
+            }
+            let mut seen: Vec<(V2, V2)> = vec![];
             for &(p, q) in lines.iter() {
                 // an edge that runs through the plane or past the depth shows the part between
                 let w = |p: ddc_geom::V3| n.dot(v2(p.x, p.y)) - c;
                 let near = if is_cut { -1e-9 } else { f64::NEG_INFINITY };
                 let Some((p, q)) = crate::mesh_edit::clip(p, q, &w, near, depth) else { continue };
-                out.extend(occ.visible(to(p), to(q), w(p), w(q)));
-            }
-            out
-        });
-        for ((table, id, mat, b, _), seen) in bodies.into_iter().zip(seen) {
-            let Some((lo, hi)) = b.bbox() else { continue };
-            let ws = [lo.x, hi.x].map(|x| [lo.y, hi.y].map(|y| n.dot(v2(x, y)) - c));
-            let (w0, w1) = ws
-                .iter()
-                .flatten()
-                .fold((f64::MAX, f64::MIN), |(p, q), v| (p.min(*v), q.max(*v)));
-            if w1 < 0.0 || w0 > depth {
-                continue;
+                seen.extend(occ.visible(to(p), to(q), w(p), w(q)));
             }
             let at = cut_depth(w0, w1);
-            let crossed = at.is_some();
-            if let (true, Some(d)) = (is_cut, at) {
-                for r in ddc_geom::mass::vertical_rings(b, a + n * d, u) {
-                    r.iter().for_each(|p| grow(*p));
-                    prims.push(ViewPrim::SectionCut {
-                        table,
-                        element: id,
-                        material: mat.clone(),
-                        rings: r.iter().map(|p| (p.x, p.y)).collect(),
-                        holes: vec![],
-                    });
-                }
+            let rings = match at {
+                Some(d) if is_cut => ddc_geom::mass::vertical_rings(b, a + n * d, u),
+                _ => vec![],
+            };
+            Some((at.is_some(), rings, seen))
+        });
+        for ((table, id, mat, ..), drawn) in bodies.into_iter().zip(drawn) {
+            let Some((crossed, rings, seen)) = drawn else { continue };
+            for r in rings {
+                r.iter().for_each(|p| grow(*p));
+                prims.push(ViewPrim::SectionCut {
+                    table,
+                    element: id,
+                    material: mat.clone(),
+                    rings: r.iter().map(|p| (p.x, p.y)).collect(),
+                    holes: vec![],
+                });
             }
             let class = if !is_cut || crossed {
                 LineClass::Projection

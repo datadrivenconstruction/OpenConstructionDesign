@@ -532,6 +532,40 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     })
 }
 
+/// [`par_map`] for work of uneven length, from `least` items on: the threads come from the budget
+/// of the process ([`crate::pool`]) and take block after block. The result and the stop checks
+/// counted on this thread are those of a plain loop.
+pub fn par_blocks<T: Sync, R: Send>(least: usize, items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    use crate::{cancel, pool};
+    let plain = || -> Vec<R> { items.iter().map(&f).collect() };
+    let n = threads();
+    // a test that stops the work at a given check counts them one by one
+    if n <= 1 || items.len() < least.max(2) || cancel::trip_pending() {
+        return plain();
+    }
+    let blocks: Vec<&[T]> = items.chunks(items.len().div_ceil(n * 16)).collect();
+    let (lease, extra) = match FORCED.get() {
+        0 => {
+            let l = pool::lease_for(blocks.len(), n - 1);
+            let k = l.count();
+            (l, k)
+        }
+        _ => (pool::Lease::none(), n - 1),
+    };
+    if extra == 0 {
+        return plain();
+    }
+    let before = cancel::checks();
+    let done = pool::each(&blocks, extra, |b| {
+        let c = cancel::checks();
+        let r: Vec<R> = b.iter().map(&f).collect();
+        (r, cancel::checks() - c)
+    });
+    drop(lease);
+    cancel::recount(before + done.iter().map(|d| d.1).sum::<u64>());
+    done.into_iter().flat_map(|d| d.0).collect()
+}
+
 /// Wall bounding box over the extreme faces, expanded by the tolerance.
 fn strip_box(s: &Strip, tol: Tol) -> Bbox {
     let bounds = s.bounds();
@@ -1297,6 +1331,33 @@ pub fn layer_solids(s: &Strip, footprints: &[Vec<Profile>], tol: Tol) -> Vec<Vec
 mod tests {
     use super::*;
     use crate::math::v2;
+
+    #[test]
+    fn blocks_give_the_list_and_the_stop_checks_of_a_plain_loop() {
+        use crate::cancel;
+        let items: Vec<u32> = (0..1000).collect();
+        // later items take longer and look at the stop more often
+        let one = |k: &u32| {
+            (0..k / 100).for_each(|_| assert!(!cancel::requested()));
+            f64::from(*k).sqrt().sin()
+        };
+        let run = |n: usize, items: &[u32]| {
+            let c = cancel::checks();
+            let r: Vec<u64> = on_threads(n, || par_blocks(8, items, one)).iter().map(|v| v.to_bits()).collect();
+            (r, cancel::checks() - c)
+        };
+        for few in [0, 1, 7, 8, 9, 130, 1000] {
+            let plain = run(1, &items[..few]);
+            for n in [2, 8, 33] {
+                assert_eq!(run(n, &items[..few]), plain, "{few} items on {n} threads");
+            }
+        }
+        assert_eq!(run(1, &items).1, 4500);
+        let t = cancel::Token::new();
+        t.cancel();
+        let heard = cancel::scope(&t, || on_threads(4, || par_blocks(8, &items, |_| cancel::requested())));
+        assert!(heard.iter().all(|h| *h), "helpers hear the stop of their caller");
+    }
 
     #[test]
     fn split_openings_rebases_and_rejects_straddle() {

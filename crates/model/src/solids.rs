@@ -709,8 +709,8 @@ pub(crate) fn section_prims(
     far: Option<f64>,
     is_cut: bool,
 ) -> (Vec<ViewPrim>, Vec<V2>) {
-    let (mut out, mut pts) = (vec![], vec![]);
-    for (id, material, m) in solids {
+    let one = |(id, material, m): &(i64, String, std::sync::Arc<Mesh>)| {
+        let (mut out, mut pts) = (vec![], vec![]);
         let id = *id;
         let n = v2(-u.y, u.x);
         let (lo, hi) = m.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| {
@@ -752,6 +752,12 @@ pub(crate) fn section_prims(
                 });
             }
         }
+        (out, pts)
+    };
+    let (mut out, mut pts) = (vec![], vec![]);
+    for (o, p) in ddc_geom::layered::par_blocks(crate::mesh_edit::LEAST, solids, one) {
+        out.extend(o);
+        pts.extend(p);
     }
     (out, pts)
 }

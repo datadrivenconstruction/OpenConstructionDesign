@@ -299,6 +299,11 @@ pub fn before_commit() -> bool {
     poll(Token::refuses_commit)
 }
 
+/// Sets the count of [`checks`]: a loop with helpers counts what they checked as its own.
+pub(crate) fn recount(n: u64) {
+    CHECKS.with(|c| c.set(n));
+}
+
 /// Checks of [`before_commit`] on this thread so far; [`checks`] counts them too.
 pub fn commit_checks() -> u64 {
     COMMITS.with(|c| c.get())

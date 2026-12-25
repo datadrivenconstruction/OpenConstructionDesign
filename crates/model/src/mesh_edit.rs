@@ -9,6 +9,7 @@
 
 use std::sync::OnceLock;
 
+use ddc_geom::layered::par_blocks;
 use ddc_geom::member::{Just, Shape};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_fit::{self, Candidate, Fit, Kind, Options};
@@ -1577,14 +1578,37 @@ pub(crate) fn section_bodies(
     grow: &mut dyn FnMut(V2),
     occ: &Occluders,
 ) {
-    if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ) {
-        for b in bodies {
-            c.add(b, prims, grow);
+    let Some(c) = Cutter::new(a, u, far, is_cut, occ) else { return };
+    let cuts = par_blocks(LEAST, bodies, |b| c.cut(b));
+    // cut fills hide the edges behind the plane: those drawn before, of the body itself and of the
+    // bodies before it in the list
+    let mut fills: Vec<Occluder> = prims.iter().filter_map(Occluder::of).collect();
+    let mut jobs = vec![];
+    for (b, cut) in bodies.iter().zip(&cuts) {
+        let Some((made, class)) = cut else { continue };
+        fills.extend(made.iter().filter_map(Occluder::of));
+        jobs.push((b, made, class, fills.len()));
+    }
+    let lines = par_blocks(LEAST, &jobs, |(b, _, class, n)| class.map_or_else(Vec::new, |class| c.lines(b, class, &fills[..*n])));
+    for ((_, made, ..), lines) in jobs.iter().zip(lines) {
+        for p in made.iter().cloned().chain(lines) {
+            match &p {
+                ViewPrim::SectionCut { rings, .. } => rings.iter().for_each(|&(x, y)| grow(v2(x, y))),
+                ViewPrim::Edge { a, b, .. } => {
+                    grow(v2(a.0, a.1));
+                    grow(v2(b.0, b.1));
+                }
+                _ => {}
+            }
+            prims.push(p);
         }
     }
 }
 
-/// Section plane along a→u with the fills drawn so far, which hide edges behind them.
+/// Bodies from which a view is worth more than one thread.
+pub(crate) const LEAST: usize = 8;
+
+/// Section plane along a→u.
 struct Cutter<'a> {
     a: V2,
     u: V2,
@@ -1592,140 +1616,108 @@ struct Cutter<'a> {
     pl: Plane,
     far: f64,
     is_cut: bool,
-    occ: Vec<Occluder>,
     /// Faces of every body of the view: depth-aware hidden lines.
     all: &'a Occluders,
 }
 
 impl<'a> Cutter<'a> {
-    fn new(
-        a: V2,
-        u: V2,
-        far: Option<f64>,
-        is_cut: bool,
-        prims: &[ViewPrim],
-        all: &'a Occluders,
-    ) -> Option<Self> {
-        Some(Self {
-            a,
-            u,
-            n: v2(-u.y, u.x),
-            pl: Plane::vertical(a, a + u)?,
-            far: far.unwrap_or(f64::INFINITY),
-            is_cut,
-            // cut fills (of every element) hide the edges behind the plane
-            occ: prims.iter().filter_map(Occluder::of).collect(),
-            all,
-        })
+    fn new(a: V2, u: V2, far: Option<f64>, is_cut: bool, all: &'a Occluders) -> Option<Self> {
+        Some(Self { a, u, n: v2(-u.y, u.x), pl: Plane::vertical(a, a + u)?, far: far.unwrap_or(f64::INFINITY), is_cut, all })
     }
 
-    /// Cut fill and seen edges of one body; nothing of one wholly outside the view depth.
-    fn add(&mut self, b: &Shown, prims: &mut Vec<ViewPrim>, grow: &mut dyn FnMut(V2)) {
-        let Shown { table, id, material, mesh: m, edges } = *b;
-        let (a, u, n, far, is_cut) = (self.a, self.u, self.n, self.far, self.is_cut);
-        let pl = &self.pl;
-        let occ = &mut self.occ;
-        let all = self.all;
-        let sz = |p: V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
-        let dd = |p: V3| (v2(p.x, p.y) - a).dot(n);
+    /// A point in the view and its depth behind the plane.
+    fn sz(&self, p: V3) -> V2 {
+        v2((v2(p.x, p.y) - self.a).dot(self.u), p.z)
+    }
+
+    fn depth(&self, p: V3) -> f64 {
+        (v2(p.x, p.y) - self.a).dot(self.n)
+    }
+
+    /// The cut of a body and the class of its lines, None for a body without lines; None for a
+    /// body wholly outside the view depth.
+    fn cut(&self, b: &Shown) -> Option<(Vec<ViewPrim>, Option<LineClass>)> {
+        let Shown { table, id, material, mesh: m, .. } = *b;
+        let (u, n, is_cut) = (self.u, self.n, self.is_cut);
+        let mut out = vec![];
         let (lo, hi) = m
             .positions
             .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(x, y), p| {
-                (x.min(dd(*p)), y.max(dd(*p)))
-            });
-        if hi < 0.0 || lo > far {
-            return;
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(x, y), p| (x.min(self.depth(*p)), y.max(self.depth(*p))));
+        if hi < 0.0 || lo > self.far {
+            return None;
         }
         let at = crate::sections::cut_depth(lo, hi).filter(|_| is_cut);
-        let cut = at.is_some();
         if let Some(d) = at {
             let shifted;
             let pl = if d > 0.0 {
-                let o = a + n * d;
+                let o = self.a + n * d;
                 let Some(p) = Plane::vertical(o, o + u) else {
-                    return;
+                    return Some((out, None));
                 };
                 shifted = p;
                 &shifted
             } else {
-                pl
+                &self.pl
             };
             let s = mesh_ops::section(m, pl, TOL);
             let ring = |q: &[V2], ccw: bool| -> Vec<(f64, f64)> {
-                let mut v: Vec<V2> = q.iter().map(|&q| sz(pl.to_3d(q))).collect();
+                let mut v: Vec<V2> = q.iter().map(|&q| self.sz(pl.to_3d(q))).collect();
                 if (signed_area(&v) > 0.0) != ccw {
                     v.reverse();
                 }
                 v.iter().map(|p| (p.x, p.y)).collect()
             };
             for rg in &s.regions {
-                let outer = ring(&rg.outer[..], true);
-                outer.iter().for_each(|&(x, y)| grow(v2(x, y)));
-                let p = ViewPrim::SectionCut {
+                out.push(ViewPrim::SectionCut {
                     table,
                     element: id,
                     material: material.to_string(),
-                    rings: outer,
+                    rings: ring(&rg.outer[..], true),
                     holes: rg.holes.iter().map(|h| ring(&h[..], false)).collect(),
-                };
-                occ.extend(Occluder::of(&p));
-                prims.push(p);
+                });
             }
             for l in &s.open {
                 for w in l.windows(2) {
-                    let (p, q) = (sz(pl.to_3d(w[0])), sz(pl.to_3d(w[1])));
-                    grow(p);
-                    grow(q);
-                    prims.push(ViewPrim::Edge {
-                        table,
-                        element: id,
-                        class: LineClass::Projection,
-                        a: (p.x, p.y),
-                        b: (q.x, q.y),
-                    });
+                    let (p, q) = (self.sz(pl.to_3d(w[0])), self.sz(pl.to_3d(w[1])));
+                    out.push(ViewPrim::Edge { table, element: id, class: LineClass::Projection, a: (p.x, p.y), b: (q.x, q.y) });
                 }
             }
         }
-        let class = if cut || !is_cut {
-            LineClass::Projection
-        } else {
-            LineClass::Beyond
-        };
+        let class = if at.is_some() || !is_cut { LineClass::Projection } else { LineClass::Beyond };
+        Some((out, Some(class)))
+    }
+
+    /// The seen lines of a body, none under the cut `fills`.
+    fn lines(&self, b: &Shown, class: LineClass, fills: &[Occluder]) -> Vec<ViewPrim> {
         let own;
-        let edges = match edges {
-            Some(e) => e.get_or_init(|| own_edges(m)),
+        let edges = match b.edges {
+            Some(e) => e.get_or_init(|| own_edges(b.mesh)),
             None => {
-                own = own_edges(m);
+                own = own_edges(b.mesh);
                 &own
             }
         };
+        let mut out = vec![];
         for &(p, q) in edges {
-            let Some((p, q)) = clip(p, q, &dd, 0.0, far) else {
+            let Some((p, q)) = clip(p, q, &|p| self.depth(p), 0.0, self.far) else {
                 continue;
             };
-            let (dp, dq) = (dd(p), dd(q));
-            let (p, q) = (sz(p), sz(q));
+            let (dp, dq) = (self.depth(p), self.depth(q));
+            let (p, q) = (self.sz(p), self.sz(q));
             if (q - p).len() < 1e-9 {
                 continue;
             }
             let (e, ee) = (q - p, (q - p).dot(q - p));
-            for (p1, q1) in visible_parts(p, q, occ) {
+            for (p1, q1) in visible_parts(p, q, fills) {
                 // end depths of the portion along the edge
                 let dep = |x: V2| dp + (dq - dp) * ((x - p).dot(e) / ee);
-                for (p2, q2) in all.visible(p1, q1, dep(p1), dep(q1)) {
-                    grow(p2);
-                    grow(q2);
-                    prims.push(ViewPrim::Edge {
-                        table,
-                        element: id,
-                        class,
-                        a: (p2.x, p2.y),
-                        b: (q2.x, q2.y),
-                    });
+                for (p2, q2) in self.all.visible(p1, q1, dep(p1), dep(q1)) {
+                    out.push(ViewPrim::Edge { table: b.table, element: b.id, class, a: (p2.x, p2.y), b: (q2.x, q2.y) });
                 }
             }
         }
+        out
     }
 }
 

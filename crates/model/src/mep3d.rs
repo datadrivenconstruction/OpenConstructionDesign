@@ -198,7 +198,7 @@ impl Model {
         let far = depth.unwrap_or(f64::INFINITY);
         let pieces: Vec<_> = net.pieces.iter().chain(&net.fitting_pieces).collect();
         // each piece on its own, on every core: the outlines of one and whether the plane cuts it
-        let seen = ddc_geom::layered::par_map(&pieces, |(run, p, s)| {
+        let seen = ddc_geom::layered::par_blocks(64, &pieces, |(run, p, s)| {
             let mut out = vec![];
             if ddc_geom::cancel::requested() {
                 return (out, false);
@@ -261,17 +261,17 @@ impl Model {
             }
             (out, false)
         });
-        let (mut out, mut cut_runs) = (vec![], vec![]);
+        let (mut out, mut cut_runs) = (vec![], std::collections::HashSet::new());
         for ((run, ..), (prims, through)) in pieces.iter().zip(seen) {
             out.extend(prims);
             if through {
-                cut_runs.push(*run);
+                cut_runs.insert(*run);
             }
         }
         // a run with a section: its projection outlines are also section lines
         for q in &mut out {
             if let ViewPrim::Edge { element, class, .. } = q {
-                if cut_runs.contains(element) {
+                if cut_runs.contains(&*element) {
                     *class = LineClass::Projection;
                 }
             }

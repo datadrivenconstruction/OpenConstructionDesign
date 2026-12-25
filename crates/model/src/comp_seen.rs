@@ -280,7 +280,7 @@ impl CompBodies {
     /// Lines of the instances seen whole that neither a cut fill nor another body hides.
     pub fn draw(&self, behind: &[Behind], occ: &Occluders, class: LineClass, prims: &mut Vec<ViewPrim>, grow: &mut dyn FnMut(V2)) {
         let fills: Vec<Occluder> = prims.iter().filter_map(Occluder::of).collect();
-        let lines = ddc_geom::layered::par_map(behind, |b| {
+        let lines = ddc_geom::layered::par_blocks(crate::mesh_edit::LEAST, behind, |b| {
             if ddc_geom::cancel::requested() {
                 return vec![];
             }

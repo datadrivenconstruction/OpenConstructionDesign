@@ -992,6 +992,20 @@ fn across(x: f64) -> SectionSpec {
 }
 
 #[test]
+fn a_view_is_the_same_on_one_and_on_eight_threads() {
+    let plan = SectionSpec { a: (11.0, 2.1), b: (-1.0, 2.1), ..across(0.0) };
+    for s in [across(5.0), elevation_south(), plan] {
+        let on = |n: usize| {
+            let m = crowded();
+            let c = ddc_geom::cancel::checks();
+            let v = ddc_geom::layered::on_threads(n, || m.section_view(&s, &[])).unwrap();
+            (format!("{v:?}"), ddc_geom::cancel::checks() - c)
+        };
+        assert!(on(1) == on(8), "{:?} {:?}: another drawing, or a stop heard elsewhere", s.kind, s.a);
+    }
+}
+
+#[test]
 fn a_view_does_not_depend_on_the_views_drawn_before_it() {
     let m = crowded();
     let drawn = |m: &Model, s: &SectionSpec| format!("{:?}", m.section_view(s, &[]).unwrap().prims);

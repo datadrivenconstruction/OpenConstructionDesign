@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use crate::layered::par_map;
+use crate::layered::par_blocks;
 use crate::math::{v2, V2, V3};
 
 pub mod axon;
@@ -1012,7 +1012,8 @@ pub fn section_occ(
     f: &Frame,
 ) -> SectionOut {
     let far = f.far.unwrap_or(f64::INFINITY);
-    let per: Vec<(Vec<CutRegion>, Vec<Face>)> = par_map(
+    let per: Vec<(Vec<CutRegion>, Vec<Face>)> = par_blocks(
+        32,
         &prisms.iter().enumerate().collect::<Vec<_>>(),
         |&(k, pr)| {
             // stopped: the caller (`section_view`) checks the token and drops the drawing
@@ -1073,7 +1074,7 @@ pub fn section_occ(
         return SectionOut::default();
     }
     let drawn = faces.len();
-    faces.extend(extra.iter().filter_map(|t| tri_face(t, f)));
+    faces.extend(par_blocks(4096, extra, |t| tri_face(t, f)).into_iter().flatten());
     let mut edges = vec![];
     for (i, fc) in faces.iter().enumerate().take(drawn) {
         for r in &fc.rings {
@@ -1094,7 +1095,7 @@ pub fn section_occ(
     }
     drop_seams(&mut edges, &faces[..drawn]);
     let occ = Occluders::new(faces);
-    let vis: Vec<Vec<Line2>> = par_map(&edges, |e| {
+    let vis: Vec<Vec<Line2>> = par_blocks(128, &edges, |e| {
         let d = e.b - e.a;
         occ.visible_intervals(e.a, e.b, e.da, e.db, Some(e.face))
             .into_iter()
