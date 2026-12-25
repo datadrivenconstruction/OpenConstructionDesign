@@ -246,7 +246,8 @@ fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
             let mut w = Win::new(size);
             w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
             w.idle();
-            let label = w.a.sh.cat.t("empty.props.action");
+            // the panel speaks the thread's language, which a test never turns right to left
+            let label = crate::tr("empty.props.action", &[]);
             let r = w.find(&label).unwrap_or_else(|| panic!("{size:?} {lang:?}: no {label} in {:?}", w.named));
             // whole above the status bar: a half-hidden button is not clicked
             assert!(r.bottom() < size.1 - 30.0, "{size:?} {lang:?}: {r:?} is below the panel");
