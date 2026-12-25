@@ -1643,6 +1643,9 @@ impl EditorApp {
             return;
         }
         let cat = &self.sh.cat;
+        let rtl = cat.lang.is_rtl();
+        // shaped before layout: the end-of-pass net keeps the width of the unjoined letters
+        let shaped = |s: &str| ddc_ui::rtl::display_for(s, rtl).into_owned();
         let tile = |id: &str| {
             let c = self.sh.reg.get(id);
             let keys = c
@@ -1707,7 +1710,9 @@ impl EditorApp {
                         let scroll = egui::ScrollArea::vertical()
                             .max_height(max_h)
                             .min_scrolled_height(max_h);
-                        scroll.kit_show(ui, |ui| {
+                        // read right to left, lines start on the right and rows run from there
+                        let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+                        scroll.kit_show(ui, |ui| ui.with_layout(egui::Layout::top_down(side), |ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             ui.label(
                                 RichText::new(crate::brand::PRODUCT)
@@ -1715,11 +1720,7 @@ impl EditorApp {
                                     .color(th.c("text.primary")),
                             );
                             ui.add_space(4.0);
-                            ui.label(
-                                RichText::new(lead.as_str())
-                                    .font(th.font(Role::Body))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &lead, th.font(Role::Body), th.c("text.secondary"));
                             ui.add_space(16.0);
                             let gap = 8.0;
                             let tw = (ui.available_width() - 2.0 * gap) / 3.0;
@@ -1727,12 +1728,15 @@ impl EditorApp {
                             let subs: Vec<_> = tiles
                                 .iter()
                                 .map(|(_, _, sub)| {
-                                    ui.painter().layout(
-                                        sub.clone(),
-                                        th.font(Role::Caption),
-                                        th.c("text.secondary"),
-                                        tw - 24.0,
-                                    )
+                                    let (font, color) = (th.font(Role::Caption), th.c("text.secondary"));
+                                    let width = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
+                                    let text = match rtl {
+                                        true => ddc_ui::rtl::display_wrapped(sub, true, tw - 24.0, width),
+                                        false => sub.clone(),
+                                    };
+                                    let mut job = egui::text::LayoutJob::simple(text, font.clone(), color, tw - 24.0);
+                                    job.halign = side;
+                                    ui.painter().layout_job(job)
                                 })
                                 .collect();
                             let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
@@ -1766,6 +1770,7 @@ impl EditorApp {
                                         r.min + egui::vec2(12.0, 12.0),
                                         egui::Vec2::splat(px),
                                     );
+                                    let ic = ddc_ui::widgets::ribbon::mirror(rtl, r, ic);
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
                                     let tg = widgets::elide(
                                         ui,
@@ -1774,13 +1779,16 @@ impl EditorApp {
                                         th.c("text.primary"),
                                         tw - 24.0,
                                     );
+                                    let tx = if rtl { r.right() - 12.0 - tg.size().x } else { r.left() + 12.0 };
                                     ui.painter().galley(
-                                        r.min + egui::vec2(12.0, 44.0),
+                                        egui::pos2(tx, r.top() + 44.0),
                                         tg,
                                         th.c("text.primary"),
                                     );
+                                    // a right-aligned galley is placed by its right edge
+                                    let sx = if rtl { r.right() - 12.0 } else { r.left() + 12.0 };
                                     ui.painter().galley(
-                                        r.min + egui::vec2(12.0, 64.0),
+                                        egui::pos2(sx, r.top() + 64.0),
                                         sub,
                                         th.c("text.secondary"),
                                     );
@@ -1788,7 +1796,13 @@ impl EditorApp {
                                         widgets::paint_keycaps(
                                             ui.painter(),
                                             th,
-                                            egui::pos2(r.right() - 10.0, r.top() + 22.0),
+                                            egui::pos2(
+                                                match rtl {
+                                                    true => r.left() + 10.0 + widgets::keycaps_width(ui.painter(), th, keys),
+                                                    false => r.right() - 10.0,
+                                                },
+                                                r.top() + 22.0,
+                                            ),
                                             keys,
                                         );
                                     }
@@ -1803,29 +1817,21 @@ impl EditorApp {
                             });
                             ui.add_space(12.0 - 4.0 * spare);
                             ui.horizontal(|ui| {
-                                if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&tutorial), &tutorial).clicked() {
                                     fire.push("help.tutorial".into());
                                     close = true;
                                 }
                                 ui.label(RichText::new("·").color(th.c("text.disabled")));
-                                if crate::ui_kit::link(ui, start_wall.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&start_wall), &start_wall).clicked() {
                                     fire.push("arch.wall".into());
                                     close = true;
                                 }
                             });
                             ui.add_space(16.0 - 6.0 * spare);
-                            ui.label(
-                                RichText::new(recent_title.as_str())
-                                    .font(th.font(Role::Caption))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &recent_title, th.font(Role::Caption), th.c("text.secondary"));
                             ui.add_space(6.0);
                             if recent.is_empty() {
-                                ui.label(
-                                    RichText::new(recent_empty.as_str())
-                                        .font(th.font(Role::Body))
-                                        .color(th.c("text.disabled")),
-                                );
+                                widgets::text::state_label(ui, &recent_empty, th.font(Role::Body), th.c("text.disabled"));
                             }
                             for path in recent.iter().take(4) {
                                 let (r, resp) = ui.allocate_exact_size(
@@ -1862,11 +1868,15 @@ impl EditorApp {
                             );
                             // keycap hints, left to right
                             let mut x = r.left();
-                            for (keys, what) in hints {
+                            for (keys, what) in &hints {
+                                let at = |x: f32, w: f32| {
+                                    let part = egui::Rect::from_x_y_ranges(x..=x + w, r.y_range());
+                                    ddc_ui::widgets::ribbon::mirror(rtl, r, part)
+                                };
                                 let p = ui.painter();
                                 let kw = widgets::keycaps_width(p, th, keys);
                                 let tg = p.layout_no_wrap(
-                                    what,
+                                    shaped(what),
                                     th.font(Role::Caption),
                                     th.c("text.secondary"),
                                 );
@@ -1875,15 +1885,15 @@ impl EditorApp {
                                 if x + kw + 4.0 + tw > r.right() {
                                     break;
                                 }
-                                widgets::paint_keycaps(p, th, egui::pos2(x + kw, r.center().y), keys);
+                                widgets::paint_keycaps(p, th, egui::pos2(at(x, kw).right(), r.center().y), keys);
                                 p.galley(
-                                    egui::pos2(x + kw + 4.0, r.center().y - tg.size().y / 2.0),
+                                    egui::pos2(at(x + kw + 4.0, tw).left(), r.center().y - tg.size().y / 2.0),
                                     tg,
                                     th.c("text.secondary"),
                                 );
                                 x += kw + 4.0 + tw + 16.0;
                             }
-                        });
+                        }));
                     });
             });
         if close {
@@ -2068,6 +2078,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         .file_name()
         .map_or(path.to_string(), |n| n.to_string_lossy().into_owned());
     let inner = r.shrink2(egui::vec2(pad, 0.0));
+    let rtl = ui.layout().prefer_right_to_left();
     let ng = widgets::elide(
         ui,
         &name,
@@ -2076,8 +2087,9 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         inner.width() * 0.6,
     );
     let name_w = ng.size().x;
+    let nx = if rtl { inner.right() - name_w } else { inner.left() };
     ui.painter().galley(
-        egui::pos2(inner.left(), r.center().y - ng.size().y / 2.0),
+        egui::pos2(nx, r.center().y - ng.size().y / 2.0),
         ng,
         th.c("text.primary"),
     );
@@ -2094,7 +2106,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
     let shown = crate::ui_kit::banner::mid_ellipsis(path, |s| width(s) <= room);
     let pg = ui.painter().layout_no_wrap(shown, font.clone(), color);
     ui.painter().galley(
-        egui::pos2(inner.right() - pg.size().x, r.center().y - pg.size().y / 2.0),
+        egui::pos2(if rtl { inner.left() } else { inner.right() - pg.size().x }, r.center().y - pg.size().y / 2.0),
         pg,
         color,
     );

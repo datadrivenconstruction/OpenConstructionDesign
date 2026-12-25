@@ -75,7 +75,7 @@ pub fn popup_align(rtl: bool) -> egui::RectAlign {
 }
 
 /// `r` mirrored inside `span` when `rtl`: right-to-left languages read the ribbon from the right.
-fn mirror(rtl: bool, span: Rect, r: Rect) -> Rect {
+pub fn mirror(rtl: bool, span: Rect, r: Rect) -> Rect {
     if !rtl {
         return r;
     }

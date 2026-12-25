@@ -14,6 +14,8 @@ struct Win {
     size: egui::Vec2,
     t: f64,
     named: Vec<(String, Rect)>,
+    /// The accessible words of the labels.
+    words: Vec<String>,
     shapes: Vec<egui::Shape>,
 }
 
@@ -25,7 +27,7 @@ impl Win {
         a.chrome.onboard.quiet = true;
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
-        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![], shapes: vec![] };
+        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![], words: vec![], shapes: vec![] };
         w.idle();
         assert!(w.a.plan.welcome, "{size:?}: the card is drawn on an empty plan");
         w
@@ -44,7 +46,7 @@ impl Win {
         self.shapes = out.shapes.into_iter().map(|c| c.shape).collect();
         if let Some(u) = out.platform_output.accesskit_update {
             let named = u.nodes.iter().filter_map(|(_, n)| {
-                if n.role() != egui::accesskit::Role::Button {
+                if !matches!(n.role(), egui::accesskit::Role::Button | egui::accesskit::Role::Link) {
                     return None;
                 }
                 let b = n.bounds()?;
@@ -52,6 +54,8 @@ impl Win {
                 Some((n.label()?.to_string(), r))
             });
             self.named = named.collect();
+            let labels = u.nodes.iter().filter(|(_, n)| n.role() == egui::accesskit::Role::Label);
+            self.words = labels.filter_map(|(_, n)| n.value().or(n.label()).map(String::from)).collect();
         }
     }
 
@@ -95,8 +99,8 @@ impl Win {
         assert!(self.a.plan.welcome, "{:?}: the card stays", self.size);
     }
 
-    /// The centre of a text painted inside the start card.
-    fn on_card_text(&self, text: &str) -> Option<Pos2> {
+    /// The centres of every place `text` is painted.
+    fn painted(&self, text: &str) -> Vec<Pos2> {
         fn walk(s: &egui::Shape, text: &str) -> Option<Rect> {
             match s {
                 egui::Shape::Vec(v) => v.iter().find_map(|s| walk(s, text)),
@@ -104,8 +108,15 @@ impl Win {
                 _ => None,
             }
         }
+        self.shapes.iter().filter_map(|s| walk(s, text)).map(|r| r.center()).collect()
+    }
+
+    /// The centre of a text painted inside the start card.
+    fn on_card_text(&self, text: &str) -> Option<Pos2> {
         let card = self.card();
-        self.shapes.iter().filter_map(|s| walk(s, text)).map(|r| r.center()).find(|c| card.contains(*c))
+        // Arabic is painted shaped and in visual order
+        let shown = ddc_ui::rtl::display_for(text, self.a.sh.cat.lang.is_rtl());
+        self.painted(&shown).into_iter().find(|c| card.contains(*c))
     }
 
     /// Clicks the card drawn by itself over `area`; returns the commands it asked for.
@@ -229,7 +240,8 @@ fn a_wall_tool_picked_with_the_pointer_hides_the_card() {
 
 #[test]
 fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
-    for size in SIZES {
+    // at 1024 wide the properties panel is folded away: the card is the way in there
+    for size in [SIZES[1], SIZES[2]] {
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar] {
             let mut w = Win::new(size);
             w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
@@ -243,6 +255,91 @@ fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
             w.assert_draws("draw wall button");
         }
     }
+}
+
+#[test]
+fn the_view_rows_stand_below_the_start_button_only_on_an_empty_model() {
+    let mut w = Win::new((1920.0, 1400.0));
+    let row = crate::tr("view_props.scale", &[]);
+    // the button's rect and the height of the view's scale row in the same panel
+    let order = |w: &Win, key: &str| {
+        let label = w.a.sh.cat.t(key);
+        let button = w.find(&label).unwrap_or_else(|| panic!("no {label} in {:?}", w.named));
+        let found = w.painted(&row);
+        let at = found.iter().find(|p| (p.x - button.center().x).abs() < 250.0 && p.y < w.size.y - 30.0);
+        (button, at.unwrap_or_else(|| panic!("no {row} by {button:?}: {found:?}")).y)
+    };
+    let (button, scale) = order(&w, "empty.props.action");
+    assert!(scale > button.bottom(), "empty model: the row at {scale} is above {button:?}");
+    let ed = &mut w.a.ed;
+    let wall = ddc_model::WallSpec {
+        a: (0.0, 0.0),
+        b: (4.0, 0.0),
+        level: ed.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: ed.types[0].id,
+        offset0: None,
+    };
+    ed.model.add_walls(&[wall]).unwrap();
+    ed.reload().unwrap();
+    w.idle();
+    let (button, scale) = order(&w, "empty.props_model.action");
+    assert!(scale < button.top(), "with a wall: the row at {scale} is below {button:?}");
+}
+
+#[test]
+fn the_start_card_reads_from_the_right_in_arabic() {
+    for (lang, rtl) in [(ddc_ui::Lang::En, false), (ddc_ui::Lang::Ar, true)] {
+        let mut w = Win::new((1280.0, 800.0));
+        w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+        w.idle();
+        let x = |key: &str| {
+            let text = w.a.sh.cat.t(key);
+            w.on_card_text(&text).unwrap_or_else(|| panic!("{lang:?}: no {text:?} on the card")).x
+        };
+        let order = [x("start.new"), x("start.open"), x("welcome.import")];
+        assert!(order.windows(2).all(|p| (p[0] > p[1]) == rtl), "{lang:?} tiles: {order:?}");
+        let links = (x("welcome.tutorial"), x("welcome.wall"));
+        assert_eq!(links.0 > links.1, rtl, "{lang:?} links: {links:?}");
+        let title = w.on_card_text(crate::brand::PRODUCT).expect("the title").x;
+        assert_eq!(title > w.card().center().x, rtl, "{lang:?}: title at {title}");
+    }
+}
+
+#[test]
+fn the_card_links_and_lines_are_named_by_the_words_as_written() {
+    for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar, ddc_ui::Lang::He] {
+        let mut w = Win::new((1280.0, 800.0));
+        w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+        w.idle();
+        for key in ["welcome.tutorial", "welcome.wall"] {
+            let plain = w.a.sh.cat.t(key);
+            assert!(w.named.iter().any(|(n, _)| *n == plain), "{lang:?}: no {plain:?} in {:?}", w.named);
+        }
+        for key in ["welcome.lead", "welcome.recent", "welcome.recent_empty"] {
+            let plain = w.a.sh.cat.t(key);
+            assert!(w.words.contains(&plain), "{lang:?}: no {plain:?} in {:?}", w.words);
+        }
+    }
+}
+
+#[test]
+fn the_search_hint_is_never_clipped_at_1024() {
+    let mut w = Win::new((1024.0, 768.0));
+    w.idle();
+    let full = w.a.sh.cat.t("app.search");
+    let starts = full.split(' ').next().unwrap_or_default().to_string();
+    let found = w.shapes.iter().find_map(|s| match s {
+        egui::Shape::Text(t) if t.galley.text().starts_with(&starts) && t.pos.y < 40.0 => {
+            Some(t.galley.text().to_string())
+        }
+        _ => None,
+    });
+    let found = found.expect("the hint is painted");
+    assert!(found == full || found.ends_with('\u{2026}'), "cut inside: {found:?}");
+    let kept = found.trim_end_matches('\u{2026}');
+    assert!(found == full || full[kept.len()..].starts_with(' '), "cut inside a word: {found:?}");
 }
 
 /// Every button of the start card is on top in the real window and takes its click.

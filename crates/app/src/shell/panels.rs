@@ -199,7 +199,11 @@ impl EditorApp {
             let kx =
                 widgets::paint_keycaps(p, th, sr.right_center() - egui::vec2(6.0, 0.0), "Ctrl+K");
             let hint = self.sh.cat.t("app.search");
-            let g = p.layout_no_wrap(ddc_ui::rtl::display(&hint).into_owned(), th.font(Role::Body), sec);
+            let (font, rtl) = (th.font(Role::Body), self.sh.cat.lang.is_rtl());
+            let shown = fit_words(&hint, rtl, kx - 6.0 - (sr.left() + 30.0), |s| {
+                p.layout_no_wrap(s.to_owned(), font.clone(), sec).size().x
+            });
+            let g = p.layout_no_wrap(shown, font.clone(), sec);
             let clip = egui::Rect::from_min_max(sr.min, egui::pos2(kx - 6.0, sr.max.y));
             p.with_clip_rect(clip).galley(
                 egui::pos2(sr.left() + 30.0, sr.center().y - g.size().y / 2.0),
@@ -2936,6 +2940,25 @@ fn props_empty_has_model_ui(ui: &egui::Ui, ed: &Editor) -> bool {
     v
 }
 
+/// `s` as displayed, whole where it fits `max`; otherwise ended with an ellipsis after the last
+/// word that fits (after the last letter in scripts written without spaces).
+fn fit_words(s: &str, rtl: bool, max: f32, mut width: impl FnMut(&str) -> f32) -> String {
+    let mut shown = |t: &str| {
+        let d = ddc_ui::rtl::display_for(t, rtl).into_owned();
+        (width(&d) <= max).then_some(d)
+    };
+    if let Some(d) = shown(s) {
+        return d;
+    }
+    let words = s.char_indices().rev().filter(|c| c.1 == ' ').map(|c| c.0);
+    let letters = s.char_indices().rev().map(|c| c.0);
+    words
+        .chain(letters)
+        .filter(|&i| i > 0)
+        .find_map(|i| shown(&format!("{}\u{2026}", s[..i].trim_end())))
+        .unwrap_or_default()
+}
+
 fn sch_level(warn: bool) -> Level {
     if warn {
         Level::Warning
@@ -3039,6 +3062,17 @@ mod lane_c_tests {
         cache = Some((ed.cache_key(), true));
         ed.revision += 1;
         assert!(!props_empty_has_model_cached(&ed, &mut cache), "recomputed after a change");
+    }
+
+    #[test]
+    fn a_hint_is_cut_between_words_and_never_inside_one() {
+        let width = |s: &str| s.chars().count() as f32;
+        assert_eq!(fit_words("Search commands", false, 15.0, width), "Search commands");
+        assert_eq!(fit_words("Search commands or ask", false, 20.0, width), "Search commands or\u{2026}");
+        assert_eq!(fit_words("Search commands", false, 9.0, width), "Search\u{2026}");
+        // no space to cut at: letters
+        assert_eq!(fit_words("abcdefgh", false, 4.0, width), "abc\u{2026}");
+        assert_eq!(fit_words("abc", false, 0.5, width), "");
     }
 
     #[test]
