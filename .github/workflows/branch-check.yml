@@ -48,6 +48,9 @@ on:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
         default: false
+      base:
+        description: "main merges every side onto main; none checks the branches as they are (changed crates against their merge base)"
+        default: main
       bless:
         description: "re-pin the generator golden projects, bench baseline and the AI command schema snapshot (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE, DDC_BLESS_SCHEMA); artifact `bless` holds the files"
         type: boolean
@@ -96,6 +99,7 @@ jobs:
           CRATES: ${{ inputs.crates }}
           GATE: ${{ inputs.gate }}
           OS: ${{ inputs.os || 'auto' }}
+          BASE: ${{ inputs.base || 'main' }}
         run: |
           git config user.name check && git config user.email check@local
           # a branch that only collides with the README of main takes that one; any other conflict stays red
@@ -104,8 +108,11 @@ jobs:
             [ "$(git diff --name-only --diff-filter=U)" = README.md ] || { git merge --abort || true; return 1; }
             git checkout -q --theirs README.md && git add README.md && git commit -q --no-edit
           }
-          main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
           read -r -a bs <<< "$BRANCHES"; read -r -a ws <<< "$WITHOUT"
+          main_sha=$(git rev-parse origin/main)
+          # the merge base is already in every side, so merging it changes nothing
+          [ "$BASE" != none ] || main_sha=$(git merge-base origin/main "origin/${bs[0]}" 2>/dev/null || git merge-base origin/main "${bs[0]}")
+          echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
           [ ${#ws[@]} -le ${#bs[@]} ] || { echo "::error::more without refs than branches"; exit 1; }
           sides=""; pairs=""; i=0
           for b in "${bs[@]}"; do
