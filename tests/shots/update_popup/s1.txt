@@ -1,0 +1,23 @@
+size 1600x1000
+scale 1
+sample-demo house
+frames 6
+update-demo toast
+sleep 1000
+frames 6
+shot editor.png
+reset
+update-demo start
+sleep 1000
+frames 6
+shot start.png
+reset
+settings about
+sleep 500
+frames 6
+shot settings.png
+reset
+onboard 3
+sleep 500
+frames 6
+shot wizard.png
