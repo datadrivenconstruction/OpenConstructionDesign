@@ -914,3 +914,57 @@ fn an_axis_stands_in_a_section_only_where_it_reaches_it() {
         .collect();
     assert_eq!(on, [("through", 3.0), ("behind", 5.0)]);
 }
+
+/// Walls across the plane x = 5, two types in turn, each but the last cut by a void.
+fn cut_layered_walls(n: usize) -> (Model, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let of = |ms: [&str; 3]| -> Vec<LayerSpec> { ms.iter().zip([0.02, 0.2, 0.1]).flat_map(|(m, t)| layer(m, t)).collect() };
+    let types = [of(["Plaster", "Brick", "Mineral wool"]), of(["Gypsum board", "Concrete", "Rigid foam"])].map(|t| m.add_wall_type(&t[0].material, &t).unwrap());
+    let wall = |k: usize| WallSpec {
+        a: (0.0, k as f64),
+        b: (10.0, k as f64),
+        level: l,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: types[k % 2],
+        offset0: Some(0.0),
+    };
+    let walls = m.add_walls(&(0..n).map(wall).collect::<Vec<_>>()).unwrap();
+    for (k, w) in walls.iter().enumerate().take(n - 1) {
+        let form = crate::Form::Cuboid { lo: (4.0, k as f64 - 0.4, 1.0), hi: (6.0, k as f64 + 0.4, 2.0) };
+        let void = m.add_mass(&crate::MassSpec { level: l, name: format!("v{k}"), void: true, inplace: true, form }).unwrap();
+        m.join_geometry(("wall", *w), ("mass", void)).unwrap();
+    }
+    (m, walls)
+}
+
+#[test]
+fn every_cut_wall_keeps_its_own_layers_in_a_section() {
+    let (m, walls) = cut_layered_walls(9);
+    let spec = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (5.0, -1.0), b: (5.0, 9.0), depth: 5.0, far_clip: true, steps: vec![] };
+    let v = m.section_view(&spec, &[]).unwrap();
+    let of = |w: i64| {
+        let mut ms: Vec<String> = v
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::SectionCut { table: "wall", element, material, .. } if *element == w => Some(material.clone()),
+                _ => None,
+            })
+            .collect();
+        ms.sort();
+        ms.dedup();
+        ms
+    };
+    for (k, w) in walls.iter().enumerate().take(8) {
+        let own = if k % 2 == 0 { ["Plaster", "Brick", "Mineral wool"] } else { ["Gypsum board", "Concrete", "Rigid foam"] };
+        let had = of(*w);
+        assert_eq!(had.len(), 3, "wall {k}: {had:?}");
+        assert!(own.iter().all(|m| had.iter().any(|h| h == m)), "wall {k}: {had:?}");
+    }
+    assert!(!of(walls[8]).is_empty(), "a wall without a void keeps its cut");
+    // the void leaves a gap of a metre in the cut: the uncut body is gone from the view
+    let mid = |p: &&ViewPrim| matches!(p, ViewPrim::SectionCut { table: "wall", element, rings, .. } if *element != walls[8] && rings.iter().any(|q| q.1 < 0.9) && rings.iter().any(|q| q.1 > 2.1));
+    assert_eq!(v.prims.iter().filter(mid).count(), 0);
+}

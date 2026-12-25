@@ -4,6 +4,8 @@
 //! the model's prisms and output of the same `ViewPrim` primitives as the plan, in
 //! (s, z) coordinates: s is along the view line from `a`, z is the absolute level, m.
 
+use std::collections::{HashMap, HashSet};
+
 use ddc_geom::section::{self, ArcVoid, Frame, Prism, Void, Zfn};
 use ddc_geom::{v2, Tol, V2};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -566,6 +568,29 @@ impl Model {
             .collect())
     }
 
+    /// Each layer keeps its own material in the cut: by element table, element and layer place.
+    fn layer_materials(&self, parts: &[(&'static str, i64, Vec<(i64, ddc_geom::csg::Body)>)]) -> Result<HashMap<(&'static str, i64, i64), String>, Error> {
+        let mut out = HashMap::new();
+        for (table, sql) in [
+            ("wall", "SELECT w.id, l.pos, l.material FROM wall w JOIN wall_type_layer l ON l.wtype=w.wtype"),
+            ("slab", "SELECT s.id, l.pos, l.material FROM slab s JOIN slab_type_layer l ON l.stype=s.stype"),
+        ] {
+            let ids: HashSet<i64> = parts.iter().filter(|p| p.0 == table).map(|p| p.1).collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let mut st = self.db.prepare(sql)?;
+            let mut rows = st.query([])?;
+            while let Some(r) = rows.next()? {
+                let id = r.get(0)?;
+                if ids.contains(&id) {
+                    out.insert((table, id, r.get(1)?), r.get(2)?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// Solids of shapes, columns, beams, roofs and walls/slabs cut by joints, in a section:
     /// the plane cut and the edges in the view depth (prisms of the cut elements are replaced).
     fn cut_section_prims(
@@ -581,46 +606,25 @@ impl Model {
     ) -> Result<(), Error> {
         let ViewBodies { parts: cut_parts, structural } = pre;
         let mut bodies: Vec<(&'static str, i64, String, ddc_geom::csg::Body)> = vec![];
-        for (table, id, parts) in cut_parts {
-            let table = *table;
-            let fallback = prims
-                .iter()
-                .find_map(|p| match p {
-                    ViewPrim::SectionCut {
-                        table: t,
-                        element,
-                        material,
-                        ..
-                    } if *t == table && element == id => Some(material.clone()),
-                    _ => None,
-                })
-                .unwrap_or_else(|| "concrete".into());
-            // each layer keeps its own material in the cut
-            let sql = if table == "wall" {
-                "SELECT l.pos,l.material FROM wall_type_layer l JOIN wall w ON w.wtype=l.wtype                  WHERE w.id=?1"
-            } else {
-                "SELECT l.pos,l.material FROM slab_type_layer l JOIN slab s ON s.stype=l.stype                  WHERE s.id=?1"
-            };
-            let mats: Vec<(i64, String)> = self
-                .db
-                .prepare(sql)?
-                .query_map([*id], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
-            prims.retain(|p| match p {
-                ViewPrim::SectionCut {
-                    table: t, element, ..
+        // the material of an uncut body stays with the cut parts that take its place
+        let mut uncut: HashMap<(&str, i64), Option<String>> = cut_parts.iter().map(|p| ((p.0, p.1), None)).collect();
+        prims.retain(|p| match p {
+            ViewPrim::SectionCut { table, element, material, .. } => match uncut.get_mut(&(*table, *element)) {
+                Some(m) => {
+                    m.get_or_insert_with(|| material.clone());
+                    false
                 }
-                | ViewPrim::Edge {
-                    table: t, element, ..
-                } => !(*t == table && element == id),
-                _ => true,
-            });
+                None => true,
+            },
+            ViewPrim::Edge { table, element, .. } => !uncut.contains_key(&(*table, *element)),
+            _ => true,
+        });
+        let layers = self.layer_materials(cut_parts)?;
+        for (table, id, parts) in cut_parts {
+            let fallback = uncut.get_mut(&(*table, *id)).and_then(Option::take);
             for (pos, b) in parts {
-                let mat = mats
-                    .iter()
-                    .find(|m| m.0 == *pos)
-                    .map_or_else(|| fallback.clone(), |m| m.1.clone());
-                bodies.push((table, *id, mat, b.clone()));
+                let mat = layers.get(&(*table, *id, *pos)).or(fallback.as_ref());
+                bodies.push((*table, *id, mat.map_or_else(|| "concrete".to_string(), String::clone), b.clone()));
             }
         }
         for (table, id, mesh) in structural {
