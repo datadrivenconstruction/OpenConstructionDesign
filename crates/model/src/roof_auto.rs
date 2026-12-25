@@ -1019,7 +1019,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, edited: Optio
     if let (Some(ids), false) = (only, roofs.is_empty()) {
         cands.extend(candidates(db, Some(&driven_neighbours(db, ids, joint)?))?);
     }
-    let now = Some(joint);
+    let now = Some(joint).filter(|_| false);
     #[cfg(test)]
     let now = now.filter(|_| !OLDER.get());
     let mut cache: std::collections::HashMap<i64, Option<Ctx>> = Default::default();
