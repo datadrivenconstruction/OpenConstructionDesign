@@ -1080,6 +1080,9 @@ fn get_elements(c: &mut Core, refs: &[String]) -> Result<Done, String> {
 fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let refs = str_list(&a["refs"]);
     if !refs.is_empty() {
+        if a["ref"].is_string() {
+            return Err("give ref or refs, not both".to_string());
+        }
         return get_elements(c, &refs);
     }
     let text = a["ref"].as_str().ok_or("give ref (one element, such as door:5) or refs (a list of them)")?;
@@ -1340,7 +1343,8 @@ fn get_card(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 
 fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(level) = a["level"].as_i64() {
-        return super::level_layout::reply(c, level);
+        let budget = a["budget"].as_u64().map(|n| n.min(1_000_000) as usize);
+        return super::level_layout::reply(c, level, budget);
     }
     let tokens = a["budget"]
         .as_u64()

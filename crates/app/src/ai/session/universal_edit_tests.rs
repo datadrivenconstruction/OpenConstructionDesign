@@ -1014,6 +1014,8 @@ fn one_call_reads_several_elements_and_one_reads_a_floor_to_furnish() {
     assert!(o.text.contains(&refs[0]) && o.text.contains(&refs[1]) && o.text.contains(r#""error""#), "{}", o.text);
     let o = r.call("get_element", &json!({}));
     assert!(o.is_error && o.text.contains("refs"), "{}", o.text);
+    let o = r.call("get_element", &json!({"ref": refs[0], "refs": [&refs[1]]}));
+    assert!(o.is_error && o.text.contains("not both"), "{}", o.text);
     let level = ed.levels()[0].0;
     let o = r.call("model_summary", &json!({"level": level, "budget": 6000}));
     assert!(!o.is_error, "{}", o.text);

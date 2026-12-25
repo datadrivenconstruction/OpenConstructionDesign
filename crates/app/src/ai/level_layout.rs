@@ -6,7 +6,7 @@
 use serde_json::{json, Value as J};
 
 use super::session::{Core, Done};
-use super::{fmt, rows};
+use super::{card, fmt, rows};
 
 /// x0, y0, x1, y1 in metres.
 type Rect = [f64; 4];
@@ -17,6 +17,12 @@ const STRAIGHT: f64 = 0.25;
 const MIN_FREE: f64 = 0.5;
 /// Pieces this close in one line read as one run of glazing.
 const JOIN: f64 = 0.3;
+/// A wall that ends on another one's face touches it, give or take this.
+const TOUCH: f64 = 0.02;
+/// An element reaches into a storey when this much of it is inside.
+const INTO: f64 = 0.1;
+/// Height taken for the top storey, which has no level above it.
+const TOP_STOREY: f64 = 3.0;
 
 fn along_x(r: &Rect) -> bool {
     r[2] - r[0] >= r[3] - r[1]
@@ -56,7 +62,7 @@ fn free(wall: &Rect, gaps: &[Rect]) -> Option<Vec<[f64; 2]>> {
     }
     let mut cuts: Vec<(f64, f64)> = gaps
         .iter()
-        .filter(|g| g[c] <= wall[d] && g[d] >= wall[c] && g[a] < wall[b] && g[b] > wall[a])
+        .filter(|g| g[c] <= wall[d] + TOUCH && g[d] >= wall[c] - TOUCH && g[a] < wall[b] && g[b] > wall[a])
         .map(|g| (g[a], g[b]))
         .collect();
     cuts.sort_by(|p, q| p.0.total_cmp(&q.0));
@@ -82,27 +88,39 @@ fn row(head: &str, r: &Rect) -> J {
     J::Array(v)
 }
 
-fn boxes(c: &Core, keys: &[(String, i64)]) -> Result<Vec<Option<Rect>>, String> {
+/// The plan box of each element and the heights it spans.
+fn boxes(c: &Core, keys: &[(String, i64)]) -> Result<Vec<Option<(Rect, [f64; 2])>>, String> {
     let found = c.ed.model.clash_element_bounds(keys).map_err(|e| e.to_string())?;
-    Ok(found.into_iter().map(|b| b.map(|b| [b.min.x, b.min.y, b.max.x, b.max.y])).collect())
+    Ok(found.into_iter().map(|b| b.map(|b| ([b.min.x, b.min.y, b.max.x, b.max.y], [b.min.z, b.max.z]))).collect())
 }
 
-pub(super) fn reply(c: &mut Core, level: i64) -> Result<Done, String> {
-    if !c.ed.levels().into_iter().any(|l| l.0 == level) {
+/// Whether the ring fills its box, so that the box says all there is to say.
+fn is_rectangle(ring: &[(f64, f64)], r: &Rect) -> bool {
+    let twice: f64 = ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+    let whole = (r[2] - r[0]) * (r[3] - r[1]);
+    (twice.abs() / 2.0 - whole).abs() <= whole * 0.005
+}
+
+pub(super) fn reply(c: &mut Core, level: i64, budget: Option<usize>) -> Result<Done, String> {
+    let levels = c.ed.levels();
+    let Some(floor) = levels.iter().find(|l| l.0 == level).map(|l| l.2) else {
         return Err(format!("no level {level}: list_levels gives the ids"));
-    }
+    };
+    let ceiling = levels.iter().map(|l| l.2).filter(|z| *z > floor + INTO).fold(f64::MAX, f64::min);
+    let ceiling = if ceiling == f64::MAX { floor + TOP_STOREY } else { ceiling };
     let all = rows::rows(&c.ed);
     // (kind, reference, table, id)
-    let mut found: Vec<(&str, String, &str, i64)> = vec![];
+    let mut found: Vec<(&str, String, &str, i64, bool)> = vec![];
     let mut rooms = vec![];
-    for r in all.iter().filter(|r| r.level == level) {
+    for r in all.iter() {
+        let here = r.level == level;
         let (kind, table) = match r.cat {
             "wall" => ("wall", "wall"),
             "door" => ("door", "opening"),
             "window" => ("glazing", "opening"),
             "curtain" => ("glazing", "curtain_wall"),
             "column" => ("column", "column"),
-            "room" => {
+            "room" if here => {
                 let ring = c.ed.model.room_quantities(r.id()).ok().flatten().and_then(|q| q.rings.first().cloned());
                 if let Some(ring) = ring.filter(|p| !p.is_empty()) {
                     let rect = ring.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
@@ -110,21 +128,30 @@ pub(super) fn reply(c: &mut Core, level: i64) -> Result<Done, String> {
                     });
                     let mut v = vec![json!(rows::key_of(r).text()), json!(format!("{} {}", r.mark, r.name).trim())];
                     v.extend(numbers(&rect));
+                    if !is_rectangle(&ring, &rect) {
+                        v.push(ring.iter().map(|p| J::Array(numbers(&[p.0, p.1]))).collect());
+                    }
                     rooms.push(J::Array(v));
                 }
                 continue;
             }
             _ => continue,
         };
-        found.push((kind, rows::key_of(r).text(), table, r.id()));
+        found.push((kind, rows::key_of(r).text(), table, r.id(), here));
     }
     // imported and generated floors carry columns and panes as solids
-    let solids = rows::sql_rows(
-        &c.ed.model,
-        &format!("SELECT id, lower(coalesce(name,'')), coalesce(ifc_class,'') FROM solid WHERE level={level} AND void=0"),
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
-    );
-    for (id, name, class) in solids {
+    let mut st = c
+        .ed
+        .model
+        .sql()
+        .prepare("SELECT id, lower(coalesce(name,'')), coalesce(ifc_class,''), level FROM solid WHERE void=0")
+        .map_err(|e| e.to_string())?;
+    let solids = st
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, Option<i64>>(3)?)))
+        .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+        .map_err(|e| e.to_string())?;
+    drop(st);
+    for (id, name, class, on) in solids {
         let kind = if class == "IfcColumn" || name.starts_with("column") {
             "column"
         } else if class == "IfcWindow" || name.contains("vision") || name.contains("glaz") {
@@ -132,22 +159,34 @@ pub(super) fn reply(c: &mut Core, level: i64) -> Result<Done, String> {
         } else {
             continue;
         };
-        found.push((kind, format!("solid:{id}"), "solid", id));
+        found.push((kind, format!("solid:{id}"), "solid", id, on == Some(level)));
     }
     let keys: Vec<(String, i64)> = found.iter().map(|f| (f.2.to_string(), f.3)).collect();
     let rects = boxes(c, &keys)?;
+    // what stands on this level, and what passes through it from another one
     let of = |kind: &str| -> Vec<(String, Rect)> {
-        found.iter().zip(&rects).filter(|(f, _)| f.0 == kind).filter_map(|(f, r)| r.map(|r| (f.1.clone(), r))).collect()
+        found
+            .iter()
+            .zip(&rects)
+            .filter(|(f, _)| f.0 == kind)
+            .filter_map(|(f, b)| b.map(|(r, z)| (f, r, z)))
+            .filter(|(f, _, z)| f.4 || (z[0] < ceiling - INTO && z[1] > floor + INTO))
+            .map(|(f, r, _)| (f.1.clone(), r))
+            .collect()
     };
     let doors = of("door");
     let glazing: Vec<Rect> = of("glazing").iter().map(|g| g.1).collect();
     let columns = of("column");
     let gaps: Vec<Rect> = doors.iter().map(|d| d.1).chain(glazing.iter().copied()).chain(columns.iter().map(|x| x.1)).collect();
-    let walls: Vec<J> = of("wall")
+    let standing = of("wall");
+    let walls: Vec<J> = standing
         .iter()
         .map(|(key, r)| {
             let mut w = json!({"ref": key, "rect": numbers(r)});
-            if let Some(f) = free(r, &gaps) {
+            // another wall that meets this one takes its place on it too
+            let mut taken = gaps.clone();
+            taken.extend(standing.iter().filter(|o| o.0 != *key).map(|o| o.1));
+            if let Some(f) = free(r, &taken) {
                 w["free"] = f.iter().map(|s| J::Array(numbers(s))).collect();
             }
             w
@@ -161,12 +200,17 @@ pub(super) fn reply(c: &mut Core, level: i64) -> Result<Done, String> {
             } else {
                 k.types.iter().map(|t| t.1.as_str()).collect()
             };
-            json!(format!("{}: {}", k.fam.name, types.join(", ")))
+            // one string a type: a long list in one string would be cut without a count
+            json!({"name": k.fam.name, "types": types})
         })
         .collect();
-    let mut o = super::tools_read::out(c);
+    // the asked budget, as the overview keeps it
+    let mut o = fmt::Out::new(budget.map_or(c.max_chars, |tokens| card::budget_chars(tokens, c.max_chars)));
+    if c.ed.model.old_figures() {
+        o.put("note", &json!(crate::file_pick::OLD_NOTE));
+    }
     o.put("level", &json!(level));
-    o.put("units", &json!("metres; a row ends with x0, y0, x1, y1; free: stretches of a wall along its long side"));
+    o.put("units", &json!("metres; boxes are x0, y0, x1, y1; a room with a list after its box is not a rectangle: that is its outline; free: stretches of a wall along its long side"));
     o.list("rooms", &rooms);
     o.list("columns", &columns.iter().map(|(k, r)| row(k, r)).collect::<Vec<_>>());
     o.list("glazing_runs", &joined(glazing).iter().map(|r| J::Array(numbers(r))).collect::<Vec<_>>());
@@ -188,5 +232,12 @@ mod tests {
         let door = [4.0, -0.1, 5.0, 0.3];
         assert_eq!(free(&wall, &[door]), Some(vec![[0.0, 4.0], [5.0, 10.0]]));
         assert_eq!(free(&[0.0, 0.0, 5.0, 4.0], &[]), None, "a wall at an angle");
+        // a partition that ends on the face of the wall
+        let partition = [6.0, 0.2, 6.125, 4.0];
+        assert_eq!(free(&wall, &[partition]), Some(vec![[0.0, 6.0], [6.125, 10.0]]));
+        let square = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+        let ell = [(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (2.0, 2.0), (2.0, 4.0), (0.0, 4.0)];
+        assert!(is_rectangle(&square, &[0.0, 0.0, 4.0, 4.0]));
+        assert!(!is_rectangle(&ell, &[0.0, 0.0, 4.0, 4.0]));
     }
 }
