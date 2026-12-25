@@ -12,6 +12,8 @@ This product includes third-party software and data:
   contains the full licence texts.
 - In the Windows packages only: dxcompiler.dll of the DirectX Shader Compiler 1.10.2611, under the
   University of Illinois/NCSA licence, unmodified from github.com/microsoft/DirectXShaderCompiler.
+  It contains SPIRV-Tools (Apache License 2.0), SPIRV-Headers and other parts; their notices are in
+  THIRD_PARTY_LICENSES.txt.
   It is a separate file and the program runs without it.
 - SQLite (bundled through rusqlite), placed in the public domain by its authors.
 - Fonts under the SIL Open Font License 1.1:

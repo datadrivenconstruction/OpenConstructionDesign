@@ -103,7 +103,7 @@ pub fn instance_with(pick: Pick, flags: wgpu::InstanceFlags) -> wgpu::Instance {
     wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: pick.backends,
         flags,
-        backend_options: backend_options(pick.backends),
+        backend_options: backend_options(pick),
         ..Default::default()
     })
 }
@@ -125,17 +125,28 @@ fn dxc_in(dir: &std::path::Path) -> Option<wgpu::Dx12Compiler> {
 #[cfg(feature = "gui")]
 /// DX12 compiles with DXC where the package's library loads and a pipeline it compiles is
 /// accepted by a hardware adapter (shader model 6, WDDM 2.1); otherwise with FXC. `WGPU_DX12_COMPILER` wins.
-fn backend_options(backends: wgpu::Backends) -> wgpu::BackendOptions {
+fn backend_options(pick: Pick) -> wgpu::BackendOptions {
     static DXC: std::sync::OnceLock<Option<wgpu::Dx12Compiler>> = std::sync::OnceLock::new();
     let mut o = wgpu::BackendOptions::default();
-    if !cfg!(windows) || !backends.contains(wgpu::Backends::DX12) {
+    if !cfg!(windows) || !pick.backends.contains(wgpu::Backends::DX12) {
         return o;
     }
-    let dxc = wgpu::Dx12Compiler::from_env().or_else(|| DXC.get_or_init(usable_dxc).clone());
-    if let Some(c) = dxc {
+    let env = wgpu::Dx12Compiler::from_env();
+    if let Some(c) = compiler(pick, env, || DXC.get_or_init(usable_dxc).clone()) {
         o.dx12.shader_compiler = c;
     }
     o
+}
+
+#[cfg(feature = "gui")]
+/// A software pick never tries DXC: the trial runs on the hardware adapter, whose driver safe
+/// graphics and the recovery after a crash are there to avoid.
+fn compiler(
+    pick: Pick,
+    env: Option<wgpu::Dx12Compiler>,
+    trial: impl FnOnce() -> Option<wgpu::Dx12Compiler>,
+) -> Option<wgpu::Dx12Compiler> {
+    env.or_else(|| if pick.software { None } else { trial() })
 }
 
 #[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
@@ -147,20 +158,40 @@ fn usable_dxc() -> Option<wgpu::Dx12Compiler> {
 /// The compiler of `dir`, when it is there and works; None keeps FXC, with no word to the person.
 fn usable_in(dir: &std::path::Path) -> Option<wgpu::Dx12Compiler> {
     let c = dxc_in(dir)?;
-    builds_a_pipeline(&c, false).then_some(c)
+    // DXC hides adapters below shader model 6: keep FXC when that would take a card away
+    (hardware(&c) == hardware(&wgpu::Dx12Compiler::Fxc) && builds_a_pipeline(&c, false)).then_some(c)
 }
 
 #[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
-/// Whether a DX12 adapter takes a pipeline compiled by `c`: D3D12 refuses unsigned DXIL, a
-/// library that does not load leaves no adapter, an old GPU is not listed.
-fn builds_a_pipeline(c: &wgpu::Dx12Compiler, software_too: bool) -> bool {
+fn dx12(c: &wgpu::Dx12Compiler) -> wgpu::Instance {
     let mut d = wgpu::InstanceDescriptor {
         backends: wgpu::Backends::DX12,
         flags: wgpu::InstanceFlags::empty(),
         ..Default::default()
     };
     d.backend_options.dx12.shader_compiler = c.clone();
-    let Some(adapter) = wgpu::Instance::new(&d)
+    wgpu::Instance::new(&d)
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+/// The hardware adapters listed with `c`, in a stable order.
+fn hardware(c: &wgpu::Dx12Compiler) -> Vec<(u32, u32, String)> {
+    let mut v: Vec<_> = dx12(c)
+        .enumerate_adapters(wgpu::Backends::DX12)
+        .iter()
+        .map(|a| a.get_info())
+        .filter(|i| i.device_type != wgpu::DeviceType::Cpu)
+        .map(|i| (i.vendor, i.device, i.name))
+        .collect();
+    v.sort();
+    v
+}
+
+#[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+/// Whether a DX12 adapter takes a pipeline compiled by `c`: D3D12 refuses unsigned DXIL, a
+/// library that does not load leaves no adapter, an old GPU is not listed.
+fn builds_a_pipeline(c: &wgpu::Dx12Compiler, software_too: bool) -> bool {
+    let Some(adapter) = dx12(c)
         .enumerate_adapters(wgpu::Backends::DX12)
         .into_iter()
         .find(|a| software_too || a.get_info().device_type != wgpu::DeviceType::Cpu)
@@ -462,7 +493,7 @@ pub fn wgpu_options(pick: Pick) -> egui_wgpu::WgpuConfiguration {
     let mut setup = egui_wgpu::WgpuSetupCreateNew::default();
     setup.instance_descriptor.backends = pick.backends;
     setup.instance_descriptor.flags = wgpu::InstanceFlags::empty();
-    setup.instance_descriptor.backend_options = backend_options(pick.backends);
+    setup.instance_descriptor.backend_options = backend_options(pick);
     setup.power_preference = wgpu::PowerPreference::HighPerformance;
     setup.device_descriptor = Arc::new(device_descriptor);
     if pick.software {
@@ -660,6 +691,21 @@ mod dxc_tests {
         // returns, so no system box waited for a click
         assert!(super::usable_in(&dir).is_none(), "a library that does not load");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_software_pick_never_tries_dxc() {
+        let pick = |software| super::Pick {
+            backends: super::wgpu::Backends::DX12,
+            software,
+        };
+        assert!(super::compiler(pick(true), None, || panic!("tried")).is_none());
+        let mut tried = false;
+        super::compiler(pick(false), None, || {
+            tried = true;
+            None
+        });
+        assert!(tried);
     }
 
     /// Needs the real library: DDC_DXC_DIR names its folder (packaging/windows/fetch_dxc.sh).

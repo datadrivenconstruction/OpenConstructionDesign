@@ -12,5 +12,11 @@ need THIRD_PARTY_LICENSES.txt "DirectX Shader Compiler, dxcompiler.dll"
 # the licence's own words, not only the heading
 need THIRD_PARTY_LICENSES.txt "University of Illinois/NCSA"
 need THIRD_PARTY_LICENSES.txt "Redistributions in binary form must reproduce the above copyright notice"
+# within the DXC section only: other packages carry the Apache text too
+section=$(tr -d '\r' < "$dir/THIRD_PARTY_LICENSES.txt" | awk '/^DirectX Shader Compiler, dxcompiler.dll/{f=1} /^Lua 5/{f=0} f')
+for part in "SPIRV-Tools, compiled into" "Apache License" "TERMS AND CONDITIONS FOR USE" \
+    "SPIRV-Headers, compiled into" "The Khronos Group" "lib/Miniz" "Henry Spencer" "Unicode, Inc."; do
+    grep -qF "$part" <<<"$section" || { echo "$dir: '$part' missing in the DXC licence section"; exit 1; }
+done
 need NOTICE "dxcompiler.dll"
 echo "$dir: DXC library and licence text present"

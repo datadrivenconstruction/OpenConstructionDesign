@@ -41,8 +41,8 @@ MANUAL = [
     ("SQLite", "bundled via rusqlite", "Public domain",
      "SQLite source code is in the public domain (https://sqlite.org/copyright.html). The rusqlite and\n"
      "libsqlite3-sys wrappers are MIT-licensed and listed with the crates above."),
-    ("DirectX Shader Compiler, dxcompiler.dll (Windows packages)", "1.10.2611", "NCSA",
-     "@tools/licences/dxc/LICENSE-LLVM.txt"),
+    ("DirectX Shader Compiler, dxcompiler.dll (Windows packages)", "1.10.2611", "NCSA, Apache-2.0, MIT and others",
+     "@tools/licences/dxc/LICENSES.txt"),
     ("Lua", "5.4 bundled via mlua", "MIT",
      "Copyright (C) 1994-2024 Lua.org, PUC-Rio.\n\n" + MIT_BODY),
     ("DDC Sans (derived from Inter)", "font files", "OFL-1.1", "@crates/ui/assets/fonts/OFL.txt"),
