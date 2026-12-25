@@ -834,6 +834,7 @@ pub(crate) fn derives(kind: &str) -> bool {
         "mate_connectors",
         "material_edit",
         "material_replace",
+        "elem_scale",
     ]
     .iter()
     .any(|p| kind.starts_with(p))

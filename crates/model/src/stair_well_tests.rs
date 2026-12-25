@@ -721,3 +721,23 @@ fn a_stair_placed_as_a_group_has_an_opening_that_follows_it() {
         assert!((area(&m, slab) - was).abs() < 1e-9);
     }
 }
+
+#[test]
+fn a_scaled_floor_knows_its_area_and_its_openings() {
+    let (mut m, _, _, slab, _) = welled();
+    let was = area(&m, slab);
+    let cut = |m: &Model| -> f64 {
+        m.shaft_ids().unwrap().iter().flat_map(|s| m.shaft_cuts(*s).unwrap()).map(|c| c.area).sum()
+    };
+    m.scale_elements(&[crate::Target::Slab(slab)], (-1.0, -1.0), 2.0, false).unwrap();
+    assert!((area(&m, slab) - (300.0 + was)).abs() < 1e-6, "{}", area(&m, slab));
+    assert!((cut(&m) - (100.0 - was)).abs() < 1e-6);
+    m.undo().unwrap();
+    // scaled away from over the stair
+    m.scale_elements(&[crate::Target::Slab(slab)], (9.0, 9.0), 0.1, false).unwrap();
+    assert!(m.shaft_ids().unwrap().is_empty());
+    assert!((area(&m, slab) - 1.0).abs() < 1e-6, "{}", area(&m, slab));
+    m.undo().unwrap();
+    assert!((area(&m, slab) - was).abs() < 1e-9);
+    assert!((cut(&m) - (100.0 - was)).abs() < 1e-6);
+}
