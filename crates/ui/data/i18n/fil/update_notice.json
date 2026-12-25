@@ -5,6 +5,7 @@
  "update_check.card.hide": "Itago",
  "update_check.card.hide.name": "Itago ang abiso para sa bersyon {v}",
  "update_check.card.hide.tip": "Itinatago ang abisong ito hanggang lumabas ang mas bagong bersyon. Maaari mong i-off ang pagsuri ng update sa Settings.",
+ "update_check.start_line": "Sa bawat pagsisimula, tinatanong ng editor ang GitHub, pinakamadalas minsan sa isang araw, kung may mas bagong release. Maaari mong i-off ang pagsuri ng update sa Settings.",
  "update_check.toast.off": "Maaari mong i-off ang pagsuri ng update sa Settings.",
  "update_check.card.nolines": "Buksan ang release page para makita ang mga bago.",
  "update_check.card.title": "May bersyon {v} na"

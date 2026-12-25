@@ -5,6 +5,7 @@
  "update_check.card.hide": "Masquer",
  "update_check.card.hide.name": "Masquer l'avis pour la version {v}",
  "update_check.card.hide.tip": "Masque cet avis jusqu'à la sortie d'une version plus récente. Vous pouvez désactiver la recherche de mises à jour dans les Paramètres.",
+ "update_check.start_line": "À chaque démarrage, l'éditeur demande à GitHub, au plus une fois par jour, si une version plus récente existe. Vous pouvez désactiver la recherche de mises à jour dans les Paramètres.",
  "update_check.toast.off": "Vous pouvez désactiver la recherche de mises à jour dans les Paramètres.",
  "update_check.card.nolines": "Ouvrez la page de publication pour voir les nouveautés.",
  "update_check.card.title": "La version {v} est disponible"

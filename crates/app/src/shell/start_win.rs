@@ -700,11 +700,16 @@ impl EditorApp {
         act
     }
 
-    /// The card of a newer version that no popup tells about.
+    /// What a new user is told about the check at start, and the card of a newer version that
+    /// no popup tells about.
     fn start_update_notice(&mut self, ui: &mut egui::Ui) {
         let st = &mut self.chrome.start;
         let show_card = *st.notice.get_or_insert_with(crate::update::card_due);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
+        if crate::update::start_line_due(false) {
+            crate::update::start_line(ui, th, c);
+            ui.add_space(space::XL);
+        }
         if show_card && crate::update::card_due() {
             if let Some(a) = crate::update::card(ui, th, c) {
                 crate::update::run_card(self, a);

@@ -5,6 +5,7 @@
  "update_check.card.hide": "Piilota",
  "update_check.card.hide.name": "Piilota ilmoitus versiosta {v}",
  "update_check.card.hide.tip": "Piilottaa tämän ilmoituksen, kunnes uudempi versio julkaistaan. Voit kytkeä versiotarkistukset pois asetuksista.",
+ "update_check.start_line": "Jokaisen käynnistyksen yhteydessä muokkain kysyy GitHubilta, onko uudempi julkaisu olemassa, enintään kerran päivässä. Voit kytkeä versiotarkistukset pois asetuksista.",
  "update_check.toast.off": "Voit kytkeä versiotarkistukset pois asetuksista.",
  "update_check.card.nolines": "Avaa julkaisusivu nähdäksesi, mitä on uutta.",
  "update_check.card.title": "Versio {v} on saatavilla"

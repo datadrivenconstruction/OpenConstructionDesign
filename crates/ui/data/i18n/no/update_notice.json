@@ -5,6 +5,7 @@
  "update_check.card.hide": "Skjul",
  "update_check.card.hide.name": "Skjul varselet for versjon {v}",
  "update_check.card.hide.tip": "Skjuler dette varselet til en nyere versjon kommer. Du kan slå av oppdateringssjekk i innstillingene.",
+ "update_check.start_line": "Ved hver oppstart spør editoren GitHub, høyst én gang per dag, om en nyere utgivelse finnes. Du kan slå av oppdateringssjekk i innstillingene.",
  "update_check.toast.off": "Du kan slå av oppdateringssjekk i innstillingene.",
  "update_check.card.nolines": "Åpne utgivelsessiden for å se hva som er nytt.",
  "update_check.card.title": "Versjon {v} er tilgjengelig"

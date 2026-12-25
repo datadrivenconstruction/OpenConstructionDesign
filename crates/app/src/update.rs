@@ -859,6 +859,8 @@ struct State {
     /// The program window is open (`window_opened`).
     window: bool,
     memo: Option<Memo>,
+    /// This run turned a "never" nobody chose into the default.
+    switched_on: bool,
     /// The user chose a frequency at some time.
     asked: Option<bool>,
     /// A tool is running: the editor mark stays away.
@@ -893,6 +895,7 @@ const FRESH: State = State {
     news: None,
     booted: false,
     window: false,
+    switched_on: false,
     memo: None,
     asked: None,
     quiet: false,
@@ -918,6 +921,7 @@ fn settings(st: &mut State) -> &mut Settings {
         // on by default: a stored "never" counts only as the choice of the user
         if false && s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
             s.freq = Freq::Startup;
+            st.switched_on = true;
         }
         st.settings = Some(s);
     }
@@ -948,6 +952,25 @@ fn mark_asked(st: &mut State) {
 
 fn memo(st: &mut State) -> &mut Memo {
     st.memo.get_or_insert_with(load_memo)
+}
+
+/// The quiet line about the check at start is due. The first-start steps show it while that
+/// check is on; the start screen until the first check of a user who never chose.
+pub fn start_line_due(wizard: bool) -> bool {
+    with(|st| {
+        let chosen = *st.asked.get_or_insert_with(load_asked);
+        let (freq, last) = {
+            let s = settings(st);
+            (s.freq, s.last)
+        };
+        let new = !chosen && (last == 0 || st.switched_on);
+        (st.forced || enabled()) && freq == Freq::Startup && (wizard || new) && false
+    })
+}
+
+pub fn start_line(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) {
+    let text = th.rich(Role::Caption, &cat.t("update_check.start_line")).color(th.c("text.secondary"));
+    ui.add(egui::Label::new(text).wrap());
 }
 
 /// The Help command: works on every frequency, including "never".
@@ -1857,11 +1880,11 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
 }
 
 /// Screenshot scene of a newer release: `toast`, `start` (the popup on the start screen), `dialog`, `news`, `card` (start card and
-/// `mark` (the editor corner) or `hidden` (after Hide); ui-shot `update-demo`; start, card
-/// and hidden open the start window.
+/// `mark` (the editor corner), `hidden` (after Hide) or `first` (a new user, no release);
+/// ui-shot `update-demo`; start, card, hidden and first open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "start", "dialog", "news", "card", "mark", "hidden"].contains(&scene) {
-        return Err("update-demo toast|start|dialog|news|card|mark|hidden".into());
+    if !["toast", "start", "dialog", "news", "card", "mark", "hidden", "first"].contains(&scene) {
+        return Err("update-demo toast|start|dialog|news|card|mark|hidden|first".into());
     }
     let rel = demo_release();
     with(|st| {
@@ -1871,14 +1894,17 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         st.card_forced = scene == "card";
         let skip = if scene == "hidden" { "9.0.0" } else { "" };
         st.settings = Some(Settings { seen: "9.0.0".into(), skip: skip.into(), ..Settings::default() });
-        st.release = Some(rel.clone());
+        if scene == "first" {
+            (st.settings, st.asked) = (Some(Settings { freq: Freq::Startup, ..Settings::default() }), Some(false));
+        }
+        st.release = (scene != "first").then(|| rel.clone());
         st.dialog = scene == "dialog";
         st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
         st.news = (scene == "news").then(|| rel.clone());
         (st.popup, st.popup_hidden) = (None, None);
     });
-    // start, card and hidden are the start window; mark is the editor corner
-    if ["start", "card", "hidden"].contains(&scene) {
+    // start, card, hidden and first are the start window; mark is the editor corner
+    if ["start", "card", "hidden", "first"].contains(&scene) {
         app.prefs.onboarded = true;
         app.open_start();
     }
@@ -1889,7 +1915,7 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
 pub fn demo_reset() {
     with(|st| {
         (st.dialog, st.result, st.news, st.release) = (false, None, None, None);
-        (st.forced, st.card_forced) = (false, false);
+        (st.forced, st.card_forced, st.asked) = (false, false, None);
         (st.popup, st.popup_hidden, st.popup_told) = (None, None, None);
     });
 }
