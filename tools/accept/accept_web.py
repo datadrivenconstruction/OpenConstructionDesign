@@ -113,6 +113,7 @@ with sync_playwright() as p:
         viewport={"width": 1600, "height": 1000}, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader",
         "--ignore-gpu-blocklist", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
     g = c.pages[0]
+    g.add_init_script("window.__linked = 0; const link = WebGL2RenderingContext.prototype.linkProgram; WebGL2RenderingContext.prototype.linkProgram = function (p) { window.__linked++; return link.call(this, p); }")
     errs, downloads, outside = [], [], []
     g.on("console", lambda m: m.type == "error" and "favicon" not in str(m.location) and errs.append(m.text[:200]))
     g.on("pageerror", lambda e: errs.append("pageerror " + str(e)[:200]))
@@ -189,6 +190,9 @@ with sync_playwright() as p:
     # the 3D picture: a card instead of the model, or a blank canvas, must not pass
     VIEW_3D = (270, 275, 1320, 770)  # the 3D canvas between the view bar and the floating bars
 
+    def linked():
+        return ev("window.__linked")
+
     def texts():
         return json.loads(ev("T.ed.screen()") or "{}").get("texts", [])
 
@@ -238,7 +242,9 @@ with sync_playwright() as p:
         click(x_field["x"] + x_field["w"] / 2, x_field["y"] + x_field["h"] / 2); frames(5)
         key("Control+a"); g.keyboard.type("2500"); frames(); key("Enter"); frames(10)
         cut = look("3d_2_section_cut", "a section cut in 3D keeps drawing the wall")
-        rec("how much the section box takes off the wall: see picture 3d_2", None, f"wall pixels {full:.1%} whole, {cut:.1%} cut")
+        rec("the section box takes off the wall beyond it", cut < .85 * full, f"wall pixels {full:.1%} whole, {cut:.1%} cut")
+        rec("GL programs linked by the section cut", None, linked())
+        palette("section box"); until("the section box gone", lambda: not on_canvas("To (X, Y, Z)")); frames(30)
         palette("realistic"); frames(30)
         look("3d_3_shadows", "3D with shadows on shows the wall")
         probe = ev("T.ed.shadow_probe()")
@@ -251,6 +257,7 @@ with sync_playwright() as p:
         info = ev("""(()=>{const x=document.createElement('canvas').getContext('webgl2'),d=x&&x.getExtension('WEBGL_debug_renderer_info');return x?x.getParameter(d.UNMASKED_RENDERER_WEBGL):'no webgl2'})()""")
         rec("loads, no console errors", ev("T.error || null") is None and not errs, f"first picture {first:.0f} ms; errors {errs}")
         rec("headless renderer (software, so timing is not a product number)", None, info)
+        rec("GL programs linked at the start", None, ev("window.__linked"))
         draw()
         w = walls()
         shot("02_wall_drawn")
