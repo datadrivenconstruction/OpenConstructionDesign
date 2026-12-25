@@ -121,7 +121,8 @@ fn showcase_scripts_leave_only_the_listed_findings() {
             file = dir.join(format!("v{i}-{step}.ddc")).to_str().unwrap().to_string();
             let mut args = vec!["run"];
             match &before {
-                Some(b) => args.push(b),
+                // without it a second run replaces what the first one built
+                Some(b) => args.extend([b.as_str(), "--append"]),
                 None => args.push("--new"),
             }
             args.extend([path.as_str(), "--out", &file, "--allow-many", "--quiet"]);
