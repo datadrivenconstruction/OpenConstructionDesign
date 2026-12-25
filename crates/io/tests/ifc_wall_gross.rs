@@ -64,7 +64,7 @@ fn a_raised_bottom_is_not_in_the_gross_volume() {
 }
 
 #[test]
-fn a_joined_column_stays_in_the_gross_volume_of_a_trimmed_wall() {
+fn a_column_stays_in_the_gross_volume_of_a_trimmed_wall() {
     let (mut m, w) = wall();
     m.set_wall_top_profile(w, Some(&[(0.0, 3.0), (3.0, 5.0), (6.0, 3.0)])).unwrap();
     let (net, gross) = volumes(&m);
@@ -72,25 +72,26 @@ fn a_joined_column_stays_in_the_gross_volume_of_a_trimmed_wall() {
     let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
     let top = m.add_level("L2", 3.0).unwrap();
     let member_type = m.add_member_type("C", &MemberShape::Rect { b: 0.2, h: 0.2 }, "concrete").unwrap();
-    let c = m
-        .add_column(&ColumnSpec {
-            level,
-            top_level: Some(top),
-            member_type,
-            structural: true,
-            at: (1.0, 0.0),
-            base_offset: 0.0,
-            top_offset: 0.0,
-            rotation: 0.0,
-            top_at: None,
-        })
-        .unwrap();
-    m.join_geometry(("col", c), ("wall", w)).unwrap();
-    let row = m.sql().query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get::<_, f64>(0));
-    let joined = row.unwrap();
-    assert!(joined < net - 0.01, "the column takes nothing out of the wall: {joined}, {net}");
-    let (_, now) = volumes(&m);
-    assert!((now - gross).abs() < 1e-6, "gross {now} with the column, {gross} without");
+    let column = ColumnSpec {
+        level,
+        top_level: Some(top),
+        member_type,
+        structural: true,
+        at: (1.0, 0.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let c = m.add_column(&column).unwrap();
+    for joined in [false, true] {
+        if joined {
+            m.join_geometry(("col", c), ("wall", w)).unwrap();
+        }
+        let (less, now) = volumes(&m);
+        assert!(less < net - 0.01, "joined {joined}: the column takes nothing out of the wall: {less}, {net}");
+        assert!((now - gross).abs() < 1e-6, "joined {joined}: gross {now} with the column, {gross} without");
+    }
 }
 
 #[test]
