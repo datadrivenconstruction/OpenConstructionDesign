@@ -1199,7 +1199,10 @@ impl EditorApp {
                         self.run(&id);
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
-                    self.seq_key(physical_key.unwrap_or(key), now);
+                    if self.seq_key(physical_key.unwrap_or(key), now) {
+                        // the letters that made the command are not typing for the tool it armed
+                        ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Text(_))));
+                    }
                 }
                 continue;
             }
@@ -1247,13 +1250,15 @@ impl EditorApp {
             && self.quick.keys_ui.capture.is_none()
     }
 
-    fn seq_key(&mut self, key: egui::Key, now: f64) {
+    /// True when `key` completed a sequence and its command ran.
+    fn seq_key(&mut self, key: egui::Key, now: f64) -> bool {
         use ddc_ui::shortcuts2::SeqEvent;
         match self.seq.key(&self.keys2, key, now) {
             Some(SeqEvent::Pending(c)) => self.sh.echo = format!("{c}…"),
             Some(SeqEvent::Fired(id)) => {
                 self.sh.echo.clear();
                 self.run(&id);
+                return true;
             }
             Some(SeqEvent::NoMatch(m)) => {
                 self.sh.echo = format!("{m} ?");
@@ -1262,6 +1267,7 @@ impl EditorApp {
             }
             Some(SeqEvent::Timeout) | None => {}
         }
+        false
     }
 
     /// Status bar (`status_bar`): drawing aids and cursor · step hint · view and save state.
@@ -2605,6 +2611,33 @@ mod tests {
             pressed: true,
             repeat: false,
             modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    /// A window sends the typed character with its key: the "a" of WA must not reach the armed
+    /// wall tool, where "a" switches to arcs.
+    #[test]
+    fn typed_letters_of_a_command_do_not_reach_the_tool_it_arms() {
+        let text = |s: &str| egui::Event::Text(s.into());
+        for one_frame in [false, true] {
+            let mut a = app();
+            a.ed.set_mode(Mode::Select);
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            let w = vec![letter(egui::Key::W), text("w")];
+            let second = vec![letter(egui::Key::A), text("a")];
+            if one_frame {
+                frame(&mut a, &ctx, 0.1, [w, second].concat());
+            } else {
+                frame(&mut a, &ctx, 0.1, w);
+                frame(&mut a, &ctx, 0.2, second);
+            }
+            assert_eq!(a.ed.wall_mode(), Mode::Polyline, "one frame: {one_frame}");
+            assert!(!a.ed.tool.arc, "straight walls, one frame: {one_frame}");
+            assert!(a.ed.wall_draft().input.is_empty(), "one frame: {one_frame}");
+            // the same letter typed afterwards is the tool's own
+            frame(&mut a, &ctx, 0.5, vec![text("a")]);
+            assert!(a.ed.tool.arc, "one frame: {one_frame}");
         }
     }
 
