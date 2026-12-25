@@ -112,6 +112,13 @@ impl Snapshots {
     /// Inverse of a rewrite of rows the batch already changed: it undoes before the snapshots.
     pub(crate) fn push_first(&mut self, inv: Inv) {
         let inv = self.without_new_rows(inv);
+        // these rows hold their pre-batch state now: a `save` after the rewrite must not win over it
+        for (sql, args) in &inv.0 {
+            let table = sql.strip_prefix("INSERT OR REPLACE INTO ").and_then(|s| s.split_once("(rowid,"));
+            if let (Some((table, _)), Some(Value::Integer(r))) = (table, args.first()) {
+                self.3.insert((table.to_string(), *r));
+            }
+        }
         let cur = std::mem::take(&mut self.0);
         self.0 = inv.then(cur);
     }
