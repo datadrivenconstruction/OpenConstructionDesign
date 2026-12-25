@@ -13,8 +13,9 @@ Request, verbatim:
 12 components, "Draft preview - model unchanged". Apply: 12 changes, one Undo.
 `ddc check` after: 11 errors, 34 warnings, 10 notes (no new errors or warnings; the 3 new notes are the new furniture types).
 The cabinets are the library's 1000x600x2100 wardrobe: it has no plain office cabinet, as the assistant said.
-Spend, the provider's figure: 0.29 USD. agents/editor*.webp puts three parts of the one preview screenshot
-together (plan, draft banner, plan card); both themes use the light screenshot.
+Spend, the provider's figure: 0.29 USD. agents/editor.webp puts two parts of the one preview screenshot together
+(plan, draft panel). agents/editor-dark.webp cannot show the draft (that needed a new run): it is the SAVED result
+reopened in the dark theme, with the chat's own "Applied 12 changes" entry below the plan.
 story/step-schedule-office.webp was NOT made by the AI request: it is the application's Components schedule of
 the saved result (12 rows), opened by hand.
 
@@ -32,22 +33,27 @@ Request, verbatim:
 parameter). update_elements 41, edit_sheets 11, tag_elements 9, query_relations 7, drop_item 7.
 `ddc check` 11/35/7 before and after. Client's own cost figure: 1.42 USD (subscription).
 Known: the sheet's lower half is empty; the table shows all columns, not only the six asked for.
-The card shows the Level 2 plan of the saved result and the sheet's table cut to header, Level 2 rows and the asked columns.
+The card shows the Level 2 plan of the saved result and the sheet's table cut to header, Level 2 rows and the asked columns
+(dark: dark theme plan, the table stays white as paper). The card gives the call count only; refusals are above.
 
 ## agents/script.webp, script-dark.webp
-Client: the same agent and model, file tools and `ddc` in a shell, no MCP. First try.
+Client: the same agent and model, file tools and `ddc` in a shell, no MCP. Two turns of one session: the request, then one follow-up.
 The prompt, verbatim:
 > office.ddc in this folder is a 4-level office building, footprint about 18 x 12 m, ground level at z=0. You have no MCP server, only the command line tool ./ddc (run ./ddc --help, ./ddc run --help, ./ddc info office.ddc) and files.
 > Task: add a steel entrance canopy on the facade that has the entrance door: columns on base plates with bolts, beams fixed to the columns, purlins and a roof deck with a slight fall, clear of the door swing. Write it as a Lua script canopy.lua, run it on the project with ./ddc run office.ddc canopy.lua --out office_canopy.ddc, verify with ./ddc check office_canopy.ddc and fix until your new parts cause no errors.
 > Lua notes (units metres): part("name", form, "steel #5a626a"); extrude(profile, vec3(x,y,z), vec3(x,y,z)); extrude({{x,y},..}, vec3(0,0,z0), vec3(0,0,z1)) extrudes a plan outline; profile.shs(b,t), profile.rect(w,h), profile.named("IPE 160"); member{from=,to=,profile="HEA 120",role="column"}; plate{outline={{x,y,z},..},thickness=0.015,material="S355"}; bolt{at=vec3,dir=vec3(0,0,1),grip=0.015,diameter=0.016}. Bodies must touch (no floating parts, no gaps under 1 mm).
 > The fixings must be real: every anchor passes through its base plate and reaches at least 150 mm into the footing concrete, and every wall fixing reaches at least 80 mm into the wall (cut holes so that nothing overlaps). Verify these depths from your geometry and state them. For any warning your parts cause in check, fix it or say why it is expected.
 > Finish with 5 lines: what you built, how many script rounds, the check result.
-671 s (661 s by the client), 8 script rounds, canopy.lua 177 lines, 36 shell commands used ddc, 18 tool results
-were errors (9 of them commands outside the allowed list). `ddc check` 11/35/7 before and after.
-Client's own cost figure: 1.06 USD (subscription).
-Not met, as the run reports: the wall was not drilled, so the wall anchors overlap it; footings sit in
-unexcavated terrain; nothing is structurally designed. Depths (200 mm, 88 mm) are the agent's own measurement.
-Pictured: the application's realistic render, evening sky, with a second camera on one base plate as the inset;
-materials as the script set them.
+First turn: 671 s (661 s by the client), 8 script rounds, 36 shell commands used ddc, 18 tool results were errors
+(9 of them commands outside the allowed list), 1.06 USD. It reported the wall NOT drilled: anchors overlapped it.
+Follow-up, verbatim:
+> The wall is not drilled for the anchors; drill it as asked, then check again.
+Second turn: 509 s, 4 failed tool results. The eight wall anchors became 16 mm round beams (type RD 16) and each
+cuts the wall (`ddc tool join_geometry`, `cut`). Totals: 1180 s, 1.54 USD (client's figure, subscription),
+canopy.lua 179 lines. `ddc check`: 11 errors, 35 warnings, 8 notes (one new note: RD 16 has no type mark).
+Known: the rods count as eight beams in schedules; `canopy.lua` alone does not drill (the cuts are separate
+commands); footings sit in unexcavated terrain; nothing is structurally designed. Depths (200 mm, 88 mm) are the
+agent's own measurement. Pictured: the application's realistic render of the finished model, evening sky, with a
+second camera on one base plate as the inset; materials as the script set them.
 
 agents/mcp-sheet*.webp are still the 2.1.0 pictures; no card text above applies to them.
