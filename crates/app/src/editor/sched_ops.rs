@@ -244,7 +244,7 @@ impl CatBatch {
             }
             CatEdit::WallType(t) => Ok(upd(self.wall(ed, id)?, |s| s.wall_type = t)),
             CatEdit::WallHeight(h) => {
-                let h = positive(h)?;
+                let h = ed.drawn_height(id, positive(h)?);
                 Ok(upd(self.wall(ed, id)?, |s| s.height = h))
             }
             CatEdit::OpWidth(v) | CatEdit::OpHeight(v) | CatEdit::OpSill(v) => {
@@ -394,6 +394,19 @@ impl CatBatch {
             }
         }
         Ok(())
+    }
+}
+
+impl Editor {
+    /// Height to store for a typed one. A trimmed wall shows its real top, so that number typed
+    /// back keeps the drawn height and the trim.
+    pub(crate) fn drawn_height(&self, id: i64, typed: f64) -> f64 {
+        let trimmed = self.walls.iter().find(|w| w.id == id && w.top.is_some());
+        let shown = trimmed.and_then(|_| self.model.wall_face(id).ok().flatten());
+        match (trimmed, shown) {
+            (Some(w), Some(f)) if (f.top - typed).abs() < 2e-3 => w.height,
+            _ => typed,
+        }
     }
 }
 

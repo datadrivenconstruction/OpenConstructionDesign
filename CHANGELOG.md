@@ -3,6 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.3 (unreleased)
+
+- **Side areas of walls under a roof get smaller in existing projects.** The side area is now the area of the built wall, under its trimmed top and above a raised bottom, in the summary, the wall schedule, the estimate, the elements for the ERP, the IFC quantities and the answers of the assistant. Before, it was the length times the drawn height, up to several times too much for walls drawn high and trimmed by the roof. An opening is taken out only where it lies inside the wall. Check estimates that price such walls by area. Walls without a trimmed top or raised bottom keep their numbers.
+- The wall schedule shows the real height of a trimmed wall, member sizing takes its real weight, and the building height in the building data and in the description is that of the built walls and roofs.
+
 ## 2.1.2 (unreleased)
 
 - A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.

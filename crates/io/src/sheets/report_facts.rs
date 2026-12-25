@@ -468,10 +468,7 @@ fn building(f: &Facts) -> Result<Vec<Row>, SheetError> {
     let n = if levels.is_empty() { String::new() } else { levels.len().to_string() };
     let size = f.m.building_bbox().map_err(me)?;
     let size = size.map_or(String::new(), |b| format!("{} × {}", f.metres(b[2] - b[0]), f.metres(b[3] - b[1])));
-    let top = span(&f.rows(
-        "SELECT MIN(l.elevation+w.base_offset), MAX(l.elevation+w.base_offset+w.height) \
-         FROM wall w JOIN level l ON l.id=w.level",
-    )?);
+    let top = f.m.built_extent().map_err(me)?;
     Ok(vec![
         f.asked("building.use", f.t("doctext.use")),
         f.known("building.storeys", f.t("doctext.storeys"), n),

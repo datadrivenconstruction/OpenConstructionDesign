@@ -782,6 +782,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                 let ty = by_type.get(&w.wall_type).copied();
                 let len = wall_length(w);
                 let ops = ops_of.get(&w.id).copied().unwrap_or(0);
+                let face = faces.get(&w.id).copied().unwrap_or_default();
                 rows.push(Row {
                     sel: Some(Sel::Wall(w.id)),
                     id: w.id,
@@ -790,14 +791,14 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                         n(w.id as f64),
                         t(ty.map_or("—".into(), |t| t.name.clone())),
                         n(len),
-                        n(w.height),
+                        n(face.top),
                         n(ty.map_or(0.0, |t| t.thickness())),
                         n(w.plan_area),
-                        n(len * w.height),
+                        n(face.gross),
                         n(w.volume),
                         mass.get(&w.id).map_or(t(String::new()), |m| n(m.kg)),
                         n(ops as f64),
-                        n(faces.get(&w.id).map_or(len * w.height, |f| f.net)),
+                        n(face.net),
                     ],
                 });
             }
@@ -1805,7 +1806,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
         }
         (Cat::Walls, k @ ("len" | "h")) => match num() {
             Some(v) if k == "len" => ed.edit_wall(r.id, Some(v), None, None),
-            Some(v) => ed.edit_wall(r.id, None, None, Some(v)),
+            Some(v) => ed.edit_wall(r.id, None, None, Some(ed.drawn_height(r.id, v))),
             None => bad(ed),
         },
         (Cat::Doors | Cat::Windows, k) => {

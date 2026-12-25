@@ -1086,9 +1086,10 @@ impl EditorApp {
                 w.id,
             );
             prop_rows::header(ui, th, &mut self.sh.icons, "wall", &parts);
+            let side = ed.model.wall_face(w.id).ok().flatten().unwrap_or_default().gross;
             let mut figs = vec![
                 (c.t("props.plan_area"), crate::unit_text::area_ui(w.plan_area)),
-                (c.t("props.side_area"), crate::unit_text::area_ui(len * w.height)),
+                (c.t("props.side_area"), crate::unit_text::area_ui(side)),
                 (c.t("props.volume"), crate::unit_text::vol_ui(w.volume)),
             ];
             if let Some(m) = ed.wall_mass(w.id) {

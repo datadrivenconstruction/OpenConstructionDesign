@@ -616,7 +616,9 @@ fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
             Ok((bar, r.get(8)?))
         });
     let layers: Vec<(i64, String, f64)> = layers_of(m, "wall_type_layer", "wtype");
+    let faces = m.wall_face_areas().unwrap_or_default();
     for (mut b, height) in walls {
+        let (top, mean) = faces.get(&b.id).map_or((height, height), |f| (f.top, f.mean_height));
         let e = lz(b.level);
         b.a.2 += e;
         b.b.2 += e;
@@ -627,7 +629,7 @@ fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
         let thick: f64 = mine.iter().map(|l| l.2).sum();
         let g: f64 = mine.iter().map(|l| l.2 * weight(&l.1)).sum();
         let core = mine.iter().max_by(|a, b| a.2.total_cmp(&b.2)).map_or(Stuff::Concrete, |l| stuff(&l.1));
-        out.push(unit_of(Kind::Wall, &b, Section { b: thick, h: height, stuff: core, g: g * height }));
+        out.push(unit_of(Kind::Wall, &b, Section { b: thick, h: top, stuff: core, g: g * mean }));
     }
     out
 }
