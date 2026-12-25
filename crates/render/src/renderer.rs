@@ -1160,6 +1160,8 @@ pub struct Renderer {
     linking: bool,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
+    /// Of the depth programs, for every `Feat`: one layout, so a rebuilt set cannot drift from the first.
+    depth_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
     real_layout: wgpu::PipelineLayout,
     tex: crate::texture_gpu::TextureBank,
@@ -1614,6 +1616,7 @@ impl Renderer {
             linking: false,
             shader,
             main_layout,
+            depth_layout: depth_only,
             real_layout,
             tex,
             tex_seen: 0,
@@ -2197,12 +2200,7 @@ impl Renderer {
     fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
         #[cfg(test)]
         self.geo_builds.set(self.geo_builds.get() + 1);
-        let depth_only = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[&self.frame_bgl],
-            push_constant_ranges: &[],
-        });
-        let ps = depth_programs(&depth_only, &self.shader, feat);
+        let ps = depth_programs(&self.depth_layout, &self.shader, feat);
         let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
             built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
@@ -3292,6 +3290,30 @@ mod placement_tests {
 #[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
 mod feat_tests {
     use super::{Feat, Renderer, Scene};
+
+    /// Every set of model programs links; a rejected one is reported in the device's own words.
+    #[test]
+    fn the_model_programs_of_every_feature_set_link() {
+        let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
+        let rig = match pollster::block_on(rig) {
+            Ok(r) => r,
+            Err(e) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let device = &rig.device;
+        let r = Renderer::new(device, rig.targets(), &Scene::new(Vec::new()));
+        let mut bad = Vec::new();
+        for cut in [true, false] {
+            for sun in [2, 1, 0] {
+                let feat = Feat { cut, sun };
+                device.push_error_scope(wgpu::ErrorFilter::Validation);
+                drop(r.build_geo(device, feat));
+                if let Some(e) = pollster::block_on(device.pop_error_scope()) {
+                    bad.push(format!("{feat:?}: {e}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
 
     /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
     #[test]
