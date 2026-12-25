@@ -87,6 +87,9 @@ fn modify_error_maps_to_code() {
     let r = modify_rejection(&ModifyError::Unsupported("rotate", Target::Opening(7)));
     assert_eq!(r.got.as_deref(), Some("rotate"));
     assert_eq!(modify_rejection(&ModifyError::BadCount).expected.as_deref(), Some(">= 2"));
+    let r = modify_rejection(&ModifyError::OpeningOverlap(4, 9));
+    assert_eq!(r.code, Code::Conflict);
+    assert_eq!(r.refs, vec![Ref::id(Cat::Opening, 4), Ref::id(Cat::Opening, 9)]);
 }
 
 #[test]

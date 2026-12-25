@@ -79,6 +79,10 @@ pub fn modify_rejection(e: &ModifyError) -> Rejection {
         ModifyError::OpeningOutside(id) => {
             Rejection::new(Code::OutsideHost).with_ref(Ref::id(Cat::Opening, *id))
         }
+        ModifyError::OpeningOverlap(a, b) => Rejection::new(Code::Conflict)
+            .with_ref(Ref::id(Cat::Opening, *a))
+            .with_ref(Ref::id(Cat::Opening, *b))
+            .got(e.to_string()),
         ModifyError::ComponentOutside(id) => {
             Rejection::new(Code::OutsideHost).with_ref(Ref::id(Cat::Component, *id))
         }
