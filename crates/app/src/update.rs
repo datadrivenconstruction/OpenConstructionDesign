@@ -1688,6 +1688,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
 }
 
 fn dialog(app: &mut EditorApp, ctx: &egui::Context, busy: bool, result: Option<Outcome>) {
+    let cur = env!("CARGO_PKG_VERSION");
     let mut act: Option<Act> = None;
     let mut skip_hit = false;
     let mut open = true;
