@@ -18,3 +18,7 @@ opt-level = 1
 
 [profile.dev.package.ddc-gen]
 opt-level = 1
+
+# Probe only, never to land: a crash of the app's tests leaves the stacks of its threads.
+[target.x86_64-unknown-linux-gnu]
+runner = "tools/crash_stacks.sh"
