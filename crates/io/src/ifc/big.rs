@@ -95,6 +95,15 @@ fn why(ctl: &Progress, e: ImportError) -> ImportError {
     }
 }
 
+/// Decode caches in proportion to the file: the full set costs a small file more memory than
+/// its own text.
+fn stream_options(size: u64) -> StreamOptions {
+    let full = StreamOptions::default();
+    let pages = (size / (8 * full.page as u64)).clamp(8, full.pages as u64) as usize;
+    let leaves = (size / 16).clamp(2 << 20, full.leaves as u64) as usize;
+    StreamOptions { pages, leaves, tolerant: true, ..full }
+}
+
 fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
     let before = ddc_model::source::file::stat_of(path).ok();
     ctl.phase("job.stage.read", 0.0, 0.45);
@@ -104,10 +113,7 @@ fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
         None
     };
     let src = tmp.as_ref().map_or(path, |t| t.0.as_path());
-    let opt = StreamOptions {
-        tolerant: true,
-        ..Default::default()
-    };
+    let opt = stream_options(ddc_model::fs::metadata(src).map_err(io)?.len());
     let f = StepFile::open_with(src, &opt, Some(ctl.clone())).map_err(open_err)?;
     crate::ifc::laps::mark("parse");
     ctl.phase("job.stage.plan", 0.45, 0.9);
@@ -332,6 +338,19 @@ mod tests {
     use crate::ifc::{export_ifc, import_ifc};
     use ddc_model::{LayerSpec, WallSpec};
     use super::spool;
+
+    #[test]
+    fn the_decode_caches_follow_the_file_size() {
+        let of = |mib: u64| {
+            let o = stream_options(mib << 20);
+            assert!(o.tolerant);
+            (o.pages, o.leaves >> 20)
+        };
+        assert_eq!(of(1), (8, 2));
+        assert_eq!(of(29), (8, 2));
+        assert_eq!(of(128), (16, 8));
+        assert_eq!(of(4096), (64, 16));
+    }
 
     fn source() -> Model {
         let mut m = Model::open(":memory:").unwrap();
