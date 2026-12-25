@@ -826,7 +826,8 @@ pub fn normalize_locale_numbers(s: &str, mark: DecimalMark, space_groups: bool) 
 /// Edit-box text without expressions to the canonical text `parse_length` reads: ft-in keeps its
 /// spaces (`5'-6 1/2"`), metric groups are glued and a trailing `mm` dropped.
 pub(crate) fn edit_text_canonical(s: &str, mark: DecimalMark) -> Result<String, InputError> {
-    let s = s.trim();
+    let s = typed_groups(s.trim(), mark);
+    let s = s.as_ref();
     if s.contains(['\'', '"', '/']) {
         let t = s.split_whitespace().collect::<Vec<_>>().join(" ");
         return normalize_locale_numbers(&t, mark, false);

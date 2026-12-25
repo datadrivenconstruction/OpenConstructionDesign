@@ -796,6 +796,8 @@ pub struct PlanState {
     pub steps: Vec<(u32, Vec<ModelStep>)>,
     pub declared: HashMap<u32, HashSet<ElKey>>,
     pub skips: HashMap<u32, Vec<Skip>>,
+    /// Connections a step could not take along; `Model::torn_runs` tells which still stand open.
+    pub torn: Vec<ddc_model::Torn>,
     pub variants: Vec<VariantInfo>,
     pub variant: u32,
     pub allow_large: bool,
@@ -3242,6 +3244,7 @@ fn replay_with(
     st.steps.clear();
     st.declared.clear();
     st.skips.clear();
+    st.torn.clear();
     let mut done: HashSet<u32> = HashSet::new();
     let mut slots = std::mem::take(&mut st.slots);
     let units = ed.tool.units;
@@ -3280,7 +3283,8 @@ fn replay_with(
             skips: vec![],
         };
         let head = cx.ed.model.change_head();
-        let (res, reads) = super::readset::record(|| compile_one(&mut cx, &it.op));
+        let ((res, reads), torn) = ddc_model::with_deferred_follow(|| super::readset::record(|| compile_one(&mut cx, &it.op)));
+        st.torn.extend(torn);
         match res {
             Ok(steps) => {
                 // reads only grow: what the agent's read tools saw is not read again here

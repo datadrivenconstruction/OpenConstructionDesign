@@ -844,6 +844,11 @@ pub fn published() -> FrameStats {
 }
 
 type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;
+#[cfg(test)]
+thread_local! {
+    /// Calls of `wake` on this thread.
+    pub(crate) static WAKES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
 static WAKER: Mutex<Option<Waker>> = Mutex::new(None);
 
 /// What a finished background build calls so the window draws the frame that takes it: the

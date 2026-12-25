@@ -115,7 +115,13 @@ impl Progress {
     }
 
     pub fn cancel(&self) {
+        self.asked.store(true, Ordering::Relaxed);
         self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether a person asked ([`Progress::cancel`]), not only the clock.
+    pub fn asked(&self) -> bool {
+        self.asked.load(Ordering::Relaxed)
     }
 
     pub fn is_cancelled(&self) -> bool {
@@ -306,6 +312,23 @@ mod tests {
         let f = p.cancel_flag();
         p.cancel();
         assert!(f.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn a_cancel_after_the_time_ran_out_still_refuses_the_commit() {
+        use ddc_geom::cancel::{before_commit, scope};
+        let p = Progress::new();
+        let tok = p.token();
+        tok.expire();
+        assert!(!scope(&tok, before_commit), "only the clock: whole work is committed");
+        p.cancel();
+        assert!(scope(&tok, before_commit), "expired, then cancelled");
+
+        let p = Progress::new();
+        let tok = p.token();
+        p.child().cancel();
+        tok.expire();
+        assert!(scope(&tok, before_commit), "cancelled on a child, then expired");
     }
 
     #[test]

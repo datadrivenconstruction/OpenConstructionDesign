@@ -668,6 +668,7 @@ impl Model {
             let (z0, z1) = (zs.iter().cloned().fold(f64::INFINITY, f64::min), zs.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
             let ob = Aabb::of([v3(item.lo[0], item.lo[1], z0 - oh / 2.0), v3(item.hi[0], item.hi[1], z1 + oh / 2.0)]);
             let fix = self.reroute_around(mover.1, &ob, up, gap)?;
+            self.jog_buildable(&fix)?;
             let m = self.mep_run(mover.1)?;
             let (_, mh) = m.section.envelope().wh();
             let zm = m

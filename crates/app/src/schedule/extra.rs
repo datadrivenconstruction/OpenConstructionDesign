@@ -10,7 +10,7 @@ use crate::editor::sched_ops::{CatBatch, CatEdit, Reason};
 use crate::editor::{Editor, OpFn};
 use crate::expr_field::Scope;
 use crate::units::{
-    parse_edit_length, parse_edit_length_lang, parse_locale_number, ui_decimal_mark, DecimalMark, Units,
+    parse_edit_length, parse_edit_length_lang, parse_field_number, ui_decimal_mark, DecimalMark, Units,
 };
 use ddc_model::{PVal, ParamDef, ParamSet, ParamType};
 use std::sync::Arc;
@@ -294,7 +294,7 @@ pub fn apply(ed: &mut Editor, tb: &Table, r: &Row, c: &super::Col, text: &str) -
 /// Text the user typed into a cell -> value, numbers in the UI decimal mark `mark` (`1 250,5` /
 /// `1,250.5`; an English `1,5` is refused). Area and volume may end in `m2` / `m3` (SI kept).
 pub(crate) fn typed_value(t: ParamType, text: &str, u: Units, mark: DecimalMark) -> Option<PVal> {
-    let num = |s: &str| parse_locale_number(s, mark).ok();
+    let num = |s: &str| parse_field_number(s, mark).ok();
     match t {
         ParamType::Length => parse_edit_length_lang(text, u, &Scope::none(), mark).ok().map(PVal::Num),
         ParamType::Area | ParamType::Volume => {
@@ -498,7 +498,7 @@ fn cat_edit(ed: &Editor, cat: Cat, kind: K, key: &str, text: &str) -> Option<Res
     let num = || {
         match kind {
             K::Len => parse_edit_length(text, u),
-            _ => parse_locale_number(text.trim().trim_end_matches('%').trim(), ui_decimal_mark()).ok(),
+            _ => parse_field_number(text.trim().trim_end_matches('%').trim(), ui_decimal_mark()).ok(),
         }
         .filter(|v| v.is_finite())
         .ok_or(())

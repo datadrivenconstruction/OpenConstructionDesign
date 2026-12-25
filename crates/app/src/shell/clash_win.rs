@@ -580,7 +580,7 @@ impl EditorApp {
         let mark = match self.ed.model.swing_mark() {
             Ok(m) => m,
             Err(e) => {
-                w.msg = e.to_string();
+                w.msg = e;
                 return;
             }
         };

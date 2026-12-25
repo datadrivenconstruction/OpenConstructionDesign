@@ -477,6 +477,7 @@ async function saveOf(h, ed, posted, size) {
 out.push(await run(mount, "worker_save", 1400, async ({ h, ed, posted, el }) => {
   h.post(open("edit", true, true));
   await answerFiles(h, posted, 0);
+  await until(() => !card(el)); // the open ends some frames after its last read
   const seen = new Set();
   let gap = 0;
   let prev = performance.now();
@@ -499,6 +500,7 @@ out.push(await run(mount, "worker_save", 1400, async ({ h, ed, posted, el }) => 
 out.push(await run(mount, "inline_digests", 1400, async ({ h, ed, posted, el }) => {
   h.post(open("edit", true, true));
   await answerFiles(h, posted, 0);
+  await until(() => !card(el)); // the open ends some frames after its last read
   const sums = [];
   const labels = new Set();
   const iv = setInterval(() => { const c = cardOf(el); if (c) labels.add(c.label); }, 1);
@@ -513,6 +515,7 @@ for (const [name, noWorker] of [["worker_cancel", false], ["inline_cancel", true
   out.push(await run(mount, name, 1400, async ({ h, ed, posted, el }) => {
     h.post(open("edit", true, true));
     await answerFiles(h, posted, 0);
+    await until(() => !card(el)); // the open ends some frames after its last read
     ed.pkgSize = 32 * MIB;
     ed.rev = 2; ed.change(2);
     const checking = (c) => !!c?.label.startsWith("Paket wird geprüft") && Number(c.value) > 0 && Number(c.value) < 90;

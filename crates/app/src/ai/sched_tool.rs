@@ -320,6 +320,27 @@ pub(crate) fn unlink_dir(link: &std::path::Path) {
     let _ = std::fs::remove_dir(link);
 }
 
+/// A folder link as a user can make it: a junction needs no rights on Windows.
+#[cfg(test)]
+pub(crate) fn link_dir(target: &std::path::Path, link: &std::path::Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    {
+        let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
+}
+
+/// Removes the link alone, never what it leads to.
+#[cfg(test)]
+pub(crate) fn unlink_dir(link: &std::path::Path) {
+    #[cfg(unix)]
+    let _ = std::fs::remove_file(link);
+    #[cfg(windows)]
+    let _ = std::fs::remove_dir(link);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

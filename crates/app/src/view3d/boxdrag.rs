@@ -38,6 +38,28 @@ fn to_screen(cam: &OrbitCamera, rect: Rect, aspect: f32, p: Vec3) -> Option<Pos2
     })
 }
 
+/// `v` turned about Z by `turn` radians.
+pub fn about_z(v: Vec3, turn: f32) -> Vec3 {
+    let (s, c) = turn.sin_cos();
+    Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z)
+}
+
+/// Where the point `p` of the box stands when the box is turned about its centre.
+pub fn turned_point(b: &Aabb, turn: f32, p: Vec3) -> Vec3 {
+    let c = (b.min + b.max) * 0.5;
+    c + about_z(p - c, turn)
+}
+
+/// The box after a face of the turned `start` moved: the centre shifts along the turned axis, so
+/// the other faces stay where they were.
+fn keep_in_place(start: &Aabb, mut now: Aabb, turn: f32) -> Aabb {
+    let dc = (now.min + now.max) * 0.5 - (start.min + start.max) * 0.5;
+    let shift = about_z(dc, turn) - dc;
+    now.min += shift;
+    now.max += shift;
+    now
+}
+
 /// Handles visible in the frame (faces behind the camera are skipped).
 pub fn handle_positions(cam: &OrbitCamera, rect: Rect, aspect: f32, b: &Aabb) -> Vec<HandlePos> {
     handle_positions_turned(cam, rect, aspect, b, 0.0)

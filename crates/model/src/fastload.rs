@@ -27,6 +27,17 @@ pub(crate) fn cache_kib_for(bytes: u64) -> i64 {
     ((bytes / 1024).min(i64::MAX as u64) as i64).clamp(CACHE_MIN_KIB, CACHE_MAX_KIB)
 }
 
+/// Page cache of a bulk load, KiB. On a file-backed model SQLite spills dirty pages to the
+/// WAL when it is full, so this caps the import's database memory without extra commits.
+const CACHE_MAX_KIB: i64 = 256 * 1024;
+const CACHE_MIN_KIB: i64 = 16 * 1024;
+static CACHE_KIB: AtomicI64 = AtomicI64::new(CACHE_MAX_KIB);
+
+/// KiB of page cache for a memory budget of `bytes`, within 16..256 MiB.
+pub(crate) fn cache_kib_for(bytes: u64) -> i64 {
+    ((bytes / 1024).min(i64::MAX as u64) as i64).clamp(CACHE_MIN_KIB, CACHE_MAX_KIB)
+}
+
 /// Connection view whose `execute`/`query_row` reuse prepared statements; derefs to the
 /// connection for everything else (`let c = Cached(db); let db = &c;` in a bulk writer).
 pub struct Cached<'a>(pub &'a Connection);

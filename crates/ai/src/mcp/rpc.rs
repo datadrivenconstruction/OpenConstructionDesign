@@ -63,6 +63,11 @@ fn instructions() -> String {
     format!("{INSTRUCTIONS} {}", crate::guidance::STAGES)
 }
 
+/// What the server tells every agent at the start: the rules of the drafts and the working method.
+fn instructions() -> String {
+    format!("{INSTRUCTIONS} {}", crate::guidance::STAGES)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Era {
     Modern,

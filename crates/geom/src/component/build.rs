@@ -1431,6 +1431,27 @@ fn shape(
                 if joined {
                     pts = sweep::matched(&pts);
                 }
+                let height = z[z.len() - 1] - z[0];
+                // per section: outline, inner outline and how their segments follow the edges
+                let mut secs = vec![];
+                for p in sections {
+                    let mut q = prof(p, r, segments, name)?;
+                    let (orig, orig_hole) = (q.pts.clone(), q.hole.clone());
+                    let (o, h) = match &ru {
+                        Some(ru) if cornered(p) && ru.sides(Some(*dir), height) => side_corners(&mut q, ru, segments, name),
+                        _ => (edges::Rounded::plain(&q.pts), edges::Rounded::plain(&q.hole)),
+                    };
+                    secs.push((q.pts, q.hole, o, h, orig, orig_hole, !cornered(p)));
+                }
+                let mut pts: Vec<Vec<V2>> = secs.iter().map(|s| s.0.clone()).collect();
+                let holes: Vec<Vec<V2>> = if secs[0].1.is_empty() { vec![] } else { secs.iter().map(|s| s.1.clone()).collect() };
+                let joined = !same || pts.windows(2).any(|w| w[0].len() != w[1].len());
+                if !holes.is_empty() && (joined || holes.windows(2).any(|w| w[0].len() != w[1].len())) {
+                    return Err(gerr(name, "hollow loft outlines must be of one kind with equal point counts"));
+                }
+                if joined {
+                    pts = sweep::matched(&pts);
+                }
                 let rd = round.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 let round = match (rd.as_slice(), shell.is_empty()) {
                     ([], _) => [0.0, 0.0],

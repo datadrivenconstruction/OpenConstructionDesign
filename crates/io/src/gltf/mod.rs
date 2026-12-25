@@ -805,3 +805,9 @@ pub fn write_glb_file_with(scene: &Scene, path: &Path, opts: &Options) -> Result
     let bytes = write_glb_with(scene, opts)?;
     crate::fsutil::replace_durably_bytes(path, &bytes).map_err(|e| format!("gltf: {e}"))
 }
+
+/// [`write_glb_file`] with switches.
+pub fn write_glb_file_with(scene: &Scene, path: &Path, opts: &Options) -> Result<(), String> {
+    let bytes = write_glb_with(scene, opts)?;
+    ddc_model::fs::write(path, bytes).map_err(|e| format!("gltf: {e}"))
+}

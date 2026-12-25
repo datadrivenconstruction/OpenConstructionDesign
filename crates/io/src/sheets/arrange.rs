@@ -98,6 +98,28 @@ pub fn view_zero(m: &Model, s: &SheetDef, v: &ViewportDef, draw: Option<&PlanVie
     Ok(zero_at((b[1] + b[3]) / 2.0, v.scale))
 }
 
+/// Where elevation 0 lies in a section or elevation on the sheet; None for a plan or a 3D view.
+pub fn view_zero(m: &Model, s: &SheetDef, v: &ViewportDef, draw: Option<&PlanView>) -> Result<Zero, SheetError> {
+    if !matches!(v.view, ViewRef::View(_)) {
+        return Ok(None);
+    }
+    let b = match (super::effective_crop(m, v)?, draw) {
+        (Some(c), _) => c,
+        (None, d) => {
+            let own;
+            let d = match d {
+                Some(d) => d,
+                None => {
+                    own = view_drawing(m, v)?;
+                    &own
+                }
+            };
+            extent_with_pens(d, v.scale, &s.standard, super::sheet_pens(m, s)?.0.as_ref())
+        }
+    };
+    Ok(zero_at((b[1] + b[3]) / 2.0, v.scale))
+}
+
 /// The drawing area of a sheet that need not be in the model yet.
 pub fn area_of(m: &Model, s: &SheetDef) -> Result<SheetArea, SheetError> {
     let a = SheetArea::of_def(m, s)?;

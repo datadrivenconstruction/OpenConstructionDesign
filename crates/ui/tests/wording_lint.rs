@@ -189,10 +189,12 @@ fn has_ascii_ellipsis(s: &str) -> bool {
 }
 
 fn spaced_hyphen(s: &str) -> bool {
-    if s.contains("--") {
+    let c: Vec<char> = s.chars().collect();
+    // only a long command-line option (" --brief") may hold a double hyphen
+    let flag = |i: usize| i > 0 && c[i - 1] == ' ' && c.get(i + 2).is_some_and(char::is_ascii_lowercase);
+    if (1..c.len()).any(|i| c[i - 1] == '-' && c[i] == '-' && !flag(i - 1)) {
         return true;
     }
-    let c: Vec<char> = s.chars().collect();
     (1..c.len().saturating_sub(2)).any(|i| {
         c[i] == ' '
             && c[i + 1] == '-'
@@ -510,6 +512,15 @@ fn planted_ellipsis_dots_are_found() {
 fn planted_spaced_hyphens_are_found() {
     assert!(spaced_hyphen("Undone - Ctrl+Y redoes"));
     assert!(spaced_hyphen("a -- b"));
+    assert!(spaced_hyphen("word -- word"));
+    assert!(spaced_hyphen("word--word"));
+    assert!(spaced_hyphen("--word at the start"));
+    assert!(spaced_hyphen("at the end --"));
+    assert!(spaced_hyphen("at the end--"));
+    assert!(spaced_hyphen("a --Word"));
+    assert!(spaced_hyphen("a ---word"));
+    assert!(spaced_hyphen("ddc gen --brief b.json - then open it"));
+    assert!(!spaced_hyphen("ddc gen --brief brief.json --out model.ddc"));
     assert!(!spaced_hyphen("Undone \u{2014} Ctrl+Y redoes"));
     assert!(!spaced_hyphen("pages 3 - 5"));
     assert!(!spaced_hyphen("x = -5 and Re-pick"));

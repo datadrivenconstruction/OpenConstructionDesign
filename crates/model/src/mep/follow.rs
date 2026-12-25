@@ -48,6 +48,25 @@ pub struct FollowGhost {
 struct Planned {
     id: i64,
     spec: RunSpec,
+    /// Where the moved ends were.
+    from: Vec<(V3, i64)>,
+}
+
+/// A connection an edit inside [`with_deferred_follow`] could not take along. It counts only if
+/// it still stands open when the whole plan is through (`Model::torn_runs`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Torn {
+    /// The run that kept its place; `None`: a cable drawn without a run.
+    pub run: Option<i64>,
+    /// The device whose connector the end sat on; 0: the end sat on another run.
+    pub comp: i64,
+    /// Where the end was and still is.
+    pub at: (f64, f64, f64),
+    pub domain: Domain,
+    /// The connector no longer exists; otherwise the run had no way to follow it.
+    pub gone: bool,
+    /// The run could not take the size of connector `.0` and is larger than it; `.1`: why.
+    pub misfit: Option<(String, String)>,
 }
 
 thread_local! {
@@ -55,6 +74,39 @@ thread_local! {
     static PROBLEMS: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
     static WARNED: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
     static HELD: RefCell<Vec<i64>> = const { RefCell::new(Vec::new()) };
+    static DEFERRED: RefCell<Option<Vec<Torn>>> = const { RefCell::new(None) };
+}
+
+/// Runs `f`, the edits of one plan: a plan moves a device and its run in separate steps, so a
+/// connection that cannot follow one step is noted instead of refused, and judged at the end.
+/// Returns what `f` noted; a nested call leaves it to the outer one.
+pub fn with_deferred_follow<R>(f: impl FnOnce() -> R) -> (R, Vec<Torn>) {
+    let outer = DEFERRED.with(|d| d.borrow().is_some());
+    if outer {
+        return (f(), vec![]);
+    }
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            DEFERRED.with(|d| d.borrow_mut().take());
+        }
+    }
+    DEFERRED.with(|d| *d.borrow_mut() = Some(vec![]));
+    let _restore = Restore;
+    let r = f();
+    (r, DEFERRED.with(|d| d.borrow_mut().take()).unwrap_or_default())
+}
+
+fn deferred() -> bool {
+    DEFERRED.with(|d| d.borrow().is_some())
+}
+
+fn defer(t: Torn) {
+    DEFERRED.with(|d| {
+        if let Some(v) = d.borrow_mut().as_mut() {
+            v.push(t);
+        }
+    });
 }
 
 /// Runs `f` while runs `held` never follow a moved end: a locked storey keeps its runs in place
@@ -581,18 +633,75 @@ impl Model {
                         np = apply_slope(&np, s.slope);
                     }
                 }
-            }
-            s.points = np.into_iter().map(p3).collect();
-            check_edit(&self.db, &s, Some(&s)).map_err(|_| blocked("mep.err.follow_blocked"))?;
-            let got = s.pts();
-            let last = got.len() - 1;
-            for &(start, to) in &hits {
-                let e = if start { got[0] } else { got[last] };
-                if (e - to).len() > PORT_TOL {
-                    return Err(blocked("mep.err.follow_slope"));
+                // a straight run with one end moved past the other may lie back through its own device;
+                // past a main or a branch point alone it only points the other way
+                if n == 2 && !both && (np[1] - np[0]).dot((orig[1] - orig[0]).normalized()) <= TOL {
+                    let (from, far) = if hits[0].0 { (np[0], np[1]) } else { (np[1], np[0]) };
+                    if hold.is_some_and(|h| h.refuses(from, far)) {
+                        return Err(blocked("mep.err.follow_blocked"));
+                    }
                 }
+                if s.slope != 0.0 {
+                    let last = np.len() - 1;
+                    let h0 = hits.iter().any(|h| h.0);
+                    let h1 = hits.iter().any(|h| !h.0);
+                    let dom = s.section.domain;
+                    let mut pinned = false;
+                    if !h0 {
+                        pinned |= self.end_pinned(id, dom, orig[0], skip, &mut ports)?;
+                    }
+                    if !h1 {
+                        pinned |= self.end_pinned(id, dom, orig[n - 1], skip, &mut ports)?;
+                    }
+                    // last height = start height + c0 - slope% of h metres of level run
+                    let flat = apply_slope(&np, 0.0);
+                    let c0 = flat[last].z - np[0].z;
+                    let h = flat[last].z - apply_slope(&np, 100.0)[last].z;
+                    if h > 1e-9 {
+                        if (h0 && h1) || pinned {
+                            let pct = 100.0 * (np[0].z + c0 - np[last].z) / h;
+                            let min = self.fall_min(&mut kinds, &s)?;
+                            if !pct.is_finite() || pct + 1e-9 < min {
+                                return Err(blocked("mep.err.follow_slope"));
+                            }
+                            if pct < 1e-9 {
+                                s.slope = 0.0;
+                                np = flat;
+                            } else {
+                                s.slope = pct;
+                                np = apply_slope(&np, pct);
+                            }
+                        } else {
+                            if !h0 {
+                                let z0 = np[last].z - c0 + s.slope / 100.0 * h;
+                                np[0] = v3(np[0].x, np[0].y, z0);
+                            }
+                            np = apply_slope(&np, s.slope);
+                        }
+                    }
+                }
+                s.points = np.into_iter().map(p3).collect();
+                check_edit(&self.db, &s, Some(&s)).map_err(|_| blocked("mep.err.follow_blocked"))?;
+                let got = s.pts();
+                let last = got.len() - 1;
+                for &(start, to, _) in &hits {
+                    let e = if start { got[0] } else { got[last] };
+                    if (e - to).len() > PORT_TOL {
+                        return Err(blocked("mep.err.follow_slope"));
+                    }
+                }
+                Ok(s)
+            })();
+            match planned {
+                Ok(spec) => out.push(Planned { id, spec, from: ends }),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(_) if deferred() => {
+                    for (e, comp) in ends {
+                        defer(Torn { run: Some(id), comp, at: p3(e), domain: dom, gone: false, misfit: None });
+                    }
+                }
+                Err(e) => return Err(e),
             }
-            out.push(Planned { id, spec: s });
         }
         Ok(out)
     }
@@ -1079,7 +1188,7 @@ impl Model {
         {
             return Ok(vec![]);
         }
-        let o = self.component_quantities(id)?.placement.origin;
+        let o = self.placement_now(id)?.origin;
         let dr = new.rotation - old.rotation;
         let (sn, cs) = dr.sin_cos();
         let shift = v3(new.at.0 - old.at.0, new.at.1 - old.at.1, new.at.2 - old.at.2);

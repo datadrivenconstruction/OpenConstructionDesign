@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use ddc_model::cut_join::CutEdge;
 use ddc_model::{LineClass, PlanView, Side, TagCat, ViewPrim};
 use serde_json::Value;
 
@@ -323,6 +324,42 @@ pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<
 /// The tallest text any standard sets in a tag at 1:`denom`: room kept for it does for them all.
 fn tag_h(denom: f64) -> f64 {
     standards().iter().filter_map(|s| weights(s, denom).ok()).map(|w| w.tag).fold(0.0, f64::max)
+}
+
+/// Project field (`project_info` prop) holding the display units: `metric` or `imperial`.
+pub const DISPLAY_UNITS_FIELD: &str = "display_units";
+
+/// Architectural scales as inch per foot: (denominator, caption).
+const ARCH_SCALES: [(f64, &str); 12] = [
+    (4.0, "3\" = 1'-0\""),
+    (8.0, "1 1/2\" = 1'-0\""),
+    (12.0, "1\" = 1'-0\""),
+    (16.0, "3/4\" = 1'-0\""),
+    (24.0, "1/2\" = 1'-0\""),
+    (32.0, "3/8\" = 1'-0\""),
+    (48.0, "1/4\" = 1'-0\""),
+    (64.0, "3/16\" = 1'-0\""),
+    (96.0, "1/8\" = 1'-0\""),
+    (128.0, "3/32\" = 1'-0\""),
+    (192.0, "1/16\" = 1'-0\""),
+    (384.0, "1/32\" = 1'-0\""),
+];
+
+/// A drawing scale as the sheet prints it: `1:100`; in feet and inches the architect's
+/// `1/8" = 1'-0"` for the standard scales and the engineer's `1" = 20'` for a whole number of
+/// feet to the inch (240 is 1" = 20'); any other denominator stays `1:N`.
+pub fn scale_text(scale: f64, units: LengthUnits) -> String {
+    if units == LengthUnits::Imperial && scale > 0.0 {
+        let near = |a: f64, b: f64| (a - b).abs() <= b * 0.005;
+        if let Some((_, t)) = ARCH_SCALES.iter().find(|(n, _)| near(scale, *n)) {
+            return (*t).to_string();
+        }
+        let feet = scale / 12.0;
+        if feet >= 10.0 && (feet - feet.round()).abs() < 1e-6 {
+            return format!("1\" = {}'", feet.round() as i64);
+        }
+    }
+    format!("1:{scale}")
 }
 
 /// Project field (`project_info` prop) holding the display units: `metric` or `imperial`.

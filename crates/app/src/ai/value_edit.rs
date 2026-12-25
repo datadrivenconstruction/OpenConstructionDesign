@@ -246,7 +246,7 @@ pub fn check(e: &Editable, text: &str, u: Units, cat: &Catalog) -> Result<Value,
         Read::Param(p) => crate::schedule::extra::typed_value(p, t, u, mark)
             .map(|v| Value::Text(machine(&v)))
             .ok_or_else(bad),
-        Read::Number => crate::units::parse_locale_number(t, mark)
+        Read::Number => crate::units::parse_field_number(t, mark)
             .map(|x| Value::Text(machine_num(x)))
             .map_err(|_| bad()),
         Read::Text => Ok(Value::Text(t.to_string())),

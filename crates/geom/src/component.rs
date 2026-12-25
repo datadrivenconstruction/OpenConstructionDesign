@@ -1974,6 +1974,14 @@ impl Family {
                     });
                 }
             }
+            if let Some(MatRef::Param(m)) = &s.color {
+                if !self.param(m).is_some_and(|p| p.kind.is_text()) {
+                    return Err(FamilyError::Param {
+                        name: s.name.clone(),
+                        msg: format!("color '{m}' is not #RRGGBB in quotes nor a text parameter"),
+                    });
+                }
+            }
         }
         for s in &self.symbols {
             let chain = self.ext.chain(s.name.as_deref().unwrap_or(""), &s.pattern);

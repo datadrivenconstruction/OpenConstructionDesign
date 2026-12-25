@@ -365,19 +365,85 @@ fn a_device_moved_by_the_assistant_takes_its_duct_along_in_one_undo_step() {
     assert!(joined(&ed.model, comp, stub));
 }
 
+/// The card's warning for the open run, checked as the person reads it.
+fn names_the_open_run(plan: &ddc_app::ai::plan::PlanView, run: i64, level: &str, device: &str) {
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let warn: Vec<_> = plan.issues.iter().filter(|i| i.text_key == "ai.issue.torn_blocked").collect();
+    assert_eq!(warn.len(), 1, "{:?}", plan.issues);
+    assert!(!ddc_app::ai::ui::logic::folds(warn[0]), "folded behind the notes line");
+    let text = ddc_app::ai::ui::logic::issue_text(&cat, warn[0]);
+    for part in [format!("Run {run} "), format!("({level})"), device.to_string()] {
+        assert!(text.contains(&part), "{part:?} not in {text:?}");
+    }
+    assert!(!text.contains("mep.err."), "{text}");
+}
+
+/// Moves the device of `fed_diffuser` where its duct cannot follow; answers the session, the
+/// storey and the device as they are named.
+fn move_off_the_duct(ed: &mut Editor, comp: i64, stub: i64) -> (ddc_app::ai::UiSession, String, String) {
+    let before = live_hash(&ed.model);
+    let level = ed.model.level_list().unwrap().into_iter().find(|l| l.0 == ed.level).unwrap().1;
+    let args = json!({"title": "Move", "target": {"refs": [format!("comp:{comp}")]}, "by": [0.0, -2.0]});
+    let (s, provider) = run(ed, vec![tool("move_elements", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert!(!results[0].0.contains("mep.err."), "{}", results[0].0);
+    let open = parsed(&results[0].0)["not_connected"].clone();
+    assert_eq!(open.as_array().map(Vec::len), Some(1), "{}", results[0].0);
+    assert_eq!(open[0]["run"], stub, "{open}");
+    assert_eq!(open[0]["level"], level, "{open}");
+    assert_eq!(open[0]["why"], "it cannot follow the device", "{open}");
+    let device = open[0]["device"].as_str().unwrap().to_string();
+    assert!(device.ends_with(&format!(" #{comp}")), "{device}");
+    assert_eq!(live_hash(&ed.model), before, "a proposal never touches the model");
+    assert!(joined(&ed.model, comp, stub));
+    (s, level, device)
+}
+
+fn blocks(plan: &ddc_app::ai::plan::PlanView) -> Vec<&'static str> {
+    let block = ddc_app::ai::validate::IssueLevel::Block;
+    plan.issues.iter().chain(&plan.main_issues).filter(|i| i.level == block).map(|i| i.text_key).collect()
+}
+
 #[test]
-fn a_move_the_duct_cannot_follow_is_refused_in_words() {
+fn a_move_the_duct_cannot_follow_is_proposed_naming_the_run_and_waits_for_the_person() {
     let (mut ed, comp, stub) = fed_diffuser();
     let before = live_hash(&ed.model);
-    let args = json!({"title": "Move", "target": {"refs": [format!("comp:{comp}")]}, "by": [0.0, -2.0]});
-    let (_s, provider) = run(&mut ed, vec![tool("move_elements", args)]);
-    let results = tool_results(&provider);
-    assert!(results[0].1, "{}", results[0].0);
-    assert!(!results[0].0.contains("mep.err."), "{}", results[0].0);
-    let says = ddc_app::tr("mep.err.follow_blocked", &[]);
-    assert!(results[0].0.contains(says.split(':').next().unwrap()), "{}", results[0].0);
-    assert_eq!(live_hash(&ed.model), before);
+    let (mut s, level, device) = move_off_the_duct(&mut ed, comp, stub);
+    let plan = plan_of(&s);
+    names_the_open_run(&plan, stub, &level, &device);
+    // one run of two
+    assert_eq!(blocks(&plan), ["ai.issue.torn_many"]);
+    assert!(!s.can_apply(), "not confirmed yet");
+    s.allow_large(true);
+    assert!(s.wait_idle(&mut ed, WAIT));
+    names_the_open_run(&plan_of(&s), stub, &level, &device);
+    apply_and_check(&mut s, &mut ed);
+    assert!(!joined(&ed.model, comp, stub));
+    ed.model.undo().unwrap();
+    assert_eq!(live_hash(&ed.model), before, "one undo step takes all of it back");
     assert!(joined(&ed.model, comp, stub));
+}
+
+#[test]
+fn one_open_run_of_many_is_named_on_the_card_and_needs_no_confirm() {
+    use ddc_model::{MepDomain, MepSection, MepShape, RunSpec};
+    let (mut ed, comp, stub) = fed_diffuser();
+    let sa = ed.model.mep_run(stub).unwrap().system;
+    let sec = MepSection::new(MepDomain::Duct, MepShape::Round { d: 0.2 });
+    for i in 0..8 {
+        let y = 20.0 + f64::from(i);
+        ed.model.add_mep_run(&RunSpec::new(sa, ed.level, sec, vec![(0.0, y, 2.9), (4.0, y, 2.9)])).unwrap();
+    }
+    let before = live_hash(&ed.model);
+    let (mut s, level, device) = move_off_the_duct(&mut ed, comp, stub);
+    let plan = plan_of(&s);
+    names_the_open_run(&plan, stub, &level, &device);
+    assert!(blocks(&plan).is_empty(), "{:?}", blocks(&plan));
+    apply_and_check(&mut s, &mut ed);
+    assert!(!joined(&ed.model, comp, stub), "applied as proposed");
+    ed.model.undo().unwrap();
+    assert_eq!(live_hash(&ed.model), before, "one undo step takes all of it back");
 }
 
 /// The fixture with one section, "Cut A", as the browser lists it.

@@ -2093,7 +2093,7 @@ fn parse_num(s: &str, unit: &str) -> Option<f64> {
 fn parse_num_mark(s: &str, unit: &str, mark: crate::units::DecimalMark) -> Option<f64> {
     let t = s.trim();
     let t = if unit.is_empty() { t } else { t.trim_end_matches(unit) };
-    crate::units::parse_locale_number(t.trim(), mark).ok()
+    crate::units::parse_field_number(t.trim(), mark).ok()
 }
 
 /// Number text field with the unit in the unit place; Enter commits.

@@ -332,6 +332,27 @@ fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Err
     Ok(out)
 }
 
+/// Imported bodies and components that are not the building itself.
+fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Error> {
+    let mut out = HashMap::new();
+    let mut st = m.sql().prepare("SELECT id, category FROM mesh")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+        let (id, class) = r?;
+        out.insert(("mesh", id), Role::of_class(&class));
+    }
+    let mut family: HashMap<i64, Role> = HashMap::new();
+    let mut st = m.sql().prepare("SELECT c.id, t.family FROM comp c JOIN comp_type t ON t.id=c.ctype")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (id, f) = r?;
+        let role = family
+            .entry(f)
+            .or_insert_with(|| m.family(f).map_or(Role::Building, |f| Role::of_family(&f)));
+        out.insert(("comp", id), *role);
+    }
+    out.retain(|_, r| *r != Role::Building);
+    Ok(out)
+}
+
 /// Link data from a model without the cache (bodies, wall axes, render source).
 pub fn build(model: Model) -> Result<LinkData, ddc_model::Error> {
     let (_, elems, walls, levels) = derive_all(model, &mut |_, _, _| true)?;

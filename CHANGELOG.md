@@ -218,7 +218,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Structure and energy
 - The assistant says in its answers about structural runs and heating loads whether an engineer has checked the result.
-- Run modal analysis: natural periods, shares of the mass in motion and moving mode shapes of the frame in 3D. The masses come from the members and the permanent load cases. **A qualified engineer has to check the result.**
+- Run modal analysis: natural periods, shares of the mass in motion and moving mode shapes of the frame in 3D. The masses come from the members and the permanent load cases; the own weight of slabs was missing (corrected in 2.1.1). **A qualified engineer has to check the result.**
 - An engineer can mark structural runs and heating loads as checked, with a name. The mark falls when the result changes, and it stands in reports and IFC.
 - The energy model can be saved as gbXML and EnergyPlus IDF. Values the model does not have, such as the U-value of a window, are not guessed: the program lists what to enter, and the IDF file is not written until it is there.
 

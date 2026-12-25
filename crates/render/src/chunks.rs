@@ -1363,6 +1363,8 @@ pub struct Chunks {
     wanted: Vec<Want>,
     ready: VecDeque<Ready>,
     jobs: usize,
+    /// Start, build time and drawing time of the last pump that left work pending.
+    busy: Option<(web_time::Instant, web_time::Duration, web_time::Duration)>,
     workers: Option<Workers>,
     residency: Residency,
     reserved: u64,
@@ -1427,6 +1429,7 @@ impl Default for Chunks {
             wanted: vec![],
             ready: VecDeque::new(),
             jobs: 0,
+            busy: None,
             workers: None,
             residency: Residency::new(cfg.gpu_budget),
             reserved: 0,
@@ -2701,6 +2704,7 @@ impl Chunks {
         self.upload_impostors(device, queue);
         let pending = self.jobs + self.ready.len() + deferred;
         self.frame.pending = pending;
+        self.busy = (pending > 0).then(|| (since, since.elapsed(), drawn.unwrap_or_default()));
         self.frame.denied = self.denied.len();
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;
