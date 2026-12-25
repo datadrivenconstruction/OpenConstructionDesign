@@ -745,6 +745,8 @@ struct Feat {
 thread_local! {
     /// The full programs whatever the view needs, to compare pictures.
     pub(crate) static FULL_PROGRAMS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// `new_on` starts as in the browser, so that the lean programs are tested here too.
+    pub(crate) static LEAN_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(feature = "gpu")]
@@ -862,7 +864,36 @@ fn build_pipeline(device: &wgpu::Device, p: P) -> wgpu::RenderPipeline {
 }
 
 #[cfg(feature = "gpu")]
-/// All of `ps` at once, one thread each: the DX12 shader compiler takes ~0.2 s per pipeline on
+/// All of `ps` at once, one thread each and no error scope: the scope stack belongs to the
+/// device, so a thread beside the frames must not push one.
+fn build_threads(device: &wgpu::Device, ps: &[P]) -> Vec<wgpu::RenderPipeline> {
+    std::thread::scope(|s| {
+        let hs: Vec<_> = ps.iter().map(|&p| s.spawn(move || build_pipeline(device, p))).collect();
+        hs.into_iter()
+            .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    })
+}
+
+#[cfg(feature = "gpu")]
+/// [`scoped`] for what may run on a job's thread. Scopes are the device's, so a job pushes none: its
+/// rejection goes to the handler or to a scope the window has open; [`sound`] still finds it.
+pub(crate) fn guarded<T>(device: &wgpu::Device, job: bool, f: impl FnOnce() -> T) -> (T, bool) {
+    if job && cfg!(not(target_arch = "wasm32")) {
+        (f(), true)
+    } else {
+        scoped(device, wgpu::ErrorFilter::Validation, f)
+    }
+}
+
+#[cfg(feature = "gpu")]
+/// Whether the device took all of `ps`: a job built them without a scope, so ask on this thread.
+pub(crate) fn sound(device: &wgpu::Device, ps: &[&wgpu::RenderPipeline]) -> bool {
+    scoped(device, wgpu::ErrorFilter::Validation, || ps.iter().for_each(|p| drop(p.get_bind_group_layout(0)))).1
+}
+
+#[cfg(feature = "gpu")]
+/// [`build_threads`] inside one error scope: the DX12 shader compiler takes ~0.2 s per pipeline on
 /// one core. Error scopes belong to the device, not the thread, so one scope covers the batch;
 /// `None` if anything in it was rejected (the caller then builds one by one to see what).
 fn build_parallel(device: &wgpu::Device, ps: &[P]) -> Option<Vec<wgpu::RenderPipeline>> {
@@ -871,15 +902,7 @@ fn build_parallel(device: &wgpu::Device, ps: &[P]) -> Option<Vec<wgpu::RenderPip
         return None;
     }
     device.push_error_scope(wgpu::ErrorFilter::Validation);
-    let out: Vec<wgpu::RenderPipeline> = std::thread::scope(|s| {
-        let hs: Vec<_> = ps
-            .iter()
-            .map(|&p| s.spawn(move || build_pipeline(device, p)))
-            .collect();
-        hs.into_iter()
-            .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-            .collect()
-    });
+    let out = build_threads(device, ps);
     pollster::block_on(device.pop_error_scope())
         .is_none()
         .then_some(out)
@@ -948,7 +971,14 @@ fn real_pipelines(
         bias: Default::default(),
         ..faces
     });
-    (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
+    let Some(glass) = glass else { return (build_pipeline(device, faces), None) };
+    // DX12's compiler takes tens of seconds for each: side by side where the device allows it
+    if cfg!(target_arch = "wasm32") || is_gl(device) {
+        return (build_pipeline(device, faces), Some(build_pipeline(device, glass)));
+    }
+    let [faces, glass]: [wgpu::RenderPipeline; 2] =
+        build_threads(device, &[faces, glass]).try_into().unwrap_or_else(|_| unreachable!("two descriptors"));
+    (faces, Some(glass))
 }
 
 #[cfg(feature = "gpu")]
@@ -1061,10 +1091,14 @@ impl MainSet {
         samples: u32,
         format: wgpu::TextureFormat,
         feat: Feat,
+        job: bool,
     ) -> Self {
         let ps = Self::descs(layout, module, samples, format, feat);
-        let built = build_parallel(device, &ps)
-            .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
+        let built = if job && cfg!(not(target_arch = "wasm32")) {
+            build_threads(device, &ps)
+        } else {
+            build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect())
+        };
         let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
             built.try_into().unwrap_or_else(|_| unreachable!("six descriptors"));
         Self {
@@ -1156,10 +1190,14 @@ impl MainSet {
 pub struct Renderer {
     sets: Vec<MainSet>,
     failed_samples: Vec<(u32, wgpu::TextureFormat)>,
-    /// The last `ensure_set` found its programs still being linked (browser only).
+    /// The last `ensure_set` found its programs still being built.
     linking: bool,
+    /// Pipelines built beside the frames, see [`Renderer::compile_in_background`].
+    pub(crate) jobs: crate::prelink::Jobs,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
+    /// Of the depth programs, for every `Feat`: one layout, so a rebuilt set cannot drift from the first.
+    depth_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
     real_layout: wgpu::PipelineLayout,
     tex: crate::texture_gpu::TextureBank,
@@ -1347,12 +1385,15 @@ impl Renderer {
         Self::with_start(device, t, scene, Feat::FULL)
     }
 
-    /// `new` for a known adapter: a software rasteriser and the browser start on lean programs.
+    /// `new` for a known adapter. Only the browser starts on lean programs, which it links beside
+    /// its frames; elsewhere a later set would hold the drawing thread for seconds.
     pub fn new_on(device: &wgpu::Device, t: Targets, scene: &Scene, info: &wgpu::AdapterInfo) -> Self {
-        let cpu = crate::perf::GpuClass::of(info.device_type) == crate::perf::GpuClass::Cpu;
         // the standard view: nothing cut; a single shadow map on GL and in the browser
         let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
-        let start = if cpu || cfg!(target_arch = "wasm32") { Feat { cut: false, sun } } else { Feat::FULL };
+        let lean = cfg!(target_arch = "wasm32");
+        #[cfg(test)]
+        let lean = lean || LEAN_START.get();
+        let start = if lean { Feat { cut: false, sun } } else { Feat::FULL };
         let mut r = Self::with_start(device, t, scene, start);
         r.set_adapter(info);
         r
@@ -1612,8 +1653,10 @@ impl Renderer {
             sets: warm_sets,
             failed_samples: vec![],
             linking: false,
+            jobs: Default::default(),
             shader,
             main_layout,
+            depth_layout: depth_only,
             real_layout,
             tex,
             tex_seen: 0,
@@ -2117,6 +2160,15 @@ impl Renderer {
         Mat4::orthographic_rh(xlo.x, xhi.x, xlo.y, xhi.y, -lo.z + pad, -hi.z - pad) * view
     }
 
+    /// For a window on DX12, whose shader compiler holds a frame for tens of seconds: the pipelines
+    /// asked for later are compiled on threads of their own while frames go on in the plain style.
+    /// Scripts and exports leave it off, their first frame has to be the finished one.
+    pub fn compile_in_background(&mut self, device: &wgpu::Device) {
+        if is_dx12(device) {
+            self.jobs.start_using();
+        }
+    }
+
     /// The pipelines for a sample count and frame format, built once; `None` if the device
     /// rejected them.
     fn ensure_set(&mut self, device: &wgpu::Device, samples: u32, format: wgpu::TextureFormat) -> Option<usize> {
@@ -2127,15 +2179,16 @@ impl Renderer {
             return None;
         }
         let feat = self.feat;
-        let built = crate::prelink::staged(&format!("set {samples} {format:?} {feat:?}"), || {
-            scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader, samples, format, feat)
-            })
+        let (dev, layout, module) = (device.clone(), self.main_layout.clone(), self.shader.clone());
+        let job = self.jobs.on();
+        let built = self.jobs.staged(&format!("set {samples} {format:?} {feat:?}"), move || {
+            guarded(&dev, job, || MainSet::build(&dev, &layout, &module, samples, format, feat, job))
         });
         let Some((set, ok)) = built else {
             self.linking = true;
             return None;
         };
+        let ok = ok && (!job || sound(device, &[&set.mesh, &set.glass, &set.lines, &set.ground, &set.xray, &set.xray_lines]));
         if !ok {
             self.failed_samples.push((samples, format));
             return None;
@@ -2146,8 +2199,8 @@ impl Renderer {
 
     /// Puts the programs for `need` in use. `false`: none that can draw this view are linked yet.
     fn ensure_feat(&mut self, device: &wgpu::Device, need: Feat) -> bool {
-        // started on the full set (a card outside the browser): linking another one in the frame
-        // of the first cut holds the window for seconds
+        // started on the full set (every adapter outside the browser): linking another one in the
+        // frame of the first cut holds the window for seconds
         if !self.lean {
             return true;
         }
@@ -2164,9 +2217,12 @@ impl Renderer {
             if self.refused.contains(&need) || (covers && (sun_only || self.chunks.moving())) {
                 return covers;
             }
-            let built = crate::prelink::staged(&format!("programs {need:?}"), || {
-                scoped(device, wgpu::ErrorFilter::Validation, || self.build_geo(device, need))
-            });
+            let build = || scoped(device, wgpu::ErrorFilter::Validation, || self.build_geo(device, need));
+            // the browser links beside its frames; elsewhere this set is built where it is asked for
+            #[cfg(target_arch = "wasm32")]
+            let built = crate::prelink::staged(&format!("programs {need:?}"), build);
+            #[cfg(not(target_arch = "wasm32"))]
+            let built = Some(build());
             let Some((geo, ok)) = built else {
                 self.unrest();
                 return covers;
@@ -2174,8 +2230,12 @@ impl Renderer {
             if !ok {
                 self.refused.insert(need);
                 if !covers {
-                    // the next frame asks for the full set; refused too: nothing can draw this view
-                    self.health.usable &= need != Feat::FULL;
+                    if need != Feat::FULL {
+                        // the full set in this frame: a single picture has no next one
+                        return self.ensure_feat(device, Feat::FULL);
+                    }
+                    // nothing can draw this view
+                    self.health.usable = false;
                     self.unrest();
                 }
                 return covers;
@@ -2197,12 +2257,7 @@ impl Renderer {
     fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
         #[cfg(test)]
         self.geo_builds.set(self.geo_builds.get() + 1);
-        let depth_only = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[&self.frame_bgl],
-            push_constant_ranges: &[],
-        });
-        let ps = depth_programs(&depth_only, &self.shader, feat);
+        let ps = depth_programs(&self.depth_layout, &self.shader, feat);
         let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
             built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
@@ -2210,7 +2265,7 @@ impl Renderer {
             .sets
             .iter()
             .map(|old| {
-                let mut set = MainSet::build(device, &self.main_layout, &self.shader, old.samples, old.format, feat);
+                let mut set = MainSet::build(device, &self.main_layout, &self.shader, old.samples, old.format, feat, false);
                 // a set still on other looks is left without: `ensure_real` builds it when it is drawn
                 if let (Some(_), Some((_, module))) = (&old.real, self.real_module.as_ref().filter(|m| m.0 == old.looks)) {
                     let (faces, glass) = real_pipelines(device, &self.real_layout, module, old.samples, old.format, feat);
@@ -2226,12 +2281,15 @@ impl Renderer {
     fn ensure_ghost(&mut self, device: &wgpu::Device, set: usize) -> bool {
         if self.sets[set].ghost.is_none() && !self.sets[set].ghost_failed {
             let (samples, format) = (self.sets[set].samples, self.sets[set].format);
-            let built = crate::prelink::staged(&format!("ghost {samples} {format:?} {:?}", self.feat), || {
-                scoped(device, wgpu::ErrorFilter::Validation, || {
+            let feat = self.feat;
+            let (dev, layout, module) = (device.clone(), self.main_layout.clone(), self.shader.clone());
+            let job = self.jobs.on();
+            let built = self.jobs.staged(&format!("ghost {samples} {format:?} {feat:?}"), move || {
+                guarded(&dev, job, || {
                     let faces = P {
-                        feat: self.feat,
-                        layout: &self.main_layout,
-                        module: &self.shader,
+                        feat,
+                        layout: &layout,
+                        module: &module,
                         entry: ("vs_ghost", Some("fs_ghost")),
                         mesh: true,
                         topology: wgpu::PrimitiveTopology::TriangleList,
@@ -2240,14 +2298,15 @@ impl Renderer {
                         bias: Default::default(),
                         samples,
                     };
-                    build_pipeline(device, faces)
+                    build_pipeline(&dev, faces)
                 })
             });
             let Some((p, ok)) = built else {
                 self.unrest();
                 return false;
             };
-            if ok {
+            self.unrest();
+            if ok && (!job || sound(device, &[&p])) {
                 self.sets[set].ghost = Some(p);
             } else {
                 self.sets[set].ghost_failed = true;
@@ -2289,10 +2348,11 @@ impl Renderer {
         let Some((_, module)) = &self.real_module else {
             return false;
         };
-        let feat = self.feat;
-        let built = crate::prelink::staged(&format!("real {samples} {format:?} {feat:?}"), || {
-            scoped(device, wgpu::ErrorFilter::Validation, || {
-                real_pipelines(device, &self.real_layout, module, samples, format, feat)
+        let (dev, layout, module) = (device.clone(), self.real_layout.clone(), module.clone());
+        let (job, feat) = (self.jobs.on(), self.feat);
+        let built = self.jobs.staged(&format!("real {samples} {format:?} {looks:?} {feat:?}"), move || {
+            guarded(&dev, job, || {
+                real_pipelines(&dev, &layout, &module, samples, format, feat)
             })
         });
         // shaded until the programs are linked
@@ -2300,7 +2360,8 @@ impl Renderer {
             self.unrest();
             return false;
         };
-        if !ok {
+        self.unrest();
+        if !ok || (job && !sound(device, &[&p].into_iter().chain(glass.as_ref()).collect::<Vec<_>>())) {
             self.limits.realistic = false;
             self.health.realistic_failed = true;
             return false;
@@ -2492,8 +2553,9 @@ impl Renderer {
         // an exposure or picture settings of the view's own take the sky along: only the
         // accumulation path paints it
         let own_exposure = u.grade[2][3] > 0.5 && ((u.grade_exposure() - 1.0).abs() > 1e-4 || u.grade[1][3] > 0.5);
-        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
-        let fmt = if hdr { HDR } else { FRAME };
+        let mut hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
+        let mut fmt = if hdr { HDR } else { FRAME };
+        let mut asked = asked;
         let mut fx;
         // each failed allocation narrows the limits, so this ends; after a failure with an older
         // frame in place, that frame goes on and its size and sample count rule
@@ -2508,6 +2570,12 @@ impl Renderer {
             if self.ensure_set(device, fx.samples, fmt).is_none() {
                 if self.linking {
                     self.unrest();
+                    // a desktop window goes on with the plain sets, which came with the renderer
+                    if self.jobs.on() && cfg!(not(target_arch = "wasm32")) && (asked.realistic || hdr) {
+                        (asked.realistic, asked.bloom, asked.accum) = (false, false, 1);
+                        (hdr, fmt) = (false, FRAME);
+                        continue;
+                    }
                     return;
                 }
                 if hdr {
@@ -2743,15 +2811,19 @@ impl Renderer {
             self.sel.generation(),
         );
         self.points.sync(device, queue, self.points_next.as_ref());
-        self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
-        self.cut.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
+        let points = self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH, &mut self.jobs);
+        let cut = self.cut.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH, &mut self.jobs);
+        // one that was built beside the frames is not in the resting picture yet
+        if (points || cut) && self.jobs.on() {
+            self.unrest();
+        }
         // order-independent glass, except where the realistic HDR glass (its glint above white) applies:
         // decided before anything is allocated for it
         let hdr_glass = real && u.style[0] <= 3.5 && self.sets[set].real_glass.is_some();
         let oit = fx.oit
             && self.chunks.has_glass()
             && !hdr_glass
-            && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size);
+            && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size, &mut self.jobs);
         if hdr_glass || !fx.oit {
             self.oit_view = Default::default();
         }
@@ -3289,30 +3361,60 @@ mod placement_tests {
     }
 }
 
-#[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(test, feature = "gpu"))]
 mod feat_tests {
-    use super::{Feat, Renderer, Scene};
+    use super::{Feat, Renderer, Scene, Targets};
 
-    /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
+    /// Every set of model programs links; a rejected one is reported in the device's own words.
     #[test]
-    fn a_card_links_no_model_programs_after_the_start() {
+    fn the_model_programs_of_every_feature_set_link() {
+        let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
+        let rig = match pollster::block_on(rig) {
+            Ok(r) => r,
+            Err(e) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let device = &rig.device;
+        let t = Targets { color: wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1 };
+        let r = Renderer::new(device, t, &Scene::new(Vec::new()));
+        let mut bad = Vec::new();
+        for cut in [true, false] {
+            for sun in [2, 1, 0] {
+                let feat = Feat { cut, sun };
+                device.push_error_scope(wgpu::ErrorFilter::Validation);
+                drop(r.build_geo(device, feat));
+                if let Some(e) = pollster::block_on(device.pop_error_scope()) {
+                    bad.push(format!("{feat:?}: {e}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    /// The frame of the first cut, or of switching shadows on, links nothing on any adapter: a
+    /// set built there is a build the drawing thread waits for.
+    #[test]
+    fn no_adapter_links_model_programs_after_the_start() {
         let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
         let rig = match pollster::block_on(rig) {
             Ok(r) => r,
             Err(e) => return crate::reveal_export::gpu_skipped(&e),
         };
         let builds = |kind| {
+            // only what `new_on` reads: the device itself stays the rig's
             let info = wgpu::AdapterInfo { device_type: kind, ..rig.info.clone() };
-            let mut r = Renderer::new_on(&rig.device, rig.targets(), &Scene::new(Vec::new()), &info);
+            let mut r = Renderer::new_on(&rig.device, rig.targets(), &super::Scene::new(Vec::new()), &info);
             // shadows on without and with a cut, then the first cut without shadows
             for (cut, sun) in [(false, 1), (false, 2), (true, 2), (true, 1), (true, 0), (false, 0)] {
                 assert!(r.ensure_feat(&rig.device, Feat { cut, sun }));
             }
             r.geo_builds.get()
         };
-        assert_eq!(builds(wgpu::DeviceType::DiscreteGpu), 0);
-        assert_eq!(builds(wgpu::DeviceType::IntegratedGpu), 0);
-        // the counter does see the lean path of a software rasteriser
+        for kind in [wgpu::DeviceType::DiscreteGpu, wgpu::DeviceType::IntegratedGpu, wgpu::DeviceType::Cpu] {
+            assert_eq!(builds(kind), 0, "{kind:?}");
+        }
+        // the counter does see the lean start of the browser
+        super::LEAN_START.set(true);
         assert!(builds(wgpu::DeviceType::Cpu) > 0);
+        super::LEAN_START.set(false);
     }
 }

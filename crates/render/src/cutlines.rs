@@ -68,9 +68,10 @@ mod pass {
             samples: u32,
             color: wgpu::TextureFormat,
             depth: wgpu::TextureFormat,
-        ) {
+            jobs: &mut crate::prelink::Jobs,
+        ) -> bool {
             if self.count == 0 || self.pipes.iter().any(|(k, _)| *k == (samples, color)) {
-                return;
+                return false;
             }
             let module = self.module.get_or_insert_with(|| {
                 device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -85,50 +86,55 @@ mod pass {
                     ),
                 })
             });
-            const ATTR: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
-                0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32x3, 4 => Uint32, 5 => Uint32
-            ];
-            let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("ddc-cut-lines"),
-                layout: Some(layout),
-                vertex: wgpu::VertexState {
-                    module,
-                    entry_point: Some("vs_cut"),
-                    compilation_options: Default::default(),
-                    buffers: &[wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<CutLine>() as u64,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &ATTR,
-                    }],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module,
-                    entry_point: Some("fs_cut"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: color,
-                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                // reversed depth, as the model; the lines hide nothing
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: depth,
-                    depth_write_enabled: false,
-                    depth_compare: wgpu::CompareFunction::GreaterEqual,
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: wgpu::MultisampleState {
-                    count: samples,
-                    mask: !0,
-                    alpha_to_coverage_enabled: false,
-                },
-                multiview: None,
-                cache: None,
+            let (dev, over, module) = (device.clone(), layout.clone(), module.clone());
+            let built = jobs.staged(&format!("cut {samples} {color:?}"), move || {
+                const ATTR: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+                    0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32x3, 4 => Uint32, 5 => Uint32
+                ];
+                dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("ddc-cut-lines"),
+                    layout: Some(&over),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("vs_cut"),
+                        compilation_options: Default::default(),
+                        buffers: &[wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<CutLine>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &ATTR,
+                        }],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some("fs_cut"),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: color,
+                            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    // reversed depth, as the model; the lines hide nothing
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth,
+                        depth_write_enabled: false,
+                        depth_compare: wgpu::CompareFunction::GreaterEqual,
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: samples,
+                        mask: !0,
+                        alpha_to_coverage_enabled: false,
+                    },
+                    multiview: None,
+                    cache: None,
+                })
             });
+            let Some(pipe) = built else { return false };
             self.pipes.push(((samples, color), pipe));
+            true
         }
 
         /// Draws into the main pass (bind groups already set).

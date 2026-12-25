@@ -99,9 +99,10 @@ impl PointPass {
         samples: u32,
         color: wgpu::TextureFormat,
         depth: wgpu::TextureFormat,
-    ) {
+        jobs: &mut crate::prelink::Jobs,
+    ) -> bool {
         if self.count == 0 || self.pipes.iter().any(|(k, _)| *k == (samples, color)) {
-            return;
+            return false;
         }
         let module = self.module.get_or_insert_with(|| {
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -116,49 +117,54 @@ impl PointPass {
                 ),
             })
         });
-        const ATTR: [wgpu::VertexAttribute; 2] =
-            wgpu::vertex_attr_array![0 => Float32x4, 1 => Unorm8x4];
-        let p = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("ddc-points"),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module,
-                entry_point: Some("vs_points"),
-                compilation_options: Default::default(),
-                buffers: &[wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<PointVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &ATTR,
-                }],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module,
-                entry_point: Some("fs_points"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: color,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            // reversed depth, as the model
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth,
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::Greater,
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: samples,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            multiview: None,
-            cache: None,
+        let (dev, over, module) = (device.clone(), layout.clone(), module.clone());
+        let built = jobs.staged(&format!("points {samples} {color:?}"), move || {
+            const ATTR: [wgpu::VertexAttribute; 2] =
+                wgpu::vertex_attr_array![0 => Float32x4, 1 => Unorm8x4];
+            dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("ddc-points"),
+                layout: Some(&over),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_points"),
+                    compilation_options: Default::default(),
+                    buffers: &[wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<PointVertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &ATTR,
+                    }],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_points"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: color,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                // reversed depth, as the model
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: depth,
+                    depth_write_enabled: true,
+                    depth_compare: wgpu::CompareFunction::Greater,
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: samples,
+                    mask: !0,
+                    alpha_to_coverage_enabled: false,
+                },
+                multiview: None,
+                cache: None,
+            })
         });
+        let Some(p) = built else { return false };
         self.pipes.push(((samples, color), p));
+        true
     }
 
     /// Draws into the main pass (bind groups already set).

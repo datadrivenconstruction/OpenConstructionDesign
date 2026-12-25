@@ -7,7 +7,7 @@
 //! One target per pass because WebGL2 has no per-target blend states. Where the device refuses
 //! the targets or pipelines (GL without float targets) `ensure` says no and the ordered glass of
 //! the main pass stays.
-use super::{build_pipeline, scoped, target, Feat, P, DEPTH};
+use super::{build_pipeline, guarded, scoped, sound, target, Feat, P, DEPTH};
 
 const ACCUM: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const REVEAL: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
@@ -84,6 +84,7 @@ impl Oit {
         samples: u32,
         format: wgpu::TextureFormat,
         size: (u32, u32),
+        jobs: &mut crate::prelink::Jobs,
     ) -> bool {
         if self.failed {
             return false;
@@ -133,16 +134,19 @@ impl Oit {
         };
         if !self.pipes.iter().any(|p| (p.samples, p.format) == (samples, format)) {
             let key = format!("oit {samples} {format:?}");
-            let made = crate::prelink::staged(&key, || {
-                scoped(device, wgpu::ErrorFilter::Validation, || {
+            let (dev, main, mesh) = (device.clone(), main_layout.clone(), built.mesh.clone());
+            let (over, merge) = (built.layout.clone(), built.resolve.clone());
+            let job = jobs.on();
+            let made = jobs.staged(&key, move || {
+                guarded(&dev, job, || {
                     // a device without these render targets (WebGL2 without float colour) refuses here
                     for f in [ACCUM, REVEAL] {
-                        drop(target(device, "ddc-oit-probe", (4, 4), f, samples, wgpu::TextureUsages::RENDER_ATTACHMENT));
+                        drop(target(&dev, "ddc-oit-probe", (4, 4), f, samples, wgpu::TextureUsages::RENDER_ATTACHMENT));
                     }
                     let pane = |entry, color, blend| P {
                         feat: Feat::FULL,
-                        layout: main_layout,
-                        module: &built.mesh,
+                        layout: &main,
+                        module: &mesh,
                         entry: ("vs", Some(entry)),
                         mesh: true,
                         topology: wgpu::PrimitiveTopology::TriangleList,
@@ -156,8 +160,8 @@ impl Oit {
                     let reveal = pane("fs_oit_reveal", REVEAL, blend(wgpu::BlendFactor::Zero, wgpu::BlendFactor::OneMinusSrc));
                     let resolve = P {
                         feat: Feat::FULL,
-                        layout: &built.layout,
-                        module: &built.resolve,
+                        layout: &over,
+                        module: &merge,
                         entry: ("vs_oit", Some("fs_oit_resolve")),
                         mesh: false,
                         topology: wgpu::PrimitiveTopology::TriangleList,
@@ -166,13 +170,13 @@ impl Oit {
                         bias: Default::default(),
                         samples: 1,
                     };
-                    (build_pipeline(device, accum), build_pipeline(device, reveal), build_pipeline(device, resolve))
+                    (build_pipeline(&dev, accum), build_pipeline(&dev, reveal), build_pipeline(&dev, resolve))
                 })
             });
             let Some(((accum, reveal, resolve), ok)) = made else {
                 return false;
             };
-            if !ok {
+            if !ok || (job && !sound(device, &[&accum, &reveal, &resolve])) {
                 self.failed = true;
                 return false;
             }

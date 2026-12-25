@@ -2258,6 +2258,55 @@ mod tests {
         assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
     }
 
+    /// A window's renderer compiles beside its frames: the first realistic frame is the plain one,
+    /// and the picture it settles on is that of a renderer which built everything where asked.
+    #[test]
+    fn pipelines_built_beside_the_frames_end_in_the_same_picture() {
+        let (mut s, cam) = box_on_plate();
+        let cats = (0..s.meshes.len()).map(|k| if k == 0 { 0 } else { 4 }).collect();
+        s = s.with_cats(cats);
+        let picture = |beside: bool, accum: u32, ghost: bool| -> Option<Vec<u8>> {
+            let mut v = match Views::new(&s, 1, (128, 64)) {
+                Ok(v) => v,
+                Err(e) => {
+                    gpu_skipped(&e);
+                    return None;
+                }
+            };
+            if !v.r.hdr_available() {
+                gpu_skipped("the adapter refuses HDR targets");
+                return None;
+            }
+            if beside {
+                v.r.jobs.start_using();
+            }
+            // one sample without bloom keeps to the plain frame format, without textures
+            v.fx = Some(crate::graphics::FrameFx { textures: false, ..realistic_fx(accum, accum > 1) });
+            v.cats = ghost.then(|| {
+                let mut c = [1.0; 16];
+                c[4] = -0.3;
+                c
+            });
+            v.r.accum_cap = None;
+            let mut pic = v.frame(std::slice::from_ref(&cam)).remove(0);
+            assert_eq!(v.r.jobs.pending() > 0, beside, "the new programs are not waited for");
+            let started = std::time::Instant::now();
+            let mut rest = 0;
+            while rest < crate::perf::LADDER + 8 {
+                pic = v.frame(std::slice::from_ref(&cam)).remove(0);
+                rest = if v.r.jobs.pending() == 0 { rest + 1 } else { 0 };
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                assert!(started.elapsed().as_secs() < 300, "a job never ends");
+            }
+            assert_eq!(v.r.accumulated(), accum);
+            Some(pic)
+        };
+        for (accum, ghost) in [(8, false), (8, true), (1, false), (1, true)] {
+            let (Some(at_once), Some(beside)) = (picture(false, accum, ghost), picture(true, accum, ghost)) else { return };
+            assert!(diff(&at_once, &beside) <= 2, "the same picture in the end: {accum} samples, ghost {ghost}");
+        }
+    }
+
     /// The crowns' sway must not restart a still frame at every new one.
     #[test]
     fn swaying_crowns_do_not_keep_a_still_frame_at_one_sample() {
@@ -3320,7 +3369,10 @@ mod tests {
         for quality in [Quality::Off, Quality::Medium] {
             for (name, clip, cats) in views {
                 let look = Look { clip, cats, quality, ..Look::default() };
-                let Some(lean) = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look)) else { return };
+                crate::renderer::LEAN_START.set(true);
+                let lean = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look));
+                crate::renderer::LEAN_START.set(false);
+                let Some(lean) = lean else { return };
                 crate::renderer::FULL_PROGRAMS.set(true);
                 let full = render_rgba(&scene, &cam, (240, 160), &look);
                 crate::renderer::FULL_PROGRAMS.set(false);

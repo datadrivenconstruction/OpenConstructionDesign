@@ -562,6 +562,9 @@ fn main() -> Result<(), String> {
                 let mut steps = ddc_app::splash::Steps::<Window>::new();
                 steps.add("splash.step.window", move |w| {
                     let mut app = EditorApp::new(ed, Some(&rs), d2);
+                    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
+                        r.compile_in_background(&rs.device);
+                    }
                     // the interactive window runs heavy edits and view rebuilds on workers
                     app.ed.bg = true;
                     app.reveal_motion = reveal_motion;
