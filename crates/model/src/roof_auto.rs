@@ -763,7 +763,7 @@ fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f
         let beside = before.into_iter().chain(after).max_by(f64::total_cmp).filter(|_| free).map_or(flat, |z| z.min(flat));
         // an opening that would not fit under the lowered top keeps the stretch at its height
         let cut = beside < flat && holes().iter().any(|h| h.0 < ub - EPS && h.1 > ua + EPS && c.base + h.2 > beside + 1e-9);
-        let beside = if cut { flat } else { beside };
+        let beside = if cut && len < 0.0 { flat } else { beside };
         // under a slab of the next storey the wall still reaches the slab
         let mut cuts = vec![ua, ub];
         cuts.extend(caps.iter().flat_map(|q| [q.0, q.1]).filter(|u| *u > ua + EPS && *u < ub - EPS));
@@ -1446,7 +1446,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             });
             read.get_or_init(of).as_slice()
         };
-        let fits = |text: &str| {
+        let fits = |text: &str| c.height > 0.0 || {
             let top = crate::walls::parse_top_profile(text).unwrap_or_default();
             holes().iter().all(|h| h.2 <= ddc_geom::top::min_height(&top, h.0, h.1) + 1e-9)
         };
