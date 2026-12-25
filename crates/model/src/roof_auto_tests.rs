@@ -45,6 +45,26 @@ impl Fix {
     }
 }
 
+#[test]
+fn a_wall_standing_through_a_roof_is_said_once_whether_attached_or_not() {
+    let mut f = fix();
+    // eaves at 3 m over a 10 x 6 m outline, flat
+    let roof = f.roof(footprint(vec![None; 4]), 0.0);
+    let through = |f: &Fix| -> Vec<(i64, String)> {
+        let w = f.m.cut_warnings().unwrap();
+        w.into_iter().filter(|w| w.message.contains("roof")).map(|w| (w.id, w.message)).collect()
+    };
+    let low = f.wall((2.0, 2.0), (8.0, 2.0), 2.5);
+    let on_edge = f.wall((0.0, 0.0), (10.0, 0.0), 4.0);
+    let beside = f.wall((12.0, 1.0), (12.0, 5.0), 5.0);
+    assert_eq!(through(&f), [], "under the roof, on its edge and beside it: {low} {on_edge} {beside}");
+    let tall = f.wall((2.0, 4.0), (8.0, 4.0), 5.0);
+    let found = through(&f);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, tall);
+    assert!(found[0].1.starts_with(&format!("stands through roof {roof}, ")), "{found:?}");
+}
+
 fn rect(w: f64, d: f64) -> Vec<(f64, f64)> {
     vec![(0.0, 0.0), (w, 0.0), (w, d), (0.0, d)]
 }
