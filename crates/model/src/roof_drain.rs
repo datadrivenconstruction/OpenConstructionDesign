@@ -8,7 +8,8 @@ use std::collections::HashMap;
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::detail::drain::{stands, Body, Edge, Hole, Site};
 use ddc_geom::detail::rules::DetailRules;
-use ddc_geom::detail::{roof, Detail, Lod};
+use ddc_geom::detail::{roof, Detail, Lod, Mat};
+use ddc_geom::mesh::Mesh;
 use ddc_geom::roof::{LineKind, Roof};
 use ddc_geom::{v2, v3, V2, V3};
 use rusqlite::Connection;
@@ -266,7 +267,34 @@ fn face_of(w: &WallLine, o: V2) -> f64 {
     }
 }
 
+/// The rule values of the project the model was last made from, as the 3D view takes them.
+fn rules(db: &Connection) -> DetailRules {
+    let rows: Vec<(String, Option<String>)> = db
+        .prepare("SELECT key, CAST(value AS TEXT) FROM prop WHERE kind='gen_project' AND ref=0 AND key LIKE '%|spec'")
+        .and_then(|mut st| st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .unwrap_or_default();
+    let number = |k: &str| k.trim_end_matches("|spec").trim_start_matches('P').parse::<u64>().unwrap_or(0);
+    let last = rows.into_iter().max_by_key(|r| number(&r.0)).and_then(|r| serde_json::from_str::<serde_json::Value>(&r.1?).ok());
+    let of = last.map(|v| v["input"]["rules"].clone()).unwrap_or_default();
+    DetailRules::from_lookup(|id| of[id].as_f64().or_else(|| of[id]["value"].as_f64()))
+}
+
 impl Model {
+    /// Gutters, rain heads and downpipes of every roof, one body for each roof.
+    pub(crate) fn roof_drains(&self) -> Vec<(i64, Mesh)> {
+        let levels: Vec<i64> = self
+            .db
+            .prepare("SELECT DISTINCT level FROM roof ORDER BY level")
+            .and_then(|mut st| st.query_map([], |r| r.get(0))?.collect())
+            .unwrap_or_default();
+        if levels.is_empty() {
+            return vec![];
+        }
+        let r = rules(&self.db);
+        let all = levels.into_iter().flat_map(|lv| self.roof_edge_details(lv, &r, Lod::Medium));
+        all.filter_map(|(id, d)| Some((id, d.parts.into_iter().find(|p| p.0 == Mat::Metal)?.1))).collect()
+    }
+
     /// Edge details of the level's roofs, absolute: copings, gutters, rain heads and downpipes.
     pub fn roof_edge_details(&self, level: i64, r: &DetailRules, lod: Lod) -> Vec<(i64, Detail)> {
         let roofs: Vec<(i64, i64)> = self
@@ -297,7 +325,6 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ddc_geom::detail::Mat;
 
     fn ring(w: f64, d: f64, z: f64) -> Vec<(V3, V3, LineKind)> {
         let p = [v3(0.0, 0.0, z), v3(w, 0.0, z), v3(w, d, z), v3(0.0, d, z)];
@@ -550,5 +577,42 @@ mod tests {
         };
         assert!(low(true) > 3.0 && low(true) < 5.0, "on the annex: {}", low(true));
         assert!(low(false) < 0.3, "on the ground: {}", low(false));
+    }
+
+    /// An elevation shows the pipe where the 3D view has it, and still reads the height of the
+    /// eaves from the roof itself.
+    #[test]
+    fn an_elevation_shows_the_drainage_of_the_3d_view() {
+        use crate::views::{LineClass, ViewPrim};
+        use crate::{LayerSpec, RoofKind, RoofSpec, SectionSpec, ViewKind, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = |t: f64| [LayerSpec { material: "Brick".into(), thickness: t }];
+        let wall_type = m.add_wall_type("W", &layer(THICK)).unwrap();
+        let slab_type = m.add_slab_type("R", &layer(0.2)).unwrap();
+        for i in 0..4 {
+            m.add_wall(&WallSpec { a: BOX[i], b: BOX[(i + 1) % 4], level, base_offset: 0.0, height: 5.0, wall_type, offset0: None }).unwrap();
+        }
+        let kind = RoofKind::Footprint { ring: BOX.to_vec(), slopes: vec![Some(15.0), None, None, None], mansard: None };
+        m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.6, fascia: 0.0, kind }).unwrap();
+        let foot = feet(&m.roof_edge_details(level, &DetailRules::default(), Lod::Medium).remove(0).1).remove(0);
+        let x = foot.iter().map(|q| q.x).sum::<f64>() / foot.len() as f64;
+        let lines = |a: (f64, f64), b: (f64, f64)| -> Vec<(LineClass, f64, f64)> {
+            let spec = SectionSpec { kind: ViewKind::Elevation, name: "E".into(), a, b, depth: 30.0, far_clip: false, steps: vec![] };
+            let v = m.section_view(&spec, &[]).unwrap();
+            let of = |p: &ViewPrim| match p {
+                ViewPrim::Edge { table: "roof", class, a, b, .. } => vec![(*class, a.0, a.1), (*class, b.0, b.1)],
+                _ => vec![],
+            };
+            v.prims.iter().flat_map(of).collect()
+        };
+        // looking north at the eave: the view runs from west to east
+        let front = lines((-3.0, -5.0), (13.0, -5.0));
+        let pipe: Vec<_> = front.iter().filter(|p| p.2 < 1.0).collect();
+        assert!(!pipe.is_empty(), "the pipe is drawn");
+        assert!(pipe.iter().all(|p| p.0 == LineClass::Beyond && (p.1 - 3.0 - x).abs() < 0.2), "at {x}: {pipe:?}");
+        assert!(front.iter().filter(|p| p.0 == LineClass::Projection).all(|p| p.2 > 2.0), "the eaves are the lowest line of the roof");
+        // from behind the house hides it
+        assert!(lines((13.0, 13.0), (-3.0, 13.0)).iter().all(|p| p.2 > 1.0));
     }
 }

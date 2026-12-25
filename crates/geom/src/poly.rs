@@ -260,6 +260,17 @@ pub fn chain(segs: &[(V2, V2)], eps: f64) -> Vec<Vec<V2>> {
 
 /// Mesh edges between non-parallel triangles (and boundary edges): view lines.
 pub fn feature_edges(m: &Mesh, cos_tol: f64) -> Vec<(V3, V3)> {
+    edges_where(m, |a, b| a.dot(b) < cos_tol)
+}
+
+/// The lines of a round body seen along `dir`: its sharp edges and those where it turns away.
+pub fn outline_edges(m: &Mesh, dir: V3, cos_tol: f64) -> Vec<(V3, V3)> {
+    let away = |n: V3| n.dot(dir) > -1e-9;
+    edges_where(m, |a, b| a.dot(b) < cos_tol || away(a) != away(b))
+}
+
+/// Boundary edges and those whose two triangles have normals that `keep` takes.
+fn edges_where(m: &Mesh, keep: impl Fn(V3, V3) -> bool) -> Vec<(V3, V3)> {
     use std::collections::HashMap;
     let mut map: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
     let normal = |t: &[u32; 3]| {
@@ -292,11 +303,11 @@ pub fn feature_edges(m: &Mesh, cos_tol: f64) -> Vec<(V3, V3)> {
     }
     let mut out = vec![];
     for ((a, b), ts) in map {
-        let keep = ts.len() != 2 || {
+        let kept = ts.len() != 2 || {
             let (n0, n1) = (normal(&m.triangles[ts[0]]), normal(&m.triangles[ts[1]]));
-            n0.dot(n1) < cos_tol
+            keep(n0, n1)
         };
-        if keep {
+        if kept {
             out.push((m.positions[a as usize], m.positions[b as usize]));
         }
     }

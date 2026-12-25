@@ -327,6 +327,8 @@ pub(crate) struct Stock {
     stored: Vec<(i64, ddc_geom::mesh::Mesh)>,
     solids: Vec<(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)>,
     bodies: ViewBodies,
+    /// Gutters, rain heads and downpipes by roof, for elevations.
+    drains: Vec<(i64, ddc_geom::mesh::Mesh)>,
     site: std::collections::HashSet<(&'static str, i64)>,
 }
 
@@ -375,6 +377,7 @@ impl Stock {
                 parts: self.bodies.parts.iter().filter(|p| has(p.0, p.1)).cloned().collect(),
                 structural: self.bodies.structural.iter().filter(|b| has(b.0, b.1)).cloned().collect(),
             },
+            drains: self.drains.iter().filter(|d| has("roof", d.0)).cloned().collect(),
             site: self.site.iter().filter(|s| has(s.0, s.1)).copied().collect(),
         }
     }
@@ -392,6 +395,7 @@ impl Model {
                 stored: crate::mesh_edit::stored_meshes(&self.db)?,
                 solids: crate::solids::view_meshes(&self.db)?,
                 bodies: self.view_bodies()?,
+                drains: self.roof_drains(),
                 site: self.site_elements()?,
             })
         })
@@ -803,7 +807,7 @@ impl Model {
             }
             None => &all,
         };
-        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, site } = stock;
+        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, drains, site } = stock;
         let Comps { bodies: comps, rest } = self.view_comps(stock, lod);
         let (prisms, arcs, meta) = rest.as_ref().map_or((&sc.prisms, &sc.arcs, &sc.meta), |d| (&d.prisms, &d.arcs, &d.meta));
         let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
@@ -831,6 +835,9 @@ impl Model {
         solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
+        if !is_cut {
+            drains.iter().for_each(|d| add(&d.1));
+        }
         let left = cap.saturating_sub(tris.len());
         comps.faces(&seen_comps, left, &mut tris);
         let fr = Frame {
@@ -935,6 +942,9 @@ impl Model {
             });
         }
         self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, occ)?;
+        if !is_cut {
+            drain_prims(drains, &fr, occ, &mut prims, &mut grow);
+        }
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
         let mep = if only.is_some() {
@@ -1120,6 +1130,24 @@ fn hiding_solids(solids: &[(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)],
         ok
     };
     solids.iter().map(|(_, m, b)| take(m, b.triangles.len())).collect()
+}
+
+/// The drainage of the roofs in an elevation, by its outline. Its lines are `Beyond`: the contour of
+/// the building and the height of its eaves are read from the projected ones.
+fn drain_prims(drains: &[(i64, ddc_geom::mesh::Mesh)], f: &Frame, occ: &section::Occluders, prims: &mut Vec<ViewPrim>, grow: &mut dyn FnMut(V2)) {
+    let n = v2(-f.u.y, f.u.x);
+    let w = |p: ddc_geom::V3| n.dot(v2(p.x, p.y) - f.o);
+    let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - f.o).dot(f.u), p.z);
+    for (id, m) in drains {
+        for (p, q) in ddc_geom::poly::outline_edges(m, ddc_geom::v3(n.x, n.y, 0.0), 0.6) {
+            let Some((p, q)) = crate::mesh_edit::clip(p, q, &w, f64::NEG_INFINITY, f.far.unwrap_or(f64::INFINITY)) else { continue };
+            for (a, b) in occ.visible(to(p), to(q), w(p), w(q)) {
+                grow(a);
+                grow(b);
+                prims.push(ViewPrim::Edge { table: "roof", element: *id, class: LineClass::Beyond, a: (a.x, a.y), b: (b.x, b.y) });
+            }
+        }
+    }
 }
 
 /// Outline of a plant in the view: its left and right edge over the height, so a crown and a trunk
