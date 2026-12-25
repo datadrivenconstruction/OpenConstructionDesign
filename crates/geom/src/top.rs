@@ -5,9 +5,9 @@
 //! Volume is the exact integral of h over the layer plan; the display body is a mesh cut at the
 //! profile's kinks and steps, with the top face on the polyline: the mesh volume equals the integral.
 
-use crate::math::{v2, V2, V3};
+use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Height of the top above the wall bottom at axis point `u` (at a step, the left value).
 pub fn height_at(top: &[(f64, f64)], u: f64) -> f64 {
@@ -210,9 +210,9 @@ fn slice(mesh: &mut Mesh, top_v: &mut Vec<bool>, a: V2, dir: V2, c: f64, eps: f6
     mesh.face_of = faces;
 }
 
-/// Step at u = c: top vertices on the plane are duplicated (copies go to the right),
-/// and the gap is closed with a vertical face. Returns the copies, and the points inside upright
-/// sides that the two parts of the top still have in common.
+/// Step at u = c from `zl` to `zr`: top vertices on the plane are duplicated (copies go to the
+/// right). Up to the lower top both parts share every line of the plane, whatever ends on it (the
+/// edge of an opening too); only the piece above is closed with a vertical face. Returns the copies.
 fn split_step(
     mesh: &mut Mesh,
     top_v: &mut Vec<bool>,
@@ -220,7 +220,8 @@ fn split_step(
     dir: V2,
     c: f64,
     eps: f64,
-) -> (Vec<(u32, u32)>, Vec<u32>) {
+    (zl, zr): (f64, f64),
+) -> Vec<(u32, u32)> {
     let on = |m: &Mesh, i: u32| (u_of(m.positions[i as usize], a, dir) - c).abs() <= eps;
     let mut dup = HashMap::<u32, u32>::new();
     for i in 0..mesh.positions.len() as u32 {
@@ -244,6 +245,28 @@ fn split_step(
             }
         }
     }
+    let mut lower = HashMap::<u32, u32>::new();
+    for (&l, &r) in &dup {
+        mesh.positions[l as usize].z = zl;
+        mesh.positions[r as usize].z = zr;
+        let (high, low) = if zl > zr { (l, r) } else { (r, l) };
+        lower.insert(high, low);
+    }
+    // an upright edge below a higher point passes through the lower one
+    let upright = |m: &Mesh, i: u32, j: u32| {
+        let (p, q) = (m.positions[i as usize], m.positions[j as usize]);
+        v2(p.x - q.x, p.y - q.y).len() <= eps
+    };
+    for n in 0..mesh.triangles.len() {
+        let t = mesh.triangles[n];
+        let pair = (0..6).map(|k| (t[k % 3], t[(k + 1 + k / 3) % 3])).find(|&(y, v)| lower.contains_key(&y) && !top_v[v as usize] && upright(mesh, y, v));
+        if let Some((y, v)) = pair {
+            let x = lower[&y];
+            mesh.triangles[n] = t.map(|i| if i == v { x } else { i });
+            mesh.triangles.push(t.map(|i| if i == y { x } else { i }));
+            mesh.face_of.push(mesh.face_of[n]);
+        }
+    }
     // open edges on the step plane → patch contours
     let mut edges = HashSet::<(u32, u32)>::new();
     for t in &mesh.triangles {
@@ -255,16 +278,6 @@ fn split_step(
     for &(p, q) in &edges {
         if !edges.contains(&(q, p)) && on(mesh, p) && on(mesh, q) {
             nxt.insert(q, p);
-        }
-    }
-    let mut shared: BTreeSet<u32> = nxt.iter().flat_map(|(&q, &p)| [q, p]).filter(|&i| !top_v[i as usize]).collect();
-    for t in &mesh.triangles {
-        let [p, q, r] = t.map(|i| mesh.positions[i as usize]);
-        // the head of an opening or another level face holds its points
-        if (q - p).cross(r - p).z.abs() > 1e-9 {
-            t.iter().for_each(|i| {
-                shared.remove(i);
-            });
         }
     }
     let face = mesh.face_of.iter().copied().max().map_or(0, |f| f + 1);
@@ -298,7 +311,7 @@ fn split_step(
             mesh.face_of.push(face);
         }
     }
-    (dup.into_iter().collect(), shared.into_iter().collect())
+    dup.into_iter().collect()
 }
 
 /// Gives every flat, edge-connected part of a face its own id and returns the face of each
@@ -367,6 +380,95 @@ fn join_planes(mesh: &mut Mesh, faces: &[u32]) {
     }
 }
 
+/// The top passes at or below another level face (the head or sill of an opening), or steps in the
+/// plane of an upright face that reaches it: there is no moving the top face alone. A body with
+/// parts above its top face keeps them, so it is never cut.
+#[allow(clippy::too_many_arguments)]
+fn passes_a_face(mesh: &Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, top: &[(f64, f64)], cuts: &[f64], (ez, eps): (f64, f64)) -> bool {
+    let (bottom, head) = mesh.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.z), h.max(p.z)));
+    let lid = mesh.positions.iter().zip(top_v).filter(|(_, &on)| on).fold(f64::NEG_INFINITY, |m, (p, _)| m.max(p.z));
+    head <= lid + ez && mesh.triangles.iter().any(|t| {
+        let [p, q, r] = t.map(|i| mesh.positions[i as usize]);
+        let us = [p, q, r].map(|p| u_of(p, a, dir));
+        let (u0, u1) = (us[0].min(us[1]).min(us[2]), us[0].max(us[1]).max(us[2]));
+        if t.iter().all(|&i| top_v[i as usize]) {
+            return false;
+        }
+        let z = p.z.max(q.z).max(r.z);
+        let level = (q - p).cross(r - p).z.abs() > 1e-9;
+        if level && u1 > u0 {
+            let room = base + min_height(top, u0, u1) - z;
+            return if z <= bottom + ez { room < -ez } else { room <= ez };
+        }
+        t.iter().any(|&i| top_v[i as usize]) && cuts.iter().any(|c| us.iter().all(|u| (u - c).abs() <= eps))
+    })
+}
+
+/// The exact way: the body with its top raised, less the space above the polyline. False when the
+/// boolean refuses the body, which then stays as it was.
+#[allow(clippy::too_many_arguments)]
+fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height: f64, top: &[(f64, f64)], cuts: &[f64], eps: f64) -> bool {
+    let n = v2(-dir.y, dir.x);
+    let raised = base + top.iter().fold(height, |m, t| m.max(t.1)) + 1.0;
+    // in the wall's own frame a step and a face in its plane have exactly the same u
+    let mut local = mesh.clone();
+    let mut own = HashMap::<[u64; 3], V3>::new();
+    let bits = |p: V3| [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()];
+    for (i, p) in local.positions.iter_mut().enumerate() {
+        let u = u_of(*p, a, dir);
+        let u = cuts.iter().copied().find(|c| (u - c).abs() <= eps).unwrap_or(u);
+        let q = v3(u, (v2(p.x, p.y) - a).dot(n), if top_v[i] { raised } else { p.z });
+        if !top_v[i] {
+            own.insert(bits(q), *p);
+        }
+        *p = q;
+    }
+    let span = |f: fn(&V3) -> f64| local.positions.iter().map(f).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| (l.min(x), h.max(x)));
+    let ((u0, u1), (w0, w1)) = (span(|p| p.x), span(|p| p.y));
+    let (u0, u1, w0, w1) = (u0 - 1.0, u1 + 1.0, w0 - 1.0, w1 + 1.0);
+    // the space above: its outline counter-clockwise in (u, z)
+    let mut ring = vec![];
+    for (ua, ha, ub, hb) in pieces(top, u0, u1) {
+        for q in [v2(ua, base + ha), v2(ub, base + hb)] {
+            if ring.last().is_none_or(|l: &V2| (*l - q).len() > eps) {
+                ring.push(q);
+            }
+        }
+    }
+    let below = ring.len();
+    ring.extend([v2(u1, raised + 1.0), v2(u0, raised + 1.0)]);
+    let Some(caps) = crate::mesh_ops::triangulate_region(&ring, &[]) else { return false };
+    let lid = mesh.triangles.iter().position(|t| t.iter().all(|&i| top_v[i as usize]));
+    let lid = lid.map_or(0, |t| mesh.face_of[t]);
+    let step = mesh.face_of.iter().copied().max().map_or(0, |f| f + 1);
+    let k = ring.len() as u32;
+    let mut space = Mesh::default();
+    for w in [w0, w1] {
+        space.positions.extend(ring.iter().map(|p| v3(p.x, w, p.y)));
+    }
+    for t in caps {
+        let [p, q, r] = t.map(|i| i as u32);
+        space.triangles.extend([[p, q, r], [p + k, r + k, q + k]]);
+        space.face_of.extend([step, step]);
+    }
+    for i in 0..k {
+        let j = (i + 1) % k;
+        space.triangles.extend([[i, i + k, j + k], [i, j + k, j]]);
+        let upright = i as usize + 1 >= below || (ring[i as usize].x - ring[j as usize].x).abs() <= eps;
+        let f = if upright { step } else { lid };
+        space.face_of.extend([f, f]);
+    }
+    let Ok(cut) = crate::csg2::mesh_boolean(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default()) else { return false };
+    *mesh = cut.mesh;
+    for p in &mut mesh.positions {
+        *p = own.get(&bits(*p)).copied().unwrap_or_else(|| {
+            let q = a + dir * p.x + n * p.y;
+            v3(q.x, q.y, p.z)
+        });
+    }
+    true
+}
+
 /// Snaps the body top onto the polyline: cuts the mesh at the profile's kinks and steps and moves only
 /// the top-face vertices (z = `base + height`, normal up); other faces at the same
 /// elevation (the underside of a lintel above the wall) are left untouched. Mesh volume = [`integral`].
@@ -399,6 +501,10 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     let inside = |u: f64| u > lo + eps && u < hi - eps;
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| inside(u)).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= eps);
+    if passes_a_face(mesh, &top_v, a, dir, base, top, &cuts, (ez, eps)) && cut_above(mesh, &top_v, a, dir, base, height, top, &cuts, eps) {
+        join_planes(mesh, &planes);
+        return;
+    }
     for &c in &cuts {
         slice(mesh, &mut top_v, a, dir, c, eps);
     }
@@ -411,18 +517,9 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
             .collect();
         let (hl, hr) = (at[0], at[at.len() - 1]);
         if (hr - hl).abs() > ez {
-            let (copies, shared) = split_step(mesh, &mut top_v, a, dir, c, eps);
-            for (l, r) in copies {
+            for (l, r) in split_step(mesh, &mut top_v, a, dir, c, eps, (base + hl, base + hr)) {
                 fixed.insert(l, hl);
                 fixed.insert(r, hr);
-            }
-            // cutting a side left a point on the step line at the old height: it is on the
-            // outline of both parts, so the refill keeps it
-            for i in shared {
-                let z = &mut mesh.positions[i as usize].z;
-                if *z > base + hl.max(hr) {
-                    *z = base + (hl + hr) / 2.0;
-                }
             }
         }
     }
@@ -474,7 +571,6 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::math::v3;
 
     /// A needle's own normal is noise: flatness is measured from the bigger triangle beside it.
     #[test]
@@ -725,6 +821,114 @@ mod tests {
             }
         }
         assert!(bad.is_empty(), "(top, layers, height, windows, above the top, closed): {bad:?}");
+    }
+
+    /// The highest a triangle rises above the top that holds over its own stretch of the wall.
+    fn above(top: &[(f64, f64)], t: [(f64, f64); 3]) -> f64 {
+        let (u0, u1) = (t[0].0.min(t[1].0).min(t[2].0), t[0].0.max(t[1].0).max(t[2].0));
+        if u1 - u0 < 1e-6 {
+            // on a step face the higher side counts
+            let near = pieces(top, u0 - 1e-6, u1 + 1e-6);
+            let high = near.iter().fold(f64::NEG_INFINITY, |m, p| m.max(p.1).max(p.3));
+            return t.iter().map(|p| p.1 - high).fold(f64::NEG_INFINITY, f64::max);
+        }
+        let mut over = f64::NEG_INFINITY;
+        for (ua, ha, ub, hb) in pieces(top, u0, u1) {
+            if ub - ua > 1e-6 {
+                for p in clip(&clip(&t, ua, 1.0), ub, -1.0) {
+                    over = over.max(p.1 - ha - (hb - ha) * (p.0 - ua) / (ub - ua));
+                }
+            }
+        }
+        over
+    }
+
+    /// Walls under two or three roofs with openings at, across and beside the steps of the top. The
+    /// body is closed, no point of it lies above the top on its side of a step, and its volume and
+    /// both its long sides are those of the outline less the openings.
+    #[test]
+    fn bodies_under_a_stepped_top_are_exact_wherever_the_openings_are() {
+        use crate::cut::{cut_prism, opening_cutter, Cutter};
+        use crate::layered::{Layer, Opening, Strip};
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        let mut pick = move |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 20) as usize % n
+        };
+        let far = 1e3;
+        let len = 9.0;
+        let (mut bad, mut count) = (vec![], 0);
+        let mut run = |t: f64, height: f64, top: &[(f64, f64)], ops: &[Opening], miter: (f64, f64), turned: bool| {
+            let (a, dir) = if turned { (v2(3.1, -7.7), v2(0.8, 0.6)) } else { (v2(0.0, 0.0), v2(1.0, 0.0)) };
+            let s = Strip { a, b: a + dir * len, layers: vec![Layer::new(t)], offset0: -t / 2.0, base: 3.0, height };
+            let n = s.normal();
+            let at = |u: f64, w: f64| a + dir * u + n * w;
+            let ends = |w: f64| (miter.0 * w, len - miter.1 * w);
+            let h = t / 2.0;
+            let ring = [at(ends(-h).0, -h), at(ends(-h).1, -h), at(ends(h).1, h), at(ends(h).0, h)];
+            let cutters: Vec<Cutter> = ops.iter().map(|o| opening_cutter(&s, o)).collect();
+            let refs: Vec<&Cutter> = cutters.iter().collect();
+            let mut m = cut_prism(&ring, 3.0, 3.0 + height, &refs, crate::math::Tol::default()).unwrap().mesh;
+            apply(&mut m, a, dir, 3.0, height, top);
+            let gone: f64 = ops.iter().map(|o| area_under(top, o.along, o.along + o.width, o.sill, o.sill + o.height)).sum();
+            let (mut over, mut sides) = (f64::NEG_INFINITY, [0.0; 2]);
+            for tri in &m.triangles {
+                let p = tri.map(|i| m.positions[i as usize]);
+                over = over.max(above(top, p.map(|p| (u_of(p, a, dir), p.z - 3.0))));
+                let w = p.map(|p| (v2(p.x, p.y) - a).dot(n));
+                for (k, face) in [-h, h].into_iter().enumerate() {
+                    if w.iter().all(|w| (w - face).abs() < 1e-6) {
+                        sides[k] += (p[1] - p[0]).cross(p[2] - p[0]).len() / 2.0;
+                    }
+                }
+            }
+            let volume = m.volume() - (integral(&ring, a, dir, top) - gone * t);
+            let side = [-h, h].map(|w| area_under(top, ends(w).0, ends(w).1, 0.0, far) - gone);
+            let side = (sides[0] - side[0]).abs().max((sides[1] - side[1]).abs());
+            let closed = m.is_watertight();
+            if over > 1e-6 || volume.abs() > 1e-6 || side > 1e-6 || !closed {
+                bad.push(format!("over {over:.4} volume {volume:.4} side {side:.4} closed {closed}: {t} {height} {top:?} {ops:?} {miter:?} {turned}"));
+            }
+            count += 1;
+        };
+        let steps = |h: [f64; 6]| {
+            let two = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (len, h[3])];
+            let three = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (6.3, h[3]), (6.3, h[4]), (len, h[5])];
+            [two, three]
+        };
+        // a window and a door moved over the step in 5 cm; the lower side above, at and below the head
+        for low in [2.8, 2.1, 1.5, 0.9, 0.6] {
+            for h in [[4.2, 4.2, low, low, 4.2, 4.2], [low, low, 4.2, 4.2, low, low]] {
+                for top in steps(h) {
+                    for i in 0..=32 {
+                        let along = 1.6 + 0.05 * f64::from(i);
+                        for (sill, high) in [(0.9, 1.2), (0.0, 2.1)] {
+                            let op = Opening { along, width: 1.2, sill, height: high };
+                            run(0.38, 9.0, &top, &[op], (1.0, 1.0), i % 2 == 1);
+                        }
+                    }
+                }
+            }
+        }
+        for _ in 0..4000 {
+            let h: [f64; 6] = std::array::from_fn(|_| [0.7, 1.4, 2.1, 2.5, 2.756, 3.3, 4.256, 5.6][pick(8)]);
+            let top = steps(h)[pick(2)].clone();
+            let t = [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)];
+            let ops: Vec<Opening> = [3.0, 6.3][..1 + pick(2)]
+                .iter()
+                .map(|step| {
+                    let width = [0.4, 0.9, 1.2][pick(3)];
+                    let along = step + [0.0, -width, -width / 2.0, 0.01, -0.01, 0.1 * pick(12) as f64 - width][pick(6)];
+                    let (sill, height) = [(0.0, 2.1), (0.9, 1.2), (0.5, 1.6), (1.4, 0.7)][pick(4)];
+                    Opening { along, width, sill, height }
+                })
+                .collect();
+            let miter = ([-1.0, 0.0, 1.0][pick(3)], [-1.0, 0.0, 1.0][pick(3)]);
+            run(t, [2.7, 3.0, 6.0, 9.0][pick(4)], &top, &ops, miter, pick(2) == 1);
+        }
+        assert!(bad.is_empty(), "{} of {count} bodies:\n{}", bad.len(), bad[..bad.len().min(12)].join("\n"));
     }
 
     /// An arc wall between two straight ones, with and without a window, under a kinked sloped top.
