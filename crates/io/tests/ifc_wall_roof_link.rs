@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Walls that follow a roof still do after our own IFC file is imported.
 
+use ddc_geom::{mesh_fit::Fit, v2};
 use ddc_io::ifc::{export_ifc_with, import_ifc, IfcOptions, IfcSchema};
 use ddc_model::{LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, WallSpec};
 
@@ -288,6 +289,79 @@ fn walls_stay_on_a_roof_edited_here_that_the_file_no_longer_has() {
         again(&mut back, &silent(&other_roof(&t)));
         assert_eq!(roof_of(&back), roof, "{schema:?}: the edited roof stays");
         assert_eq!(links(&back), before, "{schema:?}");
+    }
+}
+
+/// Four walls under a roof that slopes one way, as a single plate.
+fn shed() -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let slab_type = m.add_slab_type("Roof", &[LayerSpec { material: "Timber".into(), thickness: 0.2 }]).unwrap();
+    let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    for i in 0..4 {
+        let s = WallSpec { level, wall_type, a: p[i], b: p[(i + 1) % 4], base_offset: 0.0, height: 3.0, offset0: None };
+        m.add_wall(&s).unwrap();
+    }
+    let kind = RoofKind::Footprint { ring: p.to_vec(), slopes: vec![Some(20.0), None, None, None], mansard: None };
+    m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.4, fascia: 0.0, kind }).unwrap();
+    assert!(linked(&m) > 0, "linked at first");
+    m
+}
+
+#[test]
+fn walls_stay_on_a_roof_made_here_from_a_mesh() {
+    for schema in SCHEMAS {
+        let t = text(&shed(), schema);
+        let as_mesh = raise(&t, "IFCROOF", 1.0);
+        let mut back = read(&as_mesh);
+        assert_eq!(linked(&back), 0, "{schema:?}: the roof is a mesh");
+        let meshes = back.mesh_ids(None, None).unwrap();
+        assert_eq!(meshes.len(), 1, "{schema:?}: the roof is a mesh");
+        let ring = vec![v2(-0.4, -0.4), v2(10.4, -0.4), v2(10.4, 8.4), v2(-0.4, 8.4)];
+        let fit = Fit::Roof { ring, eave: 0, slope_deg: 20.0, base_z: 4.0, thickness: 0.2 };
+        let made = back.convert_meshes(&[(meshes[0], fit)], false).unwrap();
+        assert_eq!(made.done.first().map(|c| c.table), Some("roof"), "{schema:?}: {:?}", made.failed);
+        let roof = made.done[0].id;
+        let walls: Vec<i64> = {
+            let mut st = back.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+            let ids = st.query_map([], |r| r.get(0)).unwrap();
+            ids.map(Result::unwrap).collect()
+        };
+        for w in [walls[1], walls[3]] {
+            back.attach_wall_top(w, roof).unwrap();
+        }
+        let want = links(&back);
+        // the roof as a mesh again, then as a roof, each also from a program that states no links
+        for (i, file) in [&as_mesh, &as_mesh, &silent(&as_mesh), &t, &t, &silent(&t)].into_iter().enumerate() {
+            again(&mut back, file);
+            assert_eq!(roof_of(&back), roof, "{schema:?}, import {i}: the converted roof stays");
+            for w in [1, 3] {
+                let now = &links(&back)[w];
+                assert_eq!(now.3, want[w].3, "{schema:?}, import {i}, wall {w}");
+                // once the file has the roof too, its mode for the wall may be taken
+                assert!(i > 2 || now.0 == want[w].0, "{schema:?}, import {i}, wall {w}: {:?}", now.0);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_top_kept_against_the_file_keeps_its_roof() {
+    for schema in SCHEMAS {
+        let (mut m, walls, _) = house(false);
+        let mut back = read(&text(&m, schema));
+        let roof = roof_of(&back);
+        let mut s = back.roof(roof).unwrap();
+        s.kind = slopes(45.0);
+        back.update_roof(roof, &s).unwrap();
+        let want = links(&back)[1].clone();
+        assert!(want.3.is_some(), "{schema:?}: linked at first");
+        // another program changed the body of the same wall
+        m.set_wall_top_profile(walls[1], Some(&[(0.0, 2.6), (8.0, 2.8)])).unwrap();
+        again(&mut back, &silent(&text(&m, schema)));
+        let now = links(&back)[1].clone();
+        assert_eq!((now.0, now.3), (want.0, want.3), "{schema:?}");
     }
 }
 
