@@ -27,6 +27,11 @@ pub fn due() {
 }
 
 pub fn run_if_due() {
+    // asked for during a running trim: stays due for a later frame
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    if RUNNING.load(Ordering::Acquire) {
+        return;
+    }
     if DUE.swap(false, Ordering::Relaxed) {
         run();
     }
@@ -67,8 +72,13 @@ fn trim() {
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 fn resident() -> Option<u64> {
+    extern "C" {
+        fn getpagesize() -> i32;
+    }
     let s = std::fs::read_to_string("/proc/self/statm").ok()?;
-    Some(s.split_whitespace().nth(1)?.parse::<u64>().ok()? * 4096)
+    // SAFETY: glibc's own call, no arguments.
+    let page = unsafe { getpagesize() } as u64;
+    Some(s.split_whitespace().nth(1)?.parse::<u64>().ok()? * page)
 }
 
 #[cfg(all(test, target_os = "linux", target_env = "gnu"))]
