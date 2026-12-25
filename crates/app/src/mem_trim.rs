@@ -75,8 +75,27 @@ fn resident() -> Option<u64> {
 mod tests {
     use super::*;
 
+    /// Resident size belongs to the whole process: measured in a child that runs nothing else.
     #[test]
     fn a_trim_gives_freed_memory_back() {
+        let module = module_path!().split_once("::").unwrap().1;
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg(format!("{module}::measured_alone"))
+            .args(["--exact", "--ignored", "--nocapture", "--test-threads=1"])
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&child.stdout);
+        let err = String::from_utf8_lossy(&child.stderr);
+        eprint!("{err}");
+        assert!(
+            child.status.success() && out.contains("1 passed"),
+            "{out}{err}"
+        );
+    }
+
+    #[test]
+    #[ignore = "run by a_trim_gives_freed_memory_back in a process of its own"]
+    fn measured_alone() {
         // small blocks under one that stays in use: free() alone cannot shrink the heap
         let mut blocks: Vec<Box<[u8; 1000]>> =
             (0..600_000).map(|_| Box::new([1u8; 1000])).collect();
