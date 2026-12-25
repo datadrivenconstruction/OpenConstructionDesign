@@ -3161,6 +3161,50 @@ mod tests {
     }
 
     #[test]
+    fn the_core_of_an_arc_wall_is_written_up_to_the_roof_structure() {
+        use ddc_model::{RoofKind, RoofSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+        let slab_type = m.add_slab_type("Roof", &[layer("Tiles", 0.05), layer("Rafters", 0.15), layer("Board", 0.06)]).unwrap();
+        let wall_type = m.add_wall_type("W", &[layer("Brick", 0.2), layer("Plaster", 0.02)]).unwrap();
+        let spec = WallSpec { a: (2.0, 2.0), b: (8.0, 3.0), level, base_offset: 0.0, height: 6.0, wall_type, offset0: None };
+        let w = m.add_arc_wall(&spec, 0.2).unwrap();
+        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0); 4], mansard: None };
+        m.add_roof(&RoofSpec { level, slab_type, offset: 2.5, overhang: 0.4, fascia: 0.0, kind }).unwrap();
+        let peak = |t: Vec<(f64, f64)>| t.iter().fold(f64::MIN, |z, p| z.max(p.1));
+        let core = peak(m.wall_top_core(w).unwrap().unwrap());
+        let finish = peak(m.wall_top_profile(w).unwrap().unwrap());
+        assert!(core > finish + 0.05);
+
+        let t = export_ifc(&m).unwrap();
+        let e = step_entities(&t);
+        let num = |a: &str| a.trim().parse::<f64>().unwrap_or(f64::NAN);
+        let wall = e.values().find(|v| v.0 == "IFCWALL").expect("one wall");
+        let mut peaks: Vec<f64> = refs(&wall.1[6])
+            .iter()
+            .flat_map(|id| refs(&e[id].1[2]))
+            .filter(|id| e[id].0 == "IFCSHAPEREPRESENTATION" && e[id].1[1].contains("Body"))
+            .flat_map(|id| refs(&e[&id].1[3]))
+            .map(|id| {
+                let clip = refs(&e[&id].1[2])[0];
+                let outline = refs(&e[&refs(&e[&clip].1[0])[0]].1[2])[0];
+                refs(&e[&outline].1[0])
+                    .iter()
+                    .map(|q| num(e[q].1[0].trim_matches(|c| c == '(' || c == ')').split(',').nth(1).unwrap()))
+                    .fold(f64::MIN, f64::max)
+            })
+            .collect();
+        peaks.sort_by(f64::total_cmp);
+        let highest = *peaks.last().expect("clipped sectors");
+        assert!((highest - core).abs() < 1e-3, "the file goes up to {highest}, the core to {core}");
+        assert!(peaks.iter().any(|p| (p - finish).abs() < 1e-3), "no part ends at the finish top {finish}: {peaks:?}");
+        let rep = validate_ifc(t.as_bytes());
+        assert!(rep.is_clean(), "{:?}", rep.errors);
+    }
+
+    #[test]
     fn sloped_curtain_door_is_clipped_like_the_mesh() {
         use ddc_model::{CurtainSpec, GridLines, MullionSection, PanelKind, PanelSpec};
         let mut m = Model::open(":memory:").unwrap();

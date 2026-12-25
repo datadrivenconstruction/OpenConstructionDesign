@@ -58,6 +58,8 @@ mod scoped_more;
 #[cfg(test)]
 mod arc_opening_tests;
 #[cfg(test)]
+mod roof_layers_tests;
+#[cfg(test)]
 mod import_steps;
 pub use cw::{CurtainDefaults, CurtainItem, SlabItem};
 pub use levels::RoomItem;

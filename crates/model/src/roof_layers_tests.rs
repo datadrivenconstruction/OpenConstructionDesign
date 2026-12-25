@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Every layer of a wall under a roof ends at its own line in a section, on arcs too.
+
+use ddc_geom::top::height_at;
+
+use crate::{LayerSpec, Model, RoofKind, RoofSpec, SectionSpec, ViewKind, ViewPrim, WallSpec};
+
+/// Highest point of the cut of each wall material at x = 5.
+fn cut_tops(m: &Model) -> [f64; 2] {
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1".into(), a: (5.0, -2.0), b: (5.0, 10.0), depth: 1.0, far_clip: false, steps: vec![] };
+    let v = m.section_view(&spec, &[]).unwrap();
+    ["Brick", "Plaster"].map(|want| {
+        v.prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::SectionCut { material, rings, .. } if material == want => Some(rings),
+                _ => None,
+            })
+            .flatten()
+            .fold(f64::MIN, |z, q| z.max(q.1))
+    })
+}
+
+#[test]
+fn a_section_cuts_each_wall_layer_at_its_own_top() {
+    for bulge in [0.0, 0.2, -0.2] {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+        let slab_type = m.add_slab_type("Roof", &[layer("Tiles", 0.05), layer("Rafters", 0.15), layer("Board", 0.06)]).unwrap();
+        let wall_type = m.add_wall_type("W", &[layer("Brick", 0.2), layer("Plaster", 0.02)]).unwrap();
+        let spec = WallSpec { a: (2.0, 2.0), b: (8.0, 2.0), level, base_offset: 0.0, height: 6.0, wall_type, offset0: None };
+        let w = if bulge == 0.0 { m.add_wall(&spec) } else { m.add_arc_wall(&spec, bulge) }.unwrap();
+        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0); 4], mansard: None };
+        m.add_roof(&RoofSpec { level, slab_type, offset: 2.5, overhang: 0.4, fascia: 0.0, kind }).unwrap();
+        let mid = m.wall_length(w).unwrap() / 2.0;
+        let core = height_at(&m.wall_top_core(w).unwrap().expect("a core line of its own"), mid);
+        let finish = height_at(&m.wall_top_profile(w).unwrap().unwrap(), mid);
+        assert!(core > finish + 0.05, "bulge {bulge}: {core} over {finish}");
+        let [brick, plaster] = cut_tops(&m);
+        assert!((brick - core).abs() < 2e-3, "bulge {bulge}: the core is cut at {brick}, its top is {core}");
+        assert!((plaster - finish).abs() < 2e-3, "bulge {bulge}: the finish is cut at {plaster}, its top is {finish}");
+    }
+}
