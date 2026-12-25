@@ -983,7 +983,15 @@ fn a_wall_through_an_opening_of_an_older_file_changes_only_with_its_own_edit() {
     let before = h.rows();
     h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
     assert_eq!(h.rows(), before);
+    let follows = |h: &House, what: &str| {
+        let top = h.top(w).unwrap();
+        assert!((ddc_geom::top::height_at(&top, 1.75) - ddc_geom::top::height_at(&want, 1.75)).abs() < 1e-6, "{what}: {top:?}");
+    };
     h.m.set_wall_axis(w, (5.0, 0.0), (5.0, 7.99)).unwrap();
-    let top = h.top(w).unwrap();
-    assert!((ddc_geom::top::height_at(&top, 1.75) - ddc_geom::top::height_at(&want, 1.75)).abs() < 1e-6, "{top:?}");
+    follows(&h, "wall edited");
+    h.m.undo().unwrap();
+    assert_eq!(h.rows(), before);
+    let spec = h.spec(&SQUARE, &[1, 3], 35.0, 0.4);
+    h.m.update_roof(roof, &spec).unwrap();
+    follows(&h, "overhang of the roof edited");
 }
