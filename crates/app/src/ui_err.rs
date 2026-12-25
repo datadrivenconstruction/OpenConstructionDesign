@@ -88,6 +88,33 @@ fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     None
 }
 
+thread_local! {
+    static LOGGED: std::cell::RefCell<std::collections::BTreeSet<String>> = const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
+}
+
+/// The real text of a database error for the log: without the SQL statement, which may hold values of the project.
+fn log_text(e: &str) -> String {
+    let e = e.trim();
+    let code = e.rfind(" (sqlite ").map_or("", |i| &e[i..]);
+    let body = &e[..e.len() - code.len()];
+    // rusqlite writes a refused statement as "<message> in <sql> at offset <n>"
+    let body = if body.contains(" at offset ") { body.split(" in ").next().unwrap_or(body) } else { body };
+    format!("{body}{code}")
+}
+
+/// The user reads a general sentence; the cause goes once per text to the browser console or `startup.log`.
+fn log_internal(e: &str) {
+    let text = log_text(e);
+    if !LOGGED.with(|l| l.borrow_mut().insert(text.clone())) {
+        return;
+    }
+    let line = format!("model database error: {text}");
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&line));
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::gfx::StartupLog::append(&line);
+}
+
 /// Status line: «<prefix>: <error>» → «<prefix>: <human text>»; unknown text unchanged
 /// (English io/model fragments go through the report template translator in RU).
 pub fn humanize(status: &str, ru: bool) -> String {
@@ -99,6 +126,9 @@ pub fn humanize(status: &str, ru: bool) -> String {
     let Some((key, args)) = classify(tail) else {
         return status.to_string();
     };
+    if key == "internal" {
+        log_internal(tail);
+    }
     let args: Vec<(&str, String)> = args
         .into_iter()
         .map(|(k, v)| {
@@ -135,6 +165,18 @@ mod tests {
             assert!(!s.contains("Footing") && !s.contains("follows"), "{s}");
             assert!(s.starts_with("x: "), "{s}");
         }
+    }
+
+    #[test]
+    fn a_database_error_keeps_its_cause_in_the_log_without_project_values() {
+        crate::lang_on_this_thread(false);
+        let shown = humanize("x: UNIQUE constraint failed: wall.id (sqlite 1555)", false);
+        assert!(!shown.contains("UNIQUE") && !shown.contains("1555"), "{shown}");
+        humanize("x: UNIQUE constraint failed: wall.id (sqlite 1555)", false);
+        let logged: Vec<String> = LOGGED.with(|l| l.borrow().iter().cloned().collect());
+        assert_eq!(logged, ["UNIQUE constraint failed: wall.id (sqlite 1555)"]);
+        let with_sql = "near \"x\": syntax error in SELECT id FROM wall WHERE name='Miller' at offset 9 (sqlite 1)";
+        assert_eq!(log_text(with_sql), "near \"x\": syntax error (sqlite 1)");
     }
 
     #[test]

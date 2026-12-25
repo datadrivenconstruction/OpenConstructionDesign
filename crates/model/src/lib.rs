@@ -841,9 +841,17 @@ pub(crate) fn derives(kind: &str) -> bool {
         || kind.starts_with("constraint")
 }
 
+/// The text of a database failure with its extended result code, which SQLite's own text leaves out.
+fn db_text(e: &rusqlite::Error) -> String {
+    match e.sqlite_extended_error_code() {
+        Some(code) => format!("{e} (sqlite {code})"),
+        None => e.to_string(),
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error(transparent)]
+    #[error("{}", db_text(.0))]
     Db(#[from] rusqlite::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),

@@ -138,7 +138,8 @@ fn a_view_only_model_refuses_every_write_and_still_reads() {
     let before = census(&m);
     m.set_query_only(true).unwrap();
     assert!(m.query_only());
-    assert!(m.add_level("L2", 3.0).is_err());
+    let refused = m.add_level("L2", 3.0).unwrap_err().to_string();
+    assert!(refused.contains("readonly") && refused.ends_with(" (sqlite 8)"), "the cause carries its code: {refused}");
     assert!(m.add_wall(&WallSpec {
         a: (0.0, 9.0),
         b: (6.0, 9.0),
