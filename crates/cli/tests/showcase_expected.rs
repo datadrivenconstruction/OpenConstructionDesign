@@ -17,7 +17,8 @@ type Allowed = &'static [(&'static str, Option<&'static str>)];
 
 /// Script under examples/showcase, its parameter, and what may be left.
 const VIEWS: &[(&str, &str, Allowed)] = &[
-    ("gearbox/gearbox", "", &[(BENT, Some("Cover 3B revolve"))]),
+    // the seal lip is a moulded rubber ring revolved with the cut cover, not a bent section
+    ("gearbox/gearbox", "", &[(BENT, Some("Cover 3B revolve")), (BENT, Some("Cover 3B seal lip polygon"))]),
     // built in eight runs on one project
     ("plant/plant_room", "stage=1..8", &[]),
     (
@@ -147,6 +148,8 @@ fn showcase_scripts_leave_only_the_listed_findings() {
                 (text(f, "severity"), text(f, "message"), names)
             })
             .collect();
+        let total: i64 = m.sql().query_row("SELECT count(*) FROM solid", [], |r| r.get(0)).unwrap();
+        _ = writeln!(std::io::stderr(), "COUNT {script} {param}: {total} solids");
         if *param == "stage=1..8" {
             for part in PLANT {
                 let sql = format!("SELECT count(*) FROM solid WHERE name LIKE '{part}%'");

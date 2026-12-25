@@ -198,7 +198,7 @@ end
 -- hex bolt head or nut with washer, seated at p (mm), pointing along unit d
 local function hexhead(name, p, d, s, h, turn, stud)
   local function at(k) return V(p[1] + d[1] * k, p[2] + d[2] * k, p[3] + d[3] * k) end
-  disc(name .. " washer", p, d, s * 0.66, s * 0.33, 0, 1.6, STEEL)
+  disc(name .. " washer", p, d, s * 0.66, s * 0.328, 0, 1.6, STEEL)
   P(name, extrude(poly(hexpts(s, turn or 0.3)), at(1.6), at(1.6 + h)), BLACK)
   if stud then -- thread standing out of the nut, pitch 1.5, and its chamfered end
     local ro, ri, k = s * 0.31, s * 0.31 - 0.9, 1.6 + h
@@ -746,7 +746,7 @@ for i, b in ipairs(bolts) do
   shift(0, 0, 440)
   hexhead("Flange bolt", {b[1], b[2], Zs + GAP + FT}, {0, 0, 1}, 16, 7, 0.2 + i * 0.37, true)
   shift(0, 0, 0)
-  P("Flange bolt shank", cyl(4.9, V(b[1], b[2], Zs - FT), V(b[1], b[2], Zs + GAP + FT)), BLACK)
+  P("Flange bolt shank", cyl(5.0, V(b[1], b[2], Zs - FT), V(b[1], b[2], Zs + GAP + FT)), BLACK)
   hexhead("Flange nut", {b[1], b[2], Zs - FT}, {0, 0, -1}, 16, 8, 0.5 + i * 0.21)
   end
 end

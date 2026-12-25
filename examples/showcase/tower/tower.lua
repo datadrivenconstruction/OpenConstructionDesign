@@ -2,11 +2,12 @@
 -- SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 -- A 30-storey office tower with a unitised curtain wall, its facade joint and a typical floor.
 -- ddc run --new tower.lua --out shell.ddc --allow-many                          (the tower with its core and columns)
--- ddc run shell.ddc tower.lua --out tower.ddc --allow-many --param view=site    (lobby, plaza, context)
+-- ddc run shell.ddc tower.lua --out tower.ddc --allow-many --append --param view=site  (lobby, plaza, context)
 -- ddc run --new tower.lua --out joint.ddc --param view=joint                    (slab-edge facade joint, 1:1)
 -- ddc run --new tower.lua --out sample.ddc --param view=sample  (split mullion cut sample)
 -- ddc run --new tower.lua --out floor.ddc --param view=plan                     (typical floor, for the drawing)
--- The building takes two passes: one script run is limited to 200 000 steps.
+-- The building takes two passes: one script run is limited to 200 000 steps. The second run adds to the first
+-- (versions before 2.1.3 always add and do not know --append: leave it out there).
 -- Drawing sheet of the typical floor:
 -- ddc tool --batch floor_sheet.json --project floor.ddc --out sheets.ddc
 -- ddc open sheets.ddc --export pdf floor.pdf

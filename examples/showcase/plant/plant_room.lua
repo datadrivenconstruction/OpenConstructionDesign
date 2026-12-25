@@ -3,9 +3,17 @@
 -- Energy centre plant room: two water-to-water heat pumps, plate heat exchanger on the source side,
 -- two buffer vessels, two twin pump sets, distribution headers, valves, supports and services.
 -- An illustration of scripted geometry, not a checked design.
--- The whole room is built in eight steps on one project, each run adds its part:
+-- The whole room is built in eight steps on one project, each run adds its part
+-- (versions before 2.1.3 always add and do not know --append: leave it out there):
 --   ddc run --new plant_room.lua --out plant_1.ddc --allow-many
---   ddc run plant_1.ddc plant_room.lua --out plant_2.ddc --param stage=2 --allow-many   (and so on up to stage=8)
+--   ddc run plant_1.ddc plant_room.lua --out plant_2.ddc --param stage=2 --append --allow-many
+--   ddc run plant_2.ddc plant_room.lua --out plant_3.ddc --param stage=3 --append --allow-many
+--   ddc run plant_3.ddc plant_room.lua --out plant_4.ddc --param stage=4 --append --allow-many
+--   ddc run plant_4.ddc plant_room.lua --out plant_5.ddc --param stage=5 --append --allow-many
+--   ddc run plant_5.ddc plant_room.lua --out plant_6.ddc --param stage=6 --append --allow-many
+--   ddc run plant_6.ddc plant_room.lua --out plant_7.ddc --param stage=7 --append --allow-many
+--   ddc run plant_7.ddc plant_room.lua --out plant_8.ddc --param stage=8 --append --allow-many
+-- The sectioned pump on its own:
 --   ddc run --new plant_room.lua --out pump_cut.ddc --param scene=1 --allow-many
 
 -- parameters -----------------------------------------------------------------
@@ -472,16 +480,17 @@ function DRAW.check(c, u, dn, h, skip) -- swing check valve with bolted cover
   boltring(e + h * 0.02, h, d.r + 0.018, 6, 0.0065, 0.02, true)
   cyl(e + h * 0.02, e + h * 0.035, 0.018, CAST, "cover boss")
 end
-function DRAW.strainer(c, u, dn, h) -- Y strainer, basket leg down and downstream
+function DRAW.strainer(c, u, dn, h, skip) -- Y strainer, basket leg down and downstream
   local d = DN[dn]
   local L = FIT.strainer(d)
   joint(c - u * (L / 2), u, dn)
-  joint(c + u * (L / 2), u, dn)
+  if skip ~= "b" then joint(c + u * (L / 2), u, dn) end
   cyl(c - u * (L / 2), c + u * (L / 2), d.r + 0.014, CAST, "strainer body")
   local down = h
   local leg = (u + down * 1.0):unit()
-  local a = c - u * 0.03
-  local b = a + leg * (d.r * 2.6 + 0.07)
+  -- a valve bolted on behind it: the leg starts further back and is longer, clear of the valve body
+  local a = c - u * (skip and 0.06 or 0.03)
+  local b = a + leg * (d.r * 2.6 + (skip and 0.13 or 0.07))
   cyl(a, b, d.r + 0.011, CAST, "strainer leg")
   cyl(b - leg * 0.001, b + leg * 0.018, d.r + 0.034, CAST, "strainer flange")
   cyl(b + leg * 0.018, b + leg * 0.038, d.r + 0.034, CAST, "strainer cap")
@@ -720,7 +729,12 @@ end
 
 local function dished(p, u, dn)
   local c = DN[dn].c
-  rev({{0, 0}, {c, 0}, {c * 0.93, 0.03}, {c * 0.6, 0.05}, {0, 0.06}}, p, p + u * 0.06, ALU, "dished end")
+  local z = {0, 0.012, 0.023, 0.033, 0.042, 0.050, 0.060}
+  for i = 1, #z - 1 do
+    local r0 = c * math.sqrt(1 - (z[i] / 0.06) ^ 2)
+    local r1 = math.max(c * math.sqrt(1 - (z[i + 1] / 0.06) ^ 2), 0.012)
+    part("dished end", sweep(polyline{p + u * z[i], p + u * z[i + 1]}, round64(r0), {scale = r1 / r0}), ALU)
+  end
   cyl(p - u * 0.012, p + u * 0.008, c + 0.004, ALUD, "end joint", c - 0.004)
 end
 
@@ -1054,7 +1068,7 @@ end
 -- layout shared by the three runs
 local HPY0, HPY1, HPZ = 4.65, 6.35, 1.72
 local Yce, Ycr, Ycf, Ybe, Ybf = 4.9, 5.75, 6.15, 4.9, 5.3 -- nozzle rows
-local BY, BZ0, BZ1 = 6.95, 0.42, 2.45
+local BY, BZ0, BZ1 = 7.20, 0.42, 2.45
 local B1X, B2X = 6.05, 7.45
 local PX0, PX1 = 1.95, 2.72 -- fixed and pressure plate faces
 local function gully(x, y)
@@ -1290,8 +1304,8 @@ end -- stage 1
 -- pipework -------------------------------------------------------------------------------
 local FR = Y * -1 -- the side markers and dials face
 local FY, FZ, RY = 7.22, 1.32, 7.66
-local S1Y, P1Y, D1Y = 1.35, 2.45, 2.15
-local S2Y, P2Y = 1.35, 2.45
+local S1Y, P1Y, D1Y = 1.10, 2.45, 2.15
+local S2Y, P2Y = 1.10, 2.45
 local P1, P2 = {3.75, 4.60}, {8.55, 9.50}
 if stage == 2 then
 -- source side of the plate exchanger, through the left wall
@@ -1341,10 +1355,13 @@ end -- stage 2
 
 if stage == 3 then
 -- heat pump heating side
-pipe{pts = {V(2.75, Ycf, 2.34), V(B2X, Ycf, 2.34)}, dn = 100, band = SUP, marks = {{1, 2.6, FR}, {1, 3.9, FR}}, name = "hp flow header"}
-pipe{pts = {V(2.05, Ycr, 2.68), V(5.25, Ycr, 2.68), V(5.25, Ycr, 0.62), V(9.02, Ycr, 0.62), V(9.02, 7.66, 0.62), V(9.3, 7.66, 0.62)},
+pipe{pts = {V(2.55, Ycf, 2.34), V(B2X + 0.2, Ycf, 2.34)}, dn = 100, band = SUP, marks = {{1, 2.8, FR}, {1, 4.1, FR}}, name = "hp flow header"}
+dished(V(2.55, Ycf, 2.34), X * -1, 100)
+dished(V(B2X + 0.2, Ycf, 2.34), X, 100)
+dished(V(1.25, Ycr, 2.68), X * -1, 100)
+pipe{pts = {V(1.25, Ycr, 2.68), V(5.25, Ycr, 2.68), V(5.25, Ycr, 0.62), V(9.02, Ycr, 0.62), V(9.02, 7.66, 0.62), V(9.3, 7.66, 0.62)},
      dn = 100, band = RET, reverse = true, fit = {{2, 1.15, "bfv", X * -1}},
-     taps = {{1, 0.3, "vent", Z}, {3, 1.6, "drain", Z * -1}, {2, 0.6, "therm", X, FR}}, marks = {{1, 2.55, FR}, {2, 1.6, X}, {3, 2.95, FR}}, name = "return"}
+     taps = {{1, 1.1, "vent", Z}, {3, 1.6, "drain", Z * -1}, {2, 0.6, "therm", X, FR}}, marks = {{1, 3.35, FR}, {2, 1.6, X}, {3, 2.95, FR}}, name = "return"}
 for _, hx in ipairs{1.65, 3.55} do
   local x = hx + 1.1
   pipe{pts = {V(x, Ycf, HPZ + 0.085), V(x, Ycf, 2.34)}, dn = 80, band = SUP, fit = {{1, 0.22, "flex"}}, name = "hp flow"}
@@ -1374,9 +1391,9 @@ for _, hx in ipairs{1.65, 3.55} do
 end
 for _, x in ipairs{B1X, B2X} do
   for _, q in ipairs{{Ycf, 2.30}, {Ycr, 0.62}} do
-    -- the upper branch is 0.16 m long, too short for a valve in front of the nozzle flange
-    pipe{pts = {V(x, q[1], q[2]), V(x, BY - buf_r - 0.09, q[2])}, dn = 80, name = "buffer branch",
-         fit = q[2] < 1 and {{1, 0.34, "bfv", X}} or nil}
+    -- the shut-off valve is bolted to the vessel nozzle; the insulation stops short of its bolts
+    pipe{pts = {V(x, q[1], q[2]), V(x, BY - buf_r - 0.08, q[2])}, dn = 80, name = "buffer branch",
+         fit = {{1, -0.0565, "bfv", X, "b"}}}
     tee(V(x, q[1], q[2]), Y, 100, 80)
   end
 end
@@ -1384,7 +1401,7 @@ end
 
 -- vessel connections
 pipe{pts = {V(8.55, 6.65, 0.312), V(8.55, 6.65, 0.22), V(8.55, Ycr, 0.22), V(8.55, Ycr, 0.55)}, dn = 25, name = "ev2"}
-pipe{pts = {V(5.75, 1.9, 0.31), V(5.75, 1.9, 0.22), V(5.75, 1.35, 0.22), V(5.25, 1.35, 0.22), V(5.25, 1.35, 0.55)}, dn = 25, name = "ev1"}
+pipe{pts = {V(5.75, 1.9, 0.31), V(5.75, 1.9, 0.22), V(5.75, S1Y, 0.22), V(5.25, S1Y, 0.22), V(5.25, S1Y, 0.55)}, dn = 25, name = "ev1"}
 
 -- buffer outlets to set 2 suction
 pipe{pts = {V(B1X, BY, 2.97), V(B1X, BY, 3.22), V(8.0, BY, 3.22), V(8.0, S2Y, 3.22), V(8.0, S2Y, ZA), V(P2[2] + 0.2, S2Y, ZA)},
@@ -1401,9 +1418,9 @@ local function pump_set(xs, y0, sy, band_col, dz)
   for i, x in ipairs(xs) do
     if stage == 8 then pump(x, y0, false) elseif stage == (band_col == BRN and 4 or 7) then
     local suction = y0 - 0.45
-    -- valve and rubber joint fill the run from header to pump: no length left for a strainer here
+    -- header, strainer, valve, rubber joint, pump: flange to flange
     pipe{pts = {V(x, sy, ZA), V(x, suction - 0.003, ZA)}, dn = 100, name = "suction",
-         fit = {{1, 0.351, "bfv", Z, "b"}, {1, -0.12, "flex", nil, "b"}}}
+         fit = {{1, -0.481, "strainer", Z * -1, "b"}, {1, -0.296, "bfv", Z, "b"}, {1, -0.12, "flex", nil, "b"}}}
     tee(V(x, sy, ZA), Y, 125, 100)
     local dy = y0 - 0.30
     pipe{pts = {V(x, dy, ZA + 0.303), V(x, dy, dz)}, dn = 100, band = band_col, name = "discharge",
