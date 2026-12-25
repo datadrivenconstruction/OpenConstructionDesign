@@ -730,7 +730,7 @@ fn gable_elevation_draws_only_visible_lines() {
     // the lines of the roof's own gutters and downpipes, from their bodies: they stand before the wall
     let fr = Frame { o: v2(-2.0, -3.0), u: v2(1.0, 0.0), far: None, cut: false };
     let mut own = vec![];
-    drain_prims(&m.roof_drains(), &fr, &section::Occluders::default(), &mut own, &mut |_| {});
+    drain_prims(&m.roof_drains().iter().collect::<Vec<_>>(), &fr, &section::Occluders::default(), &mut own, &mut |_| {});
     let own: Vec<(i64, V2, V2)> = own
         .iter()
         .filter_map(|p| match p {
