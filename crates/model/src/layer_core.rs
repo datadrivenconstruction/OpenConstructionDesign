@@ -80,17 +80,19 @@ impl crate::Model {
 }
 
 /// Roof thickness from the top down to the underside of the structural layer, inclusive (layers top to bottom).
-/// Coverings and membranes are no structure, and on ties the lowest layer counts: a wall does not run
+/// Thin coverings on top are no structure, and on ties the lowest layer counts: a wall does not run
 /// through the insulation up to the tiles.
 pub(crate) fn roof_structure_depth(db: &Connection, stype: i64) -> Result<f64, Error> {
     let mut st = db.prepare_cached("SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos")?;
     let mut layers: Vec<(String, f64)> = st.query_map([stype], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     layers.reverse();
-    let covers = |m: &str| {
-        crate::material_look::look_of(m).is_some_and(|l| ["roof_tile", "slate", "ceramic", "roofing"].contains(&l.key))
+    // a name alone does not tell: waterproof concrete and clay tile slabs carry
+    let covers = |(m, t): &(String, f64)| {
+        *t < 0.1
+            && crate::material_look::look_of(m)
+                .is_some_and(|l| ["roof_tile", "slate", "ceramic", "roofing"].contains(&l.key))
     };
-    let at: Vec<usize> = (0..layers.len()).filter(|&i| !covers(&layers[i].0)).collect();
-    let body: Vec<(String, f64)> = at.iter().map(|&i| layers[i].clone()).collect();
-    let i = core_index(db, &body).map_or(0, |i| at[i]);
+    let body = layers.len() - layers.iter().rev().take_while(|l| covers(l)).count();
+    let i = core_index(db, &layers[..body]).unwrap_or(0);
     Ok(layers[i..].iter().map(|l| l.1).sum())
 }
