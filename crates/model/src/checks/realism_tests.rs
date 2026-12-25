@@ -688,10 +688,11 @@ fn a_full_turn_too_tight_to_bend_is_a_turned_part() {
 
 #[test]
 fn a_section_swept_once_round_a_fine_ring_is_a_turned_part() {
-    // an angle for the wall of a hollow body: `x` across the path, positive towards the centre
-    let wall = |x: f64| {
+    // an angle for the wall of a hollow body. On a level ring `x` points to the centre and `y` along
+    // the axis; on an upright one `x` runs along the axis and `y` outwards
+    let wall = |x: f64, y: f64| {
         let (a, b, t) = (x - 0.05, x + 0.05, 0.008);
-        let pts = [(a, 0.3), (b, 0.3), (b, 0.3 + t), (a + t, 0.3 + t), (a + t, 0.4), (a, 0.4)];
+        let pts = [(a, y), (b, y), (b, y + t), (a + t, y + t), (a + t, y + 0.1), (a, y + 0.1)];
         Section::polygon(pts.iter().map(|&(x, y)| v2(x, y)).collect())
     };
     // `turns` of 1.0 closes the ring; `upright` stands it in a vertical plane
@@ -708,15 +709,15 @@ fn a_section_swept_once_round_a_fine_ring_is_a_turned_part() {
         m.add_solid(&solid(l, mat, Form::Sweep { profile, path: Path3::polyline(pts) })).unwrap();
         left_over(&m, &[key]).len()
     };
-    let casing = || wall(0.0);
-    for upright in [false, true] {
-        assert_eq!(swept("S355", casing(), 0.19, 96, 1.0, upright, K_BENT), 0, "a casing, upright {upright}");
-    }
+    let casing = || wall(0.0, 0.3);
+    assert_eq!(swept("S355", casing(), 0.19, 96, 1.0, false, K_BENT), 0, "a casing");
+    assert_eq!(swept("S355", wall(0.0, 0.0), 0.19, 96, 1.0, true, K_BENT), 0, "a casing on a level axis");
+    assert_eq!(swept("S355", casing(), 0.19, 96, 1.0, true, K_BENT), 1, "0.3 m further out it is a large ring");
     assert_eq!(swept("S355", casing(), 0.19, 96, 0.7, false, K_BENT), 1, "an opened ring stays judged");
     assert_eq!(swept("S355", casing(), 0.19, 8, 1.0, false, K_BENT), 1, "an octagon frame is bent");
     assert_eq!(swept("S355;bent=hot", casing(), 0.19, 96, 1.0, false, K_BENT), 1, "bent by its author");
     // the section carried 0.6 m outwards of a small path is a large ring
-    assert_eq!(swept("S355", wall(-0.6), 0.19, 96, 1.0, false, K_BENT), 1, "an offset section");
+    assert_eq!(swept("S355", wall(-0.6, 0.3), 0.19, 96, 1.0, false, K_BENT), 1, "an offset section");
 }
 
 #[test]
