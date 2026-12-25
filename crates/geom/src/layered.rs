@@ -162,7 +162,7 @@ pub struct Joined {
     /// Filler polygons at nodes of 3+ walls.
     pub fillers: Vec<Vec<V2>>,
     /// Owner of each filler (wall, layer): the highest-priority layer at the node,
-    /// ties broken by the lower wall index. Its area counts toward the owner's quantities.
+    /// ties broken by the higher wall, then the lower wall index. Its area counts toward the owner's quantities.
     pub filler_owners: Vec<(usize, usize)>,
 }
 
@@ -899,7 +899,8 @@ fn corner_override(
     out
 }
 
-/// Owner of a node filler: the most important layer, ties broken by lower indices.
+/// Owner of a node filler: the most important layer, ties broken by the higher wall (the filler is
+/// as high as its owner), then by lower indices.
 fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
     ends.iter()
         .flat_map(|e| {
@@ -909,7 +910,10 @@ fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
                 .enumerate()
                 .map(move |(h, l)| (l.priority, e.strip, h))
         })
-        .min_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)))
+        .min_by(|x, y| {
+            let h = |s: usize| strips[s].height;
+            y.0.cmp(&x.0).then(h(y.1).total_cmp(&h(x.1))).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2))
+        })
         .map(|(_, s, h)| (s, h))
         .unwrap_or((ends[0].strip, 0))
 }

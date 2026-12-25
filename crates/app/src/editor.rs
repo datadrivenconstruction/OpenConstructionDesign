@@ -2776,7 +2776,8 @@ impl Editor {
             for m in &extra {
                 meshes.push(mesh(i as u32, 4, m));
             }
-            if stacked {
+            let owned: Vec<usize> = (0..fillers.len()).filter(|&f| wc.filler_owners[f].0 == i).collect();
+            if stacked && owned.is_empty() {
                 continue;
             }
             let mut plain: Option<Vec<Vec<ddc_geom::Solid>>> = None;
@@ -2850,6 +2851,31 @@ impl Editor {
                     out
                 }
             };
+            for f in owned {
+                let (f, b, l) = (&fillers[f], &cut.fillers[f], wc.filler_owners[f].1);
+                let body = match b {
+                    Ok(b) => Some(b.mesh.clone()),
+                    Err(e) => {
+                        issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
+                        ddc_geom::Profile::new(f.ring.clone(), vec![], tol)
+                            .ok()
+                            .and_then(|p| ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).triangulate().ok())
+                            .map(|mut m| {
+                                m.positions.iter_mut().for_each(|p| p.z += f.zb);
+                                m
+                            })
+                    }
+                };
+                // a filler wholly inside a hole of its wall is gone
+                let mut lost = vec![];
+                let m = body.map(|m| carve(shaped(&m, l), &mut lost));
+                if let Some(m) = m.filter(|m| lost.is_empty() && !m.triangles.is_empty()) {
+                    meshes.push(mesh(i as u32, wtag(l), &m));
+                }
+            }
+            if stacked {
+                continue;
+            }
             if !leans[i].is_plain() {
                 let lm = match (&arcs, bulges[i] != 0.0) {
                     (Some(w), true) => {
@@ -2911,20 +2937,6 @@ impl Editor {
                             {
                                 meshes.push(mesh(i as u32, wtag(l), &m));
                             }
-                        }
-                    }
-                }
-            }
-        }
-        for (f, b) in fillers.iter().zip(&cut.fillers) {
-            match b {
-                Ok(b) => meshes.push(mesh(crate::scene_ids::EDITOR_MISC, 3, &b.mesh)),
-                Err(e) => {
-                    issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
-                    if let Ok(p) = ddc_geom::Profile::new(f.ring.clone(), vec![], tol) {
-                        if let Ok(m) = ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).triangulate()
-                        {
-                            meshes.push(mesh(crate::scene_ids::EDITOR_MISC, 3, &m));
                         }
                     }
                 }

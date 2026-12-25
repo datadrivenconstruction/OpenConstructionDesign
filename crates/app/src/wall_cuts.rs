@@ -19,6 +19,8 @@ const KEEP: usize = 64;
 pub struct WallCut {
     pub fps: Vec<Vec<Vec<Profile>>>,
     pub fillers: Vec<Filler>,
+    /// Owner of each filler: (wall, layer).
+    pub filler_owners: Vec<(usize, usize)>,
     pub cut: Cuts,
     /// Walls whose joined outline failed and are drawn without joins, with the reason.
     pub uncut: Vec<(usize, String)>,
@@ -52,7 +54,7 @@ impl WallCuts {
         tol: Tol,
     ) -> Arc<WallCut> {
         if !self.on {
-            return Arc::new(compute(strips, prefs, ops, &slabs, vec![], height, tol));
+            return Arc::new(compute(strips, prefs, ops, &slabs, vec![], tol));
         }
         let (slabs, bad) = reaching(strips, slabs, height, tol);
         let key = format!("{strips:?}|{prefs:?}|{ops:?}|{slabs:?}|{bad:?}|{height:?}");
@@ -61,7 +63,7 @@ impl WallCuts {
             return c.clone();
         }
         // unlocked: a worker building storeys shares the store with the window
-        let c = Arc::new(compute(strips, prefs, ops, &slabs, bad, height, tol));
+        let c = Arc::new(compute(strips, prefs, ops, &slabs, bad, tol));
         let mut map = store();
         if map.len() >= KEEP {
             map.clear();
@@ -102,7 +104,6 @@ fn compute(
     ops: &[Vec<Opening>],
     slabs: &[Cutter],
     bad: Vec<CutError>,
-    height: f64,
     tol: Tol,
 ) -> WallCut {
     let (fps, joined, uncut) = match join_tolerant(strips, prefs, tol) {
@@ -116,24 +117,20 @@ fn compute(
             (strips.iter().enumerate().map(plain).collect(), None, vec![])
         }
     };
-    let fillers: Vec<Filler> = joined
-        .as_ref()
-        .map(|j| {
-            j.fillers
-                .iter()
-                .map(|f| Filler {
-                    ring: f.clone(),
-                    zb: 0.0,
-                    zt: height,
-                })
-                .collect()
+    let (rings, filler_owners) = joined.map(|j| (j.fillers, j.filler_owners)).unwrap_or_default();
+    let fillers: Vec<Filler> = rings
+        .into_iter()
+        .zip(&filler_owners)
+        .map(|(ring, o)| {
+            let s = &strips[o.0];
+            Filler { ring, zb: s.base, zt: s.base + s.height }
         })
-        .unwrap_or_default();
+        .collect();
     let mut cut = cut_walls(strips, &fps, ops, slabs, &fillers, tol);
     if !bad.is_empty() {
         cut.skipped.splice(0..0, bad);
     }
-    WallCut { fps, fillers, cut, uncut }
+    WallCut { fps, fillers, filler_owners, cut, uncut }
 }
 
 #[cfg(test)]

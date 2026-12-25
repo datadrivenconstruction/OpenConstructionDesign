@@ -1272,6 +1272,8 @@ pub(crate) struct LevelWalls {
     pub ids: Vec<i64>,
     /// Layer rings: (wall, layer, plan rings, bottom, top), for column deduction.
     pub layers: Vec<(i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64)>,
+    /// Joint fillers: (owner wall, its layer, plan ring); as high as the owner.
+    pub fillers: Vec<(i64, i64, Vec<ddc_geom::V2>)>,
     /// The same per wall (a joint filler belongs to its owner), for partial recompute.
     pub pieces: Pieces,
 }
@@ -1766,10 +1768,12 @@ fn build_walls(
             None => area * strips[w].height,
         };
     }
-    for (poly, (w, _)) in fillers {
+    let mut owned = vec![];
+    for (poly, (w, l)) in fillers {
         if let Some(p) = pieces.get_mut(&walls[w].0) {
             p.fillers.push(poly.clone());
         }
+        owned.push((walls[w].0, l as i64, poly.clone()));
         polys.push(poly);
     }
     let axes = AxisIndex::new(&strips);
@@ -1838,6 +1842,7 @@ fn build_walls(
         undrawn,
         ids: walls.iter().map(|w| w.0).collect(),
         layers,
+        fillers: owned,
         pieces,
     })
 }
