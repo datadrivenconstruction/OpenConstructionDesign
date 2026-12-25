@@ -8,7 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
 - Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner. In an existing project a wall takes the new top when it or its roof is edited.
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
-- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. A wall near the edge of the roof keeps its height past it.
+- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. A tall wall piece that runs out in line with a gable wall ends at the roof edge too, unless it is longer than the house or another building stands beside it. Any other wall near the edge of the roof keeps its height past it.
 - A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a wall that rises above the roof it is attached to.
