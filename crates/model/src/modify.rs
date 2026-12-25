@@ -1088,7 +1088,31 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             )?;
             let w = wall_row(db, wall)?;
             if w.bulge != 0.0 {
-                return me(ModifyError::Unsupported("move along arc", t));
+                if xf.m != [[1.0, 0.0], [0.0, 1.0]] {
+                    return me(ModifyError::Unsupported("rotate/mirror/scale without its arc wall", t));
+                }
+                let Some((ax, o0, o1)) = crate::walls::arc_and_faces(db, wall)? else {
+                    return me(ModifyError::Degenerate(Target::Wall(wall)));
+                };
+                // the place on the arc nearest to where the middle was dragged
+                let to = ax.point_at(along + width / 2.0) + v2(xf.t.0, xf.t.1);
+                if (to - ax.center).len() < 1e-6 {
+                    return me(ModifyError::OpeningOutside(id));
+                }
+                let (x, m) = (ax.param_of(to), ax.opening_margin(width, o0, o1));
+                let na = x - width / 2.0;
+                if na < m - EPS || na + width > ax.length() - m + EPS {
+                    return me(ModifyError::OpeningOutside(id));
+                }
+                db.execute("UPDATE opening SET along=?2 WHERE id=?1", params![id, na])?;
+                let fill = match map.fills.get(&id) {
+                    Some(c) => Some(*c),
+                    None => fill_of(db, id)?,
+                };
+                if let Some(c) = fill {
+                    db.execute("UPDATE comp SET x=?2 WHERE id=?1", params![c, x])?;
+                }
+                return Ok(());
             }
             let d = sub(w.b, w.a);
             let l = len(d);
