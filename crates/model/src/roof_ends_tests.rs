@@ -355,3 +355,46 @@ fn a_tall_building_beside_a_low_annex_roof_is_not_cut() {
         }
     }
 }
+
+/// A wall moved under a finished roof, inwards and outwards: the walls joined to it follow, and
+/// neither it nor they come out of the roof. One undo step brings everything back.
+#[test]
+fn walls_joined_to_a_moved_wall_are_trimmed_again() {
+    let axes = |h: &House, walls: &[i64]| walls.iter().map(|&w| h.axis(w)).map(|(a, b)| [a.x, a.y, b.x, b.y]).collect::<Vec<_>>();
+    let mut bad = vec![];
+    for height in [3.0, 9.0] {
+        // the first wall is an eave wall, the second a gable wall
+        for (k, by) in [(0, (0.0, 1.0)), (0, (0.0, -0.4)), (1, (-1.0, 0.0)), (1, (0.4, 0.0))] {
+            let mut h = house(0.3, 0.2);
+            let walls = h.ring(&SQUARE, height);
+            let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.8);
+            let (tops, plan) = (h.rows(), axes(&h, &walls));
+            h.m.move_elements(&[crate::modify::Target::Wall(walls[k])], by).unwrap();
+            let g = h.m.roof_geometry(roof).unwrap();
+            for (i, points) in h.points(&walls).into_iter().enumerate() {
+                let over = points.iter().filter_map(|p| g.surface_at(v2(p.x, p.y)).map(|z| p.z - z)).fold(f64::MIN, f64::max);
+                if over > 1e-3 {
+                    bad.push((height, k, by, i, over));
+                }
+            }
+            let (_, end) = h.axis(walls[(k + 3) % 4]);
+            let start = h.axis(walls[k]).0;
+            assert!((end - start).len() < 1e-9, "the corner stays closed");
+            h.m.undo().unwrap();
+            assert_eq!((h.rows(), axes(&h, &walls)), (tops, plan), "one undo");
+        }
+    }
+    assert!(bad.is_empty(), "(wall height, moved wall, by, wall, above the roof): {bad:?}");
+}
+
+/// A sloped top set by hand stays where it is on the plan when the wall's start follows a move.
+#[test]
+fn a_top_set_by_hand_keeps_its_place_when_a_joined_wall_moves() {
+    let mut h = house(0.3, 0.2);
+    let walls = h.ring(&SQUARE, 3.0);
+    h.m.set_wall_top_profile(walls[1], Some(&[(0.0, 3.0), (4.0, 5.0), (8.0, 3.0)])).unwrap();
+    h.m.move_elements(&[crate::modify::Target::Wall(walls[0])], (0.0, 1.0)).unwrap();
+    let top = h.top(walls[1]).unwrap();
+    assert!((ddc_geom::top::height_at(&top, 3.0) - 5.0).abs() < 1e-6, "{top:?}");
+    assert!((ddc_geom::top::height_at(&top, 0.0) - 3.5).abs() < 1e-6, "{top:?}");
+}
