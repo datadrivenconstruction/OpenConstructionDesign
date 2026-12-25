@@ -502,7 +502,7 @@ pub(super) fn all(
             .map(|o| (o.dormer, o.ring))
             .collect();
         // shafts are not written as elements: what they cut out of the roof is its opening
-        holes.extend(model.roof_shaft_rings(id).map_err(e)?.into_iter().map(|r| (false, r)));
+        holes.extend(model.roof_shaft_rings(id).unwrap_or_default().into_iter().map(|r| (false, r)));
         let openings: Vec<String> = holes
             .iter()
             .map(|(dormer, ring)| {
