@@ -1170,9 +1170,6 @@ fn sync_group(
             sy.roles.insert(w.rel, role);
         }
         // new walls still waiting in `run` have no id yet, and their openings would look hostless
-        if w.wall_rel.is_some() && run.last().is_some_and(|l| l.table == "wall") {
-            flush(cx, out, sy, &mut run)?;
-        }
         let host_gone = w
             .wall_rel
             .is_some_and(|r| !cx.slots.contains_key(&(sy.slot0 + r)));
@@ -2658,8 +2655,6 @@ fn write_values(
     for (rel, r) in sy.recs.iter_mut() {
         if sy.fresh.contains(rel) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
-        } else if r.table == "wall" && r.row != 0 && !sy.held.contains(&r.id) {
-            r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(r.row);
         }
     }
     sets.extend(recipe_props(sy, pid, head));
