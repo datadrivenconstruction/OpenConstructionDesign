@@ -1611,6 +1611,11 @@ pub(crate) fn snapshot_except(
         }
         clip.tables.push((s.t.to_string(), r));
     }
+    let hosts: Vec<(&str, i64)> = set.iter().flat_map(|(t, ids)| ids.iter().map(move |i| (*t, *i))).collect();
+    let wells = crate::stair_well::follow::clipped(db, &hosts, |t, i| contains(&set, t, i))?;
+    if !wells.rows.is_empty() {
+        clip.tables.push((crate::stair_well::follow::CLIPPED.to_string(), wells));
+    }
     read_dicts(db, &mut clip, &mut used, &swept)?;
     // level of the host wall: a standalone opening uses it to find a wall on the target floor
     read_hosts(db, &mut clip, &set)?;
@@ -2289,6 +2294,12 @@ impl<'a> Paster<'a> {
         let mut v = self.pairs();
         v.retain(|p| !self.existing.contains(&(p.0.to_string(), p.1)));
         v
+    }
+
+    /// The wells of the snapshot for what [`Self::run`] placed.
+    pub(crate) fn place_wells(&self, snaps: &mut Snapshots) -> Result<(), Error> {
+        let Some(rows) = self.clip.rows(crate::stair_well::follow::CLIPPED) else { return Ok(()) };
+        crate::stair_well::follow::placed(self.db, snaps, rows, |t, id| self.map.get(t)?.get(&id).copied())
     }
 
     pub(crate) fn prefill(&mut self, t: &str, old: i64, new: i64) {
@@ -3325,6 +3336,7 @@ fn paste_in(
     }
     p.paste_materials()?;
     p.run(snaps)?;
+    p.place_wells(snaps)?;
     p.lift_terrains()?;
     p.paste_mesh_materials()?;
     let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;

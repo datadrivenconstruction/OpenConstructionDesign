@@ -633,3 +633,91 @@ fn stairs_arrayed_along_a_line_take_their_openings_off_the_floor() {
     m.undo().unwrap();
     assert!((area(&m, slab) - was).abs() < 1e-9);
 }
+
+fn all_clear(m: &Model) -> bool {
+    let gen = crate::hvac_profile::packs().resolve("generic").unwrap();
+    let f = PlanFacts::from_model(m, &gen).unwrap();
+    f.stairs.iter().all(|s| s.vals.get("headroom").map_or(true, |h| *h >= 2.0 - 1e-9))
+}
+
+fn of_table(made: &[(String, i64)], t: &str) -> i64 {
+    made.iter().find(|x| x.0 == t).unwrap().1
+}
+
+#[test]
+fn a_pasted_stair_has_an_opening_that_follows_it() {
+    let same = |dy: f64| crate::PasteOpts { dx: 0.0, dy, level: crate::PlaceLevel::Same };
+    let (mut m, _, _, slab, stair) = welled();
+    let well = m.shaft_ids().unwrap()[0];
+    let was = area(&m, slab);
+    for items in [vec![("stair", stair), ("shaft", well)], vec![("stair", stair)]] {
+        let clip = m.clip_copy(&items).unwrap();
+        let made = m.clip_paste(&clip, &same(3.0)).unwrap().created;
+        for _ in 0..2 {
+            assert_eq!(m.shaft_ids().unwrap().len(), 2, "{items:?}");
+            assert!((area(&m, slab) - (2.0 * was - 100.0)).abs() < 1e-6, "{}", area(&m, slab));
+            assert!(all_clear(&m));
+            m.move_elements(&[crate::Target::Stair(of_table(&made, "stair"))], (1.0, 1.0)).unwrap();
+        }
+        for _ in 0..3 {
+            m.undo().unwrap();
+        }
+        assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+        assert!((area(&m, slab) - was).abs() < 1e-9);
+        assert!(m.check_integrity().unwrap().is_empty());
+
+        // into another project, through the text of the clipboard
+        let clip = crate::Clip::from_text(&clip.to_text()).unwrap();
+        let (mut other, _, _, floor) = building(3.0);
+        let made = other.clip_paste(&clip, &same(0.0)).unwrap().created;
+        for _ in 0..2 {
+            assert_eq!(other.shaft_ids().unwrap().len(), 1, "{items:?}");
+            assert!((area(&other, floor) - was).abs() < 1e-6);
+            other.move_elements(&[crate::Target::Stair(of_table(&made, "stair"))], (1.0, 3.0)).unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_pasted_stair_whose_well_a_hand_took_away_stays_shut() {
+    let (mut m, _, _, slab, stair) = welled();
+    let well = m.shaft_ids().unwrap()[0];
+    m.delete_shaft(well).unwrap();
+    let clip = m.clip_copy(&[("stair", stair)]).unwrap();
+    m.clip_paste(&clip, &crate::PasteOpts { dx: 0.0, dy: 3.0, level: crate::PlaceLevel::Same }).unwrap();
+    assert!(m.shaft_ids().unwrap().is_empty());
+    assert!((area(&m, slab) - 100.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_stair_placed_as_a_group_has_an_opening_that_follows_it() {
+    for (rot, mirror) in [(0.0, false), (std::f64::consts::FRAC_PI_2, false), (0.0, true)] {
+        let (mut m, l1, l2, slab, stair) = welled();
+        let well = m.shaft_ids().unwrap()[0];
+        let was = area(&m, slab);
+        let (group, first) = m.group_create("Stair", &[("stair", stair), ("shaft", well)]).unwrap();
+        let inst = m.group_place_turned(group, l1, 6.0, 5.8, rot, mirror).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 2);
+        assert!((area(&m, slab) - (2.0 * was - 100.0)).abs() < 1e-6, "{rot} {mirror}: {}", area(&m, slab));
+        let in_groups = |m: &Model| -> Vec<Option<i64>> {
+            m.shaft_ids().unwrap().iter().map(|s| m.group_of("shaft", *s).unwrap()).collect()
+        };
+        let both = |v: Vec<Option<i64>>| v.contains(&Some(first)) && v.contains(&Some(inst));
+        m.update_level(l2, "L2", 3.6).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 2);
+        assert!(all_clear(&m), "{rot} {mirror}");
+        assert!(both(in_groups(&m)));
+        // an edit of the definition leaves both wells following
+        m.group_finish_edit(first, &[], &[]).unwrap();
+        m.update_level(l2, "L2", 3.2).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 2);
+        assert!(all_clear(&m), "{rot} {mirror}");
+        assert!(both(in_groups(&m)));
+        assert!(m.check_integrity().unwrap().is_empty());
+        for _ in 0..4 {
+            m.undo().unwrap();
+        }
+        assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+        assert!((area(&m, slab) - was).abs() < 1e-9);
+    }
+}

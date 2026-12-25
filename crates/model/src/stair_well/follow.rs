@@ -19,8 +19,9 @@ use rusqlite::types::Value;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
 use super::{ramp_stretches, stretches, CLEAR};
+use crate::clip::ClipRows;
 use crate::ops::Inv;
-use crate::{Error, Model, ShaftSpec};
+use crate::{Error, Model, ShaftSpec, Snapshots};
 
 type Rows = HashMap<String, HashSet<i64>>;
 
@@ -736,46 +737,122 @@ pub(crate) fn merged(db: &Connection, their: &Path, base: &Path, inv: Inv) -> Re
     Ok(w.inv.then(inv))
 }
 
-/// Copies made in a batch that undoes new `prop` rows itself: a copied stair keeps its well as the
-/// source does, and the shafts copied with it are its own.
-pub(crate) fn copied(db: &Connection, pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
-    if !pairs.iter().any(|p| Host::of(p.0, 0).is_some()) || !any(db)? {
-        return Ok(());
+/// Table of a clipboard snapshot with the wells of its stairs and ramps: what they are kept as
+/// (`ref` 0, or the slab of `slab`), and the shafts of the snapshot that are theirs (`shaft`, or
+/// `hand` when a hand has changed the well).
+pub(crate) const CLIPPED: &str = "stair_well";
+const CLIP_COLS: [&str; 5] = ["host", "id", "key", "ref", "value"];
+
+/// The wells of the hosts in `of`; `with` tells the slabs and shafts taken along.
+pub(crate) fn clipped(db: &Connection, of: &[(&str, i64)], with: impl Fn(&str, i64) -> bool) -> Result<ClipRows, Error> {
+    let mut out = ClipRows { cols: CLIP_COLS.map(String::from).to_vec(), rows: vec![] };
+    let hosts: BTreeSet<Host> = of.iter().filter_map(|&(t, id)| Host::of(t, id)).collect();
+    if hosts.is_empty() || !any(db)? {
+        return Ok(out);
     }
     let ls = links(db)?;
-    let w = Writer { db, inv: Inv::default() };
-    for &(table, old, new) in pairs {
-        let Some(h) = Host::of(table, old) else { continue };
+    for h in hosts {
         let Some(st) = state(db, h, &ls)? else { continue };
+        let mut add = |key: &str, id: i64, v: f64| {
+            let text = |s: &str| Value::Text(s.into());
+            out.rows.push(vec![text(h.table), Value::Integer(h.id), text(key), Value::Integer(id), Value::Real(v)]);
+        };
         let own: Vec<&Link> = ls.iter().filter(|l| l.host == h && l.alive).collect();
         let origins: Vec<V2> = h.origin(db)?.into_iter().collect();
         let mut off = st.off;
         for l in &own {
-            off |= !untouched(db, l, &origins)?;
+            off |= !(l.fresh || untouched(db, l, &origins)?);
         }
-        w.put(h.state(), new, "margin", st.margin)?;
+        add("margin", 0, st.margin);
         if let Some(c) = st.clear {
-            w.put(h.state(), new, "clear", c)?;
+            add("clear", 0, c);
         }
         if off {
-            w.put(h.state(), new, "off", 1.0)?;
+            add("off", 0, 1.0);
+            for l in own.iter().filter(|l| with("shaft", l.shaft)) {
+                add("hand", l.shaft, 1.0);
+            }
             continue;
         }
         if let Some(only) = &st.only {
-            w.put(h.state(), new, "only", 1.0)?;
-            for p in pairs.iter().filter(|p| p.0 == "slab" && only.contains(&p.1)) {
-                w.put(h.state(), new, &format!("slab:{}", p.2), 1.0)?;
+            // away from all the slabs it was kept to, a copy is opened as any stair is
+            let mut there = only.iter().filter(|&&s| with("slab", s)).peekable();
+            if only.is_empty() || there.peek().is_some() {
+                add("only", 0, 1.0);
+            }
+            for &s in there {
+                add("slab", s, 1.0);
             }
         }
-        for p in pairs.iter().filter(|p| p.0 == "shaft") {
-            if let Some(l) = own.iter().find(|l| l.shaft == p.1) {
-                w.put("stair_well", p.2, h.table, new as f64)?;
-                w.put("stair_well", p.2, "margin", l.margin)?;
-                w.put("stair_well", p.2, "fresh", 1.0)?;
+        for l in own.iter().filter(|l| with("shaft", l.shaft)) {
+            add("shaft", l.shaft, l.margin);
+        }
+    }
+    Ok(out)
+}
+
+/// Wells of the elements placed from a snapshot, in a batch that undoes new `prop` rows itself:
+/// each keeps its well as the source does, and the shafts placed with it are its own.
+/// `at`: the element a row of the snapshot became.
+pub(crate) fn placed(
+    db: &Connection,
+    snaps: &mut Snapshots,
+    clip: &ClipRows,
+    at: impl Fn(&str, i64) -> Option<i64>,
+) -> Result<(), Error> {
+    if clip.cols != CLIP_COLS {
+        return Ok(());
+    }
+    let w = Writer { db, inv: Inv::default() };
+    for of in clip.rows.chunk_by(|a, b| a[..2] == b[..2]) {
+        let [Value::Text(table), Value::Integer(old)] = &of[0][..2] else { continue };
+        let Some(h) = at(table, *old).and_then(|id| Host::of(table, id)) else { continue };
+        let rows: Vec<(&str, i64, f64)> = of
+            .iter()
+            .filter_map(|r| match &r[2..] {
+                [Value::Text(k), Value::Integer(id), v] => Some((k.as_str(), *id, real(v)?)),
+                _ => None,
+            })
+            .collect();
+        let shafts: Vec<(i64, f64)> =
+            rows.iter().filter(|r| r.0 == "shaft").filter_map(|r| Some((at("shaft", r.1)?, r.2))).collect();
+        let has = |key: &str| rows.iter().any(|r| r.0 == key);
+        let by_hand = rows.iter().any(|r| r.0 == "hand" && at("shaft", r.1).is_some());
+        // an instance of a group decides itself about a well that is not part of the group
+        let off = state(db, h, &[])?.map_or(has("off"), |s| by_hand || s.off && shafts.is_empty());
+        snaps.save(db, "prop", "ref", h.id)?;
+        db.execute("DELETE FROM prop WHERE kind=?1 AND ref=?2", params![h.state(), h.id])?;
+        for &(key, id, v) in &rows {
+            match key {
+                "margin" | "clear" | "only" => w.put(h.state(), h.id, key, v)?,
+                "slab" => {
+                    if let Some(s) = at("slab", id) {
+                        w.put(h.state(), h.id, &format!("slab:{s}"), v)?;
+                    }
+                }
+                _ => {}
             }
+        }
+        if off {
+            w.put(h.state(), h.id, "off", 1.0)?;
+        }
+        for (shaft, margin) in shafts {
+            snaps.save(db, "prop", "ref", shaft)?;
+            db.execute("DELETE FROM prop WHERE kind='stair_well' AND ref=?1", [shaft])?;
+            w.put("stair_well", shaft, h.table, h.id as f64)?;
+            w.put("stair_well", shaft, "margin", margin)?;
+            w.put("stair_well", shaft, "fresh", 1.0)?;
         }
     }
     Ok(())
+}
+
+/// [`clipped`] and [`placed`] for copies made in one batch.
+pub(crate) fn copied(db: &Connection, snaps: &mut Snapshots, pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
+    let to: HashMap<(&str, i64), i64> = pairs.iter().map(|p| ((p.0, p.1), p.2)).collect();
+    let of: Vec<(&str, i64)> = to.keys().copied().collect();
+    let clip = clipped(db, &of, |t, id| to.contains_key(&(t, id)))?;
+    placed(db, snaps, &clip, |t, id| to.get(&(t, id)).copied())
 }
 
 /// Slab `new` was split off slab `old`, in a batch that undoes new `prop` rows itself: a well kept

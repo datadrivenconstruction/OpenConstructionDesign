@@ -854,6 +854,7 @@ impl Model {
         self.batch_in("wall_group_place", &tables, |db, s| {
             let mut p = Paster::new(db, &def, &o)?;
             p.run(s)?;
+            p.place_wells(s)?;
             s.watermark(db, "load")?;
             let loads = crate::floor_loads::of_group(db, group, &def.loads)?;
             crate::floor_loads::insert(db, &loads, &p.pairs())?;
@@ -1136,6 +1137,7 @@ impl Model {
                         p.omit(k, *key);
                     }
                     p.run(s)?;
+                    p.place_wells(s)?;
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
                     let members: Vec<crate::floor_loads::SyncMember> = members_of(db, *other)?
