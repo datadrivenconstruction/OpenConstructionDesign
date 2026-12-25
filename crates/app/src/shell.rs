@@ -525,6 +525,11 @@ fn discrete_gpu(_: Option<&RenderState>) -> bool {
 }
 
 
+/// The letters that made a command are not typing for the tool it armed.
+fn drop_typed(ctx: &egui::Context) {
+    ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Text(_))));
+}
+
 /// Letters typed right after a Ctrl/Alt combo belong to what that combo opened (or to a browser
 /// shortcut the page did not get), never to a two-letter command.
 const AFTER_COMBO_S: f64 = 0.3;
@@ -1197,11 +1202,11 @@ impl EditorApp {
                 if shift_chord {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
+                        drop_typed(ctx);
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
                     if self.seq_key(physical_key.unwrap_or(key), now) {
-                        // the letters that made the command are not typing for the tool it armed
-                        ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Text(_))));
+                        drop_typed(ctx);
                     }
                 }
                 continue;
@@ -2637,6 +2642,63 @@ mod tests {
             frame(&mut a, &ctx, 0.5, vec![text("a")]);
             assert!(a.ed.tool.arc, "one frame: {one_frame}");
         }
+    }
+
+    /// Every two-letter command leaves its tool as the ribbon does, in a Latin and in a
+    /// non-Latin layout, and no typed character is left in the frame for anything it armed.
+    #[test]
+    fn every_two_letter_command_arms_like_the_ribbon() {
+        let state = |a: &EditorApp| {
+            format!(
+                "{:?} {:?} arc={} input={:?} opening={} 3d={}",
+                a.active_command(),
+                a.ed.wall_mode(),
+                a.ed.tool.arc,
+                a.ed.wall_draft().input,
+                a.ed.opening_mode,
+                a.view3d
+            )
+        };
+        let mut table = vec![];
+        let probe = app();
+        for first in ('A'..='Z').chain('0'..='9') {
+            for (seq, id) in probe.keys2.starting_with(first) {
+                // files and projects open system dialogs
+                if !["file.", "data.", "project.", "mgr.", "import", "export", "xlsx", "print"].iter().any(|p| id.contains(p)) {
+                    table.push((seq.to_string(), id.to_string()));
+                }
+            }
+        }
+        assert!(table.iter().any(|(s, _)| s == "WA"), "{table:?}");
+        let mut wrong = vec![];
+        for (seq, id) in &table {
+            for latin in [true, false] {
+                let mut by_ribbon = app();
+                by_ribbon.ed.set_mode(Mode::Select);
+                let ctx = egui::Context::default();
+                frame(&mut by_ribbon, &ctx, 0.0, vec![]);
+                by_ribbon.run(id);
+                frame(&mut by_ribbon, &ctx, 0.1, vec![]);
+
+                let mut by_keys = app();
+                by_keys.ed.set_mode(Mode::Select);
+                let ctx = egui::Context::default();
+                frame(&mut by_keys, &ctx, 0.0, vec![]);
+                for (n, ch) in seq.chars().enumerate() {
+                    let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
+                    // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
+                    let typed = if latin { ch.to_lowercase().to_string() } else { "\u{444}".to_string() };
+                    frame(&mut by_keys, &ctx, 0.1 * (n + 1) as f64, vec![letter(key), egui::Event::Text(typed)]);
+                }
+                let left = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
+                frame(&mut by_keys, &ctx, 0.4, vec![]);
+                let (want, got) = (state(&by_ribbon), state(&by_keys));
+                if left || want != got {
+                    wrong.push(format!("{seq} {id} latin={latin} text_left={left}: {got} / ribbon {want}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     /// Two letters within 800 ms run the command; a late second letter does not.
