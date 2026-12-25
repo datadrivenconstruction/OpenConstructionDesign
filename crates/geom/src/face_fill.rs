@@ -233,7 +233,11 @@ fn refill(mesh: &mut Mesh, touched: &[bool], from: usize, check: bool) -> usize 
         let Some(loops) = boundary_loops(ts) else {
             continue;
         };
-        if let Some(t) = fill_loops(&mesh.positions, &loops) {
+        if let Some(mut t) = fill_loops(&mesh.positions, &loops) {
+            // a boolean result keeps its few triangles: turned ones multiply over repeated cuts
+            if !check {
+                turn_flat(&mesh.positions, &mut t);
+            }
             // a curved face whose boundary happens to be planar (a sphere cap cut by one
             // plane) passes the loop check; every vertex of the face must lie in that plane
             if !check || face_in_plane(&mesh.positions, ts, &loops) {
