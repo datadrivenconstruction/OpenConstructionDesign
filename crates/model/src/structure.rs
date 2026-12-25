@@ -755,6 +755,84 @@ pub(crate) fn column_prisms(db: &Connection) -> Result<Vec<(Vec<V2>, f64, f64, b
         .collect())
 }
 
+/// Top and bottom of a wall that is not a plain prism, above its base.
+struct WallEnds {
+    a: V2,
+    dir: V2,
+    arc: Option<ddc_geom::arc::ArcAxis>,
+    top: Vec<(f64, f64)>,
+    /// Own top of the core layers, and which layers they are.
+    core: Option<Vec<(f64, f64)>>,
+    is_core: Vec<bool>,
+    base: Vec<(f64, f64)>,
+}
+
+impl WallEnds {
+    /// `None` for a wall with a flat top and bottom.
+    fn read(db: &Connection, shapes: &mut crate::cuts::Shapes, wall: i64) -> Result<Option<Self>, Error> {
+        type Row = ([f64; 6], i64, Option<String>, Option<String>);
+        let (g, wtype, top, core): Row = db
+            .prepare_cached("SELECT ax,ay,bx,by,bulge,height,wtype,top_profile,top_core FROM wall WHERE id=?1")?
+            .query_row([wall], |r| {
+                let g = [r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?];
+                Ok((g, r.get(6)?, r.get(7)?, r.get(8)?))
+            })?;
+        let line = |t: Option<String>| t.as_deref().and_then(crate::walls::parse_top_profile);
+        let top = line(top);
+        // the quantities know a raised bottom on straight walls only
+        let base = match g[4] == 0.0 {
+            true => crate::cuts::base_profile(db, shapes, wall)?,
+            false => None,
+        };
+        if top.is_none() && base.is_none() {
+            return Ok(None);
+        }
+        let core = top.as_ref().and(line(core));
+        let is_core = match core {
+            Some(_) => crate::layer_core::wall_core(db, wtype)?,
+            None => vec![],
+        };
+        let (a, b) = (v2(g[0], g[1]), v2(g[2], g[3]));
+        Ok(Some(Self {
+            a,
+            dir: (b - a) * (1.0 / (b - a).len().max(1e-300)),
+            arc: match g[4] == 0.0 {
+                true => None,
+                false => ddc_geom::arc::ArcAxis::new(a, b, g[4], ddc_geom::Tol::default()).ok(),
+            },
+            top: top.unwrap_or_else(|| vec![(0.0, g[5])]),
+            core,
+            is_core,
+            base: base.unwrap_or_else(|| vec![(0.0, 0.0)]),
+        }))
+    }
+
+    /// Volume of the section `pieces` between the heights `z` above the wall base inside layer `pos`.
+    fn overlap(&self, pos: i64, rings: &[Vec<V2>], pieces: &[Vec<V2>], z: (f64, f64)) -> f64 {
+        let top = match (&self.core, self.is_core.get(pos as usize)) {
+            (Some(c), Some(true)) => c,
+            _ => &self.top,
+        };
+        let (lo, hi) = (z.0.min(z.1), z.0.max(z.1));
+        let [top, base] = [top, &self.base].map(|l| ddc_geom::top::clamped(l, lo, hi));
+        let under = |r: &[V2], line: &[(f64, f64)]| match &self.arc {
+            Some(ax) => ddc_geom::top::integral_arc(r, poly::area(r).abs(), ax, line),
+            None => ddc_geom::top::integral(r, self.a, self.dir, line).abs(),
+        };
+        let mut sum = 0.0;
+        for ring in rings {
+            for piece in pieces {
+                let r = poly::clip_convex(ring, piece);
+                if r.len() >= 3 {
+                    // a hole runs the other way round
+                    sum += poly::area(&r).signum() * (under(&r, &top) - under(&r, &base));
+                }
+            }
+        }
+        sum.abs()
+    }
+}
+
 fn region_overlap(rings: &[Vec<V2>], pieces: &[Vec<V2>]) -> f64 {
     let pb =
         pieces
@@ -931,6 +1009,8 @@ pub(crate) fn apply(
     }
     // walls go around columns
     if !plans.is_empty() {
+        let mut shapes = crate::cuts::Shapes::default();
+        let mut ends: HashMap<i64, Option<WallEnds>> = HashMap::new();
         for (wall, pos, rings, z0, z1) in walls.iter().copied().flatten() {
             let wb = rings.iter().map(|r| bbox(r)).fold(
                 [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
@@ -947,7 +1027,13 @@ pub(crate) fn apply(
                 if !boxes_meet(wb, *bb) {
                     continue;
                 }
-                let v = region_overlap(rings, pieces) * ratio * z_overlap(*zr, (*z0, *z1));
+                if !ends.contains_key(wall) {
+                    ends.insert(*wall, WallEnds::read(db, &mut shapes, *wall)?);
+                }
+                let v = match &ends[wall] {
+                    Some(e) => e.overlap(*pos, rings, pieces, (zr.0 - z0, zr.1 - z0)) * ratio,
+                    None => region_overlap(rings, pieces) * ratio * z_overlap(*zr, (*z0, *z1)),
+                };
                 if v > 0.0 {
                     db.prepare_cached(
                         "UPDATE wall_qty SET volume = volume - ?3 WHERE wall=?1 AND pos=?2",
