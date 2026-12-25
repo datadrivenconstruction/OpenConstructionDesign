@@ -65,6 +65,13 @@ fn texts(s: &Shape, out: &mut Vec<String>) {
     }
 }
 
+/// What an opened file brings.
+fn house(a: &mut EditorApp) {
+    use ddc_io::sheets::dset_samples::{sample_into, Sample};
+    sample_into(&mut a.ed.model, Sample::parse("house").unwrap()).unwrap();
+    a.ed.reload().unwrap();
+}
+
 struct Win {
     a: EditorApp,
     ctx: egui::Context,
@@ -72,8 +79,8 @@ struct Win {
     size: egui::Vec2,
     /// Texts drawn in the last frame; one that was cut ends with "…".
     texts: Vec<String>,
-    /// Where each can be seen.
-    seen: Vec<(String, Rect)>,
+    /// Where each can be seen, and whether that is all of it.
+    seen: Vec<(String, Rect, bool)>,
 }
 
 impl Win {
@@ -95,6 +102,9 @@ impl Win {
             a.open_start();
         } else {
             a.chrome.start.open = false;
+            if PERSON.load(SeqCst) {
+                house(&mut a);
+            }
         }
         let ctx = ddc_ui::theme::headless_ctx();
         ctx.set_pixels_per_point(scale);
@@ -117,8 +127,9 @@ impl Win {
         for s in &out.shapes {
             texts(&s.shape, &mut self.texts);
             if let Shape::Text(t) = &s.shape {
-                let r = s.shape.visual_bounding_rect().intersect(s.clip_rect);
-                self.seen.push((t.galley.text().to_owned(), r));
+                let r = s.shape.visual_bounding_rect();
+                let whole = s.clip_rect.contains_rect(r.expand(4.0));
+                self.seen.push((t.galley.text().to_owned(), r.intersect(s.clip_rect), whole));
             }
         }
     }
@@ -527,6 +538,19 @@ fn update_popup_comes_at_every_start_of_the_day_and_offline() {
     }
 }
 
+/// The button that opens the sample is whole on the start page, and clear of the popup.
+fn sample_in_sight(w: &Win, at: &str) {
+    assert!(w.shown(), "{at}");
+    let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+    let label = w.a.sh.cat.t("empty.start_recent.action");
+    let shown = ddc_ui::rtl::display(&label).into_owned();
+    let sample: Vec<_> = w.seen.iter().filter(|(t, ..)| *t == label || *t == shown).collect();
+    assert!(sample.iter().any(|(_, _, whole)| *whole), "{at}: no whole button, {sample:?}, popup {popup:?}");
+    for (_, r, _) in sample.iter().filter(|(_, r, _)| r.is_positive()) {
+        assert!(!r.expand(space::SM).intersects(popup), "{at}: {r:?} under {popup:?}");
+    }
+}
+
 #[test]
 fn update_popup_never_covers_the_sample_button() {
     let _g = alone();
@@ -537,16 +561,30 @@ fn update_popup_never_covers_the_sample_button() {
             let mut w = Win::start_as(true, lang, scale);
             w.size = egui::vec2(px.0, px.1) / scale;
             w.frames(20);
-            let at = format!("{lang:?}, {px:?}, scale {scale}");
-            assert!(w.shown(), "{at}");
-            let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
-            let label = w.a.sh.cat.t("empty.start_recent.action");
-            let shown = ddc_ui::rtl::display(&label).into_owned();
-            let sample: Vec<Rect> = w.seen.iter().filter(|(t, _)| *t == label || *t == shown).map(|(_, r)| *r).collect();
-            // in the lowest windows the page may end above the button: it is scrolled to, not covered
-            assert!((px.1 < 1000.0 && scale > 1.0) || sample.iter().any(|r| r.is_positive()), "{at}: no button in {:?}", w.texts);
-            for r in sample.iter().filter(|r| r.is_positive()) {
-                assert!(!r.expand(space::SM).intersects(popup), "{at}: {r:?} under {popup:?}");
+            sample_in_sight(&w, &format!("{lang:?}, {px:?}, scale {scale}"));
+        }
+    }
+}
+
+#[test]
+fn update_popup_leaves_the_sample_button_in_sight_in_every_language() {
+    let _g = alone();
+    let low = ddc_app::win_geom::MIN;
+    // the page also carries the line for a new user, which takes room above the button
+    for new_user in [false, true] {
+        for (size, scale) in [(egui::vec2(1366.0, 768.0) / 1.5, 1.5), (egui::vec2(low.0, low.1), 1.0)] {
+            left(Some(Freq::Startup), !new_user);
+            let _ = std::fs::remove_file(folder().join("update_told.txt"));
+            PERSON.store(true, SeqCst);
+            let mut w = Win::start_as(true, Lang::En, scale);
+            PERSON.store(false, SeqCst);
+            w.size = size;
+            for lang in Lang::ALL {
+                w.a.set_lang(*lang);
+                w.frames(6);
+                sample_in_sight(&w, &format!("{lang:?}, {size:?}, scale {scale}, new user {new_user}"));
+                // a right-to-left line is drawn in another order
+                assert!(lang.is_rtl() || told(&w) == new_user, "{lang:?}, {size:?}");
             }
         }
     }
@@ -640,6 +678,7 @@ fn update_first_request_waits_for_the_line_after_a_start_with_a_file() {
     update::restart();
     update::rehearse();
     w.a.chrome.start.open = false;
+    house(&mut w.a);
     w.a.run("arch.wall");
     assert!(!asks_now(&mut w) && !note(&w), "during a tool");
     (0..4).for_each(|_| w.escape());
@@ -651,6 +690,47 @@ fn update_first_request_waits_for_the_line_after_a_start_with_a_file() {
     w.click_choice(update::CMD_NOTE);
     assert_eq!(w.a.settings_page, PAGE_ABOUT);
     assert!(!note(&w));
+}
+
+#[test]
+fn update_line_waits_for_the_card_of_an_empty_model() {
+    let _g = alone();
+    let card = |w: &Win| {
+        let lead = w.a.sh.cat.t("welcome.lead");
+        w.texts.iter().any(|t| *t == lead)
+    };
+    // two runs in which only the card is used: not told, and nothing is asked
+    for run in 0..2 {
+        let mut w = card_only();
+        assert!(card(&w), "run {run}: {:?}", w.texts);
+        assert!(!asks_now(&mut w) && !note(&w) && !told(&w), "run {run}");
+        assert!(!folder().join("update_told.txt").exists(), "run {run}: it counts as told");
+    }
+    // the same run goes on with a model: now it is told, and then it asks
+    let mut w = card_only();
+    assert!(!asks_now(&mut w));
+    house(&mut w.a);
+    w.frames(3);
+    assert!(!card(&w) && note(&w) && told(&w), "{:?}", w.texts);
+    assert!(!update::checking(), "the delay counts from the telling");
+    assert!(asks_now(&mut w));
+    // or the next start opens a file
+    let _ = card_only();
+    let mut w = person(false);
+    w.frames(3);
+    assert!(note(&w) && told(&w), "{:?}", w.texts);
+}
+
+/// A new user who was never told starts with an empty model and no start screen.
+fn card_only() -> Win {
+    left(None, false);
+    let mut w = person(true);
+    let _ = std::fs::remove_file(folder().join("update_told.txt"));
+    update::restart();
+    update::rehearse();
+    w.a.chrome.start.open = false;
+    w.frames(3);
+    w
 }
 
 #[test]

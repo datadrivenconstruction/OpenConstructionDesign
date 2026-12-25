@@ -563,12 +563,15 @@ impl EditorApp {
                 let popup = self.sh.toasts.live.iter().any(crate::update::is_popup);
                 // the page ends above the popup: no button of it is ever covered
                 let popup_h = widgets::toasts::stack_height_in(ctx, 1, false) + space::XL + self.sh.theme.d().row;
-                let below = if false && popup { popup_h } else { 0.0 };
+                let below = if popup { popup_h } else { 0.0 };
+                let page_h = (ui.available_height() - below).max(120.0);
                 egui::ScrollArea::vertical()
                     .id_salt("start.scroll")
-                    .max_height((ui.available_height() - below).max(120.0))
+                    .max_height(page_h)
                     .auto_shrink([false, false])
                     .kit_show(ui, |ui| {
+                        // where the unscrolled page ends, if the popup shortens it
+                        let end = (false && popup).then(|| ui.cursor().top() + page_h);
                         let avail = ui.available_width();
                         let w = (avail - 48.0).clamp(280.0, 1080.0);
                         let pad = ((avail - w) / 2.0).max(16.0);
@@ -577,7 +580,7 @@ impl EditorApp {
                             ui.add_space(pad);
                             ui.vertical(|ui| {
                                 ui.set_width(w);
-                                if let Some(a) = self.start_body(ui, w, &recent) {
+                                if let Some(a) = self.start_body(ui, w, &recent, end) {
                                     act = Some(a);
                                 }
                             });
@@ -661,12 +664,19 @@ impl EditorApp {
         }
     }
 
-    fn start_body(&mut self, ui: &mut egui::Ui, w: f32, recent: &[RecentProject]) -> Option<Act> {
+    fn start_body(
+        &mut self,
+        ui: &mut egui::Ui,
+        w: f32,
+        recent: &[RecentProject],
+        end: Option<f32>,
+    ) -> Option<Act> {
         let mut act = None;
         self.start_header(ui, &mut act);
         ui.add_space(space::XL);
         self.start_update_notice(ui);
-        if w >= 760.0 {
+        // the smallest window (win_geom::MIN) still has both columns
+        if w >= 720.0 {
             let left = 280.0;
             let right = w - left - 24.0;
             ui.horizontal_top(|ui| {
@@ -677,7 +687,7 @@ impl EditorApp {
                 ui.add_space(space::XL);
                 ui.vertical(|ui| {
                     ui.set_width(right);
-                    self.start_recent(ui, right, recent, &mut act);
+                    self.start_recent(ui, right, recent, end, &mut act);
                     ui.add_space(space::XL);
                     self.start_whats_new(ui, &mut act);
                 });
@@ -685,7 +695,7 @@ impl EditorApp {
         } else {
             self.start_actions(ui, &mut act);
             ui.add_space(space::XL);
-            self.start_recent(ui, w, recent, &mut act);
+            self.start_recent(ui, w, recent, end, &mut act);
             ui.add_space(space::XL);
             self.start_whats_new(ui, &mut act);
         }
@@ -935,6 +945,7 @@ impl EditorApp {
         ui: &mut egui::Ui,
         w: f32,
         recent: &[RecentProject],
+        end: Option<f32>,
         act: &mut Option<Act>,
     ) {
         let cols = (((w + space::MD) / (CARD_W + space::MD)).floor() as usize).max(1);
@@ -951,6 +962,11 @@ impl EditorApp {
                 .inner_margin(egui::Margin::same(space::LG as i8))
                 .show(ui, |ui| {
                     ui.set_width(w - 2.0 * space::LG);
+                    if let Some(end) = end {
+                        // the button stays in sight without scrolling
+                        let room = (end - ui.cursor().top() - space::LG).max(0.0);
+                        ui.set_max_height(room.min(ui.available_height()));
+                    }
                     ui.vertical_centered(|ui| {
                         if crate::ui_kit::empty_state_action(
                             ui,

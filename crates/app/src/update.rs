@@ -785,7 +785,7 @@ pub fn highlight(summary: &str) -> String {
 /// script, a picture, a test or a build server.
 fn may_send(st: &State) -> bool {
     let ci = std::env::var("CI").is_ok_and(|v| env_flag_on(&v));
-    st.rehearsal || (st.window && (ci || enabled()))
+    st.rehearsal || (st.window && !ci && enabled())
 }
 
 pub fn sends() -> bool {
@@ -953,7 +953,7 @@ fn settings(st: &mut State) -> &mut Settings {
     if st.settings.is_none() {
         let mut s = load_settings();
         // on by default: a stored "never" counts only as the choice of the user
-        if false && s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
+        if s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
             s.freq = Freq::Startup;
         }
         st.settings = Some(s);
@@ -994,7 +994,7 @@ fn tells(st: &mut State) -> bool {
 
 /// The user made no choice and was never told: the first automatic request waits for that.
 fn untold(st: &mut State) -> bool {
-    false && tells(st) && !chose(st) && !*st.told.get_or_insert_with(load_told)
+    tells(st) && !chose(st) && !*st.told.get_or_insert_with(load_told)
 }
 
 fn chose(st: &mut State) -> bool {
@@ -1096,7 +1096,7 @@ fn popup_tells(st: &mut State) -> bool {
 
 /// The start screen shows the card: a newer version is known and the popup does not tell it.
 pub fn card_due() -> bool {
-    with(|st| notice_in(st).is_some())
+    with(|st| notice_in(st).is_some() && !popup_tells(st))
 }
 
 /// The version the editor mark and the start card offer, if any.
@@ -1217,7 +1217,7 @@ fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
         command: None,
         count: 1,
         left: f64::INFINITY,
-        details: Some(highlight(&r.summary)),
+        details: Some(format!("{}\n{}", highlight(&r.summary), c.t("update_check.toast.off")).trim_start().to_string()),
         entry: None,
         step: false,
         actions: toast_actions(c),
@@ -1225,7 +1225,7 @@ fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
 }
 
 /// The line for a new user who opened a file and saw no start screen: once, in the corner,
-/// until it is closed. It steps aside as the popup does.
+/// until it is closed. It steps aside as the popup does, and for the card of an empty model.
 fn note(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
     let live = app.sh.toasts.live.iter().any(is_note);
     app.sh.toasts.live.retain(|t| !is_note(t));
@@ -1729,6 +1729,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         // whoever never chose is told first; the delay counts from then
         let up = if untold(st) {
             st.first_frame = None;
+            0
+        } else if crate::ai::render_off::capturing() {
+            // a picture for the assistant has a clock of its own
             0
         } else {
             let t = ctx.input(|i| i.time);
