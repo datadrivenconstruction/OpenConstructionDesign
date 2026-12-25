@@ -824,4 +824,22 @@ mod tests {
         assert!(matches!(tb.rows[0].vals[3], Val::N(l) if (l - 3.0).abs() < 1e-9), "{:?}", tb.rows[0].vals[3]);
         assert!(matches!(tb.rows[0].vals[4], Val::N(v) if (v - 0.48).abs() < 1e-9), "{:?}", tb.rows[0].vals[4]);
     }
+
+    #[test]
+    fn a_stair_counts_its_landing_once() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let lv = e.level;
+        let up = e.model.add_level("up", 30.0).unwrap();
+        let mut s = ddc_model::StairSpec::straight(lv, up, (0.0, 0.0), 0.0);
+        s.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
+        s.top_offset = -27.0;
+        let id = e.model.add_stair(&s).unwrap();
+        e.reload().unwrap();
+        let q = e.model.stair_quantities(id).unwrap();
+        assert!(q.landing_volume > 0.1, "{q:?}");
+        let tb = super::super::build_in(&e, Cat::Stairs, false);
+        let at = tb.cols.iter().position(|c| c.key == "vol").unwrap();
+        let Val::N(v) = tb.rows.iter().find(|r| r.id == id).unwrap().vals[at] else { panic!("no volume") };
+        assert!((v - q.volume).abs() < 1e-9, "{v}, want {}", q.volume);
+    }
 }
