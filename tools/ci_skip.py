@@ -58,7 +58,10 @@ def find(runs, jobs_of, sha, own, systems):
 
 
 REQUIRED = ("plan", "licence and trademark lint (required)", "clippy (warnings allowed)",
-            "supply chain (required)", "browser build check (wasm32)", "gate ok")
+            "supply chain (required)", "browser build check (wasm32)", "release budgets",
+            "browser editor tests / web editor in a browser", "gate ok")
+# runs only with tier=perf: its skip, by this exact name, is no gap; tools/release_ready.py asks for the perf run
+PERF = "perf budgets"
 # these run in every run, also when the long jobs are skipped
 AGAIN = ("licence and trademark lint (required)", "supply chain (required)")
 # report without blocking, or run only for a preview
@@ -90,6 +93,7 @@ def units(ci_yml):
 
 def is_green(jobs, scope, want):
     """Every required job ran and is green; the number of test jobs is the one ci.yml asks for."""
+    jobs = [j for j in jobs if (j["name"], j["conclusion"]) != (PERF, "skipped")]
     by = {}
     for j in jobs:
         by.setdefault(j["name"], []).append(j["conclusion"])
