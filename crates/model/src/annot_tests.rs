@@ -435,3 +435,53 @@ fn a_partition_door_is_dimensioned_beside_the_facades() {
     // nothing is left, so nothing is added again
     assert!(m.dimension_loose_openings(lv).unwrap().is_empty());
 }
+
+/// Refs of the linear dimensions at the openings `of`, sorted: a chain without doubles.
+fn at_openings(m: &Model, lv: i64, of: &[i64]) -> Vec<String> {
+    let at = |d: &Annot| d.spec.refs.iter().any(|r| matches!(r, DimRef::OpeningEdge { opening, .. } if of.contains(opening)));
+    let mut v: Vec<String> = m.dims(lv).unwrap().iter().filter(|d| at(d)).map(|d| refs_text(&d.spec.refs)).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn a_second_door_in_a_partition_renews_its_chain() {
+    let door = |along: f64| OpeningSpec { along, width: 0.6, sill: 0.0, height: 2.1, kind: "door".into() };
+    let start = || {
+        let (mut m, lv) = room_6x4(&[("concrete", 0.2)]);
+        let wt: i64 = m.sql().query_row("SELECT MIN(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+        let part = m
+            .add_wall(&WallSpec { a: (3.0, 0.2), b: (3.0, 3.8), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+            .unwrap();
+        let one = m.add_opening(part, &door(0.5)).unwrap();
+        (m, lv, part, one)
+    };
+    let dims = |m: &mut Model, lv: i64| {
+        m.auto_dimension(lv).unwrap();
+        m.dimension_loose_openings(lv).unwrap()
+    };
+    let (mut m, lv, part, one) = start();
+    dims(&mut m, lv);
+    let two = m.add_opening(part, &door(2.0)).unwrap();
+    dims(&mut m, lv);
+    let (mut fresh, flv, fpart, fone) = start();
+    let ftwo = fresh.add_opening(fpart, &door(2.0)).unwrap();
+    dims(&mut fresh, flv);
+    assert_eq!((one, two), (fone, ftwo));
+    let whole = at_openings(&fresh, flv, &[one, two]);
+    assert!(whole.len() >= 4, "{whole:?}");
+    assert_eq!(at_openings(&m, lv, &[one, two]), whole, "the chain of the first door alone is gone");
+    assert!(dims(&mut m, lv).is_empty(), "a repeat changes nothing");
+
+    // edited by hand: it stays as it is, and its neighbours stay beside it
+    let d = m.dims(lv).unwrap().into_iter().find(|d| d.spec.refs.iter().any(|r| matches!(r, DimRef::OpeningEdge { opening, .. } if *opening == two))).unwrap();
+    m.update_dim(d.id, &DimSpec { offset: d.spec.offset + 0.5, ..d.spec.clone() }).unwrap();
+    assert!(dims(&mut m, lv).is_empty());
+    let kept = m.dims(lv).unwrap().into_iter().find(|x| x.id == d.id).expect("the edited dimension");
+    assert!((kept.spec.offset - d.spec.offset - 0.5).abs() < 1e-9);
+    assert_eq!(at_openings(&m, lv, &[one, two]), whole);
+    m.delete_opening(two).unwrap();
+    dims(&mut m, lv);
+    let left = at_openings(&m, lv, &[one]);
+    assert!(left.windows(2).all(|w| w[0] != w[1]) && left.len() >= 2, "{left:?}");
+}
