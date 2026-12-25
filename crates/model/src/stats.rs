@@ -688,3 +688,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+#[path = "wall_face_tests.rs"]
+mod wall_face_tests;

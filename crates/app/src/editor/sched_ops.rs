@@ -527,6 +527,34 @@ mod tests {
     }
 
     #[test]
+    fn a_trimmed_wall_shows_its_real_height_and_side_and_keeps_its_top_on_the_same_number() {
+        let (mut e, wall, _) = doors();
+        e.model.set_wall_top_profile(wall, Some(&[(0.0, 2.2), (3.0, 2.6), (6.0, 2.2)])).unwrap();
+        e.reload().unwrap();
+        let tb = build(&e, Cat::Walls);
+        let row = tb.rows.iter().find(|r| r.id == wall).unwrap();
+        let n = |k: &str| match row.vals[tb.cols.iter().position(|c| c.key == k).unwrap()] {
+            crate::schedule::Val::N(v) => v,
+            ref v => panic!("{k}: {v:?}"),
+        };
+        let len = (e.walls[0].b - e.walls[0].a).len();
+        assert!((len - 6.0).abs() < 1e-9);
+        assert!((n("h") - 2.6).abs() < 1e-9, "{}", n("h"));
+        assert!((n("side") - 6.0 * 2.4).abs() < 1e-9, "{}", n("side"));
+        assert!((n("net") - (6.0 * 2.4 - 4.0)).abs() < 1e-9, "{}", n("net"));
+        let u0 = e.undo_len();
+        let same = [cell(Cat::Walls, &e, wall, "h", "2600")];
+        let (o, why) = write_cells_why(&mut e, &tb, &same);
+        assert_eq!((o.done, o.bad, o.unchanged), (0, 0, 1), "{why:?}");
+        crate::schedule::apply_edit(&mut e, &tb, same[0].0, same[0].1, "2600");
+        assert_eq!(e.undo_len(), u0, "the number shown is no edit");
+        assert!(e.model.wall_top_profile(wall).unwrap().is_some());
+        let (o, why) = write_cells_why(&mut e, &tb, &[cell(Cat::Walls, &e, wall, "h", "2500")]);
+        assert_eq!((o.done, o.bad), (1, 0), "{why:?}");
+        assert!((e.model.wall_face_areas().unwrap()[&wall].gross - 15.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn set_and_back_counts_unchanged() {
         let (mut e, wall, _) = doors();
         let tb = build(&e, Cat::Walls);
