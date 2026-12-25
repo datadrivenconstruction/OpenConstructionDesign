@@ -5,6 +5,7 @@
  "update_check.card.hide": "Gizle",
  "update_check.card.hide.name": "{v} sürümü için bildirimi gizle",
  "update_check.card.hide.tip": "Bu bildirimi daha yeni bir sürüm çıkana kadar gizler. Güncelleme denetimini Ayarlar'dan kapatabilirsiniz.",
+ "update_check.start_line": "Düzenleyici her açılışta, en fazla günde bir kez, GitHub'a daha yeni bir sürüm olup olmadığını sorar. Güncelleme denetimini Ayarlar'dan kapatabilirsiniz.",
  "update_check.toast.off": "Güncelleme denetimini Ayarlar'dan kapatabilirsiniz.",
  "update_check.card.nolines": "Yenilikleri görmek için sürüm sayfasını açın.",
  "update_check.card.title": "{v} sürümü mevcut"

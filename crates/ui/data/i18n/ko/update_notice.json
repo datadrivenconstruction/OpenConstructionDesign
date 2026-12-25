@@ -5,6 +5,7 @@
  "update_check.card.hide": "숨기기",
  "update_check.card.hide.name": "버전 {v} 알림 숨기기",
  "update_check.card.hide.tip": "더 최신 버전이 나올 때까지 이 알림을 숨깁니다. 설정에서 업데이트 확인을 끌 수 있습니다.",
+ "update_check.start_line": "실행할 때마다 편집기는 하루 최대 한 번 GitHub에 더 새로운 릴리스가 있는지 묻습니다. 설정에서 업데이트 확인을 끌 수 있습니다.",
  "update_check.toast.off": "설정에서 업데이트 확인을 끌 수 있습니다.",
  "update_check.card.nolines": "새 기능을 보려면 릴리스 페이지를 여세요.",
  "update_check.card.title": "버전 {v}을(를) 사용할 수 있습니다"

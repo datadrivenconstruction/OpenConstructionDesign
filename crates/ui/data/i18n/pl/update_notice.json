@@ -5,6 +5,7 @@
  "update_check.card.hide": "Ukryj",
  "update_check.card.hide.name": "Ukryj powiadomienie o wersji {v}",
  "update_check.card.hide.tip": "Ukrywa to powiadomienie, dopóki nie pojawi się nowsza wersja. Sprawdzanie wersji można wyłączyć w Ustawieniach.",
+ "update_check.start_line": "Przy każdym uruchomieniu edytor pyta GitHub, najwyżej raz dziennie, czy istnieje nowsze wydanie. Sprawdzanie wersji można wyłączyć w Ustawieniach.",
  "update_check.toast.off": "Sprawdzanie wersji można wyłączyć w Ustawieniach.",
  "update_check.card.nolines": "Otwórz stronę wydania, aby zobaczyć, co nowego.",
  "update_check.card.title": "Dostępna jest wersja {v}"

@@ -5,6 +5,7 @@
  "update_check.card.hide": "Sakrij",
  "update_check.card.hide.name": "Sakrij obavijest za verziju {v}",
  "update_check.card.hide.tip": "Sakriva ovu obavijest dok ne izađe novija verzija. Provjeru nadogradnji možete isključiti u Postavkama.",
+ "update_check.start_line": "Pri svakom pokretanju uređivač pita GitHub, najviše jednom dnevno, postoji li novije izdanje. Provjeru nadogradnji možete isključiti u Postavkama.",
  "update_check.toast.off": "Provjeru nadogradnji možete isključiti u Postavkama.",
  "update_check.card.nolines": "Otvorite stranicu izdanja da vidite što je novo.",
  "update_check.card.title": "Dostupna je verzija {v}"

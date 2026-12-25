@@ -5,6 +5,7 @@
  "update_check.card.hide": "Ocultar",
  "update_check.card.hide.name": "Ocultar o aviso da versão {v}",
  "update_check.card.hide.tip": "Oculta este aviso até sair uma versão mais recente. Pode desativar a verificação de atualizações nas Definições.",
+ "update_check.start_line": "A cada arranque, o editor pergunta ao GitHub, no máximo uma vez por dia, se existe uma versão mais recente. Pode desativar a verificação de atualizações nas Definições.",
  "update_check.toast.off": "Pode desativar a verificação de atualizações nas Definições.",
  "update_check.card.nolines": "Abra a página de lançamento para ver as novidades.",
  "update_check.card.title": "Está disponível a versão {v}"

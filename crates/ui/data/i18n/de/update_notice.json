@@ -7,5 +7,6 @@
  "update_check.card.hide": "Ausblenden",
  "update_check.card.hide.name": "Hinweis zu Version {v} ausblenden",
  "update_check.card.hide.tip": "Blendet den Hinweis aus, bis eine neuere Version erscheint. Die Update-Prüfung lässt sich in den Einstellungen abschalten.",
+ "update_check.start_line": "Bei jedem Start fragt der Editor höchstens einmal am Tag bei GitHub nach, ob eine neuere Version existiert. Die Update-Prüfung lässt sich in den Einstellungen abschalten.",
  "update_check.toast.off": "Die Update-Prüfung lässt sich in den Einstellungen abschalten."
 }
