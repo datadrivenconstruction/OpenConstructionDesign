@@ -918,7 +918,7 @@ for (const name of ["slow_unmount", "slow_other_project"]) {
   out.push(await run(mount, name, 1400, async ({ h, ed, posted }) => {
     h.post(open("edit", true, true));
     await answerFiles(h, posted, 0);
-    globalThis.__DDC_LEAVE_MAX = -1;
+    globalThis.__DDC_LEAVE_MAX = globalThis.__DDC_QUICK_BYTES = -1;
     ed.rev = 2; ed.change(2);
     if (name === "slow_unmount") h.unmount();
     else {
@@ -955,6 +955,25 @@ for (const [name, wait] of [["slow_revision", 3000], ["failed_revision", 0]]) {
     return { left };
   }, { __DDC_QUICK_BYTES: 1 }));
 }
+
+// a slow model, an edit while the save is out, and that save fails: the edit does not wait for the next try
+out.push(await run(mount, "copy_after_failed_save", 1400, async ({ h, ed, posted, last }) => {
+  const plain = ed.save_package;
+  ed.save_package = (...a) => { for (const t = performance.now(); performance.now() - t < 80;); return plain.apply(ed, a); };
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  await until(() => last("save"));
+  ed.rev = 3; ed.change(3);
+  const built = () => globalThis.__ddc.calls.filter((c) => c[0] === "save_package").length;
+  const before = built();
+  h.post({ bridge: 1, type: "save_result", request_id: last("save").request_id, ok: false, error: { code: "network", message: "x" } });
+  for (let t = 0; t < 200 && built() === before; t++) await sleep(20);
+  const copied = built() - before;
+  const saves = posted.filter((m) => m.type === "save").length;
+  h.unmount();
+  return { copied, saves };
+}, { __DDC_RETRY_MS: 60000 }));
 
 // the page of the host drops the editor: the last edits get their copy too
 out.push(await run(mount, "unmount_dirty", 1400, async ({ h, ed, posted }) => {
@@ -1089,7 +1108,7 @@ out.push(await run(mount, "nowhere", 1400, async ({ h, ed, posted, el, last }) =
 
 // the browser drops the database write of a page that goes: the copy in local storage is offered,
 // and it goes with Discard; a package too big for it makes the browser ask first
-for (const [name, max] of [["leave_database_lost", undefined], ["leave_too_big", 10], ["leave_too_slow", 11]]) {
+for (const [name, max] of [["leave_database_lost", undefined], ["leave_too_big", 10], ["leave_too_slow", 11], ["leave_busy_machine", 1e6]]) {
   const had = globalThis.localStorage;
   const kept = shelf({});
   out.push(await run(mount, name, 1400, async ({ h, ed, posted }) => {
@@ -1097,10 +1116,11 @@ for (const [name, max] of [["leave_database_lost", undefined], ["leave_too_big",
     h.post(open("edit", true, true));
     await answerFiles(h, posted, 0);
     await sleep(30);
-    if (name === "leave_too_slow") { // one copy was built, and it took longer than a page that goes may wait
+    if (name === "leave_too_slow" || name === "leave_busy_machine") { // one copy was built, and it took longer than a page that goes may wait
       ed.rev = 6; ed.change(6);
       await sleep(500);
       globalThis.__DDC_LEAVE_MAX = -1;
+      if (name === "leave_too_slow") globalThis.__DDC_QUICK_BYTES = -1; // a big model, not a busy machine
       globalThis.__ddc.calls.length = 0;
     }
     ed.rev = 7; ed.change(7);

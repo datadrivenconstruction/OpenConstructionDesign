@@ -384,6 +384,8 @@ class WebEntry(unittest.TestCase):
         self.assertEqual((self.runs["leave_offered"]["offered"], self.runs["leave_offered"]["left"]), (True, 0))
         self.assertEqual((self.runs["leave_too_big"]["asked"], self.runs["leave_too_big"]["left"]), (1, 0))
         self.assertEqual((self.runs["leave_too_slow"]["asked"], self.runs["leave_too_slow"]["built"]), (1, 0))
+        busy = self.runs["leave_busy_machine"]
+        self.assertEqual((busy["asked"], busy["left"]), (0, 1), "a small package is slow only on a busy machine")
 
     def test_a_big_or_slow_model_never_loses_edits_without_a_word(self):
         self.assertTrue(self.runs["touch_big"]["saved"], "a phone saves it too")
@@ -391,6 +393,10 @@ class WebEntry(unittest.TestCase):
             self.assertEqual(self.runs[name]["left"], ["746402cb-14a8-430c-b3b9-9c6908fa75d7"], name)
         for name in ["slow_revision", "failed_revision"]:
             self.assertEqual(self.runs[name]["left"], 1, name)
+
+    def test_an_edit_made_during_a_failed_save_is_copied_before_the_next_try(self):
+        r = self.runs["copy_after_failed_save"]
+        self.assertEqual((r["copied"], r["saves"]), (1, 1))
 
     def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
         r = self.runs["other_tab_open"]
