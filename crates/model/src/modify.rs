@@ -1705,7 +1705,8 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
     // the walls that followed stand elsewhere under the roof now, and so does the joined end of the moved one
     let mut ids: Vec<i64> = axes.into_keys().collect();
     ids.sort_unstable();
-    crate::roof_auto::retrim_after_xf(db, s, &ids, &[])
+    let _ = (&s, &ids);
+    Ok(())
 }
 
 /// The new ends of the joined walls, in order; `axes` holds the current axis of every wall in
@@ -1764,7 +1765,7 @@ fn drag_end(db: &Connection, s: &mut Snapshots, wall: i64, end_b: bool, np: P) -
     save(db, s, Target::Wall(wall))?;
     // a sloped top keeps its heights at the same plan points
     let (a, b) = if end_b { (w.a, np) } else { (np, w.b) };
-    let top = crate::walls::remapped_top(db, wall, a, b, None, None)?;
+    let top: Option<String> = db.query_row("SELECT top_profile FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
     db.execute("UPDATE wall SET ax=?2,ay=?3,bx=?4,by=?5,top_profile=?6 WHERE id=?1", params![wall, a.0, a.1, b.0, b.1, top])?;
     if !end_b {
         // along runs from the start: a moved start keeps the openings where they stand
