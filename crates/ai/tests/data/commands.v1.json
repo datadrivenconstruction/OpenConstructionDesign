@@ -1285,13 +1285,18 @@
         "additionalProperties": false,
         "properties": {
           "ref": {
-            "description": "Element reference such as door:55",
+            "description": "e.g. door:55",
             "type": "string"
+          },
+          "refs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "type": "array"
           }
         },
-        "required": [
-          "ref"
-        ],
+        "required": [],
         "type": "object"
       },
       "kind": "query",
@@ -1350,10 +1355,10 @@
           }
         ]
       },
-      "summary": "All fields and parameters of one element.",
+      "summary": "All fields and parameters of one element; refs: place and sizes of several.",
       "surface": "all",
       "text": "api.cmd.get_element",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -1521,6 +1526,9 @@
             "maximum": 20000,
             "minimum": 100,
             "type": "integer"
+          },
+          "level": {
+            "type": "integer"
           }
         },
         "required": [],
@@ -1582,10 +1590,10 @@
           }
         ]
       },
-      "summary": "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.",
+      "summary": "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text. level: a floor's layout for furnishing.",
       "surface": "all",
       "text": "api.cmd.model_summary",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

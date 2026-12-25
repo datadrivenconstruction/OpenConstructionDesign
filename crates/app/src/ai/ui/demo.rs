@@ -436,6 +436,8 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
             charged: None,
             ms: 4_200,
             tools: tools.iter().map(|t| t.to_string()).collect(),
+            loaded: 0,
+            fixed: 0,
         };
         vec![rec(1, 12_000, 9_000, 800, 0.05, &["generate_project"]), rec(2, 3_400, 0, 600, 0.02, &[])]
     };

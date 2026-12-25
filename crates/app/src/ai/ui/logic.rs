@@ -1772,6 +1772,8 @@ mod tests {
             charged: None,
             ms: 1500,
             tools: vec!["create_geometry".into(), "create_elements".into()],
+            loaded: 0,
+            fixed: 0,
         });
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
@@ -1802,6 +1804,8 @@ mod tests {
             charged,
             ms: 100,
             tools: vec![],
+            loaded: 0,
+            fixed: 0,
         };
         j.steps.push(step(1, Some(0.10), Some(0.40)));
         j.steps.push(step(2, Some(0.20), None));

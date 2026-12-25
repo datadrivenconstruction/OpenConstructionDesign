@@ -233,10 +233,7 @@ fn get_element() -> Schema {
 }
 
 fn get_elements() -> Schema {
-    obj(vec![
-        ("ref", opt(desc("Element reference such as door:55", str_()))),
-        ("refs", opt(desc("Several at once: place and sizes of each, without parameters", arr_max(str_(), 40)))),
-    ])
+    obj(vec![("ref", opt(desc("e.g. door:55", str_()))), ("refs", opt(arr_max(str_(), 40)))])
 }
 
 fn model_summary() -> Schema {
@@ -248,13 +245,7 @@ fn model_summary() -> Schema {
                 int_range(100, 20000),
             )),
         ),
-        (
-            "level",
-            opt(desc(
-                "A level id: instead of the summary, that floor's data for placing things: rooms, columns, glazing, doors, walls with free stretches, families and types",
-                int(),
-            )),
-        ),
+        ("level", opt(int())),
     ])
 }
 
@@ -3429,10 +3420,10 @@ static CATALOG: &[ToolSpec] = &[
     read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d),
     read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
     read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
-    read("get_element", "All fields and parameters of one element, or place and sizes of several (refs).", get_elements).at_version(2),
+    read("get_element", "All fields and parameters of one element; refs: place and sizes of several.", get_elements).at_version(2),
     read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
-    read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text. Before placing furniture or equipment call it with level: one call instead of many queries.", model_summary).at_version(2),
+    read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text. level: a floor's layout for furnishing.", model_summary).at_version(2),
     read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(4),
     read("schedule", "Tabular schedule of a category.", schedule).at_version(2),
     read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(3),

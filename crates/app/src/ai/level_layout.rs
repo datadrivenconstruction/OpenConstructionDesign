@@ -182,8 +182,8 @@ mod tests {
 
     #[test]
     fn panes_in_one_line_are_one_run_and_a_door_splits_a_wall() {
-        let pane = |x: f64| [x, 0.0, x + 1.4, 0.1];
-        assert_eq!(joined(vec![pane(3.0), pane(0.0), pane(1.5), pane(9.0)]), vec![[0.0, 0.0, 4.4, 0.1], pane(9.0)]);
+        let pane = |x: f64| [x, 0.0, x + 1.25, 0.125];
+        assert_eq!(joined(vec![pane(3.0), pane(0.0), pane(1.5), pane(9.0)]), vec![[0.0, 0.0, 4.25, 0.125], pane(9.0)]);
         let wall = [0.0, 0.0, 10.0, 0.2];
         let door = [4.0, -0.1, 5.0, 0.3];
         assert_eq!(free(&wall, &[door]), Some(vec![[0.0, 4.0], [5.0, 10.0]]));
