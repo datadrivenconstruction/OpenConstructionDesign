@@ -2057,7 +2057,7 @@ impl EditorApp {
             crate::links_ui::paint_plan(self, ctx, plan_rect, t);
             self.welcome(ctx, plan_rect, fire);
         } else {
-            self.plan.welcome = false;
+            self.plan.welcome = self.chooser_visible();
         }
         // overlays (draft ghost, tool bar, inspector) belong over the preview, not the column
         match ai_lay {

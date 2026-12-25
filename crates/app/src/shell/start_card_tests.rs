@@ -117,6 +117,18 @@ impl Win {
 }
 
 #[test]
+fn the_first_run_chooser_counts_with_no_plan_drawn() {
+    let mut w = Win::new(SIZES[1]);
+    w.a.force_chooser = true;
+    w.a.view3d = true;
+    w.idle();
+    assert!(w.a.plan.welcome, "the chooser is up over a 3D view alone");
+    w.a.force_chooser = false;
+    w.idle();
+    assert!(!w.a.plan.welcome, "neither the chooser nor the card is up");
+}
+
+#[test]
 fn a_click_on_the_card_is_not_a_click_on_the_plan() {
     for size in SIZES {
         let mut w = Win::new(size);
