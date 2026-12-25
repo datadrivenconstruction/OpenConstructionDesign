@@ -44,6 +44,15 @@ jobs:
             s=${v%%:*}; kind=${v#"$s"}
             git checkout -q -f "$s"
             sed -i 's/^    let bound = 2 \* size + FIXED_OVERHEAD;$/    println!("PEAK {peak} size {size} phases {}", r["phases"]);\n&/' "$f"
+            if [ "$kind" = :check ]; then
+              git checkout -q -f "$s"
+              rc=0
+              cargo test --locked -p ddc-io > io.log 2>&1 || rc=1
+              cargo test --locked -p ddc-app --test app_e2e_b headless_import_disk:: -- --nocapture > app.log 2>&1 || rc=1
+              { echo "$v exit $rc"; grep -hE "test result:|FAILED|panicked|^error|decode_caches|every_path_import|headless_import_disk::" io.log app.log | grep -v "ok. 0 passed"; } | tee -a "$GITHUB_STEP_SUMMARY"
+              [ $rc = 0 ] || exit 1
+              continue
+            fi
             case "$kind" in
               :smallcache) sed -i 's/^        tolerant: true,$/        tolerant: true, pages: 8, leaves: 2 << 20,/' crates/io/src/ifc/big.rs ;;
               :oldpath) sed -i '/^pub fn import_ifc_file_with/,/^}/ s/if cfg!(target_arch = "wasm32") {/if true {/' "$imp" ;;
