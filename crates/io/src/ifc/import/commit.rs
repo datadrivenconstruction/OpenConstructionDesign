@@ -1350,6 +1350,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     crate::ifc::laps::mark("c_members");
     // model id of each planned roof
     let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
+    // the row was there from an earlier import
+    let mut again = vec![false; pl.roofs.len()];
     for (k, r) in pl.roofs.iter().enumerate() {
         let s = ddc_model::RoofSpec {
             level: lv[r.level],
@@ -1360,9 +1362,10 @@ pub(in crate::ifc) fn commit_with_ctl(
             kind: r.kind.clone(),
         };
         let ex = lk.existing("roof", k)?;
+        again[k] = ex.is_some();
         match ddc_model::put_roof(db, &s, ex) {
             Ok(id) => {
-                let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| &h.1);
+                let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| (&h.1, h.2));
                 super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
                 ru[k] = Some(id);
                 lk.done("roof", k, id)?
@@ -1373,26 +1376,11 @@ pub(in crate::ifc) fn commit_with_ctl(
     // after all roofs: a join names another of them
     for (k, x) in &pl.roof_extras {
         let Some(id) = ru[*k] else { continue };
-        let join = x.join.and_then(|source| {
-            let at = pl.roof_extras.iter().find(|e| e.1.source == Some(source))?.0;
+        let join = x.join.as_ref().and_then(|guid| {
+            let at = pl.roof_extras.iter().find(|e| &e.1.source == guid)?.0;
             ru[at]
         });
-        if x.arcs.is_some() || join.is_some() {
-            lk.snaps.watermark(db, "roof_ext")?;
-            lk.snaps.save(db, "roof_ext", "roof", id)?;
-            let (bulges, w0) = x.arcs.clone().unwrap_or_default();
-            ddc_model::put_roof_ext(db, id, &bulges, w0, join)?;
-        }
-        for (_, ring) in x.openings.iter().filter(|o| o.0) {
-            lk.snaps.watermark(db, "host_opening")?;
-            let text = ddc_model::sketch_text(&super::host_voids::ring_sketch(ring));
-            ddc_model::put_roof_dormer(db, id, &text)?;
-        }
-        for &[cx, cy, width, length, curb] in &x.skylights {
-            lk.snaps.watermark(db, "skylight")?;
-            let center = (cx, cy);
-            ddc_model::put_skylight(db, &ddc_model::SkylightSpec { roof: id, center, width, length, curb })?;
-        }
+        super::host_voids::commit_roof_extras(db, &mut *lk.snaps, id, x, join, again[*k])?;
     }
     for (k, c) in pl.ceilings.iter().enumerate() {
         let s = ddc_model::CeilingSpec {

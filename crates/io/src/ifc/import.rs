@@ -473,7 +473,7 @@ pub struct Plan {
     pub members: Vec<PMember>,
     pub roofs: Vec<PRoof>,
     /// Plan rings (counter-clockwise) cut into roofs as host openings: (roof index, ring).
-    pub roof_holes: Vec<(usize, Vec<(f64, f64)>)>,
+    pub roof_holes: Vec<(usize, Vec<(f64, f64)>, bool)>,
     /// (roof index, what its `DDC_Roof` states beyond the row).
     pub roof_extras: Vec<(usize, RoofExtras)>,
     pub ceilings: Vec<PCeiling>,
@@ -1954,17 +1954,19 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
     let mut roof_ent: HashMap<u32, usize> = HashMap::new();
     let mut lantern_holes: HashSet<u32> = HashSet::new();
-    let stated = roof_exact::Stated {
-        roofs: props
-            .keys()
-            .filter(|id| f.type_of(**id) == Some("IFCROOF"))
-            .filter_map(|id| {
-                let kv = pset(f, &props, *id, "DDC_Roof")?;
-                Some((kv.get("Id")?.trim().parse().ok()?, (*id, kv)))
-            })
-            .collect(),
+    let ddc_roofs: HashMap<u32, HashMap<String, String>> = props
+        .keys()
+        .filter(|id| f.type_of(**id) == Some("IFCROOF"))
+        .filter_map(|id| Some((*id, pset(f, &props, *id, "DDC_Roof")?)))
+        .collect();
+    let mut checker = roof_exact::Checker {
+        by_guid: ddc_roofs.keys().map(|id| (guid_of(*id), *id)).collect(),
+        roofs: ddc_roofs,
         storey_of: &storey_of,
         ctx: &ctx,
+        scratch: None,
+        built: HashMap::new(),
+        checked: HashMap::new(),
     };
     let mut room_ix: HashMap<u32, usize> = HashMap::new();
     let mut sep_ix: HashMap<u32, usize> = HashMap::new();
@@ -2003,18 +2005,22 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         if ty == "IFCROOF" {
             if let Some(kv) = pset(f, &props, id, "DDC_Roof") {
                 let n = pl.roofs.len();
-                let exact = roof_exact::check(&mut rd, &mut pl, &stated, id, e, &kv)
-                    .and_then(|()| roof_exact::extras(&kv))
-                    .and_then(|x| exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv).map(|()| x));
+                let exact = checker.check(&mut rd, &mut pl, id, 0).and_then(|note| {
+                    let x = roof_exact::extras(&kv)?;
+                    exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv)?;
+                    Ok((note, x))
+                });
+                let named = |why: Why| format!("roof '{}' (#{id}): {why}", Rd::arg(&e, 2).as_str().unwrap_or_default());
                 match exact {
-                    Ok(x) => {
-                        for (_, ring) in &x.openings {
-                            pl.roof_holes.push((n, ring.clone()));
+                    Ok((note, mut x)) => {
+                        pl.report.warnings.extend(note.map(named));
+                        x.source = guid_of(id);
+                        for (dormer, ring) in &x.openings {
+                            pl.roof_holes.push((n, ring.clone(), *dormer));
                         }
                         // the lantern and its hole come back with the roof
                         if !x.skylights.is_empty() {
-                            let source = kv.get("Id").and_then(|v| v.trim().parse::<i64>().ok());
-                            for (w, o) in skylight_windows(f, &props, &filled_by, source) {
+                            for (w, o) in skylight_windows(f, &props, &filled_by, &slab_voids, id) {
                                 done.insert(w);
                                 lantern_holes.insert(o);
                             }
@@ -2025,7 +2031,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                         done.insert(id);
                         continue;
                     }
-                    Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
+                    Err(why) => pl.report.warnings.push(named(why)),
                 }
             }
             let has_parts = parts_of.get(&id).is_some_and(|ps| {
@@ -2639,15 +2645,18 @@ fn part_ids(f: &StepFile, kids_of: &HashMap<u32, Vec<u32>>, id: u32) -> Vec<(Str
     out
 }
 
-/// (window, opening) of every lantern `DDC_Skylight` states for the roof with source id `roof`.
-fn skylight_windows(f: &StepFile, props: &HashMap<u32, Vec<u32>>, filled_by: &HashMap<u32, u32>, roof: Option<i64>) -> Vec<(u32, u32)> {
+/// (window, opening) of every `DDC_Skylight` lantern standing in an opening of `roof`.
+fn skylight_windows(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    filled_by: &HashMap<u32, u32>,
+    voids: &[(u32, u32)],
+    roof: u32,
+) -> Vec<(u32, u32)> {
     filled_by
         .iter()
-        .filter_map(|(window, opening)| {
-            let kv = pset(f, props, *window, "DDC_Skylight")?;
-            let of = kv.get("Roof")?.trim().parse::<f64>().ok()?;
-            (Some(of as i64) == roof).then_some((*window, *opening))
-        })
+        .filter(|(window, opening)| voids.contains(&(**opening, roof)) && pset(f, props, **window, "DDC_Skylight").is_some())
+        .map(|(window, opening)| (*window, *opening))
         .collect()
 }
 

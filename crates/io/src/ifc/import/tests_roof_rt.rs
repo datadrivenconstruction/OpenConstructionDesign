@@ -6,7 +6,7 @@ use super::*;
 use crate::ifc::{IfcOptions, IfcSchema};
 use ddc_geom::math::v2;
 use ddc_geom::sketch::{Sketch, SketchCurve};
-use ddc_model::{LayerSpec, OpeningHost, RoofKind, RoofSpec, SkylightSpec};
+use ddc_model::{LayerSpec, OpeningHost, RoofKind, RoofSpec, ShaftSpec, SkylightSpec};
 
 const SCHEMAS: [IfcSchema; 2] = [IfcSchema::Ifc4, IfcSchema::Ifc2x3];
 
@@ -209,6 +209,18 @@ fn joined(m: &mut Model, lv: i64, st: i64) {
     m.join_roof(wing, main).unwrap();
 }
 
+fn shaft_gable(m: &mut Model, lv: i64, st: i64) {
+    pitched(m, lv, st, [Some(35.0), None, Some(35.0), None]);
+    let top_level = m.add_level("L2", 12.0).unwrap();
+    let ring = vec![(3.0, 1.0), (4.0, 1.0), (4.0, 2.0), (3.0, 2.0)];
+    m.add_shaft(&ShaftSpec { level: lv, top_level, base_offset: 0.0, top_offset: 0.0, ring }).unwrap();
+}
+
+fn eaves(m: &mut Model, lv: i64, st: i64) {
+    let id = pitched(m, lv, st, [Some(35.0), None, Some(35.0), None]);
+    m.set_roof_edge_overhangs(id, &[Some(0.6), None, Some(0.3), Some(0.2)]).unwrap();
+}
+
 macro_rules! cases {
     ($($name:ident: $build:ident),*) => {
         mod ours {
@@ -229,7 +241,9 @@ cases!(
     roof_with_opening: opening,
     roof_with_dormer: dormer,
     roof_with_skylight: skylight,
-    joined_roofs: joined
+    joined_roofs: joined,
+    roof_cut_by_a_shaft: shaft_gable,
+    roof_with_an_overhang_per_edge: eaves
 );
 
 /// The body was moved in another program and our properties were left as they were.
@@ -272,4 +286,115 @@ fn raise_bodies(text: &str, dz: f64) -> String {
     }
     assert!(moved, "no placement {placement}: {text}");
     out
+}
+
+/// `text` with the property `name` taking the value it has in `donor`.
+fn with_property_of(text: &str, donor: &str, name: &str) -> String {
+    let key = format!("IFCPROPERTYSINGLEVALUE('{name}',");
+    let value = |line: &str| line.split_once(&key).map(|x| x.1.to_string());
+    let new = donor.lines().find_map(value).unwrap_or_else(|| panic!("no {name} in the donor"));
+    let out: Vec<String> = text
+        .lines()
+        .map(|l| match l.split_once(&key) {
+            Some((head, old)) => {
+                assert_ne!(old, new, "{name} is the same in both files");
+                format!("{head}{key}{new}")
+            }
+            None => l.to_string(),
+        })
+        .collect();
+    out.join("\n")
+}
+
+/// The stated roof has the volume and the bounds of the body but is another shape.
+#[test]
+fn a_roof_of_the_same_size_and_another_shape_is_not_taken_for_the_body() {
+    let turned: Build = |m, lv, st| {
+        let kind = RoofKind::Arrow { ring: rect(10.0, 8.0), tail: (10.0, 4.0), head: (0.0, 4.0), rise: 1.5 };
+        add(m, lv, st, 3.0, kind);
+    };
+    let holed: Build = |m, lv, st| {
+        let id = add(m, lv, st, 3.0, RoofKind::Arrow { ring: rect(10.0, 8.0), tail: (0.0, 4.0), head: (10.0, 4.0), rise: 0.0 });
+        m.add_host_opening(OpeningHost::Roof(id), &square(2.0, 2.0, 2.0), false).unwrap();
+    };
+    let holed_elsewhere: Build = |m, lv, st| {
+        let id = add(m, lv, st, 3.0, RoofKind::Arrow { ring: rect(10.0, 8.0), tail: (0.0, 4.0), head: (10.0, 4.0), rise: 0.0 });
+        m.add_host_opening(OpeningHost::Roof(id), &square(6.0, 4.0, 2.0), false).unwrap();
+    };
+    for (build, donor, name) in [(shed_by_arrow as Build, turned, "Arrow"), (holed, holed_elsewhere, "Openings")] {
+        let (m, d) = (model(build), model(donor));
+        let want = shot(&m);
+        for schema in SCHEMAS {
+            let back = read(&with_property_of(&text(&m, schema), &text(&d, schema), name));
+            let got = shot(&back);
+            assert_eq!((got.roofs, got.meshes), (0, 1), "{schema:?} {name}");
+            same_body(&want, &got, &format!("{schema:?} {name}"));
+        }
+    }
+}
+
+/// The main roof was moved elsewhere: the wing cannot stand joined to a mesh, so both keep bodies.
+#[test]
+fn a_join_to_a_changed_roof_is_not_dropped_silently() {
+    let m = model(joined);
+    let want = shot(&m);
+    for schema in SCHEMAS {
+        let mut dst = Model::open(":memory:").unwrap();
+        let report = import_ifc(&mut dst, raise_bodies(&text(&m, schema), 1.0).as_bytes()).unwrap();
+        let got = shot(&dst);
+        assert_eq!((got.roofs, got.meshes), (0, 2), "{schema:?}");
+        close(want.volume, got.volume, 1e-3 * want.volume, "volume");
+        let told = report.warnings.iter().filter(|w| w.contains("roof '")).count();
+        assert_eq!(told, 2, "{schema:?} {:?}", report.warnings);
+    }
+}
+
+/// A second import of the edited source replaces what the first made, and undo brings it back.
+#[test]
+fn a_second_import_replaces_what_the_first_made() {
+    for (build, edit) in [
+        (skylight as Build, (|m, roof| {
+            let old = m.skylights(roof).unwrap()[0];
+            m.delete_skylight(old).unwrap();
+            m.add_skylight(&SkylightSpec { roof, center: (4.0, 6.0), width: 1.0, length: 1.2, curb: 0.15 }).unwrap();
+        }) as fn(&mut Model, i64)),
+        (vault, |m, roof| m.set_roof_arcs(roof, &[0.0], 0.0).unwrap()),
+        (joined, |m, _| {
+            let wing = roof_ids(m)[1];
+            m.unjoin_roof(wing).unwrap();
+        }),
+        (opening, |m, roof| {
+            let lantern = SkylightSpec { roof, center: (5.0, 6.0), width: 1.0, length: 1.2, curb: 0.15 };
+            m.add_skylight(&lantern).unwrap();
+        }),
+    ] {
+        for schema in SCHEMAS {
+            let mut src = model(build);
+            let first = shot(&src);
+            let mut dst = read(&text(&src, schema));
+            let roof = roof_ids(&src)[0];
+            edit(&mut src, roof);
+            let second = shot(&src);
+            import_ifc(&mut dst, text(&src, schema).as_bytes()).unwrap();
+            same_roof(&second, &shot(&dst), &format!("{schema:?} imported again"));
+            dst.undo().unwrap();
+            same_roof(&first, &shot(&dst), &format!("{schema:?} undone"));
+        }
+    }
+}
+
+/// 2.1.1 wrote neither arcs nor openings: its vault reads as the body, and says so.
+#[test]
+fn a_file_without_the_new_properties_keeps_the_body() {
+    let m = model(vault);
+    let want = shot(&m);
+    for schema in SCHEMAS {
+        let old = text(&m, schema).replace("IFCPROPERTYSINGLEVALUE('Arcs',", "IFCPROPERTYSINGLEVALUE('XXX_Arcs',");
+        let mut dst = Model::open(":memory:").unwrap();
+        let report = import_ifc(&mut dst, old.as_bytes()).unwrap();
+        let got = shot(&dst);
+        assert_eq!((got.roofs, got.meshes), (0, 1), "{schema:?}");
+        same_body(&want, &got, &format!("{schema:?}"));
+        assert!(report.warnings.iter().any(|w| w.contains("roof '")), "{:?}", report.warnings);
+    }
 }
