@@ -2707,6 +2707,15 @@ mod tests {
                 by_keys.ed.set_mode(Mode::Select);
                 let ctx = egui::Context::default();
                 frame(&mut by_keys, &ctx, 0.0, vec![]);
+                // why a key was not taken, printed with a failure
+                let gate = format!(
+                    "ready={} modal={} typing={} window={:?} review={}",
+                    by_keys.seq_ready(),
+                    by_keys.modal_up(),
+                    ctx.wants_keyboard_input(),
+                    ui_kit::key_owner(&ctx),
+                    crate::ai::ui::review_keys_live()
+                );
                 for (n, ch) in seq.chars().enumerate() {
                     let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
                     // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
@@ -2717,7 +2726,7 @@ mod tests {
                 frame(&mut by_keys, &ctx, 0.4, vec![]);
                 let (want, got) = (state(&by_ribbon), state(&by_keys));
                 if left || want != got {
-                    wrong.push(format!("{seq} {id} latin={latin} text_left={left}: {got} / ribbon {want}"));
+                    wrong.push(format!("{seq} {id} latin={latin} text_left={left} {gate}: {got} / ribbon {want}"));
                 }
             }
         }
