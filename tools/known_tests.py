@@ -157,6 +157,14 @@ def main(argv):
         return 0
     cut = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
     o = Outcome()
+    # probe, not for merge: release times and clippy of three crates
+    subprocess.run(["cargo", "test", "--release", "--locked", "-p", "ddc-geom", "--lib", "--", "--nocapture",
+                    "--test-threads=1", "under_roof::tests::a_fine_curved_roof"], cwd=ROOT)
+    subprocess.run(["rustup", "component", "add", "clippy"], cwd=ROOT)
+    for c in ("ddc-geom", "ddc-model", "ddc-io"):
+        print("== clippy", c, flush=True)
+        subprocess.run(["cargo", "clippy", "--locked", "-p", c, "--tests", "--color", "never", "--message-format=short"], cwd=ROOT,
+                       stderr=subprocess.STDOUT)
     o.run(["cargo", "test", "-p", crate, "--no-fail-fast", *argv[argv.index("--") + 1:], *(["--", *cut] if cut else [])])
     return report(crate, o, unfinished, timing, out)
 
