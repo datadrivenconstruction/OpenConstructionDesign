@@ -4610,7 +4610,9 @@ fn space(
     // any other body: the room is its floor (lowest horizontal faces) and full height
     let body = match rd.vertical_prism(e) {
         Err("unsupported body" | "non-vertical extrusion") => {
-            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m))
+            // under a roof the body ends below the ceiling height the quantity states
+            let full = |(r, z0, z1): (_, f64, f64)| (r, z0, qty_height.map_or(z1, |h| z1.max(z0 + h)));
+            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m)).map(full)
         }
         r => r,
     };
