@@ -519,6 +519,9 @@ impl Memo {
 
     fn put(&mut self, key: Vec<u64>, m: Option<Mesh>) {
         let words = key.len() + m.as_ref().map_or(0, |m| 3 * m.positions.len() + 2 * m.triangles.len());
+        if words > HALF {
+            return;
+        }
         if self.words + words > HALF {
             self.old = std::mem::take(&mut self.new);
             self.words = 0;
@@ -530,7 +533,8 @@ impl Memo {
 
 /// All that [`cut_above`] reads: the marks of the top face, the cuts and `eps` follow from these.
 fn memo_key(mesh: &Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f64, f64)]) -> Vec<u64> {
-    let mut key = vec![mesh.positions.len() as u64, mesh.triangles.len() as u64];
+    let mut key = Vec::with_capacity(8 + 3 * mesh.positions.len() + 3 * mesh.triangles.len() + mesh.face_of.len() + 2 * top.len());
+    key.extend([mesh.positions.len() as u64, mesh.triangles.len() as u64]);
     key.extend([a.x, a.y, dir.x, dir.y, base, height].map(f64::to_bits));
     key.extend(mesh.positions.iter().flat_map(|p| [p.x, p.y, p.z]).map(f64::to_bits));
     key.extend(mesh.triangles.iter().flatten().chain(&mesh.face_of).map(|&i| u64::from(i)));
@@ -997,6 +1001,8 @@ mod tests {
             assert!(memo.words <= HALF && memo.new.len() + memo.old.len() <= 2 * HALF / 2000);
         }
         assert!(memo.get(&vec![1; 2000]).is_none(), "out of use");
+        memo.put(vec![7; HALF + 1], None);
+        assert!(memo.get(&vec![7; HALF + 1]).is_none() && memo.get(&vec![0; 2000]).is_some(), "too big to keep");
     }
 
     #[derive(Debug, Clone)]
