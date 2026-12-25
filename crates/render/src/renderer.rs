@@ -1877,12 +1877,12 @@ impl Renderer {
         self.hiz.as_ref().and_then(|h| h.usable(vp))
     }
 
-    /// Frame and memory limits for the actual adapter.
     /// Every edge line on any adapter, as pictures that are kept are drawn (export, video, report).
     pub fn set_all_edges(&mut self, all: bool) {
         self.chunks.inst_edge_px = if self.cpu && !all { crate::chunks::SOFT_INST_EDGE_PX } else { 0.0 };
     }
 
+    /// Frame and memory limits for the actual adapter.
     pub fn set_adapter(&mut self, info: &wgpu::AdapterInfo) {
         let class = crate::perf::GpuClass::of(info.device_type);
         self.cpu = class == crate::perf::GpuClass::Cpu;
