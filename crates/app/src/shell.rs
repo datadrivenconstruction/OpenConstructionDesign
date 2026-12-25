@@ -2720,6 +2720,26 @@ mod tests {
                     ui_kit::key_owner(&ctx),
                     crate::ai::ui::review_keys_live()
                 );
+                // a window that holds the keys is named by what it shows
+                let gate = match ui_kit::key_owner(&ctx) {
+                    ui_kit::KeyOwner::Window(w) => {
+                        let rect = ctx.memory(|m| m.area_rect(w));
+                        let out = ctx.run(egui::RawInput::default(), |c| by_keys.ui(c, None));
+                        let texts: Vec<String> = out
+                            .shapes
+                            .iter()
+                            .filter_map(|s| match &s.shape {
+                                egui::Shape::Text(t) if rect.is_some_and(|r| r.contains(t.pos)) => {
+                                    Some(t.galley.text().to_string())
+                                }
+                                _ => None,
+                            })
+                            .take(6)
+                            .collect();
+                        format!("{gate} shows {rect:?} {texts:?}")
+                    }
+                    _ => gate,
+                };
                 for (n, ch) in seq.chars().enumerate() {
                     let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
                     // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
