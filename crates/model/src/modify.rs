@@ -2131,7 +2131,8 @@ impl Model {
         })
     }
 
-    /// Move by vector `v`.
+    /// Move by vector `v`. Ends of other walls joined to a moved wall and ends of beams on a
+    /// moved column or wall go along.
     pub fn move_elements(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
         // a refused preview is a refused move: the move itself says why
         let left = match self.move_preview(ts, v) {
@@ -2142,8 +2143,10 @@ impl Model {
             m.modify("wall_move", |db, s| {
                 validate(db, ts)?;
                 let joined = joined_ends(db, ts)?;
+                let carried = beams::carried(db, ts)?;
                 apply(db, s, ts, Xf::translate(v), false)?;
-                drag_joined(db, s, &joined, v)
+                drag_joined(db, s, &joined, v)?;
+                beams::follow(db, s, &carried, v)
             })
         })?;
         note_left(&left);
@@ -2817,6 +2820,8 @@ mod line_ops;
 mod pattern;
 #[path = "modify_z.rs"]
 mod z;
+#[path = "modify_beams.rs"]
+mod beams;
 pub use line_ops::{Line, LineAt, LINE_KINDS};
 pub use pattern::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
