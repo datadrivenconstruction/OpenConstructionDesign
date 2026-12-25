@@ -69,7 +69,7 @@ fn a_waterproof_slab_is_the_structure_of_its_roof() {
     // the layers of a roof and what lies below its structure
     let cases = [
         (&[("Roofing membrane", 0.01), ("Concrete", 0.18), ("Insulation", 0.1), ("Gypsum Board", 0.0125)][..], 0.1125),
-        (&[("Roofing membrane", 0.01), ("Mineral Wool", 0.2), ("Waterproof Concrete", 0.2)][..], 0.0),
+        (&[("Roofing membrane", 0.01), ("Mineral Wool", 0.2), ("Waterproof Concrete", 0.18)][..], 0.0),
         (&[("Roofing membrane", 0.01), ("Mineral Wool", 0.2), ("Waterproof Plywood", 0.022)][..], 0.0),
         (&[("Hollow Clay Tile Slab", 0.2), ("Gypsum Board", 0.0125)][..], 0.0125),
     ];
