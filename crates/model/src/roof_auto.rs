@@ -874,8 +874,8 @@ impl Lines {
         self.grid.query(around(pts, t.max(self.most) + EPS))
     }
 
-    /// How far the walls met at the start and the end of the axis of `c` can carry its body on.
-    fn joints(&self, c: &Cand) -> [f64; 2] {
+    /// How far the walls met at the start and the end of the axis of `c`, none of `but`, can carry its body on.
+    fn joints(&self, c: &Cand, but: Option<&std::collections::HashSet<i64>>) -> [f64; 2] {
         let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
         let (own, len) = (c.faces[1] - c.faces[0], (b - a).len());
         if len < EPS {
@@ -884,7 +884,7 @@ impl Lines {
         let dir = (b - a) * (1.0 / len);
         [a, b].map(|e| {
             let mut far = 0.0f64;
-            for o in self.near(&[e], own).into_iter().map(|i| &self.all[i]).filter(|o| o.id != c.id) {
+            for o in self.near(&[e], own).into_iter().map(|i| &self.all[i]).filter(|o| o.id != c.id && !but.is_some_and(|but| but.contains(&o.id))) {
                 let d = o.b - o.a;
                 let l = d.len();
                 if l < EPS || (e - (o.a + d * ((e - o.a).dot(d) / (l * l)).clamp(0.0, 1.0))).len() > own.max(o.t) + EPS {
@@ -1278,20 +1278,23 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
         // a free wall that is only met by a new one can become a wall beside a roof, no more
         let by_other = c.auto == 0 && !own.contains(&c.id) && met_new.contains(&c.id);
         let mut got = None;
+        // a new wall made a corner with this one
+        let mut closed = false;
         if !near.is_empty() {
             if !levels.contains_key(&c.level) {
                 levels.insert(c.level, Lines::load(db, c.level)?);
             }
             let ws = &levels[&c.level];
-            let now = Some(ws.joints(&c)).filter(|_| !older);
+            let now = Some(ws.joints(&c, None)).filter(|_| !older);
+            closed = met_new.contains(&c.id) && now.is_some_and(|j| j != ws.joints(&c, Some(&new)));
             if n < asked || c.auto == 1 {
                 got = shape(&c, &near, now);
             }
             if got.is_none() && now.is_some() {
                 let own_edit = own.contains(&c.id) || by_other;
                 let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || own_edit || edited.contains(&r.id)).collect();
-                let new = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
-                got = beside(ws, &c, &may, &rl, new).and_then(|l| shape(&l, &may, now));
+                let but = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
+                got = beside(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &may, now));
             }
         }
         match got {
@@ -1301,7 +1304,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
                         continue;
                     }
                     // a top in the older shape changes with its own wall or roof, not with others
-                    let touched = own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
+                    let touched = closed || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
                     if let (false, Some((text, core, _))) = (touched, shape(&c, &near, None)) {
                         if same_top(db, c.id, &text, core.as_deref())? {
                             continue;
