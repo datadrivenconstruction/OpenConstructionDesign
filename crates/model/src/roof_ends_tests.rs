@@ -161,3 +161,53 @@ fn tops_of_an_older_file_change_only_with_their_own_wall_or_roof() {
     h.m.undo().unwrap();
     assert_eq!(h.rows(), old);
 }
+
+/// Across a steep slope the low face of a wall thicker than the roof stays under the roof.
+#[test]
+fn the_low_face_of_a_wall_thicker_than_the_roof_stays_in_it() {
+    let mut bad = vec![];
+    for (wall, slab, slope) in [(0.5, 0.1, 35.0), (0.5, 0.06, 20.0), (0.6, 0.2, 55.0), (0.3, 0.2, 35.0)] {
+        for (form, open) in [("gable", &[1, 3][..]), ("hip", &[])] {
+            let mut h = house(wall, slab);
+            let mut walls = h.ring(&SQUARE, 3.0);
+            // under the ridge the roof falls on both sides
+            walls.push(h.wall((3.0, 4.0), (7.0, 4.0), 9.0));
+            let roof = h.roof(&SQUARE, open, slope, 0.8);
+            let g = h.m.roof_geometry(roof).unwrap();
+            for (i, points) in h.points(&walls).into_iter().enumerate() {
+                let over = points.iter().filter_map(|p| g.surface_at(v2(p.x, p.y)).map(|z| p.z - z)).fold(f64::MIN, f64::max);
+                if over > 1e-3 {
+                    bad.push((form, wall, slab, slope, i, over));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "(form, wall, slab, slope, wall number, above the roof): {bad:?}");
+}
+
+/// The ends of an arc wall are not followed past its axis; its top never gets higher than it was.
+#[test]
+fn an_arc_wall_is_not_drawn_higher_than_before() {
+    let mut old: Vec<Vec<P>> = vec![];
+    for older in [true, false] {
+        for (k, (bulge, open)) in [(0.2, &[1, 3][..]), (-0.2, &[1, 3]), (0.2, &[])].into_iter().enumerate() {
+            crate::roof_auto::OLDER.set(older);
+            let mut h = house(0.4, 0.2);
+            let spec = WallSpec { a: SQUARE[1], b: SQUARE[2], level: h.level, base_offset: 0.0, height: 9.0, wall_type: h.wall_type, offset0: None };
+            let w = h.m.add_arc_wall(&spec, bulge).unwrap();
+            h.roof(&SQUARE, open, 35.0, 2.5);
+            crate::roof_auto::OLDER.set(false);
+            let top = h.top(w).expect("under the roof");
+            if older {
+                old.push(top);
+                continue;
+            }
+            let end = top.last().unwrap().0;
+            for i in 0..=40 {
+                let u = end * i as f64 / 40.0;
+                let (now, was) = (ddc_geom::top::height_at(&top, u), ddc_geom::top::height_at(&old[k], u));
+                assert!(now <= was + 1e-6, "case {k}, u {u}: {now} m, was {was} m");
+            }
+        }
+    }
+}
