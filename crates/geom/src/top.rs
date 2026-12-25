@@ -7,7 +7,7 @@
 
 use crate::math::{v2, V2, V3};
 use crate::mesh::Mesh;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Height of the top above the wall bottom at axis point `u` (at a step, the left value).
 pub fn height_at(top: &[(f64, f64)], u: f64) -> f64 {
@@ -211,7 +211,8 @@ fn slice(mesh: &mut Mesh, top_v: &mut Vec<bool>, a: V2, dir: V2, c: f64, eps: f6
 }
 
 /// Step at u = c: top vertices on the plane are duplicated (copies go to the right),
-/// and the gap is closed with a vertical face. Returns the copies.
+/// and the gap is closed with a vertical face. Returns the copies, and the points inside upright
+/// sides that the two parts of the top still have in common.
 fn split_step(
     mesh: &mut Mesh,
     top_v: &mut Vec<bool>,
@@ -219,7 +220,7 @@ fn split_step(
     dir: V2,
     c: f64,
     eps: f64,
-) -> Vec<(u32, u32)> {
+) -> (Vec<(u32, u32)>, Vec<u32>) {
     let on = |m: &Mesh, i: u32| (u_of(m.positions[i as usize], a, dir) - c).abs() <= eps;
     let mut dup = HashMap::<u32, u32>::new();
     for i in 0..mesh.positions.len() as u32 {
@@ -256,6 +257,16 @@ fn split_step(
             nxt.insert(q, p);
         }
     }
+    let mut shared: BTreeSet<u32> = nxt.iter().flat_map(|(&q, &p)| [q, p]).filter(|&i| !top_v[i as usize]).collect();
+    for t in &mesh.triangles {
+        let [p, q, r] = t.map(|i| mesh.positions[i as usize]);
+        // the head of an opening or another level face holds its points
+        if (q - p).cross(r - p).z.abs() > 1e-9 {
+            t.iter().for_each(|i| {
+                shared.remove(i);
+            });
+        }
+    }
     let face = mesh.face_of.iter().copied().max().map_or(0, |f| f + 1);
     while let Some((&s, _)) = nxt.iter().next() {
         let mut ring = vec![s];
@@ -287,7 +298,73 @@ fn split_step(
             mesh.face_of.push(face);
         }
     }
-    dup.into_iter().collect()
+    (dup.into_iter().collect(), shared.into_iter().collect())
+}
+
+/// Gives every flat, edge-connected part of a face its own id and returns the face of each
+/// part. A cut body marks all its sides with one id: that is no plane, and only a plane can be
+/// filled again after a cut.
+fn split_planes(mesh: &mut Mesh) -> Vec<u32> {
+    fn root(up: &mut [usize], mut i: usize) -> usize {
+        while up[i] != i {
+            up[i] = up[up[i]];
+            i = up[i];
+        }
+        i
+    }
+    let normal = |t: &[u32; 3]| {
+        let [p, q, r] = t.map(|i| mesh.positions[i as usize]);
+        (q - p).cross(r - p)
+    };
+    let mut up: Vec<usize> = (0..mesh.triangles.len()).collect();
+    let mut first = HashMap::<(u32, u32), usize>::new();
+    let mut flat_done = vec![false; mesh.triangles.len()];
+    for (i, t) in mesh.triangles.iter().enumerate() {
+        for k in 0..3 {
+            let (a, b) = (t[k], t[(k + 1) % 3]);
+            let j = *first.entry((a.min(b), a.max(b))).or_insert(i);
+            if j == i || mesh.face_of[i] != mesh.face_of[j] {
+                continue;
+            }
+            let (m, n) = (normal(t), normal(&mesh.triangles[j]));
+            let (lm, ln) = (m.len(), n.len());
+            // a sliver has no plane of its own: it joins one neighbour and links no two
+            let sliver = if lm <= 1e-12 { Some(i) } else if ln <= 1e-12 { Some(j) } else { None };
+            let join = match sliver {
+                Some(s) => !std::mem::replace(&mut flat_done[s], true),
+                // the far corner of the smaller one on the bigger one's plane: a needle's own normal is noise
+                None => {
+                    let (big, unit, other) = if lm >= ln { (i, m * (1.0 / lm), j) } else { (j, n * (1.0 / ln), i) };
+                    let o = mesh.positions[mesh.triangles[big][0] as usize];
+                    let far = mesh.triangles[other].iter().map(|&v| unit.dot(mesh.positions[v as usize] - o).abs());
+                    far.fold(0.0, f64::max) <= 1e-7 && m.dot(n) > 0.0
+                }
+            };
+            if join {
+                let (x, y) = (root(&mut up, i), root(&mut up, j));
+                up[x] = y;
+            }
+        }
+    }
+    let mut ids = HashMap::<usize, u32>::new();
+    let mut faces = vec![];
+    for i in 0..mesh.triangles.len() {
+        let r = root(&mut up, i);
+        let id = *ids.entry(r).or_insert_with(|| {
+            faces.push(mesh.face_of[i]);
+            (faces.len() - 1) as u32
+        });
+        mesh.face_of[i] = id;
+    }
+    faces
+}
+
+/// The ids of [`split_planes`] back to the faces; faces added since (step walls) get one new id.
+fn join_planes(mesh: &mut Mesh, faces: &[u32]) {
+    let new = faces.iter().max().map_or(0, |f| f + 1);
+    for f in &mut mesh.face_of {
+        *f = faces.get(*f as usize).copied().unwrap_or(new);
+    }
 }
 
 /// Snaps the body top onto the polyline: cuts the mesh at the profile's kinks and steps and moves only
@@ -310,6 +387,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     if !top_v.iter().any(|&b| b) {
         return;
     }
+    let planes = split_planes(mesh);
     let (lo, hi) = mesh
         .positions
         .iter()
@@ -333,9 +411,18 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
             .collect();
         let (hl, hr) = (at[0], at[at.len() - 1]);
         if (hr - hl).abs() > ez {
-            for (l, r) in split_step(mesh, &mut top_v, a, dir, c, eps) {
+            let (copies, shared) = split_step(mesh, &mut top_v, a, dir, c, eps);
+            for (l, r) in copies {
                 fixed.insert(l, hl);
                 fixed.insert(r, hr);
+            }
+            // cutting a side left a point on the step line at the old height: it is on the
+            // outline of both parts, so the refill keeps it
+            for i in shared {
+                let z = &mut mesh.positions[i as usize].z;
+                if *z > base + hl.max(hr) {
+                    *z = base + (hl + hr) / 2.0;
+                }
             }
         }
     }
@@ -361,6 +448,7 @@ pub fn apply(mesh: &mut Mesh, a: V2, dir: V2, base: f64, height: f64, top: &[(f6
     }
     // slice points inside a side face stayed at the old height: refill it from its outline
     crate::face_fill::refill_faces(mesh, &top_v, n0);
+    join_planes(mesh, &planes);
 }
 
 /// Snaps the body bottom onto the polyline `base` (u, dz from `zb`): the mirror of [`apply`]; the bottom face
@@ -386,6 +474,19 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::math::v3;
+
+    /// A needle's own normal is noise: flatness is measured from the bigger triangle beside it.
+    #[test]
+    fn a_needle_stays_in_the_face_of_its_neighbour() {
+        let mut mesh = Mesh {
+            positions: vec![v3(0.0, 0.0, 0.0), v3(10.0, 0.0, 0.0), v3(5.0, -1e-6, 1e-12), v3(5.0, 5.0, 0.0)],
+            triangles: vec![[1, 0, 2], [0, 1, 3]],
+            face_of: vec![2, 2],
+        };
+        split_planes(&mut mesh);
+        assert_eq!(mesh.face_of[0], mesh.face_of[1]);
+    }
 
     fn rect(x0: f64, x1: f64, y0: f64, y1: f64) -> Vec<V2> {
         vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]
@@ -504,6 +605,163 @@ mod tests {
         assert!((area_under(&g, 1.0, 3.0, 0.0, 1.0) - 2.0).abs() < 1e-12);
         assert_eq!(area_under(&g, 0.0, 4.0, 6.0, 7.0), 0.0);
     }
+
+    /// Walls of a closed plan, butt-joined at the corners, with windows: the bodies are the cut
+    /// cells the display uses. No drawn vertex may stand above the top, at any angle or width.
+    #[test]
+    fn cut_wall_bodies_stay_under_their_top() {
+        use crate::cut::cut_walls;
+        use crate::layered::{join, layer_footprints, Layer, Opening, Strip};
+        let tol = crate::math::Tol::default();
+        let plan = [v2(0.0, 0.0), v2(9.9, 0.0), v2(9.9, 6.8), v2(0.0, 6.8)];
+        let mut bad = vec![];
+        for (rise, t, windows) in [(0.4, 0.2, true), (1.9, 0.4, true), (3.5, 0.4, true), (3.5, 0.6, false), (6.0, 0.4, true)] {
+            let strips: Vec<Strip> = (0..4)
+                .map(|i| Strip {
+                    a: plan[i],
+                    b: plan[(i + 1) % 4],
+                    layers: vec![Layer::new(t)],
+                    offset0: -t / 2.0,
+                    base: 3.0,
+                    height: 2.0 + rise,
+                })
+                .collect();
+            let joined = join(&strips, tol).unwrap();
+            let fps: Vec<_> = strips
+                .iter()
+                .enumerate()
+                .map(|(i, s)| layer_footprints(s, &joined.pieces[i], i, tol).unwrap())
+                .collect();
+            let win = |along| Opening { along, width: 1.2, sill: 0.7, height: 1.2 };
+            let ops: Vec<Vec<Opening>> = strips
+                .iter()
+                .map(|s| {
+                    let l = (s.b - s.a).len();
+                    if windows { vec![win(1.1), win(l - 2.3)] } else { vec![] }
+                })
+                .collect();
+            let cut = cut_walls(&strips, &fps, &ops, &[], &[], tol);
+            for (i, s) in strips.iter().enumerate() {
+                let l = (s.b - s.a).len();
+                // gable ends on the even walls, a level eave on the others
+                let top = if i % 2 == 0 {
+                    vec![(0.0, 2.0), (l / 2.0, 2.0 + rise), (l, 2.0)]
+                } else {
+                    vec![(0.0, 2.0), (l, 2.0)]
+                };
+                for body in cut.walls[i].iter().flatten() {
+                    let mut m = body.as_ref().unwrap().mesh.clone();
+                    apply(&mut m, s.a, s.dir(), s.base, s.height, &top);
+                    let over = m
+                        .triangles
+                        .iter()
+                        .flatten()
+                        .map(|&v| m.positions[v as usize])
+                        .map(|p| p.z - s.base - height_at(&top, u_of(p, s.a, s.dir())))
+                        .fold(0.0, f64::max);
+                    // the face numbers of the cut body survive (and one for step walls)
+                    if over > 1e-6 || !m.is_watertight() || m.face_of.iter().any(|&f| f > 3) {
+                        bad.push((rise, t, windows, i, over, m.is_watertight()));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "(rise, thickness, windows, wall, above the top, closed): {bad:?}");
+    }
+
+    /// The wall between two roofs, higher than both: its top steps down and up again where the
+    /// lower roof begins and ends.
+    #[test]
+    fn a_wall_whose_top_steps_between_two_roofs_stays_under_it() {
+        use crate::cut::cut_walls;
+        use crate::layered::{join, layer_footprints, Layer, Opening, Strip};
+        let tol = crate::math::Tol::default();
+        let plan = [v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 8.0), v2(0.0, 8.0)];
+        let (high, low, mid) = (2.755845082, 1.835720559, 2.255845082);
+        let down = vec![(0.0, high), (1.4, high), (1.4, low), (2.0, mid), (6.0, mid), (6.6, low), (6.6, high), (8.0, high)];
+        let up = vec![(0.0, low), (1.4, low), (1.4, high), (5.3, high), (5.3, low), (8.0, low)];
+        let mut bad = vec![];
+        for (n, top) in [down, up].iter().enumerate() {
+            for (layers, height, windows) in [
+                (&[0.38][..], 9.0, false),
+                (&[0.01, 0.1, 0.25, 0.02][..], 9.0, false),
+                (&[0.38][..], 9.0, true),
+                (&[0.01, 0.1, 0.25, 0.02][..], 6.0, true),
+                (&[0.38][..], 3.0, true),
+            ] {
+                let total: f64 = layers.iter().sum();
+                let strips: Vec<Strip> = (0..4)
+                    .map(|i| Strip {
+                        a: plan[i],
+                        b: plan[(i + 1) % 4],
+                        layers: layers.iter().map(|&t| Layer::new(t)).collect(),
+                        offset0: -total / 2.0,
+                        base: 0.0,
+                        height,
+                    })
+                    .collect();
+                let joined = join(&strips, tol).unwrap();
+                let fps: Vec<_> = strips.iter().enumerate().map(|(i, s)| layer_footprints(s, &joined.pieces[i], i, tol).unwrap()).collect();
+                // the first window lies across the step, under both parts of the top
+                let win = |along| Opening { along, width: 1.2, sill: 0.5, height: 1.0 };
+                let ops: Vec<Vec<Opening>> = (0..4).map(|i| if windows && i == 1 { vec![win(0.9), win(3.5)] } else { vec![] }).collect();
+                let cut = cut_walls(&strips, &fps, &ops, &[], &[], tol);
+                let s = &strips[1];
+                for body in cut.walls[1].iter().flatten() {
+                    let mut m = body.as_ref().unwrap().mesh.clone();
+                    let closed = m.is_watertight();
+                    apply(&mut m, s.a, s.dir(), s.base, s.height, top);
+                    let over = |v: u32| {
+                        let p = m.positions[v as usize];
+                        let u = u_of(p, s.a, s.dir());
+                        let at = top.iter().filter(|t| (t.0 - u).abs() < 1e-6).map(|t| t.1).fold(height_at(top, u), f64::max);
+                        p.z - at
+                    };
+                    let over = m.triangles.iter().flatten().map(|&v| over(v)).fold(0.0, f64::max);
+                    if over > 1e-6 || (closed && !m.is_watertight()) {
+                        bad.push((n, layers.len(), height, windows, over, m.is_watertight()));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "(top, layers, height, windows, above the top, closed): {bad:?}");
+    }
+
+    /// An arc wall between two straight ones, with and without a window, under a kinked sloped top.
+    #[test]
+    fn arc_wall_bodies_stay_under_their_top() {
+        use crate::arc::{arc_bodies, arc_walls, ArcAxis};
+        use crate::layered::{Layer, Opening, Strip};
+        let tol = crate::math::Tol::default();
+        let strip = |a, b| Strip { a, b, layers: vec![Layer::new(0.4)], offset0: -0.2, base: 3.0, height: 9.0 };
+        let strips = [strip(v2(0.0, 0.0), v2(8.0, 0.0)), strip(v2(8.0, 0.0), v2(8.0, 6.0)), strip(v2(0.0, 6.0), v2(0.0, 0.0))];
+        let mut bad = vec![];
+        for bulge in [0.2, -0.2, 0.6] {
+            let ax = ArcAxis::new(strips[0].a, strips[0].b, bulge, tol).unwrap();
+            let l = ax.length();
+            let walls = arc_walls(&strips, &[bulge, 0.0, 0.0], tol).unwrap();
+            let top = [(0.0, 3.0), (l * 0.4, 5.5), (l, 3.2)];
+            for windows in [false, true] {
+                let ops = if windows { vec![Opening { along: 1.5, width: 1.2, sill: 0.7, height: 1.2 }] } else { vec![] };
+                for body in arc_bodies(&strips[0], bulge, &walls.rings[0], &ops, tol).unwrap().iter().flatten() {
+                    let mut m = body.as_ref().unwrap().mesh.clone();
+                    let closed = m.is_watertight();
+                    apply_arc(&mut m, &ax, 3.0, 9.0, &top);
+                    let over = m
+                        .triangles
+                        .iter()
+                        .flatten()
+                        .map(|&v| m.positions[v as usize])
+                        .map(|p| p.z - 3.0 - height_at(&top, ax.param_of(v2(p.x, p.y)).clamp(0.0, l)))
+                        .fold(0.0, f64::max);
+                    if over > 1e-6 || (closed && !m.is_watertight()) {
+                        bad.push((bulge, windows, over, closed, m.is_watertight()));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "(bulge, windows, above the top, closed before, closed after): {bad:?}");
+    }
 }
 
 /// Like [`apply`] for a wall with an arc axis: u is the length along the axis, profile kinks are radial planes.
@@ -524,6 +782,7 @@ pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f
     if !top_v.iter().any(|&b| b) {
         return;
     }
+    let planes = split_planes(mesh);
     let len = ax.length();
     let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| u > 1e-9 && u < len - 1e-9).collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= 1e-9);
@@ -538,6 +797,7 @@ pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f
         }
     }
     crate::face_fill::refill_faces(mesh, &top_v, n0);
+    join_planes(mesh, &planes);
 }
 
 /// ∫ h(u) dA over the plan ring of an arc wall (u is length along the axis): in 1° sectors and at kinks;
