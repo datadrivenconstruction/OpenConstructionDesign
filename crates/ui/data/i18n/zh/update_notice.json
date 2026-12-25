@@ -5,7 +5,7 @@
  "update_check.card.hide": "隐藏",
  "update_check.card.hide.name": "隐藏版本 {v} 的通知",
  "update_check.card.hide.tip": "在出现更新版本之前隐藏此通知。可在设置中关闭更新检查。",
- "update_check.start_line": "每次启动时，编辑器会每天至多一次向 GitHub 询问是否有更新的发布版本。可在设置中关闭更新检查。",
+ "update_check.start_line": "启动时，编辑器每天至多一次向 GitHub 询问是否有更新的版本。可在设置中关闭更新检查。",
  "update_check.toast.off": "可在设置中关闭更新检查。",
  "update_check.card.nolines": "打开发布页面查看更新内容。",
  "update_check.card.title": "版本 {v} 可用"

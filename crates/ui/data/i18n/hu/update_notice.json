@@ -5,7 +5,7 @@
  "update_check.card.hide": "Elrejtés",
  "update_check.card.hide.name": "A(z) {v} verzió értesítésének elrejtése",
  "update_check.card.hide.tip": "Elrejti ezt az értesítést, amíg nem jelenik meg újabb verzió. A frissítés-ellenőrzést a Beállításokban kikapcsolhatja.",
- "update_check.start_line": "A szerkesztő minden indításkor legfeljebb naponta megkérdezi a GitHubtól, van-e újabb kiadás. A frissítés-ellenőrzést a Beállításokban kikapcsolhatja.",
+ "update_check.start_line": "Indításkor a szerkesztő naponta legfeljebb egyszer megkérdezi a GitHubtól, van-e újabb verzió. A frissítés-ellenőrzést a Beállításokban kikapcsolhatja.",
  "update_check.toast.off": "A frissítés-ellenőrzést a Beállításokban kikapcsolhatja.",
  "update_check.card.nolines": "Nyissa meg a kiadási oldalt, hogy lássa, mi az új.",
  "update_check.card.title": "A(z) {v} verzió elérhető"

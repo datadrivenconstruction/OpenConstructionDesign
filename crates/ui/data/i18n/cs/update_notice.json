@@ -5,7 +5,7 @@
  "update_check.card.hide": "Skrýt",
  "update_check.card.hide.name": "Skrýt upozornění na verzi {v}",
  "update_check.card.hide.tip": "Skryje toto upozornění, dokud nevyjde novější verze. Kontrolu aktualizací můžete vypnout v Nastavení.",
- "update_check.start_line": "Při každém spuštění se editor nejvýše jednou denně dotazuje GitHubu, zda existuje novější vydání. Kontrolu aktualizací můžete vypnout v Nastavení.",
+ "update_check.start_line": "Při spuštění se editor nejvýše jednou denně dotáže GitHubu, zda je k dispozici novější verze. Kontrolu aktualizací můžete vypnout v Nastavení.",
  "update_check.toast.off": "Kontrolu aktualizací můžete vypnout v Nastavení.",
  "update_check.card.nolines": "Otevřete stránku vydání a zjistěte, co je nového.",
  "update_check.card.title": "Je k dispozici verze {v}"

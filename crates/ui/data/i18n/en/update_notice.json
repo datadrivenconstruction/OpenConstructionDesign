@@ -7,6 +7,6 @@
  "update_check.card.hide": "Hide",
  "update_check.card.hide.name": "Hide the notice for version {v}",
  "update_check.card.hide.tip": "Hides this notice until a newer version comes out. You can turn update checks off in Settings.",
- "update_check.start_line": "At every start the editor asks GitHub, at most once a day, whether a newer release exists. You can turn update checks off in Settings.",
+ "update_check.start_line": "When it starts, the editor asks GitHub at most once a day whether a newer version is available. You can turn update checks off in Settings.",
  "update_check.toast.off": "You can turn update checks off in Settings."
 }

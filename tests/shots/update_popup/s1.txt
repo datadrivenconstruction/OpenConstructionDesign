@@ -27,3 +27,8 @@ onboard 3
 sleep 500
 frames 6
 shot wizard.png
+reset
+update-demo note
+sleep 500
+frames 6
+shot note.png
