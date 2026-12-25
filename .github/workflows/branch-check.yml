@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       shas:
-        description: JSON list of commits
+        description: JSON list of full commit shas
         required: true
+      size:
+        description: elements
+        default: '250000'
 permissions:
   contents: read
 env:
@@ -45,4 +48,5 @@ jobs:
           export PYTHONIOENCODING=utf-8
           sed -i 's/eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());/eprintln!("SCALE-PHASE {name} at {:.1} s peak {:?}", t0.elapsed().as_secs_f64(), crate::headless_file::peak_memory());/' crates/app/src/elem/scale_budget.rs
           git diff --numstat
-          python tools/perf_budget.py --render --sizes 250000 || true
+          python tools/perf_budget.py --render --sizes "${{ inputs.size }}" 2>&1 | tee run.log || true
+          grep -q "SCALE-PHASE ifc at .* peak" run.log
