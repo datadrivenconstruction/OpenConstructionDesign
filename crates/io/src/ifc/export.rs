@@ -58,8 +58,6 @@ mod works_tests;
 mod scale_tests;
 
 const NONE: &str = "$";
-/// Levels whose wall regions are worked out together.
-const REGION_BATCH: usize = 4;
 /// Opening body overshoots both wall faces so boolean cuts are not coplanar.
 const OVERCUT: f64 = 0.05;
 
@@ -703,15 +701,12 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     };
     // the wall regions of every level (exterior flags)
     lap.to("ifc.arrange");
-    // a batch of levels at a time: the regions of every level together are held only as long as needed
-    let ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
-    let mut regions_of: BTreeMap<i64, Vec<_>> = BTreeMap::new();
-    for (at, (lid, lname, elev)) in levels.iter().enumerate() {
-        if at % REGION_BATCH == 0 {
-            let batch = &ids[at..ids.len().min(at + REGION_BATCH)];
-            let found = model.wall_regions_many(batch).unwrap_or_default();
-            regions_of = batch.iter().copied().zip(found).collect();
-        }
+    let regions_of: BTreeMap<i64, Vec<_>> = {
+        let ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
+        let all = model.wall_regions_many(&ids).unwrap_or_default();
+        ids.into_iter().zip(all).collect()
+    };
+    for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
         let p = c.point3(0.0, 0.0, *elev);
