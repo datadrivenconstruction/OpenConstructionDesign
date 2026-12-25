@@ -27,6 +27,7 @@
 1 crates/app/src/links_ui/bench.rs std::thread::Scope::spawn
 1 crates/app/src/open/build.rs std::thread::sleep
 1 crates/app/src/open/paged.rs std::thread::spawn
+1 crates/app/src/open/viewcache.rs std::process::id
 1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
 1 crates/app/src/open/viewcache.rs std::thread::sleep
 1 crates/app/src/pointcloud.rs std::thread::sleep
