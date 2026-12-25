@@ -913,3 +913,14 @@ fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
         assert_eq!(tiny(mat, tube(0.0015)), 1, "{mat}: walled below catalogue");
     }
 }
+
+#[test]
+fn a_class_does_not_hide_a_loose_covering() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let mut s = solid(l, "steel", Form::Extrusion { profile: rect(1.0, 0.006), start: 0.0, end: 2.0 });
+    s.ifc = Some(crate::solids::SolidIfc::new("IfcCovering", Some("CLADDING")).unwrap());
+    s.frame.o = v3(0.0, 0.0, 5.0);
+    m.add_solid(&s).unwrap();
+    assert_eq!(left_over(&m, &[K_FLOAT]).len(), 1);
+}
