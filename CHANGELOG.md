@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.3 (unreleased)
+
+- The IFC import names a wall it had to simplify and says by how much its volume differs from the file: notches and low parts, gables cut by a solid or drawn as a side view or as faces, tops that slope across the wall, shortened ends, cuts from below. Before, such walls came in as plain walls with no warning. The walls themselves are read as before.
+
 ## 2.1.2 (unreleased)
 
 - A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.
