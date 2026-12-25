@@ -356,6 +356,50 @@ fn a_tall_building_beside_a_low_annex_roof_is_not_cut() {
     }
 }
 
+/// An edit or a move of the walls next to an older parapet is no reason to cut that parapet.
+#[test]
+fn an_older_parapet_stays_when_the_walls_next_to_it_are_edited() {
+    let mut h = house(0.38, 0.2);
+    crate::roof_auto::OLDER.set(true);
+    let ring = out(&SQUARE, 0.19);
+    let walls = h.ring(&ring, 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    crate::roof_auto::OLDER.set(false);
+    let old = h.rows();
+    let taller = |h: &House, i: usize| {
+        let spec = WallSpec { a: ring[i], b: ring[(i + 1) % 4], level: h.level, base_offset: 0.0, height: 9.5, wall_type: h.wall_type, offset0: None };
+        crate::Edit::Wall { id: walls[i], spec, bulge: 0.0 }
+    };
+    for some in [&[1, 3][..], &[1]] {
+        let edits: Vec<_> = some.iter().map(|&i| taller(&h, i)).collect();
+        h.m.apply_edits(&edits).unwrap();
+        let now = h.rows();
+        for i in (0..4).filter(|i| !some.contains(i)) {
+            assert_eq!(now[i], old[i], "walls {some:?} edited");
+        }
+        assert!(some.iter().all(|&i| h.top(walls[i]).is_some()), "the edited walls {some:?} end at the roof");
+        h.m.undo().unwrap();
+        assert_eq!(h.rows(), old, "one undo");
+    }
+}
+
+/// The side of a house drawn in pieces, the middle one before the piece that joins it to the
+/// corner: every piece ends at the roof, whatever the order.
+#[test]
+fn pieces_beside_a_roof_end_at_it_in_any_order() {
+    let corner = ((-0.19, -0.19), (10.19, -0.19));
+    let pieces = [((-0.19, -0.19), (-0.19, 3.0)), ((-0.19, 3.0), (-0.19, 5.0)), ((-0.19, 5.0), (-0.19, 8.19))];
+    for order in [[0, 1, 2], [1, 0, 2], [2, 1, 0], [1, 2, 0]] {
+        let mut h = house(0.38, 0.2);
+        let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+        h.wall(corner.0, corner.1, 9.0);
+        let walls = order.map(|i| h.wall(pieces[i].0, pieces[i].1, 9.0));
+        for (w, i) in walls.into_iter().zip(order) {
+            assert_eq!(h.m.wall_top_roof(w).unwrap(), Some(roof), "order {order:?}: piece {i}");
+        }
+    }
+}
+
 /// A facade in three pieces in line, the annex against the middle one, cross walls only at the
 /// outer ends of the row: the middle piece belongs to the main building all the same.
 #[test]
@@ -428,7 +472,7 @@ fn a_thick_wall_elsewhere_changes_no_top() {
 fn parapets_around_a_flat_shell_roof_keep_their_top() {
     use crate::{FreeformSpec, ShellKind, ShellLayer, ShellSide};
     use ddc_geom::{nurbs::{Surface, Trim}, v3};
-    for (rise, cut) in [(0.0, false), (0.1, false), (3.0, true)] {
+    for (rise, cut, shell_first) in [(0.0, false, true), (0.1, false, true), (0.1, false, false), (3.0, true, true), (3.0, true, false)] {
         let mut h = house(0.38, 0.2);
         let ctrl = vec![v3(0.0, 0.0, 3.0), v3(0.0, 8.0, 3.0), v3(10.0, 0.0, 3.0 + rise), v3(10.0, 8.0, 3.0 + rise)];
         let surface = Surface::new(1, 1, vec![0.0, 0.0, 1.0, 1.0], vec![0.0, 0.0, 1.0, 1.0], 2, 2, ctrl, vec![1.0; 4]).unwrap();
@@ -445,12 +489,19 @@ fn parapets_around_a_flat_shell_roof_keep_their_top() {
         let host = h.m.add_freeform(&spec).unwrap();
         let layers = vec![ShellLayer { name: "Cover".into(), material: "Cover".into(), thickness: 0.2 }];
         let shell = h.m.shell_on_host(host, ShellKind::Roof, layers, ShellSide::Normal, vec![], "Shell roof").unwrap();
-        h.m.add_shell_elem(&shell).unwrap();
+        if shell_first {
+            h.m.add_shell_elem(&shell).unwrap();
+        }
         let walls = h.ring(&out(&SQUARE, 0.19), 6.5);
+        if !shell_first {
+            h.m.add_shell_elem(&shell).unwrap();
+        }
+        let n = walls.iter().filter(|&&w| h.top(w).is_some()).count();
+        assert_eq!(n, if cut { 4 } else { 0 }, "rise {rise}, shell first {shell_first}");
         // one of them edited on its own
         h.m.set_wall_bulge(walls[0], 0.0).unwrap();
         let n = walls.iter().filter(|&&w| h.top(w).is_some()).count();
-        assert_eq!(n, if cut { 4 } else { 0 }, "rise {rise}");
+        assert_eq!(n, if cut { 4 } else { 0 }, "rise {rise}, shell first {shell_first}, after an edit");
     }
 }
 

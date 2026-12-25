@@ -749,8 +749,8 @@ impl Model {
             });
             // recompute snapshots go before deleting new rows: otherwise an undo would resurrect the new wall
             let trimmed = if trims {
-                let mut walls: Vec<i64> = news.iter().filter(|n| n.0 == "wall").map(|n| n.2).collect();
-                let mut roofs = vec![];
+                let new: Vec<i64> = news.iter().filter(|n| n.0 == "wall").map(|n| n.2).collect();
+                let (mut walls, mut roofs) = (new.clone(), vec![]);
                 for e in edits.iter() {
                     match e {
                         Edit::Wall { id, .. } | Edit::WallShape { id, .. } => walls.push(*id),
@@ -758,7 +758,7 @@ impl Model {
                         _ => {}
                     }
                 }
-                crate::roof_auto::sync_batch(db, Inv::default(), &walls, &roofs)?
+                crate::roof_auto::sync_batch(db, Inv::default(), &walls, &new, &roofs)?
             } else {
                 Inv::default()
             };
