@@ -1629,6 +1629,11 @@ mod tests {
         ];
         let j = join(&s, Tol::default()).unwrap();
         assert_eq!(j.filler_owners, vec![(0, 0)]);
+        // equal layers: the tallest wall owns it, whatever was drawn first
+        let mut s = s;
+        s[0].height = 1.1;
+        let j = join(&s, Tol::default()).unwrap();
+        assert_eq!(j.filler_owners, vec![(1, 0)]);
     }
 
     #[test]
