@@ -6238,3 +6238,6 @@ END-ISO-10303-21;
         assert!((zmax - 3.12).abs() < 1e-6, "{zmax}");
     }
 }
+
+#[cfg(test)]
+mod tests_timing_rt;
