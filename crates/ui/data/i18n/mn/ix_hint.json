@@ -24,7 +24,7 @@
  "ix.hint.edit": "засах",
  "ix.hint.drop": "энд тавих",
  "ix.hint.distance": "зайг бичих",
- "ix.hint.drag_grip": "бариулыг чирэх",
+ "ix.hint.drag_grip": "бариулыг чирэх (Shift: шулуун, Alt: чөлөөтэй)",
  "ix.hint.exact_value": "яг утгыг бичих",
  "ix.hint.apply": "хэрэгжүүлэх",
  "ix.hint.move_vertex": "цэгийг зөөх",

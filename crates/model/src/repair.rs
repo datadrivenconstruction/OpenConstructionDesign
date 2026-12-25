@@ -267,7 +267,7 @@ impl Work {
     fn new() -> Self {
         static N: AtomicU64 = AtomicU64::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
-        Work(std::env::temp_dir().join(format!("ddc-repair-{}-{n}.ddc", std::process::id())))
+        Work(crate::temp_dir().join(format!("ddc-repair-{}-{n}.ddc", crate::process_id())))
     }
 }
 

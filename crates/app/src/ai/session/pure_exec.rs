@@ -96,7 +96,7 @@ impl PureRun {
     /// `text` with the refs of queued elements as the ids they have once applied.
     pub fn real_refs(&self, text: &str) -> String {
         if let Ok(mut v) = serde_json::from_str::<J>(text) {
-            if crate::ai::said::real_refs(&mut v, &self.core.plan.slots) {
+            if crate::ai::said::real_refs(&mut v, &self.core.plan.slot_refs()) {
                 return v.to_string();
             }
         }

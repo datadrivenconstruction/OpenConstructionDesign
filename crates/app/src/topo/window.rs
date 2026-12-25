@@ -4,6 +4,7 @@
 //! angle, project base point, latitude/longitude), terrain properties (name, thickness,
 //! material), contour interval and the site report (cut, fill, area).
 
+use crate::ui_kit::GridExt as _;
 use super::{Tool, MATERIALS};
 use crate::editor::Editor;
 use crate::shell::EditorApp;
@@ -955,7 +956,7 @@ fn xyz_preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, head: &str, order: 
     egui::ScrollArea::horizontal().show(ui, |ui| {
         egui::Grid::new("topo.import.grid")
             .striped(true)
-            .show(ui, |ui| {
+            .show_sided(ui, "topo.import.grid", |ui| {
                 for k in 0..ncols {
                     let h = p
                         .header

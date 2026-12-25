@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.2 (unreleased)
 
+- A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.
 - A colour set on a material now shows in 3D on walls, slabs, ceilings, roofs, stairs, columns, beams and railings, in the shaded styles too, and in glTF export. Ducts and pipes keep their system colour.
 - Room separators are no longer drawn in 3D as red bars along floors unless "rooms in 3D" is on.
 - Switching "rooms in 3D" now updates the 3D view at once.
@@ -23,6 +24,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
+- The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
+- Texts of several paragraphs in a drawing become notes with the same line breaks.
 
 ### AI agents (MCP and `ddc`)
 
@@ -166,6 +169,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done. Planning a set is faster.
 - Sheets of a drawing set now follow edits made on other storeys.
 - The project keeps its display units, metric or feet and inches, and the editor, sheets, DWG and the command line follow them. A US sheet standard with ANSI and ARCH papers is in the sheet dialogs.
+- **Angles given in radians are applied as given.** An angle given in radians by a script, a connected agent or the assistant could be applied 57.3 times too large, or was refused, as with roof slopes in scripts; small twists of swept bodies, below about 12.5 degrees, were 57.3 times too large. Elements already placed this way are not changed, so please check their rotation. Family parameters in feet or inches whose default names no unit now keep their size too.
 - **Number fields read numbers the way the interface language writes them.** In German, Italian, Spanish, Dutch and other languages that write 1.234,5, a typed 1.200 mm could be stored as 1.2 mm and 1,125 as 1125; it is now 1200 and 1.125. Values saved earlier are not altered, so please check sizes typed this way. The command line, expressions, family values, filters and imported workbooks read numbers as before: there 1.200 still means 1.2.
 - XLSX export can be limited to roofs, stairs and grids as well.
 - Files that already exist are kept when the assistant delivers documents: the new file gets a free name, unless you tick Replace.
@@ -227,7 +231,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### Known limits
 - A model more than about 16 km from the origin gets a warning. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **Nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - In stepped-back buildings (ziggurat form) the longest escape route of a generated plan can be longer than in 2.1.0. Check the escape routes of such plans.
-- Pulling the end of a wall moves only that wall; a joined neighbour does not follow yet.
+- On computers without a graphics card, showing the edges of the model is still slow, though faster than in 2.1.0.
+- On computers without a graphics card, for example virtual machines or remote desktop, the 3D view may pause at the first section cut and when shadows are switched on: for a few seconds in the plain style, for up to about 20 seconds in the realistic style.
+- On Windows, the first picture in the realistic style can take noticeably longer than in 2.1.0; after that, section cuts and shadows work without a pause on a computer with a graphics card.
+- Walls that reach the eaves of a pitched roof or go higher can show spikes above the roof at the corners in 3D.
 - Building services, cable sizes, structure and sprinklers from the program or the assistant are preliminary and need a qualified engineer.
 
 ## 2.1.0 (2026-12-23)

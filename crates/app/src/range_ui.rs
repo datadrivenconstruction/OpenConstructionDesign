@@ -560,7 +560,7 @@ fn range_tab(
 ) {
     ui.horizontal_top(|ui| {
         elevation(ui, st, cols, ru);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             plane_fields(ui, st, units, Loc::of(ru));
             ui.add_space(ui.spacing().item_spacing.y);
             probe(ui, st, cols, ru);

@@ -23,7 +23,7 @@ fn the_turn_after_a_build_step_carries_its_look() {
     assert!(!is_error, "{text}");
     let v = parsed(text);
     let seen = &v["seen"];
-    assert_eq!(seen["changed"]["wall"], 2, "{text}");
+    assert_eq!(seen["added"]["wall"], 2, "{text}");
     let size = &seen["box_m"]["size"];
     assert!((size[0].as_f64().unwrap() - 6.0).abs() < 0.5 && (size[1].as_f64().unwrap() - 4.0).abs() < 0.5, "{size}");
     assert!(seen["findings_by_rule"].is_object(), "{text}");
@@ -55,8 +55,10 @@ fn pictures(consent: bool) -> [(usize, String); 2] {
     drop(s);
 
     let mut ed = walls();
+    // an agent goes by the project's saved answer, never by the chat's switch
+    ed.model.set_ai_policy("egress.snapshots", if consent { "1" } else { "0" }).unwrap();
     let c = cfg(ScriptedProvider::new(script(vec![])));
-    c.allow_snapshots.store(consent, Ordering::Relaxed);
+    c.allow_snapshots.store(!consent, Ordering::Relaxed);
     let mut s = start(&mut ed, c);
     let (tx, rx) = mpsc::channel();
     s.mcp(&ed, McpCall::new("agent", "create_elements", args, tx));
@@ -119,6 +121,7 @@ fn one_look_per_batch() {
 fn an_agent_without_its_own_consent_gets_no_picture() {
     let args = json!({"title": "Wall", "cat": "wall", "items": [{"a": [50, 50], "b": [56, 50]}]});
     let mut ed = walls();
+    ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
     let c = cfg(ScriptedProvider::new(script(vec![])));
     c.allow_snapshots.store(true, Ordering::Relaxed);
     let mut s = start(&mut ed, c);

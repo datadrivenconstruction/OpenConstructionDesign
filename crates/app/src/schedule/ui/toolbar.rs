@@ -232,21 +232,29 @@ fn bar_icon(
     widgets::rich_tooltip_reason(r, th, title, desc, "", reason)
 }
 
+fn scope_button(text: &str) -> Button<'_> {
+    Button::secondary(text).small().menu()
+}
+
 /// A button naming the levels a schedule lists; its menu picks the whole building or ticked
 /// levels. The new scope, when one was picked.
 pub(crate) fn scope_menu(
     ui: &mut egui::Ui,
     lang: ddc_ui::i18n::Lang,
-    text: impl Into<egui::WidgetText>,
+    text: &str,
     hover: &str,
     levels: &[(i64, String)],
     scope: &Scope,
 ) -> Option<Scope> {
     let mut new = None;
-    let text: egui::WidgetText = text.into();
-    let r = ui.add(egui::Button::new(text));
+    let th = ddc_ui::theme::of(ui.ctx());
+    let button = scope_button(text);
+    // a cut label brings its own tooltip with the whole text
+    let r = match hover == text {
+        true => button.show(ui, &th),
+        false => button.tooltip(hover, "").show(ui, &th),
+    };
     egui::Popup::menu(&r).show(|ui| {
-        let th = ddc_ui::theme::of(ui.ctx());
         let all = tl(lang, "shv.scope_all");
         if ddc_ui::widgets::radio(ui, &th, *scope == Scope::Building, &all).clicked() {
             new = Some(Scope::Building);
@@ -267,7 +275,6 @@ pub(crate) fn scope_menu(
             }
         }
     });
-    r.on_hover_text(hover);
     new
 }
 
@@ -420,19 +427,11 @@ impl View {
         if self.level.is_empty() {
             return;
         }
-        let full = format!("{}: {}", crate::tr("shv.scope", &[]), self.level);
-        let (font, color) = (th.font(ddc_ui::theme::Role::Caption), th.c("text.secondary"));
+        let full = format!("{}: {}", tl(self.lang, "shv.scope"), self.level);
         ui.add_space(space::SM);
-        let room = ui.available_width() - 2.0 * ui.spacing().button_padding.x;
-        let fits = widgets::text::elide(ui, &full, font.clone(), color, f32::INFINITY).size().x <= room;
-        let text = if fits { full.clone() } else { self.level.clone() };
-        let picked = ui
-            .scope(|ui| {
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-                scope_menu(ui, self.lang, egui::RichText::new(text).font(font).color(color), &full, &self.levels, &self.scope)
-            })
-            .inner;
-        if let Some(s) = picked {
+        let fits = scope_button(&full).width(ui, th) <= ui.available_width();
+        let text = if fits { &full } else { &self.level };
+        if let Some(s) = scope_menu(ui, self.lang, text, &full, &self.levels, &self.scope) {
             self.scope = s;
             self.key = None;
         }

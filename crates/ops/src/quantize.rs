@@ -72,37 +72,73 @@ fn angle(v: f64, unit: &str) -> Option<(f64, &'static str)> {
     })
 }
 
+/// Shorter chords than this make a sampled curve: the input grid would turn it into a zigzag, m.
+const CURVE_CHORD_M: f64 = 0.02;
+
+/// A path polyline with such chords keeps its points to 0.1 um, far below the body tolerance.
+fn fine_curve(o: &mut serde_json::Map<String, J>) -> bool {
+    if !o.contains_key("closed") {
+        return false;
+    }
+    let Some(pts) = o.get("pts").and_then(J::as_array) else {
+        return false;
+    };
+    // a path in space; a flat profile outline has faces to meet and stays on the grid
+    if pts.first().is_none_or(|p| p.get("z").is_none()) {
+        return false;
+    }
+    let at = |p: &J| {
+        let k = p["unit"].as_str().and_then(|u| len(1.0, u).map(|_| u))?;
+        let f = match k {
+            "cm" => 0.01,
+            "mm" => 0.001,
+            "ft" => 0.3048,
+            "in" => 0.0254,
+            _ => 1.0,
+        };
+        Some(["x", "y", "z"].map(|a| p[a].as_f64().unwrap_or(0.0) * f))
+    };
+    let fine = pts.windows(2).any(|w| {
+        let (Some(a), Some(b)) = (at(&w[0]), at(&w[1])) else {
+            return false;
+        };
+        (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt() < CURVE_CHORD_M
+    });
+    if fine {
+        for p in o.get_mut("pts").and_then(J::as_array_mut).into_iter().flatten() {
+            for a in ["x", "y", "z"] {
+                if let Some(v) = p[a].as_f64() {
+                    p[a] = J::from((v * 1e7).round() / 1e7);
+                }
+            }
+        }
+    }
+    fine
+}
+
 fn walk(j: &mut J) {
     match j {
         J::Array(a) => a.iter_mut().for_each(walk),
         J::Object(o) => {
             let unit = o.get("unit").and_then(J::as_str).map(str::to_owned);
             if let Some(unit) = unit {
-                let is_len = len(0.0, &unit).is_some();
-                let new_unit = if is_len {
-                    len(0.0, &unit).map(|(_, u)| u)
-                } else {
-                    angle(0.0, &unit).map(|(_, u)| u)
-                };
-                if let Some(new_unit) = new_unit {
-                    // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)
-                    for k in ["v", "x", "y", "z"] {
-                        let Some(x) = o.get(k).and_then(J::as_f64) else {
-                            continue;
-                        };
-                        let q = if is_len {
-                            len(x, &unit)
-                        } else {
-                            angle(x, &unit)
-                        };
-                        if let Some((q, _)) = q {
-                            o.insert(k.into(), J::from(q));
-                        }
-                    }
-                    o.insert("unit".into(), J::from(new_unit));
+                // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)
+                let put: Vec<(&str, f64, &'static str)> = ["v", "x", "y", "z"]
+                    .into_iter()
+                    .filter_map(|k| {
+                        let x = o.get(k)?.as_f64()?;
+                        let (q, u) = len(x, &unit).or_else(|| angle(x, &unit))?;
+                        Some((k, q, u))
+                    })
+                    .collect();
+                // the unit moves only with a number: `unit` alone (a parameter's) stays as given
+                for (k, q, u) in put {
+                    o.insert(k.into(), J::from(q));
+                    o.insert("unit".into(), J::from(u));
                 }
             }
-            o.values_mut().for_each(walk);
+            let curve = fine_curve(o);
+            o.iter_mut().filter(|(k, _)| !(curve && k.as_str() == "pts")).for_each(|(_, v)| walk(v));
         }
         _ => {}
     }
@@ -111,7 +147,8 @@ fn walk(j: &mut J) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Len, P3};
+    use crate::{Dim, Len, Unit, Value, P3};
+    use serde_json::json;
 
     #[test]
     fn near_values_land_on_the_same_number() {
@@ -147,6 +184,75 @@ mod tests {
         assert_eq!(j["w"]["v"], 150.0);
         assert_eq!(j["count"], 3.000_000_04);
         assert_eq!(j["dir"]["x"], 0.700_000_04);
+    }
+
+    fn walked(mut j: J) -> J {
+        walk(&mut j);
+        j
+    }
+
+    #[test]
+    fn an_angle_changes_its_unit_together_with_its_number() {
+        use std::f64::consts::{FRAC_PI_6, TAU};
+        assert_eq!(walked(json!({"v": FRAC_PI_6, "unit": "rad"})), json!({"v": 30.0, "unit": "deg"}));
+        assert_eq!(walked(json!({"v": -FRAC_PI_6, "unit": "rad"})), json!({"v": -30.0, "unit": "deg"}));
+        assert_eq!(walked(json!({"v": TAU, "unit": "rad"})), json!({"v": 360.0, "unit": "deg"}));
+        for same in [json!({"v": 0.5, "unit": "rad"}), json!({"v": 0.0, "unit": "rad"}), json!({"v": 22.5, "unit": "deg"})] {
+            assert_eq!(walked(same.clone()), same);
+        }
+    }
+
+    /// Every unit of the wire: the quantity stays the same to half a grid step, and a second
+    /// pass (an operation read back from the journal) changes nothing.
+    #[test]
+    fn no_unit_changes_the_quantity_and_a_second_pass_changes_nothing() {
+        for unit in Unit::ALL {
+            let half = match unit.dim() {
+                Dim::Length => 0.5 / LEN_STEPS_PER_M,
+                Dim::Angle => (0.5 / ANGLE_STEPS_PER_DEG).to_radians(),
+                _ => 0.0,
+            };
+            for x in [0.0, 0.017_453_292_52, 0.5, 1.0, 1.234_567_89, -3.3, 89.999_99, 1234.567_89] {
+                let was = Value::num(x, unit);
+                let once = walked(serde_json::to_value(&was).unwrap());
+                let now: Value = serde_json::from_value(once.clone()).unwrap();
+                let off = (now.si().unwrap() - was.si().unwrap()).abs();
+                assert!(off <= half * (1.0 + 1e-6) + 1e-12, "{x} {unit:?} became {now:?}");
+                assert_eq!(walked(once.clone()), once, "{x} {unit:?}: second pass");
+            }
+        }
+    }
+
+    #[test]
+    fn a_unit_without_a_number_stays_as_given() {
+        // a family parameter in feet whose default names no unit: 10 is 10 ft, not 10 m
+        let p = json!({"name": "W", "unit": "ft", "default": {"v": 10.0, "unit": null}});
+        assert_eq!(walked(p.clone()), p);
+        for unit in ["ft", "in", "rad"] {
+            for v in [J::Null, json!("10"), json!([1.0, 2.0])] {
+                let q = json!({"v": v, "unit": unit});
+                assert_eq!(walked(q.clone()), q);
+            }
+        }
+    }
+
+    #[test]
+    fn a_flat_outline_with_short_edges_stays_on_the_grid() {
+        let mut j = serde_json::json!({"closed": true, "pts": [
+            {"x": 1.000_000_4, "y": 0.0, "unit": "m"}, {"x": 1.005, "y": 0.0, "unit": "m"}]});
+        walk(&mut j);
+        assert_eq!(j["pts"][0]["x"], 1.0);
+    }
+
+    #[test]
+    fn a_radian_value_keeps_its_angle() {
+        for deg in [1.0, 20.0, 30.0, 90.0, 360.0, -45.0] {
+            let r = f64::to_radians(deg);
+            let mut j = serde_json::to_value(crate::Angle::rad(r)).unwrap();
+            walk(&mut j);
+            let a: crate::Angle = serde_json::from_value(j).unwrap();
+            assert!((a.to_rad() - r).abs() < 1e-9, "{deg}: {a:?}");
+        }
     }
 
     #[test]

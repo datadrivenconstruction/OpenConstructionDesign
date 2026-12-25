@@ -11,7 +11,9 @@ use super::qspatial::{self, El};
 use super::render_off;
 use super::render_req::{Render3d, Target};
 use super::session::Core;
-use super::sets::table_of;
+use super::modify_plan::cat_of_table;
+use super::rows::GEOMETRY_TABLES;
+use super::sets::{ref_cat, table_of};
 use crate::jobs::Progress;
 use ddc_ai::ImageData;
 use ddc_geom::cancel;
@@ -85,6 +87,11 @@ fn changed_el(changed: &HashMap<ElKey, RowKind>, e: &El) -> bool {
     [table_of(e.cat), kind].iter().any(|t| changed.contains_key(&(t.to_string(), e.id)))
 }
 
+/// Rows a person sees as elements; types, materials and rules that come along are not counted.
+fn is_element(table: &str) -> bool {
+    table != "material" && (ref_cat(table).is_some() || GEOMETRY_TABLES.contains(&table))
+}
+
 /// Characters of a reply budget of `max` a build tool leaves for its look.
 pub fn room(max: usize) -> usize {
     MAX_ROOM.min(max / 4)
@@ -141,10 +148,13 @@ fn look_on(c: &mut Core, can_see: bool, last: bool, before: Option<&Marks>, ctl:
     }
     // counted from the model's difference: deletions and bodiless elements such as rooms too
     let mut seen = json!({});
+    // a door and a window share a table: a body says which it is
+    let words: HashMap<(&str, i64), &str> = mine.iter().map(|e| ((table_of(e.cat), e.id), e.cat)).collect();
     for (kind, name) in [(RowKind::Created, "added"), (RowKind::Changed, "changed"), (RowKind::Deleted, "deleted")] {
         let mut by: BTreeMap<&str, usize> = BTreeMap::new();
-        for (key, _) in changed.iter().filter(|(_, k)| **k == kind) {
-            *by.entry(key.0.as_str()).or_default() += 1;
+        for (key, _) in changed.iter().filter(|(e, k)| **k == kind && is_element(&e.0)) {
+            let word = words.get(&(key.0.as_str(), key.1)).copied();
+            *by.entry(word.unwrap_or_else(|| cat_of_table(&key.0))).or_default() += 1;
         }
         if by.is_empty() {
             continue;

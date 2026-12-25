@@ -1003,6 +1003,10 @@ fn member_of(lua: &Lua, t: Table) -> LResult<PartH> {
     let Some(form) = crate::blocks::member_form(&prof, a, b, roll) else {
         return err("member: from and to are the same point");
     };
+    // its material has a default, so the thin-sheet floor of a part is not for a member
+    if !(b.sub(a).len() >= crate::emit::MIN_PART) {
+        return err(format!("member: `{name}` is shorter than 5 mm"));
+    }
     let ifc = crate::blocks::ifc_of(crate::blocks::PartKind::Member, &role);
     let idx = ok(builder(lua)?
         .part(&name, &form, Some(mat), ifc)

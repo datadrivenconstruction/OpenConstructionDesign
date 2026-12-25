@@ -6,6 +6,7 @@
 use crate::{e2e_common, executors, fixtures};
 
 use ddc_ai::catalog::{self, Access};
+use ddc_ai::schema::Schema;
 use e2e_common::diff;
 use executors::{Call, Chat, Executor, Outcome, Pure, Wire};
 use serde_json::{json, Value as J};
@@ -249,7 +250,11 @@ fn every_propose_tool_refuses_bad_args_alike() {
         .filter(|s| s.access == Access::Propose)
         .map(|s| Call {
             tool: s.name.to_string(),
-            args: json!({"title": 5}),
+            // a tool that takes no title has a stray one taken off: it gets a field nobody has
+            args: match (s.input)() {
+                Schema::Obj(f) if f.iter().all(|f| f.0 != "title") => json!({"no_such_field": 5}),
+                _ => json!({"title": 5}),
+            },
         })
         .collect();
     let outs: Vec<(&'static str, Outcome)> = executors()

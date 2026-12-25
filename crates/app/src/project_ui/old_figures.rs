@@ -42,6 +42,25 @@ fn recalculate(a: &mut EditorApp) {
     );
 }
 
+/// Layout probe seam: the list of changed figures, opened on `first`; whether it is still shown.
+#[cfg(test)]
+pub(crate) fn layout_figures(a: &mut EditorApp, ctx: &egui::Context, first: bool, listed: bool) -> bool {
+    if first {
+        let change = |kind: &str, id, measure, old, new| QtyChange { kind: kind.into(), id, measure, old, new };
+        let changes = vec![
+            change("wall", 1204, QtyMeasure::Area, 12.4, 12.9),
+            change("wall", 1204, QtyMeasure::Volume, 3.72, 3.87),
+            change("room", 87, QtyMeasure::Perimeter, 18.25, 18.4),
+        ];
+        let done = Refigured { changes, moved: vec![("stair".into(), 9)] };
+        a.project_ui.figures = Some(Said { done, listed });
+    }
+    if let Some(said) = a.project_ui.figures.take() {
+        window(a, ctx, said);
+    }
+    a.project_ui.figures.is_some()
+}
+
 pub(super) fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let old = a.ed.model.old_figures();
     crate::file_pick::set_old_figures(old);

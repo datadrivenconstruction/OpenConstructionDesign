@@ -24,7 +24,7 @@
  "ix.hint.edit": "edit",
  "ix.hint.drop": "drop here",
  "ix.hint.distance": "type the distance",
- "ix.hint.drag_grip": "drag the grip",
+ "ix.hint.drag_grip": "drag the grip (Shift: straight, Alt: free)",
  "ix.hint.exact_value": "type the exact value",
  "ix.hint.apply": "apply",
  "ix.hint.move_vertex": "move the point",

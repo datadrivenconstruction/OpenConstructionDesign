@@ -405,6 +405,7 @@ pub(super) fn without_total(mut t: Table, ctx: &Ctx) -> Table {
 /// `t` with a total row: how many rows, and the sums of the model, not of the rounded cells.
 /// Columns no row fills in are left out.
 pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Result<Table, SheetError> {
+    let key = key.split('~').next().unwrap_or(key);
     // a table that comes with its own total line (the schedule of the app) keeps it
     let own = has_own_total(&t, ctx);
     let n = t.rows.len() - usize::from(own);

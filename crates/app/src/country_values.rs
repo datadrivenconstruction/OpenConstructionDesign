@@ -413,7 +413,7 @@ fn row(
             }
         });
         ui.add_space(space::SM);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             if f.values.is_empty() {
                 ui.add_space(top);
             }

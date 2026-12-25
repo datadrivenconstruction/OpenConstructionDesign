@@ -25,9 +25,15 @@
  "struct_loads.name": "Nimi",
  "struct_loads.delete_case": "Poista tapaus ja sen kuormat",
  "struct_loads.show": "Näytä kuormien arvot",
- "struct_loads.bare": "{n} laatalla ei ole syötettyä kuormaa.",
+ "struct_loads.bare": {
+  "one": "# laatalla ei ole syötettyä kuormaa.",
+  "other": "# laatalla ei ole syötettyä kuormaa."
+ },
  "struct_loads.select": "Valitse ne",
- "struct_loads.unread": "{n} projektin kuormaa ei oteta laskentaan.",
+ "struct_loads.unread": {
+  "one": "Projektin kuormista ei oteta laskentaan: #.",
+  "other": "Projektin kuormista ei oteta laskentaan: #."
+ },
  "struct_loads.err_case": "Anna kuormitustapaukselle nimi.",
  "struct_loads.err_number": "Anna lukua 0 suurempi arvo.",
  "struct_loads.err_position": "Anna etäisyys alusta, 0 tai enemmän.",

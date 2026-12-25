@@ -114,7 +114,14 @@ impl Progress {
 
     /// Own counters, the same cancel: for a step inside a counted one.
     pub fn child(&self) -> Self {
-        Self { cancel: self.cancel.clone(), asked: self.asked.clone(), starved: self.starved.clone(), short: self.short.clone(), also: self.also.clone(), ..Self::default() }
+        Self {
+            cancel: self.cancel.clone(),
+            asked: self.asked.clone(),
+            starved: self.starved.clone(),
+            short: self.short.clone(),
+            also: self.also.clone(),
+            ..Self::default()
+        }
     }
 
     pub fn cancel(&self) {

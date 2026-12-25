@@ -125,6 +125,12 @@ fn hovered_command(app: &EditorApp, ctx: &egui::Context) -> Option<String> {
         .map(|c| app.sh.reg.resolve(&c.id).to_string())
 }
 
+/// The topics are read again at the next frame: a language file of the browser build has arrived.
+#[cfg(target_arch = "wasm32")]
+pub fn texts_arrived() {
+    with(|s| s.lib = None);
+}
+
 /// Help, tutorial and sample windows per frame; commands from them run after the frame.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     first_card::frame(app, ctx);

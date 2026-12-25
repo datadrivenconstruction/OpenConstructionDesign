@@ -385,6 +385,8 @@ pub struct Editor {
     pub(crate) uid: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Levels of placed schedules that name none, see `placed_scope`.
+    pub(crate) placed_memo: std::sync::Mutex<levels::PlacedMemo>,
     /// Tags and dimensions per level, see `tags_on` and `dims_on`.
     pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
@@ -464,6 +466,8 @@ pub struct Editor {
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
+    #[cfg(test)]
+    pub(crate) compose_delay: std::time::Duration,
     undo: Vec<Cmd>,
     redo: Vec<Cmd>,
     /// Entry id of each `undo` / `redo` step, index for index: the `pushes` count that made it.
@@ -641,6 +645,7 @@ impl Editor {
             },
             joint_view: Default::default(),
             levels_memo: Default::default(),
+            placed_memo: Default::default(),
             ann_memo: Default::default(),
             markers_memo: Default::default(),
             rev_top: 0,
@@ -682,6 +687,8 @@ impl Editor {
             heavy: None,
             index_job: Default::default(),
             bg: false,
+            #[cfg(test)]
+            compose_delay: Default::default(),
             undo: vec![],
             redo: vec![],
             undo_ids: vec![],

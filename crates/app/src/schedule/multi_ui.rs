@@ -330,7 +330,7 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, levels: 
         false => named.join(", "),
     };
     kit::labeled_row_id(ui, tr("shv.scope"), |ui, _| {
-        if let Some(s) = super::ui::toolbar::scope_menu(ui, lang, words.clone(), &words, levels, &scope) {
+        if let Some(s) = super::ui::toolbar::scope_menu(ui, lang, &words, &words, levels, &scope) {
             f.levels = match s {
                 super::Scope::Building => vec![],
                 super::Scope::Levels(ids) => ids,

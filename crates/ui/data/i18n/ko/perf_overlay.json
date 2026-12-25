@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "그리지 않음: 파트 {v}개 — 이 GPU의 프레임 한도 초과",
  "v3d.status.loading": "형상 로드 중: 모델 일부가 아직 화면에 없음",
  "v3d.status.coarse": "단순화된 형상: {v} — 정밀 메시가 메모리에 없음",
+ "v3d.status.view_only": "단순 보기만 가능: 편집할 여유 메모리가 부족합니다({v} GB 필요); 재료와 색을 포함한 변경 사항은 저장되며 다시 열면 여기에 표시됩니다",
  "v3d.status.index": "선택 인덱스 구축 중: 아직 호버 없음, 클릭 시 전체 검색",
  "v3d.status.refining": "뷰 정제 중: {v} 남음",
  "v3d.status.families": "단순하게 그린 패밀리: {v}: 삼각형 한도 초과, 내보내기에는 모든 세부가 유지됨"

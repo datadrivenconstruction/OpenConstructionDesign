@@ -14,7 +14,7 @@ use egui::{self, Stroke};
 use super::{color_of, opt_color, paint_hatch, run, t};
 use crate::editor::Editor;
 use crate::ui_kit;
-use crate::units::{fmt_full, parse_locale_number, ui_decimal_mark, DecimalMark};
+use crate::units::{fmt_full, parse_field_number, parse_locale_number, ui_decimal_mark, DecimalMark};
 
 /// Swatch hatch spacing, px.
 const SWATCH_HATCH: f32 = 4.0;
@@ -232,7 +232,7 @@ pub(super) fn parse_num(s: &str) -> Result<Option<f64>, ()> {
     if s.is_empty() {
         return Ok(None);
     }
-    crate::units::parse_field_number(s, crate::units::ui_decimal_mark())
+    parse_field_number(s, ui_decimal_mark())
         .ok()
         .filter(|x| x.is_finite() && *x >= 0.0)
         .map(Some)

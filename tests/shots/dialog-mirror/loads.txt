@@ -1,0 +1,6 @@
+size 1280x800
+office-demo
+fit
+loads-demo window
+frames 8
+shot mirror_loads.png

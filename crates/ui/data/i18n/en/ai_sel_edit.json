@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Change with words: {only}",
+ "ai.sel_edit.hint": "e.g. open into the corridor",
+ "ai.sel_edit.send": "Change",
+ "ai.sel_edit.cancel": "Cancel",
+ "ai.sel_edit.no_key": "Connect an AI model first",
+ "ai.sel_edit.connect": "Connect",
+ "ai.sel_edit.busy": "The AI is still working",
+ "ai.sel_edit.only": "Only: {only}",
+ "ai.sel_edit.only_tip": "The AI changes only these elements. Click to lift the limit.",
+ "ai.sel_edit.refused": "Left unchanged: this edit is limited to {only}."
+}

@@ -44,7 +44,7 @@ fn with_ctx<R>(m: &Model, f: impl FnOnce(&Ctx) -> R) -> R {
     let cat = catalog("en");
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
     let tables: BTreeMap<&str, Option<Table>> = ["rooms", "doors", "windows"].into_iter().map(|k| (k, rows(m, k))).collect();
-    let sched = |k: &str| tables.get(k).cloned().flatten();
+    let sched = |k: &str| tables.get(k.trim_end_matches("~all")).cloned().flatten();
     f(&ctx_for(&text, &sched))
 }
 
@@ -952,7 +952,7 @@ fn opening_types_stand_in_the_middle_of_their_room() {
 fn the_cover_of_a_permit_set_holds_notes_building_data_and_totals() {
     let (m, _, ids) = sample(Sample::Block, Stage::Permit);
     let places: Vec<String> = ids.iter().flat_map(|&i| m.schedule_places(i).unwrap()).map(|p| p.1.schedule).collect();
-    let has = |k: &str| places.iter().any(|p| super::dset::page_key(p).0 == k);
+    let has = |k: &str| places.iter().any(|p| super::dset::page_key(p).0.replace("~all", "") == k);
     for k in [NOTES, "building", "rooms#total", "doors#total", "windows#total", BUILDUPS] {
         assert!(has(k), "{k}: {places:?}");
     }

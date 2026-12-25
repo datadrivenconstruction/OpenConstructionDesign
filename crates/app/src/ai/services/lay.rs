@@ -818,6 +818,12 @@ impl Run<'_, '_, '_> {
             ));
         }
         let ids = self.place(&puts)?;
+        if tracing() {
+            for (p, id) in puts.iter().zip(&ids).filter(|(p, _)| matches!(p.role, "board" | "radiator" | "socket")) {
+                let s = &p.spec.place;
+                eprintln!("MEP-PUT {} comp:{id} level {} host {:?} at {:.2?}", p.role, s.level, s.host, s.at);
+            }
+        }
         for (i, name, port) in sources {
             if let Some(n) = nets.iter_mut().find(|n| n.name == name) {
                 n.source = Some((ids[i], port.to_string()));
@@ -1650,7 +1656,11 @@ mod tests {
         assert_eq!(v["site_connections"][0]["size"], "DN50", "{text}");
         assert_eq!(v["status"], PRELIMINARY);
         assert_eq!(v["rooms"]["total"], 40);
-        let named = v["not_connected"].as_object().map_or(0, |o| o.len());
-        assert!(named < 30, "{text}");
+        let ends = &v["not_connected"];
+        assert!(ends["cut"]["shortened"].as_array().is_some_and(|a| !a.is_empty()), "{text}");
+        for k in 0..30 {
+            let named = ends[format!("System {k}")]["Air"].as_array().map_or(0, Vec::len);
+            assert!((1..40).contains(&named), "system {k}: {text}");
+        }
     }
 }

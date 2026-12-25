@@ -62,7 +62,7 @@ fn source(ed: &Editor, id: i64) -> Option<Source> {
     Some((ed.model.family(family).ok()?, ed.model.comp_type_values(spec.ctype).ok()?, spec.values))
 }
 
-/// Arrows and the preview of the new shape over the 3D view. `z0`: elevation of the scene origin.
+/// Arrows and the preview of the new shape over the 3D view.
 pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Editor, id: Option<i64>, rect: Rect) {
     let Some(id) = id else {
         say(c, ed, None);
@@ -81,11 +81,12 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
     let key = c.key.clone();
     c.dims.follow(&key, || source(ed, id));
     let Ok(q) = ed.model.component_quantities(id) else { return };
-    let (Some(frame), z0) = (view.ray_at(rect.center()), ed.elevation) else { return };
+    let Some(frame) = view.ray_at(rect.center()) else { return };
+    let o = ed.scene_origin();
     let dir: Vec3 = frame.dir;
     let project = |p: ddc_geom::V3| {
         let w = q.placement.apply((p.x, p.y, p.z));
-        let s = Vec3::new(w.0 as f32, w.1 as f32, (w.2 - z0) as f32);
+        let s = o.to_scene([w.0, w.1, w.2]);
         view.screen_of(s).map(|at| (at, s.dot(dir)))
     };
     if c.dims.dragging() || c.pending.is_some() {

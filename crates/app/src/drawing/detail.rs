@@ -11,6 +11,7 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
 use ddc_io::drawing_model::{Pick, UFill, UText, Underlay};
+use ddc_io::dxf::{mtext_lines, mtext_plain};
 use ddc_model::{
     AnnoBatchItem, AnnoShape, AnnoView, AnnoXf, LineStyle, RegionFill, TextAlign, TextNote,
     TextStyle, ViewKey,
@@ -180,7 +181,10 @@ pub fn text_note(t: &UText) -> Option<(TextNote, f64)> {
     }
     let a = anchor(t);
     let (row, col) = ((a - 1) / 3, (a - 1) % 3);
-    let n = t.text.split('\n').count().max(1);
+    // the drawing keeps paragraphs as one line of text; a note shows them as lines
+    let lines = t.fmt.raw.as_deref().filter(|r| mtext_plain(r) == t.text).map(mtext_lines);
+    let text = lines.as_deref().unwrap_or(&t.text);
+    let n = text.split('\n').count().max(1);
     let total = h * (1.0 + (n - 1) as f64 * PITCH);
     // the note is anchored at the top of its lines
     let up = match row {
@@ -189,7 +193,7 @@ pub fn text_note(t: &UText) -> Option<(TextNote, f64)> {
         _ => total,
     };
     let (s, c) = t.rotation.sin_cos();
-    let mut note = TextNote::new((t.pos.0 - s * up, t.pos.1 + c * up), &t.text);
+    let mut note = TextNote::new((t.pos.0 - s * up, t.pos.1 + c * up), text);
     note.rot_deg = t.rotation.to_degrees();
     note.align = match col {
         0 => TextAlign::Left,

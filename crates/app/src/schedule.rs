@@ -490,6 +490,38 @@ impl Scope {
         }
     }
 
+    /// The levels a placed key lists when it names none, the same in the app and in `ddc` whatever
+    /// level is open: the level a project opens on; the building for components and where that
+    /// level would leave a bare header.
+    pub fn placed(ed: &Editor, cat: Cat) -> Scope {
+        let said = Scope::unsaid(ed, cat);
+        if said == Scope::Building || !cat.of_level() {
+            return said;
+        }
+        ed.placed_scope(cat, |level| Scope::placed_on(ed, cat, level))
+    }
+
+    /// [`Scope::placed`] for a project that opens on `level`.
+    fn placed_on(ed: &Editor, cat: Cat, level: i64) -> Scope {
+        let table = match cat {
+            Cat::Panels => Some("curtain_wall"),
+            c => c.table(),
+        };
+        let listed = match (cat, table) {
+            (Cat::Components, _) => false,
+            (Cat::Rebar | Cat::Zones, _) => cats::count_on(ed, cat, level) > 0,
+            (_, Some(t)) => {
+                let q = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE level=?1)");
+                ed.model.sql().query_row(&q, [level], |r| r.get(0)).unwrap_or(false)
+            }
+            _ => false,
+        };
+        match listed {
+            true => Scope::Levels(vec![level]),
+            false => Scope::Building,
+        }
+    }
+
     /// The scope of level `names` as the model spells them; none: the whole building.
     pub fn named(ed: &Editor, names: &[String]) -> Result<Scope, String> {
         if names.is_empty() {
@@ -916,7 +948,10 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                         t(num),
                         t(name),
                         n(h),
-                        n(a.unwrap_or(0.0)),
+                        match a.filter(|a| *a > 1e-9) {
+                            Some(a) => n(a),
+                            None => t(tl(lang, "room.not_enclosed")),
+                        },
                         n(p.unwrap_or(0.0)),
                         n(v.unwrap_or(0.0)),
                         t(kind),

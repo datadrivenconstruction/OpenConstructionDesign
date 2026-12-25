@@ -495,7 +495,7 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
     let (base, scope) = schedule::split_scope(key);
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
-    let scope = scope.unwrap_or_else(|| schedule::Scope::unsaid(ed, c));
+    let scope = scope.unwrap_or_else(|| schedule::Scope::placed(ed, c));
     let mut tb = schedule::build_scope(ed, c, lang, &scope);
     on_paper(&mut tb);
     let t = io::Table {
@@ -1035,7 +1035,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
     }
     let (base, scope) = schedule::split_scope(key);
     if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base) {
-        let scope = scope.unwrap_or_else(|| schedule::Scope::unsaid(ed, c));
+        let scope = scope.unwrap_or_else(|| schedule::Scope::placed(ed, c));
         return scoped_title(ed, c, &scope, crate::flag_lang(ru));
     }
     let list = msg(ru, "sheets.item.sheet_list", &[]);
@@ -2396,7 +2396,7 @@ fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
     let lang = crate::flag_lang(ru);
     let (scope, words) = match Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) {
         Some(c) => {
-            let s = scope.unwrap_or_else(|| Scope::unsaid(ed, c));
+            let s = scope.unwrap_or_else(|| schedule::Scope::placed(ed, c));
             let words = s.words(ed, lang);
             (s, words)
         }
@@ -2405,12 +2405,12 @@ fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
             let Some(def) = schedule::views::find_key(&defs, base) else { return };
             let kept = scope.or_else(|| (!def.levels.is_empty()).then(|| def.scope()));
             let words = schedule::multi::scope_words(ed, &def.cats, kept.as_ref(), lang);
-            (kept.unwrap_or_else(|| def.cats.first().map_or(Scope::Building, |&c| Scope::unsaid(ed, c))), words)
+            (kept.unwrap_or_else(|| def.cats.first().map_or(Scope::Building, |&c| Scope::placed(ed, c))), words)
         }
     };
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
     ui.label(msg(ru, "shv.scope", &[]));
-    let Some(s) = schedule::ui::toolbar::scope_menu(ui, lang, words.clone(), &words, &levels, &scope) else { return };
+    let Some(s) = schedule::ui::toolbar::scope_menu(ui, lang, &words, &words, &levels, &scope) else { return };
     let key = format!("{base}{}{}{tail}", schedule::SCOPE_MARK, s.suffix());
     if let Err(e) = op_in(ed, ru, move |m| m.set_schedule_place_key(pid, &key)) {
         ed.say(Severity::Error, e);
@@ -2534,7 +2534,7 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
     .open(&mut open)
     .show(ctx, |ui| {
         ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.set_width(control::DROPDOWN_W);
                 for (id, name, m) in &sets {
                     if row(ui, &th, name, &m.len().to_string(), s.cur == Some(*id), space::SM, Sense::click())
@@ -2559,7 +2559,7 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.horizontal(|ui| {
                     let nl = ui.label(tr(ru, "shv.name"));
                     ddc_ui::widgets::TextField::new(&mut s.name)

@@ -129,7 +129,7 @@ async fn run_async(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new(
+    let mut renderer = Renderer::new_on(
         &device,
         Targets {
             color: color_format,
@@ -137,8 +137,8 @@ async fn run_async(
             samples: 1,
         },
         scene,
+        &adapter.get_info(),
     );
-    renderer.set_adapter(&adapter.get_info());
     renderer.set_selection(std::sync::Arc::from(set.to_vec()));
     if let Some(n) = cascades {
         renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(quality) }));
@@ -448,7 +448,7 @@ fn render_bytes_on(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new(
+    let mut renderer = Renderer::new_on(
         device,
         Targets {
             color: color_format,
@@ -456,8 +456,8 @@ fn render_bytes_on(
             samples: 1,
         },
         scene,
+        info,
     );
-    renderer.set_adapter(info);
     // a picture converges fully, on a software rasteriser too
     renderer.accum_cap = None;
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
@@ -666,7 +666,7 @@ mod tests {
                         (c, cv, dv)
                     })
                     .collect();
-                let mut r = Renderer::new(
+                let mut r = Renderer::new_on(
                     &device,
                     Targets {
                         color: wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -674,8 +674,8 @@ mod tests {
                         samples: 1,
                     },
                     scene,
+                    &adapter.get_info(),
                 );
-                r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
                 Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, cut: (None, 0.0, None), cats: None, together: false, tweak: |u| u, _soft: soft })
             })
@@ -906,7 +906,7 @@ mod tests {
         };
         for samples in [1u32, 4] {
             let (Some(mut plain), Some(mut culled)) = (make(false, samples), make(true, samples)) else {
-                return eprintln!("offscreen skipped: no adapter");
+                return gpu_skipped(NO_PICTURE);
             };
             let mut shot = |yaw: f32, frames: u32, name: &str| {
                 let at = [cam(yaw)];
@@ -957,10 +957,10 @@ mod tests {
                 Some(v)
             };
             let (Some(mut plain), Some(mut culled)) = (make(false, true), make(true, true)) else {
-                return eprintln!("offscreen skipped: no adapter");
+                return gpu_skipped(NO_PICTURE);
             };
             if culled.r.chunks.cull_engine().is_none() {
-                return eprintln!("placement culling skipped: the device takes the CPU path");
+                return gpu_skipped("no placement culling on this device");
             }
             let same = |plain: &mut Views, culled: &mut Views, cams: &[OrbitCamera], what: &str| {
                 let (a, b) = (plain.frame(cams), culled.frame(cams));
@@ -993,7 +993,9 @@ mod tests {
             same(&mut plain, &mut culled, &swapped[..n], "the frame after");
 
             // fresh renderers: both start from rest
-            let (Some(mut plain), Some(mut flat)) = (make(false, false), make(true, false)) else { return };
+            let (Some(mut plain), Some(mut flat)) = (make(false, false), make(true, false)) else {
+                return gpu_skipped(NO_PICTURE);
+            };
             for k in 0..3 {
                 same(&mut plain, &mut flat, &start[..n], &format!("without depth test, frame {k}"));
             }
@@ -1033,7 +1035,7 @@ mod tests {
                     Some(v)
                 };
                 let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
-                    return eprintln!("offscreen skipped: no adapter");
+                    return gpu_skipped(NO_PICTURE);
                 };
                 for k in 0..24u32 {
                     let cut = cuts[(k / 3) as usize % cuts.len()];
@@ -1691,7 +1693,7 @@ mod tests {
         let (s, cam) = facing_quad();
         let plain = match render_rgba(&s, &cam, (96, 64), &Look::default()) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         let out = Vec3::new(30f32.to_radians().cos(), 30f32.to_radians().sin(), 0.0);
         let look = Look {
@@ -1835,7 +1837,7 @@ mod tests {
             shot(vec![wall()], vec![1]),
         ) {
             (Ok(a), Ok(b), Ok(c)) => (a, b, c),
-            _ => return eprintln!("offscreen skipped: no adapter"),
+            _ => return gpu_skipped(NO_PICTURE),
         };
         let at = |i: &Image, p: Vec3| {
             let c = cam.view_proj(1.5) * p.extend(1.0);
@@ -1882,7 +1884,7 @@ mod tests {
             shot(TAG_GLASS, 4, &[(1, 2)]),
         ) {
             (Ok(a), Ok(b), Ok(c), Ok(d)) => (a, b, c, d),
-            _ => return eprintln!("offscreen skipped: no adapter"),
+            _ => return gpu_skipped(NO_PICTURE),
         };
         let c = cam.view_proj(1.5) * Vec3::new(-1.0, 0.0, 0.6).extend(1.0);
         let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 192.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize);

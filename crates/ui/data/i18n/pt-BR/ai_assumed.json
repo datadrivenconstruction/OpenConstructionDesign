@@ -4,11 +4,11 @@
  "ai.assumed.live": "sobrecarga {v} kN/m²",
  "ai.assumed.roof": "cobertura {v} kN/m²",
  "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar.",
- "ai.assumed.prelim_wind": "Vento {v} kN/m² conforme informado. Sem cargas de sismo ou de ponte rolante. Preliminar, um engenheiro precisa verificar.",
- "ai.assumed.prelim_wind_walls": "Foi informado vento de {v} kN/m², mas só foram criadas paredes estruturais, e as paredes não são verificadas ao vento. Sem cargas de sismo ou de ponte rolante. Preliminar, um engenheiro precisa verificar.",
  "ai.assumed.limits": "Abrangido: continuidade das vigas de concreto, balanços, cargas pontuais, estribos para o esforço cortante, armadura do radier segundo vãos e cargas. Não abrangido: vãos muito desiguais, o pico de momento sobre um pilar, punção, flexão dos pilares por vãos desiguais ou pelo pórtico, laje contínua sobre vigas, levantamento, solo mole ou irregular, paredes sobre o radier. Um engenheiro tem de verificar. Também não verificados: o esforço cortante do radier, a flecha das lajes, a fluência da madeira, o incêndio, a estabilidade ao vento, os momentos nos pilares de borda e de canto. Lajes lisas sobre pilares exigem verificação à punção.",
  "ai.assumed.skipped": "Elementos ignorados porque já têm armadura: {n}. O dimensionamento de uma versão anterior pode ser insuficiente: exclua a armadura antiga e execute novamente.",
  "ai.assumed.small": "Aviso: alguns elementos ou sapatas são pequenos para a carga; as notas da resposta os indicam.",
  "ai.assumed.founded": "Pilares e paredes ignorados porque já têm fundações: {n}. O dimensionamento de uma versão anterior pode ser insuficiente: exclua as fundações antigas e execute novamente.",
- "ai.assumed.lost": "Aviso: a carga de uma laje ou cobertura não encontrou apoio e não está em nenhuma destas dimensões; as notas da resposta a indicam."
+ "ai.assumed.lost": "Aviso: a carga de uma laje ou cobertura não encontrou apoio e não está em nenhuma destas dimensões; as notas da resposta a indicam.",
+ "ai.assumed.prelim_wind": "Vento {v} kN/m² conforme informado. Sem cargas de sismo ou de ponte rolante. Preliminar, um engenheiro precisa verificar.",
+ "ai.assumed.prelim_wind_walls": "Foi informado vento de {v} kN/m², mas só foram criadas paredes estruturais, e as paredes não são verificadas ao vento. Sem cargas de sismo ou de ponte rolante. Preliminar, um engenheiro precisa verificar."
 }

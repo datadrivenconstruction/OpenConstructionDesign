@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Not drawn: {v} parts: over the frame limit of this GPU",
  "v3d.status.loading": "Loading geometry: part of the model is not on screen yet",
  "v3d.status.coarse": "Simplified shapes: {v}: the exact mesh is not in memory",
+ "v3d.status.view_only": "Simplified view only: not enough free memory to edit here ({v} GB needed); changes, materials and colours included, are saved and show here after reopening",
  "v3d.status.index": "Pick index is building: no hover yet, clicks search everything",
  "v3d.status.refining": "Refining the view: {v} left",
  "v3d.status.families": "Families drawn simpler: {v}: over the triangle limit, exports keep the full detail"

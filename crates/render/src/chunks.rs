@@ -1664,6 +1664,11 @@ impl Chunks {
     pub fn settled(&self) -> bool {
         self.motion.settled()
     }
+    /// Geometry bytes held on the GPU.
+    pub fn gpu_bytes(&self) -> u64 {
+        self.residency.used()
+    }
+
     pub fn frame_stats(&self) -> FrameStats {
         self.frame
     }

@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Met woorden wijzigen: {only}",
+ "ai.sel_edit.hint": "bijv. naar de gang openen",
+ "ai.sel_edit.send": "Wijzigen",
+ "ai.sel_edit.cancel": "Annuleren",
+ "ai.sel_edit.no_key": "Verbind eerst een AI-model",
+ "ai.sel_edit.connect": "Verbinden",
+ "ai.sel_edit.busy": "De assistent is nog bezig",
+ "ai.sel_edit.only": "Alleen: {only}",
+ "ai.sel_edit.only_tip": "De assistent wijzigt alleen deze elementen. Klik om de beperking op te heffen.",
+ "ai.sel_edit.refused": "Niet gewijzigd: deze bewerking is beperkt tot {only}."
+}

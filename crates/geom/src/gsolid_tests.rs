@@ -880,3 +880,17 @@ fn a_notch_reaching_into_an_opening_is_refused() {
     let e = quantities(&f).unwrap_err().to_string();
     assert!(e.contains("the largest is 4"), "{e}");
 }
+
+#[test]
+fn a_small_revolve_is_round_at_the_view_sag() {
+    let f = Form::Revolve {
+        profile: Section::polygon(rect(0.004, 0.0, 0.01, 0.002)),
+        axis_o: v2(0.0, 0.0),
+        axis_d: v2(0.0, 1.0),
+        start: 0.0,
+        end: 2.0 * PI,
+    };
+    let exact = quantities(&f).unwrap().volume;
+    let m = mesh(&f, &Frame::default(), VIEW_SAG).unwrap();
+    assert!(close(m.volume(), exact, 0.01), "{} of {exact}", m.volume());
+}

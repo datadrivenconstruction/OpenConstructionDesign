@@ -25,9 +25,15 @@
  "struct_loads.name": "Név",
  "struct_loads.delete_case": "Az eset és terheinek törlése",
  "struct_loads.show": "Teherértékek mutatása",
- "struct_loads.bare": "{n} födémnek nincs megadott terhe.",
+ "struct_loads.bare": {
+  "one": "# födémnek nincs megadott terhe.",
+  "other": "# födémnek nincs megadott terhe."
+ },
  "struct_loads.select": "Kijelölésük",
- "struct_loads.unread": "A projekt {n} terhét a számítás nem veszi figyelembe.",
+ "struct_loads.unread": {
+  "one": "A projekt # terhét a számítás nem veszi figyelembe.",
+  "other": "A projekt # terhét a számítás nem veszi figyelembe."
+ },
  "struct_loads.err_case": "Adja meg a tehereset nevét.",
  "struct_loads.err_number": "Adjon meg 0-nál nagyobb számot.",
  "struct_loads.err_position": "Adja meg a kezdettől mért távolságot, 0 vagy több.",

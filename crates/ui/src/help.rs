@@ -13,8 +13,39 @@ const WHATS_NEW_FILE: &str = "whats_new.md";
 fn lang_files(lang: Lang) -> Vec<(&'static str, &'static str)> {
     let sets = lang
         .chain()
-        .filter_map(|l| HELP_ALL.iter().find(|e| e.0 == l.code()).map(|e| e.1));
+        .filter_map(own_files);
     merge_files(sets)
+}
+
+type Files = &'static [(&'static str, &'static str)];
+
+/// The files of exactly this language.
+fn own_files(lang: Lang) -> Option<Files> {
+    let built_in = HELP_ALL.iter().find(|e| e.0 == lang.code())?.1;
+    #[cfg(feature = "external-assets")]
+    if lang != Lang::En {
+        return fetched(lang.code());
+    }
+    Some(built_in)
+}
+
+/// Browser build: the translated topics are a bundle file, English is read until it is here.
+#[cfg(feature = "external-assets")]
+fn fetched(code: &'static str) -> Option<Files> {
+    use std::{collections::BTreeMap, sync::Mutex};
+    static READ: Mutex<BTreeMap<&'static str, Files>> = Mutex::new(BTreeMap::new());
+    let bytes = crate::assets::get(&crate::assets::help_path(code))?;
+    let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
+    Some(*read.entry(code).or_insert_with(|| unpack(bytes)))
+}
+
+/// `{"<file>": "<text>"}` as [`HELP_ALL`] holds it; kept for the session like the bytes themselves.
+#[cfg(any(test, feature = "external-assets"))]
+fn unpack(bytes: &[u8]) -> Files {
+    let files: std::collections::BTreeMap<String, String> = serde_json::from_slice(bytes).unwrap_or_default();
+    let files: Vec<(&'static str, &'static str)> =
+        files.into_iter().map(|(name, text)| (&*name.leak(), &*text.leak())).collect();
+    files.leak()
 }
 
 /// Sets in priority order; a file name of a later set is used only when no earlier set has it.
@@ -35,7 +66,13 @@ fn merge_files<'a>(
 /// The topics exist in this language or, for a regional one, in its base language; without them
 /// the window shows the English ones.
 pub fn has_help(lang: Lang) -> bool {
-    [Some(lang), lang.parent()].into_iter().flatten().any(|l| HELP_ALL.iter().any(|e| e.0 == l.code()))
+    [Some(lang), lang.parent()].into_iter().flatten().any(|l| {
+        #[cfg(feature = "external-assets")]
+        if crate::assets::failed(&crate::assets::help_path(l.code())) {
+            return false;
+        }
+        HELP_ALL.iter().any(|e| e.0 == l.code())
+    })
 }
 
 /// Sections required in every topic (labels — `help.sec.<name>`).
@@ -426,6 +463,15 @@ mod tests {
             assert_eq!(ids, en_ids, "{l:?}: every topic is available");
             assert!(!whats_new(*l).title.is_empty(), "{l:?}: what's new");
         }
+    }
+
+    #[test]
+    fn a_fetched_help_file_reads_like_the_compiled_one() {
+        let de = HELP_ALL.iter().find(|e| e.0 == "de").expect("de help").1;
+        let file: std::collections::BTreeMap<_, _> = de.iter().copied().collect();
+        let got = unpack(&serde_json::to_vec(&file).unwrap());
+        assert_eq!(got.iter().collect::<BTreeSet<_>>(), de.iter().collect::<BTreeSet<_>>());
+        assert!(unpack(b"not json").is_empty(), "English stays");
     }
 
     /// Every help file of a non-English language has an English twin with the same anchors:

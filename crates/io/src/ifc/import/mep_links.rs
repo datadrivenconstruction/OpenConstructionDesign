@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use ddc_model::{Error, Snapshots};
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::{PMep, Plan, Rd};
+use super::{PMep, PVal, Plan, Rd};
 use crate::ifc::reader::StepFile;
 
 /// How far a port may lie from its run end in the file, m.
@@ -335,6 +335,47 @@ impl DevicePortSink for StoredPorts<'_> {
             }
         }
         Ok(true)
+    }
+}
+
+/// Two run ends the file connects port to port with no fitting: the network keeps them apart, so
+/// the connection is written to their open joint and the export can state it again.
+pub(super) fn keep_open_links(pl: &mut Plan) {
+    let mut open: HashMap<usize, usize> = HashMap::new();
+    for (i, e) in pl.elems.iter().enumerate() {
+        if e.kind == "mep_run" && e.props.iter().any(|p| p.key == ddc_model::OPEN_JOINT) {
+            open.insert(e.index, i);
+        }
+    }
+    let is_open = |pl: &Plan, run: &usize, end: u8| {
+        let Some(e) = open.get(run).map(|i| &pl.elems[*i]) else { return false };
+        let word = if end == 0 { "start" } else { "end" };
+        e.props.iter().any(|p| {
+            p.key == ddc_model::OPEN_JOINT && matches!(&p.value, PVal::Text(v) if v.split(',').any(|x| x == word))
+        })
+    };
+    let mut linked: HashMap<usize, Vec<(u8, String)>> = HashMap::new();
+    for l in &pl.mep_links {
+        if let (PEnd::Run { run: a, end: x }, PEnd::Run { run: b, end: y }) = (&l.a, &l.b) {
+            if is_open(pl, a, *x) && is_open(pl, b, *y) {
+                // named by its two ends: the same in every file that states it
+                let mut ends = [(a, x), (b, y)].map(|(run, end)| format!("{}/{end}", pl.elems[open[run]].guid));
+                ends.sort_unstable();
+                let pair = format!("{:016x}", ddc_model::fnv1a(ends.join("|").as_bytes()));
+                linked.entry(*a).or_default().push((*x, pair.clone()));
+                linked.entry(*b).or_default().push((*y, pair));
+            }
+        }
+    }
+    // words an earlier export wrote give way to what the ports of this file say
+    for (run, i) in open {
+        let mut links = linked.remove(&run).unwrap_or_default();
+        links.sort_unstable();
+        for p in &mut pl.elems[i].props {
+            if let (true, PVal::Text(v)) = (p.key == ddc_model::OPEN_JOINT, &mut p.value) {
+                *v = ddc_model::with_open_links(v, &links);
+            }
+        }
     }
 }
 

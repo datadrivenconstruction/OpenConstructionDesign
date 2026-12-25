@@ -282,6 +282,9 @@ fn types_ports_fittings_and_systems_keep_their_global_ids() {
         let l = lost_of(&src, &reexport(&src, schema), &DERIVED);
         assert!(l.is_empty(), "{name}: {}", l.join("
 "));
+        let second = reexport(&reexport(&src, schema), schema);
+        let l = lost_of(&src, &second, &DERIVED);
+        assert!(l.is_empty(), "{name}, second round trip: {}", l.join("\n"));
     }
 }
 

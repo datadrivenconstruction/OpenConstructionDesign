@@ -25,9 +25,15 @@
  "struct_loads.name": "Аталышы",
  "struct_loads.delete_case": "Учурду жүктөрү менен өчүрүү",
  "struct_loads.show": "Жүк маанилерин көрсөтүү",
- "struct_loads.bare": "{n} плитага жүк киргизилген эмес.",
+ "struct_loads.bare": {
+  "one": "# плитага жүк киргизилген эмес.",
+  "other": "# плитага жүк киргизилген эмес."
+ },
  "struct_loads.select": "Аларды тандоо",
- "struct_loads.unread": "Бул долбоордун {n} жүгү эсептөөгө алынбайт.",
+ "struct_loads.unread": {
+  "one": "Бул долбоордун # жүгү эсептөөгө алынбайт.",
+  "other": "Бул долбоордун # жүгү эсептөөгө алынбайт."
+ },
  "struct_loads.err_case": "Жүктөө учурунун аталышын киргизиңиз.",
  "struct_loads.err_number": "0дөн чоң сан киргизиңиз.",
  "struct_loads.err_position": "Башынан аралыкты киргизиңиз, 0 же андан көп.",

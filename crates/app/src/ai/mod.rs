@@ -9,6 +9,9 @@ pub mod achieved;
 mod achieved_fixed;
 #[cfg(test)]
 mod early_edit_tests;
+pub mod edit_scope;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod edit_scope_tests;
 mod advice;
 pub mod apply_job;
 pub mod apply_verify;

@@ -308,7 +308,8 @@ pub struct Rules {
     pub axes: (Vec<f64>, Vec<f64>),
     /// Factor (<= 1) on metres along an attractive line.
     pub axis_gain: f64,
-    /// The first branch goes to the farthest target, so a header runs past the nearer ones.
+    /// The first branch goes to the farthest target, so a header runs past the nearer ones. In a
+    /// sized tree a unit, pump or board is joined before the main even where the riser has two ends.
     pub far_first: bool,
     /// Tees only on level runs: a branch joining a drop could not fall to it.
     pub level_tees: bool,
@@ -1208,7 +1209,7 @@ impl Grow<'_> {
                 let heavy = |i: usize| self.single[i].clearance >= 0.8 * all;
                 let light: Vec<usize> = left.iter().copied().filter(|i| !heavy(*i)).collect();
                 let apart = !light.is_empty() && light.len() < left.len();
-                let mut pool = if apart && self.rules.foot.is_some() { light } else { left.clone() };
+                let mut pool = if apart && self.rules.foot.is_some() && !self.rules.far_first { light } else { left.clone() };
                 let trunk = (z.lane)(&pool);
                 let plant: Vec<usize> = left.iter().copied().filter(|i| apart && heavy(*i)).collect();
                 // the farthest target first: the others tee into its run

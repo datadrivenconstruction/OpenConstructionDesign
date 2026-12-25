@@ -24,7 +24,7 @@
  "ix.hint.edit": "muuda",
  "ix.hint.drop": "aseta siia",
  "ix.hint.distance": "sisesta kaugus",
- "ix.hint.drag_grip": "lohista haaret",
+ "ix.hint.drag_grip": "lohista haaret (Shift: sirgelt, Alt: vabalt)",
  "ix.hint.exact_value": "sisesta täpne väärtus",
  "ix.hint.apply": "rakenda",
  "ix.hint.move_vertex": "liiguta punkti",

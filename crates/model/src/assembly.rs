@@ -56,6 +56,11 @@ fn parts_sql(table: &str) -> Option<&'static str> {
             "SELECT t.name, '', q.volume, q.surface FROM comp_qty q JOIN comp e ON e.id=q.comp \
              JOIN comp_type t ON t.id=e.ctype WHERE e.id=?1"
         }
+        // tags after `;` in a solid's material are not part of its name
+        "solid" => {
+            "SELECT e.name, substr(e.material, 1, instr(e.material || ';', ';') - 1), q.volume, q.area \
+             FROM solid_qty q JOIN solid e ON e.id=q.solid WHERE q.solid=?1 AND q.error IS NULL"
+        }
         _ => return None,
     })
 }

@@ -177,7 +177,7 @@ pub fn title_lang(ru: bool, k: ConstraintKind) -> String {
     crate::tr_lang(ru, key, &[])
 }
 
-fn selected_walls(ed: &Editor) -> Vec<i64> {
+pub(crate) fn selected_walls(ed: &Editor) -> Vec<i64> {
     ed.selection
         .iter()
         .filter_map(|s| match s {
@@ -434,7 +434,10 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     if kinds.is_empty() {
         return;
     }
-    let max_w = rect.width() - 2.0 * ddc_ui::theme::space::MD;
+    let max_w = (rect.width() - 2.0 * ddc_ui::theme::space::MD).max(0.0);
+    if max_w < ddc_ui::theme::control::HIT_MIN {
+        return;
+    }
     let size = ui.ctx().memory(|m| m.area_rect(egui::Id::new(BAR))).map_or(egui::Vec2::ZERO, |r| r.size());
     // the context bar over the selection stays readable: this bar takes another free place
     let avoid = ui.ctx().memory(|m| {
@@ -443,7 +446,7 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     });
     let avoid = avoid.map(|a| a.expand(ddc_ui::theme::space::XS));
     let pos = free_pos(rect, size, &lines(ed, &walls, rect, to_s), avoid);
-    let (chosen, now) = bar_at(ui.ctx(), pos, max_w, &kinds, crate::ui_is_ru());
+    let (chosen, now) = bar_at(ui.ctx(), pos, rect, max_w, &kinds, crate::ui_is_ru());
     if (now.size() - size).length() > 0.5 {
         ui.ctx().request_repaint();
     }
@@ -452,10 +455,11 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     }
 }
 
-/// Draws the bar at `pos` (wraps inside `max_w`); returns the clicked kind and the bar rect.
+/// Draws the bar at `pos`, only inside `clip` (wraps inside `max_w`); returns the clicked kind and the bar rect.
 pub fn bar_at(
     ctx: &egui::Context,
     pos: egui::Pos2,
+    clip: egui::Rect,
     max_w: f32,
     kinds: &[ConstraintKind],
     ru: bool,
@@ -466,6 +470,7 @@ pub fn bar_at(
         .fixed_pos(pos)
         .order(egui::Order::Middle)
         .show(ctx, |ui| {
+            ui.set_clip_rect(clip);
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_max_width(max_w);
                 ui.horizontal_wrapped(|ui| {
@@ -701,7 +706,7 @@ mod tests {
         );
         let pos = crate::ui_kit::canvas_bar_pos(rect, 0);
         let mut out = (None, rect);
-        let _ = ctx.run(input, |c| out = bar_at(c, pos, 1280.0 - 24.0, kinds, ru));
+        let _ = ctx.run(input, |c| out = bar_at(c, pos, c.screen_rect(), 1280.0 - 24.0, kinds, ru));
         out
     }
 
@@ -794,6 +799,27 @@ mod tests {
             ctx.memory(|m| m.area_rect(egui::Id::new(BAR))).expect("the bar is not drawn")
         });
         (bar, lines(&ed, &[id], plan, &to_s), plan)
+    }
+
+    /// One pixel decides: with room for a button the bar is drawn, with less it is not.
+    #[test]
+    fn a_plan_narrower_than_a_button_has_no_bar() {
+        let least = 2.0 * ddc_ui::theme::space::MD + ddc_ui::theme::control::HIT_MIN;
+        for (width, seen) in [(least + 1.0, true), (least - 1.0, false), (4.0, false)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0))]);
+            ed.selection = vec![Sel::Wall(ed.walls[0].id)];
+            let ctx = font_ctx();
+            let plan = egui::Rect::from_min_size(egui::pos2(60.0, 100.0), egui::vec2(width, 500.0));
+            let to_s = |p: V2| egui::pos2(60.0 + p.x as f32, 100.0 + p.y as f32);
+            for _ in 0..3 {
+                let _ = ctx.run(input(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| toolbar(ui, &mut ed, plan, &to_s));
+                });
+            }
+            let bar = ctx.memory(|m| m.area_rect(egui::Id::new(BAR)));
+            assert_eq!(bar.is_some(), seen, "plan {width} wide: {bar:?}");
+        }
     }
 
     #[test]

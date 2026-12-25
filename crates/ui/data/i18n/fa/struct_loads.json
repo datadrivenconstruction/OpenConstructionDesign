@@ -25,9 +25,15 @@
  "struct_loads.name": "نام",
  "struct_loads.delete_case": "حذف حالت و بارهای آن",
  "struct_loads.show": "نمایش مقدار بارها",
- "struct_loads.bare": "{n} دال بار واردشده ندارند.",
+ "struct_loads.bare": {
+  "one": "# دال بار واردشده ندارد.",
+  "other": "# دال بار واردشده ندارند."
+ },
  "struct_loads.select": "انتخاب آن‌ها",
- "struct_loads.unread": "{n} بار این پروژه در محاسبه منظور نمی‌شود.",
+ "struct_loads.unread": {
+  "one": "# بار این پروژه در محاسبه منظور نمی‌شود.",
+  "other": "# بار این پروژه در محاسبه منظور نمی‌شود."
+ },
  "struct_loads.err_case": "نامی برای حالت بارگذاری وارد کنید.",
  "struct_loads.err_number": "عددی بزرگ‌تر از 0 وارد کنید.",
  "struct_loads.err_position": "فاصله از ابتدا را وارد کنید، 0 یا بیشتر.",

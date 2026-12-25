@@ -531,6 +531,10 @@ pub fn show(
         c + egui::Vec2::new(-SIZE * 1.45, SIZE * 1.45),
         egui::Vec2::splat(th.d().control + 4.0),
     );
+    // the row of view buttons stands on a plate of its own, not as loose glyphs on the model
+    let row = home.union(home.translate(egui::Vec2::new(-(th.d().control + 6.0) * CLUSTER.len() as f32, 0.0)));
+    let edge = egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.overlay"));
+    ui.painter().rect(row.expand(ddc_ui::theme::space::XXS), th.radius("md"), th.c("bg.canvas_chip"), edge, egui::StrokeKind::Inside);
     let home_tip = v.nav.t("v3d.home.tip").to_owned();
     let home_resp = ui
         .scope_builder(egui::UiBuilder::new().max_rect(home), |ui| {

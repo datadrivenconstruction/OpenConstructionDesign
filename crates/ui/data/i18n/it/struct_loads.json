@@ -25,9 +25,15 @@
  "struct_loads.name": "Nome",
  "struct_loads.delete_case": "Elimina il caso e i suoi carichi",
  "struct_loads.show": "Mostra valori dei carichi",
- "struct_loads.bare": "{n} solai senza carico inserito.",
+ "struct_loads.bare": {
+  "one": "# solaio senza carico inserito.",
+  "other": "# solai senza carico inserito."
+ },
  "struct_loads.select": "Selezionali",
- "struct_loads.unread": "{n} carichi di questo progetto non sono considerati nel calcolo.",
+ "struct_loads.unread": {
+  "one": "# carico di questo progetto non è considerato nel calcolo.",
+  "other": "# carichi di questo progetto non sono considerati nel calcolo."
+ },
  "struct_loads.err_case": "Inserisci un nome per il caso di carico.",
  "struct_loads.err_number": "Inserisci un numero maggiore di 0.",
  "struct_loads.err_position": "Inserisci la distanza dall'inizio, 0 o più.",

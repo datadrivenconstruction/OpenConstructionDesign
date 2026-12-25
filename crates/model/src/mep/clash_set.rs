@@ -84,7 +84,7 @@ pub fn is_mep(kind: &str) -> bool {
 pub fn is_body(kind: &str) -> bool {
     matches!(
         kind,
-        "opening" | "curtain_wall" | "comp" | "roof" | "ceiling" | "stair" | "railing" | "mesh" | "mass"
+        "opening" | "curtain_wall" | "comp" | "roof" | "ceiling" | "stair" | "railing" | "mesh" | "mass" | "solid"
     ) || is_struct(kind)
 }
 
@@ -1440,6 +1440,7 @@ impl Model {
             "stair" => of_meshes(self.stair_meshes(id).unwrap_or_default()),
             "railing" => of_meshes(self.railing_meshes(id).unwrap_or_default()),
             "mass" => of_meshes(self.mass_body(id).map(|b| b.to_mesh()).into_iter().collect()),
+            "solid" => self.stored_box("SELECT x0,y0,z0,x1,y1,z1 FROM solid_qty WHERE solid=?1 AND error IS NULL", id)?,
             // the derived cache holds the world box; a row not built yet is read from the mesh
             "mesh" => match self.stored_box(
                 "SELECT minx,miny,minz,maxx,maxy,maxz FROM mesh_geo WHERE mesh=?1 AND proto IS NOT NULL",

@@ -128,7 +128,7 @@ fn names(list: &[String]) -> String {
 /// The family has lines of the recipe format, or the brief asks for a recipe.
 fn wants_recipes(family: &str, brief: &str) -> bool {
     const HEADS: [&str; 4] = ["recipe ", "license ", "author ", "provenance "];
-    const ASKED: [&str; 10] = ["recipe", "rezept", "receta", "recette", "ricetta", "receita", "рецепт", "وصفة", "レシピ", "配方"];
+    const ASKED: [&str; 10] = ["recipe", "rezept", "receta", "recette", "ricetta", "receita", "\u{0440}\u{0435}\u{0446}\u{0435}\u{043f}\u{0442}", "وصفة", "レシピ", "配方"];
     let brief = brief.to_lowercase();
     family.lines().any(|l| HEADS.iter().any(|h| l.trim_start().starts_with(h))) || ASKED.iter().any(|w| brief.contains(w))
 }

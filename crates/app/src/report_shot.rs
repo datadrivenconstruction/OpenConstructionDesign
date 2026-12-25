@@ -1333,10 +1333,20 @@ mod tests {
             let mut buf = vec![0; r.output_buffer_size()];
             let i = r.next_frame(&mut buf).unwrap();
             assert_eq!((i.width, i.height), (320, 200));
-            buf.chunks(4).map(|p| (p[0], p[1], p[2])).collect::<std::collections::HashSet<_>>().len()
+            // the shaded ground has colours of its own, so the steps at the lines are counted
+            let luma: Vec<i32> = buf.chunks(4).map(|p| (i32::from(p[0]) + i32::from(p[1]) + i32::from(p[2])) / 3).collect();
+            let steps = |over: i32| luma.chunks(320).flat_map(|r| r.windows(2)).filter(|w| (w[0] - w[1]).abs() > over).count();
+            (steps(48), steps(24), steps(8), luma.iter().sum::<i32>() as f64 / luma.len() as f64)
         };
-        let (hard, soft) = (shoot("1"), shoot("3"));
-        assert!(soft > hard + hard / 4, "{hard} colours plain, {soft} supersampled");
+        let (hard, soft, off) = (shoot("1"), shoot("3"), shoot("1"));
+        let text = format!("steps between neighbours over 48, 24 and 8, mean grey: {hard:?} plain, {soft:?} supersampled, {off:?} with it off\n");
+        // not eprintln!: the test harness swallows that of a passing test
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
+        // measured on the software device: 354 plain, 117 supersampled; mean grey within 0.03
+        let softer = |n: usize| n * 2 < hard.0;
+        assert!(hard.0 > 100 && softer(soft.0), "{text}");
+        assert!(!softer(off.0), "without supersampling the picture must not pass: {text}");
+        assert!((soft.3 - hard.3).abs() < 0.2, "a faded or partly blank picture has fewer steps too: {text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

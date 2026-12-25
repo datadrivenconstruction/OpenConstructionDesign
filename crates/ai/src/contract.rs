@@ -200,6 +200,8 @@ fn mend(schema: &Schema, args: &J, err: &str, guessed: &mut bool) -> Option<Repa
 
 /// What to change in a call the schema refused with `err` (`<path>: <what>`).
 pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
+    // the example of a right call is for the reader: it is no part of the fault
+    let err = err.split_once("; call shape: ").map_or(err, |(fault, _)| fault);
     let mut guessed = false;
     let mut step = mend(schema, args, err, &mut guessed)?;
     let mut hints = vec![step.hint.clone()];
@@ -287,6 +289,16 @@ mod tests {
         let r = mended(json!({"title": "N", "kind": "pined", "spans": spans}));
         assert_eq!(r.args, None);
         assert!(r.hint.contains("use pinned") && r.hint.len() < 200, "{}", r.hint);
+    }
+
+    #[test]
+    fn the_call_shape_behind_a_fault_is_no_part_of_the_field_name() {
+        let s = crate::schema::obj(vec![("items", crate::schema::num())]);
+        let bad = serde_json::json!({ "itmes": 1 });
+        let err = format!("{}; call shape: {{\"items\":1}}", s.validate(&bad).unwrap_err());
+        let r = repair(&s, &bad, &err).unwrap();
+        assert_eq!(r.hint, "rename field itmes to items");
+        assert_eq!(r.args, Some(serde_json::json!({ "items": 1 })));
     }
 
     #[test]

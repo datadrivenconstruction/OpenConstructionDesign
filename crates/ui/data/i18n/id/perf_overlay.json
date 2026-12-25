@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Tidak digambar: {v} bagian; melebihi batas bingkai GPU ini",
  "v3d.status.loading": "Memuat geometri: sebagian model belum tampil di layar",
  "v3d.status.coarse": "Bentuk disederhanakan: {v}; mesh asli tidak ada di memori",
+ "v3d.status.view_only": "Hanya tampilan sederhana: memori kosong tidak cukup untuk menyunting (perlu {v} GB); perubahan, termasuk material dan warna, tersimpan dan tampak di sini setelah dibuka kembali",
  "v3d.status.index": "Indeks pemilihan sedang dibangun: belum ada sorotan saat kursor lewat, klik mencari di semua elemen",
  "v3d.status.refining": "Memperhalus tampilan: sisa {v}",
  "v3d.status.families": "Keluarga yang digambar lebih sederhana: {v}; melebihi batas segitiga, ekspor tetap menyimpan semua detail"

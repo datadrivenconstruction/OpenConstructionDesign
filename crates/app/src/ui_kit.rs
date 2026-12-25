@@ -382,6 +382,135 @@ pub fn stack<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     ui.with_layout(egui::Layout::top_down(side), add).inner
 }
 
+/// The order a grid draws its columns in. egui lays them out left to right whatever the
+/// language, so read right to left the first column is drawn last.
+pub fn grid_order<const N: usize>(ui: &egui::Ui) -> [usize; N] {
+    let turned = ui.layout().prefer_right_to_left();
+    std::array::from_fn(|i| if turned { N - 1 - i } else { i })
+}
+
+/// A column inside a window: `ui.vertical` that keeps the side its lines start from.
+pub fn column<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
+    ui.with_layout(egui::Layout::top_down(side), add)
+}
+
+/// `Grid::show` for every window: egui hands a grid the direction of its lines, and laid out
+/// right to left its first row lands off the screen. Read right to left the grid keeps its
+/// columns, runs left to right and stands against the right edge, by the width it had last frame.
+pub trait GridExt {
+    /// A table: its columns keep their order.
+    fn show_sided<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R>;
+
+    /// A name and value form, its rows drawn by [`form_row`]: read right to left the name
+    /// stands on the right, as in the property rows beside it.
+    fn show_form<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R>;
+}
+
+/// A turned form while its rows are drawn: the widest name of the last frame and of this one,
+/// and the room left for the value.
+#[derive(Clone, Copy)]
+struct Form {
+    names: f32,
+    widest: f32,
+    room: f32,
+}
+
+thread_local! {
+    static FORM: std::cell::Cell<Option<Form>> = const { std::cell::Cell::new(None) };
+}
+
+/// One row of a [`GridExt::show_form`] grid; `cell(ui, true)` draws the name, `cell(ui, false)`
+/// the value.
+pub fn form_row(ui: &mut egui::Ui, mut cell: impl FnMut(&mut egui::Ui, bool)) {
+    let Some(form) = FORM.get() else {
+        cell(ui, true);
+        cell(ui, false);
+        ui.end_row();
+        return;
+    };
+    let h = ui.spacing().interact_size.y;
+    let rtl = egui::Layout::right_to_left(egui::Align::Center);
+    ui.allocate_ui_with_layout(egui::vec2(form.room, h), rtl, |ui| {
+        ui.set_min_width(form.room);
+        ui.set_max_width(form.room);
+        cell(ui, false);
+    });
+    let name = ui.allocate_ui_with_layout(egui::vec2(form.names, h), rtl, |ui| cell(ui, true));
+    let widest = form.widest.max(name.response.rect.width());
+    FORM.set(Some(Form { widest, ..form }));
+    ui.end_row();
+}
+
+impl GridExt for egui::Grid {
+    fn show_sided<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R> {
+        if !ui.layout().prefer_right_to_left() {
+            return self.show(ui, add);
+        }
+        // the caller's salt, not the place in the window: a row appearing above moves nothing
+        let key = ui.id().with((salt, "ddc.grid.width"));
+        let was = ui.data(|d| d.get_temp::<f32>(key));
+        // the first frame has no width yet: the grid takes the whole line to measure itself
+        let mut room = ui.available_rect_before_wrap();
+        let line = ui.available_width();
+        room.min.x += was.map_or(0.0, |w| (line - w).max(0.0));
+        // moved, not narrowed: confined to last frame's width a cell that grew is squeezed for good
+        room.max.x = room.min.x + line;
+        let lay = egui::UiBuilder::new()
+            .max_rect(room)
+            .layout(egui::Layout::left_to_right(egui::Align::Min));
+        ui.scope_builder(lay, |ui| {
+            let out = self.show(ui, add);
+            let now = out.response.rect.width();
+            if was.is_none_or(|w| (now - w).abs() > 0.5) {
+                ui.data_mut(|d| d.insert_temp(key, now));
+                ui.ctx().request_repaint();
+            }
+            out
+        })
+        .inner
+    }
+
+    fn show_form<R>(
+        self,
+        ui: &mut egui::Ui,
+        salt: impl std::hash::Hash,
+        add: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::InnerResponse<R> {
+        if !ui.layout().prefer_right_to_left() {
+            return self.show(ui, add);
+        }
+        let key = ui.id().with((salt, "ddc.form.names"));
+        let names = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(WIDGET_W / 2.0);
+        // more than any form's column spacing, so the grid never asks its window to grow
+        let room = (ui.available_width() - names - ddc_ui::theme::space::XL).max(WIDGET_W);
+        let outer = FORM.replace(Some(Form { names, widest: 0.0, room }));
+        let ltr = egui::Layout::left_to_right(egui::Align::Min);
+        let out = ui.with_layout(ltr, |ui| self.show(ui, add)).inner;
+        let widest = FORM.replace(outer).map_or(names, |f| f.widest);
+        if (widest - names).abs() > 0.5 {
+            ui.data_mut(|d| d.insert_temp(key, widest));
+            ui.ctx().request_repaint();
+        }
+        out
+    }
+}
+
 /// Layout of a row filled from its far end: the button first, the field takes the rest.
 pub fn from_far_end(ui: &egui::Ui) -> egui::Layout {
     match ui.layout().prefer_right_to_left() {
@@ -404,18 +533,22 @@ fn mirrored_row(ui: &mut egui::Ui) -> Option<egui::Ui> {
     let size = egui::vec2(ui.available_width(), row_h(ui));
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let layout = egui::Layout::right_to_left(egui::Align::Center);
-    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+    let tag = egui::UiStackInfo::default().with_tag_value(MIRRORED_ROW, ());
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout).ui_stack_info(tag));
     row.spacing_mut().item_spacing = egui::vec2(GAP, 0.0);
     Some(row)
 }
 
-/// True inside a [`mirrored_row`].
+const MIRRORED_ROW: &str = "ddc.kv.mirrored";
+
+/// True inside a [`mirrored_row`]; a right-to-left layout of another kind does not count.
 fn in_mirrored_row(ui: &egui::Ui) -> bool {
     ui.layout().main_dir() == egui::Direction::RightToLeft
+        && ui.stack().iter().any(|s| s.tags().contains(MIRRORED_ROW))
 }
 
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
-fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
+pub(crate) fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
     key_spill(ui, k, 0.0)
 }
 
@@ -571,6 +704,14 @@ pub fn link(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Respo
     let was = std::mem::replace(&mut ui.style_mut().interaction.selectable_labels, false);
     let r = ui.link(text);
     ui.style_mut().interaction.selectable_labels = was;
+    r
+}
+
+/// `link` whose painted text is already shaped: screen readers get `plain`, the words as written.
+pub fn link_named(ui: &mut egui::Ui, shown: &str, plain: &str) -> egui::Response {
+    let r = link(ui, shown);
+    let on = ui.is_enabled();
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, on, plain));
     r
 }
 
@@ -907,7 +1048,7 @@ pub fn props_at(ui: &mut egui::Ui, id: &str, kw: f32, add: impl FnOnce(&mut egui
         .min_row_height(row_h(ui))
         // rows carry their own air (`form::row_h`): fields of adjacent rows keep 4 points apart
         .spacing([GAP, 0.0])
-        .show(ui, add);
+        .show_sided(ui, (id, kw.to_bits()), add);
 }
 
 /// Values use the same font as labels (its digits have equal width — verified by a test).
@@ -1102,10 +1243,15 @@ pub fn kv_num(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
     let col = ui.visuals().text_color();
     let num_w = ui.fonts(|f| f.layout_no_wrap(n.to_owned(), font, col).size().x);
     key_spill(ui, k, VAL_W - num_w - GAP);
+    // mirrored, the number sits at the unit's end: the end next to the label stays free for it
+    let layout = match in_mirrored_row(ui) {
+        true => egui::Layout::left_to_right(egui::Align::Center),
+        false => egui::Layout::right_to_left(egui::Align::Center),
+    };
     cell(
         ui,
         VAL_W,
-        egui::Layout::right_to_left(egui::Align::Center),
+        layout,
         |ui| {
             ui.label(value_text(n));
         },
@@ -1570,6 +1716,72 @@ mod tests {
                 assert!(gap.abs() < 0.5, "{h}: low panel keeps a strip of {gap}");
             }
         }
+    }
+
+    /// A long name borrows the free part of the value cell; mirrored, that part is beside the
+    /// name too, so it never runs over the number, and the unit stays at the number.
+    #[test]
+    fn a_long_label_stays_clear_of_the_number_and_the_unit_stays_at_it() {
+        for side in [egui::Align::Min, egui::Align::Max] {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut found = Vec::new();
+            let mut name = String::new();
+            for _ in 0..3 {
+                let out = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.set_max_width(VAL_W + UNIT_W + 2.0 * GAP + 120.0);
+                        ui.with_layout(egui::Layout::top_down(side), |ui| {
+                            // longer than the key column, shorter than column and free cell
+                            let font = egui::TextStyle::Body.resolve(ui.style());
+                            let width = |ui: &egui::Ui, s: &str| {
+                                let col = egui::Color32::WHITE;
+                                ui.fonts(|f| f.layout_no_wrap(s.into(), font.clone(), col).size().x)
+                            };
+                            name = "n".into();
+                            while width(ui, &name) < 120.0 + 20.0 {
+                                name.push('n');
+                            }
+                            props_at(ui, "t", 120.0, |ui| kv_num(ui, &name, "7 mm"));
+                        });
+                    });
+                });
+                found = out
+                    .shapes
+                    .iter()
+                    .filter_map(|c| match &c.shape {
+                        egui::Shape::Text(t) => {
+                            let r = t.galley.rect.translate(t.pos.to_vec2());
+                            Some((t.galley.text().to_owned(), r))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+            }
+            let at = |s: &str| found.iter().find(|x| x.0 == s).map(|x| x.1).expect(s);
+            let (label, num, unit) = (at(&name), at("7"), at("mm"));
+            assert!(!label.intersects(num), "{side:?}: {label:?} over {num:?}");
+            let apart = match side {
+                egui::Align::Max => num.left() - unit.right(),
+                _ => unit.left() - num.right(),
+            };
+            assert!((0.0..=GAP + 1.0).contains(&apart), "{side:?}: unit {apart} from its number");
+        }
+    }
+
+    #[test]
+    fn only_the_kit_s_own_row_counts_as_mirrored() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let rtl = egui::Layout::right_to_left(egui::Align::Center);
+                ui.with_layout(rtl, |ui| assert!(!in_mirrored_row(ui), "any right-to-left row"));
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    let row = mirrored_row(ui).expect("mirrored column");
+                    assert!(in_mirrored_row(&row));
+                });
+            });
+        });
     }
 
     #[test]

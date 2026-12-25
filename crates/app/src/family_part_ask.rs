@@ -7,6 +7,7 @@
 //! sizes of a family with parameters (such a family does not open by parts in place).
 
 use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -290,7 +291,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             if win.rows.is_empty() {
                 ui.label(t("fam_part.none"));
             }
-            egui::Grid::new("fam_part.rows").num_columns(4).show(ui, |ui| {
+            egui::Grid::new("fam_part.rows").num_columns(4).show_sided(ui, "fam_part.rows", |ui| {
                 for r in &mut win.rows {
                     ui.label(r.dim.to_string());
                     ui.label(&r.info.text);

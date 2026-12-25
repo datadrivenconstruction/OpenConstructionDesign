@@ -81,7 +81,7 @@ impl Editor {
         if std::mem::replace(&mut self.index_job.tried, true) || !self.model.derived_awaits() {
             return;
         }
-        let Ok(copy) = self.model.worker_copy() else {
+        let Ok(copy) = self.model.derived_copy() else {
             self.model.derived_checked(false);
             return;
         };

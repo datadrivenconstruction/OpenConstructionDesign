@@ -79,7 +79,11 @@ pub fn state_label(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Res
     // a paragraph that starts with a right-to-left letter reads right to left in any interface
     let rtl = crate::i18n::rtl() || crate::rtl_pass::first_strong_rtl(text);
     let shown = crate::rtl::display_wrapped(text, rtl, max_w, measure);
-    ui.add(egui::Label::new(rt(shown)).wrap_mode(egui::TextWrapMode::Extend))
+    let r = ui.add(egui::Label::new(rt(shown)).wrap_mode(egui::TextWrapMode::Extend));
+    // screen readers get the words as written, not the painted order
+    let on = ui.is_enabled();
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, on, text));
+    r
 }
 
 /// Paints one line inside `rect`, vertically centred. Returns true if the text was elided.

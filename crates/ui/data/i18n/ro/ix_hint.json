@@ -24,7 +24,7 @@
  "ix.hint.edit": "editează",
  "ix.hint.drop": "plasează aici",
  "ix.hint.distance": "introduceți distanța",
- "ix.hint.drag_grip": "trageți mânerul",
+ "ix.hint.drag_grip": "trageți mânerul (Shift: drept, Alt: liber)",
  "ix.hint.exact_value": "introduceți valoarea exactă",
  "ix.hint.apply": "aplică",
  "ix.hint.move_vertex": "mută punctul",

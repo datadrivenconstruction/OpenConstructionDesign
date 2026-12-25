@@ -409,7 +409,7 @@ fn strip_ui(
                 // the banner's margins and its icon come on top of this width
                 let inner = width - 4.0 * space::MD - ddc_ui::theme::icon_size::SM as f32;
                 // the banner lays its icon and content side by side: the rows stack in one column
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width(inner);
                     ui.set_max_width(inner);
                     let text = match item {
