@@ -279,8 +279,9 @@ pub(crate) fn sync_fill(db: &Connection, opening: i64, o: &OpeningSpec) -> Resul
     let fam = fill_family(db, &o.kind, Some(cur))?;
     let ct = sized_type(db, fam, Some(cur), o.width, o.height, o.sill)?;
     db.execute(
-        "UPDATE comp SET ctype=?2, x=?3, z=?4 WHERE id=?1",
-        params![comp, ct, o.along + o.width / 2.0, o.sill],
+        "UPDATE comp SET ctype=?2, x=?3, z=?4, host_wall=(SELECT wall FROM opening WHERE id=?5), \
+         level=(SELECT w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?5) WHERE id=?1",
+        params![comp, ct, o.along + o.width / 2.0, o.sill, opening],
     )?;
     check_instances(db, &format!("id={comp}"))?;
     Ok(drop_new(inv, m0))
