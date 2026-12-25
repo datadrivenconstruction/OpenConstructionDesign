@@ -352,6 +352,11 @@ def calls(entry, units, crate, tier, lister=listed):
             got = [(e, [x for s in arg for x in ("--skip", s)] + cut) for e in of("lib")]
         elif kind == "filtered":
             got = [(e, list(arg)) for e in exes if e["kind"] in ("lib", "bin", "test")]
+        elif kind in ("test-rest", "solo"):
+            found = of("test", arg[0])
+            if not found:
+                sys.exit(f"ci_archive: no binary for test {arg[0]} of {crate}")
+            got = [(e, [*ci_shard.solo_args(kind, arg), *cut]) for e in found]
         elif kind in ("test", "bin"):
             found = of(kind, arg)
             if not found:

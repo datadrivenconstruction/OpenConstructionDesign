@@ -4,12 +4,15 @@
 """Fetches the IFC4X3 ADD2 EXPRESS schema (buildingSMART, CC BY-ND 4.0) for tests and generators.
 
 The file is not stored in the repository. Pinned by commit and SHA-256; cached at
-crates/io/data/ifc/ (git-ignored) or at $DDC_IFC4X3_EXP when set. Exit code 0 when the file is
+crates/io/data/ifc/ (git-ignored) or at $DDC_IFC4X3_EXP when set; read from $DDC_NET_CACHE
+when that holds it (tools/net_files.py). Exit code 0 when the file is
 present and verified; 1 with a clear message when it cannot be fetched or does not match.
 
     python tools/fetch_ifc4x3_schema.py [--print-path]
 """
-import hashlib, os, sys, urllib.request
+import hashlib, os, sys
+
+import net_files
 
 NAME = "IFC4X3_ADD2_DEV_20260526.exp"
 COMMIT = "49101e4091ce47cc3bbc2d9defd56d04cd1a0757"
@@ -37,17 +40,9 @@ def main():
     path = os.path.normpath(target())
     if not ok(path):
         try:
-            with urllib.request.urlopen(URL, timeout=60) as r:
-                data = r.read()
-        except Exception as e:
-            sys.exit(f"cannot fetch the IFC4X3 schema (offline?): {e}\n  from {URL}\n  or place the file at {path} (sha256 {SHA256})")
-        if hashlib.sha256(data).hexdigest() != SHA256:
-            sys.exit(f"the IFC4X3 schema downloaded from {URL} does not match the pinned sha256 {SHA256}")
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".part"
-        with open(tmp, "wb") as f:
-            f.write(data)
-        os.replace(tmp, path)
+            net_files.get(URL, path)
+        except net_files.Failed as e:
+            sys.exit(f"no IFC4X3 schema: {e}\n  or place the file at {path} (sha256 {SHA256})")
     if "--print-path" in sys.argv:
         print(path)
 
