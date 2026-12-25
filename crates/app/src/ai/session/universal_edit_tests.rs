@@ -1012,8 +1012,10 @@ fn a_field_that_is_not_there_is_called_missing_and_a_computed_one_unchangeable()
     let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"Zone code": "A1"}}));
     assert!(o.is_error, "{}", o.text);
     assert!(o.text.contains("has no field or parameter") && o.text.contains("add_param {"), "{}", o.text);
-    assert!(o.text.contains(r#""ptype":"text""#) && !o.text.contains("cannot be changed"), "{}", o.text);
-    assert!(o.text.contains(r#""name":"Zone code""#) && o.text.contains("parameter Zone code ("), "{}", o.text);
+    // the answer is JSON, so the quotes of the example arrive escaped
+    let plain = o.text.replace('\\', "");
+    assert!(plain.contains(r#""ptype":"text""#) && !o.text.contains("cannot be changed"), "{}", o.text);
+    assert!(plain.contains(r#""name":"Zone code""#) && plain.contains("parameter Zone code ("), "{}", o.text);
     let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"volume": "3"}}));
     assert!(o.is_error && !o.text.contains("has no field or parameter"), "{}", o.text);
 }
@@ -1033,5 +1035,5 @@ fn computed_values_are_not_offered_as_new_parameters_and_a_window_keeps_its_kind
     assert!(o.is_error && o.text.contains("computed by the program") && !o.text.contains("has no parameter"), "{}", o.text);
     let window = format!("opening:{}", ids["opening"]);
     let o = r.call("elem_set", &json!({"title": "t", "ref": window, "name": "Glazing code", "value": "A1"}));
-    assert!(o.is_error && o.text.contains(r#""cats":["window"]"#), "{}", o.text);
+    assert!(o.is_error && o.text.replace('\\', "").contains(r#""cats":["window"]"#), "{}", o.text);
 }
