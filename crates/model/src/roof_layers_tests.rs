@@ -61,11 +61,23 @@ fn a_wall_does_not_run_through_the_insulation_of_a_roof() {
         let lift = core_over_finish(layers);
         assert!(lift.abs() < 1e-6, "{layers:?}: the core stands {lift} m inside the roof");
     }
-    // a slab with insulation and a board below it is structure, whatever lies on it
-    let slab = [("Roofing membrane", 0.01), ("Concrete", 0.18), ("Insulation", 0.1), ("Gypsum Board", 0.0125)];
-    let want = 0.1125 / 30f64.to_radians().cos();
-    let lift = core_over_finish(&slab);
-    assert!((lift - want).abs() < 1e-6, "the core ends {lift} m above the finish, {want} expected");
+}
+
+/// A layer that carries is structure, also when its name has a word of a covering.
+#[test]
+fn a_waterproof_slab_is_the_structure_of_its_roof() {
+    // the layers of a roof and what lies below its structure
+    let cases = [
+        (&[("Roofing membrane", 0.01), ("Concrete", 0.18), ("Insulation", 0.1), ("Gypsum Board", 0.0125)][..], 0.1125),
+        (&[("Roofing membrane", 0.01), ("Mineral Wool", 0.2), ("Waterproof Concrete", 0.2)][..], 0.0),
+        (&[("Roofing membrane", 0.01), ("Mineral Wool", 0.2), ("Waterproof Plywood", 0.022)][..], 0.0),
+        (&[("Hollow Clay Tile Slab", 0.2), ("Gypsum Board", 0.0125)][..], 0.0125),
+    ];
+    for (layers, below) in cases {
+        let want = below / 30f64.to_radians().cos();
+        let lift = core_over_finish(layers);
+        assert!((lift - want).abs() < 1e-6, "{layers:?}: the core ends {lift} m above the finish, {want} expected");
+    }
 }
 
 /// How far the core of a wall under a hipped roof of these layers stands above its finish.
