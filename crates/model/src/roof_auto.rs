@@ -1141,6 +1141,18 @@ fn in_line(ws: &Lines, c: &Cand, roofs: &[&Ctx], rl: &Rules, new: Option<&std::c
     None
 }
 
+/// A parapet: the wall rises past the flat roof `r`, which ends at it (`near`: the roofs around it,
+/// so that a wall under the seam of two flat roofs is none).
+fn parapet(c: &Cand, r: &Ctx, near: &[&Ctx], rl: &Rules) -> bool {
+    if sloping(r) || segments(r, c, false).is_empty() {
+        return false;
+    }
+    let high = segments_at(r, c, 0.0, 0.0, Some(0.0)).iter().fold(f64::NEG_INFINITY, |m, s| m.max(s[1]).max(s[3]));
+    let covered = |o: &Ctx, side: f64| segments_at(o, c, side, o.t, None).iter().map(|s| s[2] - s[0]).sum::<f64>();
+    let ends = |side: f64| near.iter().all(|o| covered(o, side) < rl.min_cover * c.len());
+    c.base + c.height > high + TOUCH && (ends(c.faces[0] - TOUCH) || ends(c.faces[1] + TOUCH))
+}
+
 fn release(db: &Connection, inv: Inv, w: i64) -> Result<Inv, Error> {
     let inv = snap(db, inv, w)?;
     db.execute(
@@ -1404,11 +1416,23 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             let own_edit = own.contains(&c.id) || by_other;
             let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || own_edit || edited.contains(&r.id)).collect();
             let but = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
+            let mut over = near.clone();
             if now.is_some() {
-                got = in_line(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &near, now));
+                over.retain(|r| !parapet(&c, r, &near, &rl));
+                // a top cut by an older version comes back only with an edit of its wall or roof
+                let touched = c.auto == 0 || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
+                if !touched && over.len() < near.len() {
+                    if let Some((text, core, primary)) = shape(&c, &over, now) {
+                        if c.top_roof == (primary > 0).then_some(primary) && same_top(db, c.id, &text, core.as_deref())? {
+                            continue;
+                        }
+                    }
+                    over = near.clone();
+                }
+                got = in_line(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &over, now));
             }
             if got.is_none() && (n < asked || c.auto == 1) {
-                got = shape(&c, &near, now);
+                got = shape(&c, &over, now);
             }
             if got.is_none() && now.is_some() {
                 got = beside(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &may, now));
