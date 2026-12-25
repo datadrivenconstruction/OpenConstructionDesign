@@ -1035,6 +1035,9 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         eprintln!("{}", diag_rows(&ed, q));
     }
 
+    eprintln!("DIAG changed before nine: {:?}", project_plan::hand_changed(&ed.model, "P1").unwrap());
+    eprintln!("{}", diag_rows(&ed, "SELECT id, level, top_level, height FROM wall WHERE top_level IS NOT NULL AND level>8 ORDER BY id"));
+    eprintln!("DIAG keys {:?}", generator_keys(&ed).iter().filter(|k| k.0 .0 == "wall" && k.0 .1 > 360).collect::<Vec<_>>());
     turn(&mut s, &mut ed, "nine", Mode::Propose);
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();

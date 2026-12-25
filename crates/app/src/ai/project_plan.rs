@@ -1330,6 +1330,7 @@ fn delete_gone(
             None => {}
             Some(now) if now != r.row => {
                 let why = "changed by hand after Apply: kept although the revision removes it";
+                eprintln!("DIAG gone kept by hand: {} {} rel {rel}", r.table, r.id);
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
             }

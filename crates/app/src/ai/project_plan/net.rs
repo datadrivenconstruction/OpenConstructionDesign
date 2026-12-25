@@ -387,6 +387,7 @@ pub(super) fn sync(
     }
     let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };
     let mut res = part.write(cx, out);
+    eprintln!("DIAG net {what}: kept={} left_paired={} over={} made={} pinned={} old={} open={} refused={:?}", kept.len(), paired.len(), over.len(), made.len(), pinned.len(), old.len(), open.len(), res.as_ref().err().map(|e| e.0.clone()));
     if res.is_err() && !(over.is_empty() && pinned.is_empty()) {
         // refused in place: deleted and built anew
         for (j, _, r) in over.drain(..).chain(pinned.drain(..)) {
