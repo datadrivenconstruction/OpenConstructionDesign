@@ -621,12 +621,20 @@ fn cut_back(end: [f64; 3], from: [f64; 3], o: &Member, body: &Mesh) -> bool {
 }
 
 /// Whether an end of `o` has come to `m` to make its node there; how well it does is judged
-/// from that end, and `m` running on past it misses nothing.
-fn comes_to(o: &Member, m: &Member) -> bool {
+/// from that end, and `m` running on past it by `at` misses nothing. A closed axis has no end
+/// to judge it from, and an end far from `at` says nothing about it.
+fn comes_to(o: &Member, m: &Member, at: [f64; 3]) -> bool {
     let n = o.axis.len();
+    if o.closed {
+        return false;
+    }
+    let at = v3(at[0], at[1], at[2]);
     [(o.axis[0], o.axis[1]), (o.axis[n - 1], o.axis[n - 2])]
         .into_iter()
-        .any(|(end, from)| runs_into(end, from, m).is_some_and(|x| x.1.len() <= reach(m)))
+        .any(|(end, from)| {
+            runs_into(end, from, m)
+                .is_some_and(|(foot, out)| out.len() <= reach(m) && (foot - at).len() <= reach(m) + reach(o))
+        })
 }
 
 fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
@@ -674,7 +682,7 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                 }
                 if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
                     // the other one ends on this one, or only runs beside it
-                    if side_by_side(m, o) || comes_to(o, m) {
+                    if side_by_side(m, o) || comes_to(o, m, end) {
                         continue;
                     }
                     if fixing(j) {
