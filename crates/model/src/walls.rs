@@ -1509,6 +1509,7 @@ pub(crate) fn level_walls(
     level: i64,
     elevation: f64,
 ) -> Result<LevelWalls, Error> {
+    let _pp = crate::perf::span("m.level_walls");
     let walls: Vec<WallRow> = {
         let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
         let rows = st.query_map([level], wall_row)?;
@@ -2179,6 +2180,7 @@ impl Model {
     /// Wall warnings: a corner joint was not built (walls overlap), the wall
     /// is shown with straight ends.
     pub fn wall_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+    let _pp = crate::perf::span("m.wall_warn");
         let mut out = vec![];
         for (level, elevation) in levels(&self.db)? {
             if self.stopped() {

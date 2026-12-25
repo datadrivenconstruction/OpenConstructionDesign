@@ -970,6 +970,7 @@ impl Model {
     /// Warnings for cuts and attachments: a skipped opening/shaft (outside the host, breaks
     /// the plan), a slab shape without cuts, a wall whose top does not follow its source.
     pub fn cut_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+    let _pp = crate::perf::span("m.cut_warn");
         let db = &self.db;
         let mut out = vec![];
         let ids = |sql: &str| -> Result<Vec<i64>, Error> {

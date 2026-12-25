@@ -360,6 +360,7 @@ fn overlap_pairs(ops: &[(i64, OpeningSpec)]) -> Vec<(i64, i64)> {
 /// A room created or moved by the plan with no measured area has no closed boundary.
 /// A room in a region another room holds is told as such, not as open.
 fn room_issues(m: &Model, base: &Baseline, diff: &[ElemDiff], out: &mut Vec<PlanIssue>) {
+    let _pp = ddc_model::perf::span("v.rooms");
     let dups = m.room_duplicates().unwrap_or_default();
     for e in diff
         .iter()
@@ -424,6 +425,7 @@ fn reused_id_issues(m: &Model, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIs
 }
 
 pub fn validate(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssue> {
+    let _pp = ddc_model::perf::span("v.validate");
     let m = &ed.model;
     let mut out = vec![];
     match m.integrity_regressions(&base.issues) {
@@ -466,6 +468,7 @@ pub fn validate_page(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<Pla
 }
 
 fn row_issues(m: &Model, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssue> {
+    let _pp = ddc_model::perf::span("v.rows");
     let mut out = reused_id_issues(m, base, diff);
     if let Err(e) = opening_issues(m, diff, base, &mut out) {
         out.push(issue(

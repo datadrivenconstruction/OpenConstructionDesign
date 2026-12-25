@@ -273,6 +273,7 @@ impl Model {
 
     /// Finds orphans and dangling references; an empty list means the model is consistent. Changes nothing.
     pub fn check_integrity(&self) -> Result<Vec<Issue>, Error> {
+    let _pp = crate::perf::span("m.integrity");
         let db = &self.db;
         let mut out = vec![];
         for (child, col, parent) in REFS

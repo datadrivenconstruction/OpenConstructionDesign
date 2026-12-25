@@ -404,6 +404,7 @@ impl Model {
 
     /// Totals for the whole model: the sum over levels.
     pub fn model_totals(&self) -> Result<Totals, Error> {
+    let _pp = crate::perf::span("m.totals");
         let mut t = Totals::default();
         for l in self.level_totals()? {
             t.add(&l.totals);
