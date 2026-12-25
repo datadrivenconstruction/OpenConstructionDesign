@@ -99,7 +99,7 @@ with sync_playwright() as p:
         return json.loads(ev(f"T.ed.wall_line({i})"))
 
     def draw():
-        click(808, 551)  # "Start with a wall" on the start card
+        click(792, 534)  # "Start with a wall" on the start card
         click(570, 753); g.mouse.move(800, 753); click(970, 753)
         key("Escape", .4); key("Escape", .4)
 
@@ -113,7 +113,7 @@ with sync_playwright() as p:
     w = walls()
     shot("02_wall_drawn")
     rec("draw a wall by hand", w == 1 and abs(abs(line()[2] - line()[0]) - 5) < .05, f"walls {w}, line {line() if w else None}")
-    click(770, 753); time.sleep(.5); click(1470, 487); time.sleep(.5)  # Length field, below the Weight block (2.0.3)
+    click(770, 753); time.sleep(.5); click(1470, 471); time.sleep(.5)  # Length field, below the Weight block (2.0.3)
     key("Control+a", .4); g.keyboard.type("6000", delay=60); key("Enter", 1.5)
     l = line()
     shot("03_length_6000")
@@ -179,7 +179,7 @@ with sync_playwright() as p:
             click(246, 20); click(290, 190)
             if i == 0 and attempt == 1:
                 shot("08_export_menu")
-            click(600, 190 + 28 * i)
+            click(600, 190 + 28 * (i + 2 * (i >= 3)))
             time.sleep(2)
             shot(f"09_{name.replace(' ', '')}" + ("_retry" if attempt == 2 else ""))
             if i >= 3 and len(downloads) == a:
@@ -194,7 +194,7 @@ with sync_playwright() as p:
     for name, v in tried.items():
         rec(f"export {name} gives a file", len(v) == 1 and v[0][2], v or "no file")
     # what the browser cannot make must be grey or say why: looked at in the pictures
-    click(246, 20); click(290, 190); g.mouse.move(600, 190 + 28 * 7); time.sleep(1.5); shot("11_pdf_row")
+    click(246, 20); click(290, 190); g.mouse.move(600, 190 + 28 * 9); time.sleep(1.5); shot("11_pdf_row")
     key("Escape", .4); key("Escape", .4)
     key("Control+e", 1.5); shot("12_xlsx")
     key("Escape", .4); key("Escape", .4)
