@@ -51,6 +51,8 @@ pub mod structx;
 mod addcommit;
 pub(crate) mod scoped;
 #[cfg(test)]
+mod wall_edit_time;
+#[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
 mod device_follow_tests;
@@ -2776,7 +2778,9 @@ impl Editor {
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
+            let sp = ddc_model::perf::span("w.sweeps_and_tiers");
             let (extra, stacked) = self.edit_meshes(i, s, openings(self.walls[i].id));
+            drop(sp);
             for m in &extra {
                 meshes.push(mesh(i as u32, 4, m));
             }
@@ -2807,9 +2811,12 @@ impl Editor {
                 .flatten();
             let base = self.walls[i].base.as_ref().filter(|_| bulges[i] == 0.0);
             // the wall core under a roof reaches the bottom of its bearing layer, the finish reaches the roof bottom
+            let sp = ddc_model::perf::span("w.core_top_read");
             let core_top = self.model.wall_top_core(self.walls[i].id).ok().flatten().filter(|_| bulges[i] == 0.0);
             let core = if core_top.is_some() { self.model.wall_core_layers(wt).unwrap_or_default() } else { vec![] };
+            drop(sp);
             let shaped = |m: &ddc_geom::mesh::Mesh, l: usize| {
+                let _sp = ddc_model::perf::span("w.shape");
                 let mut m = m.clone();
                 let t = match (&core_top, core.get(l)) {
                     (Some(c), Some(true)) => Some(c),
@@ -2828,6 +2835,7 @@ impl Editor {
             };
             // cut by a void or a joined element: each layer piece minus the cutters (level-relative)
             let wid = self.walls[i].id;
+            let sp = ddc_model::perf::span("w.void_read");
             let cutters: Vec<ddc_geom::csg::Body> = match self.model.cutter_bodies("wall", wid) {
                 Ok(cs) => cs
                     .into_iter()
@@ -2838,6 +2846,7 @@ impl Editor {
                     vec![]
                 }
             };
+            drop(sp);
             let carve = |m: ddc_geom::mesh::Mesh, issues: &mut Vec<String>| {
                 if cutters.is_empty() {
                     return m;
@@ -2935,6 +2944,7 @@ impl Editor {
             }
         }
         // the opening is cut in the wall; the fill is frame, leaf/glass, hardware, sills
+        let fills = ddc_model::perf::span("w.fills");
         for (k, o) in self.openings.iter().enumerate() {
             if o.kind == Kind::Void {
                 continue;
@@ -2993,6 +3003,7 @@ impl Editor {
                 tilt_from(&mut meshes);
             }
         }
+        drop(fills);
         drop(span);
         let _rest = ddc_model::perf::span("scene.rest");
         crate::roof_edge_tools::scene_meshes(self, &mut meshes, &mut issues);
@@ -3001,6 +3012,7 @@ impl Editor {
         if !(self.scene_providers && crate::edit3d::scene3d::provided("solid")) {
             crate::solid_tools::scene_meshes(self, &mut meshes, &mut issues);
         }
+        let _sp = ddc_model::perf::span("scene.new");
         (Scene::new(meshes), issues)
     }
 }

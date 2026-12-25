@@ -104,6 +104,7 @@ fn compute(
     height: f64,
     tol: Tol,
 ) -> WallCut {
+    let sp = ddc_model::perf::span("cut.join");
     let joined = join_with(strips, prefs, tol).ok();
     let mut uncut = vec![];
     let fps: Vec<Vec<Vec<Profile>>> = strips
@@ -132,6 +133,8 @@ fn compute(
                 .collect()
         })
         .unwrap_or_default();
+    drop(sp);
+    let _sp = ddc_model::perf::span("cut.bodies");
     let mut cut = cut_walls(strips, &fps, ops, slabs, &fillers, tol);
     if !bad.is_empty() {
         cut.skipped.splice(0..0, bad);
