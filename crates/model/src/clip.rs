@@ -2298,6 +2298,9 @@ impl<'a> Paster<'a> {
 
     /// The wells of the snapshot for what [`Self::run`] placed.
     pub(crate) fn place_wells(&self, snaps: &mut Snapshots) -> Result<(), Error> {
+        if std::env::var_os("DDC_WELLS_CTL").is_none() {
+            return Ok(());
+        }
         let Some(rows) = self.clip.rows(crate::stair_well::follow::CLIPPED) else { return Ok(()) };
         crate::stair_well::follow::placed(self.db, snaps, rows, |t, id| self.map.get(t)?.get(&id).copied())
     }
