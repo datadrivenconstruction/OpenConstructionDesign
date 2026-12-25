@@ -434,11 +434,27 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
     for (i, p) in local.positions.iter_mut().enumerate() {
         let u = u_of(*p, a, dir);
         let u = cuts.iter().copied().find(|c| (u - c).abs() <= eps).unwrap_or(u);
-        let q = v3(u, (v2(p.x, p.y) - a).dot(n), if top_v[i] { raised } else { p.z });
+        let q = v3(u, (v2(p.x, p.y) - a).dot(n), p.z);
         if !top_v[i] {
             own.insert(bits(q), *p);
         }
         *p = q;
+    }
+    let normals = |m: &Mesh| -> Vec<V3> {
+        let of = |t: &[u32; 3]| {
+            let [p, q, r] = t.map(|i| m.positions[i as usize]);
+            (q - p).cross(r - p)
+        };
+        m.triangles.iter().map(of).collect()
+    };
+    let flat = normals(&local);
+    for (p, _) in local.positions.iter_mut().zip(top_v).filter(|(_, &on)| on) {
+        p.z = raised;
+    }
+    // a side with a long triangle past a corner of an opening folds over it when the top goes up
+    if flat.iter().zip(normals(&local)).any(|(m, n)| m.len() > 1e-12 && m.dot(n) <= 0.0) {
+        let all = local.positions.len();
+        crate::face_fill::refill_faces(&mut local, top_v, all);
     }
     let span = |f: fn(&V3) -> f64| local.positions.iter().map(f).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| (l.min(x), h.max(x)));
     let ((u0, u1), (w0, w1)) = (span(|p| p.x), span(|p| p.y));
@@ -478,7 +494,14 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
         let f = if upright { step } else { lid };
         space.face_of.extend([f, f]);
     }
-    let Ok(cut) = crate::csg2::mesh_boolean(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default()) else { return false };
+    let cut = match crate::csg2::mesh_boolean(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default()) {
+        Ok(cut) => cut,
+        Err(_e) => {
+            #[cfg(test)]
+            tests::WHY.set(format!("{_e:?}"));
+            return false;
+        }
+    };
     if cut.mesh.triangles.is_empty() {
         return false;
     }
@@ -611,6 +634,7 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 mod tests {
     use super::*;
 
+    thread_local!(pub(super) static WHY: std::cell::Cell<String> = const { std::cell::Cell::new(String::new()) });
     // the exact cut refused a body and the plain way took over
     thread_local!(pub(super) static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
@@ -952,7 +976,7 @@ mod tests {
             // a stretch as low as the tolerance may go away as a whole
             let tol = if top.iter().any(|p| p.1 < 1e-5) { 1e-4 } else { 1e-6 };
             let ok = over <= 1e-6 && volume.abs() <= tol && side <= tol && closed && !refused && face <= ids + if self.base.is_empty() { 1 } else { 2 };
-            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {was} {closed} refused {refused} faces {ids} {face}: {self:?}"))
+            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {was} {closed} refused {refused} {} faces {ids} {face}: {self:?}", WHY.take()))
         }
     }
 
