@@ -479,7 +479,10 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
         let mut cand = vec![];
         let ends_of: Vec<(usize, bool)> = group.iter().map(|&m| ends[m]).collect();
         if let (Some(x), [e, f]) = (*corner, &ends_of[..]) {
-            let out = corner_node(strips, &node_frames(strips, &ends_of), x, tol)?;
+            // the two run on past `x` and must not host each other; a wall running through it still does
+            hosts.query(&bbox_of(&[x], tol.length), &mut cand);
+            cand.retain(|&j| j != e.0 && j != f.0);
+            let out = solve_node(strips, &cand, &ends_of, x, tol)?;
             return Ok(corner_override(strips, *e, *f, pref(*e), pref(*f), x, tol, out));
         }
         let node = point(ends[group[0]].0, ends[group[0]].1);
@@ -1535,6 +1538,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Two walls that end inside a third one running through their crossing are T joins at it, not a
+    /// corner inside it: the outlines are those of the exact drawing.
+    #[test]
+    fn walls_that_run_past_a_corner_inside_a_third_wall_stop_at_it() {
+        let tol = Tol::default();
+        let rings = |past: f64| {
+            let d = v2(1.0, 1.0) * 0.5_f64.sqrt();
+            let s = [
+                wall(v2(-5., 0.), v2(5., 0.), &[0.2]),
+                wall(v2(0., 4.), v2(0., -past), &[0.1]),
+                wall(d * 5.0, d * -past, &[0.1]),
+            ];
+            let j = join(&s, tol).unwrap();
+            let of = |i: usize| layer_footprints(&s[i], &j.pieces[i], i, tol).unwrap();
+            (0..3).flat_map(of).flatten().flat_map(|p| p.outer).collect::<Vec<V2>>()
+        };
+        let (exact, got) = (rings(0.0), rings(0.04));
+        assert_eq!(got.len(), exact.len());
+        let far = got.iter().zip(&exact).map(|(a, b)| (*a - *b).len()).fold(0.0, f64::max);
+        assert!(far < 1e-9, "{far}");
+        assert!(got[4..].iter().all(|p| p.y > 0.1 - 1e-9), "{got:?}");
     }
 
     #[test]
