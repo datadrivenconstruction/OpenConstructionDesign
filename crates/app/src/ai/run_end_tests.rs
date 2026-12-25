@@ -452,6 +452,7 @@ fn small_house() -> Editor {
 /// fits the default turn limits: no stop, every piece applied in the one turn.
 #[test]
 fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the person's default
     let mut ed = small_house();
     let fam = ed.model.family_id("Desk").unwrap().unwrap();
     let ty = ed.model.comp_types(fam).unwrap()[0].0;
@@ -477,6 +478,27 @@ fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
     assert_eq!(script.remaining(), 0, "the turn ran to its answer");
     assert!(r.applied.is_some(), "{}", r.answer);
     assert_eq!(ed.model.components(None).unwrap().len(), before + 16);
+}
+
+/// A house drawn by hand is not sent the whole-building tools until they are loaded; an empty
+/// project is, as before.
+#[test]
+fn whole_building_tools_wait_for_load_tools_once_walls_are_drawn_by_hand() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true);
+    let offered = |q: &ddc_ai::fake::RecordedRequest| {
+        ddc_ai::toolset::BUILD_LATE.map(|n| q.tools.iter().any(|t| t.name == n))
+    };
+    let ask = |ed: &mut Editor, turns| {
+        let (q, p) = req("What is here?", turns);
+        run_with(ed, &q, Extras::default());
+        p.requests()
+    };
+    let load = call("load_tools", json!({"tools": ["generate_project"]}));
+    let sent = ask(&mut small_house(), vec![load, say("Loaded.")]);
+    assert_eq!(offered(&sent[0]), [false; 3]);
+    assert_eq!(offered(&sent[1]), [true, false, false], "loaded by name");
+    let sent = ask(&mut editor(), vec![say("Nothing yet.")]);
+    assert_eq!(offered(&sent[0]), [true; 3]);
 }
 
 /// T7.4: a clear request keeps its own language; a short or mixed one gets the interface language.
