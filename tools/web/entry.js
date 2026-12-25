@@ -601,6 +601,7 @@ export async function mount(element, host) {
     built: null, // the last package and what it was built from: {rev, id, open, pkg}
     cost: 0, // ms the last package took
     saveDue: false, // a save is scheduled
+    size: 0, // bytes of the package built last
     copied: -1, // revision the local copy holds
     copyAt: 0, // when the last copy was built
     copyTimer: 0,
@@ -995,6 +996,13 @@ export async function mount(element, host) {
     st.timer = setTimeout(save, ms);
   }
 
+  /** The next try is far off: an edit made since the last copy does not wait for it. */
+  function retryLater() {
+    schedule(retryMs());
+    st.saveDue = false;
+    if (st.copied !== ed.revision()) copySoon();
+  }
+
   const ownKey = (o = st.open) => `${o.project.id}#${st.tab}`;
 
   function edited() {
@@ -1015,6 +1023,7 @@ export async function mount(element, host) {
     try {
       const pkg = ed.save_package(o.project.id, o.project.name || "draft", st.draftId, o.brief?.depth_level ?? undefined);
       st.quiet = ed.revision();
+      st.size = pkg.length;
       return (st.built = { rev: st.quiet, id: st.draftId, open: o, at, pkg });
     } finally {
       st.cost = performance.now() - t;
@@ -1075,7 +1084,8 @@ export async function mount(element, host) {
       const rev = ed.revision();
       if (st.copied === rev || (!st.dirty && rev === st.quiet)) return true;
       // too slow for a closing page: there the browser asks. Nobody asks when the host drops the editor
-      if (browser && st.cost > leaveMax()) return false;
+      // A small package is slow only on a busy machine, and is built all the same
+      if (browser && st.cost > leaveMax() && st.size > quickBytes()) return false;
       marks.set(ownKey()); // the editor tells of an edit with its next frame, which may never come
       const b = build();
       return b.pkg.length <= snapMax() && snaps.putNow(record(b));
@@ -1258,7 +1268,7 @@ export async function mount(element, host) {
         }
         console.error("ddc editor: the package was not checked", e);
         tell(`Not saved: ${String(e?.message ?? e).slice(0, 300)}`);
-        schedule(retryMs());
+        retryLater();
         return;
       }
       op.step("send", {}, null, true);
@@ -1288,7 +1298,7 @@ export async function mount(element, host) {
           schedule(AUTOSAVE_MS);
         }
       } else if (!FINAL.has(r.error?.code) && !draftChanged(r.error)) {
-        schedule(retryMs());
+        retryLater();
       } else {
         console.error("ddc editor: the ERP refused the draft", r.error);
         tell(`Not saved: ${String(r.error?.message || r.error?.code).slice(0, 300)}`);
