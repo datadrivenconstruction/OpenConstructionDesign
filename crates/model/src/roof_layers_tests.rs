@@ -45,13 +45,35 @@ fn a_section_cuts_each_wall_layer_at_its_own_top() {
     }
 }
 
-/// Covering and lining of one thickness: the wall ends under the lining, not at the covering.
+/// A covering as thick as the lining or thicker is no structure: the wall ends under the lining.
 #[test]
 fn a_wall_does_not_run_through_the_insulation_of_a_roof() {
+    let thin = [("tile", 0.02), ("insulation", 0.2), ("wood", 0.02)];
+    // the pitched roof of the generator
+    let rafters = [
+        ("Roof Tiles On Battens", 0.04),
+        ("Roofing Underlay Membrane", 0.001),
+        ("Mineral Wool Between Rafters Insulation", 0.2),
+        ("Polyethylene Vapour Membrane", 0.0002),
+        ("Gypsum Board", 0.0125),
+    ];
+    for layers in [&thin[..], &rafters[..]] {
+        let lift = core_over_finish(layers);
+        assert!(lift.abs() < 1e-6, "{layers:?}: the core stands {lift} m inside the roof");
+    }
+    // a slab with insulation and a board below it is structure, whatever lies on it
+    let slab = [("Roofing membrane", 0.01), ("Concrete", 0.18), ("Insulation", 0.1), ("Gypsum Board", 0.0125)];
+    let want = 0.1125 / 30f64.to_radians().cos();
+    let lift = core_over_finish(&slab);
+    assert!((lift - want).abs() < 1e-6, "the core ends {lift} m above the finish, {want} expected");
+}
+
+/// How far the core of a wall under a hipped roof of these layers stands above its finish.
+fn core_over_finish(roof: &[(&str, f64)]) -> f64 {
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L0", 0.0).unwrap();
     let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
-    let slab_type = m.add_slab_type("Roof", &[layer("tile", 0.02), layer("insulation", 0.2), layer("wood", 0.02)]).unwrap();
+    let slab_type = m.add_slab_type("Roof", &roof.iter().map(|l| layer(l.0, l.1)).collect::<Vec<_>>()).unwrap();
     let wall_type = m.add_wall_type("W", &[layer("Brick", 0.2), layer("Plaster", 0.02)]).unwrap();
     let w = m.add_wall(&WallSpec { a: (2.0, 2.0), b: (8.0, 2.0), level, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).unwrap();
     let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
@@ -59,6 +81,5 @@ fn a_wall_does_not_run_through_the_insulation_of_a_roof() {
     m.add_roof(&RoofSpec { level, slab_type, offset: 2.5, overhang: 0.4, fascia: 0.0, kind }).unwrap();
     let finish = m.wall_top_profile(w).unwrap().unwrap();
     let core = m.wall_top_core(w).unwrap().unwrap_or_else(|| finish.clone());
-    let (core, finish) = (height_at(&core, 3.0), height_at(&finish, 3.0));
-    assert!((core - finish).abs() < 1e-6, "the core stands {} m inside the roof", core - finish);
+    height_at(&core, 3.0) - height_at(&finish, 3.0)
 }
