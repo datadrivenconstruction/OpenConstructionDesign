@@ -865,3 +865,88 @@ fn a_well_shut_or_a_stair_deleted_on_one_side_stays_so() {
     assert!(stairs(&mine).is_empty() && wells(&mine).is_empty(), "{:?}", wells(&mine));
     assert!(well_rows(&mine).is_empty());
 }
+
+#[test]
+fn a_stair_the_merge_leaves_out_touches_no_shaft_or_stair_of_mine() {
+    for own_stair in [false, true] {
+        let d = Dir::new();
+        let (mut l2, mut l3) = (0, 0);
+        let (mut mine, mut theirs, c) = start_with(&d, |m, _| {
+            l2 = m.add_level("L2", 3.0).unwrap();
+            l3 = m.add_level("L3", 6.0).unwrap();
+        });
+        let outer = vec![(0.0, 60.0), (30.0, 60.0), (30.0, 72.0), (0.0, 72.0)];
+        let slab_on = |m: &mut Model, level: i64| {
+            let st = m.add_slab_type("S", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+            m.add_slab(&crate::SlabSpec { level, slab_type: st, offset: 0.0, outer: outer.clone(), holes: vec![] }).unwrap()
+        };
+        mine.delete_level(l3).unwrap();
+        let ring = vec![(20.0, 64.0), (22.0, 64.0), (22.0, 66.0), (20.0, 66.0)];
+        let lift = crate::ShaftSpec { level: c.level, top_level: l2, base_offset: 0.0, top_offset: 0.0, ring };
+        let lift = mine.add_shaft(&lift).unwrap();
+        let mut s = 0;
+        if own_stair {
+            s = mine.add_stair(&crate::StairSpec::straight(c.level, l2, (2.0, 66.0), 0.0)).unwrap();
+        }
+        slab_on(&mut theirs, l3);
+        let other = stair_at(&mut theirs, l2, l3, (2.0, 62.0));
+        assert_eq!(theirs.shaft_ids().unwrap(), vec![lift], "the same number on both sides");
+        assert!(!own_stair || s == other);
+        drop(theirs);
+        let was = wells(&mine);
+        let rep = merge_all(&mut mine, &d, &[]);
+        assert!(rep.skipped > 0);
+        assert_eq!(mine.shaft_ids().unwrap(), vec![lift]);
+        assert!(well_rows(&mine).is_empty(), "{:?}", well_rows(&mine));
+        if own_stair {
+            step(&mut mine, s, (1.0, 1.0));
+        }
+        assert_eq!(mine.shaft_ids().unwrap(), vec![lift]);
+        assert!(same(&wells(&mine), &was));
+    }
+}
+
+#[test]
+fn a_well_that_arrives_without_its_stair_is_not_given_to_another() {
+    let d = Dir::new();
+    let (mut low, mut l2, mut slab) = (0, 0, 0);
+    let (mut mine, mut theirs, c) = start_with(&d, |m, c| {
+        l2 = m.add_level("L2", 3.0).unwrap();
+        low = m.add_level("L0", -3.0).unwrap();
+        let st = m.add_slab_type("S", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 60.0), (30.0, 60.0), (30.0, 72.0), (0.0, 72.0)];
+        slab = m.add_slab(&crate::SlabSpec { level: c.level, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    });
+    mine.delete_level(low).unwrap();
+    let s = mine.add_stair(&crate::StairSpec::straight(c.level, l2, (15.0, 66.0), 0.0)).unwrap();
+    assert_eq!(stair_at(&mut theirs, low, c.level, (2.0, 62.0)), s, "the same number on both sides");
+    drop(theirs);
+    merge_all(&mut mine, &d, &[]);
+    assert_eq!(stairs(&mine).len(), 1);
+    assert!(wells(&mine).is_empty(), "{:?}", wells(&mine));
+    assert!(well_rows(&mine).is_empty(), "{:?}", well_rows(&mine));
+    assert!(open_area(&mine, slab).abs() < 1e-6);
+}
+
+#[test]
+fn a_well_shut_by_a_colleague_stays_shut_in_a_file_from_before_headrooms_were_kept() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start_with(&d, |m, c| {
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let st = m.add_slab_type("S", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 60.0), (30.0, 60.0), (30.0, 72.0), (0.0, 72.0)];
+        m.add_slab(&crate::SlabSpec { level: l2, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        stair_at(m, c.level, l2, (2.0, 62.0));
+        m.db.execute("DELETE FROM prop WHERE key='clear'", []).unwrap();
+    });
+    let s = stairs(&mine)[0].0;
+    set_len(&mut mine, c.walls[0], 0.0, 6.0);
+    assert!(well_rows(&mine).iter().any(|r| r.contains(" clear ")), "an edit stores the headroom");
+    let well = theirs.shaft_ids().unwrap()[0];
+    theirs.delete_shaft(well).unwrap();
+    drop(theirs);
+    merge_all(&mut mine, &d, &[]);
+    assert!(wells(&mine).is_empty(), "{:?}", wells(&mine));
+    step(&mut mine, s, (2.0, 1.0));
+    assert!(wells(&mine).is_empty(), "{:?}", wells(&mine));
+}
