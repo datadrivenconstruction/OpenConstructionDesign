@@ -795,6 +795,77 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     Some((pts, primary))
 }
 
+/// A gap between a wall face and the roof edge that still counts as touching, m.
+const TOUCH: f64 = 0.02;
+/// The steepest roof still called flat (rise over run): the walls around it are parapets.
+const FLAT: f64 = 0.05;
+
+fn sloping(r: &Ctx) -> bool {
+    let Some(g) = &r.geom else { return true };
+    g.faces.iter().filter(|f| f.sloped).any(|f| {
+        let n = f.pts.iter().zip(f.pts.iter().cycle().skip(1)).fold(ddc_geom::v3(0.0, 0.0, 0.0), |n, (p, q)| n + p.cross(*q));
+        n.x.hypot(n.y) > FLAT * n.z.abs()
+    })
+}
+
+/// A wall whose axis lies just outside a sloping roof while its body touches the edge along its
+/// length (a roof drawn on the inner faces): the axis moved onto that edge, which the top follows.
+/// Not for a wall that another wall meets from the side away from the roof: it belongs to a
+/// building beside this one.
+fn beside(db: &Connection, c: &Cand, roofs: &[&Ctx], rl: &Rules, joint: f64) -> Result<Option<Cand>, Error> {
+    let len = c.len();
+    if c.bulge != 0.0 || len < EPS {
+        return Ok(None);
+    }
+    let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
+    let dir = (b - a) * (1.0 / len);
+    let left = v2(-dir.y, dir.x);
+    for r in roofs.iter().filter(|r| sloping(r)) {
+        if !segments(r, c, false).is_empty() {
+            continue;
+        }
+        for (face, out) in [(c.faces[0], -1.0), (c.faces[1], 1.0)] {
+            let to = face + out * TOUCH;
+            let covered: f64 = segments_at(r, c, to, r.t, None).iter().map(|s| s[2] - s[0]).sum();
+            if covered < rl.min_cover * len || met_from(db, c.id, a, dir, left * -out, len, joint)? {
+                continue;
+            }
+            let d = left * to;
+            return Ok(Some(Cand {
+                a: (c.a.0 + d.x, c.a.1 + d.y),
+                b: (c.b.0 + d.x, c.b.1 + d.y),
+                faces: [c.faces[0] - to, c.faces[1] - to],
+                ..*c
+            }));
+        }
+    }
+    Ok(None)
+}
+
+/// Another wall of the level meets the wall (`a`, `dir`, `len`) and goes on to its side `away`.
+fn met_from(db: &Connection, wall: i64, a: ddc_geom::V2, dir: ddc_geom::V2, away: ddc_geom::V2, len: f64, joint: f64) -> Result<bool, Error> {
+    let mut st = db.prepare_cached("SELECT ax, ay, bx, by FROM wall WHERE id<>?1 AND level=(SELECT level FROM wall WHERE id=?1)")?;
+    let mut rows = st.query([wall])?;
+    while let Some(q) = rows.next()? {
+        let (p, q) = (v2(q.get(0)?, q.get(1)?) - a, v2(q.get(2)?, q.get(3)?) - a);
+        let (dp, dq) = (p.dot(away), q.dot(away));
+        if dp.max(dq) <= joint + EPS {
+            continue;
+        }
+        let near = if dp * dq < 0.0 {
+            p + (q - p) * (dp / (dp - dq))
+        } else if dp.abs() <= dq.abs() {
+            p
+        } else {
+            q
+        };
+        if near.dot(away).abs() <= joint && (-joint..=len + joint).contains(&near.dot(dir)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The thickest wall in use, m: no square corner carries a wall further past its axis end.
 fn thickest(db: &Connection) -> Result<f64, Error> {
     Ok(db.query_row(
@@ -916,15 +987,38 @@ thread_local! {
     pub(crate) static OLDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// `edited`: the roof this follows.
+/// Driven walls that meet a wall of `ids`: a new neighbour can show that a wall beside a roof
+/// belongs to another building.
+fn driven_neighbours(db: &Connection, ids: &[i64], joint: f64) -> Result<Vec<i64>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT w.id FROM wall n JOIN wall w ON w.level = n.level AND w.id <> n.id AND w.top_auto = 1 \
+         WHERE n.id = ?1 AND min(w.ax, w.bx) - ?2 <= max(n.ax, n.bx) AND max(w.ax, w.bx) + ?2 >= min(n.ax, n.bx) \
+         AND min(w.ay, w.by) - ?2 <= max(n.ay, n.by) AND max(w.ay, w.by) + ?2 >= min(n.ay, n.by)",
+    )?;
+    let mut out = vec![];
+    for id in ids {
+        out.extend(st.query_map(params![id, joint], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?);
+    }
+    out.sort_unstable();
+    out.dedup();
+    out.retain(|w| !ids.contains(w));
+    Ok(out)
+}
+
+/// `edited`: the roof this follows. A free wall beside a roof is attached only when the wall or
+/// that roof was drawn or edited, so an older file keeps its parapets.
 fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, edited: Option<i64>) -> Result<Inv, Error> {
     let roofs = bases(db)?;
-    let cands = candidates(db, only)?;
+    let mut cands = candidates(db, only)?;
     if cands.is_empty() {
         return Ok(inv);
     }
     let rl = rules(db);
     let joint = thickest(db)?;
+    let asked = cands.len();
+    if let (Some(ids), false) = (only, roofs.is_empty()) {
+        cands.extend(candidates(db, Some(&driven_neighbours(db, ids, joint)?))?);
+    }
     let now = Some(joint);
     #[cfg(test)]
     let now = now.filter(|_| !OLDER.get());
@@ -942,9 +1036,11 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, edited: Optio
     } else {
         None
     };
-    for c in cands {
+    for (n, c) in cands.into_iter().enumerate() {
         let flat = c.base + c.height;
         let wb = wall_box(&c);
+        let wide = c.faces[0].abs().max(c.faces[1].abs()) + TOUCH;
+        let wb = [wb[0] - wide, wb[1] - wide, wb[2] + wide, wb[3] + wide];
         let pool: Vec<usize> = match &grid {
             Some(g) => g.query(wb),
             None => (0..roofs.len()).collect(),
@@ -972,7 +1068,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, edited: Optio
                 near_ids.push(id);
             }
         }
-        if !near_ids.is_empty() {
+        if !near_ids.is_empty() && n < asked {
             COUNTS.with(|n| {
                 let (w, p) = n.get();
                 n.set((w + 1, p + near_ids.len()));
@@ -1005,7 +1101,11 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, edited: Optio
             let core = profile(l, near, true, &rl, &caps, now).map(|p| crate::walls::top_profile_text(&p.0)).filter(|t| *t != text);
             Some((text, core, primary))
         };
-        let got = if near.is_empty() { None } else { shape(&c, &near, now) };
+        let mut got = if near.is_empty() { None } else { shape(&c, &near, now) };
+        if got.is_none() && now.is_some() {
+            let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || only.is_some() || edited == Some(r.id)).collect();
+            got = beside(db, &c, &may, &rl, joint)?.and_then(|l| shape(&l, &may, now));
+        }
         match got {
             Some((text, core, primary)) => {
                 if c.auto == 1 {
@@ -1013,7 +1113,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, edited: Optio
                         continue;
                     }
                     // a top in the older shape changes with its own wall or roof, not with others
-                    let touched = only.is_some() || edited.is_some_and(|r| near_ids.contains(&r));
+                    let touched = (only.is_some() && n < asked) || edited.is_some_and(|r| near_ids.contains(&r));
                     if let (false, Some((text, core, _))) = (touched, shape(&c, &near, None)) {
                         if same_top(db, c.id, &text, core.as_deref())? {
                             continue;
