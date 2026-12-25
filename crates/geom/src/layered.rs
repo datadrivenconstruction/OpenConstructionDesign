@@ -483,7 +483,8 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
             hosts.query(&bbox_of(&[x], tol.length), &mut cand);
             cand.retain(|&j| j != e.0 && j != f.0);
             let out = solve_node(strips, &cand, &ends_of, x, tol)?;
-            return Ok(corner_override(strips, *e, *f, pref(*e), pref(*f), x, tol, out));
+            let [pe, pf] = corner_prefs(strips, [*e, *f], [pref(*e), pref(*f)], &out, tol);
+            return Ok(corner_override(strips, *e, *f, pe, pf, x, tol, out));
         }
         let node = point(ends[group[0]].0, ends[group[0]].1);
         hosts.query(&end_boxes[group[0]], &mut cand);
@@ -492,11 +493,15 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
                 caps: vec![],
                 cuts: vec![],
                 filler: None,
+                corner: false,
             });
         }
         let out = solve_node(strips, &cand, &ends_of, node, tol)?;
         Ok(match ends_of[..] {
-            [e, f] => corner_override(strips, e, f, pref(e), pref(f), node, tol, out),
+            [e, f] => {
+                let [pe, pf] = corner_prefs(strips, [e, f], [pref(e), pref(f)], &out, tol);
+                corner_override(strips, e, f, pe, pf, node, tol, out)
+            }
             _ => out,
         })
     };
@@ -543,6 +548,8 @@ struct NodeOut {
     caps: Vec<(usize, bool, Vec<Option<Cap>>)>,
     cuts: Vec<Cut>,
     filler: Option<(Vec<V2>, (usize, usize))>,
+    /// A corner of two walls, not two ends at a wall that runs on.
+    corner: bool,
 }
 
 static THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -617,6 +624,7 @@ fn solve_node(
         caps: vec![],
         cuts: vec![],
         filler: None,
+        corner: false,
     };
     if group.len() == 1 {
         let (i, at_b) = group[0];
@@ -719,7 +727,35 @@ fn corner_node(strips: &[Strip], ends: &[End], node: V2, tol: Tol) -> Result<Nod
         caps: vec![(e.strip, e.at_b, ce), (f.strip, f.at_b, cf)],
         cuts: vec![],
         filler: fill.map(|r| (r, filler_owner(strips, ends))),
+        corner: true,
     })
+}
+
+/// Settings of the two ends of a corner. With none chosen, a wall that covers the height of the
+/// other and more runs through it: a mitre leaves a notch where only that wall stands. Two walls
+/// of several layers keep the corner their layers turn.
+fn corner_prefs(
+    strips: &[Strip],
+    ends: [(usize, bool); 2],
+    chosen: [Option<EndPrefs>; 2],
+    out: &NodeOut,
+    tol: Tol,
+) -> [Option<EndPrefs>; 2] {
+    let [s, t] = ends.map(|e| &strips[e.0]);
+    if !out.corner || chosen.iter().any(Option::is_some) || (s.layers.len() > 1 && t.layers.len() > 1) {
+        return chosen;
+    }
+    let covers = |x: &Strip, y: &Strip| {
+        x.base <= y.base + tol.length
+            && x.base + x.height >= y.base + y.height - tol.length
+            && x.height > y.height + tol.length
+    };
+    let through = Some(EndPrefs { kind: JoinKind::Butt, allowed: true });
+    match (covers(s, t), covers(t, s)) {
+        (true, false) => [through, None],
+        (false, true) => [None, through],
+        _ => chosen,
+    }
 }
 
 /// The corner that both ends run past, each ending inside the other wall: the crossing of the axes.
