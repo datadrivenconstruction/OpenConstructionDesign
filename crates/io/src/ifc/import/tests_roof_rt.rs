@@ -523,3 +523,22 @@ fn a_roof_converted_here_from_the_mesh_stays() {
         same_roof(&mine, &shot(&dst), &format!("{schema:?}"));
     }
 }
+
+/// The other roof stands as edited here: what was joined to it stays joined.
+#[test]
+fn a_join_to_a_roof_kept_as_edited_stays() {
+    for schema in SCHEMAS {
+        let t = text(&model(joined), schema);
+        let mut dst = read(&t);
+        let main = roof_ids(&dst)[0];
+        dst.sql()
+            .execute(
+                "INSERT INTO prop(kind, ref, key, value, unit) VALUES ('roof', ?1, ?2, ?1, '')",
+                rusqlite::params![main, ddc_model::CONVERTED_FROM],
+            )
+            .unwrap();
+        let mine = shot(&dst);
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        same_roof(&mine, &shot(&dst), &format!("{schema:?}"));
+    }
+}
