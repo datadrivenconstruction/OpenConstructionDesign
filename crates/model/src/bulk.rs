@@ -753,20 +753,7 @@ impl Model {
                 ) || matches!(e, Edit::Delete { table: "wall" | "roof" | "slab", .. })
             });
             // recompute snapshots go before deleting new rows: otherwise an undo would resurrect the new wall
-            let trimmed = if trims {
-                let mut walls: Vec<i64> = news.iter().filter(|n| n.0 == "wall").map(|n| n.2).collect();
-                let mut roofs = vec![];
-                for e in edits.iter() {
-                    match e {
-                        Edit::Wall { id, .. } | Edit::WallShape { id, .. } => walls.push(*id),
-                        Edit::Roof { id, .. } => roofs.push(*id),
-                        _ => {}
-                    }
-                }
-                crate::roof_auto::sync_batch(db, Inv::default(), &walls, &roofs)?
-            } else {
-                Inv::default()
-            };
+            let trimmed = if trims { crate::roof_auto::sync(db, Inv::default(), None)? } else { Inv::default() };
             // Deletes of new rows go first: a new row may reuse an id freed by a deletion.
             let mut undo = Inv::default();
             for (t, c, id) in news {
