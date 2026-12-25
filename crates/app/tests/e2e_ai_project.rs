@@ -637,6 +637,8 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let reply = parsed(last);
     assert_eq!(reply["project_id"], "P1", "{reply}");
     let deleted = reply["changes"]["deleted"].as_i64().unwrap();
+    s.allow_large(true);
+    assert!(s.wait_idle(&mut ed, WAIT));
     apply_and_check(&mut s, &mut ed);
     eprintln!(
         "gen1 timing e2e: revise 9 -> 12 storeys {:.0} ms, changes {}",
