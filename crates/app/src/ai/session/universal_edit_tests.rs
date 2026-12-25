@@ -1022,6 +1022,7 @@ fn one_call_reads_several_elements_and_one_reads_a_floor_to_furnish() {
     for part in [r#""walls":"#, r#""doors":"#, r#""glazing_runs":"#, r#""families":"#, &refs[0]] {
         assert!(o.text.contains(part), "{part}: {}", o.text);
     }
+    assert!(o.text.contains("takes its whole box") && !o.text.contains("chars cut"), "{}", o.text);
     let o = r.call("model_summary", &json!({"level": 999999}));
     assert!(o.is_error && o.text.contains("list_levels"), "{}", o.text);
 }

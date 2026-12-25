@@ -84,10 +84,11 @@ fn passes(z: [f64; 2], floor: f64, ceiling: f64) -> bool {
     z[1].min(ceiling) - z[0].max(floor) >= PASSES
 }
 
-/// The other walls that run across this one. One along the same line (a lining, a second leaf)
-/// meets it nowhere and would take its whole length.
+/// The other walls that may cut this one: all but a straight one along the same line (a lining, a
+/// second leaf), which meets it nowhere and would take its whole length.
 fn across<'a>(wall: &Rect, others: impl Iterator<Item = &'a Rect>) -> Vec<Rect> {
-    others.filter(|o| along_x(o) != along_x(wall)).copied().collect()
+    let slanted = |o: &Rect| (o[2] - o[0]).min(o[3] - o[1]) > (o[2] - o[0]).max(o[3] - o[1]) * STRAIGHT;
+    others.filter(|o| along_x(o) != along_x(wall) || slanted(o)).copied().collect()
 }
 
 fn numbers(r: &[f64]) -> Vec<J> {
@@ -223,7 +224,9 @@ pub(super) fn reply(c: &mut Core, level: i64, budget: Option<usize>) -> Result<D
         o.put("note", &json!(crate::file_pick::OLD_NOTE));
     }
     o.put("level", &json!(level));
-    o.put("units", &json!("metres; boxes are x0, y0, x1, y1; a room with a list after its box is not a rectangle: that is its outline; free: stretches of a wall along its long side (a slanted wall or column takes its whole box)"));
+    o.put("units", &json!("metres; a box is x0, y0, x1, y1"));
+    o.put("rooms_note", &json!("a list after a room's box is its outline: that room is not a rectangle"));
+    o.put("free_note", &json!("free: stretches of a wall along its long side; a slanted wall or column takes its whole box"));
     o.list("rooms", &rooms);
     o.list("columns", &columns.iter().map(|(k, r)| row(k, r)).collect::<Vec<_>>());
     o.list("glazing_runs", &joined(glazing).iter().map(|r| J::Array(numbers(r))).collect::<Vec<_>>());
@@ -254,6 +257,9 @@ mod tests {
         assert!(!is_rectangle(&ell, &[0.0, 0.0, 4.0, 4.0]));
         let lining = [0.0, 0.2, 10.0, 0.25];
         assert_eq!(across(&wall, [&lining, &partition].into_iter()), vec![partition]);
+        // slanted flatter than 45 degrees: the same long side, yet it stands in the way
+        let slanted = [6.0, 0.2, 9.0, 2.2];
+        assert_eq!(free(&wall, &across(&wall, [&slanted].into_iter())), Some(vec![[0.0, 6.0], [9.0, 10.0]]));
         // from the slab's underside up: the wall of the storey above, not of this one
         assert!(!passes([2.7, 5.7], 0.0, 3.0));
         assert!(passes([-3.0, 6.0], 0.0, 3.0));
