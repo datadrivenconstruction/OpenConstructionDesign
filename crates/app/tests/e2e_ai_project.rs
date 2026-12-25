@@ -889,12 +889,15 @@ fn a_revision_moves_the_door_and_window_fills_with_their_openings() {
             .unwrap()
     };
     let before = filled(&ed);
+    let dump = |ed: &Editor| diag_rows(ed, "SELECT o.id, o.wall, o.kind, o.along, o.width, o.sill, c.id, c.x, c.z, w.ax, w.ay, w.bx, w.by FROM opening_comp l JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening JOIN wall w ON w.id=o.wall WHERE abs(c.x-o.along-o.width/2)>0.001 OR abs(c.z-o.sill)>0.001 OR o.id IN (SELECT id FROM opening ORDER BY id LIMIT 8)");
+    eprintln!("DIAG fills before {}", dump(&ed));
     turn(&mut s, &mut ed, "two bedrooms", Mode::Propose);
     apply_revision_and_check(&mut s, &mut ed);
     let moved = filled(&ed)
         .iter()
         .filter(|(id, now)| before.get(id).is_some_and(|was| was.0 == now.0 && was != *now))
         .count();
+    eprintln!("DIAG fills after {}", dump(&ed));
     assert!(moved > 0, "no filled opening moved along its wall: {before:?}");
     let sql = "SELECT count(*) FROM opening_comp l JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening \
                WHERE abs(c.x-o.along-o.width/2)>0.001 OR abs(c.z-o.sill)>0.001";
