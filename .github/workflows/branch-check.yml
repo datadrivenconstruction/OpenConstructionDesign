@@ -1,6 +1,6 @@
 # Probe, never merged: the edge cost test once on two commits, one after the other on one machine.
 name: branch-check
-run-name: edge cost ratio, main and join 3 pictures (probe)
+run-name: edge cost ratio, 2.1.2 and join 3 pictures (probe)
 on:
   workflow_dispatch:
 permissions:
@@ -22,8 +22,8 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          ref: 8df600e22833a7dfc9eabbc755680131dbecc864
-          path: main
+          ref: 0a23952669ad60e5a81d53b024a4e2a550a8ce96
+          path: r212
       - uses: actions/checkout@v4
         with:
           ref: a960f81311dd578eb63dbb00528bd9653d98b701
@@ -31,11 +31,11 @@ jobs:
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
       - name: build both
         run: |
-          for d in main join; do (cd $d && cargo test -p ddc-render --lib --locked --no-run 2>&1 | tail -3); done
+          for d in r212 join; do (cd $d && cargo test -p ddc-render --lib --locked --no-run 2>&1 | tail -3); done
       - name: measure once each
         run: |
           mkdir -p probe
-          for d in main join; do
+          for d in r212 join; do
             echo "== $d $(git -C $d rev-parse HEAD)" | tee -a probe/ratio.log
             (cd $d && cargo test -p ddc-render --lib --locked -- --exact headless::tests::edges_tests::frame_with_edges_costs_a_bounded_ratio --nocapture 2>&1) | tee -a probe/ratio.log | grep "Cpu budget\|test result\|panicked\|with edges" || true
           done
