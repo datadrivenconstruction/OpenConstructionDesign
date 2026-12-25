@@ -45,6 +45,8 @@ jobs:
             git checkout -q -f "$s"
             sed -i 's/^    let bound = 2 \* size + FIXED_OVERHEAD;$/    println!("PEAK {peak} size {size} phases {}", r["phases"]);\n&/' "$f"
             case "$kind" in
+              :smallcache) sed -i 's/^        tolerant: true,$/        tolerant: true, pages: 8, leaves: 2 << 20,/' crates/io/src/ifc/big.rs ;;
+              :oldpath) sed -i '/^pub fn import_ifc_file_with/,/^}/ s/if cfg!(target_arch = "wasm32") {/if true {/' "$imp" ;;
               :nomarks) sed -i 's/mark: Some(Mark::of(f, [a-z]*)),/mark: None,/' "$imp" ;;
               :nophase) sed -i '/^pub(super) fn row(/,/{$/ s/{$/{\n    if phases.len() < usize::MAX { return Ok(false); }/' crates/io/src/ifc/import/phasing.rs
                         sed -i 's/if phases.is_empty() {/if phases.len() < usize::MAX {/' crates/io/src/ifc/import/phasing.rs ;;
