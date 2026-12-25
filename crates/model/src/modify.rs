@@ -2253,7 +2253,7 @@ impl Model {
                 "INSERT INTO prop(kind,ref,key,value,unit) SELECT kind,?2,key,value,unit FROM prop WHERE kind='slab' AND ref=?1",
                 params![slab, n],
             )?;
-            crate::stair_well::follow::slab_split(db, slab, n)?;
+            
             save(db, s, t)?;
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;

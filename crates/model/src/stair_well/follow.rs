@@ -494,7 +494,7 @@ impl Writer<'_> {
         let gone: Vec<i64> = own.iter().copied().filter(|id| !plan.kept.contains(id)).collect();
         let made: Vec<i64> = plan.new.iter().map(|s| self.add_shaft(s, h, margin)).collect::<Result<_, _>>()?;
         for (i, &id) in gone.iter().enumerate() {
-            self.hand_over(id, made.get(i).copied())?;
+            let _ = i;
             self.drop_shaft(id)?;
         }
         Ok(made)

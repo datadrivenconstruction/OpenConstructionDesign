@@ -449,7 +449,7 @@ impl Model {
         }
         crate::struct_ext::clear_stash();
         let headroom = self.well_headroom(kind)?;
-        let derives = crate::derives(kind) || self.moves_wells(kind)?;
+        let derives = crate::derives(kind) || kind.starts_with("ramp_") && self.moves_wells(kind)?;
         if derives {
             self.cold_index()?;
         }
