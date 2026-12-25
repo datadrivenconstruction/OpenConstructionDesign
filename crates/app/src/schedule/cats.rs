@@ -78,8 +78,7 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
             ],
             "SELECT s.id, CASE s.kind WHEN 'l' THEN 'stair_l' WHEN 'u' THEN 'stair_u' \
-             ELSE 'stair_straight' END, s.width, q.risers, q.treads, q.riser, q.tread, \
-             q.volume + q.landing_volume + q.stringer_volume \
+             ELSE 'stair_straight' END, s.width, q.risers, q.treads, q.riser, q.tread, q.volume \
              FROM stair s LEFT JOIN stair_qty q ON q.stair=s.id WHERE s.level=?1 ORDER BY s.id",
         ),
         Cat::Railings => (
