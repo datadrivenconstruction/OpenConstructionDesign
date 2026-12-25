@@ -44,3 +44,30 @@ update-demo toast
 sleep 1000
 frames 6
 shot empty.png
+reset
+sample-demo house
+frames 6
+run ui.panel.props_show
+ai-demo chat
+update-demo toast
+sleep 1000
+frames 6
+shot assistant.png
+reset
+sample-demo house
+frames 6
+run ui.panel.props_show
+ai-demo at120:chat
+update-demo toast
+sleep 1000
+frames 6
+shot middle.png
+reset
+sample-demo house
+frames 6
+run ui.panel.props_show
+ai-demo pinned:chat
+update-demo toast
+sleep 1000
+frames 6
+shot pinned.png
