@@ -139,16 +139,17 @@ pub fn show(
     q: &mut Toasts,
     bottom: f32,
 ) -> Option<String> {
-    show_clear(ctx, th, cat, q, bottom, &[])
+    show_clear(ctx, th, cat, q, bottom, ctx.screen_rect(), &[])
 }
 
-/// As `show`, keeping the stack off `keep` (see [`corner`]).
+/// As `show`, in the corner of `room` and keeping the stack off `keep` (see [`corner`]).
 pub fn show_clear(
     ctx: &egui::Context,
     th: &Theme,
     cat: &Catalog,
     q: &mut Toasts,
     bottom: f32,
+    room: Rect,
     keep: &[Rect],
 ) -> Option<String> {
     if q.live.is_empty() {
@@ -184,7 +185,7 @@ pub fn show_clear(
         CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE),
         stack_height_in(ctx, shown.len(), q.overflow() > 0),
     );
-    let at = corner(screen, bottom, size, keep) - screen.right_bottom();
+    let at = corner(room, bottom, size, keep) - screen.right_bottom();
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
         .order(crate::z::Z::Toast.order())
