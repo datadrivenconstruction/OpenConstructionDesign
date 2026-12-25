@@ -1304,7 +1304,7 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
                 let touched = c.auto == 0 || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
                 let mut over = near.clone();
                 if now.is_some() {
-                    over.retain(|r| !parapet(&c, r, &near, &rl));
+                    over.retain(|r| true || !parapet(&c, r, &near, &rl));
                 }
                 if !touched && over.len() < near.len() {
                     if let Some((text, core, primary)) = shape(&c, &over, now) {
