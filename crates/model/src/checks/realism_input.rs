@@ -244,6 +244,54 @@ fn rodrigues(p: V3, o: V3, k: V3, a: f64) -> V3 {
     o + v * a.cos() + k.cross(v) * a.sin() + k * (k.dot(v) * (1.0 - a.cos()))
 }
 
+/// A full turn of machine size, tighter than a bar bends even hot, is a turned or cast body; one
+/// the author calls bent is judged as bent.
+fn turned(si: &SectionInfo, t: &Tags, r: f64) -> bool {
+    t.bend.is_none()
+        && r + 0.5 * si.depth <= TURNED_RADIUS_MAX
+        && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot)
+}
+
+/// Radius of the section's centroid where a polyline sweep goes once round a finely faceted
+/// circle: the same body as a full revolve. A coarse polygon is a bent frame.
+fn ring_radius(si: &SectionInfo, path: &Path3) -> Option<f64> {
+    let (first, last) = (*path.pts.first()?, *path.pts.last()?);
+    if path.smooth.is_some() || path.bulges.iter().any(|b| *b != 0.0) || (last - first).len() > 1e-6 {
+        return None;
+    }
+    let p = &path.pts[..path.pts.len() - 1];
+    let n = p.len();
+    if n < 24 {
+        return None;
+    }
+    let (u, v) = (p[n / 3] - p[0], p[2 * n / 3] - p[0]);
+    let w = u.cross(v);
+    if w.len() < 1e-12 {
+        return None;
+    }
+    let c = p[0] + (v.cross(w) * u.dot(u) + w.cross(u) * v.dot(v)) * (0.5 / w.dot(w));
+    let (axis, radius) = (w.normalized(), (p[0] - c).len());
+    let tol = (1e-3 * radius).max(2e-4);
+    let longest = 2.0 * radius * 10f64.to_radians().sin() + tol;
+    let mut turn = 0.0;
+    for i in 0..n {
+        let (a, b) = (p[i] - c, p[(i + 1) % n] - c);
+        if (a.len() - radius).abs() > tol || a.dot(axis).abs() > tol || (b - a).len() > longest {
+            return None;
+        }
+        turn += a.cross(b).dot(axis).atan2(a.dot(b));
+    }
+    if (turn.abs() - 2.0 * std::f64::consts::PI).abs() > 1e-3 {
+        return None;
+    }
+    // the section's frame at the start of the sweep: x to the left of the path, y upwards
+    let t0 = (p[1] - p[0]).normalized();
+    let left = v3(0.0, 0.0, 1.0).cross(t0);
+    let left = if left.len() < 1e-9 { v3(1.0, 0.0, 0.0) } else { left.normalized() };
+    let d = p[0] + left * si.centroid.x + t0.cross(left) * si.centroid.y - c;
+    Some((d - axis * d.dot(axis)).len())
+}
+
 /// Axis of a revolved section: the centroid turned about the revolve axis.
 fn revolve_axis(si: &SectionInfo, o: V2, d: V2, a0: f64, a1: f64) -> Option<(Vec<V3>, f64, bool)> {
     let l = d.len();
@@ -303,24 +351,18 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         Form::Sweep { profile, path } => {
             info = section_info(profile);
             if let Some(si) = info {
-                let (axis, radius) = path_axis(path);
-                let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
-                member = Some(mk(&si, w, false, radius));
+                if !ring_radius(&si, path).is_some_and(|r| turned(&si, t, r)) {
+                    let (axis, radius) = path_axis(path);
+                    let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
+                    member = Some(mk(&si, w, false, radius));
+                }
             }
         }
         Form::Revolve { profile, axis_o, axis_d, start, end } => {
             info = section_info(profile);
             if let Some(si) = info {
-                // a full turn of machine size, tighter than a bar bends even hot, is a turned or cast
-                // body; one the author calls bent is judged as bent
-                let turned = |r: f64, closed: bool| {
-                    closed
-                        && t.bend.is_none()
-                        && r + 0.5 * si.depth <= TURNED_RADIUS_MAX
-                        && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot)
-                };
                 let ring = revolve_axis(&si, *axis_o, *axis_d, *start, *end);
-                if let Some((axis, r, closed)) = ring.filter(|x| !turned(x.1, x.2)) {
+                if let Some((axis, r, closed)) = ring.filter(|x| !(x.2 && turned(&si, t, x.1))) {
                     let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
                     member = Some(mk(&si, w, closed, Some(r)));
                 }

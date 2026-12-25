@@ -687,6 +687,39 @@ fn a_full_turn_too_tight_to_bend_is_a_turned_part() {
 }
 
 #[test]
+fn a_section_swept_once_round_a_fine_ring_is_a_turned_part() {
+    // an angle for the wall of a hollow body: `x` across the path, positive towards the centre
+    let wall = |x: f64| {
+        let (a, b, t) = (x - 0.05, x + 0.05, 0.008);
+        let pts = [(a, 0.3), (b, 0.3), (b, 0.3 + t), (a + t, 0.3 + t), (a + t, 0.4), (a, 0.4)];
+        Section::polygon(pts.iter().map(|&(x, y)| v2(x, y)).collect())
+    };
+    // `turns` of 1.0 closes the ring; `upright` stands it in a vertical plane
+    let swept = |mat: &str, profile: Section, r: f64, sides: usize, turns: f64, upright: bool, key: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let n = (sides as f64 * turns).round() as usize;
+        let pts = (0..=n)
+            .map(|i| {
+                let a = 2.0 * std::f64::consts::PI * i as f64 / sides as f64;
+                if upright { v3(0.0, r * a.cos(), 1.0 + r * a.sin()) } else { v3(r * a.cos(), r * a.sin(), 1.0) }
+            })
+            .collect();
+        m.add_solid(&solid(l, mat, Form::Sweep { profile, path: Path3::polyline(pts) })).unwrap();
+        left_over(&m, &[key]).len()
+    };
+    let casing = || wall(0.0);
+    for upright in [false, true] {
+        assert_eq!(swept("S355", casing(), 0.19, 96, 1.0, upright, K_BENT), 0, "a casing, upright {upright}");
+    }
+    assert_eq!(swept("S355", casing(), 0.19, 96, 0.7, false, K_BENT), 1, "an opened ring stays judged");
+    assert_eq!(swept("S355", casing(), 0.19, 8, 1.0, false, K_BENT), 1, "an octagon frame is bent");
+    assert_eq!(swept("S355;bent=hot", casing(), 0.19, 96, 1.0, false, K_BENT), 1, "bent by its author");
+    // the section carried 0.6 m outwards of a small path is a large ring
+    assert_eq!(swept("S355", wall(-0.6), 0.19, 96, 1.0, false, K_BENT), 1, "an offset section");
+}
+
+#[test]
 fn a_beam_cut_back_to_a_column_face_has_met_its_node() {
     let beam_from = |x: f64, y: f64| {
         let mut m = Model::open(":memory:").unwrap();
