@@ -63,10 +63,10 @@ class Publish(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def publish(self, world=None, sha=SHA, verdict="success"):
+    def publish(self, world=None, sha=SHA, verdict="success", perf="success"):
         self.world = world or World(folder=self.folder)
         with mock.patch.object(ci_skip, "api", return_value=self.world.releases):
-            return rr.publish("o/r", TAG, sha, run=self.world.run, verdict=lambda *_: verdict)
+            return rr.publish("o/r", TAG, sha, run=self.world.run, verdict=lambda *_: verdict, perf=lambda *_: perf)
 
     def refused(self, why, **kw):
         with self.assertRaisesRegex(rr.Refused, why):
@@ -142,6 +142,44 @@ class Publish(unittest.TestCase):
     def test_only_a_green_full_run_publishes(self):
         for verdict in ("failure", None):
             self.refused("no green FULL ci run", verdict=verdict)
+
+    def test_without_a_green_perf_run_nothing_is_published(self):
+        for perf in ("failure", "cancelled", None):
+            self.refused("no green perf run", perf=perf)
+
+    def test_the_perf_run_is_found_by_the_names_of_its_jobs(self):
+        def got(ci=(), nightly=()):
+            """Runs as (created, budgets, scale, changes of the run)."""
+            jobs = {}
+            def runs(flow, prefix, event, rows):
+                out = []
+                for n, (at, budgets, scale, *kw) in enumerate(rows):
+                    jobs[f"{flow}{n}"] = [fx.job("perf budgets", "skipped")] if budgets is None else [
+                        fx.job(prefix + "perf budgets (release)", budgets), fx.job(prefix + "scale budget (ubuntu-latest)", scale),
+                        fx.job(prefix + "view file (release)", "skipped")]
+                    out.append(fx.run(f"{flow}{n}", **{"head_sha": SHA, "event": event, "created_at": at, **(kw[0] if kw else {})}))
+                return out
+            flows = {"ci.yml": runs("ci", "perf budgets / ", "workflow_dispatch", ci), "perf.yml": runs("perf", "", "schedule", nightly)}
+            api = lambda path, key: flows[path.split("/")[5]] if key == "workflow_runs" else jobs[path.split("/")[5]]
+            with mock.patch.object(ci_skip, "api", side_effect=api):
+                return rr.perf_verdict("o/r", SHA)
+
+        ok = ("1", "success", "success")
+        self.assertEqual(got([ok]), "success")
+        self.assertEqual(got([], [ok]), "success")
+        self.assertIsNone(got())
+        self.assertIsNone(got([("1", None, None)]))
+        self.assertIsNone(got([("1", "skipped", "success")]))
+        self.assertEqual(got([("1", "success", "failure")]), "failure")
+        self.assertEqual(got([ok, ("2", "cancelled", "skipped")]), "cancelled")
+        self.assertEqual(got([("2", "success", "success")], [("1", "failure", "success")]), "success")
+        for kw in ({"head_sha": OTHER}, {"status": "in_progress"}, {"event": "push"}):
+            self.assertIsNone(got([(*ok, kw)]), kw)
+        self.assertIsNone(got([], [(*ok, {"event": "workflow_dispatch"})]))
+
+    def test_the_perf_jobs_have_the_names_that_publish_asks_for(self):
+        self.assertIn(f"    name: {rr.BUDGETS}\n", workflow("perf.yml"))
+        self.assertIn("    name: perf budgets\n    needs: plan\n    if: inputs.tier == 'perf'\n    uses: ./.github/workflows/perf.yml", workflow("ci.yml"))
 
     def test_a_gate_only_run_is_no_full_verdict(self):
         with mock.patch.object(ci_skip, "units", return_value=fx.WANT):
