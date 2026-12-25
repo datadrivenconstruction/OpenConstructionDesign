@@ -385,6 +385,13 @@ class WebEntry(unittest.TestCase):
         self.assertEqual((self.runs["leave_too_big"]["asked"], self.runs["leave_too_big"]["left"]), (1, 0))
         self.assertEqual((self.runs["leave_too_slow"]["asked"], self.runs["leave_too_slow"]["built"]), (1, 0))
 
+    def test_a_big_or_slow_model_never_loses_edits_without_a_word(self):
+        self.assertTrue(self.runs["touch_big"]["saved"], "a phone saves it too")
+        for name in ["slow_unmount", "slow_other_project"]:
+            self.assertEqual(self.runs[name]["left"], ["746402cb-14a8-430c-b3b9-9c6908fa75d7"], name)
+        for name in ["slow_revision", "failed_revision"]:
+            self.assertEqual(self.runs[name]["left"], 1, name)
+
     def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
         r = self.runs["other_tab_open"]
         self.assertFalse(r["offered"], "its tab is still open")
