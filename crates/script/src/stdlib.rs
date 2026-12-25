@@ -1252,7 +1252,7 @@ fn define_component(lua: &Lua, (name, def): (String, Value)) -> LResult<Comp> {
                     n.unwrap_or_else(|| format!("f{}", i + 1)),
                     FormV::from_lua(fv, lua)?,
                     mat,
-                    crate::geo_build::item_ifc(p)?,
+                    crate::geo_build::item_ifc(p, i + 1)?,
                 )
             }
             other => {

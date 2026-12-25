@@ -634,7 +634,7 @@ place(c, vec3(1, 0, 0))
         ))
     };
     let m = item("ifc = \"IfcPlat\"");
-    assert!(m.contains("define_component") && m.contains("Did you mean IfcPlate?"), "{m}");
+    assert!(m.contains("define_component: item 1") && m.contains("Did you mean IfcPlate?"), "{m}");
     let m = item("ifc = \"IfcPlate\", predefined = \"SHEAT\"");
     assert!(m.contains("Did you mean SHEET?"), "{m}");
     assert!(item("predefined = \"SHEET\"").contains("needs ifc"));
