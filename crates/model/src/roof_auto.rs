@@ -1304,7 +1304,8 @@ fn sync_after(db: &Connection, mut inv: Inv, only: Option<&[i64]>, own: &[i64], 
             }
             let ws = &levels[&c.level];
             let now = Some(ws.joints(&c, None)).filter(|_| !older);
-            closed = met_new.contains(&c.id) && now.is_some_and(|j| j != ws.joints(&c, Some(&new)));
+            closed = met_new.contains(&c.id)
+                && now.is_some_and(|j| j.iter().zip(ws.joints(&c, Some(&new))).any(|(j, was)| (j - was).abs() > EPS));
             if n < asked || c.auto == 1 {
                 got = shape(&c, &near, now);
             }
