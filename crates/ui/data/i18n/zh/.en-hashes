@@ -4363,7 +4363,6 @@
 "norms.sheet_pack": "b2aa3dd1",
 "onb.keys": "4a632c3f",
 "onb.sum.mode": "f1bf49ce",
-"onb.updates": "e04bf315",
 "open_summary.sec.approx": "36db5902",
 "opt.wall_chain": "63e1cc6f",
 "opt.wall_chain.tip": "5af36c49",
@@ -4884,14 +4883,6 @@
 "unit_fmt.unit.kg": "88d8a89a",
 "unit_fmt.unit.m": "7eb19209",
 "unit_fmt.unit.t": "85969618",
-"update_check.ask.body": "804b7d14",
-"update_check.ask.no": "21c6c899",
-"update_check.ask.no.short": "15f65b6a",
-"update_check.ask.no.tip": "a13421bd",
-"update_check.ask.title": "5a0ad36c",
-"update_check.ask.yes": "65519592",
-"update_check.ask.yes.short": "56c1126b",
-"update_check.ask.yes.tip": "4109aff2",
 "update_check.badge": "c0356b7b",
 "update_check.badge.tip": "549ed4d8",
 "update_check.card.download": "8997e950",
@@ -5033,5 +5024,6 @@
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
 "xlsx_scope.cat_stairs": "801d7859",
-"xlsx_scope.none": "44cde2d9"
+"xlsx_scope.none": "44cde2d9",
+"update_check.toast.off": "7f75c7a8"
 }

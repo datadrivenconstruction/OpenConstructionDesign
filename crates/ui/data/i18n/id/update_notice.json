@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "Setiap kali dibuka, editor bertanya ke GitHub, paling banyak sekali sehari, apakah ada rilis yang lebih baru. Permintaan tidak membawa data versi, sistem, atau proyek. Tidak ada yang dikirim kecuali Anda setuju. Anda dapat mengubahnya di Pengaturan kapan saja.",
- "update_check.ask.no": "Tidak, jangan pernah",
- "update_check.ask.no.short": "Tidak",
- "update_check.ask.no.tip": "Tidak pernah terhubung. Periksa sekarang tetap tersedia di Pengaturan.",
- "update_check.ask.title": "Periksa versi baru?",
- "update_check.ask.yes": "Ya, periksa setiap kali dibuka",
- "update_check.ask.yes.short": "Ya",
- "update_check.ask.yes.tip": "Meminta GitHub rilis terbaru saat editor dibuka (paling banyak sekali sehari).",
  "update_check.card.download": "Unduh",
  "update_check.card.download.name": "Unduh versi {v}",
  "update_check.card.download.tip": "Membuka halaman rilis di browser Anda. Editor ini tidak mengunduh atau memasang apa pun.",
  "update_check.card.hide": "Sembunyikan",
  "update_check.card.hide.name": "Sembunyikan pemberitahuan untuk versi {v}",
  "update_check.card.hide.tip": "Menyembunyikan pemberitahuan ini hingga versi yang lebih baru keluar. Anda dapat mematikan pemeriksaan pembaruan di Pengaturan.",
+ "update_check.toast.off": "Anda dapat mematikan pemeriksaan pembaruan di Pengaturan.",
  "update_check.card.nolines": "Buka halaman rilis untuk melihat yang baru.",
  "update_check.card.title": "Versi {v} tersedia"
 }

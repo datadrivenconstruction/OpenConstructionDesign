@@ -74,8 +74,6 @@ pub struct StartUi {
     pub ask: String,
     /// Whether this opening has the new-version card; decided once, so nothing moves later.
     notice: Option<bool>,
-    /// The update question is shown (sticky until answered).
-    ask_update: bool,
 }
 
 /// A recent entry taken off both lists, with the place it had in each.
@@ -467,7 +465,6 @@ impl EditorApp {
         self.chrome.start.rev0 = self.ed.revision;
         self.chrome.start.recent = None;
         self.chrome.start.notice = None;
-        self.chrome.start.ask_update = false;
     }
 
     /// Program start: a file on the command line opens and skips the start screen.
@@ -696,19 +693,12 @@ impl EditorApp {
         act
     }
 
-    /// The question about update checks (once, until answered), or the card of a newer version
-    /// that no popup tells about.
+    /// The card of a newer version that no popup tells about.
     fn start_update_notice(&mut self, ui: &mut egui::Ui) {
         let st = &mut self.chrome.start;
         let show_card = *st.notice.get_or_insert_with(crate::update::card_due);
-        st.ask_update |= self.prefs.onboarded && !self.chrome.onboard.open && crate::update::ask_due();
         let (th, c) = (&self.sh.theme, &self.sh.cat);
-        if st.ask_update && crate::update::ask_due() {
-            if let Some(yes) = crate::update::ask_card(ui, th, c) {
-                crate::update::answer(yes);
-            }
-            ui.add_space(space::XL);
-        } else if show_card && crate::update::card_due() {
+        if show_card && crate::update::card_due() {
             if let Some(a) = crate::update::card(ui, th, c) {
                 crate::update::run_card(self, a);
             }

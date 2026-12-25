@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "A szerkesztő minden indításkor legfeljebb naponta megkérdezi a GitHubtól, van-e újabb kiadás. A kérés nem tartalmaz verzió-, rendszer- vagy projektadatot. Csak akkor küld bármit, ha igent mond. Ezt bármikor módosíthatja a Beállításokban.",
- "update_check.ask.no": "Nem, soha",
- "update_check.ask.no.short": "Nem",
- "update_check.ask.no.tip": "Soha nem csatlakozik. A Keresés most lehetőség a Beállításokban továbbra is elérhető.",
- "update_check.ask.title": "Új verziók keresése?",
- "update_check.ask.yes": "Igen, ellenőrzés minden indításkor",
- "update_check.ask.yes.short": "Igen",
- "update_check.ask.yes.tip": "A szerkesztő indításkor lekérdezi a GitHubon a legutóbbi kiadást (legfeljebb naponta egyszer).",
  "update_check.card.download": "Letöltés",
  "update_check.card.download.name": "A(z) {v} verzió letöltése",
  "update_check.card.download.tip": "A kiadási oldalt megnyitja a böngészőben. Ez a szerkesztő nem tölt le és nem telepít semmit.",
  "update_check.card.hide": "Elrejtés",
  "update_check.card.hide.name": "A(z) {v} verzió értesítésének elrejtése",
  "update_check.card.hide.tip": "Elrejti ezt az értesítést, amíg nem jelenik meg újabb verzió. A frissítés-ellenőrzést a Beállításokban kikapcsolhatja.",
+ "update_check.toast.off": "A frissítés-ellenőrzést a Beállításokban kikapcsolhatja.",
  "update_check.card.nolines": "Nyissa meg a kiadási oldalt, hogy lássa, mi az új.",
  "update_check.card.title": "A(z) {v} verzió elérhető"
 }

@@ -85,6 +85,8 @@ const MAX_STEP: f64 = 0.25;
 /// Rows a toast's message and its details take at most.
 pub const TEXT_ROWS: usize = 4;
 pub const DETAIL_ROWS: usize = 3;
+/// A choice toast also says where its choice is kept.
+const CHOICE_ROWS: usize = 5;
 
 /// Life to take off the toasts for `elapsed` seconds since the last frame, when that frame
 /// asked to be woken after `asked` seconds: a frame later than that (a stall) counts only
@@ -229,8 +231,9 @@ pub fn show_clear(
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
                                     super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), TEXT_ROWS);
+                                    let rows = if t.actions.is_empty() { DETAIL_ROWS } else { CHOICE_ROWS };
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
-                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), DETAIL_ROWS);
+                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), rows);
                                     }
                                 });
                             });

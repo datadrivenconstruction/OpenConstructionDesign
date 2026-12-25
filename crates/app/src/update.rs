@@ -4,7 +4,7 @@
 //! project: no version, system or install kind is sent, the user agent is a bare product name.
 //! It never downloads or installs anything and has no telemetry. Of the answer only the tag, the
 //! release page (on github.com/<repo>/releases/) and the lines under "What is new" are used.
-//! Off until the user says yes; the Help command works whatever the setting is.
+//! On unless the user switched it off; the Help command works whatever the setting is.
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_ui::notify::{Level, Toast, ToastAction, Toasts};
@@ -583,13 +583,14 @@ fn save_memo(m: &Memo) {
     }
 }
 
-/// The user answered the question (any answer, also a choice made in Settings).
+/// The user made a choice, in Settings or in the question older versions asked.
 fn asked_path() -> Option<std::path::PathBuf> {
     crate::gfx::data_dir().map(|d| d.join("update_ask.txt"))
 }
 
 fn load_asked() -> bool {
-    asked_path().is_some_and(|p| p.exists())
+    // a choice that cannot be read or kept is never taken for consent
+    asked_path().is_none_or(|p| p.try_exists().unwrap_or(true))
 }
 
 fn save_asked() {
@@ -771,21 +772,40 @@ pub fn highlight(summary: &str) -> String {
     }
 }
 
+/// Whether a request may go out: only from the program window a person opened, never from a
+/// script, a picture, a test or a build server.
+fn may_send(st: &State) -> bool {
+    let ci = std::env::var("CI").is_ok_and(|v| env_flag_on(&v));
+    st.window && !ci && enabled()
+}
+
+pub fn sends() -> bool {
+    with(|st| may_send(st))
+}
+
+/// The program window opens: the one place that lets update checks out.
+pub fn window_opened() {
+    with(|st| st.window = true);
+}
+
 /// Toast commands; the shell hands any id with this prefix to [`fire`].
 pub const CMD_PREFIX: &str = "update.";
 pub const CMD_NEWS: &str = "update.whats_new";
 pub const CMD_DOWNLOAD: &str = "update.download";
+pub const CMD_SETTINGS: &str = "update.settings";
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum ToastAct {
     News,
     Download,
+    Settings,
 }
 
 pub fn toast_act(cmd: &str) -> Option<ToastAct> {
     match cmd {
         CMD_NEWS => Some(ToastAct::News),
         CMD_DOWNLOAD => Some(ToastAct::Download),
+        CMD_SETTINGS => Some(ToastAct::Settings),
         _ => None,
     }
 }
@@ -795,6 +815,7 @@ pub fn toast_actions(c: &Catalog) -> Vec<ToastAction> {
     vec![
         ToastAction::new(c.t("update_check.toast.news"), CMD_NEWS, true),
         ToastAction::new(c.t("update_check.card.download"), CMD_DOWNLOAD, false),
+        ToastAction::new(c.t("settings.title"), CMD_SETTINGS, false),
     ]
 }
 
@@ -835,18 +856,17 @@ struct State {
     /// The after-update "What's new" dialog of this run.
     news: Option<Release>,
     booted: bool,
+    /// The program window is open (`window_opened`).
+    window: bool,
     memo: Option<Memo>,
-    /// The user answered the question (or chose a frequency) at some time.
+    /// The user chose a frequency at some time.
     asked: Option<bool>,
-    /// A check was asked for now, outside the usual schedule (the user just said yes).
-    want_auto: bool,
     /// A tool is running: the editor mark stays away.
     quiet: bool,
     /// A manual check found a newer version although checking is off.
     fresh: bool,
     /// Screenshot scenes: show the notice whatever the settings say.
     forced: bool,
-    ask_forced: bool,
     /// Screenshot scene of the start card: as after a manual check while checks are off.
     card_forced: bool,
     /// First frame of this run: the automatic check counts its delay from here.
@@ -872,13 +892,12 @@ const FRESH: State = State {
     floor: None,
     news: None,
     booted: false,
+    window: false,
     memo: None,
     asked: None,
-    want_auto: false,
     quiet: false,
     fresh: false,
     forced: false,
-    ask_forced: false,
     card_forced: false,
     first_frame: None,
     popup: None,
@@ -894,7 +913,15 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 }
 
 fn settings(st: &mut State) -> &mut Settings {
-    st.settings.get_or_insert_with(load_settings)
+    if st.settings.is_none() {
+        let mut s = load_settings();
+        // on by default: a stored "never" counts only as the choice of the user
+        if s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
+            s.freq = Freq::Startup;
+        }
+        st.settings = Some(s);
+    }
+    st.settings.get_or_insert_with(Settings::default)
 }
 
 pub fn freq() -> Freq {
@@ -921,29 +948,6 @@ fn mark_asked(st: &mut State) {
 
 fn memo(st: &mut State) -> &mut Memo {
     st.memo.get_or_insert_with(load_memo)
-}
-
-/// The question "Check for new versions?" was answered here or a frequency was chosen.
-fn answered(st: &mut State) -> bool {
-    let asked = *st.asked.get_or_insert_with(load_asked);
-    asked || settings(st).freq != Freq::Never
-}
-
-pub fn is_answered() -> bool {
-    with(answered)
-}
-
-/// Whether the one question is still open: shown on the start screen of a build that can ask.
-pub fn ask_due() -> bool {
-    with(|st| (st.ask_forced || enabled()) && (st.ask_forced || !answered(st)))
-}
-
-/// Yes: check at every start (at most once a day); No: never. Nothing goes out before a yes.
-pub fn answer(yes: bool) {
-    set_freq(if yes { Freq::Startup } else { Freq::Never });
-    if yes {
-        with(|st| st.want_auto = true);
-    }
 }
 
 /// The Help command: works on every frequency, including "never".
@@ -1041,6 +1045,7 @@ pub fn fire(app: &mut EditorApp, cmd: &str) -> bool {
     match a {
         ToastAct::News => with(open_release),
         ToastAct::Download => run_card(app, CardAct::Download),
+        ToastAct::Settings => app.open_settings(crate::shell::settings_win::PAGE_ABOUT),
     }
     app.sh.toasts.dismiss_command(cmd);
     true
@@ -1132,7 +1137,7 @@ fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
         command: None,
         count: 1,
         left: f64::INFINITY,
-        details: Some(highlight(&r.summary)).filter(|d| !d.is_empty()),
+        details: Some(format!("{}\n{}", highlight(&r.summary), c.t("update_check.toast.off")).trim_start().to_string()),
         entry: None,
         step: false,
         actions: toast_actions(c),
@@ -1375,36 +1380,6 @@ pub fn run_card(app: &mut EditorApp, a: CardAct) {
     }
 }
 
-/// The one question, as a calm card in the start window: Yes checks at every start (at most
-/// once a day), No never. Some(answer) when a button was pressed.
-pub fn ask_card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> Option<bool> {
-    let mut ans = None;
-    let align = ddc_ui::i18n::text_align();
-    card_frame(ui, th).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.with_layout(row_layout(), |ui| {
-            card_icon(ui, th);
-            ui.with_layout(egui::Layout::top_down(align), |ui| {
-                ui.set_width(ui.available_width());
-                card_text(ui, th, Role::BodyStrong, "text.primary", &cat.t("update_check.ask.title"));
-                card_text(ui, th, Role::Body, "text.secondary", &cat.t("update_check.ask.body"));
-                ui.add_space(space::SM);
-                crate::ai::ui::kit::row_wrapped(ui, |ui| {
-                    let yes = Button::primary(&cat.t("update_check.ask.yes")).show(ui, th);
-                    if yes.on_hover_text(cat.t("update_check.ask.yes.tip")).clicked() {
-                        ans = Some(true);
-                    }
-                    let no = Button::secondary(&cat.t("update_check.ask.no")).show(ui, th);
-                    if no.on_hover_text(cat.t("update_check.ask.no.tip")).clicked() {
-                        ans = Some(false);
-                    }
-                });
-            });
-        });
-    });
-    ans
-}
-
 fn start(st: &mut State, ctx: &egui::Context, manual: bool) {
     if st.job.is_some() {
         st.dialog |= manual;
@@ -1414,7 +1389,7 @@ fn start(st: &mut State, ctx: &egui::Context, manual: bool) {
         st.dialog = true;
         st.result = None;
     }
-    if !enabled() {
+    if !may_send(st) {
         // switched off for this build: nothing goes out, the dialog says why
         if manual {
             st.result = Some(unknown("update checks are switched off for this installation"));
@@ -1625,17 +1600,15 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         };
         let up = st.first_frame.get_or_insert_with(web_time::Instant::now).elapsed().as_secs();
         let (auto, manual) = decide_at(freq, last, now, st.started, st.want_manual, up);
-        let asked_now = st.want_auto && freq != Freq::Never;
         if up >= AUTO_DELAY_SECS {
             st.started = true;
-        } else if !st.started && freq != Freq::Never && enabled() {
+        } else if !st.started && freq != Freq::Never && may_send(st) {
             // an idle window draws no frames: wake once the delay is over
             ctx.request_repaint_after(Duration::from_secs(AUTO_DELAY_SECS - up));
         }
         st.want_manual = false;
-        st.want_auto = false;
         // an automatic check also waits for its day (or its back-off after a failure)
-        let go = (auto || asked_now) && enabled() && memo(st).due(now);
+        let go = auto && may_send(st) && memo(st).due(now);
         if go || manual {
             start(st, ctx, manual);
         }
@@ -1884,29 +1857,28 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
 }
 
 /// Screenshot scene of a newer release: `toast`, `start` (the popup on the start screen), `dialog`, `news`, `card` (start card and
-/// `mark` (the editor corner), `ask` (the question card) or `hidden` (after Hide); ui-shot
-/// `update-demo`; start, card, ask and hidden open the start window.
+/// `mark` (the editor corner) or `hidden` (after Hide); ui-shot `update-demo`; start, card
+/// and hidden open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "start", "dialog", "news", "card", "mark", "ask", "hidden"].contains(&scene) {
-        return Err("update-demo toast|start|dialog|news|card|mark|ask|hidden".into());
+    if !["toast", "start", "dialog", "news", "card", "mark", "hidden"].contains(&scene) {
+        return Err("update-demo toast|start|dialog|news|card|mark|hidden".into());
     }
     let rel = demo_release();
     with(|st| {
         st.started = true;
         st.booted = true;
-        st.forced = scene != "ask";
-        st.ask_forced = scene == "ask";
+        st.forced = true;
         st.card_forced = scene == "card";
         let skip = if scene == "hidden" { "9.0.0" } else { "" };
         st.settings = Some(Settings { seen: "9.0.0".into(), skip: skip.into(), ..Settings::default() });
-        st.release = (scene != "ask").then(|| rel.clone());
+        st.release = Some(rel.clone());
         st.dialog = scene == "dialog";
         st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
         st.news = (scene == "news").then(|| rel.clone());
         (st.popup, st.popup_hidden) = (None, None);
     });
-    // start, card, ask and hidden are the start window; mark is the editor corner
-    if ["start", "card", "ask", "hidden"].contains(&scene) {
+    // start, card and hidden are the start window; mark is the editor corner
+    if ["start", "card", "hidden"].contains(&scene) {
         app.prefs.onboarded = true;
         app.open_start();
     }
@@ -1917,7 +1889,7 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
 pub fn demo_reset() {
     with(|st| {
         (st.dialog, st.result, st.news, st.release) = (false, None, None, None);
-        (st.forced, st.ask_forced, st.card_forced) = (false, false, false);
+        (st.forced, st.card_forced) = (false, false);
         (st.popup, st.popup_hidden, st.popup_told) = (None, None, None);
     });
 }
@@ -2212,7 +2184,7 @@ mod tests {
             assert_eq!(a.iter().filter(|a| a.primary).count(), 1);
             assert!(a[0].primary, "What's new leads");
             let acts: Vec<_> = a.iter().map(|a| toast_act(&a.command)).collect();
-            assert_eq!(acts, [Some(ToastAct::News), Some(ToastAct::Download)]);
+            assert_eq!(acts, [Some(ToastAct::News), Some(ToastAct::Download), Some(ToastAct::Settings)]);
             for x in &a {
                 assert!(x.command.starts_with(CMD_PREFIX));
                 assert!(!x.label.is_empty() && !x.label.starts_with("update_check"), "{}", x.label);
@@ -2335,7 +2307,7 @@ mod tests {
         for (lang, code) in [(Lang::En, "en"), (Lang::De, "de"), (Lang::Es, "es"), (Lang::Ar, "ar")] {
             for theme in ["light", "dark"] {
                 for w in [320u32, 480, 768, 1280, 1920] {
-                    for scene in ["card", "ask", "mark", "hidden"] {
+                    for scene in ["card", "mark", "hidden"] {
                         let ed = crate::editor::Editor::new_in_memory().unwrap();
                         let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
                         app.prefs.theme = theme.into();

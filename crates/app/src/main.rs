@@ -531,6 +531,7 @@ fn main() -> Result<(), String> {
         ));
         let ed = Editor::start_project().map_err(|e| e.to_string())?;
         let d2 = desc.clone();
+        ddc_app::update::window_opened();
         let r = eframe::run_native(
             ddc_app::brand::PRODUCT,
             native_options(pick),

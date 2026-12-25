@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "每次启动时，编辑器会每天至多一次向 GitHub 询问是否有更新的发布版本。请求不包含版本、系统或项目数据。除非您同意，否则不会发送任何内容。您可随时在设置中更改。",
- "update_check.ask.no": "否，永不检查",
- "update_check.ask.no.short": "否",
- "update_check.ask.no.tip": "从不联网。仍可在设置中手动立即检查。",
- "update_check.ask.title": "检查新版本？",
- "update_check.ask.yes": "是，每次启动时检查",
- "update_check.ask.yes.short": "是",
- "update_check.ask.yes.tip": "编辑器启动时向 GitHub 查询最新发布版本（每天至多一次）。",
  "update_check.card.download": "下载",
  "update_check.card.download.name": "下载版本 {v}",
  "update_check.card.download.tip": "在浏览器中打开发布页面。本编辑器不下载也不安装任何内容。",
  "update_check.card.hide": "隐藏",
  "update_check.card.hide.name": "隐藏版本 {v} 的通知",
  "update_check.card.hide.tip": "在出现更新版本之前隐藏此通知。可在设置中关闭更新检查。",
+ "update_check.toast.off": "可在设置中关闭更新检查。",
  "update_check.card.nolines": "打开发布页面查看更新内容。",
  "update_check.card.title": "版本 {v} 可用"
 }

@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "Vid varje start frågar editorn GitHub, högst en gång per dag, om en nyare utgåva finns. Förfrågan innehåller ingen version-, system- eller projektdata. Inget skickas om du inte säger ja. Du kan ändra detta i Inställningar när som helst.",
- "update_check.ask.no": "Nej, aldrig",
- "update_check.ask.no.short": "Nej",
- "update_check.ask.no.tip": "Ansluter aldrig. Kontrollera nu finns kvar i Inställningar.",
- "update_check.ask.title": "Leta efter nya versioner?",
- "update_check.ask.yes": "Ja, kontrollera vid varje start",
- "update_check.ask.yes.short": "Ja",
- "update_check.ask.yes.tip": "Frågar GitHub efter senaste utgåvan när editorn startar (högst en gång per dag).",
  "update_check.card.download": "Ladda ner",
  "update_check.card.download.name": "Ladda ner version {v}",
  "update_check.card.download.tip": "Öppnar utgivningssidan i webbläsaren. Editorn laddar ner och installerar ingenting.",
  "update_check.card.hide": "Dölj",
  "update_check.card.hide.name": "Dölj meddelandet för version {v}",
  "update_check.card.hide.tip": "Döljer meddelandet tills en nyare version kommer. Du kan stänga av versionskontrollen i Inställningar.",
+ "update_check.toast.off": "Du kan stänga av versionskontrollen i Inställningar.",
  "update_check.card.nolines": "Öppna utgivningssidan för att se vad som är nytt.",
  "update_check.card.title": "Version {v} finns"
 }

@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "ایڈیٹر ہر شروع ہونے پر، زیادہ سے زیادہ روزانہ ایک بار، GitHub سے پوچھتا ہے کہ کوئی نئی ریلیز ہے یا نہیں۔ درخواست میں کوئی ورژن، سسٹم یا پروجیکٹ کا ڈیٹا نہیں ہوتا۔ آپ کی ہاں کے بغیر کچھ نہیں بھیجا جاتا۔ یہ ترتیبات میں کبھی بھی بدلا جا سکتا ہے۔",
- "update_check.ask.no": "نہیں، کبھی نہیں",
- "update_check.ask.no.short": "نہیں",
- "update_check.ask.no.tip": "کبھی رابطہ نہیں کرتا۔ ترتیبات میں ابھی جانچیں دستیاب رہتا ہے۔",
- "update_check.ask.title": "نئے ورژنز کی جانچ کریں؟",
- "update_check.ask.yes": "ہاں، ہر شروع پر جانچیں",
- "update_check.ask.yes.short": "ہاں",
- "update_check.ask.yes.tip": "ایڈیٹر شروع ہونے پر تازہ ترین ریلیز پوچھتا ہے (زیادہ سے زیادہ روزانہ ایک بار)۔",
  "update_check.card.download": "ڈاؤن لوڈ",
  "update_check.card.download.name": "ورژن {v} ڈاؤن لوڈ کریں",
  "update_check.card.download.tip": "ریلیز صفحہ آپ کے براؤزر میں کھولتا ہے۔ یہ ایڈیٹر کچھ ڈاؤن لوڈ یا انسٹال نہیں کرتا۔",
  "update_check.card.hide": "چھپائیں",
  "update_check.card.hide.name": "ورژن {v} کی اطلاع چھپائیں",
  "update_check.card.hide.tip": "یہ اطلاع نئے ورژن تک چھپی رہتی ہے۔ ترتیبات میں اپ ڈیٹ کی جانچ بند کی جا سکتی ہے۔",
+ "update_check.toast.off": "ترتیبات میں اپ ڈیٹ کی جانچ بند کی جا سکتی ہے۔",
  "update_check.card.nolines": "نیا کیا ہے یہ دیکھنے کے لیے ریلیز صفحہ کھولیں۔",
  "update_check.card.title": "ورژن {v} دستیاب ہے"
 }

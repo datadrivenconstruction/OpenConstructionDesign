@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "בכל הפעלה העורך שואל את GitHub, לכל היותר פעם ביום, אם קיימת מהדורה חדשה. הבקשה אינה כוללת גרסה, פרטי מערכת או נתוני פרויקט. לא נשלח דבר אלא אם תאשר. ניתן לשנות זאת בהגדרות בכל עת.",
- "update_check.ask.no": "לא, אף פעם",
- "update_check.ask.no.short": "לא",
- "update_check.ask.no.tip": "לא מתחבר לעולם. בדוק עכשיו נשאר זמין בהגדרות.",
- "update_check.ask.title": "לבדוק אם יש גרסאות חדשות?",
- "update_check.ask.yes": "כן, בדוק בכל הפעלה",
- "update_check.ask.yes.short": "כן",
- "update_check.ask.yes.tip": "שואל את GitHub על המהדורה האחרונה כשהעורך נפתח (לכל היותר פעם ביום).",
  "update_check.card.download": "הורד",
  "update_check.card.download.name": "הורד גרסה {v}",
  "update_check.card.download.tip": "פותח את עמוד המהדורה בדפדפן. עורך זה אינו מוריד ואינו מתקין דבר.",
  "update_check.card.hide": "הסתר",
  "update_check.card.hide.name": "הסתר את ההודעה על גרסה {v}",
  "update_check.card.hide.tip": "מסתיר הודעה זו עד שתצא גרסה חדשה יותר. ניתן לכבות את בדיקות העדכון בהגדרות.",
+ "update_check.toast.off": "ניתן לכבות את בדיקות העדכון בהגדרות.",
  "update_check.card.nolines": "פתח את עמוד המהדורה כדי לראות מה חדש.",
  "update_check.card.title": "גרסה {v} זמינה"
 }

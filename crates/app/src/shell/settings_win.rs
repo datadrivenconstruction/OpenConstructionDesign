@@ -55,9 +55,10 @@ pub struct SettingsUi {
     pub(crate) logo: branding::LogoState,
 }
 
-/// Index of the appearance and interface pages in `PAGES`.
+/// Index of the appearance, interface and about pages in `PAGES`.
 pub(crate) const PAGE_APPEARANCE: u8 = 0;
 pub(crate) const PAGE_INTERFACE: u8 = 1;
+pub const PAGE_ABOUT: u8 = PAGES.len() as u8 - 1;
 
 /// What a page asks for after the modal is drawn.
 enum Out {

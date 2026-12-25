@@ -139,10 +139,6 @@ pub struct Wizard {
     /// The first start asks for the way of working (`work_style`) instead of the five steps.
     pub style_first: bool,
     pub pick: super::work_style::Pick,
-    /// The answer to "Check for new versions?" given here; applied only when the wizard is
-    /// finished, so nothing is sent before. None: not answered (the setting stays as it is and
-    /// the start screen asks later).
-    pub updates: Option<bool>,
 }
 
 impl EditorApp {
@@ -151,8 +147,6 @@ impl EditorApp {
         self.chrome.onboard.style_first = false;
         self.chrome.onboard.step = step.min(STEPS - 1);
         self.chrome.onboard.shown = None;
-        // the question starts unanswered: no consent is implied
-        self.chrome.onboard.updates = None;
         self.settings_open = false;
     }
 
@@ -248,9 +242,6 @@ impl EditorApp {
         self.chrome.onboard.open = false;
         self.prefs.onboarded = true;
         if finished {
-            if let Some(on) = self.chrome.onboard.updates.take() {
-                crate::update::answer(on);
-            }
             let f = self.focus();
             if !f.is_empty() {
                 self.set_focus(ctx, &f);
@@ -316,7 +307,6 @@ impl EditorApp {
             }
             Some(Act::Density(d)) => self.ob_set(|p| p.density = d.into()),
             Some(Act::Mode(m)) => self.set_ui_mode(m),
-            Some(Act::Updates(on)) => self.chrome.onboard.updates = Some(on),
             Some(Act::Font(f)) => self.ob_set(|p| p.font = f.key().into()),
             Some(Act::Scale(s)) => self.ob_set(|p| p.ui_scale = s),
             Some(Act::Lang(l)) => {
@@ -663,31 +653,6 @@ impl EditorApp {
         ui.add_space(space::LG);
     }
 
-    /// The update question: in the column beside the menu rows, so the step fits a low window.
-    fn ob_updates(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>) {
-        let th = &self.sh.theme;
-        let c = &self.sh.cat;
-        ui.label(th.rich(Role::BodyStrong, &c.t("onb.updates")).color(th.c("text.primary")));
-        ui.add_space(space::XS);
-        let (yes, no) = (c.t("update_check.ask.yes.short"), c.t("update_check.ask.no.short"));
-        // nothing is lit until the question is answered, here or earlier
-        let sel = self
-            .chrome
-            .onboard
-            .updates
-            .map(|y| if y { 0 } else { 1 })
-            .or_else(|| {
-                crate::update::is_answered().then(|| if crate::update::freq() != crate::update::Freq::Never { 0 } else { 1 })
-            })
-            .unwrap_or(usize::MAX);
-        if let Some(i) = widgets::segmented(ui, th, &[yes.as_str(), no.as_str()], sel) {
-            *act = Some(Act::Updates(i == 0));
-        }
-        ui.add_space(space::XS);
-        ui.add(egui::Label::new(th.rich(Role::Caption, &c.t("update_check.ask.body")).color(th.c("text.secondary"))).wrap());
-        ui.add_space(space::LG);
-    }
-
     fn ob_menu(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>) {
         self.ob_mode(ui, act);
         let w = ui.available_width();
@@ -735,10 +700,8 @@ impl EditorApp {
             let pw = ui.available_width();
             ui.vertical(|ui| {
                 ui.set_width(pw);
-                let top = ui.cursor().min.y;
-                self.ob_updates(ui, act);
                 // the preview ends with the rows beside it, never lower than they reach
-                let room = rows.response.rect.height() - (ui.cursor().min.y - top);
+                let room = rows.response.rect.height();
                 let ph = (pw * 0.62).min(room.max(160.0));
                 let (r, _) = ui.allocate_exact_size(Vec2::new(pw, ph), Sense::hover());
                 self.menu_preview(ui, r);
@@ -904,7 +867,6 @@ enum Act {
     Ribbon(RibbonLook),
     Density(&'static str),
     Mode(super::ui_mode::UiMode),
-    Updates(bool),
     Font(UiFont),
     Scale(f32),
     Lang(String),

@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "Jokaisen käynnistyksen yhteydessä muokkain kysyy GitHubilta, onko uudempi julkaisu olemassa, enintään kerran päivässä. Pyyntö ei sisällä versio-, järjestelmä- eikä projektitietoja. Mitään ei lähetetä, ellet vastaa kyllä. Voit muuttaa tätä milloin tahansa asetuksissa.",
- "update_check.ask.no": "Ei, ei koskaan",
- "update_check.ask.no.short": "Ei",
- "update_check.ask.no.tip": "Ei muodosta yhteyttä koskaan. Tarkista nyt pysyy saatavilla asetuksissa.",
- "update_check.ask.title": "Tarkistetaanko uudet versiot?",
- "update_check.ask.yes": "Kyllä, tarkista joka käynnistyksessä",
- "update_check.ask.yes.short": "Kyllä",
- "update_check.ask.yes.tip": "Kysyy GitHubilta uusimman julkaisun muokkaimen käynnistyessä (enintään kerran päivässä).",
  "update_check.card.download": "Lataa",
  "update_check.card.download.name": "Lataa versio {v}",
  "update_check.card.download.tip": "Avaa julkaisusivu selaimessasi. Tämä muokkain ei lataa eikä asenna mitään.",
  "update_check.card.hide": "Piilota",
  "update_check.card.hide.name": "Piilota ilmoitus versiosta {v}",
  "update_check.card.hide.tip": "Piilottaa tämän ilmoituksen, kunnes uudempi versio julkaistaan. Voit kytkeä versiotarkistukset pois asetuksista.",
+ "update_check.toast.off": "Voit kytkeä versiotarkistukset pois asetuksista.",
  "update_check.card.nolines": "Avaa julkaisusivu nähdäksesi, mitä on uutta.",
  "update_check.card.title": "Versio {v} on saatavilla"
 }

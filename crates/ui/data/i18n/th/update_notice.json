@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "ทุกครั้งที่เริ่มต้น ตัวแก้ไขจะถาม GitHub ไม่เกินวันละครั้งว่ามีรุ่นใหม่กว่าหรือไม่ คำขอไม่มีข้อมูลเวอร์ชัน ระบบ หรือโปรเจกต์ จะไม่ส่งอะไรจนกว่าคุณจะตอบว่าใช่ คุณเปลี่ยนได้ทุกเมื่อในการตั้งค่า",
- "update_check.ask.no": "ไม่ ไม่ต้องเลย",
- "update_check.ask.no.short": "ไม่",
- "update_check.ask.no.tip": "ไม่เชื่อมต่อเลย ตรวจตอนนี้ยังใช้ได้ในการตั้งค่า",
- "update_check.ask.title": "ตรวจหาเวอร์ชันใหม่ไหม?",
- "update_check.ask.yes": "ใช่ ตรวจทุกครั้งที่เริ่มต้น",
- "update_check.ask.yes.short": "ใช่",
- "update_check.ask.yes.tip": "ขอรุ่นล่าสุดจาก GitHub ตอนที่ตัวแก้ไขเริ่มทำงาน (ไม่เกินวันละครั้ง)",
  "update_check.card.download": "ดาวน์โหลด",
  "update_check.card.download.name": "ดาวน์โหลดเวอร์ชัน {v}",
  "update_check.card.download.tip": "เปิดหน้าปล่อยรุ่นในเบราว์เซอร์ ตัวแก้ไขนี้ไม่ดาวน์โหลดหรือติดตั้งอะไร",
  "update_check.card.hide": "ซ่อน",
  "update_check.card.hide.name": "ซ่อนการแจ้งเตือนของเวอร์ชัน {v}",
  "update_check.card.hide.tip": "ซ่อนการแจ้งเตือนนี้จนกว่าจะมีเวอร์ชันใหม่กว่า คุณปิดการตรวจอัปเดตได้ในการตั้งค่า",
+ "update_check.toast.off": "คุณปิดการตรวจอัปเดตได้ในการตั้งค่า",
  "update_check.card.nolines": "เปิดหน้าปล่อยรุ่นเพื่อดูสิ่งใหม่",
  "update_check.card.title": "มีเวอร์ชัน {v}"
 }

@@ -54,18 +54,14 @@ fn texts(shapes: &[Shape]) -> Vec<Rect> {
     shapes.iter().filter(|s| text(s)).map(Shape::visual_bounding_rect).collect()
 }
 
-/// The start-window card `ask` or `card`: its rect and the texts in it.
-fn card(ask: bool, lang: Lang, px: (f32, f32), scale: f32) -> (Rect, Vec<Rect>) {
+/// The start-window card: its rect and the texts in it.
+fn card(lang: Lang, px: (f32, f32), scale: f32) -> (Rect, Vec<Rect>) {
     let cat = Catalog::new(lang);
     let mut rect = Rect::NOTHING;
     let shapes = draw(px, scale, |c, th| {
         egui::CentralPanel::default().show(c, |ui| {
             let card = ui.scope(|ui| {
-                if ask {
-                    update::ask_card(ui, th, &cat);
-                } else {
-                    update::card(ui, th, &cat);
-                }
+                update::card(ui, th, &cat);
             });
             rect = card.response.rect;
         });
@@ -74,19 +70,17 @@ fn card(ask: bool, lang: Lang, px: (f32, f32), scale: f32) -> (Rect, Vec<Rect>) 
 }
 
 fn cards_are_as_tall_as_their_content(lang: Lang) {
-    for ask in [true, false] {
-        for w in WIDTHS {
-            for scale in SCALES {
-                let at = format!("ask {ask}, {lang:?}, {w} px, scale {scale}");
-                let (low, t) = card(ask, lang, (w, 1000.0), scale);
-                let (high, _) = card(ask, lang, (w, 2000.0), scale);
-                assert!(t.len() >= 4, "{at}: the title, a text and two buttons: {t:?}");
-                assert!((low.height() - high.height()).abs() < 1.0, "{at}: {low:?} in a low window, {high:?} in a high one");
-                // under the last text: the padding of its button and the margin of the card
-                let last = t.iter().fold(f32::MIN, |y, r| y.max(r.bottom()));
-                let under = low.bottom() - last;
-                assert!((0.0..=space::MD + space::LG).contains(&under), "{at}: {under} under the buttons, {low:?}");
-            }
+    for w in WIDTHS {
+        for scale in SCALES {
+            let at = format!("{lang:?}, {w} px, scale {scale}");
+            let (low, t) = card(lang, (w, 1000.0), scale);
+            let (high, _) = card(lang, (w, 2000.0), scale);
+            assert!(t.len() >= 4, "{at}: the title, a text and two buttons: {t:?}");
+            assert!((low.height() - high.height()).abs() < 1.0, "{at}: {low:?} in a low window, {high:?} in a high one");
+            // under the last text: the padding of its button and the margin of the card
+            let last = t.iter().fold(f32::MIN, |y, r| y.max(r.bottom()));
+            let under = low.bottom() - last;
+            assert!((0.0..=space::MD + space::LG).contains(&under), "{at}: {under} under the buttons, {low:?}");
         }
     }
 }
@@ -127,7 +121,6 @@ fn update_notices_take_the_room_of_their_content() {
         app.set_lang(lang);
         ddc_ui::i18n::set_current(lang);
         assert_eq!(ddc_ui::i18n::rtl(), lang == Lang::Ar);
-        // the notice needs the scene; the question draws the same in any
         update::demo(&mut app, "card").unwrap();
         faults.push(std::panic::catch_unwind(|| cards_are_as_tall_as_their_content(lang)).is_err());
         update::demo(&mut app, "dialog").unwrap();

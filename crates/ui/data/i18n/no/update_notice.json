@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "Ved hver oppstart spør editoren GitHub, høyst én gang per dag, om en nyere utgivelse finnes. Forespørselen inneholder ingen versjons-, system- eller prosjektdata. Ingenting sendes med mindre du sier ja. Du kan endre dette i innstillingene når som helst.",
- "update_check.ask.no": "Nei, aldri",
- "update_check.ask.no.short": "Nei",
- "update_check.ask.no.tip": "Kobler aldri til. Sjekk nå er fortsatt tilgjengelig i innstillingene.",
- "update_check.ask.title": "Se etter nye versjoner?",
- "update_check.ask.yes": "Ja, sjekk ved hver oppstart",
- "update_check.ask.yes.short": "Ja",
- "update_check.ask.yes.tip": "Spør GitHub etter siste utgivelse når editoren starter (høyst én gang per dag).",
  "update_check.card.download": "Last ned",
  "update_check.card.download.name": "Last ned versjon {v}",
  "update_check.card.download.tip": "Åpner utgivelsessiden i nettleseren. Denne editoren laster ned og installerer ingenting.",
  "update_check.card.hide": "Skjul",
  "update_check.card.hide.name": "Skjul varselet for versjon {v}",
  "update_check.card.hide.tip": "Skjuler dette varselet til en nyere versjon kommer. Du kan slå av oppdateringssjekk i innstillingene.",
+ "update_check.toast.off": "Du kan slå av oppdateringssjekk i innstillingene.",
  "update_check.card.nolines": "Åpne utgivelsessiden for å se hva som er nytt.",
  "update_check.card.title": "Versjon {v} er tilgjengelig"
 }

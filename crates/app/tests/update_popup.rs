@@ -5,6 +5,7 @@
 //! that expects no popup first sees it with the same data but for the one difference.
 
 use ddc_app::editor::Editor;
+use ddc_app::shell::settings_win::PAGE_ABOUT;
 use ddc_app::shell::EditorApp;
 use ddc_app::update::{self, Freq, Outcome, Release, Settings, Status};
 use ddc_ui::Lang;
@@ -53,6 +54,7 @@ fn stored(version: &str, freq: Freq, skip: &str) {
 fn texts(s: &Shape, out: &mut Vec<String>) {
     match s {
         Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+        Shape::Text(t) if t.galley.elided => out.push(format!("{}…", t.galley.rows.iter().map(|r| r.text()).collect::<String>())),
         Shape::Text(t) => out.push(t.galley.text().to_owned()),
         _ => {}
     }
@@ -63,7 +65,7 @@ struct Win {
     ctx: egui::Context,
     t: f64,
     size: egui::Vec2,
-    /// Texts drawn in the last frame.
+    /// Texts drawn in the last frame; one that was cut ends with "…".
     texts: Vec<String>,
 }
 
@@ -158,7 +160,11 @@ impl Win {
     }
 
     fn click_whats_new(&mut self) {
-        let id = Id::new(("ddc.toast.button", 0usize, update::CMD_NEWS));
+        self.click_choice(update::CMD_NEWS);
+    }
+
+    fn click_choice(&mut self, cmd: &str) {
+        let id = Id::new(("ddc.toast.button", 0usize, cmd));
         let r = self.ctx.data(|d| d.get_temp::<Rect>(id)).expect("a button");
         self.click(r);
     }
@@ -359,4 +365,106 @@ fn update_found_in_the_session_is_told_once() {
     let mut w = Win::start(true);
     w.frames(5);
     assert!(!w.card() && !w.shown());
+}
+
+/// `update.txt` and the mark of a choice as an earlier version left them.
+fn left(freq: Option<Freq>, chosen: bool) {
+    stored(NEWER, freq.unwrap_or(Freq::Never), "");
+    if freq.is_none() {
+        std::fs::remove_file(folder().join("update.txt")).unwrap();
+    }
+    if !chosen {
+        std::fs::remove_file(folder().join("update_ask.txt")).unwrap();
+    }
+}
+
+#[test]
+fn update_check_is_on_until_switched_off() {
+    let _g = alone();
+    // never asked: a new user, and one whose "never" is only the default of an older version
+    for freq in [None, Some(Freq::Never)] {
+        left(freq, false);
+        for _ in 0..2 {
+            let w = Win::start(true);
+            assert_eq!(update::freq(), Freq::Startup, "stored {freq:?}, no choice");
+            assert!(w.shown(), "stored {freq:?}, no choice");
+            assert!(!folder().join("update_ask.txt").exists(), "the default is not a choice");
+        }
+    }
+    // a recorded "No" stays, also after the start has written the file
+    left(Some(Freq::Never), true);
+    for _ in 0..2 {
+        let mut w = Win::start(true);
+        w.frames(5);
+        assert_eq!(update::freq(), Freq::Never, "a recorded No");
+        assert!(!w.shown() && !w.card(), "a recorded No");
+    }
+    // switched off now: off from the next start on
+    left(None, false);
+    drop(Win::start(false));
+    update::set_freq(Freq::Never);
+    drop(Win::start(false));
+    assert_eq!(update::freq(), Freq::Never, "switched off in the settings");
+    // a chosen interval is what it was, with the mark or (older versions) without
+    for freq in [Freq::Startup, Freq::Daily, Freq::Weekly] {
+        for chosen in [true, false] {
+            left(Some(freq), chosen);
+            drop(Win::start(true));
+            assert_eq!(update::freq(), freq, "chosen {chosen}");
+        }
+    }
+}
+
+#[test]
+fn update_check_never_leaves_an_automated_run() {
+    let _g = alone();
+    update::restart();
+    let ci = std::env::var("CI").ok();
+    std::env::remove_var("CI");
+    assert!(!update::sends(), "no program window was opened");
+    update::window_opened();
+    assert!(update::sends(), "the counterpart: a person's window");
+    std::env::set_var("CI", "true");
+    assert!(!update::sends(), "a window on a build server");
+    match ci {
+        Some(v) => std::env::set_var("CI", v),
+        None => std::env::remove_var("CI"),
+    }
+    update::restart();
+    // only the program's own window opens the way, past every scripted path
+    let main = include_str!("../src/main.rs");
+    let at = |s: &str| main.find(s).unwrap_or_else(|| panic!("{s}"));
+    let open = at("update::window_opened()");
+    assert_eq!(main.matches("window_opened").count(), 1);
+    for path in ["headless_file::run(", "gfx_bench::run(", "ui_shot::run(", "return screenshot(&a"] {
+        assert!(at(path) < open, "{path}");
+    }
+}
+
+#[test]
+fn update_popup_says_how_to_switch_the_check_off() {
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    // two full lines of news leave the least room
+    let mut long = release(NEWER);
+    long.summary = format!("- {}", "Wide sections of large models ".repeat(4));
+    std::fs::write(folder().join("update_notes.json"), update::release_text(&long)).unwrap();
+    for lang in [Lang::En, Lang::De, Lang::Es] {
+        let mut w = Win::start_as(false, lang, 1.0);
+        w.frames(5);
+        assert!(w.shown());
+        let how = w.a.sh.cat.t("update_check.toast.off");
+        assert!(how != "update_check.toast.off");
+        assert!(w.texts.iter().any(|t| t.replace('\n', " ").contains(&how)), "{lang:?}: {how:?} in {:?}", w.texts);
+    }
+    for start_screen in [false, true] {
+        let mut w = Win::start(start_screen);
+        w.frames(5);
+        assert_ne!(w.a.settings_page, PAGE_ABOUT);
+        w.click_choice(update::CMD_SETTINGS);
+        assert_eq!(w.a.settings_page, PAGE_ABOUT, "start screen {start_screen}");
+        let title = w.a.sh.cat.t("settings.title");
+        assert!(w.texts.contains(&title), "start screen {start_screen}: no settings in {:?}", w.texts);
+        assert!(!w.shown(), "start screen {start_screen}: popup over the settings");
+    }
 }

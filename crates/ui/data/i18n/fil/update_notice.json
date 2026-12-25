@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "Sa bawat pagsisimula, tinatanong ng editor ang GitHub, pinakamadalas minsan sa isang araw, kung may mas bagong release. Walang bersyon, impormasyon ng system o proyekto sa kahilingan. Walang ipinapadala maliban kung pumayag ka. Maaari mong baguhin ito sa Settings anumang oras.",
- "update_check.ask.no": "Hindi, huwag kailanman",
- "update_check.ask.no.short": "Hindi",
- "update_check.ask.no.tip": "Hindi kailanman kumokonekta. Nananatiling available ang Check now sa Settings.",
- "update_check.ask.title": "Tingnan kung may bagong bersyon?",
- "update_check.ask.yes": "Oo, suriin sa bawat pagsisimula",
- "update_check.ask.yes.short": "Oo",
- "update_check.ask.yes.tip": "Tinatanong ang GitHub para sa pinakabagong release kapag nagsimula ang editor (pinakamadalas minsan sa isang araw).",
  "update_check.card.download": "I-download",
  "update_check.card.download.name": "I-download ang bersyon {v}",
  "update_check.card.download.tip": "Binubuksan ang release page sa browser mo. Walang dina-download o ini-install ang editor na ito.",
  "update_check.card.hide": "Itago",
  "update_check.card.hide.name": "Itago ang abiso para sa bersyon {v}",
  "update_check.card.hide.tip": "Itinatago ang abisong ito hanggang lumabas ang mas bagong bersyon. Maaari mong i-off ang pagsuri ng update sa Settings.",
+ "update_check.toast.off": "Maaari mong i-off ang pagsuri ng update sa Settings.",
  "update_check.card.nolines": "Buksan ang release page para makita ang mga bago.",
  "update_check.card.title": "May bersyon {v} na"
 }

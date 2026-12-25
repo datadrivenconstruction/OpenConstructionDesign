@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "ویرایشگر هر بار که شروع می‌شود، حداکثر یک بار در روز از GitHub می‌پرسد که آیا انتشار جدیدتری هست. این درخواست هیچ داده‌ی نسخه، سیستم یا پروژه‌ای ندارد. تا وقتی بله نگویید چیزی ارسال نمی‌شود. هر زمان می‌توانید این را در تنظیمات تغییر دهید.",
- "update_check.ask.no": "نه، هرگز",
- "update_check.ask.no.short": "خیر",
- "update_check.ask.no.tip": "هرگز متصل نمی‌شود. «بررسی الان» در تنظیمات همچنان در دسترس است.",
- "update_check.ask.title": "نسخه‌های جدید را بررسی کنم؟",
- "update_check.ask.yes": "بله، هر بار شروع بررسی شود",
- "update_check.ask.yes.short": "بله",
- "update_check.ask.yes.tip": "هنگام شروع ویرایشگر از GitHub آخرین انتشار را می‌پرسد (حداکثر یک بار در روز).",
  "update_check.card.download": "دانلود",
  "update_check.card.download.name": "دانلود نسخه‌ی {v}",
  "update_check.card.download.tip": "صفحه‌ی انتشار را در مرورگرتان باز می‌کند. این ویرایشگر چیزی دانلود یا نصب نمی‌کند.",
  "update_check.card.hide": "پنهان کردن",
  "update_check.card.hide.name": "پنهان کردن اعلان نسخه‌ی {v}",
  "update_check.card.hide.tip": "این اعلان را تا انتشار نسخه‌ی جدیدتر پنهان می‌کند. بررسی نسخه‌ها را می‌توانید در تنظیمات خاموش کنید.",
+ "update_check.toast.off": "بررسی نسخه‌ها را می‌توانید در تنظیمات خاموش کنید.",
  "update_check.card.nolines": "برای دیدن تغییرات، صفحه‌ی انتشار را باز کنید.",
  "update_check.card.title": "نسخه‌ی {v} موجود است"
 }

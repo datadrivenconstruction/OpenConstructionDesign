@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "Mỗi lần khởi động, trình soạn thảo hỏi GitHub, tối đa mỗi ngày một lần, xem có bản phát hành mới hơn không. Yêu cầu không chứa dữ liệu phiên bản, hệ thống hay dự án. Không gửi gì trừ khi bạn đồng ý. Bạn có thể đổi điều này trong Cài đặt bất cứ lúc nào.",
- "update_check.ask.no": "Không, không bao giờ",
- "update_check.ask.no.short": "Không",
- "update_check.ask.no.tip": "Không bao giờ kết nối. Vẫn có thể kiểm tra ngay trong Cài đặt.",
- "update_check.ask.title": "Kiểm tra phiên bản mới?",
- "update_check.ask.yes": "Có, kiểm tra mỗi lần khởi động",
- "update_check.ask.yes.short": "Có",
- "update_check.ask.yes.tip": "Hỏi GitHub về bản phát hành mới nhất khi trình soạn thảo khởi động (tối đa mỗi ngày một lần).",
  "update_check.card.download": "Tải về",
  "update_check.card.download.name": "Tải phiên bản {v}",
  "update_check.card.download.tip": "Mở trang phát hành trong trình duyệt. Trình soạn thảo này không tải hay cài đặt gì.",
  "update_check.card.hide": "Ẩn",
  "update_check.card.hide.name": "Ẩn thông báo cho phiên bản {v}",
  "update_check.card.hide.tip": "Ẩn thông báo này cho đến khi có phiên bản mới hơn. Bạn có thể tắt kiểm tra phiên bản trong Cài đặt.",
+ "update_check.toast.off": "Bạn có thể tắt kiểm tra phiên bản trong Cài đặt.",
  "update_check.card.nolines": "Mở trang phát hành để xem có gì mới.",
  "update_check.card.title": "Có phiên bản {v}"
 }

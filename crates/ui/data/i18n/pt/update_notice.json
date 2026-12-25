@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "A cada arranque, o editor pergunta ao GitHub, no máximo uma vez por dia, se existe uma versão mais recente. O pedido não leva dados de versão, sistema ou projeto. Nada é enviado sem a sua confirmação. Pode alterar isto nas Definições em qualquer altura.",
- "update_check.ask.no": "Não, nunca",
- "update_check.ask.no.short": "Não",
- "update_check.ask.no.tip": "Nunca liga à Internet. Verificar agora continua disponível nas Definições.",
- "update_check.ask.title": "Verificar se há novas versões?",
- "update_check.ask.yes": "Sim, verificar a cada arranque",
- "update_check.ask.yes.short": "Sim",
- "update_check.ask.yes.tip": "Pergunta ao GitHub a versão mais recente quando o editor arranca (no máximo uma vez por dia).",
  "update_check.card.download": "Transferir",
  "update_check.card.download.name": "Transferir a versão {v}",
  "update_check.card.download.tip": "Abre a página de lançamento no seu navegador. Este editor não transfere nem instala nada.",
  "update_check.card.hide": "Ocultar",
  "update_check.card.hide.name": "Ocultar o aviso da versão {v}",
  "update_check.card.hide.tip": "Oculta este aviso até sair uma versão mais recente. Pode desativar a verificação de atualizações nas Definições.",
+ "update_check.toast.off": "Pode desativar a verificação de atualizações nas Definições.",
  "update_check.card.nolines": "Abra a página de lançamento para ver as novidades.",
  "update_check.card.title": "Está disponível a versão {v}"
 }

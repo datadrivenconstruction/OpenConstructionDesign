@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "हर शुरुआत पर संपादक GitHub से पूछता है कि क्या नया रिलीज़ है, दिन में अधिकतम एक बार। अनुरोध में कोई संस्करण, सिस्टम या प्रोजेक्ट डेटा नहीं होता। आपके हाँ कहने तक कुछ नहीं भेजा जाता। यह सेटिंग्स में कभी भी बदली जा सकती है।",
- "update_check.ask.no": "नहीं, कभी नहीं",
- "update_check.ask.no.short": "नहीं",
- "update_check.ask.no.tip": "कभी कनेक्ट नहीं होता। अभी जाँचें सेटिंग्स में उपलब्ध रहता है।",
- "update_check.ask.title": "नए संस्करण जाँचें?",
- "update_check.ask.yes": "हाँ, हर शुरुआत पर जाँचें",
- "update_check.ask.yes.short": "हाँ",
- "update_check.ask.yes.tip": "संपादक शुरू होने पर नवीनतम रिलीज़ के लिए GitHub से पूछता है (दिन में अधिकतम एक बार)।",
  "update_check.card.download": "डाउनलोड",
  "update_check.card.download.name": "संस्करण {v} डाउनलोड करें",
  "update_check.card.download.tip": "आपके ब्राउज़र में रिलीज़ पेज खुलता है। यह संपादक कुछ भी डाउनलोड या इंस्टॉल नहीं करता।",
  "update_check.card.hide": "छिपाएँ",
  "update_check.card.hide.name": "संस्करण {v} की सूचना छिपाएँ",
  "update_check.card.hide.tip": "यह सूचना तब तक छिपी रहती है जब तक नया संस्करण न आए। अपडेट जाँच सेटिंग्स में बंद कर सकते हैं।",
+ "update_check.toast.off": "अपडेट जाँच सेटिंग्स में बंद कर सकते हैं।",
  "update_check.card.nolines": "क्या नया है, यह देखने के लिए रिलीज़ पेज खोलें।",
  "update_check.card.title": "संस्करण {v} उपलब्ध है"
 }

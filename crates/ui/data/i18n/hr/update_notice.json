@@ -1,18 +1,11 @@
 {
- "update_check.ask.body": "Pri svakom pokretanju uređivač pita GitHub, najviše jednom dnevno, postoji li novije izdanje. Zahtjev ne nosi podatke o verziji, sustavu ili projektu. Ništa se ne šalje dok ne potvrdite. To možete promijeniti u Postavkama u bilo kojem trenutku.",
- "update_check.ask.no": "Ne, nikada",
- "update_check.ask.no.short": "Ne",
- "update_check.ask.no.tip": "Nikada se ne povezuje. Provjera sada ostaje dostupna u Postavkama.",
- "update_check.ask.title": "Provjeravati nove verzije?",
- "update_check.ask.yes": "Da, provjeri pri svakom pokretanju",
- "update_check.ask.yes.short": "Da",
- "update_check.ask.yes.tip": "Traži od GitHuba najnovije izdanje pri pokretanju uređivača (najviše jednom dnevno).",
  "update_check.card.download": "Preuzmi",
  "update_check.card.download.name": "Preuzmi verziju {v}",
  "update_check.card.download.tip": "Otvara stranicu izdanja u vašem pregledniku. Ovaj uređivač ništa ne preuzima ni ne instalira.",
  "update_check.card.hide": "Sakrij",
  "update_check.card.hide.name": "Sakrij obavijest za verziju {v}",
  "update_check.card.hide.tip": "Sakriva ovu obavijest dok ne izađe novija verzija. Provjeru nadogradnji možete isključiti u Postavkama.",
+ "update_check.toast.off": "Provjeru nadogradnji možete isključiti u Postavkama.",
  "update_check.card.nolines": "Otvorite stranicu izdanja da vidite što je novo.",
  "update_check.card.title": "Dostupna je verzija {v}"
 }
