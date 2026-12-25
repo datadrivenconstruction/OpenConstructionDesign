@@ -5,6 +5,7 @@
 2 crates/ai/src/mcp/rpc.rs std::sync::mpsc::Receiver::recv_timeout
 1 crates/ai/src/mcp/server.rs std::thread::JoinHandle::join
 1 crates/ai/src/mcp/server.rs std::thread::sleep
+1 crates/ai/src/mcp/test_client.rs std::thread::sleep
 1 crates/app/build.rs std::process::id
 2 crates/app/build.rs std::time::SystemTime::now
 1 crates/app/src/ai/apply_job.rs std::thread::sleep
