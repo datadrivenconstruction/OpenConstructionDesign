@@ -19,8 +19,11 @@ const MIN_FREE: f64 = 0.5;
 const JOIN: f64 = 0.3;
 /// A wall that ends on another one's face touches it, give or take this.
 const TOUCH: f64 = 0.02;
-/// An element reaches into a storey when this much of it is inside.
+/// Level heights closer than this are one.
 const INTO: f64 = 0.1;
+/// An element of another level stands in a storey when it takes this much of its height; a wall
+/// that only starts at the underside of the slab above does not.
+const PASSES: f64 = 0.5;
 /// Height taken for the top storey, which has no level above it.
 const TOP_STOREY: f64 = 3.0;
 
@@ -75,6 +78,16 @@ fn free(wall: &Rect, gaps: &[Rect]) -> Option<Vec<[f64; 2]>> {
         at = at.max(to);
     }
     Some(out)
+}
+
+fn passes(z: [f64; 2], floor: f64, ceiling: f64) -> bool {
+    z[1].min(ceiling) - z[0].max(floor) >= PASSES
+}
+
+/// The other walls that run across this one. One along the same line (a lining, a second leaf)
+/// meets it nowhere and would take its whole length.
+fn across<'a>(wall: &Rect, others: impl Iterator<Item = &'a Rect>) -> Vec<Rect> {
+    others.filter(|o| along_x(o) != along_x(wall)).copied().collect()
 }
 
 fn numbers(r: &[f64]) -> Vec<J> {
@@ -170,7 +183,7 @@ pub(super) fn reply(c: &mut Core, level: i64, budget: Option<usize>) -> Result<D
             .zip(&rects)
             .filter(|(f, _)| f.0 == kind)
             .filter_map(|(f, b)| b.map(|(r, z)| (f, r, z)))
-            .filter(|(f, _, z)| f.4 || (z[0] < ceiling - INTO && z[1] > floor + INTO))
+            .filter(|(f, _, z)| f.4 || passes(*z, floor, ceiling))
             .map(|(f, r, _)| (f.1.clone(), r))
             .collect()
     };
@@ -185,7 +198,7 @@ pub(super) fn reply(c: &mut Core, level: i64, budget: Option<usize>) -> Result<D
             let mut w = json!({"ref": key, "rect": numbers(r)});
             // another wall that meets this one takes its place on it too
             let mut taken = gaps.clone();
-            taken.extend(standing.iter().filter(|o| o.0 != *key).map(|o| o.1));
+            taken.extend(across(r, standing.iter().filter(|o| o.0 != *key).map(|o| &o.1)));
             if let Some(f) = free(r, &taken) {
                 w["free"] = f.iter().map(|s| J::Array(numbers(s))).collect();
             }
@@ -210,7 +223,7 @@ pub(super) fn reply(c: &mut Core, level: i64, budget: Option<usize>) -> Result<D
         o.put("note", &json!(crate::file_pick::OLD_NOTE));
     }
     o.put("level", &json!(level));
-    o.put("units", &json!("metres; boxes are x0, y0, x1, y1; a room with a list after its box is not a rectangle: that is its outline; free: stretches of a wall along its long side"));
+    o.put("units", &json!("metres; boxes are x0, y0, x1, y1; a room with a list after its box is not a rectangle: that is its outline; free: stretches of a wall along its long side (a slanted wall or column takes its whole box)"));
     o.list("rooms", &rooms);
     o.list("columns", &columns.iter().map(|(k, r)| row(k, r)).collect::<Vec<_>>());
     o.list("glazing_runs", &joined(glazing).iter().map(|r| J::Array(numbers(r))).collect::<Vec<_>>());
@@ -239,5 +252,10 @@ mod tests {
         let ell = [(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (2.0, 2.0), (2.0, 4.0), (0.0, 4.0)];
         assert!(is_rectangle(&square, &[0.0, 0.0, 4.0, 4.0]));
         assert!(!is_rectangle(&ell, &[0.0, 0.0, 4.0, 4.0]));
+        let lining = [0.0, 0.2, 10.0, 0.25];
+        assert_eq!(across(&wall, [&lining, &partition].into_iter()), vec![partition]);
+        // from the slab's underside up: the wall of the storey above, not of this one
+        assert!(!passes([2.7, 5.7], 0.0, 3.0));
+        assert!(passes([-3.0, 6.0], 0.0, 3.0));
     }
 }
