@@ -22,7 +22,7 @@ runs:
         enableCrossOsArchive: true
     - if: inputs.fill == 'true' && steps.kept.outputs.cache-hit != 'true'
       shell: bash
-      run: python3 tools/net_files.py fill .net-cache tests tools
+      run: python tools/net_files.py fill .net-cache tests tools
     - if: inputs.fill == 'true' && steps.kept.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
