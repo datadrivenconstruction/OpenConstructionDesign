@@ -715,7 +715,7 @@ fn a_section_swept_once_round_a_fine_ring_is_a_turned_part() {
     assert_eq!(swept("S355", casing(), 0.19, 96, 1.0, true, K_BENT), 1, "0.3 m further out it is a large ring");
     assert_eq!(swept("S355", casing(), 0.19, 96, 0.7, false, K_BENT), 1, "an opened ring stays judged");
     assert_eq!(swept("S355", casing(), 0.19, 8, 1.0, false, K_BENT), 1, "an octagon frame is bent");
-    assert_eq!(swept("S355;bent=hot", casing(), 0.19, 96, 1.0, false, K_BENT), 1, "bent by its author");
+    assert_eq!(swept("S355;bent=hot", casing(), 0.19, 96, 1.0, false, K_RADIUS), 1, "bent by its author");
     // the section carried 0.6 m outwards of a small path is a large ring
     assert_eq!(swept("S355", wall(-0.6, 0.3), 0.19, 96, 1.0, false, K_BENT), 1, "an offset section");
 }
