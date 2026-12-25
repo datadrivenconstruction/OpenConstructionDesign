@@ -425,6 +425,23 @@ fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
     if !edits.iter().any(|e| by_panel(&*m, e)) {
         return m.apply_edits(edits);
     }
+    // walls that change in the same step carry these openings along: all of it first, or an
+    // opening is checked against a wall that already changed; the panel call then moves the fill
+    if edits.iter().any(|e| matches!(e, Edit::Wall { .. })) {
+        let panel: Vec<(i64, _)> = edits
+            .iter()
+            .filter(|e| by_panel(&*m, e))
+            .filter_map(|e| match e {
+                Edit::Opening { id, spec, .. } => Some((*id, spec.clone())),
+                _ => None,
+            })
+            .collect();
+        m.apply_edits(edits)?;
+        for (id, spec) in panel {
+            m.update_opening(id, &spec)?;
+        }
+        return Ok(());
+    }
     let mut batch: Vec<Edit> = vec![];
     for e in edits {
         match e {

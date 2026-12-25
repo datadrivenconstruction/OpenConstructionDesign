@@ -1204,7 +1204,10 @@ fn sync_group(
             continue;
         };
         cx.slots.insert(slot, r.id);
-        if now != r.row {
+        // walls are judged by the rows from before this revision wrote anything: a new corner
+        // makes the roof rule rewrite its neighbours' tops
+        let by_hand = if r.table == "wall" && r.row != 0 { sy.held.contains(&r.id) } else { now != r.row };
+        if by_hand {
             if intent != r.intent {
                 let why = "changed by hand after Apply: kept as it is, the revision would \
                            change it";
