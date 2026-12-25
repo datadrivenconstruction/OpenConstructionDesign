@@ -1463,6 +1463,7 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         app.xlsx_open_now(&p, true);
     }
     let ctx = egui::Context::default();
+    ddc_app::shot::all_edges(&rs, true);
     let px = ddc_app::shot::frame(
         &rs,
         &ctx,
