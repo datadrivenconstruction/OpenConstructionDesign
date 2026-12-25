@@ -812,6 +812,21 @@ mod tests {
     }
 
     #[test]
+    fn a_model_closed_inside_a_transaction_leaves_its_hooks_alone() {
+        for write in [false, true] {
+            let mut m = Model::open(":memory:").unwrap();
+            m.add_level("A", 3.0).unwrap();
+            let tracker = m.tracker.clone();
+            m.sql().execute_batch("BEGIN; SELECT count(*) FROM level;").unwrap();
+            if write {
+                m.sql().execute("UPDATE level SET name='B'", []).unwrap();
+            }
+            drop(m);
+            assert_eq!(std::sync::Arc::strong_count(&tracker), 1, "the hooks went with the model");
+        }
+    }
+
+    #[test]
     fn rollback_truncate_and_replace_are_seen_right() {
         let m = Model::open(":memory:").unwrap();
         let db = m.sql();
