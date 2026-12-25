@@ -478,6 +478,7 @@ fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
     assert_eq!(script.remaining(), 0, "the turn ran to its answer");
     assert!(r.applied.is_some(), "{}", r.answer);
     assert_eq!(ed.model.components(None).unwrap().len(), before + 16);
+    panic!("measure only: furnishing {used} tokens, {} requests", script.requests().len());
 }
 
 /// A house drawn by hand is not sent the whole-building tools until they are loaded; an empty
