@@ -29,6 +29,8 @@ const CARD_W: f32 = 196.0;
 const CARD_H: f32 = 164.0;
 const THUMB_H: f32 = 108.0;
 const NEWS_MAX: usize = 5;
+/// In a window lower than this (points) the page ends above the update popup.
+const LOW_WINDOW: f32 = 720.0;
 
 /// Units chosen last on the start screen (`Prefs::start_units`); metric until chosen.
 pub(super) fn units_of_pref(s: &str) -> Units {
@@ -560,8 +562,13 @@ impl EditorApp {
             .frame(egui::Frame::new().fill(bg))
             .show(ctx, |ui| {
                 use crate::ui_kit::KitScroll as _;
+                let popup = self.sh.toasts.live.iter().any(crate::update::is_popup);
+                let low = popup && ctx.screen_rect().height() < LOW_WINDOW;
+                let under = if popup { widgets::toasts::stack_height_in(ctx, 1, false) + space::XL } else { 0.0 };
+                let below = if low { under + self.sh.theme.d().row } else { 0.0 };
                 egui::ScrollArea::vertical()
                     .id_salt("start.scroll")
+                    .max_height((ui.available_height() - below).max(120.0))
                     .auto_shrink([false, false])
                     .kit_show(ui, |ui| {
                         let avail = ui.available_width();
@@ -578,9 +585,9 @@ impl EditorApp {
                             });
                         });
                         ui.add_space(space::XL);
-                        if self.sh.toasts.live.iter().any(crate::update::is_popup) {
-                            // it stays: the end of the page scrolls clear of it
-                            ui.add_space(widgets::toasts::stack_height_in(ctx, 1, false) + space::XL);
+                        if !low {
+                            // the popup stays: the end of the page scrolls clear of it
+                            ui.add_space(under);
                         }
                     });
             });
