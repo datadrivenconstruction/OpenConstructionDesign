@@ -461,10 +461,9 @@ impl Shapes {
 /// Straight wall: (a, b, absolute bottom, height).
 fn wall_frame(db: &Connection, wall: i64) -> Result<Option<(V2, V2, f64, f64)>, Error> {
     let r: Option<(f64, f64, f64, f64, f64, f64, f64)> = db
-        .query_row(
-            "SELECT w.ax, w.ay, w.bx, w.by, lv.elevation + w.base_offset, w.height, w.bulge \
-             FROM wall w JOIN level lv ON lv.id = w.level WHERE w.id=?1",
-            [wall],
+        .prepare_cached("SELECT w.ax, w.ay, w.bx, w.by, lv.elevation + w.base_offset, w.height, w.bulge \
+             FROM wall w JOIN level lv ON lv.id = w.level WHERE w.id=?1")?
+        .query_row([wall],
             |r| {
                 Ok((
                     r.get(0)?,
@@ -587,9 +586,8 @@ fn slab_along(
 
 fn attached(db: &Connection, wall: i64, side: &str) -> Result<Option<i64>, Error> {
     Ok(db
-        .query_row(
-            "SELECT slab FROM wall_attach WHERE wall=?1 AND side=?2",
-            params![wall, side],
+        .prepare_cached("SELECT slab FROM wall_attach WHERE wall=?1 AND side=?2")?
+        .query_row(params![wall, side],
             |r| r.get(0),
         )
         .optional()?)
@@ -600,7 +598,8 @@ fn profile_of(
     wall: i64,
 ) -> Result<Option<ddc_geom::sketch::ElevationProfile>, Error> {
     let t: Option<String> = db
-        .query_row("SELECT data FROM wall_profile WHERE wall=?1", [wall], |r| {
+        .prepare_cached("SELECT data FROM wall_profile WHERE wall=?1")?
+        .query_row([wall], |r| {
             r.get(0)
         })
         .optional()?;
@@ -634,10 +633,9 @@ fn derived_top(
     };
     let len = (b - a).len();
     let lvl: Option<(f64, f64)> = db
-        .query_row(
-            "SELECT lv.elevation, x.offset FROM wall_attach_level x JOIN level lv ON lv.id=x.level \
-             WHERE x.wall=?1",
-            [wall],
+        .prepare_cached("SELECT lv.elevation, x.offset FROM wall_attach_level x JOIN level lv ON lv.id=x.level \
+             WHERE x.wall=?1")?
+        .query_row([wall],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
@@ -686,7 +684,8 @@ pub(crate) fn base_profile(
 /// A `top_roof` top is driven by the roof.
 fn roof_led(db: &Connection, wall: i64) -> Result<bool, Error> {
     let roof: Option<Option<i64>> = db
-        .query_row("SELECT top_roof FROM wall WHERE id=?1", [wall], |r| {
+        .prepare_cached("SELECT top_roof FROM wall WHERE id=?1")?
+        .query_row([wall], |r| {
             r.get(0)
         })
         .optional()?;
