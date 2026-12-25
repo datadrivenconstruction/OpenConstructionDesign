@@ -3,10 +3,11 @@
 //! Wall tops by rule: a straight wall whose flat top reaches the roof and whose axis lies under it
 //! gets a top following the roof underside (`wall.top_auto = 1`, `top_roof` is the roof over most
 //! of the axis). Stretches under several roofs (joints, extensions) take the lowest of the
-//! undersides; stretches outside the roof stay flat at `height`. The profile runs on past the axis
-//! ends as far as a corner joint reaches, and a wall thicker than the roof stays under its top on
-//! both faces. Editing/deleting a roof and adding/moving a wall recompute the attachment in the
-//! same operation; an attachment released by hand (`top_auto = 2`) is left alone by the rule.
+//! undersides; stretches outside the roof stay flat at `height`, no higher than the roof beside
+//! them. The profile runs on past the axis ends as far as a corner joint reaches, and a wall
+//! thicker than the roof stays under its top on both faces. Editing/deleting a roof and
+//! adding/moving a wall recompute the attachment in the same operation; an attachment released by
+//! hand (`top_auto = 2`) is left alone by the rule.
 
 use ddc_geom::roof::Roof;
 use ddc_geom::v2;
@@ -596,14 +597,17 @@ fn below(segs: Vec<[f64; 4]>, lid: &[[f64; 4]], step: f64) -> Vec<[f64; 4]> {
     out
 }
 
-/// The top past an axis end, `reach` m along the wall (`start`: before the start), as (u, h) in
-/// ascending u. A corner joint carries the body there; the top follows `r` down and never rises
-/// above `end`, the height at the axis end. Past the edge of the roof its last slope goes on.
-fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, reach: f64, end: f64, slope: f64) -> Vec<(f64, f64)> {
+/// The top past the end `at` of the profile (`start`: before it) to `joint` m past the axis end,
+/// as (u, h) in ascending u. A corner joint carries the body there; the top follows `r` down and never rises
+/// above `end`, the height at that end. Past the edge of the roof its last slope goes on.
+fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, joint: f64, (at, end): (f64, f64), slope: f64) -> Vec<(f64, f64)> {
     let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
     let len = (b - a).len();
-    let d = (b - a) * (reach / len);
-    let (p, q, u0) = if start { (a - d, a, -reach) } else { (b, b + d, len) };
+    // a wall may end a little past the roof: the profile then ends at the roof
+    let reach = joint + if start { at } else { len - at };
+    let dir = (b - a) * (1.0 / len);
+    let from = a + dir * at;
+    let (p, q) = if start { (from - dir * reach, from) } else { (from, from + dir * reach) };
     let ext = Cand { a: (p.x, p.y), b: (q.x, q.y), ..*c };
     // distance from the axis end outward -> height
     let mut run: Vec<(f64, f64)> = covered(r, &ext, core)
@@ -636,9 +640,9 @@ fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, reach: f64, end: f64, sl
     let mut out = clamp_top(&out, 0.0, reach, end);
     if start {
         out.reverse();
-        out.iter_mut().for_each(|p| p.0 = -p.0);
+        out.iter_mut().for_each(|p| p.0 = at - p.0);
     } else {
-        out.iter_mut().for_each(|p| p.0 += u0);
+        out.iter_mut().for_each(|p| p.0 += at);
     }
     out
 }
@@ -705,7 +709,22 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
             (w[0], w[1], best)
         })
         .collect();
-    for &(ua, ub, best) in &spans {
+    // the top of the roof over a span at `u`, its end beside a stretch without a roof
+    let lid = |span: Option<&(f64, f64, Option<&(i64, [f64; 4])>)>, u: f64| -> Option<f64> {
+        let id = span?.2?.0;
+        let r = roofs.iter().find(|r| r.id == id)?;
+        let tops = segments_at(r, c, 0.0, 0.0, Some(0.0));
+        let near = tops.iter().filter(|s| s[0] - 1e-6 <= u && u <= s[2] + 1e-6);
+        near.map(|s| z_at(s, u.clamp(s[0], s[2]))).max_by(f64::total_cmp)
+    };
+    // a wall that ends within a corner's depth past the roof has only its corner there
+    let corner = |s: &(f64, f64, Option<&(i64, [f64; 4])>)| {
+        s.2.is_none() && s.1 - s.0 <= now.unwrap_or(0.0) && !caps.iter().any(|q| q.0 < s.1 && q.1 > s.0)
+    };
+    let from = spans.iter().take(1).filter(|s| corner(s)).count();
+    let to = spans.len() - spans.iter().skip(1).rev().take(1).filter(|s| corner(s)).count();
+    let spans = &spans[from..to];
+    for (k, &(ua, ub, best)) in spans.iter().enumerate() {
         if let Some((r, s)) = best {
             cover += ub - ua;
             match by_roof.iter_mut().find(|e| e.0 == *r) {
@@ -716,8 +735,19 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
             push(ub, z_at(s, ub));
             continue;
         }
-        push(ua, flat);
-        push(ub, flat);
+        let before = k.checked_sub(1).and_then(|i| lid(spans.get(i), ua));
+        let after = lid(spans.get(k + 1), ub);
+        let beside = before.into_iter().chain(after).max_by(f64::total_cmp).filter(|_| now.is_some()).map_or(flat, |z| z.min(flat));
+        // under a slab of the next storey the wall still reaches the slab
+        let mut cuts = vec![ua, ub];
+        cuts.extend(caps.iter().flat_map(|q| [q.0, q.1]).filter(|u| *u > ua + EPS && *u < ub - EPS));
+        cuts.sort_by(f64::total_cmp);
+        for w in cuts.windows(2) {
+            let m = (w[0] + w[1]) / 2.0;
+            let z = if caps.iter().any(|q| q.0 <= m && m <= q.1) { flat } else { beside };
+            push(w[0], z);
+            push(w[1], z);
+        }
     }
     // the wall is below the minimum height everywhere (the roof is under its base): not under this roof
     if cover < rl.min_cover * len || pts.iter().all(|p| p.1 < rl.min_height - EPS) {
@@ -740,7 +770,7 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
             let (Some((_, _, Some((id, s)))), Some(&end)) = (span, if start { pts.first() } else { pts.last() }) else { return };
             let Some(r) = roofs.iter().find(|r| r.id == *id) else { return };
             let slope = (s[3] - s[1]) / (s[2] - s[0]) * if start { -1.0 } else { 1.0 };
-            let more = past_end(r, c, core, start, joint, end.1, slope);
+            let more = past_end(r, c, core, start, joint, end, slope);
             if more.iter().all(|p| p.1 >= end.1 - 1e-6) {
                 return;
             }
