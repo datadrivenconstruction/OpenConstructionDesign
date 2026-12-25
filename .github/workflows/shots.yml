@@ -25,8 +25,8 @@ jobs:
           newest() { ls -t $(find target/release -type f -name 'first_cut_probe-*' ! -name '*.d' ! -name '*.pdb') | head -1; }
           cargo test --release -p ddc-render --test first_cut_probe --no-run
           cp "$(newest)" bin/native.exe
-          for pair in p211:ccd52f67 join3:43340acf; do
-            git fetch -q --depth 100 origin refs/tags/v2.1.1 fix/all-212-j3
+          for pair in p211:ccd52f67 join3:4ff32502; do
+            git fetch -q --depth 100 origin refs/tags/v2.1.1 fix/cut-programs-j3-212
             sha=${pair#*:}
             git worktree add -q ../${pair%:*} $(git rev-parse $sha)
             mkdir -p ../${pair%:*}/crates/render/tests
