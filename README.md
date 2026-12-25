@@ -44,17 +44,17 @@ shell.
 
 Press **Ctrl+J** and say what you need. The answer is a draft in your model, not a block of text.
 
-**A recorded run.** The office sample with version 2.1.0 and a cloud model:
+**A recorded run.** The office sample with version 2.1.1 and a cloud model:
 
 <table>
 <tr><td width="118" valign="top"><b>You type</b></td><td><i>Furnish offices 202, 203, 204 and 207 on Level 2: desks with chairs along the windows and a cabinet in each room, clear of the doors. Everything is decided, do not ask questions.</i></td></tr>
 <tr><td width="118" valign="top"><b>The agent does</b></td><td>Reads the model, plans 12 components and shows them in green on the plan.</td></tr>
-<tr><td width="118" valign="top"><b>Time</b></td><td><b>55 s</b> from Enter to the finished draft. Earlier tries with other requests are not shown.</td></tr>
-<tr><td width="118" valign="top"><b>You decide</b></td><td><b>Apply</b> or <b>Reject</b>. Apply is one undo step; until then the model stays as it was.</td></tr>
-<tr><td width="118" valign="top"><b>You get</b></td><td>Desks, chairs and storage racks in the model, which you can move and edit by hand. <code>ddc check</code>: no new errors or warnings.</td></tr>
+<tr><td width="118" valign="top"><b>Time</b></td><td><b>80 s</b> from the request to the finished draft, 0.29 USD by the provider's figure.</td></tr>
+<tr><td width="118" valign="top"><b>You decide</b></td><td><b>Apply</b> or <b>Reject</b>. The 12 changes are one undo step; until then the model stays as it was.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>Desks, chairs and cabinets in the model, which you can move and edit by hand. <code>ddc check</code>: no new errors or warnings.</td></tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/editor-dark.webp"><img src="docs/images/readme/agents/editor.webp" alt="The run on one card: the request, the time, and three parts of one screenshot: the Level 2 plan with 12 new components in green, the draft banner with Apply and Reject, and the plan card of the assistant" width="100%"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/editor-dark.webp"><img src="docs/images/readme/agents/editor.webp" alt="The run on one card: the request, the time, the cost, and the Level 2 plan with the 12 new desks, chairs and cabinets" width="100%"></picture></p>
 
 Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assistant.md).
 
@@ -86,12 +86,12 @@ With the editor open, the work arrives as a draft for **Apply**. Without a windo
 **Enter**; from a script, close the pipe. Finish this way to keep the work. Your input file is not
 touched. The server listens on `127.0.0.1` only.
 
-**A recorded run.** A command line agent, connected to the office sample, with version 2.1.0:
+**A recorded run.** A command line agent, connected to the office sample, with version 2.1.1:
 
 <table>
 <tr><td width="118" valign="top"><b>You type</b></td><td><i>Prepare the door package: number the rooms level by level, mark every door and window, set a 30 minute fire rating on the doors into the stair rooms, and put a door schedule on a new A3 sheet with the Level 2 plan beside it.</i> (shortened, full text below)</td></tr>
-<tr><td width="118" valign="top"><b>The agent does</b></td><td>80 tool calls: it reads the model, numbers the rooms, tags doors and windows, sets the ratings, builds the schedule and lays out the sheet.</td></tr>
-<tr><td width="118" valign="top"><b>Time</b></td><td><b>149 s</b> on the first try, from starting the agent to its last word. The project was already loaded.</td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>126 tool calls: it reads the model, numbers the rooms, tags doors and windows, sets the ratings, builds the schedule and lays out the sheet.</td></tr>
+<tr><td width="118" valign="top"><b>Time</b></td><td><b>253 s</b> on the first try, from starting the agent to its last word. 1.42 USD by the client's own figure.</td></tr>
 <tr><td width="118" valign="top"><b>You get</b></td><td>Marks and ratings in the model, and sheet <b>A-10 Door schedule</b>. Below: the plan and an extract of the door table, Level 2 rows and six of its columns, from the editor.</td></tr>
 </table>
 
@@ -139,16 +139,16 @@ $ ddc check portal.ddc
 ```
 
 **A recorded run.** The same agent on the same office, this time with files and the `ddc` command
-only, also with version 2.1.0. It is the second run, with a more exact request than the first:
+only, also with version 2.1.1. It took one follow-up:
 
 <table>
-<tr><td width="118" valign="top"><b>You type</b></td><td><i>Add a steel entrance canopy by the entrance door: columns on base plates with bolts, beams, purlins and a roof deck with a slight fall. Anchors reach at least 150 mm into the footings and 80 mm into the wall.</i> (shortened, full text below)</td></tr>
-<tr><td width="118" valign="top"><b>The agent does</b></td><td>Writes <code>canopy.lua</code>, runs it, reads what <code>ddc check</code> reports and repairs, in 4 rounds. Then it cuts the anchor holes with <code>ddc tool</code>.</td></tr>
-<tr><td width="118" valign="top"><b>Time</b></td><td><b>650 s</b>, from starting the agent to its last word. The request came with a short hint sheet on the Lua functions.</td></tr>
-<tr><td width="118" valign="top"><b>You get</b></td><td>The canopy in the <code>.ddc</code> model, and a script you can keep, change and run again. For the picture, each footing was joined into one body and the steel was given its paint colour by hand afterwards.</td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td><i>Add a steel entrance canopy by the entrance door: columns on base plates with bolts, beams, purlins and a roof deck with a slight fall. Anchors reach at least 150 mm into the footings and 80 mm into the wall.</i> (shortened, full text below)<br>Then: <i>The wall is not drilled for the anchors; drill it as asked, then check again.</i></td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>Writes <code>canopy.lua</code>, runs it, reads what <code>ddc check</code> reports and repairs. After the follow-up it drills the wall for the anchors with <code>ddc tool</code>.</td></tr>
+<tr><td width="118" valign="top"><b>Time</b></td><td><b>1180 s</b> for the two turns, 1.54 USD by the client's own figure. The request came with a short hint sheet on the Lua functions.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>The canopy in the <code>.ddc</code> model, and its 179-line script to keep and change. <code>ddc check</code>: no new errors or warnings.</td></tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/script-dark.webp"><img src="docs/images/readme/agents/script.webp" alt="The run on one card: the shortened request, the script and commands the agent ran, the time, and the steel canopy over the entrance door with a close view of a base plate" width="100%"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/agents/script-dark.webp"><img src="docs/images/readme/agents/script.webp" alt="The run on one card: the shortened request, the follow-up, the script and commands the agent ran, the time, and the steel canopy over the entrance door with a close view of a base plate" width="100%"></picture></p>
 
 <details>
 <summary><b>The full request</b></summary>
@@ -163,6 +163,10 @@ only, also with version 2.1.0. It is the second run, with a more exact request t
 > The fixings must be real: every anchor passes through its base plate and reaches at least 150 mm into the footing concrete, and every wall fixing reaches at least 80 mm into the wall (cut holes so that nothing overlaps). Verify these depths from your geometry and state them. For any warning your parts cause in check, fix it or say why it is expected.
 >
 > Finish with 5 lines: what you built, how many script rounds, the check result.
+
+The follow-up:
+
+> The wall is not drilled for the anchors; drill it as asked, then check again.
 
 </details>
 
