@@ -320,6 +320,37 @@ fn bbox_dims(b: &[f64; 6]) -> [f64; 3] {
     [b[3] - b[0], b[4] - b[1], b[5] - b[2]]
 }
 
+/// Roofs are judged like floors; curtain walls only carry.
+fn roofs_and_curtains(m: &Model, inp: &mut Input) -> Result<(), Error> {
+    let ids: Vec<i64> =
+        m.db.prepare("SELECT id FROM roof ORDER BY id")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for id in ids {
+        let Ok(roof) = m.roof_geometry(id) else { continue };
+        let mut b = [f64::MAX, f64::MAX, roof.eave_z, f64::MIN, f64::MIN, roof.eave_z];
+        for p in roof.faces.iter().flat_map(|f| &f.pts) {
+            b = [b[0].min(p.x), b[1].min(p.y), b[2].min(p.z), b[3].max(p.x), b[4].max(p.y), b[5].max(p.z)];
+        }
+        if b[0] <= b[3] {
+            inp.built.push((("roof".to_string(), id), b));
+        }
+    }
+    let mut st = m.db.prepare(
+        "SELECT w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.bulge \
+         FROM curtain_wall w JOIN level l ON l.id = w.level",
+    )?;
+    let rows = st.query_map([], |r| {
+        let (ax, ay, bx, by): (f64, f64, f64, f64) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+        let (z, h, bulge): (f64, f64, f64) = (r.get(4)?, r.get(5)?, r.get(6)?);
+        // an arc bulges at most this far off its chord
+        let e = bulge.abs() * (bx - ax).hypot(by - ay) / 2.0 + 0.05;
+        Ok([ax.min(bx) - e, ay.min(by) - e, z, ax.max(bx) + e, ay.max(by) + e, z + h])
+    })?;
+    for b in rows {
+        inp.supports.push(b?);
+    }
+    Ok(())
+}
+
 /// The model as the critic reads it.
 pub(super) fn collect(m: &Model) -> Result<Input, Error> {
     let mut inp = Input::default();
@@ -332,11 +363,16 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
     rebar(m, &mut inp);
     stairs(m, &mut inp);
     if let Ok((ids, bodies)) = m.structure_bodies() {
-        for (_, b) in ids.iter().zip(&bodies) {
+        for ((kind, id), b) in ids.iter().zip(&bodies) {
             let (lo, hi) = (b.aabb.min, b.aabb.max);
-            inp.supports.push([lo.x, lo.y, lo.z, hi.x, hi.y, hi.z]);
+            let b = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
+            match *kind {
+                "wall" | "slab" | "col" => inp.built.push(((kind.to_string(), *id), b)),
+                _ => inp.supports.push(b),
+            }
         }
     }
+    roofs_and_curtains(m, &mut inp)?;
     Ok(inp)
 }
 

@@ -198,6 +198,8 @@ pub struct Input {
     pub stairs: Vec<Stair>,
     /// Bounds of walls, slabs, columns and footings that carry parts.
     pub supports: Vec<[f64; 6]>,
+    /// Walls, floors, columns and roofs: they carry parts too, and must themselves be carried.
+    pub built: Vec<(ElKey, [f64; 6])>,
     /// Top of the lowest level: parts resting here are grounded. `None` skips "floating".
     pub ground_z: Option<f64>,
 }
@@ -717,13 +719,17 @@ fn find(uf: &mut [usize], mut i: usize) -> usize {
 fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     let Some(ground) = inp.ground_z else { return };
     let n = inp.parts.len();
-    let boxes: Vec<[f64; 6]> = inp.parts.iter().map(|p| p.bbox).collect();
-    let mut uf: Vec<usize> = (0..n).collect();
+    let boxes: Vec<[f64; 6]> =
+        inp.parts.iter().map(|p| p.bbox).chain(inp.built.iter().map(|b| b.1)).collect();
+    let key_of = |i: usize| if i < n { &inp.parts[i].key } else { &inp.built[i - n].0 };
+    // a basement or site level below zero does not lift the ground floor off the ground
+    let built_ground = ground.max(0.0);
+    let mut uf: Vec<usize> = (0..boxes.len()).collect();
     for (i, j) in near_pairs(&boxes, AXIS_TOL) {
         let (a, b) = (find(&mut uf, i), find(&mut uf, j));
         uf[a] = b;
     }
-    let mut grounded = vec![false; n];
+    let mut grounded = vec![false; boxes.len()];
     let mut supports = BoxCells::default();
     for (k, s) in inp.supports.iter().enumerate() {
         supports.add(k, s);
@@ -734,13 +740,14 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
             Some(v) => v.into_iter().any(|k| on(b, k)),
             None => (0..inp.supports.len()).any(|k| on(b, k)),
         };
-        if b[2] <= ground + GROUND_TOL || on_support() {
+        let floor = if i < n { ground } else { built_ground };
+        if b[2] <= floor + GROUND_TOL || on_support() {
             let r = find(&mut uf, i);
             grounded[r] = true;
         }
     }
     let mut comps: HashMap<usize, Vec<usize>> = HashMap::new();
-    for i in 0..n {
+    for i in 0..boxes.len() {
         let r = find(&mut uf, i);
         comps.entry(r).or_default().push(i);
     }
@@ -753,10 +760,10 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
         let gap = boxes[low][2] - ground;
         out.push(issue(
             Severity::Error,
-            c.iter().take(5).map(|&i| inp.parts[i].key.clone()).collect(),
+            c.iter().take(5).map(|&i| key_of(i).clone()).collect(),
             Some(center(&boxes[low])),
             K_FLOAT,
-            vec![("name", name(&inp.parts[low].key)), ("count", c.len().to_string())],
+            vec![("name", name(key_of(low))), ("count", c.len().to_string())],
             Some(Measure::new(mm(gap), 0.0, "mm")),
         ));
     }
