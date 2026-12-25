@@ -45,11 +45,24 @@ class ReleaseNotes(unittest.TestCase):
         flow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn('python3 tools/release_notes.py "$TAG" > notes.md', flow)
 
+    def test_the_readme_offers_every_package(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for platform, files in (
+            ("**Windows** x64", ("-windows-x64-setup.exe", "-windows-x64.zip")),
+            ("**macOS** ", (".dmg", ".tar.gz")),
+            ("**Linux** x64", (".tar.gz",)),
+            ("**Linux** ARM64", (".tar.gz",)),
+        ):
+            rows = [x for x in readme.splitlines() if x.startswith("| " + platform)]
+            self.assertEqual(len(rows), 1, platform)
+            for name in files:
+                self.assertIn(name, rows[0])
+        self.assertIn("(https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest)", readme)
+
     def test_the_readme_names_no_file_size(self):
         """A size goes stale with every release; the release page shows the real one."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         lines = [x for x in readme.splitlines() if re.search(r"releases/latest|images/download-|setup\.exe|\.dmg|\.tar\.gz", x)]
-        self.assertGreater(len(lines), 8)
         for x in lines:
             self.assertIsNone(re.search(r"\d+\s*MB", x), x)
 

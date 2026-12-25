@@ -3,7 +3,7 @@
 //! National grids against the publishers' own reference results.
 //!
 //! Great Britain: the Ordnance Survey OSTN15/OSGM15 test files, 40 points each way, read with
-//! the grid from the published developers pack (downloaded and checked by its SHA-256; the test
+//! the grid from the published developers pack (tools/net_files.py, checked by its SHA-256; the test
 //! files are not copied into the repository). OS gives results to 1 mm; its NTv2 user guide
 //! states agreement of implementations "at the 0.001 m level".
 //! Switzerland: 14 positions of our own, computed by swisstopo's own service REFRAME and kept with
@@ -395,24 +395,13 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
     request(url).map_err(|e| e.0)
 }
 
-/// The published files the required tests read: from `$DDC_NET_CACHE` (filled by `tools/net_files.py`)
-/// when it holds the listed content, else from their servers. The caller checks the SHA-256 again.
+/// The published files the required tests read, never from their servers; a missing file is an error.
+/// The caller checks the SHA-256 again.
 pub(super) struct Http;
 
 impl Fetch for Http {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let sha = include_str!("../../../../tools/net_files.txt")
-            .lines()
-            .filter(|l| !l.starts_with('#'))
-            .map(|l| l.split_whitespace().collect::<Vec<_>>())
-            .find(|w| w.last() == Some(&url))
-            .map(|w| w[1])
-            .ok_or(format!("{url} is not listed in tools/net_files.txt"))?;
-        let kept = std::env::var_os("DDC_NET_CACHE").and_then(|d| std::fs::read(std::path::Path::new(&d).join(sha)).ok());
-        match kept.filter(|b| Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect::<String>() == sha) {
-            Some(b) => Ok(b),
-            None => download(url),
-        }
+        crate::ifc::schema_exp_test::net_file(url, &[])
     }
     fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
         Err("no".into())
