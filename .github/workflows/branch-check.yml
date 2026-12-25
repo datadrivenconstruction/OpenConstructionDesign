@@ -302,6 +302,11 @@ jobs:
           fi
           # the side without the fix only runs the same tests, as before
           [ "$SIDE" = with ] || exit 0
+          for i in $(seq 1 20); do
+            echo "== repeat $i" >> check.log
+            rc=0; cargo test --locked -p ddc-app --lib -- prefs:: >> check.log 2>&1 || rc=$?; echo "[repeat $i prefs] exit $rc" >> check.log
+            rc=0; cargo test --locked -p ddc-app --test ai_limits_commands >> check.log 2>&1 || rc=$?; echo "[repeat $i limits] exit $rc" >> check.log
+          done
           # a test run of ddc-app has just compiled it: the same command without running anything reuses that
           # and compiles the rest (ddc-cli and whatever is missing). Both crates in one command, so that they
           # share one set of features as in the check; ddc-cli alone would build a second, headless ddc-app.
@@ -473,6 +478,31 @@ jobs:
         shell: bash
         run: |
           if [ -s failures.txt ] || [ -s build_errors.txt ] || grep -qE '^\[[^]]+\] exit [1-9]' check.log; then echo "failed tests or build errors, see the failures artifact"; exit 1; fi
+
+  wasm:
+    name: browser build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default "$RUST_TOOLCHAIN"
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm-check
+          save-if: false
+      - shell: bash
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          CLIPPY_CONF_DIR: ${{ github.workspace }}/tools/web/wasm-lints
+        run: |
+          cargo clippy --locked -p ddc-web-editor --target wasm32-unknown-unknown --color never --message-format=short -- -A clippy::all -W clippy::disallowed_methods 2>&1 \
+            | python3 tools/web/wasm-lints/check.py
 
   # the side without the fix against the branch: only tests that ran green with the fix count
   without:
