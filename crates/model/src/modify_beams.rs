@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Beams stay on what carries them: a beam end on a moved column goes with the column, one on a
-//! moved straight wall goes to where the beam's line meets the wall in its new place.
+//! moved straight wall goes to where the beam's line meets the wall in its new place. Carried at
+//! both ends it moves as a whole. Beams on walls that are only dragged along by a join stay.
 
 use super::*;
 
@@ -9,8 +10,8 @@ use super::*;
 #[derive(Clone, Copy)]
 enum On {
     Column,
-    /// Direction of the wall axis.
-    Wall(P),
+    /// Wall axis before the move: start, direction, length.
+    Wall { a: P, u: P, len: f64 },
 }
 
 /// A beam outside the move with an end, or both, on something that moves.
@@ -83,11 +84,12 @@ pub(super) fn carried(db: &Connection, ts: &[Target]) -> Result<Vec<Carried>, Er
                 && (-JOIN_TOL..=w.len + JOIN_TOL).contains(&x)
                 && (w.y.0.min(0.0) - JOIN_TOL..=w.y.1.max(0.0) + JOIN_TOL).contains(&y)
         });
-        wall.map(|w| On::Wall(w.u))
+        wall.map(|w| On::Wall { a: w.a, u: w.u, len: w.len })
     };
     let mut out = vec![];
+    let own: std::collections::HashSet<i64> = ts.iter().filter_map(|t| if let Target::Beam(b) = t { Some(*b) } else { None }).collect();
     for l in lines {
-        if ts.contains(&Target::Beam(l.id)) {
+        if own.contains(&l.id) {
             continue;
         }
         let (a, b) = ((l.a.x, l.a.y), (l.b.x, l.b.y));
@@ -99,28 +101,37 @@ pub(super) fn carried(db: &Connection, ts: &[Target]) -> Result<Vec<Carried>, Er
     Ok(out)
 }
 
+/// New place of the end `p` of a beam whose other end `q` stays: with the column, or where the
+/// beam's line meets the moved wall. A line at a shallow angle, or one that misses the wall,
+/// would run far along it, so there the end just goes with the wall.
+fn end_at(on: On, p: P, q: P, arc: bool, v: P) -> P {
+    let with = add(p, v);
+    let On::Wall { a, u, len: l } = on else { return with };
+    let d = sub(p, q);
+    let across = cross(d, u);
+    if arc || across.abs() < SHALLOW * len(d) {
+        return with;
+    }
+    let at = add(q, scale(d, cross(sub(with, q), u) / across));
+    match (-JOIN_TOL..=l + JOIN_TOL).contains(&dot(sub(at, add(a, v)), u)) {
+        true => at,
+        false => with,
+    }
+}
+
+/// Sine of 15 degrees.
+const SHALLOW: f64 = 0.2588;
+
 /// Puts the carried ends in their new place after a move by `v`; heights stay. A beam left
 /// without length refuses the move.
 pub(super) fn follow(db: &Connection, s: &mut Snapshots, carried: &[Carried], v: P) -> Result<(), Error> {
     for c in carried {
-        let mut e = [c.a, c.b];
-        // columns first: they turn the line that is then cut by the walls
-        for k in 0..2 {
-            if matches!(c.ends[k], Some(On::Column)) {
-                e[k] = add(e[k], v);
-            }
-        }
-        for k in 0..2 {
-            let Some(On::Wall(u)) = c.ends[k] else { continue };
-            let (p, q) = (e[k], e[1 - k]);
-            let d = sub(p, q);
-            let across = cross(d, u);
-            e[k] = if c.arc || across.abs() < 1e-6 * len(d) {
-                add(p, v)
-            } else {
-                add(q, scale(d, cross(sub(add(p, v), q), u) / across))
-            };
-        }
+        let e = match c.ends {
+            [Some(_), Some(_)] => [add(c.a, v), add(c.b, v)],
+            [Some(on), None] => [end_at(on, c.a, c.b, c.arc, v), c.b],
+            [None, Some(on)] => [c.a, end_at(on, c.b, c.a, c.arc, v)],
+            [None, None] => continue,
+        };
         let was = sub(c.b, c.a);
         let now = sub(e[1], e[0]);
         if len(now) < 1e-3 || dot(now, was) <= 0.0 {
