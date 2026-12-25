@@ -810,6 +810,9 @@ pub(crate) fn derives(kind: &str) -> bool {
         "mate_connectors",
         "material_edit",
         "material_replace",
+        // roofs on surfaces cover walls and rooms; an edit of the surface moves them
+        "shell_",
+        "freeform_",
     ]
     .iter()
     .any(|p| kind.starts_with(p))

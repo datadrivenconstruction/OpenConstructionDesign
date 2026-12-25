@@ -195,6 +195,22 @@ fn the_volume_follows_the_roof_and_its_undo() {
     near(f.volume(), v35, 1e-6, "the ridge is lower than both heights");
 }
 
+/// The stored wall and room quantities are what a full recompute gives.
+fn settled(f: &House, what: &str) {
+    let read = || ["SELECT * FROM wall_qty ORDER BY 1, 2", "SELECT * FROM room_qty ORDER BY 1"].map(|q| rows(&f.m, q));
+    let stored = read();
+    crate::regenerate(f.m.sql()).unwrap();
+    for (a, b) in stored.iter().zip(&read()) {
+        assert_eq!(a.len(), b.len(), "{what}");
+        for (x, y) in a.iter().flatten().zip(b.iter().flatten()) {
+            match (x, y) {
+                (rusqlite::types::Value::Real(x), rusqlite::types::Value::Real(y)) => near(*x, *y, 1e-6, what),
+                _ => assert_eq!(x, y, "{what}"),
+            }
+        }
+    }
+}
+
 #[test]
 fn a_room_under_a_dome() {
     use crate::{FreeformSpec, ShellKind, ShellLayer, ShellSide};
@@ -216,6 +232,7 @@ fn a_room_under_a_dome() {
     let s = f.m.shell_on_host(host, ShellKind::Roof, layers, ShellSide::Normal, vec![], "Dome roof").unwrap();
     let plain = f.volume();
     let id = f.m.add_shell_elem(&s).unwrap();
+    settled(&f, "dome added");
     // the cover lies on the surface: the room ends at the surface itself
     let rho = (r * r + rise * rise) / (2.0 * rise);
     let n = 400;
@@ -231,6 +248,7 @@ fn a_room_under_a_dome() {
     near(under, want, 4e-3 * want, "dome");
     f.m.delete_shell_elem(id).unwrap();
     near(f.volume(), plain, 1e-9, "without the dome");
+    settled(&f, "dome deleted");
     f.m.undo().unwrap();
     near(f.volume(), under, 1e-9, "the dome is back");
     let mut thick = s.clone();
@@ -238,6 +256,14 @@ fn a_room_under_a_dome() {
     f.m.update_shell_elem(id, &thick).unwrap();
     let lower = under - f.volume();
     assert!(lower > AREA * T && lower < 1.2 * AREA * T, "the build-up turned inwards takes its thickness: {lower}");
+    settled(&f, "dome turned");
+    // the surface itself is edited: the roof on it follows, and so does the room
+    let before = f.volume();
+    let mut flat = f.m.freeform(host).unwrap();
+    flat.surface = dome(ddc_geom::v3(5.0, 4.0, 1.0), r, rise).unwrap();
+    f.m.update_freeform(host, &flat).unwrap();
+    near(before - f.volume(), AREA, 1e-6, "a surface one metre lower");
+    settled(&f, "surface edited");
 }
 
 /// The stored volumes as 2.1.1 computed them: area times height, without this version's mark.
