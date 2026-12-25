@@ -118,6 +118,7 @@ impl eframe::App for WebApp {
     // eframe reads the pointer in CSS pixels and the layout from the backing store / dpr: a store
     // that is not `css * dpr` moves every cursor ray off the point under it
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.app.input_frames.apply(ctx, raw);
         let Some(dpr) = web_sys::window().map(|w| w.device_pixel_ratio()) else { return };
         let css = (f64::from(self.canvas.client_width()), f64::from(self.canvas.client_height()));
         let have = (self.canvas.width(), self.canvas.height());

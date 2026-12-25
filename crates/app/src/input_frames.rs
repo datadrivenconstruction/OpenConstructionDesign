@@ -9,6 +9,8 @@ use egui::{Event, Pos2};
 #[derive(Default)]
 pub struct InputFrames {
     held: Vec<Event>,
+    /// A button is down.
+    down: bool,
 }
 
 impl InputFrames {
@@ -18,7 +20,7 @@ impl InputFrames {
             let new = std::mem::replace(&mut raw.events, std::mem::take(&mut self.held));
             raw.events.extend(new);
         }
-        if let Some(i) = cut(&raw.events) {
+        if let Some(i) = self.cut(&raw.events) {
             self.held = raw.events.split_off(i);
             ctx.request_repaint();
         }
@@ -27,11 +29,36 @@ impl InputFrames {
     pub fn pending(&self) -> bool {
         !self.held.is_empty()
     }
-}
 
-/// The first event that must not share a frame with the button events before it.
-fn cut(_events: &[Event]) -> Option<usize> {
-    None
+    /// The first event that must not share a frame with what precedes it.
+    fn cut(&mut self, events: &[Event]) -> Option<usize> {
+        // where the frame's button event was; the pointer stays there until the frame ends
+        let mut button = None;
+        let mut dragged = false;
+        for (i, e) in events.iter().enumerate() {
+            match e {
+                Event::PointerButton { pos, pressed, .. } => {
+                    // a release in the frame of the drag would lose where the drag began
+                    if (*pressed && button.is_some()) || (!*pressed && dragged) {
+                        return Some(i);
+                    }
+                    self.down = *pressed;
+                    button = Some(*pos);
+                }
+                Event::PointerMoved(p) => {
+                    if button.is_some_and(|b| b != *p) {
+                        return Some(i);
+                    }
+                    dragged |= self.down && button.is_none();
+                }
+                Event::PointerGone | Event::Key { pressed: true, .. } | Event::Text(_) if button.is_some() => {
+                    return Some(i);
+                }
+                _ => {}
+            }
+        }
+        None
+    }
 }
 
 #[cfg(test)]
