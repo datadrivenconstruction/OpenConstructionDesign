@@ -3,6 +3,7 @@
 //! The showcase scripts pass `ddc check`, apart from the findings listed here by name.
 
 use std::collections::BTreeSet;
+use std::io::Write;
 use std::process::Command;
 
 use ddc_model::Model;
@@ -34,8 +35,13 @@ const VIEWS: &[(&str, &str, Allowed)] = &[
     ("timber/timber_hall", "scene=node", &[]),
     ("timber/timber_hall", "scene=exploded", &[(FLOATING, None)]),
     ("tower/tower", "view=tower", &[]),
+    // the site on top of the tower, a second run on one project
+    ("tower/tower", "view=tower+site", &[]),
     ("tower/tower", "view=joint", &[]),
 ];
+
+/// Name prefixes the finished plant room must hold: its pipes and its pumps.
+const PLANT: &[&str] = &["cladding", "volute casing", "suction nozzle"];
 
 /// What is wrong with the findings of one view: an element not listed, or a listed one that is gone.
 fn judge(allowed: Allowed, found: &[(String, String, Vec<String>)]) -> Vec<String> {
@@ -106,6 +112,7 @@ fn showcase_scripts_leave_only_the_listed_findings() {
         let file = file.to_str().unwrap();
         let params: Vec<String> = match *param {
             "stage=1..8" => (1..=8).map(|n| format!("stage={n}")).collect(),
+            "view=tower+site" => vec!["view=tower".to_string(), "view=site".to_string()],
             p => vec![p.to_string()],
         };
         let mut before: Option<String> = None;
@@ -139,6 +146,24 @@ fn showcase_scripts_leave_only_the_listed_findings() {
                 (text(f, "severity"), text(f, "message"), names)
             })
             .collect();
+        if *param == "stage=1..8" {
+            for part in PLANT {
+                let sql = format!("SELECT count(*) FROM solid WHERE name LIKE '{part}%'");
+                let n: i64 = m.sql().query_row(&sql, [], |r| r.get(0)).unwrap();
+                _ = writeln!(std::io::stderr(), "COUNT {script} {param}: {part} x{n}");
+                if n == 0 {
+                    wrong.push(format!("{script} {param}: no {part}"));
+                }
+            }
+        }
+        let mut kinds = std::collections::BTreeMap::<String, Vec<String>>::new();
+        for (severity, kind, names) in &found {
+            kinds.entry(format!("{severity} {kind}")).or_default().push(names.join(" + "));
+        }
+        _ = writeln!(std::io::stderr(), "COUNT {script} {param}: {}", v["counts"]);
+        for (kind, list) in kinds {
+            _ = writeln!(std::io::stderr(), "COUNT   {kind} x{}: {}", list.len(), list[..list.len().min(20)].join("; "));
+        }
         for w in judge(allowed, &found).into_iter().take(20) {
             wrong.push(format!("{script} {param}: {w}"));
         }
