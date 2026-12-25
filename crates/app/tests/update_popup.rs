@@ -604,6 +604,39 @@ fn card_in_sight(w: &Win, at: &str) {
     }
 }
 
+#[test]
+fn update_popup_never_covers_an_open_panel() {
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    for (size, scale) in [((1366.0, 768.0), 1.0), ((1600.0, 1000.0), 1.0), ((1920.0, 1080.0), 1.25)] {
+        for (lang, model) in [(Lang::En, false), (Lang::En, true), (Lang::De, false), (Lang::Ar, false), (Lang::Ar, true)] {
+            let mut w = Win::start_as(false, lang, scale);
+            w.size = egui::Vec2::from(size) / scale;
+            if model {
+                house(&mut w.a);
+            }
+            w.frames(8);
+            let at = format!("{lang:?}, {size:?}, scale {scale}, model {model}");
+            assert!(w.shown(), "{at}: no popup");
+            let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+            let plan = w.a.chrome.fold.canvas.expect("a plan");
+            // the panel mirrors with the language; a folded one is a strip of 40 points
+            let (left, right) = (plan.left(), w.size.x - plan.right());
+            assert!(left.max(right) > 200.0, "{at}: no open panel, plan {plan:?}");
+            assert!(right < 60.0 || popup.right() <= plan.right(), "{at}: popup {popup:?} beyond the plan {plan:?}");
+            assert!(left < 60.0 || popup.left() >= plan.left(), "{at}: popup {popup:?} beyond the plan {plan:?}");
+            if !model {
+                card_in_sight(&w, &at);
+                let label = w.a.sh.cat.t("empty.props.action");
+                let shown = ddc_ui::rtl::display(&label).into_owned();
+                let free = |r: &Rect| !popup.intersects(r.expand(8.0));
+                let found = w.seen.iter().any(|(t, r, whole)| (*t == label || *t == shown) && *whole && free(r));
+                assert!(found, "{at}: {label} not free, popup {popup:?}");
+            }
+        }
+    }
+}
+
 /// New, Open and Import are whole and under no message.
 fn buttons_free(w: &Win, at: &str) {
     assert!(w.shown() && w.a.sh.toasts.live.len() == 2, "{at}: the popup and a message");
