@@ -2686,8 +2686,20 @@ pub fn compile(
         };
         lows.push(low);
     }
-    settle_levels(cx, out, &mut sy, &mut pick)?;
     sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
+    let runs = spline_keys(p, &curved);
+    let (kept_splines, absorbed) = drop_splines(cx, out, &mut sy, &runs)?;
+    let dc = ddc_gen::project::dc::design(spec, p);
+    let mut asked = asked_slots(p, mech.as_ref());
+    dc_plan::asked(&dc, &mut asked);
+    let timber = ddc_gen::project::timber::design(spec, p);
+    timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
+    if spec.site.terrain.is_some() {
+        asked.insert(slots::TERRAIN);
+    }
+    // before the levels move: a wall that goes would be left upside down under a lowered roof
+    delete_gone(cx, out, &mut sy, &asked)?;
+    settle_levels(cx, out, &mut sy, &mut pick)?;
     let mut own = std::mem::take(&mut pick.own);
     let used: Vec<i64> = pick.claimed.iter().copied().collect();
     let sys = structure::system(spec.design.structure);
@@ -2702,17 +2714,6 @@ pub fn compile(
     let ground_block = p.basements.len().checked_sub(1).map_or(0, slots::basement_block);
     let roof_type = |slope: f64| type_of(assembly::roof_use(slope), false);
     let flat_deck = types.get(&(Use::FlatRoof, false)).map_or(0.0, |t| t.0.thickness());
-    let runs = spline_keys(p, &curved);
-    let (kept_splines, absorbed) = drop_splines(cx, out, &mut sy, &runs)?;
-    let dc = ddc_gen::project::dc::design(spec, p);
-    let mut asked = asked_slots(p, mech.as_ref());
-    dc_plan::asked(&dc, &mut asked);
-    let timber = ddc_gen::project::timber::design(spec, p);
-    timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
-    if spec.site.terrain.is_some() {
-        asked.insert(slots::TERRAIN);
-    }
-    delete_gone(cx, out, &mut sy, &asked)?;
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
     // flat roof: the deck sits on the walls, the exterior walls rise past it as a parapet
