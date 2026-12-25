@@ -183,3 +183,100 @@ fn dormer_walls_under_their_own_roof_do_not_pierce_it() {
     }
     assert!(bad.is_empty(), "(form, slope, overhang, layers, wall, above its top, above the roof): {bad:?}");
 }
+
+/// The drawn bodies of the walls of a level, cut and trimmed as the display does it.
+pub(crate) fn drawn(m: &Model, walls: &[i64], windows: bool) -> Vec<Vec<ddc_geom::mesh::Mesh>> {
+    let tol = Tol::default();
+    let row = |w: i64| -> ((f64, f64), (f64, f64), f64, f64, i64, Option<f64>) {
+        let sql = "SELECT w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.wtype, w.offset0 \
+                   FROM wall w JOIN level l ON l.id = w.level WHERE w.id=?1";
+        m.sql()
+            .query_row(sql, [w], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?), r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))
+            .unwrap()
+    };
+    let tops: Vec<Option<Vec<(f64, f64)>>> = walls.iter().map(|&w| m.wall_top_profile(w).unwrap()).collect();
+    let strips: Vec<Strip> = walls
+        .iter()
+        .zip(&tops)
+        .map(|(&w, top)| {
+            let (a, b, base, height, wtype, offset0) = row(w);
+            let mut st = m.sql().prepare("SELECT thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos").unwrap();
+            let layers: Vec<f64> = st.query_map([wtype], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+            let total: f64 = layers.iter().sum();
+            Strip {
+                a: v2(a.0, a.1),
+                b: v2(b.0, b.1),
+                layers: layers.into_iter().map(Layer::new).collect(),
+                offset0: crate::walls::wall_offset0_or_centred(offset0, total),
+                base,
+                height: top.iter().flatten().fold(height, |h, p| h.max(p.1)),
+            }
+        })
+        .collect();
+    let joined = join(&strips, tol).unwrap();
+    let fps: Vec<_> = strips.iter().enumerate().map(|(i, s)| layer_footprints(s, &joined.pieces[i], i, tol).unwrap()).collect();
+    let ops: Vec<Vec<Opening>> = strips
+        .iter()
+        .map(|s| if windows { vec![Opening { along: (s.b - s.a).len() / 2.0 - 0.6, width: 1.2, sill: 0.6, height: 1.1 }] } else { vec![] })
+        .collect();
+    let cut = cut_walls(&strips, &fps, &ops, &[], &[], tol);
+    let shaped = |i: usize| {
+        let s = &strips[i];
+        cut.walls[i]
+            .iter()
+            .flatten()
+            .map(|body| {
+                let mut mesh = body.as_ref().unwrap().mesh.clone();
+                if let Some(top) = &tops[i] {
+                    ddc_geom::top::apply(&mut mesh, s.a, s.dir(), s.base, s.height, top);
+                }
+                mesh
+            })
+            .collect()
+    };
+    (0..walls.len()).map(shaped).collect()
+}
+
+/// The most ordinary houses: walls joined at the corners, drawn before or after the roof, as
+/// high as the eave or higher, with and without windows. No drawn wall comes out of the roof.
+#[test]
+fn joined_walls_of_plain_houses_do_not_come_out_of_the_roof() {
+    let mut bad = vec![];
+    let square = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    for (form, ring, open) in [("gable", square.clone(), vec![1, 3]), ("hip", square, vec![]), ("cross gable", PLAN.to_vec(), vec![1, 4])] {
+        for (height, windows, roof_first) in [
+            (3.0, false, false),
+            (3.0, false, true),
+            (3.0, true, false),
+            (9.0, false, false),
+            (9.0, false, true),
+            (9.0, true, true),
+        ] {
+            let mut m = Model::open(":memory:").unwrap();
+            let level = m.add_level("L0", ELEVATION).unwrap();
+            let layer = |t| LayerSpec { material: "M".into(), thickness: t };
+            let slab_type = m.add_slab_type("Roof", &[layer(0.2)]).unwrap();
+            let wall_type = m.add_wall_type("W", &[layer(0.02), layer(0.24), layer(0.12)]).unwrap();
+            let slopes = (0..ring.len()).map(|i| (!open.contains(&i)).then_some(35.0)).collect();
+            let kind = RoofKind::Footprint { ring: ring.clone(), slopes, mansard: None };
+            let spec = RoofSpec { level, slab_type, offset: 3.0, overhang: 0.6, fascia: 0.0, kind };
+            let early = roof_first.then(|| m.add_roof(&spec).unwrap());
+            let walls: Vec<i64> = (0..ring.len())
+                .map(|i| {
+                    let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+                    m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height, wall_type, offset0: None }).unwrap()
+                })
+                .collect();
+            let roof = early.unwrap_or_else(|| m.add_roof(&spec).unwrap());
+            let g = m.roof_geometry(roof).unwrap();
+            for (i, bodies) in drawn(&m, &walls, windows).iter().enumerate() {
+                let points = bodies.iter().flat_map(|b| b.triangles.iter().flatten().map(|&v| b.positions[v as usize]));
+                let over = points.filter_map(|p| g.surface_at(v2(p.x, p.y)).map(|z| p.z - z)).fold(f64::MIN, f64::max);
+                if over > 1e-3 {
+                    bad.push((form, height, windows, roof_first, i, over));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "(form, wall height, windows, roof first, wall, above the roof): {bad:?}");
+}
