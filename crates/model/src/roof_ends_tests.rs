@@ -356,6 +356,153 @@ fn a_tall_building_beside_a_low_annex_roof_is_not_cut() {
     }
 }
 
+/// A facade in three pieces in line, the annex against the middle one, cross walls only at the
+/// outer ends of the row: the middle piece belongs to the main building all the same.
+#[test]
+fn a_facade_drawn_in_pieces_beside_a_low_annex_roof_is_not_cut() {
+    let pieces = [((-0.19, -6.0), (-0.19, 0.0)), ((-0.19, 0.0), (-0.19, 8.0)), ((-0.19, 8.0), (-0.19, 14.0))];
+    let behind = [((-0.19, 14.0), (-9.19, 14.0)), ((-9.19, 14.0), (-9.19, -6.0)), ((-9.19, -6.0), (-0.19, -6.0))];
+    for order in 0..3 {
+        let mut h = house(0.38, 0.2);
+        if order > 0 {
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+        }
+        let mut lines = pieces.to_vec();
+        lines.extend(behind);
+        if order == 2 {
+            lines.reverse();
+        }
+        let mut walls: Vec<i64> = lines.into_iter().map(|(a, b)| h.wall(a, b, 9.0)).collect();
+        // the annex has walls of its own, which meet the facade from the side of the roof
+        let annex = [((-0.19, -0.19), (10.19, -0.19)), ((10.19, -0.19), (10.19, 8.19)), ((10.19, 8.19), (-0.19, 8.19))];
+        let low: Vec<i64> = annex.into_iter().map(|(a, b)| h.wall(a, b, 4.0)).collect();
+        if order == 0 {
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+        }
+        walls.retain(|&w| h.top(w).is_some());
+        assert!(walls.is_empty(), "order {order}: walls {walls:?} of the main building are cut");
+        // the annex's side walls run into the facade, which goes on past them: in doubt they stay
+        assert!(h.top(low[1]).is_some(), "order {order}: the far wall of the annex follows its roof");
+    }
+}
+
+/// Nothing shows that these belong under the roof: a wall that stands alone, one with a building
+/// on both sides.
+#[test]
+fn a_lone_wall_and_a_fire_wall_beside_a_roof_are_not_cut() {
+    let mut h = house(0.38, 0.2);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    let lone = h.wall((-0.19, 0.0), (-0.19, 8.0), 9.0);
+    assert_eq!(h.top(lone), None);
+    let mut h = house(0.38, 0.2);
+    let fire = h.wall((-0.19, 0.0), (-0.19, 8.0), 9.0);
+    for x in [9.0, -9.0] {
+        h.wall((-0.19, 0.0), (x, 0.0), 3.0);
+        h.wall((-0.19, 8.0), (x, 8.0), 3.0);
+    }
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    assert_eq!(h.top(fire), None);
+}
+
+/// A thick wall somewhere else in the project changes no top, whatever is edited afterwards.
+#[test]
+fn a_thick_wall_elsewhere_changes_no_top() {
+    let mut h = house(0.2, 0.2);
+    // the walls along the slope run 0.6 m past the roof
+    let walls = h.ring(&[(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)], 9.0);
+    let past = h.wall((-0.6, 4.0), (10.6, 4.0), 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    assert!(h.top(past).is_some() && h.top(walls[0]).is_some());
+    let before = h.rows();
+    let thick = h.m.add_wall_type("Retaining", &[LayerSpec { material: "M".into(), thickness: 1.0 }]).unwrap();
+    h.wall_type = thick;
+    h.wall((40.0, 0.0), (50.0, 0.0), 2.0);
+    let far: Vec<P> = SQUARE.iter().map(|p| (p.0 + 80.0, p.1)).collect();
+    h.roof(&far, &[1, 3], 35.0, 0.6);
+    h.m.set_roof_rule("reach", 0.7).unwrap();
+    assert_eq!(h.rows()[..before.len()], before[..]);
+}
+
+/// A shell roof counts as pitched by its slope: the walls around a flat one are parapets.
+#[test]
+fn parapets_around_a_flat_shell_roof_keep_their_top() {
+    use crate::{FreeformSpec, ShellKind, ShellLayer, ShellSide};
+    use ddc_geom::{nurbs::{Surface, Trim}, v3};
+    for (rise, cut) in [(0.0, false), (0.1, false), (3.0, true)] {
+        let mut h = house(0.38, 0.2);
+        let ctrl = vec![v3(0.0, 0.0, 3.0), v3(0.0, 8.0, 3.0), v3(10.0, 0.0, 3.0 + rise), v3(10.0, 8.0, 3.0 + rise)];
+        let surface = Surface::new(1, 1, vec![0.0, 0.0, 1.0, 1.0], vec![0.0, 0.0, 1.0, 1.0], 2, 2, ctrl, vec![1.0; 4]).unwrap();
+        let spec = FreeformSpec {
+            level: h.level,
+            name: "Host".into(),
+            material: String::new(),
+            surface,
+            thickness: 0.0,
+            side: ShellSide::Normal,
+            trim: Trim::default(),
+            origin: "points".into(),
+        };
+        let host = h.m.add_freeform(&spec).unwrap();
+        let layers = vec![ShellLayer { name: "Cover".into(), material: "Cover".into(), thickness: 0.2 }];
+        let shell = h.m.shell_on_host(host, ShellKind::Roof, layers, ShellSide::Normal, vec![], "Shell roof").unwrap();
+        h.m.add_shell_elem(&shell).unwrap();
+        let walls = h.ring(&out(&SQUARE, 0.19), 6.5);
+        // one of them edited on its own
+        h.m.set_wall_bulge(walls[0], 0.0).unwrap();
+        let n = walls.iter().filter(|&&w| h.top(w).is_some()).count();
+        assert_eq!(n, if cut { 4 } else { 0 }, "rise {rise}");
+    }
+}
+
+/// Walls drawn in one batch beside a roof are trimmed like walls drawn one by one, with one undo.
+#[test]
+fn walls_of_a_batch_beside_a_roof_end_at_it() {
+    let mut h = house(0.38, 0.2);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    let ring = out(&SQUARE, 0.19);
+    let edits: Vec<crate::Edit> = (0..4)
+        .map(|i| {
+            let spec = WallSpec { a: ring[i], b: ring[(i + 1) % 4], level: h.level, base_offset: 0.0, height: 9.0, wall_type: h.wall_type, offset0: None };
+            crate::Edit::NewWall { spec, bulge: 0.0 }
+        })
+        .collect();
+    h.m.apply_edits(&edits).unwrap();
+    let on: i64 = h.m.sql().query_row("SELECT count(*) FROM wall WHERE top_roof=?1", [roof], |r| r.get(0)).unwrap();
+    assert_eq!(on, 4);
+    h.m.undo().unwrap();
+    assert!(h.rows().is_empty(), "one undo");
+}
+
+/// A roof moved between walls that stand just outside its new place.
+#[test]
+fn a_roof_moved_between_walls_trims_them() {
+    let mut h = house(0.38, 0.2);
+    let from: Vec<P> = SQUARE.iter().map(|p| (p.0 + 60.0, p.1)).collect();
+    let roof = h.roof(&from, &[1, 3], 35.0, 0.0);
+    let walls = h.ring(&out(&SQUARE, 0.19), 9.0);
+    assert!(walls.iter().all(|&w| h.top(w).is_none()));
+    let before = h.rows();
+    h.m.move_elements(&[crate::modify::Target::Roof(roof)], (-60.0, 0.0)).unwrap();
+    assert!(walls.iter().all(|&w| h.m.wall_top_roof(w).unwrap() == Some(roof)));
+    h.m.undo().unwrap();
+    assert_eq!(h.rows(), before, "one undo");
+}
+
+/// The neighbours of a wall are looked up only where a roof can need them.
+#[test]
+fn a_model_without_a_roof_reads_no_neighbours() {
+    use crate::roof_auto::READS;
+    let mut h = house(0.38, 0.2);
+    READS.set(0);
+    let walls = h.ring(&SQUARE, 3.0);
+    h.m.set_wall_axis(walls[1], (10.5, 0.0), (10.5, 8.0)).unwrap();
+    assert_eq!(READS.get(), 0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.6);
+    READS.set(0);
+    h.m.set_wall_axis(walls[1], (10.0, 0.0), (10.0, 8.0)).unwrap();
+    assert!(READS.get() <= 2, "the level is read once per pass: {}", READS.get());
+}
+
 /// A wall moved under a finished roof, inwards and outwards: the walls joined to it follow, and
 /// neither it nor they come out of the roof. One undo step brings everything back.
 #[test]
