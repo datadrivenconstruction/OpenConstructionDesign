@@ -1225,12 +1225,12 @@ fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
 }
 
 /// The line for a new user who opened a file and saw no start screen: once, in the corner,
-/// until it is closed. It steps aside as the popup does.
+/// until it is closed. It steps aside as the popup does, and for the card of an empty model.
 fn note(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
     let live = app.sh.toasts.live.iter().any(is_note);
     app.sh.toasts.live.retain(|t| !is_note(t));
     let shot = crate::ai::render_off::capturing();
-    let held = shot || in_use || corner_taken(app, ctx);
+    let held = shot || in_use || app.plan.welcome || corner_taken(app, ctx);
     let due = with(|st| {
         if shot && !live {
             return None;
@@ -1729,6 +1729,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         // whoever never chose is told first; the delay counts from then
         let up = if untold(st) {
             st.first_frame = None;
+            0
+        } else if crate::ai::render_off::capturing() {
+            // a picture for the assistant has a clock of its own
             0
         } else {
             let t = ctx.input(|i| i.time);

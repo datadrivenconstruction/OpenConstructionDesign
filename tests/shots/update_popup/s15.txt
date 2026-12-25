@@ -28,7 +28,14 @@ sleep 500
 frames 6
 shot wizard.png
 reset
+sample-demo house
+frames 6
 update-demo note
 sleep 500
 frames 6
 shot note.png
+reset
+update-demo note
+sleep 500
+frames 6
+shot card.png
