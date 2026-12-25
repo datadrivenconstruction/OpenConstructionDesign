@@ -24,9 +24,9 @@ const SAG: f64 = 1e-4;
 const MAX_ARC_PTS: usize = 2000;
 /// A joint turning the axis by more than this is a sharp bend, rad.
 const KINK: f64 = 0.5 * std::f64::consts::PI / 180.0;
-/// An extrusion shorter than this many section depths is a block, not a member.
 /// Largest outside radius of a turned or cast body, m: beyond it a full ring is a rolled one.
 const TURNED_RADIUS_MAX: f64 = 0.5;
+/// An extrusion shorter than this many section depths is a block, not a member.
 const MEMBER_ASPECT: f64 = 3.0;
 /// A frame member spans between nodes. Anything shorter or thinner than this is a piece of a
 /// fitting or a machine (pin, weld bead, washer, cage bar), with no node to meet and no mill.
