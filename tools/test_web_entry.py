@@ -434,6 +434,16 @@ console.log(JSON.stringify(said));
         r = self.runs["copy_after_failed_save"]
         self.assertEqual((r["copied"], r["saves"]), (1, 1))
 
+    def test_edits_the_publish_checks_refuse_are_kept_and_come_back(self):
+        for name in ["checks_killed", "checks_phone"]:
+            r = self.runs[name]
+            self.assertEqual((r["plain"], r["told"], r["sent"]), ([True], True, False), name)
+        r = self.runs["checks_leave"]
+        self.assertEqual((r["asked"], r["parted"], r["sent"]), (0, 1, False))
+        for name in ["checks_killed_again", "checks_leave_again", "checks_phone_again"]:
+            r = self.runs[name]
+            self.assertEqual((r["offered"], r["loaded"], r["sent"]), (True, ["load_model"], True), name)
+
     def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
         r = self.runs["other_tab_open"]
         self.assertFalse(r["offered"], "its tab is still open")

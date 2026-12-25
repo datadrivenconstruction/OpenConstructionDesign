@@ -24,6 +24,7 @@ export class WebEditor {
   set_parent_rows(id, b) { this.#c("set_parent_rows", id, b.length); }
   clear_parent() { this.#c("clear_parent"); }
   brief_tool_call(j) { this.#c("brief_tool_call", JSON.parse(j).name); return JSON.stringify({ name: "generate_project", args: { spec: { typology: "apartment_section" }, why: "w" } }); }
+  save_model() { this.#c("save_model"); return new Uint8Array(90).fill(9); }
   save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); if (this.noPackage) throw new Error("qa: 1 check finding"); return new Uint8Array(this.pkgSize ?? 100).fill(7); }
   set_locale(l) { this.#c("set_locale", l); }
   set_project_name(n) { this.#c("set_project_name", n); }
@@ -1131,6 +1132,53 @@ out.push(await withLocks([], () => run(mount, "two_copies", 1400, async ({ h, po
 }
 // what the question says about the copy: edits it misses, a newer draft, nothing when it is the stored draft
 const shelf = (o) => { globalThis.localStorage = { ...o, get length() { return Object.keys(o).length; }, key: (i) => Object.keys(o)[i], getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = v; }, removeItem: (k) => { delete o[k]; } }; return o; };
+
+// the publish checks refuse the package: the edit is in the local copy all the same, for a tab that
+// is killed, a page that goes and a phone, and comes back as the model it was
+for (const [name, width] of [["checks_killed", 1400], ["checks_leave", 1400], ["checks_phone", 700]]) {
+  const had = globalThis.localStorage;
+  const kept = shelf({});
+  let rows;
+  out.push(await run(mount, name, width, async ({ h, ed, posted, el, last }) => {
+    h.post(open("edit", true, true, "en"));
+    await answerFiles(h, posted, 0);
+    await until(() => !card(el));
+    ed.noPackage = true;
+    ed.rev = 2;
+    if (width < 1000) {
+      ed.sheet = { n: 2, remark: "", rows: ROWS };
+      ed.select(PICK2);
+      const field = control(el, 0);
+      field.value = "EI 90";
+      field.fire("change");
+    } else ed.change(2);
+    let asked = 0;
+    if (name === "checks_leave") for (const type of ["beforeunload", "pagehide"]) for (const f of [...listeners]) f({ type, preventDefault: () => asked++ });
+    else await until(() => copies().length && el.children.some((c) => c.attrs.role === "alert" && !c.removed));
+    const told = el.children.some((c) => c.attrs.role === "alert" && !c.removed);
+    rows = copies(); // what a killed tab leaves behind
+    const parted = Object.keys(kept).filter((k) => k.startsWith("ddc-editor-leaving:")).length;
+    const sent = !!last("save");
+    h.unmount();
+    return { asked, told, parted, sent, plain: rows.map((r) => r.plain === true && r.bytes[0] === 9) };
+  }));
+  const fromLeaving = name === "checks_leave";
+  out.push(await run(mount, `${name}_again`, width, async ({ h, ed, posted, el, last }) => {
+    if (!fromLeaving) for (const r of rows) globalThis.__rows.set(r.project, r);
+    h.post(open("edit", true, true, "en"));
+    await answerFiles(h, posted, 0);
+    await until(() => dialog(el));
+    const box = dialog(el);
+    const at = globalThis.__ddc.calls.length;
+    if (box) pressIn(box, "restore");
+    const loaded = globalThis.__ddc.calls.slice(at).filter((c) => c[0] === "load_model" || c[0] === "load_package").map((c) => c[0]);
+    await until(() => last("save"));
+    const sent = !!last("save");
+    h.unmount();
+    return { offered: !!box, loaded, sent };
+  }));
+  globalThis.localStorage = had;
+}
 const plainShelf = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 for (const [name, rec, mark] of [
   ["says_later", { at: Date.now() - 60000 }, Date.now() - 50000],

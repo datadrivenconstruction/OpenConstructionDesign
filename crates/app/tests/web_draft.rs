@@ -147,6 +147,31 @@ fn a_wall_of_another_storey_goes_after_the_question_and_is_listed_as_removed() {
     assert!(gone.contains(&key), "{key} in {gone:?}");
 }
 
+/// The publish checks refuse the package; the page then keeps the plain model as its local copy.
+#[test]
+fn a_model_the_checks_refuse_gives_no_package_but_comes_back_from_its_bytes() {
+    use ddc_model::{OpeningSpec, WallSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (level, wall_type) = (ed.level, ed.types[1].id);
+    let w = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let wall = ed.model.add_wall(&w).unwrap();
+    let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    ed.model.add_opening(wall, &door).unwrap();
+    let args = || DraftArgs { project_id: PROJECT.into(), name: "Entwurf".into(), revision_id: Some(DRAFT.into()), ..Default::default() };
+    assert!(package_draft(&mut ed, args()).is_ok(), "the same wall passes before its top is lowered");
+
+    ed.model.set_wall_top_profile(wall, Some(&[(0.0, 1.0), (6.0, 1.0)])).unwrap();
+    let refused = package_draft(&mut ed, args()).err().expect("the door is above the lowered top");
+    assert_eq!(refused.kind, "qa", "{}", refused.msg);
+
+    let copy = ddc_model::Model::from_bytes(&ed.model.to_bytes().unwrap()).unwrap();
+    let mut again = Editor::new_in_memory().unwrap();
+    again.replace_model(copy).unwrap();
+    assert_eq!(again.model.wall_top_profile(wall).unwrap(), ed.model.wall_top_profile(wall).unwrap());
+    let refused = package_draft(&mut again, args()).err().expect("the restored model holds the same finding");
+    assert_eq!(refused.kind, "qa", "{}", refused.msg);
+}
+
 /// The demo stand's tip revision: the DE example's package, written to `DDC_DEMO_DDCREV`.
 /// `cargo test -p ddc-app --features link --test web_draft -- --ignored demo`
 #[test]
