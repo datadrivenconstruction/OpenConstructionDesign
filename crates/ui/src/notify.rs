@@ -118,6 +118,8 @@ pub struct Toasts {
     pub times: Vec<web_time::SystemTime>,
     /// History entries the person has already looked at (the panel was open).
     pub seen: usize,
+    /// A choice toast may shrink to its title where the whole one would cover what must stay free.
+    pub one_line: bool,
 }
 
 /// Unseen entries of the notification center, by severity.
