@@ -133,3 +133,28 @@ fn a_parapet_and_the_walls_under_it_keep_their_corners() {
     assert!((sum - 22.0 * 0.2 * 0.6).abs() < 1e-3, "{sum}");
     assert!(ed.model.wall_warnings().unwrap().is_empty());
 }
+
+/// A corner both walls run past: by a slip of the hand (10 mm), by an axis drawn to the outer
+/// face (100 mm), by different lengths. It is the corner the walls would make if drawn exactly.
+#[test]
+fn a_corner_both_walls_run_past_is_the_exact_corner() {
+    for (p, q, t) in [(0.01, 0.01, 0.2), (0.05, 0.05, 0.2), (0.1, 0.1, 0.2), (0.02, 0.09, 0.2), (0.15, 0.04, 0.38)] {
+        let ed = level_of(&[((5.0, 0.0), (-p, 0.0), t, 0.0, 3.0), ((0.0, -q), (0.0, 5.0), t, 0.0, 3.0)]);
+        let sum: f64 = volumes(&ed).iter().sum();
+        assert!((sum - 10.0 * t * 3.0).abs() < 1e-3, "past by {p} and {q}: {sum}");
+        let o = -t / 2.0;
+        assert!(plan_corner(&ed, (o, o)) && scene_corner(&ed, (o, o)), "past by {p} and {q}");
+        assert!(plan_corner(&ed, (-o, -o)), "past by {p} and {q}");
+    }
+}
+
+/// A partition past the axis of a wall that runs on stays a T, also near the end of that wall.
+#[test]
+fn a_partition_past_the_axis_of_a_running_wall_stays_a_t() {
+    for end in [-4.0, -0.3] {
+        let ed = level_of(&[((end, 0.0), (4.0, 0.0), 0.2, 0.0, 3.0), ((0.0, -0.05), (0.0, 4.0), 0.1, 0.0, 3.0)]);
+        let v = volumes(&ed);
+        assert!((v[0] - (4.0 - end) * 0.2 * 3.0).abs() < 1e-3, "{v:?}");
+        assert!((v[1] - 3.9 * 0.1 * 3.0).abs() < 1e-3, "{v:?}");
+    }
+}
