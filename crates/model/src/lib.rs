@@ -1097,6 +1097,10 @@ impl Model {
         if check && !read_only {
             mesh_edit::drop_merged_quantities(&db)?;
         }
+        if !read_only {
+            // copies too: the copy of a project that cannot be written has the old volumes
+            room_roof::renew_volumes(&db, false)?;
+        }
         if let (Some(p), true) = (path, check) {
             stage::clean_stale_stages(p);
         }
@@ -1123,6 +1127,9 @@ impl Model {
         // last: the triggers above are made on the table, not on the view that hides
         if check && read_only {
             mesh_edit::hide_merged_quantities(&m.db)?;
+        }
+        if read_only {
+            room_roof::renew_volumes(&m.db, true)?;
         }
         Ok(m)
     }

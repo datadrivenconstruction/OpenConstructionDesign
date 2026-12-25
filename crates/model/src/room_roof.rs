@@ -11,7 +11,7 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::nurbs::{tessellate_trimmed, TessTol};
 use ddc_geom::under_roof::{under_roof, Lid, UnderRoof};
 use ddc_geom::{v2, V2};
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 
 use crate::roofs::{RoofKind, RoofSpec, EAVE_MAX};
 use crate::{Error, Model, ShellKind};
@@ -134,6 +134,64 @@ fn shell_lids(db: &Connection, id: i64) -> Result<Vec<Lid>, Error> {
             })
         })
         .collect())
+}
+
+/// Rooms whose stored volume, computed by another version, goes through a roof, with the volume
+/// below it. Tables this version computed are right as they are.
+fn outdated(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
+    if crate::regen::is_sealed(db)? {
+        return Ok(vec![]);
+    }
+    let roofs = RoofLids::read(db)?;
+    if roofs.0.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut st = db.prepare(
+        "SELECT q.room, r.height, q.area, q.volume, q.rings, l.elevation FROM room_qty q JOIN room r ON r.id=q.room \
+         JOIN level l ON l.id=r.level ORDER BY q.room",
+    )?;
+    let mut rows = st.query([])?;
+    let mut out = vec![];
+    while let Some(r) = rows.next()? {
+        // a row that cannot be read is left to the next recompute
+        let Ok(rings) = serde_json::from_str::<Vec<Vec<(f64, f64)>>>(&r.get::<_, String>(4)?) else { continue };
+        let (area, was): (f64, f64) = (r.get(2)?, r.get(3)?);
+        if let Some(u) = roofs.over(db, &rings, r.get(5)?, r.get(1)?) {
+            let v = area * u.mean_height();
+            if (v - was).abs() > 1e-9 * was.abs().max(1.0) {
+                out.push((r.get(0)?, v));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// As a project opens, before anything reads it and outside the undo history: room volumes of
+/// another version end at the roof. A project that cannot be written gets a temporary view in
+/// place of `room_qty`.
+pub(crate) fn renew_volumes(db: &Connection, read_only: bool) -> Result<(), Error> {
+    let rows = outdated(db)?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    if read_only {
+        db.execute_batch("CREATE TEMP TABLE room_volume(room INTEGER PRIMARY KEY, volume REAL NOT NULL)")?;
+        for (id, v) in rows {
+            db.execute("INSERT INTO temp.room_volume VALUES (?1,?2)", params![id, v])?;
+        }
+        db.execute_batch(
+            "CREATE TEMP VIEW room_qty AS SELECT q.room AS room, q.area AS area, q.perimeter AS perimeter, \
+             COALESCE(n.volume, q.volume) AS volume, q.rings AS rings \
+             FROM main.room_qty q LEFT JOIN temp.room_volume n ON n.room=q.room",
+        )?;
+        return Ok(());
+    }
+    let tx = db.unchecked_transaction()?;
+    for (id, v) in rows {
+        tx.execute("UPDATE room_qty SET volume=?2 WHERE room=?1", params![id, v])?;
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 impl Model {

@@ -228,3 +228,109 @@ fn a_room_under_a_dome() {
     want *= AREA / (n * n) as f64;
     near(f.volume(), want, 4e-3 * want, "dome");
 }
+
+/// The stored volumes as 2.1.1 computed them: area times height, without this version's mark.
+fn as_before(db: &rusqlite::Connection) {
+    db.execute_batch(
+        "UPDATE room_qty SET volume=area*(SELECT height FROM room WHERE id=room_qty.room); PRAGMA user_version=0",
+    )
+    .unwrap();
+}
+
+type Rows = Vec<Vec<rusqlite::types::Value>>;
+
+fn rows(m: &Model, sql: &str) -> Rows {
+    let mut st = m.sql().prepare(sql).unwrap();
+    let n = st.column_count();
+    st.query_map([], |r| (0..n).map(|i| r.get(i)).collect()).unwrap().collect::<Result<_, _>>().unwrap()
+}
+
+const VOLUMES: &str = "SELECT room, volume FROM room_qty ORDER BY room";
+const REST: [&str; 4] = [
+    "SELECT room, area, perimeter, rings FROM room_qty ORDER BY room",
+    "SELECT * FROM wall_qty ORDER BY 1, 2",
+    "SELECT * FROM roof_qty ORDER BY 1, 2",
+    "SELECT * FROM op ORDER BY seq",
+];
+
+/// A house with a gable and, on the same level, a house without a roof.
+fn two_houses() -> (House, i64) {
+    let mut f = house(6.0);
+    f.roof(gable(35.0));
+    let wall_type = f.m.add_wall_type("W2", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let p: Vec<_> = rect(5.0, 4.0).iter().map(|p| (p.0 + 30.0, p.1)).collect();
+    for i in 0..4 {
+        let w = WallSpec { a: p[i], b: p[(i + 1) % 4], level: f.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        f.m.add_wall(&w).unwrap();
+    }
+    let r = RoomSpec { level: f.level, name: "Shed".into(), number: "2".into(), point: (32.0, 2.0), height: 3.0 };
+    let open = f.m.add_room(&r).unwrap();
+    (f, open)
+}
+
+#[test]
+fn a_project_of_an_older_version_opens_with_the_new_volumes_and_nothing_else_changed() {
+    let (f, open) = two_houses();
+    let want = f.volume();
+    let plain = f.m.room_quantities(open).unwrap().unwrap().volume;
+    as_before(f.m.sql());
+    near(f.volume(), AREA * 6.0, 1e-9, "the old figure");
+    let before = REST.map(|q| rows(&f.m, q));
+    let mut m = Model::from_bytes(&f.m.to_bytes().unwrap()).unwrap();
+    let vol = |m: &Model, r: i64| m.room_quantities(r).unwrap().unwrap().volume;
+    near(vol(&m, f.room), want, 1e-9, "right as it opens");
+    assert_eq!(vol(&m, open), plain, "no roof: the same bits");
+    assert_eq!(REST.map(|q| rows(&m, q)), before, "quantities and the undo history stay");
+    // the journal of changes starts at the head: not one row was written since it began
+    assert!(m.changes_since(m.change_head() - 1).all, "opening is no edit");
+    // the first edit recomputes everything and gives the same
+    m.add_level("L1", 9.0).unwrap();
+    near(vol(&m, f.room), want, 1e-9, "after an edit");
+    m.undo().unwrap();
+    near(vol(&m, f.room), want, 1e-9, "after its undo");
+}
+
+#[test]
+fn tables_this_version_computed_are_not_touched_at_opening() {
+    let (f, _) = two_houses();
+    // a wrong figure under a valid mark shows whether anything was written
+    f.m.sql().execute("UPDATE room_qty SET volume=1.0 WHERE room=?1", [f.room]).unwrap();
+    let m = Model::from_bytes(&f.m.to_bytes().unwrap()).unwrap();
+    assert_eq!(m.room_quantities(f.room).unwrap().unwrap().volume, 1.0);
+}
+
+#[test]
+#[allow(clippy::permissions_set_readonly_false)]
+fn a_project_that_cannot_be_written_reads_the_new_volumes() {
+    let (f, _) = two_houses();
+    let right = rows(&f.m, VOLUMES);
+    as_before(f.m.sql());
+    let old = rows(&f.m, VOLUMES);
+    let p = std::env::temp_dir().join(format!("ddc_room_roof_{}.ddc", std::process::id()));
+    std::fs::write(&p, f.m.to_bytes().unwrap()).unwrap();
+    let lock = |on: bool| {
+        let mut a = std::fs::metadata(&p).unwrap().permissions();
+        a.set_readonly(on);
+        std::fs::set_permissions(&p, a).unwrap();
+    };
+    lock(true);
+    let bytes = std::fs::read(&p).unwrap();
+    let m = Model::open(p.to_str().unwrap()).unwrap();
+    let read_only = m.sql().is_readonly(rusqlite::MAIN_DB).unwrap();
+    let copy = m.worker_copy().unwrap().open().unwrap();
+    let volumes = |v: &Rows| -> Vec<f64> {
+        v.iter().map(|r| if let rusqlite::types::Value::Real(x) = r[1] { x } else { panic!("no number") }).collect()
+    };
+    let (got, copied) = (rows(&m, VOLUMES), rows(&copy, VOLUMES));
+    drop((m, copy));
+    let same = std::fs::read(&p).unwrap() == bytes;
+    lock(false);
+    std::fs::remove_file(&p).unwrap();
+    assert!(read_only && same, "the file is only read: {read_only} {same}");
+    assert_ne!(right, old);
+    for v in [got, copied] {
+        for (a, b) in volumes(&v).iter().zip(volumes(&right)) {
+            near(*a, b, 1e-9, "read-only project and its copy");
+        }
+    }
+}
