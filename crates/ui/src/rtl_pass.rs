@@ -170,7 +170,7 @@ fn shape_pass(ctx: &Context) {
     });
     let widgets: Vec<(egui::Id, LayerId, Rect)> = ctx.viewport(|v| {
         let w = &v.this_pass.widgets;
-        w.layer_ids().flat_map(|l| w.get_layer(l).map(|r| (r.id, l, r.rect.expand(2.0)))).collect()
+        w.layer_ids().flat_map(|l| w.get_layer(l).map(move |r| (r.id, l, r.rect.expand(2.0)))).collect()
     });
     let fields: Vec<(LayerId, Rect)> = widgets
         .into_iter()
