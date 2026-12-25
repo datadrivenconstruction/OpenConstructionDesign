@@ -465,6 +465,18 @@ fn a_slab_schedule_covers_the_building_unless_levels_are_named() {
     assert!(sent.iter().any(|m| matches!(m, FromWorker::ExportOffer { opts, .. } if opts.scope == crate::schedule::Scope::Building)));
 }
 
+#[test]
+fn a_slab_filter_reads_the_area_and_names_a_column_slabs_lack() {
+    let ed = slabs();
+    let (v, _) = call(&ed, "qto_slab_area", "schedule", json!({"cat": "slab", "filter": "area>40"}));
+    assert_eq!(v["total"].as_i64(), Some(1), "{v}");
+    let (v, _) = call(&ed, "qto_slab_vol", "schedule", json!({"cat": "slab", "filter": "volume>1"}));
+    assert_eq!(v["total"].as_i64(), Some(2), "{v}");
+    let (v, _) = call(&ed, "qto_slab_sill", "schedule", json!({"cat": "slab", "filter": "sill>0"}));
+    let said = v.to_string();
+    assert!(v["total"].is_null() && said.contains("unknown filter column") && said.contains("sill"), "{v}");
+}
+
 /// Runs one write tool as the chat makes it and applies it to `ed`.
 fn write(ed: &mut Editor, tag: &str, name: &str, args: J) {
     let mut r = PureRun::of_editor(ed, tag);
