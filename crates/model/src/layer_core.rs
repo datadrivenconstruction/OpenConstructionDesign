@@ -51,6 +51,34 @@ pub(crate) fn wall_core(db: &Connection, wtype: i64) -> Result<Vec<bool>, Error>
     Ok((0..layers.len()).map(|i| Some(i) == core).collect())
 }
 
+/// The top of a wall's core under a roof whose finish hangs below its structure. Every body of a
+/// wall (view, section, quantities, export) takes the top of a layer from here.
+#[derive(Clone, Debug, Default)]
+pub struct CoreTop(Option<(Vec<(f64, f64)>, Vec<bool>)>);
+
+impl CoreTop {
+    /// The top of layer `k`: the core's own one, or the wall's `top`.
+    pub fn of<'a>(&'a self, k: usize, top: Option<&'a Vec<(f64, f64)>>) -> Option<&'a Vec<(f64, f64)>> {
+        match &self.0 {
+            Some((core, layers)) if layers.get(k) == Some(&true) => Some(core),
+            _ => top,
+        }
+    }
+}
+
+pub(crate) fn core_top(db: &Connection, wall: i64, wtype: i64) -> Result<CoreTop, Error> {
+    let text: Option<String> =
+        db.prepare_cached("SELECT top_core FROM wall WHERE id=?1")?.query_row([wall], |r| r.get(0))?;
+    let Some(core) = text.as_deref().and_then(crate::walls::parse_top_profile) else { return Ok(CoreTop::default()) };
+    Ok(CoreTop(Some((core, wall_core(db, wtype)?))))
+}
+
+impl crate::Model {
+    pub fn wall_core_top(&self, wall: i64, wtype: i64) -> Result<CoreTop, Error> {
+        core_top(&self.db, wall, wtype)
+    }
+}
+
 /// Roof thickness from the top down to the underside of the structural layer, inclusive (layers top to bottom).
 pub(crate) fn roof_structure_depth(db: &Connection, stype: i64) -> Result<f64, Error> {
     let mut st = db.prepare_cached("SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos")?;

@@ -751,6 +751,7 @@ pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
 pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dCut, View3dSpec};
+pub use layer_core::CoreTop;
 pub use walls::{
     check_bulge, join_tolerant, parse_top_profile, top_profile_text, wall_offset0_or_centred, ElementWarning,
     LayerSpec, Lean, OpeningSpec, Swing, WallSpec,

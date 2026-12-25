@@ -12,6 +12,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a wall that rises above the roof it is attached to.
+- The piece that fills the gap where three or more walls meet ends under the roof like the walls do.
+- Under a roof with a lining, the core of a curved wall reaches the roof structure in 3D, and sections show each wall layer at its own height.
 
 ## 2.1.1 (2026-12-24)
 

@@ -2749,6 +2749,22 @@ impl Editor {
         };
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
+        // sloped/stepped top: the body's upper vertices sit on the polyline of its layer
+        let cores: Vec<ddc_model::CoreTop> =
+            self.walls.iter().map(|w| self.model.wall_core_top(w.id, w.wall_type).unwrap_or_default()).collect();
+        let axes: Vec<Option<ddc_geom::arc::ArcAxis>> = strips
+            .iter()
+            .zip(&bulges)
+            .map(|(s, &b)| (b != 0.0).then(|| ddc_geom::arc::ArcAxis::new(s.a, s.b, b, tol).ok()).flatten())
+            .collect();
+        let crown = |m: &mut ddc_geom::mesh::Mesh, i: usize, l: usize| {
+            let s = &strips[i];
+            match (cores[i].of(l, self.walls[i].top.as_ref()), &axes[i]) {
+                (Some(t), Some(ax)) => ddc_geom::top::apply_arc(m, ax, s.base, s.height, t),
+                (Some(t), None) => ddc_geom::top::apply(m, s.a, s.dir(), s.base, s.height, t),
+                (None, _) => {}
+            }
+        };
         for (i, s) in strips.iter().enumerate() {
             let (extra, stacked) = self.edit_meshes(i, s, openings(self.walls[i].id));
             for m in &extra {
@@ -2774,27 +2790,10 @@ impl Editor {
                 let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(wt));
                 wall_layer_tag(&texl, wt, l, f)
             };
-            // sloped/stepped top: the body's upper vertices sit on the polyline
-            let top = self.walls[i].top.as_ref();
-            let arc_ax = (bulges[i] != 0.0)
-                .then(|| ddc_geom::arc::ArcAxis::new(s.a, s.b, bulges[i], tol).ok())
-                .flatten();
             let base = self.walls[i].base.as_ref().filter(|_| bulges[i] == 0.0);
-            // the wall core under a roof reaches the bottom of its bearing layer, the finish reaches the roof bottom
-            let core_top = self.model.wall_top_core(self.walls[i].id).ok().flatten().filter(|_| bulges[i] == 0.0);
-            let core = if core_top.is_some() { self.model.wall_core_layers(wt).unwrap_or_default() } else { vec![] };
             let shaped = |m: &ddc_geom::mesh::Mesh, l: usize| {
                 let mut m = m.clone();
-                let t = match (&core_top, core.get(l)) {
-                    (Some(c), Some(true)) => Some(c),
-                    _ => top,
-                };
-                if let Some(t) = t {
-                    match &arc_ax {
-                        Some(ax) => ddc_geom::top::apply_arc(&mut m, ax, s.base, s.height, t),
-                        None => ddc_geom::top::apply(&mut m, s.a, s.dir(), s.base, s.height, t),
-                    }
-                }
+                crown(&mut m, i, l);
                 if let Some(b) = base {
                     ddc_geom::top::apply_base(&mut m, s.a, s.dir(), s.base, b);
                 }
@@ -2894,14 +2893,19 @@ impl Editor {
                 }
             }
         }
-        for (f, b) in fillers.iter().zip(&cut.fillers) {
+        for ((f, b), &(w, l)) in fillers.iter().zip(&cut.fillers).zip(&wc.owners) {
             match b {
-                Ok(b) => meshes.push(mesh(crate::scene_ids::EDITOR_MISC, 3, &b.mesh)),
+                Ok(b) => {
+                    let mut m = b.mesh.clone();
+                    crown(&mut m, w, l);
+                    meshes.push(mesh(crate::scene_ids::EDITOR_MISC, 3, &m));
+                }
                 Err(e) => {
                     issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
                     if let Ok(p) = ddc_geom::Profile::new(f.ring.clone(), vec![], tol) {
-                        if let Ok(m) = ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).triangulate()
+                        if let Ok(mut m) = ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).translated_z(f.zb).triangulate()
                         {
+                            crown(&mut m, w, l);
                             meshes.push(mesh(crate::scene_ids::EDITOR_MISC, 3, &m));
                         }
                     }
