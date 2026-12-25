@@ -1610,3 +1610,35 @@ fn beam_ends_follow_a_moved_wall() {
     closep(beam_axis(&f, b).0, (0.0, 2.0));
     closep(beam_axis(&f, b).1, (6.0, 2.0));
 }
+
+/// Carried at both ends the beam goes with the move as it is; at one end it is stretched along its
+/// line only while that line crosses the moved wall well.
+#[test]
+fn a_followed_beam_is_never_thrown_along_its_wall() {
+    // in the wall, not quite parallel to it
+    let mut f = fx();
+    let w = f.wall((-1.0, 0.0), (7.0, 0.0));
+    let b = girder(&mut f, (0.0, 0.0), (6.0, 0.05), 3.0);
+    f.m.move_elements(&[Target::Wall(w)], (0.0, 1.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((0.0, 1.0), (6.0, 1.05)));
+
+    // one end on the wall, three degrees off it: the end goes with the wall, either way
+    for dy in [-0.5, 0.5] {
+        let mut f = fx();
+        let w = f.wall((-1.0, 0.0), (1.0, 0.0));
+        let e = (6.0 * 3f64.to_radians().cos(), 6.0 * 3f64.to_radians().sin());
+        let b = girder(&mut f, (0.0, 0.0), e, 3.0);
+        f.m.move_elements(&[Target::Wall(w)], (0.0, dy)).unwrap();
+        assert_eq!(beam_axis(&f, b), ((0.0, dy), e));
+    }
+
+    // two walls moved together
+    let mut f = fx();
+    let (w, v) = (f.wall((0.0, 0.0), (0.0, 4.0)), f.wall((6.0, 0.0), (6.0, 4.0)));
+    let b = girder(&mut f, (0.0, 2.0), (6.0, 2.0), 3.0);
+    f.m.move_elements(&[Target::Wall(w), Target::Wall(v)], (1.0, 3.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 5.0)));
+    // a wall that slides out from under the end takes it along
+    f.m.move_elements(&[Target::Wall(v)], (0.0, 3.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 8.0)));
+}

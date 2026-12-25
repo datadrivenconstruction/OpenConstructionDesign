@@ -1634,6 +1634,8 @@ mod tests {
                 join_end: ddc_model::BeamJoin::Auto,
             })
             .unwrap();
+        // a pinned beam does not follow its column
+        m.pin(&[("beam", beam)]).unwrap();
         let base = Baseline::capture(&m).unwrap();
         let mut out = vec![];
         loose_issues(&m, &base, &mut out);
