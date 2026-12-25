@@ -8,6 +8,7 @@ use ddc_app::editor::Editor;
 use ddc_app::shell::settings_win::PAGE_ABOUT;
 use ddc_app::shell::EditorApp;
 use ddc_app::update::{self, Freq, Outcome, Release, Settings, Status};
+use ddc_ui::theme::space;
 use ddc_ui::Lang;
 use egui::{Event, Id, Rect, Shape};
 use std::path::PathBuf;
@@ -67,6 +68,8 @@ struct Win {
     size: egui::Vec2,
     /// Texts drawn in the last frame; one that was cut ends with "…".
     texts: Vec<String>,
+    /// Where each can be seen.
+    seen: Vec<(String, Rect)>,
 }
 
 impl Win {
@@ -88,7 +91,7 @@ impl Win {
         }
         let ctx = ddc_ui::theme::headless_ctx();
         ctx.set_pixels_per_point(scale);
-        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale, texts: vec![] };
+        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale, texts: vec![], seen: vec![] };
         w.frame(vec![]);
         w
     }
@@ -103,7 +106,14 @@ impl Win {
         };
         let out = self.ctx.clone().run(input, |c| self.a.ui(c, None));
         self.texts.clear();
-        out.shapes.iter().for_each(|s| texts(&s.shape, &mut self.texts));
+        self.seen.clear();
+        for s in &out.shapes {
+            texts(&s.shape, &mut self.texts);
+            if let Shape::Text(t) = &s.shape {
+                let r = s.shape.visual_bounding_rect().intersect(s.clip_rect);
+                self.seen.push((t.galley.text().to_owned(), r));
+            }
+        }
     }
 
     fn frames(&mut self, n: usize) {
@@ -466,5 +476,70 @@ fn update_popup_says_how_to_switch_the_check_off() {
         let title = w.a.sh.cat.t("settings.title");
         assert!(w.texts.contains(&title), "start screen {start_screen}: no settings in {:?}", w.texts);
         assert!(!w.shown(), "start screen {start_screen}: popup over the settings");
+    }
+}
+
+#[test]
+fn update_popup_comes_at_every_start_of_the_day_and_offline() {
+    let _g = alone();
+    let answer = |status| Outcome { status, unfit_below: None };
+    stored(CURRENT, Freq::Startup, "");
+    let mut w = Win::start(false);
+    assert!(!w.shown());
+    // the one request of the day finds it
+    update::finish(answer(Status::Newer(release(NEWER))), false);
+    w.frames(2);
+    assert!(w.shown());
+    for start in ["second", "third"] {
+        for start_screen in [false, true] {
+            let mut w = Win::start(start_screen);
+            w.frames(10);
+            assert!(w.shown(), "{start} start of the day, start screen {start_screen}");
+            w.click_cross();
+            assert!(!w.shown());
+        }
+    }
+    // no network: the stored answer still tells, nothing else is said
+    for _ in 0..2 {
+        let mut w = Win::start(false);
+        let messages = w.a.sh.toasts.live.len();
+        update::finish(answer(Status::Unknown("no network".into())), false);
+        w.frames(5);
+        assert!(w.shown(), "offline");
+        assert_eq!(w.a.sh.toasts.live.len(), messages, "offline: a message about it");
+        assert!(!update::dialog_open());
+    }
+    // updated: the stored version is the installed one
+    let last = Settings { freq: Freq::Startup, last: 0, seen: NEWER.into(), skip: String::new(), ran: "0.0.1".into() };
+    std::fs::write(folder().join("update.txt"), last.text()).unwrap();
+    std::fs::write(folder().join("update_notes.json"), update::release_text(&release(CURRENT))).unwrap();
+    for start_screen in [false, true] {
+        let mut w = Win::start(start_screen);
+        w.frames(5);
+        assert!(!w.shown() && !w.card(), "after updating, start screen {start_screen}");
+    }
+}
+
+#[test]
+fn update_popup_never_covers_the_sample_button() {
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for px in [(1600.0, 1000.0), (1366.0, 768.0), (1280.0, 720.0)] {
+            let mut w = Win::start_as(true, lang, 1.5);
+            w.size = egui::vec2(px.0, px.1) / 1.5;
+            w.frames(20);
+            let at = format!("{lang:?}, {px:?} at 150 %");
+            assert!(w.shown(), "{at}");
+            let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+            let label = w.a.sh.cat.t("empty.start_recent.action");
+            let shown = ddc_ui::rtl::display(&label).into_owned();
+            let sample: Vec<Rect> = w.seen.iter().filter(|(t, _)| *t == label || *t == shown).map(|(_, r)| *r).collect();
+            // in the lowest windows the page may end above the button: it is scrolled to, not covered
+            assert!(px.1 < 1000.0 || sample.iter().any(|r| r.is_positive()), "{at}: no button in {:?}", w.texts);
+            for r in sample.iter().filter(|r| r.is_positive()) {
+                assert!(!r.expand(space::SM).intersects(popup), "{at}: {r:?} under {popup:?}");
+            }
+        }
     }
 }
