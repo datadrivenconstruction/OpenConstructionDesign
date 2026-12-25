@@ -2691,70 +2691,48 @@ mod tests {
             }
         }
         assert!(table.iter().any(|(s, _)| s == "WA"), "{table:?}");
-        // one editor alive at a time: a second one opens a window that takes the keys
         drop(probe);
-        // a command that asks for a file answers "cancelled" instead of opening a dialog
-        crate::file_pick::script_picks(vec![]);
+        // Each comparison has its own thread: a command may leave a window open in thread state
+        // (the analytical model), and that window would take the next sequence's keys.
+        let compare = |seq: &str, id: &str, latin: bool| {
+            // a command that asks for a file answers "cancelled" instead of opening a dialog
+            crate::file_pick::script_picks(vec![]);
+            let want = std::thread::scope(|s| {
+                s.spawn(|| {
+                    crate::file_pick::script_picks(vec![]);
+                    let mut a = app();
+                    a.ed.set_mode(Mode::Select);
+                    let ctx = egui::Context::default();
+                    frame(&mut a, &ctx, 0.0, vec![]);
+                    a.run(id);
+                    frame(&mut a, &ctx, 0.1, vec![]);
+                    state(&a)
+                })
+                .join()
+                .unwrap()
+            });
+            let mut a = app();
+            a.ed.set_mode(Mode::Select);
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            for (n, ch) in seq.chars().enumerate() {
+                let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
+                // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
+                let typed = if latin { ch.to_lowercase().to_string() } else { "\u{444}".to_string() };
+                frame(&mut a, &ctx, 0.1 * (n + 1) as f64, vec![letter(key), egui::Event::Text(typed)]);
+            }
+            let left = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
+            frame(&mut a, &ctx, 0.4, vec![]);
+            let got = state(&a);
+            (left || want != got).then(|| format!("{seq} {id} latin={latin} text_left={left}: {got} / ribbon {want}"))
+        };
         let mut wrong = vec![];
         for (seq, id) in &table {
             for latin in [true, false] {
-                let mut by_ribbon = app();
-                by_ribbon.ed.set_mode(Mode::Select);
-                let ctx = egui::Context::default();
-                frame(&mut by_ribbon, &ctx, 0.0, vec![]);
-                by_ribbon.run(id);
-                frame(&mut by_ribbon, &ctx, 0.1, vec![]);
-                let want = state(&by_ribbon);
-                drop(by_ribbon);
-
-                let mut by_keys = app();
-                by_keys.ed.set_mode(Mode::Select);
-                let ctx = egui::Context::default();
-                frame(&mut by_keys, &ctx, 0.0, vec![]);
-                // why a key was not taken, printed with a failure
-                let gate = format!(
-                    "ready={} modal={} typing={} window={:?} review={}",
-                    by_keys.seq_ready(),
-                    by_keys.modal_up(),
-                    ctx.wants_keyboard_input(),
-                    ui_kit::key_owner(&ctx),
-                    crate::ai::ui::review_keys_live()
-                );
-                // a window that holds the keys is named by what it shows
-                let gate = match ui_kit::key_owner(&ctx) {
-                    ui_kit::KeyOwner::Window(w) => {
-                        let rect = ctx.memory(|m| m.area_rect(w));
-                        let out = ctx.run(egui::RawInput::default(), |c| by_keys.ui(c, None));
-                        let texts: Vec<String> = out
-                            .shapes
-                            .iter()
-                            .filter_map(|s| match &s.shape {
-                                egui::Shape::Text(t) if rect.is_some_and(|r| r.contains(t.pos)) => {
-                                    Some(t.galley.text().to_string())
-                                }
-                                _ => None,
-                            })
-                            .take(6)
-                            .collect();
-                        format!("{gate} shows {rect:?} {texts:?}")
-                    }
-                    _ => gate,
-                };
-                for (n, ch) in seq.chars().enumerate() {
-                    let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
-                    // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
-                    let typed = if latin { ch.to_lowercase().to_string() } else { "\u{444}".to_string() };
-                    frame(&mut by_keys, &ctx, 0.1 * (n + 1) as f64, vec![letter(key), egui::Event::Text(typed)]);
-                }
-                let left = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
-                frame(&mut by_keys, &ctx, 0.4, vec![]);
-                let got = state(&by_keys);
-                if left || want != got {
-                    wrong.push(format!("{seq} {id} latin={latin} text_left={left} {gate}: {got} / ribbon {want}"));
-                }
+                let one = std::thread::scope(|s| s.spawn(|| compare(seq, id, latin)).join().unwrap());
+                wrong.extend(one);
             }
         }
-        crate::file_pick::clear_script();
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
