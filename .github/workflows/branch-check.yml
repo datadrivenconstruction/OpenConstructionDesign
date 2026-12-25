@@ -53,6 +53,14 @@ jobs:
               [ $rc = 0 ] || exit 1
               continue
             fi
+            if [ "$kind" = :h01 ]; then
+              git checkout -q -f "$s"
+              rc=0
+              cargo test --locked -p ddc-app --test app_ai_b e2e_ai_h01_tower::h01_tower_through -- --nocapture > h01.log 2>&1 || rc=1
+              { echo "$v exit $rc"; grep -hE " mem |test result:|panicked|^error" h01.log; } | tee -a "$GITHUB_STEP_SUMMARY"
+              [ $rc = 0 ] || exit 1
+              continue
+            fi
             case "$kind" in
               :smallcache) sed -i 's/^        tolerant: true,$/        tolerant: true, pages: 8, leaves: 2 << 20,/' crates/io/src/ifc/big.rs ;;
               :oldpath) sed -i '/^pub fn import_ifc_file_with/,/^}/ s/if cfg!(target_arch = "wasm32") {/if true {/' "$imp" ;;
