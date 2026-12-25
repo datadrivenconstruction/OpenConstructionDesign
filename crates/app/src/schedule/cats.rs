@@ -607,7 +607,7 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Ro
     }
     if cat == Cat::Components {
         if let Some(d) = cols.iter().position(|c| c.key == IFC_COL) {
-            super::recipes::append(ed, &mut cols, &mut rows, d, lang, &crate::recipe_calc::load_prices());
+            super::recipes::append(ed, level, &mut cols, &mut rows, d, lang, &crate::recipe_calc::load_prices());
         }
         ifc_classes(&cols, &mut rows);
     }
@@ -651,6 +651,32 @@ mod tests {
         assert!(tb.rows.iter().all(|r| r.vals.len() == tb.cols.len()));
         if crate::recipe_calc::load_prices().is_empty() {
             assert!(!tb.cols.iter().any(|c| c.key == super::super::recipes::COST));
+        }
+    }
+
+    #[test]
+    fn recipe_columns_are_filled_on_every_level_of_the_schedule() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let def = "ddcf 3\nfamily Panel\nversion 1.0.0\nuid 00c0ffee\nlicense CC-BY-4.0\nauthor \"A\"\nprovenance \"own work\"\n\
+                   param Width length type 1m\nparam Height length type 1m\nextrude Body rect(0, 0, Width, 0.1m) z(0, Height)\ntype \"Std\" Width=2m\n\
+                   recipe \"Standard\" checked m2 Width * Height\nwork \"Standard\" cwicr:W1 m2 1\nresource \"Standard\" cwicr:labour labour h 0.5\n";
+        let fam = e.model.load_family(def).unwrap();
+        let wt = e.model.comp_types(fam).unwrap().into_iter().find(|t| t.1 == "Std").unwrap().0;
+        let low = e.level;
+        let up = e.model.add_level("Upper", 3.0).unwrap();
+        for lv in [low, up] {
+            e.model.add_component(&ddc_model::CompSpec::at(lv, wt, 0.0, 0.0)).unwrap();
+        }
+        e.reload().unwrap();
+        for open in [low, up] {
+            e.level = open;
+            let tb = super::super::build_pair(&e, Cat::Components, &super::super::Scope::Building).0;
+            let at = |k: &str| tb.cols.iter().position(|c| c.key == k).unwrap_or_else(|| panic!("no column {k}"));
+            assert_eq!(tb.rows.len(), 2);
+            for r in &tb.rows {
+                assert_eq!(r.vals[at(super::super::recipes::QTY)], Val::N(2.0), "open level {open}");
+                assert_eq!(r.vals[at(super::super::recipes::LABOUR)], Val::N(1.0), "open level {open}");
+            }
         }
     }
 

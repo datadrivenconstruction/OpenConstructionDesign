@@ -20,7 +20,7 @@ pub const COST: &str = "rcost";
 
 /// Appends the recipe columns to a component table; `def_col` is the column holding the
 /// family definition text. Rows keep their order and ids.
-pub fn append(ed: &Editor, cols: &mut Vec<Col>, rows: &mut [Row], def_col: usize, lang: Lang, prices: &Prices) {
+pub fn append(ed: &Editor, level: i64, cols: &mut Vec<Col>, rows: &mut [Row], def_col: usize, lang: Lang, prices: &Prices) {
     let mut fams: HashMap<String, Option<Family>> = HashMap::new();
     for r in rows.iter() {
         if let Some(Val::T(d)) = r.vals.get(def_col) {
@@ -35,7 +35,7 @@ pub fn append(ed: &Editor, cols: &mut Vec<Col>, rows: &mut [Row], def_col: usize
         .sql()
         .prepare("SELECT c.id, t.vals, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')) FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.level=?1")
         .and_then(|mut st| {
-            st.query_map([ed.level], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?.collect::<Result<_, _>>()
+            st.query_map([level], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?.collect::<Result<_, _>>()
         })
         .unwrap_or_default();
     let priced = !prices.is_empty();
