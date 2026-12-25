@@ -83,12 +83,7 @@ fn walls(m: &ddc_model::Model) -> Vec<WallLine> {
         .and_then(|mut st| {
             st.query_map([], |r| {
                 let base: f64 = r.get(4)?;
-                let profile = r.get::<_, Option<String>>(7)?.and_then(|t| ddc_model::parse_top_profile(&t));
-                let height = match profile {
-                    None => r.get(5)?,
-                    Some(p) if !r.get::<_, bool>(8)? && p.iter().all(|q| (q.1 - p[0].1).abs() < 1e-6) => p[0].1,
-                    Some(_) => f64::NEG_INFINITY,
-                };
+                let height: f64 = r.get(5)?;
                 Ok(WallLine {
                     a: v2(r.get(0)?, r.get(1)?),
                     b: v2(r.get(2)?, r.get(3)?),
