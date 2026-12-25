@@ -251,3 +251,46 @@ fn points_in_a_row_leave_no_open_edge_inside_the_face() {
         assert!(open.is_empty(), "windows at {windows:?}: {open:?}");
     }
 }
+
+/// Rounded points in the middle of an edge go, on both faces of it and with the sliver between
+/// them; a corner a hair further off the line stays.
+#[test]
+fn points_in_the_middle_of_an_edge_are_taken_out() {
+    let p = crate::Profile::new(vec![v2(0.0, 0.0), v2(4.0, 0.0), v2(4.0, 0.3), v2(0.0, 0.3)], vec![], crate::Tol::default()).unwrap();
+    let whole = crate::Solid::extrude(&p, 3.0, crate::Tol::default()).triangulate().unwrap();
+    // the edge between two faces parted at `at`, `off` beside its line
+    let part = |m: &mut Mesh, at: f64, off: f64| {
+        let on = |m: &Mesh, i: u32| {
+            let q = m.positions[i as usize];
+            q.y.abs() < 1e-6 && (q.z - 3.0).abs() < 1e-6
+        };
+        let x = |m: &Mesh, i: u32| m.positions[i as usize].x;
+        let new = m.positions.len() as u32;
+        m.positions.push(v3(at, off, 3.0 - off));
+        for n in 0..m.triangles.len() {
+            let t = m.triangles[n];
+            let k = (0..3).find(|&k| on(m, t[k]) && on(m, t[(k + 1) % 3]) && (x(m, t[k]) - at) * (x(m, t[(k + 1) % 3]) - at) < 0.0);
+            if let Some(k) = k {
+                m.triangles[n][k] = new;
+                let mut u = t;
+                u[(k + 1) % 3] = new;
+                m.triangles.push(u);
+                m.face_of.push(m.face_of[n]);
+            }
+        }
+    };
+    let mut m = whole.clone();
+    assert!(!drop_middle_points(&mut m), "a clean body has none");
+    part(&mut m, 1.0, 4e-16);
+    part(&mut m, 2.5, -4e-16);
+    assert!(m.is_watertight() && m.triangles.len() == whole.triangles.len() + 4);
+    assert!(drop_middle_points(&mut m));
+    assert!(m.is_watertight() && m.triangles.len() == whole.triangles.len());
+    assert!(m.triangles.iter().flatten().all(|&i| (i as usize) < whole.positions.len()));
+    assert!((m.volume() - 3.6).abs() < 1e-12);
+
+    let mut m = whole.clone();
+    part(&mut m, 1.0, 1e-7);
+    assert!(!drop_middle_points(&mut m), "a real corner");
+    assert_eq!(m.triangles.len(), whole.triangles.len() + 2);
+}

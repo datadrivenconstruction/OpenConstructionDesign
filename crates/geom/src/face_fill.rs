@@ -268,6 +268,78 @@ fn refill(mesh: &mut Mesh, touched: &[bool], from: usize, check: bool) -> usize 
     fresh.len()
 }
 
+/// Takes out the points in the middle of a straight edge between two planar faces (every face id
+/// one plane): a cut leaves them there, rounded, and by that last bit the triangles at the edge
+/// overlap. The faces are filled again without them. False when there are none or a face does not
+/// fill; the mesh then stays as it was. Positions keep their index.
+pub(crate) fn drop_middle_points(mesh: &mut Mesh) -> bool {
+    /// How far off the line a rounded point may lie, m.
+    const OFF: f64 = 1e-9;
+    let mut by_face = BTreeMap::<u32, Vec<[u32; 3]>>::new();
+    for (t, &f) in mesh.triangles.iter().zip(&mesh.face_of) {
+        by_face.entry(f).or_default().push(*t);
+    }
+    let mut faces_at = HashMap::<u32, HashSet<u32>>::new();
+    for (&f, ts) in &by_face {
+        for &v in ts.iter().flatten() {
+            faces_at.entry(v).or_default().insert(f);
+        }
+    }
+    let mut loops = BTreeMap::<u32, Vec<Vec<u32>>>::new();
+    // the neighbours of a point along the outlines it is on
+    let mut beside = BTreeMap::<u32, Vec<[u32; 2]>>::new();
+    for (&f, ts) in &by_face {
+        let Some(ls) = boundary_loops(ts) else { return false };
+        for l in &ls {
+            for (k, &v) in l.iter().enumerate() {
+                let (p, q) = (l[(k + l.len() - 1) % l.len()], l[(k + 1) % l.len()]);
+                beside.entry(v).or_default().push([p.min(q), p.max(q)]);
+            }
+        }
+        loops.insert(f, ls);
+    }
+    let pos = |i: u32| mesh.positions[i as usize];
+    let middle: HashSet<u32> = beside
+        .iter()
+        .filter(|(v, n)| {
+            let (o, p, q) = (pos(**v), pos(n[0][0]), pos(n[0][1]));
+            let (d, e) = (q - p, o - p);
+            faces_at[*v].len() == 2 && n.len() == 2 && n[0] == n[1] && (o - q).dot(e) < 0.0 && d.cross(e).len() <= OFF * d.len()
+        })
+        .map(|(v, _)| *v)
+        .collect();
+    if middle.is_empty() {
+        return false;
+    }
+    let (mut triangles, mut face_of) = (vec![], vec![]);
+    for (f, ls) in &mut loops {
+        let mut hit = false;
+        for l in ls.iter_mut() {
+            let n = l.len();
+            l.retain(|v| !middle.contains(v));
+            hit |= l.len() < n;
+        }
+        // a sliver between the two faces goes away with its point
+        ls.retain(|l| l.len() > 2);
+        let ts = match (hit, ls.is_empty()) {
+            (false, _) => by_face[f].clone(),
+            (true, true) => continue,
+            (true, false) => match fill_loops(&mesh.positions, ls) {
+                Some(ts) => ts,
+                None => return false,
+            },
+        };
+        face_of.resize(face_of.len() + ts.len(), *f);
+        triangles.extend(ts);
+    }
+    let clean = Mesh { positions: mesh.positions.clone(), triangles, face_of };
+    let sound = clean.is_watertight();
+    if sound {
+        *mesh = clean;
+    }
+    sound
+}
+
 /// Every vertex of `ts` within the loop-planarity tolerance of the plane of `loops`.
 fn face_in_plane(pos: &[V3], ts: &[[u32; 3]], loops: &[Vec<u32>]) -> bool {
     let n = loops.iter().fold(V3::default(), |a, l| a + newell(pos, l));

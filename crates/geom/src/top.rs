@@ -429,6 +429,7 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
     let raised = base + top.iter().fold(height, |m, t| m.max(t.1)) + 1.0;
     // in the wall's own frame a step and a face in its plane have exactly the same u
     let mut local = mesh.clone();
+    crate::face_fill::drop_middle_points(&mut local);
     let mut own = HashMap::<[u64; 3], V3>::new();
     let bits = |p: V3| [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()];
     for (i, p) in local.positions.iter_mut().enumerate() {
@@ -478,7 +479,7 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
         let f = if upright { step } else { lid };
         space.face_of.extend([f, f]);
     }
-    // a cut body, often cut above before its bottom: rounding may fold a needle of it, no reason to refuse
+    // the body comes from `cut_prism`, often cut above before its bottom
     let cut = match crate::csg2::mesh_boolean_after(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default(), true) {
         Ok(cut) => cut,
         Err(_e) => {

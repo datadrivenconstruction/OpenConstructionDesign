@@ -837,8 +837,8 @@ pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool
     mesh_boolean_after(a, b, op, tol, false)
 }
 
-/// [`mesh_boolean`] where `a` is the output of an earlier boolean of checked operands, so
-/// its self-crossing check is skipped (repeated cuts check only what each cut adds).
+/// [`mesh_boolean`] where `a` is known not to cross itself, so that check is skipped: the output of
+/// an earlier boolean (repeated cuts check only what each cut adds) or a wall body from `cut_prism`.
 pub fn mesh_boolean_after(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol, a_checked: bool) -> Result<MeshBool, MeshBoolError> {
     let mut ctx = Ctx::new(a, b, tol)?;
     let (na, n) = (ctx.na, ctx.tris.len());
