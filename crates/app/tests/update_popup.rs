@@ -6,9 +6,9 @@
 
 use ddc_app::editor::Editor;
 use ddc_app::shell::EditorApp;
-use ddc_app::update::{self, Freq, Release, Settings};
+use ddc_app::update::{self, Freq, Outcome, Release, Settings, Status};
 use ddc_ui::Lang;
-use egui::{Event, Id, Rect};
+use egui::{Event, Id, Rect, Shape};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
@@ -33,17 +33,29 @@ fn folder() -> PathBuf {
     ddc_app::gfx::data_dir().unwrap()
 }
 
-/// What an earlier run left behind.
-fn stored(version: &str, freq: Freq, skip: &str) {
-    let s = Settings { freq, last: 0, seen: String::new(), skip: skip.into(), ran: CURRENT.into() };
-    std::fs::write(folder().join("update.txt"), s.text()).unwrap();
-    let r = Release {
+fn release(version: &str) -> Release {
+    Release {
         version: version.into(),
         date: "2026-12-01".into(),
         summary: "- Faster sections\n- Fixes".into(),
         url: String::new(),
-    };
-    std::fs::write(folder().join("update_notes.json"), update::release_text(&r)).unwrap();
+    }
+}
+
+/// What an earlier run left behind; the user chose `freq`.
+fn stored(version: &str, freq: Freq, skip: &str) {
+    let s = Settings { freq, last: 0, seen: String::new(), skip: skip.into(), ran: CURRENT.into() };
+    std::fs::write(folder().join("update.txt"), s.text()).unwrap();
+    std::fs::write(folder().join("update_ask.txt"), "1\n").unwrap();
+    std::fs::write(folder().join("update_notes.json"), update::release_text(&release(version))).unwrap();
+}
+
+fn texts(s: &Shape, out: &mut Vec<String>) {
+    match s {
+        Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+        Shape::Text(t) => out.push(t.galley.text().to_owned()),
+        _ => {}
+    }
 }
 
 struct Win {
@@ -51,6 +63,8 @@ struct Win {
     ctx: egui::Context,
     t: f64,
     size: egui::Vec2,
+    /// Texts drawn in the last frame.
+    texts: Vec<String>,
 }
 
 impl Win {
@@ -72,7 +86,7 @@ impl Win {
         }
         let ctx = ddc_ui::theme::headless_ctx();
         ctx.set_pixels_per_point(scale);
-        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale };
+        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale, texts: vec![] };
         w.frame(vec![]);
         w
     }
@@ -85,7 +99,9 @@ impl Win {
             events,
             ..Default::default()
         };
-        let _ = self.ctx.clone().run(input, |c| self.a.ui(c, None));
+        let out = self.ctx.clone().run(input, |c| self.a.ui(c, None));
+        self.texts.clear();
+        out.shapes.iter().for_each(|s| texts(&s.shape, &mut self.texts));
     }
 
     fn frames(&mut self, n: usize) {
@@ -94,6 +110,32 @@ impl Win {
 
     fn shown(&self) -> bool {
         self.a.sh.toasts.live.iter().any(update::is_popup)
+    }
+
+    /// The card of a newer version on the start screen.
+    fn card(&self) -> bool {
+        let hide = self.a.sh.cat.t("update_check.card.hide");
+        self.texts.iter().any(|t| *t == hide)
+    }
+
+    /// To the editor and back to the start screen.
+    fn away_and_back(&mut self) {
+        self.a.chrome.start.open = false;
+        self.frames(5);
+        self.a.open_start();
+        self.frames(5);
+        assert!(self.a.chrome.start.open);
+    }
+
+    fn escape(&mut self) {
+        self.frame(vec![Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        self.frames(2);
     }
 
     fn click(&mut self, r: Rect) {
@@ -251,4 +293,70 @@ fn update_popup_stands_inside_the_window_above_the_status_bar() {
             }
         }
     }
+}
+
+#[test]
+fn update_card_is_not_shown_beside_or_after_the_popup() {
+    let _g = alone();
+    // the card can be drawn and found: from the first frame and after the way back
+    let mut w = Win::start(true);
+    update::demo(&mut w.a, "card").unwrap();
+    w.frame(vec![]);
+    assert!(w.card() && !w.shown(), "the counterpart must show: {:?}", w.texts);
+    w.away_and_back();
+    assert!(w.card() && !w.shown(), "the counterpart must show again");
+    update::demo_reset();
+
+    stored(NEWER, Freq::Daily, "");
+    let mut w = Win::start(true);
+    assert!(w.shown() && !w.card(), "first frame");
+    w.frames(10);
+    assert!(w.shown() && !w.card(), "later");
+    w.away_and_back();
+    assert!(w.shown() && !w.card(), "after the editor");
+    w.click_cross();
+    assert!(!w.shown() && !w.card(), "after the cross");
+    w.away_and_back();
+    assert!(!w.shown() && !w.card(), "closed, after the editor");
+    // the popup steps aside for a dialog: no card in the gap, none afterwards
+    let mut w = Win::start(true);
+    w.frames(5);
+    w.click_whats_new();
+    assert!(update::dialog_open() && !w.shown() && !w.card(), "under the dialog");
+    w.escape();
+    assert!(!update::dialog_open() && !w.shown() && !w.card(), "after the dialog");
+    // hidden for good: neither
+    stored(NEWER, Freq::Daily, NEWER);
+    let mut w = Win::start(true);
+    w.frames(5);
+    assert!(!w.shown() && !w.card(), "skipped");
+}
+
+#[test]
+fn update_found_in_the_session_is_told_once() {
+    let _g = alone();
+    let newer = || Outcome { status: Status::Newer(release(NEWER)), unfit_below: None };
+    // an automatic check: the popup
+    stored(CURRENT, Freq::Daily, "");
+    let mut w = Win::start(false);
+    assert!(!w.shown());
+    update::finish(newer(), false);
+    w.frames(3);
+    assert!(w.shown(), "found by the automatic check");
+    w.away_and_back();
+    assert!(w.shown() && !w.card(), "the popup, not the card");
+    // a manual check while checks are off: its dialog, then the card
+    stored(CURRENT, Freq::Never, "");
+    let mut w = Win::start(false);
+    update::finish(newer(), true);
+    w.frames(3);
+    assert!(update::dialog_open() && !w.shown(), "the dialog tells it");
+    w.escape();
+    assert!(!update::dialog_open());
+    w.away_and_back();
+    assert!(w.card() && !w.shown(), "the card, no popup");
+    // the next start: checks are off, nothing is told
+    let mut w = Win::start(true);
+    w.frames(5);
+    assert!(!w.card() && !w.shown());
 }

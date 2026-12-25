@@ -847,6 +847,8 @@ struct State {
     /// Screenshot scenes: show the notice whatever the settings say.
     forced: bool,
     ask_forced: bool,
+    /// Screenshot scene of the start card: as after a manual check while checks are off.
+    card_forced: bool,
     /// First frame of this run: the automatic check counts its delay from here.
     first_frame: Option<web_time::Instant>,
     /// Version of the popup on screen.
@@ -877,6 +879,7 @@ const FRESH: State = State {
     fresh: false,
     forced: false,
     ask_forced: false,
+    card_forced: false,
     first_frame: None,
     popup: None,
     popup_hidden: None,
@@ -1001,6 +1004,17 @@ pub fn notice() -> Option<Release> {
     with(notice_in)
 }
 
+/// The popup tells about a newer version in this run, also while it steps aside or once it is
+/// closed. Not where checks are off: there only a manual check finds one.
+fn popup_tells(st: &mut State) -> bool {
+    !st.card_forced && (st.forced || settings(st).freq != Freq::Never)
+}
+
+/// The start screen shows the card: a newer version is known and the popup does not tell it.
+pub fn card_due() -> bool {
+    with(|st| notice_in(st).is_some() && !popup_tells(st))
+}
+
 /// The version the editor mark and the start card offer, if any.
 pub fn pending_version() -> Option<String> {
     notice().map(|r| r.version)
@@ -1048,6 +1062,15 @@ pub fn restart() {
     with(|st| *st = FRESH);
 }
 
+/// Hands in the answer of a check as its worker does (tests: no request).
+#[doc(hidden)]
+pub fn finish(o: Outcome, manual: bool) {
+    with(|st| {
+        (st.dialog, st.job_manual) = (st.dialog || manual, manual);
+        st.job = Some(Arc::new(Mutex::new(Some((o, None)))));
+    });
+}
+
 /// A dialog stands over the window, or a window in the corner of the messages.
 fn corner_taken(app: &EditorApp, ctx: &egui::Context) -> bool {
     let screen = ctx.screen_rect();
@@ -1082,7 +1105,7 @@ fn popup(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
             st.popup_hidden = Some(v);
         }
         let r = notice_in(st)?;
-        let wanted = st.forced || settings(st).freq != Freq::Never;
+        let wanted = popup_tells(st);
         if held || st.dialog || !wanted || st.popup_hidden.as_ref() == Some(&r.version) {
             return None;
         }
@@ -1860,12 +1883,12 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
     news_dialog(app, ctx, &demo_release());
 }
 
-/// Screenshot scene of a newer release: `toast`, `dialog`, `news`, `card` (start card and
+/// Screenshot scene of a newer release: `toast`, `start` (the popup on the start screen), `dialog`, `news`, `card` (start card and
 /// `mark` (the editor corner), `ask` (the question card) or `hidden` (after Hide); ui-shot
-/// `update-demo`; card, ask and hidden open the start window.
+/// `update-demo`; start, card, ask and hidden open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "dialog", "news", "card", "mark", "ask", "hidden"].contains(&scene) {
-        return Err("update-demo toast|dialog|news|card|mark|ask|hidden".into());
+    if !["toast", "start", "dialog", "news", "card", "mark", "ask", "hidden"].contains(&scene) {
+        return Err("update-demo toast|start|dialog|news|card|mark|ask|hidden".into());
     }
     let rel = demo_release();
     with(|st| {
@@ -1873,6 +1896,7 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         st.booted = true;
         st.forced = scene != "ask";
         st.ask_forced = scene == "ask";
+        st.card_forced = scene == "card";
         let skip = if scene == "hidden" { "9.0.0" } else { "" };
         st.settings = Some(Settings { seen: "9.0.0".into(), skip: skip.into(), ..Settings::default() });
         st.release = (scene != "ask").then(|| rel.clone());
@@ -1881,8 +1905,8 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         st.news = (scene == "news").then(|| rel.clone());
         (st.popup, st.popup_hidden) = (None, None);
     });
-    // card, ask and hidden are the start window; mark is the editor corner
-    if ["card", "ask", "hidden"].contains(&scene) {
+    // start, card, ask and hidden are the start window; mark is the editor corner
+    if ["start", "card", "ask", "hidden"].contains(&scene) {
         app.prefs.onboarded = true;
         app.open_start();
     }
@@ -1893,7 +1917,7 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
 pub fn demo_reset() {
     with(|st| {
         (st.dialog, st.result, st.news, st.release) = (false, None, None, None);
-        (st.forced, st.ask_forced) = (false, false);
+        (st.forced, st.ask_forced, st.card_forced) = (false, false, false);
         (st.popup, st.popup_hidden, st.popup_told) = (None, None, None);
     });
 }

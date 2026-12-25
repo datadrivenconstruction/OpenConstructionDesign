@@ -696,10 +696,11 @@ impl EditorApp {
         act
     }
 
-    /// The question about update checks (once, until answered) or the card of a newer version.
+    /// The question about update checks (once, until answered), or the card of a newer version
+    /// that no popup tells about.
     fn start_update_notice(&mut self, ui: &mut egui::Ui) {
         let st = &mut self.chrome.start;
-        let show_card = *st.notice.get_or_insert_with(|| crate::update::notice().is_some());
+        let show_card = *st.notice.get_or_insert_with(crate::update::card_due);
         st.ask_update |= self.prefs.onboarded && !self.chrome.onboard.open && crate::update::ask_due();
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         if st.ask_update && crate::update::ask_due() {
@@ -707,11 +708,11 @@ impl EditorApp {
                 crate::update::answer(yes);
             }
             ui.add_space(space::XL);
-        } else if show_card {
+        } else if show_card && crate::update::card_due() {
             if let Some(a) = crate::update::card(ui, th, c) {
                 crate::update::run_card(self, a);
             }
-            if crate::update::notice().is_some() {
+            if crate::update::card_due() {
                 ui.add_space(space::XL);
             }
         }
