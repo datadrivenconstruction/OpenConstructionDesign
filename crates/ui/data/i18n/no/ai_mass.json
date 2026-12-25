@@ -2,6 +2,8 @@
  "ai.reimport.delete_title": "{file}: slett elementer som ikke lenger finnes i filen ({n}); endret her og beholdt: {edited}",
  "ai.issue.mass_delete": "{0} av {1} elementer ville blitt slettet. Personen må bekrefte dette",
  "ai.issue.wipe": "Planen ville slettet alle {1} elementer i modellen ({0} slettet). Den brukes aldri i ett trinn",
+ "ai.issue.delete_allowed": "Elementer som slettes: {0}",
+ "ai.plan.delete_allow": "Tillat sletting av elementer: {n}",
  "ai.issue.torn_blocked": "Føring {0} ({1}) blir liggende uten tilkobling: den kan ikke følge {2}",
  "ai.issue.torn_cable": "En kabel på {0} er uten tilkobling: koblingen på {1} finnes ikke lenger",
  "ai.issue.torn_gone": "Føring {0} ({1}) blir liggende uten tilkobling: koblingen på {2} finnes ikke lenger",

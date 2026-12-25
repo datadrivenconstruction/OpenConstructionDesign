@@ -1547,6 +1547,21 @@ impl Core {
         if self.target == catalog::Target::Main {
             issues.extend(mass.iter().cloned());
         }
+        // once ticked the blocks are gone: the card and its checkbox still say what is deleted
+        if self.plan.allow_large && !mass.iter().any(|i| i.text_key == "ai.issue.wipe") {
+            let asked = validate::mass_issues_of(&self.ed.model, &tally, false);
+            let over = (tally.size.deleted > caps.delete_above).then_some(tally.size.deleted);
+            if let Some(n) = super::receipt::mass_blocked(&asked).map(|m| m.0).or(over) {
+                issues.push(PlanIssue {
+                    level: IssueLevel::Warn,
+                    item: None,
+                    el: None,
+                    text_key: "ai.issue.delete_allowed",
+                    args: vec![n.to_string()],
+                    names: vec![],
+                });
+            }
+        }
         issues.extend(super::rel_value::skip_issues(&self.plan));
         issues.extend(validate::truncation_issues(shown_rows, scan.total));
         self.note_variant_audit(&issues);
