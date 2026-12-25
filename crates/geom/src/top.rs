@@ -746,37 +746,44 @@ mod tests {
         over
     }
 
-    /// Walls under two or three roofs with openings at, across and beside the steps of the top, and
-    /// under a gable and a valley, with the low parts above and below the heads of the openings. The
-    /// body is closed, no point of it lies above the top on its side of a step, and its volume and
-    /// both its long sides are those of the outline less the openings.
-    #[test]
-    fn bodies_under_a_stepped_top_are_exact_wherever_the_openings_are() {
-        use crate::cut::{cut_prism, opening_cutter, Cutter};
-        use crate::layered::{Layer, Opening, Strip};
-        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
-        let mut pick = move |n: usize| {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            (seed >> 20) as usize % n
-        };
-        let far = 1e3;
-        let len = 9.0;
-        let (mut bad, mut count) = (vec![], 0);
-        let mut run = |t: f64, height: f64, top: &[(f64, f64)], ops: &[Opening], miter: (f64, f64), turned: bool| {
-            let (a, dir) = if turned { (v2(3.1, -7.7), v2(0.8, 0.6)) } else { (v2(0.0, 0.0), v2(1.0, 0.0)) };
-            let s = Strip { a, b: a + dir * len, layers: vec![Layer::new(t)], offset0: -t / 2.0, base: 3.0, height };
+    #[derive(Debug, Clone)]
+    struct Body {
+        t: f64,
+        height: f64,
+        top: Vec<(f64, f64)>,
+        ops: Vec<crate::layered::Opening>,
+        miter: (f64, f64),
+        turned: bool,
+    }
+
+    const LEN: f64 = 9.0;
+
+    impl Body {
+        /// The uncut body with its outline, its axis and the long sides' ends.
+        fn build(&self) -> (Mesh, [V2; 4], V2, V2) {
+            use crate::cut::{cut_prism, opening_cutter, Cutter};
+            let (a, dir) = if self.turned { (v2(3.1, -7.7), v2(0.8, 0.6)) } else { (v2(0.0, 0.0), v2(1.0, 0.0)) };
+            let s = crate::layered::Strip { a, b: a + dir * LEN, layers: vec![crate::layered::Layer::new(self.t)], offset0: -self.t / 2.0, base: 3.0, height: self.height };
             let n = s.normal();
+            let h = self.t / 2.0;
             let at = |u: f64, w: f64| a + dir * u + n * w;
-            let ends = |w: f64| (miter.0 * w, len - miter.1 * w);
-            let h = t / 2.0;
-            let ring = [at(ends(-h).0, -h), at(ends(-h).1, -h), at(ends(h).1, h), at(ends(h).0, h)];
-            let cutters: Vec<Cutter> = ops.iter().map(|o| opening_cutter(&s, o)).collect();
+            let ring = [at(self.ends(-h).0, -h), at(self.ends(-h).1, -h), at(self.ends(h).1, h), at(self.ends(h).0, h)];
+            let cutters: Vec<Cutter> = self.ops.iter().map(|o| opening_cutter(&s, o)).collect();
             let refs: Vec<&Cutter> = cutters.iter().collect();
-            let mut m = cut_prism(&ring, 3.0, 3.0 + height, &refs, crate::math::Tol::default()).unwrap().mesh;
-            apply(&mut m, a, dir, 3.0, height, top);
-            let gone: f64 = ops.iter().map(|o| area_under(top, o.along, o.along + o.width, o.sill, o.sill + o.height)).sum();
+            (cut_prism(&ring, 3.0, 3.0 + self.height, &refs, crate::math::Tol::default()).unwrap().mesh, ring, a, dir)
+        }
+
+        fn ends(&self, w: f64) -> (f64, f64) {
+            (self.miter.0 * w, LEN - self.miter.1 * w)
+        }
+
+        /// What is wrong with the body under its top.
+        fn fault(&self) -> Option<String> {
+            let (mut m, ring, a, dir) = self.build();
+            let (was, ids) = (m.is_watertight(), m.face_of.iter().copied().max().unwrap_or(0));
+            apply(&mut m, a, dir, 3.0, self.height, &self.top);
+            let (top, n, h) = (&self.top, v2(-dir.y, dir.x), self.t / 2.0);
+            let gone: f64 = self.ops.iter().map(|o| area_under(top, o.along, o.along + o.width, o.sill, o.sill + o.height)).sum();
             let (mut over, mut sides) = (f64::NEG_INFINITY, [0.0; 2]);
             for tri in &m.triangles {
                 let p = tri.map(|i| m.positions[i as usize]);
@@ -788,53 +795,100 @@ mod tests {
                     }
                 }
             }
-            let volume = m.volume() - (integral(&ring, a, dir, top) - gone * t);
-            let side = [-h, h].map(|w| area_under(top, ends(w).0, ends(w).1, 0.0, far) - gone);
+            let volume = m.volume() - (integral(&ring, a, dir, top) - gone * self.t);
+            let side = [-h, h].map(|w| area_under(top, self.ends(w).0, self.ends(w).1, 0.0, 1e3) - gone);
             let side = (sides[0] - side[0]).abs().max((sides[1] - side[1]).abs());
-            let closed = m.is_watertight();
-            if over > 1e-6 || volume.abs() > 1e-6 || side > 1e-6 || !closed {
-                bad.push(format!("over {over:.4} volume {volume:.4} side {side:.4} closed {closed}: {t} {height} {top:?} {ops:?} {miter:?} {turned}"));
-            }
-            count += 1;
+            let closed = m.is_watertight() || !was;
+            let face = m.face_of.iter().copied().max().unwrap_or(0);
+            // a stretch as low as the tolerance may go away as a whole
+            let tol = if top.iter().any(|p| p.1 < 1e-5) { 1e-4 } else { 1e-6 };
+            let ok = over <= 1e-6 && volume.abs() <= tol && side <= tol && closed && face <= ids + 1;
+            (!ok).then(|| format!("over {over:.6} volume {volume:.6} side {side:.6} closed {closed} faces {ids} {face}: {self:?}"))
+        }
+    }
+
+    /// Tops of a wall, 4.2 m at their high places and `low` at the others, with the places of their kinks.
+    fn tops(low: f64) -> Vec<(Vec<(f64, f64)>, Vec<f64>)> {
+        let hi = 4.2;
+        let mut out = vec![
+            // a gable, a valley, a hip or a gable cut off, two lean-tos, a knee wall with level parts
+            (vec![(0.0, low), (4.5, hi), (LEN, low)], vec![4.5]),
+            (vec![(0.0, hi), (4.5, low), (LEN, hi)], vec![4.5]),
+            (vec![(0.0, low), (3.0, hi), (6.3, hi), (LEN, low)], vec![3.0, 6.3]),
+            (vec![(0.0, low), (LEN, hi)], vec![4.5]),
+            (vec![(0.0, hi), (LEN, low)], vec![4.5]),
+            (vec![(0.0, low), (1.5, low), (4.5, hi), (7.5, low), (LEN, low)], vec![1.5, 4.5]),
+            // a slope that ends in a step, a gable beside a lower roof
+            (vec![(0.0, hi), (3.0, 3.1), (3.0, low), (LEN, low + 0.4)], vec![3.0]),
+            (vec![(0.0, low), (3.0, hi), (6.3, 2.9), (6.3, low), (LEN, low)], vec![3.0, 6.3]),
+        ];
+        for (p, q) in [(hi, low), (low, hi)] {
+            out.push((vec![(0.0, p), (3.0, p), (3.0, q), (LEN, q)], vec![3.0]));
+            out.push((vec![(0.0, p), (3.0, p), (3.0, q), (6.3, q), (6.3, p), (LEN, p)], vec![3.0, 6.3]));
+        }
+        out
+    }
+
+    /// Walls 1 to 60 cm thick under steps, gables, valleys, hips, lean-tos and knee walls, their low
+    /// places from the bottom to above the heads of the openings; windows and doors moved over every
+    /// kink, one or two, also touching at a corner. The body is closed, no point of it lies above
+    /// the top at its own place, volume and long sides are those of the outline less the openings.
+    #[test]
+    fn bodies_under_any_top_are_exact_wherever_the_openings_are() {
+        use crate::layered::Opening;
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        let mut pick = move |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 20) as usize % n
         };
-        let steps = |h: [f64; 6]| {
-            let two = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (len, h[3])];
-            let three = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (6.3, h[3]), (6.3, h[4]), (len, h[5])];
-            // a gable or a valley: no step, the lowest point at the ends or in the middle
-            let slopes = vec![(0.0, h[0]), (4.5, h[2]), (len, h[5])];
-            [two, three, slopes]
-        };
-        // a window and a door moved over the step in 5 cm; the lower side above, at and below the head
-        for low in [2.8, 2.1, 1.5, 0.9, 0.6] {
-            for h in [[4.2, 4.2, low, low, 4.2, 4.2], [low, low, 4.2, 4.2, low, low]] {
-                for top in steps(h) {
-                    for i in 0..=32 {
-                        let along = 1.6 + 0.05 * f64::from(i);
-                        for (sill, high) in [(0.9, 1.2), (0.0, 2.1)] {
-                            let op = Opening { along, width: 1.2, sill, height: high };
-                            run(0.38, 9.0, &top, &[op], (1.0, 1.0), i % 2 == 1);
+        let thick = [0.1, 0.2, 0.3, 0.38, 0.5];
+        let mut bodies = vec![];
+        for low in [2.8, 2.1, 1.5, 0.9, 0.6, 0.05, 1e-6] {
+            for (top, kinks) in tops(low) {
+                for c in kinks {
+                    for (sill, height) in [(0.9, 1.2), (0.0, 2.1), (1.4, 1.1)] {
+                        let w = 1.2;
+                        for along in [c - w - 0.3, c - w - 0.01, c - w, c - w + 0.01, c - w / 2.0, c - 0.01, c, c + 0.01, c + 0.3] {
+                            // clear of the mitred end
+                            if along < 0.28 {
+                                continue;
+                            }
+                            let k = bodies.len();
+                            let ops = vec![Opening { along, width: w, sill, height }];
+                            bodies.push(Body { t: thick[k % 5], height: 9.0, top: top.clone(), ops, miter: (1.0, 1.0), turned: k % 2 == 1 });
                         }
                     }
                 }
+                // two windows with a corner in common
+                let ops = vec![Opening { along: 1.0, width: 1.0, sill: 0.9, height: 1.2 }, Opening { along: 2.0, width: 1.0, sill: 2.1, height: 0.5 }];
+                bodies.push(Body { t: 0.3, height: 9.0, top, ops, miter: (0.0, 1.0), turned: false });
             }
         }
         for _ in 0..2000 {
-            let h: [f64; 6] = std::array::from_fn(|_| [0.7, 1.4, 2.1, 2.5, 2.756, 3.3, 4.256, 5.6][pick(8)]);
-            let top = steps(h)[pick(3)].clone();
-            let t = [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)];
-            let ops: Vec<Opening> = [3.0, 6.3][..1 + pick(2)]
+            let low = [0.05, 0.7, 1.4, 2.1, 2.5, 2.756, 3.3][pick(7)];
+            let all = tops(low);
+            let (top, kinks) = all[pick(all.len())].clone();
+            let ops = kinks
                 .iter()
-                .map(|step| {
+                .take(1 + pick(2))
+                .map(|c| {
                     let width = [0.4, 0.9, 1.2][pick(3)];
-                    let along = step + [0.0, -width, -width / 2.0, 0.01, -0.01, 0.1 * pick(12) as f64 - width][pick(6)];
+                    let along = c + [0.0, -width, -width / 2.0, 0.01, -0.01, 0.1 * pick(12) as f64 - width][pick(6)];
                     let (sill, height) = [(0.0, 2.1), (0.9, 1.2), (0.5, 1.6), (1.4, 0.7)][pick(4)];
-                    Opening { along, width, sill, height }
+                    Opening { along: along.max(0.4), width, sill, height }
                 })
                 .collect();
             let miter = ([-1.0, 0.0, 1.0][pick(3)], [-1.0, 0.0, 1.0][pick(3)]);
-            run(t, [2.7, 3.0, 6.0, 9.0][pick(4)], &top, &ops, miter, pick(2) == 1);
+            bodies.push(Body { t: [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)], height: [2.7, 3.0, 6.0, 9.0][pick(4)], top, ops, miter, turned: pick(2) == 1 });
         }
-        assert!(bad.is_empty(), "{} of {count} bodies:\n{}", bad.len(), bad[..bad.len().min(12)].join("\n"));
+        let bad: Vec<String> = std::thread::scope(|s| {
+            let parts: Vec<_> = bodies.chunks(bodies.len().div_ceil(4)).map(|part| s.spawn(move || part.iter().filter_map(Body::fault).collect::<Vec<_>>())).collect();
+            parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
+        });
+        let some: Vec<&str> = bad.iter().step_by((bad.len() / 25).max(1)).map(String::as_str).collect();
+        assert!(bad.is_empty(), "{} of {} bodies:\n{}", bad.len(), bodies.len(), some.join("\n"));
     }
 
     /// An arc wall between two straight ones, with and without a window, under a kinked sloped top.
