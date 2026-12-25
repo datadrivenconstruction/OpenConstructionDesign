@@ -158,3 +158,42 @@ fn a_partition_past_the_axis_of_a_running_wall_stays_a_t() {
         assert!((v[1] - 3.9 * 0.1 * 3.0).abs() < 1e-3, "{v:?}");
     }
 }
+
+/// A corner of walls of different heights: the wall that covers the height of the other runs
+/// through it whole, the other ends at its face. Nothing is missing and nothing sticks out.
+#[test]
+fn at_a_corner_of_different_heights_the_covering_wall_runs_through() {
+    // (thickness, base and height of the wall along x, of the wall along y)
+    for (t, x, y) in [
+        (0.38, (0.0, 3.0), (0.0, 1.2)),
+        (0.2, (0.0, 1.2), (0.0, 3.0)),
+        (0.38, (0.0, 4.0), (0.0, 3.0)),
+        (0.2, (0.0, 3.0), (0.5, 2.5)),
+    ] {
+        let ed = level_of(&[((0.0, 0.0), (5.0, 0.0), t, x.0, x.1), ((0.0, 0.0), (0.0, 4.0), t, y.0, y.1)]);
+        let v = volumes(&ed);
+        let (dx, dy) = if x.1 > y.1 { (t / 2.0, -t / 2.0) } else { (-t / 2.0, t / 2.0) };
+        assert!((v[0] - (5.0 + dx) * t * x.1).abs() < 1e-3, "{t} {x:?} {y:?}: {v:?}");
+        assert!((v[1] - (4.0 + dy) * t * y.1).abs() < 1e-3, "{t} {x:?} {y:?}: {v:?}");
+    }
+}
+
+/// Neither wall covers the height of the other, or the joint was chosen by hand: the mitre stays.
+#[test]
+fn a_corner_keeps_its_mitre_when_no_wall_covers_or_it_was_chosen() {
+    let mitred = |ed: &Editor, h: (f64, f64)| {
+        let v = volumes(ed);
+        assert!((v[0] - 5.0 * 0.2 * h.0).abs() < 1e-3 && (v[1] - 4.0 * 0.2 * h.1).abs() < 1e-3, "{v:?}");
+    };
+    let two = |y: (f64, f64)| {
+        level_of(&[((0.0, 0.0), (5.0, 0.0), 0.2, 0.0, 3.0), ((0.0, 0.0), (0.0, 4.0), 0.2, y.0, y.1)])
+    };
+    mitred(&two((0.0, 3.0)), (3.0, 3.0));
+    mitred(&two((0.5, 3.0)), (3.0, 3.0));
+    let mut ed = two((0.0, 1.2));
+    let low = ed.walls[1].id;
+    let miter = ddc_geom::wall_edit::EndPrefs { kind: ddc_geom::wall_edit::JoinKind::Miter, allowed: true };
+    ed.model.set_wall_join(low, 0, miter).unwrap();
+    ed.reload().unwrap();
+    mitred(&ed, (3.0, 1.2));
+}
