@@ -634,12 +634,13 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             mtype,
             a,
             b,
+            zjust,
         } => NewEl::Beam {
             level: level(*l),
             a: at3(*a),
             b: at3(*b),
             ty: opt_ty(mtype)?,
-            fields: vec![],
+            fields: zjust.map(|z| text("zjust", plan::just_text(z))).into_iter().collect(),
         },
         NewElem::Comp {
             level: l,
@@ -1615,12 +1616,14 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             a,
             b,
             ty: t,
+            fields,
             ..
         } => NewElem::Beam {
             level: lift_level(level)?,
             mtype: ty(t, "member_type")?,
             a: xyz(a)?,
             b: xyz(b)?,
+            zjust: Fs(fields).opt_text("zjust")?.map(|w| plan::just_of(&w)).transpose()?,
         },
         NewEl::Component {
             level,

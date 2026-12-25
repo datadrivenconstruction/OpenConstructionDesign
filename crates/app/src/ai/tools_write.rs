@@ -768,7 +768,7 @@ fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
         "floor" => &["slab_type", "offset", "outer", "holes"],
         "room" => &["point", "name", "number", "height", "kind"],
         "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
-        "beam" => &["a", "b", "member_type"],
+        "beam" => &["a", "b", "member_type", "zjust"],
         "comp" => &["comp_type", "family", "values", "at", "rotation", "host", "scale", "min_clear"],
         "ceiling" => &["slab_type", "height", "outer", "holes"],
         "roof" => &["slab_type", "ring", "slope", "overhang", "offset", "vault"],
@@ -923,6 +923,11 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             mtype: type_ref(c, o, "member_type")?,
             a: p3(&o["a"], "a")?,
             b: p3(&o["b"], "b")?,
+            zjust: match o["zjust"].as_str() {
+                Some(w) => Some(super::plan::just_of(w)?),
+                None if o["zjust"].is_null() => None,
+                None => return Err("zjust is bottom, center or top".into()),
+            },
         },
         "comp" => {
             let ctype = super::fam_inst::comp_type(c, o)?;

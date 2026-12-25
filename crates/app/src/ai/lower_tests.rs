@@ -110,6 +110,7 @@ fn every_elem() -> Vec<NewElem> {
             mtype: None,
             a: (0.0, 0.0, 3.0),
             b: (6.0, 0.0, 3.0),
+            zjust: Some(ddc_model::Just::Pos),
         },
         NewElem::Comp {
             level: 1,

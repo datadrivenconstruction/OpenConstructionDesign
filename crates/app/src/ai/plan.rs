@@ -204,6 +204,8 @@ pub enum NewElem {
         mtype: Option<ElRef>,
         a: (f64, f64, f64),
         b: (f64, f64, f64),
+        /// The part of the depth on the line `a`-`b`; `None`: [`beam_just`].
+        zjust: Option<Just>,
     },
     Comp {
         level: i64,
@@ -2498,6 +2500,35 @@ pub(super) fn compile_create_in(
     Ok(())
 }
 
+pub(super) fn just_text(j: Just) -> &'static str {
+    match j {
+        Just::Neg => "bottom",
+        Just::Center => "center",
+        Just::Pos => "top",
+    }
+}
+
+pub(super) fn just_of(w: &str) -> Result<Just, String> {
+    [Just::Neg, Just::Center, Just::Pos]
+        .into_iter()
+        .find(|j| just_text(*j) == w)
+        .ok_or_else(|| format!("zjust {w}: bottom, center or top"))
+}
+
+/// The part of a beam's depth that lies on its line when the item names none: the top for a
+/// level beam drawn at the elevation of a storey, as the beam tool does (its body then ends at
+/// the floor and does not stand half above it), else the middle.
+fn beam_just(cx: &CompileCx<'_>, level: i64, a: (f64, f64, f64), b: (f64, f64, f64)) -> Result<Just, PlanError> {
+    if (a.2 - b.2).abs() > 1e-6 {
+        return Ok(Just::Center);
+    }
+    let levels = cx.ed.model.level_list()?;
+    let Some(z) = levels.iter().find(|l| l.0 == level).map(|l| l.2 + a.2) else {
+        return Ok(Just::Center);
+    };
+    Ok(if levels.iter().any(|l| (l.2 - z).abs() < 1e-3) { Just::Pos } else { Just::Center })
+}
+
 pub(super) fn resolve_group(
     cx: &CompileCx<'_>,
     group: &[NewElem],
@@ -2567,7 +2598,7 @@ pub(super) fn resolve_group(
                 rotation: *rotation,
                 top_at: *top_at,
             }),
-            NewElem::Beam { level, mtype, a, b } => beams.push(BeamSpec {
+            NewElem::Beam { level, mtype, a, b, zjust } => beams.push(BeamSpec {
                 top_level: None,
                 level: *level,
                 member_type: type_or_first(cx, mtype, "member_type")?,
@@ -2575,7 +2606,10 @@ pub(super) fn resolve_group(
                 b: *b,
                 bulge: 0.0,
                 yjust: Just::Center,
-                zjust: Just::Center,
+                zjust: match zjust {
+                    Some(z) => *z,
+                    None => beam_just(cx, *level, *a, *b)?,
+                },
                 rotation: 0.0,
                 start_ext: 0.0,
                 end_ext: 0.0,

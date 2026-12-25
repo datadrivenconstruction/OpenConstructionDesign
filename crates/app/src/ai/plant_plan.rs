@@ -323,7 +323,7 @@ fn sync_frame(
         want.push((c.key.clone(), "col", elem));
     }
     for b in &kit.beams {
-        let elem = NewElem::Beam { level: op.level, mtype: mtype.clone(), a: (b.a.x, b.a.y, b.a.z), b: (b.b.x, b.b.y, b.b.z) };
+        let elem = NewElem::Beam { level: op.level, mtype: mtype.clone(), a: (b.a.x, b.a.y, b.a.z), b: (b.b.x, b.b.y, b.b.z), zjust: Some(ddc_model::Just::Center) };
         want.push((b.key.clone(), "beam", elem));
     }
     for w in &kit.walls {

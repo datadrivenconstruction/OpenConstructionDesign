@@ -1282,8 +1282,9 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         };
         if let (Some((lv, storey)), Some((a, b))) = (lv, ends) {
             // no height: the beam carries the floor at the storey's top, so it hangs under it
+            let zjust = z.is_none().then_some(ddc_model::Just::Center);
             let z = z.unwrap_or(storey - floor_depth - beam_depth / 2.0);
-            items.push(NewElem::Beam { level: lv.id(), mtype: None, a: (a.0, a.1, z), b: (b.0, b.1, z) });
+            items.push(NewElem::Beam { level: lv.id(), mtype: None, a: (a.0, a.1, z), b: (b.0, b.1, z), zjust });
         }
     }
     // family instances
