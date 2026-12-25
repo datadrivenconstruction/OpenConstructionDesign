@@ -37,7 +37,7 @@ jobs:
       - name: validator
         timeout-minutes: 5
         run: |
-          curl -fsSL -o odfvalidator.jar "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/${ODFVALIDATOR}/odfvalidator-${ODFVALIDATOR}-jar-with-dependencies.jar"
+          python3 tools/net_files.py get "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/${ODFVALIDATOR}/odfvalidator-${ODFVALIDATOR}-jar-with-dependencies.jar" odfvalidator.jar
           ls -l out
           test "$(ls out/*.odt | wc -l)" -ge 2
       - name: validate

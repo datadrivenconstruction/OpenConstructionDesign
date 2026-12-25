@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "A rajzok ellenőrzése a modellel",
  "api.cmd.dimension_view": "Magassági és szélességi méretek metszeten vagy homlokzaton",
  "api.cmd.set_loads": "Terhek megadása vagy törlése az elemeken",
- "api.cmd.set_display_units": "Megjelenítési egységek beállítása: metrikus vagy angolszász (láb-hüvelyk)",
  "api.cmd.add_annotation": "Szöveges megjegyzés, mutatóvonal, terület vagy magassági kóta hozzáadása alaprajzhoz",
  "api.cmd.add_dims": "Vonalas, szög- vagy sugárméretek, méretláncok vagy automatikus méretek hozzáadása",
  "api.cmd.add_railing": "Korlát hozzáadása útvonal mentén vagy lépcsőre",

@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Sprawdź rysunki względem modelu",
  "api.cmd.dimension_view": "Wymiary wysokości i szerokości na przekroju lub elewacji",
  "api.cmd.set_loads": "Ustaw lub usuń obciążenia elementów",
- "api.cmd.set_display_units": "Ustawia jednostki wyświetlania: metryczne lub imperialne (stopy-cale)",
  "api.cmd.add_annotation": "Dodaj do rzutu notatkę, odnośnik, obszar lub rzędną punktową",
  "api.cmd.add_dims": "Dodaj wymiary liniowe, kątowe lub promieniowe, łańcuchy lub wymiary automatyczne",
  "api.cmd.add_railing": "Dodaj balustradę wzdłuż ścieżki lub na schodach",

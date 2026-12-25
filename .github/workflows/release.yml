@@ -81,12 +81,16 @@ jobs:
             *-*) pre="--prerelease" ;;
           esac
           python3 tools/release_notes.py "$TAG" > notes.md
-          draft=()
-          if [ -n "$SHA" ]; then
+          if [ -z "$SHA" ]; then
+            gh release create "$TAG" $pre --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
+          else
+            # no --target: naming a commit whose workflow files differ from main needs the right to change
+            # workflows, which the token of a run never has (403). The mark below holds the commit, and the
+            # tag, which must exist before release_ready.py publishes, points to it
             echo "<!-- prebuilt $SHA -->" >> notes.md
-            draft=(--draft --target "$SHA")
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$SHA" -q .body >> notes.md
+            gh release create "$TAG" $pre --draft --title "OpenConstructionDesign $TAG" --notes-file notes.md
           fi
-          gh release create "$TAG" $pre "${draft[@]}" --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
 
   build:
     name: build ${{ matrix.os }}
@@ -356,8 +360,9 @@ jobs:
   av-scan:
     name: antivirus scan
     needs: [create, build, build-macos, build-linux-arm64]
-    # only a real release with all packages built; a failed build leaves no scan file
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-macos.result != 'failure' && needs.build-linux-arm64.result != 'failure' }}
+    # only a real release with all packages built; a failed build leaves no scan file. A trial prebuild
+    # goes to no outside service: it stays without a scan and a manifest, so it can never be published
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-macos.result != 'failure' && needs.build-linux-arm64.result != 'failure' && !(inputs.sha && startsWith(inputs.tag, 'v0.0.1-trial.')) }}
     uses: ./.github/workflows/av-scan.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}

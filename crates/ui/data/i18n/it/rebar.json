@@ -120,8 +120,5 @@
  "rebar.an.issue.free_end": "estremità libera dell'asta",
  "rebar.an.issue.short": "asta troppo corta",
  "rebar.an.issue.close_nodes": "nodi vicini ma non uniti",
- "rebar.an.issue.unsupported": "nessun percorso verso un vincolo",
- "rebar.host.pile": "Palo",
- "rebar.host.raft": "Platea di fondazione",
- "rebar.host.strip_footing": "Fondazione continua"
+ "rebar.an.issue.unsupported": "nessun percorso verso un vincolo"
 }

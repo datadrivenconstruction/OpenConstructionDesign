@@ -65,7 +65,6 @@
  "api.cmd.check_drawings": "Çizimleri modele göre denetle",
  "api.cmd.dimension_view": "Kesit veya görünüşte yükseklik ve genişlik ölçüleri",
  "api.cmd.set_loads": "Elemanlara yük tanımla veya kaldır",
- "api.cmd.set_display_units": "Görüntüleme birimlerini ayarla: metrik veya emperyal (fit-inç)",
  "api.cmd.add_annotation": "Plana metin notu, kılavuz çizgisi, bölge veya kot işareti ekle",
  "api.cmd.add_dims": "Doğrusal, açısal veya yarıçap ölçüleri, zincir veya otomatik ölçüler ekle",
  "api.cmd.add_railing": "Bir güzergâh boyunca veya merdivene korkuluk ekle",

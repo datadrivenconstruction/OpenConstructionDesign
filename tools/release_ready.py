@@ -5,11 +5,12 @@
   python tools/release_ready.py prepare <owner/repo> <tag> <sha>   before a prebuild: drop its own older draft
   python tools/release_ready.py manifest <tag> <sha> <dir>         write <dir>/BUILD.json of the built files
   python tools/release_ready.py publish <owner/repo> <tag> <sha>   on a tag push
+  python tools/release_ready.py perf <owner/repo> <sha>            ends 1 without a green perf run of the commit
 
 `publish` prints `action=build` when the tag has no release, so that it is built as before, and
 `action=published` after it published the draft. It publishes only a prebuilt draft of exactly this
-commit, lock file, toolchain and workflow, with unbroken checksums, a clean scan and a green FULL ci
-verdict of this commit. Anything else ends 1 and publishes nothing. No command creates a tag.
+commit, lock file, toolchain and workflow, with unbroken checksums, a clean scan, a green FULL ci
+verdict and a green perf run of this commit. Anything else ends 1 and publishes nothing. No command creates a tag.
 """
 import hashlib
 import json
@@ -22,7 +23,8 @@ import tempfile
 import ci_skip
 
 MANIFEST, SCAN = "BUILD.json", "AV-SCAN.txt"
-REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz")
+REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz", "-linux-arm64-beta.tar.gz",
+                  "-macos-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz", "-macos-x64-beta.dmg")
 MARK = re.compile(r"<!-- prebuilt ([0-9a-f]{40}) -->")
 
 
@@ -55,6 +57,11 @@ def manifest(tag, built_from, folder):
     return {"tag": tag, **built_from, "files": files}
 
 
+def missing(files):
+    """The packages of a release that `files` lacks: a job can end green or be switched off without its file."""
+    return [end for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+
+
 def problems(folder, tag, expected):
     """Why the downloaded draft in `folder` must not be published; empty when it may."""
     try:
@@ -67,7 +74,7 @@ def problems(folder, tag, expected):
         return [f"the draft is not complete: {type(e).__name__}: {e}"]
     out = [f"{k}: the draft was built from {made.get(k)!r}, now it is {v!r}"
            for k, v in {"tag": tag, **expected}.items() if made.get(k) != v]
-    out += [f"no file ending in {end}" for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+    out += [f"no file ending in {end}" for end in missing(files)]
     here = set(os.listdir(folder)) - {MANIFEST, SCAN}
     out += [f"{n}: missing" for n in sorted(set(files) - here)]
     out += [f"{n}: not in {MANIFEST}" for n in sorted(here - set(files))]
@@ -110,7 +117,34 @@ def full_verdict(repo, sha):
     return r[1] if r else None
 
 
-def publish(repo, tag, sha, run=sh, verdict=full_verdict):
+BUDGETS = "perf budgets (release)"
+
+
+def perf_verdict(repo, sha):
+    """Conclusion of the newest perf run of this commit, None without one: ci.yml with tier=perf, or the
+    nightly perf.yml. A perf.yml started by hand can measure something else under the same job name."""
+    found = []
+    for flow, prefix, events in (("ci.yml", "perf budgets / ", ("workflow_dispatch",)), ("perf.yml", "", ("schedule",))):
+        for r in ci_skip.api(f"repos/{repo}/actions/workflows/{flow}/runs?head_sha={sha}&per_page=100", "workflow_runs"):
+            if r["head_sha"] != sha or r["event"] not in events or r["status"] != "completed":
+                continue
+            jobs = [j for j in ci_skip.api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+                    if j["name"].startswith(prefix)]
+            budgets = [j["conclusion"] for j in jobs if j["name"] == prefix + BUDGETS]
+            if budgets and budgets != ["skipped"]:
+                bad = [j["conclusion"] for j in jobs if j["conclusion"] not in ("success", "skipped")]
+                found.append((r["created_at"], str(bad[0]) if bad else "success"))
+    return max(found)[1] if found else None
+
+
+def need_perf(repo, sha, verdict=perf_verdict):
+    got = verdict(repo, sha)
+    if got != "success":
+        raise Refused(f"no green perf run of {sha} (found: {got}); start ci.yml with tier=perf from "
+                      "a second branch at this commit: on the same branch it cancels a FULL run still going")
+
+
+def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict):
     r = release(repo, tag)
     if r is None:
         return "build"
@@ -128,6 +162,7 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict):
     got = verdict(repo, sha)
     if got != "success":
         raise Refused(f"no green FULL ci run of {sha} (found: {got}); run this job again once there is one")
+    need_perf(repo, sha, perf)
     run(["gh", "release", "edit", tag, "-R", repo, "--title", f"OpenConstructionDesign {tag}", "--draft=false",
          "--verify-tag"])
     return "published"
@@ -143,8 +178,13 @@ def main(argv):
             data = manifest(tag, inputs(sha), folder)
             with open(os.path.join(folder, MANIFEST), "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1)
+            for end in missing(data["files"]):
+                print(f"::warning::no file ending in {end}: the tag will not publish this draft")
         elif cmd == "publish":
             print("action=" + publish(*args))
+        elif cmd == "perf":
+            need_perf(*args)
+            print("perf run: green")
         else:
             raise Refused(f"unknown command {cmd}")
     except Refused as e:
