@@ -571,7 +571,7 @@ impl EditorApp {
                     .auto_shrink([false, false])
                     .kit_show(ui, |ui| {
                         // where the unscrolled page ends, if the popup shortens it
-                        let end = popup.then(|| ui.cursor().top() + page_h);
+                        let end = (false && popup).then(|| ui.cursor().top() + page_h);
                         let avail = ui.available_width();
                         let w = (avail - 48.0).clamp(280.0, 1080.0);
                         let pad = ((avail - w) / 2.0).max(16.0);

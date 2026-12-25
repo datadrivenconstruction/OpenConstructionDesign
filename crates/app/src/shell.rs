@@ -529,6 +529,8 @@ fn after_combo(ctx: &egui::Context, now: f64) -> bool {
 const LOW_PLAN: f32 = 480.0;
 /// The card of an empty model shows its title and captions from this height on.
 const TIGHT_CARD: f32 = 256.0;
+/// What that card always keeps, its one row and the links: a message over the popup may be tall.
+const ROW_CARD: f32 = 88.0;
 
 impl EditorApp {
     pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
@@ -1645,7 +1647,7 @@ impl EditorApp {
         let mut room = area;
         if let Some(p) = popup.filter(|p| false && p.intersects(area)) {
             if p.left() < area.center().x + w / 2.0 && p.right() > area.center().x - w / 2.0 {
-                room.max.y = (p.top() - ddc_ui::theme::space::SM).max(area.top());
+                room.max.y = (p.top() - ddc_ui::theme::space::SM).max(area.top() + ROW_CARD).min(area.bottom());
             }
         }
         // too low for its text: the buttons alone, in one row

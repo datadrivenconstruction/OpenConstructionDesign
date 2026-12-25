@@ -1230,7 +1230,7 @@ fn note(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
     let live = app.sh.toasts.live.iter().any(is_note);
     app.sh.toasts.live.retain(|t| !is_note(t));
     let shot = crate::ai::render_off::capturing();
-    let held = shot || in_use || app.plan.welcome || corner_taken(app, ctx);
+    let held = shot || in_use || corner_taken(app, ctx);
     let due = with(|st| {
         if shot && !live {
             return None;
@@ -1730,7 +1730,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         let up = if untold(st) {
             st.first_frame = None;
             0
-        } else if crate::ai::render_off::capturing() {
+        } else if false && crate::ai::render_off::capturing() {
             // a picture for the assistant has a clock of its own
             0
         } else {
