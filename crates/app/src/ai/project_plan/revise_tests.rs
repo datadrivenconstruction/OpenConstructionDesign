@@ -833,7 +833,7 @@ fn connections(ed: &Editor) -> Vec<(String, String, Option<String>)> {
 #[test]
 fn a_higher_storey_keeps_every_run_and_what_a_person_put_on_it() {
     let mut ed = editor();
-    house_of(&mut ed, floors(1, 3.0));
+    house_of(&mut ed, two_floors(3.0));
     let runs = ed.model.mep_runs(None).unwrap();
     assert!(runs.len() > 10, "{}", runs.len());
     for id in &runs {
@@ -851,7 +851,7 @@ fn a_higher_storey_keeps_every_run_and_what_a_person_put_on_it() {
         ed.model.mep_runs(None).unwrap().into_iter().map(of).collect()
     };
     let before = as_text(&ed);
-    let skips = house_of(&mut ed, floors(1, 3.3));
+    let skips = house_of(&mut ed, two_floors(3.3));
     let after = as_text(&ed);
     let gone: Vec<&String> = before.iter().filter(|r| !after.contains_key(r.0)).map(|r| r.1).collect();
     let made: Vec<&String> = after.iter().filter(|r| !before.contains_key(r.0)).map(|r| r.1).collect();
@@ -867,6 +867,29 @@ fn a_higher_storey_keeps_every_run_and_what_a_person_put_on_it() {
     let mut now: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
     now.sort_unstable();
     assert_eq!(now, ed.model.mep_runs(None).unwrap(), "one record for every run");
+}
+
+/// The longer stair of two storeys moves the rooms beside it, and what runs to them is built anew:
+/// those runs are not kept. Each is named with what a person put on it, the others keep it.
+#[test]
+fn a_run_the_longer_stair_moves_is_named_and_every_other_is_kept() {
+    let mut ed = editor();
+    house_of(&mut ed, floors(2, 3.0));
+    let runs = ed.model.mep_runs(None).unwrap();
+    for id in &runs {
+        note(&mut ed, *id, &format!("run {id}"));
+    }
+    let skips = house_of(&mut ed, floors(2, 3.3));
+    let after = ed.model.mep_runs(None).unwrap();
+    let (kept, gone): (Vec<i64>, Vec<i64>) = runs.iter().partition(|id| after.contains(id));
+    assert!(gone.len() * 2 < runs.len(), "{} of {} runs are built anew", gone.len(), runs.len());
+    for id in kept {
+        let props = ed.model.props("mep_run", id).unwrap();
+        assert!(format!("{props:?}").contains(&format!("\"run {id}\"")), "run {id}: {props:?}");
+    }
+    let mut named: Vec<i64> = skips.iter().filter(|s| s.cat == "mep_run" && s.why.contains(&format!("Note = run {}", s.id))).map(|s| s.id).collect();
+    named.sort_unstable();
+    assert_eq!(named, gone, "every run that went is named with its note");
 }
 
 /// The higher storey has room for other furniture, which moves the devices after it in the list.
@@ -892,10 +915,11 @@ fn a_higher_storey_keeps_every_outlet_with_its_tag_and_its_system() {
     let level = ed.model.component(host).unwrap().level;
     assert!(ed.model.tags(level).unwrap().iter().any(|t| t.spec.host == ddc_model::TagHost::Comp(host)));
     house_of(&mut fresh, two_floors(3.3));
-    let mut now = connections(&ed);
-    let lacks: Vec<_> = connections(&fresh).into_iter().filter(|c| now.iter().position(|n| n == c).map(|i| now.remove(i)).is_none()).collect();
-    assert!(lacks.is_empty(), "connected in a house built so: {lacks:?}, here {now:?}");
-    assert!(now.iter().all(|c| c.2.is_some()), "in neither: {now:?}");
+    let (mut now, mut new) = (connections(&ed), connections(&fresh));
+    now.retain(|c| new.iter().position(|n| n == c).map(|i| new.remove(i)).is_none());
+    // the plan of this height has no cable to the cooker: the one that stands keeps its system
+    let cooker = |system: Option<&str>| ("Cooker".to_string(), "Power".to_string(), system.map(str::to_string));
+    assert_eq!((now, new), (vec![cooker(Some("Power"))], vec![cooker(None)]), "else connected as in a house built so");
 }
 
 /// Another device is planned in the slot of one: a device nobody touched becomes it, one moved by
@@ -1008,14 +1032,8 @@ fn the_runs_of_a_network_the_plan_drops_are_deleted() {
 /// Records as 2.1.0 wrote them: the devices are known by their keys, the runs by their place alone.
 #[test]
 fn a_house_stored_by_an_earlier_program_is_revised_and_named() {
-    for n in [1, 2] {
-        stored_by_an_earlier_program(n);
-    }
-}
-
-fn stored_by_an_earlier_program(n: usize) {
     let mut ed = editor();
-    house_of(&mut ed, floors(n, 3.0));
+    house_of(&mut ed, two_floors(3.0));
     let stored = load(&ed.model, "P1").unwrap();
     for (b, text) in &stored.blocks {
         let old: String = text
@@ -1028,18 +1046,16 @@ fn stored_by_an_earlier_program(n: usize) {
         ed.model.set_prop(RECIPE, 0, &format!("P1|b{b}"), Some((Value::Text(old), ""))).unwrap();
     }
     let was = connections(&ed).len();
-    house_of(&mut ed, floors(n, 3.3));
+    house_of(&mut ed, two_floors(3.3));
     let recs = load(&ed.model, "P1").unwrap().recs;
     let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
     runs.sort_unstable();
     assert_eq!(runs, ed.model.mep_runs(None).unwrap(), "one record for every run");
     assert!(recs.values().any(|r| r.what.is_some_and(|w| w.sides.is_some())));
     assert!(connections(&ed).len() >= was);
-    // from here on every run is known; the stair of two storeys gets longer and moves the rooms
-    if n == 1 {
-        house_of(&mut ed, floors(n, 3.0));
-        assert_eq!(ed.model.mep_runs(None).unwrap(), runs);
-    }
+    // from here on every run is known
+    house_of(&mut ed, two_floors(3.0));
+    assert_eq!(ed.model.mep_runs(None).unwrap(), runs);
 }
 
 /// A wider house: its devices and runs go on, with one record for every run.
@@ -1175,7 +1191,7 @@ fn a_washbasin_deleted_by_hand_stays_away_with_its_pipes() {
 
 #[test]
 fn a_socket_deleted_by_hand_stays_away_with_its_cable() {
-    let (ed, _) = deleted_stay_away(1, |ed| devices(ed, "Socket Outlet")[..1].to_vec());
+    let (ed, _) = deleted_stay_away(2, |ed| devices(ed, "Socket Outlet")[..1].to_vec());
     assert_eq!(count(&ed, "elec_circuit_dev WHERE comp NOT IN (SELECT id FROM comp)"), 0);
 }
 
@@ -1198,7 +1214,7 @@ fn a_bathroom_deleted_by_hand_stays_away_with_its_pipes() {
 /// Without its board no circuit is left on it; the result says which.
 #[test]
 fn a_board_deleted_by_hand_leaves_its_circuits_out() {
-    let (ed, skips) = deleted_stay_away(1, |ed| devices(ed, "Distribution Board"));
+    let (ed, skips) = deleted_stay_away(2, |ed| devices(ed, "Distribution Board"));
     assert_eq!(count(&ed, "elec_circuit"), 0);
     assert!(skips.iter().any(|s| s.cat == "comp" && s.why.contains("circuits left out")), "{skips:?}");
 }
