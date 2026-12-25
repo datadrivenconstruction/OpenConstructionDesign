@@ -138,6 +138,17 @@ fn kind_key(kind: &str) -> &'static str {
 }
 
 impl<'a> Linker<'a> {
+    fn guid(&self, kind: &'static str, index: usize) -> Option<&'a str> {
+        self.elems.get(&(kind, index)).map(|e| e.0).filter(|g| !g.is_empty())
+    }
+
+    /// What the file says of a wall field that is not written with its row.
+    fn wall_base(&mut self, index: usize, id: i64, field: &str, value: serde_json::Value) {
+        if let Some(g) = self.guid("wall", index) {
+            self.merge.base_only(g, "wall", id, field, value);
+        }
+    }
+
     fn tick(&self, kind: &str) -> Result<(), Error> {
         let Some(c) = self.ctl else { return Ok(()) };
         c.add(1);
@@ -627,6 +638,23 @@ fn generic_props(
     Ok(out)
 }
 
+/// Whether wall `id` keeps its top and its roof link when the file states no link for `w`: both
+/// while the body agrees with them, neither when it does not; a wall without a link takes the top.
+fn kept_top(db: &Connection, id: i64, w: &super::PWall) -> Result<(bool, bool), Error> {
+    let mut st = db.prepare_cached(
+        "SELECT top_profile, top_core FROM wall WHERE id=?1 AND top_profile IS NOT NULL \
+         AND (top_auto=1 OR top_roof IS NOT NULL OR top_core IS NOT NULL)",
+    )?;
+    let now: Option<(String, Option<String>)> = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let Some((top, core)) = now else { return Ok((false, true)) };
+    let lines: Vec<_> = [Some(top), core].into_iter().flatten().filter_map(|t| ddc_model::parse_top_profile(&t)).collect();
+    let lines: Vec<&[(f64, f64)]> = lines.iter().map(Vec::as_slice).collect();
+    let flat = [(0.0, w.height)];
+    let length = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+    let same = super::wall_top::same(&lines, &[w.top.as_deref().unwrap_or(&flat)], length);
+    Ok((same, same))
+}
+
 /// Properties of the file onto row `id` without a merge; returns the merge fields of the
 /// project parameter values written (for the base).
 fn write_props(
@@ -926,14 +954,30 @@ pub(in crate::ifc) fn commit_with_ctl(
 
     crate::ifc::laps::mark("c_setup");
     let mut wl = vec![];
+    let tops: HashMap<usize, &super::WallTop> = pl.wall_tops.iter().map(|t| (t.0, &t.1)).collect();
+    let loose: HashSet<usize> = pl.wall_loose.iter().copied().collect();
+    let was_roof: Vec<(String, i64)> =
+        lk.linked.iter().filter(|(_, l)| l.0 == "roof").map(|(g, l)| (g.to_string(), l.1)).collect();
+    let mut silent: Vec<(usize, Option<i64>)> = vec![];
     for (i, w) in pl.walls.iter().enumerate() {
-        let top = w.top.as_deref().map(ddc_model::top_profile_text);
+        let link = tops.get(&i);
+        let top = link.map_or(w.top.as_deref(), |t| t.top.as_deref()).map(ddc_model::top_profile_text);
+        let core = link.and_then(|t| t.core.as_deref()).map(ddc_model::top_profile_text);
+        let auto = link.map_or(0, |t| t.auto);
         let id = match lk.existing("wall", i)? {
             Some(id) => {
+                // a file that states no link takes one away only together with the top it gave
+                let states = link.is_some() || loose.contains(&i);
+                let (keep_top, keep_link) = if states { (false, false) } else { kept_top(db, id, w)? };
+                if keep_link {
+                    silent.push((i, db.query_row("SELECT top_roof FROM wall WHERE id=?1", [id], |r| r.get(0))?));
+                }
                 exec(
                     db,
                     "UPDATE wall SET level=?2,wtype=?3,ax=?4,ay=?5,bx=?6,by=?7,base_offset=?8,height=?9,\
-                     offset0=?10,axis_kind=?11,bulge=?12,top_profile=?13 WHERE id=?1",
+                     offset0=?10,axis_kind=?11,bulge=?12,top_profile=CASE WHEN ?16 THEN top_profile ELSE ?13 END,\
+                     top_core=CASE WHEN ?17 THEN top_core ELSE ?14 END,top_auto=CASE WHEN ?17 THEN top_auto ELSE ?15 END,\
+                     top_roof=CASE WHEN ?18 THEN top_roof END WHERE id=?1",
                     params![
                         id,
                         lv[w.level],
@@ -947,7 +991,12 @@ pub(in crate::ifc) fn commit_with_ctl(
                         w.offset0,
                         (w.bulge != 0.0) as i64,
                         w.bulge,
-                        top
+                        top,
+                        core,
+                        auto,
+                        keep_top,
+                        keep_link,
+                        keep_link || link.is_some_and(|t| t.roof.is_some())
                     ],
                 )?;
                 id
@@ -955,8 +1004,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             None => {
                 exec(
                     db,
-                    "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile) \
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                    "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile,\
+                     top_core,top_auto) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
                     params![
                         lv[w.level],
                         ty[w.wall_type],
@@ -969,13 +1018,25 @@ pub(in crate::ifc) fn commit_with_ctl(
                         w.offset0,
                         (w.bulge != 0.0) as i64,
                         w.bulge,
-                        top
+                        top,
+                        core,
+                        auto
                     ],
                 )?;
                 db.last_insert_rowid()
             }
         };
         lk.done("wall", i, id)?;
+        if silent.last().is_some_and(|l| l.0 == i) {
+            // the file says nothing of the link: what it said before stays the base
+            for (f, none) in [("top_auto", SqlValue::Integer(0)), ("top_core", SqlValue::Null), ("top_roof", SqlValue::Null)] {
+                let old = match lk.guid("wall", i) {
+                    Some(g) => lk.merge.base_value(db, g, f)?,
+                    None => None,
+                };
+                lk.wall_base(i, id, f, old.unwrap_or_else(|| ddc_model::source::enc(&none)));
+            }
+        }
         wl.push(id);
     }
     crate::ifc::laps::mark("c_walls");
@@ -1656,6 +1717,35 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done("mesh", k, id)?;
         if let Some(mat) = m.material.as_deref() {
             mesh_material(db, &mut *lk.snaps, id, mat)?;
+        }
+    }
+    // after the roofs and meshes: either may take the place of the other
+    for (i, t) in &pl.wall_tops {
+        let Some(guid) = &t.roof else { continue };
+        let at = pl.roof_extras.iter().find(|e| &e.1.source == guid).map(|e| e.0);
+        // a pinned roof stays also when the file brings something else in its place
+        let kept = was_roof.iter().find(|(g, _)| g == guid && lk.seen.contains(g)).map(|r| r.1);
+        let roof = match (at.and_then(|k| ru[k]), kept) {
+            (None, Some(id)) => db.query_row("SELECT id FROM roof WHERE id=?1", [id], |r| r.get(0)).optional()?,
+            (roof, _) => roof,
+        };
+        // a top changed here since the last import keeps what it is attached to
+        let top = t.top.as_deref().map(ddc_model::top_profile_text);
+        exec(
+            db,
+            "UPDATE wall SET top_roof=?2, top_auto=CASE WHEN ?2 IS NULL THEN 0 ELSE top_auto END \
+             WHERE id=?1 AND top_auto=?3 AND top_profile IS ?4",
+            params![wl[*i], roof, t.auto, top],
+        )?;
+        lk.wall_base(*i, wl[*i], "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
+    }
+    // the base of a kept link ends with its roof; the link itself goes when the roof is deleted
+    for (i, before) in silent {
+        let Some(roof) = before else { continue };
+        let now: Option<i64> = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [wl[i]], |r| r.get(0))?;
+        if now.is_none() || was_roof.iter().any(|(g, id)| *id == roof && !lk.seen.contains(g)) {
+            lk.wall_base(i, wl[i], "top_roof", ddc_model::source::enc(&SqlValue::Null));
+            lk.wall_base(i, wl[i], "top_auto", ddc_model::source::enc(&SqlValue::Integer(0)));
         }
     }
     crate::ifc::laps::mark("c_meshes");
