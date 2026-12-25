@@ -161,6 +161,8 @@ pub struct WallFace {
     pub core_net: f64,
     /// Every layer's thickness times its own face, openings not taken out.
     pub gross_volume: f64,
+    /// Volume the openings take out of a trimmed or raised wall; `None` when it is a plain prism.
+    pub trimmed_openings: Option<f64>,
     /// Highest point of the wall above its base.
     pub top: f64,
     /// Gross face over the axis length.
@@ -245,6 +247,7 @@ impl Model {
                 net,
                 core_net: net,
                 gross_volume: gross * w.thickness,
+                trimmed_openings: None,
                 top: w.height,
                 mean_height: w.height,
             });
@@ -276,6 +279,7 @@ impl Model {
             net,
             core_net: net,
             gross_volume: gross * w.thickness,
+            trimmed_openings: Some((gross - net) * w.thickness),
             top: ddc_geom::top::pieces(&top, 0.0, w.len).iter().map(|p| p.1.max(p.3)).fold(0.0, f64::max),
             mean_height: if w.len > 0.0 { gross / w.len } else { w.height },
         };
@@ -287,6 +291,8 @@ impl Model {
             let layers: Vec<f64> = st.query_map([w.wtype], |r| r.get(0))?.collect::<Result<_, _>>()?;
             let thick: f64 = layers.iter().zip(flags).filter(|(_, core)| *core).map(|(t, _)| t).sum();
             out.gross_volume += (core_gross - gross) * thick;
+            let more = (core_gross - core_net) - (gross - net);
+            out.trimmed_openings = out.trimmed_openings.map(|v| v + more * thick);
         }
         Ok(out)
     }
