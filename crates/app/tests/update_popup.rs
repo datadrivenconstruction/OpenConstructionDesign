@@ -12,10 +12,13 @@ use ddc_ui::theme::space;
 use ddc_ui::Lang;
 use egui::{Event, Id, Rect, Shape};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Mutex, MutexGuard};
 
 const NEWER: &str = "99.0.0";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
+/// The next start is a person's: new users are told, requests start but never leave.
+static PERSON: AtomicBool = AtomicBool::new(false);
 
 /// The stored files and the state of the run are one per process.
 fn alone() -> MutexGuard<'static, ()> {
@@ -26,6 +29,7 @@ fn alone() -> MutexGuard<'static, ()> {
     for k in ["APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "HOME", "USERPROFILE"] {
         std::env::set_var(k, &root);
     }
+    PERSON.store(false, SeqCst);
     let _ = std::fs::remove_dir_all(folder());
     std::fs::create_dir_all(folder()).unwrap();
     g
@@ -80,6 +84,9 @@ impl Win {
 
     fn start_as(start_screen: bool, lang: Lang, scale: f32) -> Win {
         update::restart();
+        if PERSON.load(SeqCst) {
+            update::rehearse();
+        }
         let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
         a.set_lang(lang);
         a.prefs.onboarded = true;
@@ -525,18 +532,19 @@ fn update_popup_never_covers_the_sample_button() {
     let _g = alone();
     stored(NEWER, Freq::Startup, "");
     for lang in [Lang::En, Lang::De, Lang::Ar] {
-        for px in [(1600.0, 1000.0), (1366.0, 768.0), (1280.0, 720.0)] {
-            let mut w = Win::start_as(true, lang, 1.5);
-            w.size = egui::vec2(px.0, px.1) / 1.5;
+        let sizes = [(1600.0, 1000.0), (1366.0, 768.0), (1280.0, 720.0)];
+        for (px, scale) in sizes.into_iter().flat_map(|px| [(px, 1.5), (px, 1.0)]) {
+            let mut w = Win::start_as(true, lang, scale);
+            w.size = egui::vec2(px.0, px.1) / scale;
             w.frames(20);
-            let at = format!("{lang:?}, {px:?} at 150 %");
+            let at = format!("{lang:?}, {px:?}, scale {scale}");
             assert!(w.shown(), "{at}");
             let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
             let label = w.a.sh.cat.t("empty.start_recent.action");
             let shown = ddc_ui::rtl::display(&label).into_owned();
             let sample: Vec<Rect> = w.seen.iter().filter(|(t, _)| *t == label || *t == shown).map(|(_, r)| *r).collect();
             // in the lowest windows the page may end above the button: it is scrolled to, not covered
-            assert!(px.1 < 1000.0 || sample.iter().any(|r| r.is_positive()), "{at}: no button in {:?}", w.texts);
+            assert!((px.1 < 1000.0 && scale > 1.0) || sample.iter().any(|r| r.is_positive()), "{at}: no button in {:?}", w.texts);
             for r in sample.iter().filter(|r| r.is_positive()) {
                 assert!(!r.expand(space::SM).intersects(popup), "{at}: {r:?} under {popup:?}");
             }
@@ -544,42 +552,146 @@ fn update_popup_never_covers_the_sample_button() {
     }
 }
 
+/// The line about the check at start, on the page or in the corner.
+fn told(w: &Win) -> bool {
+    let line = w.a.sh.cat.t("update_check.start_line");
+    assert!(line.contains("GitHub") && line.contains(&w.a.sh.cat.t("update_check.toast.off")));
+    w.texts.iter().any(|t| *t == line)
+}
+
+fn note(w: &Win) -> bool {
+    w.a.sh.toasts.live.iter().any(update::is_note)
+}
+
+/// A start in a person's window whose requests never leave; no newer version is known.
+fn person(start_screen: bool) -> Win {
+    let _ = std::fs::remove_file(folder().join("update_notes.json"));
+    PERSON.store(true, SeqCst);
+    let w = Win::start(start_screen);
+    PERSON.store(false, SeqCst);
+    w
+}
+
+fn asks_now(w: &mut Win) -> bool {
+    w.frames(3);
+    update::checking()
+}
+
 #[test]
-fn update_check_is_told_before_the_first_request() {
+fn update_first_request_waits_for_the_line_on_the_start_screen() {
     let _g = alone();
-    let told = |w: &Win| {
-        let line = w.a.sh.cat.t("update_check.start_line");
-        assert!(line.contains("GitHub") && line.contains(&w.a.sh.cat.t("update_check.toast.off")));
-        w.texts.iter().any(|t| *t == line)
-    };
-    let start = |freq, chosen, last| {
-        left(freq, chosen);
-        std::fs::remove_file(folder().join("update_notes.json")).unwrap();
-        if let Some(freq) = freq {
-            let s = Settings { freq, last, seen: String::new(), skip: String::new(), ran: CURRENT.into() };
-            std::fs::write(folder().join("update.txt"), s.text()).unwrap();
-        }
-        let mut w = Win::start(true);
+    // a new user, and one whom this version switched on although an older one checked by hand
+    for old in [false, true] {
+        left(old.then_some(Freq::Never), false);
+        let _ = std::fs::remove_file(folder().join("update_told.txt"));
+        let mut w = person(true);
         w.frames(3);
-        w
-    };
-    // whoever made a choice is not told, whatever it was
-    for freq in [Freq::Startup, Freq::Weekly, Freq::Never] {
-        assert!(!told(&start(Some(freq), true, 0)), "{freq:?} was chosen");
+        assert!(told(&w) && !note(&w), "old {old}: {:?}", w.texts);
+        assert!(!update::checking());
+        w.a.chrome.start.open = false;
+        assert!(asks_now(&mut w), "old {old}: told, now it may ask");
+        assert!(!told(&w) && !note(&w), "old {old}: once is enough");
+        update::finish(Outcome { status: Status::Current, unfit_below: None }, false);
+        w.away_and_back();
+        assert!(!told(&w), "old {old}: after the first check");
+        // the second start says nothing and asks when it is due
+        std::fs::remove_file(folder().join("update_net.txt")).unwrap();
+        left(None, false);
+        let mut w = person(true);
+        w.frames(3);
+        assert!(!told(&w), "old {old}: second start");
+        w.a.chrome.start.open = false;
+        assert!(asks_now(&mut w) && !note(&w), "old {old}: second start");
     }
-    // switched on by this version although an older one has checked by hand
-    assert!(told(&start(Some(Freq::Never), false, 77)), "switched on");
-    // a new user, with or without the first-start steps, until the first check has run
-    let mut w = start(None, false, 0);
-    assert!(told(&w), "a new user: {:?}", w.texts);
+}
+
+#[test]
+fn update_first_request_waits_for_the_line_after_a_start_with_a_file() {
+    let _g = alone();
+    left(None, false);
+    let mut w = person(false);
+    assert!(note(&w), "in the corner");
+    assert!(!update::checking(), "asked before the line was seen");
+    assert!(asks_now(&mut w), "told, now it may ask");
+    assert!(told(&w) && note(&w), "it stays until it is closed: {:?}", w.texts);
+    assert_eq!(w.ctx.memory(|m| m.focused()), None, "it took the keyboard");
+    w.frames(10);
+    w.click_cross();
+    w.frames(5);
+    assert!(!told(&w) && !note(&w), "closed");
+    w.away_and_back();
+    assert!(!told(&w), "closed, then the start screen");
+    // the second start
+    left(None, false);
+    let mut w = person(false);
+    assert!(!note(&w) && !told(&w), "second start");
+    assert!(asks_now(&mut w), "second start");
+    // a tool in use: the line waits, and the request with it
+    std::fs::remove_file(folder().join("update_told.txt")).unwrap();
+    left(None, false);
+    let mut w = person(true);
+    std::fs::remove_file(folder().join("update_told.txt")).unwrap();
+    update::restart();
+    update::rehearse();
     w.a.chrome.start.open = false;
+    w.a.run("arch.wall");
+    assert!(!asks_now(&mut w) && !note(&w), "during a tool");
+    (0..4).for_each(|_| w.escape());
+    assert!(note(&w), "after the tool");
+    // its button leads to the settings
+    w.frames(10);
+    w.click_choice(update::CMD_NOTE);
+    assert_eq!(w.a.settings_page, PAGE_ABOUT);
+    assert!(!note(&w));
+}
+
+#[test]
+fn update_line_is_not_for_whoever_chose() {
+    let _g = alone();
+    for start_screen in [false, true] {
+        for freq in [Freq::Startup, Freq::Weekly, Freq::Never] {
+            left(Some(freq), true);
+            let mut w = person(start_screen);
+            w.frames(3);
+            assert!(!told(&w) && !note(&w), "{freq:?} was chosen, start screen {start_screen}");
+            w.a.chrome.start.open = false;
+            assert_eq!(asks_now(&mut w), freq != Freq::Never, "{freq:?}, start screen {start_screen}");
+            assert!(!folder().join("update_told.txt").exists());
+        }
+    }
+}
+
+#[test]
+fn update_line_stands_in_the_first_start_steps() {
+    let _g = alone();
+    left(None, false);
+    let mut w = person(true);
+    std::fs::remove_file(folder().join("update_told.txt")).unwrap();
+    update::restart();
+    update::rehearse();
+    w.a.open_onboarding(ddc_app::shell::onboard::STEP_FOCUS);
+    w.frames(20);
+    assert!(!folder().join("update_told.txt").exists(), "the page behind the steps is not seen");
     w.a.open_onboarding(ddc_app::shell::onboard::STEP_MENU);
     w.frames(20);
-    assert!(told(&w), "in the steps: {:?}", w.texts);
-    w.a.chrome.onboard.open = false;
+    assert!(told(&w), "{:?}", w.texts);
+    assert!(folder().join("update_told.txt").exists());
+    update::set_freq(Freq::Never);
     w.frames(3);
-    assert!(!told(&w), "not in the editor");
-    update::finish(Outcome { status: Status::Current, unfit_below: None }, false);
-    w.away_and_back();
-    assert!(!told(&w), "after the first check");
+    assert!(!told(&w), "checks are off");
+}
+
+#[test]
+fn update_line_fits_the_corner_in_long_languages() {
+    let _g = alone();
+    for lang in [Lang::En, Lang::De, Lang::Fr, Lang::It, Lang::El, Lang::Fil] {
+        left(None, false);
+        let _ = std::fs::remove_file(folder().join("update_told.txt"));
+        let _ = std::fs::remove_file(folder().join("update_notes.json"));
+        PERSON.store(true, SeqCst);
+        let mut w = Win::start_as(false, lang, 1.5);
+        PERSON.store(false, SeqCst);
+        w.frames(5);
+        assert!(note(&w) && told(&w), "{lang:?}: cut in {:?}", w.texts);
+    }
 }

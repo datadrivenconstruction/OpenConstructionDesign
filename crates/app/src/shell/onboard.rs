@@ -702,7 +702,7 @@ impl EditorApp {
                 ui.set_width(pw);
                 let top = ui.cursor().min.y;
                 if crate::update::start_line_due(true) {
-                    crate::update::start_line(ui, &self.sh.theme, &self.sh.cat);
+                    crate::update::start_line(ui, &self.sh.theme, &self.sh.cat, true);
                     ui.add_space(space::LG);
                 }
                 // the preview ends with the rows beside it, never lower than they reach

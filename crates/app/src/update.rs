@@ -599,6 +599,15 @@ fn save_asked() {
     }
 }
 
+/// The user was told once that this program asks for new versions.
+fn told_path() -> Option<std::path::PathBuf> {
+    crate::gfx::data_dir().map(|d| d.join("update_told.txt"))
+}
+
+fn load_told() -> bool {
+    told_path().is_some_and(|p| p.exists())
+}
+
 fn env_flag_on(raw: &str) -> bool {
     matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on")
 }
@@ -776,7 +785,7 @@ pub fn highlight(summary: &str) -> String {
 /// script, a picture, a test or a build server.
 fn may_send(st: &State) -> bool {
     let ci = std::env::var("CI").is_ok_and(|v| env_flag_on(&v));
-    st.window && !ci && enabled()
+    st.rehearsal || (st.window && !ci && enabled())
 }
 
 pub fn sends() -> bool {
@@ -788,11 +797,18 @@ pub fn window_opened() {
     with(|st| st.window = true);
 }
 
+/// A person's window whose requests start but never leave (tests).
+#[doc(hidden)]
+pub fn rehearse() {
+    with(|st| st.rehearsal = true);
+}
+
 /// Toast commands; the shell hands any id with this prefix to [`fire`].
 pub const CMD_PREFIX: &str = "update.";
 pub const CMD_NEWS: &str = "update.whats_new";
 pub const CMD_DOWNLOAD: &str = "update.download";
 pub const CMD_SETTINGS: &str = "update.settings";
+pub const CMD_NOTE: &str = "update.note_settings";
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum ToastAct {
@@ -805,7 +821,7 @@ pub fn toast_act(cmd: &str) -> Option<ToastAct> {
     match cmd {
         CMD_NEWS => Some(ToastAct::News),
         CMD_DOWNLOAD => Some(ToastAct::Download),
-        CMD_SETTINGS => Some(ToastAct::Settings),
+        CMD_SETTINGS | CMD_NOTE => Some(ToastAct::Settings),
         _ => None,
     }
 }
@@ -838,6 +854,11 @@ pub fn open_url(url: &str) -> std::io::Result<()> {
         .map(|_| ())
 }
 
+/// Whether `t` tells a new user about the check at start.
+pub fn is_note(t: &Toast) -> bool {
+    t.actions.iter().any(|a| a.command == CMD_NOTE)
+}
+
 type Slot = Arc<Mutex<Option<(Outcome, Option<String>)>>>;
 
 struct State {
@@ -859,8 +880,16 @@ struct State {
     /// The program window is open (`window_opened`).
     window: bool,
     memo: Option<Memo>,
-    /// This run turned a "never" nobody chose into the default.
-    switched_on: bool,
+    /// The user was told about the check at start, in this run or an earlier one.
+    told: Option<bool>,
+    /// The start screen tells it in this run.
+    telling: bool,
+    /// The same line stands in the corner of the editor, or was closed there.
+    note: bool,
+    note_here: bool,
+    note_closed: bool,
+    /// Requests start but never leave, without their delay (tests).
+    rehearsal: bool,
     /// The user chose a frequency at some time.
     asked: Option<bool>,
     /// A tool is running: the editor mark stays away.
@@ -895,7 +924,12 @@ const FRESH: State = State {
     news: None,
     booted: false,
     window: false,
-    switched_on: false,
+    told: None,
+    telling: false,
+    note: false,
+    note_here: false,
+    note_closed: false,
+    rehearsal: false,
     memo: None,
     asked: None,
     quiet: false,
@@ -921,7 +955,6 @@ fn settings(st: &mut State) -> &mut Settings {
         // on by default: a stored "never" counts only as the choice of the user
         if s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
             s.freq = Freq::Startup;
-            st.switched_on = true;
         }
         st.settings = Some(s);
     }
@@ -954,23 +987,47 @@ fn memo(st: &mut State) -> &mut Memo {
     st.memo.get_or_insert_with(load_memo)
 }
 
-/// The quiet line about the check at start is due. The first-start steps show it while that
-/// check is on; the start screen until the first check of a user who never chose.
-pub fn start_line_due(wizard: bool) -> bool {
-    with(|st| {
-        let chosen = *st.asked.get_or_insert_with(load_asked);
-        let (freq, last) = {
-            let s = settings(st);
-            (s.freq, s.last)
-        };
-        let new = !chosen && (last == 0 || st.switched_on);
-        (st.forced || enabled()) && freq == Freq::Startup && (wizard || new)
-    })
+/// A person's window where the check at start is on.
+fn tells(st: &mut State) -> bool {
+    (st.forced || st.rehearsal || st.window && enabled()) && settings(st).freq == Freq::Startup
 }
 
-pub fn start_line(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) {
+/// The user made no choice and was never told: the first automatic request waits for that.
+fn untold(st: &mut State) -> bool {
+    tells(st) && !chose(st) && !*st.told.get_or_insert_with(load_told)
+}
+
+fn chose(st: &mut State) -> bool {
+    *st.asked.get_or_insert_with(load_asked)
+}
+
+/// The quiet line about the check at start is due. The first-start steps show it while that
+/// check is on; the start screen in the one run that tells it, until the first check has run.
+pub fn start_line_due(wizard: bool) -> bool {
+    with(|st| if wizard { tells(st) } else { untold(st) || (st.telling && tells(st) && !chose(st)) })
+}
+
+/// Draws the line; `clear`: nothing stands over it, so whoever sees the window sees it.
+pub fn start_line(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, clear: bool) {
     let text = th.rich(Role::Caption, &cat.t("update_check.start_line")).color(th.c("text.secondary"));
-    ui.add(egui::Label::new(text).wrap());
+    let r = ui.add(egui::Label::new(text).wrap());
+    if clear && ui.clip_rect().contains_rect(r.rect) {
+        with(|st| {
+            if untold(st) {
+                st.telling = true;
+                mark_told(st);
+            }
+        });
+    }
+}
+
+fn mark_told(st: &mut State) {
+    st.told = Some(true);
+    if !st.forced {
+        if let Some(p) = told_path() {
+            let _ = crate::safe_file::write_atomic_mkdir(&p, b"1\n");
+        }
+    }
 }
 
 /// The Help command: works on every frequency, including "never".
@@ -1167,8 +1224,53 @@ fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
     });
 }
 
+/// The line for a new user who opened a file and saw no start screen: once, in the corner,
+/// until it is closed. It steps aside as the popup does.
+fn note(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
+    let live = app.sh.toasts.live.iter().any(is_note);
+    app.sh.toasts.live.retain(|t| !is_note(t));
+    let shot = crate::ai::render_off::capturing();
+    let held = shot || in_use || corner_taken(app, ctx);
+    let due = with(|st| {
+        if shot && !live {
+            return None;
+        }
+        st.note_closed |= std::mem::take(&mut st.note) && !live;
+        let new = untold(st);
+        if held || st.dialog || st.note_closed || !(new || st.note_here && tells(st) && !chose(st)) {
+            return None;
+        }
+        if new {
+            mark_told(st);
+        }
+        (st.note, st.note_here) = (true, true);
+        Some(new)
+    });
+    let Some(new) = due else { return };
+    let c = &app.sh.cat;
+    let (text, line) = (c.t("update_check.title"), c.t("update_check.start_line"));
+    if new {
+        app.sh.toasts.record(Level::Info, line.clone());
+        // the first check counts its delay from the next frame
+        ctx.request_repaint();
+    }
+    app.sh.toasts.live.push(Toast {
+        text,
+        level: Level::Info,
+        action: None,
+        command: None,
+        count: 1,
+        left: f64::INFINITY,
+        details: Some(line),
+        entry: None,
+        step: false,
+        actions: vec![ToastAction::new(c.t("settings.title"), CMD_NOTE, false)],
+    });
+}
+
 /// Per frame of the start window: the popup and the dialog it opens. Checks run in the editor.
 pub fn start_frame(app: &mut EditorApp, ctx: &egui::Context) {
+    note(app, ctx, true);
     popup(app, ctx, false);
     let view = with(|st| (st.dialog && st.job.is_none()).then(|| st.result.clone()));
     if let Some(result) = view {
@@ -1423,6 +1525,9 @@ fn start(st: &mut State, ctx: &egui::Context, manual: bool) {
     let (memo_now, cached) = (memo(st).clone(), st.release.clone());
     let slot: Slot = Arc::new(Mutex::new(None));
     st.job = Some(slot.clone());
+    if st.rehearsal {
+        return;
+    }
     let ctx = ctx.clone();
     let (slot_w, slot_p, ctx_p) = (slot.clone(), slot.clone(), ctx.clone());
     let spawned = crate::jobs::spawn_guarded(
@@ -1621,7 +1726,15 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             let s = settings(st);
             (s.freq, s.last)
         };
-        let up = st.first_frame.get_or_insert_with(web_time::Instant::now).elapsed().as_secs();
+        // whoever never chose is told first; the delay counts from then
+        let up = if untold(st) {
+            st.first_frame = None;
+            0
+        } else if st.rehearsal {
+            AUTO_DELAY_SECS
+        } else {
+            st.first_frame.get_or_insert_with(web_time::Instant::now).elapsed().as_secs()
+        };
         let (auto, manual) = decide_at(freq, last, now, st.started, st.want_manual, up);
         if up >= AUTO_DELAY_SECS {
             st.started = true;
@@ -1646,6 +1759,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             save_memo(m);
             if !matches!(o.status, Status::Unknown(_)) {
                 settings(st).last = now;
+                st.telling = false;
                 st.floor = o.unfit_below.clone();
             }
             match &o.status {
@@ -1700,6 +1814,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     if let Some(r) = news {
         news_dialog(app, ctx, &r);
     }
+    note(app, ctx, quiet);
     popup(app, ctx, quiet);
     if let Some((busy, result)) = view {
         dialog(app, ctx, busy, result);
@@ -1880,11 +1995,11 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
 }
 
 /// Screenshot scene of a newer release: `toast`, `start` (the popup on the start screen), `dialog`, `news`, `card` (start card and
-/// `mark` (the editor corner), `hidden` (after Hide) or `first` (a new user, no release);
-/// ui-shot `update-demo`; start, card, hidden and first open the start window.
+/// `mark` (the editor corner), `hidden` (after Hide), `first` or `note` (a new user on
+/// the start screen or with a file, no release); ui-shot `update-demo`; start, card, hidden and first open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "start", "dialog", "news", "card", "mark", "hidden", "first"].contains(&scene) {
-        return Err("update-demo toast|start|dialog|news|card|mark|hidden|first".into());
+    if !["toast", "start", "dialog", "news", "card", "mark", "hidden", "first", "note"].contains(&scene) {
+        return Err("update-demo toast|start|dialog|news|card|mark|hidden|first|note".into());
     }
     let rel = demo_release();
     with(|st| {
@@ -1894,10 +2009,12 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         st.card_forced = scene == "card";
         let skip = if scene == "hidden" { "9.0.0" } else { "" };
         st.settings = Some(Settings { seen: "9.0.0".into(), skip: skip.into(), ..Settings::default() });
-        if scene == "first" {
-            (st.settings, st.asked) = (Some(Settings { freq: Freq::Startup, ..Settings::default() }), Some(false));
+        let new_user = ["first", "note"].contains(&scene);
+        if new_user {
+            st.settings = Some(Settings { freq: Freq::Startup, ..Settings::default() });
+            (st.asked, st.told) = (Some(false), Some(false));
         }
-        st.release = (scene != "first").then(|| rel.clone());
+        st.release = (!new_user).then(|| rel.clone());
         st.dialog = scene == "dialog";
         st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
         st.news = (scene == "news").then(|| rel.clone());
@@ -1915,7 +2032,8 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
 pub fn demo_reset() {
     with(|st| {
         (st.dialog, st.result, st.news, st.release) = (false, None, None, None);
-        (st.forced, st.card_forced, st.asked) = (false, false, None);
+        (st.forced, st.card_forced, st.asked, st.told) = (false, false, None, None);
+        (st.telling, st.note, st.note_here, st.note_closed) = (false, false, false, false);
         (st.popup, st.popup_hidden, st.popup_told) = (None, None, None);
     });
 }
