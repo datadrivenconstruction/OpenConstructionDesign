@@ -5,6 +5,7 @@
  "update_check.card.hide": "Sembunyikan",
  "update_check.card.hide.name": "Sembunyikan pemberitahuan untuk versi {v}",
  "update_check.card.hide.tip": "Menyembunyikan pemberitahuan ini hingga versi yang lebih baru keluar. Anda dapat mematikan pemeriksaan pembaruan di Pengaturan.",
+ "update_check.start_line": "Setiap kali dibuka, editor bertanya ke GitHub, paling banyak sekali sehari, apakah ada rilis yang lebih baru. Anda dapat mematikan pemeriksaan pembaruan di Pengaturan.",
  "update_check.toast.off": "Anda dapat mematikan pemeriksaan pembaruan di Pengaturan.",
  "update_check.card.nolines": "Buka halaman rilis untuk melihat yang baru.",
  "update_check.card.title": "Versi {v} tersedia"

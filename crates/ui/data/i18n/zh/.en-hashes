@@ -2031,10 +2031,10 @@
 "gen.rule.fire.hazard.workshop.title": "73f37307",
 "gen.rule.fire.head_area.desc": "5c4c8443",
 "gen.rule.fire.head_area.title": "7bdc5190",
-"gen.rule.fire.head_gain_min.desc": "6a71c98f",
-"gen.rule.fire.head_gain_min.title": "4e075397",
 "gen.rule.fire.head_drop.desc": "f81769d5",
 "gen.rule.fire.head_drop.title": "2e8ab521",
+"gen.rule.fire.head_gain_min.desc": "6a71c98f",
+"gen.rule.fire.head_gain_min.title": "4e075397",
 "gen.rule.fire.head_spacing.desc": "4ab43cf1",
 "gen.rule.fire.head_spacing.title": "a9839e13",
 "gen.rule.fire.head_wall_max.desc": "c446508c",
@@ -4899,7 +4899,9 @@
 "update_check.news.done": "249b0afe",
 "update_check.news.title": "e098c9e8",
 "update_check.skip": "b6c2b95d",
+"update_check.start_line": "3ae1aa1a",
 "update_check.toast.news": "3faf0302",
+"update_check.toast.off": "7f75c7a8",
 "update_check.toast.title": "4b193607",
 "update_check.up.download": "58b815e3",
 "update_check.up.idle.body": "8e762e0b",
@@ -5024,6 +5026,5 @@
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
 "xlsx_scope.cat_stairs": "801d7859",
-"xlsx_scope.none": "44cde2d9",
-"update_check.toast.off": "7f75c7a8"
+"xlsx_scope.none": "44cde2d9"
 }

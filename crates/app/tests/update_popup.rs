@@ -543,3 +543,43 @@ fn update_popup_never_covers_the_sample_button() {
         }
     }
 }
+
+#[test]
+fn update_check_is_told_before_the_first_request() {
+    let _g = alone();
+    let told = |w: &Win| {
+        let line = w.a.sh.cat.t("update_check.start_line");
+        assert!(line.contains("GitHub") && line.contains(&w.a.sh.cat.t("update_check.toast.off")));
+        w.texts.iter().any(|t| *t == line)
+    };
+    let start = |freq, chosen, last| {
+        left(freq, chosen);
+        std::fs::remove_file(folder().join("update_notes.json")).unwrap();
+        if let Some(freq) = freq {
+            let s = Settings { freq, last, seen: String::new(), skip: String::new(), ran: CURRENT.into() };
+            std::fs::write(folder().join("update.txt"), s.text()).unwrap();
+        }
+        let mut w = Win::start(true);
+        w.frames(3);
+        w
+    };
+    // whoever made a choice is not told, whatever it was
+    for freq in [Freq::Startup, Freq::Weekly, Freq::Never] {
+        assert!(!told(&start(Some(freq), true, 0)), "{freq:?} was chosen");
+    }
+    // switched on by this version although an older one has checked by hand
+    assert!(told(&start(Some(Freq::Never), false, 77)), "switched on");
+    // a new user, with or without the first-start steps, until the first check has run
+    let mut w = start(None, false, 0);
+    assert!(told(&w), "a new user: {:?}", w.texts);
+    w.a.chrome.start.open = false;
+    w.a.open_onboarding(ddc_app::shell::onboard::STEP_MENU);
+    w.frames(20);
+    assert!(told(&w), "in the steps: {:?}", w.texts);
+    w.a.chrome.onboard.open = false;
+    w.frames(3);
+    assert!(!told(&w), "not in the editor");
+    update::finish(Outcome { status: Status::Current, unfit_below: None }, false);
+    w.away_and_back();
+    assert!(!told(&w), "after the first check");
+}

@@ -7,5 +7,6 @@
  "update_check.card.hide": "非表示",
  "update_check.card.hide.name": "バージョン {v} のお知らせを非表示",
  "update_check.card.hide.tip": "より新しいバージョンが出るまでこのお知らせを隠します。更新の確認は設定でオフにできます。",
+ "update_check.start_line": "起動のたびに、新しいリリースがあるか GitHub に問い合わせます（1日1回まで）。更新の確認は設定でオフにできます。",
  "update_check.toast.off": "更新の確認は設定でオフにできます。"
 }

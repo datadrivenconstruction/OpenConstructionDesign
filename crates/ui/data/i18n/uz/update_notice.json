@@ -5,6 +5,7 @@
  "update_check.card.hide": "Yashirish",
  "update_check.card.hide.name": "{v} versiyasi haqidagi xabarni yashirish",
  "update_check.card.hide.tip": "Yangi versiya chiqmaguncha bu xabarni yashiradi. Yangilanishlarni tekshirishni Sozlamalarda o'chirish mumkin.",
+ "update_check.start_line": "Har bir ishga tushirishda muharrir GitHub dan kuniga ko'pi bilan bir marta yangi reliz bor-yo'qligini so'raydi. Yangilanishlarni tekshirishni Sozlamalarda o'chirish mumkin.",
  "update_check.toast.off": "Yangilanishlarni tekshirishni Sozlamalarda o'chirish mumkin.",
  "update_check.card.nolines": "Nima yangiligini ko'rish uchun reliz sahifasini oching.",
  "update_check.card.title": "{v} versiyasi mavjud"

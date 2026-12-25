@@ -34,7 +34,7 @@
 //!   ui-tour STEP      the interface tour on that step (1-8)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
-//!   update-demo toast|start|dialog|news|card|mark|hidden  a newer release announced
+//!   update-demo toast|start|dialog|news|card|mark|hidden|first  a newer release announced, or a new user
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
 //!   sleep MS          real time for background jobs, then two passes (at most a minute)

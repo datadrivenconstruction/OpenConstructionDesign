@@ -5,6 +5,7 @@
  "update_check.card.hide": "Ascunde",
  "update_check.card.hide.name": "Ascunde anunțul pentru versiunea {v}",
  "update_check.card.hide.tip": "Ascunde acest anunț până apare o versiune mai nouă. Puteți dezactiva verificarea versiunilor în Setări.",
+ "update_check.start_line": "La fiecare pornire, editorul întreabă GitHub, cel mult o dată pe zi, dacă există o versiune mai nouă. Puteți dezactiva verificarea versiunilor în Setări.",
  "update_check.toast.off": "Puteți dezactiva verificarea versiunilor în Setări.",
  "update_check.card.nolines": "Deschideți pagina versiunii ca să vedeți ce este nou.",
  "update_check.card.title": "Versiunea {v} este disponibilă"

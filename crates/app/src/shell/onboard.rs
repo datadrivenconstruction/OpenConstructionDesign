@@ -613,7 +613,7 @@ impl EditorApp {
         }
     }
 
-    /// Interface mode: three cards with a small picture each, then the weekly update check.
+    /// Interface mode: three cards with a small picture each.
     fn ob_mode(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>) {
         use super::ui_mode::{preview, UiMode};
         let th = &self.sh.theme;
@@ -700,8 +700,13 @@ impl EditorApp {
             let pw = ui.available_width();
             ui.vertical(|ui| {
                 ui.set_width(pw);
+                let top = ui.cursor().min.y;
+                if crate::update::start_line_due(true) {
+                    crate::update::start_line(ui, &self.sh.theme, &self.sh.cat);
+                    ui.add_space(space::LG);
+                }
                 // the preview ends with the rows beside it, never lower than they reach
-                let room = rows.response.rect.height();
+                let room = rows.response.rect.height() - (ui.cursor().min.y - top);
                 let ph = (pw * 0.62).min(room.max(160.0));
                 let (r, _) = ui.allocate_exact_size(Vec2::new(pw, ph), Sense::hover());
                 self.menu_preview(ui, r);
