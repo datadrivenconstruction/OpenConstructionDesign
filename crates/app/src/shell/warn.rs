@@ -795,9 +795,10 @@ mod tests {
             .collect();
         let t = crate::shell::tokens(&a.sh.theme);
         let ctx = ddc_ui::theme::headless_ctx();
+        let mut wrapped = 0;
         for lang in ddc_ui::i18n::Lang::ALL {
             crate::with_test_locale(*lang, || {
-                for w in [240.0, 320.0, 400.0] {
+                for w in [240.0, ui_kit::PROPS_W, 320.0, 400.0] {
                     let mut shapes = vec![];
                     for _ in 0..2 {
                         let raw = egui::RawInput {
@@ -824,7 +825,8 @@ mod tests {
                         })
                         .collect();
                     assert_eq!(counts.len(), names.len(), "{} {w}: one count per name", lang.code());
-                    for (name, r, _, cut) in &names {
+                    for (name, r, lines, cut) in &names {
+                        wrapped += usize::from(*lines > 1);
                         assert!(!cut && r.right() <= w, "{} {w}: {name:?} is cut", lang.code());
                         let hit = counts.iter().any(|c| c.intersects(r.shrink(0.5)));
                         assert!(!hit, "{} {w}: a count lies on {name:?}", lang.code());
@@ -832,6 +834,7 @@ mod tests {
                 }
             });
         }
+        assert!(wrapped > 0, "no name was too long for its column: the test shows nothing");
     }
 
     #[test]
