@@ -707,6 +707,17 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         .filter(|(el, k)| (el.0 != "mep_run" || keys12.contains_key(*el)) && keys12.get(*el) != Some(*k))
         .collect();
     // the old top floor gains its stair and the roof key stays: nothing may change key
+    let mut of: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for (el, _) in &moved {
+        let n = of.entry(el.0.as_str()).or_default();
+        if keys12.contains_key(*el) { n.0 += 1 } else { n.1 += 1 }
+    }
+    eprintln!("moved by table (other key, no key): {of:?}");
+    for (el, k) in moved.iter().take(12) {
+        let exists = ids(&ed.model, &el.0).contains(&el.1);
+        let at = keys12.iter().find(|(e, v)| e.0 == el.0 && *v == *k).map(|x| x.0 .1);
+        eprintln!("{el:?} exists {exists}: was {k}, now {:?}; old key now on {at:?}", keys12.get(*el));
+    }
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
     ed.undo();
     assert_eq!(live_hash(&ed.model), before, "one undo restores all");
