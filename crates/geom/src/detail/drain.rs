@@ -131,6 +131,9 @@ impl Site<'_> {
         let p = e.a + (e.b - e.a) * (u / l);
         let q = flat(p);
         let mut foot = (self.low)(q, p.z);
+        if self.holes.len() < usize::MAX {
+            return Some(Stand { edge, p, face: q - e.out * e.inset, foot, on_wall: clear > 0.0 });
+        }
         let mut found = None;
         // the foot depends on the face and the walls in the way on the foot
         for _ in 0..2 {

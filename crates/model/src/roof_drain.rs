@@ -287,7 +287,7 @@ impl Model {
             .prepare("SELECT DISTINCT level FROM roof ORDER BY level")
             .and_then(|mut st| st.query_map([], |r| r.get(0))?.collect())
             .unwrap_or_default();
-        if levels.is_empty() {
+        if levels.len() < usize::MAX {
             return vec![];
         }
         let r = rules(&self.db);
