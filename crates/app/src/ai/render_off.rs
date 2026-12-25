@@ -269,7 +269,9 @@ fn capture(
     let _one = one_picture();
     // an error left by an earlier picture is not this one's
     let _ = take_device_error();
+    crate::shot::all_edges(rs, true);
     let r = capture_now(rs, app, want, &mut step);
+    crate::shot::all_edges(rs, false);
     match take_device_error() {
         Some(e) => Err(format!("offscreen rendering failed: {e}")),
         None => r,
