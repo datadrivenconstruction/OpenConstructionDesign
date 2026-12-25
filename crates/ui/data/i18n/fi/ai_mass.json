@@ -3,6 +3,7 @@
  "ai.issue.mass_delete": "Poistettaisiin {0}/{1} elementtiä. Henkilön on vahvistettava tämä",
  "ai.issue.wipe": "Suunnitelma poistaisi kaikki {1} mallin elementtiä ({0} poistettu). Sitä ei koskaan toteuteta yhdellä kertaa",
  "ai.issue.delete_allowed": "Poistettavia elementtejä: {0}",
+ "ai.issue.delete_other": "Muut poistettavat elementit näiden osuuksien lisäksi: {0}",
  "ai.issue.runs_rebuilt": "{0} generoitua putki- ja kanavaosuutta rakennetaan uusiin paikkoihin, {1} uutta luodaan. Käsin muutettuja: {2}. Kiinnitettyjä, jotka säilyvät: {3}",
  "ai.issue.runs_noted": "Korvataan, ja käsin tehdyt muutokset poistuvat niiden mukana: {0}",
  "ai.plan.delete_allow": "Salli elementtien poisto: {n}",

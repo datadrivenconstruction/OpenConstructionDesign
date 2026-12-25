@@ -686,6 +686,9 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let lost: Vec<i64> = runs9.iter().copied().filter(|i| !runs12.contains(i)).collect();
     assert_eq!(deleted, lost.len() as i64, "only runs are deleted");
     assert_eq!(counts[0], lost.len().to_string(), "{counts:?}");
+    assert_eq!(counts[1], (runs12.len() - runs9.len()).to_string(), "{counts:?}");
+    assert!(said("ai.issue.delete_other").is_none(), "nothing else is deleted");
+    eprintln!("runs 9 -> 12 storeys: {} stored, {} replaced, {} additional", runs9.len(), counts[0], counts[1]);
     let gone: Vec<&i64> = pinned.iter().filter(|i| !runs12.contains(i)).collect();
     assert!(gone.is_empty(), "pinned runs lost: {gone:?}");
     let unnamed: Vec<&i64> = noted.iter().filter(|i| lost.contains(i) && !named.contains(&format!("{i} ("))).collect();

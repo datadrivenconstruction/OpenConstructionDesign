@@ -3,6 +3,7 @@
  "ai.issue.mass_delete": "{0} éléments sur {1} seraient supprimés. La personne doit le confirmer",
  "ai.issue.wipe": "Le plan supprimerait les {1} éléments du modèle ({0} supprimés). Il n’est jamais appliqué en une seule étape",
  "ai.issue.delete_allowed": "Éléments qui seront supprimés : {0}",
+ "ai.issue.delete_other": "Autres éléments supprimés en plus de ces tronçons : {0}",
  "ai.issue.runs_rebuilt": "{0} tronçons générés de tuyaux et de gaines sont reconstruits à de nouveaux emplacements, {1} nouveaux sont créés. Modifiés à la main : {2}. Épinglés et conservés : {3}",
  "ai.issue.runs_noted": "Remplacés, et les modifications faites à la main disparaissent avec eux : {0}",
  "ai.plan.delete_allow": "Autoriser la suppression de {n} éléments",

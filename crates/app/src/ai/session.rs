@@ -1143,6 +1143,7 @@ impl Core {
         let head = self.ed.model.change_head();
         let top = self.ed.model.op_top().map_err(|e| e.to_string())?;
         let slots = self.plan.slots.clone();
+        let runs = plan::runs_of(&self.ed, &op);
         let mut cx = CompileCx {
             ed: &mut self.ed,
             slots: &mut self.plan.slots,
@@ -1252,6 +1253,9 @@ impl Core {
         self.plan.declared.insert(id, declared);
         if !skips.is_empty() {
             self.plan.skips.insert(id, skips);
+        }
+        if let Some(n) = runs.and_then(|before| plan::redrawn(&self.ed, &before)) {
+            self.plan.redrawn.insert(id, n);
         }
         let mut reads = std::mem::take(&mut self.reads);
         reads.merge(compile_reads);
@@ -1564,7 +1568,7 @@ impl Core {
         }
         // a deletion the person has to confirm says which runs are only drawn anew
         if !validate::mass_issues_of(&self.ed.model, &tally, false).is_empty() || tally.size.deleted > caps.delete_above {
-            issues.extend(super::rel_value::run_issues(&self.plan, tally.of_table("mep_run")));
+            issues.extend(super::rel_value::run_issues(&self.plan, tally.size.deleted));
         }
         issues.extend(super::rel_value::skip_issues(&self.plan));
         issues.extend(validate::truncation_issues(shown_rows, scan.total));

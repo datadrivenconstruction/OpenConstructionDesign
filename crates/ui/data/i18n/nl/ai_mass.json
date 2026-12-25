@@ -3,6 +3,7 @@
  "ai.issue.mass_delete": "{0} van {1} elementen zouden worden verwijderd. De gebruiker moet dit bevestigen",
  "ai.issue.wipe": "Het plan zou alle {1} elementen van het model verwijderen ({0} verwijderd). Dit wordt nooit in één stap toegepast",
  "ai.issue.delete_allowed": "Elementen die worden verwijderd: {0}",
+ "ai.issue.delete_other": "Andere verwijderde elementen naast deze trajecten: {0}",
  "ai.issue.runs_rebuilt": "{0} gegenereerde leiding- en kanaaltrajecten worden op nieuwe plaatsen opnieuw gebouwd, {1} nieuwe worden gemaakt. Met de hand gewijzigd: {2}. Vastgezet en behouden: {3}",
  "ai.issue.runs_noted": "Worden vervangen, en de handmatige wijzigingen verdwijnen mee: {0}",
  "ai.plan.delete_allow": "Verwijderen van {n} elementen toestaan",

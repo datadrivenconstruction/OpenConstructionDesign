@@ -3,6 +3,7 @@
  "ai.issue.mass_delete": "{1} elemandan {0} tanesi silinecek. Kullanıcının bunu onaylaması gerekir",
  "ai.issue.wipe": "Plan, modelin tüm {1} elemanını silecek ({0} silindi). Tek adımda asla uygulanmaz",
  "ai.issue.delete_allowed": "Silinecek öğe sayısı: {0}",
+ "ai.issue.delete_other": "Bu hatlar dışında silinen diğer öğeler: {0}",
  "ai.issue.runs_rebuilt": "Üretilmiş {0} boru ve hava kanalı hattı yeni yerlerde yeniden kurulur, {1} yenisi oluşturulur. Elle değiştirilen: {2}. Sabitlenip korunan: {3}",
  "ai.issue.runs_noted": "Değiştirilir ve elle yapılan düzenlemeler onlarla birlikte gider: {0}",
  "ai.plan.delete_allow": "{n} öğenin silinmesine izin ver",

@@ -3,6 +3,7 @@
  "ai.issue.mass_delete": "{0} av {1} elementer ville blitt slettet. Personen må bekrefte dette",
  "ai.issue.wipe": "Planen ville slettet alle {1} elementer i modellen ({0} slettet). Den brukes aldri i ett trinn",
  "ai.issue.delete_allowed": "Elementer som slettes: {0}",
+ "ai.issue.delete_other": "Andre slettede elementer i tillegg til disse strekkene: {0}",
  "ai.issue.runs_rebuilt": "{0} genererte rør- og kanalstrekk bygges på nytt på nye steder, {1} nye opprettes. Endret for hånd: {2}. Festet og beholdt: {3}",
  "ai.issue.runs_noted": "Erstattes, og endringene gjort for hånd forsvinner med dem: {0}",
  "ai.plan.delete_allow": "Tillat sletting av elementer: {n}",

@@ -3,6 +3,7 @@
  "ai.issue.mass_delete": "Bilo bi izbrisano {0} od {1} elemenata. Osoba to mora potvrditi",
  "ai.issue.wipe": "Plan bi izbrisao sve elemente modela: {1} ({0} izbrisano). Nikad se ne primjenjuje u jednom koraku",
  "ai.issue.delete_allowed": "Elementi koji će biti izbrisani: {0}",
+ "ai.issue.delete_other": "Ostali obrisani elementi osim ovih trasa: {0}",
  "ai.issue.runs_rebuilt": "{0} generiranih trasa cijevi i kanala gradi se iznova na novim mjestima, stvara se {1} novih. Ručno izmijenjene: {2}. Prikvačene i zadržane: {3}",
  "ai.issue.runs_noted": "Zamjenjuju se, a ručne izmjene nestaju s njima: {0}",
  "ai.plan.delete_allow": "Dopusti brisanje elemenata: {n}",

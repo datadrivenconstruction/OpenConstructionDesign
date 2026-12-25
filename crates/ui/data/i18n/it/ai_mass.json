@@ -3,6 +3,7 @@
  "ai.issue.mass_delete": "{0} elementi su {1} verrebbero eliminati. L'utente deve confermare",
  "ai.issue.wipe": "Il piano eliminerebbe tutti i {1} elementi del modello ({0} eliminati). Non viene mai applicato in un solo passaggio",
  "ai.issue.delete_allowed": "Elementi che verranno eliminati: {0}",
+ "ai.issue.delete_other": "Altri elementi eliminati oltre a questi tratti: {0}",
  "ai.issue.runs_rebuilt": "{0} tratti generati di tubi e canali vengono ricostruiti in nuove posizioni, ne vengono creati {1} nuovi. Modificati a mano: {2}. Bloccati con puntina e conservati: {3}",
  "ai.issue.runs_noted": "Sostituiti, e le modifiche fatte a mano si perdono con loro: {0}",
  "ai.plan.delete_allow": "Consenti di eliminare {n} elementi",

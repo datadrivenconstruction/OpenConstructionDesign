@@ -908,11 +908,6 @@ pub struct Tally {
 }
 
 impl Tally {
-    /// (deleted, created) of one element table.
-    pub fn of_table(&self, table: &str) -> (usize, usize) {
-        self.per.get(table).copied().unwrap_or_default()
-    }
-
     pub fn add(&mut self, diff: &[ElemDiff]) {
         for e in diff {
             let bit = match e.kind {

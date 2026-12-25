@@ -155,6 +155,7 @@ pub fn replan_items(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         st.held.remove(id);
         st.declared.remove(id);
         st.skips.remove(id);
+        st.redrawn.remove(id);
         st.units.remove(id);
         st.tries.remove(id);
     }

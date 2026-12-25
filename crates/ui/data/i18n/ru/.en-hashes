@@ -33,6 +33,7 @@
 "ai.family_export.offer": "fe8091e3",
 "ai.family_export.save": "1e811552",
 "ai.issue.delete_allowed": "5329d63b",
+"ai.issue.delete_other": "2bf99fe6",
 "ai.issue.loose_end": "1a5d71fe",
 "ai.issue.not_followed": "3b4da2f3",
 "ai.issue.runs_noted": "dad15417",
