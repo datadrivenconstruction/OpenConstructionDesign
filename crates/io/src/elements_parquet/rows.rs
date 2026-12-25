@@ -557,9 +557,10 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
                     gross = Some(len * g(21));
                     if sp.cat == "wall" {
                         // the same face area the summary and the AI quantities report
-                        area = Some(faces.get(&id).map_or(0.0, |f| f.net));
-                        let thick = g(23);
-                        vgross = Some(len * g(21) * thick);
+                        let face = faces.get(&id).copied().unwrap_or_default();
+                        gross = Some(face.gross);
+                        area = Some(face.net);
+                        vgross = Some(face.gross_volume);
                         tkey = format!("wall/{}", slug(&tname));
                     } else {
                         area = gross;
