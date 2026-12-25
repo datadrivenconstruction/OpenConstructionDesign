@@ -280,3 +280,48 @@ fn joined_walls_of_plain_houses_do_not_come_out_of_the_roof() {
     }
     assert!(bad.is_empty(), "(form, wall height, windows, roof first, wall, above the roof): {bad:?}");
 }
+
+/// A lower wing against a house, both with walls far above their roofs: the wall between them
+/// steps with the two roofs.
+#[test]
+fn walls_between_two_roofs_do_not_come_out_of_the_higher_one() {
+    let mut bad = vec![];
+    let rings = [vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)], vec![(10.0, 2.0), (16.0, 2.0), (16.0, 6.0), (10.0, 6.0)]];
+    for (overhang, windows, roof_first) in [(0.6, false, false), (0.3, false, false), (0.6, true, true), (0.3, true, true)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", ELEVATION).unwrap();
+        let layer = |t| LayerSpec { material: "M".into(), thickness: t };
+        let slab_type = m.add_slab_type("Roof", &[layer(0.2)]).unwrap();
+        let wall_type = m.add_wall_type("W", &[layer(0.02), layer(0.24), layer(0.12)]).unwrap();
+        let draw_roofs = |m: &mut Model| -> Vec<i64> {
+            rings
+                .iter()
+                .zip([3.0, 2.5])
+                .map(|(ring, offset)| {
+                    let kind = RoofKind::Footprint { ring: ring.clone(), slopes: vec![Some(35.0); 4], mansard: None };
+                    m.add_roof(&RoofSpec { level, slab_type, offset, overhang, fascia: 0.0, kind }).unwrap()
+                })
+                .collect()
+        };
+        let early = roof_first.then(|| draw_roofs(&mut m));
+        let mut walls = vec![];
+        for ring in &rings {
+            for i in 0..4 {
+                let spec = WallSpec { a: ring[i], b: ring[(i + 1) % 4], level, base_offset: 0.0, height: 9.0, wall_type, offset0: None };
+                walls.push(m.add_wall(&spec).unwrap());
+            }
+        }
+        let roofs = early.unwrap_or_else(|| draw_roofs(&mut m));
+        let shapes: Vec<_> = roofs.iter().map(|&r| m.roof_geometry(r).unwrap()).collect();
+        for (i, bodies) in drawn(&m, &walls, windows).iter().enumerate() {
+            let points = bodies.iter().flat_map(|b| b.triangles.iter().flatten().map(|&v| b.positions[v as usize]));
+            let over = points
+                .filter_map(|p| shapes.iter().filter_map(|g| g.surface_at(v2(p.x, p.y))).max_by(f64::total_cmp).map(|z| p.z - z))
+                .fold(f64::MIN, f64::max);
+            if over > 1e-3 {
+                bad.push((overhang, windows, roof_first, i, over));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "(overhang, windows, roof first, wall, above the higher roof): {bad:?}");
+}
