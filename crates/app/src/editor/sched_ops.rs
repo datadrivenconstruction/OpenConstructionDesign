@@ -564,7 +564,8 @@ mod tests {
         crate::schedule::apply_edit(&mut e, &tb, same[0].0, same[0].1, "2600");
         assert_eq!(e.undo_len(), u0, "the number shown is no edit");
         assert!(e.model.wall_top_profile(wall).unwrap().is_some());
-        let (o, why) = write_cells_why(&mut e, &tb, &[cell(Cat::Walls, &e, wall, "h", "2500")]);
+        let lower = [cell(Cat::Walls, &e, wall, "h", "2500")];
+        let (o, why) = write_cells_why(&mut e, &tb, &lower);
         assert_eq!((o.done, o.bad), (1, 0), "{why:?}");
         assert!((e.model.wall_face_areas().unwrap()[&wall].gross - 15.0).abs() < 1e-9);
     }
