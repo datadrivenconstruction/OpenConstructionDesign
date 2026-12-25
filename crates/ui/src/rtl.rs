@@ -167,6 +167,32 @@ fn isolate_numbers(line: &str) -> String {
     out
 }
 
+/// Zero-width (egui draws nothing for it) around every ordered line with Hebrew. Arabic shows by
+/// its letter forms that it is ordered already; Hebrew looks the same either way.
+pub(crate) const ORDERED: char = '\u{2063}';
+
+fn has_hebrew(s: &str) -> bool {
+    s.chars().any(|c| matches!(c as u32, 0x5D0..=0x5EA))
+}
+
+/// Hebrew still in typing order.
+pub(crate) fn logical_hebrew(s: &str) -> bool {
+    has_hebrew(s) && !s.contains(ORDERED)
+}
+
+/// Hebrew that was ordered already.
+pub(crate) fn visual_hebrew(s: &str) -> bool {
+    has_hebrew(s) && s.contains(ORDERED)
+}
+
+fn mark(line: String) -> String {
+    if has_hebrew(&line) {
+        format!("{ORDERED}{line}{ORDERED}")
+    } else {
+        line
+    }
+}
+
 /// Visual (left-to-right drawing) order of one line of logical text; `base_rtl` is the paragraph direction.
 pub fn reorder_line(line: &str, base_rtl: bool) -> String {
     use unicode_bidi::{BidiInfo, Level};
@@ -239,8 +265,11 @@ pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
     if is_shaped(s) {
         return Cow::Borrowed(s);
     }
+    if s.split('\n').all(|l| l.starts_with(ORDERED) && l.ends_with(ORDERED)) {
+        return Cow::Borrowed(s);
+    }
     let shaped = shape_arabic(s);
-    Cow::Owned(shaped.split('\n').map(|l| reorder_line(l, base_rtl)).collect::<Vec<_>>().join("\n"))
+    Cow::Owned(shaped.split('\n').map(|l| mark(reorder_line(l, base_rtl))).collect::<Vec<_>>().join("\n"))
 }
 
 /// `display_for` in the direction of the interface language.
@@ -257,7 +286,7 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
         let mut cur = String::new();
         for word in para.split(' ') {
             let cand = if cur.is_empty() { word.to_owned() } else { format!("{cur} {word}") };
-            if !cur.is_empty() && width(&display_for(&cand, base_rtl)) > max {
+            if !cur.is_empty() && width(&display_for(&cand, base_rtl).replace(ORDERED, "")) > max {
                 lines.push(std::mem::replace(&mut cur, word.to_owned()));
             } else {
                 cur = cand;
@@ -274,6 +303,35 @@ mod tests {
 
     fn s(cps: &[u32]) -> String {
         cps.iter().filter_map(|c| char::from_u32(*c)).collect()
+    }
+
+    /// Mixed Hebrew lines: letters turn, everything read left to right stays whole.
+    #[test]
+    fn mixed_hebrew_lines_keep_numbers_and_latin_whole() {
+        assert_eq!(display_for("שלום עולם", true), "\u{2063}םלוע םולש\u{2063}");
+        for (line, whole) in [
+            ("שטח 12.5 m²", "12.5"),
+            ("קובץ plan.ifc", "plan.ifc"),
+            ("קיצור (Ctrl+K) לחיפוש", "Ctrl+K"),
+            ("ראה https://example.com/a/b", "https://example.com/a/b"),
+        ] {
+            let shown = display_for(line, true);
+            assert!(shown.contains(whole), "{line:?}: {shown:?}");
+        }
+        assert_eq!(display_for("(שלום)", true), "\u{2063}(םולש)\u{2063}", "brackets keep facing their word");
+        let two = display_for("שלום\nעולם", true);
+        assert_eq!(two, "\u{2063}םולש\u{2063}\n\u{2063}םלוע\u{2063}", "lines keep their order");
+    }
+
+    /// A word that is another one read backwards must not be taken for ordered.
+    #[test]
+    fn ordering_one_word_says_nothing_about_another() {
+        let empty = display_for("ריק", true).into_owned();
+        assert!(visual_hebrew(&empty) && !logical_hebrew(&empty));
+        assert_eq!(display_for(&empty, true), empty, "not turned twice");
+        assert!(logical_hebrew("קיר"));
+        assert_eq!(display_for("קיר", true), "\u{2063}ריק\u{2063}");
+        assert!(!logical_hebrew("Level 1") && !visual_hebrew("سلام"));
     }
 
     #[test]
@@ -392,7 +450,7 @@ mod tests {
     fn wrapping_cuts_the_logical_line() {
         // width = number of chars; three Hebrew words of 2 letters, max 5 -> two words per line
         let out = display_wrapped("אב גד הו", true, 5.0, |t| t.chars().count() as f32);
-        assert_eq!(out, "דג בא\nוה");
+        assert_eq!(out, "\u{2063}דג בא\u{2063}\n\u{2063}וה\u{2063}");
     }
 
     #[test]
