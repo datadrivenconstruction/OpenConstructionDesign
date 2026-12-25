@@ -3290,10 +3290,11 @@ fn elevation_top(
             }
         }
     }
-    // past an axis end the top may run out to the bottom: a hair above it keeps the slope
-    for p in prof.iter_mut().filter(|p| p.0 < -1e-9 || p.0 > l + 1e-9) {
-        p.1 = p.1.max(1e-4);
-    }
+    // past an axis end the top may run out to the bottom, or below it
+    run_out(&mut prof, |u| u > l + 1e-9);
+    prof.reverse();
+    run_out(&mut prof, |u| u < -1e-9);
+    prof.reverse();
     // a top flat past an axis end needs no point there
     while prof.len() > 2 && prof[1].0 < 1e-9 && (prof[0].1 - prof[1].1).abs() < 1e-9 {
         prof.remove(0);
@@ -3308,6 +3309,26 @@ fn elevation_top(
         return None;
     }
     Some(straight_runs(prof))
+}
+
+/// Ends a profile whose last points lie `past` the axis and at the bottom where its own slope comes
+/// a hair above the bottom; one that gets there within the axis stays as it is.
+fn run_out(prof: &mut Vec<(f64, f64)>, past: impl Fn(f64) -> bool) {
+    const HAIR: f64 = 1e-4;
+    while let [.., q, p] = prof[..] {
+        if !past(p.0) || p.1 > HAIR - 1e-9 {
+            return;
+        }
+        if q.1 > HAIR {
+            let u = snap(q.0 + (p.0 - q.0) * (q.1 - HAIR) / (q.1 - p.1));
+            if past(u) {
+                prof.pop();
+                prof.push((u, HAIR));
+            }
+            return;
+        }
+        prof.pop();
+    }
 }
 
 /// Stretch of the line a→b that `pts` take, in metres from a.
