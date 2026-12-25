@@ -27,6 +27,9 @@ pub struct WallCuts {
     /// Off: every call computes from all cutters (the reference the cache is checked against).
     pub on: bool,
     map: Mutex<HashMap<String, Arc<WallCut>>>,
+    /// Walls built, not taken from the store, since the last [`WallCuts::take_built`].
+    #[cfg(test)]
+    built: Mutex<std::collections::BTreeSet<usize>>,
 }
 
 impl Default for WallCuts {
@@ -34,6 +37,8 @@ impl Default for WallCuts {
         WallCuts {
             on: true,
             map: Mutex::new(HashMap::new()),
+            #[cfg(test)]
+            built: Default::default(),
         }
     }
 }
@@ -59,6 +64,8 @@ impl WallCuts {
         if let Some(c) = store().get(&key) {
             return c.clone();
         }
+        #[cfg(test)]
+        (0..strips.len()).for_each(|i| self.note(i));
         // unlocked: a worker building storeys shares the store with the window
         let c = Arc::new(compute(strips, prefs, ops, &slabs, bad, height, tol));
         let mut map = store();
@@ -67,6 +74,17 @@ impl WallCuts {
         }
         map.insert(key, c.clone());
         c
+    }
+
+    #[cfg(test)]
+    pub fn note(&self, wall: usize) {
+        self.built.lock().unwrap_or_else(|e| e.into_inner()).insert(wall);
+    }
+
+    /// Indices of the walls built since the last call.
+    #[cfg(test)]
+    pub fn take_built(&self) -> Vec<usize> {
+        std::mem::take(&mut *self.built.lock().unwrap_or_else(|e| e.into_inner())).into_iter().collect()
     }
 }
 

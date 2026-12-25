@@ -51,6 +51,8 @@ pub mod structx;
 mod addcommit;
 pub(crate) mod scoped;
 #[cfg(test)]
+mod wall_memo_tests;
+#[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
 mod device_follow_tests;
@@ -2815,6 +2817,10 @@ impl Editor {
                     (Some(c), Some(true)) => Some(c),
                     _ => top,
                 };
+                #[cfg(test)]
+                if t.is_some() || base.is_some() {
+                    self.wall_cuts.note(i);
+                }
                 if let Some(t) = t {
                     match &arc_ax {
                         Some(ax) => ddc_geom::top::apply_arc(&mut m, ax, s.base, s.height, t),
