@@ -727,22 +727,35 @@ fn gable_elevation_draws_only_visible_lines() {
         steps: vec![],
     };
     let v = m.section_view(&spec, &[]).unwrap();
-    let edges: Vec<(&str, i64, (f64, f64), (f64, f64))> = v
-        .prims
+    // the lines of the roof's own gutters and downpipes, from their bodies: they stand before the wall
+    let fr = Frame { o: v2(-2.0, -3.0), u: v2(1.0, 0.0), far: None, cut: false };
+    let mut own = vec![];
+    drain_prims(&m.roof_drains(), &fr, &section::Occluders::default(), &mut own, &mut |_| {});
+    let own: Vec<(i64, V2, V2)> = own
         .iter()
         .filter_map(|p| match p {
-            // gutters and downpipes stand in front of the wall
-            ViewPrim::Edge { table: "roof", class: LineClass::Beyond, .. } => None,
-            ViewPrim::Edge {
-                table,
-                element,
-                a,
-                b,
-                ..
-            } => Some((*table, *element, *a, *b)),
+            ViewPrim::Edge { element, a, b, .. } => Some((*element, v2(a.0, a.1), v2(b.0, b.1))),
             _ => None,
         })
         .collect();
+    let on = |p: (f64, f64), a: V2, b: V2| {
+        let (p, d) = (v2(p.0, p.1), b - a);
+        let t = ((p - a).dot(d) / d.dot(d).max(1e-18)).clamp(0.0, 1.0);
+        (a + d * t - p).len() < 1e-6
+    };
+    let drain = |id: i64, a: (f64, f64), b: (f64, f64)| own.iter().any(|o| o.0 == id && on(a, o.1, o.2) && on(b, o.1, o.2));
+    type Line = (&'static str, i64, (f64, f64), (f64, f64));
+    let lines = |prims: &[ViewPrim]| -> Vec<Line> {
+        prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Edge { table: "roof", element, class: LineClass::Beyond, a, b } if drain(*element, *a, *b) => None,
+                ViewPrim::Edge { table, element, a, b, .. } => Some((*table, *element, *a, *b)),
+                _ => None,
+            })
+            .collect()
+    };
+    let edges = lines(&v.prims);
     // the view line starts at x = -2: s = x + 2
     let s = |x: f64| x + 2.0;
     assert_eq!(edges_of(&v, "col", col), 0.0, "column inside the house");
@@ -752,11 +765,9 @@ fn gable_elevation_draws_only_visible_lines() {
         p.0 > x0 && p.0 < x1 && p.1 > z0 && p.1 < z1
     };
     let mid = |a: (f64, f64), b: (f64, f64)| ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
-    let in_wall: Vec<_> = edges
-        .iter()
-        .filter(|e| inside(mid(e.2, e.3), s(0.05), s(7.95), 0.05, 2.5))
-        .collect();
-    assert!(in_wall.is_empty(), "lines inside the front wall face: {in_wall:?}");
+    let in_wall = |l: &[Line]| -> Vec<Line> { l.iter().filter(|e| inside(mid(e.2, e.3), s(0.05), s(7.95), 0.05, 2.5)).copied().collect() };
+    let in_wall_now = in_wall(&edges);
+    assert!(in_wall_now.is_empty(), "lines inside the front wall face: {in_wall_now:?}");
     let rz: Vec<f64> = edges
         .iter()
         .filter(|e| e.0 == "roof" && e.1 == roof)
@@ -769,14 +780,59 @@ fn gable_elevation_draws_only_visible_lines() {
         .map(|e| (e.3 .0 - e.2 .0).abs())
         .sum();
     assert!(ridge >= 8.5, "ridge {ridge}");
-    let in_slope: Vec<_> = edges
-        .iter()
-        .filter(|e| {
-            inside(e.2, s(-0.25), s(8.25), zlo + 0.4, zhi - 0.1)
-                && inside(e.3, s(-0.25), s(8.25), zlo + 0.4, zhi - 0.1)
-        })
-        .collect();
-    assert!(in_slope.is_empty(), "lines inside the front roof slope: {in_slope:?}");
+    let in_slope = |l: &[Line]| -> Vec<Line> {
+        l.iter()
+            .filter(|e| {
+                inside(e.2, s(-0.25), s(8.25), zlo + 0.4, zhi - 0.1)
+                    && inside(e.3, s(-0.25), s(8.25), zlo + 0.4, zhi - 0.1)
+            })
+            .copied()
+            .collect()
+    };
+    let in_slope_now = in_slope(&edges);
+    assert!(in_slope_now.is_empty(), "lines inside the front roof slope: {in_slope_now:?}");
+    // a hidden line of a wall or of the roof itself, whatever its class, is still found
+    let z = (zlo + zhi) / 2.0 + 0.1;
+    for class in [LineClass::Projection, LineClass::Beyond] {
+        for (table, element, a, b) in [("wall", w[2], (s(1.0), 1.0), (s(7.0), 1.0)), ("roof", roof, (s(1.0), 1.0), (s(7.0), 1.0)), ("roof", roof, (s(1.0), z), (s(7.0), z))] {
+            let mut prims = v.prims.clone();
+            prims.push(ViewPrim::Edge { table, element, class, a, b });
+            let l = lines(&prims);
+            assert_eq!(in_wall(&l).len() + in_slope(&l).len(), 1, "{table} {class:?} at {}", a.1);
+        }
+    }
+}
+
+/// A downpipe is drawn before its wall, and the line of the wall behind it is hidden.
+#[test]
+fn a_downpipe_hides_the_line_of_the_wall_behind_it() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let layer = |t: f64| [crate::LayerSpec { material: "Brick".into(), thickness: t }];
+    let wall_type = m.add_wall_type("W", &layer(0.3)).unwrap();
+    let slab_type = m.add_slab_type("R", &layer(0.2)).unwrap();
+    // the top of a low wall runs behind the pipe
+    let wall = m.add_wall(&crate::WallSpec { a: (0.0, 0.0), b: (10.0, 0.0), level, base_offset: 0.0, height: 1.5, wall_type, offset0: None }).unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let kind = crate::RoofKind::Footprint { ring, slopes: vec![Some(15.0), None, None, None], mansard: None };
+    let roof = m.add_roof(&crate::RoofSpec { level, slab_type, offset: 3.0, overhang: 0.6, fascia: 0.0, kind }).unwrap();
+    let spec = SectionSpec { kind: ViewKind::Elevation, name: "S".into(), a: (0.0, -5.0), b: (10.0, -5.0), depth: 30.0, far_clip: false, steps: vec![] };
+    let v = m.section_view(&spec, &[]).unwrap();
+    let of = |t: &str, id: i64| -> Vec<((f64, f64), (f64, f64))> {
+        let edge = |p: &ViewPrim| match p {
+            ViewPrim::Edge { table, element, a, b, .. } if *table == t && *element == id => Some((*a, *b)),
+            _ => None,
+        };
+        v.prims.iter().filter_map(edge).collect()
+    };
+    // the pipe crosses the height of the wall's top with its two outer lines
+    let mut at: Vec<f64> = of("roof", roof).iter().filter(|(a, b)| a.1.min(b.1) < 1.4 && a.1.max(b.1) > 1.6).map(|e| e.0 .0).collect();
+    at.sort_by(f64::total_cmp);
+    let (l, h) = (at[0], at[at.len() - 1]);
+    assert!(h - l > 0.08 && h - l < 0.12 && l > 4.0 && h < 6.0, "one pipe before the wall: {at:?}");
+    let top = |x: f64| of("wall", wall).iter().any(|(a, b)| (a.1 - 1.5).abs() < 1e-6 && (b.1 - 1.5).abs() < 1e-6 && a.0.min(b.0) < x && a.0.max(b.0) > x);
+    assert!(top(l - 0.05) && top(h + 0.05), "the wall beside the pipe");
+    assert!(![l + 0.01, (l + h) / 2.0, h - 0.01].iter().any(|x| top(*x)), "the wall behind the pipe");
 }
 
 fn elevation_south() -> SectionSpec {
