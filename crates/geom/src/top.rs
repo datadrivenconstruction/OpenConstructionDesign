@@ -484,7 +484,7 @@ fn cut_above(mesh: &mut Mesh, top_v: &[bool], a: V2, dir: V2, base: f64, height:
         Ok(cut) => cut,
         Err(_e) => {
             #[cfg(test)]
-            tests::WHY.set(format!("{_e:?}"));
+            tests::WHY.set(format!("{_e:?} checked {:?} LOCAL {:?} {:?} {:?} SPACE {:?} {:?} {:?} END", crate::csg2::mesh_boolean(&local, &space, crate::csg::BoolOp::Subtract, crate::math::Tol::default()).err(), local.positions, local.triangles, local.face_of, space.positions, space.triangles, space.face_of));
             return false;
         }
     };
