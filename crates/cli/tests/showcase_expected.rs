@@ -142,7 +142,7 @@ fn showcase_scripts_leave_only_the_listed_findings() {
             .unwrap()
             .iter()
             .map(|f| {
-                let names = f["elements"].as_array().into_iter().flatten().map(|e| name_of(&m, e)).collect();
+                let names: Vec<String> = f["elements"].as_array().into_iter().flatten().map(|e| name_of(&m, e)).collect();
                 (text(f, "severity"), text(f, "message"), names)
             })
             .collect();
