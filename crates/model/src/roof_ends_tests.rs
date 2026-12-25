@@ -995,3 +995,76 @@ fn a_wall_through_an_opening_of_an_older_file_changes_only_with_its_own_edit() {
     h.m.update_roof(roof, &spec).unwrap();
     follows(&h, "overhang of the roof edited");
 }
+
+/// Where the next storey's slab lies over the opening, the wall still carries it.
+#[test]
+fn a_wall_through_a_roof_opening_reaches_a_slab_over_it() {
+    let mut h = house(0.2, 0.2);
+    let l1 = h.m.add_level("L1", 3.0).unwrap();
+    let slab_type = h.slab_type;
+    h.m.add_slab(&crate::SlabSpec { level: l1, slab_type, offset: 0.0, outer: vec![(4.0, 1.0), (6.0, 1.0), (6.0, 1.8), (4.0, 1.8)], holes: vec![] }).unwrap();
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((5.0, 0.0), (5.0, 8.0), 3.0);
+    let mut spec = h.spec(&SQUARE, &[1, 3], 35.0, 0.0);
+    spec.offset = 1.0;
+    let roof = h.m.add_roof(&spec).unwrap();
+    let plane = h.top(w).unwrap();
+    opening(&mut h, roof, (4.0, 1.0), (6.0, 2.5), false);
+    let top = h.top(w).unwrap();
+    let at = |t: &[P], u: f64| ddc_geom::top::height_at(t, u);
+    assert!(at(&plane, 1.4) < 2.5, "{plane:?}");
+    assert!((at(&top, 1.4) - 3.0).abs() < 1e-6, "under the slab: {top:?}");
+    assert!((at(&top, 2.2) - at(&plane, 2.2)).abs() < 1e-6, "past the slab: {top:?}");
+}
+
+/// Two roofs with an opening over the same place: the lower one decides, in whatever order they are drawn.
+#[test]
+fn a_wall_through_the_openings_of_two_roofs_follows_the_lower_one() {
+    for upper_first in [false, true] {
+        let mut h = house(0.2, 0.2);
+        h.ring(&SQUARE, 3.0);
+        let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+        let low = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        let mut high = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        high.offset = 4.5;
+        let both = if upper_first { [&high, &low] } else { [&low, &high] };
+        let roofs = both.map(|s| h.m.add_roof(s).unwrap());
+        let want = h.top(w).unwrap();
+        for r in roofs {
+            opening(&mut h, r, (4.0, 1.0), (6.0, 2.5), false);
+        }
+        same_line(&h.top(w).unwrap(), &want, &format!("upper roof first {upper_first}"));
+    }
+}
+
+/// An opening that goes on into a dormer: the roof does not cut the wall on both sides of it.
+#[test]
+fn a_wall_through_an_opening_that_joins_a_dormer_keeps_its_height() {
+    let mut h = house(0.2, 0.2);
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    opening(&mut h, roof, (4.0, 1.0), (6.0, 1.8), false);
+    opening(&mut h, roof, (4.0, 1.8), (6.0, 2.8), true);
+    let top = h.top(w).unwrap();
+    for u in [1.2, 1.6, 2.0, 2.6] {
+        assert!((ddc_geom::top::height_at(&top, u) - 9.0).abs() < 1e-6, "at {u}: {top:?}");
+    }
+}
+
+/// A wall beside the roof whose edge an opening breaks, in an older file.
+#[test]
+fn an_older_wall_beside_an_opening_at_the_roof_edge_changes_only_with_its_own_edit() {
+    let mut h = house(0.38, 0.2);
+    let walls = h.ring(&out(&SQUARE, 0.19), 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    opening(&mut h, roof, (9.0, 1.0), (10.0, 2.5), true);
+    assert!(ddc_geom::top::height_at(&h.top(walls[1]).unwrap(), 1.9) > 8.9);
+    h.m.sql().execute("UPDATE host_opening SET dormer=0", []).unwrap();
+    let before = h.rows();
+    h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
+    assert_eq!(h.rows(), before);
+    let spec = h.spec(&SQUARE, &[1, 3], 36.0, 0.0);
+    h.m.update_roof(roof, &spec).unwrap();
+    assert!(ddc_geom::top::height_at(&h.top(walls[1]).unwrap(), 1.9) < 5.0);
+}
