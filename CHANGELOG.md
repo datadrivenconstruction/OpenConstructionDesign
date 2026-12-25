@@ -15,6 +15,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
 - The part of a straight wall outside a pitched roof now follows the roof instead of standing above it.
 - A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited. A top released by hand stays.
+- Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a wall that rises above the roof it is attached to.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
 - Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
