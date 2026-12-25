@@ -472,7 +472,9 @@ fn a_thick_wall_elsewhere_changes_no_top() {
 fn parapets_around_a_flat_shell_roof_keep_their_top() {
     use crate::{FreeformSpec, ShellKind, ShellLayer, ShellSide};
     use ddc_geom::{nurbs::{Surface, Trim}, v3};
-    for (rise, cut, shell_first) in [(0.0, false, true), (0.1, false, true), (0.1, false, false), (3.0, true, true), (3.0, true, false)] {
+    let cases = [(0.0, false, true), (0.1, false, true), (0.1, false, false), (3.0, true, true), (3.0, true, false)];
+    // the axes half a wall outside the shell, and on its edge
+    for (at, (rise, cut, shell_first)) in [0.19, 0.0].into_iter().flat_map(|at| cases.map(|c| (at, c))) {
         let mut h = house(0.38, 0.2);
         let ctrl = vec![v3(0.0, 0.0, 3.0), v3(0.0, 8.0, 3.0), v3(10.0, 0.0, 3.0 + rise), v3(10.0, 8.0, 3.0 + rise)];
         let surface = Surface::new(1, 1, vec![0.0, 0.0, 1.0, 1.0], vec![0.0, 0.0, 1.0, 1.0], 2, 2, ctrl, vec![1.0; 4]).unwrap();
@@ -492,16 +494,16 @@ fn parapets_around_a_flat_shell_roof_keep_their_top() {
         if shell_first {
             h.m.add_shell_elem(&shell).unwrap();
         }
-        let walls = h.ring(&out(&SQUARE, 0.19), 6.5);
+        let walls = h.ring(&out(&SQUARE, at), 6.5);
         if !shell_first {
             h.m.add_shell_elem(&shell).unwrap();
         }
         let n = walls.iter().filter(|&&w| h.top(w).is_some()).count();
-        assert_eq!(n, if cut { 4 } else { 0 }, "rise {rise}, shell first {shell_first}");
+        assert_eq!(n, if cut { 4 } else { 0 }, "axes {at} outside, rise {rise}, shell first {shell_first}");
         // one of them edited on its own
         h.m.set_wall_bulge(walls[0], 0.0).unwrap();
         let n = walls.iter().filter(|&&w| h.top(w).is_some()).count();
-        assert_eq!(n, if cut { 4 } else { 0 }, "rise {rise}, shell first {shell_first}, after an edit");
+        assert_eq!(n, if cut { 4 } else { 0 }, "axes {at} outside, rise {rise}, shell first {shell_first}, after an edit");
     }
 }
 
@@ -597,10 +599,15 @@ fn a_top_set_by_hand_keeps_its_place_when_a_joined_wall_moves() {
     assert!((ddc_geom::top::height_at(&top, 0.0) - 3.5).abs() < 1e-6, "{top:?}");
 }
 
-const HOUSE: [P; 4] = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+/// With a drainage fall of 2 %.
+fn flat_spec(h: &House, ring: &[P], offset: f64) -> RoofSpec {
+    let kind = RoofKind::Arrow { ring: ring.to_vec(), tail: (0.0, 0.0), head: (10.0, 0.0), rise: 0.2 };
+    RoofSpec { offset, kind, ..h.spec(ring, &[], 0.0, 0.0) }
+}
 
-fn flat_roof(h: &mut House, ring: &[P], overhang: f64) -> i64 {
-    h.roof(ring, &[0, 1, 2, 3], 30.0, overhang)
+fn flat_roof(h: &mut House, ring: &[P]) -> i64 {
+    let spec = flat_spec(h, ring, 3.0);
+    h.m.add_roof(&spec).unwrap()
 }
 
 #[test]
@@ -608,12 +615,12 @@ fn parapets_keep_their_top_when_a_flat_roof_is_drawn_to_their_axis() {
     for roof_first in [false, true] {
         let mut h = house(0.38, 0.2);
         if roof_first {
-            flat_roof(&mut h, &HOUSE, 0.0);
+            flat_roof(&mut h, &SQUARE);
         }
-        let walls = h.ring(&HOUSE, 4.0);
+        let walls = h.ring(&SQUARE, 4.0);
         let inner = h.wall((5.0, 0.0), (5.0, 8.0), 4.0);
         if !roof_first {
-            flat_roof(&mut h, &HOUSE, 0.0);
+            flat_roof(&mut h, &SQUARE);
         }
         assert!(walls.iter().all(|&w| h.top(w).is_none()), "roof first {roof_first}: {:?}", h.rows());
         assert!(h.top(inner).is_some(), "a wall inside ends at the roof, roof first {roof_first}");
@@ -621,8 +628,8 @@ fn parapets_keep_their_top_when_a_flat_roof_is_drawn_to_their_axis() {
     // a roof that runs on over the walls covers them, and a lower wall still reaches the roof
     for (height, overhang) in [(4.0, 0.6), (2.7, 0.0)] {
         let mut h = house(0.38, 0.2);
-        let walls = h.ring(&HOUSE, height);
-        flat_roof(&mut h, &HOUSE, overhang);
+        let walls = h.ring(&SQUARE, height);
+        flat_roof(&mut h, &out(&SQUARE, overhang));
         assert!(walls.iter().all(|&w| h.top(w).is_some()), "{height} {overhang}: {:?}", h.rows());
     }
 }
@@ -632,7 +639,7 @@ fn parapets_keep_their_top_when_a_flat_roof_is_drawn_to_their_axis() {
 #[test]
 fn high_walls_of_a_house_still_end_at_its_roof() {
     let l_shape = [(0.0, 0.0), (12.0, 0.0), (12.0, 6.0), (6.0, 6.0), (6.0, 12.0), (0.0, 12.0)];
-    for (ring, open) in [(&HOUSE[..], &[1, 3][..]), (&HOUSE, &[]), (&HOUSE, &[1, 2, 3]), (&l_shape, &[]), (&l_shape, &[1, 4])] {
+    for (ring, open) in [(&SQUARE[..], &[1, 3][..]), (&SQUARE, &[]), (&SQUARE, &[1, 2, 3]), (&l_shape, &[]), (&l_shape, &[1, 4])] {
         for overhang in [0.0, 0.6] {
             let mut h = house(0.38, 0.2);
             let walls = h.ring(ring, 9.0);
@@ -642,10 +649,10 @@ fn high_walls_of_a_house_still_end_at_its_roof() {
         }
     }
     let mut h = house(0.38, 0.2);
-    let mut walls = h.ring(&HOUSE, 9.0);
+    let mut walls = h.ring(&SQUARE, 9.0);
     let wing = [(10.0, 2.0), (16.0, 2.0), (16.0, 6.0), (10.0, 6.0)];
     walls.extend(h.ring(&wing, 9.0));
-    h.roof(&HOUSE, &[], 35.0, 0.6);
+    h.roof(&SQUARE, &[], 35.0, 0.6);
     let low = RoofSpec { offset: 2.5, ..h.spec(&wing, &[], 35.0, 0.6) };
     h.m.add_roof(&low).unwrap();
     assert!(walls.iter().all(|&w| h.top(w).is_some()), "{:?}", h.rows());
@@ -658,8 +665,8 @@ fn a_cut_parapet_of_an_older_file_comes_back_when_it_or_its_roof_is_edited() {
     for edit in ["wall", "roof"] {
         let mut h = house(0.38, 0.2);
         crate::roof_auto::OLDER.set(true);
-        let walls = h.ring(&HOUSE, 4.0);
-        let roof = flat_roof(&mut h, &HOUSE, 0.0);
+        let walls = h.ring(&SQUARE, 4.0);
+        let roof = flat_roof(&mut h, &SQUARE);
         crate::roof_auto::OLDER.set(false);
         let before = h.rows();
         assert!(walls.iter().all(|&w| h.top(w).is_some()), "{before:?}");
@@ -672,7 +679,7 @@ fn a_cut_parapet_of_an_older_file_comes_back_when_it_or_its_roof_is_edited() {
             h.m.set_wall_axis(walls[0], (0.0, 0.0), (9.9, 0.0)).unwrap();
             assert!(h.top(walls[0]).is_none() && h.top(walls[2]).is_some(), "{:?}", h.rows());
         } else {
-            let spec = RoofSpec { offset: 2.9, ..h.spec(&HOUSE, &[0, 1, 2, 3], 30.0, 0.0) };
+            let spec = flat_spec(&h, &SQUARE, 2.9);
             h.m.update_roof(roof, &spec).unwrap();
             assert!(walls.iter().all(|&w| h.top(w).is_none()), "{:?}", h.rows());
         }
