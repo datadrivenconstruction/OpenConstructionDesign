@@ -2778,7 +2778,7 @@ impl Editor {
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
         // unreadable at once: every wall is asked by itself, and reports its own trouble
-        let extras = self.model.wall_extras().ok();
+        let extras: Option<ddc_model::WallExtras> = None;
         let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
             let wid = self.walls[i].id;
