@@ -110,8 +110,9 @@ jobs:
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
       - run: python tools/test_release_ready.py
+      - run: python tools/test_repo_checks.py
       - run: python tools/test_net_files.py
-      # for the test jobs, which start much later; without it they ask the servers themselves
+      # for the test jobs, which start much later
       - name: files from the net
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -215,8 +216,13 @@ jobs:
         with:
           name: tests-${{ matrix.group }}-${{ matrix.os }}
           path: ci-archive
-      - uses: ./.github/actions/net-cache
+      # tests never fetch: a file this step cannot get fails the tests that read it, the others still run
+      - name: files from the net
+        uses: ./.github/actions/net-cache
         continue-on-error: true
+        timeout-minutes: 8
+        with:
+          fill: ${{ matrix.group == 'libs' }}
       - name: test shard
         shell: bash
         run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
