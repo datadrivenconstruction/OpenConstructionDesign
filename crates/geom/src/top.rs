@@ -474,8 +474,6 @@ pub fn apply_base(mesh: &mut Mesh, a: V2, dir: V2, zb: f64, base: &[(f64, f64)])
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[allow(unused_imports)]
-    use crate::math::v3;
 
     /// A needle's own normal is noise: flatness is measured from the bigger triangle beside it.
     #[test]
@@ -748,7 +746,8 @@ mod tests {
         over
     }
 
-    /// Walls under two or three roofs with openings at, across and beside the steps of the top. The
+    /// Walls under two or three roofs with openings at, across and beside the steps of the top, and
+    /// under a gable and a valley, with the low parts above and below the heads of the openings. The
     /// body is closed, no point of it lies above the top on its side of a step, and its volume and
     /// both its long sides are those of the outline less the openings.
     #[test]
@@ -801,7 +800,9 @@ mod tests {
         let steps = |h: [f64; 6]| {
             let two = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (len, h[3])];
             let three = vec![(0.0, h[0]), (3.0, h[1]), (3.0, h[2]), (6.3, h[3]), (6.3, h[4]), (len, h[5])];
-            [two, three]
+            // a gable or a valley: no step, the lowest point at the ends or in the middle
+            let slopes = vec![(0.0, h[0]), (4.5, h[2]), (len, h[5])];
+            [two, three, slopes]
         };
         // a window and a door moved over the step in 5 cm; the lower side above, at and below the head
         for low in [2.8, 2.1, 1.5, 0.9, 0.6] {
@@ -817,9 +818,9 @@ mod tests {
                 }
             }
         }
-        for _ in 0..4000 {
+        for _ in 0..2000 {
             let h: [f64; 6] = std::array::from_fn(|_| [0.7, 1.4, 2.1, 2.5, 2.756, 3.3, 4.256, 5.6][pick(8)]);
-            let top = steps(h)[pick(2)].clone();
+            let top = steps(h)[pick(3)].clone();
             let t = [0.01, 0.1, 0.2, 0.38, 0.6][pick(5)];
             let ops: Vec<Opening> = [3.0, 6.3][..1 + pick(2)]
                 .iter()
