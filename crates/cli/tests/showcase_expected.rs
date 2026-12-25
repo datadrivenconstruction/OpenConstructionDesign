@@ -17,7 +17,8 @@ type Allowed = &'static [(&'static str, Option<&'static str>)];
 /// Script under examples/showcase, its parameter, and what may be left.
 const VIEWS: &[(&str, &str, Allowed)] = &[
     ("gearbox/gearbox", "", &[(BENT, Some("Cover 3B revolve"))]),
-    ("plant/plant_room", "scene=0", &[]),
+    // built in eight runs on one project
+    ("plant/plant_room", "stage=1..8", &[]),
     (
         "plant/plant_room",
         "scene=1",
@@ -103,12 +104,28 @@ fn showcase_scripts_leave_only_the_listed_findings() {
         }
         let file = dir.join(format!("v{i}.ddc"));
         let file = file.to_str().unwrap();
-        let mut args = vec!["run", "--new", &path, "--out", file, "--quiet"];
-        if !param.is_empty() {
-            args.extend(["--param", param]);
+        let params: Vec<String> = match *param {
+            "stage=1..8" => (1..=8).map(|n| format!("stage={n}")).collect(),
+            p => vec![p.to_string()],
+        };
+        let mut before: Option<String> = None;
+        let mut file = String::new();
+        for (step, param) in params.iter().enumerate() {
+            file = dir.join(format!("v{i}-{step}.ddc")).to_str().unwrap().to_string();
+            let mut args = vec!["run"];
+            match &before {
+                Some(b) => args.push(b),
+                None => args.push("--new"),
+            }
+            args.extend([path.as_str(), "--out", &file, "--allow-many", "--quiet"]);
+            if !param.is_empty() {
+                args.extend(["--param", param]);
+            }
+            let (out, code) = ddc(&args);
+            assert_eq!(code, 0, "{script} {param}: {out}");
+            before = Some(file.clone());
         }
-        let (out, code) = ddc(&args);
-        assert_eq!(code, 0, "{script} {param}: {out}");
+        let file = file.as_str();
         let (out, _) = ddc(&["check", file, "--json", "--quiet"]);
         let v: Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("{script} {param}: {e}: {out}"));
         let m = Model::open(file).unwrap();
