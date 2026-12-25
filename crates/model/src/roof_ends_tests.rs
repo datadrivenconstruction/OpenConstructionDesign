@@ -666,3 +666,83 @@ fn a_facade_keeps_its_height_beside_a_lean_to_roof() {
         }
     }
 }
+
+/// A wall that runs out in line with a gable or an inner wall of the house: most of the row stands
+/// under the roof, so its free end comes down to the roof edge, as if drawn in one piece.
+#[test]
+fn a_free_piece_in_line_with_a_wall_of_the_house_ends_at_the_roof_edge() {
+    // x of the row, whether the house has a wall of its own there besides its ring
+    for (x, inner) in [(0.0, false), (10.0, false), (5.0, true)] {
+        for order in 0..3 {
+            for turned in [false, true] {
+                let mut h = house(0.38, 0.2);
+                let (a, b) = if turned { ((x, -1.5), (x, 0.0)) } else { ((x, 0.0), (x, -1.5)) };
+                let early = (order > 0).then(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.3));
+                let first = (order == 2).then(|| h.wall(a, b, 9.0));
+                h.ring(&SQUARE, 3.0);
+                if inner {
+                    h.wall((x, 8.0), (x, 0.0), 3.0);
+                }
+                let w = first.unwrap_or_else(|| h.wall(a, b, 9.0));
+                let roof = early.unwrap_or_else(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.3));
+                let g = h.m.roof_geometry(roof).unwrap();
+                let edge = g.surface_at(v2(x, -0.3 + 1e-6)).unwrap();
+                let points = h.points(&[w]).remove(0);
+                let high = points.iter().filter(|p| p.y < -0.3 - 1e-6).map(|p| p.z).fold(f64::MIN, f64::max);
+                assert!((edge - 0.5..=edge + 1e-3).contains(&high), "x {x}, order {order}, turned {turned}: {high} m past the edge at {edge} m");
+            }
+        }
+    }
+}
+
+/// What runs out keeps its height where the row does not show that it belongs to the house.
+#[test]
+fn a_piece_in_line_with_the_house_keeps_its_height_in_doubt() {
+    // longer than the house, met at its far end, a building on the other side
+    let cases: [(&str, P, &[(P, P)]); 3] = [
+        ("long", (0.0, -12.0), &[]),
+        ("goes on", (0.0, -1.5), &[((0.0, -1.5), (6.0, -1.5))]),
+        ("behind", (0.0, -1.5), &[((0.0, 0.0), (-6.0, 0.0)), ((0.0, 8.0), (-6.0, 8.0))]),
+    ];
+    for (name, end, others) in cases {
+        for roof_first in [false, true] {
+            let mut h = house(0.38, 0.2);
+            if roof_first {
+                h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+            }
+            h.ring(&SQUARE, 3.0);
+            for &(a, b) in others {
+                h.wall(a, b, 9.0);
+            }
+            let w = h.wall((0.0, 0.0), end, 9.0);
+            if !roof_first {
+                h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+            }
+            assert_eq!(h.top(w), None, "{name}, roof first {roof_first}");
+        }
+    }
+    // a tall wall in three pieces behind a low annex with walls of its own
+    let mut h = house(0.38, 0.2);
+    let tall = [h.wall((0.0, 0.0), (2.0, 0.0), 9.0), h.wall((2.0, 0.0), (8.0, 0.0), 9.0), h.wall((8.0, 0.0), (10.0, 0.0), 9.0)];
+    for (a, b) in [((2.0, 0.0), (2.0, -3.0)), ((2.0, -3.0), (8.0, -3.0)), ((8.0, -3.0), (8.0, 0.0))] {
+        h.wall(a, b, 2.5);
+    }
+    h.roof(&[(2.0, -3.0), (8.0, -3.0), (8.0, 0.0), (2.0, 0.0)], &[1, 2, 3], 15.0, 0.3);
+    assert_eq!((h.top(tall[0]), h.top(tall[2])), (None, None));
+}
+
+/// Drawing something elsewhere leaves a wall that an older file holds uncut as it is.
+#[test]
+fn an_older_piece_in_line_with_the_house_changes_only_with_its_own_wall_or_roof() {
+    let mut h = house(0.38, 0.2);
+    crate::roof_auto::OLDER.set(true);
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((0.0, 0.0), (0.0, -1.5), 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    crate::roof_auto::OLDER.set(false);
+    assert_eq!(h.top(w), None);
+    let before = h.rows();
+    h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
+    h.wall((30.0, 20.0), (40.0, 20.0), 3.0);
+    assert_eq!(h.rows()[..before.len()], before[..]);
+}
