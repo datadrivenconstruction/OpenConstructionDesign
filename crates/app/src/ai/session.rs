@@ -221,6 +221,8 @@ pub enum ToWorker {
         call: McpCall,
         /// The project's saved yes to pictures: all a connected agent goes by.
         pictures: bool,
+        /// The live head the call was made at: a copy older than this may not answer it.
+        need: u64,
     },
     /// The person's picture answers for external agents, ahead of their calls.
     SetAgentPictures(super::picture_consent::Answers),
@@ -2579,7 +2581,7 @@ impl Core {
             }
             ToWorker::View(view) => self.set_view(view),
             ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
-            ToWorker::Mcp { call, pictures } => self.on_mcp(call, pictures),
+            ToWorker::Mcp { call, pictures, need } => self.on_mcp(call, pictures, need),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -3001,6 +3003,8 @@ pub struct UiSession {
     usage: Option<UsageTotals>,
     wake: Arc<OnceLock<egui::Context>>,
     head: u64,
+    /// The live head of the newest copy sent: the worker has it once `head` reaches this.
+    asked: u64,
     plan: Option<Arc<PlanView>>,
     /// When the card last arrived: the agent changes' countdown runs from there.
     plan_at: Instant,
@@ -3181,6 +3185,7 @@ impl UiSession {
             usage: None,
             wake,
             head,
+            asked: head,
             plan: None,
             plan_at: Instant::now(),
             busy: true,
@@ -3350,9 +3355,7 @@ impl UiSession {
         if self.busy {
             return Err(AiError::Busy);
         }
-        if ed.model.plan_stale(self.head) && !self.sync_out {
-            self.send_sync(ed);
-        }
+        self.sync_if_stale(ed);
         self.cancel.reset();
         self.busy = true;
         self.partial = None;
@@ -3504,11 +3507,12 @@ impl UiSession {
         self.agent_out += 1;
         // never the chat's switch: its yes, or a local chat provider, is not this agent's
         let pictures = super::ui::connect::snapshots_on(&ed.model);
-        self.send(ToWorker::Mcp { call, pictures });
+        self.send(ToWorker::Mcp { call, pictures, need: self.asked });
     }
 
+    /// A refresh on its way does not count for a change made after it was sent.
     fn sync_if_stale(&mut self, ed: &Editor) {
-        if ed.model.plan_stale(self.head) && !self.sync_out {
+        if ed.model.plan_stale(self.asked) {
             self.send_sync(ed);
         }
     }
@@ -4229,6 +4233,7 @@ impl UiSession {
         let text = plan::audit_text(&title, &why);
         self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
         self.head = ed.model.change_head();
+        self.asked = self.head;
         // a failed read leaves the copy short of the records: a fresh copy replaces it
         let stamped = stamp.and_then(|(before, src)| match before.changed(&ed.model) {
             Ok(cells) => (!cells.is_empty()).then_some((cells, src)),
@@ -4258,9 +4263,11 @@ impl UiSession {
                 self.sync_out = true;
                 self.force_sync = false;
                 self.next_sync = Some(Instant::now() + SYNC_GAP);
+                self.asked = ed.model.change_head();
                 self.send(ToWorker::Sync {
                     source,
-                    head: ed.model.change_head(),
+                    head: self.asked,
+                    // since the last copy known to be in: one still on its way may fail
                     changes: Some(ed.model.plan_changes(self.head)),
                 });
             }
@@ -4395,10 +4402,12 @@ impl UiSession {
                     self.track.on_synced(crate::ai::ui::plan_delta::keyed(&p.items, &p.diff));
                     self.events.push_back(UiEvent::Replanned);
                 }
-                self.sync_out = false;
+                self.asked = self.asked.max(head);
+                self.sync_out = head < self.asked;
             }
             FromWorker::NeedSync => {
                 self.sync_out = false;
+                self.asked = self.head;
                 self.next_sync = Some(Instant::now() + SYNC_RETRY);
                 self.force_sync = true;
             }

@@ -4,7 +4,6 @@
 //! must not be answered from the copy before that change.
 
 use super::*;
-use crate::editor::Editor;
 use ddc_ai::fake::ScriptedProvider;
 use ddc_model::{LayerSpec, WallSpec};
 
@@ -120,4 +119,32 @@ fn a_change_during_a_refresh_reaches_the_agents_next_calls() {
     let res = r.s.apply_agent_draft(&mut r.ed, ACTOR, rev);
     assert!(matches!(res, Err(AiError::Stale)), "{res:?}");
     assert_eq!(r.walls(), 4);
+}
+
+#[test]
+fn a_failed_refresh_leaves_the_agents_call_undone_until_the_next_one() {
+    let mut r = Rig::new();
+    let late = r.wall(2.0);
+    // the copy sent for this change cannot be read
+    r.s.asked = r.ed.model.change_head();
+    r.s.sync_out = true;
+    let gone = ddc_model::temp_dir().join("no-such-copy.db");
+    r.s.send(ToWorker::Sync { source: SourceCopy::Done(gone), head: r.s.asked, changes: None });
+    let read = r.ask("query_spatial", count());
+    let write = r.ask("delete_elements", delete(late));
+    let status = r.ask(ddc_ai::mcp::tools::DRAFT_STATUS, json!({}));
+    for rx in [read, write] {
+        let out = r.answer(rx);
+        let v: J = serde_json::from_str(&out.text).unwrap();
+        assert!(out.is_error, "{v}");
+        assert_eq!((&v["reason"], &v["code"]), (&json!("model_changed"), &json!("busy")), "{v}");
+    }
+    let out = r.answer(status);
+    assert!(!out.is_error, "{}", out.text);
+    assert!(r.s.agent_draft(ACTOR).is_none(), "nothing was drafted");
+
+    let again = r.ask("query_spatial", count());
+    let out = r.answer(again);
+    let seen: J = serde_json::from_str(&out.text).unwrap();
+    assert_eq!(seen["total"], 2, "the next call brings a good copy: {seen}");
 }

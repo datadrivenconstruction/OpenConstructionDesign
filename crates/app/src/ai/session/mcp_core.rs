@@ -58,8 +58,29 @@ pub(super) fn busy_because(reason: &str) -> ToolOutcome {
 }
 
 impl Core {
-    pub(super) fn on_mcp(&mut self, call: McpCall, pictures: bool) {
-        let out = if call.gate.start() {
+    pub(super) fn on_mcp(&mut self, call: McpCall, pictures: bool, need: u64) {
+        // these say nothing of the model, or only take a draft back
+        let any_copy = matches!(
+            call.name.as_str(),
+            mcp_tools::DRAFT_STATUS | mcp_tools::PLAN_STATUS | mcp_tools::DISCARD_DRAFT | mcp_tools::CHANGESET_ABORT
+        );
+        let out = if !call.gate.start() {
+            not_run(
+                "refused",
+                "gave_up_or_revoked",
+                ErrorCode::NotAllowed,
+                "the call was not run: the client stopped waiting or its access was revoked",
+            )
+        } else if self.live_head < need && !any_copy {
+            // the refresh sent ahead of this call failed
+            let out = not_run(
+                "busy",
+                "model_changed",
+                ErrorCode::Busy,
+                "the call was not run: the model changed and could not be read again yet; call again in a few seconds",
+            );
+            registry::ensure_coded_in(out, call.lang)
+        } else {
             let actor = format!("{ACTOR_PREFIX}{}", fmt::text(&call.client));
             let began = Instant::now();
             // The copy may hold the last draft between calls. A catalog call of the same connection
@@ -101,13 +122,6 @@ impl Core {
             let out = registry::ensure_coded_in(out, call.lang);
             call.gate.note_work(began.elapsed());
             out
-        } else {
-            not_run(
-                "refused",
-                "gave_up_or_revoked",
-                ErrorCode::NotAllowed,
-                "the call was not run: the client stopped waiting or its access was revoked",
-            )
         };
         let _ = call.reply.send(out);
         self.send(FromWorker::McpDone);
