@@ -46,6 +46,7 @@
  "err.not_found": "no se encontró el elemento; puede que se haya eliminado: actualice la selección",
  "err.unsupported": "esta operación no está disponible para el elemento seleccionado",
  "err.io": "no se pudo leer o escribir el archivo: compruebe la ruta y los permisos",
+ "err.view_only": "el proyecto está abierto solo para ver en este momento; no se cambió nada: responda a la pregunta abierta o espere a que termine de cargarse",
  "err.internal": "error interno de la base de datos del modelo; no se cambió nada: guarde una copia del proyecto e informe del problema",
  "menu.import": "Importar…",
  "menu.settings": "Ajustes…",

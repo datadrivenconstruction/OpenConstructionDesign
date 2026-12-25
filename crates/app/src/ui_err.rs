@@ -82,6 +82,10 @@ fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
         return Some(("io", vec![]));
     }
     let low = s.to_ascii_lowercase();
+    // the browser page keeps the model view-only while it loads or asks about unsaved work
+    if low.contains("readonly database") {
+        return Some(("view_only", vec![]));
+    }
     if low.contains("sqlite") || low.contains("constraint failed") || low.contains("database") {
         return Some(("internal", vec![]));
     }
@@ -192,6 +196,18 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_of_a_view_only_model_says_so() {
+        crate::lang_on_this_thread(false);
+        let mut m = crate::editor::Editor::new_in_memory().unwrap().model;
+        m.set_query_only(true).unwrap();
+        let refused = m.add_level("L2", 3.0).unwrap_err().to_string();
+        let shown = humanize(&format!("x: {refused}"), false);
+        assert_eq!(shown, format!("x: {}", crate::tr("err.view_only", &[])));
+        assert!(!shown.contains("err.view_only") && shown.contains("viewing only"), "{shown}");
+        assert!(LOGGED.with(|l| l.borrow().is_empty()), "no failure, nothing to report");
+    }
+
+    #[test]
     fn a_pinned_element_is_a_refusal_and_not_a_database_error() {
         crate::lang_on_this_thread(false);
         let shown = humanize(&format!("x: {}", failure(1811, "element is pinned: col")), false);
@@ -248,6 +264,7 @@ mod tests {
             "not_found",
             "unsupported",
             "io",
+            "view_only",
             "internal",
         ] {
             let key = format!("err.{k}");
