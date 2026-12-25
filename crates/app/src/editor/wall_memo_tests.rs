@@ -5,6 +5,7 @@
 
 use super::{Editor, OpFn};
 use crate::wall_cuts::WallCuts;
+use ddc_geom::wall_edit::{rect_profile, Sweep};
 use ddc_geom::wall_lean::Lean;
 use ddc_model::{Edit, LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, SlabSpec, WallSpec};
 use std::sync::Arc;
@@ -89,6 +90,7 @@ fn an_edit_builds_only_the_walls_it_changes() {
     let house = |k: usize| walls[PER * k..PER * (k + 1)].to_vec();
     assert_eq!(built(&ed).len(), walls.len(), "the first scene builds every wall");
     assert_eq!(built(&ed), Vec::<i64>::new(), "nothing changed");
+    assert_eq!(ed.wall_cuts.take_read(), Vec::<i64>::new(), "plain walls are read together, not one by one");
 
     let w = windows[3];
     assert!(run(&mut ed, move |m| m.update_opening(w, &window(1.7))));
@@ -130,6 +132,20 @@ fn an_edit_builds_only_the_walls_it_changes() {
         m.add_wall(&far).map(|_| ())
     }));
     assert_eq!(built(&ed).len(), 1, "a wall drawn");
+
+    // a sweep and a cut: from now on these walls are asked about, no others
+    let (dressed, cut) = (walls[PER * 2], (walls[PER * 19 + 3], walls[PER * 19 + 4]));
+    ed.wall_cuts.take_read();
+    assert!(run(&mut ed, move |m| {
+        m.add_wall_sweep(dressed, &rail())?;
+        m.join_geometry(("wall", cut.0), ("wall", cut.1))
+    }));
+    built(&ed);
+    assert_eq!(ed.wall_cuts.take_read(), vec![dressed, cut.0, cut.1]);
+}
+
+fn rail() -> Sweep {
+    Sweep { profile: rect_profile(0.05, 0.1, 1.0, false), s0: 0.5, s1: 4.0, reveal: false, left: true }
 }
 
 /// The scene as numbers: element, tag, position bits and triangles of each mesh in order, and
@@ -140,8 +156,16 @@ fn exact(ed: &Editor) -> (Vec<(u32, u32, Vec<[u32; 3]>, Vec<[u32; 3]>)>, Vec<Str
     (s.meshes.iter().map(|m| (m.element, m.tag, bits(m), m.triangles.clone())).collect(), issues)
 }
 
-/// The scene from the store equals the one built from nothing.
+/// The scene from the store equals the one built from nothing, and the walls read together have
+/// what each has when asked by itself.
 fn check(ed: &mut Editor, what: &str) {
+    let x = ed.model.wall_extras().unwrap();
+    for w in &ed.walls {
+        let dressed = !ed.model.wall_sweeps(w.id).unwrap().is_empty() || ed.model.wall_stack_tiers(w.id, w.height).unwrap().is_some();
+        assert_eq!(x.dressed.contains(&w.id), dressed, "{what}: sweeps and tiers of wall {}", w.id);
+        assert!(x.joined.contains(&w.id) || ed.model.cutter_bodies("wall", w.id).unwrap().is_empty(), "{what}: cutters of wall {}", w.id);
+        assert_eq!(x.core_tops.get(&w.id), ed.model.wall_top_core(w.id).unwrap().as_ref(), "{what}: core top of wall {}", w.id);
+    }
     let kept = exact(ed);
     let mut anew = WallCuts::default();
     anew.on = false;
@@ -177,6 +201,20 @@ fn the_store_gives_what_a_build_from_nothing_gives() {
     check(&mut ed, "leaning wall");
     assert!(run(&mut ed, move |m| m.join_geometry(("wall", cut.0), ("wall", cut.1))), "a wall cut by another");
     check(&mut ed, "joined walls");
+    let (dressed, stacked, wall_type) = (walls[PER * 7], walls[PER * 6], ed.walls[0].wall_type);
+    let plain = exact(&ed).0.len();
+    assert!(run(&mut ed, move |m| m.add_wall_sweep(dressed, &rail()).map(|_| ())), "a sweep");
+    check(&mut ed, "sweep");
+    assert_eq!(exact(&ed).0.len(), plain + 1, "the sweep is drawn");
+    assert!(
+        run(&mut ed, move |m| {
+            let s = m.add_stack_type("S", &[(wall_type, Some(1.0), 0.05), (wall_type, None, 0.0)])?;
+            m.set_wall_stack(stacked, Some(s))
+        }),
+        "a stacked wall"
+    );
+    check(&mut ed, "stacked wall");
+    assert_ne!(exact(&ed).0.len(), plain + 1, "its tiers are drawn, not its layers");
 
     // the storey copied onto a new level: the same walls at another height
     let upper = ed.try_add_level("Upper", 6.0).unwrap();
