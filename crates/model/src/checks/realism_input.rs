@@ -325,7 +325,12 @@ fn roofs_and_curtains(m: &Model, inp: &mut Input) -> Result<(), Error> {
     let ids: Vec<i64> =
         m.db.prepare("SELECT id FROM roof ORDER BY id")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     for id in ids {
-        if let Some(b) = crate::roofs::bounds(&m.db, id) {
+        let Ok(roof) = m.roof_geometry(id) else { continue };
+        let mut b = [f64::MAX, f64::MAX, roof.eave_z, f64::MIN, f64::MIN, roof.eave_z];
+        for p in roof.faces.iter().flat_map(|f| &f.pts) {
+            b = [b[0].min(p.x), b[1].min(p.y), b[2].min(p.z), b[3].max(p.x), b[4].max(p.y), b[5].max(p.z)];
+        }
+        if b[0] <= b[3] {
             inp.built.push((("roof".to_string(), id), b));
         }
     }
@@ -341,37 +346,9 @@ fn roofs_and_curtains(m: &Model, inp: &mut Input) -> Result<(), Error> {
         Ok([ax.min(bx) - e, ay.min(by) - e, z, ax.max(bx) + e, ay.max(by) + e, z + h])
     })?;
     for b in rows {
-        let b = b?;
-        inp.supports.push(b);
-        inp.facades.push([b[0] - 0.25, b[1] - 0.25, b[2], b[3] + 0.25, b[4] + 0.25, b[5]]);
+        inp.supports.push(b?);
     }
     Ok(())
-}
-
-fn mesh_box(meshes: &[ddc_geom::mesh::Mesh]) -> Option<[f64; 6]> {
-    let mut b = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
-    for p in meshes.iter().flat_map(|m| &m.positions) {
-        b = [b[0].min(p.x), b[1].min(p.y), b[2].min(p.z), b[3].max(p.x), b[4].max(p.y), b[5].max(p.z)];
-    }
-    (b[0] <= b[3]).then_some(b)
-}
-
-/// Footings, stairs and ramps carry what stands on them.
-fn other_carriers(m: &Model, inp: &mut Input) {
-    if let Ok(parts) = m.struct_meshes(None) {
-        inp.supports.extend(parts.into_iter().filter_map(|p| mesh_box(std::slice::from_ref(&p.2))));
-    }
-    for table in ["stair", "ramp"] {
-        let Ok(mut st) = m.db.prepare(&format!("SELECT id FROM {table} ORDER BY id")) else { continue };
-        let ids: Vec<i64> =
-            st.query_map([], |r| r.get(0)).map(|r| r.flatten().collect()).unwrap_or_default();
-        for id in ids {
-            let meshes = if table == "stair" { m.stair_meshes(id) } else { m.ramp_meshes(id) };
-            if let Ok(Some(b)) = meshes.map(|v| mesh_box(&v)) {
-                inp.supports.push(b);
-            }
-        }
-    }
 }
 
 /// The model as the critic reads it.
@@ -390,29 +367,12 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
             let (lo, hi) = (b.aabb.min, b.aabb.max);
             let b = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
             match *kind {
-                "wall" | "slab" | "column" => {
-                    let kind = if *kind == "column" { "col" } else { *kind };
-                    inp.built.push(((kind.to_string(), *id), b));
-                }
+                "wall" | "slab" | "col" => inp.built.push(((kind.to_string(), *id), b)),
                 _ => inp.supports.push(b),
             }
         }
     }
     roofs_and_curtains(m, &mut inp)?;
-    other_carriers(m, &mut inp);
-    let levels: Vec<f64> =
-        m.db.prepare("SELECT elevation FROM level")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    for (key, b) in &inp.built {
-        // a floor hangs below its level, everything else stands on it
-        let z = match key.0.as_str() {
-            "slab" => b[5],
-            "roof" => continue,
-            _ => b[2],
-        };
-        if levels.iter().any(|l| (l - z).abs() <= 1e-3) {
-            inp.on_level.insert(key.clone());
-        }
-    }
     Ok(inp)
 }
 
