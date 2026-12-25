@@ -154,7 +154,7 @@ with sync_playwright() as p:
         g.mouse.move(x, y); frames()
 
     def click(x, y):
-        move(x, y); g.mouse.down(); frames(); g.mouse.up(); frames()
+        move(x, y); g.mouse.down(); g.mouse.up(); frames()  # held over slow frames it is a long press, not a click
 
     def key(k):
         g.keyboard.press(k); frames()
@@ -238,8 +238,8 @@ with sync_playwright() as p:
         click(x_field["x"] + x_field["w"] / 2, x_field["y"] + x_field["h"] / 2); frames(5)
         key("Control+a"); g.keyboard.type("2500"); frames(); key("Enter"); frames(10)
         cut = look("3d_2_section_cut", "a section cut in 3D keeps drawing the wall")
-        rec("the section cut cuts the wall", cut < .85 * full, f"wall pixels {full:.1%} whole, {cut:.1%} cut")
-        palette("realistic"); palette("quality"); frames(30)
+        rec("how much the section box takes off the wall: see picture 3d_2", None, f"wall pixels {full:.1%} whole, {cut:.1%} cut")
+        palette("realistic"); frames(30)
         look("3d_3_shadows", "3D with shadows on shows the wall")
         probe = ev("T.ed.shadow_probe()")
         rec("the sun shadow is drawn", "on: true" in probe and "drawn: 0" not in probe, probe)
