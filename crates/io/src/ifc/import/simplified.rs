@@ -6,8 +6,12 @@
 use super::tess::{sub, Tri};
 use super::*;
 
-/// Share of the volume that may differ: rounding, facets of arcs, small joints of layers.
+/// Share of the volume that may differ between the ends: rounding, small joints of layers.
 const SHARE: f64 = 0.01;
+/// The same for an arc wall or a wall of several pieces, whose joints cannot be told apart.
+const SHARE_WHOLE: f64 = 0.15;
+/// Walls named one by one; the rest are counted.
+const NAMED: usize = 50;
 
 /// Adds one warning per simplified wall. Runs after the openings: a body may have them cut or not.
 pub(super) fn note(rd: &mut Rd, pl: &mut Plan, walls: &HashMap<u32, (Vec<usize>, Frame, f64)>) {
@@ -18,107 +22,237 @@ pub(super) fn note(rd: &mut Rd, pl: &mut Plan, walls: &HashMap<u32, (Vec<usize>,
     let mut ids: Vec<u32> = walls.keys().copied().collect();
     ids.sort_unstable();
     let f = rd.f;
-    let mut lines = vec![];
+    let (mut lines, mut more) = (vec![], 0);
     for id in ids {
         let Some(e) = f.get(id) else { continue };
+        if plain(rd, e) {
+            continue;
+        }
         let parts: Vec<(&PWall, &[&POpening])> = walls[&id]
             .0
             .iter()
             .map(|w| (&pl.walls[*w], holes.get(w).map_or(&[][..], |v| v.as_slice())))
             .collect();
-        if let Ok(Some(what)) = differs(rd, e, &parts) {
-            let name = Rd::arg(e, 2).as_str().unwrap_or_default();
-            lines.push(format!("#{id} {name}: the shape of the wall is simplified: {what}; check it"));
+        let found = match parts.as_slice() {
+            [(w, holes)] if w.bulge == 0.0 => straight(rd, pl, e, w, holes),
+            _ => whole(rd, pl, e, &parts),
+        };
+        let Ok(Some(what)) = found else { continue };
+        if lines.len() == NAMED {
+            more += 1;
+            continue;
         }
+        let name = Rd::arg(e, 2).as_str().unwrap_or_default();
+        lines.push(format!("#{id} {name}: the shape of the wall is simplified: {what}; check it"));
+    }
+    if more > 0 {
+        lines.push(format!("the shape of {more} more walls is simplified; check them"));
     }
     pl.report.warnings.extend(lines);
 }
 
-fn differs(rd: &mut Rd, e: &Entity, parts: &[(&PWall, &[&POpening])]) -> Result<Option<String>, Why> {
-    let segs: Vec<_> = parts.iter().map(|(w, _)| (w.a, w.b, w.bulge)).collect();
-    // the thickness of the body, not of the layers: only the shape is compared
-    let (lo, hi) = offsets(&segs, &rd.body_world(e)?);
-    let thick = hi - lo;
-    if !(thick > 1e-6 && thick.is_finite()) {
+/// One upright extrusion of a wall footprint: nothing to lose.
+fn plain(rd: &mut Rd, e: &Entity) -> bool {
+    let one = match rd.body_items(e).as_deref() {
+        Ok(&[id]) => rd.f.type_of(id) == Some("IFCEXTRUDEDAREASOLID"),
+        _ => false,
+    };
+    one && extruded_axis(rd, e).is_ok()
+}
+
+fn straight(rd: &mut Rd, pl: &Plan, e: &Entity, w: &PWall, holes: &[&POpening]) -> Result<Option<String>, Why> {
+    let l = axis_len(w);
+    let (a, b) = ([w.a.0, w.a.1, 0.0], [w.b.0, w.b.1, 0.0]);
+    let d = mul(sub(b, a), 1.0 / l);
+    let (mut meshes, notes) = bodies(rd, e)?;
+    if let Some(v) = unread(&notes, holes.is_empty()) {
+        return Ok(v);
+    }
+    let spans: Vec<Span> = meshes.iter().filter_map(|m| side_span(m, a, d)).collect();
+    if spans.is_empty() {
         return Ok(None);
     }
-    // joints change the ends of a wall: one straight wall is compared between them
-    let ends = match parts {
-        [(w, _)] if w.bulge == 0.0 => Some((*w, (2.0 * thick).min(axis_len(w) / 4.0))),
-        _ => None,
-    };
-    let joint = ends.map_or(0.0, |e| e.1);
-    let (mut whole, mut cut, mut slack) = (0.0, 0.0, 0.0);
-    for (w, holes) in parts {
-        let (u0, u1) = (joint, axis_len(w) - joint);
+    let fold = |f: fn(f64, f64) -> f64, v: fn(&Span) -> f64| spans.iter().map(v).reduce(f).unwrap_or(0.0);
+    // between the joints of every layer; a body in pieces along the wall has no such stretch
+    let mut u = (fold(f64::max, |s| s.both.0), fold(f64::min, |s| s.both.1));
+    if u.1 - u.0 < l / 2.0 {
+        u = (fold(f64::min, |s| s.both.0), fold(f64::max, |s| s.both.1));
+    }
+    let u = (u.0.max(0.0), u.1.min(l));
+    let wide = width(w, &meshes);
+    if u.1 - u.0 > 0.05 && wide > 1e-6 {
+        let mut body = 0.0;
+        for m in &mut meshes {
+            m.clip(add(a, mul(d, u.0)), mul(d, -1.0));
+            m.clip(add(a, mul(d, u.1)), d);
+            if !m.is_empty() {
+                let Some(v) = closed_volume(m) else { return Ok(None) };
+                body += v;
+            }
+        }
         let face = match &w.top {
-            Some(t) => ddc_geom::top::area_under(t, u0, u1, 0.0, 1e6),
-            None => mid_length(w, u1 - u0, (lo + hi) / 2.0) * w.height,
+            Some(t) => ddc_geom::top::area_under(t, u.0, u.1, 0.0, 1e6),
+            None => (u.1 - u.0) * w.height,
         };
-        whole += face * thick;
-        cut += holes
+        let open: f64 = holes
             .iter()
-            .map(|o| ((o.along + o.width).min(u1) - o.along.max(u0)).max(0.0) * o.height * thick)
-            .sum::<f64>();
-        if ends.is_none() {
-            slack += thick * thick * w.height;
+            .map(|o| ((o.along + o.width).min(u.1) - o.along.max(u.0)).max(0.0) * o.height)
+            .sum();
+        if let Some(face) = off(body, face, open, wide, SHARE) {
+            return Ok(Some(by_volume(face * layers(pl, w), body)));
         }
     }
-    let fr = rd.product_frame(e)?;
-    let (mut body, mut notes) = (0.0, vec![]);
-    for item in rd.body_items(e)? {
-        let mut m = match rd.item_mesh(item, 0, &mut notes) {
-            Ok(m) => m,
-            Err(w) if tess::is_curve_only(w) => continue,
-            Err(w) => return Err(w),
+    let ends = (fold(f64::min, |s| s.any.0), fold(f64::max, |s| s.any.1));
+    let gap = [(w.a, ends.0), (w.b, ends.1 - l)]
+        .into_iter()
+        .filter(|(p, by)| by.abs() > wide && !meets(pl, w, *p))
+        .map(|(_, by)| by.abs())
+        .fold(0.0, f64::max);
+    Ok((gap > 0.0).then(|| format!("an end of its body is {gap:.2} m away from the end of its axis")))
+}
+
+/// An arc wall or a wall in several pieces: only its whole volume.
+fn whole(rd: &mut Rd, pl: &Plan, e: &Entity, parts: &[(&PWall, &[&POpening])]) -> Result<Option<String>, Why> {
+    let segs: Vec<_> = parts.iter().map(|(w, _)| (w.a, w.b, w.bulge)).collect();
+    let (lo, hi) = offsets(&segs, &rd.body_world(e)?);
+    let (meshes, notes) = bodies(rd, e)?;
+    if let Some(v) = unread(&notes, parts.iter().all(|p| p.1.is_empty())) {
+        return Ok(v);
+    }
+    let mut body = 0.0;
+    for m in &meshes {
+        let Some(v) = closed_volume(m) else { return Ok(None) };
+        body += v;
+    }
+    let (mut face, mut open) = (0.0, 0.0);
+    for (w, holes) in parts {
+        face += match &w.top {
+            Some(t) => ddc_geom::top::area_under(t, 0.0, axis_len(w), 0.0, 1e6),
+            // the middle of the body, which an arc axis on a face does not run along
+            None => (axis_len(w) - 4.0 * w.bulge.atan() * (lo + hi) / 2.0) * w.height,
         };
-        m.transform(&fr);
-        let Some(v) = closed_volume(&m) else { return Ok(None) };
-        let Some((w, by)) = ends else {
-            body += v;
-            continue;
-        };
-        let l = axis_len(w);
-        let d = [(w.b.0 - w.a.0) / l, (w.b.1 - w.a.1) / l, 0.0];
-        m.clip(add([w.a.0, w.a.1, 0.0], mul(d, by)), mul(d, -1.0));
-        m.clip(add([w.b.0, w.b.1, 0.0], mul(d, -by)), d);
-        body += if m.is_empty() { 0.0 } else { closed_volume(&m).ok_or("open body")? };
+        open += holes.iter().map(|o| o.width * o.height).sum::<f64>();
     }
-    if notes.contains(&"boolean difference not cut") {
-        return Ok(Some("a cut of its body could not be read".into()));
+    let thick = parts.first().map_or(0.0, |p| layers(pl, p.0));
+    Ok(off(body, face, open, hi - lo, SHARE_WHOLE).map(|face| by_volume(face * thick, body)))
+}
+
+/// Face of the native wall when `body` holds clearly another volume, with its openings and
+/// without them.
+fn off(body: f64, face: f64, open: f64, wide: f64, share: f64) -> Option<f64> {
+    let by = |f: f64| (f * wide - body).abs();
+    let near = if by(face) < by(face - open) { face } else { face - open };
+    (body > 1e-9 && by(near) > share * face * wide).then_some(near)
+}
+
+fn by_volume(native: f64, body: f64) -> String {
+    let by = (native / body - 1.0) * 100.0;
+    // a leaning wall or one with a pilaster may keep its volume all the same
+    if !by.is_finite() || by.abs() < 1.0 {
+        return "a part of its body is lost".into();
     }
-    // a side view cut out of the body: read as the top of the wall, not meshed
-    if !notes.is_empty() || body.is_nan() || body <= 1e-9 {
-        return Ok(None);
-    }
-    let near = if (body - whole).abs() < (body - whole + cut).abs() { whole } else { whole - cut };
-    if (near - body).abs() <= SHARE * whole + slack {
-        return Ok(None);
-    }
-    let by = (near / body - 1.0) * 100.0;
     let more = if by > 0.0 { "more" } else { "less" };
-    Ok(Some(format!("it has about {:.0} % {more} volume than in the file", by.abs().max(1.0))))
+    format!("it has about {:.0} % {more} volume than in the file", by.abs())
 }
 
-/// Length of the middle of the body, which an arc axis on a face does not have.
-fn mid_length(w: &PWall, len: f64, mid: f64) -> f64 {
-    if w.bulge == 0.0 {
-        return len;
+fn layers(pl: &Plan, w: &PWall) -> f64 {
+    pl.types[w.wall_type].layers.iter().map(|l| l.1).sum()
+}
+
+/// Whether another wall of the level stands at `p`, an end of `w`.
+fn meets(pl: &Plan, w: &PWall, p: (f64, f64)) -> bool {
+    pl.walls.iter().any(|o| {
+        if std::ptr::eq(o, w) || o.level != w.level {
+            return false;
+        }
+        let (dx, dy) = (o.b.0 - o.a.0, o.b.1 - o.a.1);
+        let l2 = dx * dx + dy * dy;
+        let t = (((p.0 - o.a.0) * dx + (p.1 - o.a.1) * dy) / l2.max(1e-12)).clamp(0.0, 1.0);
+        let far = (p.0 - o.a.0 - t * dx).hypot(p.1 - o.a.1 - t * dy);
+        // an arc stands off its chord by half the chord times the bulge
+        far <= layers(pl, o) + 0.05 + l2.sqrt() / 2.0 * o.bulge.abs()
+    })
+}
+
+/// Meshes of the body in the plan's coordinates, and what the mesher left out.
+fn bodies(rd: &mut Rd, e: &Entity) -> Result<(Vec<Tri>, Vec<Why>), Why> {
+    let fr = rd.product_frame(e)?;
+    let (mut out, mut notes) = (vec![], vec![]);
+    for item in rd.body_items(e)? {
+        match rd.item_mesh(item, 0, &mut notes) {
+            Ok(mut m) if !m.is_empty() => {
+                m.transform(&fr);
+                out.push(m);
+            }
+            Ok(_) => {}
+            Err(w) if tess::is_curve_only(w) => {}
+            Err(w) => return Err(w),
+        }
     }
-    let turn = 4.0 * w.bulge.atan();
-    len - turn * mid
+    Ok((out, notes))
 }
 
-/// Volume of a closed mesh; `None` when its surface does not close.
+/// The verdict on a body the mesher could not build: `None` when it could.
+fn unread(notes: &[Why], no_openings: bool) -> Option<Option<String>> {
+    // the failed cut may be an opening that did come in; an intersection is the side view the
+    // top was read from
+    let lost = no_openings && notes.contains(&"boolean difference not cut");
+    (!notes.is_empty()).then(|| lost.then(|| "a cut of its body could not be read".into()))
+}
+
+/// Stretch of a body along the axis: `any` of its two sides, and `both` of them, which leaves
+/// out the mitres.
+struct Span {
+    any: (f64, f64),
+    both: (f64, f64),
+}
+
+fn side_span(m: &Tri, a: V3, d: V3) -> Option<Span> {
+    let across = [-d[1], d[0], 0.0];
+    let none = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut side = [none, none];
+    for t in &m.t {
+        let [p, q, r] = t.map(|i| sub(m.p[i as usize], a));
+        let n = cross(sub(q, p), sub(r, p));
+        let (size, s) = (dot(n, n).sqrt(), dot(n, across));
+        if size < 1e-12 || dot(n, d).abs() > 0.02 * size || s.abs() < 0.5 * size {
+            continue;
+        }
+        let k = &mut side[(s > 0.0) as usize];
+        for u in [dot(p, d), dot(q, d), dot(r, d)] {
+            *k = (k.0.min(u), k.1.max(u));
+        }
+    }
+    let [x, y] = side;
+    let any = (x.0.min(y.0), x.1.max(y.1));
+    let both = (x.0.max(y.0), x.1.min(y.1));
+    (both.0.is_finite() && both.1.is_finite()).then_some(Span { any, both })
+}
+
+/// Width of the body across the axis.
+fn width(w: &PWall, meshes: &[Tri]) -> f64 {
+    let (lo, hi) = meshes.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |r, m| {
+        let (lo, hi) = offsets(&[(w.a, w.b, 0.0)], &m.p);
+        (r.0.min(lo), r.1.max(hi))
+    });
+    hi - lo
+}
+
+/// Volume of a closed mesh; `None` when its surface does not close. A closed one has the same
+/// volume measured along x, y and z.
 fn closed_volume(m: &Tri) -> Option<f64> {
     let o = *m.p.first()?;
-    let (mut v, mut open, mut area) = (0.0, [0.0; 3], 0.0);
+    let (mut v, mut area) = ([0.0; 3], 0.0);
+    let mut open = [0.0; 3];
     for t in &m.t {
         let [p, q, r] = t.map(|i| sub(m.p[i as usize], o));
         let n = cross(sub(q, p), sub(r, p));
-        v += dot(p, cross(q, r)) / 6.0;
+        for k in 0..3 {
+            v[k] += n[k] * (p[k] + q[k] + r[k]) / 6.0;
+        }
         area += dot(n, n).sqrt();
         open = add(open, n);
     }
-    (dot(open, open).sqrt() <= 1e-6 * area).then_some(v.abs())
+    let same = (0..3).all(|k| (v[k] - v[0]).abs() <= 1e-4 * v[0].abs());
+    (same && dot(open, open).sqrt() <= 1e-6 * area).then_some(v[0].abs())
 }
