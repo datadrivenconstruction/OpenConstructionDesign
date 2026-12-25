@@ -1,9 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark-phone.webp">
     <source media="(max-width: 700px)" srcset="docs/images/readme/hero-light-phone.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.webp">
-    <img src="docs/images/readme/hero-light.webp" alt="OpenConstructionDesign. Describe it, AI builds it, you press Apply. Free, open-source CAD-BIM editor, IFC in and out, works offline. The picture shows a steel lattice tower that an AI model built in the editor." width="100%">
+    <img src="docs/images/readme/hero-light.webp" alt="OpenConstructionDesign. Draw it. Or say it. Free, open-source CAD-BIM. By hand or with AI. Around the title are eleven pictures of six projects: a timber-clad house with its living room, a cut through both floors and a roof joint, a tower and its facade profile, a steel hall and a bolted truss joint, a timber reading hall, a gearbox and a plant room." width="100%">
   </picture>
 </p>
 
