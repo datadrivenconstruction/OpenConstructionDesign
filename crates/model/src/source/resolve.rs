@@ -125,6 +125,20 @@ pub(crate) fn drop_element(
             db.execute("DELETE FROM slab_vertex WHERE slab=?1", [id])?;
             hosted(db, snaps, "host_slab")?;
         }
+        "roof" => {
+            snaps.save(db, "roof_vertex", "roof", id)?;
+            db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
+            let walls: Vec<i64> = db
+                .prepare_cached("SELECT id FROM wall WHERE top_roof=?1")?
+                .query_map([id], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            for w in walls {
+                snaps.save(db, "wall", "id", w)?;
+            }
+            db.execute("UPDATE wall SET top_roof=NULL WHERE top_roof=?1", [id])?;
+            let inv = crate::roof_edge::drop_roof(db, Inv::default(), id)?;
+            snaps.push(crate::sketch::drop_owned(db, inv, "roof", id)?);
+        }
         "ceiling" => {
             snaps.save(db, "ceiling_vertex", "ceiling", id)?;
             db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [id])?;
@@ -168,7 +182,7 @@ pub(crate) fn drop_element(
 }
 
 fn kind_table(kind: &str) -> Result<&str, Error> {
-    if super::DELETABLE.contains(&kind) {
+    if super::DELETABLE.contains(&kind) || kind == "roof" {
         Ok(kind)
     } else {
         Err(Error::Invalid(format!("cannot delete imported {kind}")))

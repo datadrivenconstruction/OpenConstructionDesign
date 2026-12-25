@@ -398,3 +398,82 @@ fn a_file_without_the_new_properties_keeps_the_body() {
         assert!(report.warnings.iter().any(|w| w.contains("roof '")), "{:?}", report.warnings);
     }
 }
+
+/// Meshes and roofs after importing `second` over `first`, and after one undo.
+fn replaced(build: Build, first: fn(&str) -> String, second: fn(&str) -> String, want: [(usize, usize); 2]) {
+    let m = model(build);
+    for schema in SCHEMAS {
+        let t = text(&m, schema);
+        let mut dst = read(&first(&t));
+        import_ifc(&mut dst, second(&t).as_bytes()).unwrap();
+        let after = shot(&dst);
+        assert_eq!((after.roofs, after.meshes), want[0], "{schema:?} imported again");
+        dst.undo().unwrap();
+        let back = shot(&dst);
+        assert_eq!((back.roofs, back.meshes), want[1], "{schema:?} undone");
+    }
+}
+
+fn as_is(t: &str) -> String {
+    t.to_string()
+}
+
+fn without_our_sets(t: &str) -> String {
+    t.replace("'DDC_", "'XXX_")
+}
+
+fn without_arcs(t: &str) -> String {
+    t.replace("IFCPROPERTYSINGLEVALUE('Arcs',", "IFCPROPERTYSINGLEVALUE('XXX_Arcs',")
+}
+
+#[test]
+fn a_roof_that_changes_kind_is_not_doubled() {
+    replaced(gable, as_is, |t| raise_bodies(t, 1.0), [(0, 1), (1, 0)]);
+    replaced(flat, without_our_sets, as_is, [(1, 0), (0, 1)]);
+    replaced(vault, as_is, without_arcs, [(0, 1), (1, 0)]);
+}
+
+#[test]
+fn a_moved_outline_comes_with_its_overhangs() {
+    for schema in SCHEMAS {
+        let mut src = model(eaves);
+        let mut dst = read(&text(&src, schema));
+        let roof = roof_ids(&src)[0];
+        let mut spec = src.roof(roof).unwrap();
+        if let RoofKind::Footprint { ring, .. } = &mut spec.kind {
+            *ring = rect(11.0, 8.0);
+        }
+        src.update_roof(roof, &spec).unwrap();
+        import_ifc(&mut dst, text(&src, schema).as_bytes()).unwrap();
+        same_roof(&shot(&src), &shot(&dst), &format!("{schema:?}"));
+    }
+}
+
+/// An unchanged file does not undo what was edited here.
+#[test]
+fn local_edits_stay_when_the_same_file_comes_again() {
+    for (build, edit) in [
+        (eaves as Build, (|m, roof| {
+            m.set_roof_edge_overhangs(roof, &[Some(0.9), None, None, None]).unwrap();
+        }) as fn(&mut Model, i64)),
+        (vault, |m, roof| m.set_roof_arcs(roof, &[-0.2], 0.0).unwrap()),
+        (joined, |m, _| {
+            let wing = roof_ids(m)[1];
+            m.unjoin_roof(wing).unwrap();
+        }),
+        (skylight, |m, roof| {
+            let old = m.skylights(roof).unwrap()[0];
+            m.delete_skylight(old).unwrap();
+        }),
+    ] {
+        for schema in SCHEMAS {
+            let t = text(&model(build), schema);
+            let mut dst = read(&t);
+            let roof = roof_ids(&dst)[0];
+            edit(&mut dst, roof);
+            let mine = shot(&dst);
+            import_ifc(&mut dst, t.as_bytes()).unwrap();
+            same_roof(&mine, &shot(&dst), &format!("{schema:?}"));
+        }
+    }
+}

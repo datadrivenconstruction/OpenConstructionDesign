@@ -306,76 +306,78 @@ pub(super) fn commit_roof_holes<'r>(
     Ok(())
 }
 
-/// What `DDC_Roof` states beyond the row, replacing what an earlier import of it made; arcs,
-/// joins and lanterns added by hand stay.
-pub(super) fn commit_roof_extras(
+fn made(db: &Connection, kind: &str, id: i64) -> Result<bool, Error> {
+    let n: i64 = db.query_row(
+        "SELECT count(*) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
+        params![kind, id, MADE_KEY],
+        |r| r.get(0),
+    )?;
+    Ok(n > 0)
+}
+
+fn mark(db: &Connection, snaps: &mut Snapshots, kind: &str, id: i64) -> Result<(), Error> {
+    snaps.watermark(db, "prop")?;
+    db.execute(
+        "INSERT OR REPLACE INTO prop(kind, ref, key, value, unit) VALUES (?1, ?2, ?3, 1, '')",
+        params![kind, id, MADE_KEY],
+    )?;
+    Ok(())
+}
+
+fn unmark(db: &Connection, snaps: &mut Snapshots, kind: &str, id: i64) -> Result<(), Error> {
+    snaps.save(db, "prop", "ref", id)?;
+    db.execute("DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key=?3", params![kind, id, MADE_KEY])?;
+    Ok(())
+}
+
+/// Arcs and join stated by `DDC_Roof`; what an earlier import made is removed when no longer stated.
+pub(super) fn commit_roof_ext(
     db: &Connection,
     snaps: &mut Snapshots,
     roof: i64,
     x: &super::RoofExtras,
     join: Option<i64>,
-    again: bool,
 ) -> Result<(), Error> {
-    let made = |kind: &str, id: i64| -> Result<bool, Error> {
-        let n: i64 = db.query_row(
-            "SELECT count(*) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
-            params![kind, id, MADE_KEY],
-            |r| r.get(0),
-        )?;
-        Ok(n > 0)
-    };
-    let mark = |snaps: &mut Snapshots, kind: &str, id: i64| -> Result<(), Error> {
-        snaps.watermark(db, "prop")?;
-        db.execute(
-            "INSERT OR REPLACE INTO prop(kind, ref, key, value, unit) VALUES (?1, ?2, ?3, 1, '')",
-            params![kind, id, MADE_KEY],
-        )?;
-        Ok(())
-    };
-    let unmark = |snaps: &mut Snapshots, kind: &str, id: i64| -> Result<(), Error> {
-        snaps.save(db, "prop", "ref", id)?;
-        db.execute("DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key=?3", params![kind, id, MADE_KEY])?;
-        Ok(())
-    };
     if x.arcs.is_some() || join.is_some() {
         snaps.watermark(db, "roof_ext")?;
         snaps.save(db, "roof_ext", "roof", roof)?;
         let (bulges, w0) = x.arcs.clone().unwrap_or_default();
         ddc_model::put_roof_ext(db, roof, &bulges, w0, join)?;
-        mark(snaps, "roof_ext", roof)?;
-    } else if again && made("roof_ext", roof)? {
+        mark(db, snaps, "roof_ext", roof)?;
+    } else if made(db, "roof_ext", roof)? {
         snaps.save(db, "roof_ext", "roof", roof)?;
         db.execute("DELETE FROM roof_ext WHERE roof=?1", [roof])?;
-        unmark(snaps, "roof_ext", roof)?;
+        unmark(db, snaps, "roof_ext", roof)?;
     }
-    // a new roof's vertices go with the roof on undo: a snapshot would bring them back
-    if again {
-        snaps.save(db, "roof_vertex", "roof", roof)?;
-    }
-    if again || !x.eaves.is_empty() {
-        ddc_model::put_roof_eaves(db, roof, &x.eaves)?;
-    }
+    Ok(())
+}
+
+/// Lanterns stated by `DDC_Roof`, replacing what an earlier import made; hand-made ones stay.
+pub(super) fn commit_roof_lanterns(
+    db: &Connection,
+    snaps: &mut Snapshots,
+    roof: i64,
+    x: &super::RoofExtras,
+) -> Result<(), Error> {
     // before any delete: a freed rowid is handed out again
     snaps.watermark(db, "skylight")?;
     snaps.watermark(db, "prop")?;
-    if again {
-        let old: Vec<(i64, [f64; 5])> = {
-            let mut st = db.prepare("SELECT id, x, y, width, length, curb FROM skylight WHERE roof=?1")?;
-            let rows = st.query_map([roof], |r| Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?])))?;
-            rows.collect::<Result<_, _>>()?
-        };
-        for (id, k) in old {
-            if !x.skylights.contains(&k) && made("skylight", id)? {
-                snaps.save(db, "skylight", "id", id)?;
-                db.execute("DELETE FROM skylight WHERE id=?1", [id])?;
-                unmark(snaps, "skylight", id)?;
-            }
+    let old: Vec<(i64, [f64; 5])> = {
+        let mut st = db.prepare("SELECT id, x, y, width, length, curb FROM skylight WHERE roof=?1")?;
+        let rows = st.query_map([roof], |r| Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?])))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    for (id, k) in old {
+        if !x.skylights.contains(&k) && made(db, "skylight", id)? {
+            snaps.save(db, "skylight", "id", id)?;
+            db.execute("DELETE FROM skylight WHERE id=?1", [id])?;
+            unmark(db, snaps, "skylight", id)?;
         }
     }
     for &[cx, cy, width, length, curb] in &x.skylights {
         let k = ddc_model::SkylightSpec { roof, center: (cx, cy), width, length, curb };
         if let Some(id) = ddc_model::put_skylight(db, &k)? {
-            mark(snaps, "skylight", id)?;
+            mark(db, snaps, "skylight", id)?;
         }
     }
     Ok(())

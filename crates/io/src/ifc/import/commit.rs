@@ -157,6 +157,72 @@ impl<'a> Linker<'a> {
         Ok(v)
     }
 
+    /// A roof that comes as a mesh, or a mesh that comes as a roof: the old row goes, so that
+    /// no duplicate stands beside the new one. True: the old one is pinned, nothing is written.
+    fn change_kind(&mut self, kind: &'static str, index: usize) -> Result<bool, Error> {
+        let Some((guid, _)) = self.elems.get(&(kind, index)).copied() else {
+            return Ok(false);
+        };
+        let Some((old, _)) = self.linked.get(guid) else {
+            return Ok(false);
+        };
+        if !matches!((old.as_str(), kind), ("roof", "mesh") | ("mesh", "roof")) {
+            return Ok(false);
+        }
+        if self.merge.replace_blocked(self.db, guid, kind)? {
+            self.seen.insert(guid.to_string());
+            self.sync.warnings.push(format!("'{guid}' stays as it is: the element is pinned"));
+            return Ok(true);
+        }
+        if self.merge.replace_kind(self.db, &mut *self.snaps, guid, kind)? == Some(true) {
+            self.sync.warnings.push(format!("'{guid}' is now a {kind}: what was edited here is replaced"));
+        }
+        self.linked.remove(guid);
+        Ok(false)
+    }
+
+    /// Three-way rule for one thing `DDC_Roof` states beyond the roof's row: the file's is
+    /// written when the file changed it and it was not edited here since the last import.
+    fn stated_part(
+        &mut self,
+        guid: &str,
+        id: i64,
+        field: &str,
+        theirs: String,
+        here: &str,
+        write: impl FnOnce(&Connection, &mut Snapshots) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let db = self.db;
+        let now = |db: &Connection| -> Result<serde_json::Value, Error> {
+            let v: Option<String> = db.query_row(here, [id], |r| r.get(0))?;
+            Ok(serde_json::Value::String(v.unwrap_or_default()))
+        };
+        let theirs = serde_json::Value::String(theirs);
+        let written = format!("{field}.here");
+        let base = self.merge.base_value(db, guid, field)?;
+        let was = self.merge.base_value(db, guid, &written)?;
+        let apply = match &base {
+            None => true,
+            Some(b) if *b == theirs => false,
+            Some(_) => {
+                let untouched = was == Some(now(db)?);
+                if !untouched {
+                    self.sync.warnings.push(format!("'{guid}': changed here and in the file, kept as here"));
+                }
+                untouched
+            }
+        };
+        let after = if apply {
+            write(db, &mut *self.snaps)?;
+            now(db)?
+        } else {
+            was.unwrap_or_default()
+        };
+        self.merge.base_only(guid, "roof", id, field, theirs);
+        self.merge.base_only(guid, "roof", id, &written, after);
+        Ok(())
+    }
+
     /// Existing row for plan element (kind, index); snapshots it before the rewrite.
     fn existing(&mut self, kind: &'static str, index: usize) -> Result<Option<i64>, Error> {
         self.pending = None;
@@ -1350,8 +1416,6 @@ pub(in crate::ifc) fn commit_with_ctl(
     crate::ifc::laps::mark("c_members");
     // model id of each planned roof
     let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
-    // the row was there from an earlier import
-    let mut again = vec![false; pl.roofs.len()];
     for (k, r) in pl.roofs.iter().enumerate() {
         let s = ddc_model::RoofSpec {
             level: lv[r.level],
@@ -1361,12 +1425,24 @@ pub(in crate::ifc) fn commit_with_ctl(
             fascia: r.fascia,
             kind: r.kind.clone(),
         };
+        if lk.change_kind("roof", k)? {
+            continue;
+        }
         let ex = lk.existing("roof", k)?;
-        again[k] = ex.is_some();
         match ddc_model::put_roof(db, &s, ex) {
             Ok(id) => {
-                let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| (&h.1, h.2));
-                super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
+                match pl.roof_extras.iter().find(|e| e.0 == k) {
+                    // the overhang per edge is part of the vertices the merge compares
+                    Some((_, x)) => {
+                        if ex.is_some() || !x.eaves.is_empty() {
+                            ddc_model::put_roof_eaves(db, id, &x.eaves)?;
+                        }
+                    }
+                    None => {
+                        let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| (&h.1, h.2));
+                        super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
+                    }
+                }
                 ru[k] = Some(id);
                 lk.done("roof", k, id)?
             }
@@ -1376,11 +1452,46 @@ pub(in crate::ifc) fn commit_with_ctl(
     // after all roofs: a join names another of them
     for (k, x) in &pl.roof_extras {
         let Some(id) = ru[*k] else { continue };
-        let join = x.join.as_ref().and_then(|guid| {
-            let at = pl.roof_extras.iter().find(|e| &e.1.source == guid)?.0;
+        let guid = lk.elems.get(&("roof", *k)).map_or("", |e| e.0);
+        // deleted here, or pinned: nothing of it is written
+        if lk.zombies.contains(&("roof", id)) || lk.merge.blocked_by_pin(db, "roof", id)? {
+            continue;
+        }
+        let join = x.join.as_ref().and_then(|target| {
+            let at = pl.roof_extras.iter().find(|e| &e.1.source == target)?.0;
             ru[at]
         });
-        super::host_voids::commit_roof_extras(db, &mut *lk.snaps, id, x, join, again[*k])?;
+        if x.join.is_some() && join.is_none() {
+            lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
+        }
+        let holes: Vec<_> = pl.roof_holes.iter().filter(|h| h.0 == *k).map(|h| (&h.1, h.2)).collect();
+        lk.stated_part(
+            guid,
+            id,
+            "~openings",
+            format!("{:?}", x.openings),
+            "SELECT group_concat(v, ';') FROM (SELECT o.dormer || s.data AS v FROM host_opening o \
+             JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id \
+             WHERE o.host_kind='roof' AND o.host=?1 ORDER BY v)",
+            |db, snaps| super::host_voids::commit_roof_holes(db, snaps, id, holes.into_iter()),
+        )?;
+        lk.stated_part(
+            guid,
+            id,
+            "~ext",
+            format!("{:?} {:?}", x.arcs, x.join),
+            "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1",
+            |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join),
+        )?;
+        lk.stated_part(
+            guid,
+            id,
+            "~lanterns",
+            format!("{:?}", x.skylights),
+            "SELECT group_concat(v, ';') FROM (SELECT x || ' ' || y || ' ' || width || ' ' || length || ' ' || curb AS v \
+             FROM skylight WHERE roof=?1 ORDER BY v)",
+            |db, snaps| super::host_voids::commit_roof_lanterns(db, snaps, id, x),
+        )?;
     }
     for (k, c) in pl.ceilings.iter().enumerate() {
         let s = ddc_model::CeilingSpec {
@@ -1497,6 +1608,9 @@ pub(in crate::ifc) fn commit_with_ctl(
                 (pb, m.indices.iter().flat_map(|i| i.to_le_bytes()).collect())
             }
         };
+        if lk.change_kind("mesh", k)? {
+            continue;
+        }
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
                 exec(
