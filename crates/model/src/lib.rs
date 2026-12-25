@@ -271,6 +271,8 @@ mod roof_ends_tests;
 #[cfg(test)]
 mod roof_wall_tips_tests;
 mod room_bounds;
+#[cfg(test)]
+mod room_roof_tests;
 mod rooms;
 pub mod floor_plan;
 pub mod house_program;

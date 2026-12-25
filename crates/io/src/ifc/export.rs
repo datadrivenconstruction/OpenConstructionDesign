@@ -43,6 +43,8 @@ mod schema_guard;
 mod ramps;
 mod rebar;
 mod roof_edge;
+#[cfg(test)]
+mod room_roof_tests;
 pub(super) mod sink;
 mod solids;
 mod spline_walls;
