@@ -741,3 +741,33 @@ fn a_scaled_floor_knows_its_area_and_its_openings() {
     assert!((area(&m, slab) - was).abs() < 1e-9);
     assert!((cut(&m) - (100.0 - was)).abs() < 1e-6);
 }
+
+#[test]
+fn the_wells_of_floor_and_ceiling_keep_their_own_places_in_a_group() {
+    let (mut m, l1, l2, slab, stair) = welled();
+    // the well of the ceiling is the older one
+    let floor = m.sql().query_row("SELECT stype FROM slab WHERE id=?1", [slab], |r| r.get::<_, i64>(0)).unwrap();
+    m.delete_slab(slab).unwrap();
+    let thin = m.add_slab_type("C", &[LayerSpec { material: "Gypsum".into(), thickness: 0.02 }]).unwrap();
+    let outer = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+    m.add_ceiling(&crate::CeilingSpec { level: l1, slab_type: thin, height: 2.6, outer: outer.clone(), holes: vec![] }).unwrap();
+    m.add_slab(&SlabSpec { level: l2, slab_type: floor, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let on = |m: &Model, level: i64| -> i64 {
+        m.sql().query_row("SELECT id FROM shaft WHERE level=?1", [level], |r| r.get(0)).unwrap()
+    };
+    let (up, low) = (on(&m, l2), on(&m, l1));
+    assert!(low < up, "{low} {up}");
+    m.group_create("Stair", &[("stair", stair), ("shaft", up), ("shaft", low)]).unwrap();
+    assert_eq!(m.pin(&[("shaft", up)]).unwrap(), 1);
+    m.move_elements(&[crate::Target::Stair(stair)], (1.0, 2.0)).unwrap();
+    let key = |m: &Model, shaft: i64| -> i64 {
+        m.sql().query_row("SELECT key FROM group_member WHERE kind='shaft' AND ref=?1", [shaft], |r| r.get(0)).unwrap()
+    };
+    let (now_up, now_low) = (on(&m, l2), on(&m, l1));
+    assert!(now_up != up && now_low != low);
+    assert_eq!((key(&m, now_up), key(&m, now_low)), (up, low));
+    assert!(m.is_pinned("shaft", now_up).unwrap() && !m.is_pinned("shaft", now_low).unwrap());
+    m.undo().unwrap();
+    assert_eq!((key(&m, up), key(&m, low)), (up, low));
+    assert!(m.is_pinned("shaft", up).unwrap() && !m.is_pinned("shaft", low).unwrap());
+}

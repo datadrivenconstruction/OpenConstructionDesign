@@ -6,8 +6,8 @@
 //!
 //! Rows of `prop`: `well_stair` / `well_ramp` by host (`margin`, `clear`, `off` for a well a hand
 //! took away, `only` with `slab:<id>` for a well kept to these slabs) and `stair_well` by shaft
-//! (`stair` or `ramp`, `margin`, and `outline`, `span` to know a shaft changed by hand). A shaft
-//! without such rows is the user's and is never changed.
+//! (`stair` or `ramp`, `margin`, `ceiling` for one cut in a ceiling, and `outline`, `span` to know
+//! a shaft changed by hand). A shaft without such rows is the user's and is never changed.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -125,6 +125,8 @@ struct Link {
     margin: f64,
     outline: Option<f64>,
     span: Option<f64>,
+    /// Cut in a ceiling.
+    ceiling: bool,
     /// Copied with its host: marked where the copy ends up.
     fresh: bool,
     alive: bool,
@@ -214,7 +216,8 @@ impl Body {
 #[derive(Default)]
 struct Plan {
     kept: Vec<i64>,
-    new: Vec<ShaftSpec>,
+    /// With whether it is cut in a ceiling.
+    new: Vec<(ShaftSpec, bool)>,
     /// Slabs the well goes through.
     slabs: BTreeSet<i64>,
 }
@@ -286,7 +289,7 @@ fn plan(db: &Connection, climb: &Climb, st: &State, own: &[i64], bodies: &[Body]
                     Err(Error::Db(e)) => return Err(e.into()),
                     Err(_) => continue,
                 }
-                out.new.push(spec);
+                out.new.push((spec, b.ceiling));
             }
             if !b.ceiling {
                 out.slabs.insert(b.id);
@@ -346,6 +349,7 @@ fn links(db: &Connection) -> Result<Vec<Link>, Error> {
             margin: get("margin").unwrap_or(0.0),
             outline: get("outline"),
             span: get("span"),
+            ceiling: get("ceiling").is_some(),
             fresh: get("fresh").is_some(),
             alive: of[0].3,
         });
@@ -436,6 +440,9 @@ impl Writer<'_> {
     fn link(&self, shaft: i64, h: Host, l: &Link, as_cut: bool) -> Result<(), Error> {
         self.put("stair_well", shaft, h.table, h.id as f64)?;
         self.put("stair_well", shaft, "margin", l.margin)?;
+        if l.ceiling {
+            self.put("stair_well", shaft, "ceiling", 1.0)?;
+        }
         if as_cut {
             return self.put("stair_well", shaft, "fresh", 1.0);
         }
@@ -447,10 +454,13 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn mark(&mut self, shaft: i64, h: Host, margin: f64) -> Result<(), Error> {
+    fn mark(&mut self, shaft: i64, h: Host, margin: f64, ceiling: bool) -> Result<(), Error> {
         self.clear_rows("stair_well", shaft)?;
         self.put("stair_well", shaft, h.table, h.id as f64)?;
         self.put("stair_well", shaft, "margin", margin)?;
+        if ceiling {
+            self.put("stair_well", shaft, "ceiling", 1.0)?;
+        }
         if let Some(o) = h.origin(self.db)? {
             self.put("stair_well", shaft, "outline", outline_mark(self.db, shaft, o)?)?;
         }
@@ -471,7 +481,7 @@ impl Writer<'_> {
     }
 
     /// A well id is never given twice, even after its shaft was deleted (SQLite would reuse it).
-    fn add_shaft(&mut self, s: &ShaftSpec, h: Host, margin: f64) -> Result<i64, Error> {
+    fn add_shaft(&mut self, s: &ShaftSpec, h: Host, margin: f64, ceiling: bool) -> Result<i64, Error> {
         let key = Value::Text(WELL_LAST.into());
         let meta = Inv::default()
             .sql("DELETE FROM meta WHERE key=?1", vec![key.clone()])
@@ -485,7 +495,7 @@ impl Writer<'_> {
         self.undo(meta);
         crate::shafts::write_shaft(self.db, s, Some(id))?;
         self.undo(Inv::default().delete("shaft_vertex", "shaft", id).delete("shaft", "id", id));
-        self.mark(id, h, margin)?;
+        self.mark(id, h, margin, ceiling)?;
         Ok(id)
     }
 
@@ -508,14 +518,40 @@ impl Writer<'_> {
     }
 
     /// Brings the shafts `own` of `h` to `plan`; the shafts it made.
-    fn apply(&mut self, h: Host, margin: f64, own: &[i64], plan: &Plan) -> Result<Vec<i64>, Error> {
-        let gone: Vec<i64> = own.iter().copied().filter(|id| !plan.kept.contains(id)).collect();
-        let made: Vec<i64> = plan.new.iter().map(|s| self.add_shaft(s, h, margin)).collect::<Result<_, _>>()?;
-        for (i, &id) in gone.iter().enumerate() {
-            self.hand_over(id, made.get(i).copied())?;
-            self.drop_shaft(id)?;
+    fn apply(&mut self, h: Host, margin: f64, own: &[&Link], plan: &Plan) -> Result<Vec<i64>, Error> {
+        let gone: Vec<&Link> = own.iter().copied().filter(|l| !plan.kept.contains(&l.shaft)).collect();
+        let made: Vec<i64> =
+            plan.new.iter().map(|(s, ceiling)| self.add_shaft(s, h, margin, *ceiling)).collect::<Result<_, _>>()?;
+        let heirs = self.heirs(&gone, plan)?;
+        for (l, heir) in gone.iter().zip(heirs) {
+            self.hand_over(l.shaft, heir.map(|i| made[i]))?;
+            self.drop_shaft(l.shaft)?;
         }
         Ok(made)
+    }
+
+    /// Which of `plan.new` stands for each shaft of `gone`: a floor for a floor and a ceiling for a
+    /// ceiling, first those on the same level, the nearest in height, in the order they were cut.
+    fn heirs(&self, gone: &[&Link], plan: &Plan) -> Result<Vec<Option<usize>>, Error> {
+        let mut pairs = vec![];
+        for (g, l) in gone.iter().enumerate() {
+            let (level, base): (i64, f64) = self
+                .db
+                .prepare_cached("SELECT level, base_offset FROM shaft WHERE id=?1")?
+                .query_row([l.shaft], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            for (n, (s, _)) in plan.new.iter().enumerate().filter(|x| x.1 .1 == l.ceiling) {
+                let off = ((s.base_offset - base).abs() * 1e4).round() as i64;
+                pairs.push((s.level != level, off, g, n));
+            }
+        }
+        pairs.sort_unstable();
+        let mut out = vec![None; gone.len()];
+        for (.., g, n) in pairs {
+            if out[g].is_none() && !out.contains(&Some(n)) {
+                out[g] = Some(n);
+            }
+        }
+        Ok(out)
     }
 }
 
@@ -532,7 +568,7 @@ pub(crate) fn after_op(db: &Connection, rows: &Rows, clear: Option<f64>, inv: In
     let mut changed = false;
     let mut ls = links(db)?;
     for l in ls.iter().filter(|l| l.fresh && l.alive) {
-        w.mark(l.shaft, l.host, l.margin)?;
+        w.mark(l.shaft, l.host, l.margin, l.ceiling)?;
     }
     // a well a hand deletes stays shut; one that went with its storey is no decision about it
     let gone = rows.get("shaft");
@@ -615,14 +651,14 @@ pub(crate) fn after_op(db: &Connection, rows: &Rows, clear: Option<f64>, inv: In
             let ids: Vec<i64> = own.iter().map(|l| l.shaft).collect();
             let plan = plan(db, &climb, st, &ids, &bodies)?;
             if !plan.new.is_empty() || plan.kept.len() < ids.len() {
-                w.apply(*h, st.margin, &ids, &plan)?;
+                w.apply(*h, st.margin, &own, &plan)?;
                 moved = true;
             }
             let Some(o) = h.origin(db)? else { continue };
             for l in own.iter().filter(|l| plan.kept.contains(&l.shaft)) {
                 let stale = l.span.is_none() || (l.outline.unwrap_or(0.0) - outline_mark(db, l.shaft, o)?).abs() > 1e-9;
                 if stale {
-                    w.mark(l.shaft, *h, l.margin)?;
+                    w.mark(l.shaft, *h, l.margin, l.ceiling)?;
                 }
             }
         }
@@ -671,7 +707,8 @@ fn state_here(db: &Connection, from: &Connection, h: Host, ls: &[Link]) -> Resul
 fn moved(db: &Connection, here: Host, mine: &[Link], h: Host, based: &[Link]) -> Result<bool, Error> {
     let had: BTreeSet<i64> =
         based.iter().filter(|l| l.host == h).map(|l| id_here(db, "shaft", l.shaft)).collect::<Result<_, _>>()?;
-    Ok(had != mine.iter().filter(|l| l.host == here).map(|l| l.shaft).collect())
+    let has: BTreeSet<i64> = mine.iter().filter(|l| l.host == here).map(|l| l.shaft).collect();
+    Ok(had != has)
 }
 
 /// Wells after a merge wrote its rows, while its id tables are there: a well that arrived follows
@@ -738,8 +775,8 @@ pub(crate) fn merged(db: &Connection, their: &Path, base: &Path, inv: Inv) -> Re
 }
 
 /// Table of a clipboard snapshot with the wells of its stairs and ramps: what they are kept as
-/// (`ref` 0, or the slab of `slab`), and the shafts of the snapshot that are theirs (`shaft`, or
-/// `hand` when a hand has changed the well).
+/// (`ref` 0, or the slab of `slab`), and the shafts of the snapshot that are theirs (`shaft`, in a
+/// ceiling `ceiling`, or `hand` when a hand has changed the well).
 pub(crate) const CLIPPED: &str = "stair_well";
 const CLIP_COLS: [&str; 5] = ["host", "id", "key", "ref", "value"];
 
@@ -785,7 +822,7 @@ pub(crate) fn clipped(db: &Connection, of: &[(&str, i64)], with: impl Fn(&str, i
             }
         }
         for l in own.iter().filter(|l| with("shaft", l.shaft)) {
-            add("shaft", l.shaft, l.margin);
+            add(if l.ceiling { "ceiling" } else { "shaft" }, l.shaft, l.margin);
         }
     }
     Ok(out)
@@ -814,8 +851,11 @@ pub(crate) fn placed(
                 _ => None,
             })
             .collect();
-        let shafts: Vec<(i64, f64)> =
-            rows.iter().filter(|r| r.0 == "shaft").filter_map(|r| Some((at("shaft", r.1)?, r.2))).collect();
+        let shafts: Vec<(i64, f64, bool)> = rows
+            .iter()
+            .filter(|r| matches!(r.0, "shaft" | "ceiling"))
+            .filter_map(|r| Some((at("shaft", r.1)?, r.2, r.0 == "ceiling")))
+            .collect();
         let has = |key: &str| rows.iter().any(|r| r.0 == key);
         let by_hand = rows.iter().any(|r| r.0 == "hand" && at("shaft", r.1).is_some());
         // an instance of a group decides itself about a well that is not part of the group
@@ -836,12 +876,11 @@ pub(crate) fn placed(
         if off {
             w.put(h.state(), h.id, "off", 1.0)?;
         }
-        for (shaft, margin) in shafts {
+        for (shaft, margin, ceiling) in shafts {
             snaps.save(db, "prop", "ref", shaft)?;
             db.execute("DELETE FROM prop WHERE kind='stair_well' AND ref=?1", [shaft])?;
-            w.put("stair_well", shaft, h.table, h.id as f64)?;
-            w.put("stair_well", shaft, "margin", margin)?;
-            w.put("stair_well", shaft, "fresh", 1.0)?;
+            let l = Link { shaft, host: h, margin, outline: None, span: None, ceiling, fresh: true, alive: true };
+            w.link(shaft, h, &l, true)?;
         }
     }
     Ok(())
@@ -925,14 +964,15 @@ impl Model {
                 own.clear();
                 break;
             }
-            own.push(l.shaft);
+            own.push(l);
         }
         let bodies = bodies(&self.db)?;
         let mut st = State { margin, clear: Some(clear), off: false, only: None };
         if let Some(but) = but {
             st.only = Some(bodies.iter().filter(|b| !b.ceiling && !but.contains(&b.id)).map(|b| b.id).collect());
         }
-        let plan = plan(&self.db, &climb, &st, &own, &bodies)?;
+        let ids: Vec<i64> = own.iter().map(|l| l.shaft).collect();
+        let plan = plan(&self.db, &climb, &st, &ids, &bodies)?;
         if but.is_some() {
             if plan.slabs.is_empty() && own.is_empty() {
                 return Ok(vec![]);
