@@ -1255,11 +1255,16 @@ impl EditorApp {
             && self.quick.keys_ui.capture.is_none()
     }
 
-    /// True when `key` completed a sequence and its command ran.
+    /// True when the character `key` types belongs to the code, not to the plan: a sequence
+    /// fired, or a letter was taken as part of one while nothing else is reading typing.
     fn seq_key(&mut self, key: egui::Key, now: f64) -> bool {
         use ddc_ui::shortcuts2::SeqEvent;
         match self.seq.key(&self.keys2, key, now) {
-            Some(SeqEvent::Pending(c)) => self.sh.echo = format!("{c}…"),
+            Some(SeqEvent::Pending(c)) => {
+                self.sh.echo = format!("{c}…");
+                // a running modify session keeps its option letters
+                return !self.ed.is_busy();
+            }
             Some(SeqEvent::Fired(id)) => {
                 self.sh.echo.clear();
                 self.run(&id);
@@ -1269,6 +1274,7 @@ impl EditorApp {
                 self.sh.echo = format!("{m} ?");
                 let t = ddc_ui::shortcuts2::unknown_message(&self.sh.cat, &self.keys2, &m);
                 self.sh.toasts.push(ddc_ui::notify::Level::Info, t, None);
+                return !self.ed.is_busy();
             }
             Some(SeqEvent::Timeout) | None => {}
         }
@@ -2644,6 +2650,19 @@ mod tests {
         }
     }
 
+    /// Codes may be typed in capitals: the "M" of MV must not switch on "midpoints only".
+    #[test]
+    fn the_first_letter_of_a_command_is_not_typing_for_the_plan() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Select);
+        let ctx = egui::Context::default();
+        frame(&mut a, &ctx, 0.0, vec![]);
+        frame(&mut a, &ctx, 0.1, vec![letter(egui::Key::M), egui::Event::Text("M".into())]);
+        assert!(a.ed.tool.snap_state.over.is_none());
+        frame(&mut a, &ctx, 0.2, vec![letter(egui::Key::V), egui::Event::Text("V".into())]);
+        assert!(a.ed.tool.snap_state.over.is_none());
+    }
+
     /// Every two-letter command leaves its tool as the ribbon does, in a Latin and in a
     /// non-Latin layout, and no typed character is left in the frame for anything it armed.
     #[test]
@@ -2670,6 +2689,8 @@ mod tests {
             }
         }
         assert!(table.iter().any(|(s, _)| s == "WA"), "{table:?}");
+        // a command that asks for a file answers "cancelled" instead of opening a dialog
+        crate::file_pick::script_picks(vec![]);
         let mut wrong = vec![];
         for (seq, id) in &table {
             for latin in [true, false] {
@@ -2698,6 +2719,7 @@ mod tests {
                 }
             }
         }
+        crate::file_pick::clear_script();
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
