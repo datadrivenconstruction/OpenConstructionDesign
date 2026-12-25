@@ -8,10 +8,10 @@ quiet
 key Escape
 run view.3d
 run ui.clean_screen
-wait 4
+wait 12
 cam 24,-12.5,11 5,3.5,3.5
 frames 30
 shot eave-gable-south-east.png
-cam 12.5,-2.5,5 10,0,3.2
+cam 11.3,-1.9,4.3 10,-0.1,2.95
 frames 30
 shot eave-gable-corner.png
