@@ -72,10 +72,10 @@ pub(super) fn film_gray(rings: &[Vec<Pt>], scale: f64) -> Option<u8> {
     (scale <= DETAIL_MAX && t <= paper_mm(FILM, scale) + 1e-6 && su[1] - su[0] > 2.0 * t).then_some(FILM_GRAY)
 }
 
-/// The step of the close hatch of a carrying part of `material` at 1:`scale`: between the larger scales, that show
-/// its material, and the small ones, that fill every cut solid. Dots show nothing in a thin band until detail scale.
-pub(super) fn core_step(scale: f64, material: &str) -> Option<f64> {
-    let shown = if ddc_model::material_hatch::default_hatch(material) == "dots" { DETAIL_MAX } else { HATCH_SHOWN };
+/// The step of the close hatch of a carrying part drawn with `pattern` at 1:`scale`: between the larger scales, that
+/// show its material, and the small ones, that fill every cut solid. Dots show nothing in a thin band until detail scale.
+pub(super) fn core_step(scale: f64, pattern: Option<&str>) -> Option<f64> {
+    let shown = if pattern == Some("dots") { DETAIL_MAX } else { HATCH_SHOWN };
     (scale > shown && scale < set::POCHE_FROM).then_some(CORE_STEP)
 }
 
@@ -139,16 +139,18 @@ pub(super) fn earth(a: Pt, b: Pt) -> Vec<[Pt; 2]> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn carrying_concrete_is_hatched_alike_at_1_50_and_1_100() {
+    fn a_dotted_core_is_hatched_alike_at_1_50_and_1_100() {
         use super::{core_step, CORE_STEP};
         for scale in [25.0, 50.0, 100.0] {
-            assert_eq!(core_step(scale, "Concrete"), Some(CORE_STEP), "1:{scale}");
+            assert_eq!(core_step(scale, Some("dots")), Some(CORE_STEP), "1:{scale}");
         }
-        assert_eq!(core_step(20.0, "Concrete"), None);
-        assert_eq!(core_step(200.0, "Concrete"), None);
-        // a material whose own hatch is lines keeps it alone at 1:50
-        assert_eq!(core_step(50.0, "brick"), None);
-        assert_eq!(core_step(100.0, "brick"), Some(CORE_STEP));
+        assert_eq!(core_step(20.0, Some("dots")), None);
+        assert_eq!(core_step(200.0, Some("dots")), None);
+        // a part whose own pattern is lines, or that draws none, keeps it so at 1:50
+        for pattern in [Some("diagonal"), None] {
+            assert_eq!(core_step(50.0, pattern), None);
+            assert_eq!(core_step(100.0, pattern), Some(CORE_STEP));
+        }
     }
 
     use super::*;
