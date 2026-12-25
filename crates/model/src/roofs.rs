@@ -652,11 +652,10 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
                 if e.base > under - 0.05 || top - z <= 0.05 || worst.is_some_and(|w| top - z <= w.0) {
                     continue;
                 }
-                let mut sides = vec![p + n * margin, p - n * margin];
-                if e.table == "col" {
-                    sides.extend([p + along * margin, p - along * margin]);
-                }
-                if sides.iter().all(|q| roof.surface_at(*q).is_some()) {
+                // the ends too: at the corner of a hole both sides of one wall lie on its edge
+                let steps_out = [-margin, 0.0, margin];
+                let covered = |across: f64| steps_out.iter().all(|u| roof.surface_at(p + n * across + along * *u).is_some());
+                if steps_out.iter().all(|across| covered(*across)) {
                     worst = Some((top - z, *id, u * len));
                 }
             }
