@@ -180,8 +180,9 @@ fn height(p: &[P3]) -> f64 {
     p.iter().map(|q| q.2).sum::<f64>() / p.len().max(1) as f64
 }
 
-/// Under a higher ceiling a run is in its place in plan alone. Told by it only where no other
-/// run of either side, paired or not, is there too: one above the other may be either.
+/// Under a higher ceiling a run is in its place in plan alone. Told by it only where neither side
+/// has a place of its own height, a doubt left there stays one, and where no other run of either
+/// side, paired or not, is there in plan: one above the other may be either.
 fn lifted(old: &[One], new: &[One], stay: &[One], of: &mut [Option<usize>]) {
     let done: HashSet<usize> = of.iter().flatten().copied().collect();
     if done.len() == old.len() || of.iter().all(Option::is_some) {
@@ -190,12 +191,14 @@ fn lifted(old: &[One], new: &[One], stay: &[One], of: &mut [Option<usize>]) {
     let flat = |side: &[One]| -> Vec<One> {
         side.iter().map(|o| One { what: o.what, points: o.points.iter().map(|p| (p.0, p.1, 0.0)).collect() }).collect()
     };
+    let (told_old, told_new) = places(old, new);
     let (was, now, stay) = (flat(old), flat(new), flat(stay));
     let (of_old, of_new) = places(&was, &now);
     let (by_old, by_new) = (places(&was, &stay).0, places(&stay, &now).1);
     for (j, to) in of.iter_mut().enumerate().filter(|(_, to)| to.is_none()) {
         let [i] = of_new[j][..] else { continue };
-        let one = of_old[i].len() == 1 && !done.contains(&i) && by_old[i].is_empty() && by_new[j].is_empty();
+        let told = !told_new[j].is_empty() || !told_old[i].is_empty();
+        let one = !told && of_old[i].len() == 1 && !done.contains(&i) && by_old[i].is_empty() && by_new[j].is_empty();
         if one && (height(&old[i].points) - height(&new[j].points)).abs() <= STAYS {
             *to = Some(i);
         }
