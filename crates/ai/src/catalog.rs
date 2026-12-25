@@ -233,7 +233,7 @@ fn get_element() -> Schema {
 }
 
 fn get_elements() -> Schema {
-    obj(vec![("ref", opt(desc("e.g. door:55", str_()))), ("refs", opt(arr_max(str_(), 40)))])
+    obj(vec![("ref", opt(desc("e.g. door:55", str_()))), ("refs", opt(desc("or several", arr_max(str_(), 40))))])
 }
 
 fn model_summary() -> Schema {
@@ -245,7 +245,7 @@ fn model_summary() -> Schema {
                 int_range(100, 20000),
             )),
         ),
-        ("level", opt(int())),
+        ("level", opt(desc("A level id", int()))),
     ])
 }
 

@@ -1289,6 +1289,7 @@
             "type": "string"
           },
           "refs": {
+            "description": "or several",
             "items": {
               "type": "string"
             },
@@ -1528,6 +1529,7 @@
             "type": "integer"
           },
           "level": {
+            "description": "A level id",
             "type": "integer"
           }
         },
