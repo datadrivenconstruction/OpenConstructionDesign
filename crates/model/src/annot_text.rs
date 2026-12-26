@@ -1555,7 +1555,7 @@ impl Model {
 
     /// Annotation scale of a view on screen: the set one, else the sheet's first screen, else 1:100.
     pub fn anno_scale(&self, view: AnnoView) -> Result<f64, Error> {
-        self.read_cached("anno_scale", i64::from(view.code().0.as_bytes()[0]), view.code().1, || {
+        self.read_cached("anno_scale", crate::read_cache::word(view.code().0), view.code().1, || {
             let (k, id) = view.code();
             let own: Option<f64> = self
                 .db

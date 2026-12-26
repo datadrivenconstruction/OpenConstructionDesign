@@ -70,13 +70,20 @@ fn a_commit_of_a_second_connection_is_seen_in_the_next_frame() {
     let file = dir.join("second.ddc");
     let _ = std::fs::remove_file(&file);
     let mut m = Model::open(file.to_str().unwrap()).unwrap();
-    m.add_level("kept-first", 0.0).unwrap();
+    let level = m.add_level("kept-first", 41.0).unwrap();
     m.keep_reads();
     names(&m);
-    let second = Model::open(file.to_str().unwrap());
-    second.unwrap().add_level("kept-second", 7.0).unwrap();
-    m.keep_reads();
-    assert!(names(&m).iter().any(|n| n == "kept-second"));
-    drop(m);
+    // stays open, and its second commit goes into the same place of a reused WAL
+    let mut second = Model::open(file.to_str().unwrap()).unwrap();
+    second
+        .sql()
+        .query_row("PRAGMA wal_checkpoint(RESTART)", [], |_| Ok(()))
+        .unwrap();
+    for name in ["kept-aaaaa", "kept-bbbbb"] {
+        second.update_level(level, name, 41.0).unwrap();
+        m.keep_reads();
+        assert!(names(&m).iter().any(|n| n == name), "{name}");
+    }
+    drop((m, second));
     let _ = std::fs::remove_dir_all(&dir);
 }

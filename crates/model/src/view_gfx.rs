@@ -927,7 +927,7 @@ pub(crate) fn plan_lod(db: &Connection, level: i64) -> Result<Lod, Error> {
 
 impl Model {
     pub fn view_gfx(&self, v: ViewKey) -> Result<ViewGfxState, Error> {
-        self.read_cached("view_gfx", i64::from(v.parts().0.as_bytes()[0]), v.parts().1, || {
+        self.read_cached("view_gfx", crate::read_cache::word(v.parts().0), v.parts().1, || {
             state(&self.db, v)
         })
     }

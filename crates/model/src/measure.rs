@@ -1324,7 +1324,7 @@ impl Model {
 
     /// Measurements of a view, by id (rows of an unknown kind are skipped).
     pub fn measures_in_view(&self, view: ViewKey) -> Result<Vec<MeasureInfo>, Error> {
-        self.read_cached("measures_in_view", i64::from(view.parts().0.as_bytes()[0]), view.parts().1, || {
+        self.read_cached("measures_in_view", crate::read_cache::word(view.parts().0), view.parts().1, || {
             let (vk, vr) = view.parts();
             let rows: Vec<Row> = {
                 let mut st = self.db.prepare_cached(&format!(

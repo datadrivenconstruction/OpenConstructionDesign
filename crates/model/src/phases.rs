@@ -1205,7 +1205,7 @@ impl Model {
 
     /// View phase and filter; with no row, the last phase without a filter.
     pub fn view_phase(&self, v: ViewKey) -> Result<ViewPhase, Error> {
-        self.read_cached("view_phase", i64::from(v.parts().0.as_bytes()[0]), v.parts().1, || {
+        self.read_cached("view_phase", crate::read_cache::word(v.parts().0), v.parts().1, || {
             let (k, r) = v.parts();
             let row: Option<(i64, String)> = self
                 .db

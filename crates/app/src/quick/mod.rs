@@ -299,7 +299,7 @@ pub fn project_key(ed: &crate::editor::Editor) -> String {
     if ed.project.work_path().is_some() {
         return String::new();
     }
-    let file = || Ok(ed.model.sql().query_row("PRAGMA database_list", [], |r| r.get::<_, String>(2))?);
+    let file = || -> Result<_, ddc_model::Error> { Ok(ed.model.sql().query_row("PRAGMA database_list", [], |r| r.get::<_, String>(2))?) };
     ed.model.read_cached("project_file", 0, 0, file).unwrap_or_default()
 }
 

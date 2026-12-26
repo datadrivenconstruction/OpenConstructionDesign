@@ -45,6 +45,10 @@ pub mod query_count {
     }
 
     fn hit(sql: &str) {
+        // asked once per frame by `keep_reads`; it reads no table
+        if sql == crate::read_cache::OTHERS {
+            return;
+        }
         N.with(|n| n.set(n.get() + 1));
         LOG.with(|l| {
             let mut l = l.borrow_mut();
