@@ -6,6 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.3 (unreleased)
 
 - The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
+- The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
 
 ### Known limits
 
