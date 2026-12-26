@@ -6,7 +6,7 @@
 //! is rolled back, and the change hook reports the rows each one writes. Disjoint row sets (and no
 //! new dangling references) make the revert safe; the revert is one new undo step of its own.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{types::Value, OptionalExtension};
 
@@ -33,6 +33,13 @@ pub enum RevertCheck {
     TooMany,
     /// Its inverse cannot be replayed on the current model, or would leave dangling references.
     Unsafe,
+}
+
+/// The settings of the project, which the change tracker leaves out.
+fn settings(db: &rusqlite::Connection) -> Result<BTreeMap<String, Value>, Error> {
+    let mut st = db.prepare("SELECT key, value FROM meta")?;
+    let all = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(all.collect::<Result<_, _>>()?)
 }
 
 /// Unique column sets of `t`, its rowid key left out: `REPLACE` drops another row that has them.
@@ -254,7 +261,14 @@ impl Model {
                 .count())
         };
         let before = dangling(&tx)?;
+        let set = settings(&tx)?;
         run_inv_alone(&tx, &inv, Some(&*self.tracker))?;
+        let now = settings(&tx)?;
+        for key in set.keys().chain(now.keys().filter(|k| !set.contains_key(*k))) {
+            if set.get(key) != now.get(key) {
+                back = back.meta(key, set.get(key).cloned());
+            }
+        }
         if dangling(&tx)? > before {
             return Err(Error::Invalid("revert refused: dangling references".into()));
         }
