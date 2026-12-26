@@ -111,6 +111,9 @@ fn main() {
         ("box_glass", &glazed, cam(mid, face + 0.4, 0.5, 18.0)),
     ];
     for (name, scene, cam) in views {
+        if std::env::var("SHOT").is_ok_and(|n| n != name) {
+            continue;
+        }
         // the box cuts walls, slabs and the bodies in and under them
         let whole = scene.bounds.unwrap();
         let (c, h) = ((whole.min + whole.max) * 0.5, (whole.max - whole.min) * 0.27);

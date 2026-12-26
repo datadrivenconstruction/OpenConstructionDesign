@@ -1,6 +1,6 @@
 # Probe, never merged: what the edges cost, cause by cause, on one machine.
 name: branch-check
-run-name: edge pictures with and without the early exit (probe)
+run-name: seven edge pixels, form by form (probe)
 on:
   workflow_dispatch:
 permissions:
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      matrix: { os: [windows-latest, ubuntu-latest] }
+      matrix: { os: [windows-latest] }
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -39,44 +39,20 @@ jobs:
             e=$t/target/release/examples/edge_shots; [ -f $e.exe ] && e=$e.exe; cp $e bin/shots_$t.exe
           done
           sha256sum bin/*
-      - name: pictures
-        env: { WGPU_BACKEND: "${{ runner.os == 'Windows' && 'dx12' || 'vulkan' }}", PROBE_ALL: "1" }
+      - name: forms
+        env: { WGPU_BACKEND: dx12, PROBE_ALL: "1", SHOT: covered_top }
         run: |
-          set -o pipefail
-          py=$(command -v python || command -v python3); mkdir -p main_ again reads full early
-          $py probe/.github/probe/variants.py shaders main sh
-          bin/shots_main.exe main_; bin/shots_main.exe again; PROBE_MESH=sh/repair.wgsl bin/shots_main.exe reads; PROBE_NO_dc580fad40262cab8ffaa2e590db0e4fa1b83d44=1 bin/shots_gate.exe full; bin/shots_gate.exe early
-          echo "WITHOUT and WITH the early exit"; $py probe/.github/probe/variants.py compare full early early_exit | tee early_exit.log
-          echo "MAIN twice"; $py probe/.github/probe/variants.py compare main_ again twice | tee twice.log
-          echo "MAIN and fewer reads"; $py probe/.github/probe/variants.py compare main_ reads reads_ | tee reads.log
-          echo "MAIN and the whole repair"; $py probe/.github/probe/variants.py compare main_ early repair | tee repair.log
-          test "$(wc -l < early_exit.log)" -eq 30
-          ! grep -v ": 0 pixels differ" early_exit.log
+          python probe/.github/probe/forms.py main gate sh; mkdir -p o; d=""
+          one() { n=$1; b=$2; shift 2; mkdir -p o/$n; env "$@" bin/shots_$b.exe o/$n || echo "$n FAILED"; d="$d o/$n"; }
+          one main main X=1
+          one main_in_gate gate PROBE_MESH=sh/main.wgsl
+          one fewer main PROBE_MESH=sh/fewer.wgsl
+          one fewer_in_gate gate PROBE_MESH=sh/fewer.wgsl
+          one gate gate X=1
+          one gate_off gate PROBE_NO_GATE=1
+          for k in gate_read_only gate_after gate_nested gate_ink_first fewer_ink_first path_fewer path_gate; do one $k gate PROBE_MESH=sh/$k.wgsl; done
+          python probe/.github/probe/pixels.py $d | tee forms.log
+          test "$(grep -c ^FORM forms.log)" -eq 13
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: pictures-${{ matrix.os }}
-          path: |
-            early_exit
-            repair
-            early_exit.log
-            repair.log
-            twice.log
-            reads.log
-  cascades:
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-        with: { ref: a8b4c910992fe0ea576246ad6c269e8a7c7b428d, path: main }
-      - uses: actions/checkout@v4
-        with: { ref: dc580fad40262cab8ffaa2e590db0e4fa1b83d44, path: gate }
-      - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
-      - name: the cascade timing alone, in turn
-        env: { WGPU_BACKEND: dx12 }
-        run: |
-          for t in main gate; do (cd $t && cargo test -q --release --locked -p ddc-render --lib --no-run) 2>&1 | grep -A12 "^error" && exit 1; done
-          for t in main gate gate main main gate; do
-            echo "== $t"; (cd $t && cargo test -q --release --locked -p ddc-render --lib cascades_keep_the_frame -- --test-threads=1 --nocapture) 2>&1 | grep -E "two cascades|test result" || true
-          done
+        with: { name: forms, path: forms.log }
