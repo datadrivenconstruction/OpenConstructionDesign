@@ -35,6 +35,7 @@ pub fn sweep_spools(dir: &std::path::Path) -> usize {
     import::spool::sweep(dir)
 }
 pub use export::sink::{
+    cuts_left_out,
     element_global_ids, export_ifc_file, export_ifc_file_with, export_ifc_to, file_sha256, file_sha256_until, verify_ifc_over_source,
     ExportStats, NotExported,
 };

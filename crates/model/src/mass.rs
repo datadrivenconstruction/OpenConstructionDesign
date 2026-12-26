@@ -2322,11 +2322,7 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             "col" | "beam" => "UPDATE member_qty SET volume=volume*?1 WHERE ref=?2 AND kind=?3",
             _ => continue,
         };
-        let mut src = element_sig(db, &kind, id)?;
-        for (k, i) in cutters_in(db, &kind, id, &mut bulk)? {
-            src.push_str(&element_sig(db, &k, i)?);
-        }
-        let key = cache_key(&src, 0.0, &[]);
+        let key = join_key(db, &kind, id, &cutters_in(db, &kind, id, &mut bulk)?)?;
         let hit: Option<(String, String)> = db
             .query_row(
                 "SELECT key,ratios FROM join_cache WHERE kind=?1 AND ref=?2",
@@ -2367,6 +2363,48 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+fn join_key(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)]) -> Result<String, Error> {
+    let mut src = element_sig(db, kind, id)?;
+    for (k, i) in cutters {
+        src.push_str(&element_sig(db, k, *i)?);
+    }
+    Ok(cache_key(&src, 0.0, &[]))
+}
+
+/// What the quantity pass left of the layers of a cut element: (layer, share), whole layers not
+/// listed. None when it was not measured as it is now.
+#[allow(clippy::type_complexity)]
+fn cached_shares(
+    db: &Connection,
+    kind: &str,
+    id: i64,
+    cutters: &[(String, i64)],
+) -> Result<Option<Vec<(i64, f64)>>, Error> {
+    let hit: Option<(String, String)> = db
+        .query_row("SELECT key,ratios FROM join_cache WHERE kind=?1 AND ref=?2", params![kind, id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?;
+    let Some((key, shares)) = hit else { return Ok(None) };
+    if key != join_key(db, kind, id, cutters)? {
+        return Ok(None);
+    }
+    Ok(serde_json::from_str(&shares).ok())
+}
+
+/// One of `cutters`, components aside, takes material from the element.
+fn takes(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)], bulk: &mut Bulk) -> Result<bool, Error> {
+    let parts = element_parts_in(db, kind, id, bulk)?;
+    for (k, i) in cutters.iter().filter(|c| c.0 != "comp") {
+        for (_, c) in element_parts_in(db, k, *i, bulk)? {
+            if parts.iter().any(|(_, b)| b.volume() - b.subtract(&c, TOL).volume() > 1e-9) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// Form warnings: orphaned element-to-face bindings.
@@ -2956,6 +2994,36 @@ impl Model {
             return invalid("unjoin: elements are not joined");
         }
         self.write_joins("mass_unjoin", &gone, &[])
+    }
+
+    /// Walls, slabs and roofs that a joined element or void form takes material from; the holes
+    /// of placed components are not counted.
+    pub fn cut_by_joins(&self) -> Result<Vec<(String, i64)>, Error> {
+        let db = &self.db;
+        let mut bulk = Bulk::many();
+        let (mut out, mut seen) = (vec![], HashSet::new());
+        for (w, l) in join_rows(db)? {
+            if w.0 == "comp" {
+                continue;
+            }
+            let (kind, id) = if is_void(db, &l.0, l.1)? { w } else { l };
+            if !["wall", "slab", "roof"].contains(&kind.as_str()) || !seen.insert((kind.clone(), id)) {
+                continue;
+            }
+            let all = cutters_in(db, &kind, id, &mut bulk)?;
+            // the cached shares hold every cut of the element, those of components too
+            let known = if all.iter().any(|c| c.0 == "comp") { None } else { cached_shares(db, &kind, id, &all)? };
+            let smaller = match known {
+                Some(r) => r.iter().any(|x| x.1 < 1.0 - 1e-9),
+                None => takes(db, &kind, id, &all, &mut bulk).unwrap_or(true),
+            };
+            not_stopped()?;
+            if smaller {
+                out.push((kind, id));
+            }
+        }
+        out.sort();
+        Ok(out)
     }
 
     /// Joins: (winner, loser).

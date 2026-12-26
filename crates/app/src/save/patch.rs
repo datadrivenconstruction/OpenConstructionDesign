@@ -152,6 +152,7 @@ impl Backend for Patch {
             );
         Ok(WritePlan {
             nothing_to_write: unchanged,
+            warnings: if unchanged { ddc_io::ifc::cuts_left_out(snap)? } else { vec![] },
             ..Default::default()
         })
     }

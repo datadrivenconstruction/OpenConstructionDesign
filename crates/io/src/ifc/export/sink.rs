@@ -222,6 +222,23 @@ pub(super) fn left_out(rows: &[NotExported]) -> Vec<String> {
     count.iter().map(|(t, n)| format!("{n} {} element(s) are left out of the IFC file", t.replace('_', " "))).collect()
 }
 
+/// One line per kind of element whose body in the file lacks the cut of an element or void form
+/// joined to it: what every IFC export and every write into a source file reports.
+pub fn cuts_left_out(model: &Model) -> Result<Vec<String>, String> {
+    const NAMED: usize = 20;
+    let mut by: BTreeMap<String, Vec<i64>> = BTreeMap::new();
+    for (kind, id) in model.cut_by_joins().map_err(|e| e.to_string())? {
+        by.entry(kind).or_default().push(id);
+    }
+    let line = |(kind, ids): (String, Vec<i64>)| {
+        let named: Vec<String> = ids.iter().take(NAMED).map(i64::to_string).collect();
+        let more = if ids.len() > NAMED { ", ..." } else { "" };
+        let n = ids.len();
+        format!("{n} {kind} element(s) are whole in the IFC file, the cut by a joined element is left out: {}{more}", named.join(", "))
+    };
+    Ok(by.into_iter().map(line).collect())
+}
+
 /// Rows of tracked tables that got no entity: what every IFC export, in memory or to a file, reports.
 pub(super) fn not_written(model: &Model, g: &Guids) -> Result<Vec<NotExported>, String> {
     let mut out = vec![];
@@ -314,7 +331,7 @@ fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String>
         }
         out.element_guids.push(guid.to_string());
     })?;
-    out.warnings = g.warnings.clone();
+    out.warnings = [g.warnings.clone(), cuts_left_out(model)?].concat();
     out.ids_conflict = out
         .warnings
         .iter()
