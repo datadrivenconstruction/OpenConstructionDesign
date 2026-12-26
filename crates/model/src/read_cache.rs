@@ -7,12 +7,12 @@ use crate::{Error, Model};
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::time::SystemTime;
 
 /// (type of the answer, name of the read, its numeric arguments)
 type Key = (TypeId, &'static str, i64, i64);
-/// Length and time of the database file and its WAL: they move on a commit of any connection.
-type Stamp = [Option<(u64, Option<SystemTime>)>; 2];
+/// Moves when another connection commits; reads no table. The statement counter of the tests
+/// leaves exactly this one out.
+pub(crate) const OTHERS: &str = "PRAGMA data_version";
 
 /// A selection of many elements one after another must not grow the store for ever.
 const MOST: usize = 512;
@@ -21,28 +21,34 @@ const MOST: usize = 512;
 struct Kept {
     on: bool,
     writes: u64,
-    file: Stamp,
+    others: Option<i64>,
     answers: HashMap<Key, Box<dyn Any + Send>>,
 }
 
 #[derive(Default)]
 pub(crate) struct Reads(RefCell<Kept>);
 
+/// A word as a number of a key: its first eight bytes.
+pub(crate) fn word(s: &str) -> i64 {
+    let mut b = [0; 8];
+    let n = s.len().min(8);
+    b[..n].copy_from_slice(&s.as_bytes()[..n]);
+    i64::from_le_bytes(b)
+}
+
 impl Model {
     /// Called by a window at the start of each frame: keep reads from here on, and drop them
-    /// if the file changed under this connection (another connection or process wrote it).
+    /// if another connection or process committed to the file since the last frame.
     pub fn keep_reads(&self) {
-        let file = match self.db.path().filter(|p| !p.is_empty()) {
-            Some(p) => [p.to_string(), format!("{p}-wal")].map(|p| {
-                let m = std::fs::metadata(p).ok()?;
-                Some((m.len(), m.modified().ok()))
-            }),
-            None => Stamp::default(),
-        };
+        let others: Option<i64> = self
+            .db
+            .prepare_cached(OTHERS)
+            .and_then(|mut s| s.query_row([], |r| r.get(0)))
+            .ok();
         let mut kept = self.reads.0.borrow_mut();
         kept.on = true;
-        if kept.file != file {
-            kept.file = file;
+        if others.is_none() || kept.others != others {
+            kept.others = others;
             kept.answers.clear();
         }
     }
@@ -60,9 +66,9 @@ impl Model {
             return read();
         }
         let key = (TypeId::of::<T>(), what, a, b);
+        let now = self.db.total_changes();
         {
             let mut kept = self.reads.0.borrow_mut();
-            let now = self.db.total_changes();
             if kept.writes != now || kept.answers.len() >= MOST {
                 kept.writes = now;
                 kept.answers.clear();
@@ -73,11 +79,11 @@ impl Model {
         }
         // no borrow here: a read may use other kept reads
         let v = read()?;
-        self.reads
-            .0
-            .borrow_mut()
-            .answers
-            .insert(key, Box::new(v.clone()));
+        // a read that wrote leaves nothing: the answer may be older than what it wrote
+        if self.db.total_changes() == now {
+            let mut kept = self.reads.0.borrow_mut();
+            kept.answers.insert(key, Box::new(v.clone()));
+        }
         Ok(v)
     }
 }

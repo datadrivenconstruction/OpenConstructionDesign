@@ -39,11 +39,12 @@ pub fn report(e: &Error) -> String {
 }
 
 fn axis(m: &Model, w: i64) -> Option<(V2, V2)> {
-    m.sql()
-        .query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [w], |r| {
+    let read = || -> Result<_, Error> {
+        Ok(m.sql().query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [w], |r| {
             Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?)))
-        })
-        .ok()
+        })?)
+    };
+    m.read_cached("wall_axis", w, 0, read).ok()
 }
 
 fn dir(m: &Model, w: i64) -> Option<V2> {
@@ -107,14 +108,14 @@ pub fn near_grid(m: &Model, w: i64) -> Option<i64> {
 
 /// Nearest level above the wall base (target of "top to level").
 pub fn level_above(m: &Model, w: i64) -> Option<i64> {
-    let (base, off, h): (i64, f64, f64) = m
-        .sql()
-        .query_row(
+    let read = || -> Result<_, Error> {
+        Ok(m.sql().query_row(
             "SELECT level, base_offset, height FROM wall WHERE id=?1",
             [w],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .ok()?;
+        )?)
+    };
+    let (base, off, h): (i64, f64, f64) = m.read_cached("wall_base", w, 0, read).ok()?;
     let ls = m.level_list().ok()?;
     let z0 = ls.iter().find(|l| l.0 == base)?.2 + off;
     let top = z0 + h;
@@ -430,14 +431,7 @@ fn free_pos(rect: egui::Rect, size: egui::Vec2, walls: &[Line], avoid: Option<eg
 /// Constraints panel over the plan area for the current wall selection.
 pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn Fn(V2) -> egui::Pos2) {
     let walls = selected_walls(ed);
-    let at = {
-        use std::hash::{DefaultHasher, Hash, Hasher};
-        let mut h = DefaultHasher::new();
-        walls.hash(&mut h);
-        h.finish() as i64
-    };
-    let asked = || Ok(suggest(&ed.model, &walls));
-    let kinds = ed.model.read_cached("constraints_suggest", at, 0, asked).unwrap_or_default();
+    let kinds = suggest(&ed.model, &walls);
     if kinds.is_empty() {
         return;
     }

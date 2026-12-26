@@ -273,8 +273,7 @@ pub fn act(ed: &mut Editor, a: &Act) {
 
 /// Source attribution of what the project shows from open map data; empty when none.
 pub fn attribution(ed: &Editor) -> String {
-    let read = || Ok(ddc_io::site::web::project_attribution(&ed.model));
-    ed.model.read_cached("attribution", 0, 0, read).unwrap_or_default()
+    ddc_io::site::web::project_attribution(&ed.model)
 }
 
 pub use ddc_io::site::web::{MAP_SOURCE, MAP_TERRAIN};
