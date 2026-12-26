@@ -110,3 +110,43 @@ fn a_curved_wall_keeps_its_length_under_a_roof() {
     let less = full - f[0].wall_area;
     assert!((-1e-6..2e-4).contains(&less), "{less} m2 less than {full}");
 }
+
+/// The body is made of prisms side by side: it has more upright faces than the room has walls.
+fn assert_prisms(m: &Model, walls: f64) {
+    let bodies = m.room_bodies(m.level_list().unwrap()[0].0).unwrap();
+    let b = bodies.values().flatten().next().expect("the roof reaches into the room");
+    let n = b.triangles.iter().map(|t| {
+        let [p, q, r] = t.map(|i| b.positions[i as usize]);
+        (q - p).cross(r - p)
+    });
+    let upright: f64 = n.filter(|n| n.z.abs() <= 1e-6 * n.len()).map(|n| n.len() / 2.0).sum();
+    assert!(upright > walls + 1.0, "one shell, the case is not met: {upright} m2 for walls of {walls}");
+}
+
+/// The roof cuts off a strip thinner than a hair along the eaves; its inner faces are no walls.
+#[test]
+fn a_hair_thin_strip_along_a_wall_adds_no_wall() {
+    let (c, k) = eave(35.0);
+    let h = c + 0.1 * k + 1e-5;
+    let m = house(h, Some((10.0, 3.0, gable())));
+    let want = 2.0 * (9.8 + 7.8) * h;
+    assert_prisms(&m, want);
+    check(&m, want);
+}
+
+#[test]
+fn walls_around_a_core_inside_the_room_count_once() {
+    let (c, k) = eave(35.0);
+    let h = c + 0.1 * k + 1e-5;
+    let mut m = house(h, Some((10.0, 3.0, gable())));
+    let level = m.level_list().unwrap()[0].0;
+    let wall_type: i64 = m.db.query_row("SELECT min(wtype) FROM wall", [], |r| r.get(0)).unwrap();
+    let p = [(6.0, 2.0), (9.0, 2.0), (9.0, 5.0), (6.0, 5.0)];
+    for i in 0..4 {
+        m.add_wall(&WallSpec { a: p[i], b: p[(i + 1) % 4], level, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).unwrap();
+    }
+    let f = m.room_finishes(&PackSet::shipped().resolve("generic").unwrap()).unwrap();
+    let want = (2.0 * (9.8 + 7.8) + 4.0 * 3.2) * h;
+    assert_prisms(&m, want);
+    assert!((f[0].wall_area - want).abs() < 1e-3, "walls {} vs {want}", f[0].wall_area);
+}
