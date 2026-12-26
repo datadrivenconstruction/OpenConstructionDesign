@@ -254,7 +254,7 @@ pub fn cuts_left_out(model: &Model, source: Option<&str>) -> Result<Vec<String>,
     let behind = source.map_or(Ok(vec![]), |s| model.cuts_behind(s)).map_err(|e| e.to_string())?;
     if !behind.is_empty() {
         out.push(format!(
-            "{} mass element(s) keep their earlier body in the IFC file, the change of a cut by a void form is left out: {}",
+            "{} mass element(s) keep their earlier body in the IFC file, the change of a cut by a joined element is left out: {}",
             behind.len(),
             named(&behind)
         ));
