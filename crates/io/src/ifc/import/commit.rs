@@ -956,7 +956,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     let mut wl = vec![];
     let tops: HashMap<usize, &super::WallTop> = pl.wall_tops.iter().map(|t| (t.0, &t.1)).collect();
     let loose: HashSet<usize> = pl.wall_loose.iter().copied().collect();
-    let was_roof: Vec<(String, i64)> =
+    let was_roof: HashMap<String, i64> =
         lk.linked.iter().filter(|(_, l)| l.0 == "roof").map(|(g, l)| (g.to_string(), l.1)).collect();
     let mut silent: Vec<(usize, Option<i64>)> = vec![];
     for (i, w) in pl.walls.iter().enumerate() {
@@ -1731,9 +1731,9 @@ pub(in crate::ifc) fn commit_with_ctl(
     // after the roofs and meshes: either may take the place of the other
     for (i, t) in &pl.wall_tops {
         let Some(guid) = &t.roof else { continue };
-        let at = pl.roof_extras.iter().find(|e| &e.1.source == guid).map(|e| e.0);
+        let at = by_source.get(guid.as_str()).copied();
         // a pinned roof stays also when the file brings something else in its place
-        let kept = was_roof.iter().find(|(g, _)| g == guid && lk.seen.contains(g)).map(|r| r.1);
+        let kept = was_roof.get(guid).filter(|_| lk.seen.contains(guid)).copied();
         let roof = match (at.and_then(|k| ru[k]), kept) {
             (None, Some(id)) => db.query_row("SELECT id FROM roof WHERE id=?1", [id], |r| r.get(0)).optional()?,
             (roof, _) => roof,
@@ -1749,10 +1749,11 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.wall_base(*i, wl[*i], "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
     }
     // the base of a kept link ends with its roof; the link itself goes when the roof is deleted
+    let gone: HashSet<i64> = was_roof.iter().filter(|(g, _)| !lk.seen.contains(*g)).map(|r| *r.1).collect();
     for (i, before) in silent {
         let Some(roof) = before else { continue };
         let now: Option<i64> = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [wl[i]], |r| r.get(0))?;
-        if now.is_none() || was_roof.iter().any(|(g, id)| *id == roof && !lk.seen.contains(g)) {
+        if now.is_none() || gone.contains(&roof) {
             lk.wall_base(i, wl[i], "top_roof", ddc_model::source::enc(&SqlValue::Null));
             lk.wall_base(i, wl[i], "top_auto", ddc_model::source::enc(&SqlValue::Integer(0)));
         }
