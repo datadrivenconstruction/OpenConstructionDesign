@@ -1,0 +1,15 @@
+size 1600x900
+scale 1
+icon-style solid
+tab arch
+frames 20
+shot arch_1600.png
+tab struct
+frames 20
+shot struct_1600.png
+tab systems
+frames 20
+shot systems_1600.png
+tab modify
+frames 20
+shot modify_1600.png
