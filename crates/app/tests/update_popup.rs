@@ -691,6 +691,37 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
     assert!(under_popup(&w).is_empty());
 }
 
+/// The family list follows the actions of its column, whatever stands in the other one, and is
+/// whole without scrolling where the window has the room.
+#[test]
+fn update_popup_leaves_no_gap_above_the_family_list() {
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    let mut bad = vec![];
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for recent in [0, 9] {
+            let mut w = Win::start_as(true, lang, 1.0);
+            w.size = egui::vec2(1366.0, 1000.0);
+            w.a.prefs.recent_projects = (0..recent).map(|i| format!("no_such_folder/plan{i}.ddc")).collect();
+            w.a.open_start();
+            w.frames(8);
+            assert!(w.shown(), "{lang:?}: no popup");
+            let title = ddc_ui::rtl::display(&w.a.sh.cat.t("brand.family.title")).into_owned();
+            let Some(top) = w.plain.iter().find(|(t, ..)| *t == title).map(|(_, r, ..)| r.top()) else {
+                bad.push(format!("{lang:?}, {recent} recent: no family list"));
+                continue;
+            };
+            let above = w.plain.iter().filter(|(_, r, ..)| r.left() < 420.0 && r.bottom() <= top).map(|(_, r, ..)| r.bottom());
+            let gap = top - above.fold(0.0, f32::max);
+            let whole = whole_labels(&w, &["brand.family.erp", "brand.family.design", "brand.family.academy"]).len();
+            if gap > 60.0 || whole != 3 {
+                bad.push(format!("{lang:?}, {recent} recent: gap {gap}, {whole} of 3 whole"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
 /// The card of an empty model: New, Open, Import and its two links, whole and clear of the popup.
 fn card_in_sight(w: &Win, at: &str) {
     assert!(w.shown(), "{at}: no popup");

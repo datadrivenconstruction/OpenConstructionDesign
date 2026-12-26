@@ -342,3 +342,34 @@ fn tune_tracks_stop_at_their_knobs() {
     }
     assert!(bad.is_empty(), "{bad:?}");
 }
+
+/// On a filled button an icon takes the button's ink in every style: the set's own colours are
+/// the fill's or close to it.
+#[test]
+fn an_icon_on_a_filled_button_has_the_ink_of_its_text() {
+    let ink = egui::Color32::from_rgb(1, 200, 3);
+    for st in styles() {
+        for name in ["template", "xlsx-in", "import-cad", "help"] {
+            let ctx = crate::theme::headless_ctx();
+            let mut icons = IconCache::default();
+            icons.set_style(st.style());
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let r = egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::Vec2::splat(20.0));
+                    icons.paint_ink(ui, name, 20, r, ink);
+                });
+            });
+            let mut inks = vec![];
+            for t in ctx.tessellate(out.shapes, 1.0) {
+                if let egui::epaint::Primitive::Mesh(m) = t.primitive {
+                    if m.texture_id != egui::TextureId::default() {
+                        inks.extend(m.vertices.iter().map(|v| v.color));
+                    }
+                }
+            }
+            assert!(!inks.is_empty() && inks.iter().all(|c| *c == ink), "{name}: {inks:?}");
+            let img = rasterize_as(Direction::Lines, resolve_with(st.style(), name, 20).1, 20, Layer::All).unwrap();
+            assert!(img.pixels.iter().filter(|p| p.a() > 128).count() > 20, "{name} is hardly there");
+        }
+    }
+}

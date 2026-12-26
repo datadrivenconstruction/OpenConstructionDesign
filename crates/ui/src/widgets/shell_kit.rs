@@ -123,7 +123,11 @@ pub fn action_row(
         (fg, th.c("text.secondary"))
     };
     let ic = Rect::from_center_size(r.left_center() + Vec2::new(20.0, 0.0), Vec2::splat(20.0));
-    icons.paint(ui, &icon_name(icon, false), 20, ic, fg);
+    if strong {
+        icons.paint_ink(ui, icon, 20, ic, fg);
+    } else {
+        icons.paint(ui, &icon_name(icon, false), 20, ic, fg);
+    }
     let mut room = r.width() - 40.0 - 8.0;
     if !keys.is_empty() {
         let g = ui.painter().text(

@@ -614,6 +614,21 @@ impl IconCache {
     pub fn is_empty(&self) -> bool {
         self.tex.is_empty()
     }
+    /// Paint the icon in `ink` alone, whatever set the person uses: on a filled button the set's
+    /// own colours sink into the fill.
+    pub fn paint_ink(&mut self, ui: &egui::Ui, name: &str, logical: u32, rect: egui::Rect, ink: Color32) {
+        let ppp = ui.ctx().pixels_per_point();
+        let at = (rect.min.to_vec2() * ppp).round() / ppp;
+        let rect = egui::Rect::from_min_size(at.to_pos2(), rect.size());
+        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        let lines = Style { base: Direction::Lines, active: Direction::Lines, large: Direction::Lines };
+        let (dir, bare) = resolve_with(lines, name, logical);
+        let ctx = ui.ctx().clone();
+        // a key of its own: the plain name holds the texture of the person's set
+        if let Some(t) = self.layer(&ctx, &format!("ink:{name}"), dir, bare, logical, Layer::All) {
+            ui.painter().image(t.id(), rect, uv, ink);
+        }
+    }
     /// Paint an icon tinted with `color` into `rect`; a duotone file paints its accent layer in
     /// the theme accent on top, faded with `color`.
     pub fn paint(

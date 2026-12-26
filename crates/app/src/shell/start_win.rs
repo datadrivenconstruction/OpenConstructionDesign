@@ -28,6 +28,8 @@ const PROBE_POLL: Duration = Duration::from_millis(100);
 const CARD_W: f32 = 196.0;
 const CARD_H: f32 = 164.0;
 const THUMB_H: f32 = 108.0;
+/// Thumbnail of a card that says what is wrong and offers a button under it.
+const THUMB_DIM_H: f32 = 80.0;
 const NEWS_MAX: usize = 5;
 
 /// Units chosen last on the start screen (`Prefs::start_units`); metric until chosen.
@@ -709,6 +711,11 @@ impl EditorApp {
                 ui.vertical(|ui| {
                     ui.set_width(left);
                     self.start_actions(ui, &mut act);
+                    // beside the popup only this column is free down to the window's end
+                    if under.is_some() {
+                        ui.add_space(space::XL);
+                        crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+                    }
                 });
                 ui.add_space(space::XL);
                 ui.vertical(|ui| {
@@ -723,13 +730,10 @@ impl EditorApp {
                     ui.add_space(under.map_or(0.0, |u| u.room));
                 });
             });
-            ui.add_space(space::XL);
-            ui.scope(|ui| {
-                if under.is_some() {
-                    ui.set_max_width(left);
-                }
+            if under.is_none() {
+                ui.add_space(space::XL);
                 crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
-            });
+            }
         } else {
             if let Some(u) = under {
                 u.clip(ui);
@@ -1106,38 +1110,34 @@ impl EditorApp {
                     if matches!(kind, Kind::Missing | Kind::Unavailable) {
                         // a greyed card says what to do with it: find the file or drop the row;
                         // a place that does not answer only offers Retry (Forget stays in the menu)
+                        let hit = ddc_ui::sem::control::HIT_MIN;
                         let bar = egui::Rect::from_min_size(
-                            rect.left_bottom() + Vec2::new(space::SM, -space::XXL),
-                            Vec2::new(
-                                rect.width() - 2.0 * space::SM,
-                                ddc_ui::sem::control::HIT_MIN,
-                            ),
+                            rect.left_bottom() + Vec2::new(space::XS, -hit - space::XS),
+                            Vec2::new(rect.width() - 2.0 * space::XS, hit),
                         );
-                        ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
-                            ui.horizontal(|ui| {
-                                if kind == Kind::Unavailable {
-                                    if widgets::Button::quiet(&c.t("start_recent.retry"))
-                                        .show(ui, th)
-                                        .clicked()
-                                    {
-                                        *act = Some(Act::Retry(r.path.clone()));
-                                    }
-                                    return;
-                                }
-                                if widgets::Button::quiet(&c.t("open_guard.locate"))
-                                    .show(ui, th)
-                                    .clicked()
-                                {
-                                    *act = Some(Act::Locate(r.path.clone()));
-                                }
-                                if widgets::Button::quiet(&c.t("start.menu.forget"))
-                                    .show(ui, th)
-                                    .clicked()
-                                {
+                        // a child of its own: a scope would pull the row's cursor back into this
+                        // card and lay the next one over it
+                        let row = egui::Layout::left_to_right(egui::Align::Center);
+                        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(row).id_salt(("start.card", idx)));
+                        let small = ddc_ui::theme::ControlSize::Small;
+                        if kind == Kind::Unavailable {
+                            let retry = c.t("start_recent.retry");
+                            if widgets::Button::quiet(&retry).size(small).show(ui, th).clicked() {
+                                *act = Some(Act::Retry(r.path.clone()));
+                            }
+                        } else {
+                            let locate = c.t("open_guard.locate");
+                            if widgets::Button::quiet(&locate).size(small).show(ui, th).clicked() {
+                                *act = Some(Act::Locate(r.path.clone()));
+                            }
+                            // its words are longer than the card in most languages: a cross, named by its tip
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                let forget = c.t("start.menu.forget");
+                                if widgets::button::IconButton::new("close", &forget).show(ui, th, &mut s.icons).clicked() {
                                     *act = Some(Act::Forget(r.path.clone()));
                                 }
                             });
-                        });
+                        }
                     }
                     if resp.clicked() && act.is_none() {
                         *act = match click_of(kind) {
@@ -1453,7 +1453,7 @@ impl ThumbTile<'_> {
         );
         let area = egui::Rect::from_min_size(
             rect.min + Vec2::splat(4.0),
-            Vec2::new(rect.width() - 8.0, THUMB_H),
+            Vec2::new(rect.width() - 8.0, if dim { THUMB_DIM_H } else { THUMB_H }),
         );
         p.rect_filled(area, th.radius("sm"), th.c("bg.sunken"));
         if let Some(t) = self.tex {
@@ -1713,6 +1713,66 @@ mod tests {
         assert_eq!(r[0].name, "a");
         assert_eq!(r[0].modified, None);
         assert_eq!(list.len(), 1, "the list itself is not touched");
+    }
+
+    /// Cards of files that are gone or out of reach: each has its full width, its words stand on
+    /// lines of their own and the buttons under them, at any scale and in any language.
+    #[test]
+    fn cards_of_missing_files_keep_their_place_and_their_lines_apart() {
+        let gone = std::env::temp_dir().join("A project with a name far longer than its card is wide.ddc");
+        let away = std::env::temp_dir().join("no such folder").join("away.ddc");
+        let paths: Vec<String> = [&gone, &away, &gone.with_extension("b.ddc"), &away.with_extension("b.ddc")]
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect();
+        for lang in [Lang::En, Lang::De, Lang::El, Lang::Ar] {
+            for scale in [1.0, 1.5] {
+                let at = format!("{lang:?} at {scale}");
+                let mut sh = crate::ai::ui::tests_modes::Shell::new(lang, (1280.0 / scale, 1500.0 / scale));
+                sh.ctx.set_pixels_per_point(scale);
+                sh.app.prefs.recent_projects = paths.clone();
+                sh.app.chrome.start.recent = None;
+                sh.app.open_start();
+                let known = |sh: &crate::ai::ui::tests_modes::Shell| {
+                    paths.iter().all(|p| sh.app.chrome.start.probe.state(Path::new(p)).is_some())
+                };
+                for _ in 0..200 {
+                    sh.pass(vec![]);
+                    if known(&sh) {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                assert!(known(&sh), "{at}: no answer");
+                let p = sh.settle();
+                let cards: Vec<egui::Rect> =
+                    (0..4).filter_map(|i| sh.ctx.read_response(card_id(i))).map(|r| r.rect).collect();
+                assert_eq!(cards.len(), 4, "{at}");
+                let c = &sh.app.sh.cat;
+                for (i, card) in cards.iter().enumerate() {
+                    assert_eq!(card.size(), Vec2::new(CARD_W, CARD_H), "{at}: card {i}");
+                    for other in &cards[i + 1..] {
+                        assert!(!card.expand(space::SM).intersects(*other), "{at}: {card:?} {other:?}");
+                    }
+                    let shown = |t: &str| ddc_ui::rtl::display(t).into_owned();
+                    let (state, button) = if i % 2 == 0 {
+                        (shown(&c.t("start.missing_short")), shown(&c.t("open_guard.locate")))
+                    } else {
+                        (shown(&c.t("start_recent.unavailable_short")), shown(&c.t("start_recent.retry")))
+                    };
+                    let inside: Vec<_> = p.lines.iter().filter(|l| card.contains(l.rect.center())).collect();
+                    for l in &inside {
+                        assert!(card.contains_rect(l.rect), "{at}: {:?} leaves {card:?}", l.text);
+                        for m in &inside {
+                            assert!(std::ptr::eq(*l, *m) || !l.rect.shrink(1.0).intersects(m.rect), "{at}: {:?} on {:?}", l.text, m.text);
+                        }
+                    }
+                    let line = |t: &str| inside.iter().find(|l| l.text == t).map(|l| l.rect);
+                    let (state, button) = (line(&state).expect(&at), line(&button).expect(&at));
+                    assert!(state.bottom() <= button.top(), "{at}: {state:?} {button:?}");
+                }
+            }
+        }
     }
 
     #[test]

@@ -24,7 +24,7 @@ pub(crate) const SIZES: [(f32, f32); 3] = [(1280.0, 800.0), (1440.0, 900.0), (19
 /// The whole app in a headless context of one size, with fonts and accessibility on.
 pub(crate) struct Shell {
     pub app: EditorApp,
-    ctx: egui::Context,
+    pub(crate) ctx: egui::Context,
     th: Theme,
     size: (f32, f32),
     /// Probe the topmost modal window instead of the panel.
