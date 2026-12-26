@@ -1753,7 +1753,8 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         let read = product_mesh(&mut rd, e).and_then(|(m, _)| gsolid::mass(e, &kv, at, (&m.p, &m.t)));
         match read {
             Ok(m) => {
-                link(&mut pl, "mass", pl.masses.len(), id, guid_of(id));
+                let at = pl.masses.len();
+                link(&mut pl, "mass", at, id, guid_of(id));
                 pl.masses.push(m);
                 done.insert(id);
             }
