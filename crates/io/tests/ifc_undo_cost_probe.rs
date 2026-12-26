@@ -32,7 +32,8 @@ fn source() -> Model {
         let y = 1000.0 + k as f64 * 5.0;
         let stair = m.add_stair(&StairSpec::straight(level, top, (0.0, y), 0.0)).unwrap();
         m.add_stair_railings(stair, &RailingSpec::new(level, RailingHost::Path(vec![]))).unwrap();
-        m.add_ramp(&RampSpec::new(level, None, vec![(30.0, y), (36.0, y)])).unwrap();
+        let ramp = RampSpec { top_offset: 0.4, ..RampSpec::new(level, None, vec![(30.0, y), (36.0, y)]) };
+        m.add_ramp(&ramp).unwrap();
     }
     let pads: Vec<_> = (0..2000)
         .map(|k| FootingSpec {
