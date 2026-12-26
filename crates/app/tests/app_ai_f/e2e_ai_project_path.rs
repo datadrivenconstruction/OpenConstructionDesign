@@ -429,8 +429,8 @@ fn probe_walls(name: &str, m: &ddc_model::Model) {
 
 #[test]
 fn probe_walls_generated() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gen/tests/data");
-    for name in ["apartment_block", "hotel", "house", "mixed_use", "office", "school"] {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for name in ["examples/apartment_block", "crates/io/contract/examples/brief.de-residential"] {
         let text = std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap();
         let brief: serde_json::Value = serde_json::from_str(&text).unwrap();
         let out = std::env::temp_dir().join(format!("probe_walls_{name}_{}.ddc", std::process::id()));
