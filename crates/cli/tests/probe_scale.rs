@@ -103,7 +103,7 @@ fn probe_growth_of_the_new_checks() {
     let dir = std::env::temp_dir().join(format!("ddc_scale_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let set = |name: &str, off: bool| if off { std::env::set_var(name, "1") } else { std::env::remove_var(name) };
-    for (name, storeys, nx, ny, high) in [("tall4", 48, 1, 1, 2.75), ("wide4", 12, 2, 2, 2.75), ("low", 1, 8, 6, 2.75), ("low-flush", 1, 8, 6, 3.0), ("low-over", 1, 8, 6, 3.3), ("tall16", 192, 1, 1, 2.75)] {
+    for (name, storeys, nx, ny, high) in [("tall4", 48, 1, 1, 2.75), ("wide4", 12, 2, 2, 2.75), ("low", 1, 6, 5, 2.75), ("low-flush", 1, 6, 5, 3.0), ("low-over", 1, 6, 5, 3.3), ("tall16", 192, 1, 1, 2.75)] {
         let out = dir.join(format!("{name}.ddc"));
         tower(out.to_str().unwrap(), storeys, nx, ny, high);
         _ = writeln!(std::io::stderr(), "BUILT x1 SIZE {name} {}", std::fs::metadata(&out).unwrap().len());
@@ -117,6 +117,7 @@ fn probe_growth_of_the_new_checks() {
             _ = writeln!(std::io::stderr(), "BUILT x1 PROF {name} {label} critique {:.1?}", t.elapsed());
         }
         set("DDC_PROF", false);
+        set("DDC_NO_BUILT", false);
         for round in 0..3 {
             for (label, mode) in [("warn cut", 0u8), ("warn all-walls", 1), ("warn no-pass", 2)] {
                 let t = std::time::Instant::now();
