@@ -8,7 +8,7 @@ on:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: a hung libtest binary is named and keeps its exit code
@@ -25,3 +25,21 @@ jobs:
         run: |
           test -z "$(python3 tools/stack_watch.py 15 -- true)"
           python3 tools/test_stack_watch.py
+      - name: toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-ubuntu-latest-libs-any
+          save-if: false
+      - name: build the real model test binary
+        timeout-minutes: 20
+        run: cargo test --locked --no-run -p ddc-model --lib
+      - name: how long gdb takes on it
+        run: |
+          timeout 300 python3 tools/stack_watch.py 60 -- cargo test --locked -p ddc-model --lib 2>&1 \
+            | while IFS= read -r line; do echo "$SECONDS $line"; done > real.txt || true
+          grep -E "stack_watch|^[0-9]+ \[Inferior|Terminat|No stack|timeout" real.txt | head -20
+          grep -cE "^[0-9]+ #[0-9]+ .*ddc_model::" real.txt
+          grep -E "^[0-9]+ #[0-9]+ .*ddc_model::.*::tests::" real.txt | head -15
