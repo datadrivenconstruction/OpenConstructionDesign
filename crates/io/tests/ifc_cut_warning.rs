@@ -267,6 +267,40 @@ fn a_new_solid_form_written_with_its_cut_is_saved() {
     assert_eq!((moved, undone, taken), ((false, false, 1), SAVED, (false, false, 1)));
 }
 
+/// A wall joined to a solid form takes from the form: the same rules as for a void form.
+#[test]
+fn a_solid_form_cut_by_a_wall_is_named_until_the_file_has_the_cut() {
+    let dir = std::env::temp_dir().join(format!("ddc-solid-wall-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let one = |m: &Model, q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    let src = source(&dir);
+    let read = |src: &Path| {
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc_file(&mut m, src).unwrap();
+        m
+    };
+    let mut m = read(&src);
+    let (level, wall) = (one(&m, "SELECT id FROM level"), one(&m, "SELECT id FROM wall"));
+    let solid = block(&mut m, level, false, 2.0);
+    let whole = dir.join("whole.ifc");
+    std::fs::write(&whole, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    m.join_geometry(("wall", wall), ("mass", solid)).unwrap();
+    save(&m, &src);
+    let saved = told(&m, &src);
+    m.sql().execute("UPDATE wall SET height=2.0", []).unwrap();
+    let lower = told(&m, &src);
+
+    let mut m = read(&whole);
+    let before = told(&m, &whole);
+    let (wall, solid) = (one(&m, "SELECT id FROM wall"), one(&m, "SELECT id FROM mass"));
+    m.join_geometry(("wall", wall), ("mass", solid)).unwrap();
+    let joined = told(&m, &whole);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((saved, lower), (SAVED, (true, false, 1)));
+    assert_eq!((before, joined), (SAVED, (false, false, 1)));
+}
+
 #[test]
 fn a_cut_curtain_wall_is_named() {
     let mut m = Model::open(":memory:").unwrap();
