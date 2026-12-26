@@ -1,0 +1,26 @@
+run arch.wall
+at -3,0
+at 5,0
+key escape
+key escape
+ribbon arch.window
+frames 60
+shot window-picker.png
+pick-search casement
+frames 30
+shot window-search.png
+at 1,0
+key escape
+key escape
+at 1,0
+frames 30
+shot window-selected.png
+key escape
+pick-search 
+ribbon arch.window menu
+frames 60
+shot window-menu.png
+key escape
+ribbon arch.door
+frames 60
+shot door-picker.png

@@ -44,6 +44,17 @@ pub(crate) fn opening_items(rows: &[ddc_model::OpeningTypeRow], u: Units, ru: bo
         .collect()
 }
 
+/// The families of a tool (`fam_pick`): `Family: Type` with its sizes.
+pub(crate) fn family_items(rows: &[crate::fam_pick::Item], u: Units, ru: bool) -> Vec<PickItem> {
+    rows.iter()
+        .map(|it| PickItem {
+            id: crate::fam_pick::id_of(it),
+            name: format!("{}: {}", it.family, it.ty),
+            detail: it.size_text(u, crate::units::lang_of(ru)),
+        })
+        .collect()
+}
+
 pub(crate) fn texts(ru: bool) -> PickTexts {
     PickTexts {
         search: crate::tr_lang(ru, "type_pick.pick.search", &[]),

@@ -854,6 +854,8 @@ impl EditorApp {
         let spot = self.place(Which::Props).spot;
         let float = spot == Spot::Float;
         let mut moved: Option<dock_place::Moved> = None;
+        // a tool that takes a family: its pictures lead the panel, the view's rows wait
+        let picking = !erp && self.family_picker(ui, true);
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let icons = &mut self.sh.icons;
@@ -948,7 +950,7 @@ impl EditorApp {
             }
         }
         // nothing selected: the active view's own properties come first
-        if ed.selection.is_empty() {
+        if ed.selection.is_empty() && !picking {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
                 Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
                 // on an empty model the start action comes first: under the view rows it falls below the panel
@@ -1278,6 +1280,7 @@ impl EditorApp {
         if export {
             self.xlsx_export();
         }
+        self.family_picker(ui, false);
         let ru = self.sh.cat.lang == Lang::Ru;
         crate::keynote_ui::props(ui, &mut self.ed, ru);
         crate::phase_ui::props(ui, &mut self.ed, ru);

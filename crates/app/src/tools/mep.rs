@@ -108,16 +108,22 @@ fn duct_shape(o: &Opts) -> MepShape {
     }
 }
 
-/// "Family : Type" labels for the fixture tool.
-pub fn device_labels(kind: Kind) -> Vec<String> {
-    let wanted: &[CompCategory] = match kind {
+/// The family categories a point tool places.
+pub fn categories(kind: Kind) -> &'static [CompCategory] {
+    match kind {
         Kind::Terminal => &[CompCategory::AirTerminal],
         Kind::Fixture => &[CompCategory::Plumbing],
         Kind::Light => &[CompCategory::Lighting],
         Kind::Equipment => &[CompCategory::Equipment],
         _ => &[CompCategory::Electrical, CompCategory::Equipment],
-    };
-    ddc_model::library()
+    }
+}
+
+/// "Family : Type" labels for the fixture tool: the built-in ones (the first is the default),
+/// then those only the project or "My library" has.
+pub fn device_labels(ed: &Editor, kind: Kind) -> Vec<String> {
+    let wanted = categories(kind);
+    let mut out: Vec<String> = ddc_model::library()
         .unwrap_or_default()
         .iter()
         .filter(|f| wanted.contains(&f.category))
@@ -126,7 +132,20 @@ pub fn device_labels(kind: Kind) -> Vec<String> {
                 .iter()
                 .map(move |t| format!("{} : {}", f.name, t.name))
         })
-        .collect()
+        .collect();
+    for it in crate::fam_pick::list(
+        &ed.model,
+        ed.cache_key(),
+        crate::fam_pick::Scope::Cats(wanted),
+    )
+    .iter()
+    {
+        let label = it.label();
+        if !out.contains(&label) {
+            out.push(label);
+        }
+    }
+    out
 }
 
 /// Outer section size in plan (preview band width), m.
@@ -368,7 +387,22 @@ fn place(ed: &mut Editor, a: &mut Active, q: V2) {
     };
     // at the storey's own height a click on a pipe means the pipe above it
     let plan = d.place.at.2.abs() < 1e-9;
-    op(ed, a, move |m| m.mep_place_on(&d, plan).map(|_| ()));
+    let own = crate::fam_pick::list(
+        &ed.model,
+        ed.cache_key(),
+        crate::fam_pick::Scope::Cats(categories(a.kind)),
+    )
+    .iter()
+    .find(|i| i.family == d.family)
+    .and_then(|i| i.def.clone());
+    if op(ed, a, move |m| {
+        if let Some(def) = &own {
+            crate::fam_pick::ensure_family(m, &d.family, def)?;
+        }
+        m.mep_place_on(&d, plan).map(|_| ())
+    }) {
+        crate::fam_pick::note_used(family, ty);
+    }
 }
 
 fn connect(ed: &mut Editor, a: &mut Active) {

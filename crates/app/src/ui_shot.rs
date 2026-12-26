@@ -15,6 +15,7 @@
 //!   at X,Y            click the plan at model metres, through the canvas
 //!   hover X,Y         move the pointer there      tap X,Y         click at screen points
 //!   dbl X,Y           double click the plan at model metres
+//!   ribbon CMD [menu] click a ribbon button (`menu`: its caret)  pick-search TEXT  the family picker's search
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
@@ -170,6 +171,8 @@ const ACTIONS: &[&str] = &[
     "dbl",
     "hover",
     "tap",
+    "ribbon",
+    "pick-search",
     "point",
     "type",
     "key",
@@ -654,6 +657,37 @@ pub fn run(
                 );
                 r.mods.set(egui::Modifiers::NONE);
             }
+            "ribbon" => {
+                // `ribbon CMD` starts the tool by its button, `ribbon CMD menu` opens its list
+                let (cmd, menu) = s
+                    .arg
+                    .split_once(' ')
+                    .map_or((s.arg.as_str(), false), |(c, w)| (c, w == "menu"));
+                let rect = ddc_ui::widgets::ribbon::button_rect(&r.ctx, cmd)
+                    .ok_or_else(|| err("no such ribbon button"))?;
+                let p = egui::pos2(
+                    rect.center().x,
+                    if menu {
+                        rect.bottom() - 6.0
+                    } else {
+                        rect.top() + 12.0
+                    },
+                );
+                let (b, m) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
+                r.pass(
+                    &mut app,
+                    vec![
+                        vec![egui::Event::PointerMoved(p)],
+                        vec![btn_with(p, true, b, m)],
+                        vec![btn_with(p, false, b, m)],
+                    ],
+                    4,
+                );
+            }
+            // the text of the family picker's search field
+            "pick-search" => r
+                .ctx
+                .data_mut(|d| d.insert_temp(egui::Id::new("fam_pick.query"), s.arg.clone())),
             "scroll" => {
                 let (m, a) = split_mods(&s.arg);
                 let (at, d) = a.split_once(char::is_whitespace).ok_or_else(|| err("scroll X,Y DX,DY"))?;

@@ -751,9 +751,7 @@ pub fn type_rgba(f: &Family, ty: Option<&str>, size: u32) -> Option<Vec<u8>> {
         .or(f.types.first())
         .map(|t| t.values.clone())
         .unwrap_or_default();
-    let r = f.resolve(&tv, &[]).ok()?;
-    let b = f.pictured(&r, f.build_screen(&r, Lod::Medium).ok()?);
-    (!b.mesh.triangles.is_empty()).then(|| thumb::render(&b.mesh, size, [176, 160, 140]))
+    crate::fam_pick::colored_rgba(f, &tv, size)
 }
 
 type Thumbs = HashMap<(u64, u32), Option<egui::TextureHandle>>;
@@ -1476,7 +1474,10 @@ mod tests {
         let n = |lod| library_card::type_mesh_at(&f, None, lod).unwrap().triangles.len();
         assert!(n(ddc_geom::component::Lod::Medium) > 1000 && n(ddc_geom::component::Lod::Coarse) < 300);
         let fine = library_card::type_mesh_at(&f, None, ddc_geom::component::Lod::Fine).unwrap();
-        assert!(type_rgba(&f, None, THUMB).unwrap() == thumb::render(&fine, THUMB, [176, 160, 140]));
+        let r = f.resolve(&[], &[]).unwrap();
+        let body = f.build_view(&r, ddc_geom::component::Lod::Fine).unwrap().0;
+        assert_eq!(body.mesh.triangles.len(), fine.triangles.len());
+        assert!(type_rgba(&f, None, THUMB) == crate::fam_pick::paint_built(&f, &body, THUMB));
     }
 
     #[test]

@@ -3,15 +3,10 @@
 //! Type lists of the Wall, Door and Window split menus: layer swatches in the colours of the
 //! layer materials, door and window thumbnails from the component thumbnail renderer.
 use super::EditorApp;
+use crate::fam_pick;
 use crate::units::display_length_lang;
-use ddc_model::{OpeningTypeRow, TypeKind};
-use ddc_ui::widgets::ribbon::{Look, TypeChoice};
-use std::collections::HashMap;
-use std::sync::Arc;
-
-const THUMB_PX: u32 = 64;
-
-type RgbaCache = HashMap<String, Option<Arc<Vec<u8>>>>;
+use ddc_model::TypeKind;
+use ddc_ui::widgets::ribbon::{Look, TypeChoice, LIBRARY_ROW};
 
 impl EditorApp {
     /// Refreshes the list of the caret menu that is open; one more frame draws it.
@@ -20,8 +15,9 @@ impl EditorApp {
             return;
         };
         let items = self.type_choices(ctx, &cmd);
-        let sig = |v: &[TypeChoice]| -> Vec<(i64, String, String, bool)> {
-            v.iter().map(|t| (t.id, t.name.clone(), t.detail.clone(), t.current)).collect()
+        let sig = |v: &[TypeChoice]| -> Vec<(i64, String, String, bool, bool)> {
+            let drawn = |t: &TypeChoice| matches!(t.look, Look::Thumb { .. });
+            v.iter().map(|t| (t.id, t.name.clone(), t.detail.clone(), t.current, drawn(t))).collect()
         };
         let same = self.sh.ribbon.types.get(&cmd).is_some_and(|old| sig(old) == sig(&items));
         self.sh.ribbon.types.insert(cmd, items);
@@ -61,19 +57,39 @@ impl EditorApp {
             }
             "arch.door" | "arch.window" => {
                 let kind = if cmd == "arch.door" { "door" } else { "window" };
-                let cur = (self.ed.otool.ty.kind.model_name() == kind).then_some(self.ed.otool.ty.like).flatten();
-                self.ed
-                    .model
-                    .opening_types(kind)
-                    .unwrap_or_default()
+                let ty = &self.ed.otool.ty;
+                let cur = (ty.kind.model_name() == kind).then_some(ty.like).flatten();
+                self.opening_families(kind)
                     .iter()
-                    .map(|r| TypeChoice {
-                        id: r.id,
-                        name: format!("{}: {}", r.family_name, r.name),
-                        detail: format!("{} x {}", len(r.width), len(r.height)),
-                        look: self.opening_look(ctx, r),
-                        current: cur == Some(r.id),
+                    .map(|it| {
+                        let id = fam_pick::id_of(it);
+                        TypeChoice {
+                            id,
+                            name: format!("{}: {}", it.family, it.ty),
+                            detail: it.size_text(units, lang),
+                            look: match fam_pick::pixels(ctx, it).flatten() {
+                                Some(rgba) => Look::Thumb {
+                                    key: format!(
+                                        "{}:{}:{}",
+                                        it.family,
+                                        it.ty,
+                                        it.size_text(units, lang)
+                                    ),
+                                    px: fam_pick::THUMB_PX,
+                                    rgba,
+                                },
+                                None => Look::Text,
+                            },
+                            current: cur == Some(id),
+                        }
                     })
+                    .chain(std::iter::once(TypeChoice {
+                        id: LIBRARY_ROW,
+                        name: self.sh.cat.t("fam_pick.whole"),
+                        detail: String::new(),
+                        look: Look::Text,
+                        current: false,
+                    }))
                     .collect()
             }
             _ => Vec::new(),
@@ -85,27 +101,8 @@ impl EditorApp {
         self.sh.theme.c(&format!("canvas.mat.{}", crate::ui_kit::MAT_CLASSES[k]))
     }
 
-    /// Thumbnail of a door or window type, rendered once per type and size; text only when the
-    /// family builds no body.
-    fn opening_look(&self, ctx: &egui::Context, r: &OpeningTypeRow) -> Look {
-        let key = format!("{}:{}:{:.3}x{:.3}", r.family, r.name, r.width, r.height);
-        let id = egui::Id::new("ribbon.type.rgba");
-        let hit = ctx.data_mut(|d| d.get_temp_mut_or_default::<RgbaCache>(id).get(&key).cloned());
-        let rgba = hit.unwrap_or_else(|| {
-            let v = self
-                .ed
-                .model
-                .family(r.family)
-                .ok()
-                .and_then(|f| super::panels::library_win::type_rgba(&f, Some(&r.name), THUMB_PX))
-                .map(Arc::new);
-            ctx.data_mut(|d| d.get_temp_mut_or_default::<RgbaCache>(id).insert(key.clone(), v.clone()));
-            v
-        });
-        match rgba {
-            Some(rgba) => Look::Thumb { key, px: THUMB_PX, rgba },
-            None => Look::Text,
-        }
+    fn opening_families(&self, kind: &str) -> std::rc::Rc<Vec<fam_pick::Item>> {
+        fam_pick::list(&self.ed.model, self.ed.cache_key(), fam_pick::Scope::of_opening(kind))
     }
 
     /// Makes type `id` the one the next wall, door or window takes (after `cmd` started).
@@ -118,9 +115,13 @@ impl EditorApp {
             }
             "arch.door" | "arch.window" => {
                 let kind = if cmd == "arch.door" { "door" } else { "window" };
-                let row = self.ed.model.opening_types(kind).ok().and_then(|v| v.into_iter().find(|r| r.id == id));
-                if let Some(r) = row {
-                    self.ed.pick_opening_type(&r);
+                if id == LIBRARY_ROW {
+                    super::panels::browser::open_library_on(fam_pick::Scope::of_opening(kind));
+                }
+                if let Some(it) = self.opening_families(kind).iter().find(|it| fam_pick::id_of(it) == id) {
+                    if self.ed.otool.ty.kind.model_name() == kind {
+                        self.ed.pick_family_type(id, it.width, it.height, it.sill);
+                    }
                 }
             }
             _ => {}

@@ -128,6 +128,7 @@ pub mod wall_profile_ui;
 pub mod where_is;
 pub mod geom_props;
 pub mod complib;
+pub mod fam_pick;
 pub mod recipe_calc;
 pub mod fam_label;
 pub mod gfx;

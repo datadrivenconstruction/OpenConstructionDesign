@@ -56,6 +56,10 @@ pub struct Prefs {
     pub recent: Vec<String>,
     /// Recent projects (newest first): imports do not push them out.
     pub recent_projects: Vec<String>,
+    /// Family types placed last, "Family : Type", newest first (`fam_pick`).
+    pub recent_families: Vec<String>,
+    /// The family picker of the Properties panel is folded.
+    pub fam_pick_closed: bool,
     /// Commands pinned to the title bar's quick access toolbar, in pin order.
     pub quick_pins: Vec<String>,
     /// UI layout (`classic`..`data`); whether the chooser window was shown.
@@ -236,6 +240,8 @@ impl Default for Prefs {
             hint_card: true,
             recent: Vec::new(),
             recent_projects: Vec::new(),
+            recent_families: Vec::new(),
+            fam_pick_closed: false,
             quick_pins: Vec::new(),
             layout: "classic".into(),
             first_run_done: false,
@@ -468,6 +474,15 @@ impl Prefs {
                         .map(String::from)
                         .collect()
                 }
+                "families.recent" => {
+                    p.recent_families = v
+                        .split('|')
+                        .filter(|s| !s.is_empty())
+                        .take(crate::fam_pick::RECENT_MAX)
+                        .map(String::from)
+                        .collect()
+                }
+                "families.closed" => p.fam_pick_closed = v == "1",
                 "recent.projects" => {
                     p.recent_projects = v
                         .split('|')
@@ -567,7 +582,8 @@ impl Prefs {
             self.density,
             u8::from(self.start_screen)
         );
-        let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"));
+        let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"))
+            + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed));
         auto + &projects + &shell + &format!(
             "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
             self.props_width,
@@ -743,6 +759,8 @@ fn prefs_round_trip_and_clamp() {
         hint_card: false,
         recent: vec!["C:/a.ifc".into(), "D:/b.dwg".into()],
         recent_projects: vec!["C:/a.ddc".into(), "D:/b.ddc".into()],
+        recent_families: vec!["Desk : Standard".into()],
+        fam_pick_closed: true,
         quick_pins: vec!["wall.tool".into(), "view.3d".into()],
         layout: "split".into(),
         first_run_done: true,
@@ -1148,6 +1166,8 @@ mod disk_tests {
             theme: "dark".into(),
             start_units: "imperial".into(),
             recent_projects: vec!["/home/u/a.ddc".into()],
+            recent_families: vec!["Desk : Standard".into()],
+            fam_pick_closed: true,
             ribbon_small: true,
             ..Prefs::default()
         };

@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A new project, real pointer and key events: a family is chosen from the picker or the ribbon
+//! menu, placed, exchanged and undone; loading it is part of the same undo step.
+
+use super::*;
+use crate::editor::{Editor, Sel};
+use crate::shell::fam_pick_view::rect_of;
+use crate::shell::EditorApp;
+use crate::wall_tool::Event as Draw;
+use ddc_geom::v2;
+use egui::{Event, Key, Modifiers, PointerButton, Pos2};
+
+struct Hand {
+    a: EditorApp,
+    ctx: egui::Context,
+    t: f64,
+}
+
+impl Hand {
+    /// A new project with one 8 m wall along x.
+    fn new() -> Hand {
+        crate::layout_contract::own_folder();
+        let mut a = EditorApp::new(Editor::new_as_app().unwrap(), None, "test".into());
+        a.sh.cat = ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En);
+        a.chrome.start.open = false;
+        a.prefs.path = None;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut h = Hand { a, ctx, t: 1.0 };
+        h.settle(8);
+        h.a.run("arch.wall");
+        h.a.ed.handle(Draw::Click(v2(-1.0, 0.0)));
+        h.a.ed.handle(Draw::Move(v2(1.0, 0.02)));
+        for c in "8000".chars() {
+            h.a.ed.handle(Draw::Char(c));
+        }
+        h.a.ed.handle(Draw::Key(crate::wall_tool::Key::Enter));
+        h.key(Key::Escape, Modifiers::NONE);
+        h.key(Key::Escape, Modifiers::NONE);
+        assert_eq!(h.a.ed.walls.len(), 1, "{:?}", h.a.ed.status);
+        h
+    }
+
+    fn frame_m(&mut self, events: Vec<Event>, mods: Modifiers) {
+        self.t += 0.05;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1366.0, 768.0),
+            )),
+            time: Some(self.t),
+            modifiers: mods,
+            events,
+            ..Default::default()
+        };
+        let a = &mut self.a;
+        let _ = self.ctx.run(input, |c| a.ui(c, None));
+    }
+
+    fn settle(&mut self, n: usize) {
+        for _ in 0..n {
+            self.frame_m(vec![], Modifiers::NONE);
+        }
+    }
+
+    fn click(&mut self, p: Pos2) {
+        let btn = |pressed| Event::PointerButton {
+            pos: p,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        self.frame_m(vec![Event::PointerMoved(p)], Modifiers::NONE);
+        self.frame_m(vec![btn(true)], Modifiers::NONE);
+        self.frame_m(vec![btn(false)], Modifiers::NONE);
+        self.settle(4);
+    }
+
+    fn key(&mut self, k: Key, mods: Modifiers) {
+        let ev = |pressed| Event::Key {
+            key: k,
+            physical_key: Some(k),
+            pressed,
+            repeat: false,
+            modifiers: mods,
+        };
+        self.frame_m(vec![ev(true)], mods);
+        self.frame_m(vec![ev(false)], mods);
+        self.settle(3);
+    }
+
+    fn undo(&mut self) {
+        self.key(Key::Z, Modifiers::COMMAND);
+    }
+
+    /// The ribbon button of `cmd`: its icon starts the tool.
+    fn ribbon(&mut self, cmd: &str) {
+        let r = ddc_ui::widgets::ribbon::button_rect(&self.ctx, cmd)
+            .unwrap_or_else(|| panic!("no button {cmd}"));
+        self.click(egui::pos2(r.center().x, r.top() + 12.0));
+    }
+
+    /// Types `query` into the picker's search field, then clicks the card of `label`.
+    fn choose(&mut self, query: &str, label: &str) {
+        let search =
+            rect_of(&self.ctx, "search").expect("the picker is shown without another click");
+        self.click(search.center());
+        self.key(Key::A, Modifiers::COMMAND);
+        self.frame_m(vec![Event::Text(query.into())], Modifiers::NONE);
+        self.settle(3);
+        let card = rect_of(&self.ctx, label).unwrap_or_else(|| panic!("no card {label}"));
+        self.click(card.center());
+    }
+
+    fn plan(&mut self, x: f64, y: f64) {
+        let p = self.a.plan.screen_of(v2(x, y)).expect("the plan was drawn");
+        self.click(p);
+    }
+
+    fn families(&self) -> Vec<String> {
+        self.a
+            .ed
+            .model
+            .families()
+            .unwrap()
+            .into_iter()
+            .map(|f| f.1)
+            .collect()
+    }
+
+    fn loaded(&self, name: &str) -> bool {
+        self.families().iter().any(|f| f == name)
+    }
+
+    /// Family and type of the only opening.
+    fn opening(&self) -> (String, String) {
+        assert_eq!(self.a.ed.openings.len(), 1, "{:?}", self.a.ed.status);
+        let t = self
+            .a
+            .ed
+            .model
+            .opening_type(self.a.ed.openings[0].id)
+            .unwrap()
+            .expect("typed fill");
+        let q = "SELECT f.name, t.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=?1";
+        self.a
+            .ed
+            .model
+            .sql()
+            .query_row(q, [t], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+    }
+
+    fn select_opening(&mut self) {
+        self.key(Key::Escape, Modifiers::NONE);
+        self.key(Key::Escape, Modifiers::NONE);
+        let id = self.a.ed.openings[0].id;
+        let mid = self.a.ed.openings[0].along + self.a.ed.openings[0].width / 2.0;
+        self.plan(-1.0 + mid, 0.0);
+        assert_eq!(
+            self.a.ed.selection,
+            vec![Sel::Opening(id)],
+            "{:?}",
+            self.a.ed.status
+        );
+    }
+}
+
+fn place_exchange_undo(cmd: &str, first: (&str, &str), second: (&str, &str)) {
+    let mut h = Hand::new();
+    let label = |f: (&str, &str)| format!("{} : {}", f.0, f.1);
+    let before = h.families();
+    assert!(!h.loaded(first.0) && !h.loaded(second.0));
+
+    h.ribbon(cmd);
+    h.choose(first.0, &label(first));
+    assert_eq!(h.families(), before, "choosing loads nothing");
+    let depth = h.a.ed.undo_depth();
+    h.plan(3.0, 0.0);
+    assert_eq!(h.opening(), (first.0.to_string(), first.1.to_string()));
+    assert_eq!(h.a.ed.undo_depth(), depth + 1, "one undo step");
+    h.undo();
+    assert!(h.a.ed.openings.is_empty(), "{:?}", h.a.ed.status);
+    assert_eq!(
+        h.families(),
+        before,
+        "undo takes the loaded family with the element"
+    );
+
+    h.ribbon(cmd);
+    h.choose(first.0, &label(first));
+    h.plan(3.0, 0.0);
+    h.select_opening();
+    let depth = h.a.ed.undo_depth();
+    h.choose(second.0, &label(second));
+    assert_eq!(h.opening(), (second.0.to_string(), second.1.to_string()));
+    assert_eq!(h.a.ed.undo_depth(), depth + 1, "one undo step");
+    h.undo();
+    assert_eq!(h.opening(), (first.0.to_string(), first.1.to_string()));
+    assert!(!h.loaded(second.0), "{:?}", h.families());
+    assert!(h.loaded(first.0));
+}
+
+#[test]
+fn a_window_is_chosen_placed_exchanged_and_undone() {
+    place_exchange_undo(
+        "arch.window",
+        ("Casement Window 2 Lights", "1500x1400"),
+        ("Casement Window 1 Light", "900x1200"),
+    );
+}
+
+#[test]
+fn a_door_is_chosen_placed_exchanged_and_undone() {
+    place_exchange_undo(
+        "arch.door",
+        ("Single Swing Door", "900x2100"),
+        ("Sliding Door", "900x2100"),
+    );
+}
+
+#[test]
+fn furniture_is_chosen_placed_and_undone_with_its_family() {
+    let mut h = Hand::new();
+    let before = h.families();
+    h.a.run("arch.component");
+    h.settle(4);
+    let chair = list(&h.a.ed.model, h.a.ed.cache_key(), Scope::All)
+        .iter()
+        .find(|i| i.family == "Chair")
+        .cloned()
+        .expect("a built-in chair");
+    h.choose("Chair", &chair.label());
+    assert_eq!(h.families(), before, "choosing loads nothing");
+    let depth = h.a.ed.undo_depth();
+    h.plan(2.0, 2.0);
+    assert!(h.loaded("Chair"), "{:?}", h.a.ed.status);
+    assert_eq!(h.a.ed.undo_depth(), depth + 1, "one undo step");
+    h.undo();
+    assert_eq!(h.families(), before);
+    assert_eq!(
+        h.a.prefs.recent_families.first(),
+        Some(&chair.label()),
+        "the last used leads the next list"
+    );
+}
+
+#[test]
+fn the_menu_without_loaded_families_lists_the_library_and_a_click_takes_it() {
+    let mut h = Hand::new();
+    for (cmd, scope) in [("arch.window", Scope::Window), ("arch.door", Scope::Door)] {
+        let items = list(&h.a.ed.model, h.a.ed.cache_key(), scope);
+        assert!(
+            items.iter().all(|i| i.type_id.is_none()),
+            "a new project has no door or window families"
+        );
+        assert!(items.len() >= 7, "{cmd}: {}", items.len());
+        assert_eq!(
+            h.a.type_choices(&h.ctx.clone(), cmd).len(),
+            items.len() + 1,
+            "{cmd}: all and the library row"
+        );
+    }
+    let first = list(&h.a.ed.model, h.a.ed.cache_key(), Scope::Window)[0].clone();
+    let r = ddc_ui::widgets::ribbon::button_rect(&h.ctx, "arch.window").unwrap();
+    h.click(egui::pos2(r.center().x, r.bottom() - 6.0));
+    h.settle(6);
+    let id = id_of(&first);
+    let row = ddc_ui::widgets::ribbon::button_rect(&h.ctx, &format!("arch.window#type{id}"))
+        .expect("the row is drawn");
+    h.click(row.center());
+    assert_eq!(h.a.ed.otool.ty.like, Some(id));
+    h.plan(3.0, 0.0);
+    assert_eq!(h.opening(), (first.family.clone(), first.ty.clone()));
+}
+
+#[test]
+fn a_family_the_project_has_is_neither_listed_twice_nor_overwritten() {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let def = ddc_model::library_source("Fixed Window").unwrap();
+    let renamed = def.replace("family Fixed Window", "family My Window");
+    let id = m.load_family(&renamed).unwrap();
+    assert_eq!(
+        ensure_family(&mut m, "Fixed Window", def).unwrap(),
+        id,
+        "the same uid is the same family"
+    );
+    assert_eq!(m.family_def(id).unwrap(), {
+        let again = ensure_family(&mut m, "My Window", def).unwrap();
+        m.family_def(again).unwrap()
+    });
+    assert_eq!(m.families().unwrap().len(), 1);
+    let items = list(&m, (0, 1), Scope::Window);
+    assert!(items
+        .iter()
+        .any(|i| i.family == "My Window" && i.type_id.is_some()));
+    assert!(items.iter().all(|i| i.family != "Fixed Window"));
+}
+
+#[test]
+fn thumbnails_take_the_colours_of_the_materials() {
+    let items = list(
+        &ddc_model::Model::open(":memory:").unwrap(),
+        (0, 2),
+        Scope::Window,
+    );
+    let w = items.iter().find(|i| i.family == "Fixed Window").unwrap();
+    let px = colored_rgba(&w.fam, &w.fam.types[0].values, 64).unwrap();
+    // glass lets the background through: some covered pixels are not opaque
+    assert!(
+        px.chunks(4).any(|p| p[3] > 0 && p[3] < 255),
+        "no see-through pixel"
+    );
+    let grey = px.chunks(4).filter(|p| p[3] == 255).any(|p| p[2] >= p[0]);
+    assert!(grey, "a PVC frame is not the old brown");
+}

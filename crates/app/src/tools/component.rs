@@ -303,6 +303,7 @@ fn add_to(
     s: &CompSpec,
 ) -> Result<usize, ddc_model::Error> {
     let had = m.family_id(fam)?;
+    let count = m.families()?.len();
     let fid = match had {
         Some(id) => id,
         None => {
@@ -311,7 +312,7 @@ fn add_to(
                 None => crate::complib::def_of(m, fam)
                     .ok_or_else(|| ddc_model::Error::Invalid(format!("no family {fam}")))?,
             };
-            m.load_family(&d)?
+            crate::fam_pick::ensure_family(m, fam, &d)?
         }
     };
     let tid = m
@@ -320,7 +321,8 @@ fn add_to(
     let spec = CompSpec { ctype: tid, ..s.clone() };
     // at the storey's own height a click on a pipe means the pipe above it
     m.mep_add_component(&spec, spec.at.2.abs() < 1e-9)?;
-    Ok(if had.is_some() { 1 } else { 2 })
+    crate::fam_pick::note_used(fam, ty);
+    Ok(if m.families()?.len() == count { 1 } else { 2 })
 }
 
 fn add_op(fam: String, ty: String, def: Option<Arc<str>>, s: CompSpec) -> Rec {

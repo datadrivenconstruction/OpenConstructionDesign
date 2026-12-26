@@ -508,6 +508,8 @@ struct TypeMenu {
     items: Vec<TypeChoice>,
 }
 
+/// The id of the row that opens the whole family library: kept whatever the search says.
+pub const LIBRARY_ROW: i64 = i64::MIN;
 /// Commands whose caret menu lists the project's types.
 pub const TYPED: &[&str] = &["arch.wall", "arch.door", "arch.window"];
 const TYPE_ROW_H: f32 = 40.0;
@@ -1378,7 +1380,10 @@ impl Ribbon {
                 }
             }
         };
+        // a list with a search field stays open while it is typed into; a pick closes it
+        let close = if ty.on { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
         let open = egui::Popup::menu(resp).align(popup_align(rtl))
+            .close_behavior(close)
             .show(|ui| {
                 ui.set_min_width(col_w);
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -1998,14 +2003,62 @@ fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Op
         let x = if rtl { cap.right() - 8.0 - g.size().x } else { cap.left() + 8.0 };
         ui.painter().galley(pos2(x, cap.top() + space::XS), g, ink);
     }
-    let mut out = None;
-    for t in &ty.items {
-        let r = type_row(ui, th, t, w, rtl);
-        note_rect(ui.ctx(), &format!("{}#type{}", ty.cmd, t.id), r.rect);
-        if r.clicked() {
-            out = Some(t.id);
+    let search = egui::Id::new(("ribbon.types.search", &ty.cmd));
+    let mut query: String = ui.data(|d| d.get_temp(search)).unwrap_or_default();
+    if ty.items.len() >= super::type_pick::SEARCH_MIN_ITEMS {
+        let edit = egui::TextEdit::singleline(&mut query)
+            .id(search)
+            .hint_text("\u{2315}")
+            .desired_width(w);
+        if ui.add(edit).changed() {
+            ui.data_mut(|d| d.insert_temp(search, query.clone()));
         }
     }
+    let q = super::type_pick::fold(&query);
+    let mut out = None;
+    let top = ui.cursor().top();
+    let room = (ui.ctx().screen_rect().bottom() - top - 2.0 * TYPE_ROW_H).max(3.0 * TYPE_ROW_H);
+    egui::ScrollArea::vertical()
+        .id_salt(("ribbon.types", &ty.cmd))
+        .max_height(room)
+        .show(ui, |ui| {
+            let mut group = "";
+            for t in &ty.items {
+                let tail = t.id == LIBRARY_ROW;
+                if !tail
+                    && !q.is_empty()
+                    && !super::type_pick::fold(&t.name).contains(&q)
+                    && !super::type_pick::fold(&t.detail).contains(&q)
+                {
+                    continue;
+                }
+                // `Family: Type` rows stand under their family
+                let family = t.name.split_once(": ").map_or("", |x| x.0);
+                if family != group {
+                    group = family;
+                    let g = ui.painter().layout_no_wrap(
+                        crate::rtl::display(family).into_owned(),
+                        th.font(Role::Caption),
+                        ink,
+                    );
+                    let (cap, _) = ui.allocate_exact_size(
+                        vec2(w.max(g.size().x + 16.0), g.size().y + 2.0 * space::XS),
+                        Sense::hover(),
+                    );
+                    let x = if rtl {
+                        cap.right() - 8.0 - g.size().x
+                    } else {
+                        cap.left() + 8.0
+                    };
+                    ui.painter().galley(pos2(x, cap.top() + space::XS), g, ink);
+                }
+                let r = type_row(ui, th, t, w, rtl);
+                note_rect(ui.ctx(), &format!("{}#type{}", ty.cmd, t.id), r.rect);
+                if r.clicked() {
+                    out = Some(t.id);
+                }
+            }
+        });
     out
 }
 

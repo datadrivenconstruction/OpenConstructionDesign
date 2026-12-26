@@ -63,6 +63,7 @@ pub mod xl_diff;
 pub mod xl_issue_list;
 pub mod import_win;
 mod level_win;
+pub(crate) mod fam_pick_view;
 mod ribbon_types;
 #[cfg(test)]
 mod props_contract;

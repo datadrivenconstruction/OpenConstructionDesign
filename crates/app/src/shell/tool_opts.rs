@@ -516,8 +516,9 @@ fn wall_more(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, ru: bool, ed:
 /// The ribbon's door/window type: picking one sets the sizes of the next placed opening.
 fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     let kind = ed.otool.ty.kind;
-    let rows = ed.model.opening_types(kind.model_name()).unwrap_or_default();
-    let items = super::type_items::opening_items(&rows, ed.tool.units, ru);
+    let scope = crate::fam_pick::Scope::of_opening(kind.model_name());
+    let rows = crate::fam_pick::list(&ed.model, ed.cache_key(), scope);
+    let items = super::type_items::family_items(&rows, ed.tool.units, ru);
     let mut pick = None;
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
@@ -528,8 +529,8 @@ fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
             .show(ui, th);
     });
     if let Some(Pick::Id(id)) = pick {
-        if let Some(r) = rows.iter().find(|r| r.id == id) {
-            ed.pick_opening_type(r);
+        if let Some(it) = rows.iter().find(|it| crate::fam_pick::id_of(it) == id) {
+            ed.pick_family_type(id, it.width, it.height, it.sill);
         }
     }
 }

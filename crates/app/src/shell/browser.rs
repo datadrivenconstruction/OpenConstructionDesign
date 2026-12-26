@@ -146,6 +146,23 @@ pub fn open_library_window() {
     with(|s| s.library.get_or_insert_with(Library::default).query.clear());
 }
 
+/// Opens the library window on the category of `scope`.
+pub(crate) fn open_library_on(scope: crate::fam_pick::Scope) {
+    use crate::fam_pick::Scope;
+    let category = match scope {
+        Scope::Door => Some(ddc_geom::component::Category::Door),
+        Scope::Window => Some(ddc_geom::component::Category::Window),
+        Scope::One(c) => Some(c),
+        Scope::Cats(c) => c.first().copied(),
+        Scope::All => None,
+    };
+    with(|s| {
+        let lib = s.library.get_or_insert_with(Library::default);
+        lib.query.clear();
+        lib.category = category.map(|c| c.name().to_string());
+    });
+}
+
 /// Screenshot script step `library-demo`: opens the library window; `what` is words joined by
 /// `+`: `part` (a STEP part read for the preview), `part-running` (that read held half way), `simple`, `advanced` (modules as they are), `all` (every module open), `type2` (the
 /// second type), `turn` (the preview turned 45 degrees), `recipes` (needs a family file with

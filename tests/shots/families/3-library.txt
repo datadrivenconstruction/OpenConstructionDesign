@@ -1,0 +1,3 @@
+library-demo simple
+frames 90
+shot library.png

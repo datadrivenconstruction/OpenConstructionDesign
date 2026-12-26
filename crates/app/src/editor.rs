@@ -1066,6 +1066,16 @@ impl Editor {
         }
     }
 
+    /// The next placed door or window takes family type `id` (a project type, or one held by
+    /// `fam_pick::hold`) with its sizes.
+    pub fn pick_family_type(&mut self, id: i64, width: Option<f64>, height: Option<f64>, sill: Option<f64>) {
+        let t = &mut self.otool.ty;
+        t.like = Some(id);
+        t.width = width.unwrap_or(t.width);
+        t.height = height.unwrap_or(t.height);
+        t.sill = sill.unwrap_or(t.sill);
+    }
+
     pub(crate) fn handle_opening(&mut self, e: Event) {
         match self.otool.handle(e) {
             OpOutcome::Nothing => {}
@@ -1125,7 +1135,27 @@ impl Editor {
     fn apply_add_opening(&mut self, s: &OpSpec) -> Result<i64, ddc_model::Error> {
         let id = match s.ty.kind {
             // doors and windows are typed fills; redo replays the choice, not a type id it made
-            Kind::Door | Kind::Window => self.model.add_opening_typed(s.wall, &s.model(), s.swing(), s.ty.like)?.0,
+            Kind::Door | Kind::Window => match crate::fam_pick::held(s.ty.like) {
+                // the family is loaded by the placement itself: one undo takes both
+                Some(lib) => {
+                    let (spec, swing) = (s.model(), s.swing());
+                    let id = self.model.step(|m| {
+                        let like = lib.ensure(m)?;
+                        m.add_opening_typed(s.wall, &spec, swing, Some(like))
+                    })?.0 .0;
+                    crate::fam_pick::note_used(&lib.family, &lib.ty);
+                    id
+                }
+                None => {
+                    let id = self.model.add_opening_typed(s.wall, &s.model(), s.swing(), s.ty.like)?.0;
+                    let q = "SELECT f.name, t.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=?1";
+                    let used = |t: i64| self.model.sql().query_row(q, [t], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)));
+                    if let Some(Ok((f, t))) = s.ty.like.map(used) {
+                        crate::fam_pick::note_used(&f, &t);
+                    }
+                    id
+                }
+            },
             Kind::Void => self.model.add_opening_with(s.wall, &s.model(), s.swing())?,
         };
         self.reload()?;

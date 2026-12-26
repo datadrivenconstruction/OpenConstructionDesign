@@ -524,6 +524,18 @@ pub struct Active {
     pub over_loop: bool,
 }
 
+/// The families a tool places; `None`: it takes none.
+pub(crate) fn family_scope(kind: Kind) -> Option<crate::fam_pick::Scope> {
+    use crate::fam_pick::Scope;
+    match kind {
+        Kind::Component => Some(Scope::All),
+        Kind::Terminal | Kind::Fixture | Kind::Light | Kind::Device | Kind::Equipment => {
+            Some(Scope::Cats(mep::categories(kind)))
+        }
+        _ => None,
+    }
+}
+
 impl Active {
     pub fn new(kind: Kind, ed: &Editor, lang: Lang) -> Active {
         let levels = ed.model.level_list().unwrap_or_default();
@@ -557,6 +569,9 @@ impl Active {
             types: match kind {
                 Kind::Floor | Kind::StructSlab => floor::types(ed, kind),
                 Kind::Component => component::type_labels(ed),
+                Kind::Terminal | Kind::Fixture | Kind::Light | Kind::Device | Kind::Equipment => {
+                    mep::device_labels(ed, kind)
+                }
                 _ => types(kind, &cat),
             },
             quarter: 0,
@@ -642,9 +657,8 @@ fn types(kind: Kind, cat: &Catalog) -> Vec<String> {
         Kind::Roof => with("agent_draft.type.roof", &["250", "300"]),
         Kind::Ceiling => with("agent_draft.type.ceiling", &["20", "50"]),
         Kind::Duct | Kind::Pipe | Kind::Tray | Kind::Conduit => vec![],
-        Kind::Terminal | Kind::Fixture | Kind::Light | Kind::Device | Kind::Equipment => {
-            mep::device_labels(kind)
-        }
+        // the point tools list families: `Active::new` asks `mep::device_labels`
+        Kind::Terminal | Kind::Fixture | Kind::Light | Kind::Device | Kind::Equipment => vec![],
         Kind::Connect | Kind::Disconnect | Kind::Route => vec![],
         Kind::Stair => vec![cat.t("agent_draft.type.stair")],
         Kind::Railing => with("agent_draft.type.railing", &["900", "1100"]),
