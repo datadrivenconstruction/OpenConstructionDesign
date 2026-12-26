@@ -47,8 +47,12 @@ def _axis(g, ends):
 
 @glyph("mirror", "mirror-draw")
 def mirror(g):
-    g.poly([(12, 6), (12, 26), (2, 26)], "body")
-    g.poly([(20, 6), (30, 26), (20, 26)], "act")
+    if g.m == 16:  # whole-pixel steps: a 16 px diagonal fades into the panel
+        g.path("M6 3V13H1V11H2V9H3V7H4V5H5V3Z", g.tone("ink"))
+        g.path("M10 3H11V5H12V7H13V9H14V11H15V13H10Z", g.tone("act"))
+    else:
+        g.poly([(12, 6), (12, 26), (2, 26)], "body")
+        g.poly([(20, 6), (30, 26), (20, 26)], "act")
     _axis(g, g.name == "mirror-draw")
 
 
@@ -122,9 +126,10 @@ def scale(g):
 
 
 def _pin(g, tone, dx=0):
-    g.poly([(x + dx, y) for x, y in [(8, 2), (24, 2), (24, 6), (20, 6), (20, 14), (26, 18), (26, 22),
+    dy = 2 if g.m == 16 else 0  # the thin point does not count as ink at 16 px
+    g.poly([(x + dx, y + dy) for x, y in [(8, 2), (24, 2), (24, 6), (20, 6), (20, 14), (26, 18), (26, 22),
                                      (6, 22), (6, 18), (12, 14), (12, 6), (8, 6)]], tone)
-    _free(g, [(14 + dx, 22), (18 + dx, 22), (16 + dx, 31)], "ink")
+    _free(g, [(14 + dx, 22 + dy), (18 + dx, 22 + dy), (16 + dx, 31 + dy)], "ink")
 
 
 @glyph("pin")
@@ -248,7 +253,7 @@ def hide(g):
 
 @glyph("reveal")
 def reveal(g):
-    _eye(g, "act", "ink", ring="paper")
+    _eye(g, "act_rim" if g.small else "act", "ink", ring="paper")
 
 
 @glyph("isolate")
