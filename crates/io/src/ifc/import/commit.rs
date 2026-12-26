@@ -533,19 +533,20 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
-    /// [`Self::done`] of a row on `wall` (its column `col`). When both were deleted here, the wall
-    /// has only a passing id: the row is compared under the id of the last import.
-    fn done_on_wall(
+    /// [`Self::done`] of a row on `host` (table, column of the row, id). A host that stays deleted
+    /// here has only a passing id: the row is compared under the id of the last import.
+    fn done_on_host(
         &mut self,
         kind: &'static str,
-        col: &str,
         index: usize,
         id: i64,
-        wall: Option<i64>,
+        host: Option<(&'static str, &str, i64)>,
     ) -> Result<(), Error> {
-        let Some(wall) = wall.filter(|w| self.dead.is_some() && self.zombies.contains(&("wall", *w))) else {
+        let Some((_, col, passing)) = host.filter(|h| self.zombies.contains(&(h.0, h.2))) else {
             return self.done(kind, index, id);
         };
+        // a row that lives on was moved to another host here, and the merge keeps that one
+        let lives = self.pending.is_some();
         let sql = format!("UPDATE {kind} SET {col}=?2 WHERE id=?1");
         let was = match self.guid(kind, index) {
             Some(g) => self.merge.base_value(self.db, g, col)?.as_ref().and_then(ddc_model::source::dec),
@@ -555,33 +556,38 @@ impl<'a> Linker<'a> {
             exec(self.db, &sql, params![id, was])?;
         }
         self.done(kind, index, id)?;
-        // `bury` finds the row by its wall
-        exec(self.db, &sql, params![id, wall])?;
+        if !lives {
+            // `bury` finds the row by its host
+            exec(self.db, &sql, params![id, passing])?;
+        }
         Ok(())
     }
 
     /// Drops the rows inserted for elements that stay deleted here (with their children,
-    /// properties and, for a wall, its openings).
+    /// properties and what stands on them).
     fn bury(&mut self) -> Result<(), Error> {
         let db = self.db;
         for (kind, id) in std::mem::take(&mut self.zombies) {
-            if kind == "wall" {
-                // what stands on a wall that stays deleted goes with it: no host left dangling,
-                // and no link left that a later row with the same id could be mistaken for
-                for (table, host) in [("opening", "wall"), ("comp", "host_wall")] {
-                    let ids = format!("SELECT id FROM {table} WHERE {host}=?1");
-                    exec(
-                        db,
-                        &format!("DELETE FROM prop WHERE kind='{table}' AND ref IN ({ids})"),
-                        [id],
-                    )?;
-                    exec(
-                        db,
-                        &format!("DELETE FROM ext_ref WHERE source=?2 AND kind='{table}' AND ref IN ({ids})"),
-                        params![id, self.source],
-                    )?;
-                    exec(db, &format!("DELETE FROM {table} WHERE {host}=?1"), [id])?;
-                }
+            // what stands on a host that stays deleted goes with it: no host left dangling,
+            // and no link left that a later row with the same id could be mistaken for
+            let standing: &[(&str, &str)] = match kind {
+                "wall" => &[("opening", "wall"), ("comp", "host_wall")],
+                "slab" => &[("comp", "host_slab")],
+                _ => &[],
+            };
+            for (table, host) in standing {
+                let ids = format!("SELECT id FROM {table} WHERE {host}=?1");
+                exec(
+                    db,
+                    &format!("DELETE FROM prop WHERE kind='{table}' AND ref IN ({ids})"),
+                    [id],
+                )?;
+                exec(
+                    db,
+                    &format!("DELETE FROM ext_ref WHERE source=?2 AND kind='{table}' AND ref IN ({ids})"),
+                    params![id, self.source],
+                )?;
+                exec(db, &format!("DELETE FROM {table} WHERE {host}=?1"), [id])?;
             }
             for (table, col) in children(kind) {
                 exec(db, &format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
@@ -1145,7 +1151,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
         };
         opening_ids.insert(i, id);
-        lk.done_on_wall("opening", "wall", i, id, Some(wl[o.wall]))?;
+        lk.done_on_host("opening", i, id, Some(("wall", "wall", wl[o.wall])))?;
         lk.link_only("opening_fill", i, id)?;
         // the IfcDoorType / IfcWindowType of the fill names the opening's type
         if let (Some(name), "door" | "window") = (lk.etypes.get(&("opening_fill", i)).copied(), o.kind.as_str()) {
@@ -1369,7 +1375,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
-        lk.done_on_wall("comp", "host_wall", k, id, wall)?;
+        let host = wall.map(|w| ("wall", "host_wall", w)).or(slab.map(|s| ("slab", "host_slab", s)));
+        lk.done_on_host("comp", k, id, host)?;
         comp_ids.push(id);
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
             lk.snaps.watermark(db, "opening_comp")?;
