@@ -203,21 +203,21 @@ local function rhs(h, b, t)
   ring(h / 2 - t, b / 2 - t, ri, true)
   return p
 end
--- the same without its top flange, which is a drilled plate of its own
-local function isec_open(h, b, tw, tf, r)
+-- the same without its flanges, which are plates of their own when the column is drilled
+local function isec_web(h, b, tw, tf, r)
   local p = {}
   for _, v in ipairs(isec(h, b, tw, tf, r)) do
-    if math.abs(v[1]) < b / 2 - 1e-6 or v[2] < 0 then p[#p + 1] = v end
+    if math.abs(v[1]) < b / 2 - 1e-6 then p[#p + 1] = v end
   end
   return p
 end
-local HEA500_OPEN = isec_open(0.490, 0.300, 0.012, 0.023, 0.027)
+local HEA500_WEB = isec_web(0.490, 0.300, 0.012, 0.023, 0.027)
 local HEA500 = isec(0.490, 0.300, 0.012, 0.023, 0.027)
 local HEA200 = isec(0.190, 0.200, 0.0065, 0.010, 0.018)
 local HEB360 = isec(0.360, 0.300, 0.0125, 0.0225, 0.027)
 local IPE400 = isec(0.400, 0.180, 0.0086, 0.0135, 0.021)
 local IPE200 = isec(0.200, 0.100, 0.0056, 0.0085, 0.012)
--- a purlin with bolt holes: its two tees and, between them, the drilled strip of web
+-- a purlin is three parts: its upper tee, the drilled web below it, and the lower flange, coped at the cleats
 local STRIP = 0.030
 local IPE200_TEE = {{0.0028, STRIP - 0.0005}}
 for _, v in ipairs(IPE200) do
@@ -702,10 +702,11 @@ end
 -- HEA 500 from z0 to z1 (over c), depth direction v; holes {y, z, r} go through the flange on the v side
 local function column(c, v, z0, z1, holes)
   if not holes then bar("column HEA 500", HEA500, c + Z * z0, c + Z * z1, Y, v, PAINT); return end
-  bar("column HEA 500", HEA500_OPEN, c + Z * z0, c + Z * z1, Y, v, PAINT)
-  local function f(y, z) return c + v * 0.222 + Y * y + Z * z end
+  bar("column HEA 500 web", HEA500_WEB, c + Z * z0, c + Z * z1, Y, v, PAINT)
+  local function f(y, z, x) return c + v * (x or 0.222) + Y * y + Z * z end
   local h = {}
   for i, k in ipairs(holes) do h[i] = {f(k[1], k[2]), k[3]} end
+  prism("column HEA 500 outer flange", {f(-0.150, z0, -0.245), f(0.150, z0, -0.245), f(0.150, z1, -0.245), f(-0.150, z1, -0.245)}, v * 0.023, PAINT)
   prism("column HEA 500 inner flange", {f(-0.150, z0), f(0.150, z0), f(0.150, z1), f(-0.150, z1)}, v * 0.023, PAINT, nil, h)
 end
 
@@ -726,11 +727,11 @@ local function base(c, sx, lod, cut, top, holes) -- c: column axis at floor leve
   for _, s in ipairs{-1, 1} do
     for _, y in ipairs{-0.085, 0.085} do -- stiffeners on both flanges
       plate_("base stiffener", {q(s * 0.245, y, z1), q(s * 0.380, y, z1), q(s * 0.380, y, z1 + 0.035),
-        q(s * 0.265, y, z1 + 0.230), q(s * 0.245, y, z1 + 0.230)}, Y, 0.015, PAINT)
+        q(s * 0.265, y, z1 + 0.200), q(s * 0.245, y, z1 + 0.200)}, Y, 0.015, PAINT)
       if lod > 0 then
         for _, w in ipairs{-1, 1} do
           weld(q(s * 0.245, y + w * 0.0075, z1), q(s * 0.380, y + w * 0.0075, z1), Z, Y * w, 0.007)
-          weld(q(s * 0.245, y + w * 0.0075, z1), q(s * 0.245, y + w * 0.0075, z1 + 0.230), X * s, Y * w, 0.007)
+          weld(q(s * 0.245, y + w * 0.0075, z1), q(s * 0.245, y + w * 0.0075, z1 + 0.200), X * s, Y * w, 0.007)
         end
       end
     end
@@ -977,12 +978,17 @@ local function purlins()
           local mat = eaves and PAINT .. ";ecc" or PAINT -- ecc: beside the column axis
           local function piece(y0, y1, at)
             local a, b = c + Y * y0, c + Y * y1
-            if #at == 0 then return bar("purlin IPE 200", IPE200, a, b, l.u, l.up, mat) end
+            local function p(y, x, h) return c + Y * y + l.u * x + l.up * h end
             bar("purlin IPE 200 upper tee", IPE200_TEE, a, b, l.u, l.up, mat)
-            bar("purlin IPE 200 lower tee", IPE200_TEE, a, b, l.u, -l.up, mat)
-            local e, holes = l.up * STRIP, {}
+            local holes = {}
             for n, y in ipairs(at) do holes[n] = {c + Y * y, HOLE12} end
-            plate_("purlin IPE 200 web", {a - e, b - e, b + e, a + e}, l.u, 0.0056, mat, holes)
+            plate_("purlin IPE 200 web", {p(y0, 0, -0.092), p(y1, 0, -0.092), p(y1, 0, STRIP), p(y0, 0, STRIP)}, l.u, 0.0056, mat, holes)
+            -- the cleats stand on the side of l.u: there the flange is cut back to the web
+            local m0, m1 = y0 < 0.5 and 0.100 or y0, y1 > bay - 0.5 and bay - 0.100 or y1
+            local h, e = -0.09575, 0.0028
+            local pts = m1 - m0 > 0.5 and {p(y0, -0.05, h), p(y1, -0.05, h), p(y1, e, h), p(m1, e, h), p(m1, 0.05, h), p(m0, 0.05, h), p(m0, e, h), p(y0, e, h)}
+              or {p(y0, -0.05, h), p(y1, -0.05, h), p(y1, e, h), p(y0, e, h)} -- the short ends past the gable frames
+            plate_("purlin IPE 200 lower flange", pts, l.up, 0.0085, mat)
           end
           local g, at = eaves and EAVES_GAP or 0, {}
           if h0 then at[1] = 0.055 end
@@ -1008,7 +1014,7 @@ local function purlins()
         local top, u, up = l.top, l.u, l.up
         local function q(a, b) return top + u * a + up * b end
         local function c(y, h) return top + u * 0.0066 + up * h + Y * y end
-local hole = function(y) return {c(y, 0.10), HOLE12} end
+        local hole = function(y) return {c(y, 0.10), HOLE12} end
         if i % #purlin_x == 1 then
           for _, sy in ipairs{-1, 1} do
             plate_("purlin cleat", {c(sy * 0.006, 0), c(sy * 0.09, 0), c(sy * 0.09, 0.14), c(sy * 0.07, 0.16), c(sy * 0.006, 0.16)}, u, 0.008, PAINT, bolted and {hole(sy * 0.055)})
