@@ -226,3 +226,31 @@ fn arcs_of_one_circle_are_compared_and_leaning_walls_are_not() {
         .unwrap();
     assert_eq!(s.count(), 1);
 }
+
+#[test]
+fn leaning_or_tapered_walls_of_one_shape_stand_twice() {
+    for column in ["lean=0.1", "top_scale=0.5"] {
+        let mut s = site();
+        let a = s.wall((0.0, 0.0), (5.0, 0.0));
+        let b = s.wall((0.0, 0.0), (5.0, 0.0));
+        let sql = format!("UPDATE wall SET {column} WHERE id IN (?1, ?2)");
+        s.m.db.execute(&sql, [a, b]).unwrap();
+        assert_eq!(
+            s.found(),
+            vec![("ai.check.wall_overlap", vec![a, b])],
+            "{column}"
+        );
+    }
+}
+
+#[test]
+fn a_wall_drifting_out_at_its_end_is_told_but_not_offered_for_removal() {
+    let mut s = site();
+    s.wall((0.0, 0.0), (8.0, 0.0));
+    s.wall((1.0, -0.02), (7.0, 0.02));
+    let rule = rules().iter().find(|r| r.id() == "duplicates").unwrap();
+    let mut out = vec![];
+    rule.run(&s.m, &CheckScope::All, &mut out).unwrap();
+    assert_eq!(out.len(), 1);
+    assert!(matches!(out[0].fix, Fix::None));
+}

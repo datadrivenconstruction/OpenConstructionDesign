@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Walls that stand in the same place, on one storey or across storeys, and walls that stand in
-//! a door opening. Parallel straight walls and arc walls of one circle are compared; leaning and
-//! tapered walls, curtain walls and doors in them are not judged.
+//! a door opening. Parallel straight walls and arc walls of one circle are compared; a leaning or
+//! tapered wall only with one of the same shape. Curtain walls, and doors in any of these, are not
+//! judged.
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
@@ -36,6 +37,9 @@ struct Wall {
     /// Faces across the axis, toward the left normal of a→b.
     side: (f64, f64),
     z: (f64, f64),
+    bulge: f64,
+    /// (lean, top_scale); such a wall is only compared with one of the same shape.
+    lean: (f64, f64),
 }
 
 /// A wall seen along another one: the common stretch and how deep the bodies overlap sideways.
@@ -60,6 +64,28 @@ struct Door {
 type Hole = (f64, f64, f64, f64);
 
 impl Wall {
+    fn upright(&self) -> bool {
+        self.lean == (0.0, 1.0)
+    }
+
+    /// Same axis, height and lean, drawn either way round.
+    fn same_shape(&self, g: &Wall) -> bool {
+        let near = |p: V2, q: V2| (p - q).len() <= 1e-3;
+        let same = |p: f64, q: f64| (p - q).abs() <= 1e-6;
+        let turn = if near(self.a, g.a) && near(self.b, g.b) {
+            1.0
+        } else if near(self.a, g.b) && near(self.b, g.a) {
+            -1.0
+        } else {
+            return false;
+        };
+        same(self.bulge, turn * g.bulge)
+            && same(self.lean.0, turn * g.lean.0)
+            && same(self.lean.1, g.lean.1)
+            && (self.z.0 - g.z.0).abs() <= 1e-3
+            && (self.z.1 - g.z.1).abs() <= 1e-3
+    }
+
     fn normal(&self) -> (V2, V2) {
         let u = (self.b - self.a) * (1.0 / self.len);
         (u, v2(-u.y, u.x))
@@ -301,8 +327,8 @@ fn load_walls(m: &Model) -> Result<Vec<Wall>, Error> {
     }
     let mut st = m.db.prepare(
         "SELECT w.id, w.level, w.wtype, w.ax, w.ay, w.bx, w.by, w.bulge, w.offset0, \
-         l.elevation + w.base_offset, w.height, w.top_profile FROM wall w \
-         JOIN level l ON l.id=w.level WHERE w.lean=0 AND w.top_scale=1 ORDER BY w.id",
+         l.elevation + w.base_offset, w.height, w.top_profile, w.lean, w.top_scale FROM wall w \
+         JOIN level l ON l.id=w.level ORDER BY w.id",
     )?;
     let mut rows = st.query([])?;
     let mut out = Vec::new();
@@ -335,6 +361,8 @@ fn load_walls(m: &Model) -> Result<Vec<Wall>, Error> {
             len,
             side: (o, o + total),
             z: (base, base + height),
+            bulge,
+            lean: (r.get(12)?, r.get(13)?),
         });
     }
     Ok(out)
@@ -451,6 +479,9 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
         if z.1 - z.0 <= HIGH || !(wanted(f) || wanted(g)) {
             return;
         }
+        if !(f.upright() && g.upright() || f.same_shape(g)) {
+            return;
+        }
         let Some(b) = f.beside(g) else { return };
         let common = b.t.1 - b.t.0;
         if b.depth <= SIDE
@@ -477,8 +508,17 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
                 && inner.arc.is_none()
                 && !holes.contains_key(&inner.id)
                 && b.t.1 - b.t.0 >= inner.len - 1e-3
-                && b.side.0 >= outer.side.0 - 1e-3
-                && b.side.1 <= outer.side.1 + 1e-3
+                // both ends: walls only nearly parallel drift apart along their length
+                && outer.arc.is_none()
+                && [inner.a, inner.b].into_iter().all(|p| {
+                    let off = (p - outer.a).dot(outer.normal().1);
+                    let side = if b.sign > 0.0 {
+                        (off + inner.side.0, off + inner.side.1)
+                    } else {
+                        (off - inner.side.1, off - inner.side.0)
+                    };
+                    side.0 >= outer.side.0 - 1e-3 && side.1 <= outer.side.1 + 1e-3
+                })
                 && inner.z.0 >= outer.z.0 - 1e-6
                 && inner.z.1 <= outer.z.1 + 1e-6
         };
@@ -507,6 +547,9 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
     for d in &doors {
         let i = index[&d.host];
         let host = &walls[i];
+        if !host.upright() {
+            continue;
+        }
         let t = (d.along + SIDE, d.along + d.width - SIDE);
         let mut near: Vec<usize> = grid.wide.iter().map(|&j| j as usize).collect();
         if let Some((a, b)) = cells(grid.bounds[i].0, grid.bounds[i].1) {
@@ -527,7 +570,12 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
         for j in near {
             let g = &walls[j];
             let height = d.z.1.min(g.z.1) - d.z.0.max(g.z.0);
-            if j == i || height <= HIGH || !grid.meet(i, j) || !(wanted(host) || wanted(g)) {
+            if j == i
+                || !g.upright()
+                || height <= HIGH
+                || !grid.meet(i, j)
+                || !(wanted(host) || wanted(g))
+            {
                 continue;
             }
             let inside = match host.beside(g) {
