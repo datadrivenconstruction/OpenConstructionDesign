@@ -157,6 +157,30 @@ fn a_pan_keeps_the_grabbed_point_under_the_cursor() {
     }
 }
 
+/// Pan, orbit with Shift, pan again without letting go: the second pan holds the point that is
+/// under the cursor then.
+#[test]
+fn a_pan_after_an_orbit_in_one_drag_holds_the_point_under_the_cursor() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let at = r.screen(1.5, 0.0, 1.0);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Middle, true, Modifiers::NONE)]);
+    r.frame(vec![Event::PointerMoved(at + STEP)]);
+    r.mods = Modifiers::SHIFT;
+    r.frame(vec![Event::PointerMoved(at + STEP * 2.0)]);
+    assert!(r.view.nav.held.is_none(), "the orbit kept the held point");
+    r.mods = Modifiers::NONE;
+    let mut last = at + STEP * 2.0;
+    for k in 1..=3 {
+        last = at + STEP * 2.0 + egui::vec2(-25.0, 15.0) * k as f32;
+        r.frame(vec![Event::PointerMoved(last)]);
+        let p = r.view.nav.held.expect("a held point");
+        let now = r.screen(f64::from(p.x), f64::from(p.y), f64::from(p.z) - r.ed.elevation);
+        assert!(now.distance(last) < 2.0, "step {k}: {now:?} for {last:?}");
+    }
+    r.frame(vec![Rig::btn(last, PointerButton::Middle, false, Modifiers::NONE)]);
+}
+
 /// One notch is one step in one frame, on the desktop (lines) and in a browser (pixels), with
 /// Ctrl too, and nothing follows; the point under the cursor stays.
 #[test]
@@ -340,6 +364,18 @@ fn frames_select_add_remove_and_follow_the_filter() {
     r.ed.pick_filter.off.insert("wall");
     frame_with(&mut r, all.left_top(), all.right_bottom(), Modifiers::NONE);
     assert!(set(&r).is_empty(), "the frame took a category the filter leaves out");
+}
+
+/// The other schemes keep their frame: the filter of the status bar does not hold for it.
+#[test]
+fn a_frame_of_the_other_schemes_takes_what_it_took() {
+    let (mut r, a, _) = two_walls(Scheme::Game, 8.0);
+    r.ed.pick_filter.off.insert("wall");
+    let c = r.screen(1.5, 0.0, 1.5);
+    let thin = egui::Rect::from_center_size(c, egui::vec2(16.0, 12.0));
+    r.view.e3.tool = Tool::Box;
+    frame_with(&mut r, thin.right_bottom(), thin.left_top(), Modifiers::NONE);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
 }
 
 /// The other schemes: Ctrl toggles, Shift is nothing special, as before.

@@ -338,7 +338,11 @@ impl Viewport {
             // F frames the selection; the double middle click shows the whole model
             let pro = crate::nav_scheme::is_pro();
             let key = !(pro && resp.double_clicked_by(PointerButton::Middle));
-            let sel = if key { self.sel_box(scene) } else { None };
+            let sel = match (pro, key) {
+                (true, true) => self.sel_box(scene),
+                (true, false) => None,
+                (false, _) => self.highlight.and_then(|r| scene.bounds_of(r)),
+            };
             let shown = if key { scene.focus } else { self.shown_box(scene) };
             let b = crate::view3d::Nav::frame_target(sel, shown, scene.bounds, self.clip());
             self.nav.fit_animated_in(&mut self.camera, b, aspect, rect);
@@ -367,7 +371,8 @@ impl Viewport {
             crate::nav_scheme::Gesture::Tool => *self.grab.get_or_insert(Vec2::ZERO) += d,
             crate::nav_scheme::Gesture::Pan | crate::nav_scheme::Gesture::Zoom if pro => {
                 let d = crate::nav_scheme::nav_delta(&resp, ui);
-                let from = ui.input(|i| i.pointer.press_origin());
+                // where the point was before this step: the press, or where an orbit left the pointer
+                let from = resp.interact_pointer_pos().map(|p| p - d);
                 let held = self.nav.held.or_else(|| {
                     let (x, y) = ndc(from?);
                     let ray = self.camera.ray(x, y, aspect);
@@ -383,6 +388,7 @@ impl Viewport {
             }
             crate::nav_scheme::Gesture::Pan | crate::nav_scheme::Gesture::Zoom => self.camera.pan(d.x, d.y, rect.height()),
             crate::nav_scheme::Gesture::Orbit if pro => {
+                self.nav.held = None;
                 if self.nav.pivot.is_none() && self.nav.walk.is_none() {
                     self.nav.pivot = self.orbit_pivot(scene);
                 }

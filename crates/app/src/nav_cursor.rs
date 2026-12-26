@@ -108,6 +108,16 @@ fn notch_px(d: egui::Vec2) -> Option<f32> {
     [120.0, 100.0].into_iter().find(|u| d.x == 0.0 && y >= 100.0 && whole(*u))
 }
 
+/// Notches of a wheel event; `None` for a touchpad. A desktop window counts a notch as one line, a
+/// browser that reports lines (Firefox) as three, never as less than one step.
+fn notches(unit: egui::MouseWheelUnit, d: egui::Vec2, web: bool) -> Option<f32> {
+    match unit {
+        egui::MouseWheelUnit::Point => notch_px(d).map(|u| d.y / u),
+        egui::MouseWheelUnit::Line if web && d.y != 0.0 => Some((d.y.abs() / 3.0).round().max(1.0).copysign(d.y)),
+        _ => Some(d.y),
+    }
+}
+
 /// The wheel of the default scheme, from the events of this frame and not from egui's smoothed
 /// scroll: every notch is one step at once, with Ctrl too. A touchpad scroll pans, a pinch
 /// (a small scroll with Ctrl) zooms finely. Shift turns the scroll sideways, as egui does.
@@ -117,11 +127,7 @@ fn pro_wheel(i: &egui::InputState) -> WheelNav {
         match e {
             egui::Event::Zoom(z) => n.zoom *= z,
             egui::Event::MouseWheel { unit, delta, modifiers } => {
-                let notches = match unit {
-                    egui::MouseWheelUnit::Point => notch_px(*delta).map(|u| delta.y / u),
-                    _ => Some(delta.y),
-                };
-                match notches {
+                match notches(*unit, *delta, cfg!(target_arch = "wasm32")) {
                     Some(k) if modifiers.command || !modifiers.shift => n.zoom *= crate::nav_scheme::pro::WHEEL_STEP.powf(k),
                     Some(_) => {}
                     None if modifiers.command => n.zoom *= (delta.y / 200.0).exp(),
@@ -233,6 +239,24 @@ mod tests {
         assert_eq!(drag_of(true, false, false, true), Drag::Tool);
         assert_eq!(drag_of(true, false, true, true), Drag::None);
         assert_eq!(drag_of(false, false, false, false), Drag::None);
+    }
+
+    #[test]
+    fn a_notch_is_one_step_in_every_unit() {
+        use egui::{vec2, MouseWheelUnit as U};
+        for (unit, y, web, want) in [
+            (U::Line, 1.0, false, Some(1.0)),
+            (U::Line, -3.0, false, Some(-3.0)),
+            (U::Line, 3.0, true, Some(1.0)),
+            (U::Line, -6.0, true, Some(-2.0)),
+            (U::Line, 1.0, true, Some(1.0)),
+            (U::Line, 0.0, true, Some(0.0)),
+            (U::Page, -1.0, true, Some(-1.0)),
+            (U::Point, 120.0, true, Some(1.0)),
+            (U::Point, 7.5, true, None),
+        ] {
+            assert_eq!(notches(unit, vec2(0.0, y), web), want, "{unit:?} {y} web {web}");
+        }
     }
 
     #[test]

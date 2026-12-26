@@ -1487,7 +1487,9 @@ impl Edit3d {
                 self.drag = None;
                 let mut ts =
                     bodies.in_box_in(scene, &cam, r, crossing, if pending { &exact } else { &q });
-                ts.retain(|t| ed.pick_filter.allows_target(ed, *t));
+                if crate::nav_scheme::is_pro() {
+                    ts.retain(|t| ed.pick_filter.allows_target(ed, *t));
+                }
                 if SelMods::of(&mods) == SelMods::Remove {
                     ts = crate::selection::combine(&self.sel, &ts, false, true);
                 } else if mods.ctrl {
