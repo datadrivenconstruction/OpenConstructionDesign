@@ -523,21 +523,21 @@ pub fn picks(m: &Model, items: &[(&'static str, i64)]) -> Vec<Pick> {
     let [("wall", _)] = ks.as_slice() else { return vec![] };
     let ids: Vec<i64> = items.iter().map(|i| i.1).collect();
     let Ok(levels) = modify_plan::levels(m) else { return vec![] };
-    let mut own: Vec<i64> = ids.iter().filter_map(|&id| crate::edit3d::grips::wall_spec(m, id).ok().map(|s| s.level)).collect();
+    // a failed read gives no lists, never shorter ones: a window keeps what it is given
+    let Ok(specs) = ids.iter().map(|&id| crate::edit3d::grips::wall_spec(m, id)).collect::<Result<Vec<_>, _>>() else { return vec![] };
+    let mut own: Vec<i64> = specs.iter().map(|s| s.level).collect();
     own.sort_unstable();
     own.dedup();
     let floor = levels.iter().filter(|l| own.contains(&l.0)).map(|l| l.2).fold(f64::MIN, f64::max);
     let mut top = vec![("none".to_string(), crate::tr("click.top.none", &[]))];
     top.extend(levels.iter().filter(|l| l.2 > floor + 1e-9).map(|l| (format!("level {}", l.1), l.1.clone())));
-    let roofs: Vec<i64> = own
-        .iter()
-        .flat_map(|&lv| {
-            let mut st = m.sql().prepare_cached("SELECT id FROM roof WHERE level=?1 ORDER BY id").ok();
-            st.as_mut()
-                .and_then(|st| st.query_map([lv], |r| r.get::<_, i64>(0)).ok().map(|it| it.flatten().collect::<Vec<_>>()))
-                .unwrap_or_default()
-        })
-        .collect();
+    let on_level = |lv: i64| -> Result<Vec<i64>, ddc_model::Error> {
+        let mut st = m.sql().prepare_cached("SELECT id FROM roof WHERE level=?1 ORDER BY id")?;
+        let rows = st.query_map([lv], |r| r.get::<_, i64>(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    };
+    let Ok(roofs) = own.iter().map(|&lv| on_level(lv)).collect::<Result<Vec<_>, _>>() else { return vec![] };
+    let roofs = roofs.concat();
     top.extend(roofs.into_iter().map(|r| (format!("roof {r}"), crate::tr("click.top.roof", &[("n", r.to_string().as_str())]))));
     let joins = || JOINS.iter().map(|j| (j.to_string(), crate::tr(&format!("click.join.{j}"), &[]))).collect::<Vec<_>>();
     [pick(m, "wall", &ids, "top", top), pick(m, "wall", &ids, "join_a", joins()), pick(m, "wall", &ids, "join_b", joins())]

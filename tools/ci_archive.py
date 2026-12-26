@@ -44,11 +44,11 @@ CRATE_MIN = {
 }
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
 GROUPS = {
-    "app": ("build ddc-app", "ddc-app", 8),
+    "app": ("build ddc-app", "ddc-app+test-hooks", 8),
     # ddc-cli builds and tests in its own job beside the app build, which it no longer lengthens
-    "cli": ("test ddc-cli", "ddc-cli!", 0),
-    # link adds the elements.parquet writer and the contract check to the run of ddc-io
-    "libs": ("build libs", "ddc-io+link ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 4),
+    "cli": ("test ddc-cli", "ddc-cli+link!", 0),
+    # a test file behind a feature compiles empty without it: link and test-hooks name those features
+    "libs": ("build libs", "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 4),
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
     # mock-erp runs the link client against the in-process ERP
     "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 2),
@@ -136,8 +136,6 @@ def build(group, out, tier, specs):
         manifest[crate] = {"pkg": pkg, "exes": exes, "bins": bins, "here": here}
         # the rest of what the crate's job built and checked before
         rest = [["cargo", "build", "-p", crate, "--all-targets", "--locked", *fa]] if crate not in ci_shard.WEIGHTS else []
-        if crate == "ddc-cli":
-            rest.append(["cargo", "check", "-p", "ddc-cli", "--features", "link", "--locked"])
         for c in rest:
             print("+ " + " ".join(c), flush=True)
             if subprocess.run(c, cwd=ROOT).returncode != 0:
@@ -161,6 +159,12 @@ def build(group, out, tier, specs):
             for exe, args in calls(manifest[crate], [(crate, "crate", None)], crate, tier):
                 run_binary(o, manifest[crate], exe, args)
             red |= bool(known_tests.report(crate, o, unfinished, timing))
+        if crate == "ddc-cli":
+            # last: it replaces target/debug/ddc, which the tests above start, by the build without link
+            c = ["cargo", "test", "-p", "ddc-cli", "--locked", "--test", "help_build"]
+            print("+ " + " ".join(c), flush=True)
+            if subprocess.run(c, cwd=ROOT).returncode != 0:
+                failed.append(" ".join(c))
     with open(os.path.join(out, group + ".json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f)
     print(f"packing {group}: {len(files)} paths", flush=True)

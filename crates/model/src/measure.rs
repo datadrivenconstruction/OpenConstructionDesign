@@ -1336,21 +1336,23 @@ impl Model {
 
     /// Measurements of a view, by id (rows of an unknown kind are skipped).
     pub fn measures_in_view(&self, view: ViewKey) -> Result<Vec<MeasureInfo>, Error> {
-        let (vk, vr) = view.parts();
-        let rows: Vec<Row> = {
-            let mut st = self.db.prepare_cached(&format!(
-                "SELECT {COLS} FROM measure WHERE view_kind=?1 AND view_ref=?2 ORDER BY id"
-            ))?;
-            let v = st.query_map(params![vk, vr], read_row)?.collect::<Result<_, _>>()?;
-            v
-        };
-        let mut out = vec![];
-        for (id, spec) in rows {
-            if let Some(s) = spec {
-                out.push(info_of(&self.db, id, s)?);
+        self.read_cached("measures_in_view", crate::read_cache::word(view.parts().0), view.parts().1, || {
+            let (vk, vr) = view.parts();
+            let rows: Vec<Row> = {
+                let mut st = self.db.prepare_cached(&format!(
+                    "SELECT {COLS} FROM measure WHERE view_kind=?1 AND view_ref=?2 ORDER BY id"
+                ))?;
+                let v = st.query_map(params![vk, vr], read_row)?.collect::<Result<_, _>>()?;
+                v
+            };
+            let mut out = vec![];
+            for (id, spec) in rows {
+                if let Some(s) = spec {
+                    out.push(info_of(&self.db, id, s)?);
+                }
             }
-        }
-        Ok(out)
+            Ok(out)
+        })
     }
 }
 

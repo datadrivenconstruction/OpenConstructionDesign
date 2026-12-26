@@ -29,7 +29,11 @@ impl Side {
 
 /// What the wall stores: `Auto` when no value is set in the model.
 pub fn side_of(m: &Model, wall: i64) -> Side {
-    match ddc_io::ifc::wall_flag_set(m, wall) {
+    side(ddc_io::ifc::wall_flag_set(m, wall))
+}
+
+fn side(set: Option<bool>) -> Side {
+    match set {
         None => Side::Auto,
         Some(true) => Side::Exterior,
         Some(false) => Side::Interior,
@@ -62,7 +66,7 @@ thread_local! {
 type LevelRegions = BTreeMap<i64, Arc<Vec<Region>>>;
 
 /// The closed wall regions of a level, kept for the model state they were built from.
-fn regions(ctx: &egui::Context, ed: &Editor, level: i64) -> Arc<Vec<Region>> {
+fn regions(ctx: &egui::Context, ed: &Editor, level: i64) -> Result<Arc<Vec<Region>>, ddc_model::Error> {
     let key = egui::Id::new("wall_ext_ui.regions");
     let state = (ed.model.serial(), ed.revision);
     let held = ctx.data(|d| d.get_temp::<((u64, u64), Arc<LevelRegions>)>(key));
@@ -71,26 +75,28 @@ fn regions(ctx: &egui::Context, ed: &Editor, level: i64) -> Arc<Vec<Region>> {
         _ => Arc::default(),
     };
     if let Some(r) = all.get(&level) {
-        return r.clone();
+        return Ok(r.clone());
     }
     #[cfg(test)]
     LEVELS_READ.with(|n| n.set(n.get() + 1));
-    let r = Arc::new(ed.model.wall_regions(level).unwrap_or_default());
+    let r = Arc::new(ed.model.wall_regions(level)?);
     Arc::make_mut(&mut all).insert(level, r.clone());
     ctx.data_mut(|d| d.insert_temp(key, (state, all)));
-    r
+    Ok(r)
 }
 
 /// The flag of one wall: only its own level is looked at.
-fn flag(ctx: &egui::Context, ed: &Editor, wall: i64) -> Option<bool> {
+fn flag(ctx: &egui::Context, ed: &Editor, wall: i64) -> Result<Option<bool>, ddc_model::Error> {
     let sql = "SELECT level FROM wall WHERE id=?1";
-    let level: i64 = ed.model.sql().query_row(sql, [wall], |r| r.get(0)).ok()?;
-    ddc_io::ifc::wall_flag_in(&ed.model, level, wall, &regions(ctx, ed, level))
+    let level: i64 = ed.model.sql().query_row(sql, [wall], |r| r.get(0))?;
+    let regions = regions(ctx, ed, level)?;
+    ddc_io::ifc::try_wall_flag_in(&ed.model, level, wall, &regions).map_err(ddc_model::Error::Invalid)
 }
 
 /// The "Exterior / interior" row of a wall.
 pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
-    let cur = side_of(&ed.model, wall);
+    let kept = || -> Result<_, ddc_model::Error> { Ok(side(ddc_io::ifc::try_wall_flag_set(&ed.model, wall)?)) };
+    let cur = ed.model.read_cached("wall_side", wall, 0, kept).unwrap_or(Side::Auto);
     let word = |ext: bool| {
         tr(
             if ext {
@@ -101,7 +107,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
             &[],
         )
     };
-    let auto = match flag(ui.ctx(), ed, wall) {
+    let found = ed.model.read_cached("wall_flag", wall, 0, || flag(ui.ctx(), ed, wall));
+    let auto = match found.ok().flatten() {
         Some(e) => tr("wall_ext.auto_is", &[("side", &word(e))]),
         None => tr("wall_ext.auto", &[]),
     };
@@ -125,11 +132,18 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
 /// and, at a level, the offset above it. The same values and steps as the bar and the
 /// assistant (`top`, `top_offset`), one undo step each.
 pub fn show_top(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
+    // the words of the list are in the interface language
+    let lang = ddc_ui::i18n::current() as i64;
     let items = [("wall", wall)];
-    let Some(pick) = crate::click_edit::picks(&ed.model, &items).into_iter().find(|p| p.name == "top") else { return };
-    let own = |name: &str| crate::elem::api::own_value(&ed.model, "wall", wall, name).and_then(|r| r.value);
-    let now = own("top").unwrap_or_default();
-    let offset = own("top_offset").and_then(|v| ddc_model::num_text::parse_stored(&v));
+    let read = || -> Result<_, ddc_model::Error> {
+        let pick = crate::click_edit::picks(&ed.model, &items).into_iter().find(|p| p.name == "top");
+        let own = |name: &str| crate::elem::api::own_value(&ed.model, "wall", wall, name).and_then(|r| r.value);
+        let offset = own("top_offset").and_then(|v| ddc_model::num_text::parse_stored(&v));
+        // no list or no value may be a failed read: an error is not kept
+        let missing = || ddc_model::Error::Invalid("the wall has no top".into());
+        Ok((pick.ok_or_else(missing)?, own("top").ok_or_else(missing)?, offset))
+    };
+    let Ok((pick, now, offset)) = ed.model.read_cached("wall_top", wall, lang, read) else { return };
     let names: Vec<&str> = pick.options.iter().map(|o| o.1.as_str()).collect();
     let mut at = pick.current.unwrap_or(usize::MAX);
     let u = ed.tool.units;
@@ -219,7 +233,7 @@ mod tests {
         let same = |ed: &Editor, ids: &[i64]| {
             let all = ddc_io::ifc::wall_flags(&ed.model).unwrap();
             for id in ids {
-                assert_eq!(flag(&ctx, ed, *id), all.get(id).copied(), "wall {id}");
+                assert_eq!(flag(&ctx, ed, *id).unwrap(), all.get(id).copied(), "wall {id}");
             }
         };
         reads();
@@ -239,7 +253,7 @@ mod tests {
         same(&ed, &low);
         ed.replace_model(Model::open(":memory:").unwrap()).unwrap();
         assert_ne!(ed.model.serial(), serial);
-        assert_eq!(flag(&ctx, &ed, low[0]), None, "another model");
+        assert_eq!(flag(&ctx, &ed, low[0]).ok().flatten(), None, "another model");
     }
 
     #[test]

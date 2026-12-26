@@ -229,14 +229,20 @@ fn preview(space: MarkupSpace, at: Option<[f64; 3]>) -> Option<Markup> {
 }
 
 fn open_in(ed: &Editor, space: MarkupSpace) -> Vec<Markup> {
-    let q = MarkupQuery { space: Some(space), ..Default::default() };
-    ed.model
-        .markup_find(&q)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|r| !matches!(r.status.as_str(), "resolved" | "closed"))
-        .map(|r| r.markup)
-        .collect()
+    let at = hash_of(&space);
+    let read = || -> Result<_, ddc_model::Error> {
+        let q = MarkupQuery { space: Some(space), ..Default::default() };
+        let rows = ed.model.markup_find(&q)?;
+        Ok(rows.into_iter().filter(|r| !matches!(r.status.as_str(), "resolved" | "closed")).map(|r| r.markup).collect::<Vec<Markup>>())
+    };
+    ed.model.read_cached("open_markups", at, 0, read).unwrap_or_default()
+}
+
+fn hash_of(v: &impl std::hash::Hash) -> i64 {
+    use std::hash::{DefaultHasher, Hasher};
+    let mut h = DefaultHasher::new();
+    v.hash(&mut h);
+    h.finish() as i64
 }
 
 fn colour(m: &Markup) -> Color32 {

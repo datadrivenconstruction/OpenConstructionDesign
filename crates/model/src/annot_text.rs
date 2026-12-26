@@ -1555,28 +1555,30 @@ impl Model {
 
     /// Annotation scale of a view on screen: the set one, else the sheet's first screen, else 1:100.
     pub fn anno_scale(&self, view: AnnoView) -> Result<f64, Error> {
-        let (k, id) = view.code();
-        let own: Option<f64> = self
-            .db
-            .query_row(
-                "SELECT scale FROM anno_view_scale WHERE view_kind=?1 AND view_id=?2",
-                params![k, id],
-                |r| r.get(0),
-            )
-            .optional()?;
-        if let Some(s) = own {
-            return Ok(s);
-        }
-        let sql = match view {
-            AnnoView::Plan(_) => "SELECT scale FROM viewport WHERE level=?1 ORDER BY id LIMIT 1",
-            AnnoView::Section(_) => {
-                "SELECT scale FROM viewport WHERE view_def=?1 ORDER BY id LIMIT 1"
+        self.read_cached("anno_scale", crate::read_cache::word(view.code().0), view.code().1, || {
+            let (k, id) = view.code();
+            let own: Option<f64> = self
+                .db
+                .query_row(
+                    "SELECT scale FROM anno_view_scale WHERE view_kind=?1 AND view_id=?2",
+                    params![k, id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(s) = own {
+                return Ok(s);
             }
-            AnnoView::Legend(_) => "SELECT scale FROM anno_legend WHERE id=?1",
-            AnnoView::Drafting(_) => "SELECT scale FROM anno_drafting WHERE id=?1",
-        };
-        let placed: Option<f64> = self.db.query_row(sql, [id], |r| r.get(0)).optional()?;
-        Ok(placed.unwrap_or(100.0))
+            let sql = match view {
+                AnnoView::Plan(_) => "SELECT scale FROM viewport WHERE level=?1 ORDER BY id LIMIT 1",
+                AnnoView::Section(_) => {
+                    "SELECT scale FROM viewport WHERE view_def=?1 ORDER BY id LIMIT 1"
+                }
+                AnnoView::Legend(_) => "SELECT scale FROM anno_legend WHERE id=?1",
+                AnnoView::Drafting(_) => "SELECT scale FROM anno_drafting WHERE id=?1",
+            };
+            let placed: Option<f64> = self.db.query_row(sql, [id], |r| r.get(0)).optional()?;
+            Ok(placed.unwrap_or(100.0))
+        })
     }
 
     pub fn set_anno_scale(&mut self, view: AnnoView, scale: f64) -> Result<(), Error> {

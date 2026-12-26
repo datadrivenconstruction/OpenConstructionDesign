@@ -934,7 +934,9 @@ pub(crate) fn plan_lod(db: &Connection, level: i64) -> Result<Lod, Error> {
 
 impl Model {
     pub fn view_gfx(&self, v: ViewKey) -> Result<ViewGfxState, Error> {
-        state(&self.db, v)
+        self.read_cached("view_gfx", crate::read_cache::word(v.parts().0), v.parts().1, || {
+            state(&self.db, v)
+        })
     }
 
     /// View range of a level's plan (template applied); the default when nothing is stored.
@@ -1001,16 +1003,18 @@ impl Model {
     // ---- templates ----
 
     pub fn view_templates(&self) -> Result<Vec<ViewTemplate>, Error> {
-        let ids: Vec<i64> = {
-            let mut st = self
-                .db
-                .prepare("SELECT id FROM view_template ORDER BY name")?;
-            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-            v
-        };
-        ids.into_iter()
-            .map(|id| need_template(&self.db, id))
-            .collect()
+        self.read_cached("view_templates", 0, 0, || {
+            let ids: Vec<i64> = {
+                let mut st = self
+                    .db
+                    .prepare("SELECT id FROM view_template ORDER BY name")?;
+                let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+                v
+            };
+            ids.into_iter()
+                .map(|id| need_template(&self.db, id))
+                .collect()
+        })
     }
 
     /// A template from the effective view settings.

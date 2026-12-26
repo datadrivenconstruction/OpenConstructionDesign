@@ -1382,27 +1382,29 @@ impl Model {
 
     /// View phase and filter; with no row, the last phase without a filter.
     pub fn view_phase(&self, v: ViewKey) -> Result<ViewPhase, Error> {
-        let (k, r) = v.parts();
-        let row: Option<(i64, String)> = self
-            .db
-            .prepare_cached(
-                "SELECT phase, filter FROM view_phase WHERE vkind=?1 AND ref=?2 \
-                 AND phase IN (SELECT id FROM phase)",
-            )?
-            .query_row(params![k, r], |r| Ok((r.get(0)?, r.get(1)?)))
-            .optional()?;
-        Ok(match row {
-            Some((phase, f)) => ViewPhase {
-                phase,
-                filter: PhaseFilter::from_key(&f).unwrap_or_default(),
-            },
-            None => ViewPhase {
-                phase: load_phases(&self.db)?
-                    .last()
-                    .map(|p| p.id)
-                    .ok_or_else(|| bad("model has no phases".into()))?,
-                filter: PhaseFilter::Off,
-            },
+        self.read_cached("view_phase", crate::read_cache::word(v.parts().0), v.parts().1, || {
+            let (k, r) = v.parts();
+            let row: Option<(i64, String)> = self
+                .db
+                .prepare_cached(
+                    "SELECT phase, filter FROM view_phase WHERE vkind=?1 AND ref=?2 \
+                     AND phase IN (SELECT id FROM phase)",
+                )?
+                .query_row(params![k, r], |r| Ok((r.get(0)?, r.get(1)?)))
+                .optional()?;
+            Ok(match row {
+                Some((phase, f)) => ViewPhase {
+                    phase,
+                    filter: PhaseFilter::from_key(&f).unwrap_or_default(),
+                },
+                None => ViewPhase {
+                    phase: load_phases(&self.db)?
+                        .last()
+                        .map(|p| p.id)
+                        .ok_or_else(|| bad("model has no phases".into()))?,
+                    filter: PhaseFilter::Off,
+                },
+            })
         })
     }
 

@@ -233,19 +233,21 @@ impl Model {
     }
 
     pub fn draftings(&self) -> Result<Vec<DraftingDef>, Error> {
-        let mut st = self
-            .db
-            .prepare_cached("SELECT id,name,scale FROM anno_drafting ORDER BY name, id")?;
-        let v = st
-            .query_map([], |r| {
-                Ok(DraftingDef {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    scale: r.get(2)?,
-                })
-            })?
-            .collect::<Result<_, _>>()?;
-        Ok(v)
+        self.read_cached("draftings", 0, 0, || {
+            let mut st = self
+                .db
+                .prepare_cached("SELECT id,name,scale FROM anno_drafting ORDER BY name, id")?;
+            let v = st
+                .query_map([], |r| {
+                    Ok(DraftingDef {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        scale: r.get(2)?,
+                    })
+                })?
+                .collect::<Result<_, _>>()?;
+            Ok(v)
+        })
     }
 
     pub fn drafting(&self, id: i64) -> Result<DraftingDef, Error> {

@@ -650,45 +650,47 @@ impl Model {
     /// Edges on `level` whose source wall was deleted or which cannot follow; one query when
     /// there are none (drawn every frame).
     pub fn boundary_warnings(&self, level: i64) -> Result<Vec<BoundaryWarning>, Error> {
-        let rows: Vec<(String, i64, i64, i64)> = {
-            let mut st = self.db.prepare_cached(
-                "SELECT host_kind, host, edge, state FROM boundary_link WHERE state<>0 \
-                 ORDER BY host_kind, host, edge",
-            )?;
-            let v = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
-                .collect::<Result<_, _>>()?;
-            v
-        };
-        let mut out = vec![];
-        for (kind, id, edge, state) in rows {
-            let (Some(host), Some(_)) = (host_enum(&kind, id), host_of(&kind)) else {
-                continue;
+        self.read_cached("boundary_warnings", level, 0, || {
+            let rows: Vec<(String, i64, i64, i64)> = {
+                let mut st = self.db.prepare_cached(
+                    "SELECT host_kind, host, edge, state FROM boundary_link WHERE state<>0 \
+                     ORDER BY host_kind, host, edge",
+                )?;
+                let v = st
+                    .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+                    .collect::<Result<_, _>>()?;
+                v
             };
-            let lv: Option<i64> = self
-                .db
-                .query_row(&format!("SELECT level FROM {kind} WHERE id=?1"), [id], |r| {
-                    r.get(0)
-                })
-                .optional()?;
-            if lv != Some(level) {
-                continue;
+            let mut out = vec![];
+            for (kind, id, edge, state) in rows {
+                let (Some(host), Some(_)) = (host_enum(&kind, id), host_of(&kind)) else {
+                    continue;
+                };
+                let lv: Option<i64> = self
+                    .db
+                    .query_row(&format!("SELECT level FROM {kind} WHERE id=?1"), [id], |r| {
+                        r.get(0)
+                    })
+                    .optional()?;
+                if lv != Some(level) {
+                    continue;
+                }
+                let Some(text) = sketch_text_of(&self.db, &kind, id)? else {
+                    continue;
+                };
+                let sk = parse_sketch(&text)?;
+                if let Some(&SketchCurve::Line { a, b }) = sk.curves.get(edge.max(0) as usize) {
+                    out.push(BoundaryWarning {
+                        host,
+                        edge: edge.max(0) as usize,
+                        a,
+                        b,
+                        state: LinkState::from_code(state),
+                    });
+                }
             }
-            let Some(text) = sketch_text_of(&self.db, &kind, id)? else {
-                continue;
-            };
-            let sk = parse_sketch(&text)?;
-            if let Some(&SketchCurve::Line { a, b }) = sk.curves.get(edge.max(0) as usize) {
-                out.push(BoundaryWarning {
-                    host,
-                    edge: edge.max(0) as usize,
-                    a,
-                    b,
-                    state: LinkState::from_code(state),
-                });
-            }
-        }
-        Ok(out)
+            Ok(out)
+        })
     }
 
     /// «Unlink»: the edges stay where they are and stop following (`edges` empty — all).
