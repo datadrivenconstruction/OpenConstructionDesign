@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Which buttons select and which move the view in 3D, plan, section and sheet. Without a middle button hold Space and drag. Standard (Shift + Middle: orbit around the selection).",
  "settings.nav_scheme.pro": "Standard: left selects, middle pans",
  "settings.nav_scheme.game": "Game: right orbits, near walls hidden",
- "settings.nav_scheme.classic": "Old: left button orbits"
+ "settings.nav_scheme.classic": "Old: left button orbits",
+ "cmd.view.zoom_in": "Zoom in",
+ "cmd.view.zoom_in.desc": "Brings the view closer. Hold the key to keep zooming.",
+ "cmd.view.zoom_out": "Zoom out",
+ "cmd.view.zoom_out.desc": "Takes the view further away. Hold the key to keep zooming.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Two fingers move the view, a pinch or Ctrl with two fingers zooms, Alt with two fingers turns the view in 3D. A mouse wheel then moves the view too: zoom with Ctrl + wheel.",
+ "settings.nav_touchpad_on": "Two fingers move the view"
 }

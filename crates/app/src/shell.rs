@@ -104,6 +104,8 @@ mod start_card_tests;
 #[cfg(test)]
 mod ann_nav_tests;
 #[cfg(test)]
+mod nav_keys_tests;
+#[cfg(test)]
 mod nav_space_tests;
 #[cfg(test)]
 mod undo_toast_tests;
@@ -200,6 +202,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::outline_cleanup::register,
     browser_rows::register,
     crate::view_cmds::register,
+    crate::nav_keys::register,
     crate::view_panes::register,
     crate::query_win::register,
     crate::scripts_win::register,
@@ -1052,6 +1055,8 @@ impl EditorApp {
                 self.plan.fit(&self.ed);
                 self.view.refit();
                 self.sview.refit();
+                crate::sheet_view::refit();
+                crate::drafting_view::refit();
             }
             // the whole project's units change only by the dialog's OK, never by the press
             "mgr.units" => crate::units_win::open(ed),
@@ -1350,6 +1355,7 @@ impl EditorApp {
             ddc_ui::z::settle(ctx);
             return;
         }
+        crate::nav_keys::frame(self, ctx);
         crate::edit3d::pre_input(self, ctx);
         if let Some(cmd) = crate::edit_here::take(ctx) {
             // this command is a toggle: the third click of a quick run must not close the panel

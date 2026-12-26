@@ -130,7 +130,7 @@ pub fn show(
         v.scale = (rect.width().min(rect.height()) * 0.75) / ext as f32;
         v.center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
     }
-    let pro = crate::nav_scheme::is_pro();
+    let pro = crate::nav_scheme::is_pro() || crate::nav_scheme::touchpad();
     if pro {
         let nav = crate::nav_cursor::nav_2d(&resp, ui, false, crate::nav_cursor::read_wheel_nav);
         let at = ddc_geom::v2(v.center[0], v.center[1]);

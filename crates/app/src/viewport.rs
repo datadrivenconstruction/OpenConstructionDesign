@@ -309,6 +309,54 @@ impl Viewport {
         crate::spatial::pick_where(self.index.as_deref(), scene, ray, &accept).map(|h| h.point)
     }
 
+    /// Turns the view like a drag of `d` points does.
+    fn turn_by(&mut self, scene: &Scene, d: Vec2) {
+        if self.nav.walk.is_none() {
+            self.nav.pivot = self.orbit_pivot(scene);
+        }
+        let k = crate::nav_scheme::pro::ORBIT_RAD_PER_PX / ddc_render::ORBIT_RAD_PER_PX;
+        let hit = self.nav.hover_hit;
+        self.nav.orbit_drag(&mut self.camera, d * k, hit, None);
+    }
+
+    /// What the zoom keys and buttons zoom about: the selection while its middle is in the picture,
+    /// else what is seen in the middle of the view.
+    fn zoom_pivot(&self, scene: &Scene, aspect: f32) -> Vec3 {
+        let picked = self.sel_box(scene).map(|b| (b.min + b.max) * 0.5).filter(|p| {
+            let n = self.camera.project(*p, aspect);
+            n.z > 0.0 && n.z < 1.0 && n.x.abs() <= 1.0 && n.y.abs() <= 1.0
+        });
+        picked.unwrap_or_else(|| {
+            let ray = self.camera.ray(0.0, 0.0, aspect);
+            self.seen_at(scene, &ray).unwrap_or_else(|| self.camera.focus_point(&ray))
+        })
+    }
+
+    /// The zoom keys and buttons, and in the default scheme the arrow keys.
+    fn keys(&mut self, ui: &egui::Ui, resp: &egui::Response, scene: &Scene, aspect: f32) {
+        let asked = crate::nav_keys::take(ui.ctx(), resp).map_or(0.0, |k| k.0) + std::mem::take(&mut self.nav.zoom_btn);
+        if self.nav.walk.is_some() {
+            self.nav.arrows = false;
+            return;
+        }
+        if asked != 0.0 {
+            self.nav.anim = None;
+            let p = self.zoom_pivot(scene, aspect);
+            self.camera.zoom_about(p, crate::nav_scheme::pro::WHEEL_STEP.powf(-asked));
+        }
+        if !crate::nav_scheme::is_pro() {
+            return;
+        }
+        match crate::nav_keys::arrows(ui, resp, &mut self.nav.arrows) {
+            Some((d, true)) => {
+                self.nav.anim = None;
+                self.camera.pan(d.x, d.y, resp.rect.height());
+            }
+            Some((d, false)) => self.turn_by(scene, d),
+            None => {}
+        }
+    }
+
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
     pub fn show(&mut self, ui: &mut egui::Ui, scene: &Scene) -> Option<Option<u32>> {
         if self.boxed.begin_frame() {
@@ -482,7 +530,10 @@ impl Viewport {
             self.nav.press_hit = hover_hit;
         }
         if let Some(pos) = resp.hover_pos() {
-            let nav = ui.input(crate::nav_cursor::read_wheel_nav);
+            let nav = ui.input(crate::nav_cursor::read_wheel_3d);
+            if nav.turn != Vec2::ZERO {
+                self.turn_by(scene, nav.turn);
+            }
             if nav.pan != egui::Vec2::ZERO {
                 self.camera.pan(nav.pan.x, nav.pan.y, rect.height());
             }
@@ -498,6 +549,7 @@ impl Viewport {
         // first: a click on a handle must not also pick the element behind it
         let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
             | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
+        self.keys(ui, &resp, scene, aspect);
         let mut clicked = None;
         if resp.clicked() && !sbox && (!self.capture || self.click_through) && self.reveal.is_none() {
             if let Some(pos) = resp.interact_pointer_pos() {

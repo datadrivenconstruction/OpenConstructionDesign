@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Nút nào để chọn và nút nào di chuyển khung nhìn trong 3D, mặt bằng, mặt cắt và tờ vẽ. Không có nút giữa thì giữ phím cách và kéo. Chuẩn (Shift + Giữa: xoay quanh phần chọn).",
  "settings.nav_scheme.pro": "Chuẩn: trái chọn, giữa kéo",
  "settings.nav_scheme.game": "Game: nút phải xoay, ẩn tường gần",
- "settings.nav_scheme.classic": "Cũ: nút trái xoay"
+ "settings.nav_scheme.classic": "Cũ: nút trái xoay",
+ "cmd.view.zoom_in": "Phóng to",
+ "cmd.view.zoom_in.desc": "Đưa khung nhìn lại gần. Giữ phím để tiếp tục.",
+ "cmd.view.zoom_out": "Thu nhỏ",
+ "cmd.view.zoom_out.desc": "Đưa khung nhìn ra xa. Giữ phím để tiếp tục.",
+ "settings.nav_touchpad": "Bàn di chuột",
+ "settings.nav_touchpad_desc": "Hai ngón tay di chuyển khung nhìn, chụm ngón hoặc Ctrl với hai ngón để thu phóng, Alt với hai ngón để xoay khung nhìn trong 3D. Khi đó con lăn chuột cũng di chuyển khung nhìn: thu phóng bằng Ctrl + con lăn.",
+ "settings.nav_touchpad_on": "Hai ngón tay di chuyển khung nhìn"
 }

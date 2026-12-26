@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Tombol mana yang memilih dan mana yang menggerakkan tampilan di 3D, denah, potongan, dan lembar. Tanpa tombol tengah, tahan Spasi lalu seret. Standar (Shift + tengah: orbit mengelilingi pilihan).",
  "settings.nav_scheme.pro": "Standar: kiri memilih, tengah menggeser",
  "settings.nav_scheme.game": "Gim: kanan memutar, dinding dekat disembunyikan",
- "settings.nav_scheme.classic": "Lama: tombol kiri memutar"
+ "settings.nav_scheme.classic": "Lama: tombol kiri memutar",
+ "cmd.view.zoom_in": "Perbesar",
+ "cmd.view.zoom_in.desc": "Mendekatkan tampilan. Tahan tombol untuk melanjutkan.",
+ "cmd.view.zoom_out": "Perkecil",
+ "cmd.view.zoom_out.desc": "Menjauhkan tampilan. Tahan tombol untuk melanjutkan.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Dua jari menggeser tampilan, cubitan atau Ctrl dengan dua jari melakukan zoom, Alt dengan dua jari memutar tampilan di 3D. Roda mouse juga akan menggeser tampilan: zoom dengan Ctrl + roda.",
+ "settings.nav_touchpad_on": "Dua jari menggeser tampilan"
 }

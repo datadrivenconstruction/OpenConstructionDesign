@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Quali pulsanti selezionano e quali muovono la vista in 3D, pianta, sezione e tavola. Senza pulsante centrale tieni premuto Spazio e trascina. Standard (Shift + centrale: orbita intorno alla selezione).",
  "settings.nav_scheme.pro": "Standard: sinistro seleziona, centrale sposta",
  "settings.nav_scheme.game": "Gioco: il destro orbita, muri vicini nascosti",
- "settings.nav_scheme.classic": "Vecchia: il sinistro orbita"
+ "settings.nav_scheme.classic": "Vecchia: il sinistro orbita",
+ "cmd.view.zoom_in": "Zoom avanti",
+ "cmd.view.zoom_in.desc": "Avvicina la vista. Tenere premuto il tasto per continuare.",
+ "cmd.view.zoom_out": "Zoom indietro",
+ "cmd.view.zoom_out.desc": "Allontana la vista. Tenere premuto il tasto per continuare.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Due dita spostano la vista, il pizzico o Ctrl con due dita esegue lo zoom, Alt con due dita ruota la vista in 3D. Anche la rotella del mouse sposta allora la vista: lo zoom si fa con Ctrl + rotella.",
+ "settings.nav_touchpad_on": "Due dita spostano la vista"
 }

@@ -118,6 +118,8 @@ view.panes | P | - | 0 | once | run |
 view.pane_max | P | - | 0 | once | run |
 view.ui | P R | - | ? | ? | todo |
 view.zoom_fit | P R M | - | 0 | once | run |
+view.zoom_in | P | - | 0 | once | run |
+view.zoom_out | P | - | 0 | once | run |
 view.level_up | P R | - | 0 | once | run |
 view.level_down | P R | - | 0 | once | run |
 view.underlay | P R | - | 0 | once | run |

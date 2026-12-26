@@ -729,7 +729,12 @@ fn capture(app: &mut EditorApp, ctx: &egui::Context) {
         alt: m.alt,
         key,
     };
-    if !chord_ok(&sc) {
+    let own_default = app
+        .sh
+        .reg
+        .get(&cmd)
+        .is_some_and(|c| c.parsed_shortcuts().contains(&sc));
+    if !chord_ok(&sc) && !own_default {
         app.quick.keys_ui.hint = Some(app.sh.cat.t("quick.keys.need_mod"));
         return;
     }
@@ -739,11 +744,6 @@ fn capture(app: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     let text = chord_text(&sc);
-    let own_default = app
-        .sh
-        .reg
-        .get(&cmd)
-        .is_some_and(|c| c.parsed_shortcuts().contains(&sc));
     if let (Some(why), false) = (reserved_reason(&sc), own_default) {
         let why = app.sh.cat.t(&format!("quick.keys.res_{why}"));
         app.quick.keys_ui.hint = Some(
@@ -1217,6 +1217,22 @@ mod tests {
         let own = UserKeys::from_json(&saved(&a)).unwrap();
         assert_eq!(own.chords["app.history"], vec![FREE.to_string()]);
         assert_eq!(own.chords.len(), 1);
+    }
+
+    /// A key without Ctrl or Alt is taken for the command it belongs to from the start, and for no
+    /// other one.
+    #[test]
+    fn a_plain_key_is_recorded_only_as_the_commands_own_default() {
+        let mut a = test_app();
+        let ctx = font_ctx();
+        for (cmd, taken) in [("view.zoom_in", true), ("app.history", false)] {
+            a.quick.keys_ui.capture = Some(cmd.into());
+            a.quick.keys_ui.hint = None;
+            let _ = ctx.run(input(vec![key_event(egui::Key::Plus, egui::Modifiers::NONE)]), |ctx| capture(&mut a, ctx));
+            assert_eq!(a.quick.keys_ui.capture.is_none(), taken, "{cmd}");
+            assert_eq!(a.quick.keys_ui.hint.is_some(), !taken, "{cmd}");
+        }
+        assert_eq!(a.quick.bind.chords_of("view.zoom_in"), ["Plus".to_string()]);
     }
 
     #[test]

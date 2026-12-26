@@ -300,6 +300,7 @@ const XLSX: K = K("settings.spreadsheet", "settings.spreadsheet_desc");
 const AXES: K = K("settings.axes_full", "settings.axes_full_desc");
 const ROOMS3D: K = K("settings.rooms3d", "settings.rooms3d_desc");
 const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
+const TOUCHPAD: K = K("settings.nav_touchpad", "settings.nav_touchpad_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
@@ -618,6 +619,9 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
             // a choice made here is the answer to the first-start card too
             p.nav_seen = true;
         }
+    });
+    row_k(ui, th, c, f, TOUCHPAD, |ui| {
+        widgets::toggle_bare(ui, th, &mut p.nav_touchpad, &c.t("settings.nav_touchpad_on"));
     });
     row_k(ui, th, c, f, START, |ui| {
         widgets::toggle_bare(ui, th, &mut p.start_screen, &c.t("settings.start_screen_on"));

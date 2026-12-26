@@ -9,8 +9,9 @@ use crate::viewport::Viewport;
 use ddc_ui::widgets::Button;
 use egui::{Align2, Rect};
 
-/// Buttons at the right edge: the left button orbits, pans (sticky until pressed again or Esc),
-/// or the view fits at once. Not drawn in the classic scheme (the left drag orbits there).
+/// Buttons at the right edge (at the left one in a right-to-left language): the left button orbits,
+/// pans (sticky until pressed again or Esc), the view zooms, also while the button is held, or
+/// fits at once. Not drawn in the classic scheme (the left drag orbits there).
 pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect: Rect) -> Option<Rect> {
     if nav_scheme::current() == Scheme::Classic || v.nav.walk.is_some() {
         v.nav.hand = None;
@@ -25,11 +26,18 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
         (Some(Hand::Pan), t("v3d.nav.pan"), t("v3d.nav.pan_tip")),
         (None, t("v3d.nav.fit"), t("v3d.nav.fit_tip")),
     ];
-    let at = rect.right_center() + egui::vec2(-8.0, 0.0);
+    let zoom = [("+", t("cmd.view.zoom_in"), 1.0), ("\u{2212}", t("cmd.view.zoom_out"), -1.0)];
+    let rtl = v.nav.labels_lang.is_some_and(|l| l.is_rtl());
+    let (side, at) = if rtl {
+        (Align2::LEFT_CENTER, rect.left_center() + egui::vec2(8.0, 0.0))
+    } else {
+        (Align2::RIGHT_CENTER, rect.right_center() + egui::vec2(-8.0, 0.0))
+    };
+    let (mut asked, mut held, mut down) = (0.0, v.nav.zoom_btn_held, false);
     let mut fit = false;
     let mut hand = v.nav.hand;
     let dark = v.dark;
-    let r = ddc_ui::z::on_view(ctx, id.with("v3d_nav"), Align2::RIGHT_CENTER, at, rect, |ui| {
+    let r = ddc_ui::z::on_view(ctx, id.with("v3d_nav"), side, at, rect, |ui| {
         frame(dark).show(ui, |ui| {
             ui.vertical(|ui| {
                 let th = ddc_ui::theme::of(ui.ctx());
@@ -43,6 +51,17 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
                             }
                         }
                         None => {
+                            ui.horizontal(|ui| {
+                                for (sign, tip, dir) in &zoom {
+                                    let r = Button::secondary(sign).small().tooltip(tip, "").show(ui, &th);
+                                    if r.is_pointer_button_down_on() {
+                                        down = true;
+                                        asked += dir * held_zoom(ui, &mut held);
+                                    } else if r.clicked() && !held {
+                                        asked += dir * crate::nav_keys::BUTTON_NOTCHES;
+                                    }
+                                }
+                            });
                             if Button::secondary(name).small().tooltip(tip, "").show(ui, &th).clicked() {
                                 fit = true;
                             }
@@ -53,10 +72,23 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
         });
     });
     v.nav.hand = hand;
+    v.nav.zoom_btn += asked;
+    v.nav.zoom_btn_held = held && down;
+    if asked != 0.0 {
+        ctx.request_repaint();
+    }
     if fit {
         v.refit();
     }
     Some(r)
+}
+
+/// Notches of this frame for a zoom button that is down; `held` once it is no short press.
+fn held_zoom(ui: &egui::Ui, held: &mut bool) -> f32 {
+    let (since, dt) = ui.input(|i| (i.pointer.press_start_time().map(|t| i.time - t), i.stable_dt.clamp(0.0, 0.1)));
+    *held |= since.is_some_and(|s| s >= crate::nav_keys::HOLD_S);
+    ui.ctx().request_repaint();
+    if *held { crate::nav_keys::HOLD_NOTCHES_S * dt } else { 0.0 }
 }
 
 /// First-start card, or the note for people who used the program before: what the buttons do

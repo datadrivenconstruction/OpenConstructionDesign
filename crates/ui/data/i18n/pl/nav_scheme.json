@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Które przyciski zaznaczają, a które poruszają widok w 3D, rzucie, przekroju i arkuszu. Bez środkowego przycisku przytrzymaj spację i przeciągnij. Standard (Shift + środkowy: obrót wokół zaznaczenia).",
  "settings.nav_scheme.pro": "Standard: lewy zaznacza, środkowy przesuwa",
  "settings.nav_scheme.game": "Jak w grze: prawy obraca, bliskie ściany ukryte",
- "settings.nav_scheme.classic": "Stara: lewy przycisk obraca"
+ "settings.nav_scheme.classic": "Stara: lewy przycisk obraca",
+ "cmd.view.zoom_in": "Powiększ",
+ "cmd.view.zoom_in.desc": "Przybliża widok. Przytrzymaj klawisz, aby kontynuować.",
+ "cmd.view.zoom_out": "Pomniejsz",
+ "cmd.view.zoom_out.desc": "Oddala widok. Przytrzymaj klawisz, aby kontynuować.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Dwa palce przesuwają widok, szczypanie lub Ctrl z dwoma palcami zmienia powiększenie, Alt z dwoma palcami obraca widok w 3D. Kółko myszy też wtedy przesuwa widok: powiększenie zmienia Ctrl + kółko.",
+ "settings.nav_touchpad_on": "Dwa palce przesuwają widok"
 }

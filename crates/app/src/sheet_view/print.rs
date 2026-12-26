@@ -629,7 +629,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
             if resp.hovered() {
                 let wheel = ui.input(|i| i.smooth_scroll_delta.y);
                 let pinch = ui.input(|i| i.zoom_delta());
-                let factor = if crate::nav_scheme::is_pro() {
+                let factor = if crate::nav_scheme::is_pro() || crate::nav_scheme::touchpad() {
                     let nav = ui.input(crate::nav_cursor::read_wheel_nav);
                     p.pan += nav.pan;
                     nav.zoom

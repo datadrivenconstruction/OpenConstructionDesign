@@ -1,0 +1,36 @@
+[
+ {
+  "id": "view.zoom_in",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [
+   "Plus",
+   "Equals",
+   "Alt+Plus",
+   "Alt+Equals"
+  ],
+  "hold": true,
+  "tab": null,
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M1",
+  "group": "view"
+ },
+ {
+  "id": "view.zoom_out",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [
+   "Minus",
+   "Alt+Minus"
+  ],
+  "hold": true,
+  "tab": null,
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M1",
+  "group": "view"
+ }
+]

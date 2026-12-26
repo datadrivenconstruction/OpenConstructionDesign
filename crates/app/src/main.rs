@@ -132,6 +132,17 @@ fn args() -> Args {
     a
 }
 
+/// Windows marks the wheel messages of a touchpad pinch with Ctrl; the window passes only the keys on.
+#[cfg(target_os = "windows")]
+fn watch_pinch(loop_builder: &mut eframe::EventLoopBuilder<eframe::UserEvent>) {
+    use winit::platform::windows::EventLoopBuilderExtWindows;
+    loop_builder.with_msg_hook(|msg| {
+        // SAFETY: the event loop hands over the message it is about to dispatch.
+        unsafe { ddc_app::nav_keys::pinch::note(msg) };
+        false
+    });
+}
+
 fn native_options(pick: Pick) -> eframe::NativeOptions {
     let (size, pos) = ddc_app::win_geom::start(ddc_app::win_geom::load(), ddc_app::win::screens());
     let mut viewport = egui::ViewportBuilder::default()
@@ -152,6 +163,8 @@ fn native_options(pick: Pick) -> eframe::NativeOptions {
         multisampling: gfx::window_samples() as u16,
         wgpu_options: gfx::wgpu_options(pick),
         viewport,
+        #[cfg(target_os = "windows")]
+        event_loop_builder: Some(Box::new(watch_pinch)),
         ..Default::default()
     }
 }

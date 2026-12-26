@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Quels boutons sélectionnent et lesquels déplacent la vue en 3D, plan, coupe et feuille. Sans bouton central, maintenez Espace et faites glisser. Standard (Shift + milieu : orbite autour de la sélection).",
  "settings.nav_scheme.pro": "Standard : gauche sélectionne, milieu déplace",
  "settings.nav_scheme.game": "Jeu : le droit pivote, murs proches masqués",
- "settings.nav_scheme.classic": "Ancienne : le bouton gauche fait pivoter"
+ "settings.nav_scheme.classic": "Ancienne : le bouton gauche fait pivoter",
+ "cmd.view.zoom_in": "Zoom avant",
+ "cmd.view.zoom_in.desc": "Rapproche la vue. Maintenez la touche pour continuer.",
+ "cmd.view.zoom_out": "Zoom arrière",
+ "cmd.view.zoom_out.desc": "Éloigne la vue. Maintenez la touche pour continuer.",
+ "settings.nav_touchpad": "Pavé tactile",
+ "settings.nav_touchpad_desc": "Deux doigts déplacent la vue, le pincement ou Ctrl avec deux doigts zoome, Alt avec deux doigts tourne la vue en 3D. La molette de la souris déplace alors aussi la vue : zoomez avec Ctrl + molette.",
+ "settings.nav_touchpad_on": "Deux doigts déplacent la vue"
 }

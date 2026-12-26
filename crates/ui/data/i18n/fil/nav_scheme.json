@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Aling button ang pumipili at alin ang gumagalaw ng view sa 3D, plan, section at sheet. Kung walang gitnang button, pindutin ang Space at i-drag. Karaniwan (Shift + gitna: orbit sa paligid ng napili).",
  "settings.nav_scheme.pro": "Karaniwan: kaliwa pumipili, gitna nagpa-pan",
  "settings.nav_scheme.game": "Laro: kanan nag-o-orbit, tago ang malapit na pader",
- "settings.nav_scheme.classic": "Luma: kaliwang button ang nag-o-orbit"
+ "settings.nav_scheme.classic": "Luma: kaliwang button ang nag-o-orbit",
+ "cmd.view.zoom_in": "Mag-zoom in",
+ "cmd.view.zoom_in.desc": "Inilalapit ang view. Pindutin nang matagal ang key para magpatuloy.",
+ "cmd.view.zoom_out": "Mag-zoom out",
+ "cmd.view.zoom_out.desc": "Inilalayo ang view. Pindutin nang matagal ang key para magpatuloy.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Inililipat ng dalawang daliri ang view, nagzu-zoom ang pag-pinch o Ctrl na may dalawang daliri, at iniikot ng Alt na may dalawang daliri ang view sa 3D. Inililipat din noon ng gulong ng mouse ang view: mag-zoom gamit ang Ctrl + gulong.",
+ "settings.nav_touchpad_on": "Inililipat ng dalawang daliri ang view"
 }

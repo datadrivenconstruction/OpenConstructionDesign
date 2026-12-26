@@ -84,6 +84,13 @@ mod store {
     static EXISTING: AtomicBool = AtomicBool::new(false);
     static DIRTY: AtomicBool = AtomicBool::new(false);
     static CARD_OFF: AtomicBool = AtomicBool::new(false);
+    static TOUCHPAD: AtomicBool = AtomicBool::new(false);
+    pub fn touchpad() -> bool {
+        TOUCHPAD.load(Relaxed)
+    }
+    pub fn set_touchpad(v: bool) {
+        TOUCHPAD.store(v, Relaxed)
+    }
     pub fn card_off() -> bool {
         CARD_OFF.load(Relaxed)
     }
@@ -121,6 +128,13 @@ mod store {
     use std::cell::Cell;
     thread_local! {
         static OFF: Cell<bool> = const { Cell::new(false) };
+        static TOUCHPAD: Cell<bool> = const { Cell::new(false) };
+    }
+    pub fn touchpad() -> bool {
+        TOUCHPAD.with(|c| c.get())
+    }
+    pub fn set_touchpad(v: bool) {
+        TOUCHPAD.with(|c| c.set(v))
     }
     pub fn card_off() -> bool {
         OFF.with(|c| c.get())
@@ -177,6 +191,16 @@ pub fn current() -> Scheme {
 /// The default scheme is in use.
 pub fn is_pro() -> bool {
     current() == Scheme::Pro
+}
+
+/// Two fingers on a touchpad move the view, and so does a wheel. Windows and X11 report both alike,
+/// so the person says it; elsewhere small scroll steps are known as a touchpad without it.
+pub fn touchpad() -> bool {
+    store::touchpad()
+}
+
+pub fn set_touchpad(on: bool) {
+    store::set_touchpad(on);
 }
 
 /// Applied from the preferences (`Prefs::apply`) and by the first-start card.
@@ -236,6 +260,9 @@ pub fn sync_prefs(p: &mut crate::prefs::Prefs) -> bool {
     }
     if p.nav_seen != seen() {
         store::set_seen(p.nav_seen);
+    }
+    if p.nav_touchpad != touchpad() {
+        set_touchpad(p.nav_touchpad);
     }
     false
 }

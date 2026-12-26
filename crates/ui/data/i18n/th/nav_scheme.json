@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "ปุ่มใดใช้เลือกและปุ่มใดเลื่อนมุมมองใน 3D แปลน รูปตัด และแผ่นงาน หากไม่มีปุ่มกลาง ให้กด Spacebar ค้างแล้วลาก มาตรฐาน (Shift + กลาง: หมุนรอบสิ่งที่เลือก)",
  "settings.nav_scheme.pro": "มาตรฐาน: ซ้ายเลือก กลางเลื่อน",
  "settings.nav_scheme.game": "เกม: ปุ่มขวาหมุน ซ่อนผนังใกล้",
- "settings.nav_scheme.classic": "แบบเดิม: ปุ่มซ้ายหมุน"
+ "settings.nav_scheme.classic": "แบบเดิม: ปุ่มซ้ายหมุน",
+ "cmd.view.zoom_in": "ซูมเข้า",
+ "cmd.view.zoom_in.desc": "นำมุมมองเข้ามาใกล้ กดปุ่มค้างไว้เพื่อซูมต่อ",
+ "cmd.view.zoom_out": "ซูมออก",
+ "cmd.view.zoom_out.desc": "นำมุมมองออกไปไกล กดปุ่มค้างไว้เพื่อซูมต่อ",
+ "settings.nav_touchpad": "ทัชแพด",
+ "settings.nav_touchpad_desc": "สองนิ้วเลื่อนมุมมอง การบีบนิ้วหรือ Ctrl กับสองนิ้วใช้ซูม Alt กับสองนิ้วหมุนมุมมองใน 3D ล้อเมาส์จะเลื่อนมุมมองด้วย: ซูมด้วย Ctrl + ล้อ",
+ "settings.nav_touchpad_on": "สองนิ้วเลื่อนมุมมอง"
 }

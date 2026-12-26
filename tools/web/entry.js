@@ -472,8 +472,17 @@ function attachTouch(target, canvas) {
   const touch = (e) => {
     if (!e.ddcTouch && (spent || fingers.size > 1)) take(e);
   };
+  // Safari tells a pinch on a trackpad by gesture events and would zoom the page with it
+  let scale = 1;
+  const gesture = (e) => {
+    e.preventDefault?.();
+    if (e.type === "gesturechange" && fingers.size === 0 && e.scale > 0 && e.scale !== scale) {
+      send("WheelEvent", "wheel", { clientX: e.clientX, clientY: e.clientY, deltaMode: 0, ctrlKey: true, deltaX: 0, deltaY: -200 * Math.log(e.scale / scale) });
+    }
+    scale = e.type === "gesturechange" ? e.scale : 1;
+  };
   const opts = { capture: true, passive: false };
-  const on = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["touchstart", touch], ["touchmove", touch], ["touchend", touch], ["touchcancel", touch]];
+  const on = [["gesturestart", gesture], ["gesturechange", gesture], ["gestureend", gesture], ["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["touchstart", touch], ["touchmove", touch], ["touchend", touch], ["touchcancel", touch]];
   for (const [t, f] of on) target.addEventListener(t, f, opts);
   return () => {
     clearTimeout(pressed?.timer);

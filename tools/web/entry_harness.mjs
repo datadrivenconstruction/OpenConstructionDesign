@@ -757,6 +757,23 @@ out.push(await run(mount, "touch_pinch_pan", 700, async ({ h, el }) => {
   return { one, two, cancelled, spread, mid, all: f.sent(), swallowedTouch, lastUp, tap, reached: f.reached };
 }, { __DDC_LONGPRESS_MS: 60 }));
 
+// a trackpad pinch in Safari comes as gesture events with the scale since its start
+out.push(await run(mount, "gesture_pinch", 700, async ({ h, el }) => {
+  const f = fingers(el);
+  let kept = 0;
+  const send = (type, scale) => {
+    for (const g of el.on[type] || []) g({ type, scale, clientX: 30, clientY: 40, preventDefault() { kept++; } });
+  };
+  send("gesturestart", 1);
+  send("gesturechange", 2);
+  send("gesturechange", 1);
+  send("gestureend", 1);
+  send("gesturestart", 1);
+  send("gesturechange", 2);
+  h.unmount();
+  return { sent: f.sent(), kept };
+}));
+
 out.push(await run(mount, "touch_mouse_untouched", 700, async ({ h, el }) => {
   const f = fingers(el);
   const a = f.send("pointerdown", 1, 5, 5, "mouse");

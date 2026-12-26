@@ -252,6 +252,144 @@ fn a_touchpad_pans_and_a_pinch_zooms_finely() {
     assert!((k - 1.02).abs() < 1e-3, "{k}");
 }
 
+fn arrow(r: &mut Rig, k: Key, m: Modifiers, frames: usize) {
+    r.mods = m;
+    r.frame(vec![Rig::key(k, true, m)]);
+    for _ in 1..frames {
+        r.frame(vec![]);
+    }
+    r.frame(vec![Rig::key(k, false, m)]);
+    r.mods = Modifiers::NONE;
+}
+
+/// The arrow keys turn the view as a drag that way does, with Shift they move it; it stops with the key.
+#[test]
+fn the_arrow_keys_turn_and_move_the_view() {
+    let (mut r, a, _) = two_walls(Scheme::Pro, 8.0);
+    r.ed.selection = vec![Sel::Wall(a)];
+    r.frame(vec![Event::PointerMoved(A)]);
+    let (y0, p0, _) = r.cam();
+    let mid = r.view.orbit_pivot(&r.scene).expect("a selection has a middle");
+    let far = r.view.camera.eye().distance(mid);
+    arrow(&mut r, Key::ArrowRight, Modifiers::NONE, 10);
+    let (y1, p1, _) = r.cam();
+    assert!(y1 < y0 - 0.05 && !changed(p0, p1), "right turns like a drag to the right: {y0} {y1}");
+    assert!((r.view.camera.eye().distance(mid) - far).abs() < 1e-2, "around the middle of the selection");
+    idle(&mut r);
+    assert_eq!(r.cam().0, y1, "the key is up");
+    arrow(&mut r, Key::ArrowUp, Modifiers::NONE, 10);
+    assert!(r.cam().1 < p1 - 0.05 && !changed(r.cam().0, y1), "up: {p1} {}", r.cam().1);
+    let (y, p, t) = r.cam();
+    arrow(&mut r, Key::ArrowLeft, Modifiers::SHIFT, 10);
+    assert!(r.cam().2.distance(t) > 0.1, "Shift moves");
+    assert_eq!((r.cam().0, r.cam().1), (y, p));
+    let was = r.cam();
+    arrow(&mut r, Key::ArrowLeft, Modifiers::COMMAND, 5);
+    assert_eq!(r.cam(), was, "Ctrl with an arrow is not the view's");
+}
+
+#[test]
+fn the_arrow_keys_wait_for_a_field_a_nudge_and_the_other_schemes() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.frame(vec![Event::PointerMoved(A)]);
+    let was = r.cam();
+    crate::nav_keys::note_nudge(&r.ctx);
+    r.frame(vec![Rig::key(Key::ArrowRight, true, Modifiers::NONE)]);
+    assert_eq!(r.cam(), was, "a plan beside the view moves its selection with the key");
+    r.frame(vec![Rig::key(Key::ArrowRight, false, Modifiers::NONE)]);
+    r.ctx.memory_mut(|m| m.request_focus(egui::Id::new("some field")));
+    r.frame(vec![Rig::key(Key::ArrowRight, true, Modifiers::NONE)]);
+    assert_eq!(r.cam(), was, "a field has the keyboard");
+    r.frame(vec![Rig::key(Key::ArrowRight, false, Modifiers::NONE)]);
+    for (s, moves) in [(Scheme::Classic, false), (Scheme::Game, true)] {
+        let mut r = Rig::new(s);
+        r.frame(vec![Event::PointerMoved(A)]);
+        idle(&mut r);
+        let was = r.cam();
+        arrow(&mut r, Key::ArrowRight, Modifiers::NONE, 10);
+        assert_eq!((r.cam().0, r.cam().1), (was.0, was.1), "{s:?} turned");
+        assert_eq!(r.cam().2 != was.2, moves, "{s:?}");
+    }
+    nav_scheme::set(Scheme::Pro);
+}
+
+/// With the touchpad setting on every scroll moves the view, in lines too as Windows sends them;
+/// Ctrl zooms finely. Alt turns the view wherever the scroll is known to be a touchpad's.
+#[test]
+fn a_touchpad_moves_turns_and_zooms() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.frame(vec![Event::PointerMoved(A)]);
+    let (y0, _, t0) = r.cam();
+    r.mods = Modifiers::ALT;
+    wheel(&mut r, Unit::Point, egui::vec2(30.0, 0.0));
+    assert!(r.cam().0 < y0 - 0.1, "Alt with two fingers did not turn the view");
+    let d0 = r.view.camera.distance;
+    wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+    assert!((r.view.camera.distance * pro::WHEEL_STEP / d0 - 1.0).abs() < 1e-3, "a wheel with Alt zooms");
+    r.mods = Modifiers::NONE;
+    for s in Scheme::ALL {
+        let mut r = Rig::new(s);
+        nav_scheme::set_touchpad(true);
+        r.frame(vec![Event::PointerMoved(A)]);
+        idle(&mut r);
+        let (d, was) = (r.view.camera.distance, r.cam());
+        wheel(&mut r, Unit::Line, egui::vec2(0.1, 0.3));
+        assert!(r.cam().2.distance(was.2) > 1e-3 && r.cam().0 == was.0, "{s:?}: two fingers did not move the view");
+        assert_eq!(r.view.camera.distance, d, "{s:?}: two fingers zoomed");
+        r.mods = Modifiers::COMMAND;
+        wheel(&mut r, Unit::Line, egui::vec2(0.0, 0.3));
+        let k = d / r.view.camera.distance;
+        assert!(k > 1.01 && k < 1.1, "{s:?}: a pinch is fine: {k}");
+        nav_scheme::set_touchpad(false);
+    }
+    nav_scheme::set(Scheme::Pro);
+    let _ = t0;
+}
+
+/// The buttons at the edge: a press is some steps, holding one goes on.
+#[test]
+fn the_zoom_buttons_are_at_the_right_edge() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let rect = r.view.e3.rect.unwrap();
+    let n = pro::WHEEL_STEP.powf(crate::nav_keys::BUTTON_NOTCHES);
+    let mut found = [None; 2];
+    'scan: for dy in -16..=16 {
+        for dx in 1..14 {
+            let at = rect.right_center() + egui::vec2(-8.0 * dx as f32, 6.0 * dy as f32);
+            r.view.nav.anim = None;
+            let d0 = r.view.camera.distance;
+            r.frame(vec![Event::PointerMoved(at)]);
+            r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+            r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::NONE)]);
+            r.frame(vec![]);
+            let k = d0 / r.view.camera.distance;
+            for (f, want) in found.iter_mut().zip([n, 1.0 / n]) {
+                if (k - want).abs() < 1e-3 {
+                    f.get_or_insert(at);
+                }
+            }
+            if found.iter().all(Option::is_some) {
+                break 'scan;
+            }
+        }
+    }
+    let [Some(plus), Some(minus)] = found else { panic!("no zoom buttons: {found:?}") };
+    assert!(plus.x < minus.x && (plus.y - minus.y).abs() < 12.0, "{plus:?} {minus:?}");
+    r.view.nav.hand = None;
+    let d0 = r.view.camera.distance;
+    r.frame(vec![Event::PointerMoved(plus)]);
+    r.frame(vec![Rig::btn(plus, PointerButton::Primary, true, Modifiers::NONE)]);
+    for _ in 0..60 {
+        r.frame(vec![]);
+    }
+    let d1 = r.view.camera.distance;
+    assert!(d1 < d0 / pro::WHEEL_STEP.powf(2.0), "holding does not zoom on: {d0} {d1}");
+    r.frame(vec![Rig::btn(plus, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    let d2 = r.view.camera.distance;
+    assert!(d2 > d1 / pro::WHEEL_STEP, "the release of a held button is no press: {d1} {d2}");
+}
+
 /// Ctrl + middle: up is nearer, down is farther, back again is where it was.
 #[test]
 fn ctrl_and_the_middle_button_zoom() {

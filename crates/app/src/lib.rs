@@ -218,6 +218,7 @@ pub mod plan_cycle;
 pub mod plan_hovertip;
 pub mod plan_empty;
 pub mod nav_cursor;
+pub mod nav_keys;
 pub mod nav_scheme;
 pub mod plan_crop;
 pub mod plan_hud;

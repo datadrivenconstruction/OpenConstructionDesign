@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Mitkä painikkeet valitsevat ja mitkä liikuttavat näkymää 3D:ssä, pohjassa, leikkauksessa ja arkilla. Ilman keskipainiketta pidä välilyönti painettuna ja vedä. Vakio (Shift + keski: kierto valinnan ympäri).",
  "settings.nav_scheme.pro": "Vakio: vasen valitsee, keski panoroi",
  "settings.nav_scheme.game": "Peli: oikea kiertää, lähiseinät piilossa",
- "settings.nav_scheme.classic": "Vanha: vasen painike kiertää"
+ "settings.nav_scheme.classic": "Vanha: vasen painike kiertää",
+ "cmd.view.zoom_in": "Lähennä",
+ "cmd.view.zoom_in.desc": "Tuo näkymän lähemmäs. Jatka pitämällä näppäintä painettuna.",
+ "cmd.view.zoom_out": "Loitonna",
+ "cmd.view.zoom_out.desc": "Vie näkymän kauemmas. Jatka pitämällä näppäintä painettuna.",
+ "settings.nav_touchpad": "Kosketuslevy",
+ "settings.nav_touchpad_desc": "Kaksi sormea siirtää näkymää, nipistys tai Ctrl ja kaksi sormea zoomaa, Alt ja kaksi sormea kiertää näkymää 3D:ssä. Myös hiiren rulla siirtää silloin näkymää: zoomaa painamalla Ctrl + rulla.",
+ "settings.nav_touchpad_on": "Kaksi sormea siirtää näkymää"
 }

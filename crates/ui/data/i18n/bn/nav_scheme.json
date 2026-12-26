@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "3D, প্ল্যান, সেকশন ও শিটে কোন বোতাম নির্বাচন করে আর কোনটি ভিউ সরায়। মাঝের বোতাম না থাকলে Space চেপে টানুন। মানক (Shift + মাঝ: নির্বাচিতের চারপাশে ঘোরান)।",
  "settings.nav_scheme.pro": "মানক: বামে নির্বাচন, মাঝে প্যান",
  "settings.nav_scheme.game": "গেম: ডানে ঘোরানো, কাছের দেয়াল লুকানো",
- "settings.nav_scheme.classic": "পুরোনো: বাম বোতামে ঘোরানো"
+ "settings.nav_scheme.classic": "পুরোনো: বাম বোতামে ঘোরানো",
+ "cmd.view.zoom_in": "জুম ইন",
+ "cmd.view.zoom_in.desc": "দৃশ্যকে কাছে আনে। চালিয়ে যেতে কী চেপে ধরে রাখুন।",
+ "cmd.view.zoom_out": "জুম আউট",
+ "cmd.view.zoom_out.desc": "দৃশ্যকে দূরে নেয়। চালিয়ে যেতে কী চেপে ধরে রাখুন।",
+ "settings.nav_touchpad": "টাচপ্যাড",
+ "settings.nav_touchpad_desc": "দুই আঙুল দৃশ্য সরায়, চিমটি বা দুই আঙুলের সঙ্গে Ctrl জুম করে, দুই আঙুলের সঙ্গে Alt দৃশ্যকে 3D-তে ঘোরায়। তখন মাউসের চাকাও দৃশ্য সরায়: জুমের জন্য Ctrl + চাকা।",
+ "settings.nav_touchpad_on": "দুই আঙুল দৃশ্য সরায়"
 }

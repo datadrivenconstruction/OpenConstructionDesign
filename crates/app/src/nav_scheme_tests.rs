@@ -260,6 +260,13 @@ fn every_text_of_the_schemes_exists_in_the_languages_we_write_ourselves() {
         "settings.nav_scheme.pro",
         "settings.nav_scheme.game",
         "settings.nav_scheme.classic",
+        "cmd.view.zoom_in",
+        "cmd.view.zoom_in.desc",
+        "cmd.view.zoom_out",
+        "cmd.view.zoom_out.desc",
+        "settings.nav_touchpad",
+        "settings.nav_touchpad_desc",
+        "settings.nav_touchpad_on",
     ];
     let mut bad = vec![];
     for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {

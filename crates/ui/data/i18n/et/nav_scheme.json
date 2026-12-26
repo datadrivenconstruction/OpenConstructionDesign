@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Millised nupud valivad ja millised liigutavad vaadet 3D-s, plaanil, lõikel ja lehel. Keskmise nupu puudumisel hoidke tühikut ja lohistage. Tavaline (Shift + keskmine: pööramine ümber valiku).",
  "settings.nav_scheme.pro": "Tavaline: vasak valib, keskmine nihutab",
  "settings.nav_scheme.game": "Mänguline: parem pöörab, lähiseinad peidetud",
- "settings.nav_scheme.classic": "Vana: vasak nupp pöörab"
+ "settings.nav_scheme.classic": "Vana: vasak nupp pöörab",
+ "cmd.view.zoom_in": "Suurenda",
+ "cmd.view.zoom_in.desc": "Toob vaate lähemale. Jätkamiseks hoidke klahvi all.",
+ "cmd.view.zoom_out": "Vähenda",
+ "cmd.view.zoom_out.desc": "Viib vaate kaugemale. Jätkamiseks hoidke klahvi all.",
+ "settings.nav_touchpad": "Puuteplaat",
+ "settings.nav_touchpad_desc": "Kaks sõrme nihutavad vaadet, näpistus või Ctrl kahe sõrmega suumib, Alt kahe sõrmega pöörab vaadet 3D-s. Ka hiireratas nihutab siis vaadet: suumige Ctrl + rattaga.",
+ "settings.nav_touchpad_on": "Kaks sõrme nihutavad vaadet"
 }

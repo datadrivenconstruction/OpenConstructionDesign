@@ -621,6 +621,7 @@ impl Ribbon {
                 e,
                 egui::Event::Key { pressed: true, .. }
                     | egui::Event::PointerButton { pressed: true, .. }
+                    | egui::Event::MouseWheel { .. }
             )
         });
         self.tips.alt(alt, other);

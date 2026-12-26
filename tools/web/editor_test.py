@@ -412,6 +412,34 @@ class T:
         assert shot() != before, "the wheel zoomed nothing"
         self.shot(p, "mouse_3d")
 
+    def web_7_keys_and_a_pinch_zoom_the_view_and_not_the_page(self):
+        p = self.demo(self.context(WIDE))
+        m, k = p.g.mouse, p.g.keyboard
+        page = lambda: p.ev("[devicePixelRatio, visualViewport.scale, scrollX, scrollY]")
+        shot = lambda: p.g.screenshot()
+        was = page()
+        for view in ("Control+1", "Control+3"):
+            p.act(lambda: p.key(view))
+            m.move(800, 500)
+            p.settle()
+            before = shot()
+            for key in ("+", "-"):
+                p.act(lambda: k.press(key))
+                after = shot()
+                assert after != before, f"{view}: the key {key} zoomed nothing"
+                before = after
+            # Chrome tells a pinch as a wheel with Ctrl and small steps
+            k.down("Control")
+            p.act(lambda: [m.wheel(0, -8) for _ in range(6)])
+            k.up("Control")
+            assert shot() != before, f"{view}: the pinch zoomed nothing"
+            assert page() == was, f"{view}: the page itself was zoomed: {page()}"
+        before = shot()
+        p.act(lambda: (k.down("ArrowRight"), p.g.wait_for_timeout(300), k.up("ArrowRight")))
+        assert shot() != before, "the arrow key turned nothing"
+        assert page() == was, f"the arrow key scrolled the page: {page()}"
+        self.shot(p, "keys_3d")
+
     # ---- run
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))

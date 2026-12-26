@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Ce butoane selectează și care mișcă vederea în 3D, plan, secțiune și planșă. Fără buton din mijloc, țineți Spațiu și trageți. Standard (Shift + mijloc: rotire în jurul selecției).",
  "settings.nav_scheme.pro": "Standard: stânga selectează, mijloc deplasează",
  "settings.nav_scheme.game": "Joc: dreapta rotește, pereții apropiați ascunși",
- "settings.nav_scheme.classic": "Veche: butonul stâng rotește"
+ "settings.nav_scheme.classic": "Veche: butonul stâng rotește",
+ "cmd.view.zoom_in": "Mărire",
+ "cmd.view.zoom_in.desc": "Apropie vederea. Țineți tasta apăsată pentru a continua.",
+ "cmd.view.zoom_out": "Micșorare",
+ "cmd.view.zoom_out.desc": "Îndepărtează vederea. Țineți tasta apăsată pentru a continua.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Două degete mută vederea, ciupirea sau Ctrl cu două degete schimbă mărirea, Alt cu două degete rotește vederea în 3D. Rotița mouse-ului mută atunci și ea vederea: mărirea se schimbă cu Ctrl + rotiță.",
+ "settings.nav_touchpad_on": "Două degete mută vederea"
 }

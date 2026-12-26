@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "在三维、平面、剖面和图纸中，哪些按键用于选择，哪些用于移动视图。没有中键时按住空格键拖动。标准（Shift + 中键：绕所选对象旋转）。",
  "settings.nav_scheme.pro": "标准：左键选择，中键平移",
  "settings.nav_scheme.game": "游戏：右键旋转，隐藏近处墙体",
- "settings.nav_scheme.classic": "旧版：左键旋转"
+ "settings.nav_scheme.classic": "旧版：左键旋转",
+ "cmd.view.zoom_in": "放大",
+ "cmd.view.zoom_in.desc": "将视图拉近。按住按键可持续缩放。",
+ "cmd.view.zoom_out": "缩小",
+ "cmd.view.zoom_out.desc": "将视图推远。按住按键可持续缩放。",
+ "settings.nav_touchpad": "触控板",
+ "settings.nav_touchpad_desc": "双指移动视图，捏合或 Ctrl + 双指缩放，在 3D 中 Alt + 双指旋转视图。此时鼠标滚轮也会移动视图：缩放请用 Ctrl + 滚轮。",
+ "settings.nav_touchpad_on": "双指移动视图"
 }

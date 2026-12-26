@@ -625,6 +625,8 @@ Every interactive command is one row below, with one of these kinds.
 | `view.walk` | nav |  | walk camera mode |
 | `view.warnings` | dialog |  | toggle warnings panel |
 | `view.zoom_fit` | nav |  | zoom to fit |
+| `view.zoom_in` | nav |  | zoom in |
+| `view.zoom_out` | nav |  | zoom out |
 | `view.zoom_sel` | nav |  | alias view.zoom_sel_3d |
 | `view.zoom_sel_3d` | nav |  | zoom to selection |
 | `wall_types.library` | dialog |  | wall type library window |

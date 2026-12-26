@@ -451,6 +451,11 @@ pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
+/// A field or a size takes the keys of this frame.
+pub fn takes_typing(app: &EditorApp) -> bool {
+    app.quick.typing.1
+}
+
 /// Space opens the palette, Enter repeats the last command (only when idle and outside input fields).
 fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     // the field that took this Enter has already let go of the focus

@@ -898,6 +898,9 @@ impl PlanView {
             if let Some(m) = self.drawings.grip_keys(ui) {
                 ed.status = Some(m);
             }
+            if !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
+                crate::nav_keys::note_nudge(ui.ctx());
+            }
             self.keys(ui, ed, typed_before);
         }
 

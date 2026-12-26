@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Hvilke knapper som velger og hvilke som flytter visningen i 3D, plan, snitt og ark. Uten midtknapp: hold mellomromstasten og dra. Standard (Shift + midtre: roter rundt utvalget).",
  "settings.nav_scheme.pro": "Standard: venstre velger, midtre panorerer",
  "settings.nav_scheme.game": "Spill: høyre roterer, nære vegger skjult",
- "settings.nav_scheme.classic": "Gammel: venstre knapp roterer"
+ "settings.nav_scheme.classic": "Gammel: venstre knapp roterer",
+ "cmd.view.zoom_in": "Zoom inn",
+ "cmd.view.zoom_in.desc": "Bringer visningen nærmere. Hold tasten nede for å fortsette.",
+ "cmd.view.zoom_out": "Zoom ut",
+ "cmd.view.zoom_out.desc": "Flytter visningen lenger bort. Hold tasten nede for å fortsette.",
+ "settings.nav_touchpad": "Styreflate",
+ "settings.nav_touchpad_desc": "To fingre flytter visningen, knip eller Ctrl med to fingre zoomer, Alt med to fingre dreier visningen i 3D. Et musehjul flytter da også visningen: zoom med Ctrl + hjul.",
+ "settings.nav_touchpad_on": "To fingre flytter visningen"
 }

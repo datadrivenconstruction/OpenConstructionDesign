@@ -62,6 +62,11 @@ pub fn active() -> Option<i64> {
     with(|s| s.active)
 }
 
+/// The whole drafting view is shown on the next frame.
+pub fn refit() {
+    with(|s| s.fitted = None);
+}
+
 /// Plan, 3D, a section or another project takes the view area.
 pub fn deactivate() {
     with(|s| {

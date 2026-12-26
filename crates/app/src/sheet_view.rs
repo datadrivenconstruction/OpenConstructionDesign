@@ -853,6 +853,17 @@ pub(crate) fn paper_mm(ed: &Editor, id: i64) -> (f64, f64) {
     paper_of(ed, id)
 }
 
+/// The whole sheet is shown on the next frame.
+pub fn refit() {
+    with(|s| s.cam = None);
+}
+
+/// Points per millimetre of the open sheet, once it is drawn.
+#[cfg(test)]
+pub(crate) fn zoom_now() -> Option<f32> {
+    with(|s| s.cam.map(|c| c.2))
+}
+
 /// Closes the sheet canvas and forgets its camera, after an offscreen picture.
 pub(crate) fn release() {
     with(|s| s.cam = None);

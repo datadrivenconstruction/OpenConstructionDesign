@@ -364,6 +364,11 @@ impl Edit3d {
             || self.plan_tool.is_some()
     }
 
+    /// Typed signs belong to a tool, a size or a handle of the 3D view.
+    pub(crate) fn reads_keys(&self, ed: &Editor) -> bool {
+        self.accepts_text() || self.typing.is_some() || self.comp_dims.dims.takes_keys() || plan_route::live(ed)
+    }
+
     /// The user's work plane in model coordinates; `None` while it is the active level.
     pub fn world_plane(&self) -> Option<plane::World> {
         self.plane_user.then(|| self.plane.to_world(self.plane_elev))

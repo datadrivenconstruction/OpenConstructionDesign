@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "3D, plan, qirqim va varaqda qaysi tugmalar tanlaydi, qaysilari koʻrinishni suradi. Oʻrta tugma boʻlmasa, Probel ni bosib turib torting. Standart (Shift + Oʻrta: tanlangan atrofida aylantirish).",
  "settings.nav_scheme.pro": "Standart: chap tanlaydi, oʻrta suradi",
  "settings.nav_scheme.game": "Oʻyin: oʻng aylantiradi, yaqin devorlar yashirin",
- "settings.nav_scheme.classic": "Eski: chap tugma aylantiradi"
+ "settings.nav_scheme.classic": "Eski: chap tugma aylantiradi",
+ "cmd.view.zoom_in": "Yaqinlashtirish",
+ "cmd.view.zoom_in.desc": "Ko‘rinishni yaqinlashtiradi. Davom etish uchun tugmani bosib turing.",
+ "cmd.view.zoom_out": "Uzoqlashtirish",
+ "cmd.view.zoom_out.desc": "Ko‘rinishni uzoqlashtiradi. Davom etish uchun tugmani bosib turing.",
+ "settings.nav_touchpad": "Sensorli panel",
+ "settings.nav_touchpad_desc": "Ikki barmoq ko‘rinishni suradi, chimdish yoki ikki barmoq bilan Ctrl masshtabni o‘zgartiradi, ikki barmoq bilan Alt ko‘rinishni 3D da aylantiradi. Sichqoncha g‘ildiragi ham bunda ko‘rinishni suradi: masshtab uchun Ctrl + g‘ildirak.",
+ "settings.nav_touchpad_on": "Ikki barmoq ko‘rinishni suradi"
 }

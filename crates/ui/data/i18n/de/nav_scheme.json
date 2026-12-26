@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Welche Tasten wählen und welche die Ansicht in 3D, Grundriss, Schnitt und Plan bewegen. Ohne mittlere Taste Leertaste halten und ziehen. Standard (Umschalt + Mitte: um die Auswahl drehen).",
  "settings.nav_scheme.pro": "Standard: links wählt, Mitte schwenkt",
  "settings.nav_scheme.game": "Spiel: rechts dreht, vordere Wände ausgeblendet",
- "settings.nav_scheme.classic": "Alt: linke Taste dreht"
+ "settings.nav_scheme.classic": "Alt: linke Taste dreht",
+ "cmd.view.zoom_in": "Vergrößern",
+ "cmd.view.zoom_in.desc": "Holt die Ansicht näher heran. Taste halten, um weiter zu zoomen.",
+ "cmd.view.zoom_out": "Verkleinern",
+ "cmd.view.zoom_out.desc": "Rückt die Ansicht weiter weg. Taste halten, um weiter zu zoomen.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Zwei Finger verschieben die Ansicht, Auf- oder Zuziehen oder Strg mit zwei Fingern zoomt, Alt mit zwei Fingern dreht in 3D. Auch ein Mausrad verschiebt dann die Ansicht: Zoomen mit Strg + Rad.",
+ "settings.nav_touchpad_on": "Zwei Finger verschieben die Ansicht"
 }

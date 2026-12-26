@@ -122,6 +122,8 @@ pub const LABEL_KEYS: &[&str] = &[
     "cmd.view.orbit_center",
     "cmd.view.orbit_auto",
     "cmd.view.zoom_fit",
+    "cmd.view.zoom_in",
+    "cmd.view.zoom_out",
     "cmd.view.section_box",
     "cmd.view.section_plane",
     "cmd.view.section_flip",
@@ -356,6 +358,14 @@ pub struct Nav {
     pub hint_waits: bool,
     /// A sticky navigation button: the left drag orbits or pans (touchpads, mice without a middle button).
     pub hand: Option<crate::nav_scheme::Hand>,
+    /// Zoom keys and buttons of the window.
+    pub zoom: crate::nav_keys::State,
+    /// Notches asked for by the zoom buttons of this view.
+    pub zoom_btn: f32,
+    /// A zoom button is held: its release is no press.
+    pub zoom_btn_held: bool,
+    /// Arrow keys turn or move this view.
+    pub arrows: bool,
     /// The lens to go back to when the game scheme is left.
     pub lens_saved: Option<f32>,
     /// Walls between the camera and the looked-at storey that the game scheme hides on screen only;
@@ -371,6 +381,10 @@ impl Default for Nav {
             hint_used: false,
             hint_waits: false,
             hand: None,
+            zoom: Default::default(),
+            zoom_btn: 0.0,
+            zoom_btn_held: false,
+            arrows: false,
             lens_saved: None,
             auto_hidden: HashSet::new(),
             hidden_all: HashSet::new(),

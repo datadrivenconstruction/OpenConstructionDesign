@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Qué botones seleccionan y cuáles mueven la vista en 3D, planta, sección y lámina. Sin botón central, mantenga Espacio y arrastre. Estándar (Mayús + Central: orbitar alrededor de la selección).",
  "settings.nav_scheme.pro": "Estándar: izquierdo selecciona, central desplaza",
  "settings.nav_scheme.game": "Juego: derecho orbita, muros cercanos ocultos",
- "settings.nav_scheme.classic": "Antiguo: el izquierdo orbita"
+ "settings.nav_scheme.classic": "Antiguo: el izquierdo orbita",
+ "cmd.view.zoom_in": "Acercar",
+ "cmd.view.zoom_in.desc": "Acerca la vista. Mantenga pulsada la tecla para seguir.",
+ "cmd.view.zoom_out": "Alejar",
+ "cmd.view.zoom_out.desc": "Aleja la vista. Mantenga pulsada la tecla para seguir.",
+ "settings.nav_touchpad": "Panel táctil",
+ "settings.nav_touchpad_desc": "Dos dedos desplazan la vista, el pellizco o Ctrl con dos dedos hace zoom, Alt con dos dedos gira la vista en 3D. La rueda del ratón también desplaza entonces la vista: el zoom se hace con Ctrl + rueda.",
+ "settings.nav_touchpad_on": "Dos dedos desplazan la vista"
 }

@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "Quais botões selecionam e quais movem a vista em 3D, planta, corte e folha. Sem botão do meio, segure Espaço e arraste. Padrão (Shift + meio: orbitar em torno da seleção).",
  "settings.nav_scheme.pro": "Padrão: esquerdo seleciona, meio move",
  "settings.nav_scheme.game": "Jogo: direito orbita, paredes próximas ocultas",
- "settings.nav_scheme.classic": "Antiga: botão esquerdo orbita"
+ "settings.nav_scheme.classic": "Antiga: botão esquerdo orbita",
+ "cmd.view.zoom_in": "Aproximar",
+ "cmd.view.zoom_in.desc": "Aproxima a vista. Mantenha a tecla pressionada para continuar.",
+ "cmd.view.zoom_out": "Afastar",
+ "cmd.view.zoom_out.desc": "Afasta a vista. Mantenha a tecla pressionada para continuar.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Dois dedos deslocam a vista, o gesto de pinça ou Ctrl com dois dedos dá zoom, Alt com dois dedos gira a vista em 3D. A roda do mouse também desloca a vista nesse caso: use Ctrl + roda para o zoom.",
+ "settings.nav_touchpad_on": "Dois dedos deslocam a vista"
 }

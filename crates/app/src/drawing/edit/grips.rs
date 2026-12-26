@@ -776,6 +776,11 @@ impl Drawings {
         (false, status)
     }
 
+    /// A grip is held: digits and signs type the length.
+    pub fn grip_held(&self) -> bool {
+        self.edit.grip.drag.is_some()
+    }
+
     /// Keys for grips: during a drag digits type the length, Backspace edits it, Enter drops,
     /// Esc cancels; with a selected vertex Delete removes it. Consumed keys reach nothing else.
     pub fn grip_keys(&mut self, ui: &egui::Ui) -> Option<String> {

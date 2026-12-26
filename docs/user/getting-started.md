@@ -6,7 +6,9 @@ The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D
 can switch at any time; "My setup" brings back the panels and mouse you had before. In the
 standard mouse navigation the left button selects, the middle one pans, Shift with it orbits around
 the selection, Ctrl with it zooms, a double click of it shows everything, and the wheel zooms to the
-cursor. In every view Ctrl adds to the selection and Shift removes from it. Without a middle button, hold Space and drag. The mouse setting also offers a
+cursor. In every view Ctrl adds to the selection and Shift removes from it. Without a middle button, hold Space and drag.
+The keys `+` and `-` zoom in every view, in 3D the arrow keys turn the view and Shift with them moves it;
+for a laptop touchpad there is a Touchpad setting. The mouse setting also offers a
 game scheme and the old one. The project browser and properties can be docked left, right or at
 the bottom, or float over the drawing.
 

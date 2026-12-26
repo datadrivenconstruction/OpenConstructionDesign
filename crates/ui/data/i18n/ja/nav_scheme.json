@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "3D、平面図、断面、シートで、どのボタンが選択でどのボタンが視点移動かを選びます。中ボタンがない場合は Space を押しながらドラッグします。標準（Shift + 中: 選択要素を中心に回転）。",
  "settings.nav_scheme.pro": "標準: 左で選択、中でパン",
  "settings.nav_scheme.game": "ゲーム: 右で回転、手前の壁を非表示",
- "settings.nav_scheme.classic": "旧式: 左ボタンで回転"
+ "settings.nav_scheme.classic": "旧式: 左ボタンで回転",
+ "cmd.view.zoom_in": "拡大",
+ "cmd.view.zoom_in.desc": "ビューを近づけます。キーを押し続けると続けて拡大します。",
+ "cmd.view.zoom_out": "縮小",
+ "cmd.view.zoom_out.desc": "ビューを遠ざけます。キーを押し続けると続けて縮小します。",
+ "settings.nav_touchpad": "タッチパッド",
+ "settings.nav_touchpad_desc": "2 本指でビューを移動し、ピンチまたは Ctrl + 2 本指でズーム、3D では Alt + 2 本指でビューを回転します。マウスのホイールもビューの移動になります。ズームは Ctrl + ホイールです。",
+ "settings.nav_touchpad_on": "2 本指でビューを移動"
 }

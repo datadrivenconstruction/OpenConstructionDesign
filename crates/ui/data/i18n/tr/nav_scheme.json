@@ -19,5 +19,12 @@
  "settings.nav_scheme_desc": "3B, plan, kesit ve paftada hangi düğmelerin seçtiği, hangilerinin görünümü hareket ettirdiği. Orta düğme yoksa Boşluk tuşunu basılı tutup sürükleyin. Standart (Shift + orta: seçimin çevresinde döndür).",
  "settings.nav_scheme.pro": "Standart: sol seçer, orta kaydırır",
  "settings.nav_scheme.game": "Oyun: sağ döndürür, yakın duvarlar gizli",
- "settings.nav_scheme.classic": "Eski: sol düğme döndürür"
+ "settings.nav_scheme.classic": "Eski: sol düğme döndürür",
+ "cmd.view.zoom_in": "Yakınlaştır",
+ "cmd.view.zoom_in.desc": "Görünümü yaklaştırır. Sürdürmek için tuşu basılı tutun.",
+ "cmd.view.zoom_out": "Uzaklaştır",
+ "cmd.view.zoom_out.desc": "Görünümü uzaklaştırır. Sürdürmek için tuşu basılı tutun.",
+ "settings.nav_touchpad": "Dokunmatik yüzey",
+ "settings.nav_touchpad_desc": "İki parmak görünümü kaydırır, kıstırma veya iki parmakla Ctrl yakınlaştırır, iki parmakla Alt görünümü 3B'de döndürür. Fare tekerleği de o zaman görünümü kaydırır: yakınlaştırmak için Ctrl + tekerlek.",
+ "settings.nav_touchpad_on": "İki parmak görünümü kaydırır"
 }

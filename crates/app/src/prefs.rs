@@ -136,6 +136,8 @@ pub struct Prefs {
     /// Mouse scheme of the model views (`nav_scheme`), the card about it was seen, and the file
     /// was written by a version without schemes (the card then says what changed).
     pub nav_scheme: crate::nav_scheme::Scheme,
+    /// Two fingers on a touchpad move the views (`nav_scheme::touchpad`).
+    pub nav_touchpad: bool,
     pub nav_seen: bool,
     pub nav_existing: bool,
     /// Strict orthogonal lock of the drawing aids (status bar); off: the angle pull only.
@@ -240,6 +242,7 @@ impl Default for Prefs {
             layout: "classic".into(),
             first_run_done: false,
             nav_scheme: Default::default(),
+            nav_touchpad: false,
             nav_seen: true,
             nav_existing: false,
             first_card_done: false,
@@ -436,6 +439,7 @@ impl Prefs {
                         p.nav_scheme = k;
                     }
                 }
+                "nav.touchpad" => p.nav_touchpad = v == "1",
                 "nav.existing" => p.nav_existing = v == "1",
                 "nav.seen" => {
                     nav_seen_key = true;
@@ -597,7 +601,7 @@ impl Prefs {
           + &format!("full_axes={}\n", u8::from(self.full_axes))
           + &format!("ortho_lock={}\nangle_step={}\n", u8::from(self.ortho_lock), self.angle_step)
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
-          + &format!("nav.scheme={}\nnav.seen={}\n", self.nav_scheme.key(), u8::from(self.nav_seen))
+          + &format!("nav.scheme={}\nnav.seen={}\nnav.touchpad={}\n", self.nav_scheme.key(), u8::from(self.nav_seen), u8::from(self.nav_touchpad))
           + &(if self.nav_existing { "nav.existing=1\n" } else { "" })
           + &(if self.work_style.is_empty() { String::new() } else { format!("work.style={}\n", self.work_style) })
           + &self.work_saved.iter().map(|(k, v)| format!("work.saved.{k}={}\n", v.replace('\n', " "))).collect::<String>()
@@ -688,6 +692,7 @@ look.icons={}
         units::set_small_area_in2(self.small_area_in2);
         crate::snap_refine::set_snap_px(self.snap_px);
         crate::nav_scheme::set(self.nav_scheme);
+        crate::nav_scheme::set_touchpad(self.nav_touchpad);
         crate::angle_aid::set_prefs(self.ortho_lock, self.angle_step);
         ddc_ai::toolset::set_generator_tools(self.ai_generator_tools);
         ddc_ai::limits::set_default_reach(ddc_ai::limits::Reach::parse(&self.ai_reach).unwrap_or_default());
@@ -806,6 +811,7 @@ fn prefs_round_trip_and_clamp() {
         start_units: "imperial".into(),
         snap_px: 20.0,
         nav_scheme: crate::nav_scheme::Scheme::Game,
+        nav_touchpad: true,
         nav_seen: true,
         nav_existing: false,
         ortho_lock: false,

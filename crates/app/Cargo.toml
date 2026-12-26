@@ -60,6 +60,8 @@ getrandom = { workspace = true, optional = true }
 # drive type of an agent-named path (network drives refused); already in the tree: MIT OR Apache-2.0
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem"] }
+# the pinch mark of a wheel message, which the event loop of the window leaves out; already in the tree: Apache-2.0
+winit = { version = "0.30", default-features = false, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # notify-only update check (one GET, no download): MIT OR Apache-2.0
@@ -81,7 +83,7 @@ web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlC
 generator = []
 default = ["desktop"]
 # window and GPU (desktop and browser); off for the headless `ddc` CLI
-gui = ["dep:eframe", "dep:pollster", "ddc-render/gpu"]
+gui = ["dep:eframe", "dep:pollster", "dep:winit", "ddc-render/gpu"]
 # the full desktop product: window, ERP link, scripts, OS dialogs, clipboard key wiping
 desktop = ["gui", "link", "ddc-script/lua", "dep:rfd", "dep:arboard"]
 # browser build (wasm32-unknown-unknown): the JS entry in `web`; see docs/BROWSER.md

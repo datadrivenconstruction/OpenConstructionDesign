@@ -345,6 +345,14 @@ console.log(JSON.stringify(said));
         m = self.runs["touch_mouse_untouched"]
         self.assertEqual((m["a"], m["b"], m["sent"]), (True, True, []))
 
+    def test_a_trackpad_pinch_told_by_gestures_zooms_the_editor_and_not_the_page(self):
+        r = self.runs["gesture_pinch"]
+        self.assertEqual(r["kept"], 6, "the page keeps its zoom")
+        self.assertTrue(all((e["type"], e["ctrl"], e["mode"], e["x"], e["y"]) == ("wheel", True, 0, 30, 40) for e in r["sent"]))
+        step = 200 * 0.6931471805599453
+        for e, want in zip(r["sent"], (-step, step, -step), strict=True):
+            self.assertAlmostEqual(e["dy"], want, places=6)
+
     def test_two_fingers_pinch_and_pan_without_the_editor_seeing_them(self):
         r = self.runs["touch_pinch_pan"]
         self.assertTrue(r["one"], "the first finger goes to the editor")
