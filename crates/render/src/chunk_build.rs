@@ -212,7 +212,7 @@ const QUEUE_MAX: usize = 256;
 
 /// Built data waiting for a frame, bytes: over it the threads start nothing new. What runs already
 /// may end above it, one task a thread.
-pub(crate) const BUILT_MAX: u64 = 8 << 20;
+pub(crate) const BUILT_MAX: u64 = 2 << 20;
 
 /// Frames that may pass over a waiting task before it is dropped: one for each other pane of a
 /// split view, whose frame wants other pieces.
