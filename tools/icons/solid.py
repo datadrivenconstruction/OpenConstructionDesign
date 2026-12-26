@@ -184,7 +184,9 @@ class Canvas:
         m = self.m
         c, r = {16: (11, 4), 20: (14, 5), 24: (17, 6), 32: (23, 8)}[m]
         gap, w = (2, 3) if m == 32 else (1, 2)
-        u = r / 2 if mark != "cross" else r * 0.4
+        u = r / 2 if mark != "cross" else r * (0.5 if m == 16 else 0.4)
+        if m == 16 and mark == "cross":
+            w = 1.3  # a 2 px cross leaves a hollow ring
         d = {"plus": f"M{num(c - u - 0.5)} {c}H{num(c + u + 0.5)}M{c} {num(c - u - 0.5)}V{num(c + u + 0.5)}",
              "minus": f"M{num(c - u - 0.5)} {c}H{num(c + u + 0.5)}",
              "cross": f"M{num(c - u)} {num(c - u)}L{num(c + u)} {num(c + u)}M{num(c + u)} {num(c - u)}"

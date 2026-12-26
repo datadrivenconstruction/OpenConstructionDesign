@@ -6,7 +6,7 @@ Operations are symbols (grey original, blue result); only the services equipment
 material stack are isometric bodies."""
 import math
 
-from solid import arrow, glyph
+from solid import Canvas, arrow, glyph
 from solid_file import _cross, _spin, box, circle, free, many, pencil, plus, stroke
 from solid_iso import MAT, flat, rc, register
 from solid_modify import _ring
@@ -439,11 +439,24 @@ def void_form(g):
     g.rect(12, 12, 20, 20, "sheet", radius=False)
 
 
-@glyph("push-pull")
-def push_pull(g):
+def push_pull_s(m, dark):
+    g = Canvas(m, dark)
     g.rect(3, 20, 29, 30, "body")
     g.rect(3, 16, 29, 20, "act", radius=False)
     g.poly(arrow((16, 1), (0, -1), 7, 7, 2.5, 14), "act")
+    return g.out
+
+
+def push_pull_b(g):
+    """A body with the pulled face in blue and the arrow that pulls it."""
+    g.box(0, 0, 0, 13, 13, 6, "conc")
+    g.box(0, 0, 6, 13, 13, 9, "act")
+    x, y = g.p(6.5, 6.5, 9)
+    g.mark([(x, y - 12), (x + 6, y - 6), (x + 2.5, y - 6), (x + 2.5, y + 1), (x - 2.5, y + 1), (x - 2.5, y - 6),
+            (x - 6, y - 6)], "#78A5F8" if g.dark else "#3670D6")
+
+
+register("push-pull", push_pull_b, push_pull_s)
 
 
 @glyph("fillet")

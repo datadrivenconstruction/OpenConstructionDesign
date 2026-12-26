@@ -316,6 +316,8 @@ struct GroupDraw<'a> {
     title_words: Vec<String>,
     launcher: Option<&'a Command>,
     entries: Vec<Entry<'a>>,
+    /// The folded group's own glyph where its first command's would mislead.
+    icon: Option<&'static str>,
 }
 
 /// Commands of a tab as ribbon groups (variants and launchers folded in), large ones first in
@@ -449,6 +451,7 @@ fn build_groups_in<'a>(
             title_words,
             launcher,
             entries,
+            icon: (g == "edit3d").then_some("push-pull"),
         });
     }
     (draws, ins)
@@ -1695,7 +1698,8 @@ impl Ribbon {
             Vec2::splat(k::LARGE_ICON),
         );
         if let Some(e) = g.entries.first() {
-            paint_icon(ui, icons, &e.show.icon, k::LARGE_ICON as u32, ir, ink, false);
+            let name = g.icon.unwrap_or(&e.show.icon);
+            paint_icon(ui, icons, name, k::LARGE_ICON as u32, ir, ink, false);
         }
         let caption = th.font(Role::RibbonLabel);
         let w = &g.title_wrap;

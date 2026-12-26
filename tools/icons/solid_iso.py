@@ -166,6 +166,15 @@ def door_front(m, dark):
     return [f'<g transform="{shift}scale({m / 16:g})">'] + body + ["</g>"]
 
 
+def door_iso(g):
+    """A frame standing on the plan and the leaf swung out of it, with its handle."""
+    g.box(0, 0, 0, 3, 3, 20, "conc")
+    g.box(3, 0, 17, 14, 3, 20, "conc")
+    g.slab([(3, 2), (5.5, 2), (10.5, 12), (8, 12)], 0, 17, "wood")
+    g.box(14, 0, 0, 17, 3, 20, "conc")
+    g.face([(8.6, 8.6, 8), (9.6, 10.6, 8), (9.6, 10.6, 11), (8.6, 8.6, 11)], "#2E3849", False)
+
+
 def _roof(g, L, W, H, t, mirror):
     tile, wood = g.mat("tile"), g.mat("wood")
     mid = W / 2
@@ -242,6 +251,6 @@ def register(name, big, small):
 
 
 register("wall", wall_b, wall_16)
-register("door", None, door_front)
+register("door", door_iso, door_front)
 register("roof", roof_a, roof_16)
 register("stair", stair_a, stair_16)
