@@ -43,7 +43,7 @@ pub fn sun_dir(azimuth: f64, altitude: f64) -> Vec3 {
 
 /// The frame of the realistic style with the settings `r`; `sky` is the one of the view bar.
 /// The default settings give the frame as it was.
-pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameUniforms {
+pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>, north_deg: f64) -> FrameUniforms {
     let d = ViewRender::default();
     let own_sun = r.sun != SunSetting::Sky;
     let mut u = match &r.sun {
@@ -54,6 +54,10 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
         }
         SunSetting::Angle { azimuth, altitude } => u.with_sun_dir(sun_dir(*azimuth, *altitude)),
     };
+    // the settings' own sun is given from true north
+    if own_sun {
+        u = u.with_north(north_deg as f32);
+    }
     if own_sun || r.turbidity.is_some() || r.shadow_softness != d.shadow_softness {
         let mut atm = sky.map_or_else(ddc_render::sky::Atmosphere::default, |p| p.atmosphere());
         if let Some(t) = r.turbidity {
@@ -195,13 +199,13 @@ mod tests {
     fn default_settings_keep_the_frame() {
         let cam = OrbitCamera::default();
         let u = FrameUniforms::new(&cam, 1.0, None).with_sky_preset(SkyPreset::Noon);
-        let a = apply(u, &ViewRender::default(), Some(SkyPreset::Noon));
+        let a = apply(u, &ViewRender::default(), Some(SkyPreset::Noon), 0.0);
         assert_eq!(a.sun, u.sun);
         assert_eq!(a.light_dir, u.light_dir);
         assert_eq!(a.grade[1][3], 0.0);
         // an evening sun from the west lights from the west and warms the light
         let r = ViewRender { sun: SunSetting::Angle { azimuth: 270.0, altitude: 8.0 }, ..ViewRender::default() };
-        let e = apply(u, &r, Some(SkyPreset::Noon));
+        let e = apply(u, &r, Some(SkyPreset::Noon), 0.0);
         assert!(e.light_dir[0] > 0.9, "{:?}", e.light_dir);
         assert!(e.sun[2] / e.sun[0] < u.sun[2] / u.sun[0], "a low sun is redder");
     }
@@ -210,11 +214,11 @@ mod tests {
     fn air_and_water_reach_the_frame() {
         let u = FrameUniforms::new(&OrbitCamera::default(), 1.0, None).with_sky_preset(SkyPreset::Noon);
         let r = parse_words(&ViewRender::default(), "haze_distance=2 mist=0.5 mist_height=4 waves=1").unwrap();
-        let a = apply(u, &r, Some(SkyPreset::Noon));
+        let a = apply(u, &r, Some(SkyPreset::Noon), 0.0);
         assert!((a.sky[1][3] - 2.0 * u.sky[1][3]).abs() < 1e-6 && a.sky[0][3] > 0.0 && a.sky[2][3] == 4.0);
         assert_eq!(a.live[1], 1.0);
         assert!((a.live[2] - 0.001).abs() < 1e-7, "haze reaches the model");
-        let same = apply(u, &ViewRender::default(), Some(SkyPreset::Noon));
+        let same = apply(u, &ViewRender::default(), Some(SkyPreset::Noon), 0.0);
         assert_eq!((same.sky, same.live), (u.sky, u.live), "the default keeps the frame");
     }
 
@@ -256,7 +260,7 @@ mod tests {
         let u = FrameUniforms::new(&OrbitCamera::default(), 1.0, None);
         let ground = |w: &str| {
             let r = parse_words(&ViewRender::default(), w).unwrap();
-            apply(u, &r, None).view
+            apply(u, &r, None, 0.0).view
         };
         assert_eq!(ground("ground=auto"), u.view);
         assert_eq!(ground("ground=off"), u.without_ground().view);

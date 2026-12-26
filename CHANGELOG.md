@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
-- The sun of the 3D view and of the glTF export follows the site's true north.
+- The sun and its shadows now follow true north when the project is turned.
 - **Side areas of walls under a roof get smaller in existing projects.** The side area is now the area of the built wall, under its trimmed top and above a raised bottom, in the summary, the wall schedule, the estimate, the elements for the ERP, the IFC quantities and the answers of the assistant. Before, it was the length times the drawn height, up to several times too much for walls drawn high and trimmed by the roof. An opening is taken out only where it lies inside the wall. Check estimates that price such walls by area. Walls without a trimmed top or raised bottom keep their numbers.
 - The wall schedule shows the real height of a trimmed wall, member sizing takes its real weight, and the building height in the building data and in the description is that of the built walls and roofs.
 - **The area of walls in the quantities summary of the workbook (xlsx) is now their side area without openings**; before, it was the area they take in plan, about a fifteenth of it for a common wall. A book exported by an earlier version lists these cells as differences when it is imported; nothing in the project changes.
