@@ -64,6 +64,38 @@ fn probe_bytes() {
                 m.set_props(&stored).unwrap();
             }
         }
+        if std::env::var("PROBE_PHASES").is_ok() {
+            // footings and rooms carry only DDC_Phasing; OTHER is a stored status that stays on new walls
+            let ph: Vec<i64> = m.phases().unwrap().iter().map(|p| p.id).collect();
+            let level: i64 = m.sql().query_row("SELECT MIN(id) FROM level", [], |r| r.get(0)).unwrap();
+            let step = |w: f64| ddc_model::FootingStep { w, l: w, h: 0.3 };
+            let footing = m
+                .add_footing(&ddc_model::FootingSpec {
+                    level,
+                    column: None,
+                    at: (-8.0, -8.0),
+                    rotation: 0.0,
+                    round: false,
+                    steps: vec![step(1.8), step(1.0)],
+                    top_offset: 0.0,
+                    material: "Concrete".into(),
+                })
+                .unwrap();
+            let room: i64 = m.sql().query_row("SELECT MIN(id) FROM room", [], |r| r.get(0)).unwrap();
+            m.set_element_phases(&[("iso_footing", footing), ("room", room)], Some(ph[0]), Some(Some(ph[1]))).unwrap();
+            let walls: Vec<i64> = {
+                let mut q = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+                let r = q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+                r
+            };
+            let other: Vec<PropWrite> = walls
+                .iter()
+                .skip(1)
+                .step_by(11)
+                .map(|i| PropWrite { kind: "wall", id: *i, key: "Pset_WallCommon.Status", value: Some((Value::Text("OTHER".into()), "")) })
+                .collect();
+            m.set_props(&other).unwrap();
+        }
         // an IFC2X3 file whose BaseQuantities sets carry one quantity the exporter does not compute
         let path = dir.join("seed.ifc");
         crate::ifc::export_ifc_file_with(&m, &path, "seed.ifc", None, &opts(IfcSchema::Ifc2x3)).unwrap();
