@@ -885,13 +885,15 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
         .unwrap()
     };
     let rows_before: Vec<Vec<String>> = tables.iter().map(|t| rows(&ed, t)).collect();
+    let all = diag_all(&ed);
     turn(&mut s, &mut ed, "taller floors", Mode::Propose);
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
-    assert_eq!(reply["changes"]["deleted"], 0, "{reply}");
-    apply_and_check(&mut s, &mut ed);
+    apply_revision_and_check(&mut s, &mut ed);
+    diag_lost("taller", &all, &diag_all(&ed));
+    assert_eq!(reply["changes"]["deleted"], 0, "{:?}", reply["changes"]);
     for (k, t) in tables.iter().enumerate() {
         assert_eq!(ids(&ed.model, t), before[k], "{t} ids");
     }
@@ -1322,6 +1324,13 @@ fn h09_a_ten_storey_timber_building_is_timber_above_ground() {
     let concrete = "LOWER(l.material) LIKE '%concrete%'";
     let concrete_floors = q(&format!(
         "SELECT COUNT(DISTINCT s.id) FROM slab s JOIN slab_type_layer l ON l.stype=s.stype JOIN level v ON v.id=s.level          WHERE {concrete} AND v.elevation > (SELECT MIN(elevation) FROM level)"));
+    {
+        let sql = format!("SELECT DISTINCT s.id, v.name, v.elevation, s.stype, l.material, (SELECT count(*) FROM slab x WHERE x.level=s.level), s.* FROM slab s JOIN slab_type_layer l ON l.stype=s.stype JOIN level v ON v.id=s.level WHERE {concrete} AND v.elevation > 0.1");
+        let mut st = ed.model.sql().prepare(&sql).unwrap();
+        let n = st.column_count();
+        let rows: Vec<String> = st.query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join(";"))).unwrap().map(|x| x.unwrap()).collect();
+        eprintln!("SLAB {rows:?}");
+    }
     assert_eq!(concrete_floors, 0, "concrete slabs above the ground floor");
     let concrete_frame = q("SELECT COUNT(*) FROM (SELECT mtype FROM col UNION ALL SELECT mtype FROM beam) e JOIN member_type t ON t.id=e.mtype WHERE LOWER(t.material) LIKE '%concrete%'");
     assert_eq!(concrete_frame, 0, "concrete columns or beams");
@@ -1403,6 +1412,36 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
         for (w, a, b) in &walls {
             let d = seg(p, *a, *b);
             assert!(d > r + 0.2, "tree {t}: crown {r:.2} m reaches wall {w} {d:.2} m away");
+        }
+    }
+}
+
+/// id -> row text, by table.
+fn diag_all(ed: &Editor) -> BTreeMap<&'static str, BTreeMap<i64, String>> {
+    let tables = ["wall", "opening", "comp", "slab", "room", "stair", "shaft", "grid", "roof", "col", "curtain_wall", "railing", "mep_run", "mep_system", "elec_circuit"];
+    let mut out = BTreeMap::new();
+    for t in tables {
+        let Ok(mut st) = ed.model.sql().prepare(&format!("SELECT * FROM {t} ORDER BY id")) else { continue };
+        let n = st.column_count();
+        let rows = st
+            .query_map([], |r| {
+                let text = (0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join(";");
+                Ok((r.get(0)?, text))
+            })
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        out.insert(t, rows);
+    }
+    out
+}
+
+fn diag_lost(what: &str, a: &BTreeMap<&'static str, BTreeMap<i64, String>>, b: &BTreeMap<&'static str, BTreeMap<i64, String>>) {
+    for (t, rows) in a {
+        let lost: Vec<&String> = rows.iter().filter(|(i, _)| !b[t].contains_key(i)).map(|x| x.1).collect();
+        if !lost.is_empty() {
+            let short: Vec<String> = lost.iter().take(3).map(|x| x.chars().take(220).collect()).collect();
+            eprintln!("LOST {what} {t}: {} of {} {short:?}", lost.len(), rows.len());
         }
     }
 }
