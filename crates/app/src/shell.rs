@@ -1521,10 +1521,10 @@ impl EditorApp {
         let s = &mut self.sh;
         let taken = if low { crate::foot::clickable(ctx) } else { crate::foot::rects(ctx) };
         let base = d.row + self.chrome.tasks.window_h;
-        // the popup of a newer version stands beside an open panel, never over its buttons
+        // what tells about updates stands beside an open panel, never over its buttons
         let mut screen = ctx.screen_rect();
         let mut room = screen;
-        s.toasts.one_line = s.toasts.live.iter().any(crate::update::is_popup);
+        s.toasts.one_line = s.toasts.live.iter().any(|t| crate::update::is_popup(t) || crate::update::is_note(t));
         if s.toasts.one_line {
             screen.max.x = edge;
             room = egui::Rect::from_min_max(area.min, screen.max);
@@ -1581,7 +1581,7 @@ impl EditorApp {
         load_win::window(self, ctx);
     }
 
-    /// The right edge of the popup's room: that of the plan beside an open panel, else the window's.
+    /// The right edge of the room of the popup and the note about updates: that of the plan beside an open panel, else the window's.
     pub(crate) fn popup_edge(&self, ctx: &egui::Context) -> f32 {
         let right = ctx.screen_rect().right();
         let plan = self.chrome.fold.canvas.filter(|_| !self.chrome.start.open);

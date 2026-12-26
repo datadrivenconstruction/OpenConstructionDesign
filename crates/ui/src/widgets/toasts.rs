@@ -16,6 +16,8 @@ const LINE_H: f32 = 44.0;
 const BACK: f32 = 64.0;
 /// What the frame of a card adds to its width.
 const FRAME_W: f32 = 2.0 * (space::MD + crate::theme::stroke::HAIRLINE);
+/// The width a stack of whole cards takes.
+pub const STACK_W: f32 = CARD_W + FRAME_W;
 const ICON_W: f32 = icon_size::SM;
 const CLOSE_W: f32 = control::HIT_MIN;
 
@@ -293,6 +295,8 @@ pub fn show_clear(
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
                                     super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), TEXT_ROWS);
                                     let rows = if t.actions.is_empty() { DETAIL_ROWS } else { CHOICE_ROWS };
+                                    // a narrow choice without a first button still says all of it
+                                    let rows = if line && !t.actions.is_empty() { 4 * rows } else { rows };
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
                                         super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), rows);
                                     }
@@ -314,7 +318,7 @@ pub fn show_clear(
                         });
                         let copyable = t.level == Level::Error;
                         if t.action.is_some() || copyable {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.add_space(ICON_W + space::SM);
                                 if let Some(a) = &t.action {
                                     let b = Button::new(a, Variant::Quiet).show(ui, th);
