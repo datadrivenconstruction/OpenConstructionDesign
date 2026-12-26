@@ -228,6 +228,9 @@ pub struct Edit3d {
     /// frames in a row of one level.
     seen: (u64, i64),
     typing: Option<String>,
+    /// Temporary hide of the app: what it hides among pick-only bodies (rooms) is not picked.
+    pub vis: crate::isolate::Vis,
+    pub vis_key: Option<u64>,
     /// Value entry for a grip's temporary dimension (its role: the number changes after undo).
     edit_dim: Option<grips::Role3>,
     create: Option<create::Create>,
@@ -462,7 +465,19 @@ impl Edit3d {
         self.mirror = ed.selection.clone();
         self.sel = ts;
         self.grip_cache = None;
-        self.edit_dim = None;
+        self.drop_dim();
+    }
+
+    /// An open temporary dimension belongs to the selection it was opened on.
+    fn drop_dim(&mut self) {
+        if self.edit_dim.take().is_some() {
+            self.typing = None;
+        }
+    }
+
+    /// Something typed that is not a number.
+    fn unreadable(&self, angle: bool, ed: &Editor) -> bool {
+        self.typing.as_deref().is_some_and(|s| !s.trim().is_empty() && parse_value(s, angle, ed).is_none())
     }
 
     fn grips(&mut self, ed: &Editor) -> Vec<Grip3> {
@@ -734,6 +749,7 @@ impl Edit3d {
                 .collect();
             self.mirror = ed.selection.clone();
             self.grip_cache = None;
+            self.drop_dim();
             // the pressed element is not what would move now
             if self.body.is_some() {
                 self.cancel_drag();
@@ -969,7 +985,11 @@ impl Edit3d {
         let exact = pick::Query { full: true, ..q };
         // hidden and see-through categories neither take the pointer nor give snaps
         let hidden = &view.nav.view_hidden;
-        bodies.set_unseen(scene, &view.nav.coverage_table(), &|t| t.sel().is_some_and(|s| hidden.contains(&s)));
+        let vis = &self.vis;
+        bodies.set_unseen(scene, &view.nav.coverage_table(), &|t| {
+            // rooms have no mesh in the scene, so the scene filter cannot take them away
+            t.sel().is_some_and(|s| hidden.contains(&s) || matches!(s, Sel::Room(_)) && !vis.visible(ed, s))
+        });
         // one ray hit per frame, shared by hover and snaps
         let mut ray_hits = match pointer {
             Some(p) => {
@@ -1224,17 +1244,20 @@ impl Edit3d {
                 }
             }
             if let (Some(role), true) = (self.edit_dim.clone(), enter) {
-                if let (Some(g), Some(s)) = (
-                    gs.iter().find(|g| g.role == role).cloned(),
-                    self.typing.take(),
-                ) {
-                    let angle = matches!(g.axis, Axis3::Ring { .. });
-                    if let Some(v) = parse_value(&s, angle, ed) {
-                        let to = g.typed(v, g.pos);
-                        self.commit_grip(ed, g, to);
+                let g = gs.iter().find(|g| g.role == role).cloned();
+                let angle = g.as_ref().is_some_and(|g| matches!(g.axis, Axis3::Ring { .. }));
+                if self.unreadable(angle, ed) {
+                    // the box stays open for a correction
+                    self.say_unreadable(ed);
+                } else {
+                    if let (Some(g), Some(s)) = (g, self.typing.take()) {
+                        if let Some(v) = parse_value(&s, angle, ed) {
+                            let to = g.typed(v, g.pos);
+                            self.commit_typed(ed, g, v, to);
+                        }
                     }
+                    self.edit_dim = None;
                 }
-                self.edit_dim = None;
                 enter = false;
             }
         }
@@ -1308,17 +1331,28 @@ impl Edit3d {
         // ---- drag progress ----
         let snap_p = self.snap.map(|s| s.p);
         let mut after = After::None;
+        if enter {
+            let angle = match &self.drag {
+                Some(Drag3::Grip { g, .. }) => Some(matches!(g.axis, Axis3::Ring { .. })),
+                Some(Drag3::Gizmo { d, .. }) => Some(d.is_rotate()),
+                _ => None,
+            };
+            if angle.is_some_and(|a| self.unreadable(a, ed)) {
+                self.say_unreadable(ed);
+                enter = false;
+            }
+        }
         match &mut self.drag {
             Some(Drag3::Grip { g, to, ok }) => {
-                if let Some(r) = &ray {
+                let typed = self
+                    .typing
+                    .as_deref()
+                    .and_then(|s| parse_value(s, matches!(g.axis, Axis3::Ring { .. }), ed));
+                if typed.is_some() || ray.is_some() {
                     let step = step_at(g.pos);
-                    let typed = self
-                        .typing
-                        .as_deref()
-                        .and_then(|s| parse_value(s, matches!(g.axis, Axis3::Ring { .. }), ed));
                     let p = match typed {
                         Some(v) => Some(g.typed(v, *to)),
-                        None => grip_to(g, r, self.snap.as_ref(), mods.ctrl, step, mods.shift),
+                        None => ray.as_ref().and_then(|r| grip_to(g, r, self.snap.as_ref(), mods.ctrl, step, mods.shift)),
                     };
                     // a plan grip (wall or beam end, wall move) under the plan's direction aids
                     ed.tool.ortho_flip = mods.shift;
@@ -1377,20 +1411,20 @@ impl Edit3d {
                 }
             }
             Some(Drag3::Gizmo { d, x }) => {
-                if let Some(r) = &ray {
-                    let typed = self
-                        .typing
-                        .as_deref()
-                        .and_then(|s| parse_value(s, d.is_rotate(), ed));
-                    let step = step_at(d.origin);
-                    let ang = if mods.shift { 15.0 } else { 5.0 };
-                    let cur = d.xform(r, snap_p, step, ang).filter(|_| body.is_none_or(|b| b.live));
-                    *x = match (typed, cur) {
-                        (Some(v), Some(c)) => Some(d.typed(&c, v)),
-                        (Some(v), None) => Some(d.typed(&Xform::Move(Vec3::ZERO), v)),
-                        (None, c) => c.or(*x),
-                    };
-                }
+                let typed = self
+                    .typing
+                    .as_deref()
+                    .and_then(|s| parse_value(s, d.is_rotate(), ed));
+                let step = step_at(d.origin);
+                let ang = if mods.shift { 15.0 } else { 5.0 };
+                let cur = ray
+                    .as_ref()
+                    .and_then(|r| d.xform(r, snap_p, step, ang))
+                    .filter(|_| body.is_none_or(|b| b.live));
+                *x = match typed {
+                    Some(v) => Some(d.typed(&cur.or(*x).unwrap_or(Xform::Move(Vec3::ZERO)), v)),
+                    None => cur.or(*x),
+                };
                 if let Some(xf) = *x {
                     let txt = fmt_value(gizmo::Drag::value(&xf), d.is_rotate(), ed);
                     match xf {
@@ -1766,6 +1800,9 @@ impl Edit3d {
                 if let (true, Some(p)) = (click || (enter && typed.is_some()), target) {
                     step = self.create.as_mut().map(|c| c.click(&ctx, &wp, p));
                     self.typing = None;
+                } else if enter && self.unreadable(false, ed) {
+                    // a mistyped length is not an empty Enter: nothing is written
+                    self.say_unreadable(ed);
                 } else if enter {
                     step = self.create.as_mut().map(|c| c.finish(&ctx, &wp));
                 }
@@ -2155,10 +2192,61 @@ impl Edit3d {
         let Some(Drag3::Grip { g, to, ok }) = self.drag.take() else {
             return;
         };
-        self.typing = None;
-        if ok && (to - g.pos).length() > 1e-6 {
+        let angle = matches!(g.axis, Axis3::Ring { .. });
+        let typed = self.typing.take().and_then(|s| parse_value(&s, angle, ed));
+        if let Some(v) = typed {
+            self.commit_typed(ed, g, v, to);
+        } else if !ok {
+            // say why the element stays where it was
+            if let Err(e) = grips::preview(&ed.model, ed.scene_origin(), &g, to) {
+                ed.say(crate::status::Severity::Refusal, self.err(&e));
+            }
+        } else if (to - g.pos).length() > 1e-6 {
             self.commit_grip(ed, g, to);
         }
+    }
+
+    fn say_unreadable(&self, ed: &mut Editor) {
+        ed.say(crate::status::Severity::Refusal, crate::tr("e3d.err.value", &[]));
+    }
+
+    /// A typed value is taken as typed or refused, never quietly cut to what fits.
+    fn commit_typed(&mut self, ed: &mut Editor, g: Grip3, v: f32, to: Vec3) {
+        use grips::Role3;
+        let opening = g.target.cat == Cat::Opening
+            && matches!(g.role, Role3::Along | Role3::Sill | Role3::Head | Role3::Width);
+        let id = g.target.id;
+        let cut = opening
+            .then(|| {
+                let (wall, o) = grips::opening_row(&ed.model, id).ok()?;
+                let c = grips::clamp_opening(&ed.model, wall, &o, &g.role, v as f64).ok()?;
+                let got = match g.role {
+                    Role3::Along => c.along,
+                    Role3::Width => c.width,
+                    Role3::Head => c.height,
+                    _ => c.sill,
+                };
+                ((got - v as f64).abs() > 1e-4).then_some((o, got))
+            })
+            .flatten();
+        let Some((o, got)) = cut else {
+            if (to - g.pos).length() > 1e-6 {
+                self.commit_grip(ed, g, to);
+            }
+            return;
+        };
+        let v = v as f64;
+        // sizes go the way of the plan and the properties: refused there, with a slide offered
+        match g.role {
+            Role3::Width => ed.set_opening_dims(id, v, o.height, o.sill),
+            Role3::Head => ed.set_opening_dims(id, o.width, v, o.sill),
+            Role3::Sill => ed.set_opening_dims(id, o.width, o.sill + o.height - v, v),
+            _ => {
+                let n = fmt_len(got as f32, ed);
+                ed.say(crate::status::Severity::Refusal, crate::tr("e3d.err.nearest", &[("v", &n)]));
+            }
+        }
+        self.grip_cache = None;
     }
 
     fn commit_grip(&mut self, ed: &mut Editor, g: Grip3, to: Vec3) {
@@ -2198,12 +2286,24 @@ impl Edit3d {
         let note = xform::partial_note(&ts, &x, copy);
         let z0 = ed.elevation;
         let label = if copy { "edit3d_copy" } else { "edit3d_xform" };
+        // a hosted railing is placed by its host, unless the host moves along
+        let held = !copy
+            && ts.iter().any(|t| {
+                t.cat == Cat::Railing
+                    && ed.model.railing_follows(t.id).ok().flatten().is_some_and(|(_, h)| {
+                        !ts.iter().any(|o| o.id == h && o.cat != Cat::Railing)
+                    })
+            });
         let r = ed.apply_ext(crate::tools::Rec::new(label, move |m| {
             xform::apply(m, z0, &ts, &x, copy)
         }));
         match r {
-            // nothing was done: no undo step and no message
-            Err(ddc_model::Error::Invalid(k)) if k == "e3d.err.noop" => {}
+            // nothing was done: no undo step, but the drag did not vanish silently
+            Err(ddc_model::Error::Invalid(k)) if k == "e3d.err.noop" => {
+                if !x.is_identity() {
+                    ed.say(crate::status::Severity::Refusal, crate::tr("e3d.err.fixed", &[]));
+                }
+            }
             Err(e) => {
                 let m = self.err(&e);
                 ed.say(crate::status::Severity::Error, m);
@@ -2211,6 +2311,8 @@ impl Edit3d {
             Ok(()) => {
                 if let Some(n) = note {
                     ed.say(crate::status::Severity::Warning, n);
+                } else if held {
+                    ed.say(crate::status::Severity::Warning, crate::tr("e3d.err.fixed", &[]));
                 }
             }
         }

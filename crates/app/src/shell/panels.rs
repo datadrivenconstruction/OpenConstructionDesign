@@ -1685,6 +1685,10 @@ impl EditorApp {
         self.view.e3.comp_dims.hide_into(&mut vis);
         crate::edit3d::joint_view::hide_into(&self.ed, &mut vis);
         let vkey = vis.key();
+        if self.view.e3.vis_key != Some(vkey) {
+            self.view.e3.vis = vis.clone();
+            self.view.e3.vis_key = Some(vkey);
+        }
         let prev =
             crate::mass_tools::preview_rev(&self.ed).wrapping_add(crate::ai::preview::rev() << 32);
         self.ed.big.lang = Some(self.sh.cat.lang);
