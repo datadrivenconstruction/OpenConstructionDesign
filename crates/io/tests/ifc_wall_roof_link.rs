@@ -370,6 +370,55 @@ fn a_roof_missing_from_the_file_stays_with_its_walls() {
 }
 
 #[test]
+fn a_roof_deleted_here_takes_no_wall_when_it_is_imported_again() {
+    for schema in SCHEMAS {
+        let (mut m, walls, roof) = house(true);
+        m.attach_wall_top(walls[1], roof).unwrap();
+        let t = text(&m, schema);
+        let mut back = read(&t);
+        let here = roof_of(&back);
+        let spec = back.roof(here).unwrap();
+        back.delete_roof(here).unwrap();
+        // a wall the file brings back under the deleted roof
+        let third: i64 = back.sql().query_row("SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 2", [], |r| r.get(0)).unwrap();
+        back.sql().execute("DELETE FROM ext_ref WHERE kind='wall' AND ref=?1", [third]).unwrap();
+        for round in 0..2 {
+            again(&mut back, &t);
+            let roofs: i64 = back.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get(0)).unwrap();
+            assert_eq!(roofs, 0, "{schema:?}, import {round}: the roof stays deleted");
+            let held: i64 = back.sql().query_row("SELECT count(*) FROM wall WHERE top_roof IS NOT NULL", [], |r| r.get(0)).unwrap();
+            assert_eq!(held, 0, "{schema:?}, import {round}: a link to no roof");
+        }
+        // a roof far from the walls takes none of them, whatever id it gets
+        let ring = vec![(50.0, 50.0), (60.0, 50.0), (60.0, 58.0), (50.0, 58.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None };
+        back.add_roof(&RoofSpec { kind, ..spec }).unwrap();
+        assert_eq!(linked(&back), 0, "{schema:?}: the new roof");
+    }
+}
+
+#[test]
+fn a_wall_deleted_here_stays_deleted_without_a_conflict() {
+    for schema in SCHEMAS {
+        let t = text(&house(true).0, schema);
+        for file in [t.clone(), silent(&t)] {
+            for wall in [0, 1] {
+                let mut back = read(&t);
+                assert!(links(&back)[wall].3.is_some(), "{schema:?}, wall {wall}: linked at first");
+                let id: i64 =
+                    back.sql().query_row("SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET ?1", [wall as i64], |r| r.get(0)).unwrap();
+                back.delete_wall(id).unwrap();
+                for round in 0..2 {
+                    let r = import_ifc(&mut back, file.as_bytes()).unwrap();
+                    assert_eq!(links(&back).len(), 3, "{schema:?}, wall {wall}, import {round}");
+                    assert_eq!(r.conflicts, 0, "{schema:?}, wall {wall}, import {round}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn a_model_without_a_roof_exports_no_wall_links() {
     let (mut m, _, roof) = house(false);
     assert!(text(&m, IfcSchema::Ifc4).contains("'DDC_WallTop'"));
