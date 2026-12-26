@@ -100,6 +100,13 @@ fn rule_for(pack: &NormPack, kind: Option<&str>, class: &str) -> (Triple, Finish
     (triple(hit), FinishSource::Rule)
 }
 
+fn outline_length(rings: &[Vec<(f64, f64)>]) -> f64 {
+    let ring = |r: &Vec<(f64, f64)>| -> f64 {
+        (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1)).sum()
+    };
+    rings.iter().map(ring).sum()
+}
+
 /// Area of the upright faces of `body` that stand on the outline; a step of the roof inside the
 /// room is none of its walls.
 fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
@@ -232,7 +239,11 @@ impl Model {
                     floor_area: q.area,
                     wall_area: match under.get(&id) {
                         None => q.perimeter * height,
-                        Some(body) => body.as_ref().map_or(0.0, |b| side_area(b, &q.rings)),
+                        // by the room's own perimeter: true arcs, and none for a second room of the region
+                        Some(Some(b)) if q.perimeter > 0.0 => {
+                            side_area(b, &q.rings) * q.perimeter / outline_length(&q.rings).max(1e-300)
+                        }
+                        Some(_) => 0.0,
                     },
                     source,
                 });
