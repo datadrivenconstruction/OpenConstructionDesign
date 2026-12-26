@@ -1,6 +1,6 @@
-# Probe, never merged: the edge cost test on the join base and with the edge list change, one machine per size.
+# Probe, never merged: the edge cost test at the size of a window, main and the edge repair, one machine.
 name: branch-check
-run-name: edge cost ratio, join base and edge lists (probe)
+run-name: edge cost ratio at 1600x900, main and the edge repair (probe)
 on:
   workflow_dispatch:
 permissions:
@@ -19,18 +19,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ w: 256, h: 128 }, { w: 1600, h: 900 }]
+        include: [{ w: 1600, h: 900 }]
     env: { DDC_REQUIRE_GPU: "1", DDC_GOLDEN_REQUIRE: "1" }
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-        with: { ref: d4228a1a2fe0b803acc1f960031368826df8927d, path: base }
+        with: { ref: a8b4c910992fe0ea576246ad6c269e8a7c7b428d, path: main }
       - uses: actions/checkout@v4
-        with: { ref: 73226636cfd11c17f6fd2dbe03a7bde61417bf43, path: lists }
+        with: { ref: 1b77606eaca1c0b55d49ee7bee9194a6b12d6936, path: repair }
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
       - name: build both, only the size differs from the test
         run: |
-          for d in base lists; do
+          for d in main repair; do
             F=$d/crates/render/src/headless/tests/edges_tests.rs
             N=$(grep -n "fn frame_with_edges_costs_a_bounded_ratio" $F | cut -d: -f1)
             sed -i "$N,$((N+6))s/(256, 128)/(${{ matrix.w }}, ${{ matrix.h }})/; $N,$((N+6))s/unwrap(), 2.0)/unwrap(), ${{ matrix.w }}.0 \/ ${{ matrix.h }}.0)/" $F
@@ -40,7 +40,7 @@ jobs:
           done
       - name: measure in turn
         run: |
-          for d in base lists lists base; do
+          for d in main repair repair main; do
             echo "== $d $(git -C $d rev-parse HEAD)"
             (cd $d && cargo test -p ddc-render --lib --locked -- --exact headless::tests::edges_tests::frame_with_edges_costs_a_bounded_ratio --nocapture 2>&1) | tee out.log | grep -E "budget [0-9]|test result|panicked" || true
             grep -qE "budget [0-9]" out.log
