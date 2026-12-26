@@ -67,6 +67,14 @@ fn db<T>(e: rusqlite::Error) -> Result<T, String> {
     Err(format!("db: {e}"))
 }
 
+/// Area of a wall's side under its top profile, over 0..len; past the profile's ends its end
+/// heights go on.
+fn side_under(top: &[(f64, f64)], len: f64) -> f64 {
+    let (first, last) = (top.first().map_or(0.0, |p| p.1), top.last().map_or(0.0, |p| p.1));
+    let pts: Vec<(f64, f64)> = std::iter::once((0.0, first)).chain(top.iter().map(|p| (p.0.clamp(0.0, len), p.1))).chain([(len, last)]).collect();
+    pts.windows(2).map(|w| (w[1].0 - w[0].0).max(0.0) * (w[0].1 + w[1].1) * 0.5).sum()
+}
+
 struct WallRow {
     id: i64,
     wtype: i64,
@@ -1367,7 +1375,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             lap.to("ifc.w.qty");
             // quantities (equal to the model's wall_qty)
             let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
-            let gross = area * w.height;
+            // a shaped top: the side is what stands under it, not the box of its highest point
+            let side = w.top.as_ref().map_or(length * w.height, |t| side_under(t, length));
+            let gross = if length > 0.0 { area * side / length } else { 0.0 };
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
             };
@@ -1377,8 +1387,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
                 q(&mut c, "GrossFootprintArea", "IFCQUANTITYAREA", area_u, length * total),
                 q(&mut c, "NetFootprintArea", "IFCQUANTITYAREA", area_u, area),
-                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, length * w.height),
-                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, (length * w.height - open_area).max(0.0)),
+                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, side),
+                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, (side - open_area).max(0.0)),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];

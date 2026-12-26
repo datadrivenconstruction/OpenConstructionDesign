@@ -127,6 +127,11 @@ pub enum ModelStep {
         ids: Vec<i64>,
         ty: ddc_model::TypeRef,
     },
+    /// A wall's top as (along the axis, height) points; none is a flat top at its height.
+    WallTop {
+        id: i64,
+        top: Vec<(f64, f64)>,
+    },
     /// A wall let go of the roof trim for good: its top stays as built.
     Release {
         id: i64,
@@ -482,6 +487,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         }
         ModelStep::Retype { table, ids, ty } => {
             m.set_instances_type(table, ids, *ty)?;
+            vec![]
+        }
+        ModelStep::WallTop { id, top } => {
+            m.set_wall_top_profile(*id, (!top.is_empty()).then_some(top.as_slice()))?;
             vec![]
         }
         ModelStep::Release { id } => {

@@ -1430,9 +1430,6 @@ pub mod slots {
     pub const HEADS: u32 = ROOF + 384;
     pub const HEAD_SLOTS: u32 = 8;
     pub const HEADS_MAX: u32 = 128;
-    /// Parapet pieces left beside the stair heads, in the roof block before the heads.
-    pub const PARAPETS: u32 = ROOF + 256;
-    pub const PARAPETS_MAX: u32 = HEADS - PARAPETS;
 
     /// Storey block of basement `b` (0 right below the ground floor): blocks from the top of
     /// the original layout down, whatever the storey count, so adding a storey on top never
