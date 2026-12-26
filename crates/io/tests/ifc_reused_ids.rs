@@ -119,6 +119,16 @@ fn a_component_deleted_beside_a_deleted_wall_stays_deleted() {
 }
 
 #[test]
+fn a_component_deleted_beside_a_deleted_slab_stays_deleted() {
+    a_component_deleted_beside_a_deleted_host("slab");
+}
+
+#[test]
+fn the_last_slab_brought_back_by_undo_has_no_copies_after_an_import() {
+    the_last_host_deleted_and_brought_back("slab");
+}
+
+#[test]
 fn the_last_wall_brought_back_by_undo_has_no_copies_after_an_import() {
     the_last_host_deleted_and_brought_back("wall");
 }

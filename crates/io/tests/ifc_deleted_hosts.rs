@@ -268,3 +268,36 @@ fn a_component_moved_to_another_slab_stays() {
 fn a_component_moved_to_another_wall_stays() {
     a_moved_one_stays("wall");
 }
+
+/// The file moves a component from the host that is still here to the one deleted here.
+fn one_moved_to_a_deleted_host_stays(kind: &'static str) {
+    let mut p = Project::new(kind);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, p.file().as_bytes()).unwrap();
+    let host = first(&m, kind);
+    delete(&mut m, kind, host);
+    let comp = first(&m, "comp");
+    let before = m.component(comp).unwrap();
+    let mut s = p.m.component(p.comps[2]).unwrap();
+    (s.host, s.at) = (on(kind, p.hosts[0]), (6.5, if kind == "wall" { 0.1 } else { 2.0 }, 0.0));
+    p.m.update_component(p.comps[2], &s).unwrap();
+    let t = p.file();
+    for round in 0..2 {
+        let r = import_ifc(&mut m, t.as_bytes()).unwrap();
+        let now = m.component(comp).unwrap();
+        assert_eq!((now.host, now.at), (before.host, before.at), "import {round}");
+        assert_eq!((count(&m, kind), count(&m, "comp"), r.conflicts), (1, 1, 0), "import {round}");
+        assert!(r.warnings.iter().any(|w| w.contains("stays where it is")), "import {round}: {:?}", r.warnings);
+        no_host_is_missing(&m);
+    }
+}
+
+#[test]
+fn a_component_the_file_moves_to_a_slab_deleted_here_stays() {
+    one_moved_to_a_deleted_host_stays("slab");
+}
+
+#[test]
+fn a_component_the_file_moves_to_a_wall_deleted_here_stays() {
+    one_moved_to_a_deleted_host_stays("wall");
+}
