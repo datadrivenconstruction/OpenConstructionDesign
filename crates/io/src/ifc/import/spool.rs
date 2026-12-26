@@ -52,11 +52,9 @@ impl Sink {
         let nanos = web_time::SystemTime::now()
             .duration_since(web_time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos());
-        // two sinks of one clock tick must not meet in one name
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let stamp = nanos + u128::from(SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-        let path = ddc_model::temp_dir()
-            .join(format!("ddc-mesh-spool-{}-{stamp}.bin", ddc_model::process_id()));
+        let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = ddc_model::temp_dir().join(spool_name(ddc_model::process_id(), nanos, seq));
         let file = scratch(&path)?;
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let out = Counted { file: file.try_clone()?, writes: writes.clone() };
@@ -169,6 +167,11 @@ fn scratch(path: &Path) -> std::io::Result<File> {
     #[cfg(unix)]
     let _ = std::fs::remove_file(path);
     Ok(file)
+}
+
+fn spool_name(pid: u32, nanos: u128, seq: u64) -> String {
+    let stamp = nanos + u128::from(seq);
+    format!("ddc-mesh-spool-{pid}-{stamp}.bin")
 }
 
 /// `ddc-mesh-spool-<pid>-<number>.bin`, and nothing else.
@@ -390,12 +393,16 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ddc-spool-sweep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        let left = d.join("ddc-mesh-spool-1-2.bin");
+        let left = d.join("ddc-mesh-spool-1-2-3.bin");
+        // the name of earlier versions
+        let old = d.join("ddc-mesh-spool-1-2.bin");
         let others = [
             "ddc-mesh-spool-1-2.bin.bak",
             "ddc-mesh-spool-a-2.bin",
             "ddc-mesh-spool-1.bin",
             "ddc-mesh-spool--2.bin",
+            "ddc-mesh-spool-1-2-.bin",
+            "ddc-mesh-spool-1-2-3-4.bin",
             "model-1-2.bin",
         ];
         for n in others {
@@ -410,12 +417,41 @@ mod tests {
             assert!(left.exists());
             drop(held);
         }
-        assert_eq!(super::sweep(&d), 1);
-        assert!(!left.exists());
+        std::fs::write(&old, b"x").unwrap();
+        assert_eq!(super::sweep(&d), 2);
+        assert!(!left.exists() && !old.exists());
         for n in others {
             assert!(d.join(n).exists(), "{n} is not ours");
         }
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn an_earlier_clock_with_a_later_count_is_another_name() {
+        let t = 1_700_000_000_000_000_000;
+        let mut seen = std::collections::HashSet::new();
+        for dt in 0..20 {
+            for seq in 0..20 {
+                let n = spool_name(7, t + dt, seq);
+                assert!(is_spool(&n), "the sweep must know {n}");
+                assert!(seen.insert(n.clone()), "{n} came twice");
+            }
+        }
+    }
+
+    #[test]
+    fn sinks_opened_at_once_never_share_a_file() {
+        let gate = std::sync::Barrier::new(8);
+        let open = || {
+            gate.wait();
+            (0..8).map(|_| Sink::new(1).unwrap()).collect::<Vec<_>>()
+        };
+        let all: Vec<Sink> = std::thread::scope(|s| {
+            let runs: Vec<_> = (0..8).map(|_| s.spawn(open)).collect();
+            runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
+        });
+        let names: std::collections::HashSet<_> = all.iter().map(|s| s.path.clone()).collect();
+        assert_eq!(names.len(), 64);
     }
 
     #[test]

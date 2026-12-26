@@ -548,6 +548,29 @@ mod tests {
     }
 
     #[test]
+    fn imports_at_once_each_read_their_own_meshes() {
+        let files: Vec<PathBuf> = (1..=6).map(|k| mesh_file(k * 10, &format!("once{k}"))).collect();
+        let gate = std::sync::Barrier::new(files.len());
+        let run = &|p: &Path| {
+            gate.wait();
+            let pl = plan_file(p, &Progress::new()).unwrap();
+            let mut m = Model::open(":memory:").unwrap();
+            commit_plan(&mut m, &pl).unwrap();
+            m
+        };
+        let got: Vec<Model> = std::thread::scope(|s| {
+            let runs: Vec<_> = files.iter().map(|p| s.spawn(move || run(p))).collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        for (p, m) in files.iter().zip(&got) {
+            let mut alone = Model::open(":memory:").unwrap();
+            import_ifc(&mut alone, &std::fs::read(p).unwrap()).unwrap();
+            same_model(&alone, m, &p.display().to_string());
+            let _ = std::fs::remove_file(p);
+        }
+    }
+
+    #[test]
     fn geometry_held_in_memory_does_not_grow_with_the_file() {
         let budget = ddc_model::Model::bulk_cache_budget();
         ddc_model::Model::set_bulk_cache_budget(16 << 20);
