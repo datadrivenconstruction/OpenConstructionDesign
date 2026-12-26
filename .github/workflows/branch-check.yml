@@ -8,6 +8,8 @@ on:
         required: true
       head:
         required: true
+      phases:
+        default: ''
 permissions:
   contents: read
 env:
@@ -40,7 +42,8 @@ jobs:
         run: |
           set -euo pipefail
           cp .github/probe_bytes.rs /tmp/probe_bytes.rs
-          export PROBE_DIR=/tmp/pm
+          export PROBE_DIR=/tmp/pm PROBE_PHASES=${{ inputs.phases }}
+          [ -n "$PROBE_PHASES" ] || unset PROBE_PHASES
           mkdir -p "$PROBE_DIR"
           run() { cargo test -q -p ddc-io --lib probe_bytes -- --ignored --nocapture 2>&1 | tee /tmp/run.log | grep -E "PROBE|error|panicked|test result" || { tail -n 40 /tmp/run.log; return 1; }; }
           tree() { git checkout -q -f "$1"; cat /tmp/probe_bytes.rs >> crates/io/src/ifc/export/scale_tests.rs; }

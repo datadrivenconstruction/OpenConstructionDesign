@@ -42,6 +42,28 @@ fn probe_bytes() {
             }
             m.set_props(&sets).unwrap();
         }
+        if std::env::var("PROBE_PHASES").is_ok() {
+            let ph: Vec<i64> = m.phases().unwrap().iter().map(|p| p.id).collect();
+            for (kind, every) in [("wall", 3), ("wall", 5), ("slab", 2), ("col", 4)] {
+                let ids: Vec<i64> = {
+                    let mut q = m.sql().prepare(&format!("SELECT id FROM \"{kind}\" ORDER BY id")).unwrap();
+                    let r = q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+                    r
+                };
+                let items: Vec<(&str, i64)> = ids.iter().step_by(every).map(|i| (kind, *i)).collect();
+                if every == 5 {
+                    m.set_element_phases(&items, Some(ph[1]), None).unwrap();
+                } else {
+                    m.set_element_phases(&items, Some(ph[0]), Some(Some(ph[1]))).unwrap();
+                }
+                let stored: Vec<PropWrite> = ids
+                    .iter()
+                    .step_by(7)
+                    .map(|i| PropWrite { kind, id: *i, key: "Pset_WallCommon.Status", value: Some((Value::Text(if i % 2 == 0 { "NOTKNOWN" } else { "EXISTING" }.into()), "")) })
+                    .collect();
+                m.set_props(&stored).unwrap();
+            }
+        }
         // an IFC2X3 file whose BaseQuantities sets carry one quantity the exporter does not compute
         let path = dir.join("seed.ifc");
         crate::ifc::export_ifc_file_with(&m, &path, "seed.ifc", None, &opts(IfcSchema::Ifc2x3)).unwrap();
@@ -79,16 +101,17 @@ fn probe_bytes() {
             crate::ifc::export_ifc_file_with(&m, &out, "p.ifc", None, &opts(schema)).unwrap();
             let text = std::fs::read_to_string(&out).unwrap();
             let mut h = Sha256::new();
-            let (mut lines, mut extra, mut base) = (0u64, 0u64, 0u64);
+            let (mut lines, mut extra, mut base, mut status) = (0u64, 0u64, 0u64, 0u64);
             for l in text.lines().filter(|l| !l.starts_with("FILE_NAME(")) {
                 h.update(l.as_bytes());
                 h.update(b"\n");
                 lines += 1;
+                status += u64::from(l.contains("'Status'"));
                 extra += u64::from(l.contains("'ProbeExtra'"));
                 base += u64::from(l.contains("=IFCELEMENTQUANTITY(") && l.contains("'BaseQuantities'"));
             }
             let h: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
-            eprintln!("PROBE-SHA {name} {tag} lines={lines} bytes={} extra={extra} basesets={base} sha256={h}", text.len());
+            eprintln!("PROBE-SHA {name} {tag} lines={lines} bytes={} extra={extra} basesets={base} status={status} sha256={h}", text.len());
         }
     }
 }
