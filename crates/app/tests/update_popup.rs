@@ -601,6 +601,18 @@ fn under_popup(w: &Win) -> Vec<Rect> {
     })
 }
 
+/// The column beside the popup is drawn, and can be clicked, below the popup's top edge.
+fn beside_popup(w: &Win) -> bool {
+    let id = Id::new("ddc.toasts");
+    let popup = w.ctx.memory(|m| m.area_rect(id)).expect("messages");
+    let beside = |r: &Rect| r.is_positive() && r.right() < popup.left() && r.bottom() > popup.top() + space::SM;
+    let click = w.ctx.viewport(|v| {
+        let page = v.prev_pass.widgets.layers().filter(|(l, _)| l.id != id).flat_map(|(_, r)| r);
+        page.filter(|r| r.enabled && r.sense.senses_click()).any(|r| beside(&r.interact_rect))
+    });
+    click && w.seen.iter().any(|(_, r, whole)| *whole && beside(r))
+}
+
 /// Labels of the start page that are whole in the window now.
 fn whole_labels(w: &Win, keys: &[&'static str]) -> Vec<&'static str> {
     let found = |key: &&str| {
@@ -631,6 +643,8 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
             assert_eq!(under_popup(&w), [], "{at}: under the popup");
             let keys = ["start.new", "start.open", "start.tutorial", "first.start", "start.drop", "start.news_all", "brand.family.academy"];
             let mut met = std::collections::BTreeSet::new();
+            let mut beside = beside_popup(&w);
+            assert!(beside || scale == 1.0, "{at}: the column beside the popup is cut too");
             w.frame(vec![Event::PointerMoved(egui::pos2(150.0, 200.0))]);
             for _ in 0..80 {
                 met.extend(whole_labels(&w, &keys));
@@ -640,8 +654,10 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
                     modifiers: egui::Modifiers::NONE,
                 }]);
                 assert_eq!(under_popup(&w), [], "{at}: under the popup while scrolling");
+                beside |= beside_popup(&w);
             }
             let missed: Vec<_> = keys.iter().filter(|k| !met.contains(*k)).collect();
+            assert!(beside, "{at}: the column beside the popup is cut too");
             assert!(missed.is_empty(), "{at}: never in sight {missed:?}");
             // at the end of the page the news end above the popup
             let news = |r: &Rect| r.left() > 320.0 && r.is_positive() && r.bottom() > size.y / 2.0;
