@@ -323,6 +323,25 @@ fn write_field(
     Ok(true)
 }
 
+/// What the user did to an imported element that a re-import cannot see in its rows, noted in
+/// the base of its last import. Returns the inverse; nothing for an element not imported.
+pub(crate) fn note_linked(db: &Connection, kind: &str, id: i64, field: &str, value: &str) -> Result<Inv, Error> {
+    let links: Vec<(String, String)> = db
+        .prepare_cached("SELECT source, guid FROM ext_ref WHERE kind=?1 AND ref=?2")?
+        .query_map(params![kind, id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut snaps = Snapshots::new();
+    for (source, guid) in links {
+        let Some(mut base) = load_base(db, &mut Shapes::new(), &source, &guid)? else {
+            continue;
+        };
+        base.vals.insert(field.to_string(), J::String(value.to_string()));
+        snaps.save(db, "src_base", "id", base.row)?;
+        db.execute("UPDATE src_base SET vals=?2 WHERE id=?1", params![base.row, fields_text(&base.vals)])?;
+    }
+    Ok(snaps.into_inv())
+}
+
 /// "Take from file" is deferred: the base field := the current value, so the next import takes
 /// the file's value (here "unchanged").
 fn rebase_field(

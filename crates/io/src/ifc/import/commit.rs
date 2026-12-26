@@ -1530,10 +1530,13 @@ pub(in crate::ifc) fn commit_with_ctl(
         // taken back). A target merely new in the file is `stated_part`'s work.
         let was_lost = x.join.is_some()
             && lk.merge.base_value(db, guid, "~join.lost")?.as_ref().and_then(|v| v.as_str()) == x.join.as_deref();
+        // removed by hand: not joined again, and no loss to tell of
+        let off = lk.merge.base_value(db, guid, "~join.off")?.as_ref().and_then(|v| v.as_str()) == Some("1");
+        lk.merge.base_only(guid, "roof", id, "~join.off", serde_json::Value::String(if off { "1" } else { "" }.into()));
         if !pinned {
             // warned once: the base notes the target the join was last lost to
             let lost = x.join.as_deref().filter(|_| join.is_none()).unwrap_or_default();
-            if !lost.is_empty() && !was_lost {
+            if !lost.is_empty() && !was_lost && !off {
                 lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
             }
             lk.merge.base_only(guid, "roof", id, "~join.lost", serde_json::Value::String(lost.into()));
@@ -1561,7 +1564,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             EXT_HERE,
             |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join),
         )?;
-        if let Some(target) = join.filter(|_| was_lost && !pinned) {
+        if let Some(target) = join.filter(|_| was_lost && !off && !pinned) {
             lk.join_again(guid, id, x, target, was)?;
         }
         lk.stated_part(
