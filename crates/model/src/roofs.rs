@@ -508,6 +508,200 @@ pub(crate) fn rising_walls(db: &Connection) -> Result<Vec<crate::ElementWarning>
     Ok(out)
 }
 
+/// A wall, curtain wall or column: where it runs in plan and how high it stands.
+struct Upright {
+    table: &'static str,
+    id: i64,
+    a: V2,
+    b: V2,
+    bulge: f64,
+    base: f64,
+    height: f64,
+    top: Option<Vec<(f64, f64)>>,
+    half: f64,
+}
+
+impl Upright {
+    /// Highest the top gets anywhere along the wall.
+    fn peak(&self) -> f64 {
+        self.base + self.top.as_ref().map_or(self.height, |t| t.iter().fold(0.0, |m, p| p.1.max(m)))
+    }
+
+    fn length(&self) -> f64 {
+        let chord = (self.b - self.a).len();
+        let half_angle = 2.0 * self.bulge.atan();
+        if half_angle.abs() < 1e-9 { chord } else { chord * half_angle / half_angle.sin() }
+    }
+
+    /// Point of the axis and its left normal at `u` of 0..1; bulge = tan(angle / 4), positive is
+    /// a counter-clockwise arc.
+    fn at(&self, u: f64) -> (V2, V2) {
+        let d = self.b - self.a;
+        let chord = d.len();
+        if chord < 1e-9 {
+            return (self.a, v2(1.0, 0.0));
+        }
+        let left = v2(-d.y / chord, d.x / chord);
+        if self.bulge.abs() < 1e-9 {
+            return (self.a + d * u, left);
+        }
+        let centre = self.a + d * 0.5 + left * (chord * (1.0 - self.bulge * self.bulge) / (4.0 * self.bulge));
+        let (sin, cos) = (4.0 * self.bulge.atan() * u).sin_cos();
+        let r = self.a - centre;
+        let p = v2(r.x * cos - r.y * sin, r.x * sin + r.y * cos);
+        let n = p * (1.0 / p.len().max(1e-12));
+        (centre + p, n)
+    }
+}
+
+fn uprights(db: &Connection) -> Result<Vec<Upright>, Error> {
+    let mut out = vec![];
+    for (table, sql) in [
+        (
+            "wall",
+            "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, l.elevation + w.base_offset, w.height, \
+             w.top_profile, coalesce((SELECT sum(thickness) FROM wall_type_layer t WHERE t.wtype = w.wtype), 0) / 2 \
+             FROM wall w JOIN level l ON l.id = w.level ORDER BY w.id",
+        ),
+        (
+            "curtain_wall",
+            "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, l.elevation + w.base_offset, w.height, \
+             w.top_profile, 0.05 FROM curtain_wall w JOIN level l ON l.id = w.level ORDER BY w.id",
+        ),
+        (
+            "col",
+            "SELECT c.id, c.x, c.y, coalesce(c.tx, c.x), coalesce(c.ty, c.y), 0.0, l.elevation + c.base_offset, \
+             coalesce(t.elevation, l.elevation) + c.top_offset - l.elevation - c.base_offset, NULL, 0.05 \
+             FROM col c JOIN level l ON l.id = c.level LEFT JOIN level t ON t.id = c.top_level ORDER BY c.id",
+        ),
+    ] {
+        let mut st = db.prepare(sql)?;
+        let rows = st.query_map([], |r| {
+            let text: Option<String> = r.get(8)?;
+            Ok(Upright {
+                table,
+                id: r.get(0)?,
+                a: v2(r.get(1)?, r.get(2)?),
+                b: v2(r.get(3)?, r.get(4)?),
+                bulge: r.get(5)?,
+                base: r.get(6)?,
+                height: r.get(7)?,
+                top: text.as_deref().and_then(crate::walls::parse_top_profile),
+                half: r.get(9)?,
+            })
+        })?;
+        for row in rows {
+            out.push(row?);
+        }
+    }
+    Ok(out)
+}
+
+/// Walls, curtain walls and columns that start below a roof and end above it, attached or not.
+/// The whole width has to be inside the roof's outline: a parapet or a taller facade standing on
+/// the edge of a roof passes it by.
+pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> Result<Vec<crate::ElementWarning>, Error> {
+    let roofs: Vec<i64> =
+        db.prepare("SELECT id FROM roof ORDER BY id")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    if roofs.is_empty() {
+        return Ok(vec![]);
+    }
+    // id, shape, thickness, the plan box of its faces and their heights
+    let built: Vec<(i64, Roof, f64, V2, V2, f64, f64)> = roofs
+        .into_iter()
+        .filter_map(|id| {
+            let s = load(db, id).ok()?;
+            let t: f64 = layers(db, s.slab_type).ok()?.iter().map(|l| l.1).sum();
+            // with its openings and shafts: what stands in a hole does not stand through
+            let roof = cut_geometry(db, id, &s).ok()?;
+            let (mut lo, mut hi) = (v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN));
+            let (mut low, mut high) = (f64::MAX, f64::MIN);
+            for q in roof.faces.iter().flat_map(|f| &f.pts) {
+                (lo, hi) = (v2(lo.x.min(q.x), lo.y.min(q.y)), v2(hi.x.max(q.x), hi.y.max(q.y)));
+                (low, high) = (low.min(q.z), high.max(q.z));
+            }
+            Some((id, roof, t, lo, hi, low, high))
+        })
+        .collect();
+    let mut out = vec![];
+    for e in uprights(db)? {
+        if told.iter().any(|w| w.table == e.table && w.id == e.id) {
+            continue;
+        }
+        // a vertical column has no length: it is one point
+        let len = e.length();
+        let steps = if len < 1e-6 { 0 } else { (len / 0.25).ceil().clamp(2.0, 400.0) as usize };
+        let margin = e.half + 0.05;
+        // (height above the roof, roof, distance from the start)
+        let mut worst: Option<(f64, i64, f64)> = None;
+        // an arc stays within its own length of either end
+        let reach = if e.bulge == 0.0 { 0.0 } else { len };
+        // by height first: the storeys below a roof are not walked point by point
+        let peak = e.peak();
+        let near: Vec<_> = built
+            .iter()
+            .filter(|r| {
+                peak > r.5 + 0.04
+                    && e.base <= r.6 + r.2
+                    && e.a.x.min(e.b.x) - reach <= r.4.x
+                    && e.a.x.max(e.b.x) + reach >= r.3.x
+                    && e.a.y.min(e.b.y) - reach <= r.4.y
+                    && e.a.y.max(e.b.y) + reach >= r.3.y
+            })
+            .collect();
+        if near.is_empty() {
+            continue;
+        }
+        for i in 0..=steps {
+            let u = if steps == 0 { 0.0 } else { i as f64 / steps as f64 };
+            let (p, n) = e.at(u);
+            let top = e.base
+                + e.top.as_ref().map_or(e.height, |t| ddc_geom::top::height_at(t, u * len));
+            let along = v2(n.y, -n.x);
+            for (id, roof, t, ..) in near.iter().copied() {
+                let Some(z) = roof.surface_at(p) else { continue };
+                if top - z <= 0.05 || worst.is_some_and(|w| top - z <= w.0) {
+                    continue;
+                }
+                // asked last: the underside costs far more, and a wall trimmed to its roof never gets here
+                let Some(under) = roof.underside_at(p, *t) else { continue };
+                if e.base > under - 0.05 {
+                    continue;
+                }
+                // the ends too: at the corner of a hole both sides of one wall lie on its edge
+                let steps_out = [-margin, 0.0, margin];
+                let covered = |across: f64| steps_out.iter().all(|u| roof.surface_at(p + n * across + along * *u).is_some());
+                if steps_out.iter().all(|across| covered(*across)) {
+                    worst = Some((top - z, *id, u * len));
+                }
+            }
+        }
+        if let Some((over, roof, u)) = worst {
+            let at = if e.table == "col" { String::new() } else { format!(", {u:.2} m from its start") };
+            out.push(crate::ElementWarning {
+                table: e.table,
+                id: e.id,
+                message: format!("stands through roof {roof}, {over:.2} m above it{at}; trim it to the roof, or cut an opening if it is meant to pass"),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Box of roof `id` from the underside of its eaves to its ridge.
+pub(crate) fn bounds(db: &Connection, id: i64) -> Option<[f64; 6]> {
+    let s = load(db, id).ok()?;
+    let t: f64 = layers(db, s.slab_type).ok()?.iter().map(|l| l.1).sum();
+    let roof = crate::roof_edge::shape(db, id, &s).ok()?;
+    let mut b = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
+    for p in roof.faces.iter().flat_map(|f| &f.pts) {
+        // the eave point itself can fall just outside the faces
+        let under = roof.underside_at(v2(p.x, p.y), t).unwrap_or(p.z - 1.5 * t).min(p.z - t);
+        b = [b[0].min(p.x), b[1].min(p.y), b[2].min(under), b[3].max(p.x), b[4].max(p.y), b[5].max(p.z)];
+    }
+    (b[0] <= b[3]).then_some(b)
+}
+
 /// Recomputes the profiles of walls attached to roof `id` (with snapshots for undo).
 pub(crate) fn reattach(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Error> {
     let walls = ids(db, "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id", id)?;

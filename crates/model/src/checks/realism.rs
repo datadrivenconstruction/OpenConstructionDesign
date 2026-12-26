@@ -61,6 +61,8 @@ pub const PART_SIZE_MAX: f64 = 2000.0;
 pub const OUTLINE_MARGIN: f64 = 2.0;
 /// Parts may rest on the lowest level within this, m.
 pub const GROUND_TOL: f64 = 0.005;
+/// Gap up to which a drawn wall, floor, column or roof counts as carried.
+const BUILT_TOL: f64 = 0.05 + 1e-6;
 const MAX_PAIRS: usize = 3_000_000;
 const EXACT_GAP_PAIRS: usize = 60_000;
 
@@ -198,6 +200,12 @@ pub struct Input {
     pub stairs: Vec<Stair>,
     /// Bounds of walls, slabs, columns and footings that carry parts.
     pub supports: Vec<[f64; 6]>,
+    /// Walls, floors, columns and roofs: they carry parts too, and must themselves be carried.
+    pub built: Vec<(ElKey, [f64; 6])>,
+    /// Built elements that start (a floor: ends) exactly on a level.
+    pub on_level: std::collections::HashSet<ElKey>,
+    /// Curtain walls widened to the floor edges they hold.
+    pub facades: Vec<[f64; 6]>,
     /// Top of the lowest level: parts resting here are grounded. `None` skips "floating".
     pub ground_z: Option<f64>,
 }
@@ -302,53 +310,69 @@ fn box_gap(a: &[f64; 6], b: &[f64; 6]) -> f64 {
     s.sqrt()
 }
 
-/// Boxes on 1 m cells; one over too many cells (or not finite) is in `wide`, met by every query.
+/// Boxes on 1 m cells; one over too many cells is kept by its height layers if it is thin (a
+/// floor), else (tall, or not finite) in `wide`, met by every query.
 #[derive(Default)]
-struct BoxCells {
+pub(super) struct BoxCells {
     map: HashMap<[i64; 3], Vec<usize>>,
+    layers: HashMap<i64, Vec<usize>>,
     wide: Vec<usize>,
     boxes: usize,
     entries: usize,
 }
 
 const BOX_CELLS_MAX: f64 = 512.0;
-/// Cell entries kept in all; boxes added past it are `wide`.
+/// Cell entries kept in all; boxes added past it go by their layers.
 const CELL_ENTRIES_MAX: usize = 1_000_000;
+const BOX_LAYERS_MAX: i64 = 8;
 
 impl BoxCells {
-    /// Cells of a box grown by `pad`; `None` when there are too many of them.
-    fn cells(b: &[f64; 6], pad: f64) -> Option<impl Iterator<Item = [i64; 3]>> {
+    /// First and last cell of a box grown by `pad`, and the number of cells.
+    fn span(b: &[f64; 6], pad: f64) -> Option<([i64; 3], [i64; 3], f64)> {
         let lo: [f64; 3] = std::array::from_fn(|k| (b[k] - pad).floor());
         let hi: [f64; 3] = std::array::from_fn(|k| (b[k + 3] + pad).floor());
-        let n: f64 = (0..3).map(|k| hi[k] - lo[k] + 1.0).product();
         let small = |v: &f64| v.abs() < 1e9;
-        if !lo.iter().chain(&hi).all(small) || (0..3).any(|k| hi[k] < lo[k]) || n > BOX_CELLS_MAX {
+        if !lo.iter().chain(&hi).all(small) || (0..3).any(|k| hi[k] < lo[k]) {
             return None;
         }
-        let (a, z) = (lo.map(|v| v as i64), hi.map(|v| v as i64));
-        Some((a[0]..=z[0]).flat_map(move |x| {
-            (a[1]..=z[1]).flat_map(move |y| (a[2]..=z[2]).map(move |w| [x, y, w]))
-        }))
+        let n = (0..3).map(|k| hi[k] - lo[k] + 1.0).product();
+        Some((lo.map(|v| v as i64), hi.map(|v| v as i64), n))
     }
 
-    fn add(&mut self, n: usize, b: &[f64; 6]) {
+    fn cells(a: [i64; 3], z: [i64; 3]) -> impl Iterator<Item = [i64; 3]> {
+        (a[0]..=z[0]).flat_map(move |x| (a[1]..=z[1]).flat_map(move |y| (a[2]..=z[2]).map(move |w| [x, y, w])))
+    }
+
+    pub(super) fn add(&mut self, n: usize, b: &[f64; 6]) {
         self.boxes += 1;
-        match Self::cells(b, 0.0).filter(|_| self.entries < CELL_ENTRIES_MAX) {
-            Some(c) => {
-                for k in c {
+        match Self::span(b, 0.0) {
+            Some((a, z, count)) if count <= BOX_CELLS_MAX && self.entries < CELL_ENTRIES_MAX => {
+                for k in Self::cells(a, z) {
                     self.map.entry(k).or_default().push(n);
                     self.entries += 1;
                 }
             }
-            None => self.wide.push(n),
+            Some((a, z, _)) if z[2] - a[2] < BOX_LAYERS_MAX => {
+                for w in a[2]..=z[2] {
+                    self.layers.entry(w).or_default().push(n);
+                }
+            }
+            _ => self.wide.push(n),
         }
     }
 
     /// Numbers of the boxes that may lie within `tol` of `b`, rising; `None`: all may.
-    fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
-        let cells = Self::cells(b, tol + 1e-6)?;
+    pub(super) fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
+        let (a, z, count) = Self::span(b, tol + 1e-6)?;
+        // a wide query still goes by cells when that is cheaper than a scan of all boxes
+        if count > BOX_CELLS_MAX.max(self.boxes as f64 / 4.0) {
+            return None;
+        }
         let mut v = self.wide.clone();
-        for k in cells {
+        for w in a[2]..=z[2] {
+            v.extend(self.layers.get(&w).into_iter().flatten());
+        }
+        for k in Self::cells(a, z) {
             v.extend(self.map.get(&k).into_iter().flatten());
             // more hits than boxes: a plain scan is cheaper
             if v.len() > self.boxes {
@@ -717,30 +741,48 @@ fn find(uf: &mut [usize], mut i: usize) -> usize {
 fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     let Some(ground) = inp.ground_z else { return };
     let n = inp.parts.len();
-    let boxes: Vec<[f64; 6]> = inp.parts.iter().map(|p| p.bbox).collect();
-    let mut uf: Vec<usize> = (0..n).collect();
-    for (i, j) in near_pairs(&boxes, AXIS_TOL) {
+    let mut boxes: Vec<[f64; 6]> =
+        inp.parts.iter().map(|p| p.bbox).chain(inp.built.iter().map(|b| b.1)).collect();
+    let mut pairs = near_pairs(&boxes, BUILT_TOL);
+    let mut held = inp.supports.clone();
+    // a cut list would call carried floors floating: then walls and floors only carry the parts
+    if pairs.len() >= MAX_PAIRS {
+        held.extend(boxes.split_off(n));
+        pairs = near_pairs(&boxes, AXIS_TOL);
+    }
+    let key_of = |i: usize| if i < n { &inp.parts[i].key } else { &inp.built[i - n].0 };
+    // a basement or site level below zero does not lift the ground floor off the ground
+    let built_ground = ground.max(0.0);
+    let mut uf: Vec<usize> = (0..boxes.len()).collect();
+    for (i, j) in pairs {
+        // drawn walls and floors are not set out to the axis tolerance
+        if i < n && j < n && box_gap(&boxes[i], &boxes[j]) > AXIS_TOL {
+            continue;
+        }
         let (a, b) = (find(&mut uf, i), find(&mut uf, j));
         uf[a] = b;
     }
-    let mut grounded = vec![false; n];
+    let mut grounded = vec![false; boxes.len()];
     let mut supports = BoxCells::default();
-    for (k, s) in inp.supports.iter().enumerate() {
+    for (k, s) in held.iter().enumerate() {
         supports.add(k, s);
     }
-    let on = |b: &[f64; 6], k: usize| box_gap(b, &inp.supports[k]) <= AXIS_TOL;
     for (i, b) in boxes.iter().enumerate() {
-        let on_support = || match supports.near(b, AXIS_TOL) {
-            Some(v) => v.into_iter().any(|k| on(b, k)),
-            None => (0..inp.supports.len()).any(|k| on(b, k)),
+        let tol = if i < n { AXIS_TOL } else { BUILT_TOL };
+        let on = |k: usize| box_gap(b, &held[k]) <= tol;
+        let on_support = || match supports.near(b, tol) {
+            Some(v) => v.into_iter().any(on),
+            None => (0..held.len()).any(on),
         };
-        if b[2] <= ground + GROUND_TOL || on_support() {
+        let on_facade = || i >= n && inp.facades.iter().any(|f| box_gap(b, f) <= BUILT_TOL);
+        let floor = if i < n { ground + GROUND_TOL } else { built_ground + GROUND_TOL.max(BUILT_TOL) };
+        if b[2] <= floor || on_support() || on_facade() {
             let r = find(&mut uf, i);
             grounded[r] = true;
         }
     }
     let mut comps: HashMap<usize, Vec<usize>> = HashMap::new();
-    for i in 0..n {
+    for i in 0..boxes.len() {
         let r = find(&mut uf, i);
         comps.entry(r).or_default().push(i);
     }
@@ -750,16 +792,33 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     for c in floating {
         let low = c.iter().copied().min_by(|&a, &b| boxes[a][2].total_cmp(&boxes[b][2]));
         let Some(low) = low else { continue };
-        let gap = boxes[low][2] - ground;
+        // a second building or a split level starts on its own level with nothing under it
+        if low >= n && inp.on_level.contains(key_of(low)) && !stands_over(&boxes, n, &held, &c, low) {
+            continue;
+        }
+        let gap = boxes[low][2] - if low < n { ground } else { built_ground };
+        // walls and floors are judged by their boxes alone: a warning, not an error
+        let severity = if c.iter().any(|&i| i >= n) { Severity::Warning } else { Severity::Error };
         out.push(issue(
-            Severity::Error,
-            c.iter().take(5).map(|&i| inp.parts[i].key.clone()).collect(),
+            severity,
+            c.iter().take(5).map(|&i| key_of(i).clone()).collect(),
             Some(center(&boxes[low])),
             K_FLOAT,
-            vec![("name", name(&inp.parts[low].key)), ("count", c.len().to_string())],
+            vec![("name", name(key_of(low))), ("count", c.len().to_string())],
             Some(Measure::new(mm(gap), 0.0, "mm")),
         ));
     }
+}
+
+/// Is anything outside the group `c` modelled below its lowest member, in plan under the group?
+fn stands_over(boxes: &[[f64; 6]], n: usize, supports: &[[f64; 6]], c: &[usize], low: usize) -> bool {
+    let under = |o: &[f64; 6]| {
+        o[2] < boxes[low][2] - BUILT_TOL
+            && c.iter().any(|&i| (0..2).all(|k| o[k] < boxes[i][k + 3] && o[k + 3] > boxes[i][k]))
+    };
+    let members: std::collections::HashSet<usize> = c.iter().copied().collect();
+    // parts do not count: a buried pipe is no floor to stand on
+    boxes.iter().enumerate().skip(n).any(|(i, o)| !members.contains(&i) && under(o)) || supports.iter().any(under)
 }
 
 /// Mean thickness of a closed body: twice the volume over the surface (exact for a slab).
@@ -808,11 +867,14 @@ fn rule_mass(inp: &Input, out: &mut Vec<Issue>) {
 /// A body that sticks far out of the hull of the walls, slabs and columns: a gable turned flat
 /// onto a facade, a part placed in the wrong frame.
 fn rule_outline(inp: &Input, out: &mut Vec<Issue>) {
-    if inp.supports.len() < 4 {
+    // roofs overhang the walls, so they are left out
+    let walls = inp.built.iter().filter(|b| b.0 .0 != "roof").map(|b| &b.1);
+    let bounds: Vec<&[f64; 6]> = inp.supports.iter().chain(walls).collect();
+    if bounds.len() < 4 {
         return;
     }
     let mut hull = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
-    for s in &inp.supports {
+    for s in bounds {
         for k in 0..3 {
             hull[k] = hull[k].min(s[k]);
             hull[k + 3] = hull[k + 3].max(s[k + 3]);
