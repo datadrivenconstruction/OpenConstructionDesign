@@ -2842,7 +2842,7 @@ impl Renderer {
                     queue.write_buffer(buf, 0, bytemuck::bytes_of(&ui));
                 }
                 let keep = redraw[..n as usize].contains(&false);
-                let mut pass = crate::shadow_maps::pass(enc, shadow_view, keep);
+                let mut pass = crate::shadow_maps::pass(enc, shadow_view, keep && !crate::perf::broken(3));
                 for &(i, (_, group)) in &due {
                     if u.csm[i as usize] == [[0.0; 4]; 4] {
                         continue;

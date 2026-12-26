@@ -815,6 +815,12 @@ pub fn publish_shadow(p: ShadowProbe) {
     }
 }
 
+/// Control only: 1 every map drawn, 2 the near map never drawn again, 3 the kept map cleared.
+pub static BREAK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+pub(crate) fn broken(n: u32) -> bool {
+    BREAK.load(std::sync::atomic::Ordering::Relaxed) == n
+}
+
 /// The last frame's shadow facts, `Debug` text; empty before the first 3D frame.
 pub fn shadow_probe() -> String {
     SHADOW.lock().ok().and_then(|s| *s).map(|p| format!("{p:?}")).unwrap_or_default()

@@ -562,6 +562,10 @@ impl WebEditor {
         ai_mailbox().open() as f64
     }
 
+    pub fn break_maps(&self, n: u32) {
+        ddc_render::perf::BREAK.store(n, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// The sun shadow of the last 3D frame (map size, switches, light, draws), for support.
     pub fn shadow_probe(&self) -> String {
         ddc_render::perf::shadow_probe()

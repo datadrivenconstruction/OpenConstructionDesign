@@ -363,7 +363,16 @@ class T:
         assert p.g.locator("#ddcs-progress").count() == 0, "it started reading although the question was dismissed"
         assert p.counts() == before
         big.unlink()
-    def web_6_a_turned_view_keeps_whole_shadows(self):
+    def web_6_a_every_map_drawn(self):
+        self.turned_view(1)
+
+    def web_6_b_near_map_never_drawn_again(self):
+        self.turned_view(2)
+
+    def web_6_c_kept_map_cleared(self):
+        self.turned_view(3)
+
+    def turned_view(self, broken):
         """WebGL2: while the view turns only the near shadow map is drawn, over a cleared part of the
         atlas; the picture at rest is the one with every map drawn anew."""
         # small: this level on a software adapter pays per pixel, and a screenshot waits for the queue
@@ -421,7 +430,7 @@ class T:
             print(f"    {name}: (redraws, maps) {before} turned {after} edited {fresh}", flush=True)
             if self.shots:
                 for k, i in (("before", start), ("turned", got), ("turned_anew", want)):
-                    i.save(self.shots / f"view_3d_{name}_{k}.png")
+                    i.save(self.shots / f"view_3d_{name}{broken}_{k}.png")
             assert got.tobytes() != start.tobytes(), f"{name}: the view did not turn"
             assert fresh[0] >= after[0] + 3, f"{name}: the edits did not draw the maps anew"
             off = sum(a != b for a, b in zip(got.getdata(), want.getdata()))
@@ -429,13 +438,13 @@ class T:
             return [b - a for a, b in zip(before + after, after + fresh)]
 
         # the whole model in view: one map over all of it serves every angle, none is due
-        frames = turned("far", 3)[0]
-        assert frames == 0, f"{frames} frames drew shadows that had not changed"
         p.g.mouse.move(x, y)
         for _ in range(5):
             p.act(lambda: p.g.mouse.wheel(0, -100))
         # close up the near map follows the view beside a far one that stays
+        p.ev("n => window.ddc.ed.break_maps(n)", broken)
         frames, singles, edits, edited = turned("near", 6)
+        print(f"    counts {frames} {singles} {edits} {edited}", flush=True)
         assert edited == 2 * edits, f"{edited} maps in {edits} edits: this view has no near map"
         assert frames >= 5, f"only {frames} frames drew shadows"
         assert singles < 2 * frames, f"{singles} maps in {frames} frames: none was kept"

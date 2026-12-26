@@ -94,8 +94,9 @@ pub(crate) fn plan(
             let turned = leafy && drawn.eye[i] != eye;
             let moved = k.csm[i] != u.csm[i];
             redraw[i] = if hold { moved && i + 1 == n } else { moved || turned };
+            redraw[i] = (redraw[i] || crate::perf::broken(1)) && !(crate::perf::broken(2) && i == 0);
             if !redraw[i] {
-                drawn.held |= moved || turned;
+                drawn.held |= (moved || turned) && !crate::perf::broken(2);
                 u.csm[i] = k.csm[i];
             }
         }
