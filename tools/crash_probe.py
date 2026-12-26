@@ -54,6 +54,8 @@ def run(kind, i, args):
     failed = re.findall(r"^test (\S+) \.\.\. FAILED", text, re.M)
     print(f"RUN {SIDE} {kind} {i} exit {rc} {time.time() - t:.0f} s peak {use.ru_maxrss // 1024} MB "
           f"free at least {low[0]} MB finished {len(done)} {res} failed {failed}")
+    for l in re.findall(r"^STRESS .*", text, re.M):
+        print(l)
     if rc < 0:
         bt = f"{OUT}/{kind}_{i}_gdb.txt"
         for c in glob.glob(TMP + "/cores/core*"):
@@ -73,18 +75,24 @@ def left():
     return START + 60 * 60 - time.time()
 
 
-crashed = {"suite": [0, 0], "four": [0, 0]}
-took = 0
-while crashed["suite"][1] == 0 or left() > took + 600:
-    t = time.time()
-    crashed["suite"][0] += run("suite", crashed["suite"][1] + 1, [])
-    crashed["suite"][1] += 1
-    took = max(took, time.time() - t)
-took = 0
-while left() > took:
-    t = time.time()
-    crashed["four"][0] += run("four", crashed["four"][1] + 1, SUSPECTS)
-    crashed["four"][1] += 1
-    took = max(took, time.time() - t)
+crashed = {"suite": [0, 0], "four": [0, 0], "stress": [0, 0]}
+
+
+def many(kind, args, reserve):
+    took = 0
+    while crashed[kind][1] == 0 or left() > took + reserve:
+        t = time.time()
+        crashed[kind][0] += run(kind, crashed[kind][1] + 1, args)
+        crashed[kind][1] += 1
+        took = max(took, time.time() - t)
+
+
+if os.environ["MODE"] == "full":
+    many("suite", [], 0)
+else:
+    # four stacks tell enough; the rest of the time counts for nobody
+    while crashed["stress"][0] < 4 and left() > 200:
+        crashed["stress"][0] += run("stress", crashed["stress"][1] + 1, ["device_stress", "--nocapture"])
+        crashed["stress"][1] += 1
 for k, (x, n) in crashed.items():
-    print(f"CRASHES {SIDE} {k} {x} of {n}")
+    print(f"CRASHES {SIDE} {os.environ['MODE']} {k} {x} of {n}")
