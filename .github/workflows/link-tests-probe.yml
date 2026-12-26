@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+name: stack watch probe
+# PROBE, not for merge
+on:
+  push:
+    branches: [fix/model-watch-probe-213]
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: a hung libtest binary is named and keeps its exit code
+        run: |
+          printf '#[test]\nfn a_hung_test_is_named_by_its_frames() {\n    std::thread::sleep(std::time::Duration::from_secs(60));\n    panic!("red");\n}\n' > hang.rs
+          rustc --test hang.rs -o hang
+          rc=0
+          python3 tools/stack_watch.py 15 -- ./hang > out.txt 2>&1 || rc=$?
+          cat out.txt
+          test "$rc" = 101
+          grep -q "still running after 15 s" out.txt
+          grep -q "a_hung_test_is_named_by_its_frames" <(grep "^#" out.txt)
+      - name: a quick command prints nothing
+        run: |
+          test -z "$(python3 tools/stack_watch.py 15 -- true)"
+          python3 tools/test_stack_watch.py
