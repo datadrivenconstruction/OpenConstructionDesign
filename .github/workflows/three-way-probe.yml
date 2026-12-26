@@ -10,7 +10,7 @@ env:
   CARGO_INCREMENTAL: "0"
 jobs:
   compile:
-    name: the three patched commits compile
+    name: the patched commits compile
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -32,7 +32,7 @@ jobs:
         timeout-minutes: 5
         with:
           python-version: "3.12"
-      - name: check the three commits
+      - name: check the two commits
         timeout-minutes: 60
         run: python tools/three_way_probe.py check
   three:
@@ -63,8 +63,8 @@ jobs:
         timeout-minutes: 5
         with:
           python-version: "3.12"
-      - name: build the three commits
-        timeout-minutes: 60
+      - name: build the two commits
+        timeout-minutes: 130
         run: python tools/three_way_probe.py build
       - name: off, 10 elements
         if: ${{ !cancelled() }}
@@ -73,11 +73,11 @@ jobs:
       - name: off, 20000 elements
         if: ${{ !cancelled() }}
         timeout-minutes: 75
-        run: python tools/three_way_probe.py run off 2 70 20000 all
+        run: python tools/three_way_probe.py run off 3 70 20000 all
       - name: off, 20000 elements, lines and pixels left out
         if: ${{ !cancelled() }}
         timeout-minutes: 55
-        run: python tools/three_way_probe.py run off 2 50 20000 split
+        run: python tools/three_way_probe.py run off 3 50 20000 split
       - name: medium, 10 elements
         if: ${{ !cancelled() }}
         timeout-minutes: 20
@@ -85,4 +85,4 @@ jobs:
       - name: medium, 20000 elements
         if: ${{ !cancelled() }}
         timeout-minutes: 65
-        run: python tools/three_way_probe.py run medium 2 60 20000 releases
+        run: python tools/three_way_probe.py run medium 3 60 20000 releases

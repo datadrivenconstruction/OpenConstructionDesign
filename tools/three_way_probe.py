@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perf_budget as b
 
 JOINED = "4fe9f89138fbc5f4539878e294bc9a20f14cc899"
-COMMITS = {"joined": JOINED, "v2.1.2": "0a23952669ad60e5a81d53b024a4e2a550a8ce96", "v2.0.8": "8b5ee24cd3085bfaf115f25cb5d346989ecfed7f"}
+COMMITS = {"joined": JOINED, "v2.0.8": "8b5ee24cd3085bfaf115f25cb5d346989ecfed7f"}
 EXE = ".exe" if os.name == "nt" else ""
 UP = os.path.dirname(b.ROOT)
 BIN = os.path.join(UP, "three_bin")
@@ -140,7 +140,7 @@ KEYS = ("generate", "setup", "first_frame_ms", "settle", "gpu_full_ms", "orbit_f
 PLAIN, PASSES = {}, {"DDC_PASSES": "1"}
 BOTH = (("plain", PLAIN), ("passes", PASSES))
 SETS = {
-    "all": [(n, m, e) for n in ("joined-app", "joined-bench", "v2.1.2-app", "v2.0.8") for m, e in BOTH] + [("joined-culloff-app", "plain", PLAIN)],
+    "all": [(n, m, e) for n in ("joined-app", "joined-bench", "v2.0.8") for m, e in BOTH] + [("joined-culloff-app", "plain", PLAIN)],
     "releases": [(n, m, e) for n in ("joined-app", "v2.0.8") for m, e in BOTH] + [("joined-bench", "plain", PLAIN)],
     # without pixels nothing hides anything: its partner is the run with occlusion off, same triangles
     "split": [(n, m, {**PASSES, "DDC_SKIP": m}) for n in ("joined-app", "v2.0.8") for m in ("lines", "occlusion", "pixels,occlusion")],
@@ -200,7 +200,10 @@ def once(name, quality, size, extra):
 
 
 def run(quality, rounds, minutes, size, which):
-    t0, todo = time.time(), SETS[which]
+    t0 = time.time()
+    todo = [x for x in SETS[which] if os.path.exists(os.path.join(BIN, x[0] + EXE))]
+    for name in sorted({x[0] for x in SETS[which]} - {x[0] for x in todo}):
+        print(f"THREE {quality} {size}: {name} NOT MEASURED, it was not built")
     got = {(n, m): [] for n, m, _ in todo}
     for n in range(rounds):
         if n and (time.time() - t0) * (n + 1) / n > minutes * 60:
@@ -221,7 +224,7 @@ def run(quality, rounds, minutes, size, which):
         for ph in ("frame1", "picture", "orbit", "still") if rows else ():
             keys = dict.fromkeys(k for x in rows for k in x["phases"][ph])
             print(f"{head} {ph:<8} " + " ".join(f"{k}={statistics.median(x['phases'][ph].get(k, 0) for x in rows):.1f}" for k in keys))
-    return any(len(v) < 2 for v in got.values())
+    return len(todo) < len(SETS[which]) or any(len(v) < 2 for v in got.values())
 
 
 if __name__ == "__main__":
