@@ -1584,7 +1584,7 @@ fn components(
         vals: String,
         local: [f64; 4],
         mirror: i64,
-        host: [Option<i64>; 2],
+        host: [Option<i64>; 3],
         world: [f64; 4],
         wmirror: i64,
         volume: f64,
@@ -1598,7 +1598,7 @@ fn components(
         let mut st = sql
             .prepare(
                 "SELECT c.id,c.ctype,c.vals,c.x,c.y,c.z,c.rotation,c.mirror,c.host_wall,c.host_slab,\
-                 q.wx,q.wy,q.wz,q.wrot,q.wmirror,q.volume,f.def,t.name,t.vals,f.name \
+                 q.wx,q.wy,q.wz,q.wrot,q.wmirror,q.volume,f.def,t.name,t.vals,f.name,c.host_ceiling \
                  FROM comp c JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
                  JOIN comp_family f ON f.id=t.family \
                  WHERE COALESCE((SELECT w.level FROM opening_comp oc JOIN opening o ON o.id=oc.opening \
@@ -1614,7 +1614,7 @@ fn components(
                     vals: x.get(2)?,
                     local: [x.get(3)?, x.get(4)?, x.get(5)?, x.get(6)?],
                     mirror: x.get(7)?,
-                    host: [x.get(8)?, x.get(9)?],
+                    host: [x.get(8)?, x.get(9)?, x.get(20)?],
                     world: [x.get(10)?, x.get(11)?, x.get(12)?, x.get(13)?],
                     wmirror: x.get(14)?,
                     volume: x.get(15)?,
@@ -1715,8 +1715,9 @@ fn components(
             c.rooted(&class, "comp", w.id, &name, &args)
         };
         let (hk, hg) = match w.host {
-            [Some(h), _] => ("wall", c.g.get("wall", h)),
-            [_, Some(h)] => ("slab", c.g.get("slab", h)),
+            [Some(h), ..] => ("wall", c.g.get("wall", h)),
+            [_, Some(h), _] => ("slab", c.g.get("slab", h)),
+            [.., Some(h)] => ("ceiling", c.g.get("ceiling", h)),
             _ => ("", String::new()),
         };
         let lp = w.local.map(num).join(" ");

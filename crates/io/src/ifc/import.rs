@@ -430,6 +430,7 @@ pub enum PCompHost {
     None,
     Wall(usize),
     Slab(usize),
+    Ceiling(usize),
 }
 
 /// Colour (0xRRGGBB) and SI properties of a material named in the file; only set values.
@@ -1965,6 +1966,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     // slabs, roofs, ceilings, members, spaces, separators
     let mut slab_ix: HashMap<u32, usize> = HashMap::new();
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
+    let mut ceiling_ent: Vec<(u32, usize)> = vec![];
     let mut roof_ent: HashMap<u32, usize> = HashMap::new();
     let mut lantern_holes: HashSet<u32> = HashSet::new();
     let ddc_roofs: HashMap<u32, HashMap<String, String>> = props
@@ -2135,6 +2137,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             let n = pl.ceilings.len();
             match ceiling(&mut rd, &mut pl, &mut slab_ix, st, &ctx, id, e) {
                 Ok(()) => {
+                    ceiling_ent.push((id, n));
                     link(&mut pl, "ceiling", n, id, guid_of(id));
                     done.insert(id);
                 }
@@ -2268,6 +2271,12 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     for &(e, k) in &slab_ents {
         if let Some(g) = f.get(e).and_then(|x| Rd::arg(x, 0).as_str()) {
             hosts.insert(g, PCompHost::Slab(k));
+        }
+    }
+    ceiling_ent.sort_unstable();
+    for &(e, k) in &ceiling_ent {
+        if let Some(g) = f.get(e).and_then(|x| Rd::arg(x, 0).as_str()) {
+            hosts.insert(g, PCompHost::Ceiling(k));
         }
     }
     // port owners for the connections read after the loop

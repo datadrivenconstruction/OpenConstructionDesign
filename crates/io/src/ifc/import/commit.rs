@@ -562,7 +562,7 @@ impl<'a> Linker<'a> {
         if let (true, Some(g), false) = (lives, self.guid(kind, index), was == old) {
             // the file moves it to a host deleted here: to the merge its place did not change
             let place: &[&str] = match kind {
-                "comp" => &["level", "x", "y", "z", "rotation", "mirror", "host_wall", "host_slab"],
+                "comp" => &["level", "x", "y", "z", "rotation", "mirror", "host_wall", "host_slab", "host_ceiling"],
                 _ => &["wall", "along"],
             };
             for f in place {
@@ -602,6 +602,7 @@ impl<'a> Linker<'a> {
             let standing: &[(&str, &str)] = match kind {
                 "wall" => &[("opening", "wall"), ("comp", "host_wall")],
                 "slab" => &[("comp", "host_slab")],
+                "ceiling" => &[("comp", "host_ceiling")],
                 _ => &[],
             };
             for (table, host) in standing {
@@ -1284,6 +1285,24 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done("slab", k, id)?;
         sl.push(id);
     }
+    // before the components that hang on them; one that is skipped leaves its components free
+    let mut ceilings: Vec<Option<i64>> = Vec::with_capacity(pl.ceilings.len());
+    for (k, c) in pl.ceilings.iter().enumerate() {
+        let s = ddc_model::CeilingSpec {
+            level: lv[c.level],
+            slab_type: sty[c.ceiling_type],
+            height: c.height,
+            outer: c.outer.clone(),
+            holes: c.holes.clone(),
+        };
+        let ex = lk.existing("ceiling", k)?;
+        let put = ddc_model::put_ceiling(db, &s, ex);
+        match &put {
+            Ok(id) => lk.done("ceiling", k, *id)?,
+            Err(e) => lk.sync.warnings.push(format!("ceiling skipped: {e}")),
+        }
+        ceilings.push(put.ok());
+    }
     let mut room_ids = Vec::with_capacity(pl.rooms.len());
     for (k, r) in pl.rooms.iter().enumerate() {
         let id =
@@ -1380,37 +1399,34 @@ pub(in crate::ifc) fn commit_with_ctl(
     for (k, c) in pl.comps.iter().enumerate() {
         let fam = ddc_model::family_into(db, &c.def)?;
         let cty = ddc_model::type_into(db, fam, &c.type_name, &c.type_vals)?;
-        let (wall, slab) = match c.host {
-            PCompHost::Wall(w) => (Some(wl[w]), None),
-            PCompHost::Slab(s) => (None, Some(sl[s])),
-            PCompHost::None => (None, None),
+        let host = match c.host {
+            PCompHost::Wall(w) => Some(("wall", "host_wall", wl[w])),
+            PCompHost::Slab(s) => Some(("slab", "host_slab", sl[s])),
+            PCompHost::Ceiling(h) => ceilings[h].map(|h| ("ceiling", "host_ceiling", h)),
+            PCompHost::None => None,
         };
-        let ([x, y, z, r], m) = if c.host == PCompHost::None {
-            c.world
-        } else {
-            c.local
-        };
+        let [wall, slab, ceiling] = ["wall", "slab", "ceiling"].map(|t| host.filter(|h| h.0 == t).map(|h| h.2));
+        let ([x, y, z, r], m) = if host.is_none() { c.world } else { c.local };
         let id = match lk.existing("comp", k)? {
             Some(id) => {
                 exec(
                     db,
                     "UPDATE comp SET level=?2,ctype=?3,x=?4,y=?5,z=?6,rotation=?7,mirror=?8,host_wall=?9,\
-                     host_slab=?10,vals=?11 WHERE id=?1",
-                    params![id, lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals],
+                     host_slab=?10,vals=?11,host_ceiling=?12 WHERE id=?1",
+                    params![id, lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals, ceiling],
                 )?;
                 id
             }
             None => {
                 exec(
                     db,
-                    "INSERT INTO comp(level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,vals) \
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-                    params![lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals],
+                    "INSERT INTO comp(level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,vals,host_ceiling) \
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                    params![lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals, ceiling],
                 )?;
                 db.last_insert_rowid()
             }
         };
-        let host = wall.map(|w| ("wall", "host_wall", w)).or(slab.map(|s| ("slab", "host_slab", s)));
         lk.done_on_host("comp", k, id, host)?;
         comp_ids.push(id);
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
@@ -1696,20 +1712,6 @@ pub(in crate::ifc) fn commit_with_ctl(
              FROM skylight WHERE roof=?1 ORDER BY v)",
             |db, snaps| super::host_voids::commit_roof_lanterns(db, snaps, id, x),
         )?;
-    }
-    for (k, c) in pl.ceilings.iter().enumerate() {
-        let s = ddc_model::CeilingSpec {
-            level: lv[c.level],
-            slab_type: sty[c.ceiling_type],
-            height: c.height,
-            outer: c.outer.clone(),
-            holes: c.holes.clone(),
-        };
-        let ex = lk.existing("ceiling", k)?;
-        match ddc_model::put_ceiling(db, &s, ex) {
-            Ok(id) => lk.done("ceiling", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("ceiling skipped: {e}")),
-        }
     }
     for (k, p) in pl.footings.iter().enumerate() {
         let mut s = p.spec.clone();
