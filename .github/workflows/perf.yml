@@ -57,21 +57,28 @@ jobs:
             sed -i 's|^        r.prepare(&self.device, &self.queue, &mut enc, &u, self.size);|&\n        { let e = std::mem::replace(\&mut enc, self.device.create_command_encoder(\&Default::default())); self.queue.submit([e.finish()]); let _ = self.device.poll(wgpu::PollType::Wait); }\n        let pre = t.elapsed().as_secs_f64() * 1000.0;|; s|^        (t.elapsed().as_secs_f64() \* 1000.0, cpu)|        let all = t.elapsed().as_secs_f64() * 1000.0; eprintln!("PART before={pre:.0} main={:.0}", all - pre); (all, cpu)|' "$s"
             grep -c 'PART before' "$s"
             grep -c "TRACE n=" "$s"; grep -c 'var("EDGES")' "$s"
+            # one shadow map instead of cascades, where a version has them
+            grep -q "pub cascades" "../t$k/crates/render/src/graphics.rs" && sed -i 's|f.contour = e != "none"; f }));|f.contour = e != "none"; if std::env::var("CASCADES").is_ok() { f.cascades = 1; } f }));|' "$s" && grep -c CASCADES "$s"
+            # no unit of the version before is taken for this one's
+            rm -rf target/release/.fingerprint/ddc-* target/release/examples
             (cd "../t$k" && cargo build -q --release --locked -p ddc-render --example frames_probe) || { echo "NOT BUILT commit$k"; continue; }
             # every tree builds to the same file name
             cp target/release/examples/frames_probe* "../bin/" 2>/dev/null; mv ../bin/frames_probe$EXE "../bin/p$k$EXE"
           done
+          sha256sum ../bin/p*
         env:
           COMMITS: 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 a01a7aeb0dc14e824265b210e35ee7267c1775fe 198bdcd38ee7378d15ec4819d3a8993845bc00f4 31b1b7e9c3c4175ecab7cf73eb63e1f516799730 786e69869bdad48c24d857d0104d106e43e0bc31 aecf7e7efecf3fa7ace1be8988f68c968594bc92 ef50c07fa4e52b79a44d5f991196e5d796a64a03 9779afe4f6f4239315d4a301e9901c7ac4ba2a3d e1752f10ef16739a625c0cafcbee80ff5ea3d3ea 4c31d2a570443e736a953c76497854478201af16 515aef03d00a31ca4719ff184d5c57cf25bd205e b9d46c13556a1ea93b1f45228e64ae1cd4d5f581 32ce49ed0398a043718b45fbb4fa908220b49863
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: parts of the frame, edges off
         if: ${{ matrix.part == 'parts' }}
-        timeout-minutes: 50
+        timeout-minutes: 60
         env:
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
         run: |
           for t in 1 2; do [ $t = 1 ] || [ "$RUNNER_OS" = Windows ] || break
-          for k in $(seq 1 13); do for q in medium off; do
-            echo "== commit$k $q $t"
-            EDGES=none timeout 200 "../bin/p$k$EXE" "commit$k-$q" 20000 $q 2>&1 | grep -E "PART|FRAMES|panic" || echo "FRAMES commit$k-$q no result"
+          for k in $(seq 1 13); do for v in medium one off; do
+            [ $v != off ] || [ "$RUNNER_OS" = Windows ] || continue
+            echo "== commit$k $v $t"
+            unset CASCADES; [ $v = one ] && export CASCADES=1
+            EDGES=none timeout 200 "../bin/p$k$EXE" "commit$k-$v" 20000 $v 2>&1 | grep -E "PART|FRAMES|panic" || echo "FRAMES commit$k-$v no result"
           done; done; done
