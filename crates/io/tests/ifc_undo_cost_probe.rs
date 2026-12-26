@@ -60,11 +60,24 @@ fn foreign(text: &str, name: &str) -> String {
 #[test]
 fn cost_of_a_large_import() {
     let p = source();
+    // 500 openings of the first file get their component only with the changed one
+    p.sql()
+        .execute_batch(
+            "CREATE TEMP TABLE late_link AS SELECT * FROM opening_comp ORDER BY opening LIMIT 500;
+             CREATE TEMP TABLE late_comp AS SELECT * FROM comp WHERE id IN (SELECT comp FROM late_link);
+             DELETE FROM opening_comp WHERE opening IN (SELECT opening FROM late_link);
+             DELETE FROM comp WHERE id IN (SELECT id FROM late_comp);",
+        )
+        .unwrap();
     let first = foreign(&export_ifc(&p).unwrap(), "Plant");
+    p.sql()
+        .execute_batch("INSERT INTO comp SELECT * FROM late_comp; INSERT INTO opening_comp SELECT * FROM late_link")
+        .unwrap();
     p.sql().execute_batch("UPDATE wall SET height=2.9; UPDATE stair SET width=width+0.1").unwrap();
     let second = foreign(&export_ifc(&p).unwrap(), "Other");
     let policy = Policy { delete_removed: false, allow_mass_change: true };
-    let mut out = String::new();
+    let comps = |t: &str| t.matches("=IFCWINDOW(").count();
+    let mut out = format!("windows {} and {}, bytes {} and {}\n", comps(&first), comps(&second), first.len(), second.len());
     for round in 0..4 {
         let path = std::env::temp_dir().join(format!("undo_cost_{}_{round}.ddc", std::process::id()));
         let mut m = Model::open(path.to_str().unwrap()).unwrap();
