@@ -262,6 +262,13 @@ class Finished(unittest.TestCase):
         r = ci_skip.find_finished(runs, lambda i: skipped if i == 2 else red, SHA, "9", "full", WANT)
         self.assertEqual((r[0]["id"], r[1]), (1, "failure"))
 
+    def test_a_run_without_the_generator_and_timing_jobs_is_no_full_verdict(self):
+        js = full()
+        js = [j for j in js if not j["name"].startswith(("generator ", "timing and heavy "))]
+        js += [job("generator ${{ x }} (non-blocking)", "skipped"), job("timing and heavy ${{ x }}", "skipped")]
+        self.assertIsNone(self.found([green()], js))
+        self.assertIsNone(ci_skip.find_green([green()], lambda i: js, SHA, "9", "full", WANT))
+
     def test_output(self):
         def out(*answers):
             with mock.patch.object(ci_skip, "api", side_effect=answers), mock.patch.object(ci_skip, "units", return_value=WANT), \
