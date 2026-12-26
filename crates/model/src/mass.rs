@@ -2304,6 +2304,19 @@ fn dump(db: &Connection, sql: &str, id: i64, out: &mut String) -> Result<(), Err
     Ok(())
 }
 
+/// The other walls of the level that may run through wall `id`, by the boxes of their axes.
+fn walls_near(db: &Connection, id: i64) -> Result<Vec<i64>, Error> {
+    // more than a wall is thick; an arc stays within its chord times its bulge
+    let sql = "WITH b AS (SELECT id,level,min(ax,bx)-p AS x0,max(ax,bx)+p AS x1,min(ay,by)-p AS y0,max(ay,by)+p AS y1 \
+               FROM (SELECT *,2.0+abs(bulge)*(abs(bx-ax)+abs(by-ay)) AS p FROM wall \
+               WHERE level=(SELECT level FROM wall WHERE id=?1))) \
+               SELECT o.id FROM b AS w JOIN b AS o ON o.id<>w.id AND o.x0<=w.x1 AND w.x0<=o.x1 AND o.y0<=w.y1 AND w.y0<=o.y1 \
+               WHERE w.id=?1 ORDER BY o.id";
+    let mut st = db.prepare_cached(sql)?;
+    let ids = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(ids)
+}
+
 /// Source data of an element's solid (everything it depends on), for the cut cache key.
 fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::Shapes) -> Result<String, Error> {
     let mut s = format!("{kind}:{id}\n");
@@ -2358,6 +2371,12 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
         let wtype: Option<i64> = db.query_row("SELECT wtype FROM wall WHERE id=?1", [id], |r| r.get(0)).optional()?;
         let core = wtype.map(|t| crate::layer_core::wall_core(db, t)).transpose()?;
         s.push_str(&format!("core, bottom|{core:?}|{base:?}\n"));
+        // a wall that runs through this one takes less above a raised bottom
+        for w in walls_near(db, id)? {
+            if let Some(b) = crate::cuts::base_profile(db, shapes, w)? {
+                s.push_str(&format!("bottom of {w}|{b:?}\n"));
+            }
+        }
     }
     Ok(s)
 }
