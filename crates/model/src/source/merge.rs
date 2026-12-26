@@ -205,7 +205,49 @@ impl Merge {
             for t in TABLES {
                 snaps.watermark(db, t)?;
             }
+            self.release_ids(db, snaps)?;
             self.began = true;
+        }
+        Ok(())
+    }
+
+    /// A link to a row deleted here keeps its id only as a negative number: SQLite gives the id
+    /// of a deleted last row to the next new one, which would then pass for the deleted element.
+    fn release_ids(&self, db: &Connection, snaps: &mut Snapshots) -> Result<(), Error> {
+        let kinds: Vec<String> = db
+            .prepare("SELECT DISTINCT kind FROM ext_ref WHERE source=?1")?
+            .query_map([&self.source], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for kind in kinds {
+            let table = if kind == "opening_fill" { "opening" } else { kind.as_str() };
+            // project, site and building are linked without a row
+            let has_rows: bool = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name='id')",
+                [table],
+                |r| r.get(0),
+            )?;
+            if !has_rows {
+                continue;
+            }
+            let gone: Vec<(i64, String)> = db
+                .prepare(&format!(
+                    "SELECT rowid, guid FROM ext_ref WHERE source=?1 AND kind=?2 AND ref>0 \
+                     AND ref NOT IN (SELECT id FROM \"{table}\")"
+                ))?
+                .query_map(params![self.source, kind], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<_, _>>()?;
+            for (rowid, guid) in gone {
+                snaps.save(db, "ext_ref", "rowid", rowid)?;
+                db.prepare_cached("UPDATE ext_ref SET ref=-ref WHERE rowid=?1")?.execute([rowid])?;
+                let conflicts: Vec<i64> = db
+                    .prepare_cached("SELECT id FROM src_conflict WHERE source=?1 AND guid=?2 AND ref>0")?
+                    .query_map(params![self.source, guid], |r| r.get(0))?
+                    .collect::<Result<_, _>>()?;
+                for c in conflicts {
+                    snaps.save(db, "src_conflict", "id", c)?;
+                    db.prepare_cached("UPDATE src_conflict SET ref=-ref WHERE id=?1")?.execute([c])?;
+                }
+            }
         }
         Ok(())
     }

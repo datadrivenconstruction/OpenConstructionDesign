@@ -470,11 +470,15 @@ impl<'a> Linker<'a> {
                         &format!("DELETE FROM ext_ref WHERE source=?2 AND kind='{table}' AND ref IN ({ids})"),
                         params![id, self.source],
                     )?;
+                    exec(db, &format!("DELETE FROM opening_comp WHERE {table} IN ({ids})"), [id])?;
                     exec(db, &format!("DELETE FROM {table} WHERE {host}=?1"), [id])?;
                 }
             }
             for (table, col) in children(kind) {
                 exec(db, &format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
+            }
+            if matches!(kind, "opening" | "comp") {
+                exec(db, &format!("DELETE FROM opening_comp WHERE {kind}=?1"), [id])?;
             }
             exec(
                 db,
@@ -765,6 +769,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     add_materials(db, snaps, pl)?;
     let source = isrc::namespace(db, pl)?;
+    let mut merge = Merge::new(&source, policy);
+    merge.begin(db, snaps)?;
     let mut linked = HashMap::new();
     {
         let mut st = db.prepare("SELECT guid, kind, ref FROM ext_ref WHERE source=?1")?;
@@ -776,7 +782,6 @@ pub(in crate::ifc) fn commit_with_ctl(
             linked.insert(g, v);
         }
     }
-    let merge = Merge::new(&source, policy);
     let mut lk = Linker {
         db,
         snaps,
