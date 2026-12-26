@@ -336,6 +336,97 @@ fn a_save_over_the_source_writes_changes_and_removes_the_opening_of_a_cut() {
     }
 }
 
+fn mark_prop(m: &mut Model, host: &(String, i64)) {
+    m.set_prop(&host.0, host.1, "note", Some((rusqlite::types::Value::Text("checked".into()), ""))).unwrap();
+}
+
+/// A version that knew no cuts read the opening as one of the wall or as a hole of the slab: a save
+/// of another edit leaves it in the file.
+#[test]
+fn a_tagged_opening_read_as_an_opening_is_not_taken_out() {
+    for kind in ["wall", "slab"] {
+        let mut m = house();
+        join(&mut m, "mass", kind);
+        let text = export_ifc_with_warnings(&m).unwrap().0;
+        let mut f = Fx::new(&format!("foreign-{kind}"), &text.replace("DDC_CUT|", "DDC-CUT|"));
+        assert_eq!(count(&f.m, "geom_join"), 0, "{kind}");
+        std::fs::write(&f.src, &text).unwrap();
+        let hash = ddc_model::source::file::hash_file(&f.src, &|| false).unwrap();
+        assert!(f.m.note_source_written(&f.key, &hash).unwrap());
+        assert!(!has_changes(&f.m, &f.key, &f.src).unwrap(), "{kind}: the opening counts as a change");
+        let host = (kind.to_string(), first(&f.m, kind));
+        mark_prop(&mut f.m, &host);
+        assert_eq!(cuts_in(&f.save(), 1.0), cuts_in(&text, 1.0), "{kind}");
+    }
+}
+
+/// The form can no longer be built: the file keeps the opening it has, and the save says so.
+#[test]
+fn a_cut_that_cannot_be_made_keeps_the_opening_of_the_file() {
+    let source = export_ifc_with_warnings(&house()).unwrap().0;
+    let mut f = Fx::new("broken", &source);
+    let (tool, host) = join(&mut f.m, "mass", "wall");
+    let text = f.save();
+    f.m.sql().execute("UPDATE mass SET form='{}' WHERE id=?1", [tool.1]).unwrap();
+    assert!(f.m.joined_body("wall", host.1).is_err(), "the case breaks nothing");
+    mark_prop(&mut f.m, &host);
+    let out = f.dir.join("out.ifc");
+    let p = patch_file(&f.m, &f.key, &f.src, &out, None).unwrap();
+    assert_eq!(cuts_in(&std::fs::read_to_string(&out).unwrap(), 1.0), cuts_in(&text, 1.0));
+    assert_eq!(left_out(&p.stats.said()).len(), 1, "{:?}", p.stats.said());
+    let held = base_rebase(&f.m, &f.key, &p).unwrap().cuts.unwrap();
+    assert_eq!(held.len(), 1, "{held:?}");
+}
+
+/// Saved into the source, taken away here, and the file is read again before the next save.
+#[test]
+fn a_join_taken_away_after_a_save_does_not_come_back() {
+    let source = export_ifc_with_warnings(&house()).unwrap().0;
+    for (by, kind) in PAIRS {
+        let mut f = Fx::new(&format!("again-{by}-{kind}"), &source);
+        let (tool, host) = join(&mut f.m, by, kind);
+        let text = f.save();
+        f.m.unjoin_geometry((by, tool.1), (kind, host.1)).unwrap();
+        std::fs::write(&f.src, format!("{text}\n")).unwrap();
+        f.import();
+        assert_eq!(count(&f.m, "geom_join"), 0, "{by} {kind}");
+        assert!(cuts_in(&f.save(), 1.0).is_empty(), "{by} {kind}: the opening stays");
+    }
+}
+
+/// The site turned by 30 degrees and moved to survey coordinates: the tag still fits the body.
+#[test]
+fn a_cut_fits_its_tag_on_a_turned_site_far_from_the_origin() {
+    let text = export_ifc_with_warnings(&house()).unwrap().0;
+    let site = text.lines().find(|l| l.contains("=IFCSITE(")).unwrap();
+    let place = site.split(',').find(|a| a.starts_with('#')).unwrap();
+    let line = text.lines().find(|l| l.starts_with(&format!("{place}=IFCLOCALPLACEMENT("))).unwrap();
+    let axis = "#900001=IFCCARTESIANPOINT((451234.567,5412345.678,112.5));\n#900002=IFCDIRECTION((0.,0.,1.));\n\
+                #900003=IFCDIRECTION((0.8660254037844387,0.5,0.));\n#900004=IFCAXIS2PLACEMENT3D(#900001,#900002,#900003);\n";
+    let far = text.replace(line, &format!("{axis}{place}=IFCLOCALPLACEMENT($,#900004);"));
+    for kind in ["wall", "slab", "col", "beam"] {
+        let mut f = Fx::new(&format!("far-{kind}"), &far);
+        let host = (kind.to_string(), first(&f.m, kind));
+        let bare = f.m.joined_body(kind, host.1).unwrap();
+        let (lo, hi) = bare.bbox().unwrap();
+        assert!(lo.x > 1e5 || lo.y > 1e5, "{kind}: read near the origin, {lo:?}");
+        let level: i64 = f.m.sql().query_row(&format!("SELECT level FROM {kind}"), [], |r| r.get(0)).unwrap();
+        let c = (lo + hi) * 0.5;
+        let form = Form::Cuboid { lo: (c.x - 0.15, c.y - 0.15, -50.0), hi: (c.x + 0.15, c.y + 0.15, 50.0) };
+        let tool = f.m.add_mass(&MassSpec { level, name: "Niche".into(), void: true, inplace: false, form }).unwrap();
+        f.m.join_geometry(("mass", tool), (kind, host.1)).unwrap();
+        let net = f.m.joined_body(kind, host.1).unwrap().volume();
+        assert!(net < bare.volume() - 1e-3, "{kind}: the case cuts nothing");
+        let text = f.save();
+        let back = read(&text);
+        assert_eq!((count(&back, "geom_join"), count(&back, "opening"), count(&back, "mesh")), (1, 0, 0), "{kind}");
+        let again = back.joined_body(kind, first(&back, kind)).unwrap().volume();
+        assert!(near(again, net), "{kind}: read back {again} for {net}");
+        f.import();
+        assert!(!has_changes(&f.m, &f.key, &f.src).unwrap(), "{kind}: changes after the read");
+    }
+}
+
 /// The file loses the opening: the join goes. A join taken away here stays away.
 #[test]
 fn a_join_follows_the_file_and_an_edit_here() {

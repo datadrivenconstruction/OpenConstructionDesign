@@ -6,15 +6,13 @@
 use std::collections::{HashMap, HashSet};
 
 use ddc_geom::v3;
+use ddc_model::source::CUT_PART as JOINED;
 use ddc_model::{Error, Form, MassSpec, Snapshots};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::{product_mesh, pset, Entity, PLevel, PMass, PProp, Plan, Rd, Why};
 use crate::ifc::export::cuts::{size_of, Mark, FORM_SET};
 
-/// `ext_part` keys: a cut read as a join, and an opening with our tag read as an opening.
-const JOINED: &str = "cut|";
-pub(in crate::ifc) const OPEN: &str = "cut!";
 /// Kinds a join can hold.
 const KINDS: [&str; 7] = ["wall", "slab", "roof", "col", "beam", "mass", "curtain_wall"];
 
@@ -104,13 +102,13 @@ pub(super) fn commit(
     last: &HashSet<(String, String)>,
     warnings: &mut Vec<String>,
 ) -> Result<(), Error> {
-    if last.is_empty() && pl.cuts.is_empty() && pl.open_cuts.is_empty() {
+    if last.is_empty() && pl.cuts.is_empty() {
         return Ok(());
     }
     snaps.watermark(db, "ext_part")?;
     let old: Vec<i64> = db
-        .prepare("SELECT rowid FROM ext_part WHERE source=?1 AND substr(part, 1, 4) IN (?2, ?3)")?
-        .query_map([source, JOINED, OPEN], |r| r.get(0))?
+        .prepare("SELECT rowid FROM ext_part WHERE source=?1 AND substr(part, 1, 4)=?2")?
+        .query_map([source, JOINED], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for r in old {
         snaps.save(db, "ext_part", "rowid", r)?;
@@ -120,9 +118,6 @@ pub(super) fn commit(
         let q = "INSERT OR REPLACE INTO ext_part(source,parent,part,guid) VALUES (?1,?2,?3,?4)";
         db.prepare_cached(q)?.execute(params![source, parent, part, guid]).map(|_| ())
     };
-    for g in &pl.open_cuts {
-        keep(g, OPEN, g)?;
-    }
     let link = |g: &str| -> Result<Option<(String, i64)>, Error> {
         Ok(db
             .prepare_cached("SELECT kind, ref FROM ext_ref WHERE source=?1 AND guid=?2")?

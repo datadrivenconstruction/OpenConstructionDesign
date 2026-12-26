@@ -59,7 +59,13 @@ pub struct SourceRebase {
     /// Elements already in the file whose pending links were tried again: guid and what is still
     /// pending (empty clears it).
     pub relinked: Vec<(String, Vec<String>)>,
+    /// All openings of the file that stand for a cut of ours: GlobalId of the element, part key
+    /// ([`CUT_PART`] and what cuts) and GlobalId of the opening. `None`: as before.
+    pub cuts: Option<Vec<(String, String, String)>>,
 }
+
+/// Start of the `ext_part` keys of openings that stand for a cut by a joined element.
+pub const CUT_PART: &str = "cut|";
 
 /// Every field a base of this row holds, as an import would record it.
 fn row_fields(
@@ -320,6 +326,18 @@ impl Model {
                 "UPDATE src_base SET vals=?2 WHERE id=?1",
                 params![base.row, fields_text(&base.vals)],
             )?;
+        }
+        if let Some(cuts) = &r.cuts {
+            tx.execute(
+                "DELETE FROM ext_part WHERE source=?1 AND substr(part, 1, ?2)=?3",
+                params![source, CUT_PART.len() as i64, CUT_PART],
+            )?;
+            for (parent, part, guid) in cuts {
+                tx.execute(
+                    "INSERT OR REPLACE INTO ext_part(source,parent,part,guid) VALUES (?1,?2,?3,?4)",
+                    params![source, parent, part, guid],
+                )?;
+            }
         }
         tx.commit()?;
         Ok(())

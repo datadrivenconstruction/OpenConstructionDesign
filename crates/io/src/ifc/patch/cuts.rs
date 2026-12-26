@@ -3,18 +3,18 @@
 //! Openings for cuts by joined elements (`export::cuts`) in a source file against those the model
 //! needs: a join has no row of an element, so no edit of one tells that it was made or taken away.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use ddc_model::fs::File;
+use ddc_model::source::CUT_PART;
 use ddc_model::Model;
 
 use super::lines::{guid_of, parse_ent, split_top, string_arg, upper, Stmts};
 use super::{failed, PatchError};
 use crate::ifc::export::cuts::{plan, Mark};
 use crate::ifc::export::sink::{cuts_not_in, only_elsewhere};
-use crate::ifc::import::cuts::OPEN;
 use crate::job::{Progress, CANCELLED};
 
 /// One opening to write: a new one, or one of the file whose body changed.
@@ -33,6 +33,8 @@ pub(super) struct Sync {
     pub changed: Vec<Put>,
     /// GlobalIds of openings whose cut is gone.
     pub gone: Vec<String>,
+    /// Every opening of ours the file holds once this is written, as `SourceRebase::cuts`.
+    pub held: Vec<(String, String, String)>,
     /// Lines for the report: cuts that are not in the file and never will be.
     pub left_out: Vec<String>,
 }
@@ -62,36 +64,62 @@ fn marks(src: &Path, ctl: Option<&Arc<Progress>>) -> Result<HashMap<String, Mark
     Ok(out)
 }
 
+/// An opening of the file that is ours: the element it cuts, the `ext_part` key, the row cut.
+struct Own {
+    host: String,
+    part: String,
+    row: Option<(String, i64)>,
+}
+
+/// The openings an import read as a cut or a save wrote. One with our tag that is not among them
+/// was read as an opening or a hole, also by a version that knew no cuts: it is not ours to change.
+fn own(model: &Model, source: &str) -> Result<HashMap<String, Own>, PatchError> {
+    let q = "SELECT p.guid, p.parent, p.part, r.kind, r.ref FROM ext_part p \
+             LEFT JOIN ext_ref r ON r.source=p.source AND r.guid=p.parent \
+             WHERE p.source=?1 AND substr(p.part, 1, 4)=?2";
+    let mut st = model.sql().prepare(q).map_err(failed)?;
+    let rows = st
+        .query_map([source, CUT_PART], |r| {
+            let row = r.get::<_, Option<String>>(3)?.zip(r.get::<_, Option<i64>>(4)?);
+            Ok((r.get(0)?, Own { host: r.get(1)?, part: r.get(2)?, row }))
+        })
+        .map_err(failed)?;
+    rows.collect::<Result<_, _>>().map_err(failed)
+}
+
 pub(super) fn sync(model: &Model, source: &str, src: &Path, ctl: Option<&Arc<Progress>>) -> Result<Sync, PatchError> {
     let want = plan(model).map_err(failed)?;
     let mut have = marks(src, ctl)?;
-    // openings the import read as openings: they belong to their own rows
-    let open: HashSet<String> = {
-        let mut st = model.sql().prepare("SELECT guid FROM ext_part WHERE source=?1 AND part=?2").map_err(failed)?;
-        let rows = st.query_map([source, OPEN], |r| r.get(0)).map_err(failed)?;
-        rows.collect::<Result<_, _>>().map_err(failed)?
-    };
-    have.retain(|g, _| !open.contains(g));
-    let mut lost = want.failed;
+    let own = own(model, source)?;
+    let mut lost = want.failed.clone();
     let mut out = Sync::default();
-    for c in want.cuts {
-        let row = c.piece.host;
+    for c in &want.cuts {
+        let row = c.piece.host.clone();
         if only_elsewhere(model, source, &row.0, row.1) {
             continue;
         }
-        if open.contains(&c.guid) {
+        let mark = have.remove(&c.guid);
+        if mark.is_some() && !own.contains_key(&c.guid) {
             lost.push(row);
             continue;
         }
         let form = c.form.is_some().then(|| (c.piece.by.1, c.mark.by.clone()));
-        let put = Put { guid: c.guid, host: c.host, row, form };
-        match have.remove(&put.guid) {
+        let put = Put { guid: c.guid.clone(), host: c.host.clone(), row, form };
+        out.held.push((c.host.clone(), format!("{CUT_PART}{}", c.mark.by), c.guid.clone()));
+        match mark {
             Some(m) if m.same(&c.mark) => {}
             Some(_) => out.changed.push(put),
             None => out.fresh.push(put),
         }
     }
-    out.gone = have.into_keys().collect();
+    for (g, o) in own.into_iter().filter(|(g, _)| have.contains_key(g)) {
+        // a cut that cannot be made now: the file keeps the last one that could
+        if o.row.is_some_and(|r| want.failed.contains(&r)) {
+            out.held.push((o.host, o.part, g));
+        } else {
+            out.gone.push(g);
+        }
+    }
     out.gone.sort();
     out.left_out = cuts_not_in(model, Some(source), &lost).map_err(failed)?;
     Ok(out)

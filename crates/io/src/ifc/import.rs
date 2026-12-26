@@ -486,8 +486,6 @@ pub struct Plan {
     pub masses: Vec<PMass>,
     /// Openings of this exporter that stand for a cut by a joined element or void form.
     pub cuts: Vec<PCut>,
-    /// GlobalIds of such openings that are read as openings: the file or its body changed.
-    pub open_cuts: Vec<String>,
     pub elems: Vec<PElem>,
     /// Types of stairs, railings and curtain walls.
     pub etypes: Vec<PElemType>,
@@ -1908,11 +1906,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     late_cuts.push((id, h, cut));
                     continue;
                 }
-                pl.open_cuts.push(guid_of(id));
             }
             Some((_, Err(why))) => {
                 pl.report.warnings.push(format!("#{id}: {why}"));
-                pl.open_cuts.push(guid_of(id));
             }
             None => {}
         }
@@ -2217,7 +2213,6 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             take_cut(&mut pl, id, &[at], cut);
             continue;
         }
-        pl.open_cuts.push(guid_of(id));
         if f.type_of(h).is_some_and(|t| is_slab(t) || t == "IFCROOF") {
             slab_voids.push((id, h));
         } else {
