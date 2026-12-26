@@ -207,7 +207,7 @@ fn undo_exact_level_then_roof_delete_in_one_step() {
             m.apply_edits(&[Edit::Level { id: top, name: "Roof".into(), elevation: 6.6 }])?;
             m.delete_roof(roof)
         })
-        .unwrap()
+        .unwrap();
     });
 }
 
