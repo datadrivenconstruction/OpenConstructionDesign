@@ -152,3 +152,67 @@ pub(crate) fn pass<'a>(enc: &'a mut wgpu::CommandEncoder, atlas: &'a wgpu::Textu
         occlusion_query_set: None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(near: f32, far: f32) -> ShadowKey {
+        let cam = |v: f32| [[v; 4]; 4];
+        ShadowKey {
+            light_vp: cam(far),
+            csm: [cam(near), cam(far), cam(0.0)],
+            csm_far: [near, far, 0.0, 2.0],
+            sun: [0.6, 0.3, -0.7],
+            clip: cam(0.0),
+            cats: cam(1.0),
+            style: [0.0; 4],
+            generation: 1,
+            epoch: 1,
+        }
+    }
+
+    /// A frame after one with the cameras `(1, 5)` and the eye at the origin.
+    fn next(now: &ShadowKey, eye: Vec3, leafy: bool, hold: bool) -> (Redraw, bool, f32) {
+        let mut drawn = Drawn::default();
+        let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
+        let first = key(1.0, 5.0);
+        u.csm = first.csm;
+        assert_eq!(plan(&mut drawn, None, &first, &mut u, Vec3::ZERO, leafy, hold), [true; MAX_CASCADES]);
+        u.csm = now.csm;
+        let r = plan(&mut drawn, Some(&first), now, &mut u, eye, leafy, hold);
+        (r, drawn.held, u.csm[0][0][0])
+    }
+
+    #[test]
+    fn only_the_maps_whose_camera_moved_are_drawn() {
+        assert_eq!(next(&key(2.0, 5.0), Vec3::X, false, false), ([true, false, false], false, 2.0));
+        assert_eq!(next(&key(2.0, 6.0), Vec3::X, false, false), ([true, true, false], false, 2.0));
+        // held: read with the camera it was drawn with, and owed
+        assert_eq!(next(&key(2.0, 5.0), Vec3::X, false, true), ([false; 3], true, 1.0));
+        assert_eq!(next(&key(2.0, 6.0), Vec3::X, false, true), ([false, true, false], true, 1.0));
+    }
+
+    /// The gaps of a crown turn with the eye, and so does its shadow in every map.
+    #[test]
+    fn leaves_tie_every_map_to_the_eye() {
+        assert_eq!(next(&key(1.0, 5.0), Vec3::X, true, false), ([true, true, false], false, 1.0));
+        assert_eq!(next(&key(1.0, 5.0), Vec3::ZERO, true, false), ([false; 3], false, 1.0));
+        assert_eq!(next(&key(1.0, 5.0), Vec3::X, true, true), ([false; 3], true, 1.0));
+    }
+
+    #[test]
+    fn a_changed_scene_draws_every_map_even_while_held() {
+        let base = key(2.0, 5.0);
+        for now in [
+            ShadowKey { generation: 2, ..base },
+            ShadowKey { epoch: 2, ..base },
+            ShadowKey { sun: [0.5, 0.3, -0.8], ..base },
+            ShadowKey { clip: [[1.0; 4]; 4], ..base },
+            ShadowKey { cats: [[0.5; 4]; 4], ..base },
+            ShadowKey { style: [2.0; 4], ..base },
+        ] {
+            assert_eq!(next(&now, Vec3::X, false, true), ([true; MAX_CASCADES], false, 2.0));
+        }
+    }
+}
