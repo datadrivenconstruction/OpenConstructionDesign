@@ -88,6 +88,9 @@ fn dump(
     Ok(rows)
 }
 
+/// The join and arcs of a roof as they stand here.
+const EXT_HERE: &str = "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1";
+
 struct Linker<'a> {
     db: &'a Connection,
     snaps: &'a mut Snapshots,
@@ -225,6 +228,42 @@ impl<'a> Linker<'a> {
         self.merge.base_only(guid, "roof", id, field, theirs);
         if let Some(after) = after {
             self.merge.base_only(guid, "roof", id, &written, after);
+        }
+        Ok(())
+    }
+
+    /// Joins roof `id` to a target that is here again: the file's statement did not change, so
+    /// [`Self::stated_part`] leaves it. Arcs edited here stay.
+    fn join_again(
+        &mut self,
+        guid: &str,
+        id: i64,
+        x: &super::RoofExtras,
+        target: i64,
+        was: Option<serde_json::Value>,
+    ) -> Result<(), Error> {
+        let db = self.db;
+        let here = |db: &Connection| -> Result<String, Error> {
+            let v: Option<String> = db.query_row(EXT_HERE, [id], |r| r.get(0))?;
+            Ok(v.unwrap_or_default())
+        };
+        let joined: Option<bool> = db
+            .query_row("SELECT join_roof IS NOT NULL FROM roof_ext WHERE roof=?1", [id], |r| r.get(0))
+            .optional()?;
+        if joined == Some(true) {
+            return Ok(());
+        }
+        let shape = |v: &str| v.rsplit_once(' ').map_or("", |p| p.0).to_string();
+        let untouched = was.as_ref().and_then(|v| v.as_str()).is_some_and(|w| shape(w) == shape(&here(db).unwrap_or_default()));
+        if joined.is_some() {
+            self.snaps.save(db, "roof_ext", "roof", id)?;
+            exec(db, "UPDATE roof_ext SET join_roof=?2 WHERE roof=?1", params![id, target])?;
+        } else {
+            super::host_voids::commit_roof_ext(db, &mut *self.snaps, id, x, Some(target))?;
+        }
+        if untouched {
+            let now = serde_json::Value::String(here(db)?);
+            self.merge.base_only(guid, "roof", id, "~ext.here", now);
         }
         Ok(())
     }
@@ -1481,9 +1520,17 @@ pub(in crate::ifc) fn commit_with_ctl(
         // a target that stays deleted here goes with `bury`: nothing may name its row
         let found = join.is_some();
         let join = join.filter(|t| !lk.zombies.contains(&("roof", *t)));
-        if !pinned && x.join.is_some() && join.is_none() {
-            lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
+        if !pinned {
+            // warned once: the base notes the target the join was last lost to
+            let lost = x.join.as_deref().filter(|_| join.is_none()).unwrap_or_default();
+            if !lost.is_empty() && lk.merge.base_value(db, guid, "~join.lost")?.as_ref().and_then(|v| v.as_str()) != Some(lost) {
+                lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
+            }
+            lk.merge.base_only(guid, "roof", id, "~join.lost", serde_json::Value::String(lost.into()));
         }
+        // a target without a link from before: new in the file, or deleted here and taken back
+        let new_target = x.join.as_ref().is_some_and(|g| !lk.linked.contains_key(g));
+        let was = lk.merge.base_value(db, guid, "~ext.here")?;
         let holes: Vec<_> = pl.roof_holes.iter().filter(|h| h.0 == *k).map(|h| (&h.1, h.2)).collect();
         lk.stated_part(
             guid,
@@ -1503,9 +1550,12 @@ pub(in crate::ifc) fn commit_with_ctl(
             // a join that could not be written is taken up again when its target comes back
             format!("{:?} {:?} {found}", x.arcs, x.join),
             pinned,
-            "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1",
+            EXT_HERE,
             |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join),
         )?;
+        if let Some(target) = join.filter(|_| new_target && !pinned) {
+            lk.join_again(guid, id, x, target, was)?;
+        }
         lk.stated_part(
             guid,
             id,
