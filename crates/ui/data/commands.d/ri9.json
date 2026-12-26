@@ -61,7 +61,7 @@
  },
  {
   "id": "ctx.floor.link_walls",
-  "icon": "",
+  "icon": "parallel",
   "mnemonic": null,
   "shortcuts": [],
   "tab": null,

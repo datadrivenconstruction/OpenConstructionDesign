@@ -137,7 +137,7 @@ pub enum WallSide {
 }
 
 impl WallSide {
-    fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             WallSide::Base => "base",
             WallSide::Top => "top",
