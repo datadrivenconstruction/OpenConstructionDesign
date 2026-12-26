@@ -1569,12 +1569,35 @@ pub(crate) fn section_bodies<'a>(
     }
 }
 
+/// Outline and holes of a cut.
+pub(crate) type Outline = (Vec<V2>, Vec<Vec<V2>>);
+
+/// What a section along a→u cuts of a mesh at depth `d`, in (s, z): outlines (counter-clockwise)
+/// with their holes (clockwise), whatever way the mesh is wound, and the lines of an open mesh.
+pub(crate) fn cut_outlines(m: &Mesh, a: V2, u: V2, d: f64) -> Option<(Vec<Outline>, Vec<Vec<V2>>)> {
+    let o = a + v2(-u.y, u.x) * d;
+    let pl = Plane::vertical(o, o + u)?;
+    let sz = |q: &V2| {
+        let p = pl.to_3d(*q);
+        v2((v2(p.x, p.y) - a).dot(u), p.z)
+    };
+    let ring = |q: &[V2], ccw: bool| {
+        let mut v: Vec<V2> = q.iter().map(sz).collect();
+        if (signed_area(&v) > 0.0) != ccw {
+            v.reverse();
+        }
+        v
+    };
+    let s = mesh_ops::section(m, &pl, TOL);
+    let regions = s.regions.iter().map(|r| (ring(&r.outer, true), r.holes.iter().map(|h| ring(h, false)).collect())).collect();
+    Some((regions, s.open.iter().map(|l| l.iter().map(sz).collect()).collect()))
+}
+
 /// Section plane along a→u with the fills drawn so far, which hide edges behind them.
 struct Cutter<'a> {
     a: V2,
     u: V2,
     n: V2,
-    pl: Plane,
     far: f64,
     is_cut: bool,
     occ: Vec<Occluder>,
@@ -1591,11 +1614,11 @@ impl<'a> Cutter<'a> {
         prims: &[ViewPrim],
         all: &'a Occluders,
     ) -> Option<Self> {
+        Plane::vertical(a, a + u)?;
         Some(Self {
             a,
             u,
             n: v2(-u.y, u.x),
-            pl: Plane::vertical(a, a + u)?,
             far: far.unwrap_or(f64::INFINITY),
             is_cut,
             // cut fills (of every element) hide the edges behind the plane
@@ -1615,7 +1638,6 @@ impl<'a> Cutter<'a> {
         grow: &mut dyn FnMut(V2),
     ) -> bool {
         let (a, u, n, far, is_cut) = (self.a, self.u, self.n, self.far, self.is_cut);
-        let pl = &self.pl;
         let occ = &mut self.occ;
         let all = self.all;
         let sz = |p: V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
@@ -1633,41 +1655,23 @@ impl<'a> Cutter<'a> {
         let at = crate::sections::cut_depth(lo, hi).filter(|_| is_cut);
         let cut = at.is_some();
         if let Some(d) = at {
-            let shifted;
-            let pl = if d > 0.0 {
-                let o = a + n * d;
-                let Some(p) = Plane::vertical(o, o + u) else {
-                    return true;
-                };
-                shifted = p;
-                &shifted
-            } else {
-                pl
-            };
-            let s = mesh_ops::section(m, pl, TOL);
-            let ring = |q: &[V2], ccw: bool| -> Vec<(f64, f64)> {
-                let mut v: Vec<V2> = q.iter().map(|&q| sz(pl.to_3d(q))).collect();
-                if (signed_area(&v) > 0.0) != ccw {
-                    v.reverse();
-                }
-                v.iter().map(|p| (p.x, p.y)).collect()
-            };
-            for rg in &s.regions {
-                let outer = ring(&rg.outer[..], true);
-                outer.iter().for_each(|&(x, y)| grow(v2(x, y)));
+            let Some((regions, open)) = cut_outlines(m, a, u, d) else { return true };
+            for (outer, holes) in regions {
+                outer.iter().for_each(|&p| grow(p));
+                let pts = |r: &[V2]| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
                 let p = ViewPrim::SectionCut {
                     table,
                     element: id,
                     material: material.to_string(),
-                    rings: outer,
-                    holes: rg.holes.iter().map(|h| ring(&h[..], false)).collect(),
+                    rings: pts(&outer),
+                    holes: holes.iter().map(|h| pts(h)).collect(),
                 };
                 occ.extend(Occluder::of(&p));
                 prims.push(p);
             }
-            for l in &s.open {
+            for l in &open {
                 for w in l.windows(2) {
-                    let (p, q) = (sz(pl.to_3d(w[0])), sz(pl.to_3d(w[1])));
+                    let (p, q) = (w[0], w[1]);
                     grow(p);
                     grow(q);
                     prims.push(ViewPrim::Edge {

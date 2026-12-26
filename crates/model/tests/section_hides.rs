@@ -42,8 +42,8 @@ fn inside(p: (f64, f64), r: &[(f64, f64)]) -> bool {
     c
 }
 
-/// Samples of the edges of the posts: those inside the cut fill of `table` and those beside it.
-fn through(m: &Model, table: &str, posts: &[i64]) -> (usize, usize) {
+/// Samples of the edges of the posts: inside the cut fill of `table`, beside it, in its holes.
+fn through(m: &Model, table: &str, posts: &[i64]) -> (usize, usize, usize) {
     let s = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-3.0, 0.0), b: (10.0, 0.0), depth: 20.0, far_clip: false, steps: vec![] };
     let v = m.section_view(&s, &[]).unwrap();
     let cut: Vec<_> = v
@@ -55,7 +55,7 @@ fn through(m: &Model, table: &str, posts: &[i64]) -> (usize, usize) {
         })
         .collect();
     assert!(!cut.is_empty(), "{table} is not cut");
-    let (mut hit, mut beside) = (0, 0);
+    let (mut hit, mut beside, mut open) = (0, 0, 0);
     for p in &v.prims {
         let ViewPrim::Edge { table: "col", element, a, b, .. } = p else { continue };
         if !posts.contains(element) {
@@ -66,10 +66,16 @@ fn through(m: &Model, table: &str, posts: &[i64]) -> (usize, usize) {
             let q = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
             let far = [(-2e-3, 0.0), (2e-3, 0.0), (0.0, -2e-3), (0.0, 2e-3)];
             let fill = cut.iter().any(|(r, hs)| far.iter().all(|d| inside((q.0 + d.0, q.1 + d.1), r)) && !hs.iter().any(|h| inside(q, h)));
-            if fill { hit += 1 } else { beside += 1 }
+            if fill {
+                hit += 1;
+            } else if cut.iter().any(|(_, hs)| hs.iter().any(|h| inside(q, h))) {
+                open += 1;
+            } else {
+                beside += 1;
+            }
         }
     }
-    (hit, beside)
+    (hit, beside, open)
 }
 
 #[test]
@@ -117,11 +123,43 @@ fn a_cut_element_hides_the_lines_behind_it() {
                 }
             }
         }
-        let (hit, beside) = through(&m, table, &ids);
+        let (hit, beside, _) = through(&m, table, &ids);
         assert!(beside > 0, "{table}: no post is seen beside the cut");
         if hit > 0 {
             seen.push(format!("{table}: {hit} samples of the posts behind it"));
         }
     }
     assert!(seen.is_empty(), "seen through the cut face:\n{}", seen.join("\n"));
+}
+
+/// A block with a window through it, also one wound inside out as some programs write it: the
+/// posts are seen through the window and nowhere in the solid part.
+#[test]
+fn an_imported_block_hides_by_its_solid_part_whatever_its_winding() {
+    let corner = |k: usize, r: [f64; 4]| [(r[0], r[2]), (r[1], r[2]), (r[1], r[3]), (r[0], r[3])][k];
+    let (outer, hole) = ([1.0, 3.0, 0.0, 2.0], [1.6, 2.4, 0.5, 1.5]);
+    // 0..4 outer front, 4..8 hole front, 8..12 outer back, 12..16 hole back
+    let positions: Vec<_> = (0..16)
+        .map(|i| {
+            let (x, z) = corner(i % 4, if i % 8 < 4 { outer } else { hole });
+            v3(x, if i < 8 { -1.0 } else { 1.0 }, z)
+        })
+        .collect();
+    let mut quads: Vec<[u32; 4]> = vec![];
+    for k in 0..4 {
+        let n = (k + 1) % 4;
+        quads.push([k, n, 4 + n, 4 + k]);
+        quads.push([8 + n, 8 + k, 12 + k, 12 + n]);
+        quads.push([n, k, 8 + k, 8 + n]);
+        quads.push([4 + k, 4 + n, 12 + n, 12 + k]);
+    }
+    let out: Vec<[u32; 3]> = quads.iter().flat_map(|q| [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]).collect();
+    let inward = out.iter().map(|t| [t[0], t[2], t[1]]).collect();
+    for (name, triangles) in [("outward", out), ("inside out", inward)] {
+        let (mut m, l1, _, ids) = posts();
+        m.add_mesh(Some(l1), "Generic", "block", &ddc_geom::mesh::Mesh { positions: positions.clone(), triangles, ..Default::default() }).unwrap();
+        let (hit, beside, open) = through(&m, "mesh", &ids);
+        assert!(beside > 0 && open > 0, "{name}: seen beside {beside}, through the window {open}");
+        assert_eq!(hit, 0, "{name}: samples of posts seen through the solid part");
+    }
 }
