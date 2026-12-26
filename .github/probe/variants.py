@@ -20,6 +20,8 @@ def fn(s, name, new):
 
 def patch(kind, t):
     r = t + "/crates/render/src/"
+    if os.path.exists(r + "line_gate.rs"):
+        edit(r + "line_gate.rs", [("    #[cfg(not(test))]\n    false\n", '    #[cfg(not(test))]\n    std::env::var_os("PROBE_NO_GATE").is_some()\n')])
     if kind == "main":
         edit(r + "renderer.rs", [
             ('module("ddc-mesh", include_str!("mesh.wgsl"))', 'module("ddc-mesh", &probe_mesh())'),

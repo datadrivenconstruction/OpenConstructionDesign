@@ -64,10 +64,26 @@ fn covered() -> Scene {
     .with_instanced(vec![group(1, Vec3::new(0.7, 0.2, 0.8), a, &mut e), group(2, Vec3::new(0.012, 7.0, 0.012), bars, &mut e)])
 }
 
+/// The covered scene behind and between panes: one before the wall, one lying over the bars.
+fn glazed() -> Scene {
+    let mut s = covered();
+    let mut panes = vec![
+        block(11, Vec3::new(-9., -1.5, 0.1), Vec3::new(3., -1.45, 4.)),
+        block(12, Vec3::new(-6., -7., 0.4), Vec3::new(8., -2., 0.44)),
+        block(13, Vec3::new(4., 0.1, 1.), Vec3::new(8., 0.2, 3.)),
+    ];
+    for p in &mut panes {
+        p.tag = ddc_render::scene::tag_rgb([120, 170, 200], true);
+    }
+    s.meshes.extend(panes.into_iter().map(Arc::new));
+    let inst = std::mem::take(&mut s.instanced);
+    Scene::shared(s.meshes).with_instanced(inst)
+}
+
 fn main() {
     let dir = std::env::args().nth(1).unwrap();
     let cam = |target: Vec3, yaw: f32, pitch: f32, distance: f32| OrbitCamera { target, yaw, pitch, distance, scene_radius: 120.0, ..Default::default() };
-    let (thin, covered) = (thin(), covered());
+    let (thin, covered, glazed) = (thin(), covered(), glazed());
     let many = synth::generate(&synth::SynthSpec { elements: 3000, tris_per_element: 100, ..Default::default() });
     let b: Aabb = many.bounds.unwrap();
     let mut far = OrbitCamera::default();
@@ -85,12 +101,22 @@ fn main() {
         ("covered_grazing", &covered, cam(mid, face + 1.35, 0.05, 16.0)),
         ("covered_top", &covered, cam(mid, face + 0.4, 1.2, 16.0)),
         ("covered_far", &covered, cam(mid, face + 0.4, 0.3, 160.0)),
-        ("many_far", &many, far),
-        ("many_near", &many, near),
+        ("many_far", &many, far.clone()),
+        ("many_near", &many, near.clone()),
+        ("box_covered", &covered, cam(mid, face + 0.4, 0.5, 18.0)),
+        ("box_covered_grazing", &covered, cam(mid, face + 1.35, 0.05, 16.0)),
+        ("box_many", &many, far),
+        ("glass_front", &glazed, cam(mid, face, 0.25, 18.0)),
+        ("glass_top", &glazed, cam(mid, face + 0.4, 1.2, 16.0)),
+        ("box_glass", &glazed, cam(mid, face + 0.4, 0.5, 18.0)),
     ];
     for (name, scene, cam) in views {
+        // the box cuts walls, slabs and the bodies in and under them
+        let whole = scene.bounds.unwrap();
+        let (c, h) = ((whole.min + whole.max) * 0.5, (whole.max - whole.min) * 0.27);
+        let clip = name.starts_with("box_").then(|| [c.x - h.x, c.y - h.y, c.z - h.z, c.x + h.x, c.y + h.y, c.z + h.z]);
         for one in [false, true] {
-            let look = Look { realistic: one, style: if one { VisualStyle::Realistic } else { VisualStyle::default() }, frames: 1, ..Default::default() };
+            let look = Look { realistic: one, style: if one { VisualStyle::Realistic } else { VisualStyle::default() }, frames: 1, clip, ..Default::default() };
             let p = render_rgba(scene, &cam, (1280, 720), &look).unwrap();
             let mut f = std::fs::File::create(format!("{dir}/{name}_{}.ppm", if one { "s1" } else { "s4" })).unwrap();
             write!(f, "P6 {} {} 255\n", p.w, p.h).unwrap();
