@@ -180,3 +180,40 @@ fn showcase_scripts_leave_only_the_listed_findings() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// Probe: the commands in the script headers, taken from the file and run in its folder.
+#[test]
+fn header_commands_run_as_written() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/showcase");
+    let sets: [(&str, &str, Vec<usize>, &str); 2] = [
+        ("plant", "plant_room.lua", (8..=15).chain([17]).collect(), "plant_8.ddc"),
+        ("tower", "tower.lua", (4..=8).collect(), "tower.ddc"),
+    ];
+    let mut failed = Vec::new();
+    for (folder, script, lines, checked) in sets {
+        let dir = format!("{root}/{folder}");
+        let text = std::fs::read_to_string(format!("{dir}/{script}")).unwrap();
+        let mut commands: Vec<String> = lines
+            .iter()
+            .map(|n| text.lines().nth(n - 1).unwrap().trim_start_matches('-').split("  (").next().unwrap().trim().to_string())
+            .collect();
+        commands.push(format!("ddc check {checked}"));
+        for command in commands {
+            assert!(command.starts_with("ddc "), "{script}: not a command: {command}");
+            let started = std::time::Instant::now();
+            let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(command.split_whitespace().skip(1)).current_dir(&dir).output().unwrap();
+            let code = o.status.code().unwrap_or(-1);
+            _ = writeln!(std::io::stderr(), "HEADER exit {code} in {:.1?}: {command}", started.elapsed());
+            let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+            let lines: Vec<&str> = out.lines().collect();
+            let keep = if command.starts_with("ddc check") { 40 } else { 3 };
+            for l in &lines[lines.len().saturating_sub(keep)..] {
+                _ = writeln!(std::io::stderr(), "HEADER   {l}");
+            }
+            if code != 0 && !command.starts_with("ddc check") {
+                failed.push(format!("{command}: {code}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
