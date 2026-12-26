@@ -478,7 +478,8 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
         any_drag |= dragging;
         if resp.hovered() || dragging {
             hover = Some(h.face);
-            busy = true;
+            // the grab area is wide, but a click beside the drawn centre still reaches the model
+            busy |= dragging || resp.hover_pos().is_some_and(|p| (p - h.screen).abs().max_elem() <= 9.0);
             ui.ctx().set_cursor_icon(if dragging {
                 egui::CursorIcon::Grabbing
             } else {

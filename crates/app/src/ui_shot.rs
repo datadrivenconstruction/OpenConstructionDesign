@@ -1807,7 +1807,7 @@ shot b.png").unwrap_err().contains("line 2"));
             run view.section_face\ntap3d 3,0,1.5\nwait 4\nshot face.png canvas\n\
             grip plane n:120\nwait 4\nshot face_pulled.png canvas\n\
             run view.section_face\nwait 4\nshot face_off.png canvas\n\
-            run view.section_box\nwait 4\ngrip z+ in:0.05 hold\ntype 2500\nwait 4\nshot typed.png canvas\nkey enter\ndrop\nwait 4\nshot kept.png canvas\n";
+            run view.section_box\nwait 4\ngrip z+ in:0.05 hold\ntype 2500\nsleep 1500\nshot typed.png canvas\nkey enter\ndrop\nsleep 1500\nshot kept.png canvas\n";
         let Some((out, dir)) = on_room("planes", body) else { return };
         let cut = |a: usize, b: usize| differ(&out[a], &out[b]);
         assert!(cut(0, 1) > 1500, "section plane: {}", cut(0, 1));

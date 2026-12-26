@@ -3320,21 +3320,24 @@ mod tests {
         ]);
         let cam = OrbitCamera { target: glam::Vec3::new(0.0, 0.0, 0.8), distance: 11.0, scene_radius: 8.0, ..Default::default() };
         for backends in [wgpu::Backends::PRIMARY, wgpu::Backends::GL] {
-            for style in [S::ShadedEdges, S::Shaded, S::Realistic, S::Consistent, S::HiddenLine, S::Wireframe, S::XRay] {
-                let shot = |clip| {
-                    on_device_of(backends, |device, queue, info| {
-                        let mut slow = info.clone();
-                        slow.device_type = wgpu::DeviceType::Cpu;
+            // one device for all styles: the program cache that hid the cut belongs to the device
+            let drawn = on_device_of(backends, |device, queue, info| {
+                let mut slow = info.clone();
+                slow.device_type = wgpu::DeviceType::Cpu;
+                for style in [S::ShadedEdges, S::Shaded, S::Realistic, S::Consistent, S::HiddenLine, S::Wireframe, S::XRay] {
+                    let shot = |clip| {
                         let look = Look { clip, style, ..Look::default() };
                         render_rgba_on(device, queue, &slow, &scene, &cam, (160, 120), &look)
-                    })
-                };
-                let Some(whole) = gpu_or_skip(shot(None)) else { break };
-                // everything above 0.2 m goes, so the block is gone and the floor stays
-                let cut = shot(Some([-6.5, -6.5, -1.0, 6.5, 6.5, 0.2])).unwrap();
-                let changed = whole.rgba.chunks(4).zip(cut.rgba.chunks(4)).filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 12)).count();
-                assert!(changed > 60, "{backends:?} {style:?}: the box cut {changed} pixels");
-            }
+                    };
+                    let whole = shot(None)?;
+                    // everything above 0.2 m goes, so the block is gone and the floor stays
+                    let cut = shot(Some([-6.5, -6.5, -1.0, 6.5, 6.5, 0.2]))?;
+                    let changed = whole.rgba.chunks(4).zip(cut.rgba.chunks(4)).filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 12)).count();
+                    assert!(changed > 60, "{backends:?} {style:?}: the box cut {changed} pixels");
+                }
+                Ok(())
+            });
+            gpu_or_skip(drawn);
         }
     }
 

@@ -39,3 +39,15 @@ zoom 3
 run view.section_box
 wait 4
 shot 6_zoomed_in.png
+run view.section_box
+run view.3d
+run view.section_box
+wait 3
+grip z+ in:0.05 hold
+type 2500
+sleep 1500
+shot 7_typed.png
+key enter
+drop
+sleep 1500
+shot 8_kept.png

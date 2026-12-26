@@ -165,6 +165,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.box.off",
     "v3d.box.handle.tip",
     "v3d.box.level",
+    "v3d.box.whole",
     "v3d.views",
     "v3d.views.save",
     "v3d.views.name",
