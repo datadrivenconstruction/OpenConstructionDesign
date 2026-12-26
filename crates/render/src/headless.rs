@@ -599,6 +599,7 @@ mod tests {
 
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
     mod edges_tests;
+    mod rest_tests;
     mod shadow_tests;
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own

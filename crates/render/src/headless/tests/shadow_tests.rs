@@ -13,28 +13,28 @@ use crate::test_env::gpu_skipped;
 use glam::Vec3;
 
 /// Slim: its shadow falls away from the eye and shows beside it, on `PLATE`.
-const TOWER: (Vec3, Vec3) = (Vec3::new(44.0, 44.0, 0.03), Vec3::new(46.0, 46.0, 18.0));
-const PLATE: (Vec3, Vec3) = (Vec3::new(25.0, 25.0, -0.01), Vec3::new(95.0, 95.0, 0.02));
+pub(super) const TOWER: (Vec3, Vec3) = (Vec3::new(44.0, 44.0, 0.03), Vec3::new(46.0, 46.0, 18.0));
+pub(super) const PLATE: (Vec3, Vec3) = (Vec3::new(25.0, 25.0, -0.01), Vec3::new(95.0, 95.0, 0.02));
 /// Element number of the third body of `site`.
-const TOWER_ELEMENT: usize = 5;
-type Bodies<'a> = &'a [(Vec3, Vec3)];
-const ALL: Bodies = &[POST, BLOCK, TOWER, PLATE];
+pub(super) const TOWER_ELEMENT: usize = 5;
+pub(super) type Bodies<'a> = &'a [(Vec3, Vec3)];
+pub(super) const ALL: Bodies = &[POST, BLOCK, TOWER, PLATE];
 
 /// A post and a block near the eye and a tower the near map does not reach, of category 1.
-fn site(bodies: Bodies) -> Scene {
+pub(super) fn site(bodies: Bodies) -> Scene {
     let mut s = post_on_site(bodies).0;
     s.cats = s.meshes.iter().map(|m| u8::from(m.element as usize == TOWER_ELEMENT)).collect();
     s
 }
 
-fn view(turn: f32) -> OrbitCamera {
+pub(super) fn view(turn: f32) -> OrbitCamera {
     let mut c = OrbitCamera { pitch: 0.2, ..post_on_site(&[]).1 };
     c.orbit(turn, 0.0);
     c
 }
 
 /// `cpu`: with the savings of a software adapter.
-fn views(s: &Scene, cpu: bool) -> Option<Views> {
+pub(super) fn views(s: &Scene, cpu: bool) -> Option<Views> {
     panes(s, 1, cpu)
 }
 
@@ -49,11 +49,11 @@ fn shot(v: &mut Views, turn: f32) -> Vec<u8> {
     v.frame(&[view(turn)]).remove(0)
 }
 
-fn pixels_off(a: &[u8], b: &[u8]) -> usize {
+pub(super) fn pixels_off(a: &[u8], b: &[u8]) -> usize {
     a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count()
 }
 
-fn set_scene(v: &mut Views, bodies: Bodies) {
+pub(super) fn set_scene(v: &mut Views, bodies: Bodies) {
     v.r.set_scene(&v.device, &site(bodies));
     v.r.chunks.build_all(&v.device);
 }
@@ -221,7 +221,7 @@ fn a_turning_view_draws_only_the_maps_that_changed() {
 }
 
 /// The site with the tower in leaves.
-fn grove() -> Scene {
+pub(super) fn grove() -> Scene {
     let mut s = site(ALL);
     for m in s.meshes.iter_mut().filter(|m| m.element as usize == TOWER_ELEMENT) {
         std::sync::Arc::make_mut(m).tag = crate::scene::tag_foliage([60, 120, 40]);
