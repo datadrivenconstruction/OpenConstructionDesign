@@ -1286,6 +1286,66 @@ mod sec_undo_tests {
         assert_eq!(ax, 5.0);
     }
 
+    /// The import gives up row 5 and writes one on the free id 2; what is drawn next gets id 3.
+    fn drawn_after_an_import() -> (Model, i64) {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        m.db.execute_batch(
+            "INSERT INTO room_sep(id,level,ax,ay,bx,by) VALUES (1,1,1,0,1,1),(5,1,5,0,1,1);",
+        )
+        .unwrap();
+        m.batch_walls_edit("wall_import_test", |db, s| {
+            s.track_free_ids(db)?;
+            s.save(db, "room_sep", "id", 5)?;
+            db.execute("DELETE FROM room_sep WHERE id=5", [])?;
+            db.execute("INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (1,9,0,1,1)", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let step = m.db.query_row("SELECT max(seq) FROM op", [], |r| r.get(0)).unwrap();
+        (m, step)
+    }
+
+    fn draw(m: &mut Model, x: f64) {
+        m.batch_walls_edit("wall_draw_test", |db, _| {
+            db.execute("INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (1,?1,0,1,1)", [x])?;
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    fn seps(m: &Model) -> Vec<(i64, f64)> {
+        let mut st = m.db.prepare("SELECT id, ax FROM room_sep ORDER BY id").unwrap();
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        v
+    }
+
+    #[test]
+    fn a_row_drawn_later_on_a_free_id_stays_when_the_import_alone_is_reverted() {
+        let (mut m, step) = drawn_after_an_import();
+        draw(&mut m, 7.0);
+        assert_eq!(seps(&m), [(1, 1.0), (2, 9.0), (3, 7.0)]);
+        m.revert_op(step).unwrap();
+        assert_eq!(seps(&m), [(1, 1.0), (3, 7.0), (5, 5.0)]);
+    }
+
+    /// The imported row is deleted here and what is drawn next takes its id.
+    #[test]
+    fn a_row_drawn_in_place_of_an_imported_one_holds_the_import() {
+        let (mut m, step) = drawn_after_an_import();
+        m.batch_walls_edit("wall_delete_test", |db, s| {
+            s.save(db, "room_sep", "id", 2)?;
+            db.execute("DELETE FROM room_sep WHERE id=2", [])?;
+            Ok(())
+        })
+        .unwrap();
+        draw(&mut m, 7.0);
+        assert_eq!(seps(&m), [(1, 1.0), (2, 7.0)]);
+        let e = m.revert_op(step).unwrap_err().to_string();
+        assert!(e.contains("revert refused"), "{e}");
+        assert_eq!(seps(&m), [(1, 1.0), (2, 7.0)]);
+    }
+
     /// A crafted file whose op log attaches a new database must not write that file on undo.
     #[test]
     fn sec_undo_of_a_crafted_op_log_writes_no_file() {
