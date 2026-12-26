@@ -1128,21 +1128,16 @@ fn update_note_never_covers_an_open_panel() {
             need(left.max(right) > 200.0, format!("{at}: no open panel, plan {plan:?}"));
             need(right < 60.0 || r.right() <= plan.right(), format!("{at}: note {r:?} beyond the plan {plan:?}"));
             need(left < 60.0 || r.left() >= plan.left(), format!("{at}: note {r:?} beyond the plan {plan:?}"));
-            for key in ["view_props.template", "view_props.scale"] {
+            // ink boxes are rounded out to whole pixels: up to one beyond the clip holds no ink.
+            // The clip of a button's text is its label box, so the air is measured to the note.
+            for key in ["view_props.template", "view_props.scale", "view_props.fit_label", "empty.props_model.action"] {
                 let name = w.a.sh.cat.t(key);
                 let shown = ddc_ui::rtl::display(&name).into_owned();
                 let rows: Vec<_> = w.plain.iter().filter(|(t, ..)| *t == name || *t == shown).collect();
                 let whole = |(_, t, clip, elided): &&(String, Rect, Rect, bool)| {
-                    !*elided && clip.expand(0.5).contains_rect(*t) && !r.intersects(t.expand(8.0))
+                    !*elided && clip.expand(1.0).contains_rect(*t) && !r.intersects(t.expand(8.0))
                 };
                 need(rows.iter().any(whole), format!("{at}: {name} not whole and free, (text, rect, clip, elided) {rows:?}, note {r:?}"));
-            }
-            for key in ["view_props.fit_label", "empty.props_model.action"] {
-                let label = w.a.sh.cat.t(key);
-                let shown = ddc_ui::rtl::display(&label).into_owned();
-                let free = |t: &Rect| !r.intersects(t.expand(8.0));
-                let found: Vec<_> = w.seen.iter().filter(|(t, ..)| *t == label || *t == shown).collect();
-                need(found.iter().any(|(_, t, whole)| *whole && free(t)), format!("{at}: {key} not free, {found:?}, note {r:?}"));
             }
             if place.is_empty() {
                 continue;
