@@ -385,6 +385,12 @@ const SPECS: &[Spec] = &[
         owns: &[("mass", "mass")],
         ..B
     },
+    // both parts and the result, or the copied result is a plain form
+    Spec {
+        t: "mass_bool",
+        owns: &[("result", "mass"), ("a", "mass"), ("b", "mass")],
+        ..B
+    },
     Spec {
         t: "mass_host",
         poly: Some(("kind", "ref")),
@@ -1515,6 +1521,10 @@ fn read_table(db: &Connection, s: &Spec, set: &IdSet, o: SnapOpts) -> Result<Cli
             for id in parents.into_iter().flatten() {
                 rows.extend(select_rows(db, &sql, n, &[Value::Integer(*id)])?);
             }
+        }
+        if s.t == "mass_bool" {
+            let own: Vec<usize> = s.owns.iter().filter_map(|o| cols.iter().position(|c| c == o.0)).collect();
+            rows.retain(|r| own.iter().all(|i| int(&r[*i]).is_some_and(|v| contains(set, "mass", v))));
         }
     }
     Ok(ClipRows { cols, rows })
@@ -2818,7 +2828,7 @@ impl<'a> Paster<'a> {
                 let Some(old) = int(&v[i]) else { continue };
                 match self.resolve_owner(parent, old)? {
                     Some(n) => v[i] = Value::Integer(n),
-                    None if required(c) || s.t == "railing" => {
+                    None if required(c) || matches!(s.t, "railing" | "mass_bool") => {
                         if s.id.is_some() {
                             self.skip(s.t, id, "host");
                         }
@@ -3199,7 +3209,7 @@ impl<'a> Paster<'a> {
             if names.is_empty() {
                 continue;
             }
-            let or_ignore = if s.poly.is_some() || s.t == "geom_join" {
+            let or_ignore = if s.poly.is_some() || matches!(s.t, "geom_join" | "mass_bool") {
                 "OR IGNORE "
             } else {
                 ""

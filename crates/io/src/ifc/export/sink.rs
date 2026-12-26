@@ -276,16 +276,16 @@ fn each_tracked<'g>(
             issued.entry(k).or_insert(guid);
         }
     }
-    // a void only cuts other masses: it is no element
-    let voids: HashSet<i64> = {
+    // a void only cuts other masses, a part of a boolean is in its result: no elements
+    let unwritten: HashSet<i64> = {
         let e = |e: rusqlite::Error| format!("db: {e}");
-        let mut st = model.sql().prepare("SELECT id FROM mass WHERE void <> 0").map_err(e)?;
+        let mut st = model.sql().prepare(concat!("SELECT id FROM mass WHERE void <> 0 UNION ", ddc_model::mass_operands_sql!())).map_err(e)?;
         let ids = st.query_map([], |r| r.get(0)).map_err(e)?;
         ids.collect::<Result<_, _>>().map_err(e)?
     };
     for (table, kinds) in TRACKED {
         for id in table_ids(model, table)? {
-            if *table == "mass" && voids.contains(&id) {
+            if *table == "mass" && unwritten.contains(&id) {
                 continue;
             }
             // the component of a door or window is in the file as that door or window

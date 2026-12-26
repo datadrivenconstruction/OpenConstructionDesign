@@ -386,12 +386,16 @@ fn cut_bodies_reopen_undo_and_export() {
     let result = m.mass_measures().unwrap().iter().map(|x| x.mass).max().unwrap();
     let (lo, hi) = m.mass(result).unwrap().form.eval().unwrap().bbox().unwrap();
     let drawn = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
-    // the cut mass is its parts and their result: as many forms as drawn, and no mesh
+    // the result stands for its parts: one form of the volume of the cut body, and no mesh
     let forms = m.mass_measures().unwrap().len();
+    assert_eq!(forms, 1, "the parts of a cut are no forms of their own");
+    let total: f64 = m.mass_measures().unwrap().iter().map(|x| x.volume).sum();
+    near(total, cut, 1e-9, "volume of all forms");
     // the result has the volume and the place of the original
     let same = |b: &Model, what: &str| {
         let all = b.mass_measures().unwrap();
         assert_eq!(all.len(), forms, "{what}: forms");
+        near(all.iter().map(|x| x.volume).sum(), cut, 2e-3, what);
         near(result_volume(b), cut, 2e-3, what);
         let result = all.iter().map(|x| x.mass).max().unwrap();
         let (lo, hi) = b.mass(result).unwrap().form.eval().unwrap().bbox().unwrap();
@@ -437,6 +441,7 @@ fn cut_bodies_reopen_undo_and_export() {
     same(&third, "exported again");
 
     let (set, _) = ddc_io::meshx::MeshSet::from_model(&m).unwrap();
+    assert_eq!(set.parts.iter().map(|p| p.key.clone()).collect::<Vec<_>>(), [format!("mass:{result}")], "mesh export");
     let file = dir.join("cut.stp");
     let w = ddc_io::step::write::WriteOptions { schema: Default::default(), units: Default::default(), stamp: String::new() };
     ddc_io::exact::model::write_step(&m, &set, true, "cut", &w, &ddc_io::exact::build::Opts::default(), &file).unwrap();

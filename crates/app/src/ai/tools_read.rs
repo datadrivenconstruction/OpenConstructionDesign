@@ -1038,6 +1038,9 @@ fn raw_card(c: &mut Core, text: &str, cat: &str, table: &str, id: i64) -> Result
     o.put("cat", &json!(cat));
     o.put("table", &json!(table));
     o.put_own("columns", &J::Object(cols));
+    if let Some(v) = super::elem_tools::boolean_facts(&c.ed.model, table, id) {
+        o.put("boolean", &v);
+    }
     if let Ok(Some((_, guid))) = c.ed.model.ext_guid(table, id) {
         o.put(rows::GLOBAL_ID, &json!(guid));
     }
@@ -1098,6 +1101,9 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .map(|n| (n.0.to_string(), fmt::num(n.1)))
         .collect();
     o.put("nums", &J::Object(nums));
+    if let Some(v) = super::elem_tools::boolean_facts(&c.ed.model, table, id) {
+        o.put("boolean", &v);
+    }
     // where it stands, metres: lets a model check its own work without a picture
     if let Some(b) = super::read_geom::bbox(&c.ed.model, row.cat, id) {
         o.put("bbox", &b);

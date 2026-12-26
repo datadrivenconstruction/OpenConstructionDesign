@@ -436,7 +436,11 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
     ));
     out.extend(sql_rows(
         m,
-        "SELECT id, level, name FROM mass WHERE void=0 ORDER BY id",
+        concat!(
+            "SELECT id, level, name FROM mass WHERE void=0 AND id NOT IN (",
+            ddc_model::mass_operands_sql!(),
+            ") ORDER BY id"
+        ),
         |r| Ok(row(Sel::Mass(r.get(0)?), "mass", r.get(1)?, String::new(), r.get(2)?, vec![])),
     ));
     for (id, s) in m.freeforms(None).unwrap_or_default() {

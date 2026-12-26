@@ -1001,6 +1001,7 @@ pub(crate) fn apply(
     if copy {
         s.watermark(db, "load")?;
         crate::floor_loads::copy(db, &loaded)?;
+        crate::mass::bool_link::copied(db, s, &loaded)?;
         crate::stair_well::follow::copied(db, &loaded)?;
     }
     if !shifted.is_empty() {

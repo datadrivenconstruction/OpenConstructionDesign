@@ -511,7 +511,7 @@ impl Scope {
             (Cat::Components, _) => false,
             (Cat::Rebar | Cat::Zones, _) => cats::count_on(ed, cat, level) > 0,
             (_, Some(t)) => {
-                let q = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE level=?1)");
+                let q = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE level=?1 AND {})", ddc_model::counted_rows(t));
                 ed.model.sql().query_row(&q, [level], |r| r.get(0)).unwrap_or(false)
             }
             _ => false,

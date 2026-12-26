@@ -252,9 +252,13 @@ impl MeshSet {
             ("mass", "mass"),
         ];
         let mut failed = 0usize;
+        let hidden = m.mass_operands().map_err(e)?;
         for (table, cat) in bodies {
             // one pass per table: shared level footprints and member bodies, not one per element
             for (id, parts) in m.joined_parts_all(table).map_err(e)? {
+                if table == "mass" && hidden.contains(&id) {
+                    continue;
+                }
                 let parts = match parts {
                     Ok(p) => p,
                     Err(_) => {

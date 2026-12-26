@@ -206,7 +206,34 @@ pub fn param_check(t: &Timeline, name: &str, text: &str, u: crate::units::Units)
     }
 }
 
+/// The forms a linked boolean ties to `id`: the parts of a result, then the results of a part.
+/// Only the last result is drawn and listed, so this is the way to the others.
+pub fn boolean_ties(m: &Model, id: i64) -> Vec<(i64, String)> {
+    let parts = m.boolean_link(id).ok().flatten().map(|l| vec![l.a, l.b]).unwrap_or_default();
+    let results = m.boolean_dependents(id).unwrap_or_default();
+    parts
+        .into_iter()
+        .chain(results)
+        .filter_map(|x| m.mass(x).ok().map(|s| (x, s.name)))
+        .collect()
+}
+
+fn booleans(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
+    let ties = boolean_ties(&ed.model, id);
+    if ties.is_empty() || !ui_kit::heading_keyed(ui, "features.booleans", &tr("features.kind.boolean", &[]), Some(ties.len())) {
+        return;
+    }
+    let th = ddc_ui::theme::of(ui.ctx());
+    for (x, name) in ties {
+        let text = format!("{name} #{x}");
+        if ddc_ui::widgets::Button::secondary(text.trim()).show(ui, &th).clicked() {
+            ed.selection = vec![Sel::Mass(x)];
+        }
+    }
+}
+
 pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
+    booleans(ui, ed, id);
     let th = ddc_ui::theme::of(ui.ctx());
     let s = seen(ui, ed, id);
     let Some(t) = s.t else {
@@ -549,6 +576,27 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.families().unwrap().len(), before);
         assert_eq!(m.family_id("P").unwrap(), None);
+    }
+
+    /// Result and parts lead to each other, in the panel and in the answer of the assistant.
+    #[test]
+    fn a_boolean_leads_to_its_parts_and_back() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L", 0.0).unwrap();
+        let mut form = |name: &str, x: f64| {
+            let form = ddc_model::Form::Cuboid { lo: (x, 0.0, 0.0), hi: (x + 1.0, 1.0, 1.0) };
+            m.add_mass(&ddc_model::MassSpec { level, name: name.into(), void: false, inplace: false, form }).unwrap()
+        };
+        let (a, b) = (form("Block", 0.0), form("Post", 0.5));
+        assert!(boolean_ties(&m, a).is_empty());
+        let op = ddc_geom::csg::BoolOp::Subtract;
+        let r = m.apply_boolean(&ddc_model::BoolRequest { op, a, b, name: Some("Cut".into()) }).unwrap();
+        assert_eq!(boolean_ties(&m, r), [(a, s("Block")), (b, s("Post"))]);
+        assert_eq!(boolean_ties(&m, b), [(r, s("Cut"))]);
+        let facts = crate::ai::elem_tools::boolean_facts;
+        assert_eq!(facts(&m, "mass", r).unwrap()["parts"], serde_json::json!([format!("mass:{a}"), format!("mass:{b}")]));
+        assert_eq!(facts(&m, "mass", b).unwrap()["part_of"], serde_json::json!([format!("mass:{r}")]));
+        assert!(facts(&m, "wall", b).is_none());
     }
 
     #[test]

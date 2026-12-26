@@ -197,9 +197,10 @@ impl Model {
             }
             None => None,
         };
+        let parts = self.mass_operands()?;
         for id in self.masses()? {
             let s = self.mass(id)?;
-            if s.void {
+            if s.void || parts.contains(&id) {
                 continue;
             }
             let b = match is_cut("mass", id) {

@@ -139,13 +139,13 @@ fn mass_meshes(
 }
 
 /// Meshes of all solid masses of the model relative to elevation `z0` of the current level (voids are not
-/// drawn, they show through the cuts); masses are shown after the cuts.
+/// drawn, they show through the cuts, and the parts of a boolean are in its result); masses are shown after the cuts.
 pub fn scene_meshes(model: &Model, origin: SceneOrigin, meshes: &mut Vec<Arc<SceneMesh>>) {
-    let Ok(ids) = model.masses() else {
+    let (Ok(ids), Ok(parts)) = (model.masses(), model.mass_operands()) else {
         return;
     };
     for (k, id) in ids.into_iter().enumerate() {
-        if model.mass(id).is_ok_and(|s| !s.void) {
+        if !parts.contains(&id) && model.mass(id).is_ok_and(|s| !s.void) {
             meshes.extend(
                 mass_meshes(model, k, id, None, None, origin)
                     .into_iter()
@@ -155,12 +155,15 @@ pub fn scene_meshes(model: &Model, origin: SceneOrigin, meshes: &mut Vec<Arc<Sce
     }
 }
 
-/// Sections of all masses (and voids) by the plan plane at world elevation `z`: (mass, outlines).
+/// Sections of all masses (and voids, not the parts of a boolean) by the plan plane at world
+/// elevation `z`: (mass, outlines).
 pub fn plan_sections(model: &Model, z: f64) -> Vec<(i64, Vec<Vec<V2>>)> {
+    let parts = model.mass_operands().unwrap_or_default();
     model
         .masses()
         .unwrap_or_default()
         .into_iter()
+        .filter(|id| !parts.contains(id))
         .filter_map(|id| {
             let rs = ddc_geom::mass::section_rings(&shown_body(model, id)?, z);
             (!rs.is_empty()).then_some((id, rs))
@@ -1701,6 +1704,9 @@ pub fn apply_preview(ed: &Editor, meshes: &mut Vec<Arc<SceneMesh>>, shown: &mut 
         let lo = slot_base(k);
         let hi = lo + (1 << FACE_BITS);
         meshes.retain(|m| m.element < lo || m.element >= hi);
+        if body.is_none() && ed.model.mass_operands().is_ok_and(|p| p.contains(&id)) {
+            return;
+        }
         meshes.extend(
             mass_meshes(&ed.model, k, id, body, paint, ed.scene_origin())
                 .into_iter()
@@ -1970,6 +1976,52 @@ mod tests {
                 },
             })
             .unwrap()
+    }
+
+    /// The drawn, listed and exported forms are the result alone; a selected part stays selected.
+    #[test]
+    fn a_drilled_box_is_drawn_and_listed_once() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let a = boxed(&mut ed);
+        let mut post = ed.model.mass(a).unwrap();
+        post.name = "Post".into();
+        post.form = Form::Cuboid { lo: (0.5, 0.5, -1.0), hi: (1.0, 1.0, 3.0) };
+        let b = ed.model.add_mass(&post).unwrap();
+        let drawn = |ed: &Editor| {
+            let mut meshes = vec![];
+            scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
+            let mut ids: Vec<i64> = meshes.iter().filter_map(|m| mass_of_element(&ed.model, m.element)).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            let plan: Vec<i64> = plan_sections(&ed.model, 1.0).into_iter().map(|p| p.0).collect();
+            assert_eq!(plan, ids, "plan");
+            let rows: Vec<i64> = crate::ai::rows::rows(ed).iter().filter(|r| r.cat == "mass").map(|r| r.id()).collect();
+            assert_eq!(rows, ids, "assistant");
+            let t = crate::schedule::build(ed, crate::schedule::Cat::Masses);
+            assert_eq!(t.rows.iter().map(|r| r.id).collect::<Vec<_>>(), ids, "schedule");
+            ids
+        };
+        ed.reload().unwrap();
+        assert_eq!(drawn(&ed), [a, b]);
+        let op = ddc_geom::csg::BoolOp::Subtract;
+        let r = ed.model.apply_boolean(&ddc_model::BoolRequest { op, a, b, name: None }).unwrap();
+        ed.reload().unwrap();
+        assert_eq!(drawn(&ed), [r]);
+        // the hole goes through: the section has an outer and an inner outline
+        assert_eq!(plan_sections(&ed.model, 1.0)[0].1.len(), 2);
+
+        // the end of a preview of a hidden part does not leave it in the scene
+        let mut meshes = vec![];
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
+        let n = meshes.len();
+        apply_preview(&ed, &mut meshes, &mut Some(b));
+        assert_eq!(meshes.len(), n, "a part came back after its preview");
+
+        ed.selection = vec![Sel::Mass(b)];
+        ed.reload().unwrap();
+        assert_eq!(ed.selection, [Sel::Mass(b)]);
+        ed.undo();
+        assert_eq!(drawn(&ed), [a, b]);
     }
 
     fn typed_enter(ed: &mut Editor, s: &str) {

@@ -385,20 +385,29 @@ fn fills_opening(model: &Model, comp: i64) -> Result<bool, PatchError> {
         .map_err(failed)
 }
 
-/// A void form only cuts: it is no element of the file.
-fn is_void(model: &Model, id: i64) -> Result<bool, PatchError> {
-    let q = "SELECT EXISTS(SELECT 1 FROM mass WHERE id=?1 AND void<>0)";
+/// A void form only cuts, and the result of a boolean stands for its parts: no elements of the file.
+fn no_element(model: &Model, id: i64) -> Result<bool, PatchError> {
+    let q = concat!(
+        "SELECT EXISTS(SELECT 1 FROM mass WHERE id=?1 AND (void<>0 OR id IN (",
+        ddc_model::mass_operands_sql!(),
+        ")))"
+    );
     model.sql().query_row(q, [id], |r| r.get(0)).map_err(failed)
 }
 
 fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
     let mut w = Work::default();
+    let parts = model.source_operands(source).map_err(failed)?;
+    w.deleted.extend(parts.iter().map(|(guid, ifc, _)| ifc.clone().unwrap_or_else(|| guid.clone())));
     for c in model.local_changes(source, true).map_err(failed)? {
+        if c.kind == "mass" && parts.iter().any(|p| p.2 == c.id) {
+            continue;
+        }
         let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
         match c.change {
             // the door or window of its opening, which is listed by itself
             ChangeKind::AddedLocally if c.kind == "comp" && fills_opening(model, c.id)? => {}
-            ChangeKind::AddedLocally if c.kind == "mass" && is_void(model, c.id)? => {}
+            ChangeKind::AddedLocally if c.kind == "mass" && no_element(model, c.id)? => {}
             ChangeKind::AddedLocally => w.added.push((c.kind, c.id)),
             ChangeKind::DeletedLocally => w.deleted.push(guid),
             ChangeKind::Edited => {

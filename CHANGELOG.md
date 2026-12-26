@@ -57,6 +57,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### Scripts
 
 - Running a script again with new values now updates the walls, doors, windows, rooms, roofs, family instances, pipes and ducts it made instead of adding them a second time: they keep their ids, locks and notes, new ones are added, and the ones the script no longer makes are listed before they are removed. A wall or door you changed by hand is left as you made it, and a wall carrying your own door or family is not removed. A pipe, duct or device joined to something you drew is left where it is. A script made with an earlier version cannot be rerun over its walls and doors: run it again as a new one and delete the old elements.
+- **A body cut or joined by a script shows and counts only the result.** Before, its parts were drawn, exported and counted beside it, in existing projects too. The parts stay in the project: the properties of the result lead to them, and the result follows their edits.
 - A script can turn any body in any direction, and a turned extrusion can cut: a window in a wall no longer has to be drawn upright.
 - Revolved, swept and lofted bodies can cut and be cut, in any direction. A cut that would remove nothing is refused.
 - Running an earlier script again can give a different body than before. Tilting a sweep along straight segments now turns its cross-section with it, and turning a sweep that has a leg straight up or down now turns the cross-section too (before, the section stayed facing the x direction).

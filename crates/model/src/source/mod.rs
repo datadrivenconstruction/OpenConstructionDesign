@@ -1055,6 +1055,27 @@ impl Model {
         Ok(out)
     }
 
+    /// Forms of `source` that are parts of a linked boolean and still in the file: the result
+    /// stands for them there too. (guid, IFC GlobalId, row).
+    pub fn source_operands(&self, source: &str) -> Result<Vec<(String, Option<String>, i64)>, Error> {
+        let mut st = self.db.prepare(concat!(
+            "SELECT b.guid, b.ifc_guid, e.ref, b.vals FROM src_base b \
+             JOIN ext_ref e ON e.source=b.source AND e.guid=b.guid \
+             WHERE b.source=?1 AND b.kind='mass' AND e.kind='mass' AND e.ref IN (",
+            crate::mass_operands_sql!(),
+            ") ORDER BY b.guid"
+        ))?;
+        let rows = st.query_map([source], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, String>(3)?)))?;
+        let mut out = vec![];
+        for r in rows {
+            let (guid, ifc, id, vals) = r?;
+            if !parse_fields(&vals).contains_key(GONE) {
+                out.push((guid, ifc, id));
+            }
+        }
+        Ok(out)
+    }
+
     /// Element parameters with group, scope (type/instance), shared and edited flags.
     /// `type.*` keys are type parameters copied to the instance.
     pub fn source_params(&self, kind: &str, id: i64) -> Result<Vec<SourceParam>, Error> {

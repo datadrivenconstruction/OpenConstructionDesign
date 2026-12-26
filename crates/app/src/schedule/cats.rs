@@ -192,7 +192,11 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("inplace", tl(lang, "sched_cats.col.inplace"), K::Text, E::No),
                 col("area", tl(lang, "sched_cats.col.floor_area"), K::Area, E::No),
             ],
-            "SELECT m.id, m.name, CASE m.void WHEN 1 THEN 'x' ELSE '' END,              CASE m.inplace WHEN 1 THEN 'x' ELSE '' END,              (SELECT SUM(area) FROM mass_qty WHERE mass=m.id)              FROM mass m WHERE m.level=?1 ORDER BY m.id",
+            concat!(
+                "SELECT m.id, m.name, CASE m.void WHEN 1 THEN 'x' ELSE '' END,              CASE m.inplace WHEN 1 THEN 'x' ELSE '' END,              (SELECT SUM(area) FROM mass_qty WHERE mass=m.id)              FROM mass m WHERE m.level=?1 AND m.id NOT IN (",
+                ddc_model::mass_operands_sql!(),
+                ") ORDER BY m.id"
+            ),
         ),
         Cat::Topography => (
             vec![
