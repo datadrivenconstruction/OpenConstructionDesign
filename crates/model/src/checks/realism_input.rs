@@ -390,7 +390,7 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
             let (lo, hi) = (b.aabb.min, b.aabb.max);
             let b = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
             match *kind {
-                "wall" | "slab" | "column" => {
+                "wall" | "slab" | "column" if std::env::var_os("DDC_NO_BUILT").is_none() => {
                     let kind = if *kind == "column" { "col" } else { *kind };
                     inp.built.push(((kind.to_string(), *id), b));
                 }
@@ -398,7 +398,9 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
             }
         }
     }
-    roofs_and_curtains(m, &mut inp)?;
+    if std::env::var_os("DDC_NO_BUILT").is_none() {
+        roofs_and_curtains(m, &mut inp)?;
+    }
     other_carriers(m, &mut inp);
     let levels: Vec<f64> =
         m.db.prepare("SELECT elevation FROM level")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
