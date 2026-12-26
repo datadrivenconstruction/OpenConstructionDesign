@@ -466,12 +466,31 @@ class Ledger(unittest.TestCase):
         self.assertIn("gpu_full_ms is RED with the old start and not with the app's: old 5000.0 -> 8000.0 (+60 %), app 5000.0 -> 5200.0 (+4 %, ok)", said)
         self.assertEqual(said.count("RED"), 1)
 
-    def test_a_3d_baseline_of_the_old_start_is_named_as_mixed_and_still_judged(self):
-        base = {**line(), "render_elements": 20000, "orbit_fps": 2.0}
-        code, out = self.verdict(base, {**base, "render_start": "app", "orbit_fps": 1.0})
-        self.assertEqual((code, "MIXED: orbit_fps: baseline with the bench start 'full', now 'app'" in out), (1, True), out)
-        for b0, now in ((base, base), ({**base, "render_start": "app"}, {**base, "render_start": "app"}), (line(), {**base, "render_start": "app"})):
-            self.assertNotIn("MIXED", self.verdict(b0, now)[1])
+    def test_a_3d_baseline_of_the_old_start_never_counts_as_passed_and_a_loss_stays_red(self):
+        old = {**line(), "render_elements": 20000, "orbit_fps": 2.0, "gpu_full_ms": 5000.0}
+        new = {**old, "render_start": "app"}
+        def told(base, now):
+            with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GITHUB_OUTPUT": os.path.join(d, "o")}):
+                code, out = self.verdict(base, now)
+                got = os.path.exists(os.path.join(d, "o")) and "baseline_3d=judged" in open(os.path.join(d, "o"), encoding="utf-8").read()
+            return code, out.count("NOT JUDGED (mixed start)"), "NOT CHECKED: 100000: 3D against the stored baseline" in out, got
+        self.assertEqual(told(old, new), (0, 2, True, False))
+        self.assertEqual(told(old, {**new, "orbit_fps": 1.0}), (1, 1, True, False))
+        self.assertEqual(told(line(), new), (0, 0, True, False), "no 3D baseline at all")
+        for same in (old, new):
+            self.assertEqual(told(same, same), (0, 0, False, True))
+        self.assertEqual(told(line(), line()), (0, 0, False, False), "a size without 3D says nothing")
+
+    def test_only_a_whole_3d_pair_with_the_last_release_is_told_to_the_release(self):
+        both = lambda size, exes: [{"gpu_full_ms": 5000.0, "orbit_fps": 2.0, "orbit_samples": [2.0] * 5} for _ in exes]
+        half = lambda size, exes: [both(size, exes)[0], None][:len(exes)]
+        for ref, render, starts, lean, want in (("last-release", both, ("app", "app"), True, True), ("last-release", both, ("app", None), False, True),
+                                                ("8b5ee24c", both, ("app", None), False, False), ("last-release", half, ("app", "app"), True, False),
+                                                ("last-release", both, ("full", "app"), True, False), ("last-release", both, ("app", None), True, False)):
+            with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GITHUB_OUTPUT": os.path.join(d, "o")}):
+                self.measured("--render", "--ab-ref", ref, render=render, starts=starts, lean=lean)
+                got = os.path.exists(os.path.join(d, "o")) and "pair_3d=last-release" in open(os.path.join(d, "o"), encoding="utf-8").read()
+            self.assertEqual(got, want, (ref, starts, lean))
 
     def test_a_release_bench_starts_as_its_own_app_does(self):
         def tree(d, shell, synth):

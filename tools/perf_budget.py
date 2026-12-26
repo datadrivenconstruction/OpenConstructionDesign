@@ -92,6 +92,7 @@ PAIR_SCENE = 20_000
 # This tree alone: v2.1.2 needs over 600 s for it. From the first release with a 100k figure on, 100k has
 # to be a pair again on Windows (list_213).
 OWN_SCENE, OWN_SCENE_OS = 100_000, "Windows"
+RENDERED = ("gpu_first_frame_ms", "gpu_full_ms", "orbit_fps", "gpu_first_frame_100k_ms", "gpu_full_100k_ms", "orbit_100k_fps")
 AT_100K = {"gpu_first_frame_ms": "gpu_first_frame_100k_ms", "gpu_full_ms": "gpu_full_100k_ms",
            "orbit_fps": "orbit_100k_fps", "orbit_noise": "orbit_noise_100k",
            "orbit_samples": "orbit_samples_100k", "full_samples": "full_samples_100k"}
@@ -159,9 +160,11 @@ def orbit_by_range(name, base, cur):
     return "worse" if max(now) < min(was) else "ok" if min(now) > max(was) else "open", scatter
 
 
-def judge(base, cur):
+def judge(base, cur, stored=False):
     """Rows (metric, baseline, current, change, status): status ok | worse | none (no baseline) | gone (not measured
-    now) | open (an orbit that scatters too much to be judged) | info (only printed)."""
+    now) | open (an orbit that scatters too much to be judged) | info (only printed) | mixed (`base` is `stored` and
+    its 3D came from another start of the bench: a loss is a loss, anything else says nothing)."""
+    mixed = stored and base and (base.get("render_start") or "full") != (cur.get("render_start") or "full")
     rows = []
     bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
     bm, cm = (flatten(base) if base else {}), flatten(cur)
@@ -185,7 +188,8 @@ def judge(base, cur):
             worse = worse and min(cur["save_p90s"]) > max(base["save_p90s"])
         elif name == "save_median_ms":
             state = "info"
-        rows.append((name, bm[name], cm[name], change, state or ("worse" if worse else "ok")))
+        state = state or ("worse" if worse else "ok")
+        rows.append((name, bm[name], cm[name], change, "mixed" if mixed and name in RENDERED and state != "worse" else state))
     return rows
 
 
@@ -198,7 +202,7 @@ def table(size, rows, against="baseline"):
     for name, b, c, ch, st in rows:
         lines.append(f"{name:<24} {'-' if b is None else digits(name, b):>12} {'-' if c is None else digits(name, c):>12} "
                      f"{'-' if ch is None else format(ch * 100, '+.0f') + '%':>8}  "
-                     + {"ok": "under the floor, not judged" if METRICS[name][0] == "ms" and b and b * LIMIT < FLOOR_MS else "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED", "open": "NOT JUDGED", "info": "printed only"}[st])
+                     + {"ok": "under the floor, not judged" if METRICS[name][0] == "ms" and b and b * LIMIT < FLOOR_MS else "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED", "open": "NOT JUDGED", "mixed": "NOT JUDGED (mixed start)", "info": "printed only"}[st])
     return "\n".join(lines)
 
 
@@ -238,11 +242,11 @@ def dashboard(ledger, verdicts):
     out = ["<!doctype html><meta charset=utf-8><title>perf budget</title>",
            "<style>body{font:14px system-ui;margin:2em;color:#222}table{border-collapse:collapse;margin:1em 0}"
            "td,th{padding:4px 10px;border-bottom:1px solid #ddd;text-align:right}td:first-child,th:first-child{text-align:left}"
-           ".worse,.gone,.open{color:#b00020;font-weight:600}.ok{color:#1b6e2d}.none{color:#777}</style><h1>Scale budget</h1>"]
+           ".worse,.gone,.open{color:#b00020;font-weight:600}.ok{color:#1b6e2d}.none,.mixed{color:#777}</style><h1>Scale budget</h1>"]
     for s in sizes:
         runs = [r for r in ledger if r.get("target") == s]
         last, base = runs[-1], baseline_of(ledger, s, runs[-1].get("os"))
-        rows = verdicts.get(s) or judge(base, last)
+        rows = verdicts.get(s) or judge(base, last, stored=True)
         out.append(f"<h2>{s:,} elements</h2><table><tr><th>metric<th>baseline<th>latest<th>change<th>history<th>verdict")
         for name, b, c, ch, st in rows:
             hist = [scaled(name, flatten(r)[name], r.get("calib_secs")) for r in runs if name in flatten(r)]
@@ -608,12 +612,16 @@ def reds(size, rows, base, cur, against):
                    for r in rows if r[4] == "worse"]
 
 
-def mixed_start(rows, base, line):
-    """Says under the table that a 3D baseline came from another start of the bench; the verdicts stay."""
-    was, now = (base or {}).get("render_start") or "full", line.get("render_start")
-    both = [r[0] for r in rows if ("gpu" in r[0] or "orbit" in r[0]) and None not in (r[1], r[2])]
-    return f"\nMIXED: {', '.join(both)}: baseline with the bench start '{was}', now '{now}'; a gain here is no proof of one" \
-        if both and now and was != now else ""
+def not_against_baseline(rows):
+    """The 3D figures the stored baseline says nothing about."""
+    return [r[0] for r in rows if r[0] in RENDERED and r[4] in ("none", "mixed")]
+
+
+def tell(key, value):
+    """An output of the workflow step: a named step follows it, and tools/release_ready.py asks for that step."""
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write(f"{key}={value}\n")
 
 
 def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=(), notes=()):
@@ -625,8 +633,12 @@ def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=(), notes
     for line in lines:
         size = line["target"]
         base = baseline_of(ledger, size, line.get("os"))
-        rows = verdicts[size] = judge(base, line)
-        text.append(table(size, rows) + mixed_start(rows, base, line))
+        rows = verdicts[size] = judge(base, line, stored=True)
+        text.append(table(size, rows))
+        if gone := not_against_baseline(rows):
+            text.append(f"NOT CHECKED: {size}: 3D against the stored baseline ({', '.join(gone)})")
+        elif any(r[0] in RENDERED for r in rows):
+            tell("baseline_3d", "judged")
         bad += reds(size, rows, base, line, "baseline")
         if size in (ab or {}):
             name, ref, cur = ab[size]
@@ -710,6 +722,9 @@ def main(argv=None):
                 missing += not_rendered(scene, line) + wrong_start(scene, mine or {})
                 if other:
                     missing += [f"{name}: {x}" for x in wrong_start(scene, other[0] or {}, ref_start)]
+                    whole = [x and not not_rendered(scene, x) and not wrong_start(scene, x, s) for x, s in ((mine, "app"), (other[0], ref_start))]
+                    if a.ab_ref == "last-release" and all(whole):
+                        tell("pair_3d", "last-release")
                     ab[size][1].update(other[0] or {})
                     ab[size][2].update(mine or {})
                     missing += [x.replace("NOT MEASURED", f"NOT MEASURED for {name}") for x in not_rendered(scene, other[0] or {})]

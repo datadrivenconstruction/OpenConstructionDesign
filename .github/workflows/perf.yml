@@ -277,6 +277,7 @@ jobs:
         timeout-minutes: 60
         run: cargo build -q --release --locked -p ddc-app
       - name: scale budget
+        id: budget
         timeout-minutes: 250
         env:
           # 8b5ee24cd is v2.0.8 with the scale test
@@ -287,6 +288,15 @@ jobs:
           flags=; if [ "${{ matrix.size }}" != 250000 ]; then flags=--render; fi
           if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
           python tools/perf_budget.py $flags --sizes "${{ matrix.size }}" ${AB_REF:+--ab-ref "$AB_REF"} --dashboard perf_dashboard.html
+      # tools/release_ready.py asks for these two by name
+      - name: the 3D pair with the last release was measured
+        if: ${{ !cancelled() && steps.budget.outputs.pair_3d == 'last-release' }}
+        timeout-minutes: 1
+        run: echo "both sides, each as its own app draws"
+      - name: the 3D baseline was judged
+        if: ${{ !cancelled() && steps.budget.outputs.baseline_3d == 'judged' }}
+        timeout-minutes: 1
+        run: echo "the stored 3D baseline has the start of this bench"
       - name: ledger and dashboard
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

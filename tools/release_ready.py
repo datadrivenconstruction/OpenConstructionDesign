@@ -151,6 +151,14 @@ def full_verdict(repo, sha):
 
 
 BUDGETS = "perf budgets (release)"
+# the jobs of perf.yml that draw, and the steps they end with (tools/perf_budget.py tells them)
+DRAWN = ("scale budget (ubuntu-latest, 100000)", "scale budget (windows-latest, 100000)")
+PAIR_3D, BASELINE_3D = "the 3D pair with the last release was measured", "the 3D baseline was judged"
+
+
+def without_step(jobs, prefix, step):
+    done = {j["name"] for j in jobs if any(s["name"] == step and s["conclusion"] == "success" for s in j.get("steps") or [])}
+    return [n for n in DRAWN if prefix + n not in done]
 
 
 def perf_verdict(repo, sha):
@@ -166,8 +174,15 @@ def perf_verdict(repo, sha):
             budgets = [j["conclusion"] for j in jobs if j["name"] == prefix + BUDGETS]
             if budgets and budgets != ["skipped"]:
                 bad = [j["conclusion"] for j in jobs if j["conclusion"] not in ("success", "skipped")]
-                found.append((r["created_at"], str(bad[0]) if bad else "success"))
-    return max(found)[1] if found else None
+                pair = without_step(jobs, prefix, PAIR_3D)
+                got = str(bad[0]) if bad else f"no 3D pair with the last release in {', '.join(pair)}" if pair else "success"
+                found.append((r["created_at"], got, without_step(jobs, prefix, BASELINE_3D)))
+    if not found:
+        return None
+    _, got, unjudged = max(found)
+    if unjudged:
+        print(f"::warning::NOT CHECKED: 3D against the stored baseline in {', '.join(unjudged)}", file=sys.stderr)
+    return got
 
 
 def need_perf(repo, sha, verdict=perf_verdict):

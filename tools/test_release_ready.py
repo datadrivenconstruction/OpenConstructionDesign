@@ -331,14 +331,14 @@ class Publish(unittest.TestCase):
         self.assertEqual(crons, set(rr.NIGHTLY))
 
     def test_the_perf_run_is_found_by_the_names_of_its_jobs(self):
-        def got(ci=(), nightly=()):
-            """Runs as (created, budgets, scale, changes of the run)."""
-            jobs = {}
+        def got(ci=(), nightly=(), marks=(rr.PAIR_3D, rr.BASELINE_3D), drawn=rr.DRAWN):
+            """Runs as (created, budgets, scale, changes of the run); every scale job ran the steps of `marks`."""
+            jobs, steps = {}, [{"name": n, "conclusion": "success"} for n in marks]
             def runs(flow, prefix, event, rows):
                 out = []
                 for n, (at, budgets, scale, *kw) in enumerate(rows):
                     jobs[f"{flow}{n}"] = [fx.job("perf budgets", "skipped")] if budgets is None else [
-                        fx.job(prefix + "perf budgets (release)", budgets), fx.job(prefix + "scale budget (ubuntu-latest)", scale),
+                        fx.job(prefix + "perf budgets (release)", budgets), *({**fx.job(prefix + n, scale), "steps": steps} for n in drawn),
                         fx.job(prefix + "view file (release)", "skipped")]
                     out.append(fx.run(f"{flow}{n}", **{"head_sha": SHA, "event": event, "created_at": at, **(kw[0] if kw else {})}))
                 return out
@@ -359,9 +359,19 @@ class Publish(unittest.TestCase):
         for kw in ({"head_sha": OTHER}, {"status": "in_progress"}, {"event": "push"}):
             self.assertIsNone(got([(*ok, kw)]), kw)
         self.assertIsNone(got([], [(*ok, {"event": "workflow_dispatch"})]))
+        self.assertIn("no 3D pair with the last release in " + ", ".join(rr.DRAWN), got([ok], marks=[rr.BASELINE_3D]))
+        self.assertIn("no 3D pair with the last release in " + rr.DRAWN[1], got([], [ok], drawn=rr.DRAWN[:1]))
+        self.assertEqual(got([("1", "success", "failure")], marks=()), "failure")
+        for marks, said in (((rr.PAIR_3D,), True), ((rr.PAIR_3D, rr.BASELINE_3D), False)):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(got([ok], marks=marks), "success")
+            self.assertEqual("NOT CHECKED: 3D against the stored baseline" in err.getvalue(), said)
 
     def test_the_perf_jobs_have_the_names_that_publish_asks_for(self):
         self.assertIn(f"    name: {rr.BUDGETS}\n", workflow("perf.yml"))
+        self.assertIn("    name: scale budget (${{ matrix.os }}, ${{ matrix.size }})\n", workflow("perf.yml"))
+        for step, told in ((rr.PAIR_3D, "pair_3d == 'last-release'"), (rr.BASELINE_3D, "baseline_3d == 'judged'")):
+            self.assertIn(f"      - name: {step}\n        if: ${{{{ !cancelled() && steps.budget.outputs.{told} }}}}\n", workflow("perf.yml"))
         self.assertIn("    name: perf budgets\n    needs: plan\n    if: inputs.tier == 'perf'\n    uses: ./.github/workflows/perf.yml", workflow("ci.yml"))
 
     def test_a_gate_only_run_is_no_full_verdict(self):
