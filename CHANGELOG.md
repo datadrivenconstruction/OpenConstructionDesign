@@ -32,6 +32,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Undoing the import of an IFC file left its zones in the project, and undoing a repeated import kept the changed name and rooms of a zone. Both are now taken back.
 - Taking the file's version of a deleted window or door could put it on a new wall, if that wall had got the number of the old one. It now waits for its own wall.
 - In projects from 2.1.2 or earlier where a new element took the number of a deleted imported one, not every mix-up can be told apart afterwards: an imported element edited there may no longer follow its IFC file, the next import can still change a grid, zone, room separator, system or mesh that was drawn there, and rolling back an old AI step that deleted a mesh or grid brings it back without its link to the file.
+- In a section, a cut column, beam, roof, stair, solid or imported body hides what stands behind it. Before, lines behind it were drawn across its cut face.
 ## 2.1.2 (2026-12-25)
 
 **Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
