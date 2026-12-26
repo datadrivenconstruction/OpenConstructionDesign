@@ -311,6 +311,7 @@ mod gpu_tests {
         assert!(!fits(&wgpu::Limits { max_storage_buffers_per_shader_stage: 5, ..Default::default() }));
         assert!(!fits(&wgpu::Limits { max_storage_textures_per_shader_stage: 0, ..Default::default() }));
         let small = pollster::block_on(async {
+            let _creating = crate::test_env::one_device_at_a_time();
             let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
                 backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
                 flags: wgpu::InstanceFlags::empty(),
@@ -364,6 +365,7 @@ mod gpu_tests {
 
     fn dev() -> Option<Dev> {
         pollster::block_on(async {
+            let _creating = crate::test_env::one_device_at_a_time();
             let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
                 backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
                 flags: wgpu::InstanceFlags::empty(),
