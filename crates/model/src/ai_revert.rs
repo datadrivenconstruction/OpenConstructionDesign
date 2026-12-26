@@ -759,6 +759,57 @@ mod tests {
         m.revert_ai(&[s]).unwrap();
     }
 
+    /// A project with more source links than a revert may save rows.
+    fn many_links() -> (Model, i64) {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("Base", 0.0).unwrap();
+        let l = m.add_level("File", 3.0).unwrap();
+        m.sql()
+            .execute_batch(&format!(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<={MAX_ROWS})
+                 INSERT INTO ext_ref(source,guid,kind,ref) SELECT 'f', 'g'||i, 'mesh', 1000+i FROM n;
+                 INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('f','L','level',{l});"
+            ))
+            .unwrap();
+        (m, l)
+    }
+
+    fn level_link(m: &Model) -> i64 {
+        m.sql().query_row("SELECT ref FROM ext_ref WHERE guid='L'", [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn revert_ai_of_a_deletion_saves_only_the_links_it_touched() {
+        let (mut m, l) = many_links();
+        m.delete_level(l).unwrap();
+        let s = m.op_top().unwrap();
+        mark_ai(&m, s, "Delete level");
+        m.revert_ai(&[s]).unwrap();
+        assert_eq!((level_link(&m), m.level_list().unwrap().len()), (l, 2));
+        m.undo().unwrap();
+        assert_eq!(m.level_list().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn revert_ai_of_an_element_under_a_freed_id_saves_only_the_links_it_touched() {
+        let (mut m, l) = many_links();
+        m.delete_level(l).unwrap();
+        assert_eq!(m.add_level("AI", 6.0).unwrap(), l);
+        assert_eq!(level_link(&m), -l, "the new level is not the one of the file");
+        let s = m.op_top().unwrap();
+        mark_ai(&m, s, "Add level");
+        m.revert_ai(&[s]).unwrap();
+        assert_eq!(m.level_list().unwrap().len(), 1);
+        assert_eq!(m.add_level("New", 6.0).unwrap(), l);
+        assert_eq!(level_link(&m), -l);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(level_link(&m), -l);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(level_link(&m), l, "the deleted level is back under its link");
+    }
+
     #[test]
     fn revert_ai_only_when_independent() {
         let mut m = Model::open(":memory:").unwrap();
