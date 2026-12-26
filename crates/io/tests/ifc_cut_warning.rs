@@ -143,6 +143,26 @@ fn a_cut_in_another_source_is_not_named() {
     assert!(back.is_empty() && none, "{back:?}, no changes {none}");
 }
 
+/// A void form that cuts nothing leaves the source as it is; a solid form is an element to write.
+#[test]
+fn a_void_form_alone_is_no_change_of_the_file() {
+    let dir = std::env::temp_dir().join(format!("ddc-void-alone-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = source(&dir);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let key = m.sources().unwrap().remove(0).source;
+    let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+    hole(&mut m, level, 2.0);
+    let void = (has_changes(&m, &key, &src).unwrap(), said(&m, &src));
+    let form = Form::Cuboid { lo: (20.0, 2.0, 0.0), hi: (21.0, 4.0, 3.0) };
+    m.add_mass(&MassSpec { level, name: "Block".into(), void: false, inplace: false, form }).unwrap();
+    let solid = has_changes(&m, &key, &src).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(void, (false, (Default::default(), true)));
+    assert!(solid);
+}
+
 #[test]
 fn a_cut_curtain_wall_is_named() {
     let mut m = Model::open(":memory:").unwrap();
