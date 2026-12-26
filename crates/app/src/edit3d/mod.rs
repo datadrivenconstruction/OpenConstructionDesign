@@ -231,6 +231,8 @@ pub struct Edit3d {
     /// Temporary hide of the app: what it hides among pick-only bodies (rooms) is not picked.
     pub vis: crate::isolate::Vis,
     pub vis_key: Option<u64>,
+    /// The last transform the cursor gave the running gizmo drag.
+    drag_dir: Option<Xform>,
     /// Value entry for a grip's temporary dimension (its role: the number changes after undo).
     edit_dim: Option<grips::Role3>,
     create: Option<create::Create>,
@@ -1305,6 +1307,7 @@ impl Edit3d {
                     if let Some(h) = shape.hit(&cam, press, rings) {
                         if let Some(d) = gizmo::Drag::begin(h, o, &cam.ray(press)) {
                             self.drag = Some(Drag3::Gizmo { d, x: None });
+                            self.drag_dir = None;
                             self.typing = None;
                         }
                     }
@@ -1421,8 +1424,12 @@ impl Edit3d {
                     .as_ref()
                     .and_then(|r| d.xform(r, snap_p, step, ang))
                     .filter(|_| body.is_none_or(|b| b.live));
+                // the typed value takes its direction from the cursor, never from its own last result
+                if cur.is_some() {
+                    self.drag_dir = cur;
+                }
                 *x = match typed {
-                    Some(v) => Some(d.typed(&cur.or(*x).unwrap_or(Xform::Move(Vec3::ZERO)), v)),
+                    Some(v) => Some(d.typed(&self.drag_dir.unwrap_or(Xform::Move(Vec3::ZERO)), v)),
                     None => cur.or(*x),
                 };
                 if let Some(xf) = *x {
@@ -1535,6 +1542,7 @@ impl Edit3d {
                         Some(d) => {
                             self.drag = Some(Drag3::Gizmo { d, x: None });
                             self.body = Some(BodyDrag { press: p, live: false });
+                            self.drag_dir = None;
                             self.typing = None;
                         }
                         // from an element that is not selected the drag frames as from empty space

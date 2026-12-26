@@ -249,10 +249,11 @@ impl Drag {
     /// Exact value: length (m) along the current move direction, or an angle (degrees).
     pub fn typed(&self, cur: &Xform, v: f32) -> Xform {
         match (self.handle, cur) {
-            (Handle::Ring(i), _) => Xform::Rotate {
+            // the turn goes the way the ring is being pulled, as a distance goes the way of its arrow
+            (Handle::Ring(i), c) => Xform::Rotate {
                 pivot: self.origin,
                 axis: axis(i),
-                angle: v.to_radians(),
+                angle: if matches!(c, Xform::Rotate { angle, .. } if *angle < 0.0) { -v } else { v }.to_radians(),
             },
             (Handle::Axis(i), Xform::Move(d)) => {
                 let s = if d.dot(axis(i)) < 0.0 { -1.0 } else { 1.0 };
