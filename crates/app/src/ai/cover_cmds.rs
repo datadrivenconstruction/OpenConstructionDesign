@@ -462,7 +462,9 @@ pub fn add_railing(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let (spec, both) = match (a["path"].is_null(), a["stair"].is_null()) {
         (false, true) => {
             let level = level_or_current(c, a)?;
-            let path = points(a, "path", true)?;
+            let mut call = json!({"items": [{"path": a["path"]}]});
+            super::arc_points::expand(&mut call)?;
+            let path = points(&call["items"][0], "path", true)?;
             (RailingSpec::new(level, RailingHost::Path(path)), false)
         }
         (true, false) => {
@@ -801,7 +803,11 @@ pub fn run(m: &mut Model, op: &CoverOp) -> Result<Made, ddc_model::Error> {
             (RailingHost::Stair { stair, .. }, true) => rows("railing", m.add_stair_railings(*stair, spec)?),
             _ => rows("railing", [m.add_railing(spec)?]),
         },
-        CoverOp::Ramp(spec) => rows("ramp", [m.add_ramp(spec)?]),
+        CoverOp::Ramp(spec) => {
+            let id = m.add_ramp(spec)?;
+            let _ = m.cut_ramp_well(id, ddc_model::WELL_MARGIN);
+            rows("ramp", [id])
+        }
         CoverOp::Keynote { code, text } => {
             m.set_keynote(code, text.as_deref())?;
             vec![]

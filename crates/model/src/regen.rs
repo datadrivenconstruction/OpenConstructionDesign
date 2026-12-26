@@ -83,8 +83,6 @@ const INERT: &[&str] = &[
     "freeform",
     // curtain systems on freeform hosts: panels and mullions derived on demand
     "panel_system",
-    // roofs and slabs on surfaces: the host sync writes the row itself
-    "shell_elem",
     // who set a value and when: provenance, no geometry
     "value_src",
     // citations of values and attached documents: no geometry
@@ -671,7 +669,7 @@ impl Plan {
         let mut seps: Vec<i64> = vec![];
         let mut vertices: Vec<i64> = vec![];
         let mut points: Vec<i64> = vec![];
-        let mut members = false;
+        let (mut members, mut shells) = (false, false);
         for (t, ids) in rows {
             let t = t.as_str();
             if inert(t) {
@@ -699,6 +697,7 @@ impl Plan {
                 "slab" => p.slab_rows.extend(ids),
                 "slab_vertex" => vertices.extend(ids),
                 "col" | "beam" => members = true,
+                "shell_elem" => shells = true,
                 "comp" => p.comps.extend(ids),
                 "dim" => p.dims = true,
                 "measure" => p.measures.extend(ids),
@@ -727,6 +726,13 @@ impl Plan {
             p.room_levels
                 .extend(now.into_iter().chain(idx.sep_level.get(&s).copied()));
             p.now.push((Map::Sep, s, now));
+        }
+        if shells {
+            // a curved roof lowers the rooms of any level below it; nothing else reads its row
+            let mut st = db.prepare_cached("SELECT DISTINCT level FROM room")?;
+            for l in st.query_map([], |r| r.get::<_, i64>(0))? {
+                p.room_levels.insert(l?);
+            }
         }
         for v in vertices {
             let now = one(db, "SELECT slab FROM slab_vertex WHERE rowid=?1", v)?;

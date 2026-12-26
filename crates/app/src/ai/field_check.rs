@@ -18,7 +18,7 @@ pub(super) fn create_keys(cat: &str) -> Option<&'static [&'static str]> {
         "floor" => &["type", "offset", "outer", "holes"],
         "room" => &["name", "number", "point", "height", "kind"],
         "column" => &["top_level", "type", "at", "base_offset", "top_offset", "rotation", "structural", "top_at"],
-        "beam" => &["type", "a", "b"],
+        "beam" => &["type", "a", "b", "zjust"],
         "comp" => &["type", "family", "values", "at", "rotation", "host", "scale", "min_clear"],
         "ceiling" => &["type", "height", "outer", "holes"],
         "roof" => &["type", "offset", "overhang", "ring", "slope", "vault"],

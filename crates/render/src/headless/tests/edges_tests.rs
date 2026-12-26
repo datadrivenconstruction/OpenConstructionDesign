@@ -184,3 +184,157 @@ fn frame_with_edges_costs_a_bounded_ratio() {
     eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
     assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
 }
+
+/// A box, or with `sides` > 4 a prism, of size `size` about the origin.
+fn prism(size: Vec3, sides: usize) -> SceneMesh {
+    let h = size * 0.5;
+    let stretch = if sides == 4 { std::f32::consts::SQRT_2 } else { 1.0 };
+    let mut positions = vec![];
+    for z in [-h.z, h.z] {
+        for k in 0..sides {
+            let a = (k as f32 + 0.5) / sides as f32 * std::f32::consts::TAU;
+            positions.push([a.cos() * h.x * stretch, a.sin() * h.y * stretch, z]);
+        }
+    }
+    let n = sides as u32;
+    let mut triangles = vec![];
+    for k in 0..n {
+        let j = (k + 1) % n;
+        triangles.push([k, j, n + j]);
+        triangles.push([k, n + j, n + k]);
+    }
+    for k in 1..n - 1 {
+        triangles.push([0, k + 1, k]);
+        triangles.push([n, n + k, n + k + 1]);
+    }
+    SceneMesh { element: 0, tag: 0, positions, triangles }
+}
+
+/// Five rows of railings with posts, rails, bolts and luminaires, standing free: the parts the
+/// short form of a software adapter's lines shows most.
+fn railings() -> Scene {
+    use crate::chunks::{Inst, Instanced};
+    let mut element = 0;
+    let mut group = |key: u64, mesh: SceneMesh, at: &[Vec3]| {
+        let inst = at.iter().map(|p| {
+            element += 1;
+            Inst { m: glam::Mat4::from_translation(*p), element }
+        });
+        Instanced::new(key, std::sync::Arc::new(mesh), inst.collect())
+    };
+    let (mut posts, mut rails, mut bolts, mut lamps) = (vec![], vec![], vec![], vec![]);
+    for row in 0..5 {
+        let x = row as f32 * 6.0 - 12.0;
+        for k in 0..160 {
+            let y = k as f32 * 1.25 - 100.0;
+            posts.push(Vec3::new(x, y, 6.55));
+            rails.push(Vec3::new(x, y + 0.625, 7.12));
+            bolts.extend((0..4).map(|b| Vec3::new(x + 0.08, y + b as f32 * 0.3, 6.03)));
+            if k % 3 == 0 {
+                lamps.push(Vec3::new(x + 2.0, y, 11.0));
+            }
+        }
+    }
+    Scene::new(vec![]).with_instanced(vec![
+        group(1, prism(Vec3::new(0.06, 0.06, 1.1), 4), &posts),
+        group(2, prism(Vec3::new(0.05, 1.25, 0.04), 4), &rails),
+        group(3, prism(Vec3::new(0.05, 0.05, 0.04), 6), &bolts),
+        group(4, prism(Vec3::new(0.6, 0.18, 0.09), 4), &lamps),
+    ])
+}
+
+fn row_camera(distance: f32) -> OrbitCamera {
+    OrbitCamera { target: Vec3::new(0.0, 0.0, 8.0), yaw: -std::f32::consts::FRAC_PI_2 + 0.25, pitch: 0.06, distance, ..Default::default() }
+}
+
+/// Elements under 2 px keep four edges on a software adapter. The picture is not the same as with
+/// every line: this bounds how far it may go on white, at 1600x900 (strong: over 24 levels).
+#[test]
+fn short_edges_on_a_software_adapter_stay_close_to_every_line() {
+    let s = railings();
+    let Ok(mut v) = Views::new(&s, 1, (1600, 900)) else { return gpu_skipped("no picture") };
+    v.r.redraw_at_rest = true;
+    v.clear = wgpu::Color::WHITE;
+    v.fx = Some(fx(true, true));
+    let mut moved = 0;
+    for (distance, most) in [(14.0f32, 400usize), (90.0, 1100), (420.0, 150)] {
+        let cam = row_camera(distance);
+        let mut frame = |all: bool| {
+            v.r.set_all_edges(all);
+            // the adapter decides the live form: here it is asked for on any
+            if !all {
+                v.r.chunks.inst_edge_px = crate::chunks::SOFT_INST_EDGE_PX;
+            }
+            for _ in 0..2 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            v.frame(std::slice::from_ref(&cam)).remove(0)
+        };
+        let (all, few) = (frame(true), frame(false));
+        let by = |t: u8| all.chunks(4).zip(few.chunks(4)).filter(|(x, y)| (0..3).any(|c| x[c].abs_diff(y[c]) > t)).count();
+        let (any, strong) = (by(0), by(24));
+        moved += any;
+        eprintln!("short edges at {distance} m: {any} px differ, {strong} by more than 24");
+        assert!(strong <= most, "at {distance} m: {strong} px by more than 24, bound {most}");
+    }
+    assert!(moved > 0, "nothing was shortened");
+}
+
+/// Hidden edges leave early on a software adapter: the picture is the same to the last bit, on
+/// thin parts, flush and grazing faces, near and far.
+#[test]
+fn hidden_edges_that_leave_early_change_no_pixel() {
+    use crate::renderer::line_gate::OFF;
+    let (plate, cam) = box_on_plate();
+    let block = crate::synth::generate(&crate::synth::SynthSpec { elements: 2000, ..Default::default() });
+    let mut whole = OrbitCamera::default();
+    whole.fit(&block.bounds.unwrap(), 1.6);
+    let low = OrbitCamera { pitch: 0.03, distance: whole.distance * 0.4, ..whole };
+    let rows = [14.0, 90.0, 420.0].map(row_camera);
+    // the ground lies level with its top: the lower edge shows past the outline all the same
+    let mut slab = prism(Vec3::new(20.0, 8.0, 0.3), 4);
+    slab.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] - 4.0, p[2] - 0.15));
+    // without a body above it the ground would lie at the slab's foot
+    let mut wall = prism(Vec3::new(20.0, 0.3, 5.5), 4);
+    wall.element = 1;
+    wall.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] + 0.15, p[2] + 2.75));
+    let slab = Scene::new(vec![slab, wall]);
+    assert_eq!(slab.grade(), 0.0, "level with the top of the slab");
+    let above = [0.4, 1.1, -0.7].map(|turn| OrbitCamera {
+        target: Vec3::new(0.0, -2.0, 1.5),
+        yaw: -std::f32::consts::FRAC_PI_2 + turn,
+        pitch: 1.2,
+        distance: 16.0,
+        scene_radius: 120.0,
+        ..Default::default()
+    });
+    let small = (640, 360);
+    for (name, scene, cams, size) in [
+        ("plate", &plate, vec![cam], small),
+        ("railings", &railings(), rows.to_vec(), small),
+        ("block", &block, vec![whole, low], small),
+        ("slab in the ground", &slab, above.to_vec(), (1280, 720)),
+    ] {
+        let Ok(mut v) = Views::new(scene, 1, size) else { return gpu_skipped("no picture") };
+        v.r.redraw_at_rest = true;
+        // dark lines past an outline would not show on black
+        v.clear = wgpu::Color::WHITE;
+        for samples in [1, 4] {
+            v.fx = Some(FrameFx { samples, ..fx(true, true) });
+            for (k, cam) in cams.iter().enumerate() {
+                let mut frame = |off: bool| {
+                    OFF.set(off);
+                    let mut last = vec![];
+                    for _ in 0..3 {
+                        last = v.frame(std::slice::from_ref(cam)).remove(0);
+                    }
+                    OFF.set(false);
+                    last
+                };
+                let (full, early) = (frame(true), frame(false));
+                let n = full.chunks(4).zip(early.chunks(4)).filter(|(a, b)| a != b).count();
+                assert_eq!(n, 0, "{name}, view {k}, {samples} samples: {n} px differ");
+            }
+        }
+    }
+}

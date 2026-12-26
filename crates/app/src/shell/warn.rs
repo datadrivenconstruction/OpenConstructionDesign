@@ -312,10 +312,10 @@ impl EditorApp {
         }
     }
 
-    /// The check of `key`: in place, or for a large model from a worker (`None` until it is done).
+    /// The check of `key`: in place, or for a slow one from a worker (`None` until it is done).
     fn check_model(&mut self, key: warn_bg::Key) -> Option<warn_bg::Found> {
         let m = &self.ed.model;
-        if self.ed.bg && self.warn_bg.is_large(m) {
+        if self.ed.bg && (warn_bg::has_roof(m) || self.warn_bg.is_large(m)) {
             let same = self.warn_serial == m.serial();
             if !same {
                 // another model: its elements must not show the old model's warnings
@@ -334,7 +334,7 @@ impl EditorApp {
             }
         }
         self.warn_bg.cancel();
-        warn_bg::compute(m)
+        warn_bg::compute_with(m, !crate::web_files::in_browser())
     }
 
     /// The shown warnings are older than the model; the check of the newest state is on its way.

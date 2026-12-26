@@ -4662,6 +4662,32 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "expect": {
+            "description": "The drawing's room schedule; the answer lists what differs",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "type": "number"
+                },
+                "room": {
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "room",
+                "area"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "inventory": {
+            "description": "Also list rooms with areas, how every door opens, and counts per level, to compare with a drawing",
+            "type": "boolean"
+          },
           "level": {
             "description": "Level id, level:ID or full name; none: every level",
             "oneOf": [
@@ -4675,6 +4701,10 @@
           },
           "min_width": {
             "description": "Narrowest room width in metres; default 1.2",
+            "type": "number"
+          },
+          "tolerance": {
+            "description": "Square metres an area may differ; default 0.05",
             "type": "number"
           }
         },
@@ -4737,10 +4767,10 @@
           }
         ]
       },
-      "summary": "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.",
+      "summary": "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. inventory and expect check the model against a drawing and its room schedule. Metres.",
       "surface": "all",
       "text": "api.cmd.check_layout",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -6266,19 +6296,27 @@
                 "type": "object"
               },
               "doors": {
-                "description": "[x, y, width]: centre on the wall axis",
+                "description": "[x, y, width, hinge, opens_into, confidence]: centre on the wall axis; hinge the north, south, east or west jamb; opens_into a room name or side",
                 "items": {
                   "items": {
-                    "type": "number"
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      }
+                    ]
                   },
-                  "maxItems": 3,
+                  "maxItems": 6,
                   "type": "array"
                 },
                 "maxItems": 400,
                 "type": "array"
               },
-              "rooms": {
-                "description": "[name, x, y]",
+              "furniture": {
+                "description": "Required, [] when none: [family, x, y, rotation_deg, confidence, type]",
                 "items": {
                   "items": {
                     "oneOf": [
@@ -6291,8 +6329,56 @@
                       }
                     ]
                   },
-                  "maxItems": 3,
+                  "maxItems": 6,
                   "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "railings": {
+                "description": "Required, [] when none: {path: [[x, y] or {arc: [x, y]}, ...], confidence}",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "rooms": {
+                "description": "[name, x, y, area_m2, confidence]",
+                "items": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "maxItems": 5,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "stairs": {
+                "description": "Required, [] when none: [x0, y0, x1, y1, width, confidence], from the bottom of the flight up",
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "terraces": {
+                "description": "Required, [] when none: {outer: [[x, y] or {arc: [x, y]}, ...], confidence}",
+                "items": {
+                  "type": "object"
                 },
                 "maxItems": 400,
                 "type": "array"
@@ -6482,10 +6568,10 @@
           }
         ]
       },
-      "summary": "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. In plan give each door its hinge and opens_into, each room its printed area, and always furniture, stairs, terraces and railings ([] when none), each row with a confidence; what is left out or unsure comes back in check. A picture is laid under the plan and differences listed: tell the person them before saying done. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.plan_from_image",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
@@ -7543,7 +7629,7 @@
           }
         ]
       },
-      "summary": "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}, {hole, ...}) (a wall with windows is one extrusion), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b, loft({{profile = p, at = v}, ...}), transform(form, m); chamfer(form, size, which) and fillet(form, radius, which) cut or round the edges of an extrude form (size a number in metres or \"20 mm\"; which = \"all\" (default), \"top\", \"bottom\", \"sides\" (along the depth), \"along x\", \"along y\", \"along z\" in world directions), one opening at most, too large is refused with the largest size; pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (role = IFC class: column, beam, brace, chord...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; terrain{points = {vec3...}, pads = {{outline, z, slope}}} the ground (hill, shore, pit, sea bed) as real topography; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" also makes the group a counted, scheduled component); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script too long for one reply goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}, {hole, ...}) (a wall with windows is one extrusion), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b, loft({{profile = p, at = v}, ...}), transform(form, m); chamfer(form, size, which) and fillet(form, radius, which) cut or round the edges of an extrude form (size a number in metres or \"20 mm\"; which = \"all\" (default), \"top\", \"bottom\", \"sides\" (along the depth), \"along x\", \"along y\", \"along z\" in world directions), one opening at most, too large is refused with the largest size; pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (role = IFC class: column, beam, brace, chord...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; terrain{points = {vec3...}, pads = {{outline, z, slope}}} the ground (hill, shore, pit, sea bed) as real topography; group(name, function or list) and define_component(name, forms) (each a form or {name, form, material, ifc, predefined}, ifc as in part) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" also makes the group a counted, scheduled component); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script too long for one reply goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.run_script",
       "version": 2
@@ -12286,6 +12372,10 @@
             "maxItems": 4,
             "type": "array"
           },
+          "compare": {
+            "description": "Also compare the level with the picture",
+            "type": "boolean"
+          },
           "id": {
             "description": "Attachment id of the picture: a png or jpg, or a PDF whose page is a scan",
             "type": "integer"
@@ -12311,8 +12401,164 @@
             "minimum": 1,
             "type": "integer"
           },
+          "plan": {
+            "additionalProperties": false,
+            "description": "With compare: your reading of the picture in metres",
+            "properties": {
+              "dims": {
+                "additionalProperties": false,
+                "description": "Printed dimension chains between wall axes that start at the origin, each a list of mm",
+                "properties": {
+                  "x": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "y": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              },
+              "doors": {
+                "description": "[x, y, width, hinge, opens_into, confidence]: centre on the wall axis; hinge the north, south, east or west jamb; opens_into a room name or side",
+                "items": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "furniture": {
+                "description": "Required, [] when none: [family, x, y, rotation_deg, confidence, type]",
+                "items": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "railings": {
+                "description": "Required, [] when none: {path: [[x, y] or {arc: [x, y]}, ...], confidence}",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "rooms": {
+                "description": "[name, x, y, area_m2, confidence]",
+                "items": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "maxItems": 5,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "stairs": {
+                "description": "Required, [] when none: [x0, y0, x1, y1, width, confidence], from the bottom of the flight up",
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "terraces": {
+                "description": "Required, [] when none: {outer: [[x, y] or {arc: [x, y]}, ...], confidence}",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "walls": {
+                "description": "[x0, y0, x1, y1, thickness] along wall axes; a wall runs on through its openings",
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 5,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "windows": {
+                "description": "[x, y, width]: centre on the wall axis",
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              }
+            },
+            "required": [
+              "walls"
+            ],
+            "type": "object"
+          },
           "rotation": {
             "description": "Degrees counterclockwise about the anchor; default 0",
+            "type": "number"
+          },
+          "tolerance": {
+            "description": "With compare: metres a wall or opening may be off; default 0.15",
             "type": "number"
           },
           "width_m": {
@@ -12381,10 +12627,10 @@
           }
         ]
       },
-      "summary": "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.",
+      "summary": "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it. compare true returns our plan in blue over the picture, in tiles to look at before saying done, with the differences marked and listed (also for a model built by hand): against plan (your reading of the picture, as for plan_from_image), else against the walls, doors and windows read from the picture.",
       "surface": "all",
       "text": "api.cmd.place_underlay",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -16965,12 +17211,64 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "each": {
+            "description": "Many at once, instead of target",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "hinge": {
+                  "description": "The jamb that holds the hinges: north/south/east/west (that side of the opening), or start/end of the wall",
+                  "enum": [
+                    "north",
+                    "south",
+                    "east",
+                    "west",
+                    "start",
+                    "end"
+                  ],
+                  "type": "string"
+                },
+                "opens_into": {
+                  "description": "Where the leaf opens: a room (number, name or room:ID), outside, or north/south/east/west",
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "ref": {
+                  "maxLength": 40,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ref"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
           "flip": {
-            "description": "hand: hinge side; facing: the side the door opens to",
+            "description": "Toggle, hand: hinge side; facing: the side the door opens to",
             "enum": [
               "hand",
               "facing"
             ],
+            "type": "string"
+          },
+          "hinge": {
+            "description": "The jamb that holds the hinges: north/south/east/west (that side of the opening), or start/end of the wall",
+            "enum": [
+              "north",
+              "south",
+              "east",
+              "west",
+              "start",
+              "end"
+            ],
+            "type": "string"
+          },
+          "opens_into": {
+            "description": "Where the leaf opens: a room (number, name or room:ID), outside, or north/south/east/west",
+            "maxLength": 100,
             "type": "string"
           },
           "target": {
@@ -17054,9 +17352,7 @@
           }
         },
         "required": [
-          "title",
-          "target",
-          "flip"
+          "title"
         ],
         "type": "object"
       },
@@ -17156,10 +17452,10 @@
           }
         ]
       },
-      "summary": "Plan: flip the hinge side or the facing of doors and windows in the target.",
+      "summary": "Plan: hinge side and swing of doors and windows. Say where they shall be (hinge, opens_into; or each [{ref, hinge, opens_into}]), or flip to toggle. Replies with how each one now opens.",
       "surface": "all",
       "text": "api.cmd.flip_openings",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
@@ -19389,8 +19685,14 @@
                       "height": {
                         "type": "number"
                       },
+                      "hinge": {
+                        "type": "string"
+                      },
                       "offset": {
                         "type": "number"
+                      },
+                      "opens_into": {
+                        "type": "string"
                       },
                       "sill": {
                         "type": "number"
@@ -19430,7 +19732,6 @@
                   "type": "array"
                 },
                 "use": {
-                  "description": "living, bath, office, ...",
                   "maxLength": 40,
                   "type": "string"
                 },
@@ -19721,10 +20022,10 @@
           }
         ]
       },
-      "summary": "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.",
+      "summary": "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. One level: items default to it. Rooms share wall axes; door/window on edge i (i to i+1), offset = centre from i.",
       "surface": "all",
       "text": "api.cmd.author_scene",
-      "version": 4
+      "version": 5
     },
     {
       "destructive": false,
@@ -19887,9 +20188,26 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "hinge": {
+                  "description": "The jamb that holds the hinges: north/south/east/west (that side of the opening), or start/end of the wall",
+                  "enum": [
+                    "north",
+                    "south",
+                    "east",
+                    "west",
+                    "start",
+                    "end"
+                  ],
+                  "type": "string"
+                },
                 "offset": {
                   "description": "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners",
                   "type": "number"
+                },
+                "opens_into": {
+                  "description": "Where the leaf opens: a room (number, name or room:ID), outside, or north/south/east/west",
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 "preset": {
                   "description": "single (0.9 x 2.1, default), narrow, entry, double, sliding",
@@ -19991,9 +20309,26 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "hinge": {
+                  "description": "The jamb that holds the hinges: north/south/east/west (that side of the opening), or start/end of the wall",
+                  "enum": [
+                    "north",
+                    "south",
+                    "east",
+                    "west",
+                    "start",
+                    "end"
+                  ],
+                  "type": "string"
+                },
                 "offset": {
                   "description": "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners",
                   "type": "number"
+                },
+                "opens_into": {
+                  "description": "Where the leaf opens: a room (number, name or room:ID), outside, or north/south/east/west",
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 "preset": {
                   "description": "standard (1.2 x 1.4, sill 0.9, default), wide, tall, small, ribbon",
@@ -20139,7 +20474,7 @@
       "summary": "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.",
       "surface": "all",
       "text": "api.cmd.create_room",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -30965,13 +31300,20 @@
             "type": "string"
           },
           "path": {
-            "description": "Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level",
+            "description": "Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level; {arc: [x, y]} between two points curves through it",
             "items": {
-              "items": {
-                "type": "number"
-              },
-              "maxItems": 3,
-              "type": "array"
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "object"
+                }
+              ]
             },
             "maxItems": 500,
             "type": "array"
@@ -31101,7 +31443,7 @@
       "summary": "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.",
       "surface": "all",
       "text": "api.cmd.add_railing",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

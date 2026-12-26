@@ -429,6 +429,8 @@ pub fn web_shown(
 fn with_export_view<R>(ed: &mut Editor, f: impl FnOnce(&mut Editor) -> Result<R, String>) -> Result<R, String> {
     let (level, sel, rev) = (ed.level, ed.selection.clone(), ed.revision);
     let (under, providers, pads) = (ed.underlay_on, ed.scene_providers, ed.rooms3d_pref);
+    // without the window nobody has connected the bodies of footings, ramps and the like
+    scene3d::connect();
     ed.underlay_on = false;
     ed.scene_providers = true;
     // the export carries every room, whatever the viewport shows
@@ -742,6 +744,10 @@ impl Steps {
         };
     }
 
+    let bars: i64 = m.sql().query_row("SELECT COUNT(*) FROM rebar_set", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+    if bars > 0 && shown.is_none() && !g.nodes.iter().any(|n| n.extras["ddc"]["table"] == "rebar_set") {
+        issues.push(format!("{bars} reinforcement set(s) are left out: IFC carries them"));
+    }
     issues.sort();
     issues.dedup();
     Ok(Export { gltf: g, issues })
@@ -749,7 +755,7 @@ impl Steps {
 }
 
 /// Component -> the opening it fills and the kind of that opening.
-fn door_components(m: &Model) -> Result<HashMap<i64, (i64, String)>, rusqlite::Error> {
+pub(crate) fn door_components(m: &Model) -> Result<HashMap<i64, (i64, String)>, rusqlite::Error> {
     let sql = "SELECT l.comp, o.id, o.kind FROM opening_comp l JOIN opening o ON o.id=l.opening";
     let mut st = m.sql().prepare(sql)?;
     let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;

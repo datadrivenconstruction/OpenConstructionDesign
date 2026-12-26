@@ -82,6 +82,25 @@ pub(crate) fn part_opts(lua: &Lua, x: Value) -> LResult<PartOpts> {
     }
 }
 
+/// The IFC class of a `define_component` item, checked here so that a wrong name is refused
+/// where it is written and not at the first `place`.
+pub(crate) fn item_ifc(t: &Table, item: usize) -> LResult<Option<IfcClass>> {
+    let class = t.get::<Option<String>>("ifc")?.or(t.get("class")?);
+    let pre = t.get::<Option<String>>("predefined")?.or(t.get("type")?);
+    let Some(class) = class else {
+        return match pre {
+            None => Ok(None),
+            Some(_) => err(format!(
+                "define_component: item {item}: predefined needs ifc, e.g. {{ifc = \"IfcPlate\", predefined = \"SHEET\"}}"
+            )),
+        };
+    };
+    if let Err(e) = ddc_model::SolidIfc::new(&class, pre.as_deref()) {
+        return err(format!("define_component: item {item}: {e}"));
+    }
+    Ok(Some(IfcClass { class, predefined: pre }))
+}
+
 // ---- freeform surfaces ----
 
 fn r9(x: f64) -> f64 {

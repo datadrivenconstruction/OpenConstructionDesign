@@ -354,6 +354,13 @@ jobs:
     if: needs.plan.outputs.done != 'true'
     uses: ./.github/workflows/web-editor-tests.yml
 
+  # The Python package: its generated methods match the command registry, and it drives a ddc of this commit.
+  python-api:
+    name: python package
+    needs: plan
+    if: needs.plan.outputs.done != 'true'
+    uses: ./.github/workflows/python-api.yml
+
   # Speed budgets the gate holds in a release build, best of their samples: only the test binary
   # tests/release_budgets.rs is built, beside the other jobs.
   release-budgets:
@@ -479,7 +486,7 @@ jobs:
   gate-ok:
     name: gate ok
     if: always()
-    needs: [plan, names, build, test, clippy, supply, wasm, web-editor, release-budgets]
+    needs: [plan, names, build, test, clippy, supply, wasm, web-editor, python-api, release-budgets]
     runs-on: ubuntu-latest
     steps:
       - shell: bash
@@ -495,7 +502,7 @@ jobs:
             if [ "${{ needs.plan.outputs.prior }}" = failure ]; then echo "gate: this commit is already red: ${{ needs.plan.outputs.prior_url }}"; exit 1; fi
             echo "already checked, see plan"
           fi
-          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.release-budgets.result }}"; do
+          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.python-api.result }}" "${{ needs.release-budgets.result }}"; do
             [ "$r" = "$want" ] || { echo "gate: $r"; exit 1; }
           done
 

@@ -119,6 +119,7 @@ pub mod sql_count {
 
 mod ai_audit;
 mod gid_gen;
+pub use gid_gen::link_kind_watched;
 mod ai_revert;
 mod assembly;
 /// Tool refusal by path: root `Refusal` is the AI revert one, `Fix` the checks one.
@@ -132,6 +133,9 @@ mod measure;
 mod old_figures;
 #[cfg(test)]
 mod test_ru;
+#[cfg(test)]
+#[path = "../../geom/tests/data/turns.rs"]
+mod turns;
 #[cfg(test)]
 mod measure_tests;
 #[cfg(test)]
@@ -247,6 +251,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
+mod opening_hand;
 pub use opening_comp::{counted_rows, turn_fill, OpeningTypeRow};
 mod ops_apply;
 mod opt_metrics;
@@ -289,6 +294,9 @@ mod roof_ends_tests;
 #[cfg(test)]
 mod roof_wall_tips_tests;
 mod room_bounds;
+mod room_roof;
+#[cfg(test)]
+mod room_roof_tests;
 mod rooms;
 pub mod floor_plan;
 pub mod house_program;
@@ -316,7 +324,7 @@ pub mod shell_elem;
 pub mod source;
 mod stairs;
 mod stair_well;
-pub use stair_well::StairNorm;
+pub use stair_well::{StairNorm, WELL_MARGIN};
 #[cfg(test)]
 mod stair_well_tests;
 mod stats;
@@ -358,9 +366,11 @@ mod views_kept;
 mod area_std;
 pub mod din277;
 mod finishes;
+#[cfg(test)]
+mod finishes_roof_tests;
 mod wall_edit;
 mod zones;
-pub use wall_edit::{put_layer_roles, WallChange};
+pub use wall_edit::{put_layer_roles, WallChange, WallExtras};
 mod keynotes;
 pub mod value_src;
 pub mod value_source;
@@ -394,6 +404,22 @@ pub fn temp_dir() -> std::path::PathBuf {
     } else {
         std::env::temp_dir()
     }
+}
+
+/// Nanoseconds since 1970, the clock of [`temp_path`].
+pub fn clock_nanos() -> u128 {
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos())
+}
+
+/// A path in the temp folder no other call of this process gets:
+/// `<prefix>-<pid>-<nanos>-<count><suffix>` (the clock alone repeats within one tick).
+pub fn temp_path(prefix: &str, suffix: &str, nanos: u128) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    temp_dir().join(format!("{prefix}-{}-{nanos}-{n}{suffix}", process_id()))
 }
 
 /// `recv_timeout`; in the browser nothing else runs meanwhile and the std call panics, so only
@@ -607,14 +633,14 @@ pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
     ifc_guid,
-    mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
+    mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, put_roof_eaves, put_roof_ext, put_roof_opening, put_skylight, ImportedMesh, PropWrite,
     WALL_COMPUTED_MARKER, WALL_IS_EXTERNAL_KEY,
 };
 pub use instance_set::{
     read_instance_set_file, read_proto_levels_file, InstLevel, InstProto, InstRow, InstanceSet,
 };
 pub use integrity::Issue;
-pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
+pub use mass::{join_priority, put_mass, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, typical_density_class, Material, MaterialSpec,
@@ -711,6 +737,7 @@ pub use rebar::{
 };
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
 pub use roofs::{RoofKind, RoofQuantities, RoofSpec, EAVE_MAX};
+pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, HAND_SIDES};
 pub use rooms::{region_holder, room_closers, Boundary, RoomQty, RoomSpec, SepSpec};
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};
@@ -834,6 +861,9 @@ pub(crate) fn derives(kind: &str) -> bool {
         "mate_connectors",
         "material_edit",
         "material_replace",
+        // roofs on surfaces cover walls and rooms; an edit of the surface moves them
+        "shell_",
+        "freeform_",
     ]
     .iter()
     .any(|p| kind.starts_with(p))
@@ -841,9 +871,19 @@ pub(crate) fn derives(kind: &str) -> bool {
         || kind.starts_with("constraint")
 }
 
+/// The text of a database failure with its extended result code, which SQLite's own text leaves out.
+fn db_text(e: &rusqlite::Error) -> String {
+    match e {
+        // a trigger speaks in our own words ("element is pinned"): a refusal, not a failure
+        rusqlite::Error::SqliteFailure(f, _) if f.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER => e.to_string(),
+        rusqlite::Error::SqliteFailure(f, _) | rusqlite::Error::SqlInputError { error: f, .. } => format!("{e} (sqlite {})", f.extended_code),
+        _ => e.to_string(),
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error(transparent)]
+    #[error("{}", db_text(.0))]
     Db(#[from] rusqlite::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
@@ -943,6 +983,14 @@ pub struct Model {
     pub(crate) serial: u64,
     /// Which parts the path check has cleared, and at which state of the model.
     pub(crate) swing_seen: family_motion::Seen,
+}
+
+impl Drop for Model {
+    /// SQLite rolls an open transaction back while it closes, after `rusqlite` has already
+    /// freed the hooks: the rollback hook has to be gone before that.
+    fn drop(&mut self) {
+        let _ = self.db.rollback_hook(None::<fn()>);
+    }
 }
 
 impl Model {
@@ -1114,8 +1162,6 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
-        // the default of 16 is fewer than one wall's queries: each was compiled anew for every wall
-        db.set_prepared_statement_cache_capacity(fastload::STMT_CACHE);
         // the bundled SQLite has no math functions; the check queries use sqrt
         db.create_scalar_function(
             "sqrt",
@@ -1135,6 +1181,10 @@ impl Model {
         if check && !read_only {
             mesh_edit::drop_merged_quantities(&db)?;
         }
+        if !read_only {
+            // copies too: the copy of a project that cannot be written has the old volumes
+            room_roof::renew_volumes(&db, false);
+        }
         if let (Some(p), true) = (path, check) {
             stage::clean_stale_stages(p);
         }
@@ -1142,6 +1192,10 @@ impl Model {
         groups::pin_triggers(&db)?;
         mep::clash_track(&db)?;
         let tracker = changes::install(&mut db)?;
+        let vacant = gid_gen::vacant_links(&db)?;
+        if let Ok(mut t) = tracker.lock() {
+            t.vacant = vacant;
+        }
         let mut m = Self {
             db,
             tracker,
@@ -1163,6 +1217,9 @@ impl Model {
         // last: the triggers above are made on the table, not on the view that hides
         if check && read_only {
             mesh_edit::hide_merged_quantities(&m.db)?;
+        }
+        if read_only {
+            room_roof::renew_volumes(&m.db, true);
         }
         Ok(m)
     }

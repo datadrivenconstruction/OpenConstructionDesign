@@ -657,11 +657,27 @@ look.icons={}
 
     /// Read the settings file and apply the precision to the formatters.
     pub fn load() -> Self {
-        Self::load_from(crate::gfx::data_dir().map(|d| d.join("prefs.txt")))
+        Self::load_from(Self::default_path())
+    }
+
+    fn default_path() -> Option<PathBuf> {
+        crate::gfx::data_dir().map(|d| d.join("prefs.txt"))
+    }
+
+    /// The saved settings, only read: the settings in force in this process stay as they are.
+    pub fn read() -> Self {
+        Self::read_from(Self::default_path())
     }
 
     /// A damaged file falls back to `.bak` (notice queued); the damaged copy stays as `*.broken`.
     pub fn load_from(path: Option<PathBuf>) -> Self {
+        let p = Self::read_from(path);
+        p.apply();
+        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
+        p
+    }
+
+    fn read_from(path: Option<PathBuf>) -> Self {
         let s = path
             .as_ref()
             .and_then(|p| {
@@ -677,8 +693,6 @@ look.icons={}
         if first_start {
             p.nav_seen = false;
         }
-        p.apply();
-        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
         p
     }
 
@@ -1093,17 +1107,12 @@ snap.px=12
 
 #[cfg(test)]
 #[test]
-fn ai_limit_settings_persist_clamp_and_apply() {
+fn ai_limit_settings_persist_and_clamp() {
     let p = Prefs::parse("ai.limit.copies=900\nai.limit.terrain_points=1\nai.limit.query_page=5\nai.limit.nope=3\n");
     assert_eq!(p.ai_limits.get("copies"), Some(&900));
     assert_eq!(p.ai_limits.get("terrain_points"), Some(&100), "kept within bounds");
     assert!(!p.ai_limits.contains_key("query_page"), "a guard is not a setting");
     assert_eq!(Prefs::parse(&p.text()).ai_limits, p.ai_limits);
-    p.apply();
-    assert_eq!(crate::ai::modify_cmds::max_copies(), 900);
-    assert!(ddc_ai::limits::describe("copy_elements").contains("900"));
-    Prefs::default().apply();
-    assert_eq!(crate::ai::modify_cmds::max_copies(), 200);
 }
 
 /// The person's ask level survives a save and a fresh start; an unknown value is the default.

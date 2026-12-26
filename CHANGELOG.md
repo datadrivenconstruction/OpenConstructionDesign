@@ -14,7 +14,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - **Net volumes of walls with columns change in existing projects, and with joined columns they get larger.** A column joined to a wall was taken out of the wall's volume twice; now it comes off once, joined or not, and only up to the trimmed top of a wall under a roof, in the schedules, the estimate, the workbook, the elements for the ERP and IFC. The figures change with the first recalculation or edit.
 - **A wall joined with a beam, a slab or another element keeps its real shape in existing projects.** Its core under a lined roof ended at the lining, and a raised or lowered bottom was ignored, so its 3D body was wrong and its net volume slightly off. The volume now also follows when the slab under the wall gets a slope.
 
-## 2.1.2 (unreleased)
 
 - A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.
 - A colour set on a material now shows in 3D on walls, slabs, ceilings, roofs, stairs, columns, beams and railings, in the shaded styles too, and in glTF export. Ducts and pipes keep their system colour.
@@ -22,13 +21,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Switching "rooms in 3D" now updates the 3D view at once.
 - Roofs with the default roofing or membrane finish are a lighter grey in 3D and no longer look black.
 - A realistic view at rest now gathers all its samples, in the window and in scripted screenshots: smoother edges and shadows without the fine dot pattern. Before, the swaying of the crowns restarted the picture at every frame; the crowns now sway while something in the view moves and stand still while it rests.
-- Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
-- Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner. In an existing project a wall takes the new top when it or its roof is edited.
-- A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
-- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. A wall near the edge of the roof keeps its height past it.
-- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
-- Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
-- The model check names a wall that rises above the roof it is attached to.
 - A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
 - Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
@@ -109,6 +101,61 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The reply of the services layout tells the site connections before its long lists.
 - Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
 
+- Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.
+- The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. While a large building is being drawn, the command says which floor it is at.
+- A tall building with many columns and beams is built in 3D and in the picture of the command line much faster: they are worked out once for the whole building, not again for each column and beam.
+- An IFC export and a save into the original IFC file name every wall, slab, roof, column, beam and curtain wall that stands whole in the file although a void form or a joined element cuts it in the project. Before, the cut was left out without a word. The assistant's IFC export passes on everything the file lacks too.
+- Mass forms are written to IFC with their body and name, as marked proxy elements. Opening such a file here makes them mass forms again; proxies of other programs are read as before. Conceptual masses carry no quantities. A mass that another element cuts, or that another program moved or reshaped, comes back as a plain body, and a note says so; opened again without the cut, it is one mass form, not two elements.
+- An IFC export names every element it leaves out, also when it is started from the command line or for publishing. Before, only the save window listed them.
+- A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
+- The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
+- The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
+### Known limits
+- Where two roofs overlap and are not joined, the lower one ends the room, even where it runs on inside the house.
+- Importing a file again no longer slows down with the square of the number of elements.
+- A flat or vaulted roof, a roof with openings or dormers, a joined roof and a roof with skylights now come back as such from our own IFC file.
+- When the roof body in an IFC file differs from the roof our properties state, the body is kept and the import says so.
+- A vaulted roof, or one with skylights or openings, in a file written by 2.1.x now comes in as an editable mesh with a warning: such files do not state these parts.
+- A roof join you removed by hand stays removed when the file is imported again; one removed before 2.1.3 may come back once.
+- A wall that follows a roof still follows it after our own IFC file is imported, and a wall released from its roof by hand stays released. Files from other programs and from earlier versions keep fixed wall tops, as before.
+- A wall deleted in the project together with its windows, doors or other parts no longer comes up as a conflict when the same IFC file is imported again.
+- The same holds for a slab deleted together with the components on it: they stay deleted, and none is left without its slab. A component that the file moves to a wall or slab deleted in the project stays where it is, and the import says so.
+- After an IFC file was read again, an element deleted in the project could come back, and undo followed by another import could make a second copy of it. A new element of the file could also be mistaken for the deleted one and take its values or be removed. Each now stays what it is, also when another project is read again through a bridge.
+- An element drawn in a later step than the deletion of an imported one could take the changes the file made to the deleted one at the next import. It no longer does.
+- A new element of an IFC file could get another GlobalId when the project was exported, if an element had been deleted before. It now keeps its own.
+- An imported element that was deleted and brought back by merging another copy of the project could lose its link to the IFC file and get another GlobalId. It now stays the element of the file.
+- Undoing a repeated import of an IFC file could make the project, site, building and levels lose their link to the file and get other GlobalIds in the next export. They now keep them.
+- Undoing the import of an IFC file left its zones in the project, and undoing a repeated import kept the changed name and rooms of a zone. Both are now taken back.
+- Taking the file's version of a deleted window or door could put it on a new wall, if that wall had got the number of the old one. It now waits for its own wall.
+- In projects from 2.1.2 or earlier where a new element took the number of a deleted imported one, not every mix-up can be told apart afterwards: an imported element edited there may no longer follow its IFC file, the next import can still change a grid, zone, room separator, system or mesh that was drawn there, and rolling back an old AI step that deleted a mesh or grid brings it back without its link to the file.
+- In a section, a cut column, beam, roof, stair, solid or imported body hides what stands behind it. Before, lines behind it were drawn across its cut face.
+## 2.1.2 (2026-12-25)
+
+**Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
+
+- Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
+- Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.
+- A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
+- A thick wall under a pitched roof now ends below the roof surface at its outer face too, so its top can be lower than in 2.1.1. This happens at ordinary roof angles too, when the wall is thick and the roof is thin (measured: 116 mm for a 0.5 m wall under a 0.10 m roof at 45 degrees), and it can be more on steeper roofs. A window or door whose head is within that strip is reported as "opening above wall top", and the model cannot be published to the ERP until you lower the opening or raise the roof. A project from 2.1.1 is affected only after the wall or its roof is edited or a new wall joins it at a corner.
+- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. The top of a straight wall that runs out past the eave in line with a gable wall comes down to the height of the roof edge too, unless most of that line lies outside the roof, other walls go on from its end or another building stands beside it; in an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo) to bring such walls to it. Any other wall near the edge of the roof keeps its height past it. Where a door, window or opening in the part outside the roof would no longer fit, that part keeps its height.
+- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay. With a door, window or opening that would no longer fit, the whole wall keeps its height.
+- A parapet higher than a flat roof keeps its height when the roof is drawn to its axis. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and such walls get their height back.
+- Copings and rainwater pipes no longer float above a pitched roof whose walls it trims.
+- Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
+- The model check names a straight wall that rises above the roof it is attached to.
+- A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
+- Calls of the assistant and of connected AI programs are faster on a level with many walls.
+- On a computer without a graphics card, the live view draws edges of repeated parts smaller than two pixels on screen with fewer lines.
+- On the start screen the update cards are only as tall as their content; before, the row of buttons stretched down the rest of the window. In the update dialog the warning text now stands beside its icon, not over it.
+
+### Known limits
+
+- In rare cases the exact cut of a wall under a roof fails, and a part of the wall can still show above the roof.
+- The section box does not cut the model in the browser edition yet. The desktop app is affected only where it has to draw with software OpenGL (for example a virtual machine without Vulkan or DirectX 12).
+- A wall that passes under a plain opening in a roof can still stand up through it.
+- Publishing a storey takes longer when its walls are cut by a roof. Measured against 2.1.1 on GitHub runners, medians of six: a storey of 10 test houses 1.2 s → 1.5 s on Windows and 0.29 s → 0.46 s on Ubuntu; 40 houses 2.4 s → 3.7 s and 0.53 s → 1.20 s. Without cut walls the time is unchanged.
+
+- Several IFC or IFCZIP files read at the same moment no longer stop each other or mix, in rare cases; the same holds for temporary copies while projects are saved, published to the ERP or opened by `ddc ai`, and the last ones are now removed.
 ## 2.1.1 (2026-12-24)
 
 **Please check members, foundations and reinforcement that were sized with 2.0.7, 2.0.8 or 2.1.0.** Sections and footings could come out too small, and reinforcement too weak. This concerns timber beams and columns, steel beams without a slab on them, inner columns under beams that run over supports and their footings, round concrete columns, pads, strip and combined footings, pile caps, rafts, and the stirrups and top bars of concrete beams. The update changes no size and no bar that is already in a project. To redo them, delete the old foundations and reinforcement, then run member sizing, foundation sizing and reinforcement again: columns and walls that have a foundation, and elements that have bars, are skipped. Have the result checked by an engineer.

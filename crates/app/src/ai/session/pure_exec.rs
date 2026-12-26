@@ -124,29 +124,9 @@ impl PureRun {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "gui"))]
 impl PureRun {
-    /// The issue drafts the calls so far sent to the window.
-    pub fn issue_drafts(&self) -> Vec<ddc_model::Topic> {
-        self.from
-            .try_iter()
-            .filter_map(|m| match m {
-                super::FromWorker::IssueDraft(t) => Some(*t),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Everything the calls so far sent to the window, in order.
-    pub fn sent(&self) -> Vec<super::FromWorker> {
-        self.from.try_iter().collect()
-    }
-
-    pub fn core_mut(&mut self) -> &mut Core {
-        &mut self.core
-    }
-
-    /// A scratch copy of `ed`'s project, as a unit test calls catalog tools on it.
+    /// A scratch copy of `ed`'s project, as a unit test or a UI shot script calls catalog tools on it.
     pub fn of_editor(ed: &crate::editor::Editor, tag: &str) -> PureRun {
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
         // tests with one tag run at the same time: each run needs its own file
@@ -170,9 +150,38 @@ impl PureRun {
         };
         let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
         let mut run = PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run");
-        // a unit test stands for the chat window, which has a screen
+        // the caller stands for the chat window, which has a screen
         run.core.windowless = false;
         run
+    }
+
+    /// The calls may return pictures, as to a model the person allowed to see them.
+    pub(crate) fn allow_pictures(&mut self) {
+        self.core.images = true;
+        self.core.allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+impl PureRun {
+    /// The issue drafts the calls so far sent to the window.
+    pub fn issue_drafts(&self) -> Vec<ddc_model::Topic> {
+        self.from
+            .try_iter()
+            .filter_map(|m| match m {
+                super::FromWorker::IssueDraft(t) => Some(*t),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Everything the calls so far sent to the window, in order.
+    pub fn sent(&self) -> Vec<super::FromWorker> {
+        self.from.try_iter().collect()
+    }
+
+    pub fn core_mut(&mut self) -> &mut Core {
+        &mut self.core
     }
 }
 
@@ -230,6 +239,14 @@ mod create_rest_tests;
 #[cfg(test)]
 #[path = "create_leader_tests.rs"]
 mod create_leader_tests;
+
+#[cfg(test)]
+#[path = "drawing_words_tests.rs"]
+mod drawing_words_tests;
+
+#[cfg(test)]
+#[path = "plan_compare_tests.rs"]
+mod plan_compare_tests;
 
 #[cfg(test)]
 #[path = "create_dim_tests.rs"]

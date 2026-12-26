@@ -282,3 +282,354 @@ fn a_well_is_cut_anew_when_the_storey_changes_and_is_no_case_round_the_stair() {
     m.undo().unwrap();
     assert!((area(&m, slab) - was).abs() < 1e-9, "one undo step");
 }
+
+const SIDE: f64 = 0.05;
+
+/// A stair with its well in the floor over it, and the floor.
+fn welled() -> (Model, i64, i64, i64, i64) {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert_eq!(m.cut_stair_well(stair, SIDE).unwrap().len(), 1);
+    (m, l1, l2, slab, stair)
+}
+
+fn is_clear(m: &Model) -> bool {
+    headroom(m).map_or(true, |h| h >= 2.0 - 1e-9)
+}
+
+fn ring_x(m: &Model, shaft: i64) -> (f64, f64) {
+    let r = m.shaft_ring(shaft).unwrap();
+    r.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)))
+}
+
+fn logged(m: &Model) -> i64 {
+    m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+}
+
+/// `edit` is one undo step, after it the head is clear; undo gives the old well back, and the edit
+/// made again the same new one.
+fn follows(m: &mut Model, slab: i64, edit: impl Fn(&mut Model)) {
+    let (was, ids, n) = (area(m, slab), m.shaft_ids().unwrap(), logged(m));
+    edit(m);
+    assert!(is_clear(m), "{:?}", headroom(m));
+    assert_eq!(m.shaft_ids().unwrap().len(), 1);
+    assert_eq!(logged(m), n + 1, "one undo step");
+    assert!(m.check_integrity().unwrap().is_empty());
+    let now = area(m, slab);
+    m.undo().unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), ids);
+    assert!((area(m, slab) - was).abs() < 1e-9);
+    edit(m);
+    assert_eq!(m.shaft_ids().unwrap().len(), 1);
+    assert!((area(m, slab) - now).abs() < 1e-9);
+    assert!(is_clear(m));
+}
+
+#[test]
+fn a_well_follows_a_stair_moved_or_turned() {
+    let (mut m, _, _, slab, stair) = welled();
+    let was = area(&m, slab);
+    follows(&mut m, slab, |m| m.move_elements(&[crate::Target::Stair(stair)], (2.0, 3.0)).unwrap());
+    assert!((area(&m, slab) - was).abs() < 1e-6, "the floor behind it is closed");
+    follows(&mut m, slab, |m| {
+        m.rotate_elements(&[crate::Target::Stair(stair)], (3.0, 4.0), std::f64::consts::FRAC_PI_2, false).unwrap();
+    });
+    let (a, b) = ring_x(&m, m.shaft_ids().unwrap()[0]);
+    assert!(b - a < 1.5, "the well has turned: {a}..{b}");
+}
+
+#[test]
+fn a_well_follows_the_storey_and_the_floor_over_it() {
+    let (mut m, _, l2, slab, _) = welled();
+    follows(&mut m, slab, |m| m.update_level(l2, "L2", 3.6).unwrap());
+    let ty: i64 = m.sql().query_row("SELECT stype FROM slab WHERE id=?1", [slab], |r| r.get(0)).unwrap();
+    follows(&mut m, slab, |m| m.apply_edits(&[crate::Edit::Slab { id: slab, level: l2, slab_type: ty, offset: -0.15 }]).unwrap());
+    follows(&mut m, slab, |m| {
+        m.set_slab_type(ty, "S400", &[LayerSpec { material: "Concrete".into(), thickness: 0.4 }]).unwrap();
+    });
+}
+
+#[test]
+fn a_floor_drawn_after_the_stair_is_opened_and_one_drawn_again_too() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let st = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!(m.cut_stair_well(stair, SIDE).unwrap().is_empty(), "no floor yet");
+    let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+    let floor = SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: ring, holes: vec![] };
+    for _ in 0..2 {
+        let slab = m.add_slab(&floor).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 1);
+        assert!(is_clear(&m), "{:?}", headroom(&m));
+        assert!(area(&m, slab) < 99.0);
+        m.delete_slab(slab).unwrap();
+        assert!(m.shaft_ids().unwrap().is_empty(), "no floor, no opening in it");
+    }
+}
+
+#[test]
+fn an_edit_elsewhere_keeps_the_well_as_it_is() {
+    let (mut m, l1, _, slab, _) = welled();
+    let (ids, was) = (m.shaft_ids().unwrap(), area(&m, slab));
+    m.update_level(l1, "Ground", 0.0).unwrap();
+    m.add_shaft(&crate::ShaftSpec {
+        level: l1,
+        top_level: l1,
+        base_offset: 0.0,
+        top_offset: 1.0,
+        ring: vec![(20.0, 20.0), (21.0, 20.0), (21.0, 21.0), (20.0, 21.0)],
+    })
+    .unwrap();
+    assert!(m.shaft_ids().unwrap().starts_with(&ids));
+    assert_eq!(area(&m, slab), was);
+}
+
+#[test]
+fn a_ceiling_over_the_stair_is_opened_as_the_floor_is() {
+    let (mut m, l1, _, slab, stair) = welled();
+    let was = area(&m, slab);
+    let st = m.add_slab_type("C", &[LayerSpec { material: "Gypsum".into(), thickness: 0.02 }]).unwrap();
+    let outer = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+    let c = m.add_ceiling(&crate::CeilingSpec { level: l1, slab_type: st, height: 2.6, outer, holes: vec![] }).unwrap();
+    assert_eq!(m.shaft_ids().unwrap().len(), 2, "one in the floor, one in the ceiling");
+    let cut = |m: &Model| -> f64 {
+        m.shaft_ids().unwrap().iter().flat_map(|s| m.shaft_cuts(*s).unwrap()).filter(|x| x.kind == "ceiling" && x.id == c).map(|x| x.area).sum()
+    };
+    let open = cut(&m);
+    assert!(open > 1.0, "{open}");
+    assert!((area(&m, slab) - was).abs() < 1e-6);
+    m.move_elements(&[crate::Target::Stair(stair)], (1.0, 2.0)).unwrap();
+    assert!((cut(&m) - open).abs() < 1e-6);
+    m.delete_ceiling(c).unwrap();
+    assert_eq!(m.shaft_ids().unwrap().len(), 1);
+}
+
+/// A ramp up to L2 along x, the floor over all of it.
+fn ramped() -> (Model, i64, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let st = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(-5.0, -5.0), (60.0, -5.0), (60.0, 15.0), (-5.0, 15.0)];
+    let slab = m.add_slab(&SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+    let mut s = crate::RampSpec::new(l1, Some(l2), vec![(0.0, 0.0), (40.0, 0.0)]);
+    m.fit_ramp(&mut s).unwrap();
+    let ramp = m.add_ramp(&s).unwrap();
+    (m, slab, ramp)
+}
+
+/// Along the axis of a ramp at `y`: every place with less than 2 m under the floor is in a shaft.
+fn ramp_is_clear(m: &Model, ramp: i64, y: f64) {
+    let rings: Vec<Vec<_>> = (m.shaft_ids().unwrap().iter())
+        .map(|s| m.shaft_ring(*s).unwrap().into_iter().map(|p| v2(p.0, p.1)).collect())
+        .collect();
+    let lay = crate::ramps::layout_of(&m.db, ramp).unwrap();
+    let mut low = 0;
+    for f in &lay.flights {
+        for i in 1..20 {
+            let k = i as f64 / 20.0;
+            let p = f.start + f.dir * (f.len * k);
+            assert!((p.y - y).abs() < 1e-9);
+            if f.z0 + (f.z1 - f.z0) * k > 0.8 + 1e-6 {
+                low += 1;
+                assert!(rings.iter().any(|r| crate::cuts::overlap(std::slice::from_ref(r), &square(p)) > 1e-9), "closed over {p:?}");
+            }
+        }
+    }
+    assert!(low > 10);
+}
+
+fn square(p: ddc_geom::V2) -> Vec<ddc_geom::V2> {
+    let d = 0.01;
+    vec![v2(p.x - d, p.y - d), v2(p.x + d, p.y - d), v2(p.x + d, p.y + d), v2(p.x - d, p.y + d)]
+}
+
+#[test]
+fn a_ramp_opens_the_floor_it_climbs_through_and_takes_the_opening_along() {
+    let (mut m, slab, ramp) = ramped();
+    let full = area(&m, slab);
+    assert!(!m.cut_ramp_well(ramp, SIDE).unwrap().is_empty());
+    let open = area(&m, slab);
+    assert!(open < full - 20.0, "{open} of {full}");
+    ramp_is_clear(&m, ramp, 0.0);
+    let n = logged(&m);
+    m.move_elements(&[crate::Target::Ramp(ramp)], (2.0, 6.0)).unwrap();
+    assert_eq!(logged(&m), n + 1);
+    ramp_is_clear(&m, ramp, 6.0);
+    assert!((area(&m, slab) - open).abs() < 1e-6, "closed where it was: {} vs {open}", area(&m, slab));
+    m.delete_ramp(ramp).unwrap();
+    assert!((area(&m, slab) - full).abs() < 1e-6);
+    assert!(m.shaft_ids().unwrap().is_empty());
+}
+
+#[test]
+fn a_stair_beside_a_floor_cuts_no_strip_off_it() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    // the floor ends at y=9, the stair is 1.2 wide about its axis
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 9.6), 0.0)).unwrap();
+    m.cut_stair_well(stair, SIDE).unwrap();
+    assert!((area(&m, slab) - 100.0).abs() < 1e-9);
+    assert!(m.shaft_ids().unwrap().is_empty());
+}
+
+#[test]
+fn a_shaft_of_the_user_is_never_changed() {
+    let (mut m, _, l2, _, stair) = welled();
+    let spec = crate::ShaftSpec {
+        level: l2,
+        top_level: l2,
+        base_offset: -0.2,
+        top_offset: 0.0,
+        ring: vec![(6.0, 6.0), (8.0, 6.0), (8.0, 8.0), (6.0, 8.0)],
+    };
+    let mine = m.add_shaft(&spec).unwrap();
+    let ring = m.shaft_ring(mine).unwrap();
+    m.move_elements(&[crate::Target::Stair(stair)], (0.5, 4.0)).unwrap();
+    m.update_level(l2, "L2", 3.6).unwrap();
+    m.delete_stair(stair).unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), vec![mine]);
+    assert_eq!(m.shaft_ring(mine).unwrap(), ring);
+}
+
+#[test]
+fn a_well_deleted_by_hand_stays_shut_until_it_is_asked_for() {
+    let (mut m, _, l2, slab, stair) = welled();
+    let well = m.shaft_ids().unwrap()[0];
+    m.delete_shaft(well).unwrap();
+    m.move_elements(&[crate::Target::Stair(stair)], (0.5, 0.5)).unwrap();
+    m.update_level(l2, "L2", 3.6).unwrap();
+    assert!(m.shaft_ids().unwrap().is_empty());
+    assert!((area(&m, slab) - 100.0).abs() < 1e-9);
+    assert_eq!(m.cut_stair_well(stair, SIDE).unwrap().len(), 1);
+    follows(&mut m, slab, |m| m.move_elements(&[crate::Target::Stair(stair)], (0.5, 0.5)).unwrap());
+}
+
+#[test]
+fn a_well_moved_by_hand_stays_when_its_stair_moves_or_goes() {
+    let (mut m, _, _, _, stair) = welled();
+    let well = m.shaft_ids().unwrap()[0];
+    m.move_elements(&[crate::Target::Shaft(well)], (0.0, 0.4)).unwrap();
+    let ring = m.shaft_ring(well).unwrap();
+    m.move_elements(&[crate::Target::Stair(stair)], (2.0, 3.0)).unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+    m.delete_stair(stair).unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+    assert_eq!(m.shaft_ring(well).unwrap(), ring);
+}
+
+#[test]
+fn a_deleted_stair_takes_its_well_and_undo_brings_both() {
+    let (mut m, _, _, slab, stair) = welled();
+    let (was, ids) = (area(&m, slab), m.shaft_ids().unwrap());
+    m.delete_stair(stair).unwrap();
+    assert!(m.shaft_ids().unwrap().is_empty());
+    assert!((area(&m, slab) - 100.0).abs() < 1e-9);
+    let left: i64 = m.sql().query_row("SELECT count(*) FROM prop WHERE kind IN ('stair_well','well_stair')", [], |r| r.get(0)).unwrap();
+    assert_eq!(left, 0);
+    m.undo().unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), ids);
+    assert!((area(&m, slab) - was).abs() < 1e-9);
+    follows(&mut m, slab, |m| m.move_elements(&[crate::Target::Stair(stair)], (1.0, 1.0)).unwrap());
+}
+
+#[test]
+fn a_copied_stair_has_a_well_of_its_own() {
+    let (mut m, _, _, slab, stair) = welled();
+    let well = m.shaft_ids().unwrap()[0];
+    let was = area(&m, slab);
+    // with its well picked too, and without it: the same result
+    for with in [true, false] {
+        let mut ts = vec![crate::Target::Stair(stair)];
+        if with {
+            ts.push(crate::Target::Shaft(well));
+        }
+        let made = m.copy_elements(&ts, &[(0.0, 3.0)]).unwrap();
+        let copy = made.iter().find_map(|t| if let crate::Target::Stair(s) = t { Some(*s) } else { None }).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 2);
+        assert!((area(&m, slab) - (2.0 * was - 100.0)).abs() < 1e-6, "{}", area(&m, slab));
+        m.move_elements(&[crate::Target::Stair(copy)], (1.0, 1.0)).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 2);
+        assert!((area(&m, slab) - (2.0 * was - 100.0)).abs() < 1e-6);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+        assert!((area(&m, slab) - was).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn a_well_of_an_older_file_follows_too() {
+    let (mut m, _, _, slab, stair) = welled();
+    m.sql().execute("DELETE FROM prop WHERE kind='well_stair' OR kind='stair_well' AND key='span'", []).unwrap();
+    follows(&mut m, slab, |m| m.move_elements(&[crate::Target::Stair(stair)], (1.0, 3.0)).unwrap());
+}
+
+#[test]
+fn a_stair_kept_to_the_slabs_it_was_cut_in_opens_no_others() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!(m.cut_stair_well_but(stair, SIDE, &[slab]).unwrap().is_empty());
+    m.move_elements(&[crate::Target::Stair(stair)], (1.0, 1.0)).unwrap();
+    assert!(m.shaft_ids().unwrap().is_empty(), "whoever made the slab opens it");
+}
+
+#[test]
+fn a_floor_split_beside_the_stair_stays_open_whichever_part_is_new() {
+    for (a, b) in [((-2.0, 5.0), (10.0, 5.0)), ((10.0, 5.0), (-2.0, 5.0))] {
+        let (mut m, l1, l2, slab) = building(3.0);
+        let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+        // kept to the slabs it is cut in
+        assert_eq!(m.cut_stair_well_but(stair, SIDE, &[]).unwrap().len(), 1);
+        let (ids, was) = (m.shaft_ids().unwrap(), area(&m, slab));
+        let part = m.split_slab(slab, a, b).unwrap();
+        assert_eq!(m.shaft_ids().unwrap(), ids, "{a:?} to {b:?}");
+        assert!(is_clear(&m), "{:?}", headroom(&m));
+        assert!((area(&m, slab) + area(&m, part) - was).abs() < 1e-6);
+        m.move_elements(&[crate::Target::Stair(stair)], (1.0, 0.5)).unwrap();
+        assert!(is_clear(&m), "{:?}", headroom(&m));
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.shaft_ids().unwrap(), ids);
+        assert!((area(&m, slab) - was).abs() < 1e-9);
+        let part_rows: i64 = m
+            .sql()
+            .query_row("SELECT count(*) FROM prop WHERE key LIKE 'slab:%'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(part_rows, 1);
+    }
+}
+
+#[test]
+fn a_well_in_a_group_keeps_its_place_there() {
+    let (mut m, _, l2, _, stair) = welled();
+    let well = m.shaft_ids().unwrap()[0];
+    let (_, inst) = m.group_create("Stair", &[("stair", stair), ("shaft", well)]).unwrap();
+    m.update_level(l2, "L2", 3.6).unwrap();
+    let now = m.shaft_ids().unwrap();
+    assert_ne!(now, vec![well]);
+    assert_eq!(m.group_of("shaft", now[0]).unwrap(), Some(inst));
+    assert!(m.check_integrity().unwrap().is_empty());
+    m.undo().unwrap();
+    assert_eq!(m.group_of("shaft", well).unwrap(), Some(inst));
+    assert_eq!(m.group_of("shaft", now[0]).unwrap(), None);
+    assert!(m.check_integrity().unwrap().is_empty());
+}
+
+#[test]
+fn stairs_arrayed_along_a_line_take_their_openings_off_the_floor() {
+    let (mut m, _, _, slab, stair) = welled();
+    let was = area(&m, slab);
+    let path = [((1.0, 1.0), 0.0), ((1.0, 7.0), 0.0)];
+    let made = m
+        .array_path(&[crate::Target::Stair(stair)], (1.0, 1.0), &path, false, crate::PathCount::Count(3), false)
+        .unwrap();
+    assert_eq!(made.len(), 2);
+    assert_eq!(m.shaft_ids().unwrap().len(), 3);
+    assert!((area(&m, slab) - (100.0 - 3.0 * (100.0 - was))).abs() < 1e-6, "{}", area(&m, slab));
+    let cut: f64 = m.shaft_ids().unwrap().iter().flat_map(|s| m.shaft_cuts(*s).unwrap()).map(|c| c.area).sum();
+    assert!((cut - 3.0 * (100.0 - was)).abs() < 1e-6, "the stored cuts are of now: {cut}");
+    m.undo().unwrap();
+    assert!((area(&m, slab) - was).abs() < 1e-9);
+}

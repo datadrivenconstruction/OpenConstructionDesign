@@ -775,7 +775,7 @@ impl UserData for GroupH {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Comp {
     pub name: String,
-    pub forms: Vec<(String, FormV, Option<String>)>,
+    pub forms: Vec<(String, FormV, Option<String>, Option<ddc_ops::IfcClass>)>,
 }
 
 from_ud!(Comp, "component");

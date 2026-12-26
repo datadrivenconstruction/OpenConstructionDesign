@@ -42,6 +42,8 @@ pub struct Opening {
     /// Start of the opening from the wall's `a`.
     pub along: f64,
     pub width: f64,
+    /// The row of `doors` (or `windows`) it was read from.
+    pub source: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -171,6 +173,7 @@ struct Raw {
     door: bool,
     at: P2,
     width: f64,
+    source: usize,
 }
 
 /// Reads the compact form, then repairs it.
@@ -187,8 +190,10 @@ pub fn repair(j: &J) -> Result<Plan, String> {
     let mut raw = vec![];
     for (k, door) in [("doors", true), ("windows", false)] {
         for (i, v) in rows(j, k)?.iter().enumerate() {
-            match numbers(v, 3) {
-                Some(n) => raw.push(Raw { door, at: (n[0], n[1]), width: n[2] }),
+            // a door row may go on with its hand in words
+            let head = v.as_array().filter(|a| a.len() >= 3).map(|a| J::from(a[..3].to_vec()));
+            match head.and_then(|h| numbers(&h, 3)) {
+                Some(n) => raw.push(Raw { door, at: (n[0], n[1]), width: n[2], source: i }),
                 None => p.check.push(json!({"what": k, "index": i, "reason": "not [x, y, width]"})),
             }
         }
@@ -465,7 +470,7 @@ fn place_openings(p: &mut Plan, raw: &[Raw]) {
         if crossed {
             p.check.push(note("drafted, but a wall ends inside it"));
         }
-        p.openings.push(Opening { door: r.door, wall: i, along, width: r.width });
+        p.openings.push(Opening { door: r.door, wall: i, along, width: r.width, source: r.source });
     }
     if moved > 0 {
         p.fix("ai.att.fix_openings", vec![("n", moved.to_string())], format!("{moved} openings moved onto their walls"));

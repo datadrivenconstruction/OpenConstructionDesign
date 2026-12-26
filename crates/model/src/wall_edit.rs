@@ -6,6 +6,8 @@
 //! by height · `wall_sweep` are profiles along the wall · `wall_region`/`wall_wrap` are the vertical
 //! structure of a type · `curtain_edit` are curtain wall grid edits (segments, pins, panels).
 
+use std::collections::{HashMap, HashSet};
+
 use ddc_geom::curtain::Section;
 use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
 use ddc_geom::layered::JoinPrefs;
@@ -59,6 +61,16 @@ thread_local! {
 /// not several times per wall (the catalog is read by a full scan).
 pub(crate) struct TableMemo {
     owner: bool,
+}
+
+/// What only some walls carry, read once for all of them (`Model::wall_extras`).
+pub struct WallExtras {
+    /// Walls with a sweep or a stacked type.
+    pub dressed: HashSet<i64>,
+    /// Walls in a geometry join or with the void of a component: only these can have cutters.
+    pub joined: HashSet<i64>,
+    /// `Model::wall_top_core` of the walls that have one.
+    pub core_tops: HashMap<i64, Vec<(f64, f64)>>,
 }
 
 impl TableMemo {
@@ -396,8 +408,7 @@ pub(crate) fn wall_tiers(
         return Ok(None);
     }
     let stack: Option<i64> = db
-        .prepare_cached("SELECT stack FROM wall_stack WHERE wall=?1")?
-        .query_row([wall], |r| {
+        .query_row("SELECT stack FROM wall_stack WHERE wall=?1", [wall], |r| {
             r.get(0)
         })
         .optional()?;
@@ -486,7 +497,7 @@ pub(crate) fn structure_of(db: &Connection, wtype: i64, height: f64) -> Result<S
     } else {
         "SELECT layer, z0, z1, material, NULL, NULL FROM wall_region WHERE wtype=?1 ORDER BY idx"
     };
-    let mut st = db.prepare_cached(sql)?;
+    let mut st = db.prepare(sql)?;
     let raw: Vec<(usize, f64, f64, usize, Option<i64>, Option<i64>)> = st
         .query_map([wtype], |r| {
             Ok((
@@ -523,7 +534,9 @@ pub(crate) fn structure_of(db: &Connection, wtype: i64, height: f64) -> Result<S
         s.regions = regions;
     }
     let wr: Option<(String, String, String, usize, usize)> = if has_table(db, "wall_wrap")? {
-        db.prepare_cached("SELECT at_inserts, at_ends, wraps, core0, core1 FROM wall_wrap WHERE wtype=?1")?.query_row([wtype],
+        db.query_row(
+            "SELECT at_inserts, at_ends, wraps, core0, core1 FROM wall_wrap WHERE wtype=?1",
+            [wtype],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()?
@@ -881,6 +894,30 @@ impl Model {
         })
     }
 
+    /// The walls a scene has to ask about one by one; all others have no sweeps, tiers, cutters
+    /// or core top.
+    pub fn wall_extras(&self) -> Result<WallExtras, Error> {
+        let ids = |sql: &str| -> Result<HashSet<i64>, Error> {
+            let mut st = self.db.prepare_cached(sql)?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            Ok(v)
+        };
+        let mut dressed = HashSet::new();
+        for (table, sql) in [("wall_sweep", "SELECT wall FROM wall_sweep"), ("wall_stack", "SELECT wall FROM wall_stack")] {
+            if has_table(&self.db, table)? {
+                dressed.extend(ids(sql)?);
+            }
+        }
+        let joined = ids(
+            "SELECT winner FROM geom_join WHERE winner_kind='wall' UNION SELECT loser FROM geom_join WHERE loser_kind='wall' \
+             UNION SELECT ref FROM host_cut WHERE kind='wall'",
+        )?;
+        let mut st = self.db.prepare_cached("SELECT id, top_core FROM wall WHERE top_core IS NOT NULL")?;
+        let tops: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let core_tops = tops.into_iter().filter_map(|(id, t)| Some((id, crate::walls::parse_top_profile(&t)?))).collect();
+        Ok(WallExtras { dressed, joined, core_tops })
+    }
+
     pub fn wall_sweeps(&self, wall: i64) -> Result<Vec<(i64, Sweep)>, Error> {
         sweeps_db(&self.db, wall)
     }
@@ -1113,8 +1150,10 @@ impl Model {
                 )?;
             }
             let mut holes: Vec<FacadeHole> = vec![];
+            let mut left = vec![];
             for &(id, along, width, sill, height, swing) in &c.openings {
                 inv = Inv::default().restore(db, "opening", "id", id)?.then(inv);
+                left.extend(crate::roof_auto::opening_leaves(db, id)?);
                 // the opening kind does not change: an empty opening stays empty
                 let n = db.execute(
                     "UPDATE opening SET along=?2,width=?3,sill=?4,height=?5 WHERE id=?1 AND wall=?6",
@@ -1194,6 +1233,7 @@ impl Model {
                 )?;
                 inv = inv.delete("opening", "id", db.last_insert_rowid());
             }
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), wall, inv))
         })
     }

@@ -1212,7 +1212,7 @@ pub fn card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> Option<CardAct> {
                     });
                 }
                 ui.add_space(space::SM);
-                ui.with_layout(ddc_ui::i18n::layout_dir().with_main_wrap(true), |ui| {
+                crate::ai::ui::kit::row_wrapped(ui, |ui| {
                     let dl = cat.t("update_check.card.download");
                     let name = cat.tf("update_check.card.download.name", &[("v", r.version.as_str())]);
                     let resp = Button::primary(&dl).show(ui, th);
@@ -1267,7 +1267,7 @@ pub fn ask_card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> Option<bool> {
                 card_text(ui, th, Role::BodyStrong, "text.primary", &cat.t("update_check.ask.title"));
                 card_text(ui, th, Role::Body, "text.secondary", &cat.t("update_check.ask.body"));
                 ui.add_space(space::SM);
-                ui.with_layout(ddc_ui::i18n::layout_dir().with_main_wrap(true), |ui| {
+                crate::ai::ui::kit::row_wrapped(ui, |ui| {
                     let yes = Button::primary(&cat.t("update_check.ask.yes")).show(ui, th);
                     if yes.on_hover_text(cat.t("update_check.ask.yes.tip")).clicked() {
                         ans = Some(true);
@@ -1617,15 +1617,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                     ui.add_space(space::MD);
                     let text = c.tf("update_check.unfit", &[("v", cur), ("f", f.as_str())]);
                     kit::banner::banner(ui, th, Tone::Warning, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(text)
-                                    .font(th.font(Role::Body))
-                                    .color(th.c("text.primary")),
-                            )
-                            .wrap(),
-                        );
+                        // the banner is a row: the text wraps in a column beside its icon
+                        ui.with_layout(egui::Layout::top_down(ddc_ui::i18n::text_align()), |ui| {
+                            ui.set_width(ui.available_width());
+                            card_text(ui, th, Role::Body, "text.primary", &text);
+                        });
                     });
                 }
                 ui.add_space(space::SM);

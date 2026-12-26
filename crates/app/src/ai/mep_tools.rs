@@ -353,7 +353,7 @@ fn each_level(c: &mut Core, a: &J, cx: &CallCx<'_>, title: &str, keep: &[&str], 
 /// Characters of a storey's refusal in the reply for all storeys.
 const LEVEL_WHY: usize = 240;
 
-fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+pub(super) fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     each_level(c, a, cx, "Place fixtures", &["item", "placed", "rooms_done", "rooms", "warnings"], place_on_level)
 }
 

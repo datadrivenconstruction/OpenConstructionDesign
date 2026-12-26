@@ -1,5 +1,21 @@
 # Neuigkeiten
 
+## 2.1.2
+- Spitzen: Gerade Wände unter einem geneigten Dach schießen an ihren Enden und um Fenster nicht mehr als dünne Spitzen durch das Dach; eine Bearbeitung ist nicht nötig.
+- Wände unter Dächern: Gerade Wände, die unter einem geneigten Dach an einer Ecke zusammentreffen, folgen ihm bis zur Außenkante der Ecke.
+- Bestehende Projekte: Das Öffnen ändert keine Wandoberkante. Verschieben Sie die Wand oder ändern Sie ihr Dach, um die neue zu erhalten; ein Rückgängig nimmt es zurück.
+- Dicke Wände: Eine gerade Wand, die dicker ist als das geneigte Dach darüber, tritt an ihrer niedrigen Seite nicht mehr aus dem Dach.
+- Innenwände: Das freie Ende einer geraden Innenwand, die unter einem geneigten Dach hervorläuft, folgt jetzt dem Dach. Passt eine Tür, ein Fenster oder eine Öffnung im Teil außerhalb des Dachs nicht mehr, behält dieser Teil seine Höhe.
+- Giebelseite: Die Oberkante einer geraden Wand, die in der Flucht einer Giebelwand über die Traufe hinausläuft, sinkt jetzt in den üblichen Fällen auf die Höhe des Dachrands. Bestehende Projekte: „Versatz zum Geschoss“ des Dachs ändern und von Hand zurücksetzen, nicht mit Rückgängig. Passt eine Tür, ein Fenster oder eine Öffnung im Teil außerhalb des Dachs nicht mehr, behält dieser Teil seine Höhe.
+- Wände am Dachrand: Eine gerade Wand, die den Rand von außen berührt, wird gekappt, wenn sie oder das Dach gezeichnet oder bearbeitet wird und ihr Haus unter diesem Dach steht. Brandwände und Attiken bleiben. Würde eine Tür, ein Fenster oder eine Öffnung nicht mehr passen, behält die ganze Wand ihre Höhe.
+- Verschobene Wände: Wird eine Wand unter einem fertigen Dach verschoben, werden die mitgehenden Wände wieder gekappt.
+- Attiken: Eine Attika, die höher als ein Flachdach ist, behält ihre Höhe, wenn das Dach bis an ihre Achse gezeichnet wird. Bestehende Projekte: „Versatz zum Geschoss“ des Dachs etwas ändern und von Hand zurücksetzen, nicht mit Rückgängig.
+- Abdeckungen und Rohre: Mauerabdeckungen und Regenfallrohre schweben nicht mehr über einem geneigten Dach, das ihre Wände kappt.
+- Modellprüfung: Sie nennt eine gerade Wand, die über das Dach hinausragt, an das sie angeschlossen ist.
+- IFC: Eine Wand unter einem geneigten Dach behält die Neigung ihrer Oberkante in den Ecken, wenn das Projekt als IFC exportiert und wieder eingelesen wird.
+- Viele Wände: Aufrufe des Assistenten und verbundener KI-Programme sind auf einem Geschoss mit vielen Wänden schneller.
+- Kleine Teile: Ohne Grafikkarte zeichnet die Arbeitsansicht Kanten wiederholter Teile unter zwei Pixeln am Bildschirm mit weniger Linien.
+
 ## 2.1.1
 - Bemessungen aus 2.0.7 bis 2.1.0 prüfen: Damit bemessene Bauteile, Fundamente und Bewehrung konnten zu klein ausfallen. Das Update ändert im Projekt nichts: Löschen Sie alte Fundamente und Bewehrung, führen Sie die drei Bemessungen neu aus und lassen Sie das Ergebnis von einem Ingenieur prüfen.
 - Eingetippte Zahlen: Ein eingetipptes 1.200 mm konnte als 1,2 mm gespeichert werden; jetzt sind es 1200. Früher gespeicherte Werte bleiben unverändert, prüfen Sie daher so eingegebene Maße.

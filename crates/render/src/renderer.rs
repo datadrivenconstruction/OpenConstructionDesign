@@ -21,6 +21,10 @@ use glam::{Mat4, Vec2, Vec3};
 mod oit;
 
 #[cfg(feature = "gpu")]
+#[path = "line_gate.rs"]
+pub(crate) mod line_gate;
+
+#[cfg(feature = "gpu")]
 /// Target formats of the pass the renderer draws into.
 #[derive(Clone, Copy, Debug)]
 pub struct Targets {
@@ -637,6 +641,9 @@ struct Frame {
     fresh: bool,
     /// Per written buffer k: reads the mean in accumulation buffer 1 - k.
     main_bg: [wgpu::BindGroup; 2],
+    /// How far back an edge can still show, and what the pass that fills it reads (software only).
+    gate: wgpu::TextureView,
+    gate_bg: Option<wgpu::BindGroup>,
     ssao_bg: wgpu::BindGroup,
     comp_bg: wgpu::BindGroup,
     /// The accumulation path's targets (`key.hdr`).
@@ -914,8 +921,33 @@ fn is_dx12(device: &wgpu::Device) -> bool {
 pub(crate) fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
     device.push_error_scope(filter);
     let v = f();
-    let ok = pollster::block_on(device.pop_error_scope()).is_none();
-    (v, ok)
+    let refused = pollster::block_on(device.pop_error_scope());
+    if let Some(e) = &refused {
+        say(false, &format!("the graphics device refused: {e}"));
+    }
+    (v, refused.is_none())
+}
+
+#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(text: &str);
+    #[wasm_bindgen(js_namespace = console, js_name = warn)]
+    fn console_warn(text: &str);
+}
+
+#[cfg(feature = "gpu")]
+/// The reason behind a refusal, where support can read it: the browser console, else stderr.
+fn say(error: bool, text: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if error {
+        console_error(text)
+    } else {
+        console_warn(text)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    eprintln!("[gfx] {}{text}", if error { "error: " } else { "" });
 }
 
 #[cfg(feature = "gpu")]
@@ -1153,13 +1185,58 @@ impl MainSet {
 }
 
 #[cfg(feature = "gpu")]
+/// One WGSL source and, on GL, a module of its own for every lean `Feat`: wgpu's GL backend keys a
+/// linked program by module and entry point, not by the override constants, so through a shared
+/// module a later set gets the first set's program back (a section box that clips nothing).
+struct Module {
+    full: wgpu::ShaderModule,
+    label: &'static str,
+    /// Kept only where lean sets need their own module.
+    source: Option<String>,
+    lean: std::sync::Mutex<std::collections::HashMap<Feat, wgpu::ShaderModule>>,
+}
+
+#[cfg(feature = "gpu")]
+impl Module {
+    fn new(device: &wgpu::Device, label: &'static str, source: String) -> Self {
+        let per_feat = cfg!(target_arch = "wasm32") || is_gl(device);
+        let kept = per_feat.then(|| source.clone());
+        let full = Self::make(device, label, source);
+        Self { full, label, source: kept, lean: Default::default() }
+    }
+
+    fn make(device: &wgpu::Device, label: &str, source: String) -> wgpu::ShaderModule {
+        device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(label),
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        })
+    }
+
+    /// The module to build the programs of `feat` from.
+    fn of(&self, device: &wgpu::Device, feat: Feat) -> wgpu::ShaderModule {
+        match &self.source {
+            Some(source) if feat != Feat::FULL => self
+                .lean
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .entry(feat)
+                .or_insert_with(|| Self::make(device, self.label, source.clone()))
+                .clone(),
+            _ => self.full.clone(),
+        }
+    }
+}
+
+#[cfg(feature = "gpu")]
 pub struct Renderer {
     sets: Vec<MainSet>,
     failed_samples: Vec<(u32, wgpu::TextureFormat)>,
     /// The last `ensure_set` found its programs still being linked (browser only).
     linking: bool,
-    shader: wgpu::ShaderModule,
+    shader: Module,
     main_layout: wgpu::PipelineLayout,
+    /// Of the depth programs, for every `Feat`: one layout, so a rebuilt set cannot drift from the first.
+    depth_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
     real_layout: wgpu::PipelineLayout,
     tex: crate::texture_gpu::TextureBank,
@@ -1181,9 +1258,11 @@ pub struct Renderer {
     oit: oit::Oit,
     /// This view's targets for it.
     oit_view: oit::OitView,
+    /// Hidden edges leave early on a software adapter.
+    line_gate: line_gate::LineGate,
     /// Frames whose glass went through `oit` (tests).
     pub(crate) oit_frames: u64,
-    real_module: Option<(Looks, wgpu::ShaderModule)>,
+    real_module: Option<(Looks, Module)>,
     /// Extras to compile in whatever the level, for measurements.
     pub(crate) looks: Option<Looks>,
     limits: Limits,
@@ -1297,7 +1376,7 @@ struct ViewState {
 
 #[cfg(feature = "gpu")]
 // uniforms, size, chunk generation, upload epoch, selection-set generation
-type RestKey = (Vec<u8>, (u32, u32), u64, u64, u32);
+type RestKey = (Vec<u8>, (u32, u32), u64, u64, u32, u32);
 
 #[cfg(feature = "gpu")]
 fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
@@ -1368,7 +1447,7 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{body}").into()),
             })
         };
-        let shader = module("ddc-mesh", include_str!("mesh.wgsl"));
+        let shader = Module::new(device, "ddc-mesh", format!("{common}\n{}", include_str!("mesh.wgsl")));
         let post = module("ddc-post", include_str!("post.wgsl"));
         let frag = wgpu::ShaderStages::FRAGMENT;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
@@ -1441,6 +1520,7 @@ impl Renderer {
                 // the mean of the earlier samples: screen-space reflections of the realistic style
                 entry(6, depth_load),
                 entry(7, tex(wgpu::TextureSampleType::Uint)),
+                entry(8, depth_load),
             ],
         );
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
@@ -1512,7 +1592,8 @@ impl Renderer {
         let bloom0_layout = pl(&[&frame_bgl, &layouts.bloom0]);
         let present_layout = pl(&[&frame_bgl, &layouts.present]);
         let tri = wgpu::PrimitiveTopology::TriangleList;
-        let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &shader, start);
+        let start_module = shader.of(device, start);
+        let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &start_module, start);
         let ssao_p = P {
             feat: Feat::FULL,
             layout: &ssao_layout,
@@ -1544,7 +1625,7 @@ impl Renderer {
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
         for s in WARM_SAMPLES {
-            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME, start));
+            batch.extend(MainSet::descs(&main_layout, &start_module, s, FRAME, start));
         }
         let mut warm_sets = vec![];
         let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, composite_pipeline);
@@ -1582,7 +1663,11 @@ impl Renderer {
             prepass_ground = build_pipeline(device, ground_p);
             composite_pipeline = build_pipeline(device, comp_p);
         }
-        let base_ok = pollster::block_on(device.pop_error_scope()).is_none();
+        let refused = pollster::block_on(device.pop_error_scope());
+        if let Some(e) = &refused {
+            say(true, &format!("3D is unavailable, the graphics device refused the programs: {e}"));
+        }
+        let base_ok = refused.is_none();
         let hdr_pipes = if base_ok {
             let l = HdrLayouts { resolve: &resolve_layout, bloom0: &bloom0_layout, bloom: &bloom_layout, present: &present_layout };
             hdr_pipelines(device, &post, l, t)
@@ -1614,6 +1699,7 @@ impl Renderer {
             linking: false,
             shader,
             main_layout,
+            depth_layout: depth_only,
             real_layout,
             tex,
             tex_seen: 0,
@@ -1632,6 +1718,7 @@ impl Renderer {
             points_drawn: 0,
             oit: Default::default(),
             oit_view: Default::default(),
+            line_gate: Default::default(),
             oit_frames: 0,
             real_module: None,
             looks: None,
@@ -1843,7 +1930,7 @@ impl Renderer {
     /// Puts another shader in place for the pipelines still to be built; returns the old one.
     #[cfg(test)]
     pub(crate) fn swap_shader(&mut self, m: wgpu::ShaderModule) -> wgpu::ShaderModule {
-        std::mem::replace(&mut self.shader, m)
+        std::mem::replace(&mut self.shader.full, m)
     }
 
     /// Glass target sets made so far, and whether the current view holds one.
@@ -1949,10 +2036,16 @@ impl Renderer {
         self.tex.map_bytes
     }
 
+    /// Every edge line on any adapter, as pictures that are kept are drawn (export, video, report).
+    pub fn set_all_edges(&mut self, all: bool) {
+        self.chunks.inst_edge_px = if self.cpu && !all { crate::chunks::SOFT_INST_EDGE_PX } else { 0.0 };
+    }
+
     /// Frame and memory limits for the actual adapter.
     pub fn set_adapter(&mut self, info: &wgpu::AdapterInfo) {
         let class = crate::perf::GpuClass::of(info.device_type);
         self.cpu = class == crate::perf::GpuClass::Cpu;
+        self.set_all_edges(false);
         self.accum_cap = self.cpu.then_some(crate::accum::ACCUM_FRAMES_CPU);
         self.chunks.set_gpu_class(class);
         // GL takes flat values from the last vertex of a triangle, the others — from the first
@@ -2129,7 +2222,7 @@ impl Renderer {
         let feat = self.feat;
         let built = crate::prelink::staged(&format!("set {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader, samples, format, feat)
+                MainSet::build(device, &self.main_layout, &self.shader.of(device, feat), samples, format, feat)
             })
         });
         let Some((set, ok)) = built else {
@@ -2197,12 +2290,8 @@ impl Renderer {
     fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
         #[cfg(test)]
         self.geo_builds.set(self.geo_builds.get() + 1);
-        let depth_only = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[&self.frame_bgl],
-            push_constant_ranges: &[],
-        });
-        let ps = depth_programs(&depth_only, &self.shader, feat);
+        let shader = self.shader.of(device, feat);
+        let ps = depth_programs(&self.depth_layout, &shader, feat);
         let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
             built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
@@ -2210,10 +2299,10 @@ impl Renderer {
             .sets
             .iter()
             .map(|old| {
-                let mut set = MainSet::build(device, &self.main_layout, &self.shader, old.samples, old.format, feat);
+                let mut set = MainSet::build(device, &self.main_layout, &shader, old.samples, old.format, feat);
                 // a set still on other looks is left without: `ensure_real` builds it when it is drawn
                 if let (Some(_), Some((_, module))) = (&old.real, self.real_module.as_ref().filter(|m| m.0 == old.looks)) {
-                    let (faces, glass) = real_pipelines(device, &self.real_layout, module, old.samples, old.format, feat);
+                    let (faces, glass) = real_pipelines(device, &self.real_layout, &module.of(device, feat), old.samples, old.format, feat);
                     (set.real, set.real_glass, set.looks) = (Some(faces), glass, old.looks);
                 }
                 set
@@ -2231,7 +2320,7 @@ impl Renderer {
                     let faces = P {
                         feat: self.feat,
                         layout: &self.main_layout,
-                        module: &self.shader,
+                        module: &self.shader.of(device, self.feat),
                         entry: ("vs_ghost", Some("fs_ghost")),
                         mesh: true,
                         topology: wgpu::PrimitiveTopology::TriangleList,
@@ -2272,12 +2361,7 @@ impl Renderer {
                 include_str!("mesh.wgsl"),
                 include_str!("realistic.wgsl")
             ));
-            let (m, ok) = scoped(device, wgpu::ErrorFilter::Validation, || {
-                device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("ddc-realistic"),
-                    source: wgpu::ShaderSource::Wgsl(src.into()),
-                })
-            });
+            let (m, ok) = scoped(device, wgpu::ErrorFilter::Validation, || Module::new(device, "ddc-realistic", src));
             if !ok {
                 self.limits.realistic = false;
                 self.health.realistic_failed = true;
@@ -2292,7 +2376,7 @@ impl Renderer {
         let feat = self.feat;
         let built = crate::prelink::staged(&format!("real {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                real_pipelines(device, &self.real_layout, module, samples, format, feat)
+                real_pipelines(device, &self.real_layout, &module.of(device, feat), samples, format, feat)
             })
         });
         // shaded until the programs are linked
@@ -2367,10 +2451,13 @@ impl Renderer {
             (1, 1)
         };
         let l = &self.layouts;
+        let gates = self.cpu.then_some(&mut self.line_gate);
         let (frame, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             let depth1 = target(device, "ddc-depth1", size, DEPTH, 1, sampled);
             let seen = target(device, "ddc-seen", size, SEEN, 1, sampled);
             let ao = target(device, "ddc-ao", ao_size, AO, 1, sampled);
+            let gate_bg = gates.and_then(|g| g.bind(device, &depth1, &seen));
+            let gate = target(device, "ddc-line-gate", if gate_bg.is_some() { size } else { (1, 1) }, DEPTH, 1, sampled);
             let fmt = key.format();
             let msaa =
                 (key.samples > 1).then(|| target(device, "ddc-msaa", size, fmt, key.samples, rt));
@@ -2433,6 +2520,7 @@ impl Renderer {
                         view(5, shadow),
                         view(6, prev),
                         view(7, &seen),
+                        view(8, &gate),
                     ],
                 )
             });
@@ -2446,6 +2534,8 @@ impl Renderer {
                 color,
                 fresh: true,
                 main_bg,
+                gate,
+                gate_bg,
                 ssao_bg,
                 comp_bg,
                 hdr,
@@ -2523,6 +2613,7 @@ impl Renderer {
                         self.unrest();
                         return;
                     }
+                    say(true, "3D is unavailable: no program set for this view was accepted");
                     self.health.usable = false;
                     return;
                 }
@@ -2741,6 +2832,7 @@ impl Renderer {
             self.chunks.generation(),
             self.chunks.upload_epoch(),
             self.sel.generation(),
+            self.chunks.inst_edge_px.to_bits(),
         );
         self.points.sync(device, queue, self.points_next.as_ref());
         self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
@@ -2928,6 +3020,14 @@ impl Renderer {
             if painted {
                 pass.set_pipeline(&self.prepass_ground);
                 pass.draw(0..6, 0..1);
+            }
+        }
+        if let Some(sources) = &f.gate_bg {
+            work.passes += 1;
+            // cleared to 0, which lets every line through, where no edges are drawn
+            let mut pass = depth_pass(enc, &f.gate, None);
+            if fx.edges && !line_gate::is_off() {
+                self.line_gate.draw(&mut pass, sources);
             }
         }
         if ssao {
@@ -3292,6 +3392,30 @@ mod placement_tests {
 #[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
 mod feat_tests {
     use super::{Feat, Renderer, Scene};
+
+    /// Every set of model programs links; a rejected one is reported in the device's own words.
+    #[test]
+    fn the_model_programs_of_every_feature_set_link() {
+        let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
+        let rig = match pollster::block_on(rig) {
+            Ok(r) => r,
+            Err(e) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let device = &rig.device;
+        let r = Renderer::new(device, rig.targets(), &Scene::new(Vec::new()));
+        let mut bad = Vec::new();
+        for cut in [true, false] {
+            for sun in [2, 1, 0] {
+                let feat = Feat { cut, sun };
+                device.push_error_scope(wgpu::ErrorFilter::Validation);
+                drop(r.build_geo(device, feat));
+                if let Some(e) = pollster::block_on(device.pop_error_scope()) {
+                    bad.push(format!("{feat:?}: {e}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
 
     /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
     #[test]

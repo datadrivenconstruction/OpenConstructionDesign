@@ -1508,10 +1508,8 @@ fn pin_covers_rotation_and_a_pin_can_be_undone() {
     assert!(m.can_pin("col"));
     assert!(!m.can_pin("no_such_table"));
     m.pin(&[("col", c)]).unwrap();
-    assert!(m
-        .sql()
-        .execute("UPDATE col SET rotation=1.0 WHERE id=?1", [c])
-        .is_err());
+    let refused = m.sql().execute("UPDATE col SET rotation=1.0 WHERE id=?1", [c]).unwrap_err();
+    assert_eq!(ddc_model::Error::from(refused).to_string(), "element is pinned: col", "a refusal, not a database failure");
     m.undo().unwrap();
     m.move_elements(&[Target::Column(c)], (1.0, 0.0)).unwrap();
     clean(&m);

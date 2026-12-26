@@ -46,6 +46,7 @@
  "err.not_found": "elemen tidak ditemukan — mungkin sudah dihapus; segarkan pilihan",
  "err.unsupported": "operasi ini tidak tersedia untuk elemen yang dipilih",
  "err.io": "file tidak dapat dibaca atau ditulis — periksa jalur dan izin",
+ "err.view_only": "proyek hanya terbuka untuk dilihat, tidak ada yang diubah; jika ada pertanyaan yang terbuka, jawab dahulu, dan jika proyek masih dimuat, tunggu hingga selesai",
  "err.internal": "galat database model internal, tidak ada yang diubah — simpan salinan proyek dan laporkan masalahnya",
  "menu.import": "Impor…",
  "menu.settings": "Pengaturan…",

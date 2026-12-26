@@ -4,7 +4,7 @@
 //! Quantities (`wall_qty`) are derived: recomputed in the same transaction as the edit.
 
 use ddc_geom::arc::{
-    arc_faces, arc_walls, wall_quantities, ArcAxis, ArcFace, CHORD_SAG, MIN_BULGE,
+    arc_faces, wall_quantities, ArcAxis, ArcFace, CHORD_SAG, MIN_BULGE,
 };
 use ddc_geom::layered::{split_at, split_openings, JoinError, Layer, Opening, Strip};
 pub use ddc_geom::wall_lean::Lean;
@@ -142,17 +142,6 @@ impl Model {
         if name.trim().is_empty() || !elevation.is_finite() {
             return invalid("level needs a name and a finite elevation");
         }
-        let welled = self.welled_rises()?;
-        // with a well to cut anew it is all or nothing: a rolled back transaction leaves no step
-        // to redo; inside an open one its owner rolls back
-        if !welled.is_empty() && self.db.is_autocommit() {
-            return self.atomic("level_edit", |m| m.write_level(id, name, elevation, &welled));
-        }
-        self.write_level(id, name, elevation, &welled)
-    }
-
-    fn write_level(&mut self, id: i64, name: &str, elevation: f64, welled: &[(i64, f64)]) -> Result<(), Error> {
-        let start = self.op_top()?;
         self.op("level_edit", |db| {
             if !exists(db, "level", id)? {
                 return invalid("no such level");
@@ -190,9 +179,7 @@ impl Model {
             let inv = crate::structure::follow_levels(db, inv)?;
             let inv = crate::level_follow::follow(db, &before, inv)?;
             Ok(((), id, inv))
-        })?;
-        self.recut_wells(welled)?;
-        crate::ops::merge_ops(&mut self.db, "level_edit", start)
+        })
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {
@@ -789,6 +776,7 @@ impl Model {
         }
         self.op("wall_opening_update", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             let n = db.execute(
                 "UPDATE opening SET along=?2,width=?3,sill=?4,height=?5,kind=?6 WHERE id=?1",
                 params![id, o.along, o.width, o.sill, o.height, o.kind],
@@ -800,6 +788,7 @@ impl Model {
             if let Some(s) = swing {
                 inv = crate::opening_comp::write_swing(db, id, s)?.1.then(inv);
             }
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
@@ -833,10 +822,12 @@ impl Model {
     pub fn delete_opening(&mut self, id: i64) -> Result<(), Error> {
         self.op("wall_opening_delete", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             if db.execute("DELETE FROM opening WHERE id=?1", [id])? == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
             let inv = crate::sketch::drop_owned(db, inv, "opening", id)?;
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
@@ -1272,6 +1263,8 @@ pub(crate) struct LevelWalls {
     pub ids: Vec<i64>,
     /// Layer rings: (wall, layer, plan rings, bottom, top), for column deduction.
     pub layers: Vec<(i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64)>,
+    /// Joint fillers: (owner wall, its layer, plan ring); as high as the owner.
+    pub fillers: Vec<(i64, i64, Vec<ddc_geom::V2>)>,
     /// The same per wall (a joint filler belongs to its owner), for partial recompute.
     pub pieces: Pieces,
 }
@@ -1425,9 +1418,10 @@ pub(crate) struct Joined {
     pub undrawn: Vec<usize>,
 }
 
-/// `arc_walls`, but a wall that does not join at a corner (`Overlapping`, a nearly parallel or
-/// degenerate joint) is computed separately with straight ends; the pairs are returned for
-/// warnings (`(i, i)` is a degenerate joint of wall `i`). A wall with no footprint gets empty rings.
+/// `arc_walls`, but an end that does not join at a corner (`Overlapping`, nearly parallel) is left
+/// square and a wall with a degenerate joint is computed separately with square ends; the pairs are
+/// returned for warnings (`(i, i)` is a degenerate joint of wall `i`). A wall with no footprint gets
+/// empty rings.
 pub fn join_tolerant(
     strips: &[Strip],
     bulges: &[f64],
@@ -1443,81 +1437,21 @@ pub(crate) fn join_walls(
     prefs: &[ddc_geom::layered::JoinPrefs],
     tol: Tol,
 ) -> Result<Joined, JoinError> {
-    let mut kept: Vec<usize> = (0..strips.len()).collect();
-    let mut pairs = vec![];
-    let mut alone: Vec<usize> = vec![];
-    let mut undrawn: Vec<usize> = vec![];
-    let joined = loop {
-        let ss: Vec<Strip> = kept.iter().map(|&i| strips[i].clone()).collect();
-        let bs: Vec<f64> = kept.iter().map(|&i| bulges[i]).collect();
-        let ps: Vec<ddc_geom::layered::JoinPrefs> = kept
-            .iter()
-            .map(|&i| prefs.get(i).copied().unwrap_or([None, None]))
-            .collect();
-        match ddc_geom::arc::arc_walls_with(&ss, &bs, &ps, tol) {
-            Ok(j) => break j,
-            Err(JoinError::Overlapping { a, b } | JoinError::NearlyParallel { a, b })
-                if a < kept.len() && b < kept.len() =>
-            {
-                let (a, b) = (kept[a], kept[b]);
-                pairs.push((a, b));
-                alone.push(b);
-                kept.retain(|&i| i != b);
-            }
-            // one bad wall (imported data) must not hide the level: it is solved alone below
-            Err(e) => match bad_strip(&e) {
-                Some(k) if k < kept.len() => {
-                    let i = kept[k];
-                    pairs.push((i, i));
-                    alone.push(i);
-                    kept.retain(|&k| k != i);
-                }
-                _ => return Err(e),
-            },
+    let ddc_geom::join_tolerant::TolerantArcs { walls, left_out } =
+        ddc_geom::join_tolerant::arc_walls_tolerant(strips, bulges, prefs, tol)?;
+    let mut pairs = left_out.pairs;
+    // degenerate even alone: no footprint (not «butt ends used»)
+    let undrawn: Vec<usize> = (0..walls.rings.len()).filter(|&i| walls.rings[i].is_empty()).collect();
+    for (i, e) in left_out.walls {
+        // one bad wall (imported data) must not hide the level; broken input is still refused
+        if bad_strip(&e).is_none() {
+            return Err(e);
         }
-    };
-    if alone.is_empty() {
-        return Ok(Joined {
-            walls: joined,
-            pairs,
-            undrawn,
-        });
-    }
-    let mut rings: Vec<Vec<Vec<ddc_geom::arc::BulgeRing>>> =
-        (0..strips.len()).map(|_| vec![]).collect();
-    for (k, r) in joined.rings.into_iter().enumerate() {
-        rings[kept[k]] = r;
-    }
-    for &i in &alone {
-        match arc_walls(&strips[i..=i], &bulges[i..=i], tol) {
-            Ok(mut j) => rings[i] = j.rings.remove(0),
-            // still degenerate alone: no footprint (not «butt ends used»)
-            Err(e) if bad_strip(&e).is_some() => {
-                pairs.retain(|&p| p != (i, i));
-                undrawn.push(i);
-            }
-            Err(e) => {
-                return Err(match e {
-                    JoinError::Arc { cause, .. } => JoinError::Arc { strip: i, cause },
-                    e => e,
-                })
-            }
+        if !walls.rings[i].is_empty() {
+            pairs.push((i, i));
         }
     }
-    let owners = joined
-        .filler_owners
-        .iter()
-        .map(|&(w, l)| (kept[w], l))
-        .collect();
-    Ok(Joined {
-        walls: ddc_geom::arc::Walls {
-            rings,
-            fillers: joined.fillers,
-            filler_owners: owners,
-        },
-        pairs,
-        undrawn,
-    })
+    Ok(Joined { walls, pairs, undrawn })
 }
 
 /// Footprints and quantities of one level's walls; a geometry error names the wall/opening.
@@ -1532,6 +1466,49 @@ pub(crate) fn level_walls(
         rows.collect::<Result<_, _>>()?
     };
     build_walls(db, elevation, &walls, None)
+}
+
+/// A level's joint and the walls in it that have no quantities because of their openings.
+type Checked = (LevelWalls, Vec<i64>);
+
+/// The joint of one level's walls without their quantities: all `wall_warnings` reads of it.
+fn level_joints(db: &Connection, level: i64, elevation: f64) -> Result<Checked, Error> {
+    let walls: Vec<WallRow> = {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let rows = st.query_map([level], wall_row)?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let lw = build_walls(db, elevation, &walls, Some(&Default::default()))?;
+    let bad = openings_outside(db, level, &walls, &lw.undrawn)?;
+    Ok((lw, bad))
+}
+
+/// The walls whose quantities `build_walls` refuses for an opening, by its rules, read with one
+/// query: a stored state can hold them (undo allows it, older files).
+fn openings_outside(db: &Connection, level: i64, walls: &[WallRow], undrawn: &[usize]) -> Result<Vec<i64>, Error> {
+    let at: std::collections::HashMap<i64, usize> = walls.iter().enumerate().map(|(i, w)| (w.0, i)).collect();
+    let mut st = db.prepare_cached(
+        "SELECT o.wall, o.along, o.width, o.sill, o.height FROM wall w JOIN opening o ON o.wall = w.id \
+         WHERE w.level=?1 AND o.id NOT IN (SELECT opening FROM opening_shape) ORDER BY o.wall",
+    )?;
+    let rows = st.query_map([level], |r| {
+        Ok((r.get::<_, i64>(0)?, Opening { along: r.get(1)?, width: r.get(2)?, sill: r.get(3)?, height: r.get(4)? }))
+    })?;
+    let mut out: Vec<i64> = vec![];
+    for row in rows {
+        let (wall, o) = row?;
+        let Some(&i) = at.get(&wall) else { continue };
+        let [ax, ay, bx, by, _, height] = walls[i].2;
+        let (a, b, bulge) = (v2(ax, ay), v2(bx, by), walls[i].4);
+        let len = if bulge != 0.0 { ddc_geom::arc::axis_length(a, b, bulge) } else { (b - a).len() };
+        // under a top profile the height is not limited; without one an undrawn wall is skipped
+        let top = walls[i].5.as_deref().and_then(parse_top_profile).is_some();
+        let limit = if top { f64::INFINITY } else { height };
+        if (top || !undrawn.contains(&i)) && !ddc_geom::layered::opening_within(&o, len, limit) && out.last() != Some(&wall) {
+            out.push(wall);
+        }
+    }
+    Ok(out)
 }
 
 /// Height above the level at which rooms see the walls (area computation height).
@@ -1580,6 +1557,77 @@ pub(crate) fn leaning_section(
         j.walls.rings.iter().flatten().flatten().map(|r| r.tessellate(CHORD_SAG)).collect();
     polys.extend(j.walls.fillers.iter().cloned());
     Ok(Some(polys))
+}
+
+/// A leaning or tapering wall as every body of it is built: its strip, footprints per layer at
+/// the base and, where the join holds there, at the top.
+pub(crate) struct LeanWall {
+    strip: Strip,
+    bulge: f64,
+    lean: Lean,
+    base: Vec<Vec<ddc_geom::arc::BulgeRing>>,
+    top: Option<Vec<Vec<ddc_geom::arc::BulgeRing>>>,
+}
+
+impl LeanWall {
+    /// (layer, mesh) in world coordinates minus the holes `ops`: what the 3D view draws.
+    pub(crate) fn meshes(&self, ops: &[Opening]) -> Vec<(usize, ddc_geom::mesh::Mesh)> {
+        ddc_geom::wall_lean::ring_meshes(&self.strip, self.bulge, &self.lean, &self.base, self.top.as_deref(), ops, Tol::default())
+    }
+}
+
+/// The leaning walls of a level by id; the joins count every wall of it.
+pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Result<std::collections::HashMap<i64, LeanWall>, Error> {
+    let walls: Vec<WallRow> = {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let rows = st.query_map([level], wall_row)?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let leans: Vec<Lean> = walls
+        .iter()
+        .map(|w| effective_lean(db, w.0, w.5.is_some()))
+        .collect::<Result<_, _>>()?;
+    if leans.iter().all(Lean::is_plain) {
+        return Ok(Default::default());
+    }
+    let mut strips = vec![];
+    for w in &walls {
+        strips.push(wall_strip(db, w, elevation)?.0);
+    }
+    let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
+    let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
+    let prefs = crate::wall_edit::join_prefs(db, &ids)?;
+    let mut base = join_walls(&strips, &bulges, &prefs, Tol::default())
+        .map_err(|e| Error::Geom(format!("walls at their base: {e}")))?
+        .walls
+        .rings;
+    let (tops, top_b) = ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans);
+    let mut top = join_walls(&tops, &top_b, &prefs, Tol::default()).ok().map(|j| j.walls.rings);
+    let mut out = std::collections::HashMap::new();
+    for (i, strip) in strips.into_iter().enumerate().filter(|(i, _)| !leans[*i].is_plain()) {
+        let wall = LeanWall {
+            strip,
+            bulge: bulges[i],
+            lean: leans[i],
+            base: std::mem::take(&mut base[i]),
+            top: top.as_mut().map(|t| std::mem::take(&mut t[i])),
+        };
+        out.insert(ids[i], wall);
+    }
+    Ok(out)
+}
+
+/// Ids of the walls whose body leans or tapers.
+pub(crate) fn leaning_ids(db: &Connection) -> Result<Vec<i64>, Error> {
+    let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_profile IS NULL AND (lean<>0 OR top_scale<>1) ORDER BY id")?;
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for id in ids {
+        if !effective_lean(db, id, false)?.is_plain() {
+            out.push(id);
+        }
+    }
+    Ok(out)
 }
 
 /// The joint of these walls and the quantities of those in `keep` (None means all).
@@ -1823,10 +1871,12 @@ fn build_walls(
             None => area * strips[w].height,
         };
     }
-    for (poly, (w, _)) in fillers {
+    let mut owned = vec![];
+    for (poly, (w, l)) in fillers {
         if let Some(p) = pieces.get_mut(&walls[w].0) {
             p.fillers.push(poly.clone());
         }
+        owned.push((walls[w].0, l as i64, poly.clone()));
         polys.push(poly);
     }
     let axes = AxisIndex::new(&strips);
@@ -1895,6 +1945,7 @@ fn build_walls(
         undrawn,
         ids: walls.iter().map(|w| w.0).collect(),
         layers,
+        fillers: owned,
         pieces,
     })
 }
@@ -2202,13 +2253,20 @@ impl Model {
     /// Wall warnings: a corner joint was not built (walls overlap), the wall
     /// is shown with straight ends.
     pub fn wall_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+        self.warnings_of(level_joints)
+    }
+
+    fn warnings_of(
+        &self,
+        joint: fn(&Connection, i64, f64) -> Result<Checked, Error>,
+    ) -> Result<Vec<ElementWarning>, Error> {
         let mut out = vec![];
         for (level, elevation) in levels(&self.db)? {
             if self.stopped() {
                 return Err(Error::Cancelled);
             }
-            let lw = match level_walls(&self.db, level, elevation) {
-                Ok(lw) => lw,
+            let (lw, bad) = match joint(&self.db, level, elevation) {
+                Ok(checked) => checked,
                 // a wall written past the editor (zero length, degenerate footprint) is what
                 // this report is for: name the walls that fail alone, do not fail the check
                 Err(Error::Geom(_) | Error::Degenerate(_)) => {
@@ -2232,6 +2290,13 @@ impl Model {
                 }
                 Err(e) => return Err(e),
             };
+            for id in bad {
+                out.push(ElementWarning {
+                    table: "wall",
+                    id,
+                    message: "degenerate footprint: wall not drawn, no quantities".into(),
+                });
+            }
             for &i in &lw.undrawn {
                 out.push(ElementWarning {
                     table: "wall",
@@ -2292,6 +2357,65 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         assert!(rows(&m).is_empty());
+    }
+
+    fn full_walls(db: &Connection, level: i64, elevation: f64) -> Result<Checked, Error> {
+        Ok((level_walls(db, level, elevation)?, vec![]))
+    }
+
+    #[test]
+    fn warnings_of_the_joint_alone_are_those_of_the_full_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let t = m.add_wall_type("ext", &layers()).unwrap();
+        let same = |m: &Model| {
+            let w = m.wall_warnings().unwrap();
+            assert_eq!(w, m.warnings_of(full_walls).unwrap());
+            w.len()
+        };
+        for (n, elevation) in [("L1", 0.0), ("L2", 3.0)] {
+            let level = m.add_level(n, elevation).unwrap();
+            let add = |m: &mut Model, a: (f64, f64), b: (f64, f64)| {
+                m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 2.8, wall_type: t, offset0: None }).unwrap()
+            };
+            let host = add(&mut m, (0.0, 0.0), (6.0, 0.0));
+            add(&mut m, (6.0, 0.0), (6.0, 4.0));
+            add(&mut m, (3.0, 0.0), (3.0, 4.0));
+            add(&mut m, (1.0, 0.05), (5.0, 0.05)); // lies on the first
+            add(&mut m, (0.0, 2.0), (6.0, 2.0)); // crosses
+            let top = add(&mut m, (0.0, 6.0), (6.0, 6.0));
+            m.set_wall_top_profile(top, Some(&[(0.0, 2.0), (6.0, 3.0)])).unwrap();
+            m.add_opening(top, &op_spec("void", 2.0, 1.0, 0.0, 1.5)).unwrap();
+            m.add_opening(host, &op_spec("void", 1.5, 0.8, 0.0, 2.0)).unwrap();
+            let lean = add(&mut m, (0.0, 9.0), (6.0, 9.0));
+            m.set_wall_lean(lean, Lean::new(0.05, 1.0)).unwrap();
+            let arc = add(&mut m, (8.0, 0.0), (12.0, 0.0));
+            m.set_wall_bulge(arc, 0.3).unwrap();
+            // a corner too sharp to join: the one warning of the joint itself
+            let thin = m.add_wall_type(&format!("thin {n}"), &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+            let sharp = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: thin, offset0: Some(0.0) };
+            m.add_walls(&[sharp((20.0, 0.0), (21.0, 0.0)), sharp((21.0, 0.0), (20.0, 0.1))]).unwrap();
+        }
+        assert!(same(&m) >= 4, "both corners are reported");
+        m.undo().unwrap();
+        same(&m);
+        // openings left outside their wall, along and above: nothing the full walls say is lost
+        for set in ["along=5.9, width=0.5", "sill=1.0, height=2.0"] {
+            m.sql().execute_batch("SAVEPOINT p").unwrap();
+            let wall: i64 = m
+                .sql()
+                .query_row("SELECT o.wall FROM opening o JOIN wall w ON w.id=o.wall WHERE w.top_profile IS NULL LIMIT 1", [], |r| r.get(0))
+                .unwrap();
+            m.sql().execute(&format!("UPDATE opening SET {set} WHERE wall={wall}"), []).unwrap();
+            let (new, old) = (m.wall_warnings().unwrap(), m.warnings_of(full_walls).unwrap());
+            assert!(old.iter().any(|w| w.id == wall), "{set}");
+            for w in &old {
+                assert!(new.contains(w), "{set}: {w:?} is lost");
+            }
+            m.sql().execute_batch("ROLLBACK TO p; RELEASE p").unwrap();
+        }
+        // a wall written past the editor: the level fails and each wall is tried alone
+        m.sql().execute("UPDATE wall SET bx=ax, by=ay WHERE id=(SELECT min(id) FROM wall)", []).unwrap();
+        assert!(same(&m) > 0);
     }
 
     #[test]

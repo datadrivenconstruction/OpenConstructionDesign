@@ -14,6 +14,7 @@ use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs, MassMakeArgs};
 use ddc_model::{
+    Edit,
     LoadFilters,
     AlignEdge, Error, FootingSpec, LineAt, MeasureAnchor, MeasureKind, MeasureSpec, Model,
     ModifyError, Reference, RoomSpec, Spacing, Target, TopoSpec, ViewKey,
@@ -224,6 +225,8 @@ fn loads_step(
 /// An act with no element target: levels and automatic rooms.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAct {
+    /// A picture that goes under the plan when the draft is applied.
+    Picture(std::sync::Arc<super::place_underlay::Placed>),
     AddLevel { name: String, elevation: f64 },
     /// The georeference (`Model::edit_georef`); a value left out stays.
     Georef(ddc_model::GeoEdit),
@@ -268,6 +271,8 @@ pub enum ToolAct {
     AuthorScene(Box<super::scene_cmd::Scene>),
     /// A whole room: boundary walls, floor slab, room, doors and windows (`room_cmd`).
     CreateRoom(super::room_cmd::RoomArgs),
+    /// Doors and windows of each target get the hinge jamb and the side asked in words.
+    Hand(Vec<(Targets, super::hand::Hand)>),
     /// The default footing under every column of the level that has none.
     FootingsUnderColumns { level: i64 },
     /// Auto dimensions (`dims`) and tags of categories `cats` on each level, as the Annotate
@@ -1721,6 +1726,11 @@ pub fn compile_tool(
     };
     let s = match a {
         ToolAct::AuthorScene(s) => return compile_scene(cx, s, out),
+        ToolAct::Hand(asks) => return compile_hands(cx, asks, out),
+        ToolAct::Picture(p) => {
+            push(cx, out, ModelStep::Picture(p.clone()))?;
+            return Ok(());
+        }
         ToolAct::AddLevel { name, elevation } => {
             ToolStep::AddLevel { name: name.trim().to_string(), elevation: *elevation }
         }
@@ -1805,7 +1815,23 @@ pub fn compile_tool(
             for id in &build.reused {
                 cx.declared.insert(("wall".to_string(), *id));
             }
-            ToolStep::Room(build)
+            if args.openings.iter().all(|o| o.hand.is_none()) {
+                ToolStep::Room(build)
+            } else {
+                let before = super::hand::openings(&cx.ed.model).last().map_or(0, |o| o.0);
+                step(cx, ToolStep::Room(build), out)?;
+                // the room's openings are made in the order the call listed them
+                let made = super::hand::openings(&cx.ed.model).into_iter().filter(|o| o.0 > before);
+                let asks: Vec<_> = made
+                    .zip(&args.openings)
+                    .filter_map(|(o, r)| {
+                        let cat = if o.2 { "door" } else { "window" };
+                        let one = super::plan::ElRef { cat: cat.into(), id: super::plan::IdOrNew::Id(o.0) };
+                        r.hand.clone().map(|h| (Targets::Refs(vec![one]), h))
+                    })
+                    .collect();
+                return compile_hands(cx, &asks, out);
+            }
         }
         ToolAct::FootingsUnderColumns { level: lv } => {
             level(*lv)?;
@@ -2142,11 +2168,51 @@ fn compile_scene(
         super::plan::compile_delete(cx, &keys, out)?;
     }
     super::plan::compile_create(cx, s.slot0, &items, out)?;
-    if s.flips.is_empty() {
+    let door = |i: &usize| super::plan::ElRef { cat: "door".into(), id: super::plan::IdOrNew::New(s.slot0 + *i as u32) };
+    if !s.flips.is_empty() {
+        let doors = Targets::Refs(s.flips.iter().map(door).collect());
+        compile(cx, &doors, &ModifyAct::Flip { hand: true }, out)?;
+        compile(cx, &doors, &ModifyAct::Flip { hand: false }, out)?;
+    }
+    if s.hands.is_empty() {
         return Ok(());
     }
-    let door = |i: &usize| super::plan::ElRef { cat: "door".into(), id: super::plan::IdOrNew::New(s.slot0 + *i as u32) };
-    let doors = Targets::Refs(s.flips.iter().map(door).collect());
-    compile(cx, &doors, &ModifyAct::Flip { hand: true }, out)?;
-    compile(cx, &doors, &ModifyAct::Flip { hand: false }, out)
+    let asks: Vec<_> = s
+        .hands
+        .iter()
+        .map(|(i, h)| {
+            let one = super::plan::ElRef { cat: s.items[*i].cat().into(), ..door(i) };
+            (Targets::Refs(vec![one]), h.clone())
+        })
+        .collect();
+    compile_hands(cx, &asks, out)
+}
+
+fn compile_hands(
+    cx: &mut CompileCx<'_>,
+    asks: &[(Targets, super::hand::Hand)],
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
+    // rooms made by this same item have no outline until the held recompute runs
+    cx.ed.model.settle_derived()?;
+    cx.ed.model.hold_derived();
+    let site = super::hand::site(&cx.ed.model).map_err(PlanError)?;
+    let mut edits = vec![];
+    for (target, ask) in asks {
+        for k in resolve_change(cx, target)? {
+            if !flippable(&cx.ed.model, &k)? {
+                return Err(PlanError(format!("{} is not a door or window", k.text())));
+            }
+            let now = cx.ed.model.opening_swing(k.id)?;
+            let swing = super::hand::swing_of(&cx.ed.model, &site, k.id, ask, now)
+                .map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, format!("{}: {e}", k.text()))))?;
+            cx.declared.insert((k.table().to_string(), k.id));
+            edits.push(Edit::OpeningSwing { id: k.id, swing });
+        }
+    }
+    if edits.is_empty() {
+        return Ok(());
+    }
+    push(cx, out, ModelStep::Edits(edits))?;
+    Ok(())
 }

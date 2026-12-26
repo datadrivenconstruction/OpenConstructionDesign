@@ -1002,3 +1002,38 @@ fn tag_elements_tags_and_numbers_as_the_tag_and_number_tools_do() {
     let o = run_tags(&mut ed, json!({"action": "number", "refs": [format!("wall:{}", w[0])], "start": "1"}));
     assert!(o.is_error, "a wall has no mark to number: {}", o.text);
 }
+
+#[test]
+fn a_field_that_is_not_there_is_called_missing_and_a_computed_one_unchangeable() {
+    let fx = crate::geom_props::tests::fixture();
+    let (ed, ids) = (fx.ed, fx.ids);
+    let target = json!({"refs": [format!("wall:{}", ids["wall"])]});
+    let mut r = PureRun::of_editor(&ed, "uni_missing_field");
+    let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"Zone code": "A1"}}));
+    assert!(o.is_error, "{}", o.text);
+    assert!(o.text.contains("has no field or parameter") && o.text.contains("add_param {"), "{}", o.text);
+    // the answer is JSON, so the quotes of the example arrive escaped
+    let plain = o.text.replace('\\', "");
+    assert!(plain.contains(r#""ptype":"text""#) && !o.text.contains("cannot be changed"), "{}", o.text);
+    assert!(plain.contains(r#""name":"Zone code""#) && plain.contains("parameter Zone code ("), "{}", o.text);
+    let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {"volume": "3"}}));
+    assert!(o.is_error && !o.text.contains("has no field or parameter"), "{}", o.text);
+}
+
+#[test]
+fn computed_values_are_not_offered_as_new_parameters_and_a_window_keeps_its_kind() {
+    let fx = crate::geom_props::tests::fixture();
+    let (ed, ids) = (fx.ed, fx.ids);
+    let mut r = PureRun::of_editor(&ed, "uni_computed_field");
+    let target = json!({"refs": [format!("wall:{}", ids["wall"])]});
+    for (name, value) in [("is_external", "true"), ("orientation", "north")] {
+        let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": {name: value}}));
+        assert!(o.is_error && !o.text.contains("add_param {"), "{name}: {}", o.text);
+    }
+    let wall = format!("wall:{}", ids["wall"]);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": wall, "name": "is_external", "value": "true"}));
+    assert!(o.is_error && o.text.contains("computed by the program") && !o.text.contains("has no parameter"), "{}", o.text);
+    let window = format!("opening:{}", ids["opening"]);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": window, "name": "Glazing code", "value": "A1"}));
+    assert!(o.is_error && o.text.replace('\\', "").contains(r#""cats":["window"]"#), "{}", o.text);
+}

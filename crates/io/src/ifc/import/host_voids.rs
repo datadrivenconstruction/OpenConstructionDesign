@@ -6,7 +6,7 @@
 
 use ddc_geom::{poly, v2, V2};
 use ddc_model::{Error, RoofKind, Snapshots};
-use rusqlite::{params, Connection};
+use rusqlite::{OptionalExtension, params, Connection};
 
 use super::{add, snap, Entity, PSlab, Plan, Rd, Why, V3};
 
@@ -163,10 +163,10 @@ fn roof_hole(pl: &mut Plan, k: usize, ring: &[(f64, f64)]) -> Result<(), Why> {
     if !ring.iter().all(|p| poly::contains(&rings, v2(p.0, p.1))) {
         return Err("outside or across the roof edge");
     }
-    if pl.roof_holes.iter().any(|(r, h)| *r == k && same_ring(h, ring)) {
+    if pl.roof_holes.iter().any(|(r, h, _)| *r == k && same_ring(h, ring)) {
         return Ok(());
     }
-    pl.roof_holes.push((k, ring.to_vec()));
+    pl.roof_holes.push((k, ring.to_vec(), false));
     Ok(())
 }
 
@@ -202,7 +202,7 @@ pub(super) fn not_cut(pl: &mut Plan, id: u32, ty: &str, why: Why) {
 }
 
 /// Closed line sketch through `ring`.
-fn ring_sketch(ring: &[(f64, f64)]) -> ddc_geom::sketch::Sketch {
+pub(super) fn ring_sketch(ring: &[(f64, f64)]) -> ddc_geom::sketch::Sketch {
     let p = to2(ring);
     ddc_geom::sketch::Sketch {
         curves: (0..p.len())
@@ -225,11 +225,12 @@ pub(super) fn commit_roof_holes<'r>(
     db: &Connection,
     snaps: &mut Snapshots,
     roof: i64,
-    rings: impl Iterator<Item = &'r Vec<(f64, f64)>>,
+    rings: impl Iterator<Item = (&'r Vec<(f64, f64)>, bool)>,
 ) -> Result<(), Error> {
-    let texts: Vec<String> = rings
-        .map(|r| ddc_model::sketch_text(&ring_sketch(r)))
+    let holes: Vec<(String, bool)> = rings
+        .map(|(r, dormer)| (ddc_model::sketch_text(&ring_sketch(r)), dormer))
         .collect();
+    let texts: Vec<&String> = holes.iter().map(|h| &h.0).collect();
     let stale: Vec<i64> = {
         let mut st = db.prepare(
             "SELECT o.id, s.data FROM host_opening o JOIN prop p ON p.kind='host_opening'              AND p.ref=o.id AND p.key=?2 LEFT JOIN sketch s ON s.host_kind='host_opening'              AND s.host=o.id WHERE o.host_kind='roof' AND o.host=?1",
@@ -240,7 +241,7 @@ pub(super) fn commit_roof_holes<'r>(
         let mut v = vec![];
         for r in rows {
             let (id, data) = r?;
-            if data.is_none_or(|d| !texts.contains(&d)) {
+            if data.is_none_or(|d| !texts.contains(&&d)) {
                 v.push(id);
             }
         }
@@ -260,21 +261,35 @@ pub(super) fn commit_roof_holes<'r>(
             [id],
         )?;
     }
-    for text in &texts {
+    for (text, dormer) in &holes {
         let have: i64 = db.query_row(
             "SELECT count(*) FROM host_opening o JOIN sketch s ON s.host_kind='host_opening'              AND s.host=o.id WHERE o.host_kind='roof' AND o.host=?1 AND s.data=?2",
             params![roof, text],
             |r| r.get(0),
         )?;
         if have > 0 {
+            // an opening the import made follows the file: dormer or plain
+            let flip: Option<i64> = db
+                .query_row(
+                    "SELECT o.id FROM host_opening o JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id \
+                     JOIN prop p ON p.kind='host_opening' AND p.ref=o.id AND p.key=?3 \
+                     WHERE o.host_kind='roof' AND o.host=?1 AND s.data=?2 AND o.dormer<>?4",
+                    params![roof, text, MADE_KEY, dormer],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(oid) = flip {
+                snaps.save(db, "host_opening", "id", oid)?;
+                db.execute("UPDATE host_opening SET dormer=?2 WHERE id=?1", params![oid, dormer])?;
+            }
             continue;
         }
         snaps.watermark(db, "host_opening")?;
         snaps.watermark(db, "sketch")?;
         snaps.watermark(db, "prop")?;
         db.execute(
-            "INSERT INTO host_opening(host_kind, host, dormer) VALUES ('roof', ?1, 0)",
-            [roof],
+            "INSERT INTO host_opening(host_kind, host, dormer) VALUES ('roof', ?1, ?2)",
+            params![roof, dormer],
         )?;
         let oid = db.last_insert_rowid();
         db.execute(
@@ -285,6 +300,83 @@ pub(super) fn commit_roof_holes<'r>(
             "INSERT OR REPLACE INTO prop(kind, ref, key, value, unit)              VALUES ('host_opening', ?1, ?2, 1, '')",
             params![oid, MADE_KEY],
         )?;
+    }
+    Ok(())
+}
+
+fn made(db: &Connection, kind: &str, id: i64) -> Result<bool, Error> {
+    let n: i64 = db.query_row(
+        "SELECT count(*) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
+        params![kind, id, MADE_KEY],
+        |r| r.get(0),
+    )?;
+    Ok(n > 0)
+}
+
+fn mark(db: &Connection, snaps: &mut Snapshots, kind: &str, id: i64) -> Result<(), Error> {
+    snaps.watermark(db, "prop")?;
+    db.execute(
+        "INSERT OR REPLACE INTO prop(kind, ref, key, value, unit) VALUES (?1, ?2, ?3, 1, '')",
+        params![kind, id, MADE_KEY],
+    )?;
+    Ok(())
+}
+
+fn unmark(db: &Connection, snaps: &mut Snapshots, kind: &str, id: i64) -> Result<(), Error> {
+    snaps.save(db, "prop", "ref", id)?;
+    db.execute("DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key=?3", params![kind, id, MADE_KEY])?;
+    Ok(())
+}
+
+/// Arcs and join stated by `DDC_Roof`; what an earlier import made is removed when no longer stated.
+pub(super) fn commit_roof_ext(
+    db: &Connection,
+    snaps: &mut Snapshots,
+    roof: i64,
+    x: &super::RoofExtras,
+    join: Option<i64>,
+) -> Result<(), Error> {
+    if x.arcs.is_some() || join.is_some() {
+        snaps.watermark(db, "roof_ext")?;
+        snaps.save(db, "roof_ext", "roof", roof)?;
+        let (bulges, w0) = x.arcs.clone().unwrap_or_default();
+        ddc_model::put_roof_ext(db, roof, &bulges, w0, join)?;
+        mark(db, snaps, "roof_ext", roof)?;
+    } else if made(db, "roof_ext", roof)? {
+        snaps.save(db, "roof_ext", "roof", roof)?;
+        db.execute("DELETE FROM roof_ext WHERE roof=?1", [roof])?;
+        unmark(db, snaps, "roof_ext", roof)?;
+    }
+    Ok(())
+}
+
+/// Lanterns stated by `DDC_Roof`, replacing what an earlier import made; hand-made ones stay.
+pub(super) fn commit_roof_lanterns(
+    db: &Connection,
+    snaps: &mut Snapshots,
+    roof: i64,
+    x: &super::RoofExtras,
+) -> Result<(), Error> {
+    // before any delete: a freed rowid is handed out again
+    snaps.watermark(db, "skylight")?;
+    snaps.watermark(db, "prop")?;
+    let old: Vec<(i64, [f64; 5])> = {
+        let mut st = db.prepare("SELECT id, x, y, width, length, curb FROM skylight WHERE roof=?1")?;
+        let rows = st.query_map([roof], |r| Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?])))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    for (id, k) in old {
+        if !x.skylights.contains(&k) && made(db, "skylight", id)? {
+            snaps.save(db, "skylight", "id", id)?;
+            db.execute("DELETE FROM skylight WHERE id=?1", [id])?;
+            unmark(db, snaps, "skylight", id)?;
+        }
+    }
+    for &[cx, cy, width, length, curb] in &x.skylights {
+        let k = ddc_model::SkylightSpec { roof, center: (cx, cy), width, length, curb };
+        if let Some(id) = ddc_model::put_skylight(db, &k)? {
+            mark(db, snaps, "skylight", id)?;
+        }
     }
     Ok(())
 }

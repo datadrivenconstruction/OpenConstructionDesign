@@ -4,6 +4,9 @@
 //! plan of a level at a known scale, so the plan can be shown over it and compared. It is view
 //! data like every underlay: the model is not changed.
 
+use super::modify_cmds::add_op;
+use super::modify_plan::ToolAct;
+use super::plan::PlanOp;
 use super::session::{Core, Done, FromWorker};
 use super::view_tools::ViewCmd;
 use ddc_ai::CallCx;
@@ -84,7 +87,7 @@ fn m_per_px(a: &J, px: (u32, u32)) -> Result<f64, String> {
 }
 
 /// The picture's bytes: a png or jpg attachment as it is, a PDF page as its scan.
-fn picture(f: &super::attach::AttachData, page: usize) -> Result<Arc<Vec<u8>>, String> {
+pub(super) fn picture(f: &super::attach::AttachData, page: usize) -> Result<Arc<Vec<u8>>, String> {
     match f.kind {
         Kind::Image => f.bytes.clone().ok_or_else(|| "the picture is not kept".to_string()),
         Kind::Pdf => {
@@ -97,7 +100,28 @@ fn picture(f: &super::attach::AttachData, page: usize) -> Result<Arc<Vec<u8>>, S
     }
 }
 
-pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+/// `p` as it goes beside the drawings `held` (name, level, drawing) without replacing one: under
+/// its own name, or a numbered one when that is taken. None when the very picture already lies there.
+pub(super) fn beside<'a>(held: impl Iterator<Item = (&'a str, i64, &'a Underlay)> + Clone, p: &Placed) -> Option<Placed> {
+    let same = |u: &Underlay| {
+        u.images.first().zip(p.underlay.images.first()).is_some_and(|(a, b)| {
+            a.data == b.data && a.corners.iter().zip(&b.corners).all(|(x, y)| (x.0 - y.0).hypot(x.1 - y.1) < 1e-3)
+        })
+    };
+    if held.clone().any(|h| h.1 == p.level && same(h.2)) {
+        return None;
+    }
+    let taken = |n: &str| held.clone().any(|h| h.1 == p.level && h.0 == n);
+    let name = std::iter::once(p.name.clone()).chain((2..).map(|k| format!("{} ({k})", p.name))).find(|n| !taken(n))?;
+    Some(Placed { name, level: p.level, underlay: p.underlay.clone() })
+}
+
+pub fn place_underlay(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    lay(c, a, cx, None)
+}
+
+/// `draft` is the title of the draft the picture belongs to: it then comes with Apply.
+pub(super) fn lay(c: &mut Core, a: &J, cx: &CallCx<'_>, draft: Option<&str>) -> Result<Done, String> {
     let f = super::attach::shared(c, super::attach::id_of(a)?)?;
     let page = a["page"].as_u64().unwrap_or(1).max(1) as usize;
     let bytes = picture(&f, page)?;
@@ -108,26 +132,109 @@ pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
         v => super::render_req::resolve_level(v, &c.ed.levels())?,
     };
     let rot = a["rotation"].as_f64().filter(|r| r.is_finite()).unwrap_or(0.0);
-    let (anchor_px, at) = match &a["anchor"] {
+    let compare = a["compare"].as_bool().unwrap_or(false);
+    let mut read = if compare { super::plan_compare::read_picture(c, &bytes, m) } else { Err(String::new()) };
+    if let Ok(r) = &mut read {
+        r.turn(rot);
+    }
+    let (anchor_px, mut at) = match &a["anchor"] {
         J::Null => ((0.0, f64::from(h)), (0.0, 0.0)),
         v => (
             pair(v, "px")?.ok_or("anchor needs px: [x, y] in picture pixels")?,
             pair(v, "at")?.ok_or("anchor needs at: [x, y] in metres")?,
         ),
     };
+    // a comparison without an anchor finds where the picture's walls lie on ours
+    let mut aligned = !a["anchor"].is_null();
+    if compare && a["anchor"].is_null() {
+        let walls = super::plan_compare::flat(&super::plan_compare::model_walls(c, level)?);
+        if let Some(s) = read.as_ref().ok().and_then(|r| super::plan_compare::shift_between(&r.walls, &walls, 0.3)) {
+            at = s;
+            aligned = true;
+        }
+    }
+    // where the picture's lower left corner lands, its anchor turned with it
+    let (s, co) = rot.to_radians().sin_cos();
+    let pin = (anchor_px.0 * m, (f64::from(h) - anchor_px.1) * m);
+    let shift = (at.0 - (pin.0 * co - pin.1 * s), at.1 - (pin.0 * s + pin.1 * co));
     let name = if f.kind == Kind::Pdf { format!("{} p{page}", f.name) } else { f.name.clone() };
     let u = raster_underlay(&name, bytes, corners((w, h), m, rot, anchor_px, at));
-    let placed = Arc::new(Placed { name: name.clone(), level, underlay: u });
-    c.placed.retain(|p| p.name != name || p.level != level);
-    c.placed.push(placed.clone());
-    c.send(FromWorker::View(ViewCmd::PlaceUnderlay(placed)));
+    let mut placed = Placed { name: name.clone(), level, underlay: u };
+    // a comparison and a draft never take another drawing's place; a plain placing renews its own
+    let keeps = compare || draft.is_some();
+    let mut there = false;
+    if keeps {
+        let (ds, _) = crate::drawing::Drawings::for_model(&c.ed.model, 1, Default::default());
+        let stored = ds.list.iter().map(|d| (d.name.as_str(), d.level, &d.u));
+        match beside(stored.chain(c.placed.iter().map(|p| (p.name.as_str(), p.level, &p.underlay))), &placed) {
+            Some(p) => placed = p,
+            None => there = true,
+        }
+    }
+    let renamed = placed.name != name;
+    let name = placed.name.clone();
+    let placed = Arc::new(placed);
+    match draft {
+        _ if there => {}
+        Some(title) => {
+            let act = ToolAct::Picture(placed.clone());
+            let item = json!({"title": format!("{title}: the picture under the plan")});
+            add_op(c, &item, cx, PlanOp::Tool(act))?;
+        }
+        None => {
+            c.placed.retain(|p| p.name != name || p.level != level);
+            c.placed.push(placed.clone());
+            let cmd = if keeps { ViewCmd::PlaceBeside(placed.clone()) } else { ViewCmd::PlaceUnderlay(placed.clone()) };
+            c.send(FromWorker::View(cmd));
+        }
+    }
     let mut o = super::fmt::Out::new(c.max_chars);
     o.put("underlay", &json!(name));
+    if draft.is_some() && !there {
+        o.put("with_apply", &json!("the picture is a line of the draft: it is placed when the draft is applied, not before"));
+    }
+    if renamed {
+        o.put("kept", &json!("an underlay of that name was already there and is kept; this one goes beside it under its own name"));
+    }
     o.put("level", &json!(level));
     o.put("picture_px", &json!([w, h]));
     o.put("size_m", &json!([(f64::from(w) * m * 1000.0).round() / 1000.0, (f64::from(h) * m * 1000.0).round() / 1000.0]));
-    o.put("note", &json!("render_plan with underlay true shows the plan over it"));
-    Ok(o.finish().into())
+    if !compare {
+        o.put("note", &json!("render_plan with underlay true shows the plan over it"));
+        return Ok(o.finish().into());
+    }
+    // without a reading or an anchor, walls that met nowhere leave nothing to measure against
+    let lost = !aligned && !a["plan"].is_object();
+    let report = super::plan_compare::compare(c, level, &a["plan"], read.ok(), shift, a["tolerance"].as_f64())?;
+    let unmatched = report.unmatched.or(lost.then_some("the walls of the picture were not met, so no differences are listed: give anchor"));
+    match unmatched {
+        Some(why) => {
+            o.put("not_matched", &json!(why));
+        }
+        None => {
+            o.put("difference_count", &json!(report.differences.len()));
+            o.list("differences", &report.rows());
+            if !report.not_compared.is_empty() {
+                o.put("not_compared", &json!(report.not_compared));
+            }
+        }
+    }
+    o.put("px_per_m", &json!((1000.0 / m).round() / 1000.0));
+    if !aligned {
+        o.put("aligned", &json!("no: the walls of the picture were not met, so it may lie shifted; give anchor"));
+    }
+    // a picture goes only to a model that takes pictures, with the person's permission
+    let mut images = vec![];
+    if c.images && c.allow_snapshots.load(std::sync::atomic::Ordering::Relaxed) {
+        let at: Vec<(f64, f64)> = report.differences.iter().map(|d| d.at).collect();
+        let (tiles, places) = super::plan_overlay::tiles(c, &placed, m, &at)?;
+        o.put("tiles", &J::from(places));
+        o.put("look_before_done", &json!(super::plan_overlay::LOOK));
+        images = tiles;
+    } else {
+        o.put("not_compared_by_eye", &json!(super::plan_overlay::NOT_BY_EYE));
+    }
+    Ok(Done { reply: o.finish(), images })
 }
 
 #[cfg(test)]
