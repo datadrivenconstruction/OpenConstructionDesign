@@ -249,7 +249,21 @@ fn a_section_shows_the_lean_of_a_wall() {
     let _ = (o, shift, ViewPrim::DoorLeaf { opening: 0, a: (0.0, 0.0), b: (0.0, 0.0) });
     let v2 = m.section_view(&spec(ViewKind::Section, 4.6), &[]).unwrap();
     let v3 = m.section_view(&spec(ViewKind::Elevation, -1.0), &[]).unwrap();
-    for (n, v) in [("wall", &v), ("window", &v2), ("end", &v3)] {
+    let mut j = Model::open(":memory:").unwrap();
+    let up = one_wall(&mut j, 0.3, 6.0, 3.0);
+    j.add_opening(up, &win).unwrap();
+    let void = j
+        .add_mass(&ddc_model::MassSpec {
+            level: 1,
+            name: "Hole".into(),
+            void: true,
+            inplace: false,
+            form: ddc_model::Form::Cuboid { lo: (2.0, -1.0, 1.2), hi: (2.6, 1.0, 1.8) },
+        })
+        .unwrap();
+    j.join_geometry(("wall", up), ("mass", void)).unwrap();
+    let v4 = j.section_view(&spec(ViewKind::Section, 1.0), &[]).unwrap();
+    for (n, v) in [("wall", &v), ("window", &v2), ("end", &v3), ("joined", &v4)] {
         for p in &v.prims {
             eprintln!("PRIM {n} {p:?}");
         }
