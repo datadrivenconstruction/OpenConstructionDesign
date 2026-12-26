@@ -742,20 +742,21 @@ end
 local function flanged_end(p, u, dn) joint(p, u, dn) end
 
 -- supports -----------------------------------------------------------------------------
-local function baseplate(x, y)
-  box(x - 0.09, y - 0.09, 0, x + 0.09, y + 0.09, 0.012, GALV, "base plate")
+local function baseplate(x, y, z)
+  box(x - 0.09, y - 0.09, z, x + 0.09, y + 0.09, z + 0.012, GALV, "base plate")
   for _, sx in ipairs{-1, 1} do
     for _, sy in ipairs{-1, 1} do
-      local p = V(x + sx * 0.065, y + sy * 0.065, 0.012)
+      local p = V(x + sx * 0.065, y + sy * 0.065, z + 0.012)
       cyl(p, p + Z * 0.003, 0.014, BOLT, "washer")
       hex(p + Z * 0.003, Z, 0.012, 0.01, BOLT)
       cyl(p, p + Z * 0.03, 0.006, BOLT, "anchor")
     end
   end
 end
-local function post(x, y, top)
-  baseplate(x, y)
-  box(x - 0.03, y - 0.03, 0.012, x + 0.03, y + 0.03, top, GALV, "support post")
+local function post(x, y, top, z) -- z: top of the plinth it stands on
+  z = z or 0
+  baseplate(x, y, z)
+  box(x - 0.03, y - 0.03, z + 0.012, x + 0.03, y + 0.03, top, GALV, "support post")
   box(x - 0.033, y - 0.033, top, x + 0.033, y + 0.033, top + 0.006, BLACK, "end cap")
 end
 -- slotted channel from a to b (horizontal)
@@ -844,8 +845,8 @@ local function rev_motor(prof, a, b, m, name, cut)
   section_faces(prof, a, b, from, to)
 end
 
-local function pump_base(x, y0)
-  plinth(x - 0.34, y0 - 0.45, x + 0.34, y0 + 0.72, 0.09)
+local function pump_base(x, y0, tail) -- tail: room behind the frame for the isolator post
+  plinth(x - 0.34, y0 - 0.45, x + 0.34, y0 + 0.72 + tail, 0.09)
   for _, sx in ipairs{-1, 1} do
     for _, dy in ipairs{-0.30, 0.55} do
       local px, py = x + sx * 0.25, y0 + dy
@@ -871,7 +872,7 @@ local function pump_base(x, y0)
 end
 
 local function pump(x, y0, cut)
-  pump_base(x, y0)
+  pump_base(x, y0, cut and 0 or 0.20)
   local function P(y, z) return V(x, y0 + y, ZA + (z or 0)) end
   local ax = P(-0.45)
   local function r(prof, ya, yb, m, name) rev_cut(prof, P(ya), P(yb), m, name, cut) end
@@ -1072,10 +1073,11 @@ local Yce, Ycr, Ycf, Ybe, Ybf = 4.9, 5.75, 6.15, 4.9, 5.3 -- nozzle rows
 local BY, BZ0, BZ1 = 7.20, 0.42, 2.45
 local B1X, B2X = 6.05, 7.45
 local PX0, PX1 = 1.95, 2.72 -- fixed and pressure plate faces
-local function gully(x, y)
-  box(x - 0.13, y - 0.13, 0, x + 0.13, y + 0.13, 0.004, GALV, "gully frame")
-  box(x - 0.11, y - 0.11, 0.004, x + 0.11, y + 0.11, 0.005, INK, "gully sump")
-  for i = -3, 3 do box(x - 0.11, y + i * 0.03 - 0.006, 0.005, x + 0.11, y + i * 0.03 + 0.006, 0.010, GALV, "gully bar") end
+local function gully(x, y, z) -- z: top of the plinth it is set in
+  z = z or 0
+  box(x - 0.13, y - 0.13, z, x + 0.13, y + 0.13, z + 0.004, GALV, "gully frame")
+  box(x - 0.11, y - 0.11, z + 0.004, x + 0.11, y + 0.11, z + 0.005, INK, "gully sump")
+  for i = -3, 3 do box(x - 0.11, y + i * 0.03 - 0.006, z + 0.005, x + 0.11, y + i * 0.03 + 0.006, z + 0.012, GALV, "gully bar") end
 end
 if stage == 1 then
 -- shell: floor, back and left walls, door, gully and channel
@@ -1224,7 +1226,7 @@ local function buffer(x)
   cyl(dr - Z * 0.12, dr - Z * 0.17, 0.035, BRASS, "drain cock")
   bar(dr - Z * 0.145, dr - Z * 0.145 - Y * 0.11, 0.016, 0.010, WHEEL, "drain lever")
   cyl(dr - Z * 0.17, dr - Z * 0.26, 0.017, GALV, "drain tail")
-  gully(x, BY - 0.02)
+  gully(x, BY - 0.02, 0.10)
 end
 buffer(B1X)
 buffer(B2X)
@@ -1375,16 +1377,16 @@ for _, hx in ipairs{1.65, 3.55} do
   cyl(v + Z * 0.07, v + Z * 0.17, 0.030, BRASS, "spring bonnet")
   cyl(v + Z * 0.17, v + Z * 0.20, 0.022, WHEEL, "lifting cap")
   local e = v + Z * 0.035
-  local ex = hx + 1.58
+  local ex, ey = hx + 1.58, HPY0 - 0.43 -- down in front of the plinth
   cyl(e, V(ex, e.y, e.z), 0.017, GALV, "discharge pipe")
-  cyl(V(ex, e.y, e.z), V(ex, HPY0 + 0.1, e.z), 0.017, GALV, "discharge pipe")
-  cyl(V(ex, HPY0 + 0.1, e.z), V(ex, HPY0 + 0.1, 0.30), 0.017, GALV, "discharge pipe")
-  for _, p in ipairs{V(ex, e.y, e.z), V(ex, HPY0 + 0.1, e.z)} do
+  cyl(V(ex, e.y, e.z), V(ex, ey, e.z), 0.017, GALV, "discharge pipe")
+  cyl(V(ex, ey, e.z), V(ex, ey, 0.30), 0.017, GALV, "discharge pipe")
+  for _, p in ipairs{V(ex, e.y, e.z), V(ex, ey, e.z)} do
     cyl(p - Z * 0.025, p + Z * 0.025, 0.024, GALV, "elbow")
   end
-  rev({{0.022, 0}, {0.028, 0}, {0.060, 0.08}, {0.054, 0.08}}, V(ex, HPY0 + 0.1, 0.17), V(ex, HPY0 + 0.1, 0.25), GALV, "tundish")
-  cyl(V(ex, HPY0 + 0.1, 0.0), V(ex, HPY0 + 0.1, 0.17), 0.022, GALV, "tundish pipe")
-  gully(ex, HPY0 - 0.02)
+  rev({{0.022, 0}, {0.028, 0}, {0.060, 0.08}, {0.054, 0.08}}, V(ex, ey, 0.17), V(ex, ey, 0.25), GALV, "tundish")
+  cyl(V(ex, ey, 0.012), V(ex, ey, 0.17), 0.022, GALV, "tundish pipe")
+  gully(ex, ey)
   local xr = hx + 0.4
   pipe{pts = {V(xr, Ycr, HPZ + 0.085), V(xr, Ycr, 2.68)}, dn = 80, band = RET, reverse = true,
        fit = {{1, 0.22, "flex"}, {1, 0.571, "strainer", X}}, name = "hp return"}
@@ -1435,10 +1437,10 @@ local function pump_set(xs, y0, sy, band_col, dz)
     cyl(V(x + 0.085, y0 + 0.30, ZA + 0.135), V(x + 0.17, y0 + 0.30, ZA + 0.135), 0.011, MOTOR, "flexible conduit")
     cyl(V(x + 0.17, y0 + 0.30, ZA + 0.12), V(x + 0.17, y0 + 0.30, 2.62), 0.010, MOTOR, "motor cable conduit")
     -- isolator on a post beside the motor
-    post(x + 0.19, y0 + 0.66, 1.30)
-    box(x + 0.13, y0 + 0.58, 1.05, x + 0.25, y0 + 0.63, 1.25, CAB, "local isolator")
-    cyl(V(x + 0.19, y0 + 0.58, 1.15), V(x + 0.19, y0 + 0.555, 1.15), 0.035, WHEEL, "isolator knob")
-    box(x + 0.182, y0 + 0.545, 1.12, x + 0.198, y0 + 0.56, 1.18, BLACK, "isolator grip")
+    post(x + 0.19, y0 + 0.79, 1.30, 0.09)
+    box(x + 0.13, y0 + 0.71, 1.05, x + 0.25, y0 + 0.76, 1.25, CAB, "local isolator")
+    cyl(V(x + 0.19, y0 + 0.71, 1.15), V(x + 0.19, y0 + 0.685, 1.15), 0.035, WHEEL, "isolator knob")
+    box(x + 0.182, y0 + 0.675, 1.12, x + 0.198, y0 + 0.69, 1.18, BLACK, "isolator grip")
     end
   end
   local dy = y0 - 0.30
@@ -1494,9 +1496,9 @@ if stage == 6 then
 local GZ = 3.68
 for _, x in ipairs{1.42, 3.30, 5.45} do
   post(x, 4.45, GZ)
-  post(x, 6.55, GZ)
-  channel(V(x, 4.38, GZ + 0.006), V(x, 6.62, GZ + 0.006))
-  for _, q in ipairs{{4.45, 1}, {6.55, -1}} do
+  post(x, 6.53, GZ)
+  channel(V(x, 4.38, GZ + 0.006), V(x, 6.60, GZ + 0.006))
+  for _, q in ipairs{{4.45, 1}, {6.53, -1}} do
     bar(V(x, q[1], GZ - 0.30), V(x, q[1] + q[2] * 0.30, GZ), 0.035, 0.035, GALV, "knee brace")
   end
 end
@@ -1509,10 +1511,11 @@ hanger(V(4.6, Ybe, 3.38), X, 125, GZ)
 hanger(V(1.42, Ycr, 2.68), X, 100, GZ)
 hanger(V(3.30, Ycr, 2.68), X, 100, GZ)
 -- goal posts carrying the long runs to the pump sets
-for _, y in ipairs{3.55, 5.0} do
-  post(4.95, y, 3.68)
+for _, q in ipairs{{3.76, 4.95, 4.90}, {4.34, 5.65, 5.10}} do -- the second row passes in front of the heat pump
+  local y = q[1]
+  post(q[2], y, 3.68)
   post(8.45, y, 3.68)
-  channel(V(4.90, y, 3.686), V(8.50, y, 3.686))
+  channel(V(q[3], y, 3.686), V(8.50, y, 3.686))
   hanger(V(5.25, y, 3.38), Y, 125, 3.68)
   hanger(V(8.0, y, 3.22), Y, 125, 3.68)
 end
@@ -1542,9 +1545,9 @@ local function tray(a, b, w)
 end
 local TY = P2Y + 0.30
 if not plan then tray(V(0.0, TY, 2.62), V(10.2, TY, 2.62), 0.30) end
-for _, x in ipairs{0.9, 2.9, 4.9, 7.0, 10.12} do
+for _, x in ipairs{0.74, 3.27, 5.18, 7.0, 9.96} do -- feet clear of the plinths
   post(x, TY + 0.24, 2.60)
-  channel(V(x, TY + 0.27, 2.575), V(x, TY - 0.19, 2.575))
+  channel(V(x, TY + 0.27, 2.5739), V(x, TY - 0.19, 2.5739)) -- the tray rungs rest on it
 end
 for _, x in ipairs{P1[1], P1[2], P2[1], P2[2]} do
   cyl(V(x + 0.17, TY, 2.62), V(x + 0.17, TY, 2.70), 0.02, BLACK, "cable gland")
