@@ -12,6 +12,9 @@ MAT = {  # top, left (middle), right (darkest), edge
     "conc": ("#ECEEF2", "#C6CBD4", "#98A0AE", "#7D8696"),
     "steel": ("#C3D0DD", "#8FA3B9", "#667A93", "#55667D"),
     "tile": ("#EDAE8E", "#CC6E4C", "#A24E32", "#8A3F27"),
+    "glass": ("#DCEBFA", "#A9CBEE", "#7FA9D8", "#557FB0"),
+    "green": ("#BFE0B4", "#86BC79", "#5E9457", "#487540"),
+    "act": ("#9DBEF5", "#5C8EE0", "#3670D6", "#1E448F"),
 }
 
 
@@ -51,6 +54,28 @@ class Iso:
         k = self.k
         self.body.append(f'<path d="M{x0 * k:.2f} {y0 * k:.2f}L{x1 * k:.2f} {y1 * k:.2f}" stroke="{colour}" '
                          f'stroke-width="{max(w * k, 0.8):.2f}"/>')
+
+    def prism(self, profile, x0, x1, mat, contour=True):
+        """A (y, z) outline, counter-clockwise in y-right z-up, pushed along x; its end at x1 shows."""
+        top, left, right, _ = self.mat(mat)
+        edges = list(zip(profile, profile[1:] + profile[:1]))
+        for (ya, za), (yb, zb) in sorted(edges, key=lambda e: e[0][0] + e[1][0] + e[0][1] + e[1][1]):
+            ny, nz = zb - za, ya - yb
+            if ny + nz > 0.01:  # turned to the viewer
+                self.face([(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)],
+                          top if nz > ny * 0.6 else left, contour)
+        self.face([(x1, y, z) for y, z in profile], right, contour)
+
+    def slab(self, plan, z0, z1, mat, contour=True):
+        """An (x, y) outline, clockwise on screen from the back corner, raised from z0 to z1."""
+        top, left, right, _ = self.mat(mat)
+        edges = list(zip(plan, plan[1:] + plan[:1]))
+        for (xa, ya), (xb, yb) in sorted(edges, key=lambda e: e[0][0] + e[1][0] + e[0][1] + e[1][1]):
+            nx, ny = yb - ya, xa - xb
+            if nx + ny > 0.01:
+                self.face([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)],
+                          left if ny > nx else right, contour)
+        self.face([(x, y, z1) for x, y in plan], top, contour)
 
     def box(self, x0, y0, z0, x1, y1, z1, mat, contour=True):
         top, left, right, _ = self.mat(mat)

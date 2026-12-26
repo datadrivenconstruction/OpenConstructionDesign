@@ -188,8 +188,10 @@ def draw(name, m, dark):
 
 
 def write(root):
+    import solid_arch  # noqa: F401
     import solid_iso  # noqa: F401
     import solid_modify  # noqa: F401  (registers its glyphs)
+    import solid_site  # noqa: F401
     import solid_start  # noqa: F401
 
     root = Path(root)
