@@ -765,7 +765,12 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     if let Some(b) = v.section_box.filter(|_| v.turn == 0.0 && plane.is_none() && v.free.is_none()) {
         if super::boxdrag::cuts_nothing(&b, scene.bounds) {
             let t = v.nav.t("v3d.box.whole").to_owned();
-            ui.add(egui::Label::new(egui::RichText::new(t).color(ui.visuals().warn_fg_color)).wrap());
+            // wrapped to the panel's own width: an unbounded line would stretch the panel
+            let w = ui.min_rect().width().max(220.0);
+            ui.scope(|ui| {
+                ui.set_max_width(w);
+                ui.add(egui::Label::new(egui::RichText::new(t).color(ui.visuals().warn_fg_color)).wrap());
+            });
         }
     }
     ui.horizontal(|ui| {
