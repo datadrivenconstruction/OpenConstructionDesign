@@ -419,8 +419,8 @@ class T:
             got, after = middle(), exact()
             # an edit and its undo draw every map anew, for the same model
             for _ in range(2):
-                p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
-                p.act(lambda: edit("window.ddc.ed.move_selection(0.5, 0.5)", ""))
+                # in one call: a frame in between may drop the selection
+                p.act(lambda: edit("(window.ddc.ed.select_wall(0), window.ddc.ed.move_selection(0.5, 0.5))", ""))
                 p.act(lambda: edit("window.ddc.ed.run_command('edit.undo')", True))
                 p.key("Escape")
             want, fresh = middle(), exact()
