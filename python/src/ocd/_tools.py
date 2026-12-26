@@ -13,7 +13,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "add_annotation": ("edit", False, False, 1),
     "add_dims": ("edit", False, False, 1),
     "add_param": ("edit", False, False, 1),
-    "add_railing": ("edit", False, False, 1),
+    "add_railing": ("edit", False, False, 2),
     "add_ramp": ("edit", False, False, 1),
     "add_revision_cloud": ("edit", False, False, 2),
     "add_room_separator": ("edit", False, False, 1),
@@ -23,7 +23,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "array_elements": ("edit", False, False, 3),
     "attachments_list": ("query", True, False, 1),
     "attachments_read": ("query", True, False, 2),
-    "author_scene": ("edit", False, False, 4),
+    "author_scene": ("edit", False, False, 5),
     "brace_frame": ("edit", False, False, 2),
     "build_state": ("query", True, False, 1),
     "changeset_abort": ("session", True, False, 1),
@@ -32,7 +32,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "check_connections": ("query", True, False, 1),
     "check_drawings": ("query", True, False, 1),
     "check_ids": ("query", True, False, 1),
-    "check_layout": ("query", True, False, 2),
+    "check_layout": ("query", True, False, 3),
     "check_requirements": ("query", True, False, 1),
     "clash": ("query", True, False, 2),
     "clean_outline": ("edit", False, True, 1),
@@ -52,17 +52,9 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "create_grids": ("edit", False, False, 1),
     "create_issue": ("edit", False, False, 2),
     "create_level": ("edit", False, False, 1),
-    "create_room": ("edit", False, False, 3),
-<<<<<<< HEAD
+    "create_room": ("edit", False, False, 4),
     "create_schedule": ("query", True, False, 2),
     "create_section": ("edit", False, False, 2),
-||||||| 0a2395266
-    "create_schedule": ("query", True, False, 1),
-    "create_section": ("edit", False, False, 1),
-=======
-    "create_schedule": ("query", True, False, 1),
-    "create_section": ("edit", False, False, 2),
->>>>>>> f418ab12
     "create_terrain": ("edit", False, False, 3),
     "create_type": ("edit", False, False, 2),
     "create_views": ("edit", False, False, 2),
@@ -113,7 +105,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "family_reference": ("query", True, False, 1),
     "family_validate": ("query", True, False, 1),
     "find_missing": ("query", True, False, 1),
-    "flip_openings": ("edit", False, True, 2),
+    "flip_openings": ("edit", False, True, 3),
     "generate_block": ("edit", False, False, 1),
     "generate_options": ("edit", False, False, 1),
     "generate_project": ("edit", False, False, 3),
@@ -175,9 +167,9 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "place_footings": ("edit", False, False, 2),
     "place_foundation": ("edit", False, False, 1),
     "place_rooms": ("edit", False, False, 3),
-    "place_underlay": ("view", True, False, 1),
+    "place_underlay": ("view", True, False, 2),
     "place_viewport": ("edit", False, True, 1),
-    "plan_from_image": ("edit", False, False, 2),
+    "plan_from_image": ("edit", False, False, 3),
     "plan_rooms": ("query", True, False, 1),
     "plan_semantics": ("query", True, False, 1),
     "plan_station": ("edit", False, False, 2),
@@ -285,7 +277,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "check_connections": (frozenset([]), frozenset(["ids", "level", "members", "params", "selection", "type"])),
     "check_drawings": (frozenset([]), frozenset(["sheet"])),
     "check_ids": (frozenset([]), frozenset(["ifc", "limit", "path", "spec"])),
-    "check_layout": (frozenset([]), frozenset(["level", "min_width"])),
+    "check_layout": (frozenset([]), frozenset(["expect", "inventory", "level", "min_width", "tolerance"])),
     "check_requirements": (frozenset([]), frozenset(["cat", "scope"])),
     "clash": (frozenset(["a", "b", "tolerance"]), frozenset(["a", "b", "clearance", "group_by", "motion", "tolerance"])),
     "clean_outline": (frozenset(["element", "title"]), frozenset(["element", "title", "why"])),
@@ -306,16 +298,8 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "create_issue": (frozenset(["title"]), frozenset(["assignee", "description", "due", "priority", "refs", "selection", "status", "title"])),
     "create_level": (frozenset(["elevation", "name", "title"]), frozenset(["elevation", "name", "title", "why"])),
     "create_room": (frozenset(["level", "title"]), frozenset(["doors", "height", "level", "name", "polygon", "rect", "title", "use", "why", "windows"])),
-<<<<<<< HEAD
     "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "group_by", "levels", "sort", "subtotals", "title"])),
     "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "steps", "title", "why"])),
-||||||| 0a2395266
-    "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "group_by", "sort", "subtotals", "title"])),
-    "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "title", "why"])),
-=======
-    "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "group_by", "sort", "subtotals", "title"])),
-    "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "steps", "title", "why"])),
->>>>>>> f418ab12
     "create_terrain": (frozenset(["title"]), frozenset(["boundary", "downhill", "name", "points", "slope", "thickness", "title", "why", "z"])),
     "create_type": (frozenset(["cat", "name", "title"]), frozenset(["cat", "fields", "layers", "name", "title", "why"])),
     "create_views": (frozenset(["action", "title"]), frozenset(["action", "elements", "name", "sheet", "title", "views", "why"])),
@@ -366,7 +350,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "family_reference": (frozenset([]), frozenset([])),
     "family_validate": (frozenset(["text"]), frozenset(["text"])),
     "find_missing": (frozenset(["category", "param"]), frozenset(["category", "param"])),
-    "flip_openings": (frozenset(["flip", "target", "title"]), frozenset(["flip", "target", "title", "why"])),
+    "flip_openings": (frozenset(["title"]), frozenset(["each", "flip", "hinge", "opens_into", "target", "title", "why"])),
     "generate_block": (frozenset(["plots"]), frozenset(["pack", "plots", "rules", "spec", "streets", "title", "why"])),
     "generate_options": (frozenset(["request"]), frozenset(["n", "request", "sampler", "seed", "set", "vary"])),
     "generate_project": (frozenset(["spec"]), frozenset(["pack", "spec", "title", "why"])),
@@ -428,7 +412,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "place_footings": (frozenset(["level", "title"]), frozenset(["level", "title", "why"])),
     "place_foundation": (frozenset(["kind", "level", "title"]), frozenset(["depth", "edge_depth", "edge_width", "kind", "level", "ring", "thickness", "title", "top_offset", "walls", "why", "width"])),
     "place_rooms": (frozenset(["level", "title"]), frozenset(["height", "kind", "level", "name", "title", "why"])),
-    "place_underlay": (frozenset(["id"]), frozenset(["anchor", "calibrate", "id", "length_m", "level", "page", "rotation", "width_m"])),
+    "place_underlay": (frozenset(["id"]), frozenset(["anchor", "calibrate", "compare", "id", "length_m", "level", "page", "plan", "rotation", "tolerance", "width_m"])),
     "place_viewport": (frozenset(["sheet", "title", "view"]), frozenset(["at", "scale", "sheet", "title", "view", "why"])),
     "plan_from_image": (frozenset(["id", "title"]), frozenset(["calibrate", "dpi", "height_m", "id", "length_m", "level", "min_confidence", "offset", "page", "plan", "px_per_m", "rooms", "scale", "title", "why", "width_m"])),
     "plan_rooms": (frozenset([]), frozenset(["base", "options", "outline", "remove", "rooms", "storeys"])),
@@ -590,16 +574,17 @@ class Tools:
         """
         return self._run("add_param", {"cats": cats, "name": name, "ptype": ptype, "title": title, "group": group, "per_type": per_type, "unit": unit, "why": why})
 
-    def add_railing(self, *, title: str, height_m: float | None = None, level: str | None = None, path: list[list[float]] | None = None, side: str | None = None, stair: str | None = None, why: str | None = None) -> Any:
+    def add_railing(self, *, title: str, height_m: float | None = None, level: str | None = None, path: list[list[float] | dict[str, Any]] | None = None, side: str | None = None, stair: str | None = None, why: str | None = None) -> Any:
         """Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             title: Item title, shown to the person
             height_m: Rail height in metres, above 0 to 3; default 0.9
             level: With path: level:ID or the exact name; default the current level
-            path: Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level
+            path: Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level;
+            {arc: [x, y]} between two points curves through it
             side: With stair: left, right or both (default both), as seen going up
             stair: Instead of a path: stair:ID, the railing follows its edge
             why: One-sentence reason, for the history
@@ -756,9 +741,9 @@ class Tools:
         return self._run("attachments_read", {"id": id, "page": page, "pages": pages, "region": region, "rows": rows})
 
     def author_scene(self, *, title: str, families: list[dict[str, Any]] | None = None, grids: list[dict[str, Any]] | None = None, levels: list[dict[str, Any]] | None = None, program: dict[str, Any] | None = None, roofs: list[dict[str, Any]] | None = None, rooms: list[dict[str, Any]] | None = None, slabs: list[dict[str, Any]] | None = None, structure: dict[str, Any] | None = None, walls: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
-        """Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.
+        """Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. One level: items default to it. Rooms share wall axes; door/window on edge i (i to i+1), offset = centre from i.
 
-        Kind: edit; read only: False; registry version 4.
+        Kind: edit; read only: False; registry version 5.
 
         Args:
             title: Item title, shown to the person
@@ -871,16 +856,20 @@ class Tools:
         """
         return self._run("check_ids", {"ifc": ifc, "limit": limit, "path": path, "spec": spec})
 
-    def check_layout(self, *, level: int | str | None = None, min_width: float | None = None) -> Any:
-        """Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.
+    def check_layout(self, *, expect: list[dict[str, Any]] | None = None, inventory: bool | None = None, level: int | str | None = None, min_width: float | None = None, tolerance: float | None = None) -> Any:
+        """Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. inventory and expect check the model against a drawing and its room schedule. Metres.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
+            expect: The drawing's room schedule; the answer lists what differs
+            inventory: Also list rooms with areas, how every door opens, and counts per
+            level, to compare with a drawing
             level: Level id, level:ID or full name; none: every level
             min_width: Narrowest room width in metres; default 1.2
+            tolerance: Square metres an area may differ; default 0.05
         """
-        return self._run("check_layout", {"level": level, "min_width": min_width})
+        return self._run("check_layout", {"expect": expect, "inventory": inventory, "level": level, "min_width": min_width, "tolerance": tolerance})
 
     def check_requirements(self, *, cat: str | None = None, scope: Literal["all"] | dict[str, Any] | None = None) -> Any:
         """Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.
@@ -1189,7 +1178,7 @@ class Tools:
     def create_room(self, *, level: int | str, title: str, doors: list[dict[str, Any]] | None = None, height: float | None = None, name: str | None = None, polygon: list[list[float]] | None = None, rect: list[float] | None = None, use: str | None = None, why: str | None = None, windows: list[dict[str, Any]] | None = None) -> Any:
         """Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.
 
-        Kind: edit; read only: False; registry version 3.
+        Kind: edit; read only: False; registry version 4.
 
         Args:
             level: Level id (2 or level:2) or the exact level name
@@ -1302,13 +1291,7 @@ class Tools:
         return self._run("create_views", {"action": action, "title": title, "elements": elements, "name": name, "sheet": sheet, "views": views, "why": why})
 
     def define_family(self, *, family: dict[str, Any], title: str, why: str | None = None) -> Any:
-<<<<<<< HEAD
         """Plan: a family from JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], joints (moving parts):["Name hinge|slide moves(forms, nests) at(x,y,z) dir(z) range(0deg,90deg) [rest(v)] [on(Joint)] [drive(expr)]"], mates:[{flush|axis|distance|angle:[nest.ref, nest.ref], by}], tolerances:[{of, upper, lower, fit}], stacks:[{name, chain}], surfaces:[{at, text}], datums:[{name, at}], frames:[{at, kind, value, datum}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Connectors on a body, pointing out. A refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} a size too big is cut to fit; mat defaults by name; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `nests` place `families` (of: a familytype param "Family:Type" swaps them). Place via create_type (cat comp, fields.family), create_elements.
-||||||| 0a2395266
-        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: "500mm", "90deg" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
-=======
-        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
->>>>>>> f418ab12
 
         Kind: edit; read only: False; registry version 1.
 
@@ -1992,19 +1975,24 @@ class Tools:
         """
         return self._run("find_missing", {"category": category, "param": param})
 
-    def flip_openings(self, *, flip: Literal["hand", "facing"], target: dict[str, Any], title: str, why: str | None = None) -> Any:
-        """Plan: flip the hinge side or the facing of doors and windows in the target.
+    def flip_openings(self, *, title: str, each: list[dict[str, Any]] | None = None, flip: Literal["hand", "facing"] | None = None, hinge: Literal["north", "south", "east", "west", "start", "end"] | None = None, opens_into: str | None = None, target: dict[str, Any] | None = None, why: str | None = None) -> Any:
+        """Plan: hinge side and swing of doors and windows. Say where they shall be (hinge, opens_into; or each [{ref, hinge, opens_into}]), or flip to toggle. Replies with how each one now opens.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
-            flip: hand: hinge side; facing: the side the door opens to
+            title: Item title, shown to the person
+            each: Many at once, instead of target
+            flip: Toggle, hand: hinge side; facing: the side the door opens to
+            hinge: The jamb that holds the hinges: north/south/east/west (that side of
+            the opening), or start/end of the wall
+            opens_into: Where the leaf opens: a room (number, name or room:ID), outside,
+            or north/south/east/west
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
-            title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
-        return self._run("flip_openings", {"flip": flip, "target": target, "title": title, "why": why})
+        return self._run("flip_openings", {"title": title, "each": each, "flip": flip, "hinge": hinge, "opens_into": opens_into, "target": target, "why": why})
 
     def generate_block(self, *, plots: list[dict[str, Any]], pack: str | None = None, rules: dict[str, Any] | None = None, spec: dict[str, Any] | None = None, streets: list[list[list[float]]] | None = None, title: str | None = None, why: str | None = None) -> Any:
         """Plan: a block of buildings, one on each plot, from shared site rules: set-backs to streets (block.street_setback) and to neighbours (block.side_setback), clear spacing (block.spacing), sun spacing as a share of the taller height (block.sun_ratio), reach from a street (block.fire_access), storeys from the floor-area target (block.far_target, block.storeys_min, block.storeys_max) and the program by street exposure (block.corner_program, block.street_program). Plots and streets are rings [[x, y], ...] in metres in one frame; streets are areas. overrides is a spec merge patch for one plot (typology, floors, design); spec is the shared brief without footprint or origin; rules sets shared rules. Plots need not touch: a plot nearer than the clear distance pushes the facing edges back. Storeys set in overrides are kept; a plot they leave too narrow is refused with the rule. Give the streets around the block; an inner building reached across a yard needs a larger block.fire_access. Every plot is built in parallel by the same builder and gates as generate_project and becomes its own project (P1, P2...) and plan item; Apply writes the block in one step. Use one call for all the buildings of a site, not one generate_project each. Refused with every plot's reason when one does not build or the block breaks a rule; nothing is drafted then. revise_project changes one building afterwards.
@@ -2771,10 +2759,10 @@ class Tools:
         """
         return self._run("place_rooms", {"level": level, "title": title, "height": height, "kind": kind, "name": name, "why": why})
 
-    def place_underlay(self, *, id: int, anchor: dict[str, Any] | None = None, calibrate: list[float] | None = None, length_m: float | None = None, level: int | str | None = None, page: int | None = None, rotation: float | None = None, width_m: float | None = None) -> Any:
-        """Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.
+    def place_underlay(self, *, id: int, anchor: dict[str, Any] | None = None, calibrate: list[float] | None = None, compare: bool | None = None, length_m: float | None = None, level: int | str | None = None, page: int | None = None, plan: dict[str, Any] | None = None, rotation: float | None = None, tolerance: float | None = None, width_m: float | None = None) -> Any:
+        """Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it. compare true returns our plan in blue over the picture, in tiles to look at before saying done, with the differences marked and listed (also for a model built by hand): against plan (your reading of the picture, as for plan_from_image), else against the walls, doors and windows read from the picture.
 
-        Kind: view; read only: True; registry version 1.
+        Kind: view; read only: True; registry version 2.
 
         Args:
             id: Attachment id of the picture: a png or jpg, or a PDF whose page is a
@@ -2783,14 +2771,17 @@ class Tools:
             it
             calibrate: [x1, y1, x2, y2] two picture pixels (from the upper left) a known
             distance apart; needs length_m
+            compare: Also compare the level with the picture
             length_m: Real distance between the two calibrate pixels in metres
             level: Level id or full level name; default the first level
             page: PDF page, from 1; default 1
+            plan: With compare: your reading of the picture in metres
             rotation: Degrees counterclockwise about the anchor; default 0
+            tolerance: With compare: metres a wall or opening may be off; default 0.15
             width_m: Real width of the whole picture in metres; or give calibrate with
             length_m
         """
-        return self._run("place_underlay", {"id": id, "anchor": anchor, "calibrate": calibrate, "length_m": length_m, "level": level, "page": page, "rotation": rotation, "width_m": width_m})
+        return self._run("place_underlay", {"id": id, "anchor": anchor, "calibrate": calibrate, "compare": compare, "length_m": length_m, "level": level, "page": page, "plan": plan, "rotation": rotation, "tolerance": tolerance, "width_m": width_m})
 
     def place_viewport(self, *, sheet: int | str, title: str, view: str, at: list[float] | Literal["center"] | None = None, scale: int | None = None, why: str | None = None) -> Any:
         """Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.
@@ -2809,9 +2800,9 @@ class Tools:
         return self._run("place_viewport", {"sheet": sheet, "title": title, "view": view, "at": at, "scale": scale, "why": why})
 
     def plan_from_image(self, *, id: int, title: str, calibrate: list[float] | None = None, dpi: float | None = None, height_m: float | None = None, length_m: float | None = None, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, plan: dict[str, Any] | None = None, px_per_m: float | None = None, rooms: list[dict[str, Any]] | None = None, scale: float | None = None, why: str | None = None, width_m: float | None = None) -> Any:
-        """Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.
+        """Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. In plan give each door its hinge and opens_into, each room its printed area, and always furniture, stairs, terraces and railings ([] when none), each row with a confidence; what is left out or unsure comes back in check. A picture is laid under the plan and differences listed: tell the person them before saying done. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             id: Attachment id of a png, jpg, pdf, dxf or dwg
@@ -4135,16 +4126,17 @@ class AsyncTools:
         """
         return await self._run("add_param", {"cats": cats, "name": name, "ptype": ptype, "title": title, "group": group, "per_type": per_type, "unit": unit, "why": why})
 
-    async def add_railing(self, *, title: str, height_m: float | None = None, level: str | None = None, path: list[list[float]] | None = None, side: str | None = None, stair: str | None = None, why: str | None = None) -> Any:
+    async def add_railing(self, *, title: str, height_m: float | None = None, level: str | None = None, path: list[list[float] | dict[str, Any]] | None = None, side: str | None = None, stair: str | None = None, why: str | None = None) -> Any:
         """Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             title: Item title, shown to the person
             height_m: Rail height in metres, above 0 to 3; default 0.9
             level: With path: level:ID or the exact name; default the current level
-            path: Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level
+            path: Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level;
+            {arc: [x, y]} between two points curves through it
             side: With stair: left, right or both (default both), as seen going up
             stair: Instead of a path: stair:ID, the railing follows its edge
             why: One-sentence reason, for the history
@@ -4301,9 +4293,9 @@ class AsyncTools:
         return await self._run("attachments_read", {"id": id, "page": page, "pages": pages, "region": region, "rows": rows})
 
     async def author_scene(self, *, title: str, families: list[dict[str, Any]] | None = None, grids: list[dict[str, Any]] | None = None, levels: list[dict[str, Any]] | None = None, program: dict[str, Any] | None = None, roofs: list[dict[str, Any]] | None = None, rooms: list[dict[str, Any]] | None = None, slabs: list[dict[str, Any]] | None = None, structure: dict[str, Any] | None = None, walls: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
-        """Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.
+        """Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. One level: items default to it. Rooms share wall axes; door/window on edge i (i to i+1), offset = centre from i.
 
-        Kind: edit; read only: False; registry version 4.
+        Kind: edit; read only: False; registry version 5.
 
         Args:
             title: Item title, shown to the person
@@ -4416,16 +4408,20 @@ class AsyncTools:
         """
         return await self._run("check_ids", {"ifc": ifc, "limit": limit, "path": path, "spec": spec})
 
-    async def check_layout(self, *, level: int | str | None = None, min_width: float | None = None) -> Any:
-        """Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.
+    async def check_layout(self, *, expect: list[dict[str, Any]] | None = None, inventory: bool | None = None, level: int | str | None = None, min_width: float | None = None, tolerance: float | None = None) -> Any:
+        """Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. inventory and expect check the model against a drawing and its room schedule. Metres.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
+            expect: The drawing's room schedule; the answer lists what differs
+            inventory: Also list rooms with areas, how every door opens, and counts per
+            level, to compare with a drawing
             level: Level id, level:ID or full name; none: every level
             min_width: Narrowest room width in metres; default 1.2
+            tolerance: Square metres an area may differ; default 0.05
         """
-        return await self._run("check_layout", {"level": level, "min_width": min_width})
+        return await self._run("check_layout", {"expect": expect, "inventory": inventory, "level": level, "min_width": min_width, "tolerance": tolerance})
 
     async def check_requirements(self, *, cat: str | None = None, scope: Literal["all"] | dict[str, Any] | None = None) -> Any:
         """Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.
@@ -4734,7 +4730,7 @@ class AsyncTools:
     async def create_room(self, *, level: int | str, title: str, doors: list[dict[str, Any]] | None = None, height: float | None = None, name: str | None = None, polygon: list[list[float]] | None = None, rect: list[float] | None = None, use: str | None = None, why: str | None = None, windows: list[dict[str, Any]] | None = None) -> Any:
         """Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.
 
-        Kind: edit; read only: False; registry version 3.
+        Kind: edit; read only: False; registry version 4.
 
         Args:
             level: Level id (2 or level:2) or the exact level name
@@ -4847,13 +4843,7 @@ class AsyncTools:
         return await self._run("create_views", {"action": action, "title": title, "elements": elements, "name": name, "sheet": sheet, "views": views, "why": why})
 
     async def define_family(self, *, family: dict[str, Any], title: str, why: str | None = None) -> Any:
-<<<<<<< HEAD
         """Plan: a family from JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], joints (moving parts):["Name hinge|slide moves(forms, nests) at(x,y,z) dir(z) range(0deg,90deg) [rest(v)] [on(Joint)] [drive(expr)]"], mates:[{flush|axis|distance|angle:[nest.ref, nest.ref], by}], tolerances:[{of, upper, lower, fit}], stacks:[{name, chain}], surfaces:[{at, text}], datums:[{name, at}], frames:[{at, kind, value, datum}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Connectors on a body, pointing out. A refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} a size too big is cut to fit; mat defaults by name; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `nests` place `families` (of: a familytype param "Family:Type" swaps them). Place via create_type (cat comp, fields.family), create_elements.
-||||||| 0a2395266
-        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: "500mm", "90deg" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
-=======
-        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
->>>>>>> f418ab12
 
         Kind: edit; read only: False; registry version 1.
 
@@ -5537,19 +5527,24 @@ class AsyncTools:
         """
         return await self._run("find_missing", {"category": category, "param": param})
 
-    async def flip_openings(self, *, flip: Literal["hand", "facing"], target: dict[str, Any], title: str, why: str | None = None) -> Any:
-        """Plan: flip the hinge side or the facing of doors and windows in the target.
+    async def flip_openings(self, *, title: str, each: list[dict[str, Any]] | None = None, flip: Literal["hand", "facing"] | None = None, hinge: Literal["north", "south", "east", "west", "start", "end"] | None = None, opens_into: str | None = None, target: dict[str, Any] | None = None, why: str | None = None) -> Any:
+        """Plan: hinge side and swing of doors and windows. Say where they shall be (hinge, opens_into; or each [{ref, hinge, opens_into}]), or flip to toggle. Replies with how each one now opens.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
-            flip: hand: hinge side; facing: the side the door opens to
+            title: Item title, shown to the person
+            each: Many at once, instead of target
+            flip: Toggle, hand: hinge side; facing: the side the door opens to
+            hinge: The jamb that holds the hinges: north/south/east/west (that side of
+            the opening), or start/end of the wall
+            opens_into: Where the leaf opens: a room (number, name or room:ID), outside,
+            or north/south/east/west
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
-            title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
-        return await self._run("flip_openings", {"flip": flip, "target": target, "title": title, "why": why})
+        return await self._run("flip_openings", {"title": title, "each": each, "flip": flip, "hinge": hinge, "opens_into": opens_into, "target": target, "why": why})
 
     async def generate_block(self, *, plots: list[dict[str, Any]], pack: str | None = None, rules: dict[str, Any] | None = None, spec: dict[str, Any] | None = None, streets: list[list[list[float]]] | None = None, title: str | None = None, why: str | None = None) -> Any:
         """Plan: a block of buildings, one on each plot, from shared site rules: set-backs to streets (block.street_setback) and to neighbours (block.side_setback), clear spacing (block.spacing), sun spacing as a share of the taller height (block.sun_ratio), reach from a street (block.fire_access), storeys from the floor-area target (block.far_target, block.storeys_min, block.storeys_max) and the program by street exposure (block.corner_program, block.street_program). Plots and streets are rings [[x, y], ...] in metres in one frame; streets are areas. overrides is a spec merge patch for one plot (typology, floors, design); spec is the shared brief without footprint or origin; rules sets shared rules. Plots need not touch: a plot nearer than the clear distance pushes the facing edges back. Storeys set in overrides are kept; a plot they leave too narrow is refused with the rule. Give the streets around the block; an inner building reached across a yard needs a larger block.fire_access. Every plot is built in parallel by the same builder and gates as generate_project and becomes its own project (P1, P2...) and plan item; Apply writes the block in one step. Use one call for all the buildings of a site, not one generate_project each. Refused with every plot's reason when one does not build or the block breaks a rule; nothing is drafted then. revise_project changes one building afterwards.
@@ -6316,10 +6311,10 @@ class AsyncTools:
         """
         return await self._run("place_rooms", {"level": level, "title": title, "height": height, "kind": kind, "name": name, "why": why})
 
-    async def place_underlay(self, *, id: int, anchor: dict[str, Any] | None = None, calibrate: list[float] | None = None, length_m: float | None = None, level: int | str | None = None, page: int | None = None, rotation: float | None = None, width_m: float | None = None) -> Any:
-        """Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.
+    async def place_underlay(self, *, id: int, anchor: dict[str, Any] | None = None, calibrate: list[float] | None = None, compare: bool | None = None, length_m: float | None = None, level: int | str | None = None, page: int | None = None, plan: dict[str, Any] | None = None, rotation: float | None = None, tolerance: float | None = None, width_m: float | None = None) -> Any:
+        """Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it. compare true returns our plan in blue over the picture, in tiles to look at before saying done, with the differences marked and listed (also for a model built by hand): against plan (your reading of the picture, as for plan_from_image), else against the walls, doors and windows read from the picture.
 
-        Kind: view; read only: True; registry version 1.
+        Kind: view; read only: True; registry version 2.
 
         Args:
             id: Attachment id of the picture: a png or jpg, or a PDF whose page is a
@@ -6328,14 +6323,17 @@ class AsyncTools:
             it
             calibrate: [x1, y1, x2, y2] two picture pixels (from the upper left) a known
             distance apart; needs length_m
+            compare: Also compare the level with the picture
             length_m: Real distance between the two calibrate pixels in metres
             level: Level id or full level name; default the first level
             page: PDF page, from 1; default 1
+            plan: With compare: your reading of the picture in metres
             rotation: Degrees counterclockwise about the anchor; default 0
+            tolerance: With compare: metres a wall or opening may be off; default 0.15
             width_m: Real width of the whole picture in metres; or give calibrate with
             length_m
         """
-        return await self._run("place_underlay", {"id": id, "anchor": anchor, "calibrate": calibrate, "length_m": length_m, "level": level, "page": page, "rotation": rotation, "width_m": width_m})
+        return await self._run("place_underlay", {"id": id, "anchor": anchor, "calibrate": calibrate, "compare": compare, "length_m": length_m, "level": level, "page": page, "plan": plan, "rotation": rotation, "tolerance": tolerance, "width_m": width_m})
 
     async def place_viewport(self, *, sheet: int | str, title: str, view: str, at: list[float] | Literal["center"] | None = None, scale: int | None = None, why: str | None = None) -> Any:
         """Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.
@@ -6354,9 +6352,9 @@ class AsyncTools:
         return await self._run("place_viewport", {"sheet": sheet, "title": title, "view": view, "at": at, "scale": scale, "why": why})
 
     async def plan_from_image(self, *, id: int, title: str, calibrate: list[float] | None = None, dpi: float | None = None, height_m: float | None = None, length_m: float | None = None, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, plan: dict[str, Any] | None = None, px_per_m: float | None = None, rooms: list[dict[str, Any]] | None = None, scale: float | None = None, why: str | None = None, width_m: float | None = None) -> Any:
-        """Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.
+        """Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. In plan give each door its hinge and opens_into, each room its printed area, and always furniture, stairs, terraces and railings ([] when none), each row with a confidence; what is left out or unsure comes back in check. A picture is laid under the plan and differences listed: tell the person them before saying done. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             id: Attachment id of a png, jpg, pdf, dxf or dwg
