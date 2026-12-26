@@ -662,6 +662,41 @@ mod tests {
         }
     }
 
+    /// A roof from y = -6 to 6 along a line of (x, z), a quad for each part of it.
+    fn along(line: &[(f64, f64)]) -> Vec<Lid> {
+        line.windows(2)
+            .map(|w| {
+                let ((x0, z0), (x1, z1)) = (w[0], w[1]);
+                let a = (z1 - z0) / (x1 - x0);
+                lid(rect(x0, -6., x1, 6.), [a, 0., z0 - a * x0])
+            })
+            .collect()
+    }
+
+    /// One roof whose faces lie over each other: the lowest counts, and what it lies double does
+    /// not stand for the part of the room beside it.
+    #[test]
+    fn a_roof_over_itself_does_not_cover_the_room_beside_it() {
+        let r = [rect(-4., -5., 4., 5.)];
+        let step = std::f64::consts::PI / 8.0;
+        let arc = |from: i32, to: i32| -> Vec<(f64, f64)> {
+            (from..=to).map(|k| (f64::from(k) * step).sin_cos()).map(|(s, c)| (2.0 * c, 3.0 + 2.0 * s)).collect()
+        };
+        // a whole tube of radius 2 around z = 3, over half of the width: its lower half counts
+        let tube = under_roof(&r, 0.0, 6.0, &[along(&arc(0, 16))]).unwrap();
+        closed(&tube, 10.0 * (4.0 * 6.0 + 4.0 * 3.0 - 16.0 * step.sin()));
+        // open below: beyond x = ±√2 its lower faces count, between them the upper ones
+        let open = under_roof(&r, 0.0, 6.0, &[along(&arc(-2, 10))]).unwrap();
+        let (e, c) = (2f64.sqrt(), 2.0 * step.cos());
+        let (l, m) = (2.0 * step.sin(), 3.0);
+        let sides = (c - e) * (m - (e + l) / 2.0) + (2.0 - c) * (m - l / 2.0);
+        let middle = e * m + l * (2.0 + c) / 2.0 + (e - l) * (c + e) / 2.0;
+        closed(&open, 10.0 * (4.0 * 6.0 + 2.0 * (sides + middle)));
+        // an S: first and last part turn the same way and lie over each other in the middle
+        let fold = under_roof(&r, 0.0, 6.0, &[along(&[(-2., 2.), (1., 2.), (-1., 3.), (2., 3.)])]).unwrap();
+        closed(&fold, 10.0 * (4.0 * 6.0 + 3.0 * 2.0 + 3.0));
+    }
+
     /// The tiles find exactly the corners a look at all of them finds.
     #[test]
     fn corners_on_an_edge_are_all_found() {
