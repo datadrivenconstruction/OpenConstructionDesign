@@ -1,280 +1,84 @@
 name: perf
-# Throwaway: frames of the synthetic model with the settings of the app window, on one machine. Never to land.
+# Throwaway: repeats the ddc-render tests on two commits until one crashes and shows where. Never to land.
 on:
   workflow_dispatch:
+    inputs:
+      copies:
+        description: jobs per side, as a JSON list
+        default: '[1,2,3]'
+      sides:
+        description: names of the sides, as a JSON list (new, old, prev)
+        default: '["new","old"]'
 permissions:
   contents: read
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  frames:
-    name: ${{ matrix.part }} (${{ matrix.os }})
+  crash:
+    name: ${{ matrix.side }} ${{ matrix.copy }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        part: [auto-lite, balanced-quality, picture]
-        exclude:
-          - { os: windows-latest, part: picture }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 110
-    defaults:
-      run:
-        shell: bash
+        side: ${{ fromJSON(inputs.sides) }}
+        copy: ${{ fromJSON(inputs.copies) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
     env:
-      EXE: ${{ matrix.os == 'windows-latest' && '.exe' || '' }}
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
+      SIDE: ${{ matrix.side }}
     steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-        timeout-minutes: 10
+        with:
+          fetch-depth: 0
+      - name: side
+        run: |
+          case "$SIDE" in
+            new) c=61976323e4bba2615a6751fc8fa96ed6e17bc433;;
+            old) c=1b77606eaca1c0b55d49ee7bee9194a6b12d6936;;
+            prev) c=d4228a1a2fe0b803acc1f960031368826df8927d;;
+          esac
+          cp tools/crash_probe.py "$RUNNER_TEMP/"
+          git config user.name check && git config user.email check@local
+          git checkout -q "$c" && git merge --no-edit -q a8b4c910992fe0ea576246ad6c269e8a7c7b428d
+          echo "SIDE $SIDE $c tested as $(git rev-parse HEAD)"
       - name: toolchain
-        timeout-minutes: 10
         run: |
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
-      - name: software adapter
-        if: ${{ runner.os == 'Linux' }}
-        timeout-minutes: 10
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
-      - name: build each commit
-        timeout-minutes: 60
-        env:
-          COMMITS: edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 steps=3eba09d962613fd0b0f738a7776f92d100823f7c
+      - name: system libraries
         run: |
-          export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin
-          P=ddc-render; X=window_probe; [ "${{ matrix.part }}" = picture ] && { P=ddc-app; X=pic_probe; }
-          [ $P = ddc-app ] && COMMITS="maps=cf65cdf346ea93b45a519d8a992363d36ec89504 ${COMMITS#* }"
-          for c in $COMMITS; do
-            n=${c%%=*}; git fetch -q --depth 1 origin "${c#*=}"; git worktree add -q --detach "../$n" FETCH_HEAD
-            cat > "../$n/crates/render/examples/window_probe.rs" <<'R'
-          use ddc_render::{synth, wgpu};
-          fn main() {
-              let a: Vec<String> = std::env::args().collect();
-              let spec = synth::SynthSpec { elements: a[2].parse().unwrap(), tris_per_element: 100, ..Default::default() };
-              let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
-              synth::window_probe(synth::generate(&spec), (640, 360), &a[1], &a[3], &a[4], a[5].parse().unwrap(), b);
-          }
-          R
-            cat >> "../$n/crates/render/src/synth.rs" <<'R'
-
-          /// The order of settings of the app window: gfx_ui.rs `frame`, then viewport.rs.
-          pub fn window_probe(mut scene: Scene, size: (u32, u32), tag: &str, level: &str, look: &str, frames: u32, b: wgpu::Backends) {
-              use crate::graphics::{frame_fx, resolve, AdapterFacts, Adaptive, Budgets, Limits, PerfLevel, WIND_SWAY};
-              if look == "trees" {
-                  for m in scene.meshes.iter_mut().step_by(20) {
-                      Arc::make_mut(m).tag = crate::scene::tag_foliage([60, 120, 40]);
-                  }
-              }
-              let style = if look == "realistic" { VisualStyle::Realistic } else { VisualStyle::ShadedEdges };
-              let rig = pollster::block_on(rig(b, size, Quality::High, style)).unwrap();
-              let class = crate::perf::GpuClass::of(rig.info.device_type);
-              let level = PerfLevel::parse(level).unwrap();
-              let tier = resolve(level, &AdapterFacts { class, ..Default::default() }, None, false);
-              let mut ladder = Adaptive::new(Budgets::of(tier, class));
-              let mut r = Renderer::new(&rig.device, rig.targets(), &scene);
-              r.set_occlusion(&rig.device, rig.info.backend != wgpu::Backend::Gl);
-              r.set_adapter(&rig.info);
-              let mut cam = OrbitCamera::default();
-              cam.fit(&scene.bounds.unwrap(), size.0 as f32 / size.1 as f32);
-              println!("WINDOW {tag} level={} tier={tier:?} look={look} class={class:?} {}", level.key(), rig.info.name);
-              let mut last = 16.0f64;
-              let mut one = |r: &mut Renderer, cam: &OrbitCamera, moving: bool| {
-                  let rung = ladder.frame(last as f32, moving);
-                  let mut fx = frame_fx(style, ladder.budgets(), &rung, &Limits::default(), moving);
-                  fx.wind = WIND_SWAY;
-                  fx = fx.with_still_sun(moving, style.effects());
-                  if level != PerfLevel::Speed {
-                      fx = fx.with_full_still(moving);
-                  }
-                  r.set_fx(Some(fx));
-                  last = rig.frame(r, cam).0;
-                  format!("{last:.0}{}{}", if fx.shadows_live && fx.shadow_px > 0 { "s" } else { "" }, if fx.edges { "e" } else { "" })
-              };
-              let t = Instant::now();
-              let mut first = String::new();
-              let mut n = 0;
-              while n < 1000 {
-                  let s = one(&mut r, &cam, false);
-                  n += 1;
-                  if n == 1 {
-                      first = s;
-                  }
-                  if !r.chunks.frame_stats().refining {
-                      break;
-                  }
-              }
-              println!("LOAD {tag} {} {look} first={first} all={:.0}ms/{n}", level.key(), t.elapsed().as_secs_f64() * 1000.0);
-              for drag in 1..=2 {
-                  for moving in [true, false] {
-                      let v: Vec<String> = (0..if moving { frames } else { 8 })
-                          .map(|_| {
-                              if moving {
-                                  cam.orbit(0.5, 0.0);
-                              }
-                              one(&mut r, &cam, moving)
-                          })
-                          .collect();
-                      println!("FRAMES {tag} {} {look} drag{drag} {} {}", level.key(), if moving { "moving" } else { "still" }, v.join(" "));
-                  }
-              }
-              if tag == "main" {
-                  return;
-              }
-              //BOXES
-              // playback under a still camera: ten groups rise one after another
-              let tenth = (scene.meshes.iter().map(|m| m.element).max().unwrap_or(0) + 1) / 10;
-              let tl = crate::reveal::Timeline::new(
-                  30,
-                  (0..10u32)
-                      .map(|k| crate::reveal::Track {
-                          elements: (k * tenth, (k + 1) * tenth),
-                          t0: k * 5,
-                          t1: k * 5 + 40,
-                          ease: crate::reveal::Ease::Linear,
-                          effect: crate::reveal::Effect::Appear { rise: 3.0 },
-                      })
-                      .collect(),
-              );
-              let v: Vec<String> = (0..14u32)
-                  .map(|k| {
-                      r.set_reveal(Some((&tl.sample(20 + k)[..], &tl.sample_tint(20 + k)[..])));
-                      let s = one(&mut r, &cam, false);
-                      format!("{s}/{}", r.work().shadow)
-                  })
-                  .collect();
-              println!("PLAY {tag} {} {look} {}", level.key(), v.join(" "));
-              // the same view, one group of a fortieth of the model after another
-              let part = tenth / 4;
-              let tl = crate::reveal::Timeline::new(
-                  30,
-                  (0..40u32)
-                      .map(|k| crate::reveal::Track {
-                          elements: (k * part, (k + 1) * part),
-                          t0: k * 2,
-                          t1: k * 2 + 2,
-                          ease: crate::reveal::Ease::Linear,
-                          effect: crate::reveal::Effect::Appear { rise: 3.0 },
-                      })
-                      .collect(),
-              );
-              let v: Vec<String> = (0..14u32)
-                  .map(|k| {
-                      let f = 10 + 5 * k;
-                      r.set_reveal(Some((&tl.sample(f)[..], &tl.sample_tint(f)[..])));
-                      let s = one(&mut r, &cam, false);
-                      format!("{s}/{}", r.work().shadow)
-                  })
-                  .collect();
-              println!("SERIES {tag} {} {look} {}", level.key(), v.join(" "));
-              let v: Vec<String> = (0..3)
-                  .map(|_| {
-                      let s = one(&mut r, &cam, false);
-                      format!("{s}/{}", r.work().shadow)
-                  })
-                  .collect();
-              println!("STOPPED {tag} {} {look} {}", level.key(), v.join(" "));
-          }
-
-          /// Repaints of a still realistic view with the settings of the window, and the picture on screen.
-          pub fn window_picture(scene: &Scene, size: (u32, u32), tag: &str, out: &str, b: wgpu::Backends) {
-              use crate::graphics::{frame_fx, resolve, AdapterFacts, Adaptive, Budgets, Limits, PerfLevel, WIND_SWAY};
-              let style = VisualStyle::Realistic;
-              let mut rig = pollster::block_on(rig(b, size, Quality::High, style)).unwrap();
-              let tex = rig.device.create_texture(&wgpu::TextureDescriptor {
-                  label: None,
-                  size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
-                  mip_level_count: 1,
-                  sample_count: 1,
-                  dimension: wgpu::TextureDimension::D2,
-                  format: RIG_COLOR,
-                  usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-                  view_formats: &[],
-              });
-              rig.color = tex.create_view(&Default::default());
-              let class = crate::perf::GpuClass::of(rig.info.device_type);
-              let tier = resolve(PerfLevel::Balanced, &AdapterFacts { class, ..Default::default() }, None, false);
-              let mut ladder = Adaptive::new(Budgets::of(tier, class));
-              let mut r = Renderer::new(&rig.device, rig.targets(), scene);
-              r.set_occlusion(&rig.device, rig.info.backend != wgpu::Backend::Gl);
-              r.set_adapter(&rig.info);
-              let mut cam = OrbitCamera::default();
-              cam.fit(&scene.bounds.unwrap(), size.0 as f32 / size.1 as f32);
-              let row = crate::headless::padded_row(size.0, 4);
-              for k in 0..40 {
-                  let rung = ladder.frame(16.0, false);
-                  let mut fx = frame_fx(style, ladder.budgets(), &rung, &Limits::default(), false);
-                  fx.wind = WIND_SWAY;
-                  r.set_fx(Some(fx.with_still_sun(false, true).with_full_still(false)));
-                  let n = r.redraws();
-                  let ms = rig.frame(&mut r, &cam).0;
-                  let buf = rig.device.create_buffer(&wgpu::BufferDescriptor { label: None, size: u64::from(row * size.1), usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
-                  let mut enc = rig.device.create_command_encoder(&Default::default());
-                  enc.copy_texture_to_buffer(tex.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &buf, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None } }, tex.size());
-                  rig.queue.submit([enc.finish()]);
-                  buf.slice(..).map_async(wgpu::MapMode::Read, |_| ());
-                  let _ = rig.device.poll(wgpu::PollType::Wait);
-                  let px = crate::headless::unpadded(&buf.slice(..).get_mapped_range(), size, 4);
-                  let mean = px.chunks(4).map(|p| 0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])).sum::<f64>() / (px.len() / 4) as f64;
-                  println!("PICTURE {tag} frame={k} ms={ms:.0} drawn={} samples={} due={} brightness={mean:.3}", r.redraws() - n, r.accumulated(), r.accumulating());
-                  if k == 0 || k == 39 {
-                      std::fs::write(format!("{out}_{k}.rgba"), px).unwrap();
-                  }
-              }
-          }
-          R
-            sed -i '0,/\.with_categories(&self\.cats);/s//.with_categories(\&self.cats);\n        let u = if std::env::var("MEADOW").is_ok_and(|v| !v.is_empty()) { u.with_sky_preset(crate::style::SkyPreset::Noon).with_painted_sky(true) } else { u };/' "../$n/crates/render/src/synth.rs"
-            grep -c MEADOW "../$n/crates/render/src/synth.rs"
-            [ $n = steps ] && sed -i 's|//BOXES|r.set_element_boxes(scene.serial(), scene.element_boxes());|' "../$n/crates/render/src/synth.rs"
-            if [ $P = ddc-app ]; then
-              mkdir -p "../$n/crates/app/examples"
-              cat > "../$n/crates/app/examples/pic_probe.rs" <<'R'
-          use ddc_render::{is_foliage, wgpu, Scene};
-          fn main() {
-              let a: Vec<String> = std::env::args().collect();
-              let scene: Scene = ddc_app::gfx_bench::example();
-              println!("SCENE meshes={} groups={} leaves={}", scene.meshes.len(), scene.instanced.len(), scene.meshes.iter().any(|m| is_foliage(m.tag)) || scene.instanced.iter().any(|g| is_foliage(g.proto.tag)));
-              let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
-              ddc_render::synth::window_picture(&scene, (960, 600), &a[1], &a[2], b);
-          }
-          R
-              cat >> "../$n/crates/app/src/gfx_bench.rs" <<'R'
-
-          pub fn example() -> Scene {
-              let brief = serde_json::from_str(include_str!("../../io/contract/examples/brief.de-residential.json")).unwrap();
-              let (mut ed, _) = crate::link::gen::build(&brief).unwrap_or_else(|_| panic!("the example house"));
-              crate::edit3d::scene3d::compose(&mut ed).0
-          }
-          R
-            fi
-            rm -rf target/release/.fingerprint/ddc-* target/release/examples
-            (cd "../$n" && cargo build -q --release --locked -p $P --example $X) || { echo "NOT BUILT $n"; exit 1; }
-            mv "target/release/examples/$X$EXE" "../bin/$n$EXE"
-          done
-          sha256sum ../bin/*
-      - name: frames
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers gdb elfutils
+          echo "MESA $(dpkg-query -W -f '${Package} ${Version}; ' mesa-vulkan-drivers 'libllvm*' libc6) $(uname -r) cpus $(nproc)"
+          grep -m1 "model name" /proc/cpuinfo; free -m | head -2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-ubuntu-latest-ddc-app
+          save-if: false
+      - name: build
+        timeout-minutes: 25
+        env:
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
+        run: |
+          cargo test --no-run --locked -p ddc-render --lib --message-format=json > "$RUNNER_TEMP/build.json"
+          python3 - <<'P' >> "$GITHUB_ENV"
+          import json, os
+          for l in open(os.environ["RUNNER_TEMP"] + "/build.json"):
+              m = json.loads(l) if l.startswith("{") else {}
+              if m.get("executable") and m["target"]["name"] == "ddc_render": print("BIN=" + m["executable"])
+          P
+      - name: repeat
         timeout-minutes: 65
         run: |
-          if [ "${{ matrix.part }}" = picture ]; then
-            mkdir -p pics
-            for n in maps steps; do for m in "" 1; do MEADOW=$m timeout 1200 "../bin/$n$EXE" $n$m "pics/$n$m" 2>&1 | grep -E "SCENE|PICTURE|panic" || echo "$n$m no result"; done; done
-            "$(command -v python3 || command -v python)" - <<'Q'
-          import glob,struct,zlib
-          for f in glob.glob("pics/*.rgba"):
-              d=open(f,"rb").read(); w,h=960,600
-              raw=b"".join(b"\0"+d[y*w*4:(y+1)*w*4] for y in range(h)); c=lambda t,b: struct.pack(">I",len(b))+t+b+struct.pack(">I",zlib.crc32(t+b))
-              open(f[:-5]+".png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw,9))+c(b"IEND",b""))
-          Q
-            exit 0
-          fi
-          case "${{ matrix.part }}" in
-            auto-lite) V="auto:shaded lite:shaded balanced:trees";;
-            balanced-quality) V="balanced:shaded quality:shaded";;
-          esac
-          for t in 1 2; do for v in $V; do for n in edges steps; do
-            timeout 900 "../bin/$n$EXE" "$n" 20000 "${v%:*}" "${v#*:}" 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|PLAY|SERIES|STOPPED|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
-          done; done; done; true
+          mkdir -p "$RUNNER_TEMP/cores" "$RUNNER_TEMP/out"
+          sudo sysctl -w kernel.core_pattern="$RUNNER_TEMP/cores/core.%p" kernel.core_uses_pid=0
+          ulimit -c unlimited
+          cd crates/render && python3 -u "$RUNNER_TEMP/crash_probe.py"
       - uses: actions/upload-artifact@v4
-        if: ${{ matrix.part == 'picture' }}
+        if: ${{ !cancelled() }}
         with:
-          name: pictures-${{ matrix.os }}
-          path: pics/*.png
+          name: crash-${{ matrix.side }}-${{ matrix.copy }}
+          path: ${{ runner.temp }}/out
