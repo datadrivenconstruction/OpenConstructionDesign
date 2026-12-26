@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [auto-lite, balanced-quality, picture]
+        part: [auto-lite, balanced-quality]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 110
     defaults:
@@ -37,7 +37,7 @@ jobs:
       - name: build each commit
         timeout-minutes: 60
         env:
-          COMMITS: main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 repair=90f3636b860e384777d9be32217d9cd7c318d43e
+          COMMITS: edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 repair=90f3636b860e384777d9be32217d9cd7c318d43e steps=cf65cdf346ea93b45a519d8a992363d36ec89504
         run: |
           export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin
           P=ddc-render; X=window_probe; [ "${{ matrix.part }}" = picture ] && { P=ddc-app; X=pic_probe; }
@@ -117,6 +117,7 @@ jobs:
               if tag == "main" {
                   return;
               }
+              //BOXES
               // playback under a still camera: ten groups rise one after another
               let tenth = (scene.meshes.iter().map(|m| m.element).max().unwrap_or(0) + 1) / 10;
               let tl = crate::reveal::Timeline::new(
@@ -138,6 +139,28 @@ jobs:
                   })
                   .collect();
               println!("PLAY {tag} {} {look} {}", level.key(), v.join(" "));
+              // the same view, one group of a fortieth of the model after another
+              let part = tenth / 4;
+              let tl = crate::reveal::Timeline::new(
+                  30,
+                  (0..40u32)
+                      .map(|k| crate::reveal::Track {
+                          elements: (k * part, (k + 1) * part),
+                          t0: k * 2,
+                          t1: k * 2 + 2,
+                          ease: crate::reveal::Ease::Linear,
+                          effect: crate::reveal::Effect::Appear { rise: 3.0 },
+                      })
+                      .collect(),
+              );
+              let v: Vec<String> = (0..14u32)
+                  .map(|k| {
+                      let f = 10 + 5 * k;
+                      r.set_reveal(Some((&tl.sample(f)[..], &tl.sample_tint(f)[..])));
+                      one(&mut r, &cam, false)
+                  })
+                  .collect();
+              println!("SERIES {tag} {} {look} {}", level.key(), v.join(" "));
           }
 
           /// Repaints of a still realistic view with the settings of the window, and the picture on screen.
@@ -187,6 +210,7 @@ jobs:
               }
           }
           R
+            [ $n = steps ] && sed -i 's|//BOXES|r.set_element_boxes(scene.serial(), scene.element_boxes());|' "../$n/crates/render/src/synth.rs"
             if [ $P = ddc-app ]; then
               mkdir -p "../$n/crates/app/examples"
               cat > "../$n/crates/app/examples/pic_probe.rs" <<'R'
@@ -232,8 +256,8 @@ jobs:
             auto-lite) V="auto:shaded lite:shaded balanced:trees";;
             balanced-quality) V="balanced:shaded quality:shaded";;
           esac
-          for t in 1 2; do for v in $V; do for n in main edges repair; do
-            timeout 900 "../bin/$n$EXE" "$n" 20000 "${v%:*}" "${v#*:}" 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|PLAY|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
+          for t in 1 2; do for v in $V; do for n in edges repair steps; do
+            timeout 900 "../bin/$n$EXE" "$n" 20000 "${v%:*}" "${v#*:}" 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|PLAY|SERIES|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
           done; done; done; true
       - uses: actions/upload-artifact@v4
         if: ${{ matrix.part == 'picture' }}
