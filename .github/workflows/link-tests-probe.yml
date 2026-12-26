@@ -7,6 +7,10 @@ on:
     branches: [fix/idle-frames-probe-213]
 env:
   CARGO_TERM_COLOR: never
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  DDC_REQUIRE_GPU: "1"
+  DDC_GOLDEN_REQUIRE: "1"
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
@@ -29,24 +33,37 @@ jobs:
         with:
           save-if: false
       - uses: mozilla-actions/sccache-action@v0.0.9
-      - name: tests
-        env:
-          DDC_REQUIRE_GPU: "1"
-          DDC_GOLDEN_REQUIRE: "1"
+      - name: build the named tests
+        timeout-minutes: 50
         run: |
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
           export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache
-          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
-          rc=0
-          run() { echo "== $*"; "$@" > t.log 2>&1 || rc=1; grep -E "^error|panicked|FAILED|^test result: F|\.\.\. FAILED|^failures:|^    [a-z_0-9:]+$|a_kept_read|idle_frames" t.log | head -150; grep -E "^test result" t.log | awk '{p+=$4; f+=$6} END {print "passed", p, "failed", f}'; }
-          run cargo test --locked -p ddc-model --features test-hooks --no-fail-fast
-          run cargo test --locked -p ddc-cli --features link --no-fail-fast
-          run cargo test --locked -p ddc-app --features test-hooks --no-fail-fast
-          exit $rc
-      - name: red without the invalidation
+          cargo test --locked --no-run -p ddc-model --features test-hooks --lib
+          cargo test --locked --no-run -p ddc-app --features test-hooks --lib --test kept_reads --test frame_budget
+      - name: named tests
+        timeout-minutes: 30
         if: ${{ !cancelled() }}
         run: |
-          export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache
-          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+          set -o pipefail
+          rc=0
+          run() { echo "== $*"; "$@" 2>&1 | grep --line-buffered -vE '\.\.\. ok$|^ *Compiling' || rc=1; }
+          run cargo test --locked -p ddc-model --features test-hooks --lib a_kept_read
+          run cargo test --locked -p ddc-app --features test-hooks --test kept_reads
+          run cargo test --locked -p ddc-app --features test-hooks --test frame_budget -- --nocapture
+          run cargo test --locked -p ddc-app --features test-hooks --lib -- wall_ext click_edit wall_mass markup constraints
+          exit $rc
+      - name: red without the invalidation
+        timeout-minutes: 30
+        if: ${{ !cancelled() }}
+        run: |
           sed -i '/kept\.answers\.clear();/d' crates/model/src/read_cache.rs
           cargo test --locked -p ddc-model --features test-hooks --lib a_kept_read 2>&1 | grep -E "^error|^test |^test result" | head
           cargo test --locked -p ddc-app --features test-hooks --test kept_reads 2>&1 | grep -E "^error|^test |^test result" | head
+          git checkout -- crates/model/src/read_cache.rs
+      - name: the whole model crate, names what hangs
+        timeout-minutes: 30
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          cargo test --locked -p ddc-model --features test-hooks --no-fail-fast 2>&1 | grep --line-buffered -vE '\.\.\. ok$|^ *Compiling'
