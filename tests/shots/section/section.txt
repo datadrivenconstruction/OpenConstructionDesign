@@ -1,0 +1,41 @@
+# Section box and face plane as a person meets them (shots workflow, themes light dark).
+size 1366x900
+mode rect
+at 0,0
+at 8,5
+key escape
+mode select
+run view.3d
+wait 3
+quiet
+run view.section_box
+wait 4
+shot 1_box_on.png
+grip x+ in:0.45 hold
+wait 4
+shot 2_side_pulled.png
+drop
+run edit.undo
+run view.section_box
+wait 3
+run view.section_face
+tap3d 4,0,1.5
+wait 4
+shot 3_plane_on_wall.png
+grip plane n:140
+wait 4
+shot 4_plane_pulled.png
+run view.section_face
+wait 3
+tap3d 4,0,1.5
+wait 2
+run view.section_box
+wait 4
+shot 5_box_around_selection.png
+run view.section_box
+key escape
+wait 2
+zoom 3
+run view.section_box
+wait 4
+shot 6_zoomed_in.png
