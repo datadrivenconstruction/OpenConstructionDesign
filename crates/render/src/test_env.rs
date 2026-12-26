@@ -57,6 +57,15 @@ pub fn gpu_or_skip<T>(r: Result<T, String>) -> Option<T> {
     }
 }
 
+/// Tests open their devices one at a time: many at once on the software Vulkan driver crashed in
+/// `vkGetDeviceProcAddr`. Held from the instance to the device, never while drawing. `None` on
+/// Windows: `soft_device::hold` is taken inside, and a thread that has one would deadlock.
+#[cfg(test)]
+pub(crate) fn one_device_at_a_time() -> Option<std::sync::MutexGuard<'static, ()>> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    (!cfg!(windows)).then(|| LOCK.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

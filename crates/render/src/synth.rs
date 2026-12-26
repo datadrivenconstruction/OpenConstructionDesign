@@ -325,6 +325,8 @@ pub(crate) async fn rig(
     quality: Quality,
     style: VisualStyle,
 ) -> Result<Rig, String> {
+    #[cfg(test)]
+    let creating = crate::test_env::one_device_at_a_time();
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends,
         flags: wgpu::InstanceFlags::empty(),
@@ -342,6 +344,8 @@ pub(crate) async fn rig(
         .request_device(&wgpu::DeviceDescriptor::default())
         .await
         .map_err(|e| format!("no device: {e}"))?;
+    #[cfg(test)]
+    drop(creating);
     let info = adapter.get_info();
     let view = |format| {
         device
