@@ -1,0 +1,12 @@
+p='crates/model/src/lib.rs'
+s=open(p,encoding='utf-8').read()
+a='    fn hit(sql: &str) {\n'
+assert s.count(a)==1
+s=s.replace(a,a+'''        if std::env::var_os("SQLBT").is_some() {
+            let bt = std::backtrace::Backtrace::force_capture().to_string();
+            let lines: Vec<&str> = bt.lines().collect();
+            let ours: Vec<String> = lines.windows(2).filter(|w| w[0].contains("ddc_") && w[1].trim().starts_with("at ")).map(|w| format!("  {} {}", w[0].trim(), w[1].trim())).skip(1).take(7).collect();
+            println!("STMT {}\\n{}", sql.split_whitespace().collect::<Vec<_>>().join(" "), ours.join("\\n"));
+        }
+''')
+open(p,'w',encoding='utf-8',newline='\n').write(s)
