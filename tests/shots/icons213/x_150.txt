@@ -12,6 +12,12 @@ frames 12
 shot floors150.png
 key escape
 frames 6
+click-demo wall
+key ctrl+a
+frames 10
+tab modify
+frames 20
+shot modrow150.png
 tap 45,103
 frames 12
 shot modmenu150.png
