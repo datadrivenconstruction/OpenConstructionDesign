@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [edges, big]
+        part: [parts]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     defaults:
@@ -45,7 +45,7 @@ jobs:
               let spec = synth::SynthSpec { elements: a[2].parse().unwrap(), tris_per_element: 100, ..Default::default() };
               let scene = synth::generate(&spec);
               let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
-              let r = synth::bench_on(&scene, (640, 360), 3, Quality::Medium, b).unwrap();
+              let r = synth::bench_on(&scene, (640, 360), 5, if a[3] == "off" { Quality::Off } else { Quality::Medium }, b).unwrap();
               println!("FRAMES {} n={} first={:.0} settle={:.0}ms/{} moving={:.0} still={:.0} cpu={:.0} draws={} tris={} | {}", a[1], a[2],
                   r.first_frame_ms, r.settle_ms, r.settle_frames, r.moving.p50_ms, r.still.p50_ms, r.moving.cpu_p50_ms,
                   r.moving.last.draws, r.moving.last.triangles, r.adapter);
@@ -54,27 +54,24 @@ jobs:
             s="../t$k/crates/render/src/synth.rs"
             sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 4 \|\| n % 10 == 0 \|\| !s.refining { eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
             sed -i 's|^    renderer.set_fx(fx);|    let fx = fx.or_else(\|\| std::env::var("EDGES").ok().map(\|e\| { let mut f = FrameFx::from_quality(quality); f.edges = e == "all"; f.contour = e != "none"; f }));\n    renderer.set_fx(fx);|' "$s"
+            sed -i 's|^        r.prepare(&self.device, &self.queue, &mut enc, &u, self.size);|&\n        { let e = std::mem::replace(\&mut enc, self.device.create_command_encoder(\&Default::default())); self.queue.submit([e.finish()]); let _ = self.device.poll(wgpu::PollType::Wait); }\n        let pre = t.elapsed().as_secs_f64() * 1000.0;|; s|^        (t.elapsed().as_secs_f64() \* 1000.0, cpu)|        let all = t.elapsed().as_secs_f64() * 1000.0; eprintln!("PART before={pre:.0} main={:.0}", all - pre); (all, cpu)|' "$s"
+            grep -c 'PART before' "$s"
             grep -c "TRACE n=" "$s"; grep -c 'var("EDGES")' "$s"
-            (cd "../t$k" && cargo build -q --release --locked -p ddc-render --example frames_probe)
+            (cd "../t$k" && cargo build -q --release --locked -p ddc-render --example frames_probe) || { echo "NOT BUILT commit$k"; continue; }
             # every tree builds to the same file name
             cp target/release/examples/frames_probe* "../bin/" 2>/dev/null; mv ../bin/frames_probe$EXE "../bin/p$k$EXE"
           done
         env:
-          COMMITS: e456a0f8df549dbd3564fe225ad99b5b3b0a50a8 e36ef3df93df139ce688eca34267ec9d00cc88ba 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 0a23952669ad60e5a81d53b024a4e2a550a8ce96
+          COMMITS: 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 a01a7aeb0dc14e824265b210e35ee7267c1775fe 198bdcd38ee7378d15ec4819d3a8993845bc00f4 31b1b7e9c3c4175ecab7cf73eb63e1f516799730 786e69869bdad48c24d857d0104d106e43e0bc31 aecf7e7efecf3fa7ace1be8988f68c968594bc92 ef50c07fa4e52b79a44d5f991196e5d796a64a03 9779afe4f6f4239315d4a301e9901c7ac4ba2a3d e1752f10ef16739a625c0cafcbee80ff5ea3d3ea 4c31d2a570443e736a953c76497854478201af16 515aef03d00a31ca4719ff184d5c57cf25bd205e b9d46c13556a1ea93b1f45228e64ae1cd4d5f581 32ce49ed0398a043718b45fbb4fa908220b49863
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
-      - name: edges on and off in turn
-        if: ${{ matrix.part == 'edges' }}
+      - name: parts of the frame, edges off
+        if: ${{ matrix.part == 'parts' }}
         timeout-minutes: 50
         env:
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
         run: |
-          for t in 1 2; do for k in 1 2 3 4; do for e in all contour none; do
-            EDGES=$e timeout 200 "../bin/p$k$EXE" "commit$k-$e" 20000 2>/dev/null || echo "FRAMES commit$k-$e no result, exit $?"
+          for t in 1 2; do [ $t = 1 ] || [ "$RUNNER_OS" = Windows ] || break
+          for k in $(seq 1 13); do for q in medium off; do
+            echo "== commit$k $q $t"
+            EDGES=none timeout 200 "../bin/p$k$EXE" "commit$k-$q" 20000 $q 2>&1 | grep -E "PART|FRAMES|panic" || echo "FRAMES commit$k-$q no result"
           done; done; done
-      - name: refinement of 100k elements, frame by frame
-        if: ${{ matrix.part == 'big' }}
-        timeout-minutes: 50
-        env:
-          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: |
-          for k in 1 2 3 4; do echo "== commit$k"; timeout 600 "../bin/p$k$EXE" "commit$k" 100000 2>&1 || echo "FRAMES commit$k n=100000 no result, exit $?"; done
