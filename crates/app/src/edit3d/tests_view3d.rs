@@ -232,7 +232,8 @@ fn a_typed_distance_counts_with_the_cursor_outside_the_view() {
         r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
     }
     r.typed("2000");
-    r.frame(vec![Event::PointerGone]);
+    // off the view, where no ray reaches the model
+    r.frame(vec![Event::PointerMoved(egui::pos2(-40.0, -40.0))]);
     r.key(Key::Enter);
     let s = &r.a.ed.walls[0];
     let moved = s.a.x.hypot(s.a.y);
@@ -254,7 +255,8 @@ fn a_typed_width_that_does_not_fit_is_refused_not_cut() {
     r.pick(Target::new(Cat::Opening, o));
     let at = r.text_at("1200");
     r.click_at(at);
-    r.typed("9000");
+    // narrower than the wall, but not where the window stands
+    r.typed("3600");
     r.key(Key::Enter);
     let width = r.a.ed.opening(o).map(|o| o.width).unwrap();
     assert!((width - 1.2).abs() < 1e-6, "width {width}");
