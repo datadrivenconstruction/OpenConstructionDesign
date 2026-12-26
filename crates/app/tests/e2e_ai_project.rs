@@ -702,7 +702,6 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let comps = ids(&ed.model, "comp");
     let taken: Vec<_> = stay.iter().filter(|(el, _)| el.0 == "comp" && !comps.contains(&el.1)).collect();
     assert!(taken.is_empty(), "{} components lost: {:?}", taken.len(), &taken[..taken.len().min(5)]);
-||||||| base
     // the row of a key that is gone is reused in the same place only, or deleted and counted
     let stand12 = stands(&ed);
     let mut fate: BTreeMap<(&str, &str), usize> = BTreeMap::new();
