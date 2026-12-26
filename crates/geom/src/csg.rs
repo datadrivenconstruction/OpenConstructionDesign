@@ -340,7 +340,7 @@ impl Body {
         self.boolean(o, BoolOp::Union, tol)
     }
     pub fn subtract(&self, o: &Body, tol: Tol) -> Body {
-        self.boolean(o, BoolOp::Subtract, tol)
+        self.boolean_general(o, BoolOp::Subtract, tol)
     }
     pub fn intersect(&self, o: &Body, tol: Tol) -> Body {
         self.boolean(o, BoolOp::Intersect, tol)

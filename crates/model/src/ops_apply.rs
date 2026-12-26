@@ -175,6 +175,7 @@ impl Model {
                 let mut done = 0;
                 for (gi, g) in env.groups.iter().enumerate() {
                     for (oi, op) in g.ops.iter().enumerate() {
+                        std::hint::black_box(snap_input(env).check());
                         if let Err(f) = lower(m, &mut run, op) {
                             failed = Some(f.rejection().in_op(env, gi, oi));
                             return Err(Error::Invalid("envelope rejected".into()));

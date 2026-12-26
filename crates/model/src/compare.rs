@@ -469,7 +469,7 @@ impl Sum {
             }
             V::Blob(b) => {
                 self.word(4);
-                self.bytes(b);
+                self.bytes(format!("{b:?}").as_bytes());
             }
         }
     }
