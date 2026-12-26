@@ -424,3 +424,57 @@ fn a_typed_angle_turns_the_way_the_ring_is_pulled() {
     let t = d.typed(&clockwise, 45.0);
     assert!((gizmo::Drag::value(&t) + 45.0).abs() < 1e-3, "{t:?}");
 }
+
+#[test]
+fn hide_and_isolate_leave_the_camera_where_it_is() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((40.0, 0.0), (44.0, 0.0))]);
+    let w = r.walls()[0];
+    let pose = |r: &Rig| (r.a.view.camera.target, r.a.view.camera.distance);
+    let before = pose(&r);
+    for op in ["mod.isolate", "mod.reveal", "mod.hide"] {
+        r.a.ed.selection = vec![Sel::Wall(w)];
+        assert!(r.a.run(op));
+        r.settle();
+        assert_eq!(pose(&r), before, "{op}");
+    }
+}
+
+#[test]
+fn the_right_button_ends_a_wall_chain() {
+    let mut r = Rig::new(&[]);
+    r.a.view.e3.set_tool(Tool::Create(create::Kind::Wall));
+    r.settle();
+    r.click([0.0, 0.0, 0.0]);
+    r.click([4.0, 0.0, 0.0]);
+    assert!(!r.a.ed.chain().is_empty(), "a chain is being drawn");
+    let at = r.screen([4.0, 3.0, 0.0]);
+    r.frame(vec![Event::PointerMoved(at)]);
+    for pressed in [true, false] {
+        r.frame(vec![Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE }]);
+    }
+    r.settle();
+    assert!(r.a.ed.chain().is_empty(), "the chain is over");
+    assert_eq!(r.walls().len(), 1);
+}
+
+#[test]
+fn a_saved_view_restored_from_another_level_keeps_home_in_place() {
+    use crate::view3d::saved::{apply, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let ground = r.a.ed.level;
+    r.a.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(|m: &mut ddc_model::Model| m.add_level("Up", 3.0).map(|_| ())))).unwrap();
+    r.settle();
+    let up = r.a.ed.levels().into_iter().map(|l| l.0).find(|id| *id != ground).unwrap();
+    r.a.ed.set_level(up);
+    r.settle();
+    apply(&mut r.a, Action::Save("v".into()));
+    let id = r.a.view.nav.current.expect("saved");
+    r.a.ed.set_level(ground);
+    r.settle();
+    r.a.view.nav.home = Some((r.a.view.camera.pose(), r.a.view.camera.ortho));
+    let z = r.a.view.camera.target.z;
+    apply(&mut r.a, Action::Restore(id));
+    r.settle();
+    let home = r.a.view.nav.home.as_ref().unwrap().0.target.z;
+    assert!((home - (z - 3.0)).abs() < 1e-4, "home {home}, was {z} on the level below");
+}
