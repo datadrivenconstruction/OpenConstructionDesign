@@ -149,20 +149,52 @@ NIGHTLY = ("ci.yml", "perf.yml", "speed-bench.yml")
 NIGHT_H = 36  # GitHub starts a nightly up to 11 h late
 
 
-def unchecked_nights(repo, now=None):
-    """Nightlies of main within the last NIGHT_H hours that were cancelled or never started and have no
-    finished run of the same commit after them. A red one was checked: it is not named here."""
+def did_the_night(repo, flow, source, r, want):
+    """Whether this run finished the work of the nightly `flow`. A run by hand can be a gate or measure something
+    else, and perf.yml has a weekly schedule without the budgets: the jobs tell."""
+    if r["status"] != "completed" or r["conclusion"] not in ("success", "failure"):
+        return False
+    if flow == "speed-bench.yml" or (flow == "ci.yml" and r["event"] == "schedule"):
+        return True
+    jobs = ci_skip.api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+    if flow == "ci.yml":
+        return ci_skip.is_finished(jobs, "full", want)
+    if source == "perf.yml" and r["event"] != "schedule":
+        return False
+    return any(j["name"] in (BUDGETS, "perf budgets / " + BUDGETS) and j["conclusion"] in ("success", "failure") for j in jobs)
+
+
+def is_weekly(repo, r):
+    """A scheduled perf.yml run that leaves the budgets out is not the nightly."""
+    jobs = ci_skip.api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+    return [j["conclusion"] for j in jobs if j["name"] == BUDGETS] == ["skipped"]
+
+
+def unchecked_nights(repo, now=None, want=None):
+    """Nightlies of main within the last NIGHT_H hours that were cancelled, are unfinished or never started, and
+    whose work no later run did: of the same commit on any branch, or on main for one that never started.
+    A red one was checked: it is not named here."""
     now, out = now or datetime.datetime.now(datetime.timezone.utc), []
     since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if want is None:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            want = ci_skip.units(f.read())
+
+    def runs(flow, query):
+        return [(source, r) for source in ((flow, "ci.yml") if flow == "perf.yml" else (flow,))
+                for r in ci_skip.api(f"repos/{repo}/actions/workflows/{source}/runs?{query}&per_page=100", "workflow_runs")
+                if r["event"] == "workflow_dispatch" or (r["event"] == "schedule" and source == flow)]
     for flow in NIGHTLY:
-        runs = [r for r in ci_skip.api(f"repos/{repo}/actions/workflows/{flow}/runs?branch=main&created=%3E%3D{since}"
-                                       "&per_page=100", "workflow_runs") if r["event"] in ("schedule", "workflow_dispatch")]
-        done = [r for r in runs if r["status"] == "completed" and r["conclusion"] in ("success", "failure")]
-        nights = [r for r in runs if r["event"] == "schedule"]
-        if not nights and not done:
+        found = runs(flow, f"branch=main&created=%3E%3D{since}")
+        nights = [r for _, r in found if r["event"] == "schedule" and not (flow == "perf.yml" and is_weekly(repo, r))]
+        if not nights and not any(did_the_night(repo, flow, source, r, want) for source, r in found):
             out.append(f"{flow}: no nightly since {since}")
         for r in nights:
-            if r not in done and not any(d["head_sha"] == r["head_sha"] and d["created_at"] > r["created_at"] for d in done):
+            if r["status"] == "completed" and r["conclusion"] in ("success", "failure"):
+                continue
+            if not any(d["head_sha"] == r["head_sha"] and d["created_at"] > r["created_at"]
+                       and did_the_night(repo, flow, source, d, want) for source, d in runs(flow, f"head_sha={r['head_sha']}")):
                 out.append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is {r['conclusion'] or r['status']}")
     return out
 
@@ -188,7 +220,7 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nig
     need_perf(repo, sha, perf)
     open_ = nights(repo)
     if open_:
-        raise Refused("NOT CHECKED, start it again on the same commit and run this job once it has finished:\n"
+        raise Refused("NOT CHECKED, re-run that nightly run itself (gh run rerun <id>) and run this job once it has finished:\n"
                       + "\n".join(open_))
     run(["gh", "release", "edit", tag, "-R", repo, "--title", f"OpenConstructionDesign {tag}", "--draft=false",
          "--verify-tag"])
