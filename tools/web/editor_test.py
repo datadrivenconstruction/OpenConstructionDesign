@@ -366,7 +366,8 @@ class T:
     def web_6_a_turned_view_keeps_whole_shadows(self):
         """WebGL2: while the view turns only the near shadow map is drawn, over a cleared part of the
         atlas; the picture at rest is the one with every map drawn anew."""
-        ctx = self.context(WIDE)
+        # small: this level on a software adapter pays per pixel, and a screenshot waits for the queue
+        ctx = self.context({"width": 900, "height": 620})
         ctx.add_init_script("localStorage.setItem('ddc.prefs', 'gfx_level=balanced\\n')")
         p = self.demo(ctx)
         p.act(lambda: p.key("Control+3"))
@@ -381,9 +382,9 @@ class T:
 
             p.g.mouse.move(5, 5)
             p.settle()
-            return Image.open(io.BytesIO(p.g.screenshot())).convert("RGB").crop((520, 220, 1080, 720))
+            return Image.open(io.BytesIO(p.g.screenshot(timeout=240_000))).convert("RGB").crop((300, 200, 640, 460))
 
-        x, y = 800, 480
+        x, y = 450, 330
         start, before = middle(), maps()
         for _ in range(3):
             # short: a long turn on a slow adapter gives up its shadows until it ends
@@ -401,7 +402,9 @@ class T:
             p.g.keyboard.up("Shift")
             p.settle()
         got, after = middle(), maps()
-        self.shot(p, "view_3d_turned")
+        if self.shots:
+            start.save(self.shots / "view_3d_before.png")
+            got.save(self.shots / "view_3d_turned.png")
         assert got.tobytes() != start.tobytes(), "the view did not turn"
         frames, singles = (b - a for a, b in zip(before, after))
         assert frames >= 6, f"only {frames} frames drew shadows"
@@ -414,7 +417,8 @@ class T:
         want = middle()
         assert maps()[1] >= after[1] + 2, "the edit did not draw the maps anew"
         off = sum(a != b for a, b in zip(got.getdata(), want.getdata()))
-        self.shot(p, "view_3d_turned_anew")
+        if self.shots:
+            want.save(self.shots / "view_3d_turned_anew.png")
         assert off == 0, f"{off} pixels differ from the picture with fresh shadows"
         assert not p.errors, p.errors
 
