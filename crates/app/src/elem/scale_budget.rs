@@ -33,7 +33,7 @@ fn r2(v: f64) -> f64 {
 }
 
 /// Peak private memory of this process (committed, never shared with a file), bytes; `None` where it
-/// cannot be asked. Stands here whole: the pair copies this file alone into the tree of the last release.
+/// cannot be asked. Stands here: the pair copies this file alone into the tree of an older release.
 #[cfg(windows)]
 struct PrivatePeak;
 
@@ -75,7 +75,7 @@ impl PrivatePeak {
 #[cfg(not(windows))]
 struct PrivatePeak {
     stop: std::sync::mpsc::Sender<()>,
-    thread: std::thread::JoinHandle<u64>,
+    thread: std::thread::JoinHandle<Option<u64>>,
 }
 
 #[cfg(not(windows))]
@@ -88,7 +88,7 @@ impl PrivatePeak {
 
     fn start() -> Self {
         let (stop, stopped) = std::sync::mpsc::channel::<()>();
-        let thread = std::thread::spawn(move || {
+        let work = move || {
             let mut top = Self::now();
             while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) =
                 stopped.recv_timeout(std::time::Duration::from_millis(20))
@@ -96,13 +96,14 @@ impl PrivatePeak {
                 top = top.max(Self::now());
             }
             top.max(Self::now())
-        });
+        };
+        let thread = crate::jobs::spawn_guarded("private-peak", work, |_| ()).unwrap();
         Self { stop, thread }
     }
 
     fn bytes(self) -> Option<u64> {
         let _ = self.stop.send(());
-        self.thread.join().ok().filter(|b| *b > 0)
+        self.thread.join().ok().flatten().filter(|b| *b > 0)
     }
 }
 
