@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+name: model tests stress probe
+# PROBE, not for merge
+on:
+  push:
+    branches: [fix/idle-frames-stress-213]
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  DDC_REQUIRE_GPU: "1"
+  DDC_GOLDEN_REQUIRE: "1"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers gdb
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - name: build
+        timeout-minutes: 30
+        run: cargo test --locked --no-run -p ddc-model --features test-hooks
+      - name: twenty runs
+        timeout-minutes: 330
+        run: python3 -u .github/stress/watch.py
