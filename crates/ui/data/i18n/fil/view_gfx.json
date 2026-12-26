@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Kinokontrol ng template na “{name}”: {fields}",
  "view_gfx.vv.detail": "Antas ng detalye",
  "view_gfx.vv.thin": "Manipis na linya",
+ "view_gfx.vv.marks": "Mga marka ng constraint",
  "view_gfx.vv.tab.categories": "Mga kategorya",
  "view_gfx.vv.tab.filters": "Mga filter",
  "view_gfx.vv.category": "Kategorya",

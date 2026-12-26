@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Il modello «{name}» controlla: {fields}",
  "view_gfx.vv.detail": "Livello di dettaglio",
  "view_gfx.vv.thin": "Linee sottili",
+ "view_gfx.vv.marks": "Simboli dei vincoli",
  "view_gfx.vv.tab.categories": "Categorie",
  "view_gfx.vv.tab.filters": "Filtri",
  "view_gfx.vv.category": "Categoria",

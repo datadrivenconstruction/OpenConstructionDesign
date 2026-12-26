@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Vorlage „{name}“ steuert: {fields}",
  "view_gfx.vv.detail": "Detailgrad",
  "view_gfx.vv.thin": "Dünne Linien",
+ "view_gfx.vv.marks": "Abhängigkeitssymbole",
  "view_gfx.vv.tab.categories": "Kategorien",
  "view_gfx.vv.tab.filters": "Filter",
  "view_gfx.vv.category": "Kategorie",

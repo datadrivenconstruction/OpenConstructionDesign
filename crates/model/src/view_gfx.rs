@@ -300,6 +300,8 @@ pub struct ViewGfx {
     pub grids_3d: bool,
     /// Load values drawn over the elements; off unless switched on.
     pub show_loads: bool,
+    /// Constraint marks of unselected elements are left off the plan; on screen only.
+    pub hide_marks: bool,
     pub filters: Vec<FilterUse>,
     /// Plan view range; stored only when it differs from the default.
     pub range: ViewRange,
@@ -342,6 +344,9 @@ impl ViewGfx {
         }
         if self.show_loads {
             j["show_loads"] = json!(true);
+        }
+        if self.hide_marks {
+            j["hide_marks"] = json!(true);
         }
         if self.range != ViewRange::default() {
             j["range"] = self.range.to_json();
@@ -397,6 +402,7 @@ impl ViewGfx {
             categories,
             grids_3d: j["grids_3d"].as_bool().unwrap_or(false),
             show_loads: j["show_loads"].as_bool().unwrap_or(false),
+            hide_marks: j["hide_marks"].as_bool().unwrap_or(false),
             filters,
             range: ViewRange::from_json(&j["range"]),
             render: crate::view_render::ViewRender::from_json(&j["render"]),
@@ -441,6 +447,7 @@ impl ViewGfx {
                     self.categories = from.categories.clone();
                     self.grids_3d = from.grids_3d;
                     self.show_loads = from.show_loads;
+                    self.hide_marks = from.hide_marks;
                 }
                 TemplateField::Filters => self.filters = from.filters.clone(),
                 TemplateField::ViewRange => self.range = from.range,
@@ -500,7 +507,7 @@ impl TemplateField {
         match self {
             TemplateField::Detail => a.detail == b.detail,
             TemplateField::ThinLines => a.thin_lines == b.thin_lines,
-            TemplateField::Categories => a.categories == b.categories && a.grids_3d == b.grids_3d && a.show_loads == b.show_loads,
+            TemplateField::Categories => a.categories == b.categories && a.grids_3d == b.grids_3d && a.show_loads == b.show_loads && a.hide_marks == b.hide_marks,
             TemplateField::Filters => a.filters == b.filters,
             TemplateField::ViewRange => a.range == b.range,
         }

@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "템플릿 “{name}”이(가) 제어함: {fields}",
  "view_gfx.vv.detail": "상세 수준",
  "view_gfx.vv.thin": "가는선",
+ "view_gfx.vv.marks": "구속 표시",
  "view_gfx.vv.tab.categories": "카테고리",
  "view_gfx.vv.tab.filters": "필터",
  "view_gfx.vv.category": "카테고리",

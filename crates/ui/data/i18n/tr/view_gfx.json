@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "“{name}” şablonu denetliyor: {fields}",
  "view_gfx.vv.detail": "Detay düzeyi",
  "view_gfx.vv.thin": "İnce çizgiler",
+ "view_gfx.vv.marks": "Kısıtlama işaretleri",
  "view_gfx.vv.tab.categories": "Kategoriler",
  "view_gfx.vv.tab.filters": "Filtreler",
  "view_gfx.vv.category": "Kategori",

@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Predložak „{name}” upravlja: {fields}",
  "view_gfx.vv.detail": "Razina detalja",
  "view_gfx.vv.thin": "Tanke linije",
+ "view_gfx.vv.marks": "Oznake ograničenja",
  "view_gfx.vv.tab.categories": "Kategorije",
  "view_gfx.vv.tab.filters": "Filtri",
  "view_gfx.vv.category": "Kategorija",

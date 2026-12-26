@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "टेम्पलेट “{name}” नियंत्रित करता है: {fields}",
  "view_gfx.vv.detail": "विवरण स्तर",
  "view_gfx.vv.thin": "पतली रेखाएँ",
+ "view_gfx.vv.marks": "बाध्यता चिह्न",
  "view_gfx.vv.tab.categories": "श्रेणियाँ",
  "view_gfx.vv.tab.filters": "फ़िल्टर",
  "view_gfx.vv.category": "श्रेणी",

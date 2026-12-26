@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "“{name}” shabloni boshqaradi: {fields}",
  "view_gfx.vv.detail": "Detal darajasi",
  "view_gfx.vv.thin": "Ingichka chiziqlar",
+ "view_gfx.vv.marks": "Cheklov belgilari",
  "view_gfx.vv.tab.categories": "Kategoriyalar",
  "view_gfx.vv.tab.filters": "Filtrlar",
  "view_gfx.vv.category": "Kategoriya",

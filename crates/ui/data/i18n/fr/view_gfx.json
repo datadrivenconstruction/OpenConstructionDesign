@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Commandes du gabarit « {name} » : {fields}",
  "view_gfx.vv.detail": "Niveau de détail",
  "view_gfx.vv.thin": "Traits fins",
+ "view_gfx.vv.marks": "Repères de contraintes",
  "view_gfx.vv.tab.categories": "Catégories",
  "view_gfx.vv.tab.filters": "Filtres",
  "view_gfx.vv.category": "Catégorie",

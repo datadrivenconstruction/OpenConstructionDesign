@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Sjabloon “{name}” bepaalt: {fields}",
  "view_gfx.vv.detail": "Detailniveau",
  "view_gfx.vv.thin": "Dunne lijnen",
+ "view_gfx.vv.marks": "Beperkingssymbolen",
  "view_gfx.vv.tab.categories": "Categorieën",
  "view_gfx.vv.tab.filters": "Filterinstellingen",
  "view_gfx.vv.category": "Categorie",

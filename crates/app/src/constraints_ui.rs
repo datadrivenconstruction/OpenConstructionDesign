@@ -227,6 +227,8 @@ pub fn remove(ed: &mut Editor, id: i64) {
 #[derive(Debug, Clone)]
 pub struct Marker {
     pub id: i64,
+    /// The wall the badge sits on.
+    pub wall: i64,
     pub at: V2,
     pub kind: ConstraintKind,
     /// Locked length in the project units; the stored value (metres) is never changed.
@@ -287,6 +289,7 @@ pub fn markers_in(m: &Model, ru: bool, u: Units) -> Vec<Marker> {
         let p = (a + b) * 0.5 + t * (0.45 * k as f64) - n * 0.35;
         out.push(Marker {
             id,
+            wall: w,
             at: p,
             kind: s.kind,
             value: value_text(s.kind, s.value, ru, u),
@@ -305,6 +308,14 @@ pub fn marker_size(text_w: f32, line_h: f32) -> egui::Vec2 {
     )
 }
 
+/// The badges this plan shows: all of them, or with the marks switched off those of the selected walls.
+fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
+    let v = ddc_model::ViewKey::Plan(ed.level);
+    let hide = ed.model.view_gfx(v).is_ok_and(|g| g.effective.hide_marks);
+    let sel = if hide { selected_walls(ed) } else { vec![] };
+    all.iter().filter(|m| !hide || sel.contains(&m.wall)).collect()
+}
+
 pub fn paint(
     painter: &egui::Painter,
     ed: &Editor,
@@ -315,7 +326,7 @@ pub fn paint(
     use egui::{pos2, vec2, Color32, FontId, Rect, Stroke, StrokeKind};
     let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-    for mk in kept_markers(ed).iter() {
+    for mk in shown(ed, &kept_markers(ed)) {
         let gal = mk
             .value
             .clone()
@@ -348,7 +359,8 @@ pub fn paint(
 /// Clicking a constraint badge removes it; true if consumed.
 pub fn click(ed: &mut Editor, p: V2) -> bool {
     let r = ed.tool.radius;
-    let hit = markers(&ed.model)
+    let all = markers(&ed.model);
+    let hit = shown(ed, &all)
         .into_iter()
         .map(|mk| (mk.id, (mk.at - p).len()))
         .filter(|x| x.1 <= r)
@@ -563,6 +575,55 @@ mod tests {
         ConstraintKind::LevelGap,
         ConstraintKind::TopToLevel,
     ];
+
+    #[test]
+    fn marks_switched_off_leave_only_those_of_the_selection() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 2.0), (5.0, 2.0))]);
+        let (a, b) = (ed.walls[0].id, ed.walls[1].id);
+        for (kind, walls) in [(ConstraintKind::LockLength, vec![a]), (ConstraintKind::Parallel, vec![a, b])] {
+            ed.model.add_constraint(&ConstraintSpec { kind, walls, value: None }).unwrap();
+        }
+        ed.reload().unwrap();
+        let all = markers(&ed.model);
+        assert_eq!(shown(&ed, &all).len(), 2, "on by default");
+
+        let v = ddc_model::ViewKey::Plan(ed.level);
+        let set = |ed: &mut Editor, hide: bool| {
+            let mut g = ed.model.view_gfx(v).unwrap().own;
+            g.hide_marks = hide;
+            ed.model.set_view_gfx(v, &g).unwrap();
+        };
+        set(&mut ed, true);
+        assert!(shown(&ed, &all).is_empty());
+        // an unseen badge takes no click: the click would delete its constraint
+        ed.tool.radius = 0.1;
+        assert!(!click(&mut ed, all[0].at));
+        assert_eq!(ed.model.constraints().unwrap().len(), 2);
+        ed.selection = vec![Sel::Wall(a)];
+        assert_eq!(shown(&ed, &all).len(), 1);
+        ed.selection = vec![Sel::Wall(b)];
+        assert_eq!(shown(&ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>(), vec![b]);
+        ed.selection.clear();
+        set(&mut ed, false);
+        assert_eq!(shown(&ed, &all).len(), 2);
+    }
+
+    #[test]
+    fn the_marks_switch_is_kept_with_the_view() {
+        let path = std::env::temp_dir().join(format!("ocd-marks-{}.ocd", std::process::id()));
+        let path = path.to_str().unwrap();
+        let mut m = Model::open(path).unwrap();
+        let v = ddc_model::ViewKey::Plan(m.add_level("L1", 0.0).unwrap());
+        let mut g = m.view_gfx(v).unwrap().own;
+        assert!(!g.hide_marks && !g.to_json().contains("hide_marks"));
+        g.hide_marks = true;
+        m.set_view_gfx(v, &g).unwrap();
+        drop(m);
+        let again = Model::open(path).unwrap().view_gfx(v).unwrap().effective.hide_marks;
+        let _ = std::fs::remove_file(path);
+        assert!(again);
+    }
 
     /// Two parallel walls 5 m long, 2 m apart, one length lock and one distance lock.
     fn locked_model() -> (Model, i64, i64) {

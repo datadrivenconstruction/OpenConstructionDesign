@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
+- The constraint marks of walls can be switched off per plan view (Visibility/Graphics, "Constraint marks"). On by default; the marks of selected walls stay.
 - Walls that run through each other are no longer counted twice: quantities, 3D, plans, sections and IFC export give the shared space to one wall. The layer of higher priority stays, then the higher wall, then the one drawn first, over the height both have. Wall volumes of such projects become smaller. Walls taken out of the joints, leaning walls and stacked wall types are not cut.
 - Where three or more walls meet at a point, the piece between them follows the raised or lowered bottom of its wall, and under a lined roof the top of its layer. Net wall volumes at such points change slightly in existing projects, also where no walls cross.
 - An opening in the wall that stays is open through the wall it crosses; an opening in the other wall no longer cuts the one that stays.

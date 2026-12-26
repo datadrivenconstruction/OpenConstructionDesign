@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Шаблон «{name}» керує: {fields}",
  "view_gfx.vv.detail": "Рівень деталізації",
  "view_gfx.vv.thin": "Тонкі лінії",
+ "view_gfx.vv.marks": "Значки залежностей",
  "view_gfx.vv.tab.categories": "Категорії",
  "view_gfx.vv.tab.filters": "Фільтри",
  "view_gfx.vv.category": "Категорія",

@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Загвар “{name}” удирдана: {fields}",
  "view_gfx.vv.detail": "Задралтын түвшин",
  "view_gfx.vv.thin": "Нимгэн шугам",
+ "view_gfx.vv.marks": "Хязгаарлалтын тэмдэг",
  "view_gfx.vv.tab.categories": "Ангилал",
  "view_gfx.vv.tab.filters": "Шүүлтүүрүүд",
  "view_gfx.vv.category": "Ангилал",

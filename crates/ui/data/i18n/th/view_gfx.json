@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "แม่แบบ “{name}” ควบคุม: {fields}",
  "view_gfx.vv.detail": "ระดับรายละเอียด",
  "view_gfx.vv.thin": "เส้นบาง",
+ "view_gfx.vv.marks": "เครื่องหมายข้อจำกัด",
  "view_gfx.vv.tab.categories": "หมวดหมู่",
  "view_gfx.vv.tab.filters": "ตัวกรอง",
  "view_gfx.vv.category": "หมวดหมู่",

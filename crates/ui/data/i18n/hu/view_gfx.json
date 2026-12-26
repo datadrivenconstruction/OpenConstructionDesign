@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "A(z) „{name}” sablon vezérli: {fields}",
  "view_gfx.vv.detail": "Részletességi szint",
  "view_gfx.vv.thin": "Vékony vonalak",
+ "view_gfx.vv.marks": "Kényszerjelölések",
  "view_gfx.vv.tab.categories": "Kategóriák",
  "view_gfx.vv.tab.filters": "Szűrők",
  "view_gfx.vv.category": "Kategória",
