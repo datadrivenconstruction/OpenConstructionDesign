@@ -1,6 +1,6 @@
 # Probe, never merged: what the edges cost, cause by cause, on one machine.
 name: branch-check
-run-name: edge repair, gaps under a pixel and open ground (probe)
+run-name: edge repair, the picture test and its control (probe)
 on:
   workflow_dispatch:
 permissions:
@@ -12,89 +12,25 @@ defaults:
   run:
     shell: bash
 jobs:
-  pictures:
+  test:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 80
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: { os: [windows-latest, ubuntu-latest] }
+    env: { WGPU_BACKEND: "${{ matrix.os == 'windows-latest' && 'dx12' || 'vulkan' }}" }
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-        with: { path: probe }
-      - uses: actions/checkout@v4
-        with: { ref: a8b4c910992fe0ea576246ad6c269e8a7c7b428d, path: main }
-      - uses: actions/checkout@v4
-        with: { ref: 0bbe259b70ab56b3a774218a5f7b08ae0ad2231b, path: gate }
-      - uses: actions/checkout@v4
-        with: { ref: dc580fad40262cab8ffaa2e590db0e4fa1b83d44, path: before }
+        with: { ref: 8df5223b9c8b7b036792c2157a83e9407d51a3b4, fetch-depth: 5 }
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
-      - name: build
+      - name: repaired, then the pass before the repair
         run: |
-          P=probe/.github/probe; mkdir -p bin; py=$(command -v python || command -v python3)
-          for t in main before gate; do
-            $py $P/variants.py patch main $t; mkdir -p $t/crates/render/examples; cp $P/frames.rs $t/crates/render/examples/edge_frames.rs
-            mkdir -p $t/crates/render/examples; cp $P/shots.rs $t/crates/render/examples/edge_shots.rs
-            (cd $t && cargo build -q --release --locked -p ddc-render --example edge_shots --example edge_frames) 2>&1 | grep -A12 "^error" && exit 1
-            e=$t/target/release/examples/edge_shots; [ -f $e.exe ] && e=$e.exe; cp $e bin/shots_$t.exe
-            [ -f ${e/shots/frames} ] && cp ${e/shots/frames} bin/$t.exe
-          done
-          mkdir -p bin/sh; cp main/crates/render/src/mesh.wgsl bin/sh/base.wgsl; cp $P/measure.sh bin/; sha256sum bin/*.exe
-      - uses: actions/upload-artifact@v4
-        with: { name: "bin-${{ matrix.os }}", path: bin }
-      - name: pictures
-        env: { WGPU_BACKEND: "${{ runner.os == 'Windows' && 'dx12' || 'vulkan' }}", PROBE_ALL: "1" }
-        run: |
-          set -o pipefail
-          py=$(command -v python || command -v python3); mkdir -p main_ again reads full early
-          $py probe/.github/probe/variants.py shaders main sh
-          say() { echo "SET $1"; shift; env "$@"; }
-          say "main (no such pass)" X=1 bin/shots_main.exe main_
-          say "main again" X=1 bin/shots_main.exe again
-          say "fewer reads (no such pass)" PROBE_MESH=sh/repair.wgsl bin/shots_main.exe reads
-          say "repair, pass off" PROBE_NO_GATE=1 bin/shots_gate.exe full | tee off.log
-          say "repair" X=1 bin/shots_gate.exe early | tee on.log
-          grep -q "pass: OFF" off.log; grep -q "pass: ON" on.log
-          $py probe/.github/probe/variants.py zoom main_ early zoom_
-          echo "WITHOUT and WITH the early exit"; $py probe/.github/probe/variants.py compare full early early_exit | tee early_exit.log
-          echo "MAIN twice"; $py probe/.github/probe/variants.py compare main_ again twice | tee twice.log
-          echo "MAIN and fewer reads"; $py probe/.github/probe/variants.py compare main_ reads reads_ | tee reads.log
-          echo "MAIN and the whole repair"; $py probe/.github/probe/variants.py compare main_ early repair | tee repair.log
-          test "$(wc -l < early_exit.log)" -eq 38
-          ! grep -v ": 0 pixels differ" early_exit.log repair.log twice.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pictures-${{ matrix.os }}
-          path: |
-            early_exit
-            repair
-            zoom_
-            off.log
-            on.log
-            early_exit.log
-            repair.log
-            twice.log
-            reads.log
-  frames:
-    needs: pictures
-    if: always()
-    runs-on: windows-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix: { samples: [1, 4] }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: bin-windows-latest, path: bin }
-      - name: frames in turn
-        run: |
-          export ONLY="all before gate gate-off"; export SCENE=20000
-          for k in full wide loose; do KIND=$k sh bin/measure.sh bin ${{ matrix.samples }} 640 360; done | tee frames.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: frames-${{ matrix.samples }}
-          path: frames.log
+          t() { cargo test --release --locked -p ddc-render --lib edges_tests::hidden_edges_that_leave -- --nocapture > $1.log 2>&1; r=$?; grep -E "px differ|test result|^error|skipped" $1.log || true; return $r; }
+          echo "== repaired"; t new || exit 1
+          grep -q "1 passed" new.log; ! grep -q skipped new.log
+          git checkout -q dc580fad40262cab8ffaa2e590db0e4fa1b83d44 -- crates/render/src/line_gate.wgsl; git diff --cached --stat
+          echo "== control"; if t old; then echo "CONTROL GREEN"; exit 1; fi
+          grep -q "px differ" old.log
