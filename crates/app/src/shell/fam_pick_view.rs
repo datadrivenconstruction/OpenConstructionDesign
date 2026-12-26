@@ -239,7 +239,7 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
         resp.scroll_to_me(None);
     }
     let s = th.sem();
-    let (fill, line) = if on {
+    let (fill, edge) = if on {
         (s.selection_bg, s.accent)
     } else if resp.hovered() || resp.has_focus() {
         (ddc_ui::theme::over_rgba(s.bg_hover, s.bg_panel), s.border_strong)
@@ -247,7 +247,7 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
         (s.bg_panel, s.border_subtle)
     };
     let width = if on { stroke::HAIRLINE * 2.0 } else { stroke::HAIRLINE };
-    ui.painter().rect(rect, th.radius("lg"), fill, egui::Stroke::new(width, line), egui::StrokeKind::Inside);
+    ui.painter().rect(rect, th.radius("lg"), fill, egui::Stroke::new(width, edge), egui::StrokeKind::Inside);
     let rtl = cat.lang.is_rtl();
     // `x` runs from the leading edge
     let place = |x: f32, width: f32| if rtl { rect.right() - x - width } else { rect.left() + x };

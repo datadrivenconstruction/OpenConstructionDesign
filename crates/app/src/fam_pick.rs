@@ -143,23 +143,6 @@ pub(crate) fn simple(scope: Scope, w: f64, h: f64) -> Option<Item> {
 /// The mark in the used list for the plain fill of `kind` ("door", "window").
 pub(crate) const SIMPLE: &str = "simple";
 
-/// The plain door or window a tool places while no family is chosen, in the sizes `w` x `h`.
-pub(crate) fn simple(scope: Scope, w: f64, h: f64) -> Option<Item> {
-    use ddc_geom::component::gen;
-    let def = match scope {
-        Scope::Door => gen::door(gen::DoorKind::Single),
-        Scope::Window => gen::window(gen::WindowKind::Fixed),
-        _ => return None,
-    };
-    let f = Arc::new(Family::parse(&def).ok()?);
-    let mut it = item(&f, "", &[], Source::Project, None, hash_of(&def));
-    (it.width, it.height) = (Some(w), Some(h));
-    Some(it)
-}
-
-/// The mark in the used list for the plain fill of `kind` ("door", "window").
-pub(crate) const SIMPLE: &str = "simple";
-
 fn hash_of(def: &str) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let mut h = DefaultHasher::new();
