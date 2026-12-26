@@ -48,6 +48,25 @@ def mono(name):
     return add
 
 
+ELEMENTS = {}
+
+
+def element(*names):
+    """A material object: fn(master, dark) returns the finished svg parts (solid_iso.py)."""
+
+    def add(fn):
+        for n in names:
+            ELEMENTS[n] = fn
+        return fn
+
+    return add
+
+
+def svg_of(m, parts, own="1"):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{m}" height="{m}" viewBox="0 0 {m} {m}"'
+            f' fill="none" stroke-linecap="round" stroke-linejoin="round" data-own="{own}">{"".join(parts)}</svg>')
+
+
 def num(v):
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
@@ -149,9 +168,7 @@ class Canvas:
         self.out.append(f'<path d="{d}" stroke="{self.tone(tone)}" stroke-width="{num(width)}"/>')
 
     def svg(self):
-        m = self.m
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{m}" height="{m}" viewBox="0 0 {m} {m}"'
-                f' fill="none" stroke-linecap="round" stroke-linejoin="round" data-own="1">{"".join(self.out)}</svg>')
+        return svg_of(self.m, self.out)
 
 
 def arrow(tip, direction, half, head, shaft, length):
@@ -162,6 +179,8 @@ def arrow(tip, direction, half, head, shaft, length):
 
 
 def draw(name, m, dark):
+    if name in ELEMENTS:
+        return svg_of(m, ELEMENTS[name](m, dark), "material")
     g = Canvas(m, dark)
     g.name = name
     GLYPHS[name](g)
@@ -169,6 +188,7 @@ def draw(name, m, dark):
 
 
 def write(root):
+    import solid_iso  # noqa: F401
     import solid_modify  # noqa: F401  (registers its glyphs)
     import solid_start  # noqa: F401
 
@@ -176,13 +196,13 @@ def write(root):
     for style, dark in (("solid_light", False), ("solid_dark", True)):
         for m in MASTERS:
             (root / style / str(m)).mkdir(parents=True, exist_ok=True)
-            for name in GLYPHS:
+            for name in [*GLYPHS, *ELEMENTS]:
                 (root / style / str(m) / f"{name}.svg").write_text(draw(name, m, dark), encoding="utf-8")
     for style in ("lines", "lines_active"):
         for m in (16, 20, 24, 32):
             for name in MONO:
                 (root / style / str(m) / f"{name}.svg").write_text(draw(name, m, False), encoding="utf-8")
-    print(len(GLYPHS), "glyphs written")
+    print(len(GLYPHS) + len(ELEMENTS), "glyphs written")
 
 
 if __name__ == "__main__":

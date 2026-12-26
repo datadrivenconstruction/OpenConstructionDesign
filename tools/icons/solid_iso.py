@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+"""Material objects of the Solid style: 2:1 isometric, light from the top left, tones without
+inner outlines (rules: tools/icons/RULES.md). World x runs down-right, y down-left, z up, in
+32-grid units; 16 and 20 px have front views of their own on the 16 grid."""
+from solid import element
+
+INK = "#3D4657"
+MAT = {  # top, left (middle), right (darkest), edge
+    "brick": ("#F3C9AE", "#DB8A66", "#B5623F", "#9C5234"),
+    "wood": ("#E6C69C", "#C69360", "#9C6E41", "#7F5730"),
+    "conc": ("#ECEEF2", "#C6CBD4", "#98A0AE", "#7D8696"),
+    "steel": ("#C3D0DD", "#8FA3B9", "#667A93", "#55667D"),
+    "tile": ("#EDAE8E", "#CC6E4C", "#A24E32", "#8A3F27"),
+}
+
+
+def lift(colour, by=0.16):
+    """A dark tone raised so that it still stands off the dark panel."""
+    return "#" + "".join(f"{round(v + (255 - v) * by):02X}" for v in bytes.fromhex(colour[1:]))
+
+
+class Iso:
+    def __init__(self, m, dark, ox=16, oy=16):
+        self.m, self.dark, self.ox, self.oy = m, dark, ox, oy
+        self.k = m / 32
+        self.dx = self.dy = 0
+        self.halo, self.body, self.seen = [], [], []
+
+    def mat(self, name):
+        top, left, right, edge = MAT[name]
+        return (top, left, lift(right), lift(edge)) if self.dark else (top, left, right, edge)
+
+    def p(self, x, y, z):
+        return (self.ox + self.dx + (x - y), self.oy + self.dy + (x + y) / 2 - z)
+
+    def d(self, pts):
+        # every vertex on a whole pixel of the master: the 2:1 steps stay regular
+        return "M" + "L".join(f"{round(a * self.k):g} {round(b * self.k):g}" for a, b in pts) + "Z"
+
+    def face(self, pts3, fill, contour=True):
+        flat_ = [self.p(*q) for q in pts3]
+        self.seen += flat_
+        d = self.d(flat_)
+        if contour:
+            self.halo.append(d)
+        self.body.append(f'<path d="{d}" fill="{fill}"/>')
+
+    def line(self, a, b, colour, w=0.8):
+        (x0, y0), (x1, y1) = self.p(*a), self.p(*b)
+        k = self.k
+        self.body.append(f'<path d="M{x0 * k:.2f} {y0 * k:.2f}L{x1 * k:.2f} {y1 * k:.2f}" stroke="{colour}" '
+                         f'stroke-width="{max(w * k, 0.8):.2f}"/>')
+
+    def box(self, x0, y0, z0, x1, y1, z1, mat, contour=True):
+        top, left, right, _ = self.mat(mat)
+        self.face([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], left, contour)
+        self.face([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], right, contour)
+        self.face([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], top, contour)
+
+    def parts(self):
+        ink = [] if self.dark else [f'<path d="{"".join(self.halo)}" stroke="{INK}" stroke-width="2" fill="{INK}"/>']
+        return ink + self.body
+
+
+def flat(m, dark, solid_, detail=()):
+    """A front view on the 16 grid: (path, fill) pairs; `solid_` also makes the contour."""
+    halo = "".join(d for d, _ in solid_)
+    if dark:
+        edges = {t[k] for t in MAT.values() for k in (2, 3)}
+        solid_ = [(d, lift(f) if f in edges else f) for d, f in solid_]
+        detail = [(d, lift(f) if f in edges else f) for d, f in detail]
+    ink = [] if dark else [f'<path d="{halo}" stroke="{INK}" stroke-width="1" fill="{INK}"/>']
+    body = ink + [f'<path d="{d}" fill="{f}"/>' for d, f in list(solid_) + list(detail)]
+    return body if m == 16 else [f'<g transform="scale({m / 16:g})">'] + body + ["</g>"]
+
+
+def rc(x0, y0, x1, y1):
+    return f"M{x0} {y0}H{x1}V{y1}H{x0}Z"
+
+
+def wall_b(g):
+    """Two walls meeting in a corner, seen from inside the room."""
+    L, T, H = 14, 4, 13
+    g.ox, g.oy = 16, 1 + H + 1
+    g.box(0, 0, 0, L, T, H, "brick")
+    g.box(0, T, 0, T, L, H, "brick")
+    edge = g.mat("brick")[3]
+    if g.m >= 24:
+        for z in (4.5, 9):
+            g.line((T, T, z), (L, T, z), edge)
+            g.line((T, T, z), (T, L, z), edge)
+
+
+def wall_16(m, dark):
+    b = MAT["brick"]
+    return flat(m, dark, [(rc(1, 3, 15, 14), b[1]), (rc(1, 3, 15, 5), b[0])],
+                [(rc(1, 8, 15, 9), b[3]), (rc(1, 11, 15, 12), b[3]), (rc(7, 5, 8, 8), b[3]),
+                 (rc(4, 9, 5, 11), b[3]), (rc(11, 9, 12, 11), b[3]), (rc(7, 12, 8, 14), b[3])])
+
+
+# ---- door ----------------------------------------------------------------
+def door_front(m, dark):
+    """Front view: a thin frame, the dark opening and the leaf swung well out with its handle."""
+    w, c = MAT["wood"], MAT["conc"]
+    edge = lift(w[2]) if dark else w[2]
+    body = flat(16, dark, [("M2 1H14V15H12V3H4V15H2Z", c[1]), (rc(4, 3, 12, 15), INK if not dark else "#0E1013"),
+                 ("M4 3L9 6V16L4 15Z", w[1])],
+                [(rc(2, 1, 14, 2), c[0]), ("M9 6L11 5V15L9 16Z", edge), ("M5 5L8 7V8L5 7Z", w[0]), ("M5 12L8 12.5V14.5L5 14Z", w[0]),
+                 (rc(6, 9, 8, 11), INK)])
+    return [f'<g transform="scale({m / 16:g})">'] + body + ["</g>"]
+
+
+def _roof(g, L, W, H, t, mirror):
+    tile, wood = g.mat("tile"), g.mat("wood")
+    mid = W / 2
+    ridge0, ridge1 = (0, mid, H), (L, mid, H)
+    eave0, eave1 = (0, W, 0), (L, W, 0)
+    back1 = (L, 0, 0)
+    # the slope that faces the viewer, then the gable boards under both slopes, then the eaves edge
+    g.face([ridge0, ridge1, eave1, eave0], tile[1])
+    g.face([ridge1, eave1, (L, W, -t), (L, mid, H - t)], wood[2])
+    g.face([ridge1, (L, mid, H - t), (L, 0, -t), back1], wood[1])
+    g.face([eave0, eave1, (L, W, -t), (0, W, -t)], tile[2])
+    g.line(ridge0, ridge1, tile[0], 1.4)
+    if g.m >= 24:
+        for f in ((1 / 3, 2 / 3) if g.m >= 32 else (0.5,)):
+            y, z = mid + (W - mid) * f, H * (1 - f)
+            g.line((0, y, z), (L, y, z), tile[2])
+
+
+def roof_a(g):
+    g.ox, g.oy = 13, 13
+    _roof(g, 17, 14, 11, 2.5, False)
+
+
+def roof_16(m, dark):
+    t, w = MAT["tile"], MAT["wood"]
+    return flat(m, dark, [("M8 3L16 11V13L14 13L8 7L2 13L0 13V11Z", t[1])],
+                [("M8 3L16 11V12L8 4L0 12V11Z", t[0]), ("M3.5 13L8 8.5L12.5 13Z", w[0])])
+
+
+def stair_a(g):
+    """Solid flight of four steps with a side stringer."""
+    n, run, rise, W = 4, 4.5, 4, 9
+    g.ox, g.oy = 12, 17.5
+    for i in range(n):  # the highest step stands at the back
+        g.box(i * run, 0, 0, (i + 1) * run, W, (n - i) * rise, "conc")
+    g.face([(0, W, n * rise - 4), (0, W, n * rise), (n * run, W, rise), (n * run, W, 0), (n * run - 4, W, 0)],
+           g.mat("wood")[1], False)
+
+
+def stair_16(m, dark):
+    c, w = MAT["conc"], MAT["wood"]
+    steps = "M15 14H1V11H4.5V8H8V5H11.5V2H15Z"
+    return flat(m, dark, [(steps, c[1])],
+                [(rc(1, 11, 4.5, 12), c[0]), (rc(4.5, 8, 8, 9), c[0]), (rc(8, 5, 11.5, 6), c[0]),
+                 (rc(11.5, 2, 15, 3), c[0]), ("M4 14L15 4.5V7.5L7.5 14Z", w[1])])
+
+
+def register(name, big, small):
+    def draw(m, dark):
+        if m <= 20 or big is None:
+            return (small or big)(m, dark)
+        probe = Iso(m, dark)
+        big(probe)
+        xs, ys = zip(*probe.seen)
+        g = Iso(m, dark)
+        # drawn again with the bounding box on the centre, moved by whole pixels only
+        g.dx, g.dy = (round((16 - (min(v) + max(v)) / 2) * g.k) / g.k for v in (xs, ys))
+        big(g)
+        return g.parts()
+
+    element(name)(draw)
+
+
+register("wall", wall_b, wall_16)
+register("door", None, door_front)
+register("roof", roof_a, roof_16)
+register("stair", stair_a, stair_16)

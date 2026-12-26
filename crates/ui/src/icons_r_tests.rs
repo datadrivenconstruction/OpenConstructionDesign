@@ -399,7 +399,8 @@ fn own_solid_icons_keep_the_drawing_rules() {
                 let half_m = m as f32 / 2.0;
                 let (dx, dy) = ((x0 + x1) as f32 / 2.0 - half_m, (y0 + y1) as f32 / 2.0 - half_m);
                 let checks = [
-                    ("paths", svg.matches("<path ").count() <= 10),
+                    // a material object has a path per lit face
+                    ("paths", svg.matches("<path ").count() <= if svg.contains(r#"data-own="material""#) { 16 } else { 10 }),
                     ("centre", dx.abs() <= off && dy.abs() <= off),
                     ("crisp", half as f32 <= soft * drawn as f32),
                     ("contrast", seen as f32 >= 0.6 * edge as f32),
