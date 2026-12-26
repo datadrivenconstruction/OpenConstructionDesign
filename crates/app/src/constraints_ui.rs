@@ -308,12 +308,25 @@ pub fn marker_size(text_w: f32, line_h: f32) -> egui::Vec2 {
     )
 }
 
-/// The badges this plan shows: all of them, or with the marks switched off those of the selected walls.
+/// The badges this plan shows: those of the walls it shows (`ed.walls` holds them during a frame),
+/// inside its crop region; with the marks switched off only those of the selected walls.
 fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
+    if all.is_empty() {
+        return vec![];
+    }
     let v = ddc_model::ViewKey::Plan(ed.level);
+    let walls: std::collections::HashSet<i64> = ed.walls.iter().map(|w| w.id).collect();
+    let crop = ed.model.read_cached("badge_crop", ed.level, 0, || ed.model.view_crop(v)).ok().flatten();
+    let inside = |p: V2| {
+        crop.is_none_or(|c| {
+            (c[0].min(c[2])..=c[0].max(c[2])).contains(&p.x) && (c[1].min(c[3])..=c[1].max(c[3])).contains(&p.y)
+        })
+    };
     let hide = ed.model.view_gfx(v).is_ok_and(|g| g.effective.hide_marks);
     let sel = if hide { selected_walls(ed) } else { vec![] };
-    all.iter().filter(|m| !hide || sel.contains(&m.wall)).collect()
+    all.iter()
+        .filter(|m| walls.contains(&m.wall) && inside(m.at) && (!hide || sel.contains(&m.wall)))
+        .collect()
 }
 
 pub fn paint(
