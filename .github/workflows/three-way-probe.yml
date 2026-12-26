@@ -2,7 +2,7 @@ name: three way probe
 # Throwaway: 3D at 20k elements of the joined branch and two releases, in turn on one machine. Never to land.
 on:
   push:
-    branches: [fix/three-way-probe-213]
+    branches: [fix/three-way-probe2-213]
 permissions:
   contents: read
 env:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     defaults:
@@ -39,10 +39,19 @@ jobs:
       - name: build the three commits
         timeout-minutes: 130
         run: python tools/three_way_probe.py build
-      - name: with effects as the perf check draws
-        timeout-minutes: 110
-        run: python tools/three_way_probe.py run medium 5 100
-      - name: without effects, nearer to the app without a graphics card
+      - name: off, 10 elements
         if: ${{ !cancelled() }}
-        timeout-minutes: 45
-        run: python tools/three_way_probe.py run off 3 38
+        timeout-minutes: 25
+        run: python tools/three_way_probe.py run off 3 20 10
+      - name: off, 20000 elements
+        if: ${{ !cancelled() }}
+        timeout-minutes: 50
+        run: python tools/three_way_probe.py run off 3 45 20000
+      - name: medium, 10 elements
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: python tools/three_way_probe.py run medium 3 20 10
+      - name: medium, 20000 elements
+        if: ${{ !cancelled() }}
+        timeout-minutes: 50
+        run: python tools/three_way_probe.py run medium 3 45 20000

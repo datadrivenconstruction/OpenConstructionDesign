@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Throwaway. build | run <quality> <rounds> <minutes>: every build once per round, order turned each round."""
-import json, os, shutil, statistics, subprocess, sys, time
+import json, os, re, shutil, statistics, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perf_budget as b
@@ -52,12 +52,16 @@ def build():
         print(f"built {name} {sha} in {(time.time() - t0) / 60:.1f} min", flush=True)
 
 
-def once(name, quality):
+SPLIT = re.compile(r"generate (\d+) ms \| setup (\d+) ms \| settle (\d+) ms \((\d+) frames\)")
+KEYS = ("generate", "setup", "first_frame_ms", "settle", "gpu_full_ms", "orbit_fps", "still")
+
+
+def once(name, quality, size):
     out = os.path.join(BIN, "out.jsonl")
     if os.path.exists(out):
         os.remove(out)
     try:
-        p = subprocess.run([os.path.join(BIN, name + EXE), "--bench", "synthetic:20000", "--frames", "20", "--size", "640x360",
+        p = subprocess.run([os.path.join(BIN, name + EXE), "--bench", f"synthetic:{size}", "--frames", "20", "--size", "640x360",
                             "--synthetic-quality", quality, "--bench-jsonl", out], capture_output=True, text=True, timeout=900)
     except subprocess.TimeoutExpired:
         return None, "over 900 s"
@@ -66,28 +70,32 @@ def once(name, quality):
         return None, f"exit {p.returncode}: {(p.stdout + p.stderr)[-300:]}"
     with open(out, encoding="utf-8") as f:
         r = json.loads(f.read().splitlines()[-1])
-    return {**b.render_figures(r), "still": (r.get("still") or {}).get("p50_ms")}, said
+    part = SPLIT.search(p.stdout + p.stderr)
+    if not part or r.get("first_frame_ms") is None:
+        return None, f"no split: {(p.stdout + p.stderr)[-300:]}"
+    split = dict(zip(("generate", "setup", "settle", "settle_frames"), map(int, part.groups())))
+    return {**split, "first_frame_ms": r["first_frame_ms"], **b.render_figures(r), "still": (r.get("still") or {}).get("p50_ms")}, said
 
 
-def run(quality, rounds, minutes):
+def run(quality, rounds, minutes, size):
     t0, got = time.time(), {n: [] for n in BUILDS}
     for n in range(rounds):
         if n and (time.time() - t0) * (n + 1) / n > minutes * 60:
-            print(f"THREE {quality}: stopped after {n} rounds, no time for another")
+            print(f"THREE {quality} {size}: stopped after {n} rounds, no time for another")
             break
         for name in BUILDS if n % 2 == 0 else BUILDS[::-1]:
             t1 = time.time()
-            r, said = once(name, quality)
-            print(f"THREE {quality} round {n + 1} {name}: {json.dumps(r)} {said} ({time.time() - t1:.0f} s)", flush=True)
+            r, said = once(name, quality, size)
+            print(f"THREE {quality} {size} round {n + 1} {name}: {json.dumps(r)} {said} ({time.time() - t1:.0f} s)", flush=True)
             if r:
                 got[name].append(r)
     for name, rows in got.items():
-        for k in ("gpu_full_ms", "orbit_fps", "still"):
+        for k in KEYS:
             v = [x[k] for x in rows if x.get(k)]
             if v:
-                print(f"THREE {quality} MEDIAN {name:<15} {k:<12} {statistics.median(v):10.3f}  scatter {(max(v) - min(v)) / statistics.median(v) * 100:4.0f} %  n={len(v)}")
+                print(f"THREE {quality} {size} MEDIAN {name:<15} {k:<12} {statistics.median(v):10.3f}  scatter {(max(v) - min(v)) / statistics.median(v) * 100:4.0f} %  n={len(v)}")
     return any(len(v) < 2 for v in got.values())
 
 
 if __name__ == "__main__":
-    sys.exit(build() if sys.argv[1] == "build" else run(sys.argv[2], int(sys.argv[3]), float(sys.argv[4])))
+    sys.exit(build() if sys.argv[1] == "build" else run(sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), int(sys.argv[5])))
