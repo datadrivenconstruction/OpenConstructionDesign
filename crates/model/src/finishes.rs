@@ -108,25 +108,32 @@ fn outline_length(rings: &[Vec<(f64, f64)>]) -> f64 {
 }
 
 /// Area of the upright faces of `body` that stand on the outline; a step of the roof inside the
-/// room is none of its walls.
+/// room is none of its walls. Faces looking into the room count negative: where the body is made of
+/// prisms side by side, the two faces between them cancel.
 pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
-    let on_outline = |p: V2| {
-        rings.iter().any(|r| {
-            (0..r.len()).any(|i| {
-                let (a, b) = (r[i], r[(i + 1) % r.len()]);
-                let (a, d) = (v2(a.0, a.1), v2(b.0 - a.0, b.1 - a.1));
-                let t = ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0);
-                (p - a - d * t).len() < 1e-4
-            })
-        })
+    // edges with the room on their left: the outline counter-clockwise, holes clockwise
+    let mut edges: Vec<(V2, V2)> = vec![];
+    for (k, r) in rings.iter().enumerate() {
+        let pairs = || (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(a, b)| (v2(a.0, a.1), v2(b.0, b.1)));
+        let twice: f64 = pairs().map(|(a, b)| (a - v2(r[0].0, r[0].1)).cross(b - a)).sum();
+        let left = (twice > 0.0) == (k == 0);
+        edges.extend(pairs().map(|(a, b)| if left { (a, b - a) } else { (b, a - b) }));
+    }
+    let away = |p: V2, (a, d): (V2, V2)| {
+        let t = ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0);
+        (p - a - d * t).len()
     };
     let mut sum = 0.0;
     for t in &body.triangles {
         let [a, b, c] = t.map(|i| body.positions[i as usize]);
         let n = (b - a).cross(c - a);
+        if n.z.abs() > 1e-6 * n.len() {
+            continue;
+        }
         let mid = v2((a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0);
-        if n.z.abs() <= 1e-6 * n.len() && on_outline(mid) {
-            sum += n.len() / 2.0;
+        let near = edges.iter().map(|&e| (away(mid, e), e.1)).min_by(|x, y| x.0.total_cmp(&y.0));
+        if let Some((_, d)) = near.filter(|e| e.0 < 1e-4) {
+            sum += v2(n.x, n.y).dot(v2(d.y, -d.x)) / d.len().max(1e-300) / 2.0;
         }
     }
     sum
