@@ -134,8 +134,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
 pub fn show_top(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
     // the words of the list are in the interface language
     let lang = ddc_ui::i18n::current() as i64;
+    let items = [("wall", wall)];
     let read = || -> Result<_, ddc_model::Error> {
-        let items = [("wall", wall)];
         let pick = crate::click_edit::picks(&ed.model, &items).into_iter().find(|p| p.name == "top");
         let own = |name: &str| crate::elem::api::own_value(&ed.model, "wall", wall, name).and_then(|r| r.value);
         let offset = own("top_offset").and_then(|v| ddc_model::num_text::parse_stored(&v));
