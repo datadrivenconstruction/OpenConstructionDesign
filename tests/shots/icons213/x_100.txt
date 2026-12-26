@@ -1,0 +1,17 @@
+# Massing tab and two opened menus.
+size 1600x900
+scale 1
+icon-style solid
+tab mass
+frames 12
+shot mass100.png
+tab arch
+frames 12
+tap 399,110
+frames 12
+shot floors100.png
+key escape
+frames 6
+tap 46,105
+frames 12
+shot modmenu100.png
