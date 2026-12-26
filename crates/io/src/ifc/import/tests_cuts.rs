@@ -5,7 +5,7 @@
 use super::*;
 use crate::ifc::export::cuts::{Mark, FORM_SET};
 use crate::ifc::patch::{base_rebase, check_patched, has_changes, patch_file};
-use crate::ifc::{export_ifc_with_warnings, validate_ifc};
+use crate::ifc::{export_ifc_with, export_ifc_with_warnings, validate_ifc, IfcOptions, IfcSchema};
 use ddc_model::{BeamSpec, ColumnSpec, Form, LayerSpec, MassSpec, MemberShape, SlabSpec, WallSpec};
 use std::path::PathBuf;
 
@@ -169,6 +169,24 @@ fn a_cut_is_an_opening_with_its_exact_body_and_comes_back_as_the_join() {
         note(ids(&cuts_in(&second, 1.0)) == ids(&cuts), "another GlobalId in the second export".into());
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// With `DDC_IFC_OUT` set the files go there for the independent validator of `ifc-validate`.
+#[test]
+fn files_with_cuts_pass_the_schema_checks() {
+    for (by, kind) in PAIRS {
+        let mut m = house();
+        join(&mut m, by, kind);
+        for (schema, name) in [(IfcSchema::Ifc4, "ifc4"), (IfcSchema::Ifc4x3, "ifc4x3"), (IfcSchema::Ifc2x3, "ifc2x3")] {
+            let (text, _) = export_ifc_with(&m, &IfcOptions { schema, ..Default::default() }).unwrap();
+            let report = validate_ifc(text.as_bytes());
+            assert!(report.errors.is_empty(), "{by} {kind} {name}: {:?}", report.errors);
+            assert!(text.contains("DDC_CUT|"), "{by} {kind} {name}: no cut");
+            if let Some(dir) = std::env::var_os("DDC_IFC_OUT") {
+                std::fs::write(PathBuf::from(dir).join(format!("cut_{by}_{kind}.{name}.ifc")), text).unwrap();
+            }
+        }
+    }
 }
 
 /// Two elements that cut one place: the pieces do not overlap and do not hang on which join came first.

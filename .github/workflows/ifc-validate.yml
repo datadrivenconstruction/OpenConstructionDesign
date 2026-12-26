@@ -70,6 +70,11 @@ jobs:
       # families with connectors, part colours and names of several scripts
       - name: export the family parts model
         run: DDC_IFC_OUT="$PWD/out" cargo test -p ddc-io --test ifc_family_parts --locked the_files_pass_the_schema_checks
+      # openings that stand for the cut of a joined column or void form
+      - name: export the models with cuts
+        run: |
+          DDC_IFC_OUT="$PWD/out" cargo test -p ddc-io --lib --locked files_with_cuts_pass_the_schema_checks
+          test "$(ls out/cut_*.ifc4.ifc | wc -l)" -ge 7
       - name: validate IFC4 and IFC4x3
         env:
           DDC_IFC_TOOLKIT: ifcopenshell

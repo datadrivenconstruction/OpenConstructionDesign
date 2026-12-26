@@ -8,7 +8,10 @@ reads, with real numbers and the right measure types. Usage: check_ifc_values.py
 import sys
 
 import ifcopenshell
+import ifcopenshell.geom
 import ifcopenshell.util.element as el_util
+import ifcopenshell.util.shape as shape_util
+import ifcopenshell.util.unit as unit_util
 
 # class -> (property or quantity set, [names that must be positive numbers])
 REQUIRED = {
@@ -35,6 +38,27 @@ def positive(sets, set_name, names):
     return bad
 
 
+def cut_hosts(f):
+    """Elements an opening of ours cuts for a joined column or void form."""
+    rels = f.by_type("IfcRelVoidsElement")
+    hosts = {r.RelatingBuildingElement.id() for r in rels if str(r.RelatedOpeningElement.Tag).startswith("DDC_CUT|")}
+    return [f.by_id(i) for i in sorted(hosts)]
+
+
+def cut_volumes(f):
+    """The body with its openings taken out, built by ifcopenshell, against the NetVolume written."""
+    scale = unit_util.calculate_unit_scale(f, "VOLUMEUNIT")
+    for e in cut_hosts(f):
+        if e.IsDecomposedBy:
+            continue
+        net = [s["NetVolume"] for s in el_util.get_psets(e, qtos_only=True).values() if "NetVolume" in s]
+        body = shape_util.get_volume(ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), e).geometry)
+        if not net:
+            yield f"{e.is_a()} #{e.id()} {e.Name}: cut element without NetVolume"
+        elif abs(net[0] * scale - body) > 1e-3 * body:
+            yield f"{e.is_a()} #{e.id()} {e.Name}: NetVolume {net[0] * scale:.5f}, body {body:.5f}"
+
+
 def check(path):
     f = ifcopenshell.open(path)
     problems = []
@@ -58,6 +82,7 @@ def check(path):
             items = [i for r in e.Representation.Representations if r.RepresentationIdentifier == "Body" for i in r.Items]
             if items and not all(i.StyledByItem for i in items):
                 problems.append(f"{cls} #{e.id()} {e.Name}: body without a display style")
+    problems.extend(cut_volumes(f))
     for s in f.by_type("IfcSlab"):
         if s.PredefinedType is None:
             problems.append(f"IfcSlab #{s.id()}: no PredefinedType")
