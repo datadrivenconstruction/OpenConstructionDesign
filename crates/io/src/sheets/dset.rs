@@ -11,6 +11,7 @@ mod stage;
 pub(super) use stage::raw_plan;
 pub use stage::{left_out, not_enlarged, scope_of, set_levels, Stage, DISCIPLINES};
 
+use super::dset_step as step;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
@@ -39,7 +40,7 @@ use super::{
 
 /// Model schedules a set carries, in sheet order; curtain walls are the glazing that has no
 /// window row.
-pub const SCHEDULES: [&str; 6] = ["rooms", "doors", "windows", "curtains", "areas", "finishes"];
+pub const SCHEDULES: [&str; 6] = ["rooms", "doors", "windows", "curtains~all", "areas", "finishes"];
 /// Paper sizes tried when none is given, smallest first (all landscape).
 const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
 /// The scale a sheet's views take instead of 1:100 when its paper has the room.
@@ -192,16 +193,16 @@ impl Region {
         self.stamp[1] += h;
         self
     }
-    fn left(&self) -> f64 {
+    pub(super) fn left(&self) -> f64 {
         self.frame[0] + MARGIN
     }
-    fn right(&self) -> f64 {
+    pub(super) fn right(&self) -> f64 {
         self.frame[2] - MARGIN
     }
     fn bottom(&self) -> f64 {
         self.frame[1] + MARGIN
     }
-    fn top(&self) -> f64 {
+    pub(super) fn top(&self) -> f64 {
         self.frame[3] - MARGIN
     }
     /// A box [x0, y0, x1, y1] lies in the frame and clear of the title block (by `gap`).
@@ -368,7 +369,7 @@ pub(super) fn lone_view(
         out: &mut dr.marks,
         vp: Some(0),
     };
-    view_title(&mut pen, below, "00", title, scale, ctx.units);
+    view_title(&mut pen, below, "00", None, title, scale, ctx.units);
     plan_annotations(&mut pen, below, standard, title, marks, ctx.units);
     if let Some(p) = part {
         p.placed.key(&mut dr, 0, below, &p.whole);
@@ -496,6 +497,7 @@ fn pack_by(feet: &[Foot], zeros: &[Zero], reg: &Region, centre: &dyn Fn(&Boxes, 
     pages
         .into_iter()
         .map(|p| {
+            let p = evened(p, feet, reg);
             let (dx, dy) = centre(&p, reg);
             p.into_iter()
                 .map(|(i, b)| {
@@ -505,6 +507,41 @@ fn pack_by(feet: &[Foot], zeros: &[Zero], reg: &Region, centre: &dyn Fn(&Boxes, 
                 .collect()
         })
         .collect()
+}
+
+/// The same views in as many rows with as even a count in each, their left edges in columns;
+/// the boxes as they were where the rows are even already or the even ones have no room.
+fn evened(p: Vec<(usize, [f64; 4])>, feet: &[Foot], reg: &Region) -> Vec<(usize, [f64; 4])> {
+    let mut rows: Vec<usize> = vec![];
+    for (k, (_, b)) in p.iter().enumerate() {
+        match rows.last_mut().filter(|_| k > 0 && b[3] >= p[k - 1].1[3] - 1e-9) {
+            Some(n) => *n += 1,
+            None => rows.push(1),
+        }
+    }
+    let per = p.len().div_ceil(rows.len().max(1));
+    if rows.len() < 2 || rows.iter().max() == Some(&per) {
+        return p;
+    }
+    let mut wide = vec![0.0f64; per];
+    for (k, (i, _)) in p.iter().enumerate() {
+        wide[k % per] = wide[k % per].max(feet[*i].w());
+    }
+    let mut out = vec![];
+    let mut top = reg.top();
+    for row in p.chunks(per) {
+        let mut x = reg.left();
+        for (c, (i, _)) in row.iter().enumerate() {
+            out.push((*i, [x, top - feet[*i].h(), x + feet[*i].w(), top]));
+            x += wide[c] + GAP;
+        }
+        top -= row.iter().map(|(i, _)| feet[*i].h()).fold(0.0, f64::max) + GAP;
+    }
+    let (dx, dy) = centre_near(&out, reg);
+    match out.iter().all(|(_, b)| reg.holds([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], CLEAR)) {
+        true => out,
+        false => p,
+    }
 }
 
 /// Shift that centres a sheet's group: in the free room beside the title block (full height),
@@ -661,7 +698,15 @@ pub fn flow_tables(
     reg: &Region,
     text: &dyn Fn(&str) -> String,
 ) -> Vec<Part> {
+    flow_under(tables, reg, 0.0, text)
+}
+
+/// [`flow_tables`] with `head` mm left free at the top of the first sheet.
+fn flow_under(tables: &[(String, Table)], reg: &Region, head: f64, text: &dyn Fn(&str) -> String) -> Vec<Part> {
+    /// A table of up to this many rows that has room in one column is not cut.
+    const WHOLE: usize = 24;
     let max_w = reg.right() - reg.left();
+    let top_of = |page: usize| if page == 0 { reg.top() - head } else { reg.top() };
     let bottom_at = |x1: f64| {
         if x1 > reg.stamp[0] - TABLE_GAP {
             reg.stamp[1] + TABLE_GAP
@@ -670,7 +715,9 @@ pub fn flow_tables(
         }
     };
     let mut out = vec![];
-    let (mut page, mut x, mut y, mut col_w) = (0usize, reg.left(), reg.top(), 0.0f64);
+    // what is left at the foot of the closed columns: page, left edge, top, width
+    let mut feet: Vec<(usize, f64, f64, f64)> = vec![];
+    let (mut page, mut x, mut y, mut col_w) = (0usize, reg.left(), top_of(0), 0.0f64);
     for (key, t) in tables {
         let full = Layout::new(t, &t.title, TEXT_H, max_w, 1e6);
         let n = t.rows.len();
@@ -679,9 +726,9 @@ pub fn flow_tables(
         loop {
             guard += 1;
             let width = full.width();
-            let fresh_col = y >= reg.top() - 1e-9;
+            let fresh_col = y >= top_of(page) - 1e-9;
             if x + width > reg.right() + 1e-9 && !(fresh_col && x <= reg.left() + 1e-9) {
-                (page, x, y, col_w) = (page + 1, reg.left(), reg.top(), 0.0);
+                (page, x, y, col_w) = (page + 1, reg.left(), top_of(page + 1), 0.0);
                 continue;
             }
             let avail = y - bottom_at(x + width);
@@ -703,13 +750,23 @@ pub fn flow_tables(
                 fit = part_h(t, start..end, max_w, text);
             }
             let alone = end < n && n - start > 1 && (end - start < KEEP || n - end < KEEP);
-            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone;
+            let cut = end < n && start == 0 && n <= WHOLE && !fresh_col && full.head_h() + full.heights.iter().sum::<f64>() <= reg.top() - reg.stamp[1] - TABLE_GAP;
+            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone && !cut;
+            if !fits && start == 0 {
+                let whole = part_h(t, 0..n, max_w, text);
+                if let Some(f) = feet.iter_mut().find(|f| whole.1 <= f.3 + 1e-9 && whole.0 <= f.2 - bottom_at(f.1 + whole.1) + 1e-9) {
+                    out.push(Part { page: f.0, key: key.clone(), pos: (f.1, f.2), h: whole.0 });
+                    f.2 -= whole.0 + TABLE_GAP;
+                    break;
+                }
+            }
             if !fits && guard < 4 * (n + 4) {
                 if !fresh_col {
+                    feet.push((page, x, y, col_w));
                     x += col_w + TABLE_GAP;
-                    (y, col_w) = (reg.top(), 0.0);
+                    (y, col_w) = (top_of(page), 0.0);
                 } else {
-                    (page, x, y, col_w) = (page + 1, reg.left(), reg.top(), 0.0);
+                    (page, x, y, col_w) = (page + 1, reg.left(), top_of(page + 1), 0.0);
                 }
                 continue;
             }
@@ -737,6 +794,7 @@ pub fn flow_tables(
             }
         }
     }
+    out.sort_by_key(|p| p.page);
     out
 }
 
@@ -882,7 +940,7 @@ pub fn add_default_views(m: &mut Model) -> Result<usize, SheetError> {
     };
     let grids = m.grid_axes(None).map_err(me)?;
     let mut specs = sections(m, bb, &grids)?;
-    specs.extend(ddc_model::compass_elevations_around(body, ELEVATION_OFF));
+    specs.extend(Stand::of(m, body)?.elevations());
     m.atomic("default_views", |m| {
         for s in &specs {
             m.add_view_def(s)?;
@@ -904,7 +962,7 @@ fn view_bounds(m: &Model) -> Result<Option<([f64; 4], [f64; 4])>, SheetError> {
             return Ok(Some((all, all)));
         }
     }
-    let (plans, bb, body) = level_plans(m, &site, false)?;
+    let (plans, bb, body) = step::finish(level_plans(m, &site, false))?;
     Ok((!plans.is_empty()).then_some((bb, body)))
 }
 
@@ -967,36 +1025,92 @@ fn off_walls(at: (f64, f64), d: (f64, f64), reach: f64, bands: &[(f64, f64, f64)
     (at.0 + n.0 * best.1, at.1 + n.1 * best.1)
 }
 
+/// How the building stands: its angle to the sheet, radians within an eighth of a turn, and its
+/// box in its own directions. An upright building has angle zero and the box it is given.
+struct Stand {
+    turn: f64,
+    own: [f64; 4],
+}
+
+impl Stand {
+    /// By the direction most of the wall length runs in; walls that stand upright win over a
+    /// wing not clearly longer than they are.
+    fn of(m: &Model, bb: [f64; 4]) -> Result<Stand, SheetError> {
+        let e = |e: rusqlite::Error| SheetError(e.to_string());
+        let mut st = m.sql().prepare("SELECT ax, ay, bx, by FROM wall WHERE bulge IS NULL OR bulge = 0 ORDER BY id").map_err(e)?;
+        let walls: Vec<[f64; 4]> =
+            st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
+        let turn = ddc_model::views_axes::building_turn(walls.iter().map(|w| ((w[0], w[1]), (w[2], w[3]))));
+        let s = Stand { turn, own: bb };
+        if turn == 0.0 {
+            return Ok(s);
+        }
+        let box_of = |p: &dyn Fn((f64, f64)) -> (f64, f64)| {
+            walls.iter().flat_map(|w| [(w[0], w[1]), (w[2], w[3])]).map(p).fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]
+            })
+        };
+        // what stands out past the wall lines: half the walls, eaves, balconies
+        let ends = box_of(&|p| p);
+        let over = [ends[0] - bb[0], ends[1] - bb[1], bb[2] - ends[2], bb[3] - ends[3]].into_iter().fold(0.0, f64::max);
+        let b = box_of(&|p| s.inward(p));
+        Ok(Stand { own: [b[0] - over, b[1] - over, b[2] + over, b[3] + over], ..s })
+    }
+
+    fn outward(&self, p: (f64, f64)) -> (f64, f64) {
+        ddc_model::views_axes::turned(p, self.turn)
+    }
+
+    fn inward(&self, p: (f64, f64)) -> (f64, f64) {
+        ddc_model::views_axes::turned(p, -self.turn)
+    }
+
+    fn placed(&self, mut s: SectionSpec) -> SectionSpec {
+        (s.a, s.b) = (self.outward(s.a), self.outward(s.b));
+        s
+    }
+
+    /// The four elevations, square to the sides of the building.
+    fn elevations(&self) -> Vec<SectionSpec> {
+        ddc_model::compass_elevations_around(self.own, ELEVATION_OFF).into_iter().map(|s| self.placed(s)).collect()
+    }
+}
+
 /// Section 1-1 along the first flight of the lowest stair, 2-2 across it through the middle of
-/// the widest bay; with no stair, 1-1 across the short side and 2-2 along the long one.
+/// the widest bay; with no stair, 1-1 across the short side and 2-2 along the long one. The
+/// lines run along the sides of the building, whichever way it stands.
 fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSpec>, SheetError> {
+    let st = Stand::of(m, bb)?;
+    let bb = st.own;
+    let own: Vec<GridAxis> = grids.iter().map(|g| GridAxis { a: st.inward(g.a), b: st.inward(g.b), ..g.clone() }).collect();
     let mut stair = None;
     for (lv, ..) in m.level_list().map_err(me)? {
         if let Some(id) = m.stairs(lv).map_err(me)?.first() {
             let s = m.stair(*id).map_err(me)?;
-            stair = Some((s.origin, snap((s.angle.cos(), s.angle.sin())), s.width));
+            stair = Some((s.origin, snap(st.inward((s.angle.cos(), s.angle.sin()))), s.width));
             break;
         }
     }
-    let bodies = m.building_boxes().map_err(me)?;
-    let (mid_x, mid_y) = (middle_in(grids, true, bb, &bodies), middle_in(grids, false, bb, &bodies));
-    let (ways_y, ways_x) = (wall_bands(m, (0.0, 1.0))?, wall_bands(m, (1.0, 0.0))?);
-    let along_y = |name: &str| section_through(name, off_walls((mid_x, mid_y), (0.0, 1.0), BAY_REACH, &ways_y), (0.0, 1.0), bb);
-    let along_x = |name: &str| section_through(name, off_walls((mid_x, mid_y), (1.0, 0.0), BAY_REACH, &ways_x), (1.0, 0.0), bb);
+    // the bodies in the building's own frame, as the axes are
+    let bodies = m.building_boxes(st.turn).map_err(me)?;
+    let mid = (middle_in(&own, true, bb, &bodies), middle_in(&own, false, bb, &bodies));
+    // `at` in the model, `d` along the building
+    let line = |name: &str, at: (f64, f64), d: (f64, f64), reach: f64| -> Result<SectionSpec, SheetError> {
+        let out = st.outward(d);
+        let at = off_walls(at, out, reach, &wall_bands(m, out)?);
+        Ok(st.placed(section_through(name, st.inward(at), d, bb)))
+    };
+    let along_y = |name: &str| line(name, st.outward(mid), (0.0, 1.0), BAY_REACH);
+    let along_x = |name: &str| line(name, st.outward(mid), (1.0, 0.0), BAY_REACH);
     Ok(match stair {
         Some((at, d, width)) => {
             // within the flight, so the section still cuts its steps
-            let at = off_walls(at, d, (width / 2.0 - 0.15).max(0.0), &wall_bands(m, d)?);
-            let first = section_through("1-1", at, d, bb);
-            let second = if d.0.abs() >= d.1.abs() {
-                along_y("2-2")
-            } else {
-                along_x("2-2")
-            };
+            let first = line("1-1", at, d, (width / 2.0 - 0.15).max(0.0))?;
+            let second = if d.0.abs() >= d.1.abs() { along_y("2-2")? } else { along_x("2-2")? };
             vec![first, second]
         }
-        None if bb[2] - bb[0] >= bb[3] - bb[1] => vec![along_y("1-1"), along_x("2-2")],
-        None => vec![along_x("1-1"), along_y("2-2")],
+        None if bb[2] - bb[0] >= bb[3] - bb[1] => vec![along_y("1-1")?, along_x("2-2")?],
+        None => vec![along_x("1-1")?, along_y("2-2")?],
     })
 }
 
@@ -1099,6 +1213,28 @@ fn framed(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>, d: &PlanView, s
     Ok((b, cut.then_some(Crop::Building)))
 }
 
+/// Views finer than this are framed to the building; 1:200 and coarser are site plans.
+const FRAMED_SCALE: f64 = 100.0;
+
+/// The crop that keeps viewport `v` on the building where site elements (paving, trees, terrain)
+/// stretch its view. `None`: a site plan scale, a view with a crop of its own, or nothing to cut.
+pub fn building_crop(m: &Model, s: &SheetDef, v: &ViewportDef, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
+    if v.scale > FRAMED_SCALE || v.crop.is_some() || matches!(v.view, ViewRef::View3d(_)) {
+        return Ok(None);
+    }
+    let site = m.site_elements().map_err(me)?;
+    if site.is_empty() || super::effective_crop(m, v)?.is_some() {
+        return Ok(None);
+    }
+    let (d, cut) = building_only(&super::view_drawing(m, v)?, &site);
+    if !cut {
+        return Ok(None);
+    }
+    let (shows, marks) = super::arrange::marks_on(m, s, v, ctx)?;
+    let pens = super::sheet_pens(m, s)?.0;
+    marked_box(&d, v.scale, &s.standard, pens.as_ref(), ctx, &v.title, &shows, &marks).map(Some)
+}
+
 /// The part of a view an item is, and the view drawn whole, for its key.
 pub(super) struct PartOf {
     placed: super::view_part::PlacedPart,
@@ -1156,6 +1292,7 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
         return Ok((f, c));
     }
     go_on()?;
+    step::interrupt()?;
     let crop = crop_box(i, scale, std, pens, ctx)?;
     let f = foot_of(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop, i.part.as_ref())?;
     count::measured();
@@ -1192,9 +1329,14 @@ fn crop_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
 
 /// The model box of view `i` at 1:`scale` with every mark but its title and the notes under it.
 fn whole_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<[f64; 4], SheetError> {
-    let mut d = i.draw.clone();
+    marked_box(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn marked_box(draw: &PlanView, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx, title: &str, shows: &[SectionSpec], marks: &PlanMarks) -> Result<[f64; 4], SheetError> {
+    let mut d = draw.clone();
     d.bbox = extent_with_pens(&d, scale, std, pens);
-    let (dr, rect) = lone_view(&d, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, false, false, None)?;
+    let (dr, rect) = lone_view(&d, scale, std, pens, ctx, title, shows, marks, false, false, None)?;
     let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     for (vp, mk) in &dr.marks {
         if *vp == Some(0) {
@@ -1249,10 +1391,18 @@ struct Fit {
 /// The drawing set plan for the model; see the module note. `ctx.schedules` gives the model
 /// schedules by key, `ctx.text` every word on the sheets.
 pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Planned, SheetError> {
-    if opt.standard.trim().is_empty() {
-        let o = DsetOptions { standard: super::draw_std::title_standard(m)?, ..opt.clone() };
-        return plan_drawing_set(m, &o, ctx);
-    }
+    step::finish(plan_drawing_set_stepped(m, opt, ctx))
+}
+
+/// [`plan_drawing_set`] in steps: under [`step::paced`] it stays pending between them.
+pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_>) -> Result<Planned, SheetError> {
+    let titled;
+    let opt = if opt.standard.trim().is_empty() {
+        titled = DsetOptions { standard: super::draw_std::title_standard(m)?, ..opt.clone() };
+        &titled
+    } else {
+        opt
+    };
     let text = ctx.text;
     let mut warnings = vec![];
     super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;
@@ -1269,7 +1419,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         cuts += if opt.sections { 2 } else { 0 } + if opt.elevations { COMPASS.len() } else { 0 };
     }
     count::start(3 * levels + 2 * cuts + scope.service_plans(m)?);
-    let (plans, bb, body) = level_plans(m, &site, opt.empty_levels)?;
+    let (plans, bb, body) = level_plans(m, &site, opt.empty_levels).await?;
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
     }
@@ -1280,7 +1430,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         vec![]
     };
     let elevs = if opt.elevations && scope.architecture() {
-        ddc_model::compass_elevations_around(body, ELEVATION_OFF)
+        Stand::of(m, body)?.elevations()
     } else {
         vec![]
     };
@@ -1293,7 +1443,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     count::less(2 * levels.saturating_sub(plan_items.len()));
     scope.floors(m, &mut plan_items, text, ctx.units)?;
     let views: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
-    let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site)?;
+    let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site).await?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
     let view_refs: Vec<&Item> = sec_items.iter().chain(&elev_items).collect();
     let limits = match opt.scale {
@@ -1302,13 +1452,18 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let view_limit = limits.views(!sec_items.is_empty(), !elev_items.is_empty());
     let fit = match limits.any() {
-        true => fit_country(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
+        true => step::retry(|| fit_country(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)).await?,
         false => None,
     };
     let fit = match fit {
         Some(f) => f,
         None => {
-            let f = choose_fit(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut warnings)?;
+            let (f, said) = step::retry(|| {
+                let mut said = warnings.clone();
+                Ok((choose_fit(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut said)?, said))
+            })
+            .await?;
+            warnings = said;
             warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
             f
         }
@@ -1317,9 +1472,9 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     // each view at the finest scale it fits the paper at alone, never coarser than the set's
     let finest = opt.scale.unwrap_or(SCALES[0]);
     let own = |items: &[&Item], cap: f64| own_scales(items, finest, cap, &reg, &opt.standard, pens.as_ref(), ctx);
-    let plan_scales = own(&plan_refs[..], fit.plan_scale)?;
-    let sec_scales = own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
-    let elev_scales = own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
+    let plan_scales = step::retry(|| own(&plan_refs[..], fit.plan_scale)).await?;
+    let sec_scales = step::retry(|| own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
+    let elev_scales = step::retry(|| own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
     // a basic set keeps one paper; the sheets of a fuller one take the paper they need
     let papers = paper_rooms(&opt.standard, &fit.paper, rev_h, scope.fits_each_sheet() && opt.paper.is_none())?;
     let lay = stage::Lay {
@@ -1333,17 +1488,26 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         ctx,
         site: &site,
     };
-    let mut cut = Cut::default();
-    let (mut view_sheets, plan_scales) = plan_sheets(&plan_items, &plan_scales, &lay, &mut cut)?;
     let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
-    view_sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay, &mut cut)?);
-    view_sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay, &mut cut)?);
+    let (mut view_sheets, plan_scales, mut cut) = step::retry(|| {
+        let mut cut = Cut::default();
+        let (mut sheets, scales) = plan_sheets(&plan_items, &plan_scales, &lay, &mut cut)?;
+        sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay, &mut cut)?);
+        sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay, &mut cut)?);
+        Ok((sheets, scales, cut))
+    })
+    .await?;
     if !cut.notes.is_empty() && !cut.over {
         let too_big = text("dset.warn.too_big");
         warnings.retain(|w| *w != too_big);
     }
     warnings.append(&mut cut.notes);
-    let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
+    let (skipped, all) = step::retry(|| {
+        let mut all = view_sheets.clone();
+        Ok((scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut all)?, all))
+    })
+    .await?;
+    view_sheets = all;
     if scope.enlarges() {
         let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
         let (drawn, rest) = not_enlarged(m, &levels, text)?;
@@ -1374,11 +1538,26 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         c.def.fields.insert(DSET_SCOPE.into(), s);
     }
     let mut tags = vec![];
+    // the frames of the parts drawn larger elsewhere: a callout's dashed frame is a line too
+    let enlarged: Vec<(i64, [f64; 4])> = sheets
+        .iter()
+        .filter(|s| s.key.starts_with("enlarged:") || s.key.starts_with("details:"))
+        .flat_map(|s| s.viewports.iter())
+        .filter_map(|v| match (&v.view, v.crop) {
+            (DsetRef::Plan { level, .. }, Some(c)) => Some((*level, c)),
+            _ => None,
+        })
+        .collect();
     for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
         go_on()?;
+        step::pause().await;
         let std = &opt.standard;
         let rooms = room_rings(m, &i.draw)?;
-        tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
+        let frames: Vec<[f64; 4]> = match &i.view {
+            DsetRef::Plan { level, .. } => enlarged.iter().filter(|e| e.0 == *level).map(|e| e.1).collect(),
+            DsetRef::Def(_) => vec![],
+        };
+        tags.extend(step::retry(|| settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks, &frames)).await?);
         count::step();
     }
     let coarsest = |of: &[&str], set: f64| {
@@ -1453,7 +1632,7 @@ fn with_pens(mut fields: BTreeMap<String, String>, pens: &str) -> BTreeMap<Strin
 /// building of their own: nothing, only the site, or what other levels show), in level order.
 pub fn levels_without_plan(m: &Model) -> Result<Vec<String>, SheetError> {
     let site = m.site_elements().map_err(me)?;
-    let (plans, ..) = level_plans(m, &site, false)?;
+    let (plans, ..) = step::finish(level_plans(m, &site, false))?;
     Ok(m.level_list()
         .map_err(me)?
         .into_iter()
@@ -1463,7 +1642,7 @@ pub fn levels_without_plan(m: &Model) -> Result<Vec<String>, SheetError> {
 }
 
 /// A level that shows no element of its own (`shows_building`) is left out, unless `keep_empty`.
-fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
+async fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
     let mut plans = vec![];
     let empty = [
         f64::INFINITY,
@@ -1474,6 +1653,7 @@ fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPla
     let (mut bb, mut body) = (empty, empty);
     for (lv, name, z) in m.level_list().map_err(me)? {
         go_on()?;
+        step::pause().await;
         let vp = ViewportDef {
             sheet: 0,
             view: ViewRef::Plan {
@@ -1611,7 +1791,7 @@ fn plan_items(
 }
 
 /// Section and elevation items of `views` (indices are `DsetRef::Def`), sections first.
-fn view_items(
+async fn view_items(
     m: &Model,
     views: &[SectionSpec],
     grids: &[GridAxis],
@@ -1621,6 +1801,7 @@ fn view_items(
     let (mut secs, mut elevs) = (vec![], vec![]);
     for (k, s) in views.iter().enumerate() {
         go_on()?;
+        step::pause().await;
         let section = s.kind == ViewKind::Section;
         let view = DsetRef::Def(k);
         let (draw, crop) = framed(m, &view, Some(s), &m.section_view(s, grids).map_err(me)?, site)?;
@@ -2216,7 +2397,7 @@ fn number_sheets(
             if papers.len() > 1 && p.name != papers[papers.len() - 1].name && flow.iter().any(|t| wide(&t.1)) {
                 continue;
             }
-            let parts = flow_tables(flow, &p.reg, text);
+            let parts = flow_under(flow, &p.reg, super::dset_cover::HEAD, text);
             let n = parts.iter().map(|x| x.page + 1).max().unwrap_or(1);
             let cost = n as f64 * p.cost;
             if best.as_ref().is_none_or(|b| cost < b.0 - 1e-9) {
@@ -2496,7 +2677,7 @@ mod bounds_tests {
 
     /// The bounds of `add_default_views` are the ones the per-level plans gave.
     fn assert_as_plans(m: &Model, name: &str) {
-        let (plans, bb, body) = level_plans(m, &m.site_elements().unwrap(), false).unwrap();
+        let (plans, bb, body) = step::finish(level_plans(m, &m.site_elements().unwrap(), false)).unwrap();
         let got = view_bounds(m).unwrap();
         if plans.is_empty() {
             assert!(got.is_none(), "{name}: nothing drawn, yet bounds {got:?}");

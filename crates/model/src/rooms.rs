@@ -3,7 +3,7 @@
 //! Rooms: an interior point + name/number/height. The outline is a face of the arrangement of the
 //! level's wall footprints (`ddc_geom::rooms::arrange`). Decision: recompute immediately on any
 //! wall/room edit in the same transaction (like `wall_qty`), with no "stale" flag; no `room_qty`
-//! row means the room is not enclosed.
+//! row means the room is not enclosed. Under a roof the volume ends at its underside (`room_roof`).
 
 use ddc_geom::rooms::{arrange_with_lines, Arrangement, Region};
 use ddc_geom::{v2, Tol, V2};
@@ -21,7 +21,7 @@ pub struct RoomSpec {
     pub number: String,
     /// A point inside the room.
     pub point: (f64, f64),
-    /// Height from the level to the ceiling: volume = area × height.
+    /// Height from the level to the ceiling: volume = area × height, less what a roof takes.
     pub height: f64,
 }
 
@@ -130,6 +130,7 @@ pub(crate) fn regenerate(
         db.execute("DELETE FROM room_qty", [])?;
     }
     let pad = 4.0 * Tol::default().length;
+    let roofs = &crate::room_roof::RoofLids::read(db)?;
     for (level, elev, base_polys, faces) in levels {
         if scoped {
             db.execute(
@@ -212,7 +213,8 @@ pub(crate) fn regenerate(
                 continue;
             };
             let g = &a.rooms[gi];
-            let rings = serde_json::to_string(&region_rings(g))?;
+            let ring_pts = region_rings(g);
+            let rings = serde_json::to_string(&ring_pts)?;
             let new_region = held.insert((key, gi));
             if !(held_rings.insert(rings.clone()) && new_region) {
                 // a duplicate: same outline, zero quantities (see `room_duplicates`)
@@ -224,20 +226,21 @@ pub(crate) fn regenerate(
             }
             let (da, dp) = ddc_geom::arc::arc_correction(g, faces);
             let (area, perimeter) = (g.area + da, g.perimeter + dp);
+            let h = roofs.over(db, &ring_pts, *elev, h).map_or(h, |u| u.mean_height());
             db.execute(
                 "INSERT INTO room_qty(room, area, perimeter, volume, rings) VALUES (?1,?2,?3,?4,?5)",
                 params![id, area, perimeter, area * h, rings],
             )?;
         }
         for (id, h) in open_rooms {
-            outline_qty(db, id, h)?;
+            outline_qty(db, id, *elev, h, roofs)?;
         }
     }
     Ok(())
 }
 
 /// Room not closed by walls: quantities from its imported outline, if any.
-fn outline_qty(db: &Connection, id: i64, h: f64) -> Result<(), Error> {
+fn outline_qty(db: &Connection, id: i64, elev: f64, h: f64, roofs: &crate::room_roof::RoofLids) -> Result<(), Error> {
     let s: Option<String> =
         db.query_row("SELECT outline FROM room WHERE id=?1", [id], |r| r.get(0))?;
     let Some(ring) = s.and_then(|s| serde_json::from_str::<Vec<(f64, f64)>>(&s).ok()) else {
@@ -257,9 +260,11 @@ fn outline_qty(db: &Connection, id: i64, h: f64) -> Result<(), Error> {
     if area <= Tol::default().length.powi(2) {
         return Ok(());
     }
+    let rings = vec![ring];
+    let h = roofs.over(db, &rings, elev, h).map_or(h, |u| u.mean_height());
     db.execute(
         "INSERT INTO room_qty(room, area, perimeter, volume, rings) VALUES (?1,?2,?3,?4,?5)",
-        params![id, area, per, area * h, serde_json::to_string(&vec![ring])?],
+        params![id, area, per, area * h, serde_json::to_string(&rings)?],
     )?;
     Ok(())
 }
@@ -546,6 +551,7 @@ impl Model {
         check(&self.db, r)?;
         self.op("room_update", |db| {
             let inv = Inv::default().restore(db, "room", "id", id)?;
+            let inv = crate::level_follow::mark_typed(db, id, r.height, inv)?;
             let n = db.execute(
                 "UPDATE room SET level=?2,name=?3,number=?4,px=?5,py=?6,height=?7 WHERE id=?1",
                 params![id, r.level, r.name, r.number, r.point.0, r.point.1, r.height],

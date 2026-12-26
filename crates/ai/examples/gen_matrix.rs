@@ -328,6 +328,7 @@ fn main() {
         max_output_tokens: 8192,
         price_in_per_mtok: Some(prices.input),
         price_out_per_mtok: Some(prices.output),
+        price_date: None,
         executor: None,
         reach: None,
         effort: Default::default(),

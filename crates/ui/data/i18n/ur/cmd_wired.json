@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "ریلیز نوٹس",
  "whereis.app.tips": "اشارے",
  "whereis.app.messages": "اطلاعات، پیغامات کا لاگ",
- "cmd.app.messages": "پیغامات"
+ "cmd.app.messages": "پیغامات",
+ "whereis.help.licenses": "ورژن، تعارف، بلڈ، پروگرام کی معلومات"
 }

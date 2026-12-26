@@ -35,6 +35,7 @@ pub use merge::{
     decide, Dead, Decision, Merge, MergeStats, Policy, SourceWrite, GUARD_MIN, MASS_CHANGE,
 };
 pub use rebase::{PendingLink, SourceRebase, Unwritten, WrittenLink};
+pub(crate) use resolve::note_linked;
 pub use resolve::{Pick, ResolveStats};
 /// Value types of the source API (for crates with no dependencies of their own on them).
 pub use rusqlite::types::Value as SqlValue;
@@ -107,7 +108,8 @@ pub(crate) const TABLES: [&str; 6] = [
 ];
 
 /// Element kinds deleted by a re-import when the source no longer contains them.
-pub const DELETABLE: [&str; 14] = [
+pub const DELETABLE: [&str; 15] = [
+    "mass",
     "solid",
     "wall",
     "opening",
@@ -1027,7 +1029,8 @@ impl Model {
                 guid,
                 ifc_guid: base.ifc.clone(),
                 kind,
-                id: id.unwrap_or(0),
+                // the link of a deleted element may hold its id as a negative number
+                id: id.unwrap_or(0).abs(),
                 change,
                 fields,
             });
@@ -1354,7 +1357,9 @@ fn added_props<'b>(
         }
     }
     Ok(vals.into_iter().filter_map(move |(f, v)| {
-        base.get(&f).is_none().then_some(FieldDiff {
+        // import bookkeeping, not an edit made here
+        let own = f.strip_prefix("p:").is_some_and(crate::phases::is_import_note);
+        (!own && base.get(&f).is_none()).then_some(FieldDiff {
             field: f,
             base: J::Null,
             mine: v,

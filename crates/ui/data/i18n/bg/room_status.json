@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Не е затворено",
  "room_status.open": "Помещение {room} вече не е ограничено",
  "warn.kind.room_open": "Помещения без ограничение"
 }

@@ -101,6 +101,7 @@
  "dset.audit.outside": "Ramkadan tashqarida: {names}",
  "dset.audit.overlap": "Bir-biriga tushgan: {names}",
  "dset.audit.stamp_empty": "Sarlavha blokida bo'sh: {names}",
+ "dset.audit.axis_loose": "Hech bir devor yoki ustunda turmagan oʻqlar: {names}",
  "dset.audit.build": "Chizma izohlari: {names}",
  "dset.warn.rooms_max": "Yirik rejalarda {n} ho'l xona ko'rsatilgan; boshqa o'lchamdagi yana {rest} tashlab ketildi, bu bir to'plam chegarasi",
  "dset.title.foundation": "{level} poydevor rejasi",

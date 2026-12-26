@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Nezobrazené řádky: {n}",
  "sheets.paper.warn_hidden": "„{title}“: nezobrazené řádky: {n}",
  "sheets.paper.warn_clipped": "„{title}“: text oříznut v řádcích: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": rám listu jej při 1:{scale} na {paper} ořezává. Do rámu se vejde při: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": rám listu jej při 1:{scale} na {paper} ořezává. Nevejde se v žádném uvedeném měřítku ani formátu",
+ "sheets.paper.warn_off_stamp": "\"{title}\": popisové pole jej překrývá v měřítku 1:{scale} na {paper}. Do rámu se vejde při: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": popisové pole jej překrývá v měřítku 1:{scale} na {paper}. Nevejde se v žádném uvedeném měřítku ani formátu",
  "sheets.paper.warn_heavy": "„{title}“: model je pro jeden pohled příliš velký; objekty nevykreslené nebo nezakrývající nic za sebou: {n}",
  "sheets.paper.warn_revisions": "Starší revize nezobrazeny: {n}",
  "sheets.print.hint": "Pole: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · zastaveno",
  "sheets.print.failed": "Selhalo: {n}",
  "sheets.print.warnings": "Nevešlo se: {n}",
+ "sheets.print.unfilled": "Ponecháno prázdné: {n}",
  "sheets.print.overwrite": "Soubory, které budou nahrazeny: {n}",
  "sheets.print.replace": "Nahradit",
  "sheets.print.saved_as": "Soubor je používán, uložen jako {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Hlavní inženýr",
  "sheets.std.gost.doc_no": "Č. dok.",
  "sheets.std.iso.document_type": "Typ dokumentu",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Zkontroloval",
+ "sheets.std.iso.format": "Papír",
  "sheets.cloud.hint": "Revizní mrak: klikejte body kolem změny nad pohledem, Enter jej umístí, Esc zruší",
  "sheets.cloud.few": "Mrak potřebuje alespoň 3 body",
- "sheets.cloud.no_view": "Začněte mrak nad pohledem umístěným na listu"
+ "sheets.cloud.no_view": "Začněte mrak nad pohledem umístěným na listu",
+ "sheets.redline.few": "Tento zákres potřebuje více bodů",
+ "sheets.redline.hint": "Zákres: klikejte na body na listu, Enter nebo dvojklik jej umístí, Esc zruší",
+ "sheets.redline.need_text": "Nejprve napište text zákresu v okně problémů"
 }

@@ -3,6 +3,7 @@
 //! Editor shell on ddc-ui: title bar (file, undo/redo, plan/3D, palette), command ribbon,
 //! tool options panel, properties, status bar (snap, units, cursor, selection), toasts.
 //! Plan drawing and input live in `plan_view`, 3D in `viewport`; this module only routes commands.
+use crate::off_why::Why as _;
 use crate::editor::{Editor, Sel};
 use crate::opening_tool::OpeningType;
 use crate::plan_view::PlanView;
@@ -302,6 +303,14 @@ pub struct EditorApp {
     scene_links: u64,
     /// Host scene before link groups: changing the link set does not rebuild the host.
     host_base: Option<crate::links_ui::HostBase>,
+    /// The scene read from the view file at start, for the first 3D frame.
+    pub(crate) opening: Option<crate::open::viewcache::Opening>,
+    /// The picture of a large cached opening, paged while the model is only looked at.
+    pub(crate) paged: Option<Box<crate::open::paged::Paged>>,
+    /// Waits for the view file to be written when the program ends.
+    pub(crate) view_write: crate::open::viewcache::Writing,
+    /// A cached picture is up and the model is being composed behind it.
+    pub(crate) warm: Option<crate::open::viewcache::Warm>,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
@@ -407,6 +416,7 @@ pub struct EditorApp {
     /// Two-letter shortcuts (registry + the user's `shortcuts.json`) and the letter typed so far.
     pub keys2: ddc_ui::shortcuts2::Keymap,
     pub seq: ddc_ui::shortcuts2::Seq,
+    pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
     /// Command handlers registered by tool modules.
@@ -483,6 +493,9 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         &rs.device,
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
+    // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
+    let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
+    r.set_placement_cull(&rs.device, down);
     rs.renderer.write().callback_resources.insert(r);
 }
 
@@ -513,6 +526,11 @@ fn discrete_gpu(_: Option<&RenderState>) -> bool {
 }
 
 
+/// The letters that made a command are not typing for the tool it armed.
+fn drop_typed(ctx: &egui::Context) {
+    ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Text(_))));
+}
+
 /// Letters typed right after a Ctrl/Alt combo belong to what that combo opened (or to a browser
 /// shortcut the page did not get), never to a two-letter command.
 const AFTER_COMBO_S: f64 = 0.3;
@@ -526,14 +544,42 @@ fn after_combo(ctx: &egui::Context, now: f64) -> bool {
 }
 
 impl EditorApp {
-    pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+    pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+        #[cfg(test)]
+        crate::layout_contract::own_folder();
+        let rooms3d = Prefs::read().rooms_3d;
+        Self::with_rooms(ed, rs, backend, rooms3d)
+    }
+
+    /// `saved`: the settings text of the last visit, as a browser keeps it.
+    pub fn with_saved(ed: Editor, rs: Option<&RenderState>, backend: String, saved: Option<&str>) -> Self {
+        let Some(prefs) = saved.map(Prefs::parse) else { return Self::new(ed, rs, backend) };
+        let mut app = Self::with_rooms(ed, rs, backend, prefs.rooms_3d);
+        app.prefs = prefs;
+        app
+    }
+
+    /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;
+    /// applied by the first frame instead it would count as another view and drop the pages.
+    pub(crate) fn with_rooms(mut ed: Editor, rs: Option<&RenderState>, backend: String, rooms3d: bool) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
         ed.set_mode(crate::wall_tool::Mode::Select);
         crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
-        let (scene, e3_ext) = crate::edit3d::scene3d::compose_with(&mut ed, &mut e3.cache);
+        // the scene the view file holds follows the style the first frame draws in
+        let style = crate::gfx_ui::opening_style(&ed);
+        ed.rooms3d_pref = rooms3d;
+        ed.big.plants_fine = style == ddc_render::VisualStyle::Realistic;
+        let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
+        let (scene, e3_ext) = (first.scene, first.targets);
+        // the first 3D frame takes a cached scene as it is instead of composing it again
+        let parts = first.parts;
+        let opening = (first.cached && first.paged.is_none()).then(|| {
+            let stamp = crate::open::viewcache::stamp(&ed);
+            crate::open::viewcache::Opening::new(stamp, scene.clone(), e3_ext.clone(), parts)
+        });
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -543,7 +589,12 @@ impl EditorApp {
         let keys2 = ddc_ui::shortcuts2::Keymap::load(&sh.reg, crate::gfx::data_dir().as_deref());
         let mut app = Self {
             keys2,
+            opening,
+            paged: first.paged,
+            view_write: first.writing,
+            warm: None,
             seq: Default::default(),
+            input_frames: Default::default(),
             hint: None,
             handlers: Default::default(),
             autosave: Default::default(),
@@ -579,6 +630,7 @@ impl EditorApp {
             plan: PlanView::default(),
             view: {
                 let mut v = Viewport::new();
+                v.nav.style = style;
                 v.e3 = e3;
                 v
             },
@@ -656,6 +708,7 @@ impl EditorApp {
             settings_page: 0,
             force_chooser: false,
         };
+        app.prefs.rooms_3d = rooms3d;
         for r in REGISTER {
             r(&mut app);
         }
@@ -1159,9 +1212,12 @@ impl EditorApp {
                 if shift_chord {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
+                        drop_typed(ctx);
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
-                    self.seq_key(physical_key.unwrap_or(key), now);
+                    if self.seq_key(physical_key.unwrap_or(key), now) {
+                        drop_typed(ctx);
+                    }
                 }
                 continue;
             }
@@ -1209,21 +1265,30 @@ impl EditorApp {
             && self.quick.keys_ui.capture.is_none()
     }
 
-    fn seq_key(&mut self, key: egui::Key, now: f64) {
+    /// True when the character `key` types belongs to the code, not to the plan: a sequence
+    /// fired, or a letter was taken as part of one while nothing else is reading typing.
+    fn seq_key(&mut self, key: egui::Key, now: f64) -> bool {
         use ddc_ui::shortcuts2::SeqEvent;
         match self.seq.key(&self.keys2, key, now) {
-            Some(SeqEvent::Pending(c)) => self.sh.echo = format!("{c}…"),
+            Some(SeqEvent::Pending(c)) => {
+                self.sh.echo = format!("{c}…");
+                // a running modify session keeps its option letters
+                return !self.ed.is_busy();
+            }
             Some(SeqEvent::Fired(id)) => {
                 self.sh.echo.clear();
                 self.run(&id);
+                return true;
             }
             Some(SeqEvent::NoMatch(m)) => {
                 self.sh.echo = format!("{m} ?");
                 let t = ddc_ui::shortcuts2::unknown_message(&self.sh.cat, &self.keys2, &m);
                 self.sh.toasts.push(ddc_ui::notify::Level::Info, t, None);
+                return !self.ed.is_busy();
             }
             Some(SeqEvent::Timeout) | None => {}
         }
+        false
     }
 
     /// Status bar (`status_bar`): drawing aids and cursor · step hint · view and save state.
@@ -1472,6 +1537,7 @@ impl EditorApp {
         crate::drafting_view::window(self, ctx);
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);
         crate::scope_ui::window(ctx, &mut self.ed, ru);
+        crate::loads_ui::window(ctx, &self.sh.cat, &mut self.ed);
         crate::view_gfx_ui::frame(self, ctx);
         // the canvas scale chip opens the view's properties: they show with nothing selected
         if crate::view_props::take_open(ctx) {
@@ -1629,6 +1695,9 @@ impl EditorApp {
             return;
         }
         let cat = &self.sh.cat;
+        let rtl = cat.lang.is_rtl();
+        // shaped before layout: the end-of-pass net keeps the width of the unjoined letters
+        let shaped = |s: &str| ddc_ui::rtl::display_for(s, rtl).into_owned();
         let tile = |id: &str| {
             let c = self.sh.reg.get(id);
             let keys = c
@@ -1693,7 +1762,9 @@ impl EditorApp {
                         let scroll = egui::ScrollArea::vertical()
                             .max_height(max_h)
                             .min_scrolled_height(max_h);
-                        scroll.kit_show(ui, |ui| {
+                        // read right to left, lines start on the right and rows run from there
+                        let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+                        scroll.kit_show(ui, |ui| ui.with_layout(egui::Layout::top_down(side), |ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             ui.label(
                                 RichText::new(crate::brand::PRODUCT)
@@ -1701,11 +1772,7 @@ impl EditorApp {
                                     .color(th.c("text.primary")),
                             );
                             ui.add_space(4.0);
-                            ui.label(
-                                RichText::new(lead.as_str())
-                                    .font(th.font(Role::Body))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &lead, th.font(Role::Body), th.c("text.secondary"));
                             ui.add_space(16.0);
                             let gap = 8.0;
                             let tw = (ui.available_width() - 2.0 * gap) / 3.0;
@@ -1713,12 +1780,15 @@ impl EditorApp {
                             let subs: Vec<_> = tiles
                                 .iter()
                                 .map(|(_, _, sub)| {
-                                    ui.painter().layout(
-                                        sub.clone(),
-                                        th.font(Role::Caption),
-                                        th.c("text.secondary"),
-                                        tw - 24.0,
-                                    )
+                                    let (font, color) = (th.font(Role::Caption), th.c("text.secondary"));
+                                    let width = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
+                                    let text = match rtl {
+                                        true => ddc_ui::rtl::display_wrapped(sub, true, tw - 24.0, width),
+                                        false => sub.clone(),
+                                    };
+                                    let mut job = egui::text::LayoutJob::simple(text, font.clone(), color, tw - 24.0);
+                                    job.halign = side;
+                                    ui.painter().layout_job(job)
                                 })
                                 .collect();
                             let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
@@ -1752,21 +1822,23 @@ impl EditorApp {
                                         r.min + egui::vec2(12.0, 12.0),
                                         egui::Vec2::splat(px),
                                     );
+                                    let ic = ddc_ui::widgets::ribbon::mirror(rtl, r, ic);
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
-                                    let tg = widgets::elide(
-                                        ui,
-                                        title,
-                                        th.font(Role::BodyStrong),
-                                        th.c("text.primary"),
-                                        tw - 24.0,
-                                    );
+                                    // ordered for the card's own language, then cut as `widgets::elide` cuts
+                                    let fmt = egui::TextFormat::simple(th.font(Role::BodyStrong), th.c("text.primary"));
+                                    let mut job = egui::text::LayoutJob::single_section(shaped(title), fmt);
+                                    job.wrap = egui::text::TextWrapping::truncate_at_width((tw - 24.0).max(1.0));
+                                    let tg = ui.painter().layout_job(job);
+                                    let tx = if rtl { r.right() - 12.0 - tg.size().x } else { r.left() + 12.0 };
                                     ui.painter().galley(
-                                        r.min + egui::vec2(12.0, 44.0),
+                                        egui::pos2(tx, r.top() + 44.0),
                                         tg,
                                         th.c("text.primary"),
                                     );
+                                    // a right-aligned galley is placed by its right edge
+                                    let sx = if rtl { r.right() - 12.0 } else { r.left() + 12.0 };
                                     ui.painter().galley(
-                                        r.min + egui::vec2(12.0, 64.0),
+                                        egui::pos2(sx, r.top() + 64.0),
                                         sub,
                                         th.c("text.secondary"),
                                     );
@@ -1774,7 +1846,13 @@ impl EditorApp {
                                         widgets::paint_keycaps(
                                             ui.painter(),
                                             th,
-                                            egui::pos2(r.right() - 10.0, r.top() + 22.0),
+                                            egui::pos2(
+                                                match rtl {
+                                                    true => r.left() + 10.0 + widgets::keycaps_width(ui.painter(), th, keys),
+                                                    false => r.right() - 10.0,
+                                                },
+                                                r.top() + 22.0,
+                                            ),
                                             keys,
                                         );
                                     }
@@ -1789,29 +1867,21 @@ impl EditorApp {
                             });
                             ui.add_space(12.0 - 4.0 * spare);
                             ui.horizontal(|ui| {
-                                if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&tutorial), &tutorial).clicked() {
                                     fire.push("help.tutorial".into());
                                     close = true;
                                 }
                                 ui.label(RichText::new("·").color(th.c("text.disabled")));
-                                if crate::ui_kit::link(ui, start_wall.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&start_wall), &start_wall).clicked() {
                                     fire.push("arch.wall".into());
                                     close = true;
                                 }
                             });
                             ui.add_space(16.0 - 6.0 * spare);
-                            ui.label(
-                                RichText::new(recent_title.as_str())
-                                    .font(th.font(Role::Caption))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &recent_title, th.font(Role::Caption), th.c("text.secondary"));
                             ui.add_space(6.0);
                             if recent.is_empty() {
-                                ui.label(
-                                    RichText::new(recent_empty.as_str())
-                                        .font(th.font(Role::Body))
-                                        .color(th.c("text.disabled")),
-                                );
+                                widgets::text::state_label(ui, &recent_empty, th.font(Role::Body), th.c("text.disabled"));
                             }
                             for path in recent.iter().take(4) {
                                 let (r, resp) = ui.allocate_exact_size(
@@ -1848,11 +1918,15 @@ impl EditorApp {
                             );
                             // keycap hints, left to right
                             let mut x = r.left();
-                            for (keys, what) in hints {
+                            for (keys, what) in &hints {
+                                let at = |x: f32, w: f32| {
+                                    let part = egui::Rect::from_x_y_ranges(x..=x + w, r.y_range());
+                                    ddc_ui::widgets::ribbon::mirror(rtl, r, part)
+                                };
                                 let p = ui.painter();
                                 let kw = widgets::keycaps_width(p, th, keys);
                                 let tg = p.layout_no_wrap(
-                                    what,
+                                    shaped(what),
                                     th.font(Role::Caption),
                                     th.c("text.secondary"),
                                 );
@@ -1861,15 +1935,15 @@ impl EditorApp {
                                 if x + kw + 4.0 + tw > r.right() {
                                     break;
                                 }
-                                widgets::paint_keycaps(p, th, egui::pos2(x + kw, r.center().y), keys);
+                                widgets::paint_keycaps(p, th, egui::pos2(at(x, kw).right(), r.center().y), keys);
                                 p.galley(
-                                    egui::pos2(x + kw + 4.0, r.center().y - tg.size().y / 2.0),
+                                    egui::pos2(at(x + kw + 4.0, tw).left(), r.center().y - tg.size().y / 2.0),
                                     tg,
                                     th.c("text.secondary"),
                                 );
                                 x += kw + 4.0 + tw + 16.0;
                             }
-                        });
+                        }));
                     });
             });
         if close {
@@ -1914,11 +1988,16 @@ impl EditorApp {
             .get(id)
             .map(|c| c.icon.clone())
             .unwrap_or_default();
+        let why = match id {
+            "edit.undo" => crate::tr("off_why.no_undo", &[]),
+            "edit.redo" => crate::tr("off_why.no_redo", &[]),
+            _ => self.sh.ribbon.blocked_reason(&self.sh.reg, id).map_or_else(|| crate::tr("off_why.pick", &[]), str::to_string),
+        };
         let s = &mut self.sh;
-        ui.add_enabled_ui(enabled, |ui| {
-            widgets::icon_button(ui, &mut s.icons, &s.theme, &icon, on, &tip)
+        crate::off_why::greyed(ui, enabled, |ui| {
+            widgets::icon_button_why(ui, &mut s.icons, &s.theme, &icon, on, &tip, &why)
         })
-        .inner
+        .inner.why_text(&why)
     }
 
     /// System / light / dark: the preference, or the OS setting when it is «system».
@@ -2049,6 +2128,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         .file_name()
         .map_or(path.to_string(), |n| n.to_string_lossy().into_owned());
     let inner = r.shrink2(egui::vec2(pad, 0.0));
+    let rtl = ui.layout().prefer_right_to_left();
     let ng = widgets::elide(
         ui,
         &name,
@@ -2057,8 +2137,9 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         inner.width() * 0.6,
     );
     let name_w = ng.size().x;
+    let nx = if rtl { inner.right() - name_w } else { inner.left() };
     ui.painter().galley(
-        egui::pos2(inner.left(), r.center().y - ng.size().y / 2.0),
+        egui::pos2(nx, r.center().y - ng.size().y / 2.0),
         ng,
         th.c("text.primary"),
     );
@@ -2075,7 +2156,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
     let shown = crate::ui_kit::banner::mid_ellipsis(path, |s| width(s) <= room);
     let pg = ui.painter().layout_no_wrap(shown, font.clone(), color);
     ui.painter().galley(
-        egui::pos2(inner.right() - pg.size().x, r.center().y - pg.size().y / 2.0),
+        egui::pos2(if rtl { inner.left() } else { inner.right() - pg.size().x }, r.center().y - pg.size().y / 2.0),
         pg,
         color,
     );
@@ -2098,6 +2179,22 @@ pub(crate) fn import_formats(rvt: bool, dwg: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn a_kept_present_path_builds_no_culling_for_the_window_or_ai_pictures() {
+        use ddc_render::Renderer;
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let _one = crate::ai::render_off::one_picture();
+        let culls = || rs.renderer.read().callback_resources.get::<Renderer>().is_some_and(Renderer::placement_culling);
+        crate::gfx::keep_present_path(true);
+        let _app = EditorApp::new(Editor::new_in_memory().unwrap(), Some(&rs), "offscreen".into());
+        let kept = culls();
+        crate::gfx::keep_present_path(false);
+        assert!(!kept, "culling pipelines were built in a safe start");
+        install_renderer(&rs, &ddc_render::Scene::new(vec![]));
+        assert!(culls() || std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0"));
+    }
 
     fn app() -> EditorApp {
         EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())
@@ -2405,6 +2502,49 @@ mod tests {
         assert_eq!(a.sh.toasts.live.len(), 1);
     }
 
+    /// A wall point lands where the button went down and up, though the pointer had moved on
+    /// before the frame was drawn.
+    #[test]
+    fn a_wall_point_is_where_it_was_clicked_in_a_long_frame() {
+        let first_point = |moved_on: bool| {
+            let mut a = app();
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            a.run("arch.wall");
+            let p = egui::pos2(600.0, 450.0);
+            let button = |pressed| egui::Event::PointerButton {
+                pos: p,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(&mut a, &ctx, 0.1, vec![egui::Event::PointerMoved(p)]);
+            let mut events = vec![button(true), button(false)];
+            if moved_on {
+                events.push(egui::Event::PointerMoved(egui::pos2(750.0, 330.0)));
+            }
+            let mut t = 0.2;
+            loop {
+                let mut raw = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                    time: Some(t),
+                    events: std::mem::take(&mut events),
+                    ..Default::default()
+                };
+                a.input_frames.apply(&ctx, &mut raw);
+                let _ = ctx.run(raw, |c| a.ui(c, None));
+                t += 0.1;
+                if !a.input_frames.pending() {
+                    break;
+                }
+            }
+            a.ed.wall_draft().points.clone()
+        };
+        let still = first_point(false);
+        assert_eq!(still.len(), 1, "{still:?}");
+        assert_eq!(first_point(true), still);
+    }
+
     fn frame(a: &mut EditorApp, ctx: &egui::Context, t: f64, ev: Vec<egui::Event>) {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
@@ -2534,6 +2674,117 @@ mod tests {
             repeat: false,
             modifiers: egui::Modifiers::NONE,
         }
+    }
+
+    /// A window sends the typed character with its key: the "a" of WA must not reach the armed
+    /// wall tool, where "a" switches to arcs.
+    #[test]
+    fn typed_letters_of_a_command_do_not_reach_the_tool_it_arms() {
+        let text = |s: &str| egui::Event::Text(s.into());
+        for one_frame in [false, true] {
+            let mut a = app();
+            a.ed.set_mode(Mode::Select);
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            let w = vec![letter(egui::Key::W), text("w")];
+            let second = vec![letter(egui::Key::A), text("a")];
+            if one_frame {
+                frame(&mut a, &ctx, 0.1, [w, second].concat());
+            } else {
+                frame(&mut a, &ctx, 0.1, w);
+                frame(&mut a, &ctx, 0.2, second);
+            }
+            assert_eq!(a.ed.wall_mode(), Mode::Polyline, "one frame: {one_frame}");
+            assert!(!a.ed.tool.arc, "straight walls, one frame: {one_frame}");
+            assert!(a.ed.wall_draft().input.is_empty(), "one frame: {one_frame}");
+            // the same letter typed afterwards is the tool's own
+            frame(&mut a, &ctx, 0.5, vec![text("a")]);
+            assert!(a.ed.tool.arc, "one frame: {one_frame}");
+        }
+    }
+
+    /// Codes may be typed in capitals: the "M" of MV must not switch on "midpoints only".
+    #[test]
+    fn the_first_letter_of_a_command_is_not_typing_for_the_plan() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Select);
+        let ctx = egui::Context::default();
+        frame(&mut a, &ctx, 0.0, vec![]);
+        frame(&mut a, &ctx, 0.1, vec![letter(egui::Key::M), egui::Event::Text("M".into())]);
+        assert!(a.ed.tool.snap_state.over.is_none());
+        frame(&mut a, &ctx, 0.2, vec![letter(egui::Key::V), egui::Event::Text("V".into())]);
+        assert!(a.ed.tool.snap_state.over.is_none());
+    }
+
+    /// Every two-letter command leaves its tool as the ribbon does, in a Latin and in a
+    /// non-Latin layout, and no typed character is left in the frame for anything it armed.
+    #[test]
+    fn every_two_letter_command_arms_like_the_ribbon() {
+        let state = |a: &EditorApp| {
+            format!(
+                "{:?} {:?} arc={} input={:?} opening={} 3d={}",
+                a.active_command(),
+                a.ed.wall_mode(),
+                a.ed.tool.arc,
+                a.ed.wall_draft().input,
+                a.ed.opening_mode,
+                a.view3d
+            )
+        };
+        let mut table = vec![];
+        let probe = app();
+        for first in ('A'..='Z').chain('0'..='9') {
+            for (seq, id) in probe.keys2.starting_with(first) {
+                // files and projects open system dialogs
+                if !["file.", "data.", "project.", "mgr.", "import", "export", "xlsx", "print"].iter().any(|p| id.contains(p)) {
+                    table.push((seq.to_string(), id.to_string()));
+                }
+            }
+        }
+        assert!(table.iter().any(|(s, _)| s == "WA"), "{table:?}");
+        drop(probe);
+        // Each comparison has its own thread: a command may leave a window open in thread state
+        // (the analytical model), and that window would take the next sequence's keys.
+        let compare = |seq: &str, id: &str, latin: bool| {
+            // a command that asks for a file answers "cancelled" instead of opening a dialog
+            crate::file_pick::script_picks(vec![]);
+            let want = std::thread::scope(|s| {
+                s.spawn(|| {
+                    crate::file_pick::script_picks(vec![]);
+                    let mut a = app();
+                    a.ed.set_mode(Mode::Select);
+                    let ctx = egui::Context::default();
+                    frame(&mut a, &ctx, 0.0, vec![]);
+                    a.run(id);
+                    frame(&mut a, &ctx, 0.1, vec![]);
+                    state(&a)
+                })
+                .join()
+                .unwrap()
+            });
+            let mut a = app();
+            a.ed.set_mode(Mode::Select);
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            for (n, ch) in seq.chars().enumerate() {
+                let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
+                // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
+                let typed = if latin { ch.to_lowercase().to_string() } else { "\u{444}".to_string() };
+                frame(&mut a, &ctx, 0.1 * (n + 1) as f64, vec![letter(key), egui::Event::Text(typed)]);
+            }
+            let left = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
+            frame(&mut a, &ctx, 0.4, vec![]);
+            let got = state(&a);
+            (left || want != got).then(|| format!("{seq} {id} latin={latin} text_left={left}: {got} / ribbon {want}"))
+        };
+        let mut wrong = vec![];
+        for (seq, id) in &table {
+            for latin in [true, false] {
+                let one = std::thread::scope(|s| s.spawn(|| compare(seq, id, latin)).join().unwrap());
+                wrong.extend(one);
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     /// Two letters within 800 ms run the command; a late second letter does not.

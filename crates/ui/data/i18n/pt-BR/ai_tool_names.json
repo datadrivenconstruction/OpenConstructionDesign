@@ -1,4 +1,8 @@
 {
  "ai.tool.self_check": "Verificando imagens do resultado",
+ "ai.tool.set_loads": "Definindo cargas",
+ "ai.tool.list_loads": "Lendo cargas",
+ "ai.tool.list_clashes": "Lendo grupos de interferências",
+ "ai.tool.review_clashes": "Preparando a revisão de interferências",
  "ai.tool.set_display_units": "Definindo as unidades de exibição"
 }

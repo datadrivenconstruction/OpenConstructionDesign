@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Диск дээрх файл солигдоно, таны хадгалаагүй өөрчлөлтүүдийн хамт.",
+ "ai.save_project.offer": "{file} төслийг хадгалах уу?",
+ "ai.save_project.save": "Төслийг хадгалах",
+ "ai.save_project.sent": "Хадгалж эхэллээ",
  "ai.tool.export_pdf": "Хуудсуудыг PDF рүү экспортолж байна",
  "ai.tool.export_xlsx": "XLSX файл экспортолж байна",
- "ai.tool.save_project": "Төслийг хадгалахыг санал болгож байна",
- "ai.save_project.offer": "{file} төслийг хадгалах уу?",
- "ai.save_project.note": "Диск дээрх файл солигдоно, таны хадгалаагүй өөрчлөлтүүдийн хамт.",
- "ai.save_project.save": "Төслийг хадгалах",
- "ai.save_project.sent": "Хадгалж эхэллээ"
+ "ai.tool.save_project": "Төслийг хадгалахыг санал болгож байна"
 }

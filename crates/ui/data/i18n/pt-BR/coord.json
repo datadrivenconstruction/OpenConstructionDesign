@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Coordenação",
+ "cmd.data.coordination.desc": "Abrir vários modelos juntos somente para leitura, verificar interferências e acompanhar cada grupo até a decisão.",
+ "whereis.data.coordination": "coordenação, compatibilização, modelo federado, juntar modelos, BCF"
+}

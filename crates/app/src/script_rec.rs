@@ -126,7 +126,7 @@ fn finish(a: &mut EditorApp, rec: Rec, dir: Option<std::path::PathBuf>) -> (Leve
         let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let parts: Vec<(&Envelope, &[(u32, Ref)])> = kept.iter().map(|t| (&*t.env, t.created.as_slice())).collect();
         let env = merge(&name, &parts)?;
-        std::fs::write(&path, env.to_json_pretty().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        ddc_io::fsutil::replace_durably_bytes(&path, env.to_json_pretty().map_err(|e| e.to_string())?.as_ref())?;
         Ok::<_, String>((path, name))
     })();
     match saved {

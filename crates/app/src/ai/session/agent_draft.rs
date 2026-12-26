@@ -6,6 +6,7 @@
 //! on the UI thread, as one undo step (`UiSession::apply_agent_draft`).
 
 use super::mcp_core::{busy_because, reply};
+use super::odd_sizes::odd_sizes;
 use super::*;
 use crate::ai::plan::{ElemDiff, PlanItem, VariantInfo};
 use ddc_ai::mcp::tools as mcp_tools;
@@ -203,6 +204,40 @@ fn no_group() -> ToolOutcome {
         ("error", json!("no open changeset with this handle: begin a new one")),
         ("code", json!(ErrorCode::NotFound.as_str())),
     ]))
+}
+
+/// Size warnings one reply carries.
+const ODD_SHOWN: usize = 5;
+
+/// An export while something waits for Apply: what the file lacks and the way to put it in.
+fn not_in_file(out: ToolOutcome, own: Option<u32>, others: &[u32], chat: bool) -> ToolOutcome {
+    let mut why = Vec::new();
+    if let Some(number) = own {
+        why.push(format!(
+            "your draft #{number} is not applied and an export reads the applied model only: do not make its elements or sheets again; \
+             call request_apply, wait until draft_status says last.state applied, then export under a new file name"
+        ));
+    }
+    let mut theirs: Vec<String> = others.iter().map(|n| format!("draft #{n} of another connection")).collect();
+    if chat {
+        theirs.push("the card waiting in the editor's chat".to_string());
+    }
+    if !theirs.is_empty() {
+        why.push(format!("not in the file either: {}; only the person applies them", theirs.join(", ")));
+    }
+    if why.is_empty() {
+        return out;
+    }
+    let why = why.join("; ");
+    let text = match out.text.strip_suffix('}') {
+        _ if out.is_error => format!("{}; {why}", out.text),
+        Some(body) => {
+            let draft = own.map_or_else(String::new, |n| format!(",\"draft\":{n}"));
+            format!("{body}{draft},\"not_in_file\":{}}}", J::String(why))
+        }
+        None => out.text.clone(),
+    };
+    ToolOutcome { text, ..out }
 }
 
 fn op_json(o: &AgentOp) -> J {
@@ -521,7 +556,10 @@ impl Core {
                 actor,
                 lang: c.lang,
             };
+            let odd_before = odd_sizes(&c.ed.model);
             let out = c.call_tool(spec.name, args, &cx, true);
+            let mut odd = odd_sizes(&c.ed.model);
+            odd.retain(|w| !odd_before.contains(w));
             let ids: Vec<u32> = c
                 .plan
                 .items
@@ -529,12 +567,21 @@ impl Core {
                 .filter(|i| i.id > before)
                 .map(|i| i.id)
                 .collect();
-            (out, ids)
+            (out, ids, odd)
         });
         match res {
             Err(e) => crate::ai::refusals::outcome(e),
-            Ok((out, ids)) if out.is_error || ids.is_empty() => out,
-            Ok((out, ids)) => self.queued(actor, &ids, out, None),
+            Ok((out, ids, _)) if out.is_error || ids.is_empty() => out,
+            Ok((out, ids, mut odd)) => {
+                let mut done = self.queued(actor, &ids, out, None);
+                if !odd.is_empty() {
+                    odd.truncate(ODD_SHOWN);
+                    if let Some(body) = done.text.strip_suffix('}') {
+                        done.text = format!("{body},\"size_warnings\":{}}}", json!(odd));
+                    }
+                }
+                done
+            }
         }
     }
 
@@ -556,8 +603,7 @@ impl Core {
 
     /// Reads see the live model with this connection's draft on top, so steps can chain.
     pub(super) fn draft_read(&mut self, name: &str, args: &J, actor: &str) -> ToolOutcome {
-        let draft = self.number_of(actor);
-        let read = |c: &mut Core| {
+        self.draft_seen(actor, |c| {
             let cancel = c.stop.clone();
             let cx = CallCx {
                 mode: Mode::ReadOnly,
@@ -566,7 +612,12 @@ impl Core {
                 lang: c.lang,
             };
             c.call_tool(name, args, &cx, true)
-        };
+        })
+    }
+
+    /// `read` on the live model with this connection's draft on top; the answer says so.
+    pub(super) fn draft_seen(&mut self, actor: &str, read: impl FnOnce(&mut Core) -> ToolOutcome) -> ToolOutcome {
+        let draft = self.number_of(actor);
         // the chat's card is no agent's business: with one on the copy, the copy is swapped
         let out = if draft.is_some() || !self.plan.items.is_empty() {
             match self.on_draft(actor, false, read) {
@@ -577,6 +628,30 @@ impl Core {
             read(self)
         };
         mark_view(out, draft)
+    }
+
+    /// A file holds the applied model: neither the chat's card nor this draft goes into it, and
+    /// the answer says so when the draft waits.
+    pub(super) fn export_applied(&mut self, actor: &str, write: impl FnOnce(&mut Core) -> ToolOutcome) -> ToolOutcome {
+        let own = self.number_of(actor);
+        let others: Vec<u32> = self
+            .drafts
+            .open
+            .iter()
+            .filter(|(a, d)| a.as_str() != actor && !d.plan.items.is_empty())
+            .map(|(_, d)| d.number)
+            .collect();
+        let chat = !self.plan.items.is_empty();
+        let out = if self.plan.items.is_empty() {
+            write(self)
+        } else {
+            // no connection is named "": its empty draft puts the copy on the applied model
+            match self.on_draft("", false, write) {
+                Ok(o) => o,
+                Err(e) => return crate::ai::refusals::outcome(e),
+            }
+        };
+        not_in_file(out, own, &others, chat)
     }
 
     pub(super) fn draft_status(&self, actor: &str) -> ToolOutcome {

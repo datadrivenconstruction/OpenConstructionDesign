@@ -72,5 +72,16 @@
  "links.changed": "Το αρχείο έχει αλλάξει.",
  "links.changed_toast": "Το συνδεδεμένο αρχείο \"{name}\" έχει αλλάξει. Φορτώστε το ξανά στις Συνδέσεις όταν είστε έτοιμοι.",
  "links.later": "Αργότερα",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Φαντάσματα σε 3D",
+ "diff.ghosts_failed": "Δεν ήταν δυνατή η δημιουργία των φαντασμάτων: {e}",
+ "diff.ghosts_working": "Δημιουργία φαντασμάτων…",
+ "diff.hint.ghosts": "Εμφάνιση των νέων και τροποποιημένων στοιχείων ως χρωματισμένα κελύφη και των αφαιρεμένων ως διακεκομμένα φαντάσματα· οι παραπάνω κατηγορίες ορίζουν τι εμφανίζεται",
+ "diff.hint.report": "Αποθήκευση κάθε αλλαγμένου πεδίου και των αλλαγών ποσότητας και κόστους ανά υλικό ως XLSX ή PDF",
+ "diff.report": "Αναφορά…",
+ "diff.report_failed": "Η σύγκριση δεν αποθηκεύτηκε: {e}",
+ "diff.report_file": "σύγκριση εκδόσεων",
+ "diff.report_model": "το ανοιχτό μοντέλο",
+ "diff.report_saved": "Η σύγκριση αποθηκεύτηκε: {file}",
+ "diff.report_working": "Εγγραφή {file}…"
 }

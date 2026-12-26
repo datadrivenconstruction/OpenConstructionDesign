@@ -28,5 +28,6 @@
  "elem.roof.rise": "Stigning",
  "elem.roof.edit_footprint": "Rediger omriss",
  "elem.roof.edit_footprint_tip": "Rediger omrisset til dette taket: hver kant beholder helning og utstikk. Ferdig bruker det i ett angre-trinn.",
- "elem.roof.edit_footprint_off": "Et ekstrudert tak har ikke omriss: rediger profilen"
+ "elem.roof.edit_footprint_off": "Et ekstrudert tak har ikke omriss: rediger profilen",
+ "elem.roof.overhang": "Takutstikk, kant {n}"
 }

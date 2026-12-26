@@ -3,5 +3,11 @@
  "fam_swap.tip": "Korvaa perhe osineen: elementti säilyttää isännän ja sijainnin, tyyppi valitaan nimen tai koon mukaan. Yksi kumousaskel.",
  "fam_swap.none_tip": "Tämän luokan muuta perhettä ei ole ladattu eikä kirjastossa",
  "fam_swap.lib": "kirjasto",
- "fam_swap.none": "tällä elementillä ei ole korvattavaa perhettä"
+ "fam_swap.none": "tällä elementillä ei ole korvattavaa perhettä",
+ "fam_swap.nest_new": "ei vielä sisäkkäinen",
+ "fam_swap.nest_none_tip": "Tässä luokassa ei ole muuta sisäkkäistä, ladattua tai sisäänrakennettua osaa",
+ "fam_swap.nest_own": "{target} (tämä elementti)",
+ "fam_swap.nest_reset": "Takaisin tyypin osaan",
+ "fam_swap.nest_row": "Osa {name}",
+ "fam_swap.nest_tip": "Vaihda tämä sisäkkäinen osa vain tässä elementissä: tyyppi ja muut elementit säilyvät. Yksi kumoamisvaihe."
 }

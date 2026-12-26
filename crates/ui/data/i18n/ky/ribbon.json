@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Варианттар"
+ "ribbon.split_tip": "Варианттар",
+ "ribbon.pin": "Тез кирүү панелине кошуу",
+ "ribbon.pin_full": "Тез кирүү панели толду ({max} буйрук). Алгач бирөөнү алып салыңыз.",
+ "ribbon.types.door": "Эшик түрлөрү",
+ "ribbon.types.none": "Бул долбоордо азырынча түрлөр жок",
+ "ribbon.types.wall": "Дубал түрлөрү",
+ "ribbon.types.window": "Терезе түрлөрү",
+ "ribbon.unpin": "Тез кирүү панелинен алып салуу"
 }

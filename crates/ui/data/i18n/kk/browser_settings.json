@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Сыртқы",
  "wall_ext.interior": "Ішкі",
  "wall_ext.auto": "Автоматты",
- "wall_ext.auto_is": "Автоматты ({side})"
+ "wall_ext.auto_is": "Автоматты ({side})",
+ "settings.density.touch": "Сенсорлық"
 }

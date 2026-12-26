@@ -164,6 +164,63 @@ fn drop_new(inv: Inv, (f0, t0): (i64, i64)) -> Inv {
         .sql("DELETE FROM comp_family WHERE rowid>?1", iv(f0))
 }
 
+/// Turns the family in an opening with its door or window: `along` mirrors it end for end,
+/// `facing` mirrors it across the wall axis. The one rule for the mirror command and for a flip.
+pub fn turn_fill(db: &Connection, comp: i64, along: bool, facing: bool) -> Result<(), Error> {
+    use std::f64::consts::{PI, TAU};
+    if !(along || facing) {
+        return Ok(());
+    }
+    let (rot, mirror): (f64, bool) = db.query_row("SELECT rotation, mirror FROM comp WHERE id=?1", [comp], |r| {
+        Ok((r.get(0)?, r.get(1)?))
+    })?;
+    // both together are a half turn, one alone is a mirror image
+    let half = if facing { PI } else { 0.0 };
+    let mut rot = if along != facing { half - rot } else { half + rot };
+    if rot > PI + 1e-9 {
+        rot -= TAU;
+    }
+    if rot.abs() < 1e-9 {
+        rot = 0.0;
+    }
+    db.execute(
+        "UPDATE comp SET rotation=?2, mirror=?3 WHERE id=?1",
+        params![comp, rot, mirror != (along != facing)],
+    )?;
+    Ok(())
+}
+
+/// Writes the hand and side of an opening; the family in it turns by what changed, so flags and
+/// body that already disagree stay so until flipped. Returns the rows written and the inverse
+/// for the component.
+pub(crate) fn write_swing(db: &Connection, opening: i64, s: Swing) -> Result<(usize, Inv), Error> {
+    let old: Option<(bool, bool)> = db
+        .query_row("SELECT swing_side, swing_hinge FROM opening WHERE id=?1", [opening], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?;
+    let n = db.execute(
+        "UPDATE opening SET swing_side=?2,swing_hinge=?3 WHERE id=?1",
+        params![opening, s.side, s.hinge],
+    )?;
+    let comp: Option<i64> = db
+        .query_row(
+            "SELECT c.id FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1",
+            [opening],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let (Some((side, hinge)), Some(comp)) = (old, comp) else {
+        return Ok((n, Inv::default()));
+    };
+    if side == s.side && hinge == s.hinge {
+        return Ok((n, Inv::default()));
+    }
+    let inv = Inv::default().restore(db, "comp", "id", comp)?;
+    turn_fill(db, comp, hinge != s.hinge, side != s.side)?;
+    Ok((n, inv))
+}
+
 /// Inserts the opening row, its component and their link (inside an operation); the opening
 /// carries the component's type name. Returns the inverse that drops a new type row.
 fn insert_filled(
@@ -182,6 +239,7 @@ fn insert_filled(
     )?;
     let oid = db.last_insert_rowid();
     let cid = insert(db, spec, level, vals)?;
+    turn_fill(db, cid, swing.hinge, swing.side)?;
     // an older file may hold a link of a deleted opening whose id came back
     db.execute("INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![oid, cid])?;
     let ty = crate::opening_etype::link_comp_type(db, oid, spec.ctype)?;
@@ -566,6 +624,12 @@ impl Model {
                     "INSERT INTO opening_comp(opening, comp) VALUES (?1,?2)",
                     params![oid, cid],
                 )?;
+                let (side, hinge) = db.query_row(
+                    "SELECT swing_side, swing_hinge FROM opening WHERE id=?1",
+                    [oid],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?;
+                turn_fill(db, cid, hinge, side)?;
                 ids.push(*oid);
             }
             let first = ids[0];
@@ -622,6 +686,50 @@ mod tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .unwrap()
+    }
+
+    #[test]
+    fn a_flipped_door_turns_its_family_body() {
+        let (mut m, w) = model();
+        // a handle beyond the right end of the leaf and in front of it
+        let f = m
+            .load_family("ddcf 4\nfamily Handled\ncategory door\nhost wall\nparam Width length type 900mm\nparam Height length type 2100mm\nextrude Leaf rect(-450mm, -20mm, 450mm, 20mm) z(0, Height)\nextrude Handle rect(400mm, 20mm, 500mm, 90mm) z(1000mm, 1100mm)\nextrude Cut void rect(-450mm, -200mm, 450mm, 200mm) z(0, Height)\ntype \"Standard\"\n")
+            .unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        let (o, c) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        // plan extent of the body: x and y, lowest and highest
+        let body = |m: &Model, c: i64| -> [i64; 4] {
+            let sql = "SELECT x0, x1, y0, y1 FROM comp_qty WHERE comp=?1";
+            let mm = |v: f64| (v * 1e3).round() as i64;
+            m.sql().query_row(sql, [c], |r| Ok([mm(r.get(0)?), mm(r.get(1)?), mm(r.get(2)?), mm(r.get(3)?)])).unwrap()
+        };
+        let as_placed = [2550, 3500, -20, 90];
+        assert_eq!(body(&m, c), as_placed);
+        let hinge = Swing { side: false, hinge: true };
+        let side = Swing { side: true, hinge: false };
+        let both = Swing { side: true, hinge: true };
+        for (s, want) in [(hinge, [2500, 3450, -20, 90]), (side, [2550, 3500, -90, 20]), (both, [2500, 3450, -90, 20])] {
+            m.set_opening_swing(o, s).unwrap();
+            assert_eq!(body(&m, c), want, "{s:?}");
+            m.set_opening_swing(o, Swing::default()).unwrap();
+            assert_eq!(body(&m, c), as_placed, "back from {s:?}");
+            m.undo().unwrap();
+            assert_eq!(body(&m, c), want);
+            m.undo().unwrap();
+            assert_eq!(body(&m, c), as_placed);
+            // placed with the flags it looks as flipped to them
+            let (o2, c2) = m.add_opening_component(w, t, 6.0, s).unwrap();
+            let moved = [want[0] + 3000, want[1] + 3000, want[2], want[3]];
+            assert_eq!(body(&m, c2), moved, "placed {s:?}");
+            assert_eq!(m.opening_swing(o2).unwrap().hinge, s.hinge);
+            m.undo().unwrap();
+        }
+        // flags and body that disagree stay so until flipped, then one flip is one change
+        m.sql().execute("UPDATE opening SET swing_hinge=1 WHERE id=?1", [o]).unwrap();
+        m.set_opening_swing(o, hinge).unwrap();
+        assert_eq!(body(&m, c), as_placed);
+        m.set_opening_swing(o, Swing::default()).unwrap();
+        assert_eq!(body(&m, c), [2500, 3450, -20, 90]);
     }
 
     #[test]

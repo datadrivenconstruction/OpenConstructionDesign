@@ -151,6 +151,17 @@ impl UiFont {
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|f| f.key() == s)
     }
+    /// The face that draws when this one is chosen: DDC Sans until the files of the other are here.
+    pub fn drawn(self) -> Self {
+        if self == Self::Plex && !plex_here() { Self::Sans } else { self }
+    }
+    /// The user chose this face: files that could not be fetched before are asked for again.
+    pub fn chosen(self) {
+        #[cfg(feature = "external-assets")]
+        if self == Self::Plex {
+            PLEX_FILES.iter().for_each(|f| crate::assets::retry(&crate::assets::font_path(f)));
+        }
+    }
 }
 
 const SANS: [&[u8]; 3] = [
@@ -158,11 +169,36 @@ const SANS: [&[u8]; 3] = [
     include_bytes!("../assets/fonts/DDCSans-Medium.ttf"),
     include_bytes!("../assets/fonts/DDCSans-SemiBold.ttf"),
 ];
-const PLEX: [&[u8]; 3] = [
-    include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf"),
-    include_bytes!("../assets/fonts/IBMPlexSans-Medium.ttf"),
-    include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf"),
-];
+
+/// Regular, medium and semibold of IBM Plex Sans.
+#[cfg(not(feature = "external-assets"))]
+fn plex() -> Option<[&'static [u8]; 3]> {
+    Some([
+        include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf"),
+        include_bytes!("../assets/fonts/IBMPlexSans-Medium.ttf"),
+        include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf"),
+    ])
+}
+
+#[cfg(feature = "external-assets")]
+const PLEX_FILES: [&str; 3] = ["IBMPlexSans-Regular.ttf", "IBMPlexSans-Medium.ttf", "IBMPlexSans-SemiBold.ttf"];
+
+/// Browser build: bundle files, asked for when the face is chosen; `None` until all three are here.
+#[cfg(feature = "external-assets")]
+fn plex() -> Option<[&'static [u8]; 3]> {
+    let [r, m, sb] = PLEX_FILES.map(|f| crate::assets::get(&crate::assets::font_path(f)));
+    Some([r?, m?, sb?])
+}
+
+/// Whether [`plex`] has its files; asks for nothing.
+#[cfg(feature = "external-assets")]
+fn plex_here() -> bool {
+    PLEX_FILES.iter().all(|f| crate::assets::has(&crate::assets::font_path(f)))
+}
+#[cfg(not(feature = "external-assets"))]
+fn plex_here() -> bool {
+    true
+}
 
 /// Regular, medium and semibold of the system face, read once; None off Windows or when a
 /// file is missing.
@@ -196,9 +232,9 @@ pub fn font_definitions_for_lang(face: UiFont, lang: crate::i18n::Lang) -> egui:
     // Only our own faces: the toolkit's built-in fonts are not compiled in (`default_fonts` off).
     let mut fd = egui::FontDefinitions::empty();
     let bytes = match face {
-        UiFont::Sans => &SANS,
-        UiFont::Plex => &PLEX,
-        UiFont::System => system_faces().unwrap_or(&SANS),
+        UiFont::Sans => SANS,
+        UiFont::Plex => plex().unwrap_or(SANS),
+        UiFont::System => system_faces().copied().unwrap_or(SANS),
     };
     let data: [(&str, &'static [u8]); 3] = [
         (W_REGULAR, bytes[0]),
@@ -226,6 +262,8 @@ pub fn install_fonts(ctx: &egui::Context) -> bool {
 /// `install_fonts` with a chosen face; a different face than the installed one reinstalls.
 pub fn install_fonts_for(ctx: &egui::Context, face: UiFont) -> bool {
     let id = egui::Id::new("ddc.fonts");
+    // the face is installed again when its files arrive (browser build)
+    let face = if face == UiFont::Plex && plex().is_none() { UiFont::Sans } else { face };
     // the script fallbacks follow the interface language: a language switch reinstalls only when
     // its font set differs; a text in another script adds its face
     let lang = crate::i18n::current();

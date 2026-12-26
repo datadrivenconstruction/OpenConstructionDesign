@@ -3,11 +3,13 @@
 //! STEP (ISO 10303-21, AP203/AP214/AP242) B-rep solids → meshes. The geometric entities share
 //! their meaning with the IFC ones, minus the leading name: the file is rewritten under IFC names
 //! and tessellated by the IFC geometry reader (planes, cylinders, lines, circles, ellipses,
-//! B-spline curves). Faces on other surfaces are reported, not guessed. Placements of parts in
-//! an assembly are not applied: each solid stays in its own part axes.
+//! B-spline curves). Faces on other surfaces are reported, not guessed. In an assembly every
+//! solid stands where each of its uses places it.
 
 use std::collections::HashMap;
 use std::fmt::Write;
+
+use ddc_geom::math::v3;
 
 use crate::ifc::{StepFile, Value};
 
@@ -320,25 +322,61 @@ pub fn read_with(bytes: &[u8], report: &mut dyn FnMut(usize, usize) -> bool) -> 
     let g = StepFile::parse_tolerant(text.as_bytes()).map_err(|e| format!("STEP: {e}"))?;
     let mut warnings = vec![];
     let mut stopped = false;
-    let parts = crate::ifc::item_parts_with(&g, scale, &items, &mut warnings, &mut |d, n| {
-        stopped = !report(d, n);
-        !stopped
-    });
+    let assembled = f.iter().any(|(_, t)| matches!(t, "NEXT_ASSEMBLY_USAGE_OCCURRENCE" | "MAPPED_ITEM"));
+    let placed = if assembled {
+        crate::step::placements(bytes).unwrap_or_else(|e| {
+            warnings.push(format!("assembly placements not read, parts stay in their own axes: {e}"));
+            vec![]
+        })
+    } else {
+        vec![]
+    };
+    let mut c = Collect::default();
+    if placed.is_empty() {
+        let parts = crate::ifc::item_parts_with(&g, scale, &items, &mut warnings, &mut |d, n| {
+            stopped = !report(d, n);
+            !stopped
+        });
+        for p in parts {
+            let s = c.slot(&p.material);
+            c.add(s, &p.body.pos, p.body.tris.iter().copied());
+        }
+    } else {
+        let mut at: HashMap<u64, Vec<_>> = HashMap::new();
+        for (solid, len, xf) in placed {
+            at.entry(solid).or_default().push((len, xf));
+        }
+        for (k, item) in items.iter().enumerate() {
+            stopped = !report(k, items.len());
+            if stopped {
+                break;
+            }
+            let uses = at.remove(&u64::from(item.0)).unwrap_or_default();
+            let len = uses.first().map_or(scale, |u| u.0);
+            let parts = crate::ifc::item_parts_with(&g, len, std::slice::from_ref(item), &mut warnings, &mut |_, _| true);
+            for p in parts {
+                let s = c.slot(&p.material);
+                if uses.is_empty() {
+                    c.add(s, &p.body.pos, p.body.tris.iter().copied());
+                }
+                for (_, xf) in &uses {
+                    let pos: Vec<_> = p.body.pos.iter().map(|q| {
+                        let q = xf.apply([q.x, q.y, q.z]);
+                        v3(q[0], q[1], q[2])
+                    }).collect();
+                    let flip = xf.det() < 0.0;
+                    c.add(s, &pos, p.body.tris.iter().map(|&[a, b, d]| if flip { [a, d, b] } else { [a, b, d] }));
+                }
+            }
+        }
+    }
     if stopped {
         return Err("cancelled".into());
     }
     let mut u: Vec<_> = unknown.into_iter().collect();
     u.sort();
     for (t, n) in u {
-        warnings.push(format!("{n} × {t} not tessellated"));
-    }
-    if f.iter().any(|(_, t)| t == "NEXT_ASSEMBLY_USAGE_OCCURRENCE") {
-        warnings.push("assembly: parts are placed in their own axes".into());
-    }
-    let mut c = Collect::default();
-    for p in parts {
-        let s = c.slot(&p.material);
-        c.add(s, &p.body.pos, p.body.tris.iter().copied());
+        warnings.push(crate::words::said("io.w.compImpNotTessellated", &[("n", &n.to_string()), ("type", &t)]));
     }
     Ok(Source {
         name,

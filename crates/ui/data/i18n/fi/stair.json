@@ -17,5 +17,6 @@
  "railing.select_host": "Valitse isäntä",
  "railing.edge_gone": "Kaiteet, jotka jäivät paikoilleen, koska niiden reuna on poistunut: {n}",
  "railing.length": "Pituus",
- "stair.deleted_with": "{n} isäntäkaiteen kanssa"
+ "stair.deleted_with": "{n} isäntäkaiteen kanssa",
+ "stair.plan_up": "YLÖS"
 }

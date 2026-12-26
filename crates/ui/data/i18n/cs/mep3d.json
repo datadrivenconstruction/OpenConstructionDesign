@@ -18,5 +18,6 @@
  "mep3d.no_wall_type": "bez typu stěny",
  "mep3d.demo.supply": "Přívod S1",
  "mep3d.demo.heating": "Topení",
- "mep3d.demo.power": "Silnoproud"
+ "mep3d.demo.power": "Silnoproud",
+ "mep3d.simplified": "Ve 3D pohledu zjednodušeno (nad limit trojúhelníků): {n}. Exporty zachovávají plné detaily."
 }

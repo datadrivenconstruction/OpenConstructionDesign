@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Papalitan ang file sa disk, kasama ang sarili mong mga pagbabagong hindi pa naka-save.",
+ "ai.save_project.offer": "I-save ang proyektong {file}?",
+ "ai.save_project.save": "I-save ang proyekto",
+ "ai.save_project.sent": "Nagsimula na ang pag-save",
  "ai.tool.export_pdf": "Ine-export ang mga sheet sa PDF",
  "ai.tool.export_xlsx": "Ine-export ang isang XLSX file",
- "ai.tool.save_project": "Iniaalok na i-save ang proyekto",
- "ai.save_project.offer": "I-save ang proyektong {file}?",
- "ai.save_project.note": "Papalitan ang file sa disk, kasama ang sarili mong mga pagbabagong hindi pa naka-save.",
- "ai.save_project.save": "I-save ang proyekto",
- "ai.save_project.sent": "Nagsimula na ang pag-save"
+ "ai.tool.save_project": "Iniaalok na i-save ang proyekto"
 }

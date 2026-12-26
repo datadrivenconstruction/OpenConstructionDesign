@@ -170,5 +170,6 @@
  "fam.type.span": "άνοιγμα",
  "fam.name.heat_generator": "Γεννήτρια θερμότητας",
  "fam.name.cooling_cassette": "Κασέτα ψύξης",
- "fam.name.water_entry": "Είσοδος νερού"
+ "fam.name.water_entry": "Είσοδος νερού",
+ "fam.name.fire_water_entry": "Είσοδος νερού πυρόσβεσης"
 }

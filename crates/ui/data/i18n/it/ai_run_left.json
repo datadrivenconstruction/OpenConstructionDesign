@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Interrotto a {what}, tralasciato: {left}.",
+ "ai.stopped.person": "Interrotto da te, tralasciato: {left}.",
+ "ai.stopped.calls": "queste chiamate non sono state eseguite: {calls}",
+ "ai.stopped.rest": "il resto della richiesta, non è stata completata",
+ "ai.cost.chat_total": "intera chat: {n} token",
+ "ai.cost.price_date": "prezzi al {date}",
+ "ai.cost.estimated": "Il server non ha comunicato i consumi: i token sono contati in base alla dimensione del testo e non viene mostrato alcun prezzo.",
+ "ai.cost.no_price": "nessun prezzo",
+ "ai.cost.price_old": "Questi prezzi hanno più di 90 giorni; verificali presso il fornitore.",
+ "ai.settings.price_date": "Prezzi al",
+ "ai.settings.price_date_bad": "Scrivi la data nel formato AAAA-MM-GG.",
+ "ai.settings.limits_unknown": "Prima di ogni richiesta la sua dimensione è stimata dal testo da inviare e la risposta è contenuta in ciò che resta. Non sono noti in anticipo: come il fornitore conta i token, gli sconti cache e gli altri addebiti, quindi un limite può essere superato di poco; la prima richiesta viene inviata anche se il solo testo supera il limite di token. Senza prezzi un limite di spesa non ferma nulla; un secondo modello senza prezzi viene conteggiato per il limite al prezzo del modello principale."
+}

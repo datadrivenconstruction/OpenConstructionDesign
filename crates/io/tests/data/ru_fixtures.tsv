@@ -190,3 +190,8 @@ client_word	Заказчик
 p7	П-7
 foreign_title	Чужой заголовок
 other_word	Прочее
+cat.doctext.gap	[не задано: {what}]
+cat.sheets.paper.no_data	нет данных
+cat.data_export.info.name	Название
+cat.data_export.info.address	Адрес
+cat.data_export.info.client	Заказчик

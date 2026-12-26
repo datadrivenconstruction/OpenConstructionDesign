@@ -216,9 +216,10 @@
  "whereis.view.filters": "Ko'rinish filtrlari",
  "whereis.arch.solid_extrusion": "Qattiq shakl",
  "whereis.arch.skylight": "Tom oynasi",
- "whereis.arch.roof": "Ikki qiyali, bir qiyali, yarim tom",
+ "whereis.arch.roof": "To'rt nishabli tom, Ikki nishabli tom, Bir nishabli tom, Kontur bo'yicha tom, Tom konturi",
  "whereis.help.whats_new": "Relizlar haqida",
  "whereis.app.tips": "Maslahatlar",
  "whereis.app.messages": "Bildirishnomalar, Xabarlar jurnali",
- "cmd.app.messages": "Xabarlar"
+ "cmd.app.messages": "Xabarlar",
+ "whereis.help.licenses": "Versiya, Dastur haqida, Yig'ilma, Dastur ma'lumoti"
 }

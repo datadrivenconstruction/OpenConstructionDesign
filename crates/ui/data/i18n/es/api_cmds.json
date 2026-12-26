@@ -107,5 +107,10 @@
  "api.cmd.render_sheet": "Imagen fuera de pantalla de una hoja de dibujo",
  "api.cmd.check_layout": "Espacio libre de puertas, accesibilidad y anchura de espacios",
  "api.cmd.plan_rooms": "Plantas a partir de una lista de espacios, con sus cifras",
- "api.cmd.layout_services": "Planificar las instalaciones de todo el edificio"
+ "api.cmd.layout_services": "Planificar las instalaciones de todo el edificio",
+ "api.cmd.list_loads": "Listar las cargas de los elementos",
+ "api.cmd.site_context": "Contexto del emplazamiento: vecinos y datos cartográficos, distancias a ellos, horas de sol y sombra",
+ "api.cmd.convert_coordinates": "Convertir una posición entre sistemas de coordenadas, con retículas nacionales y alturas",
+  "api.cmd.list_clashes": "Listar pruebas y grupos de colisiones",
+  "api.cmd.review_clashes": "Estado, responsable y comentario de colisiones"
 }

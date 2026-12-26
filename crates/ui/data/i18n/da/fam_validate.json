@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Et legeme har et fast materiale",
  "fam.val.literal_material.hint": "Giv legemet en materialeparameter, så overfladen kan ændres.",
  "fam.val.small_body_coarse": "Et lille legeme vises på et grovt detaljeniveau",
- "fam.val.small_body_coarse.hint": "Vis små legemer kun på finere detaljeniveauer."
+ "fam.val.small_body_coarse.hint": "Vis små legemer kun på finere detaljeniveauer.",
+ "fam.val.rule_broken": "En regel for familien er ikke opfyldt",
+ "fam.val.rule_broken.hint": "Ret en nævnt parameter, eller reglen hvis behovet har ændret sig.",
+ "fam.val.rule_unmeasured": "En regel for familien kunne ikke kontrolleres",
+ "fam.val.rule_unmeasured.hint": "Vis det nævnte legeme, eller gør det enklere.",
+ "fam.val.rule_pending": "Reglerne kontrolleres",
+ "ai.check.family_rule": "Familie {0}: {1}",
+ "fam.val.rule_placed": "Placerede forekomster, der bryder reglerne: {n}",
+ "fam.val.rule_progress": "Familieregler: {done} af {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Placerede forekomster med ikke-kontrollerede regler: {n}",
+ "fam.val.rule_sampled": "Vægge og overlap kontrolleres i stikprøvepunkter; en mindre fejl mellem dem kan overses",
+ "ai.issue.rules_unchecked": "{0} ikke kontrolleret mod familieregler; det gør run_checks"
 }

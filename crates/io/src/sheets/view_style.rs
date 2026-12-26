@@ -148,6 +148,22 @@ impl ViewStyle {
         self.paint.elem(t, id)
     }
 
+    /// The pattern [`Self::hatch`] draws a cut of `material` with; `None` at coarse detail, which draws none.
+    pub(super) fn hatch_key(&self, material: &str, built: bool) -> Option<&str> {
+        if self.paint.detail == DetailLevel::Coarse {
+            return None;
+        }
+        let key = self
+            .hatches
+            .get(material)
+            .map_or_else(|| material_default_hatch(material), String::as_str);
+        // a row made without a pattern takes the one of the class its name says
+        Some(match key {
+            "none" | "" if built => ddc_model::material_hatch::default_hatch(material),
+            k => k,
+        })
+    }
+
     /// Section hatching with the material pattern; absent at coarse detail, as on screen.
     pub(super) fn hatch(
         &self,
@@ -158,19 +174,10 @@ impl ViewStyle {
         weight: f64,
         k: f64,
     ) {
-        if self.paint.detail == DetailLevel::Coarse {
+        let Some(key) = self.hatch_key(material, built) else {
             return;
-        }
-        let key = self
-            .hatches
-            .get(material)
-            .map_or_else(|| material_default_hatch(material), String::as_str);
-        // a row made without a pattern takes the one of the class its name says; a cut wall or slab
-        // of a material nobody knows is still cut: wide plain strokes
-        let key = match key {
-            "none" | "" if built => ddc_model::material_hatch::default_hatch(material),
-            k => k,
         };
+        // a cut wall or slab of a material nobody knows is still cut: wide plain strokes
         if built && key == "none" && !ddc_model::material_hatch::names_a_class(material) {
             for s in hatch_rings(rs, 45.0, NEUTRAL_STEP * k) {
                 pen.line(s.to_vec(), false, weight, HATCH);
@@ -360,6 +367,16 @@ impl ViewStyle {
 mod tests {
     use super::*;
     use ddc_model::drawq::{HatchFamily, HatchPattern, LineStyle, StyleOverride};
+
+    #[test]
+    fn the_close_hatch_follows_the_pattern_drawn_not_the_material_name() {
+        use super::super::line_roles::core_step;
+        let mut style = styled(StyleOverride::default());
+        style.hatches.insert("Concrete".into(), "dots".into());
+        assert_eq!(core_step(50.0, style.hatch_key("Concrete", true)), Some(0.7));
+        style.hatches.insert("Concrete".into(), "diagonal".into());
+        assert_eq!(core_step(50.0, style.hatch_key("Concrete", true)), None);
+    }
 
     #[test]
     fn prims_map_to_categories_and_bands() {

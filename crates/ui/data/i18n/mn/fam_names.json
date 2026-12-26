@@ -170,5 +170,6 @@
  "fam.type.span": "завсар",
  "fam.name.heat_generator": "Дулаан үүсгүүр",
  "fam.name.cooling_cassette": "Хөргөлтийн кассет",
- "fam.name.water_entry": "Усны оруулга"
+ "fam.name.water_entry": "Усны оруулга",
+ "fam.name.fire_water_entry": "Гал унтраах усны оролт"
 }

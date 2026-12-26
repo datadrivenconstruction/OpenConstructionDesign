@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Spridning i sprängskissen",
+ "fsheet.noface": "{at}: ingen yta eller hål med det namnet",
+ "fsheet.front": "Vy framifrån",
+ "fsheet.side": "Sidovy",
+ "fsheet.top": "Vy ovanifrån",
+ "fsheet.iso": "Isometrisk vy",
+ "fsheet.exploded": "Sprängskiss",
+ "fsheet.parts": "Stycklista",
+ "fsheet.part": "Del",
+ "fsheet.size": "Storlek",
+ "fsheet.holes": "Hål",
+ "fsheet.depth": "Djup",
+ "fsheet.through": "genomgående",
+ "fsheet.tolerances": "Toleranser",
+ "fsheet.general": "Allmän tolerans {t}",
+ "fsheet.worst": "Värsta fallet",
+ "fsheet.statistical": "Statistiskt",
+ "fsheet.free": "{part} är fri: {axes}",
+ "fsheet.repeats": "Kopplingen {mate} upprepar {earlier}"
+}

@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} on {1} m korkeudella, tason {2} yläreunassa tai sen yläpuolella ({3} m)",
  "ai.check.off_level_below": "{0} on {1} m tason {2} alapuolella",
  "ai.check.shaft_cuts_nothing": "Kuilu kohdasta {0} ei leikkaa yhtään laattaa, välikattoa tai kattoa",
- "ai.check.stair_outside_shaft": "Portaat kulkevat {0} m kuilun {1} ulkopuolella"
+ "ai.check.stair_outside_shaft": "Portaat kulkevat {0} m kuilun {1} ulkopuolella",
+ "ai.check.motion_skipped": "Liikettä ei tarkistettu: {a}; törmäystarkistus kattaa vain piirretyn asennon",
+ "ai.check.motion_unbounded": "Liikettä ei tarkistettu: {a}; kaava ei rajaa liikerataa",
+ "ai.check.motion_blocked": "Liike estynyt: {a} × {b}",
+ "ai.check.room_above_storey": "Huone on {0} m korkea {1} m kerroksessa",
+ "ai.check.stair_no_arrival": "Porras päättyy kohtaan, jossa ei ole lattiaa: lähin lattia on {0} m päässä",
+ "ai.check.wall_in_opening": "Seinä päättyy kohteen {0} sisään",
+ "ai.check.grid_clear": "Moduulilinja {0} ei kulje minkään seinän tai pilarin kautta",
+ "ai.check.grid_not_checked": "Moduulilinjoja ei tarkistettu: projektissa on tuotuja verkkomalleja",
+ "ai.check.clash_touch": "Kosketus: {a} ja {b} (kosketuspituus, ei päällekkäisyyttä)"
 }

@@ -29,7 +29,7 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
-mod assembly;
+pub(crate) mod assembly;
 mod dirty;
 #[cfg(test)]
 mod dirty_tests;
@@ -58,7 +58,7 @@ mod ux56c_tests;
 mod no_sheets_tests;
 
 pub use dset::{
-    audit_drawings, audit_tables, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
+    audit_drawings, audit_made, audit_tables, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
     preview_view as dset_preview_view, project_standard, DsetDialog,
 };
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
@@ -418,6 +418,8 @@ pub(crate) struct Finish {
     sums: Vec<Option<f64>>,
     kinds: Vec<schedule::Kind>,
     sort: Option<usize>,
+    /// The column that counts the rows: counted again once they are sorted.
+    count: Option<usize>,
     units: Units,
     label: String,
 }
@@ -428,6 +430,7 @@ pub(crate) fn finish_of(tb: &schedule::Table, u: Units, lang: Lang) -> Finish {
         sums: (0..tb.cols.len()).map(|j| schedule::sum_col(tb, &all, j)).collect(),
         kinds: tb.cols.iter().map(|c| c.kind).collect(),
         sort: tb.cols.iter().position(|c| c.key == "number").or_else(|| tb.cols.iter().position(|c| c.key == "mark")),
+        count: tb.cols.iter().position(|c| c.key == "id"),
         units: u,
         // the word of the sheet's own total line: the sheet then keeps this one, not a second
         label: format!("{}: {{n}}", msg_in(lang, "dset.total", &[])),
@@ -445,6 +448,11 @@ impl Finish {
                     if x.is_empty() { std::cmp::Ordering::Equal } else { schedule::natural(x, y) }
                 })
             });
+        }
+        if let Some(c) = self.count {
+            for (k, cell) in t.rows.iter_mut().filter_map(|r| r.get_mut(c)).enumerate() {
+                *cell = printed_cell(&schedule::Val::N((k + 1) as f64), self.kinds[c], self.units);
+            }
         }
         t
     }
@@ -473,13 +481,25 @@ impl Finish {
     }
 }
 
+/// The title of a placed schedule with the levels it lists, so that one level is not read as
+/// the whole house.
+fn scoped_title(ed: &Editor, c: Cat, scope: &schedule::Scope, lang: Lang) -> String {
+    match c.of_level() {
+        true => format!("{} ({})", c.title_in(lang), scope.words(ed, lang)),
+        false => c.title_in(lang),
+    }
+}
+
 /// A category schedule as printed, and the one it is printed from.
 fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)> {
-    let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key)?;
+    let (base, scope) = schedule::split_scope(key);
+    let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
-    let tb = schedule::build_building_in(ed, c, lang);
+    let scope = scope.unwrap_or_else(|| schedule::Scope::placed(ed, c));
+    let mut tb = schedule::build_scope(ed, c, lang, &scope);
+    on_paper(&mut tb);
     let t = io::Table {
-        title: c.title_in(lang),
+        title: scoped_title(ed, c, &scope, lang),
         header: tb.cols.iter().map(|k| schedule::header_in(k, u, lang)).collect(),
         rows: tb
             .rows
@@ -497,6 +517,44 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
     Some((t, tb))
 }
 
+/// A schedule as it is read on paper: rows numbered from one instead of by the ids the model
+/// keeps, no references that only name such an id, no phase column that says nothing: demolition
+/// shows whenever anything is demolished, and then so does the phase of creation.
+pub(crate) fn on_paper(tb: &mut schedule::Table) {
+    for (k, r) in tb.rows.iter_mut().enumerate() {
+        for (v, c) in r.vals.iter_mut().zip(&tb.cols) {
+            if c.key == "id" {
+                *v = schedule::Val::N((k + 1) as f64);
+            }
+        }
+    }
+    let openings = matches!(tb.cat, Cat::Doors | Cat::Windows);
+    let same = |j: usize| tb.rows.windows(2).all(|w| w[0].vals.get(j) == w[1].vals.get(j));
+    let none = schedule::Val::T(schedule::extra::NO_DEMOLITION.into());
+    let demolished = tb
+        .cols
+        .iter()
+        .position(|c| c.key == schedule::extra::PH_DEMOLISHED)
+        .is_some_and(|j| tb.rows.iter().any(|r| r.vals.get(j) != Some(&none)));
+    let keep: Vec<bool> = tb
+        .cols
+        .iter()
+        .enumerate()
+        .map(|(j, c)| {
+            let silent = !demolished
+                && (c.key == schedule::extra::PH_DEMOLISHED
+                    || c.key == schedule::extra::PH_CREATED && same(j));
+            !(openings && (c.key == "wall" || c.key == "along") || silent)
+        })
+        .collect();
+    let mut on = keep.iter();
+    tb.cols.retain(|_| on.next().copied().unwrap_or(true));
+    for r in &mut tb.rows {
+        let mut on = keep.iter();
+        r.vals.retain(|_| on.next().copied().unwrap_or(true));
+    }
+}
+
 /// A cell as a printed schedule shows it: metric lengths to the whole millimetre, as walls and
 /// openings come, so a computed perimeter does not print as 42,087.478.
 pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
@@ -506,6 +564,69 @@ pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
         }
         _ => schedule::fmt(v, k, u),
     }
+}
+
+/// The tables the schedules of `sheets` print, by the key the sheet composer asks for.
+pub(crate) fn sheet_tables(ed: &Editor, sheets: &[i64]) -> std::collections::HashMap<String, io::Table> {
+    let mut out = std::collections::HashMap::new();
+    for &id in sheets {
+        for (_, p) in ed.model.schedule_places(id).unwrap_or_default() {
+            let k = p.schedule.split(['@', '#']).next().unwrap_or_default();
+            if !out.contains_key(k) {
+                if let Some(t) = printed_table(ed, k) {
+                    out.insert(k.to_string(), t);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// One sheet of a file written without the print window.
+pub struct ExportPage {
+    pub def: ddc_model::SheetDef,
+    pub drawing: io::SheetDrawing,
+    pub markups: io::MarkupOverlay,
+    pub warnings: Vec<String>,
+    /// What the sheet prints empty or unresolved.
+    pub unfilled: Vec<String>,
+    /// How many of the first `unfilled` are merely empty tables.
+    pub blank: usize,
+}
+
+impl ExportPage {
+    /// The PDF page: the sheet with its open markups.
+    pub fn page(&self) -> ddc_io::pdf::Sheet {
+        let mut page = self.drawing.to_pdf_sheet();
+        self.markups.add_to(&mut page);
+        page
+    }
+}
+
+/// Sheets `ids` as every file of them is composed, the same as the print window: the words of
+/// the document language, the project's schedules, the units, numbered within the set.
+pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String> {
+    let refs = io::SheetRefs::load(&ed.model).map_err(|e| e.0)?;
+    let lang = doc_lang(&ed.model);
+    let mut out = vec![];
+    for (k, &id) in ids.iter().enumerate() {
+        let def = ed.model.sheet(id).map_err(|e| e.to_string())?;
+        let c = with_ctx_in(ed, lang, Some((k + 1, ids.len())), None, Some(&refs), |ctx| {
+            io::print_composed(&ed.model, id, ctx)
+        })
+        .map_err(|e| format!("{}: {}", def.number, e.0))?;
+        let size = (c.drawing.width, c.drawing.height);
+        let markups = io::markup_overlay(&ed.model, id, size, size).map_err(|e| e.0)?;
+        out.push(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled, blank: c.blank });
+    }
+    Ok(out)
+}
+
+/// The words and tables of a DWG of `sheets`: the document language (English when the project
+/// states none, whatever the interface speaks) and the project's schedules.
+pub fn dwg_words(ed: &Editor, sheets: &[i64]) -> (io::Words, std::collections::HashMap<String, io::Table>) {
+    let lang = crate::doc_lang::doc_lang_in(&ed.model, Lang::En);
+    (Box::new(move |k: &str| msg_in(lang, k, &[])), sheet_tables(ed, sheets))
 }
 
 fn with_ctx<R>(
@@ -647,18 +768,11 @@ fn composed_live(
         st.layouts += 1;
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
         // schedules need the editor: their tables are made here, the drawing on the worker
-        let mut tables = std::collections::HashMap::new();
-        for (_, p) in ed.model.schedule_places(id).map_err(|e| e.to_string())? {
-            let k = p.schedule.split(['@', '#']).next().unwrap_or_default().to_string();
-            if !tables.contains_key(&k) {
-                let t = printed_table(ed, &k);
-                tables.insert(k, t);
-            }
-        }
+        let tables = sheet_tables(ed, &[id]);
         let units = lu(ed.tool.units);
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
-            let sched = |k: &str| tables.get(k).cloned().flatten();
+            let sched = |k: &str| tables.get(k).cloned();
             let text = |k: &str| msg_in(lang, k, &[]);
             let c = Ctx {
                 units,
@@ -758,6 +872,11 @@ fn free_center(w: f64, h: f64) -> (f64, f64) {
     (w * 0.42, h * 0.58)
 }
 
+/// The crop that keeps a new viewport on the building where site elements stretch its view.
+fn framing(ed: &Editor, sheet: &SheetDef, v: &ViewportDef) -> Option<[f64; 4]> {
+    with_doc_ctx(ed, |ctx| io::building_crop(&ed.model, sheet, v, ctx)).ok().flatten()
+}
+
 /// Largest standard scale at which the view fits the sheet field.
 pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
     let v = ViewportDef {
@@ -771,7 +890,7 @@ pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
     let Ok(d) = io::view_drawing(&ed.model, &v) else {
         return 100.0;
     };
-    let e = io::extent(&d);
+    let e = framing(ed, &SheetDef::new("", ""), &v).unwrap_or_else(|| io::extent(&d));
     let (w, h) = ((e[2] - e[0]) * 1000.0, (e[3] - e[1]) * 1000.0);
     let (aw, ah) = (paper.0 * 0.62, paper.1 * 0.58);
     SCALES
@@ -796,7 +915,7 @@ pub fn place(
             } else {
                 auto_scale(ed, *view, paper_of(ed, sheet))
             };
-            let v = ViewportDef {
+            let mut v = ViewportDef {
                 sheet,
                 view: *view,
                 scale,
@@ -804,6 +923,7 @@ pub fn place(
                 crop: None,
                 title: title.clone(),
             };
+            v.crop = ed.model.sheet(sheet).ok().and_then(|s| framing(ed, &s, &v));
             op(ed, move |m| m.add_viewport(&v).map(|_| ()))
         }
         Payload::Schedule(key) if schedule::views::is_key(key) => {
@@ -880,7 +1000,9 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
     }
     for c in Cat::ALL {
         let label = format!("{}: {}", tr(ru, "shv.schedule"), c.title_in(crate::flag_lang(ru)));
-        out.push((Payload::Schedule(schedule_key(c)), label, String::new()));
+        // a schedule placed now lists the whole building
+        let key = schedule::scoped_key(c, &schedule_key(c), &schedule::Scope::Building);
+        out.push((Payload::Schedule(key), label, String::new()));
     }
     let keys = std::iter::once(io::SHEET_LIST.to_string())
         .chain(
@@ -911,8 +1033,10 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         return schedule::views::title(ed, key)
             .unwrap_or_else(|| msg(ru, "schv.missing", &[]));
     }
-    if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key) {
-        return c.title_in(crate::flag_lang(ru));
+    let (base, scope) = schedule::split_scope(key);
+    if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base) {
+        let scope = scope.unwrap_or_else(|| schedule::Scope::placed(ed, c));
+        return scoped_title(ed, c, &scope, crate::flag_lang(ru));
     }
     let list = msg(ru, "sheets.item.sheet_list", &[]);
     if key == io::SHEET_LIST {
@@ -1245,6 +1369,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         return;
     }
     let press = ui.input(|i| i.pointer.press_origin());
+    // the left button pans in the classic scheme only; Space + left and the middle one in all
+    let left_pans = crate::nav_scheme::current() == crate::nav_scheme::Scheme::Classic;
     if resp.drag_started_by(egui::PointerButton::Primary) {
         st.pan = false;
         let p = press
@@ -1273,7 +1399,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                     let took = !key_pan && plan_of(def).is_some_and(|_| {
                         st.ann.press(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift)
                     });
-                    st.pan = !took;
+                    st.pan = left_pans && !took;
                 }
             }
         } else if let Some(kind) = hit(p) {
@@ -1286,7 +1412,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 items: st.sel.clone(),
             });
         } else {
-            st.pan = true;
+            st.pan = left_pans;
         }
     }
     st.guides.clear();
@@ -2219,6 +2345,7 @@ fn detail_field(
 /// Splitting the selected schedule: column height (0 means down to the frame bottom) and gap.
 fn schedule_bar(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, ru: bool, st: &mut Sheets, pid: i64) {
     use ddc_ui::widgets::{NumberField, NumberFormat};
+    scope_menu(ui, ed, ru, pid);
     let cur = ed.model.schedule_split(pid).unwrap_or_default();
     let mut b = match st.split_buf {
         Some((i, s)) if i == pid => s,
@@ -2254,6 +2381,40 @@ fn schedule_bar(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, ru: bool, st: &m
     }
     let editing = h.response.has_focus() || g.response.has_focus();
     st.split_buf = editing.then_some((pid, b));
+}
+
+/// The levels the selected schedule lists: the whole building or the ticked ones.
+fn scope_menu(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, pid: i64) {
+    use schedule::Scope;
+    let Ok(key) = ed.model.schedule_place_key(pid) else { return };
+    // the part of the rows and the total line stay as they are
+    let (head, tail) = key.split_at(key.find(['#', '@']).unwrap_or(key.len()));
+    let (base, scope) = match schedule::split_scope(head) {
+        (b, Some(s)) => (b, Some(s)),
+        _ => (head, None),
+    };
+    let lang = crate::flag_lang(ru);
+    let (scope, words) = match Cat::ALL.into_iter().find(|c| schedule_key(*c) == base && c.of_level()) {
+        Some(c) => {
+            let s = scope.unwrap_or_else(|| schedule::Scope::placed(ed, c));
+            let words = s.words(ed, lang);
+            (s, words)
+        }
+        None => {
+            let defs = schedule::views::list(ed);
+            let Some(def) = schedule::views::find_key(&defs, base) else { return };
+            let kept = scope.or_else(|| (!def.levels.is_empty()).then(|| def.scope()));
+            let words = schedule::multi::scope_words(ed, &def.cats, kept.as_ref(), lang);
+            (kept.unwrap_or_else(|| def.cats.first().map_or(Scope::Building, |&c| Scope::placed(ed, c))), words)
+        }
+    };
+    let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
+    ui.label(msg(ru, "shv.scope", &[]));
+    let Some(s) = schedule::ui::toolbar::scope_menu(ui, lang, &words, &words, &levels, &scope) else { return };
+    let key = format!("{base}{}{}{tail}", schedule::SCOPE_MARK, s.suffix());
+    if let Err(e) = op_in(ed, ru, move |m| m.set_schedule_place_key(pid, &key)) {
+        ed.say(Severity::Error, e);
+    }
 }
 
 fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &mut Place) -> bool {
@@ -2373,7 +2534,7 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
     .open(&mut open)
     .show(ctx, |ui| {
         ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.set_width(control::DROPDOWN_W);
                 for (id, name, m) in &sets {
                     if row(ui, &th, name, &m.len().to_string(), s.cur == Some(*id), space::SM, Sense::click())
@@ -2398,7 +2559,7 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.horizontal(|ui| {
                     let nl = ui.label(tr(ru, "shv.name"));
                     ddc_ui::widgets::TextField::new(&mut s.name)

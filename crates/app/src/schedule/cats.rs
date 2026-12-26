@@ -78,8 +78,7 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
             ],
             "SELECT s.id, CASE s.kind WHEN 'l' THEN 'stair_l' WHEN 'u' THEN 'stair_u' \
-             ELSE 'stair_straight' END, s.width, q.risers, q.treads, q.riser, q.tread, \
-             q.volume + q.landing_volume + q.stringer_volume \
+             ELSE 'stair_straight' END, s.width, q.risers, q.treads, q.riser, q.tread, q.volume \
              FROM stair s LEFT JOIN stair_qty q ON q.stair=s.id WHERE s.level=?1 ORDER BY s.id",
         ),
         Cat::Railings => (
@@ -330,17 +329,22 @@ fn val(v: Value, k: K) -> Val {
 }
 
 pub fn count(ed: &Editor, cat: Cat) -> usize {
+    count_on(ed, cat, ed.level)
+}
+
+/// Rows the category has on `level`.
+pub(crate) fn count_on(ed: &Editor, cat: Cat, level: i64) -> usize {
     if matches!(cat, Cat::Grids | Cat::RefPlanes) {
         return datums(ed, cat, Lang::En).1.len();
     }
     if cat == Cat::Rebar {
         return ed
             .model
-            .rebar_set_schedule(Some(ed.level))
+            .rebar_set_schedule(Some(level))
             .map_or(0, |r| r.len());
     }
     if cat == Cat::Zones {
-        return build(ed, cat, Lang::En).1.len();
+        return build(ed, cat, Lang::En, level).1.len();
     }
     let Some(t) = cat.table() else { return 0 };
     if cat.basic() {
@@ -357,7 +361,7 @@ pub fn count(ed: &Editor, cat: Cat) -> usize {
         .sql()
         .query_row(
             &format!("SELECT COUNT(*) FROM {t} WHERE level=?1 AND {}", ddc_model::counted_rows(t)),
-            [ed.level],
+            [level],
             |r| r.get::<_, i64>(0),
         )
         .map_or(0, |c| c as usize)
@@ -423,7 +427,7 @@ fn datums(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
 
 /// Rebar of the level, one row per set, sorted by host and set; the numbers add up in the
 /// group subtotals and the totals. The bending schedule by mark stays in the rebar dialog.
-fn rebar(ed: &Editor, lang: Lang) -> (Vec<Col>, Vec<Row>) {
+fn rebar(ed: &Editor, lang: Lang, level: i64) -> (Vec<Col>, Vec<Row>) {
     use crate::editor::Sel;
     use crate::scene_ids::EXT_REBAR;
     let t = |k: &str| tl(lang, k);
@@ -440,7 +444,7 @@ fn rebar(ed: &Editor, lang: Lang) -> (Vec<Col>, Vec<Row>) {
     ];
     let rows = ed
         .model
-        .rebar_set_schedule(Some(ed.level))
+        .rebar_set_schedule(Some(level))
         .unwrap_or_default()
         .into_iter()
         .map(|r| {
@@ -547,9 +551,9 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
     cols.push(col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No));
 }
 
-pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
+pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Row>) {
     if cat == Cat::Rebar {
-        return rebar(ed, lang);
+        return rebar(ed, lang, level);
     }
     if matches!(cat, Cat::Grids | Cat::RefPlanes) {
         return datums(ed, cat, lang);
@@ -562,7 +566,7 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
     let coded: Vec<bool> = cols.iter().map(|c| CODED.contains(&c.key.as_str())).collect();
     let n = cols.len();
     let got = ed.model.sql().prepare(sql).and_then(|mut st| {
-        st.query_map([ed.level], |r| {
+        st.query_map([level], |r| {
             (0..n)
                 .map(|i| r.get::<_, Value>(i))
                 .collect::<Result<Vec<_>, _>>()
@@ -602,7 +606,7 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
     }
     if cat == Cat::Components {
         if let Some(d) = cols.iter().position(|c| c.key == IFC_COL) {
-            super::recipes::append(ed, &mut cols, &mut rows, d, lang, &crate::recipe_calc::load_prices());
+            super::recipes::append(ed, level, &mut cols, &mut rows, d, lang, &crate::recipe_calc::load_prices());
         }
         ifc_classes(&cols, &mut rows);
     }
@@ -646,6 +650,32 @@ mod tests {
         assert!(tb.rows.iter().all(|r| r.vals.len() == tb.cols.len()));
         if crate::recipe_calc::load_prices().is_empty() {
             assert!(!tb.cols.iter().any(|c| c.key == super::super::recipes::COST));
+        }
+    }
+
+    #[test]
+    fn recipe_columns_are_filled_on_every_level_of_the_schedule() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let def = "ddcf 3\nfamily Panel\nversion 1.0.0\nuid 00c0ffee\nlicense CC-BY-4.0\nauthor \"A\"\nprovenance \"own work\"\n\
+                   param Width length type 1m\nparam Height length type 1m\nextrude Body rect(0, 0, Width, 0.1m) z(0, Height)\ntype \"Std\" Width=2m\n\
+                   recipe \"Standard\" checked m2 Width * Height\nwork \"Standard\" cwicr:W1 m2 1\nresource \"Standard\" cwicr:labour labour h 0.5\n";
+        let fam = e.model.load_family(def).unwrap();
+        let wt = e.model.comp_types(fam).unwrap().into_iter().find(|t| t.1 == "Std").unwrap().0;
+        let low = e.level;
+        let up = e.model.add_level("Upper", 3.0).unwrap();
+        for lv in [low, up] {
+            e.model.add_component(&ddc_model::CompSpec::at(lv, wt, 0.0, 0.0)).unwrap();
+        }
+        e.reload().unwrap();
+        for open in [low, up] {
+            e.level = open;
+            let tb = super::super::build_pair(&e, Cat::Components, &super::super::Scope::Building).0;
+            let at = |k: &str| tb.cols.iter().position(|c| c.key == k).unwrap_or_else(|| panic!("no column {k}"));
+            assert_eq!(tb.rows.len(), 2);
+            for r in &tb.rows {
+                assert_eq!(r.vals[at(super::super::recipes::QTY)], Val::N(2.0), "open level {open}");
+                assert_eq!(r.vals[at(super::super::recipes::LABOUR)], Val::N(1.0), "open level {open}");
+            }
         }
     }
 
@@ -792,5 +822,23 @@ mod tests {
         let tb = super::super::build(&e, Cat::Columns);
         assert!(matches!(tb.rows[0].vals[3], Val::N(l) if (l - 3.0).abs() < 1e-9), "{:?}", tb.rows[0].vals[3]);
         assert!(matches!(tb.rows[0].vals[4], Val::N(v) if (v - 0.48).abs() < 1e-9), "{:?}", tb.rows[0].vals[4]);
+    }
+
+    #[test]
+    fn a_stair_counts_its_landing_once() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let lv = e.level;
+        let up = e.model.add_level("up", 30.0).unwrap();
+        let mut s = ddc_model::StairSpec::straight(lv, up, (0.0, 0.0), 0.0);
+        s.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
+        s.top_offset = -27.0;
+        let id = e.model.add_stair(&s).unwrap();
+        e.reload().unwrap();
+        let q = e.model.stair_quantities(id).unwrap();
+        assert!(q.landing_volume > 0.1, "{q:?}");
+        let tb = super::super::build_in(&e, Cat::Stairs, false);
+        let at = tb.cols.iter().position(|c| c.key == "vol").unwrap();
+        let Val::N(v) = tb.rows.iter().find(|r| r.id == id).unwrap().vals[at] else { panic!("no volume") };
+        assert!((v - q.volume).abs() < 1e-9, "{v}, want {}", q.volume);
     }
 }

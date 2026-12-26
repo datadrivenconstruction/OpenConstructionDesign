@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "O isang image file (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Path ng PNG o JPEG na imahe",
  "mat_texture.tex.browse": "Mag-browse…",
+ "mat_texture.tex.normal_map": "Mapa ng umbok",
+ "mat_texture.tex.rough_map": "Mapa ng gaspang",
+ "mat_texture.tex.map_remove": "Alisin",
+ "mat_texture.tex.map_tip": "Opsyonal na larawan, inilalatag gaya ng texture",
  "mat_texture.tex.embed": "I-store sa proyekto",
  "mat_texture.tex.embed_tip": "Itinatago ang imahe sa loob ng project file para sumama ito dito",
  "mat_texture.tex.use_image": "Gamitin ang imahe",
  "mat_texture.tex.hint": "Ipinapakita sa Realistic style sa Balanse at Pinakamataas na kalidad. Nasa metro ang laki, pareho sa bawat elemento.",
  "mat_texture.tex.bad_image": "Hindi ito mabasang PNG o JPEG na imahe (hanggang 8192 px bawat gilid)",
  "mat_texture.tex.too_big": "Mas malaki sa 4 MB ang imahe: gumamit ng path ng file o mas maliit na imahe",
- "mat_texture.tex.use_image_off": "Ilagay muna ang path ng image file"
+ "mat_texture.tex.use_image_off": "Ilagay muna ang path ng image file",
+ "mat_texture.tex.tone_map": "Larawan ng tono",
+ "mat_texture.tex.tone_size": "Laki ng tono",
+ "mat_texture.tex.tone_tip": "Ikalawang patong ng kulay sa ibabaw ng texture, umuulit hanggang 2000 m: mga tulo at pagbabago ng tono ng malapad na pader. Hindi binabago ng puti ang kulay."
 }

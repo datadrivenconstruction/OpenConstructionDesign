@@ -101,6 +101,7 @@
  "dset.audit.outside": "Nasa labas ng frame: {names}",
  "dset.audit.overlap": "Magkapatong: {names}",
  "dset.audit.stamp_empty": "Walang laman sa title block: {names}",
+ "dset.audit.axis_loose": "Mga axis na wala sa anumang pader o haligi: {names}",
  "dset.audit.build": "Mga tala ng drawing: {names}",
  "dset.warn.rooms_max": "Ang mga pinalaking plano ay may {n} na banyo; {rest} pang ibang laki ang hindi isinama, ang limitasyon ng isang set",
  "dset.title.foundation": "Plano ng pundasyon ng {level}",

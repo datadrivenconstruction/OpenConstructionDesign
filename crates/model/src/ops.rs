@@ -88,6 +88,14 @@ impl Snapshots {
         self.0 .0.insert(0, (sql.to_string(), args));
     }
 
+    /// Before `table WHERE col=id` is written over or anew: undo deletes what stands there, then
+    /// restores what stood there. For tables whose key is no growing row number.
+    pub fn save_over(&mut self, db: &Connection, table: &str, col: &str, id: i64) -> Result<(), Error> {
+        self.save(db, table, col, id)?;
+        self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
+        Ok(())
+    }
+
     /// Rows of `table` inserted after this call are deleted by undo (before any restores):
     /// for tables outside the batch's list. Once per table per batch.
     pub fn watermark(&mut self, db: &Connection, table: &str) -> Result<(), Error> {
@@ -289,6 +297,20 @@ impl Inv {
         Ok(self)
     }
 
+    /// Values of `cols` the rows of `table` with this id are put back to.
+    pub(crate) fn old_rows(&self, table: &str, id: i64, cols: &[&str]) -> Vec<Vec<Value>> {
+        let head = format!("INSERT OR REPLACE INTO {table}(");
+        let row = |(sql, args): &(String, Vec<Value>)| -> Option<Vec<Value>> {
+            let names: Vec<&str> = sql.strip_prefix(&head)?.split_once(')')?.0.split(',').collect();
+            let get = |c: &str| args.get(names.iter().position(|n| *n == c)?).cloned();
+            if get("id") != Some(Value::Integer(id)) {
+                return None;
+            }
+            cols.iter().map(|c| get(c)).collect()
+        };
+        self.0.iter().filter_map(row).collect()
+    }
+
     pub(crate) fn encode(&self) -> String {
         let items = self.0.iter().map(|(s, a)| {
             J::Array(vec![
@@ -434,17 +456,22 @@ impl Model {
             return Err(Error::Cancelled);
         }
         crate::struct_ext::clear_stash();
-        if crate::derives(kind) {
+        let headroom = self.well_headroom(kind)?;
+        let derives = crate::derives(kind) || self.moves_wells(kind)?;
+        if derives {
             self.cold_index()?;
         }
         let tx = scope(&mut self.db)?;
         let start = crate::changes::tx_mark(&self.tracker);
         let pre = crate::perf::span("model.op.pre");
-        let orphans = if crate::derives(kind) {
+        let orphans = if derives {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
         } else {
             Inv::default()
         };
+        if derives && !self.regen.held {
+            self.regen.remember(&tx)?;
+        }
         crate::phases::begin(&tx)?;
         crate::mep::clash_begin(&tx)?;
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
@@ -476,10 +503,10 @@ impl Model {
         let passes = crate::perf::span("model.op.passes");
         // railings follow the hosts written so far; those of a deleted host go before the cascades
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::edge_host::WATCH);
-        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
+        let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
         let followed = crate::changes::tx_mark(&self.tracker);
         // related distributions and host tags: their snapshots come first (undo runs in order)
-        let inv = if crate::derives(kind) {
+        let inv = if derives {
             // relayout first, as before the gating: the cascade sees what it deleted
             let rl = crate::constraints::relayout(&tx)?;
             let casc = if crate::changes::touch_of(&self.tracker).any_deleted() {
@@ -499,11 +526,26 @@ impl Model {
         let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
-        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
+        let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
+        // the wells of stairs and ramps, once everything that stands over them is in place
+        let rows = crate::changes::tx_rows(&self.tracker, start, &crate::stair_well::follow::WATCH);
+        let (inv, wells) = crate::stair_well::follow::after_op(&tx, &rows, headroom, inv)?;
+        let inv = if wells {
+            // a group left without members goes with the well it held
+            let inv = crate::groups::after_op(&tx, inv)?;
+            crate::roof_auto::sync_batch(&tx, inv, &[], &[], &[])?
+        } else {
+            inv
+        };
         // solid attachments to deleted hosts are removed in the same entry
+        let inv = if crate::changes::touch_of(&self.tracker).deleted(&crate::floor_loads::HOST_TABLES) {
+            inv.then(crate::floor_loads::prune(&tx)?)
+        } else {
+            inv
+        };
         // only tables this operation deleted from or wrote to can leave dangling rows
         let t = crate::changes::touch_of(&self.tracker);
-        let inv = if crate::derives(kind) {
+        let inv = if derives {
             let s = if t.deleted(&["wall", "slab", "roof", "solid"]) || t.touched(&["solid_host"]) {
                 { pass_ran(); crate::solids::prune_hosts(&tx)? }
             } else {
@@ -545,11 +587,11 @@ impl Model {
         let inv = crate::xlsx_rec::prune(&tx, rec_mark, inv)?;
         // the cascade of phases/parameters of deleted rows and the phase of new elements, in the same entry
         // generations of reused ids, before `phases::settle` empties the row journal
-        let inv = crate::gid_gen::settle(&tx, inv)?;
+        let inv = crate::gid_gen::settle(&tx, inv, &self.tracker, start)?;
         let inv = crate::phases::settle(&tx, inv)?;
         drop(passes);
         // regeneration overrides (fallback geometry behind hosts) are undone first
-        let held = crate::derives(kind)
+        let held = derives
             && self.regen.held
             && !crate::constraints::any_dist(&tx)?;
         let inv = if held {
@@ -557,13 +599,14 @@ impl Model {
             self.regen.owed = true;
             crate::regen::mark_owed(&tx)?;
             inv
-        } else if crate::derives(kind) {
+        } else if derives {
             let _r = crate::perf::span("model.op.regen");
             crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(inv)
         } else {
             inv
         };
         let _fin = crate::perf::span("model.op.log_commit");
+        let inv = if derives && !held { self.regen.with_old(&tx, inv)? } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let inv = crate::mep::clash_gone(&tx, inv)?;
         let meta = Meta {
@@ -572,13 +615,13 @@ impl Model {
             new: None,
         };
         log(&tx, kind, element, meta, &inv)?;
-        crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
+        crate::regen::seal(&tx, &self.regen, derives && !held)?;
         if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
         tx.commit()?;
-        if crate::derives(kind) {
+        if derives {
             self.regen.promote(self.change_head());
         }
         self.adopt_struct();
@@ -715,6 +758,10 @@ impl Model {
     /// (joins, rooms, quantities) to [`Self::settle_derived`]: a long run of operations then
     /// recomputes each neighbourhood once instead of once per operation. Undo still recomputes.
     pub fn hold_derived(&mut self) {
+        if !self.regen.held {
+            let top = self.db.query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0));
+            self.regen.held_after = top.ok();
+        }
         self.regen.held = true;
     }
 
@@ -723,10 +770,11 @@ impl Model {
     /// does). The derived tables end as they would have op by op. Nothing held: no record.
     pub fn settle_derived(&mut self) -> Result<(), Error> {
         self.regen.held = false;
+        let held_after = self.regen.held_after.take();
         if !std::mem::take(&mut self.regen.owed) {
             return Ok(());
         }
-        self.settle_in(false)
+        self.settle_in(false, held_after)
     }
 
     /// Under a hold, for a step that reads derived tables: the owed recompute now, the hold
@@ -742,13 +790,16 @@ impl Model {
 
     /// `quiet`: for a file whose last session ended between held operations and their
     /// recompute. The undo commands join the last operation's record, so the undo steps stay.
-    pub(crate) fn settle_in(&mut self, quiet: bool) -> Result<(), Error> {
+    pub(crate) fn settle_in(&mut self, quiet: bool, held_after: Option<i64>) -> Result<(), Error> {
         let _s = crate::perf::span("model.settle_derived");
         crate::struct_ext::clear_stash();
         let res = (|| -> Result<(), Error> {
             let tx = scope(&mut self.db)?;
             // dimension geometry is still as before the held operations: undo brings it back
             let orphans = orphan_dims(&tx)?.then(orphan_measures(&tx)?);
+            if !quiet {
+                self.regen.remember(&tx)?;
+            }
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
             if quiet {
                 join_top(&tx, &inv)?;
@@ -764,6 +815,11 @@ impl Model {
                 old: None,
                 new: None,
             };
+            let marked = self.regen.has_snapshot();
+            let mut inv = self.regen.with_old(&tx, inv)?;
+            if let (true, Some(seq)) = (marked, held_after) {
+                inv = crate::old_figures::held_note(inv, seq);
+            }
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
             if ddc_geom::cancel::before_commit() {
@@ -808,15 +864,23 @@ impl Model {
         take_kept()
     }
 
+    /// After an undo down to step `seq` that put old figures back: nothing is computed till the
+    /// next step.
+    fn kept_old(&mut self, seq: i64) {
+        let opened = Some(self.change_head());
+        self.regen = self.regen.old_again(opened, seq);
+        self.adopt_struct();
+    }
+
     pub fn undo(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
-        let (seq, inv): (i64, String) = tx
+        let (seq, inv, kind): (i64, String, String) = tx
             .query_row(
-                "SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1",
+                "SELECT seq, inv, kind FROM op ORDER BY seq DESC LIMIT 1",
                 [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .map_err(|e| match e {
                 rusqlite::Error::QueryReturnedNoRows => Error::NothingToUndo,
@@ -824,10 +888,27 @@ impl Model {
             })?;
         // only this step's notes: a failed earlier undo rolled its own back
         take_kept();
+        let mark = crate::changes::tx_mark(&self.tracker);
         run_inv(&tx, &inv, Some(&*self.tracker))?;
         tx.execute("DELETE FROM op WHERE seq=?1", [seq])?;
         crate::ai_audit::note_undo(&tx, seq)?;
         crate::struct_ext::clear_stash();
+        if crate::old_figures::replaced_old(&inv) {
+            crate::regen::set_stamp(&tx, 0)?;
+            tx.commit()?;
+            self.kept_old(seq);
+            return Ok(());
+        }
+        if self.regen.has_old() {
+            crate::regen::set_stamp(&tx, 0)?;
+            if keeps_figures(&self.tracker, &kind, mark) {
+                tx.commit()?;
+                self.adopt_struct();
+                return Ok(());
+            }
+            // all of it and said, also while the check runs: never old and new figures mixed
+            self.regen = crate::regen::Index::old_at(None);
+        }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
@@ -854,27 +935,53 @@ impl Model {
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let mut n = 0;
+        // `restored`: a step brought old figures back; `dirty`: one older than that computed
+        let (mut restored, mut dirty) = (false, false);
+        let (mut held_after, mut last) = (None, seq);
         loop {
             let top = tx.query_row(
-                "SELECT seq, inv FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
+                "SELECT seq, inv, kind FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
                 [seq],
-                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
             );
-            let (s, inv) = match top {
+            let (s, inv, kind) = match top {
                 Ok(t) => t,
                 Err(rusqlite::Error::QueryReturnedNoRows) => break,
                 Err(e) => return Err(e.into()),
             };
             take_kept();
+            let mark = crate::changes::tx_mark(&self.tracker);
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
+            last = s;
+            if crate::old_figures::replaced_old(&inv) {
+                (restored, dirty) = (true, false);
+                held_after = crate::old_figures::held_after(&inv);
+            } else {
+                dirty |= !(held_after.is_some_and(|h| s > h) || keeps_figures(&self.tracker, &kind, mark));
+            }
             n += 1;
         }
         if n == 0 {
             return Ok(0);
         }
         crate::struct_ext::clear_stash();
+        if !dirty && (restored || self.regen.has_old()) {
+            crate::regen::set_stamp(&tx, 0)?;
+            tx.commit()?;
+            if restored {
+                self.kept_old(last);
+            } else {
+                self.adopt_struct();
+            }
+            return Ok(n);
+        }
+        if restored || self.regen.has_old() {
+            // some step here may have changed what figures are made of: all of it again
+            crate::regen::set_stamp(&tx, 0)?;
+            self.regen = crate::regen::Index::old_at(None);
+        }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
@@ -885,6 +992,13 @@ impl Model {
         self.adopt_struct();
         Ok(n)
     }
+}
+
+/// Taking back a step of `kind` leaves old figures right: listed, and it wrote no row since
+/// `mark` that a recompute reads (merged steps carry the kind of one of them).
+fn keeps_figures(tracker: &std::sync::Mutex<crate::changes::Tracker>, kind: &str, mark: Option<(u64, usize)>) -> bool {
+    crate::old_figures::KEEPS.contains(&kind)
+        && mark.is_some_and(|m| crate::changes::quiet_since(tracker, m, crate::regen::unread))
 }
 
 /// Puts `inv` before the undo commands of the last operation.

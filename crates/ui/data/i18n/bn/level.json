@@ -9,5 +9,6 @@
  "level.last": "শেষ লেভেল মোছা যায় না",
  "level.deleted": "লেভেল মোছা হয়েছে",
  "level.not_empty": "লেভেল খালি নয়: আগে এর উপাদান মুছুন",
- "level.err_delete": "লেভেল মোছা হয়নি: {e}"
+ "level.err_delete": "লেভেল মোছা হয়নি: {e}",
+ "level.left_behind": "তলার নতুন উচ্চতার সাথে মানানো হয়নি: {list}"
 }

@@ -1,0 +1,10 @@
+# Material card of a generated building: the density comes from the build-up catalogue and says so.
+size 1280x900
+scale 1
+ai-demo file:tests/shots/material-values/block.json
+ai-wait 600 5
+ai-apply
+wait 4
+material-card Reinforced Concrete
+frames 20
+shot catalogue.png

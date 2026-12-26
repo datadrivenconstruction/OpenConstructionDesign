@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordinasyon",
+ "cmd.data.coordination.desc": "Birden çok modeli birlikte salt okunur açın, çakışmaları denetleyin ve her grubu karara kadar izleyin.",
+ "whereis.data.coordination": "koordinasyon, birleşik model, model birleştirme, BCF"
+}

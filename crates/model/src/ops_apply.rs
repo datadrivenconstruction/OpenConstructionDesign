@@ -135,12 +135,29 @@ struct Run {
     receipt: Receipt,
     /// Data imports (XLSX) keep wall heights as given; other actors bind a top on the next level.
     keep_heights: bool,
+    /// Checked solids waiting to be written together.
+    pending: Vec<(u32, crate::SolidSpec)>,
 }
+
+/// Solids written by one operation at most: progress and Cancel stay live between them.
+const SOLID_BATCH: usize = 500;
 
 impl Run {
     fn made(&mut self, slot: u32, cat: Cat, id: i64) {
         self.slots.insert(slot, (cat, id));
         self.receipt.created.push((slot, Ref::id(cat, id)));
+    }
+
+    /// Writes the queued solids.
+    fn flush(&mut self, m: &mut Model) -> Result<(), Fail> {
+        if self.pending.is_empty() {
+            return Ok(());
+        }
+        let (slots, specs): (Vec<u32>, Vec<crate::SolidSpec>) = std::mem::take(&mut self.pending).into_iter().unzip();
+        for (slot, id) in slots.into_iter().zip(m.add_solids(&specs)?) {
+            self.made(slot, Cat::Solid, id);
+        }
+        Ok(())
     }
 }
 
@@ -158,6 +175,17 @@ impl Model {
         env: &Envelope,
         progress: &mut dyn FnMut(usize, usize),
     ) -> Result<Receipt, Rejection> {
+        self.apply_envelope_then(env, progress, |_, _| Ok(())).map(|(r, ())| r)
+    }
+
+    /// [`Model::apply_envelope_with`] with `then` run in the same undo step once the derived
+    /// tables have settled: what it records about the new rows is what they stay.
+    pub fn apply_envelope_then<T>(
+        &mut self,
+        env: &Envelope,
+        progress: &mut dyn FnMut(usize, usize),
+        then: impl FnOnce(&mut Model, &Receipt) -> Result<T, Error>,
+    ) -> Result<(Receipt, T), Rejection> {
         let snapped = snap_input(env);
         let env = &*snapped;
         let issues = env.check();
@@ -170,7 +198,7 @@ impl Model {
         let total: usize = env.groups.iter().map(|g| g.ops.len()).sum();
         let every = (total / 50).max(1);
         let res = self.atomic_with(ENVELOPE_KIND, &prov, |m| {
-            m.with_derived_held(|m| {
+            let receipt = m.with_derived_held(|m| {
                 let mut run = Run { keep_heights: matches!(env.actor, ddc_ops::Actor::Xlsx), ..Run::default() };
                 let mut done = 0;
                 for (gi, g) in env.groups.iter().enumerate() {
@@ -188,15 +216,21 @@ impl Model {
                         }
                     }
                 }
+                if let Err(f) = run.flush(m) {
+                    failed = Some(f.rejection());
+                    return Err(Error::Invalid("envelope rejected".into()));
+                }
                 progress(total, total);
                 Ok(run.receipt)
-            })
+            })?;
+            let t = then(m, &receipt)?;
+            Ok((receipt, t))
         });
         match res {
-            Ok((mut r, seq)) => {
+            Ok(((mut r, t), seq)) => {
                 r.journal_seq = seq;
                 tidy(&mut r);
-                Ok(r)
+                Ok((r, t))
             }
             Err(e) => Err(failed.unwrap_or_else(|| model_rejection(&e))),
         }
@@ -230,6 +264,7 @@ impl Model {
                 lower(self, &mut run, op).map_err(|f| f.rejection().in_op(env, gi, oi))?;
             }
         }
+        run.flush(self).map_err(|f| f.rejection())?;
         let mut r = run.receipt;
         tidy(&mut r);
         Ok(r)
@@ -364,6 +399,10 @@ fn tidy(r: &mut Receipt) {
 }
 
 fn lower(m: &mut Model, run: &mut Run, op: &Op) -> Result<(), Fail> {
+    // any other op may name a queued solid or count the rows: they are written first
+    if run.pending.len() >= SOLID_BATCH || !ops_geo::queues(op) {
+        run.flush(m)?;
+    }
     match op {
         Op::Create { slot, el } => create(m, run, *slot, el),
         Op::Set { target, fields } => set::set_fields(m, run, target, fields),
@@ -706,16 +745,19 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
             if ops_spline::is_spline(fields) {
                 return ops_spline::create(m, run, slot, level, (a, b), height, ty.as_ref(), fields);
             }
-            let (bulge, lean) = wall_create_bulge(m, fields)?;
+            let (layers, fields): (Vec<&Field>, Vec<&Field>) = fields.iter().partition(|f| f.name == "layers");
+            let fields: Vec<Field> = fields.into_iter().cloned().collect();
+            let (bulge, lean) = wall_create_bulge(m, &fields)?;
             let lv = resolve_as(m, run, level, Cat::Level)?;
             let (_, elev) = level_row(m, lv)?;
             let (pa, pb) = (at_point(a)?, at_point(b)?);
             if (pa[2] - pb[2]).abs() > EPS {
                 return Err(bad_value("wall ends have different z; sloped bases are not supported"));
             }
-            let wall_type = match ty {
-                Some(t) => resolve_as(m, run, t, Cat::WallType)?,
-                None => default_wall_type(&m.db)?,
+            let wall_type = match (ty, layers.first()) {
+                (ty, Some(f)) => layered_wall_type(m, ty.as_ref(), &f.value.v, &[])?,
+                (Some(t), None) => resolve_as(m, run, t, Cat::WallType)?,
+                (None, None) => default_wall_type(&m.db)?,
             };
             // z is absolute (project coordinates): the base offset is measured from the level
             let spec = WallSpec {
@@ -755,6 +797,52 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
             Ok(())
         }
         other => ops_create::create(m, run, slot, other),
+    }
+}
+
+/// The wall type with these layers: the one `ty` names (or one named after the layers), made
+/// when the model has none of that name. An existing type with other layers is rewritten only when
+/// every wall on it is in `own`; otherwise it is refused.
+fn layered_wall_type(m: &mut Model, ty: Option<&Ref>, v: &serde_json::Value, own: &[i64]) -> Result<i64, Fail> {
+    let bad = || bad_value("`layers` needs a list of {material, thickness} in metres").at("/el/fields");
+    let mut layers = vec![];
+    for l in v.as_array().filter(|a| !a.is_empty()).ok_or_else(bad)? {
+        let material = l["material"].as_str().ok_or_else(bad)?.to_string();
+        let thickness = l["thickness"].as_f64().ok_or_else(bad)?;
+        layers.push(crate::LayerSpec { material, thickness });
+    }
+    let name = match ty {
+        Some(Ref::Name { name, .. }) => name.clone(),
+        Some(_) => return Err(bad_value("give a new wall type a name in `type`, or leave it out").at("/el/type")),
+        None => {
+            let parts: Vec<String> =
+                layers.iter().map(|l| format!("{} {}", (l.thickness * 10000.0).round() / 10.0, l.material)).collect();
+            format!("Wall {}", parts.join(" + "))
+        }
+    };
+    let found: Option<i64> = m
+        .db
+        .query_row("SELECT id FROM wall_type WHERE name=?1", [&name], |r| r.get(0))
+        .optional()?;
+    let Some(id) = found else {
+        return Ok(m.add_wall_type(&name, &layers)?);
+    };
+    let have = m.wall_type_layers_full(id)?;
+    let same = have.len() == layers.len()
+        && have.iter().zip(&layers).all(|(a, b)| a.material == b.material && (a.thickness - b.thickness).abs() < 1e-9);
+    if same {
+        return Ok(id);
+    }
+    let users: Vec<i64> = m
+        .db
+        .prepare("SELECT id FROM wall WHERE wtype=?1")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    if !users.is_empty() && users.iter().all(|w| own.contains(w)) {
+        m.set_wall_type_layers(id, &name, &layers)?;
+        Ok(id)
+    } else {
+        Err(bad_value(format!("wall type `{name}` exists with other layers; give the new one another name")).at("/el/type"))
     }
 }
 
@@ -844,9 +932,20 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     let (mut walls, mut grids, mut openings, mut meshes) = (vec![], vec![], vec![], vec![]);
     let (mut solids, mut masses, mut freeforms) = (vec![], vec![], vec![]);
     let (mut panels, mut shells, mut lattices) = (vec![], vec![], vec![]);
+    let (mut beams, mut braces) = (vec![], vec![]);
+    let mut terrains = vec![];
+    let (mut rooms, mut roofs) = (vec![], vec![]);
+    let (mut comps, mut runs) = (vec![], vec![]);
     for &(cat, id) in &all {
         match cat {
+            Cat::Topography => terrains.push(id),
+            Cat::Beam => beams.push(id),
+            Cat::Brace => braces.push(id),
             Cat::Wall => walls.push(id),
+            Cat::Room => rooms.push(id),
+            Cat::Roof => roofs.push(id),
+            Cat::Component => comps.push(id),
+            Cat::MepRun => runs.push(id),
             Cat::Grid => grids.push(id),
             c if is_opening(c) => openings.push(id),
             Cat::Mesh => meshes.push(id),
@@ -874,6 +973,22 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
             m.delete_opening(id)?;
         }
     }
+    for &id in &rooms {
+        m.delete_room(id)?;
+    }
+    for &id in &roofs {
+        m.delete_roof(id)?;
+    }
+    // before the walls, which take their families with them
+    for &id in &comps {
+        let host: Option<i64> = m.db.query_row("SELECT host_wall FROM comp WHERE id=?1", [id], |r| r.get(0))?;
+        if !host.is_some_and(|h| walls.contains(&h)) {
+            m.delete_component(id)?;
+        }
+    }
+    for &id in &runs {
+        m.delete_mep_run(id)?;
+    }
     for &s in &splines {
         m.delete_spline_wall(s)?;
     }
@@ -892,6 +1007,9 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     for &id in &masses {
         m.delete_mass(id)?;
     }
+    for &id in &terrains {
+        m.delete_toposolid(id)?;
+    }
     // panel systems before their hosts: deleting a host takes its systems with it
     for &id in &panels {
         m.delete_panel_system(id)?;
@@ -901,6 +1019,12 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     }
     for &id in &lattices {
         m.delete_struct("gridshell", id)?;
+    }
+    for &id in &beams {
+        m.delete_beam(id)?;
+    }
+    for &id in &braces {
+        m.delete_struct("brace", id)?;
     }
     // roofs and slabs on a deleted surface stay, flagged orphan
     let mut hosted = vec![];

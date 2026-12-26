@@ -50,8 +50,8 @@
  "deliver.card.after": "Setelah Terapkan, tulis file ini",
  "deliver.card.folder": "ke {dir}",
  "deliver.busy": "File tidak ditulis: penyerahan lain masih berjalan. Setelah selesai, buka File > Gambar dan file.",
- "deliver.done.undo_keeps": "Urungkan tidak menghapus file-file ini.",
+ "deliver.busy_apply": "Tidak diterapkan: penyerahan lain masih berjalan. Terapkan lagi setelah selesai.",
  "deliver.card.exists": "{name} sudah ada: dipertahankan, file baru mendapat nama yang belum dipakai",
  "deliver.card.replace": "Ganti {name}",
- "deliver.busy_apply": "Tidak diterapkan: penyerahan lain masih berjalan. Terapkan lagi setelah selesai."
+ "deliver.done.undo_keeps": "Urungkan tidak menghapus file-file ini."
 }

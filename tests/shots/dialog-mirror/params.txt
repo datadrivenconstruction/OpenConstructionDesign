@@ -1,0 +1,6 @@
+size 1280x800
+office-demo
+fit
+run mgr.project_params
+frames 8
+shot mirror_params.png

@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Färglägger elementen efter tillstånd i plan och 3D. Återställ vy tar bort färgerna.",
  "erp_revs.title": "Revisioner",
  "erp_revs.untold": "Skillnaderna för den här revisionen är inte kända.",
- "erp_revs.without": "ERP har inga skillnader för den här revisionen."
+ "erp_revs.without": "ERP har inga skillnader för den här revisionen.",
+ "erp_revs.cost.col.cost": "Δ kostnad",
+ "erp_revs.cost.col.position": "Post",
+ "erp_revs.cost.hint": "Priserna kommer från ERP och sparas inte i modellen.",
+ "erp_revs.cost.line": "{name}: mängd {qty} {unit}, à-pris {rate}",
+ "erp_revs.cost.no_estimate": "Projektet har ännu ingen kalkyl i ERP.",
+ "erp_revs.cost.no_price": "inget pris",
+ "erp_revs.cost.no_route": "Det här ERP-systemet anger inte vad en revidering gör med kalkylen.",
+ "erp_revs.cost.none": "Den här revideringen ändrar ingen post i kalkylen.",
+ "erp_revs.cost.not_here": "Postens element finns inte i den här modellen.",
+ "erp_revs.cost.show_tip": "Markerar postens element och visar dem.",
+ "erp_revs.cost.title": "Kalkyl i ERP",
+ "erp_revs.cost.total": "Kalkyl {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Poster utan pris i ERP: {n}.",
+ "erp_revs.cost.variant": "Revision {n}: {after} ({delta} mot denna)"
 }

@@ -252,8 +252,11 @@ pub(crate) fn save_ifc(a: &mut EditorApp) {
         return;
     }
     match resolve(a) {
+        // written onto the original without a dialog: asked here
         Some(p) => {
-            start(a, p);
+            if crate::file_pick::old_figures_ok() {
+                start(a, p);
+            }
         }
         None => save_ifc_as(a),
     }
@@ -382,10 +385,11 @@ pub(crate) fn warn_text(ru: bool, lead_key: &str, e: &ddc_model::Error) -> Strin
 }
 
 pub(crate) fn temp_copy() -> PathBuf {
-    let ns = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    ddc_model::temp_dir().join(format!("ddc-save-{}-{ns}.ddc", ddc_model::process_id()))
+    temp_copy_at(ddc_model::clock_nanos())
+}
+
+fn temp_copy_at(nanos: u128) -> PathBuf {
+    ddc_model::temp_path("ddc-save", ".ddc", nanos)
 }
 
 /// Starts the job. A target that is the source without the explicit flag goes to the confirmation
@@ -1163,6 +1167,51 @@ mod tests {
             source: None,
             record: true,
         }
+    }
+
+    #[test]
+    fn copies_of_one_clock_tick_hold_their_own_project() {
+        let now = ddc_model::clock_nanos();
+        let paths = [temp_copy_at(now), temp_copy_at(now)];
+        assert_ne!(paths[0], paths[1], "one file for two projects");
+        let gate = &std::sync::Barrier::new(2);
+        std::thread::scope(|s| {
+            for (p, name) in paths.iter().zip(["first", "second"]) {
+                s.spawn(move || {
+                    let mut m = Model::open(":memory:").unwrap();
+                    m.add_level(name, 0.0).unwrap();
+                    gate.wait();
+                    m.save_project_to(p, &mut |_, _| Ok(())).unwrap();
+                    gate.wait();
+                    let m = Model::open(&p.to_string_lossy()).unwrap();
+                    let q = "SELECT count(*) FROM level WHERE name=?1";
+                    let n: i64 = m.sql().query_row(q, [name], |r| r.get(0)).unwrap();
+                    assert_eq!(n, 1, "{name} is not in its own copy");
+                    drop(m);
+                    remove_db_files(p);
+                });
+            }
+        });
+        assert!(paths.iter().all(|p| !p.exists()), "{paths:?} stayed");
+    }
+
+    /// A project held in memory is saved through a temp copy: gone after a save and after a failure.
+    #[test]
+    fn a_save_from_memory_leaves_no_temp_copy() {
+        let d = dir("mem-save");
+        std::fs::write(d.join("file"), b"x").unwrap();
+        for (target, ok) in [(d.join("House.ifc"), true), (d.join("file").join("House.ifc"), false)] {
+            let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+            a.prefs.autosave_dir = d.join("auto").display().to_string();
+            add_content(&mut a);
+            assert!(a.ed.project.work_path().is_none(), "the project must be in memory");
+            assert!(start(&mut a, to(&target)));
+            let temp = a.save.running.as_ref().and_then(|r| r.temp.clone()).expect("a temp copy");
+            wait(&mut a);
+            assert_eq!(target.is_file(), ok);
+            assert!(!temp.exists(), "{} stayed", temp.display());
+        }
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -36,7 +36,7 @@ pub fn append_scene(ed: &Editor, out: &mut Vec<std::sync::Arc<SceneMesh>>) {
     let Ok(list) = ed.model.toposolids() else {
         return;
     };
-    let dz = ed.elevation;
+    let o = ed.scene_origin();
     for (k, (id, _)) in list.iter().take(MAX_TOPO).enumerate() {
         let Ok(pieces) = ed.model.topo_pieces_shared(*id) else {
             continue;
@@ -52,7 +52,7 @@ pub fn append_scene(ed: &Editor, out: &mut Vec<std::sync::Arc<SceneMesh>>) {
                     .mesh
                     .positions
                     .iter()
-                    .map(|p| [p.x as f32, p.y as f32, (p.z - dz) as f32])
+                    .map(|p| o.to_scene([p.x, p.y, p.z]).to_array())
                     .collect(),
                 triangles: pc.mesh.triangles.clone(),
             }));
@@ -84,7 +84,7 @@ pub fn overlay3d(ed: &mut Editor, view: &Viewport, ui: &mut egui::Ui) {
             )
         })
     };
-    let dz = ed.elevation;
+    let o = ed.scene_origin();
     let pts = super::points_of(ed, id);
     let painter = ui.painter_at(rect);
     let accent = crate::overlay::pal(ui.visuals().dark_mode).selection;
@@ -97,7 +97,7 @@ pub fn overlay3d(ed: &mut Editor, view: &Viewport, ui: &mut egui::Ui) {
             Some((t, i, _, zz)) if t == id && i == idx => zz,
             _ => z,
         };
-        let w = Vec3::new(x as f32, y as f32, (cur - dz) as f32);
+        let w = o.to_scene([x, y, cur]);
         let (Some(s), Some(e)) = (to_screen(w), to_screen(w + Vec3::Z)) else {
             continue;
         };
@@ -139,7 +139,7 @@ pub fn overlay3d(ed: &mut Editor, view: &Viewport, ui: &mut egui::Ui) {
             if hot { accent } else { ink },
         );
         if hot {
-            if let Some(base) = to_screen(Vec3::new(x as f32, y as f32, (z - dz) as f32)) {
+            if let Some(base) = to_screen(o.to_scene([x, y, z])) {
                 painter.line_segment([base, s], Stroke::new(1.0, accent));
             }
             painter.text(

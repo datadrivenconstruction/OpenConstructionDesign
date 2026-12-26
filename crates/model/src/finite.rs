@@ -30,7 +30,7 @@ pub const SEAL_KEY: &str = "finite_seal";
 const SEAL_BLANK: &str = "0000000000000000";
 
 /// `(table, columns)` of every table that has a REAL column, by name.
-fn real_tables(db: &Connection) -> Result<Vec<(String, Vec<String>)>, Error> {
+pub(crate) fn real_tables(db: &Connection) -> Result<Vec<(String, Vec<String>)>, Error> {
     let tables: Vec<String> = db
         .prepare(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -71,16 +71,19 @@ pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>,
     Ok(None)
 }
 
-/// SQL condition: one of `cols` holds an infinite number.
+/// SQL condition: `column` holds an infinite number, or text that says infinite or not a number
+/// (the database keeps such text in a number column as it is).
+pub(crate) fn bad_number(column: &str) -> String {
+    let c = column.replace('"', "\"\"");
+    format!(
+        "\"{c}\" = 9e999 OR \"{c}\" = -9e999 OR \"{c}\" COLLATE NOCASE IN \
+         ('nan','-nan','inf','+inf','-inf','infinity','-infinity')"
+    )
+}
+
+/// SQL condition: one of `cols` holds a bad number.
 fn infinite(cols: &[String]) -> String {
-    let cond: Vec<String> = cols
-        .iter()
-        .map(|c| {
-            let c = c.replace('"', "\"\"");
-            format!("\"{c}\" = 9e999 OR \"{c}\" = -9e999")
-        })
-        .collect();
-    cond.join(" OR ")
+    cols.iter().map(|c| bad_number(c)).collect::<Vec<_>>().join(" OR ")
 }
 
 /// Whether row `row` of `t` still holds an infinite number.
@@ -802,28 +805,24 @@ mod tests {
             db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [super::WRITER_KEY, super::SEAL_KEY])
                 .unwrap();
         }
-        // every run opens a fresh copy: an open changes the file
-        let time = |src: &Path, tag: &str| -> Duration {
-            (0..3)
-                .map(|i| {
-                    let c = tmp(&format!("{tag}{i}"));
-                    std::fs::copy(src, &c).unwrap();
-                    let t = Instant::now();
-                    let m = Model::open(c.to_str().unwrap()).unwrap();
-                    let d = t.elapsed();
-                    // the file is clean either way
-                    assert_eq!(m.finite_wait(Duration::from_secs(60)), None);
-                    drop(m);
-                    rm(&c);
-                    d
-                })
-                .min()
-                .unwrap()
-        };
-        let fast = time(&sealed, "fast");
-        let slow = time(&foreign, "slow");
-        eprintln!("open of 1.5M rows: sealed {fast:?}, both scans {slow:?}");
-        assert!(fast < slow.mul_f64(0.9), "sealed {fast:?} is not faster than both scans {slow:?}");
+        let mut n = 0;
+        let (slow, fast) = crate::turns::best_in_turns("open of 1.5M rows", ["both scans", "sealed"], 5, |fast| {
+            // every run opens a fresh copy: an open changes the file
+            n += 1;
+            let c = tmp(&format!("big-open{n}"));
+            std::fs::copy(if fast { &sealed } else { &foreign }, &c).unwrap();
+            // a copy still being written to disk slows its open by more than the scan costs
+            std::fs::OpenOptions::new().write(true).open(&c).unwrap().sync_all().unwrap();
+            let t = Instant::now();
+            let m = Model::open(c.to_str().unwrap()).unwrap();
+            let d = t.elapsed();
+            // the file is clean either way
+            assert_eq!(m.finite_wait(Duration::from_secs(60)), None);
+            drop(m);
+            rm(&c);
+            d.as_secs_f64()
+        });
+        assert!(fast < slow * 0.9, "sealed {fast:.3} s is not faster than both scans {slow:.3} s");
         rm(&sealed);
         rm(&foreign);
     }

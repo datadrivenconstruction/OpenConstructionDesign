@@ -24,7 +24,7 @@
  "ix.hint.edit": "επεξεργασία",
  "ix.hint.drop": "αφήστε εδώ",
  "ix.hint.distance": "πληκτρολογήστε την απόσταση",
- "ix.hint.drag_grip": "σύρετε τη λαβή",
+ "ix.hint.drag_grip": "σύρετε τη λαβή (Shift: ευθεία, Alt: ελεύθερα)",
  "ix.hint.exact_value": "πληκτρολογήστε την ακριβή τιμή",
  "ix.hint.apply": "εφαρμογή",
  "ix.hint.move_vertex": "μετακίνηση σημείου",

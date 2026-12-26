@@ -44,5 +44,19 @@
  "project.orphans.title": "Roboczą kopię zachowano",
  "project.orphans.body": "Po awarii roboczej kopii zmian nie udało się zamienić w migawkę automatycznego zapisu, na przykład z powodu pełnego dysku. Nic nie zostało usunięte: kopia jest w „{folder}”. To plik projektu: skopiuj go gdzie indziej z rozszerzeniem .ddc i otwórz.",
  "project.orphans.stranded_title": "Część roboczej kopii została przeniesiona na bok",
- "project.orphans.stranded_body": "Roboczej kopii nie udało się w całości przenieść na bok, więc jej część jest przechowywana osobno. Nic nie zostało usunięte. Główny plik .ddc pozostaje w folderze roboczym; te pliki do niego należą i zawierają jego najnowsze zmiany (nie usuwaj ich):\n{paths}\nZachowane kopie robocze są w:\n{folder}"
+ "project.orphans.stranded_body": "Roboczej kopii nie udało się w całości przenieść na bok, więc jej część jest przechowywana osobno. Nic nie zostało usunięte. Główny plik .ddc pozostaje w folderze roboczym; te pliki do niego należą i zawierają jego najnowsze zmiany (nie usuwaj ich):\n{paths}\nZachowane kopie robocze są w:\n{folder}",
+ "project.repair.title": "Uszkodzone liczby w projekcie",
+ "project.repair.button": "Zapisz naprawioną kopię…",
+ "project.repair.found": "Te elementy zawierają liczbę nieskończoną lub wartość, która nie jest liczbą: {list}.",
+ "project.repair.plan": "Kopia zostanie zapisana bez nich i tego, co do nich należy, z pustą historią cofania. Oryginalny plik pozostaje bez zmian.",
+ "project.repair.manual": "Nie można naprawić automatycznie: {list}.",
+ "project.repair.more": "i jeszcze {count}",
+ "project.repair.name": "{name} (naprawiony)",
+ "project.repair.done": "Naprawioną kopię zapisano jako {name}. Pominięto: {list}.",
+ "project.repair.failed.title": "Nie zapisano naprawionej kopii",
+ "project.repair.failed.body": "Nie zapisano żadnej kopii: {detail}. Oryginalny plik pozostaje bez zmian.",
+ "project.repair.saved_file": "Kopia powstaje z zapisanego pliku; niezapisane zmiany nie są w niej zawarte.",
+ "project.repair.also": "Usunięto razem z nimi: {list}.",
+ "project.repair.checking": "Wyszukiwanie uszkodzonych liczb…",
+ "project.repair.unchecked": "Liczby w polach JSON i tekstowych oraz puste pola opcjonalne nie są sprawdzane."
 }

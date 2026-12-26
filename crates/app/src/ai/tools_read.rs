@@ -34,6 +34,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("history_recent", super::history::history_recent),
     ("mark_checkpoint", mark_checkpoint),
     ("build_state", super::build_state::build_state),
+    ("list_clashes", super::coord_tool::list),
     ("measure", super::measure_tool::measure),
     ("measure_list", super::measure_tool::measure_list),
     ("measure_eval", super::measure_tool::measure_eval),
@@ -51,6 +52,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("model_summary", model_summary),
     ("get_context", get_context),
     ("list_levels", list_levels),
+    ("list_loads", list_loads),
     ("list_materials", list_materials),
     ("list_types", list_types),
     ("list_params", list_params),
@@ -122,7 +124,7 @@ fn str_arg<'a>(a: &'a J, k: &str) -> Result<&'a str, String> {
     a[k].as_str().ok_or_else(|| format!("{k} must be text"))
 }
 
-fn str_list(a: &J) -> Vec<String> {
+pub(super) fn str_list(a: &J) -> Vec<String> {
     a.as_array()
         .map(|v| {
             v.iter()
@@ -133,7 +135,11 @@ fn str_list(a: &J) -> Vec<String> {
 }
 
 pub(super) fn out(c: &Core) -> Out {
-    Out::new(c.max_chars)
+    let mut o = Out::new(c.max_chars);
+    if c.ed.model.old_figures() {
+        o.put("note", &serde_json::json!(crate::file_pick::OLD_NOTE));
+    }
+    o
 }
 
 fn level_name(c: &Core, id: i64) -> String {
@@ -244,6 +250,73 @@ fn list_levels(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(o.finish().into())
 }
 
+
+/// Two decimals, as the load cases window and the write card say it.
+fn tonnes(force: f64) -> J {
+    fmt::num((force / 9806.65 * 100.0).round() / 100.0)
+}
+
+/// Stored gravity loads element by element, with who set each and the tonnes per load case.
+fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let wanted: Option<Vec<(String, i64)>> = a["elements"].as_array().map(|refs| {
+        refs.iter()
+            .filter_map(|r| {
+                let (cat, id) = r.as_str()?.split_once(':')?;
+                Some((table_of(cat).to_string(), id.parse().ok()?))
+            })
+            .collect()
+    });
+    let case = a["case"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let filters = super::modify_plan::load_filters(&c.ed);
+    let rows = c.ed.model.load_rows_with(wanted.as_deref(), &filters).map_err(|e| e.to_string())?;
+    let mut per_case: Vec<(String, f64)> = vec![];
+    let mut items: Vec<J> = vec![];
+    for r in rows.iter().filter(|r| case.is_none_or(|c| r.case.eq_ignore_ascii_case(c))) {
+        match per_case.iter_mut().find(|c| c.0 == r.case) {
+            Some(c) => c.1 += r.force,
+            None => per_case.push((r.case.clone(), r.force)),
+        }
+        let cat = match r.table.as_str() {
+            "slab" => "floor",
+            "col" => "column",
+            other => other,
+        };
+        let unit = match r.kind.as_str() {
+            "area" => "kN/m2",
+            "line" => "kN/m",
+            _ => "kN",
+        };
+        let si = ["p", "q1", "f"].iter().find_map(|k| r.value[*k].as_f64()).unwrap_or(0.0);
+        let who = match r.src.as_str() {
+            "manual" => "person",
+            "ai:assumption" => "assumption confirmed",
+            other => other,
+        };
+        items.push(json!({"element": format!("{cat}:{}", r.element), "case": r.case, "category": r.category,
+            "kind": r.kind, "value": fmt::num(si / 1000.0), "unit": unit, "who": who, "why": r.why,
+            "tonnes": tonnes(r.force)}));
+        if let (Some(q), Some(item)) = (&r.filter, items.last_mut()) {
+            item["from_filter"] = json!(q);
+        }
+        // where on the element: metres from its start
+        for (key, name) in [("x1", "from"), ("x2", "to"), ("x", "at")] {
+            if let (Some(x), Some(item)) = (r.value[key].as_f64(), items.last_mut()) {
+                item[name] = json!(fmt::num(x));
+            }
+        }
+    }
+    let totals: Vec<J> =
+        per_case.iter().map(|c| json!({"case": c.0, "tonnes": tonnes(c.1)})).collect();
+    let mut o = out(c);
+    o.put("totals_downwards", &J::Array(totals));
+    let unresolved: Vec<&String> = filters.iter().filter(|f| f.1.is_err()).map(|f| &f.0).collect();
+    if !unresolved.is_empty() {
+        o.put("unresolved_filter_loads", &json!(unresolved));
+    }
+    o.list("loads", &items);
+    Ok(o.finish().into())
+}
+
 fn list_materials(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let items = super::materials::rows(&c.ed.model);
     let gaps = c.ed.model.material_gaps().map(|g| g.len()).unwrap_or(0);
@@ -331,16 +404,16 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
     let geometry = "numbers in metres, z above the level";
     Some(match cat {
         "wall" => json!({"create": ["a [x,y]", "b [x,y]", level, "height (default: up to the level above; a top on the next level is bound to it and follows its moves)", "base_offset (0)", "type wall_type ref or name"], "edit": ["type", "level", "height", "offset", "name", "lean (degrees toward the wall's left, straight flat-topped walls)", "top_scale (top/base thickness ratio)"]}),
-        "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: from the wall start", "type: a library type name, gives the sizes left out", "width", "height", "sill"], "edit": ["width", "height", "sill"], "types": super::room_cmd::opening_types_json(cat), "note": "marks (D1, W1, ...) number the openings of one kind and size on the drawings"}),
+        "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: metres from the wall start to the nearer jamb", "centre: metres from the wall start to the middle of the opening, instead of along", "type: a library type name, gives the sizes left out", "width", "height", "sill"], "edit": ["width", "height", "sill"], "types": super::room_cmd::opening_types_json(cat), "note": "marks (D1, W1, ...) number the openings of one kind and size on the drawings"}),
         "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name"], "edit": ["type", "level", "offset", "outer [[x,y],...] keeps the id and the holes", "holes", "slope [x, y, rise per m in x, rise per m in y]: 0.02 is 2 percent", "tapers [[gradient m per m, minimum thickness m, [[x,y] drains,..]],...] insulation wedge over the slab, one left out is deleted", "shape {mode varying or constant, vertices [[ring, index, dz],..], points [[x,y,dz],..], lines [[ax,ay,bx,by,dza,dzb],..]} or {drain [x,y,depth]}: elevations of the top in m, none clears"]}),
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name (a catalogue section such as HEB 300 is added; none: sized for the height)", level, "top_level (with no top_offset either: the level above)", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, type (name or id), own fields: level, top_level, base_offset, top_offset, x, y, rotation in degrees, top_at"]}),
-        "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z] (an end within 0.3 m of a column, beam or wall top lands on it; a beam already there is not placed twice)", "type member_type ref or name (a catalogue section such as IPE 300 is added; none: sized for the span)", level], "edit": ["parameters, type (name or id), own fields: level, top_level (level the end b hangs from, or none; z_end is then measured from it), a, b, z_start, z_end, rotation in degrees, start_ext, end_ext, yjust side_a|center|side_b, zjust bottom|center|top, bulge, join_start, join_end"]}),
+        "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z] (an end within 0.3 m of a column, beam or wall top lands on it; a beam already there is not placed twice)", "zjust bottom|center|top: the part of the depth on the line (none: top for a level beam at a storey's elevation, else center)", "type member_type ref or name (a catalogue section such as IPE 300 is added; none: sized for the span)", level], "edit": ["parameters, type (name or id), own fields: level, top_level (level the end b hangs from, or none; z_end is then measured from it), a, b, z_start, z_end, rotation in degrees, start_ext, end_ext, yjust side_a|center|side_b, zjust bottom|center|top, bulge, join_start, join_end"]}),
         "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a JSON number in a length is metres, a text takes the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
-        "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
-        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation, rotation in deg turns the section about the run's axis (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
+        "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", "width (1.2)", "max_riser (0.18)", "landing (1.2)", "top_offset (0)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
+        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "dn (pipe)", "material (pipe)", "width and height (duct, tray)", "diameter (round duct, conduit)", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation, rotation in deg turns the section about the run's axis (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "bulge (arc from a to b, as a wall's; 0 straight)", "height", "name", "spacing [u,v]", "mullion [w,d]", "spandrel (solid band height)", level], "edit": ["level", "name", "offset", "base_offset", "height", "grid_u", "grid_v (spacing of the grid lines)", "mullion_w", "mullion_d", "border_w", "border_d", "panels [[u,v,kind],...] cells counted from 0, kind glazed|solid|door|window|empty", "mullions [[u|v,line,segment or null,section],...] one line or segment, section [w,d] or a diameter or none or default (back to the wall's own)"]}),
         "imported" => json!({"create": [], "edit": ["parameters only"]}),
         "solid" | "mass" => json!({"create": ["run_script: Lua part{} and blocks"], "edit": ["run_script"], "note": "type is the material name"}),
@@ -353,6 +426,35 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         v["units"] = json!(geometry);
         v
     })
+}
+
+/// `name` is among the fields `describe_category` lists for editing this category.
+pub(super) fn is_edit_field(cat: &str, name: &str) -> bool {
+    let Some(f) = category_fields(cat) else { return false };
+    let listed = f["edit"].as_array().into_iter().flatten().filter_map(J::as_str);
+    listed.flat_map(field_names).any(|w| w == name)
+}
+
+/// The words an entry of an edit list starts a field with: notes in brackets are not fields.
+fn field_names(entry: &str) -> Vec<String> {
+    let mut depth = 0i32;
+    let plain: String = entry
+        .chars()
+        .filter(|c| {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => return depth == 0,
+            }
+            false
+        })
+        .collect();
+    plain
+        .split([',', ':', ';'])
+        .flat_map(|p| p.split(" and "))
+        .filter_map(|p| p.split_whitespace().next())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Lazy schema of a type table (`wall_type`, ...): what the type tools accept.
@@ -398,7 +500,7 @@ fn describe_category(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
     if matches!(w.trim().to_lowercase().as_str(), "level" | "levels" | "storey" | "story") {
         let mut o = out(c);
         o.put("cat", &json!("level"));
-        o.put("fields", &json!({"list": "list_levels", "create": "create_level {name, elevation}",
+        o.put("fields", &json!({"list": "list_levels", "create": "create_level {title, name, elevation}",
             "edit": "edit_level {level, name, elevation}, or update_elements on level:N with set {name, elevation}", "delete": "delete_level"}));
         return Ok(o.finish().into());
     }
@@ -439,8 +541,27 @@ fn cell(m: &ddc_model::Model, r: &Row, field: &str, level: &dyn Fn(i64) -> Strin
         "bbox" => super::read_geom::bbox(m, r.cat, r.id()).unwrap_or(J::Null),
         "outline" => super::read_geom::outline(m, r.cat, r.id()).unwrap_or(J::Null),
         "axis" => super::read_geom::axis(m, r.cat, r.id()).unwrap_or(J::Null),
-        _ => row_value(r, field, level),
+        "wall" | "along" if matches!(r.cat, "door" | "window" | "opening") => m
+            .sql()
+            .query_row("SELECT wall, along FROM opening WHERE id=?1", rusqlite::params![r.id()], |q| Ok((q.get::<_, i64>(0)?, q.get::<_, f64>(1)?)))
+            .map_or(J::Null, |(w, along)| if field == "wall" { json!(format!("wall:{w}")) } else { fmt::num(along) }),
+        _ => match row_value(r, field, level) {
+            J::Null if r.cat == "comp" => family_cell(m, r.id(), field).unwrap_or(J::Null),
+            v => v,
+        },
     }
+}
+
+/// A component's value of a family parameter: a row carries only what the project stores.
+fn family_cell(m: &ddc_model::Model, id: i64, field: &str) -> Option<J> {
+    let f = m.family(crate::fam_params_ui::family_of(m, id)?).ok()?;
+    let k = query::canon(field);
+    let low = field.to_lowercase();
+    let same = |s: &str| s.to_lowercase() == low || query::canon(s) == k;
+    let name = &f.params.iter().find(|p| same(&p.name) || same(&f.label(&p.name)))?.name;
+    let s = m.component(id).ok()?;
+    let res = f.resolve(&m.comp_type_values(s.ctype).ok()?, &s.values).ok()?;
+    res.num(name).map(fmt::num).or_else(|| res.texts.get(name).map(|t| json!(t)))
 }
 
 fn columns(fields: &[String]) -> Vec<String> {
@@ -454,6 +575,24 @@ fn columns(fields: &[String]) -> Vec<String> {
         }
     }
     cols
+}
+
+/// The asked columns no element of this model has, each with the nearest name: their cells are
+/// null for that reason, not because the value is empty.
+fn unknown_fields(ed: &crate::editor::Editor, fields: &[String]) -> Option<String> {
+    const OWN: [&str; 14] = ["wall", "along", "ref", "cat", "category", "type", "lvl", "level", "name", "mark", "id", "bbox", "outline", "axis"];
+    let known = plan::filter_key_names(ed);
+    let mut all: Vec<&str> = OWN.to_vec();
+    all.extend(known.iter().map(String::as_str));
+    let bad: Vec<String> = fields
+        .iter()
+        .filter(|f| !all.contains(&f.to_lowercase().as_str()) && !all.contains(&query::canon(f).as_str()))
+        .map(|f| match ddc_ai::schema::closest_name(f, &all) {
+            Some(n) => format!("{} (did you mean {n}?)", fmt::clip(f, 40)),
+            None => fmt::clip(f, 40),
+        })
+        .collect();
+    (!bad.is_empty()).then(|| format!("no element has {}; fields: {}", bad.join(", "), fmt::clip(&all.join(", "), 300)))
 }
 
 fn level_lookup(c: &Core) -> HashMap<i64, String> {
@@ -486,6 +625,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if !q.set.is_empty() {
         return Err(bad("a filter cannot assign values".to_string()));
     }
+    let q = query::Query { expr: query::ref_terms(q.expr, filter), ..q };
     plan::check_filter_keys(&c.ed, &q.expr)?;
     let limit = a["limit"].as_u64().map_or(PAGE, |n| (n as usize).min(200));
     let offset = a["offset"].as_u64().map_or(0, |n| n as usize);
@@ -498,15 +638,19 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let f = query::Filter::new(&q.expr, &env);
     let hits: Vec<&Row> = matching(&all, cx, |r| f.test(r))?;
     let unasked = super::plan::unasked_keys(&c.ed, filter);
-    let (mut by_level, mut by_type, mut by_cat): (
-        HashMap<String, usize>,
-        HashMap<String, usize>,
-        HashMap<String, usize>,
-    ) = Default::default();
+    // counted by borrowed keys: a String per hit is most of the time of a large answer
+    let (mut on_level, mut of_type, mut of_cat): (HashMap<i64, usize>, HashMap<&str, usize>, HashMap<&str, usize>) =
+        Default::default();
     for r in &hits {
-        *by_level.entry(level(r.level)).or_default() += 1;
-        *by_type.entry(r.ty.clone()).or_default() += 1;
-        *by_cat.entry(r.cat.to_string()).or_default() += 1;
+        *on_level.entry(r.level).or_default() += 1;
+        *of_type.entry(r.ty.as_str()).or_default() += 1;
+        *of_cat.entry(r.cat).or_default() += 1;
+    }
+    let owned = |m: HashMap<&str, usize>| m.into_iter().map(|(k, n)| (k.to_string(), n)).collect::<HashMap<String, usize>>();
+    let (by_type, by_cat) = (owned(of_type), owned(of_cat));
+    let mut by_level: HashMap<String, usize> = HashMap::new();
+    for (l, n) in on_level {
+        *by_level.entry(level(l)).or_default() += n;
     }
     let mut facets = json!({"cat": fmt::facet(by_cat.clone()), "level": fmt::facet(by_level), "type": fmt::facet(by_type)});
     if let Some(o) = family_twins(&all, &hits, &by_cat) {
@@ -514,6 +658,13 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     }
     let keys: Vec<Key> = hits.iter().map(|r| rows::key_of(r)).collect();
     let total = keys.len();
+    let found: Vec<(&str, i64)> = keys.iter().map(|k| (k.cat, k.id)).collect();
+    if let Some(why) = query::ambiguous_id(filter, &found) {
+        facets["ambiguous"] = json!(why);
+    }
+    if let Some(unknown) = unknown_fields(&c.ed, &fields) {
+        facets["unknown_fields"] = json!(unknown);
+    }
     c.reads.filter(c.ed.model.sql(), &q.expr, &keys);
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
     let show = a["show"].as_str();
@@ -638,7 +789,18 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
     }
     let priced: Vec<J> = by
         .iter()
-        .map(|(m, x)| json!({"material": fmt::text(m), "cost": fmt::num(x.0), "qty": fmt::num(x.1), "unit": x.2}))
+        .map(|(m, x)| {
+            let mut row = json!({"material": fmt::text(m), "cost": fmt::num(x.0), "qty": fmt::num(x.1), "unit": x.2});
+            if let Ok(Some(source)) = c.ed.model.material_rate_source(m) {
+                row["rate_source"] = json!(fmt::text(&source));
+            }
+            if x.2 == "kg" {
+                if let Ok((key, _)) = c.ed.model.density_origin(m) {
+                    row["density_from"] = json!(key.trim_start_matches("materials.mat.value_"));
+                }
+            }
+            row
+        })
         .collect();
     let mut o = Out::new(c.max_chars);
     let status = match (est.lines.is_empty(), est.unpriced.is_empty()) {
@@ -717,10 +879,10 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(fmt::page(c.max_chars, id, total, None, None, &cols, rows_iter, at, PAGE).into())
 }
 
-/// Images are read-only, but they leave the editor: the project's consent decides. The refusal
-/// names the policy and where the person turns it on, so an agent can tell them.
+/// Images are read-only, but they leave the editor: the person's consent for this address or agent
+/// decides. The refusal names the consent and where the person turns it on, so an agent can tell them.
 pub(super) const SNAPSHOTS_OFF: &str = "not_allowed: images of the model are off by the \
-    project's AI policy egress.snapshots; the person enables 'Snapshots of the current plan or \
+    person's consent (egress.snapshots); the person allows 'Snapshots of the current plan or \
     3D view' in the AI assistant connection settings; until then go on without the image: \
     query_elements and render_plan answer with facts";
 
@@ -728,6 +890,7 @@ fn snapshots_gate(c: &Core) -> Result<(), String> {
     if c.allow_snapshots.load(std::sync::atomic::Ordering::Relaxed) {
         Ok(())
     } else {
+        super::picture_consent::skipped(c.picture_skip(false));
         let r = refusal::of(RefusalCode::SnapshotsOff)
             .fix(refusal::open_settings())
             .detail(SNAPSHOTS_OFF.trim_start_matches("not_allowed: "));
@@ -761,7 +924,15 @@ fn render_plan(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     use super::{render_off, render_req as rq, verify_view as vv};
     let acc = vv::access(c)?;
     let req = rq::parse_plan(a, &c.ed.levels())?;
-    let placed = if a["underlay"].as_bool().unwrap_or(false) { c.placed.clone() } else { vec![] };
+    let mut placed = vec![];
+    if a["underlay"].as_bool().unwrap_or(false) {
+        placed = c.placed.clone();
+        // the draft's own picture, so that the plan can be looked at over it before Apply
+        placed.extend(c.plan.items.iter().filter(|i| i.checked).filter_map(|i| match &i.op {
+            super::plan::PlanOp::Tool(super::modify_plan::ToolAct::Picture(p)) => Some(p.clone()),
+            _ => None,
+        }));
+    }
     let r = render_off::plan_with(&c.ed, c.view.units, &req, &placed)?;
     let (images, facts) = vv::deliver(acc, r.out.image.clone())?;
     audit_render(c, "render_plan", images.first().unwrap_or(&r.out.image), images.is_empty());
@@ -1304,6 +1475,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                     .cloned()
                     .unwrap_or_else(|| r.level.to_string()),
                 "type" => r.ty.clone(),
+                "phase" => r.props.iter().find(|p| p.0 == "phase_status").map_or_else(|| "unset".to_string(), |p| p.1.clone()),
                 _ => r.cat.to_string(),
             };
             let g = groups.entry(name).or_default();
@@ -1358,6 +1530,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("set", &json!(format!("s{set}")));
     o.put("total", &json!(total));
+    if wanted.iter().any(|w| w.0 == "wall") {
+        o.put("area_basis", &json!("wall area is net: one face, openings deducted"));
+    }
     o.put("group_by", &json!(group_by));
     o.put("not_measured", &json!(total - measured.len()));
     o.list("groups", &list);
@@ -1369,7 +1544,7 @@ fn schedule_rows<'a>(
     all: &'a [Row],
     a: &J,
     cx: &CallCx<'_>,
-) -> Result<Vec<&'a Row>, String> {
+) -> Result<(Vec<&'a Row>, usize), String> {
     let w = str_arg(a, "cat")?;
     let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let env = query::Env::tool(&c.ed);
@@ -1382,12 +1557,55 @@ fn schedule_rows<'a>(
         }
         None => None,
     };
+    let of_cat = |r: &Row| r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
     let f = filter.as_ref().map(|q| query::Filter::new(&q.expr, &env));
+    let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+    // the matches of every level are counted on the way past
+    let every = std::cell::Cell::new(0);
     let wanted = |r: &Row| {
-        let same = r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
-        same && f.as_ref().is_none_or(|f| f.test(r))
+        if !(of_cat(r) && f.as_ref().is_none_or(|f| f.test(r))) {
+            return false;
+        }
+        every.set(every.get() + 1);
+        match &scope {
+            crate::schedule::Scope::Building => true,
+            crate::schedule::Scope::Levels(ids) => ids.contains(&r.level),
+        }
     };
-    matching(all, cx, wanted)
+    let hits = matching(all, cx, wanted)?;
+    // only an empty answer is doubted: `key!=x` and `a or b` match elements that lack a key
+    if let Some(q) = filter.as_ref().filter(|_| every.get() == 0) {
+        keys_of_category(all, of_cat, w, &q.expr)?;
+    }
+    Ok((hits, every.get()))
+}
+
+/// A key that no element of the asked category holds would answer 0 as if nothing matched.
+fn keys_of_category(all: &[Row], of_cat: impl Fn(&Row) -> bool, word: &str, e: &query::Expr) -> Result<(), String> {
+    let mine: Vec<&Row> = all.iter().filter(|r| of_cat(r)).collect();
+    let Some(first) = mine.first() else { return Ok(()) };
+    let walls = matches!(first.cat, "wall" | "door" | "window" | "opening");
+    let mut asked = vec![];
+    query::compared_keys(e, &mut asked);
+    let missing: Vec<String> = asked
+        .into_iter()
+        .filter(|k| {
+            let k = k.as_str();
+            // an unmarked element, and the computed places of walls and openings, may rightly be absent
+            let optional = matches!(k, "category" | "level" | "mark" | rows::ROOM)
+                || (walls && matches!(k, rows::IS_EXTERNAL | rows::INTERIOR | rows::FACADE | rows::ORIENTATION));
+            !optional && !mine.iter().any(|r| query::carries(r, k))
+        })
+        .map(|k| fmt::text(&k))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "unknown filter column: no element of category {} has a value for {}, so the filter would match nothing",
+        fmt::text(word),
+        missing.join(", ")
+    ))
 }
 
 /// An empty room schedule while closed wall regions hold no room: the regions per level and
@@ -1422,7 +1640,8 @@ fn no_rooms_reply(c: &mut Core, cat: &str) -> Option<Done> {
 
 fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let all = rows::rows_for(&c.ed, a["filter"].as_str());
-    let hits = schedule_rows(c, &all, a, cx)?;
+    let (hits, in_model) = schedule_rows(c, &all, a, cx)?;
+    let filtered = a["filter"].is_string();
     if hits.is_empty() {
         if let Some(d) = no_rooms_reply(c, a["cat"].as_str().unwrap_or_default()) {
             return Ok(d);
@@ -1444,14 +1663,14 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(g) = a["group"].as_str() {
         let mut groups: BTreeMap<String, (usize, BTreeMap<String, f64>)> = BTreeMap::new();
         for r in &hits {
-            let name = match row_value(r, g, &level) {
+            let name = match cell(&c.ed.model, r, g, &level) {
                 J::String(s) => s,
                 other => other.to_string(),
             };
             let e = groups.entry(name).or_default();
             e.0 += 1;
             for f in fields.iter().filter(|f| crate::schedule::rules::field_sums(f)) {
-                if let Some(x) = row_value(r, f, &level).as_f64() {
+                if let Some(x) = cell(&c.ed.model, r, f, &level).as_f64() {
                     *e.1.entry(f.clone()).or_default() += x;
                 }
             }
@@ -1468,6 +1687,8 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .collect();
         let mut o = out(c);
         o.put("total", &json!(hits.len()));
+        let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &scope, hits.len(), filtered, || in_model));
         o.put("group", &json!(g));
         o.list("groups", &list);
         return Ok(o.finish().into());
@@ -1477,12 +1698,15 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, fields.clone(), marks);
     let cols = columns(&fields);
+    let model = &c.ed.model;
     let rows_iter = hits.iter().map(|r| {
         cols.iter()
-            .map(|k| row_value(r, k, &level))
+            .map(|k| cell(model, r, k, &level))
             .collect::<Vec<J>>()
     });
-    Ok(fmt::page(c.max_chars, set, total, None, None, &cols, rows_iter, 0, PAGE).into())
+    let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+    let scope = super::sched_tool::scope_reply(&c.ed, &scope, total, filtered, || in_model);
+    Ok(fmt::page_scoped(c.max_chars, set, total, None, None, Some(&scope), &cols, rows_iter, 0, PAGE).into())
 }
 
 /// The person confirms the file on the card (and picks it, unless `path` names one inside the
@@ -1497,29 +1721,54 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         preset: None,
         path,
         title: fmt::text(a["title"].as_str().unwrap_or(&cat)),
+        scope: super::sched_tool::scope_arg(&c.ed, a)?,
     };
-    let total;
+    let (total, in_model, filtered);
     if laid_out {
         if !a["filter"].is_null() || group.is_some() {
             return Err("with group_by, sort, filters or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
-        let (en, ru) = crate::schedule::build_pair(&c.ed, which);
-        let preset = super::sched_tool::preset_of(&en, &ru, a)?;
-        total = preset.lay(&en, c.ed.tool.units).ord.len();
+        // one table of every level gives both counts
+        let (en, ru) = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building);
+        let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
+        preset.scope = opts.scope.clone();
+        // recipe columns exist only where a listed component has a recipe, and `lay` skips an unknown one
+        if which == crate::schedule::Cat::Components && opts.scope != crate::schedule::Scope::Building {
+            let (en, ru) = crate::schedule::build_pair(&c.ed, which, &opts.scope);
+            super::sched_tool::preset_of(&en, &ru, a)?;
+        }
+        let ord = preset.lay(&en, c.ed.tool.units).ord;
+        in_model = ord.len();
+        total = match &opts.scope {
+            // a zone over two levels is one row, filed under the lower one
+            crate::schedule::Scope::Levels(_) if which == crate::schedule::Cat::Zones => {
+                let named = crate::schedule::build_pair(&c.ed, which, &opts.scope).0;
+                preset.lay(&named, c.ed.tool.units).ord.len()
+            }
+            crate::schedule::Scope::Levels(ids) if which.of_level() => ord
+                .iter()
+                .filter(|&&i| en.levels.get(&en.rows[i as usize].id).is_some_and(|l| ids.contains(l)))
+                .count(),
+            _ => in_model,
+        };
+        filtered = !preset.filters.is_empty();
         group = None;
         opts.preset = Some(preset);
     } else {
         let all = rows::rows_for(&c.ed, a["filter"].as_str());
-        total = schedule_rows(c, &all, a, cx)?.len();
-        super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref())?;
+        let (hits, every) = schedule_rows(c, &all, a, cx)?;
+        (total, in_model) = (hits.len(), every);
+        filtered = a["filter"].is_string();
+        super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref(), &opts.scope)?;
     }
     if total == 0 {
         if let Some(d) = no_rooms_reply(c, &cat) {
             return Ok(d);
         }
     }
+    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope, total, filtered, || in_model);
     c.send(FromWorker::ExportOffer {
         cat,
         filter: a["filter"].as_str().map(str::to_string),
@@ -1530,6 +1779,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut o = out(c);
     o.put("status", &json!("offered"));
     o.put("total", &json!(total));
+    o.put("scope", &scope);
     Ok(o.finish().into())
 }
 
@@ -1682,6 +1932,23 @@ fn finding_cite(f: &Finding, defs: &[ddc_model::checks::RuleDef], cat: &ddc_ui::
     json!({"title": title, "clause": clause, "text": text, "cite": cite})
 }
 
+/// The moving parts a clash answer does not cover, with the reason for each; `None` when none.
+fn motion_note(c: &Core, scope: &CheckScope) -> Result<Option<J>, String> {
+    let mut unchecked = c.ed.model.swing_unchecked().map_err(|e| e.to_string())?;
+    if let CheckScope::Elements(keys) = scope {
+        unchecked.retain(|u| keys.iter().any(|k| k.0 == "comp" && k.1 == u.comp));
+    }
+    let parts: Vec<J> = unchecked
+        .iter()
+        .take(MAX_FINDINGS)
+        .map(|u| {
+            let why = if u.unbounded { "its formula gives no bound on the travel" } else { "only the drawn position is compared; call clash with motion true" };
+            json!({"part": el_text(&("comp".to_string(), u.comp)), "reason": why})
+        })
+        .collect();
+    Ok((!unchecked.is_empty()).then(|| json!({"count": unchecked.len(), "parts": parts})))
+}
+
 fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let started = web_time::Instant::now();
     let ids = str_list(&a["rules"]);
@@ -1720,10 +1987,20 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
+    if let Some(least) = a["severity"].as_str() {
+        found.retain(|f| {
+            let s = severity(f.severity);
+            s == "error" || (least == "warning" && s != "info")
+        });
+    }
     found.sort_by_key(|f| f.severity);
+    let by_kind = by_cause(&mut found);
     let total = true_total(&found);
     let summary = checks_summary(&scope, &ran, &found);
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let listed = found.len();
+    let skip = a["offset"].as_u64().map_or(0, |n| n as usize).min(listed);
+    found.drain(..skip);
     found.truncate(MAX_FINDINGS);
     let mut list = Vec::with_capacity(found.len());
     for f in found {
@@ -1752,12 +2029,18 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("summary", &json!(summary));
     o.put("total", &json!(total));
-    if total > list.len() {
-        o.put("shown", &json!(format!("showing {} of {total}; narrow by rules or scope for the rest", list.len())));
+    if !by_kind.is_empty() {
+        o.put("clashes_by_kind", &json!(by_kind));
     }
     o.put("rules_ran", &json!(ran));
     o.put("rules_not_run", &json!(not_run));
     o.put("rules_failed", &json!(failed));
+    // said apart from the findings: the list is cut to a page and Info goes last
+    if ran.iter().any(|r| *r == "clashes") {
+        if let Some(note) = motion_note(c, &scope)? {
+            o.put_own("motion_not_checked", &note);
+        }
+    }
     o.put("company_rules", &json!(company));
     o.put("basis", &json!("Model checks only: passing means these rules found nothing. It is not proof of code compliance."));
     o.put("token", &json!(super::checkpoints::token_text(head)));
@@ -1769,8 +2052,44 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         resolved.truncate(MAX_FINDINGS);
         o.put("resolved", &json!(resolved));
     }
-    o.list("findings", &list);
+    // the page leaves room for the lines that say what follows it
+    let cap = o.left().saturating_sub(250);
+    let n = o.list_capped("findings", &list, cap);
+    if total > n {
+        let more = if skip + n < listed { "next.offset gives the next page" } else { "the rest is only counted" };
+        o.put("shown", &json!(format!("showing {n} of {total} from offset {skip}; {more}; rules or scope narrow")));
+    }
+    if n > 0 && skip + n < listed {
+        o.put("next", &json!({"offset": skip + n}));
+    }
     Ok(o.finish().into())
+}
+
+/// Puts the clashes of one cause beside each other (rule, pair of kinds, then the element met),
+/// and counts them by pair of kinds, the commonest first.
+fn by_cause(found: &mut [ddc_model::checks::Finding]) -> Vec<J> {
+    let kinds = |f: &ddc_model::checks::Finding| -> Option<String> {
+        let get = |n: &str| f.args.iter().find(|a| a.0 == n).map(|a| a.1.clone());
+        (f.msg_key == "ai.check.clash").then(|| Some(format!("{} x {}", get("a")?, get("b")?)))?
+    };
+    let mut rules: Vec<&str> = vec![];
+    let mut count: std::collections::BTreeMap<String, usize> = Default::default();
+    for f in found.iter() {
+        if !rules.contains(&f.rule) {
+            rules.push(f.rule);
+        }
+        if let Some(k) = kinds(f) {
+            *count.entry(k).or_default() += 1;
+        }
+    }
+    found.sort_by_cached_key(|f| {
+        let k = kinds(f);
+        let met = k.as_ref().and_then(|_| f.elements.get(1).cloned());
+        (f.severity, rules.iter().position(|r| *r == f.rule), k, met)
+    });
+    let mut count: Vec<(String, usize)> = count.into_iter().collect();
+    count.sort_by(|a, b| b.1.cmp(&a.1));
+    count.into_iter().map(|(k, n)| json!({"kinds": k, "n": n})).collect()
 }
 
 /// Findings a rule found, counting those its cap left out (an `ai.check.more` line carries them).
@@ -1945,7 +2264,7 @@ fn requirements_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 
 /// The words models use for clash groups: the create names (`floor`, `cable_tray`), plurals,
 /// and `mep` for every run category.
-fn clash_cats(words: Vec<String>) -> Vec<String> {
+pub(super) fn clash_cats(words: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for w in words {
         let w = w.trim().to_ascii_lowercase();
@@ -1973,7 +2292,7 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
     out
 }
 
-fn clash_side(a: &J) -> Result<ClashSide, String> {
+pub(super) fn clash_side(a: &J) -> Result<ClashSide, String> {
     // the model category of floors is slab
     let cats = clash_cats(str_list(&a["cats"]));
     if let Some(bad) = cats.iter().find(|x| !CLASH_CATS.contains(&x.as_str())) {
@@ -2008,7 +2327,7 @@ fn clash_side(a: &J) -> Result<ClashSide, String> {
 
 /// The references of a side as the check names them. One that is not in the model or not in the
 /// side's categories would select nothing and read as "no clashes".
-fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
+pub(super) fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
     for k in side.only.iter_mut().flatten() {
         let said = fmt::text(&el_text(k));
         let cat = match k.0.trim().to_ascii_lowercase().as_str() {
@@ -2033,6 +2352,9 @@ fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, St
 }
 
 fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if super::coord_tool::wanted(a) {
+        return super::coord_tool::clash(c, a, cx);
+    }
     let params = ClashParams {
         a: clash_refs(&c.ed.model, clash_side(&a["a"])?)?,
         b: clash_refs(&c.ed.model, clash_side(&a["b"])?)?,
@@ -2065,6 +2387,9 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
         return Err("cancelled".to_string());
     }
+    if a["motion"].as_bool() == Some(true) {
+        follow_motion(c, cx)?;
+    }
     hits.sort_by(|x, y| y.volume.total_cmp(&x.volume));
     let list: Vec<J> = hits
         .iter()
@@ -2080,8 +2405,69 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if hits.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
     }
+    motion_answer(c, &mut o)?;
     o.list("hits", &list);
     Ok(o.finish().into())
+}
+
+/// Follows the moving parts of the project through their travel, with progress and Cancel.
+pub(super) fn follow_motion(c: &mut Core, cx: &CallCx<'_>) -> Result<(), String> {
+    let prog = super::tool_progress::current(&c.tools_now);
+    let phase = |key: &str| {
+        if let Some(p) = &prog {
+            p.set_detail(&format!("clash|{key}"));
+        }
+    };
+    phase("clash.running");
+    let mark = c.ed.model.swing_mark().map_err(|e| e.to_string())?;
+    let heard = |done: usize, total: usize| {
+        if let Some(p) = &prog {
+            if total > 0 {
+                p.set_total(total as u64);
+                p.set(done as u64);
+            }
+        }
+        !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
+    };
+    let inner = prog.clone();
+    let count: ddc_model::TickFn = std::sync::Arc::new(move |_, done, total| {
+        if let Some(p) = &inner {
+            p.set_total(total);
+            p.set(done);
+        }
+    });
+    let input = ddc_model::with_ticks(count, || {
+        c.ed.model.swing_input_with(None, &|stage, done, total| {
+            phase(stage);
+            heard(done, total)
+        })
+    });
+    let input = input.map_err(|e| e.to_string())?;
+    phase("clash.running");
+    let found = input.run(&heard);
+    // what was followed before a stop stays followed, the rest stays listed as not checked
+    c.ed.model.swing_checked(mark, &found);
+    if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
+        return Err("cancelled".to_string());
+    }
+    Ok(())
+}
+
+/// What a clash answer says about moving parts: the blocked ones and those not covered.
+pub(super) fn motion_answer(c: &Core, o: &mut Out) -> Result<(), String> {
+    let blocked = c.ed.model.swing_blocked().map_err(|e| e.to_string())?;
+    if !blocked.is_empty() {
+        let parts: Vec<J> = blocked
+            .iter()
+            .take(MAX_FINDINGS)
+            .map(|b| json!({"part": el_text(&("comp".to_string(), b.comp)), "meets": b.meets.iter().take(5).map(el_text).collect::<Vec<_>>(), "reaches": b.note}))
+            .collect();
+        o.put_own("motion_blocked", &json!({"count": blocked.len(), "parts": parts}));
+    }
+    if let Some(note) = motion_note(c, &CheckScope::All)? {
+        o.put_own("motion_not_checked", &note);
+    }
+    Ok(())
 }
 
 /// The shortest (penetration depth) or longest side of a clash's overlap box.
@@ -2107,8 +2493,16 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         *by_rule.entry(f.rule).or_default() += 1;
     }
     let list: Vec<J> = found.iter().take(MAX_FINDINGS).map(lc::Finding::json).collect();
+    let drawn = super::as_drawn::fields(&c.ed.model, level, a)?;
     let mut o = out(c);
     o.put("units", &json!({"length": "m"}));
+    for (key, value) in &drawn {
+        if let Some(rows) = value.as_array() {
+            o.list(key, rows);
+        } else {
+            o.put(key, value);
+        }
+    }
     o.put("total", &json!(found.len()));
     o.put("by_rule", &json!(by_rule));
     o.list("findings", &list);
@@ -2119,7 +2513,7 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn query_spatial(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let space = super::qspatial::space_of(&c.ed)?;
+    let space = super::qspatial::space_shared(&c.ed)?;
     let (_, hits) = super::qspatial::all_hits(&space, a)?;
     let keys: Vec<Key> = hits.iter().map(|h| Key { cat: h.cat, id: h.id }).collect();
     let set = (!keys.is_empty()).then(|| {
@@ -2479,6 +2873,21 @@ mod clash_word_tests {
     }
 
     #[test]
+    fn a_clash_result_with_no_hit_names_the_moving_part_left_out() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let level = ed.model.add_level("M0", 0.0).unwrap();
+        let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\ntype \"Standard\"\n").unwrap();
+        let ty = ed.model.comp_types(fam).unwrap()[0].0;
+        let id = ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "clash_motion");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        let done = clash(run.core_mut(), &json!({"a": {"cats": ["footing"]}, "b": {"cats": ["footing"]}}), &cx).unwrap();
+        let text = &done.reply.text;
+        assert!(text.contains("motion_not_checked") && text.contains(&format!("comp:{id}")), "{text}");
+    }
+
+    #[test]
     fn mep_and_the_create_names_reach_the_clash_categories() {
         assert_eq!(words(&["mep"]), ["duct", "pipe", "tray", "conduit"]);
         assert_eq!(words(&["cable_tray", "Floors", "walls", "mep", "pipe"]), ["tray", "slab", "wall", "duct", "pipe", "conduit"]);
@@ -2526,6 +2935,46 @@ mod clash_word_tests {
         for (r, cats) in [("iso_footing:9999", &["footing"]), ("mep_run:7", &["pipe"]), ("sofa:1", &["footing"]), ("footing:1", &["wall"])] {
             assert!(ask(r.to_string(), cats).is_err(), "{r}");
         }
+    }
+
+    #[test]
+    fn clashes_are_counted_by_kinds_and_listed_by_cause() {
+        let f = |b: &str, met: i64| Finding {
+            rule: "clashes",
+            severity: Severity::Warning,
+            elements: vec![("mep_run".to_string(), 1), (b.to_string(), met)],
+            at: None,
+            measure: None,
+            msg_key: "ai.check.clash",
+            args: vec![("a", "pipe".to_string()), ("b", b.to_string())],
+            fix: Fix::None,
+        };
+        let mut found = vec![f("slab", 2), f("beam", 1), f("slab", 1), f("slab", 2)];
+        let counts = by_cause(&mut found);
+        assert_eq!(counts, vec![json!({"kinds": "pipe x slab", "n": 3}), json!({"kinds": "pipe x beam", "n": 1})]);
+        let met: Vec<_> = found.iter().map(|f| (f.elements[1].0.as_str(), f.elements[1].1)).collect();
+        assert_eq!(met, [("beam", 1), ("slab", 1), ("slab", 2), ("slab", 2)]);
+    }
+
+    #[test]
+    fn run_checks_pages_past_the_first_reply() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let level = ed.levels()[0].0;
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wt = ed.model.add_wall_type("W200", &[layer]).unwrap();
+        for y in [0.0, 0.05, 0.1] {
+            ed.model
+                .add_wall(&ddc_model::WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap();
+        }
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "check_pages");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        let mut ask = |offset: u64| run_checks(run.core_mut(), &json!({"rules": ["clashes"], "offset": offset}), &cx).unwrap().reply.text;
+        let (first, past) = (ask(0), ask(1000));
+        assert!(first.contains("wall x wall"), "{first}");
+        assert!(first.contains("ai.check.clash"), "{first}");
+        assert!(!past.contains("ai.check.clash") && past.contains("wall x wall"), "{past}");
     }
 
     #[test]

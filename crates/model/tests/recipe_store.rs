@@ -183,6 +183,7 @@ fn reshape_refuses_what_it_cannot_do_in_place() {
         },
         twist: None,
         scale: None,
+        frame: None,
     };
     let e = m.apply_envelope(&env(vec![Op::Geometry(GeoOp::Reshape {
         target,

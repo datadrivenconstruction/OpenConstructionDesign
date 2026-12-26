@@ -4,6 +4,7 @@
 //! the union of voids from hosts. The deduction starts from the host's original quantities (`solid_base`), so
 //! repeating regeneration without rebuilding the host (an invalid slab) accumulates nothing.
 
+use std::cell::Cell;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -14,7 +15,7 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::{v2, v3, Tol, V2, V3};
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
-use super::{elev, form_json, frame_json, hosts_of, ids, read, SolidSpec};
+use super::{elev, form_json, form_of, frame_json, frame_of, hosts_of, ids, read, SolidSpec};
 use crate::ops::Inv;
 use crate::Error;
 
@@ -54,33 +55,16 @@ fn cached<T: Clone>(m: &Mutex<Option<HashMap<u64, T>>>, k: u64, f: impl FnOnce()
 /// A solid by specification: editing one solid rebuilds only it.
 pub(crate) fn built(db: &Connection, s: &SolidSpec) -> Result<Arc<Built>, Error> {
     let def = form_json(&s.form).to_string();
-    let key = text_key(&def, &frame_json(&s.frame).to_string());
-    placed_built(db, s.level, s.frame, key, || proto_text(&s.form, &def).1)
-}
-
-/// The key of a solid by its definition and plane text, before its level elevation.
-fn text_key(def: &str, plane: &str) -> DefaultHasher {
+    let z = elev(db, s.level)?;
     let mut h = DefaultHasher::new();
     def.hash(&mut h);
-    plane.hash(&mut h);
-    h
-}
-
-fn placed_built(
-    db: &Connection,
-    level: i64,
-    frame: Frame,
-    key: DefaultHasher,
-    proto: impl FnOnce() -> Arc<Built>,
-) -> Result<Arc<Built>, Error> {
-    let z = elev(db, level)?;
-    let mut h = key;
+    frame_json(&s.frame).to_string().hash(&mut h);
     z.to_bits().hash(&mut h);
     Ok(cached(&BUILT, h.finish(), || {
-        let mut fr = frame;
+        let mut fr = s.frame;
         fr.o.z += z;
         // the mesh maps its points through the frame one by one: the form's own mesh, placed
-        let p = proto();
+        let p = proto_text(&s.form, &def).1;
         Arc::new(Built {
             qty: p.qty.clone(),
             mesh: p.mesh.as_ref().map(|m| Arc::new(placed(m, &fr))).map_err(Clone::clone),
@@ -110,8 +94,19 @@ fn proto_text(f: &Form, def: &str) -> (u64, Arc<Built>) {
     (key, b)
 }
 
+thread_local! {
+    static PLACED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Whole solid meshes made in world coordinates on this thread so far, one per solid placed:
+/// quantities and the plan outlines of a repeated part come from the mesh of its form.
+pub fn solid_meshes_placed() -> u64 {
+    PLACED.with(Cell::get)
+}
+
 /// A form's mesh placed by `fr`.
 pub(crate) fn placed(m: &Mesh, fr: &Frame) -> Mesh {
+    PLACED.with(|c| c.set(c.get() + 1));
     Mesh {
         positions: m.positions.iter().map(|&q| fr.at(q)).collect(),
         triangles: m.triangles.clone(),
@@ -849,25 +844,90 @@ fn qty_insert(
     let (b, void) = match res {
         Ok(r) => r,
         Err(e) => {
-            db.prepare_cached("INSERT INTO solid_qty VALUES (?1,0,0,0,0,0,0,0,0,0,?2)")?
-                .execute(params![id, e.to_string()])?;
+            qty_error(db, id, &e)?;
             return Ok(None);
         }
     };
     match (&b.qty, &b.mesh) {
         (Ok(q), Ok(m)) => {
-            let (lo, hi) = gsolid::bbox(m);
-            let net = if void { 0.0 } else { q.volume };
-            db.prepare_cached("INSERT INTO solid_qty VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,NULL)")?
-                .execute(params![id, q.volume, q.area, net, lo.x, lo.y, lo.z, hi.x, hi.y, hi.z])?;
+            qty_put(db, id, q, gsolid::bbox(m), void)?;
             Ok(Some((m.clone(), void)))
         }
         (Err(e), _) | (_, Err(e)) => {
-            db.prepare_cached("INSERT INTO solid_qty VALUES (?1,0,0,0,0,0,0,0,0,0,?2)")?
-                .execute(params![id, geom_text(e).to_string()])?;
+            qty_error(db, id, &geom_text(e))?;
             Ok(None)
         }
     }
+}
+
+fn qty_put(db: &Connection, id: i64, q: &Qty, (lo, hi): (V3, V3), void: bool) -> Result<(), Error> {
+    let net = if void { 0.0 } else { q.volume };
+    db.prepare_cached("INSERT INTO solid_qty VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,NULL)")?
+        .execute(params![id, q.volume, q.area, net, lo.x, lo.y, lo.z, hi.x, hi.y, hi.z])?;
+    Ok(())
+}
+
+fn qty_error(db: &Connection, id: i64, e: &Error) -> Result<(), Error> {
+    db.prepare_cached("INSERT INTO solid_qty VALUES (?1,0,0,0,0,0,0,0,0,0,?2)")?
+        .execute(params![id, e.to_string()])?;
+    Ok(())
+}
+
+/// The quantity row of a solid from its form's own quantities and mesh: only the points are
+/// placed, for the extent; no mesh is made for the solid.
+fn qty_of_proto(db: &Connection, id: i64, p: &Built, mut fr: Frame, z: f64, void: bool) -> Result<(), Error> {
+    fr.o.z += z;
+    match (&p.qty, &p.mesh) {
+        (Ok(q), Ok(m)) => {
+            let mut lo = v3(f64::INFINITY, f64::INFINITY, f64::INFINITY);
+            let mut hi = v3(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+            for w in m.positions.iter().map(|&q| fr.at(q)) {
+                lo = v3(lo.x.min(w.x), lo.y.min(w.y), lo.z.min(w.z));
+                hi = v3(hi.x.max(w.x), hi.y.max(w.y), hi.z.max(w.z));
+            }
+            qty_put(db, id, q, (lo, hi), void)
+        }
+        (Err(e), _) | (_, Err(e)) => qty_error(db, id, &geom_text(e)),
+    }
+}
+
+/// `solid_qty` of every solid of a model without voids: a definition is read once for all the
+/// solids that share it.
+fn regenerate_uncut(db: &Connection) -> Result<(), Error> {
+    let json = |t: &str| serde_json::from_str::<serde_json::Value>(t).map_err(Error::from);
+    let mut forms: HashMap<String, Option<Arc<Built>>> = HashMap::new();
+    let mut st = db.prepare("SELECT id, level, plane, def, ifc_class, ifc_type FROM solid ORDER BY id")?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        if ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
+        let (id, level): (i64, i64) = (r.get(0)?, r.get(1)?);
+        let (plane, def): (String, String) = (r.get(2)?, r.get(3)?);
+        let class: Option<String> = r.get(4)?;
+        let ty: Option<String> = r.get(5)?;
+        let sound = class.is_none_or(|c| super::SolidIfc::new(&c, ty.as_deref()).is_ok());
+        // a path taken from a host is resolved per solid (`geo_req::follow`)
+        let known = match forms.get(&def) {
+            Some(b) => b.clone(),
+            None => {
+                let own = !def.contains("path_ref");
+                let form = own.then(|| json(&def).and_then(|v| form_of(&v)).ok()).flatten();
+                let b = form.map(|f| proto_keyed(&f).1);
+                forms.insert(def, b.clone());
+                b
+            }
+        };
+        let frame = json(&plane).and_then(|v| frame_of(&v)).ok();
+        match (known, frame, elev(db, level)) {
+            (Some(p), Some(fr), Ok(z)) if sound => qty_of_proto(db, id, &p, fr, z, false)?,
+            // unreadable or following a host: read alone, with its own reason
+            _ => {
+                qty_row(db, id)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A solid row a rebuild touched: its id, and when it was written, what its quantities need.
@@ -882,19 +942,17 @@ pub(crate) struct Wrote {
     frame: Frame,
     level: i64,
     void: bool,
-    key: DefaultHasher,
 }
 
 impl Wrote {
-    /// `plane` and `def` are the text stored for `s`. A path taken from a host is resolved on
+    /// `def` is the text stored for `s`. A path taken from a host is resolved on
     /// read (`geo_req::follow`), so such a solid is read back instead (None).
-    pub(crate) fn new(s: &SolidSpec, plane: &str, def: &str) -> Option<Wrote> {
+    pub(crate) fn new(s: &SolidSpec, def: &str) -> Option<Wrote> {
         (!def.contains("path_ref")).then(|| Wrote {
             proto: proto_text(&s.form, def).1,
             frame: s.frame,
             level: s.level,
             void: s.void,
-            key: text_key(def, plane),
         })
     }
 }
@@ -914,12 +972,18 @@ pub(crate) fn refresh(db: &Connection, ids: &[Touched]) -> Result<(), Error> {
     if coupled {
         return regenerate(db);
     }
-    for t in ids {
+    for (n, t) in ids.iter().enumerate() {
+        if ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
+        ddc_geom::cancel::stage("solids.measure", n + 1, ids.len());
         let id = t.id;
         db.prepare_cached("DELETE FROM solid_qty WHERE solid=?1")?.execute([id])?;
         if let Some(w) = &t.wrote {
-            let b = placed_built(db, w.level, w.frame, w.key.clone(), || w.proto.clone());
-            qty_insert(db, id, b.map(|b| (b, w.void)))?;
+            match elev(db, w.level) {
+                Ok(z) => qty_of_proto(db, id, &w.proto, w.frame, z, w.void)?,
+                Err(e) => qty_error(db, id, &e)?,
+            }
             continue;
         }
         let live: bool = db
@@ -938,6 +1002,10 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
     db.execute("DELETE FROM solid_qty", [])?;
     db.execute("DELETE FROM solid_cut", [])?;
     restore_bases(db)?;
+    let cuts: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM solid WHERE void<>0)", [], |r| r.get(0))?;
+    if !cuts {
+        return regenerate_uncut(db);
+    }
     let mut solids: Vec<(i64, Arc<Mesh>)> = vec![];
     let mut voids: Vec<Void> = vec![];
     for id in ids(db, None)? {

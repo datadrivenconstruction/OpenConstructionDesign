@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Assembly sheet ng napili",
+ "cmd.view.assembly_sheet.desc": "Gumagawa ng isang sheet para sa mga napiling elemento: plano, mga elebasyon, seksyon, kabuuang sukat, listahan ng piyesa at title block, sa pinakamalaking eskalang kakasya.",
+ "asm.col.part": "Piyesa",
+ "asm.done": "Nagawa ang assembly sheet {number}.",
+ "asm.iso": "3D view",
+ "asm.mixed": "{n} elemento",
+ "asm.none": "Piliin muna ang mga elemento.",
+ "asm.parts": "Listahan ng piyesa",
+ "asm.sheet": "Assembly: {what}"
+}

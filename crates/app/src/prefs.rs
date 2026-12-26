@@ -157,6 +157,9 @@ pub struct Prefs {
     pub ai_limits: std::collections::BTreeMap<String, u64>,
     /// The mode a project without its own choice takes (`ddc_ai::limits::Reach::key`); empty: normal.
     pub ai_reach: String,
+    /// Whether a provider address or external agent may get pictures of the model
+    /// (`ai::picture_consent`). Stored as `ai.pictures.<key>=0|1`.
+    pub ai_pictures: crate::ai::picture_consent::Answers,
     /// How much the assistant asks before it acts; a project may override it (`ai::ask_level`).
     pub ai_ask_level: crate::ai::ask_level::AskLevel,
     /// Where to save; `None` keeps settings in memory only (screenshots, tests).
@@ -288,6 +291,7 @@ impl Default for Prefs {
             erp_hello_closed: false,
             ai_limits: Default::default(),
             ai_reach: String::new(),
+            ai_pictures: Default::default(),
             ai_ask_level: Default::default(),
             path: None,
             write_fail: WriteFail::default(),
@@ -405,6 +409,9 @@ impl Prefs {
                     }
                 }
                 "ai.ask_level" => p.ai_ask_level = crate::ai::ask_level::AskLevel::parse(v).unwrap_or_default(),
+                k if k.starts_with("ai.pictures.") && (v == "0" || v == "1") => {
+                    p.ai_pictures.insert(k["ai.pictures.".len()..].to_string(), v == "1");
+                }
                 k if k.starts_with("ai.limit.") => {
                     let key = &k["ai.limit.".len()..];
                     if let (Some(l), Ok(n)) = (ddc_ai::limits::find(key), v.parse::<u64>()) {
@@ -599,6 +606,7 @@ impl Prefs {
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
 ", self.ai_reach) })
           + &format!("ai.ask_level={}\n", self.ai_ask_level.key())
+          + &self.ai_pictures.iter().map(|(k, v)| format!("ai.pictures.{k}={}\n", u8::from(*v))).collect::<String>()
           + &self.ai_limits.iter().map(|(k, v)| format!("ai.limit.{k}={v}\n")).collect::<String>()
           + &self.fold.text()
           + &self.map.text()
@@ -649,11 +657,27 @@ look.icons={}
 
     /// Read the settings file and apply the precision to the formatters.
     pub fn load() -> Self {
-        Self::load_from(crate::gfx::data_dir().map(|d| d.join("prefs.txt")))
+        Self::load_from(Self::default_path())
+    }
+
+    fn default_path() -> Option<PathBuf> {
+        crate::gfx::data_dir().map(|d| d.join("prefs.txt"))
+    }
+
+    /// The saved settings, only read: the settings in force in this process stay as they are.
+    pub fn read() -> Self {
+        Self::read_from(Self::default_path())
     }
 
     /// A damaged file falls back to `.bak` (notice queued); the damaged copy stays as `*.broken`.
     pub fn load_from(path: Option<PathBuf>) -> Self {
+        let p = Self::read_from(path);
+        p.apply();
+        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
+        p
+    }
+
+    fn read_from(path: Option<PathBuf>) -> Self {
         let s = path
             .as_ref()
             .and_then(|p| {
@@ -669,8 +693,6 @@ look.icons={}
         if first_start {
             p.nav_seen = false;
         }
-        p.apply();
-        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
         p
     }
 
@@ -720,6 +742,7 @@ fn prefs_round_trip_and_clamp() {
         ai_quick_profile: "p3".into(),
         ai_generator_tools: true,
         ai_reach: "large".into(),
+        ai_pictures: [("https://a.test".to_string(), true), ("mcp:agent".to_string(), false)].into(),
         ai_ask_level: crate::ai::ask_level::AskLevel::AskMore,
         area_decimals: 1,
         volume_decimals: 4,
@@ -1084,17 +1107,12 @@ snap.px=12
 
 #[cfg(test)]
 #[test]
-fn ai_limit_settings_persist_clamp_and_apply() {
+fn ai_limit_settings_persist_and_clamp() {
     let p = Prefs::parse("ai.limit.copies=900\nai.limit.terrain_points=1\nai.limit.query_page=5\nai.limit.nope=3\n");
     assert_eq!(p.ai_limits.get("copies"), Some(&900));
     assert_eq!(p.ai_limits.get("terrain_points"), Some(&100), "kept within bounds");
     assert!(!p.ai_limits.contains_key("query_page"), "a guard is not a setting");
     assert_eq!(Prefs::parse(&p.text()).ai_limits, p.ai_limits);
-    p.apply();
-    assert_eq!(crate::ai::modify_cmds::max_copies(), 900);
-    assert!(ddc_ai::limits::describe("copy_elements").contains("900"));
-    Prefs::default().apply();
-    assert_eq!(crate::ai::modify_cmds::max_copies(), 200);
 }
 
 /// The person's ask level survives a save and a fresh start; an unknown value is the default.

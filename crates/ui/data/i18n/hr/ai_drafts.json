@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Pregledaj i primijeni",
+ "ai.kept.apply_tip": "Otvara nacrt u prozoru spajanja: vidite svaku izmjenu i svaki sukob s kasnijim uređivanjima, a zatim ga primijenite kao jedan korak poništavanja.",
+ "ai.kept.cut_applied.cost": "Potez je stao na novčanom ograničenju. U načinu „Samo napravi” primjenjuje se dovršeni dio nacrta; povisite ograničenje i pritisnite Nastavi odavde da se izgradi ostatak.",
+ "ai.kept.cut_applied.other": "Potez je stao na ograničenju. U načinu „Samo napravi” primjenjuje se dovršeni dio nacrta; pritisnite Nastavi odavde da se izgradi ostatak.",
+ "ai.kept.cut_applied.tokens": "Potez je stao na ograničenju tokena. U načinu „Samo napravi” primjenjuje se dovršeni dio nacrta; pritisnite Nastavi odavde da se izgradi ostatak.",
+ "ai.kept.cut_applied.tool_calls": "Potez je stao na ograničenju poziva alata. U načinu „Samo napravi” primjenjuje se dovršeni dio nacrta; pritisnite Nastavi odavde da se izgradi ostatak.",
+ "ai.kept.cut_applied.wall": "Potez je stao na vremenskom ograničenju. U načinu „Samo napravi” primjenjuje se dovršeni dio nacrta; pritisnite Nastavi odavde da se izgradi ostatak.",
+ "ai.kept.discard": "Odbaci",
+ "ai.kept.discard_tip": "Premješta nacrt u mapu _archive pokraj projekta. Ništa se ne briše.",
+ "ai.kept.discarded": "Zadržani nacrt premješten je u mapu _archive pokraj projekta.",
+ "ai.kept.merge_opened": "Zadržani nacrt otvoren je u prozoru spajanja: provjerite ga ondje i primijenite kao jedan korak poništavanja.",
+ "ai.kept.not_applied": "Nije primijenjen prije zatvaranja projekta.",
+ "ai.kept.request": "Zahtjev: {text}",
+ "ai.kept.stopped": "Njegov je potez stao na: {what}.",
+ "ai.kept.title": "Uz projekt je zadržan nacrt iz ranije sesije: stavki: {items}, izmjena: {elements}. {why}",
+ "ai.plan.omitted_why": "Od {total} elemenata pretpregled crta najviše {max}; okvir pokazuje gdje su ostali. Oni su u nacrtu i grade se pri primjeni. Nije nacrtano: {kinds}."
+}

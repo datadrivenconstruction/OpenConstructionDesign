@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Krov 3D",
  "e3d.grip.mep_stretch": "Povucite za produljenje ili skraćenje trase duž njezina zadnjeg kraka. Upišite broj za duljinu kraka.",
  "e3d.grip.mep_vertex": "Povucite za pomicanje ove točke. Ctrl je podiže, broj postavlja udaljenost.",
- "e3d.grip.mep_move": "Povucite za pomicanje cijele trase."
+ "e3d.grip.mep_move": "Povucite za pomicanje cijele trase.",
+ "e3d.snap.cloud": "Točka snimke",
+ "e3d.snap.cloudface": "Ploha snimke"
 }

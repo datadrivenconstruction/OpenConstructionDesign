@@ -248,9 +248,11 @@ fn cube(at: [f64; 3]) -> load::Elem {
         ]);
     }
     load::Elem {
+        name: String::new(),
         kind: "mesh",
         id: 0,
         guid: String::new(),
+        domain: "",
         role: Role::Building,
         body: Body {
             pos,
@@ -291,7 +293,7 @@ fn source_instances_repeats_and_keeps_far_origins_exact() {
         dy: 2.0,
         ..Default::default()
     };
-    let gs = source::place(&s, 9, &xf, 0.0);
+    let gs = source::place(&s, 9, &xf, crate::scene_origin::SceneOrigin::level(0.0));
     // the far corner lands at host (20+1, 3, 1) to well under a millimetre
     let g = &gs[0];
     let q = g.inst[2].m.transform_point3(g.proto.positions[7].into());
@@ -651,7 +653,7 @@ fn take(ed: &mut Editor) -> Model {
 }
 
 /// Kinds with a 3D body that are no element family, each with its element.
-fn beside_the_families() -> Editor {
+pub(crate) fn beside_the_families() -> Editor {
     use crate::roof_edge_tools::{exec, tests::with_roof, Cmd, Params};
     use ddc_geom::host::{Axes, Host};
     use ddc_geom::{nurbs, panelize};

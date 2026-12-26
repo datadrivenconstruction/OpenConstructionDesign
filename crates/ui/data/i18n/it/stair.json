@@ -17,5 +17,6 @@
  "railing.select_host": "Scegli host",
  "railing.edge_gone": "Parapetti rimasti al loro posto perché il bordo non esiste più: {n}",
  "railing.length": "Lunghezza",
- "stair.deleted_with": "con {n} parapetti ospitati"
+ "stair.deleted_with": "con {n} parapetti ospitati",
+ "stair.plan_up": "SALE"
 }

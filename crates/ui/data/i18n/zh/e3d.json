@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "屋顶 3D",
  "e3d.grip.mep_stretch": "拖动可沿末段延长或缩短管线。输入数字可设定末段长度。",
  "e3d.grip.mep_vertex": "拖动以移动此点。按住 Ctrl 可抬高，输入数字可设定距离。",
- "e3d.grip.mep_move": "拖动以移动整条管线。"
+ "e3d.grip.mep_move": "拖动以移动整条管线。",
+ "e3d.snap.cloud": "扫描点",
+ "e3d.snap.cloudface": "扫描面"
 }

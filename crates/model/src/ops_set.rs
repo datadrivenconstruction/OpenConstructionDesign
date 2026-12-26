@@ -150,6 +150,23 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
     if fields.is_empty() {
         return Err(bad_value("`set` without fields"));
     }
+    if let [f] = fields {
+        // a user parameter of that name takes a plain value
+        if f.name == "definition" && f.value.v.is_object() {
+            for (cat, id) in targets(m, run, t)? {
+                super::ops_create::redefine(m, run, cat, id, &f.value.v)?;
+            }
+            return Ok(());
+        }
+        // a wall build-up: {layers, type}, the type found or made as on creation
+        if f.name == "layers" && f.value.v.is_object() {
+            let ty: Option<Ref> = serde_json::from_value(f.value.v["type"].clone())
+                .map_err(|e| bad_value(format!("`layers`: bad type: {e}")))?;
+            let walls: Vec<i64> = targets(m, run, t)?.into_iter().filter(|(c, _)| *c == Cat::Wall).map(|(_, id)| id).collect();
+            let id = super::layered_wall_type(m, ty.as_ref(), &f.value.v["layers"], &walls)?;
+            return super::set_type(m, run, t, &Ref::id(Cat::WallType, id));
+        }
+    }
     let din = din277_fields(m, fields)?;
     let fields: &[Field] = din.as_deref().unwrap_or(fields);
     let defs = m.params()?;
@@ -306,6 +323,9 @@ fn set_row_fields(
     edits.extend(type_edits);
     if !edits.is_empty() {
         m.apply_edits(&edits)?;
+    }
+    if cat == Cat::Room && run.slots.values().any(|&v| v == (Cat::Room, id)) {
+        crate::level_follow::unmark_new(&m.db, id)?;
     }
     run.receipt.changed.push(Ref::id(receipt_cat(cat, &s.own), id));
     Ok(())
@@ -675,6 +695,8 @@ fn opening_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Vec<Edit>, Fail> {
     }
     let mut out = Vec::new();
     if geom {
+        // the refusal creating it gives: an opening is never left outside its wall
+        m.opening_fits(wall, &s)?;
         out.push(Edit::Opening { id, wall, spec: s });
     }
     if swing {

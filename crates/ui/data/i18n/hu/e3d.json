@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Tető 3D",
  "e3d.grip.mep_stretch": "Húzással hosszabbítsa vagy rövidítse a szakaszt az utolsó szárán. Számot írjon be a szárhossz megadásához.",
  "e3d.grip.mep_vertex": "Húzással mozgassa ezt a pontot. A Ctrl felemeli, a szám a távolságot adja meg.",
- "e3d.grip.mep_move": "Húzással mozgassa az egész szakaszt."
+ "e3d.grip.mep_move": "Húzással mozgassa az egész szakaszt.",
+ "e3d.snap.cloud": "Szkenpont",
+ "e3d.snap.cloudface": "Szkennelt felület"
 }

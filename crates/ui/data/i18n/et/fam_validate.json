@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Kehal on fikseeritud materjal",
  "fam.val.literal_material.hint": "Anna kehale materjali parameeter, et viimistlust saaks muuta.",
  "fam.val.small_body_coarse": "Väike keha on näidatud jämedal tasemel",
- "fam.val.small_body_coarse.hint": "Näita väikseid kehasid ainult peentematel detailsustasemetel."
+ "fam.val.small_body_coarse.hint": "Näita väikseid kehasid ainult peentematel detailsustasemetel.",
+ "fam.val.rule_broken": "Perekonna reegel ei ole täidetud",
+ "fam.val.rule_broken.hint": "Muutke nimetatud parameetrit või reeglit, kui vajadus on muutunud.",
+ "fam.val.rule_unmeasured": "Perekonna reeglit ei saanud kontrollida",
+ "fam.val.rule_unmeasured.hint": "Kuvage nimetatud keha või lihtsustage seda.",
+ "fam.val.rule_pending": "Reegleid kontrollitakse",
+ "ai.check.family_rule": "Perekond {0}: {1}",
+ "fam.val.rule_placed": "Reegleid rikkuvad paigutatud eksemplarid: {n}",
+ "fam.val.rule_progress": "Perede reeglid: {done}/{total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Paigutatud eksemplarid, mille reegleid ei kontrollitud: {n}",
+ "fam.val.rule_sampled": "Seinu ja kattumisi kontrollitakse valimpunktides; nende vahel olev väiksem viga võib jääda märkamata",
+ "ai.issue.rules_unchecked": "{0} perede reeglite järgi kontrollimata; seda teeb run_checks"
 }

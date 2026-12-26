@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Файлът на диска се заменя, включително с вашите незаписани промени.",
+ "ai.save_project.offer": "Да се запише ли проектът {file}?",
+ "ai.save_project.save": "Запиши проекта",
+ "ai.save_project.sent": "Записването започна",
  "ai.tool.export_pdf": "Експортиране на листовете в PDF",
  "ai.tool.export_xlsx": "Експортиране на XLSX файл",
- "ai.tool.save_project": "Предлагане за записване на проекта",
- "ai.save_project.offer": "Да се запише ли проектът {file}?",
- "ai.save_project.note": "Файлът на диска се заменя, включително с вашите незаписани промени.",
- "ai.save_project.save": "Запиши проекта",
- "ai.save_project.sent": "Записването започна"
+ "ai.tool.save_project": "Предлагане за записване на проекта"
 }

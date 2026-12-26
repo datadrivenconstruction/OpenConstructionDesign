@@ -193,5 +193,6 @@
   "one": "# waarschuwing",
   "other": "# waarschuwingen"
  },
- "hint.section.next": "Doorsnede: kies het einde van de lijn, de weergave kijkt naar links · Spatie weergave spiegelen · Esc punt verwerpen"
+ "hint.section.next": "Doorsnede: kies het einde van de lijn, de weergave kijkt naar links · Spatie weergave spiegelen · Esc punt verwerpen",
+ "palette.did_you_mean": "Bedoelde u…"
 }

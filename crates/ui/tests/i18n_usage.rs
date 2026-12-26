@@ -35,7 +35,6 @@ const UNUSED_OK: &[(&str, &str)] = &[
     ("clash.err", OPEN),
     ("clash.gap", OPEN),
     ("clash.selection", OPEN),
-    ("clash.tolerance", OPEN),
     ("demo.density", OPEN),
     ("demo.lang", OPEN),
     ("demo.theme", OPEN),

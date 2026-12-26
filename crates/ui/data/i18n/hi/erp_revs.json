@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "प्लान और 3D में तत्वों को स्थिति के अनुसार रंग देता है। व्यू रीसेट करने पर रंग हट जाते हैं।",
  "erp_revs.title": "संशोधन",
  "erp_revs.untold": "इस संशोधन के अंतर ज्ञात नहीं हैं।",
- "erp_revs.without": "ERP में इस संशोधन के लिए कोई अंतर नहीं है।"
+ "erp_revs.without": "ERP में इस संशोधन के लिए कोई अंतर नहीं है।",
+ "erp_revs.cost.col.cost": "Δ लागत",
+ "erp_revs.cost.col.position": "मद",
+ "erp_revs.cost.hint": "कीमतें ERP से आती हैं और मॉडल में नहीं रखी जातीं।",
+ "erp_revs.cost.line": "{name}: मात्रा {qty} {unit}, इकाई दर {rate}",
+ "erp_revs.cost.no_estimate": "इस प्रोजेक्ट का ERP में अभी कोई अनुमान नहीं है।",
+ "erp_revs.cost.no_price": "कीमत नहीं",
+ "erp_revs.cost.no_route": "यह ERP नहीं बताता कि कोई रिवीज़न अनुमान पर क्या असर करता है।",
+ "erp_revs.cost.none": "इस रिवीज़न से अनुमान की कोई मद नहीं बदलती।",
+ "erp_revs.cost.not_here": "इस मद के तत्व इस मॉडल में नहीं हैं।",
+ "erp_revs.cost.show_tip": "मद के तत्व चुनता है और उन्हें दृश्य में लाता है।",
+ "erp_revs.cost.title": "ERP में अनुमान",
+ "erp_revs.cost.total": "अनुमान {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP में बिना कीमत वाली मदें: {n}।",
+ "erp_revs.cost.variant": "रिवीज़न {n}: {after} (इसकी तुलना में {delta})"
 }

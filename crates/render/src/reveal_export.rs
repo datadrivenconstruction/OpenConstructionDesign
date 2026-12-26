@@ -191,6 +191,7 @@ pub struct TimelineRender<'a> {
     frame: u32,
     aa: u32,
     cut: crate::Clip,
+    look: Option<&'a dyn Fn(FrameUniforms, &OrbitCamera) -> FrameUniforms>,
     _soft: Option<crate::soft_device::Hold>,
 }
 
@@ -244,12 +245,17 @@ pub fn render_timeline<'a>(
             scene,
         );
         renderer.chunks.build_all(&device);
-        Ok(TimelineRender { device, queue, renderer, color, views, tl, cams, size, frame: 0, aa: 1, cut: Default::default(), _soft: soft })
+        Ok(TimelineRender { device, queue, renderer, color, views, tl, cams, size, frame: 0, aa: 1, cut: Default::default(), look: None, _soft: soft })
     })
 }
 
 #[cfg(feature = "gpu")]
-impl TimelineRender<'_> {
+impl<'a> TimelineRender<'a> {
+    /// The light of every frame: the caller's style and settings over the plain one.
+    pub fn set_look(&mut self, look: &'a dyn Fn(FrameUniforms, &OrbitCamera) -> FrameUniforms) {
+        self.look = Some(look);
+    }
+
     /// One frame of the timeline, any order (the snapshot path renders a single frame).
     pub fn render_frame(&mut self, f: u32) -> Result<Rgba8Image, String> {
         self.one(f)
@@ -294,8 +300,14 @@ impl TimelineRender<'_> {
             mapped_at_creation: false,
         });
         let mut enc = self.device.create_command_encoder(&Default::default());
-        let u = FrameUniforms::new(&cam, w as f32 / h as f32, None).with_quality(Quality::High).with_jitter(jit.0, jit.1, (w, h));
+        let u = FrameUniforms::new(&cam, w as f32 / h as f32, None).with_quality(Quality::High);
         let u = u.with_clip(self.cut.bx).with_cut(self.cut.turn, self.cut.plane);
+        let u = match self.look {
+            Some(look) => look(u, &cam),
+            None => u,
+        };
+        // the sample's shift last: a lens rebuilds the projection
+        let u = u.with_jitter(jit.0, jit.1, (w, h));
         self.renderer.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
         {
             let c = crate::headless::CLEAR;

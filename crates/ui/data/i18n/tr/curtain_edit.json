@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "{line} çizgisi yok",
  "curtain_edit.cwe.not_adjacent": "Hücreler bitişik değil",
  "curtain_edit.cwe.no_cell": "{cell} hücresi yok",
- "curtain_edit.cwe.door_bottom": "Kapı paneli duvarın altına kadar inmelidir"
+ "curtain_edit.cwe.door_bottom": "Kapı paneli duvarın altına kadar inmelidir",
+ "curtain_edit.cw.frame_default": "Varsayılan (alüminyum)",
+ "curtain_edit.cw.frame_material": "Çerçeve malzemesi",
+ "curtain_edit.cw.frame_material_hint": "Dikme, kayıt ve çerçevenin malzemesi; Varsayılan alüminyum gösterir"
 }

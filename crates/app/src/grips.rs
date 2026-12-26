@@ -1293,7 +1293,15 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
         Change::Ceiling(id, s) => m.update_ceiling(*id, s),
         Change::SlabSlope(id, p) => m.set_slab_slope(*id, Some(*p)),
         Change::Roof(id, s) => m.update_roof(*id, s),
-        Change::Column(id, s) => m.update_column(*id, s),
+        Change::Column(id, s) => {
+            // only the move grip changes the place; a move takes the beams on the column along
+            let was = m.column(*id)?.at;
+            let d = (s.at.0 - was.0, s.at.1 - was.1);
+            match d.0.hypot(d.1) > 1e-9 {
+                true => m.move_elements(&[ddc_model::Target::Column(*id)], d),
+                false => m.update_column(*id, s),
+            }
+        }
         Change::Beam(id, s) => m.update_beam(*id, s),
         Change::Stair(id, s) => m.update_stair(*id, s),
         Change::Railing(id, p) => m.set_railing_path(*id, p),
@@ -1754,7 +1762,7 @@ pub fn visible(ed: &crate::editor::Editor) -> Vec<Grip> {
 }
 
 /// Nearest visible grip within the pick radius; unselected elements have none.
-fn hit(ed: &crate::editor::Editor, p: V2) -> Option<Grip> {
+pub(crate) fn hit(ed: &crate::editor::Editor, p: V2) -> Option<Grip> {
     let r = ed.tool.radius;
     let near: Vec<(f64, Grip)> = visible(ed)
         .into_iter()
@@ -1804,11 +1812,13 @@ pub(crate) fn take_warnings() -> Option<String> {
 
 fn commit(ed: &mut crate::editor::Editor, g: Grip, f: crate::editor::OpFn) {
     take_warnings();
+    let levels = ed.model.level_elevations().unwrap_or_default();
     match ed.run_op(f) {
         Ok(()) => {
             if let Some(w) = take_warnings() {
                 ed.status = Some(w);
             }
+            ed.say_left_behind(&levels);
             set_last(ed, &g);
         }
         Err(e) => crate::constraints_ui::show(ed, &e),
@@ -2190,6 +2200,32 @@ fn lines_at(ed: &crate::editor::Editor, p: V2) -> Vec<(V2, V2)> {
     out
 }
 
+/// The direction aids of a drag: `None` when they are off (Alt, or Shift over the ortho
+/// switch), else whether the direction is locked (the switch, or Shift without it).
+pub(crate) fn drag_lock(t: &crate::wall_tool::WallTool) -> Option<bool> {
+    (!t.no_snap && !(t.ortho && t.ortho_flip)).then_some(t.ortho || t.ortho_flip)
+}
+
+/// A wall end dragged this close to the wall's own line, by angle, keeps the direction.
+const KEEP_DEG: f64 = 15.0;
+
+/// The end of a wall or curtain wall stays on its line unless the cursor is clearly off it:
+/// the point on the line and the line's direction. None: the other aids decide.
+fn kept(g: &Grip, from: V2, own: Option<f64>, to: V2, strict: bool) -> Option<(V2, V2)> {
+    if strict || !matches!((g.kind, &g.role), (Kind::Wall | Kind::Curtain, Role::End(_))) {
+        return None;
+    }
+    let (s, c) = own?.sin_cos();
+    let u = v2(c, s);
+    let v = to - from;
+    let along = v.dot(u);
+    let near = along.abs() >= v.len() * KEEP_DEG.to_radians().cos() && along.abs() > 1e-9;
+    near.then(|| {
+        let d = if along < 0.0 { v2(-u.x, -u.y) } else { u };
+        (from + d * along.abs(), d)
+    })
+}
+
 /// The plan point `cursor` of a drag of grip `g` under the direction aids (the 3D view drags the
 /// same grips): None when no aid applies or one is switched off. `r` is the capture radius, m;
 /// `on` the point of a line the cursor was on, `grid` the step of the free drag (0: none).
@@ -2203,22 +2239,25 @@ pub fn aim_point(
     grid: f64,
 ) -> Option<V2> {
     let t = &ed.tool;
-    if t.no_snap || t.ortho_flip {
+    let Some(strict) = drag_lock(t) else {
         *hold = Default::default();
         return None;
-    }
+    };
     let (from, own, bases) = aim_frame(ed, g)?;
-    let (p, axis, step) = crate::angle_aid::pull(
-        from,
-        cursor,
-        &bases,
-        own,
-        hold.axis,
-        hold.step,
-        t.ortho,
-        crate::angle_aid::step_deg(),
-        r,
-    )?;
+    let (p, axis, step) = match kept(g, from, own, cursor, strict) {
+        Some((p, a)) => (p, Some(a), None),
+        None => crate::angle_aid::pull(
+            from,
+            cursor,
+            &bases,
+            own,
+            hold.axis,
+            hold.step,
+            strict,
+            crate::angle_aid::step_deg(),
+            r,
+        )?,
+    };
     *hold = crate::angle_aid::Aim { axis, step };
     let lines = on.map_or(vec![], |q| lines_at(ed, q));
     Some(crate::angle_aid::settle(from, p, &lines, grid, r))
@@ -2231,23 +2270,27 @@ fn pulled(
     sn: Option<crate::snap::Snap>,
 ) -> Option<(V2, Option<V2>, Option<crate::angle_aid::Held>)> {
     let t = &ed.tool;
-    // Alt frees every snap, Shift the direction aids, Tab picked another candidate by hand
-    if t.no_snap || t.ortho_flip || ed.grip.snap_idx != 0 || sn.is_some_and(|s| crate::angle_aid::binding(s.kind)) {
+    // Tab picked another candidate by hand
+    let strict = drag_lock(t)?;
+    if ed.grip.snap_idx != 0 || sn.is_some_and(|s| crate::angle_aid::binding(s.kind)) {
         return None;
     }
     let (from, own, bases) = aim_frame(ed, g)?;
     let to = ed.grip.cursor?;
-    let (p, axis, step) = crate::angle_aid::pull(
-        from,
-        to,
-        &bases,
-        own,
-        ed.grip.axis,
-        ed.grip.step,
-        t.ortho,
-        crate::angle_aid::step_deg(),
-        t.radius,
-    )?;
+    let (p, axis, step) = match kept(g, from, own, to, strict) {
+        Some((p, a)) => (p, Some(a), None),
+        None => crate::angle_aid::pull(
+            from,
+            to,
+            &bases,
+            own,
+            ed.grip.axis,
+            ed.grip.step,
+            strict,
+            crate::angle_aid::step_deg(),
+            t.radius,
+        )?,
+    };
     // the ray keeps the direction; the line or the grid the snap found gives the length on it
     let lines = sn.filter(|s| crate::angle_aid::on_line(s.kind)).map_or(vec![], |s| {
         let mut ls = lines_at(ed, s.p);

@@ -170,5 +170,6 @@
  "fam.type.span": "nhịp",
  "fam.name.heat_generator": "Máy sinh nhiệt",
  "fam.name.cooling_cassette": "Cassette làm lạnh",
- "fam.name.water_entry": "Đầu vào nước"
+ "fam.name.water_entry": "Đầu vào nước",
+ "fam.name.fire_water_entry": "Đầu cấp nước chữa cháy"
 }

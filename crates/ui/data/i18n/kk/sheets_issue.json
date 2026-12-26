@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Көрсетілмеген жолдар: {n}",
  "sheets.paper.warn_hidden": "«{title}»: көрсетілмеген жолдар: {n}",
  "sheets.paper.warn_clipped": "«{title}»: жолдардағы мәтін кесілді: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": {paper} парағында 1:{scale} масштабында жақтау оны қиып тастайды. Жақтауға сыяды: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} парағында 1:{scale} масштабында жақтау оны қиып тастайды. Тізімдегі бірде-бір масштабқа не қағазға сыймайды",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} бетінде 1:{scale} масштабында негізгі жазу оны жауып тұр. Жақтауға сыяды: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} бетінде 1:{scale} масштабында негізгі жазу оны жауып тұр. Тізімдегі бірде-бір масштабқа не қағазға сыймайды",
  "sheets.paper.warn_heavy": "«{title}»: модель бір көрініс үшін тым үлкен; сызылмаған немесе артындағыны жасырмайтын нысандар: {n}",
  "sheets.paper.warn_revisions": "Көрсетілмеген ескі ревизиялар: {n}",
  "sheets.print.hint": "Өрістер: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · тоқтатылды",
  "sheets.print.failed": "Сәтсіз: {n}",
  "sheets.print.warnings": "Сыймады: {n}",
+ "sheets.print.unfilled": "Бос қалды: {n}",
  "sheets.print.overwrite": "Ауыстырылатын файлдар: {n}",
  "sheets.print.replace": "Ауыстыру",
  "sheets.print.saved_as": "Файл ашық, {path} ретінде сақталды",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Бас инженер",
  "sheets.std.gost.doc_no": "Құжат №",
  "sheets.std.iso.document_type": "Құжат түрі",
+ "sheets.std.iso.project": "Жоба",
+ "sheets.std.iso.checker": "Тексерген",
+ "sheets.std.iso.format": "Қағаз",
  "sheets.cloud.hint": "Өзгеріс бұлты: көрініс үстінде өзгеріс айналасындағы нүктелерді басыңыз, Enter қояды, Esc болдырмайды",
  "sheets.cloud.few": "Бұлтқа кемінде 3 нүкте керек",
- "sheets.cloud.no_view": "Бұлтты параққа орналастырылған көрініс үстінде бастаңыз"
+ "sheets.cloud.no_view": "Бұлтты параққа орналастырылған көрініс үстінде бастаңыз",
+ "sheets.redline.few": "Бұл белгілеуге көбірек нүкте керек",
+ "sheets.redline.hint": "Белгілеу: парақта нүктелерді басыңыз, Enter не қос шерту орналастырады, Esc бас тартады",
+ "sheets.redline.need_text": "Алдымен мәселелер терезесінде белгілеу мәтінін теріңіз"
 }

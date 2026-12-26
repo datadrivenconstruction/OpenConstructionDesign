@@ -28,5 +28,6 @@
  "elem.roof.rise": "Tanjakan",
  "elem.roof.edit_footprint": "Edit denah atap",
  "elem.roof.edit_footprint_tip": "Edit garis luar atap ini: setiap tepi mempertahankan kemiringan dan teritisnya. Selesai menerapkannya dalam satu langkah urung.",
- "elem.roof.edit_footprint_off": "Atap ekstrusi tidak punya denah: edit profilnya"
+ "elem.roof.edit_footprint_off": "Atap ekstrusi tidak punya denah: edit profilnya",
+ "elem.roof.overhang": "Overstek, tepi {n}"
 }

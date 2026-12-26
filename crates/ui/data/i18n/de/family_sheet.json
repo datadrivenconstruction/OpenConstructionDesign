@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Abstand in der Explosionsansicht",
+ "fsheet.noface": "{at}: keine Fläche und keine Bohrung mit diesem Namen",
+ "fsheet.front": "Vorderansicht",
+ "fsheet.side": "Seitenansicht",
+ "fsheet.top": "Draufsicht",
+ "fsheet.iso": "Isometrie",
+ "fsheet.exploded": "Explosionsansicht",
+ "fsheet.parts": "Stückliste",
+ "fsheet.part": "Teil",
+ "fsheet.size": "Größe",
+ "fsheet.holes": "Bohrungen",
+ "fsheet.depth": "Tiefe",
+ "fsheet.through": "durchgehend",
+ "fsheet.tolerances": "Toleranzen",
+ "fsheet.general": "Allgemeintoleranz {t}",
+ "fsheet.worst": "Ungünstigster Fall",
+ "fsheet.statistical": "Statistisch",
+ "fsheet.free": "{part} ist frei: {axes}",
+ "fsheet.repeats": "Verknüpfung {mate} wiederholt {earlier}"
+}

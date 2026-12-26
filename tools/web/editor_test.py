@@ -193,6 +193,21 @@ class T:
         top = max(c for c, _ in colours) / (mid.size[0] * mid.size[1])
         return len(colours), top
 
+    def selected_share(self, p):
+        from PIL import Image
+
+        def middle():
+            im = Image.open(io.BytesIO(p.g.screenshot())).convert("RGB")
+            w, h = im.size
+            return im.crop((w // 5, h // 4, w * 4 // 5, h * 3 // 4))
+
+        a = middle()
+        p.act(lambda: p.key("Control+a"))
+        b = middle()
+        p.act(lambda: p.key("Escape"))
+        blue = sum(1 for x, y in zip(a.getdata(), b.getdata()) if y[2] - y[0] > 40 and x[2] - x[0] <= 40)
+        return blue / (a.width * a.height)
+
     # ---- the checks
     def web_1a_demo_project_loads_with_progress_to_the_end(self):
         path, want = self.sample()
@@ -289,7 +304,12 @@ class T:
         assert not s3["walls"], "plan walls are still reported in 3D"
         colours, top = self.png_is_drawn(p)
         assert colours >= 12 and top < 0.97, f"the 3D canvas looks flat: {colours} colours, {top:.2f}"
+        card = [t["t"] for t in s3["texts"] if "unavailable" in t["t"]]
+        assert not card, f"3D says {card}; console {p.errors}"
         self.shot(p, "view_3d")
+        # what turns blue when everything is selected is the model that is really drawn
+        share = self.selected_share(p)
+        assert share > 0.02, f"no element is drawn in 3D: {share:.1%} of the canvas; console {p.errors}"
         s2 = p.act(lambda: p.click_text("Plan"))
         assert s2["view3d"] is False and s2["walls"], f"the Plan button did not bring the plan back\n{p.dump(s2)}"
         # the tree folds and opens with Ctrl+B

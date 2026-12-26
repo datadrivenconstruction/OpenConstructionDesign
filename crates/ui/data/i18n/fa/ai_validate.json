@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "بازشو در دیوار جا نمی‌شود: {0}",
  "ai.issue.opening_overlap": "بازشو با بازشو {0} هم‌پوشانی دارد",
  "ai.issue.wall_warning": "دیوار: {0}",
+ "ai.issue.loose_end": "{0}: یک سر دیگر روی چیزی تکیه ندارد",
+ "ai.issue.not_followed": "{0} روی محور جابه‌جاشده بود و همراه آن نرفت",
  "ai.issue.cut_warning": "برش: {0}",
  "ai.issue.room_open": "اتاق بسته نیست",
  "ai.issue.material_unknown": "مصالحی به نام «{0}» در پروژه نیست: اعمال یک مورد تازه با ویژگی‌های پیش‌فرض اضافه می‌کند",

@@ -22,6 +22,7 @@ mod covers;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
+mod loads;
 mod ext_walls;
 mod extra;
 mod family_exact;
@@ -34,6 +35,7 @@ mod matdef;
 mod mep;
 mod opening_fill;
 mod panel_system;
+pub(crate) mod phasing;
 mod post;
 mod projinfo;
 mod provenance;
@@ -43,6 +45,8 @@ mod schema_guard;
 mod ramps;
 mod rebar;
 mod roof_edge;
+#[cfg(test)]
+mod room_roof_tests;
 pub(super) mod sink;
 mod solids;
 mod spline_walls;
@@ -78,6 +82,9 @@ struct WallRow {
     top: Option<Vec<(f64, f64)>>,
     /// Top of the core layers (roof structure underside); None - as `top`.
     top_core: Option<Vec<(f64, f64)>>,
+    /// Roof the top follows, and `wall.top_auto`.
+    top_roof: Option<i64>,
+    top_auto: i64,
     /// Bottom edge (u, rise above the base) when attached to a slab; None — flat.
     base: Option<Vec<(f64, f64)>>,
     lean: Lean,
@@ -97,6 +104,8 @@ struct Ctx {
     g: guids::Guids,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
+    /// GlobalId of each product of `prod`.
+    prod_guid: BTreeMap<(String, i64), String>,
     /// Outline of every enclosed room written: outer ring, then holes.
     room_rings: BTreeMap<i64, Vec<Vec<(f64, f64)>>>,
     /// Component -> the opening it fills: one product, held in `prod` under `opening_fill`.
@@ -105,6 +114,7 @@ struct Ctx {
     elem_parts: BTreeMap<(String, i64), Vec<u32>>,
     /// Material specs by name, and the IfcMaterial written for each (one per name).
     mat_spec: BTreeMap<String, ddc_model::MaterialSpec>,
+    mat_origin: BTreeMap<String, String>,
     mat_look: BTreeMap<String, ddc_model::material_look::Resolved>,
     mat_ent: BTreeMap<String, u32>,
     /// IfcSurfaceStyle of a family body by material name and colour.
@@ -124,6 +134,12 @@ struct Ctx {
     qto_names_on: HashMap<u32, HashSet<String>>,
     /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
     type_sets_on_type: HashSet<(String, i64)>,
+    /// Class of each product entity of a model row.
+    class_of: HashMap<u32, String>,
+    /// Source class → elements written as a proxy instead.
+    proxied: BTreeMap<String, usize>,
+    /// Attributes the imported elements came with, by (table, row).
+    attrs: HashMap<(String, i64), phasing::Attrs>,
 }
 
 impl Ctx {
@@ -133,10 +149,11 @@ impl Ctx {
     fn point2(&mut self, x: f64, y: f64) -> u32 {
         self.s.add("IFCCARTESIANPOINT", &[reals(&[x, y])])
     }
+    /// Axis and RefDirection are given together or not at all (the schema's rule); left out,
+    /// they are +z and +x.
     fn axis3(&mut self, p: u32, x_dir: Option<u32>) -> u32 {
-        let xd = x_dir.map_or(NONE.to_string(), r);
-        self.s
-            .add("IFCAXIS2PLACEMENT3D", &[r(p), r(self.dir_z), xd])
+        let (z, x) = x_dir.map_or((NONE.to_string(), NONE.to_string()), |x| (r(self.dir_z), r(x)));
+        self.s.add("IFCAXIS2PLACEMENT3D", &[r(p), z, x])
     }
     fn placement(&mut self, rel: Option<u32>, axis: u32) -> u32 {
         let rel = rel.map_or(NONE.to_string(), r);
@@ -166,8 +183,10 @@ impl Ctx {
         } else {
             self.g.get(kind, id)
         };
+        let guid = g.trim_matches('\'').to_string();
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
         a.extend_from_slice(rest);
+        phasing::restore_attrs(self, name, kind, id, &mut a);
         let ent = self.s.add(name, &a);
         if name == "IFCELEMENTQUANTITY" {
             self.qto_name.insert(ent, label.to_string());
@@ -193,7 +212,9 @@ impl Ctx {
             && !matches!(name, "IFCPROPERTYSET" | "IFCELEMENTQUANTITY");
         // grid rows are axes, the IfcGrid is per level: no 1:1 link
         if let Some(k) = guids::ext_kind(kind).filter(|k| product && *k != "grid") {
+            self.class_of.insert(ent, name.to_string());
             self.prod.entry((k.to_string(), id)).or_insert(ent);
+            self.prod_guid.entry((k.to_string(), id)).or_insert(guid);
         }
         ent
     }
@@ -359,6 +380,9 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
     let (step, mut g) = run(model, Step::default())?;
     let lang = crate::words::model_lang(model, "en");
     g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
+    let missing = sink::not_written(model, &g)?;
+    g.warnings.extend(sink::cuts_left_out(model, None)?);
+    g.warnings.extend(sink::left_out(&missing));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
     crate::ifc::check_step(&text)?;
@@ -454,9 +478,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ids: BTreeMap::new(),
         g: guids::Guids::load(model)?,
         prod: BTreeMap::new(),
+        prod_guid: BTreeMap::new(),
         room_rings: BTreeMap::new(),
         elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
+        mat_origin: matdef::origins(model)?,
         mat_look: matdef::looks(model)?,
         part_styles: BTreeMap::new(),
         comp_finish: HashMap::new(),
@@ -469,6 +495,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         qto_names_on: HashMap::new(),
         type_sets_on_type: HashSet::new(),
         fill_of: BTreeMap::new(),
+        class_of: HashMap::new(),
+        proxied: BTreeMap::new(),
+        attrs: phasing::attrs(model)?,
     };
 
     // --- context, units, project
@@ -507,8 +536,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let vol_u = unit(&mut c, ".VOLUMEUNIT.", ".CUBIC_METRE.");
     let ang_u = unit(&mut c, ".PLANEANGLEUNIT.", ".RADIAN.");
     let mass_u = c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")]);
-    let units =
-        c.s.add("IFCUNITASSIGNMENT", &[list(&[len_u, area_u, vol_u, ang_u, mass_u])]);
+    let mut unit_list = vec![len_u, area_u, vol_u, ang_u, mass_u];
+    unit_list.extend(loads::units(&mut c, model, len_u)?);
+    let units = c.s.add("IFCUNITASSIGNMENT", &[list(&unit_list)]);
     let q_units = [len_u, area_u, vol_u];
     topo::map_conversion(&mut c, model, ctx, len_u);
     let info = projinfo::load(model)?;
@@ -692,6 +722,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut waiting = opening_fill::Waiting::load(model)?;
     let mut solid_voids: Vec<solids::PendingVoid> = vec![];
     let mut solid_asm = solids::Assemblies::default();
+    let mut mass_joins = None;
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
     let extra = extra::prepare(model)?;
     let struct_bodies = structure::load(model)?;
@@ -706,6 +737,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let all = model.wall_regions_many(&ids).unwrap_or_default();
         ids.into_iter().zip(all).collect()
     };
+    let any_roof: bool = sql.query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |x| x.get(0)).or_else(db)?;
+    let faces = model.wall_face_areas().map_err(|e| e.to_string())?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -733,7 +766,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let walls: Vec<WallRow> = {
             let mut st = sql
                 .prepare(
-                    "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale,top_core \
+                    "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale,top_core,top_roof,top_auto \
                      FROM wall WHERE level=?1 ORDER BY id",
                 )
                 .or_else(db)?;
@@ -756,6 +789,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                             .get::<_, Option<String>>(13)?
                             .as_deref()
                             .and_then(ddc_model::parse_top_profile),
+                        top_roof: x.get(14)?,
+                        top_auto: x.get::<_, Option<i64>>(15)?.unwrap_or(0),
                         base: None,
                         lean: Lean::new(x.get(11)?, x.get(12)?),
                     })
@@ -1167,7 +1202,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let ops: Vec<Op> = ops_of.remove(&w.id).unwrap_or_default();
             let mut fills = vec![];
             let shaped = if shaped_walls.contains(&w.id) { shaped_holes(model, w.id)? } else { BTreeMap::new() };
-            let open_area: f64 = ops.iter().map(|o| shaped.get(&o.0).map_or(o.2 * o.4, |h| h.1)).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
                 // `nl`: the wall's left normal there in the wall frame
@@ -1346,17 +1380,19 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             // quantities (equal to the model's wall_qty)
             let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
             let gross = area * w.height;
+            let face = faces.get(&w.id).copied().unwrap_or_default();
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
             };
             let ql = [
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
                 q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, total),
+                // the nominal height: the import takes the drawn height of a trimmed wall from it
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
                 q(&mut c, "GrossFootprintArea", "IFCQUANTITYAREA", area_u, length * total),
                 q(&mut c, "NetFootprintArea", "IFCQUANTITYAREA", area_u, area),
-                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, length * w.height),
-                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, (length * w.height - open_area).max(0.0)),
+                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, face.gross),
+                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, face.net),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];
@@ -1373,6 +1409,21 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 w.id,
                 &[list(&[wall]), r(eq)],
             );
+            // which roof the wall follows; the import takes it only while the body agrees
+            if arc.is_none() && (w.top_roof.is_some() || (w.top_auto == 2 && any_roof)) {
+                let label = |v: &str| format!("IFCTEXT({})", text(v));
+                let axis = [w.a.x, w.a.y, w.b.x, w.b.y, *elev + w.base_offset].map(|v| format!("{v:?}")).join(" ");
+                let mut fields = vec![("Auto", label(&w.top_auto.to_string())), ("Axis", label(&axis))];
+                if let Some(id) = w.top_roof {
+                    fields.push(("Roof", label(c.g.get("roof", id).trim_matches('\''))));
+                }
+                for (name, line) in [("Top", &w.top), ("Core", &w.top_core)] {
+                    if let Some(t) = line {
+                        fields.push((name, label(&ddc_model::top_profile_text(t))));
+                    }
+                }
+                mep::pset(&mut c, "wall-top-pset", w.id, "DDC_WallTop", wall, fields);
+            }
             elems.push(wall);
             elems.extend(fills);
         }
@@ -1441,7 +1492,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         lap.to("ifc.c.freeform");
         freeform::freeforms(&mut c, model, *lid, &g, &mut elems)?;
         lap.to("ifc.c.masses");
-        adv::masses(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        adv::masses(&mut c, model, *lid, *elev, &g, &mut mass_joins, &mut elems)?;
         lap.to("ifc.c.panel");
         panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems)?;
         lap.to("ifc.c.shells");
@@ -1505,6 +1556,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     mep::finish(&mut c, model, &net, &mep_out)?;
     mep::circuits(&mut c, model, building, &mep_out)?;
     rebar::analysis(&mut c, model, ctx, building)?;
+    // after the products: it asks which elements the file has
+    loads::kept_loads(&mut c, model);
     lap.to("ifc.post.grids");
     grids(
         &mut c,
@@ -1534,7 +1587,12 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         }
     }
     lap.to("ifc.post.userprops");
-    userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext)?;
+    let marks = phasing::marks(&mut c, model)?;
+    userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext, &marks)?;
+    phasing::write(&mut c, &marks);
+    for (class, n) in std::mem::take(&mut c.proxied) {
+        c.g.warnings.push(format!("{n} {class}: written as IfcBuildingElementProxy, not as their own class"));
+    }
     provenance::write(&mut c, model);
     lap.to("ifc.end");
     Ok((c.s, c.g))
@@ -1681,7 +1739,19 @@ fn components(
         let name = format!("{}:{}", w.fname, w.tname);
         let ent = if let Some(f) = &fill {
             c.fill_of.insert(w.id, f.opening);
-            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: pre };
+            // the operation its joints show, as on the type; a body whose x runs against the
+            // door's slides the other way
+            let against = (w.wmirror != 0) != ((wr - f.at[3]).cos() < 0.0);
+            let moving = (fam.category.name() == "door" && matches!(pre.as_str(), "" | "DOOR" | "NOTDEFINED"))
+                .then(|| fam.door_operation(&res))
+                .flatten();
+            // the side the joints or the family statement name, seen from the door's own face
+            let op = match moving.unwrap_or(pre) {
+                "SLIDING_TO_LEFT" if against => "SLIDING_TO_RIGHT",
+                "SLIDING_TO_RIGHT" if against => "SLIDING_TO_LEFT",
+                op => op,
+            };
+            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: op };
             f.write(c, pds, g.units, Some(&look))
         } else {
             let p = c.point3(wx, wy, wz);
@@ -2101,10 +2171,10 @@ fn qto(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q]) 
     qto_kg(c, g, kind, id, name, el, q, None);
 }
 
-/// `qto` with the weight in kg as `GrossWeight` and `NetWeight` (the mass unit entity, the
-/// value), for an element whose material has a density.
+/// `qto` with `GrossWeight` and `NetWeight` in kg (the mass unit entity, gross, net), for an
+/// element whose material has a density.
 #[allow(clippy::too_many_arguments)]
-fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q], kg: Option<(u32, f64)>) {
+fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q], kg: Option<(u32, f64, f64)>) {
     let ents = ["IFCQUANTITYLENGTH", "IFCQUANTITYAREA", "IFCQUANTITYVOLUME"];
     let mut ql: Vec<u32> = q
         .iter()
@@ -2115,8 +2185,8 @@ fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q
             )
         })
         .collect();
-    if let Some((unit, w)) = kg.filter(|k| k.1.is_finite() && k.1 > 0.0) {
-        for n in ["GrossWeight", "NetWeight"] {
+    if let Some((unit, gross, net)) = kg.filter(|k| k.1.is_finite() && k.1 > 0.0 && k.2.is_finite()) {
+        for (n, w) in [("GrossWeight", gross), ("NetWeight", net)] {
             ql.push(c.s.add("IFCQUANTITYWEIGHT", &[text(n), s(NONE), r(unit), real(w), s(NONE)]));
         }
     }
@@ -2803,6 +2873,7 @@ fn spaces(
     let sp_bounds = ddc_model::perf::span("ifc.sp.bounds");
     let bounds = model.room_boundaries_on_level(level).map_err(|e| e.to_string())?;
     drop(sp_bounds);
+    let under = model.room_bodies(level).map_err(|e| e.to_string())?;
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
@@ -2814,12 +2885,18 @@ fn spaces(
                 "room {id} ({name}): not enclosed, exported as an IfcSpace without a body and area"
             ));
         }
-        let pds = match &q {
-            Some(q) => {
+        let pds = match (&q, under.get(&id)) {
+            // a roof lowers the room: the body its volume is measured from
+            (Some(_), Some(Some(m))) => {
+                let mut m = m.clone();
+                m.positions.iter_mut().for_each(|p| (p.x, p.y) = (p.x - px, p.y - py));
+                r(structure::body(c, g, &m, 0.0))
+            }
+            (Some(q), None) => {
                 let prof = profile_def(c, &q.rings, (px, py));
                 r(swept(c, g, prof, c.dir_z, h))
             }
-            None => s(NONE),
+            _ => s(NONE),
         };
         let sp = c.rooted(
             "IFCSPACE",
@@ -2849,6 +2926,10 @@ fn spaces(
             c.room_rings.insert(id, q.rings);
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
+        if under.contains_key(&id) {
+            // the body ends at the roof; the height the room was given comes back from here
+            qto(c, g, "space-height-qto", id, "DDC_SpaceQuantities", sp, &[("RoomHeight", 0, h)]);
+        }
         // second-level boundaries: bounding walls (physical) and separators (virtual)
         for (k, b) in bounds.get(&id).into_iter().flatten().copied().enumerate() {
             let (el, kind, ext) = match b {

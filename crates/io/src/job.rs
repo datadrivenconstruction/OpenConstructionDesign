@@ -20,6 +20,14 @@ struct Phase {
 #[derive(Debug)]
 pub struct Progress {
     cancel: Arc<AtomicBool>,
+    /// The cancel was raised by the memory guard.
+    starved: Arc<AtomicBool>,
+    /// Bytes the guard keeps free; 0 = its default.
+    floor: AtomicU64,
+    /// MB needed and MB free when the guard refused to start.
+    short: Arc<std::sync::OnceLock<(u64, u64)>>,
+    /// A second cancel switch, owned by the caller.
+    also: Option<Arc<AtomicBool>>,
     /// Only [`Progress::cancel`] sets it: a time box writes `cancel` through the token too.
     asked: Arc<AtomicBool>,
     done: AtomicU64,
@@ -39,6 +47,10 @@ impl Default for Progress {
     fn default() -> Self {
         Self {
             cancel: Arc::new(AtomicBool::new(false)),
+            starved: Arc::new(AtomicBool::new(false)),
+            floor: AtomicU64::new(0),
+            short: Arc::default(),
+            also: None,
             asked: Arc::new(AtomicBool::new(false)),
             done: AtomicU64::new(0),
             total: AtomicU64::new(0),
@@ -75,6 +87,11 @@ impl Progress {
         Arc::new(Self::default())
     }
 
+    /// A job that also reads as cancelled once `off` is set; its own cancel leaves `off` alone.
+    pub fn watching(off: Arc<AtomicBool>) -> Arc<Self> {
+        Arc::new(Self { also: Some(off), ..Self::default() })
+    }
+
     #[cfg(target_arch = "wasm32")]
     fn tell(&self, now: bool) {
         WATCHER.with(|w| {
@@ -97,7 +114,14 @@ impl Progress {
 
     /// Own counters, the same cancel: for a step inside a counted one.
     pub fn child(&self) -> Self {
-        Self { cancel: self.cancel.clone(), asked: self.asked.clone(), ..Self::default() }
+        Self {
+            cancel: self.cancel.clone(),
+            asked: self.asked.clone(),
+            starved: self.starved.clone(),
+            short: self.short.clone(),
+            also: self.also.clone(),
+            ..Self::default()
+        }
     }
 
     pub fn cancel(&self) {
@@ -112,6 +136,37 @@ impl Progress {
 
     pub fn is_cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
+            || self.also.as_ref().is_some_and(|a| a.load(Ordering::Relaxed))
+    }
+
+    /// Stops the job because free memory ran low ([`crate::mem_guard`]).
+    pub fn run_out_of_memory(&self) {
+        self.starved.store(true, Ordering::Relaxed);
+        self.cancel();
+    }
+
+    /// Refuses the job before it starts: it needs `need` MB and `free` MB are free.
+    pub fn refuse_memory(&self, need: u64, free: u64) {
+        let _ = self.short.set((need, free));
+        self.run_out_of_memory();
+    }
+
+    /// (needed, free) MB of a job refused before its start.
+    pub fn shortfall(&self) -> Option<(u64, u64)> {
+        self.short.get().copied()
+    }
+
+    pub fn out_of_memory(&self) -> bool {
+        self.starved.load(Ordering::Relaxed)
+    }
+
+    /// Replaces the guard's floor of free memory (tests, small budgets).
+    pub fn set_memory_floor(&self, bytes: u64) {
+        self.floor.store(bytes, Ordering::Relaxed);
+    }
+
+    pub fn memory_floor(&self) -> u64 {
+        self.floor.load(Ordering::Relaxed)
     }
 
     /// The same flag for APIs that take `Arc<AtomicBool>`.
@@ -121,7 +176,11 @@ impl Progress {
 
     /// The same flag as a kernel cancel token (`ddc_geom::cancel::scope`).
     pub fn token(&self) -> ddc_geom::cancel::Token {
-        ddc_geom::cancel::Token::from_flags(self.cancel.clone(), self.asked.clone())
+        let t = ddc_geom::cancel::Token::from_flags(self.cancel.clone(), self.asked.clone());
+        match &self.also {
+            Some(a) => t.following(a.clone()),
+            None => t,
+        }
     }
 
     /// New stage `key` covering `[lo, hi]` of the whole job; counters, unit and detail restart.

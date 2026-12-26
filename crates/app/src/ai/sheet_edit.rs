@@ -277,7 +277,7 @@ fn one_want(
         return Ok(Want::View { view: ViewRef::View3d(*id), title: s.name.clone(), group: false });
     }
     let tables = crate::sheet_view::table_items(&c.ed);
-    if let Some((key, _)) = tables.iter().find(|(k, label)| same(k, name) || same(label, name)) {
+    if let Some((key, _)) = tables.iter().find(|(k, label)| same(k, name) || same(crate::schedule::bare_key(k), name) || same(label, name)) {
         return Ok(Want::Table(key.clone()));
     }
     let views: Vec<String> = lv
@@ -450,13 +450,17 @@ fn feet(m: &Model, w: &mut Work, grow: bool, ctx: &io::Ctx) -> Result<Vec<Foot>,
     let coarser = FIT_SCALES.iter().filter(|s| **s > i.def.scale).find(|s| one(w, i, **s).is_ok_and(|f| io::fits(&area, &f)));
     let (key, name) = label_of(m, &i.def);
     let mut why = format!(
-        "{key} {} at {} takes {:.0} x {:.0} mm with its title and marks, too large for sheet {} ({})",
+        "{key} {} at {} takes {:.0} x {:.0} mm with its title and marks, too large for sheet {} ({}{})",
         fmt::text(&name),
         scale_text(i.def.scale),
         f.l + f.r,
         f.b + f.t,
         fmt::text(&w.def.number),
-        w.def.paper
+        w.def.paper,
+        match w.at {
+            At::New(_) => ", the sheet this call would make",
+            At::Id(_) => "; build_state what: sheets lists the sheets",
+        }
     );
     if let Some(p) = fitting {
         why.push_str(&format!("; paper: \"{p}\" holds it, paper: \"fit\" takes the smallest that does"));
@@ -694,6 +698,8 @@ struct Draft {
     /// Number of the sheet to look at first.
     look: Option<String>,
     empty: Vec<String>,
+    /// A new view was cut to the building, leaving the site around it off.
+    framed: bool,
 }
 
 fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
@@ -716,6 +722,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
     let mut made = 0usize;
     let mut pre = vec![];
     let mut post = vec![];
+    let mut framed = false;
 
     // an enlarged part of a plan: the crop names the level when no view does
     let mut crop = None;
@@ -800,7 +807,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                 }
                 let had = w.items.len() + w.tables.len();
                 w.items.retain(|i| !want.iter().any(|x| matches!(x, Want::View { view, .. } if same_view(view, &i.def.view))));
-                w.tables.retain(|t| !want.iter().any(|x| matches!(x, Want::Table(key) if key == t.key.split('@').next().unwrap_or(""))));
+                w.tables.retain(|t| !want.iter().any(|x| matches!(x, Want::Table(key) if crate::schedule::bare_key(key) == crate::schedule::bare_key(&t.key))));
                 let left = w.items.len() + w.tables.len();
                 if left != had {
                     n += had - left;
@@ -838,7 +845,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
         for w in &want {
             match w {
                 Want::Table(key) => {
-                    let on = place_of(&all, at).is_some_and(|k| all[k].tables.iter().any(|t| t.key.split('@').next() == Some(key.as_str())));
+                    let on = place_of(&all, at).is_some_and(|k| all[k].tables.iter().any(|t| crate::schedule::bare_key(&t.key) == crate::schedule::bare_key(key)));
                     if !on {
                         put_tables.push(key.clone());
                     }
@@ -906,6 +913,10 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
             for mut i in put {
                 if i.def.scale <= 0.0 {
                     i.def.scale = auto_scale(m, &all[k], &i, ctx)?;
+                }
+                if let Some(cut) = on_building(m, &all[k].def, &i, i.def.scale, ctx)? {
+                    i.def.crop = Some(cut);
+                    framed = true;
                 }
                 all[k].items.push(i);
             }
@@ -1009,7 +1020,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
         let shows = |w: &&Work| w.items.iter().any(|i| want.iter().any(|x| matches!(x, Want::View { view, .. } if same_view(view, &i.def.view))));
         look = all.iter().find(shows).map(|w| w.def.number.clone());
     }
-    Ok(Draft { ops, look, empty })
+    Ok(Draft { ops, look, empty, framed })
 }
 
 /// An enlarged part of a plan: cut to less than half of the building `bb`. It keeps its sheet and
@@ -1084,12 +1095,21 @@ fn default_name(ed: &crate::editor::Editor, want: &[Want], section: &Option<(Sec
     }
 }
 
+/// The crop of a new view at `scale` where the site around the building would stretch it.
+fn on_building(m: &Model, sheet: &SheetDef, i: &Item, scale: f64, ctx: &io::Ctx) -> Result<Option<[f64; 4]>, String> {
+    if i.draw.is_some() {
+        return Ok(None);
+    }
+    io::building_crop(m, sheet, &ViewportDef { scale, ..i.def.clone() }, ctx).map_err(|e| e.0)
+}
+
 /// The finest usual scale at which a new view fits beside nothing else: the sheet's most common
 /// scale when that fits, so a set keeps its scales.
 fn auto_scale(m: &Model, w: &Work, i: &Item, ctx: &io::Ctx) -> Result<f64, String> {
     let area = io::area_of(m, &w.def).map_err(|e| e.0)?;
     let ok = |s: f64| {
-        let v = ViewportDef { scale: s, ..i.def.clone() };
+        let crop = on_building(m, &w.def, i, s, ctx).ok().flatten().or(i.def.crop);
+        let v = ViewportDef { scale: s, crop, ..i.def.clone() };
         io::view_foot(m, &w.def, &v, i.draw.as_ref(), i.more, ctx).is_ok_and(|f| io::fits(&area, &f))
     };
     let kin = w.items.iter().map(|x| x.def.scale).find(|s| *s >= 20.0);
@@ -1145,6 +1165,9 @@ pub fn edit_sheets(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let list = report(m, look, &created)?;
     let id = look.and_then(|n| m.sheets().ok()?.into_iter().find(|s| s.1.number == n).map(|s| s.0));
     with_json(&mut done, "sheets", &list);
+    if d.framed {
+        with_json(&mut done, "framed", &json!("cut to the building; the site around it is left off (1:200 or coarser shows it)"));
+    }
     if !d.empty.is_empty() {
         with_json(&mut done, "empty_sheets", &json!(d.empty));
     }

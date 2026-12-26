@@ -105,7 +105,12 @@ fn send(_: &PhotoRequest, _: &photo::Plan) -> Result<Vec<u8>, String> {
 }
 
 fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
-    let scene = passes::scene_of(&a.project)?;
+    let print = |s: &str| {
+        if !quiet {
+            crate::render::say_err(&format!("ai-photo: {s}"));
+        }
+    };
+    let scene = crate::render::telling(crate::render::EVERY, &print, |say| passes::scene_of_with(&a.project, say))?;
     let w = a.size.clamp(16, passes::MAX_SIDE);
     let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
     let cam = passes::camera(&scene, a.yaw, a.pitch, size.0 as f32 / size.1 as f32)
@@ -114,7 +119,7 @@ fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
     let step = (size.1 / 20).max(1);
     let p = passes::render_passes_with(&scene, &cam, size, &|done, total| {
         if !quiet && (done % step == 0 || done == total) {
-            eprintln!("ai-photo: casting rows {done}/{total}, {:.1}s", t0.elapsed().as_secs_f32());
+            crate::render::say_err(&format!("ai-photo: casting rows {done}/{total}, {:.1}s", t0.elapsed().as_secs_f32()));
         }
         true
     })?;
@@ -128,7 +133,8 @@ fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
         }
         None => None,
     };
-    let files = passes::export(&a.out, "view", beauty.as_deref(), &p)?;
+    let stem = free_stem(&a.out);
+    let files = passes::export(&a.out, &stem, beauty.as_deref(), &p)?;
     let mut inputs = vec![];
     for f in &files {
         let stem = f.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -143,8 +149,8 @@ fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
             return Err("--send needs --yes: it sends these images and spends money on your key".into());
         }
         let png = send(&req, &plan)?;
-        let out = a.out.join("view_ai.png");
-        std::fs::write(&out, passes::stamp(&png)?).map_err(|e| format!("{}: {e}", out.display()))?;
+        let out = a.out.join(format!("{stem}_ai.png"));
+        ddc_io::fsutil::replace_durably_bytes(&out, &passes::stamp(&png)?).map_err(|e| format!("{}: {e}", out.display()))?;
         sent_to = Some(out);
     }
     Ok(json!({
@@ -155,6 +161,15 @@ fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
         "sent": sent_to.is_some(),
         "result": sent_to.map(|p| p.to_string_lossy().into_owned()),
     }))
+}
+
+/// `view`, then `view-2`, ...: the first name no picture of an earlier call has.
+fn free_stem(dir: &std::path::Path) -> String {
+    let taken = |s: &str| {
+        photo::ROLES.iter().copied().chain(["ai"]).any(|r| dir.join(format!("{s}_{r}.png")).exists())
+    };
+    let mut names = std::iter::once("view".to_string()).chain((2u32..).map(|n| format!("view-{n}")));
+    names.find(|s| !taken(s)).expect("the numbers do not run out")
 }
 
 /// Returns (stdout text, exit code).

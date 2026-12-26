@@ -9,5 +9,6 @@
  "level.last": "De laatste verdieping kan niet worden verwijderd",
  "level.deleted": "Verdieping verwijderd",
  "level.not_empty": "Verdieping is niet leeg: verwijder eerst de elementen",
- "level.err_delete": "Verdieping niet verwijderd: {e}"
+ "level.err_delete": "Verdieping niet verwijderd: {e}",
+ "level.left_behind": "Niet aangepast aan de nieuwe verdiepingshoogte: {list}"
 }

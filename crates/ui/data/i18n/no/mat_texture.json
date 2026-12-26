@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Eller en bildefil (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Bane til et PNG- eller JPEG-bilde",
  "mat_texture.tex.browse": "Bla…",
+ "mat_texture.tex.normal_map": "Relieffkart",
+ "mat_texture.tex.rough_map": "Ruhetskart",
+ "mat_texture.tex.map_remove": "Fjern",
+ "mat_texture.tex.map_tip": "Valgfritt bilde, lagt som teksturen",
  "mat_texture.tex.embed": "Lagre i prosjektet",
  "mat_texture.tex.embed_tip": "Holder bildet inne i prosjektfilen, slik at det følger med",
  "mat_texture.tex.use_image": "Bruk bilde",
  "mat_texture.tex.hint": "Vises i den realistiske stilen ved balansert og maksimal kvalitet. Størrelsen er i meter, lik for alle elementer.",
  "mat_texture.tex.bad_image": "Dette er ikke et lesbart PNG- eller JPEG-bilde (maks 8192 px per side)",
  "mat_texture.tex.too_big": "Bildet er større enn 4 MB: bruk en filbane eller et mindre bilde",
- "mat_texture.tex.use_image_off": "Angi først banen til en bildefil"
+ "mat_texture.tex.use_image_off": "Angi først banen til en bildefil",
+ "mat_texture.tex.tone_map": "Tonebilde",
+ "mat_texture.tex.tone_size": "Tonestørrelse",
+ "mat_texture.tex.tone_tip": "Et andre fargelag over teksturen, gjentatt opptil 2000 m: striper og overganger på en stor vegg. Hvit lar fargen være uendret."
 }

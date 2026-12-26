@@ -23,7 +23,7 @@ const EXT_ROOF: u16 = 60_001;
 const EXT_STAIR: u16 = 60_002;
 const EXT_RAILING: u16 = 60_003;
 
-type CacheKey = (u64, u64, u64);
+pub(super) type CacheKey = (u64, u64, u64);
 
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
@@ -31,7 +31,7 @@ thread_local! {
     static WITH_EXT: RefCell<Option<(CacheKey, bool, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
-fn cache_key(ed: &Editor) -> CacheKey {
+pub(super) fn cache_key(ed: &Editor) -> CacheKey {
     // not the connection's address: the next model opened on this thread may get the same one
     (
         ed.model.serial(),
@@ -58,6 +58,7 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     file_quantities(&mut out[palette..]);
     global_ids(&ed.model, &mut out);
     merge_params(&ed.model, &mut out);
+    phase_props(&ed.model, &mut out);
     let r = Rc::new(out);
     CACHE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
@@ -100,6 +101,7 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
     query::attach_props(&ed.model, &mut more);
     global_ids(&ed.model, &mut more);
     merge_params(&ed.model, &mut more);
+    phase_props(&ed.model, &mut more);
     let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
     out.extend(more);
     let r = Rc::new(out);
@@ -648,6 +650,17 @@ fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
     })
 }
 
+/// The way out of the building from the wall that hosts opening `id`, a unit plan vector;
+/// `None` for an inner wall.
+pub(super) fn outward_of(ed: &Editor, id: i64) -> Option<(f64, f64)> {
+    let m = &ed.model;
+    let host = |r: &rusqlite::Row| r.get::<_, i64>(0);
+    let wall = m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], host).ok()?;
+    let n = *ddc_io::ifc::wall_outward(m).ok()?.get(&wall)?;
+    let len = n.0.hypot(n.1);
+    (len > 1e-9).then(|| (n.0 / len, n.1 / len))
+}
+
 /// `facade` (the compass side a wall that borders the outside, and a door or window in it,
 /// looks to, by the site's true north) and `room` (number and name of every room that holds the element's centre,
 /// or that a wall or opening stands on the outline of).
@@ -704,9 +717,35 @@ fn place(ed: &Editor, out: &mut [Row]) {
 /// Property of an imported element: its IFC GlobalId in the file it came from.
 pub const GLOBAL_ID: &str = "globalid";
 
+/// Values the program computes and only adds to the rows: filters read them, nothing sets them.
+/// A name here is there, so a refusal never offers to make a parameter of it.
+pub(crate) const ROW_ONLY: [&str; 11] = [
+    FAMILY_CATEGORY, IS_EXTERNAL, INTERIOR, FACADE, ORIENTATION, ROOM, GLOBAL_ID, "phase", "phase_demolished",
+    "phase_status", "side",
+];
+
+/// `phase`, `phase_demolished` and `phase_status` of every element that has phases.
+fn phase_props(m: &Model, out: &mut [Row]) {
+    let Ok(ix) = m.phase_index() else { return };
+    for r in out {
+        let table = key_of(r).table();
+        if !ddc_model::PHASED.iter().any(|p| *p == table) {
+            continue;
+        }
+        let id = r.id();
+        let e = ix.get(table, id);
+        r.props.push(("phase".into(), ix.name(e.created).to_string()));
+        if let Some(d) = e.demolished {
+            r.props.push(("phase_demolished".into(), ix.name(d).to_string()));
+        }
+        r.props.push(("phase_status".into(), ix.renovation(table, id).word().to_string()));
+    }
+}
+
 fn global_ids(m: &Model, out: &mut [Row]) {
     let links = sql_rows(m, "SELECT kind, ref, min(guid) FROM ext_ref GROUP BY kind, ref", |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+        let guid = ddc_model::ifc_guid(&r.get::<_, String>(2)?).to_string();
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, guid))
     });
     if links.is_empty() {
         return;
@@ -844,7 +883,7 @@ impl ElemMaterial {
 /// so a grouped answer adds up to the project total. Wall areas are face areas.
 pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
     let mut out = vec![];
-    let sources: [(&'static str, &str); 7] = [
+    let sources: [(&'static str, &str); 13] = [
         (
             "wall",
             "SELECT wall, material, volume, plan_area FROM wall_qty",
@@ -868,6 +907,30 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
         (
             "stair",
             "SELECT e.id, e.material, q.volume, 0.0 FROM stair_qty q JOIN stair e ON e.id=q.stair",
+        ),
+        (
+            "iso_footing",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN iso_footing e ON q.kind='footing' AND e.id=q.ref",
+        ),
+        (
+            "strip_footing",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN strip_footing e ON q.kind='strip_footing' AND e.id=q.ref",
+        ),
+        (
+            "raft",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN raft e ON q.kind='raft' AND e.id=q.ref",
+        ),
+        (
+            "brace",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN brace e ON q.kind='brace' AND e.id=q.ref",
+        ),
+        (
+            "truss",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN truss e ON q.kind='truss' AND e.id=q.ref",
+        ),
+        (
+            "beam_system",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN beam_system e ON q.kind='beam_system' AND e.id=q.ref",
         ),
     ];
     let faces = m.wall_face_areas().unwrap_or_default();
@@ -965,6 +1028,30 @@ mod tests {
         let col = r.iter().find(|x| x.cat == "column").expect("column row");
         assert_eq!(col.ty, "C1");
         assert_eq!(key_of(col).table(), "col");
+    }
+
+    #[test]
+    fn struct_raft_concrete_is_in_the_material_summary() {
+        let mut ed = editor();
+        let l = ed.level;
+        let id = ed
+            .model
+            .add_raft(&ddc_model::RaftSpec {
+                level: l,
+                ring: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)],
+                thickness: 0.5,
+                edge_width: 0.0,
+                edge_depth: 0.0,
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            })
+            .unwrap();
+        let got: f64 = element_materials(&ed.model)
+            .iter()
+            .filter(|q| q.table == "raft" && q.id == id && q.material == "Concrete")
+            .map(|q| q.volume)
+            .sum();
+        assert!((got - 40.0).abs() < 1e-6, "{got}");
     }
 
     #[test]

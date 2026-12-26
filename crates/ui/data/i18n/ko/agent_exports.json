@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "저장하지 않은 본인의 변경 사항까지 포함해 디스크의 파일을 덮어씁니다.",
+ "ai.save_project.offer": "{file} 프로젝트를 저장할까요?",
+ "ai.save_project.save": "프로젝트 저장",
+ "ai.save_project.sent": "저장을 시작했습니다",
  "ai.tool.export_pdf": "시트를 PDF로 내보내는 중",
  "ai.tool.export_xlsx": "XLSX 파일을 내보내는 중",
- "ai.tool.save_project": "프로젝트 저장 제안 중",
- "ai.save_project.offer": "{file} 프로젝트를 저장할까요?",
- "ai.save_project.note": "저장하지 않은 본인의 변경 사항까지 포함해 디스크의 파일을 덮어씁니다.",
- "ai.save_project.save": "프로젝트 저장",
- "ai.save_project.sent": "저장을 시작했습니다"
+ "ai.tool.save_project": "프로젝트 저장 제안 중"
 }

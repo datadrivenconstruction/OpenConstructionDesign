@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Tak 3D",
  "e3d.grip.mep_stretch": "Dra för att förlänga eller förkorta sträckan längs dess sista del. Skriv ett tal för delens längd.",
  "e3d.grip.mep_vertex": "Dra för att flytta den här punkten. Ctrl lyfter den, ett tal anger avståndet.",
- "e3d.grip.mep_move": "Dra för att flytta hela sträckan."
+ "e3d.grip.mep_move": "Dra för att flytta hela sträckan.",
+ "e3d.snap.cloud": "Skanningspunkt",
+ "e3d.snap.cloudface": "Skanningsyta"
 }

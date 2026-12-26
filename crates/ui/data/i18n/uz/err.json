@@ -46,6 +46,7 @@
  "err.not_found": "element topilmadi — u o'chirilgan bo'lishi mumkin; tanlovni yangilang",
  "err.unsupported": "bu amal tanlangan element uchun mavjud emas",
  "err.io": "faylni o'qib yoki yozib bo'lmadi — yo'lni va ruxsatlarni tekshiring",
+ "err.view_only": "loyiha faqat ko'rish uchun ochiq, hech narsa o'zgarmadi; ochiq savol bo'lsa, avval unga javob bering, loyiha hali yuklanayotgan bo'lsa, yuklanguncha kuting",
  "err.internal": "ichki model ma'lumotlar bazasi xatosi, hech narsa o'zgarmadi — loyihaning nusxasini saqlang va muammo haqida xabar bering",
  "menu.import": "Import qilish…",
  "menu.settings": "Sozlamalar…",

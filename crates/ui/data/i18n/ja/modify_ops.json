@@ -6,6 +6,7 @@
  "modify_ops.op.pick_axis": "軸を選択してください: 壁または線",
  "modify_ops.op.pick_wall": "壁または線状の要素（梁、配管、通り芯など）を選択してください",
  "modify_ops.op.pick_offset": "壁、線状の要素、またはスラブを選択してください",
+ "modify_ops.line.follow": "通り芯はそこへ移動できません：{what} が壊れます。何も変更されていません。",
  "modify_ops.line.not_line": "この要素には切断できる線がありません",
  "modify_ops.line.hosted": "ホスト（{what}）に従っています。ホストを変更するか、先に切り離してください",
  "modify_ops.line.steel": "鉄骨接合 {what} で固定されています。先に接合を削除してください",

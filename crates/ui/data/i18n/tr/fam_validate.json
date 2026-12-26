@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Bir gövdenin sabit malzemesi var",
  "fam.val.literal_material.hint": "Kaplamanın değişebilmesi için gövdeye bir malzeme parametresi verin.",
  "fam.val.small_body_coarse": "Küçük bir gövde kaba düzeyde gösteriliyor",
- "fam.val.small_body_coarse.hint": "Küçük gövdeleri yalnızca daha ayrıntılı düzeylerde gösterin."
+ "fam.val.small_body_coarse.hint": "Küçük gövdeleri yalnızca daha ayrıntılı düzeylerde gösterin.",
+ "fam.val.rule_broken": "Ailenin bir kuralı sağlanmıyor",
+ "fam.val.rule_broken.hint": "Adı geçen bir parametreyi, ihtiyaç değiştiyse kuralı değiştirin.",
+ "fam.val.rule_unmeasured": "Ailenin bir kuralı denetlenemedi",
+ "fam.val.rule_unmeasured.hint": "Adı geçen gövdeyi gösterin veya sadeleştirin.",
+ "fam.val.rule_pending": "Kurallar denetleniyor",
+ "ai.check.family_rule": "Aile {0}: {1}",
+ "fam.val.rule_placed": "Kuralları ihlal eden yerleştirilmiş örnekler: {n}",
+ "fam.val.rule_progress": "Aile kuralları: {done}/{total}, {s} sn",
+ "fam.val.rule_placed_unchecked": "Kuralları denetlenmemiş yerleştirilmiş örnekler: {n}",
+ "fam.val.rule_sampled": "Duvarlar ve çakışmalar örnek noktalarda denetlenir; aradaki daha küçük bir kusur gözden kaçabilir",
+ "ai.issue.rules_unchecked": "{0} aile kurallarına göre denetlenmedi; bunu run_checks yapar"
 }

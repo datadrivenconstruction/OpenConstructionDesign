@@ -79,5 +79,9 @@
  "features.joint.revolute": "لولا",
  "features.joint.slider": "کشویی",
  "features.joint.cylindrical": "استوانه‌ای",
- "features.joint.ball": "گوی"
+ "features.joint.ball": "گوی",
+ "features.arg.n": "شماره لبه (0 = بلندترین)",
+ "features.arg.r0": "شعاع در ابتدا",
+ "features.arg.r1": "شعاع در انتها",
+ "features.kind.fillet_var": "گردی متغیر"
 }

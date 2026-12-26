@@ -4,6 +4,7 @@
 //! IDS (or a new one), a list of its specifications with their cardinality, a form that adds one
 //! (an entity and one requirement), and Apply (keep with the project and check) or Save as `.ids`.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::{Action, ids::Do};
 use ddc_io::ids::{Card, Facet, Ids, Spec, Val};
@@ -175,7 +176,7 @@ pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat):
                 acts.push(Action::Ids(Do::EditNew));
             }
             let tip = if source.is_some() { cat.t("ids.edit.load_tip") } else { cat.t("ids.edit.load_off") };
-            if Button::secondary(&cat.t("ids.edit.load")).small().enabled(source.is_some()).tooltip(&tip, "").show(ui, th).clicked() {
+            if Button::secondary(&cat.t("ids.edit.load")).small().enabled(source.is_some()).tooltip(&tip, "").show(ui, th).why_text(&tip).clicked() {
                 acts.push(Action::Ids(Do::EditLoad));
             }
         });
@@ -234,11 +235,11 @@ pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat):
             }
             let off = cat.t("ids.edit.empty_off");
             let apply_tip = if can { cat.t("ids.edit.apply_tip") } else { off.clone() };
-            if Button::primary(&cat.t("ids.edit.apply")).small().enabled(can).tooltip(&apply_tip, "").show(ui, th).clicked() {
+            if Button::primary(&cat.t("ids.edit.apply")).small().enabled(can).tooltip(&apply_tip, "").show(ui, th).why_text(&apply_tip).clicked() {
                 acts.push(Action::Ids(Do::EditApply));
             }
             let save_tip = if can { cat.t("ids.edit.save_tip") } else { off };
-            if Button::secondary(&cat.t("ids.edit.save")).small().enabled(can).tooltip(&save_tip, "").show(ui, th).clicked() {
+            if Button::secondary(&cat.t("ids.edit.save")).small().enabled(can).tooltip(&save_tip, "").show(ui, th).why_text(&save_tip).clicked() {
                 acts.push(Action::Ids(Do::EditSave));
             }
         });

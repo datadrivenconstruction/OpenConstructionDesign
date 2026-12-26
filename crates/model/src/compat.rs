@@ -158,6 +158,8 @@ impl Model {
                 db.execute_batch("VACUUM")?;
                 rep
             };
+            // the sum copied from this project no longer fits what was left out
+            file::stamp_checksum(&work)?;
             std::fs::rename(&work, dst)?;
             Ok(rep)
         })();
@@ -179,6 +181,17 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         tx.execute_batch(&format!("DROP {} IF EXISTS {}", ty.to_uppercase(), quote(name)))?;
     }
     let mut dropped = vec![];
+    // no release reads an edged form: its solid goes over as the sharp extrusion
+    let edged = tx.execute(
+        "UPDATE solid SET def=json_set(json_remove(def,'$.edges'),'$.kind','extrusion') \
+         WHERE CASE WHEN json_valid(def) THEN json_extract(def,'$.kind') END='edged'",
+        [],
+    )? as i64;
+    if edged > 0 {
+        // the stored volumes, areas and cuts are those of the chamfered bodies
+        crate::solids::regenerate(&tx)?;
+        dropped.push(Dropped { table: "solid".into(), column: Some("chamfered or rounded edges".into()), rows: edged });
+    }
     for (t, cols) in &have.tables {
         match target.tables.get(t) {
             None => {
@@ -198,8 +211,27 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
             }
         }
     }
+    // a turned form is a kind the release cannot read: those forms are left out and counted
+    let turned = format!("SELECT id FROM mass WHERE {}", crate::mass::IS_TURNED);
+    let n: i64 = tx.query_row(&format!("SELECT count(*) FROM ({turned})"), [], |r| r.get(0))?;
+    if n > 0 {
+        if target.tables.contains_key("geom_join") {
+            tx.execute(
+                &format!("DELETE FROM geom_join WHERE (winner_kind='mass' AND winner IN ({turned})) OR (loser_kind='mass' AND loser IN ({turned}))"),
+                [],
+            )?;
+        }
+        for (t, col) in [("mass_paint", "mass"), ("mass_host", "mass"), ("mass_bool", "result"),
+            ("mass_bool", "a"), ("mass_bool", "b"), ("mass_qty", "mass"), ("mass_cache", "mass"), ("mass", "id")]
+        {
+            if target.tables.contains_key(t) {
+                tx.execute(&format!("DELETE FROM {t} WHERE {col} IN ({turned})"), [])?;
+            }
+        }
+        dropped.push(Dropped { table: "mass".into(), column: Some("turned form".into()), rows: n });
+    }
     // an undo step that writes a dropped table or column would fail in the earlier release
-    let mut touched = false;
+    let mut touched = n > 0;
     for d in &dropped {
         let word = d.column.as_deref().unwrap_or(&d.table);
         let n: i64 = tx.query_row(
@@ -209,6 +241,7 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         )?;
         touched |= n > 0;
     }
+    touched |= tx.query_row("SELECT count(*) FROM op WHERE instr(inv, 'edged') > 0", [], |r| r.get::<_, i64>(0))? > 0;
     let undo_steps_cleared = if touched { tx.execute("DELETE FROM op", [])? as i64 } else { 0 };
     tx.execute("UPDATE meta SET value=?1 WHERE key='schema_version'", [rel.schema])?;
     tx.execute("DELETE FROM meta WHERE key IN ('min_reader', 'min_reader_for')", [])?;

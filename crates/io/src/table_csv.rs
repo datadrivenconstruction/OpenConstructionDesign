@@ -75,8 +75,8 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get(2)?)))
             .map_err(e)?;
         for r in rows {
-            let (k, id, g) = r.map_err(e)?;
-            guids.entry((k, id)).or_insert(g);
+            let (k, id, g): (String, i64, String) = r.map_err(e)?;
+            guids.entry((k, id)).or_insert_with(|| ddc_model::ifc_guid(&g).to_string());
         }
     }
     // the key every export names an element by (generator, script, imported, minted): the

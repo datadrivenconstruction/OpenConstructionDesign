@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Edycja arkuszy",
  "api.cmd.write_documents": "Teksty dokumentów projektu",
  "ai.tool.edit_sheets": "Edycja arkuszy",
- "ai.tool.write_documents": "Teksty dokumentów projektu"
+ "ai.tool.write_documents": "Teksty dokumentów projektu",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Pakiet szablonów",
+ "doctext.pack.apply": "Zastosuj",
+ "doctext.pack.done": "Zastosowano pakiet szablonów: {name}",
+ "doctext.pack.failed": "Nie zastosowano pakietu szablonów: {error}",
+ "doctext.pack.hint": "Ustawia tytuły dokumentów i teksty rozdziałów dla danego kraju; Twoje własne teksty pozostają",
+ "doctext.pack.none": "Wybierz pakiet szablonów",
+ "doctext.sec.register": "Rysunki"
 }

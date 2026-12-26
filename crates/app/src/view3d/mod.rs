@@ -107,6 +107,8 @@ pub enum Action {
 
 /// 3D UI string keys (i18n `v3d.json`).
 pub const LABEL_KEYS: &[&str] = &[
+    "v3d.stale.line",
+    "v3d.stale.rebuild",
     "v3d.cube.top",
     "v3d.cube.bottom",
     "v3d.cube.front",
@@ -274,6 +276,12 @@ pub struct Nav {
     /// Frame counters and the background picking index.
     pub perf: perf_overlay::PerfUi,
     pub style: VisualStyle,
+    /// The picture no longer matches the model (`true`: a build can be asked for).
+    pub stale: Option<bool>,
+    /// The button of that line was pressed.
+    pub rebuild: bool,
+    /// Where that button was drawn.
+    pub stale_button: Option<egui::Rect>,
     /// Section-cut fill by the section box.
     pub caps: bool,
     /// View category rules (saved in the 3D view).
@@ -359,6 +367,9 @@ impl Default for Nav {
             hidden_all: HashSet::new(),
             perf: Default::default(),
             style: VisualStyle::ShadedEdges,
+            stale: None,
+            rebuild: false,
+            stale_button: None,
             caps: true,
             rules: BTreeMap::new(),
             gfx_hidden: vec![],
@@ -400,6 +411,11 @@ impl Default for Nav {
 }
 
 impl Nav {
+    /// The next frame reads the view's settings from the model again.
+    pub(crate) fn reread_view(&mut self) {
+        self.north_rev = u64::MAX;
+    }
+
     pub fn t<'a>(&'a self, k: &'a str) -> &'a str {
         self.labels.get(k)
     }
@@ -849,6 +865,14 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         app.view.settings = settings;
         app.view.nav.north_deg = app.ed.model.site().map_or(0.0, |s| s.north_deg);
         app.view.nav.north_rev = app.ed.revision;
+    }
+    if let Some(words) = app.view.render_words.as_deref() {
+        let own = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
+        if let Ok(r) = crate::render_look::parse_words(&own, words) {
+            // every frame: a camera set for the shot would take the lens away
+            crate::render_look::set_lens(&mut app.view.camera, &r);
+            app.view.settings = r;
+        }
     }
     // scene z is measured from the current level: on a level change the camera and box stay
     // in place in model coordinates

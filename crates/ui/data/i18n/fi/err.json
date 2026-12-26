@@ -46,6 +46,7 @@
  "err.not_found": "elementtiä ei löytynyt — se on ehkä poistettu; päivitä valinta",
  "err.unsupported": "tämä toiminto ei ole käytettävissä valitulle elementille",
  "err.io": "tiedostoa ei voitu lukea tai kirjoittaa — tarkista polku ja oikeudet",
+ "err.view_only": "projekti on avoinna vain katselua varten, mitään ei muutettu; jos jokin kysymys on avoinna, vastaa ensin siihen, ja jos projektia vielä ladataan, odota, kunnes se on ladattu",
  "err.internal": "mallin sisäinen tietokantavirhe, mitään ei muutettu — tallenna projektista kopio ja ilmoita ongelmasta",
  "menu.import": "Tuo…",
  "menu.settings": "Asetukset…",

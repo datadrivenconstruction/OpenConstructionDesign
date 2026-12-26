@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "ipasuri sa kuwalipikadong inhinyero",
+ "combo.report.label": "Kombinasyon ng karga",
+ "combo.report.rule": "panuntunan {rule}",
+ "combo.state.accidental": "Aksidental",
+ "combo.state.seismic": "Seismiko",
+ "combo.state.sls_char": "Serviceability, katangian",
+ "combo.state.sls_freq": "Serviceability, madalas",
+ "combo.state.sls_qp": "Serviceability, halos-permanente",
+ "combo.state.uls": "Sukdulang limit state"
+}

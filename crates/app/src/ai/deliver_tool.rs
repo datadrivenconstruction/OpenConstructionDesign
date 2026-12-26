@@ -72,9 +72,14 @@ pub fn deliver_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     if let Some(c) = pv.as_object_mut().and_then(|p| p.remove("cables")) {
         o.put_own("cables", &c);
     }
-    o.put_own("project", &pv);
+    // the short one first: a large project is shortened, never the reason the drawings go unsaid
     if let Some(s) = set {
         o.put_own("drawings", &s);
+    }
+    if pv.to_string().chars().count() + "project".len() + 4 <= o.left() {
+        o.put_own("project", &pv);
+    } else {
+        o.put_fit("project", &pv, &[]);
     }
     Ok(o.finish().into())
 }

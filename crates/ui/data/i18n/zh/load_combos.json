@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "由合格工程师复核",
+ "combo.report.label": "荷载组合",
+ "combo.report.rule": "规则 {rule}",
+ "combo.state.accidental": "偶然",
+ "combo.state.seismic": "地震",
+ "combo.state.sls_char": "正常使用极限状态，标准组合",
+ "combo.state.sls_freq": "正常使用极限状态，频遇组合",
+ "combo.state.sls_qp": "正常使用极限状态，准永久组合",
+ "combo.state.uls": "承载能力极限状态"
+}

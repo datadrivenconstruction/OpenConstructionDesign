@@ -90,7 +90,7 @@ pub fn refresh(ed: &mut Editor) {
 /// Grey bodies in the 3D scene; heights relative to the current level like the rest of the scene.
 pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
     refresh(ed);
-    let dz = ed.elevation;
+    let o = ed.scene_origin();
     let (mut positions, mut triangles) = (vec![], vec![]);
     // the ground picture: one mesh a colour, a hand above the ground so the terrain does not cover it
     let mut ground: std::collections::BTreeMap<[u8; 3], (Vec<[f32; 3]>, Vec<[u32; 3]>)> = Default::default();
@@ -98,7 +98,7 @@ pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
         if let Some(c) = d.ground {
             let (pos, tri) = ground.entry(c).or_default();
             let base = pos.len() as u32;
-            pos.extend(d.pts.iter().zip(&d.zs).map(|(p, z)| [p[0] as f32, p[1] as f32, (z - dz + GROUND_LIFT) as f32]));
+            pos.extend(d.pts.iter().zip(&d.zs).map(|(p, z)| o.to_scene([p[0], p[1], z + GROUND_LIFT]).to_array()));
             tri.extend(d.tris.iter().map(|t| [t[0] as u32 + base, t[1] as u32 + base, t[2] as u32 + base]));
             continue;
         }
@@ -118,7 +118,7 @@ pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
             }
         };
         let base = positions.len() as u32;
-        positions.extend(m.p.iter().map(|p| [p[0] as f32, p[1] as f32, (p[2] - dz) as f32]));
+        positions.extend(m.p.iter().map(|p| o.to_scene(*p).to_array()));
         triangles.extend(m.t.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
     }
     for (c, (positions, triangles)) in ground {
@@ -245,7 +245,9 @@ pub fn import_bytes(ed: &mut Editor, bytes: &[u8], file: &str, o: &Options) -> R
     if let Ok(s) = ed.model.site() {
         crate::crs_ui::ensure(&s.crs_code);
     }
-    let prepared = Arc::new(site::import::prepare(bytes, file, o, &ed.model)?);
+    let prepared = Arc::new(ddc_io::words::saying_in(crate::ui_lang().code(), || {
+        site::import::prepare(bytes, file, o, &ed.model)
+    })?);
     let p = prepared.clone();
     ed.run_op(crate::topo::op(move |m| p.apply(m).map(|_| ()))).map_err(|e| e.to_string())?;
     ed.site = State::default();

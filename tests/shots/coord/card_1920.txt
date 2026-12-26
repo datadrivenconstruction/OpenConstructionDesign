@@ -1,0 +1,6 @@
+# The card of review_clashes waiting for Save.
+size 1920x1080
+coord-demo card
+quiet
+frames 30
+shot coord_card_1920.png

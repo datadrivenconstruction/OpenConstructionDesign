@@ -11,6 +11,7 @@
 //! `count;value` ([`read_typed`]); the value is the step, the total length (option "Total
 //! length") or the sweep angle in degrees. Refused text shows why and applies nothing.
 
+use crate::off_why::Why as _;
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
@@ -365,7 +366,7 @@ fn bar_ui(
                 .inner;
             apply |= primary.clicked();
             if let Some(why) = &reason {
-                primary.on_disabled_hover_text(why);
+                primary.why_hover(why);
             }
             cancel = Button::quiet(&t("x3d.cancel"))
                 .small()

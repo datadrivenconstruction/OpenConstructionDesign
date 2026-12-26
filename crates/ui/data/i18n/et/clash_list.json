@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Rakenda parandus",
  "clash_list.err.tol": "Tolerants: sisesta pikkus (0 või rohkem), nt 50 või 2 in",
  "clash_list.sleeve_no_host": "Hülss vajab paari seina või plaati",
- "clash_list.err.gap": "Vahe: sisesta pikkus (0 või rohkem), nt 50 või 2 in"
+ "clash_list.err.gap": "Vahe: sisesta pikkus (0 või rohkem), nt 50 või 2 in",
+ "clash_list.fix_all": "Paranda kõik samasugused",
+ "clash_list.fix_all_apply": "Paranda {n}",
+ "clash_list.fix_all_done": "Parandati {fixed} ristumist {found}-st ühe sammuga",
+ "clash_list.fix_all_hint": "Valitud parandus sama süsteemi igale ristumisele läbi sama elemenditüübi; kõigepealt näete arvu ja üks tagasivõtmine taastab kõik",
+ "clash_list.fix_all_none": "Selles rühmas pole midagi parandada",
+ "clash_list.fix_all_preview": "{fixable} ristumist {found}-st saab parandada, {skipped} jääb"
 }

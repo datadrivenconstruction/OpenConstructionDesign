@@ -438,7 +438,14 @@ fn sync_in(
             v
         }
     };
-    for row in all {
+    let total = all.len();
+    for (n, row) in all.into_iter().enumerate() {
+        // a stop takes the whole operation back, as in the checks before it
+        if ddc_geom::cancel::requested() {
+            CHECKED.with(|c| c.borrow_mut().clear());
+            return Err(Error::Cancelled);
+        }
+        ddc_geom::cancel::stage("steel_conn.write", n + 1, total);
         let (id, s) = match row {
             Ok(r) => r,
             Err((id, e)) => {
@@ -504,7 +511,7 @@ fn sync_in(
                 }
             };
             fresh.push((pos as i64, sid));
-            let wrote = if measure { Wrote::new(spec, &want.3, &want.4) } else { None };
+            let wrote = if measure { Wrote::new(spec, &want.4) } else { None };
             touched.push(Touched { id: sid, wrote });
         }
         for (pos, sid) in &old {
@@ -1019,7 +1026,12 @@ impl Model {
         // specs before it (thousands of gussets on a tower)
         let mut seen: HashMap<Vec<(String, i64)>, ConnKind> = HashMap::new();
         let check = crate::perf::span("steel_conn.check");
-        for s in ss {
+        for (n, s) in ss.iter().enumerate() {
+            if ddc_geom::cancel::requested() {
+                CHECKED.with(|c| c.borrow_mut().clear());
+                return Err(Error::Cancelled);
+            }
+            ddc_geom::cancel::stage("steel_conn.check", n + 1, ss.len());
             spec_check_on(&self.db, &idx, &have, s)?;
             if let Some(o) = seen.insert(sorted(&s.members), s.kind) {
                 return Err(Error::Invalid(format!(

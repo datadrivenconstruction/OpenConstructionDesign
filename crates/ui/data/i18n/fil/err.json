@@ -46,6 +46,7 @@
  "err.not_found": "hindi nahanap ang elemento. Maaaring nabura na; i-refresh ang pagpili",
  "err.unsupported": "hindi available ang operasyong ito para sa napiling elemento",
  "err.io": "hindi mabasa o masulat ang file. Suriin ang path at mga pahintulot",
+ "err.view_only": "bukas ang proyekto para sa pagtingin lang, walang binago; kung may bukas na tanong, sagutin muna ito, at kung naglo-load pa ang proyekto, hintaying matapos ito",
  "err.internal": "internal na error ng model database, walang binago. Mag-save ng kopya ng proyekto at i-report ang problema",
  "menu.import": "Mag-import…",
  "menu.settings": "Mga setting…",

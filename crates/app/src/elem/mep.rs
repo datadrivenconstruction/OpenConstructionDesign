@@ -39,11 +39,15 @@ pub fn explain(e: &Error) -> String {
         Error::Invalid(k) if k.starts_with("mep.err.") => tr(k, &[]),
         Error::Modify(ModifyError::Parallel) => tr("tr.parallel", &[]),
         Error::Modify(ModifyError::Line(key, what)) => {
-            // "wall 5": the table gets its name
-            let name = match what.split_once(' ') {
-                Some((t, id)) => format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), t)),
-                None => what.clone(),
-            };
+            // "wall 5, beam 7": every table gets its name
+            let name = what
+                .split(", ")
+                .map(|w| match w.split_once(' ') {
+                    Some((t, id)) => format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), t)),
+                    None => w.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
             let k = format!("modify_ops.line.{key}");
             let s = tr(&k, &[("what", &name)]);
             if s == k { e.to_string() } else { s }
@@ -363,8 +367,20 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         ui_kit::warn_note(ui, tr("mep3d.simplified", &[("n", &f)]));
     }
     crate::geom_props::show(ui, ed, "comp", id);
+    let note = crate::edit3d::comp_dims::note(ui.ctx(), id);
     if let Ok(q) = ed.model.component_quantities(id) {
-        ui_kit::kv_num(ui, &tr("props.volume", &[]), crate::unit_text::vol_ui(q.volume));
+        // a size being dragged: the stored number is the old one
+        let volume = match note.and_then(|n| n.changing) {
+            Some(Some(v)) => format!("{} ({})", crate::unit_text::vol_ui(v), tr("fe.drag.preview", &[])),
+            Some(None) => tr("fe.drag.changing", &[]),
+            None => crate::unit_text::vol_ui(q.volume),
+        };
+        ui_kit::kv_num(ui, &tr("props.volume", &[]), volume);
+    }
+    if note.is_some_and(|n| n.no_arrows) {
+        egui::CollapsingHeader::new(tr("fe.adjust.short", &[])).id_salt("comp_dims_why").show(ui, |ui| {
+            ui.label(tr("fe.adjust.why", &[]));
+        });
     }
     true
 }

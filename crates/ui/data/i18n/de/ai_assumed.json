@@ -5,10 +5,10 @@
  "ai.assumed.roof": "Dach {v} kN/m²",
  "ai.assumed.prelim": "Ohne Wind-, Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen.",
  "ai.assumed.prelim_wind": "Wind {v} kN/m² wie angegeben. Ohne Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen.",
- "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² wurde angegeben, es wurden jedoch nur Wandscheiben erzeugt, und Wände werden nicht auf Wind nachgewiesen. Keine Erdbeben- oder Kranlasten. Vorläufig, von einem Ingenieur zu prüfen.",
  "ai.assumed.limits": "Erfasst: Durchlaufwirkung von Stahlbetonträgern, Kragarme, Einzellasten, Bügel für die Querkraft, Bewehrung der Fundamentplatte nach Feldern und Lasten. Nicht erfasst: stark ungleiche Felder, die Momentenspitze über einer Stütze, Durchstanzen, Stützenbiegung aus ungleichen Feldern oder dem Rahmen, über Träger durchlaufende Decken, abhebende Kräfte, weicher oder ungleichmäßiger Baugrund, Wände auf der Fundamentplatte. Ein Ingenieur muss das prüfen. Ebenfalls nicht geprüft: Querkraft in Fundamentplatten, Durchbiegung von Decken, Kriechen von Holz, Brand, Stabilität gegen Wind, Momente in Rand- und Eckstützen. Flachdecken auf Stützen brauchen einen Durchstanznachweis.",
  "ai.assumed.skipped": "Übersprungene Bauteile, weil sie schon Bewehrung haben: {n}. Die Bemessung einer älteren Version kann zu schwach sein: alte Bewehrung löschen und erneut ausführen.",
  "ai.assumed.small": "Warnung: Einige Bauteile oder Fundamente sind für ihre Last zu klein; die Hinweise der Antwort nennen sie.",
  "ai.assumed.founded": "Übersprungene Stützen und Wände, weil sie schon Fundamente haben: {n}. Die Bemessung einer älteren Version kann zu klein sein: alte Fundamente löschen und erneut ausführen.",
- "ai.assumed.lost": "Warnung: Die Last einer Decke oder eines Dachs hat keine Auflagerung gefunden und steckt in keiner dieser Abmessungen; die Hinweise der Antwort nennen das Bauteil."
+ "ai.assumed.lost": "Warnung: Die Last einer Decke oder eines Dachs hat keine Auflagerung gefunden und steckt in keiner dieser Abmessungen; die Hinweise der Antwort nennen das Bauteil.",
+ "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² wurde angegeben, es wurden jedoch nur Wandscheiben erzeugt, und Wände werden nicht auf Wind nachgewiesen. Keine Erdbeben- oder Kranlasten. Vorläufig, von einem Ingenieur zu prüfen."
 }

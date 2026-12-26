@@ -179,7 +179,7 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
         None => None,
     };
     if src.is_none() {
-        notes.push("no coordinate system: the coordinates are used as they are".into());
+        notes.push(crate::words::said("io.w.siteImpNoCrs", &[]));
     }
 
     // bounds and centre in the system of the file
@@ -221,7 +221,7 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
                 p[1] = y;
                 Ok(())
             })?;
-            notes.push(format!("converted from {} to {}", s.code, t.code));
+            notes.push(crate::words::said("io.w.siteImpConverted", &[("from", &s.code), ("to", &t.code)]));
         }
     }
 
@@ -295,7 +295,7 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
         Ok(())
     })?;
     if draped {
-        notes.push("heights of flat features follow the terrain".into());
+        notes.push(crate::words::said("io.w.siteImpFollowTerrain", &[]));
     }
 
     // heights of buildings without one
@@ -309,10 +309,10 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
     }
     let no_height = items.iter().filter(|i| i.kind == Kind::Building && i.mesh.is_none() && i.height <= 0.0).count();
     if no_height > 0 {
-        notes.push(format!("{no_height} buildings give no height and are drawn as footprints"));
+        notes.push(crate::words::said("io.w.siteImpNoHeight", &[("n", &no_height.to_string())]));
     }
     if parsed.skipped > 0 {
-        notes.push(format!("{} features could not be read", parsed.skipped));
+        notes.push(crate::words::said("io.w.siteImpUnread", &[("n", &parsed.skipped.to_string())]));
     }
 
     // millimetres are enough and keep the text small

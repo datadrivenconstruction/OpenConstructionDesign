@@ -298,6 +298,8 @@ pub struct ViewGfx {
     pub categories: BTreeMap<String, CatGfx>,
     /// Grids and reference planes in the 3D view: absent in a stored spec means hidden.
     pub grids_3d: bool,
+    /// Load values drawn over the elements; off unless switched on.
+    pub show_loads: bool,
     pub filters: Vec<FilterUse>,
     /// Plan view range; stored only when it differs from the default.
     pub range: ViewRange,
@@ -337,6 +339,9 @@ impl ViewGfx {
         });
         if self.grids_3d {
             j["grids_3d"] = json!(true);
+        }
+        if self.show_loads {
+            j["show_loads"] = json!(true);
         }
         if self.range != ViewRange::default() {
             j["range"] = self.range.to_json();
@@ -391,6 +396,7 @@ impl ViewGfx {
             thin_lines: j["thin_lines"].as_bool().unwrap_or(false),
             categories,
             grids_3d: j["grids_3d"].as_bool().unwrap_or(false),
+            show_loads: j["show_loads"].as_bool().unwrap_or(false),
             filters,
             range: ViewRange::from_json(&j["range"]),
             render: crate::view_render::ViewRender::from_json(&j["render"]),
@@ -434,6 +440,7 @@ impl ViewGfx {
                 TemplateField::Categories => {
                     self.categories = from.categories.clone();
                     self.grids_3d = from.grids_3d;
+                    self.show_loads = from.show_loads;
                 }
                 TemplateField::Filters => self.filters = from.filters.clone(),
                 TemplateField::ViewRange => self.range = from.range,
@@ -493,7 +500,7 @@ impl TemplateField {
         match self {
             TemplateField::Detail => a.detail == b.detail,
             TemplateField::ThinLines => a.thin_lines == b.thin_lines,
-            TemplateField::Categories => a.categories == b.categories && a.grids_3d == b.grids_3d,
+            TemplateField::Categories => a.categories == b.categories && a.grids_3d == b.grids_3d && a.show_loads == b.show_loads,
             TemplateField::Filters => a.filters == b.filters,
             TemplateField::ViewRange => a.range == b.range,
         }

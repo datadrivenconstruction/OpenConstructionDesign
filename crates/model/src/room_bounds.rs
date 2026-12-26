@@ -339,18 +339,14 @@ mod tests {
     /// sixteen times (every edge against every wall, a level read once per room).
     #[test]
     fn the_boundaries_of_a_level_grow_linearly_with_its_rooms() {
-        let secs = |n: usize| {
-            let (m, lv, ids) = grid(n, n);
-            (0..3)
-                .map(|_| {
-                    let t = web_time::Instant::now();
-                    let all = m.room_boundaries_on_level(lv).unwrap();
-                    assert_eq!(all.len(), ids.len());
-                    t.elapsed().as_secs_f64()
-                })
-                .fold(f64::MAX, f64::min)
-        };
-        let (small, big) = (secs(16), secs(32));
+        let grids = [grid(16, 16), grid(32, 32)];
+        let (small, big) = crate::turns::best_in_turns("room boundaries", ["16x16", "32x32"], 3, |big| {
+            let (m, lv, ids) = &grids[usize::from(big)];
+            let t = web_time::Instant::now();
+            let all = m.room_boundaries_on_level(*lv).unwrap();
+            assert_eq!(all.len(), ids.len());
+            t.elapsed().as_secs_f64()
+        });
         assert!(big <= small * 9.0 + 0.05, "16x16 rooms {small:.3} s, 32x32 rooms {big:.3} s");
     }
 

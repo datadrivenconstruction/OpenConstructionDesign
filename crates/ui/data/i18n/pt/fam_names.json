@@ -170,5 +170,6 @@
  "fam.type.span": "vão",
  "fam.name.heat_generator": "Gerador de calor",
  "fam.name.cooling_cassette": "Cassete de arrefecimento",
- "fam.name.water_entry": "Entrada de água"
+ "fam.name.water_entry": "Entrada de água",
+ "fam.name.fire_water_entry": "Entrada de água de incêndio"
 }

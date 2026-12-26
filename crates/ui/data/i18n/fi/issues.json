@@ -74,5 +74,19 @@
  "issues.sort.modified": "Viimeisin muutos",
  "issues.filter.overdue": "Vain myöhässä olevat",
  "issues.filter.anyone": "Kuka tahansa",
- "tool.remark": "Ongelman muutos"
+ "tool.remark": "Ongelman muutos",
+ "issues.filter.markups": "Merkinnät",
+ "issues.mark.count": "Merkinnät ({n})",
+ "issues.mark.draw": "Piirrä tämä merkintä avoimelle arkille; jos ongelma on valittuna, merkintä liitetään siihen",
+ "issues.mark.draw_view": "Piirrä tämä merkintä: napsauta pisteitä pohjassa, leikkauksessa, piirustusnäkymässä tai 3D-näkymässä; jos ongelma on valittuna, merkintä liitetään siihen",
+ "issues.mark.kind.arrow": "Nuoli",
+ "issues.mark.kind.cloud": "Pilvi",
+ "issues.mark.kind.dim_check": "Mittatarkistus",
+ "issues.mark.kind.freehand": "Vapaa käsi",
+ "issues.mark.kind.stamp": "Leima",
+ "issues.mark.kind.text": "Teksti",
+ "issues.mark.need_text": "Kirjoita ensin merkinnän teksti",
+ "issues.mark.only": "Merkinnöillä",
+ "issues.mark.text": "Merkinnän teksti",
+ "markup.view.hint": "Merkintä: napsauta pisteitä pohjassa, leikkauksessa, piirustusnäkymässä tai 3D:ssä; Enter tai kaksoisnapsautus sijoittaa sen, Esc peruuttaa"
 }

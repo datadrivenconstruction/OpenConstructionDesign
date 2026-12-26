@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "todo el edificio",
+ "shv.scope": "Alcance",
  "shv.plan": "Planta",
  "shv.schedule": "Planilla",
  "shv.active_view_drag_the_frame_sides_t": "Vista activa · arrastre los lados del marco para recortar · Esc para salir",

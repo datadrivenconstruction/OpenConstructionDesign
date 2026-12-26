@@ -193,5 +193,6 @@
   "one": "# cảnh báo",
   "other": "# cảnh báo"
  },
- "hint.section.next": "Mặt cắt: chọn điểm cuối của đường, góc nhìn hướng về bên trái của nó · Space lật góc nhìn · Esc bỏ điểm"
+ "hint.section.next": "Mặt cắt: chọn điểm cuối của đường, góc nhìn hướng về bên trái của nó · Space lật góc nhìn · Esc bỏ điểm",
+ "palette.did_you_mean": "Ý bạn là…"
 }

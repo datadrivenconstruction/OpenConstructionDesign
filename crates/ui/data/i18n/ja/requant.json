@@ -1,0 +1,19 @@
+{
+ "requant.title": "数量を再計算しました",
+ "requant.show": "一覧を表示",
+ "requant.area": "面積",
+ "requant.volume": "体積",
+ "requant.length": "長さ",
+ "requant.surface": "表面積",
+ "requant.perimeter": "周長",
+ "requant.count": "個数",
+ "requant.line": {
+  "other": "# 件の数量が変わりました。このバージョンは計算方法が異なります。保存するまでファイルは変更されません。"
+ },
+ "requant.old.title": "以前の数値",
+ "requant.old.warn": "このプロジェクトの数量はこのバージョンで計算されていません。書き出しや送信には以前の数値が含まれます。",
+ "requant.newer": "このプロジェクトは新しいバージョンで計算されています。数量はそのまま表示します。",
+ "requant.continue": "続行",
+ "requant.recalc": "再計算",
+ "requant.moved": "移動した要素: {n}"
+}

@@ -79,5 +79,9 @@
  "features.joint.revolute": "Kääntyvä",
  "features.joint.slider": "Liukusäädin",
  "features.joint.cylindrical": "Sylinterimäinen",
- "features.joint.ball": "Pallo"
+ "features.joint.ball": "Pallo",
+ "features.arg.n": "Reunan numero (0 = pisin)",
+ "features.arg.r0": "Säde alussa",
+ "features.arg.r1": "Säde lopussa",
+ "features.kind.fillet_var": "Muuttuva pyöristys"
 }

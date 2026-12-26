@@ -72,5 +72,16 @@
  "links.changed": "הקובץ השתנה.",
  "links.changed_toast": "הקובץ המקושר \"{name}\" השתנה. טען אותו מחדש בקישורים כשנוח לך.",
  "links.later": "מאוחר יותר",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "צלליות בתלת-ממד",
+ "diff.ghosts_failed": "לא ניתן לבנות את הצלליות: {e}",
+ "diff.ghosts_working": "בונה צלליות…",
+ "diff.hint.ghosts": "הצג אלמנטים שנוספו ושונו כמעטפות צבועות ואלמנטים שהוסרו כצלליות מקווקוות; הסוגים שלמעלה קובעים מה מוצג",
+ "diff.hint.report": "שמור כל שדה שהשתנה ושינויי הכמות והעלות לפי חומר כ-XLSX או PDF",
+ "diff.report": "דוח…",
+ "diff.report_failed": "ההשוואה לא נשמרה: {e}",
+ "diff.report_file": "השוואת גרסאות",
+ "diff.report_model": "המודל הפתוח",
+ "diff.report_saved": "ההשוואה נשמרה: {file}",
+ "diff.report_working": "כותב את {file}…"
 }

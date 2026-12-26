@@ -531,6 +531,9 @@ impl Run {
                     Err(e) => stuck = Some(format!("{}: {e}", f.display())),
                 }
             }
+            if let Some(n) = note {
+                *n = n.replace(&stage.display().to_string(), &dir.display().to_string());
+            }
         }
         match stuck {
             // the written file stays where it is, and the message says where
@@ -645,7 +648,7 @@ fn print_state(d: crate::sheet_view::PrintDone, t: &Target, ru: bool) -> State {
     }
     let n = d.files.to_string();
     let head = crate::tr_lang(ru, "deliver.done.print", &[("n", &n)]);
-    let note = if d.clean {
+    let note = if d.clean && d.unfilled.is_empty() {
         head
     } else {
         format!("{head}\n{}", d.report)

@@ -67,7 +67,7 @@ pub(super) struct RowState {
 }
 
 impl RowState {
-    fn col(&self, name: &str) -> Option<&Sql> {
+    pub(super) fn col(&self, name: &str) -> Option<&Sql> {
         self.cols.iter().find(|(c, _)| c == name).map(|(_, v)| v)
     }
 }
@@ -195,6 +195,11 @@ pub(super) struct Applied {
     pub restore_children: bool,
 }
 
+/// Phase records the import keeps on a row for itself: never compared, never in the merge base.
+fn bookkeeping(key: &str) -> bool {
+    key == ddc_model::STATUS_NOT_GIVEN || key == ddc_model::FILE_STATED
+}
+
 /// The importer has just rewritten row `id` with the file's values; decides every field against
 /// the last import's base and puts the local value back where the merge keeps it. Properties
 /// were not touched by the importer: only the taken ones are written here.
@@ -231,6 +236,7 @@ pub(super) fn merge_row(
         .iter()
         .map(|p| p.0.as_str())
         .chain(theirs.iter().map(|p| p.0.as_str()))
+        .filter(|k| !bookkeeping(k))
         .collect();
     for k in &keys {
         let m = mine
@@ -362,6 +368,7 @@ pub(super) fn merge_props(
         .map(|p| p.0.as_str())
         .filter(|k| !k.starts_with("ddc."))
         .chain(theirs.iter().map(|p| p.0.as_str()))
+        .filter(|k| !bookkeeping(k))
         .collect::<BTreeSet<&str>>()
         .into_iter()
         .collect();

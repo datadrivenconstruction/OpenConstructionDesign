@@ -170,5 +170,6 @@
  "fam.type.span": "स्पैन",
  "fam.name.heat_generator": "ऊष्मा जनक",
  "fam.name.cooling_cassette": "शीतलन कैसेट",
- "fam.name.water_entry": "जल प्रवेश"
+ "fam.name.water_entry": "जल प्रवेश",
+ "fam.name.fire_water_entry": "अग्निशमन जल प्रवेश"
 }

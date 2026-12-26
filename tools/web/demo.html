@@ -173,9 +173,17 @@
   // browsers take Ctrl+K for their address bar: the page keeps it for the editor's command palette
   addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "k") e.preventDefault(); }, true);
 
+  const files = new Map(), pending = new Set();
+  const ASSET_WAIT_MS = 8000;
+  let manifest;
   try {
-    const manifest = fetch(at("manifest.json"), { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null), () => null);
+    manifest = fetch(at("manifest.json"), { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null), () => null);
     const size = (await manifest)?.files?.find((f) => f.path === "ddc_web_editor_bg.wasm")?.bytes || 0;
+    // the first picture is in the person's language: its texts come down beside the program
+    manifest.then((m) => {
+      const path = [lang, base].map((c) => m?.files?.find((f) => f.path.toLowerCase() === `i18n/${c}.json`.toLowerCase())?.path).find(Boolean);
+      if (path) bytesOf(path);
+    });
     let w = [0, size], m = [0, 0];
     const progress = () => {
       const got = w[0] + m[0], all = (w[1] || w[0]) + (m[1] || m[0]);
@@ -218,7 +226,10 @@
     enter(4);
     // the canvas shows once the model's first picture is drawn: no empty editor, no jump
     for (let i = 0; i < 300 && ed.first_frame_ms() < 0; i++) await paint();
-    await paint(); await paint();
+    // texts and script face asked by that picture come first; a slow file leaves English after a while
+    const until = performance.now() + ASSET_WAIT_MS;
+    for (let quiet = 0; quiet < 3 && performance.now() < until && !stopped; quiet = pending.size ? 0 : quiet + 1) await paint();
+    if (stopped) throw new Error("stopped");
     within = 1; step = 5; clearInterval(tick); show();
     const keep = () => { try { localStorage.setItem(KEY, ed.locale()); } catch { /* private window */ } };
     addEventListener("pagehide", keep);
@@ -234,21 +245,40 @@
     }
   }
 
-  // a language's texts and script font, each only when the editor asks; a file that does not arrive leaves English
-  async function asset(path) {
-    try {
-      const f = (await fetch(at("manifest.json")).then((r) => r.json()))?.files?.find((x) => x.path === path && x.load === "on_demand");
-      if (!f) return;
-      const r = await fetch(at(path));
-      if (!r.ok) return;
-      const b = new Uint8Array(await r.arrayBuffer());
-      if (globalThis.crypto?.subtle) {
-        const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", b));
-        if ([...sum].map((x) => x.toString(16).padStart(2, "0")).join("") !== f.sha256) return;
+  // a language's texts and script font, each only when needed; a file that does not arrive leaves English
+  function bytesOf(path) {
+    if (!files.has(path)) files.set(path, (async () => {
+      // a failed answer is not kept: the next ask fetches again
+      const none = () => (files.delete(path), null);
+      try {
+        const m = (await manifest) ?? (await (manifest = fetch(at("manifest.json")).then((r) => (r.ok ? r.json() : null), () => null)));
+        const f = m?.files?.find((x) => x.path === path && x.load === "on_demand");
+        if (!f) return none();
+        const r = await fetch(at(path));
+        if (!r.ok) return none();
+        const b = new Uint8Array(await r.arrayBuffer());
+        if (globalThis.crypto?.subtle) {
+          const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", b));
+          if ([...sum].map((x) => x.toString(16).padStart(2, "0")).join("") !== f.sha256) return none();
+        }
+        return b;
+      } catch (e) {
+        console.warn(`${path}: ${e}`);
+        return none();
       }
-      ed.add_asset(path, b);
+    })());
+    return files.get(path);
+  }
+  async function asset(path) {
+    pending.add(path);
+    try {
+      const b = await bytesOf(path);
+      if (b) ed.add_asset(path, b);
+      else ed.asset_failed?.(path);
     } catch (e) {
       console.warn(`${path}: ${e}`);
+    } finally {
+      pending.delete(path);
     }
   }
 </script>

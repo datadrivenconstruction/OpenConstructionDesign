@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "말로 변경: {only}",
+ "ai.sel_edit.hint": "예: 복도 쪽으로 열리게",
+ "ai.sel_edit.send": "변경",
+ "ai.sel_edit.cancel": "취소",
+ "ai.sel_edit.no_key": "먼저 AI 모델을 연결하세요",
+ "ai.sel_edit.connect": "연결",
+ "ai.sel_edit.busy": "어시스턴트가 아직 작업 중입니다",
+ "ai.sel_edit.only": "대상: {only}",
+ "ai.sel_edit.only_tip": "어시스턴트는 이 요소만 변경합니다. 클릭하면 제한이 해제됩니다.",
+ "ai.sel_edit.refused": "변경하지 않았습니다. 이 편집은 {only}에 한정됩니다."
+}

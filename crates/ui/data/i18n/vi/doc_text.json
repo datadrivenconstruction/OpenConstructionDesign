@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Chỉnh sửa bản vẽ",
  "api.cmd.write_documents": "Nội dung tài liệu dự án",
  "ai.tool.edit_sheets": "Chỉnh sửa bản vẽ",
- "ai.tool.write_documents": "Nội dung tài liệu dự án"
+ "ai.tool.write_documents": "Nội dung tài liệu dự án",
+ "doctext.col.paper": "Khổ giấy",
+ "doctext.pack": "Gói mẫu",
+ "doctext.pack.apply": "Áp dụng",
+ "doctext.pack.done": "Đã áp dụng gói mẫu: {name}",
+ "doctext.pack.failed": "Chưa áp dụng được gói mẫu: {error}",
+ "doctext.pack.hint": "Đặt tiêu đề tài liệu và nội dung chương theo quốc gia; văn bản của bạn được giữ nguyên",
+ "doctext.pack.none": "Chọn gói mẫu",
+ "doctext.sec.register": "Bản vẽ"
 }

@@ -72,5 +72,16 @@
  "links.changed": "Fișierul s-a modificat.",
  "links.changed_toast": "Fișierul legat „{name}” s-a modificat. Reîncarc-l din Legături când ești gata.",
  "links.later": "Mai târziu",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Fantome în 3D",
+ "diff.ghosts_failed": "Fantomele nu au putut fi construite: {e}",
+ "diff.ghosts_working": "Se construiesc fantomele…",
+ "diff.hint.ghosts": "Afișează elementele adăugate și modificate ca anvelope colorate, iar cele eliminate ca fantome punctate; categoriile de mai sus aleg ce se afișează",
+ "diff.hint.report": "Salvează fiecare câmp modificat și variațiile de cantități și costuri pe material ca XLSX sau PDF",
+ "diff.report": "Raport…",
+ "diff.report_failed": "Comparația nu a fost salvată: {e}",
+ "diff.report_file": "comparație de versiuni",
+ "diff.report_model": "modelul deschis",
+ "diff.report_saved": "Comparație salvată: {file}",
+ "diff.report_working": "Se scrie {file}…"
 }

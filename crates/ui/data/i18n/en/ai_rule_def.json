@@ -33,5 +33,13 @@
  "ai.check.off_level_above": "{0} at {1} m is at or above the top of its level {2} ({3} m)",
  "ai.check.off_level_below": "{0} lies {1} m below its level {2}",
  "ai.check.shaft_cuts_nothing": "The shaft from {0} cuts no slab, ceiling or roof",
- "ai.check.stair_outside_shaft": "The stair runs {0} m outside {1}"
+ "ai.check.stair_outside_shaft": "The stair runs {0} m outside {1}",
+ "ai.check.motion_skipped": "Motion not checked: {a}; the clash check covers the drawn position only",
+ "ai.check.motion_unbounded": "Motion not checked: {a}; its formula gives no bound on the travel",
+ "ai.check.motion_blocked": "Movement blocked: {a} × {b}",
+ "ai.check.room_above_storey": "The room is {0} m high in a storey of {1} m",
+ "ai.check.stair_no_arrival": "The stair arrives over no floor: the nearest floor is {0} m away",
+ "ai.check.wall_in_opening": "A wall ends inside {0}",
+ "ai.check.grid_clear": "Grid {0} runs clear of every wall and column",
+ "ai.check.grid_not_checked": "Grids not checked: the project holds imported meshes"
 }

@@ -1,0 +1,186 @@
+{
+ "prompt": "A house under a cross-gable roof",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       12,
+       0
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       12,
+       0
+      ],
+      "b": [
+       12,
+       6
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       12,
+       6
+      ],
+      "b": [
+       6,
+       6
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       6,
+       6
+      ],
+      "b": [
+       6,
+       11
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       6,
+       11
+      ],
+      "b": [
+       0,
+       11
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       0,
+       11
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        12,
+        6
+       ],
+       [
+        6,
+        6
+       ],
+       [
+        6,
+        11
+       ],
+       [
+        0,
+        11
+       ]
+      ],
+      "slope": 35,
+      "overhang": 0.5
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Gable ends",
+    "target": {
+     "refs": [
+      "roof:n7"
+     ]
+    },
+    "set": {
+     "slopes": [
+      35,
+      null,
+      35,
+      35,
+      null,
+      35
+     ]
+    }
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Walls to the roof",
+    "target": {
+     "refs": [
+      "roof:n7"
+     ]
+    },
+    "set": {
+     "walls": "wall:n1,wall:n2,wall:n3,wall:n4,wall:n5,wall:n6"
+    }
+   }
+  ],
+  [
+   "set_material",
+   {
+    "title": "Colour of Roofing",
+    "name": "Roofing",
+    "color": "#9D3930"
+   }
+  ],
+  [
+   "set_material",
+   {
+    "title": "Colour of membrane",
+    "name": "membrane",
+    "color": "#9D3930"
+   }
+  ],
+  [
+   "set_material",
+   {
+    "title": "Colour of gypsum",
+    "name": "gypsum",
+    "color": "#9D3930"
+   }
+  ],
+  [
+   "set_material",
+   {
+    "title": "Colour of Concrete",
+    "name": "Concrete",
+    "color": "#D9C7A0"
+   }
+  ]
+ ]
+}

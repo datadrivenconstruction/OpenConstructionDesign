@@ -4,11 +4,11 @@
  "ai.assumed.live": "kasuskoormus {v} kN/m²",
  "ai.assumed.roof": "katus {v} kN/m²",
  "ai.assumed.prelim": "Ilma tuule-, maavärina- ja kraanakoormuseta. Esialgne, insener peab kontrollima.",
- "ai.assumed.prelim_wind": "Tuul {v} kN/m² nagu antud. Maavärina ja kraana koormusteta. Esialgne, insener peab kontrollima.",
- "ai.assumed.prelim_wind_walls": "Anti tuul {v} kN/m², kuid loodi ainult jäikusseinad ja seinu tuulele ei kontrollita. Maavärina ja kraana koormusteta. Esialgne, insener peab kontrollima.",
  "ai.assumed.limits": "Hõlmatud: betoontalade jätkuvus, konsoolid, koondkoormused, põikjõu rangid, plaatvundamendi armatuur avade ja koormuste järgi. Ei ole hõlmatud: väga ebavõrdsed avad, momendi tipp posti kohal, läbisurumine, postide paine ebavõrdsetest avadest või raamist, taladel jätkuv plaat, tõstejõud, nõrk või ebaühtlane pinnas, seinad plaatvundamendil. Insener peab kontrollima. Samuti ei kontrollita: vundamendiplaadi põikjõudu, plaatide läbipainet, puidu roomet, tulepüsivust, stabiilsust tuule suhtes, momente ääre- ja nurgapostides. Postidele toetuvate vahelagede puhul tuleb kontrollida läbisurumist.",
  "ai.assumed.skipped": "Vahele jäetud elemendid, sest neil on juba sarrus: {n}. Vanema versiooni dimensioonimine võib olla liiga nõrk: kustutage vana sarrus ja käivitage uuesti.",
  "ai.assumed.small": "Hoiatus: mõned elemendid või vundamendid on koormuse jaoks liiga väikesed; vastuse märkused nimetavad need.",
  "ai.assumed.founded": "Vahele jäetud postid ja seinad, sest neil on juba vundament: {n}. Vanema versiooni dimensioonimine võib olla liiga väike: kustutage vanad vundamendid ja käivitage uuesti.",
- "ai.assumed.lost": "Hoiatus: vahelae või katuse koormus ei leidnud tuge ega ole üheski neist mõõtudest; vastuse märkused nimetavad selle."
+ "ai.assumed.lost": "Hoiatus: vahelae või katuse koormus ei leidnud tuge ega ole üheski neist mõõtudest; vastuse märkused nimetavad selle.",
+ "ai.assumed.prelim_wind": "Tuul {v} kN/m² nagu antud. Maavärina ja kraana koormusteta. Esialgne, insener peab kontrollima.",
+ "ai.assumed.prelim_wind_walls": "Anti tuul {v} kN/m², kuid loodi ainult jäikusseinad ja seinu tuulele ei kontrollita. Maavärina ja kraana koormusteta. Esialgne, insener peab kontrollima."
 }

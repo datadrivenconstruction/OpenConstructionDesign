@@ -3,6 +3,8 @@
 //! Connections, project policy and the MCP policy. The key goes from a password field straight to
 //! the OS store; afterwards the form only knows whether one is stored. No `Debug` on this state.
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{connect, keys, logic, simple, Action, Cx, PanelUi};
 use crate::ai::{validate, AiError};
@@ -89,6 +91,8 @@ pub struct Settings {
     key_stored: bool,
     price_in: String,
     price_out: String,
+    /// When the prices were last checked, YYYY-MM-DD.
+    price_date: String,
     /// The executor role: model (empty: the main model runs every step) and its prices.
     exec_model: String,
     exec_price_in: String,
@@ -106,6 +110,7 @@ pub struct Settings {
     save_error: Option<String>,
     local_only: bool,
     snapshots: bool,
+    pictures: crate::ai::picture_consent::Answers,
     auto_snap: bool,
     critic: bool,
     refine: bool,
@@ -148,11 +153,7 @@ fn url_field_id() -> egui::Id {
 
 /// A number in the UI's format: the point of the stored form becomes the UI's decimal mark.
 pub(super) fn amount_text(v: f64, mark: DecimalMark) -> String {
-    let s = v.to_string();
-    match mark {
-        DecimalMark::Comma => s.replace('.', ","),
-        DecimalMark::Point => s,
-    }
+    units::fmt_full(v, mark)
 }
 
 /// Only this computer is asked without a button: nothing goes over the network.
@@ -284,6 +285,11 @@ fn executor_of(
     })
 }
 
+fn price_date_err(typed: &str) -> Option<&'static str> {
+    let typed = typed.trim();
+    (!typed.is_empty() && ddc_ai::profile::day_number(typed).is_none()).then_some("ai.settings.price_date_bad")
+}
+
 /// The grant list of this project, read when the window opens and after a change.
 fn consents_of(m: &Model) -> Vec<String> {
     const PREFIX: &str = "egress.consent.";
@@ -346,6 +352,7 @@ impl Settings {
                 let mark = units::ui_decimal_mark();
                 self.price_in = price_text(p.price_in_per_mtok, mark);
                 self.price_out = price_text(p.price_out_per_mtok, mark);
+                self.price_date = p.price_date.clone().unwrap_or_default();
                 let e = p.executor.clone().unwrap_or_default();
                 self.exec_model = e.model;
                 self.exec_price_in = price_text(e.price_in_per_mtok, mark);
@@ -360,6 +367,7 @@ impl Settings {
                 self.headers.clear();
                 self.price_in.clear();
                 self.price_out.clear();
+                self.price_date.clear();
                 self.exec_model.clear();
                 self.exec_price_in.clear();
                 self.exec_price_out.clear();
@@ -423,6 +431,7 @@ impl Settings {
             .or_else(|| parse_amount(&self.exec_price_in, mark).err())
             .or_else(|| parse_amount(&self.exec_price_out, mark).err())
             .or_else(|| connect::currency_err(&self.currency))
+            .or_else(|| price_date_err(&self.price_date))
     }
 
     fn close(&mut self, ctx: &egui::Context) {
@@ -446,6 +455,11 @@ impl Settings {
         if let Some(p) = self.draft.get_mut(self.sel) {
             lift_url_key(p, &mut self.key);
             p.extra_headers = headers;
+            let priced = |p: &ddc_ai::Profile| {
+                let e = p.executor.as_ref().map(|e| (e.price_in_per_mtok, e.price_out_per_mtok));
+                (p.price_in_per_mtok, p.price_out_per_mtok, e.unwrap_or_default())
+            };
+            let before = priced(p);
             // a refused price keeps the old one; the form shows why
             if let Ok(v) = price_in {
                 p.price_in_per_mtok = v;
@@ -463,6 +477,16 @@ impl Settings {
                 p.executor.take(),
                 mark,
             );
+            let now = priced(p);
+            let typed = self.price_date.trim();
+            let any = [now.0, now.1, now.2 .0, now.2 .1].iter().any(Option::is_some);
+            // a date the person typed wins; else changed prices are as of today
+            if price_date_err(typed).is_none() && typed != p.price_date.as_deref().unwrap_or_default() {
+                p.price_date = Some(typed.to_string()).filter(|d| !d.is_empty());
+            } else if now != before {
+                p.price_date = any.then(ddc_ai::profile::price_day);
+            }
+            self.price_date = p.price_date.clone().unwrap_or_default();
             // a held key follows the field: an emptied field lets it go
             let id = p.id.clone();
             if let Some(h) = self.held.iter_mut().find(|(i, _)| *i == id) {
@@ -891,16 +915,21 @@ fn row(ui: &mut Ui, cx: &Cx<'_>, label: &str, add: impl FnOnce(&mut Ui)) {
 
 /// A row whose label explains, on hover, when to change the field.
 fn row_tip(ui: &mut Ui, cx: &Cx<'_>, label: &str, tip: Option<&str>, add: impl FnOnce(&mut Ui)) {
-    let r = ui.label(
-        egui::RichText::new(label)
-            .font(cx.th.font(FontRole::Label))
-            .color(cx.th.c("text.secondary")),
-    );
-    if let Some(t) = tip {
-        r.on_hover_text(t);
-    }
-    add(ui);
-    ui.end_row();
+    let mut add = Some(add);
+    crate::ui_kit::form_row(ui, |ui, name| {
+        if name {
+            let r = ui.label(
+                egui::RichText::new(label)
+                    .font(cx.th.font(FontRole::Label))
+                    .color(cx.th.c("text.secondary")),
+            );
+            if let Some(t) = tip {
+                r.on_hover_text(t);
+            }
+        } else if let Some(add) = add.take() {
+            add(ui);
+        }
+    });
 }
 
 /// A combo taking this share of what is left of the row.
@@ -917,7 +946,7 @@ fn number_field(
     unit_key: &str,
     err: Option<&str>,
 ) -> egui::Response {
-    ui.vertical(|ui| {
+    crate::ui_kit::column(ui, |ui| {
         let r = ui
             .horizontal(|ui| {
                 let r = ui.add(
@@ -959,7 +988,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
         .num_columns(2)
         .spacing([space::SM, space::XS])
         .striped(false)
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.settings_form", |ui| {
             row(ui, cx, &cat.t("ai.settings.name"), |ui| {
                 text_field(ui, &mut p.name)
             });
@@ -1041,7 +1070,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
             .num_columns(2)
             .spacing([space::SM, space::XS])
             .striped(false)
-            .show(ui, |ui| {
+            .show_form(ui, "ddc.ai.settings_advanced_form", |ui| {
                 row_tip(
                     ui,
                     cx,
@@ -1193,6 +1222,16 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                         number_field(ui, cx, &mut s.price_out, "ai.settings.unit_price", err);
                     },
                 );
+                row(ui, cx, &cat.t("ai.settings.price_date"), |ui| {
+                    ui.vertical(|ui| {
+                        ui.add(TextEdit::singleline(&mut s.price_date).char_limit(10).hint_text("YYYY-MM-DD"));
+                        if let Some(k) = price_date_err(&s.price_date) {
+                            kit::error_note(ui, th, &cat.t(k));
+                        } else if ddc_ai::profile::price_is_old(&s.price_date, &ddc_ai::profile::price_day()) {
+                            kit::caption(ui, th, &cat.t("ai.cost.price_old"));
+                        }
+                    });
+                });
                 row_tip(ui, cx, &cat.t("ai.currency.label"), Some(&cat.t("ai.currency.tip")), |ui| {
                     ui.vertical(|ui| {
                         ui.add(
@@ -1411,20 +1450,20 @@ fn status_and_footer(
         if blocked.is_some() {
             save = save.tooltip(&block_reason, "");
         }
-        if save.show(ui, th).clicked() {
+        if save.show(ui, th).why_text(&block_reason).clicked() {
             s.save(ctx, cat, acts);
         }
         if Button::secondary(&cat.t("ai.settings.test"))
             .enabled(!busy && missing.is_empty())
             .tooltip(&cat.t("ai.settings.test_tip"), "")
-            .show(ui, th)
+            .show(ui, th).why_off("name")
             .clicked()
         {
             s.spawn(ctx, false);
         }
         if list && Button::quiet(&cat.t("ai.settings.list_models"))
             .enabled(!busy && !missing.contains(&"ai.settings.need_address"))
-            .show(ui, th)
+            .show(ui, th).why_off("name")
             .clicked()
         {
             s.spawn(ctx, true);
@@ -1476,7 +1515,7 @@ fn simple_page(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context, 
     egui::Grid::new("ddc.ai.simple_form")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.simple_form", |ui| {
             row(ui, cx, &cat.t("ai.simple.provider"), |ui| {
                 if pick(ui, cx, "ddc.ai.simple_provider", &mut i, &names, 1.0) && i > 0 {
                     picked = Some(i - 1);
@@ -1513,9 +1552,9 @@ fn simple_cloud(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, v: &simple::Vendor) 
     egui::Grid::new("ddc.ai.simple_cloud")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.simple_cloud", |ui| {
             row(ui, cx, &cat.t("ai.settings.key"), |ui| {
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     let hint = cat.t(if stored { "ai.settings.key_stored" } else { "ai.settings.key_hint" });
                     keys::secret_edit(ui, &mut s.key, key_field_id(), &hint);
                     ui.horizontal(|ui| {
@@ -1555,7 +1594,7 @@ fn simple_local(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context)
         .small()
         .enabled(!busy)
         .tooltip(&cat.t("ai.simple.detect_tip"), "")
-        .show(ui, th)
+        .show(ui, th).why_off("busy")
         .clicked()
     {
         s.detect(ctx);
@@ -1598,7 +1637,7 @@ fn simple_local(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context)
     egui::Grid::new("ddc.ai.simple_local")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.simple_local", |ui| {
             row(ui, cx, &cat.t("ai.settings.model"), |ui| {
                 if pick(ui, cx, "ddc.ai.simple_local_model", &mut i, &names, 1.0) && i > 0 {
                     picked = Some(i - 1);
@@ -1648,6 +1687,22 @@ fn limit_field(
     });
 }
 
+/// Who may get pictures of the model: every address or agent answered for, and the connections.
+/// Kept in the editor's settings; unticking takes the consent back.
+fn pictures(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let mut keys: std::collections::BTreeMap<String, bool> = s.pictures.keys().map(|k| (k.clone(), false)).collect();
+    keys.extend(s.draft.iter().filter_map(connect::picture_key));
+    for (key, local) in keys {
+        let mut on = crate::ai::picture_consent::allowed(&s.pictures, &key, local);
+        if kit::checkbox(ui, th, &mut on, &key).changed() {
+            s.pictures.insert(key.clone(), on);
+            acts.push(Action::Pictures { key, allow: on });
+        }
+    }
+    kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+}
+
 fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat, m) = (cx.th, cx.cat, &cx.ed.model);
     if kit::checkbox(ui, th, &mut s.local_only, &cat.t("ai.settings.local_only")).changed() {
@@ -1658,6 +1713,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         set_flag(m, "egress.snapshots", s.snapshots, acts);
     }
     kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
+    pictures(ui, s, cx, acts);
     // the everyday choices stay in view, the fine tuning is one click away
     egui::CollapsingHeader::new(
         egui::RichText::new(cat.t("ai.settings.advanced"))
@@ -1706,7 +1762,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     egui::Grid::new("ddc.ai.settings_limits")
         .num_columns(2)
         .spacing([space::SM, space::XS])
-        .show(ui, |ui| {
+        .show_form(ui, "ddc.ai.settings_limits", |ui| {
             limit_field(
                 ui,
                 cx,
@@ -1775,6 +1831,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     });
     super::cost_view::picker(ui, th, cat, m);
     kit::caption(ui, th, &cat.t("ai.settings.limits_hint"));
+    kit::caption(ui, th, &cat.t("ai.settings.limits_unknown"));
     let d = ddc_ai::Limits::default();
     kit::caption(
         ui,
@@ -1874,6 +1931,7 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec
         st.settings.load(&st.profiles, sel, &cx.ed.model);
     }
     st.settings.poll();
+    st.settings.pictures = st.pictures_known.clone();
     let (th, cat) = (cx.th, cx.cat);
     let title = cat.t("cmd.ai.settings");
     let s = &mut st.settings;

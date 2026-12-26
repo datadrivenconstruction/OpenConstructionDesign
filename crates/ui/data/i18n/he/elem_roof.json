@@ -28,5 +28,6 @@
  "elem.roof.rise": "עלייה",
  "elem.roof.edit_footprint": "עריכת קו מתאר",
  "elem.roof.edit_footprint_tip": "עריכת קו המתאר של הגג: כל קצה שומר על השיפוע והבליטה שלו. 'סיום' מחיל זאת בצעד ביטול אחד.",
- "elem.roof.edit_footprint_off": "לגג בשליפה אין קו מתאר: ערכו את החתך שלו"
+ "elem.roof.edit_footprint_off": "לגג בשליפה אין קו מתאר: ערכו את החתך שלו",
+ "elem.roof.overhang": "זיז, צלע {n}"
 }

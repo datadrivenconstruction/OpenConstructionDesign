@@ -197,7 +197,14 @@ impl CheckRule for StairOutsideShaft {
     fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
         let w = Within::new(scope);
         let mut s = Sink::new(out, self.id());
-        let shafts = crate::shafts::outlines(&m.db)?;
+        // a stair's own well is an opening over the steps that need headroom, not a case round the stair
+        let wells: std::collections::BTreeSet<i64> = {
+            let mut st = m.db.prepare("SELECT ref FROM prop WHERE kind='stair_well'")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let mut shafts = crate::shafts::outlines(&m.db)?;
+        shafts.retain(|x| !wells.contains(&x.0));
         if shafts.is_empty() {
             s.done();
             return Ok(());
@@ -225,7 +232,8 @@ impl CheckRule for StairOutsideShaft {
                 .collect();
             let pts: Vec<V2> = rings.iter().flatten().copied().collect();
             for (sid, ring, s0, s1) in &shafts {
-                if !(*s0 < z1 - 1e-6 && *s1 > z0 + 1e-6) {
+                // an opening through one floor is no case round the stair: a case goes up most of it
+                if s1.min(z1) - s0.max(z0) <= 0.5 * (z1 - z0) {
                     continue;
                 }
                 let off: Vec<f64> = pts.iter().map(|p| outside_by(*p, ring)).collect();

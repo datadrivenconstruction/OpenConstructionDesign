@@ -197,5 +197,6 @@
  "wall_ext.exterior": "חיצוני",
  "wall_ext.interior": "פנימי",
  "wall_ext.auto": "אוטומטי",
- "wall_ext.auto_is": "אוטומטי ({side})"
+ "wall_ext.auto_is": "אוטומטי ({side})",
+ "settings.density.touch": "מגע"
 }

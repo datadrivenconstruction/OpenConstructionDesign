@@ -19,7 +19,7 @@ pub struct PureRun {
     head: u64,
     // the core sends to these until it is dropped; the conversation is not used
     _conv: Conversation,
-    _from: mpsc::Receiver<super::FromWorker>,
+    from: mpsc::Receiver<super::FromWorker>,
     _to: mpsc::Sender<super::ToWorker>,
 }
 
@@ -50,7 +50,7 @@ impl PureRun {
             core,
             head,
             _conv: conv,
-            _from: from,
+            from,
             _to: to,
         })
     }
@@ -93,6 +93,24 @@ impl PureRun {
         self.core.plan.items.iter().map(|i| i.title.clone()).collect()
     }
 
+    /// `text` with the refs of queued elements as the ids they have once applied.
+    pub fn real_refs(&self, text: &str) -> String {
+        if let Ok(mut v) = serde_json::from_str::<J>(text) {
+            if crate::ai::said::real_refs(&mut v, &self.core.plan.slot_refs()) {
+                return v.to_string();
+            }
+        }
+        text.to_string()
+    }
+
+    /// Whether a call since the last ask offered the person a file (export, save): nobody is
+    /// here to take the offer.
+    pub fn take_offer(&mut self) -> bool {
+        use super::FromWorker as F;
+        let offers = |m: F| matches!(m, F::ExportOffer { .. } | F::DwgOffer { .. } | F::FamilyExportOffer { .. } | F::SaveOffer { .. } | F::DocsOffer { .. });
+        self.from.try_iter().map(offers).fold(false, |a, b| a | b)
+    }
+
     /// The undo the last call accepted, once.
     pub fn take_history_ask(&mut self) -> Option<crate::ai::history::Ask> {
         self.core.hist_ask.take()
@@ -106,29 +124,9 @@ impl PureRun {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "gui"))]
 impl PureRun {
-    /// The issue drafts the calls so far sent to the window.
-    pub fn issue_drafts(&self) -> Vec<ddc_model::Topic> {
-        self._from
-            .try_iter()
-            .filter_map(|m| match m {
-                super::FromWorker::IssueDraft(t) => Some(*t),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Everything the calls so far sent to the window, in order.
-    pub fn sent(&self) -> Vec<super::FromWorker> {
-        self._from.try_iter().collect()
-    }
-
-    pub fn core_mut(&mut self) -> &mut Core {
-        &mut self.core
-    }
-
-    /// A scratch copy of `ed`'s project, as a unit test calls catalog tools on it.
+    /// A scratch copy of `ed`'s project, as a unit test or a UI shot script calls catalog tools on it.
     pub fn of_editor(ed: &crate::editor::Editor, tag: &str) -> PureRun {
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
         // tests with one tag run at the same time: each run needs its own file
@@ -152,9 +150,38 @@ impl PureRun {
         };
         let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
         let mut run = PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run");
-        // a unit test stands for the chat window, which has a screen
+        // the caller stands for the chat window, which has a screen
         run.core.windowless = false;
         run
+    }
+
+    /// The calls may return pictures, as to a model the person allowed to see them.
+    pub(crate) fn allow_pictures(&mut self) {
+        self.core.images = true;
+        self.core.allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+impl PureRun {
+    /// The issue drafts the calls so far sent to the window.
+    pub fn issue_drafts(&self) -> Vec<ddc_model::Topic> {
+        self.from
+            .try_iter()
+            .filter_map(|m| match m {
+                super::FromWorker::IssueDraft(t) => Some(*t),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Everything the calls so far sent to the window, in order.
+    pub fn sent(&self) -> Vec<super::FromWorker> {
+        self.from.try_iter().collect()
+    }
+
+    pub fn core_mut(&mut self) -> &mut Core {
+        &mut self.core
     }
 }
 
@@ -212,6 +239,14 @@ mod create_rest_tests;
 #[cfg(test)]
 #[path = "create_leader_tests.rs"]
 mod create_leader_tests;
+
+#[cfg(test)]
+#[path = "drawing_words_tests.rs"]
+mod drawing_words_tests;
+
+#[cfg(test)]
+#[path = "plan_compare_tests.rs"]
+mod plan_compare_tests;
 
 #[cfg(test)]
 #[path = "create_dim_tests.rs"]

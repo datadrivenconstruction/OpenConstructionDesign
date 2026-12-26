@@ -196,5 +196,6 @@
   "few": "# avertismente",
   "other": "# de avertismente"
  },
- "hint.section.next": "Secțiune: alegeți sfârșitul liniei, vederea privește spre stânga ei · Space întoarce vederea · Esc renunță la punct"
+ "hint.section.next": "Secțiune: alegeți sfârșitul liniei, vederea privește spre stânga ei · Space întoarce vederea · Esc renunță la punct",
+ "palette.did_you_mean": "Ați vrut să spuneți…"
 }

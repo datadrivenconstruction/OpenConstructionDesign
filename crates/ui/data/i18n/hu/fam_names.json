@@ -170,5 +170,6 @@
  "fam.type.span": "fesztáv",
  "fam.name.heat_generator": "Hőtermelő",
  "fam.name.cooling_cassette": "Hűtőkazetta",
- "fam.name.water_entry": "Vízbekötés"
+ "fam.name.water_entry": "Vízbekötés",
+ "fam.name.fire_water_entry": "Tűzivíz bekötés"
 }

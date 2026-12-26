@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "プロファイルは有効です",
  "roof_edge.pe.invalid": "プロファイルが自己交差しているか、小さすぎるか、点が 3 つ未満です",
  "roof_edge.pe.bad_number": "座標または膨らみが数値ではありません",
- "roof_edge.pe.no_name": "プロファイル名を入力してください",
- "roof_edge.preset_same": "屋根はすでにこの形状です"
+ "roof_edge.pe.no_name": "プロファイル名を入力してください"
 }

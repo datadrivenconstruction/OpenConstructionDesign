@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Samenstellingsblad van de selectie",
+ "cmd.view.assembly_sheet.desc": "Maakt één blad voor de geselecteerde elementen: plattegrond, aanzichten, doorsnede, totaalmaten, stuklijst en titelblok, op de grootste schaal die past.",
+ "asm.col.part": "Onderdeel",
+ "asm.done": "Samenstellingsblad {number} gemaakt.",
+ "asm.iso": "3D-weergave",
+ "asm.mixed": "{n} elementen",
+ "asm.none": "Selecteer eerst de elementen.",
+ "asm.parts": "Stuklijst",
+ "asm.sheet": "Samenstelling: {what}"
+}

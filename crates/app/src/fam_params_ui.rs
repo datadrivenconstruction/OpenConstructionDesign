@@ -5,6 +5,7 @@
 //! planes, and the "Types" table with copy and paste of a spreadsheet range. Each change is one
 //! model op (`ddc_model::family_params`), so every instance follows and one undo reverts it.
 
+use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
 
 use ddc_geom::component::{Family, Kind, Value};
@@ -129,6 +130,34 @@ pub fn commit_param(m: &mut Model, inst: i64, fid: i64, name: &str, text: &str) 
     }
 }
 
+/// The family's own rules that hold for component `inst` now and would not after `values`
+/// (parameter, text): a family already broken can still be put right one value at a time.
+pub fn rules_broken_by(m: &Model, inst: i64, fid: i64, values: &[(String, String)]) -> Vec<String> {
+    let broken = || -> Option<Vec<String>> {
+        let f = m.family(fid).ok().filter(|f| !f.rules.is_empty())?;
+        let s = m.component(inst).ok()?;
+        let (mut tv, mut iv) = (m.comp_type_values(s.ctype).ok()?, s.values);
+        let at = |tv: &[(String, Value)], iv: &[(String, Value)]| -> Option<Vec<ddc_geom::component::rules::Broken>> {
+            Some(ddc_geom::component::rules::check(&f, &f.resolve(tv, iv).ok()?))
+        };
+        let was: Vec<usize> = at(&tv, &iv)?.iter().map(|b| b.rule).collect();
+        for (name, text) in values {
+            let p = f.param(name)?;
+            // a formula is checked by the model when it is set
+            if text.trim().starts_with('=') {
+                continue;
+            }
+            let src = value_src(p.kind, text.trim()).ok()?;
+            let v = f.assignments(&format!("{name}={src}")).ok()?.pop()?.1;
+            let vals = if p.instance { &mut iv } else { &mut tv };
+            vals.retain(|x| &x.0 != name);
+            vals.push((name.clone(), v));
+        }
+        Some(at(&tv, &iv)?.into_iter().filter(|b| !b.unmeasured && !was.contains(&b.rule)).map(|b| b.message()).collect())
+    };
+    broken().unwrap_or_default()
+}
+
 /// Spreadsheet text of the types table (tab separated, header first): what "Copy" puts out
 /// and what a paste reads back.
 pub fn types_tsv(t: &TypesTable) -> String {
@@ -163,6 +192,38 @@ fn buf(ui: &egui::Ui, key: impl std::hash::Hash, init: impl FnOnce() -> String) 
     (id, s)
 }
 
+/// The broken rules of the selected instance. Measured on a worker: the panel never waits.
+fn rule_notes(ui: &mut egui::Ui, ed: &Editor, id: i64) {
+    let Ok(Some(input)) = ed.model.family_rule_input(id) else { return };
+    let lines = if cfg!(target_arch = "wasm32") {
+        ddc_model::checks::family_rule_lines(&input)
+    } else {
+        match ddc_model::checks::family_rule_seen(&input) {
+            Ok(lines) => lines,
+            Err(start) => {
+                if start {
+                    let spawned = crate::jobs::spawn_guarded(
+                        "instance-rules",
+                        move || {
+                            ddc_model::checks::family_rule_lines(&input);
+                        },
+                        |_| {},
+                    );
+                    if spawned.is_err() {
+                        return;
+                    }
+                }
+                ui.label(crate::tr("fam.val.rule_pending", &[]));
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+                return;
+            }
+        }
+    };
+    for line in lines.iter().take(5) {
+        ui_kit::warn_note(ui, line.clone());
+    }
+}
+
 pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let Some(Sel::Comp(id)) = ed.selection.first().copied() else {
         return;
@@ -184,6 +245,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let Some(v) = v else {
         return;
     };
+    rule_notes(ui, ed, id);
     if ui_kit::heading(ui, tr_str(ru, "fam_params.title")) {
         params(ui, ed, &v, id, rk, ru);
     }
@@ -300,7 +362,7 @@ fn dim_to_param(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, ru: bool)
 
 fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     let t = &v.types;
-    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show(ui, |ui| {
+    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show_sided(ui, ("ddc.fam_params.types", v.fid), |ui| {
         ui.strong(tr_str(ru, "fam_params.type"));
         for c in &t.columns {
             ui.strong(v.family.label(&c.name));

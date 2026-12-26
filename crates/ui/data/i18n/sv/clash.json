@@ -74,5 +74,11 @@
  "clash.gone": "hittades inte i den senaste körningen",
  "clash.err.tolerance": "Tolerans: ange ett antal mm, 0 eller mer",
  "clash.err.gap": "Glugg: ange ett antal mm, 0 eller mer",
- "clash.stale": "Modellen ändrades under kontrollen: resultatet kasserades, kör kontrollen igen."
+ "clash.stale": "Modellen ändrades under kontrollen: resultatet kasserades, kör kontrollen igen.",
+ "clash.motion.label": "Rörelsen inte kontrollerad",
+ "clash.motion.not_run": "kollisionskontrollen omfattar bara det ritade läget",
+ "clash.motion.unbounded": "formeln begränsar inte rörelsebanan",
+ "clash.motion.run": "Kontrollera rörelse",
+ "clash.motion.blocked": "Rörelsen blockerad",
+ "clash.motion.busy": "En rörelsekontroll pågår"
 }

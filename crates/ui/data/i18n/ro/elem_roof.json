@@ -28,5 +28,6 @@
  "elem.roof.rise": "Săgeată",
  "elem.roof.edit_footprint": "Editează conturul",
  "elem.roof.edit_footprint_tip": "Editează conturul acestui acoperiș: fiecare margine își păstrează panta și streașina. Gata îl aplică într-un singur pas de anulare.",
- "elem.roof.edit_footprint_off": "Un acoperiș prin extrudare nu are contur: editează-i profilul"
+ "elem.roof.edit_footprint_off": "Un acoperiș prin extrudare nu are contur: editează-i profilul",
+ "elem.roof.overhang": "Streașină, muchia {n}"
 }

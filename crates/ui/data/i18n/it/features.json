@@ -79,5 +79,9 @@
  "features.joint.revolute": "Rotoidale",
  "features.joint.slider": "Prismatico",
  "features.joint.cylindrical": "Cilindrico",
- "features.joint.ball": "Sferico"
+ "features.joint.ball": "Sferico",
+ "features.arg.n": "Numero dello spigolo (0 = il più lungo)",
+ "features.arg.r0": "Raggio all'inizio",
+ "features.arg.r1": "Raggio alla fine",
+ "features.kind.fillet_var": "Raccordo variabile"
 }

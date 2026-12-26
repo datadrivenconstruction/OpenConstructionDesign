@@ -1,7 +1,7 @@
 # 干渉チェック
 @tags 干渉チェック, 干渉, 衝突, レポート, clash, interference, collision, report
-@context data.clash data.clash_report
-@commands data.clash data.clash_report mod.isolate view.section_box
+@context data.clash data.clash_report data.coordination
+@commands data.clash data.clash_report data.coordination mod.isolate view.section_box
 @see mep structure checks_compare
 
 干渉チェックは、2つの要素セット(例:ダクトと梁)の交差を実際のジオメトリで検出し、レポートを作成します。

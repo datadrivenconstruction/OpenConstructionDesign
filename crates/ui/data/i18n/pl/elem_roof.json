@@ -28,5 +28,6 @@
  "elem.roof.rise": "Wzniesienie",
  "elem.roof.edit_footprint": "Edytuj obrys",
  "elem.roof.edit_footprint_tip": "Edytuj obrys tego dachu: każda krawędź zachowuje spadek i okap. Gotowe zapisuje go jednym krokiem cofania.",
- "elem.roof.edit_footprint_off": "Dach z wyciągnięcia nie ma obrysu: edytuj jego profil"
+ "elem.roof.edit_footprint_off": "Dach z wyciągnięcia nie ma obrysu: edytuj jego profil",
+ "elem.roof.overhang": "Okap, krawędź {n}"
 }

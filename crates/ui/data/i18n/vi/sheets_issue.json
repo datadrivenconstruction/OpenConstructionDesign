@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Hàng không hiển thị: {n}",
  "sheets.paper.warn_hidden": "“{title}”: hàng không hiển thị: {n}",
  "sheets.paper.warn_clipped": "“{title}”: chữ bị cắt trong hàng: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": khung bản vẽ cắt mất hình ở 1:{scale} trên {paper}. Vừa khung khi: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": khung bản vẽ cắt mất hình ở 1:{scale} trên {paper}. Không tỉ lệ hay khổ giấy nào trong danh sách chứa được",
+ "sheets.paper.warn_off_stamp": "\"{title}\": khung tên che mất nó ở tỉ lệ 1:{scale} trên {paper}. Vừa khung khi: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": khung tên che mất nó ở tỉ lệ 1:{scale} trên {paper}. Không tỉ lệ hay khổ giấy nào trong danh sách chứa được",
  "sheets.paper.warn_heavy": "“{title}”: mô hình quá lớn cho một khung nhìn; đối tượng bị bỏ qua hoặc không che phần phía sau: {n}",
  "sheets.paper.warn_revisions": "Các sửa đổi cũ không hiển thị: {n}",
  "sheets.print.hint": "Trường: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · đã dừng",
  "sheets.print.failed": "Thất bại: {n}",
  "sheets.print.warnings": "Không vừa: {n}",
+ "sheets.print.unfilled": "Còn để trống: {n}",
  "sheets.print.overwrite": "Các tệp sẽ bị thay thế: {n}",
  "sheets.print.replace": "Thay thế",
  "sheets.print.saved_as": "Tệp đang được dùng, đã lưu thành {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Chủ nhiệm đồ án",
  "sheets.std.gost.doc_no": "Số hiệu TL",
  "sheets.std.iso.document_type": "Loại tài liệu",
+ "sheets.std.iso.project": "Dự án",
+ "sheets.std.iso.checker": "Kiểm tra",
+ "sheets.std.iso.format": "Khổ giấy",
  "sheets.cloud.hint": "Đám mây sửa đổi: nhấp các điểm quanh thay đổi trên một khung nhìn, Enter đặt, Esc hủy",
  "sheets.cloud.few": "Đám mây cần ít nhất 3 điểm",
- "sheets.cloud.no_view": "Bắt đầu đám mây trên một khung nhìn đặt trên bản vẽ"
+ "sheets.cloud.no_view": "Bắt đầu đám mây trên một khung nhìn đặt trên bản vẽ",
+ "sheets.redline.few": "Đánh dấu này cần thêm điểm",
+ "sheets.redline.hint": "Đánh dấu: nhấp các điểm trên tờ bản vẽ, Enter hoặc nhấp đúp để đặt, Esc để hủy",
+ "sheets.redline.need_text": "Hãy nhập nội dung đánh dấu trong cửa sổ vấn đề trước"
 }

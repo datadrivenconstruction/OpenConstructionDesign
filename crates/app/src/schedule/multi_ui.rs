@@ -59,6 +59,7 @@ struct Form {
     sort: String,
     filters: String,
     totals: bool,
+    levels: Vec<i64>,
 }
 
 thread_local! {
@@ -88,6 +89,7 @@ fn form_of(d: &MultiDef) -> Form {
         sort: multi::sort_text(&d.sort),
         filters: multi::filters_text(&d.filters),
         totals: d.totals,
+        levels: d.levels.clone(),
     }
 }
 
@@ -111,6 +113,7 @@ fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
         sort: multi::parse_sort(&f.sort),
         group: multi::parse_keys(&f.group),
         totals: f.totals,
+        levels: f.levels.clone(),
     }
 }
 
@@ -227,7 +230,8 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         kit::empty_note(ui, tr("schm.ui.none"), Some(tr("schm.ui.none_hint")));
         return;
     };
-    definition_form(ui, &th, &mut form, ru);
+    let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
+    definition_form(ui, &th, &mut form, &levels, ru);
     let dirty = st.defs.get(st.sel).map(form_of).as_ref() != Some(&form);
     st.form = Some(form.clone());
     ui.horizontal(|ui| {
@@ -301,7 +305,7 @@ fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
     multi::save(ed, &st.defs).err()
 }
 
-fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, ru: bool) {
+fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, levels: &[(i64, String)], ru: bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     kit::labeled_row_id(ui, tr("schm.ui.name"), |ui, lid| {
         TextField::new(&mut f.name)
@@ -313,6 +317,24 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, ru: bool
     ui.horizontal_wrapped(|ui| {
         for (c, on) in Cat::ALL.iter().zip(f.cats.iter_mut()) {
             widgets::checkbox(ui, th, on, &c.title_in(ru));
+        }
+    });
+    let lang = crate::flag_lang(ru);
+    let scope = match f.levels.is_empty() {
+        true => super::Scope::Building,
+        false => super::Scope::Levels(f.levels.clone()),
+    };
+    let named: Vec<&str> = levels.iter().filter(|l| f.levels.contains(&l.0)).map(|l| l.1.as_str()).collect();
+    let words = match f.levels.is_empty() {
+        true => super::tl(lang, "shv.scope_all"),
+        false => named.join(", "),
+    };
+    kit::labeled_row_id(ui, tr("shv.scope"), |ui, _| {
+        if let Some(s) = super::ui::toolbar::scope_menu(ui, lang, &words, &words, levels, &scope) {
+            f.levels = match s {
+                super::Scope::Building => vec![],
+                super::Scope::Levels(ids) => ids,
+            };
         }
     });
     kit::labeled_row_id(ui, tr("schm.ui.columns"), |ui, lid| {

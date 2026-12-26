@@ -480,6 +480,12 @@ def clash_report(g):
     return page(g) + [("D", g.circ(7.75, 10.75, 13.25, 16.25)), ("D", g.circ(10.75, 10.75, 16.25, 16.25))]
 
 
+@icon("coordination", "Coordination")
+def coordination(g):
+    return [("F", g.rect(6.75, 10.75, 17.25, 21.25)), ("L", g.rect(2.75, 2.75, 14.25, 13.25)),
+            ("L", g.rect(9.75, 2.75, 21.25, 13.25)), ("L", g.rect(6.75, 10.75, 17.25, 21.25))]
+
+
 @icon("classify", "Classify")
 def classify(g):
     return [("S", g.p(("M", 3.75, 3.75), ("H", 11.75), ("L", 20.25, 12.25), ("L", 12.25, 20.25),

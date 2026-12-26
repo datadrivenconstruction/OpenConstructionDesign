@@ -101,6 +101,7 @@
  "dset.audit.outside": "Raamist väljas: {names}",
  "dset.audit.overlap": "Kattuvad: {names}",
  "dset.audit.stamp_empty": "Tiitelplokis tühi: {names}",
+ "dset.audit.axis_loose": "Teljed, mis ei asu ühelgi seinal ega postil: {names}",
  "dset.audit.build": "Joonise märkused: {names}",
  "dset.warn.rooms_max": "Suurendatud plaanidel on märgruume: {n}; veel {rest} muu suurusega jäetakse välja, ühe komplekti piir",
  "dset.title.foundation": "{level} vundamendiplaan",

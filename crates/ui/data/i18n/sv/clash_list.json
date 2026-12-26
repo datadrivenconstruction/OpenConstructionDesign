@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Tillämpa åtgärd",
  "clash_list.err.tol": "Tolerans: ange en längd (0 eller mer), t.ex. 50 eller 2 tum",
  "clash_list.sleeve_no_host": "Hylsan kräver en vägg eller platta i paret",
- "clash_list.err.gap": "Glapp: ange en längd (0 eller mer), t.ex. 50 eller 2 tum"
+ "clash_list.err.gap": "Glapp: ange en längd (0 eller mer), t.ex. 50 eller 2 tum",
+ "clash_list.fix_all": "Åtgärda alla liknande",
+ "clash_list.fix_all_apply": "Åtgärda {n}",
+ "clash_list.fix_all_done": "{fixed} av {found} korsningar åtgärdade i ett steg",
+ "clash_list.fix_all_hint": "Den valda åtgärden för varje korsning av samma system genom samma elementtyp; du ser antalet först och ett ångra återställer allt",
+ "clash_list.fix_all_none": "Inget att åtgärda i den här gruppen",
+ "clash_list.fix_all_preview": "{fixable} av {found} korsningar kan åtgärdas, {skipped} blir kvar"
 }

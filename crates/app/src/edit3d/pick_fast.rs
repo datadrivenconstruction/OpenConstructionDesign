@@ -241,6 +241,49 @@ mod tests {
     }
 
     #[test]
+    fn the_editor_and_a_viewer_hit_the_same_distance() {
+        let mut rng = Rng(0x0BAD_5EED_1234_5678);
+        let meshes: Vec<Arc<SceneMesh>> = (0..3).map(|_| Arc::new(soup(&mut rng, 2500, 20.0))).collect();
+        let proto = Arc::new(soup(&mut rng, 400, 2.0));
+        let inst: Vec<Inst> = (0..20)
+            .map(|k| Inst {
+                m: Mat4::from_translation(rng.v(20.0)),
+                element: k,
+            })
+            .collect();
+        let mut view = ddc_view::Viewer::from_parts(vec![ddc_view::Part {
+            meshes,
+            instanced: vec![Instanced::new(1, proto, inst)],
+            ..Default::default()
+        }]);
+        view.fit(1.0);
+        let mut bodies = vec![body(Src::Scene(vec![0, 1, 2]))];
+        bodies.extend((0..20).map(|k| body(Src::Inst { g: 0, k })));
+        let mut hits = 0;
+        for x in 0..20 {
+            for y in 0..20 {
+                let (px, py) = (x as f32 * 30.0 + 15.0, y as f32 * 30.0 + 15.0);
+                let r = view.camera.ray(px / 300.0 - 1.0, 1.0 - py / 300.0, 1.0);
+                let editor = bodies
+                    .iter()
+                    .filter_map(|b| b.nearest(view.scene(), &r, &|_| true))
+                    .map(|h| h.0)
+                    .min_by(f32::total_cmp);
+                let viewer = view.pick(px, py, (600, 600)).map(|h| h.t);
+                match (editor, viewer) {
+                    (None, None) => {}
+                    (Some(a), Some(b)) => {
+                        hits += 1;
+                        assert!((a - b).abs() <= 1e-3 * (1.0 + a), "{a} vs {b}");
+                    }
+                    (a, b) => panic!("pixel {px} {py}: editor {a:?}, viewer {b:?}"),
+                }
+            }
+        }
+        assert!(hits > 50, "too few hits ({hits}) to compare");
+    }
+
+    #[test]
     fn hit_key_changes_with_pointer_camera_and_section() {
         use crate::edit3d::math::Cam;
         use ddc_render::Aabb;

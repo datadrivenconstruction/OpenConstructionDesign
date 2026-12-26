@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Змінити словами: {only}",
+ "ai.sel_edit.hint": "напр.: відчинятися в коридор",
+ "ai.sel_edit.send": "Змінити",
+ "ai.sel_edit.cancel": "Скасувати",
+ "ai.sel_edit.no_key": "Спочатку підключіть модель ШІ",
+ "ai.sel_edit.connect": "Підключити",
+ "ai.sel_edit.busy": "Помічник ще працює",
+ "ai.sel_edit.only": "Лише: {only}",
+ "ai.sel_edit.only_tip": "Помічник змінює лише ці елементи. Натисніть, щоб зняти обмеження.",
+ "ai.sel_edit.refused": "Не змінено: це редагування обмежене елементами {only}."
+}

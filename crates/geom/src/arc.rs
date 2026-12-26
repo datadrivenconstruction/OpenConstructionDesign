@@ -9,7 +9,7 @@
 
 use crate::cut::{cut_prism, CutBody, CutError, Cutter};
 use crate::grid::{bbox_of, Bbox, BoxGrid};
-use crate::layered::{layer_footprints, Cap, JoinError, LayerQty, Opening, Strip};
+use crate::layered::{layer_footprints, Cap, Fault, Faults, JoinError, LayerQty, Opening, Strip};
 use crate::math::{v2, Tol, V2};
 use crate::rooms::Region;
 
@@ -558,7 +558,7 @@ fn end_info(s: &Strip, ax: &Axis, at_b: bool) -> EndInfo {
     }
 }
 
-fn remap(e: JoinError, map: &[usize]) -> JoinError {
+pub(crate) fn remap(e: JoinError, map: &[usize]) -> JoinError {
     use JoinError::*;
     let m = |i: usize| map.get(i).copied().unwrap_or(i);
     match e {
@@ -608,6 +608,16 @@ pub fn arc_walls_with(
     prefs: &[crate::layered::JoinPrefs],
     tol: Tol,
 ) -> Result<Walls, JoinError> {
+    arc_walls_all(strips, bulges, prefs, tol).map_err(Faults::first)
+}
+
+/// `arc_walls_with` that reports every node of straight walls it cannot solve, not only the first.
+pub(crate) fn arc_walls_all(
+    strips: &[Strip],
+    bulges: &[f64],
+    prefs: &[crate::layered::JoinPrefs],
+    tol: Tol,
+) -> Result<Walls, Faults> {
     let mut axes = Vec::with_capacity(strips.len());
     for (i, s) in strips.iter().enumerate() {
         let b = bulges.get(i).copied().unwrap_or(0.0);
@@ -618,10 +628,10 @@ pub fn arc_walls_with(
         let finite = [s.offset0, s.base, s.height].iter().all(|v| v.is_finite())
             && s.layers.iter().all(|l| l.thickness.is_finite());
         if !finite {
-            return Err(JoinError::NonFinite { strip: i });
+            return Err(JoinError::NonFinite { strip: i }.into());
         }
         if s.layers.is_empty() {
-            return Err(JoinError::NoLayers { strip: i });
+            return Err(JoinError::NoLayers { strip: i }.into());
         }
         let ax =
             ArcAxis::new(s.a, s.b, b, tol).map_err(|cause| JoinError::Arc { strip: i, cause })?;
@@ -632,7 +642,8 @@ pub fn arc_walls_with(
                     cause: ArcError::CrossesCenter {
                         layer: layer.min(s.layers.len() - 1),
                     },
-                });
+                }
+                .into());
             }
         }
         axes.push(Axis::Arc(ax));
@@ -645,7 +656,13 @@ pub fn arc_walls_with(
         .iter()
         .map(|&i| prefs.get(i).copied().unwrap_or([None, None]))
         .collect();
-    let joined = crate::layered::join_with(&lines, &lp, tol).map_err(|e| remap(e, &line_idx))?;
+    let joined = crate::layered::join_all(&lines, &lp, tol).map_err(|Faults(v)| {
+        let of = |f: Fault| Fault {
+            err: remap(f.err, &line_idx),
+            ends: f.ends.iter().map(|&(i, b)| (line_idx[i], b)).collect(),
+        };
+        Faults(v.into_iter().map(of).collect())
+    })?;
     let mut line_pieces: Vec<Option<Vec<crate::layered::LayerPieces>>> = vec![None; strips.len()];
     for (k, p) in line_idx.iter().zip(joined.pieces) {
         line_pieces[*k] = Some(p);

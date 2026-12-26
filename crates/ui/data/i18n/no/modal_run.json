@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Bygger beregningsmodellen fra bygningen, henter massen fra stavenes tettheter, dekkene og de permanente lasttilfellene, finner de første egenformene og lagrer beregningen. Svingeformene vises deretter i vinduet Dimensjonerende verdier og i 3D.",
+ "modal.err.no_mass": "Konstruksjonen har ingen masse: angi en tetthet for stavenes materialer.",
+ "cmd.str.modal_run": "Kjør modalanalyse",
+ "modal.done": "Modalanalyse: {n} egenformer, første periode {t} s. Kontrolleres av en kvalifisert ingeniør.",
+ "modal.err.no_members": "Ingenting å analysere: bygningen har ingen bærende søyle, bjelke eller avstiver.",
+ "modal.err.no_section": "Et bærende element mangler tverrsnitt eller materiale: gi det en type med begge.",
+ "modal.err.other": "Modalanalysen kunne ikke kjøres: {why}",
+ "modal.err.unstable": "Konstruksjonen kan bevege seg fritt: den har ingen opplagre eller danner en mekanisme. Legg til fundamenter under søylene eller koble sammen elementene."
+}

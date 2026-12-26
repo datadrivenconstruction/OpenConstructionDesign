@@ -1,0 +1,19 @@
+{
+ "requant.title": "工程量已重新计算",
+ "requant.show": "显示列表",
+ "requant.area": "面积",
+ "requant.volume": "体积",
+ "requant.length": "长度",
+ "requant.surface": "表面积",
+ "requant.perimeter": "周长",
+ "requant.count": "数量",
+ "requant.line": {
+  "other": "有 # 项工程量发生变化：此版本的计算方法不同。在保存之前文件保持不变。"
+ },
+ "requant.old.title": "原有数值",
+ "requant.old.warn": "此项目的工程量并非由本版本计算。导出或发送的内容带有原有数值。",
+ "requant.newer": "此项目由更新的版本计算，工程量按原样显示。",
+ "requant.continue": "继续",
+ "requant.recalc": "重新计算",
+ "requant.moved": "已移动的构件：{n}"
+}

@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "ไฟล์บนดิสก์จะถูกแทนที่ รวมถึงการแก้ไขของคุณที่ยังไม่ได้บันทึก",
+ "ai.save_project.offer": "บันทึกโครงการ {file} หรือไม่",
+ "ai.save_project.save": "บันทึกโครงการ",
+ "ai.save_project.sent": "เริ่มบันทึกแล้ว",
  "ai.tool.export_pdf": "กำลังส่งออกแผ่นงานเป็น PDF",
  "ai.tool.export_xlsx": "กำลังส่งออกไฟล์ XLSX",
- "ai.tool.save_project": "กำลังเสนอให้บันทึกโครงการ",
- "ai.save_project.offer": "บันทึกโครงการ {file} หรือไม่",
- "ai.save_project.note": "ไฟล์บนดิสก์จะถูกแทนที่ รวมถึงการแก้ไขของคุณที่ยังไม่ได้บันทึก",
- "ai.save_project.save": "บันทึกโครงการ",
- "ai.save_project.sent": "เริ่มบันทึกแล้ว"
+ "ai.tool.save_project": "กำลังเสนอให้บันทึกโครงการ"
 }

@@ -7,6 +7,7 @@
 //! dragging the ring rotates the camera around Z only. Projection is switched by the view-bar
 //! button (`overlay.rs`); it is not duplicated here. Colors come from tokens only.
 
+use crate::off_why::Why as _;
 use super::Nav;
 use crate::viewport::{inside_convex, Viewport};
 use ddc_render::glam::{Mat3, Vec2, Vec3};
@@ -530,6 +531,10 @@ pub fn show(
         c + egui::Vec2::new(-SIZE * 1.45, SIZE * 1.45),
         egui::Vec2::splat(th.d().control + 4.0),
     );
+    // the row of view buttons stands on a plate of its own, not as loose glyphs on the model
+    let row = home.union(home.translate(egui::Vec2::new(-(th.d().control + 6.0) * CLUSTER.len() as f32, 0.0)));
+    let edge = egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.overlay"));
+    ui.painter().rect(row.expand(ddc_ui::theme::space::XXS), th.radius("md"), th.c("bg.canvas_chip"), edge, egui::StrokeKind::Inside);
     let home_tip = v.nav.t("v3d.home.tip").to_owned();
     let home_resp = ui
         .scope_builder(egui::UiBuilder::new().max_rect(home), |ui| {
@@ -588,7 +593,7 @@ pub fn show(
             })
             .inner;
         let resp = match off {
-            Some(why) => resp.on_disabled_hover_text(format!("{}: {}", v.nav.t(key), v.nav.t(why))),
+            Some(why) => resp.why_hover(format!("{}: {}", v.nav.t(key), v.nav.t(why))),
             None => resp,
         };
         orbit_hot |= resp.hovered();

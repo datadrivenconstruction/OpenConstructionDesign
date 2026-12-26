@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-import os, sys, unittest
+import os, pathlib, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n_work  # noqa: E402
@@ -15,6 +15,22 @@ class Registry(unittest.TestCase):
         codes = i18n_work.locales()
         self.assertEqual(len(codes), 45)
         self.assertEqual(codes[:2], ["en", "ru"])
+
+
+class Gaps(unittest.TestCase):
+    def test_doubled_keys_are_reported_within_and_across_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, b = pathlib.Path(d, "a.json"), pathlib.Path(d, "b.json")
+            a.write_text('{"x": "1", "x": "1", "y": {"one": "o", "other": "p"}}', encoding="utf-8")
+            b.write_text('{"y": "2"}', encoding="utf-8")
+            self.assertEqual(i18n_work.doubled([a, b]), [("x", "a.json", "a.json"), ("y", "a.json", "b.json")])
+
+    def test_only_listed_keys_may_be_missing_from_a_full_locale(self):
+        en, _ = i18n_work.load_en()
+        allowed = i18n_work.untranslated()
+        for loc in i18n_work.locales():
+            if loc != "en" and not i18n_work.is_variant(loc):
+                self.assertEqual([k for k in i18n_work.diff(loc, en)[0] if k not in allowed], [], loc)
 
 
 class Hashes(unittest.TestCase):

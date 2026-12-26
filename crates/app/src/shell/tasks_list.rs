@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! All running tasks: the list behind the "+N" of the status bar, with a Cancel for each task
 //! that has one. Work whose own window is closed is a task here too.
+use crate::off_why::Why as _;
 use super::tasks_ui::{self, Source, SOURCES};
 use super::EditorApp;
 use crate::jobs::JobView;
@@ -20,6 +21,7 @@ pub struct Quiet {
     pub open: fn(&mut EditorApp),
 }
 
+/// The bar shows the first that runs: what the person started stands before view building.
 pub const QUIET: &[Quiet] = &[
     Quiet {
         source: Source {
@@ -34,6 +36,42 @@ pub const QUIET: &[Quiet] = &[
             cancel: |_| crate::deliver::ui::stop(),
         },
         open: |_| crate::deliver::ui::show_again(),
+    },
+    Quiet {
+        source: Source {
+            view: |a| a.paged.as_ref().and_then(|p| p.view()),
+            cancel: |a| {
+                if let Some(p) = &mut a.paged {
+                    p.cancel();
+                }
+            },
+        },
+        open: |a| a.view3d = true,
+    },
+    Quiet {
+        source: Source {
+            view: |a| a.opening.as_ref().and_then(|o| o.view()),
+            cancel: |_| {},
+        },
+        open: |a| a.view3d = true,
+    },
+    Quiet {
+        source: Source {
+            view: |a| a.warm.as_ref().and_then(|w| w.view()),
+            cancel: |a| {
+                if let Some(w) = &a.warm {
+                    w.cancel();
+                }
+            },
+        },
+        open: |a| a.view3d = true,
+    },
+    Quiet {
+        source: Source {
+            view: |a| a.view_write.view(),
+            cancel: |a| a.view_write.cancel(),
+        },
+        open: |_| {},
     },
     Quiet {
         source: Source {
@@ -234,7 +272,7 @@ fn entry(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> bool {
                 Button::secondary(&label).min_width(tasks_ui::CANCEL_W).show(ui, th)
             })
             .inner;
-        let r = r.on_hover_text(tip).on_disabled_hover_text(c.t("job.cancelling"));
+        let r = r.on_hover_text(tip).why_hover(c.t("job.cancelling"));
         stop = r.clicked();
     });
     if !v.cancellable {

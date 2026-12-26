@@ -50,8 +50,8 @@
  "deliver.card.after": "Tras Aplicar, escriba estos archivos",
  "deliver.card.folder": "en {dir}",
  "deliver.busy": "Archivos no escritos: hay otra entrega en curso. Cuando termine, abra Archivo > Planos y archivos.",
+ "deliver.busy_apply": "No aplicado: hay otra entrega en curso. Vuelva a aplicar cuando termine.",
  "deliver.done.undo_keeps": "Deshacer no borra estos archivos.",
  "deliver.card.exists": "{name} ya existe: se conserva y el nuevo archivo recibe un nombre libre",
- "deliver.card.replace": "Reemplazar {name}",
- "deliver.busy_apply": "No aplicado: hay otra entrega en curso. Vuelva a aplicar cuando termine."
+ "deliver.card.replace": "Reemplazar {name}"
 }

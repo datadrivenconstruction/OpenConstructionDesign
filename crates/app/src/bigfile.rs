@@ -476,10 +476,11 @@ pub fn start(a: &mut EditorApp, path: PathBuf) {
         "ifc" | "ifczip" => {
             let p = path.clone();
             let mp = model_file(a);
+            let lang = crate::ui_lang().code();
             Running::Ifc(
                 path.clone(),
                 Job::spawn("job.title.import", move |c: &Arc<Progress>| {
-                    let pl = ddc_io::ifc::plan_file(&p, c).map_err(|e| e.to_string())?;
+                    let pl = ddc_io::words::saying_in(lang, || ddc_io::ifc::plan_file(&p, c)).map_err(|e| e.to_string())?;
                     let Some((mp, since)) = mp else {
                         return Ok(IfcDone::Plan(Arc::new(pl)));
                     };
@@ -774,7 +775,10 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
             match $j.poll() {
                 Poll::Running => return Some(r),
                 Poll::Cancelled => {
-                    status(a, "job.cancelled", None);
+                    match $j.ctl.out_of_memory() {
+                        true => crate::open::build::starved(a, &$j.ctl),
+                        false => status(a, "job.cancelled", None),
+                    }
                     return None;
                 }
                 Poll::Failed(e) => {

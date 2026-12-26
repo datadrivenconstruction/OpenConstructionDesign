@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Бөлүнгөн көрүнүштүн аралыгы",
+ "fsheet.noface": "{at}: мындай аталыштагы бет же тешик жок",
+ "fsheet.front": "Алдыңкы көрүнүш",
+ "fsheet.side": "Капталдан көрүнүш",
+ "fsheet.top": "Үстүнөн көрүнүш",
+ "fsheet.iso": "Изометриялык көрүнүш",
+ "fsheet.exploded": "Ажыратылган көрүнүш",
+ "fsheet.parts": "Бөлүктөрдүн тизмеси",
+ "fsheet.part": "Бөлүк",
+ "fsheet.size": "Өлчөмү",
+ "fsheet.holes": "Тешиктер",
+ "fsheet.depth": "Тереңдиги",
+ "fsheet.through": "тешип өтүүчү",
+ "fsheet.tolerances": "Чектик четтөөлөр",
+ "fsheet.general": "Жалпы чектик четтөө {t}",
+ "fsheet.worst": "Эң начар учур",
+ "fsheet.statistical": "Статистикалык",
+ "fsheet.free": "{part} бош: {axes}",
+ "fsheet.repeats": "{mate} байланышы {earlier} байланышын кайталайт"
+}

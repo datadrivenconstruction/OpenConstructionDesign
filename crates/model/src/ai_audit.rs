@@ -555,4 +555,19 @@ mod tests {
         assert!(m.ai_policy("egress.snapshots").unwrap().is_some(), "source keeps its grants");
         assert_eq!(m.audit_list(0, 10).unwrap().len(), 1);
     }
+
+    #[test]
+    fn a_shared_copy_of_changed_content_verifies() {
+        let ns = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let dir = std::env::temp_dir().join(format!("ddc-copysum-{}-{ns}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (saved, shared) = (dir.join("saved.ddc"), dir.join("shared.ddc"));
+        Model::open(":memory:").unwrap().snapshot_to(&saved).unwrap();
+        let mut m = Model::open(saved.to_str().unwrap()).unwrap();
+        m.add_level("Added", 9.0).unwrap();
+        m.save_shared_copy(&shared, false, &mut |_, _| Ok(())).unwrap();
+        assert!(matches!(crate::file::verify_file(&shared).unwrap(), crate::file::Verified::Ok));
+        drop(m);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

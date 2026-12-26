@@ -5,6 +5,7 @@
 //! connected. A connection keeps the project lock alive until it is closed. Network work runs on a
 //! worker thread; the window polls it.
 
+use crate::off_why::Why as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -670,7 +671,7 @@ pub(crate) fn blocked(a: &EditorApp) -> Option<String> {
 
 /// Saves the model, builds the revision and sends it: only from the second press of the page.
 pub(crate) fn send(a: &mut EditorApp) {
-    if blocked(a).is_none() {
+    if blocked(a).is_none() && crate::file_pick::old_figures_ok() {
         start_publish(a);
     }
 }
@@ -733,7 +734,7 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
             }
             let (label, tip, busy) = (c.t("erp.last.check"), c.t("erp.last.check_tip"), c.t("erp.busy"));
             let r = ui.add_enabled_ui(step.is_none(), |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, &th)).inner;
-            k.status = r.on_disabled_hover_text(busy).clicked();
+            k.status = r.why_hover(busy).clicked();
             k.close = step.is_none() && crate::ui_kit::secondary_button(ui, c.t("erp.disconnect")).clicked();
         });
     } else if let Some(w) = &a.erp.offer {

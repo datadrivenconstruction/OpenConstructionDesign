@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Або файл зображення (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Шлях до зображення PNG або JPEG",
  "mat_texture.tex.browse": "Огляд…",
+ "mat_texture.tex.normal_map": "Карта рельєфу",
+ "mat_texture.tex.rough_map": "Карта шорсткості",
+ "mat_texture.tex.map_remove": "Прибрати",
+ "mat_texture.tex.map_tip": "Необов’язкове зображення, укладається як текстура",
  "mat_texture.tex.embed": "Зберегти в проєкті",
  "mat_texture.tex.embed_tip": "Зберігає зображення всередині файлу проєкту, щоб воно переміщувалось разом з ним",
  "mat_texture.tex.use_image": "Використати зображення",
  "mat_texture.tex.hint": "Показується в реалістичному стилі на режимах «Збалансовано» і «Максимум». Розмір у метрах, однаковий для всіх елементів.",
  "mat_texture.tex.bad_image": "Це не читабельне зображення PNG або JPEG (не більше 8192 px по стороні)",
  "mat_texture.tex.too_big": "Зображення більше 4 МБ: використайте шлях до файлу або менше зображення",
- "mat_texture.tex.use_image_off": "Спершу введіть шлях до файлу зображення"
+ "mat_texture.tex.use_image_off": "Спершу введіть шлях до файлу зображення",
+ "mat_texture.tex.tone_map": "Картинка тону",
+ "mat_texture.tex.tone_size": "Розмір тону",
+ "mat_texture.tex.tone_tip": "Другий шар кольору поверх текстури з кроком до 2000 м: потьоки та тональні переходи великої стіни. Білий не змінює колір."
 }

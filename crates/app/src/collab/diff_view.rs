@@ -6,6 +6,7 @@
 //! element key. Filters narrow the list; added and changed elements can be tinted in the views
 //! (removed ones have no body here and stay boxes), and the views can show the changes only.
 
+use crate::ui_kit::GridExt as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -164,7 +165,7 @@ pub fn tint_legend(
 pub fn table_grid(ui: &mut egui::Ui, c: &Catalog, v: &[TableDiff]) {
     egui::Grid::new("ddc.recover.diff")
         .num_columns(4)
-        .show(ui, |ui| {
+        .show_sided(ui, "ddc.recover.diff", |ui| {
             for k in [
                 "recover.diff.table",
                 "recover.diff.added",
@@ -634,7 +635,7 @@ fn change_table(ui: &mut egui::Ui, a: &EditorApp, e: &ElementDiff) {
             egui::Grid::new("ddc.diff.changes.grid")
                 .num_columns(4)
                 .striped(true)
-                .show(ui, |ui| {
+                .show_sided(ui, "ddc.diff.changes.grid", |ui| {
                     for k in [
                         "collab_diff.diff.col.group",
                         "collab_diff.diff.col.field",

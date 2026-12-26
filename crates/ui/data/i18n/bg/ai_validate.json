@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Отворът не се побира в стената: {0}",
  "ai.issue.opening_overlap": "Отворът се припокрива с отвор {0}",
  "ai.issue.wall_warning": "Стена: {0}",
+ "ai.issue.loose_end": "{0}: единият край вече не лежи на нищо",
+ "ai.issue.not_followed": "{0} беше на преместената ос и не я последва",
  "ai.issue.cut_warning": "Отрязване: {0}",
  "ai.issue.room_open": "Помещението не е затворено",
  "ai.issue.material_unknown": "Няма материал с име „{0}“ в проекта: Приложи ще добави нов със стандартни свойства",

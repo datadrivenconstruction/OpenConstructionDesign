@@ -13,7 +13,7 @@ use ddc_model::{
 
 use super::dset_blocks::{OPENING_TYPES, TOTAL};
 use super::dset_content::Content;
-use super::output::{builtin_table, section_marks, stamp_from_project};
+use super::output::{builtin_table, listed_sheets, section_marks, stamp_from_project};
 use super::stamp_tpl::{is_profile, sheet_template, CellSource, OwnStamp, StampTemplate, STAMP_TEMPLATE_FIELD};
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
@@ -52,6 +52,8 @@ pub struct SheetRefs {
     pub callouts: Vec<super::Callout>,
     /// Views drawn in parts, by viewport.
     pub parts: Vec<super::view_part::PlacedPart>,
+    /// The sheet a view placed on a set comes from, by viewport.
+    pub origins: BTreeMap<i64, (i64, String)>,
 }
 
 impl SheetRefs {
@@ -61,6 +63,7 @@ impl SheetRefs {
             placements: m.view_placements().map_err(me)?,
             callouts: super::dset_callout::callouts(m)?,
             parts: super::view_part::placed(m)?,
+            origins: super::links::origins(m)?,
         })
     }
 }
@@ -87,6 +90,10 @@ pub struct Composed {
     pub placed: Vec<Placed>,
     /// What did not fit on the sheet: shown on the canvas, in the preview and in the print report.
     pub warnings: Vec<String>,
+    /// Empty tables, "not given" lines, text keys and fields left on the sheet.
+    pub unfilled: Vec<String>,
+    /// How many of the first `unfilled` are tables the model has nothing to list in.
+    pub blank: usize,
 }
 
 fn me(e: ddc_model::Error) -> SheetError {
@@ -126,6 +133,9 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
         return Ok(d);
     }
     let mut d = plain_drawing(m, v)?;
+    if let ViewRef::Plan { level, .. } = v.view {
+        m.apply_plan_phases(level, &mut d).map_err(me)?;
+    }
     if let Some(only) = &only {
         ddc_model::Model::isolate_prims(&mut d.prims, only);
         let plan = matches!(v.view, ViewRef::Plan { .. });
@@ -400,6 +410,11 @@ fn auto_fields(
     } else {
         put("sheet", format!("{pos}/{total}"));
         put("identification", s.number.clone());
+        put("format", s.paper.clone());
+        if s.fields.contains_key(ddc_model::DSET_FIELD) {
+            const DRAWING: &str = "names.title.document_type";
+            put("document_type", Some((ctx.text)(DRAWING)).filter(|t| t != DRAWING).unwrap_or_default());
+        }
         put(
             "issue_date",
             last.map(|r| r.date.clone()).unwrap_or_default(),
@@ -486,106 +501,113 @@ impl SheetDrawing {
     /// that do not fit the box entirely are dropped; view captions (Titles layer) are left alone.
     pub fn clip(&mut self, k: usize, r: [f64; 4]) {
         let marks = std::mem::take(&mut self.marks);
-        for (vp, m) in marks {
-            if vp != Some(k) {
-                self.marks.push((vp, m));
-                continue;
-            }
-            // an arc the crop crosses is cut as the line through its points
-            let m = match m {
-                Mark::Arc { .. } if !m.stroke_points(0.05).iter().all(|&p| inside(p, r)) => m.flat(0.05),
-                m => m,
-            };
-            match m {
-                Mark::Line {
-                    pts,
-                    closed,
-                    weight,
-                    rgb,
-                    layer,
-                } => {
-                    if pts.iter().all(|&p| inside(p, r)) || layer == TITLES {
-                        self.marks.push((
+        clip_marks(marks, &mut self.marks, k, r);
+        // a mark cut away takes its link with it
+        self.links.retain(|l| l.view != Some(k) || (inside([l.rect[0], l.rect[1]], r) && inside([l.rect[0] + l.rect[2], l.rect[1] + l.rect[3]], r)));
+    }
+}
+
+/// [`SheetDrawing::clip`] of `marks` into `out`.
+pub(super) fn clip_marks(marks: Vec<(Option<usize>, Mark)>, out: &mut Vec<(Option<usize>, Mark)>, k: usize, r: [f64; 4]) {
+    for (vp, m) in marks {
+        if vp != Some(k) {
+            out.push((vp, m));
+            continue;
+        }
+        // an arc the crop crosses is cut as the line through its points
+        let m = match m {
+            Mark::Arc { .. } if !m.stroke_points(0.05).iter().all(|&p| inside(p, r)) => m.flat(0.05),
+            m => m,
+        };
+        match m {
+            Mark::Line {
+                pts,
+                closed,
+                weight,
+                rgb,
+                layer,
+            } => {
+                if pts.iter().all(|&p| inside(p, r)) || layer == TITLES {
+                    out.push((
+                        vp,
+                        Mark::Line {
+                            pts,
+                            closed,
+                            weight,
+                            rgb,
+                            layer,
+                        },
+                    ));
+                    continue;
+                }
+                let mut path = pts;
+                if closed && path.len() > 2 {
+                    path.push(path[0]);
+                }
+                let mut cur: Vec<[f64; 2]> = vec![];
+                let flush = |cur: &mut Vec<[f64; 2]>, out: &mut Vec<(Option<usize>, Mark)>| {
+                    if cur.len() >= 2 {
+                        out.push((
                             vp,
                             Mark::Line {
-                                pts,
-                                closed,
+                                pts: std::mem::take(cur),
+                                closed: false,
                                 weight,
                                 rgb,
                                 layer,
                             },
                         ));
-                        continue;
                     }
-                    let mut path = pts;
-                    if closed && path.len() > 2 {
-                        path.push(path[0]);
-                    }
-                    let mut cur: Vec<[f64; 2]> = vec![];
-                    let flush = |cur: &mut Vec<[f64; 2]>, out: &mut Vec<(Option<usize>, Mark)>| {
-                        if cur.len() >= 2 {
-                            out.push((
-                                vp,
-                                Mark::Line {
-                                    pts: std::mem::take(cur),
-                                    closed: false,
-                                    weight,
-                                    rgb,
-                                    layer,
-                                },
-                            ));
-                        }
-                        cur.clear();
-                    };
-                    for w in path.windows(2) {
-                        let (a, b) = (w[0], w[1]);
-                        match clip_seg(a, b, r) {
-                            None => flush(&mut cur, &mut self.marks),
-                            Some((t0, t1)) => {
-                                let at =
-                                    |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-                                let (p, q) = (at(t0), at(t1));
-                                if t0 > 0.0 || cur.is_empty() {
-                                    flush(&mut cur, &mut self.marks);
-                                    cur.push(p);
-                                }
-                                cur.push(q);
-                                if t1 < 1.0 {
-                                    flush(&mut cur, &mut self.marks);
-                                }
+                    cur.clear();
+                };
+                for w in path.windows(2) {
+                    let (a, b) = (w[0], w[1]);
+                    match clip_seg(a, b, r) {
+                        None => flush(&mut cur, out),
+                        Some((t0, t1)) => {
+                            let at =
+                                |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                            let (p, q) = (at(t0), at(t1));
+                            if t0 > 0.0 || cur.is_empty() {
+                                flush(&mut cur, out);
+                                cur.push(p);
+                            }
+                            cur.push(q);
+                            if t1 < 1.0 {
+                                flush(&mut cur, out);
                             }
                         }
                     }
-                    flush(&mut cur, &mut self.marks);
                 }
-                Mark::Fill {
-                    rings,
-                    gray,
-                    rgb,
-                    layer,
-                } => {
-                    let rings: Vec<Vec<[f64; 2]>> = rings
-                        .iter()
-                        .map(|g| clip_ring(g, r))
-                        .filter(|g| g.len() >= 3)
-                        .collect();
-                    if !rings.is_empty() {
-                        self.marks.push((
-                            vp,
-                            Mark::Fill {
-                                rings,
-                                gray,
-                                rgb,
-                                layer,
-                            },
-                        ));
-                    }
-                }
-                Mark::Text {
-                    pos, h, rot, ref s, ..
-                } if !text_inside(pos, h, rot, s, r) => {}
-                m => self.marks.push((vp, m)),
+                flush(&mut cur, out);
             }
+            Mark::Fill {
+                rings,
+                gray,
+                rgb,
+                layer,
+            } => {
+                let rings: Vec<Vec<[f64; 2]>> = rings
+                    .iter()
+                    .map(|g| clip_ring(g, r))
+                    .filter(|g| g.len() >= 3)
+                    .collect();
+                if !rings.is_empty() {
+                    out.push((
+                        vp,
+                        Mark::Fill {
+                            rings,
+                            gray,
+                            rgb,
+                            layer,
+                        },
+                    ));
+                }
+            }
+            Mark::Text {
+                pos, h, rot, ref s, ..
+            } if !text_inside(pos, h, rot, s, r) => {}
+            m => out.push((vp, m)),
         }
     }
 }
@@ -596,6 +618,7 @@ const TITLE_H: f64 = 3.5;
 const SCALE_H: f64 = 2.5;
 const BUBBLE_R: f64 = 4.0;
 const TITLE_DROP: f64 = 3.0;
+const SHEET_REF_H: f64 = 1.8;
 const TITLE_LIFT: f64 = 1.2;
 
 /// Title line of a view under `rect`: where the title text starts, and the line's height.
@@ -604,7 +627,7 @@ fn title_line(rect: [f64; 4]) -> (f64, f64) {
 }
 
 /// View caption under the viewport: number in a circle, name on a shelf line, scale under the shelf.
-pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &str, scale: f64, units: super::LengthUnits) {
+pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, from: Option<&str>, title: &str, scale: f64, units: super::LengthUnits) {
     if title.is_empty() {
         return;
     }
@@ -612,18 +635,21 @@ pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &st
     let (x, cy) = title_line(rect);
     let c = [rect[0] + r, cy];
     pen.line(arc_pts(c, r, 0.0, 360.0), true, 0.35, TITLES);
-    let dh = if text_w(detail, 3.0) > 1.6 * r {
-        3.0 * 1.6 * r / text_w(detail, 3.0)
-    } else {
-        3.0
+    // with the sheet the view comes from: its number above a line, that sheet below it, as in
+    // the mark on that sheet
+    let from = from.filter(|f| !f.trim().is_empty());
+    let mut put = |t: &str, h: f64, w: f64, y: f64| {
+        let h = if text_w(t, h) > w { h * w / text_w(t, h) } else { h };
+        pen.text([c[0] - text_w(t, h) / 2.0, y - h / 2.0], h, 0.0, t, TITLES);
     };
-    pen.text(
-        [c[0] - text_w(detail, dh) / 2.0, c[1] - dh / 2.0],
-        dh,
-        0.0,
-        detail,
-        TITLES,
-    );
+    match from {
+        Some(f) => {
+            put(detail, 2.5, 1.6 * r, cy + r * 0.45);
+            put(f, SHEET_REF_H, 1.7 * r, cy - r * 0.42);
+            pen.line(vec![[c[0] - r, cy], [c[0] + r, cy]], false, 0.25, TITLES);
+        }
+        None => put(detail, 3.0, 1.6 * r, cy),
+    }
     let sc = super::scale_text(scale, units);
     let len = text_w(title, th).max(text_w(&sc, sh)) + 4.0;
     pen.text([x, cy + TITLE_LIFT], th, 0.0, title, TITLES);
@@ -737,7 +763,7 @@ fn plan_marks(s: &SheetDef, level: i64, levels: &[(i64, String, f64)]) -> Vec<f6
 }
 
 /// The levels of the typical floor sheet `s` when its plan of `level` is one of them.
-fn typical_of(s: &SheetDef, level: i64) -> Option<Vec<i64>> {
+pub(super) fn typical_of(s: &SheetDef, level: i64) -> Option<Vec<i64>> {
     let t: Vec<i64> = s
         .fields
         .get(ddc_model::DSET_LEVELS)
@@ -934,6 +960,10 @@ pub(super) fn move_viewport(dr: &mut SheetDrawing, k: usize, d: [f64; 2]) {
     if let Some(t) = dr.transforms.get_mut(k) {
         mv(&mut t.0);
     }
+    for l in dr.links.iter_mut().filter(|l| l.view == Some(k)) {
+        l.rect[0] += d[0];
+        l.rect[1] += d[1];
+    }
 }
 
 /// Letter height and line step of the map data credit, mm.
@@ -973,6 +1003,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let mut wholes: Vec<Option<PlanView>> = vec![];
     let mut notes = vec![];
     let mut warnings = vec![];
+    let (mut empty, mut lost) = (vec![], vec![]);
     let (pens, gone) = super::sheet_pens(m, &s)?;
     if let Some(name) = gone {
         warnings.push(fill(ctx, "warn_pens", &name, 0));
@@ -992,7 +1023,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if heavy > 0 && matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)) {
             warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
         }
-        let mut d = view_drawing(m, v)?;
+        let mut d = ddc_model::perf::timed("sheet.views", || view_drawing(m, v))?;
         // what a set sheet shows of the view; room numbers are read before, off the model's plan
         let rooms = content.as_ref().is_none_or(Content::shows_rooms);
         let typical = match v.view {
@@ -1070,6 +1101,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         revisions: &revs,
     });
     let mut dr = compose_stamped(&spec, &styles, own_stamp.as_ref())?;
+    warnings.extend(super::family_sheet::redraw(&mut dr.marks, m, &s, ctx)?);
     let mut placed = vec![];
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
         true => super::North::of(m, &s.standard, ctx, north_of_set(&s))?,
@@ -1127,7 +1159,22 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             .iter()
             .find(|x| x.0 == *vid)
             .map_or("", |x| x.1.as_str());
-        view_title(&mut pen, below, detail, &v.title, v.scale, ctx.units);
+        let origin = refs.origins.get(vid);
+        view_title(&mut pen, below, detail, origin.map(|o| o.1.as_str()), &v.title, v.scale, ctx.units);
+        if let Some((sheet, _)) = origin.filter(|_| !v.title.is_empty()) {
+            let (x, cy) = title_line(below);
+            let r = BUBBLE_R;
+            dr.links.push(super::SheetLink {
+                view: Some(k),
+                rect: [x - 2.0 - 2.0 * r, cy - r, 2.0 * r, 2.0 * r],
+                sheet: *sheet,
+                viewport: None,
+            });
+        }
+        let mut pen = Pen {
+            out: &mut dr.marks,
+            vp: Some(k),
+        };
         if let ViewRef::Plan { level, .. } = v.view {
             let pm = PlanMarks {
                 levels: plan_marks(&s, level, &levels),
@@ -1144,6 +1191,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             move_viewport(&mut dr, k, shift);
             rects[k][0] += shift[0];
             rects[k][1] += shift[1];
+        }
+        let of_paper = |w: f64, h: f64| DrawArea::of(&s.standard, w, h).own(tpl.as_ref());
+        // the revision table stands on the title block and takes its share of the height
+        let over = if revs.is_empty() { 0.0 } else { (revs.len() + 2) as f64 * REV_ROW };
+        if let Some(w) = off_frame(&dr, k, v, rects[k], &s, &of_paper, over, ctx) {
+            warnings.push(w);
         }
         let b = d.bbox;
         placed.push(Placed {
@@ -1242,6 +1295,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         places.push((pid, p, m.schedule_split(pid).map_err(me)?));
     }
     let of_set = s.fields.contains_key(ddc_model::DSET_FIELD);
+    if vps.is_empty() && s.fields.get(ddc_model::DSET_FIELD).is_some_and(|k| k == "cover") {
+        let tops: Vec<f64> = places.iter().map(|p| p.1.pos.1).collect();
+        let reg = super::dset::Region::of(&s.standard, &s.paper)?;
+        super::dset_cover::draw(m, &mut dr.marks, &reg, &s.name, &tops, ctx.text)?;
+    }
+    // the tables of a set drawn so far: where each was put, and its rectangle
+    let mut drawn_at: Vec<((f64, f64), [f64; 4])> = vec![];
     for (n, (pid, p, sp)) in places.iter().enumerate() {
         let pid = *pid;
         // «doors@0-24»: rows 0..24 of the doors schedule, a part split across sheets
@@ -1272,6 +1332,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             Some(t) => Some(t),
             None => (ctx.schedules)(key),
         };
+        // a sheet without a revision yet is whole, every other table without a row is not
+        let revisions = key.starts_with("rev");
+        let bare = t.as_ref().is_some_and(|t| t.rows.is_empty()) && !revisions;
+        let unknown = t.is_none() && !revisions;
         let t = match t {
             Some(t) if total => Some(super::dset_blocks::with_total(m, key, t, ctx)?),
             t => t.map(|t| super::dset_blocks::without_total(t, ctx)),
@@ -1283,18 +1347,28 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             rows: vec![vec![(ctx.text)("sheets.paper.no_data")]],
             swatches: vec![],
         });
+        if bare {
+            empty.push(t.title.clone());
+        }
+        if unknown {
+            lost.push(t.title.clone());
+        }
         let own = match of_set {
             true => beside(&places, n, &t, &room),
             false => None,
         };
         let (room, max_h) = own.unwrap_or((room, sp.max_h));
+        // a table over this one that has grown moves it down
+        let over = drawn_at.iter().filter(|(q, r)| of_set && q.1 > p.pos.1 + 1.0 && (q.0 - p.pos.0).abs() < 1.0 && r[1] - TABLE_CLEAR < p.pos.1);
+        let top = over.map(|(_, r)| r[1] - TABLE_CLEAR).fold(p.pos.1, f64::min);
+        let from = dr.marks.len();
         let mut pen = Pen {
             out: &mut dr.marks,
             vp: None,
         };
         let drawn = draw_split(
             &mut pen,
-            [p.pos.0, p.pos.1],
+            [p.pos.0, top],
             &t,
             2.5,
             SCHED,
@@ -1303,6 +1377,11 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &room,
             ctx.text,
         );
+        drawn_at.push((p.pos, drawn.rect));
+        if let Some(list) = listed_sheets(m, key)? {
+            let list: Vec<(i64, String)> = list.into_iter().map(|s| (s.0, s.1.number)).collect();
+            super::links::list_rows(&mut dr, from, &list);
+        }
         if drawn.hidden > 0 {
             warnings.push(fill(ctx, "warn_hidden", &t.title, drawn.hidden));
         }
@@ -1343,19 +1422,94 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             scale: 1.0,
         });
     }
+    let (unfilled, blank) = super::unfilled::of(&dr, empty, lost, ctx.text);
     Ok(Composed {
         drawing: dr,
         placed,
         warnings,
+        unfilled,
+        blank,
     })
+}
+
+/// Plan and view scale denominators a view can be drawn at, finest first.
+const FITS: [f64; 13] = [20.0, 25.0, 50.0, 75.0, 100.0, 125.0, 150.0, 200.0, 250.0, 300.0, 500.0, 1000.0, 2000.0];
+
+/// Height taken by one row of the revision table, mm (rounded up).
+const REV_ROW: f64 = 8.0;
+/// A proposed scale or paper keeps this much to spare, mm: the estimate is not a composition.
+const SPARE: f64 = 2.0;
+
+/// The warning for view `k` when the frame cuts it or the title block covers it: the largest scale that
+/// holds it on this paper and the smallest paper that holds it at this scale, if any does.
+#[allow(clippy::too_many_arguments)]
+fn off_frame(
+    dr: &SheetDrawing,
+    k: usize,
+    v: &ViewportDef,
+    rect: [f64; 4],
+    s: &SheetDef,
+    area: &dyn Fn(f64, f64) -> DrawArea,
+    over: f64,
+    ctx: &Ctx,
+) -> Option<String> {
+    let here = area(dr.width, dr.height);
+    let (f, mut st) = (here.frame, here.stamp);
+    st[3] += over;
+    let off = |q: [f64; 4]| q[0] < f[0] - 1.0 || q[1] < f[1] - 1.0 || q[2] > f[2] + 1.0 || q[3] > f[3] + 1.0;
+    let under = |q: [f64; 4]| q[2] > st[0] + 1.0 && q[1] < st[3] - 1.0 && q[0] < st[2] - 1.0 && q[3] > st[1] + 1.0;
+    let boxes: Vec<[f64; 4]> = dr.marks.iter().filter(|m| m.0 == Some(k)).map(|m| super::dset::mark_box(&m.1)).collect();
+    if !boxes.iter().any(|&q| off(q) || under(q)) {
+        return None;
+    }
+    let b = boxes.into_iter().reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+    // the building shrinks with the scale, the marks around it keep their size
+    let (bw, bh) = (b[2] - b[0], b[3] - b[1]);
+    // a view that would fit the empty frame was pushed out of it, or is covered, by the title block
+    let framed = bw > f[2] - f[0] + 1.0 || bh > f[3] - f[1] + 1.0;
+    let at = |d: f64| {
+        let k = v.scale / d;
+        ((bw - rect[2]).max(0.0) + rect[2] * k, (bh - rect[3]).max(0.0) + rect[3] * k)
+    };
+    // in the frame, and beside the title block or above it: where the view is then moved to
+    let holds = |(w, h): (f64, f64), (pw, ph): (f64, f64)| {
+        let a = area(pw, ph);
+        let (w, h) = (w + SPARE, h + SPARE);
+        w <= a.frame[2] - a.frame[0]
+            && h <= a.frame[3] - a.frame[1]
+            && (w <= a.stamp[0] - a.frame[0] || h <= a.frame[3] - a.stamp[3] - over)
+    };
+    let scale = FITS.iter().copied().find(|&d| d > v.scale && holds(at(d), (dr.width, dr.height)));
+    let family = |p: &str| p.chars().take_while(char::is_ascii_alphabetic).collect::<String>();
+    let paper = super::papers()
+        .into_iter()
+        .filter(|p| *p != s.paper && family(p) == family(&s.paper))
+        .filter_map(|p| super::paper_size(&p, s.landscape).ok().map(|z| (p, z)))
+        .filter(|(_, z)| z.0 * z.1 > dr.width * dr.height && holds(at(v.scale), *z))
+        .min_by(|a, b| (a.1 .0 * a.1 .1).total_cmp(&(b.1 .0 * b.1 .1)))
+        .map(|p| p.0);
+    let fits: Vec<String> = scale.map(|d| format!("1:{d:.0}")).into_iter().chain(paper).collect();
+    let key = match (framed, fits.is_empty()) {
+        (true, false) => "sheets.paper.warn_off_frame",
+        (true, true) => "sheets.paper.warn_off_frame_none",
+        (false, false) => "sheets.paper.warn_off_stamp",
+        (false, true) => "sheets.paper.warn_off_stamp_none",
+    };
+    Some(
+        (ctx.text)(key)
+            .replace("{title}", &v.title)
+            .replace("{scale}", &format!("{:.0}", v.scale))
+            .replace("{paper}", &s.paper)
+            .replace("{fit}", &fits.join(", ")),
+    )
 }
 
 /// Space kept between two tables of a set when one has outgrown its place, mm.
 const TABLE_CLEAR: f64 = 2.0;
 
-/// A table of a set that is now wider than its place (a longer room name, say) stays off the one
-/// beside it: its room ends there, so its text wraps, and it may grow down to the table below.
-/// None: it fits as it is.
+/// A table of a set that has outgrown its place (a longer room name, a row more) stays off its
+/// neighbours: its room ends at the one beside it, so its text wraps, and it grows down as far as
+/// the tables below can give way. None: a table without a place of its own height.
 fn beside(
     places: &[(i64, ddc_model::SchedulePlace, ddc_model::ScheduleSplit)],
     n: usize,
@@ -1363,20 +1517,28 @@ fn beside(
     room: &Room,
 ) -> Option<(Room, f64)> {
     let (_, p, sp) = &places[n];
+    if sp.max_h <= 0.0 {
+        return None;
+    }
     let low = |y: f64, h: f64| if h > 0.0 { y - h } else { f64::NEG_INFINITY };
     let others = || places.iter().enumerate().filter(move |o| o.0 != n).map(|o| o.1);
     let next = others()
         .filter(|(_, o, s)| o.pos.0 > p.pos.0 + 1.0 && o.pos.1 > low(p.pos.1, sp.max_h) && low(o.pos.1, s.max_h) < p.pos.1)
-        .map(|(_, o, _)| o.pos.0)
-        .reduce(f64::min)?;
-    let free = Layout::new(t, &t.title, 2.5, room.right - p.pos.0, 1e6).width();
-    let right = (next - TABLE_CLEAR).min(room.right);
-    if p.pos.0 + free <= right {
-        return None;
-    }
-    let below = others().filter(|(_, o, _)| o.pos.1 < p.pos.1 - 1.0 && o.pos.0 < right && o.pos.0 > p.pos.0 - 1.0);
-    let max_h = below.map(|(_, o, _)| p.pos.1 - o.pos.1 - TABLE_CLEAR).reduce(f64::min).unwrap_or(0.0);
-    Some((Room { right, ..*room }, max_h))
+        .map(|(_, o, _)| o.pos.0 - TABLE_CLEAR)
+        .fold(room.right, f64::min);
+    let free = p.pos.0 + Layout::new(t, &t.title, 2.5, room.right - p.pos.0, 1e6).width();
+    // as wide as it was meant to be it keeps the whole sheet for its columns
+    let own = if free <= next { *room } else { Room { right: next, ..*room } };
+    let edge = free.min(next);
+    let below: Vec<_> = others().filter(|(_, o, _)| o.pos.1 < p.pos.1 - 1.0 && o.pos.0 < edge && o.pos.0 > p.pos.0 - 1.0).collect();
+    let floor = if edge > room.stamp[0] { room.stamp[1] } else { room.bottom };
+    let kept: f64 = below.iter().map(|(_, _, s)| s.max_h + 2.0 * TABLE_CLEAR).sum();
+    let fall = if below.iter().all(|(_, o, s)| (o.pos.0 - p.pos.0).abs() < 1.0 && s.max_h > 0.0) {
+        p.pos.1 - floor - kept
+    } else {
+        below.iter().map(|(_, o, _)| p.pos.1 - o.pos.1 - TABLE_CLEAR).fold(f64::INFINITY, f64::min)
+    };
+    Some((own, fall.max(sp.max_h)))
 }
 
 /// Build message from the catalog: `{title}` — the table, `{n}` — how many rows.
@@ -1418,6 +1580,9 @@ impl SheetDrawing {
             tf(&mut t.0);
             t.2 /= f;
         }
+        for l in &mut self.links {
+            l.rect = [l.rect[0] * f + dx, l.rect[1] * f + dy, l.rect[2] * f, l.rect[3] * f];
+        }
         if let Some(lg) = &mut self.logo {
             let mut o = [lg.rect[0], lg.rect[1]];
             tf(&mut o);
@@ -1456,15 +1621,17 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
     let title = pi.name.clone();
     book.set_info(if title.trim().is_empty() { "Sheets" } else { title.trim() }, pdf::PRODUCER);
     book.set_credit(&pi.author, &pi.issue_date);
+    let mut index = super::SetIndex::of(m, ids)?;
     for (k, id) in ids.iter().enumerate() {
         let c = Ctx {
             index: Some((k + 1, ids.len())),
             refs: Some(&refs),
             ..*ctx
         };
-        let page = print_page(m, *id, &c)?;
-        book.add_page(&page).map_err(bad)?;
+        let (page, links) = printed(m, *id, &c)?;
+        index.add_page(&mut book, *id, &page, &links).map_err(bad)?;
     }
+    index.finish(&mut book);
     book.finish().map_err(bad)
 }
 
@@ -1474,6 +1641,11 @@ pub const MARKUP_LAYER: &str = "Markups";
 /// Sheet `id` as a PDF page, fitted to the paper of `ctx`, with its open markups on their own
 /// layer (resolved and closed ones are left out).
 pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetError> {
+    Ok(printed(m, id, ctx)?.0)
+}
+
+/// [`print_page`] and the references of the sheet.
+fn printed(m: &Model, id: i64, ctx: &Ctx) -> Result<(pdf::Sheet, Vec<super::SheetLink>), SheetError> {
     let mut d = compose_sheet(m, id, ctx)?.drawing;
     let (w0, h0) = (d.width, d.height);
     if let Some((p, landscape)) = ctx.paper {
@@ -1482,7 +1654,7 @@ pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetErro
     }
     let mut page = d.to_pdf_sheet();
     markup_overlay(m, id, (w0, h0), (page.width_mm, page.height_mm))?.add_to(&mut page);
-    Ok(page)
+    Ok((page, d.links))
 }
 
 /// Open markups of a sheet, ready for a page: drawn by a worker that has no model.
@@ -1868,6 +2040,7 @@ mod tests {
             ],
             transforms: vec![([50.0, 50.0], [0.0, 0.0], 0.1)],
             logo: None,
+            links: vec![],
         };
         d.clip(0, [20.0, 20.0, 60.0, 60.0]);
         assert_eq!(d.marks.len(), 3);

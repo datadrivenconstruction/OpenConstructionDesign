@@ -179,6 +179,14 @@ impl Drop for GeneratorToolsScope {
     }
 }
 
+/// Core tools a model worked by hand gets through `load_tools` instead of with every request:
+/// their schemas would leave a long edit no room under the turn limit.
+pub const BUILD_LATE: [&str; 2] = ["generate_project", "revise_project"];
+
+fn late(name: &str) -> bool {
+    BUILD_LATE.contains(&name)
+}
+
 /// A tool the chat may offer and run under the current setting.
 pub fn tool_on(name: &str) -> bool {
     generator_tools() || !GENERATOR_TOOLS.contains(&name)
@@ -716,6 +724,11 @@ fn close_to(topic: &str) -> Vec<&'static Topic> {
 }
 
 fn topic_answer(t: &str) -> Option<ToolOutcome> {
+    if t == FAMILY_TOOL {
+        let mut out = json!({"topic": t, "kind": "note"});
+        add_family_help(&mut out);
+        return Some(ToolOutcome::ok(out.to_string()));
+    }
     if let Some(r) = recipe(t) {
         let mut out = json!({"recipe": t, "kind": "note", "text": r});
         let off = off_tools(r);
@@ -804,21 +817,31 @@ pub fn load_order(order: &mut Vec<String>, loaded: &BTreeSet<String>) {
 /// or tool in the order it was loaded. What is loaded mid-chat only appends, so everything sent
 /// before it stays a cached prefix.
 pub fn chat_schemas_in(mode: Mode, images: bool, order: &[String]) -> Vec<ToolSchema> {
+    chat_schemas_late(mode, images, order, false)
+}
+
+/// [`chat_schemas_in`], with [`BUILD_LATE`] left out of the core until loaded when `by_hand`.
+pub fn chat_schemas_late(mode: Mode, images: bool, order: &[String], by_hand: bool) -> Vec<ToolSchema> {
     let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images) && tool_on(s.name);
     let mut out: Vec<ToolSchema> = catalog::catalog()
         .iter()
         .filter(ok)
-        .filter(|s| core().iter().any(|t| t == s.name))
+        .filter(|s| core().iter().any(|t| t == s.name) && !(by_hand && late(s.name)))
         .map(wire)
         .collect();
-    out.push(load_tools_schema(mode, images));
+    let mut load = load_tools_schema(mode, images);
+    let held: Vec<&str> = catalog::catalog().iter().filter(ok).map(|s| s.name).filter(|n| by_hand && late(n)).collect();
+    if !held.is_empty() {
+        load.description.push_str(&format!(" To generate or change a whole building, load under tools: {}.", held.join(", ")));
+    }
+    out.push(load);
     out.push(help_for(mode));
     let active = active_groups();
     for n in order {
         let of_g = active.iter().find(|g| g.name == *n);
         let wanted = |s: &&ToolSpec| match of_g {
             Some(g) => g.tools.iter().any(|t| t == s.name),
-            None => s.name == n.as_str() && group_of(s.name).is_some(),
+            None => s.name == n.as_str() && (group_of(s.name).is_some() || late(s.name)),
         };
         for s in catalog::catalog().iter().filter(ok).filter(wanted) {
             if !out.iter().any(|t| t.name == s.name) {
@@ -1001,7 +1024,7 @@ pub fn meta_call_in(
         for t in singles {
             let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images) && tool_on(s.name);
             // a tool every chat already has needs no loading
-            if let Some(s) = catalog::find(t).filter(ok).filter(|s| group_of(s.name).is_none()) {
+            if let Some(s) = catalog::find(t).filter(ok).filter(|s| group_of(s.name).is_none() && !late(s.name)) {
                 offered.push(s.name);
                 continue;
             }
@@ -1015,6 +1038,15 @@ pub fn meta_call_in(
                 added.push(s.name);
             }
             tools.push(s.name);
+            // one brings the other: a drafted building is repaired by revise_project
+            if late(s.name) {
+                for o in BUILD_LATE.iter().filter(|o| **o != s.name) {
+                    if loaded.insert(o.to_string()) {
+                        added.push(o);
+                        tools.push(o);
+                    }
+                }
+            }
         }
         for g in list {
             let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {
@@ -1086,7 +1118,7 @@ fn add_family_help(out: &mut J) {
 }
 
 /// How `define_family` composes a family in one call; sent when the tool is loaded and by `help`.
-pub const FAMILY_COMPOSE_HELP: &str = "One call per family. `parts`: [{use, name, at: [x, y, z], axis: x|y|z|-x|-y|-z, mat, pattern, ...arguments}] from the list above instead of writing each solid; arguments are formulas of your parameters; s runs along axis from at, u v span the section ((x, y) for z, (y, z) for x, (x, z) for y). `sizes`: {params: [names], rows: {type name: [one value per param]}} makes every type at once. `unit`: \"mm\" reads bare numbers. Slips in units, type names, letter case, defaults and connector directions are repaired and named in `repaired`; every other problem comes back at once with its path and a fix. Where things stand: x right, y deep, z up; the floor is z = 0; host wall: the wall face is y = 0, the room and the whole body are y >= 0, z counts from the foot of the wall; a door or window: the wall axis is y = 0 and z = 0 is the lower edge of the opening (the parameter Sill lifts opening and product together, so no z reads it), its Opening void passes through and takes nothing from the product unless it names parts; it is the hole in the wall, round or arched as drawn, in place of the rectangle of Width, Height and Sill. Any other family cuts its wall, floor or roof with a void that says cuts [\"host\"]: through it or a niche, the product side is y >= 0 of a wall. A ceiling and a leaning wall are not cut; host ceiling: the soffit is z = 0, the body hangs at z <= 0. Planes: dir z takes an outline in (x, y), dir x in (y, z), dir y in (x, z); `turn`, `polar` and revolve `axis` centres (c1, c2) are read in the same plane. Angles grow from the first to the second axis of that plane: about z from +x to +y, about x from +y to +z, about y from +x to +z; a minus sign turns the other way. A `poly`, a sweep `path` and a poly or loop symbol take arcs and curves between their points: {\"arc\": [angle, c1, c2]} from the last point round the centre (in a path also [angle, c1, c2, x|y|z, rise]: a helix), {\"via\": [mx, my, x, y]} an arc through a point, {\"smooth\": [[x, y], ...]} a curve, {\"corner\": [x, y, r]} one rounded corner, {\"each\": [\"i\", \"N\", [x, y], ...]} points repeated for i = 0 to N - 1 (steps, teeth, waves as one outline). ngon [cx, cy, across flats, n] is a regular polygon. letters [\"Floor {i + 1}\", cx, cy, height of a capital, most width] is an outline of an extrude: raised text, or engraved as a void; {} holds a text parameter or a formula, (cx, cy) is the middle, it reads from the side of the second z value. A void takes `cuts`: the names of the parts or groups it cuts and may then reach past them ([\"Door\"], [\"all\"], in a hosted family also [\"host\", \"Frame\"]); without it it cuts every part. A sweep takes a list of outlines along its path, of any kinds (a frame to a ring: an open duct transition), `at` [0, 0.3, 1] their places, `scale` [1, 0.4] or a number for the end, `twist` the turn over the whole path, `upright` true keeps the outline plumb on a slope (stair strings); a loft joins outlines of any kinds too. A thread, screw, worm or coil is a sweep whose outline (r, h), r from the axis, turns with `helix`: pitch over `z` [from, to] (turns are length / pitch) in place of a path: {\"name\": \"Shank\", \"sweep\": {\"poly\": [[\"Root\", 0], [\"D / 2\", \"0.44 * P\"], [\"D / 2\", \"0.56 * P\"], [\"Root\", \"P\"]]}, \"helix\": \"P\", \"z\": [0, \"L\"], \"core\": \"Root\"}. `core`: radius of the full rod in one body with its ridges, no separate cylinder; without it the outline alone turns (a spring). `starts` 2, `left` true, `taper` (diameter lost per length), `runout` [first, last] lengths, `dir`, `axis`. An inner thread is the same form with void true and `clear`: play. Make described threads this way with parameters for diameter, pitch and length; coarse and medium draw a thread as a plain rod by themselves (a flight much taller than its core stays), so to see it set the view to fine (set_view_props, view 3d, detail fine); hundreds of turns are drawn plain there too, with the volume and area of the thread, and `shown` in the reply says so. `shell` [wall, floor] hollows an extrude or loft, floor 0 opens both ends (tube, sleeve, cover). A revolve outline is (r, h), r from the axis and h along it, it starts on the first axis and `turn` moves the start. A sweep outline is (left, up) seen along the path. `turn` is done first, then `pattern`, one line of clauses done in order, copies multiply: array, grid, polar, along(n, x0, y0, z0, x1, y1, z1, ...) spreads n copies of a part drawn at the origin over a path (arc(angle, c1, c2, z, rise) between its points too), ends included, each upright with its x along the path (balusters, lamps, bollards), turn(angle, c1, c2[, x|y]), move(dx, dy, dz), mirror(x|y|z, at) keeps the part and adds its image, flip(x|y|z, at) leaves the image only, each(i, N) makes copies 0 to N - 1 and every formula of the part may read i (a size, choose(i, 20mm, 35mm, 50mm), turn(i * Step, 0, 0) move(0, 0, i * Rise) for a spiral), when(mod(i, 2) == 0) skips copies. Forms, symbols and nests take a pattern; a symbol draws any outline a form has. `groups`: [{name, parts: [names of forms, parts, nests, connectors, symbols or groups], pattern, visible}] places them as one: a leaf turns with its handle, one half is mirrored, a spout turns with its connector. polar over less than a full turn puts its last copy at the end of the sweep. The reply holds `facts`: sizes of every part and type in mm, the side it stands on and `check`, findings with their cause; correct them and send the family again before you place it. `expect`, inside the family and no part of it: what the request measures, checked after the build; the answer lists every miss to mend: {size: [x, y, z] mm overall, parts: {word: {count, each: [the 3 sides of one copy, mm], material, side: +x|-x|+y|-y|+z|-z}}, touch: [[word, word]], drives: [{set: {Param: value}, size, parts}]}; in set a length is mm, an angle degrees, a switch true/false, a nested type \"Family:Type\"; absent: true in parts says the part is gone. A part matches when its name holds the word, so name each part with the noun the request uses for it. A part that lies within another on purpose names it, inside: Body: it is drawn and counted, and not reported as hidden. Write every number the request gives into expect; it is checked at the default values (or {type: name}), so give the parameters the size asked as their defaults.";
+pub const FAMILY_COMPOSE_HELP: &str = "One call per family. `parts`: [{use, name, at: [x, y, z], axis: x|y|z|-x|-y|-z, mat, pattern, ...arguments}] from the list above instead of writing each solid; arguments are formulas of your parameters; s runs along axis from at, u v span the section ((x, y) for z, (y, z) for x, (x, z) for y). Declare the 2 to 4 main sizes as length params (Width x, Depth y, Height z, or Diameter, Length, Thickness where the object is named so) and write the outer coordinates as formulas of them: only a named size can be dragged and retyped. `sizes`: {params: [names], rows: {type name: [one value per param]}} makes every type at once. `unit`: \"mm\" reads bare numbers. Slips in units, type names, letter case, defaults and connector directions are repaired and named in `repaired`; every other problem comes back at once with its path and a fix. A family already saved in the project is replaced only with `replace`: true inside family. Where things stand: x right, y deep, z up; the floor is z = 0; host wall: the wall face is y = 0, the room and the whole body are y >= 0, z counts from the foot of the wall; a door or window: the wall axis is y = 0 and z = 0 is the lower edge of the opening (the parameter Sill lifts opening and product together, so no z reads it), its Opening void passes through and takes nothing from the product unless it names parts; it is the hole in the wall, round or arched as drawn, in place of the rectangle of Width, Height and Sill. Any other family cuts its wall, floor or roof with a void that says cuts [\"host\"]: through it or a niche, the product side is y >= 0 of a wall. A ceiling and a leaning wall are not cut; host ceiling: the soffit is z = 0, the body hangs at z <= 0. Planes: dir z takes an outline in (x, y), dir x in (y, z), dir y in (x, z); `turn`, `polar` and revolve `axis` centres (c1, c2) are read in the same plane. Angles grow from the first to the second axis of that plane: about z from +x to +y, about x from +y to +z, about y from +x to +z; a minus sign turns the other way. A `poly`, a sweep `path` and a poly or loop symbol take arcs and curves between their points: {\"arc\": [angle, c1, c2]} from the last point round the centre (in a path also [angle, c1, c2, x|y|z, rise]: a helix), {\"via\": [mx, my, x, y]} an arc through a point, {\"smooth\": [[x, y], ...]} a curve, {\"corner\": [x, y, r]} one rounded corner, {\"each\": [\"i\", \"N\", [x, y], ...]} points repeated for i = 0 to N - 1 (steps, teeth, waves as one outline). ngon [cx, cy, across flats, n] is a regular polygon. letters [\"Floor {i + 1}\", cx, cy, height of a capital, most width] is an outline of an extrude: raised text, or engraved as a void; {} holds a text parameter or a formula, (cx, cy) is the middle, it reads from the side of the second z value. A void takes `cuts`: the names of the parts or groups it cuts and may then reach past them ([\"Door\"], [\"all\"], in a hosted family also [\"host\", \"Frame\"]); without it it cuts every part. A sweep takes a list of outlines along its path, of any kinds (a frame to a ring: an open duct transition), `at` [0, 0.3, 1] their places, `scale` [1, 0.4] or a number for the end, `twist` the turn over the whole path, `upright` true keeps the outline plumb on a slope (stair strings); a loft joins outlines of any kinds too. A thread, screw, worm or coil is a sweep whose outline (r, h), r from the axis, turns with `helix`: pitch over `z` [from, to] (turns are length / pitch) in place of a path: {\"name\": \"Shank\", \"sweep\": {\"poly\": [[\"Root\", 0], [\"D / 2\", \"0.44 * P\"], [\"D / 2\", \"0.56 * P\"], [\"Root\", \"P\"]]}, \"helix\": \"P\", \"z\": [0, \"L\"], \"core\": \"Root\"}. `core`: radius of the full rod in one body with its ridges, no separate cylinder; without it the outline alone turns (a spring). `starts` 2, `left` true, `taper` (diameter lost per length), `runout` [first, last] lengths, `dir`, `axis`. An inner thread is the same form with void true and `clear`: play. Make described threads this way with parameters for diameter, pitch and length; coarse and medium draw a thread as a plain rod by themselves (a flight much taller than its core stays), so to see it set the view to fine (set_view_props, view 3d, detail fine); hundreds of turns are drawn plain there too, with the volume and area of the thread, and `shown` in the reply says so. `shell` [wall, floor] hollows an extrude or loft, floor 0 opens both ends (tube, sleeve, cover). A revolve outline is (r, h), r from the axis and h along it, it starts on the first axis and `turn` moves the start. A sweep outline is (left, up) seen along the path. `turn` is done first, then `pattern`, one line of clauses done in order, copies multiply: array, grid, polar, along(n, x0, y0, z0, x1, y1, z1, ...) spreads n copies of a part drawn at the origin over a path (arc(angle, c1, c2, z, rise) between its points too), ends included, each upright with its x along the path (balusters, lamps, bollards), turn(angle, c1, c2[, x|y]), move(dx, dy, dz), mirror(x|y|z, at) keeps the part and adds its image, flip(x|y|z, at) leaves the image only, each(i, N) makes copies 0 to N - 1 and every formula of the part may read i (a size, choose(i, 20mm, 35mm, 50mm), turn(i * Step, 0, 0) move(0, 0, i * Rise) for a spiral), when(mod(i, 2) == 0) skips copies. Forms, symbols and nests take a pattern; a symbol draws any outline a form has. `groups`: [{name, parts: [names of forms, parts, nests, connectors, symbols or groups], pattern, visible}] places them as one: a leaf turns with its handle, one half is mirrored, a spout turns with its connector. polar over less than a full turn puts its last copy at the end of the sweep. The reply holds `facts`: sizes of every part and type in mm, the side it stands on and `check`, findings with their cause; correct them and send the family again before you place it. `expect`, inside the family and no part of it: what the request measures, checked after the build; the answer lists every miss to mend: {size: [x, y, z] mm overall, parts: {word: {count, each: [the 3 sides of one copy, mm], material, side: +x|-x|+y|-y|+z|-z}}, touch: [[word, word]], drives: [{set: {Param: value}, size, parts}], rules: [\"wall all >= 1mm\", \"gap A B >= 0.1mm\", \"apart all\", \"W - 2 * T >= 300mm\"] (must always hold; kept in the family)}; in set a length is mm, an angle degrees, a switch true/false, a nested type \"Family:Type\"; absent: true in parts says the part is gone. A part matches when its name holds the word, so name each part with the noun the request uses for it. A part that lies within another on purpose names it, inside: Body: it is drawn and counted, and not reported as hidden. Write every number the request gives into expect; it is checked at the default values (or {type: name}), so give the parameters the size asked as their defaults.";
 
 /// The `n` dearest tools of a list, dearest first, with what each costs.
 pub fn biggest(tools: &[ToolSchema], n: usize) -> Vec<(&str, u64)> {

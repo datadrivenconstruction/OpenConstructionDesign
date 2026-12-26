@@ -1,7 +1,7 @@
 # Detección de interferencias
 @tags interferencias, colisión, conflicto, informe, clash, interference, collision, report
-@context data.clash data.clash_report
-@commands data.clash data.clash_report mod.isolate view.section_box
+@context data.clash data.clash_report data.coordination
+@commands data.clash data.clash_report data.coordination mod.isolate view.section_box
 @see mep structure checks_compare
 
 La detección de interferencias encuentra intersecciones entre dos conjuntos de elementos (p. ej., conductos y vigas) sobre la geometría real y genera un informe.

@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Niet omsloten",
  "room_status.open": "Ruimte {room} is niet meer omsloten",
  "warn.kind.room_open": "Ruimten niet omsloten"
 }

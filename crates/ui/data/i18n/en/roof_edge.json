@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profile is valid",
  "roof_edge.pe.invalid": "Profile is self-intersecting, too small or has fewer than 3 points",
  "roof_edge.pe.bad_number": "A coordinate or bulge is not a number",
- "roof_edge.pe.no_name": "Enter a profile name",
- "roof_edge.preset_same": "The roof already has this shape"
+ "roof_edge.pe.no_name": "Enter a profile name"
 }

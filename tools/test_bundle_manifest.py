@@ -53,20 +53,44 @@ class BundleManifest(unittest.TestCase):
             (ui / "data/i18n" / code).mkdir(parents=True)
             for name, body in frags.items():
                 (ui / "data/i18n" / code / name).write_text(json.dumps(body), encoding="utf-8")
+        for code in ("en", "de"):
+            (ui / "data/help" / code).mkdir(parents=True)
+            (ui / "data/help" / code / "walls.md").write_text(f"# {code} wäll\n", encoding="utf-8")
         (ui / "assets/fonts/i18n").mkdir(parents=True)
         for f in ["NotoSansSC.ttf", "NotoEmoji.ttf"]:
             (ui / "assets/fonts/i18n" / f).write_bytes(b"ttf")
-        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "fonts/NotoSansSC.ttf"])
+        for f in ["DDCSans-Regular.ttf", "IBMPlexSans-Regular.ttf"]:
+            (ui / "assets/fonts" / f).write_bytes(b"ttf")
+        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "help/de.json", "fonts/NotoSansSC.ttf",
+                                                     "fonts/IBMPlexSans-Regular.ttf"])
+        self.assertEqual(json.loads((self.dist / "help/de.json").read_text(encoding="utf-8")), {"walls.md": "# de wäll\n"})
         self.assertEqual(json.loads((self.dist / "i18n/de.json").read_text(encoding="utf-8")), {"k": "b", "x": "1"})
         doc = self.write()
         load = {f["path"]: f.get("load") for f in doc["files"]}
-        self.assertEqual((load["i18n/de.json"], load["fonts/NotoSansSC.ttf"], load["ddc_web_editor_bg.wasm"]),
-                         ("on_demand", "on_demand", None))
+        self.assertEqual((load["i18n/de.json"], load["help/de.json"], load["fonts/NotoSansSC.ttf"],
+                          load["ddc_web_editor_bg.wasm"]), ("on_demand", "on_demand", "on_demand", None))
+
+    def test_every_locale_is_compiled_into_the_browser_build_or_in_the_bundle(self):
+        ui = Path(__file__).resolve().parents[1] / "crates/ui"
+        src = (ui / "src/i18n.rs").read_text(encoding="utf-8")
+        codes = dict(re.findall(r'^    (\w+) "([\w-]+)" (?:true|false),', src, re.M))
+        self.assertGreaterEqual(len(codes), 45)
+        # what the browser build reads from inside itself: the arms of `load_lang` before the bundle's
+        arms = src.split("fn load_lang(")[1].split('#[cfg(feature = "external-assets")]')[0]
+        built_in = {codes[v] for v in re.findall(r"Lang::(\w+) =>", arms)}
+        bundled = set(bm.assets(self.dist, ui))
+        self.assertEqual([c for c in codes.values() if c not in built_in and f"i18n/{c}.json" not in bundled], [])
 
     def test_built_in_fonts_are_the_ones_the_browser_build_embeds(self):
         src = (WEB.parents[1] / "crates/ui/src/i18n_fonts.rs").read_text(encoding="utf-8")
         cfg = src.split('#[cfg(feature = "external-assets")]\n    fn embedded')[1].split("_ =>")[0]
         self.assertEqual(set(re.findall(r'fonts/i18n/([^"]+)"', cfg)), bm.BUILT_IN_FONTS)
+
+    def test_the_second_interface_face_is_in_the_bundle(self):
+        src = (WEB.parents[1] / "crates/ui/src/theme.rs").read_text(encoding="utf-8")
+        asked = re.findall(r'"(IBMPlexSans-\w+\.ttf)"', src)
+        self.assertEqual(len(asked), 3)
+        self.assertLessEqual({f"fonts/{f}" for f in asked}, set(bm.assets(self.dist, WEB.parents[1] / "crates/ui")))
 
     def test_the_contract_example_passes_and_broken_ones_do_not(self):
         ex = json.loads((WEB / "web-editor.example.json").read_text(encoding="utf-8"))

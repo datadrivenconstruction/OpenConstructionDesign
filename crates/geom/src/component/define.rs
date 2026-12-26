@@ -337,8 +337,14 @@ pub struct FamilyDef {
     /// Placed nested families (`nest` lines).
     pub nests: Vec<NestDef>,
     pub groups: Vec<GroupDef>,
+    /// Mates, tolerances and frames as (statement, path).
+    pub workshop: Vec<(String, String)>,
     /// Names people read, by identifier (`label` lines).
     pub labels: Vec<(String, String)>,
+    /// `joint` statements without the word `joint` (see `component::joint`).
+    pub joints: Vec<String>,
+    /// `rule` statements, each without the word.
+    pub rules: Vec<String>,
 }
 
 /// What a nest places: a nested family (and optional type), or the type a familytype
@@ -622,7 +628,8 @@ impl FamilyDef {
             }
             let sweep = matches!(f.shape, FormShape::Sweep { .. });
             let rounds = matches!(f.shape, FormShape::Extrude { .. } | FormShape::Loft { .. });
-            let fits = (rounds && f.round.len() <= 2) || (sweep && f.round.len() == 1);
+            let whole = f.round.len() == 2 && f.round[1].trim() == "whole";
+            let fits = (rounds && f.round.len() <= 2) || (sweep && (f.round.len() == 1 || whole));
             if !f.round.is_empty() && !fits {
                 let m = "round is [r] or [first, last] on extrude and loft; bend is one radius on a sweep";
                 return Err(rej(format!("/forms/{i}/round"), "invalid", m));
@@ -779,6 +786,10 @@ impl FamilyDef {
     }
 
     /// Lines of a checked definition; a nested one (`top` false) carries no `status draft`.
+    fn moves(&self) -> bool {
+        !self.joints.is_empty() || self.families.iter().any(FamilyDef::moves)
+    }
+
     fn lines_at(&self, top: bool) -> Result<Vec<(String, String)>, Rejection> {
         let mut out: Vec<(String, String)> = vec![
             (format!("family {}", self.name), "/name".into()),
@@ -924,6 +935,16 @@ impl FamilyDef {
                 out.push((format!("visible {} {}", g.name, v.trim()), format!("/groups/{i}/visible")));
             }
         }
+        for (i, j) in self.joints.iter().enumerate() {
+            out.push((format!("joint {}", j.split_whitespace().collect::<Vec<_>>().join(" ")), format!("/joints/{i}")));
+        }
+        if top && self.moves() {
+            out.insert(0, (format!("ddcf {}", super::ddcf::JOINT_FORMAT), "/joints".into()));
+        }
+        for (i, r) in self.rules.iter().enumerate() {
+            out.push((format!("rule {}", r.replace(['\n', '#'], " ")), format!("/rules/{i}")));
+        }
+        out.extend(self.workshop.iter().cloned());
         for (i, c) in self.families.iter().enumerate() {
             let path = format!("/families/{i}");
             out.push(("begin".into(), path.clone()));
@@ -1157,7 +1178,8 @@ impl FormDef {
     fn exprs(&self) -> Vec<&str> {
         let mut v = self.shape_exprs();
         v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
-        v.extend(self.round.iter().chain(&self.shell).map(|s| s.as_str()));
+        let sweep = matches!(self.shape, FormShape::Sweep { .. });
+        v.extend(self.round.iter().filter(|s| !(sweep && s.trim() == "whole")).chain(&self.shell).map(|s| s.as_str()));
         v.extend(self.chamfer.iter().map(|s| s.as_str()));
         // sizes and the length of longer(L): every edge part that is not a word of the rule
         let words = ["round", "fillet", "chamfer", "bevel", "all", "top", "bottom", "side", "sides", "convex"];

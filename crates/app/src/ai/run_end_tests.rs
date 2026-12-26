@@ -192,6 +192,35 @@ fn a_run_cut_by_a_limit_says_what_is_planned_and_how_to_go_on() {
     let r = run_with(&mut editor(), &q, Extras::default());
     assert_eq!(r.limit, Some("tokens"), "{r:?}");
     assert!(r.answer.contains("Not applied") && r.answer.contains("--auto-continue"), "{}", r.answer);
+    assert!(r.answer.contains("left out:"), "{}", r.answer);
+}
+
+#[test]
+fn a_run_that_goes_on_and_finishes_names_nothing_left_out() {
+    let used = Usage { input_tokens: 900, output_tokens: 100, ..Usage::default() };
+    let wall = draw().remove(0);
+    let (mut q, _) = req("draw a wall", vec![]);
+    q.provider = ScriptedProvider::with_usage(vec![wall.clone(), wall, say("done")], used);
+    q.max_tokens = Some(2500);
+    q.auto_continue = 1;
+    let r = run_with(&mut editor(), &q, Extras::default());
+    assert_eq!(r.limit, None, "{r:?}");
+    assert!(!r.answer.contains("left out:"), "{}", r.answer);
+}
+
+#[test]
+fn a_draft_let_go_is_named_with_the_way_to_read_it_again() {
+    let turns: Vec<Vec<Script>> = (0..33)
+        .map(|i| call("family_draft", json!({"text": DESK.replace("family Desk", &format!("family Desk{:02}", 32 - i))})))
+        .chain([say("done")])
+        .collect();
+    let (mut q, p) = req("draw thirty three desks", turns);
+    q.unlimited = true;
+    let r = run_with(&mut editor(), &q, Extras::default());
+    assert!(r.failed.is_none(), "{r:?}");
+    let last = format!("{:?}", p.requests().last().unwrap().messages.last().unwrap());
+    // the oldest goes (Desk32 here), not the first by name
+    assert!(last.contains("forgotten_drafts") && last.contains("Desk32") && last.contains("family_read"), "{last}");
 }
 
 #[test]
@@ -423,6 +452,7 @@ fn small_house() -> Editor {
 /// fits the default turn limits: no stop, every piece applied in the one turn.
 #[test]
 fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the person's default
     let mut ed = small_house();
     let fam = ed.model.family_id("Desk").unwrap().unwrap();
     let ty = ed.model.comp_types(fam).unwrap()[0].0;
@@ -448,6 +478,32 @@ fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
     assert_eq!(script.remaining(), 0, "the turn ran to its answer");
     assert!(r.applied.is_some(), "{}", r.answer);
     assert_eq!(ed.model.components(None).unwrap().len(), before + 16);
+}
+
+/// A house drawn by hand is not sent the whole-building tools until they are loaded; an empty
+/// project is, as before.
+#[test]
+fn whole_building_tools_wait_for_load_tools_once_walls_are_drawn_by_hand() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true);
+    let offered = |q: &ddc_ai::fake::RecordedRequest| {
+        ddc_ai::toolset::BUILD_LATE.map(|n| q.tools.iter().any(|t| t.name == n))
+    };
+    let ask = |ed: &mut Editor, turns| {
+        let (q, p) = req("go", turns); // a question would be read only
+        run_with(ed, &q, Extras::default());
+        p.requests()
+    };
+    let load = call("load_tools", json!({"tools": ["generate_project"]}));
+    let sent = ask(&mut small_house(), vec![load, say("Loaded.")]);
+    assert_eq!(offered(&sent[0]), [false; 2]);
+    assert_eq!(offered(&sent[1]), [true; 2], "loaded by name, both");
+    assert!(sent[0].tools.iter().any(|t| t.name == "replan_items"), "drafting stays in the core");
+    let _off = ddc_ai::toolset::generator_tools_scope(false);
+    let sent = ask(&mut small_house(), vec![say("Generator off.")]);
+    assert!(sent[0].tools.iter().all(|t| !t.description.contains("whole building, load")));
+    let _on = ddc_ai::toolset::generator_tools_scope(true);
+    let sent = ask(&mut editor(), vec![say("Nothing yet.")]);
+    assert_eq!(offered(&sent[0]), [true; 2]);
 }
 
 /// T7.4: a clear request keeps its own language; a short or mixed one gets the interface language.
@@ -636,4 +692,24 @@ fn family_quick_is_listed_in_the_browser_and_checks_nothing_there() {
     assert!(asked[1].tools.iter().any(|t| t.name == "family_quick"));
     let sent = format!("{:?}", asked[2].messages);
     assert!(sent.contains("not available in the browser"), "{sent}");
+}
+
+#[test]
+fn an_out_that_appeared_during_the_run_is_kept() {
+    let d = std::env::temp_dir().join(format!("ddc-ai-out-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let out = d.join("out.ddc");
+    std::fs::write(&out, "somebody's").unwrap();
+    let wall = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [6, 0]}]});
+    let (q, _) = req("draw a wall", vec![call("create_elements", wall), say("done")]);
+    let extras = Extras { keep_existing: true, ..Extras::default() };
+    let r = crate::ai::headless::run_project_with(None, Some(&out), &q, extras);
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "somebody's");
+    let why = r.failed.unwrap_or_default();
+    assert!(why.contains("appeared during the run"), "{why}");
+    let saved = std::path::PathBuf::from(why.rsplit("saved in ").next().unwrap());
+    assert_eq!(r.saved_to.as_deref(), Some(saved.as_path()));
+    assert!(saved.is_file(), "{why}");
+    let _ = std::fs::remove_dir_all(&d);
 }

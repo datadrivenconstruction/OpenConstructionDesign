@@ -170,5 +170,6 @@
  "fam.type.span": "açıklık",
  "fam.name.heat_generator": "Isı üreticisi",
  "fam.name.cooling_cassette": "Soğutma kaseti",
- "fam.name.water_entry": "Su girişi"
+ "fam.name.water_entry": "Su girişi",
+ "fam.name.fire_water_entry": "Yangın suyu girişi"
 }

@@ -2343,6 +2343,31 @@ fn phases_ru() {
     phases(true);
 }
 
+/// "All placed or a new type" after a type size is dragged in 3D.
+fn dim_drag(lang: Lang) {
+    crate::with_test_locale(lang, || {
+        let mut app = app_in(lang);
+        let mut c = crate::edit3d::comp_dims::test_pending(&mut app.ed);
+        let p = probe("dim_drag", |ctx| crate::edit3d::comp_dims::ask(ctx, &mut c, &mut app.ed));
+        assert_contract(&format!("dim_drag {lang:?}"), &p, false);
+    });
+}
+
+#[test]
+fn dim_drag_en() {
+    dim_drag(Lang::En);
+}
+
+#[test]
+fn dim_drag_ru() {
+    dim_drag(Lang::Ru);
+}
+
+#[test]
+fn dim_drag_de() {
+    dim_drag(Lang::De);
+}
+
 /// Part sizes: the list, each of the three questions, a mistyped size and a taken name.
 fn fam_part(lang: Lang) {
     crate::with_test_locale(lang, || {
@@ -3996,6 +4021,34 @@ fn damaged_all(lang: Lang) {
     damaged_file(lang, false, false);
 }
 
+fn changed_figures(lang: Lang) {
+    let cat = Catalog::new(lang);
+    for listed in [false, true] {
+        let mut app = app_neutral(lang);
+        let mut first = true;
+        let p = probe_id(modal_id("f1.requant"), |ctx| {
+            let _ = crate::project_ui::layout_figures(&mut app, ctx, first, listed);
+            first = false;
+        });
+        let tag = format!("f1.requant {lang:?} listed {listed}");
+        assert_contract(&tag, &p, false);
+        assert_language(&tag, &p, lang);
+        assert_narrow(&tag, &p);
+        let (ok, show) = (cat.t("project.btn.ok"), cat.t("requant.show"));
+        assert_eq!(p.controls.iter().any(|c| c.label == show), !listed, "{tag}: Show");
+        assert_footer(&tag, &p, &if listed { vec![ok] } else { vec![ok, show] });
+        assert_eq!(p.controls.iter().any(|c| c.label.contains("1204")), listed, "{tag}: the changed wall");
+        for key in [egui::Key::Escape, egui::Key::Enter] {
+            let (mut first, mut shown) = (true, true);
+            pressed(key, |ctx| {
+                shown = crate::project_ui::layout_figures(&mut app, ctx, first, listed);
+                first = false;
+            });
+            assert!(!shown, "{tag}: {key:?} did not close");
+        }
+    }
+}
+
 fn blocking_error(lang: Lang, with_elements: bool) {
     let cat = Catalog::new(lang);
     let elements = if with_elements { vec![crate::editor::Sel::Wall(1)] } else { vec![] };
@@ -4039,6 +4092,7 @@ en_ru!(unsaved_ask, unsaved_ask_en, unsaved_ask_ru);
 en_ru!(closing_note_probe, closing_note_en, closing_note_ru);
 en_ru!(save_failed_all, save_failed_en, save_failed_ru);
 en_ru!(damaged_all, damaged_file_en, damaged_file_ru);
+en_ru!(changed_figures, changed_figures_en, changed_figures_ru);
 en_ru!(blocking_both, blocking_en, blocking_ru);
 
 /// The overwrite question raised by the project's Save: Back to editing on the far right (also
@@ -8704,4 +8758,275 @@ fn flat<'a>(s: &'a egui::Shape, out: &mut Vec<&'a egui::Shape>) {
         egui::Shape::Vec(v) => v.iter().for_each(|s| flat(s, out)),
         s => out.push(s),
     }
+}
+
+/// The coordination window and the load case list keep their controls inside.
+#[test]
+fn coordination_and_load_case_windows_keep_the_contract() {
+    for lang in [Lang::En, Lang::De, Lang::Ru] {
+        crate::with_test_locale(lang, || {
+            let mut app = app_in(lang);
+            let mut win = crate::links_ui::coord::window::Win::default();
+            win.open = true;
+            let p = probe("coordination", |ctx| crate::links_ui::coord::window::frame(&mut app, &mut win, None, ctx));
+            assert_contract(&format!("coordination {lang:?}"), &p, false);
+
+            let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut app.ed.model, 2).unwrap();
+            app.ed.reload().unwrap();
+            app.ed.set_level(made.levels[0]);
+            crate::loads_ui::demo(&mut app.ed, "window").unwrap();
+            let p = probe("loads.cases", |ctx| crate::loads_ui::window(ctx, &app.sh.cat, &mut app.ed));
+            assert!(p.text.iter().any(|t| t == "Facade"), "{lang:?}: the cases are listed: {:?}", p.text);
+            // was 35 points: "Finishes" read "Finishe"
+            let name = app.sh.cat.t("struct_loads.name");
+            let fields: Vec<f32> = p.controls.iter().filter(|c| c.label == name).map(|c| c.rect.width()).collect();
+            assert!(fields.len() == 3 && fields.iter().all(|w| *w >= 160.0), "{lang:?}: {fields:?}");
+            assert_contract(&format!("load cases {lang:?}"), &p, false);
+        });
+    }
+}
+
+/// "1 Decken haben": one slab and one load take the singular, and no form leaves a placeholder.
+#[test]
+fn load_counts_take_the_plural_of_their_language() {
+    let en = Catalog::new(Lang::En);
+    assert_eq!(en.plural("struct_loads.bare", 1), "1 slab has no entered load.");
+    assert_eq!(en.plural("struct_loads.bare", 2), "2 slabs have no entered load.");
+    let de = Catalog::new(Lang::De);
+    assert_eq!(de.plural("struct_loads.bare", 1), "1 Decke hat keine eingegebene Last.");
+    for &lang in Lang::ALL {
+        let cat = Catalog::new(lang);
+        for key in ["struct_loads.bare", "struct_loads.unread"] {
+            for n in [0, 1, 2, 3, 5, 11, 21, 101] {
+                let text = cat.plural(key, n);
+                assert!(!text.contains(['{', '#']) && !text.contains(key), "{lang:?} {key} {n}: {text}");
+            }
+        }
+    }
+}
+
+/// Where `t` was painted, as written or reordered for a right-to-left reader.
+fn painted(p: &Probe, t: &str) -> egui::Rect {
+    let shown = ddc_ui::rtl::display(t);
+    let found = p.spans.iter().find(|s| s.0 == t || s.0 == *shown);
+    found
+        .unwrap_or_else(|| panic!("{t:?} is not drawn: {:?}", p.text))
+        .1
+}
+
+fn sample_window(lang: Lang, keep: bool) -> Probe {
+    crate::with_test_locale(lang, || {
+        probe("t.mirror", |ctx| {
+            let mut open = true;
+            let d =
+                crate::ui_kit::Dialog::new("t.mirror", "Title", crate::ui_kit::DialogSize::Tool);
+            let d = if keep { d.left_to_right("test") } else { d };
+            d.open(&mut open).show(ctx, |ui| {
+                ui.label("body");
+                crate::ui_kit::dialog_footer(ui, |ui| {
+                    let _ = ui.button("first"); // design-lint: widget
+                    let _ = ui.button("second"); // design-lint: widget
+                });
+            });
+        })
+    })
+}
+
+/// A dialog takes its direction from the language by itself. Left to right is as it always was:
+/// title and rows at the left, cross and primary action at the right.
+#[test]
+fn a_dialog_turns_with_the_language_and_only_then() {
+    let near = 32.0;
+    for (lang, keep, turned) in [
+        (Lang::En, false, false),
+        (Lang::Ar, false, true),
+        (Lang::Ar, true, false),
+    ] {
+        let p = sample_window(lang, keep);
+        let w = p.inner.expect("the window");
+        let cross = named(&p, crate::ui_kit::CROSS)
+            .expect("the close cross")
+            .rect;
+        for t in ["Title", "body"] {
+            let r = painted(&p, t);
+            let gap = if turned {
+                w.right() - r.right()
+            } else {
+                r.left() - w.left()
+            };
+            assert!(
+                (-1.0..near).contains(&gap),
+                "{lang:?} {keep}: {t} {r:?} in {w:?}"
+            );
+        }
+        assert_eq!(
+            cross.center().x < w.center().x,
+            turned,
+            "{lang:?} {keep}: cross {cross:?}"
+        );
+        let (first, second) = (painted(&p, "first"), painted(&p, "second"));
+        assert_eq!(
+            first.center().x < second.center().x,
+            turned,
+            "{lang:?} {keep}: footer"
+        );
+    }
+}
+
+/// Right to left, the labels of the windows people fill in stand on the right.
+#[test]
+fn right_to_left_windows_have_their_labels_on_the_right() {
+    let cat = Catalog::new(Lang::Ar);
+    let at_right = |p: &Probe, what: &str, r: egui::Rect| {
+        let w = p.inner.expect("the window");
+        assert!(
+            w.right() - r.right() < 48.0,
+            "{what}: {r:?} is not at the right of {w:?}"
+        );
+    };
+    crate::with_test_locale(Lang::Ar, || {
+        let mut app = app_in(Lang::Ar);
+        crate::units_win::open(&app.ed);
+        let p = probe("units_win", |ctx| crate::units_win::frame(&mut app, ctx));
+        at_right(&p, "units", painted(&p, &cat.t("settings.units")));
+
+        let mut app = app_in(Lang::Ar);
+        crate::country_values::open_for_layout(&mut app, "de", 0);
+        let p = probe("country.values", |ctx| {
+            crate::country_values::window(&mut app, ctx)
+        });
+        at_right(
+            &p,
+            "country values",
+            painted(&p, &cat.t("hvac_values.country_label")),
+        );
+
+        let mut ed = Editor::new_in_memory_in(Lang::Ar).unwrap();
+        let mut toasts = ddc_ui::notify::Toasts::default();
+        crate::params_ui::open_window();
+        let p = probe("project_parameters", |ctx| {
+            crate::params_ui::window(ctx, &mut ed, &mut toasts, false)
+        });
+        at_right(
+            &p,
+            "parameters",
+            painted(&p, &cat.t("params_list.list_title")),
+        );
+
+        let mut ed = Editor::new_in_memory_in(Lang::Ar).unwrap();
+        let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut ed.model, 2).unwrap();
+        ed.reload().unwrap();
+        ed.set_level(made.levels[0]);
+        crate::loads_ui::demo(&mut ed, "window").unwrap();
+        let p = probe("loads.cases", |ctx| {
+            crate::loads_ui::window(ctx, &cat, &mut ed)
+        });
+        let name = named(&p, &cat.t("struct_loads.name"))
+            .expect("a case name")
+            .rect;
+        let delete = named(&p, &cat.t("struct_loads.delete_case"))
+            .expect("its delete button")
+            .rect;
+        assert!(
+            delete.right() <= name.left(),
+            "loads: {delete:?} is not left of {name:?}"
+        );
+        at_right(&p, "loads", name);
+    });
+}
+
+/// egui lays a grid out from the direction of its lines: right to left its first row would be
+/// drawn off the screen.
+#[test]
+fn right_to_left_grids_stay_inside_their_window() {
+    use crate::ui_kit::GridExt as _;
+    let p = crate::with_test_locale(Lang::Ar, || {
+        probe("t.mirror_grid", |ctx| {
+            let d = crate::ui_kit::Dialog::new("t.mirror_grid", "Title", crate::ui_kit::DialogSize::Tool);
+            d.show(ctx, |ui| {
+                egui::Grid::new("t.grid").num_columns(2).show_sided(ui, "t.grid", |ui| {
+                    for row in [["a1", "a2"], ["b1", "b2"]] {
+                        for cell in row {
+                            ui.label(cell);
+                        }
+                        ui.end_row();
+                    }
+                });
+            });
+        })
+    });
+    let w = p.inner.expect("the window");
+    for t in ["a1", "a2", "b1", "b2"] {
+        let r = painted(&p, t);
+        assert!(w.expand(1.0).contains_rect(r), "{t} {r:?} outside {w:?}");
+    }
+    let edge = painted(&p, "a2").right();
+    assert!(w.right() - edge < 48.0, "the grid ends at {edge}, not at the right of {w:?}");
+}
+
+/// In a form read right to left the name stands right of its value, and the names end in line.
+#[test]
+fn a_right_to_left_form_has_its_names_on_the_right() {
+    use crate::ui_kit::{form_row, GridExt as _};
+    for (lang, turned) in [(Lang::En, false), (Lang::Ar, true)] {
+        let p = crate::with_test_locale(lang, || {
+            probe("t.mirror_form", |ctx| {
+                let d = crate::ui_kit::Dialog::new("t.mirror_form", "Title", crate::ui_kit::DialogSize::Tool);
+                d.show(ctx, |ui| {
+                    egui::Grid::new("t.form").num_columns(2).show_form(ui, "t.form", |ui| {
+                        for (key, value) in [("a long name", "v1"), ("short", "v2")] {
+                            form_row(ui, |ui, name| {
+                                ui.label(if name { key } else { value });
+                            });
+                        }
+                    });
+                });
+            })
+        });
+        let w = p.inner.expect("the window");
+        let (long, short) = (painted(&p, "a long name"), painted(&p, "short"));
+        for (name, value) in [(long, painted(&p, "v1")), (short, painted(&p, "v2"))] {
+            assert_eq!(value.right() <= name.left(), turned, "{lang:?}: {name:?} {value:?}");
+        }
+        if turned {
+            assert!((long.right() - short.right()).abs() < 1.0, "{long:?} {short:?}");
+            assert!(w.right() - long.right() < 48.0, "{long:?} in {w:?}");
+        } else {
+            assert!((long.left() - short.left()).abs() < 1.0, "{long:?} {short:?}");
+        }
+    }
+}
+
+/// A cell that gets wider after the first frames takes the room: the versions list cut its
+/// second button to nothing.
+#[test]
+fn a_right_to_left_grid_grows_when_its_content_does() {
+    use crate::ui_kit::GridExt as _;
+    const LONG: &str = "a long action that needs its room";
+    let ctx = ddc_ui::theme::headless_ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0));
+    let mut width = 0.0;
+    for frame in 0..8 {
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    egui::Grid::new("t.grow").num_columns(2).show_sided(ui, "t.grow", |ui| {
+                        ui.label("name");
+                        ui.horizontal(|ui| {
+                            let text = if frame < 4 { "go" } else { LONG };
+                            // the kit button keeps to the room it is given, as in the versions list
+                            let th = ddc_ui::theme::of(ui.ctx());
+                            width = ddc_ui::widgets::Button::quiet(text).show(ui, &th).rect.width();
+                        });
+                        ui.end_row();
+                    });
+                });
+            });
+        });
+    }
+    assert!(width > 150.0, "the cell stayed {width} wide");
 }

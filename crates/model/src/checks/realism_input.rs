@@ -10,11 +10,13 @@ use ddc_geom::gsolid::{Form, Frame, Path3, Section};
 use ddc_geom::{v3, V2, V3};
 
 use super::realism::{
-    near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair, AXIS_TOL,
-    MIN_WALL,
+    min_bend_radius, near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair,
+    AXIS_TOL, MIN_WALL,
 };
 use std::collections::HashMap;
 
+use crate::mat_mech::mech_defaults;
+use crate::solids::SolidIfc;
 use crate::{Error, Model};
 
 /// Sag of sampled arcs, m: the axis stays within 0.1 mm of the true curve.
@@ -22,8 +24,14 @@ const SAG: f64 = 1e-4;
 const MAX_ARC_PTS: usize = 2000;
 /// A joint turning the axis by more than this is a sharp bend, rad.
 const KINK: f64 = 0.5 * std::f64::consts::PI / 180.0;
+/// Largest outside radius of a turned or cast body, m: beyond it a full ring is a rolled one.
+const TURNED_RADIUS_MAX: f64 = 0.5;
 /// An extrusion shorter than this many section depths is a block, not a member.
 const MEMBER_ASPECT: f64 = 3.0;
+/// A frame member spans between nodes. Anything shorter or thinner than this is a piece of a
+/// fitting or a machine (pin, weld bead, washer, cage bar), with no node to meet and no mill.
+const MEMBER_MIN_LENGTH: f64 = 0.5;
+const MEMBER_MIN_DEPTH: f64 = 0.01;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tags {
@@ -69,6 +77,42 @@ pub struct SectionInfo {
     /// Mean wall thickness of a thin-walled section: twice the area over the perimeter.
     pub thin: f64,
     pub centroid: V2,
+    /// Two legs: exactly two adjacent sides of the bounding box are faces of the outline.
+    pub angle: bool,
+}
+
+/// Whether an outline turns both ways, as every rolled open section does.
+fn reentrant(pts: &[V2]) -> bool {
+    let n = pts.len();
+    let (mut left, mut right) = (false, false);
+    for i in 0..n {
+        let (a, b, c) = (pts[i], pts[(i + 1) % n], pts[(i + 2) % n]);
+        let (u, v) = ((b.x - a.x, b.y - a.y), (c.x - b.x, c.y - b.y));
+        let cross = u.0 * v.1 - u.1 * v.0;
+        let tol = 1e-6 * (u.0.hypot(u.1) * v.0.hypot(v.1));
+        left |= cross > tol;
+        right |= cross < -tol;
+    }
+    left && right
+}
+
+/// Whether two adjacent sides of the box of `pts`, and no other, are each mostly one edge.
+fn two_legs(pts: &[V2], lo: V2, hi: V2) -> bool {
+    let (w, h) = (hi.x - lo.x, hi.y - lo.y);
+    let tol = 1e-6 * w.max(h);
+    let edge = |on: &dyn Fn(V2) -> bool, span: &dyn Fn(V2, V2) -> f64, full: f64| {
+        (0..pts.len()).any(|i| {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            on(a) && on(b) && span(a, b) >= 0.8 * full
+        })
+    };
+    let dx = |a: V2, b: V2| (a.x - b.x).abs();
+    let dy = |a: V2, b: V2| (a.y - b.y).abs();
+    let bottom = edge(&|p| p.y - lo.y <= tol, &dx, w);
+    let top = edge(&|p| hi.y - p.y <= tol, &dx, w);
+    let left = edge(&|p| p.x - lo.x <= tol, &dy, h);
+    let right = edge(&|p| hi.x - p.x <= tol, &dy, h);
+    (bottom != top) && (left != right)
 }
 
 pub fn section_info(s: &Section) -> Option<SectionInfo> {
@@ -102,12 +146,12 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
     let min_side = w.min(h);
     let shape = if !s.holes.is_empty() {
         Shape::Hollow
-    } else if min_side > 0.0 && thin < 0.35 * min_side {
+    } else if min_side > 0.0 && thin < 0.35 * min_side && reentrant(&pts) {
         Shape::Open
     } else {
         Shape::Bar
     };
-    Some(SectionInfo { shape, depth: w.max(h), min_side, thin, centroid })
+    Some(SectionInfo { shape, depth: w.max(h), min_side, thin, centroid, angle: two_legs(&pts, lo, hi) })
 }
 
 fn world(f: &Frame, z0: f64, p: V3) -> [f64; 3] {
@@ -200,6 +244,55 @@ fn rodrigues(p: V3, o: V3, k: V3, a: f64) -> V3 {
     o + v * a.cos() + k.cross(v) * a.sin() + k * (k.dot(v) * (1.0 - a.cos()))
 }
 
+/// A full turn of machine size, tighter than a bar bends even hot, is a turned or cast body; one
+/// the author calls bent, or classes as a frame member, is judged as bent.
+fn turned(si: &SectionInfo, t: &Tags, member_class: bool, r: f64) -> bool {
+    !member_class
+        && t.bend.is_none()
+        && r + 0.5 * si.depth <= TURNED_RADIUS_MAX
+        && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot)
+}
+
+/// Radius of the section's centroid where a polyline sweep goes once round a finely faceted
+/// circle: the same body as a full revolve. A coarse polygon is a bent frame.
+fn ring_radius(si: &SectionInfo, path: &Path3) -> Option<f64> {
+    let (first, last) = (*path.pts.first()?, *path.pts.last()?);
+    if path.smooth.is_some() || path.bulges.iter().any(|b| *b != 0.0) || (last - first).len() > 1e-6 {
+        return None;
+    }
+    let p = &path.pts[..path.pts.len() - 1];
+    let n = p.len();
+    if n < 24 {
+        return None;
+    }
+    let (u, v) = (p[n / 3] - p[0], p[2 * n / 3] - p[0]);
+    let w = u.cross(v);
+    if w.len() < 1e-12 {
+        return None;
+    }
+    let c = p[0] + (v.cross(w) * u.dot(u) + w.cross(u) * v.dot(v)) * (0.5 / w.dot(w));
+    let (axis, radius) = (w.normalized(), (p[0] - c).len());
+    let tol = (1e-3 * radius).max(2e-4);
+    let longest = 2.0 * radius * 10f64.to_radians().sin() + tol;
+    let mut turn = 0.0;
+    for i in 0..n {
+        let (a, b) = (p[i] - c, p[(i + 1) % n] - c);
+        if (a.len() - radius).abs() > tol || a.dot(axis).abs() > tol || (b - a).len() > longest {
+            return None;
+        }
+        turn += a.cross(b).dot(axis).atan2(a.dot(b));
+    }
+    if (turn.abs() - 2.0 * std::f64::consts::PI).abs() > 1e-3 {
+        return None;
+    }
+    // the section's frame at the start of the sweep: x to the left of the path, y upwards
+    let t0 = (p[1] - p[0]).normalized();
+    let left = v3(0.0, 0.0, 1.0).cross(t0);
+    let left = if left.len() < 1e-9 { v3(1.0, 0.0, 0.0) } else { left.normalized() };
+    let d = p[0] + left * si.centroid.x + t0.cross(left) * si.centroid.y - c;
+    Some((d - axis * d.dot(axis)).len())
+}
+
 /// Axis of a revolved section: the centroid turned about the revolve axis.
 fn revolve_axis(si: &SectionInfo, o: V2, d: V2, a0: f64, a1: f64) -> Option<(Vec<V3>, f64, bool)> {
     let l = d.len();
@@ -229,45 +322,48 @@ struct Built {
     ext: Option<([f64; 3], [f64; 3])>,
 }
 
-fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part: Part) -> Built {
+fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, member_class: bool, part: Part) -> Built {
     let mut member = None;
     let mut info = None;
     let mut ext = None;
     let mk = |si: &SectionInfo, axis: Vec<[f64; 3]>, closed: bool, radius: Option<f64>| Member {
         key: key.clone(),
         shape: si.shape,
+        angle: si.angle && si.shape == Shape::Open,
         depth: si.depth,
         axis,
         closed,
         radius,
         bend: t.bend,
         ecc: t.ecc,
+        bearing: true,
     };
     match form {
-        Form::Extrusion { profile, start, end } => {
+        Form::Extrusion { profile, start, end } | Form::Edged { profile, start, end, .. } => {
             info = section_info(profile);
             if let Some(si) = info {
                 let c = si.centroid;
                 let (a, b) = (v3(c.x, c.y, *start), v3(c.x, c.y, *end));
                 let (wa, wb) = (world(frame, z0, a), world(frame, z0, b));
                 ext = Some((wa, [wb[0] - wa[0], wb[1] - wa[1], wb[2] - wa[2]]));
-                if (end - start).abs() >= MEMBER_ASPECT * si.depth {
-                    member = Some(mk(&si, vec![wa, wb], false, None));
-                }
+                member = Some(mk(&si, vec![wa, wb], false, None));
             }
         }
         Form::Sweep { profile, path } => {
             info = section_info(profile);
             if let Some(si) = info {
-                let (axis, radius) = path_axis(path);
-                let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
-                member = Some(mk(&si, w, false, radius));
+                if !ring_radius(&si, path).is_some_and(|r| turned(&si, t, member_class, r)) {
+                    let (axis, radius) = path_axis(path);
+                    let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
+                    member = Some(mk(&si, w, false, radius));
+                }
             }
         }
         Form::Revolve { profile, axis_o, axis_d, start, end } => {
             info = section_info(profile);
             if let Some(si) = info {
-                if let Some((axis, r, closed)) = revolve_axis(&si, *axis_o, *axis_d, *start, *end) {
+                let ring = revolve_axis(&si, *axis_o, *axis_d, *start, *end);
+                if let Some((axis, r, closed)) = ring.filter(|x| !(x.2 && turned(&si, t, member_class, x.1))) {
                     let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
                     member = Some(mk(&si, w, closed, Some(r)));
                 }
@@ -275,12 +371,18 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         }
         _ => {}
     }
+    let member = member.filter(|m| {
+        let long: f64 = m.axis.windows(2).map(|w| (0..3).map(|k| (w[1][k] - w[0][k]).powi(2)).sum::<f64>().sqrt()).sum();
+        // no pin, bead, washer or bushing is a rolled open section, so its stubs still count
+        let floor = if m.shape == Shape::Open { 0.0 } else { MEMBER_MIN_LENGTH };
+        m.depth >= MEMBER_MIN_DEPTH && long >= floor.max(MEMBER_ASPECT * m.depth) - 1e-9
+    });
     Built { part, member, info, ext }
 }
 
 fn length_of(form: &Form) -> f64 {
     match form {
-        Form::Extrusion { start, end, .. } => (end - start).abs(),
+        Form::Extrusion { start, end, .. } | Form::Edged { start, end, .. } => (end - start).abs(),
         Form::Sweep { path, .. } => path.pts.windows(2).map(|w| (w[1] - w[0]).len()).sum(),
         _ => f64::MAX,
     }
@@ -292,6 +394,60 @@ fn level_z(m: &Model, level: i64) -> f64 {
 
 fn bbox_dims(b: &[f64; 6]) -> [f64; 3] {
     [b[3] - b[0], b[4] - b[1], b[5] - b[2]]
+}
+
+/// Roofs are judged like floors; curtain walls only carry.
+fn roofs_and_curtains(m: &Model, inp: &mut Input) -> Result<(), Error> {
+    let ids: Vec<i64> =
+        m.db.prepare("SELECT id FROM roof ORDER BY id")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for id in ids {
+        if let Some(b) = crate::roofs::bounds(&m.db, id) {
+            inp.built.push((("roof".to_string(), id), b));
+        }
+    }
+    let mut st = m.db.prepare(
+        "SELECT w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.bulge \
+         FROM curtain_wall w JOIN level l ON l.id = w.level",
+    )?;
+    let rows = st.query_map([], |r| {
+        let (ax, ay, bx, by): (f64, f64, f64, f64) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+        let (z, h, bulge): (f64, f64, f64) = (r.get(4)?, r.get(5)?, r.get(6)?);
+        // an arc bulges at most this far off its chord
+        let e = bulge.abs() * (bx - ax).hypot(by - ay) / 2.0 + 0.05;
+        Ok([ax.min(bx) - e, ay.min(by) - e, z, ax.max(bx) + e, ay.max(by) + e, z + h])
+    })?;
+    for b in rows {
+        let b = b?;
+        inp.supports.push(b);
+        inp.facades.push([b[0] - 0.25, b[1] - 0.25, b[2], b[3] + 0.25, b[4] + 0.25, b[5]]);
+    }
+    Ok(())
+}
+
+fn mesh_box(meshes: &[ddc_geom::mesh::Mesh]) -> Option<[f64; 6]> {
+    let mut b = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
+    for p in meshes.iter().flat_map(|m| &m.positions) {
+        b = [b[0].min(p.x), b[1].min(p.y), b[2].min(p.z), b[3].max(p.x), b[4].max(p.y), b[5].max(p.z)];
+    }
+    (b[0] <= b[3]).then_some(b)
+}
+
+/// Footings, stairs and ramps carry what stands on them.
+fn other_carriers(m: &Model, inp: &mut Input) {
+    if let Ok(parts) = m.struct_meshes(None) {
+        inp.supports.extend(parts.into_iter().filter_map(|p| mesh_box(std::slice::from_ref(&p.2))));
+    }
+    for table in ["stair", "ramp"] {
+        let Ok(mut st) = m.db.prepare(&format!("SELECT id FROM {table} ORDER BY id")) else { continue };
+        let ids: Vec<i64> =
+            st.query_map([], |r| r.get(0)).map(|r| r.flatten().collect()).unwrap_or_default();
+        for id in ids {
+            let meshes = if table == "stair" { m.stair_meshes(id) } else { m.ramp_meshes(id) };
+            if let Ok(Some(b)) = meshes.map(|v| mesh_box(&v)) {
+                inp.supports.push(b);
+            }
+        }
+    }
 }
 
 /// The model as the critic reads it.
@@ -306,9 +462,31 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
     rebar(m, &mut inp);
     stairs(m, &mut inp);
     if let Ok((ids, bodies)) = m.structure_bodies() {
-        for (_, b) in ids.iter().zip(&bodies) {
+        for ((kind, id), b) in ids.iter().zip(&bodies) {
             let (lo, hi) = (b.aabb.min, b.aabb.max);
-            inp.supports.push([lo.x, lo.y, lo.z, hi.x, hi.y, hi.z]);
+            let b = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
+            match *kind {
+                "wall" | "slab" | "column" => {
+                    let kind = if *kind == "column" { "col" } else { *kind };
+                    inp.built.push(((kind.to_string(), *id), b));
+                }
+                _ => inp.supports.push(b),
+            }
+        }
+    }
+    roofs_and_curtains(m, &mut inp)?;
+    other_carriers(m, &mut inp);
+    let levels: Vec<f64> =
+        m.db.prepare("SELECT elevation FROM level")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for (key, b) in &inp.built {
+        // a floor hangs below its level, everything else stands on it
+        let z = match key.0.as_str() {
+            "slab" => b[5],
+            "roof" => continue,
+            _ => b[2],
+        };
+        if levels.iter().any(|l| (l - z).abs() <= 1e-3) {
+            inp.on_level.insert(key.clone());
         }
     }
     Ok(inp)
@@ -333,9 +511,14 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         let z0 = level_z(m, s.level);
         let dims = bbox_dims(&q.bbox);
         let min_ext = dims.iter().copied().fold(f64::MAX, f64::min);
-        let glass = s.material.to_lowercase().contains("glass") || s.material.to_lowercase().contains("glaz");
-        let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass };
-        let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
+        // the class of the name, so that glass wool or foam glass is insulation, not glazing
+        let glass = crate::material_look::look_of(&s.material).is_some_and(|l| l.key == "glass");
+        let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass, thin_ok: false };
+        let mut b = build(key, &s.form, &s.frame, z0, &tags, is_member_class(s.ifc.as_ref()), part);
+        if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {
+            mb.bearing = load_bearing(s.ifc.as_ref(), &s.material, si, &tags);
+        }
+        b.part.thin_ok = comes_thin(&s.material, b.info.as_ref(), dims.iter().copied().fold(0.0, f64::max));
         if let Some(si) = b.info {
             // a tube's size is its outside; its wall counts only when below what is rolled
             let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL { si.min_side } else { si.thin };
@@ -349,6 +532,49 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         inp.members.extend(b.member);
     }
     Ok(())
+}
+
+/// Whether a part of this material and section exists a millimetre thin: any known material but
+/// the bulk ones (a part given none gets concrete), except a steel tube of 1 m or more walled below catalogue
+/// (a short one is a sleeve or bushing).
+fn comes_thin(material: &str, si: Option<&SectionInfo>, size: f64) -> bool {
+    const BULK: [&str; 10] =
+        ["concrete", "masonry", "brick", "stone", "gravel", "soil", "paving", "asphalt", "grass", "water"];
+    let base = tags_of(material).0;
+    let (look, mech) = (crate::material_look::look_of(&base), mech_defaults(&base));
+    if (look.is_none() && mech.is_none()) || look.is_some_and(|l| BULK.contains(&l.key)) {
+        return false;
+    }
+    let steel = mech.is_some_and(|d| d.class == "steel") || is_grade(&base);
+    !(steel && size >= 1.0 && si.is_some_and(|s| s.shape == Shape::Hollow && s.thin < MIN_WALL))
+}
+
+/// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
+/// material, a bent tag or a thin rolled section does, so stones, bricks and finishes are left out.
+fn is_member_class(ifc: Option<&SolidIfc>) -> bool {
+    ifc.is_some_and(|c| matches!(c.class.as_str(), "IfcColumn" | "IfcBeam" | "IfcMember"))
+}
+
+fn load_bearing(ifc: Option<&SolidIfc>, material: &str, si: &SectionInfo, tags: &Tags) -> bool {
+    match ifc.map(|c| c.class.as_str()) {
+        Some("IfcColumn" | "IfcBeam" | "IfcMember" | "IfcPile") => return true,
+        None | Some("IfcBuildingElementProxy") => {}
+        Some(_) => return false,
+    }
+    let base = tags_of(material).0;
+    let frame = ["steel", "aluminium", "timber", "concrete", "concrete_light"];
+    let class = mech_defaults(&base).map(|d| d.class);
+    // a wedge or ragged stone also counts as an open shape: rolled walls are far thinner
+    let rolled = class.is_none() && si.shape != Shape::Bar && si.thin < 0.2 * si.min_side;
+    rolled
+        || tags.bend.is_some()
+        || class.is_some_and(|c| frame.contains(&c))
+        || is_grade(&base)
+}
+
+/// Structural steel grades the material defaults do not name.
+fn is_grade(material: &str) -> bool {
+    ["s275", "s420", "s460"].iter().any(|g| material.to_lowercase().contains(g))
 }
 
 /// Plates with what they join, bolts with edge distance and pitch.

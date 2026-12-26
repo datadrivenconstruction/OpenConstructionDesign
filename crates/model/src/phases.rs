@@ -13,6 +13,19 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 use crate::ops::Inv;
 use crate::{Error, Issue, Model};
 
+/// Property of an element whose imported file stated no status: none is written on export until
+/// the element's phases are set here.
+pub const STATUS_NOT_GIVEN: &str = "DDC_Phasing.StatusNotGiven";
+
+/// Property holding what the imported file said of an element's phases (`status|created|demolished`),
+/// so that a re-import tells a change in the file from a change made here.
+pub const FILE_STATED: &str = "DDC_Phasing.FileStated";
+
+/// Property the import keeps for itself: not the element's own data, never shown or edited.
+pub fn is_import_note(key: &str) -> bool {
+    key == STATUS_NOT_GIVEN || key == FILE_STATED
+}
+
 /// Element tables that have phases.
 pub const PHASED: [&str; 28] = [
     "ramp",
@@ -198,6 +211,7 @@ impl PhaseFilter {
             return Hidden;
         }
         match (self, st) {
+            (PhaseFilter::Off, S::Demolished) => Dashed,
             (PhaseFilter::Off, _) => Normal,
             (PhaseFilter::Complete, S::Existing | S::New) => Normal,
             (PhaseFilter::Existing, S::Existing | S::Demolished) => Normal,
@@ -337,6 +351,95 @@ impl PhaseIndex {
     }
 }
 
+/// What an element is over the whole project: the four statuses exchange files know.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Renovation {
+    New,
+    Existing,
+    Demolish,
+    Temporary,
+}
+
+impl Renovation {
+    pub const ALL: [Renovation; 4] = [Self::New, Self::Existing, Self::Demolish, Self::Temporary];
+
+    /// `PEnum_ElementStatus` value.
+    pub fn ifc(self) -> &'static str {
+        match self {
+            Self::New => "NEW",
+            Self::Existing => "EXISTING",
+            Self::Demolish => "DEMOLISH",
+            Self::Temporary => "TEMPORARY",
+        }
+    }
+
+    /// Word of filters and quantity groups.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::New => "new",
+            Self::Existing => "existing",
+            Self::Demolish => "demolished",
+            Self::Temporary => "temporary",
+        }
+    }
+
+    pub fn from_ifc(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|r| s.trim().eq_ignore_ascii_case(r.ifc()))
+    }
+
+    /// Created and demolished phase of an element of this status, among `phases`.
+    pub fn phases(self, phases: &[Phase]) -> Option<ElemPhase> {
+        let first = phases.first()?.id;
+        let last = phases.last()?.id;
+        let demolition = phases.iter().find(|p| p.key.as_deref() == Some("demolition")).map_or(last, |p| p.id);
+        let (created, demolished) = match self {
+            Self::New => (last, None),
+            Self::Existing => (first, None),
+            Self::Demolish => (first, Some(demolition)),
+            Self::Temporary => (last, Some(last)),
+        };
+        Some(ElemPhase { created, demolished })
+    }
+}
+
+impl PhaseIndex {
+    /// Existing means built in the first phase.
+    pub fn renovation(&self, kind: &str, id: i64) -> Renovation {
+        let e = self.get(kind, id);
+        let old = self.pos(e.created) == Some(0);
+        match (old, e.demolished.is_some()) {
+            (true, false) => Renovation::Existing,
+            (false, false) => Renovation::New,
+            (true, true) => Renovation::Demolish,
+            (false, true) => Renovation::Temporary,
+        }
+    }
+}
+
+/// Inside an import batch: the project's phases in order, and the current one.
+pub fn phases_in_batch(db: &Connection) -> Result<(Vec<Phase>, i64), Error> {
+    let phases = load_phases(db)?;
+    let rest = current(db)?.or_else(|| phases.last().map(|p| p.id)).unwrap_or(0);
+    Ok((phases, rest))
+}
+
+/// Phases of an element written inside an import batch, undone with it.
+/// Only for elements the batch itself created: undo drops the rows it adds.
+pub fn put_phase_in_batch(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    kind: &str,
+    id: i64,
+    e: ElemPhase,
+) -> Result<(), Error> {
+    if !PHASED.iter().any(|p| *p == kind) {
+        return Ok(());
+    }
+    snaps.watermark(db, "elem_phase")?;
+    put(db, kind, id, e, Inv::default())?;
+    Ok(())
+}
+
 /// State by phase numbers: created `c`, demolished `d`, view `p`.
 pub fn status_of(c: usize, d: Option<usize>, p: usize) -> PhaseStatus {
     match d {
@@ -454,7 +557,8 @@ pub(crate) const TRACKED: [&str; 35] = [
 pub(crate) fn track(db: &Connection) -> Result<(), Error> {
     let mut sql = String::from(
         "CREATE TEMP TABLE IF NOT EXISTS ddc_dirty(seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, \
-         id INTEGER NOT NULL, ev TEXT NOT NULL);",
+         id INTEGER NOT NULL, ev TEXT NOT NULL);\
+         CREATE INDEX IF NOT EXISTS temp.ddc_dirty_prop ON ddc_dirty(id) WHERE tbl='prop';",
     );
     for t in TRACKED {
         sql += &format!(
@@ -826,7 +930,16 @@ pub(crate) fn put(
             )?
             .execute(params![kind, id, e.created, e.demolished])?,
     };
-    Ok(inv)
+    // the phases are stated now
+    let unstated = db
+        .prepare_cached("SELECT 1 FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
+        .exists(params![kind, id, STATUS_NOT_GIVEN])?;
+    if !unstated {
+        return Ok(inv);
+    }
+    let back = crate::imported::prop_restore(db, kind, id, STATUS_NOT_GIVEN)?;
+    db.execute("DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key=?3", params![kind, id, STATUS_NOT_GIVEN])?;
+    Ok(back.then(inv))
 }
 
 fn get(db: &Connection, kind: &str, id: i64) -> Result<ElemPhase, Error> {
@@ -880,9 +993,7 @@ fn volume_of(db: &Connection, kind: &str, id: i64) -> Result<f64, Error> {
             "' AND ref=?1"
         ),
         "beam" => "SELECT COALESCE(SUM(volume),0) FROM member_qty WHERE kind='beam' AND ref=?1",
-        "stair" => {
-            "SELECT COALESCE(SUM(volume+landing_volume+stringer_volume),0) FROM stair_qty WHERE stair=?1"
-        }
+        "stair" => "SELECT COALESCE(SUM(volume),0) FROM stair_qty WHERE stair=?1",
         "railing" => "SELECT COALESCE(SUM(volume),0) FROM railing_qty WHERE railing=?1",
         "comp" => "SELECT COALESCE(SUM(volume),0) FROM comp_qty WHERE comp=?1",
         "ramp" => return crate::ramps::volume(db, id),
@@ -899,6 +1010,42 @@ impl Model {
 
     pub fn phase_index(&self) -> Result<PhaseIndex, Error> {
         PhaseIndex::load(&self.db)
+    }
+
+    /// A printed plan of `level` as its view shows the phases: what is hidden goes, what is
+    /// demolished is drawn with dashed lines and no fill.
+    pub fn apply_plan_phases(&self, level: i64, plan: &mut crate::PlanView) -> Result<(), Error> {
+        use crate::{LineClass, ViewPrim as P};
+        let view = self.view_phase(ViewKey::Plan(level))?;
+        let ix = self.phase_index()?;
+        let show = |t: &str, id: i64| ix.show(t, id, view);
+        let dashed = |table, element, a, b| P::Edge { table, element, class: LineClass::Overhead, a, b };
+        let mut out = Vec::with_capacity(plan.prims.len());
+        for p in std::mem::take(&mut plan.prims) {
+            let at = match &p {
+                P::Cut { wall, .. } => show("wall", *wall),
+                P::DoorLeaf { opening, .. } | P::DoorSwing { opening, .. } | P::WindowLine { opening, .. } => show("opening", *opening),
+                P::CurtainLine { curtain, .. } => show("curtain_wall", *curtain),
+                P::Edge { table, element, .. } => show(table, *element),
+                _ => PhaseShow::Normal,
+            };
+            match (at, p) {
+                (PhaseShow::Hidden, _) => {}
+                (PhaseShow::Dashed, P::Cut { wall, ring, .. }) => {
+                    let n = ring.len();
+                    out.extend((0..n).map(|i| dashed("wall", wall, ring[i], ring[(i + 1) % n])));
+                }
+                (PhaseShow::Dashed, P::DoorLeaf { opening, a, b } | P::WindowLine { opening, a, b }) => {
+                    out.push(dashed("opening", opening, a, b));
+                }
+                (PhaseShow::Dashed, P::DoorSwing { .. }) => {}
+                (PhaseShow::Dashed, P::CurtainLine { curtain, a, b }) => out.push(dashed("curtain_wall", curtain, a, b)),
+                (PhaseShow::Dashed, P::Edge { table, element, a, b, .. }) => out.push(dashed(table, element, a, b)),
+                (_, p) => out.push(p),
+            }
+        }
+        plan.prims = out;
+        Ok(())
     }
 
     /// A new phase after `after` (None appends at the end).
@@ -1107,6 +1254,23 @@ impl Model {
         }
     }
 
+    /// Runs `f` with `id` as the current phase and puts the setting back as it was, unset included.
+    pub fn with_current_phase<T>(&mut self, id: i64, f: impl FnOnce(&mut Self) -> T) -> Result<T, Error> {
+        if self.current_phase()? == id {
+            return Ok(f(self));
+        }
+        let before = current(&self.db)?;
+        self.set_current_phase(id)?;
+        let out = f(self);
+        match before {
+            Some(p) => self.set_current_phase(p)?,
+            None => {
+                self.db.execute("DELETE FROM meta WHERE key=?1", params![CURRENT])?;
+            }
+        }
+        Ok(out)
+    }
+
     /// A setting, not a model edit: it is not journaled.
     pub fn set_current_phase(&mut self, id: i64) -> Result<(), Error> {
         if !load_phases(&self.db)?.iter().any(|p| p.id == id) {
@@ -1117,6 +1281,19 @@ impl Model {
             params![CURRENT, id],
         )?;
         Ok(())
+    }
+
+    /// Every element that can carry phases.
+    pub fn phased_elements(&self) -> Result<Vec<(&'static str, i64)>, Error> {
+        let mut out = vec![];
+        for t in PHASED {
+            let mut st = self.db.prepare(&format!("SELECT id FROM {t} ORDER BY id"))?;
+            let ids = st.query_map([], |r| r.get::<_, i64>(0))?;
+            for id in ids {
+                out.push((t, id?));
+            }
+        }
+        Ok(out)
     }
 
     pub fn element_phase(&self, kind: &str, id: i64) -> Result<ElemPhase, Error> {
@@ -1909,5 +2086,25 @@ mod tests {
         m.demolish(&[("col", c)], new).unwrap();
         let d = m.demolition(new).unwrap();
         assert!((d.volume - 0.75).abs() < 1e-9, "{d:?}");
+    }
+
+    /// A U stair with stringers and a spiral with a post: landing, stringers and post count once.
+    #[test]
+    fn a_demolished_stair_has_the_volume_of_the_stair() {
+        let (mut m, lv, _) = model();
+        let up = m.add_level("L2", 3.0).unwrap();
+        let (ex, _, new) = ids(&m);
+        m.set_current_phase(ex).unwrap();
+        let mut u = crate::StairSpec::straight(lv, up, (0.0, 0.0), 0.0);
+        u.shape = crate::StairShape::U { left: true, first: None, gap: 0.1 };
+        u.stringer = Some((0.05, 0.3));
+        let mut s = crate::StairSpec::straight(lv, up, (8.0, 0.0), 0.0);
+        s.shape = crate::StairShape::Spiral { radius: 1.4, core: 0.1, turn: 4.5 };
+        (s.max_riser, s.post) = (0.2, true);
+        let made = [m.add_stair(&u).unwrap(), m.add_stair(&s).unwrap()];
+        let want: f64 = made.iter().map(|id| m.stair_quantities(*id).unwrap().volume).sum();
+        m.demolish(&made.map(|id| ("stair", id)), new).unwrap();
+        let got = m.demolition(new).unwrap().volume;
+        assert!((got - want).abs() < 1e-9, "{got}, want {want}");
     }
 }

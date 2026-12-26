@@ -4,6 +4,7 @@
 //! rules: a door's lining, casings, threshold, panelled or glazed leaves and hardware; a window's
 //! frame, mullions and transom, sashes, glazing, sill and board. One prototype per type and size.
 
+use crate::scene_origin::SceneOrigin;
 use crate::opening_tool::{HostWall, Kind, Placed};
 use ddc_geom::detail::opening::{DoorType, OpeningType, Placement, WindowType};
 use ddc_geom::detail::rules::DetailRules;
@@ -29,7 +30,7 @@ pub fn finish_rgb(material: &str) -> Option<[u8; 3]> {
     } else if has(&["cladding", "\u{43e}\u{431}\u{43b}\u{438}\u{446}\u{43e}\u{432}"]) {
         [0x6e, 0x73, 0x7a]
     } else if has(&["roofing", "membrane", "\u{43a}\u{440}\u{43e}\u{432}\u{43b}", "\u{43c}\u{435}\u{43c}\u{431}\u{440}\u{430}\u{43d}"]) {
-        [0x5c, 0x5f, 0x64]
+        [0x8a, 0x8e, 0x95]
     } else if has(&["timber", "wood", "\u{434}\u{435}\u{440}\u{435}\u{432}"]) {
         [0xa8, 0x7c, 0x55]
     } else {
@@ -79,7 +80,7 @@ fn tag(kind: Kind, m: Mat) -> u32 {
 }
 
 /// Scene meshes of the fill at `lod`, all one element so the fill selects as its opening.
-pub fn meshes(h: &HostWall, o: &Placed, element: u32, lod: Lod, r: &DetailRules) -> Vec<SceneMesh> {
+pub fn meshes(h: &HostWall, o: &Placed, element: u32, lod: Lod, r: &DetailRules, origin: SceneOrigin) -> Vec<SceneMesh> {
     let Some((t, p)) = opening_type(h, o, r) else {
         return vec![];
     };
@@ -99,7 +100,7 @@ pub fn meshes(h: &HostWall, o: &Placed, element: u32, lod: Lod, r: &DetailRules)
         let base = s.positions.len() as u32;
         s.positions.extend(m.positions.iter().map(|q| {
             let a = h.at(o.along + q.x, q.y);
-            [a.x as f32, a.y as f32, (o.sill + q.z) as f32]
+            origin.to_scene([a.x, a.y, o.sill + q.z]).to_array()
         }));
         // the host frame (along, normal, up) is right-handed like the local one: winding stays
         s.triangles.extend(m.triangles.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
@@ -151,7 +152,7 @@ mod tests {
         let r = DetailRules::default();
         let o = placed(Kind::Door, 0.9, 0.0, 2.1);
         for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
-            let ms = meshes(&wall(), &o, 7, lod, &r);
+            let ms = meshes(&wall(), &o, 7, lod, &r, SceneOrigin::default());
             assert!(ms.iter().all(|m| m.element == 7));
             assert!(ms.iter().any(|m| m.tag == TAG_DOOR));
             let tris: usize = ms.iter().map(|m| m.triangles.len()).sum();
@@ -171,7 +172,7 @@ mod tests {
             // casings overlap the wall face; nothing below the floor or far above the head
             assert!(lo[0] > 1.0 - 0.1 && hi[0] < 1.9 + 0.1 && lo[2] > -1e-4 && hi[2] < 2.1 + 0.08);
         }
-        let fine = meshes(&wall(), &o, 7, Lod::Fine, &r);
+        let fine = meshes(&wall(), &o, 7, Lod::Fine, &r, SceneOrigin::default());
         assert!(fine.iter().any(|m| m.tag == tag_rgb(STEEL, false)), "hardware");
         assert!(fine.iter().any(|m| m.tag == tag_rgb(STONE, false)), "threshold");
     }
@@ -179,12 +180,12 @@ mod tests {
     #[test]
     fn wide_doors_follow_the_rules_and_swing_to_the_flipped_side() {
         let r = DetailRules::default();
-        let glass = |o: &Placed, r: &DetailRules| meshes(&wall(), o, 1, Lod::Medium, r).iter().any(|m| m.tag == TAG_GLASS);
+        let glass = |o: &Placed, r: &DetailRules| meshes(&wall(), o, 1, Lod::Medium, r, crate::scene_origin::SceneOrigin::default()).iter().any(|m| m.tag == TAG_GLASS);
         let wide = placed(Kind::Door, 1.8, 0.0, 2.4);
         assert!(glass(&wide, &r));
         assert!(!glass(&wide, &DetailRules { door_glazed_from: 2.5, door_double_from: 2.5, ..r }));
         let leaf_y = |o: &Placed| {
-            let ms = meshes(&wall(), o, 1, Lod::Medium, &r);
+            let ms = meshes(&wall(), o, 1, Lod::Medium, &r, SceneOrigin::default());
             let m = ms.iter().find(|m| m.tag == TAG_DOOR).unwrap();
             m.positions.iter().map(|p| p[1] as f64).sum::<f64>() / m.positions.len() as f64
         };
@@ -198,7 +199,7 @@ mod tests {
     fn window_fill_has_panes_per_field_and_sits_on_its_sill() {
         let r = DetailRules::default();
         let o = placed(Kind::Window, 2.0, 0.9, 1.8);
-        let ms = meshes(&wall(), &o, 7, Lod::Medium, &r);
+        let ms = meshes(&wall(), &o, 7, Lod::Medium, &r, SceneOrigin::default());
         let glass = ms.iter().find(|m| m.tag == TAG_GLASS).unwrap();
         assert!(signed_volume(glass) > 0.0);
         let (lo, hi) = bounds(&ms);
@@ -206,9 +207,9 @@ mod tests {
         assert!(lo[2] > 0.9 - 0.06 && hi[2] < 2.7 + 1e-4, "{lo:?} {hi:?}");
         // the outside sill stands past the outer face
         assert!(lo[1] < -0.15 - 0.01);
-        let tiny = meshes(&wall(), &placed(Kind::Window, 0.3, 1.5, 0.3), 1, Lod::Fine, &r);
+        let tiny = meshes(&wall(), &placed(Kind::Window, 0.3, 1.5, 0.3), 1, Lod::Fine, &r, SceneOrigin::default());
         assert!(tiny.iter().any(|m| m.tag == TAG_GLASS));
-        assert!(meshes(&wall(), &placed(Kind::Void, 1.0, 0.0, 2.0), 1, Lod::Fine, &r).is_empty());
+        assert!(meshes(&wall(), &placed(Kind::Void, 1.0, 0.0, 2.0), 1, Lod::Fine, &r, SceneOrigin::default()).is_empty());
     }
 
     #[test]
@@ -221,5 +222,16 @@ mod tests {
         b.along = 3.5;
         let (t2, p2) = opening_type(&wall(), &b, &r).unwrap();
         assert!(std::sync::Arc::ptr_eq(&first, &cache::opening(&t2, &p2, Lod::Fine, &r)));
+    }
+
+    /// A finish colour is shaded and tone mapped: below this it reads as black in shadow.
+    #[test]
+    fn default_finish_colours_read_in_shade() {
+        let lin = |c: u8| (f64::from(c) / 255.0).powf(2.2);
+        for m in ["roofing", "membrane", "render", "brick", "cladding", "timber"] {
+            let [r, g, b] = finish_rgb(m).unwrap();
+            let y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+            assert!(y > 0.15, "{m}: {y:.3}");
+        }
     }
 }

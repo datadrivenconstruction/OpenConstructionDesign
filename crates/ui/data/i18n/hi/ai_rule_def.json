@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} पर {1} m, अपने स्तर {2} ({3} m) की ऊँचाई पर या उससे ऊपर है",
  "ai.check.off_level_below": "{0} अपने स्तर {2} से {1} m नीचे है",
  "ai.check.shaft_cuts_nothing": "{0} से शाफ़्ट किसी स्लैब, छत या रूफ़ को नहीं काटता",
- "ai.check.stair_outside_shaft": "सीढ़ी {1} के {0} m बाहर चलती है"
+ "ai.check.stair_outside_shaft": "सीढ़ी {1} के {0} m बाहर चलती है",
+ "ai.check.motion_skipped": "गति की जाँच नहीं हुई: {a}; टकराव जाँच केवल बनाई गई स्थिति को देखती है",
+ "ai.check.motion_unbounded": "गति की जाँच नहीं हुई: {a}; इसका सूत्र गति-पथ की सीमा नहीं देता",
+ "ai.check.motion_blocked": "गति बाधित है: {a} × {b}",
+ "ai.check.room_above_storey": "{1} मी की मंज़िल में कमरे की ऊँचाई {0} मी है",
+ "ai.check.stair_no_arrival": "सीढ़ी ऐसी जगह पहुँचती है जहाँ फ़र्श नहीं है: निकटतम फ़र्श {0} मी दूर है",
+ "ai.check.wall_in_opening": "एक दीवार {0} के भीतर समाप्त होती है",
+ "ai.check.grid_clear": "ग्रिड {0} किसी दीवार या स्तंभ से होकर नहीं जाती",
+ "ai.check.grid_not_checked": "ग्रिड की जाँच नहीं हुई: प्रोजेक्ट में आयातित मेश हैं",
+ "ai.check.clash_touch": "संपर्क: {a} और {b} (संपर्क लंबाई, कोई ओवरलैप नहीं)"
 }

@@ -47,6 +47,7 @@ pub struct PlanView {
     pub clash_marks: Vec<(V2, V2, u8)>,
     /// Editing, box selection and Tab, isolation, dimensions (`modify_tools`).
     pub b: crate::modify_tools::Lane,
+    body: crate::plan_body_drag::BodyDrag,
     /// Selected placed dimension and the drag of its line.
     pub dims: crate::modify_tools::dims::DimSel,
     /// Selected tags and the drag of their heads or elbow; the menu of the selected annotation.
@@ -162,6 +163,7 @@ impl Default for PlanView {
             warn_walls: vec![],
             clash_marks: vec![],
             b: Default::default(),
+            body: Default::default(),
             dims: Default::default(),
             tag_sel: Default::default(),
             ann_menu: None,
@@ -627,7 +629,9 @@ impl PlanView {
         if let Some(h) = hover {
             let now = (h, self.scale, self.center);
             if self.last != Some(now) {
-                ed.input(Input::Move(ad.pointer([h.x, h.y])));
+                let ms = ui.input(|i| (i.time * 1000.0) as u64);
+                let mv = Input::Move(ad.pointer([h.x, h.y]));
+                timed_move(ed, ms, mv);
                 self.last = Some(now);
             }
         }
@@ -705,7 +709,18 @@ impl PlanView {
                 && !self.drawings.pick_mode;
         if rect_mode && resp.drag_started_by(egui::PointerButton::Primary) {
             if let Some(p) = drag_origin(&resp) {
-                ed.input(Input::Press(ad.pointer([p.x, p.y]), Btn::Left));
+                let plain = ui.input(|i| !i.modifiers.command && !i.modifiers.shift);
+                let direct = (plain && ed.wall_mode() == Mode::Select && !ed.tool_armed() && ed.sketch.is_none())
+                    .then(|| crate::plan_body_drag::take_direct(ed, &self.b.vis, to_w(p), 8.0 / self.scale))
+                    .flatten();
+                // its grips were not on screen at the press: the drag moves it, it does not resize it
+                match direct {
+                    Some(crate::editor::Sel::Opening(_)) => {
+                        ed.handle_drag(crate::wall_tool::Event::Press(to_w(p)));
+                    }
+                    Some(_) => {}
+                    None => ed.input(Input::Press(ad.pointer([p.x, p.y]), Btn::Left)),
+                }
             }
         }
         if rect_mode && resp.drag_stopped_by(egui::PointerButton::Primary) {
@@ -713,6 +728,12 @@ impl PlanView {
                 ed.input(Input::Release(ad.pointer([p.x, p.y]), Btn::Left));
             }
         }
+        let body_free = rect_mode
+            && ed.wall_mode() == Mode::Select
+            && !self.b.busy(ed)
+            && !ed.tool_armed()
+            && ed.sketch.is_none();
+        self.body.frame(ui, &resp, ed, &self.b.vis, &to_w, 8.0 / self.scale, body_free);
         // snaps to the underlay; a click traces a line or picks in the recognition preview
         let segs = self.drawings.snap_segs(ed.level);
         ed.tool.lp.layers = self.drawings.snap_layers(ed.level);
@@ -1650,6 +1671,7 @@ impl PlanView {
         crate::range_layer::paint_plan(&painter, self.b.vis.range.as_deref(), &to_s, t);
         let wires = self.wires.get(ed);
         crate::wire_plan::paint_plan(&painter, &wires, &self.b.vis.gfx.paint.hidden_cats, &to_s, t);
+        crate::loads_ui::paint_plan(&painter, ed, &self.b.vis, &to_s);
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
         crate::tools::paint_layer(&painter, ed, t, &to_s);
@@ -1657,7 +1679,10 @@ impl PlanView {
         // while dimensioning, the selection's handles and temporary values only cover the references
         if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
-            crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
+            // the locks are in the bar over the selection while it stands
+            if !crate::shell::ui_mode::bar_stands(ui.ctx()) {
+                crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
+            }
         }
         // draft
         for o in ed.preview_plan() {
@@ -1700,12 +1725,13 @@ impl PlanView {
             cursor_labels.push(Prio::Tool, Style::Dim(Plate::Temp), label);
         }
         // snap: glyph at the point and a label on a chip, over the draft
-        if hover.is_some() {
+        let aiming = ed.wall_mode() != Mode::Select || ed.tool_armed() || ed.opening_mode || self.b.busy(ed) || ed.sketch.is_some();
+        if hover.is_some() && aiming {
             for a in &ed.tool.snap_state.acquired {
                 overlay::guide_rays(&painter, to_s(a.p), ov);
             }
         }
-        if let (Some(sn), Some(_)) = (ed.tool.snap(), hover) {
+        if let (Some(sn), Some(_), true) = (ed.tool.snap(), hover, aiming) {
             if sn.kind.is_align() {
                 let src = ed.tool.align.sources(&ed.tool.last.pts, &sn, ed.tool.radius);
                 for q in src {
@@ -1933,6 +1959,16 @@ impl PlanView {
             if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                 if self.tag_sel.press(ed, to_w(p), r, shift) {
                     self.dims.id = None;
+                } else if let Some((room, c)) = room_label_at(&resp.ctx, p) {
+                    // a door or window under the text keeps the press
+                    let w = to_w(p);
+                    let top = crate::pick_rules::items_here(ed, &self.b.vis, w, r).first().map(|h| h.sel);
+                    if matches!(top, None | Some(crate::editor::Sel::Room(_))) {
+                        ed.selection.clear();
+                        self.dims.id = None;
+                        self.tag_sel.ids.clear();
+                        self.tag_sel.drag = Some(crate::modify_tools::tag_hand::TagDrag::Label(room, w, w, to_w(c)));
+                    }
                 }
             }
         }
@@ -2041,8 +2077,12 @@ impl PlanView {
         // the frame clock: snap dwell and session timers see time only as `Tick`
         if ed.tool_armed() {
             let ms = ui.input(|i| (i.time * 1000.0) as u64);
+            let was = ed.tool.dwelling();
             ed.input(crate::interact::Input::Tick(ms));
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            // a rest that has run out waits for the mouse, not for the clock
+            if was || ed.tool.dwelling() {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            }
         }
         for e in evs.1 {
             match e {
@@ -2175,6 +2215,20 @@ fn room_labels(
                 &mut measure,
             )
         });
+        // rooms no walls close have no region to be laid out in: they still say what they are
+        for (id, title, at) in open_rooms(ed) {
+            let p = to_s(at);
+            if tagged.contains(&id) || !clip.contains(p) {
+                continue;
+            }
+            let name = painter.layout_no_wrap(title, tag_font.clone(), t.text);
+            let why = painter.layout_no_wrap(crate::tr("room.not_enclosed", &[]), area_font.clone(), t.text_dim);
+            let w = name.size().x.max(why.size().x);
+            let top = p.y - name.size().y;
+            hits.push((id, egui::Rect::from_x_y_ranges(p.x - w / 2.0..=p.x + w / 2.0, top..=p.y + why.size().y)));
+            overlay::halo_text(painter, egui::pos2(p.x - name.size().x / 2.0, top), name, t.text, t.paper, 0.0);
+            overlay::halo_text(painter, egui::pos2(p.x - why.size().x / 2.0, p.y), why, t.text_dim, t.paper, 0.0);
+        }
         for e in entries {
             if tagged.contains(&e.id) || !clip.contains(to_s(e.c0)) {
                 continue;
@@ -2223,6 +2277,24 @@ fn room_labels(
     painter.ctx().data_mut(|d| d.insert_temp(egui::Id::new(ROOM_LABEL_HITS), hits));
 }
 
+/// Rooms of the level with no area of their own: id, "number name", placed point.
+pub(crate) fn open_rooms(ed: &Editor) -> Vec<(i64, String, V2)> {
+    ed.model
+        .sql()
+        .prepare_cached(
+            "SELECT r.id, r.number, r.name, r.px, r.py FROM room r WHERE r.level=?1 AND NOT EXISTS \
+             (SELECT 1 FROM room_qty q WHERE q.room=r.id AND q.area>1e-9) ORDER BY r.id",
+        )
+        .and_then(|mut st| {
+            st.query_map([ed.level], |r| {
+                let title = format!("{} {}", r.get::<_, String>(1)?, r.get::<_, String>(2)?);
+                Ok((r.get(0)?, title.trim().to_string(), v2(r.get(3)?, r.get(4)?)))
+            })?
+            .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
 
 /// The room whose plan label (an untagged room's name and area) holds screen point `p`, with
@@ -2230,6 +2302,12 @@ pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
 pub(crate) fn room_label_at(ctx: &egui::Context, p: Pos2) -> Option<(i64, Pos2)> {
     let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)))?;
     hits.iter().find(|(_, r)| r.contains(p)).map(|(id, r)| (*id, r.center()))
+}
+
+/// The frame of a room's automatic label, as the last frame painted it.
+pub(crate) fn room_label_rect(ctx: &egui::Context, room: i64) -> Option<egui::Rect> {
+    let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)))?;
+    hits.iter().find(|h| h.0 == room).map(|h| h.1)
 }
 
 /// The snap marker with its kind label and the Tab position; shared by draw, modify and grip tools.
@@ -2572,6 +2650,15 @@ pub(crate) fn lock_canvas(ctx: &egui::Context, on: bool) {
 
 fn canvas_locked(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(lock_id())).unwrap_or(false)
+}
+
+/// A pointer move with the clock of its frame first: a still tool gets no ticks, and a rest
+/// timed from the last one would be over at once.
+pub(crate) fn timed_move(ed: &mut Editor, ms: u64, mv: Input) {
+    if ed.tool_armed() {
+        ed.input(Input::Tick(ms));
+    }
+    ed.input(mv);
 }
 
 #[cfg(test)]
@@ -3554,3 +3641,7 @@ mod dim_tests;
 #[cfg(test)]
 #[path = "plan_view_nav_tests.rs"]
 mod nav_tests;
+
+#[cfg(test)]
+#[path = "plan_body_drag_tests.rs"]
+mod body_drag_tests;

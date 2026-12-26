@@ -24,6 +24,7 @@ use ddc_render::{Inst, Instanced, SceneMesh};
 use super::scene3d::TAG_MESH;
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::Editor;
+use crate::scene_origin::SceneOrigin;
 use crate::shell::EditorApp;
 use crate::view3d::focus::cat_of_role;
 
@@ -42,7 +43,7 @@ type GroupKey = (i64, bool);
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapKey {
     pub active: i64,
-    pub z0: f64,
+    pub origin: SceneOrigin,
     pub levels: Vec<i64>,
     /// Reset counter of the scene slot map.
     pub epoch: u64,
@@ -69,8 +70,9 @@ pub fn map_rows(
         };
         let element = if active { slot(r.mesh) } else { OTHER_LEVEL };
         let mut cols = r.place.cols();
-        // z from f64: the difference is more precise than a difference of f32-rounded values
-        cols[14] = (r.place.t[2] - key.z0) as f32;
+        // from f64: the difference is more precise than a difference of f32-rounded values
+        let at = key.origin.to_scene(r.place.t);
+        cols[12..15].copy_from_slice(&at.to_array());
         out.entry((r.proto, active)).or_default().push(Inst {
             m: Mat4::from_cols_array(&cols),
             element,
@@ -160,6 +162,10 @@ impl Feed {
 
     pub fn invalidate(&mut self) {
         self.stale = self.on;
+    }
+
+    pub fn owes_reload(&self) -> bool {
+        self.stale
     }
 
     pub fn loading(&self) -> bool {
@@ -466,7 +472,7 @@ mod tests {
     fn key(active: i64, z0: f64, levels: &[i64]) -> MapKey {
         MapKey {
             active,
-            z0,
+            origin: SceneOrigin { x: 0.0, y: 0.0, z: z0 },
             levels: levels.to_vec(),
             epoch: 0,
         }
@@ -789,6 +795,27 @@ mod tests {
         let (s, t) = scene3d::compose(&mut ed);
         assert_eq!(mesh_parts(&s, &t), 1, "a snapshot draws the mesh itself");
         assert!(ed.big.instanced_meshes.contains(&a));
+    }
+
+    #[test]
+    fn an_adopted_cache_keeps_the_instances_of_its_build() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        mesh_row(&mut ed, lv, 0.0);
+        ed.model.mesh_cache_build(&mut |_, _| true).unwrap();
+        ed.reload().unwrap();
+        let mut built = Cache::default();
+        built.inst.enable();
+        let (s, _) = compose_with(&mut ed, &mut built);
+        let mut window = Cache::default();
+        window.inst.enable();
+        window.adopt(built, ed.model.change_head());
+        let (s2, _) = compose_with(&mut ed, &mut window);
+        let placed = |s: &ddc_render::Scene| -> usize {
+            s.instanced.iter().filter(|g| g.key & KEY_BIT != 0).map(|g| g.inst.len()).sum()
+        };
+        assert!(placed(&s) > 0);
+        assert_eq!(placed(&s2), placed(&s), "the instances are gone after the adopt");
     }
 
     #[test]

@@ -29,5 +29,13 @@
  "versions.why.no_file": "Brak zapisanego pliku: wersje są zachowywane od pierwszego zapisu",
  "versions.why.opened_read_only": "Projekt jest otwarty tylko do odczytu",
  "versions.why.read_only": "Folder {folder} jest tylko do odczytu: nie można tu zachować wersji. Zapisz projekt w folderze, do którego masz prawo zapisu",
- "versions.why.unsaved": "Najpierw zapisz lub odrzuć zmiany"
+ "versions.why.unsaved": "Najpierw zapisz lub odrzuć zmiany",
+ "versions.hint.keep_named": "Zachowaj zapisany projekt jako nazwaną wersję; przerzedzanie nigdy jej nie usuwa",
+ "versions.hint.named": "{name}, autor: {author}: {message}. Zaznacz, aby porównać",
+ "versions.keep_named": "Zachowaj nazwaną wersję",
+ "versions.message_hint": "Co się zmieniło (opcjonalnie)",
+ "versions.name_failed": "Nie zachowano nazwanej wersji: {e}",
+ "versions.name_hint": "Nazwa wersji",
+ "versions.named": "Zachowano wersję „{name}”",
+ "versions.why.no_name": "Najpierw wpisz nazwę"
 }

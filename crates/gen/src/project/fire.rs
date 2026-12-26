@@ -922,6 +922,15 @@ fn open_storey(spec: &ProjectSpec, st: &mut PStorey, k: usize) -> usize {
     added
 }
 
+/// Joined wings share their occupants: a wing alone may need one exit and leave a corridor end
+/// that the joined ground floor, needing two, must open. Returns the doors added.
+pub(super) fn open_joined_ends(spec: &ProjectSpec, st: &mut PStorey) -> usize {
+    if exits_needed(spec, people_of(spec, st).iter().sum()) < 2 {
+        return 0;
+    }
+    open_dead_ends(spec, st, spec.rules.get("facade.edge_clear"), exit_door(spec))
+}
+
 /// Corridor ends of the ground floor that lead one way only get an outside door at the end.
 fn open_dead_ends(spec: &ProjectSpec, st: &mut PStorey, clear: f64, width: f64) -> usize {
     let limit = spec.rules.get("egress.dead_end");

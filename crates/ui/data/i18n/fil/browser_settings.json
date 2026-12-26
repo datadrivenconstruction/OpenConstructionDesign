@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Panlabas",
  "wall_ext.interior": "Panloob",
  "wall_ext.auto": "Awtomatiko",
- "wall_ext.auto_is": "Awtomatiko ({side})"
+ "wall_ext.auto_is": "Awtomatiko ({side})",
+ "settings.density.touch": "Pindot"
 }

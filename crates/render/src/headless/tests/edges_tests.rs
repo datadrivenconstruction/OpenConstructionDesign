@@ -279,3 +279,62 @@ fn short_edges_on_a_software_adapter_stay_close_to_every_line() {
     }
     assert!(moved > 0, "nothing was shortened");
 }
+
+/// Hidden edges leave early on a software adapter: the picture is the same to the last bit, on
+/// thin parts, flush and grazing faces, near and far.
+#[test]
+fn hidden_edges_that_leave_early_change_no_pixel() {
+    use crate::renderer::line_gate::OFF;
+    let (plate, cam) = box_on_plate();
+    let block = crate::synth::generate(&crate::synth::SynthSpec { elements: 2000, ..Default::default() });
+    let mut whole = OrbitCamera::default();
+    whole.fit(&block.bounds.unwrap(), 1.6);
+    let low = OrbitCamera { pitch: 0.03, distance: whole.distance * 0.4, ..whole };
+    let rows = [14.0, 90.0, 420.0].map(row_camera);
+    // the ground lies level with its top: the lower edge shows past the outline all the same
+    let mut slab = prism(Vec3::new(20.0, 8.0, 0.3), 4);
+    slab.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] - 4.0, p[2] - 0.15));
+    // without a body above it the ground would lie at the slab's foot
+    let mut wall = prism(Vec3::new(20.0, 0.3, 5.5), 4);
+    wall.element = 1;
+    wall.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] + 0.15, p[2] + 2.75));
+    let slab = Scene::new(vec![slab, wall]);
+    assert_eq!(slab.grade(), 0.0, "level with the top of the slab");
+    let above = [0.4, 1.1, -0.7].map(|turn| OrbitCamera {
+        target: Vec3::new(0.0, -2.0, 1.5),
+        yaw: -std::f32::consts::FRAC_PI_2 + turn,
+        pitch: 1.2,
+        distance: 16.0,
+        scene_radius: 120.0,
+        ..Default::default()
+    });
+    let small = (640, 360);
+    for (name, scene, cams, size) in [
+        ("plate", &plate, vec![cam], small),
+        ("railings", &railings(), rows.to_vec(), small),
+        ("block", &block, vec![whole, low], small),
+        ("slab in the ground", &slab, above.to_vec(), (1280, 720)),
+    ] {
+        let Ok(mut v) = Views::new(scene, 1, size) else { return gpu_skipped("no picture") };
+        v.r.redraw_at_rest = true;
+        // dark lines past an outline would not show on black
+        v.clear = wgpu::Color::WHITE;
+        for samples in [1, 4] {
+            v.fx = Some(FrameFx { samples, ..fx(true, true) });
+            for (k, cam) in cams.iter().enumerate() {
+                let mut frame = |off: bool| {
+                    OFF.set(off);
+                    let mut last = vec![];
+                    for _ in 0..3 {
+                        last = v.frame(std::slice::from_ref(cam)).remove(0);
+                    }
+                    OFF.set(false);
+                    last
+                };
+                let (full, early) = (frame(true), frame(false));
+                let n = full.chunks(4).zip(early.chunks(4)).filter(|(a, b)| a != b).count();
+                assert_eq!(n, 0, "{name}, view {k}, {samples} samples: {n} px differ");
+            }
+        }
+    }
+}

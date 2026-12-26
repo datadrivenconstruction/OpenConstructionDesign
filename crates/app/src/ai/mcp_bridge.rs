@@ -3,6 +3,7 @@
 //! Joins the MCP server to the live editor: the settings step that turns it on, the indicator with
 //! one-click revoke and policy switch, and the hand-over of calls on the UI thread.
 
+use crate::off_why::Why as _;
 use super::agent_view;
 use super::fmt;
 use super::ui::kit::Button;
@@ -292,7 +293,7 @@ fn status_row(
 pub(crate) fn port_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang, port: u16, locked: bool) -> (Option<u16>, egui::Rect) {
     let mut rect = egui::Rect::NOTHING;
     let mut changed = None;
-    ui.add_enabled_ui(!locked, |ui| {
+    crate::off_why::gate(ui, !locked, "locked", |ui| {
         let text = crate::tr_in(lang, "mcp.set.port", &[]);
         form_row(ui, th, &text, |ui, lid| {
             let mut v = f64::from(port);
@@ -874,6 +875,9 @@ impl BridgeUi {
         with_session(|s| {
             if let Some(u) = s.as_mut() {
                 u.set_gesture(gesture);
+                if bridge.has_calls() {
+                    u.set_agent_pictures(app.prefs.ai_pictures.clone());
+                }
                 bridge.pump(u, &app.ed, Some(view));
             }
         });
@@ -1175,7 +1179,7 @@ impl BridgeUi {
                     .small()
                     .show(ui, th)
                     .on_hover_text(t("mcp.check.tip"))
-                    .on_disabled_hover_text(t("mcp.check.running"))
+                    .why_hover(t("mcp.check.running"))
                     .clicked()
             })
             .inner
@@ -1291,6 +1295,7 @@ impl BridgeUi {
 
 /// Once a frame from the shell. Does nothing at all until the person has turned the server on.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
+    crate::mem_trim::run_if_due();
     UI.with(|st| {
         let mut st = st.borrow_mut();
         st.load();

@@ -3,6 +3,7 @@
 //! The receipt an Apply leaves in the chat: what changed by category, the touched elements, and
 //! the two things a person wants next: see them (Show) and take exactly this apply back (Undo).
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::{Action, Cx, Entry};
 use crate::ai::plan::ElemDiff;
@@ -385,7 +386,7 @@ pub fn card(
                 .small()
                 .enabled(can_show)
                 .tooltip(&tip, "")
-                .show(ui, th);
+                .show(ui, th).why_off(if r.undone { "done" } else { "deleted" });
             if b.hovered() && can_show {
                 *hot = Some(r.ids.clone());
             }
@@ -397,7 +398,7 @@ pub fn card(
                 .small()
                 .enabled(can_show)
                 .tooltip(&play_tip, "")
-                .show(ui, th)
+                .show(ui, th).why_off(if r.undone { "done" } else { "deleted" })
                 .clicked()
             {
                 acts.push(Action::PlayBuild(r.ids.clone()));
@@ -416,7 +417,7 @@ pub fn card(
                 .small()
                 .enabled(gate != Gate::Undone)
                 .tooltip(&tip, "")
-                .show(ui, th);
+                .show(ui, th).why_off("done");
             if gate == Gate::Ready {
                 super::card::note_undo(ui.ctx(), r.op_seq, ui.clip_rect().contains_rect(b.rect));
             }
@@ -432,7 +433,7 @@ pub fn card(
                 .small()
                 .enabled(!r.undone)
                 .tooltip(&tip, "")
-                .show(ui, th)
+                .show(ui, th).why_off("done")
                 .clicked()
             {
                 acts.push(Action::PromoteFamilies(r.op_seq));
@@ -445,7 +446,7 @@ pub fn card(
                 .small()
                 .enabled(!r.undone)
                 .tooltip(&tip, "")
-                .show(ui, th)
+                .show(ui, th).why_off("done")
                 .clicked()
             {
                 acts.push(Action::KeepFamilies(r.op_seq));

@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Be om å gjenopprette en lagret versjon",
  "api.cmd.plan_rooms": "Planløsninger fra en romliste, med nøkkeltall",
  "api.cmd.layout_services": "Planlegg installasjonene i hele bygget",
- "api.cmd.place_underlay": "Plasser et vedlagt bilde eller en skannet PDF-side under planen i kjent målestokk"
+ "api.cmd.place_underlay": "Plasser et vedlagt bilde eller en skannet PDF-side under planen i kjent målestokk",
+ "api.cmd.list_loads": "Vis laster på elementer",
+ "api.cmd.list_clashes": "Vis kollisjonstester og grupper",
+ "api.cmd.review_clashes": "Sett status, ansvarlig og kommentar",
+ "api.cmd.convert_coordinates": "Regn om en posisjon mellom koordinatsystemer, med nasjonale rutenett og høyder",
+ "api.cmd.journal_read": "Endringslogg: hvem, når, hva",
+ "api.cmd.run_modal_analysis": "Kjør modalanalyse",
+ "api.cmd.save_version": "Behold en navngitt versjon",
+ "api.cmd.site_context": "Tomtekontekst: naboer og kartdata, avstander, sol- og skyggetimer"
 }

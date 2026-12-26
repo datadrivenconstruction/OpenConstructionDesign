@@ -500,6 +500,7 @@ impl<'a> Mapper<'a> {
         if guid.is_empty() || guid.len() > 256 {
             return data(format!("guid of {} bytes", guid.len()));
         }
+        debug_assert!(ddc_model::link_kind_watched(table), "links of {table} are not watched for reused ids");
         let cur: Option<(String, i64)> = self
             .db
             .prepare_cached("SELECT kind, ref FROM ext_ref WHERE source=?1 AND guid=?2")

@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Těleso má pevně nastavený materiál",
  "fam.val.literal_material.hint": "Dejte tělesu parametr materiálu, aby se mohl měnit povrch.",
  "fam.val.small_body_coarse": "Malé těleso se zobrazuje v hrubé úrovni",
- "fam.val.small_body_coarse.hint": "Malá tělesa zobrazujte jen v jemnějších úrovních podrobností."
+ "fam.val.small_body_coarse.hint": "Malá tělesa zobrazujte jen v jemnějších úrovních podrobností.",
+ "fam.val.rule_broken": "Pravidlo rodiny neplatí",
+ "fam.val.rule_broken.hint": "Změňte uvedený parametr, nebo pravidlo, pokud se změnila potřeba.",
+ "fam.val.rule_unmeasured": "Pravidlo rodiny nebylo možné ověřit",
+ "fam.val.rule_unmeasured.hint": "Zobrazte uvedené těleso nebo ho zjednodušte.",
+ "fam.val.rule_pending": "Pravidla se ověřují",
+ "ai.check.family_rule": "Rodina {0}: {1}",
+ "fam.val.rule_placed": "Umístěné prvky porušující pravidla: {n}",
+ "fam.val.rule_progress": "Pravidla rodin: {done} z {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Umístěné prvky s neověřenými pravidly: {n}",
+ "fam.val.rule_sampled": "Stěny a překryvy se ověřují ve vzorkovacích bodech; menší vada mezi nimi může uniknout",
+ "ai.issue.rules_unchecked": "{0} neověřeno podle pravidel rodin; provede to run_checks"
 }

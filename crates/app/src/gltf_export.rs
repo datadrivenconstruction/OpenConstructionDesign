@@ -112,9 +112,14 @@ impl Mats {
 }
 
 /// Like [`material`], but a plain body whose element has a material row takes that row's values.
-/// Glass bodies and MEP system colours keep their own.
-fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model::material_look::Resolved)>) -> usize {
+/// Glass bodies and MEP system colours keep their own. `paint` is the set colour of the layer
+/// the faces wear, which may be another material than the element's row.
+fn material_of(g: &mut Gltf, cat: &str, tag: u32, paint: Option<[u8; 3]>, row: Option<(&str, &ddc_model::material_look::Resolved)>) -> usize {
     let t = base_tag(tag);
+    let other = |c: &[u8; 3]| row.is_none_or(|(_, r)| r.rgb != u32::from_be_bytes([0, c[0], c[1], c[2]]));
+    if let Some(c) = paint.filter(|c| !is_translucent(t) && other(c)) {
+        return material(g, cat, tag_rgb(c, false));
+    }
     let Some((name, r)) = row.filter(|_| !is_translucent(t) && t & TAG_RGB == 0) else {
         return material(g, cat, tag);
     };
@@ -273,8 +278,9 @@ fn comp_extras(o: &mut Value, r: &ddc_model::CompRecord) {
     }
 }
 
-fn add(g: &mut Gltf, m: &Model, mats: &Mats, o: &Owner, tag: u32, pos: &[[f32; 3]], tris: &[[u32; 3]]) {
-    let mat = material_of(g, o.cat, tag, mats.row(o.at));
+#[allow(clippy::too_many_arguments)]
+fn add(g: &mut Gltf, m: &Model, mats: &Mats, o: &Owner, tag: u32, paint: Option<[u8; 3]>, pos: &[[f32; 3]], tris: &[[u32; 3]]) {
+    let mat = material_of(g, o.cat, tag, paint, mats.row(o.at));
     g.add_part(&o.node_name(), mat, pos, tris, o.extras(m));
 }
 
@@ -423,6 +429,8 @@ pub fn web_shown(
 fn with_export_view<R>(ed: &mut Editor, f: impl FnOnce(&mut Editor) -> Result<R, String>) -> Result<R, String> {
     let (level, sel, rev) = (ed.level, ed.selection.clone(), ed.revision);
     let (under, providers, pads) = (ed.underlay_on, ed.scene_providers, ed.rooms3d_pref);
+    // without the window nobody has connected the bodies of footings, ramps and the like
+    scene3d::connect();
     ed.underlay_on = false;
     ed.scene_providers = true;
     // the export carries every room, whatever the viewport shows
@@ -523,6 +531,7 @@ impl Steps {
         ed.level = id;
         ed.reload().map_err(err)?;
         let dz = ed.elevation as f32;
+        let texl = crate::mat_tex::layers(ed);
         let (scene, problems) = ed.scene_report();
         self.issues.extend(problems);
         for m in &scene.meshes {
@@ -556,6 +565,7 @@ impl Steps {
                 mats,
                 &o,
                 tag,
+                texl.paint_on(tag),
                 &lift(&m.positions, dz),
                 &m.triangles,
             );
@@ -575,7 +585,8 @@ impl Steps {
                 continue;
             }
             let pos: Vec<[f32; 3]> = p.pos.iter().map(|v| [v.x, v.y, v.z + dz]).collect();
-            add(g, &ed.model, mats, &o, p.tag, &pos, &p.tris);
+            let paint = at.and_then(|(t, id)| texl.outer_paint(t, id, p.tag));
+            add(g, &ed.model, mats, &o, p.tag, paint, &pos, &p.tris);
         }
         if let Some(n) = self.on_level.get(&id) {
             self.done += n;
@@ -592,7 +603,7 @@ impl Steps {
         let names: HashMap<i64, &str> = self.levels.iter().map(|l| (l.0, l.1.as_str())).collect();
     let m = &ed.model;
 
-    let (solids, bad) = crate::solid_scene::parts(m, None, 0.0);
+    let (solids, bad) = crate::solid_scene::parts(m, None, Default::default());
     issues.extend(bad.into_iter().map(|(id, e)| format!("solid {id}: {e}")));
     for p in solids.iter().filter(|p| !p.void) {
         let o = Owner {
@@ -606,11 +617,11 @@ impl Steps {
         if left_out(shown, ed, &o) {
             continue;
         }
-        add(&mut g, m, mats, &o, p.tag, &p.pos, &p.tris);
+        add(&mut g, m, mats, &o, p.tag, None, &p.pos, &p.tris);
     }
 
     let mut bodies = vec![];
-    crate::mass_tools::scene_meshes(m, 0.0, &mut bodies);
+    crate::mass_tools::scene_meshes(m, Default::default(), &mut bodies);
     for b in &bodies {
         let b: &SceneMesh = b;
         let o = Owner {
@@ -621,7 +632,7 @@ impl Steps {
         if left_out(shown, ed, &o) {
             continue;
         }
-        add(&mut g, m, mats, &o, b.tag, &b.positions, &b.triangles);
+        add(&mut g, m, mats, &o, b.tag, None, &b.positions, &b.triangles);
     }
 
     let topo = m.toposolids().map_err(err)?;
@@ -643,7 +654,7 @@ impl Steps {
         if left_out(shown, ed, &o) {
             continue;
         }
-        add(&mut g, m, mats, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
+        add(&mut g, m, mats, &o, b.tag, None, &lift(&b.positions, dz), &b.triangles);
     }
 
     let info = m.mep_run_info().map_err(err)?;
@@ -664,6 +675,7 @@ impl Steps {
             mats,
             &o,
             tag_rgb(ri.color, shell),
+            None,
             &mesh_positions(&b.mesh),
             &b.mesh.triangles,
         );
@@ -732,6 +744,10 @@ impl Steps {
         };
     }
 
+    let bars: i64 = m.sql().query_row("SELECT COUNT(*) FROM rebar_set", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+    if bars > 0 && shown.is_none() && !g.nodes.iter().any(|n| n.extras["ddc"]["table"] == "rebar_set") {
+        issues.push(format!("{bars} reinforcement set(s) are left out: IFC carries them"));
+    }
     issues.sort();
     issues.dedup();
     Ok(Export { gltf: g, issues })
@@ -739,7 +755,7 @@ impl Steps {
 }
 
 /// Component -> the opening it fills and the kind of that opening.
-fn door_components(m: &Model) -> Result<HashMap<i64, (i64, String)>, rusqlite::Error> {
+pub(crate) fn door_components(m: &Model) -> Result<HashMap<i64, (i64, String)>, rusqlite::Error> {
     let sql = "SELECT l.comp, o.id, o.kind FROM opening_comp l JOIN opening o ON o.id=l.opening";
     let mut st = m.sql().prepare(sql)?;
     let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;

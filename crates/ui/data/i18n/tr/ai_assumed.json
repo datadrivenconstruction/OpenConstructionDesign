@@ -4,11 +4,11 @@
  "ai.assumed.live": "hareketli yük {v} kN/m²",
  "ai.assumed.roof": "çatı {v} kN/m²",
  "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir.",
- "ai.assumed.prelim_wind": "Verildiği gibi rüzgâr {v} kN/m². Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir.",
- "ai.assumed.prelim_wind_walls": "Rüzgâr {v} kN/m² verildi, ancak yalnızca perde duvarlar oluşturuldu ve duvarlar rüzgâra karşı kontrol edilmez. Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir.",
  "ai.assumed.limits": "Kapsanan: betonarme kirişlerin sürekliliği, konsollar, tekil yükler, kesme etriyeleri, açıklık ve yüklere göre radye donatısı. Kapsanmayan: çok farklı açıklıklar, kolon üzerindeki moment tepesi, zımbalama, farklı açıklıklar veya çerçeveden kolon eğilmesi, kirişler üzerinde sürekli döşeme, kalkma, yumuşak veya düzensiz zemin, radye üzerindeki duvarlar. Bir mühendis kontrol etmelidir. Ayrıca kontrol edilmez: radye temelde kesme, döşeme sehimi, ahşapta sünme, yangın, rüzgâra karşı stabilite, kenar ve köşe kolonlarındaki momentler. Kolonlara oturan kirişsiz döşemelerde zımbalama kontrolü gerekir.",
  "ai.assumed.skipped": "Donatısı olduğu için atlanan elemanlar: {n}. Eski bir sürümün boyutlandırması zayıf olabilir: eski donatıyı silip yeniden çalıştırın.",
  "ai.assumed.small": "Uyarı: bazı elemanlar veya temeller yüklerine göre küçük; yanıttaki notlar onları adlandırır.",
  "ai.assumed.founded": "Temeli olduğu için atlanan kolon ve duvarlar: {n}. Eski bir sürümün boyutlandırması küçük olabilir: eski temelleri silip yeniden çalıştırın.",
- "ai.assumed.lost": "Uyarı: bir döşeme veya çatının yükü mesnet bulamadı ve bu ölçülerin hiçbirinde yok; yanıttaki notlar onu adlandırır."
+ "ai.assumed.lost": "Uyarı: bir döşeme veya çatının yükü mesnet bulamadı ve bu ölçülerin hiçbirinde yok; yanıttaki notlar onu adlandırır.",
+ "ai.assumed.prelim_wind": "Verildiği gibi rüzgâr {v} kN/m². Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir.",
+ "ai.assumed.prelim_wind_walls": "Rüzgâr {v} kN/m² verildi, ancak yalnızca perde duvarlar oluşturuldu ve duvarlar rüzgâra karşı kontrol edilmez. Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir."
 }

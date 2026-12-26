@@ -4,11 +4,11 @@
  "ai.assumed.live": "užitné zatížení {v} kN/m²",
  "ai.assumed.roof": "střecha {v} kN/m²",
  "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat.",
- "ai.assumed.prelim_wind": "Vítr {v} kN/m² podle zadání. Bez zatížení od zemětřesení a jeřábů. Předběžné, musí ověřit inženýr.",
- "ai.assumed.prelim_wind_walls": "Byl zadán vítr {v} kN/m², ale vznikly jen ztužující stěny a stěny se na vítr neposuzují. Bez zatížení od zemětřesení a jeřábů. Předběžné, musí ověřit inženýr.",
  "ai.assumed.limits": "Zahrnuto: spojitost betonových nosníků, konzoly, osamělá břemena, třmínky na smyk, výztuž základové desky podle rozpětí a zatížení. Nezahrnuto: silně nestejná pole, špička momentu nad sloupem, protlačení, ohyb sloupů od nestejných polí nebo rámu, deska spojitá přes nosníky, tah v podporách, měkké nebo nestejnorodé podloží, stěny na desce. Musí ověřit statik. Neověřuje se ani: smyk základové desky, průhyb desek, dotvarování dřeva, požár, stabilita proti větru, momenty v krajních a rohových sloupech. Bezprůvlakové desky na sloupech je třeba posoudit na protlačení.",
  "ai.assumed.skipped": "Prvky přeskočené, protože už mají výztuž: {n}. Návrh ze starší verze může být příliš slabý: smažte starou výztuž a spusťte znovu.",
  "ai.assumed.small": "Pozor: některé prvky nebo patky jsou na své zatížení příliš malé; jmenují je poznámky v odpovědi.",
  "ai.assumed.founded": "Sloupy a stěny přeskočené, protože už mají základy: {n}. Návrh ze starší verze může být příliš malý: smažte staré základy a spusťte znovu.",
- "ai.assumed.lost": "Pozor: zatížení stropu nebo střechy nenašlo podporu a není v žádném z těchto rozměrů; jmenují ho poznámky v odpovědi."
+ "ai.assumed.lost": "Pozor: zatížení stropu nebo střechy nenašlo podporu a není v žádném z těchto rozměrů; jmenují ho poznámky v odpovědi.",
+ "ai.assumed.prelim_wind": "Vítr {v} kN/m² podle zadání. Bez zatížení od zemětřesení a jeřábů. Předběžné, musí ověřit inženýr.",
+ "ai.assumed.prelim_wind_walls": "Byl zadán vítr {v} kN/m², ale vznikly jen ztužující stěny a stěny se na vítr neposuzují. Bez zatížení od zemětřesení a jeřábů. Předběžné, musí ověřit inženýr."
 }

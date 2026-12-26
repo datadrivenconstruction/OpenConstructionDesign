@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordinasyon",
+ "cmd.data.coordination.desc": "Buksan ang ilang modelo nang magkakasama na read only, suriin ang mga banggaan at subaybayan ang bawat grupo hanggang may desisyon.",
+ "whereis.data.coordination": "koordinasyon, pinagsamang modelo, pagsamahin ang mga modelo, BCF"
+}

@@ -29,5 +29,13 @@
  "versions.why.no_file": "Nog geen bewaard bestand: versies worden bewaard vanaf de eerste opslag",
  "versions.why.opened_read_only": "Het project is alleen-lezen geopend",
  "versions.why.read_only": "De map {folder} is alleen-lezen: er kunnen daar geen versies worden bewaard. Sla het project op in een map waar je in kunt schrijven",
- "versions.why.unsaved": "Sla je wijzigingen eerst op of verwerp ze"
+ "versions.why.unsaved": "Sla je wijzigingen eerst op of verwerp ze",
+ "versions.hint.keep_named": "Het opgeslagen project als benoemde versie bewaren; uitdunnen verwijdert die nooit",
+ "versions.hint.named": "{name} door {author}: {message}. Vink aan om te vergelijken",
+ "versions.keep_named": "Benoemde versie bewaren",
+ "versions.message_hint": "Wat er veranderd is (optioneel)",
+ "versions.name_failed": "De benoemde versie is niet bewaard: {e}",
+ "versions.name_hint": "Versienaam",
+ "versions.named": "Versie “{name}” bewaard",
+ "versions.why.no_name": "Typ eerst een naam"
 }
