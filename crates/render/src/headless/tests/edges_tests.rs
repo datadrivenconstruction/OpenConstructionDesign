@@ -291,8 +291,26 @@ fn hidden_edges_that_leave_early_change_no_pixel() {
     whole.fit(&block.bounds.unwrap(), 1.6);
     let low = OrbitCamera { pitch: 0.03, distance: whole.distance * 0.4, ..whole };
     let rows = [14.0, 90.0, 420.0].map(row_camera);
-    for (name, scene, cams) in [("plate", &plate, vec![cam]), ("railings", &railings(), rows.to_vec()), ("block", &block, vec![whole, low])] {
-        let Ok(mut v) = Views::new(scene, 1, (640, 360)) else { return gpu_skipped("no picture") };
+    // the ground lies level with its top: the lower edge shows past the outline all the same
+    let mut slab = prism(Vec3::new(20.0, 8.0, 0.3), 4);
+    slab.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] - 4.0, p[2] - 0.15));
+    let slab = Scene::new(vec![slab]);
+    let above = OrbitCamera {
+        target: Vec3::new(0.0, -2.0, 1.5),
+        yaw: -std::f32::consts::FRAC_PI_2 + 0.4,
+        pitch: 1.2,
+        distance: 16.0,
+        scene_radius: 120.0,
+        ..Default::default()
+    };
+    let small = (640, 360);
+    for (name, scene, cams, size) in [
+        ("plate", &plate, vec![cam], small),
+        ("railings", &railings(), rows.to_vec(), small),
+        ("block", &block, vec![whole, low], small),
+        ("slab in the ground", &slab, vec![above], (1280, 720)),
+    ] {
+        let Ok(mut v) = Views::new(scene, 1, size) else { return gpu_skipped("no picture") };
         v.r.redraw_at_rest = true;
         for samples in [1, 4] {
             v.fx = Some(FrameFx { samples, ..fx(true, true) });

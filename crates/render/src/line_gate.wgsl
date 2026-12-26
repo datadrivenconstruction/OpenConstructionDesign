@@ -3,7 +3,7 @@
 // How far back an edge line can still show at each pixel (`fs_line` of mesh.wgsl leaves behind it).
 
 @group(0) @binding(0) var depth_tex: texture_2d<f32>;
-// as `id_tex` of mesh.wgsl: y is the first plane coordinate, 4 for a pixel without a face
+// as `id_tex` of mesh.wgsl: x is the element (the last two numbers: ground, nothing), y is the first plane coordinate, 4 for a pixel without a face
 @group(0) @binding(1) var id_tex: texture_2d<u32>;
 
 @vertex
@@ -16,13 +16,16 @@ fn vs_gate(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 @fragment
 fn fs_gate(@builtin(position) at: vec4<f32>) -> @builtin(frag_depth) f32 {
     let ip = vec2<i32>(at.xy);
-    // the ground and the sky hide by other rules: no gate there
+    // no face here to lie behind
     if (!(abs(bitcast<f32>(textureLoad(id_tex, ip, 0).y)) <= 1.0)) { return 0.0; }
     let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
     var lo = 2.0;
     var hi = 0.0;
     for (var k = 0; k < 9; k = k + 1) {
-        let d = textureLoad(depth_tex, clamp(ip + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), last), 0).x;
+        let q = clamp(ip + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), last);
+        // the ground is in the pre-pass only and never covers a line: open like the sky
+        if (textureLoad(id_tex, q, 0).x >= 0xFFFFFFFEu) { return 0.0; }
+        let d = textureLoad(depth_tex, q, 0).x;
         lo = min(lo, d);
         hi = max(hi, d);
     }
