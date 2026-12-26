@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A railing put on a floor edge here stays on it when its file is imported again.
+
+use ddc_io::ifc::{export_ifc, import_ifc};
+use ddc_model::{LayerSpec, Model, RailingHost, RailingSpec, SlabSpec, Target};
+
+type Path = Vec<(f64, f64, f64)>;
+
+const FAR: [(f64, f64, f64); 2] = [(0.0, 15.0, 0.0), (4.0, 15.0, 0.0)];
+
+/// A floor and a railing, and the railing's id.
+fn source(path: Path) -> (Model, i64) {
+    let mut p = Model::open(":memory:").unwrap();
+    let level = p.add_level("L1", 0.0).unwrap();
+    let slab_type = p.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.25 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 4.0), (0.0, 4.0)];
+    p.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let rail = p.add_railing(&RailingSpec::new(level, RailingHost::Path(path))).unwrap();
+    (p, rail)
+}
+
+fn one(m: &Model, table: &str) -> i64 {
+    m.sql().query_row(&format!("SELECT id FROM {table}"), [], |r| r.get(0)).unwrap()
+}
+
+/// Puts the only railing on the front edge of the only floor.
+fn put_on_edge(m: &mut Model) {
+    let edge = m.railing_edge("slab", one(m, "slab"), 0, Some([(0.0, 0.0), (12.0, 0.0)])).unwrap();
+    m.set_railing_host(one(m, "railing"), edge).unwrap();
+}
+
+fn host(m: &Model) -> Vec<(i64, String, i64, String)> {
+    let mut st = m.sql().prepare("SELECT railing, host_kind, host, ring FROM railing_host").unwrap();
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
+    v.collect::<Result<_, _>>().unwrap()
+}
+
+fn path(m: &Model) -> Path {
+    let mut st = m.sql().prepare("SELECT x, y, z FROM railing_vertex ORDER BY railing, idx").unwrap();
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    v.collect::<Result<_, _>>().unwrap()
+}
+
+#[test]
+fn a_railing_put_on_a_floor_edge_stays_on_it_after_another_import() {
+    let (mut p, _) = source(FAR.to_vec());
+    let first = export_ifc(&p).unwrap();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    put_on_edge(&mut m);
+    let (on, at) = (host(&m), path(&m));
+    assert_eq!(on.len(), 1);
+
+    let level = one(&p, "level");
+    p.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(0.0, 20.0, 0.0), (4.0, 20.0, 0.0)]))).unwrap();
+    let second = export_ifc(&p).unwrap();
+    for file in [&first, &second, &second] {
+        let r = import_ifc(&mut m, file.as_bytes()).unwrap();
+        assert_eq!(host(&m), on);
+        assert_eq!(path(&m)[..at.len()], at[..]);
+        assert!(r.conflicts == 0 && !r.warnings.iter().any(|w| w.contains("railing")), "{:?}", r.warnings);
+    }
+
+    let slab = one(&m, "slab");
+    m.move_elements(&[Target::Slab(slab)], (0.0, -1.0)).unwrap();
+    let moved: Path = at.iter().map(|p| (p.0, p.1 - 1.0, p.2)).collect();
+    assert_eq!(path(&m)[..at.len()], moved[..], "it goes with its floor");
+}
+
+/// Moved here and in the file: the place here wins, as for every edit, and the edge with it.
+#[test]
+fn a_railing_moved_by_the_file_too_stays_on_its_edge_with_a_warning() {
+    let (mut p, rail) = source(FAR.to_vec());
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    put_on_edge(&mut m);
+    let (on, at) = (host(&m), path(&m));
+
+    p.set_railing_path(rail, &[(0.0, 16.0, 0.0), (4.0, 16.0, 0.0)]).unwrap();
+    let r = import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    assert_eq!((host(&m), path(&m)), (on.clone(), at.clone()));
+    assert_eq!(r.conflicts, 1);
+    assert!(r.warnings.iter().any(|w| w.contains("it stays on the edge")), "{:?}", r.warnings);
+    m.undo().unwrap();
+    assert_eq!((host(&m), path(&m)), (on, at));
+}
+
+/// It stood on the edge already, so its place was no edit: the file moves it off the edge.
+#[test]
+fn a_railing_the_file_moves_off_its_edge_leaves_it_with_a_warning() {
+    let (p, _) = source(FAR.to_vec());
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    put_on_edge(&mut m);
+
+    let (mut p, rail) = source(path(&m));
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    let before = path(&m);
+    put_on_edge(&mut m);
+    let on = host(&m);
+    assert_eq!((path(&m), on.len()), (before.clone(), 1), "the edge does not move it");
+
+    p.set_railing_path(rail, &FAR).unwrap();
+    let r = import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    assert_eq!((host(&m), path(&m)), (vec![], FAR.to_vec()));
+    assert_eq!(r.conflicts, 0);
+    assert!(r.warnings.iter().any(|w| w.contains("it no longer follows the edge")), "{:?}", r.warnings);
+    m.undo().unwrap();
+    assert_eq!((host(&m), path(&m)), (on, before));
+}
