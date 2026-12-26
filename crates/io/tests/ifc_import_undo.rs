@@ -10,8 +10,8 @@ use ddc_io::ifc::{export_ifc, export_ifc_with, import_ifc, import_plan, plan_byt
 use ddc_model::source::Policy;
 use ddc_model::{
     BeamJoin, BeamSpec, BraceSpec, CeilingSpec, CircuitDevice, CircuitKind, CircuitSpec, ColumnSpec, CompHost, CompSpec,
-    CurtainSpec, DeviceSpec, FootingSpec, FootingStep, GridLines, GridSpec, Just, LayerSpec, MemberShape, MepDomain,
-    MepSection, MepShape, MeshScope, Model, MullionSection, OpeningSpec, RailingHost, RailingSpec, RampSpec, RoofKind,
+    CurtainSpec, DeviceSpec, FootingSpec, FootingStep, Form, GridLines, GridSpec, Just, LayerSpec, MassSpec, MemberShape,
+    MepDomain, MepSection, MepShape, MeshScope, Model, MullionSection, OpeningSpec, RailingHost, RailingSpec, RampSpec, RoofKind,
     RoofSpec, RoomSpec, RunSpec, SepSpec, SlabSpec, SolidForm, SolidFrame, SolidSection, SolidSpec, StairSpec,
     StripFootingSpec, Swing, SystemKind, WallSpec, ZoneSpec,
 };
@@ -346,6 +346,11 @@ fn every_kind() -> (String, String) {
     };
     let mesh = p.add_mesh(Some(level), "generic", "tetra", &tetra).unwrap();
     p.set_mesh_material(MeshScope::Element, &[mesh.to_string()], Some("oak")).unwrap();
+    let block = |name: &str, x: f64, h: f64| {
+        let form = Form::Cuboid { lo: (x, 0.0, 0.0), hi: (x + 2.0, 3.0, h) };
+        MassSpec { level, name: name.into(), void: false, inplace: false, form }
+    };
+    let mass = p.add_mass(&block("Block", 80.0, 4.0)).unwrap();
     let power = p.add_mep_system("PW-1", SystemKind::Power).unwrap();
     let pipe = MepSection::new(MepDomain::Conduit, MepShape::Round { d: 0.025 });
     p.add_mep_run(&RunSpec::new(power, level, pipe, vec![(0.0, 3.0, 2.8), (6.0, 3.0, 2.8)])).unwrap();
@@ -384,7 +389,9 @@ fn every_kind() -> (String, String) {
     p.update_brace(old, &BraceSpec { b: (24.0, 2.0, 2.5), ..brace.clone() }).unwrap();
     p.update_zone(zone, &ZoneSpec { name: "Fire 2".into(), rooms: vec![rooms[1]] }).unwrap();
     p.set_slab_boundary(slab, &ring(0.0, 0.0, 12.5, 4.0), &[]).unwrap();
+    p.update_mass(mass, &block("Tower", 80.0, 5.0)).unwrap();
     // a second one of each kind that got one, and an element that goes
+    p.add_mass(&block("Annex", 90.0, 3.0)).unwrap();
     p.add_stair(&StairSpec::straight(level, top, (35.0, 0.0), 0.0)).unwrap();
     p.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(0.0, 17.0, 0.0), (4.0, 17.0, 0.0)]))).unwrap();
     p.add_ramp(&ramp_on(level, vec![(0.0, 25.0), (6.0, 25.0)])).unwrap();
@@ -425,6 +432,7 @@ undone! {
     undo_of_an_import_takes_strip_footings_back "strip_footing"
     undo_of_an_import_takes_braces_back "brace"
     undo_of_an_import_takes_type_names_back "elem_type"
+    undo_of_an_import_takes_masses_back "mass"
     undo_of_an_import_takes_layer_functions_back "wall_layer_flag"
     undo_of_an_import_takes_part_ids_back "ext_part"
     undo_of_an_import_takes_foreign_entities_back "ifc_foreign"
@@ -438,7 +446,9 @@ fn an_import_after_an_undo_doubles_nothing() {
     import_ifc(&mut m, first.as_bytes()).unwrap();
     m.undo().unwrap();
     import_ifc(&mut m, first.as_bytes()).unwrap();
-    let one = ["stair", "ramp", "iso_footing", "strip_footing", "brace", "col", "beam", "slab", "ceiling", "roof", "curtain_wall"];
+    let one = [
+        "stair", "ramp", "iso_footing", "strip_footing", "brace", "col", "beam", "slab", "ceiling", "roof", "curtain_wall", "mass",
+    ];
     assert_eq!(one.map(|t| (t, count(&m, t))), one.map(|t| (t, 1)));
     assert_eq!((count(&m, "wall"), count(&m, "railing")), (6, 3));
 }
@@ -793,11 +803,12 @@ fn same(now: &BTreeMap<String, Vec<String>>, was: &BTreeMap<String, Vec<String>>
 }
 
 /// The file of [`every_kind`] fills these tables, so [`undo_of_an_import_leaves_no_trace`] sees them.
-const FILLED: [&str; 38] = [
+const FILLED: [&str; 39] = [
     "level", "wall_type", "wall_type_layer", "wall_layer_flag", "wall", "opening", "opening_comp", "slab_type",
     "slab_type_layer", "slab", "slab_vertex", "room", "room_sep", "zone", "zone_room", "mesh", "mesh_material", "ext_ref",
     "ext_part", "ifc_foreign", "curtain_wall", "grid", "comp", "member_type", "col", "beam", "brace", "roof", "mep_system",
     "mep_run", "ceiling", "solid", "stair", "railing", "ramp", "iso_footing", "strip_footing", "elem_type",
+    "mass",
 ];
 
 /// One undo leaves every table of the project as it was, whatever an import writes.
