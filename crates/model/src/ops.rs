@@ -311,6 +311,12 @@ thread_local! {
     pub(crate) static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// `ref=?1 AND rowid<=?2` of `prop` through its key (kind, ref, key), kind by kind: by the id alone
+/// every row of the table is read. The `+` keeps the row number from being searched instead.
+const PROPS_OF: &str = "kind IN (WITH RECURSIVE k(kind) AS (SELECT min(kind) FROM prop UNION ALL \
+     SELECT (SELECT min(kind) FROM prop WHERE kind>k.kind) FROM k WHERE k.kind IS NOT NULL) \
+     SELECT kind FROM k WHERE kind IS NOT NULL) AND ref=?1 AND +rowid<=?2";
+
 #[derive(Default)]
 pub(crate) struct Inv(Vec<(String, Vec<Value>)>);
 
@@ -367,7 +373,7 @@ impl Inv {
         self.restore_where(
             db,
             table,
-            &format!("{col}=?1 AND rowid<=?2"),
+            &if (table, col) == ("prop", "ref") { PROPS_OF.to_string() } else { format!("{col}=?1 AND rowid<=?2") },
             &[Value::Integer(id), Value::Integer(max)],
         )
     }
@@ -486,8 +492,9 @@ pub(crate) fn log(
     meta: Meta,
     inv: &Inv,
 ) -> Result<(), Error> {
+    // stamped here: the trigger `op_stamp` would write the row, undo commands and all, a second time
     db.execute(
-        &format!("INSERT INTO op(element, kind, name, old, new, inv, actor, ts) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}))", crate::clock::NEXT_SEQ),
+        &format!("INSERT INTO op(element, kind, name, old, new, inv, actor, ts, stamp) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}),random())", crate::clock::NEXT_SEQ),
         rusqlite::params![
             element,
             kind,
@@ -1223,7 +1230,7 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
     let actor = actor.unwrap_or_else(|| crate::journal::USER.to_owned());
     tx.execute("DELETE FROM op WHERE seq>?1", [before])?;
     tx.execute(
-        &format!("INSERT INTO op(element, kind, inv, actor, title, why, src, ts) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}))", crate::clock::NEXT_SEQ),
+        &format!("INSERT INTO op(element, kind, inv, actor, title, why, src, ts, stamp) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}),random())", crate::clock::NEXT_SEQ),
         rusqlite::params![element, kind, J::Array(all).to_string(), actor, title, why, src],
     )?;
     if sealed {
