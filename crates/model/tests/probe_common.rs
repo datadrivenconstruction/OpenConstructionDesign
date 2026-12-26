@@ -8,6 +8,10 @@ fn report(who: &str, m: &ddc_model::Model) {
     let mut err = std::io::stderr();
     let counts: Vec<String> = ["wall", "slab", "col", "beam", "roof", "solid"].iter().map(|t| format!("{t}={}", n(t))).collect();
     _ = writeln!(err, "BUILT {who}: {}", counts.join(" "));
+    let (cut, all) = (m.probe_warnings(0), m.probe_warnings(1));
+    let through = cut.iter().filter(|w| w.contains("stands through roof")).count();
+    let verdict = if cut == all { "SAME" } else { "DIFF" };
+    _ = writeln!(err, "BUILT {who}: WARN {verdict} total={} through={through}", cut.len());
     let found = ddc_model::checks::run_with_build(m, None, &ddc_model::checks::CheckScope::All, 100_000).unwrap();
     let mut kinds = std::collections::BTreeMap::<String, usize>::new();
     let mut new = vec![];

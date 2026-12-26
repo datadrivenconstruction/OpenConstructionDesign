@@ -967,6 +967,13 @@ impl Model {
         Ok(concat(ms))
     }
 
+    pub fn probe_warnings(&self, mode: u8) -> Vec<String> {
+        crate::roofs::PROBE_MODE.set(mode);
+        let v = self.cut_warnings().unwrap().into_iter().map(|w| format!("{} {} {}", w.table, w.id, w.message)).collect();
+        crate::roofs::PROBE_MODE.set(0);
+        v
+    }
+
     /// Warnings for cuts and attachments: a skipped opening/shaft (outside the host, breaks
     /// the plan), a slab shape without cuts, a wall whose top does not follow its source.
     pub fn cut_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
@@ -1003,7 +1010,7 @@ impl Model {
         }
         out.extend(stale_walls(db)?);
         let rising = crate::roofs::rising_walls(db)?;
-        let through = if std::env::var_os("DDC_NO_BUILT").is_some() { vec![] } else { crate::roofs::through_roofs(db, &rising)? };
+        let through = if std::env::var_os("DDC_NO_BUILT").is_some() || crate::roofs::PROBE_MODE.get() == 2 { vec![] } else { crate::roofs::through_roofs(db, &rising)? };
         out.extend(rising);
         out.extend(through);
         out.extend(crate::components::warnings(db)?);

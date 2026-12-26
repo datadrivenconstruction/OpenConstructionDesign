@@ -508,6 +508,8 @@ pub(crate) fn rising_walls(db: &Connection) -> Result<Vec<crate::ElementWarning>
     Ok(out)
 }
 
+thread_local!(pub(crate) static PROBE_MODE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) });
+
 /// A wall, curtain wall or column: where it runs in plan and how high it stands.
 struct Upright {
     table: &'static str,
@@ -637,12 +639,13 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
         // an arc stays within its own length of either end
         let reach = if e.bulge == 0.0 { 0.0 } else { len };
         // by height first: the storeys below a roof are not walked point by point
-        let peak = e.peak();
+        let all = PROBE_MODE.get() == 1;
+        let peak = if all { f64::MAX } else { e.peak() };
         let near: Vec<_> = built
             .iter()
             .filter(|r| {
                 peak > r.5
-                    && e.base <= r.6 + r.2
+                    && (all || e.base <= r.6 + r.2)
                     && e.a.x.min(e.b.x) - reach <= r.4.x
                     && e.a.x.max(e.b.x) + reach >= r.3.x
                     && e.a.y.min(e.b.y) - reach <= r.4.y

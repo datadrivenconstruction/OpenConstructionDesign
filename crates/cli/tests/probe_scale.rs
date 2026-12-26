@@ -69,6 +69,34 @@ fn tower(path: &str, storeys: usize, nx: usize, ny: usize) {
     m.add_roof(&RoofSpec { level: levels[storeys], slab_type, offset: 0.0, overhang: 0.4, fascia: 0.0, kind }).unwrap();
 }
 
+/// Two flat roofs at different heights; walls from a lower storey, short ones and one under each.
+fn stepped(dir: &std::path::Path) {
+    use ddc_model::*;
+    let mut m = Model::open(dir.join("stepped.ddc").to_str().unwrap()).unwrap();
+    let layer = |t: f64| vec![LayerSpec { material: "Concrete".into(), thickness: t }];
+    let wall_type = m.add_wall_type("W", &layer(0.2)).unwrap();
+    let slab_type = m.add_slab_type("S", &layer(0.25)).unwrap();
+    let below = m.add_level("B1", -3.0).unwrap();
+    let ground = m.add_level("L0", 0.0).unwrap();
+    for (x, offset) in [(0.0, 3.0), (20.0, 6.0)] {
+        let profile = vec![(0.0, 0.0), (11.0, 0.0)];
+        let kind = RoofKind::Extrusion { a: (x - 0.5, -0.5), b: (x + 10.5, -0.5), profile, depth: 7.0 };
+        m.add_roof(&RoofSpec { level: ground, slab_type, offset, overhang: 0.5, fascia: 0.0, kind }).unwrap();
+    }
+    for x in [0.0, 20.0] {
+        for (i, (level, height)) in [(below, 7.0), (below, 10.0), (below, 2.0), (ground, 2.0), (ground, 5.0), (ground, 8.0)].into_iter().enumerate() {
+            let y = 0.5 + i as f64;
+            let w = WallSpec { a: (x + 2.0, y), b: (x + 8.0, y), level, base_offset: 0.0, height, wall_type, offset0: None };
+            let id = m.add_wall(&w).unwrap();
+            m.sql().execute("UPDATE wall SET top_profile=NULL, top_roof=NULL, top_auto=2 WHERE id=?1", [id]).unwrap();
+        }
+    }
+    report("stepped", &m);
+    for line in m.probe_warnings(0) {
+        _ = writeln!(std::io::stderr(), "BUILT stepped W {line}");
+    }
+}
+
 #[test]
 fn probe_growth_of_the_new_checks() {
     use ddc_model::checks::CheckScope;
@@ -88,6 +116,26 @@ fn probe_growth_of_the_new_checks() {
             _ = writeln!(std::io::stderr(), "BUILT x1 PROF {name} {label} critique {:.1?}", t.elapsed());
         }
         set("DDC_PROF", false);
+        for round in 0..3 {
+            for (label, mode) in [("warn cut", 0u8), ("warn all-walls", 1), ("warn no-pass", 2)] {
+                let t = std::time::Instant::now();
+                let n = m.probe_warnings(mode).len();
+                _ = writeln!(std::io::stderr(), "BUILT x1 WARN {name} #{round} {label}: {:.1?} n={n}", t.elapsed());
+            }
+        }
+        report(name, &m);
+        for round in 0..2 {
+            for (label, no_built, no_lying) in [("both", false, false), ("enclosure only", false, true), ("neither", true, true)] {
+                set("DDC_NO_BUILT", no_built);
+                set("DDC_NO_LYING", no_lying);
+                let t = std::time::Instant::now();
+                ddc_model::checks::run_with_build(&m, None, &CheckScope::All, 100_000).unwrap();
+                _ = writeln!(std::io::stderr(), "BUILT x1 WHOLE {name} #{round} {label}: {:.2?}", t.elapsed());
+            }
+        }
+        set("DDC_NO_BUILT", false);
+        set("DDC_NO_LYING", false);
     }
+    stepped(&dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
