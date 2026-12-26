@@ -497,7 +497,7 @@ function DRAW.strainer(c, u, dn, h, skip) -- Y strainer, basket leg down and dow
   boltring(b + leg * 0.038, leg, d.r + 0.024, 6, 0.0065, 0.038, true)
   hex(b + leg * 0.036, leg, 0.017, 0.020, BRASS)
 end
-function DRAW.flex(c, u, dn, _, skip) -- twin-sphere rubber expansion joint with limit rods
+function DRAW.flex(c, u, dn, h, skip) -- twin-sphere rubber expansion joint, limit rods on both sides along h
   local d = DN[dn]
   local L = 0.24
   local a = c - u * (L / 2)
@@ -519,18 +519,19 @@ function DRAW.flex(c, u, dn, _, skip) -- twin-sphere rubber expansion joint with
   p[#p + 1] = {r0, L - 0.044}
   p[#p + 1] = {0, L - 0.044}
   rev(p, a + u * 0.022, a + u * (L - 0.022), BLACK, "bellows")
-  local e1 = perp(u)
-  local e2 = u:cross(e1)
+  local e1 = h or perp(u)
+  -- the lug plates stand square to the pipe, the nuts sit on them
+  local lw, lh = 0.035, 0.008
+  if math.abs(u.z) < 0.5 then lw, lh = lh, lw end
   for _, e in ipairs{e1, e1 * -1} do
     local q = e * (d.f + 0.024)
     cyl(a + q - u * 0.045, a + q + u * (L + 0.045), 0.007, GALV, "limit rod")
     for _, s in ipairs{0, L} do
       local k = a + u * s
-      bar(k + e * (d.f * 0.8), k + e * (d.f + 0.045), 0.035, 0.008, GALV, "rod lug")
-      hex(k + q + u * (s == 0 and -0.022 or 0.010), u, 0.014, 0.012, BOLT)
+      bar(k + e * (d.f * 0.8), k + e * (d.f + 0.045), lw, lh, GALV, "rod lug")
+      hex(k + q + u * (s == 0 and -0.016 or 0.004), u, 0.014, 0.012, BOLT)
     end
   end
-  local _ = e2
 end
 function DRAW.plain() end
 
@@ -1424,7 +1425,7 @@ local function pump_set(xs, y0, sy, band_col, dz)
     tee(V(x, sy, ZA), Y, 125, 100)
     local dy = y0 - 0.30
     pipe{pts = {V(x, dy, ZA + 0.303), V(x, dy, dz)}, dn = 100, band = band_col, name = "discharge",
-         fit = {{1, 0.12, "flex", nil, "a"}, {1, 0.3395, "check", Y * -1, "a"}, {1, 0.66, "bfv", Y * -1}},
+         fit = {{1, 0.12, "flex", X, "a"}, {1, 0.3395, "check", Y * -1, "a"}, {1, 0.66, "bfv", Y * -1}},
          taps = {{1, 0.88, "gauge", Y * -1, Y * -1}}}
     tee(V(x, dy, dz), Z * -1, 125, 100)
     gauge(V(x, suction - 0.3555 - FIT.strainer(DN[100]) / 2, ZA + DN[100].r + 0.012), Z, FR, 0.045) -- on the strainer body
