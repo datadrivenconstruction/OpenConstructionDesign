@@ -615,10 +615,6 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     turn(&mut s, &mut ed, "make it", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
     let walls9 = ids(&ed.model, "wall");
-    let kept9: Vec<(&str, Vec<i64>)> = ["stair", "shaft", "grid", "roof", "room", "opening"]
-        .into_iter()
-        .map(|t| (t, ids(&ed.model, t)))
-        .collect();
     let stairs9 = count(&ed.model, "stair");
     let levels9 = count(&ed.model, "level");
     assert_eq!(stairs9, stairs_of(&spec));
@@ -648,6 +644,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     }
     ed.reload().unwrap();
     let before = live_hash(&ed.model);
+    let stand9 = stands(&ed);
 
     // the guard asks before anything is deleted, and declining leaves the model as it was
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
@@ -679,40 +676,115 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     );
     assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 12})));
     assert_eq!(count(&ed.model, "roof"), roofs_of(&json!({"typology": "apartment_section", "floors": 12})));
-    let walls12 = ids(&ed.model, "wall");
-    let kept = walls9.iter().filter(|w| walls12.contains(w)).count();
-    assert_eq!(kept, walls9.len(), "every wall of floors 1-9 keeps its id");
     let runs12 = ids(&ed.model, "mep_run");
     let lost: Vec<i64> = runs9.iter().copied().filter(|i| !runs12.contains(i)).collect();
-    assert_eq!(deleted, lost.len() as i64, "only runs are deleted");
     assert_eq!(counts[0], lost.len().to_string(), "{counts:?}");
     assert_eq!(counts[1], (runs12.len() - runs9.len()).to_string(), "{counts:?}");
-    assert!(said("ai.issue.delete_other").is_none(), "nothing else is deleted");
     eprintln!("runs 9 -> 12 storeys: {} stored, {} replaced, {} additional", runs9.len(), counts[0], counts[1]);
     let gone: Vec<&i64> = pinned.iter().filter(|i| !runs12.contains(i)).collect();
     assert!(gone.is_empty(), "pinned runs lost: {gone:?}");
     let unnamed: Vec<&i64> = noted.iter().filter(|i| lost.contains(i) && !named.contains(&format!("{i} ("))).collect();
     assert!(unnamed.is_empty(), "noted runs lost without being named: {unnamed:?} in {named}");
-    // the roof moves up and the top floor's stairs and shafts reach new levels: in place
-    for (t, before) in &kept9 {
-        let now = ids(&ed.model, t);
-        let lost: Vec<&i64> = before.iter().filter(|i| !now.contains(i)).collect();
-        assert!(lost.is_empty(), "{t} lost ids {lost:?}");
-    }
-    // an element of floors 1-9 keeps its key when floors are added
+    // Lower floors are planned anew for twelve storeys, so some keys of nine are not in that
+    // plan at all. Every key that is keeps its row, without exception.
     let keys12 = generator_keys(&ed);
-    let moved: Vec<_> = keys9
+    let had: std::collections::BTreeSet<(&str, &str)> = keys12.iter().map(|(el, k)| (el.0.as_str(), k.as_str())).collect();
+    let (stay, gone): (Vec<_>, Vec<_>) = keys9
         .iter()
         // a run that is replaced takes its key with it
-        .filter(|(el, k)| (el.0 != "mep_run" || keys12.contains_key(*el)) && keys12.get(*el) != Some(*k))
-        .collect();
-    // the old top floor gains its stair and the roof key stays: nothing may change key
+        .filter(|(el, _)| el.0 != "mep_run" || keys12.contains_key(*el))
+        .partition(|(el, k)| had.contains(&(el.0.as_str(), k.as_str())));
+    let moved: Vec<_> = stay.iter().filter(|(el, k)| keys12.get(*el) != Some(*k)).collect();
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
+    // "gone" is judged by the plan of the revised brief, not by what the revision left behind
+    let plan_keys = brief_keys(&ed);
+    for ((kind, _), k) in &keys12 {
+        let planned = matches!(kind.as_str(), "wall" | "opening") && !k.contains("/stair-head-") || k.contains("/fx-");
+        assert!(!planned || plan_keys.contains(k), "{kind} {k} is not a key of the plan");
+    }
+    let dropped: Vec<_> = gone.iter().filter(|(_, k)| plan_keys.contains(*k)).collect();
+    assert!(dropped.is_empty(), "{} elements of the plan lost: {:?}", dropped.len(), &dropped[..dropped.len().min(5)]);
+    // nothing was edited by hand, so no old wall stays beside the new ones
+    let walls: std::collections::BTreeSet<&String> = keys12.iter().filter(|(el, _)| el.0 == "wall").map(|x| x.1).collect();
+    assert_eq!(walls.len() as i64, count(&ed.model, "wall"), "every wall has its own key");
+    // no component is lost along with a wall that goes
+    let comps = ids(&ed.model, "comp");
+    let taken: Vec<_> = stay.iter().filter(|(el, _)| el.0 == "comp" && !comps.contains(&el.1)).collect();
+    assert!(taken.is_empty(), "{} components lost: {:?}", taken.len(), &taken[..taken.len().min(5)]);
+    // the row of a key that is gone is reused in the same place only, or deleted and counted
+    let stand12 = stands(&ed);
+    let mut fate: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    let (mut removed, mut astray) = (0, vec![]);
+    for (el, k) in &gone {
+        let what = match stand12.get(*el) {
+            None => {
+                removed += 1;
+                "deleted"
+            }
+            Some(now) if stand9[*el].same(now) => "reused",
+            Some(now) => {
+                astray.push(format!("{k}: {:?} -> {now:?}", stand9[*el]));
+                "moved"
+            }
+        };
+        *fate.entry((el.0.as_str(), what)).or_default() += 1;
+    }
+    eprintln!("keys gone at 12 storeys: {fate:?}");
+    assert!(astray.is_empty(), "{} rows reused elsewhere: {:?}", astray.len(), &astray[..astray.len().min(5)]);
+    assert_eq!(deleted, (lost.len() + removed) as i64, "runs and the elements of gone keys");
+    let other = said("ai.issue.delete_other").map_or(0, |a| a[0].parse().unwrap());
+    assert_eq!(other, removed, "the question counts what goes besides the runs");
+    // the roof moves up and the top floor's stairs and shafts reach new levels: in place
+    for t in ["wall", "stair", "shaft", "grid", "roof", "room", "opening"] {
+        let now = ids(&ed.model, t);
+        let went: Vec<&str> = stay.iter().filter(|(el, _)| el.0 == t && !now.contains(&el.1)).map(|x| x.1.as_str()).collect();
+        assert!(went.is_empty(), "{t} lost {went:?}");
+    }
     ed.undo();
     assert_eq!(live_hash(&ed.model), before, "one undo restores all");
+    assert_eq!(generator_keys(&ed), keys9, "one undo restores the keys");
     assert_eq!(count(&ed.model, "stair"), stairs9);
     assert_eq!(count(&ed.model, "level"), levels9);
     assert_eq!(ids(&ed.model, "wall"), walls9);
+}
+
+/// Where an element stands: level, what it is, its host and its points.
+#[derive(Debug)]
+struct Stand(String, String, i64, Vec<f64>);
+
+impl Stand {
+    fn same(&self, o: &Stand) -> bool {
+        (&self.0, &self.1, self.2) == (&o.0, &o.1, o.2)
+            && self.3.len() == o.3.len()
+            && self.3.iter().zip(&o.3).all(|(a, b)| (a - b).abs() <= 0.1)
+    }
+}
+
+/// Walls, openings and components by (table, element id).
+fn stands(ed: &Editor) -> BTreeMap<(String, i64), Stand> {
+    let sql = "SELECT 'wall', w.id, l.name, '', 0, min(w.ax, w.bx), min(w.ay, w.by), max(w.ax, w.bx), max(w.ay, w.by) \
+               FROM wall w JOIN level l ON l.id=w.level \
+               UNION ALL SELECT 'opening', o.id, l.name, o.kind, o.wall, o.along + o.width / 2, 0, 0, 0 \
+               FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level \
+               UNION ALL SELECT 'comp', c.id, l.name, CAST(t.family AS TEXT), 0, c.x, c.y, 0, 0 \
+               FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN level l ON l.id=c.level";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| {
+        let points = (5..9).map(|i| r.get(i)).collect::<Result<Vec<f64>, _>>()?;
+        Ok(((r.get(0)?, r.get(1)?), Stand(r.get(2)?, r.get(3)?, r.get(4)?, points)))
+    })
+    .unwrap()
+    .map(|r| r.unwrap())
+    .collect()
+}
+
+/// Every storey key of the plan the stored brief of P1 builds.
+fn brief_keys(ed: &Editor) -> std::collections::BTreeSet<String> {
+    let sql = "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0 AND key='P1|spec'";
+    let head: String = ed.model.sql().query_row(sql, [project_plan::RECIPE], |r| r.get(0)).unwrap();
+    let head: serde_json::Value = serde_json::from_str(&head).unwrap();
+    let built = project_plan::build_on(&ed.model, &head["input"]).unwrap();
+    ddc_gen::project::project_keys(&built.project, 1).all().into_iter().map(String::from).collect()
 }
 
 /// Generator key by (table, element id).
