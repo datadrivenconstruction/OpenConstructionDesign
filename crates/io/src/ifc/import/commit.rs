@@ -991,7 +991,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         c.set_total(pl.elems.len() as u64);
         c.set(0);
     }
-    snaps.track_free_ids(db)?;
     add_materials(db, snaps, pl)?;
     let source = isrc::namespace(db, pl)?;
     let mut merge = Merge::new(&source, policy);
