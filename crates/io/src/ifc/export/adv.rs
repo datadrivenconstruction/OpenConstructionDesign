@@ -270,6 +270,16 @@ pub(super) fn face_set(c: &mut Ctx, pos: &[V3], tris: &[[u32; 3]], dz: f64) -> u
     )
 }
 
+/// Names the mass forms an export without them leaves out.
+pub(super) fn masses_left_out(model: &Model) -> Result<Option<String>, String> {
+    if MASSES.with(Cell::get) {
+        return Ok(None);
+    }
+    let count = "SELECT COUNT(*) FROM mass WHERE void = 0";
+    let n: i64 = model.sql().query_row(count, [], |r| r.get(0)).map_err(|e| e.to_string())?;
+    Ok((n > 0).then(|| format!("{n} mass form(s) are left out: a mass is a study, not a building element")))
+}
+
 /// Mass forms of a level (on request) -> IfcBuildingElementProxy with ObjectType = form kind;
 /// the polyhedral body as IfcPolygonalFaceSet, one face per body face.
 pub(super) fn masses(

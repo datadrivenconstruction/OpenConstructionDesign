@@ -30,17 +30,18 @@ fn dir(tag: &str) -> PathBuf {
     d
 }
 
-/// What each output holds of a project: triangles of glTF and of the picture, bodies of IFC.
-fn sizes(file: &Path) -> [usize; 3] {
+/// What each output holds of a project: triangles of glTF and of the picture, bodies of IFC; and
+/// what the IFC export says.
+fn sizes(file: &Path) -> ([usize; 3], Vec<String>) {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.open_project(file).unwrap();
     let glb = MeshSet::from_gltf(&crate::gltf_export::build(&mut ed, "t").unwrap().gltf).triangle_count();
-    let (ifc, _) = ddc_io::ifc::export_ifc_with(&ed.model, &Default::default()).unwrap();
+    let (ifc, said) = ddc_io::ifc::export_ifc_with(&ed.model, &Default::default()).unwrap();
     let bodies = ifc.lines().filter(|l| l.contains("IFCSHAPEREPRESENTATION(") && l.contains("'Body'")).count();
     let s = crate::ai_photo::scene_of(file).unwrap();
     let drawn = s.meshes.iter().map(|m| m.triangles.len()).sum::<usize>()
         + s.instanced.iter().map(|g| g.proto.triangles.len() * g.inst.len()).sum::<usize>();
-    [glb, bodies, drawn]
+    ([glb, bodies, drawn], said)
 }
 
 /// Outputs that lose the element `table:id` of `ed` without a word. An output holds the element
@@ -56,9 +57,10 @@ fn silent(ed: &mut Editor, table: &str, id: i64, key: &str, word: &str, remove: 
     ed.model.snapshot_to(&with).unwrap();
     remove(ed);
     ed.model.snapshot_to(&without).unwrap();
-    let (a, b) = (sizes(&with), sizes(&without));
+    let ((a, said), (b, _)) = (sizes(&with), sizes(&without));
     for (k, name) in ["glTF", "IFC", "picture"].into_iter().enumerate() {
-        if a[k] <= b[k] {
+        let named = name == "IFC" && said.iter().any(|w| w.contains(word) && w.contains("left out"));
+        if a[k] <= b[k] && !named {
             out.push(name);
         }
     }
