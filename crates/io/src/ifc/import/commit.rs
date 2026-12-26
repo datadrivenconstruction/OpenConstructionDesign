@@ -533,6 +533,33 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    /// [`Self::done`] of a row on `wall` (its column `col`). When both were deleted here, the wall
+    /// has only a passing id: the row is compared under the id of the last import.
+    fn done_on_wall(
+        &mut self,
+        kind: &'static str,
+        col: &str,
+        index: usize,
+        id: i64,
+        wall: Option<i64>,
+    ) -> Result<(), Error> {
+        let Some(wall) = wall.filter(|w| self.dead.is_some() && self.zombies.contains(&("wall", *w))) else {
+            return self.done(kind, index, id);
+        };
+        let sql = format!("UPDATE {kind} SET {col}=?2 WHERE id=?1");
+        let was = match self.guid(kind, index) {
+            Some(g) => self.merge.base_value(self.db, g, col)?.as_ref().and_then(ddc_model::source::dec),
+            None => None,
+        };
+        if let Some(was) = was {
+            exec(self.db, &sql, params![id, was])?;
+        }
+        self.done(kind, index, id)?;
+        // `bury` finds the row by its wall
+        exec(self.db, &sql, params![id, wall])?;
+        Ok(())
+    }
+
     /// Drops the rows inserted for elements that stay deleted here (with their children,
     /// properties and, for a wall, its openings).
     fn bury(&mut self) -> Result<(), Error> {
@@ -1111,7 +1138,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
         };
         opening_ids.insert(i, id);
-        lk.done("opening", i, id)?;
+        lk.done_on_wall("opening", "wall", i, id, Some(wl[o.wall]))?;
         lk.link_only("opening_fill", i, id)?;
         // the IfcDoorType / IfcWindowType of the fill names the opening's type
         if let (Some(name), "door" | "window") = (lk.etypes.get(&("opening_fill", i)).copied(), o.kind.as_str()) {
@@ -1335,7 +1362,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
-        lk.done("comp", k, id)?;
+        lk.done_on_wall("comp", "host_wall", k, id, wall)?;
         comp_ids.push(id);
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
             lk.snaps.watermark(db, "opening_comp")?;

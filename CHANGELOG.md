@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - When the roof body in an IFC file differs from the roof our properties state, the body is kept and the import says so.
 - A vaulted roof, or one with skylights or openings, in a file written by 2.1.x now comes in as an editable mesh with a warning: such files do not state these parts.
 - A wall that follows a roof still follows it after our own IFC file is imported, and a wall released from its roof by hand stays released. Files from other programs and from earlier versions keep fixed wall tops, as before.
+- A wall deleted in the project together with its windows, doors or other parts no longer comes up as a conflict when the same IFC file is imported again.
 
 ## 2.1.2 (2026-12-25)
 
