@@ -290,6 +290,18 @@ fn f_frames_the_selection_and_a_double_middle_click_the_model() {
         }
         r.view.camera.target
     };
+    // both walls are wholly in the picture and fill at least half of it one way
+    let both_fill = |r: &Rig, what: &str| {
+        let rect = r.view.e3.rect.unwrap();
+        let mut b = egui::Rect::NOTHING;
+        for y in [0.0, 60.0] {
+            for (x, z) in [(0.0, 0.0), (3.0, 0.0), (0.0, 3.0), (3.0, 3.0)] {
+                b.extend_with(r.screen(x, y, z));
+            }
+        }
+        assert!(rect.contains_rect(b), "{what}: {b:?} is not inside {rect:?}");
+        assert!((b.width() / rect.width()).max(b.height() / rect.height()) > 0.5, "{what}: {b:?} is small in {rect:?}");
+    };
     r.frame(vec![Event::PointerMoved(A)]);
     let key = |r: &mut Rig| {
         r.frame(vec![Rig::key(Key::F, true, Modifiers::NONE)]);
@@ -305,13 +317,20 @@ fn f_frames_the_selection_and_a_double_middle_click_the_model() {
         r.frame(vec![Rig::btn(A, PointerButton::Middle, true, Modifiers::NONE)]);
         r.frame(vec![Rig::btn(A, PointerButton::Middle, false, Modifiers::NONE)]);
     }
-    let t = settle(&mut r);
-    assert!((t.y - 30.0).abs() < 1.0 && r.view.camera.distance > close * 3.0, "double middle: {t:?}");
-    r.ed.selection = vec![Sel::Wall(a), Sel::Wall(b)];
+    settle(&mut r);
+    both_fill(&r, "double middle");
+    assert!(r.view.camera.distance > close * 3.0);
+    // near one wall again, so that F has something to do
+    r.ed.selection = vec![Sel::Wall(b)];
     r.frame(vec![]);
     key(&mut r);
     let t = settle(&mut r);
-    assert!((t.y - 30.0).abs() < 1.0, "F on two walls: {t:?}");
+    assert!(near_xy(t, 1.5, 60.0), "F on the other wall: {t:?}");
+    r.ed.selection = vec![Sel::Wall(a), Sel::Wall(b)];
+    r.frame(vec![]);
+    key(&mut r);
+    settle(&mut r);
+    both_fill(&r, "F on two walls");
 }
 
 #[test]
