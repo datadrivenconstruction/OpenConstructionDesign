@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       shas:
-        description: JSON list of full commit shas
+        description: "JSON list of 'full-sha' or 'full-sha:path,path' (those files taken from the sha's parent)"
         required: true
       size:
         description: elements
@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.sha }}
+          fetch-depth: 0
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -46,6 +46,10 @@ jobs:
       - name: measure
         run: |
           export PYTHONIOENCODING=utf-8
+          spec='${{ matrix.sha }}'
+          sha="${spec%%:*}"
+          git checkout -q -f "$sha"
+          if [ "$spec" != "$sha" ]; then for f in $(echo "${spec#*:}" | tr , ' '); do git checkout -q "$sha~1" -- "$f"; done; git reset -q; fi
           sed -i 's/eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());/eprintln!("SCALE-PHASE {name} at {:.1} s peak {:?}", t0.elapsed().as_secs_f64(), crate::headless_file::peak_memory());/' crates/app/src/elem/scale_budget.rs
           python - <<'PY'
           # peak and working set at each export step where the peak rose by 8 MiB or more
@@ -68,7 +72,7 @@ jobs:
           if c.peak >= LAST.load(std::sync::atomic::Ordering::Relaxed) + (8 << 20) || c.now.abs_diff(SEEN.load(std::sync::atomic::Ordering::Relaxed)) >= (32 << 20) {
               SEEN.store(c.now, std::sync::atomic::Ordering::Relaxed);
               LAST.store(c.peak, std::sync::atomic::Ordering::Relaxed);
-              eprintln!("SCALE-PHASE lap before {name}: peak {} now {}", c.peak >> 20, c.now >> 20);
+              eprintln!("SCALE-PHASE lap before {name}: peak {} now {} sqlite {}", c.peak >> 20, c.now >> 20, unsafe { rusqlite::ffi::sqlite3_memory_used() } >> 20);
           }
           """
               open(p, 'w', encoding='utf-8').write(s.replace(a, a + mark, 1))
