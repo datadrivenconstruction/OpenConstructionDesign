@@ -189,7 +189,7 @@ class Ledger(unittest.TestCase):
         self.assertEqual(self.verdict({**line(), "open_ms": None}, line())[0], 0)
         self.assertIn("class=gone", b.dashboard([{**line(), "baseline": True}, {**line(), "open_ms": None}], {}))
 
-    def measured(self, *args, scale_test=True, render=None, exe=None, sides=None, broken=None, old=None, tag="v1.2.3", cargo=None):
+    def measured(self, *args, scale_test=True, render=None, exe=None, sides=None, broken=None, old=None, tag="v1.2.3", cargo=None, starts=("app", "app"), lean=True):
         """main() with cargo and git replaced: exit code, output, trees in the order they ran."""
         trees = []
 
@@ -198,9 +198,15 @@ class Ledger(unittest.TestCase):
             if len(trees) == broken:
                 raise SystemExit("scale test failed")
             return line(size, open_ms=1000.0 + len(trees), **(sides or {}).get(trees[-1], {}))
+
+        def drawn(size, exes, runs=5, start="app"):
+            if start != "app" or not render:  # the old start has its own test
+                return [None] * len(exes)
+            return [x and {"render_start": s, **x} for x, s in zip(render(size, exes), starts)]
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out, \
-                mock.patch.object(b, "cargo_line", cargo or plain), mock.patch.object(b, "render_lines", render or (lambda size, exes: [None] * len(exes))), \
+                mock.patch.object(b, "cargo_line", cargo or plain), mock.patch.object(b, "render_lines", drawn), \
                 mock.patch.object(b, "release_exe", exe or (lambda *a: "exe")), \
+                mock.patch.object(b, "start_like_app", lambda tree: lean), \
                 mock.patch.object(b, "ab_worktree", old or (lambda ref: "other" if scale_test else None)), \
                 mock.patch.object(b, "last_release", tag if callable(tag) else lambda: tag), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
             code = b.main(["--sizes", "100000", "--ledger", os.path.join(d, "l"), "--dashboard", os.path.join(d, "h"), *args])
@@ -351,7 +357,7 @@ class Ledger(unittest.TestCase):
             self.assertIn("20000: x 3D NOT COMPARED", out)
 
     def test_an_open_orbit_gets_one_more_set_in_the_same_job_and_then_fails(self):
-        side = lambda *v: b.aggregate_render([{"orbit_fps": x, "gpu_full_ms": 9.0} for x in v])
+        side = lambda *v, start="app": b.aggregate_render([{"orbit_fps": x, "gpu_full_ms": 9.0, "render_start": start} for x in v])
         still, wide, less = side(1.0, 1.01), side(0.9, 1.1), side(0.8, 0.81)
         def run(*sets):
             asked = []
@@ -368,6 +374,8 @@ class Ledger(unittest.TestCase):
         for part in ("set 1, this tree: full picture ms [9.0, 9.0], orbit fps [0.9, 1.1], scatter 20 %", "set 2 for the orbit, v1.2.3: "):
             self.assertIn(part, out)
         self.assertEqual(run([wide, wide], [less, still])[:2], (1, 2))
+        code, _, out, _ = run([wide, wide], [side(1.0, 1.01, start="full"), still])
+        self.assertEqual((code, "the bench started as mixed" in out), (1, True))
         code, sets, out, _ = run([wide, still], [wide, still])
         self.assertEqual((code, sets), (1, 2))
         self.assertIn("100000: orbit_fps NOT JUDGED, scatter 20 % (v1.2.3 1.005, now 1.000)", out)
@@ -429,7 +437,7 @@ class Ledger(unittest.TestCase):
 
     def test_the_builds_render_in_turn_and_one_that_fails_drops_out(self):
         ran = []
-        def once(size, frames, exe):
+        def once(size, frames, exe, start):
             ran.append(exe)
             return None if exe == "bad" else {"gpu_full_ms": 5.0, "orbit_fps": 2.0}
         with mock.patch.object(b, "render_once", once):
@@ -438,6 +446,41 @@ class Ledger(unittest.TestCase):
             ran.clear()
             self.assertIsNone(b.render_lines(7, ["a", "bad"], runs=3)[1])
             self.assertEqual(ran, ["a", "bad", "a", "a"])
+
+    def test_a_bench_that_did_not_start_as_the_app_is_not_measured(self):
+        both = lambda size, exes: [{"gpu_full_ms": 5000.0, "orbit_fps": 2.0, "orbit_samples": [2.0] * 5} for _ in exes]
+        for starts, lean, red in ((("app", "app"), True, ""), (("app", None), False, ""), ((None, "app"), True, "20000: 3D NOT MEASURED"),
+                                  (("full", "app"), True, "20000: 3D NOT MEASURED"), (("app", None), True, "v1.2.3: 20000: 3D NOT MEASURED"),
+                                  (("mixed", "app"), True, "20000: 3D NOT MEASURED")):
+            code, out = self.measured("--render", "--ab-ref", "last-release", render=both, starts=starts, lean=lean)[:2]
+            self.assertEqual((code, red in out, "3D NOT MEASURED" in out), (int(bool(red)), True, bool(red)), (starts, lean, out[-400:]))
+
+    def test_the_old_start_is_printed_with_both_numbers_and_never_judged(self):
+        def side(full):
+            return {"gpu_full_ms": full, "orbit_fps": 2.0, "orbit_samples": [2.0] * 5, "render_elements": 20000}
+        notes = []
+        with mock.patch.object(b, "render_lines", lambda size, exes, runs, start: [side(8000.0), side(5000.0)] if start == "full" else 1 / 0):
+            b.old_start(20000, ["a", "b"], "v1", [side(5200.0), side(5000.0)], notes)
+        said = "\n".join(notes)
+        self.assertIn("v1 -> this tree: gpu_full_ms 5000.0 -> 8000.0 (+60 %)", said)
+        self.assertIn("gpu_full_ms is RED with the old start and not with the app's: old 5000.0 -> 8000.0 (+60 %), app 5000.0 -> 5200.0 (+4 %, ok)", said)
+        self.assertEqual(said.count("RED"), 1)
+
+    def test_a_release_bench_starts_as_its_own_app_does(self):
+        def tree(d, shell, synth):
+            for path, text in ((("app", "src", "shell.rs"), shell), (("render", "src", "synth.rs"), synth)):
+                os.makedirs(os.path.join(d, "crates", *path[:-1]), exist_ok=True)
+                with open(os.path.join(d, "crates", *path), "w", encoding="utf-8") as f:
+                    f.write(text)
+            return lambda: open(os.path.join(d, "crates", "render", "src", "synth.rs"), encoding="utf-8").read()
+        with tempfile.TemporaryDirectory() as d:
+            read = tree(d, "Renderer::new(", b.OLD_RIG)
+            self.assertEqual((b.start_like_app(d), read()), (False, b.OLD_RIG))
+            read = tree(d, "Renderer::new_on(", b.OLD_RIG)
+            self.assertEqual((b.start_like_app(d), read()), (True, b.APP_RIG))
+            self.assertEqual((b.start_like_app(d), read()), (True, b.APP_RIG))
+            tree(d, "Renderer::new_on(", "")
+            self.assertRaises(ValueError, b.start_like_app, d)
 
     def test_the_last_release_is_the_newest_tag_of_another_commit(self):
         rows = ["a1 refs/tags/v2.9.0", "a2 refs/tags/v2.10.0", "a3 refs/tags/v2.10.0^{}", "a4 refs/tags/v2.11.0-web.1", "a5 refs/tags/v2.8.9"]

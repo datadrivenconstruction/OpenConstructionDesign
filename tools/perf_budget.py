@@ -84,6 +84,8 @@ STEP_MIN = 240  # nothing new is started that would end later: perf.yml cuts the
 STARTED = time.time()
 # Upper bounds of the 3D parts: the other build and two sides of 15 min, each with its last run of up to 10
 RENDER_MIN, OWN_MIN = 70, 25
+OLD_START_MIN = 40  # two runs of up to 10 min per side
+BENCH_START = "DDC_BENCH_START"
 # 3D scene of the pair. The software renderer of Linux needs about 20 s for a frame of 100k elements and
 # some 77 frames for the full picture, so 100k is measured on Windows only.
 PAIR_SCENE = 20_000
@@ -288,17 +290,19 @@ def render_figures(r):
     # the first frame of a large model is nearly empty: its parts follow while the picture settles
     whole = settle and (r.get("settle_frames") or 0) < SETTLE_MAX and None not in (cold, first)
     return {"gpu_first_frame_ms": cold, "gpu_full_ms": cold - first + settle if whole else None,
-            "orbit_fps": 1000 / p50 if p50 else None, "render_adapter": r.get("adapter")}
+            "orbit_fps": 1000 / p50 if p50 else None, "render_adapter": r.get("adapter"), "render_start": r.get("start")}
 
 
-def render_once(size, frames, exe):
-    """One `ddc-app --bench synthetic:N` of the release build `exe`; None where no adapter is available."""
+def render_once(size, frames, exe, start="app"):
+    """One `ddc-app --bench synthetic:N` of the release build `exe`; None where no adapter is available.
+    `start`: "app" as the window starts its renderer, "full" as the bench did before."""
     out = os.path.join(ROOT, "target", f"render_bench_{size}.jsonl")
     if os.path.exists(out):
         os.remove(out)
     try:
         p = subprocess.run([exe, "--bench", f"synthetic:{size}", "--frames", str(frames), "--size", "640x360",
-                            "--bench-jsonl", out], cwd=ROOT, capture_output=True, text=True, timeout=600)
+                            "--bench-jsonl", out], cwd=ROOT, capture_output=True, text=True, timeout=600,
+                           env={**os.environ, BENCH_START: start})
     except (OSError, subprocess.TimeoutExpired) as e:
         print(f"render bench {size}: {e}")
         return None
@@ -306,10 +310,13 @@ def render_once(size, frames, exe):
         print(f"render bench {size}: exit {p.returncode}: {(p.stdout + p.stderr)[-400:]}")
         return None
     with open(out, encoding="utf-8") as f:
-        return render_figures(json.loads(f.read().splitlines()[-1]))
+        r = json.loads(f.read().splitlines()[-1])
+    if m := re.search(rf"^{BENCH_START}=(\w+)$", p.stderr, re.M):  # a release patched by `start_like_app`
+        r.setdefault("start", m.group(1))
+    return render_figures(r)
 
 
-def render_lines(size, exes, frames=20, runs=5, budget_s=900):
+def render_lines(size, exes, frames=20, runs=5, budget_s=900, start="app"):
     """Per build in `exes` the median of up to `runs` render benches, measured in turn (stops when `budget_s`
     for each is used up), or None; `orbit_noise` is the spread of the orbit rate relative to its median."""
     t0, got, live = time.time(), [[] for _ in exes], list(range(len(exes)))
@@ -317,7 +324,7 @@ def render_lines(size, exes, frames=20, runs=5, budget_s=900):
         if n and time.time() - t0 >= budget_s * len(exes):
             break
         for i in live[:] if n % 2 == 0 else live[::-1]:
-            r = render_once(size, frames, exes[i])
+            r = render_once(size, frames, exes[i], start)
             if r:
                 got[i].append(r)
             else:
@@ -327,7 +334,9 @@ def render_lines(size, exes, frames=20, runs=5, budget_s=900):
 
 def aggregate_render(got):
     fps = [g["orbit_fps"] for g in got if g.get("orbit_fps")]
-    out = {"render_adapter": got[0].get("render_adapter"), "render_runs": len(got)}
+    starts = {g.get("render_start") for g in got}
+    out = {"render_adapter": got[0].get("render_adapter"), "render_runs": len(got),
+           "render_start": starts.pop() if len(starts) == 1 else "mixed"}
     if fps:
         out["orbit_fps"] = round(statistics.median(fps), 4)
         out["orbit_noise"] = round(spread(fps), 3)
@@ -365,7 +374,9 @@ def render_judged(scene, exes, names, base, notes):
         return got
     again = render_lines(scene, exes)
     say("set 2 for the orbit", again)
-    return [x and {**x, **{k: (y or {}).get(k) for k in ORBIT}} for x, y in zip(got, again)]
+    return [x and {**x, **{k: (y or {}).get(k) for k in ORBIT},
+                   "render_start": x.get("render_start") if not y or y.get("render_start") == x.get("render_start") else "mixed"}
+            for x, y in zip(got, again)]
 
 
 def too_late(minutes, what, notes):
@@ -387,6 +398,32 @@ def orbit_baseline(ledger_path, line, scene):
 def not_rendered(size, line):
     gone = [k for k in ("gpu_full_ms", "orbit_fps") if line.get(k) is None]
     return [f"{size}: {', '.join(gone)} NOT MEASURED (see `render bench` above)"] if gone else []
+
+
+def wrong_start(scene, line, want="app"):
+    """A bench that did not start as the app of that version does shows another program than the user sees."""
+    got = line.get("render_start")
+    return [f"{scene}: 3D NOT MEASURED as the app draws: the bench started as {got}, not {want}"] if line and got != want else []
+
+
+def old_start(scene, exes, name, now, notes):
+    """The bench's start before 2.1.3, printed beside the judged one `now` ([this tree, the release])."""
+    if too_late(OLD_START_MIN, f"{scene} elements in 3D with the old start (printed only)", notes):
+        return
+    old = render_lines(scene, exes, runs=2, start="full")
+    if None in old or None in now:
+        notes.append(f"{scene} elements in 3D with the old start (printed only): not measured")
+        return
+    rows = [{r[0]: r for r in judge(there, here)} for here, there in (old, now)]
+    for k, (_, was, cur, change, state) in rows[0].items():
+        if None in (was, cur):
+            continue
+        said = f"{digits(k, was)} -> {digits(k, cur)} ({change * 100:+.0f} %)"
+        notes.append(f"{scene} elements in 3D with the old start (printed only), {name} -> this tree: {k} {said}")
+        app = rows[1].get(k)
+        if state == "worse" and app and app[4] != "worse" and app[3] is not None:
+            notes.append(f"  {k} is RED with the old start and not with the app's: old {said}, "
+                         f"app {digits(k, app[1])} -> {digits(k, app[2])} ({app[3] * 100:+.0f} %, {app[4]})")
 
 
 def without_3d(sizes, system):
@@ -457,6 +494,34 @@ def last_release(run=git):
     if not old:
         raise SystemExit("no release tag to compare with")
     return "v{}.{}.{}".format(*max(old))
+
+
+OLD_RIG = "    let mut renderer = Renderer::new(&rig.device, rig.targets(), scene);\n"
+APP_RIG = f"""    let full = std::env::var("{BENCH_START}").is_ok_and(|v| v == "full");
+    eprintln!("{BENCH_START}={{}}", if full {{ "full" }} else {{ "app" }});
+    let mut renderer = if full {{
+        Renderer::new(&rig.device, rig.targets(), scene)
+    }} else {{
+        Renderer::new_on(&rig.device, rig.targets(), scene, &info)
+    }};
+"""
+
+
+def start_like_app(tree):
+    """Lets the bench of a release start as its own app does. True when that app has a start of its own."""
+    shell, synth = (os.path.join(tree, "crates", *p) for p in (("app", "src", "shell.rs"), ("render", "src", "synth.rs")))
+    with open(shell, encoding="utf-8") as f:
+        if "Renderer::new_on(" not in f.read():
+            return False
+    with open(synth, encoding="utf-8") as f:
+        text = f.read()
+    if BENCH_START in text:
+        return True
+    if text.count(OLD_RIG) != 1:
+        raise ValueError(f"its bench starts the renderer in {text.count(OLD_RIG)} places")
+    with open(synth, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text.replace(OLD_RIG, APP_RIG))
+    return True
 
 
 def ab_worktree(ref):
@@ -625,13 +690,15 @@ def main(argv=None):
                 exes, late = [release_exe()], too_late(RENDER_MIN, f"{PAIR_SCENE} elements in 3D", notes)
                 if size in ab and not late:
                     try:
+                        ref_start = "app" if start_like_app(ref_dir) else None  # None: that app had one start only
                         exes.append(release_exe(ref_dir, "target_ref"))
                     except FAILED as e:
                         missing.append(f"{scene}: {name} 3D NOT COMPARED: {why(e)}")
                 mine, *other = [None] if late else render_judged(scene, exes, ["this tree", name], orbit_baseline(a.ledger, line, scene), notes)
                 line.update(mine or {})
-                missing += not_rendered(scene, line)
+                missing += not_rendered(scene, line) + wrong_start(scene, mine or {})
                 if other:
+                    missing += [f"{name}: {x}" for x in wrong_start(scene, other[0] or {}, ref_start)]
                     ab[size][1].update(other[0] or {})
                     ab[size][2].update(mine or {})
                     missing += [x.replace("NOT MEASURED", f"NOT MEASURED for {name}") for x in not_rendered(scene, other[0] or {})]
@@ -641,7 +708,9 @@ def main(argv=None):
                     own = {} if too_late(OWN_MIN, f"{OWN_SCENE} elements in 3D", notes) else \
                         render_judged(OWN_SCENE, exes[:1], ["this tree"], orbit_baseline(a.ledger, line, OWN_SCENE), notes)[0] or {}
                     line.update({k: own[old] for old, k in AT_100K.items() if old in own})
-                    missing += not_rendered(OWN_SCENE, own)
+                    missing += not_rendered(OWN_SCENE, own) + wrong_start(OWN_SCENE, own)
+                if other:
+                    old_start(scene, exes, name, [mine, other[0]], notes)
             lines.append(line)
         return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab, missing,
                          notes + without_3d([x["target"] for x in lines], platform.system()))
