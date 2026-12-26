@@ -1679,6 +1679,8 @@ impl EditorApp {
         vis.phase = crate::phase_ui::layer_3d(&self.ed);
         vis.gfx = crate::view_gfx_ui::layer(&self.ed, ddc_model::ViewKey::ThreeD);
         vis.range = None;
+        // provider bodies are dropped by this filter only: a saved view's set reaches them here
+        vis.hidden.extend(self.view.nav.view_hidden.iter().filter(|s| matches!(s, crate::editor::Sel::Body(..) | crate::editor::Sel::Ext(..))));
         self.view.nav.gfx_hidden.clone_from(&vis.gfx.nav_hidden);
         crate::ai::preview::note_3d();
         crate::ai::preview::hide_into(&mut vis);

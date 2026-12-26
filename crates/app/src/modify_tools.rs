@@ -3117,12 +3117,22 @@ fn refuse_empty(ed: &mut Editor, cmd: &str) -> bool {
         None => false,
     }
 }
+/// The elements in grip focus, without a body left over from an earlier selection.
+fn focused(ed: &crate::editor::Editor) -> Vec<crate::isolate::Part> {
+    let mut parts = ed.grip.focus.clone();
+    parts.retain(|&(k, id)| match crate::edit3d::pick::Target::from_grip_kind(k, id).and_then(|t| t.sel()) {
+        Some(s @ Sel::Body(..)) => ed.selection.contains(&s),
+        _ => true,
+    });
+    parts
+}
+
 fn h_hide(a: &mut EditorApp) {
     if refuse_empty(&mut a.ed, "mod.hide") {
         return;
     }
     labels(a);
-    let parts = a.ed.grip.focus.clone();
+    let parts = focused(&a.ed);
     a.plan.b.vis.hide_parts(&a.ed.selection, &parts);
     a.ed.selection.clear();
     a.ed.grip.focus.clear();
@@ -3133,7 +3143,7 @@ fn h_isolate(a: &mut EditorApp) {
     }
     labels(a);
     let sel = a.ed.selection.clone();
-    let parts = a.ed.grip.focus.clone();
+    let parts = focused(&a.ed);
     a.plan.b.vis.isolate_parts(&a.ed, &sel, &parts);
 }
 fn h_reveal(a: &mut EditorApp) {

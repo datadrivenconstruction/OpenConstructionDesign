@@ -24,6 +24,9 @@ pub fn sel_key(s: Sel) -> Option<(String, i64)> {
         Sel::Room(id) => ("room".into(), id),
         Sel::Mep(id) => ("mep".into(), id),
         Sel::Comp(id) => ("comp".into(), id),
+        Sel::Body(k, id) => (k.table().into(), id),
+        Sel::Mass(id) => ("mass".into(), id),
+        Sel::Ext(code, id) => (format!("ext.{code}"), id),
         #[allow(unreachable_patterns)]
         _ => return None,
     })
@@ -38,7 +41,12 @@ pub fn sel_from_key(kind: &str, id: i64) -> Option<Sel> {
         "room" => Sel::Room(id),
         "mep" => Sel::Mep(id),
         "comp" => Sel::Comp(id),
-        k => Sel::Panel(id, k.strip_prefix("panel.")?.parse().ok()?),
+        "mass" => Sel::Mass(id),
+        k => match (crate::editor::bodies::BodyKind::from_table(k), k.strip_prefix("ext.")) {
+            (Some(b), _) => Sel::Body(b, id),
+            (None, Some(code)) => Sel::Ext(code.parse().ok()?, id),
+            (None, None) => Sel::Panel(id, k.strip_prefix("panel.")?.parse().ok()?),
+        },
     })
 }
 

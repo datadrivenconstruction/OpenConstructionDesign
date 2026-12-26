@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
+- Hide and isolate work in 3D for columns, beams, ceilings and imported meshes selected on the plan, and for a single curtain panel; saved 3D views keep such elements hidden.
 - In 3D a hidden or isolated-away room is no longer picked by a click or a selection box.
 - In 3D a mistyped length is said and nothing is written; before, Enter could close the outline as it stood. A typed distance counts with the cursor outside the view, and a dimension box closes with its selection.
 - In 3D a typed opening size that does not fit is refused as in plan instead of being cut to the wall, and a refused drag or a move that a hosted railing cannot follow says why.

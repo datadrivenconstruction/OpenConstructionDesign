@@ -157,6 +157,14 @@ impl Vis {
         }
     }
 
+    /// A level body in 3D: hidden as a selection or as a part, isolated as either.
+    pub fn body_visible(&self, ed: &Editor, s: Sel, p: Part) -> bool {
+        match self.temp {
+            Temp::Isolate(_) => self.visible(ed, s) || self.part_visible(p),
+            _ => self.visible(ed, s) && self.part_visible(p),
+        }
+    }
+
     fn base(&self, s: Sel) -> bool {
         if self.hidden.contains(&s)
             || self.phase.hide.contains(&s)
@@ -189,7 +197,22 @@ impl Vis {
                     && !self.gfx.hide.contains(&s)
                     && !self.range_hides(s)
             }
-            Sel::Panel(id, _) => self.base(Sel::Curtain(id)),
+            Sel::Panel(id, _) => {
+                let wall = Sel::Curtain(id);
+                match &self.temp {
+                    // one panel alone, or with its whole wall
+                    Temp::Isolate(k) => {
+                        (k.contains(&s) || k.contains(&wall))
+                            && ![s, wall].iter().any(|x| {
+                                self.hidden.contains(x)
+                                    || self.phase.hide.contains(x)
+                                    || self.gfx.hide.contains(x)
+                                    || self.range_hides(*x)
+                            })
+                    }
+                    _ => self.base(wall) && self.base(s),
+                }
+            }
             // the family in a door or window shows with its opening
             Sel::Comp(id) if ed.fills.contains_key(&id) => {
                 let with = self.visible(ed, Sel::Opening(ed.fills[&id]));
