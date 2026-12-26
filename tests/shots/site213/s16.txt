@@ -1,4 +1,4 @@
-size 1600x1000
+size 3200x2000
 scale 2
 open office.ddc
 level Level 1
@@ -7,7 +7,12 @@ frames 10
 quiet
 mode select
 shot none.png
-at 36,0
-point 1100,900
+at 38,0
+point 2200,1800
 frames 12
 shot wall.png
+key escape
+at 30.6,0
+point 2200,1800
+frames 12
+shot wall2.png
