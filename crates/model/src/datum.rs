@@ -325,7 +325,9 @@ impl Model {
     }
 
     pub fn grids(&self) -> Result<Vec<Grid>, Error> {
-        load_grids(&self.db)
+        self.read_cached("grids", 0, 0, || {
+            load_grids(&self.db)
+        })
     }
 
     pub fn grid(&self, id: i64) -> Result<Grid, Error> {

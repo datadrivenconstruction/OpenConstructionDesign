@@ -90,7 +90,8 @@ fn flag(ctx: &egui::Context, ed: &Editor, wall: i64) -> Option<bool> {
 
 /// The "Exterior / interior" row of a wall.
 pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
-    let cur = side_of(&ed.model, wall);
+    let kept = || Ok(side_of(&ed.model, wall));
+    let cur = ed.model.read_cached("wall_side", wall, 0, kept).unwrap_or(Side::Auto);
     let word = |ext: bool| {
         tr(
             if ext {
@@ -101,7 +102,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
             &[],
         )
     };
-    let auto = match flag(ui.ctx(), ed, wall) {
+    let found = ed.model.read_cached("wall_flag", wall, 0, || Ok(flag(ui.ctx(), ed, wall)));
+    let auto = match found.ok().flatten() {
         Some(e) => tr("wall_ext.auto_is", &[("side", &word(e))]),
         None => tr("wall_ext.auto", &[]),
     };
@@ -125,11 +127,16 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
 /// and, at a level, the offset above it. The same values and steps as the bar and the
 /// assistant (`top`, `top_offset`), one undo step each.
 pub fn show_top(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
-    let items = [("wall", wall)];
-    let Some(pick) = crate::click_edit::picks(&ed.model, &items).into_iter().find(|p| p.name == "top") else { return };
-    let own = |name: &str| crate::elem::api::own_value(&ed.model, "wall", wall, name).and_then(|r| r.value);
-    let now = own("top").unwrap_or_default();
-    let offset = own("top_offset").and_then(|v| ddc_model::num_text::parse_stored(&v));
+    // the words of the list are in the interface language
+    let lang = ddc_ui::i18n::current() as i64;
+    let read = || {
+        let items = [("wall", wall)];
+        let pick = crate::click_edit::picks(&ed.model, &items).into_iter().find(|p| p.name == "top");
+        let own = |name: &str| crate::elem::api::own_value(&ed.model, "wall", wall, name).and_then(|r| r.value);
+        let offset = own("top_offset").and_then(|v| ddc_model::num_text::parse_stored(&v));
+        Ok(pick.map(|p| (p, own("top").unwrap_or_default(), offset)))
+    };
+    let Ok(Some((pick, now, offset))) = ed.model.read_cached("wall_top", wall, lang, read) else { return };
     let names: Vec<&str> = pick.options.iter().map(|o| o.1.as_str()).collect();
     let mut at = pick.current.unwrap_or(usize::MAX);
     let u = ed.tool.units;

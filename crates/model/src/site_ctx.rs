@@ -100,22 +100,24 @@ impl Model {
 
     /// The layers, oldest first.
     pub fn site_layers(&self) -> Result<Vec<SiteLayerInfo>, Error> {
-        let mut st = self.db.prepare_cached(
-            "SELECT id, name, source, src_crs, visible, n_items, length(data)
-             FROM site_ctx ORDER BY id",
-        )?;
-        let rows = st.query_map([], |r| {
-            Ok(SiteLayerInfo {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                source: r.get(2)?,
-                src_crs: r.get(3)?,
-                visible: r.get::<_, i64>(4)? != 0,
-                n_items: r.get(5)?,
-                bytes: r.get(6)?,
-            })
-        })?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        self.read_cached("site_layers", 0, 0, || {
+            let mut st = self.db.prepare_cached(
+                "SELECT id, name, source, src_crs, visible, n_items, length(data)
+                 FROM site_ctx ORDER BY id",
+            )?;
+            let rows = st.query_map([], |r| {
+                Ok(SiteLayerInfo {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    source: r.get(2)?,
+                    src_crs: r.get(3)?,
+                    visible: r.get::<_, i64>(4)? != 0,
+                    n_items: r.get(5)?,
+                    bytes: r.get(6)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
     }
 
     /// The stored text of a layer.
