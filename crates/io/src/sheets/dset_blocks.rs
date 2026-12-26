@@ -145,24 +145,7 @@ fn building(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     if let Some(b) = m.walls_extent().map_err(me)? {
         put("size", format!("{} x {}", format_length(b[2] - b[0], ctx.units), format_length(b[3] - b[1], ctx.units)));
     }
-    let top: Option<f64> = m
-        .sql()
-        .query_row("SELECT max(l.elevation+w.base_offset+w.height) FROM wall w JOIN level l ON l.id=w.level", [], |r| r.get(0))
-        .map_err(sql)?;
-    let low: Option<f64> = m
-        .sql()
-        .query_row("SELECT min(l.elevation+w.base_offset) FROM wall w JOIN level l ON l.id=w.level", [], |r| r.get(0))
-        .map_err(sql)?;
-    let mut st = m.sql().prepare("SELECT id FROM roof").map_err(sql)?;
-    let roofs: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
-    let mut top = top;
-    for id in roofs {
-        // a roof that does not build has no height to give
-        let Ok(g) = m.roof_mesh(id) else { continue };
-        let z = g.positions.iter().map(|p| p.z).fold(f64::NEG_INFINITY, f64::max);
-        top = top.map(|t| t.max(z));
-    }
-    if let (Some(a), Some(b)) = (low, top) {
+    if let Some((a, b)) = m.built_extent().map_err(me)? {
         put("height", format_length(b - a, ctx.units));
     }
     let with = |v: f64, dim: usize| match u.qty(v, dim as i32) {

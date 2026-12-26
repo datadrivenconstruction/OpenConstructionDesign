@@ -66,6 +66,8 @@ pub struct WritePlan {
     pub will_not: Vec<(String, String)>,
     /// The target over the source already holds everything: no write, no backup, no replace.
     pub nothing_to_write: bool,
+    /// What the report says when nothing is written.
+    pub warnings: Vec<String>,
 }
 
 /// One way to produce the file. Shaped like `SourceWriter` of contract section 7, so o6 and o7
@@ -593,6 +595,7 @@ pub fn run(
             })?;
         let stats = ExportStats {
             bytes: fs::metadata(target).map(|m| m.len()).unwrap_or(0),
+            warnings: plan.warnings.clone(),
             ..Default::default()
         };
         let secs = started.elapsed().as_secs_f64();

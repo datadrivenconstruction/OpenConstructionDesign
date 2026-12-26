@@ -8,6 +8,8 @@
 
 use std::sync::OnceLock;
 
+use ddc_geom::mesh::Mesh;
+use ddc_geom::{v2, V2};
 use serde_json::Value as J;
 
 use crate::area_std::class_of;
@@ -45,7 +47,7 @@ pub struct RoomFinish {
     pub ceiling: String,
     /// m2: the room's net area.
     pub floor_area: f64,
-    /// m2: perimeter times room height, openings not deducted.
+    /// m2: the room's sides up to its height or the roof, openings not deducted.
     pub wall_area: f64,
     pub source: FinishSource,
 }
@@ -98,6 +100,45 @@ fn rule_for(pack: &NormPack, kind: Option<&str>, class: &str) -> (Triple, Finish
     (triple(hit), FinishSource::Rule)
 }
 
+fn outline_length(rings: &[Vec<(f64, f64)>]) -> f64 {
+    let ring = |r: &Vec<(f64, f64)>| -> f64 {
+        (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1)).sum()
+    };
+    rings.iter().map(ring).sum()
+}
+
+/// Area of the upright faces of `body` that stand on the outline; a step of the roof inside the
+/// room is none of its walls. Faces looking into the room count negative: where the body is made of
+/// prisms side by side, the two faces between them cancel.
+pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
+    // edges with the room on their left: the outline counter-clockwise, holes clockwise
+    let mut edges: Vec<(V2, V2)> = vec![];
+    for (k, r) in rings.iter().enumerate() {
+        let pairs = || (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(a, b)| (v2(a.0, a.1), v2(b.0, b.1)));
+        let twice: f64 = pairs().map(|(a, b)| (a - v2(r[0].0, r[0].1)).cross(b - a)).sum();
+        let left = (twice > 0.0) == (k == 0);
+        edges.extend(pairs().map(|(a, b)| if left { (a, b - a) } else { (b, a - b) }));
+    }
+    let away = |p: V2, (a, d): (V2, V2)| {
+        let t = ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0);
+        (p - a - d * t).len()
+    };
+    let mut sum = 0.0;
+    for t in &body.triangles {
+        let [a, b, c] = t.map(|i| body.positions[i as usize]);
+        let n = (b - a).cross(c - a);
+        if n.z.abs() > 1e-6 * n.len() {
+            continue;
+        }
+        let mid = v2((a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0);
+        let near = edges.iter().map(|&e| (away(mid, e), e.1)).min_by(|x, y| x.0.total_cmp(&y.0));
+        if let Some((_, d)) = near.filter(|e| e.0 < 1e-4) {
+            sum += v2(n.x, n.y).dot(v2(d.y, -d.x)) / d.len().max(1e-300) / 2.0;
+        }
+    }
+    sum
+}
+
 impl Model {
     /// Floor finish of each room of a storey for its tag: by the project's pack, else generic.
     /// Empty when the rules cannot be read; a tag then carries no finish.
@@ -106,7 +147,7 @@ impl Model {
         let stored = self.norm_locale().map(|l| l.pack).unwrap_or_default();
         let id = if set.has(&stored) { stored } else { "generic".to_string() };
         let Ok(pack) = set.resolve(&id) else { return Default::default() };
-        self.room_finishes_at(&pack, Some(level))
+        self.finish_rows(&pack, Some(level), false)
             .unwrap_or_default()
             .into_iter()
             .filter(|f| !f.floor.is_empty())
@@ -147,6 +188,11 @@ impl Model {
         pack: &NormPack,
         only: Option<i64>,
     ) -> Result<Vec<RoomFinish>, Error> {
+        self.finish_rows(pack, only, true)
+    }
+
+    /// Without `roofs` the wall areas are those of full-height rooms: a plan tag shows none.
+    fn finish_rows(&self, pack: &NormPack, only: Option<i64>, roofs: bool) -> Result<Vec<RoomFinish>, Error> {
         let defs: Vec<_> = FINISH_PARAMS
             .iter()
             .map(|(n, ..)| self.param_by_name(n))
@@ -173,6 +219,7 @@ impl Model {
             let rows: Vec<(i64, String, String, f64)> = st
                 .query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?
                 .collect::<Result<_, _>>()?;
+            let under = if roofs { self.room_bodies(level)? } else { Default::default() };
             for (id, number, name, height) in rows {
                 let Some(q) = self.room_quantities(id)? else { continue };
                 let p = text(&purpose, id)?;
@@ -197,7 +244,14 @@ impl Model {
                     walls: mw.unwrap_or(w),
                     ceiling: mc.unwrap_or(c),
                     floor_area: q.area,
-                    wall_area: q.perimeter * height,
+                    wall_area: match under.get(&id) {
+                        None => q.perimeter * height,
+                        // by the room's own perimeter: true arcs, and none for a second room of the region
+                        Some(Some(b)) if q.perimeter > 0.0 => {
+                            side_area(b, &q.rings) * q.perimeter / outline_length(&q.rings).max(1e-300)
+                        }
+                        Some(_) => 0.0,
+                    },
                     source,
                 });
             }

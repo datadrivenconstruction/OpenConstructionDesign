@@ -126,6 +126,8 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let opts = Rc::new(crate::save::job::exchange(schema));
     let draft = Rc::new(RefCell::new(None));
     let (d1, d2, o1, o2, n2, n3) = (draft.clone(), draft, opts.clone(), opts, name.clone(), name.clone());
+    let lost = Rc::new(std::cell::Cell::new(0));
+    let lost2 = lost.clone();
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, _: &crate::jobs::Progress| {
             *d1.borrow_mut() = Some(ddc_io::ifc::export_ifc_draft(&a.ed.model, &o1)?);
@@ -134,6 +136,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
         Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
             let d = d2.borrow_mut().take().ok_or("no draft")?;
             let (text, warnings) = ddc_io::ifc::finish_ifc_draft(d, &o2)?;
+            lost2.set(warnings.iter().filter(|w| w.contains("left out")).count());
             for x in &warnings {
                 eprintln!("IFC: {x}");
             }
@@ -145,6 +148,9 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
             crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
         }
         a.ed.status = Some(match done {
+            Ok(()) if lost.get() > 0 => {
+                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.get().to_string()), ("path", &n3)])
+            }
             Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &n3)]),
             Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
         });

@@ -43,6 +43,8 @@ mod layout_fold;
 #[cfg(test)]
 mod layout_panel_fold;
 #[cfg(test)]
+mod export_coverage_tests;
+#[cfg(test)]
 mod ux_esc_steps_tests;
 #[cfg(test)]
 mod ux_open_a_tests;
@@ -63,6 +65,7 @@ mod ux29e_tests;
 pub mod annot_text;
 pub mod area_plan_ui;
 pub mod doc_lang;
+mod mem_trim;
 pub mod safe_file;
 pub mod bigfile;
 pub mod boundary_link_ui;
@@ -145,6 +148,7 @@ pub mod energy_export;
 pub mod grid_set;
 pub mod grid_set_ui;
 pub mod grips;
+pub mod input_frames;
 pub mod interact;
 pub mod headless_file;
 pub mod build_record;

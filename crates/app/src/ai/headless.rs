@@ -253,24 +253,25 @@ impl Report {
 }
 
 fn open(project: Option<&Path>) -> Result<Editor, String> {
+    open_at(project, ddc_model::clock_nanos())
+}
+
+fn open_at(project: Option<&Path>, nanos: u128) -> Result<Editor, String> {
     let mut ed = Editor::new_in_memory().map_err(|e| format!("editor: {e}"))?;
     ed.reload().map_err(|e| format!("editor: {e}"))?;
     if let Some(src) = project {
-        let copy = ddc_model::temp_dir().join(format!(
-            "ddc_ai_{}_{}.ddc",
-            ddc_model::process_id(),
-            web_time::SystemTime::now()
-                .duration_since(web_time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos())
-        ));
+        let copy = ddc_model::temp_path("ddc_ai", ".ddc", nanos);
         if !src.is_file() {
             return Err(format!("no project file {}: check the path (ddc new makes a project)", src.display()));
         }
-        std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
-        ed.open_project(&copy).map_err(|e| {
-            let _ = std::fs::remove_file(&copy);
-            format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
-        })?;
+        let opened = std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display())).and_then(|_| {
+            ed.open_project(&copy).map_err(|e| {
+                format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
+            })
+        });
+        // the editor works on a file of its own and never reads the copy again
+        ddc_model::remove_db_files(&copy);
+        opened?;
     }
     Ok(ed)
 }
@@ -456,8 +457,12 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             if let Some(p) = s.plan() {
                 deletes = run_end::deletes(&ed.model, p);
             }
+            let drafted = s.plan().map(|p| p.compiled.steps.clone());
             match s.apply(ed) {
                 Ok(op) => {
+                    if let Some(Err(e)) = drafted.map(|steps| store_drafted(ed, &steps)) {
+                        failed = Some(format!("apply: {e}"));
+                    }
                     r.applied = Some(op);
                     s.wait_idle(ed, req.turn_timeout);
                 }
@@ -664,7 +669,7 @@ fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Re
 }
 
 /// The pictures `place_underlay` put under the plan, stored in the project beside the drawings it holds.
-fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
+pub(super) fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
     if placed.is_empty() {
         return Ok(());
     }
@@ -678,9 +683,27 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
     ds.persist(&mut ed.model).map(|_| ())
 }
 
+/// The pictures of an applied draft, laid beside what the project holds.
+pub(super) fn store_drafted(ed: &mut Editor, steps: &[crate::ai::exec::ModelStep]) -> Result<(), String> {
+    let (mut ds, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    let mut new = false;
+    for s in steps {
+        let crate::ai::exec::ModelStep::Picture(p) = s else { continue };
+        let held = ds.list.iter().map(|d| (d.name.as_str(), d.level, &d.u));
+        if let Some(p) = crate::ai::place_underlay::beside(held, p) {
+            ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+            new = true;
+        }
+    }
+    if !new {
+        return Ok(());
+    }
+    ds.persist(&mut ed.model).map(|_| ())
+}
+
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(
+pub(super) fn apply_and_save(
     ed: &mut Editor,
     run: &crate::ai::session::pure_exec::PureRun,
     compiled: crate::ai::plan::CompiledPlan,
@@ -700,7 +723,14 @@ fn apply_guarded(
     let titles = run.titles().join("; ");
     let was = if guard { Some(before_apply(ed)?) } else { None };
     let head = ed.model.change_head();
-    if let Err(e) = crate::ai::exec::apply(ed, &compiled) {
+    // pictures alone write no row, and a journal step without one is refused
+    let pictures = crate::ai::exec::pictures_only(&compiled.steps);
+    let done = if pictures {
+        Ok(())
+    } else {
+        crate::ai::exec::apply(ed, &compiled).map(|_| ())
+    };
+    if let Err(e) = done {
         if let Some(was) = &was {
             let _ = std::fs::remove_file(was);
         }
@@ -718,6 +748,7 @@ fn apply_guarded(
         ));
     }
     store_placed(ed, &run.placed())?;
+    store_drafted(ed, &compiled.steps)?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
         session: format!("tool-{}", ddc_model::process_id()),
@@ -725,7 +756,7 @@ fn apply_guarded(
         event: "apply".to_string(),
         plan: Some(format!("steps={}", compiled.steps.len())),
         text: crate::ai::plan::audit_text(&titles, ""),
-        op_seq: ed.model.op_top().ok(),
+        op_seq: ed.model.op_top().ok().filter(|_| !pictures),
         status: "ok".to_string(),
         ..ddc_model::AuditEntry::default()
     };
@@ -940,6 +971,46 @@ mod tests {
         assert!(e.contains("damaged") && e.contains("backup") && !e.contains("Damaged("), "{e}");
         let e = open(Some(&dir.join("none.ddc"))).err().expect("a missing file is refused");
         assert!(e.contains("no project file") && !e.contains("os error"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn projects_opened_in_one_clock_tick_stay_apart_and_leave_no_copy() {
+        let dir = std::env::temp_dir().join(format!("ddc_open_tick_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let names = ["first", "second"];
+        for n in names {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.model.add_level(n, 50.0).unwrap();
+            ed.save_project_as(&dir.join(format!("{n}.ddc"))).unwrap();
+        }
+        let bad = dir.join("bad.ddc");
+        std::fs::write(&bad, b"no project at all").unwrap();
+        let now = ddc_model::clock_nanos();
+        let gate = &std::sync::Barrier::new(2);
+        let dir_of = &dir;
+        // each thread keeps its project open until both have looked
+        let found: Vec<Result<i64, String>> = std::thread::scope(|s| {
+            let runs = names.map(|n| {
+                s.spawn(move || {
+                    gate.wait();
+                    let ed = open_at(Some(&dir_of.join(format!("{n}.ddc"))), now);
+                    gate.wait();
+                    let q = "SELECT count(*) FROM level WHERE name=?1";
+                    ed.map(|ed| {
+                        let k: i64 = ed.model.sql().query_row(q, [n], |r| r.get(0)).unwrap();
+                        k
+                    })
+                })
+            });
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        assert_eq!(found, [Ok(1), Ok(1)], "each project opens with its own content");
+        assert!(open_at(Some(&bad), now).is_err());
+        let pre = format!("ddc_ai-{}-{now}", std::process::id());
+        let all = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
+        let left: Vec<_> = all.map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with(&pre)).collect();
+        assert_eq!(left, Vec::<String>::new(), "copies stayed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

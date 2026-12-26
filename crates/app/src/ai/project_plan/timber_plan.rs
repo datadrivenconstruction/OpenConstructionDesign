@@ -107,6 +107,7 @@ pub(super) fn sync(
                 mtype: Some(type_ref("member_type", id)),
                 a: (b.a.0, b.a.1, b.z),
                 b: (b.b.0, b.b.1, b.z),
+                zjust: Some(ddc_model::Just::Center),
             },
             role: None,
             wall_rel: None,

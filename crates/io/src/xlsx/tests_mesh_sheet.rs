@@ -137,3 +137,31 @@ fn book_with_meshes_reads_back_without_refusals() {
     let rep = import_xlsx_with(&mut m, &p, o).unwrap();
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
 }
+
+/// Two walls 10 x 3 m, one with a window of 1.8 m2 and one trimmed to a gable: 28.2 + 42.5 m2.
+#[test]
+fn summary_gives_walls_their_side_area_and_the_import_agrees() {
+    use ddc_model::{LayerSpec, OpeningSpec, WallSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Masonry".into(), thickness: 0.2 }]).unwrap();
+    let mut wall = |y: f64, height: f64| {
+        let s = WallSpec { a: (0.0, y), b: (10.0, y), level, base_offset: 0.0, height, wall_type, offset0: None };
+        m.add_wall(&s).unwrap()
+    };
+    let (plain, gable) = (wall(0.0, 3.0), wall(9.0, 6.0));
+    let win = OpeningSpec { along: 4.0, width: 1.5, sill: 0.9, height: 1.2, kind: "window".into() };
+    m.add_opening(plain, &win).unwrap();
+    m.set_wall_top_profile(gable, Some(&[(0.0, 3.0), (5.0, 5.5), (10.0, 3.0)])).unwrap();
+    let p = tmp("wall_summary");
+    export_xlsx(&m, &p).unwrap();
+    let r = rows(&p, SUMMARY);
+    let w: Vec<_> = r.iter().filter(|x| x[0] == "wall").collect();
+    assert_eq!(w.len(), 1, "{r:?}");
+    assert_eq!((w[0][1].as_str(), w[0][2].as_str(), num(&w[0][3])), ("W", "L1", 2.0));
+    assert!((num(&w[0][4]) - 70.7).abs() < 1e-6, "{:?}", w[0]);
+    assert!((num(&w[0][5]) - 14.14).abs() < 1e-6, "{:?}", w[0]);
+    let o = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let rep = import_xlsx_with(&mut m, &p, o).unwrap();
+    assert!(rep.ignored.iter().all(|i| i.sheet != SUMMARY), "{:?}", rep.ignored);
+}

@@ -137,3 +137,30 @@ fn louvres_leave_as_shading_devices() {
 fn footbridge_parts_keep_their_classes_through_ifc() {
     recipe_round_trip("cable_stayed_footbridge");
 }
+
+#[test]
+fn component_items_keep_their_classes_through_ifc() {
+    let src = r#"
+local skin = extrude(profile.rect(1, 0.006), vec3(0, 0, 0), vec3(0, 0, 3))
+local c = define_component("panel", {
+  {name = "skin", form = skin, material = "steel", ifc = "IfcPlate", predefined = "SHEET"},
+  {name = "strip", form = extrude(profile.rect(1, 0.006), vec3(0, 0.1, 0), vec3(0, 0.1, 3)), material = "steel", ifc = "IfcCovering", predefined = "CLADDING"},
+})
+place(c, vec3(0, 0, 0))
+place(c, vec3(2, 0, 0))
+"#;
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_level("Level 1", 0.0).unwrap();
+    let o = RunOpts::new(Ref::name(Cat::Level, "Level 1"), json!({}));
+    let run = Sandbox.run(src, &o).unwrap();
+    m.apply_envelope(&run.env).unwrap();
+    let want: BTreeMap<String, usize> = [("IfcPlate".to_string(), 2), ("IfcCovering".to_string(), 2)].into();
+    assert_eq!(classes_of(&m), want, "model rows");
+    let t = export_ifc(&m).unwrap();
+    assert_eq!((count(&t, "IFCPLATE"), count(&t, "IFCCOVERING")), (2, 2));
+    let rep = validate_ifc(t.as_bytes());
+    assert!(rep.is_clean(), "{}", rep.brief(10));
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, t.as_bytes()).unwrap();
+    assert_eq!(classes_of(&back), want, "classes after import");
+}

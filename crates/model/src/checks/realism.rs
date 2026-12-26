@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use ddc_geom::math::{v3, V3};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_dist;
 
@@ -61,6 +62,8 @@ pub const PART_SIZE_MAX: f64 = 2000.0;
 pub const OUTLINE_MARGIN: f64 = 2.0;
 /// Parts may rest on the lowest level within this, m.
 pub const GROUND_TOL: f64 = 0.005;
+/// Gap up to which a drawn wall, floor, column or roof counts as carried.
+const BUILT_TOL: f64 = 0.05 + 1e-6;
 const MAX_PAIRS: usize = 3_000_000;
 const EXACT_GAP_PAIRS: usize = 60_000;
 
@@ -122,6 +125,8 @@ pub struct Member {
     pub shape: Shape,
     /// Largest section dimension.
     pub depth: f64,
+    /// An angle section, the only kind that can be a fixing.
+    pub angle: bool,
     /// Axis points; arcs are sampled finely enough for 0.1 mm of sag.
     pub axis: Vec<[f64; 3]>,
     pub closed: bool,
@@ -198,6 +203,12 @@ pub struct Input {
     pub stairs: Vec<Stair>,
     /// Bounds of walls, slabs, columns and footings that carry parts.
     pub supports: Vec<[f64; 6]>,
+    /// Walls, floors, columns and roofs: they carry parts too, and must themselves be carried.
+    pub built: Vec<(ElKey, [f64; 6])>,
+    /// Built elements that start (a floor: ends) exactly on a level.
+    pub on_level: std::collections::HashSet<ElKey>,
+    /// Curtain walls widened to the floor edges they hold.
+    pub facades: Vec<[f64; 6]>,
     /// Top of the lowest level: parts resting here are grounded. `None` skips "floating".
     pub ground_z: Option<f64>,
 }
@@ -216,6 +227,7 @@ pub struct Issue {
 pub const K_BENT: &str = "ai.realism.bent_straight";
 pub const K_RADIUS: &str = "ai.realism.bend_radius";
 pub const K_AXIS: &str = "ai.realism.axis_miss";
+pub const K_FIXING: &str = "ai.realism.taken_as_fixing";
 pub const K_TINY: &str = "ai.realism.tiny_part";
 pub const K_SLIVER: &str = "ai.realism.sliver_gap";
 pub const K_PLATE: &str = "ai.realism.plate_thick";
@@ -234,10 +246,10 @@ pub const K_SIZE: &str = "ai.realism.part_size";
 pub const K_OUTSIDE: &str = "ai.realism.outside_outline";
 
 /// Every message key of the pure rules.
-pub const KEYS: [&str; 19] = [
+pub const KEYS: [&str; 20] = [
     K_BENT, K_RADIUS, K_AXIS, K_TINY, K_SLIVER, K_PLATE, K_BOLT_D, K_BOLT_HOLE, K_BOLT_EDGE,
     K_BOLT_PITCH, K_COVER, K_STIRRUP, K_RISER, K_TREAD, K_FLOAT, K_GLASS, K_BULK, K_SIZE,
-    K_OUTSIDE,
+    K_OUTSIDE, K_FIXING,
 ];
 
 fn name(k: &ElKey) -> String {
@@ -302,53 +314,69 @@ fn box_gap(a: &[f64; 6], b: &[f64; 6]) -> f64 {
     s.sqrt()
 }
 
-/// Boxes on 1 m cells; one over too many cells (or not finite) is in `wide`, met by every query.
+/// Boxes on 1 m cells; one over too many cells is kept by its height layers if it is thin (a
+/// floor), else (tall, or not finite) in `wide`, met by every query.
 #[derive(Default)]
-struct BoxCells {
+pub(super) struct BoxCells {
     map: HashMap<[i64; 3], Vec<usize>>,
+    layers: HashMap<i64, Vec<usize>>,
     wide: Vec<usize>,
     boxes: usize,
     entries: usize,
 }
 
 const BOX_CELLS_MAX: f64 = 512.0;
-/// Cell entries kept in all; boxes added past it are `wide`.
+/// Cell entries kept in all; boxes added past it go by their layers.
 const CELL_ENTRIES_MAX: usize = 1_000_000;
+const BOX_LAYERS_MAX: i64 = 8;
 
 impl BoxCells {
-    /// Cells of a box grown by `pad`; `None` when there are too many of them.
-    fn cells(b: &[f64; 6], pad: f64) -> Option<impl Iterator<Item = [i64; 3]>> {
+    /// First and last cell of a box grown by `pad`, and the number of cells.
+    fn span(b: &[f64; 6], pad: f64) -> Option<([i64; 3], [i64; 3], f64)> {
         let lo: [f64; 3] = std::array::from_fn(|k| (b[k] - pad).floor());
         let hi: [f64; 3] = std::array::from_fn(|k| (b[k + 3] + pad).floor());
-        let n: f64 = (0..3).map(|k| hi[k] - lo[k] + 1.0).product();
         let small = |v: &f64| v.abs() < 1e9;
-        if !lo.iter().chain(&hi).all(small) || (0..3).any(|k| hi[k] < lo[k]) || n > BOX_CELLS_MAX {
+        if !lo.iter().chain(&hi).all(small) || (0..3).any(|k| hi[k] < lo[k]) {
             return None;
         }
-        let (a, z) = (lo.map(|v| v as i64), hi.map(|v| v as i64));
-        Some((a[0]..=z[0]).flat_map(move |x| {
-            (a[1]..=z[1]).flat_map(move |y| (a[2]..=z[2]).map(move |w| [x, y, w]))
-        }))
+        let n = (0..3).map(|k| hi[k] - lo[k] + 1.0).product();
+        Some((lo.map(|v| v as i64), hi.map(|v| v as i64), n))
     }
 
-    fn add(&mut self, n: usize, b: &[f64; 6]) {
+    fn cells(a: [i64; 3], z: [i64; 3]) -> impl Iterator<Item = [i64; 3]> {
+        (a[0]..=z[0]).flat_map(move |x| (a[1]..=z[1]).flat_map(move |y| (a[2]..=z[2]).map(move |w| [x, y, w])))
+    }
+
+    pub(super) fn add(&mut self, n: usize, b: &[f64; 6]) {
         self.boxes += 1;
-        match Self::cells(b, 0.0).filter(|_| self.entries < CELL_ENTRIES_MAX) {
-            Some(c) => {
-                for k in c {
+        match Self::span(b, 0.0) {
+            Some((a, z, count)) if count <= BOX_CELLS_MAX && self.entries < CELL_ENTRIES_MAX => {
+                for k in Self::cells(a, z) {
                     self.map.entry(k).or_default().push(n);
                     self.entries += 1;
                 }
             }
-            None => self.wide.push(n),
+            Some((a, z, _)) if z[2] - a[2] < BOX_LAYERS_MAX => {
+                for w in a[2]..=z[2] {
+                    self.layers.entry(w).or_default().push(n);
+                }
+            }
+            _ => self.wide.push(n),
         }
     }
 
     /// Numbers of the boxes that may lie within `tol` of `b`, rising; `None`: all may.
-    fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
-        let cells = Self::cells(b, tol + 1e-6)?;
+    pub(super) fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
+        let (a, z, count) = Self::span(b, tol + 1e-6)?;
+        // a wide query still goes by cells when that is cheaper than a scan of all boxes
+        if count > BOX_CELLS_MAX.max(self.boxes as f64 / 4.0) {
+            return None;
+        }
         let mut v = self.wide.clone();
-        for k in cells {
+        for w in a[2]..=z[2] {
+            v.extend(self.layers.get(&w).into_iter().flatten());
+        }
+        for k in Self::cells(a, z) {
             v.extend(self.map.get(&k).into_iter().flatten());
             // more hits than boxes: a plain scan is cheaper
             if v.len() > self.boxes {
@@ -494,16 +522,172 @@ impl Grid {
     }
 }
 
+/// The way across the straight axis of `m` to `p`, when most of the axis runs within half its
+/// depth of the surface of `p`.
+fn lies_along(m: &Member, p: &Mesh) -> Option<V3> {
+    const STATIONS: usize = 9;
+    let (a, b) = (m.axis[0], m.axis[1]);
+    let near = 0.5 * m.depth + AXIS_TOL;
+    let along = v3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    let along = along * (1.0 / along.len());
+    let (mut count, mut way) = (0, v3(0.0, 0.0, 0.0));
+    for k in 0..STATIONS {
+        let t = (k as f64 + 0.5) / STATIONS as f64;
+        let [x, y, z] = std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
+        let q = v3(x, y, z);
+        let closest = p.triangles.iter().map(|tri| {
+            let [a, b, c] = tri.map(|i| p.positions[i as usize]);
+            mesh_dist::closest_on_triangle(q, a, b, c) - q
+        });
+        let Some(d) = closest.min_by(|a, b| a.len().total_cmp(&b.len())) else { continue };
+        if d.len() <= near {
+            count += 1;
+            let across = d - along * d.dot(along);
+            if across.len() > 1e-9 {
+                way = way + across * (1.0 / across.len());
+            }
+        }
+    }
+    (2 * count > STATIONS && way.len() > 1e-9).then(|| way * (1.0 / way.len()))
+}
+
+/// A cleat or connection angle, however long: an angle section between two others. Both are at
+/// least twice its section, run along it and bear on faces at an angle to each other; covers,
+/// boards and packings do not. In doubt it is a member.
+fn is_fixing(inp: &Input, m: &Member, cells: &BoxCells) -> bool {
+    /// The other part's section over the fixing's, at least.
+    const LARGER: f64 = 2.0;
+    if m.axis.len() != 2 || !m.angle {
+        return false;
+    }
+    let Some(own) = inp.parts.iter().find(|p| p.key == m.key) else { return false };
+    let Some(mesh) = &own.mesh else { return false };
+    let length = v3(m.axis[1][0] - m.axis[0][0], m.axis[1][1] - m.axis[0][1], m.axis[1][2] - m.axis[0][2]).len();
+    let section = own.volume / length;
+    let longest = |b: &[f64; 6]| (0..3).map(|k| b[k + 3] - b[k]).fold(0.0, f64::max);
+    let around = cells.near(&own.bbox, AXIS_TOL).unwrap_or_else(|| (0..inp.parts.len()).collect());
+    let mut ways: Vec<V3> = vec![];
+    for k in around {
+        let o = &inp.parts[k];
+        // a member's own length: the box of a diagonal one is shorter than it
+        let run = inp.members.iter().find(|x| x.key == o.key).map(|x| {
+            x.axis.windows(2).map(|w| dot(sub(w[1], w[0]), sub(w[1], w[0])).sqrt()).sum::<f64>()
+        });
+        let larger = o.volume / run.unwrap_or_else(|| longest(&o.bbox)) >= LARGER * section;
+        if o.key == m.key || !larger || box_gap(&own.bbox, &o.bbox) > AXIS_TOL {
+            continue;
+        }
+        let Some(om) = &o.mesh else { continue };
+        if !mesh_dist::mesh_distance(mesh, om).is_some_and(|c| c.dist <= AXIS_TOL) {
+            continue;
+        }
+        let Some(way) = lies_along(m, om) else { continue };
+        // faces 45 to 135 degrees apart, as the two legs of an angle
+        if ways.iter().any(|w| w.dot(way).abs() <= std::f64::consts::FRAC_1_SQRT_2) {
+            return true;
+        }
+        ways.push(way);
+    }
+    false
+}
+
+/// Whether two straight members run parallel past one another: such axes never meet at a node.
+fn side_by_side(m: &Member, o: &Member) -> bool {
+    let (&[a, b], &[c, d]) = (&m.axis[..], &o.axis[..]) else { return false };
+    let (u, v) = (sub(b, a), sub(d, c));
+    let (lu, lv) = (dot(u, u).sqrt(), dot(v, v).sqrt());
+    if lu < 1e-9 || lv < 1e-9 || (dot(u, v) / (lu * lv)).abs() < 1.0 - 1e-6 {
+        return false;
+    }
+    let at = |p: [f64; 3]| dot(sub(p, c), v) / lv;
+    let (s, t) = (at(a), at(b));
+    // further past each other than their sections: a lap or an offset splice stays a miss
+    s.max(t).min(lv) - s.min(t).max(0.0) > m.depth.max(o.depth)
+}
+
+/// Room a cut-back end may leave to the face, for an end plate and its bolts, m.
+const END_GAP_MAX: f64 = 0.05;
+
+/// The way from the straight axis of `o` out to `end`, when the line of an axis coming from
+/// `from` runs on from there into that axis at an angle.
+fn runs_into(end: [f64; 3], from: [f64; 3], o: &Member) -> Option<(V3, V3)> {
+    let &[c, d] = &o.axis[..] else { return None };
+    let point = |p: [f64; 3]| v3(p[0], p[1], p[2]);
+    let (e, c, d) = (point(end), point(c), point(d));
+    let (way, along) = (e - point(from), d - c);
+    if way.len() < 1e-9 || along.len() < 1e-9 || way.dot(along).abs() > (1.0 - 1e-6) * way.len() * along.len() {
+        return None;
+    }
+    let on = e + way * (2.0 * reach(o) / way.len());
+    let (p, node) = mesh_dist::closest_segments(e, on, c, d);
+    let foot = c + along * ((e - c).dot(along) / along.dot(along));
+    ((p - node).len() <= AXIS_TOL).then_some((foot, e - foot))
+}
+
+/// Whether the end `end` of an axis coming from `from` is cut back to the straight member `o` of
+/// mesh `body`: its line runs on to the node, and it stops on a face of the body, a web included,
+/// or just outside it.
+fn cut_back(end: [f64; 3], from: [f64; 3], o: &Member, body: &Mesh) -> bool {
+    let Some((foot, out)) = runs_into(end, from, o) else { return false };
+    if out.len() < 1e-9 {
+        return false;
+    }
+    let e = foot + out;
+    let on_face = body.triangles.iter().any(|tri| {
+        let [a, b, c] = tri.map(|i| body.positions[i as usize]);
+        // a face turned towards the end, not a cap the end happens to lie in
+        let normal = (b - a).cross(c - a);
+        normal.dot(out).abs() > std::f64::consts::FRAC_1_SQRT_2 * normal.len() * out.len()
+            && (mesh_dist::closest_on_triangle(e, a, b, c) - e).len() <= AXIS_TOL
+    });
+    let face = body.positions.iter().map(|&q| (q - foot).dot(out) / out.len()).fold(0.0, f64::max);
+    on_face || (out.len() >= face - AXIS_TOL && out.len() <= face + END_GAP_MAX)
+}
+
+/// Whether an end of `o` has come to `m` to make its node there; how well it does is judged
+/// from that end, and `m` running on past it by `at` misses nothing. A closed axis has no end
+/// to judge it from, and an end far from `at` says nothing about it.
+fn comes_to(o: &Member, m: &Member, at: [f64; 3]) -> bool {
+    let n = o.axis.len();
+    if o.closed {
+        return false;
+    }
+    let at = v3(at[0], at[1], at[2]);
+    [(o.axis[0], o.axis[1]), (o.axis[n - 1], o.axis[n - 2])]
+        .into_iter()
+        .any(|(end, from)| {
+            runs_into(end, from, m)
+                .is_some_and(|(foot, out)| out.len() <= reach(m) && (foot - at).len() <= reach(m) + reach(o))
+        })
+}
+
 fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
+    let mut cells = BoxCells::default();
+    for (k, p) in inp.parts.iter().enumerate() {
+        cells.add(k, &p.bbox);
+    }
+    let mut known: HashMap<usize, bool> = HashMap::new();
+    let mut fixing = |i: usize| *known.entry(i).or_insert_with(|| is_fixing(inp, &inp.members[i], &cells));
     let grid = Grid::new(&inp.members);
+    let bodies: HashMap<&ElKey, &Mesh> =
+        inp.parts.iter().filter_map(|p| Some((&p.key, p.mesh.as_deref()?))).collect();
+    // an end of `m` cut back to the face of `o`
+    let cut = |m: &Member, o: &Member| {
+        let n = m.axis.len();
+        let Some(body) = bodies.get(&o.key) else { return [false; 2] };
+        [cut_back(m.axis[0], m.axis[1], o, body), cut_back(m.axis[n - 1], m.axis[n - 2], o, body)]
+    };
     let mut seen = std::collections::HashSet::new();
+    // parts whose missed node went unreported because they are fixings
+    let mut taken = std::collections::BTreeSet::new();
     for (i, m) in inp.members.iter().enumerate() {
         if !m.bearing || m.closed || m.ecc || m.axis.len() < 2 {
             continue;
         }
-        for end in [m.axis[0], m.axis[m.axis.len() - 1]] {
+        for (side, end) in [m.axis[0], m.axis[m.axis.len() - 1]].into_iter().enumerate() {
             let mut touching = false;
             let mut nearest: Option<(usize, f64)> = None;
+            let mut passed = vec![];
             for j in grid.near(end) {
                 if j == i || inp.members[j].ecc {
                     continue;
@@ -515,11 +699,31 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                     break;
                 }
                 // any body can be what an end rests on, only a frame member can be missed
+                // asked of every member in reach, so the answer does not hang on their order
+                if o.bearing && d <= reach(o) && cut(m, o)[side] {
+                    touching = true;
+                    break;
+                }
                 if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
-                    nearest = Some((j, d));
+                    // the other one ends on this one, or only runs beside it
+                    if side_by_side(m, o) || comes_to(o, m, end) {
+                        continue;
+                    }
+                    if fixing(j) {
+                        passed.push(j);
+                    } else {
+                        nearest = Some((j, d));
+                    }
                 }
             }
+            if !touching {
+                taken.extend(passed);
+            }
             if let (false, Some((j, d))) = (touching, nearest) {
+                if fixing(i) {
+                    taken.insert(i);
+                    continue;
+                }
                 // One finding per pair of members, whichever end sees the miss first.
                 if !seen.insert((i.min(j), i.max(j))) {
                     continue;
@@ -535,6 +739,23 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                 ));
             }
         }
+    }
+    if !taken.is_empty() {
+        let keys: Vec<ElKey> = taken.iter().map(|&i| inp.members[i].key.clone()).collect();
+        // the text goes into an AI's context: the first few stand for a long list
+        let mut ids = keys.iter().take(10).map(name).collect::<Vec<_>>().join(", ");
+        if keys.len() > 10 {
+            ids.push_str(", …");
+        }
+        let count = keys.len();
+        out.push(issue(
+            Severity::Info,
+            keys,
+            None,
+            K_FIXING,
+            vec![("count", count.to_string()), ("ids", ids)],
+            Some(Measure::new(count as f64, 0.0, "count")),
+        ));
     }
 }
 
@@ -717,30 +938,48 @@ fn find(uf: &mut [usize], mut i: usize) -> usize {
 fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     let Some(ground) = inp.ground_z else { return };
     let n = inp.parts.len();
-    let boxes: Vec<[f64; 6]> = inp.parts.iter().map(|p| p.bbox).collect();
-    let mut uf: Vec<usize> = (0..n).collect();
-    for (i, j) in near_pairs(&boxes, AXIS_TOL) {
+    let mut boxes: Vec<[f64; 6]> =
+        inp.parts.iter().map(|p| p.bbox).chain(inp.built.iter().map(|b| b.1)).collect();
+    let mut pairs = near_pairs(&boxes, BUILT_TOL);
+    let mut held = inp.supports.clone();
+    // a cut list would call carried floors floating: then walls and floors only carry the parts
+    if pairs.len() >= MAX_PAIRS {
+        held.extend(boxes.split_off(n));
+        pairs = near_pairs(&boxes, AXIS_TOL);
+    }
+    let key_of = |i: usize| if i < n { &inp.parts[i].key } else { &inp.built[i - n].0 };
+    // a basement or site level below zero does not lift the ground floor off the ground
+    let built_ground = ground.max(0.0);
+    let mut uf: Vec<usize> = (0..boxes.len()).collect();
+    for (i, j) in pairs {
+        // drawn walls and floors are not set out to the axis tolerance
+        if i < n && j < n && box_gap(&boxes[i], &boxes[j]) > AXIS_TOL {
+            continue;
+        }
         let (a, b) = (find(&mut uf, i), find(&mut uf, j));
         uf[a] = b;
     }
-    let mut grounded = vec![false; n];
+    let mut grounded = vec![false; boxes.len()];
     let mut supports = BoxCells::default();
-    for (k, s) in inp.supports.iter().enumerate() {
+    for (k, s) in held.iter().enumerate() {
         supports.add(k, s);
     }
-    let on = |b: &[f64; 6], k: usize| box_gap(b, &inp.supports[k]) <= AXIS_TOL;
     for (i, b) in boxes.iter().enumerate() {
-        let on_support = || match supports.near(b, AXIS_TOL) {
-            Some(v) => v.into_iter().any(|k| on(b, k)),
-            None => (0..inp.supports.len()).any(|k| on(b, k)),
+        let tol = if i < n { AXIS_TOL } else { BUILT_TOL };
+        let on = |k: usize| box_gap(b, &held[k]) <= tol;
+        let on_support = || match supports.near(b, tol) {
+            Some(v) => v.into_iter().any(on),
+            None => (0..held.len()).any(on),
         };
-        if b[2] <= ground + GROUND_TOL || on_support() {
+        let on_facade = || i >= n && inp.facades.iter().any(|f| box_gap(b, f) <= BUILT_TOL);
+        let floor = if i < n { ground + GROUND_TOL } else { built_ground + GROUND_TOL.max(BUILT_TOL) };
+        if b[2] <= floor || on_support() || on_facade() {
             let r = find(&mut uf, i);
             grounded[r] = true;
         }
     }
     let mut comps: HashMap<usize, Vec<usize>> = HashMap::new();
-    for i in 0..n {
+    for i in 0..boxes.len() {
         let r = find(&mut uf, i);
         comps.entry(r).or_default().push(i);
     }
@@ -750,16 +989,33 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     for c in floating {
         let low = c.iter().copied().min_by(|&a, &b| boxes[a][2].total_cmp(&boxes[b][2]));
         let Some(low) = low else { continue };
-        let gap = boxes[low][2] - ground;
+        // a second building or a split level starts on its own level with nothing under it
+        if low >= n && inp.on_level.contains(key_of(low)) && !stands_over(&boxes, n, &held, &c, low) {
+            continue;
+        }
+        let gap = boxes[low][2] - if low < n { ground } else { built_ground };
+        // walls and floors are judged by their boxes alone: a warning, not an error
+        let severity = if c.iter().any(|&i| i >= n) { Severity::Warning } else { Severity::Error };
         out.push(issue(
-            Severity::Error,
-            c.iter().take(5).map(|&i| inp.parts[i].key.clone()).collect(),
+            severity,
+            c.iter().take(5).map(|&i| key_of(i).clone()).collect(),
             Some(center(&boxes[low])),
             K_FLOAT,
-            vec![("name", name(&inp.parts[low].key)), ("count", c.len().to_string())],
+            vec![("name", name(key_of(low))), ("count", c.len().to_string())],
             Some(Measure::new(mm(gap), 0.0, "mm")),
         ));
     }
+}
+
+/// Is anything outside the group `c` modelled below its lowest member, in plan under the group?
+fn stands_over(boxes: &[[f64; 6]], n: usize, supports: &[[f64; 6]], c: &[usize], low: usize) -> bool {
+    let under = |o: &[f64; 6]| {
+        o[2] < boxes[low][2] - BUILT_TOL
+            && c.iter().any(|&i| (0..2).all(|k| o[k] < boxes[i][k + 3] && o[k + 3] > boxes[i][k]))
+    };
+    let members: std::collections::HashSet<usize> = c.iter().copied().collect();
+    // parts do not count: a buried pipe is no floor to stand on
+    boxes.iter().enumerate().skip(n).any(|(i, o)| !members.contains(&i) && under(o)) || supports.iter().any(under)
 }
 
 /// Mean thickness of a closed body: twice the volume over the surface (exact for a slab).
@@ -808,11 +1064,14 @@ fn rule_mass(inp: &Input, out: &mut Vec<Issue>) {
 /// A body that sticks far out of the hull of the walls, slabs and columns: a gable turned flat
 /// onto a facade, a part placed in the wrong frame.
 fn rule_outline(inp: &Input, out: &mut Vec<Issue>) {
-    if inp.supports.len() < 4 {
+    // roofs overhang the walls, so they are left out
+    let walls = inp.built.iter().filter(|b| b.0 .0 != "roof").map(|b| &b.1);
+    let bounds: Vec<&[f64; 6]> = inp.supports.iter().chain(walls).collect();
+    if bounds.len() < 4 {
         return;
     }
     let mut hull = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
-    for s in &inp.supports {
+    for s in bounds {
         for k in 0..3 {
             hull[k] = hull[k].min(s[k]);
             hull[k + 3] = hull[k + 3].max(s[k + 3]);
@@ -893,12 +1152,17 @@ fn into_findings(
             continue;
         }
         let Some(m) = i.measure else { continue };
+        // past the cap the sink counts, so the note of what did not fit is made
         sink.add(i.severity, i.keys, i.at, i.msg_key, i.args, Fix::None, m);
-        if sink.full() {
-            break;
-        }
     }
     sink.done();
+}
+
+/// The critique without the fixing note: what there is to correct, the cap note included.
+pub fn faults(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
+    let mut v = critique(m, scope)?;
+    v.retain(|f| f.msg_key != K_FIXING);
+    Ok(v)
 }
 
 /// The registered rule: the pure checks over the solids, rebar and stairs of the model.

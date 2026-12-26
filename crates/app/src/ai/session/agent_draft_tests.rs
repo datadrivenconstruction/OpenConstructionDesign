@@ -215,3 +215,31 @@ fn a_slow_card_is_left_out_for_four_times_what_it_cost() {
     assert!(c.drafts.view_late.is_empty(), "a cheap card keeps the 100 ms gap");
     assert_eq!(card_of(c).ops.len(), 3);
 }
+
+/// The IFC export of an agent answers with what the file lacks.
+#[test]
+fn an_ifc_export_names_what_the_file_lacks() {
+    use ddc_model::{Form, LayerSpec, MassSpec, WallSpec};
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    let m = &mut ed.model;
+    let level = m.add_level("Cut", 0.0).unwrap();
+    let wall_type = m.add_wall_type("Cut", &[LayerSpec { material: "concrete".into(), thickness: 0.3 }]).unwrap();
+    let w = m
+        .add_wall(&WallSpec { a: (0.0, 3.0), b: (10.0, 3.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+        .unwrap();
+    let form = Form::Cuboid { lo: (2.0, 2.0, -1.0), hi: (3.0, 4.0, 2.0) };
+    let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
+    m.join_geometry(("mass", h), ("wall", w)).unwrap();
+
+    let dir = std::env::temp_dir().join(format!("ddc-agent-ifc-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut run = PureRun::of_editor(&ed, "agent-ifc");
+    let c = run.core_mut();
+    std::fs::write(dir.join("p.ddc"), "").unwrap();
+    c.live_file = Some(dir.join("p.ddc"));
+    let out = agent(c, mcp_tools::EXPORT_IFC, json!({"file": "p.ifc"}));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(out["status"], "exported", "{out}");
+    let named = out["warnings"].as_array().is_some_and(|w| w.iter().any(|x| x.to_string().contains("the cut by a joined element")));
+    assert!(named, "{out}");
+}

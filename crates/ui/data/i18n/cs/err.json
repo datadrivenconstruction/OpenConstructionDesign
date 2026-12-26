@@ -46,6 +46,7 @@
  "err.not_found": "prvek nebyl nalezen, mohl být smazán; obnovte výběr",
  "err.unsupported": "tato operace není pro vybraný prvek dostupná",
  "err.io": "soubor nelze načíst ani zapsat, zkontrolujte cestu a oprávnění",
+ "err.view_only": "projekt je otevřen jen k prohlížení, nic nebylo změněno; pokud je otevřená otázka, nejdřív na ni odpovězte, a pokud se projekt ještě načítá, počkejte, až se načte",
  "err.internal": "vnitřní chyba databáze modelu, nic nebylo změněno; uložte kopii projektu a nahlaste problém",
  "menu.import": "Importovat…",
  "menu.settings": "Nastavení…",

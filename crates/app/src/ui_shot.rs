@@ -18,6 +18,9 @@
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
+//!   ai-attach FILE    a file the next `ai-tool` calls carry, as attached to the chat (ids from 1)
+//!   ai-tool NAME {JSON}  one tool call of the assistant on the open project, applied; a refusal fails
+//!   shot out.png ai [N]  the N-th picture that call returned to the assistant
 //!   ai-mode chat|build|review                     select-room NUMBER
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
@@ -121,6 +124,8 @@ const ACTIONS: &[&str] = &[
     "shots",
     "ai-wait",
     "ai-apply",
+    "ai-attach",
+    "ai-tool",
     "save",
     "reveal",
     "zoom",
@@ -447,6 +452,7 @@ pub fn run(
         mods: std::cell::Cell::new(egui::Modifiers::NONE),
     };
     let mut seq = Seq::default();
+    let mut tools = crate::ai::shot_tool::Calls::default();
     let mut marks: std::collections::HashMap<String, u64> = Default::default();
     let (mut theme, mut lang, mut open) = ("light".to_string(), None, None);
     let mut i = 0;
@@ -762,6 +768,15 @@ pub fn run(
                     seq.save(&r, &px).map_err(|e| err(&e))?;
                 }
             }
+            "ai-attach" => {
+                // a committed script runs from a copy: its files are then named from the repository
+                let mut p = path(&s.arg);
+                if !p.exists() {
+                    p = PathBuf::from(&s.arg);
+                }
+                tools.attach(&p).map_err(|e| err(&e))?;
+            }
+            "ai-tool" => tools.call(&mut app.ed, &s.arg).map_err(|e| err(&e))?,
             "ai-wait" => {
                 let v: Vec<f64> = s.arg.split_whitespace().filter_map(|t| t.parse().ok()).collect();
                 let (max, every) = (v.first().copied().unwrap_or(3600.0), v.get(1).copied().unwrap_or(5.0));
@@ -1265,6 +1280,12 @@ pub fn run(
                 r.pass(&mut app, vec![], 2);
             }
             _ => {
+                if let Some((file, n)) = s.arg.split_once(" ai") {
+                    let p = path(file.trim_end());
+                    tools.save_picture(n.trim(), &p).map_err(|e| err(&e))?;
+                    out.push(p);
+                    continue;
+                }
                 // `shot FILE canvas`: the drawing area alone, the pointer taken away so nothing is lit
                 let (file, canvas) = match s.arg.strip_suffix(" canvas") {
                     Some(f) => (f.trim_end(), true),

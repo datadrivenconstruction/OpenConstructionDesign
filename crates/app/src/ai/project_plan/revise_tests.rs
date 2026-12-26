@@ -100,7 +100,7 @@ fn comp(rel: u32, level: i64, ctype: i64, at: P3) -> Want {
 
 fn beam(rel: u32, level: i64, mtype: i64, z: f64) -> Want {
     let mtype = Some(type_ref("member_type", mtype));
-    let elem = NewElem::Beam { level, mtype, a: (0.0, 0.0, z), b: (5.0, 0.0, z) };
+    let elem = NewElem::Beam { level, mtype, a: (0.0, 0.0, z), b: (5.0, 0.0, z), zjust: Some(ddc_model::Just::Center) };
     Want { rel, table: "beam", elem, role: None, wall_rel: None }
 }
 

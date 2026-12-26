@@ -128,10 +128,12 @@ fn sheet_file(name: &str, used: &mut Vec<String>) -> String {
     s
 }
 
-fn temp_dir() -> Result<PathBuf, PubError> {
-    let t = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let d = ddc_model::temp_dir().join(format!("ddc-publish-{}-{t}", ddc_model::process_id()));
-    std::fs::create_dir_all(&d).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", d.display()), details: None })?;
+fn temp_dir(nanos: u128) -> Result<PathBuf, PubError> {
+    let d = ddc_model::temp_path("ddc-publish", "", nanos);
+    // the folder itself must be new: another package's folder is never shared
+    std::fs::create_dir_all(ddc_model::temp_dir())
+        .and_then(|()| std::fs::create_dir(&d))
+        .map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", d.display()), details: None })?;
     Ok(d)
 }
 
@@ -159,6 +161,10 @@ fn read_parent(p: &Path) -> Result<(String, Vec<ElementRow>), PubError> {
 }
 
 pub fn publish(a: &PublishArgs, progress: &mut dyn FnMut(&str)) -> Result<Report, PubError> {
+    publish_at(a, progress, ddc_model::clock_nanos())
+}
+
+fn publish_at(a: &PublishArgs, progress: &mut dyn FnMut(&str), nanos: u128) -> Result<Report, PubError> {
     let mut steps = vec![];
     let mut notes: Vec<Value> = vec![];
     if !a.file.is_file() {
@@ -189,7 +195,7 @@ pub fn publish(a: &PublishArgs, progress: &mut dyn FnMut(&str)) -> Result<Report
         None => new_uuid().map_err(|e| PubError { kind: "internal", msg: e, details: None })?,
     };
     let created_at = a.created_at.clone().unwrap_or_else(now_iso);
-    let work = temp_dir()?;
+    let work = temp_dir(nanos)?;
     let r = build(a, &mut steps, &mut notes, progress, &work, &depth, brief_bytes, brief, parent, &revision_id, &created_at);
     let _ = std::fs::remove_dir_all(&work);
     r
@@ -485,7 +491,7 @@ fn assemble(
         let target = work.ok_or_else(no_work)?.join("model.ifc");
         let o = ddc_io::ifc::IfcOptions { schema: ddc_io::ifc::IfcSchema::Ifc4x3, timestamp: None, ..Default::default() };
         let st = ddc_io::ifc::export_ifc_file_with(&ed.model, &target, "model.ifc", None, &o).map_err(|e| PubError { kind: "output", msg: format!("model.ifc: {e}"), details: None })?;
-        for w in st.warnings.iter().take(50) {
+        for w in st.said().iter().take(50) {
             notes.push(json!({"step": "ifc", "what": w}));
         }
         ifc_bytes = Some(std::fs::read(&target).map_err(|e| internal(e.to_string()))?);
@@ -624,4 +630,59 @@ pub fn row_json(r: &ElementRow) -> Value {
         "bbox_max_x": r.bbox[3], "bbox_max_y": r.bbox[4], "bbox_max_z": r.bbox[5],
         "props": o(&r.props),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn left(nanos: u128) -> Vec<PathBuf> {
+        let pre = format!("ddc-publish-{}-{nanos}", std::process::id());
+        let all = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
+        all.filter(|e| e.file_name().to_string_lossy().starts_with(&pre)).map(|e| e.path()).collect()
+    }
+
+    #[test]
+    fn packages_built_in_one_clock_tick_use_folders_of_their_own() {
+        let now = ddc_model::clock_nanos();
+        let (a, b) = (temp_dir(now).unwrap(), temp_dir(now).unwrap());
+        for d in [&a, &b] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+        assert_ne!(a, b, "one folder for two packages");
+
+        let base = std::env::temp_dir().join(format!("ddc-pub-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let args = |name: &str| PublishArgs {
+            file: base.join(format!("{name}.ddc")),
+            out: base.join(format!("{name}.ddcrev")),
+            project_id: Some(new_uuid().unwrap()),
+            name: Some(name.into()),
+            ..Default::default()
+        };
+        let good = [args("one"), args("two")];
+        for a in &good {
+            Editor::new_in_memory().unwrap().save_project_as(&a.file).unwrap();
+        }
+        let bad = args("bad");
+        std::fs::write(&bad.file, b"no project at all").unwrap();
+        let gate = &std::sync::Barrier::new(3);
+        let run = |a: &PublishArgs| {
+            gate.wait();
+            publish_at(a, &mut |_| {}, now).map(|r| r.out).map_err(|e| e.msg)
+        };
+        let run = &run;
+        let got: Vec<_> = std::thread::scope(|s| {
+            let runs: Vec<_> = good.iter().chain([&bad]).map(|a| s.spawn(move || run(a))).collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        for (r, a) in got.iter().zip(&good) {
+            assert_eq!(r.as_ref(), Ok(&a.out));
+            package::verify(&a.out).unwrap();
+        }
+        assert!(got[2].is_err() && !bad.out.exists(), "a broken project made a package");
+        assert_eq!(left(now), Vec::<PathBuf>::new(), "work folders stayed");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

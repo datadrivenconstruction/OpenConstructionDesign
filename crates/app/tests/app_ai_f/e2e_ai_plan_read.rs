@@ -360,3 +360,22 @@ fn a_box_without_labels_is_one_room() {
     let area = room_areas(&ed)[0];
     assert!((20.0..23.0).contains(&area), "{area} m2 inside the walls");
 }
+
+#[test]
+fn apply_of_the_picture_line_alone_writes_no_model_step() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let call = tool("plan_from_image", json!({"title": "Plan", "id": 3, "plan": answer("reader_split"), "width_m": 12.0}));
+    let p = ScriptedProvider::new(vec![vec![call], vec![Script::Text("done".to_string())]]);
+    let mut s = start(&mut ed, cfg(p.clone()));
+    attach_picture(&mut s);
+    turn(&mut s, &mut ed, "go", Mode::Propose);
+    assert!(s.plan().unwrap().items.last().unwrap().title.ends_with("the picture under the plan"));
+    let ids: Vec<u32> = s.plan().unwrap().items.iter().map(|i| i.id).collect();
+    let (_, others) = ids.split_last().unwrap();
+    s.set_checked(others.iter().map(|id| (*id, false)).collect());
+    s.wait_idle(&mut ed, std::time::Duration::from_secs(30));
+    let hash = live_hash(&ed.model);
+    s.apply(&mut ed).unwrap();
+    assert_eq!(live_hash(&ed.model), hash);
+    assert!(!s.can_apply(), "the draft is gone");
+}

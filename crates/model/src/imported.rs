@@ -10,7 +10,7 @@ use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
-use crate::{BeamSpec, CeilingSpec, ColumnSpec, Error, Model, RoofSpec};
+use crate::{BeamSpec, CeilingSpec, ColumnSpec, Error, Model, RoofSpec, SkylightSpec};
 
 /// The GlobalId of an `ext_ref` key: elements that share one are linked as `g~hash~...`.
 pub fn ifc_guid(key: &str) -> &str {
@@ -39,6 +39,49 @@ pub fn put_roof(db: &Connection, s: &RoofSpec, id: Option<i64>) -> Result<i64, E
 pub fn put_ceiling(db: &Connection, s: &CeilingSpec, id: Option<i64>) -> Result<i64, Error> {
     crate::shafts::check_ceiling(db, s, id)?;
     crate::shafts::write_ceiling(db, s, id)
+}
+
+/// Arcs and join of an extruded roof, as checked by the importer in a scratch model.
+pub fn put_roof_ext(db: &Connection, roof: i64, bulges: &[f64], w0: f64, join: Option<i64>) -> Result<(), Error> {
+    let text = serde_json::to_string(bulges)?;
+    db.execute(
+        "INSERT OR REPLACE INTO roof_ext(roof, bulges, w0, join_roof) VALUES (?1,?2,?3,?4)",
+        params![roof, text, w0, join],
+    )?;
+    Ok(())
+}
+
+/// Overhang of each edge; an edge not listed takes the roof's.
+pub fn put_roof_eaves(db: &Connection, roof: i64, eaves: &[Option<f64>]) -> Result<(), Error> {
+    db.execute("UPDATE roof_vertex SET overhang=NULL WHERE roof=?1", [roof])?;
+    for (i, o) in eaves.iter().enumerate() {
+        let o = o.filter(|o| (0.0..=crate::EAVE_MAX).contains(o));
+        db.execute("UPDATE roof_vertex SET overhang=?1 WHERE roof=?2 AND idx=?3", params![o, roof, i as i64])?;
+    }
+    Ok(())
+}
+
+/// Roof opening as a row, not checked against the outline (the importer's scratch model).
+pub fn put_roof_opening(db: &Connection, roof: i64, sketch: &str, dormer: bool) -> Result<(), Error> {
+    db.execute(
+        "INSERT INTO host_opening(host_kind, host, dormer) VALUES ('roof', ?1, ?2)",
+        params![roof, dormer],
+    )?;
+    db.execute(
+        "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES ('host_opening', ?1, ?2)",
+        params![db.last_insert_rowid(), sketch],
+    )?;
+    Ok(())
+}
+
+/// Lantern of a roof; Some(id) when added, None when the same one is already there.
+pub fn put_skylight(db: &Connection, k: &SkylightSpec) -> Result<Option<i64>, Error> {
+    let n = db.execute(
+        "INSERT INTO skylight(roof, x, y, width, length, curb) SELECT ?1,?2,?3,?4,?5,?6 WHERE NOT EXISTS \
+         (SELECT 1 FROM skylight WHERE roof=?1 AND x=?2 AND y=?3 AND width=?4 AND length=?5 AND curb=?6)",
+        params![k.roof, k.center.0, k.center.1, k.width, k.length, k.curb],
+    )?;
+    Ok((n > 0).then(|| db.last_insert_rowid()))
 }
 
 /// Generic imported mesh (`mesh` row).

@@ -386,6 +386,41 @@ fn fix_text(db: &Connection, t: &Table, ids: &[i64]) -> Result<(), Error> {
     Ok(())
 }
 
+/// Source links of a restored row: found by their key, since the link here may name the deleted
+/// row only by a negative number or, for the filling of an opening, belong to another kind.
+fn link_restored(db: &Connection, snaps: &mut Snapshots, table: &str, b: i64, mine: i64) -> Result<(), Error> {
+    let fill = if table == "opening" { "opening_fill" } else { table };
+    let links: Vec<(String, String, String)> = db
+        .prepare_cached("SELECT source, guid, kind FROM their.ext_ref WHERE ref=?1 AND kind IN (?2, ?3)")?
+        .query_map(params![b, table, fill], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    for (source, guid, kind) in links {
+        let here: Option<(i64, i64)> = db
+            .prepare_cached("SELECT rowid, ref FROM main.ext_ref WHERE source=?1 AND guid=?2")?
+            .query_row(params![source, guid], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        match here {
+            // another element holds the link
+            Some((_, id)) if id > 0 && id != mine => {}
+            // `replace_kids` has just written it
+            Some((_, id)) if id == mine && kind == table => {}
+            Some((row, _)) => {
+                snaps.save(db, "ext_ref", "rowid", row)?;
+                // written even when equal: only a link this operation wrote is of the new row
+                db.execute("UPDATE main.ext_ref SET kind=?2, ref=?3 WHERE rowid=?1", params![row, kind, mine])?;
+            }
+            None => {
+                db.execute(
+                    "INSERT INTO main.ext_ref(source, guid, kind, ref) VALUES (?1,?2,?3,?4)",
+                    params![source, guid, kind, mine],
+                )?;
+                snaps.push_front("DELETE FROM ext_ref WHERE rowid=?1", vec![Value::Integer(db.last_insert_rowid())]);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn restore_rows(
     db: &Connection,
     s: &Schema,
@@ -414,6 +449,7 @@ fn restore_rows(
             for (_, c) in s.kids_of(&t.name) {
                 replace_kids(db, snaps, c, &t.name, *b, *mine, None, rep)?;
             }
+            link_restored(db, snaps, &t.name, *b, *mine)?;
             rep.restored += 1;
         }
         fix_text(db, t, &rows.iter().map(|x| x.1).collect::<Vec<_>>())?;

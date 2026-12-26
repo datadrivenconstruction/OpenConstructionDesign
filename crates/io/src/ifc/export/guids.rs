@@ -548,6 +548,22 @@ mod tests {
 
     const WALL: &str = "0000000000000000000003";
 
+    /// The kinds named in the import source too: one no test imports would else pass unseen.
+    #[test]
+    fn every_kind_linked_to_a_file_is_watched_for_reused_ids() {
+        let (plan, commit) = (include_str!("../import.rs"), include_str!("../import/commit.rs"));
+        let named = |text: &'static str, before: &str| -> Vec<&'static str> {
+            text.split(before).skip(1).filter_map(|s| s.split('"').next()).collect()
+        };
+        let linked = named(plan, "link(&mut pl, \"");
+        assert!(linked.contains(&"mass") && linked.contains(&"wall"), "{linked:?}");
+        let done = named(commit, "lk.done(\"");
+        assert!(done.contains(&"stair"), "{done:?}");
+        let mut missing: Vec<&str> = TABLES.into_iter().chain(linked).chain(done).collect();
+        missing.retain(|k| !ddc_model::link_kind_watched(k));
+        assert!(missing.is_empty(), "in neither phases::TRACKED nor gid_gen::UNTRACKED: {missing:?}");
+    }
+
     fn imported() -> Model {
         let mut m = Model::open(":memory:").unwrap();
         import_ifc(&mut m, SAMPLE_2X3.as_bytes()).unwrap();
