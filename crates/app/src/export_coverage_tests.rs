@@ -232,14 +232,14 @@ fn cost_of_a_picture_of_a_tower() {
             };
             drop(s);
             let t = std::time::Instant::now();
-            let pic = format!("{:?}", crate::ai_photo::picture(&file, 35.0, 25.0, 1024).unwrap());
+            let pic = crate::ai_photo::picture(&file, 35.0, 25.0, 1024).unwrap().png;
             let pp = {
                 use std::hash::{Hash, Hasher};
                 let mut h = std::collections::hash_map::DefaultHasher::new();
                 pic.hash(&mut h);
                 h.finish()
             };
-            out.push(format!("SAME {n} | scene {fp:016x} | picture {pp:016x} of {} characters", pic.len()));
+            out.push(format!("SAME {n} | scene {fp:016x} | picture {pp:016x} of {} bytes", pic.len()));
             out.push(format!("COST storeys {n} elements {elements} triangles {tris} scene {build} ms, whole picture {} ms, before {base}, after {}", t.elapsed().as_millis(), hwm()));
         }
     }
