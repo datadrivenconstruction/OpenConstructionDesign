@@ -4971,6 +4971,8 @@ impl crate::Importer for IfcImporter {
 #[cfg(test)]
 mod tests_any;
 #[cfg(test)]
+mod tests_patch_bodies;
+#[cfg(test)]
 mod tests_storey;
 
 #[cfg(test)]
