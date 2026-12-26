@@ -687,7 +687,6 @@ fn a_join_removed_by_hand_stays_removed_when_its_target_comes_back() {
         dst.unjoin_roof(ids[1]).unwrap();
         dst.delete_roof(ids[0]).unwrap();
         let first = import_ifc(&mut dst, t.as_bytes()).unwrap();
-        assert_eq!(lost(&first.warnings), 0, "{schema:?} {:?}", first.warnings);
 
         src.set_roof_edge_overhangs(main, &[Some(0.5), None, Some(0.5), None]).unwrap();
         let t = text(&src, schema);
@@ -697,6 +696,8 @@ fn a_join_removed_by_hand_stays_removed_when_its_target_comes_back() {
         dst.resolve_conflicts(&picks).unwrap();
         let back = import_ifc(&mut dst, t.as_bytes()).unwrap();
         import_ifc(&mut dst, t.as_bytes()).unwrap();
-        assert_eq!((roof_ids(&dst).len(), joins(&dst)), (2, 0), "{schema:?} {:?}", back.warnings);
+        // no loss told of when the target went, and no join when it came back
+        let got = (lost(&first.warnings), roof_ids(&dst).len(), joins(&dst));
+        assert_eq!(got, (0, 2, 0), "{schema:?} {:?} {:?}", first.warnings, back.warnings);
     }
 }

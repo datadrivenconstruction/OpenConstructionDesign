@@ -1562,7 +1562,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             format!("{:?} {:?} {found}", x.arcs, x.join),
             pinned,
             EXT_HERE,
-            |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join),
+            |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join.filter(|_| !off)),
         )?;
         if let Some(target) = join.filter(|_| was_lost && !off && !pinned) {
             lk.join_again(guid, id, x, target, was)?;
