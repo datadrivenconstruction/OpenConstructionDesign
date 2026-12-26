@@ -245,7 +245,7 @@ pub struct Edit3d {
     pub ru: bool,
     grip_cache: Option<((u64, [u64; 3]), Target, Vec<Grip3>)>,
     /// Targets of `scene3d` parts in the view scene (element `EXT_BASE + k`).
-    ext: Vec<Target>,
+    pub(crate) ext: Vec<Target>,
     /// Scene part builds kept between frames (`scene3d::compose_with`).
     pub cache: scene3d::Cache,
     /// Scene build number: pick bodies are rebuilt for each one.

@@ -73,7 +73,7 @@ impl Rig {
         egui::pos2(s[0] as f32, s[1] as f32)
     }
 
-    fn button(&mut self, at: Pos2, pressed: bool) {
+    fn mouse(&mut self, at: Pos2, pressed: bool) {
         self.frame(vec![Event::PointerButton {
             pos: at,
             button: PointerButton::Primary,
@@ -84,8 +84,8 @@ impl Rig {
 
     fn click_at(&mut self, at: Pos2) {
         self.frame(vec![Event::PointerMoved(at)]);
-        self.button(at, true);
-        self.button(at, false);
+        self.mouse(at, true);
+        self.mouse(at, false);
         self.settle();
     }
 
@@ -227,7 +227,7 @@ fn a_typed_distance_counts_with_the_cursor_outside_the_view() {
     let from = r.screen([1.0, 0.0, 3.0]);
     let to = r.screen([1.7, 0.0, 3.0]);
     r.frame(vec![Event::PointerMoved(from)]);
-    r.button(from, true);
+    r.mouse(from, true);
     for k in 1..=4 {
         r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
     }
@@ -403,7 +403,7 @@ fn a_typed_minus_distance_holds_while_the_cursor_is_away() {
         let from = r.screen([1.0, 0.0, 3.0]);
         let to = r.screen([1.7, 0.0, 3.0]);
         r.frame(vec![Event::PointerMoved(from)]);
-        r.button(from, true);
+        r.mouse(from, true);
         for k in 1..=4 {
             r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
         }
@@ -491,13 +491,13 @@ fn ctrl_z_during_a_drag_drops_the_drag_and_nothing_else() {
     let from = r.screen([1.0, 0.0, 3.0]);
     let to = r.screen([1.7, 0.0, 3.0]);
     r.frame(vec![Event::PointerMoved(from)]);
-    r.button(from, true);
+    r.mouse(from, true);
     for k in 1..=4 {
         r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
     }
     r.frame(vec![Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND }]);
     assert!(!r.a.view.e3.busy(), "the drag is dropped");
-    r.button(to, false);
+    r.mouse(to, false);
     r.settle();
     assert_eq!(r.walls(), vec![w], "the wall drawn before the drag stays");
     assert_eq!(ends(&r), start, "and the release writes nothing");
