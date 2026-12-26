@@ -386,15 +386,22 @@ fn cut_bodies_reopen_undo_and_export() {
     let result = m.mass_measures().unwrap().iter().map(|x| x.mass).max().unwrap();
     let (lo, hi) = m.mass(result).unwrap().form.eval().unwrap().bbox().unwrap();
     let drawn = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
-    // one mass form and no mesh, with the volume and the place of the original
+    // the cut mass is its parts and their result: as many forms as drawn, and no mesh
+    let forms = m.mass_measures().unwrap().len();
+    // the result has the volume and the place of the original
     let same = |b: &Model, what: &str| {
-        let (volume, _, at) = form(b);
-        near(volume, cut, 2e-3, what);
+        let all = b.mass_measures().unwrap();
+        assert_eq!(all.len(), forms, "{what}: forms");
+        near(result_volume(b), cut, 2e-3, what);
+        let result = all.iter().map(|x| x.mass).max().unwrap();
+        let (lo, hi) = b.mass(result).unwrap().form.eval().unwrap().bbox().unwrap();
+        let at = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
         assert!((0..6).all(|i| (at[i] - drawn[i]).abs() <= 2e-3), "{what}: {at:?} against {drawn:?}");
         assert!(b.imported_meshes(None).unwrap().is_empty(), "{what}: a mesh besides the form");
     };
 
     let (text, _) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
+    assert_eq!(text.matches("'DDC_MassForm'").count(), 1, "one element in the file");
     let path = dir.join("back.ddc");
     let mut back = Model::open(path.to_str().unwrap()).unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
@@ -424,6 +431,7 @@ fn cut_bodies_reopen_undo_and_export() {
     same(&back, "after an undo");
 
     let (again, _) = export_ifc_with(&back, &IfcOptions::default()).unwrap();
+    assert_eq!(again.matches("'DDC_MassForm'").count(), 1, "one element exported again");
     let mut third = Model::open(":memory:").unwrap();
     import_ifc(&mut third, again.as_bytes()).unwrap();
     same(&third, "exported again");
