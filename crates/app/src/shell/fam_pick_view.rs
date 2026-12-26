@@ -141,7 +141,10 @@ fn choose(ed: &mut Editor, target: &Target, it: &Item) {
         }
         Target::Opening(o) => match lib {
             None => ed.set_opening_type(o, id),
-            Some(l) => run(ed, move |m| m.set_opening_component_type(o, l.ensure(m)?)),
+            Some(l) => run(ed, move |m| {
+                let t = l.ensure(m)?;
+                m.set_opening_component_type(o, t)
+            }),
         },
         Target::Comp(c) => run(ed, move |m| {
             let t = match &lib {

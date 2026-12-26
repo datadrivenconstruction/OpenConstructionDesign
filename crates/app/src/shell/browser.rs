@@ -1140,7 +1140,7 @@ fn library_nodes(ed: &Editor, c: &Catalog) -> (Vec<Node>, Vec<Pick>) {
         if let Some(n) = nodes.last_mut() {
             n.kids.push(leaf);
         }
-        picks.push(Pick { family: it.family.clone(), ty: it.ty.clone(), def: Some(def.to_string()) });
+        picks.push(Pick { family: it.family.clone(), ty: it.ty.clone(), def: Some(def) });
     }
     (nodes, picks)
 }
