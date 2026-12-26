@@ -114,6 +114,30 @@ jobs:
                       println!("FRAMES {tag} {} {look} drag{drag} {} {}", level.key(), if moving { "moving" } else { "still" }, v.join(" "));
                   }
               }
+              if tag == "main" {
+                  return;
+              }
+              // playback under a still camera: ten groups rise one after another
+              let tenth = (scene.meshes.iter().map(|m| m.element).max().unwrap_or(0) + 1) / 10;
+              let tl = crate::reveal::Timeline::new(
+                  30,
+                  (0..10u32)
+                      .map(|k| crate::reveal::Track {
+                          elements: (k * tenth, (k + 1) * tenth),
+                          t0: k * 5,
+                          t1: k * 5 + 40,
+                          ease: crate::reveal::Ease::Linear,
+                          effect: crate::reveal::Effect::Appear { rise: 3.0 },
+                      })
+                      .collect(),
+              );
+              let v: Vec<String> = (0..14u32)
+                  .map(|k| {
+                      r.set_reveal(Some((&tl.sample(20 + k)[..], &tl.sample_tint(20 + k)[..])));
+                      one(&mut r, &cam, false)
+                  })
+                  .collect();
+              println!("PLAY {tag} {} {look} {}", level.key(), v.join(" "));
           }
 
           /// Repaints of a still realistic view with the settings of the window, and the picture on screen.
@@ -195,23 +219,21 @@ jobs:
           if [ "${{ matrix.part }}" = picture ]; then
             mkdir -p pics
             for n in main edges repair; do timeout 1200 "../bin/$n$EXE" $n "pics/$n" 2>&1 | grep -E "SCENE|PICTURE|panic" || echo "$n no result"; done
-            python3 - <<'Q' || python - <<'Q2'
+            "$(command -v python3 || command -v python)" - <<'Q'
           import glob,struct,zlib
           for f in glob.glob("pics/*.rgba"):
               d=open(f,"rb").read(); w,h=960,600
               raw=b"".join(b"\0"+d[y*w*4:(y+1)*w*4] for y in range(h)); c=lambda t,b: struct.pack(">I",len(b))+t+b+struct.pack(">I",zlib.crc32(t+b))
               open(f[:-5]+".png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw,9))+c(b"IEND",b""))
           Q
-          print("no python3")
-          Q2
             exit 0
           fi
           case "${{ matrix.part }}" in
-            auto-lite) V="auto lite";;
-            balanced-quality) V="balanced quality";;
+            auto-lite) V="auto:shaded lite:shaded balanced:trees";;
+            balanced-quality) V="balanced:shaded quality:shaded";;
           esac
           for t in 1 2; do for v in $V; do for n in main edges repair; do
-            timeout 900 "../bin/$n$EXE" "$n" 20000 $v shaded 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
+            timeout 900 "../bin/$n$EXE" "$n" 20000 "${v%:*}" "${v#*:}" 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|PLAY|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
           done; done; done; true
       - uses: actions/upload-artifact@v4
         if: ${{ matrix.part == 'picture' }}
