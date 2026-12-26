@@ -596,6 +596,89 @@ fn standpipes_and_sprinklers_survive_each_others_sync() {
     assert_eq!(first.len(), second.len(), "{first:?} -> {second:?}");
 }
 
+/// Each opening the check calls crossed, its wall, and every other wall ending inside its span.
+fn say_crossings<E: std::fmt::Debug>(ed: &Editor, found: &[(E, Vec<String>)]) {
+    let keys = generator_keys(ed);
+    let row = |sql: &str, id: i64| -> Vec<f64> {
+        let n = sql.matches(',').count() + 1;
+        let read = |r: &rusqlite::Row| (0..n).map(|i| r.get::<_, f64>(i)).collect();
+        ed.model.sql().query_row(sql, [id], read).unwrap_or_default()
+    };
+    let key = |t: &str, id: i64| keys.get(&(t.to_string(), id)).cloned().unwrap_or_default();
+    let wall = "SELECT level, ax, ay, bx, by, base_offset, height FROM wall WHERE id=?1";
+    let mut out = format!("CROSSINGS {}\n", found.len());
+    for (el, args) in found {
+        let id: i64 = args.iter().find_map(|a| a.rsplit(':').next()?.parse().ok()).unwrap_or(0);
+        let o = row("SELECT wall, along, width, sill, height FROM opening WHERE id=?1", id);
+        let Some(&host) = o.first() else {
+            out += &format!("{el:?} {args:?}: opening gone after apply\n");
+            continue;
+        };
+        let h = row(wall, host as i64);
+        out += &format!("{el:?} {args:?} along/width/sill/height {:?} key {}\n  host {host} {h:?} key {}\n", &o[1..], key("opening", id), key("wall", host as i64));
+        let (a, b) = ((h[1], h[2]), (h[3], h[4]));
+        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let d = ((b.0 - a.0) / len, (b.1 - a.1) / len);
+        for w in ids(&ed.model, "wall") {
+            let x = row(wall, w);
+            let inside = |p: (f64, f64)| {
+                let u = (p.0 - a.0) * d.0 + (p.1 - a.1) * d.1;
+                let off = ((p.0 - a.0) * d.1 - (p.1 - a.1) * d.0).abs();
+                off <= 0.5 && u > o[1] + 0.01 && u < o[1] + o[2] - 0.01
+            };
+            if w != host as i64 && x[0] == h[0] && (inside((x[1], x[2])) || inside((x[3], x[4]))) {
+                out += &format!("  ends inside: wall {w} {x:?} key {}\n", key("wall", w));
+            }
+        }
+    }
+    std::io::Write::write_all(&mut std::io::stderr(), out.as_bytes()).unwrap();
+}
+
+/// Cancel is heard inside the compile, in the storeys and in the writing, and the session's
+/// worker has nothing left to do when it ends.
+#[test]
+fn a_cancelled_revision_stops_at_once_and_says_how_far_it_was() {
+    for (until, end) in [("Storeys", false), ("Elements", false), ("Storeys", true)] {
+        let mut ed = editor();
+        let spec = json!({"typology": "apartment_section", "floors": 12});
+        let provider = ScriptedProvider::new(vec![
+            vec![tool("generate_project", json!({"spec": spec}))],
+            vec![Script::Text("done".to_string())],
+            vec![tool("revise_project", json!({"changes": {"floors": 9}}))],
+            vec![Script::Text("done".to_string())],
+        ]);
+        let mut s = start(&mut ed, cfg(provider.clone()));
+        turn(&mut s, &mut ed, "twelve", Mode::Propose);
+        apply_and_check(&mut s, &mut ed);
+        let before = live_hash(&ed.model);
+        let view = view_of(&ed);
+        s.send_turn(&mut ed, "nine".to_string(), view, Mode::Propose).unwrap();
+        let t = Instant::now();
+        let seen = loop {
+            let idle = s.wait_idle(&mut ed, std::time::Duration::from_millis(5));
+            assert!(!idle && t.elapsed() < WAIT, "{until} was never shown");
+            if let Some(v) = s.tool_now().filter(|v| v.detail.ends_with(until)) {
+                break v;
+            }
+        };
+        if until == "Storeys" {
+            assert!(seen.counts.1 >= 9 && seen.counts.0 <= seen.counts.1, "{:?} {}", seen.counts, seen.detail);
+        }
+        let t = Instant::now();
+        if end {
+            // false: the worker was still inside the call when the wait ran out
+            assert!(s.finish(std::time::Duration::from_secs(5)), "work ran on after the session");
+        } else {
+            s.cancel_tool();
+            assert!(s.wait_idle(&mut ed, WAIT), "{}", s.idle_report());
+            assert!(t.elapsed().as_secs_f64() < 5.0, "the stop in {until} took {:?}", t.elapsed());
+            assert!(!s.can_apply(), "a stopped revision is offered");
+            assert_eq!(live_hash(&ed.model), before);
+        }
+        std::io::Write::write_all(&mut std::io::stderr(), format!("cancel in {until}, end {end}: {:.2} s\n", t.elapsed().as_secs_f64()).as_bytes()).unwrap();
+    }
+}
+
 #[test]
 fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let mut ed = editor();
@@ -668,7 +751,9 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let said = |key: &str| plan.issues.iter().find(|i| i.text_key == key).map(|i| i.args.clone());
     let counts = said("ai.issue.runs_rebuilt").expect("the question says what happens to the runs");
     let named = said("ai.issue.runs_noted").map_or_else(String::new, |a| a[0].clone());
+    let crossing: Vec<_> = plan.issues.iter().filter(|i| i.text_key == "ai.check.wall_in_opening").map(|i| (i.el.clone(), i.args.clone())).collect();
     apply_revision_and_check(&mut s, &mut ed);
+    say_crossings(&ed, &crossing);
     eprintln!(
         "gen1 timing e2e: revise 9 -> 12 storeys {:.0} ms, changes {}",
         t.elapsed().as_secs_f64() * 1000.0,
@@ -1425,7 +1510,17 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
     turn(&mut s, &mut ed, "a tower", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
     for floors in [41, 64] {
+        ddc_model::perf::enable(true);
+        ddc_model::perf::take();
+        let t = Instant::now();
         turn(&mut s, &mut ed, "more floors", Mode::Propose);
+        let mut spans = ddc_model::perf::take();
+        ddc_model::perf::enable(false);
+        spans.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+        let top: Vec<String> = spans.iter().take(14).map(|p| format!("{} {:.0} ms x{}", p.name, p.ms, p.calls)).collect();
+        let line = format!("revise to {floors} floors: {:.1} s; {}", t.elapsed().as_secs_f64(), top.join(", "));
+        // past the test's output capture: a green run says the time too
+        std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes()).unwrap();
         let (last, err) = tool_results(&provider).last().cloned().unwrap();
         assert!(!err, "{floors} floors refused: {last}");
         apply_revision_and_check(&mut s, &mut ed);

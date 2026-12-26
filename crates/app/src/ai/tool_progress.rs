@@ -188,8 +188,36 @@ const BIG: &[&str] = &[
     "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "create_drawing_set",
     "create_elements", "create_geometry", "create_views", "deliver_project", "design_plant", "drop_item", "export_dwg",
     "export_ids_report", "generate_block", "generate_options", "generate_project", "ids_to_issues", "norms_check", "plan_station",
-    "render_3d", "repeat_storey", "replan_items", "restore_version", "save_version", "route_mep", "run_checks", "run_generator", "run_modal_analysis", "run_script",
+    "render_3d", "repeat_storey", "replan_items", "restore_version", "revise_project", "save_version", "route_mep", "run_checks", "run_generator", "run_modal_analysis", "run_script",
 ];
+
+thread_local! {
+    static HERE: std::cell::RefCell<Option<(Arc<Progress>, String)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` as the work of the `tool` call that counts into `ctl`: [`step`] reaches it from
+/// code that has no session at hand.
+pub fn counting<R>(ctl: &Arc<Progress>, tool: &str, f: impl FnOnce() -> R) -> R {
+    struct Back(Option<(Arc<Progress>, String)>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            HERE.with(|h| *h.borrow_mut() = self.0.take());
+        }
+    }
+    let _back = Back(HERE.with(|h| h.borrow_mut().replace((ctl.clone(), tool.to_string()))));
+    f()
+}
+
+/// The running call is at `done` of `total` in `phase` (a catalog key); nothing outside a call.
+pub fn step(phase: &str, done: usize, total: usize) {
+    HERE.with(|h| {
+        if let Some((p, tool)) = h.borrow().as_ref() {
+            p.set_detail(&format!("{tool}|{phase}"));
+            p.set_total(total as u64);
+            p.set(done as u64);
+        }
+    });
+}
 
 /// The time one call of `tool` may take.
 pub fn time_of(tool: &str) -> Duration {

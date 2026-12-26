@@ -2861,13 +2861,20 @@ fn write_values(
     }
     // rows as this item leaves them, after swings and finishes: neither reads as a hand edit.
     // Nor does a top the roof rule rewrote on a wall the item did not write itself
-    for (rel, r) in sy.recs.iter_mut() {
+    let elements = sy.recs.len();
+    for (at, (rel, r)) in sy.recs.iter_mut().enumerate() {
+        if at % 64 == 0 {
+            stop_here()?;
+            super::tool_progress::step("ai.receipt.list", at, elements);
+        }
         if sy.fresh.contains(rel) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
         } else if r.table == "wall" && r.row != 0 && !sy.held.contains(&r.id) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(r.row);
         }
     }
+    super::tool_progress::step("ai.receipt.list", elements, elements);
+    stop_here()?;
     sets.extend(recipe_props(sy, pid, head));
     push(cx, out, ModelStep::Props(sets))?;
     Ok(())
@@ -2880,7 +2887,10 @@ pub fn compile(
     op: &ProjectOp,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
+    let span = ddc_model::perf::span("project.build");
     let b = build_on(&cx.ed.model, &op.input).map_err(PlanError)?;
+    drop(span);
+    stop_here()?;
     // circular facade runs become arc walls before any slot is counted
     let (merged, curved) = super::gen_arcs::merge(&b.project);
     let (spec, p) = (&b.spec, &merged);
@@ -2889,6 +2899,7 @@ pub fn compile(
     let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
     let mut own_key = BTreeSet::new();
     if !prev.recs.is_empty() {
+        let _span = ddc_model::perf::span("project.match_keys");
         // an old brief that no longer builds (its terrain is gone) costs only the reuse by place
         let was = match build_on(&cx.ed.model, &prev.head["input"]) {
             Ok(was) => places(&super::gen_arcs::merge(&was.project).0),
@@ -2897,6 +2908,7 @@ pub fn compile(
         let moved = by_key(&cx.ed.model, &prev, &keys, &was, &places(p))?;
         (prev.recs, own_key) = (moved.recs, moved.own_key);
     }
+    stop_here()?;
     let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
     let params_changed = prev.head["input"]["params"] != op.input["params"];
     let mut sy = Sync {
@@ -2988,7 +3000,11 @@ pub fn compile(
         let low = lows[p.storeys.len() + b].as_ref().map(|x| x.0);
         stack.push((slots::basement_block(b), s, down[b], top, low));
     }
-    for (k, s, level, top, low) in stack {
+    let floors = stack.len();
+    let span = ddc_model::perf::span("project.storeys");
+    for (at, (k, s, level, top, low)) in stack.into_iter().enumerate() {
+        stop_here()?;
+        super::tool_progress::step("ai.att.req.kind.storeys", at, floors);
         let mut grid_name = |rel: u32, base: &str| match kept_names.get(&rel) {
             Some(n) => n.clone(),
             None => free_grid(&mut taken, base),
@@ -3063,6 +3079,10 @@ pub fn compile(
             sync_group(cx, out, &mut sy, g)?;
         }
     }
+    super::tool_progress::step("ai.att.req.kind.storeys", floors, floors);
+    drop(span);
+    let span = ddc_model::perf::span("project.roofs_services");
+    stop_here()?;
     for r in &last_walls {
         delete(cx, out, r)?;
     }
@@ -3186,7 +3206,15 @@ pub fn compile(
         "splines": spline_recs,
         "shell": shell_head,
     });
+    drop(span);
+    stop_here()?;
+    let _span = ddc_model::perf::span("project.write_values");
     write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)
+}
+
+/// A Cancel or the end of the call's time is heard between the parts of a compile.
+fn stop_here() -> Result<(), PlanError> {
+    ddc_geom::cancel::check().map_err(|_| ddc_model::Error::Cancelled.into())
 }
 
 // ---- revisions around locks, and pinning hand edits ----

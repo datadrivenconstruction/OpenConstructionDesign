@@ -1969,7 +1969,7 @@ impl Core {
         }
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            ddc_geom::cancel::scope(&tok, || run(self, args, cx))
+            super::tool_progress::counting(&ctl, name, || ddc_geom::cancel::scope(&tok, || run(self, args, cx)))
         }));
         // restored on a panic too: a later call of this session keeps its whole budget
         self.max_chars = full;

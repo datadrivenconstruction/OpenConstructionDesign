@@ -310,6 +310,24 @@ fn check_drawings(
             *rows.entry(k.to_string()).or_default() += n;
         }
     }
+    // every place of the room schedule with the rows it shows, for a count that does not agree
+    let placed_rooms = || {
+        let mut out = String::new();
+        for &id in ids {
+            let number = ed.model.sheet(id).unwrap().number;
+            for (_, p) in ed.model.schedule_places(id).unwrap() {
+                let (k, range) = page_key(&p.schedule);
+                if !k.starts_with("rooms") {
+                    continue;
+                }
+                let table = schedule_table(ed, k.trim_end_matches(TOTAL_KEY).trim_end_matches("~all")).map(|x| x.rows).unwrap_or_default();
+                let shown = range.clone().map_or(0..table.len(), |r| r.start.min(table.len())..r.end.min(table.len()));
+                let cells: Vec<String> = table[shown].iter().map(|r| r.iter().take(2).cloned().collect::<Vec<_>>().join(" ")).collect();
+                out += &format!("\n{number} {} {range:?} of {}: {}", p.schedule, table.len(), cells.join("; "));
+            }
+        }
+        out
+    };
     for (k, model) in [
         ("rooms", counts["rooms"]),
         ("doors", counts["doors"]),
@@ -317,7 +335,8 @@ fn check_drawings(
     ] {
         let table = schedule_table(ed, k).unwrap();
         assert_eq!(table.rows.len() as i64, model, "{t}: {k} schedule rows");
-        assert_eq!(rows.get(k).copied().unwrap_or(0) as i64, model, "{t}: {k} on sheets");
+        let on = rows.get(k).copied().unwrap_or(0) as i64;
+        assert_eq!(on, model, "{t}: {k} on sheets{}", if k == "rooms" { placed_rooms() } else { String::new() });
     }
     for (k, model) in [("walls", counts["walls"]), ("slabs", counts["slabs"])] {
         // the model counts every level: the schedule of the whole building is compared
@@ -370,17 +389,27 @@ fn check_drawings(
         std::fs::write(&path, ddc_io::dxf::write_string(&doc)).unwrap();
         let back = ddc_io::dxf::read_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(back.entities.len(), doc.entities.len(), "{t} {}: DXF entities", s.number);
-        let on_stamp = back
+        // the frame and the stamp are drawn on paper space, the views on model space
+        let paper = back.blocks.iter().find(|b| b.name.eq_ignore_ascii_case("*Paper_Space"));
+        let paper = paper.unwrap_or_else(|| panic!("{t} {}: no paper space", s.number));
+        let stamped = |e: &&ddc_io::dxf::Entity| layer_of(e) == Some("Stamp");
+        assert_eq!(back.entities.iter().filter(stamped).count(), 0, "{t} {}: stamp on model space", s.number);
+        // one stamp: its number stands once, composed and in the file
+        let on_stamp = paper.entities.iter().filter(stamped).count();
+        assert!(on_stamp >= lines, "{t} {}: {on_stamp} stamp entities", s.number);
+        let composed = stamp_texts.iter().filter(|x| x.contains(&s.number)).count();
+        assert_eq!(composed, 1, "{t} {}: number in the stamp {stamp_texts:?}", s.number);
+        let numbers = paper
             .entities
             .iter()
-            .filter(|e| layer_of(e) == Some("Stamp"))
+            .filter(stamped)
+            .filter(|e| match e {
+                ddc_io::dxf::Entity::Text(x) => x.text.contains(&s.number),
+                ddc_io::dxf::Entity::MText(x) => ddc_io::dxf::mtext_plain(&x.text).contains(&s.number),
+                _ => false,
+            })
             .count();
-        assert!(on_stamp >= lines, "{t} {}: {on_stamp} stamp entities", s.number);
-        assert!(
-            dxf_texts(&back).iter().any(|x| x.contains(&s.number)),
-            "{t} {}: number not in the DXF",
-            s.number
-        );
+        assert_eq!(numbers, 1, "{t} {}: number in the stamp of the DXF {stamp_texts:?}", s.number);
         pdf_numbers.push(s.number);
     }
 
