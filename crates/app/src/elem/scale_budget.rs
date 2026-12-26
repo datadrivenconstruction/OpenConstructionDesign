@@ -32,6 +32,72 @@ fn r2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// Peak private memory of this process (committed, never shared with a file), bytes; `None` where it
+/// cannot be asked. Stands here whole: the pair copies this file alone into the tree of the last release.
+#[cfg(windows)]
+struct PrivatePeak;
+
+#[cfg(windows)]
+impl PrivatePeak {
+    fn start() -> Self {
+        Self
+    }
+
+    fn bytes(self) -> Option<u64> {
+        /// PROCESS_MEMORY_COUNTERS: `sizes[7]` is PeakPagefileUsage.
+        #[repr(C)]
+        struct Counters {
+            cb: u32,
+            page_faults: u32,
+            sizes: [usize; 8],
+        }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentProcess() -> isize;
+            fn K32GetProcessMemoryInfo(h: isize, c: *mut Counters, cb: u32) -> i32;
+        }
+        let mut c = Counters { cb: std::mem::size_of::<Counters>() as u32, page_faults: 0, sizes: [0; 8] };
+        // SAFETY: `c` is a properly sized, writable PROCESS_MEMORY_COUNTERS.
+        let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+        (ok != 0 && c.sizes[7] > 0).then_some(c.sizes[7] as u64)
+    }
+}
+
+/// Linux keeps no such peak: a thread reads the current value every 20 ms.
+#[cfg(not(windows))]
+struct PrivatePeak {
+    stop: std::sync::mpsc::Sender<()>,
+    thread: std::thread::JoinHandle<u64>,
+}
+
+#[cfg(not(windows))]
+impl PrivatePeak {
+    fn now() -> u64 {
+        let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        let kb = |l: &str| l.split_whitespace().nth(1).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+        s.lines().filter(|l| l.starts_with("RssAnon:") || l.starts_with("VmSwap:")).map(kb).sum::<u64>() * 1024
+    }
+
+    fn start() -> Self {
+        let (stop, stopped) = std::sync::mpsc::channel::<()>();
+        let thread = std::thread::spawn(move || {
+            let mut top = Self::now();
+            while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) =
+                stopped.recv_timeout(std::time::Duration::from_millis(20))
+            {
+                top = top.max(Self::now());
+            }
+            top.max(Self::now())
+        });
+        Self { stop, thread }
+    }
+
+    fn bytes(self) -> Option<u64> {
+        let _ = self.stop.send(());
+        self.thread.join().ok().filter(|b| *b > 0)
+    }
+}
+
 /// The editor alone, or inside the application window (frames need no GPU).
 enum Host {
     Plain(Box<Editor>),
@@ -52,6 +118,7 @@ impl Host {
 fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value {
     let dir = std::env::temp_dir().join(format!("ddc_scale_budget_{}_{target}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
+    let private = PrivatePeak::start();
     let t = Instant::now();
     let t0 = t;
     let mut m = Model::open(":memory:").unwrap();
@@ -70,8 +137,16 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     let t = Instant::now();
     m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
     let save_ms = ms(t);
+    let saved = std::fs::metadata(&file).unwrap().len();
+    // the same model once more, whole and to a file of its own: saving scatters most of all
+    let again = dir.join("scale_again.ddc");
+    let t = Instant::now();
+    m.save_project_to(&again, &mut |_, _| Ok(())).unwrap();
+    let save2_ms = ms(t);
+    assert_eq!(std::fs::metadata(&again).unwrap().len(), saved, "the second save wrote another file");
+    std::fs::remove_file(&again).unwrap();
     phase("save", t0);
-    let file_mb = std::fs::metadata(&file).unwrap().len() as f64 / 1e6;
+    let file_mb = saved as f64 / 1e6;
     drop(m);
 
     let path = file.to_str().unwrap();
@@ -165,18 +240,20 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     let ifc_mb = std::fs::metadata(&ifc).unwrap().len() as f64 / 1e6;
     assert!(ifc_mb > 0.0, "empty IFC");
 
+    let peak_private = private.bytes();
     drop(host);
     let _ = std::fs::remove_dir_all(&dir);
     json!({
         "schema": SCHEMA, "target": target, "elements": elements, "levels": levels.len(),
         "reps": reps, "ui": ui,
-        "build_ms": r2(build_ms), "save_ms": r2(save_ms), "file_mb": r2(file_mb),
+        "build_ms": r2(build_ms), "save_ms": r2(save_ms), "save2_ms": r2(save2_ms), "file_mb": r2(file_mb),
         "open_ms": r2(median(open)), "open_plan_ms": r2(open_plan_ms),
         "first_frame_ms": first_frame_ms.map(r2),
         "plan_regen_ms": r2(median(regen)),
         "select_click_ms": r2(median(click)), "select_box_ms": r2(median(boxed)),
         "ifc_export_ms": r2(ifc_export_ms), "ifc_mb": r2(ifc_mb),
         "peak_memory_bytes": crate::headless_file::peak_memory(),
+        "peak_private_bytes": peak_private,
         "calib_secs": super::budget::calib_secs(),
         "version": env!("CARGO_PKG_VERSION"),
     })
@@ -204,13 +281,30 @@ fn scale_budget_line() {
 fn scale_line_has_every_metric_on_a_small_model() {
     let line = measure(1_500, 5, 4, 2, false);
     for k in [
-        "build_ms", "save_ms", "open_ms", "open_plan_ms", "plan_regen_ms", "select_click_ms", "select_box_ms",
+        "build_ms", "save_ms", "save2_ms", "open_ms", "open_plan_ms", "plan_regen_ms", "select_click_ms", "select_box_ms",
         "ifc_export_ms", "ifc_mb", "calib_secs",
     ] {
         assert!(line[k].as_f64().is_some_and(|v| v >= 0.0), "{k} missing in {line}");
     }
     assert!(line["elements"].as_u64().unwrap() >= 1_500);
     assert_eq!(line["schema"], SCHEMA);
+    if cfg!(any(windows, target_os = "linux")) {
+        // a model of this size holds well over 1 MB; a wrong field or unit would be far outside
+        let mb = line["peak_private_bytes"].as_u64().expect("private memory not measured") / 1_048_576;
+        assert!((1..100_000).contains(&mb), "{mb} MB");
+    }
+}
+
+#[test]
+fn private_memory_that_was_freed_again_stays_in_the_peak() {
+    if cfg!(any(windows, target_os = "linux")) {
+        const MB: u64 = 1_048_576;
+        let p = PrivatePeak::start();
+        let v = std::hint::black_box(vec![1u8; 300 * MB as usize]);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        drop(v);
+        assert!(p.bytes().unwrap() >= 300 * MB);
+    }
 }
 
 #[test]
