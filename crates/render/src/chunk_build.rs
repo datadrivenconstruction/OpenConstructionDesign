@@ -167,7 +167,7 @@ pub(crate) fn build_proto(
     }
     set_cat(&mut v, cat);
     set_cat(&mut l, cat);
-    (pack_tris(&v, deq, false, last), pack_edges(&l, deq, &v))
+    (pack_tris(&v, deq, false, last), pack_edges(&l, deq, &v).with_short(&l))
 }
 
 pub(crate) struct ProtoJob {

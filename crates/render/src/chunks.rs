@@ -34,6 +34,16 @@ pub const CHUNK_TRIS: usize = 400_000;
 /// A chunk smaller than this many pixels is not drawn; edges — only on chunks larger than `EDGE_PX`.
 pub const LOD_PX: f32 = 1.5;
 pub const EDGE_PX: f32 = 24.0;
+/// A software adapter sets up every line it is given: in the live view an instanced element narrower
+/// than this on screen keeps only [`crate::vpack::SHORT_EDGES`] of its edges ([`Chunks::inst_edge_px`]).
+pub const SOFT_INST_EDGE_PX: f32 = 2.0;
+
+/// The largest axis scale of the placements (`rows`, see [`inst_row`]).
+#[cfg(feature = "gpu")]
+fn widest_scale(rows: &[[f32; 16]]) -> f32 {
+    let len = |r: &[f32; 16], k: usize| Vec3::new(r[k], r[k + 1], r[k + 2]).length_squared();
+    rows.iter().fold(0.0f32, |s, r| s.max(len(r, 0)).max(len(r, 4)).max(len(r, 8))).sqrt()
+}
 
 /// Placement of a repeated body.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1257,6 +1267,8 @@ struct Draw {
     /// Placement mesh level; for a chunk with its own meshes — None.
     level: Option<Arc<ProtoLevel>>,
     edges: bool,
+    /// Too small on screen for all its edges.
+    short: bool,
     prepass: bool,
     dist: f32,
     placed: Placed,
@@ -1370,6 +1382,8 @@ pub struct Chunks {
     reserved: u64,
     motion: Motion,
     pub cfg: PerfConfig,
+    /// Screen size, px, under which an instanced element keeps only a few edges; 0: none does.
+    pub inst_edge_px: f32,
     generation: u64,
     epoch: u64,
     total_tris: u64,
@@ -1435,6 +1449,7 @@ impl Default for Chunks {
             reserved: 0,
             motion: Motion::default(),
             cfg,
+            inst_edge_px: 0.0,
             generation: 0,
             epoch: 0,
             total_tris: 0,
@@ -2191,6 +2206,7 @@ impl Chunks {
         let k = if moving { cfg.moving_scale } else { 1.0 };
         let min_px = if lean { cfg.cull_px * k } else { 0.0 };
         let (mut culled, mut lod, mut occluded) = (0usize, 0usize, 0usize);
+        let edge_px = self.inst_edge_px;
         let mut cands: Vec<(f32, u32)> = vec![];
         let list = &self.list;
         let hot = &self.hot;
@@ -2305,6 +2321,7 @@ impl Chunks {
                                 let prepass = !c.glass && pre < pre_limit;
                                 pre += u64::from(prepass);
                                 visible.push(Draw {
+                                    short: false,
                                     chunk: i,
                                     level: None,
                                     edges,
@@ -2397,7 +2414,14 @@ impl Chunks {
                                 self.residency.set_rank(p.keys[l], size);
                                 let prepass = !c.glass && l != p.box_level && pre < pre_limit;
                                 pre += u64::from(prepass);
+                                // `c.bounds` gives the nearest placement, so none wider is missed
+                                let short = edge_px > 0.0
+                                    && !is_hot
+                                    && edges
+                                    && l == 0
+                                    && perf::px_per_m_near(&vp, &c.bounds, eye, pxf) * p.diag * widest_scale(rows) < edge_px;
                                 visible.push(Draw {
+                                    short,
                                     chunk: i,
                                     level: p.gpu[l].clone(),
                                     edges: edges && l == 0,
@@ -3086,7 +3110,7 @@ impl Chunks {
                 }
                 (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
                     pass.set_vertex_buffer(1, b.slice(..));
-                    n += l.lines.draw(pass, 0..*k);
+                    n += if d.short { l.lines.draw_short(pass, 0..*k) } else { l.lines.draw(pass, 0..*k) };
                 }
                 _ => {}
             }

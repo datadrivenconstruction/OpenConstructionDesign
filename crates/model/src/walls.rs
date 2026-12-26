@@ -789,6 +789,7 @@ impl Model {
         }
         self.op("wall_opening_update", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             let n = db.execute(
                 "UPDATE opening SET along=?2,width=?3,sill=?4,height=?5,kind=?6 WHERE id=?1",
                 params![id, o.along, o.width, o.sill, o.height, o.kind],
@@ -800,6 +801,7 @@ impl Model {
             if let Some(s) = swing {
                 inv = crate::opening_comp::write_swing(db, id, s)?.1.then(inv);
             }
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
@@ -833,10 +835,12 @@ impl Model {
     pub fn delete_opening(&mut self, id: i64) -> Result<(), Error> {
         self.op("wall_opening_delete", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             if db.execute("DELETE FROM opening WHERE id=?1", [id])? == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
             let inv = crate::sketch::drop_owned(db, inv, "opening", id)?;
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
@@ -1495,6 +1499,49 @@ pub(crate) fn level_walls(
     build_walls(db, elevation, &walls, None)
 }
 
+/// A level's joint and the walls in it that have no quantities because of their openings.
+type Checked = (LevelWalls, Vec<i64>);
+
+/// The joint of one level's walls without their quantities: all `wall_warnings` reads of it.
+fn level_joints(db: &Connection, level: i64, elevation: f64) -> Result<Checked, Error> {
+    let walls: Vec<WallRow> = {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let rows = st.query_map([level], wall_row)?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let lw = build_walls(db, elevation, &walls, Some(&Default::default()))?;
+    let bad = openings_outside(db, level, &walls, &lw.undrawn)?;
+    Ok((lw, bad))
+}
+
+/// The walls whose quantities `build_walls` refuses for an opening, by its rules, read with one
+/// query: a stored state can hold them (undo allows it, older files).
+fn openings_outside(db: &Connection, level: i64, walls: &[WallRow], undrawn: &[usize]) -> Result<Vec<i64>, Error> {
+    let at: std::collections::HashMap<i64, usize> = walls.iter().enumerate().map(|(i, w)| (w.0, i)).collect();
+    let mut st = db.prepare_cached(
+        "SELECT o.wall, o.along, o.width, o.sill, o.height FROM wall w JOIN opening o ON o.wall = w.id \
+         WHERE w.level=?1 AND o.id NOT IN (SELECT opening FROM opening_shape) ORDER BY o.wall",
+    )?;
+    let rows = st.query_map([level], |r| {
+        Ok((r.get::<_, i64>(0)?, Opening { along: r.get(1)?, width: r.get(2)?, sill: r.get(3)?, height: r.get(4)? }))
+    })?;
+    let mut out: Vec<i64> = vec![];
+    for row in rows {
+        let (wall, o) = row?;
+        let Some(&i) = at.get(&wall) else { continue };
+        let [ax, ay, bx, by, _, height] = walls[i].2;
+        let (a, b, bulge) = (v2(ax, ay), v2(bx, by), walls[i].4);
+        let len = if bulge != 0.0 { ddc_geom::arc::axis_length(a, b, bulge) } else { (b - a).len() };
+        // under a top profile the height is not limited; without one an undrawn wall is skipped
+        let top = walls[i].5.as_deref().and_then(parse_top_profile).is_some();
+        let limit = if top { f64::INFINITY } else { height };
+        if (top || !undrawn.contains(&i)) && !ddc_geom::layered::opening_within(&o, len, limit) && out.last() != Some(&wall) {
+            out.push(wall);
+        }
+    }
+    Ok(out)
+}
+
 /// Height above the level at which rooms see the walls (area computation height).
 pub const ROOM_CUT: f64 = 1.2;
 
@@ -1587,7 +1634,12 @@ fn build_walls(
     } = join_walls(&strips, &bulges, &prefs, tol).map_err(geom)?;
     let lost: Vec<i64> = undrawn.iter().map(|&i| walls[i].0).collect();
     reject_undrawn(db, &lost)?;
-    let crossed = crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?;
+    // only kept walls read their crossings: the warnings keep none
+    let crossed = if keep.is_some_and(|k| k.is_empty()) {
+        Default::default()
+    } else {
+        crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?
+    };
     let leans: Vec<Lean> = walls
         .iter()
         .map(|w| effective_lean(db, w.0, w.5.is_some()))
@@ -2226,13 +2278,20 @@ impl Model {
     /// Wall warnings: a corner joint was not built (walls overlap), the wall
     /// is shown with straight ends.
     pub fn wall_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+        self.warnings_of(level_joints)
+    }
+
+    fn warnings_of(
+        &self,
+        joint: fn(&Connection, i64, f64) -> Result<Checked, Error>,
+    ) -> Result<Vec<ElementWarning>, Error> {
         let mut out = vec![];
         for (level, elevation) in levels(&self.db)? {
             if self.stopped() {
                 return Err(Error::Cancelled);
             }
-            let lw = match level_walls(&self.db, level, elevation) {
-                Ok(lw) => lw,
+            let (lw, bad) = match joint(&self.db, level, elevation) {
+                Ok(checked) => checked,
                 // a wall written past the editor (zero length, degenerate footprint) is what
                 // this report is for: name the walls that fail alone, do not fail the check
                 Err(Error::Geom(_) | Error::Degenerate(_)) => {
@@ -2256,6 +2315,13 @@ impl Model {
                 }
                 Err(e) => return Err(e),
             };
+            for id in bad {
+                out.push(ElementWarning {
+                    table: "wall",
+                    id,
+                    message: "degenerate footprint: wall not drawn, no quantities".into(),
+                });
+            }
             for &i in &lw.undrawn {
                 out.push(ElementWarning {
                     table: "wall",
@@ -2316,6 +2382,65 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         assert!(rows(&m).is_empty());
+    }
+
+    fn full_walls(db: &Connection, level: i64, elevation: f64) -> Result<Checked, Error> {
+        Ok((level_walls(db, level, elevation)?, vec![]))
+    }
+
+    #[test]
+    fn warnings_of_the_joint_alone_are_those_of_the_full_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let t = m.add_wall_type("ext", &layers()).unwrap();
+        let same = |m: &Model| {
+            let w = m.wall_warnings().unwrap();
+            assert_eq!(w, m.warnings_of(full_walls).unwrap());
+            w.len()
+        };
+        for (n, elevation) in [("L1", 0.0), ("L2", 3.0)] {
+            let level = m.add_level(n, elevation).unwrap();
+            let add = |m: &mut Model, a: (f64, f64), b: (f64, f64)| {
+                m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 2.8, wall_type: t, offset0: None }).unwrap()
+            };
+            let host = add(&mut m, (0.0, 0.0), (6.0, 0.0));
+            add(&mut m, (6.0, 0.0), (6.0, 4.0));
+            add(&mut m, (3.0, 0.0), (3.0, 4.0));
+            add(&mut m, (1.0, 0.05), (5.0, 0.05)); // lies on the first
+            add(&mut m, (0.0, 2.0), (6.0, 2.0)); // crosses
+            let top = add(&mut m, (0.0, 6.0), (6.0, 6.0));
+            m.set_wall_top_profile(top, Some(&[(0.0, 2.0), (6.0, 3.0)])).unwrap();
+            m.add_opening(top, &op_spec("void", 2.0, 1.0, 0.0, 1.5)).unwrap();
+            m.add_opening(host, &op_spec("void", 1.5, 0.8, 0.0, 2.0)).unwrap();
+            let lean = add(&mut m, (0.0, 9.0), (6.0, 9.0));
+            m.set_wall_lean(lean, Lean::new(0.05, 1.0)).unwrap();
+            let arc = add(&mut m, (8.0, 0.0), (12.0, 0.0));
+            m.set_wall_bulge(arc, 0.3).unwrap();
+            // a corner too sharp to join: the one warning of the joint itself
+            let thin = m.add_wall_type(&format!("thin {n}"), &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+            let sharp = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: thin, offset0: Some(0.0) };
+            m.add_walls(&[sharp((20.0, 0.0), (21.0, 0.0)), sharp((21.0, 0.0), (20.0, 0.1))]).unwrap();
+        }
+        assert!(same(&m) >= 4, "both corners are reported");
+        m.undo().unwrap();
+        same(&m);
+        // openings left outside their wall, along and above: nothing the full walls say is lost
+        for set in ["along=5.9, width=0.5", "sill=1.0, height=2.0"] {
+            m.sql().execute_batch("SAVEPOINT p").unwrap();
+            let wall: i64 = m
+                .sql()
+                .query_row("SELECT o.wall FROM opening o JOIN wall w ON w.id=o.wall WHERE w.top_profile IS NULL LIMIT 1", [], |r| r.get(0))
+                .unwrap();
+            m.sql().execute(&format!("UPDATE opening SET {set} WHERE wall={wall}"), []).unwrap();
+            let (new, old) = (m.wall_warnings().unwrap(), m.warnings_of(full_walls).unwrap());
+            assert!(old.iter().any(|w| w.id == wall), "{set}");
+            for w in &old {
+                assert!(new.contains(w), "{set}: {w:?} is lost");
+            }
+            m.sql().execute_batch("ROLLBACK TO p; RELEASE p").unwrap();
+        }
+        // a wall written past the editor: the level fails and each wall is tried alone
+        m.sql().execute("UPDATE wall SET bx=ax, by=ay WHERE id=(SELECT min(id) FROM wall)", []).unwrap();
+        assert!(same(&m) > 0);
     }
 
     #[test]

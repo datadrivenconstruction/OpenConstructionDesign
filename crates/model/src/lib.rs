@@ -1117,8 +1117,6 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
-        // the default of 16 is fewer than one wall's queries: each was compiled anew for every wall
-        db.set_prepared_statement_cache_capacity(fastload::STMT_CACHE);
         // the bundled SQLite has no math functions; the check queries use sqrt
         db.create_scalar_function(
             "sqrt",

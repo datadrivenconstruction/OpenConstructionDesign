@@ -62,7 +62,8 @@ pub fn section_bar(s: &ddc_model::MemberShape, a: Vec3, b: Vec3, up: Vec3, lod: 
     (pos, tris)
 }
 
-/// A straight wall in plan with its absolute base and top and its thickness.
+/// A straight wall in plan with its absolute base and top and its thickness. A wall trimmed by a
+/// roof, or with a top that is not level, has no top here: it is never a parapet.
 #[derive(Clone, Copy, Debug)]
 struct WallLine {
     a: V2,
@@ -76,18 +77,25 @@ struct WallLine {
 
 fn walls(m: &ddc_model::Model) -> Vec<WallLine> {
     let sql = "SELECT w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, \
-               COALESCE((SELECT SUM(thickness) FROM wall_type_layer t WHERE t.wtype=w.wtype), 0.2) \
+               COALESCE((SELECT SUM(thickness) FROM wall_type_layer t WHERE t.wtype=w.wtype), 0.2), \
+               w.top_profile, w.top_auto=1 OR w.top_roof IS NOT NULL \
                FROM wall w JOIN level l ON l.id=w.level WHERE COALESCE(w.bulge, 0)=0";
     m.sql()
         .prepare(sql)
         .and_then(|mut st| {
             st.query_map([], |r| {
                 let base: f64 = r.get(4)?;
+                let profile = r.get::<_, Option<String>>(7)?.and_then(|t| ddc_model::parse_top_profile(&t));
+                let height = match profile {
+                    None => r.get(5)?,
+                    Some(p) if !r.get::<_, bool>(8)? && p.iter().all(|q| (q.1 - p[0].1).abs() < 1e-6) => p[0].1,
+                    Some(_) => f64::NEG_INFINITY,
+                };
                 Ok(WallLine {
                     a: v2(r.get(0)?, r.get(1)?),
                     b: v2(r.get(2)?, r.get(3)?),
                     base,
-                    top: base + r.get::<_, f64>(5)?,
+                    top: base + height,
                     t: r.get(6)?,
                     glass: false,
                 })
@@ -323,6 +331,59 @@ mod tests {
         let mut t2 = vec![false; walls.len()];
         let fewer = edges_of(&lines, 0.4, &walls, &mut t2, 0.0, &few, Lod::Medium);
         assert!(fewer.shells() < e.shells(), "fewer downpipes for a longer share");
+    }
+
+    /// Edge details of a 10 x 8 m house: walls of height `h`, one roof 3 m up, flat without slopes.
+    fn house(slopes: [Option<f64>; 4], overhang: f64, h: f64) -> (Detail, f64) {
+        use ddc_model::{LayerSpec, Model, RoofKind, RoofSpec, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = |t: f64| [LayerSpec { material: "Brick".into(), thickness: t }];
+        let wall_type = m.add_wall_type("W", &layer(0.38)).unwrap();
+        let slab_type = m.add_slab_type("R", &layer(0.2)).unwrap();
+        let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        for i in 0..4 {
+            m.add_wall(&WallSpec { a: p[i], b: p[(i + 1) % 4], level, base_offset: 0.0, height: h, wall_type, offset0: None }).unwrap();
+        }
+        let kind = if slopes == [None; 4] {
+            RoofKind::Arrow { ring: p.to_vec(), tail: p[0], head: p[1], rise: 0.0 }
+        } else {
+            RoofKind::Footprint { ring: p.to_vec(), slopes: slopes.to_vec(), mansard: None }
+        };
+        let id = m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang, fascia: 0.0, kind }).unwrap();
+        let lines = m.roof_geometry(id).unwrap().edges();
+        let ridge = lines.iter().map(|l| l.0.z.max(l.1.z)).fold(f64::MIN, f64::max);
+        let walls = walls(&m);
+        assert_eq!(walls.len(), 4);
+        (edges_of(&lines, overhang, &walls, &mut [false; 4], 0.0, &DetailRules::default(), Lod::Medium), ridge)
+    }
+
+    /// Walls drawn past a pitched roof end under it: the roof has the gutters and downpipes it
+    /// has over low walls, and nothing hangs above it.
+    #[test]
+    fn walls_trimmed_by_a_roof_are_no_parapets() {
+        let points = |d: &Detail| -> Vec<[f64; 3]> {
+            d.parts.iter().flat_map(|p| p.1.positions.iter().map(|q| [q.x, q.y, q.z])).collect()
+        };
+        let s = Some(35.0);
+        for (name, slopes) in [("gable", [s, None, s, None]), ("hip", [s; 4]), ("shed", [Some(15.0), None, None, None])] {
+            let (low, _) = house(slopes, 0.6, 3.0);
+            assert!(!points(&low).is_empty(), "{name}: gutters");
+            for h in [5.0, 6.5, 8.0, 9.0] {
+                let (d, ridge) = house(slopes, 0.6, h);
+                assert_eq!(copings(&d), 0, "{name}, walls {h} m");
+                assert!(points(&d).iter().all(|q| q[2] < ridge), "{name}, walls {h} m: a part above the ridge {ridge}");
+                assert_eq!(points(&d), points(&low), "{name}, walls {h} m: drainage as over low walls");
+            }
+        }
+    }
+
+    #[test]
+    fn parapets_around_a_flat_roof_keep_their_copings() {
+        let (d, _) = house([None; 4], 0.0, 4.0);
+        assert_eq!(copings(&d), 4);
+        let stone = d.parts.iter().find(|p| p.0 == Mat::Stone).unwrap();
+        assert!(stone.1.positions.iter().all(|q| q.z > 3.9), "on top of the walls");
     }
 
     #[test]

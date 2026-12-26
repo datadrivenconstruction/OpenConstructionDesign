@@ -35,6 +35,19 @@ pub fn frame(
     match *rs {}
 }
 
+/// A saved picture draws every edge line; the live view on a software adapter may not.
+#[cfg(feature = "gui")]
+pub fn all_edges(rs: &RenderState, all: bool) {
+    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
+        r.set_all_edges(all);
+    }
+}
+
+#[cfg(not(feature = "gui"))]
+pub fn all_edges(rs: &RenderState, _: bool) {
+    match *rs {}
+}
+
 #[cfg(feature = "gui")]
 /// Headless render state shaped like the window's (same formats, MSAA and depth).
 pub fn render_state(pick: Pick) -> Result<RenderState, String> {
@@ -62,6 +75,24 @@ pub fn render_state_with(pick: Pick, flags: wgpu::InstanceFlags) -> Result<Rende
         target_format: FORMAT,
         renderer: Arc::new(egui::mutex::RwLock::new(renderer)),
     })
+}
+
+/// The device of `rs` with a renderer of its own. The model on the device belongs to the egui
+/// renderer, so two apps on one would draw each other's model.
+#[cfg(feature = "gui")]
+pub fn own_renderer(rs: &RenderState) -> RenderState {
+    let mut renderer = egui_wgpu::Renderer::new(&rs.device, FORMAT, Some(DEPTH), SAMPLES, false);
+    renderer.callback_resources.insert(Offscreen);
+    let lost = rs.renderer.read().callback_resources.get::<gfx::LostFlag>().cloned();
+    if let Some(lost) = lost {
+        renderer.callback_resources.insert(lost);
+    }
+    RenderState { renderer: Arc::new(egui::mutex::RwLock::new(renderer)), ..rs.clone() }
+}
+
+#[cfg(not(feature = "gui"))]
+pub fn own_renderer(rs: &RenderState) -> RenderState {
+    match *rs {}
 }
 
 thread_local! {

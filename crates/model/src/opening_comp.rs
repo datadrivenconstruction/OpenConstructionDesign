@@ -535,6 +535,7 @@ impl Model {
         let (level, vals) = checked(&self.db, &spec)?;
         self.op("wall_opening_comp_type", |db| {
             let mut inv = Inv::default().restore(db, "opening", "id", opening)?;
+            let left = crate::roof_auto::opening_leaves(db, opening)?;
             db.execute(
                 "UPDATE opening SET along=?2, width=?3, sill=?4, height=?5, kind=?6 WHERE id=?1",
                 params![opening, o.along, o.width, o.sill, o.height, o.kind],
@@ -561,7 +562,7 @@ impl Model {
             }
             // the opening row was snapshotted above: undo restores its type with it
             let ty = crate::opening_etype::link_comp_type(db, opening, ctype)?;
-            Ok(((), opening, inv.then(ty)))
+            Ok(((), opening, crate::roof_auto::sync_openings(db, inv.then(ty), None, left)?))
         })
     }
 

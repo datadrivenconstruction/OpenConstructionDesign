@@ -15,6 +15,7 @@ use crate::{Error, Model};
 
 /// The crossings of a level: the cuts of every wall, and the walls that have any. The openings
 /// that reach into the piece between three or more walls cut like a wall does.
+#[derive(Default)]
 pub(crate) struct Crossed<'a> {
     /// Those of crossing walls first, `through` of them, then those of openings.
     pub cuts: Vec<Vec<Cut>>,

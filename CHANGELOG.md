@@ -7,7 +7,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - Walls that run through each other are no longer counted twice: quantities, 3D, plans, sections and IFC export give the shared space to one wall. The layer of higher priority stays, then the higher wall, then the one drawn first, over the height both have. Wall volumes of such projects become smaller. Walls taken out of the joints, leaning walls and stacked wall types are not cut.
 - Where three or more walls meet at a point, the piece between them follows the raised or lowered bottom of its wall, and under a lined roof the top of its layer. Net wall volumes at such points change slightly in existing projects, also where no walls cross.
-- A column or an opening that stands in the piece between three or more walls is taken out of the wall that owns the piece, in quantities and in the wall's body, and the IFC export writes that piece, which it left out before. An opening no longer counts against its own wall for what it takes from a neighbour there. Wall volumes at such points change in existing projects with the first recalculation or edit.
+- A column or an opening that stands in the piece between three or more walls is taken out of the wall that owns the piece, in quantities and in the wall's body, and the IFC export writes that piece, which it left out before: about 0.05 m³ where three common walls of 0.2 m, 3 m high, meet. An opening no longer counts against its own wall for what it takes from a neighbour there. Wall volumes at such points change in existing projects with the first recalculation or edit.
 - An opening in the wall that stays is open through the wall it crosses; an opening in the other wall no longer cuts the one that stays.
 - The IFC import names a wall it had to simplify and says by how much its volume differs from the file: notches and low parts, gables cut by a solid or drawn as a side view or as faces, tops that slope across the wall, shortened ends, cuts from below. Before, such walls came in as plain walls with no warning. The walls themselves are read as before.
 - **Side areas of walls under a roof get smaller in existing projects.** The side area is now the area of the built wall, under its trimmed top and above a raised bottom, in the summary, the wall schedule, the estimate, the elements for the ERP, the IFC quantities and the answers of the assistant. Before, it was the length times the drawn height, up to several times too much for walls drawn high and trimmed by the roof. An opening is taken out only where it lies inside the wall. Check estimates that price such walls by area. Walls without a trimmed top or raised bottom keep their numbers.
@@ -17,23 +17,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - IFC: the gross volume of a wall with a trimmed top or raised bottom is that of the built wall. Before, it came from the drawn height, and on gable walls it could be smaller than the net volume.
 - **Net volumes of walls with columns change in existing projects, and with joined columns they get larger.** A column joined to a wall was taken out of the wall's volume twice; now it comes off once, joined or not, and only up to the trimmed top of a wall under a roof, in the schedules, the estimate, the workbook, the elements for the ERP and IFC. The figures change with the first recalculation or edit.
 - **A wall joined with a beam, a slab or another element keeps its real shape in existing projects.** Its core under a lined roof ended at the lining, and a raised or lowered bottom was ignored, so its 3D body was wrong and its net volume slightly off. The volume now also follows when the slab under the wall gets a slope.
-
-## 2.1.2 (unreleased)
-
 - A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.
 - A colour set on a material now shows in 3D on walls, slabs, ceilings, roofs, stairs, columns, beams and railings, in the shaded styles too, and in glTF export. Ducts and pipes keep their system colour.
 - Room separators are no longer drawn in 3D as red bars along floors unless "rooms in 3D" is on.
 - Switching "rooms in 3D" now updates the 3D view at once.
 - Roofs with the default roofing or membrane finish are a lighter grey in 3D and no longer look black.
 - A realistic view at rest now gathers all its samples, in the window and in scripted screenshots: smoother edges and shadows without the fine dot pattern. Before, the swaying of the crowns restarted the picture at every frame; the crowns now sway while something in the view moves and stand still while it rests.
-- Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
-- Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner. In an existing project a wall takes the new top when it or its roof is edited.
-- A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
-- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. A wall near the edge of the roof keeps its height past it.
-- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
-- Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
-- The model check names a wall that rises above the roof it is attached to.
-- A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
 - Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
 - The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.
@@ -112,6 +101,32 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
 - The reply of the services layout tells the site connections before its long lists.
 - Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
+
+## 2.1.2 (2026-12-25)
+
+**Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
+
+- Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
+- Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.
+- A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
+- A thick wall under a pitched roof now ends below the roof surface at its outer face too, so its top can be lower than in 2.1.1. This happens at ordinary roof angles too, when the wall is thick and the roof is thin (measured: 116 mm for a 0.5 m wall under a 0.10 m roof at 45 degrees), and it can be more on steeper roofs. A window or door whose head is within that strip is reported as "opening above wall top", and the model cannot be published to the ERP until you lower the opening or raise the roof. A project from 2.1.1 is affected only after the wall or its roof is edited or a new wall joins it at a corner.
+- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. The top of a straight wall that runs out past the eave in line with a gable wall comes down to the height of the roof edge too, unless most of that line lies outside the roof, other walls go on from its end or another building stands beside it; in an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo) to bring such walls to it. Any other wall near the edge of the roof keeps its height past it. Where a door, window or opening in the part outside the roof would no longer fit, that part keeps its height.
+- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay. With a door, window or opening that would no longer fit, the whole wall keeps its height.
+- A parapet higher than a flat roof keeps its height when the roof is drawn to its axis. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and such walls get their height back.
+- Copings and rainwater pipes no longer float above a pitched roof whose walls it trims.
+- Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
+- The model check names a straight wall that rises above the roof it is attached to.
+- A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
+- Calls of the assistant and of connected AI programs are faster on a level with many walls.
+- On a computer without a graphics card, the live view draws edges of repeated parts smaller than two pixels on screen with fewer lines.
+- On the start screen the update cards are only as tall as their content; before, the row of buttons stretched down the rest of the window. In the update dialog the warning text now stands beside its icon, not over it.
+
+### Known limits
+
+- In rare cases the exact cut of a wall under a roof fails, and a part of the wall can still show above the roof.
+- The section box does not cut the model in the browser edition yet. The desktop app is affected only where it has to draw with software OpenGL (for example a virtual machine without Vulkan or DirectX 12).
+- A wall that passes under a plain opening in a roof can still stand up through it.
+- Publishing a storey takes longer when its walls are cut by a roof. Measured against 2.1.1 on GitHub runners, medians of six: a storey of 10 test houses 1.2 s → 1.5 s on Windows and 0.29 s → 0.46 s on Ubuntu; 40 houses 2.4 s → 3.7 s and 0.53 s → 1.20 s. Without cut walls the time is unchanged.
 
 ## 2.1.1 (2026-12-24)
 
