@@ -47,7 +47,7 @@ pub use validate::{validate_ifc, IfcIssue, IfcReport, RULES};
 pub use import::{
     import_ifc, import_ifc_file, import_ifc_file_with, import_ifc_path, import_plan, plan,
     plan_bytes, product_route_report, route_of, Route, IfcFile, IfcImporter, ImportError, ImportReport, PElem, PEnd, PLevel, PMember,
-    PMepLink, PMesh, POpening, PProp, PRailing, PRamp, PSolid, PStair, PType, PVal, PWall, Plan,
+    PMass, PMepLink, PMesh, POpening, PProp, PRailing, PRamp, PSolid, PStair, PType, PVal, PWall, Plan,
 };
 pub use reader::{Args, OpenError, StepError, StepErrorKind, StepFile, StreamOptions, Value};
 pub use source_ids::{export_ifc_source_guids, is_global_id, write_ifc_source_guids};

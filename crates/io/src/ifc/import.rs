@@ -10,7 +10,7 @@ mod commit;
 mod fit;
 mod foreign;
 mod gsolid;
-pub use gsolid::PSolid;
+pub use gsolid::{PMass, PSolid};
 mod host_voids;
 mod matdef;
 mod mep_links;
@@ -480,6 +480,8 @@ pub struct Plan {
     pub strip_footings: Vec<PStrip>,
     /// Exact generic solids of this exporter, with their IFC class.
     pub solids: Vec<gsolid::PSolid>,
+    /// Mass forms of this exporter.
+    pub masses: Vec<PMass>,
     pub elems: Vec<PElem>,
     /// Types of stairs, railings and curtain walls.
     pub etypes: Vec<PElemType>,
@@ -1732,6 +1734,25 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         match gsolid::read(&mut pl, scale, ty, e, &kv, storey_of(id)) {
             Ok(()) => {
                 link(&mut pl, "solid", n, id, guid_of(id));
+                done.insert(id);
+            }
+            Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
+        }
+    }
+
+    // a proxy without the exact form is another program's element and is read as one
+    for (id, ty) in f.iter() {
+        if ty != "IFCBUILDINGELEMENTPROXY" || done.contains(&id) || !props.contains_key(&id) {
+            continue;
+        }
+        let Some(kv) = pset(f, &props, id, "DDC_MassForm").filter(|kv| kv.contains_key("Definition")) else {
+            continue;
+        };
+        let Some(e) = f.get(id) else { continue };
+        match gsolid::mass(scale, e, &kv, storey_of(id)) {
+            Ok(m) => {
+                link(&mut pl, "mass", pl.masses.len(), id, guid_of(id));
+                pl.masses.push(m);
                 done.insert(id);
             }
             Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),

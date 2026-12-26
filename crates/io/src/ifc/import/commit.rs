@@ -1459,6 +1459,15 @@ pub(in crate::ifc) fn commit_with_ctl(
             Err(e) => lk.sync.warnings.push(format!("solid skipped: {e}")),
         }
     }
+    for (k, p) in pl.masses.iter().enumerate() {
+        let mut s = p.spec.clone();
+        s.level = lv[p.level];
+        let ex = lk.existing("mass", k)?;
+        match ddc_model::put_mass(db, &s, ex) {
+            Ok(id) => lk.done("mass", k, id)?,
+            Err(e) => lk.sync.warnings.push(format!("mass skipped: {e}")),
+        }
+    }
     crate::ifc::laps::mark("c_roofs_solids");
     for (k, m) in pl.meshes.iter().enumerate() {
         // converted or merged by the user: refresh data, never re-insert the mesh

@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use ddc_geom::v3;
-use ddc_model::{SolidFrame, SolidIfc, SolidSpec, SOLID_IFC_CLASSES};
+use ddc_model::{Form, MassSpec, SolidFrame, SolidIfc, SolidSpec, SOLID_IFC_CLASSES};
 
 use super::{Entity, Plan, Rd, Why};
 
@@ -16,6 +16,34 @@ use super::{Entity, Plan, Rd, Why};
 pub struct PSolid {
     pub level: usize,
     pub spec: SolidSpec,
+}
+
+/// One mass of the plan; `spec.level` is set when the plan is committed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PMass {
+    pub level: usize,
+    pub spec: MassSpec,
+}
+
+/// Mass from the values `kv` of the `DDC_MassForm` set of the proxy `e`.
+pub(super) fn mass(scale: f64, e: &Entity, kv: &HashMap<String, String>, storey: Option<usize>) -> Result<PMass, Why> {
+    // the set holds metres; a file in other units was rewritten by another tool
+    if (scale - 1.0).abs() > 1e-12 {
+        return Err("DDC_MassForm in a file not in metres");
+    }
+    let level = storey.ok_or("DDC_MassForm outside a storey")?;
+    let bad = "bad DDC_MassForm";
+    let def: serde_json::Value = serde_json::from_str(kv.get("Definition").ok_or(bad)?).map_err(|_| bad)?;
+    let form = Form::from_json(&def).map_err(|_| bad)?;
+    form.eval().map_err(|_| bad)?;
+    let spec = MassSpec {
+        level: 0,
+        name: Rd::arg(e, 2).as_str().unwrap_or_default().to_string(),
+        void: false,
+        inplace: kv.get("Use").is_some_and(|u| u == "in-place"),
+        form,
+    };
+    Ok(PMass { level, spec })
 }
 
 /// Class of an entity type: None for the generic proxy, Err for a type no solid takes.
