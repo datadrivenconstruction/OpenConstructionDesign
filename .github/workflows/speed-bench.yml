@@ -4,7 +4,7 @@ name: speed-bench
 # speed.json artifact per run; a run compares itself with the last run on main that had no regression and
 # marks any metric more than 25 % slower (machine speed divided out by calib_cpu). The speed-baseline
 # artifact carries that good run forward: a run with a regression passes on the one it was compared with,
-# because a non-blocking run ends green either way. Not blocking until the repository
+# because a non-blocking run ends green either way. A run without every figure is red. Slower is not blocking until the repository
 # variable SPEED_BENCH_BLOCKING is 'true'. Never part of the gate.
 on:
   # not on push: a run holds a machine for up to two hours
@@ -75,6 +75,11 @@ jobs:
         # a failed comparison is red on this step only; non-blocking until SPEED_BENCH_BLOCKING=true
         continue-on-error: ${{ vars.SPEED_BENCH_BLOCKING != 'true' }}
         run: python tools/speed_bench.py --runs "${{ inputs.runs || '3' }}" --out speed.json --baseline base/speed.json --next next/speed.json
+      # blocks always: a slower figure may be tolerated, a missing one may not. The name is read by tools/release_ready.py
+      - name: every figure was measured
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        run: python tools/speed_bench.py --measured speed.json
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         timeout-minutes: 5

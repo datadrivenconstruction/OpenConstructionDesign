@@ -382,8 +382,7 @@ fn cut_bodies_reopen_undo_and_export() {
     near(result_volume(&m), cut, 1e-9, "reopened");
     assert!(old >= 65, "an older build cannot read a solid mass");
 
-    let o = IfcOptions { mass_forms: true, ..Default::default() };
-    let (text, _) = export_ifc_with(&m, &o).unwrap();
+    let (text, _) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
     let mut back = Model::open(":memory:").unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
     // signed volume of each imported body
