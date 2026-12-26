@@ -188,6 +188,7 @@ def draw(name, m, dark):
 
 
 def write(root):
+    import solid_annotate  # noqa: F401
     import solid_iso  # noqa: F401
     import solid_modify  # noqa: F401  (registers its glyphs)
     import solid_start  # noqa: F401
