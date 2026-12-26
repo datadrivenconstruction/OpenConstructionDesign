@@ -243,7 +243,7 @@ jobs:
   # the ledger and a dashboard page are the artifact. One size per machine: a pair takes twice as long.
   scale:
     name: scale budget (${{ matrix.os }}, ${{ matrix.size }})
-    if: ${{ inputs.scale || (!inputs.open_time && !inputs.services && !inputs.router && !inputs.render_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections && inputs.ifc_profile == '') }}
+    if: ${{ inputs.scale || (!inputs.open_time && !inputs.services && !inputs.router && !inputs.render_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections && !inputs.family && inputs.ifc_profile == '') }}
     strategy:
       fail-fast: false
       matrix:
