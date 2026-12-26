@@ -225,7 +225,12 @@ jobs:
           fill: ${{ matrix.group == 'libs' }}
       - name: test shard
         shell: bash
-        run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
+        # ddc-model is in libs-any: a shard still running after 30 min (the job is cut at 40) prints its
+        # threads' stacks, so a hang names itself
+        run: |
+          watch=
+          if [ "${{ matrix.group }}" = libs-any ]; then watch="python tools/stack_watch.py 1800 --"; fi
+          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
       - name: commands that hung
         if: always()
         shell: bash
