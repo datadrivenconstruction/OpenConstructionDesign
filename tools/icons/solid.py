@@ -234,6 +234,7 @@ def write(root):
     import solid_rest  # noqa: F401  (registers its drawings)
     import solid_site  # noqa: F401  (registers its drawings)
     import solid_start  # noqa: F401  (registers its drawings)
+    import solid_ui  # noqa: F401  (registers its drawings)
     import solid_view  # noqa: F401  (registers its drawings)
 
     root = Path(root)
