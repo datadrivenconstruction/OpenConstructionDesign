@@ -163,6 +163,42 @@ fn a_void_form_alone_is_no_change_of_the_file() {
     assert!(solid);
 }
 
+/// The write into the source cannot cut a solid form it already holds, and says so.
+#[test]
+fn a_void_form_through_a_solid_form_of_the_source_is_named() {
+    let dir = std::env::temp_dir().join(format!("ddc-void-solid-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let one = |m: &Model, q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut m, &source(&dir)).unwrap();
+    let level = one(&m, "SELECT id FROM level");
+    let form = Form::Cuboid { lo: (0.0, 22.0, 0.0), hi: (6.0, 24.0, 3.0) };
+    m.add_mass(&MassSpec { level, name: "Block".into(), void: false, inplace: false, form }).unwrap();
+    let src = dir.join("solid.ifc");
+    std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let key = m.sources().unwrap().remove(0).source;
+    let block = one(&m, "SELECT ref FROM ext_ref WHERE kind='mass'");
+    let level = one(&m, "SELECT id FROM level");
+    let form = Form::Cuboid { lo: (2.0, 21.0, -1.0), hi: (3.0, 25.0, 9.0) };
+    let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
+    let told = |m: &Model| {
+        let p = patch_file(m, &key, &src, &dir.join("back.ifc"), None).unwrap();
+        (has_changes(m, &key, &src).unwrap(), p.no_changes, p.will_not.iter().filter(|w| w.0 == "mass").count())
+    };
+    let alone = told(&m);
+    m.join_geometry(("mass", h), ("mass", block)).unwrap();
+    let cut = told(&m);
+    m.sql().execute("UPDATE wall SET height=3.5", []).unwrap();
+    let beside = told(&m);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(alone, (false, true, 0));
+    assert_eq!(cut, (true, false, 1));
+    assert_eq!(beside, (true, false, 1), "beside an edit that is written");
+}
+
 #[test]
 fn a_cut_curtain_wall_is_named() {
     let mut m = Model::open(":memory:").unwrap();

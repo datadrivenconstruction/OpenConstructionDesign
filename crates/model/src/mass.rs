@@ -2579,8 +2579,8 @@ fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     Ok(())
 }
 
-/// Kinds whose body in 3D is cut by joins.
-const CUT_KINDS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "curtain_wall"];
+/// Kinds whose body in 3D is cut by joins and whose cut an export names when it leaves it out.
+pub const CUT_KINDS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "curtain_wall"];
 
 /// One of `cutters`, components aside, takes material from the element.
 fn takes(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)], bulk: &mut Bulk) -> Result<bool, Error> {
