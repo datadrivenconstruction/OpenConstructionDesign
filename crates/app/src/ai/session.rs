@@ -3031,6 +3031,8 @@ pub struct UiSession {
     /// Draft messages sent to the worker and the count it has handled.
     agent_sent: u64,
     agent_acked: u64,
+    /// An Apply whose memory the worker still holds: trimmed once it has answered.
+    trim_after_apply: bool,
     model_epoch: u64,
     agent_batches: BTreeMap<String, u64>,
     /// `(option, note)` of the merge card on show: its Apply marks the option merged.
@@ -3204,6 +3206,7 @@ impl UiSession {
             ai_redo: None,
             agent_sent: 0,
             agent_acked: 0,
+            trim_after_apply: false,
             model_epoch: crate::ai::mcp_bridge::model_epoch(),
             agent_batches: BTreeMap::new(),
             merge_of: None,
@@ -3877,6 +3880,7 @@ impl UiSession {
     /// An agent's draft went in or took a step back: the worker's copy and the other drafts follow.
     fn agent_draft_done(&mut self, ed: &Editor, actor: &str, number: u32) {
         *self.agent_batches.entry(actor.to_string()).or_default() += 1;
+        self.trim_after_apply = true;
         self.agent_drafts.retain(|x| x.actor != actor);
         self.agent_send(ToWorker::AgentApplied {
             actor: actor.to_string(),
@@ -4229,6 +4233,7 @@ impl UiSession {
         let text = plan::audit_text(&title, &why);
         self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
         self.head = ed.model.change_head();
+        self.trim_after_apply = true;
         // a failed read leaves the copy short of the records: a fresh copy replaces it
         let stamped = stamp.and_then(|(before, src)| match before.changed(&ed.model) {
             Ok(cells) => (!cells.is_empty()).then_some((cells, src)),
@@ -4303,6 +4308,14 @@ impl UiSession {
                     break;
                 }
             }
+        }
+        let answered = !self.sync_out
+            && self.acked == self.sent
+            && self.agent_acked == self.agent_sent;
+        if self.trim_after_apply && answered {
+            self.trim_after_apply = false;
+            crate::mem_trim::due();
+            crate::mem_trim::run_if_due();
         }
         self.resync(ed);
         if !self.alive {
@@ -4578,6 +4591,8 @@ impl Drop for UiSession {
     fn drop(&mut self) {
         // past the wait the worker is left alone: it lands nothing and removes its files itself
         self.finish(JOIN_WAIT);
+        // trimmed on a later frame, when the fields are gone too
+        crate::mem_trim::due();
     }
 }
 
