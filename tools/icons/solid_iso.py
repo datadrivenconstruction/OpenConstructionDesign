@@ -29,6 +29,7 @@ class Iso:
         self.m, self.dark, self.ox, self.oy = m, dark, ox, oy
         self.k = m / 32
         self.dx = self.dy = 0
+        self.fit = 1
         self.halo, self.body, self.seen, self.boxes, self.faces = [], [], [], [], []
 
     def mat(self, name):
@@ -36,7 +37,8 @@ class Iso:
         return (top, left, lift(right), lift(edge)) if self.dark else (top, left, right, edge)
 
     def p(self, x, y, z):
-        return (self.ox + self.dx + (x - y), self.oy + self.dy + (x + y) / 2 - z)
+        sx, sy = self.ox + (x - y), self.oy + (x + y) / 2 - z
+        return (16 + (sx - 16) * self.fit + self.dx, 16 + (sy - 16) * self.fit + self.dy)
 
     def d(self, pts):
         # every vertex on a whole pixel of the master: the 2:1 steps stay regular
@@ -157,8 +159,8 @@ def door_front(m, dark):
     w, c = MAT["wood"], MAT["conc"]
     edge = lift(w[2]) if dark else w[2]
     body = flat(16, dark, shown=m, solid_=[("M2 1H14V15H12V3H4V15H2Z", c[1]), (rc(4, 3, 12, 15), INK if not dark else "#0E1013"),
-                 ("M4 3L9 6V16L4 15Z", w[1])],
-                detail=[(rc(2, 1, 14, 2), c[0]), ("M9 6L11 5V15L9 16Z", edge), ("M5 5L8 7V8L5 7Z", w[0]), ("M5 12L8 12.5V14.5L5 14Z", w[0]),
+                 ("M4 3L9 5V15L4 14Z", w[1])],
+                detail=[(rc(2, 1, 14, 2), c[0]), ("M9 5L11 4V14L9 15Z", edge), ("M5 5L8 6.5V7.5L5 6.5Z", w[0]), ("M5 11L8 11.5V13.5L5 13Z", w[0]),
                  (rc(6, 9, 8, 11), INK)])
     shift = "translate(0 0.5) " if m == 24 else ""  # rows of the frame on whole pixels
     return [f'<g transform="{shift}scale({m / 16:g})">'] + body + ["</g>"]
@@ -211,14 +213,26 @@ def stair_16(m, dark):
                  (rc(11.5, 2, 15, 3), c[0]), ("M4 14L15 4.5V7.5L7.5 14Z", w[1])])
 
 
+def fitted(probe, g, paint):
+    """The silhouette of `paint`, shrunk if needed so a pixel stays free round it."""
+    xs, ys = zip(*probe.seen)
+    size = max(max(xs) - min(xs), max(ys) - min(ys))
+    if size > 28.5:
+        probe.fit = g.fit = 28 / size
+        probe.seen = []
+        paint(probe)
+        xs, ys = zip(*probe.seen)
+    return xs, ys
+
+
 def register(name, big, small):
     def draw(m, dark):
         if m <= 20 or big is None:
             return (small or big)(m, dark)
         probe = Iso(m, dark)
         big(probe)
-        xs, ys = zip(*probe.seen)
         g = Iso(m, dark)
+        xs, ys = fitted(probe, g, big)
         # drawn again with the bounding box on the centre, moved by whole pixels only
         g.dx, g.dy = (round((16 - (min(v) + max(v)) / 2) * g.k) / g.k for v in (xs, ys))
         big(g)

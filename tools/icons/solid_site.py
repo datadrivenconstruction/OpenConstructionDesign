@@ -182,14 +182,14 @@ def edit_points(g):
 
 def _wave(g, y, amp, tone, w):
     k = g.m / 32
-    pts = [(2 + i, y - amp * math.sin(i / 28 * 2 * math.pi)) for i in range(29)]
+    pts = [(5 + i * 22 / 28, y - amp * math.sin(i / 28 * 2 * math.pi)) for i in range(29)]
     g.line([[(x * k, v * k) for x, v in pts]], tone, w)
 
 
 @glyph("smooth")
 def smooth(g):
     k = g.m / 32
-    zig = [(2, 13), (8, 4), (14, 13), (20, 4), (26, 13), (30, 7)]
+    zig = [(3, 13), (8, 4), (14, 13), (20, 4), (26, 13), (29, 8)]
     g.line([[(x * k, y * k) for x, y in zig]], "ink", W(g) + (g.m == 32))
     _wave(g, 23, 4, "act", W(g) + (4 if g.m == 32 else 2))
 
@@ -256,12 +256,11 @@ def rebar_schedule(g):
 
 @glyph("rebar-delete")
 def rebar_delete(g):
-    g.rect(2, 2, 24, 24, "body")
+    g.rect(2, 2, 26, 26, "body")
     for x in (8, 18):
         for y in (8, 18):
             g.disc(x, y, 3, "ink")
-    g.disc(23, 23, 8, "red")
-    free(g, _cross(23, 23, 5, 1.5), "paper")
+    g.badge("cross", "red")
 
 
 @glyph("rebar-show")
@@ -291,5 +290,10 @@ def gridshell(g):
 
 @glyph("spark")
 def spark(g):
+    if g.small:  # a whole bubble and a small star clear of it
+        g.poly([(2, 10), (22, 10), (22, 26), (12, 26), (6, 30), (8, 26), (2, 26)], "act")
+        free(g, [(26, 0), (28, 4), (32, 6), (28, 8), (26, 12), (24, 8), (20, 6), (24, 4)], "ink")
+        return
     free(g, [(3, 5), (22, 5), (22, 25), (11, 25), (5, 30), (6, 25), (3, 25)], "act")
     free(g, [(24, 1), (26, 7), (31, 9), (26, 11), (24, 17), (22, 11), (17, 9), (22, 7)], "ink")
+

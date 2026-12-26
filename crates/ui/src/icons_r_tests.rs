@@ -404,6 +404,8 @@ fn own_solid_icons_keep_the_drawing_rules() {
                     ("centre", dx.abs() <= off && dy.abs() <= off),
                     ("crisp", half as f32 <= soft * drawn as f32),
                     ("contrast", seen as f32 >= 0.6 * edge as f32),
+                    // a silhouette on the canvas border is a cut-off one
+                    ("margin", m < 32 || (x0 > 0 && y0 > 0 && x1 < s && y1 < s)),
                 ];
                 for (what, ok) in checks {
                     if !ok {

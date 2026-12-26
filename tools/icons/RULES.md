@@ -7,6 +7,7 @@ Own drawings live in `solid_*.py`; `python tools/icons/solid.py` writes them (ru
 - Grey = the original, blue = the result or active part, pale blue = a large result, faded = a cut-off end, red = deleting only.
 - Drawn on the 32 grid, snapped to whole pixels per master; 16 px is drawn simpler, not scaled.
 - Corner radius 1 / 1.5 / 2 px at 16 / 24 / 32; contour 1 px.
+- A corner modifier (new, delete, cancel, finish, remove) is `Canvas.badge`: a disc cut free of the glyph, the mark cut out of it. No opaque pixel on the border of the 32 master.
 
 Limits, checked by `own_solid_icons_keep_the_drawing_rules` (icons_r_tests.rs):
 

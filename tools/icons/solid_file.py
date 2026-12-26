@@ -100,7 +100,8 @@ def band_page(g, word, tone):
     g.poly([(6, 2), (21, 2), (26, 7), (26, 18), (6, 18)], "sheet")
     m = g.m
     top, bottom = {16: (8, 15), 20: (10, 19), 24: (12, 23), 32: (16, 30)}[m]
-    g.path(f"M0 {top}H{m}V{bottom}H0Z", g.tone(tone))
+    e = 1 if m == 32 else 0  # a free pixel at the sides
+    g.path(f"M{e} {top}H{m - e}V{bottom}H{e}Z", g.tone(tone))
     letters(g, word, (top + bottom) / 2)
 
 
@@ -168,8 +169,8 @@ def import_(g):
 # ---- documents -----------------------------------------------------------
 @glyph("file-new")
 def file_new(g):
-    g.poly([(4, 2), (18, 2), (26, 10), (26, 15), (15, 15), (15, 30), (4, 30)], "sheet")
-    plus(g)
+    g.poly([(2, 2), (16, 2), (24, 10), (24, 30), (2, 30)], "sheet")
+    g.badge("plus")
 
 
 @glyph("open")

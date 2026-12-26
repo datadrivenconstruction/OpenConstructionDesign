@@ -5,7 +5,7 @@ steel; a void is the same body in paper with dashed blue edges."""
 import math
 
 from solid import element
-from solid_iso import MAT, Iso, flat, rc
+from solid_iso import Iso, MAT, fitted, flat, rc
 
 BLUE, PALE = "#3670D6", "#9DBEF5"
 
@@ -95,8 +95,8 @@ def form(name, big, void):
 
         probe = Iso(m, dark)
         paint(probe)
-        xs, ys = zip(*probe.seen)
         g = Iso(m, dark)
+        xs, ys = fitted(probe, g, paint)
         g.dx, g.dy = (round((16 - (min(v) + max(v)) / 2) * g.k) / g.k for v in (xs, ys))
         paint(g)
         parts = g.parts()

@@ -40,7 +40,7 @@ def plan_view(g):
 def elevation(g):
     g.rect(4, 2, 28, 28, "body")
     fill(g, "act", [(8, 6, 14, 12), (18, 6, 24, 12), (8, 16, 14, 22), (18, 16, 24, 28)])
-    fill(g, "ink", [(0, 28, 32, 30)])
+    fill(g, "ink", [(1, 28, 31, 30)])
 
 
 @glyph("section")
@@ -605,7 +605,7 @@ def _capsule(x0, y0, x1, y1):
 def warning(g):
     """Amber, its own signal colour beside red; the tip is a point at every size."""
     base = g.s(30) * 32 / g.m  # the bottom row on a whole pixel
-    _free(g, [(16, 0), (32, base), (0, base)], "amber_rim")
+    _free(g, [(16, 0), (31, base), (1, base)], "amber_rim")
     _free(g, [(16, 4), (29, 28), (3, 28)], "amber")
     g.path(f"M{g.s(14)} {g.s(11)}H{g.s(18)}V{g.s(20)}H{g.s(14)}Z"
            f"M{g.s(14)} {g.s(22)}H{g.s(18)}V{g.s(26)}H{g.s(14)}Z", "#3A2A00")
@@ -636,7 +636,7 @@ def gfx_lite(g):
 def gfx_balanced(g):
     """A pair of scales."""
     fill(g, "ink", [(14, 4, 18, 28), (4, 6, 28, 8), (8, 28, 24, 30)])
-    for x in (7, 25):
+    for x in (8, 24):
         _free(g, [(x - 7, 18), (x + 7, 18), (x + 4, 23), (x - 4, 23)], "act")
         bar(g, (x, 7), (x - 5, 18), 1.6, "ink")
         bar(g, (x, 7), (x + 5, 18), 1.6, "ink")

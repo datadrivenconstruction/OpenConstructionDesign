@@ -55,9 +55,10 @@ def params(g):
 
 @glyph("purge")
 def purge(g):
-    _at45(g, 16, 16, box(-2, -19, 2, 0), "ink")
-    _at45(g, 16, 16, box(-7, -1, 7, 5), "body")
-    _at45(g, 16, 16, [(-7, 5), (7, 5), (11, 17), (6, 14), (3, 18), (0, 14), (-4, 18), (-6, 14), (-11, 17)], "act")
+    at = lambda pts, tone: _at45(g, 18, 14, [(x * 0.85, y * 0.85) for x, y in pts], tone)
+    at(box(-2, -18, 2, 0), "ink")
+    at(box(-7, -1, 7, 5), "body")
+    at([(-7, 5), (7, 5), (11, 17), (6, 14), (3, 18), (0, 14), (-4, 18), (-6, 14), (-11, 17)], "act")
 
 
 # ---- families: one cube --------------------------------------------------
@@ -86,13 +87,13 @@ def family_new(g):
         g.poly([(20, 10), (26, 4), (26, 14), (20, 14)], "act")
     else:
         cube(g, 14, 15, 13)
-    plus(g)
+    g.badge("plus")
 
 
 @glyph("family-flex")
 def family_flex(g):
     cube(g, 16, 12, 11)
-    g.poly([(2, 27), (8, 22), (8, 25.5), (24, 25.5), (24, 22), (30, 27), (24, 32), (24, 28.5), (8, 28.5), (8, 32)],
+    g.poly([(2, 27), (8, 22), (8, 25.5), (24, 25.5), (24, 22), (30, 27), (24, 31), (24, 28.5), (8, 28.5), (8, 31)],
            "ink")
 
 
@@ -147,13 +148,13 @@ def _chain(g, dx=0, dy=0, s=1.0):
 
 @glyph("links")
 def links(g):
-    _chain(g)
+    _chain(g, 1.3, 1.3, 0.92)
 
 
 @glyph("link-add")
 def link_add(g):
-    _chain(g, s=0.82)
-    plus(g)
+    _chain(g, 1, 1, 0.82)
+    g.badge("plus")
 
 
 @glyph("reload")
@@ -361,7 +362,7 @@ def coordination(g):
 
 @glyph("query")
 def query(g):
-    _at45(g, 13, 13, box(10, -2.5, 25, 2.5), "ink")
+    _at45(g, 13, 13, box(10, -2.5, 23, 2.5), "ink")
     g.disc(13, 13, 11, "ink")
     g.disc(13, 13, 8, "sheet")
     g.rect(9, 9, 17, 17, "act")
@@ -649,8 +650,8 @@ def system_browser(g):
 def _sm(m, dark, solid_, detail=()):
     """`flat` with the contour a whole pixel wide: pale steel and concrete vanish without it."""
     parts_ = flat(16, dark, solid_, detail)
-    if not dark:
-        parts_[0] = parts_[0].replace('stroke-width="1"', 'stroke-width="2"')
+    if not dark:  # at 32 a 2 px halo would reach the canvas edge
+        parts_[0] = parts_[0].replace('stroke-width="2"', 'stroke-width="1"') if m == 32 else parts_[0]
     return parts_ if m == 16 else [f'<g transform="scale({m / 16:g})">'] + parts_ + ["</g>"]
 
 
@@ -687,9 +688,9 @@ def pipe_s(m, dark):
 
 def conduit_b(g):
     g.ox, g.oy = 16, 16
-    for y in (-6, 6):
-        _tube(g, "steel", 4, -11, 11, y, 0)
-        g.face([(11.2, y + 2 * math.cos(a * math.pi / 6), 2 * math.sin(a * math.pi / 6)) for a in range(12)],
+    for y in (-5, 5):
+        _tube(g, "steel", 3.5, -7, 7, y, 0)
+        g.face([(7.2, y + 2 * math.cos(a * math.pi / 6), 2 * math.sin(a * math.pi / 6)) for a in range(12)],
                "#2E3849", False)
 
 

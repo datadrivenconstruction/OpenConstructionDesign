@@ -205,7 +205,7 @@ def cut(g):
 def match(g):
     k = math.sqrt(0.5)
     # u runs from the glass tip up to the rubber bulb, v across
-    at = lambda pts: [(18 + (u + v) * k, 14 + (v - u) * k) for u, v in pts]
+    at = lambda pts: [(17 + (u + v) * k, 15 + (v - u) * k) for u, v in pts]
     _free(g, at([(-14, -1), (-10, -3), (4, -3), (4, 3), (-10, 3), (-14, 1)]), "body")
     _free(g, at([(3, -7), (7, -7), (7, 7), (3, 7)]), "ink")
     _free(g, at([(7, -3), (10, -5), (15, -5), (17, -2), (17, 2), (15, 5), (10, 5), (7, 3)]), "ink")
@@ -290,7 +290,7 @@ def select_similar(g):
     g.rect(2, 2, 14, 14, "body")
     g.rect(18, 2, 30, 14, "act")
     g.rect(2, 18, 14, 30, "act")
-    _cursor(g, 16, 14)
+    _cursor(g, 16, 12)
 
 
 @glyph("filter")

@@ -178,6 +178,29 @@ class Canvas:
         d = "".join("M" + "L".join(f"{num(x)} {num(y)}" for x, y in p) for p in d_pts)
         self.out.append(f'<path d="{d}" stroke="{self.tone(tone)}" stroke-width="{num(width)}"/>')
 
+    def badge(self, mark, tone="act"):
+        """A corner modifier: a disc cut free of the glyph, the mark cut out of the disc.
+        `mark`: plus, cross, check or minus."""
+        m = self.m
+        c, r = {16: (11, 4), 20: (14, 5), 24: (17, 6), 32: (23, 8)}[m]
+        gap, w = (2, 3) if m == 32 else (1, 2)
+        u = r / 2 if mark != "cross" else r * 0.4
+        d = {"plus": f"M{num(c - u - 0.5)} {c}H{num(c + u + 0.5)}M{c} {num(c - u - 0.5)}V{num(c + u + 0.5)}",
+             "minus": f"M{num(c - u - 0.5)} {c}H{num(c + u + 0.5)}",
+             "cross": f"M{num(c - u)} {num(c - u)}L{num(c + u)} {num(c + u)}M{num(c + u)} {num(c - u)}"
+                      f"L{num(c - u)} {num(c + u)}",
+             "check": f"M{num(c - u - 0.5)} {c}L{num(c - 0.5)} {num(c + u)}L{num(c + u + 0.5)} {num(c - u + 0.5)}"}[mark]
+
+        def mask(key, inner):
+            return (f'<mask id="{key}-{self.name}-{m}" maskUnits="userSpaceOnUse" x="0" y="0" width="{m}" '
+                    f'height="{m}"><rect width="{m}" height="{m}" fill="#fff"/>{inner}</mask>')
+
+        hole = mask("rc", f'<path d="{rect_d(c - r - gap, c - r - gap, c + r + gap, c + r + gap, r + gap)}" fill="#000"/>')
+        cut = mask("rk", f'<path d="{d}" stroke="#000" stroke-width="{w}" stroke-linecap="butt"/>')
+        self.out = [hole, cut, f'<g mask="url(#rc-{self.name}-{m})">', *self.out, "</g>",
+                    f'<g mask="url(#rk-{self.name}-{m})"><path d="{rect_d(c - r, c - r, c + r, c + r, r)}" '
+                    f'fill="{self.tone(tone)}" data-badge="1"/></g>']
+
     def svg(self):
         return svg_of(self.m, self.out)
 
@@ -206,6 +229,7 @@ def write(root):
     import solid_iso  # noqa: F401  (registers its drawings)
     import solid_manage  # noqa: F401  (registers its drawings)
     import solid_modify  # noqa: F401  (registers its drawings)
+    import solid_rest  # noqa: F401  (registers its drawings)
     import solid_site  # noqa: F401  (registers its drawings)
     import solid_start  # noqa: F401  (registers its drawings)
     import solid_view  # noqa: F401  (registers its drawings)
