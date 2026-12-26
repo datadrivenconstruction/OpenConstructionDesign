@@ -46,6 +46,7 @@
  "err.not_found": "öğe bulunamadı — silinmiş olabilir; seçimi yenileyin",
  "err.unsupported": "bu işlem seçili öğe için kullanılamıyor",
  "err.io": "dosya okunamadı veya yazılamadı — yolu ve izinleri kontrol edin",
+ "err.view_only": "proje yalnızca görüntüleme için açık, hiçbir şey değişmedi; açık bir soru varsa önce onu yanıtlayın, proje hâlâ yükleniyorsa yüklenmesini bekleyin",
  "err.internal": "iç model veritabanı hatası, hiçbir şey değişmedi — projenin kopyasını kaydedin ve sorunu bildirin",
  "menu.import": "İçe aktar…",
  "menu.settings": "Ayarlar…",

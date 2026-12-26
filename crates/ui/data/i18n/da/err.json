@@ -46,6 +46,7 @@
  "err.not_found": "elementet blev ikke fundet — det kan være slettet; opdatér valget",
  "err.unsupported": "denne handling er ikke tilgængelig for det valgte element",
  "err.io": "filen kunne ikke læses eller skrives — kontrollér stien og rettighederne",
+ "err.view_only": "projektet er kun åbent til visning, intet blev ændret; hvis der er et åbent spørgsmål, så besvar det først, og hvis projektet stadig indlæses, så vent, til det er indlæst",
  "err.internal": "intern fejl i modeldatabasen, intet blev ændret — gem en kopi af projektet og rapportér problemet",
  "menu.import": "Importér…",
  "menu.settings": "Indstillinger…",

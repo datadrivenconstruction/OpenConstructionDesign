@@ -46,6 +46,7 @@
  "err.not_found": "elementi ei leitud — see on võib-olla kustutatud; värskenda valikut",
  "err.unsupported": "see toiming pole valitud elemendi puhul saadaval",
  "err.io": "faili ei õnnestunud lugeda ega kirjutada — kontrolli teed ja õigusi",
+ "err.view_only": "projekt on avatud ainult vaatamiseks, midagi ei muudetud; kui mõni küsimus on avatud, vasta esmalt sellele, ja kui projekti veel laaditakse, oota, kuni see on laaditud",
  "err.internal": "mudeli andmebaasi sisemine viga, midagi ei muudetud — salvesta projekti koopia ja teata probleemist",
  "menu.import": "Impordi…",
  "menu.settings": "Seaded…",
