@@ -370,7 +370,7 @@ mod finishes;
 mod finishes_roof_tests;
 mod wall_edit;
 mod zones;
-pub use wall_edit::{put_layer_roles, WallChange};
+pub use wall_edit::{put_layer_roles, WallChange, WallExtras};
 mod keynotes;
 pub mod value_src;
 pub mod value_source;

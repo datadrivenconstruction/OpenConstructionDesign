@@ -4,7 +4,7 @@
 //! Quantities (`wall_qty`) are derived: recomputed in the same transaction as the edit.
 
 use ddc_geom::arc::{
-    arc_faces, arc_walls, wall_quantities, ArcAxis, ArcFace, CHORD_SAG, MIN_BULGE,
+    arc_faces, wall_quantities, ArcAxis, ArcFace, CHORD_SAG, MIN_BULGE,
 };
 use ddc_geom::layered::{split_at, split_openings, JoinError, Layer, Opening, Strip};
 pub use ddc_geom::wall_lean::Lean;
@@ -1263,6 +1263,8 @@ pub(crate) struct LevelWalls {
     pub ids: Vec<i64>,
     /// Layer rings: (wall, layer, plan rings, bottom, top), for column deduction.
     pub layers: Vec<(i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64)>,
+    /// Joint fillers: (owner wall, its layer, plan ring); as high as the owner.
+    pub fillers: Vec<(i64, i64, Vec<ddc_geom::V2>)>,
     /// The same per wall (a joint filler belongs to its owner), for partial recompute.
     pub pieces: Pieces,
 }
@@ -1416,9 +1418,10 @@ pub(crate) struct Joined {
     pub undrawn: Vec<usize>,
 }
 
-/// `arc_walls`, but a wall that does not join at a corner (`Overlapping`, a nearly parallel or
-/// degenerate joint) is computed separately with straight ends; the pairs are returned for
-/// warnings (`(i, i)` is a degenerate joint of wall `i`). A wall with no footprint gets empty rings.
+/// `arc_walls`, but an end that does not join at a corner (`Overlapping`, nearly parallel) is left
+/// square and a wall with a degenerate joint is computed separately with square ends; the pairs are
+/// returned for warnings (`(i, i)` is a degenerate joint of wall `i`). A wall with no footprint gets
+/// empty rings.
 pub fn join_tolerant(
     strips: &[Strip],
     bulges: &[f64],
@@ -1434,81 +1437,21 @@ pub(crate) fn join_walls(
     prefs: &[ddc_geom::layered::JoinPrefs],
     tol: Tol,
 ) -> Result<Joined, JoinError> {
-    let mut kept: Vec<usize> = (0..strips.len()).collect();
-    let mut pairs = vec![];
-    let mut alone: Vec<usize> = vec![];
-    let mut undrawn: Vec<usize> = vec![];
-    let joined = loop {
-        let ss: Vec<Strip> = kept.iter().map(|&i| strips[i].clone()).collect();
-        let bs: Vec<f64> = kept.iter().map(|&i| bulges[i]).collect();
-        let ps: Vec<ddc_geom::layered::JoinPrefs> = kept
-            .iter()
-            .map(|&i| prefs.get(i).copied().unwrap_or([None, None]))
-            .collect();
-        match ddc_geom::arc::arc_walls_with(&ss, &bs, &ps, tol) {
-            Ok(j) => break j,
-            Err(JoinError::Overlapping { a, b } | JoinError::NearlyParallel { a, b })
-                if a < kept.len() && b < kept.len() =>
-            {
-                let (a, b) = (kept[a], kept[b]);
-                pairs.push((a, b));
-                alone.push(b);
-                kept.retain(|&i| i != b);
-            }
-            // one bad wall (imported data) must not hide the level: it is solved alone below
-            Err(e) => match bad_strip(&e) {
-                Some(k) if k < kept.len() => {
-                    let i = kept[k];
-                    pairs.push((i, i));
-                    alone.push(i);
-                    kept.retain(|&k| k != i);
-                }
-                _ => return Err(e),
-            },
+    let ddc_geom::join_tolerant::TolerantArcs { walls, left_out } =
+        ddc_geom::join_tolerant::arc_walls_tolerant(strips, bulges, prefs, tol)?;
+    let mut pairs = left_out.pairs;
+    // degenerate even alone: no footprint (not «butt ends used»)
+    let undrawn: Vec<usize> = (0..walls.rings.len()).filter(|&i| walls.rings[i].is_empty()).collect();
+    for (i, e) in left_out.walls {
+        // one bad wall (imported data) must not hide the level; broken input is still refused
+        if bad_strip(&e).is_none() {
+            return Err(e);
         }
-    };
-    if alone.is_empty() {
-        return Ok(Joined {
-            walls: joined,
-            pairs,
-            undrawn,
-        });
-    }
-    let mut rings: Vec<Vec<Vec<ddc_geom::arc::BulgeRing>>> =
-        (0..strips.len()).map(|_| vec![]).collect();
-    for (k, r) in joined.rings.into_iter().enumerate() {
-        rings[kept[k]] = r;
-    }
-    for &i in &alone {
-        match arc_walls(&strips[i..=i], &bulges[i..=i], tol) {
-            Ok(mut j) => rings[i] = j.rings.remove(0),
-            // still degenerate alone: no footprint (not «butt ends used»)
-            Err(e) if bad_strip(&e).is_some() => {
-                pairs.retain(|&p| p != (i, i));
-                undrawn.push(i);
-            }
-            Err(e) => {
-                return Err(match e {
-                    JoinError::Arc { cause, .. } => JoinError::Arc { strip: i, cause },
-                    e => e,
-                })
-            }
+        if !walls.rings[i].is_empty() {
+            pairs.push((i, i));
         }
     }
-    let owners = joined
-        .filler_owners
-        .iter()
-        .map(|&(w, l)| (kept[w], l))
-        .collect();
-    Ok(Joined {
-        walls: ddc_geom::arc::Walls {
-            rings,
-            fillers: joined.fillers,
-            filler_owners: owners,
-        },
-        pairs,
-        undrawn,
-    })
+    Ok(Joined { walls, pairs, undrawn })
 }
 
 /// Footprints and quantities of one level's walls; a geometry error names the wall/opening.
@@ -1928,10 +1871,12 @@ fn build_walls(
             None => area * strips[w].height,
         };
     }
-    for (poly, (w, _)) in fillers {
+    let mut owned = vec![];
+    for (poly, (w, l)) in fillers {
         if let Some(p) = pieces.get_mut(&walls[w].0) {
             p.fillers.push(poly.clone());
         }
+        owned.push((walls[w].0, l as i64, poly.clone()));
         polys.push(poly);
     }
     let axes = AxisIndex::new(&strips);
@@ -2000,6 +1945,7 @@ fn build_walls(
         undrawn,
         ids: walls.iter().map(|w| w.0).collect(),
         layers,
+        fillers: owned,
         pieces,
     })
 }

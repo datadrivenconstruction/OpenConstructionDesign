@@ -324,7 +324,7 @@ impl Editor {
             // the level joined before and the walls outside `all` did not change: a join of
             // `all` that holds means the join of the level holds
             let (rings, j) = if arcs {
-                let Some(r) = arc_rings(&strips, &bulges, &prefs, strips.len()) else {
+                let Some((r, true)) = arc_rings(&strips, &bulges, &prefs, strips.len()) else {
                     return Ok(false);
                 };
                 (Some(r), None)

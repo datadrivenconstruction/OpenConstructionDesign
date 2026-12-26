@@ -38,6 +38,7 @@ pub mod instance;
 pub mod feature;
 /// Assembly joints between rigid parts: equations, DOF by Jacobian rank, drive (param1).
 pub mod joint;
+pub mod join_tolerant;
 pub mod label;
 pub mod layered;
 pub mod mass;

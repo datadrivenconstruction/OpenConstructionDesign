@@ -1399,6 +1399,9 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         if !holes.is_empty() {
             body = body.subtract(&holes, TOL);
         }
+        for (_, _, r) in lw.fillers.iter().filter(|f| f.0 == id && f.1 == k) {
+            body = body.union(&gm::extrude(r, z0, hmax), TOL);
+        }
         if let (Some(t), Some(ax)) = (&top, &arc) {
             body = arc_trim(&body, ax, t, z0, hmax, w);
         } else if let Some(t) = &top {
