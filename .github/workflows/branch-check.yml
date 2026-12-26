@@ -18,10 +18,14 @@ jobs:
       - name: both sides in release
         run: |
           export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
-          for side in fe07813eac19a977c89933676debfed414465058 $GITHUB_SHA; do
+          t=crates/io/src/ifc/import/tests_timing_rt.rs
+          cp $t "$RUNNER_TEMP/timing.rs"
+          for side in 416c875ac34e03d28cd255212857fe5838e3a63e 18cecd991fd3e8057b03fb6e184954169103c803; do
             git checkout -q -f --detach "$side"
+            cp "$RUNNER_TEMP/timing.rs" $t
+            printf '\n#[cfg(test)]\nmod tests_timing_rt;\n' >> crates/io/src/ifc/import.rs
             echo "== side $side" | tee -a timing.log
-            cargo test --release --locked -p ddc-io --lib timing_of_a_thousand -- --nocapture 2>&1 | tail -n 15 | tee -a timing.log
+            cargo test --release --locked -p ddc-io --lib timing_of_a_thousand -- --nocapture --test-threads=1 2>&1 | grep -E "^(TIMING|test result|error)|TIMING|panicked" | tee -a timing.log
           done
       - uses: actions/upload-artifact@v4
         if: always()

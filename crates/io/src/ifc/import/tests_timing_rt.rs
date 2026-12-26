@@ -40,3 +40,36 @@ fn measure(n: i32) {
     }
     println!("TIMING n={n}{line}");
 }
+
+/// A one-roof file imported again into a project that holds a million properties.
+#[test]
+fn timing_of_a_thousand_roofs_small_file_into_a_big_project() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let layer = LayerSpec { material: "Timber".into(), thickness: 0.2 };
+    let slab_type = m.add_slab_type("Roof", &[layer]).unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let kind = RoofKind::Footprint { ring, slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None };
+    m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+    let text = crate::ifc::export_ifc_with(&m, &Default::default()).unwrap().0;
+    let path = std::env::temp_dir().join(format!("ddc-timing-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut back = Model::open(&path).unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    back.sql()
+        .execute_batch(
+            "WITH RECURSIVE c(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM c WHERE i<999999) \
+             INSERT INTO prop(kind,ref,key,value,unit) \
+             SELECT 'wall', 1000000+i/8, 'Pset_Common.Name'||(i%8), 'some value text', '' FROM c",
+        )
+        .unwrap();
+    let mut line = String::new();
+    for run in 0..5 {
+        let t = std::time::Instant::now();
+        import_ifc(&mut back, text.as_bytes()).unwrap();
+        line += &format!(" | run {run}: reimport_ms={}", t.elapsed().as_millis());
+    }
+    println!("TIMING small-into-1M{line}");
+    drop(back);
+    let _ = std::fs::remove_file(&path);
+}
