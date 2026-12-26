@@ -665,6 +665,35 @@ impl WebEditor {
         self.with(|a| a.ed.delete_selection())
     }
 
+    /// What the plan waits for, so that a test acts on state and not on time, JSON
+    /// `{"armed": bool, "arc": bool, "points": n, "typed": text, "status": text or null}`.
+    pub fn input_state(&self) -> Result<String, JsValue> {
+        self.with(|a| {
+            let draft = a.ed.wall_draft();
+            serde_json::json!({"armed": a.ed.tool_armed(), "arc": a.ed.tool.arc, "points": draft.points.len(),
+                "typed": draft.input, "status": a.ed.status})
+            .to_string()
+        })
+    }
+
+    /// Where the section handles are drawn, JSON `{"x-": [x, y], ..., "plane": [x, y]}`, points.
+    pub fn section_grips(&self) -> Result<String, JsValue> {
+        self.with(|a| {
+            let v = &a.view;
+            let mut out = serde_json::Map::new();
+            for h in &v.boxed.placed {
+                let name = format!("{}{}", ["x", "y", "z"][h.face.axis], if h.face.hi { "+" } else { "-" });
+                out.insert(name, serde_json::json!([h.screen.x, h.screen.y]));
+            }
+            if let Some(r) = v.frame_rect() {
+                if let Some(q) = crate::view3d::free_plane::pull_at(v, r, r.width() / r.height()) {
+                    out.insert("plane".into(), serde_json::json!([q.x, q.y]));
+                }
+            }
+            serde_json::Value::Object(out).to_string()
+        })
+    }
+
     /// Wall start/end of wall `id`, JSON `[x0, y0, x1, y1]`, or null.
     pub fn wall_line(&self, id: f64) -> Result<String, JsValue> {
         self.with(|a| {
