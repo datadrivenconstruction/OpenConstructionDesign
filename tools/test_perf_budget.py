@@ -27,6 +27,7 @@ def status(rows):
     return {r[0]: r[4] for r in rows}
 
 
+WIDE_ORBIT = [0.7265, 0.9533, 1.0129, 1.0124, 0.9801]
 # 24 runs of 33 saves on each of two Windows machines, 100k elements, run 51945998104
 with open(os.path.join(b.ROOT, "tools", "save_samples_fixture.json"), encoding="utf-8") as f:
     SAVED = json.load(f)
@@ -80,8 +81,10 @@ class Judge(unittest.TestCase):
         def got(was, now):
             side = lambda v: line(calib=1.0, render_elements=20000, **b.aggregate_render([{"orbit_fps": x} for x in v]))
             return status(b.judge(side(was), side(now)))["orbit_fps"]
-        # run 51911013543, Windows: medians 0.79 and 0.25, scatter of this tree 2 %, of v2.0.8 over 34 % (its runs were not printed)
-        self.assertEqual(got([0.95, 0.80, 0.79, 0.70, 0.66], [0.248, 0.25, 0.25, 0.251, 0.253]), "worse")
+        # run 51944482294, Windows, 20k elements: v2.0.8 (scatter 29 %) against v2.1.2 and the join of 2.1.3
+        for now in ([0.3061, 0.3103, 0.2934, 0.3125, 0.3034], [0.6022, 0.5860, 0.5792, 0.5851, 0.5869]):
+            self.assertEqual(got(WIDE_ORBIT, now), "worse")
+            self.assertEqual(got(now, WIDE_ORBIT), "ok")
         steady = [1.00, 1.02, 0.98, 1.01, 1.03]
         self.assertEqual(got(steady, steady), "ok")
         self.assertEqual(got(steady, [x * 0.92 for x in steady]), "ok")
@@ -375,7 +378,7 @@ class Ledger(unittest.TestCase):
             self.assertEqual((b.render_judged(7, ["a", "b"], ["this", "v"], None, notes), asked), ([wide, wide], [7]))
         self.assertIn("no time for a second set", notes[-1])
         # open against the baseline and a loss in the pair: the loss stays
-        scattered = {"orbit_fps": 0.79, "orbit_samples": [0.95, 0.80, 0.79, 0.70, 0.66], "calib_secs": 0.03, "calib_secs_now": 0.03}
+        scattered = {"orbit_fps": 0.9801, "orbit_samples": WIDE_ORBIT, "calib_secs": 0.03, "calib_secs_now": 0.03}
         sets = [[less, still], [side(0.99, 1.0), still]]
         asked.clear()
         with mock.patch.object(b, "render_lines", lambda size, exes: asked.append(size) or sets[len(asked) - 1]):
