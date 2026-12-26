@@ -12,6 +12,7 @@ use rusqlite::Connection;
 use crate::{Error, Model};
 
 /// The crossings of a level: the cuts of every wall, and the walls that have any.
+#[derive(Default)]
 pub(crate) struct Crossed<'a> {
     pub cuts: Vec<Vec<Cut>>,
     walls: Vec<Wall<'a>>,
