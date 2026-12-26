@@ -781,6 +781,12 @@ impl Model {
         Ok(wall_arrangement(&self.db, level)?.rooms)
     }
 
+    /// [`Model::wall_regions`] of several levels, in the order given. (Arranging them on several
+    /// threads measured slower on a 4-core runner: the arrangement is memory-bound.)
+    pub fn wall_regions_many(&self, levels: &[i64]) -> Result<Vec<Vec<Region>>, Error> {
+        levels.iter().map(|&level| self.wall_regions(level)).collect()
+    }
+
     /// A slab for each enclosed room of a level (outline = inner wall faces).
     /// One operation; an error if there are no rooms.
     pub fn slabs_from_rooms(
