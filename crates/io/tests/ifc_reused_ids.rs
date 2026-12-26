@@ -439,3 +439,35 @@ fn changes_name_a_deleted_element_by_its_own_id() {
     let gone: Vec<i64> = m.local_changes(&source, false).unwrap().iter().filter(|c| c.kind == "wall").map(|c| c.id).collect();
     assert_eq!(gone, [last]);
 }
+
+/// A window deleted here with its wall and taken from the file goes on no other wall.
+#[test]
+fn a_window_taken_from_the_file_is_not_put_on_a_wall_drawn_here() {
+    let mut p = empty();
+    let [_, w] = [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
+    let family = p.load_family(&ddc_geom::component::gen::window(ddc_geom::component::gen::WindowKind::Fixed)).unwrap();
+    let ctype = p.comp_types(family).unwrap()[0].0;
+    p.add_opening_component(w, ctype, 2.0, Swing::default()).unwrap();
+    let before = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE opening SET along=4", []).unwrap();
+    let after = export_ifc(&p).unwrap();
+    for drawn_first in [false, true] {
+        let mut m = opened(&before);
+        let last = ids(&m, "wall")[1];
+        m.delete_wall(last).unwrap();
+        if drawn_first {
+            wall(&mut m, 9.0, 3.0);
+        }
+        read(&mut m, &after);
+        // covers the ids the last import gave out for a moment
+        for y in [12.0, 15.0] {
+            wall(&mut m, y, 3.0);
+        }
+        let picks: Vec<_> = m.conflicts(None).unwrap().iter().filter(|c| c.kind == "opening").map(|c| (c.id, Pick::Theirs)).collect();
+        assert!(!picks.is_empty(), "the window changed in the file");
+        m.resolve_conflicts(&picks).unwrap();
+        assert_eq!(ids(&m, "opening"), Vec::<i64>::new(), "drawn first: {drawn_first}");
+        read(&mut m, &after);
+        assert_eq!(ids(&m, "opening"), Vec::<i64>::new(), "its wall stays deleted");
+    }
+}
