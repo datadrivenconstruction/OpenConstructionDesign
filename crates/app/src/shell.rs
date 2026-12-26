@@ -541,8 +541,16 @@ impl EditorApp {
     pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
-        let rooms3d = Prefs::load().rooms_3d;
+        let rooms3d = Prefs::read().rooms_3d;
         Self::with_rooms(ed, rs, backend, rooms3d)
+    }
+
+    /// `saved`: the settings text of the last visit, as a browser keeps it.
+    pub fn with_saved(ed: Editor, rs: Option<&RenderState>, backend: String, saved: Option<&str>) -> Self {
+        let Some(prefs) = saved.map(Prefs::parse) else { return Self::new(ed, rs, backend) };
+        let mut app = Self::with_rooms(ed, rs, backend, prefs.rooms_3d);
+        app.prefs = prefs;
+        app
     }
 
     /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;

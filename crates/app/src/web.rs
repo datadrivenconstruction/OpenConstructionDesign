@@ -288,11 +288,9 @@ impl WebEditor {
                     let ed = if example { example_editor()? } else { Editor::new_in_memory()? };
                     let rs = cc.wgpu_render_state.as_ref();
                     let backend = rs.map(|r| format!("{:?}", r.adapter.get_info().backend)).unwrap_or_default();
-                    let mut app = EditorApp::new(ed, rs, backend);
                     // settings and window places of the last visit, from the browser's own storage
-                    if let Some(t) = crate::web_local::get(crate::prefs::WEB_KEY) {
-                        app.prefs = crate::prefs::Prefs::parse(&t);
-                    }
+                    let saved = crate::web_local::get(crate::prefs::WEB_KEY);
+                    let mut app = EditorApp::with_saved(ed, rs, backend, saved.as_deref());
                     crate::ui_kit::load_dialog_geometry_text(&crate::web_local::get(crate::ui_kit::dialog::WEB_KEY).unwrap_or_default());
                     if !crate::web_stop::hosted() {
                         let store = crate::web_keep::idb::Idb::new(cc.egui_ctx.clone());
