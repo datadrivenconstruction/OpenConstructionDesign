@@ -130,7 +130,8 @@
   ],
   "stage": "M3",
   "group": "build",
-  "priority": 3
+  "priority": 3,
+  "size": "large"
  },
  {
   "id": "arch.floor",
@@ -417,7 +418,8 @@
   "priority": 3,
   "variants": [
    "str.footing_all"
-  ]
+  ],
+  "size": "large"
  },
  {
   "id": "str.beam_system",
@@ -605,7 +607,8 @@
   ],
   "stage": "Mx",
   "group": "hvac",
-  "priority": 3
+  "priority": 3,
+  "size": "large"
  },
  {
   "id": "mep.terminal",
@@ -1142,7 +1145,8 @@
   "size": "large",
   "variants": [
    "mod.mirror_draw"
-  ]
+  ],
+  "priority": 1
  },
  {
   "id": "mod.mirror_draw",
