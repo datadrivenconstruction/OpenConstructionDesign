@@ -437,3 +437,13 @@ fn a_model_without_a_roof_exports_no_wall_links() {
     m.delete_roof(roof).unwrap();
     assert!(!text(&m, IfcSchema::Ifc4).contains("'DDC_WallTop'"));
 }
+
+#[test]
+fn the_link_is_no_property_of_the_wall() {
+    for schema in SCHEMAS {
+        let back = read(&text(&house(true).0, schema));
+        let mut st = back.sql().prepare("SELECT key || ' = ' || value FROM prop WHERE key || value LIKE '%WallTop%'").unwrap();
+        let left: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert!(left.is_empty(), "{schema:?}: {left:?}");
+    }
+}
