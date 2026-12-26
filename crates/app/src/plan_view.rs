@@ -906,6 +906,11 @@ impl PlanView {
             .filter(|_| !ed.tool_armed() && !ed.opening_mode)
             .and_then(|h| crate::pick_rules::hover_cached(ed, &self.b.vis, to_w(h)));
         let hot = self.pcycle.chosen().or(hot);
+        let hot_wall = hot.and_then(|s| match s {
+            Sel::Wall(id) => Some(id),
+            _ => None,
+        });
+        crate::constraints_ui::hover(ed, hot_wall, hover.map(to_w));
         let hot_cw = hot.filter(|s| matches!(s, Sel::Slab(_) | Sel::Curtain(_) | Sel::Panel(..)));
         let cls = crate::plan_range::classes(ed);
         // slabs of the level below that the view range reaches: halftone dashed outline

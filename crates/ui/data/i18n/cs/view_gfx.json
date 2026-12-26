@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Stupeň podrobnosti",
  "view_gfx.vv.thin": "Tenké čáry",
  "view_gfx.vv.marks": "Značky vazeb",
+ "view_gfx.vv.marks.tip": "Zapnuto: značky všech stěn na tomto podlaží. Vypnuto: jen u vybraných stěn a stěny pod kurzorem.",
  "view_gfx.vv.tab.categories": "Kategorie",
  "view_gfx.vv.tab.filters": "Filtry",
  "view_gfx.vv.category": "Kategorie",

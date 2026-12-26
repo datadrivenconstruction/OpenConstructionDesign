@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "רמת פירוט",
  "view_gfx.vv.thin": "קווים דקים",
  "view_gfx.vv.marks": "סימוני אילוצים",
+ "view_gfx.vv.marks.tip": "פעיל: סימנים של כל הקירות בקומה זו. כבוי: רק של הקירות הנבחרים ושל הקיר שמתחת לסמן.",
  "view_gfx.vv.tab.categories": "קטגוריות",
  "view_gfx.vv.tab.filters": "מסננים",
  "view_gfx.vv.category": "קטגוריה",

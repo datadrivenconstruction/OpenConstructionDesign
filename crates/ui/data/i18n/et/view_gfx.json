@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Detailsuse tase",
  "view_gfx.vv.thin": "Õhukesed jooned",
  "view_gfx.vv.marks": "Piirangute märgid",
+ "view_gfx.vv.marks.tip": "Sees: selle korruse kõigi seinte märgid. Väljas: ainult valitud seinte ja kursori all oleva seina märgid.",
  "view_gfx.vv.tab.categories": "Kategooriad",
  "view_gfx.vv.tab.filters": "Filtrid",
  "view_gfx.vv.category": "Kategooria",

@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Tingkat detail",
  "view_gfx.vv.thin": "Garis tipis",
  "view_gfx.vv.marks": "Tanda batasan",
+ "view_gfx.vv.marks.tip": "Aktif: tanda semua dinding di lantai ini. Nonaktif: hanya dinding terpilih dan dinding di bawah penunjuk.",
  "view_gfx.vv.tab.categories": "Kategori",
  "view_gfx.vv.tab.filters": "Filter",
  "view_gfx.vv.category": "Kategori",

@@ -229,6 +229,8 @@ pub struct Marker {
     pub id: i64,
     /// The wall the badge sits on.
     pub wall: i64,
+    /// That wall's ends.
+    pub axis: (V2, V2),
     pub at: V2,
     pub kind: ConstraintKind,
     /// Locked length in the project units; the stored value (metres) is never changed.
@@ -286,10 +288,11 @@ pub fn markers_in(m: &Model, ru: bool, u: Units) -> Vec<Marker> {
         let d = b - a;
         let t = d * (1.0 / d.len().max(1e-12));
         let n = v2(-t.y, t.x);
-        let p = (a + b) * 0.5 + t * (0.45 * k as f64) - n * 0.35;
+        let p = (a + b) * 0.5 + t * (0.45 * k as f64) - n * MARK_OFF;
         out.push(Marker {
             id,
             wall: w,
+            axis: (a, b),
             at: p,
             kind: s.kind,
             value: value_text(s.kind, s.value, ru, u),
@@ -308,8 +311,33 @@ pub fn marker_size(text_w: f32, line_h: f32) -> egui::Vec2 {
     )
 }
 
-/// The badges this plan shows: those of the walls it shows (`ed.walls` holds them during a frame),
-/// inside its crop region; with the marks switched off only those of the selected walls.
+/// Distance of a badge from its wall's axis.
+const MARK_OFF: f64 = 0.35;
+
+/// Keeps `ed.mark_hover`, the wall whose badges the pointer brings up: the one under it (`hot`). It stays
+/// while the pointer goes over to a badge, where nothing or another wall may be under it.
+pub(crate) fn hover(ed: &mut Editor, hot: Option<i64>, at: Option<V2>) {
+    let Some(p) = at else {
+        ed.mark_hover = None;
+        return;
+    };
+    if let Some(w) = ed.mark_hover.filter(|&w| hot != Some(w)) {
+        let r = ed.tool.radius;
+        let near = |m: &Marker| {
+            let (a, b) = m.axis;
+            let d = b - a;
+            let s = ((p - a).x * d.x + (p - a).y * d.y) / d.len().max(1e-12).powi(2);
+            (m.at - p).len() <= r || (hot.is_none() && (a + d * s.clamp(0.0, 1.0) - p).len() <= MARK_OFF + r)
+        };
+        if kept_markers(ed).iter().any(|m| m.wall == w && near(m)) {
+            return;
+        }
+    }
+    ed.mark_hover = hot;
+}
+
+/// The badges this plan shows: of the selected walls and the one under the pointer, or with the view's
+/// switch on of every wall; only walls it shows (`ed.walls` holds them during a frame), inside its crop region.
 fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
     if all.is_empty() {
         return vec![];
@@ -322,10 +350,11 @@ fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
             (c[0].min(c[2])..=c[0].max(c[2])).contains(&p.x) && (c[1].min(c[3])..=c[1].max(c[3])).contains(&p.y)
         })
     };
-    let hide = ed.model.view_gfx(v).is_ok_and(|g| g.effective.hide_marks);
-    let sel = if hide { selected_walls(ed) } else { vec![] };
+    let every = ed.model.view_gfx(v).is_ok_and(|g| g.effective.show_marks);
+    let mut near = if every { vec![] } else { selected_walls(ed) };
+    near.extend(ed.mark_hover);
     all.iter()
-        .filter(|m| walls.contains(&m.wall) && inside(m.at) && (!hide || sel.contains(&m.wall)))
+        .filter(|m| walls.contains(&m.wall) && inside(m.at) && (every || near.contains(&m.wall)))
         .collect()
 }
 
@@ -589,8 +618,15 @@ mod tests {
         ConstraintKind::TopToLevel,
     ];
 
+    fn switch_marks(ed: &mut Editor, on: bool) {
+        let v = ddc_model::ViewKey::Plan(ed.level);
+        let mut g = ed.model.view_gfx(v).unwrap().own;
+        g.show_marks = on;
+        ed.model.set_view_gfx(v, &g).unwrap();
+    }
+
     #[test]
-    fn marks_switched_off_leave_only_those_of_the_selection() {
+    fn marks_are_those_of_the_selection_until_the_view_shows_all() {
         let mut ed = Editor::new_in_memory().unwrap();
         crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 2.0), (5.0, 2.0))]);
         let (a, b) = (ed.walls[0].id, ed.walls[1].id);
@@ -599,27 +635,49 @@ mod tests {
         }
         ed.reload().unwrap();
         let all = markers(&ed.model);
-        assert_eq!(shown(&ed, &all).len(), 2, "on by default");
-
-        let v = ddc_model::ViewKey::Plan(ed.level);
-        let set = |ed: &mut Editor, hide: bool| {
-            let mut g = ed.model.view_gfx(v).unwrap().own;
-            g.hide_marks = hide;
-            ed.model.set_view_gfx(v, &g).unwrap();
-        };
-        set(&mut ed, true);
-        assert!(shown(&ed, &all).is_empty());
+        let walls = |ed: &Editor| shown(ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>();
+        assert!(walls(&ed).is_empty(), "nothing selected");
         // an unseen badge takes no click: the click would delete its constraint
         ed.tool.radius = 0.1;
         assert!(!click(&mut ed, all[0].at));
         assert_eq!(ed.model.constraints().unwrap().len(), 2);
         ed.selection = vec![Sel::Wall(a)];
-        assert_eq!(shown(&ed, &all).len(), 1);
+        assert_eq!(walls(&ed), vec![a]);
         ed.selection = vec![Sel::Wall(b)];
-        assert_eq!(shown(&ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>(), vec![b]);
+        assert_eq!(walls(&ed), vec![b]);
         ed.selection.clear();
-        set(&mut ed, false);
-        assert_eq!(shown(&ed, &all).len(), 2);
+        switch_marks(&mut ed, true);
+        assert_eq!(walls(&ed).len(), 2);
+        switch_marks(&mut ed, false);
+        // the lock opens from the selected wall
+        ed.selection = vec![Sel::Wall(a)];
+        assert!(click(&mut ed, all.iter().find(|m| m.wall == a).unwrap().at));
+        assert_eq!(ed.model.constraints().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_pointer_brings_up_a_walls_marks_and_can_reach_them() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 2.0), (5.0, 2.0))]);
+        let a = ed.walls[0].id;
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockLength, walls: vec![a], value: None }).unwrap();
+        ed.reload().unwrap();
+        let all = markers(&ed.model);
+        let at = all[0].at;
+        ed.tool.radius = 0.05;
+        hover(&mut ed, Some(a), Some(v2(1.0, 0.0)));
+        assert_eq!(shown(&ed, &all).len(), 1);
+        // between the wall and its badge nothing is under the pointer
+        hover(&mut ed, None, Some(v2(at.x, at.y * 0.6)));
+        hover(&mut ed, None, Some(at));
+        assert_eq!(shown(&ed, &all).len(), 1);
+        hover(&mut ed, None, Some(v2(2.0, 1.2)));
+        assert!(shown(&ed, &all).is_empty(), "the pointer left the wall");
+        assert!(!click(&mut ed, at));
+        hover(&mut ed, Some(a), Some(v2(1.0, 0.0)));
+        hover(&mut ed, None, Some(at));
+        assert!(click(&mut ed, at));
+        assert!(ed.model.constraints().unwrap().is_empty());
     }
 
     #[test]
@@ -637,6 +695,7 @@ mod tests {
         let all = markers(&ed.model);
         let at = |w: i64| all.iter().find(|m| m.wall == w).unwrap().at;
         ed.tool.radius = 0.1;
+        switch_marks(&mut ed, true);
         // the wall of the storey above
         assert_eq!(shown(&ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>(), vec![low]);
         assert!(!click(&mut ed, at(high)));
@@ -655,11 +714,11 @@ mod tests {
         let mut m = Model::open(path).unwrap();
         let v = ddc_model::ViewKey::Plan(m.add_level("L1", 0.0).unwrap());
         let mut g = m.view_gfx(v).unwrap().own;
-        assert!(!g.hide_marks && !g.to_json().contains("hide_marks"));
-        g.hide_marks = true;
+        assert!(!g.show_marks && !g.to_json().contains("show_marks"));
+        g.show_marks = true;
         m.set_view_gfx(v, &g).unwrap();
         drop(m);
-        let again = Model::open(path).unwrap().view_gfx(v).unwrap().effective.hide_marks;
+        let again = Model::open(path).unwrap().view_gfx(v).unwrap().effective.show_marks;
         let _ = std::fs::remove_file(path);
         assert!(again);
     }

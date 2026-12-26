@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Nivel de detalle",
  "view_gfx.vv.thin": "Líneas finas",
  "view_gfx.vv.marks": "Marcas de restricción",
+ "view_gfx.vv.marks.tip": "Activado: marcas de todos los muros de esta planta. Desactivado: solo de los muros seleccionados y del muro bajo el puntero.",
  "view_gfx.vv.tab.categories": "Categorías",
  "view_gfx.vv.tab.filters": "Filtros",
  "view_gfx.vv.category": "Categoría",

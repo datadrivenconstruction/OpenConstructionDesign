@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Detailniveau",
  "view_gfx.vv.thin": "Dunne lijnen",
  "view_gfx.vv.marks": "Beperkingssymbolen",
+ "view_gfx.vv.marks.tip": "Aan: markeringen van alle wanden op deze verdieping. Uit: alleen van geselecteerde wanden en de wand onder de aanwijzer.",
  "view_gfx.vv.tab.categories": "Categorieën",
  "view_gfx.vv.tab.filters": "Filterinstellingen",
  "view_gfx.vv.category": "Categorie",

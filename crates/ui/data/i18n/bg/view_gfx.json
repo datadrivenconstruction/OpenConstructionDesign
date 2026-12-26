@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Ниво на детайлност",
  "view_gfx.vv.thin": "Тънки линии",
  "view_gfx.vv.marks": "Знаци за ограничения",
+ "view_gfx.vv.marks.tip": "Включено: знаците на всички стени от този етаж. Изключено: само на избраните стени и на стената под курсора.",
  "view_gfx.vv.tab.categories": "Категории",
  "view_gfx.vv.tab.filters": "Филтри",
  "view_gfx.vv.category": "Категория",

@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Razina detalja",
  "view_gfx.vv.thin": "Tanke linije",
  "view_gfx.vv.marks": "Oznake ograničenja",
+ "view_gfx.vv.marks.tip": "Uključeno: oznake svih zidova ove etaže. Isključeno: samo odabranih zidova i zida pod pokazivačem.",
  "view_gfx.vv.tab.categories": "Kategorije",
  "view_gfx.vv.tab.filters": "Filtri",
  "view_gfx.vv.category": "Kategorija",

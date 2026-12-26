@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Nivel de detaliu",
  "view_gfx.vv.thin": "Linii subțiri",
  "view_gfx.vv.marks": "Marcaje de constrângere",
+ "view_gfx.vv.marks.tip": "Activat: marcajele tuturor pereților de pe acest nivel. Dezactivat: doar ale pereților selectați și ale peretelui de sub cursor.",
  "view_gfx.vv.tab.categories": "Categorii",
  "view_gfx.vv.tab.filters": "Filtre",
  "view_gfx.vv.category": "Categorie",

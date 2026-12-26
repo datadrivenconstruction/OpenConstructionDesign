@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Detailgrad",
  "view_gfx.vv.thin": "Dünne Linien",
  "view_gfx.vv.marks": "Abhängigkeitssymbole",
+ "view_gfx.vv.marks.tip": "Ein: Symbole aller Wände dieses Geschosses. Aus: nur die der ausgewählten Wände und der Wand unter dem Mauszeiger.",
  "view_gfx.vv.tab.categories": "Kategorien",
  "view_gfx.vv.tab.filters": "Filter",
  "view_gfx.vv.category": "Kategorie",

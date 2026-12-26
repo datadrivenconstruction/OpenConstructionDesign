@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Detaljitaso",
  "view_gfx.vv.thin": "Ohuet viivat",
  "view_gfx.vv.marks": "Rajoitemerkit",
+ "view_gfx.vv.marks.tip": "Päällä: tämän kerroksen kaikkien seinien merkit. Pois: vain valittujen seinien ja osoittimen alla olevan seinän merkit.",
  "view_gfx.vv.tab.categories": "Luokat",
  "view_gfx.vv.tab.filters": "Suodattimet",
  "view_gfx.vv.category": "Luokka",

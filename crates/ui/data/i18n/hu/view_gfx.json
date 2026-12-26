@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Részletességi szint",
  "view_gfx.vv.thin": "Vékony vonalak",
  "view_gfx.vv.marks": "Kényszerjelölések",
+ "view_gfx.vv.marks.tip": "Be: a szint összes falának jelei. Ki: csak a kijelölt falaké és a mutató alatti falé.",
  "view_gfx.vv.tab.categories": "Kategóriák",
  "view_gfx.vv.tab.filters": "Szűrők",
  "view_gfx.vv.category": "Kategória",

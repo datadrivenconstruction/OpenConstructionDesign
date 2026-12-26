@@ -65,6 +65,7 @@
  "view_gfx.vv.detail": "Детализация",
  "view_gfx.vv.thin": "Тонкие линии",
  "view_gfx.vv.marks": "Значки зависимостей",
+ "view_gfx.vv.marks.tip": "Вкл.: значки всех стен этого этажа. Выкл.: только выбранных стен и стены под курсором.",
  "view_gfx.vv.tab.categories": "Категории",
  "view_gfx.vv.tab.filters": "Фильтры",
  "view_gfx.vv.category": "Категория",

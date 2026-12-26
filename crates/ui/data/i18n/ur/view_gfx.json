@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "تفصیل کی سطح",
  "view_gfx.vv.thin": "باریک لائنیں",
  "view_gfx.vv.marks": "پابندی کے نشان",
+ "view_gfx.vv.marks.tip": "آن: اس منزل کی تمام دیواروں کے نشانات۔ آف: صرف منتخب دیواروں اور پوائنٹر کے نیچے والی دیوار کے۔",
  "view_gfx.vv.tab.categories": "زمرے",
  "view_gfx.vv.tab.filters": "فلٹرز",
  "view_gfx.vv.category": "زمرہ",

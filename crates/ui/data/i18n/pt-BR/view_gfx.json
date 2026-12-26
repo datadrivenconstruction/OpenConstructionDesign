@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Nível de detalhe",
  "view_gfx.vv.thin": "Linhas finas",
  "view_gfx.vv.marks": "Marcas de restrição",
+ "view_gfx.vv.marks.tip": "Ligado: marcas de todas as paredes deste pavimento. Desligado: somente das paredes selecionadas e da parede sob o ponteiro.",
  "view_gfx.vv.tab.categories": "Categorias",
  "view_gfx.vv.tab.filters": "Filtros",
  "view_gfx.vv.category": "Categoria",

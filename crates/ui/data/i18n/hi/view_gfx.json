@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "विवरण स्तर",
  "view_gfx.vv.thin": "पतली रेखाएँ",
  "view_gfx.vv.marks": "बाध्यता चिह्न",
+ "view_gfx.vv.marks.tip": "चालू: इस मंज़िल की सभी दीवारों के चिह्न। बंद: केवल चुनी गई दीवारों और पॉइंटर के नीचे वाली दीवार के चिह्न।",
  "view_gfx.vv.tab.categories": "श्रेणियाँ",
  "view_gfx.vv.tab.filters": "फ़िल्टर",
  "view_gfx.vv.category": "श्रेणी",

@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Poziom szczegółowości",
  "view_gfx.vv.thin": "Linie cienkie",
  "view_gfx.vv.marks": "Znaczniki więzów",
+ "view_gfx.vv.marks.tip": "Włączone: znaczniki wszystkich ścian na tej kondygnacji. Wyłączone: tylko zaznaczonych ścian i ściany pod wskaźnikiem.",
  "view_gfx.vv.tab.categories": "Kategorie",
  "view_gfx.vv.tab.filters": "Filtry",
  "view_gfx.vv.category": "Kategoria",

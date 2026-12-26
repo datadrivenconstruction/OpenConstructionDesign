@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "مستوى التفاصيل",
  "view_gfx.vv.thin": "الخطوط الرفيعة",
  "view_gfx.vv.marks": "علامات القيود",
+ "view_gfx.vv.marks.tip": "مفعّل: علامات كل الجدران في هذا الطابق. معطّل: علامات الجدران المحددة والجدار تحت المؤشر فقط.",
  "view_gfx.vv.tab.categories": "الفئات",
  "view_gfx.vv.tab.filters": "المرشحات",
  "view_gfx.vv.category": "الفئة",

@@ -242,14 +242,14 @@ fn graphics_get(m: &Model, v: ViewKey) -> Result<String, Error> {
 fn graphics_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
     // from_json falls back to the defaults on bad text: refuse it instead of resetting the view
     if !matches!(serde_json::from_str::<J>(t), Ok(J::Object(_))) {
-        return bad("graphics is the JSON object elem_describe shows (categories, grids_3d, show_loads, hide_marks, filters, range)");
+        return bad("graphics is the JSON object elem_describe shows (categories, grids_3d, show_loads, show_marks, filters, range)");
     }
     let new = ViewGfx::from_json(t);
     gfx_edit(m, v, |g| {
         g.categories = new.categories;
         g.grids_3d = new.grids_3d;
         g.show_loads = new.show_loads;
-        g.hide_marks = new.hide_marks;
+        g.show_marks = new.show_marks;
         g.filters = new.filters;
         g.range = new.range;
         Ok(())
@@ -326,7 +326,7 @@ macro_rules! view_fields {
         [
             field!($t, "detail", "choice", "coarse, medium or fine", [],
                 |m, id| detail_get(m, key_of($t, id)?), |m, id, t| detail_set(m, key_of($t, id)?, t)),
-            field!($t, "graphics", "list", "JSON: categories (visible, overrides), grids_3d (true shows grids and reference planes in view_3d), show_loads (true draws load values), hide_marks (true leaves constraint marks of unselected walls off the plan), filters, range", [],
+            field!($t, "graphics", "list", "JSON: categories (visible, overrides), grids_3d (true shows grids and reference planes in view_3d), show_loads (true draws load values), show_marks (true draws every constraint mark on the plan, not only those of selected and pointed-at walls), filters, range", [],
                 |m, id| graphics_get(m, key_of($t, id)?), |m, id, t| graphics_set(m, key_of($t, id)?, t)),
             field!($t, "phase", "list", "[phase id or name, filter: off, complete, existing, demolition, project, new or all]", [],
                 |m, id| phase_get(m, key_of($t, id)?), |m, id, t| phase_set(m, key_of($t, id)?, t)),

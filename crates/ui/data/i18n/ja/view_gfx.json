@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "詳細度",
  "view_gfx.vv.thin": "細線",
  "view_gfx.vv.marks": "拘束マーク",
+ "view_gfx.vv.marks.tip": "オン: この階のすべての壁のマーク。オフ: 選択した壁とポインター下の壁のマークのみ。",
  "view_gfx.vv.tab.categories": "カテゴリ",
  "view_gfx.vv.tab.filters": "フィルタ",
  "view_gfx.vv.category": "カテゴリ",

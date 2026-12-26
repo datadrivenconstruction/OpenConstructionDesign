@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Деталь деңгейі",
  "view_gfx.vv.thin": "Жұқа сызықтар",
  "view_gfx.vv.marks": "Шектеу белгілері",
+ "view_gfx.vv.marks.tip": "Қосулы: осы қабаттағы барлық қабырғаның белгілері. Өшірулі: тек таңдалған қабырғалардың және меңзер астындағы қабырғаның белгілері.",
  "view_gfx.vv.tab.categories": "Санаттар",
  "view_gfx.vv.tab.filters": "Сүзгілер",
  "view_gfx.vv.category": "Санат",

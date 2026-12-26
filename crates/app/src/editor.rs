@@ -395,6 +395,8 @@ pub struct Editor {
     pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
     pub(crate) markers_memo: crate::constraints_ui::Kept,
+    /// Wall whose badges the plan pointer brings up, see `constraints_ui::hover`.
+    pub(crate) mark_hover: Option<i64>,
     /// Highest revision handed out, also when a level walk put an older one back.
     pub(crate) rev_top: u64,
     /// Curtain walls and floor slabs of the current level, glazing lines in plan.
@@ -652,6 +654,7 @@ impl Editor {
             placed_memo: Default::default(),
             ann_memo: Default::default(),
             markers_memo: Default::default(),
+            mark_hover: None,
             rev_top: 0,
             curtains: vec![],
             slabs: vec![],

@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Detail level",
  "view_gfx.vv.thin": "Thin lines",
  "view_gfx.vv.marks": "Constraint marks",
+ "view_gfx.vv.marks.tip": "On: marks of every wall on this storey. Off: only of selected walls and the wall under the pointer.",
  "view_gfx.vv.tab.categories": "Categories",
  "view_gfx.vv.tab.filters": "Filters",
  "view_gfx.vv.category": "Category",

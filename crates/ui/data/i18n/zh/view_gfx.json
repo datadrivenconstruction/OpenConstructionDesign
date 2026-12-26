@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "详细程度",
  "view_gfx.vv.thin": "细线",
  "view_gfx.vv.marks": "约束标记",
+ "view_gfx.vv.marks.tip": "开启：显示本层所有墙的标记。关闭：仅显示所选墙和指针下墙的标记。",
  "view_gfx.vv.tab.categories": "类别",
  "view_gfx.vv.tab.filters": "过滤器",
  "view_gfx.vv.category": "类别",

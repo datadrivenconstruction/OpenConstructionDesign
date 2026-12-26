@@ -64,6 +64,7 @@
  "view_gfx.vv.detail": "Detaljeniveau",
  "view_gfx.vv.thin": "Tynde linjer",
  "view_gfx.vv.marks": "Bindingsmarkører",
+ "view_gfx.vv.marks.tip": "Til: mærker for alle vægge på denne etage. Fra: kun for valgte vægge og væggen under markøren.",
  "view_gfx.vv.tab.categories": "Kategorier",
  "view_gfx.vv.tab.filters": "Filtre",
  "view_gfx.vv.category": "Kategori",
