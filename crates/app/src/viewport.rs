@@ -32,6 +32,8 @@ pub struct Viewport {
     pub render_words: Option<String>,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
+    /// `sel_set` is one shown range (a clash, a picked face) and not the selection.
+    lone: bool,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
     pub reveal: Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
     /// Playback scale and frame: the camera smoothly keeps the batch being worked on in view.
@@ -161,6 +163,7 @@ impl Viewport {
             settings: Default::default(),
             render_words: None,
             sel_set: std::sync::Arc::from(Vec::new()),
+            lone: false,
             reveal: None,
             follow: None,
             sel_cache: Default::default(),
@@ -224,6 +227,7 @@ impl Viewport {
     pub fn share_from(&mut self, main: &Viewport) {
         self.highlight = main.highlight;
         self.sel_set = main.sel_set.clone();
+        self.lone = main.lone;
         self.reveal = main.reveal.clone();
         self.hovered = main.hovered;
         self.hover_range = main.hover_range;
@@ -269,10 +273,10 @@ impl Viewport {
         scene.visible_box(crate::scene_ids::SITE, |c| cov[usize::from(c)] > 0.0).or(scene.focus)
     }
 
-    /// Box of everything selected.
+    /// Box of everything selected, or of the one range shown instead of it.
     fn sel_box(&self, scene: &Scene) -> Option<Aabb> {
         match (scene.bounds_of_set(&self.sel_set), self.nav.picked) {
-            (Some(mut a), Some(b)) => {
+            (Some(mut a), Some(b)) if !self.lone => {
                 a.union(&b);
                 Some(a)
             }
@@ -672,12 +676,14 @@ impl Viewport {
     pub fn highlight_one(&mut self, r: Option<(u32, u32)>) {
         self.highlight = r;
         self.sel_set = r.into_iter().collect::<Vec<_>>().into();
+        self.lone = r.is_some();
     }
 
     /// The whole selection: `highlight` is its first item, `set` all of it (merged).
     pub fn highlight_set(&mut self, first: Option<(u32, u32)>, set: std::sync::Arc<[(u32, u32)]>) {
         self.highlight = first;
         self.sel_set = set;
+        self.lone = false;
     }
 
     /// 3D view rectangle in the last frame.

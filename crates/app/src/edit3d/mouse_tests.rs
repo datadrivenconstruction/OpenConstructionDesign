@@ -111,6 +111,23 @@ fn an_orbit_turns_around_the_middle_of_the_selection_and_the_model_without_one()
     assert!(near_xy(p, 1.5, 4.0) && moved < 1.0, "nothing selected: {p:?} {moved}");
 }
 
+/// A clash or a picked face is shown instead of the selection: the view turns around it alone.
+#[test]
+fn a_shown_clash_sets_the_pivot_and_not_the_old_selection() {
+    let (mut r, a, b) = two_walls(Scheme::Pro, 8.0);
+    r.ed.selection = vec![Sel::Wall(b)];
+    let range = r.ed.highlight().expect("the wall is in the scene");
+    r.ed.selection = vec![Sel::Wall(a)];
+    r.view.highlight_one(Some(range));
+    r.frame(vec![]);
+    let p = r.view.orbit_pivot(&r.scene).unwrap();
+    assert!(near_xy(p, 1.5, 8.0), "the clash: {p:?}");
+    r.view.highlight_set(Some(range), vec![range].into());
+    r.frame(vec![]);
+    let p = r.view.orbit_pivot(&r.scene).unwrap();
+    assert!(near_xy(p, 1.5, 4.0), "the selection, both walls: {p:?}");
+}
+
 /// The option off: the point under the cursor, unless something is selected.
 #[test]
 fn the_orbit_option_turns_around_the_point_under_the_cursor() {
