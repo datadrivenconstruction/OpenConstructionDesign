@@ -1,8 +1,8 @@
 name: scatter probe
-# Throwaway: scatter of the short figures of the scale test, same program many times on one machine. Never to land.
+# Throwaway: 33 saves in each of 24 runs of the same program, wall and processor time, on two machines. Never to land.
 on:
   push:
-    branches: [fix/scatter-probe2-213]
+    branches: [fix/scatter-probe3-213]
 permissions:
   contents: read
 env:
@@ -10,14 +10,13 @@ env:
   CARGO_INCREMENTAL: "0"
 jobs:
   scatter:
-    name: scatter ${{ matrix.machine }} (${{ matrix.os }})
+    name: scatter ${{ matrix.machine }} (windows-latest)
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
         machine: [1, 2]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    runs-on: windows-latest
+    timeout-minutes: 200
     defaults:
       run:
         shell: bash
@@ -29,54 +28,22 @@ jobs:
         run: |
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
-      - name: system libraries
-        if: ${{ runner.os == 'Linux' }}
-        timeout-minutes: 10
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
       - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
         with:
-          shared-key: perf-release-${{ matrix.os }}
+          shared-key: perf-release-windows-latest
           cache-workspace-crates: true
           save-if: false
       - name: build
         timeout-minutes: 60
         run: cargo test -q --release --locked -p ddc-app --lib --no-run
-      - name: 24 samples
-        timeout-minutes: 65
+      - name: 24 runs
+        timeout-minutes: 110
         env:
           DDC_SCALE_N: "100000"
           DDC_SCALE_REPS: "3"
+          DDC_SCALE_SAVES: "33"
         run: |
           for i in $(seq 24); do
-            cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::scale_budget::scale_budget_line 2>&1 | grep -E "^SCALE-LINE|panicked|^error" || echo "SAMPLE $i no result"
+            cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::scale_budget::scale_budget_line 2>&1 | grep -E "^SCALE-LINE|^SAVES|panicked|^error" || echo "SAMPLE $i no result"
           done
-  pair:
-    name: pair 250000 (windows-latest)
-    runs-on: windows-latest
-    timeout-minutes: 330
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        timeout-minutes: 10
-      - name: toolchain
-        timeout-minutes: 10
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - uses: actions/setup-python@v5
-        timeout-minutes: 5
-        with:
-          python-version: "3.12"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: perf-release-windows-latest
-          cache-workspace-crates: true
-          save-if: false
-      - name: build the application (release)
-        timeout-minutes: 60
-        run: cargo build -q --release --locked -p ddc-app
-      - name: scale budget
-        timeout-minutes: 250
-        run: PYTHONIOENCODING=utf-8 python tools/perf_budget.py --sizes 250000 --ab-ref v2.1.2

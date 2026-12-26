@@ -28,6 +28,26 @@ fn phase(name: &str, t0: Instant) {
     eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());
 }
 
+/// Processor time of this process, all threads, user and kernel.
+#[cfg(windows)]
+fn cpu_ms() -> f64 {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn GetProcessTimes(h: isize, made: *mut u64, end: *mut u64, kernel: *mut u64, user: *mut u64) -> i32;
+    }
+    let (mut a, mut b, mut k, mut u) = (0u64, 0u64, 0u64, 0u64);
+    // SAFETY: four writable FILETIME sized values.
+    let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut k, &mut u) };
+    assert!(ok != 0);
+    (k + u) as f64 / 1e4
+}
+
+#[cfg(not(windows))]
+fn cpu_ms() -> f64 {
+    0.0
+}
+
 fn r2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
@@ -67,17 +87,25 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     phase("build", t0);
 
     let file = dir.join("scale.ddc");
-    let t = Instant::now();
+    let (c, t) = (cpu_ms(), Instant::now());
     m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
-    let save_ms = ms(t);
+    let (save_ms, save_cpu) = (ms(t), cpu_ms() - c);
     let saved = std::fs::metadata(&file).unwrap().len();
     // the same model once more, whole and to a file of its own: saving scatters most of all
-    let again = dir.join("scale_again.ddc");
-    let t = Instant::now();
-    m.save_project_to(&again, &mut |_, _| Ok(())).unwrap();
-    let save2_ms = ms(t);
-    assert_eq!(std::fs::metadata(&again).unwrap().len(), saved, "the second save wrote another file");
-    std::fs::remove_file(&again).unwrap();
+    let (mut walls, mut cpus) = (vec![save_ms], vec![save_cpu]);
+    let n: usize = std::env::var("DDC_SCALE_SAVES").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
+    for i in 1..n {
+        let again = dir.join(format!("scale_again_{i}.ddc"));
+        let (c, t) = (cpu_ms(), Instant::now());
+        m.save_project_to(&again, &mut |_, _| Ok(())).unwrap();
+        walls.push(ms(t));
+        cpus.push(cpu_ms() - c);
+        assert_eq!(std::fs::metadata(&again).unwrap().len(), saved, "a later save wrote another file");
+        std::fs::remove_file(&again).unwrap();
+    }
+    let save2_ms = walls[1];
+    let r = |v: &[f64]| v.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(",");
+    eprintln!("SAVES wall {} cpu {}", r(&walls), r(&cpus));
     phase("save", t0);
     let file_mb = saved as f64 / 1e6;
     drop(m);
