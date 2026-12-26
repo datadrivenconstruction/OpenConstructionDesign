@@ -792,7 +792,6 @@ mod tests {
 
     /// Open time of a generated big model: the old path ran the page check and the scan before
     /// the first frame; a sealed file runs only the page check.
-    #[test]
     fn a_sealed_big_model_opens_faster_than_one_that_needs_both_scans() {
         let sealed = saved("big", 1_500_000);
         let foreign = tmp("big-foreign");
@@ -822,5 +821,67 @@ mod tests {
         assert!(fast < slow * 0.9, "sealed {fast:.3} s is not faster than both scans {slow:.3} s");
         rm(&sealed);
         rm(&foreign);
+    }
+
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn seal_again_00() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_01() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_02() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_03() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_04() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_05() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_06() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_07() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_08() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
+    }
+
+    #[test]
+    fn seal_again_09() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        a_sealed_big_model_opens_faster_than_one_that_needs_both_scans();
     }
 }
