@@ -392,10 +392,12 @@ fn recreate(
     }
     if kind == "opening" {
         let host = base.vals.get("wall").and_then(J::as_i64).unwrap_or(0);
-        // a wall without a link of this file got the id later: the next import finds the right one
+        // the id may be another wall's now: one without a link of this file, or a new one of the
+        // file while the link of the old wall is dead. The next import finds the right wall
         let n: i64 = db.query_row(
             "SELECT count(*) FROM wall WHERE id=?1 AND id IN \
-             (SELECT ref FROM ext_ref WHERE source=?2 AND kind='wall')",
+             (SELECT ref FROM ext_ref WHERE source=?2 AND kind='wall') AND NOT EXISTS \
+             (SELECT 1 FROM ext_ref WHERE source=?2 AND kind='wall' AND ref=-?1)",
             params![host, source],
             |r| r.get(0),
         )?;
