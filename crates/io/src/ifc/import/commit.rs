@@ -1478,6 +1478,9 @@ pub(in crate::ifc) fn commit_with_ctl(
                 join = db.query_row("SELECT id FROM roof WHERE id=?1", [row], |r| r.get(0)).optional()?;
             }
         }
+        // a target that stays deleted here goes with `bury`: nothing may name its row
+        let found = join.is_some();
+        let join = join.filter(|t| !lk.zombies.contains(&("roof", *t)));
         if !pinned && x.join.is_some() && join.is_none() {
             lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
         }
@@ -1498,7 +1501,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             id,
             "~ext",
             // a join that could not be written is taken up again when its target comes back
-            format!("{:?} {:?} {}", x.arcs, x.join, join.is_some()),
+            format!("{:?} {:?} {found}", x.arcs, x.join),
             pinned,
             "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1",
             |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join),

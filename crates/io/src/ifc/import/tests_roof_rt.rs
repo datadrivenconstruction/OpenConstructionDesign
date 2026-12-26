@@ -542,3 +542,32 @@ fn a_join_to_a_roof_kept_as_edited_stays() {
         same_roof(&mine, &shot(&dst), &format!("{schema:?}"));
     }
 }
+
+/// A roof new in the file, joined to one deleted here, names no dead row.
+#[test]
+fn a_join_to_a_roof_deleted_here_is_not_written() {
+    let main_only: Build = |m, lv, st| {
+        let deg = 0.5f64.atan().to_degrees();
+        let kind = RoofKind::Footprint { ring: rect(20.0, 10.0), slopes: vec![Some(deg), None, Some(deg), None], mansard: None };
+        add(m, lv, st, 3.0, kind);
+    };
+    for schema in SCHEMAS {
+        let mut src = model(main_only);
+        let mut dst = read(&text(&src, schema));
+        dst.delete_roof(roof_ids(&dst)[0]).unwrap();
+        let main = roof_ids(&src)[0];
+        let spec = src.roof(main).unwrap();
+        let kind = RoofKind::Extrusion { a: (8.0, -4.0), b: (12.0, -4.0), profile: vec![(0.0, 0.0), (2.0, 2.0), (4.0, 0.0)], depth: 1.0 };
+        let wing = add(&mut src, spec.level, spec.slab_type, 3.0, kind);
+        src.join_roof(wing, main).unwrap();
+        let t = text(&src, schema);
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        let again = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        let dangling: i64 = dst
+            .sql()
+            .query_row("SELECT count(*) FROM roof_ext WHERE join_roof IS NOT NULL AND join_roof NOT IN (SELECT id FROM roof)", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(dangling, 0, "{schema:?}");
+        assert!(!again.warnings.iter().any(|w| w.contains("changed here and in the file")), "{schema:?} {:?}", again.warnings);
+    }
+}
