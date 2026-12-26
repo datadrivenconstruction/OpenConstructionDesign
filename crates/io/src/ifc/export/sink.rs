@@ -130,7 +130,7 @@ const TRACKED: &[(&str, &[&str])] = &[
 ];
 
 /// Tables whose rows reach the file as generic proxies, not as their own class.
-const PROXY: [&str; 2] = ["mesh", "solid"];
+const PROXY: [&str; 3] = ["mesh", "solid", "mass"];
 
 /// Export kind and row of a GlobalId request, for the ones that carry the row in the kind text.
 fn normal_kind(kind: &str, id: i64) -> Option<(String, i64)> {

@@ -1182,6 +1182,17 @@ fn prepare(db: &Connection, s: &MassSpec, old: Option<&Form>) -> Result<MassSpec
     Ok(s)
 }
 
+/// Removes the boolean and recipe links of a mass that is deleted; returns the inverse.
+pub(crate) fn unlink_deleted(db: &Connection, id: i64) -> Result<Inv, Error> {
+    let inv = bool_link::unlink(db, id, Inv::default())?;
+    crate::recipe::unlink(db, "mass", id, inv)
+}
+
+/// Writes a mass on a bare connection (import): validates it like [`Model::add_mass`].
+pub fn put_mass(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
+    write(db, &prepare(db, s, None)?, id)
+}
+
 fn write(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
     db.execute(
         "INSERT OR REPLACE INTO mass(id,level,name,void,inplace,form) VALUES (?1,?2,?3,?4,?5,?6)",

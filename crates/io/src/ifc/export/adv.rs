@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Advanced geometry of an export: the exact / tessellated choice and its note, tapered
 //! extrusions of similar blends, large meshes as IfcPolygonalFaceSet (coplanar triangles
-//! merged into planar faces, holes as voids), and mass forms as proxies (opt-in). Freeform
+//! merged into planar faces, holes as voids), and mass forms as marked proxies. Freeform
 //! NURBS bodies have their own module.
 
 use std::cell::Cell;
@@ -10,13 +10,15 @@ use std::collections::{BTreeMap, HashMap};
 
 use ddc_geom::arc::BulgeRing;
 use ddc_geom::V3;
-use ddc_model::{Model, SolidFrame, SolidSection};
+use ddc_model::{BoolOp, Form, MassBody, MassSpec, Model, SolidFrame, SolidSection};
 
 use super::post::{IfcOptions, IfcSchema};
 use super::{list, qto, r, real, reals, s, solids, text, Ctx, Geo, NONE};
 
+/// A pair of joined elements: (kind, id) twice.
+pub(super) type Join = ((String, i64), (String, i64));
+
 thread_local! {
-    static MASSES: Cell<bool> = const { Cell::new(false) };
     /// Bodies with an exact form written as triangles in this export.
     static FLATTENED: Cell<usize> = const { Cell::new(0) };
     /// The export targets IFC2X3, which has no cost data of this shape.
@@ -27,7 +29,7 @@ pub(super) fn legacy() -> bool {
     LEGACY.with(Cell::get)
 }
 
-/// Runs an export under `opts`: exact bodies off for IFC2X3 or on request, mass forms on
+/// Runs an export under `opts`: exact bodies off for IFC2X3 or on
 /// request. Also returns the note for the export report when exact bodies became triangles.
 pub(super) fn with_options<R>(
     opts: &IfcOptions,
@@ -35,11 +37,9 @@ pub(super) fn with_options<R>(
 ) -> Result<(R, Option<String>), String> {
     let legacy = opts.schema == IfcSchema::Ifc2x3;
     let old_l = LEGACY.with(|l| l.replace(legacy));
-    let old_m = MASSES.with(|m| m.replace(opts.mass_forms));
     let old_n = FLATTENED.with(|n| n.replace(0));
     let out = solids::sweep::tessellated(legacy || opts.tessellate, f);
     let n = FLATTENED.with(|c| c.replace(old_n));
-    MASSES.with(|m| m.set(old_m));
     LEGACY.with(|l| l.set(old_l));
     let why = if legacy {
         "IFC2X3 has no exact form for them"
@@ -270,27 +270,60 @@ pub(super) fn face_set(c: &mut Ctx, pos: &[V3], tris: &[[u32; 3]], dz: f64) -> u
     )
 }
 
-/// Mass forms of a level (on request) -> IfcBuildingElementProxy with ObjectType = form kind;
-/// the polyhedral body as IfcPolygonalFaceSet, one face per body face.
+/// The form whose body is the drawn `body` of a mass: its own, with the void forms joined to it
+/// cut out, and the body it evaluates to. None when something else cuts the mass.
+fn drawn_form(model: &Model, id: i64, sp: &MassSpec, joins: &[Join], body: &MassBody) -> Option<(Form, MassBody)> {
+    let elev = |l: i64| -> Option<f64> {
+        model.sql().query_row("SELECT elevation FROM level WHERE id=?1", [l], |r| r.get(0)).ok()
+    };
+    let mut form = sp.form.clone();
+    for (a, b) in joins {
+        let other = match (a.0 == "mass", b.0 == "mass") {
+            (true, true) if a.1 == id => b.1,
+            (true, true) if b.1 == id => a.1,
+            _ => continue,
+        };
+        let v = model.mass(other).ok()?;
+        if !v.void {
+            continue;
+        }
+        let dz = elev(v.level)? - elev(sp.level)?;
+        let b = if dz == 0.0 { v.form } else { Form::Move { base: Box::new(v.form), d: (0.0, 0.0, dz) } };
+        form = Form::Bool { op: BoolOp::Subtract, a: Box::new(form), b: Box::new(b) };
+    }
+    let own = form.eval().ok()?.translated(V3 { x: 0.0, y: 0.0, z: elev(sp.level)? });
+    let (want, got) = (body.volume(), own.volume());
+    ((want - got).abs() <= (1e-6 * want.abs()).clamp(1e-9, 1e-6)).then_some((form, own))
+}
+
+/// Mass forms of a level -> IfcBuildingElementProxy with ObjectType = form kind; the polyhedral
+/// body as IfcPolygonalFaceSet, one face per body face. `DDC_MassForm` marks the proxy as a mass
+/// and holds its exact form for the own import. `joins`: read once, with the first mass.
 pub(super) fn masses(
     c: &mut Ctx,
     model: &Model,
     level: i64,
     elev: f64,
     g: &Geo,
+    joins: &mut Option<Vec<Join>>,
     out: &mut Vec<u32>,
 ) -> Result<(), String> {
-    if !MASSES.with(Cell::get) {
-        return Ok(());
-    }
     for id in model.masses().map_err(|e| e.to_string())? {
         let sp = model.mass(id).map_err(|e| e.to_string())?;
         if sp.level != level || sp.void {
             continue;
         }
-        let Ok(body) = model.mass_body(id) else {
+        let Ok(body) = model.joined_body("mass", id).or_else(|_| model.mass_body(id)) else {
             c.g.warnings.push(format!("mass {id} '{}': geometry error, not exported", sp.name));
             continue;
+        };
+        if joins.is_none() {
+            *joins = Some(model.joins().map_err(|e| e.to_string())?);
+        }
+        // the import evaluates the form again: the same evaluation splits the faces the same way
+        let (form, body) = match drawn_form(model, id, &sp, joins.as_deref().unwrap_or_default(), &body) {
+            Some((f, own)) => (Some(f), own),
+            None => (None, body),
         };
         let (pos, rings) = body.polygon_rings(1e-7);
         if rings.is_empty() {
@@ -326,13 +359,25 @@ pub(super) fn masses(
         let fields = [
             ("Kind", format!("IFCLABEL({})", text(kind))),
             ("InPlace", flag(sp.inplace)),
+            ("Use", format!("IFCLABEL({})", text(if sp.inplace { "in-place" } else { "conceptual" }))),
         ];
+        if form.is_none() {
+            c.g.warnings.push(format!(
+                "mass {id} '{}' is cut by another element: its body is in the file, an import reads it as a plain body",
+                sp.name
+            ));
+        }
+        let def = form.map(|f| ("Definition", format!("IFCTEXT({})", text(&f.to_json().to_string()))));
+        let fields = fields.into_iter().chain(def);
         let props: Vec<u32> = fields
-            .into_iter()
             .map(|(n, v)| c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)]))
             .collect();
         let set = c.rooted("IFCPROPERTYSET", "mass-pset", id, "DDC_MassForm", &[list(&props)]);
         c.rel("IFCRELDEFINESBYPROPERTIES", "mass-pset-rel", id, &[list(&[ent]), r(set)]);
+        // a conceptual form is no building element: no quantities a take-off would add up
+        if !sp.inplace {
+            continue;
+        }
         let area: f64 = body.polys.iter().map(|p| p.area()).sum();
         qto(
             c,

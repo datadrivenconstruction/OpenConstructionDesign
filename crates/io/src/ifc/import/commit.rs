@@ -259,6 +259,23 @@ impl<'a> Linker<'a> {
         Ok(Some((k, id)))
     }
 
+    /// The element came as `old` before and comes as `kind` now (a mass that something cuts is a
+    /// plain body): the old row goes, so that it does not stand twice in one place. False: the
+    /// old row is pinned and stays, the new one is not made.
+    fn swap(&mut self, kind: &'static str, index: usize, old: &str) -> Result<bool, Error> {
+        let guid = self.elems.get(&(kind, index)).map_or("", |e| e.0);
+        if guid.is_empty() || self.linked.get(guid).is_none_or(|l| l.0 != old) {
+            return Ok(true);
+        }
+        if self.merge.replace_blocked(self.db, guid, kind)? {
+            return Ok(false);
+        }
+        if self.merge.replace_kind(self.db, &mut *self.snaps, guid, kind)? == Some(true) {
+            self.sync.warnings.push(format!("{guid}: changed here as a {old}, replaced by the {kind} of the file"));
+        }
+        Ok(true)
+    }
+
     /// Kept row (see [`Self::kept`]): properties are upserted (user keys and markers stay),
     /// geometry is untouched; counts as updated when a property changed.
     fn done_kept(
@@ -1459,6 +1476,23 @@ pub(in crate::ifc) fn commit_with_ctl(
             Err(e) => lk.sync.warnings.push(format!("solid skipped: {e}")),
         }
     }
+    for (k, p) in pl.masses.iter().enumerate() {
+        let mut s = p.spec.clone();
+        s.level = lv[p.level];
+        if let Some((t, id)) = lk.kept("mass", k)? {
+            lk.done_kept("mass", k, (&t, id))?;
+            continue;
+        }
+        let ex = lk.existing("mass", k)?;
+        if ex.is_none() && !lk.swap("mass", k, "mesh")? {
+            continue;
+        }
+        lk.snaps.watermark(db, "mass")?;
+        match ddc_model::put_mass(db, &s, ex) {
+            Ok(id) => lk.done("mass", k, id)?,
+            Err(e) => lk.sync.warnings.push(format!("mass skipped: {e}")),
+        }
+    }
     crate::ifc::laps::mark("c_roofs_solids");
     for (k, m) in pl.meshes.iter().enumerate() {
         // converted or merged by the user: refresh data, never re-insert the mesh
@@ -1491,6 +1525,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 )?;
                 id
             }
+            None if !lk.swap("mesh", k, "mass")? => continue,
             None => {
                 exec(
                     db,

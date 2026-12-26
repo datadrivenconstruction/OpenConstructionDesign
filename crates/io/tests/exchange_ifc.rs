@@ -56,7 +56,7 @@ const NOT_COVERED: &[(&str, &str)] = &[
     ("mesh", "generic meshes, covered by the import tests in src/ifc/import/tests_any.rs"),
     ("rebar_set", "covered by the export tests in src/ifc/export/rebar.rs"),
     ("solid", "written as a proxy; no fixture here yet"),
-    ("mass", "no fixture here yet"),
+    ("mass", "covered by the export tests in src/ifc/export/adv_tests.rs"),
     ("toposolid", "no fixture here yet"),
     ("topo_pad", "no fixture here yet"),
     ("skylight", "no fixture here yet"),

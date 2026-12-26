@@ -1310,6 +1310,7 @@ fn local_or_edited(db: &Connection, source: &str, kind: &str, id: i64) -> Result
     Ok(now.is_some_and(|now| !diff(&base, &now).is_empty()))
 }
 
+/// A mass carries local work when it is painted here, hosts walls or floors, or is part of a boolean.
 /// A host carries local work: a component or opening placed on it with no reference to this
 /// source, or an edited one.
 /// A railing still in the file (`in_file` by guid) is no such work: it outlives its stair as a
@@ -1341,6 +1342,14 @@ fn hosts_local_work(
             }
         }
         return Ok(false);
+    }
+    if kind == "mass" {
+        return Ok(db
+            .prepare_cached(
+                "SELECT EXISTS(SELECT 1 FROM mass_paint WHERE mass=?1) OR EXISTS(SELECT 1 FROM mass_host WHERE mass=?1) \
+                 OR EXISTS(SELECT 1 FROM mass_bool WHERE result=?1 OR a=?1 OR b=?1)",
+            )?
+            .query_row([id], |r| r.get(0))?);
     }
     let col = match kind {
         "wall" => "host_wall",
