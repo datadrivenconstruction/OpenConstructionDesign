@@ -377,6 +377,12 @@ class T:
             assert "on: true" in t and "effects: true" in t, f"no sun shadow: {t}"
             return [int(re.search(rf"\b{k}: (\d+)", t)[1]) for k in ("drawn", "maps")]
 
+        def exact():
+            """`maps` leaves out the frame it is read in: a selection come and gone draws no map."""
+            p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
+            p.act(lambda: p.key("Escape"))
+            return maps()
+
         def middle():
             from PIL import Image
 
@@ -386,10 +392,10 @@ class T:
 
         x, y = 450, 330
 
-        def turned(name):
-            """Turns the view three times; `(redraws, single maps)`, the picture checked against fresh maps."""
-            start, before = middle(), maps()
-            for _ in range(3):
+        def turned(name, turns):
+            """`(redraws, single maps)` of the turns and of two edits, the picture checked against fresh maps."""
+            start, before = middle(), exact()
+            for _ in range(turns):
                 # short: a long turn on a slow adapter gives up its shadows until it ends
                 p.g.mouse.move(x, y)
                 p.g.keyboard.down("Shift")
@@ -404,33 +410,35 @@ class T:
                 p.g.mouse.up(button="middle")
                 p.g.keyboard.up("Shift")
                 p.settle()
-            got, after = middle(), maps()
+            got, after = middle(), exact()
             # an edit and its undo draw every map anew, for the same model
-            p.ev("window.ddc.ed.select_wall(0)")
-            p.act(lambda: p.ev("window.ddc.ed.move_selection(0.5, 0.5)"))
-            p.act(lambda: p.ev("window.ddc.ed.run_command('edit.undo')"))
-            p.key("Escape")
-            want, fresh = middle(), maps()
+            for _ in range(2):
+                p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
+                p.act(lambda: p.ev("window.ddc.ed.move_selection(0.5, 0.5)"))
+                p.act(lambda: p.ev("window.ddc.ed.run_command('edit.undo')"))
+                p.key("Escape")
+            want, fresh = middle(), exact()
             print(f"    {name}: (redraws, maps) {before} turned {after} edited {fresh}", flush=True)
             if self.shots:
                 for k, i in (("before", start), ("turned", got), ("turned_anew", want)):
                     i.save(self.shots / f"view_3d_{name}_{k}.png")
             assert got.tobytes() != start.tobytes(), f"{name}: the view did not turn"
-            assert fresh[0] >= after[0] + 2, f"{name}: the edit did not draw the maps anew"
+            assert fresh[0] >= after[0] + 3, f"{name}: the edits did not draw the maps anew"
             off = sum(a != b for a, b in zip(got.getdata(), want.getdata()))
             assert off == 0, f"{name}: {off} pixels differ from the picture with fresh shadows"
-            return after[0] - before[0], after[1] - before[1]
+            return [b - a for a, b in zip(before + after, after + fresh)]
 
-        # the whole model in view: one map over all of it serves every angle, none may be due
-        turned("far")
+        # the whole model in view: one map over all of it serves every angle, none is due
+        frames = turned("far", 3)[0]
+        assert frames == 0, f"{frames} frames drew shadows that had not changed"
         p.g.mouse.move(x, y)
         for _ in range(5):
             p.act(lambda: p.g.mouse.wheel(0, -100))
         # close up the near map follows the view beside a far one that stays
-        frames, singles = turned("near")
-        assert frames >= 3, f"only {frames} frames drew shadows"
-        # `maps` is taken before the frame it is read in: up to two of them are not counted yet
-        assert singles + 2 < 2 * frames, f"{singles} maps in {frames} frames: none was kept"
+        frames, singles, edits, edited = turned("near", 6)
+        assert edited == 2 * edits, f"{edited} maps in {edits} edits: this view has no near map"
+        assert frames >= 5, f"only {frames} frames drew shadows"
+        assert singles < 2 * frames, f"{singles} maps in {frames} frames: none was kept"
         assert not p.errors, p.errors
 
     # ---- run
