@@ -256,6 +256,12 @@ fn a_section_shows_the_lean_of_a_wall() {
     let ps = cut(&v, "wall", w);
     let moved = middle_at(&ps, 3.0) - middle_at(&ps, 0.0);
     assert!((moved.abs() - shift).abs() < 1e-6, "the cut top stands {moved} m off the foot, not {shift}");
+    // the cut wall hides the window behind it, frame and reveal
+    let behind = |p: &&ViewPrim| match p {
+        ViewPrim::Edge { table, a, b, .. } => *table == "opening" || (a.1.min(b.1) > 0.1 && a.1.max(b.1) < 2.9),
+        _ => false,
+    };
+    assert!(!v.prims.iter().any(|p| behind(&p)), "{:?}", v.prims.iter().filter(behind).collect::<Vec<_>>());
     // the window turns with its wall
     let v = m.section_view(&spec(ViewKind::Section, 4.6), &[]).unwrap();
     let ps = cut(&v, "opening", o);
