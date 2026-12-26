@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Tests of the verdict, ledger and dashboard of tools/perf_budget.py (no cargo)."""
+import contextlib
+import io
 import json
 import os
+import re
 import tempfile
 import unittest
+from unittest import mock
 
 import perf_budget as b
 
@@ -44,6 +48,11 @@ class Judge(unittest.TestCase):
         self.assertEqual(status(b.judge(line(), line(calib=0.02, open_ms=1050.0)))["open_ms"], "worse")
         # twice as slow a machine does not excuse more than 40 % in all
         self.assertEqual(status(b.judge(line(), line(calib=0.06, open_ms=3000.0)))["open_ms"], "worse")
+
+    def test_an_unlike_machine_never_excuses_more_memory(self):
+        for calib in (0.02, 0.03, 0.06):
+            more = line(calib=calib, peak_memory_bytes=2300 * 1048576)
+            self.assertEqual(status(b.judge(line(), more))["peak_memory_mb"], "worse", calib)
 
     def test_orbit_fps_is_better_when_higher(self):
         base = line(orbit_fps=30.0)
@@ -104,6 +113,72 @@ class Ledger(unittest.TestCase):
             self.assertEqual(self.run_check(d, [line(os="Windows", open_ms=5000.0)]), 0)
             self.assertEqual(self.run_check(d, [line(os="Linux", open_ms=5000.0)]), 1)
 
+    def verdict(self, base, cur, **kw):
+        with tempfile.TemporaryDirectory() as d:
+            ledger, out = os.path.join(d, "l.jsonl"), io.StringIO()
+            with open(ledger, "w", encoding="utf-8") as f:
+                f.write(json.dumps({**base, "baseline": True}) + "\n")
+            with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+                return b.run_check([cur], ledger, False, None, **kw), out.getvalue()
+
+    def test_baseline_and_pair_each_fail_the_run_and_name_themselves(self):
+        slow = line(open_ms=1300.0)
+        self.assertEqual(self.verdict(line(), line(), ab={100000: ("v1.2.3", line(), line())})[0], 0)
+        code, out = self.verdict(line(), line(), ab={100000: ("v1.2.3", line(), slow)})
+        self.assertEqual(code, 1)
+        self.assertIn("open_ms +30% (v1.2.3 1000.0, now 1300.0, limit +10%)", out)
+        code, out = self.verdict(line(), slow, ab={100000: ("v1.2.3", slow, slow)})
+        self.assertEqual(code, 1)
+        self.assertIn("open_ms +30% (baseline 1000.0, now 1300.0, limit +10%)", out)
+
+    def test_the_printed_limit_is_the_one_that_was_used(self):
+        out = self.verdict(line(), line(calib=0.036, open_ms=1500.0))[1]
+        self.assertIn("open_ms +25% (baseline 1000.0, now 1500.0, limit +20%)", out)
+
+    def test_what_was_not_measured_fails(self):
+        self.assertEqual(b.not_rendered(5, line(gpu_first_frame_ms=10.0, orbit_fps=2.0)), [])
+        self.assertIn("orbit_fps NOT MEASURED", b.not_rendered(5, line(gpu_first_frame_ms=10.0))[0])
+        gone = b.not_rendered(100000, line())
+        self.assertIn("gpu_first_frame_ms, orbit_fps NOT MEASURED", gone[0])
+        self.assertEqual(self.verdict(line(), line(), missing=gone)[0], 1)
+
+    def measured(self, *args, scale_test=True, render=None):
+        """main() with cargo and git replaced: exit code, output, trees in the order they ran."""
+        trees = []
+
+        def cargo(size, reps, cwd=b.ROOT, target="target"):
+            trees.append("this" if cwd == b.ROOT else "other")
+            return line(size, open_ms=1000.0 + len(trees))
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out, \
+                mock.patch.object(b, "cargo_line", cargo), mock.patch.object(b, "render_line", lambda size: render), \
+                mock.patch.object(b, "ab_worktree", lambda ref: "other" if scale_test else None), \
+                mock.patch.object(b, "last_release", lambda: "v1.2.3"), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+            code = b.main(["--sizes", "100000", "--ledger", os.path.join(d, "l"), "--dashboard", os.path.join(d, "h"), *args])
+            recs = b.read_ledger(os.path.join(d, "l"))
+        return code, out.getvalue(), trees, recs
+
+    def test_the_two_commits_take_turns_and_the_baseline_gets_one_plain_run(self):
+        code, out, trees, recs = self.measured("--ab-ref", "last-release")
+        self.assertEqual((code, trees), (0, ["this", "other", "other", "this"]))
+        self.assertIn("against v1.2.3, same machine", out)
+        self.assertEqual([(r["open_ms"], r["calib_secs"]) for r in recs], [(1001.0, 0.03)])
+
+    def test_a_pair_that_could_not_be_made_fails(self):
+        code, out, trees, _ = self.measured("--ab-ref", "abc", scale_test=False)
+        self.assertEqual((code, trees), (1, ["this"]))
+        self.assertIn("abc NOT COMPARED", out)
+
+    def test_a_render_bench_without_a_result_fails(self):
+        self.assertEqual(self.measured("--render")[0], 1)
+        self.assertEqual(self.measured("--render", render={"gpu_first_frame_ms": 9.0, "orbit_fps": 3.0})[0], 0)
+
+    def test_the_last_release_is_the_newest_tag_of_another_commit(self):
+        rows = ["a1 refs/tags/v2.9.0", "a2 refs/tags/v2.10.0", "a3 refs/tags/v2.10.0^{}", "a4 refs/tags/v2.11.0-web.1", "a5 refs/tags/v2.8.9"]
+        for head, want in (("ff", "v2.10.0"), ("a3", "v2.9.0")):
+            self.assertEqual(b.last_release(lambda *a: head if a[0] == "rev-parse" else "\n".join(rows)), want)
+        with self.assertRaises(SystemExit):
+            b.last_release(lambda *a: "a1" if a[0] == "rev-parse" else rows[0])
+
     def test_dashboard_names_metrics_sizes_and_verdict(self):
         with tempfile.TemporaryDirectory() as d:
             self.run_check(d, [line()], base=True)
@@ -111,6 +186,18 @@ class Ledger(unittest.TestCase):
             page = open(os.path.join(d, "d.html"), encoding="utf-8").read()
             for s in ("100,000 elements", "open_ms", "class=worse", "<svg", "plan_regen_ms"):
                 self.assertIn(s, page)
+
+
+class Workflow(unittest.TestCase):
+    def test_every_night_has_a_pair_and_the_weekly_one_names_a_whole_commit(self):
+        with open(os.path.join(b.ROOT, ".github", "workflows", "perf.yml"), encoding="utf-8") as f:
+            flow = f.read()
+        ref = re.search(r"AB_REF: (.*)", flow)[1]
+        weekly = re.search(r"github\.event\.schedule == '([^']+)' && '([0-9a-f]+)'", ref)
+        self.assertIn(f"- cron: '{weekly[1]}'", flow)
+        self.assertEqual(len(weekly[2]), 40, "a server gives a commit only by its whole name")
+        self.assertIn("'last-release'", ref)
+        self.assertIn("github.event.schedule != '" + weekly[1], flow)
 
 
 if __name__ == "__main__":

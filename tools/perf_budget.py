@@ -4,6 +4,7 @@
 
   python tools/perf_budget.py [--sizes 100000,250000] [--ledger bench/perf_budget_ledger.jsonl]
                               [--render] [--set-baseline] [--dashboard perf_dashboard.html]
+                              [--ab-ref REF|last-release]
   python tools/perf_budget.py --check LINES.jsonl      # judge lines already measured (no cargo)
 
 Per size it runs the ignored test `elem::scale_budget::scale_budget_line` of crates/app (open, first
@@ -11,9 +12,15 @@ frame of the window, plan regeneration, selection latency, memory, save, IFC exp
 --render, `ddc-app --bench synthetic:N` (GPU or software first frame, orbit frames). Every run appends
 one line per size to the ledger (JSONL, one record per run, never rewritten). The verdict compares
 each metric with the newest `"baseline": true` record of the same size; more than 10 % worse fails
-(exit 1; the limit widens by half the machine-speed difference of the two runs). Times are divided by the machine-speed calibration of the same run (`calib_secs`), so a
-slower runner does not fail; memory and sizes are compared as they are. A metric without a baseline
-is reported and passes. A baseline is made by `--set-baseline` on a main run, committed with the ledger.
+(exit 1). Times are divided by the machine-speed calibration of the same run (`calib_secs`) and their
+limit widens by half the machine-speed difference of the two runs; memory is compared as it is, with the
+bare 10 %. A metric without a baseline is reported and passes. A baseline is made by `--set-baseline` on
+a main run, committed with the ledger.
+
+--ab-ref also measures another commit in turn with this one on the same machine (this, other, other,
+this). Both comparisons are printed and either one fails the run: the pair is blind to a slow creep over
+many releases, the baseline to a machine the calibration does not describe. A pair that was asked for and
+could not be made, and with --render a 3D first frame or orbit that was not measured, fail as well.
 """
 import argparse
 import html
@@ -64,14 +71,23 @@ def scaled(name, value, calib):
     return value / calib if lower else value * calib
 
 
+def limit_of(name, base, cur):
+    """The part of the base value a metric may be worse by."""
+    if name == "orbit_fps":  # a software-rendered orbit is noisy: twice the spread of either run
+        return max(LIMIT, 2 * (cur.get("orbit_noise") or 0), 2 * (base.get("orbit_noise") or 0))
+    bc, cc = base.get("calib_secs"), cur.get("calib_secs")
+    if not METRICS[name][2] or not bc or not cc:
+        return LIMIT
+    # the calibration workload does not slow down like the real ones (measured: 33 % faster runner,
+    # open 31 %, plan regeneration 20 % faster): the less alike the machines, the wider the limit
+    return LIMIT + 0.5 * min(abs(cc / bc - 1), MISMATCH_CAP)
+
+
 def judge(base, cur):
     """Rows (metric, baseline, current, change, status): status ok | worse | none (no baseline)."""
     rows = []
     bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
     bm, cm = (flatten(base) if base else {}), flatten(cur)
-    # the calibration workload does not slow down like the real ones (measured: 33 % faster runner,
-    # open 31 %, plan regeneration 20 % faster): the less alike the machines, the wider the limit
-    mismatch = min(abs(cc / bc - 1), MISMATCH_CAP) if bc and cc else 0.0
     for name in METRICS:
         if name not in cm:
             continue
@@ -81,9 +97,7 @@ def judge(base, cur):
         b, c = scaled(name, bm[name], bc), scaled(name, cm[name], cc)
         lower = METRICS[name][1]
         change = (c / b - 1) if b else 0.0
-        limit = LIMIT + 0.5 * mismatch
-        if name == "orbit_fps":  # a software-rendered orbit is noisy: twice the spread of either run
-            limit = max(LIMIT, 2 * (cur.get("orbit_noise") or 0), 2 * ((base or {}).get("orbit_noise") or 0))
+        limit = limit_of(name, base, cur)
         worse = change > limit if lower else change < -limit
         if worse and METRICS[name][0] == "ms":  # a few ms on a fast metric is noise
             worse = abs(cm[name] - bm[name] * (cc / bc if bc and cc else 1.0)) > FLOOR_MS
@@ -91,8 +105,8 @@ def judge(base, cur):
     return rows
 
 
-def table(size, rows):
-    lines = [f"{size} elements", f"{'metric':<20} {'baseline':>12} {'now':>12} {'change':>8}  verdict"]
+def table(size, rows, against="baseline"):
+    lines = [f"{size} elements against {against}", f"{'metric':<20} {'before':>12} {'now':>12} {'change':>8}  verdict"]
     for name, b, c, ch, st in rows:
         lines.append(f"{name:<20} {'-' if b is None else format(b, '.1f'):>12} {c:>12.1f} "
                      f"{'-' if ch is None else format(ch * 100, '+.0f') + '%':>8}  "
@@ -222,6 +236,11 @@ def aggregate_render(got):
     return out
 
 
+def not_rendered(size, line):
+    gone = [k for k in ("gpu_first_frame_ms", "orbit_fps") if line.get(k) is None]
+    return [f"{size}: {', '.join(gone)} NOT MEASURED (see `render bench` above)"] if gone else []
+
+
 def best(lines):
     """One line of the best value of every metric over `lines` (calibration neutral: paired runs)."""
     flat = [flatten(x) for x in lines]
@@ -233,6 +252,24 @@ def best(lines):
     if "peak_memory_mb" in out:
         out["peak_memory_bytes"] = out.pop("peak_memory_mb") * 1048576
     return out
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+
+
+def last_release(run=git):
+    """Tag of the newest release (vX.Y.Z) that is not the commit measured here."""
+    head, tags = run("rev-parse", "HEAD").strip(), {}
+    for row in run("ls-remote", "--tags", "origin").splitlines():
+        sha, name = row.split()
+        m = re.fullmatch(r"refs/tags/v(\d+)\.(\d+)\.(\d+)(\^\{\})?", name)
+        if m:  # the peeled row of an annotated tag follows its own row and names the commit
+            tags[tuple(int(x) for x in m.groups()[:3])] = sha
+    old = [v for v, sha in tags.items() if sha != head]
+    if not old:
+        raise SystemExit("no release tag to compare with")
+    return "v{}.{}.{}".format(*max(old))
 
 
 def ab_worktree(ref):
@@ -248,28 +285,41 @@ def ab_worktree(ref):
 def run_ab(size, reps, ref_dir, rounds):
     """Current tree and `ref_dir` measured alternately on this machine: the machine drops out."""
     cur, ref = [], []
-    for _ in range(rounds):
-        cur.append(cargo_line(size, reps))
+    for n in range(rounds):
         # own target dir: cargo takes both trees for one package and would reuse the other one's binary
-        ref.append(cargo_line(size, reps, ref_dir, "target_ref"))
+        pair = [(cur, ROOT, "target"), (ref, ref_dir, "target_ref")]
+        for got, tree, target in pair if n % 2 == 0 else reversed(pair):
+            got.append(cargo_line(size, reps, tree, target))
     for x in cur + ref:
         x["target"] = size
         x["os"] = platform.system()
     return cur, ref
 
 
-def run_check(lines, ledger_path, set_baseline, dash, ab=None):
+def reds(size, rows, base, cur, against):
+    return [f"{size}: {r[0]} {r[3] * 100:+.0f}% ({against} {r[1]:.1f}, now {r[2]:.1f}, "
+            f"limit {'+' if METRICS[r[0]][1] else '-'}{limit_of(r[0], base, cur) * 100:.0f}%)" for r in rows if r[4] == "worse"]
+
+
+def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=()):
+    """`ab`: size -> (name of the other commit, its line, the line of this tree), measured in turn.
+    `missing`: what was to be measured and was not."""
     ledger = read_ledger(ledger_path)
     verdicts, bad, text = {}, [], []
     new = []
     for line in lines:
         size = line["target"]
-        rows = (ab or {}).get(size) or judge(baseline_of(ledger, size, line.get("os")), line)
-        verdicts[size] = rows
+        base = baseline_of(ledger, size, line.get("os"))
+        rows = verdicts[size] = judge(base, line)
         text.append(table(size, rows))
-        bad += [f"{size}: {r[0]} {r[3] * 100:+.0f}% (baseline {r[1]:.1f}, now {r[2]:.1f}, limit +{LIMIT * 100:.0f}%)"
-                for r in rows if r[4] == "worse"]
+        bad += reds(size, rows, base, line, "baseline")
+        if size in (ab or {}):
+            name, ref, cur = ab[size]
+            rows = judge(ref, cur)
+            text.append(table(size, rows, f"{name}, same machine"))
+            bad += reds(size, rows, ref, cur, name)
         new.append(record(line, {}, set_baseline))
+    bad += missing
     if ledger_path and new:
         with open(ledger_path, "a", encoding="utf-8", newline="\n") as f:
             f.writelines(json.dumps(r, sort_keys=True) + "\n" for r in new)
@@ -296,32 +346,31 @@ def main(argv=None):
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--render", action="store_true")
     ap.add_argument("--set-baseline", action="store_true")
-    ap.add_argument("--ab-ref", help="git ref measured alternately with this tree in the same job; its verdict decides")
+    ap.add_argument("--ab-ref", help="git ref (or last-release) measured in turn with this tree in the same job")
     ap.add_argument("--check", help="judge lines of this JSONL instead of running cargo")
     a = ap.parse_args(argv)
     if a.check:
         lines = [json.loads(x) for x in open(a.check, encoding="utf-8") if x.strip()]
     else:
-        lines, ab = [], {}
-        ref_dir = ab_worktree(a.ab_ref) if a.ab_ref else None
-        if a.ab_ref and not ref_dir:
-            print(f"{a.ab_ref} has no scale test yet: the baseline of the ledger decides")
+        lines, ab, missing = [], {}, []
+        name = last_release() if a.ab_ref == "last-release" else a.ab_ref
+        ref_dir = ab_worktree(name) if name else None
+        if name and not ref_dir:
+            missing.append(f"{name} NOT COMPARED: it has no scale test")
         for size in (int(x) for x in a.sizes.split(",")):
             if ref_dir:
-                cur, ref = run_ab(size, a.reps, ref_dir, 2 if size <= 100000 else 1)
-                line = best(cur)
-                calib = cur[0].get("calib_secs")
-                ab[size] = judge(best(ref), line)
-                line["calib_secs"] = calib
-                line.update({k: v for k, v in cur[0].items() if k in ("build_ms", "file_mb", "ifc_mb", "version")})
+                cur, ref = run_ab(size, a.reps, ref_dir, 2)
+                ab[size] = (name, best(ref), best(cur))
+                line = dict(cur[0])  # the baseline is one run as well, not the best of several
             else:
                 line = cargo_line(size, a.reps)
                 line["target"] = size
                 line["os"] = platform.system()
             if a.render:
                 line.update({k: v for k, v in (render_line(size) or {}).items() if v is not None})
+                missing += not_rendered(size, line)
             lines.append(line)
-        return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab)
+        return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab, missing)
     return run_check(lines, a.ledger, a.set_baseline, a.dashboard)
 
 
