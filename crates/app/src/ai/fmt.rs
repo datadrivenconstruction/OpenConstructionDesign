@@ -277,7 +277,7 @@ impl Out {
     fn tail(&mut self, k: &str, v: &str) -> bool {
         let piece = format!(",{}:{}", J::String(k.to_string()), v);
         let n = chars(&piece);
-        if self.used + n + 1 > self.max {
+        if self.used + n + 1 + OMITTED_MIN > self.max {
             self.omitted.push(k.to_string());
             return false;
         }
@@ -412,11 +412,18 @@ impl Out {
     }
 
     pub fn finish(mut self) -> Reply {
-        if !self.omitted.is_empty() {
-            let v = J::from(std::mem::take(&mut self.omitted));
-            let piece = format!(",\"omitted\":{v}");
-            if chars(&piece) <= self.max.saturating_sub(self.used + 1) {
+        // names that do not fit are counted, so what was left out never goes unsaid
+        let all = std::mem::take(&mut self.omitted);
+        let free = self.max.saturating_sub(self.used + 1);
+        for named in (0..=all.len()).rev().filter(|_| !all.is_empty()) {
+            let mut v = all[..named].to_vec();
+            if named < all.len() {
+                v.push(format!("+{} more", all.len() - named));
+            }
+            let piece = format!(",\"omitted\":{}", J::from(v));
+            if chars(&piece) <= free {
                 self.buf.push_str(&piece);
+                break;
             }
         }
         self.buf.push('}');
@@ -430,6 +437,8 @@ impl Out {
 /// Room `put_fit` leaves after a shortened object, and the least it shortens one to.
 const AFTER_FIT: usize = 600;
 const FIT_FLOOR: usize = 1000;
+/// Room closing fields leave for at least the count in `omitted`.
+const OMITTED_MIN: usize = 32;
 
 /// Facet counts, largest first, then by name: a stable answer for the same model.
 pub fn facet(counts: HashMap<String, usize>) -> J {
@@ -682,5 +691,21 @@ mod fit_tests {
         assert_eq!(p["counts"]["walls"], 4, "{v}");
         assert!(p["metrics"]["m0"].is_number() && p["cut"].is_object(), "{v}");
         assert!(v.get("omitted").is_none(), "{v}");
+    }
+
+    #[test]
+    fn a_long_list_of_what_was_left_out_is_counted_not_lost() {
+        let drop = ["more_warnings", "warnings", "score", "metrics", "gates", "counts"];
+        let summary: serde_json::Map<String, J> =
+            drop.iter().map(|k| (k.to_string(), json!("x".repeat(100)))).collect();
+        let mut o = Out::new(140);
+        o.put_fit_last("project", &J::Object(summary), &drop);
+        let text = o.finish().text;
+        assert!(chars(&text) <= 200, "{text}");
+        let v: J = serde_json::from_str(&text).unwrap();
+        let gone: Vec<&str> = v["omitted"].as_array().unwrap().iter().filter_map(J::as_str).collect();
+        let more = gone.last().and_then(|s| s.strip_prefix('+')?.strip_suffix(" more")?.parse::<usize>().ok());
+        let dropped = drop.iter().filter(|k| v["project"].get(**k).is_none()).count();
+        assert_eq!(gone.len() - 1 + more.unwrap(), dropped, "{v}");
     }
 }
