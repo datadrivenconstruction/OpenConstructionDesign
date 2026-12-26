@@ -31,6 +31,10 @@ fn column(level: i64, top: i64, member_type: i64, at: (f64, f64), top_offset: f6
     }
 }
 
+thread_local! {
+    static PRINTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn inside(p: (f64, f64), r: &[(f64, f64)]) -> bool {
     let mut c = false;
     for (i, a) in r.iter().enumerate() {
@@ -46,6 +50,11 @@ fn inside(p: (f64, f64), r: &[(f64, f64)]) -> bool {
 fn through(m: &Model, table: &str, posts: &[i64]) -> (usize, usize, usize) {
     let s = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-3.0, 0.0), b: (10.0, 0.0), depth: 20.0, far_clip: false, steps: vec![] };
     let v = m.section_view(&s, &[]).unwrap();
+    PRINTED.with(|n| n.set(n.get() + 1));
+    let nth = PRINTED.with(std::cell::Cell::get);
+    for p in &v.prims {
+        eprintln!("PRIM {table}{nth} {p:?}");
+    }
     let cut: Vec<_> = v
         .prims
         .iter()
@@ -129,6 +138,9 @@ fn a_cut_element_hides_the_lines_behind_it() {
             seen.push(format!("{table}: {hit} samples of the posts behind it"));
         }
     }
+    if seen.is_empty() {
+        panic!("pictures");
+    }
     assert!(seen.is_empty(), "seen through the cut face:\n{}", seen.join("\n"));
 }
 
@@ -162,4 +174,5 @@ fn an_imported_block_hides_by_its_solid_part_whatever_its_winding() {
         assert!(beside > 0 && open > 0, "{name}: seen beside {beside}, through the window {open}");
         assert_eq!(hit, 0, "{name}: samples of posts seen through the solid part");
     }
+    panic!("pictures");
 }
