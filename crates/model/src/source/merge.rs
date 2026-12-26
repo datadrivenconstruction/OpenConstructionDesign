@@ -252,14 +252,14 @@ impl Merge {
         }
         for (rowid, guid) in gone {
             snaps.save(db, "ext_ref", "rowid", rowid)?;
-            db.prepare_cached("UPDATE ext_ref SET ref=-ref WHERE rowid=?1")?.execute([rowid])?;
+            db.prepare_cached("UPDATE ext_ref SET ref=-abs(ref) WHERE rowid=?1")?.execute([rowid])?;
             let conflicts: Vec<i64> = db
                 .prepare_cached("SELECT id FROM src_conflict WHERE source=?1 AND guid=?2 AND ref>0")?
                 .query_map(params![self.source, guid], |r| r.get(0))?
                 .collect::<Result<_, _>>()?;
             for c in conflicts {
                 snaps.save(db, "src_conflict", "id", c)?;
-                db.prepare_cached("UPDATE src_conflict SET ref=-ref WHERE id=?1")?.execute([c])?;
+                db.prepare_cached("UPDATE src_conflict SET ref=-abs(ref) WHERE id=?1")?.execute([c])?;
             }
         }
         Ok(())
