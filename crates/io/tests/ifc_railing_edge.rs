@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A railing put on a floor edge here stays on it when its file is imported again.
 
-use ddc_io::ifc::{export_ifc, import_ifc};
+use ddc_io::ifc::{export_ifc, import_ifc, import_plan, plan_bytes};
+use ddc_model::source::Policy;
 use ddc_model::{LayerSpec, Model, RailingHost, RailingSpec, SlabSpec, Target};
 
 type Path = Vec<(f64, f64, f64)>;
@@ -109,4 +110,41 @@ fn a_railing_the_file_moves_off_its_edge_leaves_it_with_a_warning() {
     assert!(r.warnings.iter().any(|w| w.contains("it no longer follows the edge")), "{:?}", r.warnings);
     m.undo().unwrap();
     assert_eq!((host(&m), path(&m)), (on, before));
+}
+
+#[test]
+fn a_railing_on_a_floor_the_file_moves_goes_with_it_and_back_in_one_undo() {
+    let (mut p, _) = source(FAR.to_vec());
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    put_on_edge(&mut m);
+    let (on, at) = (host(&m), path(&m));
+
+    p.move_elements(&[Target::Slab(one(&p, "slab"))], (0.0, -1.0)).unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    let now = path(&m);
+    assert_eq!((now.len(), host(&m).len()), (at.len(), 1));
+    for (a, b) in now.iter().zip(&at) {
+        assert!((a.0 - b.0).abs() < 1e-6 && (a.1 - b.1 + 1.0).abs() < 1e-6 && (a.2 - b.2).abs() < 1e-6, "{now:?}");
+    }
+    m.undo().unwrap();
+    assert_eq!((host(&m), path(&m)), (on, at));
+}
+
+#[test]
+fn a_railing_outlives_a_floor_the_file_drops_and_is_on_it_again_after_an_undo() {
+    let (mut p, _) = source(FAR.to_vec());
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    put_on_edge(&mut m);
+    let (on, at) = (host(&m), path(&m));
+
+    let slab = one(&p, "slab");
+    p.delete_slab(slab).unwrap();
+    let policy = Policy { delete_removed: true, allow_mass_change: true };
+    import_plan(&mut m, plan_bytes(export_ifc(&p).unwrap().as_bytes()).unwrap(), policy).unwrap();
+    let floors: i64 = m.sql().query_row("SELECT count(*) FROM slab", [], |r| r.get(0)).unwrap();
+    assert_eq!((floors, host(&m), path(&m)), (0, vec![], at.clone()));
+    m.undo().unwrap();
+    assert_eq!((host(&m), path(&m)), (on, at));
 }
