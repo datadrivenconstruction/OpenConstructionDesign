@@ -1439,7 +1439,19 @@ pub fn tsv(tb: &Table, rows: &[u32], cols: &[usize], u: Units) -> String {
     out
 }
 
-/// A cell as the exports write it, numbers in header units with `.` decimals; `true` for a number
+/// `x` to at least nine decimals, never fewer than `d` written: only the float tail goes.
+fn full_num(x: f64, d: usize) -> String {
+    let k = 10f64.powi(d.max(9) as i32);
+    let r = (x * k).round() / k;
+    let r = if r.is_finite() { r + 0.0 } else { x };
+    let s = r.to_string();
+    match s.split_once('.').map_or(0, |p| p.1.len()) < d {
+        true => fmt_fixed(r, d),
+        false => s,
+    }
+}
+
+/// A cell as the exports write it, numbers in full and in header units with `.` decimals; `true` for a number
 /// the writer may give the reader's decimal mark. Imperial lengths keep their feet-and-inches text.
 fn plain_cell(v: &Val, k: Kind, u: Units) -> (String, bool) {
     match (v, k, u) {
@@ -1453,7 +1465,10 @@ fn plain_cell(v: &Val, k: Kind, u: Units) -> (String, bool) {
                 Kind::Vol => volume_places(*x, u, precision().1),
                 _ => 2,
             };
-            let s = fmt_fixed(export_num(*x, k, u), d);
+            let s = match k {
+                Kind::Int => fmt_fixed(*x, 0),
+                _ => full_num(export_num(*x, k, u), d),
+            };
             let s = if s.contains('.') && k == Kind::Len {
                 s.trim_end_matches('0').trim_end_matches('.').to_string()
             } else {

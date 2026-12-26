@@ -271,12 +271,44 @@ fn full_round_trip_loses_nothing() {
     let o = apply(&mut e, &tb, &pl);
     assert_eq!(o.done, 3, "{:?}", e.status);
     let now = values(&e);
-    // length and height also move area and volume of their own wall; other walls stay whole
+    // length and height also move area and volume of their own wall; another wall gives up only
+    // the corner a higher wall now runs through: half a thickness of its length
+    let num = |all: &[(i64, u32, String, String)], id: i64, key: &str| -> f64 {
+        let v = &all.iter().find(|v| v.0 == id && v.2 == key).unwrap().3;
+        ddc_model::parse_invariant(v.trim_start_matches("N(").trim_end_matches(')')).unwrap()
+    };
+    let near = |x: f64, y: f64, what: &str| assert!((x - y).abs() < 1e-9, "{what}: {x}, expected {y}");
     assert_eq!(before.len(), now.len());
     for (old, new) in before.iter().zip(&now) {
         assert_eq!((old.0, old.1, &old.2), (new.0, new.1, &new.2));
-        if old.0 != a && old.0 != b {
+        if old.0 != a && old.0 != b && !["plan", "vol", "kg"].contains(&old.2.as_str()) {
             assert_eq!(old.3, new.3, "{} {} kept", old.0, old.2);
+        }
+    }
+    let (c, d) = (tb.rows[2].id, tb.rows[3].id);
+    for (id, plan) in [(a, 7.1 * 0.2), (b, 4.0 * 0.2), (c, 5.9 * 0.2), (d, 3.9 * 0.2)] {
+        near(num(&now, id, "plan"), plan, &format!("{id} plan"));
+        near(num(&now, id, "vol"), plan * num(&now, id, "h"), &format!("{id} vol"));
+    }
+    for id in [c, d] {
+        let share = num(&now, id, "vol") / num(&before, id, "vol");
+        near(num(&now, id, "kg") / num(&before, id, "kg"), share, &format!("{id} kg"));
+    }
+    // the same edits typed in the schedule: the length alone leaves the other two walls whole,
+    // and with the heights every value is the one the book brought
+    let mut typed = walls();
+    let col = |key: &str| tb.cols.iter().position(|c| c.key == key).unwrap();
+    crate::schedule::apply_edit(&mut typed, &tb, 0, col("len"), "7000");
+    for (old, new) in before.iter().zip(&values(&typed)).filter(|(o, _)| o.0 == c || o.0 == d) {
+        assert_eq!(old, new, "{} {} kept", old.0, old.2);
+    }
+    crate::schedule::apply_edit(&mut typed, &tb, 0, col("h"), "3500");
+    crate::schedule::apply_edit(&mut typed, &tb, 1, col("h"), "3100");
+    for (x, y) in now.iter().zip(&values(&typed)) {
+        assert_eq!((x.0, &x.2), (y.0, &y.2));
+        match x.3.starts_with("N(") {
+            true => near(num(&now, x.0, &x.2), num(&values(&typed), x.0, &x.2), &format!("{} {}", x.0, x.2)),
+            false => assert_eq!(x.3, y.3, "{} {}", x.0, x.2),
         }
     }
     let h_b = &now.iter().find(|v| v.0 == b && v.2 == "h").unwrap().3;
@@ -285,4 +317,56 @@ fn full_round_trip_loses_nothing() {
     e.undo();
     assert_eq!(values(&e), before);
     let _ = std::fs::remove_file(&p);
+}
+
+#[test]
+fn every_export_keeps_the_values_the_window_rounds() {
+    let mut e = walls();
+    let tb = build(&e, Cat::Walls);
+    let col = |key: &str| tb.cols.iter().position(|c| c.key == key).unwrap();
+    crate::schedule::apply_edit(&mut e, &tb, 0, col("len"), "5123.4");
+    crate::schedule::apply_edit(&mut e, &tb, 0, col("h"), "2987.6");
+    let (tb, p, book) = exported(&e, "exact");
+    let _ = std::fs::remove_file(&p);
+    let ord = order(&tb, &[], None, Units::Metric);
+    let cols: Vec<usize> = ["len", "h", "plan", "side", "vol", "kg", "net"].map(col).to_vec();
+    let want: Vec<Vec<f64>> = ord
+        .iter()
+        .map(|&i| {
+            let r = &tb.rows[i as usize];
+            let one = |&j: &usize| match &r.vals[j] {
+                Val::N(x) => crate::schedule::export_num(*x, tb.cols[j].kind, Units::Metric),
+                Val::T(t) => panic!("{} {t:?}", tb.cols[j].key),
+            };
+            cols.iter().map(one).collect()
+        })
+        .collect();
+    let plan = want.iter().map(|r| r[2]).find(|v| (v * 100.0 - (v * 100.0).round()).abs() > 0.01);
+    assert!(plan.is_some(), "a plan area that two decimals do not hold: {want:?}");
+    let read = |text: &str, sep: char| -> Vec<Vec<f64>> {
+        let num = |s: &str| ddc_model::parse_invariant(&s.replace(',', ".")).unwrap_or_else(|| panic!("{s:?}"));
+        text.lines().skip(1).take(ord.len()).map(|l| l.split(sep).map(num).collect()).collect()
+    };
+    let grid: Vec<Vec<f64>> = ord
+        .iter()
+        .map(|&i| {
+            let row = &book.grid[row_of(&book, tb.rows[i as usize].id)];
+            let at = |&j: &usize| match &row[col_of(&book, &tb, &tb.cols[j].key)] {
+                SheetCell::Num(x) => *x,
+                other => panic!("{}", shown(other)),
+            };
+            cols.iter().map(at).collect()
+        })
+        .collect();
+    let csv = crate::schedule::csv_text(&tb, &ord, &cols, Units::Metric, &[], true);
+    let copy = crate::schedule::tsv(&tb, &ord, &cols, Units::Metric);
+    for (name, got) in [("book", grid), ("csv", read(&csv, ';')), ("copy", read(&copy, '\t'))] {
+        assert_eq!(got.len(), want.len(), "{name}");
+        for (g, w) in got.iter().zip(&want) {
+            assert_eq!(g.len(), w.len(), "{name}");
+            for ((x, y), &j) in g.iter().zip(w).zip(&cols) {
+                assert!((x - y).abs() < 1e-8, "{name} {}: {x}, the model has {y}", tb.cols[j].key);
+            }
+        }
+    }
 }
