@@ -618,6 +618,36 @@ fn undo_of_an_import_brings_the_edge_of_a_railing_back() {
     assert_eq!(rows(&m, &on_edge), mine);
 }
 
+/// A pinned railing keeps its edge: no other host here, and another import passes it by.
+#[test]
+fn a_pinned_railing_on_a_floor_edge_stays_there() {
+    let (first, _) = every_kind();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let slab = ids(&m, "slab")[0];
+    let rail: i64 = m.sql().query_row("SELECT id FROM railing WHERE stair IS NULL", [], |r| r.get(0)).unwrap();
+    let edge = m.railing_edge("slab", slab, 0, None).unwrap();
+    m.set_railing_host(rail, edge).unwrap();
+    m.pin(&[("railing", rail)]).unwrap();
+    let queries = [
+        format!("SELECT * FROM railing_host WHERE railing={rail}"),
+        format!("SELECT * FROM railing WHERE id={rail}"),
+        format!("SELECT * FROM railing_vertex WHERE railing={rail}"),
+        "SELECT * FROM el_pin".to_string(),
+    ];
+    let queries: Vec<&str> = queries.iter().map(String::as_str).collect();
+    let was = rows(&m, &queries);
+    let other = m.railing_edge("slab", slab, 0, Some([(0.0, 0.0), (6.0, 0.0)])).unwrap();
+    for host in [RailingHost::Path(vec![]), other] {
+        let e = m.set_railing_host(rail, host).unwrap_err().to_string();
+        assert!(e.contains("pinned"), "{e}");
+        assert_eq!(rows(&m, &queries), was);
+    }
+    let r = import_ifc(&mut m, first.as_bytes()).unwrap();
+    assert_eq!(rows(&m, &queries), was);
+    assert!(r.warnings.iter().any(|w| w.contains("pinned")), "{:?}", r.warnings);
+}
+
 /// The window of an older opening gets its component only with the second file.
 #[test]
 fn undo_of_an_import_leaves_no_component_on_an_older_opening() {
