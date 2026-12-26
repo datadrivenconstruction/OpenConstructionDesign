@@ -1102,8 +1102,14 @@ impl Core {
         use super::edit_scope::{named, Named};
         let inside = super::edit_scope::closure(&self.ed.model, scope)?;
         let asked: Vec<ddc_model::ElKey> = match named(op) {
-            Named::Targets(t) => self.resolve_target(t).map_err(|e| e.0)?.iter().map(super::sets::Key::el).collect(),
-            Named::One(k) => vec![k],
+            Named::Targets(all) => {
+                let mut keys = vec![];
+                for t in all {
+                    keys.extend(self.resolve_target(t).map_err(|e| e.0)?.iter().map(super::sets::Key::el));
+                }
+                keys
+            }
+            Named::Keys(keys) => keys,
             Named::Nothing => vec![],
             Named::Geometry(slot0, ops) => match super::edit_scope::geometry_targets(slot0, ops) {
                 Some(keys) => keys,

@@ -17,7 +17,7 @@ import ci_skip
 import release_ready as rr
 import test_ci_skip as fx
 
-SHA, OTHER, TAG = "a" * 40, "b" * 40, "v9.9.9"
+SHA, OTHER, RELEASE, TAG = "a" * 40, "b" * 40, "d" * 40, "v9.9.9"
 FILES = tuple("x" + end for end in rr.REQUIRED_FILES)
 
 
@@ -66,11 +66,11 @@ class Publish(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def publish(self, world=None, sha=SHA, verdict="success", perf="success", nights=()):
+    def publish(self, world=None, sha=SHA, verdict="success", perf="success", nights=((), ())):
         self.world = world or World(folder=self.folder)
         with mock.patch.object(ci_skip, "api", return_value=self.world.releases):
             return rr.publish("o/r", TAG, sha, run=self.world.run, verdict=lambda *_: verdict, perf=lambda *_: perf,
-                              nights=lambda *_: list(nights))
+                              nights=lambda *_: nights)
 
     def refused(self, why, **kw):
         with self.assertRaisesRegex(rr.Refused, why):
@@ -152,20 +152,31 @@ class Publish(unittest.TestCase):
             self.refused("no green perf run", perf=perf)
 
     def test_a_night_that_was_not_checked_stops_the_publishing_and_is_named(self):
-        self.refused("(?s)NOT CHECKED.*perf.yml: no nightly", nights=["perf.yml: no nightly since x"])
+        self.refused("(?s)NOT CHECKED.*perf.yml: no nightly", nights=(["perf.yml: no nightly since x"], []))
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(self.publish(nights=([], ["ci.yml: runs"])), "published")
+        self.assertIn("::warning::does not stop the release: ci.yml: runs", said.getvalue())
 
-    def nights(self, flow, rows, jobs, hour=12):
-        """Unchecked nights of one workflow; rows are (source workflow, run), jobs are by run id."""
+    def nights(self, *args):
+        """The lines that block, when nothing is only named."""
+        blocks, named = self.both(*args)
+        self.assertEqual(named, [])
+        return blocks
+
+    def both(self, flow, rows, jobs, hour=12):
+        """Unchecked nights of one workflow: (blocks, only named); rows are (source workflow, run), jobs are by run id."""
         def api(path, key):
             part, _, query = path.partition("?")
             if key == "jobs":
                 return jobs.get(int(part.split("/")[5]), [])
             self.assertTrue("created=%3E%3D2027-01-" in query or "head_sha=" in query, query)
             sha = re.search("head_sha=([0-9a-f]+)", query)
+            since = re.search("created=%3E%3D([^&]+)", query)
             return [r for source, r in rows if source == part.split("/")[5]
-                    and (r["head_sha"] == sha[1] if sha else r["head_branch"] == "main")]
+                    and (r["head_sha"] == sha[1] if sha else r["head_branch"] == "main" and r["created_at"] >= since[1])]
         with mock.patch.object(ci_skip, "api", api), mock.patch.object(rr, "NIGHTLY", (flow,)):
-            return rr.unchecked_nights("o/r", datetime.datetime(2027, 1, 10, hour, 30, tzinfo=datetime.timezone.utc), fx.WANT)
+            return rr.unchecked_nights("o/r", RELEASE, datetime.datetime(2027, 1, 10, hour, 30, tzinfo=datetime.timezone.utc), fx.WANT)
 
     @staticmethod
     def row(i, hour, end, sha=SHA, event="schedule", branch="main"):
@@ -175,15 +186,18 @@ class Publish(unittest.TestCase):
     def test_a_ci_night_counts_until_a_full_run_of_its_commit_has_finished(self):
         row, hand = self.row, {"event": "workflow_dispatch"}
         def got(*rows, jobs=()):
-            return self.nights("ci.yml", [("ci.yml", r) for r in rows], {2: list(jobs)})
-        self.assertEqual(got(row(1, 1, "success")), [])
-        self.assertEqual(got(row(1, 1, "failure")), [])  # red, but checked
+            return self.nights("ci.yml", [("ci.yml", r) for r in rows], {2: list(jobs), 3: fx.full(), 4: fx.gate()})
+        self.assertEqual(got(row(3, 1, "success")), [])
+        self.assertEqual(got(row(3, 1, "failure")), [])  # red, but checked
+        self.assertIn("is failure, without its jobs", got(row(1, 1, "failure"))[0])
+        self.assertIn("is success, without its jobs", got(row(4, 1, "success"))[0])
+        self.assertEqual(got(row(4, 1, "success"), row(3, 0, "success", branch="any", **hand)), [])  # already checked
         self.assertIn("due 2027-01-10T01:17:00Z has not started yet", got()[0])
         self.assertIn("has not started yet", got(row(1, 1, "success", event="push"))[0])
         self.assertIn("nightly 1 of", got(row(1, 1, "cancelled"))[0])
         self.assertIn("is in_progress", got(row(1, 1, None))[0])
         lost = row(1, 2, "cancelled")
-        self.assertEqual(got(lost, row(2, 3, "success")), [])  # a later night of the same commit
+        self.assertEqual(got(lost, row(3, 3, "success")), [])  # a later night of the same commit
         self.assertEqual(got(lost, row(2, 3, "failure", **hand), jobs=fx.full()), [])
         self.assertEqual(got(lost, row(2, 3, "success", branch="any", **hand), jobs=fx.full()), [])
         self.assertEqual(got(row(2, 3, "success", **hand), jobs=fx.full()), [])
@@ -208,12 +222,50 @@ class Publish(unittest.TestCase):
             self.assertIn("nightly 1 of", got(lost, (source, row(2, 3, "success", **kw)), jobs=jobs)[0])
             self.assertIn("has not started yet", got((source, row(2, 3, "success", **kw)), jobs=jobs)[0])
 
-    def test_a_night_is_missing_only_twelve_hours_after_its_cron_and_blocks_before(self):
-        before = {**self.row(1, 7, "success"), "created_at": "2027-01-09T07:41:00Z"}
-        for hour, want in ((1, "2027-01-10T01:17:00Z has not started yet"), (12, "has not started yet"), (13, "is missing, 12 h later")):
-            self.assertIn(want, self.nights("ci.yml", [("ci.yml", before)], {}, hour)[0])
-        self.assertEqual(self.nights("ci.yml", [("ci.yml", before)], {}, 0), [])  # before the cron: yesterday's counts
-        self.assertEqual(self.nights("ci.yml", [("ci.yml", before), ("ci.yml", self.row(2, 7, "success"))], {}), [])
+    def test_a_night_not_ended_yet_blocks_only_when_the_one_before_was_not_complete(self):
+        def at(r, day_hour):
+            return "ci.yml", {**r, "created_at": f"2027-01-{day_hour}:41:00Z"}
+        done, lost = at(self.row(1, 7, "failure"), "09T07"), at(self.row(5, 7, "cancelled", OTHER), "09T07")
+        empty, runs = at(self.row(6, 7, "failure", OTHER), "09T07"), ("ci.yml", self.row(7, 7, None, "c" * 40))
+        def both(*rows, hour=11):
+            return self.both("ci.yml", rows, {1: fx.full(), 2: fx.full()}, hour)
+        blocks, named = both(done, runs)
+        self.assertEqual((blocks, len(named)), ([], 1))
+        self.assertIn("nightly 7 of ccccccccc is in_progress", named[0])
+        for hour in (1, 11):
+            blocks, named = both(done, hour=hour)
+            self.assertEqual((blocks, len(named)), ([], 1))
+            self.assertIn("due 2027-01-10T01:17:00Z has not started yet", named[0])
+        for before in (lost, empty):
+            for blocks, named in (both(before), both(before, runs)):
+                self.assertEqual((len(blocks), named), (2, []))
+        old = at(self.row(1, 7, "success"), "08T22")  # 37 h before
+        self.assertEqual([len(x) for x in both(runs)], [1, 0])
+        self.assertEqual([len(x) for x in both(old, runs)], [1, 0])
+        self.assertIn("is missing, 12 h later", both(done, hour=13)[0][0])
+        self.assertEqual(both(done, hour=0), ([], []))  # before the cron: yesterday's counts
+        self.assertEqual(both(done, at(self.row(2, 7, "success"), "10T07")), ([], []))
+        # the commit of a cancelled night was checked by hand after it: complete
+        by_hand = at(self.row(2, 9, "success", OTHER, "workflow_dispatch", "any"), "09T12")
+        self.assertEqual([len(x) for x in both(lost, by_hand)], [0, 1])
+
+    def test_a_night_with_a_failed_build_is_red_and_does_not_block_a_green_release_commit(self):
+        skipped = [fx.job("gate ok", "failure"), fx.job("build ddc-app (windows-latest)", "failure"),
+                   fx.job("test ${{ matrix.crate }} (${{ matrix.os }})", "skipped")]
+        night, coming = ("ci.yml", self.row(1, 2, "failure")), ("ci.yml", self.row(5, 3, None, OTHER))
+        own = ("ci.yml", {**fx.run(3), **self.row(3, 1, "success", RELEASE, "workflow_dispatch", "any")})
+        def both(*rows, night_jobs=skipped, own_jobs=fx.full()):
+            with mock.patch.object(ci_skip, "units", return_value=fx.WANT):
+                return self.both("ci.yml", rows, {1: night_jobs, 3: own_jobs})
+        blocks, named = both(night, own)
+        self.assertEqual((blocks, len(named)), ([], 1))
+        self.assertIn("nightly 1 of aaaaaaaaa is red: its build failed", named[0])
+        self.assertEqual([len(x) for x in both(night, coming, own)], [0, 2])
+        red = [{**j, "conclusion": "failure"} if j["name"] == "gate ok" else j for j in fx.full()]
+        for got in (both(night), both(night, own, own_jobs=red), both(night, own, own_jobs=fx.gate()),
+                    both(night, own, night_jobs=skipped + [fx.job("build libs (ubuntu-latest)", "cancelled")])):
+            self.assertEqual([len(x) for x in got], [1, 0])
+            self.assertIn("without its jobs", got[0][0])
 
     def test_every_nightly_has_one_daily_cron(self):
         now = datetime.datetime(2027, 1, 10, 12, tzinfo=datetime.timezone.utc)
@@ -221,17 +273,40 @@ class Publish(unittest.TestCase):
             self.assertLessEqual(datetime.timedelta(0), now - rr.due(flow, now))
             self.assertLess(now - rr.due(flow, now), datetime.timedelta(days=1))
 
-    def test_any_finished_speed_bench_run_of_the_commit_replaces_its_night(self):
+    def test_a_speed_bench_night_counts_only_with_all_its_figures(self):
+        def got(*rows, jobs):
+            return self.nights("speed-bench.yml", [("speed-bench.yml", r) for r in rows], jobs)
+
+        def step(end, name=rr.MEASURED):
+            return [{"name": "bench", "conclusion": end, "steps": [{"name": "x", "conclusion": "success"}, {"name": name, "conclusion": end}]}]
+        good, none, old = step("success"), step("failure"), step("success", "measure and compare")
         lost, done = self.row(1, 2, "cancelled"), self.row(2, 3, "success", event="workflow_dispatch")
-        self.assertTrue(self.nights("speed-bench.yml", [("speed-bench.yml", lost)], {}))
-        self.assertEqual(self.nights("speed-bench.yml", [("speed-bench.yml", lost), ("speed-bench.yml", done)], {}), [])
+        self.assertTrue(got(lost, jobs={}))
+        self.assertEqual(got(lost, done, jobs={2: good}), [])
+        self.assertTrue(got(lost, done, jobs={2: none}))
+        for jobs in ({}, {3: none}, {3: old}):  # green or red: without figures it is not checked
+            for end in ("success", "failure"):
+                self.assertIn("without its figures", got(self.row(3, 2, end), jobs=jobs)[0])
+        self.assertEqual(got(self.row(3, 2, "failure"), jobs={3: good}), [], "slower and measured: checked")
+        night, own = self.row(3, 2, "failure"), self.row(4, 5, "success", sha=RELEASE, event="workflow_dispatch")
+        self.assertEqual(got(night, own, jobs={3: none, 4: good}), [])
+        self.assertTrue(got(night, own, jobs={3: none, 4: none}))
+        self.assertTrue(got(night, self.row(4, 5, "success", sha="c" * 40, event="workflow_dispatch"), jobs={3: none, 4: good}))
+        self.assertTrue(got(night, self.row(4, 1, "success", sha=RELEASE, event="workflow_dispatch"), jobs={3: none, 4: good}), "an earlier one")
+
+    def test_the_speed_bench_has_the_step_that_publish_asks_for_and_it_blocks(self):
+        text = workflow("speed-bench.yml")
+        step, = [s for s in text.split("\n      - ") if s.startswith(f"name: {rr.MEASURED}\n")]
+        self.assertNotIn("continue-on-error", step + text[:text.index("    steps:")])
+        self.assertIn("\n        if: ${{ !cancelled() }}\n", step)
+        self.assertIn("\n        run: python tools/speed_bench.py --measured speed.json\n", step + "\n")
 
     def test_a_refused_request_is_not_known_and_neither_a_missing_nor_a_checked_night(self):
         no = subprocess.CalledProcessError(1, "gh", stderr="gh: API rate limit exceeded (HTTP 403)")
         now, night = datetime.datetime(2027, 1, 10, 12, tzinfo=datetime.timezone.utc), self.row(1, 1, "cancelled")
         for answers in ([no], [[night], no]):
             with mock.patch.object(ci_skip, "api", side_effect=answers), self.assertRaisesRegex(rr.Refused, "not known.*HTTP 403"):
-                rr.unchecked_nights("o/r", now, fx.WANT)
+                rr.unchecked_nights("o/r", RELEASE, now, fx.WANT)
         for ask in (rr.full_verdict, rr.perf_verdict, rr.release):
             with mock.patch.object(ci_skip, "api", side_effect=no), self.assertRaisesRegex(rr.Refused, "not known"):
                 ask("o/r", SHA)
