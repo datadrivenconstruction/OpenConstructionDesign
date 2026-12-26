@@ -2369,6 +2369,22 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+/// Kinds whose body in 3D is cut by joins.
+const CUT_KINDS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "curtain_wall"];
+
+/// One of `cutters`, components aside, takes material from the element.
+fn takes(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)], bulk: &mut Bulk) -> Result<bool, Error> {
+    let parts = element_parts_in(db, kind, id, bulk)?;
+    for (k, i) in cutters.iter().filter(|c| c.0 != "comp") {
+        for (_, c) in element_parts_in(db, k, *i, bulk)? {
+            if parts.iter().any(|(_, b)| b.volume() - b.subtract(&c, TOL).volume() > 1e-9) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Form warnings: orphaned element-to-face bindings.
 pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::walls::ElementWarning>, Error> {
     let rows: Vec<(String, i64, i64, u32)> = db
@@ -2956,6 +2972,32 @@ impl Model {
             return invalid("unjoin: elements are not joined");
         }
         self.write_joins("mass_unjoin", &gone, &[])
+    }
+
+    /// Building elements that a joined element or void form takes material from; the holes
+    /// of placed components are not counted.
+    pub fn cut_by_joins(&self) -> Result<Vec<(String, i64)>, Error> {
+        let db = &self.db;
+        let mut bulk = Bulk::many();
+        let (mut out, mut seen) = (vec![], HashSet::new());
+        for (w, l) in join_rows(db)? {
+            if w.0 == "comp" {
+                continue;
+            }
+            let (kind, id) = if is_void(db, &l.0, l.1)? { w } else { l };
+            if !CUT_KINDS.contains(&kind.as_str()) || !seen.insert((kind.clone(), id)) {
+                continue;
+            }
+            let all = cutters_in(db, &kind, id, &mut bulk)?;
+            // a body that cannot be made is named: its cut is in no file
+            let smaller = takes(db, &kind, id, &all, &mut bulk).unwrap_or(true);
+            not_stopped()?;
+            if smaller {
+                out.push((kind, id));
+            }
+        }
+        out.sort();
+        Ok(out)
     }
 
     /// Joins: (winner, loser).

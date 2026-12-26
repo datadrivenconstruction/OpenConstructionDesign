@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - An IFC export names every element it leaves out, such as mass forms, also when it is started from the command line or for publishing. Before, only the save window listed them.
 - The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. While a large building is being drawn, the command says which floor it is at.
 - A tall building with many columns and beams is built in 3D and in the picture of the command line much faster: they are worked out once for the whole building, not again for each column and beam.
+- An IFC export and a save into the original IFC file name every wall, slab, roof, column, beam and curtain wall that stands whole in the file although a void form or a joined element cuts it in the project. Before, the cut was left out without a word. The assistant's IFC export passes on everything the file lacks too.
 - A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
 
 ## 2.1.2 (2026-12-25)

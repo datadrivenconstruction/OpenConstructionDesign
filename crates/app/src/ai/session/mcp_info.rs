@@ -125,7 +125,7 @@ impl Core {
 
     pub(super) fn export_ifc_tool(&mut self, args: &J) -> ToolOutcome {
         self.export_file(args, "ifc", |c, tmp, file| {
-            ddc_io::ifc::export_ifc_file(&c.ed.model, tmp, file, None).map(|_| vec![])
+            ddc_io::ifc::export_ifc_file(&c.ed.model, tmp, file, None).map(|s| s.said())
         })
     }
 

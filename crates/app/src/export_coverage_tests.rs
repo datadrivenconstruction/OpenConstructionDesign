@@ -98,6 +98,45 @@ fn every_kind_of_the_3d_view_is_exported_or_named() {
     assert!(gaps.is_empty(), "left out without a word:\n{}", gaps.join("\n"));
 }
 
+/// A wall cut by a void form is cut in OBJ and glTF too.
+#[test]
+fn mesh_files_hold_the_cut_body() {
+    use ddc_model::{Form, LayerSpec, MassSpec, WallSpec};
+    let volume = |set: &MeshSet, key: &str| -> f64 {
+        let p = set.parts.iter().find(|p| p.key == key).unwrap_or_else(|| panic!("no {key}"));
+        let sum: f64 = p
+            .triangles
+            .iter()
+            .map(|t| {
+                let [a, b, c] = t.map(|i| p.positions[i as usize]);
+                a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+            })
+            .sum();
+        sum.abs() / 6.0
+    };
+    let mut ed = Editor::new_in_memory().unwrap();
+    let m = &mut ed.model;
+    let level = m.add_level("Cut", 0.0).unwrap();
+    let wall_type = m.add_wall_type("Cut", &[LayerSpec { material: "concrete".into(), thickness: 0.3 }]).unwrap();
+    let w = m
+        .add_wall(&WallSpec { a: (0.0, 3.0), b: (10.0, 3.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+        .unwrap();
+    let form = Form::Cuboid { lo: (2.0, 2.0, -1.0), hi: (3.0, 4.0, 2.0) };
+    let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
+    m.join_geometry(("mass", h), ("wall", w)).unwrap();
+    let d = dir("cut");
+    let file = d.join("p.ddc");
+    m.snapshot_to(&file).unwrap();
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.open_project(&file).unwrap();
+    let key = format!("wall:{w}");
+    let obj = volume(&MeshSet::from_model(&ed.model).unwrap().0, &key);
+    let glb = volume(&MeshSet::from_gltf(&crate::gltf_export::build(&mut ed, "t").unwrap().gltf), &key);
+    let _ = std::fs::remove_dir_all(&d);
+    // 10 x 0.3 x 3 less 1 x 0.3 x 2
+    assert!((obj - 8.4).abs() < 1e-3 && (glb - 8.4).abs() < 1e-3, "OBJ {obj}, glTF {glb}");
+}
+
 /// `--export` to an IFC file reports what the file lacks.
 #[test]
 fn an_exported_ifc_file_names_what_it_lacks() {
