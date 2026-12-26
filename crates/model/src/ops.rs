@@ -88,10 +88,17 @@ impl Snapshots {
         self.0 .0.insert(0, (sql.to_string(), args));
     }
 
-    /// Before `table WHERE col=id` is written over or anew: undo deletes what stands there, then
-    /// restores what stood there. For tables whose key is no growing row number.
+    /// Before the row `col=id` of `table` is written over or anew, where `col` is its INTEGER
+    /// PRIMARY KEY and the id is given out by another table: such a row may be new and yet stand
+    /// below the watermark. Undo deletes what stands there, then restores what stood there.
     pub fn save_over(&mut self, db: &Connection, table: &str, col: &str, id: i64) -> Result<(), Error> {
+        self.watermark(db, table)?;
+        if self.2.get(table).is_some_and(|&max| id > max) || !self.1.insert((table.into(), "over".into(), id)) {
+            return Ok(());
+        }
         self.save(db, table, col, id)?;
+        // what is written there now is of this batch: a later `save` by another column skips it
+        self.3.insert((table.to_string(), id));
         self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
         Ok(())
     }

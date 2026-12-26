@@ -277,6 +277,9 @@ impl<'a> Linker<'a> {
             self.snaps.save(self.db, t, c, id)?;
         }
         self.snaps.save(self.db, "prop", "ref", id)?;
+        if kind == "railing" {
+            self.snaps.save_over(self.db, "railing_host", "railing", id)?;
+        }
         self.pending = Some((kind, id, before));
         Ok(Some(id))
     }
@@ -401,15 +404,25 @@ impl<'a> Linker<'a> {
         if parent.is_empty() {
             return Ok(());
         }
+        let old: Vec<(i64, String, String)> = self
+            .db
+            .prepare_cached("SELECT rowid, part, guid FROM ext_part WHERE source=?1 AND parent=?2 ORDER BY rowid")?
+            .query_map(params![self.source, parent], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        let new: Vec<&(String, String)> = parts.iter().filter(|p| !self.guids.contains(p.1.as_str())).collect();
+        if old.iter().map(|o| (&o.1, &o.2)).eq(new.iter().map(|p| (&p.0, &p.1))) {
+            return Ok(());
+        }
+        self.snaps.watermark(self.db, "ext_part")?;
+        for o in &old {
+            self.snaps.save(self.db, "ext_part", "rowid", o.0)?;
+        }
         exec(
             self.db,
             "DELETE FROM ext_part WHERE source=?1 AND parent=?2",
             params![self.source, parent],
         )?;
-        for (key, g) in parts {
-            if self.guids.contains(g.as_str()) {
-                continue;
-            }
+        for (key, g) in new {
             exec(
                 self.db,
                 "INSERT OR REPLACE INTO ext_part(source,parent,part,guid) VALUES (?1,?2,?3,?4)",
@@ -819,6 +832,7 @@ fn write_params(
 
 fn layered_type(
     db: &Connection,
+    snaps: &mut Snapshots,
     table: &str,
     layer_table: &str,
     fk: &str,
@@ -852,8 +866,8 @@ fn layered_type(
             params![id, pos as i64, m, th],
         )?;
     }
-    if t.roles.iter().any(Option::is_some) {
-        ddc_model::put_layer_roles(db, id, &t.roles)?;
+    if table == "wall_type" {
+        ddc_model::put_layer_roles(db, snaps, id, &t.roles)?;
     }
     Ok(id)
 }
@@ -981,6 +995,21 @@ pub(in crate::ifc) fn commit_with_ctl(
     let source = isrc::namespace(db, pl)?;
     let mut merge = Merge::new(&source, policy);
     merge.begin(db, snaps)?;
+    // tables beside those every wall batch marks; undo removes the rows above the mark
+    for (table, written) in [
+        ("stair", !pl.stairs.is_empty()),
+        ("railing", !pl.railings.is_empty()),
+        ("railing_vertex", !pl.railings.is_empty()),
+        ("ramp", !pl.ramps.is_empty()),
+        ("iso_footing", !pl.footings.is_empty()),
+        ("strip_footing", !pl.strip_footings.is_empty()),
+        ("brace", pl.members.iter().any(|m| m.table() == "brace")),
+        ("elem_type", !pl.etypes.is_empty()),
+    ] {
+        if written {
+            snaps.watermark(db, table)?;
+        }
+    }
     let mut linked = HashMap::new();
     {
         let mut st = db.prepare("SELECT guid, kind, ref FROM ext_ref WHERE source=?1")?;
@@ -1057,16 +1086,16 @@ pub(in crate::ifc) fn commit_with_ctl(
             )?;
         }
     }
-    crate::ifc::foreign::store(db, &lk.source, &pl.foreign)?;
+    crate::ifc::foreign::store(db, &mut *lk.snaps, &lk.source, &pl.foreign)?;
     let ty = pl
         .types
         .iter()
-        .map(|t| layered_type(db, "wall_type", "wall_type_layer", "wtype", t))
+        .map(|t| layered_type(db, &mut *lk.snaps, "wall_type", "wall_type_layer", "wtype", t))
         .collect::<Result<Vec<_>, _>>()?;
     let sty = pl
         .slab_types
         .iter()
-        .map(|t| layered_type(db, "slab_type", "slab_type_layer", "stype", t))
+        .map(|t| layered_type(db, &mut *lk.snaps, "slab_type", "slab_type_layer", "stype", t))
         .collect::<Result<Vec<_>, _>>()?;
 
     crate::ifc::laps::mark("c_setup");
@@ -1436,8 +1465,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done_on_host("comp", k, id, host)?;
         comp_ids.push(id);
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
-            lk.snaps.watermark(db, "opening_comp")?;
-            lk.snaps.save(db, "opening_comp", "opening", *opening)?;
+            lk.snaps.save_over(db, "opening_comp", "opening", *opening)?;
             lk.snaps.save(db, "opening_comp", "comp", id)?;
             exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
         }
