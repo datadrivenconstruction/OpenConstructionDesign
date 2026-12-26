@@ -35,7 +35,7 @@ def stacks(root):
     root_run = ["sudo", "-n", "timeout", "-k", "5"]
     if not shutil.which("gdb"):
         subprocess.run([*root_run, "180", "apt-get", "install", "-y", "--no-install-recommends", "gdb"])
-    for pid in descendants(root):
+    for pid in [root, *descendants(root)]:
         print(f"--- stack_watch: threads of process {pid}", flush=True)
         # the frames name the test function; libtest's thread name is cut at 15 characters
         try:
